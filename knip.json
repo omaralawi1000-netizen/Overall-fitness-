@@ -13,6 +13,7 @@
   ],
   "ignore": [
     "exam/v1/**",
-    "exam/vitest.config.ts"
+    "exam/vitest.config.ts",
+    "src/native/**"
   ]
 }

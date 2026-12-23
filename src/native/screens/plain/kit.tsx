@@ -1,0 +1,210 @@
+// The parts the plain pages are made of. These pages are here so every piece of the app's logic can be tried on a phone
+// before its own screen is designed: ordinary rows, chips and boxes in the look the app has today (ui/theme.ts). They
+// hold no logic and no look of their own, so each page can be thrown away the day its real screen goes in
+// (docs/native-app.md, "Plain pages").
+import { useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import type { ActionInput } from '../../../engine/engine';
+import type { LogCtx } from '../../../engine/log';
+import type { Op } from '../../../engine/plan';
+import { addDays, dayKeyAt, deviceTz } from '../../../engine/time';
+import { settingsIn } from '../../../engine/log';
+import { appEngine } from '../../data/db';
+import { noteProblem } from '../../data/problems';
+import { openSheet, toast } from '../../nav';
+import { Icon } from '../../ui/Icon';
+import { SheetHeader } from '../../ui/ModalSheet';
+import { Press } from '../../ui/Press';
+import { Card } from '../../ui/Screen';
+import { SIZE, TYPE, useLook } from '../../ui/theme';
+import { dayText, L, lang, whyText } from './say';
+
+// ── saving ───────────────────────────────────────────────
+
+type Answer = { ok: false; why: string } | { ok: true; action: ActionInput } | { ok: true; type: string; label: string; ops: Op[] };
+/** The records at the tap, for the engine's by-hand functions. */
+export async function now(): Promise<LogCtx & { today: string }> {
+  const e = await appEngine(), records = e.allRecords(), at = Date.now(), tz = deviceTz();
+  return { records, now: at, tz, lang, today: dayKeyAt(at, tz, settingsIn(records)?.dayStartHour ?? 0) };
+}
+/**
+ * One change: worked out from the records as they are at the tap, saved as one action, with Undo in the app's note.
+ * Gives back why not, as a sentence for the sheet, or null once it really is saved: a sheet whose save fails stays open
+ * with what was typed in it (GPT, 22 Dec).
+ */
+export async function save(make: (c: LogCtx & { today: string }) => Answer | ActionInput): Promise<string | null> {
+  const e = await appEngine(), r = make(await now());
+  if ('ok' in r && !r.ok) return whyText(r.why);
+  const a: ActionInput = !('ok' in r) ? r : 'action' in r ? r.action : { type: r.type, label: r.label, ops: r.ops };
+  const { id, result } = e.run({ ...a, source: 'tap' });
+  const done = await result.catch((err: unknown) => { noteProblem('saving', err); return null; });
+  if (done?.status === 'failed') noteProblem('saving', done.error);
+  if (!done || done.status === 'failed') return L('That couldn’t be saved. Your phone may be out of space.', 'Det kunne ikke gemmes. Din telefon er måske fyldt op.');
+  if (done.status === 'conflict') return L('It changed while you had it open. Close this and open it again.', 'Den blev ændret imens. Luk, og åbn den igen.');
+  if (done.status === 'saved') toast(a.label, () => { void e.undo(id); }, L('Undo', 'Fortryd'), { key: id });
+  return null;
+}
+/** The same from a button on a page: what can't be done is said in the note. A second tap waits for the first to be saved. */
+let saving = false;
+export function saveOrSay(make: Parameters<typeof save>[0]) {
+  if (saving) return;
+  saving = true;
+  save(make).then((why) => { if (why) toast(why); }, (err: unknown) => { noteProblem('saving', err); toast(whyText('')); }).finally(() => { saving = false; });
+}
+
+// ── pieces of a page ─────────────────────────────────────
+
+export function Note({ children }: { children: ReactNode }) {
+  const look = useLook();
+  return <Text style={[TYPE.small, { color: look.ink.soft, marginHorizontal: 6 }]}>{children}</Text>;
+}
+export function Body({ children }: { children: ReactNode }) {
+  const look = useLook();
+  return <Text style={[TYPE.body, { color: look.ink.ink }]}>{children}</Text>;
+}
+
+export interface RowItem { key: string; label: string; sub?: string; value?: string; onPress?: () => void; danger?: boolean; on?: boolean }
+/** A card of rows. One that can be tapped has an arrow, or a tick when it is chosen (`on`). */
+export function Rows({ items, empty }: { items: RowItem[]; empty?: string }) {
+  const look = useLook(), ink = look.ink;
+  if (!items.length) return empty ? <Note>{empty}</Note> : null;
+  return (
+    <Card pad={0}>
+      {items.map((r, i) => {
+        const inner = (
+          <>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[TYPE.body, { color: r.danger ? '#C2372E' : ink.ink }]}>{r.label}</Text>
+              {r.sub ? <Text style={[TYPE.small, { color: ink.soft }]}>{r.sub}</Text> : null}
+            </View>
+            {r.value ? <Text style={[TYPE.body, styles.value, { color: ink.soft }]}>{r.value}</Text> : null}
+            {r.on !== undefined ? <Text style={[TYPE.body, { color: ink.ink, width: 18 }]}>{r.on ? '✓' : ''}</Text> : r.onPress && !r.danger ? <Icon name="back" color={ink.soft} size={18} flip /> : null}
+          </>
+        );
+        const style = [styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ink.track }];
+        return r.onPress
+          ? <Press key={r.key} label={[r.label, r.sub, r.value].filter(Boolean).join(', ')} onPress={r.onPress} style={style}>{inner}</Press>
+          : <View key={r.key} style={style}>{inner}</View>;
+      })}
+    </Card>
+  );
+}
+export function Button({ label, onPress, quiet }: { label: string; onPress: () => void; quiet?: boolean }) {
+  const { ink } = useLook();
+  return (
+    <Press label={label} onPress={onPress} style={[styles.button, { backgroundColor: quiet ? ink.track : ink.button }]}>
+      <Text style={[TYPE.title, { color: quiet ? ink.ink : ink.buttonInk }]}>{label}</Text>
+    </Press>
+  );
+}
+export function Chips<T extends string | number>({ options, value, onChange }: { options: [T, string][]; value: T | undefined; onChange: (v: T) => void }) {
+  const { ink } = useLook();
+  return (
+    <View style={styles.chips}>
+      {options.map(([v, label]) => (
+        <Press key={String(v)} label={label} onPress={() => onChange(v)} style={[styles.chip, { backgroundColor: v === value ? ink.button : ink.track }]}>
+          <Text style={[TYPE.label, { color: v === value ? ink.buttonInk : ink.ink }]}>{label}</Text>
+        </Press>
+      ))}
+    </View>
+  );
+}
+/** ‹ a day or a week › */
+export function Stepper({ text, onBack, onNext }: { text: string; onBack?: () => void; onNext?: () => void }) {
+  const { ink } = useLook();
+  const arrow = (label: string, go: (() => void) | undefined, flip: boolean) => (go
+    ? <Press label={label} onPress={go} style={[styles.arrow, { backgroundColor: ink.track }]}><Icon name="back" color={ink.ink} size={20} flip={flip} /></Press>
+    : <View style={styles.arrow} />);
+  return (
+    <View style={styles.stepper}>
+      {arrow(L('Earlier', 'Tidligere'), onBack, false)}
+      <Text style={[TYPE.title, { color: ink.ink, flex: 1, textAlign: 'center' }]}>{text}</Text>
+      {arrow(L('Later', 'Senere'), onNext, true)}
+    </View>
+  );
+}
+
+// ── a sheet to fill in, and a sheet to choose from ───────
+
+type Values = Record<string, string>;
+export type FieldSpec = { key: string; label: string; hint?: string; value?: string } & (
+  | { kind: 'number' | 'text' | 'time' }
+  | { kind: 'choice'; options: [string, string][]; /** choosing the chosen one again takes it away */ optional?: boolean }
+  | { kind: 'day'; today: string; min?: string; max?: string });
+
+/** A form in a sheet. Everything is text until it is saved; `save` gives back why not, or null. */
+export function openForm(o: {
+  title: string; note?: string; fields: FieldSpec[]; button?: string;
+  save: (v: Values) => Promise<string | null> | string | null;
+  more?: { label: string; danger?: boolean; onPress: () => Promise<string | null> | string | null }[];
+}) {
+  openSheet((close) => <Form {...o} close={close} />, { tall: true });
+}
+function Form({ title, note, fields, button, save: onSave, more, close }: Parameters<typeof openForm>[0] & { close: () => void }) {
+  const { ink } = useLook();
+  const [v, setV] = useState<Values>(() => Object.fromEntries(fields.map((f) => [f.key, f.value ?? (f.kind === 'day' ? f.today : '')])));
+  const [why, setWhy] = useState('');
+  // from the tap until it is known not to be saved: a second tap, also one while the sheet slides away, never saves twice
+  const busy = useRef(false);
+  const set = (k: string) => (s: string) => setV((x) => ({ ...x, [k]: s }));
+  const act = async (f: () => Promise<string | null> | string | null) => {
+    if (busy.current) return;
+    busy.current = true;
+    let no: string | null;
+    try { no = await f(); } catch (err) { noteProblem('saving', err); no = whyText(''); }
+    if (no) { setWhy(no); busy.current = false; } else close();
+  };
+  return (
+    <View style={{ flex: 1 }}>
+      <SheetHeader title={title} onClose={close} />
+      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
+        {note ? <Note>{note}</Note> : null}
+        {fields.map((f) => (
+          <View key={f.key} style={{ gap: 6 }}>
+            <Text style={[TYPE.label, { color: ink.soft }]}>{f.label}</Text>
+            {f.kind === 'choice' ? <Chips options={f.options} value={v[f.key]} onChange={(x) => set(f.key)(f.optional && x === v[f.key] ? '' : x)} />
+              : f.kind === 'day' ? <Stepper text={dayText(v[f.key], f.today)}
+                onBack={!f.min || v[f.key] > f.min ? () => set(f.key)(addDays(v[f.key], -1)) : undefined}
+                onNext={!f.max || v[f.key] < f.max ? () => set(f.key)(addDays(v[f.key], 1)) : undefined} />
+              : <TextInput accessibilityLabel={f.label} value={v[f.key]} onChangeText={set(f.key)} placeholder={f.hint ?? (f.kind === 'time' ? '17:30' : undefined)} placeholderTextColor={ink.soft}
+                keyboardType={f.kind === 'number' ? 'decimal-pad' : 'default'} style={[styles.input, { color: ink.ink, backgroundColor: ink.track }]} />}
+          </View>
+        ))}
+        {why ? <Text accessibilityLiveRegion="polite" style={[TYPE.body, { color: '#C2372E' }]}>{why}</Text> : null}
+        <Button label={button ?? L('Save', 'Gem')} onPress={() => void act(() => onSave(v))} />
+        {more?.map((m) => (
+          <Press key={m.label} label={m.label} onPress={() => void act(m.onPress)} style={styles.more}>
+            <Text style={[TYPE.title, { color: m.danger ? '#C2372E' : ink.ink }]}>{m.label}</Text>
+          </Press>
+        ))}
+      </KeyboardAwareScrollView>
+    </View>
+  );
+}
+/** A list of things to do in a sheet: a tap does it and closes, or opens the next sheet in its place. */
+export function openMenu(o: { title: string; note?: string; items: (Omit<RowItem, 'key'> & { /** opens another sheet itself */ stays?: boolean })[] }) {
+  let done = false; // one tap does one thing, also while the sheet slides away
+  openSheet((close) => (
+    <View style={{ flexShrink: 1 }}>
+      <SheetHeader title={o.title} onClose={close} />
+      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 10 }}>
+        {o.note ? <Note>{o.note}</Note> : null}
+        <Rows items={o.items.map(({ stays, onPress, ...r }) => ({ ...r, key: r.label, ...(onPress ? { onPress: () => { if (done) return; if (!stays) { done = true; close(); } onPress(); } } : {}) }))} />
+      </ScrollView>
+    </View>
+  ));
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingHorizontal: 20, paddingVertical: 12 },
+  value: { fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right', maxWidth: '55%' },
+  button: { minHeight: 54, borderRadius: SIZE.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  arrow: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  form: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 48, gap: 16 },
+  input: { ...TYPE.body, minHeight: 52, borderRadius: 16, paddingHorizontal: 16 },
+  more: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+});

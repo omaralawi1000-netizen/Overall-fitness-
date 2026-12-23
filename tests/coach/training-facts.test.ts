@@ -18,10 +18,67 @@ function session(day: string, sets: [string, number, number][], state = 'finishe
   })];
 }
 
+const plan = (extra: Record<string, unknown>) => [
+  ...['Push', 'Pull'].map((name) => ({ ...env('routine', '2026-10-01', { name, items: [] }), id: name.toLowerCase() })),
+  { ...env('plan', '2026-10-01', { mode: 'weekly', weekly: { 3: 'pull', 5: 'push' }, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: { 2: ['wrestling'] }, ...extra }), id: 'plan' },
+] as AnyRecord[];
+
+describe('the plan on the sheet', () => {
+  const sheet = (records: AnyRecord[]) => renderFacts(buildFacts(records, { now: NOW, tz: TZ }));
+  it('a break: nothing planned in it, and it is not a gap', () => {
+    const s = sheet(plan({ pauses: [{ id: 'z', from: '2026-11-02', to: '2026-11-05', reason: 'sick' }] }));
+    expect(s).toContain('on a break from the plan (sick): 2026-11-02 to 2026-11-05');
+    expect(s).not.toContain('2026-11-04 (Wednesday): Pull');
+    expect(s).toContain('2026-11-06 (Friday): Push');
+  });
+  it('wrestling moved to Wednesday this week, and a second workout on Friday', () => {
+    const s = sheet(plan({ sportOff: [{ date: '2026-11-03', type: 'wrestling' }], extras: [{ id: 'x', date: '2026-11-04', activity: 'wrestling', originDate: '2026-11-03' }, { id: 'y', date: '2026-11-06', routineId: 'pull' }] }));
+    expect(s).toContain('sport on these dates only: 2026-11-03 (Tuesday) none, 2026-11-04 (Wednesday) wrestling');
+    expect(s).toMatch(/2026-11-06 \(Friday\): Push[\s\S]*2026-11-06 \(Friday\): Pull/);
+    expect(sheet(plan({}))).not.toContain('these dates only');
+  });
+  it('a flexible rotation moves on by itself', () => {
+    const p = plan({ mode: 'rotation', rotation: { order: ['push', 'pull'], pointer: 0, perWeek: 3 } });
+    expect(sheet(p)).toContain('next is Push');
+    const [s] = session('2026-11-02', []);
+    expect(sheet([...p, { ...s, routineId: 'push', endedAt: at('2026-11-02', '18') } as AnyRecord])).toContain('next is Pull');
+    // the one just done today is never "next"
+    const [t] = session('2026-11-03', []);
+    expect(sheet([...p, { ...t, startedAt: at('2026-11-03', '13'), routineId: 'push', endedAt: at('2026-11-03', '14') } as AnyRecord])).toContain('next is Pull');
+  });
+  it('a rotation with a workout set on a date, and one made for a day alone', () => {
+    const p = plan({ mode: 'rotation', rotation: { order: ['push', 'pull'], pointer: 0, perWeek: 3 }, overrides: [{ date: '2026-11-04', routineId: 'pull' }] });
+    expect(sheet(p)).toContain('2026-11-04 (Wednesday): Pull');
+    const one = { ...env('routine', '2026-11-01', { name: 'Short one', items: [], oneOff: '2026-11-05' }), id: 'one' } as AnyRecord;
+    expect(sheet([...plan({}), one])).toContain('2026-11-05 (Thursday): Short one');
+    expect(sheet([one])).toContain('2026-11-05 (Thursday): Short one');
+  });
+  it('wrestling in a break loads nothing', () => {
+    const f = buildFacts(plan({ pauses: [{ id: 'z', from: '2026-11-03', to: '2026-11-03' }] }), { now: NOW, tz: TZ });
+    expect(f.training.plan.sportOn).toEqual({ '2026-11-03': [] });
+    expect(renderFacts(f)).not.toContain('these dates only');
+  });
+  it('a workout put on a day whose own is off is there', () => {
+    expect(sheet(plan({ overrides: [{ date: '2026-11-04', routineId: 'push', originDate: '2026-11-06' }], cleared: ['2026-11-04', '2026-11-06'] }))).toContain('2026-11-04 (Wednesday): Push');
+  });
+});
+
 describe('training facts', () => {
-  it('an assisted lift is left out: less help is progress, never a drop (Codex, PR #81)', () => {
+  it('remembers performed sets from an unfinished workout without counting it as finished', () => {
+    const sheet = buildFacts(session('2026-11-02', [['bench-press', 73.5, 9]], 'abandoned'), { now: NOW, tz: TZ });
+    expect(renderFacts(sheet)).toMatch(/unfinished workout.*73.5 kg 9 reps/);
+    expect(sheet.training.recordedSessions).toEqual([]);
+    expect(sheet.training.lifts).toEqual([]);
+  });
+
+  it('shows assistance as assistance and keeps it out of loaded-weight prescriptions', () => {
     const rs = [...session('2026-10-20', [['assisted-pull-up', 40, 8]]), ...session('2026-10-27', [['assisted-pull-up', 30, 8]])];
-    expect(buildFacts(rs, { now: NOW, tz: TZ }).training.lifts).toEqual([]);
+    const s = buildFacts(rs, { now: NOW, tz: TZ });
+    expect(s.training.lifts).toEqual([]);
+    expect(renderFacts(s)).toMatch(/8 reps with 40 kg assistance.*8 reps with 30 kg assistance/);
+    const loaded = buildFacts([...session('2026-10-20', [['bench-press', 40, 8]]), ...session('2026-10-27', [['bench-press', 30, 8]])], { now: NOW, tz: TZ });
+    expect(loaded.training.lifts[0].status).toBe('down');
+    expect(loaded.training.assistedLifts).toEqual([]);
   });
 
   it('a stuck lift is counted by code: same best set N sessions in a row, while another lift goes up', () => {
@@ -61,12 +118,135 @@ describe('training facts', () => {
     expect(buildFacts(rs, { now: Date.parse('2026-11-08T15:00:00+01:00'), tz: TZ }).training.plan.later).toBeUndefined();
   });
 
+  it('keeps logged, skipped and pending sets separate in each open workout, including out-of-order work', () => {
+    const [active, slot, saved] = session('2026-11-03', [['barbell-row', 70, 8]], 'active');
+    const workout = { ...active, startedAt: NOW - 3600000 };
+    const plan = { kg: 55, reps: 12 };
+    const pending = env('set', '2026-11-03', { sessionId: active.id, slotId: slot.id, order: 0, type: 'warmup', planned: plan });
+    const logged = { ...saved, order: 1, planned: plan, done: { at: NOW - 60000, kg: 64, reps: 7, rir: 2 } } as AnyRecord;
+    const skipped = { ...pending, id: 'skipped', order: 2, skipped: true } as AnyRecord;
+    const paused = env('session', '2026-11-02', { name: 'Unfinished legs', startedAt: at('2026-11-02'), state: 'paused' });
+    const fact = (rs: AnyRecord[]) => buildFacts(rs, { now: NOW, tz: TZ });
+    const before = renderFacts(fact([workout, slot, pending, skipped, paused]));
+    const after = fact([logged, skipped, slot, workout, paused, pending]);
+    const text = renderFacts(after);
+    expect(before).not.toContain('64 kg');
+    expect(text).toContain('OPEN WORKOUT: Pull, started 2026-11-03, recorded state active');
+    expect(text).toContain('OPEN WORKOUT: Unfinished legs, started 2026-11-02, recorded state paused');
+    // numbered as the workout screen numbers them: warm-ups among warm-ups, working sets 1, 2, 3 (Codex, 13 Dec)
+    expect(text).toMatch(/Barbell Row.*#1 warmup pending \(55 kg, 12 reps\); #1 working logged \(64 kg, 7 reps, 2 RIR\); #2 warmup skipped/i);
+    expect(sheetNumbers(after)).toEqual(expect.arrayContaining([64, 55, 7, 12, 2]));
+  });
+
+  it('labels recorded training by date and leaves empty windows unknown', () => {
+    const empty = renderFacts(buildFacts([], { now: NOW, tz: TZ }));
+    expect(empty).toContain('A blank date means training is unknown');
+    expect(empty).not.toContain('sessions missed');
+    const saved = buildFacts(session('2026-11-02', [['bench-press', 80, 8]]), { now: NOW, tz: TZ });
+    expect(saved.training.lifts[0]).toMatchObject({ status: 'baseline', best: [{ kg: 80, reps: 8 }] });
+    expect(saved.training.recordedSessions).toEqual([{ day: '2026-11-02', name: 'Pull' }]);
+    expect(renderFacts(saved)).toContain('2026-11-02 Pull');
+  });
+
+  it('returns all actually performed sets of the requested lift from its last session, including warm-ups and repeat sets', () => {
+    const [s, lift, first] = session('2026-10-19', [['bench-press', 82.5, 6]]);
+    const set = (id: string, order: number, kg: number, reps: number) =>
+      ({ ...first, id, order, done: { kg, reps, at: at('2026-10-19', '17') } } as AnyRecord);
+    const logs = [s, lift, { ...set('warmup', 0, 40, 4), type: 'warmup' } as AnyRecord, set('last', 3, 82.5, 5),
+      set('first', 1, 82.5, 6), set('middle', 2, 82.5, 6),
+      { ...set('undone', 4, 90, 8), done: undefined, planned: { kg: 90, reps: 8 } } as AnyRecord,
+      ...session('2026-11-02', [['barbell-row', 70, 8]])];
+    const sheet = buildFacts(logs, { now: NOW, tz: TZ });
+    const details = /LAST LOGGED SETS: Barbell Bench Press on 2026-10-19, 4 performed in workout order: warm-up 40 kg 4 reps \/ 82.5 kg 6 reps \/ 82.5 kg 6 reps \/ 82.5 kg 5 reps/;
+    expect(renderFacts(sheet, 'What were my last bench sets?')).toMatch(details);
+    expect(renderFacts(sheet, 'Hvad løftede jeg sidst i bænkpres?')).toMatch(details);
+    expect(renderFacts(sheet, 'How did my last workout go?')).toContain('LAST LOGGED SETS: Barbell Row');
+    expect(renderFacts(sheet, 'How much protein in eggs?')).not.toContain('LAST LOGGED SETS');
+  });
+
   it('two sessions on one day keep the order they happened in, whatever the record order (Codex, PR #81)', () => {
     const am = env('session', '2026-11-02', { name: 'AM', state: 'finished', startedAt: at('2026-11-02', '08'), events: [], pausedMs: 0 });
     const pm = env('session', '2026-11-02', { name: 'PM', state: 'finished', startedAt: at('2026-11-02', '18'), events: [], pausedMs: 0 });
     const sets = (s: AnyRecord, kg: number) => { const slot = env('slot', '2026-11-02', { sessionId: s.id, exerciseId: 'bench-press', order: 0 }); return [slot, env('set', '2026-11-02', { sessionId: s.id, slotId: slot.id, order: 0, type: 'working', done: { kg, reps: 8, at: at('2026-11-02', '19') } })]; };
     const rs = [am, ...sets(am, 80), pm, ...sets(pm, 90)];
     for (const order of [rs, [...rs].reverse()]) expect(buildFacts(order, { now: NOW, tz: TZ }).training.lifts[0].status).toBe('up');
+  });
+
+  it('a steady best set can hide rep gains across the remaining working sets', () => {
+    const dates = ['2026-10-12', '2026-10-17', '2026-10-22', '2026-10-27', '2026-11-02'];
+    const series = (improve: boolean) => dates.flatMap((day, i) => {
+      const [s, slot, top] = session(day, [['bench-press', 80, 8]]);
+      return [s, slot, top, env('set', day, { sessionId: s.id, slotId: slot.id, order: 1, type: 'working', done: { kg: 60, reps: improve ? 6 + i : 6, at: at(day, '17') } })];
+    });
+    const up = buildFacts(series(true), { now: NOW, tz: TZ });
+    expect(up.training.lifts[0]).toMatchObject({ status: 'up', sameInARow: 5, otherSetGain: { kg: 60, fromReps: 6, toReps: 10 } });
+    expect(renderFacts(up)).toContain('another working set improved at 60 kg from 6 to 10 reps');
+    expect(up.findings.map((f) => f.id)).not.toContain('stalled-lifts');
+    const flat = buildFacts(series(false), { now: NOW, tz: TZ });
+    expect(flat.findings.map((f) => f.id)).toContain('stalled-lifts');
+  });
+
+  it('exposes dated sport duration and intensity and dates a stale step count', () => {
+    const d = '2026-11-02';
+    const measured = env('healthDay', d, { steps: 5231 });
+    const run = (durationSec: number, intensity: number) => env('activity', d, { type: 'run', durationSec, intensity });
+    for (const [activity, expected] of [[run(1200, 1), '20 min, recorded intensity easy'], [run(5400, 2), '90 min, recorded intensity hard']] as const) {
+      const snap = buildFacts([activity, measured], { now: NOW, tz: TZ });
+      const text = renderFacts(snap);
+      expect(text).toContain(`2026-11-02 run ${expected}`);
+      expect(text).toContain('5231 as logged on 2026-11-02; wear time unknown');
+      expect(snap.training.latestSteps?.day).not.toBe(snap.now.day);
+    }
+    const zero = buildFacts([env('healthDay', '2026-11-03', { steps: 0 })], { now: NOW, tz: TZ });
+    expect(zero.training.latestSteps).toEqual({ day: '2026-11-03', steps: 0 });
+    expect(buildFacts([], { now: NOW, tz: TZ }).training.latestSteps).toBeUndefined();
+  });
+
+  it('deduplicates overlapping watch/manual sleep, includes a separate nap, and withholds conflicting durations', () => {
+    const day = '2026-11-03';
+    const start = at(day, '01'), end = at(day, '07');
+    const watch = env('healthDay', day, { sleepStart: start, sleepEnd: end, sleepMin: 360 });
+    const manual = (from: number, to: number, minutes?: number) => env('sleep', day, { start: from, end: to, minutes });
+    const sheet = (...entries: AnyRecord[]) => buildFacts(entries, { now: NOW, tz: TZ });
+    expect(sheet(watch, manual(start, end)).training.latestSleep?.hours).toBe(6);
+    const nap = sheet(watch, manual(end + 3600000, end + 2 * 3600000));
+    expect(nap.training.latestSleep?.hours).toBe(7);
+    expect(renderFacts(nap)).toContain('2026-11-03 total 7 h');
+    expect(renderFacts(nap)).toContain('01:00–07:00 (6 h) + 08:00–09:00 (1 h)');
+    expect(renderFacts(nap)).not.toContain('latest night');
+    expect(sheet(env('healthDay', day, { sleepMin: 405 })).training.latestSleep?.hours).toBe(6.8);
+    const conflict = sheet(watch, manual(start, end, 300));
+    expect(conflict.training.latestSleep).toBeUndefined();
+    expect(renderFacts(conflict)).toContain('Conflicting overlapping sleep records on 2026-11-03');
+  });
+
+  it('shows conflicting night totals and dated recovery readings without assigning a readiness score', () => {
+    const day = '2026-11-02';
+    const snap = buildFacts([
+      env('healthDay', day, { sleepMin: 60, hrv: 43, restHr: 57 }),
+      env('sleep', day, { start: at(day, '08') - 7.5 * 3600000, end: at(day, '08') }),
+    ], { now: NOW, tz: TZ });
+    expect(snap.training.latestSleep).toBeUndefined();
+    const text = renderFacts(snap, 'What was my resting heart rate, HRV and sleep?');
+    expect(text).toContain('57 bpm on 2026-11-02');
+    expect(text).toContain('43 ms on 2026-11-02');
+    expect(text).toContain('timed periods record 7.5 h, daily summary reports 1 h');
+    expect(renderFacts(snap, 'What is my protein target?')).not.toContain('57 bpm');
+  });
+
+  it('compares dated averages for adjacent weeks and preserves unknown coverage', () => {
+    const week = (from: string, count: number, hours: number) => Array.from({ length: count }, (_, i) => {
+      const day = new Date(Date.parse(from + 'T12:00:00Z') + i * 86400000).toISOString().slice(0, 10);
+      return env('sleep', day, { start: at(day, '07') - hours * 3600000, end: at(day, '07') });
+    });
+    const current = week('2026-10-28', 7, 7.5), prior = week('2026-10-21', 7, 6);
+    const full = buildFacts([...current, ...prior], { now: NOW, tz: TZ });
+    expect(full.training.sleepComparison).toMatchObject({ priorDays: 7, priorAvgHours: 6, changeHours: 1.5 });
+    expect(renderFacts(full, 'Has my sleep improved?')).toMatch(/2026-10-21 to 2026-10-27, 7\/7 days logged, average 6 h.*2026-10-28 to 2026-11-03, 7\/7 days logged, average 7.5 h/);
+    const partial = buildFacts([...current, ...prior.slice(0, 3)], { now: NOW, tz: TZ });
+    expect(renderFacts(partial)).toContain('3/7 days logged');
+    const sparse = buildFacts([...current, ...prior.slice(0, 1)], { now: NOW, tz: TZ });
+    expect(sparse.training.sleepComparison).toBeUndefined();
   });
 
   it('sleep: a nap adds to that day, never counts as another short night (Codex, PR #81)', () => {

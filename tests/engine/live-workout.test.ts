@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import * as live from '../../src/engine/liveWorkout';
+import { finishWorkout } from '../../src/engine/logWorkout';
+import type { LogCtx, Logged } from '../../src/engine/log';
+import type { Session, Slot, WorkSet } from '../../src/engine/model';
+import { setsOf, startSession } from '../../src/engine/workout';
+import { fresh, TZ } from './helpers';
+
+async function workout() {
+  const f = await fresh();
+  const { e, c } = f;
+  const slot = (id: string, exerciseId: string, ...planned: object[]) => ({ id, exerciseId, restSec: 90, sets: planned.map((p, i) => ({ id: `${id}${i + 1}`, planned: p })) });
+  await e.commit({ type: 'session.start', label: '', ops: startSession({ id: 'w', now: c.now(), day: '2026-11-02', name: 'Push', slots: [
+    slot('a', 'bench-press', { kg: 80, reps: 8 }, { kg: 80, reps: 8 }), slot('p', 'plank', { durationSec: 45, reps: 8 }), slot('u', 'pull-up', { reps: 8, kg: 10 }), slot('n', 'barbell-row', {})] }).ops });
+  c.tick(60_000);
+  const ctx = (): LogCtx => ({ records: e.allRecords(), now: c.now(), tz: TZ });
+  const run = async (fn: (c: LogCtx) => Logged) => { const r = fn(ctx()); if (r.ok) expect((await e.commit(r.action)).status).toBe('saved'); return r; };
+  return { e, c, ctx, run, s: () => e.get<'session'>('w') as Session, set: (id: string) => e.get<'set'>(id) as WorkSet, slot: (id: string) => e.get<'slot'>(id) as Slot,
+    shown: () => setsOf(e.allRecords(), 'w').map((g) => [g.slot.exerciseId, g.sets.length]) };
+}
+
+describe('the running workout, one function per tap', () => {
+  it('Done logs what the screen shows, or what was typed, and starts the exercise\'s rest', async () => {
+    const w = await workout();
+    expect(await w.run((c) => live.doneSet(c, 'a1'))).toMatchObject({ ok: true, id: 'a1', best: false, action: { type: 'set.tick', label: 'Ticked set 1 of Barbell Bench Press: 8 × 80 kg' } });
+    expect(w.set('a1').done).toEqual({ kg: 80, reps: 8, at: w.c.now() });
+    expect(w.s().rest).toMatchObject({ afterSetId: 'a1', totalSec: 90 });
+    await w.run((c) => live.doneSet(c, 'a2', { kg: 82.5, reps: 6 }));
+    expect(w.set('a2').done).toMatchObject({ kg: 82.5, reps: 6 });
+    // a plank logs its time, never the reps a plan may carry
+    await w.run((c) => live.doneSet(c, 'p1'));
+    expect(w.set('p1').done).toEqual({ durationSec: 45, at: w.c.now() });
+  });
+
+  it('a second tap on Done changes nothing; a number missing asks for it; a workout that is over is gone', async () => {
+    const w = await workout();
+    await w.run((c) => live.doneSet(c, 'a1'));
+    expect(live.doneSet(w.ctx(), 'a1')).toEqual({ ok: false, why: 'same' });
+    expect(live.doneSet(w.ctx(), 'n1')).toMatchObject({ ok: false, why: 'empty' });
+    expect(live.doneSet(w.ctx(), 'nope')).toEqual({ ok: false, why: 'missing' });
+    await w.run((c) => finishWorkout(c, 'w'));
+    for (const f of [live.pauseWorkout, live.resumeWorkout, live.skipRest, live.discardWorkout]) expect(f(w.ctx(), 'w')).toEqual({ ok: false, why: 'missing' });
+    expect(live.doneSet(w.ctx(), 'a2')).toEqual({ ok: false, why: 'missing' });
+  });
+
+  it('Done on a paused workout carries on with it, in one step and one Undo', async () => {
+    const w = await workout();
+    await w.run((c) => live.pauseWorkout(c, 'w'));
+    w.c.tick(600_000);
+    const r = await w.run((c) => live.doneSet(c, 'a1'));
+    expect(w.s()).toMatchObject({ state: 'active', pausedMs: 600_000, rest: { afterSetId: 'a1' } });
+    expect(r.ok && r.action.ops.length).toBe(3);
+  });
+
+  it('says when a set is a new best', async () => {
+    const w = await workout();
+    await w.run((c) => live.doneSet(c, 'a1'));
+    expect(live.doneSet(w.ctx(), 'a2', { kg: 85, reps: 8 })).toMatchObject({ best: true });
+    expect(live.doneSet(w.ctx(), 'a2')).toMatchObject({ best: false });
+  });
+
+  it('new numbers: a plan before the tick, the logged set after it, and no longer done when what is left can\'t be logged', async () => {
+    const w = await workout();
+    await w.run((c) => live.changeSet(c, 'a1', { kg: 85, reps: 5 }));
+    expect(w.set('a1').planned).toEqual({ kg: 85, reps: 5 });
+    await w.run((c) => live.doneSet(c, 'a1'));
+    await w.run((c) => live.changeSet(c, 'a1', { reps: 6 }));
+    expect(w.set('a1').done).toMatchObject({ kg: 85, reps: 6 });
+    await w.run((c) => live.changeSet(c, 'a1', { kg: 85, reps: undefined }));
+    expect(w.set('a1').done).toBeUndefined();
+    expect(w.s().rest).toBeUndefined();
+    // added weight cleared on a bodyweight move is none
+    await w.run((c) => live.doneSet(c, 'u1', { kg: undefined, reps: 9 }));
+    expect(w.set('u1').done).toMatchObject({ kg: 0, reps: 9 });
+  });
+
+  it('the rest: +30, −15, Skip, and nothing to do without one', async () => {
+    const w = await workout();
+    expect(live.adjustRest(w.ctx(), 'w', 30)).toEqual({ ok: false, why: 'same' });
+    await w.run((c) => live.doneSet(c, 'a1'));
+    const end = w.s().rest!.endsAt;
+    await w.run((c) => live.adjustRest(c, 'w', 30));
+    await w.run((c) => live.adjustRest(c, 'w', -15));
+    expect(w.s().rest).toMatchObject({ endsAt: end + 15_000, totalSec: 105 });
+    await w.run((c) => live.skipRest(c, 'w'));
+    expect(w.s().rest).toBeUndefined();
+    await w.run((c) => live.undoneSet(c, 'a1'));
+    expect(w.set('a1').done).toBeUndefined();
+    expect(live.undoneSet(w.ctx(), 'a1')).toEqual({ ok: false, why: 'same' });
+  });
+
+  it('exercises and sets: add, swap, move, remove, warm-up, rest time, name', async () => {
+    const w = await workout();
+    await w.run((c) => live.addExercise(c, 'w', 'deadlift'));
+    expect(w.shown().at(-1)).toEqual(['deadlift', 3]);
+    await w.run((c) => live.swapExercise(c, 'n', 'lat-pulldown'));
+    await w.run((c) => live.moveExercise(c, 'n', -1));
+    await w.run((c) => live.removeExercise(c, 'p'));
+    expect(w.shown()).toEqual([['bench-press', 2], ['lat-pulldown', 1], ['pull-up', 1], ['deadlift', 3]]);
+    const added = await w.run((c) => live.moreSets(c, 'a'));
+    expect(added.ok && w.set(added.id)).toMatchObject({ slotId: 'a', order: 2, planned: { kg: 80, reps: 8 } });
+    await w.run((c) => live.dropSet(c, 'a2'));
+    await w.run((c) => live.setKind(c, 'a1', 'warmup'));
+    await w.run((c) => live.restTime(c, 'a', 15));
+    expect([w.set('a1').type, w.slot('a').restSec]).toEqual(['warmup', 105]);
+    await w.run((c) => live.renameWorkout(c, 'w', ' Legs '));
+    expect(w.s().name).toBe('Legs');
+    await w.run((c) => live.discardWorkout(c, 'w'));
+    expect(w.s().state).toBe('discarded');
+  });
+});

@@ -1,0 +1,134 @@
+{
+  "ran": "2026-12-13T21:18:29.226Z",
+  "summary": {
+    "spent": 0.2334,
+    "cap": 0.35,
+    "viaRelay": false,
+    "rightTrigger": 5,
+    "of": 5,
+    "askedFirstWordsMedianMs": 2290,
+    "coachFirstWordsMedianMs": 5622,
+    "searchCostMedian": 0.0494,
+    "leftOut": [],
+    "failed": []
+  },
+  "rows": [
+    {
+      "id": "dk-arla-cup",
+      "text": "Look up how much protein is in one Arla Protein yoghurt cup (the 200 g one).",
+      "expect": "person",
+      "searchedBy": "person",
+      "ok": true,
+      "searchLineMs": 26,
+      "firstWordsMs": 2290,
+      "wholeMs": 3014,
+      "usd": 0.0395,
+      "queries": [
+        "how much protein is in one Arla Protein yoghurt cup (the 200 g one)"
+      ],
+      "leftOut": [],
+      "sources": [
+        "https://www.eatbetter.app/en/food/arla-protein-yogurt",
+        "https://www.amazon.co.uk/Arla-Protein-Strawberry-Yogurt-200/dp/B014QU163Y",
+        "https://www.womenshealthmag.com/uk/food/g73605683/high-protein-yoghurt/"
+      ],
+      "answer": "One 200 g Arla Protein cup has about 20 g of protein [1]. The flavoured ones are 10 g per 100 g [2], and Arla says 20 g per cup [2]. The natural one is a bit higher, at 22 g per pot [3]. That's a handy snack toward your 215 g, since you only hit it on 16 of 28 days.",
+      "did": [],
+      "offers": []
+    },
+    {
+      "id": "dk-kvarg",
+      "text": "Slå op hvor meget protein der er i Lindahls Kvarg naturel.",
+      "expect": "person",
+      "searchedBy": "person",
+      "ok": true,
+      "searchLineMs": 4,
+      "firstWordsMs": 1639,
+      "wholeMs": 2641,
+      "usd": 0.0213,
+      "queries": [
+        "hvor meget protein der er i Lindahls Kvarg naturel"
+      ],
+      "leftOut": [],
+      "sources": [
+        "https://www.matoppskrift.no/ingrediens-utvidet/Lindahls-kvarg-naturell",
+        "https://www.onfos.de/products/7392672003780/lindahls-kvarg-naturell-0-2-900g?lang=en"
+      ],
+      "answer": "Lindahls Kvarg naturell har 11–12 g protein pr. 100 g. Én kilde angiver 12 g og 64 kcal [1], mens 900 g-bægeret er opgivet til 11 g og 60 kcal [2]. Du har 49 g protein tilbage i dag, så ca. 400 g kvarg ville dække det. Skal jeg logge noget?",
+      "did": [],
+      "offers": []
+    },
+    {
+      "id": "mixed-pudding",
+      "text": "I had two Arla Protein puddings today. Look up their protein and tell me if I am on track for my target.",
+      "expect": "person",
+      "searchedBy": "person",
+      "ok": true,
+      "searchLineMs": 960,
+      "firstWordsMs": 7462,
+      "wholeMs": 7562,
+      "usd": 0.0546,
+      "queries": [
+        "Arla Protein budding næringsindhold protein pr. 200 g",
+        "Arla Protein pudding 200 g protein"
+      ],
+      "leftOut": [],
+      "sources": [
+        "https://www.arla.dk/produkter/arla-protein/salted-caramel-flavour-pudding-608340/"
+      ],
+      "answer": "Each 200 g Arla Protein pudding has 20 g protein, so two give you 40 g [1]. I've logged them at about 150 kcal each. That's 40 of your 215 g so far, and nothing else is logged today. It's only 8:00, so it's too early to say. You hit 215 g on 16 of the last 28 days. Two more meals of about 40 g plus a shake would put you close.\n\nDid in the app: logged Arla Protein pudding, 2 pieces (estimate: 300 kcal, 40 g protein) · Undo",
+      "did": [
+        "logged Arla Protein pudding, 2 pieces (estimate: 300 kcal, 40 g protein)"
+      ],
+      "offers": []
+    },
+    {
+      "id": "m-snickers",
+      "text": "How many calories are in a Snickers Hi Protein bar?",
+      "expect": "coach",
+      "searchedBy": "coach",
+      "ok": true,
+      "searchLineMs": 1001,
+      "firstWordsMs": 6424,
+      "wholeMs": 6445,
+      "usd": 0.0686,
+      "queries": [
+        "Snickers Hi Protein bar kcal per bar nutrition",
+        "Snickers Hi Protein bar 57 g kcal Europe"
+      ],
+      "leftOut": [],
+      "sources": [
+        "https://muskle.com/en/pages/productgids-snickers-hi-protein",
+        "https://www.snickers.com/products/protein-bar/snickers-hi-protein-original-bar-201-oz-bars",
+        "https://www.fitadium.com/en/4451-snickers-hi-protein-low-sugar-bar-57g.html",
+        "https://da.theskinnyfoodco.com/en-fr/products/snickers-hi-protein-bar-single-57g-bar-hazelnut"
+      ],
+      "answer": "A Snickers Hi Protein bar is about 215–250 kcal with 20 g protein, depending on flavour and country. The 57 g Peanut Butter bar sold in Europe is 225 kcal [1]. The US Original bar is 240 kcal [2]. The Low Sugar versions are around 217–232 kcal [3][4]. Check the flavour on your wrapper. If you eat one, tell me and I'll log it.",
+      "did": [],
+      "offers": []
+    },
+    {
+      "id": "m-em-wrestling",
+      "text": "Hvornår er det næste EM i brydning?",
+      "expect": "coach",
+      "searchedBy": "coach",
+      "ok": true,
+      "searchLineMs": 1200,
+      "firstWordsMs": 5622,
+      "wholeMs": 5654,
+      "usd": 0.0494,
+      "queries": [
+        "EM i brydning 2027 senior European Wrestling Championships dato",
+        "Senior European Wrestling Championships 2026 dates"
+      ],
+      "leftOut": [],
+      "sources": [
+        "https://allsportdb.com/Events/2027-European-Wrestling-Championships-18527",
+        "https://uww.org/event/senior-european-championships-0/athletes"
+      ],
+      "answer": "Det næste senior-EM i brydning er 5.–11. april 2027 i Budapest, Ungarn [1]. Det seneste var i Tirana i april 2026 [2], så det er allerede afholdt. Jeg har kun fundet seniorturneringen. Hvis du mener U23- eller junior-EM, har de andre datoer.",
+      "did": [],
+      "offers": []
+    }
+  ]
+}

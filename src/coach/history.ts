@@ -112,4 +112,19 @@ export function mergeIn(k: Kept, incoming: readonly Past[], live: readonly Live[
   return fresh.length;
 }
 
+/** The one key a phone backup's Coach store carries the whole history under (src/native/data/backupExtras.ts). */
+export const PAST_KEY = 'a2:coach.past';
+/** The whole history as the text a backup stores, or nothing when there is none. `msgsKey` is where the screen's own messages are kept. */
+export function pastForBackup(k: Kept, msgsKey: string): string | undefined {
+  const all = everything(k, rows(k.get<unknown>(msgsKey, [])));
+  return all.length ? JSON.stringify(all) : undefined;
+}
+/** A backup's history joins this phone's (never replacing it). Returns how many messages were new, or null when they could not be saved. */
+export function restorePast(k: Kept, text: string | undefined, msgsKey: string): number | null {
+  if (!text) return 0;
+  let list: unknown;
+  try { list = JSON.parse(text); } catch { return 0; }
+  return mergeIn(k, rows(list), rows(k.get<unknown>(msgsKey, [])));
+}
+
 export { valid as isPast };

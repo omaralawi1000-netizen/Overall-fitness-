@@ -26,8 +26,11 @@ describe('workout phrases', () => {
     expect(parseWorkoutText('bench press').rows).toEqual([]);
     expect(parseWorkoutText('80 for 8').rows).toEqual([]);
   });
-  it('at most 12 sets from one "x"', () => {
-    expect(sets('squat 100 x 5 x 99')).toHaveLength(12);
+  it('an unsupported count is returned unread and never silently shortened', () => {
+    for (const phrase of ['squat 100 x 5 x 99', 'bench 13 sets of 5 at 80 kg', 'bench 3 sets of 0 at 80 kg', 'bench 0 sets of 5 at 80 kg']) {
+      expect(parseWorkoutText(phrase)).toEqual({ rows: [], unread: [phrase], outOfRange: true });
+    }
+    expect(sets('bench 12 sets of 5 at 80 kg')).toHaveLength(12);
   });
 });
 

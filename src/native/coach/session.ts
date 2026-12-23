@@ -1,0 +1,92 @@
+/**
+ * The phone Coach's one conversation (src/coach/chat.ts, the same steps the web page runs), its language and its words.
+ * Made on the first open and kept for as long as the app runs, so closing and reopening the Coach loses nothing.
+ */
+import type { Engine } from '../../engine/engine';
+import { deviceTz } from '../../engine/time';
+import { coachChat, type CoachChat } from '../../coach/chat';
+import { claudeAsk } from '../../coach/claude-web';
+import { CHAT_WORDS, fill } from '../../coach/words';
+import { demoAsk } from '../../coach/selfCheck';
+import type { Kept } from '../../coach/chat';
+import { appEngine } from '../data/db';
+import { throwaway } from '../data/selfTest';
+import { braveSearch } from '../../coach/search';
+import { currentBraveKey, currentKey, kept, loadKeys } from './kept';
+import { APP_LANG, type Lang } from '../lang';
+
+/** Words only the phone needs; the rest are the web page's (CHAT_WORDS). */
+const PHONE = {
+  en: {
+    back: 'Back', close: 'Close',
+    dataT: 'Bring in your Aven data', dataP: "The Coach reads your workouts, food, weight and notes. Pick old Aven's backup file (in Downloads, aven-backup-….json).",
+    choose: 'Choose the file', skip: 'Not now', bringIt: 'Bring it in', cancel: 'Cancel',
+    brought: 'Your Aven data is in.', nothingNew: 'Nothing new to bring in.', importFailed: "Your Aven data couldn't be brought in. Nothing changed.",
+    keyFail: "The key couldn't be saved on this phone. Try again.", add: 'Add',
+    sure: 'Tap again to clear this conversation', from: 'Based on',
+    demo: 'Preview: made-up answers, nothing kept',
+    thinkDeeper: 'Think deeper', stop: 'Stop', checkIn: 'Check-in',
+    memoryH: 'Memory & check-ins', memoryS: '{n} notes · {c} open check-ins', view: 'View',
+    targetChanged: 'That target changed since this card was shown.',
+    scheduleChanged: 'Your schedule changed since this card was shown.',
+    setsChanged: 'Your workout sets changed since this card was shown.',
+    webSources: 'Web sources',
+  },
+  da: {
+    back: 'Tilbage', close: 'Luk',
+    dataT: 'Hent dine Aven-data', dataP: 'Coachen læser dine træninger, mad, vægt og noter. Vælg gamle Avens backupfil (under Overførsler, aven-backup-….json).',
+    choose: 'Vælg filen', skip: 'Ikke nu', bringIt: 'Hent det ind', cancel: 'Annullér',
+    brought: 'Dine Aven-data er hentet.', nothingNew: 'Intet nyt at hente.', importFailed: 'Dine Aven-data kunne ikke hentes ind. Intet er ændret.',
+    keyFail: 'Nøglen kunne ikke gemmes på telefonen. Prøv igen.', add: 'Tilføj',
+    sure: 'Tryk igen for at rydde samtalen', from: 'Bygger på',
+    demo: 'Forhåndsvisning: opdigtede svar, intet gemmes',
+    thinkDeeper: 'Tænk dybere', stop: 'Stop', checkIn: 'Opfølgning',
+    memoryH: 'Hukommelse og opfølgninger', memoryS: '{n} noter · {c} åbne opfølgninger', view: 'Vis',
+    targetChanged: 'Det mål har ændret sig siden kortet blev vist.',
+    scheduleChanged: 'Din plan har ændret sig siden kortet blev vist.',
+    setsChanged: 'Dine sæt har ændret sig siden kortet blev vist.',
+    webSources: 'Webkilder',
+  },
+};
+const T = { en: { ...CHAT_WORDS.en, ...PHONE.en }, da: { ...CHAT_WORDS.da, ...PHONE.da } };
+export type Word = keyof typeof T.en;
+export interface Session {
+  chat: CoachChat; engine: Engine; demo: boolean; hasKey: () => boolean;
+  lang: () => Lang; t: (k: Word, v?: Record<string, string | number>) => string;
+}
+
+/** the preview's talk lives only as long as the app runs */
+function memoryKept(): Kept {
+  const map = new Map<string, string>();
+  return { get: <T>(k: string, d: T) => (map.has(k) ? (JSON.parse(map.get(k)!) as T) : d), put: (k, v) => { map.set(k, JSON.stringify(v)); } };
+}
+
+const making: Record<'real' | 'demo', Promise<Session> | null> = { real: null, demo: null };
+/**
+ * The engine, the saved key and the talk, opened once. The preview (`demo`) runs the same conversation code on a throwaway
+ * database with made-up answers (src/coach/selfCheck.ts `demoAsk`): it never reads or changes the real data or the key.
+ */
+export function coachSession(demo = false): Promise<Session> {
+  const k = demo ? 'demo' : 'real';
+  const p = (making[k] ??= (async () => {
+    const engine = demo ? await throwaway('a2-coachdemo.db', 'a2.coachdemo') : (await Promise.all([appEngine(), loadKeys()]))[0];
+    // the app's one language, so the Coach never answers in a different one from the page around it
+    const lang: Lang = APP_LANG;
+    const hasKey = () => demo || !!currentKey();
+    const chat = coachChat({ engine: () => engine, hasKey, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz,
+      // the app reaches Brave directly (the web page needs the relay); the preview never leaves the phone
+      ...(demo ? {} : {
+        search: { searcher: braveSearch({ base: 'https://api.search.brave.com', key: currentBraveKey }), on: () => !!currentBraveKey() },
+        foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../food/for-coach')).lookupFoods(name, f),
+      }) });
+    return {
+      chat, engine, demo,
+      hasKey,
+      lang: () => lang,
+      t: (k, v) => fill(T[lang][k], v),
+    };
+  })());
+  // a failed open is tried again on the next open, not remembered
+  p.catch(() => { making[k] = null; });
+  return p;
+}

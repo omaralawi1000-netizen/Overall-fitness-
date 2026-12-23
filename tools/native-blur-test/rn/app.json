@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Blur test (RN)",
+    "slug": "blur-test-rn",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "predictiveBackGestureEnabled": false,
+      "package": "dev.aven2.blurtest.rn"
+    },
+    "plugins": [
+      "./plugins/withTestSetup.js"
+    ]
+  }
+}

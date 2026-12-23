@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
+import { IDBFactory } from 'fake-indexeddb';
+import { idbStore, type Store } from '../../src/engine/store';
 import { Engine } from '../../src/engine/engine';
 import type { NewRecord, Op } from '../../src/engine/plan';
 import { buildOn, isStale } from '../../src/engine/derived';
-import { clock, fresh, water, TZ } from './helpers';
+import { clock, diskFull, fresh, water, TZ } from './helpers';
 
 const open: Engine[] = [];
 afterEach(() => { open.splice(0).forEach((e) => e.close()); });
@@ -263,13 +265,8 @@ describe('saving states', () => {
 
   it('a full disk: nothing half-written, the change is taken back and waits as failed with Retry', async () => {
     const { e } = await eng();
-    const { IDBObjectStore } = await import('fake-indexeddb');
-    const put = IDBObjectStore.prototype.put;
     let full = true;
-    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...a: Parameters<typeof put>) {
-      if (full && this.name === 'actions') throw new DOMException('disk full', 'QuotaExceededError');
-      return put.apply(this, a);
-    };
+    const restore = await diskFull((s) => full && s === 'actions');
     try {
       const { id, result } = e.run({ type: 'x', label: 'Water 250 ml', ops: [water('w1', 250), water('w2', 1)] });
       const r = await result;
@@ -285,7 +282,146 @@ describe('saving states', () => {
       expect(again.status).toBe('saved');
       expect(e.failures()).toHaveLength(0);
       expect(e.all('water')).toHaveLength(2);
-    } finally { IDBObjectStore.prototype.put = put; }
+    } finally { restore(); }
+  });
+
+  it('a failed save is said, and Try again saves it once (the phone\'s note, Codex 13 Dec)', async () => {
+    const { e } = await eng();
+    let full = false;
+    const restore = await diskFull((s) => full && s === 'actions');
+    try {
+      const told: (() => boolean)[] = [];
+      const ok = e.run({ type: 'x', label: 'Water', ops: [water('w0', 100)] });
+      e.watchSave(ok.id, ok.result, (t) => told.push(t));
+      await ok.result;
+      full = true;
+      const { id, result } = e.run({ type: 'x', label: 'Water 250 ml', ops: [water('w1', 250)] });
+      e.watchSave(id, result, (t) => told.push(t));
+      await result; await new Promise((r) => setTimeout(r, 0));
+      expect(told).toHaveLength(1);
+      // still full: the second try fails and is said again
+      told[0]();
+      await e.settle(); await new Promise((r) => setTimeout(r, 0));
+      expect(told).toHaveLength(2);
+      full = false;
+      told[1](); told[1]();
+      await e.settle(); await new Promise((r) => setTimeout(r, 0));
+      expect(e.all('water').map((w) => w.id).sort()).toEqual(['w0', 'w1']);
+      expect(e.failures()).toHaveLength(0);
+      expect(told).toHaveLength(2);
+    } finally { restore(); }
+  });
+
+  it('Try again saves nothing once something newer was saved, and works once per note (Codex, 13 Dec)', async () => {
+    const { e } = await eng();
+    let full = true;
+    const restore = await diskFull((s) => full && s === 'actions');
+    try {
+      const told: (() => boolean)[] = [];
+      const a = e.run({ type: 'x', label: 'Water', ops: [water('w1', 250)] });
+      e.watchSave(a.id, a.result, (t) => told.push(t));
+      await a.result; await new Promise((r) => setTimeout(r, 0));
+      full = false;
+      await e.run({ type: 'x', label: 'Water', ops: [water('w2', 100)] }).result;
+      expect(told[0]()).toBe(false);
+      await e.settle();
+      expect(e.all('water').map((w) => w.id)).toEqual(['w2']);
+      // a second failure; two quick taps on its Try again write once
+      full = true;
+      const b = e.run({ type: 'x', label: 'Water', ops: [water('w3', 300)] });
+      e.watchSave(b.id, b.result, (t) => told.push(t));
+      await b.result; await new Promise((r) => setTimeout(r, 0));
+      full = false;
+      expect(told[1]()).toBe(true);
+      expect(told[1]()).toBe(true);
+      await e.settle(); await new Promise((r) => setTimeout(r, 0));
+      expect(e.all('water').map((w) => w.id).sort()).toEqual(['w2', 'w3']);
+      expect(told).toHaveLength(2);
+    } finally { restore(); }
+  });
+
+  it('Try again saves nothing while another write (a commit or an Undo) is still on its way (Codex, 13 Dec)', async () => {
+    const { e } = await eng();
+    let full = true;
+    const restore = await diskFull((s) => full && s === 'actions');
+    try {
+      const told: (() => boolean)[] = [];
+      const a = e.run({ type: 'x', label: 'Water', ops: [water('w1', 250)] });
+      e.watchSave(a.id, a.result, (t) => told.push(t));
+      await a.result; await new Promise((r) => setTimeout(r, 0));
+      full = false;
+      const later = e.commit({ type: 'x', label: 'Water', ops: [water('w2', 100)] });
+      expect(told[0]()).toBe(false);
+      await later; await e.settle();
+      expect(e.all('water').map((w) => w.id)).toEqual(['w2']);
+    } finally { restore(); }
+  });
+
+  it('settle waits until a failed tap has been taken back, so a decision reads what is really stored', async () => {
+    const { e } = await eng();
+    const restore = await diskFull((s) => s === 'actions');
+    try {
+      e.run({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+      expect(e.get('w1')).toBeDefined();
+      await e.settle();
+      expect(e.get('w1')).toBeUndefined();
+      expect(e.busy()).toBe(true);
+    } finally { restore(); }
+  });
+
+  it('settle also waits for a write asked for while it waits (an Undo tapped meanwhile)', async () => {
+    const { e } = await eng();
+    const first = e.run({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const waiting = e.settle();
+    const undone = e.undo(first.id);
+    await waiting;
+    expect((await Promise.race([undone, Promise.resolve('still waiting')]))).not.toBe('still waiting');
+    expect(e.all('water')).toHaveLength(0);
+  });
+
+  it('a disk that fills up halfway through a change keeps none of it (found by Codex, 3 Dec)', async () => {
+    const { e } = await eng();
+    let puts = 0;
+    const restore = await diskFull((s) => s === 'records' && ++puts === 2);
+    try {
+      const r = await e.run({ type: 'x', label: 'x', ops: [water('w1', 1), water('w2', 2), water('w3', 3)] }).result;
+      expect(r.status).toBe('failed');
+      expect(r.error!.code).toBe('full');
+    } finally { restore(); }
+    expect(await e.stored()).toEqual({ records: [], actions: [] });
+  });
+});
+
+describe('history order', () => {
+  it('actions saved in the same millisecond keep the order they were saved in, also after a reload (found by Codex, 3 Dec)', async () => {
+    const { e } = await eng();
+    for (const id of ['tap-c', 'tap-b', 'tap-a']) await e.commit({ id, type: 'x', label: id, ops: [water(`w-${id}`, 1)] });
+    const u = await e.undo('tap-a');
+    const newestFirst = [u.action!.id, 'tap-a', 'tap-b', 'tap-c'];
+    expect(e.actions().map((a) => a.id)).toEqual(newestFirst);
+    await e.reload();
+    expect(e.actions().map((a) => a.id)).toEqual(newestFirst);
+    expect((await e.allActions()).map((a) => a.id)).toEqual([...newestFirst].reverse());
+    expect((await e.stored()).actions.map((a) => a.seq)).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('the store underneath', () => {
+  it('a transaction only touches the stores it named, and a read-only one changes nothing (both backends)', async () => {
+    const db = await idbStore(new IDBFactory(), 'a2.scope');
+    await expect(db.tx(['records'], 'readwrite', async (t) => { await t.put('actions', { id: 'a', at: 1 }); })).rejects.toThrow();
+    await expect(db.tx(['records'], 'readonly', async (t) => { await t.put('records', { id: 'r' }); })).rejects.toThrow();
+    await expect(db.tx(['records'], 'readonly', async (t) => { await t.delete('records', 'r'); })).rejects.toThrow();
+    expect(await db.tx(['records', 'actions'], 'readonly', (t) => Promise.all([t.getAll('records'), t.getAll('actions')]))).toEqual([[], []]);
+  });
+
+  it('a transaction that gives up with writes still queued keeps none of them (both backends; Codex, 3 Dec)', async () => {
+    const db = await idbStore(new IDBFactory(), 'a2.giveup');
+    await expect(db.tx(['records'], 'readwrite', async (t) => {
+      for (const id of ['a', 'b', 'c']) void t.put('records', { id }).catch(() => undefined);
+      throw new Error('gave up');
+    })).rejects.toThrow('gave up');
+    expect(await db.tx(['records'], 'readonly', (t) => t.getAll('records'))).toEqual([]);
   });
 });
 
@@ -301,6 +437,46 @@ describe('schema and snapshots', () => {
     const r = await again.commit({ type: 'x', label: 'x', ops: [water('w2', 1)] });
     expect(r.error!.code).toBe('readOnly');
     expect(again.all('water')).toHaveLength(1);
+  });
+
+  it('a newer Aven 2 taking the data over while this one is open: this one stops writing at once (found by Codex, 3 Dec)', async () => {
+    const { e, idb, name, c } = await eng();
+    await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    await e.snapshot('s1');
+    const newer = (await eng({ idb, name, c })).e;
+    await newer.setMeta('schema', 99);
+    const r = await e.commit({ type: 'x', label: 'x', ops: [water('w2', 1)] });
+    expect(r.error!.code).toBe('readOnly');
+    expect(e.readOnly).toBe(true);
+    await expect(e.snapshot('s2')).rejects.toMatchObject({ code: 'readOnly' });
+    await expect(e.setMeta('persisted', true)).rejects.toMatchObject({ code: 'readOnly' });
+    expect((await e.stored()).records.map((x) => x.id)).toEqual(['w1']);
+    expect((await e.snapshots()).map((x) => x.reason)).toEqual(['s1']);
+  });
+
+  it('an undo on data a newer Aven 2 took over writes nothing', async () => {
+    const { e, idb, name, c } = await eng();
+    const a = await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    await (await eng({ idb, name, c })).e.setMeta('schema', 99);
+    expect((await e.undo(a.action!.id)).error!.code).toBe('readOnly');
+    expect((await e.stored()).records).toHaveLength(1);
+  });
+
+  it('a newer Aven 2 migrating at the moment this one opens is never written over (found by Codex, 3 Dec)', async () => {
+    const real = await idbStore(new IDBFactory(), 'a2.race');
+    let raced = false;
+    const store: Store = {
+      ...real,
+      // the other tab wins the race: it writes its newer version just before this one's first write
+      tx: async (stores, mode, fn) => {
+        if (!raced && mode === 'readwrite' && stores.includes('meta')) { raced = true; await real.tx(['meta'], 'readwrite', (t) => t.put('meta', 99, 'schema')); }
+        return real.tx(stores, mode, fn);
+      },
+    };
+    const e = await Engine.open({ store, now: clock().now, tz: () => TZ });
+    open.push(e);
+    expect(e.readOnly).toBe(true);
+    expect(await real.tx(['meta'], 'readonly', (t) => t.get('meta', 'schema'))).toBe(99);
   });
 
   it('keeps the last three last-known-good copies', async () => {
@@ -354,10 +530,8 @@ describe('fixes from the code review (2 Nov)', () => {
 
   it('a failed save blocks app updates until it is retried', async () => {
     const { e } = await eng();
-    const { IDBObjectStore } = await import('fake-indexeddb');
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function () { throw new DOMException('disk full', 'QuotaExceededError'); };
-    try { await e.run({ type: 'x', label: 'x', ops: [water('w1', 250)] }).result; } finally { IDBObjectStore.prototype.put = put; }
+    const restore = await diskFull();
+    try { await e.run({ type: 'x', label: 'x', ops: [water('w1', 250)] }).result; } finally { restore(); }
     expect(e.busy()).toBe(true);
     await e.retry(e.failures()[0].id)!.result;
     expect(e.busy()).toBe(false);

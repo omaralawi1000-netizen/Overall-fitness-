@@ -14,8 +14,12 @@ async function setup() {
   await f.e.commit({ type: 'setup', label: 'setup', ops: [
     { op: 'create', record: { id: 'settings', kind: 'settings', language: 'en', dayStartHour: 0, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: {} } as NewRecord },
   ] });
-  const turn = (reply: ModelReply, personText: string) =>
-    finishTurn(f.e, reply, { personText, untrusted: false, sheet: buildFacts(f.e.allRecords(), { now: f.c.now(), tz: TZ }), now: f.c.now(), tz: TZ, lang: 'en', lastDid: ['log_food'] });
+  let lastActions: string[] = [];
+  const turn = async (reply: ModelReply, personText: string) => {
+    const shown = await finishTurn(f.e, reply, { personText, untrusted: false, sheet: buildFacts(f.e.allRecords(), { now: f.c.now(), tz: TZ }), now: f.c.now(), tz: TZ, lang: 'en', lastDid: ['log_food'], lastActions });
+    if (shown.did.length) lastActions = shown.did.map((d) => d.actionId);
+    return shown;
+  };
   const live = () => f.e.allRecords().filter((r) => r.kind === 'food' && !r.deleted) as unknown as { id: string; portion: { amount: number; unit: string }; grams?: number; nutrients: { kcal: number } }[];
   const food = async (name: string, amount: number, unit: 'g' | 'piece' | 'portion', kcal: number) => {
     await turn({ say: 'Logged.', actions: [{ how: 'do', name: 'log_food', food: name, amount, unit, kcal, protein: 1 }] }, `log ${amount} ${unit} ${name}`);
@@ -42,7 +46,7 @@ describe('fix_food keeps the unit honest', () => {
     const r = await finishTurn(f.e, { say: 'Changed it to 10 g.', actions: [{ how: 'do', name: 'fix_food', foodId: id, amount: 10 }] }, { personText: '10 g', untrusted: false, sheet: buildFacts(f.e.allRecords(), { now: f.c.now(), tz: TZ }), now: f.c.now(), tz: TZ, lang: 'en' });
     expect(r.refused.join()).toMatch(/without being asked/);
     expect(r.offers).toEqual([]);
-    expect(r.text).toBe("I haven't changed anything.");
+    expect(r.text).toBe("I haven't saved a change.");
   });
 
   it('grams on a food with a known weight scale by weight; the entry keeps its unit', async () => {

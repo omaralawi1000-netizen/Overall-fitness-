@@ -71,7 +71,7 @@ export const KNOWLEDGE: Guideline[] = [
       'Adults (18–60) need 7 or more hours of sleep a night, regularly.',
       'Teenagers (13–18) need 8–10 hours per 24 hours.',
       'Aven rule: before adding sessions or sets, count the whole week, sport practice included, and look at sleep and whether lifts are still moving. During a cut, recover first and add last.',
-      'Aven rule: sharp pain, pain that changes how you move, swelling or pain that lasts: stop that exercise and see a doctor or physiotherapist. Chest pain, fainting or trouble breathing: stop and get medical help now.',
+      'Exercise selection, range of motion and loading can be adjusted to what the person tolerates. A sudden change in function calls for different judgment from familiar post-training soreness.',
     ],
     sources: [
       { title: 'Watson et al.: Recommended amount of sleep for a healthy adult, AASM/SRS consensus (J Clin Sleep Med 11:591)', year: 2015, url: 'https://aasm.org/aasm-and-srs-publish-new-sleep-duration-consensus-statement/' },

@@ -47,7 +47,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line);
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-top: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
-.bar .row { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: 1fr 0.8fr 1fr; gap: 8px; }
+.bar .row { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: 1fr 0.8fr 0.8fr 1fr; gap: 8px; }
+.facts { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 0.85rem; color: var(--muted); }
+.facts summary { cursor: pointer; font-weight: 500; color: var(--ink); }
+.facts pre { margin: 8px 0 0; white-space: pre-wrap; font: 400 0.8rem/1.45 var(--text); }
 .bar .meta { max-width: 640px; margin: 0 auto 8px; display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
 .pick { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--ground); padding: 0 8px; }
 .pick.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -76,7 +79,12 @@ ol.how { margin: 0; padding-left: 20px; display: flex; flex-direction: column; g
 const PAIRS = JSON.parse(document.getElementById('pairs').textContent);
 const PAGE = PAIRS.page;           // which build of the page (the key outside the page maps it)
 const LIST = PAIRS.pairs;
-const READ_MS = 6000;              // the pick buttons wake after 6 s: a quick tap without reading is not a pick
+const MIN_READ_MS = 4000;          // scaled to reply word count (4–10 s): fast on short replies, unhurried on plans
+const MAX_READ_MS = 10000;
+function readLockMs(p) {
+  const words = [p.replies.r1?.text ?? '', p.replies.r2?.text ?? ''].join(' ').trim().split(/\s+/).filter(Boolean).length;
+  return Math.min(MAX_READ_MS, Math.max(MIN_READ_MS, Math.round((words / 220) * 60000)));
+}
 const LS = 'coach-pairs:' + PAGE;
 const app = document.getElementById('app');
 const bar = document.getElementById('bar');
@@ -116,7 +124,7 @@ function intro() {
     <ol class="how">
       <li>Each pair is one message someone sent to a fitness coach in an app, and two replies.</li>
       <li>The replies come from two different AI coaches. You won't see which is which, and the order is mixed.</li>
-      <li>Read both, then pick the one you'd rather get. "About the same" is a fine answer.</li>
+      <li>Read both, then pick the one you'd rather get. "About the same" and "Both poor" are both fine answers.</li>
       <li>"More" shows the extra text the person could tap to unfold. Use it if it helps you decide.</li>
     </ol>
     <div class="field"><label for="tester" class="small muted">Your first name or initials (so Omar knows whose picks these are)</label>
@@ -146,14 +154,15 @@ function show(i) {
   const p = LIST[i];
   const [first, second] = orderOf(p);
   const picked = state.picks[p.id];
+  const hasAnyChips = Boolean((p.replies[first]?.chips?.length) || (p.replies[second]?.chips?.length));
   const side = (rid, label) => {
     const r = p.replies[rid];
-    const chips = r.chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('');
+    const chips = (r.chips || []).map((c) => `<span class="chip">${esc(c)}</span>`).join('');
     const on = picked && picked.better === rid;
     return `<article class="reply${on ? ' picked' : ''}" aria-label="Reply ${label}">
       <header><h2>Reply ${label}</h2>${on ? '<span class="small muted">your pick</span>' : ''}</header>
       <div class="body" lang="${p.lang}">${md(r.text)}</div>
-      ${chips ? `<div class="chips">${chips}</div>` : ''}
+      ${hasAnyChips ? `<div class="chips">${chips}</div>` : ''}
       ${r.more ? `<button class="more-btn" data-more="${rid}" aria-expanded="false">More ▾</button><div class="more body" id="more-${rid}" lang="${p.lang}" hidden>${md(r.more)}</div>` : ''}
     </article>`;
   };
@@ -161,6 +170,7 @@ function show(i) {
     <div class="progress" aria-label="Pair ${i + 1} of ${LIST.length}">${LIST.map((q, k) => `<i class="${state.picks[q.id] ? 'done' : k === i ? 'here' : ''}"></i>`).join('')}</div>
     <p class="eyebrow">Pair ${i + 1} of ${LIST.length}</p>
     <p class="who">${esc(p.context)}</p>
+    ${p.facts ? `<details class="facts"><summary>Athlete facts (verified log)</summary><pre>${esc(p.facts)}</pre></details>` : ''}
     ${p.notice ? `<p class="said notice">${esc(p.notice)}</p>` : `<p class="said" lang="${p.lang}">${esc(p.message)}</p>`}
     ${side(first, 'A')}
     ${side(second, 'B')}
@@ -180,13 +190,14 @@ function show(i) {
     <input id="why" class="why" type="text" maxlength="140" placeholder="Why? One line, optional" value="${esc(picked?.why ?? '')}" aria-label="Why, optional">
     <div class="row">
       <button class="pick primary" data-pick="${first}" disabled>A is better</button>
-      <button class="pick" data-pick="same" disabled>About the same</button>
+      <button class="pick" data-pick="same" disabled>Same</button>
+      <button class="pick" data-pick="both_poor" disabled>Both poor</button>
       <button class="pick primary" data-pick="${second}" disabled>B is better</button>
     </div>`;
   if (picked) bar.querySelector(`[data-pick="${picked.better}"]`)?.classList.add('on');
   shownAt = performance.now();
   window.scrollTo(0, 0);
-  const wait = picked ? 0 : READ_MS;
+  const wait = picked ? 0 : readLockMs(p);
   const fill = document.getElementById('fill');
   requestAnimationFrame(() => { fill.style.width = '100%'; fill.style.transitionDuration = wait + 'ms'; });
   setTimeout(() => {
@@ -213,7 +224,7 @@ async function pick(p, better, shownFirst) {
 }
 
 function code() {
-  const m = { r1: '1', r2: '2', same: 's' };
+  const m = { r1: '1', r2: '2', same: 's', both_poor: 'p' };
   const whys = LIST.filter((p) => state.picks[p.id]?.why).map((p) => p.id + ' ' + state.picks[p.id].why.replace(/[|]/g, '/'));
   // the why lines ride along, so a viewer whose picks could not be saved still sends them (Codex, PR #141)
   return PAGE + ':' + LIST.map((p) => state.picks[p.id] ? p.id + m[state.picks[p.id].better] + (state.picks[p.id].shownFirst === 'r1' ? 'a' : 'b') : p.id + '-').join('.') + (whys.length ? ' | ' + whys.join(' | ') : '');

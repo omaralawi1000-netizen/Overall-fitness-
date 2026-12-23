@@ -1,0 +1,357 @@
+/**
+ * Sleep in numbers: last night, your normal, the last seven days and the sleep score. Rules in plain words, with the
+ * studies behind them: docs/health.md. Pure functions over the records.
+ *
+ * The watch delivers a night on fewer than half the days, so a missing night is a normal answer here, never a short night.
+ */
+import type { AnyRecord, HealthDay, Sleep, SleepStage } from '../engine/model';
+import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
+
+/** `today` is the app's day (it honours the day start in the settings). */
+export interface HealthClock { today: string; now: number; tz: string }
+
+/** All sleep that ended on one day. Minutes are the watch's own count: it tends to read a quarter of an hour too long. */
+export interface Night {
+  day: string;
+  /** where it was slept, so its times can be shown as they were there */
+  tz: string;
+  /** asleep, naps included */
+  minutes: number;
+  /** the night itself, from falling asleep to getting up; naps don't move them */
+  start?: number;
+  end?: number;
+  awakeMin?: number;
+  /** the watch's guess */
+  stages?: { deep?: number; rem?: number; light?: number };
+  /** the night's stages in order; a night from old Aven has only the totals */
+  stageList?: SleepStage[];
+  /** average heart rate while asleep */
+  avgHr?: number;
+  napMin?: number;
+  /** old Aven kept a day's total but only the times of its longest sleep. The rest was a nap or more of the night, nothing
+   * says which: `start` and `end` are that one piece, never a bedtime to show */
+  napsInside?: true;
+  /** the length is only from falling asleep to getting up, for the night itself or for a nap beside a measured night: nobody
+   * measured how much of it was awake, so `minutes` is the most it can have been */
+  fromTimes?: 'night' | 'nap';
+  /** the person wrote it down or corrected it */
+  own?: true;
+}
+export type LastNight =
+  | { state: 'known'; night: Night }
+  /** early in the day: it may still come */
+  | { state: 'notYet'; napMin?: number }
+  | { state: 'missing'; napMin?: number }
+  /** the watch has only a piece of the night, so its length is unknown */
+  | { state: 'partial'; recordedMin: number }
+  /** two equal sources give different lengths (shortest and longest) */
+  | { state: 'conflict'; minutes: [number, number] };
+
+export interface SleepNormal {
+  minutes: number;
+  /** the middle half of the nights lies between these */
+  low: number;
+  high: number;
+  /** minutes after midnight */
+  bed?: number;
+  wake?: number;
+  /** how many nights `bed` and `wake` stand on: often fewer than `nights`, so say this one beside them */
+  timedNights?: number;
+  nights: number;
+  from: string;
+  to: string;
+}
+export interface SleepScore {
+  day: string;
+  /** 0 to 100, Aven's own estimate */
+  points: number;
+  estimate: true;
+  /** what cost points, biggest first. `minutes`: short of your need, awake in the night, away from your usual time */
+  off: { why: 'short' | 'awake' | 'time'; points: number; minutes: number }[];
+  /** what the night's data couldn't tell, so it cost nothing */
+  unchecked: ('awake' | 'time')[];
+}
+export interface SleepNow {
+  lastNight: LastNight;
+  /** the newest known night, last night included */
+  latest?: { night: Night; ageDays: number };
+  score?: SleepScore;
+  normal?: SleepNormal;
+  /** how many more nights the normal needs (0 once it's there) */
+  nightsToNormal: number;
+  /** the seven days ending today; no average under three nights */
+  week: { nights: number; of: 7; from: string; to: string; avgMin?: number; under6h?: number };
+}
+
+/** The need everybody starts with. Adults do well on 7 hours or more; 8 leaves room for the watch reading too long. */
+export const SLEEP_NEED_MIN = 480;
+const NORMAL_NIGHTS = 7;
+const NORMAL_DAYS = 60;
+const WEEK_NIGHTS = 3;
+/** Less than this in one night is more often a watch that stopped than a night that short. */
+const WHOLE_NIGHT_MIN = 180;
+/** Up for less than this, and it's still the same night. */
+const SAME_NIGHT_GAP = 120;
+/** Two sources further apart than this disagree. */
+const AGREE_WITHIN = 30;
+const LONGEST_MIN = 18 * 60;
+const MIN = 60_000;
+
+/** A night under `CUT_SHORT_UNDER` that stopped this long before the usual time to wake looks cut short, not slept short. */
+const CUT_SHORT_UNDER = 300;
+const CUT_SHORT_BEFORE = 180;
+
+interface Block { start: number; end: number; minutes: number; awakeMin?: number; stages?: Night['stages']; stageList?: SleepStage[]; avgHr?: number; tz: string; own: boolean; fromTimes: boolean }
+
+export const live = <T extends AnyRecord>(rs: AnyRecord[], kind: T['kind']) => rs.filter((r): r is T => r.kind === kind && !r.deleted);
+export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+/** The value a share `q` of the way through the sorted numbers. */
+export function quantile(xs: number[], q: number): number {
+  const s = [...xs].sort((a, b) => a - b), i = (s.length - 1) * q, lo = Math.floor(i);
+  return s[lo] + ((s[Math.ceil(i)] ?? s[lo]) - s[lo]) * (i - lo);
+}
+
+/** What a night's record keeps, from its stages in order. For the watch sync. */
+export function nightFromStages(stageList: SleepStage[]): Pick<Sleep, 'minutes' | 'deepMin' | 'remMin' | 'lightMin' | 'awakeMin' | 'stageList'> {
+  const of = (...stages: SleepStage['stage'][]) => Math.round(sum(stageList.filter((s) => stages.includes(s.stage)).map((s) => s.min)));
+  return { minutes: of('light', 'deep', 'rem', 'asleep'), awakeMin: of('awake'), lightMin: of('light'), deepMin: of('deep'), remMin: of('rem'), stageList };
+}
+
+function stagesOf(r: Sleep | HealthDay): Night['stages'] {
+  const { deepMin: deep, remMin: rem, lightMin: light } = r;
+  if (deep === undefined && rem === undefined && light === undefined) return undefined;
+  return { ...(deep !== undefined ? { deep } : {}), ...(rem !== undefined ? { rem } : {}), ...(light !== undefined ? { light } : {}) };
+}
+
+function blockOf(s: Sleep, c: HealthClock): Block | undefined {
+  const elapsed = (s.end - s.start) / MIN;
+  const { minutes: counted, awakeMin: up } = s.stageList?.length ? nightFromStages(s.stageList) : { minutes: undefined, awakeMin: undefined };
+  const awakeMin = s.awakeMin ?? up, minutes = s.minutes ?? counted ?? elapsed - (awakeMin ?? 0);
+  const own = s.source === 'tap' || s.source === 'voice' || s.source === 'coach';
+  if (!(elapsed > 0) || elapsed > LONGEST_MIN || s.end > c.now || !(minutes > 0) || minutes > elapsed + 1) return undefined;
+  return { start: s.start, end: s.end, minutes, awakeMin, stages: stagesOf(s), stageList: s.stageList, avgHr: s.avgHr, tz: s.tz ?? c.tz, own, fromTimes: s.minutes === undefined && awakeMin === undefined && !own };
+}
+
+/** The same sleep written by two sources is counted once: the person first, then a source that saw the stages, then the longest. */
+function untangle(blocks: Block[]): { kept: Block[] } | { conflict: [number, number] } {
+  const rank = (b: Block) => (b.own ? 2 : 0) + (b.stages ? 1 : 0);
+  const kept: Block[] = [], rivals = new Map<Block, Block[]>();
+  for (const b of [...blocks].sort((x, y) => rank(y) - rank(x) || y.minutes - x.minutes)) {
+    const over = kept.find((k) => b.start < k.end && b.end > k.start);
+    if (!over) kept.push(b);
+    else if (rank(over) === rank(b)) rivals.set(over, [...(rivals.get(over) ?? []), b]);
+  }
+  for (const [k, others] of rivals) {
+    const least = Math.min(...others.map((o) => o.minutes));
+    // several shorter pieces of one long night, one after the other, are the same night written in pieces
+    const pieces = others.sort((a, b) => a.start - b.start);
+    const inTurn = pieces.every((o, i) => !i || o.start >= pieces[i - 1].end) ? sum(pieces.map((o) => o.minutes)) : 0;
+    if (Math.abs(k.minutes - least) > AGREE_WITHIN && Math.abs(k.minutes - inTurn) > AGREE_WITHIN) return { conflict: [Math.round(least), Math.round(k.minutes)] };
+  }
+  return { kept: kept.sort((a, b) => a.start - b.start) };
+}
+
+/** Does it touch the hours nearly everybody sleeps (midnight to six)? */
+function inTheNight(b: Pick<Block, 'start' | 'end' | 'tz'>): boolean {
+  for (let t = b.start; t < b.end; t += 30 * MIN) if (wallClock(t, b.tz).h < 6) return true;
+  return wallClock(b.end - 1, b.tz).h < 6;
+}
+
+/**
+ * A sleep outside midnight to six is a nap under three hours, and under five when it began in the afternoon. Begun after six
+ * in the morning it is more often a late night, and begun in the evening an early one, so from three hours those count.
+ */
+function isNap(b: Pick<Block, 'start' | 'end' | 'tz'>, minutes: number): boolean {
+  const { h } = wallClock(b.start, b.tz);
+  return !inTheNight(b) && minutes < (h >= 12 && h < 18 ? CUT_SHORT_UNDER : WHOLE_NIGHT_MIN);
+}
+
+function dayFromBlocks(day: string, blocks: Block[]): LastNight {
+  const u = untangle(blocks);
+  if ('conflict' in u) return { state: 'conflict', minutes: u.conflict };
+  const groups: Block[][] = [];
+  for (const b of u.kept) {
+    const g = groups.at(-1);
+    if (g && (b.start - g.at(-1)!.end) / MIN <= SAME_NIGHT_GAP) g.push(b);
+    else groups.push([b]);
+  }
+  const asleep = (g: Block[]) => sum(g.map((b) => b.minutes));
+  const nights = groups.filter((g) => !isNap({ start: g[0].start, end: g.at(-1)!.end, tz: g[0].tz }, asleep(g)));
+  const total = Math.round(sum(groups.map(asleep)));
+  if (!nights.length) return { state: 'missing', napMin: total };
+  const main = nights.reduce((a, g) => (asleep(g) > asleep(a) ? g : a));
+  if (asleep(main) < WHOLE_NIGHT_MIN && !main.some((b) => b.own)) return { state: 'partial', recordedMin: Math.round(sum(nights.map(asleep))) };
+  const start = main[0].start, end = main.at(-1)!.end;
+  const gaps = sum(main.slice(1).map((b, i) => (b.start - main[i].end) / MIN));
+  const seenAwake = main.map((b) => b.awakeMin).filter((x) => x !== undefined);
+  const stage = (k: 'deep' | 'rem' | 'light') => { const v = main.map((b) => b.stages?.[k]).filter((x) => x !== undefined); return v.length ? { [k]: sum(v) } : {}; };
+  const nap = Math.round(total - asleep(main));
+  const beating = main.filter((b) => b.avgHr !== undefined);
+  return { state: 'known', night: {
+    day, tz: main[0].tz, minutes: total, start, end,
+    ...(gaps || seenAwake.length ? { awakeMin: Math.round(gaps + sum(seenAwake)) } : {}),
+    ...(main.some((b) => b.stages) ? { stages: { ...stage('deep'), ...stage('rem'), ...stage('light') } } : {}),
+    ...(main.every((b) => b.stageList?.length) ? { stageList: main.flatMap((b) => b.stageList!) } : {}),
+    // over half of the night's sleep, or it isn't the night's average
+    ...(asleep(beating) > asleep(main) / 2 ? { avgHr: Math.round(sum(beating.map((b) => b.avgHr! * b.minutes)) / asleep(beating)) } : {}),
+    ...(nap > 0 ? { napMin: nap } : {}),
+    ...(main.some((b) => b.fromTimes) ? { fromTimes: 'night' as const } : u.kept.some((b) => b.fromTimes) ? { fromTimes: 'nap' as const } : {}),
+    ...(main.some((b) => b.own) ? { own: true as const } : {}),
+  } };
+}
+
+/** A day old Aven wrote: a total, with the times of its longest sleep. */
+function dayFromTotal(h: HealthDay, c: HealthClock): LastNight | undefined {
+  const minutes = h.sleepMin;
+  if (minutes === undefined || !(minutes > 0) || minutes > LONGEST_MIN) return undefined;
+  const { sleepStart: start, sleepEnd: end } = h;
+  const timed = start !== undefined && end !== undefined && end > start && end <= c.now;
+  const pieces = timed && minutes > (end - start) / MIN + 1;
+  if (timed && !(pieces && minutes >= WHOLE_NIGHT_MIN) && isNap({ start, end, tz: h.tz ?? c.tz }, minutes)) return { state: 'missing', napMin: minutes };
+  if (minutes < WHOLE_NIGHT_MIN) return { state: 'partial', recordedMin: minutes };
+  const stages = stagesOf(h);
+  return { state: 'known', night: {
+    day: h.day!, tz: h.tz ?? c.tz, minutes, ...(timed ? { start, end } : {}), ...(h.awakeMin !== undefined ? { awakeMin: h.awakeMin } : {}), ...(stages ? { stages } : {}),
+    ...(pieces ? { napsInside: true as const } : {}),
+  } };
+}
+
+/** What is known about the sleep of each day, from `from` to `to`. A day with nothing at all isn't in it. */
+function sleepByDay(records: AnyRecord[], c: HealthClock, from: string, to: string): Map<string, LastNight> {
+  const within = (d: string) => d >= from && d <= to;
+  const out = new Map<string, LastNight>();
+  for (const h of live<HealthDay>(records, 'healthDay').sort((a, b) => a.updatedAt - b.updatedAt)) {
+    const got = h.day && within(h.day) ? dayFromTotal(h, c) : undefined;
+    if (got) out.set(h.day!, got);
+  }
+  // joined before they get a day, so a night in pieces on both sides of midnight stays one
+  const joined: Block[][] = [];
+  let end = -Infinity;
+  for (const b of live<Sleep>(records, 'sleep').flatMap((s) => blockOf(s, c) ?? []).sort((x, y) => x.start - y.start)) {
+    if ((b.start - end) / MIN <= SAME_NIGHT_GAP) joined.at(-1)!.push(b); else joined.push([b]);
+    end = Math.max(end, b.end);
+  }
+  const blocks = new Map<string, Block[]>();
+  for (const js of joined) {
+    // by the calendar, not the day start: up at 03:45 is this morning. A source that is set aside doesn't choose the day
+    const u = untangle(js), last = ('kept' in u ? u.kept : js).reduce((a, b) => (b.end > a.end ? b : a)), day = dayKeyAt(last.end, last.tz);
+    if (within(day)) blocks.set(day, [...(blocks.get(day) ?? []), ...js]);
+  }
+  for (const [day, bs] of blocks) {
+    const got = dayFromBlocks(day, bs), total = out.get(day);
+    // a nap or a piece says less than a total that is already there, also a long nap beside the night the total knows
+    const beside = total?.state === 'known' && !bs.some((b) => (total.night.start !== undefined ? b.start < total.night.end! && b.end > total.night.start : inTheNight(b)));
+    if (total?.state !== 'known' || !(beside || got.state === 'missing' || got.state === 'partial')) out.set(day, got);
+  }
+  return out;
+}
+
+function cutShort(n: LastNight, wake: number | undefined): boolean {
+  if (n.state !== 'known' || wake === undefined || n.night.end === undefined || n.night.own || n.night.napsInside) return false;
+  return nightUnder(n.night, CUT_SHORT_UNDER).under === true && turn(clockMin(n.night.end, n.night.tz), wake) >= CUT_SHORT_BEFORE;
+}
+
+const nightsIn = (days: Map<string, LastNight>, from: string, to: string): Night[] =>
+  [...days].flatMap(([d, n]) => (n.state === 'known' && d >= from && d <= to ? [n.night] : [])).sort((a, b) => a.day.localeCompare(b.day));
+
+/**
+ * Was the night itself, naps left out, under so many minutes? `unknown` when only a longest possible length is known (time
+ * in bed, or a day total with naps inside) and that is longer.
+ */
+export function nightUnder(n: Night, limit: number): { under: boolean | 'unknown'; minutes: number } {
+  const atMost = n.napsInside || n.fromTimes === 'night';
+  const minutes = n.minutes - (n.napMin ?? 0);
+  return { under: minutes < limit || (atMost ? 'unknown' : false), minutes };
+}
+
+const HALF_DAY = 720;
+const clockMin = (ms: number, tz: string) => { const w = wallClock(ms, tz); return w.h * 60 + w.min; };
+/** From one time of day to another the short way round: 23:50 to 00:10 is 20, not minus 1,420. */
+const turn = (from: number, to: number) => ((to - from + 3 * HALF_DAY) % (2 * HALF_DAY)) - HALF_DAY;
+/** The middle one of some times of day, wherever on the clock they lie. */
+function usualTime(times: number[]): number {
+  const angle = (m: number) => (m / HALF_DAY) * Math.PI;
+  const around = (Math.atan2(sum(times.map((m) => Math.sin(angle(m)))), sum(times.map((m) => Math.cos(angle(m))))) / Math.PI) * HALF_DAY;
+  return (Math.round(around + quantile(times.map((m) => turn(around, m)), 0.5)) + 2 * HALF_DAY) % (2 * HALF_DAY);
+}
+type Timed = Night & { start: number; end: number };
+const timedOf = (nights: Night[]) => nights.filter((n): n is Timed => n.start !== undefined && n.end !== undefined && !n.napsInside);
+
+function normalOf(nights: Night[]): SleepNormal | undefined {
+  if (nights.length < NORMAL_NIGHTS) return undefined;
+  const mins = nights.map((n) => n.minutes);
+  const timed = timedOf(nights);
+  return {
+    minutes: Math.round(quantile(mins, 0.5)), low: Math.round(quantile(mins, 0.25)), high: Math.round(quantile(mins, 0.75)),
+    ...(timed.length >= NORMAL_NIGHTS ? { bed: usualTime(timed.map((n) => clockMin(n.start, n.tz))), wake: usualTime(timed.map((n) => clockMin(n.end, n.tz))), timedNights: timed.length } : {}),
+    nights: nights.length, from: nights[0].day, to: nights.at(-1)!.day,
+  };
+}
+
+/** Points lost between `free` (none) and `all` (every one of `max`), in a straight line. */
+const lost = (x: number, free: number, all: number, max: number) => Math.round(Math.min(1, Math.max(0, (x - free) / (all - free))) * max);
+
+function scoreOf(n: Night, earlier: Night[], needMin: number): SleepScore {
+  const off: SleepScore['off'] = [];
+  const unchecked: SleepScore['unchecked'] = [];
+  const short = Math.max(0, needMin - n.minutes);
+  off.push({ why: 'short', points: Math.min(100, Math.round(short / 3)), minutes: short });
+  if (n.awakeMin === undefined) unchecked.push('awake');
+  else off.push({ why: 'awake', points: lost(n.awakeMin, 30, 90, 10), minutes: n.awakeMin });
+  const middle = (x: Timed) => clockMin((x.start + x.end) / 2, x.tz);
+  const [timed] = timedOf([n]), past = timedOf(earlier);
+  if (!timed || past.length < NORMAL_NIGHTS) unchecked.push('time');
+  else {
+    const away = Math.abs(turn(usualTime(past.map(middle)), middle(timed)));
+    off.push({ why: 'time', points: lost(away, 60, 180, 10), minutes: away });
+  }
+  const costs = off.filter((o) => o.points > 0).sort((a, b) => b.points - a.points);
+  return { day: n.day, points: Math.max(0, 100 - sum(costs.map((o) => o.points))), estimate: true, off: costs, unchecked };
+}
+
+/**
+ * The sleep of each of the last `back` days, with nights that look cut short marked as a piece. `today` is the app's day,
+ * or the calendar's when somebody is already up and the app's day hasn't begun (up at 03:45 with a day start of four). A
+ * piece doesn't count for that: it is more often a doze on the sofa before the real night.
+ */
+function sleepDays(records: AnyRecord[], c: HealthClock, back: number): { today: string; days: Map<string, LastNight> } {
+  const from = addDays(c.today, -back), next = addDays(c.today, 1);
+  const ahead = dayKeyAt(c.now, c.tz) === next;
+  const days = sleepByDay(records, c, from, ahead ? next : c.today);
+  // a few cut-short nights don't move the middle one, so the usual time to wake can come from all of them
+  const wake = normalOf(nightsIn(days, from, ahead ? c.today : addDays(c.today, -1)))?.wake;
+  for (const [d, n] of days) if (n.state === 'known' && cutShort(n, wake)) days.set(d, { state: 'partial', recordedMin: n.night.minutes });
+  const woke = days.get(next)?.state;
+  const today = ahead && (woke === 'known' || woke === 'conflict') ? next : c.today;
+  if (today !== next) days.delete(next);
+  return { today, days };
+}
+/** The known nights of the last `back` days, oldest first, the day the newest one could be from, and the days with only a piece or a conflict. */
+export function knownNights(records: AnyRecord[], c: HealthClock, back = NORMAL_DAYS): { today: string; nights: Night[]; unsure: string[] } {
+  const { today, days } = sleepDays(records, c, back);
+  return { today, nights: nightsIn(days, '', today), unsure: [...days].filter(([, n]) => n.state === 'partial' || n.state === 'conflict').map(([d]) => d) };
+}
+
+export function sleepNow(records: AnyRecord[], c: HealthClock, needMin = SLEEP_NEED_MIN): SleepNow {
+  const { today, days } = sleepDays(records, c, NORMAL_DAYS);
+  const weekFrom = addDays(today, -6);
+  const earlier = nightsIn(days, '', addDays(today, -1));
+  const measured = earlier.filter((n) => !n.fromTimes);
+  const normal = normalOf(measured);
+
+  let lastNight = days.get(today) ?? { state: 'missing' as const };
+  if (lastNight.state === 'missing' && dayKeyAt(c.now, c.tz) === today) {
+    if (clockMin(c.now, c.tz) < (normal?.wake ?? 9 * 60) + 60) lastNight = { ...lastNight, state: 'notYet' };
+  }
+  const known = lastNight.state === 'known' ? lastNight.night : undefined;
+  const latest = known ?? earlier.at(-1);
+  const week = nightsIn(days, weekFrom, today).filter((n) => !n.fromTimes).map((n) => n.minutes);
+  return {
+    lastNight,
+    ...(latest ? { latest: { night: latest, ageDays: diffDays(today, latest.day) } } : {}),
+    ...(known && !known.fromTimes ? { score: scoreOf(known, earlier, needMin) } : {}),
+    ...(normal ? { normal } : {}),
+    nightsToNormal: Math.max(0, NORMAL_NIGHTS - measured.length),
+    week: { nights: week.length, of: 7, from: weekFrom, to: today, ...(week.length >= WEEK_NIGHTS ? { avgMin: Math.round(sum(week) / week.length), under6h: week.filter((m) => m < 360).length } : {}) },
+  };
+}

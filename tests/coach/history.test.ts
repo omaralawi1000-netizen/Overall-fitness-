@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { archive, everything, mergeIn, past, type Kept, type Past } from '../../src/coach/history';
-import { exportBackup, parseBackup, restore } from '../../src/engine/backup';
-import { fresh, water } from '../engine/helpers';
+import { archive, everything, mergeIn, past, pastForBackup, restorePast, type Kept, type Past } from '../../src/coach/history';
+import { CHAT_KEYS, coachChat } from '../../src/coach/chat';
+import type { Ask } from '../../src/coach/send';
+import { PAST_KEY } from '../../src/coach/history';
+import { fresh, TZ } from '../engine/helpers';
 
 /** a phone's small saved values: JSON text by key, like localStorage */
 function store(failAfter = Infinity) {
@@ -170,26 +172,64 @@ describe('Coach history', () => {
   });
 });
 
-describe('chats in a backup', () => {
-  it('carry through export, check and restore; an older file with no chats opens as before', async () => {
-    const { e } = await fresh();
-    await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
-    const old = await exportBackup(e); // made the way every file was made before chats existed
-    expect('coach' in old).toBe(false);
-    expect((await parseBackup(JSON.stringify(old))).ok).toBe(true);
 
-    const b = await exportBackup(e, new Date(), run(0, 3));
-    const p = await parseBackup(JSON.stringify(b));
-    expect(p.ok && p.backup.coach?.msgs).toHaveLength(3);
-    // the chats are under the checksum, and a broken chat list is refused
-    const edited = JSON.parse(JSON.stringify(b)); edited.coach.msgs[0].text = 'changed';
-    expect((await parseBackup(JSON.stringify(edited))).ok).toBe(false);
-    const broken = JSON.parse(JSON.stringify(b)); broken.coach.msgs = [{ id: 1 }];
-    expect((await parseBackup(JSON.stringify(broken))).ok).toBe(false);
+const M = CHAT_KEYS.msgs;
+describe('the chat keeps old messages', () => {
+  const quiet: Ask = async () => ({ error: 'no', usd: 0, ms: 1 });
+  async function chatOn(k: Kept) {
+    const f = await fresh();
+    return { f, chat: coachChat({ engine: () => f.e, kept: k, ask: quiet, lang: () => 'en', tz: () => TZ, now: f.c.now }) };
+  }
 
-    const { e: other } = await fresh();
-    if (!p.ok) throw new Error('unreachable');
-    expect((await restore(other, p.backup, 'merge')).status).toBe('saved');
-    other.close(); e.close();
+  it('past 80, the oldest go to the history, the screen and what the model sees are as before', async () => {
+    const { k } = store();
+    k.put(M, run(0, 80));
+    const { chat } = await chatOn(k);
+    chat.mine('one more');
+    expect(chat.msgs).toHaveLength(80);
+    expect(past(k).map((x) => x.id)).toEqual(['m0']);
+    expect(k.get<{ convo: unknown[] }>('a2:coach.talk', { convo: [] }).convo).toEqual([]);
+  });
+
+  it('a new conversation keeps the old one in the history, and a full history keeps messages on screen', async () => {
+    const a = store();
+    a.k.put(M, run(0, 5));
+    const { chat } = await chatOn(a.k);
+    expect(chat.reset()).toBe(true);
+    expect(chat.msgs).toHaveLength(0);
+    expect(past(a.k)).toHaveLength(5);
+
+    const seed = new Map<string, string>([[M, JSON.stringify(run(0, 80))]]);
+    const k2: Kept = { get: (key, d) => (seed.has(key) ? JSON.parse(seed.get(key)!) : d), put: () => false };
+    const { chat: c2 } = await chatOn(k2);
+    c2.mine('x');
+    expect(c2.msgs).toHaveLength(81); // kept on screen, not dropped
+    expect(c2.reset()).toBe(false); // the history can't be saved, so the conversation is not cleared
+    expect(c2.msgs).toHaveLength(81);
+  });
+
+  it('a backup carries the whole history; a restore adds it to a phone that has chats and never touches them', () => {
+    const src = store();
+    src.k.put(M, run(100, 103));
+    archive(src.k, run(0, 100));
+    const text = pastForBackup(src.k, M)!;
+    expect(JSON.parse(text)).toHaveLength(103);
+    expect(PAST_KEY).toBe('a2:coach.past');
+
+    const dst = store();
+    dst.k.put(M, run(98, 101)); // a phone with its own, partly the same, chats
+    archive(dst.k, run(50, 60));
+    expect(restorePast(dst.k, text, M)).toBe(100 - 10 + 0); // 0-49 and 60-97 are new here; 98-100 are on screen
+    expect(restorePast(dst.k, text, M)).toBe(0);
+    expect(dst.k.get<Past[]>(M, [])).toHaveLength(3);
+    expect(restorePast(dst.k, undefined, M)).toBe(0);
+    expect(restorePast(dst.k, '{broken', M)).toBe(0);
+    const none = { get: dst.k.get, put: () => false } as Kept;
+    expect(restorePast(none, JSON.stringify(run(500, 510)), M)).toBeNull();
+  });
+
+  it('no history at all on an old install: nothing to carry', () => {
+    const { k } = store();
+    expect(pastForBackup(k, M)).toBeUndefined();
   });
 });

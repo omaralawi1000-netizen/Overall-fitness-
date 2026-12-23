@@ -31,6 +31,8 @@ export interface Envelope {
    * state it copies. Derived things record the stamps they were built from (`derived.ts`).
    */
   stamp?: string;
+  /** Identifies an unchanged copy from an explicitly connected legacy source. */
+  legacyImport?: { source: string; stamp: string };
   /** soft delete: hidden, kept */
   deleted?: { at: number; by: string };
   /** derived things: the stamp of each fact they were built from (`derived.ts` works out whether they are stale) */
@@ -57,6 +59,8 @@ export interface Session extends Envelope {
   endedAt?: number;
   pausedMs: number;
   pausedAt?: number;
+  /** how long it took, for one logged afterwards without a start time; with a start, the times say it */
+  durationSec?: number;
   rest?: Rest;
   note?: string;
 }
@@ -81,6 +85,8 @@ export interface WorkSet extends Envelope {
   type: 'warmup' | 'working';
   planned?: SetPlan;
   done?: SetDone;
+  /** Removed from the remaining plan. A performed set stays visible even if a stale plan was shortened. */
+  trimmed?: boolean;
   skipped?: boolean;
 }
 
@@ -101,11 +107,12 @@ export interface ExerciseDef {
 }
 export interface CustomExercise extends Envelope, Omit<ExerciseDef, 'id'> { kind: 'exercise' }
 
-export type ActivityType = 'wrestling' | 'run' | 'walk' | 'cycle' | 'swim' | 'row' | 'hike' | 'mobility' | 'other';
+export type ActivityType = 'wrestling' | 'run' | 'walk' | 'cycle' | 'swim' | 'row' | 'hike' | 'mobility' | 'stairs' | 'warmup' | 'recovery' | 'other';
 export interface Activity extends Envelope {
   kind: 'activity';
   type: ActivityType;
-  durationSec: number;
+  /** absent = not known ("I wrestled today") */
+  durationSec?: number;
   startAt?: number;
   distanceM?: number;
   rounds?: number;
@@ -115,20 +122,50 @@ export interface Activity extends Envelope {
   maxHr?: number;
   note?: string;
   name?: string;
+  /** Health Connect's own id for a watch activity: it stays the same when old Aven re-syncs and gives the activity a new id. */
+  hcId?: string;
+  /** the planned practice this was logged as (week.ts `occurrenceId`): of two runs planned that day, the one they tapped */
+  plannedAs?: string;
 }
 
 export interface RoutineItem { id: string; exerciseId: string; warmupSets: number; workingSets: number; repMin: number; repMax: number; restSec: number; supersetGroup?: string; note?: string; targetDurationSec?: number; targetDistanceM?: number }
-export interface Routine extends Envelope { kind: 'routine'; name: string; items: RoutineItem[]; note?: string; oneOff?: string }
+export interface Routine extends Envelope {
+  kind: 'routine'; name: string; items: RoutineItem[]; note?: string;
+  /** made for this one day only (YYYY-MM-DD): never listed, gone from the plan after it */
+  oneOff?: string;
+  /** a one-day copy of this routine ("only today"): a workout from it counts as that routine's */
+  basedOn?: string;
+}
+/** A session on one date beside the planned one, or a sport moved there: exactly one of `routineId` and `activity`. */
+export interface PlanExtra { id: string; date: string; routineId?: string; activity?: ActivityType; time?: string; originDate?: string }
+export type PauseReason = 'sick' | 'holiday' | 'injury' | 'other';
+/** A break from the plan, first and last day included; no `to` = until they are back. What was planned in it is hidden, not deleted. */
+export interface Pause { id: string; from: string; to?: string; reason?: PauseReason }
+/** The repeating week as it was up to and including `until`, so changing the week never rewrites what was planned before. */
+export interface EarlierWeek { until: string; mode: 'weekly' | 'rotation'; weekly: Record<number, string | null>; activities: Record<number, ActivityType[]>; sportTimes?: Plan['sportTimes'] }
 export interface Plan extends Envelope {
   kind: 'plan';
   mode: 'weekly' | 'rotation';
   /** 0 = Sunday … 6 = Saturday → routine id */
   weekly: Record<number, string | null>;
-  rotation: { order: string[]; pointer: number; perWeek: number };
+  /** `pointer` is the next one as of `since` (ms; absent: the plan's own `at`); workouts finished after it move it on (week.ts). A routine deleted since keeps its place and is passed over */
+  rotation: { order: string[]; pointer: number; perWeek: number; since?: number };
   overrides: { date: string; routineId: string; originDate?: string }[];
   cleared: string[];
   /** sport days: weekday → activity types */
   activities: Record<number, ActivityType[]>;
+  /** usual start of a weekday's sport, "17:00" on the phone's clock */
+  sportTimes?: Record<number, Partial<Record<ActivityType, string>>>;
+  extras?: PlanExtra[];
+  /** a weekday's sport that is off on one date */
+  sportOff?: { date: string; type: ActivityType }[];
+  pauses?: Pause[];
+  /** days they said they didn't train: answered, where a day with nothing logged is only unknown */
+  notTrained?: string[];
+  /** workouts and sports done before something else was planned for that same day: they don't settle it */
+  apart?: string[];
+  /** oldest first */
+  earlier?: EarlierWeek[];
 }
 
 // ── Food and body ─────────────────────────────────────────
@@ -136,7 +173,7 @@ export interface Plan extends Envelope {
 export type NutrientKey = 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre' | 'sugar' | 'satFat' | 'sodium';
 export type Nutrients = Partial<Record<NutrientKey, number>>;
 export type FoodDataSource = 'reference' | 'off' | 'custom' | 'recipe' | 'quick' | 'estimate';
-export interface Portion { amount: number; unit: 'g' | 'ml' | 'piece' | 'portion'; label?: string; countWord?: string }
+export interface Portion { amount: number; unit: 'g' | 'ml' | 'piece' | 'portion'; label?: string; countWord?: string; recipeYield?: number }
 export interface FoodLog extends Envelope {
   kind: 'food';
   name: string;
@@ -152,14 +189,56 @@ export interface FoodLog extends Envelope {
   brand?: string;
   note?: string;
 }
+/** One food inside a recipe or a saved meal, like a logged food: its numbers for this amount are copied in. */
+export interface FoodPart {
+  name: string;
+  foodRef?: string;
+  dataSource: FoodDataSource;
+  brand?: string;
+  portion: Portion;
+  grams?: number;
+  ml?: number;
+  estimated?: boolean;
+  nutrients: Nutrients;
+}
+/**
+ * A food of your own: `own` is a food you added (numbers per 100 g or ml), `recipe` a dish made of ingredients (`parts`,
+ * cooked into `servings`, weighing `cookedGrams` when weighed), `meal` foods you often eat together, logged in one go.
+ */
+export interface FoodItem extends Envelope {
+  kind: 'foodItem';
+  type: 'own' | 'recipe' | 'meal';
+  name: string;
+  brand?: string;
+  barcode?: string;
+  basis?: 'g' | 'ml';
+  per100?: Nutrients;
+  /** grams per ml, only when known */
+  density?: number;
+  portions?: { label: string; amount: number }[];
+  parts?: FoodPart[];
+  servings?: number;
+  cookedGrams?: number;
+  /** other names it goes by */
+  words?: string[];
+  note?: string;
+}
 export interface DayNote extends Envelope { kind: 'dayNote'; foodComplete?: boolean; note?: string }
-export interface Water extends Envelope { kind: 'water'; ml: number }
-export interface Bodyweight extends Envelope { kind: 'bodyweight'; kg: number; entered?: Entered }
-export interface Measurement extends Envelope { kind: 'measurement'; part: 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'; cm: number }
+export interface Water extends Envelope { kind: 'water'; ml: number; dateOnly?: true }
+export interface Bodyweight extends Envelope { kind: 'bodyweight'; kg: number; entered?: Entered; dateOnly?: true; dateOnlyOrder?: number }
+export interface Measurement extends Envelope { kind: 'measurement'; part: 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'; cm: number; entered?: Entered; dateOnly?: true }
 
 // ── Health ────────────────────────────────────────────────
 
-export interface Sleep extends Envelope { kind: 'sleep'; start: number; end: number; minutes?: number; deepMin?: number; remMin?: number; lightMin?: number; awakeMin?: number }
+/** One stretch of a night. `asleep` = the source didn't say which stage. */
+export interface SleepStage { stage: 'awake' | 'light' | 'deep' | 'rem' | 'asleep'; at: number; min: number }
+export interface Sleep extends Envelope {
+  kind: 'sleep'; start: number; end: number; minutes?: number; deepMin?: number; remMin?: number; lightMin?: number; awakeMin?: number;
+  /** the stages in order, when the source gives them; the minutes above are their sums */
+  stageList?: SleepStage[];
+  /** average heart rate while asleep, only from enough readings (`asleepAverage` in src/health/heart.ts) */
+  avgHr?: number;
+}
 export interface HealthDay extends Envelope {
   kind: 'healthDay';
   steps?: number; activeKcal?: number; totalKcal?: number; distanceM?: number; floors?: number;
@@ -171,7 +250,12 @@ export interface HealthDay extends Envelope {
 // ── The Coach ─────────────────────────────────────────────
 
 export type MemoryTopic = 'about' | 'goal' | 'promise' | 'preference' | 'health' | 'life';
-export interface GoalPlan { metric: 'weight' | 'lift' | 'other'; target?: number; reps?: number; by?: string; startDate: string; start?: number; status?: 'done' | 'dropped'; endedOn?: string; plan?: string }
+export interface GoalPlan { metric: 'weight' | 'lift' | 'other'; target?: number; reps?: number; by?: string; startDate: string; start?: number; status?: 'done' | 'dropped'; endedOn?: string; plan?: string;
+  /** a number of sessions every week (`target`), and which kind counts; the metric stays 'other', which older builds know */
+  weekly?: 'lifting' | 'sport' | 'any' }
+export type FocusKind = 'sessions' | 'finishSets' | 'beat' | 'muscle' | 'protein' | 'logFood' | 'keep';
+/** What to do and the number that says whether it happened: sessions, share of planned sets, sets for a muscle, grams, days. */
+export interface WeekFocus { week: string; kind: FocusKind; target: number; exerciseId?: string; muscle?: string; goalId?: string }
 export interface MemoryCard extends Envelope {
   kind: 'memory';
   text: string;
@@ -184,10 +268,23 @@ export interface MemoryCard extends Envelope {
   origin: 'said' | 'agreed' | 'learned';
   exerciseIds?: string[];
   goal?: GoalPlan;
+  /** One thing picked in the weekly review to work on in the week that starts on `week` (src/progress/review.ts). */
+  focus?: WeekFocus;
+  /** Earlier standing schedule whose end date follows this scheduled replacement. */
+  previousScheduleId?: string;
   was?: { text: string; at: number }[];
 }
 export type LadderStage = 'observation' | 'recommendation' | 'proposal' | 'accepted' | 'undone' | 'dismissed' | 'expired';
-export interface CoachItem extends Envelope { kind: 'coachItem'; stage: LadderStage; text: string; expiresAt?: number; actionId?: string }
+export type QuietCheckInTopic = 'consistency' | 'food' | 'sleep' | 'weight';
+export type CheckInEvent = 'workout' | 'wrestling';
+export interface CoachItem extends Envelope {
+  kind: 'coachItem'; stage: LadderStage; text: string; expiresAt?: number; actionId?: string;
+  /** A question the person explicitly requested after a completed event, optionally on a specific date. */
+  checkIn?: { after: CheckInEvent; eventDay?: string; askedAfterId?: string; claimUntil?: number; quietPermission?: string; nextStart?: boolean; excludeSessions?: string[]; outcome?: { text: string; at: number } };
+  /** A request to stop initiating a topic. It carries a category, never the reason the person gave. */
+  quietTopic?: QuietCheckInTopic;
+  quietVersion?: number;
+}
 
 // ── Settings ──────────────────────────────────────────────
 
@@ -199,20 +296,26 @@ export interface Settings extends Envelope {
   units: { weight: 'kg' | 'lb'; distance: 'km' | 'mi'; length: 'cm' | 'in' };
   restDefaultSec: number;
   targets: { kcal?: number; protein?: number; carbs?: number; fat?: number; fibre?: number; waterMl?: number };
+  /** their own weight jump per exercise id, in kg; without one the standard step counts (`incrementFor`) */
+  weightSteps?: Record<string, number>;
   name?: string;
+  /** About the person, all optional. Stored in cm and kg, whatever the display units. */
+  body?: { birthYear?: number; sex?: 'male' | 'female'; heightCm?: number; goalWeightKg?: number };
 }
 
 export type AnyRecord = Session | Slot | WorkSet | CustomExercise | Activity | Routine | Plan | FoodLog | DayNote | Water | Bodyweight
-  | Measurement | Sleep | HealthDay | MemoryCard | CoachItem | Settings;
+  | Measurement | Sleep | HealthDay | MemoryCard | CoachItem | Settings | FoodItem;
 export type Kind = AnyRecord['kind'];
 export const KINDS: readonly Kind[] = ['session', 'slot', 'set', 'exercise', 'activity', 'routine', 'plan', 'food', 'dayNote', 'water',
-  'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings'];
+  'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings', 'foodItem'];
 export type RecordOf<K extends Kind> = Extract<AnyRecord, { kind: K }>;
 
 // ── The action log ────────────────────────────────────────
 
 /** One record touched by an action: only the fields that changed. No `before` = it was created by this action. */
 export interface Change { id: string; kind: Kind; before?: Record<string, unknown>; after: Record<string, unknown> }
+/** Undo state of a receipt that already existed on the destination of a restore. */
+export interface ReceiptState { id: string; before: string | null; after: string | null }
 export interface Action {
   id: string;
   at: number;
@@ -223,11 +326,35 @@ export interface Action {
   /** plain words for the history ("Ticked set 2 of Bench press: 8 × 80 kg") */
   label: string;
   changes: Change[];
+  receiptStates?: ReceiptState[];
+  /** an import from old Aven, or a restore that carries one along: when that data was saved over there (mergeOld.ts `SavedAt`) */
+  saved?: { from: number; to: number; local?: true };
+  /** an import that only added what was missing (an older file, or one that can't be dated): it says nothing about what is newest */
+  addsOnly?: true;
+  /**
+   * What old Aven said about a record where that isn't what the record says after this action: the person's own change was
+   * kept, or old Aven had deleted it (`deleted: true`). null: not known. The next import compares with it (mergeOld.ts).
+   */
+  old?: Record<string, Record<string, unknown> | null>;
+  /** the import ran by itself, not started by the person, and `old` says something */
+  auto?: true;
+  /** a restore: when the settings it brought were picked by the person on the phone the file is from, by flat key ("targets.kcal") */
+  picked?: Record<string, number>;
+  /** a restore: when the settings it brought last changed over there, picked or not, by flat key */
+  dated?: Record<string, number>;
   /** this action is the Undo of that one */
   undoes?: string;
   /** that action undid this one */
   undoneBy?: string;
+  /**
+   * Counts up with every action this database saves, so two saved in the same millisecond keep their order (history,
+   * "undo the last one"). Actions saved before 3 Dec 2026 have none and sort first within their millisecond.
+   */
+  seq?: number;
 }
+
+/** The type of the entry an import leaves when it changed nothing here but learned something (`saved`, `old`). The history doesn't show it. */
+export const CHECKED = 'import.checked';
 
 /** Fields of the envelope the engine owns: callers never set them in a patch. */
 export const ENGINE_FIELDS = ['id', 'kind', 'v', 'createdAt', 'updatedAt', 'rev', 'stamp'] as const;

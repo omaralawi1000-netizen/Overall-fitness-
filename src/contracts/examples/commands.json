@@ -1,0 +1,23 @@
+{
+  "about": "DRAFT. Requests every surface sends, and requests that must be turned away before anything decides (docs/contracts.md). The TypeScript reader (src/contracts/commands.ts readRequest) and the Kotlin core's reader must agree on every one.",
+  "valid": [
+    { "requestId": "n-1", "command": "set.done", "source": "lock", "atWall": 1765040000000, "workoutId": "w1", "forRev": 4, "atMono": 5000000, "params": { "setId": "s2" } },
+    { "requestId": "n-2", "command": "set.adjust", "source": "watch", "atWall": 1765040000000, "workoutId": "w1", "forRev": 4, "atMono": 5000000, "params": { "setId": "s2", "kg": 82.5, "reps": 8 } },
+    { "requestId": "n-3", "command": "rest.add", "source": "lock", "atWall": 1765040000000, "workoutId": "w1", "forRev": 5, "atMono": 5000000, "params": { "sec": 30 } },
+    { "requestId": "n-4", "command": "rest.alarm", "source": "system", "atWall": 1765040000000, "workoutId": "w1", "forRev": 0, "atMono": 5090000, "params": { "ticket": "w1#5" } },
+    { "requestId": "e-1", "command": "water.log", "source": "screen", "atWall": 1765040000000, "params": { "ml": 250 } },
+    { "requestId": "e-2", "command": "food.log_estimate", "source": "coach", "atWall": 1765040000000, "params": { "food": "skyr", "amount": 200, "unit": "g", "kcal": 130, "protein": 22, "meal": "breakfast" } },
+    { "requestId": "e-3", "command": "target.set", "source": "coach", "atWall": 1765040000000, "params": { "key": "protein", "value": 180 } }
+  ],
+  "invalid": [
+    { "why": "unknown command", "request": { "requestId": "x-1", "command": "set.delete_everything", "source": "screen", "atWall": 1765040000000, "params": {} } },
+    { "why": "no request id", "request": { "command": "water.log", "source": "screen", "atWall": 1765040000000, "params": { "ml": 250 } } },
+    { "why": "a live-workout command without the revision it was drawn for", "request": { "requestId": "x-3", "command": "set.done", "source": "lock", "atWall": 1765040000000, "workoutId": "w1", "atMono": 5000000, "params": { "setId": "s2" } } },
+    { "why": "an alarm can only come from the system", "request": { "requestId": "x-4", "command": "rest.alarm", "source": "watch", "atWall": 1765040000000, "workoutId": "w1", "forRev": 0, "atMono": 5000000, "params": { "ticket": "w1#5" } } },
+    { "why": "a weight that is not sane", "request": { "requestId": "x-5", "command": "set.adjust", "source": "watch", "atWall": 1765040000000, "workoutId": "w1", "forRev": 4, "atMono": 5000000, "params": { "setId": "s2", "kg": -5 } } },
+    { "why": "reps that are not whole", "request": { "requestId": "x-6", "command": "set.adjust", "source": "lock", "atWall": 1765040000000, "workoutId": "w1", "forRev": 4, "atMono": 5000000, "params": { "setId": "s2", "reps": 7.5 } } },
+    { "why": "an unknown parameter", "request": { "requestId": "x-7", "command": "water.log", "source": "screen", "atWall": 1765040000000, "params": { "ml": 250, "litres": 1 } } },
+    { "why": "a parameter missing", "request": { "requestId": "x-8", "command": "plan.move", "source": "coach", "atWall": 1765040000000, "params": { "from": "2026-12-08" } } },
+    { "why": "the lock screen cannot set targets", "request": { "requestId": "x-9", "command": "target.set", "source": "lock", "atWall": 1765040000000, "params": { "key": "kcal", "value": 2800 } } }
+  ]
+}

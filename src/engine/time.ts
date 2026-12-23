@@ -24,6 +24,9 @@ export function wallClock(ms: number, tz: string): { y: number; m: number; d: nu
   return { y: p.year, m: p.month, d: p.day, h: p.hour % 24, min: p.minute };
 }
 
+/** A day can start at 0–6 o'clock. */
+export const MAX_DAY_START = 6;
+
 /**
  * The day (YYYY-MM-DD) a moment belongs to, honouring the person's day start: with a 04:00 start, 01:30 is still
  * yesterday. The local hour is compared (not "four hours earlier"), so a night that crosses a clock change is still right.
@@ -41,6 +44,9 @@ export function isDayKey(s: unknown): s is string {
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 }
+
+/** Is this a time of day written as HH:MM? */
+export const isClock = (s: unknown): s is string => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 
 // Calendar maths on day keys runs in UTC, where there are no clock changes, so adding days can never skip or repeat one.
 const toUtc = (key: string) => { const [y, m, d] = key.split('-').map(Number); return Date.UTC(y, m - 1, d); };

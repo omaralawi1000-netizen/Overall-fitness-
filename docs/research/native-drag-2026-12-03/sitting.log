@@ -1,0 +1,88 @@
+Success
+  build: rn-gh-flagoff.apk local d52bd859836a phone d52bd859836a
+== flag OFF (round 1)  (dev.aven2.blurtest.rn)
+  126 gaps over 1.05s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 gaps over 1.05s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 gaps over 1.06s = 119 Hz; median 8.3 ms; late (>12.5 ms) 1 at [371] ms; >21 ms 0
+  125 gaps over 1.05s = 119 Hz; median 8.3 ms; late (>12.5 ms) 1 at [883] ms; >21 ms 0
+  126 gaps over 1.07s = 117 Hz; median 8.3 ms; late (>12.5 ms) 3 at [375, 825, 992] ms; >21 ms 0
+  126 gaps over 1.06s = 119 Hz; median 8.3 ms; late (>12.5 ms) 1 at [783] ms; >21 ms 0
+  117 gaps over 0.97s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  114 gaps over 0.97s = 118 Hz; median 8.3 ms; late (>12.5 ms) 1 at [392] ms; >21 ms 1
+  total: 986 frame gaps, 7 late (0.7 %)
+  gfxinfo: Total frames rendered: 1652; Janky frames: 14 (0.85%); 99th percentile: 16ms; 99th gpu percentile: 12ms; Total frames rendered: 1653
+  phases, all 120 frames (ms avg): wait+input 1.2, animation 1.7, layout+record 0.3, sync 0.1, gpu-issue+swap 7.1, total 10.5
+Success
+  build: rn-ghpress.apk local 091aeaaf546d phone 091aeaaf546d
+== flag ON (round 1)  (dev.aven2.blurtest.rn)
+  118 gaps over 1.00s = 118 Hz; median 8.3 ms; late (>12.5 ms) 1 at [483] ms; >21 ms 1
+  126 gaps over 1.05s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 gaps over 1.05s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 gaps over 1.05s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 gaps over 1.05s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 gaps over 1.05s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 gaps over 1.05s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 gaps over 1.05s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  total: 1000 frame gaps, 1 late (0.1 %)
+  gfxinfo: Total frames rendered: 2144; Janky frames: 1 (0.05%); 99th percentile: 19ms; 99th gpu percentile: 14ms
+  phases, all 120 frames (ms avg): wait+input 1.0, animation 1.7, layout+record 0.3, sync 0.1, gpu-issue+swap 12.1, total 15.3
+  phases, 18 frames over 16.7 ms (ms avg): wait+input 0.9, animation 1.8, layout+record 0.3, sync 0.1, gpu-issue+swap 14.7, total 17.9
+Success
+  build: rn-gh-flagoff.apk local d52bd859836a phone d52bd859836a
+== flag OFF (round 2)  (dev.aven2.blurtest.rn)
+  117 gaps over 0.99s = 118 Hz; median 8.3 ms; late (>12.5 ms) 2 at [383, 425] ms; >21 ms 0
+  106 gaps over 0.88s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  117 gaps over 0.98s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  108 gaps over 0.91s = 119 Hz; median 8.3 ms; late (>12.5 ms) 1 at [275] ms; >21 ms 0
+  117 gaps over 0.98s = 119 Hz; median 8.3 ms; late (>12.5 ms) 1 at [842] ms; >21 ms 0
+  112 gaps over 0.94s = 119 Hz; median 8.3 ms; late (>12.5 ms) 1 at [225] ms; >21 ms 0
+  119 gaps over 1.00s = 119 Hz; median 8.3 ms; late (>12.5 ms) 1 at [158] ms; >21 ms 0
+  112 gaps over 0.94s = 119 Hz; median 8.3 ms; late (>12.5 ms) 1 at [417] ms; >21 ms 0
+  total: 908 frame gaps, 7 late (0.8 %)
+  gfxinfo: Total frames rendered: 1072; Janky frames: 11 (1.03%); 99th percentile: 15ms; 99th gpu percentile: 10ms
+  phases, all 120 frames (ms avg): wait+input 1.1, animation 1.7, layout+record 0.3, sync 0.1, gpu-issue+swap 6.9, total 10.1
+Success
+  build: rn-ghpress.apk local 091aeaaf546d phone 091aeaaf546d
+== flag ON (round 2)  (dev.aven2.blurtest.rn)
+  105 gaps over 0.90s = 117 Hz; median 8.3 ms; late (>12.5 ms) 1 at [542] ms; >21 ms 1
+  114 gaps over 0.95s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  116 gaps over 0.97s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  116 gaps over 0.97s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  114 gaps over 0.95s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  107 gaps over 0.89s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  109 gaps over 0.91s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  116 gaps over 0.97s = 120 Hz; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  total: 897 frame gaps, 1 late (0.1 %)
+  gfxinfo: Total frames rendered: 1064; Janky frames: 2 (0.19%); 99th percentile: 19ms; 99th gpu percentile: 14ms; Total frames rendered: 1065
+  phases, all 120 frames (ms avg): wait+input 1.1, animation 1.8, layout+record 0.3, sync 0.2, gpu-issue+swap 11.9, total 15.2
+  phases, 18 frames over 16.7 ms (ms avg): wait+input 1.2, animation 1.8, layout+record 0.4, sync 0.2, gpu-issue+swap 14.6, total 18.2
+Success
+  build: rn-ghpress.apk local 091aeaaf546d phone 091aeaaf546d
+== tap after drag: flag ON, gesture-handler button
+  round 1: button at (941, 833), numbers ['0'] -> ['1']: counted
+  round 2: button at (941, 2349), numbers ['1'] -> ['2']: counted
+  round 3: button at (941, 833), numbers ['2'] -> ['3']: counted
+  round 4: button at (941, 2349), numbers ['3'] -> ['4']: counted
+  round 5: button at (941, 833), numbers ['4'] -> ['5']: counted
+  round 6: button at (941, 2349), numbers ['5'] -> ['1']: counted
+  6 of 6 taps counted
+Success
+  build: rn-syncprops.apk local 11d6fd0a5e33 phone 11d6fd0a5e33
+== tap after drag: flag ON, React Native Pressable
+  round 1: button at (941, 833), numbers ['0'] -> ['1']: counted
+  round 2: button at (941, 2349), numbers ['1'] -> ['2']: counted
+  round 3: button at (941, 833), numbers ['2'] -> ['3']: counted
+  round 4: button at (941, 2349), numbers ['3'] -> ['4']: counted
+  round 5: button at (941, 833), numbers ['4'] -> ['5']: counted
+  round 6: button at (941, 833), numbers ['5'] -> ['1']: counted
+  6 of 6 taps counted
+Success
+  build: rn-gh-flagoff.apk local d52bd859836a phone d52bd859836a
+== tap after drag: flag OFF, gesture-handler button
+  round 1: button at (941, 833), numbers ['0'] -> ['1']: counted
+  round 2: button at (941, 2349), numbers ['1'] -> ['2']: counted
+  round 3: button at (941, 833), numbers ['2'] -> ['3']: counted
+  round 4: button at (941, 2349), numbers ['3'] -> ['4']: counted
+  round 5: button at (941, 833), numbers ['4'] -> ['5']: counted
+  round 6: button at (941, 2349), numbers ['5'] -> ['1']: counted
+  6 of 6 taps counted

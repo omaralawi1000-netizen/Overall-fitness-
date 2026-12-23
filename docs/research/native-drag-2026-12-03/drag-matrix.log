@@ -1,0 +1,83 @@
+Success
+== RN baseline, blur 24, moving on  (dev.aven2.blurtest.rn)
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.07s = 119 fps; median 8.3 ms; late (>12.5 ms) 2; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  total: 1008 frame gaps, 9 late (0.9 %)
+  gfxinfo: Total frames rendered: 1335; Janky frames: 8 (0.60%); 99th percentile: 12ms; 99th gpu percentile: 8ms; Total frames rendered: 1335; Janky frames: 8 (0.60%); 99th percentile: 12ms; 99th gpu percentile: 8ms
+  phases, all 120 frames (ms avg): wait+input 1.0, animation 1.8, layout+record 0.3, sync 0.1, gpu-issue+swap 6.8, total 10.1
+== RN baseline, blur OFF, moving on  (dev.aven2.blurtest.rn)
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.07s = 119 fps; median 8.3 ms; late (>12.5 ms) 2; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  127 frames over 1.07s = 119 fps; median 8.3 ms; late (>12.5 ms) 2; >21 ms 0
+  127 frames over 1.06s = 120 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 0
+  total: 1008 frame gaps, 9 late (0.9 %)
+  gfxinfo: Total frames rendered: 1365; Janky frames: 9 (0.66%); 99th percentile: 11ms; 99th gpu percentile: 7ms; Total frames rendered: 1365; Janky frames: 9 (0.66%); 99th percentile: 11ms; 99th gpu percentile: 7ms
+  phases, all 120 frames (ms avg): wait+input 1.0, animation 1.9, layout+record 0.3, sync 0.1, gpu-issue+swap 5.0, total 8.3
+== RN baseline, blur 24, moving OFF  (dev.aven2.blurtest.rn)
+  98 frames over 3.31s = 30 fps; median 8.3 ms; late (>12.5 ms) 4; >21 ms 2
+  96 frames over 1.37s = 70 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  100 frames over 1.38s = 72 fps; median 8.3 ms; late (>12.5 ms) 2; >21 ms 2
+  96 frames over 1.30s = 74 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  99 frames over 1.42s = 70 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  97 frames over 1.30s = 75 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  99 frames over 1.45s = 68 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  97 frames over 1.40s = 69 fps; median 8.3 ms; late (>12.5 ms) 1; >21 ms 1
+  total: 774 frame gaps, 12 late (1.6 %)
+  gfxinfo: Total frames rendered: 782; Janky frames: 11 (1.41%); 99th percentile: 21ms; 99th gpu percentile: 16ms; Total frames rendered: 782; Janky frames: 11 (1.41%); 99th percentile: 21ms; 99th gpu percentile: 16ms
+  phases, all 120 frames (ms avg): wait+input 0.9, animation 0.8, layout+record 0.2, sync 0.2, gpu-issue+swap 9.6, total 11.7
+  phases, 6 frames over 16.7 ms (ms avg): wait+input 1.7, animation 0.4, layout+record 1.8, sync 0.2, gpu-issue+swap 15.6, total 19.6
+== Compose, blur 24, moving on  (dev.aven2.blurtest)
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  total: 1008 frame gaps, 0 late (0.0 %)
+  gfxinfo: Total frames rendered: 1349; Janky frames: 0 (0.00%); 99th percentile: 13ms; 99th gpu percentile: 9ms; Total frames rendered: 1349; Janky frames: 0 (0.00%); 99th percentile: 13ms; 99th gpu percentile: 9ms
+  phases, all 120 frames (ms avg): wait+input 0.9, animation 0.9, layout+record 0.9, sync 0.1, gpu-issue+swap 7.8, total 10.5
+Success
+== RN sync-props flag, blur 24, moving on  (dev.aven2.blurtest.rn)
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  127 frames over 1.05s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  total: 1008 frame gaps, 0 late (0.0 %)
+  gfxinfo: Total frames rendered: 1356; Janky frames: 1 (0.07%); 99th percentile: 15ms; 99th gpu percentile: 12ms; Total frames rendered: 1356; Janky frames: 1 (0.07%); 99th percentile: 15ms; 99th gpu percentile: 12ms
+  phases, all 120 frames (ms avg): wait+input 1.0, animation 1.9, layout+record 0.3, sync 0.2, gpu-issue+swap 6.9, total 10.2
+== RN sync-props flag, hands-off  (dev.aven2.blurtest.rn)
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  total: 375 frame gaps, 0 late (0.0 %)
+  gfxinfo: Total frames rendered: 506; Janky frames: 0 (0.00%); 99th percentile: 20ms; 99th gpu percentile: 17ms; Total frames rendered: 506; Janky frames: 0 (0.00%); 99th percentile: 20ms; 99th gpu percentile: 17ms
+  phases, all 120 frames (ms avg): wait+input 0.4, animation 1.7, layout+record 1.2, sync 0.1, gpu-issue+swap 16.0, total 19.2
+  phases, 118 frames over 16.7 ms (ms avg): wait+input 0.4, animation 1.7, layout+record 1.2, sync 0.1, gpu-issue+swap 16.2, total 19.6
+== RN sync-props flag, blur 24, moving on (repeat)  (dev.aven2.blurtest.rn)
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  126 frames over 1.04s = 121 fps; median 8.3 ms; late (>12.5 ms) 0; >21 ms 0
+  total: 1000 frame gaps, 0 late (0.0 %)
+  gfxinfo: Total frames rendered: 1364; Janky frames: 1 (0.07%); 99th percentile: 18ms; 99th gpu percentile: 15ms; Total frames rendered: 1364; Janky frames: 1 (0.07%); 99th percentile: 18ms; 99th gpu percentile: 15ms
+  phases, all 120 frames (ms avg): wait+input 0.5, animation 2.0, layout+record 0.4, sync 0.2, gpu-issue+swap 8.1, total 11.1

@@ -74,7 +74,8 @@ MacroFactor or something." Omar: "We should not have it now or plan it now. It's
 - **Data trust**: unfinished days, odd entries and odd weigh-ins are flagged, never counted silently.
 
 **Lookups:** when the fact sheet isn't enough, the AI asks the app for more (food log, a lift's history, past
-conversations, the handbook, the web) and gets real data back, up to 3 rounds per answer.
+conversations, the handbook, the web) and gets real data back, up to 3 rounds per answer. Built 22 Dec for his own records
+and old chats (up to 4 looks an answer); the handbook, how the app itself works, is still to come (`docs/coach/IN-APP.md`).
 
 **The internet:** web search with sources shown as tappable chips, for facts the data can't hold (recipes, a new study,
 "is this supplement safe"). General knowledge is kept apart from your data, and never used to make claims about you.
@@ -100,7 +101,8 @@ things) arrive as a **preview** first, and nothing happens until you tap Apply.
 and 6"), common foods with an amount ("200 g skyr og to æg"), water and weight are read by a small parser on the phone
 and logged on the next frame, with the same card and Undo, online or offline, key or no key. Only what the parser can't
 read with confidence (a dish, a photo, a vague "a bowl of pasta") goes to the AI, and then as an estimate to review.
-The AI is for real coaching: questions, plans, patterns, changes. The parser has its own tests (Danish and English, the
+Connected to the Coach's text box on 22 Dec, with sport, "start push", "move pull to Thursday" and "undo": what it reads and
+when it hands over is in `docs/coach/IN-APP.md` "Without a key". The AI is for real coaching: questions, plans, patterns, changes. The parser has its own tests (Danish and English, the
 dictation slips in LESSONS.md) and the exam's logging conversations (3, 4, 5) must pass through it.
 
 Build notes: one pure action layer (validate → apply → undo, each tested) replaces `agent.ts` executors. Hard limits
@@ -232,6 +234,20 @@ Build notes: the old 6-step form (`Onboarding.tsx`) and `starter.ts` become the 
 - **The brain is swappable** (Omar, 1 Dec): every model the Coach may run on is a brain in `src/coach/brains.ts`, and
   `COACH_BRAINS` there names the one per route tier. A new model is qualified by one exam command before it is used.
   How: §8 "Switching the brain".
+- **Living Coach merged with two things kept as on main (6 Dec 2026).** The Living Coach branch (`living-coach-s1`) came
+  into the app's base with everything else it brought (memory, check-ins, logging by date, the receipt rows, charts,
+  Think deeper, keyless local answers), except two settings, set back to what main has:
+  - **Brains:** as on main that day; since 9 Dec everyday and deep questions run on Sonnet 5.5, never Haiku (Omar), and big ones on Opus 5.5.
+  - **Rules:** the Safety section as on main. No added fixed red-flags rule, and no automatic on-phone emergency reply
+    or red-flag retry from that branch, after Omar on 1 Dec: "It's almost like a safety coach now... This is ruining the
+    coach". Guarded by `tests/coach/sprint1-blockers.test.ts` and `tests/coach/send.test.ts`.
+  Omar handed both calls to his coordinator on 6 Dec ("Yes please, you can do whatever you want. Just make it as good as
+  possible."). The branch's "Living Coach" card on the home was left out; the Coach opens from the tab bar's Coach button on every screen.
+- **The phone Coach speaks the app's language (6 Dec 2026).** It no longer has its own English/Dansk switch or reads the
+  phone's locale: it uses `src/native/lang.ts` like the workout (English for now), so one build never mixes two languages.
+  The Danish words stay beside every English one for when the app gets its own switch. What the person writes still decides
+  the language of the answer itself (the rule as on main: "Reply in the person's language"), so a Danish question gets a
+  Danish answer and its chart; the app's own words around it stay in the app's language.
 - **Spend** is tracked per month with a limit in the person's currency.
 - On rate limits or errors it retries once and then says so plainly, with the logging fallback still working.
 - **Real limits, not assumed ones** (checked 27 Oct): Google publishes per-model request limits only inside AI Studio
@@ -1204,7 +1220,8 @@ From the 1 Nov blank-page notes (spec defects found then; no fixes yet unless ma
 4. **Reminder expiry.** Promises without a date never end. On a PWA, messages only show when the app opens, so last
    night's evening nudge could appear the next morning. Each message needs an expiry. Open.
 5. **No-key fallback.** §6 covers onboarding without a key and §4 computed notes, but nothing says what happens when
-   someone with no key types "why is my row stuck?" into the chat, or when a key runs out mid-day. Open.
+   someone with no key types "why is my row stuck?" into the chat, or when a key runs out mid-day. Plain logging works
+   without one since 22 Dec (`docs/coach/IN-APP.md` "Without a key"); a real question gets the key card. The rest is open.
 6. **Web text is data, never instructions.** §2 adds web search and lookups with no rule that outside text (web pages,
    food labels, recipe or photo text) can never trigger an action, write memory or change a target. Open (tech scan,
    "Prompt-injection rule: outside text can never act").

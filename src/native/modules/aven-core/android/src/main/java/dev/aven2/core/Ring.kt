@@ -1,0 +1,91 @@
+package dev.aven2.core
+
+import android.app.ActivityManager
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import org.json.JSONObject
+
+/**
+ * Saying that the rest is over (docs/workout.md, "When the phone is locked").
+ *
+ * In Aven with the screen on, the workout already shows "Go" and taps the finger, so there is only the tone. Anywhere
+ * else (locked, another app, Aven closed) it is a notification: the tone on the alarm volume, so it is heard with the
+ * phone on vibrate and over music, which dips for it, plus a buzz.
+ */
+object Ring {
+  private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
+
+  fun over(context: Context, state: JSONObject) {
+    Surfaces.channels(context)
+    val allowed = manager(context).areNotificationsEnabled()
+    val alert = manager(context).getNotificationChannel(Surfaces.CH_ALERT)
+    if (allowed && alert.importance == NotificationManager.IMPORTANCE_NONE) {
+      Core.log(context, "rest over: he switched just this alert off") // his choice in the phone's settings: no tone, no buzz
+      return
+    }
+    if (inFront(context)) {
+      // the sound he has on this alert in the phone's settings, if any
+      val sound = alert.sound.takeIf { alert.importance >= NotificationManager.IMPORTANCE_DEFAULT }
+      Core.log(context, "rest over: in Aven, ${if (sound == null) "no sound" else "tone only"}")
+      if (sound != null) tone(context.applicationContext, sound)
+      return
+    }
+    manager(context).notify(Surfaces.ALERT, Surfaces.alert(context, state))
+    val silent = context.getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_SILENT
+    // the two cases where Android leaves out a notification's buzz
+    if (!allowed || silent) buzz(context)
+    Core.log(context, "rest over: asked Android to alert (notifications ${if (allowed) "on" else "OFF"}, ringer ${if (silent) "silent" else "not silent"})")
+  }
+
+  /** The alert goes when the workout moves on, and when he is back in Aven. */
+  fun clear(context: Context) = manager(context).cancel(Surfaces.ALERT)
+
+  /** Aven is what he is looking at (a look at the lock screen is not that). */
+  fun inFront(context: Context): Boolean {
+    val app = context.getSystemService(ActivityManager::class.java).runningAppProcesses?.firstOrNull { it.processName == context.packageName }
+    return app?.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+      && context.getSystemService(PowerManager::class.java).isInteractive
+      && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+  }
+
+  private var playing: Ringtone? = null // kept until the next one: a tone nobody holds can stop halfway
+
+  private fun tone(context: Context, uri: Uri) {
+    val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+    val audio = context.getSystemService(AudioManager::class.java)
+    val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attributes).build()
+    try {
+      val sound = RingtoneManager.getRingtone(context, uri) ?: return
+      sound.audioAttributes = attributes
+      audio.requestAudioFocus(focus)
+      playing?.stop()
+      playing = sound
+      sound.play()
+    } catch (e: Exception) {
+      Core.log(context, "tone failed: ${e.javaClass.simpleName}: ${e.message}")
+    } finally {
+      Handler(Looper.getMainLooper()).postDelayed({ audio.abandonAudioFocusRequest(focus) }, 2_000)
+    }
+  }
+
+  private fun buzz(context: Context) {
+    val vibrator = context.getSystemService(Vibrator::class.java) ?: return
+    val effect = VibrationEffect.createWaveform(Surfaces.REST_BUZZ, -1)
+    if (Build.VERSION.SDK_INT >= 33) vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+    else @Suppress("DEPRECATION") vibrator.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+  }
+}

@@ -1,0 +1,140 @@
+// Every move between screens goes through here: which tab is showing, the screens pushed on top of it, the sheet that
+// is open, and the short note with Undo at the bottom. Screens never hold another screen's state; they call these.
+// App.tsx draws what this says (ui/Tabs, ui/Stack, ui/ModalSheet, ui/Toast). The Coach keeps its own switch
+// (coach/open.ts) and opens over everything.
+import { useSyncExternalStore, type ReactNode } from 'react';
+import { openCoach as coach } from './coach/open';
+import type { Lang } from './lang';
+
+// The four tabs of docs/DESIGN.md section 7: Home, Train, Food, Health (his Health section, 6 Dec). You (profile, goals,
+// units, backup, settings) is a page pushed from the glyph at the top right, not a tab. The tab bar sizes itself to how
+// many there are, App.tsx gives each one its screen, and ui/Icon.tsx draws an icon with the same name.
+export const TABS = ['home', 'train', 'food', 'health'] as const;
+export type Tab = (typeof TABS)[number];
+export const TAB_NAMES: Record<Lang, Record<Tab | 'coach', string>> = {
+  en: { home: 'Home', train: 'Train', food: 'Food', health: 'Health', coach: 'Coach' },
+  da: { home: 'Hjem', train: 'Træning', food: 'Mad', health: 'Sundhed', coach: 'Coach' },
+};
+
+/** A screen pushed on top of the tabs. It slides in from the right and goes back with a swipe from the left. */
+export interface Pushed { id: number; render: () => ReactNode }
+/**
+ * A sheet from the bottom. `render` gets `close` so its own buttons can shut it. A `tall` sheet takes the whole height
+ * at once and stays put when the keyboard opens (the keyboard covers its lower part), for a page that types and scrolls.
+ */
+export interface SheetEntry { id: number; render: (close: () => void) => ReactNode; tall?: boolean }
+export interface Note { id: number; text: string; undo?: () => void; action?: string; sticky?: boolean; key?: string }
+
+interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>>; mini: number }
+let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {}, mini: 0 };
+let seq = 0;
+const listeners = new Set<() => void>();
+const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((l) => l()); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+export const useNav = () => useSyncExternalStore(subscribe, () => state);
+
+/** Show a tab. Screens pushed on the old tab go (a tab always opens at its own top). */
+export function go(tab: Tab) {
+  if (tab === state.tab && !state.stack.length) return;
+  set({ tab, stack: [] });
+}
+export function push(render: () => ReactNode): number {
+  const id = ++seq;
+  set({ stack: [...state.stack, { id, render }] });
+  return id;
+}
+/** Take the top screen off (after its slide-out has finished: ui/Stack calls this). */
+export function pop() { if (state.stack.length) set({ stack: state.stack.slice(0, -1) }); }
+export function openSheet(render: SheetEntry['render'], o: { tall?: boolean } = {}): number {
+  const id = ++seq;
+  set({ sheet: { id, render, tall: o.tall } });
+  return id;
+}
+/** Removes the sheet at once; for the slide-down, call the `close` a sheet's render gets. */
+export function dropSheet(id?: number) { if (state.sheet && (id === undefined || state.sheet.id === id)) set({ sheet: null }); }
+/**
+ * A short note above the tab bar, with Undo when it is given (or another word for its button). A new one replaces the old,
+ * except over a `sticky` one (a save that failed): an ordinary note waits until it has gone, so a later tap's note never
+ * hides that something wasn't saved (Codex, 13 Dec). Only the newest waiting ordinary note is kept; a second failure
+ * waits behind the first, and every failure shows before it. `key` names the action a note
+ * is about, so `forgetNote` can take back its "Added…" when that very save fails.
+ */
+let waiting: Note | null = null;
+/** failure notes behind the one shown: each one is kept, in order, so no Try again is lost (Codex, 13 Dec) */
+const failures: Note[] = [];
+export function toast(text: string, undo?: () => void, action = 'Undo', o: { sticky?: boolean; key?: string } = {}) {
+  const note = { id: ++seq, text, undo, action, sticky: !!o.sticky, key: o.key };
+  if (state.note?.sticky) {
+    if (note.sticky) failures.push(note); else waiting = note;
+    return;
+  }
+  set({ note });
+}
+/** Takes back the notes about one action (its save failed, so its "Added…" and Undo are wrong). */
+export function forgetNote(key: string) {
+  if (waiting?.key === key) waiting = null;
+  if (state.note?.key === key) set({ note: null });
+}
+export function dropToast(id: number) {
+  if (state.note?.id !== id) return;
+  let next = failures.shift() ?? null;
+  if (!next) { next = waiting; waiting = null; }
+  set({ note: next });
+}
+/**
+ * A tab with its own bar above the tab bar (the Food tab's "Add food · Scan") says how tall it is, so the note rises
+ * above it instead of covering it. 0 takes it away. Only counts while that tab shows with nothing pushed on it.
+ */
+/**
+ * A bar that rests on the tab bar on every tab (the live workout, small) says how tall it is, so every page keeps
+ * clear of it (ui/Screen.tsx useBottomRoom) and the note rises above it. 0 when it goes.
+ */
+export function setMini(height: number) { if (state.mini !== height) set({ mini: height }); }
+export function setDock(tab: Tab, height: number) {
+  if ((state.dock[tab] ?? 0) !== height) set({ dock: { ...state.dock, [tab]: height } });
+}
+
+/**
+ * The Android back button, innermost first: the sheet, then a pushed screen, then back to the home tab. False when
+ * there is nothing left to go back from (Android then leaves the app). The Coach and a live workout handle their own.
+ */
+export const back: { closeSheet: (() => void) | null; popTop: (() => void) | null } = { closeSheet: null, popTop: null };
+export function goBack(): boolean {
+  if (state.sheet) { (back.closeSheet ?? (() => dropSheet()))(); return true; }
+  if (state.stack.length) { (back.popTop ?? pop)(); return true; }
+  if (state.tab !== 'home') { go('home'); return true; }
+  return false;
+}
+
+// ── What other parts do, by name ──────────────────────────────
+// The part that owns a job registers it (the workout screen registers startWorkout, the food screen openFood ...), so the
+// home and the Coach can ask for it without knowing where it lives. Until a part registers, its tab opens.
+
+export interface Jobs {
+  /** start a workout: from a routine, or an empty one */
+  startWorkout: (routineId?: string) => void;
+  /** open food logging, into a meal when one is given */
+  openFood: (meal?: string, day?: string) => void;
+  /** log today's weight */
+  weighIn: () => void;
+  /** open You (profile, goals, units, backup, settings) on top of the tab that shows */
+  openYou: () => void;
+}
+const jobs: Partial<Jobs> = {};
+let pendingFood: Parameters<Jobs['openFood']> | undefined;
+/** A part says which jobs it does. Returns the call that takes them back (for a screen that unmounts). */
+export function provide(j: Partial<Jobs>): () => void {
+  Object.assign(jobs, j);
+  // a food request made before Food first mounted (its tab mounts on first visit) runs once Food is there (Codex)
+  if (j.openFood && pendingFood) { const p = pendingFood; pendingFood = undefined; j.openFood(...p); }
+  return () => { for (const k of Object.keys(j) as (keyof Jobs)[]) if (jobs[k] === j[k]) delete jobs[k]; };
+}
+export const startWorkout = (routineId?: string) => { if (jobs.startWorkout) jobs.startWorkout(routineId); else go('train'); };
+export const openFood = (meal?: string, day?: string) => {
+  go('food');
+  if (jobs.openFood) jobs.openFood(meal, day); else pendingFood = [meal, day];
+};
+export const openYou = () => jobs.openYou?.();
+export const weighIn = () => { if (jobs.weighIn) jobs.weighIn(); else openYou(); };
+/** The Coach over everything; `line` (the home's line he tapped) opens the talk in the Coach's words. */
+export const openCoach = (line?: unknown) => coach(false, typeof line === 'string' ? line : undefined);

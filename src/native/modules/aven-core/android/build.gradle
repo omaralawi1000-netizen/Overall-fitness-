@@ -1,0 +1,35 @@
+// The live workout's native core (docs/native-app.md, "Stage 0, checkpoint 2"). A local Expo module: Expo's autolinking
+// finds it in src/native/modules. Its rules have JVM tests (src/test) against the shared contract cases.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.aven2'
+version = '0.1.0'
+
+android {
+  namespace "dev.aven2.core"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+  // Test builds only (build-signed's test profile writes avenCoreTestDoor=true): an adb-reachable door to the core,
+  // guarded by the DUMP permission that only the shell holds. The real app's manifest has no such door.
+  if (project.findProperty('avenCoreTestDoor') == 'true') {
+    sourceSets.main.manifest.srcFile 'src/testdoor/AndroidManifest.xml'
+    sourceSets.main.java.srcDirs += 'src/testdoor/java' // the watch proving step's Data Layer listener
+  }
+  testOptions {
+    unitTests.all {
+      systemProperty 'aven.contracts', file('../../../../contracts/examples').absolutePath
+    }
+  }
+}
+
+dependencies {
+  if (project.findProperty('avenCoreTestDoor') == 'true') implementation 'com.google.android.gms:play-services-wearable:19.0.0'
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.json:json:20250517'
+  testImplementation 'org.robolectric:robolectric:4.18.1' // a pretend Android for RestPhoneTest
+}

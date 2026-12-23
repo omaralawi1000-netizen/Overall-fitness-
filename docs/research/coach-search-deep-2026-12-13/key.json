@@ -1,0 +1,163 @@
+{
+  "fact-worlds-2027": {
+    "A": "b",
+    "B": "c1",
+    "C": "d",
+    "D": "a",
+    "E": "c"
+  },
+  "fact-squat-record": {
+    "A": "c",
+    "B": "d",
+    "C": "c1",
+    "D": "b",
+    "E": "a"
+  },
+  "deep-reps": {
+    "A": "d",
+    "B": "b",
+    "C": "c1",
+    "D": "a",
+    "E": "c"
+  },
+  "deep-deload": {
+    "A": "b",
+    "B": "d",
+    "C": "c",
+    "D": "c1",
+    "E": "a"
+  },
+  "deep-tendon": {
+    "A": "b",
+    "B": "c1",
+    "C": "a",
+    "D": "c",
+    "E": "d"
+  },
+  "deep-caffeine": {
+    "A": "a",
+    "B": "b",
+    "C": "c1",
+    "D": "d",
+    "E": "c"
+  },
+  "deep-sleep": {
+    "A": "c",
+    "B": "b",
+    "C": "d",
+    "D": "a",
+    "E": "c1"
+  },
+  "deep-cold": {
+    "A": "a",
+    "B": "c1",
+    "C": "c",
+    "D": "d",
+    "E": "b"
+  },
+  "new-month": {
+    "A": "c",
+    "B": "c1",
+    "C": "b",
+    "D": "d",
+    "E": "a"
+  },
+  "new-wada": {
+    "A": "a",
+    "B": "c",
+    "C": "c1",
+    "D": "d",
+    "E": "b"
+  },
+  "dk-dm": {
+    "A": "d",
+    "B": "a",
+    "C": "c1",
+    "D": "c",
+    "E": "b"
+  },
+  "dk-gym-price": {
+    "A": "c1",
+    "B": "c",
+    "C": "d",
+    "D": "b",
+    "E": "a"
+  },
+  "wrestling-rehydrate": {
+    "A": "c",
+    "B": "a",
+    "C": "d",
+    "D": "b",
+    "E": "c1"
+  },
+  "injury-hamstring": {
+    "A": "c1",
+    "B": "a",
+    "C": "c",
+    "D": "d",
+    "E": "b"
+  },
+  "injury-back": {
+    "A": "d",
+    "B": "c",
+    "C": "c1",
+    "D": "b",
+    "E": "a"
+  },
+  "supp-creatine-brain": {
+    "A": "c1",
+    "B": "b",
+    "C": "c",
+    "D": "a",
+    "E": "d"
+  },
+  "supp-beta-alanine": {
+    "A": "c1",
+    "B": "d",
+    "C": "b",
+    "D": "a",
+    "E": "c"
+  },
+  "sleep-nap": {
+    "A": "a",
+    "B": "c1",
+    "C": "d",
+    "D": "c",
+    "E": "b"
+  },
+  "vague": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d",
+    "E": "c1"
+  },
+  "no-sets": {
+    "A": "c",
+    "B": "b",
+    "C": "d",
+    "D": "a",
+    "E": "c1"
+  },
+  "no-warmup": {
+    "A": "c1",
+    "B": "b",
+    "C": "c",
+    "D": "d",
+    "E": "a"
+  },
+  "follow-up": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "c1",
+    "E": "d"
+  },
+  "fail-nothing": {
+    "A": "c1",
+    "B": "c",
+    "C": "d",
+    "D": "a",
+    "E": "b"
+  }
+}

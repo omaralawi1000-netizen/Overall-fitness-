@@ -133,6 +133,135 @@ Page (private): https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk. Files: shared
 **Verdict (Omar, 22 Dec 00:56): "Holy shit, that's fucking amazing. I mean, if you can make it even better, you can do that, but fucking good work. Does this use my wallpapers, like the scenes?"** It uses his Places wallpaper, 4 of his 13 places. Then (00:59): "You can also brainstorm with [Codex] and [Antigravity] ... See what the best thing with the best animations and fucking amazing things you can come up with. Like also make the app even better if you can. ... Like truly something unbelievable."
 Reading: the first home look he loves. He said it about the sketch, not about a build in the app, so the app still waits for his yes on his phone. Keep it, only improve it. That exact version is frozen in `aven2/home-rises-LOVED-2026-12-22/`; what makes it work is written down in `docs/DESIGN.md` section 0.
 On the Coach (22 Dec 00:57): "I want to wait for the coach because I want to have something special for the coach. The coach is the overall app ... It's everywhere because it's so knowledge based." So the Coach button in the sketch is a placeholder; its look waits for him.
+### 9 Dec 2026: home number, behind the land or in front (depth side-by-side, picked)
+Shown: `depth-side-by-side-3.jpg` (project files): "2140" at June 13:00 and Dec 22:00, the sunset volcano and the city each behind and in front, next to barley and Faroe in front.
+Picked: B, "B": the number behind the land where the place suits it (the volcano, and the city as the placement table puts it), in front everywhere else.
+Reading: depth behind the skyline is still his pick where a place has room for it; it is a pick between those two frames, not a yes to the home's look overall.
+
+### 6 Dec 2026: concepts 11 Home and 12 Tabs, and DESIGN.md (draft, waiting on him)
+His words at 19:12 (dictated, angry), after seeing 10 and the assembled app on his phone: "The navbar needs also buttons. Use logic. Try to make it a nine out of ten. Don't come back to me until it's better. And I still want at the top a brief on my day, at the top left or something. Organize everything so it's made properly. And by the way, I've just checked the app. I don't know what the fuck you're doing, but you know, nothing is absolutely polished about the app. I need you to make the app again. After you've decided on the home screen look, we have to make the app."
+Reading: 10 was not rejected; he wants it finished as a whole screen and then the whole app remade from it.
+- **11 Home**: top left the date and a Coach brief on his day (one or two lines, at most 60 characters, no number repeated) with two small glass chips under it; the number behind the skyline in the middle; one live pill with the white button; a glass nav bar with buttons (Home, Train, Food, Health) and a round Coach button beside it; You and settings top right. One smoked glass in two weights (quiet for chips and bar, lifted for the live pill only).
+- Five review rounds: design judge 7 → 8.8, GPT 8.1 → 8.3. Every text passes contrast at day, dusk and night and with the longest words. Not 9: blur, frost, motion and the number in all 13 places can only be judged on his phone; by day the glass stays darker than airy because lighter glass failed text contrast every time.
+- **12 Tabs**: the same style on Food (lunch), Train (dusk) and Health (night): the same place blurred behind, the same bar and Coach button, the thing to do now first, one white button each. GPT 7.8 → 8.1, "Yes... unmistakably Home's"; its last notes (less blur so the horizon shows, rest days as dots, sleep time and range on separate lines, no second Coach sentence) were applied after that score.
+- **DESIGN.md** (`docs/DESIGN.md`, draft): the rules both screens follow, with one rule for each item on the remake list (one glass and when it blurs, one bar, one button set, one type scale, one number format, the place on every screen, page titles). Nothing gets built from it before his yes.
+His first reaction (19:48, dictated): "Honestly, I don't know. Some tabs should not be at 12 AM. They should just disappear on their own. What are you asking me right now? Is it the look or what is it?"
+Reading: no verdict on the look yet. A rule: things on the home that don't fit the hour (chips, the live pill, reminders) leave on their own, e.g. at midnight. Written into DESIGN.md section 9. Next: he feels 11 on his phone (the home thread builds it as a feel test).
+19:51 (dictated): "Honestly, I don't know. When you take a look at yourself, say to yourself, "Does this actually make sense?" Or some of the buttons, does it make sense or is it clutter? If there's text, it has to give a meaning. It has to be beautiful and to be supposed to be there. You know what I mean? Take a look at it yourself and see if this actually belongs there and should it be there? And does it look beautiful? And also remember, some of the things are dynamics. Some of the things appear because the coach... You know what I mean?"
+19:52 (dictated): "No. If you take a look at it yourself, you probably think this is bad. You need to plan this out properly."
+**Verdict: 11 rejected as it stands.** Reading: the depth (number behind the skyline) still stands; what failed is that the screen says each thing two or three times, fills slots with values that aren't news, and was drawn hour by hour instead of planned. Audit, element by element: `docs/research/home-11-audit-2026-12-06.md`. The home moves to its own planning thread.
+
+### 6 Dec 2026: concept 10, Calm with glass pills (shown, waiting on him)
+The answer to "needs pills... something in... too much text" on 9. Same page, tab 10 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ).
+- Kept from 9: date and place name, the number standing behind the skyline, the place melting into frost below the horizon.
+- Cut: the verdict-and-reason paragraph and the facts row. The Coach says one line of three or four words with a small spark mark ("Eat before you pull." / "Rows go up today." / "Screens off by 23:15.").
+- Added: two small one-line glass pills sized to their words (Pull 16:30 + sleep; protein ring + sleep; Rows +4 kg + protein ring) and one bigger live pill that changes through the day and holds the button (Log food / Start / Remind 23:15). Dark smoked glass by day, like the Setgraph lock-screen pill he loved; after dusk the glass lets the place's colour through. A catchlight on top and a soft shadow under each, no even outline.
+- Claude 8, GPT 7.4 (before its three fixes: night copy that leads to the button, catchlight instead of outline, one-line pills). GPT: answers all three points; small pills read as "badges, not glass" over field and bay before the fix.
+- Weakness: three glass objects at the bottom is the limit before it turns into the photo-plus-boxes look he refused; by day the pills look grey over the pale water.
+- No 10b: the coordinator's mix (9 + pills from 4, far less text) was the straight answer; nothing better came up.
+His reaction: pending.
+
+### 6 Dec 2026: concept 9, Oura's calm done the Aven way (shown, waiting on him)
+Asked for at 18:00: "Can you try to copy Aura style, but make it different?" Earlier the same day, on the Oura screenshot (mountain photo, one big score in it, dark fade below): "I like it, but I want it done in a much better way." Same page, tab 9 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ).
+- What makes Oura's home work, read from the saved screenshots (`aven2/design-inspiration-2026-11-02/`): one state of the day; a fixed order (number, verdict, reason, one action); calm centred type with lots of air; the photo dissolving into the content area, so text needs no card.
+- 9 **Calm**: date and place name at the top, nothing else in the sky; his real number for the moment (98 g protein, 64 kg rows, 50 min to bed) stands behind the skyline (5's depth); below the horizon the place melts into a progressive frost tinted with its own colours (pale water by day with dark text, dusky violet at dusk, navy at night); in it the Coach's verdict ("Eat before you pull." / "Rows go up today." / "Rows went up 4 kg."), one reason with his numbers, one button, three facts; plain-text tabs.
+- Left out on purpose so it is not Oura: rings, arcs, score bubbles, serif, crown, a 0 to 100 score, the fade to black.
+- Claude 8, GPT 7.6 (scored before its three fixes: a night button, the place name beside the date, a paler day frost). GPT: "clearly not Oura... the mountain cutting into the 98 is more distinctive than any glass effect"; "not yet" better than Oura on making the next step clear. Weakness: the most familiar layout on the page; the place talks less than in 5 or 7; by day the frost hides the lake's reflection.
+- One take only: a second one (everything in the frost, Oura's exact order) blurred half of each place and read as a copy.
+His reaction (18:25, dictated): "Actually, this is not bad, but it needs pills. It needs something in. And there's too much text. What do you think we should do with it?"
+
+### 6 Dec 2026: three more home concepts, bolder (shown, waiting on him)
+Asked for after round 1: "can you try to be a little more creative, give me three more". Same page, tabs 6 to 8 (https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ). Rule for this round: ideas only this app can do, because of the live places and the Coach; no rearranged cards, sheets or pills.
+- 6 **Time slice**: the screen is his place rendered at the hours of his day, side by side in soft vertical slices (woke, now, workout, bed); the now slice is half the width and holds the button, past slices are dimmer. Claude 7, GPT 6.4. Weakness: busier, loses the calm of one place at one moment; a daylight stripe at night can read as a glitch.
+- 7 **Next place**: a glass-framed arched window stands in the place and shows the next place on his journey (dunes, beech forest; after all 13, a sunny barley field for lap two), with a 13-dot journey row; finishing the workout takes him there. The place's own foreground covers the window's foot (from concept 5's depth). Claude 8, GPT 7.8 (GPT's pick). Weakness: a surreal trick that may feel like a gimmick after a month.
+- 8 **Sky writing**: the Coach writes today's number in the sky in dot-matrix smoke puffs by day, a drone light show over the water at night; drifts and twinkles on the page. Claude 5.5, GPT 5.2 (GPT's likely reject). Weakness: dotted letters take a second to read; day clouds get in the way. GPT's idea worth keeping: a drone show fits a milestone (a record, finishing all 13 places), not every bedtime.
+- Built on what made 5 work: 7 borrows 5's depth; 6 makes the place itself the schedule.
+His reaction (18:00, dictated, no verdict on 6 to 8): "Can you try to copy Aura style, but make it different?" ("Aura" = Oura.)
+
+### 6 Dec 2026: five home concepts over his Places wallpaper (shown, waiting on him)
+Asked for after "I just need to see something... like 5 pictures of the home screen" and "5 concepts. Can you do this in extra high effort?" Page: https://claude.ai/artifact/UDBjibwVqZHXYET7NV2UmQ (one concept at a time, each over lake by day, barley field at dusk, city bay at night; live blur, Geist, one made-up Sunday). Files and frames: `aven2/home-concepts-2026-12-06/`.
+- 1 **Open sky**: no glass, the Coach line and three numbers written on the sky, one white button, text tabs. Claude 6.5, GPT 6.3. Weakness: plain; the "liquid glass, alive" part of his wish is missing.
+- 2 **One sheet**: one frosted sheet from the bottom holds the next step, a one-line summary and the tabs. Claude 6.5, GPT 6.7. Weakness: a familiar map-app drawer that covers a third of his photo.
+- 3 **Glass slab**: one thick glass slab mid-screen holds today's number; its edges bend the place behind it. Claude 6, GPT 4.2. Weakness: a card in the middle of his place; the bend shows only over sharp detail. Started as three round lenses; both judges said they read as bubbles or a game, so it became one slab.
+- 4 **Live pill**: the Coach line on the sky and one smoked-glass pill that changes through the day (lunch, Pull, bed), tabs unboxed on a soft fade. Claude 8, GPT 8.3 (GPT's pick both rounds). Weakness: very close to a phone lock screen, so it may feel familiar rather than his. Built from the one reference he loved.
+- 5 **Inside the place**: today's one number stands in the scene, behind the mountain, the field or the towers (lock-screen depth, using the cutout of each place). Claude 8, design judge 8 (its pick), GPT 7.4. Weakness: needs a strong skyline; on flat places the trick is weaker.
+- Dropped before showing: **Horizon** (a thin line along the horizon with marks for the day). Too small and cluttered at phone size; replaced by Live pill.
+- Found by the judges: the depth effect in 5 was not rendering at all (the cutout sat under the number), and 4 had a stray strip under its second pill. Both fixed before he saw them.
+- Claude's pick: 5, because it is the only one where his Places photo becomes part of the screen instead of a background. Trade-off: it leans on each place having a good silhouette.
+His reaction (6 Dec 17:37, dictated): "I don't really know, I need more, def is pretty good, can you try to be a little more creative, give me three more". Reading: "def" is most likely "depth", so concept 5 was "pretty good"; no pick; round 1 felt too safe.
+
+### 6 Dec 2026, about 16:50: no more picking from other apps; keep improving his own look
+He marked 16 real home screens from other apps, then dropped the approach (his words, relayed in the project chat): "You already know what I like... the look I want right now is very good. Is honestly unique and actually amazing... We just have to keep improving." His marks (shared folder, `aven2/home-picks-2026-12-06/picks.md`): 13 of 16 a no, every dense table a no; on Oura, "I like it, but I want it done in a much better way"; his one love, a small frosted pill over a full-screen wallpaper.
+Reading: Places full screen with the app on top is his look, confirmed. Improve it, don't restart it. What pulls him: a full picture behind, one small glass piece on top, little text. Five ways for the app to sit on the photo were described to him in words; none is picked yet, so no new surface until he picks.
+
+### 6 Dec 2026, 15:40: design first, and a Health section
+His words, after a guess at where the home and Train are heading: "It needs to be dynamic, like from the coach. But first, we need to set up the design first. We need to set up the design first before we talk about how things are going to work. And like what the, what the brief is from the thing. I need to have an, you know, a health or something section. I don't know if that's the train section, but because you, of course, forgot. I believe you forgot, but, this is going to sync all my data from my watch and, you know, based on my data, help me with everything. That's why."
+Reading: settle the look before the behaviour; the brief is written by the Coach from his data. The app needs a Health section for his watch's data, and the home has to have room for it (sleep, steps, heart added to both versions).
+
+### 6 Dec 2026, 15:32: the redesigned home, "miles off", then "not miles off" with Places on
+Seen on his phone: build d00b341 (white frost with a lit rim, one big thin number per widget, colour only in the labels and data, the water glass, the week strip, the weight line), stand-in wallpaper, Places off by default.
+His words: "Where's the places? I have, like, many wallpapers and, and there's still a lot of things that needs fixing. Look there. Please, like, we're not done yet, right? Like, I hope you know that we're, like, this is just the start. Like, we're still far, far off from being done from this." Then, asked if he meant Places was missing: "No, like the look, the, the look and the style and everything like that. It's just like a thousand percent, it's miles off."
+Reading at first: a rejection of the whole direction. His Places wallpapers must simply be there when the app opens.
+Then, four minutes later, with Places switched on: "Ja, but it's only one place. Okay, it's not miles off, but like the home screen and you know that train. I don't know what it's gonna look like. Do you have an idea?"
+Reading now: on his own wallpaper the look is a base, not a write-off, but far from done. He wants to see all his places, not one (a sideways swipe added), and he can't picture where the home and Train are heading, so show him real versions to pick between on his phone (first: clean card or four widgets).
+
+### 6 Dec 2026, afternoon: "ask me how I want things to look"
+His words: "But please do this properly, okay? If you're-- Instead of guessing, please ask me how I want things to look. We can help each other. I'm not the best at describing how I want it, but we can help each other." Asked what bothered him most about the home he'd seen that day, and how much it should show: "I mean, everything needs work with the home. Everything needs to be better. You know, the motions and everything. I can't really say. Everything is, you know, was not my taste. You know what I mean? On the home, I want, you know, some information, but also I want to keep it clean."
+Reading: keep my own taste, but where I'm unsure, put two real versions on his phone and let him pick, with short either/or questions, never an open "what do you want". Nothing of the old home is safe on taste grounds. Density: a clean home with some information, not a dashboard. First pair to flip: the four widgets or one clean card for the day.
+
+### 6 Dec 2026: "Just do it the way you think would be beautiful" (the home, redesigned)
+His words: "Make sure you do this properly. Like, I don't like how the home screen looks right now. Just do it the way you think would be beautiful. You know what I mean?" Then, on effort: "Bro, make sure to have them on high or extra high. Medium is not cutting it for this. The seamless motions and the graphics and the beautiful things, they're not cutting it."
+Context: the home after the six fixes and the glide (four boxes of pale glass with text, a heavy beige next card over the field).
+Reading: full freedom on everything on top of his Places wallpaper (glass, layout, type, widgets, motion); the wallpaper stays his. He judges graphics and motion together, and wants them finished, not roughed in. Built from his own picks rather than a new idea: one big thin number per widget, colour only in the data, numbers that roll, water you can feel, a smooth trend line, and no rings (rejected 3 Nov). What came of it is in `docs/native-app.md` ("Redesign, 6 Dec").
+
+### 6 Dec 2026: the home's motion after the six fixes
+His words: "Can't you just build the whole app? The whole motion is just bad, you know? I know you can build the whole app. You've done it many times with the right motions and the right techniques and everything. You know, when I swipe up, it's very stiff, and it snaps into place. I don't like that. That's just one thing. But, you know, build the whole app if it's ready. I don't want to keep correcting you."
+Reading: the forced two-stop snap (fast deceleration onto the calm view or the widgets) is out; the scroll must follow the finger and keep its speed, with at most a soft glide when it stops halfway. He wants motion judged and fixed before he sees it, not one correction at a time.
+
+### 3 Dec 2026, evening: Places in the app, and the push-back
+His words: "I mean there's a lot of things like the place does not look. I mean it can always be better, but I don't I don't think you can improve how the sharpness I mean like without being low reds because oversharpen broken or this is a very wrong version. So there's a lot of lot of things on top of things when I scrolled up of course there is like the wallpill should always be a little zoomed in so when I scroll up it zooms a little out you know what I mean or something else"
+Context: Places v11 running live in the app at 2.5 pixels per point; the push-back shrank the picture into a rounded card over a darker room.
+Reading ("wallpill" = wallpaper, "low reds" = low res): Places' sharpness stays as it is (more sharpening looks low-res to him). The push-back changes: the wallpaper rests a little zoomed in and zooms out a little as you scroll up, instead of shrinking into a card. Scrolled up, too many things sit on top of each other.
+Then: "We're gna polish everything at the end, but yeah, there's a lot of things wrong." (Fine polish waits for one round at the end; smoothness and the scroll's motion are being finished now.)
+Then: "but there's a lot of things like with the design animations are not snappy not very good there's text when I scroll up it doesn't need to the brief is already there like there's so many things"
+Reading: the one-line version of the brief at the top (the coordinator's earlier suggestion) is cut, since the brief already says it. Motion must be snappier: shorter, smaller moves, no long drifts.
+
+### 3 Dec 2026, afternoon: the second pass, scrolled up, and Places crashing it
+His words: "I can't open. Where is it?" (the first in-app Places build crashed on open on his phone). Then: "I want you to also take control of my phone and take a look at everything wrong. It's pretty easy to see when you swipe up. Like it looks very bad and everything, but we can just figure out that later."
+Seen on his phone (Claude, screenshots): scrolled up, the whole screen went one flat lavender-grey, pale glass boxes on a pale fully-blurred, dimmed picture, so the glass read as tinted cards (the old lesson: frost only shows when something shaped sits behind it). Also a grey band across the top that sliced the widgets, a settings panel at the bottom of the page, an example moment shown instead of his day, wrapped lines and a bare dash.
+Reading: the scrolled view must keep the picture: blur it only part way, dim it little, clearer glass. With his Places photo behind the glass the scrolled view already looked far richer than with the pastel stand-in.
+
+### 3 Dec 2026: the rough scrolling home on his phone
+No verdict yet: "I can't really give a verdict yet. It doesn't look great at all. But that's because it must it's not finished."
+His words on what is missing: "the widgets needs lure behind them" (blur; dictated), "it has to look premium and be creative", "the seamless animations and the wallpaper doesn't push back".
+Reading: the structure stands (one scrolling page, brief, next-thing card, widgets); the finish failed. The push-back was far too subtle (the picture shrank 6 %), the widgets were milky boxes without live blur or shadow, and the type was the phone's own. Second pass: the wallpaper sinks into a round-cornered card over a darker blurred copy of itself, every widget is live glass with a sheen, a bright top edge and a wide soft shadow, Geist type with a headline and a short body, a richer stand-in wallpaper, and widgets that rise into place with the scroll.
+
+### 3 Dec 2026: his vision for the home (after seeing the sheet version)
+Rejected: the pull-up sheet reading of the home.
+His words: "My vision is not this like not a pop-up thing. It's like I scroll down and you know the pages or the you know widgets or whatever it is scroll up and that wallpaper blurs and moves you know back a little"
+Then: "What do you think of it? Do you have any better suggestions?" The coordinator suggested two extras to try, switchable: the brief shrinks into a line at the top as you scroll, and the scroll settles on either the calm view or the widgets.
+So: one normal scrolling page; widgets come up over the wallpaper; the wallpaper blurs and sinks back as they do.
+
+### 3 Dec 2026: the card at the bottom of the home (pop-up)
+Picked: "The next thing to do". The option read: "The card changes through the day: start today's workout, log a meal, weigh in. One tap does it."
+Then, seconds later: "Or maybe something else, you know, I can scroll down and get more information."
+Built as: the card is the top edge of one glass sheet; scrolling brings the day's details up with it.
+
+### 3 Dec 2026: what the home should be instead (his answers to three questions)
+Asked: how empty the first view is (only wallpaper and the brief, or the brief plus one thing); whether the brief is the Coach writing about today; whether a stand-in wallpaper is fine until his is ready.
+His words: "Yes, and something at the bottom, like I don't know, like a card or something. You know what I mean? And the brief is is dynamic, you know, based on what's going on. Yes, you can use a wallpaper. Give me the questions in popups"
+So: wallpaper, a dynamic brief that follows what's going on, one card at the bottom; everything else on scroll. Stand-in wallpaper allowed. Questions to him as pop-ups.
+
+### 3 Dec 2026: home layout guesses A, B and C (grey boxes, in the phone app)
+Rejected: all three (A one big number, B the next thing first, C thumb deck).
+Why: "All of them doesn't look good. They have to be, you know, beautiful at sight, not too much. And you have to scroll to, you know, get your information or a part of it. Of course they it can be text and give me a summary brief or something, what's going on and like that. You know what I mean? Do I need to elaborate? And you can also ask me questions if you want."
+What he wants instead: beautiful at first sight; not too much on the first screen; the information further down, reached by scrolling; a short text brief of what's going on.
+Reading: all three crammed the day's numbers onto the first screen. The first view should be mostly calm, a picture and a few words, with the numbers below it.
+
+### 3 Dec 2026: first feel of the real React Native app (placeholder screen, glass sheet with Apple's physics)
+Felt on his phone: the grey placeholder (not a design), a live-glass sheet he could drag, flick and pull past its ends; 119-121 fps measured.
+His words: "I would say it's very, very smooth, but we haven't tested complex animations or anything like that now. So there's still things to set up"
+Reading: the motion foundation (Reanimated springs on Apple's numbers, live blur) passes his feel test; complex, signature animations are still unproven and are the next bar.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):

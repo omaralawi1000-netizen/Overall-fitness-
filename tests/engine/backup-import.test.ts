@@ -7,7 +7,7 @@ import { setsOf } from '../../src/engine/workout';
 import { MIGRATIONS, migrateRecord } from '../../src/engine/migrations';
 import { buildOn, isStale } from '../../src/engine/derived';
 import type { NewRecord } from '../../src/engine/plan';
-import { fresh, water, TZ } from './helpers';
+import { diskFull, fresh, water, TZ } from './helpers';
 import { oldBackupText, oldData } from './fixtures/oldBackup';
 
 const open: Engine[] = [];
@@ -15,6 +15,28 @@ afterEach(() => { open.splice(0).forEach((e) => e.close()); });
 async function eng(o: Parameters<typeof fresh>[0] = {}) { const f = await fresh(o); open.push(f.e); return f; }
 
 describe('backup and restore', () => {
+  it('a backup is one moment: a save landing while it is made is either all in it or not at all (found by Codex, 3 Dec)', async () => {
+    const { e } = await eng();
+    await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const [b] = await Promise.all([exportBackup(e), e.commit({ type: 'x', label: 'x', ops: [water('w2', 500)] })]);
+    const touched = new Set(b.actions.flatMap((a) => a.changes.map((c) => c.id)));
+    expect(new Set(b.records.map((r) => r.id))).toEqual(touched);
+  });
+
+  it('restore and import on data from a newer Aven 2 write nothing, not even a last-known-good copy (found by Codex, 3 Dec)', async () => {
+    const { e, idb, name, c } = await eng();
+    await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const file = await exportBackup(e);
+    for (let i = 0; i < 3; i++) await e.snapshot(`s${i}`);
+    await e.setMeta('schema', 99);
+    const old = (await eng({ idb, name, c })).e;
+    expect(old.readOnly).toBe(true);
+    expect((await restore(old, file, 'replace')).error!.code).toBe('readOnly');
+    const report = await dryRun(old, mapOld(oldData(), { now: c.now(), tz: TZ }));
+    expect((await runImport(old, report)).error!.code).toBe('readOnly');
+    expect((await old.snapshots()).map((x) => x.reason)).toEqual(['s2', 's1', 's0']);
+  });
+
   it('exports a versioned file with a checksum, and reads it back', async () => {
     const { e } = await eng();
     await e.commit({ type: 'x', label: 'x', ops: [water('w1', 250), water('w2', 500)] });
@@ -46,7 +68,7 @@ describe('backup and restore', () => {
     c.tick(1000);
     await e.commit({ type: 'x', label: 'x', ops: [{ op: 'update', id: 'a', set: { ml: 10 } }, { op: 'delete', id: 'b' }, { op: 'delete', id: 'c' }] });
     await e.commit({ type: 'x', label: 'x', ops: [water('d', 4)] });
-    const p = previewRestore(e, file);
+    const p = previewRestore(e, file, await e.allActions());
     expect(p).toMatchObject({ summary: '3 waters', newHere: 0, newerOnPhone: 1, deletedOnPhone: 2, onlyOnPhone: 1 });
     const r = await restore(e, file, 'merge');
     expect(r.status).toBe('noop'); // nothing in the file is newer than the phone
@@ -216,39 +238,411 @@ describe('import from old Aven', () => {
     expect((byId.get('old:food:e2') as { nutrients: Record<string, number> }).nutrients.protein).toBeUndefined(); // unknown stays unknown
     expect(byId.get('old:food:e3')).toMatchObject({ dataSource: 'quick' });
     expect(byId.get('old:activity:a1')).toMatchObject({ type: 'wrestling', rounds: 6, intensity: 3 });
-    expect(byId.get('old:activity:a2')).toMatchObject({ type: 'other', name: 'stairs' });
+    expect(byId.get('old:activity:a2')).toMatchObject({ type: 'stairs' });
     expect(byId.get('health:2026-10-30')).toMatchObject({ steps: 9120, restHr: 52, sleepMin: 410 });
     expect((byId.get('health:2026-10-31') as { steps?: number }).steps).toBeUndefined(); // a missing watch number is missing
     expect(byId.get('old:memory:mem1')).toMatchObject({ topic: 'health', validUntil: '2026-10-31', exerciseIds: ['bench-press'], origin: 'said' });
     expect(byId.get('old:memory:mem2')).toMatchObject({ topic: 'goal', goal: { metric: 'weight', target: 80 } });
     expect(byId.get('plan')).toMatchObject({ weekly: { 1: 'old:routine:r1' }, activities: { 2: ['wrestling'] } });
     expect(byId.get('settings')).toMatchObject({ language: 'da', dayStartHour: 4, restDefaultSec: 150, targets: { kcal: 2600, protein: 170, waterMl: 2500 } });
+    expect(byId.get('settings')).toMatchObject({ body: { birthYear: 2000, heightCm: 181, goalWeightKg: 82 } });
     const why = Object.fromEntries(m.skipped.map((s) => [s.what, s.count]));
-    expect(why).toMatchObject({ 'workout still running in old Aven': 1, 'custom foods': 1, 'saved meals': 1, 'progress photos': 1, 'Coach chat messages': 1, 'damaged food': 1, 'remembered dictation choices': 1 });
+    expect(why).toMatchObject({ 'workout still running in old Aven': 1, 'progress photos': 1, 'Coach chat messages': 1, 'damaged food': 1, 'remembered dictation choices': 1,
+      'damaged own foods': 1, 'damaged saved meals': 1 });
+    expect(why['custom foods']).toBeUndefined();
+    expect(why.recipes).toBeUndefined();
+  });
+
+  it('brings over own foods, recipes and saved meals, and points logged foods at them', () => {
+    const m = mapOld(oldData(), { now, tz: TZ });
+    const byId = new Map(m.records.map((r) => [r.id, r]));
+    expect(byId.get('old:foodItem:my-skyr')).toMatchObject({ kind: 'foodItem', type: 'own', name: 'Proteinskyr', brand: 'Arla', barcode: '5701234567890', basis: 'g',
+      per100: { kcal: 60, protein: 10.5 }, portions: [{ label: '1 cup', amount: 200 }], words: ['Protein skyr', 'pro skyr'] });
+    expect(byId.has('old:foodItem:recipe:rc1')).toBe(true);
+    expect(byId.has('old:foodItem:no-numbers')).toBe(false); // no calories: left out, not guessed
+    expect(byId.get('old:foodItem:recipe:rc1')).toMatchObject({ type: 'recipe', name: 'Chili', servings: 4, cookedGrams: 1600,
+      parts: [{ name: 'Oksekød, hakket', grams: 500, dataSource: 'reference', nutrients: { kcal: 1000, protein: 100, fat: 65 } }, { name: 'Hakkede tomater', grams: 800, dataSource: 'off', nutrients: { kcal: 176 } }] });
+    const meal = byId.get('old:foodItem:meal:m1') as { parts: { foodRef?: string; nutrients: object; portion: object }[] };
+    expect(meal).toMatchObject({ type: 'meal', name: 'Morgenmad' });
+    expect(meal.parts[0]).toMatchObject({ foodRef: 'old:foodItem:my-skyr', portion: { amount: 1, unit: 'portion', label: '1 cup' }, grams: 200, nutrients: { kcal: 120, protein: 21 } });
+    expect(meal.parts[1]).toMatchObject({ dataSource: 'quick', nutrients: { kcal: 150 } });
+    expect(byId.get('old:food:e4')).toMatchObject({ foodRef: 'old:foodItem:recipe:rc1' });
+    expect(byId.get('old:food:e1')).toMatchObject({ foodRef: 'old:ref:skyr' });
   });
 
   it('dry run first, then one action; importing again never duplicates; one Undo takes it all back', async () => {
     const { e } = await eng();
     const m = mapOld(oldData(), { now, tz: TZ });
-    const report = dryRun(e, m);
+    const report = await dryRun(e, m);
     expect(report.toAdd).toBe(m.records.length);
-    expect(report.summary).toMatch(/^1 workout, 4 sets, 3 foods, 1 water/);
+    expect(report.summary).toMatch(/^1 workout, 4 sets, 4 foods, 1 water/);
     expect(e.allRecords()).toHaveLength(0); // the dry run wrote nothing
     const r = await runImport(e, report);
     expect(r.status).toBe('saved');
     const s = e.get<'session'>('old:session:ses1')!;
     expect(setsOf(e.allRecords(), s.id).map((x) => x.sets.length)).toEqual([3, 1]);
 
-    const again = dryRun(e, mapOld(oldData(), { now: now + 1000, tz: TZ }));
+    const again = await dryRun(e, mapOld(oldData(), { now: now + 1000, tz: TZ }));
     expect(again).toMatchObject({ toAdd: 0, already: m.records.length });
     expect((await runImport(e, again)).status).toBe('noop');
 
     await e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'old:water:w1' }] });
-    expect(dryRun(e, mapOld(oldData(), { now, tz: TZ })).deletedHere).toBe(1); // deleted here stays deleted
+    expect((await dryRun(e, mapOld(oldData(), { now, tz: TZ }))).deletedHere).toBe(1); // deleted here stays deleted
 
     const u = await e.undo(r.action!.id, { skipConflicts: true });
     expect(u.status).toBe('saved');
     expect(e.allRecords().filter((x) => !x.deleted)).toHaveLength(0);
+  });
+
+  it('a later backup that gives the same watch activities new ids never doubles them (Omar\'s 2 Nov and 3 Dec files, 3 Dec)', async () => {
+    const { e } = await eng();
+    await runImport(e, await dryRun(e, mapOld(oldData(), { now, tz: TZ })));
+    const later = oldData();
+    // old Aven re-synced the watch after a reset: the watch's activity under a new id, now with its Health Connect id (the
+    // first file had none, like the records brought in before 3 Dec); the hand-logged one keeps its id, as in Omar's files;
+    // plus one that is really new
+    later.activities = [...later.activities.map((a) => (a.source === 'watch' ? { ...a, id: `${a.id}-resynced`, hcId: `hc-${a.id}` } : a)),
+      { id: 'a3', date: '2026-10-30', kind: 'walk', durationSec: 1800, at: Date.parse('2026-10-30T08:00:00+01:00'), source: 'watch', hcId: 'hc-a3' }] as typeof later.activities;
+    const report = await dryRun(e, mapOld(later, { now, tz: TZ }), { revive: true });
+    expect(report.toAdd).toBe(1);
+    expect(report.found.activity).toBe(3);
+    expect((await runImport(e, report)).status).toBe('saved');
+    expect(e.all('activity').map((a) => a.id).sort()).toEqual(['old:activity:a1', 'old:activity:a2', 'old:activity:a3']);
+
+    // one the person deleted stays deleted, whatever id the next file gives it; the write itself brings in only what is new
+    await e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'old:activity:a2' }] });
+    later.activities[1].id = 'a2-again';
+    later.activities.push({ id: 'a5', date: '2026-10-31', kind: 'run', durationSec: 1200, at: Date.parse('2026-10-31T07:00:00+01:00'), source: 'watch', hcId: 'hc-a5' } as (typeof later.activities)[number]);
+    const third = await dryRun(e, mapOld(later, { now, tz: TZ }), { revive: true });
+    expect(third).toMatchObject({ toAdd: 1, deletedHere: 1 });
+    const r3 = await runImport(e, third);
+    expect(r3.action!.changes.map((c) => c.id)).toEqual(['old:activity:a5']);
+    expect(e.get<'activity'>('old:activity:a2')?.deleted).toBeTruthy();
+    expect(e.all('activity').map((a) => a.id).sort()).toEqual(['old:activity:a1', 'old:activity:a3', 'old:activity:a5']);
+  });
+
+  it('matching a re-synced activity never merges two different ones, never doubles one, and holds across previews (Codex, 3 Dec)', async () => {
+    const at = Date.parse('2026-10-29T12:00:00+01:00');
+    const stairs = { id: 'a2', date: '2026-10-29', kind: 'stairs', durationSec: 600, at, source: 'watch', hcId: 'hc-2' };
+    const file = (...acts: Record<string, unknown>[]) => { const d = oldData(); d.activities = acts as typeof d.activities; return d; };
+    const ids = (e: Engine) => e.all('activity').map((a) => a.id).sort();
+
+    // two different activities at the same moment (both 'other') both come in
+    const one = (await eng()).e;
+    await runImport(one, await dryRun(one, mapOld(file(stairs), { now, tz: TZ })));
+    const boxing = { id: 'a4', date: '2026-10-29', kind: 'boxing', durationSec: 1800, at, source: 'watch' };
+    const both = await dryRun(one, mapOld(file(stairs, boxing), { now, tz: TZ }), { revive: true });
+    expect(both.toAdd).toBe(1);
+    await runImport(one, both);
+    expect(ids(one)).toEqual(['old:activity:a2', 'old:activity:a4']);
+
+    // the same activity twice in one file comes in once, in either order, also when one of its ids is already here
+    const two = (await eng()).e;
+    const twin = { ...stairs, id: 'a2-twin' };
+    await runImport(two, await dryRun(two, mapOld(file(twin, stairs), { now, tz: TZ })));
+    expect(two.all('activity')).toHaveLength(1);
+    for (const order of [[stairs, twin], [twin, stairs]]) {
+      const again = await dryRun(two, mapOld(file(...order), { now, tz: TZ }), { revive: true });
+      expect(again.toAdd).toBe(0);
+    }
+
+    // two files previewed before either is written: the second still lands on the first's activities
+    const three = (await eng()).e;
+    const first = await dryRun(three, mapOld(file(stairs), { now, tz: TZ }));
+    const second = await dryRun(three, mapOld(file({ ...stairs, id: 'a2-resynced' }), { now, tz: TZ }));
+    await runImport(three, first);
+    await runImport(three, second);
+    expect(ids(three)).toEqual(['old:activity:a2']);
+
+    // Health Connect's id holds when old Aven moved the start, and an Undo is not reversed by the automatic import
+    const four = (await eng()).e;
+    const r = await runImport(four, await dryRun(four, mapOld(file(stairs), { now, tz: TZ })));
+    const moved = file({ ...stairs, id: 'a2-resynced', at: at + 60_000 });
+    expect(await dryRun(four, mapOld(moved, { now, tz: TZ }))).toMatchObject({ toAdd: 0, already: expect.any(Number) });
+    await four.undo(r.action!.id, { skipConflicts: true });
+    const auto = await dryRun(four, mapOld(moved, { now, tz: TZ }));
+    expect(auto).toMatchObject({ toAdd: 0, deletedHere: expect.any(Number) });
+    expect((await runImport(four, auto)).status).toBe('noop');
+    expect(four.all('activity')).toHaveLength(0);
+    // brought back by hand, it comes back under its first id and keeps the time it was first created
+    const born = four.get<'activity'>('old:activity:a2')!.createdAt;
+    const back = await runImport(four, await dryRun(four, mapOld(moved, { now, tz: TZ }), { revive: true }));
+    expect(four.all('activity').map((a) => a.id)).toEqual(['old:activity:a2']);
+    await four.undo(back.action!.id, { skipConflicts: true });
+    expect(four.get<'activity'>('old:activity:a2')!.createdAt).toBe(born);
+  });
+
+  it('Health Connect ids decide, the order of the file never does, and the write sees the database as it is (Codex, 3 Dec, second round)', async () => {
+    const at = Date.parse('2026-10-29T12:00:00+01:00');
+    const run = { date: '2026-10-29', kind: 'run', durationSec: 1800, at, source: 'watch' };
+    const file = (...acts: Record<string, unknown>[]) => { const d = oldData(); d.activities = acts as typeof d.activities; return d; };
+    const acts = (e: Engine) => e.all('activity').map((a) => `${a.id.slice('old:activity:'.length)}${a.hcId ? `/${a.hcId}` : ''}`).sort();
+
+    // two runs alike in every way but their Health Connect ids are two runs, in one file and across files after an Undo
+    const one = (await eng()).e;
+    await runImport(one, await dryRun(one, mapOld(file({ ...run, id: 'r1', hcId: 'H1' }, { ...run, id: 'r2', hcId: 'H2' }), { now, tz: TZ })));
+    expect(acts(one)).toEqual(['r1/H1', 'r2/H2']);
+    const two = (await eng()).e;
+    const first = await runImport(two, await dryRun(two, mapOld(file({ ...run, id: 'r1', hcId: 'H1' }), { now, tz: TZ })));
+    await two.undo(first.action!.id, { skipConflicts: true });
+    await runImport(two, await dryRun(two, mapOld(file({ ...run, id: 'r2', hcId: 'H2' }), { now, tz: TZ }), { revive: true }));
+    expect(acts(two)).toEqual(['r2/H2']);
+
+    // the same start written two ways (an explicit startAt) is two activities
+    const three = (await eng()).e;
+    await runImport(three, await dryRun(three, mapOld(file({ ...run, id: 'r1', startAt: at }, { ...run, id: 'r2', startAt: at - 60_000 }), { now, tz: TZ })));
+    expect(three.all('activity')).toHaveLength(2);
+
+    // a deleted activity stays deleted when the next file has another one at its old time and itself moved
+    const four = (await eng()).e;
+    await runImport(four, await dryRun(four, mapOld(file({ ...run, id: 'r1', hcId: 'H1' }), { now, tz: TZ })));
+    await four.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'old:activity:r1' }] });
+    await runImport(four, await dryRun(four, mapOld(file({ ...run, id: 'r2', hcId: 'H2' }, { ...run, id: 'r1-new', hcId: 'H1', at: at + 60_000 }), { now, tz: TZ }), { revive: true }));
+    expect(acts(four)).toEqual(['r2/H2']);
+    expect(four.get<'activity'>('old:activity:r1')?.deleted).toBeTruthy();
+
+    // the same rows in any order: the same count, and the preview says what the write then does
+    const rows = [{ ...run, id: 'x1', hcId: 'H' }, { ...run, id: 'x2', at: at + 60_000 }, { ...run, id: 'x3', hcId: 'H', at: at + 60_000 }];
+    for (const order of [rows, [...rows].reverse(), [rows[2], rows[0], rows[1]]]) {
+      const e = (await eng()).e;
+      await e.commit({ type: 'x', label: 'x', ops: [{ op: 'put', record: mapOld(file(rows[2]), { now, tz: TZ }).records.find((r) => r.kind === 'activity')!, when: 'absent' }] });
+      const pre = await dryRun(e, mapOld(file(...order), { now, tz: TZ }), { revive: true });
+      expect(pre.found.activity).toBe(2);
+      const w = await runImport(e, pre);
+      expect(w.action?.changes.filter((c) => c.id.startsWith('old:activity:')).length ?? 0).toBe(1);
+      expect(acts(e)).toEqual(['x2', 'x3/H']);
+    }
+
+    // two imports of the same activity under two ids, written at the same moment: one copy
+    const five = (await eng()).e;
+    const [p1, p2] = [await dryRun(five, mapOld(file({ ...run, id: 'r1', hcId: 'H1' }), { now, tz: TZ })), await dryRun(five, mapOld(file({ ...run, id: 'r1b', hcId: 'H1' }), { now, tz: TZ }))];
+    await Promise.all([runImport(five, p1), runImport(five, p2)]);
+    expect(five.all('activity')).toHaveLength(1);
+
+    // an activity brought in before Health Connect ids were kept, changed after the preview: the write sees the change
+    const six = (await eng()).e;
+    const legacy = mapOld(file({ ...run, id: 'old1' }), { now, tz: TZ }).records.find((r) => r.kind === 'activity')!;
+    await six.commit({ type: 'x', label: 'x', ops: [{ op: 'put', record: legacy, when: 'absent' }] });
+    const later = await dryRun(six, mapOld(file({ ...run, id: 'new1', hcId: 'H1' }, { ...run, id: 'new2', hcId: 'H2', at: at + 3_600_000 }), { now, tz: TZ }), { revive: true });
+    expect(later.toAdd).toBeGreaterThanOrEqual(1);
+    await six.commit({ type: 'x', label: 'x', ops: [{ op: 'update', id: 'old:activity:old1', set: { at: at - 60_000 } }] });
+    await runImport(six, later);
+    expect(acts(six)).toEqual(['new1/H1', 'new2/H2', 'old1']);
+  });
+
+  it('every copy of an activity counts, deleted stays deleted, and a stale preview is asked again (Codex, 3 Dec, third round)', async () => {
+    const at = Date.parse('2026-10-29T12:00:00+01:00');
+    const run = { date: '2026-10-29', kind: 'run', durationSec: 1800, at, source: 'watch' };
+    const file = (...acts: Record<string, unknown>[]) => ({ activities: acts }); // only activities, so the counts are theirs
+    const as = (...acts: Record<string, unknown>[]) => mapOld(file(...acts), { now, tz: TZ }).records.filter((r) => r.kind === 'activity');
+    const put = (e: Engine, ...acts: Record<string, unknown>[]) => e.commit({ type: 'x', label: 'x', ops: as(...acts).map((record) => ({ op: 'put', record, when: 'absent' })) });
+    const del = (e: Engine, ...ids: string[]) => e.commit({ type: 'x', label: 'x', ops: ids.map((id) => ({ op: 'delete', id: `old:activity:${id}` })) });
+    const live = (e: Engine) => e.all('activity').map((a) => `${a.id.slice('old:activity:'.length)}${a.hcId ? `/${a.hcId}` : ''}`).sort();
+
+    // two copies of one activity: the one like a deleted record keeps it out, whichever copy sorts first
+    const one = (await eng()).e;
+    await put(one, { ...run, id: 'legacy' });
+    await del(one, 'legacy');
+    const both = await dryRun(one, mapOld(file({ ...run, id: 'a', hcId: 'H1', at: at + 60_000 }, { ...run, id: 'z', hcId: 'H1' }), { now, tz: TZ }));
+    expect(both).toMatchObject({ toAdd: 0, deletedHere: 1 });
+    expect((await runImport(one, both)).status).toBe('noop');
+    expect(live(one)).toEqual([]);
+
+    // every copy's id here belongs to its activity, so no other activity can take one of them by its key
+    const two = (await eng()).e;
+    await put(two, { ...run, id: 'k0' }, { ...run, id: 'k1', at: at + 60_000 });
+    await runImport(two, await dryRun(two, mapOld(file({ ...run, id: 'k0', hcId: 'H1' }, { ...run, id: 'k1', hcId: 'H1', at: at + 60_000 }, { ...run, id: 'n2', hcId: 'H2', at: at + 60_000 }), { now, tz: TZ }), { revive: true }));
+    expect(live(two)).toEqual(['k0', 'k1', 'n2/H2']);
+
+    // the same Health Connect id deleted twice here (two databases merged): a third copy stays out too
+    const three = (await eng()).e;
+    await put(three, { ...run, id: 'd1', hcId: 'H1' });
+    await put(three, { ...run, id: 'd2', hcId: 'H1', at: at + 60_000 });
+    await del(three, 'd1', 'd2');
+    const third = await dryRun(three, mapOld(file({ ...run, id: 'd3', hcId: 'H1', at: at + 120_000 }), { now, tz: TZ }));
+    expect(third.toAdd).toBe(0);
+    expect((await runImport(three, third)).status).toBe('noop');
+    expect(live(three)).toEqual([]);
+
+    // twins in the file and one of them here from before Health Connect ids were kept: two activities, not three
+    const four = (await eng()).e;
+    await put(four, { ...run, id: 'old' });
+    const twins = await dryRun(four, mapOld(file({ ...run, id: 't2', hcId: 'H2' }, { ...run, id: 't1', hcId: 'H1' }), { now, tz: TZ }));
+    expect(twins.toAdd).toBe(1);
+    await runImport(four, twins);
+    expect(four.all('activity')).toHaveLength(2);
+
+    // a preview with nothing to add, then the record it matched changes: the write asks again and brings it in
+    const five = (await eng()).e;
+    await put(five, { ...run, id: 'old' });
+    const stale = await dryRun(five, mapOld(file({ ...run, id: 'new', hcId: 'H1' }), { now, tz: TZ }));
+    expect(stale.toAdd).toBe(0);
+    await five.commit({ type: 'x', label: 'x', ops: [{ op: 'update', id: 'old:activity:old', set: { at: at - 60_000 } }] });
+    expect((await runImport(five, stale)).status).toBe('saved');
+    expect(live(five)).toEqual(['new/H1', 'old']);
+
+    // one id twice in a file (hand-edited): the first is kept and reported, and the preview counts what the write does
+    for (const order of [[{ ...run, id: 'same', hcId: 'H1' }, { ...run, id: 'same', hcId: 'H2' }], [{ ...run, id: 'same', hcId: 'H2' }, { ...run, id: 'same', hcId: 'H1' }]]) {
+      const e = (await eng()).e;
+      const pre = await dryRun(e, mapOld(file(...order), { now, tz: TZ }));
+      expect(pre.toAdd).toBe(1);
+      expect(pre.skipped).toContainEqual(expect.objectContaining({ what: 'repeated activities', count: 1 }));
+      const w = await runImport(e, pre);
+      expect(w.action!.changes.filter((c) => c.kind === 'activity')).toHaveLength(1);
+    }
+  });
+
+  it('hand-logged activities alike in every way are two, file order never decides, and every id is written once (Codex, 3 Dec, fourth round)', async () => {
+    const at = Date.parse('2026-10-29T12:00:00+01:00');
+    const run = { date: '2026-10-29', kind: 'run', durationSec: 1800, at };
+    const file = (...acts: Record<string, unknown>[]) => ({ activities: acts });
+    const as = (...acts: Record<string, unknown>[]) => mapOld(file(...acts), { now, tz: TZ }).records.filter((r) => r.kind === 'activity');
+    const put = (e: Engine, ...acts: Record<string, unknown>[]) => e.commit({ type: 'x', label: 'x', ops: as(...acts).map((record) => ({ op: 'put', record, when: 'absent' })) });
+    const del = (e: Engine, ...ids: string[]) => e.commit({ type: 'x', label: 'x', ops: ids.map((id) => ({ op: 'delete', id: `old:activity:${id}` })) });
+    const live = (e: Engine) => e.all('activity').map((a) => `${a.id.slice('old:activity:'.length)}${a.hcId ? `/${a.hcId}` : ''}`).sort();
+    const imp = async (e: Engine, revive: boolean, ...acts: Record<string, unknown>[]) => {
+      const pre = await dryRun(e, mapOld(file(...acts), { now, tz: TZ }), { revive });
+      const w = await runImport(e, pre);
+      return { pre, wrote: w.action?.changes.filter((c) => c.kind === 'activity').length ?? 0 };
+    };
+
+    // two runs logged by hand with the same start and length are two runs, on a fresh install and again after
+    const one = (await eng()).e;
+    const hand = [{ ...run, id: 'm1', distanceM: 2000, note: 'easy' }, { ...run, id: 'm2', distanceM: 3000, note: 'hard' }];
+    expect(await imp(one, true, ...hand)).toMatchObject({ pre: { toAdd: 2 }, wrote: 2 });
+    expect(await imp(one, true, ...hand)).toMatchObject({ pre: { toAdd: 0 }, wrote: 0 });
+    expect(live(one)).toEqual(['m1', 'm2']);
+
+    // the watch's activity with and without its Health Connect id: one activity in either file order, and deleted stays deleted
+    for (const [first, second] of [[{ ...run, id: 'a', hcId: 'H' }, { ...run, id: 'b' }], [{ ...run, id: 'b' }, { ...run, id: 'a', hcId: 'H' }]]) {
+      const e = (await eng()).e;
+      await imp(e, true, first);
+      await imp(e, true, second);
+      expect(e.all('activity')).toHaveLength(1);
+      const d = (await eng()).e;
+      await imp(d, true, first);
+      await del(d, first.id as string);
+      expect((await imp(d, false, second)).wrote).toBe(0);
+      expect(d.all('activity')).toHaveLength(0);
+    }
+
+    // two deleted records from before 3 Dec, at 12:00 and 12:01: A has copies at both, B only at 12:00; both stay out
+    const three = (await eng()).e;
+    await put(three, { ...run, id: 'l0' }, { ...run, id: 'l1', at: at + 60_000 });
+    await del(three, 'l0', 'l1');
+    for (const order of [[{ ...run, id: 'a0', hcId: 'A' }, { ...run, id: 'a1', hcId: 'A', at: at + 60_000 }, { ...run, id: 'b0', hcId: 'B' }],
+      [{ ...run, id: 'b0', hcId: 'B' }, { ...run, id: 'a1', hcId: 'A', at: at + 60_000 }, { ...run, id: 'a0', hcId: 'A' }]]) {
+      expect(await imp(three, false, ...order)).toMatchObject({ pre: { toAdd: 0 }, wrote: 0 });
+    }
+    expect(live(three)).toEqual([]);
+
+    // two activities in a file pointing at one record here: the preview says what the write does, and again adds nothing
+    const four = (await eng()).e;
+    const first = await runImport(four, await dryRun(four, mapOld(file({ ...run, id: 'x', hcId: 'H' }), { now, tz: TZ })));
+    await four.undo(first.action!.id, { skipConflicts: true });
+    const mixed = [{ ...run, id: 'y', hcId: 'H' }, { ...run, id: 'x', at: at + 60_000 }];
+    const r1 = await imp(four, true, ...mixed);
+    expect(r1.pre.toAdd).toBe(r1.wrote);
+    expect((await imp(four, true, ...mixed)).wrote).toBe(0);
+    expect(four.all('activity')).toHaveLength(1);
+
+    // one activity held twice after a merge, removed once by Undo and once by the person: the person's delete wins
+    for (const personal of ['a', 'z']) {
+      const e = (await eng()).e;
+      const undone = personal === 'a' ? 'z' : 'a';
+      const r = await runImport(e, await dryRun(e, mapOld(file({ ...run, id: undone, hcId: 'H' }), { now, tz: TZ })));
+      await e.undo(r.action!.id, { skipConflicts: true });
+      await put(e, { ...run, id: personal, hcId: 'H', at: at + 60_000 });
+      await del(e, personal);
+      expect(await imp(e, true, { ...run, id: 'fresh', hcId: 'H', at: at + 120_000 })).toMatchObject({ pre: { toAdd: 0 }, wrote: 0 });
+      expect(e.all('activity')).toHaveLength(0);
+    }
+  });
+
+  it('an activity brought back by a copy without its Health Connect id keeps the id, so it never comes in twice (Codex, 3 Dec, fifth round)', async () => {
+    const run = { date: '2026-10-29', kind: 'run', durationSec: 1800, at: Date.parse('2026-10-29T12:00:00+01:00') };
+    const file = (...acts: Record<string, unknown>[]) => mapOld({ activities: acts }, { now, tz: TZ });
+    const imp = async (e: Engine, revive: boolean, ...acts: Record<string, unknown>[]) => {
+      const pre = await dryRun(e, file(...acts), { revive });
+      const w = await runImport(e, pre);
+      return { pre: pre.toAdd, wrote: w.action?.changes.filter((c) => c.kind === 'activity').length ?? 0 };
+    };
+    for (const deleteIt of [false, true]) {
+      const { e } = await eng();
+      const first = await runImport(e, await dryRun(e, file({ ...run, id: 'a', hcId: 'H' }), { revive: true }));
+      await e.undo(first.action!.id, { skipConflicts: true });
+      expect(await imp(e, true, { ...run, id: 'b' })).toEqual({ pre: 1, wrote: 1 });
+      expect(e.all('activity').map((x) => [x.id, x.hcId])).toEqual([['old:activity:a', 'H']]);
+      if (deleteIt) await e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'old:activity:a' }] });
+      expect(await imp(e, !deleteIt, { ...run, id: 'b' })).toEqual({ pre: 0, wrote: 0 });
+      expect(e.all('activity')).toHaveLength(deleteIt ? 0 : 1);
+    }
+  });
+
+  it('a replace-restore writes the backup’s records as they are, creation time included (Codex, 3 Dec)', async () => {
+    const a = await eng();
+    await a.e.commit({ type: 'x', label: 'x', ops: [water('w', 250)] });
+    const file = await exportBackup(a.e);
+    const b = await eng();
+    b.c.tick(4000);
+    await b.e.commit({ type: 'x', label: 'x', ops: [water('w', 500)] });
+    expect((await restore(b.e, file, 'replace')).status).toBe('saved');
+    expect(b.e.get('w')!.createdAt).toBe(file.records.find((r) => r.id === 'w')!.createdAt);
+    expect(previewRestore(b.e, file, await b.e.allActions())).toMatchObject({ same: 1, newerOnPhone: 0 });
+  });
+
+  it('importing again after Undo brings it all back; what the person deleted stays deleted (found by Codex, 3 Dec)', async () => {
+    const { e } = await eng();
+    const m = mapOld(oldData(), { now, tz: TZ });
+    const first = await runImport(e, await dryRun(e, m));
+    await e.commit({ type: 'water.delete', label: 'x', ops: [{ op: 'delete', id: 'old:water:w1' }] });
+    expect((await e.undo(first.action!.id, { skipConflicts: true })).status).toBe('saved');
+    // the automatic import on every open leaves the Undo alone
+    const auto = await dryRun(e, m);
+    expect(auto).toMatchObject({ toAdd: 0, deletedHere: m.records.length });
+    expect((await runImport(e, auto)).status).toBe('noop');
+    // the person importing again brings it back
+    const again = await dryRun(e, m, { revive: true });
+    expect(again).toMatchObject({ toAdd: m.records.length - 1, deletedHere: 1, already: 0 });
+    const r = await runImport(e, again);
+    expect(r.status).toBe('saved');
+    expect(e.get('old:water:w1')!.deleted).toBeDefined();
+    expect(e.allRecords().filter((x) => !x.deleted)).toHaveLength(m.records.length - 1);
+    const s = e.get('old:session:ses1')!;
+    expect(s.rev).toBeGreaterThan(2); // the revision only ever goes up
+    expect((await e.undo(r.action!.id)).status).toBe('saved'); // and Undo takes the second import back too
+    expect(e.allRecords().filter((x) => !x.deleted)).toHaveLength(0);
+  });
+
+  it('the preview counts what is saved, not a change still being saved that then fails (found by Codex, 3 Dec)', async () => {
+    const { e } = await eng();
+    const m = mapOld(oldData(), { now, tz: TZ });
+    const id = m.records.find((r) => r.kind === 'water')!.id;
+    const restoreDisk = await diskFull();
+    const { result } = e.run({ type: 'x', label: 'x', ops: [{ op: 'put', record: m.records.find((r) => r.id === id)!, when: 'always' }] });
+    const report = await dryRun(e, m);
+    await result;
+    restoreDisk();
+    expect(report.toAdd).toBe(m.records.length);
+    await runImport(e, report);
+    expect(e.get(id)).toBeDefined();
+  });
+
+  it('two exercises whose sets share ids both come over whole; the first keeps its plain ids (found by Codex, 3 Dec)', async () => {
+    const d = oldData();
+    const [x1, x2] = d.sessions[0].exercises;
+    x2.sets = x1.sets.map((t) => ({ ...t, weightKg: 20 }));
+    x2.id = 'x1';
+    const m = mapOld(d, { now, tz: TZ });
+    const sets = m.records.filter((r) => r.kind === 'set');
+    expect(sets).toHaveLength(6);
+    expect(new Set(sets.map((r) => r.id)).size).toBe(6);
+    expect(sets.slice(0, 3).map((r) => r.id)).toEqual(['old:set:ses1:s1', 'old:set:ses1:s2', 'old:set:ses1:s3']);
+    const slots = m.records.filter((r) => r.kind === 'slot');
+    expect(new Set(slots.map((r) => r.id)).size).toBe(2);
+    const { e } = await eng();
+    await runImport(e, await dryRun(e, m));
+    expect(setsOf(e.allRecords(), 'old:session:ses1').map((x) => x.sets.length)).toEqual([3, 3]);
   });
 
   it('property: any half-broken or hand-edited old data never crashes the import, and every record it makes has an id and a kind', () => {
@@ -306,9 +700,10 @@ describe('fixes from the code review (2 Nov)', () => {
 
   it('a backup only holds saved changes, never one still being written', async () => {
     const { e } = await eng();
-    e.run({ type: 'x', label: 'x', ops: [water('pending', 1)] });
+    const { result } = e.run({ type: 'x', label: 'x', ops: [water('pending', 1)] });
     const b = await exportBackup(e);
     expect(b.records.some((r) => r.id === 'pending')).toBe(false);
+    await result;
   });
 
   it('records with only a day get noon of that very day, even far east of UTC', () => {

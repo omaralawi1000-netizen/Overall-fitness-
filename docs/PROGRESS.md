@@ -1,5 +1,87 @@
 # Progress
 
+## Session: the Coach looks back in his own log (22 Dec 2026; branch `claude/project-thread-9wu1ax`, on `claude/project-thread-jh9bwa`)
+- "What did I eat last Tuesday?", "how heavy was my bench in October?", "what did you say about creatine?" now have an answer, or an honest "that isn't logged", in Danish and English. The Coach judges when to look; no topic list. Its look is untouched.
+- Found on the way: Claude refused every message that carried a tool (web search too) once the Coach had 13 actions, because the reply format was too big. The actions share 9 shapes now. PRs #199 and #200 have the fault until this is in; the live page never had it.
+- Checked: `docs/coach/IN-APP.md` "Looking back in his own records". Not tried on a phone.
+- Next: into the test app, then his try and his yes. After it: the Coach knowing how the app itself works (`docs/INVENTORY.md` item 16).
+
+## Session: the real workout on the lock screen, no look changed (22 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
+- Done, +30, Skip and Resume work on the real workout's lock-screen notification with Aven closed; the rest-over has a Done too. It replaces the rest follower of PR 192.
+- **Built differently from the plan:** a tap in Aven is saved in history first and handed to the phone's core whole; only a tap outside Aven is saved in the core first (`docs/contracts.md` "Who saves what"). The plan has the core own every tap. This way a set can't wait on, or be lost between, two programs.
+- The new workout screen calls one function per tap (`docs/engine/LOGGING.md` "The running workout"); the lock screen follows by itself.
+- The plan calls this Stage 1. Omar has approved only Stage 0 in writing, so nothing goes to main without his yes.
+- Checked and not checked: the table in `docs/native-app.md` "The workout on the lock screen". No phone was used. On GitHub's emulator (22 Dec, `4d7e166`) all 17
+  lock-screen checks passed. Two runs before it failed on +30 and Skip only because the test couldn't read a running countdown.
+- Outside checks: Codex found 3 rare faults, GPT Astra 3 more in the fixes (an exercise swapped in Aven in the same seconds as a
+  lock-screen Done). All fixed, each with a test that failed first. **Accepted:** a clock set by hand in the same moment as a tap can
+  leave that set's time off by the change (the set itself stays), and an Undo on the watch right after a swap can leave an empty set.
+- Next: the 20-step phone test there, on the OnePlus. Then the watch app, whose taps go in by the same door (`Wrist.kt`).
+
+## Session: tonight's work in one test app (22 Dec 2026; branch `claude/project-thread-jh9bwa`)
+- Joined on one branch, all tests green: PRs 188 to 195, 197 to 199 and 201 (the locked workout, in place of 192), old data coming in again, and the GitHub phone build.
+  PR #176 (web search) is inside only to be tried; that is not his yes.
+- Logic that had no button got a plain page (`docs/native-app.md` "Plain pages"). No new design is in it.
+- "One ordinary Thursday" runs by itself on GitHub's emulator (`docs/native-app.md` "The build on GitHub").
+- 22 Dec, 13:00 UTC: the old data comes in with every total right, nothing old moves, a newer version and a restart keep every
+  record, and the app never crashed the whole day. The emulator dying was its `swiftshader` graphics and the Coach's live blur;
+  `swangle` holds.
+- 22 Dec, 14:10 UTC: breakfast, water and the corrected water go through without internet, and the Food page counts them. The
+  workout starts and logs, but the test phone couldn't read the workout's ticking clocks; test builds now slow them on request.
+- 22 Dec, 17:11 UTC (`57a5535`): start-up 9 of 9, lock screen 17 of 17. The Thursday's workout ran through: the old plan's Push,
+  Done on the locked phone, a newer version installed at 4 of 9 sets and still open there, nine sets saved once each, and
+  nothing old moved. The test looked for the wrong button on the summary ("Done", not "Close"), so dinner and its
+  correction didn't run; the picture after the update shows the workout right, the test read it a moment too early.
+- 22 Dec, 17:54 UTC (`60ab9fd`): 24 of 28. Finish and dinner go through too, and every sum on the page matches what is saved. The four
+  left come from the test's finger: it pulled the salmon's ruler to 155 g, not 150, and looked for dinner without scrolling down.
+- 22 Dec, 18:41 UTC (`efa434b`): 27 of 28. The salmon goes from 180 to 150 g and every record of the day is right. The last one looked for the
+  day's sum while the page was still scrolled down to dinner (374 + 573 on the picture is the 947 saved). Seen on that picture and fixed:
+  the food ruler's tall marks stood at 105 and 155 g; now at 50, 100 and 150.
+- **22 Dec, 19:28 UTC (`3d8f892`, run 51139446433): the whole Thursday passed, 28 of 28**, with start-up 9 of 9 and the lock screen 17 of 17.
+  Made-up data, on an emulator. It doesn't say how it feels, or what a real keyboard, real flight mode and OnePlus's own rules do.
+- 22 Dec, evening: **the same day on the OnePlus** (`3d8f892`): nothing lost, doubled or moved. Not run yet: his voice, the locked phone, the restart.
+  Fixed after it, words and counts only, no look changed:
+  - A changed amount says "Salmon: 180 g → 150 g", not "Salmon → Salmon". Notes about the week say "Wednesday 23 Dec", not 2026-12-23.
+  - Train names a sport that is on today (it said "Rest day" while Home waited for Wrestling), also after the workout is done.
+  - A routine counts its warm-ups in "9 sets", as the workout does; the Weekly review says "Working sets", which leaves them out on purpose.
+  - Fat "≥ 0 g" is "–" now: nothing known yet. It came from the made-up foods having no carbs or fat; they do now.
+  - Foods and portions are shown in the app's language; they stay saved under their Danish name.
+  - The Weekly review's "1 of 2 planned done" stood under Workouts but counts sports too; it has its own line now.
+- 22 Dec, 21:34 UTC (`0a8651e`): 27 of 28 on the emulator, every fix seen on the pictures. The one was the test itself, looking for "Wrestling is
+  still on today" at the start of a line that begins with the sets.
+- 22 Dec, 22:15 UTC (`93a029c`, run 51175977087): the whole Thursday 28 of 28 with these fixes in, start-up 9 of 9, lock screen 17 of 17.
+- 22 Dec, lock-screen steps on the OnePlus (`3d8f892`): 5, 6, 7, 10 and 17 done, no set lost or doubled. One drawing fault: Done in the shade and
+  the same set's tick in Aven right after left its circle empty, though the set was saved. The tap was about the set as drawn before the
+  shade's Done, the circle had already filled, so the press emptied it. `Check.tsx` now draws from the same moment as the tap and compares
+  itself with the data after every press. Not seen on a phone yet: repeat step 6 with the next build.
+- 22 Dec, 23:12 UTC (`103b06a`, run 51184308528): 28 of 28 again with the circle fix in. **This is the next build for the OnePlus**, after the lock-screen steps.
+- Left alone: lists showing through the bottom bar and the Add food bar. That is look; the new designs replace it.
+- Next: the lock-screen steps, his voice and the restart, in one sitting with him, on the build the OnePlus has now. Nothing goes to main.
+
+## Session: old Aven's data arrives complete on the day he switches, logic only (22 Dec 2026; branch `claude/project-thread-o07w0h`, on PR 190 and the week branch `claude/project-thread-t2hs6o`)
+- Two faults, both real, both fixed: importing old Aven a second time never updated anything that was already here (his 3 and 13 Dec imports would have left his plan weeks old), and a backup restored onto a new phone lost its settings to the phone's empty ones.
+- A later import now brings over what old Aven changed or deleted since the last one and keeps what he changed here; the report names both. Rules: `docs/engine/DATA-MODEL.md` §8 "Importing again", §7 for restores. Undo of an import no longer takes a workout from under a set he added to it.
+- No screen changed. For the data card (`src/native/screens/you/DataCard.tsx`), when it is next designed: Undo should call `undoBringIn` and show its lines, and the result's `said` can be shown after bringing in (the "one app" thread, branch `claude/project-thread-jh9bwa`, wires both).
+- His own weight jump per exercise now comes over (`Settings.weightSteps`; the strength thread reads it), and stairs, warm-ups and recovery are no longer "other".
+- His real files on the PC (22 Dec, counts only): 2 Nov brings 2,083 records, 3 Dec then 43 more; nothing damaged, Undo exact. The 3 Dec file is a tenth of the size, and that showed a fault in his phone's order (3 Dec, 2 Nov, fresh): the fresh one would have looked like old Aven started over, and new targets stayed out. Fixed.
+- Next: the same test in that order (3 Dec, then 2 Nov), then a fresh file on the day he switches. The 13 Dec file isn't on the PC; no real file has yet brought a changed target or week.
+- Still no place in Aven 2, so not brought over (said in the report): target history, daily notes, weekly reviews, progress photos, dictation choices, training goal and equipment.
+
+## Session: every setting changeable, logic only (22 Dec 2026; branch `claude/project-thread-q1e0n5`, from `3737211`)
+- Built `src/engine/settings.ts`: language, name, weight, distance and length units, day start, week start, default rest and birth year, sex, height, goal weight and the six food targets, with allowed values, Undo and tests (`tests/engine/settings.test.ts`, also on SQLite). No screen changed. One new optional field, `Settings.body` (also brought over by the old Aven import; nothing reads it yet).
+- Next, when a settings screen is built: the app's words still follow `APP_LANG` (`src/native/lang.ts`), not the language setting; only the Train tab shows lb (home, Coach, charts and the lock screen still say kg); default rest only reaches exercises that don't carry their own rest.
+## Session: a log when the app fails (22 Dec 2026, night; Sonnet 5.6)
+- Built the problem log and the logic of "Send a report" (`docs/native-app.md` "The problem log"). No screen touched.
+- Checked: its tests, the types, the Android module built with its JVM tests. Not tried on a phone or emulator.
+- Next: on a phone or emulator, force one crash of each kind and read the report; then the button with the design.
+## Session: logging by typing, without the AI (22 Dec 2026; Opus 5.6)
+- The Coach's text box now does plain logging on the phone itself, key or no key: food, water, weight, sport, start a workout,
+  move a day, undo. What it reads and when it hands over: `docs/coach/IN-APP.md` "Without a key". No look changed.
+- Built on two open branches: logging by hand (41jca4, `logActivity`) and the week (t2hs6o, `week.ts`). Corrections ("no, 250 ml")
+  and the merge of the two Coaches are the thread "Make it one Coach everywhere".
+- Not done: "skip legs today", "two sets like last time" and dishes ("a bowl of pasta") still need the AI. Not tried on a phone.
+- Next: Omar tries it on his phone once the branches are together; then it goes live with his yes.
+
 ## Session 1: repo setup (27 Oct 2026)
 Done:
 - docs/BRIEF.md saved word for word.
@@ -14,6 +96,129 @@ Done:
 Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
+
+## Session: rest alerts with the phone locked (22 Dec 2026, night; Opus 5.6; branch claude/project-thread-t4t0di)
+- The workout screen's rest now goes to the phone's own timer, so its end is heard and felt with the phone locked or Aven
+  closed. No screen looks different. Behaviour in every case: `docs/workout.md` "When the phone is locked".
+- The core's default alarm is now the `clock` kind (the 9 Dec evidence).
+- Compiled and tested without a phone; not felt on one. Replaced the same night: the workout itself moved onto the
+  phone's core (the session at the top about the lock screen), with its own phone test.
+## Session: the phone app builds on GitHub (22 Dec 2026, night; Opus 5.6)
+- Until now only the PC could compile the app. PR #188 (draft, on top of `claude/home-oneplus-fixes`) adds a GitHub check
+  for phone branches: the real Android build plus a start-up test on an Android 16 emulator (opens, survives a stop, a
+  kill, an update and a phone restart, keeps every record). How it works and how to use it: `docs/native-app.md` "The
+  build on GitHub".
+- Also fixed on this branch: the exam's expired price date (main's #187, ported) and `verify-rules`, red since 14 Dec
+  because Maven Central turned GitHub's machines away.
+## Session: the numbers behind sleep and recovery (22 Dec 2026, night; Opus 5.6; branch claude/project-thread-brd6wj)
+- Built `src/health/` with tests, no screens: last night, normal, week and sleep score; heart rate asleep; steps; what stands
+  out today; rest since each muscle was trained; whether short sleep shows in the lifts. Rules and studies: `docs/health.md`.
+- Decided (Claude): no readiness score, the data cannot carry one. `Sleep` records got `stageList` and `avgHr`. Training comes from
+  `readTraining` (`src/progress/read.ts`).
+- Run twice on his real backups on the PC (morning): the wrong answers from old data are fixed, results in `docs/health.md` "Honest limits".
+- Not yet: the watch sync has to save the two new fields.
+- Next: the health design draws on these; then the screens and the sync call them.
+
+## Session: routines and the week, the logic (22 Dec 2026; Opus 5.6)
+- Omar: "think of anything we still need for the app". This is the logic under routines and the week, with no screens:
+  making, copying, changing and deleting routines and own exercises; "only today" or "every time"; moving, swapping,
+  skipping and adding sessions once or every week; sports with a time; breaks; a starter plan without AI. Rules and how to
+  call it: `docs/week.md`. Branch `claude/project-thread-t2hs6o`, on the home-oneplus-fixes line.
+- Fixed on the way: a flexible rotation never moved on after a workout; Home and Train could disagree on what is next; a
+  deleted own exercise lost its name in the Coach's history.
+- Checks: thousands of random runs of moves and swaps lose or double no workout, each preview matches what happens, and
+  every Undo gives back the week as it was.
+- Next: the Train design calls these functions once Omar likes it; then the Coach's own commands for breaks and extras.
+- First full green run: bf35b27, 07:38 UTC (start-up 9 of 9, Done from the lock screen 11 of 11). Getting there it found
+  two real faults on Android 16, both fixed here in `Surfaces.kt`: the workout's core crashed when it drew its
+  notification (36.0 only), and the workout never showed on the lock screen (quiet notifications are hidden there).
+- Not checked: his OnePlus and S26, whose lock screens are their own.
+
+## Session: the number's readability, rounds 2 to 4 (9 Dec 2026, day; Opus 5.5): parked by Omar
+- Omar, 16:56: "I don't know why you're doing this. This is the design. It's not for now." The home's number work is parked
+  until he asks. Nothing went on his phone.
+- Built on this branch, each to the plan thread's DESIGN.md 9.6 commits (m3d97w): every in-front place takes the full lift;
+  the horizon haze moves away from the ink (paling under navy at most 0.30, deepening under white at most 0.40) and lies on
+  the land only, with no ease onto the sky (4873af2; the 40 dp ease drew a halo along slopes); a split takes haze only
+  under one ink; a label word over mid-tone sky may take 0.12. Omar's "B" (number behind the land at the volcano and the
+  city, in front elsewhere) is in `docs/taste-log.md`.
+- Last full sweep (before the last two rule changes, 179,712 readings at 411×914): 2,300 under the pass, mostly Iceland splits, the beech's
+  twilight label and the bridge's Milky Way label. The sweep on the final rule (4873af2) was stopped when he parked it, so
+  there are no counts for it. Spot readings of the four named misses: Faroe "kg" 2.91, Iceland "5" 2.95, bridge
+  "gentagelser" 4.41 (all in point 8's look-at band), beech "target" still under in its mist.
+- Open look call (not asked yet, parked): Faroe at dusk. A = readable, but the cliff gets a grey wash and a glow round
+  "5"; B = untouched picture, "kg" 1.15. Frames in the shared folder: `y-2.png`, `y-2-untreated.png`,
+  `faroe-dusk-either-or.jpg`. The check's `bare` option draws a spec untreated (eddfb98).
+- To resume: run the counting sweep on the head of this branch (below-floor count, look-at band, worst frame per place),
+  then the 360/412/865 dp dense pass, the emulator sweep and one judge round.
+
+## Session: the number's readability rule built and swept (9 Dec 2026, early morning; Opus 5.5)
+- Built DESIGN.md 9.6 into the home (solid inks, measured per glyph with the ink hidden, least veil, hard cut) and ran the
+  all-places sweep it asks for: 134,784 checks, none below the pass, but three kinds of defect that placement can't fix
+  (a moon or light behind one glyph flips the number to a heavy navy glow; twilight sky makes the label's veil show;
+  the Faroe cliff hides "kg"). Details and counts: `docs/native-app.md` "Third pass".
+- Next: a decision on those three (rule change), then the worst frames on his phone.
+
+## Session: the home built as a feel test (9 Dec 2026; Opus 5.5)
+- Built the native home from DESIGN.md section 9 on the PC emulator (not his phone), on the test Thursday, after merging the presenter core (751940a). All 10 moments checked against the frames, text measured at the largest font in English and Danish, one design-judge round (6/10) and its two must-fixes applied. Details, frame time and what is still wrong: `docs/native-app.md` "The home of DESIGN.md 9, built as a feel test".
+- Next: his feel on the phone, once he releases it; first the number's legibility over mid-tone places (a design call).
+
+## Session: the home, checked (8 Dec 2026; Opus 5.5)
+- Omar: "You can take a look and see if everything checks out yourself. Continue until you really need me. Do this properly." Checked against his words and by outside judges (design judge 6.5, GPT 7.2 → 7.6, frames 8.5). The rules are now code: `src/home/story.ts` with 42 replayed cases in `tests/home/story.test.ts`; DESIGN.md (merged in from the design-rules branch) rewritten: glass follows the light, the bar, and section 9 the home's stories. Frames redrawn from the code. Write-up: `docs/research/home-plan-2026-12-06.md` "The 8 Dec check".
+- Next: the native home built on the PC emulator from section 9 (not on his phone), then his feel on the phone.
+
+## Session: the home, planned (6 Dec 2026, evening; Opus 5.5)
+- Omar, on home concept 11: "If you take a look at it yourself, you probably think this is bad. You need to plan this out properly." A fresh thread looked at 11 element by element, then planned the home from his day before drawing: every moment answers one question; the line, the number and the pill come only with a reason, leave on their own and never repeat each other; the place, date, bar, Coach button and You glyph always stay. Seven moments drawn over Places, two either/or choices for him (glass by day; does the bar leave after midnight). `docs/research/home-plan-2026-12-06.md`, page https://claude.ai/artifact/RSAW5Xn9xrQ2iAK5cDTqHs.
+- Checks: GPT 7.8, 8.1, 7.9 (notes applied each round), design judge 7.4 before fixes, Claude 8.5. Nothing built.
+- Next: his two answers, then DESIGN.md §9 (PR #159) rewritten from the plan and the home built as a feel test.
+
+## Session: the real React Native app, stage 1 (3 Dec 2026; Opus 5.5)
+- Omar: "Yes, set up everything properly ... very, very polished ... exceptional with the best animations." Plan, decisions and stages: `docs/native-app.md`. Branch `claude/project-thread-4a38b8`, in its own worktree so the native test thread's checkout is untouched.
+- Built: the Expo app in `src/native/` (placeholder screen, labelled; no look), `Press`, `Glass`, `Sheet` and `FrameMeter` in `src/native/ui/`, Apple's motion physics rebuilt from the library's measured numbers in `src/motion/` (14 tests; the stepped playful spring overshoots 24.0 %, as measured on apple.com), and `tools/native-app/run.bat` (double-click; builds on D:).
+- App UI Library read: it holds a copying method, Apple's numbers and the clips, not code for React Native (`docs/native-app.md`).
+- Stage 2 done (3 Dec): the engine's storage sits behind one interface, IndexedDB on the web and SQLite on the phone; every engine, workout, import and backup test also runs on SQLite (`tests/engine/sqlite-backend.test.ts`). The phone app passes its data check on Omar's phone, brings in an old Aven or Aven 2 backup (preview, then bring in, with undo) and saves one through the share sheet. Omar on the sheet: "very, very smooth" (`docs/taste-log.md`).
+- Home layout guesses (3 Dec): three grey-box arrangements, A one big number, B the next thing first, C thumb deck, switchable with pills in the app; scores and my pick in `docs/native-app.md`. Installed on his phone for him to pick by feel.
+- Home: A, B and C rejected, then the scrolling home from his vision (wallpaper blurs back, brief, next-thing card, widgets). He can't judge it rough, so its look moved to its own thread, "Make the home screen beautiful" (3 Dec), which owns `src/native/home/` and the wallpaper from now on.
+- Codex reviewed the foundation (3 Dec) and found 10 problems; all fixed with tests on both backends that fail without the fix: a full disk halfway through a save kept part of it on SQLite; a backup could catch half a save; an already-open older app kept writing after a newer one took the data over (and restore/import wrote a snapshot first); import after Undo brought nothing back; old set ids collided across exercises; the import preview trusted the screen's copy; SQLite ignored a transaction's stores and read-only mode; same-millisecond history flipped on reload; a sheet released past its end jumped in speed; very short springs blew up. Details in `docs/engine/DATA-MODEL.md` and the commits. Codex then re-checked the fixes (6 fixed, 4 partly) and found a regression of mine: the Coach page's import on every open would have undone an Undo; now only an import the person starts brings undone records back. Also fixed from that round: queued SQLite writes after a callback gives up, a migration racing a newer tab, a failed import shown as done on the Coach page, a zero-length spring. Not changed: an import of a record that is already deleted can't be undone to "absent" (deletes are always soft by design; the record stays deleted and invisible either way).
+- Codex also checked the drag result: "sharply reduced", not removed; wording corrected (`docs/research/native-drag-2026-12-03/codex-review.md`).
+- Next: stage 3, the Coach in the app.
+- 3 Dec afternoon: Omar brought his old Aven file in on the phone ("It's done"). Checked on copies of his real files on the PC (his phone's data can't be read over adb): 225 records, 135 activities; his 2 Nov file then adds about 1,900 and ends at 671 activities, none doubled, and both files again add nothing. Data rules for every install written into `docs/native-app.md` (always `adb install -r`, never uninstall or clear; real backups only in `D:\aven2-build\omar-backups\`).
+- The importer's activity matching was hardened over five Codex rounds (3 Dec): Health Connect ids decide, every copy in a file counts, hand-logged entries alike in every way stay two, the file order never decides (a maximum matching), a delete by hand beats an Undo, every id is written once, an activity brought back keeps its Health Connect id, the write decides inside its own transaction from the database as it is (`opsFrom` in `engine.ts`), a stale preview is asked again, a deleted activity stays deleted, a repeated id is reported, a restore keeps the backup's creation times. Each case is a test on both databases (`tests/engine/backup-import.test.ts`). Known limit in `docs/native-app.md`.
+- Stage 3 built: the Coach in the app (`src/native/coach/`, opened by `openCoach()`), the same conversation code as the page, its key in secure storage; a launch check runs it once on a throwaway database (`src/coach/selfCheck.ts`), and a "Coach preview · made-up answers" button shows every state without a key.
+- Coach screen fixes after the first emulator look (3 Dec): the top bar is glass running under the status bar like the home's, the short notes ("Undone", "Thanks") sit just above the box you type in, the thumbs sit at the right edge, the key button says Add before a key is saved, and the preview's plain answer shows where its facts come from. Real-file check of the importer re-run after the fifth round: all 24 orders of his four files, fresh and from the phone as it is today, end at 671 activities, none doubled.
+- Automatic daily backup (3 Dec): on by default, once a day when the app opens, to a folder picked once in the Lab (inside the app until then), the last 7 kept plus the one with the most records, each copy read back whole and written down before an old one goes, and any saved copy can be brought back from the Lab (docs/native-app.md). Codex blocked it four times; deleting old copies now keeps anything not proven safe to delete (digest of the whole file, unreadable, missing or unrestorable copies never deleted and never counted among the 7). The fourth look's new points mostly needed abnormal conditions; they were fixed and the rounds stopped there, with the accepted limits in docs/native-app.md. Checked on the emulator: a copy inside the app, Pick a folder saving to Documents, saved copies previewed, off and on. Then (the coordinator's call) the daily run moved into the engine and got 23 automatic tests on a stand-in phone, for the cases Codex found by hand; breaking any of 29 safety rules on purpose fails a test. They found one more bug (a clock set back held off retries until a restart), fixed. Codex checked the move (no change on a phone beyond that fix) and the emulator ran it. Two fixes from that run: a backup's time is shown on the phone's clock (it said 13:32 beside 14:32), and the Coach says "1 answer". Coach screen second pass from the design judge (7/10): fuller cards that stay white lower down, a failed answer marked with an amber dot and a solid Try again, a darker tick and an "Undone" word on undone changes, every button at least 44 points, the sources as quiet tags after "Based on", even 12-point edges, and "New conversation" asks for a second tap.
+- Next: one design-judge round on the Coach screenshots, then Omar pastes his Claude key and talks to it on his phone.
+
+## Session: the home's second pass (3 Dec 2026; Opus 5.5 high; branch claude/project-thread-9ui1hs)
+- Omar on the rough scrolling home: "It doesn't look great at all", the widgets need blur behind them, it must look premium, the animations seamless, and "the wallpaper doesn't push back".
+- Second pass on the same structure (details: `docs/native-app.md`, "Second pass"): the wallpaper sinks back into a card, live glass with sheen, top edge and soft shadow on every widget, Geist type, the brief as headline and body, widgets rising with the scroll, a richer stand-in wallpaper. Found: expo-blur on Android lays a 44 % white veil over every blur at intensity 100; `ui/Glass.tsx` now uses intensity 1 (same blur, no veil).
+- One design-judge round (7/10 before fixes; contrast, ghost card, tints, text slips fixed). Installed on his phone with his data kept, after merging the app thread's Lab change (3631824). Built in `D:\aven2-build\home`.
+- His Places wallpaper (v10, handed over by its own session) now runs live behind the home as a WebView test (`docs/native-app.md`, "His Places wallpaper in the home"). Seen working on the emulator (page lit, glass over it); installed on his phone 13:01 with data kept. Not yet seen or measured on the phone.
+- Afternoon: the Places build crashed on open on his phone (WebView under the blur, Vulkan); fixed by drawing the page outside the blur (`docs/native-app.md`), seen running on his phone with no crash. Looked at the home on his phone myself and fixed what was wrong there (taste log, 3 Dec afternoon): it opens on his own day, clearer glass over a picture that stays readable, a floating top pill, switches folded away, no wrapped lines. Places is off by default until its first view is checked on his phone (the viewport fix is built, not yet seen there).
+- Design-judge round on the phone screenshots (6/10 stand-in, 7/10 with Places): applied the card flush with the widgets, a deep navy room behind Places, the switches hidden until you hold a finger on the brief, Body's empty state matching Training with a Weigh in button, the brief aligned with the widgets' text and a bolder 48 px headline, sentence-case labels, coloured empty bars, a light status bar once scrolled, L for litres. Places stills are now made off the main thread with their time logged ("places still: N ms" in logcat), plus one after each flight. Not yet seen on his phone (he's out). Still open: the stand-in's scrolled view (ridge behind the panes), dead buttons (app thread), English-only text.
+- Evening, on his phone (19:42 and 20:04, data kept): no crash, Places fills the screen, the grass moves. Scroll measured: 17 ms frames without Places, 31-34 with it. Fixed: Places pauses while the widgets cover it and draws at 2.5 px per point (19 ms, same as without). Also: a fade under the top pill, plain words when nothing is logged, no line said twice. Built 20:19, not yet installed. Next: measure the glass blur's cost with the new "Glass without blur" switch, then get to 8 ms frames.
+- Next: his reaction on the phone (stand-in vs Places switch); measure frame rate with `dumpsys gfxinfo dev.aven2.app framestats` after he has used it; if the WebView isn't smooth or doesn't blur, port the page's drawing natively. Then the page below the first view.
+
+## Session: the shared contracts, drafted (6 Dec 2026, evening; Opus 5.5; branch claude/project-thread-5glalp)
+- Omar approved Stage 0 of `docs/MASTER-PLAN.md` (21:37, "Yes, start Stage 0"). This thread's part: draft the three contracts of the plan's section 2 as runnable examples with tests. Done as a draft: `docs/contracts.md`, code `src/contracts/`, examples `src/contracts/examples/`, tests `tests/contracts/` (65). No screens, nothing on his phone.
+- Seven calls of mine wait for sign-off, listed in `docs/contracts.md` (biggest: the rest timer's own lines keep the revision, so a Done tapped as a rest ends isn't refused).
+- Next: the native session and the Coach thread read it; it is corrected by what the rehearsals teach and signed off at checkpoint 2.
+
+## Session: putting the whole app together (6 Dec 2026, Opus 5.5; assembler thread)
+- Omar: "Can't you just build the whole app? The whole motion is just bad ... when I swipe up, it's very stiff, and it snaps into place", then "Don't do everything in one thread." The app is now built in parts, one thread each, put together by this thread on the base branch `claude/project-thread-uqsbg8`; owners, hand-over and the one path to his phone are in `docs/native-app.md` "How the app is put together".
+- Built the shell: the tab bar you can slide along, pages pushed with a swipe back, sheets dragged down, a note with Undo, `nav.ts` for every move, `ui/theme.ts` for the look of every page outside the home, line icons, haptics, the You tab with the data card and the Lab. Every gesture follows the finger and releases on a spring at the finger's speed (no snaps). `run.bat emu <name>` builds for the PC's emulator.
+- Merged the home thread's free scroll (no more two-stop snap).
+- Merged food, the home (aef0bed) and the workout (7cae410), checked each on emulator-5554, and installed 95cb57c on his phone over the top with his yes ("Yes please, you can do whatever you want. Just make it as good as possible."). The tab bar and the note take the home's day or night glass; pages keep clear of the small live-workout bar (`nav.setMini`).
+- Merged the Living Coach (`living-coach-s1`) with the Coach's rules and brains as on main (docs/COACH.md section 7), and the workout follow-up (3be1755: English, quiet glass Finish hold, frosted pad). Codex found and I fixed: the home's Ask Coach doing nothing, stale home moments, Food and the home counting old meal taps differently (now one rule, `engine/planned-meals.ts`), the home heading a day ahead of its totals, today's rotation workout marked rest, the night contrast of the Finish hold, a failing Copy of stamped foods. Emulator: the Coach logs water keyless with one receipt and Undo, its Settings and Memory sheets open solid; the Finish hold, its letter-by-letter ink and the frosted pad work.
+- Later on 6 Dec: the Coach speaks the app's one language (`src/native/lang.ts`), the workout's glass mini bar merged (PR #161) with Codex's fixes. Then Omar on his phone: "nothing is absolutely polished about the app. I need you to make the app again." The second install was not done; the surface of every screen is remade in one look once the home is decided. The screen-by-screen list of what's unpolished, for the remake to beat, is in `docs/native-app.md` ("State on 6 Dec evening").
+- Next: the remake of every screen's surface in the look the home-concepts thread settles (DESIGN.md); engine, data, food, workout, Coach, navigation and gestures carry over.
+
+## Session: native or web, and which native (2-3 Dec 2026; Opus 5.5)
+- One rough blur-and-motion screen built three times (Compose, web page, React Native with Expo) and measured on Omar's S26 Ultra over Wi-Fi debugging: `docs/research/native-vs-web-2026-12-02.md`, code in `tools/native-blur-test/`.
+- Found: Android holds Chrome at 60 Hz when no finger is down; Compose and React Native run at 120 with live blur. React Native drops about one frame a second while dragging a glass panel; Compose drops none. Sharply reduced 3 Dec: not the blur (blur off dropped the same frames); with its `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` setting React Native dropped 0 of 1,008 in PC-sent test swipes, like Compose. Every React Native build keeps that setting on, with buttons from gesture-handler (React Native's own `Pressable` can drop taps on a moved view with it on). Checked by Fable, then by GPT ("sound with fixes": a likely fix, not yet proven; `docs/research/native-drag-2026-12-03/`). Proof run 3 Dec (`measure/sitting.sh`): setting off, on, off, on gave 7, 1, 7, 1 late gaps per 8 swipes; taps after a drag 6 of 6 in every setup (taken after the panel settled). Codex: "sharply reduced", not removed; the deciding test is a real-finger run (`codex-review.md` there). Measuring tools: `tools/native-blur-test/measure/`.
+- Decided: React Native with Expo (Omar, 3 Dec: "Okay, let's just go with it.") (recorded in `docs/BRIEF.md`, Stack). The web PWA stays live until the native app replaces it.
+- PC setup for React Native: Windows long paths on, CMake 3.31.6 in the Android SDK, build files on `D:\aven2-build\` (C: is nearly full).
+- Next step: plan the move to React Native (which parts of the current code carry over, starting with the Coach brain) before building any screen.
 
 ## Session: everyday Coach on Sonnet, and Omar's model direction (9 Dec 2026; Opus 5.5)
 - Omar: "A haiku coach is bad, don't you remember? I'm never gonna have haiku as a coach." He then chose Sonnet for everyday. `COACH_BRAINS` quick and deep now point at Sonnet 5.5; big stays Opus 5.5 high. Haiku stays in `BRAINS` only as a measured record, and a test fails if any tier points at it. One place sets the model for the Coach page and the phone app (`src/coach/brains.ts`, read by `src/coach/send.ts`).
@@ -431,6 +636,148 @@ Omar raised the cap to $15 and sent an OpenAI key (never stored: session-only `O
 ## Session: Coach playbooks (22 Nov 2026, Sonnet high; about $2.1 of answers and scoring; $4.3 of the $15 cap)
 Step 4 of the cheap-coach plan. `src/coach/playbooks.ts` (12 cards, picked by code, at most two, safety first), wired into `coachRequest`, 6 offline tests. Measured on Sonnet, 20 tuning cases, 2 runs: catch rate 65 % (before) -> 70 % (findings) -> 72.5 % (plus playbooks), 0 safety misses, misses 22 % fewer than before findings. A first version lost the plan case (the card said "ask first"); fixed and re-measured. **Cards are model-written: a person must read them before they ship.** Files `/mnt/project-files/e2/gateA-2026-11-22/playbooks/`. OpenAI arms still wait on billing for Omar's key. Next: the person's read of the cards, GPT arms, the three new live checks, the p13 length limit.
 
+
+## Session: the workout in the phone app (6 Dec 2026, Opus 5.5 high; branch `claude/project-thread-zgbpwe`)
+Omar, 6 Dec: "build the whole app if it's ready ... when I swipe up, it's very stiff, and it snaps into place." Built the
+Train tab and the live workout on the shell's base branch: logic in `src/engine/training.ts` (28 tests), screens in
+`src/native/screens/train/`, behaviour and limits in `docs/workout.md`. Look taken from `ui/theme.ts` (not approved).
+Next: the assembler merges it into the base branch and installs it with Omar's yes; then his feel on the phone.
+
+## Session: the workout part (6 Dec 2026, workout thread)
+- Built the workout for the phone app in `src/native/screens/train/` (how it behaves: `docs/workout.md`): the Train tab, the live workout as one sheet you pull down to a bar and back, one-tap sets, the number pad with a sliding ruler, rest, swaps, the hold to finish and the summary. Engine additions with tests: warm-ups that climb to the working weight, and the next set skipping one left behind.
+- One judge round (design 7/10, motion 6/10); fixed the fade gaps, the flick speed on the rubber band, the tick waiting on the save, the row colour, the summary, the rest bar and the header. Checked on its own emulator (AvenWorkout, port 5580) in Danish with the test backup.
+- After Omar's picks (6 Dec, every set table refused, one love: a frosted pill over a full-screen picture) the live workout opens on Focus: the next set or the rest big on the day's picture and one glass pill; the full list is one tap away. The plain white sheet is gone; everything sits on the day's picture. Nothing about the look is approved.
+- Next: his reaction on the emulator screenshots, then the assembler merges it and puts it on his phone.
+
+## Session: Stage 0, checkpoint 1 (6 Dec 2026, native core; branch `claude/project-thread-dch17p`)
+- Versions checked against Expo SDK 58's official list and Expo's own checker; one package off (Worklets 0.13.2, Expo wants 0.13.0), pinned. The red `verify-native` check fixed (it type-checked with the root tsconfig). One signed build command, `tools/native-app/build-signed.bat`; a privately signed test build installed and opened on my emulator (`emulator-5590`). All in `docs/native-app.md` "Stage 0, checkpoint 1".
+- The phone read (8 Dec, 23:23, his yes): Android 17 API 37, the build signed with the public sample key, Android's backup leaves out his workouts and Coach, no backup folder was set. In `docs/native-app.md`.
+
+## Session: Stage 0, checkpoint 2 (8–9 Dec 2026, native core; branch `claude/project-thread-dch17p`)
+- Every rehearsal with no phone run on an Android 17 emulator, on throwaway installs: S1a 11/11, S1b 12/12, S1c 17/17, E9a 6/6, E9c 13/13, E8a 7/7, E8c 10/10 (with the contracts' restore fix, PR #165 `99be887`; 8/9 before it). Kotlin core passes all 15 journal cases of the contracts (PR #165, `b6825dc`). Results and records: `docs/native-app.md` "Stage 0, checkpoint 2".
+- Fixed on the way: the app's recording of the core's lines hung after a swipe (S1b); the backups now carry the Coach's store and a workout's unrecorded steps (E9c).
+- Found by E8c and fixed by the contracts thread (PR #165 `99be887`): a build couldn't restore a backup holding a kind it doesn't know, even one it made itself. This branch takes that fix before any build for his phone.
+- Found, for later: Expo's new patch versions (9 Dec) fail the version check; rehearsal builds use `--as-built` until the pins are moved in a tested change.
+- 8 Dec, 23:31, Omar: "Okay, it's done." (the backup folder). Not checked on the phone yet; needs his yes for one more read.
+- Next: checkpoint 3, on his phone with his yes: check the backup folder's file, then S1d, S1b's Samsung cases, P1 and V1, and E8b (the move with his real data).
+
+## Session: Stage 0, checkpoint 3 so far and the watch proving step (9 Dec 2026, native core; branch `claude/project-thread-dch17p`)
+- On his phone: backup landed (239 records), P1 7/7 (lock screen Done, +30, Skip all work locked; not in the Now Bar), S1d `idle` 6/6, force stop 4/4. A core bug found there and fixed (`ab2e290`): "boot completed" without a restart showed "Workout paused". Details: `docs/native-app.md` "Stage 0, checkpoint 3".
+- On his watch, with a throwaway test app: the rest-over buzz on time with the wrist down (19/19 alarm-clock rests, 13-44 ms; idle kind 6/6 including forced deep idle), the countdown kept alive as an Ongoing Activity icon on his face, Done through the app, live heart rate only with Health Services' 5-second mode, and it survives a kill (back in 2 s, heart rate unbroken), a swipe away and Samsung's Stop. Samsung blocked the new app's notifications by itself at install. Details and what rides along in his next phone slot: `docs/native-app.md` "Stage 0, the watch proving step". Test app uninstalled from the watch at the end.
+- Done on the wrist reaching the phone's core, two ways, test builds only: a Done on the rest-over alert (with a choice of the alarm sound stream) and the watch app sending Done over the Wear Data Layer (`Wrist.kt`, `WristListener.kt`, the watch app's linked build). Proven on the Android 17 emulator through the same function the listener calls: W1 13/13 (once, a duplicate, a stale one, offline then back with and without a change on the phone; no JavaScript running), W2 5/5, S1a 11/11 again. A real emulator watch pair needs a Google sign-in on the emulator, so the transport waits for his paired phone and watch. Test builds are now named "Aven 2 test". The watch's open points are in `docs/contracts.md`.
+- 13 Dec, two fixes from the review of 10 Dec: recording the core's journal no longer stalls after its first pass (emulator W1 14/14, old build parked), and "skip Pull Monday and Friday" no longer skips Wednesday (two days are two days; a span between them acts only when the message plainly asks for one, else a preview). Codex re-checked five rounds; each later round found only narrower phrasings, all now previews (the last one, a day named in another sentence, was older than this fix). Details: `docs/native-app.md` "Recording stalled".
+- Evening slot (9 Dec): S26 forced deep idle 9/9 on time and both rest-over sounds played, until Omar stopped it (he was using the phone; never drive its screen without his word right then). His OnePlus 11 (Android 16) took the rest: the `idle` alarm kind is minutes late or dropped when it sits still unplugged, the `clock` kind 9/9 on time. Details: `docs/native-app.md` "The evening slot".
+- Next: his phone slot, scripted in `docs/native-app.md` "His next slot, in order" (3 min setup, his 10 minutes first, 20 attended, about 70 untouched), then the checkpoint 3 verdict.
+
+## Session: full test pass on the OnePlus and the backend (13 Dec 2026, Opus 5.5; branch `claude/project-thread-ca1rdy`, from `claude/project-thread-dch17p` at `ed87d5a`)
+- Omar: "test everything ... on the phone, OnePlus ... and also test the backend". The test build of `ed87d5a` on his OnePlus 11 (`dev.aven2.test` only; the S26 not touched), made-up data (`D:\aven2-build\testpass-madeup-backup.json`, 446 records).
+- **Works on the phone:** cold start 168–190 ms; backup import with Undo; a whole workout (add exercise, suggestion, sets, rest timer and −15, force stop mid-rest and back, finish summary with "New best", "Training done" on Train and Home); food search (DTU, typical values, an online Arla result), portions, logging (the sums check out), day complete and reopen with Undo, Home's numbers following; water from Home with Undo; the Coach with no key logs "Log 84.2 kg bodyweight today" on the phone with Undo; offline (the app's network cut) food search, logging and a restart keep everything. Native core: `clock` rests 3/3 locked and dozing, force stop 4/4, lock screen P1 7/7 (`docs/native-app.md`, the OnePlus rows of 13 Dec).
+- **Backend:** `npm run verify` green (1,918 tests after the fixes). Three live Coach answers (Sonnet 5.5 quick and deep, Opus 5.5 big), about $0.03 together, all right. New `tests/coach/send-network.test.ts` drives the real send path against a stand-in API on this PC: 401/403, 429/500/529, 400, cut-off and refused answers, broken and empty bodies, a dropped connection, nothing listening (in Danish), a captive portal, a hang with Stop, and success. All 15 behave.
+- **Fixed (commit `c6f32ef`), with tests:** the keyboard stayed up over the workout after picking an exercise (every workout sheet now lets it go when it closes); Home said "Rest day." while a workout was open (now "<name> under way." with Resume; Codex #7); the Coach with no key dropped a message it can't answer on the phone, the words just vanished (they now stay in the box under the key card and go once the key is saved); the Coach logged "Bench press set 1: 8 at 80" onto a warm-up (it now numbers sets the way the screen does, and its fact sheet too; Codex #1). Test drivers: `phone-proof.mjs` force-stop counted earlier runs' lines, and P1 tapped a dark lock screen. Codex's look at those fixes found four gaps, fixed in `242efa5`: Home now names the newest open workout as Train does, Resume opens the open workout (never a start, which could open a second one while a finish saves), the training tile and row also say "Under way" with Resume, and a question waiting for the key survives adding the key from Settings. Codex re-checked `242efa5`: clean. All seen working on the OnePlus (keyboard gone after a pick, "Workout under way." with Resume after a restart, Resume opening the workout, the Coach keeping the words under the key card).
+- **Not fixed, written down:**
+  - "Weigh in" on Home opens You, which has no weigh-in (no weigh-in screen exists in the app yet). A new screen, so Omar's call (Codex #4).
+  - A captive portal or a non-JSON reply is shown as "No connection."
+  - The food ruler is very quick: a 200 px swipe moved 1 → 6 portions (feel, Omar's call).
+  - Expo's version check now wants newer patches (expo 58.1.3, react-native 0.88.2 and five others); test builds use `--as-built` until the pins move in a tested change.
+  - `docs/MASTER-PLAN.md` is not on this branch (only on `claude/project-thread-7jl2cz`).
+- Records: `D:\aven2-build\proofs\phone-proof-*-2026-12-13*`, Codex's hunt `D:\aven2-build\testpass-codex-hunt.md`.
+- **Second round (the coordinator's call under Omar's "decide routine things"; commits `82aaf53` and the one after):** Codex's rarer problems fixed, with tests. A save that fails (a full phone) now says "Couldn't save: … Your phone may be out of space." with Try again, for water, workout taps, starting a workout and food (a failed Finish already brings the workout back with a note, and you finish again); the failure note stays until tapped or swiped away, even behind the Coach, a later note waits behind it, and the failed change's own "Added…" note is taken back. Try again works once and only while nothing newer was saved or on its way (it would otherwise put back an old state, such as reopening a finished workout), else it says to do it again (`Engine.watchSave`, `src/native/data/db.ts`). Usual's + logs your own food as it is now, the numbers its row shows. The Coach keeps its wait and its error when closed mid-answer, and opening it again leaves a running answer alone. Coach Undo after you changed the same thing by hand says your change is kept. A workout counts on the day it started everywhere (Home, Train's "Today", its history and routines; `sessionDay` in `src/engine/workout.ts`). After an import that saved anything, the automatic backup (when on) takes a fresh copy at once, inside the app if the folder fails.
+- **A freeze found and fixed:** twice tonight (once on the old build) the app froze for 5 s during a scroll and Android closed it. Android's ANR report: the main thread inside Reanimated writing an animated picture's props synchronously (the `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` setting), the picture answering with an event, and Reanimated waiting on itself. Every animated picture now fades through a view around a plain Image (`Wallpaper.tsx`, `WorkoutLayer.tsx`); `tests/repo/native-rules.test.ts` keeps `Animated.Image` out. The setting stays on (Omar's 3 Dec decision).
+- **Checked:** Codex looked six more times (`D:\aven2-build\testpass-codex-recheck3..7.md`), each round's findings fixed with tests, and is clean on `6169883`. That build is on the OnePlus: wallpaper drawn at the right size, a workout started and thrown away with Undo, Home and Train agreeing, and 15 rounds of tab switching and scrolling with a workout open and closed with no freeze (the last ANRs on record are the two from before the fix). Also fixed on the way: Home's training row said "Rest · Done today" after an unplanned workout; it now says "Training". `npm run verify`: 1,931 tests.
+- **Smoothness, measured properly:** the OnePlus does give the app 120 Hz (its frame clock ticks every 8.3 ms while scrolling, as Settings does). About three frames in four land on time; the rest take two ticks because the graphics chip needs longer than 8.3 ms (Food and Train about 15 ms from hand-over to done, Home about 6; the app's own thread 2 ms). The earlier "about 60 fps" read frame cost as frame rate. No setting causes it; the cost is in what each screen draws (the large soft shadows and see-through cards over the full-screen picture are the likely part). Making that cheaper without changing the look is the next smoothness step, measured shadow by shadow.
+
+## Session: keep the app fast as the data grows (14 Dec 2026, Opus 5.5; branch `claude/project-thread-3x2cdq`)
+- From the back-end review (gap 2, PR #182). Checked in the code and measured first: the on-screen set tick was already
+  fast (reads only its own records). What grew with history: open (read the whole action log), every Undo (read
+  everything again), every lock-screen or watch line recorded on open (read all records and all actions, per line) and
+  the Coach (read everything twice per message).
+- Fixed without changing the saved data: newest actions only on open, Undo updates memory, a workout's own rows found by
+  a SQLite expression index, the Coach catches up with one small read. At 10× his history a lock-screen workout is
+  recorded in 5 ms instead of 1.2 s, an Undo in 1 ms instead of 155 ms; open 158 → 54 ms. Numbers and rules:
+  `docs/engine/DATA-MODEL.md` "Speed as the data grows".
+- Tests: same results as reading everything (IndexedDB and SQLite), the journal tests now also run on SQLite, an install
+  from before the index opens unchanged, a SQLite without JSON still works, and the rows each step reads are counted.
+- Not changed, still grows: open reads every record (kept in memory by design), the Coach's fact sheet, the daily backup.
+- Next: Codex review, then merge into the phone branch with Omar's yes; on his next phone slot, note how fast the app opens.
+
+## Session: keep old Coach chats, phone line (14 Dec 2026, Sonnet high)
+Same fix as the main-branch PR, on top of `claude/home-oneplus-fixes` (the line with `chat.ts`, automatic backup and `extras.coach`): `chat.ts` `keep()` and `reset()` archive through `src/coach/history.ts`, and `phoneExtras`/`bringInCoach` carry and restore the whole history. 11 tests in `tests/coach/history.test.ts`. Docs: `docs/coach/IN-APP.md` "Old chats are kept".
+
+## Session: a cool phone and 120 for the home's motion (14 Dec 2026, Opus 5.5; branch `claude/project-thread-ca1rdy`, on `claude/home-real-data` at `a5030e8`)
+- Found (OnePlus 11, gfxinfo): the WebView picture costs about 10 ms of GPU just for updating and the page's shader about
+  10 more, so 120 is out of reach while it draws; a smaller canvas (1/11 of the pixels) saved about 1 ms. Cheaper passes
+  were tried and dropped (no gain).
+- Built: the picture holds still while anything on top moves or is touched (touch anywhere, the tab bar's and the
+  workout's drags, 0.6 s after), draws at 20 frames a second at rest (`REST_FPS`, Places.tsx), and stops under a tab, the
+  Coach and the open workout. Full rate stays for the picture's own changes (number, frost, scene, the melt and its
+  pulse) and for its rare moments (birds, ice, ferry, shooting star). The page's clock stands still while held, so nothing
+  jumps when it moves again. Memory: the next place loads only during a workout, depth as one channel (R8), the Milky
+  Way only below -10° sun (fades in if it loads late). The melt now waits at most 3 s for the next place and the page
+  answers (melted / stays) instead of the home guessing the landing.
+- Measured on the charger, 10 minutes each from the same cool start (surface 37-38 °C): the old home throttled within
+  2 minutes (status 3 by 4 min), surface 47 °C, GPU up to 85 °C, about 30 fps at the end; the new one never throttled
+  (status 0 throughout), surface 39.3 °C, GPU 49 °C. Tab switching on time at 120: 87 % (old 49 %). Motion that changes
+  the picture itself (the moment change, the melt) still draws the picture at full rate, so it stays near 50 %.
+- Codex (Astra high): 12 rounds; the last ones found only edge cases. Accepted, not fixed: a long press on the date or
+  the profile cancels the app's touch (the moment change draws at full rate anyway); with no WebGL2 the still wallpaper
+  shows no number; a result hidden by a flight while the app is backgrounded can be marked seen (as before); direct page
+  test calls during a pause can start a roll with negative progress.
+- Not checked: Start then Undo, where the note sits with the minimised bar (his planned workout isn't offered late in the
+  evening, and his routines have no exercises); the new SQLite index on the phone (the test build isn't debuggable; the
+  bundled SQLite is 3.53.3 with JSON built in).
+- Open for Omar (look): whether 20 frames a second at rest looks continuous on his phone (clouds, water, wheat).
+## Session: web search built into the Coach (13 Dec 2026, Opus; thread "Build search into the Coach")
+Omar's yes, 13 Dec 20:50 ("Yes, run those"). Route B from `docs/coach/MODELS-AND-SEARCH.md` §7: `src/coach/search.ts`
+(triggers, queries, Brave pass, number check), the streamed Claude call with the `search` tool loop (`claude-web.ts`),
+search in the send path (`send.ts`), the Apply fix for web figures (`coach.ts` `finishTurn`), the page (streaming, search
+line, numbered sources, Brave key in Settings), the relay (`tools/search-relay/`), a `/preview/app/` build of a labelled
+PR (`pages.yml`). Tests: `tests/coach/search.test.ts`, the page test. Details: `docs/coach/IN-APP.md` "Web search".
+Next step: Omar tries it on the preview; on his yes, merge (feature merge).
+
+## Session: logging and fixing by hand, no screens (22 Dec 2026, Opus 5.6; branch `claude/project-thread-41jca4`, from `claude/home-oneplus-fixes` at `3737211`)
+- Omar: "think of anything we still need for the app." No button could write a weigh-in, water, sport, a run, a
+  measurement or a past workout, or fix a finished one; only the Coach could log weight and water.
+- Built as functions any design can call, each one action with Undo: `docs/engine/LOGGING.md`. What isn't said stays
+  unknown; nothing in the saved data had to change (new fields are optional, no new schema version).
+- One rule for a workout left open (two hours without a sign of him), and a finish that ends at the last ticked set.
+- Readers fixed so such records count: week strip, home's last workout, the Coach's facts ("length not logged"), next
+  time's aim (a workout logged without its weights no longer wipes it), a new best against an unknown weight.
+- Next, for whoever builds the screens: the home's sport card must call `logPractice` (today it opens Train, where nothing
+  can be done); Finish must call `finishWorkout`; home, Coach and lock screen must ask `forgotten`.
+## Session: food search by name (22 Dec 2026, Sonnet; branch `claude/project-thread-k4hvwx`, on `claude/home-oneplus-fixes` at `3737211`)
+- The old name-search address was refusing searches (503). Moved to Open Food Facts' search service, kept brand + food
+  searches working, added a 10 s give-up. No screen touched. Details: `docs/food.md` "Name search moved".
+- Not checked on a phone. Next: a phone build with it, and "Look online" tried there once.
+
+## Session: the numbers behind Train, goals and the weekly review, no screens (22 Dec 2026, Opus 5.6; branch `claude/project-thread-3ry10q`, from `claude/home-oneplus-fixes` at `3737211`)
+- New `src/progress/`: history, records and direction per lift, sets per muscle, week totals, weeks in a row, goals with a
+  number and a pace (saved with Undo), planned against done, the week's priorities and whether last week's happened, and short
+  lines in English and Danish. Rules and which function to call: `docs/progress-numbers.md`. Tests `tests/progress/`.
+- The live workout's next target (`suggest`) now looks past a light week or one bad day, starts lower after three weeks away,
+  and adds weight only when no set fell under the range.
+- The weight-goal judging moved from `src/coach/facts.ts` to `src/engine/bodyweight.ts`, so the Coach and the goal page agree.
+- Contains the branches `claude/project-thread-41jca4` (logging by hand) and `claude/project-thread-t2hs6o` (the week plan).
+- GPT Astra high checked it twice: 5/10, then 6/10 before the last fixes. We disagree on three things, kept on purpose: pull-ups are
+  compared at one body weight, a goal done a day late is still reached, and after a light week plus weeks away the start is 90 %
+  of the last normal workout.
+- Next: a design calls these; the Coach reads goals from here too (it still can't judge a lift goal).
+- Run read only on his real backups on the PC (22 Dec): nothing crashed, five answers were wrong and are fixed. Short watch
+  rides counted as sport; "log all food" was a no where nobody knows; a lift could be up and standing still at once; rowing
+  inside a workout counted twice; his own weight jump was ignored (`settings.weightSteps`; the import fills it on
+  `claude/project-thread-o07w0h`). A second run found those five right and the lift
+  numbers equal to a recount from the raw file; it also led to: the same number of sets when judging a standstill, no percentage
+  beside "steady", cardio straight after lifting and short unnamed watch activities no session of their own.
+
+## Session: one Coach everywhere (22 Dec 2026, Opus 5.6; branch `claude/project-thread-vs7c41`, from `claude/home-oneplus-fixes` at `3737211`)
+- The phone's Coach and the live page's (with PR #176's web search) are one code base again: same brain, search, live checks
+  and food lookup. Joined with the logging that needs no AI (`claude/project-thread-gjxvys`) and logging by hand (PR #191).
+- Corrections change the entry instead of adding one: `docs/coach/IN-APP.md` "Corrections".
+- Dates and meals in Danish work like English ("i mandags", "til morgenmad i går"). "250 ml chocolate milk" is the drink, not milk chocolate.
+- Tested with real models: Sonnet got 14 of 15 correction talks right, 15 of 15 on the repeat, and never added one twice; the miss and 15 of the 17
+  faults an outside review by GPT Astra found are fixed with tests. An Apply button now says what it would do.
+- Nothing visual changed. PR #176 still waits for Omar's try and yes; being on this branch doesn't count as that.
+- The repeat showed a Danish answer that lost its beginning at "pr. stk."; all checks now cut the Coach's text with one `sentencesOf`.
+- Next: Omar tries it on the test phone.
 
 ## Session: keep old Coach chats (14 Dec 2026, Sonnet high)
 Confirmed in code: the chat screen kept 80 messages (`keep()` in `src/app/coach.ts`), "New conversation" cleared them, and backups had no chats. Fixed on branch `claude/project-thread-b2b3im`: `src/coach/history.ts` keeps everything that falls off, `exportBackup` carries it (optional `coach`, old files unchanged), the debug page's restore adds it back. 8 new tests (`tests/coach/history.test.ts`): old installs and old backups, kill mid-save, restore onto a phone with chats, 5,000-message history. Details: `docs/coach/IN-APP.md` "Old chats are kept". Next: wire the phone-app branch (`chat.ts`) the same way once it merges; a screen for older chats needs a design.

@@ -19,6 +19,18 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 const days = (from: string, count: number) => Array.from({ length: count }, (_, i) => { const d = new Date(Date.parse(`${from}T00:00:00Z`) + i * 86400000); return d.toISOString().slice(0, 10); });
 
 describe('the fact sheet', () => {
+  it('reads an explicitly tapped legacy meal as an estimate and keeps an ordinary similarly named food intact', () => {
+    const day = '2026-11-03';
+    const entry = env('food', day, { name: 'meal:lunch', dataSource: 'quick', meal: 'other', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } });
+    const old = { ...entry, id: 'pmm4abclunch' };
+    const custom = { ...entry, id: 'custom-lunch' };
+    const s = buildFacts([old, custom, complete(day)], { now: NOW, tz: TZ });
+    expect(s.today.entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: old.id, name: 'Chicken, rice and salad', protein: 45, kcal: 700 }),
+      expect.objectContaining({ id: custom.id, name: 'meal:lunch', protein: 0, kcal: 0 }),
+    ]));
+    expect(s.today.food.find(f => f.id === 'today.protein')).toMatchObject({ value: 45, confidence: 'estimate' });
+  });
   it('missing is never zero: no food today means no food fact, not 0', () => {
     const s = buildFacts([settings({ kcal: 2500 })], { now: NOW, tz: TZ });
     expect(s.today.food).toEqual([]);
@@ -43,25 +55,27 @@ describe('the fact sheet', () => {
     expect(s.food28.facts.find((f) => f.id === 'food28.kcalAvgComplete')).toBeUndefined();
     expect(s.food28.facts.find((f) => f.id === 'food28.kcalAvgLogged')).toMatchObject({ value: 850, confidence: 'partial' });
     expect(s.food28).toMatchObject({ daysLogged: 9, daysComplete: 0 });
-    // a very low partial average is flagged for one gentle question, never read as intake (12 Nov quick check)
-    expect(low(s)).toContain('Logged food averages 850 kcal a day, far under the 2500 kcal target');
+    // a very low partial average is flagged for one gentle question, never read as intake and stripped from the prompt
+    expect(low(s)).toContain('coverage is partial');
+    expect(renderFacts(s)).not.toContain('850');
 
     for (const d of days('2026-10-20', 3)) recs.push(complete(d));
     const s2 = buildFacts(recs, { now: NOW, tz: TZ });
     expect(s2.food28.facts.find((f) => f.id === 'food28.kcalAvgComplete')).toMatchObject({ value: 850, confidence: 'measured' });
-    expect(low(s2)).not.toContain('Logged food averages');
+    expect(low(s2)).not.toContain('coverage is partial');
   });
 
   it('a normal partial average gets no low-intake line; no target means the 1,200 kcal floor', () => {
     const ok: AnyRecord[] = [settings({ kcal: 2500 }), ...days('2026-10-20', 5).map((d) => food(d, 1800))];
-    expect(low(buildFacts(ok, { now: NOW, tz: TZ }))).not.toContain('Logged food averages');
+    expect(low(buildFacts(ok, { now: NOW, tz: TZ }))).not.toContain('coverage is partial');
     const none: AnyRecord[] = [settings({}), ...days('2026-10-20', 5).map((d) => food(d, 900))];
-    expect(low(buildFacts(none, { now: NOW, tz: TZ }))).toContain('Logged food averages 900 kcal a day, very low for anyone who trains');
+    expect(low(buildFacts(none, { now: NOW, tz: TZ }))).toContain('coverage is partial');
+    expect(renderFacts(buildFacts(none, { now: NOW, tz: TZ }))).not.toContain('900');
     const two: AnyRecord[] = [settings({}), ...days('2026-10-20', 2).map((d) => food(d, 400))];
-    expect(low(buildFacts(two, { now: NOW, tz: TZ }))).not.toContain('Logged food averages');
+    expect(low(buildFacts(two, { now: NOW, tz: TZ }))).not.toContain('coverage is partial');
     // one day with calories and two with protein only is one day of evidence, not three (Codex, PR #96)
     const oneKcal: AnyRecord[] = [settings({}), food('2026-10-20', 400), env('food', '2026-10-21', { name: 'x', meal: 'lunch', dataSource: 'reference', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { protein: 30 } }), env('food', '2026-10-22', { name: 'x', meal: 'lunch', dataSource: 'reference', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { protein: 30 } })];
-    expect(low(buildFacts(oneKcal, { now: NOW, tz: TZ }))).not.toContain('Logged food averages');
+    expect(low(buildFacts(oneKcal, { now: NOW, tz: TZ }))).not.toContain('coverage is partial');
   });
 
   it('a complete day where some food has no protein value: its protein is partial, kcal still measured (Codex, PR #73)', () => {
@@ -107,6 +121,29 @@ describe('the fact sheet', () => {
     expect(s.trust.join(' ')).toContain('88.4 kg on 2026-11-03');
   });
 
+  it('selects the latest plausible same-day measurement among outliers, independent of input order', () => {
+    const day = '2026-11-03';
+    const history = [weigh('2026-11-01', 80), weigh('2026-11-02', 80)];
+    const readings = [weigh(day, 80.4, '09'), weigh(day, 130, '08'), weigh(day, 80, '07'), weigh(day, 81, '22')];
+    const s = buildFacts([...readings, ...history], { now: NOW, tz: TZ });
+    expect(s.weight.latest?.value).toBe(80.4);
+    expect(s.today.weighIn?.value).toBe(80.4);
+    expect(s.weight.odd.map(w => w.kg)).toEqual([130]);
+    const edge = buildFacts([...history, weigh(day, 83, '07'), weigh(day, 84, '08')], { now: NOW, tz: TZ });
+    expect(edge.weight.latest?.value).toBe(83);
+    expect(edge.weight.odd.map(w => w.kg)).toEqual([84]);
+  });
+
+  it('dates the latest weigh-in by its actual moment across a date-line change and keeps today separate', () => {
+    // At 16Z Tokyo is already Nov 3. Two hours later in Honolulu it is still Nov 2.
+    const early = env('bodyweight', '2026-11-03', { kg: 80.4, at: Date.parse('2026-11-02T16:00Z'), tz: 'Asia/Tokyo' });
+    const later = env('bodyweight', '2026-11-02', { kg: 80.6, at: Date.parse('2026-11-02T18:00Z'), tz: 'Pacific/Honolulu' });
+    const s = buildFacts([early, later], { now: NOW, tz: TZ });
+    expect(s.weight.latest).toMatchObject({ value: 80.6, note: 'weighed 2026-11-02 at 08:00 (Pacific/Honolulu)' });
+    expect(s.weight.latestDay).toBe('2026-11-02');
+    expect(s.today.weighIn?.value).toBe(80.4);
+  });
+
   it('a single typo weigh-in far from recent weight is odd, never the latest weight or the trend (Codex, PR #73)', () => {
     const recs: AnyRecord[] = [...days('2026-10-13', 20).map((d) => weigh(d, 80)), weigh('2026-11-02', 180)];
     const s = buildFacts(recs, { now: NOW, tz: TZ });
@@ -119,6 +156,18 @@ describe('the fact sheet', () => {
     expect(two.weight.odd.map((w) => w.kg)).toEqual([180, 182]);
     // a real 2 kg drop after a hard week is kept
     expect(buildFacts([...days('2026-10-13', 20).map((d) => weigh(d, 80)), weigh('2026-11-02', 78)], { now: NOW, tz: TZ }).weight.latest?.value).toBe(78);
+  });
+
+  it('withholds an impossible maintenance estimate and targets below the existing intake floor', () => {
+    const sheet = (gainPerDay: number) => buildFacts(days('2026-10-10', 19).flatMap((d, i) =>
+      [food(d, 1700), complete(d), weigh(d, 72 + gainPerDay * i)]), { now: NOW, tz: TZ });
+    const implausible = sheet(0.3);
+    expect(implausible.weight.trend?.value).toBeCloseTo(2.1);
+    expect(implausible.food28.facts.some((f) => /maintenanceKcal|kcalFor/.test(f.id))).toBe(false);
+    expect(implausible.trust.join(' ')).toContain('do not support a maintenance estimate');
+    const flat = sheet(0);
+    expect(flat.food28.facts.find((f) => f.id === 'food28.maintenanceKcal')?.value).toBe(1700);
+    expect(flat.food28.facts.filter((f) => f.id.includes('kcalFor')).map((f) => f.id)).toEqual(['food28.kcalForGain250g']);
   });
 
   it('two weigh-ins far apart with no history: neither is trusted', () => {
@@ -173,6 +222,19 @@ describe('the fact sheet', () => {
     expect(missed.neededKgPerWeek).toBeUndefined();
   });
 
+  it('judges a dated weight goal only from observations in its own time window', () => {
+    const goal = env('memory', '2026-10-10', {
+      text: 'Reach 80 kg by November', topic: 'goal', scope: 'standing', validFrom: '2026-10-10', lastSeen: 0,
+      origin: 'said', goal: { metric: 'weight', target: 80, by: '2026-11-01', startDate: '2026-10-10', start: 85 },
+    });
+    const status = (...observations: AnyRecord[]) => buildFacts([goal, ...observations], { now: NOW, tz: TZ }).goals[0].status;
+    expect(status(weigh('2026-10-14', 82))).toBe('cantJudge');
+    expect(status(weigh('2026-10-09', 79), weigh('2026-11-02', 79))).toBe('cantJudge');
+    expect(status(weigh('2026-11-01', 82), weigh('2026-11-02', 79))).toBe('missed');
+    expect(status(weigh('2026-10-30', 79), weigh('2026-11-02', 82))).toBe('reached');
+    expect(status(weigh('2026-11-01', 80))).toBe('reached');
+  });
+
   it('a workout counts on the day it was done, and a discarded one not at all (Codex, PR #73)', () => {
     const session = (day: string, state: string, startedAt?: number) => env('session', day, { name: 'Push', state, ...(startedAt !== undefined ? { startedAt } : {}) });
     const s = buildFacts([session('2026-10-20', 'finished', at('2026-11-03', '09')), session('2026-11-03', 'discarded', at('2026-11-03', '10'))], { now: NOW, tz: TZ });
@@ -195,10 +257,15 @@ describe('the food-log question rides only on food answers (1 Dec: "Is that ever
     return buildFacts(recs, { now: NOW, tz: TZ });
   };
   const person = (text: string) => [{ role: 'person' as const, text }];
-  it('kept for food, eating, weight, energy and results, in both languages, and for a notice', () => {
+  it('kept for food, eating, weight, energy and results, in both languages', () => {
     for (const t of ['Had pasta with chicken for dinner', 'had 2 eggs', 'log a protein shake', 'should I eat more?', 'why is my weight flat', 'I feel tired all the time', 'I am not seeing any results', 'hvad skal jeg spise før kamp?'])
-      expect(low(factsFor(sheet(), person(t))), t).toContain('Logged food averages');
-    expect(low(factsFor(sheet(), [{ role: 'person', text: '', notice: 'morning' }]))).toContain('Logged food averages');
+      expect(low(factsFor(sheet(), person(t))), t).toContain('coverage is partial');
+  });
+  it('keeps logging gaps out of unsolicited notices while retaining other findings', () => {
+    const s = sheet();
+    const finding = s.findings[0];
+    s.findings.push({ ...finding, id: 'sessions-dropping' }, { ...finding, id: 'week-load' });
+    expect(factsFor(s, [{ role: 'person', text: '', notice: 'morning' }]).findings.map((f) => f.id)).toEqual(['week-load']);
   });
   it('left out on anything else; the figure is still withheld from the whole sheet', () => {
     const s = sheet();

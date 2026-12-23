@@ -1,0 +1,77 @@
+// The app, put together: the four tabs with pages pushed over them (ui/Tabs, ui/Stack), the floating tab bar, the live
+// workout over everything, then a sheet, the note with Undo and the Coach on top. Where everything moves to is decided
+// in nav.ts; each part lives in its own folder and is owned by its own thread (docs/native-app.md, "How the app is put
+// together"). The look of every page outside the home comes from ui/theme.ts.
+import { useEffect, type ReactNode } from 'react';
+import { BackHandler } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { Home } from './home/Home';
+import { pictureTouch } from './home/Places';
+import { CoachLayer } from './coach/CoachScreen';
+import { useAutoBackup } from './data/autoBackup';
+import { useLiveWorkout } from './data/liveWorkout';
+import { useProofRunner } from './data/proofRunner';
+import { goBack, provide, push, useNav, type Tab } from './nav';
+import { Stack } from './ui/Stack';
+import { Tabs } from './ui/Tabs';
+import { TabBar } from './ui/TabBar';
+import { SheetHost } from './ui/ModalSheet';
+import { Toast } from './ui/Toast';
+import { useLook } from './ui/theme';
+import { TrainScreen, WorkoutLayer } from './screens/train';
+import { FoodScreen } from './screens/food';
+import { HealthScreen } from './screens/health';
+import { YouScreen } from './screens/you';
+import { openWeight } from './screens/plain/Log';
+
+const SCREENS: Record<Tab, () => ReactNode> = {
+  home: () => <Home />,
+  train: () => <TrainScreen />,
+  food: () => <FoodScreen />,
+  health: () => <HealthScreen />,
+};
+
+export default function App() {
+  // a copy of the data once a day, a few seconds after the app opens (src/native/data/autoBackup.ts)
+  useAutoBackup();
+  // the open workout on the lock screen: Done, +30, Skip, and a rest's end is heard (src/native/data/liveWorkout.ts)
+  useLiveWorkout();
+  // test builds only: the emulator rehearsals' backup steps (src/native/data/proofRunner.ts)
+  useProofRunner();
+  // You is a page pushed over whatever shows (the glyph at the home's top right), not a tab (DESIGN.md 7)
+  useEffect(() => provide({ openYou: () => push(() => <YouScreen back />), weighIn: () => void openWeight() }), []);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', goBack);
+    return () => sub.remove();
+  }, []);
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}
+      onTouchStart={() => pictureTouch('app', true)} onTouchCancel={() => pictureTouch('app', false)}
+      onTouchEnd={(e) => pictureTouch('app', e.nativeEvent.touches.length > 0)}>
+      <SafeAreaProvider>
+        {/* the app draws under the status and navigation bars (edge to edge); the keyboard follows that */}
+        <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
+          <Bars />
+          <Stack base={<Tabs screens={SCREENS} />} />
+          <TabBar />
+          <WorkoutLayer />
+          <SheetHost />
+          <Toast />
+          {/* the Coach slides up over everything, from any screen that calls openCoach() */}
+          <CoachLayer />
+        </KeyboardProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+/** The status bar's ink follows the page: the home sets its own; every other page follows the look of the hour. */
+function Bars() {
+  const { tab, stack } = useNav();
+  const look = useLook();
+  if (tab === 'home' && !stack.length) return null;
+  return <StatusBar style={look.tone === 'dark' ? 'light' : 'dark'} />;
+}

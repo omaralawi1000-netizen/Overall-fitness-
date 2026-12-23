@@ -1,0 +1,261 @@
+diff --git a/src/engine/autoBackup.ts b/src/engine/autoBackup.ts
+index 4bf7674..05903e0 100644
+--- a/src/engine/autoBackup.ts
++++ b/src/engine/autoBackup.ts
+@@ -13,7 +13,7 @@
+  * added leave the count the same, so older days still fall out after a week.
+  */
+ import type { Engine } from './engine';
+-import { exportBackup, parseBackup } from './backup';
++import { exportBackup, parseBackup, type ExtrasSource } from './backup';
+ import { dayKeyAt } from './time';
+ import { sha256 } from './util';
+ 
+@@ -123,6 +123,8 @@ export interface AutoBackupDeps {
+   /** an existing file by its link */
+   open(uri: string): BackupFileHandle;
+   engine(): Promise<Engine>;
++  /** what the phone keeps outside the engine (the Coach's store, the live workout's lines), read at the copy's cut-off */
++  extras?: () => ExtrasSource;
+   now(): number;
+   tz(): string;
+ }
+@@ -270,7 +272,7 @@ export function autoBackup(d: AutoBackupDeps) {
+       const e = await d.engine();
+       // data from a newer app version this one can't fully read, or nothing kept yet: no copy, and nothing deleted
+       if (e.readOnly || !e.allRecords().some((r) => !r.deleted)) return;
+-      const b = await exportBackup(e, now);
++      const b = await exportBackup(e, now, d.extras);
+       const live = b.records.filter((r) => !r.deleted).length;
+       if (!live) return;
+       const text = JSON.stringify(b);
+diff --git a/src/engine/backup.ts b/src/engine/backup.ts
+index b28f839..6d1c42c 100644
+--- a/src/engine/backup.ts
++++ b/src/engine/backup.ts
+@@ -21,9 +21,31 @@ export interface BackupFile {
+   records: AnyRecord[];
+   actions: Action[];
+   checksum: string;
++  /** What else the phone keeps (added 9 Dec 2026, still format 1: a build that doesn't know it reads the records and ignores it). */
++  extras?: Extras;
+ }
+ 
++/**
++ * Beside the records: the Coach's own store and, when a workout's lines are not all in history yet, those lines (a
++ * recovery file). All of it is copied at one cut-off: these first, in one step, then the records; so anything the Coach
++ * or the journal points at is in the records, and a line recorded meanwhile is in both (recording it twice adds nothing).
++ */
++export interface Extras {
++  /** when everything in the file was copied */
++  cutoff: string;
++  /** the Coach's store (its talk, messages, ratings, spend), each value as stored */
++  coach?: Record<string, string>;
++  /** the live workout's lines not yet in history, and how far history had each workout at the cut-off */
++  journal?: { lines: unknown[]; after: Record<string, number> };
++  checksum: string;
++}
++/** What the phone hands over at the cut-off (the Coach's store and the journal are not the engine's). */
++export interface ExtrasSource { coach?: Record<string, string>; journal?: { workoutId: string; seq: number }[] }
++
+ const checksumOf = (b: Pick<BackupFile, 'schema' | 'records' | 'actions'>) => sha256(canonicalJson({ schema: b.schema, records: b.records, actions: b.actions }));
++const extrasSum = (x: Omit<Extras, 'checksum'>) => sha256(canonicalJson({ cutoff: x.cutoff, coach: x.coach ?? null, journal: x.journal ?? null }));
++/** How far history has a workout: the highest journal line whose action is saved (src/contracts/record.ts `lineActionId`). */
++const JOURNAL_ACTION = /^journal:(.+):(\d+)$/;
+ 
+ export function countKinds(records: AnyRecord[], liveOnly = true): Partial<Record<Kind, number>> {
+   const out: Partial<Record<Kind, number>> = {};
+@@ -31,10 +53,25 @@ export function countKinds(records: AnyRecord[], liveOnly = true): Partial<Recor
+   return out;
+ }
+ 
+-export async function exportBackup(e: Engine, now = new Date()): Promise<BackupFile> {
++export async function exportBackup(e: Engine, now = new Date(), extras?: () => ExtrasSource): Promise<BackupFile> {
++  // the cut-off: what the phone keeps outside the engine first, in one step, then the records (see Extras)
++  const outside = extras?.();
+   // only what is saved: a change still being written (or that failed) is not in a backup
+   const { records, actions } = await e.stored();
+-  return { app: 'a2-backup', format: 1, schema: SCHEMA, exportedAt: now.toISOString(), counts: countKinds(records), records, actions, checksum: await checksumOf({ schema: SCHEMA, records, actions }) };
++  const b: BackupFile = { app: 'a2-backup', format: 1, schema: SCHEMA, exportedAt: now.toISOString(), counts: countKinds(records), records, actions, checksum: await checksumOf({ schema: SCHEMA, records, actions }) };
++  if (!outside || (!outside.coach && !outside.journal?.length)) return b;
++  const x: Omit<Extras, 'checksum'> = { cutoff: now.toISOString() };
++  if (outside.coach) x.coach = outside.coach;
++  if (outside.journal?.length) {
++    const after: Record<string, number> = {};
++    for (const l of outside.journal) after[l.workoutId] ??= 0;
++    for (const a of actions) {
++      const m = JOURNAL_ACTION.exec(a.id);
++      if (m && m[1] in after) after[m[1]] = Math.max(after[m[1]], Number(m[2]));
++    }
++    x.journal = { lines: outside.journal, after };
++  }
++  return { ...b, extras: { ...x, checksum: await extrasSum(x) } };
+ }
+ 
+ /** The file name a backup is saved under. */
+@@ -54,6 +91,13 @@ export async function parseBackup(text: string): Promise<Parsed> {
+   }
+   if (o.schema > SCHEMA) return { ok: false, problem: 'newer', detail: 'This backup was made by a newer Aven 2. Update the app first.' };
+   if ((await checksumOf(o as BackupFile)) !== o.checksum) return { ok: false, problem: 'checksum', detail: 'The file was changed or damaged after it was saved (its checksum doesn\'t match).' };
++  if (o.extras !== undefined) {
++    const x = o.extras as Partial<Extras> | null;
++    const shaped = !!x && typeof x === 'object' && typeof x.cutoff === 'string' && typeof x.checksum === 'string'
++      && (x.coach === undefined || (typeof x.coach === 'object' && x.coach !== null && Object.values(x.coach).every((v) => typeof v === 'string')))
++      && (x.journal === undefined || (Array.isArray(x.journal?.lines) && typeof x.journal?.after === 'object' && x.journal.after !== null));
++    if (!shaped || (await extrasSum(x as Extras)) !== x.checksum) return { ok: false, problem: 'checksum', detail: 'The Coach\'s part of the file was changed or damaged after it was saved (its checksum doesn\'t match).' };
++  }
+   const seen = new Set<string>();
+   for (const r of o.records) {
+     const bad = checkRecord(r);
+diff --git a/src/native/App.tsx b/src/native/App.tsx
+index fd55240..25df7d7 100644
+--- a/src/native/App.tsx
++++ b/src/native/App.tsx
+@@ -11,6 +11,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
+ import { Home } from './home/Home';
+ import { CoachLayer } from './coach/CoachScreen';
+ import { useAutoBackup } from './data/autoBackup';
++import { useProofRunner } from './data/proofRunner';
+ import { goBack, useNav, type Tab } from './nav';
+ import { Stack } from './ui/Stack';
+ import { Tabs } from './ui/Tabs';
+@@ -33,6 +34,8 @@ const SCREENS: Record<Tab, () => ReactNode> = {
+ export default function App() {
+   // a copy of the data once a day, a few seconds after the app opens (src/native/data/autoBackup.ts)
+   useAutoBackup();
++  // rehearsal builds only (--proof): the emulator's backup steps (src/native/data/proofRunner.ts)
++  useProofRunner();
+   useEffect(() => {
+     const sub = BackHandler.addEventListener('hardwareBackPress', goBack);
+     return () => sub.remove();
+diff --git a/src/native/data/autoBackup.ts b/src/native/data/autoBackup.ts
+index a12602e..ecac2bc 100644
+--- a/src/native/data/autoBackup.ts
++++ b/src/native/data/autoBackup.ts
+@@ -15,6 +15,7 @@ import { SQLiteStorage } from 'expo-sqlite/kv-store';
+ import { autoBackup, type Copy } from '../../engine/autoBackup';
+ import { deviceTz } from '../../engine/time';
+ import { appEngine } from './db';
++import { phoneExtras } from './backupExtras';
+ 
+ export type { Copy };
+ 
+@@ -38,6 +39,7 @@ const ab = autoBackup({
+   takenInApp: (name) => new File(appDir(), name).exists,
+   open: (uri) => new File(uri),
+   engine: appEngine,
++  extras: phoneExtras,
+   now: Date.now,
+   tz: deviceTz,
+ });
+diff --git a/src/native/data/backupExtras.ts b/src/native/data/backupExtras.ts
+new file mode 100644
+index 0000000..11facfe
+--- /dev/null
++++ b/src/native/data/backupExtras.ts
+@@ -0,0 +1,20 @@
++/**
++ * The export-only update (E8a/E9c rehearsal): what a backup from this build carries beside the records, the Coach's own
++ * store (its conversation, ratings and spend; never the Claude key). This build has no workout core, so no journal.
++ */
++import { CHAT_KEYS } from '../../coach/chat';
++import { FEEDBACK_KEY } from '../../coach/feedback';
++import type { ExtrasSource } from '../../engine/backup';
++import { kept } from '../coach/kept';
++
++const COACH_KEYS = [...Object.values(CHAT_KEYS), FEEDBACK_KEY];
++
++/** Read at the backup's cut-off, in one step. */
++export function phoneExtras(): ExtrasSource {
++  const coach: Record<string, string> = {};
++  for (const k of COACH_KEYS) {
++    const v = kept.get<unknown>(k, undefined);
++    if (v !== undefined) coach[k] = JSON.stringify(v);
++  }
++  return { coach };
++}
+diff --git a/src/native/data/backups.ts b/src/native/data/backups.ts
+index f8dc472..77f6553 100644
+--- a/src/native/data/backups.ts
++++ b/src/native/data/backups.ts
+@@ -9,6 +9,7 @@ import type { Engine } from '../../engine/engine';
+ import { backupName, exportBackup } from '../../engine/backup';
+ import { readBackupFile, type BackupPlan } from '../../engine/backupFile';
+ import { deviceTz } from '../../engine/time';
++import { phoneExtras } from './backupExtras';
+ 
+ /** Null when Omar closed the picker. */
+ export async function pickBackup(e: Engine): Promise<BackupPlan | null> {
+@@ -24,7 +25,7 @@ export async function pickBackup(e: Engine): Promise<BackupPlan | null> {
+ 
+ /** Opens the share sheet with today's backup. Returns how many records went into it. */
+ export async function shareBackup(e: Engine): Promise<number> {
+-  const b = await exportBackup(e);
++  const b = await exportBackup(e, new Date(), phoneExtras);
+   const f = new File(Paths.cache, backupName());
+   if (f.exists) f.delete();
+   f.create();
+diff --git a/src/native/data/proofRunner.ts b/src/native/data/proofRunner.ts
+new file mode 100644
+index 0000000..98f3ec8
+--- /dev/null
++++ b/src/native/data/proofRunner.ts
+@@ -0,0 +1,58 @@
++/**
++ * Emulator rehearsal builds only (build-signed.mjs sets EXPO_PUBLIC_AVEN_PROOF for the test profile or --proof): lets the emulator rehearsals (E8a, E9a, E9c in
++ * tools/native-app/data-proof.mjs) drive the app's real backup paths without tapping through screens. A request file
++ * pushed into the app's own folder (proof/request.json) asks for one step: bring a file in the way "Bring in a backup"
++ * does, or save one out the way the share sheet's file is made. The answer goes to proof/result.json and the log.
++ * Builds for Omar's phone are made without it, so this never runs there.
++ */
++import { useEffect } from 'react';
++import { AppState } from 'react-native';
++import { Directory, File, Paths } from 'expo-file-system';
++import { exportBackup } from '../../engine/backup';
++import { phoneExtras } from './backupExtras';
++import { appEngine } from './db';
++
++let busy = false;
++
++async function step(): Promise<void> {
++  const dir = new Directory(Paths.document, 'proof');
++  const req = new File(dir, 'request.json');
++  if (busy || !dir.exists || !req.exists) return;
++  busy = true;
++  let out: Record<string, unknown>;
++  const r = JSON.parse(await req.text()) as { id: string; action: 'in' | 'out'; file: string };
++  req.delete();
++  try {
++    const e = await appEngine();
++    if (r.action === 'in') {
++      out = { ok: false, error: 'the export-only update only saves files out' };
++    } else {
++      const b = await exportBackup(e, new Date(), phoneExtras);
++      const f = new File(dir, r.file);
++      if (f.exists) f.delete();
++      f.create();
++      await f.write(JSON.stringify(b));
++      out = { ok: true, records: b.records.length, counts: b.counts, coachKeys: Object.keys(b.extras?.coach ?? {}), journalLines: b.extras?.journal?.lines.length ?? 0 };
++    }
++  } catch (err) {
++    out = { ok: false, error: String(err) };
++  } finally {
++    busy = false;
++  }
++  const res = new File(dir, 'result.json');
++  if (res.exists) res.delete();
++  res.create();
++  await res.write(JSON.stringify({ id: r.id, ...out }));
++  console.log(`[aven-proof] ${JSON.stringify({ id: r.id, ...out }).slice(0, 2000)}`);
++}
++
++/** At the app's root: in a test build, look for a step on open and each time the app comes back to the front. */
++export function useProofRunner() {
++  useEffect(() => {
++    if (process.env.EXPO_PUBLIC_AVEN_PROOF !== '1') return;
++    const go = () => void step().catch((err) => console.warn(`[aven-proof] failed: ${String(err)}`));
++    go();
++    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') go(); });
++    return () => sub.remove();
++  }, []);
++}

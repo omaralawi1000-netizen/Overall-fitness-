@@ -1,0 +1,66 @@
+diff --git a/src/engine/model.ts b/src/engine/model.ts
+index 94d11f4..4d078b5 100644
+--- a/src/engine/model.ts
++++ b/src/engine/model.ts
+@@ -194,6 +194,8 @@ export interface FoodItem extends Envelope {
+ }
+ export interface DayNote extends Envelope { kind: 'dayNote'; foodComplete?: boolean; note?: string }
+ export interface Water extends Envelope { kind: 'water'; ml: number }
++/** E8c rehearsal only (local branch, never shipped): an additive data-format change, a new kind */
++export interface Photo extends Envelope { kind: 'photo'; file: string }
+ export interface Bodyweight extends Envelope { kind: 'bodyweight'; kg: number; entered?: Entered; dateOnly?: true; dateOnlyOrder?: number }
+ export interface Measurement extends Envelope { kind: 'measurement'; part: 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'; cm: number }
+ 
+@@ -254,10 +256,10 @@ export interface Settings extends Envelope {
+ }
+ 
+ export type AnyRecord = Session | Slot | WorkSet | CustomExercise | Activity | Routine | Plan | FoodLog | DayNote | Water | Bodyweight
+-  | Measurement | Sleep | HealthDay | MemoryCard | CoachItem | Settings | FoodItem;
++  | Measurement | Sleep | HealthDay | MemoryCard | CoachItem | Settings | FoodItem | Photo;
+ export type Kind = AnyRecord['kind'];
+ export const KINDS: readonly Kind[] = ['session', 'slot', 'set', 'exercise', 'activity', 'routine', 'plan', 'food', 'dayNote', 'water',
+-  'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings', 'foodItem'];
++  'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings', 'foodItem', 'photo'];
+ export type RecordOf<K extends Kind> = Extract<AnyRecord, { kind: K }>;
+ 
+ // ── The action log ────────────────────────────────────────
+diff --git a/src/engine/plan.ts b/src/engine/plan.ts
+index 1f6e9fc..5cbde0a 100644
+--- a/src/engine/plan.ts
++++ b/src/engine/plan.ts
+@@ -101,6 +101,9 @@ export function checkRecord(r: unknown): string | null {
+       if (o.rest !== undefined && !(dictionary(o.rest) && number(o.rest.startedAt) && number(o.rest.endsAt) && number(o.rest.totalSec) &&
+         optional(o.rest, ['afterSetId'], text) && optional(o.rest, ['pausedLeftMs'], number))) return 'bad rest timer';
+       break;
++    case 'photo':
++      if (!string(o.file)) return 'bad photo';
++      break;
+     case 'slot':
+       if (!string(o.sessionId) || !string(o.exerciseId) || !number(o.order)) return 'bad workout exercise';
+       break;
+diff --git a/src/native/data/proofRunner.ts b/src/native/data/proofRunner.ts
+index f27d753..1417df9 100644
+--- a/src/native/data/proofRunner.ts
++++ b/src/native/data/proofRunner.ts
+@@ -24,11 +24,19 @@ async function step(): Promise<void> {
+   if (busy || !dir.exists || !req.exists) return;
+   busy = true;
+   let out: Record<string, unknown>;
+-  const r = JSON.parse(await req.text()) as { id: string; action: 'in' | 'out' | 'edit'; file: string; target?: string; set?: Record<string, unknown> };
++  const r = JSON.parse(await req.text()) as { id: string; action: 'in' | 'out' | 'edit' | 'additive'; file: string; target?: string; set?: Record<string, unknown> };
+   req.delete();
+   try {
+     const e = await appEngine();
+-    if (r.action === 'edit') {
++    if (r.action === 'additive') {
++      // E8c: this build's additive change in use: a record of the new kind, and a new field on a set that was done
++      const set = e.allRecords().find((x) => x.kind === 'set' && !x.deleted && (x as { done?: unknown }).done);
++      const w = await e.commit({ type: 'proof', label: 'Rehearsal additive change', ops: [
++        { op: 'create', record: { id: 'photo-1', kind: 'photo', file: 'photos/front-2026-12-09.jpg', day: '2026-12-09' } as never },
++        { op: 'update', id: String(set?.id), set: { rpe: 8 } },
++      ] });
++      out = { ok: w.status === 'saved', status: w.status, setId: set?.id, error: 'error' in w ? String(w.error) : undefined };
++    } else if (r.action === 'edit') {
+       // E8c: the recovery build writes to data a newer build changed (one field of one record, as a screen would)
+       const w = await e.commit({ type: 'proof', label: 'Rehearsal edit', ops: [{ op: 'update', id: String(r.target), set: r.set ?? {} }] });
+       out = { ok: w.status === 'saved', status: w.status, error: 'error' in w ? String(w.error) : undefined };

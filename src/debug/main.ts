@@ -151,7 +151,7 @@ async function onRestoreFile(f: File) {
   const p = await parseBackup(await f.text());
   if (!p.ok) { $('restore').innerHTML = `<p class="bad">${esc(p.detail)} Nothing was changed.</p>`; return; }
   pendingRestore = p.backup;
-  const v = previewRestore(e, p.backup);
+  const v = previewRestore(e, p.backup, await e.allActions());
   $('restore').innerHTML = `<p>Found ${esc(v.summary)} (saved ${esc(v.exportedAt.slice(0, 16).replace('T', ' '))}).</p>
     <p class="muted">Compared with this phone: ${v.newHere} new, ${v.same} the same, ${v.newerInFile} newer in the file, ${v.newerOnPhone} newer on the phone, ${v.deletedOnPhone} deleted on the phone, ${v.onlyOnPhone} only on the phone.</p>
     <div class="row"><button data-r="merge">Merge (keep newer, keep deletes)</button><button data-r="replace">Replace (phone = file)</button><button data-r="cancel">Cancel</button></div>`;
@@ -171,24 +171,25 @@ async function onRestore(mode: 'merge' | 'replace' | 'cancel') {
 // ── import from old Aven ──────────────────────────────────
 
 let pendingImport: Report | null = null;
-function showReport(data: unknown, photos = 0, chat = 0) {
-  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), photos, chat });
-  const r = dryRun(e, m);
+async function showReport(data: unknown, o: { asOf?: number; local?: boolean; photos?: number; chat?: number }) {
+  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), ...o });
+  const r = await dryRun(e, m, { revive: true });
   pendingImport = r;
   $('import').innerHTML = `<p><b>Dry run (nothing written yet).</b> Old Aven holds ${esc(r.summary)}.</p>
-    <p>Will add <b>${r.toAdd}</b>; already here ${r.already}; deleted here before (stays deleted) ${r.deletedHere}.</p>
+    <p>Will add <b>${r.toAdd}</b>, change <b>${r.toUpdate}</b> and remove <b>${r.toRemove}</b>; already up to date ${r.already}; deleted here by you before (stays deleted) ${r.deletedHere}.</p>
+    ${r.said.length ? `<ul>${r.said.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     ${r.skipped.length ? `<p>Not brought over:</p><ul>${r.skipped.map((s) => `<li>${s.count} × ${esc(s.what)}: <span class="muted">${esc(s.why)}</span></li>`).join('')}</ul>` : ''}
-    <div class="row">${r.toAdd ? '<button data-i="go">Import now (one Undo takes it back)</button>' : ''}<button data-i="cancel">Close</button></div>`;
+    <div class="row">${r.writes ? '<button data-i="go">Import now (one Undo takes it back)</button>' : ''}<button data-i="cancel">Close</button></div>`;
 }
 async function onImportLocal() {
   const data = readOldLocal();
   if (!data) { $('import').innerHTML = '<p class="bad">No old Aven data found on this phone in this browser.</p>'; return; }
-  showReport(data);
+  await showReport(data, { local: true });
 }
 async function onImportFile(f: File) {
   const r = readOldBackup(await f.text());
   if (!r.ok) { $('import').innerHTML = `<p class="bad">${esc(r.detail)} Nothing was changed.</p>`; return; }
-  showReport(r.data, r.photos, r.chat);
+  await showReport(r.data, r);
 }
 async function onImport(go: boolean) {
   const r = pendingImport;

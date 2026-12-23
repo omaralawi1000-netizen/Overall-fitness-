@@ -1,0 +1,46 @@
+// Rules for the phone app's code that a slip would break only on a real phone.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    if (n === 'node_modules' || n === 'android' || n === 'ios') return [];
+    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(n) ? [p] : [];
+  });
+}
+
+describe('the phone app', () => {
+  it('never animates an Image itself (with the synchronous-props setting on, it froze the app: OnePlus, 13 Dec)', () => {
+    const bad = files('src/native').filter((f) => /Animated\.Image\b|createAnimatedComponent\(\s*Image\b/.test(readFileSync(f, 'utf8')));
+    expect(bad).toEqual([]);
+  });
+
+  // the build copies only some folders of src/ next to the app, and Metro sees only the ones it is told about. A folder
+  // missing from one of the lists passes every check here and fails the real build (22 Dec: src/progress and src/health)
+  it('has every shared folder it imports in all four lists of them', () => {
+    const shared = new Set<string>(), seen = new Set<string>(), todo = files('src/native');
+    while (todo.length) {
+      const f = todo.pop()!;
+      if (seen.has(f)) continue;
+      seen.add(f);
+      for (const [, from] of readFileSync(f, 'utf8').matchAll(/(?:from|import|require)\s*\(?\s*'(\.[^']+)'/g)) {
+        const to = join(dirname(f), from), top = to.split(sep)[1];
+        if (to.split(sep)[0] !== 'src' || top === 'native') continue;
+        shared.add(top);
+        const file = [to, `${to}.ts`, `${to}.tsx`, join(to, 'index.ts')].find((x) => /\.tsx?$/.test(x) && existsSync(x));
+        if (file) todo.push(file);
+      }
+    }
+    expect(shared.size).toBeGreaterThan(5);
+    const lists = { 'src/native/metro.config.js': (d: string) => `'../${d}'`, 'tools/native-app/build-signed.mjs': (d: string) => `'src/${d}'`, 'tools/native-app/run.bat': (d: string) => `"%REPO%\\src\\${d}"`, '.github/workflows/phone-build.yml': (d: string) => `'src/${d}/**'` };
+    for (const [file, as] of Object.entries(lists)) expect([...shared].filter((d) => !readFileSync(file, 'utf8').includes(as(d))), file).toEqual([]);
+  });
+  // the job that runs the tests doesn't install the phone app's packages, so such a test only works on a machine that has them
+  it('is never imported by a test: what is worth testing lives in the shared folders', () => {
+    const bad = readdirSync('tests', { recursive: true, encoding: 'utf8' }).filter((n) => /\.tsx?$/.test(n))
+      .filter((n) => /from '[^']*src\/native\//.test(readFileSync(join('tests', n), 'utf8')));
+    expect(bad).toEqual([]);
+  });
+});

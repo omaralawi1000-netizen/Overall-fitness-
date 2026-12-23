@@ -1,0 +1,51 @@
+/**
+ * The open workout's native core, from the app's side. Every call goes to the core's own process and back. The core
+ * decides; this only carries requests and reads what it saved. `look`, `send` and `recorded` are what keeps the workout in
+ * step (src/contracts/live.ts, CorePort). Formats: src/contracts/journal.ts (lines, state) and commands.ts (requests).
+ */
+import { requireNativeModule } from 'expo-modules-core';
+import { readLine, readState, type CoreAnswer } from '../../../contracts/journal';
+import type { CorePort, Held } from '../../../contracts/live';
+import { readUnrecorded } from '../../../contracts/record';
+
+const native = requireNativeModule<{
+  available: boolean;
+  call(method: string, arg: string | null): string | null;
+  ask(method: string, arg: string | null): Promise<string | null>;
+  addListener(event: 'saved', listener: () => void): { remove(): void };
+  isTestBuild(): boolean;
+}>('AvenCore');
+
+const parse = (text: string | null): unknown => (text == null ? null : JSON.parse(text));
+const ask = async (method: string, arg: unknown) => parse(await native.ask(method, typeof arg === 'string' ? arg : JSON.stringify(arg)));
+
+/** A line in a newer format stops its workout there, and a newer state counts as one ("update Aven"). */
+function readHeld(raw: unknown): Held {
+  const { state, lines } = raw as { state: unknown; lines: unknown[] };
+  const s = state == null ? null : readState(state);
+  const read = readUnrecorded(lines, readLine);
+  return { state: s?.ok ? s.value : null, lines: read.lines, unreadable: read.unreadable + (s && !s.ok ? 1 : 0) };
+}
+
+/** The phone can run a workout on the lock screen (Android 10 or newer). */
+export const available: boolean = native.available;
+
+/** A way back in: the core puts right what it shows and has armed, and says what it holds. */
+export const look: CorePort['look'] = async () => readHeld(await ask('look', 'app'));
+
+/** One request. The phone's clocks are filled in by the core. */
+export const send: CorePort['send'] = async (request) => {
+  const raw = (await ask('tell', request)) as { answer: CoreAnswer };
+  return { ...readHeld(raw), answer: raw.answer };
+};
+
+/** These lines are in history now, so the core can let them go once the workout is over. */
+export const recorded: CorePort['recorded'] = async (workoutId, through) => { await ask('recorded', { workoutId, through }); };
+
+/** Something was tapped outside the app (the lock screen, the watch) and saved by the core. */
+export const onSaved = (listener: () => void) => native.addListener('saved', listener);
+
+/** The lines not yet in history, read in one step for a backup. */
+export const unrecorded = () => readUnrecorded((parse(native.call('unrecorded', null)) as unknown[]) ?? [], readLine);
+
+export const isTestBuild = () => native.isTestBuild();

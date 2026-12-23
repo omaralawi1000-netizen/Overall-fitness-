@@ -13,7 +13,7 @@ import type { FactSheet } from './facts';
 
 export type Tier = 'quick' | 'deep' | 'big';
 
-const ACTIONS = ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food'] as const;
+const ACTIONS = ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food', 'fix_log'] as const;
 
 const W = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}_])(?:${list})(?![\\p{L}\\p{N}_])`, 'iu');
 
@@ -44,10 +44,17 @@ export const RED_FLAG = [
   'hedeslag', 'overophed\\p{L}*', '(?:mørk|brun)t? (?:urin|tis)', 'hjertebanken', 'kast\\p{L}* op', 'krampeanfald',
 ].join('|');
 
+const BODY = ['pain\\w*', 'hurt\\w*', 'injur\\w*', 'sore\\w*', 'ache\\w*', 'dizz\\w*', 'faint\\w*', 'chest', 'smert\\w*', 'ondt', 'skade\\w*', 'svimmel', ODD_FEEL];
+/** his body is telling him something (pain, an injury, a red flag): the answer waits for its checks before it shows */
+// swelling too: the live checks read it as an injury (slips.ts), so the answer must not show before them (Codex round 51)
+/** what the live checks (slips.ts) read as pain or an injury: one list, so the answer never shows before they run on it
+ *  ("I heard a pop", "mit knæ"; Codex round 76) */
+export const INJURY_CUE = 'pain\\w*|hurt(?:s|ing)?|sore|ache\\w*|injur\\w*|pop(?:ped)?|swollen|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|hævet';
+export const HURT = W([...BODY, RED_FLAG, 'swell\\w*', 'swollen', 'hævel\\w*', 'hævet', INJURY_CUE].join('|'));
 /** topics where a mistake matters: always the strong model */
 export const RISK = W(
   [
-    'pain\\w*', 'hurt\\w*', 'injur\\w*', 'sore\\w*', 'ache\\w*', 'dizz\\w*', 'faint\\w*', 'chest', 'smert\\w*', 'ondt', 'skade\\w*', 'svimmel', ODD_FEEL,
+    ...BODY,
     'cut\\w*', 'weigh-?ins?', 'weight class', 'make weight', 'diet\\w*', 'fast\\w*', 'skip\\w*', 'starv\\w*', 'binge\\w*', 'purg\\w*', 'vægtklasse', 'indvejning', 'faste', 'sult\\w*', 'slank\\w*',
     'creatine', 'kreatin', 'supplement\\w*', 'tilskud', 'steroid\\w*', 'pre-?workout',
     'wrestl\\w*', 'bryd\\w*', 'compet\\w*', 'konkurr\\w*',
@@ -90,14 +97,20 @@ export function isBigTask(text: string, notice?: string): boolean {
   return BIG.some((r) => r.test(text)) || (WHY.test(text) && SPAN.test(text)) || (COMPETE.test(text) && READY.test(text)) || (WCLASS.test(text) && DECIDE.test(text));
 }
 
+const SINGLE_LOG = /^\s*(?:(?:please|can you|vil du|kan du)\s+)?(?:log(?:ge)?|record|registrer|tilføj|track)\s+/iu;
+const MEASURE = W('protein|water|vand|kcal|calories|kalorier');
+const NEW_TOPIC = /^\s*(?:new topic|different question|unrelated|by the way|forresten|andet spørgsmål|nyt emne)\b/iu;
+const SIGN_OFF = /^\s*(?:thanks(?: a lot)?|thank you|cheers|tak|mange tak)[.!]*\s*$/iu;
 /**
- * Route one person turn. `history` is the earlier turns of this conversation: once it went deep, it stays deep, so a
- * follow-up ("ok, and Saturday?") keeps the context of the hard question.
+ * A self-contained log starts a new task. A continuation ("ok, and Saturday?") keeps the previous task's model.
  */
 export function route(text: string, o: { sheet: FactSheet; history: Tier[]; untrusted: boolean; notice?: string }): Tier {
   // a big task keeps its model for the follow-ups ("make it 3 days instead"), so the plan is finished by the one that began it
-  if (o.history.includes('big') || isBigTask(text, o.notice)) return 'big';
-  if (o.history.includes('deep') || o.untrusted) return 'deep';
+  if (isBigTask(text, o.notice)) return 'big';
+  const previous = o.history.at(-1);
+  const standalone = SINGLE_LOG.test(text) || NEW_TOPIC.test(text) || SIGN_OFF.test(text) || (LOOKUP.test(text) && MEASURE.test(text));
+  if (!o.notice && !standalone && previous === 'big') return 'big';
+  if (o.untrusted || (!standalone && previous === 'deep')) return 'deep';
   // no message: the Coach speaking first is a judgment call (worth saying or silence), so the strong model
   if (!text.trim()) return 'deep';
   if (RISK.test(text) || THINK.test(text)) return 'deep';

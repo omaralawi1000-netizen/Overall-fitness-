@@ -1,0 +1,17 @@
+{
+  "kind": "aven.day",
+  "format": 1,
+  "seq": 2841,
+  "builtAt": 1765090800000,
+  "tz": "Europe/Copenhagen",
+  "day": "2026-12-07",
+  "real": true,
+  "number": { "what": "kcalLeft", "value": 1240, "unit": "kcal" },
+  "brief": { "title": "Push day, and protein is behind", "body": "Bench is up first. 60 g protein to go before tonight.", "by": "rules" },
+  "next": { "label": "Next", "title": "Start Push", "detail": "6 exercises", "action": "startWorkout" },
+  "workout": { "routineId": "r-push", "name": "Push", "detail": "6 exercises" },
+  "trainedToday": false,
+  "food": { "kcal": 1560, "kcalGoal": 2800, "protein": 120, "proteinGoal": 180, "entries": 4 },
+  "water": { "ml": 1500, "goalMl": 3000 },
+  "health": { "sleepMin": 412, "steps": 6400, "restHr": 52 }
+}

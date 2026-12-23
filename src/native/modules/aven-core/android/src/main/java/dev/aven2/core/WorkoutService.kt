@@ -1,0 +1,134 @@
+package dev.aven2.core
+
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+
+/**
+ * The foreground service of Android's "health" type, from Start to Finish (MASTER-PLAN.md 3.1). It keeps the core's
+ * process alive, carries the workout's notification, and runs its own timer for the running rest: whichever of the
+ * alarm and this timer comes first ends the rest, the other is refused by ticket. When no exact alarm can be armed it also
+ * holds the processor awake during a rest.
+ *
+ * Android kills an app that asks for a foreground service and stops it before it has shown its notification. So nothing
+ * ever stops it from outside: it always shows itself first, then looks at the saved workout, and leaves if there is none.
+ *
+ * START_STICKY: if Android kills the process, it may start the service again with no intent; that is a way back in,
+ * and the core repairs from its saved state.
+ */
+class WorkoutService : Service() {
+  private var timerTicket: String? = null
+  private var lastStart = 0
+  private var wake: PowerManager.WakeLock? = null
+  private val timer = Runnable { restOver() }
+  private val forget = Runnable { update() }
+
+  override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onCreate() {
+    super.onCreate()
+    Core.log(this, "service created")
+  }
+
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    try {
+      val n = Core.open(this)?.let { Surfaces.build(this, it) } ?: Surfaces.leaving(this)
+      startForeground(Surfaces.WORKOUT, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
+    } catch (e: Exception) {
+      Core.log(this, "service could not show itself: ${e.javaClass.simpleName}: ${e.message}") // the alarm is armed all the same
+      ProblemLog.note(this, e, "workout-core")
+      stopSelf(startId)
+      return START_NOT_STICKY
+    }
+    instance = this
+    lastStart = startId
+    if (intent == null) {
+      Core.log(this, "service restarted by Android")
+      Core.safely("putting it right") { Core.repair(this, Core.SERVICE_RESTARTED) }
+    }
+    update()
+    return START_STICKY
+  }
+
+  private fun restOver() {
+    val ticket = timerTicket ?: return
+    if (Core.safely("the rest's end") { Core.restOver(this, ticket, "timer") }) { timerTicket = null; update() }
+    else main.postDelayed(timer, 5_000) // a full phone: once more in a moment
+  }
+
+  /** Match the saved workout: draw it and time its rest, or go. */
+  private fun update() {
+    val state = Core.open(this) ?: run { leave(); return }
+    getSystemService(NotificationManager::class.java).notify(Surfaces.WORKOUT, Surfaces.build(this, state))
+    main.removeCallbacks(forget)
+    main.postDelayed(forget, Core.untilForgotten(this))
+    val rest = state.optJSONObject("rest")?.takeIf { it.getString("phase") == "running" }
+    val ticket = rest?.getString("ticket")
+    if (ticket != null && ticket == timerTicket) return
+    main.removeCallbacks(timer)
+    release()
+    timerTicket = ticket
+    rest ?: return
+    val wait = (Rules.num(rest.get("endsAtMono"))!!.toLong() - Core.mono()).coerceAtLeast(0)
+    if (!Alarms.usable(this)) wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aven:rest").also { it.acquire(wait + 30_000) }
+    main.postDelayed(timer, wait)
+  }
+
+  private fun leave() {
+    stopTimers()
+    instance = null
+    stopForeground(STOP_FOREGROUND_REMOVE)
+    // a start asked for meanwhile keeps the service, and comes in through onStartCommand
+    stopSelf(lastStart)
+  }
+
+  private fun stopTimers() {
+    main.removeCallbacks(timer)
+    main.removeCallbacks(forget)
+    timerTicket = null
+    release()
+  }
+
+  private fun release() {
+    wake?.let { if (it.isHeld) it.release() }
+    wake = null
+  }
+
+  override fun onDestroy() {
+    stopTimers()
+    if (instance === this) instance = null
+    Core.log(this, "service stopped")
+    super.onDestroy()
+  }
+
+  companion object {
+    private val main = Handler(Looper.getMainLooper())
+    private var instance: WorkoutService? = null
+    private val OVER = setOf("owed", "settled")
+
+    /** Make what is shown match the saved workout: started, redrawn or gone. */
+    fun sync(context: Context) {
+      val app = context.applicationContext
+      // an alert whose rest is no longer the one that is over: left behind when the core was stopped at that moment
+      if (Core.open(app)?.optJSONObject("rest")?.getString("phase") !in OVER) Ring.clear(app)
+      main.post {
+        instance?.let { it.update(); return@post }
+        val nm = app.getSystemService(NotificationManager::class.java)
+        val state = Core.open(app) ?: run { nm.cancel(Surfaces.WORKOUT); return@post }
+        try {
+          app.startForegroundService(Intent(app, WorkoutService::class.java))
+        } catch (e: Exception) {
+          Core.log(app, "service could not start: ${e.javaClass.simpleName}: ${e.message}")
+          ProblemLog.note(app, e, "workout-core")
+          nm.notify(Surfaces.WORKOUT, Surfaces.build(app, state)) // the buttons work without the service
+        }
+      }
+    }
+  }
+}

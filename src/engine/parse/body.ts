@@ -18,7 +18,7 @@ const FILLER = /\b(?:i dag|idag|today|now|nu|i|jeg|just|lige|had|drank|drak|drin
 
 function clean(text: string): string {
   let s = ` ${text.toLowerCase()} `.replace(/(\d),(\d)/g, '$1.$2').replace(/[!?;:,"“”]/g, ' ').replace(/\.(?!\d)/g, ' ');
-  s = s.replace(/[a-zæøå]+/g, (w) => (w in NUMBER_WORDS && w !== 'en' && w !== 'et' ? String(NUMBER_WORDS[w]) : w));
+  s = s.replace(/(?<![\p{L}\p{N}])[a-zæøå]+(?![\p{L}\p{N}])/gu, (w) => (w in NUMBER_WORDS && w !== 'en' && w !== 'et' ? String(NUMBER_WORDS[w]) : w));
   return s.replace(/\b([2-9]0) ([1-9])\b/g, (_, a, b) => String(Number(a) + Number(b))); // "eighty two" → 82
 }
 

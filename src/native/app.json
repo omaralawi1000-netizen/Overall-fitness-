@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Aven 2",
+    "slug": "aven2",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "dev.aven2.app",
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "./plugins/withPhoneSetup.js",
+      "./plugins/withPlaces.js",
+      "expo-sqlite",
+      "expo-sharing",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Aven reads food barcodes with the camera. Nothing is recorded.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/geist/200ExtraLight/Geist_200ExtraLight.ttf",
+            "./node_modules/@expo-google-fonts/geist/300Light/Geist_300Light.ttf",
+            "./node_modules/@expo-google-fonts/geist/400Regular/Geist_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/geist/500Medium/Geist_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/geist/600SemiBold/Geist_600SemiBold.ttf"
+          ]
+        }
+      ]
+    ],
+    "backgroundColor": "#1E2A44"
+  }
+}
