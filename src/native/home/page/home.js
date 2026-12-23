@@ -57,12 +57,13 @@ const HOME = (() => {
   const hm = h => { const m = Math.round(h * 60); return `${two(Math.floor(m / 60) % 24)}:${two(m % 60)}`; };
   const len = h => { const m = Math.max(5, Math.round(h * (h < 1 ? 12 : 4)) * (h < 1 ? 5 : 15)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} ${say('h')}${m % 60 ? ' ' + m % 60 : ''}`; };
   const CK = '<div class="ck"><svg viewBox="0 0 24 24"><path d="M5 12.800l4.600 4.600L19.200 7.400"/></svg></div>';
-  // of a sentence there are longer and shorter ones: the first that fits in two lines
+  // of a sentence there are longer and shorter ones: the first that fits in two lines. Two sentences get a line each when they can
   const fits = new Map(), fitE = $('fit');
   const tie = s => s.replace(/(\d) (?=(?:h|t|min|g|kg|lb|kcal|km|reps?)\b)/g, '$1\u00a0').replace(/\b(h|t|kl\.) (?=\d)/g, '$1\u00a0').replace(/\b([Ii]) (?=(?:dag|morgen|går|aften|nat)\b)/g, '$1\u00a0');   // what belongs together stays on one line
   function fit(list) {
-    list = list.map(tie); if (list.length < 2) return list[0] || ''; const k = list.join('|'); let s = fits.get(k); if (s !== undefined) return s;
-    s = list.find(x => { fitE.textContent = x; return fitE.offsetHeight < 2.5 * parseFloat(getComputedStyle(fitE).lineHeight); }) || list[list.length - 1];
+    if (!list.length) return ''; list = list.map(tie); const k = list.join('|'); let s = fits.get(k); if (s !== undefined) return s;
+    const lines = x => { fitE.textContent = x; return Math.round(fitE.offsetHeight / parseFloat(getComputedStyle(fitE).lineHeight)); };
+    s = list.find(x => lines(x) < 3) || list[list.length - 1]; const apart = s.replace(/([.?!]) (?=\S)/, '$1\n'); if (apart !== s && lines(s) === 2 && lines(apart) === 2) s = apart;
     if (fontsOk) { if (fits.size > 60) fits.clear(); fits.set(k, s); } return s;
   }
   // the open workout has the pill: its name, its clock (or what is left of the rest) and its sets. All of it opens the workout
@@ -353,7 +354,7 @@ const HOME = (() => {
   }
   const seenA = v => (v.side > 0 ? 1 - (1 - v.a) * (1 - v.a) : v.a), offY = v => (RM ? 0 : v.side > 0 ? 6 * Math.pow(1 - v.a, 3) : -4 * (1 - v.a));   // they settle in from just below, and lift away
   function wordsIn(e, html) {   // word by word, for what the Coach says
-    e.innerHTML = html.split(' ').map(w => `<span style="display:inline-block;opacity:0" data-w>${w}</span>`).join(' ');
+    e.innerHTML = html.replace(/[^ \n]+/g, w => `<span style="display:inline-block;opacity:0" data-w>${w}</span>`);
     [...e.querySelectorAll('[data-w]')].forEach((w, i) => w.animate([{ opacity: 0, filter: 'blur(5px)', transform: 'translateY(5px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { duration: 420, delay: i * 32, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' }));
   }
   let ver = 0, slowly = true, lag = 0; const told = { k: [], s: [] };   // slowly: the next sentence comes word by word
@@ -1033,16 +1034,17 @@ const HOME = (() => {
 
   // ---------- frame pace: every refresh of the screen while something moves; 60 a second at rest, 30 once nobody has touched it for a while ----------
   // a phone that misses too many refreshes gets a steady 60 for some seconds, then another try: one slow moment never decides for good
-  const PC = { beat: 16.7, raw: [], last: 0, late: 0, n: 0, slow: 0, wait: 20000, act: 0, good: 0, key: `${devicePixelRatio}x${screen.width}` };
+  const PC = { beat: 16.7, raw: [], last: 0, late: 0, n: 0, slow: 0, wait: 20000, act: 0, by: 0, good: 0, key: `${devicePixelRatio}x${screen.width}` };
   try { const k = JSON.parse(store('aven-pace') || 'null'); if (k && k.k === PC.key && Date.now() - k.t < 3 * 864e5) { PC.slow = now() + 20000; PC.wait = 60000; } } catch (_) {}   // it needed that last time: begin with it, so the first swipe is even too
   function beat(t) {
     if (HOME_.asleep(beat)) return; requestAnimationFrame(beat); const g = t - PC.last; PC.last = t; if (g < 3 || g > 40) return;
     PC.raw.push(g); if (PC.raw.length > 23) { PC.beat = PC.raw.sort((a, b) => a - b)[4]; PC.raw = []; }
   }
   requestAnimationFrame(beat);
+  const sliding = () => dragging || !!P || day.on || springs.some(s => !s.still) || !!(HOME_.state && HOME_.state.fly);
   const busy = () => dragging || (P && (P.pull || P.wid || P.pg || P.sw)) || day.on || rings.length > 0 || springs.some(s => !s.still) || (HOME_.state && HOME_.state.fly);
   function pace(g) {
-    const t = now(); if (!busy()) { PC.on = false; return; } PC.act = t; if (!PC.on) { PC.on = true; return; } if (HOME_.opening() || t < PC.slow || PC.beat > 12 || g > 200) return;
+    const t = now(); if (sliding()) PC.by = t; if (!busy()) { PC.on = false; return; } PC.act = t; if (!PC.on) { PC.on = true; return; } if (HOME_.opening() || t < PC.slow || PC.beat > 12 || g > 200) return;
     PC.n++; if (g > 1.5 * PC.beat) PC.late++;
     if (PC.n >= 24) { if (PC.late > 0.35 * PC.n) { PC.slow = t + PC.wait; PC.wait = Math.min(PC.wait * 3, 600000); PC.good = 0; store('aven-pace', JSON.stringify({ k: PC.key, t: Date.now() })); } else if (PC.late < 0.15 * PC.n && ++PC.good === 8) { PC.wait = 20000; store('aven-pace', ''); } PC.n = PC.late = 0; }
   }
@@ -1051,7 +1053,8 @@ const HOME = (() => {
     still: RM, el: () => {}, opening: () => day.on && day.first, cloudK: () => (RM ? 1 : 1 + 46 * clamp(lightV / 5, -1, 1)), rip, w: () => L.W,
     readInk: false, guard: () => [!!V.say.d, bare ? 0 : strong() * sm(0, 0.6, words.v)], get numV() { return numV; },
     gap: () => (busy() ? (now() < PC.slow ? 15 : 5) : now() - Math.max(lastAct, PC.act) > 20000 ? 30 : 15), pace,
-    half, moving: busy, steady: () => !busy() || now() < PC.slow || PC.beat > 12, quiet: () => !busy() && !P && now() - Math.max(lastAct, PC.act) > 700,
+    half, moving: busy, steady: () => !busy() || now() < PC.slow || PC.beat > 12, quiet: () => !busy() && !P && now() - Math.max(lastAct, PC.act) > 700, calm: () => !sliding() && now() - PC.by > 200,   // (calm: nothing but the water moves)
+   
     test: { wid, gapH, gapV, pgY, lift, pre, slide, W3, WL, pick, wGo, openPage, shutPage, startEdit, endEdit, flip, wReset, slotR, nowR, FLY, pal, get bank() { return bankT; }, reopen() { day.first = true; hide.at(1); words.at(0); glassIn.at(0); readClock(); dayRun(dayStart(), 3400); }, day, ring, lite, GL, V, B, warp, unwarp, get hop() { return hop; }, get cur() { return cur; }, sceneHour: hourNow, nums: () => lay.map(k => meta[k] && meta[k].text), st, pos, hide, pull, PS, FEET, LAND, INK, DRY, openPast, shutPast, go, pressed, openTab, springs, glass, L, N, meta, refresh, hourAt: hourNow,
       take, get D() { return D; }, carryOn } };
   let sleeps = [];   // what draws, asleep while the home is covered

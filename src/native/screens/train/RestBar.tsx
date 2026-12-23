@@ -103,11 +103,9 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
         </>
       ) : (
         <Press on="fixed" label={next ?? t(lang, 'allDone')} onPress={onNext} style={s.nextTap}>
-          <View style={s.textCol}>
-            <Text style={s.kicker}>{next ? t(lang, 'next') : t(lang, 'done')}</Text>
-            <Text style={s.line} numberOfLines={1}>{next ?? t(lang, 'allDone')}</Text>
-            <Text style={s.nextSub} numberOfLines={1}>{next ? nextSub : t(lang, 'finishHint')}</Text>
-          </View>
+          <Text style={s.kicker}>{next ? t(lang, 'next') : t(lang, 'done')}</Text>
+          <Text style={s.line} numberOfLines={1}>{next ?? t(lang, 'allDone')}</Text>
+          <Text style={s.nextSub} numberOfLines={1}>{next ? nextSub : t(lang, 'finishHint')}</Text>
         </Press>
       )}
     </Animated.View>

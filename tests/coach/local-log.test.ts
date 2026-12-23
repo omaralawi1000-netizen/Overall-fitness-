@@ -439,7 +439,7 @@ describe('the chat', () => {
   it('knows before it asks for a key what the phone can do', async () => {
     const { chat } = await chatOf(false);
     for (const t of ['200 g skyr', '100 g chicken', '500 ml water', 'wrestling 90 minutes', 'undo']) expect(chat.canAnswerLocally(t), t).toBe(true);
-    for (const t of ['how am I doing?', 'should I eat 200 g skyr']) expect(chat.canAnswerLocally(t), t).toBe(false);
+    for (const t of ['how am I doing?', 'how was my week', 'should I eat 200 g skyr']) expect(chat.canAnswerLocally(t), t).toBe(false);
     expect((await chatOf(true)).chat.canAnswerLocally('100 g chicken')).toBe(false);
   });
 

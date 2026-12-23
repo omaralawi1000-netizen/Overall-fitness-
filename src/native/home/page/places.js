@@ -646,13 +646,13 @@ window.addEventListener('pagehide', saveSnap);
 const QTOP = Math.min(window.devicePixelRatio || 1, 4);
 const QL = [QTOP, QTOP - 0.02, QTOP - 0.04, ...[2.5, 2, 1.6, 1.3, 1].filter(q => q < QTOP - 0.05)]; const QKEY = `${window.devicePixelRatio}x${screen.width}`;
 const KEPT = (() => { try { const s = JSON.parse(localStorage.getItem('aven-q') || 'null'); return s && s.k === QKEY && Date.now() - s.t < 3 * 864e5 ? s : null; } catch (e) { return null; } })();
-let qi = KEPT && KEPT.n >= 3 ? Math.max(0, QL.findIndex(q => q <= KEPT.q + 0.01)) : 0, soft = !!qi, good = 0, tries = 0, lowAt = 0;
-function softer(now) {   // fewer pixels; remembered with how many visits in a row needed it
-  const n = soft ? 0 : 1; soft = true; good = 0; lowAt = now; qi++; resize(); try { const s = JSON.parse(localStorage.getItem('aven-q') || 'null'); localStorage.setItem('aven-q', JSON.stringify({ k: QKEY, q: QL[qi], n: (s && s.k === QKEY && s.n || 0) + n, t: Date.now() })); } catch (e) {}
+let qi = KEPT ? Math.max(0, QL.findIndex(q => q <= KEPT.q + 0.01)) : 0, soft = !!qi, good = 0, tries = 0, lowAt = 0;   // what this phone kept up with last time, so its first swipe is even too
+function softer(now, by) {   // fewer pixels; remembered with how many times in a row it was needed
+  const n = soft ? 0 : 1; soft = true; good = 0; lowAt = now; qi = Math.min(QL.length - 1, qi + by); resize(); try { const s = JSON.parse(localStorage.getItem('aven-q') || 'null'); localStorage.setItem('aven-q', JSON.stringify({ k: QKEY, q: QL[qi], n: (s && s.k === QKEY && s.n || 0) + n, t: Date.now() })); } catch (e) {}
 }
-function sharper(now) {   // back to full when nothing moves: a heavy moment passes, a slow phone goes soft again and is asked less often
-  if (!lowAt) lowAt = now; if (!HOME.quiet() || tries > 2 || now - lowAt < 15000 * 4 ** tries) return; tries++; qi = 0; good = 0; lowAt = now; slow = 0; gaps = []; resize();
-}   // what this phone kept up with last time
+function sharper(now) {   // back to full when nothing moves: a heavy moment passes. A phone that needed it three times in a row isn't asked again for three days (see KEPT)
+  if (!lowAt) lowAt = now; if (!HOME.quiet() || tries > 1 || KEPT && KEPT.n > 2 || now - lowAt < 45000 * 4 ** tries) return; tries++; qi = 0; soft = false; good = 0; lowAt = now; slow = late = seen = 0; resize();
+}
 const SQ = [QTOP > 3.2 ? 2.25 : 2, 1.7, 1.45, 1.3, 1.2, 1.1, 1, 1];   // the place's own pixels per point at each step
 let wantW = 0, wantH = 0;
 function resize() { const r = canvas.getBoundingClientRect(); const q = Math.min(window.devicePixelRatio || 1, qi < 3 ? QTOP : QL[qi]); wantW = Math.max(1, Math.round(r.width * q)); wantH = Math.max(1, Math.round(r.height * q)); if (!window.__tFirst) sized(); }
@@ -956,21 +956,21 @@ function loop(t) {
   inkTake(); if (UP.q.length && (flyPending || !HOME.moving())) upStep(flyPending ? 6e6 : 1.1e6);
   const gap = now - last; last = now; if (state.fly && state.fly.late) breathe(now, gap); frame(now);   // clouds and water always move: up to 60 frames a second
   prep(now); HOME.pace(gap);
-  if (HOME.opening() || state.fly || flyPending || !HOME.moving() && (UP.q.length || NEXT.step < 4 && now - NEXT.at < 2500 && !HOME.still)) { easy = now; if (gaps.length) gaps = []; slow = 0; }   // opening, loading and flying say nothing about what the phone keeps up with
+  if (HOME.opening() || state.fly || flyPending || !HOME.moving() && (UP.q.length || NEXT.step < 4 && now - NEXT.at < 2500 && !HOME.still)) { easy = now; seen = late = slow = 0; }   // opening, loading and flying say nothing about what the phone keeps up with
   if (gap < 250 && HOME.gap() < 20 && HOME.steady() && now - easy > 1500) {   // first an even 60 a second (see pace in home.js); only a phone that misses that too gets fewer pixels   // (the slow beat of a page nobody touches says nothing about the phone) a phone that cannot keep up gets fewer pixels, not a stutter (gaps over 250 ms are the tab being hidden)
-    gaps.push(gap);
-    if (gaps.length >= 90) {
-      gaps.sort((a, b) => a - b); const med = gaps[81]; gaps = [];   // the slowest tenth: 9 of 90 frames, so one hitch alone does not count
-      slow = med > 24.5 ? slow + 1 : 0;
-      if (slow > 1 && qi < QL.length - 1) { slow = 0; due = due || now; }
-      else if (!slow && !qi && ++good === 6) { soft = false; try { localStorage.removeItem('aven-q'); } catch (e) {} }
+    seen++; if (gap > 24) late++;
+    if (seen >= 40) {   // one swipe tells enough: a fifth of its pictures late, or a tenth twice in a row. One hitch alone does not count
+      slow = late > 7 ? 2 : late > 3 ? slow + 1 : 0;
+      if (slow > 1 && qi < QL.length - 1) { slow = 0; due = due || now; dueBy = Math.max(dueBy, late > 17 ? 2 : 1); }
+      else if (!slow && !qi && ++good === 12) { soft = false; try { localStorage.removeItem('aven-q'); } catch (e) {} }
+      seen = late = 0;
     }
   }
-  if (due && (HOME.quiet() || now - due > 12000)) { due = 0; softer(now); }   // new pictures of another size cost a tenth of a second: never in the middle of a movement
+  if (due && (HOME.calm() || now - due > 12000)) { softer(now, dueBy); due = dueBy = seen = late = slow = 0; }   // new pictures of another size cost a tenth of a second: never in the middle of a movement
   if (qi) sharper(now);
   window.__q = QL[qi];
 }
-let gaps = [], slow = 0, easy = 0, due = 0;
+let seen = 0, late = 0, slow = 0, easy = 0, due = 0, dueBy = 0;
 
 // a finished workout flies you to the next place
 let flyPending = false; const nextUp = { i: 0, res: null };

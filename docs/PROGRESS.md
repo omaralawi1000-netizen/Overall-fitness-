@@ -1,5 +1,14 @@
 # Progress
 
+## Session: does Home make sense? (23 Dec 2026, after the merge; branch `claude/project-thread-iod8cl`)
+Omar: "take a look at your work many times, see if it actually makes sense". Every moment, widget and page of 38 made-up days, in both languages. The look is untouched. Changed:
+- **The alarm** says whether it is set, and only what a phone can really do (`docs/native-app.md`, "The alarm is the phone's"). New in Kotlin: `AvenClock.showAlarms`.
+- **Pairs that didn't agree:** the night stood at 23:45 beside "be asleep by 23:00"; "an hour longer" beside "55 min more"; a 20:30 dinner labelled 19:00; "wrestling today at 18:30" at 22:00; the same fact twice on a page.
+- **Things a friend wouldn't say:** a walk at bedtime, "A rest day tomorrow" when today's workout never happened (now "Tomorrow is free for Pull"), a loud Log button in the middle of a practice.
+- Two short sentences stand on a line each.
+- **The first swipes on the OnePlus hiccuped** (10 to 21 late pictures a swipe, for seven or eight swipes, old page and new). On a made-up slow phone the page now needs one swipe, and none the next time it opens. To be seen on the OnePlus.
+- **Next, on the OnePlus with the app:** Set without the clock opening; the pill confirming; Change opening the list; whether a second night's Set makes a second identical alarm; the first swipes; Back closing an open widget.
+
 ## Session: the approved Home in the test app (23 Dec 2026; branch `claude/project-thread-iod8cl`, on `claude/project-thread-jh9bwa`)
 - The page Omar approved ("Yes, looks very good", 00:56; go at 00:59) now runs on his own records, in a WebView, with every button wired. What it is and what not to do: `docs/native-app.md` "The home".
   The home of DESIGN.md 9 and its 125 tests are gone; what they knew about odd days lives on in `tests/home/edges.test.ts`.
@@ -24,6 +33,22 @@
 - **On GitHub's emulator, 23 Dec 01:20 UTC (`8c1cd7b`, run 51210068392):** start-up 9 of 9, lock screen 17 of 17, the Thursday 28 of 29. Slow swipes from Start scrolled Train and started nothing;
   "Rest over" is one card, not a folded pair; the tap on Finish gave its hint. The one miss is the new test's own: it pulled Food downwards while Food was already at its top, so the page couldn't move.
   The test now pulls it up first. Next build for the OnePlus: `8c1cd7b` or later, with `--as-built`.
+- **On the OnePlus, locked, 23 Dec about 03:00 UTC (`8c1cd7b`, first part):** installing it over `103b06a` in the middle of a locked workout brought the workout back on the lock screen within 20 s with the right next set.
+  With only the core running, Done logged the set and started the rest, and Skip removed the rest and its alarm.
+- **The new Home is in (23 Dec, `b77dcde` from `claude/project-thread-iod8cl`).** Joined without conflicts. Its date and "today" follow the day-start hour like Train and Food; its story runs on until 05:00, so late evening is
+  still the evening. The build for the OnePlus needs Home's pictures (`AVEN_PLACES_DIR`, see docs/native-app.md "The home"); GitHub's build has none and shows a plain sky.
+- **The Coach on the OnePlus without a key, 23 Dec (`8c1cd7b`):** typed water, its correction, Undo and "undo" work, and a question that needs Claude asks for the key and keeps the words in the field. One fault, fixed: with that card showing,
+  the next answer landed above it, out of sight behind the keyboard. The card now goes as soon as he sends something that needs no key; asking the question again brings it back. The Thursday test does exactly this.
+- **Passed on the OnePlus, 23 Dec about 03:30 UTC (`8c1cd7b`):** slow swipes from a button on Train and Food, a finger that stops a glide, the hint on Finish, a tap on the workout bar, and the four logged sets once each in the history.
+  Three small look faults seen there are fixed after `3b8e4eb`, not seen on a phone yet: the note stands clear of "All exercises"; "Next" sits in the middle of the bar; a page's words no longer read through the floating bars.
+  For the last one the bars are nearly solid (96 %) until the shared glass with its real blur comes in. Still to do with Omar: "Rest over" as one card and swiping it away, the green Go bar, the "Rest alerts are off" note.
+- **"Rest over" on the locked OnePlus, 23 Dec 04:38 his time (`8c1cd7b`):** posted 0.2 s after the rest ran out, a card of its own, and swiping it away brings the workout's card back with Done, which logs the set. Two things seen:
+  the workout's quiet card ("Push, 6 of 9 sets") stays under it on OxygenOS, and Done showed only after unfolding. The second is changed after `3b8e4eb`: folded, the card now shows the next set with Done beside it
+  (`res/layout/aven_next.xml`, the only layout of ours on the lock screen). Android never shows a folded notification's own buttons, so this is the one way. Not seen on a phone yet. The workout's own card can't have it: a custom layout takes away its Live Update.
+- **On GitHub's emulator, 23 Dec 04:07 UTC (`3b8e4eb`, with the new Home, run 51237934694):** start-up 9 of 9, lock screen 17 of 17, the Thursday 26 of 29. The slow swipes pass on Food and Train both. The three misses are one:
+  the test couldn't type its new question to the Coach (a sentence with capitals), so the water after it was never corrected. The question is in small letters now. The Coach's key card is therefore not proven on a screen yet.
+- **Known, left alone: the age beside the workout on OxygenOS.** The locked OnePlus writes "Just now" or "1 minute ago" next to it, although the app asks for no time (`setShowWhen(false)`), and during a rest the time it gives
+  is the rest's end, in the future. So the phone most likely counts from when the card was last posted, as it does for every app. No setting found that turns it off; posting the card again each minute would only hide it, at the cost of battery.
 - Confirmed on the OnePlus (`103b06a`): the empty tick circle is fixed, 3 of 3. On `3d8f892`, steps 5, 7, 10, 15, 16, 17, 18 (notifications off) and 11 passed. Open: 2, 3, 4, 8, 9, 12, 13, 19, 20 and the ringer half of 18; they need Omar.
 - After midnight Home says the new day while Train and Food keep the old one. **The rule:** before the person's day-start hour every screen stays on the day that isn't over yet
   (`docs/engine/LOGGING.md`). Home is being rebuilt, so its thread makes that change.

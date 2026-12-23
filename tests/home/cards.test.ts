@@ -5,7 +5,7 @@ import { homeDay } from '../../src/home/home';
 import type { Lang } from '../../src/home/today';
 import { DAYS, TZ } from './log';
 
-const read = (name: string, lang: Lang = 'en') => homeDay(DAYS[name].records, { ...DAYS[name], tz: TZ, lang });
+const read = (name: string, lang: Lang = 'en', hours = 0) => homeDay(DAYS[name].records, { ...DAYS[name], now: DAYS[name].now + hours * 3600e3, tz: TZ, lang });
 const rows = (name: string) => read(name).week.rows.map((r) => `${r.day} ${r.name} ${r.state}`);
 
 describe('your week', () => {
@@ -19,6 +19,10 @@ describe('your week', () => {
     expect(rows('rest day, no last night')[1]).toBe('Today Rest day now');
     expect(rows('sick').at(-1)).toBe('Today A break now');
     expect(rows('two a day').slice(1, 3)).toEqual(['Today Pull now', '18:30 Wrestling next']);
+  });
+  it('never announces what already began', () => {
+    expect(['at practice', 'after practice', 'sick'].map((n) => read(n).week.say[0])).toEqual(['Wrestling since 18:30. Pull tomorrow.', 'Wrestling was at 18:30. Pull tomorrow.', 'Your plan waits until you’re back.']);
+    expect([0, 2].map((h) => read('missed Pull and dinner', 'en', h).week.say[0])).toEqual(['Pull today. Push on Saturday.', 'Pull is still open. Push on Saturday.']);
   });
   it('without a plan is what was done, and says what to do when there is nothing', () => {
     expect(rows('no plan')).toHaveLength(5);
