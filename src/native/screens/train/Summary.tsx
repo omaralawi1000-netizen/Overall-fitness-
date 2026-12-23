@@ -13,6 +13,7 @@ import { haptic } from '../../ui/haptics';
 import { TYPE } from '../../ui/theme';
 import { F, M, NUM, pop, R, useC, useStyles, type Pal } from './look';
 import { clock, nSets, t, tonnage, w, type Lang } from './words';
+import { Scrolls } from '../../ui/scroll';
 
 /** A number that counts up with an ease-out, after `delay`. It steps about 16 times a second, not every frame, so the
  *  JavaScript side stays free for the springs running at the same moment (the counting reads the same either way). */
@@ -73,7 +74,7 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
 
   return (
     <View style={[s.room, { paddingTop: insets.top + 24 }]}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 120 }}>
+      <Scrolls>{(moves) => <ScrollView {...moves} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 120 }}>
         <Animated.Text entering={FadeIn.duration(300)} style={s.kicker}>{name}</Animated.Text>
         <Animated.Text entering={FadeInDown.springify().stiffness(M.calm.stiffness).damping(M.calm.damping).delay(80)} style={s.headline}>{headline}</Animated.Text>
         {!!recordLine && <Animated.Text entering={FadeIn.delay(160).duration(260)} style={s.subline}>{recordLine}</Animated.Text>}
@@ -115,9 +116,9 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
             </Text>
           </Animated.View>
         ))}
-      </ScrollView>
+      </ScrollView>}</Scrolls>
       <View style={[s.foot, { paddingBottom: insets.bottom + 16 }]}>
-        <Press label={t(lang, 'close')} onPress={onClose} style={s.close}><Text style={s.closeText}>{t(lang, 'close')}</Text></Press>
+        <Press on="fixed" label={t(lang, 'close')} onPress={onClose} style={s.close}><Text style={s.closeText}>{t(lang, 'close')}</Text></Press>
       </View>
     </View>
   );

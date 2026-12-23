@@ -45,6 +45,7 @@ import { Picker, muscleName } from './Picker';
 import { OVER_MS, RestBar } from './RestBar';
 import { Summary } from './Summary';
 import { nextLine, clock, t, w, type Lang } from './words';
+import { Scrolls } from '../../ui/scroll';
 
 const MINI = 64;
 
@@ -363,7 +364,7 @@ export function WorkoutLayer() {
                 <Animated.View style={[StyleSheet.absoluteFill, s.topGlass, topGlass]} pointerEvents="none" />
                 {/* small: this strip is the bar above the tab bar */}
                 <Animated.View style={[s.mini, miniOnly]} pointerEvents={expanded ? 'none' : 'auto'}>
-                  <Press label={t(lang, 'open')} onPress={() => to('full')} style={s.miniTap}>
+                  <Press on="fixed" label={t(lang, 'open')} onPress={() => to('full')} style={s.miniTap}>
                     <View style={s.miniDot} />
                     <View style={{ flex: 1 }}>
                       <Text style={[s.miniName, { color: bar.ink.ink }]} numberOfLines={1}>{session.name}</Text>
@@ -375,17 +376,17 @@ export function WorkoutLayer() {
                 <Animated.View style={fullOnly} pointerEvents={expanded ? 'auto' : 'none'}>
                   <View style={s.grab} />
                   <View style={s.headRow}>
-                    <Press label={t(lang, 'minimise')} onPress={() => to('small')} style={s.iconBtn}><Icon name="back" color={C.ink} size={24} turn={270} /></Press>
-                    <Press label={session.name} onPress={() => setNaming(session.name)} style={{ flex: 1 }}>
+                    <Press on="fixed" label={t(lang, 'minimise')} onPress={() => to('small')} style={s.iconBtn}><Icon name="back" color={C.ink} size={24} turn={270} /></Press>
+                    <Press on="fixed" label={session.name} onPress={() => setNaming(session.name)} style={{ flex: 1 }}>
                       <Text style={s.title} numberOfLines={1}>{session.name}</Text>
                       <Text style={[s.meta, NUM]} numberOfLines={1}>
                         <Clock session={session} style={s.meta} />{' · '}{view.tl.done}/{view.tl.total} {t(lang, 'sets').toLowerCase()}
                       </Text>
                     </Press>
                     {session.state === 'active' && (
-                      <Press label={t(lang, 'pause')} onPress={() => act(pauseWorkout(atTap(), session.id))} style={s.iconBtn}><View style={s.pause}><View style={s.pauseBar} /><View style={s.pauseBar} /></View></Press>
+                      <Press on="fixed" label={t(lang, 'pause')} onPress={() => act(pauseWorkout(atTap(), session.id))} style={s.iconBtn}><View style={s.pause}><View style={s.pauseBar} /><View style={s.pauseBar} /></View></Press>
                     )}
-                    <HoldButton text={t(lang, 'finish')} label={t(lang, 'holdFinish')} tone="quiet" onDone={finish} />
+                    <HoldButton text={t(lang, 'finish')} label={t(lang, 'holdFinish')} tone="quiet" onDone={finish} onTap={() => toast(t(lang, 'finishHint'))} />
                   </View>
                   <Animated.View style={[s.track, topGlass]}><Animated.View style={[s.trackFill, { transform: [{ scaleX: view.tl.total ? view.tl.done / view.tl.total : 0 }] }]} /></Animated.View>
                 </Animated.View>
@@ -404,7 +405,7 @@ export function WorkoutLayer() {
                 </Animated.View>
               ) : (
                 <Animated.View key="list" entering={FadeIn.duration(280)} exiting={FadeOut.duration(200)} style={{ flex: 1 }}>
-                  <ScrollView ref={scroll} contentContainerStyle={[s.list, { paddingBottom: insets.bottom + 140 }]} keyboardShouldPersistTaps="handled">
+                  <Scrolls>{(moves) => <ScrollView {...moves} ref={scroll} contentContainerStyle={[s.list, { paddingBottom: insets.bottom + 140 }]} keyboardShouldPersistTaps="handled">
                     {view.cards.length === 0 && (
                       <Text style={s.empty}>{t(lang, 'emptyWorkout')}</Text>
                     )}
@@ -421,8 +422,8 @@ export function WorkoutLayer() {
                       <Text style={s.addExText}>+ {t(lang, 'addExercise')}</Text>
                     </Press>
                     <HoldButton text={t(lang, 'discard')} label={t(lang, 'discard')} tone="stop" ms={900} style={s.discard}
-                      onDone={discard} />
-                  </ScrollView>
+                      onDone={discard} onTap={() => toast(t(lang, 'discardHint'))} />
+                  </ScrollView>}</Scrolls>
                   {(view.tl.total > 0 || !!session.rest || session.state === 'paused') && <View style={[s.barWrap, { bottom: insets.bottom + 12 }]}>
                     <RestBar
                       session={session} next={view.nextText} nextShort={view.nextShort} nextSub={view.nextSub} lang={lang}
@@ -462,9 +463,9 @@ export function WorkoutLayer() {
               {exCard && (
                 <View style={s.restRow}>
                   <Text style={s.restLabel}>{t(lang, 'restTime')}</Text>
-                  <Press label="−15" onPress={() => act(restTime(atTap(), exCard.slot.id, -15))} style={s.restBtn}><Text style={s.restBtnText}>−</Text></Press>
+                  <Press on="fixed" label="−15" onPress={() => act(restTime(atTap(), exCard.slot.id, -15))} style={s.restBtn}><Text style={s.restBtnText}>−</Text></Press>
                   <Text style={[s.restVal, NUM]}>{clock((exCard.slot.restSec ?? d.restDefaultSec) * 1000)}</Text>
-                  <Press label="+15" onPress={() => act(restTime(atTap(), exCard.slot.id, 15))} style={s.restBtn}><Text style={s.restBtnText}>+</Text></Press>
+                  <Press on="fixed" label="+15" onPress={() => act(restTime(atTap(), exCard.slot.id, 15))} style={s.restBtn}><Text style={s.restBtnText}>+</Text></Press>
                 </View>
               )}
             </Menu>

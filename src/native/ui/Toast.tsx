@@ -49,7 +49,7 @@ function Note({ id, text, undo, action, stays, lift }: { id: number; text: strin
         <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: SIZE.touch, paddingLeft: 20, paddingRight: undo ? 6 : 20, borderRadius: SIZE.touch / 2, backgroundColor: look.bar.fill, boxShadow: `${look.bar.shadow}, ${look.bar.edge}` }, style]}>
           <Text numberOfLines={2} style={[TYPE.label, { color: look.ink.ink, flexShrink: 1, paddingVertical: 12 }]}>{text}</Text>
           {undo && (
-            <Press label={action} onPress={() => { undo(); leave(); }} style={{ height: 38, paddingHorizontal: 16, borderRadius: 19, backgroundColor: look.ink.button, alignItems: 'center', justifyContent: 'center' }}>
+            <Press on="fixed" label={action} onPress={() => { undo(); leave(); }} style={{ height: 38, paddingHorizontal: 16, borderRadius: 19, backgroundColor: look.ink.button, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={[TYPE.label, { color: look.ink.buttonInk }]}>{action}</Text>
             </Press>
           )}

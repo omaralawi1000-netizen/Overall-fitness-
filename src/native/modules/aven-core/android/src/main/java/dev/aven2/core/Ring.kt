@@ -44,6 +44,10 @@ object Ring {
       if (sound != null) tone(context.applicationContext, sound)
       return
     }
+    if (allowed) {
+      up = true
+      manager(context).notify(Surfaces.WORKOUT, Surfaces.build(context, state)) // steps behind first, or Android folds the two together
+    }
     manager(context).notify(Surfaces.ALERT, Surfaces.alert(context, state))
     val silent = context.getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_SILENT
     // the two cases where Android leaves out a notification's buzz
@@ -52,7 +56,21 @@ object Ring {
   }
 
   /** The alert goes when the workout moves on, and when he is back in Aven. */
-  fun clear(context: Context) = manager(context).cancel(Surfaces.ALERT)
+  fun clear(context: Context) {
+    up = false
+    manager(context).cancel(Surfaces.ALERT)
+  }
+
+  @Volatile private var up: Boolean? = null
+
+  /** The alert is showing. Kept here because Android's own list runs a moment behind; asked of Android after a restart. */
+  fun up(context: Context): Boolean = up ?: manager(context).activeNotifications.any { it.id == Surfaces.ALERT }.also { up = it }
+
+  /** He swiped the alert away, or it had been there its three minutes: the workout's own notification takes over again. */
+  fun gone(context: Context) {
+    up = false
+    WorkoutService.sync(context)
+  }
 
   /** Aven is what he is looking at (a look at the lock screen is not that). */
   fun inFront(context: Context): Boolean {

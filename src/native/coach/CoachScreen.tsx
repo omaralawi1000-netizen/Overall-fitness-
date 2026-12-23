@@ -36,6 +36,7 @@ import { kept, saveKey } from './kept';
 import { ChartCard } from './ChartCard';
 import { MemorySheet } from './MemorySheet';
 import { Dots, Icon, Rise } from './parts';
+import { Scrolls } from '../ui/scroll';
 
 const SKIPPED_DATA = 'a2:coach.aven';
 /** a deeper green than the home's "next" so the white tick reads on it; a warm amber for a failed answer */
@@ -256,14 +257,14 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
       glass={
         <>
           <Glass blur={30} radius={0} tint={ink.tint} style={[st.head, { height: headH, paddingTop: insets.top + 8, borderBottomColor: ink.track }]}>
-            <Press label={t('close')} onPress={closeCoach} style={[st.round, { backgroundColor: ink.track }]}>
+            <Press on="fixed" label={t('close')} onPress={closeCoach} style={[st.round, { backgroundColor: ink.track }]}>
               <Icon name="close" color={ink.ink} />
             </Press>
             <View style={{ flex: 1 }}>
               <Text style={[st.title, { color: ink.ink }]}>{t('title')}</Text>
               <Text numberOfLines={1} style={[st.meta, { color: ink.soft }]}>{s.demo ? t('demo') : counts}</Text>
             </View>
-            <Press label={t('settings')} onPress={() => setSettings(true)} style={[st.round, { backgroundColor: ink.track }]}>
+            <Press on="fixed" label={t('settings')} onPress={() => setSettings(true)} style={[st.round, { backgroundColor: ink.track }]}>
               <Icon name="dots" color={ink.ink} />
             </Press>
           </Glass>
@@ -275,7 +276,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
                   value={draft} onChangeText={setDraft} multiline placeholder={t('ph')} placeholderTextColor={ink.soft}
                   style={[st.input, { color: ink.ink }]} accessibilityLabel={t('ph')}
                 />
-                <Press label={t('send')} onPress={send} style={[st.sendB, { backgroundColor: ink.button, opacity: draft.trim() && !wait ? 1 : 0.35 }]}>
+                <Press on="fixed" label={t('send')} onPress={send} style={[st.sendB, { backgroundColor: ink.button, opacity: draft.trim() && !wait ? 1 : 0.35 }]}>
                   <Icon name="send" color={ink.buttonInk} size={20} />
                 </Press>
               </Pane>
@@ -294,7 +295,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
         </>
       }
     >
-      <KeyboardChatScrollView
+      <Scrolls>{(moves) => <KeyboardChatScrollView {...moves}
         ref={list}
         offset={insets.bottom}
         keyboardLiftBehavior="always"
@@ -334,7 +335,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
             <Pill solid label={t('retry')} ink={ink} onPress={() => void talkTo(err.again, true)} />
           </Rise>
         )}
-      </KeyboardChatScrollView>
+      </KeyboardChatScrollView>}</Scrolls>
     </Backdrop>
   );
 }

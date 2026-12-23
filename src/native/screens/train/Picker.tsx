@@ -10,6 +10,7 @@ import { Press } from '../../ui/Press';
 import { F, R, useC, useStyles, type Pal } from './look';
 import { TrainSheet } from './TrainSheet';
 import { t, type Lang } from './words';
+import { Scrolls } from '../../ui/scroll';
 
 const MUSCLES: Record<string, [string, string]> = {
   chest: ['Chest', 'Bryst'], back: ['Back', 'Ryg'], shoulders: ['Shoulders', 'Skuldre'], biceps: ['Biceps', 'Biceps'], triceps: ['Triceps', 'Triceps'],
@@ -45,18 +46,18 @@ export function Picker({ mode, current, records, lang, onPick, onClose }: {
     <View style={s.head}>
       <Text style={s.title}>{mode === 'swap' ? t(lang, 'swap') : t(lang, 'addExercise')}</Text>
       <TextInput value={q} onChangeText={setQ} placeholder={t(lang, 'search')} placeholderTextColor={C.faint} style={s.search} autoCorrect={false} returnKeyType="search" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled">
+      <Scrolls>{(moves) => <ScrollView {...moves} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled">
         {Object.keys(MUSCLES).map((m) => (
-          <Press key={m} label={muscleName(m, lang)} onPress={() => setMuscle(muscle === m ? null : m)} style={[s.chip, muscle === m && s.chipOn]}>
+          <Press on="row" key={m} label={muscleName(m, lang)} onPress={() => setMuscle(muscle === m ? null : m)} style={[s.chip, muscle === m && s.chipOn]}>
             <Text style={[s.chipText, muscle === m && { color: C.goInk }]}>{muscleName(m, lang)}</Text>
           </Press>
         ))}
-      </ScrollView>
+      </ScrollView>}</Scrolls>
     </View>
   );
   return (
     <TrainSheet visible={!!mode} onClose={onClose} dragAll={false} header={header} maxShare={0.92}>
-      <FlatList
+      <Scrolls>{(moves) => <FlatList {...moves}
         data={list}
         keyExtractor={(x) => x.id}
         keyboardShouldPersistTaps="handled"
@@ -73,7 +74,7 @@ export function Picker({ mode, current, records, lang, onPick, onClose }: {
             </Press>
           </>
         )}
-      />
+      />}</Scrolls>
     </TrainSheet>
   );
 }

@@ -1,5 +1,18 @@
 # Progress
 
+## Session: what the OnePlus showed on the lock-screen steps (23 Dec 2026; branch `claude/project-thread-jh9bwa`)
+- **A scroll pressed the button it began on** (8 of 8 slow swipes on Train; it marked a day complete on Food and once started a workout).
+  gesture-handler 3 no longer ends a tap when the page under it starts to scroll, and `Press` had no limit of its own. Now a tap on a page ends at 8 dp, exactly where
+  Android starts the scroll; on fixed bars (`on="fixed"`) a hurried tap may still slip 40 dp. A finger that lands on a gliding page only stops it (`ui/scroll.tsx`; a repo test holds every list to it).
+  The Thursday test now swipes slowly from "That's everything I ate" and from Start, three speeds each.
+- "Rest over" and the workout are no longer folded into one group: while the alert is up the workout steps behind it, on a quiet channel, and says "3 of 9 sets"; the next set and Done are on the alert.
+  Swiped away or after three minutes, the workout's own Done is back. Checked on a pretend Android (35 cases), not on a phone.
+- The notifications carry the Train tab's barbell instead of Android's placeholder. The app's own icon still waits for Omar (`docs/INVENTORY.md` item 22).
+- A tap on Finish says to hold it. The bar's clock and "Go" open the next set. "Rest alerts are off" fits on its note.
+- Confirmed on the OnePlus (`103b06a`): the empty tick circle is fixed, 3 of 3. On `3d8f892`, steps 5, 7, 10, 15, 16, 17, 18 (notifications off) and 11 passed. Open: 2, 3, 4, 8, 9, 12, 13, 19, 20 and the ringer half of 18; they need Omar.
+- After midnight Home says the new day while Train and Food keep the old one. **The rule:** before the person's day-start hour every screen stays on the day that isn't over yet
+  (`docs/engine/LOGGING.md`). Home is being rebuilt, so its thread makes that change.
+
 ## Session: the Coach looks back in his own log (22 Dec 2026; branch `claude/project-thread-9wu1ax`, on `claude/project-thread-jh9bwa`)
 - "What did I eat last Tuesday?", "how heavy was my bench in October?", "what did you say about creatine?" now have an answer, or an honest "that isn't logged", in Danish and English. The Coach judges when to look; no topic list. Its look is untouched.
 - Found on the way: Claude refused every message that carried a tool (web search too) once the Coach had 13 actions, because the reply format was too big. The actions share 9 shapes now. PRs #199 and #200 have the fault until this is in; the live page never had it.

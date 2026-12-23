@@ -14,6 +14,7 @@ import { springs } from '../../../motion/tokens';
 import { Press } from '../../ui/Press';
 import { Button, Chip, SwipeRow } from './parts';
 import { F, type FoodLook } from './look';
+import { Scrolls } from '../../ui/scroll';
 
 const num = (s: string) => { const v = Number(s.replace(',', '.').trim()); return s.trim() && Number.isFinite(v) ? v : undefined; };
 const txt = (v: number | undefined) => (v === undefined ? '' : String(v));
@@ -61,7 +62,7 @@ export function OwnFood({ look, initial, name: firstName, barcode: firstCode, on
   };
 
   return (
-    <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <Scrolls>{(moves) => <KeyboardAwareScrollView {...moves} bottomOffset={24} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <Field label="Name" value={name} onChange={setName} look={look} autoFocus={!name} placeholder="Protein bar" />
       <Field label="Brand (optional)" value={brand} onChange={setBrand} look={look} />
       <View style={styles.chips}>
@@ -83,7 +84,7 @@ export function OwnFood({ look, initial, name: firstName, barcode: firstCode, on
       <Field label="Barcode (optional)" value={code} onChange={setCode} look={look} numeric />
       {error ? <Animated.Text entering={FadeIn.duration(160)} style={[styles.error, { color: look.danger }]}>{error}</Animated.Text> : null}
       <Button ink={ink} label={initial ? 'Save changes' : 'Save food'} onPress={save} style={{ marginTop: 18 }} />
-    </KeyboardAwareScrollView>
+    </KeyboardAwareScrollView>}</Scrolls>
   );
 }
 
@@ -98,7 +99,7 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
   const [error, setError] = useState('');
   const total = draft.items.reduce((s, it) => s + (preview(it.food, it.qty)?.nutrients.kcal ?? 0), 0);
   return (
-    <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <Scrolls>{(moves) => <KeyboardAwareScrollView {...moves} bottomOffset={24} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <Field label="Name" value={draft.name} onChange={(s) => setDraft((d) => ({ ...d, name: s }))} look={look} placeholder="Chili con carne" />
       <Text style={[styles.section, { color: ink.soft }]}>Ingredients{draft.items.length ? ` · ${Math.round(total)} kcal in all` : ''}</Text>
       {draft.items.map((it, i) => {
@@ -124,7 +125,7 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
       <Field label="Cooked weight in grams (optional, makes it exact)" value={draft.cooked} onChange={(s) => setDraft((d) => ({ ...d, cooked: s }))} look={look} numeric />
       {error ? <Text style={[styles.error, { color: look.danger }]}>{error}</Text> : null}
       <Button ink={ink} label="Save recipe" onPress={() => { const e = onSave(); if (e) setError(e.charAt(0).toUpperCase() + e.slice(1) + '.'); }} style={{ marginTop: 18 }} />
-    </KeyboardAwareScrollView>
+    </KeyboardAwareScrollView>}</Scrolls>
   );
 }
 export const cookedGrams = (d: RecipeDraft) => num(d.cooked);

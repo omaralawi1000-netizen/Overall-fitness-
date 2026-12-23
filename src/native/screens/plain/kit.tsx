@@ -19,6 +19,7 @@ import { Press } from '../../ui/Press';
 import { Card } from '../../ui/Screen';
 import { SIZE, TYPE, useLook } from '../../ui/theme';
 import { dayText, L, lang, whyText } from './say';
+import { Scrolls } from '../../ui/scroll';
 
 // ── saving ───────────────────────────────────────────────
 
@@ -158,7 +159,7 @@ function Form({ title, note, fields, button, save: onSave, more, close }: Parame
   return (
     <View style={{ flex: 1 }}>
       <SheetHeader title={title} onClose={close} />
-      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
+      <Scrolls>{(moves) => <KeyboardAwareScrollView {...moves} bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
         {note ? <Note>{note}</Note> : null}
         {fields.map((f) => (
           <View key={f.key} style={{ gap: 6 }}>
@@ -178,7 +179,7 @@ function Form({ title, note, fields, button, save: onSave, more, close }: Parame
             <Text style={[TYPE.title, { color: m.danger ? '#C2372E' : ink.ink }]}>{m.label}</Text>
           </Press>
         ))}
-      </KeyboardAwareScrollView>
+      </KeyboardAwareScrollView>}</Scrolls>
     </View>
   );
 }
@@ -188,10 +189,10 @@ export function openMenu(o: { title: string; note?: string; items: (Omit<RowItem
   openSheet((close) => (
     <View style={{ flexShrink: 1 }}>
       <SheetHeader title={o.title} onClose={close} />
-      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 10 }}>
+      <Scrolls>{(moves) => <ScrollView {...moves} style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 10 }}>
         {o.note ? <Note>{o.note}</Note> : null}
         <Rows items={o.items.map(({ stays, onPress, ...r }) => ({ ...r, key: r.label, ...(onPress ? { onPress: () => { if (done) return; if (!stays) { done = true; close(); } onPress(); } } : {}) }))} />
-      </ScrollView>
+      </ScrollView>}</Scrolls>
     </View>
   ));
 }

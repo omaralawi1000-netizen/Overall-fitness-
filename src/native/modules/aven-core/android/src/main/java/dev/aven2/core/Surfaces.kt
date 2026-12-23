@@ -24,6 +24,10 @@ object Surfaces {
   const val ALERT = 2
   /** Android keeps a channel as first made, so a change to it needs a new id (the first, "aven.workout", was a quiet one). */
   const val CH_WORKOUT = "aven.workout.2"
+  /** Where the workout waits while the rest-over alert is up. Android folds two alerting notifications of one app into a
+   *  group, so Done was two unfolds away on the OnePlus (23 Dec); a quiet one stays out of that group, and off the lock
+   *  screen, where the alert already says it all. */
+  const val CH_BEHIND = "aven.workout.behind"
   /** On the alarm volume, which is heard with the phone on vibrate too. Android keeps a channel's sound and buzz as first made; new ones need a new id. */
   const val CH_ALERT = "aven.rest-over.alarm"
 
@@ -44,6 +48,10 @@ object Surfaces {
       // unless its owner has turned "show silent notifications" on, and the workout must be there.
       NotificationChannel(CH_WORKOUT, "Workout", NotificationManager.IMPORTANCE_DEFAULT).apply {
         setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC; setSound(null, null); enableVibration(false)
+      })
+    if (nm.getNotificationChannel(CH_BEHIND) == null) nm.createNotificationChannel(
+      NotificationChannel(CH_BEHIND, "Workout, while Rest over is showing", NotificationManager.IMPORTANCE_LOW).apply {
+        setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
       })
     nm.deleteNotificationChannel("aven.workout")
     if (nm.getNotificationChannel(CH_ALERT) == null) nm.createNotificationChannel(NotificationChannel(CH_ALERT, "Rest over", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -91,7 +99,7 @@ object Surfaces {
   }
 
   private fun base(context: Context, channel: String) = Notification.Builder(context, channel)
-    .setSmallIcon(context.applicationInfo.icon)
+    .setSmallIcon(R.drawable.aven_note)
     .setVisibility(Notification.VISIBILITY_PUBLIC)
     .setContentIntent(openApp(context))
 
@@ -101,8 +109,11 @@ object Surfaces {
     val lang = Words.lang(state)
     val next = Rules.nextSet(Rules.setsOf(state))
     val rest = state.optJSONObject("rest")
-    val b = base(context, CH_WORKOUT).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_WORKOUT).setShowWhen(false)
+    // the alert has the next set and its Done: this one steps behind it and says how far the workout is
+    val behind = Ring.up(context)
+    val b = base(context, if (behind) CH_BEHIND else CH_WORKOUT).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_WORKOUT).setShowWhen(false)
     if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+    if (behind) return b.setContentTitle(state.getString("title")).setContentText(Words.progress(state)).build()
     if (next == null) b.setContentTitle(Words.of(lang, "allDone")).setContentText(state.getString("title"))
     else b.setContentTitle(next.getString("exercise")).setContentText(Words.set(state, next))
     if (state.opt("paused") == true) {
@@ -127,6 +138,7 @@ object Surfaces {
       .setContentText(Words.next(state))
       .setCategory(Notification.CATEGORY_ALARM)
       .setAutoCancel(true)
+      .setDeleteIntent(PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(CoreReceiver.ALERT_GONE), PendingIntent.FLAG_IMMUTABLE))
       .setWhen(Rules.num(rest.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(true)
       .setTimeoutAfter((Rules.num(rest.get("endsAtMono"))!!.toLong() + Core.OVER_MS - Core.mono()).coerceAtLeast(1))
     Rules.nextSet(Rules.setsOf(state))?.let { b.addAction(done(context, state, it)) }

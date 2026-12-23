@@ -22,7 +22,7 @@ if (r.ok) engine.run(r.action); else show(r.why); // r.field says which box
 1. **Not said = not known.** The field is left out: never 0, never "skipped". "I wrestled" is a whole entry. So is "I
    trained on Tuesday", an exercise without sets, or 8 reps without a weight. `trainedSec(session)` and
    `activity.durationSec` are undefined when the length isn't known: say "length not logged", never "0 min".
-2. **The day** is the person's, with their day start: at 04:00, Tuesday 01:30 is Monday's.
+2. **The day** is the person's, with their day start: at 04:00, Tuesday 01:30 is Monday's. Every screen's "today", its date and its plan follow the same day, the home too (23 Dec: at 01:19 it said the new day while Train and Food kept the old one).
    - Nothing said: now. With a length and no time, the day it began (90 minutes logged at 00:20 is the evening before).
    - A time without a day: the last time the clock said it.
    - A past day without a time: only the day is known. `at` is that day's noon so it sorts, and is **never shown as a

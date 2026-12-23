@@ -215,11 +215,11 @@ export function FoodScreen() {
 
       {/* by the thumb, just above the tab bar: add food, or scan */}
       <View style={[styles.dock, { bottom: dockBottom, backgroundColor: look.bar.fill, boxShadow: `${look.bar.shadow}, ${look.bar.edge}` }]}>
-        <Press label="Add food" onPress={() => add()} style={styles.dockMain}>
+        <Press on="fixed" label="Add food" onPress={() => add()} style={styles.dockMain}>
           <Text style={[styles.dockText, { color: ink.ink }]}>+  Add food</Text>
         </Press>
         <View style={[styles.dockRule, { backgroundColor: ink.track }]} />
-        <Press label="Scan a barcode" onPress={() => add(undefined, { kind: 'scan' })} style={styles.dockScan}>
+        <Press on="fixed" label="Scan a barcode" onPress={() => add(undefined, { kind: 'scan' })} style={styles.dockScan}>
           <Text style={[styles.dockText, { color: ink.ink }]}>Scan</Text>
         </Press>
       </View>
