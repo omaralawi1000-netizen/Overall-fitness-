@@ -123,7 +123,7 @@ const DAY = (what: string) => ({ type: 'string', description: `${what}, YYYY-MM-
  * and Flash ran out of tokens on most food turns. Claude compiles the schema into a grammar and pays for every optional
  * field (19 timed out every call), so this one has a single optional field and one union.
  * The number of variants counts too: with a tool beside it (search, look_back) Claude refused 12 and 13 variants outright
- * ("compiled grammar is too large", 22 Dec) and took 10. So actions that need the same fields share a variant, and
+ * ("compiled grammar is too large", 22 Dec) and took 10 small ones; on 23 Dec it refused 10 with 35 fields between them. So actions that need the same fields share a variant, and
  * `ownFields` gives each its own field names back. A new action joins a variant, or gets one real call with both tools first.
  */
 export const REPLY_SCHEMA = {
@@ -135,16 +135,15 @@ export const REPLY_SCHEMA = {
       maxItems: 12,
       items: {
         anyOf: [
-          action('set_target', { key: { type: 'string', enum: ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'waterMl'] }, value: { type: 'number', description: 'the new target' } }, ['key', 'value']),
           action('remember', { text: { type: 'string', description: 'the note in their words, under 200 characters' }, topic: { type: 'string', enum: ['about', 'goal', 'promise', 'preference', 'health', 'life'] }, from: { type: 'string', description: 'first applicable local date YYYY-MM-DD for a dated event or trip, empty for an existing fact. For a single-day event use the event day for from and until. Never infer an event date from a goal deadline.' }, replacesId: { type: 'string', description: 'existing memory id for a correction, empty string for a new note' }, until: DAY('for a one-off only: last day this version holds') }, ['text', 'topic', 'from', 'replacesId']),
-          action(['forget', 'close_check_in', 'delete_entry', 'start_workout', 'undo_last'], { id: { type: 'string', description: 'forget: the memory id from FACTS. close_check_in: the matching requested check-in id from FACTS. delete_entry: the id of a food, water, weigh-in or practice in FACTS. start_workout: the routine name from PLAN. undo_last: empty, it takes back the last change' } }, ['id']),
+          action(['set_target', 'fix_food', 'fix_log', 'delete_entry', 'forget', 'close_check_in', 'start_workout', 'shorten_workout', 'undo_last'], {
+            id: { type: 'string', description: 'set_target: kcal, protein, carbs, fat, fibre or waterMl. fix_food: the id of the food entry in FACTS. fix_log: the id of the water, weigh-in or practice in FACTS. delete_entry: the id of any of those. forget: the memory id. close_check_in: the matching requested check-in id. start_workout: the routine name from PLAN. shorten_workout: the OPEN WORKOUT session id. undo_last: empty, it takes back the last change' },
+            amount: { type: 'number', description: 'set_target: the new target. fix_food: the corrected amount, same unit. fix_log: the corrected ml, kg or minutes. shorten_workout: the whole minutes the athlete has left. Otherwise 0' } }, ['id', 'amount']),
+          action(['move_session', 'skip_sessions'], { from: DAY('move_session: the planned day. skip_sessions: the first day'), to: DAY('move_session: the new day. skip_sessions: the last day'), routine: { type: 'string', description: 'skip_sessions: the routine name in PLAN to skip, or "all" to skip everything planned. move_session: empty' } }, ['from', 'to', 'routine']),
           action('check_in', { after: { type: 'string', enum: ['workout', 'wrestling'] }, question: { type: 'string', description: 'the single question they asked for, in their language' }, eventDay: { type: 'string', description: 'YYYY-MM-DD if they specified a day, otherwise empty' }, memoryId: { type: 'string', description: 'id of the current memory this depends on, otherwise empty' } }, ['after', 'question', 'eventDay', 'memoryId']),
           action(['log_water', 'log_weight', 'log_activity', 'log_sleep', 'log_measure'], { what: { type: 'string', description: 'log_activity: the sport. log_measure: waist, chest, hips, arm, thigh or neck. Otherwise empty' }, amount: { type: 'number', description: 'log_water: ml. log_weight: kg. log_activity: minutes, 0 when not said. log_sleep: minutes slept. log_measure: cm' }, day: DAY('the day it happened (for sleep the day they woke up)') }, ['what', 'amount', 'day']),
           action('log_sets', { exercise: { type: 'string', description: 'the exercise in plain gym words, empty for the one they are on in the open workout' }, sets: { type: 'number', description: 'how many sets with these numbers' }, reps: { type: 'number' }, kg: { type: 'number', description: '0 for bodyweight' }, day: DAY('the day it was done') }, ['exercise', 'sets', 'reps', 'kg', 'day']),
-          action('move_session', { from: DAY('the planned day'), to: DAY('the new day') }, ['from', 'to']),
-          action('skip_sessions', { from: DAY('the first day'), to: DAY('the last day'), routine: { type: 'string', description: 'the routine name in PLAN to skip, or "all" to skip everything planned' } }, ['from', 'to', 'routine']),
           action('log_food', { food: { type: 'string', description: 'the food, by its name in USUAL FOODS when it is one of those, else in their words' }, amount: { type: 'number', description: 'how much, in unit' }, unit: { type: 'string', enum: ['g', 'ml', 'piece', 'portion'] }, kcal: { type: 'number', description: 'your estimate for that amount' }, protein: { type: 'number', description: 'your estimate for that amount, g' }, day: DAY('the day it was eaten'), meal: { type: 'string', enum: ['clock', 'breakfast', 'lunch', 'dinner', 'snack'], description: 'the meal they said or clearly meant, otherwise clock' }, replacesId: { type: 'string', description: "the id of the entry in FACTS when this food takes the place of a wrong one, otherwise empty" } }, ['food', 'amount', 'unit', 'kcal', 'protein', 'day', 'meal', 'replacesId']),
-          action(['fix_food', 'fix_log', 'shorten_workout'], { id: { type: 'string', description: "fix_food: the id of the food entry in FACTS. fix_log: the id of the water, weigh-in or practice in FACTS. shorten_workout: the OPEN WORKOUT session id" }, amount: { type: 'number', description: 'fix_food: the corrected amount, same unit. fix_log: the corrected ml, kg or minutes. shorten_workout: the whole minutes the athlete has left' } }, ['id', 'amount']),
         ],
       },
     },
@@ -230,7 +229,7 @@ export interface ModelReply {
 
 /** what the shared `id` and `amount` of the reply schema are called on each action (actions.ts) */
 const OWN_FIELDS: Record<string, { id?: string; amount?: string }> = {
-  forget: { id: 'memoryId' }, close_check_in: { id: 'itemId' }, fix_food: { id: 'foodId' }, fix_log: { id: 'entryId' },
+  set_target: { id: 'key', amount: 'value' }, forget: { id: 'memoryId' }, close_check_in: { id: 'itemId' }, fix_food: { id: 'foodId' }, fix_log: { id: 'entryId' },
   shorten_workout: { id: 'sessionId', amount: 'minutes' }, log_water: { amount: 'ml' }, log_weight: { amount: 'kg' },
 };
 function ownFields(a: unknown): unknown {
