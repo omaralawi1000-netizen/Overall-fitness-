@@ -157,11 +157,17 @@ With less motion switched on in Android, everything fades in 0.2 s instead.
   - What will fade already has its own layer at rest (`will-change: opacity` on the two layers of glass in every bar, on the words in the bars and on the titles). `layers.cjs` lists what the browser has to make at a tap.
   - What a closing box lands on is drawn from the last quarter of the way, at opacity .003 (`.near`), not hidden until the end. Pictures in cards have `decoding="sync"`.
   - The gym is there at .002 from the moment the finger goes down, and shows when its wall stands above the panel. Before that it was only dark bits beside a panel that was still growing. The panel is full width first (spring .24 for x and width).
+  - **Nothing new at the press.** Everything that travels when a box closes gets its copy and its own layer while the box is open, never at the tap that closes it. That was the blink on closing Add food and Breakfast; 12 of 12 films clean on the OnePlus since 1798048798-9d8b. Two traps: a copy takes over `visibility: visible` written on the piece itself and then lies on top unseen, and a CSS transition meant for the bar also runs on the copy (`.old * { transition: none }`). `laybox.cjs` counts the new layers at the closing tap.
   - A card that only fades away keeps its size. A card that changes size is drawn again in every frame: Health to Train went from 326 to 207 ms of drawing in the first 0.4 s (`stall.cjs`, test browser, processor slowed down four times).
-  - **See-through pictures: plain `img`, not the canvas below.** In the evening the barbell stood in a black box on the OnePlus, 10 of 10 visits; as a plain picture 0 of 8. Chrome's exact reason is not known. A plain picture alone in a layer with `will-change: transform` does not get sharper after landing either.
+  - **See-through pictures: plain `img`, not the canvas below.** In the evening the barbell stood in a black box on the OnePlus, 10 of 10 visits; as a plain picture 0 of 8. Chrome's exact reason is not known. A layer that holds nothing but one picture is still drawn anew at every other size, so in the test browser the gym got a touch sharper 5 to 10 frames after landing. One unseen point beside the picture (`.gp::before`) stops that.
 - **The phone's picture memory.** On the OnePlus parts of Train stayed empty in the evening, in 5 of 10 visits. The page kept the day pictures and the evening pictures at once. Hide the light that is not showing (`visibility`, not only opacity) and never draw a canvas larger than its picture. Train in the evening went from 346 to 56 MB of tiles, measured in a test browser with `mem.cjs`. Confirmed on the OnePlus: no empty parts any more. With the see-through pictures as plain ones it is 83 MB; at 74 MB the OnePlus was still clean.
 - **When the screen changes size or light**, Home stays swiped up if it was. Before, it jumped to the top.
-- **Tab change.** Seven travelling boxes at most. What stands on a card rides with that card. A card without a partner comes out of its neighbour, or out of the main bar.
+- **Tab change.** Seven travelling boxes at most. What stands on a card rides with that card. What the new screen brings comes with its words on it:
+  - **Never an empty card.** Old and new overlap: the new words start before the old ones are quite gone. Empty glass for 50 to 100 ms reads as a hole (OnePlus, 23 Dec).
+  - Out of the main bar everything rises whole, at the size it rests in, and goes back down whole with its words.
+  - A full-width sheet becomes the first card, the other cards rise in their own places. Fanned out over each other they crossed each other's words.
+  - A filled button never passes behind a bar either. It shows once the bar it lies in has come clear of the navigation bar, with its word on it (`upClear`).
+  - Each other screen is drawn once, unseen, while the page rests (`ahead`), so the first visit has nothing left to make ready.
 
 ## What would make the app better, in this order
 
@@ -185,7 +191,7 @@ Second round, 23 Dec, in a test browser on a computer:
 - Every opening, closing and tab change filmed frame by frame. Once something has landed nothing changes any more, except when Start closes: about 2,000 points at the edge of the words shift a little in the last frame. In the last frame of a few other closings words move by less than half a point of the screen.
 - Three phone sizes at rest, day and evening.
 
-**On the OnePlus, 23 Dec evening** (Chrome, versions up to 1798046833-3de2): tab changes 57 to 59 frames a second (first round 48 to 57), Health to Train 52 with one stop of 92 ms, evening Home to Train 59, scrolling not sticky, nothing gets sharper after landing, the light glass clean and easy to read. The faults it found are answered in 1798047933-ed06, which has not run there yet.
+**On the OnePlus, 23 Dec evening** (Chrome, versions up to 1798046833-3de2): tab changes 57 to 59 frames a second (first round 48 to 57), Health to Train 52 with one stop of 92 ms, evening Home to Train 59, scrolling not sticky, nothing gets sharper after landing, the light glass clean and easy to read. The faults it found are answered since. 1798048798-9d8b: closing Add food, Breakfast and You clean in 12 of 12 films, 59 to 60 a second, worst frame 34 ms. 1798050807-90ee has the last points (overlap in closings, whole sheets and cards on every tab change) and has not run there yet.
 
 **Not checked:** Omar's own phone, and no other model has looked at it.
 
