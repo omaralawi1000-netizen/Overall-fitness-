@@ -69,6 +69,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026 · Train: the glass is still too blue
+- 05:33, with a picture of the panel at sunset: "Is it supposed to be this blue still? You know, the thing here. And how can you make it look better? The whole thing, it maybe needs a little more blur behind it still."
+- **Reading:** glass with a colour is out, whatever the colour. On this one panel he has now turned down purple, black, brown, gray and blue. What he asks for each time: no colour, live blur, a little more white. The glass may only show what is behind it.
+- Sent 05:55: milky white by day and at sunset, dark and neutral at night, wider blur. **No verdict yet.** Details in `train-screen.md`.
+
 ### 23 Dec 2026 · Train: the switch is "not bad at all", the exercises need real blur and a pull-up
 - **He said** (04:27): "By the way, the animation is not bad at all." And: "there's like no blur again on the exercises, and I would just want to make sure you can still pull up for more information". 04:28: "But make sure it also looks good. It doesn't look ugly ... very very good."
 - **Reading:** a blue picture behind the glass is not blur to him. He sees blur when the real things behind it show through softly and move. Third time on this glass, so live blur is a fixed rule for Train.

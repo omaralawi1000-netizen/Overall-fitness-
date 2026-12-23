@@ -1,6 +1,6 @@
 # The Train screen
 
-Drawn 22 Dec 2026. **Open: the page with the switch, the live blur and the pull-up (newest version sent 23 Dec, 05:23). No answer to that version yet.** His words so far: the gym itself "Yes, it looks nice" (00:52); the wood floor against the dark polished one "I think that looks better" (02:16); the switch "the animation is not bad at all" (04:27). Those are words about looks and movement, not a yes to an app build. No app code before his yes.
+Drawn 22 Dec 2026. **Open: the page with the switch, the live blur and the pull-up (newest version sent 23 Dec, 05:55, glass without colour). No answer to that version yet.** His words so far: the gym itself "Yes, it looks nice" (00:52); the wood floor against the dark polished one "I think that looks better" (02:16); the switch "the animation is not bad at all" (04:27); the panel "Is it supposed to be this blue still?" (05:33). Those are words about looks and movement, not a yes to an app build. No app code before his yes.
 Pictures, source and the newest figures: shared folder `aven2/train-layouts-2026-12-22/polished/` (README there); the three different designs in `different/`, **the gym with the wood floor in `gym/wood-floor/` (newest) and the newest 32 figures in `gym/src/`** (`gym/home-glass/` has the dark polished floor, `gym/clear-glass/` the glass he turned down). The switch: `aven2/train-switch-2026-12-23/`. Also there: `fuller/` (fourth round), `strip/` (third) and `joined/` (second); the three first layouts are one folder up. Shared parts: `aven2/you-normal-2026-12-22/kit/`.
 
 ## Why it changed
@@ -14,6 +14,19 @@ Too minimal and too unique ... put the things in front of you ... A normal perso
   estimated one-rep max, volume, sets per muscle, the whole history.
 - Sources: App Store listings of Hevy, Strong, Fitbod, Boostcamp, MacroFactor Workouts, Ladder, Alpha Progression, Nike Training Club; help.macrofactorapp.com
   (articles 276, 288, 322); hevyapp.com/features/gym-routines; help.fitbod.me (editing workouts); boostcamp.app/compare/workout-tracking.
+
+## The glass has no colour of its own (23 Dec, 05:55): same page, no verdict yet
+His words, 05:33, with a picture of the panel at sunset: "Is it supposed to be this blue still? ... how can you make it look better? The whole thing, it maybe needs a little more blur behind it still."
+Same link, version 1798001706-8149. This replaces the blue in the section below; the pull-up is unchanged.
+- **Day and sunset:** milky white. The wood glows warm through it, dark trees are lifted so nothing turns gray.
+- **Night:** a dark, calm glass lit by the moon, nearly neutral. Boxes and the quiet button are white glass, not blue.
+- **More blur:** 13 instead of 9.5, and the place behind it 26 instead of 20.
+- **When it turns:** the panel stays white while sun lies on the floor and goes dark at 2.5 degrees under the horizon. Home turns earlier because its glass lies over sky and water. The title follows the sky, not the panel.
+- **The bar at the bottom** is the same glass as the panel while Train is open.
+- **Tried and left out:** Home's own navy over wood (it gives exactly the purple he disliked), smoked dark glass at sunset (muddy brown), graphite (reads black), clear white over trees (gray). So "same formula as Home" does not work over wood. "Same family" does: no colour, real blur, soft light.
+- **Also fixed:** two small colour jumps on the way back to Home (the round button, Start push). Train opens also when its pictures do not arrive (tried with one and with all of them missing). The page no longer prepares the next place, which is the likely cause of a standstill of 6 to 19 s seen on the PC; not proven, it could not be made to happen here. The first pull is drawn unseen beforehand.
+- **Looked at:** noon, two sunsets, evening, night, sunrise, rain in the city, 412 and 360 points wide, the way in and back frame by frame.
+- **Score:** Claude 9, from pictures. No GPT check, OpenAI billing was off. **Weakest:** not on a phone yet, and night is the quieter of the two.
 
 ## Live blur and the pull-up (23 Dec, 05:21): same page, no verdict yet
 His words, 04:27: "By the way, the animation is not bad at all ... there's like no blur again on the exercises, and I would just want to make sure you can still pull up for more information". 04:28: "make sure it also looks good ... very very good."
