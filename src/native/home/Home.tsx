@@ -11,7 +11,7 @@ import { pressed, UNDO_MS, withUndo, writes, type Pressed as Kept } from '../../
 import type { Clock } from '../../home/today';
 import { dayKeyAt } from '../../engine/time';
 import { sayIfNotSaved } from '../data/db';
-import { nextAlarm, setAlarm } from '../data/phoneClock';
+import { nextAlarm, setAlarm, showAlarms } from '../data/phoneClock';
 import { back, go, openCoach, openFood, openYou, setDock, toast, useNav, weighIn } from '../nav';
 import { openPractice } from '../screens/plain/Log';
 import { beginWorkout, expandWorkout, useTrain } from '../screens/train/data';
@@ -26,6 +26,8 @@ import { PILL, Spoken, type Pressed } from './Spoken';
 const HOLD_MS = 600;
 /** A page that has not lit its place after this long in sight is not going to. */
 const LIT_MS = 10_000;
+/** when to look, after Set, whether the phone has the alarm */
+const ALARM_LOOKS = [400, 700, 1000, 1800];
 
 /** The app is in front. */
 function useAwake() {
@@ -49,6 +51,8 @@ export function Home() {
   const [day, setDay] = useState<HomeDay | null>(null);
   const [at, setAt] = useState(0);
   const undo = useRef<Kept | undefined>(undefined);
+  const alarmLook = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(alarmLook.current), []);
 
   // ── the day goes over ─────────────────────────────────
   const clock = (): Clock => ({ now: Date.now(), tz: data.tz, lang, alarm: nextAlarm() });
@@ -110,6 +114,18 @@ export function Home() {
       latest.current();
     });
   };
+  const noClock = () => toast(say('Couldn’t reach the phone’s clock.', 'Kunne ikke få fat i telefonens ur.'));
+  /** The pill says "set" when the phone itself says so, never because it was asked to. Clock apps take a moment. */
+  const confirmAlarm = (before: number | undefined, look = 0) => {
+    alarmLook.current = setTimeout(() => {
+      alarmLook.current = undefined;
+      latest.current();
+      const now = nextAlarm();
+      if (now !== undefined && now !== before) return;
+      if (look < ALARM_LOOKS.length - 1) confirmAlarm(before, look + 1);
+      else toast(say('Check that the alarm is in your clock.', 'Tjek, at alarmen står i dit ur.'), () => { if (!showAlarms()) noClock(); }, say('Open', 'Åbn'));
+    }, ALARM_LOOKS[look]);
+  };
   const press = (p: Pressed, key: MomentKey) => {
     const e = data.e, now = Date.now();
     if (!e) return;
@@ -127,9 +143,10 @@ export function Home() {
       case 'coach': openCoach(); return;
       case 'undo': takeBack(p.id); return;
       case 'alarm':
-        if (!setAlarm(p.h, p.min)) toast(say('Couldn’t reach the phone’s clock.', 'Kunne ikke få fat i telefonens ur.'));
-        else setTimeout(() => latest.current(), 1500); // the clock app has it now
+        if (alarmLook.current) return; // a second tap while the clock is at it would make a second alarm
+        { const before = nextAlarm(); if (setAlarm(p.h, p.min)) confirmAlarm(before); else noClock(); }
         return;
+      case 'clock': if (!showAlarms()) noClock(); return;
       case 'food': openFood(p.slot, p.day === dayKeyAt(now, data.tz, data.dayStart) ? undefined : p.day); return;
       case 'log': case 'resume': {
         const w = writes(p, e.allRecords(), clock());

@@ -50,7 +50,11 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   `layer`, `at`. It draws its own bar, pill and open workout, because glass there is made from the place behind it.
 - **What a press does:** `src/native/home/Home.tsx`. Two presses write (a usual meal, back from a break: `src/home/press.ts`),
   each one engine action, decided from the records at the press and never twice, with Undo in the pill for 8 s. The rest open
-  something: the workout, a practice's own log, Food, a lift's history, the phone's alarm (`data/phoneClock.ts`).
+  something: the workout, a practice's own log, Food, a lift's history, the phone's clock (`data/phoneClock.ts`).
+- **The alarm is the phone's, not ours.** Set hands the time to the phone's own clock app, for the next time it is that
+  o'clock (so it isn't offered while that is still today). The pill says "Alarm set for 06:30" only once Android itself
+  names a new next alarm, whoever set it; if that never comes, it asks him to look. Then the button is Change, which opens
+  the clock's list. No Undo: Android has no sure way to take an alarm away again. **Not tried on a phone yet.**
 
 **Rules that cost something to learn**
 - **Nothing may fade, clip, round or blur the WebView.** On the S26 (Vulkan) that kills the app's drawing; the emulator hides
@@ -64,6 +68,14 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   day (`src/engine/time.ts`). On the build computer a home on 14,900 records went from 0.52 s to 0.09 s.
 - **The pictures are not in git** (116, 45 MB): shared folder `aven2/home-app-pictures-2026-12-23/`. Unpack them on the computer
   that builds and point `AVEN_PLACES_DIR` there. Without them the same words stand on a plain sky (GitHub's emulator build).
+
+- **A phone that can't keep up gets a slightly less sharp place, not a stutter.** The page counts late pictures while something
+  moves: a fifth of 40 late (one swipe) and it steps down once nothing slides, remembers it for the next opening, and tries
+  full again after 45 calm seconds, twice at most (`places.js`: `softer`, `sharper`). Before 23 Dec it took seven or eight
+  swipes, seen on the OnePlus.
+- **What stands together has to agree** (Omar, 23 Dec: "see if it actually makes sense"): the night's time and "be asleep by",
+  the sentence and the widget under it, a planned meal and its moment. `tests/home/moments.test.ts` and `cards.test.ts` hold
+  the pairs that once didn't.
 
 **Not in it yet:** the weather and where he is (sun and sky are Aarhus's), and the place moving back on a swipe up.
 `home/look.ts`, `Pane.tsx`, `frost.tsx` and `brief.ts` are left from the 6 Dec home: the Coach and the plain pages still use them.

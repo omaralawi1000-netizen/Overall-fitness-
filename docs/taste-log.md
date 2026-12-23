@@ -75,6 +75,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 23 Dec 2026, 04:29 to 04:32: "SEE IF IT ACTUALLY MAKES SENSE", and the alarm on Home
+For all work: **"And also like about take a look at your work many times, see if it actually makes sense. That's what I'm meaning by logic."** and "And it looks good."
+On Home's alarm, with a picture of the pill ("Alarm 06:30, This morning, Set"): **"it reminds me of alarm set. On the home, and that's very useful. But it just says undo, this morning. It says like I don't know if you know what I mean ... Can it actually control my alarm? And can it actually set reminders? And can it actually control my calendar? That would be fucking useful."**
+Reading: the alarm stays; the words were the fault, you couldn't tell whether it was set. Now "Alarm for 06:30?" with Set, then "Alarm set for 06:30, rings in the morning" with Change. Reminders and calendar: a wish, asked separately, not built.
+- Going through whole made-up days with that question found nine more things that didn't agree on Home, all in words and times, none in the look (list in `docs/PROGRESS.md`).
+
 ### 23 Dec 2026, 00:59: his GO to put this Home in the test app
 "Okay, if you're sure, remember, don't be lazy, okay? Because I want you to actually, I, you know how high my bar is. So if you
 actually see something that can be better, please, or you have a vision, please don't hesitate to ask if you can do it."
