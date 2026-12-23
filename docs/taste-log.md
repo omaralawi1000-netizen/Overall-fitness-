@@ -14,6 +14,8 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 "I need also a selection of big stack widgets and also small widgets for the home screen too."
 Reading: small, wide and big ones, and stacks where several share one spot. Sent 15:50 as pictures to pick from: five finished
 Homes, every widget in its sizes, one picture of a stack through the day. No answer yet. Sizes: `docs/DESIGN.md` 0.14.
+14:50, before picking: "And also the widgets. It has to be when it's not a blue background. How does the widgets look? Are they
+still blue?" Answered with the same Home in the forest, the barley field and the desert, by day and at night, first on the page.
 
 ## Improve without asking (Omar, 23 Dec 2026, 05:15, for all work)
 "Always try to see if you can improve something in the overall app ... something that could look better, either its animations, look, polish, anything, please don't hesitate to fix it without me saying anything."
