@@ -15,6 +15,7 @@ import { average, foodByDay } from '../food/totals';
 import { goals } from '../progress/goals';
 import type { Practice, Workout } from '../progress/read';
 import { HEALTH_GOALS } from './numbers';
+import type { Press } from './moments';
 import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, NUMBERS, onDay, planOn, routineLine, sessionsOf, shortDate, span, sportWord, weekCount, weekday, type Day } from './today';
 import { usualPractice } from './usual';
 
@@ -28,7 +29,7 @@ export interface WeekRow {
   /** in the open list: the day and what it is, and at the right a time */
   sub: string; right: string;
 }
-export interface Week { t: string; say: string[]; rows: WeekRow[]; /** instead of the rows, when there are none */ none: string }
+export interface Week { t: string; say: string[]; rows: WeekRow[]; /** instead of the rows, when there are none, and where a tap on it goes then */ none: string; go?: Press }
 
 export type CardKey = 'sleep' | 'weight' | 'food' | 'move' | 'heart';
 export const CARDS: CardKey[] = ['sleep', 'weight', 'food', 'move', 'heart'];
@@ -46,6 +47,8 @@ export interface Card {
   say: string[];
   /** up to three facts */
   rows: [string, string][];
+  /** nothing to read in it yet: a tap goes to where the first one is put in, not to an empty page */
+  go?: Press;
 }
 
 // ── the week ───────────────────────────────────────────────
@@ -91,7 +94,7 @@ export function week(d: Day): Week {
   const head = first && !plan.pause ? L(`${first.name} today${first.timed ? ` at ${clockAt(first.at)}` : ''}.`, `${first.name} i dag${first.timed ? ` kl. ${clockAt(first.at)}` : ''}.`)
     : of >= done && of ? L(`${words(done)} of ${words(of).toLowerCase()} done this week.`, `${words(done)} af ${words(of).toLowerCase()} klaret i denne uge.`) : done ? L(`${words(done)} done this week.`, `${words(done)} klaret i denne uge.`) : '';
   const say = [`${head} ${then}`.trim(), head || then].filter(Boolean);
-  return { t, rows: list, say: say.length ? [...new Set(say)] : [L('Your workouts and sports show up here.', 'Dine træninger og sportsdage vises her.')], none: L('Pick a program and your week shows here', 'Vælg et program, så står din uge her') };
+  return { t, rows: list, say: say.length ? [...new Set(say)] : [L('Your workouts and sports show up here.', 'Dine træninger og sportsdage vises her.')], none: L('Pick a program and your week shows here', 'Vælg et program, så står din uge her'), ...(list.length ? {} : { go: { act: 'open', tab: 'train' } }) };
 }
 const usualFor = (d: Day, i: PlannedItem) => { const min = usualPractice(d.t, i.sport!); return min ? lengthOf(d, min) : undefined; };
 
@@ -111,7 +114,7 @@ function sleep(d: Day): Card {
   const usual: [string, string][] = normal ? [[L('A usual night', 'En normal nat'), lengthOf(d, normal.minutes)]] : [];
   if (ln.state !== 'known') {
     const any = d.nights.length > 0;
-    return { ...base, v: ln.state === 'notYet' && any ? L('Not in yet', 'Ikke inde') : L('No night', 'Ingen nat'), s: normal ? L(`Usually ${lengthOf(d, normal.minutes)}`, `Normalt ${lengthOf(d, normal.minutes)}`) : any ? L('last night', 'i nat') : L('from your watch yet', 'fra dit ur endnu'),
+    return { ...base, ...(any ? {} : { go: { act: 'open', tab: 'health' } }), v: ln.state === 'notYet' && any ? L('Not in yet', 'Ikke inde') : L('No night', 'Ingen nat'), s: normal ? L(`Usually ${lengthOf(d, normal.minutes)}`, `Normalt ${lengthOf(d, normal.minutes)}`) : any ? L('last night', 'i nat') : L('from your watch yet', 'fra dit ur endnu'),
       say: [!any ? L('Sleep with your watch on and your nights show here.', 'Sov med uret på, så står dine nætter her.') : ln.state === 'notYet' ? L('Last night isn’t in from your watch yet.', 'Natten er ikke kommet ind fra uret endnu.') : ln.state === 'partial' ? L('Your watch only caught part of last night.', 'Dit ur fik kun en del af natten.') : L('Your watch has no sleep from last night.', 'Dit ur har ingen søvn fra i nat.')],
       rows: [...usual, ...(bed !== undefined ? [[L('Usually asleep', 'Sover normalt'), clockAt(bed / 60)] as [string, string]] : []), ...(normal?.wake !== undefined ? [[L('Usually awake', 'Vågner normalt'), clockAt(normal.wake / 60)] as [string, string]] : [])] };
   }
@@ -132,7 +135,7 @@ function weight(d: Day): Card {
   const goalRow: [string, string][] = target ? [[L('Your goal', 'Dit mål'), `${kilos(d, target)} ${d.unit}`]] : [];
   if (!days.length) {
     const older = [...d.t.weights.keys()].filter((x) => x <= d.key).sort().at(-1);
-    return { ...base, v: older ? `${kilos(d, kg(older))} ${d.unit}` : L('No weight', 'Ingen vægt'), s: older ? cap(onDay(d, older)) : L('Add your first', 'Skriv din første'), d: [], x: [], top: [''], foot: ['', ''], say: [L('Weigh in now and then and your line shows here.', 'Vej dig en gang imellem, så står din kurve her.')], rows: goalRow };
+    return { ...base, ...(older ? {} : { go: { act: 'weigh' } }), v: older ? `${kilos(d, kg(older))} ${d.unit}` : L('No weight', 'Ingen vægt'), s: older ? cap(onDay(d, older)) : L('Add your first', 'Skriv din første'), d: [], x: [], top: [''], foot: ['', ''], say: [L('Weigh in now and then and your line shows here.', 'Vej dig en gang imellem, så står din kurve her.')], rows: goalRow };
   }
   const now = days.at(-1)!, trend = weightTrend(d.t.weights, d.key), rate = trend?.kgPerWeek ?? 0, change = kilos(d, Math.abs(rate)), still = Math.abs(rate) < 0.1, u = d.unit;
   const toGoal = target === undefined ? 0 : target - kg(now), share = Math.abs(rate) / kg(now), arrived = target !== undefined && Math.abs(toGoal) < 0.3, weeks = rate ? toGoal / rate : 0;
@@ -155,7 +158,7 @@ function food(d: Day): Card {
     : !goal ? L(`About ${num(d, avg.value)} a day on the days you logged.`, `Cirka ${num(d, avg.value)} om dagen på de dage, du loggede.`)
       : Math.abs(off) <= goal * 0.07 ? L('You’ve been close to your goal on the days you logged.', 'Du har ligget tæt på dit mål på de dage, du loggede.')
         : L(`About ${num(d, Math.abs(Math.round(off / 10) * 10))} ${off < 0 ? 'under' : 'over'} your goal on the days you logged.`, `Cirka ${num(d, Math.abs(Math.round(off / 10) * 10))} ${off < 0 ? 'under' : 'over'} dit mål på de dage, du loggede.`);
-  return { t: L('Calories', 'Kalorier'), v, s, fig: 'bars', d: kcal, foot: letters(d), top: kcal.map((x) => (x === null ? '' : num(d, x))), say: [say],
+  return { t: L('Calories', 'Kalorier'), ...(by.size ? {} : { go: { act: 'open', tab: 'food' } }), v, s, fig: 'bars', d: kcal, foot: letters(d), top: kcal.map((x) => (x === null ? '' : num(d, x))), say: [say],
     rows: [...(now !== null ? [[late(d) ? L(`Eaten on ${on}`, `Spist ${onDay(d, d.key)}`) : L('Eaten today', 'Spist i dag'), least ? L(`at least ${num(d, now)}`, `mindst ${num(d, now)}`) : num(d, now)] as [string, string]] : []), ...(goal ? [[L('Your goal', 'Dit mål'), num(d, goal)] as [string, string]] : []),
       ...(avg ? [[L(`Average, ${avg.days} logged day${avg.days === 1 ? '' : 's'}`, `Snit, ${avg.days} ${avg.days === 1 ? 'logget dag' : 'loggede dage'}`), num(d, avg.value)] as [string, string]] : [])] };
 }
@@ -168,7 +171,7 @@ function move(d: Day): Card {
   const say = now === null ? (known.length ? L('Today’s steps aren’t in from your watch yet.', 'Dagens skridt er ikke kommet fra uret endnu.') : L('Steps from your watch show up here.', 'Skridt fra dit ur vises her.'))
     : late(d) ? (left > 0 ? L(`${on} ended ${num(d, left)} steps under your goal.`, `${on} endte ${num(d, left)} skridt under målet.`) : L(`You reached your goal on ${on}.`, `Du nåede dit mål ${onDay(d, d.key)}.`))
       : left <= 0 ? L('You’ve reached your goal today.', 'Du har nået dit mål i dag.') : left <= 4000 ? L(`A ${walk} minute walk gets you to your goal.`, `En gåtur på ${walk} minutter får dig i mål.`) : L(`${num(d, left)} steps to go today.`, `${num(d, left)} skridt igen i dag.`);
-  return { ...base, v: now === null ? L('No steps', 'Ingen skridt') : num(d, now), s: now === null ? (known.length ? L('today, so far', 'i dag indtil nu') : L('from your watch yet', 'fra dit ur endnu')) : late(d) ? L(`on ${on}`, onDay(d, d.key)) : L(`Goal ${num(d, goal)}`, `Mål ${num(d, goal)}`), say: [say],
+  return { ...base, ...(all.days.length || now !== null ? {} : { go: { act: 'open', tab: 'health' } }), v: now === null ? L('No steps', 'Ingen skridt') : num(d, now), s: now === null ? (known.length ? L('today, so far', 'i dag indtil nu') : L('from your watch yet', 'fra dit ur endnu')) : late(d) ? L(`on ${on}`, onDay(d, d.key)) : L(`Goal ${num(d, goal)}`, `Mål ${num(d, goal)}`), say: [say],
     rows: [...(steps[5] !== null ? [[cap(dayName(d, addDays(d.key, -1))), num(d, steps[5])] as [string, string]] : []), ...(known.length > 1 ? [[L(`Average, ${known.length} days`, `Snit, ${known.length} dage`), num(d, Math.round(mean(known)))] as [string, string]] : []),
       ...(metres ? [[late(d) ? L(`Walked on ${on}`, `Gået ${onDay(d, d.key)}`) : L('Walked today', 'Gået i dag'), miles ? `${num(d, metres / 1609.34, 1)} mi` : `${num(d, metres / 1000, 1)} km`] as [string, string]] : [])] };
 }
@@ -182,7 +185,7 @@ function heart(d: Day): Card {
   const due = d.plan.filter((p) => d.t.weekOf(p.day) === wk).flatMap((p) => p.items).filter((i) => i.sport && i.state !== 'off').length;
   const sportRow: [string, string][] = due || week ? [[L('Sport this week', 'Sport i denne uge'), due >= week && due ? L(`${week} of ${due} done`, `${week} af ${due} klaret`) : num(d, week)]] : [];
   const sports = month ? L(`${month} sport session${month === 1 ? '' : 's'} in four weeks.`, `${month} gang${month === 1 ? '' : 'e'} sport på fire uger.`) : '';
-  if (!list.length) return { ...base, v: L('No data', 'Ingen data'), s: L('from your watch yet', 'fra dit ur endnu'), d: [], x: [], top: [''], foot: ['', ''], say: [sports ? L(`You’ve done ${sports}`, `Du har dyrket ${sports}`) : L('Your fitness shows up here from your watch.', 'Din kondition fra uret vises her.')], rows: sportRow };
+  if (!list.length) return { ...base, go: { act: 'open', tab: 'health' }, v: L('No data', 'Ingen data'), s: L('from your watch yet', 'fra dit ur endnu'), d: [], x: [], top: [''], foot: ['', ''], say: [sports ? L(`You’ve done ${sports}`, `Du har dyrket ${sports}`) : L('Your fitness shows up here from your watch.', 'Din kondition fra uret vises her.')], rows: sportRow };
   const [start, was] = list[0], [end, now] = list.at(-1)!, digits = vo2 && Math.abs(now - was) < 1 ? 1 : 0, by = Number((now - was).toFixed(digits)), long = diffDays(end, start) >= 14, since = shortDate(d, start), unit = vo2 ? '' : L(' bpm', ' slag');
   const good = vo2 ? by > 0 : by < 0, name = vo2 ? L('Fitness', 'Kondital') : L('Resting heart rate', 'Hvilepuls');
   const fact = !long || !by ? L(vo2 ? 'Your fitness is holding steady.' : 'Your resting heart rate is steady.', vo2 ? 'Din kondition holder sig stabil.' : 'Din hvilepuls er stabil.') : vo2 ? (good ? L('Your fitness is going up.', 'Din kondition er på vej op.') : L('Your fitness is down a little.', 'Din kondition er faldet lidt.')) : good ? L('Your resting heart rate is coming down.', 'Din hvilepuls er på vej ned.') : L('Your resting heart rate is up a little.', 'Din hvilepuls er steget lidt.');

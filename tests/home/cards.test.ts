@@ -42,6 +42,14 @@ describe('the widgets', () => {
     expect(read('noon').cards.food.d[1]).toBeNull();
     for (const k of CARDS) expect(read('nothing at all').cards[k].d.every((v) => v === null)).toBe(true);
   });
+  it('that have nothing to read yet lead to where the first one is put in, the others open', () => {
+    const none = read('nothing at all'), go = (k: (typeof CARDS)[number]) => none.cards[k].go;
+    expect(none.week.go).toEqual({ act: 'open', tab: 'train' });
+    expect(CARDS.map(go)).toEqual([{ act: 'open', tab: 'health' }, { act: 'weigh' }, { act: 'open', tab: 'food' }, { act: 'open', tab: 'health' }, { act: 'open', tab: 'health' }]);
+    const noon = read('noon');
+    expect([noon.week.go, ...CARDS.map((k) => noon.cards[k].go)].filter(Boolean)).toEqual([]);
+    expect(read('rest day, no last night').cards.sleep.go).toBeUndefined();
+  });
   it('are whole on every day it knows', () => {
     for (const name of Object.keys(DAYS)) for (const lang of ['en', 'da'] as const) for (const k of CARDS) {
       const c = read(name, lang).cards[k];
