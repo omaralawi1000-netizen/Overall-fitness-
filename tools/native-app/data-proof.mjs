@@ -464,22 +464,24 @@ function tap(w, { sec = 20, scroll = false, by = pick } = {}) {
   return hit;
 }
 /** Into the field that has the cursor, as a keyboard would. Plain letters, digits, commas and dots only. A word at a time,
- *  then read back: on GitHub's slow machine the end of a sentence typed in one go is lost. */
+ *  then read back: on GitHub's slow machine the end of a sentence typed in one go is lost. The keyboard makes the first letter big, which is right. */
 function type(t) {
   const field = () => nodes().find((x) => x.field && x.focused)?.text ?? '';
   let has = '';
+  const read = [];
   for (let i = 0; i < 6; i++) {
     for (const w of t.slice(has.length).match(/ *[^ ]+/g) ?? []) { sh(`input text '${w.replaceAll(' ', '%s')}'`); sleep(400); }
     sleep(1000);
     has = field();
-    if (has === t) return;
-    if (t.startsWith(has)) continue; // the rest of it
+    if (has.toLowerCase() === t.toLowerCase()) return;
+    read.push(has);
+    if (t.toLowerCase().startsWith(has.toLowerCase())) continue; // the rest of it
     sh('input keyevent KEYCODE_MOVE_END');
     sh(`input keyevent ${'KEYCODE_DEL '.repeat(has.length + 2)}`);
     sleep(1000);
     has = '';
   }
-  throw new Error(`"${t}" could not be typed: the field says "${field()}"`);
+  throw new Error(`"${t}" could not be typed. It came out as: ${read.join(' | ')}`);
 }
 const picture = (name) => writeFileSync(join(RUN, `${name}.png`), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
 /** Is the test phone still there? Asked after a failed step: without it, every later step only says "nothing on the screen". */
@@ -608,7 +610,12 @@ function thursday() {
     tap('Talk to the Coach');
     const said = [coachSays('60 g oats and 200 g skyr', /logged 60 g Oats/i), coachSays('500 ml water', /logged 500 ml water/i)];
     // a question that needs a key asks for one; the next thing that needs none is answered under the talk, with that card gone
-    coachSays('what did I eat last Tuesday', 'Add your Claude key');
+    coachSays('how was my week', 'Add your Claude key');
+    // the question waits in the field until there is a key: he wipes it and writes something else
+    tap(/^how was my week$/i);
+    sh('input keyevent KEYCODE_MOVE_END');
+    sh(`input keyevent ${'KEYCODE_DEL '.repeat(20)}`);
+    sleep(1000);
     said.push(coachSays('no, 250 ml', /changed water 500 . 250 ml/i));
     const card = !!pick(nodes(), 'Add your Claude key');
     picture('2-breakfast-without-internet');
@@ -630,12 +637,14 @@ function thursday() {
       const now = pick(nodes(), w);
       return now ? Math.abs(now.y - b.y) : true;
     };
-    const SLOW = [300, 600, 1200];
+    // GitHub's emulator passes on only a few points of a swipe, so the start of it is lost: of 200 px between 48 and 170 were
+    // left on pages that scroll well (four runs, 23 Dec). A longer way tells a page that moves from one that is stuck.
+    const SLOW = [300, 600, 1200], WAY = 320;
     toTabs('Food');
-    const food = SLOW.map((ms, i) => drag('Mark the day complete', i % 2 ? 200 : -200, ms)); // up, back and up again
+    const food = SLOW.map((ms, i) => drag('Mark the day complete', i % 2 ? WAY : -WAY, ms)); // up, back and up again
     const day = scrollTo(/^(Mark the day complete|Day complete, tap to reopen)$/)?.desc;
     toTabs('Train');
-    const train = SLOW.map((ms, i) => drag('Start', i % 2 ? 200 : -200, ms));
+    const train = SLOW.map((ms, i) => drag('Start', i % 2 ? WAY : -WAY, ms));
     const started = !!pick(nodes(), 'Make the workout small');
     picture('2-scrolled-on-a-button');
     return { ok: day === 'Mark the day complete' && !started && [...food, ...train].every((d) => d === true || d > 60), detail: { food, day, train, started } };
@@ -661,7 +670,7 @@ function thursday() {
     picture('3-workout');
     return { ok: n?.[0] === 2 && n?.[1] === 9, detail: { sets: n } };
   });
-  step('with the phone locked, the rest shows on the lock screen, Done there logs a set, the next rest\'s end is told, and the workout is where he left it', () => {
+  step('with the phone locked, the rest shows on the lock screen, Done there logs a set, the next rest\'s end is told with Done in sight, and the workout is where he left it', () => {
     logSet();
     sh('input keyevent KEYCODE_SLEEP');
     sleep(1000);
@@ -677,7 +686,6 @@ function thursday() {
     const press = (t) => { let all = []; try { all = nodes(); } catch { return false; } const b = all.find((x) => t.test(x.text) || t.test(x.desc)); if (b) { sh(`input tap ${b.x} ${b.y}`); sleep(1500); } return !!b; };
     let done = press(/^done$/i);
     for (let i = 0; i < 4 && !done && press(/^expand$/i); i++) done = press(/^done$/i);
-    still(0);
     picture('3-lock-screen-done');
     sh('input keyevent KEYCODE_SLEEP');
     const notes = () => sh('dumpsys notification --noredact').split('\n').filter((x) => x.includes('NotificationRecord(') && x.includes(`pkg=${PKG} `));
@@ -689,11 +697,15 @@ function thursday() {
     sh('input keyevent KEYCODE_WAKEUP');
     sleep(1500);
     picture('3-locked');
+    const doneThere = press(/^done$/i); // the alert's own, in sight without unfolding it
+    const lockedToo = /isKeyguardShowing=true|mDreamingLockscreen=true/.test(sh('dumpsys window'));
+    still(0);
+    picture('3-locked-done');
     sh('wm dismiss-keyguard');
     sleep(1500);
     openApp();
     const n = count();
-    return { ok: told && locked && shown && done && !folded.length && n?.[0] === 4, detail: { shown, done, told, folded, locked, sets: n, ...(shown && done ? {} : { lockScreen: seen.slice(0, 20) }) } };
+    return { ok: told && locked && shown && done && !folded.length && doneThere && lockedToo && n?.[0] === 5, detail: { shown, done, told, folded, locked, doneOnTheFoldedAlert: doneThere, stillLocked: lockedToo, sets: n, ...(shown && done ? {} : { lockScreen: seen.slice(0, 20) }) } };
   });
 
   // 4. a newer version over the top, in the middle of the workout
@@ -707,7 +719,7 @@ function thursday() {
     if (back) { sh(`input tap ${back.x} ${back.y}`); sleep(2000); }
     const n = count();
     picture('4-after-the-update');
-    return { ok: /Success/.test(up) && Number(after) > Number(before) && n?.[0] === 4, detail: { version: [before, after], sets: n } };
+    return { ok: /Success/.test(up) && Number(after) > Number(before) && n?.[0] === 5, detail: { version: [before, after], sets: n } };
   });
   step('the rest of the workout is logged and finished', () => {
     for (let i = 0; i < 12 && find(/^(Log set|Every set is done)$/, 60)?.desc === 'Log set'; i++) logSet();

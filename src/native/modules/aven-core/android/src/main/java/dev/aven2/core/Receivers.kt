@@ -15,32 +15,43 @@ class CoreReceiver : BroadcastReceiver() {
         val workoutId = intent.getStringExtra("workoutId") ?: return
         val rev = intent.getLongExtra("rev", -1)
         val action = intent.getStringExtra("action") ?: return
+        // A card redrawn after a press has a new Done where the finger still is: two quick taps on the OnePlus logged two sets
+        // (23 Dec, 0.14 s apart). Asked before the core is, so the same button pressed again later is a press like any other.
+        if (action == "done" && Core.mono() - pressedAt in 0 until SAME_PRESS_MS) { Core.log(context, "button done (rev $rev): the same press again, left out"); return }
         val (command, params) = when (action) {
           "done" -> "set.done" to JSONObject().put("setId", intent.getStringExtra("setId"))
           "add30" -> "rest.add" to JSONObject().put("sec", 30)
           "skip" -> "rest.skip" to JSONObject()
+          "more" -> "rest.add" to JSONObject().put("sec", 120)
           "resume" -> "workout.resume" to JSONObject()
+          "finish" -> "workout.finish" to JSONObject().put("end", "lastSet") // the talking after it wasn't training
           else -> return
         }
         // the same drawn button tapped twice carries the same id, so it gets the first answer
         val request = JSONObject().put("requestId", "btn:$workoutId:$rev:$action").put("command", command).put("source", "lock")
           .put("workoutId", workoutId).put("forRev", rev).put("params", params)
         val answer = Core.handle(context, request)
+        if (answer.getString("status") == "accepted") pressedAt = Core.mono()
         Core.log(context, "button $action (rev $rev): ${answer.getString("status")}${answer.optString("reason").let { if (it.isEmpty()) "" else " $it" }}")
+        if (action == "finish" && answer.getString("status") == "accepted") Ring.saved(context)
         Core.repair(context, "button")
       }
-      ALERT_GONE -> Ring.gone(context, intent.getStringExtra("ticket") ?: return)
+      ALERT_GONE -> Ring.gone(context, intent.getStringExtra("key") ?: return)
       ALARM -> {
         val ticket = intent.getStringExtra("ticket") ?: return
         Alarms.fired(context, ticket)
         Core.log(context, "alarm $ticket went off")
-        Core.restOver(context, ticket, "alarm")
+        if ('!' !in ticket) Core.restOver(context, ticket, "alarm") // with it, a reminder's: `repair` says that one
         Core.repair(context, "alarm")
       }
     }
   }
 
   companion object {
+    /** Nobody lifts a weight in this time. */
+    private const val SAME_PRESS_MS = 1_000L
+    /** When the last press on a card was carried out (mono). In memory only: the process that did it is still there a second later. */
+    @Volatile private var pressedAt = -SAME_PRESS_MS
     const val BUTTON = "dev.aven2.core.BUTTON"
     const val ALARM = "dev.aven2.core.ALARM"
     const val ALERT_GONE = "dev.aven2.core.ALERT_GONE"

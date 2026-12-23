@@ -9,13 +9,14 @@
  * a missed slip only costs the answer's polish. The exam measures both (docs/COACH.md).
  */
 import { INJURY_CUE, LOOKUP, RISK } from './route';
-import { aboutFood, asksFor, numbersIn, saysNotTo } from './untrusted';
+import { aboutFood, asksFor, numbersIn, saysNotTo, saysSaved } from './untrusted';
 import type { ModelReply } from './coach';
 import { sentencesOf } from './language';
 import { overBudget, type WeekBudget } from './week';
 import { parseFood } from '../engine/parse/food';
+import { NUMBER_WORDS } from '../engine/parse/words';
 
-export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example' | 'over-day-limit' | 'invented-number';
+export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example' | 'over-day-limit' | 'invented-number' | 'says-saved';
 export interface Slip { id: SlipId; reason: string }
 /**
  * A slip the check only measures and never asks again about. A copied card example: in the 1 Dec blind panel (Codex and Fable,
@@ -102,6 +103,10 @@ export interface SlipContext {
   convoNumbers?: number[];
   /** the figures the Coach read in their records for this answer, and the calories among them (look-back.ts) */
   looked?: { numbers: number[]; kcal: number[] };
+  /** the answer also writes down what they said they did: "Got it." is then an answer to "slept 6 hours" */
+  logged?: boolean;
+  /** the person told something and the answer changes nothing: then it can't say it was saved */
+  unsaved?: boolean;
   /** the answer's figures were already checked against the sources it read (search.ts `unsupportedNumbers`) */
   sourced?: boolean;
   week?: WeekBudget;
@@ -177,6 +182,7 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
     slips.push({ id: 'invented-number', reason: `it states personal numbers not in FACTS (${invented.join(', ')})` });
   }
   if (!person) return slips;
+  if (ctx.unsaved && saysSaved(text).length) slips.push({ id: 'says-saved', reason: 'it says something was saved, but its actions are empty, so nothing was: put everything the person told you into actions, or do not say it was saved' });
   const risky = RISK.test(person) || STOP_SIGN.test(person);
   const sheet = new Set(ctx.sheetNumbers.map((n) => Math.round(n * 10) / 10));
   const usedSheet = new Set(numbersIn(text).map((n) => Math.round(n * 10) / 10).filter((n) => sheet.has(n) && n > 1));
@@ -199,6 +205,7 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   const genericProgression = /\b(?:keep going|next up is|carry on as planned|fortsæt som planlagt|næste gang er)\b/iu.test(text);
   const missed = MUST_ANSWER.find((m) =>
     m.cue.test(reported) && !m.answer.test(text) &&
+    (!ctx.logged || m.what === 'the pain or injury' || m.what === 'the sickness') &&
     (m.what !== 'the pain or injury' && m.what !== 'the sickness' || genericProgression));
   if (missed) slips.push({ id: 'ignores-message', reason: `it does not pick up ${missed.what} that the person just mentioned` });
   // 3. sends away: the only advice is to see someone else, with no figure and no step, and no stop sign in the message
@@ -315,7 +322,14 @@ function specifiedPiece(text: string, a: Extract<ModelReply['actions'][number], 
     || new RegExp(`(?:den|det|min|mit)\\s+${noun}\\s*,?\\s*(?:som )?jeg (?:lige )?spiste(?![\\p{L}])`, 'iu').test(text);
 }
 
-export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false, askedFoods: string[] = [], answered = justAsked): { reply: ModelReply; asked: boolean; foods?: string[] } {
+/** a number anywhere in his words but the time: "my girlfriend made pancakes, I had 4", "um two hundred grams of uh cottage cheese" */
+const saysNumber = (text: string) => text.toLowerCase().replace(/(?:\bat|\bkl\.?|\baround|\bomkring)\s*\d+(?:[:.]\d\d)?|\d+(?:[:.]\d\d)?\s*(?:am|pm)\b/gu, ' ').split(/[^\p{L}\d]+/u)
+  .some((w) => /\d/u.test(w) || (NUMBER_WORDS[w] !== undefined && !['one', 'en', 'et', 'én', 'to', 'fire'].includes(w)));
+/** "i ate for boiled eggs": dictation writes the number as the word it sounds like */
+const SOUNDS: Record<number, string> = { 1: 'won', 2: 'to|too', 4: 'for|fore', 8: 'ate' };
+const soundsLike = (amount: number, food: string, text: string) => !!SOUNDS[amount] && new RegExp(`(?<!\\p{L})(?:${SOUNDS[amount]}) ${esc(food.split(' ')[0])}`, 'iu').test(text);
+
+export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false, askedFoods: string[] = [], answered = justAsked, usual: string[] = []): { reply: ModelReply; asked: boolean; foods?: string[] } {
   const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
   const all = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
   // only a food report or a log request starts the question; a food the model logs on its own ("is pizza good after
@@ -330,8 +344,10 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
     if (kept && kept !== reply.say) reply = { ...reply, say: kept };
   }
   if (!all.length || answered || quantified || !asksFor('log_food', personText)) return { reply, asked: false };
-  // each food on its own: "had 2 eggs and pizza" logs the eggs and asks about the pizza (Codex, PR #147)
-  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && !givesAmount(personText, a.food, all.length === 1) && !specifiedPiece(personText, a);
+  // only where the guess could be far off and nothing else says how much: a coffee, "2 chicken thighs and some rice" or a
+  // food he always has the same amount of is logged as an estimate (23 Dec, Omar: "it uses logic. Instead of just being dumb")
+  const known = (food: string) => usual.some((u) => u.toLowerCase() === food.trim().toLowerCase());
+  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && all.length === 1 && a.kcal >= 150 && !known(a.food) && !saysNumber(personText) && !soundsLike(a.amount, a.food, personText) && !givesAmount(personText, a.food, all.length === 1) && !specifiedPiece(personText, a);
   const foods = reply.actions.flatMap((a) => (unsure(a) && a.name === 'log_food' ? [a.food] : []));
   if (!foods.length) return { reply, asked: false };
   const names = foods.map((f) => f.replace(/,?\s*(?:for |til )?(?:breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad)$/iu, ''));
@@ -360,7 +376,7 @@ function describedPortion(name: string) {
 }
 
 export function foodTurn(reply: ModelReply, text: string, lang: 'en' | 'da', day: string,
-  previous: OpenPortion | undefined, previousQuestion: string[], quantified: boolean) {
+  previous: OpenPortion | undefined, previousQuestion: string[], quantified: boolean, usual: string[] = []) {
   const open = previous?.day === day ? previous : undefined;
   const logs = reply.actions.filter((a) => a.how === 'do' && a.name === 'log_food');
   const log = logs.length === 1 && logs[0].name === 'log_food' ? logs[0] : undefined;
@@ -398,7 +414,7 @@ export function foodTurn(reply: ModelReply, text: string, lang: 'en' | 'da', day
         asked: false, answered: false, open };
     }
   }
-  const amount = askAmountFirst(reply, text, previousQuestion.length > 0, lang, quantified, previousQuestion, answered);
+  const amount = askAmountFirst(reply, text, previousQuestion.length > 0, lang, quantified, previousQuestion, answered, usual);
   let foods = amount.foods;
   if (!foods && !reply.actions.length && !declined && asksFor('log_food', text)) {
     // Sometimes the model asks before proposing a write. Keep only the food the person actually reported.
@@ -407,6 +423,10 @@ export function foodTurn(reply: ModelReply, text: string, lang: 'en' | 'da', day
   }
   return { ...amount, asked: !!foods?.length, answered, open: foods?.length ? { foods, day } : declined ? undefined : open };
 }
+
+/** a food log while the "how much?" of an earlier meal still stands: is it about that meal? Then it has to fit the question. */
+export const aboutOpen = (food: string, text: string, open: OpenPortion | undefined): boolean =>
+  !!open && (barePortion.test(text) || open.foods.some((f) => foodName(f) === foodName(food) || mealName(f) === mealName(describedPortion(food)?.query ?? food)));
 
 /** A failed/declined write leaves its ingredient open. Successful writes retire exactly their own pending items. */
 export function remainingPortion(open: OpenPortion | undefined, logged: string[]): OpenPortion | undefined {

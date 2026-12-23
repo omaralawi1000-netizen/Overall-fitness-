@@ -42,7 +42,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
   const face = paused ? 'paused' : resting ? 'rest' : cards.length === 0 ? 'empty' : !row ? 'done' : 'set';
   const green = resting || over;
 
-  const pill = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(goBg.value, [0, 1], [look.bar.fill, C.goDeep]) }));
+  const pill = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(goBg.value, [0, 1], [look.bar.clear, C.goDeep]) }));
   const band = useAnimatedStyle(() => ({ transform: [{ scaleX: frac.value }] }));
   const beat = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };

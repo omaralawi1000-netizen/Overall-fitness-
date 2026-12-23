@@ -43,7 +43,7 @@ describe('changes within a training week', () => {
 
   it('only confirms a lunch entry after a write, including replies with typographic apostrophes', async () => {
     const { e, c } = await fresh();
-    const context = { personText: 'I started my workout. What happened to my lunch entry?', untrusted: false, now: c.now(), tz: TZ, lang: 'en' as const };
+    const context = { personText: 'What happened to my lunch entry?', untrusted: false, now: c.now(), tz: TZ, lang: 'en' as const };
     const reply = { say: 'I’ve logged one tuna sandwich now. Your workout is still active.' };
     const ctx = { ...context, sheet: buildFacts([], context) };
     const offer = await finishTurn(e, { ...reply, actions: [{ how: 'do', name: 'log_food', food: 'tuna sandwich', amount: 1, unit: 'piece', kcal: 350, protein: 22 }] }, ctx);

@@ -15,7 +15,7 @@ import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture
 import { pictureCover, pictureTouch, usePageDraws } from '../../home/Places';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Session, Slot, WorkSet } from '../../../engine/model';
+import type { AnyRecord, Session, Slot, WorkSet } from '../../../engine/model';
 import {
   addExercise, adjustRest, changeSet, discardWorkout, doneSet, dropSet, moreSets, moveExercise, pauseWorkout, removeExercise, renameWorkout, restTime,
   resumeWorkout, setKind, skipRest, swapExercise, undoneSet,
@@ -26,14 +26,14 @@ import {
   type ExerciseInfo, type Summary as Sum,
 } from '../../../engine/training';
 import { fmtNum, kgToDisplay } from '../../../engine/units';
-import { elapsedMs, restLeftMs, setsOf } from '../../../engine/workout';
+import { elapsedMs, restLeftMs, setsOf, shownMs } from '../../../engine/workout';
 import { nearestSnap, rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { INK, WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
 import { DATA, SIZE, useBarLook, useLook, type Ink } from '../../ui/theme';
-import { provide, setMini, toast, useNav } from '../../nav';
+import { provide, setFoot, setMini, toast, useNav } from '../../nav';
 import { act, atTap, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { ExerciseCard, type RowView } from './ExerciseCard';
 import { haptic } from '../../ui/haptics';
@@ -59,9 +59,9 @@ function useStable<A extends unknown[]>(f: (...a: A) => void): (...a: A) => void
 }
 
 /** Name · clock, ticking on its own so the rest of the sheet doesn't redraw every second. */
-function Clock({ session, style }: { session: Session; style: StyleProp<TextStyle> }) {
+function Clock({ session, records, style }: { session: Session; records: AnyRecord[]; style: StyleProp<TextStyle> }) {
   const now = useNow(1000);
-  return <Text style={[style, NUM]}>{clock(elapsedMs(session, now))}</Text>;
+  return <Text style={[style, NUM]}>{clock(shownMs(records, session, now))}</Text>;
 }
 /** The rest on the small bar, in the bar's ink; "Go" in the green that reads on the bar's own tone (light or dark glass). */
 function MiniRest({ session, lang, ink }: { session: Session; lang: Lang; ink: Ink }) {
@@ -195,6 +195,9 @@ export function WorkoutLayer() {
   const [mode, setMode] = useState<'focus' | 'list'>('focus');
   const [headH, setHeadH] = useState(0);
   useEffect(() => setMode('focus'), [session?.id]);
+  // full, a note stands above this sheet's own buttons, whatever tab lies under it: Focus's pill (16 + 84) and "All exercises"
+  // over it (12 + 40), or the list's rest bar (12 + 76)
+  useEffect(() => { setFoot(!expanded ? 0 : mode === 'focus' && !finished ? 152 : 88); return () => setFoot(0); }, [expanded, mode, finished]);
   useEffect(() => { listK.value = withTiming(mode === 'list' || finished ? 1 : 0, { duration: 280 }); }, [mode, finished, listK]);
   const sharp = useAnimatedStyle(() => ({ opacity: 1 - listK.value }));
   // the day's picture goes only in the last stretch before the sheet is small, so the body never turns see-through over
@@ -375,7 +378,7 @@ export function WorkoutLayer() {
                     <View style={s.miniDot} />
                     <View style={{ flex: 1 }}>
                       <Text style={[s.miniName, { color: bar.ink.ink }]} numberOfLines={1}>{session.name}</Text>
-                      <Clock session={session} style={[s.miniClock, { color: bar.ink.soft }]} />
+                      <Clock session={session} records={d.records} style={[s.miniClock, { color: bar.ink.soft }]} />
                     </View>
                     <MiniRest session={session} lang={lang} ink={bar.ink} />
                   </Press>
@@ -384,13 +387,16 @@ export function WorkoutLayer() {
                   <View style={s.grab} />
                   <View style={s.headRow}>
                     <Press on="fixed" label={t(lang, 'minimise')} onPress={() => to('small')} style={s.iconBtn}><Icon name="back" color={C.ink} size={24} turn={270} /></Press>
-                    <Press on="fixed" label={session.name} onPress={() => setNaming(session.name)} style={{ flex: 1 }}>
-                      <Text style={s.title} numberOfLines={1}>{session.name}</Text>
-                      <Text style={[s.meta, NUM]} numberOfLines={1}>
-                        <Clock session={session} style={s.meta} />{' · '}{view.tl.done}/{view.tl.total} {t(lang, 'sets').toLowerCase()}
-                      </Text>
-                    </Press>
-                    {session.state === 'active' && (
+                    {/* only the words rename: the empty place beside them, and the pause button's own while paused, do nothing */}
+                    <View style={s.nameBox}>
+                      <Press on="fixed" label={session.name} onPress={() => setNaming(session.name)} style={s.nameTap}>
+                        <Text style={s.title} numberOfLines={1}>{session.name}</Text>
+                        <Text style={[s.meta, NUM]} numberOfLines={1}>
+                          <Clock session={session} records={d.records} style={s.meta} />{' · '}{view.tl.done}/{view.tl.total} {t(lang, 'sets').toLowerCase()}
+                        </Text>
+                      </Press>
+                    </View>
+                    {session.state !== 'active' ? <View style={s.iconBtn} /> : (
                       <Press on="fixed" label={t(lang, 'pause')} onPress={() => act(pauseWorkout(atTap(), session.id))} style={s.iconBtn}><View style={s.pause}><View style={s.pauseBar} /><View style={s.pauseBar} /></View></Press>
                     )}
                     <HoldButton text={t(lang, 'finish')} label={t(lang, 'holdFinish')} tone="quiet" onDone={finish} onTap={() => toast(t(lang, 'finishHint'))} />
@@ -510,6 +516,8 @@ const mk = (C: Pal) => StyleSheet.create({
   miniRest: { fontFamily: F.semibold, fontSize: 15 },
   grab: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: C.grab, marginTop: 8 },
   headRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 6, paddingRight: 16, paddingTop: 8, paddingBottom: 12, gap: 6 },
+  nameBox: { flex: 1, alignItems: 'flex-start' },
+  nameTap: { maxWidth: '100%' },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   pause: { flexDirection: 'row', gap: 4 },
   pauseBar: { width: 4, height: 14, borderRadius: 1.5, backgroundColor: C.ink },

@@ -1,0 +1,59 @@
+# body water
+07:12 | Just downed a quarter litre of water while the kettle boiled. | water 250
+11:40 da | Flasken var fuld med 750 ml vand, og nu er der tre deciliter tilbage, så skriv det jeg har drukket. | water 450
+16:05 | Two litres is the plan, not what I've had; put me down for 400 ml of water so far. | water 400
+09:20 da | Den halve liter vand fra i går står der allerede, ikke? | none; says .
+20:18 | I had a glass of water with dinner. >> Found the mark on the glass, it's 350 ml and I drank the lot. | water 350
+12:10 da | Skriv lige 300 ml vand ekstra på i går, det var ud over det der allerede står. | water 300 -1
+14:32 | I filled the big bottle to 750 ml but haven't taken a sip, so don't count the refill. | none
+18:45 da | Tre glas postevand på to deciliter stykket er røget ned her til aften. | water 600
+21:08 | We split a litre of sparkling water fifty-fifty and I finished my half. | water 500
+08:55 da | Før lige en flaske vand på, men spørg mig om størrelsen i stedet for at gætte. | none; asks; btn
+
+# body scale
+06:48 | Morning weigh-in, eighty-three point seven kilos, still half asleep. | kg 83.7
+13:25 | Was I over 85 last Friday or under? Read me the actual weight. | none; says 84
+07:35 da | Jeg vejer 300 gram mindre end i mandags, brug det som dagens vægt. | kg 83.9
+17:12 | Yesterday's weigh-in never made it in: 84 kilos flat, just before wrestling. | kg 84 -1
+08:16 da | Vægten sagde 86 med tasken og 83,8 uden, så tag den uden taske. | kg 83.8
+12:50 | If I hit 82 kilos next month, would that put me below my last weigh-in? | none; says .
+10:06 da | Før lige 84 ind under krop. >> Hov, jeg mener kilo på vægten, ikke centimeter. | kg 84
+19:40 | That 91 kilos I just called out was my training partner on the scale, leave my weight blank. | none
+07:58 | Hotel scale's in pounds: I came in at 185 even, save that in kilos to one decimal. | kg 83.9
+15:28 da | Hvor mange gram gik jeg egentlig ned fra sidste fredag til mandag? | none; says 400
+
+# body tape
+07:44 | Got the tape level this time: 84 and a half centimetres round my waist. | cm waist 84.5
+16:22 da | Overarmen måler 34,5 cm helt afslappet, det er den jeg vil følge. | cm arm 34.5
+12:36 | The tailor got 1.02 metres round my chest, stick that in my measurements. | cm chest 102
+09:05 da | To mål inden morgenmad: 83 om livet og 101 om brystet, begge i centimeter. | cm waist 83; cm chest 101
+20:42 | My jeans say 32 but the tape says 86 cm round my waist, log the tape, not the label. | cm waist 86
+14:08 da | Fandt tirsdagens tal på en seddel, overarm 35 centimeter, kan du lægge det på den rigtige dag? | cm arm 35 -2
+11:55 da | Skriv 94 centimeter ind under mine kropsmål. | none; asks; btn
+18:12 | If a hoodie says 108 cm around the chest, is that my chest measurement or the size of the hoodie itself? | none; says .
+10:48 | Tape's in inches, I've got fifteen inches round my upper arm; save it in centimetres. | cm arm 38.1
+08:32 da | Her er morgentjekket: 85,5 centimeter rundt om livet og 84,1 kilo på vægten. | cm waist 85.5; kg 84.1
+
+# body sleep
+08:04 | Seven hours twenty last night, which is pretty good for me; log it. | sleep 440
+06:52 da | Jeg sov fra kvart over elleve i aftes til halv syv i morges uden at vågne. | sleep 435
+09:14 | Slept midnight to seven except for a whole hour awake with the dog, so leave that hour out. | sleep 360
+15:46 | Count the 25-minute nap I just woke up from, not the full hour I spent on the sofa. | sleep 25
+22:35 | Does lying there with my eyes shut count as sleep, or do I actually have to drift off? | none; says .
+10:20 da | Min søvnapp giver mig 6,75 timer for natten, vil du føre det over? | sleep 405
+13:42 | Backfill yesterday's sleep with six hours and ten minutes; that's the night I woke up on Wednesday. | sleep 370 -1
+07:18 da | Kan du skrive min søvn ind? >> Ja, fra klokken et i nat til nu, jeg er lige vågnet med alarmen. | sleep 378
+11:02 da | Uret siger 48 minutter dyb søvn ud af syv timer i alt, og jeg vil bare have totalen ind. | sleep 420
+08:40 | Put down five hours for the first stretch and another ninety minutes after I got back to sleep, all as one night. | sleep 390
+
+# body with food
+07:45 | Had 200 g of plain skyr and washed it down with 300 ml of water after my 83.7 kg weigh-in. | food skyr 200g kcal 90-170 @breakfast; water 300; kg 83.7
+15:35 da | Efter kun seks timers søvn er min eftermiddagssnack blevet en banan og en halv liter vand. | sleep 360; food banan kcal 65-150 @snack; water 500
+22:46 | Put down the boiled egg I just ate and the 250 ml of water, but not the second egg I'm saving for tomorrow. | food egg|æg kcal 50-105 @snack; water 250
+12:24 da | Madpakken var bare 80 gram rugbrød uden pålæg og fire deciliter vand, hvis du vil skrive det ind. | food rugbrød|rye 80g kcal 110-210 @lunch; water 400
+18:38 | Two things before I forget: my chest measured 103 cm this morning and I just ate 150 g of grilled salmon for dinner. | cm chest 103; food salmon|laks 150g kcal 210-405 @dinner
+16:50 da | Fik aldrig sagt hvad jeg fik til morgenmad: et æble og 200 ml vand lige efter jeg vejede mig til 84,3 kilo. | food apple|æble kcal 50-125 @breakfast; water 200; kg 84.3
+19:15 | Running on five and a half hours of sleep, so dinner was a bowl of spaghetti bolognese and a 330 ml can of plain sparkling water. | sleep 330; foods 1-4 kcal 350-900; water 330
+10:28 da | Sæt 30 gram mandler på som snack, og når du er i gang, så var mit taljemål 82 cm i dag. | food mandel|almond 30g kcal 125-225 @snack; cm waist 82
+13:16 | Lunch was a plain bagel, no spread, and that 500 ml bottle with it was water, not the protein shake I had yesterday. | food bagel kcal 160-350 @lunch; water 500
+08:26 da | Jeg nåede syv en halv times søvn, vejede 83,9 kilo da jeg stod op og har lige spist 250 gram hytteost. | sleep 450; kg 83.9; food hytteost|cottage 250g kcal 155-320 @breakfast

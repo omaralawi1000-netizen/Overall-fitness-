@@ -27,7 +27,7 @@ import { Glass, GlassBackdrop } from '../ui/Glass';
 import { Press } from '../ui/Press';
 import { Pane } from '../home/Pane';
 import { F, INK, WALLPAPERS, type Ink } from '../home/look';
-import { skyAt } from '../home/brief';
+import { useLook } from '../ui/theme';
 import { bringInAll, pickBackup } from '../data/backups';
 import { pictureCover } from '../home/Places';
 import { closeCoach, takeLead, useCoachOpen } from './open';
@@ -76,8 +76,7 @@ function CoachScreen({ demo }: { demo: boolean }) {
   const [s, setS] = useState<Session | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => { coachSession(demo).then(setS, () => setFailed(true)); }, [demo]);
-  const sky = skyAt(new Date().getHours());
-  const ink = INK[WALLPAPERS[sky].tone];
+  const { sky, ink } = useLook();
   if (!s) {
     return (
       <Backdrop sky={sky}>

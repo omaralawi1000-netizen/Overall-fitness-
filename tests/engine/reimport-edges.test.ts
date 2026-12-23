@@ -1050,7 +1050,7 @@ describe('two phones side by side (the third outside review)', () => {
     const swapped = (d: Any) => { const x = d.sessions[0].exercises[0]; x.exerciseId = 'dips'; x.sets.push({ id: 's9', type: 'working', reps: 9, done: true, completedAt: Date.parse('2026-10-30T16:20:00Z') }); };
     const { said } = await bring(b, old(swapped), DAY2);
     expect(b.all('set').some((x) => x.id === 'old:set:ses1:s9')).toBe(false);
-    expect(said).toMatch(/Push \(30 Oct\): 1 set of dips stays out/);
+    expect(said).toMatch(/Push \(30 Oct\): 1 set of Dips stays out/);
     expect((await bring(b, old(swapped), DAY3)).said).not.toMatch(/stays out/);
   });
 

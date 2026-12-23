@@ -88,7 +88,7 @@ describe('code decides what happens', () => {
 
   it('a "do" that became an Apply button never says it already happened (Codex, PR #81)', async () => {
     const { f, turn } = await person({ waterMl: 2500 });
-    const s = await turn('I drank 500 ml of water', { say: "I've logged 500 ml.", actions: [{ how: 'do', name: 'log_water', ml: 500 }] });
+    const s = await turn('Should I drink 500 ml of water?', { say: "I've logged 500 ml.", actions: [{ how: 'do', name: 'log_water', ml: 500 }] });
     expect(f.e.allRecords().some((x) => x.kind === 'water')).toBe(false);
     expect(s.offers).toHaveLength(1);
     expect(s.text).toBe("I haven't changed anything yet. Tap the button below if you want it.");
@@ -241,24 +241,26 @@ describe('the reply schema: one exact shape per kind of action (4 Nov: shared op
   it('stays small enough for Claude to take together with the search and look tools', async () => {
     const { schemaSize, toJsonSchema } = await import('../../exam/providers');
     expect(schemaSize(toJsonSchema(REPLY_SCHEMA as never))).toEqual({ optional: 1, unions: 1 });
-    // 12 variants were refused with both tools on 22 Dec, 10 were taken: more needs one real call with both tools first
-    expect(REPLY_SCHEMA.properties.actions.items.anyOf.length).toBeLessThanOrEqual(9);
+    // refused with both tools: 12 variants (22 Dec), 10 with 35 fields (23 Dec). More needs one real call with both tools first
+    expect(REPLY_SCHEMA.properties.actions.items.anyOf.length).toBeLessThanOrEqual(7);
   });
 
   it('every action requires the fields its reader needs', () => {
     const variants = REPLY_SCHEMA.properties.actions.items.anyOf as { properties: { name: { enum: string[] } } & Record<string, unknown>; required: string[] }[];
     const required = Object.fromEntries(variants.flatMap((v) => v.properties.name.enum.map((n) => [n, v.required.filter((k) => k !== 'how' && k !== 'name')])));
     expect(required).toEqual({
-      set_target: ['key', 'value'], remember: ['text', 'topic', 'from', 'replacesId'], forget: ['id'], log_water: ['amount'], log_weight: ['amount'],
-      check_in: ['after', 'question', 'eventDay', 'memoryId'], close_check_in: ['id'],
-      move_session: ['from', 'to'], skip_sessions: ['from', 'to', 'routine'], log_food: ['food', 'amount', 'unit', 'kcal', 'protein', 'replacesId'], fix_food: ['id', 'amount'], fix_log: ['id', 'amount'],
+      set_target: ['id', 'amount'], remember: ['text', 'topic', 'from', 'replacesId'], forget: ['id', 'amount'], delete_entry: ['id', 'amount'], start_workout: ['id', 'amount'], undo_last: ['id', 'amount'],
+      ...Object.fromEntries(['log_water', 'log_weight', 'log_activity', 'log_sleep', 'log_measure'].map((n) => [n, ['what', 'amount', 'day']])), log_sets: ['exercise', 'sets', 'reps', 'kg', 'day'],
+      check_in: ['after', 'question', 'eventDay', 'memoryId'], close_check_in: ['id', 'amount'],
+      move_session: ['from', 'to', 'routine'], skip_sessions: ['from', 'to', 'routine'], log_food: ['food', 'amount', 'unit', 'kcal', 'protein', 'day', 'meal', 'replacesId'], fix_food: ['id', 'amount'], fix_log: ['id', 'amount'],
       shorten_workout: ['id', 'amount'],
     });
   });
 
   it('gives a shared id and amount back their own names', () => {
     const read = (a: Record<string, unknown>) => { const r = readReply({ say: 'ok', actions: [{ how: 'do', ...a }] }); return 'reply' in r ? r.reply.actions[0] : undefined; };
-    expect(read({ name: 'forget', id: 'm1' })).toEqual({ how: 'do', name: 'forget', memoryId: 'm1' });
+    expect(read({ name: 'set_target', id: 'protein', amount: 180 })).toEqual({ how: 'do', name: 'set_target', key: 'protein', value: 180 });
+    expect(read({ name: 'forget', id: 'm1', amount: 0 })).toEqual({ how: 'do', name: 'forget', memoryId: 'm1' });
     expect(read({ name: 'close_check_in', id: 'c1' })).toEqual({ how: 'do', name: 'close_check_in', itemId: 'c1' });
     expect(read({ name: 'log_water', amount: 500 })).toEqual({ how: 'do', name: 'log_water', ml: 500 });
     expect(read({ name: 'log_weight', amount: 82.4 })).toEqual({ how: 'do', name: 'log_weight', kg: 82.4 });

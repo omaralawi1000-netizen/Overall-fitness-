@@ -26,7 +26,8 @@ export function exerciseInfo(id: string, records: AnyRecord[] | Map<string, AnyR
   if (c) return { id, name: c.name, nameDa: c.nameDa, logType: c.logType, equipment: c.equipment, muscles: c.muscles, custom: false, ...step };
   const own = (records instanceof Map ? records.get(id) : records.find((r) => r.id === id)) as CustomExercise | undefined;
   if (own && own.kind === 'exercise') return { id, name: own.name, nameDa: own.nameDa, logType: own.logType, equipment: own.equipment, muscles: own.muscles, custom: true, ...step };
-  return { id, name: id.replace(/^old:exercise:/, '').replace(/[-_]/g, ' '), logType: 'weightReps', equipment: [], muscles: [], custom: false, ...step };
+  const name = id.replace(/^old:exercise:/, '').replace(/[-_]/g, ' ');
+  return { id, name: name.charAt(0).toUpperCase() + name.slice(1), logType: 'weightReps', equipment: [], muscles: [], custom: false, ...step };
 }
 export const exerciseName = (x: ExerciseInfo, lang: 'en' | 'da') => (lang === 'da' && x.nameDa ? x.nameDa : x.name);
 

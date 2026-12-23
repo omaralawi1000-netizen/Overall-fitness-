@@ -1,5 +1,31 @@
 # Progress
 
+## Session: what the OnePlus found, in one build (23 Dec 2026, afternoon; branch `claude/project-thread-jh9bwa`)
+`d98db5e` ran on the real OnePlus, lock screen and reminders included. Fixed, **not on a phone yet** (retest: `docs/native-app.md`, "The phone test", 2, 9 and 20 to 25):
+- **Two quick taps on Done logged two sets.** The card was redrawn between them, so the second tap was a true press on the new card. After any press the core now ignores Done for a second.
+- **The live bar never showed.** We asked for it from Android 36.1; the phone is 36.0. Now asked for in a way both know. A OnePlus also has a switch per app, off to begin with.
+- **Night colours on the day mountain:** each screen worked out the time of day for itself, once. Now one clock for the whole app, turning over on the hour and when Aven comes back.
+- **The empty place left of Finish** opened "Name": the name took the whole width. **White window on opening:** Android's start window had no colour; now Home's dark blue.
+- **Home led with last night's workout at 14:20:09 and lunch at 17:35.** One cause: the forgotten workout still counted as running. Home now shows the real day, with "Still open, 4 of 10 sets" and Open. Train shows the time up to his last set.
+- **Small:** an exercise the library doesn't know gets a capital letter; no second card "Pull, 4 of 10 sets" on the locked phone at "Rest over".
+- **Left as it is:** folded, "Still training?" shows only Done; a second button would cut the weight or the reps, and Finish is one unfold away. The screen that stayed dark once: no cause in Aven, watched at step 20.
+- Joined with it: Home `d2260f1`.
+
+## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
+Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?
+- **Before:** one buzz, a card that left by itself after three minutes, then silence. And the workout left the live bar exactly when the rest ended.
+- **Now, in the test app only:** the workout stays in the live bar and counts how long he is over; "Still resting?" with the next set at 2 minutes; "Still training?" at 5 with Done, +2 min and Finish; then quiet. Every case: `docs/workout.md`, "Still talking". Look, sound and words are placeholders.
+- **Now Bar:** ours fits Android's rules. Samsung shows it only for apps on its own list, or with one switch in Developer options (`docs/native-app.md`, "The live bar and Samsung's Now Bar"). Trying it on the S26 needs his yes.
+- **The folded card in one glance** (the locked phone hides the buttons and the small label): "Rest over · Overhead Press", under it "Set 1 · 52.5 kg × 10" and Done, the same on all three. With big letters the old one was too high and in Danish lost the reps.
+- **Checked:** 69 Kotlin tests on a pretend Android, `npm run verify`. `core-proof.mjs s1a` now also sits through five missed minutes on the locked emulator: 23 of 23 (reminders at 121 and 302 s, Finish into history). That emulator has no live bar, so the bar itself is unproven. The new card and the whole Thursday on `53ca87a` (run 51276864285): start-up green, lock screen 23 of 23, the Thursday 28 of 29; the miss is one slow swipe on Train that moved 48 px where the test wants 60, on a page this branch doesn't touch (29 of 29 on `5b7a4a1`). **Not on a real phone:** native-app.md, step 9b.
+- GPT didn't read it (the OpenAI account answers "billing not active", 23 Dec); Codex did: the question got lost after nine minutes in Aven, a clock set right after a late "Rest over" brought the reminder early, and a stop at the wrong instant lost one. All three fixed with tests.
+
+## Session: the Coach understands him natively (23 Dec 2026; branch `claude/project-thread-1v5jsd`, onto `claude/project-thread-jh9bwa`)
+- Omar, 23 Dec: "I wanted to like understand me natively ... it uses logic. Instead of just being dumb." Before, most of what he said he did ended on a button or a question.
+- What he tells the Coach is now logged at once, everything in the message, with Undo: `docs/coach/IN-APP.md` "In his own words". No screen changed.
+- 1,013 made-up sentences to test it (`exam/brains/said/`), half of them hidden. The same 338 before and after: 40% to 91% right. All 445 hidden ones, once: 88%.
+- Claude refused the first version of the reply format (10 shapes, 35 fields); it now has 7 shapes and takes it with every tool on.
+- **Not on a phone yet.** Next: in the one test app, then Omar talks to it.
 ## Session: the number polished, blur only under the bar, flights that don't stop, and a countdown that adds up (23 Dec 2026, 16:31 to 17:50; branch `claude/project-thread-iod8cl`)
 His words are in `docs/taste-log.md`.
 - **In the test app's code:** "until training" and "until your alarm" were a minute short beside the phone's clock (16:45 and 1 h 44 for 18:30). They now count from the minute the clock shows (`minutesTo` in `src/home/today.ts`).
@@ -77,12 +103,26 @@ Omar: "take a look at your work many times, see if it actually makes sense". Eve
   "Rest over" is one card, not a folded pair; the tap on Finish gave its hint. The one miss is the new test's own: it pulled Food downwards while Food was already at its top, so the page couldn't move.
   The test now pulls it up first. Next build for the OnePlus: `8c1cd7b` or later, with `--as-built`.
 - **On the OnePlus, locked, 23 Dec about 03:00 UTC (`8c1cd7b`, first part):** installing it over `103b06a` in the middle of a locked workout brought the workout back on the lock screen within 20 s with the right next set.
-  With only the core running, Done logged the set and started the rest, and Skip removed the rest and its alarm. Not looked at yet: that the set is in the history. Still to do with Omar: the one card at
-  "Rest over", swiping it away, slow swipes from a button, Finish, the Go bar, the alerts-off note.
+  With only the core running, Done logged the set and started the rest, and Skip removed the rest and its alarm.
 - **The new Home is in (23 Dec, `b77dcde` from `claude/project-thread-iod8cl`).** Joined without conflicts. Its date and "today" follow the day-start hour like Train and Food; its story runs on until 05:00, so late evening is
   still the evening. The build for the OnePlus needs Home's pictures (`AVEN_PLACES_DIR`, see docs/native-app.md "The home"); GitHub's build has none and shows a plain sky.
 - **The Coach on the OnePlus without a key, 23 Dec (`8c1cd7b`):** typed water, its correction, Undo and "undo" work, and a question that needs Claude asks for the key and keeps the words in the field. One fault, fixed: with that card showing,
   the next answer landed above it, out of sight behind the keyboard. The card now goes as soon as he sends something that needs no key; asking the question again brings it back. The Thursday test does exactly this.
+- **Passed on the OnePlus, 23 Dec about 03:30 UTC (`8c1cd7b`):** slow swipes from a button on Train and Food, a finger that stops a glide, the hint on Finish, a tap on the workout bar, and the four logged sets once each in the history.
+  Three small look faults seen there are fixed after `3b8e4eb`, not seen on a phone yet: the note stands clear of "All exercises"; "Next" sits in the middle of the bar; a page's words no longer read through the floating bars.
+  For the last one the bars are nearly solid (96 %) until the shared glass with its real blur comes in. Still to do with Omar: "Rest over" as one card and swiping it away, the green Go bar, the "Rest alerts are off" note.
+- **"Rest over" on the locked OnePlus, 23 Dec 04:38 his time (`8c1cd7b`):** posted 0.2 s after the rest ran out, a card of its own, and swiping it away brings the workout's card back with Done, which logs the set. Two things seen:
+  the workout's quiet card ("Push, 6 of 9 sets") stays under it on OxygenOS, and Done showed only after unfolding. The second is changed after `3b8e4eb`: folded, the card now shows the next set with Done beside it
+  (`res/layout/aven_next.xml`, the only layout of ours on the lock screen). Android never shows a folded notification's own buttons, so this is the one way. Not seen on a phone yet. The workout's own card can't have it: a custom layout takes away its Live Update.
+- **On GitHub's emulator, 23 Dec 04:07 UTC (`3b8e4eb`, with the new Home, run 51237934694):** start-up 9 of 9, lock screen 17 of 17, the Thursday 26 of 29. The slow swipes pass on Food and Train both. The three misses are one:
+  the test couldn't type its new question to the Coach, so the water after it was never corrected. The Coach's key card is therefore not proven on a screen yet.
+- **The same on `1e22a01`, 04:56 UTC (run 51244114601):** 9 of 9, 17 of 17 and 26 of 29, the same three. Now it is clear why: the phone's keyboard makes the first letter big ("How was my week") and the test took that for a typing fault. It reads past capitals now.
+  Seen on its pictures: with the phone locked and nothing unfolded, "Rest over" shows the exercise, the set and Done, and Done logs the set while the phone stays locked. OxygenOS may draw it differently.
+- **All green on `5b7a4a1`, 05:58 UTC (run 51251637224): start-up 9 of 9, lock screen 17 of 17, the Thursday 29 of 29.** One version with the newest Home (`ea0ef80`), the Coach that logs what he says at once (PR 207), Done on the folded card and
+  the three look fixes. New proof in it: the Coach's key card goes away once something is typed that needs no key, and "no, 250 ml" corrects the water after it. Next: the OnePlus, then the steps that need Omar.
+- **The version after it, `d98db5e`: all green on GitHub's emulator, 23 Dec 09:29 UTC (run 51288129994; 9 of 9, 23 of 23, the Thursday 29 of 29). The next build for the OnePlus.** It joins the reminders after a missed rest with "Rest over · Overhead Press" on the folded card (PR 208), Home `eb71201` and the Coach that moves or skips a workout in any words (PR 209).
+  The slow-swipe step pulls 320 px instead of 200: on PR 208's run one good swipe on Train moved 48 px, under the 60 it wants, because the emulator loses the start of a swipe. Its build for the OnePlus needs Home's pictures unpacked again.
+  The slow swipes now move 214 to 268 px. In the picture after the restart Home's sentence and widgets are still coming in; the same page run on its own fills them within seconds, on a slow machine too, so it is the opening and not a stuck page.
 - **Known, left alone: the age beside the workout on OxygenOS.** The locked OnePlus writes "Just now" or "1 minute ago" next to it, although the app asks for no time (`setShowWhen(false)`), and during a rest the time it gives
   is the rest's end, in the future. So the phone most likely counts from when the card was last posted, as it does for every app. No setting found that turns it off; posting the card again each minute would only hide it, at the cost of battery.
 - Confirmed on the OnePlus (`103b06a`): the empty tick circle is fixed, 3 of 3. On `3d8f892`, steps 5, 7, 10, 15, 16, 17, 18 (notifications off) and 11 passed. Open: 2, 3, 4, 8, 9, 12, 13, 19, 20 and the ringer half of 18; they need Omar.

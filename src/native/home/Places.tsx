@@ -29,7 +29,7 @@ export type Said =
   /** the moment of the day its words are about */
   | { type: 'at'; i: number }
   | { type: 'layer'; layer: PageLayer }
-  | { type: 'press'; press: Press | { act: 'workout' }; at: MomentKey }
+  | { type: 'press'; press: Press; at: MomentKey }
   | { type: 'tab'; tab: 'train' | 'food' | 'health' }
   | { type: 'coach' } | { type: 'you' }
   | { type: 'haptic'; ms: number };

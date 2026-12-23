@@ -10,11 +10,12 @@ import { millilitres, numbersIn, requestedMeasurements } from './untrusted';
 export type ScopeDecision = 'allow' | 'preview' | 'mismatch' | 'recurring' | 'ambiguous-food' | 'recipe-mismatch' | 'unclear-portion';
 const mealNames = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['snack', 'mellemmåltid'] } as const;
 export function namedMeal(text: string) {
-  const tokens: string[] = norm(text).match(/[\p{L}]+/gu) ?? [];
+  // "300 ml since lunch" is a time, not the meal
+  const tokens: string[] = norm(text).replace(/(?<!\p{L})(?:since|after|before|until|siden|efter|før|inden|indtil) (?:my |min )?\p{L}+/gu, ' ').match(/[\p{L}]+/gu) ?? [];
   const found = (Object.keys(mealNames) as (keyof typeof mealNames)[]).filter(key => mealNames[key].some(word => tokens.includes(word)));
   return found.length === 1 ? found[0] : undefined;
 }
-const dates = /\b\d{4}-\d\d-\d\d\b|\b(?:yesterday|last night|today|tomorrow|i går|i aftes|i dag|i morgen|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/giu;
+const dates = /\b\d{4}-\d\d-\d\d\b|\b(?:yesterday|last night|today|tomorrow|i går|i aftes|i dag|i morgen|monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)(?:ens)?)\b/giu;
 const weekdays = ['sunday søndag', 'monday mandag', 'tuesday tirsdag', 'wednesday onsdag', 'thursday torsdag', 'friday fredag', 'saturday lørdag'];
 const NEXT_WEEKDAY = /\b(?:next|næste) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/iu;
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().trim();
@@ -34,7 +35,7 @@ function absoluteOffsets(text: string, today: string): string {
 function mentionedDays(text: string, today: string, direction: 'future' | 'past', ordered = false): string[] {
   let anchor = today;
   return [...text.matchAll(dates)].map(([word]) => {
-    const w = norm(word);
+    const w = norm(word).replace(/dagens$/u, 'dag');
     if (/^\d{4}-/.test(w)) { anchor = w; return w; }
     if (/^(?:yesterday|last night|i går|i aftes)$/.test(w)) return addDays(today, -1);
     if (/^(?:tomorrow|i morgen)$/.test(w)) return anchor = addDays(today, 1);
@@ -150,7 +151,7 @@ function targetScope(p: Extract<Proposal, { name: 'set_target' }>, text: string)
   const own = clauses.filter((s) => targetWords[p.key].test(s));
   if (!own.length) return 'mismatch';
   const scoped = own.some((s) => {
-    const values = numbersIn(s);
+    const values = p.key === 'waterMl' && millilitres(s).length ? millilitres(s) : numbersIn(s);
     // In a "from A to B" request B is the proposed target.
     return values.at(-1) === p.value && (values.length === 1 || (values.length === 2 && /\b(?:from|fra)\s+\d/iu.test(s))) &&
       !/\b(?:by|med)\s+\d|\b(?:not|never|ikke|ikke ændre|keep|already|is|was|er|var|behold)\b|don['’]t/iu.test(s) &&
@@ -257,6 +258,24 @@ const PLAIN = /^(?:move|skip|cancel|pause|drop|just|only|this|my|the|next|from|t
 /** The only words besides two days and a routine with which a skip may act on every session between those days. */
 const SPAN_ASK = /^(?:skip|cancel|pause|drop|aflys|spring|over|please|could|can|will|you|kan|vil|du|my|mine|min|mit|the|all|alle|from|fra|on|på|workouts?|sessions?|training|træning|træninger|pas|passet|passene|tak)$/u;
 
+/**
+ * Told to change the plan in his own words ("no training today, I'm sick", "springer ben over på lørdag"): the model read which session he
+ * means. It still has to touch a day he named, for a move every day he named has to belong to one of the changes, and a session he named is the one there.
+ */
+export function planFits(p: Extract<Proposal, { name: 'skip_sessions' | 'move_session' }>, all: Proposal[], text: string, today: string, records: AnyRecord[]): boolean {
+  const said = comingDays(text, today), plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
+  if (!said || !plan || p.from < today || diffDays(p.to, today) > 14) return false;
+  // each day on its own, not in order: "legs on Friday, I can't on Thursday"
+  const days = mentionedDays(absoluteOffsets(text, today), today, 'future');
+  const touched = all.flatMap((x) => (x.name === 'skip_sessions' || x.name === 'move_session' ? [x.from, x.to] : []));
+  // "skip Saturday, and don't push it to Sunday": Sunday is no change, and Saturday is said
+  const own = days.filter((d) => d === p.from || d === p.to);
+  if (days.length && (!own.length || !(days.every((d) => touched.includes(d)) || (p.name === 'skip_sessions' && days.includes(p.from))))) return false;
+  const there = routineOn(plan, p.from);
+  const named = records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && foodWords(r.name).length > 0 && new RegExp(`(?<![\\p{L}])${norm(r.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(text));
+  return !!there && (!named.length || all.length > 1 || named.some((r) => r.id === there));
+}
+
 function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_session' }>, text: string, today: string, records: AnyRecord[], correctionFrom?: string): ScopeDecision {
   if (recurring.test(text)) return 'recurring';
   const said = text;
@@ -273,7 +292,10 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
   const mentioned = routines.filter((r) => foodWords(r.name).length && new RegExp(`(?<![\\p{L}])${norm(r.name).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?![\\p{L}])`, 'iu').test(text));
   const named = new Set(mentioned.map((r) => r.id));
   text = absoluteOffsets(text, today);
-  const days = mentionedDays(text, today, 'future', p.name === 'move_session');
+  // "legs on Friday instead of Thursday": the new day is said first
+  const swapped = p.name === 'move_session' && /(?:instead of|rather than|i stedet for|frem for)\s+(?:on |på |om )?\p{L}+[.!?]*\s*$/iu.test(text);
+  const days = mentionedDays(text, today, 'future', p.name === 'move_session' && !swapped);
+  if (swapped) days.reverse();
   if (days.some((d) => !isDayKey(d)) || !isDayKey(p.from) || !isDayKey(p.to) || p.from < today || diffDays(p.to, today) > 42) return 'mismatch';
   const leftover = mentioned.reduce((words, routine) => words.replaceAll(norm(routine.name), ' '), norm(text).replace(dates, ' '));
   const wordsOf = (t: string) => t.replace(/['’]s\b/gu, ' ').replace(/[^\p{L} ]/gu, ' ').split(/\s+/u).filter(Boolean);

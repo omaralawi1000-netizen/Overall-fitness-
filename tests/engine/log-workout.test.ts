@@ -9,7 +9,7 @@ import type { Activity, AnyRecord, Routine, Session, SetDone, Slot, WorkSet } fr
 import type { NewRecord, Op } from '../../src/engine/plan';
 import { CATALOG } from '../../src/engine/data/exercises';
 import { exerciseInfo, gainOnLast, lastTime, newBest, performances, startRoutine, suggest, summarize } from '../../src/engine/training';
-import { abandonSession, beginPlanned, elapsedMs, finishSession, forgotten, pauseSession, resumeSession, sessionDay, setsOf, startSession, tickSet, trainedSec } from '../../src/engine/workout';
+import { abandonSession, beginPlanned, elapsedMs, finishSession, forgotten, pauseSession, resumeSession, sessionDay, setsOf, shownMs, startSession, tickSet, trainedSec } from '../../src/engine/workout';
 import { renderTraining, trainingFacts } from '../../src/coach/training-facts';
 import { homeDay } from '../../src/home/home';
 import { homeNumbers } from '../../src/home/numbers';
@@ -167,6 +167,8 @@ describe('a workout left open', () => {
     expect(forgotten(e.allRecords(), get(e, 's'), t0 + 139 * MIN)).toBe(false);
     expect(forgotten(e.allRecords(), get(e, 's'), t0 + 141 * MIN)).toBe(true);
     const morning = ms('2026-12-21T07:30:00+01:00');
+    const shown = (now: number) => shownMs(e.allRecords(), get(e, 's'), now) / MIN;
+    expect([shown(t0 + 139 * MIN), shown(morning)], 'its clock stands at his last set, not at 14:20:09').toEqual([139, 20]);
     await andBack(e, finishWorkout(ctx(e, morning), 's'), () => {
       expect(get(e, 's')).toMatchObject({ state: 'finished', endedAt: t0 + 20 * MIN });
       expect(trainedSec(get(e, 's'))).toBe(1200);

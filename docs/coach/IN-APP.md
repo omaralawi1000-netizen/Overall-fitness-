@@ -52,8 +52,44 @@ key or no key, in Danish or English, with the same receipt and Undo as any other
   Something changed since is left alone. "yes" and "no" to the phone's own questions need no AI either.
 - **With no key** it asks the short question that settles it (which chicken, how many grams) instead of showing the key card.
   Anything that needs thinking still gets the card, which says what works without a key.
-- **A model can't use these actions** (`log_foods`, `log_activity`, `start_workout`, `move_planned`, `undo_last`): its reader
-  refuses them, so its schema, prompt and exam scores are unchanged.
+- **Only the phone's own** are `log_foods`, `log_set` and `move_planned`. Since 23 Dec the model may log a practice, start a
+  workout and undo too (next section).
+
+## In his own words
+Omar, 23 Dec: "I wanted to like understand me natively ... it uses logic. Instead of just being dumb." What the phone can't read for
+certain goes to the Coach, and what he tells the Coach he did is written down at once, everything in the message, each thing with its Undo.
+
+- **The model understands, the code writes.** Before, code checked the model's reading word by word against his sentence, and most real
+  sentences ended on a button. Now `finishTurn` runs what only writes down (`writesDown`) when the message tells something (`tells`: not
+  a pure question, a what-if or "don't log it") and nothing came from the web. Targets and notes keep their old checks. Moving one
+  session or skipping one day is done at once, whatever the verb ("I can't make it Saturday, legs on Friday"), unless he only wonders
+  ("might", "should I") or his words name other days (`tellsPlan`).
+- **Telling is not forbidding:** "I never put yesterday's wrestling in" and "don't put it on today" used to read as "don't log it", and "I don't
+  remember if my target is 160" as a private message that keeps nothing. Now only a real "don't log this" or "don't remember this" does that.
+- **"Saved" with nothing saved:** when the answer says so and changes nothing, the model is asked once more (`says-saved` in `slips.ts`); if it
+  still saves nothing, he is told that plainly. A second answer never loses what the first one was going to save, and while a
+  button waits the text has no sentence that says it is done.
+- **Misheard words:** the prompt says he dictates. "500 grams of skewer with blueberries" is skyr, and it is logged without asking.
+- **What it can write:** food, water, weight, sport, sets, sleep, a body measurement, a deleted entry, a started workout, the last
+  change undone (`own-log.ts`), on any past day. Two words in the exercise name carry the rest: "warm-up" and "correction". Sets go into the open workout, else into that day's finished one, else into a new finished one.
+  A night the watch already has stays the watch's, and he is told.
+- **It knows what he usually eats:** the fact sheet has USUAL FOODS (from his own log, 90 days) and yesterday's food by id, so "the usual",
+  "same as yesterday" and a food without an amount work. A food he logged before keeps his own calories, scaled (`likeLastTime`).
+- **The meal:** what he says, else his own habit around that hour (four days or more), else the clock (`mealAt`).
+- **It asks how much** only for one food alone, over about 150 kcal, that he doesn't usually eat, with no number anywhere in his words.
+- **Corrections** still have to fit: the amount comes from his words ("4", "half", "one more") and no other entry fits as well (`understoodFix`).
+- **The test:** `exam/brains/said/` has 1,013 things a person says, and what must be in the log after each. Half were written by GPT
+  and are never worked on, only scored. Run: `exam/brains/said-live.test.ts`.
+- **Scores, 23 Dec, the app's own model (Sonnet 5.5), the same 338 sentences:** before 135 right, 113 only on a button, 90 wrong; after
+  309 right, 4 on a button, 25 wrong. The hidden half went from 44 to 135 of 149, and nothing that was right went wrong. The whole hidden half, once,
+  at 93f41b6: 393 of 445 right (88%), 17 on a button, 35 wrong; of the 296 never run before, 256 (86.5%). Most misses were plan changes on a
+  button, now fixed as above (23 of the 24 such cases are done at once at 13787c5, none when he only wondered); the rest are an amount asked for though it was given and a part of a long message lost. These sentences are no
+  longer fresh: the next honest score needs new ones. GPT Astra as the
+  Coach, on two small samples that only partly overlap: 1 of 15 before, 14 of 14 after.
+- **Outside review:** GPT Astra read the change twice, 28 findings, 25 fixed with tests. Left: a second, separate workout on the same day joins the first; nothing marks a food as eaten by weight before or after
+  cooking unless he says it.
+- **His voice:** today that is the microphone on the phone's keyboard, and the words arrive as text. The app's own speech input still needs a pick
+  (`docs/INVENTORY.md` item 16); whatever it is, handing it his usual foods and lifts as expected words is what stops "skyr" becoming "skewer".
 
 ## Corrections
 "500 ml water", then "no, 250 ml" changes that entry; it never adds a second one (22 Dec; both Coaches added before). Food,

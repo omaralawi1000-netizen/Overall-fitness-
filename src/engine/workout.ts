@@ -75,6 +75,12 @@ export function lastSign(records: AnyRecord[], s: Session): number {
 export function forgotten(records: AnyRecord[], s: Session, now: number): boolean {
   return (s.state === 'active' || s.state === 'paused') && now - lastSign(records, s) >= FORGOTTEN_AFTER_MS;
 }
+/** The clock a workout shows: one left open stands where he left it, not at "14:20:09" the next afternoon. */
+export function shownMs(records: AnyRecord[], s: Session, now: number): number {
+  if (!forgotten(records, s, now)) return elapsedMs(s, now);
+  const at = lastSign(records, s);
+  return Math.max(0, at - (s.startedAt ?? s.at) - pausedUntil(s, at));
+}
 /** Paused time up to a moment inside the workout, from its events (one without them: what it counted). */
 export function pausedUntil(s: Session, t: number): number {
   let ms = 0, since: number | undefined;

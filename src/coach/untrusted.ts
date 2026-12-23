@@ -9,6 +9,8 @@
 import type { Proposal } from './actions';
 import { readBodyweight, readWater } from '../engine/parse/body';
 import { requestsCheckInWithdrawal } from './check-in';
+import { sentencesOf } from './language';
+import { FORGOT } from './privacy';
 
 export type UntrustedSource = 'web' | 'label' | 'product' | 'tool';
 
@@ -23,17 +25,21 @@ const W0 = '(?<![\\p{L}\\p{N}_])', W1 = '(?![\\p{L}\\p{N}_])';
 const words = (list: string) => new RegExp(`${W0}(?:${list})${W1}`, 'iu');
 
 /** words a person uses to ask for a change (English and Danish) */
-const ASK_WORDS = 'ask|remind|check in|follow up|spørg|spørge|mind|minde|følg|følge|set|change|update|raise|lower|increase|decrease|bump|keep in mind|log|add|track|record|save|remember|note|forget|delete|remove|drop|move|put|make it|sæt|sætte|ændr|ændre|opdater|opdatere|hæv|hæve|sænk|sænke|tilføj|tilføje|registrer|registrere|log|logge|gem|gemme|husk|huske|glem|glemme|slet|slette|fjern|fjerne|flyt|flytte|skriv|skrive|swap|reschedule|byt|bytte|ryk|rykke|læg|lægge|fix|correct|ret|rette|skip|skipping|cancel|clear|take out|pause|spring over|springe over|droppe|aflys|aflyse';
+const ASK_WORDS = 'ask|remind|check in|follow up|spørg|spørge|mind|minde|følg|følge|set|change|update|raise|lower|increase|decrease|bump|keep in mind|log|add|track|record|save|remember|note|forget|delete|remove|drop|move|put|make it|sæt|sætte|ændr|ændre|opdater|opdatere|hæv|hæve|sænk|sænke|tilføj|tilføje|registrer|registrere|log|logge|gem|gemme|husk|huske|glem|glemme|slet|slette|fjern|fjerne|flyt|flytte|skriv|skrive|swap|reschedule|byt|bytte|ryk|rykke|læg|lægge|fix|correct|ret|rette|skip|skipping|cancel|clear|take out|pause|springe?(?: \\p{L}+){0,3} over|droppe|aflys|aflyse';
 /** "don't change it", "do not log this", "ikke ændre", "lad være med at …": an ask turned down is not consent (Codex, PR #73) */
 const NOT_ASKED = new RegExp(`${W0}(?:don[’']?t|do not|never|not|no need to|without|ikke|aldrig|lad være med at|undlad at)\\s+(?:[\\p{L}\\p{N}_]+\\s+){0,2}?(?:${ASK_WORDS})${W1}`, 'giu');
 /** the words that ask for each kind of action: "log this bottle" asks to log, never to forget a memory (Codex, PR #73) */
+const LOGS = 'log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive';
 const ASK_FOR: Record<Proposal['name'], RegExp> = {
   set_target: words('set|change|update|raise|lower|increase|decrease|bump|make it|sæt|sætte|ændr|ændre|opdater|opdatere|hæv|hæve|sænk|sænke'),
   remember: words('remember|note|save|keep in mind|husk|huske|gem|gemme|skriv|skrive'),
   forget: words('forget|delete|remove|drop|glem|glemme|slet|slette|fjern|fjerne'),
   undo_set_log: /(?!)/u,
   log_set: /(?!)/u, // these run only from the phone's own readers (actions.ts LocalProposal)
-  log_foods: /(?!)/u, log_activity: /(?!)/u, start_workout: /(?!)/u, move_planned: /(?!)/u, undo_last: /(?!)/u,
+  log_foods: /(?!)/u, move_planned: /(?!)/u, undo_last: /(?!)/u,
+  log_activity: words(LOGS), log_sets: words(LOGS), log_sleep: words(LOGS), log_measure: words(LOGS),
+  start_workout: words('start|begin|begynd|begynde|starte|sæt[^.!?]* i gang'),
+  delete_entry: words('delete|remove|drop|slet|slette|fjern|fjerne'),
   shorten_workout: words('shorten|trim|forkort|kort ned'),
   check_in: /(?:^\s*|[,;.!?]\s*|\band\s+|\bog\s+)(?:(?:please|can you|will you|could you|vil du|kan du|gerne)\s+)*(?:ask me|remind me|(?:check in|follow up)(?: (?:with|on) me|(?: just)?(?: once)? after)|spørg(?:e)? mig|mind(?:e)? mig om|følg(?:e)? op)\b/iu,
   quiet_check_ins: words("don[’']?t ask me about|do not ask me about|stop asking me about|never ask me about|spørg mig ikke|spørg mig aldrig|lad være med at spørge mig"),
@@ -51,7 +57,10 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
  * "would it help to log more?", "skal jeg sænke?", "hvad hvis jeg hæver?". "Can you lower it?" stays a command (Codex, PR #81) */
 export const ADVICE = new RegExp(`${W0}(?:thinking (?:of|about)|considering|consider (?:skipping|moving)|overvejer|tænker på at|should (?:i|we)|shall (?:i|we)|would (?:i|it|that|this)|will (?:it|that|this)|is it|is that|do you think|what if|what about|how about|if i|worth it|good idea|skal (?:jeg|vi)|bør (?:jeg|vi)|burde (?:jeg|vi)|er det|vil det|ville det|synes du|tror du|hvad hvis|hvad med|hvis jeg)${W1}`, 'iu');
 /** the person's words say not to do something ("don't remember this", "ikke gem det") */
-export const saysNotTo = (text: string) => { NOT_ASKED.lastIndex = 0; return NOT_ASKED.test(text); };
+export const saysNotTo = (text: string) => { NOT_ASKED.lastIndex = 0; return NOT_ASKED.test(told(text)); };
+/** "I never logged yesterday's wrestling" tells what is missing, "don't put it on today" says which day it is: neither forbids the log */
+const told = (text: string) => text.replace(FORGOT, ' ').replace(/(?<!\p{L})(?:I|we|jeg|vi)(?:['’]ve| have| had| har| havde| fik)?(?: just| lige)? (?:never|not|didn['’]t|haven['’]t|ikke|aldrig)(?!\p{L})/giu, ' ')
+  .replace(/(?:don['’]t|do not|not|ikke) (?:put|log|count|skriv|sæt|læg)\p{L}* (?:it |that |den |det )?(?:on|under|for|til|på|i) (?:today|yesterday|i dag|i går|dag|går)(?!\p{L})/giu, ' ');
 /** A separate imperative can follow an advice request. Keep "should I drink and log it?" as one question. */
 function requestClauses(text: string): string[] {
   return text.replace(NOT_ASKED, ' ').split(/(?<=[!?\n])\s*|(?<=\.)(?!\d)\s*/u).flatMap((sentence) =>
@@ -126,6 +135,28 @@ export function asksFor(name: Proposal['name'], text: string): boolean {
  * it"): enough to show an Apply button, never to act. */
 export const hintsAt = (name: Proposal['name'], text: string): boolean =>
   asksFor(name, text) || requestClauses(text).some((s) => !ADVICE.test(s) && ASK_FOR[name].test(s));
+/** a clause that only asks or weighs something: "should I…", "what if…", "am I…", "skal jeg…" */
+const ASKING = /^[\s"'(]*(?:(?:so|and|or|eller|but|hey|ok(?:ay)?|hmm|uh|um|well|coach|så|og|men|hej|nå|øh)[ ,]+)*(?:should|shall|would|will|could i|can i|may i|is|are|am|do (?:i|you|we)|does|did (?:i|you|we)|have (?:i|you|we)|what(?! i (?:ate|had|did|drank)\b)|what['’]s|how|why|when(?:['’]s| do| did| is| should| was)|which|who|where|if|maybe (?:i|we)(?:['’]ll)?(?: (?:should|could|will|can|need))?|thinking|considering|imagine|suppose|say i|skal|bør|burde|ville?|må jeg|kan jeg|er (?:det|den|jeg|vi)|er(?= [^,.]*\?)|var (?:det|den|jeg)|har (?:jeg|du)|hvad|hvordan|hvorfor|hvornår|hvilke[nt]?|hvor|hvis|måske (?:skal|skulle|kan|bør|vil) jeg|overvejer)(?![\p{L}])/iu;
+const TOLD_TOO = /^(?:(?:and|but|because|og|men|fordi|for|så|so) )*(?:i|we|jeg|vi|oh yeah|oh right|nå ja|had|ate|just|drank|slept|did|log|add|fik|spiste|drak|sov|lige|log|tilføj|sæt|start|begynd|begin)(?!\p{L})(?! (?:should|could|would|can|skal|kan|bør))/iu;
+/**
+ * Does the message tell something (what he did, an order), and not only ask? "3 eggs, is that enough?" tells and asks. What
+ * was said, and how much, is the model's to read: this only stops a pure question, a what-if and a "don't log it".
+ */
+export const tells = (name: Proposal['name'], text: string): boolean =>
+  (!saysNotTo(text) || name === 'delete_entry' || name === 'undo_last' || (name === 'log_food' ? words(LOGS) : ASK_FOR[name]).test(text.replace(NOT_ASKED, ' '))) && text.replace(NOT_ASKED, ' ').split(/(?<=[!?\n])\s*|(?<=\.)(?!\d)\s*/u).some((sentence) => {
+    const parts = sentence.split(/,(?!\d)\s*/u).filter((x) => /[\p{L}\d]/u.test(x));
+    // "would two eggs, a banana and skyr be enough?" is one question; "how's my protein, I just had 3 eggs" also tells
+    return !!parts.length && (!ASKING.test(parts[0]) || parts.slice(1).some((x) => TOLD_TOO.test(x)));
+  });
+/** "I can't make it Saturday, do legs on Friday", "rykker bendag til søndag": told to change the plan, whatever the verb; not a maybe */
+const PLAN_WORDS = { move_session: words('move|push|shift|do|flyt|ryk|skub|tag'), skip_sessions: words('skipped|skip|cancel|drop|off|sprunget over|spring|springer|streg|drop') };
+const MAYBE = words('might|maybe|perhaps|probably|not sure|usually|normally|wish|måske|nok|ved ikke|plejer|gad vide');
+export const tellsPlan = (name: 'move_session' | 'skip_sessions', text: string): boolean =>
+  (tells(name, text) || (saysNotTo(text) && PLAN_WORDS[name].test(text.replace(NOT_ASKED, ' ')))) && !MAYBE.test(text) && !ADVICE.test(text);
+const SAYS_SAVED = /(?<!\p{L})(?:logged|saved|noted|added|recorded|logget|gemt|noteret|tilføjet|skrevet ned|registreret)(?!\p{L})/iu;
+const NOT_SAVED = /(?<!\p{L})(?:not|nothing|never|isn['’]t|haven['’]t|hasn['’]t|wasn['’]t|didn['’]t|can['’]t|couldn['’]t|no|if|once|when|you(?:['’]ve| have)?|ikke|intet|aldrig|ingen|hvis|når|du har|har du)(?!\p{L})/iu;
+/** the sentences of an answer that say something was written down ("Protein bar logged.", "Den er gemt") */
+export const saysSaved = (say: string): string[] => sentencesOf(say).filter((x) => SAYS_SAVED.test(x) && !NOT_SAVED.test(x) && !/\?\s*$/u.test(x));
 /** A volunteered answer whose subject matches the outstanding question can close that one experiment. */
 export function reportsOutcome(text: string, question: string): boolean {
   if (/[?]/u.test(text) || ADVICE.test(text)) return false;
@@ -185,7 +216,12 @@ const proposalNumbers = (p: Proposal): number[] => {
     case 'remember': return numbersIn(p.text);
     case 'forget': return [];
     case 'undo_set_log':
-    case 'log_foods': case 'log_activity': case 'start_workout': case 'move_planned': case 'undo_last': return []; // never from a model
+    case 'log_foods': case 'move_planned': case 'undo_last': // never from a model
+    case 'start_workout': case 'delete_entry': return [];
+    case 'log_activity': return p.minutes === undefined ? [] : [p.minutes];
+    case 'log_sleep': return [p.minutes];
+    case 'log_measure': return [p.cm];
+    case 'log_sets': return [p.sets, p.reps, p.kg];
     case 'log_set': return p.kg === undefined ? [p.reps] : [p.kg, p.reps];
     case 'shorten_workout': return [p.minutes];
     case 'move_session': return [];

@@ -8,9 +8,9 @@
  */
 import type { Routine } from '../engine/model';
 import { addDays, dayKeyAt, diffDays } from '../engine/time';
-import { exerciseInfo, exerciseName, performancesByExercise, routineList, suggest, type ExerciseInfo } from '../engine/training';
+import { exerciseInfo, exerciseName, performancesByExercise, routineList, suggest, tally, type ExerciseInfo } from '../engine/training';
 import { occurrenceId, type DayPlan, type PlannedItem } from '../engine/week';
-import { elapsedMs, openDrafts } from '../engine/workout';
+import { elapsedMs, forgotten, openDrafts } from '../engine/workout';
 import { loggedName } from '../food/library';
 import { standout } from '../progress/lifts';
 import { nextUp } from './running';
@@ -28,6 +28,8 @@ export type Press =
   | { act: 'food'; slot: Slot; day: string }
   /** start this routine */
   | { act: 'start'; routine: string }
+  /** the workout that is open */
+  | { act: 'workout' }
   /** the sheet that logs a practice (`occurrenceId`) */
   | { act: 'sport'; id: string }
   | { act: 'weigh' }
@@ -152,7 +154,9 @@ function nightOf(d: Day): { bed: number; alarm?: number; ring?: number; by?: num
 
 export function moments(d: Day): { list: Moment[]; now: number } {
   const { L } = d;
-  const open = openDrafts(d.records).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
+  const last = openDrafts(d.records).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
+  // two hours without a sign of him and it isn't what the day is about any more (engine/workout.ts, `forgotten`)
+  const [open, unended] = last && forgotten(d.records, last, d.now) ? [undefined, last] : [last, undefined];
   const today = sessionsOf(d), plan = planOn(d, d.key);
   // the training the day is about: the one running, the one just finished, the next one, one that has passed, the last one done
   const running: Session | undefined = open && { name: open.name.trim() || L('Workout', 'Træning'), text: open.name, at: Math.min(d.real, d.hourOf(open.startedAt ?? open.at)), end: d.real + 0.5, timed: true, done: false };
@@ -202,6 +206,11 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   const tomorrowRow = (): Pill => {
     const i = tomorrows[0] ?? nextSession(d);
     return i ? laterRow(i) : { t1: L('Your training', 'Din træning'), t2: L('Workouts and your week', 'Pas og din uge'), b: { act: 'open', tab: 'train', text: L('Open', 'Åbn'), quiet: true } };
+  };
+  /** One left open stands where he looks now: nothing else can start before it is finished or thrown away. */
+  const unendedRow = (s: NonNullable<typeof unended>): Pill => {
+    const { done, total } = tally(d.records, s.id), still = L('Still open', 'Stadig åben');
+    return { t1: s.name.trim() || L('Workout', 'Træning'), t2: total ? L(`${still}, ${done} of ${total} sets`, `${still}, ${done} af ${total} sæt`) : still, b: { act: 'workout', text: L('Open', 'Åbn') } };
   };
   // the very first open, at whatever hour it is
   const nothingYet = !d.records.some((r) => r.kind !== 'settings');
@@ -377,7 +386,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   };
 
   const tell: Record<MomentKey, () => Omit<Moment, 'at' | 'key'>> = { morning, lunch: () => mealMoment('lunch'), training, dinner: () => mealMoment('dinner'), night };
-  return { now, list: spots.map((s, i) => { const m = nothingYet && i === now ? welcome : tell[s.key](); return { key: s.key, at: s.at, ...m, say: [...new Set(m.say.map((x) => x.trim()).filter(Boolean))] }; }) };
+  return { now, list: spots.map((s, i) => { const m = nothingYet && i === now ? welcome : tell[s.key](); if (unended && i === now) m.pill = unendedRow(unended); return { key: s.key, at: s.at, ...m, say: [...new Set(m.say.map((x) => x.trim()).filter(Boolean))] }; }) };
 }
 
 const withPast = (past?: Past) => (past ? { past } : {});

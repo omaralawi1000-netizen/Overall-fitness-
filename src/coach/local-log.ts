@@ -237,7 +237,7 @@ function askBack(c: LocalContext, part: Part, acts: Act[], day: string, said = '
   const u = part.unclear![0];
   const alone = part.unclear!.length === 1;
   // the answer can come tomorrow: it keeps the meal and the day it would have had now
-  const now = day === c.today ? mealAt(c.now, c.tz) : undefined, meal = part.meal ?? now;
+  const now = day === c.today ? mealAt(c.now, c.tz, c.e.allRecords()) : undefined, meal = part.meal ?? now;
   const actions = acts.map((a) => (a.name === 'log_foods' && !a.meal && a.day === c.today && now ? { ...a, meal: now } : a.name === 'log_activity' ? { ...a, ...practiceDay(c, a) } : a));
   const pick = (row: FoodRow, foods: Food[], grams?: true): Pick<ModelReply, 'pick'> => ({ pick: { actions, row, foods: foods.map((f) => f.id), ...(grams ? { grams } : {}), ...(meal ? { meal } : {}), day, said, ...(part.about ? { about: true as const } : {}) } });
   // "I had a bad day" is not a food nobody knows
