@@ -10,7 +10,7 @@ import { coachChat, type Kept } from '../../src/coach/chat';
 import { dated } from '../../src/coach/look-back';
 import { liveTalk } from '../../src/coach/live-talk';
 import { Engine } from '../../src/engine/engine';
-import { asItStood, bringMine, type Backup } from '../../tools/voice-test/page/mine';
+import { asItStood, bringMine, withThen, type Backup } from '../../tools/voice-test/page/mine';
 import { madeUpOldAven } from '../engine/fixtures/madeUp';
 import { oldData } from '../engine/fixtures/oldBackup';
 
@@ -21,7 +21,7 @@ async function opened(files: Backup[], now: number) {
   const kept: Kept = { get: (_k, or) => or, put: () => {} };
   const chat = coachChat({ engine: () => e, kept, lang: () => 'en', tz: () => TZ, now: () => now, ask: async () => ({ error: 'none', usd: 0, ms: 0 }) });
   const live = liveTalk({ chat, engine: () => e, now: () => now, tz: () => TZ, lang: () => 'en', say: () => {}, know: () => {} });
-  const said = live.start().instructions + then;
+  const said = withThen(live.start().instructions, then);
   live.stop();
   return { e, until, then, said };
 }
@@ -31,7 +31,11 @@ it('an old copy: its last day is said, and how things stood then comes with it',
   const { until, then, said, e } = await opened([backup(old)], Date.parse(LAST) + 40 * DAY);
   expect(until).toBe(LAST.slice(0, 10));
   expect(said).toMatch(/In it the last workout in the gym is from \w+day 20\d\d-\d\d-\d\d, the last food is from \w+day /u);
+  expect(said).toMatch(/the last night of sleep is from \w+day/u);
   expect(said).toContain('0 finished sessions logged');
+  // the lifts stand once, as they were
+  expect(said.match(/^LIFTS/gmu)).toHaveLength(1);
+  expect(said).not.toContain('STEP RECORD');
   expect(then).toMatch(/AS IT STOOD ON [\s\S]*[1-9]\d* finished sessions logged[\s\S]*LIFTS/u);
   expect(then).not.toMatch(/^(?:PLAN|MEMORY|USUAL|TODAY|NOW)/mu);
   expect(e.all('session').length).toBeGreaterThan(10);

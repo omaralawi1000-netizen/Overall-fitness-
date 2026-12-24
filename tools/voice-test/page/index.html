@@ -17,6 +17,7 @@
   <section id="hello">
     <h1>Talk to the Coach</h1>
     <p id="whose">A test with a made-up person. Nothing here is your real log.</p>
+    <p><b>The mic</b> is for one thing: tap, say it, tap again. Food is just written down.<br><b>Talk</b> is for a real conversation.</p>
     <p>Try:</p>
     <ul>
       <li>“What's my workout today?”</li>
@@ -29,7 +30,14 @@
 </main>
 <footer>
   <p id="state" role="status"></p>
-  <button id="talk" type="button" aria-label="Start talking"><span id="ring" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><g class="mic"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></g><rect class="stop" x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+  <form id="bar">
+    <input id="text" type="text" placeholder="Write, or tap the mic" aria-label="Write to the Coach" autocomplete="off" enterkeyhint="send">
+    <button id="mic" type="button" aria-label="Say one thing"><span id="loud" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><g class="mic"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></g><path class="done" d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+  </form>
+  <div id="row">
+    <label id="read"><input id="aloud" type="checkbox" role="switch"><span aria-hidden="true"></span>Read answers out loud</label>
+    <button id="talk" type="button" aria-label="Start talking"><span id="ring" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path class="wave" d="M4 10v4M8 6.5v11M12 3.5v17M16 6.5v11M20 10v4"/><rect class="stop" x="6" y="6" width="12" height="12" rx="2.5"/></svg><span class="wave">Talk</span><span class="stop">End</span></button>
+  </div>
 </footer>
 <audio id="sound" autoplay></audio>
 <script type="module" src="./main.ts"></script>

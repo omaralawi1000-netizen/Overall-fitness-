@@ -361,6 +361,8 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
     const g = obj(must(st.goals)), units = obj(must(st.units)), b = obj(st.body);
     const targets: Settings['targets'] = {};
     for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'waterMl'] as const) if (num(g[k])) targets[k] = g[k];
+    // old Aven took any number as ml: a "3" typed there means litres (Omar's own backup, 24 Dec)
+    if (targets.waterMl && targets.waterMl > 0 && targets.waterMl <= 20) targets.waterMl *= 1000;
     const body = {
       ...(num(b.birthYear) ? { birthYear: b.birthYear } : {}), ...(b.sex === 'male' || b.sex === 'female' ? { sex: b.sex } : {}),
       ...(num(b.heightCm) ? { heightCm: b.heightCm } : {}), ...(num(b.goalWeightKg) ? { goalWeightKg: b.goalWeightKg } : {}),

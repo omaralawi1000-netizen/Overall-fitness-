@@ -23,6 +23,7 @@ header { padding: calc(env(safe-area-inset-top) + 12px) 16px 12px; border-bottom
 #hello .quiet, #hello p { color: var(--soft); }
 #hello .quiet { font-size: 14px; margin-top: 8px; }
 #hello a { color: inherit; }
+#hello b { color: var(--ink); font-weight: 600; }
 .coach { font-size: 20px; line-height: 1.4; text-wrap: pretty; }
 .me { color: var(--soft); }
 .me::before { content: 'You  '; font-size: 13px; opacity: .75; }
@@ -34,15 +35,34 @@ header { padding: calc(env(safe-area-inset-top) + 12px) 16px 12px; border-bottom
 .change.undone p { color: var(--soft); text-decoration: line-through; }
 .note { color: var(--soft); font-size: 15px; }
 
-footer { display: grid; justify-items: center; gap: 12px; padding: 10px 16px calc(env(safe-area-inset-bottom) + 20px); }
+footer { display: grid; gap: 12px; padding: 10px 16px calc(env(safe-area-inset-bottom) + 16px); }
 #state { min-height: 1.45em; color: var(--soft); font-size: 15px; font-variant-numeric: tabular-nums; text-align: center; }
-#talk { position: relative; width: 80px; height: 80px; border-radius: 50%; background: var(--go); color: #101113; display: grid; place-items: center; }
-#talk:active { transform: scale(.96); }
-#talk svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-#talk .mic rect { fill: currentColor; }
-#talk .stop { display: none; fill: currentColor; stroke: none; }
-.live #talk .mic, .opening #talk .mic { display: none; }
+#bar { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 6px; border-radius: 34px; background: var(--card); }
+#text { min-width: 0; font: inherit; color: inherit; background: none; border: 0; outline: 0; padding: 0 8px 0 16px; }
+#bar:focus-within { outline: 1px solid #4a4e54; }
+#text::placeholder { color: var(--soft); opacity: 1; }
+#mic { position: relative; width: 56px; height: 56px; border-radius: 50%; background: var(--go); color: #101113; display: grid; place-items: center; }
+#mic:active, #talk:active { transform: scale(.96); }
+svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mic rect { fill: currentColor; }
+#mic .done, .saying #mic .mic, #talk .stop { display: none; }
+.saying #mic .done { display: block; }
+#loud { position: absolute; inset: 0; border-radius: 50%; background: var(--go); opacity: 0; z-index: -1; will-change: transform; }
+.saying #loud { opacity: .25; }
+#row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 6px; }
+#read { display: flex; align-items: center; gap: 12px; min-height: 48px; color: var(--soft); font-size: 15px; cursor: pointer; }
+#aloud { position: absolute; opacity: 0; }
+#aloud + span { flex: none; width: 46px; height: 28px; border-radius: 14px; background: #3a3d42; transition: background .2s; }
+#aloud + span::after { content: ''; display: block; width: 22px; height: 22px; margin: 3px; border-radius: 50%; background: #cfd2d6; transition: transform .2s; }
+#aloud:checked + span { background: var(--go); }
+#aloud:checked + span::after { transform: translateX(18px); background: #101113; }
+#aloud:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+#talk { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 116px; height: 56px; padding: 0 22px 0 18px; border-radius: 28px; background: #2c2f33; font-weight: 600; }
+#talk svg .stop { fill: currentColor; stroke: none; }
+.live #talk, .opening #talk { background: var(--go); color: #101113; }
+.live #talk .wave, .opening #talk .wave { display: none; }
 .live #talk .stop, .opening #talk .stop { display: block; }
-#ring { position: absolute; inset: 0; border-radius: 50%; background: var(--go); opacity: 0; z-index: -1; will-change: transform; }
+.live #mic, .opening #mic, .live #read, .opening #read { visibility: hidden; }
+#ring { position: absolute; inset: 0; border-radius: 28px; background: var(--go); opacity: 0; z-index: -1; will-change: transform; }
 .live #ring { opacity: .22; }
 footer { isolation: isolate; }

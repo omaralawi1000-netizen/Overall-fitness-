@@ -24,10 +24,11 @@ export async function bringMine(e: Engine, files: Backup[]): Promise<string | un
     if (status !== 'saved' && status !== 'noop') throw new Error('Your old Aven backup could not be read in.');
   }
   const records = e.allRecords().filter((r) => !r.deleted);
-  const last = (...kinds: string[]) => records.reduce((d, r) => { const day = r.day ?? dayKeyAt(r.at, r.tz); return kinds.includes(r.kind) && day > d && day <= today ? day : d; }, '');
+  // a day from the watch counts as a night only when it has sleep in it
+  const last = (...kinds: string[]) => records.reduce((d, r) => { const day = r.day ?? dayKeyAt(r.at, r.tz); return kinds.includes(r.kind) && (r.kind !== 'healthDay' || r.sleepMin) && day > d && day <= today ? day : d; }, '');
   const until = last('session', 'food');
   if (!until || diffDays(today, until) < 2) return undefined;
-  const ends = ([['workout in the gym', last('session')], ['food', last('food')], ['night of sleep', last('sleep', 'health')], ['weigh-in', last('bodyweight')], ['sport or activity', last('activity')]] as const)
+  const ends = ([['workout in the gym', last('session')], ['food', last('food')], ['night of sleep', last('sleep', 'healthDay')], ['weigh-in', last('bodyweight')], ['sport or activity', last('activity')]] as const)
     .filter(([, day]) => day).map(([what, day]) => `the last ${what} is from ${dated(day)}`).join(', ');
   // the voice and the thinking behind it both read what is remembered about them
   await e.commit({ type: 'import', label: 'how old the log is', source: 'import', ops: [{ op: 'create', record: {
@@ -40,6 +41,12 @@ export async function bringMine(e: Engine, files: Backup[]): Promise<string | un
 /** the parts of the sheet that say how things were going; the rest stands on today's sheet */
 const THEN = /^(?:FINDINGS|LAST 28 DAYS|FINISHED SESSIONS|LIFTS|LATEST LOGGED SLEEP|SLEEP|WEIGHT)/u;
 const ROOM = 12_000;
+
+/** Today's sheet without what an old copy makes misleading there: a lift with one session left in the window, and steps of a day that had just begun. */
+const cleared = (sheet: string) => sheet.replace(/^LIFTS \(.*\n(?:- .*\n)*/mu, '').replace(/^STEP RECORD.*\n/mu, '');
+
+/** What the voice starts with when the copy is old: today's sheet, and how things stood on the copy's last day. */
+export const withThen = (instructions: string, then: string) => (then ? cleared(instructions) + then : instructions);
 
 /** How things stood on the last day of an old copy, counted by the app itself: today's sheet has only empty weeks. */
 export function asItStood(records: AnyRecord[], until: string | undefined, now: number, tz: string): string {
