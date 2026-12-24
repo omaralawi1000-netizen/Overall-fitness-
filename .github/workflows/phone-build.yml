@@ -124,6 +124,18 @@ jobs:
         run: |
           node tools/native-app/fake-watch/build.mjs "$RUNNER_TEMP/fake-watch.apk"
           node tools/native-app/data-proof.mjs emulator-5554 watch "$RUNNER_TEMP/aven-test.apk" "$RUNNER_TEMP/fake-watch.apk"
+      # up at once: what follows takes another half hour
+      - name: Keep the watch's results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watch-results
+          path: |
+            ${{ runner.temp }}/aven-proofs/data-proof-watch-*/results.json
+            ${{ runner.temp }}/aven-proofs/data-proof-watch-*/log.txt
+            ${{ runner.temp }}/aven-proofs/data-proof-watch-*/*.png
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Done from the lock screen (S1a)
         if: success() || failure()
         run: |

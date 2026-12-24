@@ -933,8 +933,8 @@ function watch() {
   });
   step('steps, resting heart rate, the run and the weigh-in are there; the gym session the watch saw is not a second workout', () => {
     const days = Object.fromEntries(live(first, 'healthDay').map((d) => [d.day, [d.steps, d.restHr]]));
-    const acts = live(first, 'activity').map((a) => [a.day, a.type, a.minutes, a.distanceKm, a.kcal, a.avgHr, a.maxHr]), kg = live(first, 'bodyweight').map((w) => [w.day, w.kg]);
-    return { ok: days[THURSDAY]?.[0] === 5000 && days[THURSDAY]?.[1] === 54 && days[before]?.[0] === 7000 && acts.length === 1 && acts[0][1] === 'run' && acts[0][2] === 30 && JSON.stringify(kg) === JSON.stringify([[before, 82.3]]), detail: { days, acts, kg } };
+    const acts = live(first, 'activity').map((a) => [a.day, a.type, a.durationSec, a.distanceM, a.kcal, a.avgHr, a.maxHr]), kg = live(first, 'bodyweight').map((w) => [w.day, w.kg]);
+    return { ok: days[THURSDAY]?.[0] === 5000 && days[THURSDAY]?.[1] === 54 && days[before]?.[0] === 7000 && acts.length === 1 && acts[0][1] === 'run' && acts[0][2] === 1800 && JSON.stringify(kg) === JSON.stringify([[before, 82.3]]), detail: { days, acts, kg } };
   });
   const toWatch = () => { toTabs('Health'); tap(/^Watch/, { scroll: true }); };
   const syncAgain = () => { tap('Sync now', { scroll: true }); find('Sync now', 60); sleep(1000); };
