@@ -47,6 +47,7 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
   log_water: words('log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive'),
   log_weight: words('log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive'),
   move_session: words('move|swap|reschedule|flyt|flytte|byt|bytte|ryk|rykke|læg|lægge'),
+  change_plan: words('swap|switch|replace|change|add|remove|drop|take out|put|move|make|build|write|set|train|rename|delete|pause|break|byt|bytte|skift|udskift|erstat|ændr|ændre|tilføj|fjern|sæt|flyt|lav|træn|træne|slet|pause|ferie|syg|sick|holiday'),
   skip_sessions: words('skip|skipping|drop|cancel|clear|take out|pause|spring over|springe over|droppe|drop|aflys|aflyse|fjern|fjerne|pause'),
   log_food: words('log|add|track|record|registrer|registrere|tilføj|tilføje|logge|skriv|skrive|ate|had|drank|spiste|fik|drak'),
   // a correction: "no, 2 eggs", "it was 150 g", "nej, to æg", "det var 3"
@@ -224,7 +225,7 @@ const proposalNumbers = (p: Proposal): number[] => {
     case 'log_sets': return [p.sets, p.reps, p.kg];
     case 'log_set': return p.kg === undefined ? [p.reps] : [p.kg, p.reps];
     case 'shorten_workout': return [p.minutes];
-    case 'move_session': return [];
+    case 'move_session': case 'change_plan': return [];
     case 'skip_sessions': return [];
     case 'log_food': return [p.amount];
     case 'fix_food': return [p.amount];

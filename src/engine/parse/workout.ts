@@ -188,6 +188,8 @@ const isBarbell = (e: CatalogExercise) => e.equipment[0] === 'barbell';
 export interface ExerciseMatch { exercise: CatalogExercise; score: number }
 
 export function matchExercises(query: string, pool: CatalogExercise[] = CATALOG, limit = 5): ExerciseMatch[] {
+  // the short forms people write: "db bench"
+  query = query.replace(/\bdbs?\b/giu, 'dumbbell').replace(/\bbb\b/giu, 'barbell');
   const q = tokens(query);
   if (!q.length || !pool.length) return [];
   const foldedQuery = fold(query);

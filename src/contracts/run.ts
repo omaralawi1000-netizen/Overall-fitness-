@@ -6,15 +6,17 @@
  * back). The request id is the action id, so a retry gets the first answer instead of a second change.
  */
 import { apply, check, readProposal, type Proposal } from '../coach/actions';
+import { planStamp, planSteps } from '../coach/change-plan';
 import type { Engine } from '../engine/engine';
 import { ACTIVITY_NAMES } from '../engine/logActivity';
+import { dayKeyAt } from '../engine/time';
 import { readRequest, SURFACE_SOURCE, type CommandAnswer } from './commands';
 
 /**
  * Actions the AI's reader has no branch for, because a model never proposes them: logging a set by words (the target
  * and revision come from his workout) and quieting a topic (his own ask). Their checked parameters are the proposal.
  */
-export const LOCAL_ONLY: ReadonlySet<string> = new Set(['log_set', 'undo_set_log', 'quiet_check_ins', 'log_foods', 'log_activity', 'start_workout', 'move_planned', 'undo_last']);
+export const LOCAL_ONLY: ReadonlySet<string> = new Set(['log_set', 'undo_set_log', 'quiet_check_ins', 'log_foods', 'log_activity', 'start_workout', 'move_planned', 'undo_last', 'change_plan']);
 
 /** Optional fields a command may carry that the AI's reader never reads (a model may not set them). */
 const READER_SKIPS: Readonly<Record<string, readonly string[]>> = {
@@ -22,7 +24,7 @@ const READER_SKIPS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** The checked parameters as the phone's own proposal, where the two are shaped differently. */
-function localProposal(e: Engine, name: string, p: Record<string, unknown>): Proposal | { error: string } {
+function localProposal(e: Engine, name: string, p: Record<string, unknown>, o: { now: number; tz: string }): Proposal | { error: string } {
   if (name === 'log_foods') {
     const { foodId, amount, unit, portionId, estimated, ...rest } = p;
     return { ...rest, name, items: [{ foodId, qty: { amount, unit, ...(portionId ? { portionId } : {}) }, ...(estimated ? { estimated } : {}) }] } as Proposal;
@@ -35,6 +37,12 @@ function localProposal(e: Engine, name: string, p: Record<string, unknown>): Pro
   if (name === 'undo_last') {
     const what = e.actions().find((a) => a.id === p.actionId)?.label;
     return what ? { name, actionId: String(p.actionId), what } : { error: 'no such change' };
+  }
+  if (name === 'change_plan') {
+    const say = (k: string) => String(p[k] ?? ''), records = e.allRecords();
+    const steps = [{ change: say('change'), routine: say('routine'), exercise: say('exercise'), to: say('to'), when: say('when') }];
+    const made = planSteps(records, steps, { today: dayKeyAt(o.now, o.tz, e.all('settings')[0]?.dayStartHour ?? 0), now: o.now, lang: 'en' });
+    return 'why' in made ? { error: made.why } : { name, steps, stamp: planStamp(records, made.ops) };
   }
   return { ...p, name } as Proposal;
 }
@@ -50,7 +58,7 @@ export async function runEngineCommand(e: Engine, raw: unknown, o: { now: number
   const first = await e.storedChange(r.request.requestId);
   if (first) return { status: 'accepted', actionId: first.action.id, label: first.action.label };
   const local = LOCAL_ONLY.has(r.spec.coach);
-  const read = local ? localProposal(e, r.spec.coach, r.request.params) : readProposal({ ...r.request.params, name: r.spec.coach });
+  const read = local ? localProposal(e, r.spec.coach, r.request.params, o) : readProposal({ ...r.request.params, name: r.spec.coach });
   if ('error' in read) return { status: 'refused', reason: read.error };
   // The Coach's reader leaves out a few optional fields the AI may not set (a past day, a check-in's outcome). Only
   // those are carried over from the checked parameters; a field the reader normalised away on purpose (plan.skip's

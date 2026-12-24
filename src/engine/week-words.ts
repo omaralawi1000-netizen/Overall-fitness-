@@ -127,7 +127,8 @@ export function consequence(records: AnyRecord[], edit: Edit, today: string): Wo
   const order = (p: PlannedItem, q: PlannedItem) => first(id(p)) - first(id(q));
   const moved = [...y].filter(([k, i]) => x.has(k) && x.get(k)!.day !== i.day).map(([, i]) => i).sort(order);
   const added = [...y].filter(([k]) => !x.has(k)).map(([, i]) => i);
-  const gone = [...x].filter(([k]) => !y.has(k)).map(([, i]) => i);
+  // what a rotation says is next has no day to lose: it stays next
+  const gone = [...x].filter(([k, i]) => !y.has(k) && i.from !== 'rotation').map(([, i]) => i);
   const timed = [...y].filter(([k, i]) => x.has(k) && x.get(k)!.day === i.day && x.get(k)!.time !== i.time).map(([, i]) => i);
   if (!moved.length && !added.length && !gone.length && !timed.length) return null;
   return both((l) => {

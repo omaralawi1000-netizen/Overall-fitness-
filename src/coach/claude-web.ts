@@ -168,20 +168,22 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
       : why(-1, o.lang()));
     try {
     const body: Json = claudeBody(model, req, effort);
-    const look = turn?.look, search = turn?.search;
+    const look = turn?.look, plan = turn?.plan, search = turn?.search;
     // their records first: that tool is there on every message, so the cached start of the prompt stays the same
-    if (look || search) {
-      body.system = [...body.system, { type: 'text', text: [look?.note, search?.note].filter(Boolean).map((n) => `\n\n${n}`).join('') }];
-      body.tools = [...(look ? [look.tool] : []), ...(search ? [SEARCH_TOOL] : [])];
+    if (look || plan || search) {
+      body.system = [...body.system, { type: 'text', text: [look?.note, plan?.note, search?.note].filter(Boolean).map((n) => `\n\n${n}`).join('') }];
+      body.tools = [...(look ? [look.tool] : []), ...(plan ? [plan.tool] : []), ...(search ? [SEARCH_TOOL] : [])];
     }
-    const mayLook = () => !!look?.left() && ms() < LOOK_MS, maySearch = () => !!search?.left() && ms() < SEARCH_MS;
+    const mayLook = () => !!look?.left() && ms() < LOOK_MS, mayPlan = () => !!plan?.left() && ms() < LOOK_MS, maySearch = () => !!search?.left() && ms() < SEARCH_MS;
+    /** answered on the phone, at once */
+    const own = (name: string) => name === look?.tool.name || name === plan?.tool.name;
     let inTurn = true;
     let usd = 0;
     let final: Json[] = [];
     let stop = '';
     // at most 4 requests: the answer, or a search, a second search and then the answer (code allows two searches); one more
-    // when the records can be read too
-    const rounds = look ? 5 : 4;
+    // when the records can be read too, and one when the plan can be changed (stand-ins, the change, another try)
+    const rounds = 4 + (look ? 1 : 0) + (plan ? 1 : 0);
     for (let round = 0; round < rounds; round++) {
       let res: Response;
       try {
@@ -206,14 +208,15 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
         }
       } catch { return { error: lost(), usd, ms: ms() }; }
       usd += usage ? costOf(model, { input_tokens: 0, output_tokens: 0, ...usage }) : 0;
-      if (stop !== 'tool_use' || !(look || search)) { final = blocks; break; }
+      if (stop !== 'tool_use' || !(look || plan || search)) { final = blocks; break; }
       const results: Json[] = [];
       let served = false;
       const uses = blocks.filter((x) => x.type === 'tool_use');
       for (const b of uses) {
-        const mine = !!look && b.name === look.tool.name && mayLook(), web = !!search && b.name === 'search' && maySearch();
-        served ||= mine || web;
+        const mine = !!look && b.name === look.tool.name && mayLook(), change = !!plan && b.name === plan.tool.name && mayPlan(), web = !!search && b.name === 'search' && maySearch();
+        served ||= mine || change || web;
         const content = mine ? look.run(b.input)
+          : change ? plan.run(b.input)
           : web ? await search.run(String(b.input?.query ?? ''), b.input?.deep === true, b.input?.fresh === true)
             : 'Limit reached: answer now with what you have, and say what you could not confirm.';
         results.push({ type: 'tool_result', tool_use_id: b.id, content });
@@ -223,16 +226,16 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
       // 14 Dec). A second search, or a reply that already said something, keeps the tool round. Looks in the records go the
       // same way, a second one too
       const quiet = !blocks.some((x) => x.type === 'text' && String(x.text ?? '').trim());
-      if (inTurn && quiet && results.length && (round === 0 || uses.every((b) => b.name === look?.tool.name))) {
+      if (inTurn && quiet && results.length && (round === 0 || uses.every((b) => own(b.name)))) {
         const last = body.messages.at(-1);
-        const found = uses.map((b, i) => `${b.name === 'search' ? `Web search for "${String(b.input?.query ?? '')}" (the search you asked for)` : `Their records, ${JSON.stringify(b.input)} (the look you asked for)`}:\n${results[i].content}`).join('\n\n');
+        const found = uses.map((b, i) => `${b.name === 'search' ? `Web search for "${String(b.input?.query ?? '')}" (the search you asked for)` : b.name === plan?.tool.name ? `change_plan ${JSON.stringify(b.input)} (the change you asked for)` : `Their records, ${JSON.stringify(b.input)} (the look you asked for)`}:\n${results[i].content}`).join('\n\n');
         const had = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content;
         body.messages = [...body.messages.slice(0, -1), { ...last, content: [...had, { type: 'text', text: found }] }];
       } else { inTurn = false; body.messages = [...body.messages, { role: 'assistant', content: blocks }, { role: 'user', content: results }]; }
       // out of searches, looks, time or rounds, or asking only for what is used up: the next request may only answer (the Brave test's run 1 looped without an answer)
-      if (!served || !(mayLook() || maySearch()) || round >= rounds - 2) body.tool_choice = { type: 'none' };
+      if (!served || !(mayLook() || mayPlan() || maySearch()) || round >= rounds - 2) body.tool_choice = { type: 'none' };
       // a look is instant but the answer after it is a whole new one: it gets its own time
-      if (uses.some((b) => b.name === look?.tool.name)) { clearTimeout(deadline); deadline = setTimeout(cancel, 60_000); }
+      if (uses.some((b) => own(b.name))) { clearTimeout(deadline); deadline = setTimeout(cancel, 60_000); }
     }
     if (stop === 'refusal' || stop === 'max_tokens' || stop === 'tool_use') return { error: why(0, o.lang()), usd, ms: ms() };
     const text = final.filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('');
