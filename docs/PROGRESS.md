@@ -5,6 +5,21 @@ A page on made-up data where Omar talks to Gemini Live 1 or Duplex 1. It looks t
 - **Checked:** the tools (5 tests), the page against a pretend Google, the spending stop. **Not checked:** a real talk. Google's account has no credit (402).
 - **Next:** when the credit is there, run `clips.mjs` and `try.mjs` on the PC, then Omar tries it on the phone.
 
+## Session: old Aven's lost working parts back, and Codex's list of 36 faults (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
+After the reading below. No look changed anywhere; what has no button yet is in `docs/INVENTORY.md`, "Buttons to place".
+- **From old Aven:** two exercises in turn (on the lock screen too), the screen staying on in a workout, a note on an exercise that comes back next time, goals by date, water in one tap, copying a whole day, every workout by month with a search, what he wrote on a day, his own meals by name.
+- **A miss** can be saved as a miss in one call after Done. The button comes with the new workout screen.
+- **Codex (GPT) read the app's code:** 6 of 10, 36 faults, each checked and real (the shared folder's `aven2/codex-review-2026-12-24/README.md`). This branch has 2 to 5, 11 to 18, 22, 25 to 31, 33 and 34; the Coach's own are with the Coach's thread. The ones that could lose or falsify something:
+  - Undo hid a workout he had trained in since, or moved a set to the exercise he had swapped out. It now takes back the rest and leaves that, or says it can't.
+  - The wrong backup, Undo, then the right one: everything both held stayed gone.
+  - A correction on the number pad was lost when the lock screen logged the same set first; a flick on the weight ran on into the reps.
+  - Targets: a light day read as a bad day, a plank swapped for bench asked for one rep, the same lift twice in a routine got one target. The machine's help counted as weight lifted.
+  - The rest rang after the last set of the workout. A rest he skipped came back.
+- **Left out on purpose:** 32 (a wrong order after the phone's clock was set back by hand; it means reading the history in another way) and 35 (it can't happen while there is one version of the data).
+- **A night written down by hand** now stays when the watch says something else, a holiday is no failed week, and a lift he swapped out is not next week's work.
+- **Checked:** a test for each, seen failing first, except 28's button and 30 (a full phone), which are only in the screens. All tests, types and the Android bundle: see the pull request. **Not checked:** on a phone (`docs/native-app.md`, "The phone test", 30 and 31).
+- **Weakest point:** the workout's rules sit in plain code with tests; how the pad and the pairs feel in the hand nobody has tried.
+
 ## Session: the whole app read again, old against new (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
 Omar: "You don't take a look at the code, see what's already implemented... or the whole overall app, how the back end, how anything works, how it can be better." Read in code, both apps, all but the Coach (what else was only skimmed: `docs/INVENTORY.md` section 9). What came out is in
 the one list, `docs/INVENTORY.md`, marked *24 Dec*. Five things that were simply wrong are fixed, for the test app, with no change to how anything looks:
@@ -105,7 +120,13 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     a pause once he carries on, so the clock goes on from where it stood and the length holds only training. The same for a pause, the lock screen and the Coach; Undo takes it back.
   - **"Still resting?" sank under an older card** once he had seen it. Android orders a locked phone's cards by the time they carry, and ours carried the end of the rest, for its clock.
     A reminder now carries its own moment and draws the clock itself. What Android doesn't allow: staying above something that comes after it, or above a chat. Test: steps 9 and 15.
-  With it: PR #211, the Coach check and the next set's target. Left for the phone, once Omar has unlocked it: step 9 with the live switch off and after an unlock, step 20 in a pocket.
+  With it: PR #211, the Coach check and the next set's target. Left for the phone: step 20 in a pocket.
+- **Fifth round (`872b7a4`, live switch off, 24 Dec before morning).** Passed: the clock after two and a half hours, always one card with Done at 0, 2 and 5 min, a newer build over the top in the middle
+  of a workout. Two faults in step 9, fixed in the build after `c96d3dc`, not on a phone yet:
+  - **"Rest over" sank under an older card** within half a minute; the two reminders, which carry their own moment, stayed on top. It is made the same way as those now.
+  - **Unlocked and locked again, there was no Done without unfolding.** Omar, 24 Dec: can Done be there "without being expanded"? Now it always is while the phone is locked: before the
+    first set, in a rest, after Skip, paused and over. Locked, the workout's card is our own layout; unlocked it is Android's plain one, which can be in the live bar. No setting and no guess,
+    since no app can tell whether the OnePlus draws its live bar (`docs/workout.md`, "Locked"). A better layout for the card is being drawn elsewhere; this one stays until he has picked.
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
 Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?
@@ -291,7 +312,7 @@ Omar: "take a look at your work many times, see if it actually makes sense". Eve
 - His own weight jump per exercise now comes over (`Settings.weightSteps`; the strength thread reads it), and stairs, warm-ups and recovery are no longer "other".
 - His real files on the PC (22 Dec, counts only): 2 Nov brings 2,083 records, 3 Dec then 43 more; nothing damaged, Undo exact. The 3 Dec file is a tenth of the size, and that showed a fault in his phone's order (3 Dec, 2 Nov, fresh): the fresh one would have looked like old Aven started over, and new targets stayed out. Fixed.
 - Next: the same test in that order (3 Dec, then 2 Nov), then a fresh file on the day he switches. The 13 Dec file isn't on the PC; no real file has yet brought a changed target or week.
-- Still no place in Aven 2, so not brought over (said in the report): target history, daily notes, weekly reviews, progress photos, dictation choices, training goal and equipment.
+- Still no place in Aven 2, so not brought over (said in the report): weekly reviews, progress photos, dictation choices, training goal and equipment.
 
 ## Session: every setting changeable, logic only (22 Dec 2026; branch `claude/project-thread-q1e0n5`, from `3737211`)
 - Built `src/engine/settings.ts`: language, name, weight, distance and length units, day start, week start, default rest and birth year, sex, height, goal weight and the six food targets, with allowed values, Undo and tests (`tests/engine/settings.test.ts`, also on SQLite). No screen changed. One new optional field, `Settings.body` (also brought over by the old Aven import; nothing reads it yet).

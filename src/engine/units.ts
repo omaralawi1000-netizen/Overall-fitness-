@@ -33,6 +33,13 @@ export function parseNum(input: string | number | undefined | null): number | un
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** A number in a box of its own (a weight, a distance): both marks are the decimal mark, however many digits follow, so "0,125" km is
+ *  125 m. No thousands and no minus. Undefined for blanks and junk. */
+export function parseDecimal(text: string): number | undefined {
+  const x = text.trim().replace(',', '.');
+  return /^\d*\.?\d+$|^\d+\.$/.test(x) ? Number(x) : undefined;
+}
+
 const NUM_FMT = new Map<string, Intl.NumberFormat>();
 /** A number the way the language writes it, at most `max` decimals. */
 export function fmtNum(v: number, lang: 'en' | 'da', max = 1): string {

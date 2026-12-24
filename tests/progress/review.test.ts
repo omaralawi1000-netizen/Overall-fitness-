@@ -64,6 +64,26 @@ describe('what to work on', () => {
     expect(p[2]).toMatchObject({ now: 0, usual: 4 });
   });
 
+  it('a stuck lift that was swapped out of its routine, or not done for two weeks, is not next week’s work', () => {
+    const stuck = (items: string[]) => {
+      const l = new Log(plus(w(5), 6));
+      l.put({ id: 'push', kind: 'routine', name: 'Push', order: 0, items: items.map((exerciseId, i) => ({ id: `i${i}`, exerciseId, sets: 3 })) });
+      for (let i = 0; i < 6; i++) {
+        l.workout(w(i), day({ 'bench-press': [80, 8], 'overhead-press': [50 + i, 8] }), { routineId: 'push' });
+        l.workout(plus(w(i), 3), day({ 'back-squat': [100 + i, 8], 'seated-cable-row': [60 + i, 10] }), { name: 'Legs' });
+      }
+      return l;
+    };
+    expect(kinds(stuck(['bench-press', 'overhead-press']), w(5))).toEqual(['beat']);
+    expect(kinds(stuck(['incline-db-press', 'overhead-press']), w(5))).toEqual(['keep']);
+    const gone = new Log(plus(w(7), 6));
+    for (let i = 0; i < 8; i++) {
+      gone.workout(w(i), day({ ...(i < 6 ? { 'bench-press': [80, 8] as [number, number] } : { 'dumbbell-bench-press': [30, 8] as [number, number] }), 'overhead-press': [50 + i, 8] }));
+      gone.workout(plus(w(i), 3), day({ 'back-squat': [100 + i, 8], 'seated-cable-row': [60 + i, 10] }), { name: 'Legs' });
+    }
+    expect(kinds(gone, w(7))).toEqual(['keep']);
+  });
+
   it('a light week and the first week back judge no lift and no muscle', () => {
     const light = new Log(plus(w(6), 6));
     for (let i = 0; i < 6; i++) { light.workout(w(i), day({ 'bench-press': [80, 8], 'overhead-press': [50, 8] })); light.workout(plus(w(i), 3), day({ 'back-squat': [100, 8], 'seated-cable-row': [60, 10] })); }

@@ -12,10 +12,10 @@
  * Old Aven's data is read defensively, like its own `normaliseData`: a damaged item is skipped and counted, never guessed.
  */
 import { asEngineError, type Engine, type Result } from './engine';
-import { SCHEMA, type Activity, type ActivityType, type AnyRecord, type Bodyweight, type CustomExercise, type FoodDataSource, type FoodItem, type FoodLog, type FoodPart, type HealthDay, type Kind, type MemoryCard,
+import { SCHEMA, type Activity, type ActivityType, type AnyRecord, type Bodyweight, type CustomExercise, type DayNote, type FoodDataSource, type FoodItem, type FoodLog, type FoodPart, type HealthDay, type Kind, type MemoryCard,
   type MemoryTopic, type Measurement, type Nutrients, type Plan, type Routine, type Session, type Settings, type Slot, type Water, type WorkSet, type Equipment, type LogType, type Action } from './model';
 import { checkRecord, uses, type Op } from './plan';
-import { dayKeyAt, isDayKey, wallClock } from './time';
+import { addDays, dayKeyAt, isDayKey, wallClock } from './time';
 import { deepEqual, newId } from './util';
 import { summarise, countKinds } from './backup';
 import { capped, nameList, nameRecord, partList } from './import-words';
@@ -252,7 +252,9 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
     push({ ...env(`old:foodItem:meal:${m.id}`, at, undefined), kind: 'foodItem', type: 'meal', name: m.name, parts: parts as FoodPart[] } as FoodItem, 'saved meals');
   }
 
-  // food
+  // food. A meal of his own goes by its name (day.ts `mealName`): the id old Aven gave it says nothing here
+  const meals = new Map(['breakfast', 'lunch', 'dinner', 'snacks'].map((m) => [m, m]));
+  for (const m of list(data.settings?.meals)) if (str(m?.id) && str(m.name) && !meals.has(m.id)) meals.set(m.id, m.name.trim());
   for (const f of each(data.entries)) {
     const snap = f?.snap, qty = f?.qty;
     if (!str(f?.id) || !dayKey(f.date) || !num(f.at) || !snap || !str(snap.name) || !qty || !num(qty.amount)) { bad('food'); continue; }
@@ -261,9 +263,10 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
     const portion = qty.unit === 'g' || qty.unit === 'ml' ? { amount: qty.amount, unit: qty.unit }
       : { amount: qty.amount, unit: 'portion' as const, ...(str(arr(snap.portions).find((p: Any) => p?.id === qty.portionId)?.label) ? { label: arr(snap.portions).find((p: Any) => p?.id === qty.portionId).label } : {}) };
     const basisAmount = num(f.base) ? (snap.basis === 'ml' ? { ml: f.base } : { grams: f.base }) : {};
-    push({ ...env(`old:food:${f.id}`, f.at, f.date), kind: 'food', name: snap.name, meal: str(f.mealId) ? f.mealId : 'snacks', ...(str(snap.foodId) ? { foodRef: itemIds.get(snap.foodId) ?? `old:${snap.foodId}` } : {}),
+    push({ ...env(`old:food:${f.id}`, f.at, f.date), kind: 'food', name: snap.name, meal: (str(f.mealId) && meals.get(f.mealId)) || 'snacks', ...(str(snap.foodId) ? { foodRef: itemIds.get(snap.foodId) ?? `old:${snap.foodId}` } : {}),
       dataSource: f.quick ? 'quick' : SRC[snap.source] ?? 'custom', portion, ...basisAmount, ...(['raw', 'cooked', 'dry'].includes(snap.state) ? { state: snap.state } : {}),
       estimated: !!f.estimated, nutrients, ...(str(snap.brand) ? { brand: snap.brand } : {}), ...(str(f.note) ? { note: f.note } : {}) } as FoodLog, 'food');
+    if (nutrients.kcal === undefined) doubt.add(`old:food:${f.id}`); // lost its numbers there: never a reason to empty them here
   }
 
   for (const w of each(data.water)) {
@@ -302,6 +305,14 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
   }
   for (const id of partly) doubt.add(id);
   for (const [day, v] of days) push({ ...env(`health:${day}`, noon(day), day), kind: 'healthDay', ...v } as HealthDay, 'health days');
+
+  // what he wrote on a day, in old Aven's two boxes
+  const box = data.settings?.language === 'da' ? ['Træning', 'Mad'] : ['Training', 'Food'];
+  for (const x of each(data.notes)) {
+    if (!dayKey(x?.date)) { bad('day notes'); continue; }
+    const note = [x.training, x.nutrition].flatMap((t, i) => (str(t) && t.trim() ? [`${box[i]}: ${t.trim()}`] : [])).join('\n');
+    if (note) push({ ...env(`old:dayNote:${x.date}`, noon(x.date), x.date), kind: 'dayNote', note } as DayNote, 'day notes');
+  }
 
   // the Coach's memory
   for (const m of each(data.memory)) {
@@ -352,12 +363,15 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
       ...(num(b.birthYear) ? { birthYear: b.birthYear } : {}), ...(b.sex === 'male' || b.sex === 'female' ? { sex: b.sex } : {}),
       ...(num(b.heightCm) ? { heightCm: b.heightCm } : {}), ...(num(b.goalWeightKg) ? { goalWeightKg: b.goalWeightKg } : {}),
     };
+    // the calorie goals before this one: old Aven noted the day each began and what it was before
+    const was = arr(data.targets).filter((x: Any) => dayKey(x?.from) && (x.prev === undefined || num(x.prev))).map((x: Any) => ({ to: addDays(x.from, -1), value: (x.prev ?? null) as number | null }))
+      .sort((a, b) => (a.to < b.to ? -1 : 1));
     // the person's own weight jump per exercise
     const weightSteps = Object.fromEntries(Object.entries(obj(data.increments)).filter(([, kg]) => num(kg) && kg > 0).map(([id, kg]) => [exId(id), kg]));
     push({ ...env('settings', o.now, undefined), kind: 'settings', ...(Object.keys(weightSteps).length ? { weightSteps } : {}), ...(Object.keys(body).length ? { body } : {}), language: st.language === 'da' ? 'da' : 'en',
       dayStartHour: num(st.dayStartHour) && st.dayStartHour >= 0 && st.dayStartHour <= 6 ? st.dayStartHour : 0, weekStart: st.weekStart === 0 ? 0 : 1,
       units: { weight: units.weight === 'lb' ? 'lb' : 'kg', distance: units.distance === 'mi' ? 'mi' : 'km', length: units.length === 'in' ? 'in' : 'cm' },
-      restDefaultSec: num(st.restDefaultSec) ? st.restDefaultSec : 120, targets, ...(str(st.name) ? { name: st.name } : {}) } as Settings, 'settings');
+      restDefaultSec: num(st.restDefaultSec) ? st.restDefaultSec : 120, targets, ...(was.length ? { targetsWas: { kcal: was } } : {}), ...(str(st.name) ? { name: st.name } : {}) } as Settings, 'settings');
   }
 
   // what doesn't come over yet, and why
@@ -367,9 +381,10 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
   skip('remembered dictation choices', keys('choices'), LATER);
   skip('training goal, experience, equipment and days', data.settings?.profile ? 1 : 0, 'Aven 2 has no place for them yet. They stay safe in old Aven.');
   skip('heavy-day catch-ups', n('catchUps'), 'The Coach phase decides these again from your food log.');
-  skip('target history', n('targets'), 'Comes with the Food phase (judging each day against its own target). Your current targets did come over.');
   skip('weekly reviews', n('reviews'), 'Comes with the Coach phase.');
-  skip('daily notes', n('notes'), 'Comes with the Coach phase.');
+  skip('favourite foods', n('favourites'), 'Aven 2 has no favourites: what you eat often comes first by itself.');
+  skip('days with body water, bone or temperature', list(data.health).filter((h: Any) => ['bodyWaterKg', 'boneKg', 'bodyTemp', 'skinDelta', 'skinBase'].some((k) => num(h?.[k]))).length, 'Aven 2 has no place for those numbers. The rest of the day came over.');
+  skip('watch workouts you deleted', n('hcGone'), 'When Aven 2 reads your watch it may show them again.');
   skip('progress photos', Math.max(n('photos'), o.photos ?? 0), 'Comes with the Progress phase. They stay safe in old Aven.');
   skip('Coach chat messages', o.chat ?? 0, 'Comes with the Coach phase. They stay safe in old Aven.');
   if (data.demo) skipped.push({ what: 'demo data', count: 1, why: 'Old Aven still had its demo data switched on: some workouts or foods may be made up.' });

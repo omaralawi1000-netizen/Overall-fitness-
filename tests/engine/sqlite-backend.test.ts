@@ -38,6 +38,7 @@ await import('./reimport-edges.test');
 await import('./backup-file.test');
 await import('../app/store.test');
 await import('./history-reads.test');
+await import('./undo.test');
 await import('./log.test');
 await import('./log-workout.test');
 await import('./week.test');

@@ -10,7 +10,7 @@ import { dayKeyAt, deviceTz } from '../../../engine/time';
 import { routineFor, startEmpty, startRoutine } from '../../../engine/training';
 import { openDrafts } from '../../../engine/workout';
 import type { WeightUnit } from '../../../engine/units';
-import { appEngine, sayIfNotSaved } from '../../data/db';
+import { appEngine, sayIfNotSaved, takeBack } from '../../data/db';
 import { toast } from '../../nav';
 import { t, type Lang } from './words';
 import { APP_LANG } from '../../lang';
@@ -93,7 +93,7 @@ export function act(r: Logged, undo?: string, failed?: () => void): string | nul
   if (failed) void result.then((x) => { if (x.status === 'failed') failed(); });
   else sayIfNotSaved(engine, id, result, label);
   // a thrown-away workout comes back only while no other one is open (never two at once)
-  if (undo) toast(undo, () => { if (type === 'session.discard' && engine && openDrafts(engine.allRecords()).length) return; void engine?.undo(id); }, 'Undo', { key: id });
+  if (undo) toast(undo, () => { if (type === 'session.discard' && engine && openDrafts(engine.allRecords()).length) return; if (engine) takeBack(engine, id); }, 'Undo', { key: id });
   return id;
 }
 

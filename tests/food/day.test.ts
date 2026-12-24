@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord, FoodLog } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
+import { wallClock } from '../../src/engine/time';
 import { foodById } from '../../src/food/library';
-import { amountLabel, copyFoods, dayTitle, dayView, dialFor, figureText, markComplete, preview, startQty, toQty, weekStrip } from '../../src/food/day';
+import { amountLabel, copyDay, copyFoods, dayTitle, dayView, dialFor, figureText, markComplete, preview, startQty, toQty, weekStrip } from '../../src/food/day';
 
 let n = 0;
-const env = (day: string, h = 8) => ({ v: 1, at: Date.parse(`${day}T${String(h).padStart(2, '0')}:00:00+01:00`), tz: 'Europe/Copenhagen', day, source: 'tap', createdAt: 0, updatedAt: 0, rev: 1 });
+const env = (day: string, h = 8) => ({ v: 1, at: Date.parse(`${day}T${String(h).padStart(2, '0')}:00:00+01:00`), tz: 'Europe/Copenhagen', day, source: 'tap' as const, createdAt: 0, updatedAt: 0, rev: 1 });
 const food = (day: string, o: Partial<FoodLog> = {}): FoodLog => ({
   id: `f${n++}`, kind: 'food', ...env(day), name: 'Skyr', meal: 'breakfast', dataSource: 'reference', foodRef: 'dtu:1693',
   portion: { amount: 150, unit: 'g' }, grams: 150, estimated: false, nutrients: { kcal: 90, protein: 16 }, ...o,
@@ -99,6 +100,26 @@ describe('copying', () => {
     expect(r).toMatchObject({ day: '2026-12-06', meal: 'lunch', name: 'Skyr', nutrients: { kcal: 90, protein: 16 }, at: 5 });
     expect(r.id).not.toMatch(/^f\d+$/);
     expect('rev' in r || 'createdAt' in r).toBe(false);
+  });
+});
+
+describe('copying a whole day', () => {
+  const clockOf = (r: FoodLog) => { const c = wallClock(r.at, r.tz); return `${c.h}:${String(c.min).padStart(2, '0')}`; };
+  const copied = (a: ReturnType<typeof copyDay>) => a!.ops.map((o) => (o as { record: FoodLog }).record);
+  const day = [settings, food('2026-12-05'), food('2026-12-05', { ...env('2026-12-05', 19), meal: 'dinner', name: 'Chili', nutrients: { kcal: 700 } }), food('2026-12-04', { name: 'Other day' })];
+  it('every meal lands in its own meal, at the time it was eaten, so what is usual for him stays right', () => {
+    const a = copyDay(day, { from: '2026-12-05', to: '2026-12-08' }, { tz: 'Europe/Copenhagen' });
+    expect(copied(a).map((r) => [r.day, r.meal, r.name, clockOf(r)])).toEqual([['2026-12-08', 'breakfast', 'Skyr', '8:00'], ['2026-12-08', 'dinner', 'Chili', '19:00']]);
+    expect(a!.label).toBe('Copied 2 foods');
+  });
+  it('a snack after midnight stays on its day, also in the summer-time week', () => {
+    const night = { ...settings, dayStartHour: 4 } as AnyRecord, late = food('2027-03-26', { at: Date.parse('2027-03-27T01:30:00+01:00') });
+    const [r] = copied(copyDay([night, late], { from: '2027-03-26', to: '2027-03-29' }, { tz: 'Europe/Copenhagen' }));
+    expect([r.day, new Date(r.at).toISOString()]).toEqual(['2027-03-29', '2027-03-29T23:30:00.000Z']);
+  });
+  it('nothing to copy, or onto itself: nothing happens', () => {
+    expect(copyDay(day, { from: '2026-12-01', to: '2026-12-08' }, { tz: 'Europe/Copenhagen' })).toBeNull();
+    expect(copyDay(day, { from: '2026-12-05', to: '2026-12-05' }, { tz: 'Europe/Copenhagen' })).toBeNull();
   });
 });
 

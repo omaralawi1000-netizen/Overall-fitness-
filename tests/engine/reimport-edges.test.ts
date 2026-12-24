@@ -285,6 +285,16 @@ describe('a file that can only be read in part', () => {
     expect(plan(e)).toMatchObject({ weekly: { 5: 'old:routine:r1' }, overrides: [{ date: '2026-11-05' }] });
   });
 
+  it('a food that lost its numbers there keeps them here, and new without numbers it still comes in (Codex\'s list, 34)', async () => {
+    const { e } = await eng();
+    await bring(e, old());
+    const was = (e.get('old:food:e1') as Any).nutrients;
+    expect(was.kcal).toBeGreaterThan(0);
+    await bring(e, old((d) => { d.entries[0].nutrients = undefined; d.entries.push({ ...d.entries[0], id: 'e9' }); }), DAY2);
+    expect((e.get('old:food:e1') as Any).nutrients).toEqual(was);
+    expect(e.get('old:food:e9')).toMatchObject({ nutrients: {} });
+  });
+
   it('own exercises or foods that can\'t be read, or are gone there, don\'t cut the workouts and meals loose from them', async () => {
     const { e } = await eng();
     const logged = (d: Any) => { d.entries[0].snap = { ...d.entries[0].snap, foodId: 'my-skyr' }; };

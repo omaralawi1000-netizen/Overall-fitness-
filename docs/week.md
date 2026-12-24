@@ -94,7 +94,7 @@ What can take the place of an exercise, best first, for the Coach and for the sw
 - His own exercises are found by name but not offered as stand-ins yet: the app doesn't know their movement.
 
 ## Not included
-- Supersets: they are kept, and `shorten` keeps them whole, but nothing makes one yet.
+- Supersets of more than two are kept and taken in turn, but the switch pairs one exercise with the next one.
 - A change is worked out from the records as they are and saved right away. Every record it changes is guarded, so one
   changed elsewhere in between stops it. What it only read (is this exercise in an open workout?) is not checked again.
 - Two workouts on the same weekday every week: one is weekly, the other is added per date.

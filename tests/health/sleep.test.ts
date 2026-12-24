@@ -297,6 +297,25 @@ describe('nights that are easy to get wrong', () => {
     expect(sleepNow([inBed(TODAY, { awakeMin: 20 })], clock()).lastNight).not.toMatchObject({ night: { fromTimes: 'night' } });
   });
 
+  it('a night somebody wrote down as so many hours is their word: the watch only takes over when they agree', () => {
+    const said = healthDay(TODAY, { sleepMin: 480, sleepSaid: true });
+    const own = { state: 'known', night: { day: TODAY, tz: TZ, minutes: 480, own: true } };
+    expect(now([said]).lastNight).toEqual(own);
+    // the watch stopped at four, or only has a piece: what they wrote stays, whenever the watch comes in
+    expect(now([said, night(TODAY, '23:00', '04:20')]).lastNight).toEqual(own);
+    expect(now([said, night(TODAY, '23:00', '01:10')]).lastNight).toEqual(own);
+    // two sources that disagree are settled by it
+    expect(now([said, night(TODAY, '23:00', '07:00'), { ...night(TODAY, '23:00', '05:00'), id: 'other' }]).lastNight).toEqual(own);
+    // within half an hour the watch knows the same night better
+    expect(now([said, night(TODAY, '23:00', '06:45', { awakeMin: 10 })]).lastNight).toMatchObject({ state: 'known', night: { minutes: 455, awakeMin: 10, end: at(TODAY, '06:45') } });
+  });
+
+  it('two and a half hours is a night when somebody says it was, and old times beside it are not its times', () => {
+    const old = { sleepStart: at(TODAY, '01:00'), sleepEnd: at(TODAY, '06:00'), deepMin: 60 };
+    expect(now([healthDay(TODAY, { sleepMin: 150, sleepSaid: true, ...old })]).lastNight).toEqual({ state: 'known', night: { day: TODAY, tz: TZ, minutes: 150, own: true } });
+    expect(now([healthDay(TODAY, { sleepMin: 150 })]).lastNight.state).toBe('partial');
+  });
+
   it('takes a nap somebody typed as a nap, not as the night', () => {
     const nap = night(TODAY, '14:00', '14:45', { source: 'tap' });
     expect(sleepNow([healthDay(TODAY, { sleepMin: 480 }), nap], clock('15:00')).lastNight).toMatchObject({ state: 'known', night: { minutes: 480 } });

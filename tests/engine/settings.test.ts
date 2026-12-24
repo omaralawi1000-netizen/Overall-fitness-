@@ -204,6 +204,21 @@ describe('moving the start of the day', () => {
     expect(e.actions().find((a) => a.id === r.actionId)!.changes.map((c) => c.kind)).toEqual(['settings']);
   });
 
+  it('a workout or a practice written down after midnight for the day before stays there: nobody knows when it began (Codex\'s list, 33)', async () => {
+    const { e } = await fresh({ c: night() });
+    await set(e, 'dayStartHour', 4);
+    const late = { at: at('2026-11-03T00:20:00'), day: '2026-11-02' };
+    await put(e, { op: 'create', record: { id: 'push', kind: 'session', name: 'Push', state: 'finished', events: [], pausedMs: 0, ...late } as unknown as NewRecord },
+      { op: 'create', record: { id: 'x', kind: 'slot', sessionId: 'push', exerciseId: 'bench-press', order: 0, ...late } as unknown as NewRecord },
+      { op: 'create', record: { id: 'mat', kind: 'activity', type: 'wrestling', ...late } as NewRecord });
+    await set(e, 'dayStartHour', 0);
+    for (const id of ['push', 'x', 'mat']) expect(e.get(id)!.day).toBe('2026-11-02');
+    // the other way it has to go along, or it would lie in the future
+    await put(e, { op: 'create', record: { id: 'now', kind: 'session', name: 'Push', state: 'finished', events: [], pausedMs: 0, at: at('2026-11-03T00:40:00'), day: '2026-11-03' } as unknown as NewRecord });
+    await set(e, 'dayStartHour', 4);
+    expect(e.get('now')!.day).toBe('2026-11-02');
+  });
+
   it('goes by when a practice began, not by when it was written down', async () => {
     const { e } = await fresh({ c: night() });
     await set(e, 'dayStartHour', 4);

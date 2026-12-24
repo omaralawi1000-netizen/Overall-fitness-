@@ -11,6 +11,7 @@ import { epley } from '../engine/training';
 import { addDays, diffDays } from '../engine/time';
 import { newId } from '../engine/util';
 import { liftSessions, liftStatus } from './lifts';
+import { planned } from './planned';
 import { bodyKg, measureOf, score, weekEnd, type DoneSet, type Measure, type Training } from './read';
 
 /**
@@ -19,7 +20,7 @@ import { bodyKg, measureOf, score, weekEnd, type DoneSet, type Measure, type Tra
  * cantJudge: not enough to go on (`why` says what is missing).
  */
 export type GoalPace = 'done' | 'dropped' | 'reached' | 'ready' | 'onPace' | 'ahead' | 'behind' | 'stuck' | 'down' | 'early' | 'noDate' | 'datePassed' | 'cantJudge';
-export type GoalWhy = 'noNumber' | 'noStart' | 'noWeighIn' | 'fewWeighIns' | 'newGoal' | 'neverDone' | 'fewSessions' | 'break' | 'highReps' | 'notMoving' | 'daysGone';
+export type GoalWhy = 'noNumber' | 'noStart' | 'noWeighIn' | 'fewWeighIns' | 'newGoal' | 'neverDone' | 'fewSessions' | 'break' | 'highReps' | 'notMoving' | 'daysGone' | 'paused';
 
 export interface GoalView {
   id: string;
@@ -181,10 +182,13 @@ function weeklyGoal(t: Training, base: GoalView, g: GoalPlan, asOf: string): Goa
   const from = t.weekOf(asOf), now = inWeek(from);
   // the week it was set in counts only once it gets there: it may have been set on a Friday
   const first = t.weekOf(g.startDate), past: boolean[] = [];
-  for (let w = addDays(from, -7); w >= first; w = addDays(w, -7)) { const ok = inWeek(w) >= target; if (ok || w > first) past.push(ok); }
+  // nor does a week with a break in it, as in the weeks in a row
+  const paused = (w: string) => !!planned(t, w)?.paused;
+  for (let w = addDays(from, -7); w >= first; w = addDays(w, -7)) { const ok = inWeek(w) >= target; if (ok || (w > first && !paused(w))) past.push(ok); }
   const v: GoalView = { ...base, kind: 'weekly', unit: 'sessions', target, now, percent: Math.min(100, Math.round((now / target) * 100)), weeksHit: { hit: past.filter(Boolean).length, of: past.length } };
   if (g.by && g.by < asOf) return { ...v, pace: 'datePassed' };
   if (now >= target) return { ...v, pace: 'reached' };
+  if (paused(from)) return { ...v, pace: 'cantJudge', why: 'paused' };
   // one more a day is what's still possible, today too
   const left = diffDays(weekEnd(from), asOf) + 1;
   return target - now <= left ? { ...v, pace: 'onPace' } : { ...v, pace: 'behind', why: 'daysGone' };

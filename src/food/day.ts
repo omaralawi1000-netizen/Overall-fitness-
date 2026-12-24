@@ -8,7 +8,9 @@
 import type { ActionInput } from '../engine/engine';
 import type { AnyRecord, DayNote, FoodLog, NutrientKey, Nutrients, Settings } from '../engine/model';
 import type { NewRecord } from '../engine/plan';
-import { addDays, dayKeyAt, startOfWeek, weekdayOf } from '../engine/time';
+import { targetsOn } from '../engine/target-days';
+import { addDays, dayKeyAt, startOfWeek, wallClock, weekdayOf } from '../engine/time';
+import { momentOn } from '../engine/when';
 import { newId } from '../engine/util';
 import { foodByDay, nutrientState, type DayFood } from './totals';
 import { loggedName, loggedPortion } from './library';
@@ -60,7 +62,7 @@ export function dayView(records: AnyRecord[], day: string): DayView {
   const s = settingsOf(records);
   const start = s?.dayStartHour ?? 0;
   const d = foodByDay(records, start).get(day) ?? { day, foods: [], complete: false, status: 'empty' as const, meals: [], sum: {}, missing: [], estimated: false, entries: 0 };
-  const t = s?.targets ?? {};
+  const t = targetsOn(s, day);
   const kcal = fig(d, 'kcal', t.kcal);
   const keys = [...MEALS, ...d.meals.map((m) => m.meal).filter((m) => !(MEALS as readonly string[]).includes(m))];
   const meals = keys.map((meal): MealView => {
@@ -118,12 +120,12 @@ export function dayTitle(day: string, today: string): string {
 
 /** Mark a day's food as complete (all you ate), or take that back. One Undo. */
 export function markComplete(records: AnyRecord[], day: string, on: boolean, w: { at: number; tz: string }): ActionInput | null {
-  const note = live<DayNote>(records, 'dayNote').find((n) => n.day === day);
-  if (note) {
-    if (!!note.foodComplete === on) return null;
-    return { type: 'food.complete', label: on ? 'Marked the day complete' : 'Day no longer complete', ops: [{ op: 'update', id: note.id, set: { foodComplete: on } }] };
+  // a day can have two: the mark made here, and what he wrote on it in old Aven
+  const notes = live<DayNote>(records, 'dayNote').filter((n) => n.day === day), marked = notes.filter((n) => n.foodComplete);
+  if (marked.length > 0 === on) return null;
+  if (notes.length) {
+    return { type: 'food.complete', label: on ? 'Marked the day complete' : 'Day no longer complete', ops: (on ? notes.slice(0, 1) : marked).map((n) => ({ op: 'update', id: n.id, set: { foodComplete: on } })) };
   }
-  if (!on) return null;
   const record = { id: newId('dn'), kind: 'dayNote', at: w.at, tz: w.tz, day, foodComplete: true } as NewRecord;
   return { type: 'food.complete', label: 'Marked the day complete', ops: [{ op: 'create', record }] };
 }
@@ -138,6 +140,18 @@ export function copyFoods(recs: FoodLog[], to: { day: string; meal?: string }, w
   });
   const what = recs.length === 1 ? loggedName(recs[0]) : `${recs.length} foods`;
   return { type: 'food.copy', label: `Copied ${what}`, ops };
+}
+
+/**
+ * A whole day's food again on another day. Each food keeps its meal and the time it was eaten: copied in the morning, a
+ * dinner stays a dinner at dinner time, so what is usual for them isn't learned wrong.
+ */
+export function copyDay(records: AnyRecord[], o: { from: string; to: string }, w: { tz: string }): ActionInput | null {
+  const start = settingsOf(records)?.dayStartHour ?? 0, foods = o.from === o.to ? [] : foodByDay(records, start).get(o.from)?.foods ?? [];
+  const made = copyFoods(foods, { day: o.to }, { at: 0, tz: w.tz });
+  if (!made) return null;
+  const at = (f: FoodLog) => momentOn(o.to, wallClock(f.at, f.tz), w.tz, start);
+  return { ...made, ops: made.ops!.map((op, i) => (op.op === 'create' ? { ...op, record: { ...op.record, at: at(foods[i]) } as NewRecord } : op)) };
 }
 
 // ── The amount ─────────────────────────────────────────────

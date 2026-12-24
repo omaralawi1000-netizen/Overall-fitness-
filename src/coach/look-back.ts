@@ -359,7 +359,7 @@ function body(records: AnyRecord[], r: Range, now: number, dayStart: number, wee
   };
 }
 
-const WATCH: [Exclude<keyof HealthDay, keyof AnyRecord>, (n: number) => string][] = [
+const WATCH: [Exclude<keyof HealthDay, keyof AnyRecord | 'sleepSaid'>, (n: number) => string][] = [
   ['steps', (n) => `${r0(n)} steps`], ['restHr', (n) => `resting heart rate ${r0(n)}`], ['hrv', (n) => `heart rate variability ${r0(n)} ms`], ['activeKcal', (n) => `${r0(n)} kcal burned moving`],
   ['distanceM', (n) => `${r1(n / 1000)} km walked`], ['floors', (n) => `${r0(n)} floors`], ['vo2max', (n) => `VO2 max ${r1(n)}`], ['spo2', (n) => `blood oxygen ${r0(n)}%`], ['respRate', (n) => `${r1(n)} breaths a minute`], ['bodyFat', (n) => `body fat ${r1(n)}%`],
 ];

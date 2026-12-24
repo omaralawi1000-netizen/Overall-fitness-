@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Plan } from '../../src/engine/model';
+import type { MemoryCard, Plan } from '../../src/engine/model';
+import { goalView } from '../../src/progress/goals';
 import { planned } from '../../src/progress/planned';
 import { didItHappen, priorities, review } from '../../src/progress/review';
 import { at, Log, plus } from './log';
@@ -45,6 +46,15 @@ describe('planned against done', () => {
     expect(planned(l.read(plus(NEXT, 7)), NEXT)).toMatchObject({ planned: 0, notLogged: 0, paused: true });
     expect(review(l.read(plus(NEXT, 7)), NEXT).streak.weeks).toBe(3);
     expect(priorities(l.read(), MON)).toEqual([]);
+  });
+
+  it('a week with a break in it is no failed week for a goal of so many a week, and nobody is behind on holiday', () => {
+    const l = planLog({ pauses: [{ id: 'p', from: NEXT, to: plus(NEXT, 6), reason: 'travel' }] } as never);
+    for (const d of [0, 2, 4, 14, 16, 18]) l.workout(plus(MON, d), bench, { routineId: 'push' });
+    const card = { id: 'g', kind: 'memory', text: '3 a week', topic: 'goal', validFrom: MON, goal: { metric: 'other', weekly: 'any', target: 3, startDate: MON } } as unknown as MemoryCard;
+    expect(goalView(l.read(plus(NEXT, 14)), card)).toMatchObject({ weeksHit: { hit: 2, of: 2 } });
+    expect(goalView(l.read(plus(NEXT, 6)), card)).toMatchObject({ now: 0, pace: 'cantJudge', why: 'paused', weeksHit: { hit: 1, of: 1 } });
+    expect(goalView(l.read(plus(MON, 6)), card)).toMatchObject({ now: 3, pace: 'reached' });
   });
 
   it('one workout never settles two sessions', () => {

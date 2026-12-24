@@ -33,9 +33,14 @@ class WorkoutService : Service() {
   private val step = Runnable { stepLeft(redraw = true) }
   private val screen = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-      Core.safely("the screen") { Ring.screen(context, intent.action); if (intent.action == Intent.ACTION_SCREEN_ON) stepLeft(redraw = true) }
+      Core.safely("the screen") { Ring.screen(context, intent.action); look(); if (intent.action == Intent.ACTION_SCREEN_ON) stepLeft(redraw = true) }
+      main.removeCallbacks(look)
+      main.postDelayed(look, 1_000) // a phone can say it is unlocked a moment before it is
     }
   }
+  private val look = Runnable { look() }
+  /** As it was drawn last: for the phone in use, or for the locked one (Surfaces.build). */
+  private var unlocked = false
   private val nudge = Runnable { Core.safely("a reminder") { Core.repair(this, "timer") } }
 
   override fun onBind(intent: Intent?): IBinder? = null
@@ -72,8 +77,12 @@ class WorkoutService : Service() {
     else main.postDelayed(timer, 5_000) // a full phone: once more in a moment
   }
 
+  /** He locked the phone or unlocked it: the card is drawn for that. */
+  private fun look() { if (Ring.unlocked(this) != unlocked) update() }
+
   /** Match the saved workout: draw it and time its rest, or go. */
   private fun update() {
+    unlocked = Ring.unlocked(this)
     val state = Core.open(this) ?: run { leave(); return }
     getSystemService(NotificationManager::class.java).notify(Surfaces.WORKOUT, Surfaces.build(this, state))
     main.removeCallbacks(forget)
@@ -116,6 +125,7 @@ class WorkoutService : Service() {
     main.removeCallbacks(nudge)
     main.removeCallbacks(forget)
     main.removeCallbacks(step)
+    main.removeCallbacks(look)
     timerTicket = null
     release()
   }

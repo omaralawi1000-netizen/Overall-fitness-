@@ -10,7 +10,7 @@ import type { LogCtx } from '../../../engine/log';
 import type { Op } from '../../../engine/plan';
 import { addDays, dayKeyAt, deviceTz } from '../../../engine/time';
 import { settingsIn } from '../../../engine/log';
-import { appEngine } from '../../data/db';
+import { appEngine, takeBack } from '../../data/db';
 import { noteProblem } from '../../data/problems';
 import { openSheet, toast } from '../../nav';
 import { Icon } from '../../ui/Icon';
@@ -43,7 +43,7 @@ export async function save(make: (c: LogCtx & { today: string }) => Answer | Act
   if (done?.status === 'failed') noteProblem('saving', done.error);
   if (!done || done.status === 'failed') return L('That couldn’t be saved. Your phone may be out of space.', 'Det kunne ikke gemmes. Din telefon er måske fyldt op.');
   if (done.status === 'conflict') return L('It changed while you had it open. Close this and open it again.', 'Den blev ændret imens. Luk, og åbn den igen.');
-  if (done.status === 'saved') toast(a.label, () => { void e.undo(id); }, L('Undo', 'Fortryd'), { key: id });
+  if (done.status === 'saved') toast(a.label, () => takeBack(e, id), L('Undo', 'Fortryd'), { key: id });
   return null;
 }
 /** The same from a button on a page: what can't be done is said in the note. A second tap waits for the first to be saved. */

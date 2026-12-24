@@ -43,7 +43,9 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
   "Stood still for three workouts" means set 1 and the sets together, the same number of sets each time. The step is their own for that exercise
   (`settings.weightSteps`, kg per exercise id, from old Aven's weight jumps) else the jump they made themselves twice in a row, else 1 kg for dumbbells under 10 kg and 2 kg from there, 5 kg on a squat or deadlift from 100 kg, 2.5 kg for the rest.
   Since 24 Dec weight hung on a bodyweight lift, and the help on an assisted one, follow the same rule at the top of the range (`less-help`: one step less help, by the
-  machine's own jump once seen twice). Bodyweight alone keeps asking for one more rep. The jump per lift is set in kg by `setWeightStep` (`src/engine/settings.ts`).
+  machine's own jump once seen twice). Bodyweight alone keeps asking for one more rep. **Heavy and light days in turn** (24 Dec, `ownKind`): when a weight comes back after another one at
+  least 10 % apart, today goes only by the days of its own kind: the ones whose reps are in today's range, else the ones whose turn it is. **The same exercise twice in one workout** goes first by first, second by second
+  (`pastOf`), in the targets, the "last time" and on the lock screen. The jump per lift is set in kg by `setWeightStep` (`src/engine/settings.ts`).
 - **Records** are the finish screen's own rules, replayed in order, so a workout typed in later takes its place in time.
   The first time a lift is done is a starting point, never a record. A weight written without its reps is no record, but it
   is what the next one has to beat. Two workouts on one day are compared only when both have a time.
@@ -81,12 +83,14 @@ A goal is a memory card with `goal` (as before, so the Coach reads it). New opti
   sessions over 2 weeks, or just after a break. Done a day after its date is still `reached`, with the day (`reachedOn`).
 - **Weight:** judged by the same function as the Coach (`judgeWeightGoal` in `src/engine/bodyweight.ts`, moved out of
   `src/coach/facts.ts` unchanged), except that the first two weeks say "too early" here.
+- **So many a week:** a week with a break in it only counts when it got there anyway, and this week on a break is no verdict (`paused`), never "behind" (24 Dec).
 - Where it started is saved with the goal. A new number or date keeps the start; something else to measure starts today.
 
 ## The weekly review
 Due from noon on the week's last day and all of the next day. Up to three things for next week, best first: planned sessions
 nothing was logged for, a lift with a goal that isn't getting there or a stuck lift, planned sets left open, protein (only from
-whole days), a muscle that dropped to under half of usual, logging food (only when under 4 days have any). With none of them: keep going. Before a week off
+whole days), a muscle that dropped to under half of usual, logging food (only when under 4 days have any). With none of them: keep going. A stuck lift is only named while it is still one of his: done in the
+last two weeks and not taken out of its routine since (24 Dec: a lift he had swapped out for standing still came back as "beat your best" for eight weeks). Before a week off
 there is nothing to train for, so only food can come up. A light week, a first
 week and the first days back judge no lift, set or muscle.
 
@@ -97,7 +101,8 @@ nothing. "Log everything you eat" is `no` only when too many days are empty: a d
 ## Known limits
 - A flexible rotation keeps one number of workouts a week: changing it changes how earlier weeks are held against it.
 - One practice recorded twice, once just before and once just after the day starts anew, counts as two.
-- A goal that was changed is shown for older weeks as it is now, or as words before its number was set.
+- A goal that was changed (a lift, a weight) is shown for older weeks as it is now, or as words before its number was set. Calories,
+  protein and the other daily numbers do keep their days (24 Dec, `docs/food.md`).
 
 ## Not in here
 Calories burned per lift, recovery percentages or a readiness score: nothing measured supports them. Sleep comes from
