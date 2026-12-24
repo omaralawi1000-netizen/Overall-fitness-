@@ -386,8 +386,8 @@ has passed its whole test yet; 2 and 10 are the closest.
 17. **The Coach looks ahead and looks back, quietly** (Claude, eyes). One line on the home, one after a workout, one on
     Sunday. The part worth the most: every change it makes keeps its reason and what it expected, and weeks later the Coach
     compares. "You finished both shorter sessions; the sick Thursday didn't count." It says "too early" or "can't tell" when
-    that's the truth (#166 §7.3). Old Aven never did that. What it did do, on his own ask of 26 October, and the new one
-    doesn't: while he loses weight it watched whether his main lifts fell, the early sign of losing muscle, and said so.
+    that's the truth (#166 §7.3). Old Aven never did that. ✓ 24 Dec, test app only (`docs/coach/IN-APP.md`, "Did it work?"), with
+    what old Aven did do, on his own ask of 26 October: while he loses weight it watches whether his main lifts fall, the early sign of losing muscle, and says so.
     The app already works out five things without AI (`src/coach/findings.ts`: a stalled lift, fewer workouts, a goal off its
     pace, a heavy week, a food log too thin to trust), but they only come up when he asks. The home says one line
     per moment (`src/home/moments.ts`) and none of them is one of these yet. Old Aven also noticed: heavy legs the day before or after wrestling,

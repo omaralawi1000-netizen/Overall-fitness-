@@ -4,7 +4,8 @@
  * counts, from the log; what only they can know (a shoulder, how it feels) is asked. notice.ts brings it up once, the
  * Coach sees all of them, so it doesn't suggest again what didn't work.
  */
-import { recordedWeighIns, trustedWeights, weightTrend } from '../engine/bodyweight';
+import { weightTrend } from '../engine/bodyweight';
+import { CATALOG_BY_ID } from '../engine/data/exercises';
 import type { AnyRecord, Bodyweight, CoachItem, Plan, Settings, Trial, TrialAim } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { addDays, diffDays } from '../engine/time';
@@ -14,7 +15,7 @@ import { newId } from '../engine/util';
 import { baseId, pauseOn } from '../engine/week';
 import { average, foodByDay } from '../food/totals';
 import { knownNights } from '../health/sleep';
-import { liftSessions, type LiftSession } from '../progress/lifts';
+import { liftSessions, strength, type LiftSession } from '../progress/lifts';
 import { planned } from '../progress/planned';
 import { readTraining, type Training } from '../progress/read';
 import { setWords } from '../progress/words';
@@ -204,7 +205,7 @@ export function standing(t: Training, x: Trial, env: Pick<Env, 'now' | 'tz'>): S
   }
 
   // the scale: from a few days in, when the water has settled
-  const { byDay } = trustedWeights(recordedWeighIns(t.records.filter((r): r is Bodyweight => r.kind === 'bodyweight' && !r.deleted), env.now, today, t.dayStart)), since = new Map([...byDay].filter(([d]) => d >= addDays(x.from, 3) || d === x.from)), on = [...since.keys()].sort();
+  const since = new Map([...t.weights].filter(([d]) => d >= addDays(x.from, 3) || d === x.from)), on = [...since.keys()].sort();
   const rate = weightTrend(since, today)?.kgPerWeek ?? (on.length >= 3 && diffDays(on.at(-1)!, on[0]) >= 14 ? Math.round(((since.get(on.at(-1)!)!.kg - since.get(on[0])!.kg) / diffDays(on.at(-1)!, on[0])) * 70) / 10 : undefined);
   if (rate === undefined) return thin(`Only ${on.length} weigh-ins since: too few to see.`, `Kun ${on.length} vejninger siden, og det er for få til at se noget.`);
   const go = (l: 'en' | 'da') => { const v = fmtNum(Math.abs(unit === 'lb' ? rate / 0.45359237 : rate), l, 1); return Math.abs(rate) < 0.05 ? (l === 'en' ? 'The weight stands still.' : 'Vægten står stille.') : l === 'en' ? `The weight goes ${rate < 0 ? 'down' : 'up'} ${v} ${unit} a week.` : `Vægten går ${rate < 0 ? 'ned' : 'op'} med ${v} ${unit} om ugen.`; };
@@ -215,6 +216,24 @@ export function standing(t: Training, x: Trial, env: Pick<Env, 'now' | 'tz'>): S
   const also = (l: 'en' | 'da') => { if (!off) return ''; const [ate, aim] = [Math.round(had!.value / 10) * 10, x.to!].map((v) => fmtNum(v, l, 0)); return l === 'en' ? ` They logged about ${ate} kcal a day, and it should be ${aim}.` : ` Du har logget omkring ${ate} kcal om dagen, og det skulle være ${aim}.`; };
   return { how: not(good ? 'worked' : off ? 'untried' : 'not'), en: `${go('en')}${also('en')}`, da: `${go('da')}${also('da')}` };
 }
+
+/** The big lifts while the weight goes down: two of them falling is the early sign that muscle goes too (Omar's ask of old Aven, 26 Oct: "make sure I'm not losing muscle"). */
+export function onTheWayDown(t: Training): { perWeek: number; lifts: { id: string; pct: number }[]; falling: string[] } | undefined {
+  const perWeek = weightTrend(t.weights, t.today)?.kgPerWeek;
+  if (perWeek === undefined || perWeek > -0.15) return;
+  // the better of the last two against the usual before them: a slide shows within days, one bad day doesn't
+  const lifts = strength(t).lifts.flatMap((l) => {
+    const run = l.status.sessions, now = run.slice(-2), was = run.slice(-6, -2);
+    return (CATALOG_BY_ID.get(l.exerciseId)?.movement ?? 'isolation') !== 'isolation' && was.length >= 2 ? [{ id: l.exerciseId, pct: Math.round((best(now).score / median(was.map((x) => x.score)) - 1) * 100) }] : [];
+  });
+  const down = lifts.filter((l) => l.pct <= -3).map((l) => l.id);
+  return lifts.length < 2 ? undefined : { perWeek, lifts, falling: down.length >= 2 && down.length * 2 >= lifts.length ? down : [] };
+}
+/** "Bench Press and Back Squat", "your big lifts" when it is nearly all of them */
+export const fellWords = (records: AnyRecord[], ids: string[], lang: 'en' | 'da') => {
+  const names = ids.map((id) => exerciseName(exerciseInfo(id, records), lang));
+  return names.length > 3 ? (lang === 'da' ? 'dine store løft' : 'your big lifts') : `${names.slice(0, -1).join(', ')} ${lang === 'da' ? 'og' : 'and'} ${names.at(-1)}`;
+};
 
 /** Still there to look at? The exercise taken out again, or the workout deleted, and it is over without a word. */
 function there(records: AnyRecord[], x: Trial): boolean {
@@ -257,7 +276,11 @@ export function verdicts(t: Training, env: Env): Verdict[] {
     const id = `worked:${item.id}`, outcome = at.how === 'ask' ? undefined : { how: at.how, text: at.en, day: t.today }, set: Trial = { ...x, ...(outcome ? { outcome } : { asked: t.today }) };
     const why = item.text.replace(/[.\s]+$/u, '');
     switch (at.how) {
-      case 'worked': return [{ id, set, text: `${said} ${counted} ${L('That worked, so it stays.', 'Det virkede, så det bliver.')}` }];
+      case 'worked': {
+        const big = x.aim === 'weight' && x.way === 'lose' ? onTheWayDown(t) : undefined, fell = big?.falling.length ? fellWords(records, big.falling, env.lang) : '';
+        if (fell) return [{ id, set, text: `${said} ${counted} ${L(`But ${fell} have gone down with it, and that can be muscle going too. Should we go a little slower?`, `Men ${fell} er gået ned med, og det kan også være muskler, der ryger. Skal vi tage det lidt langsommere?`)}` }];
+        return [{ id, set, text: `${said} ${counted} ${big && big.lifts.every((l) => l.pct > -3) ? `${L('Your big lifts have held.', 'Dine store løft har holdt.')} ` : ''}${L('That worked, so it stays.', 'Det virkede, så det bliver.')}` }];
+      }
       case 'not': return [{ id, set, text: `${said} ${counted} ${L("That didn't do it. Should we try something else?", 'Så det virkede ikke. Skal vi prøve noget andet?')}` }];
       case 'ask': return [{ id, set, text: `${said} ${x.change !== 'try' && why ? L(`The reason was “${why}”. How is that now?`, `Grunden var “${why}”. Hvordan er det nu?`) : L('How did that go?', 'Hvordan gik det?')}` }];
       case 'untried': {
@@ -276,9 +299,12 @@ const SAID: Record<How, string> = { early: 'too early to say', ask: 'only they c
 /** What the Coach knows of its own changes: what is being tried and how it stands, and what came of the ones before. */
 export function trialNote(records: AnyRecord[], env: Env): string {
   const open = openTrials(records).filter((x) => there(records, x.trial) && diffDays(env.today, x.trial.from) < 120).slice(-8), over = trials(records).filter((x) => x.trial.outcome && x.trial.outcome.how !== 'dropped' && diffDays(env.today, x.trial.outcome.day) < 200).slice(-8);
-  if (!open.length && !over.length) return '';
-  const t = readTraining(records, env), one = (s: string) => s.replace(/\s+/gu, ' ').trim().slice(0, 200), why = (x: TrialItem) => (x.text ? ` Why: ${one(x.text)}.` : '');
+  const t = readTraining(records, env), big = onTheWayDown(t);
+  const cut = big ? [`BIG LIFTS WHILE THE WEIGHT GOES DOWN ${fmtNum(-big.perWeek, 'en', 1)} kg a week: ${big.lifts.map((l) => `${exerciseInfo(l.id, records).name} ${l.pct ? `${l.pct > 0 ? 'up' : 'down'} ${Math.abs(l.pct)} %` : 'the same'}`).join(', ')}.${big.falling.length ? ' Most of them falling is the early sign that muscle goes too: a smaller deficit, more protein or more sleep.' : ''}`] : [];
+  if (!open.length && !over.length) return cut.join('');
+  const one = (s: string) => s.replace(/\s+/gu, ' ').trim().slice(0, 200), why = (x: TrialItem) => (x.text ? ` Why: ${one(x.text)}.` : '');
   return [
+    ...cut,
     ...(open.length ? ['TRYING (changes made for a reason; the app counts how they stand):', ...open.map((x) => { const at = standing(t, x.trial, env); return `- since ${x.trial.from}, ${one(x.trial.label)}${SHOULD[x.trial.aim] ? ` (${SHOULD[x.trial.aim]})` : ''}.${why(x)} So far: ${[at.en, x.trial.asked && at.how === 'ask' ? 'only they can say' : SAID[at.how]].filter(Boolean).join(' ')}${at.how === 'early' ? `, looked at on ${x.trial.look}` : ''}${x.trial.asked ? `. You asked on ${x.trial.asked}: when they answer, do_in_app tried` : ''}.`; })] : []),
     ...(over.length ? ['WHAT CAME OF EARLIER ONES:', ...over.map((x) => `- ${x.trial.from} to ${x.trial.outcome!.day}, ${one(x.trial.label)}.${why(x)} ${SAID[x.trial.outcome!.how]}: ${one(x.trial.outcome!.text)}`)] : []),
     "Asked whether something worked, answer from this, in figures. Don't suggest again what didn't work, and don't change what is being tried before it is looked at, unless they want to.",

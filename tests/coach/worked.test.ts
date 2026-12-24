@@ -115,6 +115,24 @@ describe('three weeks later, from the log', () => {
     eaten(q, 2900);
     expect(q.said(THREE)).toEqual(["3 weeks ago we set your calories to 2,300. The weight goes up 0.1 kg a week. You logged about 2,900 kcal a day, and it should be 2,300. So we don't know yet if it works. Another go, or drop it?"]);
   });
+  it('while the weight goes down, the big lifts tell whether muscle goes too', () => {
+    const diet = (sets: SetOf, lang: 'en' | 'da' = 'en') => {
+      const p = life(lang); p.live(START, DAY); for (let i = 0; i < 37; i++) p.log.weigh(plus('2026-10-10', i), 82);
+      p.change(DAY, { change: 'food_targets', thing: 'lose', to: '181 cm, 19 years, male', when: '' }); p.live(DAY, THREE, sets); for (let i = 0; i < 23; i++) p.log.weigh(plus(DAY, i), 82 - i * 0.09);
+      return p;
+    };
+    const held = diet(flat), fell = diet((id, n) => (['bench-press', 'back-squat', 'romanian-deadlift', 'barbell-row'].includes(id) ? [60, 6 - Math.min(n, 2)] : flat(id, n)));
+    expect(held.said(THREE)).toEqual(['3 weeks ago we set your calories to 2,300. The weight goes down 0.6 kg a week. Your big lifts have held. That worked, so it stays.']);
+    expect(held.list(THREE).some((n) => n.id.startsWith('muscle:'))).toBe(false);
+    expect(fell.said(THREE)[0]).toMatch(/The weight goes down 0\.6 kg a week\. But your big lifts have gone down with it, and that can be muscle going too\. Should we go a little slower\?$/u);
+    const n = fell.list(THREE).find((x) => x.id.startsWith('muscle:'))!;
+    expect(n.text).toMatch(/^You're losing 0\.6 kg a week, and .* have gone down with it\. That can be muscle going too\. Want to go through what to change\?$/u);
+    expect(fell.note(THREE)).toMatch(/BIG LIFTS WHILE THE WEIGHT GOES DOWN 0\.6 kg a week: .*down \d+(?:\.\d)? %.*early sign that muscle goes too/u);
+    // one of them alone is a bad patch, not muscle
+    const one = diet((id, n) => (id === 'bench-press' ? [60, 6 - Math.min(n, 2)] : flat(id, n)));
+    expect(one.said(THREE)).toEqual(['3 weeks ago we set your calories to 2,300. The weight goes down 0.6 kg a week. That worked, so it stays.']);
+    expect(one.list(THREE).some((x) => x.id.startsWith('muscle:'))).toBe(false);
+  });
   it('a break counts for nothing', () => {
     const p = life(); p.live(START, DAY); p.change(DAY, SWAP); p.live(DAY, '2026-11-24'); p.change('2026-11-24', { change: 'break', to: '2026-11-24 to 2026-12-07', when: '' });
     expect(p.said(THREE)).toEqual([]);

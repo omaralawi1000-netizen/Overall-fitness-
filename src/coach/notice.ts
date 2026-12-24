@@ -26,7 +26,7 @@ import { week } from '../progress/week';
 import { quietCheckInTopics } from './check-in';
 import { isEmpty, learned } from './first-talk';
 import { fold, type Env, type PlanStep } from './plan-words';
-import { trying, verdicts } from './worked';
+import { fellWords, onTheWayDown, trials, trying, verdicts } from './worked';
 
 export interface Notice {
   /** "missed:2026-12-21:r-legs": the kind, then what it is about. The same id is the same situation, brought up once. */
@@ -41,7 +41,7 @@ export interface Notice {
 /** What it brought up before. A situation comes back after a while if it is still so; a kind he left without an answer twice stays quiet for a month. */
 export interface Noticed { /** the last day it spoke, and the message it spoke in */ day?: string; msg?: string; id?: string; told: Record<string, string>; cold: Record<string, { n: number; day: string }> }
 const kindOf = (id: string) => id.split(':')[0];
-const AGAIN: Record<string, number> = { scale: 14, pace: 21, hurt: 28, goal: 30 }, QUIET_DAYS = 30;
+const AGAIN: Record<string, number> = { scale: 14, pace: 21, hurt: 28, goal: 30, muscle: 28 }, QUIET_DAYS = 30;
 
 /** The last one stood there a whole day without an answer: once more and its kind stays quiet for a while. */
 export function leftAlone({ id, msg: _msg, ...was }: Noticed, today: string): Noticed {
@@ -155,6 +155,14 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
     if (on < 0 || on === Number(wd) || weekly.weekly[on] || !three.every((w) => weekdayOf(w.day) === on && weekOn(weekly, w.day).weekly[Number(wd)] === id)) continue;
     const name = d.records.find((r) => r.id === id && r.kind === 'routine') as { name: string } | undefined, steps = name ? [step('move', { routine: name.name, to: EN_DAY[on], when: 'every week', why: L('done: it kept landing on that day', 'done: den landede alligevel på den dag') })] : [];
     if (name && can(steps)) add(`habit:${id}:${on}`, L(`${name.name} has landed on a ${WEEKDAYS.en[on].slice(0, -1)} three times in a row. Should I make that its day?`, `${name.name} er endt på en ${WEEKDAYS.da[on].slice(0, -1)} tre gange i træk. Skal jeg gøre det til dens dag?`), steps);
+  }
+
+  // ── the weight goes down, and the big lifts with it ──
+  const big = quiet.has('weight') ? undefined : onTheWayDown(t);
+  // (not when it was just said with the new calories)
+  if (big?.falling.length && !trials(d.records).some((x) => x.trial.aim === 'weight' && x.trial.outcome && diffDays(today, x.trial.outcome.day) < 28)) {
+    const rate = `${num(d, Math.abs(d.unit === 'lb' ? big.perWeek / 0.45359237 : big.perWeek), 1)} ${d.unit}`;
+    add(`muscle:${big.falling.join('-')}`, L(`You're losing ${rate} a week, and ${fellWords(d.records, big.falling, 'en')} have gone down with it. That can be muscle going too. Want to go through what to change?`, `Du taber ${rate} om ugen, og ${fellWords(d.records, big.falling, 'da')} er gået ned med. Det kan også være muskler, der ryger. Skal vi se på, hvad vi ændrer?`));
   }
 
   // ── goals that need a word ──
