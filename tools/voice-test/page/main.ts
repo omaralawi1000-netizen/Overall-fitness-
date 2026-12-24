@@ -10,7 +10,7 @@ import { forVoice, liveTalk } from '../../../src/coach/live-talk';
 import type { Ask } from '../../../src/coach/send';
 import { hands, SEARCH_TOOL, THINK_TOOL, TOOLS, type Change } from './hands';
 import { asItStood, bringMine, withThen, type Backup } from './mine';
-import { hush, names, read, record, words, type Recording } from './once';
+import { hush, names, read, record, shortLine, words, type Recording } from './once';
 import { person } from './person';
 import { open as openVoice, VOICES, type Route, type Session, type Talk } from './voice';
 
@@ -56,12 +56,14 @@ const cards = new Map<string, HTMLElement>();
 function changes(list: Change[]) {
   for (const [id, card] of cards) if (!list.some((c) => c.id === id)) { card.remove(); cards.delete(id); }
   for (const c of list) {
-    let card = cards.get(c.id);
-    if (!card) { card = put(el('div')); card.append(el('p', '', c.label), el('button')); cards.set(c.id, card); }
+    const old = cards.get(c.id), card = old ?? el('div');
+    if (!old) { card.append(el('p', '', c.label), el('button')); cards.set(c.id, card); }
     card.className = `change ${c.state}`;
     const b = card.querySelector('button')!;
     b.type = 'button'; b.hidden = c.state === 'undone'; b.textContent = c.state === 'offer' ? 'Yes, do it' : 'Undo';
     b.onclick = async () => { b.disabled = true; if (c.state === 'offer') await yes(c.id); else if (!await undo(c.id)) put(el('p', 'note', "Something was changed after that, so it can't be undone on its own.")); b.disabled = false; };
+    // filled first, so the page scrolls far enough to show all of it
+    if (!old) put(card);
   }
 }
 /** which voices this PC can start and by which road, and whether the Coach's own brain and web search can be reached */
@@ -122,28 +124,29 @@ function tell(said: string, heardIn?: number) {
       if (!quiet) put(el('p', r.ok ? 'coach' : 'note', answer));
       redraw(); wait(-1); settle();
       void post('/talk', { voice: 'one thing', day: new Date().toISOString(), said, heardIn, answer, quiet, did: did.map((d) => d.label), ms: now() - t0 }).catch(() => {});
-      if (aloud.checked && !stop && !saying) void read(quiet ? `Logged. ${did.map((d) => d.label.replace(/\s*\([^)]*\)/gu, '')).join('. ')}.` : r.ok ? forVoice({ ...r.msg, a: r.msg.a && { ...r.msg.a, did: [], offer: undefined } }) : answer).catch((x: Error) => put(el('p', 'note', x.message)));
+      if (aloud.checked && !stop && !saying) void read(quiet ? shortLine(did.map((d) => d.label)) : r.ok ? forVoice({ ...r.msg, text: answer, a: undefined }) : answer).catch((x: Error) => put(el('p', 'note', x.message)));
     });
     if (!long) await run;
   }).catch((x) => { console.error(x); wait(-1); put(el('p', 'note', 'Something went wrong. Say it once more.')); });
 }
 $<HTMLFormElement>('bar').onsubmit = (x) => { x.preventDefault(); const t = text.value.trim(); text.value = ''; if (t) tell(t); };
 
+const quietBar = () => { document.body.classList.remove('saying'); mic.ariaLabel = 'Say one thing'; text.placeholder = 'Write, or tap the mic'; };
 mic.onclick = async () => {
   if (saying) return saying.stop();
   if (starting || stop) return;
   starting = true; hush();
   try {
     const mine = saying = await record((x) => { loud.style.transform = `scale(${1 + x * 0.7})`; });
-    starting = false; document.body.classList.add('saying'); mic.ariaLabel = 'Done'; state.textContent = "Listening. Tap when you're done";
+    starting = false; document.body.classList.add('saying'); mic.ariaLabel = 'Done'; text.placeholder = 'Say one thing'; state.textContent = "Listening. Tap when you're done";
     const got = await mine.done;
-    saying = undefined; document.body.classList.remove('saying'); mic.ariaLabel = 'Say one thing';
+    saying = undefined; quietBar();
     if (stop) return;
     if (!got) { state.textContent = "I didn't hear anything."; return; }
     state.textContent = 'Writing it down';
     const t0 = now(), said = await words(got, names(e.allRecords(), now()));
     if (said) tell(said, now() - t0); else state.textContent = "I didn't catch that. Say it once more.";
-  } catch (x) { saying = undefined; document.body.classList.remove('saying'); state.textContent = x instanceof Error ? x.message : String(x); } finally { starting = false; }
+  } catch (x) { saying = undefined; quietBar(); state.textContent = x instanceof Error ? x.message : String(x); } finally { starting = false; }
 };
 
 // ── a talk ───────────────────────────────────────────────

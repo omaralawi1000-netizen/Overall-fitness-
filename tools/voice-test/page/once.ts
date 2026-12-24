@@ -50,6 +50,20 @@ export async function words({ sound, seconds }: { sound: Blob; seconds: number }
   return JUNK.test(text) || !/[\p{L}\d]/u.test(text) ? '' : text;
 }
 
+/** What was saved, as one short thing to hear with the phone in the pocket: "Logged, 500 grams of skyr". No calories. */
+export function shortLine(labels: string[]): string {
+  return labels.map((label) => {
+    const da = /^(?:loggede|rettede|slettede|fortrød)/u.test(label);
+    const said = label.replace(/\s*\([^)]*\)/gu, '').replace(/, average values|, gennemsnitstal/u, '').replace(/ · [\d.,]+ kcal(?:, [\d.,]+ g protein)?/u, '').replace(/ · /gu, ', ')
+      .replace(/ → /gu, da ? ' til ' : ' to ').replace(/^loggede /u, 'logget, ').replace(/^logged /u, 'logged, ')
+      .replace(/(\d) g (?=\p{L})(?!to |til )/gu, da ? '$1 gram ' : '$1 grams of ').replace(/(\d) g\b/gu, da ? '$1 gram' : '$1 grams')
+      .replace(/(\d) ml (?=\p{L})/gu, da ? '$1 milliliter ' : '$1 milliliters of ').replace(/(\d) kg\b/gu, da ? '$1 kilo' : '$1 kilos');
+    const parts = said.split(' + '), last = parts.pop()!;
+    const line = parts.length ? `${parts.join(', ')} ${da ? 'og' : 'and'} ${last}` : last;
+    return `${line[0].toUpperCase()}${line.slice(1)}.`;
+  }).join(' ');
+}
+
 let hushNow: (() => void) | undefined;
 export const hush = () => { hushNow?.(); hushNow = undefined; };
 /** Reads it aloud from the first piece that comes. Stops when something else starts. */
