@@ -62,6 +62,7 @@ const W = {
   go: ['Go', 'Kør'],
   restOver: ['Rest over', 'Pausen er slut'],
   alertsOff: ['Rest alerts are off. A locked phone only buzzes.', 'Pausebeskeder er slået fra. En låst telefon vibrerer kun.'],
+  reminderOff: ['Notifications are off, so the reminder to train can\'t come.', 'Notifikationer er slået fra, så påmindelsen om træning kan ikke komme.'],
   liveBar: ['See your rest in every app. Turn on the second switch.', 'Se din pause i alle apps. Slå den anden kontakt til.'],
   turnOn: ['Turn on', 'Slå til'],
   skip: ['Skip', 'Spring over'],

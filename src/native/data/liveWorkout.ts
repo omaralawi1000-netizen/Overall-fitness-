@@ -56,18 +56,18 @@ export function useLiveWorkout() {
   }, []);
 }
 
-let asked = false;
-/** Android's own question, may Aven send notifications, asked when a workout is open: that is when the answer matters.
- *  Android itself stops asking after two refusals. Without them a locked phone only buzzes, and a short note says so, at
- *  most once each time Aven starts. */
-async function askOnce(e: Engine) {
-  if (asked || AppState.currentState !== 'active' || Platform.OS !== 'android' || Platform.Version < 33) return;
-  if (!openWorkout(e.allRecords())) return;
-  asked = true;
+const asked = new Set<string>();
+/** Android's own question, may Aven send notifications, asked when the answer matters: a workout is open, or a reminder is
+ *  set. Android itself stops asking after two refusals. Without a yes a short note says what is missing (`off`), at most
+ *  once each time Aven starts. */
+export async function mayNotify(off: 'alertsOff' | 'reminderOff'): Promise<boolean> {
+  if (asked.has(off) || AppState.currentState !== 'active' || Platform.OS !== 'android' || Platform.Version < 33) return false;
+  asked.add(off);
   const answer = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS).catch(() => null);
-  if (answer && answer !== PermissionsAndroid.RESULTS.GRANTED) toast(t(APP_LANG, 'alertsOff'), () => void Linking.openSettings(), t(APP_LANG, 'turnOn'));
-  if (answer === PermissionsAndroid.RESULTS.GRANTED) liveBarOnce();
+  if (answer && answer !== PermissionsAndroid.RESULTS.GRANTED) toast(t(APP_LANG, off), () => void Linking.openSettings(), t(APP_LANG, 'turnOn'));
+  return answer === PermissionsAndroid.RESULTS.GRANTED;
 }
+const askOnce = async (e: Engine) => { if (openWorkout(e.allRecords()) && await mayNotify('alertsOff')) liveBarOnce(); };
 
 const LIVE_BAR_TOLD = 'a2:liveBarTold';
 /** A OnePlus shows no app in its live bar until its owner turns that app on, and no app can read whether he has (tried both

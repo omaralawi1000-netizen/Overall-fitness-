@@ -107,6 +107,7 @@ object Core {
     crash(context, "after-cancel:$command")
     if (d.state.getLong("rev") != before?.optLong("rev")) Ring.clear(context) // the alert's button was for the workout as it was
     safely("a reminder") { remind(context) }
+    safely("time to train") { Remind.check(context) }
     WorkoutService.sync(context)
     crash(context, "after-notify:$command")
     if (command !in OWN) context.sendBroadcast(Intent(SAVED).setPackage(context.packageName))
@@ -253,6 +254,7 @@ object Core {
       is Rules.Repair.Quiet -> alert(context, r.ticket, state!!.getString("workoutId"), lateMs)
     }
     safely("a reminder") { remind(context) }
+    safely("time to train") { Remind.check(context) }
     WorkoutService.sync(context)
   }
 

@@ -398,6 +398,17 @@ describe('settings, exercises and pages', () => {
     expect(said(p, st('setting', 'wallpaper', 'blue'))).toContain('there is no setting called "wallpaper"');
     expect(said(p, st('setting', 'goalWeightKg', '80'))).toContain('use goal');
   });
+  it('a reminder to train: at their time, at the usual one when they name none, and off again', async () => {
+    const p = await person(), r = await make(p, [st('setting', 'trainAt', '19:30')]);
+    expect(r.label).toBe('Reminder to train: off → 19:30');
+    expect(r.says[0]).toContain('The first one comes today at 19:30: Push.');
+    expect(inAppNote(p.all(), p.env())).toContain('The reminder to train comes at 19:30');
+    await make(p, [st('setting', 'reminder to train', 'off')]); expect(p.settings().trainAt).toBeUndefined();
+    // an hour before they usually start; it is 18:00, so today's has passed
+    expect((await make(p, [st('setting', 'trainAt', 'on')])).says[0]).toContain('The first one comes Saturday at 16:00: Legs.');
+    expect(said(p, st('setting', 'trainAt', 'after work'))).toContain('trainAt takes a time like 17:30');
+    const bare = await person({ bare: true }); expect(said(bare, st('setting', 'trainAt', '17:00'))).toContain('Nothing is planned');
+  });
   it('also in an app that has none yet', async () => {
     const p = await person({ bare: true }); await make(p, [st('setting', 'name', 'Jonas')]); expect(p.settings()).toMatchObject({ name: 'Jonas', language: expect.any(String) });
   });

@@ -354,7 +354,15 @@ When he opens the Coach and nothing is going on, it may bring up one thing (`not
 - **What, best first:** a workout left open, a goal reached, back after a while, a missed workout, the week that is over with one thing to promise for the next, a practice not logged, a first talk that stopped halfway, no goal, a workout that keeps landing on another day, a goal off its pace, legs in the way of a sport, a stuck lift, a muscle the week leaves out, protein low for days, the scale, an old injury.
 - **Never a nag:** one a day; not in a workout or a talk; a situation once; two left without an answer and that kind is quiet for a month; the unanswered one goes away. Off in Settings (`coachFirst`), or by saying so.
 - **Not asked:** what he already told it ("didn't make it to pull"), the workout of the day the week was made, and what the week leaves out before he has trained eight times.
-- Old Aven's notes, minus the ones about safety. Notifications and a daily reminder are not in it.
+- Old Aven's notes, minus the ones about safety. The one notification is the reminder to train, below.
+
+## The reminder to train (24 Dec)
+One time a day, set by asking ("remind me to train at 17:30", also without internet) or in Settings; off until then. `src/engine/reminder.ts` works out the next fourteen days, the phone keeps the list and says each one with Aven closed (`Remind.kt`).
+- **Only on days with something planned** and not done yet. It names the workout and its first set: "Push", and under it "Time to train. First: Barbell Bench Press, 80 kg × 7."
+- **A sport with a time** is said an hour before it starts, when that is earlier than his own time.
+- **"Remind me to train" without a time:** an hour before he usually starts.
+- **It keeps quiet** during a workout, in a break, on a day moved or cleared, and when the phone was off until two hours too late. Starting the workout takes the card away.
+- Other reminders ("remind me to buy skyr") are not in it: Omar was asked, no answer yet.
 
 ## The first talk (24 Dec; `docs/COACH.md` §6)
 Someone new is met with a hello and one question. The Coach then asks one short thing at a time: what for, what they do now and on which days, days, place and time, experience, and only then food (`first-talk.ts`).
@@ -363,7 +371,7 @@ Someone new is met with a hello and one question. The Coach then asks one short 
 - **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week, less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
 
 ## Not in it yet
-Voice, charts of volume and of mat time, one daily reminder, the "Think deeper" button, Gemini or OpenAI
+Voice, charts of volume and of mat time, the "Think deeper" button, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target
 185 → 190 g") follows the data's language, so it is Danish on an English page when the two differ (fix lives in the shared
 check code, `src/coach/actions.ts`).

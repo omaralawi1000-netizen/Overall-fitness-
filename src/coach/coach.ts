@@ -307,7 +307,7 @@ const opener = (verbs: string, passive: string) =>
  */
 const PROMISES_CHECK_IN = /(?:I['’]ll (?:ask (?:you )?after|check in|follow up|remind you)|jeg (?:vil |skal )?(?:spørge dig efter|følge op|minde dig om))/iu;
 const CLAIMS: [RegExp, Proposal['name'][]][] = [
-  [PROMISES_CHECK_IN, ['check_in']],
+  [PROMISES_CHECK_IN, ['check_in', 'change_plan']],
   [/(?:\b(?:experiment|check-in) (?:stopped|closed|cancelled|canceled)\b|\bwe['’]ll leave (?:the|that|this) (?:[\p{L}-]+ ){0,3}experiment there\b|\bforsøget er (?:afsluttet|stoppet)\b)/iu, ['close_check_in', 'quiet_check_ins']],
   [/\b(?:I(?:['’]ve| have)? (?:shortened|trimmed) (?:it|the|your|this)|(?:jeg har|har jeg) (?:forkortet|afkortet) (?:passet|dit|resten))\b/iu, ['shorten_workout']],
   [/\b(?:I(?:['’]ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'change_plan', 'fix_food', 'fix_log', 'move_session']],

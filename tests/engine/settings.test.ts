@@ -31,14 +31,14 @@ describe('the table', () => {
     const { e } = await fresh();
     const got = Object.fromEntries(SETTING_KEYS.map((k) => [k, readSetting(e.allRecords(), k)]));
     expect(got).toEqual({ language: 'en', name: null, weightUnit: 'kg', distanceUnit: 'km', lengthUnit: 'cm', dayStartHour: 0, weekStart: 1,
-      restSeconds: 120, coachFirst: 'on', birthYear: null, sex: null, heightCm: null, goalWeightKg: null, kcal: null, protein: null, carbs: null, fat: null, fibre: null, waterMl: null });
+      restSeconds: 120, coachFirst: 'on', trainAt: null, birthYear: null, sex: null, heightCm: null, goalWeightKg: null, kcal: null, protein: null, carbs: null, fat: null, fibre: null, waterMl: null });
     expect(e.allRecords()).toEqual([]);
   });
 
   it.each([
     ['language', 'da', 'da'], ['language', 'Dansk', 'da'], ['name', '  Jonas ', 'Jonas'], ['weightUnit', 'LB', 'lb'],
     ['distanceUnit', 'mi', 'mi'], ['lengthUnit', 'in', 'in'], ['dayStartHour', '4', 4], ['weekStart', 'søndag', 0],
-    ['weekStart', 'Monday', 1], ['coachFirst', 'fra', 'off'], ['restSeconds', 92, 90], ['kcal', '2500', 2500], ['protein', 160.4, 160], ['waterMl', 3000, 3000],
+    ['weekStart', 'Monday', 1], ['coachFirst', 'fra', 'off'], ['trainAt', '17:30', '17:30'], ['trainAt', '17.30', '17:30'], ['trainAt', 'kl. 17', '17:00'], ['trainAt', '5 pm', '17:00'], ['trainAt', '12:15 am', '00:15'], ['trainAt', '08', '08:00'], ['restSeconds', 92, 90], ['kcal', '2500', 2500], ['protein', 160.4, 160], ['waterMl', 3000, 3000],
     ['birthYear', '2004', 2004], ['sex', 'Kvinde', 'female'], ['heightCm', '181,4', 181], ['goalWeightKg', '82,5', 82.5],
   ] as [SettingKey, unknown, unknown][])('%s takes %o', async (key, raw, want) => {
     const { e } = await fresh();
@@ -48,7 +48,7 @@ describe('the table', () => {
 
   it.each([
     ['language', 'de'], ['weightUnit', 'stone'], ['dayStartHour', 7], ['dayStartHour', -1], ['dayStartHour', 1.5], ['dayStartHour', ''],
-    ['weekStart', 'tuesday'], ['restSeconds', 5], ['restSeconds', 601], ['kcal', 900], ['protein', 'lots'], ['name', 'x'.repeat(41)], ['name', 4], ['birthYear', 1800], ['birthYear', 3000], ['sex', 'x'], ['heightCm', 20], ['goalWeightKg', 500],
+    ['weekStart', 'tuesday'], ['trainAt', '5'], ['trainAt', '25:00'], ['trainAt', 'after work'], ['trainAt', 13.5], ['restSeconds', 5], ['restSeconds', 601], ['kcal', 900], ['protein', 'lots'], ['name', 'x'.repeat(41)], ['name', 4], ['birthYear', 1800], ['birthYear', 3000], ['sex', 'x'], ['heightCm', 20], ['goalWeightKg', 500],
   ] as [SettingKey, unknown][])('%s refuses %o and writes nothing', async (key, raw) => {
     const { e } = await fresh();
     const r = await changeSetting(e, key, raw);

@@ -330,6 +330,8 @@ export interface Settings extends Envelope {
   name?: string;
   /** 'off': the Coach doesn't bring anything up by itself when they open the talk (src/coach/notice.ts) */
   coachFirst?: 'off';
+  /** "17:30": when the phone says it is time to train, on days with something planned (reminder.ts). Without one it says nothing. */
+  trainAt?: string;
   /** About the person, all optional. Stored in cm and kg, whatever the display units. */
   body?: { birthYear?: number; sex?: 'male' | 'female'; heightCm?: number; goalWeightKg?: number };
 }

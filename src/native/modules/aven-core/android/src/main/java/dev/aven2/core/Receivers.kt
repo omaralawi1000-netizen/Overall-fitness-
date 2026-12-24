@@ -39,6 +39,7 @@ class CoreReceiver : BroadcastReceiver() {
         Core.repair(context, "button")
       }
       ALERT_GONE -> Ring.gone(context, intent.getStringExtra("key") ?: return)
+      TRAIN -> Remind.fired(context)
       ALARM -> {
         val ticket = intent.getStringExtra("ticket") ?: return
         Alarms.fired(context, ticket)
@@ -66,12 +67,13 @@ class CoreReceiver : BroadcastReceiver() {
 
     const val BUTTON = "dev.aven2.core.BUTTON"
     const val ALARM = "dev.aven2.core.ALARM"
+    const val TRAIN = "dev.aven2.core.TRAIN"
     const val ALERT_GONE = "dev.aven2.core.ALERT_GONE"
   }
 }
 
 /**
- * A phone restart, the app updated over the top, the clock set: ways back in. "Boot completed" also arrives without a
+ * A phone restart, the app updated over the top, the clock set, a flight: ways back in. "Boot completed" also arrives without a
  * restart (seen on his phone right after the app's data was cleared); `repair` compares the boot count and the clocks.
  */
 class BootReceiver : BroadcastReceiver() {
@@ -80,6 +82,7 @@ class BootReceiver : BroadcastReceiver() {
       Intent.ACTION_BOOT_COMPLETED -> "phone started"
       Intent.ACTION_MY_PACKAGE_REPLACED -> "app updated"
       Intent.ACTION_TIME_CHANGED -> "clock set"
+      Intent.ACTION_TIMEZONE_CHANGED -> "another time zone"
       else -> return
     }
     Core.safely(why) { Core.repair(context, why) }

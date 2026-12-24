@@ -9,6 +9,7 @@ import { addDays } from '../engine/time';
 import { exerciseInfo, exerciseName } from '../engine/training';
 import { fmtNum } from '../engine/units';
 import { after } from '../engine/week';
+import { dayWord } from '../engine/week-words';
 import { openDrafts, setsOf } from '../engine/workout';
 import { dayFood } from '../food/totals';
 import { recordsBetween } from '../progress/lifts';
@@ -16,6 +17,7 @@ import { readTraining } from '../progress/read';
 import { planStamp, planSteps } from './change-plan';
 import type { ModelReply } from './coach';
 import type { Slot } from '../home/usual';
+import { nextReminder } from './in-app';
 import { loggedAlready, usualOf } from './in-app-food';
 import { dayInDoubt, say, type LocalContext } from './local-log';
 import type { PlanStep } from './plan-words';
@@ -29,6 +31,10 @@ const USUAL = phrase(`(?:(?:i )?(?:had|ate|got|having|log|add)|(?:jeg )?(?:fik|s
 const AGAIN = phrase(`(?:(?:i )?(?:had|ate|log)|(?:jeg )?(?:fik|spiste)|log)?\\s*(?:the |my |den )?(?:same|samme) ${MEAL} (?:as|som) (?:yesterday|i går)|(?:the same|same|det samme) (?:for|til) ${MEAL} (?:as|som) (?:yesterday|i går)`);
 const EATEN = phrase("(?:that[’' ]?s|that is|det var|det er) (?:all|alt|everything)(?: the food)?(?: (?:that )?(?:i|jeg)(?:[’']?(?:ve|ll)| have| had| har)? ?(?:ate|eaten|eating|eat|had|spiste|spist|spiser))|(?:i[’' ]?m|i am|jeg er) (?:done|finished|færdig) (?:eating|with food|med at spise)|(?:close|luk) (?:the day|dagen)");
 const REST = phrase('skip (?:the |my )?rest|(?:spring|skip) pausen(?: over)?');
+// "at 5" alone could be the morning: the Coach reads that one
+const TIME = '(?:at |kl\\.? ?)?(\\d{1,2}[:.][0-5]\\d(?: ?[ap]m)?|\\d{1,2} ?[ap]m|1[2-9]|2[0-3])', TO_TRAIN = '(?:to |about |om at |om |på at )(?:train|training|work ?out|lift|go to the gym|træne|træning|styrketræne)';
+const REMIND = phrase(`(?:(?:can|could|will) you |(?:kan|vil) du )?(?:remind me|mind mig|mind(?:e)? mig)(?: ${TIME})? ${TO_TRAIN}(?: ${TIME})?[?]?`);
+const NO_REMIND = phrase('(?:stop reminding me|(?:please )?(?:don[’\']?t|do not) remind me(?: any ?more)?|stop med at minde mig|mind mig ikke(?: mere)?)(?: (?:to |about |om at |om |på )(?:train|training|work ?out|træne|træning))?(?: any ?more| mere)?');
 
 const EN: Record<string, string> = { morgenmad: 'breakfast', frokost: 'lunch', aftensmad: 'dinner', mellemmåltid: 'snack' };
 const mealIn = (m: RegExpExecArray | null) => { const w = m?.slice(1).find(Boolean)?.toLowerCase(); return w && (EN[w] ?? w); };
@@ -59,6 +65,13 @@ export function localInApp(c: LocalContext, text: string): ModelReply | undefine
     });
   }
   if (open?.rest && REST.test(text)) return act(step('rest', '', 'skip'), () => ['Next set, go.', 'Næste sæt, kom så.']);
+  const remind = REMIND.exec(text), one = /\b(?:today|now|i dag|nu)\b/iu.test(text);
+  if (remind && !one && !(remind[1] && remind[2])) return act(step('setting', 'trainAt', remind[1] ?? remind[2] ?? 'on'), (then) => {
+    const first = nextReminder(then, env), line = (l: 'en' | 'da') => (first ? `${dayWord(first.at.slice(0, 10), c.today, l)}, ${first.title}` : '');
+    return first ? [`Only on days with something planned. The first one: ${line('en')}.`, `Kun de dage, du har noget planlagt. Den første: ${line('da')}.`]
+      : ['It comes on days with something planned, and nothing is yet. Shall we make your week?', 'Den kommer de dage, du har noget planlagt, og det er der ikke endnu. Skal vi lægge din uge?'];
+  });
+  if (NO_REMIND.test(text) && settingsIn(records)?.trainAt) return act(step('setting', 'trainAt'), () => ['No more reminders.', 'Ingen flere påmindelser.']);
   const usual = mealIn(USUAL.exec(text)), again = mealIn(AGAIN.exec(text));
   // tapped on Home a minute ago and now said as well: asked, not logged a second time
   const eat = (s: PlanStep, foods: FoodLog[], en: string, da: string) => (foods.length && loggedAlready(records, foods, c.today) ? act(s, () => ['That one is in your day already. Did you have it twice?', 'Den står der allerede i dag. Spiste du det to gange?'], 'offer') : act(s, () => [en, da]));
