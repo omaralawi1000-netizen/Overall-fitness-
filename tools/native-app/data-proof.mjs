@@ -5,6 +5,8 @@
 //   node tools/native-app/data-proof.mjs emulator-5590 start <test-build.apk>         (the start-up test GitHub runs)
 //   node tools/native-app/data-proof.mjs emulator-5590 thursday <test-build.apk> <the same with a higher number>
 //                                                     (one ordinary day, tapped through the real screens; GitHub runs it)
+//   node tools/native-app/data-proof.mjs emulator-5590 watch <test-build.apk> <fake-watch.apk>
+//                                                     (Health Connect in and out, with a pretend watch; GitHub runs it)
 // Needs an emulator with root (adb root) and a test build (it has the proof runner, src/native/data/proofRunner.ts).
 // Emulators only: it uninstalls and reinstalls the apps. Inputs: D:\aven2-build\proofs\data\ (made by
 // tests/engine/proof-data.test.ts with AVEN_WRITE_PROOF_DATA=1; E8a's phone-build folder with the phone build's own
@@ -424,7 +426,7 @@ function nodes() {
       const at = (k) => esc(x.match(new RegExp(` ${k}="([^"]*)"`))?.[1] ?? '');
       const b = x.match(/ bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/)?.slice(1).map(Number);
       const text = at('text'), desc = at('content-desc');
-      return b && b[2] > b[0] && b[3] > b[1] && (text || desc) ? [{ text, desc, field: at('class').endsWith('EditText'), focused: at('focused') === 'true', x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 }] : [];
+      return b && b[2] > b[0] && b[3] > b[1] && (text || desc) ? [{ text, desc, field: at('class').endsWith('EditText'), focused: at('focused') === 'true', on: at('checked') === 'true', off: at('enabled') === 'false', x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 }] : [];
     });
   }
   throw new Error('Android could not list what is on the screen');
@@ -502,13 +504,13 @@ function phoneThere() {
 function step(name, f) {
   try {
     const d = f();
-    check(`thursday: ${name}`, d?.ok ?? true, d?.detail ?? d);
+    check(`${gate}: ${name}`, d?.ok ?? true, d?.detail ?? d);
     return d;
   } catch (err) {
     let seen = [];
     try { seen = words().slice(0, 60); } catch { /* the picture says it */ }
     picture(`failed-${results.length + 1}`);
-    check(`thursday: ${name}`, false, { error: String(err?.message ?? err), seen });
+    check(`${gate}: ${name}`, false, { error: String(err?.message ?? err), seen });
     if (!phoneThere()) throw new Error('the test phone is gone');
     return null;
   }
@@ -851,10 +853,137 @@ function pages() {
   open('Sleep and recovery', 'Health', [/^Sleep and recovery/], 'Sleep and recovery', ['Last night', 'Last 7 days', /nights measured/]);
 }
 
-const gates = { e9a, e9c, e8a, e8c, start, thursday };
+// ---- watch: the numbers from Health Connect, in and out ---------------------------------------------------------------
+// docs/native-app.md, "The watch on GitHub's phone". A pretend watch app (tools/native-app/fake-watch/) puts made-up numbers into
+// the phone's real Health Connect; Aven is connected on its own page and must hold exactly those, once.
+const FAKE = 'dev.aven2.fakewatch';
+function fake(what) {
+  sh('logcat -c');
+  sh(`am start -W -n ${FAKE}/.Main --es do ${what}`);
+  for (let i = 0; i < 30; i++) {
+    sleep(1000);
+    const said = adb('logcat', '-d', '-s', 'fakewatch:I').split('\n').map((l) => l.split(/fakewatch\s*: /)[1]?.trim()).filter(Boolean);
+    if (said.some((l) => new RegExp(`^${what} (done|failed)`).test(l))) return said;
+  }
+  throw new Error(`the pretend watch did not answer to ${what}`);
+}
+/** Android's own pages that ask for health numbers: everything on, Allow, until they are gone. Gives back what each showed. */
+function allowAll(name) {
+  const pages = [];
+  for (let i = 0; i < 8; i++) {
+    sleep(2500);
+    const front = sh('dumpsys activity activities | grep -m1 -i topResumedActivity');
+    if (!/health/i.test(front) || front.includes(FAKE) || front.includes(PKG)) { if (i > 1 || pages.length) break; continue; }
+    let all = nodes();
+    pages.push(all.map((x) => x.text).filter(Boolean).slice(0, 14));
+    picture(`allow-${name}-${pages.length}`);
+    const ready = () => all.some((x) => x.text === 'Allow' && !x.off);
+    for (const w of ['Get started', 'Allow all', /past data/i, /background/i]) {
+      const hit = !ready() && all.find((x) => hits(w, x.text));
+      if (hit) { sh(`input tap ${hit.x} ${hit.y}`); sleep(1500); all = nodes(); }
+    }
+    const yes = all.find((x) => x.text === 'Allow');
+    if (yes) sh(`input tap ${yes.x} ${yes.y}`);
+  }
+  return pages;
+}
+const granted = (pkg) => [...sh(`dumpsys package ${pkg}`).matchAll(/android\.permission\.health\.(\w+): granted=true/g)].map((m) => m[1]);
+
+function watch() {
+  if (!phoneApk || !existsSync(phoneApk)) throw new Error('Give the pretend watch as the fourth argument (tools/native-app/fake-watch/build.mjs).');
+  phoneReady();
+  [screenW, screenH] = (sh('wm size').match(/(\d+)x(\d+)/) ?? [0, 1080, 2400]).slice(1).map(Number);
+  adb('logcat', '-b', 'all', '-c');
+  setClock(`${THURSDAY}T17:00:00+01:00`);
+  adb('uninstall', FAKE);
+  cleanInstall();
+  if (!/Success/.test(adb('install', phoneApk))) throw new Error('the pretend watch could not be installed');
+  const before = new Date(Date.parse(THURSDAY) - 86_400_000).toISOString().slice(0, 10), old = new Date(Date.parse(THURSDAY) - 100 * 86_400_000).toISOString().slice(0, 10);
+  const bad = []; // each question to the pretend watch empties the log
+  const told = (what) => { bad.push(...crashes()); return fake(what); };
+
+  step('the pretend watch may write, and puts its numbers into Health Connect', () => {
+    sh(`am start -W -n ${FAKE}/.Main --es do ask`);
+    const pages = allowAll('fake');
+    const said = told('write');
+    return { ok: said.includes('write done'), detail: { pages, may: granted(FAKE).length, said } };
+  });
+  step('one tap on Connect and Android\'s own question connect Aven', () => {
+    toTabs('Health');
+    tap(/^Watch/, { scroll: true });
+    picture('1-before');
+    tap('Connect');
+    const pages = allowAll('aven');
+    const may = granted(PKG);
+    const all = find('All here', 60);
+    picture('2-connected');
+    return { ok: !!all && may.length === 18, detail: { questions: pages.length, pages, may } };
+  });
+  // a no above is still worth the rest of the day: the same permissions, given from outside
+  if (granted(PKG).length < 18) {
+    const asks = [...sh(`dumpsys package ${PKG}`).matchAll(/android\.permission\.health\.\w+/g)].map((m) => m[0]);
+    for (const p of new Set(asks)) sh(`pm grant ${PKG} ${p}`);
+    try { openApp(); if (find('Connect', 5)) tap('Connect'); else tap('Read everything again', { scroll: true }); find('All here', 60); } catch { /* the next steps say what is missing */ }
+  }
+  let first = dayFile('synced');
+  step('the night is there with its stages, its times and the heart through it, and the one from 100 days ago too', () => {
+    const nights = live(first, 'sleep'), n = nights.find((x) => x.day === THURSDAY), o = nights.find((x) => x.day === old);
+    const detail = { nights: nights.map((x) => [x.day, x.minutes]), n: n && { start: sh(`date -d @${Math.round(n.start / 1000)} +%H:%M`), min: n.minutes, deep: n.deepMin, rem: n.remMin, light: n.lightMin, awake: n.awakeMin, avgHr: n.avgHr, stages: n.stageList?.length, heart: n.heart?.length } };
+    return { ok: nights.length === 2 && !!o && n?.minutes === 460 && n.deepMin === 90 && n.remMin === 90 && n.lightMin === 280 && n.awakeMin === 20 && n.stageList?.length === 5 && n.heart?.length === 48 && n.avgHr >= 54 && n.avgHr <= 56 && n.source === 'watch', detail };
+  });
+  step('steps, resting heart rate, the run and the weigh-in are there; the gym session the watch saw is not a second workout', () => {
+    const days = Object.fromEntries(live(first, 'healthDay').map((d) => [d.day, [d.steps, d.restHr]]));
+    const acts = live(first, 'activity').map((a) => [a.day, a.type, a.minutes, a.distanceKm, a.kcal, a.avgHr, a.maxHr]), kg = live(first, 'bodyweight').map((w) => [w.day, w.kg]);
+    return { ok: days[THURSDAY]?.[0] === 5000 && days[THURSDAY]?.[1] === 54 && days[before]?.[0] === 7000 && acts.length === 1 && acts[0][1] === 'run' && acts[0][2] === 30 && JSON.stringify(kg) === JSON.stringify([[before, 82.3]]), detail: { days, acts, kg } };
+  });
+  const toWatch = () => { toTabs('Health'); tap(/^Watch/, { scroll: true }); };
+  const syncAgain = () => { tap('Sync now', { scroll: true }); find('Sync now', 60); sleep(1000); };
+  step('synced again, nothing is there twice', () => {
+    toWatch();
+    syncAgain();
+    const again = dayFile('synced-again'), c = compare(first, again);
+    first = again;
+    return { ok: c.same, detail: c };
+  });
+  step('a weigh-in and a meal logged in Aven are in Health Connect, once', () => {
+    toTabs('Home');
+    tap('Talk to the Coach');
+    for (const [t, answer] of [['I weigh 81.9 kg', /^(?!I weigh).*81\.9/i], ['60 g oats', /logged 60 g Oats/i]]) { tap(/^Ask your Coach/); type(t); tap('Send'); if (!find(answer, 25)) throw new Error(`no answer to "${t}"`); }
+    toWatch();
+    tap(/^Send my weight and food/, { scroll: true });
+    sleep(4000);
+    syncAgain();
+    picture('3-sending');
+    const said = told('read').filter((l) => l.includes(PKG));
+    return { ok: said.length === 2 && said.some((l) => /^weight \S+ 81\.9$/.test(l)) && said.some((l) => /^food \S+ \d\d+ kcal/.test(l)), detail: said };
+  });
+  step('what Aven sent does not come back, not even copied by another app', () => {
+    told('echo');
+    toWatch();
+    syncAgain();
+    const kg = live(dayFile('after-the-copy'), 'bodyweight').map((w) => [w.day, w.kg]).sort();
+    return { ok: JSON.stringify(kg) === JSON.stringify([[before, 82.3], [THURSDAY, 81.9]]), detail: kg };
+  });
+  step('a night deleted on the watch goes, the others stay', () => {
+    told('forget');
+    toWatch();
+    syncAgain();
+    const nights = live(dayFile('after-the-delete'), 'sleep').map((x) => x.day);
+    return { ok: nights.join() === old, detail: nights };
+  });
+  step('the hourly note of the day\'s steps is asked for', () => {
+    const jobs = sh('dumpsys jobscheduler').split('\n').filter((l) => l.includes(PKG) && l.includes('WatchNotes')).map((l) => l.trim().slice(0, 120));
+    return { ok: jobs.length > 0, detail: jobs.slice(0, 3) };
+  });
+  bad.push(...crashes());
+  check('watch: no crash and no freeze', !bad.length && !!appPid(), bad);
+  adb('uninstall', FAKE);
+}
+
+const gates = { e9a, e9c, e8a, e8c, start, thursday, watch };
 if (!gates[gate]) { console.error(`No gate ${gate}.`); process.exit(1); }
-try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); if (gate === 'thursday' && !gone) phoneThere(); }
-if (!gone && (gate === 'start' || gate === 'thursday')) writeFileSync(join(RUN, 'log.txt'), adb('logcat', '-d', '-t', '5000')); // no phone of his here: an emptied emulator
+try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); if ((gate === 'thursday' || gate === 'watch') && !gone) phoneThere(); }
+if (!gone && ['start', 'thursday', 'watch'].includes(gate)) writeFileSync(join(RUN, 'log.txt'), adb('logcat', '-d', '-t', '5000')); // no phone of his here: an emptied emulator
 writeFileSync(join(RUN, 'results.json'), JSON.stringify({ serial, gate, apk, at: new Date().toISOString(), results }, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length} of ${results.length} checks passed. Files: ${RUN}`);
 process.exit(gone ? 3 : results.every((r) => r.ok) ? 0 : 1); // 3: the emulator died, which says nothing about the app

@@ -2,7 +2,8 @@
 # GitHub"). Until this, only Omar's PC could compile the app. Approved by Omar on 22 Dec 2026.
 #   1. the same build script as on the PC (tools/native-app/build-signed.mjs, test profile), from this exact commit
 #   2. one ordinary Thursday through the real screens (data-proof.mjs thursday), pictures kept
-#   3. the start-up test (tools/native-app/data-proof.mjs start): opens, survives being stopped, killed mid-use, updated
+#   3. the watch: numbers in from Health Connect, weight and food out (data-proof.mjs watch)
+#   4. the start-up test (tools/native-app/data-proof.mjs start): opens, survives being stopped, killed mid-use, updated
 #      and a phone restart, and keeps every made-up record
 # Runs when a branch other than main changes the app, and never touches main or the public site.
 # THE REPO IS PUBLIC: anyone can read these logs and files. So: no secrets, a key made here and thrown away with the
@@ -24,6 +25,7 @@ on:
       - 'tools/native-app/build-signed.mjs'
       - 'tools/native-app/data-proof.mjs'
       - 'tools/native-app/core-proof.mjs'
+      - 'tools/native-app/fake-watch/**'
       - 'tools/native-app/mirror.init.gradle'
       - '.github/workflows/phone-build.yml'
 
@@ -116,6 +118,12 @@ jobs:
           bash "$RUNNER_TEMP/boot.sh" swangle
       - name: Start-up test
         run: node tools/native-app/data-proof.mjs emulator-5554 start "$RUNNER_TEMP/aven-test.apk"
+      # a pretend watch app writes made-up numbers into the phone's real Health Connect (tools/native-app/fake-watch/)
+      - name: The watch's numbers in, weight and food out
+        if: success() || failure()
+        run: |
+          node tools/native-app/fake-watch/build.mjs "$RUNNER_TEMP/fake-watch.apk"
+          node tools/native-app/data-proof.mjs emulator-5554 watch "$RUNNER_TEMP/aven-test.apk" "$RUNNER_TEMP/fake-watch.apk"
       - name: Done from the lock screen (S1a)
         if: success() || failure()
         run: |
