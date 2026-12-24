@@ -327,6 +327,16 @@ has passed its whole test yet; 2 and 10 are the closest.
       *Added 24 Dec, logic, test app only:* the kind of movement per exercise, stand-ins best first, what a routine does twice and what the week leaves out (`src/engine/stand-ins.ts`), and
       the Coach swaps, by order or by button, for good, for a day or in the open workout. *Missing:* the swap list on the workout's own screen.
     - **The Coach changes the plan (Omar, 24 Dec: "It needs to do absolutely everything"):** routines, the week, breaks, a whole new plan, one Undo each (`docs/coach/IN-APP.md`, "Changing the plan"). Logic, test app only.
+    - **What a real coach still has that ours doesn't** (24 Dec: Claude Opus, Codex and Gemini Neon each made a list with everything in the app in front of them; this is the three compared, best first):
+      1. *The rest of the hands.* Goals with a number and a date, "am I on track?", finish or tidy up a workout, fix a set from last week, longer rest on one lift, "that's all I ate today", "I didn't train Monday". The app can do nearly all of it; the Coach can't yet.
+      2. *Did it work?* Every change keeps why it was made and what it should do. Weeks later: it worked, it didn't, never really tried, or can't tell, and what now. What is solved stops coming up. All three call this the difference between an assistant and a coach (item 17).
+      3. *The first talk* (item 21): goal, days, sports, gear, one question at a time; and it takes over a program he pastes.
+      4. *Knows his gym and his body:* what each place has, seat and pin, what he hates, what hurts. One truth when he and the watch disagree about a night, and one meaning of "stuck".
+      5. *Reminders on the phone*, set by talking, for a time or after a sport.
+      6. *Speaks first:* one line at the right moment, quiet otherwise. Goes with the Coach's look.
+      7. *Knows what he is looking at:* "is this worth doing?" on an exercise, a meal or a chart.
+      8. *A photo* of a plate or a label.
+      Later: patterns over months, plans for a tournament or a trip that end by themselves, running plans, the calendar. Left out, all agree: live voice chat, automatic calorie changes, form-checking from video, social feeds.
 17. **The Coach looks ahead and looks back, quietly** (Claude, eyes). One line on the home, one after a workout, one on
     Sunday. The part worth the most: every change it makes keeps its reason and what it expected, and weeks later the Coach
     compares. "You finished both shorter sessions; the sick Thursday didn't count." It says "too early" or "can't tell" when
