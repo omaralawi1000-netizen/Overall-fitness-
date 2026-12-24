@@ -22,7 +22,7 @@ import { isNamed } from '../food/search';
 import { bareCount, foodAnywhere, isKindOf, readSurely, sameSize } from '../food/sure';
 import type { Food } from '../food/types';
 import { activityInput, mealAt, type Meal, type Proposal } from './actions';
-import { accepts, type ModelReply, type Offer, OFFERS } from './coach';
+import { accepts, EITHER, type ModelReply, type Offer, OFFERS } from './coach';
 import { logDate } from './log-date';
 import { bodyReading } from './untrusted';
 import type { SetContext } from './set-log';
@@ -32,7 +32,7 @@ type Lang = 'en' | 'da';
 /** A food question the phone asked itself: what the answer completes. */
 export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; meal?: Meal; day: string; said: string; about?: true }
 interface TalkSoFar extends SetContext { pending: Offer[]; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastActions?: string[] }
-export interface LocalContext { e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean }
+export interface LocalContext { e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean; /** said to the live voice */ voice?: boolean }
 
 const W0 = '(?<![\\p{L}\\p{N}])', W1 = '(?![\\p{L}\\p{N}])';
 const whole = (list: string, flags = 'iu') => new RegExp(`${W0}(?:${list})${W1}`, flags);
@@ -45,7 +45,7 @@ export const dayText = (day: string, lang: Lang) => new Date(`${day}T12:00:00Z`)
 const NOT_A_REPORT = whole("not|never|no|n['’]t|\\p{L}+n['’]t|without|ikke|aldrig|intet|nej|uden at|if|hvis|want|wanna|wants|would|could|should|shall|will|i['’]ll|going to|gonna|need|needs|let['’]s|lad os|vil|ville|skal|skulle|kan|kunne|bør|burde|plan|planning|planlægger|planlagde|goal|target|mål|målet|maybe|perhaps|might|must|have to|has to|had to|got to|gotta|supposed to|try to|trying|skylder|nødt til|måske|vist|think|tror|synes|guess|gætter|tomorrow|i morgen|overmorgen|later|senere|usually|normally|often|always|plejer|normalt|ofte|altid|every|each|daily|hver|dagligt|per day|a day|pr\\.? dag|per dag|om dagen|om ugen|a week|remind|husk|instead|i stedet|or|eller|actually|faktisk|than|less|more|mere|mindre|almost|næsten|recipe|opskrift|friend|wife|husband|girlfriend|boyfriend|ven|veninde|kæreste|kone|mand|how|what|when|why|which|who|hvor|hvordan|hvad|hvornår|hvorfor|hvilken|hvem|(?:did|do|have|had|am|was|were) (?:i|we)");
 /** "har jeg løbet i dag" opens a question; "i dag har jeg løbet 5 km" is a report. */
 const ASKS = /^(?:har|løb|spiste|drak|fik|trænede|cyklede|gik|var|vejede|vejer)\s+(?:jeg|vi)(?!\p{L})/iu;
-const START = /^(?:(?:hey|hi|hej|ok|okay|alright|yo|så|so|nå|coach|aven|please|venligst|lige|just|and|og|also|også)(?=[\s,!])[\s,!]*)+/iu;
+const START = /^(?:(?:hey|hi|hej|oh|øh|uh|um|well|hov|by the way|forresten|ok|okay|alright|yo|så|so|nå|coach|aven|please|venligst|lige|just|and|og|also|også)(?=[\s,!])[\s,!]*)+/iu;
 const ASK_TO = /^(?:can you|could you|will you|would you|kan du|vil du|gider du|kunne du)\s+(?:please\s+|lige\s+|venligst\s+)?/iu;
 const COMMAND = /^(?:logg?e?|add|track|record|register|registrere?|tilføje?|skrive?|note|notere?|notér|save|gemme?|put me down for|put)\s+(?:(?:down|ned|ind|in|at|that|på)\s+)*(?=\S)/iu;
 const END = /[\s,]*(?:please|plz|tak|thanks|thank you|cheers|exactly|præcis|(?:to|in|on) (?:my|the) (?:log|diary)|(?:til|i) (?:min )?(?:log|loggen|dagbog)|for me|for mig)\s*$/iu;
@@ -382,12 +382,14 @@ const OURS: Proposal['name'][] = ['log_water', 'log_weight', 'log_activity', 'un
 /** "yes" or "no" to the button under the last answer: that change, at once. When the answer asked more than that one thing, or
  * something else, the model reads it. "yeah" to a beginner's plan took the model 14.9 seconds (24 Dec). */
 export function localYesNo(c: LocalContext, text: string): ModelReply | undefined {
-  const offer = c.talk.pending.length === 1 ? c.talk.pending[0] : undefined, last = c.talk.convo.at(-1);
-  const asked = last?.role === 'coach' && (last.text.match(/\?/gu) ?? []).length === 1 && OFFERS.test(last.text);
-  if (!offer || !(c.noKey || asked || OURS.includes(offer.proposal.name))) return;
+  const { pending } = c.talk, offer = pending[0], last = c.talk.convo.at(-1), questions = last?.role === 'coach' ? (last.text.match(/\?/gu) ?? []).length : 2;
+  // aloud, the voice asks for what an answer without a question left waiting (live-talk.ts, forVoice)
+  const asked = questions === 1 ? OFFERS.test(last!.text) && !EITHER.test(last!.text) : !!c.voice && !questions;
+  if (!offer || !(asked || (pending.length === 1 && (c.noKey || OURS.includes(offer.proposal.name))))) return;
   if (NO.test(text)) return say(c, 'Okay, I’ll leave it.', 'Okay, jeg lader det være.');
   if (!accepts(text)) return;
-  return offer.proposal.name === 'change_plan' ? { ...say(c, 'Done.', 'Klaret.'), actions: [{ how: 'do', ...offer.proposal }] } : say(c, 'Okay.', 'Okay.', [{ how: 'do', ...offer.proposal }]);
+  const actions = pending.map((x) => ({ how: 'do' as const, ...x.proposal }));
+  return offer.proposal.name === 'change_plan' ? { ...say(c, 'Done.', 'Klaret.'), actions } : say(c, 'Okay.', 'Okay.', actions);
 }
 
 const UNDO = /^(?:(?:no|nej|ups|oops|wait|vent|ok|please|hov)[,.!\s]+)*(?:undo|fortryd|annuller|roll back|take (?:that|it) back|tag (?:lige )?(?:det|den)(?: (?:sidste|seneste)(?: (?:logning|registrering|ændring|ting))?)? tilbage|(?<removes>delete|remove|slet|fjern)(?=\s+(?:that|it|det|the last|det sidste|den sidste)))(?:\s+(?<what>.+?))?[.!\s]*$/iu;

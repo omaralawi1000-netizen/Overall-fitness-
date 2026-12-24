@@ -70,6 +70,7 @@ const THINK = W(['why', 'should', 'how do i', 'plan\\w*', 'program\\w*', 'help m
 /** a plain data question ("how much protein is left") */
 export const LOOKUP = W(['how much', 'how many', 'what is my', "what's my", 'left', 'hvor meget', 'hvor mange', 'hvad er mit', 'tilbage'].join('|'));
 
+const AMOUNT = '(?:\\d+(?:[.,]\\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|et|to|tre|fire|fem|seks|syv|otte|ni|ti|tolv|femten|tyve)';
 /** the biggest tasks in the app (Omar, 8 Nov): only these may go to the most expensive model */
 const BIG = [
   // build or rebuild a training plan or program: a verb that asks for one, never "new" alone ("what is my new plan?" is a lookup: Codex, PR #87)
@@ -81,6 +82,10 @@ const BIG = [
   // the weekly (or monthly) review: a review asked for, not any mention of "weekly" ("mit ugentlige kaloriemål" is a lookup)
   W('(?:do|give me|run|start|time for|let\'s do) (?:my |the |a )?weekly review|^\\s*weekly review\\W*$|(?:review|go over|look at) (?:my|the|this|last) (?:week|month)|ugentlig (?:gennemgang|opsummering|status)|ugens (?:gennemgang|opsummering)|gennemgå (?:min uge|min måned|ugen|måneden)'),
   // cut planning (each phrase asks for it); a weight class counts only with a choice or a plan (WCLASS below)
+  // a weight by a date, and thinking asked for outright ("lose four kilos before March, think about it and tell me how")
+  W(`(?:want|need|have|like|trying|try|going|how do i|how can i|how should i|help me|vil|skal|gerne|prøver|hvordan)(?:\\s+[\\p{L}'’]+){0,4}\\s+(?:lose|drop|shed|gain|put on|tabe|smide|tage)\\s+(?:about |around |cirka |ca\\.? )?${AMOUNT}\\s*(?:kg|kilos?|kilograms?|pounds?|lbs?)`),
+  /(?:^|[.!?,;:]\s*|\b(?:please|just|and)\s+)(?:think (?:about it|this over|it over|(?:it|this) through|(?:about (?:it|this) )?(?:hard|properly|carefully))|take your time|tænk (?:over det|grundigt|dig om|det igennem))(?=[\s,.!]|$)/iu,
+  W('(?:build|structure|organi[sz]e|set up|lay out|bygge?|strukturere?|lægge?)\\s+(?:my|the|min|mit)\\s+(?:whole |training |entire )?(?:week|training|uge|træning)'),
   W('make weight|make \\d+(?:[.,]\\d)? ?kg|cut (?:plan|to \\d+)|cut \\d+(?:[.,]\\d)? ?kg|tabe \\d+(?:[.,]\\d)? ?kg|(?:plan|start) (?:my|a) cut|nå (?:ned på )?\\d+(?:[.,]\\d)? ?kg'),
 ];
 /** a weight class with a choice or a plan in the message: "what is my weight class?" is a lookup (Codex, PR #87) */
@@ -103,7 +108,12 @@ export function isBigTask(text: string, notice?: string): boolean {
 const SINGLE_LOG = /^\s*(?:(?:please|can you|vil du|kan du)\s+)?(?:log(?:ge)?|record|registrer|tilføj|track)\s+/iu;
 const MEASURE = W('protein|water|vand|kcal|calories|kalorier');
 const NEW_TOPIC = /^\s*(?:new topic|different question|unrelated|by the way|forresten|andet spørgsmål|nyt emne)\b/iu;
+/** what was said before is looked up, not planned */
+const RECALL = /(?<!\p{L})(?:what (?:did|have) (?:i|you|we)(?: just)? (?:say|said|tell|told|talk|write)|what was (?:it|that) (?:i|you) said|hvad (?:sagde|skrev|fortalte|snakkede) (?:jeg|du|vi))(?!\p{L})/iu;
 const SIGN_OFF = /^\s*(?:thanks(?: a lot)?|thank you|cheers|tak|mange tak)[.!]*\s*$/iu;
+/** "I just had a banana": something to write down and nothing to think out */
+export const saysWhatHeDid = (text: string): boolean => WRITES.some((n) => asksFor(n, text)) && tells('log_food', text) && !THINK.test(text);
+
 /**
  * A self-contained log starts a new task. A continuation ("ok, and Saturday?") keeps the previous task's model.
  */
@@ -111,9 +121,9 @@ export function route(text: string, o: { sheet?: FactSheet; history: Tier[]; unt
   // a big task keeps its model for the follow-ups ("make it 3 days instead"), so the plan is finished by the one that began it
   if (isBigTask(text, o.notice)) return 'big';
   const previous = o.history.at(-1);
-  const standalone = SINGLE_LOG.test(text) || NEW_TOPIC.test(text) || SIGN_OFF.test(text) || (LOOKUP.test(text) && MEASURE.test(text));
+  const standalone = SINGLE_LOG.test(text) || NEW_TOPIC.test(text) || RECALL.test(text) || SIGN_OFF.test(text) || (LOOKUP.test(text) && MEASURE.test(text));
   // "I just had a banana" in the middle of planning is written down at once, not thought about for half a minute
-  const justTells = WRITES.some((n) => asksFor(n, text)) && tells('log_food', text) && !THINK.test(text);
+  const justTells = saysWhatHeDid(text);
   if (!o.notice && !standalone && !justTells && previous === 'big') return 'big';
   if (o.untrusted || (!standalone && previous === 'deep')) return 'deep';
   // no message: the Coach speaking first is a judgment call (worth saying or silence), so the strong model

@@ -21,9 +21,9 @@ async function setup(answers: (ModelReply | Promise<ModelReply>)[], o: { empty?:
   if (!o.empty) await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: person(NOON, TZ).map((record) => ({ op: 'create' as const, record })) });
   const map = new Map<string, string>();
   const kept: Kept = { get: <T>(k: string, d: T) => (map.has(k) ? JSON.parse(map.get(k)!) as T : d), put: (k, v) => { map.set(k, JSON.stringify(v)); } };
-  const asked: { model: string; req: CoachRequest; text: string }[] = [];
+  const asked: { model: string; req: CoachRequest; text: string; quick?: 'one' | 'none' }[] = [];
   const ask: Ask = async (model, req, _effort, extra) => {
-    asked.push({ model, req, text: req.turns.at(-1)!.text });
+    asked.push({ model, req, text: req.turns.at(-1)!.text, quick: extra?.quick });
     const r = answers.shift();
     if (!r) return { error: 'no answer scripted', usd: 0, ms: 1 };
     const stopped = new Promise<'stopped'>((done) => extra?.signal?.addEventListener('abort', () => done('stopped')));
@@ -186,6 +186,50 @@ describe('what is handed over', () => {
     live.heard([me('yes')], 'd2');
     await live.done();
     expect(e.all('settings')[0].targets).toMatchObject({ waterMl: 2500 });
+  });
+
+  it('the real call of 24 December: one question about the skyr, and water, a yes and a recall without a wait', async () => {
+    const fix = { how: 'offer', name: 'set_target', key: 'waterMl', value: 3000 }, kcal = { how: 'offer', name: 'set_target', key: 'kcal', value: 2150 };
+    const { live, e, said, asked } = await setup([
+      say('Warm up well and keep the weight where it feels normal.', fix),
+      say('Four kilos by March is about 0.4 a week. Want me to set your target to 2,150?', kcal),
+      say('It was a bit sore on the last bench set.', fix)]);
+    live.start();
+    live.heard([me('Hey. I had some skyr with blueberries before, and my shoulder was a bit sore on the last bench set.')], 'd1');
+    await live.done();
+    expect(asked[0].quick).toBe('none');
+    expect(asked[0].req.system).toContain('live talk');
+    expect(said[0].text).toMatch(/waits for their yes: .*3,?000/u);
+    live.heard([me('I want to lose four kilos before March, but keep my strength, and I wrestle twice a week. Think about it and tell me how we do that.')], 'd2');
+    live.heard([coach("I'll work through that."), me('Oh, and I just drank half a liter of water.')], 'd3');
+    await live.done();
+    expect(asked).toHaveLength(2);
+    expect(asked[1].model).toMatch(/opus/u);
+    expect(asked[1].quick).toBeUndefined();
+    live.heard([coach('Four kilos by March is about point four a week. Shall I set the target to twenty one fifty?'), me('Yes, set that.')], 'd4');
+    await live.done();
+    expect(asked).toHaveLength(2);
+    expect(e.all('settings')[0].targets).toMatchObject({ kcal: 2150, waterMl: 2500 });
+    expect(said.at(-1)!.text).toMatch(/Saved: .*2,?150/u);
+    live.heard([me('What did I tell you about my shoulder?')], 'd5');
+    await live.done();
+    expect(asked[2].model).toMatch(/sonnet/u);
+    expect(asked[2].quick).toBe('one');
+    // the old offer, once more: not asked again
+    expect(said.at(-1)!.text).toBe('It was a bit sore on the last bench set.');
+  });
+
+  it('a quick log between the question and the yes does not lose the question', async () => {
+    const { live, e, asked } = await setup([say('Want me to set your protein at 180?', { how: 'offer', name: 'set_target', key: 'protein', value: 180 })]);
+    live.start();
+    live.heard([me('is my protein good enough?')], 'd1');
+    await live.done();
+    live.heard([me('oh, and I just drank half a litre of water')], 'd2');
+    await live.done();
+    live.heard([coach('Logged. Shall I set your protein at one eighty?'), me('yes do that')], 'd3');
+    await live.done();
+    expect(e.all('settings')[0].targets.protein).toBe(180);
+    expect(asked.length).toBeLessThanOrEqual(2);
   });
 
   it('a handover without new words joins what is being worked on', async () => {

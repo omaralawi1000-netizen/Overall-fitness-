@@ -54,6 +54,15 @@ describe('the biggest tasks go to the big model (Omar, 8 Nov)', () => {
     expect(route('', { sheet, history: [], untrusted: false, notice: 'weekly review' })).toBe('big');
   });
 
+  it('a weight by a date, a week to build, or thinking asked for outright (a real talk, 24 Dec, went to the everyday model)', () => {
+    for (const t of ['I want to lose four kilos before March, but keep my strength, and I wrestle twice a week. Think about it and tell me how we do that.', 'Explain to me in detail how I should build my week to get stronger and lose fat', 'how do I gain 5 kg by summer', 'jeg vil gerne tabe fire kilo inden marts', 'take your time, what is the best way to get my squat up?']) expect(r(t), t).toBe('big');
+    for (const t of ["I'll think about it", 'let me think about it and tell you tomorrow', 'I lost four kilos since March', 'I want to eat more protein', 'jeg har tabt to kilo', 'I think it through before every set']) expect(r(t), t).not.toBe('big');
+  });
+
+  it('asking what was said after a plan is a look back, not more planning', () => {
+    for (const t of ['What did I tell you about my shoulder?', 'hvad sagde du om min skulder?']) expect(r(t, ['big']), t).not.toBe('big');
+  });
+
   it('everyday logging, chat and single questions stay off it', () => {
     for (const t of ['log 500 ml water', 'thanks!', 'my knee hurts when I squat', 'what should I eat before my weigh-in?', 'why is protein important?', "help me get ready for today's workout", 'gennemgå min squat', 'gennemgå mit måltid', 'gør mig klar til træning', 'what is my new plan?', 'how many sessions are in my new routine?', 'hvad er min nye plan?', 'hvor mange ugentlige træninger har jeg?', 'hvad er mit ugentlige kaloriemål?', 'hvad er min plan for ugen?', 'planlæg mit måltid', 'why do I train 3 times a week?', 'hvad laver jeg i dag ifølge min plan?', 'what is my weight class?', 'hvad er min vægtklasse?', 'what was in my weekly review?', 'I have a late shift Thursday, what do I do with my workout?', 'move today to tomorrow']) expect(r(t), t).not.toBe('big');
     expect(route('', { sheet, history: [], untrusted: false, notice: 'morning, Pull day' })).toBe('deep');

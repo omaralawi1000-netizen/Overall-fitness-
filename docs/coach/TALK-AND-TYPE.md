@@ -16,7 +16,8 @@ Omar: "can I just mute the voice model also? So it's just, text." · "I still wa
 The voice is one more screen on the Coach's one conversation (`src/coach/chat.ts`), not a second Coach.
 - **From the first second:** the Coach's own fact sheet (today, plan, lifts, sleep, weight, findings, what he told it to remember), the workout, the end of the last talk or chat, and what still waits for his yes.
 - **It answers itself** only what stands there: what's left today, the next set, small talk.
-- **Everything else goes to our Coach with the talk so far:** logging, corrections, why and should I, anything from months ago. Plain logs are done by the phone at once, everyday questions by Sonnet, plans by Opus in the background. A quick log never waits for a plan, and more words to a plan being made give one answer, not two.
+- **Everything else goes to our Coach with the talk so far:** logging, corrections, why and should I, anything from months ago. Plain logs are done by the phone at once, everyday questions by Sonnet, plans by Opus in the background. A quick log never waits for a plan, and more words to a plan being made give one answer, not two. A clear yes is carried out by the phone too.
+- **Short waits:** an everyday answer aloud may look things up once, and not at all for something he only tells. An offer he didn't take up is not asked again.
 - **In step with the app:** every change, tapped or said, reaches the voice silently with the new sums.
 - **Nothing gets lost:** if he tells something and the voice doesn't pass it on, the app catches it, and reads the rest once more when the talk ends.
 - **Afterwards** it is all in the chat, with Undo, and the next talk or message goes on from there. An answer that was still on its way when he muted lands in the chat.

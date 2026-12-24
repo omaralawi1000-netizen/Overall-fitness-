@@ -485,6 +485,16 @@ describe('the calls to Claude', () => {
     expect(long.bodies[4].tool_choice).toEqual({ type: 'none' });
     expect(long.r.error).toBeTruthy();
   });
+  it('for the live voice: one round of looks and then the answer, none for words that only tell something', async () => {
+    const one = await run([json([use('look_back', {}), use('look_back', { what: 'talks' }, 't2')], 'tool_use'), json([answer])], (x) => ({ quick: 'one', look: lookTool(x) }));
+    expect(one.n.looks).toHaveLength(2);
+    expect(one.bodies.map((b) => b.tool_choice)).toEqual([undefined, { type: 'none' }]);
+    const none = await run([json([answer])], (x) => ({ quick: 'none', look: lookTool(x) }));
+    expect(none.bodies.map((b) => b.tool_choice)).toEqual([{ type: 'none' }]);
+    // stand-ins first and then the change: a change to the plan keeps its steps
+    const plan = await run([json([use('change_plan', { change: 'swap' })], 'tool_use'), json([answer])], () => ({ quick: 'one', plan: { tools: [{ name: 'change_plan', description: 'd', input_schema: { type: 'object' } }], note: 'P', run: () => 'Which one? a or b', left: () => true } }));
+    expect(plan.bodies[1].tool_choice).toBeUndefined();
+  });
 });
 
 describe('what GPT found in its second read (22 Dec)', () => {

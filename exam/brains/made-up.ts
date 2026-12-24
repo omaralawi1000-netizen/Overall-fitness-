@@ -48,7 +48,7 @@ export function person(lang: 'en' | 'da', until = TODAY): NewRecord[] {
 export async function appOf(o: { name: string; lang: 'en' | 'da'; records: NewRecord[]; now: () => number; phone: boolean; key: string }) {
   const e = await Engine.open({ idb: new IDBFactory(), name: `a2.exam.${o.name}`, now: o.now, tz: () => TZ });
   await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: o.records.map((record) => ({ op: 'create' as const, record })) });
-  let cause = ''; const real = claudeAsk(() => o.key, { lang: () => o.lang }), trail: string[] = [];
+  let cause = ''; const real = claudeAsk(() => o.key, { lang: () => o.lang, ...(process.env.BASE ? { base: process.env.BASE } : {}) }), trail: string[] = [];
   // where a slow answer lost its time: every question to the model, and every call of a tool inside it, with the seconds since the turn began
   const claude: typeof real = async (model, req, effort, turn) => {
     const t0 = Date.now(), since = () => ((Date.now() - t0) / 1000).toFixed(1); let words = '';

@@ -4,7 +4,8 @@
 - Omar: "is it getting my data? Is it getting my history? Is it getting context? Like in a very good optimized way?" The voice had the fact sheet, but not the earlier talks, and our Coach got the question without the talk.
 - Built `src/coach/live-talk.ts`: the live voice as one more screen on the Coach's one conversation. How it works: `docs/coach/TALK-AND-TYPE.md`, "What it knows". 16 talks played through in `tests/coach/live-talk.test.ts`; no real voice yet.
 - Also for typed chat: "yeah, do that" to the Coach's own question about a target now sets it (it showed a button before), and a food told while planning no longer goes to Opus.
-- Next step: the voice test page uses it, then Omar talks to it.
+- After the real GPT-Live calls (7 to 15 s for most answers, 2 to 4 requests each): a clear yes and "oh, and I just drank…" are done by the phone, an everyday answer aloud looks things up once at most, "lose four kilos before March, think about it" goes to Opus in the background, the same offer is not asked twice, and ordinary soreness gets no "get it checked". Covered by tests; the seconds are not measured yet (`exam/brains/voice-live.test.ts`, about $0.40).
+- Next step: measure it, then Omar talks to it.
 
 ## Session: a Coach you can talk to, as a test (24 Dec 2026; branch `claude/project-thread-i3id3u`)
 A page on made-up data where Omar talks to one live voice, which hands the work to our own Coach and talks on meanwhile. Not in the app, never published. What, why and results: `docs/coach/MODELS-AND-SEARCH.md` §11.

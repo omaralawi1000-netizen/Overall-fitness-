@@ -514,7 +514,8 @@ function guessedToday(actions: ModelReply['actions'], today: string): { kcal: nu
 /** the same change: one target is not another */
 const sameKind = (a: Proposal, b: Proposal) => a.name === b.name && (a.name !== 'set_target' || a.key === (b as typeof a).key);
 /** "180 or 160?" is a choice: a yes takes neither along with the button */
-const EITHER = /(?<!\p{L})(?:or|eller)(?!\p{L})/iu;
+/** a choice of two: one yes can't mean both */
+export const EITHER = /(?<!\p{L})(?:or|eller)(?!\p{L})/iu;
 
 export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; photo?: true; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; /** the changes the Coach's last turn made, by action id: what "no, 250 ml" is about */ lastActions?: string[]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean;
   /** the Coach's own words just before this message */

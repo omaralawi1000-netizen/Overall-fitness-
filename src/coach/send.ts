@@ -12,15 +12,16 @@ import { localFeel } from './set-feel';
 import { localSetReply, type SetContext } from './set-log';
 import { dismissibleCheckIns, retainedWithdrawalText, withdrawalReply } from './check-in';
 import type { Engine } from '../engine/engine';
+import { savedItems } from '../food/items';
 import type { MemoryCard } from '../engine/model';
 import { addDays, dayKeyAt, deviceTz, diffDays, wallClock } from '../engine/time';
 import { currentWorkouts, shortWorkoutMinutes, workoutFinish } from './short-workout';
 import { groundTargetStatements, mealDay, targetReading } from './command-scope';
 import { savedReceipt, writesDown, type Proposal } from './actions';
 import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
-import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
+import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, withoutOfferLine, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
-import { HURT, route, type Tier } from './route';
+import { HURT, route, saysWhatHeDid, type Tier } from './route';
 import { weekBudget } from './week';
 import { trialNote } from './worked';
 import { plainDates, sentencesOf, turnLanguage, type CoachLanguage } from './language';
@@ -53,6 +54,8 @@ export interface TurnTools {
   look?: { tool: ToolSpec; note: string; run: (input: unknown) => string; left: () => boolean };
   /** the Coach's hands, the plan (change-plan.ts) and the rest of the app (in-app.ts): tried on a copy at once, saved only after the answer */
   plan?: { tools: ToolSpec[]; note: string; run: (tool: string, input: unknown) => string; left: () => boolean };
+  /** they wait in silence for it: one round of looks and searches (`one`), or none at all for words that only tell something (`none`) */
+  quick?: 'one' | 'none';
   /** web search on this turn: `run` does one search and returns what the Coach reads; `left` says whether one more may go */
   search?: { note: string; run: (query: string, deep?: boolean, fresh?: boolean) => Promise<string>; left: () => boolean };
 }
@@ -218,7 +221,7 @@ export function localWorkoutReply(e: Engine, talk: Talk, text: string, now: numb
 }
 
 /** The page uses this same read-only decision before asking for a provider key. */
-export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: { today?: string; tz?: string; noKey?: boolean } = {}): ModelReply | undefined {
+export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: { today?: string; tz?: string; noKey?: boolean; voice?: boolean } = {}): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
   const tz = o.tz ?? deviceTz(), today = o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0);
   if (privateTurn(text)) return talk.untrusted ? undefined : withdrawalReply(e.allRecords(), text, now);
@@ -251,7 +254,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
-  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey };
+  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, voice: !!o.voice };
   return localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
 }
 
@@ -379,6 +382,19 @@ const unsupportedIn = (sentence: string, bad: number[]) => numbersIn(sentence.re
 /** One thing the app stumbles over in the records never costs them the whole answer: the Coach reads that it did not work. */
 const still = (run: () => string): string => { try { return run(); } catch (x) { console.warn('coach tool', x); return 'NOT POSSIBLE: the app could not read that. Answer without it, and do not say it was done.'; } };
 
+/** aloud: what the answer may be without, so that nobody waits for it */
+const SPOKEN_NOTE = `
+This is a live talk: they hear nothing until you are done, and every look-up costs them seconds. Look or search only when the answer would be wrong without it, and then for everything you need in one go. What they tell you in passing needs no look at all.
+An offer they didn't take up stays on their screen: don't bring it up again unless they do. Ordinary soreness gets what to do today, never a "get it checked".`;
+/** it leans on something that isn't in the message: another day's meal, or the workout to be closed */
+const LEANS = /(?<!\p{L})(?:same|usual|again|like (?:yesterday|last)|as (?:yesterday|last)|finish\p{L}*|done with|samme|sædvanlige|plejer|igen|ligesom|færdig\p{L}*)(?!\p{L})/iu;
+/** the button of an earlier answer, offered once more though nobody took it up or came back to it (three times in one talk, 24 Dec). On the screen the button stays under that answer; aloud it is asked again and again */
+const offeredBefore = (label: string, before: readonly CoachTurn[], text: string, say: string): boolean => {
+  const about = (label.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((w) => !/^(?:changed|target|goal|from|kcal|ændrede|ændret|mål)$/u.test(w));
+  const named = (t: string) => about.some((w) => t.toLowerCase().includes(w));
+  return before.some((t) => t.role === 'coach' && t.text.includes('(Apply button shown: ') && t.text.split('(Apply button shown: ')[1].includes(label)) && !accepts(text) && !named(text) && !sentencesOf(say).some((x) => x.includes('?') && (named(x) || !about.length));
+};
+
 /**
  * Send one message. On success the talk is updated (the person's turn and the Coach's reply are added); on a failed call
  * the person's turn is taken back out, so sending again is the same request.
@@ -395,7 +411,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const usedMemory = talk.memoryContext;
   const before = recentConvo(guest ? guestChats.get(talk) ?? [] : talk.convo);
   const lang = turnLanguage(text, o.lang, before);
-  const local = o.attachment || o.photo?.fresh || o.notice || o.forceTier ? undefined : localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey });
+  const local = o.attachment || o.photo?.fresh || o.notice || o.forceTier ? undefined : localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey, voice: o.voice });
   let usd = 0, ms = 0;
 
   // ── their own records: the Coach judges whether FACTS are enough (look-back.ts) ──
@@ -557,6 +573,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
       const reports = talk.trainingReports.filter((r) => diffDays(sheet.now.day, r.day) >= 0 && diffDays(sheet.now.day, r.day) <= 7);
       if (reports.length) req.system += '\nRecent training the athlete personally reported, without a workout entry: ' + JSON.stringify(reports);
     }
+    if (o.voice && tier !== 'big') req.system += SPOKEN_NOTE;
     if (wants && !o.search && !refusesSearch(text)) req.system += '\nThe person asked you to look something up, but web search is not turned on here (it needs a Brave Search key). Say so in a few words, never as if you had looked, and answer with what you know.';
     if (o.photo) { const { fresh, ...photo } = o.photo; req.system += `\n\n${photoNote(fresh, photo.taken && takenEarlier(photo.taken, `${sheet.now.day} ${written.slice(-5)}`) ? `${dated(photo.taken.slice(0, 10))}, ${photo.taken.slice(11)}` : undefined)}`; req.turns = req.turns.map((t, i) => (i === req.turns.length - 1 ? { ...t, photo } : t)); }
     req.language = lang;
@@ -590,7 +607,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     const shown = sentencesOf(s, false).filter((x) => !quotesWithheld(x, unquotable, lookedKcal(lookedIn(before, recordsRead()))) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums() }).length));
     if (shown.length) o.onSay!(plainDates(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '), sheet.now.day, lang));
   });
-  const tools: TurnTools = { ...(o.signal ? { signal: o.signal } : {}), ...(onSay ? { onSay } : {}), ...(look ? { look } : {}), ...(plan ? { plan } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && requests < coachAllowed && usd < SEARCH_LIMITS.usd && (searchFrom === undefined || timeLeft() > 0) } } : {}) };
+  const quick = !o.voice || tier === 'big' ? undefined : saysWhatHeDid(text) && !LEANS.test(text) && !(['meal', 'recipe', 'own'] as const).some((k) => savedItems(requestRecords, k).some((x) => text.toLowerCase().includes(x.name.toLowerCase()))) ? 'none' as const : 'one' as const;
+  const tools: TurnTools = { ...(quick ? { quick } : {}), ...(o.signal ? { signal: o.signal } : {}), ...(onSay ? { onSay } : {}), ...(look ? { look } : {}), ...(plan ? { plan } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && requests < coachAllowed && usd < SEARCH_LIMITS.usd && (searchFrom === undefined || timeLeft() > 0) } } : {}) };
   const dbAtAsk = dbNotes.length;
   const first1: Asked = local ? { reply: local, usd: 0, ms: 0 } : await o.ask(brain.model, req, effort, tools);
   usd += first1.usd; ms += first1.ms;
@@ -698,6 +716,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   reply = amount.reply;
   if (amount.asked && amount.open) amount.open.mealDay = mealDay(text, sheet.now.day) ?? null;
   const shown = await finishTurn(e, reply, { requestRecords, ...(o.photo?.fresh ? { photo: true } : {}), ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, before: talk.convo.at(-1)?.role === 'coach' ? talk.convo.at(-1)!.text : undefined, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
+  const without = withoutOfferLine(shown.text);
+  const twice = !!o.voice && shown.offers.length > 0 && !shown.also && !!(without || shown.did.length) && offeredBefore(shown.offers[0].label, before, text, shown.text);
+  if (twice) { shown.offers = []; shown.text = without; }
   const report = !talk.untrusted && !shown.did.some((d) => d.name === 'log_activity') && trainingReport(text, sheet.now.day);
   if (report) talk.trainingReports = [...(talk.trainingReports ?? []).filter((r) => r.day !== report.day || r.activity !== report.activity), report].slice(-7);
   if (local?.pick) talk.openPick = local.pick; else delete talk.openPick;
@@ -712,7 +733,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   talk.convo = recentConvo([...retainedConvo, { role: 'coach', text: shown.offers.length ? `${shown.text}\n\n(Apply button shown: ${shown.offers.map((x) => x.label).join('; ')}${shown.also ? `; a yes in words also does: ${shown.also.map((x) => x.label).join('; ')}` : ''})` : shown.text }]);
   talk.history = [...talk.history, tier].slice(-24);
   talk.webRead = talk.webRead || (untrusted && !talk.untrusted) || undefined;
-  talk.pending = [...shown.offers, ...(shown.also ?? [])];
+  // aloud, a quick "I just had some water" stands between the question and their yes
+  if (!(o.voice && !shown.offers.length && (twice || shown.did.length) && !accepts(text) && !shown.text.includes('?'))) talk.pending = [...shown.offers, ...(shown.also ?? [])];
   talk.lastDid = shown.did.map((d) => d.name);
   talk.lastActions = shown.did.map((d) => d.actionId);
   const moved = shown.did.find((d) => d.proposal.name === 'move_session' || (d.proposal.name === 'move_planned' && d.proposal.key === 'main'));
