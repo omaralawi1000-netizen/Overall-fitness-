@@ -9,7 +9,7 @@
 import { createServer, request as plain } from 'node:http';
 import { request as secure } from 'node:https';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
 import { Readable } from 'node:stream';
@@ -207,6 +207,26 @@ const routes = {
   async '/talk'(t) { appendFileSync(join(DIR, 'talks.jsonl'), `${JSON.stringify(t).slice(0, 400_000)}\n`); return {}; },
 };
 
+/**
+ * Omar's old Aven backups, for a Coach that knows him (his yes, 24 Dec). Read where they lie, in Downloads or in `backups` beside
+ * the ledger, and never changed: a newer file in Downloads counts the next time the page opens. His photos and old chats stay out.
+ * Only with our own key for the Coach's thinking, so his log takes no other road.
+ */
+function mine() {
+  if (!claudeKey()) return [];
+  const found = new Map();
+  for (const dir of process.env.BACKUPS?.split(';') ?? [join(homedir(), 'Downloads'), join(DIR, 'backups')]) {
+    let names = []; try { names = readdirSync(dir).filter((n) => /aven.*\.json$/iu.test(n)); } catch { /* no such folder */ }
+    for (const n of names) {
+      try {
+        const { app, v, exportedAt, data } = JSON.parse(readFileSync(join(dir, n), 'utf8')), at = Date.parse(exportedAt);
+        if (app === 'aven' && data && at) found.set(at, { at, text: JSON.stringify({ app, v, exportedAt, data }) });
+      } catch { console.log('A backup in', dir, 'could not be read and is left out.'); }
+    }
+  }
+  return [...found.values()].sort((a, b) => a.at - b.at);
+}
+
 const ours = (q) => /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/u.test(q.headers.host ?? '');
 /** which voices can start, and by which road */
 const what = async () => { const open = await credit(); return { roads: Object.fromEntries(Object.entries(VOICES).flatMap(([id, v]) => (v.way === 'live' ? (open ? [[id, v.way]] : []) : routerKey() ? [[id, v.way]] : key() && v.used ? [[id, 'google']] : []))), brain: !!(claudeKey() || routerKey()), search: open || !!routerKey() }; };
@@ -226,6 +246,7 @@ createServer(async (q, r) => {
       return send(200, await routes[path](JSON.parse(text)));
     }
     if (path === '/what') return send(200, await what());
+    if (path === '/mine') return send(200, { files: mine() });
     // what OpenRouter itself says the key has used, for the measuring
     if (path === '/used') { const k = await fetch(`${ROUTER}/api/v1/key`, { headers: { authorization: `Bearer ${routerKey()}` } }).then((x) => x.json()).catch(() => ({})); return send(200, { usd: k.data?.usage ?? null }); }
     const file = normalize(join(PAGE, path === '/' ? 'index.html' : decodeURIComponent(path)));

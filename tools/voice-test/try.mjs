@@ -59,7 +59,7 @@ async function open(browser, before) {
   page.on('pageerror', (x) => console.log('PAGE ERROR', x.message)); page.on('console', (m) => m.type() === 'error' && console.log('page:', m.text()));
   await page.addInitScript(rig, { standIn: STAND_IN });
   await before?.(page);
-  await page.goto(`${URL_}/?all`); await page.waitForSelector('#today div');
+  await page.goto(`${URL_}/?all&made-up`); await page.waitForSelector('#today div');
   return page;
 }
 
