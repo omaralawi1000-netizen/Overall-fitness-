@@ -93,10 +93,10 @@ describe('progression (ported from old Aven suggestProgression)', () => {
     expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 }).sets[0]).toEqual({ reps: 8, kg: 82.5 });
   });
 
-  it('three workouts without beating set 1 at one weight: stalled', async () => {
+  it('three workouts without beating set 1 at one weight: a bit more weight, fewer reps', async () => {
     const g = await gym();
     for (const r of [9, 9, 8, 9]) await g.workout({ ex: { 'bench-press': [[80, r]] } });
-    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 }).kind).toBe('stalled');
+    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 }).kind).toBe('push');
   });
 
   it('set 1 standing still while the later sets grow is not stalled', async () => {
@@ -108,7 +108,7 @@ describe('progression (ported from old Aven suggestProgression)', () => {
   it('one more set than usual does not hide a standstill', async () => {
     const g = await gym();
     for (const sets of [2, 2, 2, 3]) await g.workout({ ex: { 'bench-press': Array(sets).fill([80, 9]) } });
-    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 6, max: 12 }).kind).toBe('stalled');
+    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 6, max: 12 }).kind).toBe('push');
   });
 
   it('their own weight jump for an exercise is used in place of the standard one', async () => {
@@ -137,6 +137,60 @@ describe('progression (ported from old Aven suggestProgression)', () => {
     const [set] = setsOf(g.all(), id)[0].sets;
     await g.put([{ op: 'update', id: set.id, set: { done: { reps: 9, at: set.done!.at } } }]);
     expect(suggest(exerciseInfo('assisted-pull-up', []), performances(g.all(), 'assisted-pull-up'), { min: 8, max: 12 }).sets).toEqual([{ reps: 9, kg: 40 }]);
+  });
+});
+
+describe('always a push, never pulled down by one bad day (Omar, 24 Dec)', () => {
+  const aim = async (days: Done[][], range = { min: 8, max: 12 }, id = 'bench-press') => {
+    const g = await gym();
+    for (const d of days) await g.workout({ ex: { [id]: d } });
+    return suggest(exerciseInfo(id, []), performances(g.all(), id), range, g.c.now() + 3 * DAY);
+  };
+  const s = (kg: number, ...reps: number[]): Done[] => reps.map((r) => [kg, r]);
+  const text = (x: Awaited<ReturnType<typeof aim>>) => `${x.kind} ${x.sets.map((p) => `${p.kg ?? '-'}x${p.reps ?? '-'}`).join(' ')}`;
+
+  it.each<[string, Done[][], string]>([
+    ['the same as last time still asks one more', [s(80, 10, 9, 8), s(80, 10, 9, 8)], 'add-reps 80x11 80x10 80x9'],
+    ['a slightly bad day', [s(80, 9, 9, 8), s(80, 10, 9, 8), s(80, 8, 7, 7)], 'usual 80x11 80x10 80x9'],
+    ['only the last set was bad', [s(80, 10, 9, 8), s(80, 10, 9, 5)], 'usual 80x11 80x10 80x9'],
+    ['set 1 better, the rest worse: that is a gain', [s(80, 10, 9, 8), s(80, 11, 8, 6)], 'add-reps 80x12 80x9 80x7'],
+    ['a really bad day', [s(80, 10, 9, 8), s(80, 10, 9, 8), s(80, 5, 5, 4)], 'again 80x10 80x9 80x8'],
+    ['two lower days in a row are the level now', [s(80, 10, 9, 8), s(80, 9, 8, 7), s(80, 8, 8, 7)], 'usual 80x10 80x9 80x8'],
+    ['the same lower day twice', [s(80, 10, 9, 8), s(80, 8, 8, 7), s(80, 8, 8, 7)], 'add-reps 80x9 80x9 80x8'],
+    ['a bad day right after reaching the top still goes up', [s(80, 12, 11, 10), s(80, 11, 10, 9)], 'add-weight 82.5x8 82.5x8 82.5x8'],
+    ['less weight once', [s(80, 10, 9), s(77.5, 10, 9)], 'usual 80x11 80x10'],
+    ['less weight twice is their choice', [s(80, 10, 9), s(77.5, 10, 9), s(77.5, 10, 9)], 'add-reps 77.5x11 77.5x10'],
+    ['fewer reps at a new, heavier weight are no bad day', [s(80, 11, 11), s(80, 12, 12), s(82.5, 6, 6)], 'hold 82.5x7 82.5x7'],
+    ['stuck for four workouts', Array(4).fill(s(80, 10, 9, 8)), 'push 82.5x8 82.5x7 82.5x6'],
+    ['stuck, with a bad day last', [...Array(3).fill(s(80, 10, 9, 8)), s(80, 9, 8, 7)], 'push 82.5x8 82.5x7 82.5x6'],
+    ['falling is not stuck: no extra weight', [s(80, 11), s(80, 9), s(80, 9), s(80, 9)], 'stalled 80x10'],
+    ['stuck under the range: a step lighter, more reps', Array(4).fill(s(82.5, 6, 6)), 'back 80x8 80x8'],
+    ['and it does not jump back up after that', [...Array(4).fill(s(82.5, 6, 6)), s(80, 7, 7)], 'hold 80x8 80x8'],
+    ['two bad days under the range are no reason to go lighter', [s(82.5, 11), s(82.5, 11), s(82.5, 7), s(82.5, 7)], 'stalled 82.5x8'],
+    ['after the push it builds from there', [...Array(4).fill(s(80, 10, 9)), s(82.5, 8, 7)], 'add-reps 82.5x9 82.5x8'],
+  ])('%s', async (_, days, want) => { expect(text(await aim(days))).toBe(want); });
+
+  it('light dumbbells go up by one kilo, and wait for the reps when that is a big step', async () => {
+    expect(text(await aim([s(8, 15, 14)], { min: 12, max: 15 }, 'db-bench-press'))).toBe('add-weight 9x12 9x12');
+    expect(text(await aim(Array(4).fill(s(8, 13)), { min: 12, max: 15 }, 'db-bench-press'))).toBe('stalled 8x14');
+  });
+  it('a heavy squat goes up by five', async () => { expect(text(await aim([s(140, 8, 8)], { min: 5, max: 8 }, 'back-squat'))).toBe('add-weight 145x5 145x5'); });
+  it('bodyweight: one bad day is looked past, and it always asks one more', async () => {
+    expect(text(await aim([s(0, 10, 8), s(0, 8, 7)], undefined, 'pull-up'))).toBe('usual 0x11 0x9');
+    expect(text(await aim(Array(6).fill(s(0, 8, 7)), undefined, 'pull-up'))).toBe('add-reps 0x9 0x8');
+  });
+  it('a week off changes nothing', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[80, 9]] } });
+    expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 }, g.c.now() + 9 * DAY)).toEqual({ kind: 'add-reps', sets: [{ reps: 10, kg: 80 }] });
+  });
+  it('learns the jump from what they lift: after two of another size, not one', async () => {
+    const top = (...kgs: number[]) => kgs.map((kg) => s(kg, 12));
+    expect((await aim(top(60, 61.25))).sets[0].kg).toBe(63.75);
+    expect((await aim(top(60, 61.25, 62.5))).sets[0].kg).toBe(63.75);
+    expect((await aim(top(100, 105, 110))).sets[0].kg).toBe(115);
+    // finding the right weight in big leaps teaches nothing
+    expect((await aim(top(20, 40, 60))).sets[0].kg).toBe(62.5);
   });
 });
 
@@ -413,7 +467,8 @@ describe('a light week, a bad day and weeks away', () => {
 
   it('a lower weight kept up for more than a week is the weight now', async () => {
     const s = await after([light, light, light, light, light, light]);
-    expect(s.sets).toEqual([{ reps: 6, kg: 60 }, { reps: 6, kg: 60 }]);
+    // six times the same: the push starts from 60, not from the 100 before it
+    expect(s).toEqual({ kind: 'push', sets: [{ reps: 3, kg: 62.5 }, { reps: 3, kg: 62.5 }] });
   });
 
   it('eases in 10 % lighter after three weeks away and 20 % after eight, then builds from there', async () => {

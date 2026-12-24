@@ -14,6 +14,11 @@ export const SPORT_WORDS: Record<ActivityType, Words> = {
   warmup: { en: 'Warm-up', da: 'Opvarmning' }, recovery: { en: 'Recovery', da: 'Restitution' }, other: { en: 'Activity', da: 'Aktivitet' },
 };
 
+const ALSO: Partial<Record<ActivityType, string[]>> = { wrestling: ['wrestle', 'brydetræning', 'bryde'], run: ['running', 'løbetur', 'løbe'], walk: ['walking'], cycle: ['bike', 'biking', 'cykeltur', 'cykle'], swim: ['swimming', 'svømme'], hike: ['hiking'] };
+/** The sport a message names, in English or Danish. */
+export const sportNamed = (text: string): ActivityType | undefined => (Object.keys(SPORT_WORDS) as ActivityType[]).find((t) => t !== 'other' &&
+  [SPORT_WORDS[t].en, SPORT_WORDS[t].da, ...(ALSO[t] ?? [])].some((w) => new RegExp(`(?<!\\p{L})${w}(?:en|et)?(?!\\p{L})`, 'iu').test(text)));
+
 type L = keyof Words;
 const DAY: Record<L, string[]> = {
   en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],

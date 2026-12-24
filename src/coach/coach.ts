@@ -9,7 +9,7 @@
 import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { recountToday } from './recount';
-import { commandScope, planFits, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
+import { commandScope, planFits, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, FoodLog, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
 import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, writesDown, type Checked, type Did, type FoodUnit, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
@@ -74,7 +74,7 @@ const ACTING_RULES = `Acting:
 - Remember a personal fact the person wants carried forward. To correct it, pass the matching memory's id in replacesId. For a temporary exception keep their standing note and save a separate dated note. Leave passing remarks and facts about someone else out of personal memory.
 - Moving a planned session: move_session with the planned day and the new day (dates from PLAN). It moves that one week only.
 - An athlete short on time in a live workout can preview shorten_workout. Use the open session id and the minutes they actually have. The preview names the remaining sets, includes rest and setup time, and waits for their approval.
-- Skipping planned sessions ("no legs for a month", "skip Thursday"): skip_sessions with the first and last day, and the routine name from PLAN ("all" when every session goes). Up to six weeks ahead; Undo brings them back.
+- Skipping planned sessions ("no legs for a month", "skip Thursday"): skip_sessions with the first and last day, and the routine or sport name from PLAN ("all" when every session goes). Up to six weeks ahead; Undo brings them back.
 - If the person asks for a check-in after their next recorded gym workout or wrestling practice, use check_in with the question in their language. Use the specified event date if any, and the memory id if this relies on a current memory. A check-in is shown on opening Coach after the logged event, within two weeks. Close it with close_check_in when they withdraw the request or already give the answer. Other events and background reminders are unavailable.
 - You can only do the actions in the schema. For anything else, say what the person can tap to do it.`;
 const SHOWING_RULES = `Showing:
@@ -478,6 +478,8 @@ export const withoutOfferLine = (text: string) =>
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
 export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; /** the changes the Coach's last turn made, by action id: what "no, 250 ml" is about */ lastActions?: string[]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean;
+  /** the Coach's own words just before this message */
+  before?: string;
   /** the answer's figures came from the web this turn: a food log becomes an Apply button he confirms (searchNote, Codex PR #176) */
   fromWeb?: boolean;
   /** a food log that belongs to a meal whose amount was asked and not answered by this message (aboutOpen) */
@@ -631,7 +633,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     }
     // "set protein to 180", then "hmm 175"
     const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
-    const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || !!ctx.askedFor?.includes(proposal.name));
+    const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
     const planned = how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
@@ -685,14 +687,18 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   const sentences = sentencesOf(text);
   const personalClaim = sentences.some((part) => /^(?:I\b|jeg har\b|har jeg\b)/iu.test(part.trim()) && unbackedClaims(part, completed).length);
   // "Protein bar logged." with an empty list of actions: it was asked once more already (slips.ts), and nothing was saved
-  const empty = !reply.actions.length && !did.length && !ctx.lastDid?.length && tells('log_food', ctx.personText) ? saysSaved(text) : [];
+  // "is it a good idea to swap this? I already press a lot" tells nothing to save, so "your bench is logged at 95" stays (tour, 24 Dec)
+  const toldFood = tells('log_food', ctx.personText) && (!ctx.personText.includes('?') || /\d|(?<!\p{L})(?:had|ate|eaten|drank|spiste|spist|drak|drukket|fik|fået)(?!\p{L})/iu.test(ctx.personText));
+  const empty = !reply.actions.length && !did.length && !ctx.lastDid?.length && toldFood ? saysSaved(text) : [];
   if (failed.length) text = couldNot(failed, did.length > 0, ctx.lang);
   else if (empty.length) text = [...sentences.filter((x) => !empty.includes(x)), sentences.some((x) => /\?\s*$/u.test(x)) ? '' : da ? 'Jeg har ikke gemt noget af det. Sig det igen, så gør jeg det.' : "I haven't saved any of that. Say it once more and I will."].filter(Boolean).join(' ');
   else if (waiting || unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
       sentences.some((part) => /\b(?:now|lige nu)\b/iu.test(part) && unbackedClaims(part, completed).length) ||
       CLAIMS.some(([re, kinds]) => re.test(text) && kinds.some((kind) => asksFor(kind, ctx.personText))))) {
     // Keep useful coaching sentences when the model also claims an unverified write.
-    const advice = withoutClaims(waiting && !did.length ? withoutDone(withoutTally(text)) : waiting ? withoutTally(text) : text, completed);
+    const advice = withoutClaims(waiting && !did.length ? withoutDone(withoutTally(text)) : waiting ? withoutTally(text) : text, completed)
+      // what a dropped sentence left behind in brackets: "(Push)."
+      .replace(/(^|[.!?]\s+)\([^()]{1,60}\)[.!]?(?=\s|$)/gu, '$1').replace(/ {2,}/g, ' ').trim();
     let receipt = offers.length
       ? OFFER_LINES[da ? 'da' : 'en'][did.length ? 'rest' : 'one']
       : did.length ? '' : (da ? 'Jeg har ikke gemt nogen ændring.' : "I haven't saved a change.");

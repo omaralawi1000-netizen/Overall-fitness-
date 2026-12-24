@@ -1,5 +1,21 @@
 # Progress
 
+## Session: the next set always pushes, and one bad day never lowers it (24 Dec 2026, after midnight; branch `claude/project-thread-84w706`)
+Omar: "the coach should always try to push me." Also: nobody gets a new rep every session, and a bad night's sleep shouldn't change the target. The coordinator's go, test app only; logic, no new look. Rules: `suggest` in `src/engine/training.ts`.
+- **One bad day:** a workout a little below the one before is looked past ("usual": one more rep than that one). Two in a row are the new level.
+- **Stuck for four workouts at one weight:** a step more weight for fewer reps ("push"), as the Coach already said. Never more than two reps under the range: in a made-up run of 40 workouts the first version crept up to singles. Stuck under the range: a step lighter for more reps ("back"). Falling: one more rep still.
+- **One rule:** the Coach's stuck-lift advice now takes its next weight and reps from the same place as the workout. Weight still goes up when set 1 reaches the top and no set falls out of the range.
+- **Weight jumps:** 1 kg for dumbbells under 10 kg (Claude's guess at the pairs), 5 kg on a squat or deadlift from 100 kg, and another jump once he has made it himself twice in a row.
+- A heavier weight for fewer reps is no longer taken for a bad day.
+- **Still there:** Done saves the rep that was asked for, so a miss looks like a hit (goes with the new workout screen); a plank or a run only asks for the same again, never more; there is no setting for his own jump.
+
+## Session: everything the Coach does, checked (24 Dec 2026, after midnight; branch `claude/project-thread-84w706`)
+Omar: "Check everything the coach does... Check what the coach does right now." 24 made-up talks with the real models (`exam/brains/tour.test.ts`, to read, not scored; $0.47, then $0.42 after the fixes).
+- **Good:** logging in his own words, corrections, Undo, moving a day, starting a workout, honest answers about week, sleep and lifts, about 2 to 6 seconds.
+- **Fixed, run again live:** a sport can be skipped ("skip wrestling next Tuesday"); older food can be corrected (its id now comes back with a look); "just set it to 2600" is done at once. Also (code tests only): "sæt 30 gram mandler på" is not set number 30; a sentence about what is logged is no longer cut out of an answer; a stray "(Push)." is gone.
+- **Biggest gap: it advises but has no hands for the plan.** It finds the overlap and names the swap, then says "do it yourself". It can't change a routine, the lasting week or save its own four-week plan, though the week logic (`src/engine/week.ts`) already can. Next to build, on Omar's yes.
+- **Still there:** no knowledge of where things are in the app; no reminders, photos or first-open questions; it can't check whether its advice worked; a goal is only a note; the watch wins over "I slept 5 hours"; sleep and the stuck lift come up in too many answers; being sick for a week waits on a button whose text contradicts itself. Home's line opens the Coach without bringing the line along (`openCoach()` in `Home.tsx` passes none).
+
 ## Session: the glass without a tint is in the test app's Home (23 Dec 2026, 22:44 to 23:10; branch `claude/project-thread-iod8cl`)
 - Omar: "I mean the widgets. How the tint is. You said you would fix that. In the app." The test app still had the older glass: navy, brown or cream laid over the blur.
 - **In the code now:** version 3 of the one glass for Home's widgets, pages, bar and buttons, and the place stays sharp between the widgets (blur only under the bar, his words of 17:11). Words and glass turn light or dark together; the forest by day has white words now. Nothing of the number changed.

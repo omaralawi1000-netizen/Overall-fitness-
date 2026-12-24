@@ -66,8 +66,11 @@ const TARGET: Record<Suggestion['kind'], [string, string]> = {
   first: ['First time: find a weight that fits', 'Første gang: find en vægt, der passer'],
   'add-weight': ['You reached the top of the range, so the weight goes up', 'Du nåede toppen, så vægten går op'],
   'add-reps': ['Same as last time, one more rep', 'Som sidst, én gentagelse mere'],
-  hold: ['Same as last time', 'Som sidst'],
+  usual: ['Last time was a little below your usual. One more rep than your usual', 'Sidst var lidt under dit normale. Én gentagelse mere end normalt'],
+  hold: ['Same weight until the reps are back up', 'Samme vægt, til gentagelserne er oppe igen'],
   stalled: ['It has stood still for three workouts. One more rep today', 'Den har stået stille i tre pas. Én gentagelse mere i dag'],
+  back: ['Stuck under your rep range. A little lighter today, more reps', 'Står stille under dit gentagelsesmål. Lidt lettere i dag, flere gentagelser'],
+  push: ['It has stood still for three workouts. A little heavier today, fewer reps', 'Den har stået stille i tre pas. Lidt tungere i dag, færre gentagelser'],
   again: ['Last time was lighter, so back to the weight from before', 'Sidst var lettere, så tilbage til vægten fra før'],
   ease: ['It has been a while, so start easier', 'Det er et stykke tid siden, så start lettere'],
 };

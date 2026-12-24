@@ -6,6 +6,7 @@ import type { Activity, AnyRecord, CustomExercise, HealthDay, Pause, Plan, Routi
 import { openDrafts, setsOf, shownNumber, sessionDay } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
+import { exerciseInfo, nextTarget, performancesByExercise } from '../engine/training';
 import { nextInRotation, pauseOn, weekOn, weekPlan } from '../engine/week';
 
 export interface LiftFact {
@@ -16,6 +17,8 @@ export interface LiftFact {
   status: 'baseline' | 'up' | 'flat' | 'down' | 'stalled';
   /** how many sessions in a row ended on exactly the same best set (kg × reps) */
   sameInARow: number;
+  /** what the next workout asks for in its first set: the app's own target (engine/training `nextTarget`), so the Coach and the workout say the same */
+  next?: { kg: number; reps: number };
   /** A gain in another comparable working set while the best set was unchanged. */
   otherSetGain?: { kg: number; fromReps: number; toReps: number };
 }
@@ -276,7 +279,7 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
     bySession.set(set.sessionId, cur);
     perExercise.set(ex, bySession);
   }
-  const lifts: LiftFact[] = [];
+  const lifts: LiftFact[] = [], idOf = new Map<LiftFact, string>();
   const assistedLifts: TrainingFacts['assistedLifts'] = [];
   for (const [ex, bySession] of perExercise) {
     const ordered = [...bySession.values()].sort((a, b) => a.day.localeCompare(b.day) || a.t - b.t).slice(-6);
@@ -289,9 +292,17 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
     for (let i = best.length - 2; i >= 0 && best[i].kg === best.at(-1)!.kg && best[i].reps === best.at(-1)!.reps; i--) sameInARow++;
     const gain = sameInARow >= 2 ? otherSetGain(ordered[ordered.length - sameInARow].working, ordered.at(-1)!.working) : undefined;
     const status: LiftFact['status'] = gain ? 'up' : last > first * 1.01 ? (isStuck(best.at(-1)!.reps, sameInARow) ? 'stalled' : 'up') : last < first * 0.99 ? 'down' : 'flat';
-    lifts.push({ exercise, best, status, sameInARow, ...(gain ? { otherSetGain: gain } : {}) });
+    const lift: LiftFact = { exercise, best, status, sameInARow, ...(gain ? { otherSetGain: gain } : {}) };
+    lifts.push(lift);
+    idOf.set(lift, ex);
   }
   assistedLifts.sort((a, b) => b.sets.at(-1)!.day.localeCompare(a.sets.at(-1)!.day) || a.exercise.localeCompare(b.exercise));
+  const past = performancesByExercise(records, [...idOf.values()]);
+  for (const [l, id] of idOf) {
+    const history = (past.get(id) ?? []).filter((p) => sessionDay(p.session, dayStart) <= today);
+    const aim = nextTarget({ records, x: exerciseInfo(id, records), past: history, lastRoutineId: history[0]?.session.routineId, now: o.now }).sets[0];
+    if (aim?.kg !== undefined && aim.reps !== undefined) l.next = { kg: aim.kg, reps: aim.reps };
+  }
   lifts.sort((a, b) => b.best.length - a.best.length || a.exercise.localeCompare(b.exercise));
 
   // ── sessions per week ──

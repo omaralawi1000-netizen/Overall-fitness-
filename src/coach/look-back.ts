@@ -157,6 +157,8 @@ function food(records: AnyRecord[], r: Range, words: string, env: LookEnv, daySt
   const days = [...all.values()].filter((d) => inside(d.day)).sort((a, b) => a.day.localeCompare(b.day));
   const macros = (f: Pick<FoodLog, 'nutrients'>) => MACROS.flatMap(([key, unit]) => (f.nutrients[key] === undefined ? [] : [`${r0(f.nutrients[key]!)} ${unit}`])).join(', ') || 'no numbers';
   const item = (f: FoodLog) => `${one(f.name)}${f.brand ? ` (${one(f.brand, 40)})` : ''}, ${amountLabel(f)}: ${macros(f)}${f.estimated ? ' (estimate)' : ''}`;
+  // with its id, so "the lasagne on Tuesday was only 300 g" can be put right; the shorter views go without
+  const entry = (n: number) => (f: FoodLog) => `${item(f)}${n <= 12 ? ` [id ${f.id}]` : ''}`;
   const state = (d: DayFood) => (d.day === r.today && !d.complete ? 'today, not over' : d.complete ? 'marked complete' : 'not marked complete, maybe not all they ate');
 
   if (words) {
@@ -167,7 +169,7 @@ function food(records: AnyRecord[], r: Range, words: string, env: LookEnv, daySt
       const line = (label: string, ds: string[]) => `${label}: on ${plural(ds.length, 'day')}`;
       return {
         head: [`FOOD matching "${one(words, 40)}", ${span(k)}: logged ${found.length === 1 ? 'once' : `${found.length} times`} on ${plural(on.length, 'day')}, of ${plural(days.filter((d) => d.entries).length, 'day')} with any food logged. First ${dated(on[0])}, last ${dated(on.at(-1)!)}.`, ...starts(r, first)],
-        views: [on.map((day) => `${dated(day)}: ${found.filter((x) => x.day === day).map((x) => `${x.f.meal}: ${item(x.f)}`).join('; ')}`), on.map(dated), ...grouped(on, weekStart, line)],
+        views: [on.map((day) => `${dated(day)}: ${found.filter((x) => x.day === day).map((x) => `${x.f.meal}: ${entry(found.length)(x.f)}`).join('; ')}`), on.map(dated), ...grouped(on, weekStart, line)],
       };
     }
   }
@@ -209,7 +211,7 @@ function food(records: AnyRecord[], r: Range, words: string, env: LookEnv, daySt
   const dayLine = (d: DayFood) => `${dated(d.day)} (${state(d)}): ${total(d)}${d.estimated ? ' (some estimated)' : ''}${wet(d.day)}`;
   const byDay = new Map(days.map((d) => [d.day, d]));
   return { head, views: [
-    days.map((d) => [dayLine(d), ...d.meals.map((m) => `  ${m.meal}: ${d.foods.filter((f) => f.meal === m.meal).map(item).join('; ')}`)].join('\n')),
+    days.map((d) => [dayLine(d), ...d.meals.map((m) => `  ${m.meal}: ${d.foods.filter((f) => f.meal === m.meal).map(entry(days.length === 1 ? 0 : 99)).join('; ')}`)].join('\n')),
     days.map(dayLine),
     ...grouped(days.map((d) => d.day), weekStart, (label, ds) => { const g = ds.map((d) => byDay.get(d)!).filter((d) => d.entries); return `${label}: food logged on ${plural(g.length, 'day')}, average ${avg(g)}`; }),
   ] };
@@ -519,7 +521,7 @@ export function lookNote(today: string): string {
 }
 
 /** A look's own figures: not dates, clock times, the words it was asked with, or what was said in a talk or a refusal. */
-const figures = (text: string) => (/is not a day\. Give days/.test(text) ? '' : text.replace(/(?:matching|matches|about|called) "[^"\n]*"|\d{4}-\d{2}-\d{2}|\b\d{1,2}:\d{2}\b/g, ' '));
+const figures = (text: string) => (/is not a day\. Give days/.test(text) ? '' : text.replace(/(?:matching|matches|about|called) "[^"\n]*"|\[id [^\]]*\]|\d{4}-\d{2}-\d{2}|\b\d{1,2}:\d{2}\b/g, ' '));
 /** The figures a look gave, for the checks on the answer. */
 export const lookedNumbers = (text: string): number[] => numbersIn(figures(text));
 /** The calories of food among them: a day they asked about may be named even when FACTS withhold a figure near it. */

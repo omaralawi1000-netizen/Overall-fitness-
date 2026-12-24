@@ -88,7 +88,7 @@ export const KNOWLEDGE: Guideline[] = [
       'Strength: heavy loads (around 80% of your one-rep max) for 2–3 sets per exercise.',
       'Muscle size: roughly 10 hard sets per muscle group a week.',
       'Training to failure, machines versus free weights and complex periodisation make little difference for most healthy adults; pick what you enjoy and will keep doing.',
-      'Aven rule: progress with double progression. When every set reaches the top of the rep range, add the smallest step (usually 2.5 kg) next time.',
+      'Aven rule: progress with double progression. One more rep than last time; when the first set reaches the top of the rep range and no set falls below it, add the smallest step (usually 2.5 kg) next time. Stuck for about four workouts: a step more weight for fewer reps. One bad day never lowers the target.',
     ],
     sources: [ACSM_2026, { title: 'Spiering et al.: Maintaining physical performance, the minimal dose of exercise needed to preserve endurance and strength over time (J Strength Cond Res 35:1449)', year: 2021, url: 'https://pubmed.ncbi.nlm.nih.gov/33629972/' }],
     checked: '2026-12-01',

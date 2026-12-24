@@ -139,12 +139,35 @@ export function gainOnLast(logType: LogType, now: Omit<SetDone, 'at'>, prev: Omi
 
 // ── progression ──────────────────────────────────────────
 
-/** One step of weight: their own for this exercise, else 2 kg for dumbbells (the jump between pairs), else 2.5 kg. */
-export const incrementFor = (x: Pick<ExerciseInfo, 'equipment' | 'stepKg'>) => x.stepKg ?? (x.equipment.includes('dumbbell') ? 2 : 2.5);
+const LOWER_BODY = /squat|deadlift|leg press|hip thrust|lunge/i;
+/** One step of weight from `kg`: their own for this exercise, else the jump between dumbbell pairs (1 kg under 10 kg, 2 kg
+ *  from there), 5 kg on a heavy squat or deadlift, 2.5 kg for the rest. */
+export const incrementFor = (x: Pick<ExerciseInfo, 'name' | 'equipment' | 'stepKg'>, kg: number) =>
+  x.stepKg ?? (x.equipment.includes('dumbbell') ? (kg < 10 ? 1 : 2) : LOWER_BODY.test(x.name) && kg >= 100 ? 5 : 2.5);
+
+/** The step this lift really goes up by: when the last two rises to a new heaviest weight were both another jump than the
+ *  standard one, the smaller of them (small plates, a machine's pins). Early leaps to find the right weight don't count. */
+function stepFor(x: ExerciseInfo, past: Performance[], kg: number): number {
+  const usual = incrementFor(x, kg);
+  if (x.stepKg) return usual;
+  const rises: { by: number; own: boolean }[] = [];
+  let top = 0;
+  for (const p of [...past].reverse()) {
+    const w = p.sets.find(countable)?.done?.kg ?? 0;
+    if (top > 0 && w > top + 1e-6) rises.push({ by: round(w - top), own: !same(w - top, incrementFor(x, top)) });
+    top = Math.max(top, w);
+  }
+  const two = rises.slice(-2), by = Math.min(...two.map((r) => r.by));
+  return two.length === 2 && two.every((r) => r.own) && by >= 0.5 && by <= Math.max(usual, kg * 0.1) ? by : usual;
+}
+
+/** Reps to aim for after a jump in weight: as hard as before by the one-rep-max formula, never above the old reps. */
+export const nextReps = (kg: number, reps: number, step: number) => Math.max(1, Math.min(reps, Math.floor((epley(kg, reps) / (kg + step) - 1) * 30 + 1e-9)));
 
 export interface Suggestion {
-  /** again: back to the weights from before a light week or one bad day. ease: lighter, after three weeks or more away. */
-  kind: 'first' | 'add-weight' | 'add-reps' | 'hold' | 'stalled' | 'again' | 'ease';
+  /** usual: one more rep than the workout before last, because the last one was a little below it. push: stuck, so a bit more
+   *  weight for fewer reps. back: stuck under the rep range, so a step lighter for more reps. again: back to the weights from before a light week or one bad day. ease: lighter, after three weeks or more away. */
+  kind: 'first' | 'add-weight' | 'add-reps' | 'usual' | 'hold' | 'stalled' | 'push' | 'back' | 'again' | 'ease';
   /** one target per working set; a set past the list uses the last one */
   sets: SetPlan[];
 }
@@ -165,12 +188,15 @@ const AWAY_DAYS = 21, LONG_AWAY_DAYS = 56;
 /**
  * How many of the newest workouts of a weighted lift were a dip to look past: a light week or a bad day. Set 1 at 90 % or
  * less of what it was in the (up to three) workouts before, inside eight days, with at least two workouts before it. A
- * lower weight kept up longer than that is the weight now, and so is the first one after weeks away.
+ * lower weight kept up longer than that is the weight now, and so is the first one after weeks away. Fewer reps at a new,
+ * heavier weight are no dip, unless it was far too heavy (under half the bottom of the range).
  */
-function dip(ok: Performance[]): number {
-  const power = ok.slice(0, 8).map((p) => { const d = p.sets.find(countable)?.done; return d?.kg && d.reps ? epley(d.kg, d.reps) : 0; });
+function dip(ok: Performance[], repMin: number): number {
+  const first = (p: Performance) => p.sets.find(countable)?.done;
+  const power = ok.slice(0, 8).map((p) => { const d = first(p); return d?.kg && d.reps ? epley(d.kg, d.reps) : 0; });
   for (let k = 1; k <= 5 && k + 2 <= power.length; k++) {
     if (endOf(ok[0]) - endOf(ok[k - 1]) > 8 * DAY_MS || endOf(ok[k - 1]) - endOf(ok[k]) >= AWAY_DAYS * DAY_MS) return 0;
+    if (ok.slice(0, k).some((p) => (first(p)?.kg ?? 0) > (first(ok[k])?.kg ?? 0) + 1e-6 && (first(p)?.reps ?? 0) * 2 >= repMin)) return 0;
     const before = power.slice(k, k + 3).sort((x, y) => x - y), usual = before[before.length >> 1];
     if (power.slice(0, k).every((v) => v > 0 && v <= usual * 0.9) && power[k] > usual * 0.9) return k;
   }
@@ -178,10 +204,30 @@ function dip(ok: Performance[]): number {
 }
 
 /**
+ * Was the last workout a little below the one before it? Then the one before is still their level: one bad night never
+ * lowers the target, two in a row do. Fewer reps at the same weight, or less weight without the reps to make up for it. A
+ * weight that comes back every other time is a plan (heavy and light days), not a bad day, and so is less weight after one
+ * that was too heavy for the rep range.
+ */
+function offDay([a, b, c]: Performance[], repMin: number): boolean {
+  if (!a || !b || endOf(a) - endOf(b) >= AWAY_DAYS * DAY_MS) return false;
+  const [x, y] = [a, b].map((p) => p.sets.filter(countable).map((s) => s.done!));
+  const kx = x[0].kg ?? 0, ky = y[0].kg ?? 0, rx = x[0].reps, ry = y[0].reps;
+  if (rx === undefined || ry === undefined) return false;
+  if (same(kx, ky)) {
+    const n = Math.min(x.length, y.length), sum = (d: SetDone[]) => d.slice(0, n).reduce((t, s) => t + (same(s.kg, kx) ? s.reps ?? 0 : 0), 0);
+    return rx <= ry && sum(x) < sum(y);
+  }
+  return kx > 0 && kx < ky && ry >= repMin && epley(kx, rx) < epley(ky, ry) && !same(c?.sets.find(countable)?.done?.kg, kx);
+}
+
+/**
  * What to aim for today, from the last workout where at least half the planned working sets were done (a cut-short day
  * says little). Set 1 reached the top of the rep range last time and no set fell below it: every set gets one weight step,
  * reps back to the bottom. Otherwise the same weight per set and one more rep than last time (never above the top). Set 1 below the bottom
- * of the range: hold the weight. Not better in three workouts at one weight, in set 1 or in the sets together: stalled (still asks one more rep).
+ * of the range: hold the weight. Not better in three workouts at one weight, in set 1 or in the sets together: a step more
+ * weight for fewer reps (push), at most two under the range, or the lift would creep up to singles. Stuck under the range: a
+ * step back for more reps (back). Falling, or a step too big for that: one more rep still (stalled). A last workout a little below the one before it doesn't count (`offDay`).
  * Other log types: one more rep, or the same time or distance.
  * A light week or one bad day is looked past: the same sets as before it. After three weeks or more away (`now` = when this
  * workout starts) it is the last weight less 10 or 20 %, for no more reps than last time.
@@ -191,20 +237,21 @@ export function suggest(x: ExerciseInfo, past: Performance[], range: { min: numb
   // one logged from memory without its numbers says nothing about today: the last one with numbers does
   const told = enough.filter((p) => tells(x.logType, p));
   const all = told.length ? told : enough, away = now !== undefined && past.length ? (now - endOf(past[0])) / DAY_MS : 0;
-  const dipped = x.logType === 'weightReps' ? dip(all) : 0, ok = all.slice(dipped);
-  const work = ok[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
+  const dipped = x.logType === 'weightReps' ? dip(all, range.min) : 0, ok = all.slice(dipped);
+  const off = !dipped && (x.logType === 'weightReps' || x.logType === 'bodyweightReps') && offDay(ok, range.min);
+  const work = ok[off ? 1 : 0]?.sets.filter(countable).map((s) => s.done!) ?? [];
   if (!work.length || (!told.length && (x.logType === 'duration' || x.logType === 'distance'))) return { kind: 'first', sets: [{ repMin: range.min, repMax: range.max }] };
   if (x.logType === 'duration') return { kind: 'hold', sets: work.map((d) => (d.durationSec === undefined ? {} : { durationSec: d.durationSec })) };
   if (x.logType === 'distance') return { kind: 'hold', sets: work.map((d) => (d.distanceM === undefined ? {} : { distanceM: d.distanceM })) };
   const asBefore = () => work.map((d) => ({ reps: Math.max(1, d.reps ?? range.min), ...(d.kg !== undefined ? { kg: d.kg } : {}) }));
   if (away >= AWAY_DAYS) {
-    const less = x.logType === 'weightReps' ? (away >= LONG_AWAY_DAYS ? 0.8 : 0.9) : 1, step = incrementFor(x);
+    const less = x.logType === 'weightReps' ? (away >= LONG_AWAY_DAYS ? 0.8 : 0.9) : 1, step = incrementFor(x, work[0].kg ?? 0);
     return { kind: 'ease', sets: asBefore().map((p) => (p.kg && less < 1 ? { reps: Math.min(range.max, p.reps), kg: Math.max(Math.min(p.kg, step), round(Math.floor((p.kg * less) / step + 1e-6) * step)) } : p)) };
   }
   if (dipped) return { kind: 'again', sets: asBefore() };
-  if (x.logType !== 'weightReps') return { kind: 'add-reps', sets: work.map((d) => ({ reps: Math.max(1, (d.reps ?? 0) + 1), ...(d.kg !== undefined ? { kg: d.kg } : {}) })) };
-  const r1 = work[0].reps ?? 0;
-  if (r1 >= range.max && work.every((d) => d.reps === undefined || d.reps >= range.min)) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + incrementFor(x)) } : {}) })) };
+  if (x.logType !== 'weightReps') return { kind: off ? 'usual' : 'add-reps', sets: work.map((d) => ({ reps: Math.max(1, (d.reps ?? 0) + 1), ...(d.kg !== undefined ? { kg: d.kg } : {}) })) };
+  const r1 = work[0].reps ?? 0, step = stepFor(x, all, work[0].kg ?? 0);
+  if (r1 >= range.max && work.every((d) => d.reps === undefined || d.reps >= range.min)) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + step) } : {}) })) };
   const sets = work.map((d) => ({ reps: Math.min(range.max, Math.max(1, (d.reps ?? range.min - 1) + 1)), ...(d.kg !== undefined ? { kg: d.kg } : {}) }));
   const run: SetDone[][] = [];
   for (const p of ok) {
@@ -215,9 +262,23 @@ export function suggest(x: ExerciseInfo, past: Performance[], range: { min: numb
   const four = run.slice(0, 4), fewest = Math.min(...four.map((d) => d.length));
   // more reps in the later sets is progress too; one more set than before isn't, so the same number of sets is compared
   const noBetter = (sets: number) => { const [a, b, c, before] = four.map((d) => d.slice(0, sets).reduce((s, x) => s + (same(x.kg, work[0].kg) ? x.reps ?? 0 : 0), 0)); return Math.max(a, b, c) <= before; };
-  if (work[0].kg !== undefined && four.length === 4 && noBetter(1) && noBetter(fewest)) return { kind: 'stalled', sets };
+  if (work[0].kg !== undefined && four.length === 4 && noBetter(1) && noBetter(fewest)) {
+    const kg = work[0].kg, less = nextReps(kg, r1, step);
+    if (kg > step && four.every((d) => (d[0].reps ?? 0) < range.min)) return { kind: 'back', sets: work.map((d) => (d.kg === undefined ? { reps: range.min } : { reps: Math.min(range.max, Math.max(range.min, Math.floor((epley(d.kg, d.reps ?? r1) / (d.kg - step) - 1) * 30) + 1)), kg: round(Math.max(step, d.kg - step)) })) };
+    if (kg <= 0 || r1 < range.min || r1 < (four[3][0].reps ?? 0) - 1 || less < range.min - 2 || less * 2 < r1) return { kind: 'stalled', sets };
+    return { kind: 'push', sets: work.map((d) => (d.kg === undefined ? { reps: d.reps ?? less } : { reps: nextReps(d.kg, d.reps ?? r1, step), kg: round(d.kg + step) })) };
+  }
+  if (off) return { kind: 'usual', sets };
   if (r1 < range.min) return { kind: 'hold', sets };
   return { kind: 'add-reps', sets };
+}
+
+/** What the next workout asks for on a lift, in the rep range of the routine it was last done in (else any routine with it). */
+export function nextTarget(o: { records: AnyRecord[]; x: ExerciseInfo; past: Performance[]; lastRoutineId?: string; now?: number }): Suggestion {
+  const routines = o.records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && r.items.some((i) => i.exerciseId === o.x.id));
+  const item = (routines.find((r) => r.id === o.lastRoutineId) ?? routines[0])?.items.find((i) => i.exerciseId === o.x.id);
+  const min = item ? item.repMin ?? item.repMax ?? 8 : 8;
+  return suggest(o.x, o.past, { min, max: Math.max(min, item?.repMax ?? 12) }, o.now);
 }
 
 // ── today's routine ──────────────────────────────────────

@@ -98,6 +98,9 @@ function aimSay(d: Day, a: Aim): string[] {
   switch (a.kind) {
     case 'add-weight': return last && last !== kg ? [d.L(`Aim for ${kg} ${d.unit} today. Last time was ${last}.`, `Gå efter ${kg} ${d.unit} i dag. Sidst var det ${last}.`)] : [d.L(`Aim for ${kg} ${d.unit} today.`, `Gå efter ${kg} ${d.unit} i dag.`)];
     case 'stalled': return [d.L('The weight has stood still. Go for one more rep.', 'Vægten har stået stille. Gå efter én gentagelse mere.'), d.L('Go for one more rep today.', 'Gå efter én gentagelse mere.')];
+    case 'push': return [d.L(`Stuck at ${last}. Go for ${kg} ${d.unit}, fewer reps.`, `Stået stille på ${last}. Gå efter ${kg} ${d.unit}, færre gentagelser.`)];
+    case 'back': return [d.L(`Stuck at ${last}. Go for ${kg} ${d.unit}, more reps.`, `Stået stille på ${last}. Gå efter ${kg} ${d.unit}, flere gentagelser.`)];
+    case 'usual': return [d.L('Last time was a bit low. Go one rep over your usual.', 'Sidst var lidt under. Gå én over dit normale.')];
     case 'again': return [d.L('Last time was a light one. Back to your usual.', 'Sidst var let. Tilbage til det normale.')];
     case 'ease': return [d.L('It’s been a while. Start lighter and build up.', 'Det er et stykke tid siden. Start lettere.')];
     case 'hold': return [d.L('Same weight as last time. Get every rep.', 'Samme vægt som sidst. Få alle gentagelser med.')];

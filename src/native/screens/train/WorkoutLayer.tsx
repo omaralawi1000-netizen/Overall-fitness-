@@ -88,6 +88,9 @@ function aimText(x: ExerciseInfo, kind: ReturnType<typeof suggest>['kind'], firs
   if (kind === 'add-weight' && first?.kg !== undefined && prevKg !== undefined) return t(lang, 'sugAddWeight', { x: `${fmtNum(kgToDisplay(first.kg - prevKg, unit), lang, 2)} ${unit}`, b: first.repMax ?? 12 });
   if (kind === 'add-reps') return t(lang, 'sugAddReps');
   if (kind === 'hold') return t(lang, 'sugHold');
+  if (kind === 'usual') return t(lang, 'sugUsual');
+  if (kind === 'push') return t(lang, 'sugPush');
+  if (kind === 'back') return t(lang, 'sugBack');
   if (kind === 'stalled') return t(lang, 'sugStalled');
   return null;
 }
