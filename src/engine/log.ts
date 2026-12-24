@@ -220,7 +220,8 @@ export function logSleep(c: LogCtx, o: { minutes: number | null; day?: string; n
   const minutes = Math.round(o.minutes), nap = Math.round(o.napMin ?? 0), night = minutes - nap, label = `${t('Slept', 'Sov')} ${sleepWords(c, minutes)}`;
   const told = { ...(night > 0 ? { sleepMin: night, sleepSaid: true as const } : {}), ...(nap ? { napOwnMin: nap + (night > 0 ? 0 : rec?.napOwnMin ?? 0) } : {}) };
   if (!rec) {
-    const id = `health:${m.day}`; // the day's own record, the watch's numbers go in it too
+    // the day's own record, the watch's numbers go in it too; one an Undo took back keeps its id to itself
+    const own = `health:${m.day}`, id = c.records.some((r) => r.id === own) ? `hd${newId()}` : own;
     return { ok: true, id, action: { type: 'sleep.log', label, ops: [{ op: 'create', record: { id, kind: 'healthDay', ...told, ...place(c, m) } as NewRecord }] } };
   }
   const set = changed(rec, told);

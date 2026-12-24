@@ -33,11 +33,12 @@ const port: WatchPort = {
   state: phoneState,
   kept: () => current().kept,
   keep: (kept) => { db.setItemSync(KEY, JSON.stringify(kept)); show({ kept }); },
-  going: () => AppState.currentState !== 'background',
+  going: () => AppState.currentState !== 'background' && !takingOut,
 };
 
 let last = 0;
 let running: Promise<void> | null = null;
+let takingOut = false;
 const run = (work: () => Promise<void>) => (running ??= (async () => {
   show({ busy: true });
   // the problem log keeps what kind of fault it was, never a health number (Watch.kt)
@@ -69,7 +70,17 @@ export function disconnect() { phone.noteSteps(false); port.keep({ ...current().
 /** From the start again, all the older days too. Nothing is doubled: every record is known by its own id. */
 export async function readAgain() { port.keep({ ...current().kept, lastAt: undefined, backTo: undefined, backDone: undefined, stuck: 0 }); await syncNow(); }
 export function setSending(send: boolean) { port.keep({ ...current().kept, send }); if (send) void syncNow(); }
-export const takeOut = () => takeBack(port);
+/** Sending stops at once; what is there is taken out when a sync that is busy has finished its piece, or it would send after this. */
+export async function takeOut(): Promise<boolean> {
+  let ok = false;
+  takingOut = true;
+  port.keep({ ...current().kept, send: false });
+  try {
+    while (running) await running;
+    await run(async () => { ok = await takeBack(port); });
+  } finally { takingOut = false; }
+  return ok;
+}
 export const { openPermissions } = phone;
 
 /** At the app's root, once. */

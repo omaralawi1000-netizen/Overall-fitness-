@@ -96,11 +96,11 @@ export async function sendAll(e: Engine, port: WatchPort): Promise<void> {
   } catch { port.keep({ ...port.kept(), failed: [...others, 'send'] }); }
 }
 
-/** "Stop sending, and take out what Aven put there." */
+/** "Stop sending, and take out what Aven put there." Never beside a sync (src/native/data/watch.ts `takeOut`). When it fails sending is on, so it can be tried again. */
 export async function takeBack(port: WatchPort): Promise<boolean> {
   const plan = planTakeBack(port.kept().sent);
   port.keep({ ...port.kept(), sent: leaving(port.kept().sent, plan) });
-  try { await port.write(plan); } catch { return false; }
+  try { await port.write(plan); } catch { port.keep({ ...port.kept(), send: true }); return false; }
   port.keep({ ...port.kept(), send: false, sent: {} });
   return true;
 }

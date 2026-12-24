@@ -170,4 +170,11 @@ describe('weight and food out', () => {
     expect(p.wrote.at(-1)).toMatchObject({ goneWeights: ['aven2-w-2026-12-10'] });
     expect(p.port.kept()).toMatchObject({ send: false, sent: {} });
   });
+  it('sends nothing more when sending is switched off while it reads', async () => {
+    const { e } = await fresh({ c: clock(start) }), p = phone(), read = p.port.read;
+    await e.commit({ type: 'weight', label: 'x', ops: [{ op: 'create', record: weigh(82) }] });
+    p.port.read = async (w) => { p.port.keep({ ...p.port.kept(), send: false }); return read(w); };
+    await syncWatch(e, p.port);
+    expect(p.wrote).toEqual([]);
+  });
 });

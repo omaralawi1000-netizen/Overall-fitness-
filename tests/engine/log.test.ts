@@ -423,6 +423,14 @@ describe('a night written down by hand', () => {
     await save(e, logSleep(ctx(e, NOW), { minutes: 20, napMin: 20 }));
     expect(night(e)[0]).toMatchObject({ sleepMin: 450, sleepSaid: true, napOwnMin: 60 });
   });
+  it('can be written down again after an Undo', async () => {
+    const { e } = await at();
+    const { undo } = await save(e, logSleep(ctx(e, NOW), { minutes: 450 }));
+    await e.undo(undo);
+    expect(night(e)).toEqual([]);
+    await save(e, logSleep(ctx(e, NOW), { minutes: 420 }));
+    expect(night(e)).toMatchObject([{ sleepMin: 420, sleepSaid: true }]);
+  });
   it('refuses what no night can be, and a day that has not come', async () => {
     const { e } = await at();
     expect(logSleep(ctx(e, NOW), { minutes: 5 })).toMatchObject({ why: 'badNumber', field: 'minutes' });
