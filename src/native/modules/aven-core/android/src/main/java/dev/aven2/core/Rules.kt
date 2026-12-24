@@ -154,8 +154,9 @@ object Rules {
     return null
   }
 
-  /** Check a list of sets handed to the core (start, edit). Unknown fields are refused, never carried. */
-  fun readSets(raw: Any?): String? {
+  /** Check a list of sets handed to the core. Unknown fields are refused, never carried. In a hand-over (`handed`) exercises
+   *  may take turns, each set with a rest of its own (journal.ts says why). */
+  fun readSets(raw: Any?, handed: Boolean = false): String? {
     val a = raw as? JSONArray ?: return "not a list"
     val ids = HashSet<String>()
     for (i in 0 until a.length()) {
@@ -177,15 +178,16 @@ object Rules {
       }
     }
     val sets = objects(a)
-    val seen = HashSet<String>()
+    val seen = HashMap<String, String>()
     for ((i, s) in sets.withIndex()) {
       val prev = sets.getOrNull(i - 1)
-      if (prev != null && prev.getString("slotId") == s.getString("slotId")) {
-        if (prev.getString("exerciseId") != s.getString("exerciseId")) return "set ${i + 1}: one exercise slot holds two exercises"
+      val slot = s.getString("slotId")
+      if ((seen[slot] ?: s.getString("exerciseId")) != s.getString("exerciseId")) return "set ${i + 1}: one exercise slot holds two exercises"
+      if (!handed && prev != null && prev.getString("slotId") == slot) {
         if (num(prev.get("restSec")) != num(s.get("restSec"))) return "set ${i + 1}: sets of one exercise have different rests"
         continue
       }
-      if (!seen.add(s.getString("slotId"))) return "set ${i + 1}: comes back to an exercise after another one"
+      if (seen.put(slot, s.getString("exerciseId")) != null && !handed) return "set ${i + 1}: comes back to an exercise after another one"
     }
     return null
   }
@@ -254,7 +256,7 @@ object Rules {
       if (q.forRev != (held?.getLong("rev") ?: 0L).toDouble()) return refused("stale")
       // its times are still the old clock's: the next Done here would be put after them, up to that far off
       if (held != null && held.optLong("clockSetAt") > num(p.get("afterSeq"))!!) return refused("stale", "the clock was set")
-      readSets(p.get("sets"))?.let { return refused("bad_value", it) }
+      readSets(p.get("sets"), true)?.let { return refused("bad_value", it) }
       val seq = maxOf(if (state != null && state.getString("workoutId") == workoutId) state.getLong("seq") else 0L, pastSeq, num(p.get("afterSeq"))!!.toLong()) + 1
       val paused = p.opt("paused") == true
       val given = p.optJSONObject("rest")

@@ -72,10 +72,14 @@ export interface Slot extends Envelope {
   order: number;
   note?: string;
   restSec?: number;
+  /** done in turn with the exercises right before or after it that share it (workout.ts `turns`) */
   supersetGroup?: string;
+  /** swapped in halfway a superset: the slot whose turns it took over */
+  insteadOf?: string;
 }
 
-export interface SetPlan { reps?: number; repMin?: number; repMax?: number; kg?: number; durationSec?: number; distanceM?: number }
+/** `asked`: the reps it asked for before a set that got fewer lowered it (liveWorkout.ts `changeSet`) */
+export interface SetPlan { reps?: number; asked?: number; repMin?: number; repMax?: number; kg?: number; durationSec?: number; distanceM?: number }
 export interface SetDone { reps?: number; kg?: number; durationSec?: number; distanceM?: number; rpe?: number; rir?: number; at: number; entered?: Entered }
 export interface WorkSet extends Envelope {
   kind: 'set';

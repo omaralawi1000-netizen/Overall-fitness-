@@ -50,6 +50,7 @@ function changeText(c: WorkoutChange, name: (id: string) => string): string {
     case 'sets': return L(`${x}: ${c.now} sets, not ${c.was}`, `${x}: ${c.now} sæt, ikke ${c.was}`);
     case 'warm-ups': return L(`${x}: ${c.now} warm-up sets, not ${c.was}`, `${x}: ${c.now} opvarmningssæt, ikke ${c.was}`);
     case 'rest': return L(`${x}: rest ${c.now} s, not ${c.was}`, `${x}: pause ${c.now} s, ikke ${c.was}`);
+    case 'pair': { const y = name(c.with!); return c.now ? L(`${x} and ${y} in turn`, `${x} og ${y} på skift`) : L(`${x} and ${y} one after the other`, `${x} og ${y} hver for sig`); }
     case 'order': return L('The order of the exercises', 'Rækkefølgen af øvelserne');
   }
 }

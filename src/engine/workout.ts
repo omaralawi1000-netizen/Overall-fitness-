@@ -221,6 +221,50 @@ export function setsOf(records: AnyRecord[], sessionId: string): { slot: Slot; s
   });
 }
 
+/** A list of exercises cut into what is done together: those next to each other that share a superset, else one alone. */
+export function runs<T extends { supersetGroup?: string }>(list: T[]): T[][] {
+  const out: T[][] = [];
+  for (const x of list) { const run = out.at(-1); if (run && x.supersetGroup && run[0].supersetGroup === x.supersetGroup) run.push(x); else out.push([x]); }
+  return out;
+}
+
+/** The list's supersets with exercise `i` and the one after it done in turn (`on`), or not any more. One alone is in none. */
+export function paired(list: { supersetGroup?: string }[], i: number, on: boolean): (string | undefined)[] {
+  const together = runs(list).flatMap((run) => run.map((_, k) => k < run.length - 1));
+  together[i] = on;
+  const used = new Set<string>();
+  let group: string | undefined;
+  return list.map((x, k) => {
+    if (!together[k] && !together[k - 1]) return undefined;
+    if (!together[k - 1]) { group = x.supersetGroup && !used.has(x.supersetGroup) ? x.supersetGroup : newId('ss'); used.add(group); }
+    return group;
+  });
+}
+
+export interface Turn { slot: Slot; set: WorkSet; /** its place among its exercise's sets, from 0 */ index: number; /** another one of the round comes straight after it: no rest first */ straightOn: boolean }
+
+/**
+ * Every set in the order it is done. Exercises go one after the other; those in a superset take turns: each does its
+ * warm-ups, then a set of each, and the rest comes after the round. Within a round what is done already comes first, in
+ * the order it was done, so the other machine being free first changes nothing. The lock screen gets this same list
+ * (contracts/live.ts).
+ */
+export function turns(groups: { slot: Slot; sets: WorkSet[] }[]): Turn[] {
+  const turn = (slot: Slot, set: WorkSet, index: number): Turn => ({ slot, set, index, straightOn: false });
+  return runs(groups.map((g) => ({ ...g, supersetGroup: g.slot.supersetGroup }))).flatMap((run) => {
+    // one swapped in halfway goes on with the turns of the one before it
+    const lanes = new Map<string, Turn[]>();
+    for (const g of run) { const lane = lanes.get(g.slot.insteadOf ?? '') ?? []; lanes.set(g.slot.id, lane); lane.push(...g.sets.map((s, i) => turn(g.slot, s, i))); }
+    const each = [...new Set(lanes.values())];
+    if (each.length < 2) return each.flat();
+    const work = each.map((lane) => lane.filter((t) => t.set.type === 'working'));
+    const rounds = Array.from({ length: Math.max(...work.map((w) => w.length)) }, (_, n) => work.flatMap((w) => (w[n] ? [w[n]] : []))
+      .sort((a, b) => (a.set.done?.at ?? Infinity) - (b.set.done?.at ?? Infinity) || 0));
+    for (const round of rounds) round.forEach((t, k) => { t.straightOn = round.slice(k + 1).some(({ set }) => !set.done && !set.skipped && !set.trimmed); });
+    return [...each.flatMap((lane) => lane.filter((t) => t.set.type === 'warmup')), ...rounds.flat()];
+  });
+}
+
 /** The day a workout counts on: the day it started (before his day-start hour that is still the day before), on every
  * screen alike, so one that runs past midnight is done on the same day on Home and Train (Codex, 13 Dec). Only for a
  * start in the small hours does the day start matter, and there the day decided then stands: changing the setting later
@@ -251,24 +295,24 @@ export function shortFinish(records: AnyRecord[], sessionId: string, minutes: nu
   if (!session || !Number.isSafeInteger(minutes) || minutes < 1) return null;
   const restMs = restEndsAt === undefined ? restLeftMs(session.rest, now) ?? 0 : restEndsAt - now;
   let spent = Math.max(0, restMs / 1000);
-  let previous: Slot | undefined;
+  let previous: Turn | undefined;
   const keep: { id: string; exerciseId: string }[] = [];
   const trimIds: string[] = [];
   const ops: Op[] = [];
-  for (const { slot, sets } of setsOf(records, sessionId)) {
-    for (const set of sets) {
-      if (set.done || set.skipped) continue;
-      const duration = Math.max(1, set.planned?.durationSec ?? 60);
-      const rest = previous ? Math.max(0, previous.restSec ?? 90) : 0;
-      const setup = previous && slot.id !== previous.id ? 60 : 0;
-      spent += rest + setup + duration;
-      if (spent <= minutes * 60) keep.push({ id: set.id, exerciseId: slot.exerciseId });
-      else {
-        trimIds.push(set.id);
-        ops.push({ op: 'update', id: set.id, set: { trimmed: true }, ifUnset: 'done' });
-      }
-      previous = slot;
+  for (const turn of turns(setsOf(records, sessionId))) {
+    const { slot, set } = turn;
+    if (set.done || set.skipped) continue;
+    const duration = Math.max(1, set.planned?.durationSec ?? 60);
+    const rest = previous && !previous.straightOn ? Math.max(0, previous.slot.restSec ?? 90) : 0;
+    const together = !!slot.supersetGroup && slot.supersetGroup === previous?.slot.supersetGroup;
+    const setup = previous && slot.id !== previous.slot.id && !together ? 60 : 0;
+    spent += rest + setup + duration;
+    if (spent <= minutes * 60) keep.push({ id: set.id, exerciseId: slot.exerciseId });
+    else {
+      trimIds.push(set.id);
+      ops.push({ op: 'update', id: set.id, set: { trimmed: true }, ifUnset: 'done' });
     }
+    previous = turn;
   }
   // Finishing the session is a separate choice. Never turn an open workout into an empty plan.
   return keep.length ? { keep, trimIds, ops } : { keep, trimIds: [], ops: [] };

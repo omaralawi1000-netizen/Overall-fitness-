@@ -8,7 +8,7 @@ import type { NewRecord, Op } from './plan';
 import { countable, exerciseInfo, performances, SETS } from './training';
 import { newId } from './util';
 import { baseId, Draft, type Edit, type Refused } from './week';
-import { setsOf } from './workout';
+import { paired, runs, setsOf } from './workout';
 
 const no = (why: Refused['why'], more: Partial<Refused> = {}): Refused => ({ ok: false, why, ...more });
 const live = (records: AnyRecord[], id: string) => records.find((r): r is Routine => r.kind === 'routine' && r.id === id && !r.deleted);
@@ -67,11 +67,15 @@ export type RoutineEdit =
   /** to a place in the list (0 = first) */
   | { do: 'move'; itemId: string; to: number }
   /** another exercise in its place, with the same sets, reps and rest */
-  | { do: 'swap'; itemId: string; exerciseId: string };
+  | { do: 'swap'; itemId: string; exerciseId: string }
+  /** done in turn with the exercise after it (a superset), or one after the other again */
+  | { do: 'pair'; itemId: string; on: boolean };
 
 interface Body { name: string; note?: string; items: RoutineItem[] }
 
-/** null: the edit names an exercise that isn't in the list, or an empty name. */
+const grouped = ({ supersetGroup: _g, ...i }: RoutineItem, group: string | undefined): RoutineItem => (group ? { ...i, supersetGroup: group } : i);
+
+/** null: the edit names an exercise that isn't in the list or has none after it to pair with, or an empty name. */
 function apply(b: Body, e: RoutineEdit, records: AnyRecord[], made: RoutineItem | null): Body | null {
   const at = 'itemId' in e && e.itemId ? b.items.findIndex((i) => i.id === e.itemId) : -1;
   if ('itemId' in e && e.itemId && at < 0) return null;
@@ -89,8 +93,9 @@ function apply(b: Body, e: RoutineEdit, records: AnyRecord[], made: RoutineItem 
       const items = b.items.filter((_, k) => k !== at);
       // a superset of one is no superset
       const alone = (g: string) => items.filter((i) => i.supersetGroup === g).length < 2;
-      return { ...b, items: items.map((i) => { if (!i.supersetGroup || !alone(i.supersetGroup)) return i; const { supersetGroup: _g, ...rest } = i; return rest; }) };
+      return { ...b, items: items.map((i) => (i.supersetGroup && alone(i.supersetGroup) ? grouped(i, undefined) : i)) };
     }
+    case 'pair': { const groups = paired(b.items, at, e.on); return at < b.items.length - 1 ? { ...b, items: b.items.map((i, k) => grouped(i, groups[k])) } : null; }
     case 'set': return put(withNumbers(b.items[at], e.to));
     case 'move': { const items = [...b.items]; const [i] = items.splice(at, 1); items.splice(whole(e.to, 0, items.length), 0, i); return { ...b, items }; }
     case 'swap': {
@@ -213,20 +218,29 @@ export function weekdaysOf(records: AnyRecord[], id: string): number[] {
   return plan?.kind === 'plan' && plan.mode === 'weekly' ? [1, 2, 3, 4, 5, 6, 0].filter((wd) => plan.weekly[wd] === id) : [];
 }
 
-/** About how long it takes, in minutes: a minute a set (or its set time), the rests between, a minute to change equipment. An older routine may lack a number. */
+/** About how long it takes, in minutes: a minute a set (or its set time), the rests between (in a superset only after the
+ *  round), a minute to change equipment. An older routine may lack a number. */
 export function minutesOf(r: Pick<Routine, 'items'>): number {
-  let sec = 0;
-  r.items.forEach((i, k) => { const sets = (i.warmupSets ?? 0) + Math.max(1, i.workingSets ?? SETS); sec += (k ? 60 : 0) + sets * (i.targetDurationSec ?? 60) + (sets - (k === r.items.length - 1 ? 1 : 0)) * (i.restSec ?? 90); });
+  let sec = 0, last = 0;
+  const work = (i: RoutineItem) => Math.max(1, i.workingSets ?? SETS), rest = (i: RoutineItem) => i.restSec ?? 90;
+  for (const run of runs(r.items)) {
+    for (const i of run) sec += 60 + ((i.warmupSets ?? 0) + work(i)) * (i.targetDurationSec ?? 60) + (i.warmupSets ?? 0) * rest(i);
+    for (let n = 1; n <= Math.max(...run.map(work)); n++) sec += last = rest(run.filter((i) => work(i) >= n).at(-1)!);
+  }
+  // no change before the first one, no rest after the last set
+  sec -= r.items.length ? 60 + last : 0;
   return Math.round(sec / 60);
 }
 
 // ── keeping what a workout changed ───────────────────────
 
 export interface WorkoutChange {
-  what: 'added' | 'left out' | 'swapped' | 'sets' | 'warm-ups' | 'rest' | 'order';
+  what: 'added' | 'left out' | 'swapped' | 'sets' | 'warm-ups' | 'rest' | 'order' | 'pair';
   exerciseId?: string;
   /** swapped: the one it took the place of */
   instead?: string;
+  /** pair: the one after it, done in turn with it (`now` 1) or not any more (0) */
+  with?: string;
   was?: number; now?: number;
   /** what keeps it: hand the chosen changes' edits to `editRoutine` together, in this order */
   edits: RoutineEdit[];
@@ -297,11 +311,19 @@ export function workoutChanges(records: AnyRecord[], sessionId: string): { routi
     const order = r.items.filter((i) => !out.has(i.id)).map((i) => (did.includes(i.id) ? next.shift()! : i.id));
     changes.push({ what: 'order', edits: order.map((itemId, to) => ({ do: 'move', itemId, to })) });
   }
+  // two next to each other in both, done in turn in one of them
+  const pairs = (list: { id: string; supersetGroup?: string }[]) => new Set(runs(list).flatMap((run) => run.slice(1).map((x, k) => `${run[k].id} ${x.id}`)));
+  const now = pairs(slots.map((g) => ({ id: g.item?.id ?? g.slot.id, supersetGroup: g.slot.supersetGroup }))), then = pairs(plan.items);
+  for (const [k, { slot, item }] of slots.entries()) {
+    const next = slots[k + 1], both = `${item?.id} ${next?.item?.id}`;
+    if (!item || !next?.item || now.has(both) === then.has(both) || r.items[r.items.findIndex((i) => i.id === item.id) + 1]?.id !== next.item.id || !usual.has(item.id)) continue;
+    changes.push({ what: 'pair', exerciseId: slot.exerciseId, with: next.slot.exerciseId, now: now.has(both) ? 1 : 0, edits: [{ do: 'pair', itemId: item.id, on: now.has(both) }] });
+  }
   // last, each into its place among the others
   return { routineId: r.id, changes: [...changes, ...added] };
 }
 
-/** A workout done freely, kept as a routine: its exercises with the sets, warm-ups and rest they had. */
+/** A workout done freely, kept as a routine: its exercises with the sets, warm-ups and rest they had, in turn where they were. */
 export function routineFromWorkout(records: AnyRecord[], o: { sessionId: string; name: string }): (Edit & { id: string }) | Refused {
   const items = setsOf(records, o.sessionId).filter((g) => knownExercise(records, g.slot.exerciseId)).map((g): RoutineItem => {
     const work = g.sets.filter((s) => s.type === 'working');
@@ -310,7 +332,8 @@ export function routineFromWorkout(records: AnyRecord[], o: { sessionId: string;
     // a range that holds what was done
     const range = p?.repMin !== undefined ? { repMin: p.repMin, repMax: p.repMax } : reps.length ? { repMin: Math.min(...reps), repMax: Math.max(...reps, Math.min(...reps) + 2) } : {};
     const d = work.find((s) => s.done)?.done;
-    return withNumbers(newItem(records, g.slot.exerciseId), { workingSets: Math.max(1, work.length), warmupSets: g.sets.length - work.length, restSec: g.slot.restSec, ...range, targetDurationSec: d?.durationSec, targetDistanceM: d?.distanceM });
+    const item = withNumbers(newItem(records, g.slot.exerciseId), { workingSets: Math.max(1, work.length), warmupSets: g.sets.length - work.length, restSec: g.slot.restSec, ...range, targetDurationSec: d?.durationSec, targetDistanceM: d?.distanceM });
+    return grouped(item, g.slot.supersetGroup);
   });
   return items.length ? createRoutine(records, { name: o.name, items }) : no('empty');
 }
@@ -335,8 +358,7 @@ export interface Shorter {
  */
 export function shorten(r: Pick<Routine, 'items'>, minutes: number): Shorter {
   const isBig = (i: RoutineItem) => BIG.has(CATALOG_BY_ID.get(i.exerciseId)?.movement ?? '');
-  const groups: RoutineItem[][] = [];
-  for (const i of r.items) { const g = i.supersetGroup ? groups.find((x) => x[0].supersetGroup === i.supersetGroup) : undefined; if (g) g.push(i); else groups.push([i]); }
+  const groups = runs(r.items);
   // nothing big in it: the first one is the one to keep
   const big = groups.some((g) => g.some(isBig)) ? groups.filter((g) => g.some(isBig)) : groups.slice(0, 1);
   const steps = [big, groups.filter((g) => !big.includes(g))].flatMap((part) => [

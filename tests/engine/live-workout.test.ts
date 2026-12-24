@@ -3,6 +3,7 @@ import * as live from '../../src/engine/liveWorkout';
 import { finishWorkout } from '../../src/engine/logWorkout';
 import type { LogCtx, Logged } from '../../src/engine/log';
 import type { Session, Slot, WorkSet } from '../../src/engine/model';
+import { exerciseInfo, performances, suggest } from '../../src/engine/training';
 import { elapsedMs, forgotten, setsOf, shownMs, startSession, trainedSec } from '../../src/engine/workout';
 import { fresh, TZ } from './helpers';
 
@@ -136,5 +137,78 @@ describe('the running workout, one function per tap', () => {
     expect(w.s().name).toBe('Legs');
     await w.run((c) => live.discardWorkout(c, 'w'));
     expect(w.s().state).toBe('discarded');
+  });
+});
+
+describe('a set that went worse than asked', () => {
+  /** Bench asked for 80 kg × 8 four times, the third a little lighter. */
+  async function bench() {
+    const w = await workout();
+    await w.run((c) => live.changeSet(c, 'a2', { kg: 80, reps: 9 }));
+    await w.run((c) => live.moreSets(c, 'a'));
+    await w.run((c) => live.moreSets(c, 'a'));
+    const ids = setsOf(w.e.allRecords(), 'w')[0].sets.map((s) => s.id);
+    await w.run((c) => live.changeSet(c, ids[2], { kg: 70, reps: 12 }));
+    await w.run((c) => live.changeSet(c, ids[3], { kg: 80, reps: 7 }));
+    return { ...w, ids, asks: () => ids.map((id) => { const x = w.set(id); return `${x.done ? 'did ' : ''}${(x.done ?? x.planned)!.kg}×${(x.done ?? x.planned)!.reps}`; }) };
+  }
+
+  it('right after Done it can be asked "got all 8?", with the numbers to tap', async () => {
+    const w = await bench();
+    expect(live.justLogged(w.e.allRecords(), 'w')).toBeNull();
+    await w.run((c) => live.doneSet(c, 'a1'));
+    expect(live.justLogged(w.e.allRecords(), 'w')).toEqual({ setId: 'a1', exerciseId: 'bench-press', asked: 8, reps: 8, kg: 80, choices: [4, 5, 6, 7, 8, 9, 10] });
+    await w.run((c) => live.changeSet(c, 'a1', { reps: 6 }));
+    expect(live.justLogged(w.e.allRecords(), 'w')).toMatchObject({ setId: 'a1', asked: 8, reps: 6, choices: [4, 5, 6, 7, 8, 9, 10] });
+    // a plank has no reps to miss, and two reps leave little to choose under
+    await w.run((c) => live.doneSet(c, 'p1'));
+    expect(live.justLogged(w.e.allRecords(), 'w')).toBeNull();
+    await w.run((c) => live.changeSet(c, 'u1', { reps: 2, kg: 10 }));
+    await w.run((c) => live.doneSet(c, 'u1'));
+    expect(live.justLogged(w.e.allRecords(), 'w')).toMatchObject({ asked: 2, choices: [1, 2, 3, 4] });
+  });
+
+  it('fewer reps lowers what the next sets at that weight ask for, so their Done is true too, and back again', async () => {
+    const w = await bench();
+    await w.run((c) => live.doneSet(c, 'a1'));
+    await w.run((c) => live.changeSet(c, 'a1', { reps: 6 }));
+    expect(w.asks()).toEqual(['did 80×6', '80×6', '70×12', '80×6']);
+    // it was seven after all, then all eight: each asks for its own again
+    await w.run((c) => live.changeSet(c, 'a1', { reps: 7 }));
+    expect(w.asks()).toEqual(['did 80×7', '80×7', '70×12', '80×7']);
+    await w.run((c) => live.changeSet(c, 'a1', { reps: 8 }));
+    expect(w.asks()).toEqual(['did 80×8', '80×9', '70×12', '80×7']);
+    // more than asked changes nothing after it
+    await w.run((c) => live.changeSet(c, 'a1', { reps: 11 }));
+    expect(w.asks()).toEqual(['did 80×11', '80×9', '70×12', '80×7']);
+  });
+
+  it('another weight goes along to the sets after it that had the same one, never to the ones before or already done', async () => {
+    const w = await bench();
+    await w.run((c) => live.doneSet(c, 'a1'));
+    await w.run((c) => live.changeSet(c, 'a2', { kg: 75, reps: 9 }));
+    expect(w.asks()).toEqual(['did 80×8', '75×9', '70×12', '75×7']);
+    // done with less on the bar and fewer reps, corrected in one go
+    await w.run((c) => live.doneSet(c, 'a2'));
+    await w.run((c) => live.changeSet(c, 'a2', { kg: 72.5, reps: 6 }));
+    expect(w.asks()).toEqual(['did 80×8', 'did 72.5×6', '70×12', '72.5×6']);
+    const undo = await w.e.undo(w.e.actions()[0].id);
+    expect([undo.status, w.asks()]).toEqual(['saved', ['did 80×8', 'did 75×9', '70×12', '75×7']]);
+  });
+
+  it('typed before Done, the same goes for the ones after it', async () => {
+    const w = await bench();
+    await w.run((c) => live.doneSet(c, 'a1', { kg: 77.5, reps: 6 }));
+    expect(w.asks()).toEqual(['did 77.5×6', '77.5×6', '70×12', '77.5×6']);
+  });
+
+  it('the next workout builds on what he got', async () => {
+    const w = await bench();
+    for (const id of w.ids) await w.run((c) => live.doneSet(c, id));
+    await w.run((c) => live.changeSet(c, 'a1', { reps: 5 }));
+    const past = performances(w.e.allRecords(), 'bench-press').length;
+    await w.run((c) => finishWorkout(c, 'w'));
+    expect(past).toBe(0);
+    expect(suggest(exerciseInfo('bench-press', []), performances(w.e.allRecords(), 'bench-press'), { min: 6, max: 8 }).kind).toBe('hold');
   });
 });

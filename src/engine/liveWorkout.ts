@@ -4,10 +4,10 @@
  * words. The lock screen and the watch need nothing from here: they follow every change by themselves (contracts/live.ts).
  */
 import { change, find, no, settingsIn, type LogCtx, type Logged, type Refused } from './log';
-import type { LogType, Session, SetDone, Slot, WorkSet } from './model';
+import type { AnyRecord, LogType, Session, SetDone, Slot, WorkSet } from './model';
 import type { Op } from './plan';
 import * as T from './training';
-import { newId } from './util';
+import { deepEqual, newId } from './util';
 import * as W from './workout';
 
 /** Numbers typed for a set; a key with undefined is a number that was cleared. */
@@ -55,8 +55,11 @@ export function doneSet(c: LogCtx, setId: string, typed?: Typed): (Extract<Logge
   if (set.done) return no('same');
   const done = numbersFor(c, setId, typed)!;
   if (!T.canLog(x.logType, done)) return no('empty', 'set');
+  // the rest comes after the round of a superset, not between the two
+  const then = W.turns(W.setsOf(c.records, session.id).map((g) => ({ ...g, sets: g.sets.map((s) => (s.id === setId ? { ...s, done: { ...done, at: c.now } } : s)) }))).find((t) => t.set.id === setId);
   const best = set.type === 'working' && !!T.newBest(x.logType, done, T.priorFor(c.records, session, slot, set));
-  const ops = [...W.cameBack(c.records, session, c.now).ops, ...W.resumeSession(session, c.now), ...W.tickSet({ session: { ...session, state: 'active' }, set, done, now: c.now, restSec: slot.restSec ?? restDefault(c) })];
+  const ops = [...W.cameBack(c.records, session, c.now).ops, ...W.resumeSession(session, c.now), ...W.tickSet({ session: { ...session, state: 'active' }, set, done, now: c.now, restSec: then?.straightOn ? 0 : slot.restSec ?? restDefault(c) }),
+    ...(typed ? goAlong(c, { ...at, set: { ...set, done: { ...done, at: c.now } } }, cleared(x.logType, typed)) : [])];
   const label = set.type === 'warmup' ? 'W' : W.shownNumber(c.records, set);
   const r = change(setId, 'set.tick', `Ticked set ${label} of ${x.name}: ${done.reps ?? '–'} × ${done.kg ?? 0} kg`, ops);
   return r.ok ? { ...r, best } : r;
@@ -72,18 +75,50 @@ export function undoneSet(c: LogCtx, setId: string): Logged {
 const cleared = (lt: LogType, v: Typed): Typed => (lt === 'bodyweightReps' && 'kg' in v && v.kg === undefined ? { ...v, kg: 0 } : v);
 
 /**
+ * The sets still to do after one whose numbers changed go along with it: those at the same weight take the new weight, and
+ * after fewer reps than asked none of them asks for more than he got, so the next Done says what is likely true too.
+ */
+function goAlong(c: LogCtx, { session, slot, sets, set, x }: Place & { set: WorkSet }, v: Typed): Op[] {
+  if (set.type !== 'working') return [];
+  const shown = T.shownSets(sets, T.lastTime(c.records, slot.exerciseId, session.id)), i = shown.findIndex((s) => s.set.id === set.id), was = shown[i].values;
+  const most = set.done && v.reps !== undefined && v.reps < (set.planned?.reps ?? was.reps ?? 0) ? v.reps : Infinity;
+  return shown.slice(i + 1).flatMap(({ set: s, values }): Op[] => {
+    if (s.type !== 'working' || s.done || s.skipped || values.kg !== was.kg) return [];
+    const { asked, ...plan } = s.planned ?? {}, own = asked ?? plan.reps ?? values.reps ?? 0;
+    const reps = !set.done || v.reps === undefined ? (asked ? { asked } : {}) : most < own ? { reps: most, asked: own } : asked ? { reps: asked } : {};
+    const next = T.onlyFor(x.logType, { ...plan, ...(v.kg !== undefined ? { kg: v.kg } : {}), ...reps });
+    return deepEqual(next, s.planned ?? {}) ? [] : [{ op: 'update', id: s.id, set: { planned: next } }];
+  });
+}
+
+/**
  * New numbers for a set. Not done yet: what its tick will log. Done: what it logged; a cleared number is gone, and when
- * what is left can't be logged (no reps) the set isn't done any more and the numbers wait on it.
+ * what is left can't be logged (no reps) the set isn't done any more and the numbers wait on it. The ones after it go along.
  */
 export function changeSet(c: LogCtx, setId: string, typed: Typed): Logged {
   const at = setIn(c, setId);
   if (!at) return no('missing');
   const { set, x } = at, lt = x.logType, v = cleared(lt, typed);
-  if (!set.done) return change(setId, 'set.plan', 'Changed the numbers for a set', [{ op: 'update', id: setId, set: { planned: T.onlyFor(lt, { ...set.planned, ...v }) } }]);
+  const { asked, ...own } = set.planned ?? {}, plans = { ...own, ...(asked && v.reps === undefined ? { asked } : {}) };
+  if (!set.done) return change(setId, 'set.plan', 'Changed the numbers for a set', [{ op: 'update', id: setId, set: { planned: T.onlyFor(lt, { ...plans, ...v }) } }, ...goAlong(c, at, v)]);
   const done = T.onlyFor(lt, { ...set.done, ...v });
-  if (T.canLog(lt, done)) return change(setId, 'set.edit', 'Changed a logged set', [{ op: 'update', id: setId, set: { done } }]);
+  if (T.canLog(lt, done)) return change(setId, 'set.edit', 'Changed a logged set', [{ op: 'update', id: setId, set: { done } }, ...goAlong(c, at, v)]);
   const { at: _at, rpe: _rpe, rir: _rir, entered: _entered, ...plan } = done;
   return change(setId, 'set.untick', 'Cleared a logged set', [...W.untickSet(at.session, set), { op: 'update', id: setId, set: { planned: T.onlyFor(lt, { ...set.planned, ...plan, ...v }) } }]);
+}
+
+export interface JustLogged { setId: string; exerciseId: string; kg?: number; /** the reps it asked for */ asked: number; /** the reps it says now */ reps: number; /** the numbers to tap when it wasn't that many */ choices: number[] }
+/**
+ * The set done last, for "got all 8?" right after Done: a tap on another number is `changeSet` with those reps. Null when
+ * the last one has no reps to miss (a warm-up, a hold, a run), or nothing is done yet.
+ */
+export function justLogged(records: AnyRecord[], sessionId: string): JustLogged | null {
+  const done = W.setsOf(records, sessionId).flatMap((g) => g.sets.flatMap((set) => (set.done ? [{ slot: g.slot, set, at: set.done.at }] : [])));
+  const last = done.reduce<(typeof done)[number] | undefined>((a, b) => (a && a.at > b.at ? a : b), undefined);
+  const reps = last?.set.done?.reps;
+  if (!last || last.set.type !== 'working' || reps === undefined) return null;
+  const asked = last.set.planned?.reps ?? reps, from = Math.max(1, Math.min(asked - 4, reps));
+  return { setId: last.set.id, exerciseId: last.slot.exerciseId, ...(last.set.done!.kg !== undefined ? { kg: last.set.done!.kg } : {}), asked, reps, choices: Array.from({ length: Math.max(asked + 2, reps) - from + 1 }, (_, i) => from + i) };
 }
 
 /** One more set, like the last working one. */
@@ -117,6 +152,16 @@ export function removeExercise(c: LogCtx, slotId: string): Logged {
 export function moveExercise(c: LogCtx, slotId: string, by: -1 | 1): Logged {
   const at = slotIn(c, slotId);
   return at ? change(slotId, 'exercise.move', `Moved ${at.x.name} ${by < 0 ? 'up' : 'down'}`, T.moveExercise({ session: at.session, records: c.records, slot: at.slot, by })) : no('missing');
+}
+/** Done in turn with the exercise after it (a superset), or one after the other again. */
+export function pairExercise(c: LogCtx, slotId: string, on: boolean): Logged {
+  const at = slotIn(c, slotId);
+  if (!at) return no('missing');
+  const slots = W.setsOf(c.records, at.session.id).map((g) => g.slot), i = slots.findIndex((s) => s.id === slotId), next = slots[i + 1];
+  if (!next) return no('missing');
+  const groups = W.paired(slots, i, on), other = T.exerciseInfo(next.exerciseId, c.records).name;
+  return change(slotId, 'exercise.pair', on ? `${at.x.name} and ${other} in turn` : `${at.x.name} and ${other} one after the other`,
+    slots.flatMap((s, k): Op[] => (s.supersetGroup === groups[k] ? [] : [{ op: 'update', id: s.id, set: { supersetGroup: groups[k] ?? null } }])));
 }
 /** The exercise's rest from its next tick on, longer or shorter by so much. */
 export function restTime(c: LogCtx, slotId: string, bySec: number): Logged {

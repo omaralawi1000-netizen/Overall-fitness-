@@ -10,7 +10,7 @@ import type { AnyRecord, CustomExercise, Equipment, LogType, Routine, Session, S
 import type { NewRecord, Op } from './plan';
 import { newId } from './util';
 import { baseId, routineFor } from './week';
-import { setsOf, startSession } from './workout';
+import { setsOf, startSession, turns } from './workout';
 
 export { routineFor };
 
@@ -405,7 +405,8 @@ export function swapExercise(o: { session: Session; records: AnyRecord[]; slot: 
   for (const g of groups) if (g.slot.order > o.slot.order) ops.push({ op: 'update', id: g.slot.id, set: { order: g.slot.order + 1 } });
   const slotId = o.id ?? newId('x');
   const day = o.session.day!;
-  ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day, sessionId: o.session.id, exerciseId: o.exerciseId, order: o.slot.order + 1, ...(o.slot.restSec !== undefined ? { restSec: o.slot.restSec } : {}) } as NewRecord });
+  ops.push({ op: 'create', record: { id: slotId, kind: 'slot', day, sessionId: o.session.id, exerciseId: o.exerciseId, order: o.slot.order + 1, ...(o.slot.restSec !== undefined ? { restSec: o.slot.restSec } : {}),
+    ...(o.slot.supersetGroup ? { supersetGroup: o.slot.supersetGroup, insteadOf: o.slot.insteadOf ?? o.slot.id } : {}) } as NewRecord });
   const keep = todo.length ? todo : [{ type: 'working' as const }];
   let i = 0;
   keep.forEach((s, j) => ops.push({ op: 'create', record: { id: `${slotId}.s${j}`, kind: 'set', day, sessionId: o.session.id, slotId, order: j, type: s.type, ...(s.type === 'working' ? { planned: aim(i++) } : {}) } as NewRecord }));
@@ -452,11 +453,11 @@ export function rename(session: Session, name: string): Op[] {
 
 // ── during and after ─────────────────────────────────────
 
-/** The set to do next: the first open one after the set ticked last (a warm-up left behind is passed over), else the
- *  first open one anywhere. Open = not done and not skipped. "Last" is by time, so going back to tick an earlier set
- *  carries on from there. */
+/** The set to do next, in the order it is done (`turns`: a superset goes back and forth): the first open one after the set
+ *  ticked last (a warm-up left behind is passed over), else the first open one anywhere. Open = not done and not skipped.
+ *  "Last" is by time, so going back to tick an earlier set carries on from there. */
 export function nextSet(records: AnyRecord[], sessionId: string): { slot: Slot; set: WorkSet; index: number } | null {
-  const all = setsOf(records, sessionId).flatMap((g) => g.sets.map((set, index) => ({ slot: g.slot, set, index })));
+  const all = turns(setsOf(records, sessionId));
   const open = (x: (typeof all)[number]) => !x.set.done && !x.set.skipped;
   let last = -1;
   all.forEach((x, i) => { if (x.set.done && (last < 0 || x.set.done.at >= all[last].set.done!.at)) last = i; });
