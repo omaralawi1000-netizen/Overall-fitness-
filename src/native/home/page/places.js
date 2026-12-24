@@ -687,15 +687,12 @@ window.addEventListener('pagehide', saveSnap);
 // 'low quality', Omar 3 Dec 2026). The first step is the screen's own pixel ratio, up to 4, so the plates' 1440 pixels meet a
 // QHD+ phone's 1440 one to one (at the old cap of 3, a 3.5 screen drew 86% and was stretched); then the usual steps below it
 const QTOP = Math.min(window.devicePixelRatio || 1, 4);
-const QL = [QTOP, QTOP - 0.02, QTOP - 0.04, ...[2.5, 2, 1.6, 1.3, 1].filter(q => q < QTOP - 0.05)]; const QKEY = `${window.devicePixelRatio}x${screen.width}`;
-const KEPT = (() => { try { const s = JSON.parse(localStorage.getItem('aven-q') || 'null'); return s && s.k === QKEY && Date.now() - s.t < 3 * 864e5 ? s : null; } catch (e) { return null; } })();
-let qi = KEPT ? Math.max(0, QL.findIndex(q => q <= KEPT.q + 0.01)) : 0, soft = !!qi, good = 0, tries = 0, lowAt = 0;   // what this phone kept up with last time, so its first swipe is even too
-function softer(now, by) {   // fewer pixels; remembered with how many times in a row it was needed
-  const n = soft ? 0 : 1; soft = true; good = 0; lowAt = now; qi = Math.min(QL.length - 1, qi + by); resize(); try { const s = JSON.parse(localStorage.getItem('aven-q') || 'null'); localStorage.setItem('aven-q', JSON.stringify({ k: QKEY, q: QL[qi], n: (s && s.k === QKEY && s.n || 0) + n, t: Date.now() })); } catch (e) {}
-}
-function sharper(now) {   // back to full when nothing moves: a heavy moment passes. A phone that needed it three times in a row isn't asked again for three days (see KEPT)
-  if (!lowAt) lowAt = now; if (!HOME.quiet() || tries > 1 || KEPT && KEPT.n > 2 || now - lowAt < 45000 * 4 ** tries) return; tries++; qi = 0; soft = false; good = 0; lowAt = now; slow = late = seen = 0; resize();
-}
+// (never under two thirds of the screen's own: below that the number and the words look squared)
+const QL = [QTOP, QTOP - 0.02, QTOP - 0.04, ...[2.5, 2, 1.6, 1.3, 1].filter(q => q < QTOP - 0.05 && q > 0.64 * QTOP)];
+let qi = 0, tries = 0, lowAt = 0, rose = false;   // every opening starts in full sharpness: nothing is remembered, so one hot or busy moment never makes tomorrow's Home soft
+try { localStorage.removeItem('aven-q'); } catch (e) {}   // (what older versions remembered)
+function softer(now) { if (rose) tries = Math.min(3, tries + 1); rose = false; lowAt = now; qi++; resize(); }   // one small step
+function sharper(now) { if (!HOME.quiet() || now - lowAt < 30000 * 3 ** tries) return; rose = true; lowAt = now; qi--; resize(); }   // and back up by one after half a minute, while nothing moves; if that was too much, it waits longer the next time
 const SQ = [QTOP > 3.2 ? 2.25 : 2, 1.7, 1.45, 1.3, 1.2, 1.1, 1, 1];   // the place's own pixels per point at each step
 let wantW = 0, wantH = 0;
 function resize() { const r = canvas.getBoundingClientRect(); const q = Math.min(window.devicePixelRatio || 1, qi < 3 ? QTOP : QL[qi]); wantW = Math.max(1, Math.round(r.width * q)); wantH = Math.max(1, Math.round(r.height * q)); if (!window.__tFirst) sized(); }
@@ -1001,20 +998,19 @@ function loop(t) {
   const gap = now - last, first = !last, t0 = performance.now(); last = now; frame(now); if (window.__ready && !first) sayMove(state.fly ? 'flight' : flyPending ? 'waiting to fly' : HOME.opening() ? 'opening' : HOME.moving() ? 'moving' : 'rest', gap, performance.now() - t0);   // clouds and water always move: up to 60 frames a second
   prep(now); HOME.pace(gap);
   if (HOME.opening() || state.fly || flyPending || !HOME.moving() && (UP.q.length || NEXT.step < 4 && now - NEXT.at < 2500 && !HOME.still)) { easy = now; seen = late = slow = 0; }   // opening, loading and flying say nothing about what the phone keeps up with
-  if (gap < 250 && HOME.gap() < 20 && HOME.steady() && now - easy > 1500) {   // first an even 60 a second (see pace in home.js); only a phone that misses that too gets fewer pixels   // (the slow beat of a page nobody touches says nothing about the phone) a phone that cannot keep up gets fewer pixels, not a stutter (gaps over 250 ms are the tab being hidden)
+  if (gap < 250 && HOME.moving() && HOME.steady() && now - easy > 1500) {   // first an even 60 a second (see pace in home.js); only a phone that misses that too gets fewer pixels   // (the slow beat of a page nobody touches says nothing about the phone) a phone that cannot keep up gets fewer pixels, not a stutter (gaps over 250 ms are the tab being hidden)
     seen++; if (gap > 24) late++;
-    if (seen >= 40) {   // one swipe tells enough: a fifth of its pictures late, or a tenth twice in a row. One hitch alone does not count
-      slow = late > 7 ? 2 : late > 3 ? slow + 1 : 0;
-      if (slow > 1 && qi < QL.length - 1) { slow = 0; due = due || now; dueBy = Math.max(dueBy, late > 17 ? 2 : 1); }
-      else if (!slow && !qi && ++good === 12) { soft = false; try { localStorage.removeItem('aven-q'); } catch (e) {} }
+    if (seen >= 40) {   // about one swipe. Two with a fifth of their pictures late, or one with half of them: then it is really needed. A single hitch doesn't count, and a good swipe wipes the slate
+      slow = late > 20 ? 2 : late > 7 ? slow + 1 : late > 3 ? slow : 0;
+      if (slow > 1 && qi < QL.length - 1) { slow = 0; due = due || now; }
       seen = late = 0;
     }
   }
-  if (due && (HOME.calm() || now - due > 12000)) { softer(now, dueBy); due = dueBy = seen = late = slow = 0; }   // new pictures of another size cost a tenth of a second: never in the middle of a movement
+  if (due && (HOME.calm() || now - due > 12000)) { softer(now); due = seen = late = slow = 0; }   // new pictures of another size cost a tenth of a second: never in the middle of a movement
   if (qi) sharper(now);
   window.__q = QL[qi];
 }
-let seen = 0, late = 0, slow = 0, easy = 0, due = 0, dueBy = 0;
+let seen = 0, late = 0, slow = 0, easy = 0, due = 0;
 
 // a finished workout flies you to the next place
 let flyPending = false; const nextUp = { i: 0, res: null };

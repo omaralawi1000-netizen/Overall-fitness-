@@ -93,10 +93,13 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
 - **A movement ends on the picture that stays.** A spring without bounce aims a hair past its end and stops when it gets there,
   so the last pixel doesn't creep for half a second, and what it leaves stands on whole pixels of the phone (`HAIR`, `pixel`).
 
-- **A phone that can't keep up gets a slightly less sharp place, not a stutter.** The page counts late pictures while something
-  moves: a fifth of 40 late (one swipe) and it steps down once nothing slides, remembers it for the next opening, and tries
-  full again after 45 calm seconds, twice at most (`places.js`: `softer`, `sharper`). Before 23 Dec it took seven or eight
-  swipes, seen on the OnePlus.
+- **Every opening starts in full sharpness; a phone that can't keep up goes one small step softer, never at once and never for good.**
+  The page counts late pictures only while something moves. Two swipes with a fifth of 40 late, or one with half of them, and it
+  steps down by one once nothing slides; after half a minute of quiet it steps back up by one, and waits three times longer each
+  time that was too much. Nothing is remembered between openings: until 24 Dec one busy moment made the next opening soft
+  (`places.js`: `softer`, `sharper`). Never under two thirds of the screen's own pixels.
+- **The first swipe has nothing left to build.** Once, while nothing moves, the widgets are laid out unseen for three pictures
+  (`dry` in `wPaint`, home.js).
 - **What stands together has to agree** (Omar, 23 Dec: "see if it actually makes sense"): the night's time and "be asleep by",
   the sentence and the widget under it, a planned meal and its moment. `tests/home/moments.test.ts` and `cards.test.ts` hold
   the pairs that once didn't.
