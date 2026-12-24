@@ -186,6 +186,9 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
   - **A planned workout another one was done instead of** can be moved, traded or skipped, by hand and by the Coach; before, "It's already done", and the Coach took next week's.
   - **A pull-up's record says its extra weight.** Known and left: in the workout a heavier extra weight counts as a best, on the finish screen, Home and the Coach only more reps do.
   - For the polish: the Move sheet is full height and more than half empty.
+  - **GitHub's phone on `447a8443` (run 51642445818, 24 Dec):** first opening 10 of 10, watch 10 of 10, lock screen 26 of 26, the Thursday 31 of 33. One of the two was the test's own: the routine's page was
+    there, but the app writes "20 s" with a space that never breaks and the test looked for a plain one. The other: the quick swipe on Food's week row did nothing. That emulator passes on only a few points of a
+    swipe, so probably the test too, but not proven; the next run moves the finger point by point and notes which way turned the week. Try step 37's swipe by hand on the OnePlus.
   - **One rule for counting sets:** "9 sets" of a workout is every set ticked, warm-ups too, as on Train, in the workout and on the lock screen (`Workout.ticked`). Weeks, muscles and progress count working sets, and a screen that shows those says "working sets".
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)

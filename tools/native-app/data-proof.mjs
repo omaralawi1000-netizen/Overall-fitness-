@@ -423,7 +423,8 @@ function start() {
 // ---- thursday: one ordinary day, tapped through the real screens ---------------------------------------------------
 // docs/native-app.md, "One ordinary Thursday". Made-up data only. Everything he does is a tap or a typed word on the real
 // screen; the proof folder is only used to read the whole of the app's data afterwards and compare it.
-const esc = (t) => t.replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&apos;', "'").replace(/&#(\d+);/g, (_, c) => String.fromCodePoint(Number(c)));
+const esc = (t) => t.replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&apos;', "'").replace(/&#(\d+);/g, (_, c) => String.fromCodePoint(Number(c)))
+  .replaceAll('\u00a0', ' '); // the app keeps "20 s" on one line with a space that never breaks; here a space is a space
 /** Everything on the screen that has words, with where it is. Android lists it only once the screen has held still for a
  *  second, which a running clock can spoil, so it is asked again a few times. */
 function nodes() {
@@ -694,12 +695,28 @@ function thursday() {
     toTabs('Food');
     const back = '2026-11-26';
     for (let i = 0; i < 3; i++) { sh(`input swipe ${screenW >> 1} ${Math.round(screenH * 0.35)} ${screenW >> 1} ${Math.round(screenH * 0.75)} 200`); sleep(800); }
-    const swipe = (day, dx) => { const b = find(day, 10); if (b) sh(`input swipe ${(screenW >> 1) - dx / 2} ${b.y} ${(screenW >> 1) + dx / 2} ${b.y} 250`); sleep(1500); };
-    swipe(THURSDAY, 700);
-    const earlier = !!find(back, 5), gone = !pick(nodes(), THURSDAY);
+    // Point by point first: of a quick swipe GitHub's emulator passes on so little that the row sees a short pull and rightly
+    // comes back (24 Dec). A quick one is tried only when that did nothing, and `how` says which one turned the week.
+    const how = [];
+    const swipe = (from, to, dx) => {
+      const y = find(from, 10)?.y, at = (share) => Math.round((screenW >> 1) + dx * (share - 0.5));
+      if (!y) return false;
+      const point = (kind, share) => `input motionevent ${kind} ${at(share)} ${y}`;
+      const ways = {
+        'point by point': [point('DOWN', 0), ...[0.06, 0.2, 0.4, 0.6, 0.8, 1].map((s) => point('MOVE', s)), point('UP', 1)].join('; '),
+        'slow swipe': `input swipe ${at(0)} ${y} ${at(1)} ${y} 1200`,
+      };
+      for (const [way, cmd] of Object.entries(ways)) {
+        sh(cmd);
+        if (find(to, 6)) { how.push(way); return true; }
+      }
+      how.push('nothing');
+      return false;
+    };
+    const earlier = swipe(THURSDAY, back, 800), gone = !pick(nodes(), THURSDAY);
     picture('2-a-week-earlier');
-    swipe(back, -700);
-    return { ok: earlier && gone && !!find(THURSDAY, 5), detail: { earlier, gone, now: words().slice(0, 12) } };
+    const again = earlier && swipe(back, THURSDAY, -800);
+    return { ok: earlier && gone && again, detail: { how, earlier, gone, again, now: words().slice(0, 12) } };
   });
 
   // 3. the workout, one rest spent with the phone locked
