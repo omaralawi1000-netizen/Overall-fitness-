@@ -64,6 +64,8 @@ export interface Msg {
   at: number;
   a?: Card;
   transient?: true;
+  /** somebody else wrote it on this phone (privacy.ts, `asGuest`) */
+  guest?: true;
   waiting?: { offerId?: string; private?: true };
   /** where the photo they sent with it is kept on the phone */
   photo?: string;
@@ -269,9 +271,9 @@ export function coachChat(o: ChatOptions) {
     return m;
   };
 
-  /** the photo that came with this message, or with one of the last before it */
+  /** the photo that came with this message, or with one of the last before it: never one of the owner's for a guest, or the other way round, and a private one only with its own message */
   const inFront = async (): Promise<(Photo & { fresh: boolean }) | undefined> => {
-    const mine = msgs.filter((m) => m.role === 'me').slice(-PHOTO_MESSAGES), m = [...mine].reverse().find((x) => x.photo), photo = m && (await o.readPhoto?.(m.photo!));
+    const mine = msgs.filter((m) => m.role === 'me').slice(-PHOTO_MESSAGES), cur = mine.at(-1), m = [...mine].reverse().find((x) => x.photo && (x === cur || (!!x.guest === !!cur!.guest && (!!x.guest || !x.transient)))), photo = m && (await o.readPhoto?.(m.photo!));
     return photo && { ...photo, fresh: !msgs.slice(msgs.indexOf(m) + 1).some((x) => x.role === 'co') };
   };
 
@@ -384,7 +386,7 @@ export function coachChat(o: ChatOptions) {
       const acceptedOffer = talk.pending.length === 1 && accepts(text) ? talk.pending[0].id : undefined;
       const me: Msg = {
         id: newId('m'), role: 'me', text, at: now(), ...(photo ? { photo } : {}),
-        ...(isPrivate || isGuest ? { transient: true as const } : {}),
+        ...(isPrivate || isGuest ? { transient: true as const } : {}), ...(isGuest ? { guest: true as const } : {}),
         waiting: { ...(acceptedOffer ? { offerId: acceptedOffer } : {}), ...(isPrivate ? { private: true as const } : {}) },
       };
       msgs.push(me); keep();

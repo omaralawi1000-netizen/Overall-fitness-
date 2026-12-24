@@ -524,7 +524,9 @@ export const planStamp = (records: AnyRecord[], ops: Op[]): string => {
   const ids = [...new Set([...into, ...ops.flatMap((o) => (o.op === 'update' || o.op === 'delete' ? [o.id] : []))])].filter((id) => !made.has(id)).sort();
   // and the exercises it puts in: a stand-in the app would choose otherwise by now is not the one on the button
   const lifts = new Set([...JSON.stringify(ops).matchAll(/"exerciseId":"([^"]+)"/gu)].map((m) => m[1]));
-  return [...ids.map((id) => `${id}@${records.find((r) => r.id === id)?.rev ?? 0}`), ...[...lifts].sort()].join(' ');
+  // and food as it goes in the log: a meal corrected, or a saved one changed, since the button was made is not what it says
+  const foods = ops.flatMap((o) => (o.op === 'create' && o.record.kind === 'food' ? [JSON.stringify([o.record.name, o.record.portion, o.record.nutrients])] : [])).sort();
+  return [...ids.map((id) => `${id}@${records.find((r) => r.id === id)?.rev ?? 0}`), ...[...lifts].sort(), ...foods].join(' ');
 };
 
 const IN_WEEK = new Set(['week', 'day', 'also', 'off', 'move', 'swap_days', 'break', 'back', 'delete']);
