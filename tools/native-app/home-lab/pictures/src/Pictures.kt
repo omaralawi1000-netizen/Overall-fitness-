@@ -5,6 +5,7 @@ import dev.aven2.home.land.Land
 import dev.aven2.home.land.LandInput
 import dev.aven2.home.land.LandLook
 import dev.aven2.home.land.Pic
+import dev.aven2.home.land.Sheet
 import dev.aven2.home.land.Sky
 import dev.aven2.home.stage.DayPlan
 import dev.aven2.home.stage.Frame
@@ -36,6 +37,13 @@ private fun compare(land: Land, told: JSONObject) {
   }
 }
 
+private fun save(gl: Gl, fb: Int, w: Int, h: Int, to: File) {
+  gl.finish(); val b = ByteBuffer.allocateDirect(w * h * 4); gl.bindFramebuffer(Gl.FRAMEBUFFER, fb); gl.readPixels(0, 0, w, h, b)
+  val im = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB); fun c(o: Int) = b.get(o).toInt() and 255
+  for (y in 0 until h) for (x in 0 until w) { val o = ((h - 1 - y) * w + x) * 4; im.setRGB(x, y, (c(o) shl 16) or (c(o + 1) shl 8) or c(o + 2)) }
+  ImageIO.write(im, "png", to)
+}
+
 /** The sketch's made-up day at this hour, on this app's own stage: what it tells the land. */
 private fun stand(look: LandLook, type: DeskType, place: Int, hour: Float, w: Int, h: Int, d: Float, list: Float, input: LandInput, told: JSONObject?) {
   val now = if (hour < 10) 0 else if (hour < 14) 1 else if (hour < 17.5) 2 else if (hour < 21.5) 3 else 4; val base = 1798066800000.0   // Thursday 24 December, midnight in Denmark
@@ -54,6 +62,7 @@ fun main(a: Array<String>) {
   val type = DeskType(File(System.getProperty("fonts"))); val look = LandLook(File(dir, "land.vert").readText(), File(dir, "land.frag").readText(), File(dir, "places.json").readText())
   val land = Land(gl, look, { pic(File(www, it)) }, type, null, { it.run() }); land.size(w, h, w / d, d)
   val t = gl.genTexture(); val fb = gl.genFramebuffer(); gl.activeTexture(15); gl.bindTexture(Gl.TEX2D, t); gl.texStorage2D(Gl.TEX2D, 1, Gl.RGBA8, w, h); gl.bindFramebuffer(Gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(Gl.COLOR0, t)
+  val sheet = Sheet(w, h); val sheetFb = gl.genFramebuffer(); gl.bindTexture(Gl.TEX2D, gl.genTexture().also { x -> gl.bindTexture(Gl.TEX2D, x); gl.texStorage2D(Gl.TEX2D, 1, Gl.RGBA8, sheet.width, sheet.height); gl.bindFramebuffer(Gl.FRAMEBUFFER, sheetFb); gl.framebufferTexture2D(Gl.COLOR0, x) })
   val input = LandInput().apply { sceneMs = 1798113600000.0 }
   for (s in a.drop(5)) {
     val q = s.split(':'); val i = look.places.indexOfFirst { it.prefix == q[0] }
@@ -62,8 +71,10 @@ fun main(a: Array<String>) {
     told?.keys()?.forEach { n -> input.set(n, told.getJSONArray(n).let { a -> FloatArray(a.length()) { a.getDouble(it).toFloat() } }) }
     if (own) { stand(look, type, i, q.getOrNull(3)?.toFloat() ?: 12f, w, h, d, q.getOrNull(4)?.toFloat() ?: 0f, input, all); input.guard.fill(0f); input.guard[3] = 0.27f }
     val t0 = System.nanoTime(); var n = 0; do { land.frame(n * 16.0, input, fb) } while (land.shown != i && ++n < 50); check(land.shown == i) { "nothing drawn" }
-    gl.finish(); val e = gl.getError(); val b = ByteBuffer.allocateDirect(w * h * 4); gl.bindFramebuffer(Gl.FRAMEBUFFER, fb); gl.readPixels(0, 0, w, h, b)
-    val im = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB); for (y in 0 until h) for (x in 0 until w) { val o = ((h - 1 - y) * w + x) * 4; im.setRGB(x, y, (b.get(o).toInt() and 255 shl 16) or (b.get(o + 1).toInt() and 255 shl 8) or (b.get(o + 2).toInt() and 255)) }
-    ImageIO.write(im, "png", File(out, "${s.replace(':', '_')}.png")); println("$s ${(System.nanoTime() - t0) / 1000000} ms, error $e"); told?.let { compare(land, it) }
+    val name = s.replace(':', '_'); save(gl, fb, w, h, File(out, "$name.png")); println("$s ${(System.nanoTime() - t0) / 1000000} ms, error ${gl.getError()}"); told?.let { compare(land, it) }
+    if (System.getProperty("frost") != null) {   // for glass.py: the land without its glass, and what lies behind that glass
+      input.boxN[0] = 0f; input.boxN[1] = -1f; input.barA.fill(0f); input.pillM[1] = 0f; land.frame(n * 16.0, input, fb); save(gl, fb, w, h, File(out, "$name.land.png"))
+      land.frost(sheet, sheetFb, 26 * (1 - 0.3f * input.light[0]), 5f); save(gl, sheetFb, sheet.width, sheet.height, File(out, "$name.sheet.png"))
+    }
   }
 }

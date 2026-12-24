@@ -13,6 +13,15 @@ const { vs, fs: frag } = run(`${read('glsl.js')}; GLSL`);
 // the comments stay in the sketch; the phone gets the code alone
 const bare = (s) => s.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim()).filter(Boolean).join('\n') + '\n';
 
+// The glass itself is drawn by the app's own views (assets/glass), so they stay with the words on them. What lies behind it is the land's:
+// the finishing pass once more, small and soft all over, up to where the glass would take on its own colour. (uAt: where in the picture it is put)
+const swap = (s, a, b) => { if (s.split(a).length !== 2) throw new Error(`the sketch has changed: "${a}" is there ${s.split(a).length - 1} times`); return s.replace(a, () => b); };
+let land = swap(frag, '\nvoid main() {\n  vec2 fc = gl_FragCoord.xy;\n', '\n#ifdef FROST\nuniform vec2 uAt;\n#endif\nvoid main() {\n  vec2 fc = gl_FragCoord.xy;\n#ifdef FROST\n  fc -= uAt;\n#endif\n');
+land = swap(land, ', bar = false;\n  if (nearG) {\n', ', bar = false;\n#ifdef FROST\n  nearG = false; gD = -1e4; gP = gAl = gCv = 1.0;\n#endif\n  if (nearG) {\n');
+// no number in it (glass never shows it), and hardly any grain: that comes on at the screen's own pixels, with the glass
+land = swap(land, '\n  float nA = numL(sN, 0.0);\n', '\n#ifdef FROST\n  float nA = 0.0;\n#else\n  float nA = numL(sN, 0.0);\n#endif\n');
+land = swap(land, ' * (3.0 / 255.0);', ' * GRIT;'); land = swap(land, '\nvoid main() {\n', '\n#ifdef FROST\n#define GRIT (0.5 / 255.0)\n#else\n#define GRIT (3.0 / 255.0)\n#endif\nvoid main() {\n');
+
 const places = read('places.js'), home = read('home.js'), shared = read('shared.js');
 const T = run(`${between(places, 'const DEF = {', '// the 30 brightest stars')}
   ${between(places, 'const BRIGHT = ', '// the night\'s view')}
@@ -37,7 +46,7 @@ for (const p of T.PLACES) {
 }
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'land.vert'), bare(vs));
-fs.writeFileSync(path.join(out, 'land.frag'), bare(frag));
+fs.writeFileSync(path.join(out, 'land.frag'), bare(land));
 fs.writeFileSync(path.join(out, 'places.json'), JSON.stringify({ places: T.PLACES, stars: T.BRIGHT, weather: T.WX, moments: T.MOM, wood: H.WOOD, inkLight: H.INKL, inkDark: H.INKD, sunSteps: EL, clouds: H.PAL }));
 const D = run(`${read('digits.js').replace('return { put,', 'return { CUT, STEPS, SHORT, LINE, LONG, put,')}; ({ cut: DIGITS.CUT, steps: DIGITS.STEPS, short: DIGITS.SHORT, line: DIGITS.LINE, long: DIGITS.LONG, words: DIGITS.WORDS })`);
 fs.writeFileSync(path.join(out, 'digits.json'), JSON.stringify(D));

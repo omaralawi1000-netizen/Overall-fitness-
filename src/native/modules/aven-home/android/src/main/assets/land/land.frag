@@ -1999,8 +1999,19 @@ if (mxx > 0.97 && Lx < 0.97) x = vec3(Lx) + (x - vec3(Lx)) * (0.97 - Lx) / (mxx 
 float ice = m.b * uIce * (1.0 - skyM) * smoothstep(0.35, 0.75, lum(x));
 return mix(x, x * vec3(0.84, 1.0, 1.07), ice * 0.55 * (1.0 - smoothstep(0.85, 0.98, lum(x))));
 }
+#ifdef FROST
+uniform vec2 uAt;
+#endif
+#ifdef FROST
+#define GRIT (0.5 / 255.0)
+#else
+#define GRIT (3.0 / 255.0)
+#endif
 void main() {
 vec2 fc = gl_FragCoord.xy;
+#ifdef FROST
+fc -= uAt;
+#endif
 float T = uTime;
 float breathe = 1.0 + 0.025 * (0.5 + 0.5 * sin(T * 0.035));
 gZoom = breathe * uCam.x; gPush = uCam.y;
@@ -2026,6 +2037,9 @@ if (uSkyful < 0.5) mN.r *= 1.0 - uFlP.z;
 float dA = uFog > 0.002 || uMote.x > 0.5 || uPulseT > 0.0 ? textureLod(uAD, iA, 0.5).r : 0.5;
 vec2 sG = vec2(fc.x, uRes.y - fc.y); float gAl = 0.0, gCv = 0.0;
 bool nearG = sG.y > uHn.z - 34.0 * uGx.y || sG.y < uHn.w + 34.0 * uGx.y, bar = false;
+#ifdef FROST
+nearG = false; gD = -1e4; gP = gAl = gCv = 1.0;
+#endif
 if (nearG) {
 float dB = sG.y > uGl[0].y - uGl[0].w - 34.0 * uGx.y ? barD(sG) : 1e4, dW = boxes(sG); int k = gI; bar = dB < max(dW, 0.5); gD = bar ? dB : dW; gP = bar ? 0.0 : 1.0;
 gAl = bar ? max(uGa.x, uGa.y) : k < 0 ? 0.0 : uHm[k].y * mix(1.0, under(sG.y), max(uHt[k].w, 0.0)); gAl = smoothstep(0.0, 1.0, gAl); gCv = clamp(0.5 - gD, 0.0, 1.0) * gAl;
@@ -2051,7 +2065,11 @@ if (uAirN > 0.002) {
 float u = uHk.z / 262.0, t = clamp(1.0 - length(max(abs(sN - vec2(uHk.x + 0.504 * uHk.z, uHk.y + 0.51 * uHk.w)) - vec2(110.0 * u, 0.47 * uHk.w), 0.0)) / (120.0 * u), 0.0, 1.0);
 col *= 1.0 - uAirN * t * t * (3.0 - 2.0 * t) * vec3(1.18, 1.0, 0.72);
 }
+#ifdef FROST
+float nA = 0.0;
+#else
 float nA = numL(sN, 0.0);
+#endif
 { float n = nA * (1.0 - smoothstep(0.0, 0.10, uFrostA)); if (n > 0.002) col = numOn(col, sN, iA, mN, n, sc.a, suS); nA *= mix(1.0, gapAt(iA), uForest); gNum = nA * (1.0 - smoothstep(0.0, 0.10, uFrostA)) * max(numFa(1.0, sN, iA, mN), smoothstep(0.3, 0.7, mN.r)); }
 if (uNear.x > 0.0) {
 float t = iA.y - 0.5; vec4 k = vec4(1.0, t, t * t, t * t * t), e = vec4(dot(uTk2[0], k), dot(uTrk[0], k), dot(uTrk[1], k), dot(uTk2[1], k)); float a = 0.0008, v = sN.y / uRes.y;
@@ -2148,7 +2166,7 @@ col = mix(col, g, gIn) * (1.0 - s2 * gIn * uHe.w * mix(0.60, 0.36, day));
 }
 }
 if (uDim > 0.001) { float k = 1.0; if (uHn.y > -0.5) { int o = int(uHn.y); k = clamp(0.5 + sdR(sG, uHb[o], uHm[o].x), 0.0, 1.0); } col *= 1.0 - uDim * k; }
-col += (h12(fc + fract(T) * 97.0) - 0.5) * (3.0 / 255.0);
+col += (h12(fc + fract(T) * 97.0) - 0.5) * GRIT;
 o = vec4(col, 1.0);
 #endif
 }

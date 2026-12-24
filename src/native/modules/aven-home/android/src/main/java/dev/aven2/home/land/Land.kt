@@ -5,7 +5,6 @@ import java.util.TimeZone
 import java.util.concurrent.Executor
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
@@ -57,8 +56,6 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   var drew = false; private set
   /** The place in the last picture: the one before, for as long as the new one's pictures are on their way. */
   var shown = -1; private set
-  /** Milliseconds each step of the beginning took, for measuring. */
-  val times = LinkedHashMap<String, Double>()
 
   init {
     Sky.stars(look.stars)
@@ -221,8 +218,17 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     last = s
   }
   private var last: Scene? = null
-  /** The place as it was just drawn, without number or glass: its picture, how large it is. For glass that is drawn elsewhere. */
-  fun <T> behind(f: (tex: Int, w: Int, h: Int) -> T): T? = last?.let { f(it.b[it.i].t, it.w, it.h) }
+
+  /** What lies behind the screen's own glass, as it was just drawn: the same picture once more, small and soft, for the views to lay under
+   *  their glass. radius: how soft, in points, the middle of the glass and its rim look. */
+  fun frost(sheet: Sheet, target: Int, soft: Float, rim: Float) {
+    val s = last ?: return; gl.bindFramebuffer(Gl.FRAMEBUFFER, target); gl.discard(1, target == 0)
+    fun part(x: Int, pw: Int, ph: Int, r: Float) { val k = s.w.toFloat() / pw; gl.viewport(x, 0, pw, ph); u.f("uAt", x.toFloat(), 0f); u.f("uRes", pw.toFloat(), ph.toFloat()); u.f("uSk", k); u.f("uSkL", log2(k)); u.f("uGx", 0f, pw / wide, 0f, 0f); u.f("uHz2", r, 0f, 0f, r); behind.use(u, pw / w.toFloat()); gl.drawTriangles(3) }
+    part(0, sheet.softW, sheet.softH, soft); part(sheet.rimX, sheet.rimW, sheet.rimH, rim)
+  }
+  private val behind by lazy { Program(gl, "frost", look.vs, look.source(listOf("POST", "FROST")), store) }
+  /** Ready to draw what lies behind the glass? (its program is made after the land's own, so the first picture never waits for it) */
+  fun frostReady() = drew && behind.ready(parallel)
   val elevation get() = sun.el
 
   private companion object {
@@ -231,4 +237,10 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     // the film grade by the sun's height: day, dusk, blue hour, none at night
     val GRADE = arrayOf(floatArrayOf(-12f, 0f, 0f, 0f), floatArrayOf(-6f, 0.50f, 0.60f, 0.21f), floatArrayOf(3f, 0.88f, 0.80f, 0.42f), floatArrayOf(12f, 1.12f, 0.80f, 0.42f))
   }
+}
+
+/** How the pictures behind the glass share one sheet: the soft one at an eighth of the screen's pixels, beside it the rim's at a quarter. */
+class Sheet(w: Int, h: Int) {
+  val softW = (w + 7) / 8; val softH = (h + 7) / 8; val rimX = softW + 2; val rimW = (w + 3) / 4; val rimH = (h + 3) / 4
+  val width = rimX + rimW; val height = rimH
 }

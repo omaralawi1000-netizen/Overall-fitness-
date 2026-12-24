@@ -1,0 +1,121 @@
+// The one glass, for the views that carry words: what the sketch's finishing pass (glsl.js, "the glass's own colour, rim and
+// shadow") does, on the screen's own thread, so the glass and the words on it always move in the same picture.
+// Every program below is the first part and one of the others. All lengths are the screen's pixels, from its top left.
+uniform shader behind;        // the land behind the glass, small and soft (Land.frost)
+uniform float4 uSoft, uRim;   // where in it: one screen pixel, sideways and down; where the part begins; how wide it is
+uniform float4 uDeep;         // where the soft part begins from the top and how high it is, then the rim's
+uniform float uPx;            // pixels a point
+uniform float uDay;           // 0 dark glass, 1 light glass
+uniform float2 uLamp;         // where the light on the rims comes from
+uniform float4 uCross;        // while it turns: where the line of light is, how wide, which way it goes (0: it stands)
+uniform float4 uGlass;        // how much the dark glass lets through; the darkest behind the light one; how much of the place's light and dark it keeps; how it eases off near white
+uniform float3 uAir;          // the light that lies in the glass: a little of the sky above
+uniform float4 uFinger;       // where the finger is, how much light, how far it reaches
+uniform float uEdge;          // the bar's top edge, under which a widget is gone
+uniform float uGrit;          // a grain so fine that no soft colour shows steps
+
+float lum(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+float h12(float2 p) { float3 q = fract(float3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float sdR(float2 p, float4 g, float r) { float2 q = abs(p - g.xy) - g.zw + r; return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r; }
+float sminG(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+float2 outR(float2 p, float4 g, float r) { float2 v = p - g.xy; float2 q = abs(v) - g.zw + r; float2 e = float2(v.x < 0.0 ? -1.0 : 1.0, v.y < 0.0 ? -1.0 : 1.0); return min(q.x, q.y) > 0.0 ? normalize(q) * e : q.x > q.y ? float2(e.x, 0.0) : float2(0.0, e.y); }
+float3 soft(float2 p) { return behind.eval(float2(uSoft.z + clamp(p.x * uSoft.x, 0.5, uSoft.w - 0.5), uDeep.x + clamp(p.y * uSoft.y, 0.5, uDeep.y - 0.5))).rgb; }
+float3 crisp(float2 p) { return behind.eval(float2(uRim.z + clamp(p.x * uRim.x, 0.5, uRim.w - 0.5), uDeep.z + clamp(p.y * uRim.y, 0.5, uDeep.w - 0.5))).rgb; }
+float under(float y) { return 1.0 - smoothstep(uEdge, uEdge + 26.0 * uPx, y); }
+float dayAt(float x) { return uCross.z == 0.0 ? uDay : smoothstep(-uCross.y, uCross.y, (x - uCross.x) * uCross.z); }
+
+// d: how far inside (below 0); n: which way is out; tint: a widget's own soft colour and how strong;
+// round: 1 a small round button at the top; press: how far it is pressed; rimK: how much light its rim carries
+float3 glass(float2 s, float d, float2 n, float4 tint, float press, float round, float rimK) {
+  float day = dayAt(s.x), t = clamp(1.0 + d / (15.0 * uPx), 0.0, 1.0);
+  float2 q = s + n * t * t * t * 30.0 * uPx;                       // the rounded rim bends what is around it into view
+  float3 col = t > 0.0 ? mix(soft(q), crisp(q), t * t) : soft(q);
+  float L = lum(col);
+  float3 gd = clamp(mix(float3(L), col, 1.3), 0.0, 1.0) * uGlass.x + uAir;   // blur turns colours gray: this gives them back
+  float l = lum(gd); gd *= min(1.0, (0.25 + (l - 0.25) * 0.35) / max(l, 0.001));   // a bright spot behind it may glow but not blind the words
+  float l2 = 0.75 + (L - uGlass.y) * uGlass.z;                     // light glass: the whole place is lifted, its darkest to 0.75, its brightest to 0.98
+  l2 = l2 < 0.75 ? 0.75 - (0.75 - l2) * 0.35 : l2 > 0.98 ? 0.98 + (l2 - 0.98) * 0.3 : l2; l2 = l2 > 0.86 ? 0.86 + (l2 - 0.86) * uGlass.w : l2;
+  if (round > 0.5) l2 = min(l2, 0.70 + 0.23 * L);                  // it stands where the picture is brightest: never a white disc
+  float tk = tint.w; float3 tc = tint.rgb;
+  float3 dc = ((col - L) * 0.62 + (uAir / max(lum(uAir), 1e-4) - 1.0) * 0.36 * max(l2 - L, 0.0)) * (1.0 - tk) + (tc - lum(tc)) * tk * 0.56;
+  l2 = mix(l2, 0.80 + (l2 - 0.75) * 0.32, smoothstep(0.0, 0.5, tk)); float mc = max(max(dc.r, dc.g), max(dc.b, 1e-4));
+  float3 gl = clamp(l2 + dc * min(1.0, max(1.0 - l2, 0.0) / mc), 0.0, 1.0);
+  gd = mix(gd, float3(lum(gd)) * float3(0.80, 0.88, 1.45), 0.5 * tk) + tc * tk * 0.26;
+  float2 ts = (s - uFinger.xy) / uFinger.w;
+  float3 g = mix(gd, gl, day) + press * 0.05 + uFinger.z * 0.20 * exp(-dot(ts, ts));   // it lights up under the finger
+  float f = dot(n, normalize(uLamp)), rim = smoothstep(1.5 * uPx, 0.0, abs(d + 0.75 * uPx)), near = exp(d / (5.0 * uPx));
+  float hi = pow(max(f, 0.0), 2.0) + 0.45 * pow(max(-f, 0.0), 3.0);
+  g += (rim * (0.10 + 0.62 * hi) + near * 0.10 * hi) * rimK * mix(0.52, 0.85, day);
+  return g;
+}
+half4 lay(float2 s, float3 g, float a) { g += (h12(s) - 0.5) * uGrit; return half4(half3(clamp(g, 0.0, 1.0) * a), half(a)); }
+
+//# one: a widget, a button, a page
+uniform float4 uBox;          // its middle, half its size
+uniform float4 uIs;           // its corner; how much of it there is; how far it is pressed; how far it is on its way to a whole page
+uniform float4 uTint;         // its own colour, how strong
+uniform float uKind;          // 0 a widget in the list, 1 a small round button at the top, 2 one that lies over the others
+half4 main(float2 s) {
+  float d = sdR(s, uBox, uIs.x), a = clamp(0.5 - d, 0.0, 1.0) * smoothstep(0.0, 1.0, uIs.y * (uKind < 0.5 ? under(s.y) : 1.0)); if (a <= 0.0) return half4(0.0);
+  float2 q = (s - uBox.xy) / uBox.zw * 0.5 + 0.5; float tk = uTint.w * (1.0 - (mix(0.62, 0.80, uDay) - mix(0.42, 0.58, uDay) * uIs.w) * smoothstep(0.0, 1.0, 0.45 * q.x + 0.62 * q.y));   // strongest at its top left
+  float2 n = d > -30.0 * uPx ? outR(s, uBox, uIs.x) : float2(0.0);
+  return lay(s, glass(s, d, n, float4(uTint.rgb, tk), uIs.z, uKind > 0.5 && uKind < 1.5 ? 1.0 : 0.0, 0.34 * (1.0 - smoothstep(0.80, 1.0, uIs.w))), a);
+}
+
+//# many: the widgets while they come out of the pill: one drop as long as it holds together, then each a drop of its own
+uniform float4 uB[12]; uniform float4 uM[12]; uniform float4 uT[12]; uniform float uN;   // as uBox, uIs, uTint
+uniform float4 uPill, uPillM; // the pill: its middle and half its size; its corner, is there one, how far it has parted
+float2 drop(float2 s) {       // how far inside, and whose colour it has
+  float b = 1e4, b0 = 1e4, at = 0.0, h = 1.0 - uPillM.z, k = max(26.0 * h * uPx, 0.01);
+  for (int i = 0; i < 12; i++) if (float(i) < uN && uM[i].y >= 0.002) { float e = sdR(s, uB[i], uM[i].x) + (1.0 - uM[i].y) * 7.0 * uPx; if (e < b0) { b0 = e; at = float(i); } b = sminG(b, e, k); }
+  return float2(uPillM.y > 0.5 ? max(sdR(s, uPill, uPillM.x), b - 120.0 * h * h * h * uPx) : b0, at);
+}
+half4 main(float2 s) {
+  float2 r = drop(s); float d = r.x; if (d > 0.5) return half4(0.0);
+  float4 box = float4(0.0), m = float4(0.0), tint = float4(0.0);
+  for (int i = 0; i < 12; i++) if (float(i) == r.y) { box = uB[i]; m = uM[i]; tint = uT[i]; }
+  float a = clamp(0.5 - d, 0.0, 1.0) * smoothstep(0.0, 1.0, m.y * under(s.y));
+  float2 n = float2(0.0); if (d > -30.0 * uPx) { n = float2(drop(s + float2(1.0, 0.0)).x - drop(s - float2(1.0, 0.0)).x, drop(s + float2(0.0, 1.0)).x - drop(s - float2(0.0, 1.0)).x); n /= max(length(n), 1e-3); }
+  float2 q = (s - box.xy) / box.zw * 0.5 + 0.5; float tk = tint.w * (1.0 - mix(0.62, 0.80, uDay) * smoothstep(0.0, 1.0, 0.45 * q.x + 0.62 * q.y));
+  return lay(s, glass(s, d, n, float4(tint.rgb, tk), m.z, 0.0, 0.34), a);
+}
+
+//# bar: the bar and the Coach are one liquid
+uniform float4 uBar, uCoach, uLens;   // the middle and half the size of the bar, of the Coach, of the lens on the chosen tab
+uniform float4 uBarR;         // their corners; how much of the lens there is
+uniform float4 uBarA;         // how much there is of each; how far each is pressed
+uniform float4 uB[12]; uniform float4 uM[12]; uniform float4 uT[12]; uniform float uN;
+float bar(float2 s) { return sminG(sdR(s, uBar, uBarR.x) + (1.0 - uBarA.x) * 9.0 * uPx, sdR(s, uCoach, uBarR.y) + (1.0 - uBarA.y) * 9.0 * uPx, 13.0 * uPx); }
+half4 main(float2 s) {
+  float d = bar(s); if (d > 0.5) return half4(0.0);
+  float a = clamp(0.5 - d, 0.0, 1.0) * smoothstep(0.0, 1.0, max(uBarA.x, uBarA.y));
+  float2 n = float2(0.0); if (d > -30.0 * uPx) { n = float2(bar(s + float2(1.0, 0.0)) - bar(s - float2(1.0, 0.0)), bar(s + float2(0.0, 1.0)) - bar(s - float2(0.0, 1.0))); n /= max(length(n), 1e-3); }
+  float4 c = float4(0.0);     // the widgets on their way under the bar: their colour comes through its glass, soft, and is gone further down
+  for (int i = 0; i < 12; i++) if (float(i) < uN) { float k = smoothstep(15.0 * uPx, -15.0 * uPx, sdR(s, uB[i], uM[i].x)) * uM[i].y * uT[i].w; c += float4(uT[i].rgb * k, k); }
+  c *= 1.0 - 0.8 * smoothstep(uEdge + 6.0 * uPx, uEdge + 62.0 * uPx, s.y);
+  float day = dayAt(s.x); float4 tint = c.w > 0.002 ? float4(c.rgb / c.w, min(c.w, 1.0) * mix(0.80, 0.62, day)) : float4(0.0);
+  float3 g = glass(s, d, n, tint, sdR(s, uCoach, uBarR.y) < sdR(s, uBar, uBarR.x) ? uBarA.w : uBarA.z, 0.0, 0.0);
+  float dL = sdR(s, uLens, uBarR.z);
+  if (dL < 2.0 * uPx) {
+    g = mix(g, mix(g + 0.10, mix(g, float3(1.0), 0.42), day), clamp(0.5 - dL, 0.0, 1.0) * uBarR.w);
+    g += smoothstep(1.4 * uPx, 0.0, abs(dL + 0.7 * uPx)) * uBarR.w * mix(0.05, 0.0, day) * (0.4 + 0.6 * smoothstep(uLens.y + uLens.w, uLens.y - uLens.w, s.y));
+  }
+  float f = dot(n, normalize(uLamp)), rim = smoothstep(1.5 * uPx, 0.0, abs(d + 0.75 * uPx)), near = exp(d / (5.0 * uPx)), hi = pow(max(f, 0.0), 2.0) + 0.45 * pow(max(-f, 0.0), 3.0);
+  g += (rim * (0.10 + 0.62 * hi) + near * 0.10 * hi) * 0.12 * mix(0.52, 0.85, day);
+  return lay(s, g, a);
+}
+
+//# shade: the shadow they all throw, 7 down and 22 wide; none on the glass itself
+uniform float4 uB[12]; uniform float4 uM[12]; uniform float uN;   // here the last of uM says: 1 a widget in the list, 0 a button
+uniform float4 uPill, uPillM; uniform float4 uBar, uCoach, uBarR, uBarA; uniform float uDark;
+float2 bed(float2 s) {
+  float b = 1e4, b0 = 1e4, c = 1e4, on = 0.0, h = 1.0 - uPillM.z, k = max(26.0 * h * uPx, 0.01);
+  for (int i = 0; i < 12; i++) if (float(i) < uN && uM[i].y >= 0.002) { float e = sdR(s, uB[i], uM[i].x) + (1.0 - uM[i].y) * 7.0 * uPx; if (e < b0) { b0 = e; on = uM[i].y * mix(1.0, under(s.y), uM[i].w); } if (uM[i].w > 0.5) b = sminG(b, e, k); else c = min(c, e); }
+  return float2(uPillM.y > 0.5 ? min(c, max(sdR(s, uPill, uPillM.x), b - 120.0 * h * h * h * uPx)) : b0, on);
+}
+float bar(float2 s) { return sminG(sdR(s, uBar, uBarR.x) + (1.0 - uBarA.x) * 9.0 * uPx, sdR(s, uCoach, uBarR.y) + (1.0 - uBarA.y) * 9.0 * uPx, 13.0 * uPx); }
+half4 main(float2 s) {
+  float2 q = s - float2(0.0, 7.0 * uPx), r = bed(q); float w = 22.0 * uPx, a = max(smoothstep(w, -w, r.x) * r.y, smoothstep(w, -w, bar(q)) * uBarA.x);
+  if (a <= 0.0) return half4(0.0);
+  return half4(half3(0.0), half(a * uDark));
+}
