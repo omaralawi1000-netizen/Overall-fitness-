@@ -2,8 +2,9 @@
 // (docs/progress-numbers.md); a number nobody knows is a word here, never a zero.
 import { useMemo, useState } from 'react';
 import type { MemoryCard } from '../../../engine/model';
+import { setWeightStep } from '../../../engine/settings';
 import { addDays } from '../../../engine/time';
-import { exerciseName } from '../../../engine/training';
+import { exerciseName, type ExerciseInfo } from '../../../engine/training';
 import { displayToKg, displayToM, fmtNum, kgToDisplay, mToDisplay, parseNum, type DistanceUnit } from '../../../engine/units';
 import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, removeGoal, type GoalInput, type GoalView } from '../../../progress/goals';
 import { liftRecords, liftSessions, liftStatus, nextTarget, strength, type LiftTrend, type RecordKind } from '../../../progress/lifts';
@@ -47,6 +48,12 @@ export function StrengthPage() {
     </Screen>
   );
 }
+/** The smallest plate or pin they have for this lift. */
+const openStep = (x: ExerciseInfo, unit: 'kg' | 'lb') => openForm({
+  title: L('Weight jump', 'Vægtspring'), note: L('How much this lift goes up by. Empty: Aven picks it.', 'Så meget går løftet op ad gangen. Tom: Aven vælger.'),
+  fields: [{ key: 'v', label: unit, kind: 'number', value: x.stepKg ? fmtNum(kgToDisplay(x.stepKg, unit), lang, 2) : '' }],
+  save: (v) => { const n = v.v.trim() ? parseNum(v.v) ?? NaN : null; return save((c) => setWeightStep(c.records, { exerciseId: x.id, kg: n === null ? null : displayToKg(n, unit) })); },
+});
 function LiftPage({ id }: { id: string }) {
   const { d, t } = useTraining(), x = t.info(id), status = liftStatus(t, id), next = nextTarget(t, id), far = distanceUnit(d.records);
   const value = (k: RecordKind, v: number) => (k === 'reps' ? `${v} reps` : k === 'time' ? lengthText(v / 60) : k === 'distance' ? farText(v, far) : loadText(v, d.unit));
@@ -54,7 +61,8 @@ function LiftPage({ id }: { id: string }) {
     <Screen title={exerciseName(x, d.lang)} back>
       <Note>{TREND[status.trend] || L('Not done yet', 'Ikke lavet endnu')}</Note>
       <Section title={L('Next time', 'Næste gang')}>
-        <Rows items={[{ key: 'n', label: targetLine(next, d.lang), value: next.sets[0] ? setText(x, next.sets[0], d.unit, far) : undefined }]} />
+        <Rows items={[{ key: 'n', label: targetLine(next, d.lang), value: next.sets[0] ? setText(x, next.sets[0], d.unit, far) : undefined },
+          ...(x.logType === 'duration' || x.logType === 'distance' ? [] : [{ key: 'step', label: L('Weight jump', 'Vægtspring'), value: x.stepKg ? loadText(x.stepKg, d.unit) : L('Aven picks it', 'Aven vælger'), onPress: () => openStep(x, d.unit) }])]} />
       </Section>
       <Section title={L('Your best', 'Dit bedste')}>
         <Rows empty={L('None yet.', 'Intet endnu.')} items={liftRecords(t, id).map((r) => ({ key: r.kind, label: RECORD[r.kind], sub: dateText(r.day), value: value(r.kind, r.value), onPress: () => push(() => <WorkoutPage id={r.workoutId} />) }))} />

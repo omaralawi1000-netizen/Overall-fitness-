@@ -65,6 +65,7 @@ export const paceLine = (g: GoalView, lang: Lang) => (g.why ? (lang === 'da' ? D
 const TARGET: Record<Suggestion['kind'], [string, string]> = {
   first: ['First time: find a weight that fits', 'Første gang: find en vægt, der passer'],
   'add-weight': ['You reached the top of the range, so the weight goes up', 'Du nåede toppen, så vægten går op'],
+  'less-help': ['You reached the top of the range, so the help goes down', 'Du nåede toppen, så hjælpen går ned'],
   'add-reps': ['Same as last time, one more rep', 'Som sidst, én gentagelse mere'],
   usual: ['Last time was a little below your usual. One more rep than your usual', 'Sidst var lidt under dit normale. Én gentagelse mere end normalt'],
   hold: ['Same weight until the reps are back up', 'Samme vægt, til gentagelserne er oppe igen'],

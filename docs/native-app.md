@@ -808,6 +808,9 @@ Opening and looks (all changed after the round of 23 Dec):
 27. The Coach changes the plan (needs a key; made-up data). a) "Swap cable flies for pec deck": it says what it did, the routine has the pec deck, Undo brings the flies back. b) Start a workout and say
    "the rack is taken": another exercise in this workout only, on the lock screen too, and the routine stays as it was. c) "Make me a 4 week plan": it is written out first, nothing is saved before the button;
    after the tap the week on Home and in Train is the new one, and one Undo brings all of the old week back.
+28. What the whole-app reading fixed (24 Dec; made-up data, no key). a) Open Train, set the phone's date to tomorrow, come back: Train and Your week show tomorrow's day at once. b) Skyr and blueberries as breakfast
+   on five days: Home offers "Skyr and blueberries", Log puts both in, Undo takes both out. c) Pull-ups with 10 kg for 12: the next workout asks for 12.5 kg. d) Under You, Strength, a lift: Weight jump can be set and
+   emptied. e) Make an exercise, then Edit beside it in the list: the name changes; Delete takes it out of its routine, and Undo brings both back.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

@@ -5,17 +5,26 @@
 import type { AnyRecord, FoodLog } from '../engine/model';
 import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
-import { amountLabel } from '../food/day';
 import { loggedName } from '../food/library';
 import type { Training } from '../progress/read';
 
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
-/** A usual meal: the same food in the same meal, within an hour of its usual time, on 4 of the last 14 days. */
-const USUAL = { days: 14, times: 4, near: 60 } as const;
+/** A usual meal: the same food in the same meal, within an hour of its usual time, on 4 of the last 14 days. What they eat
+ *  with it on two of three of those days is part of it (skyr and blueberries). */
+const USUAL = { days: 14, times: 4, near: 60, with: 2 / 3 } as const;
 
-/** One tap logs it again. `at` is minutes after midnight. */
-export interface UsualMeal { slot: Slot; at: number; ref: string; name: { en: string; da: string }; portion: { en: string; da: string }; protein: number; kcal?: number }
+/** One tap logs it again. `at` is minutes after midnight; `refs` are the logs it copies, the one with the most protein first. */
+export interface UsualMeal { slot: Slot; at: number; refs: string[]; name: { en: string; da: string }; protein: number; kcal?: number }
+
+/** What a meal is called on a button: "Skyr, natural" alone, "Skyr and blueberries", "Skyr and 2 more". */
+export function mealName(foods: FoodLog[], lang: 'en' | 'da'): string {
+  const [first, second] = foods.map((f) => loggedName(f, lang)), short = (s: string) => s.split(',')[0], and = lang === 'da' ? 'og' : 'and';
+  if (foods.length < 2) return first;
+  if (foods.length > 2) return `${short(first)} ${and} ${foods.length - 1} ${lang === 'da' ? 'andre' : 'more'}`;
+  // a food from the table starts with a capital letter; one with a name of its own keeps it
+  return `${short(first)} ${and} ${foods[1].dataSource === 'reference' ? short(second)[0].toLowerCase() + short(second).slice(1) : short(second)}`;
+}
 
 /** A food in a meal of their own naming counts as a snack. */
 export const slotOf = (f: FoodLog): Slot => (SLOTS.includes(f.meal as Slot) ? (f.meal as Slot) : 'snack');
@@ -48,18 +57,23 @@ export function usualMeals(foods: { food: FoodLog; day: string }[], today: strin
     const when = habit(here.map((f) => ({ min: minuteOf(f.food.at, tz), day: f.day })));
     if (when.days >= USUAL.times) times[slot] = when.at;
     for (const f of here) { const k = f.food.foodRef ?? `name:${f.food.name.toLowerCase()}`; (by.get(k) ?? by.set(k, []).get(k)!).push(f); }
-    let best: { at: number; days: number; last: FoodLog } | undefined;
+    const minute = (f: (typeof here)[number]) => minuteOf(f.food.at, tz), newest = (xs: typeof here) => xs.map((f) => f.food).reduce((a, b) => (b.at > a.at ? b : a));
+    let best: { at: number; days: number; last: FoodLog; logs: typeof here; near: typeof here } | undefined;
     for (const logs of by.values()) {
-      const h = habit(logs.map((f) => ({ min: minuteOf(f.food.at, tz), day: f.day })));
-      const last = logs.filter((_, i) => h.near.has(i)).map((f) => f.food).reduce((a, b) => (b.at > a.at ? b : a));
+      const h = habit(logs.map((f) => ({ min: minute(f), day: f.day }))), near = logs.filter((_, i) => h.near.has(i)), last = newest(near);
       // the button says what it logs, so a food without a protein value is never offered in one tap
       if (h.days < USUAL.times || last.nutrients.protein === undefined) continue;
-      if (!best || h.days > best.days || (h.days === best.days && last.at > best.last.at)) best = { at: h.at, days: h.days, last };
+      if (!best || h.days > best.days || (h.days === best.days && last.at > best.last.at)) best = { at: h.at, days: h.days, last, logs, near };
     }
     if (!best) continue;
-    const m = best.last;
-    meals[slot] = { slot, at: best.at, ref: m.id, name: { en: loggedName(m, 'en'), da: loggedName(m, 'da') }, portion: { en: amountLabel(m, 'en'), da: amountLabel(m, 'da') },
-      protein: Math.round(m.nutrients.protein!), ...(m.nutrients.kcal !== undefined ? { kcal: Math.round(m.nutrients.kcal) } : {}) };
+    const { near, days, logs: main } = best, foods = [best.last];
+    for (const logs of by.values()) {
+      const beside = logs === main ? [] : logs.filter((f) => near.some((m) => m.day === f.day && gap(minute(m), minute(f)) <= USUAL.near)), often = new Set(beside.map((f) => f.day)).size;
+      if (often >= USUAL.times && often >= days * USUAL.with && newest(beside).nutrients.protein !== undefined) foods.push(newest(beside));
+    }
+    foods.sort((a, b) => b.nutrients.protein! - a.nutrients.protein!);
+    const sum = (k: 'protein' | 'kcal') => Math.round(foods.reduce((n, f) => n + f.nutrients[k]!, 0));
+    meals[slot] = { slot, at: best.at, refs: foods.map((f) => f.id), name: { en: mealName(foods, 'en'), da: mealName(foods, 'da') }, protein: sum('protein'), ...(foods.every((f) => f.nutrients.kcal !== undefined) ? { kcal: sum('kcal') } : {}) };
   }
   return { meals, times };
 }

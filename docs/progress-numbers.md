@@ -42,6 +42,8 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
   set 1 reached the top of the range and no other set fell under the bottom of it. `targetLine` says why in one line.
   "Stood still for three workouts" means set 1 and the sets together, the same number of sets each time. The step is their own for that exercise
   (`settings.weightSteps`, kg per exercise id, from old Aven's weight jumps) else the jump they made themselves twice in a row, else 1 kg for dumbbells under 10 kg and 2 kg from there, 5 kg on a squat or deadlift from 100 kg, 2.5 kg for the rest.
+  Since 24 Dec weight hung on a bodyweight lift, and the help on an assisted one, follow the same rule at the top of the range (`less-help`: one step less help, by the
+  machine's own jump once seen twice). Bodyweight alone keeps asking for one more rep. The jump per lift is set in kg by `setWeightStep` (`src/engine/settings.ts`).
 - **Records** are the finish screen's own rules, replayed in order, so a workout typed in later takes its place in time.
   The first time a lift is done is a starting point, never a record. A weight written without its reps is no record, but it
   is what the next one has to beat. Two workouts on one day are compared only when both have a time.

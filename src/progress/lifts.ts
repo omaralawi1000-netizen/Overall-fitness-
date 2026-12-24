@@ -240,7 +240,7 @@ export function liftStatus(t: Training, exerciseId: string, asOf = t.today): Lif
   const wall = (since >= STUCK_SESSIONS && diffDays(last.day, best.day) >= STUCK_DAYS) || (last.best!.reps !== undefined && isStuck(last.best!.reps, same));
   // never against what the next workout asks for: going up while it says it stood still, or stuck while the weight goes up
   const next = suggestion(t, exerciseId, asOf).kind;
-  const trend = down ? 'down' : wall && next !== 'add-weight' && !otherSetsGrew(run, t.info(exerciseId).logType === 'assisted') ? 'stuck' : change > 0.01 && next !== 'stalled' ? 'up' : 'steady';
+  const trend = down ? 'down' : wall && next !== 'add-weight' && next !== 'less-help' && !otherSetsGrew(run, t.info(exerciseId).logType === 'assisted') ? 'stuck' : change > 0.01 && next !== 'stalled' ? 'up' : 'steady';
   const agrees = (trend === 'up' && change > 0) || (trend === 'down' && change < 0);
   return { trend, sessions: run, ...(agrees ? { changePct: r1(change * 100) } : {}), best, since };
 }
