@@ -69,6 +69,101 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 24 Dec 2026, night: figures on the workout floor (the floor lost, the figures were never judged)
+His words (23:48 UTC): "you need to refine the icons, the figures. They need a lot of polish." And 00:07 UTC, on an exercise figure on the floor: "Yes, we need to find a way to make it very cheap with every exercise, but it still looks amazing and have excellent animation potential."
+Made: the shadow of a real body in the window light, holding the real bar. Row, pull-up, leg press, cable row. Not shown to him yet.
+Reading: a yes to trying, not to a look. The 32 small figures he said looked good on 22 Dec wait until he has judged this one.
+Then (24 Dec, 02:05 UTC), asked whether the scrolling floor feels good or one of the three fresh workout pictures beats it: "No, that 3 definitely beats it."
+Reading (the coordinator's): the fresh pictures beat the floor, so work on the floor and its figures stopped. Not certain which of the three he means, and he said nothing about the figures themselves.
+
+### 23 Dec 2026 · Train: the glass is still too blue
+- 05:33, with a picture of the panel at sunset: "Is it supposed to be this blue still? You know, the thing here. And how can you make it look better? The whole thing, it maybe needs a little more blur behind it still."
+- **Reading:** glass with a colour is out, whatever the colour. On this one panel he has now turned down purple, black, brown, gray and blue. What he asks for each time: no colour, live blur, a little more white. The glass may only show what is behind it.
+- Sent 05:55: milky white by day and at sunset, dark and neutral at night, wider blur. **No verdict yet.** Details in `train-screen.md`.
+
+### 23 Dec 2026 · Train: the switch is "not bad at all", the exercises need real blur and a pull-up
+- **He said** (04:27): "By the way, the animation is not bad at all." And: "there's like no blur again on the exercises, and I would just want to make sure you can still pull up for more information". 04:28: "But make sure it also looks good. It doesn't look ugly ... very very good."
+- **Reading:** a blue picture behind the glass is not blur to him. He sees blur when the real things behind it show through softly and move. Third time on this glass, so live blur is a fixed rule for Train.
+- **Changed:** live blur of the room, the panel pulls up with the finger, more information under the exercises, Start stays at the bottom. No verdict yet.
+
+### 23 Dec 2026 · Train: his own idea for the switch from Home
+- 02:18: "when we switch tabs to train ... the wallpaper zooms out ... slowly zooms out, then it goes on. The gym. Appears. Slowly. Um, and also that screen pop-up screen appears also."
+- Sent 04:14: a page to try, one movement both ways, a bit over half a second. **No verdict yet.** Asked: does it feel right, or should it go slower? Details in `train-screen.md`.
+
+### 23 Dec 2026 · Train: the wood floor is better than the dark polished one
+- 02:16, with a picture of the earlier Train: "Here. This one here. There's many fixes you did before this one. But the oval gym floor, I think that looks better."
+- Sent 02:24 with the wood back, the newer glass and his own place in the window. **No verdict yet.**
+- Reading: the floor was changed to make the glass look right, and he missed it. Fix the thing he complains about (the glass), and leave alone what he already said looks nice.
+
+### 23 Dec 2026 · One place, the whole app: a concept picture
+- 01:47: "Yes, you can try a concept." 02:03, before he saw it: "it's like it is almost one scene right now. We just make the app."
+- Sent 02:05: Home, Food, Health, Train and Workout at the mountain lake, noon and evening. The one change is the gym window: his place instead of the city. **No verdict yet.** Details in `train-screen.md`.
+- Reading: he wants the app made, not more ideas about it. Consistent, to him, is also how things behave, such as the soft edge at the bottom of every screen.
+
+### 23 Dec 2026 · Train: the gym, redrawn for push, legs and night
+Sent 00:01. Asked: does it still look as nice as the first one?
+- **His answer, 00:52:** "Yes, it looks nice, but it's still the borders. Why the hell is it purple also behind that when it isn't purple?" And 00:53, with a crop of the night sheet: "I think you get what I mean, right?"
+- **Reading:** the room stays. Thin light lines round boxes, sheets and bars are out. Glass must take its colour from what is really behind it; a tint borrowed from the sky over a wooden floor looks wrong to him at once. Fixed in all three, sent 00:54.
+- **01:00, on that fix:** "Wait, I don't get it. Is that really the? Don't give it a color. I want live blur behind it ... Or maybe we should have it a little more blacked out. Or which color should we give it? Maybe it has too much blur actually. Please just make it look good, okay? Give it also a little more depth at the buttons, all of the buttons ... make sense. Use logic."
+- **Reading:** frost he can see means seeing the room through it. Neutral glass (black at night, white by day), little blur, something worth seeing behind it, and buttons that stand up by light and shadow. Sent 01:10.
+- **01:24, on the black and clear glass:** "Doesn't look that good. Maybe it needs a little more blur. Or maybe it should not be black blur. What do you think of yourself? Or white blur? ... can it look better? Is this like a swipe up so I can see more information? ... how does this with the consistency with the other things in the app?" **01:39:** "it needs a little more blur, or at least a little more white or blur. Remember, it needs to be consistent."
+- **Reading:** the glass was tried in purple, brown and black, and all three were the floor showing through. Home's glass is blue and white because sky and water lie behind it. So Train got Home's glass and a dark polished floor that mirrors the sky. Lesson: when glass looks wrong, look at what lies behind it, and next to the other screens, before changing the glass. Sent 01:41 beside Home, Food and Health, no answer yet.
+- **Before it, 23:31, on the plans for the gym:** "Does those actually make sense? Would it look better and would it make more sense?" Answer: a room per kind of day, light that follows the day and a calmer PUSH, yes; walking in on Start waits for motion; other places behind the window wait.
+- **23:39, asked for the way forward:** "I just wanted to think very hard and you know do whatever you think. Like really, should we brainstorm together or should you bring anti-gravity and the others? To judge with you ... or should we all try again with different layouts, again with different pictures, or what do you think?" Answer: no new layouts; make the gym as good as possible, then let the others pick it apart.
+- **Lesson:** outside judges found real faults in a finished picture (poles into the sky, one hidden exercise, an arrow without a size) and disagreed on taste: Codex liked the night best, Antigravity least. Take the faults, not the taste.
+- Scores and rules: `docs/train-screen.md`.
+
+### 22 Dec 2026 · Train: he asks for different designs as pictures
+On the polished fifth round, 22:38, without a word on that round itself: "Give me a couple of images. Like, give me a couple of, different designs."
+- **Reading:** polishing one page is not getting him to a yes; he picks from pictures that differ. The fifth round is neither liked nor rejected.
+- **Next:** three designs that differ in idea, not in detail: the gym, the body, the cards (`docs/train-screen.md`). Sent 23:12, Claude's pick is the cards.
+- **His answer, 23:15:** "I want to talk with you. I really like the bench one, the A one. Why do you like most ... the cards. And how did you go from all of a whole different design? ... I mean, I like it. It's not bad. I just want to talk right now."
+  The gym leads. He wants to talk before anything is redrawn, so nothing changes until he says so.
+- **23:26:** "No, it just looks so nice. It's not really about the exercise late under it. It's like the thing. But what do you think? Maybe it should be pushed a little more up, so there's a little more information, or maybe it's actually fine. I can always scroll up. What do you have any suggestions to make it 1,000 times better?"
+- **Reading:** the room itself is what he likes, so it keeps its size. Proposed, not agreed: slimmer boxes so six exercises fit; Start walks into the room and looks down at the workout's gym floor; the room sets itself up for each kind of day;
+  the light follows the day, with his places behind the window; a calmer PUSH.
+
+### 22 Dec 2026 · Train: a step in the right direction, needs a lot of polish
+On the fourth round, 20:52: "This is a step in the right direction, but it needs a lot of polish. You need to polish some things. Just think of everything that would look better, and some information that should be there,
+or some information that should not be there, that's just clutter. Think of everything. Think very hard, and also discuss with anti-gravity and codex."
+- **Reading:** the amount is about right; now every word and line has to earn its place. He wants other models to argue before he sees it.
+- **Next:** the fifth round, after points from Gemini, Codex and GPT (Claude 9, GPT blind 9 against 8 for the fourth): `docs/train-screen.md`. Sent 21:17, corrected the same evening after a second look found numbers that didn't add up. His answer is open.
+
+### 22 Dec 2026 · Train: the glass strip is "maybe too minimal", the workout that opens is liked
+On the third round, 20:42: "No, not really. This is maybe too minimal. But I like that, when you click on a workout, it expands seamlessly. But we're not working on animations right now. I mean, it's not bad. It's really not bad.
+But when I scroll down, maybe it's a little too minimal. What do you think yourself?"
+- **Reading:** the look is right, the amount is not. Calm scores high with a judge and still says too little to him. Food is the measure for how much belongs on a screen.
+- **Next:** names and three numbers for the week, a fuller scroll, sent 20:48 (Claude 8.8, GPT picked it blind both times): `docs/train-screen.md`. His answer is in the entry above.
+
+### 22 Dec 2026 · Train: the week as columns didn't look good; good information, not clutter
+20:28: "you also have to be logical and make sense ... it has to be good information and not just clutter." 20:30: "my week, it doesn't really, I don't know what to say about it. It doesn't really look that good.
+Do you have a better thing in mind that would look very good and, doesn't look cluttered ... there's the right information you need, and not too much but not too little, and you can always scroll to see more ... And it's in pop-ups if there is more".
+When Claude wrote that the columns go: "I didn't say they have to go. I already told you." Then 20:32: "if you think they should go, you have a better vision in mind, do it."
+- **Reading:** three layers: what you need now, a scroll for how it is going, a pop-up for the details. Never put a decision in his mouth.
+- **Next:** the week as one strip of glass with seven figures, sent 20:38 (Claude 9, GPT 9 blind against 6 to 8 for the round before): `docs/train-screen.md`. His answer is in the entry above.
+
+### 22 Dec 2026 · The training figures: he likes them, wants them even better
+Asked if You may use Train's drawn figures, 20:10: "Yes, figures like train, they look good, but I'm just asking. I mean, if they're in the app, I'm completely fine with that. They look good.
+But if you can maybe make it better, tweak them so they look even better, that would be excellent."
+- **Reading:** a yes to drawn figures in the whole app, one set. Not a yes to the Train or You screen.
+- **Next:** all 21 redrawn as one person with real body shapes, equipment softer; old and new sent side by side 20:30 (Claude 8.8, GPT clearly for the new set, blind). Rules: `docs/train-screen.md`. His answer is open.
+
+### 22 Dec 2026 · Train: he likes the layouts, wants more character, icons and a much better week
+On the three stills, 14:54: "it needs to be a little more unique or creative, or not that, but maybe some icons or something like that ... the little of everything, it has some useful information. Maybe that's a scroll away
+... it's not because I don't like them. I like this actually. It's not bad. Maybe, your week is better being implemented in a better way". 14:58: "The week can look much better ... It can also have some icons, fitness icons ... in a very good way".
+On the night glass, 15:15: "it looks very dark. I want it to be a little like see-through blur ... but like not too much because we have to see the things ... it should be on every scene."
+- **Reading:** familiar is right, plain is not. The icons must carry meaning (what kind of day, which movement), and the week should be the thing you remember.
+- **Next:** one joined screen, the week as columns with drawn figures: `docs/train-screen.md`. Sent 17:43 (Claude 8.5, GPT 8).
+  At 18:26, on his way home: "So you can do whatever you want, whatever you think." A second round went out at 19:00 (Claude 8.7, GPT 8.5 blind against 8 for the first): what the day trains beside PUSH,
+  clearer figures, his muscles on a body. His answer is open.
+
+### 22 Dec 2026 · Train: one giant word was too minimal and too unique; three familiar layouts instead
+A moving sketch with the day's word standing in his live place and the rest behind swipes. His words, 14:05: "I think you made it too minimal. Too minimal and too unique, actually ...
+the training screen, it's too minimal ... the home screen can only, of course, has to be minimal, but everything else also has to, you know, put the things in front of you". 14:09: "still very very
+beautiful and organized and user friendly, but not this minimal ... We can still have floating bars". 14:11: "you have some pictures to decide from, then we pick and maybe tweak."
+- **Reading:** useful things must be visible and labelled without knowing a gesture. Swipes may only be extras. The place, the frost and the motion were not the problem.
+- **Next:** three stills, today first (8.3), the week (8.8, Claude's and GPT's pick) and an overview (8.4): `docs/train-screen.md`. His answer is in the entry above.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
