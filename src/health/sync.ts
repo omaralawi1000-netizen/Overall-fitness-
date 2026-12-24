@@ -6,9 +6,9 @@
  * the last piece that was finished. Reading or sending a piece twice changes nothing.
  */
 import type { Engine } from '../engine/engine';
-import { WATCH_GONE } from '../engine/importOld';
-import { echoes, planSend, planTakeBack, type Echo, type Sent } from './send';
-import { olderWindow, planWatch, recentWindow, watchAction, WATCH_KINDS, type ReadWindow, type WatchKind, type WatchMemory, type WatchRead } from './watch';
+import { WATCH_GONE } from '../engine/backup';
+import { echoes, leaving, planSend, planTakeBack, type Echo, type Sent } from './send';
+import { awayTooLong, olderWindow, planWatch, recentWindow, watchAction, WATCH_KINDS, type ReadWindow, type WatchKind, type WatchMemory, type WatchRead } from './watch';
 
 /** What Android lets Aven do right now (Watch.kt `state`). */
 export interface WatchState { supported: boolean; reads?: WatchKind[]; writes?: ('weight' | 'food')[]; history?: boolean; background?: boolean; ask?: string[] }
@@ -18,7 +18,7 @@ export interface WatchKept extends WatchMemory {
   send: boolean;
   sent: Sent;
   echoes: Echo[];
-  /** what could be read when the older days were: something allowed later has older days of its own */
+  /** what the older days were read for: something allowed later, or that couldn't be read then, has older days of its own */
   could?: string[];
   /** how many syncs in a row some kind couldn't be read: one that never can must not hold up the rest */
   stuck?: number;
@@ -47,10 +47,6 @@ export async function syncWatch(e: Engine, port: WatchPort): Promise<void> {
   const s = port.state();
   if (!port.kept().on || !s.supported || !s.reads?.length) return;
 
-  const could = [...s.reads, ...(s.history ? ['history'] : [])], had = port.kept().could;
-  if (could.some((k) => !had?.includes(k))) change({ backTo: undefined, backDone: undefined });
-  change({ could });
-
   /** One piece of days read and written; what couldn't be read. */
   const piece = async (w: ReadWindow): Promise<NonNullable<WatchKept['failed']>> => {
     const read = await port.read(w);
@@ -67,6 +63,10 @@ export async function syncWatch(e: Engine, port: WatchPort): Promise<void> {
    *  once, or one that could be read a moment ago, is Health Connect asking for a pause: skipping those days would lose them. */
   const again = (lost: string[]) => lost.includes('save') || (lost.length > 0 && (times < 3 || lost.length >= s.reads!.length || (times < 20 && lost.some((k) => !(failed as string[]).includes(k)))));
   const stop = again(failed);
+  const allowed = [...s.reads, ...(s.history ? ['history'] : [])], able = allowed.filter((k) => !(failed as string[]).includes(k)), had = (port.kept().could ?? []).filter((k) => allowed.includes(k));
+  if (able.some((k) => !had.includes(k)) || awayTooLong(port.kept(), now)) change({ backTo: undefined, backDone: undefined });
+  // going on without a kind: when it can be read again, its older days come after all
+  change({ could: [...new Set([...had, ...able])].filter((k) => stop || able.includes(k)) });
   change({ failed, ...(failed.includes('save') ? {} : { syncedAt: now }), ...(stop ? {} : { lastAt: now }) });
   await sendAll(e, port);
 
@@ -75,7 +75,7 @@ export async function syncWatch(e: Engine, port: WatchPort): Promise<void> {
     const lost = await piece(w);
     missed ||= lost.length > 0;
     if (again(lost)) break;
-    change({ backTo: w.from });
+    change({ backTo: w.from, could: port.kept().could?.filter((k) => !(lost as string[]).includes(k) || !(failed as string[]).includes(k)) });
   }
   change({ stuck: missed ? (port.kept().stuck ?? 0) + 1 : 0, ...(!olderWindow(port.kept(), now, tz) ? { backDone: true } : {}) });
 }
@@ -88,8 +88,8 @@ export async function sendAll(e: Engine, port: WatchPort): Promise<void> {
   const out = planSend(e.allRecords(), k.sent, { now, tz, may: { weight: s.writes.includes('weight'), food: s.writes.includes('food') } });
   const others = (port.kept().failed ?? []).filter((x) => x !== 'send');
   if (!out.any) { port.keep({ ...port.kept(), sent: out.sent, failed: others }); return; }
-  // known as Aven's own before it leaves, or a crash in between would let Samsung's copy in as a new weight
-  port.keep({ ...port.kept(), echoes: echoes(k.echoes, out.plan) });
+  // known as Aven's own before it leaves, or a crash in between would let Samsung's copy in as a new weight, or leave an entry there nobody knows of
+  port.keep({ ...port.kept(), echoes: echoes(k.echoes, out.plan), sent: leaving(k.sent, out.plan) });
   try {
     await port.write(out.plan);
     port.keep({ ...port.kept(), sent: out.sent, failed: others });
@@ -98,7 +98,9 @@ export async function sendAll(e: Engine, port: WatchPort): Promise<void> {
 
 /** "Stop sending, and take out what Aven put there." */
 export async function takeBack(port: WatchPort): Promise<boolean> {
-  try { await port.write(planTakeBack(port.kept().sent)); } catch { return false; }
+  const plan = planTakeBack(port.kept().sent);
+  port.keep({ ...port.kept(), sent: leaving(port.kept().sent, plan) });
+  try { await port.write(plan); } catch { return false; }
   port.keep({ ...port.kept(), send: false, sent: {} });
   return true;
 }

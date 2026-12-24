@@ -114,8 +114,10 @@ export function quantile(xs: number[], q: number): number {
 
 /** What a night's record keeps, from its stages in order. For the watch sync. */
 export function nightFromStages(stageList: SleepStage[]): Pick<Sleep, 'minutes' | 'deepMin' | 'remMin' | 'lightMin' | 'awakeMin' | 'stageList'> {
+  // "asleep" and nothing finer: how deep isn't known, and that is not zero
+  const told = stageList.some((s) => s.stage === 'light' || s.stage === 'deep' || s.stage === 'rem');
   const of = (...stages: SleepStage['stage'][]) => Math.round(sum(stageList.filter((s) => stages.includes(s.stage)).map((s) => s.min)));
-  return { minutes: of('light', 'deep', 'rem', 'asleep'), awakeMin: of('awake'), lightMin: of('light'), deepMin: of('deep'), remMin: of('rem'), stageList };
+  return { minutes: of('light', 'deep', 'rem', 'asleep'), awakeMin: of('awake'), ...(told ? { lightMin: of('light'), deepMin: of('deep'), remMin: of('rem') } : {}), stageList };
 }
 
 function stagesOf(r: Sleep | HealthDay): Night['stages'] {

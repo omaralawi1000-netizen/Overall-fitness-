@@ -9,6 +9,7 @@
  */
 import { dayOfRecord } from '../engine/log';
 import type { ActionInput } from '../engine/engine';
+import { importWrote } from '../engine/mergeOld';
 import { WATCHED, type Activity, type ActivityType, type AnyRecord, type Bodyweight, type HealthDay, type Sleep, type SleepStage } from '../engine/model';
 import { readSport } from '../engine/parse/sport';
 import type { NewRecord, Op } from '../engine/plan';
@@ -134,6 +135,8 @@ export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string
     // deleted by the person (here or in old Aven): it stays deleted. By an earlier sync, because it was gone there: it may come back
     if (mine.deleted && !bySync(mine.deleted.by)) return false;
     const { id: _, kind: __, ...says } = record, cur = mine as unknown as Record<string, unknown>;
+    // the same moment keeps the day it was, wherever the phone is now
+    if (cur.at === says.at) { delete says.tz; delete says.day; }
     const free = untouched(mine);
     const set: Record<string, unknown> = Object.fromEntries(Object.entries(says).filter(([k, v]) => (free || cur[k] === undefined) && !deepEqual(cur[k], v)));
     if (free) for (const k of ENTRY_FIELDS[record.kind] ?? []) if (cur[k] !== undefined && !(k in says)) set[k] = null;
@@ -171,12 +174,15 @@ export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string
     const mine = theirs(read.workouts).filter((w) => w.end - w.start >= SHORTEST_WORKOUT && !LIFTING.includes(w.type) && !c.gone?.includes(w.id));
     for (const w of mine) {
       const found = byHc.get(w.id), said = sportOf(w, wrestles, da), n = { avgHr: sane('avgHr', w.avgHr), maxHr: sane('maxHr', w.maxHr), kcal: sane('kcal', w.kcal), distanceM: GOES.includes(said.type) ? sane('distanceM', w.distanceM) : undefined };
+      // a number that couldn't be read this time is not a number that isn't there
+      const kept = (k: keyof typeof n, kind: WatchKind) => { if (n[k] === undefined && !ok(kind)) n[k] = found?.[k]; };
+      kept('avgHr', 'heart'); kept('maxHr', 'heart'); kept('kcal', 'activeKcal'); kept('distanceM', 'distance');
       const measured = Object.fromEntries(Object.entries(n).filter(([, v]) => v !== undefined));
       const times = { startAt: w.start, durationSec: Math.round((w.end - w.start) / 1000) };
       // One the person changed keeps their words and times: only what the heart rate sensor hands over late still goes on.
-      // One that came over from old Aven gets what it lacks.
+      // One that came over from old Aven gets what it lacks, until the person changes it: what they cleared stays empty.
       const says = !found || untouched(found) ? { ...said, at: w.start, tz: c.tz, day: dayKeyAt(w.start, c.tz, dayStart), ...times, app: w.app, ...measured }
-        : found.source === 'watch' ? Object.fromEntries(Object.entries(measured).filter(([k]) => k !== 'distanceM')) : { ...times, ...measured };
+        : found.source === 'watch' ? Object.fromEntries(Object.entries(measured).filter(([k]) => k !== 'distanceM')) : importWrote(found) || bySync(found.stamp) ? { ...times, ...measured } : {};
       if (write({ id: `watch:${w.id}`, kind: 'activity', hcId: w.id, ...says }, found)) out.workouts++;
     }
     takeAway('activity', new Set(mine.map((w) => w.id)), true);
@@ -186,8 +192,10 @@ export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string
     const weighIns = records.filter((r): r is Bodyweight => r.kind === 'bodyweight'), own = weighIns.filter((r) => !r.hcId);
     const dayOf = (r: Bodyweight) => dayOfRecord(r, dayStart);
     // their own weigh-in of a day is the day's weight; one they deleted, with the same number, is that one on its way back
-    const settled = (day: string, kg: number) => own.some((r) => dayOf(r) === day && (!r.deleted || Math.abs(r.kg - kg) < 0.06)) || !!c.echoes?.some((e) => e.day === day && Math.abs(e.kg - kg) < 0.06);
-    const mine = theirs(read.weights).flatMap((w) => { const kg = sane('kg', w.kg, 2), day = dayKeyAt(w.at, c.tz, dayStart); return kg === undefined || settled(day, kg) ? [] : [{ ...w, kg, day }]; });
+    const same = (x: { kg: number; at?: number }, w: { at: number }, kg: number) => Math.abs(x.kg - kg) < 0.06 && x.at !== undefined && Math.abs(x.at - w.at) < MIN;
+    const settled = (w: { at: number }, day: string, kg: number) => own.some((r) => (dayOf(r) === day && (!r.deleted || Math.abs(r.kg - kg) < 0.06)) || same(r, w, kg))
+      || !!c.echoes?.some((e) => (e.day === day && Math.abs(e.kg - kg) < 0.06) || same(e, w, kg));
+    const mine = theirs(read.weights).flatMap((w) => { const kg = sane('kg', w.kg, 2), day = dayKeyAt(w.at, c.tz, dayStart); return kg === undefined || settled(w, day, kg) ? [] : [{ ...w, kg, day }]; });
     for (const w of mine) if (write({ id: `watch:${w.id}`, kind: 'bodyweight', at: w.at, tz: c.tz, day: w.day, kg: w.kg, hcId: w.id, app: w.app })) out.weights++;
     takeAway('bodyweight', new Set(mine.map((w) => w.id)), true);
     for (const r of weighIns) if (r.hcId && !r.deleted && untouched(r) && own.some((x) => !x.deleted && dayOf(x) === dayOf(r)) && !out.ops.some((op) => op.op === 'delete' && op.id === r.id)) out.ops.push({ op: 'delete', id: r.id, ifRev: r.rev });
@@ -269,7 +277,8 @@ export interface WatchMemory { lastAt?: number; backTo?: number; backDone?: true
 export interface ReadWindow { from: number; to: number }
 /** Whole days: half a day would give half its average. */
 const morning = (ms: number, tz: string) => { const w = wallClock(ms, tz); return Math.floor(ms / MIN) * MIN - (w.h * 60 + w.min) * MIN; };
-/** The latest days, more of them when the app hasn't been open for a while. */
+/** The latest days, more of them when the app hasn't been open for a while. Longer than this can say (`awayTooLong`): the older days come again too. */
+export const awayTooLong = (m: WatchMemory, now: number) => m.lastAt !== undefined && now - m.lastAt > (CHUNK_DAYS - 3) * DAY;
 export const recentWindow = (m: WatchMemory, now: number, tz: string): ReadWindow =>
   ({ from: morning(now - Math.min(CHUNK_DAYS, Math.max(AGAIN_DAYS, m.lastAt === undefined ? 0 : (now - m.lastAt) / DAY + 2)) * DAY, tz), to: now });
 /** The next older piece, or nothing left. */

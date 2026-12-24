@@ -49,6 +49,15 @@ describe('a night from the watch', () => {
     expect(s.heart!.filter((x) => x === null)).toHaveLength(94);
     expect(s).not.toHaveProperty('avgHr');
   });
+  it('a night that was only “asleep” has a length, and no light, deep or REM of zero', () => {
+    const [s] = live(sync([], read({ sleep: [nightOf('n1', start, end, { stages: [[2, start, end]] })] })), 'sleep');
+    expect(s.minutes).toBe(480);
+    for (const k of ['lightMin', 'deepMin', 'remMin']) expect(s).not.toHaveProperty(k);
+  });
+  it('stays on the day it was when the phone is in another time zone', () => {
+    const night = read({ sleep: [nightOf('n1', start, end, { stages })] });
+    expect(planWatch(sync([], night), night, { tz: 'Pacific/Auckland' }).ops).toEqual([]);
+  });
   it('writes nothing the second time, and only what changed when the watch corrects it', () => {
     const first = read({ sleep: [nightOf('n1', start, end, { stages, heart })] }), rs = sync([], first);
     expect(planWatch(rs, first, { tz: TZ }).ops).toEqual([]);
@@ -149,11 +158,23 @@ describe('workouts', () => {
   });
   it('one that came over from old Aven is the same one, and one deleted there or here stays deleted', () => {
     const w = read({ workouts: [sport('w1', 33, '08:00', 30, { avgHr: 150 })] });
-    const old = activity(YESTERDAY, '08:00', 30, { id: 'old:activity:1', type: 'run', source: 'import', hcId: 'w1', name: 'Forest run' });
+    const old = activity(YESTERDAY, '08:00', 30, { id: 'old:activity:1', stamp: 'i0a1b2c3d4e5', type: 'run', source: 'import', hcId: 'w1', name: 'Forest run' });
     const rs = sync([old], w);
     expect(live(rs, 'activity')).toMatchObject([{ id: 'old:activity:1', name: 'Forest run', avgHr: 150 }]);
     expect(planWatch(apply(rs, [{ op: 'delete', id: old.id }], 'tap1', 'tap'), w, { tz: TZ }).ops).toEqual([]);
     expect(planWatch([], w, { tz: TZ, gone: ['w1'] }).ops).toEqual([]);
+  });
+  it('keeps pulse, calories and distance when those can no longer be read', () => {
+    const run = sport('w1', 33, '18:00', 30, { avgHr: 150, maxHr: 170, kcal: 300, distanceM: 5000 }), rs = sync([], read({ workouts: [run] })), bare = sport('w1', 33, '18:00', 30);
+    expect(planWatch(rs, read({ workouts: [bare], kinds: { ...all, heart: 'off', activeKcal: 'failed', distance: 'off' } }), { tz: TZ }).ops).toEqual([]);
+    // and lets go of them when the watch really took them back
+    expect(live(sync(rs, read({ workouts: [bare] })), 'activity')[0]).not.toHaveProperty('kcal');
+  });
+  it('what they cleared in a workout from old Aven stays empty', () => {
+    const run = read({ workouts: [sport('w1', 33, '18:00', 30, { avgHr: 150, distanceM: 5000 })] });
+    const old = (stamp: string) => [{ ...activity(YESTERDAY, '18:00', 30, { type: 'run', hcId: 'w1', source: 'import' }), stamp }] as AnyRecord[];
+    expect(planWatch(old('i0a1b2c3d4e5'), run, { tz: TZ }).ops).toHaveLength(1);
+    expect(planWatch(old('tap1'), run, { tz: TZ }).ops).toEqual([]);
   });
   it('what the person changed stays, and heart rate that comes late still goes on', () => {
     let rs = sync([], read({ workouts: [sport('w1', 58, '18:30', 90)] }));
@@ -179,6 +200,13 @@ describe('weight', () => {
     const echo = read({ weights: [kilos('k3', TODAY, 76.2)] });
     expect(planWatch([mine], echo, { tz: TZ }).ops).toEqual([]);
     expect(planWatch(apply([mine], [{ op: 'delete', id: mine.id }], 'tap1', 'tap'), echo, { tz: TZ }).ops).toEqual([]);
+  });
+  it('knows a copy of what it sent in another time zone too, also after it was deleted', () => {
+    const when = at(TODAY, '00:30'), copy = read({ weights: [{ ...entry('k9'), at: when, kg: 76 }] }), far = 'America/Los_Angeles';
+    const mine = { id: 'w1', kind: 'bodyweight', kg: 76, at: when, day: TODAY, tz: TZ, v: 1, source: 'tap', createdAt: 0, updatedAt: 0, rev: 1, stamp: 'tap1' } as AnyRecord;
+    expect(planWatch([mine], copy, { tz: far }).ops).toEqual([]);
+    expect(planWatch([], copy, { tz: far, echoes: [{ day: TODAY, kg: 76, at: when }] }).ops).toEqual([]);
+    expect(planWatch([], copy, { tz: far }).ops).toHaveLength(1);
   });
   it('gives way when they type the day’s weight themselves', () => {
     const r = read({ weights: [kilos('k1', TODAY, 76.9)] });

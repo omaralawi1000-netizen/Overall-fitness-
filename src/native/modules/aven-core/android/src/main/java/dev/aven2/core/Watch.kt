@@ -141,9 +141,10 @@ object Watch {
         w.putOpt("avgHr", r.get(HeartRateRecord.BPM_AVG)).putOpt("maxHr", r.get(HeartRateRecord.BPM_MAX))
       }
     }
-    // the same two permissions as the day's, so what they allow is already said above
-    if (kinds.optString("activeKcal") == "ok") quietly("workout kcal") { for (w in sports) w.putOpt("kcal", during(hc, w, listOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)).get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.let { it.inCalories / 1000 }) }
-    if (kinds.optString("distance") == "ok") quietly("workout distance") { for (w in sports) w.putOpt("distanceM", during(hc, w, listOf(DistanceRecord.DISTANCE_TOTAL)).get(DistanceRecord.DISTANCE_TOTAL)?.inMeters) }
+    // the same two permissions as the day's; a workout's own number that couldn't be read is said too, or it would look taken away
+    fun alsoOf(name: String, get: () -> Unit) { if (kinds.optString(name) == "ok") try { get() } catch (e: Exception) { noteOnce("workout $name", e); kinds.put(name, "failed") } }
+    alsoOf("activeKcal") { for (w in sports) w.putOpt("kcal", during(hc, w, listOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)).get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.let { it.inCalories / 1000 }) }
+    alsoOf("distance") { for (w in sports) w.putOpt("distanceM", during(hc, w, listOf(DistanceRecord.DISTANCE_TOTAL)).get(DistanceRecord.DISTANCE_TOTAL)?.inMeters) }
     out.put("sleep", JSONArray(nights)).put("workouts", JSONArray(sports))
 
     val weights = JSONArray()
@@ -237,7 +238,6 @@ object Watch {
     return done.get(WAIT_SEC, TimeUnit.SECONDS)
   }
 
-  private fun quietly(what: String, get: () -> Unit) { try { get() } catch (e: Exception) { noteOnce(what, e) } }
   /** What kind failed and how, never a health number. */
   private fun noteOnce(what: String, e: Exception) { android.util.Log.w("aven-watch", "$what: ${(e.cause ?: e).javaClass.simpleName} ${(e.cause as? HealthConnectException)?.errorCode ?: ""}") }
 }

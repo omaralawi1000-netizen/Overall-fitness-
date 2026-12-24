@@ -125,7 +125,7 @@ what to do when it fails), `send.ts` (what goes out). What the watch can send at
 
 **When.** On opening Aven and on coming back to it, at most every five minutes, or with "Sync now" (Health → Watch). The last 14 days are read again each time,
 because the watch hands things over late. The first time everything older comes too, two years back in pieces of 60 days; an interrupted one goes on where it stopped.
-A kind switched on later gets its older days as well. While Aven is closed only the day's steps are noted, about once an hour.
+A kind switched on later, or that couldn't be read at first, gets its older days as well; after two months away they all come again. While Aven is closed only the day's steps are noted, about once an hour.
 
 **Missing is unknown, never zero.** Each kind says for itself whether it was read, switched off or failed. Switched off or failed changes nothing that is
 there. A reading that is empty all through deletes nothing either.
@@ -141,6 +141,7 @@ there. A reading that is empty all through deletes nothing either.
 | "Martial arts" on the watch | Wrestling for someone who wrestles, else "other" |
 | Steps | Health Connect's own total for the day, so phone and watch don't count twice. A day from old Aven only ever goes up |
 | Something the person changed or deleted | Stays as they left it. A watch workout deleted in old Aven stays deleted too |
+| A workout from old Aven | The watch fills in what it lacks, until the person changes it: what they cleared stays empty |
 | Something deleted on the watch | Goes from Aven, unless the person had changed it |
 | What Aven itself wrote there | Never read back: not from old Aven, not from the test app, and not a copy of a weigh-in under another app's name |
 
@@ -151,7 +152,7 @@ What the sync does isn't in the list of changes and "undo" never takes it back: 
 
 ### Weight and food to Samsung Health
 Omar, 24 Dec, asked whether to keep old Aven's sending: "Yes, I do keep that." One weigh-in a day and one entry a meal, the last 90 days, when Aven syncs and when it is closed.
-A change replaces the same entry, a delete takes it out. A meal with a food of unknown calories is sent with what is known. What came from the watch or from old Aven's file isn't sent
+A change replaces the same entry, a delete takes it out, also when the first try broke off halfway. A meal with a food of unknown calories is sent with what is known. What came from the watch or from old Aven's file isn't sent
 (old Aven had sent it already). Off by default in the test app, or everything would be there twice. Turning it off asks whether to leave or take out what is there.
 
 ### Only his own phone can prove

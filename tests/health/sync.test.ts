@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NewRecord } from '../../src/engine/plan';
-import { WATCH_GONE } from '../../src/engine/importOld';
+import { exportBackup, parseBackup, restore, WATCH_GONE } from '../../src/engine/backup';
 import { FRESH, sendAll, syncWatch, takeBack, type WatchKept, type WatchPort } from '../../src/health/sync';
 import type { SendPlan } from '../../src/health/send';
 import { WATCH_KINDS, type ReadWindow, type WatchKind, type WatchRead } from '../../src/health/watch';
@@ -84,6 +84,26 @@ describe('a sync', () => {
     expect(e.all('sleep')).toHaveLength(2);
     expect(p.port.kept()).toMatchObject({ backDone: true, stuck: 0 });
   });
+  it('a kind that was skipped gets its older days once it can be read again', async () => {
+    const { e } = await fresh({ c: clock(start) }), p = phone();
+    p.fails = 'sleep'; p.sleep = [night(0), night(100)];
+    for (let i = 0; i < 4; i++) await syncWatch(e, p.port);
+    expect(p.port.kept().backDone).toBe(true);
+    p.fails = null;
+    await syncWatch(e, p.port);
+    expect(e.all('sleep')).toHaveLength(2);
+    const pieces = p.asked.length;
+    await syncWatch(e, p.port);
+    expect(p.asked).toHaveLength(pieces + 1);
+  });
+  it('misses no day after three months away', async () => {
+    const { e, c } = await fresh({ c: clock(start) }), p = phone();
+    await syncWatch(e, p.port);
+    p.sleep = [night(-10), night(-90)];
+    c.tick(91 * DAY);
+    await syncWatch(e, p.port);
+    expect(e.all('sleep')).toHaveLength(2);
+  });
   it('lets go of the step notes only when they are saved, and does nothing while disconnected', async () => {
     const { e } = await fresh({ c: clock(start) }), p = phone();
     p.notes = [[start - 3600_000, 4000]];
@@ -101,6 +121,11 @@ describe('a sync', () => {
     p.port.read = async (w) => ({ ...await read(w), workouts: [{ id: 'w1', app: SAMSUNG, seen: 1, type: 33, start: start - DAY, end: start - DAY + 1800_000 }] });
     await syncWatch(e, p.port);
     expect(e.all('activity')).toEqual([]);
+    // also on a new phone, from a backup
+    const other = await fresh({ c: clock(start) }), b = await parseBackup(JSON.stringify(await exportBackup(e)));
+    if (!b.ok) throw new Error(b.detail);
+    await restore(other.e, b.backup, 'merge');
+    expect(await other.e.meta(WATCH_GONE)).toEqual(['w1']);
   });
 });
 
@@ -120,12 +145,23 @@ describe('weight and food out', () => {
     expect(p.wrote.at(-1)!.goneWeights).toEqual(['aven2-w-2026-12-10']);
     expect(e.all('bodyweight')).toEqual([]);
   });
+  it('takes out what left halfway when it is deleted before the next try', async () => {
+    const { e } = await fresh({ c: clock(start) }), p = phone(), write = p.port.write;
+    await e.commit({ type: 'weight.log', label: 'w', ops: [{ op: 'create', record: weigh(76) }] });
+    p.port.write = async (plan) => { await write(plan); throw new Error('the app was closed'); };
+    await sendAll(e, p.port);
+    p.port.write = write;
+    await e.commit({ type: 'weight.delete', label: 'w', ops: [{ op: 'delete', id: 'w76' }] });
+    await sendAll(e, p.port);
+    expect(p.wrote.at(-1)!.goneWeights).toEqual(['aven2-w-2026-12-10']);
+    expect(p.port.kept().sent).toEqual({});
+  });
   it('tries again what didn’t go through, and says so meanwhile', async () => {
     const { e } = await fresh({ c: clock(start) }), p = phone();
     await e.commit({ type: 'weight.log', label: 'w', ops: [{ op: 'create', record: weigh(76) }] });
     p.refuses = true;
     await sendAll(e, p.port);
-    expect(p.port.kept()).toMatchObject({ failed: ['send'], sent: {} });
+    expect(p.port.kept()).toMatchObject({ failed: ['send'], sent: { 'aven2-w-2026-12-10': '' } });
     expect(await takeBack(p.port)).toBe(false);
     p.refuses = false;
     await sendAll(e, p.port);

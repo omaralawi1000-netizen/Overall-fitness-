@@ -74,12 +74,15 @@ export function planSend(records: AnyRecord[], sent: Sent, c: { now: number; tz:
   return { plan, sent: next, any: Object.values(plan).some((x) => x.length > 0) };
 }
 
+/** Known as sent before it leaves, and with no numbers: when the write breaks off halfway, all of it is written, or taken out, again. */
+export const leaving = (sent: Sent, plan: SendPlan): Sent => ({ ...sent, ...Object.fromEntries([...plan.weights.map((w) => w.id), ...plan.foods.map((f) => f.id), ...plan.goneWeights, ...plan.goneFoods].map((id) => [id, ''])) });
+
 /** Everything Aven put there, taken out again. */
 export const planTakeBack = (sent: Sent): SendPlan => ({ weights: [], foods: [], goneWeights: Object.keys(sent).filter((id) => id.startsWith(WEIGHT)), goneFoods: Object.keys(sent).filter((id) => id.startsWith(FOOD)) });
 
 /** The weights that went out, so a copy of one that Samsung Health hands back is known, also after it was changed here. */
-export interface Echo { day: string; kg: number }
+export interface Echo { day: string; kg: number; /** when, because the day of a moment changes with the time zone */ at?: number }
 export const echoes = (had: Echo[], plan: SendPlan): Echo[] => {
-  const more = plan.weights.map((w) => ({ day: w.id.slice(WEIGHT.length), kg: w.kg })).filter((x) => !had.some((y) => y.day === x.day && y.kg === x.kg));
+  const more = plan.weights.map((w) => ({ day: w.id.slice(WEIGHT.length), kg: w.kg, at: w.at })).filter((x) => !had.some((y) => y.day === x.day && y.kg === x.kg && y.at === x.at));
   return more.length ? [...had, ...more].slice(-400) : had;
 };

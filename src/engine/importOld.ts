@@ -17,7 +17,7 @@ import { SCHEMA, type Activity, type ActivityType, type AnyRecord, type Bodyweig
 import { checkRecord, uses, type Op } from './plan';
 import { dayKeyAt, isDayKey, wallClock } from './time';
 import { deepEqual, newId } from './util';
-import { summarise, countKinds } from './backup';
+import { summarise, countKinds, keepGone } from './backup';
 import { capped, nameList, nameRecord, partList } from './import-words';
 import { ACT, activityKey, asOldSaid, blankPlan, comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, settingsApart, settingsLog, sportOf, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
@@ -45,8 +45,6 @@ export interface Mapped {
   /** Health Connect ids of workouts the person deleted there: the watch must not bring them back (src/health/watch.ts) */
   watchGone?: string[];
 }
-/** Where those are kept (engine meta). */
-export const WATCH_GONE = 'watch.gone';
 export interface Report {
   /** what old Aven's data held that comes over, by kind */
   found: Partial<Record<AnyRecord['kind'], number>>;
@@ -740,12 +738,6 @@ export async function dryRun(e: Engine, mapped: Mapped, o: { revive?: boolean } 
   const { records, actions } = await e.stored();
   const d = decide(records, actions, mapped, { revive, ...e.moment() });
   return { found: d.found, summary: summarise(d.found), toAdd: d.toAdd, toUpdate: d.toUpdate, toRemove: d.toRemove, writes: d.toAdd + d.toUpdate + d.toRemove, already: d.already, deletedHere: d.deletedHere, said: d.said, skipped: mapped.skipped, mapped, revive };
-}
-
-async function keepGone(e: Engine, ids: string[] | undefined) {
-  if (!ids?.length) return;
-  const had = (await e.meta<string[]>(WATCH_GONE)) ?? [], all = [...new Set([...had, ...ids])];
-  if (all.length > had.length) await e.setMeta(WATCH_GONE, all);
 }
 
 /**
