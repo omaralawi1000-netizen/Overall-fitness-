@@ -7,6 +7,7 @@
  * length, and a food without a protein value makes the rest "at most". No readiness score and no "train lighter".
  */
 import type { Routine } from '../engine/model';
+import { targetsOn } from '../engine/target-days';
 import { addDays, dayKeyAt, diffDays } from '../engine/time';
 import { exerciseInfo, exerciseName, performancesByExercise, routineList, suggest, tally, type ExerciseInfo } from '../engine/training';
 import { occurrenceId, type DayPlan, type PlannedItem } from '../engine/week';
@@ -446,7 +447,7 @@ function proteinDays(d: Day, o: { before?: Slot; after?: Slot; eaten?: true }): 
     const to = !meal ? Infinity : o.before ? Math.min(...meal) - 1 : Math.min(...meal) + HOUR / 2, foods = all.filter((f) => f.food.at <= to);
     if (!foods.length || foods.some((f) => f.food.nutrients.protein === undefined)) return [];
     const had = Math.round(foods.reduce((a, f) => a + f.food.nutrients.protein!, 0));
-    return [{ day, v: slot && !o.eaten ? Math.max(0, goal - had) : had, met: had >= goal }];
+    return [{ day, v: slot && !o.eaten ? Math.max(0, goal - had) : had, met: had >= (targetsOn(d.settings, day).protein ?? goal) }];
   });
 }
 /** What is usually left after that meal, from at least three days. */

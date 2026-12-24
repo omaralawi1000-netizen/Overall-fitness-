@@ -39,12 +39,14 @@ if (r.ok) engine.run(r.action); else show(r.why); // r.field says which box
 | weight | `logWeight` | `fixWeight` | `removeEntry` |
 | water | `logWater` | `fixWater` | `removeEntry` |
 | measurements, several at once | `logMeasurements` | `fixMeasurement` | `removeEntry` |
+| a night, in hours | `logSleep` | `logSleep` again | `logSleep` with `null` |
 | wrestling, run, any sport | `logActivity`, `logPractice` | `fixActivity` | `removeEntry` |
 | a workout | `logWorkout` | `fixWorkout` | `deleteWorkout` |
 | its exercises | `addExerciseTo` | `correctExercise` | `removeExerciseFrom` |
 | its sets | `addSetTo` | `fixSet`, `markNotDone` | `removeSet` |
 
 - `dayLog(records, day)`: everything of these on one day, for a day's page.
+- `glasses(records)`: three amounts of water for one tap, his most used first (the first one is for a single button).
 - `draftWorkout(records, { routineId, day })`: a sheet for a past day, each exercise with what was done the time before
   that day, ready to hand back as "same as last time" (not how hard it felt: that is new each time). A hint until it is taken.
 - **The planned practice.** The home's sport card has the id `activity:<day>:<sport>`; `logPractice(c, id, details?)` logs
@@ -70,16 +72,21 @@ One function per tap, in `src/engine/liveWorkout.ts` (tests `tests/engine/live-w
 | Tap | Call |
 |---|---|
 | tick a set, as shown or with typed numbers | `doneSet(c, setId, typed?)`; `best` says it is a new best; `empty` means ask for the numbers |
-| untick; type numbers | `undoneSet(c, setId)`; `changeSet(c, setId, typed)` |
+| untick; type numbers | `undoneSet(c, setId)`; `changeSet(c, setId, typed)`. From an open number pad `logNumbers(c, setId, typed)`: Done, or a correction when the set was logged on the lock screen meanwhile. The pad's own rules (which box, what a digit, a drag, a flick and + do) are `src/engine/pad.ts`; a box for a distance or a weight reads its text with `parseDecimal` ("0,125" is 0.125) |
+| the rest to show | `restNow(records, session)`: none once every set is done. The history a set goes by when its exercise comes twice in a workout: `pastOf(past, blockOf(records, slot))` |
 | add a set, take one out, warm-up or working | `moreSets(c, slotId)`, `dropSet(c, setId)`, `setKind(c, setId, type)` |
 | add, swap, remove, move an exercise | `addExercise`, `swapExercise`, `removeExercise`, `moveExercise` |
 | the exercise's rest time | `restTime(c, slotId, bySec)` |
+| two exercises in turn, on and off | `pairExercise(c, slotId, on)`: this one with the next; the rest comes after the round |
+| a note on the exercise | `noteExercise(c, slotId, text)`; `exerciseNotes(records, slotId)` gives today's and last time's |
+| right after Done: "was that all of them?" | `justLogged(records, sessionId)` gives the set and up to three lower numbers of reps; the one he taps goes to `changeSet`. The sets after it follow, so the next Done is true too, and the next workout's weight stands on what he did |
 | −15, +15, +30, Skip | `adjustRest(c, id, sec)`, `skipRest(c, id)` |
 | pause, resume, rename, throw away | `pauseWorkout`, `resumeWorkout`, `renameWorkout`, `discardWorkout` |
 | finish | `finishWorkout` in `logWorkout.ts`, as below |
 
 The workout can change by itself while a screen shows it (a Done on the lock screen), so read it from the records, never from
-what was tapped.
+what was tapped. The screen itself stays on while a workout runs: `useScreenOn(screenOnUntil(records, session))`, one line in the
+screen, off again ten minutes after the last sign of him.
 
 ## Not here
 - `logWorkout.ts` answers `open` for a workout that is still running: use the functions above.

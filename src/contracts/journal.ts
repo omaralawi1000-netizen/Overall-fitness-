@@ -164,10 +164,11 @@ export function nextSet(sets: readonly CoreSet[]): CoreSet | undefined {
 const hasNumber = (x: Numbers) => NUMBER_KEYS.some((k) => typeof x[k] === 'number');
 const ticketFor = (workoutId: string, rev: number) => `${workoutId}#${rev}`;
 
-/** Check a list of sets handed to the core (start, edit): unique ids, sane numbers, known types. */
+/** Check a list of sets handed to the core: unique ids, sane numbers, known types. A hand-over (`handed`) comes from
+ *  history, which writes nothing back from it, so its exercises may take turns, each set with a rest of its own. */
 const SET_KEYS: readonly string[] = ['id', 'slotId', 'exerciseId', 'exercise', 'type', 'plan', 'done', 'restSec', 'out'];
 
-export function readSets(raw: unknown): { ok: true; sets: CoreSet[] } | { ok: false; error: string } {
+export function readSets(raw: unknown, handed = false): { ok: true; sets: CoreSet[] } | { ok: false; error: string } {
   if (!Array.isArray(raw)) return { ok: false, error: 'not a list' };
   const ids = new Set<string>();
   for (const [i, s] of raw.entries()) {
@@ -196,17 +197,17 @@ export function readSets(raw: unknown): { ok: true; sets: CoreSet[] } | { ok: fa
   // an exercise after another one (s1, s4, s2), or gives one exercise's sets different rests, can't be recorded as it
   // was done, so it is refused rather than changed later.
   const sets = raw as CoreSet[];
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
   for (const [i, s] of sets.entries()) {
     const prev = sets[i - 1];
-    if (prev && prev.slotId === s.slotId) {
-      if (prev.exerciseId !== s.exerciseId) return { ok: false, error: `set ${i + 1}: one exercise slot holds two exercises` };
+    if ((seen.get(s.slotId) ?? s.exerciseId) !== s.exerciseId) return { ok: false, error: `set ${i + 1}: one exercise slot holds two exercises` };
+    if (!handed && prev && prev.slotId === s.slotId) {
       // history keeps one rest per exercise, so its sets share it
       if (prev.restSec !== s.restSec) return { ok: false, error: `set ${i + 1}: sets of one exercise have different rests` };
       continue;
     }
-    if (seen.has(s.slotId)) return { ok: false, error: `set ${i + 1}: comes back to an exercise after another one` };
-    seen.add(s.slotId);
+    if (!handed && seen.has(s.slotId)) return { ok: false, error: `set ${i + 1}: comes back to an exercise after another one` };
+    seen.set(s.slotId, s.exerciseId);
   }
   return { ok: true, sets };
 }
@@ -259,7 +260,7 @@ export function decide(state: CoreState | null, raw: unknown, pastSeq = 0): Deci
     if (q.forRev !== (held ? held.rev : 0)) return { ok: false, refused: 'stale' };
     // its times are still the old clock's: the next Done here would be put after them, up to that far off
     if (held?.clockSetAt && held.clockSetAt > (p.afterSeq as number)) return { ok: false, refused: 'stale', detail: 'the clock was set' };
-    const sets = readSets(p.sets);
+    const sets = readSets(p.sets, true);
     if (!sets.ok) return { ok: false, refused: 'bad_value', detail: sets.error };
     const seq = Math.max(state?.workoutId === workoutId ? state.seq : 0, pastSeq, p.afterSeq as number) + 1;
     const given = p.rest as { afterSetId: string; totalSec: number; endsAtWall: number; leftMs?: number } | undefined;

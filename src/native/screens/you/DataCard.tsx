@@ -51,6 +51,7 @@ export function DataCard() {
       // what it really did (the preview said what it would do), then the Coach's note
       const also = [...(r.said ?? []), ...(note ? [note] : [])];
       if (r.status === 'saved') settle([`Brought in: ${r.action?.label ?? ''}`, ...also], r.action!.id);
+      else if (r.steps) settle(also);
       else settle([r.status === 'noop' ? 'Nothing new to bring in.' : `Not saved (${r.error?.message ?? r.status}).`, ...also]);
     }, (err) => { settle([]); fail(err); });
   };

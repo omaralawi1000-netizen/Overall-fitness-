@@ -5,22 +5,25 @@
  */
 import { CATALOG, type CatalogExercise } from '../engine/data/exercises';
 import { fmtNum } from '../engine/units';
-import { BODY_PARTS, logMeasurements, removeEntry, type BodyPart, type LogCtx } from '../engine/log';
+import { BODY_PARTS, logMeasurements, logSleep, removeEntry, sleepWords, type BodyPart, type LogCtx } from '../engine/log';
 import { addExerciseTo, addSetTo, logWorkout } from '../engine/logWorkout';
-import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, HealthDay, Routine, Session, Sleep } from '../engine/model';
+import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, Routine, Session } from '../engine/model';
 import { matchExercises, SURE } from '../engine/parse/workout';
 import { readSport } from '../engine/parse/sport';
 import type { NewRecord, Op } from '../engine/plan';
 import { exerciseInfo, exerciseName } from '../engine/training';
+import { diffDays } from '../engine/time';
 import { newId } from '../engine/util';
 import { dayPlan } from '../engine/week';
 import { cameBack, sessionDay, setsOf } from '../engine/workout';
+import { knownNights } from '../health/sleep';
 import { currentWorkouts } from './short-workout';
 
 export type OwnLog =
   /** sets he did: into the workout that is open, else into that day's workout */
   | { name: 'log_sets'; exercise: string; sets: number; reps: number; kg: number; day: string }
-  | { name: 'log_sleep'; minutes: number; day: string }
+  /** nap: only a nap is known, nothing of the night (set by the code, never by the model) */
+  | { name: 'log_sleep'; minutes: number; day: string; nap?: true }
   | { name: 'log_measure'; part: BodyPart; cm: number; day: string }
   /** one entry of the log, by the id on the fact sheet */
   | { name: 'delete_entry'; entryId: string };
@@ -139,7 +142,6 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
 }
 
 const dayPart = (day: string, today: string, da: boolean) => (day === today ? '' : ` · ${new Date(`${day}T12:00:00Z`).toLocaleDateString(da ? 'da-DK' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}`);
-const hours = (min: number, da: boolean) => `${Math.floor(min / 60)} ${da ? 't' : 'h'}${min % 60 ? ` ${min % 60} min` : ''}`;
 
 export function checkOwnLog(p: OwnLog, c: LogCtx, today: string, dayStart: number): Made {
   const da = c.lang === 'da';
@@ -151,12 +153,12 @@ export function checkOwnLog(p: OwnLog, c: LogCtx, today: string, dayStart: numbe
       return made.ok ? { label: `${(da ? 'loggede ' : 'logged ') + BODY_PARTS[p.part][da ? 'da' : 'en'].toLowerCase()} ${fmtNum(p.cm, c.lang ?? 'en', 1)} cm${dayPart(p.day, today, da)}`, ops: made.action.ops! } : { why: `the measurement could not be saved (${made.why})` };
     }
     case 'log_sleep': {
-      // the watch knows better than a guess about the night, so its night stays
-      if (c.records.some((r): r is Sleep => r.kind === 'sleep' && !r.deleted && r.day === p.day)) return { why: 'the watch has that night' };
-      const label = `${da ? 'loggede søvn' : 'logged sleep'} ${hours(p.minutes, da)}${dayPart(p.day, today, da)}`;
-      const had = c.records.find((r): r is HealthDay => r.kind === 'healthDay' && !r.deleted && r.day === p.day);
-      return { label, ops: [had ? { op: 'update', id: had.id, ifRev: had.rev, set: { sleepMin: p.minutes } }
-        : { op: 'create', record: { id: `hd${newId()}`, kind: 'healthDay', day: p.day, at: c.now, tz: c.tz, sleepMin: p.minutes } as NewRecord }] };
+      // a remark doesn't replace a whole night the watch measured; a piece of one, a nap or two sources that differ it settles
+      const measured = knownNights(c.records.filter((r) => r.kind === 'sleep'), { today, now: c.now, tz: c.tz }, diffDays(today, p.day) + 60).nights;
+      if (measured.some((n) => n.day === p.day)) return { why: 'the watch has that night' };
+      const made = logSleep(c, p);
+      return made.ok ? { label: `${da ? 'loggede søvn' : 'logged sleep'} ${sleepWords(c, p.minutes)}${dayPart(p.day, today, da)}`, ops: made.action.ops! }
+        : { why: made.why === 'same' ? 'that sleep is already logged' : `the sleep could not be saved (${made.why})` };
     }
     case 'delete_entry': {
       const r = c.records.find((x) => x.id === p.entryId && !x.deleted);

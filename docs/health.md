@@ -45,6 +45,9 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
   them are one night, also across midnight; the time between counts as awake. Somebody up at 03:45 sees that night right
   away, even when their day starts at four.
 - What the person typed wins over the watch. Then a source with stages, then the longest. Nothing is counted twice.
+- A night typed as so many hours (`logSleep`, 24 Dec) is saved on the day itself (`healthDay.sleepSaid`), with no times. It stays when the watch comes in later with
+  another length, a piece of the night or two sources that differ. Within half an hour of it the watch's own night is shown, because it knows more about the same night.
+  In talk it is the other way round for a whole night the watch already has: a remark ("slept like 5 hours") doesn't replace it, the page does.
 - Under three hours, or under five hours and ending three hours before the usual time to get up, reads as a watch that
   stopped (`partial`), unless the person typed it.
 - Without a total, the time asleep comes from the stages. With only a from and a to, the length is that whole stretch, marked `fromTimes` (`night`, or `nap` for a nap beside a measured night): say "in bed", not "asleep".

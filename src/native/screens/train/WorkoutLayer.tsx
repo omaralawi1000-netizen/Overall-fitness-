@@ -17,16 +17,16 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AnyRecord, Session, Slot, WorkSet } from '../../../engine/model';
 import {
-  addExercise, adjustRest, changeSet, discardWorkout, doneSet, dropSet, moreSets, moveExercise, pauseWorkout, removeExercise, renameWorkout, restTime,
+  addExercise, adjustRest, changeSet, discardWorkout, doneSet, dropSet, logNumbers, moreSets, moveExercise, pauseWorkout, removeExercise, renameWorkout, restTime,
   resumeWorkout, setKind, skipRest, swapExercise, undoneSet,
 } from '../../../engine/liveWorkout';
 import { finishWorkout } from '../../../engine/logWorkout';
 import {
-  bestsOf, countable, exerciseInfo, exerciseName, gainOnLast, nextSet, performances, performancesByExercise, shownSets, suggest, summarize, tally,
+  blockOf, bestsOf, countable, exerciseInfo, exerciseName, gainOnLast, nextSet, performances, pastOf, performancesByExercise, restNow, shownSets, suggest, summarize, tally,
   type ExerciseInfo, type Summary as Sum,
 } from '../../../engine/training';
 import { fmtNum, kgToDisplay } from '../../../engine/units';
-import { elapsedMs, restLeftMs, setsOf, shownMs } from '../../../engine/workout';
+import { elapsedMs, restLeftMs, screenOnUntil, setsOf, shownMs } from '../../../engine/workout';
 import { nearestSnap, rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
@@ -34,9 +34,11 @@ import { INK, WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
 import { DATA, SIZE, useBarLook, useLook, type Ink } from '../../ui/theme';
 import { provide, setFoot, setMini, toast, useNav } from '../../nav';
+import { bringInSets, setsWaiting } from '../../data/liveWorkout';
 import { act, atTap, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { ExerciseCard, type RowView } from './ExerciseCard';
 import { haptic } from '../../ui/haptics';
+import { useScreenOn } from '../../ui/keepAwake';
 import { HoldButton } from './HoldButton';
 import { Focus } from './Focus';
 import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
@@ -106,10 +108,13 @@ export function WorkoutLayer() {
   const insets = useSafeAreaInsets();
   const lang = d.lang, unit = d.unit;
   const [finished, setFinished] = useState<{ id: string; name: string; sum: Sum } | null>(null);
-  const session = d.open;
+  // nothing left to rest for: no countdown and no buzz after the last set
+  const session = useMemo(() => { const s = d.open; return s?.rest && !restNow(d.records, s) ? { ...s, rest: undefined } : s; }, [d.open, d.records]);
   const visible = !!session || !!finished;
   // while a workout is open its small bar rests on the tab bar on every tab: pages keep clear of it (nav.setMini)
   useEffect(() => { setMini(session ? MINI : 0); return () => setMini(0); }, [!!session]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useScreenOn(session ? screenOnUntil(d.records, session) : null);
 
   // ── the sheet's position ───────────────────────────
   // Small, the sheet rests on the floating tab bar (its whole height from the screen's bottom edge).
@@ -233,7 +238,7 @@ export function WorkoutLayer() {
     const history = performancesByExercise(d.records, groups.map((g) => g.slot.exerciseId), session.id);
     const cards = groups.map((g) => {
       const x = exerciseInfo(g.slot.exerciseId, d.records);
-      const past = history.get(g.slot.exerciseId) ?? [];
+      const past = pastOf(history.get(g.slot.exerciseId) ?? [], blockOf(d.records, g.slot));
       const prevSets = past[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
       const rows: RowView[] = shownSets(g.sets, prevSets).map(({ set, number, prev, values }) => {
         const warm = number === null;
@@ -288,10 +293,11 @@ export function WorkoutLayer() {
 
   const notBest = (id: string) => setBests((b) => { const n = new Set(b); n.delete(id); return n; });
   const logSet = (set: WorkSet, typed?: Values) => {
-    const r = doneSet(atTap(), set.id, typed);
+    // from the pad: a set logged on the lock screen while it was open takes the pad's numbers
+    const r = typed ? logNumbers(atTap(), set.id, typed) : doneSet(atTap(), set.id);
     if (!r.ok) { if (r.why === 'empty') openPad(set); return; } // nothing to log yet: ask for the numbers
     haptic.tap();
-    if (r.best) { setBests((b) => new Set(b).add(set.id)); setTimeout(haptic.success, 180); }
+    if ('best' in r && r.best) { setBests((b) => new Set(b).add(set.id)); setTimeout(haptic.success, 180); }
     act(r);
   };
   const tick = (set: WorkSet) => {
@@ -322,15 +328,19 @@ export function WorkoutLayer() {
   const padSave = (v: Values) => {
     const p = pad;
     setPad(null);
-    const fresh = p && (d.records.find((r) => r.id === p.set.id) as WorkSet | undefined);
-    if (p && fresh?.done) save(p.set.id, v);
+    if (p) save(p.set.id, v);
   };
   const padLog = (v: Values) => { const p = pad; setPad(null); if (p) logSet(p.set, v); };
 
   const discard = () => { if (session) act(discardWorkout(atTap(), session.id), t(lang, 'thrownAway')); };
   const finish = () => {
     if (!session || !view) return;
-    if (view.tl.done === 0) { discard(); return; }
+    if (view.tl.done > 0) { finishNow(session); return; }
+    if (!setsWaiting(session.id)) { discard(); return; }
+    // one was logged on the lock screen and isn't in yet: it comes in first, and is never thrown away as "nothing logged"
+    void bringInSets(session.id).then((all) => (all ? finishNow(session) : toast(t(lang, 'notSaved'))), () => toast(t(lang, 'notSaved')));
+  };
+  const finishNow = (session: Session) => {
     // the summary shows at once; if the save fails the workout comes back (the engine takes the change back) and so must
     // the sheet, with a note, instead of a summary of a workout that isn't saved
     // only this workout's summary goes: a late failure never clears the summary of one finished after it

@@ -86,11 +86,28 @@ describe('what he did is written down', () => {
     expect(e.all('healthDay').some((x) => x.sleepMin)).toBe(false);
   });
 
-  it('the watch keeps its night, and he is told so', async () => {
-    const f = await chat([{ id: 's1', kind: 'sleep', day, at: 1, tz: TZ, start: 0, end: 7 * 3600e3, source: 'watch' } as unknown as NewRecord]);
-    const shown = await f.tell('slept 6 hours', { how: 'do', name: 'log_sleep', minutes: 360, day });
+  it('the watch keeps its night, and he is told so; where it has only a piece or a nap, what he says is the night', async () => {
+    const watch = (from: string, to: string) => ({ id: 's1', kind: 'sleep', day, at: 1, tz: TZ, start: Date.parse(from), end: Date.parse(to), source: 'watch', minutes: Math.round((Date.parse(to) - Date.parse(from)) / 60_000) }) as unknown as NewRecord;
+    const slept = { how: 'do', name: 'log_sleep', minutes: 360, day } as Act;
+    const f = await chat([watch('2026-11-01T23:00:00+01:00', '2026-11-02T06:00:00+01:00')]);
+    const shown = await f.tell('slept 6 hours', slept);
     expect(shown.did).toEqual([]);
     expect(shown.text).toMatch(/watch/);
+    for (const [from, to] of [['2026-11-01T23:00:00+01:00', '2026-11-02T01:00:00+01:00'], ['2026-11-02T07:00:00+01:00', '2026-11-02T07:40:00+01:00']]) {
+      const g = await chat([watch(from, to)]);
+      expect((await g.tell('slept 6 hours', slept)).did).toHaveLength(1);
+      expect(g.e.all('healthDay')[0]).toMatchObject({ day, sleepMin: 360, sleepSaid: true });
+    }
+  });
+
+  it('a nap alone is no night', async () => {
+    const { e, tell } = await chat();
+    await tell('took a one hour nap', { how: 'do', name: 'log_sleep', minutes: 60, day });
+    expect(e.all('healthDay')[0]).toMatchObject({ sleepMin: 60 });
+    expect(e.all('healthDay')[0]).not.toHaveProperty('sleepSaid');
+    await tell('slept 6 hours last night', { how: 'do', name: 'log_sleep', minutes: 360, day });
+    await tell('another nap, 30 minutes', { how: 'do', name: 'log_sleep', minutes: 30, day });
+    expect(e.all('healthDay')[0]).toMatchObject({ sleepMin: 390, sleepSaid: true });
   });
 
   it('sets go into the open workout, else into a finished one for that day; undo leaves nothing', async () => {

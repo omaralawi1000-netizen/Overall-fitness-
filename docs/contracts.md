@@ -143,17 +143,13 @@ after the clock was set is right already and is left alone. Until that line is i
 - **The Coach logging a set by words during a running workout: settled 22 Dec.** It keeps writing to the engine; the
   hand-over carries it to the lock screen like any other change in the app.
 - **The engine working out an edit without saving: not needed** with history first.
-- **Supersets** (native session and Coach thread; they come back with the remake, stage 3). The format can hold them
-  without breaking old journals. The list is already set by set, in the order he does them, and every set names its
-  exercise (`slotId`), so a superset is just a list that alternates (A1, B1, A2, B2). History can already keep one:
-  each exercise stays one slot with its sets in order, and the slots share the engine's `supersetGroup`. The change,
-  when it lands: journal format 3 adds an optional `supersetGroup` on each set; the core then accepts a list that
-  alternates only between exercises with the same group (still refused otherwise); recording sets `supersetGroup` on
-  the slots and puts the slots in order of first appearance. Older files stay valid as they are (they never
-  alternate) and are read by the new core unchanged; an old core meeting a format 3 file says "update Aven" instead of
-  misreading it (`readFormat`, already tested). Until then the core refuses a list that alternates.
-- **One rest per exercise** (native session): history keeps the rest on the exercise, not on each set, so the core
-  refuses a list where sets of one exercise have different rests. A longer rest after one hard set needs history to
+- **Supersets: settled 24 Dec, without a new journal format.** The list handed over was already set by set in the order he
+  does them, so two exercises in turn are a list that goes back and forth (A1, B1, A2, B2), each set with its own rest: none
+  in the middle of a round. Only `workout.adopt` may bring such a list (`readSets(raw, handed)` in `journal.ts`, the same in
+  `Rules.kt`), because history has the pair itself (`supersetGroup` on the slots) and takes nothing about it back from the
+  core. `workout.edit` still refuses it. Old journals read as before.
+- **One rest per exercise** (native session): history keeps the rest on the exercise, not on each set, so outside a
+  hand-over the core refuses a list where sets of one exercise have different rests. A longer rest after one hard set needs history to
   keep a rest per set first.
 - **The Coach's notice door** (plan 3.4) shares the core's store but is not one of these three contracts.
 

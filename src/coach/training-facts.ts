@@ -135,6 +135,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   const sleepDiscrepancies: NonNullable<TrainingFacts['sleepDiscrepancies']> = [];
   const intervals = new Map<string, SleepInterval[]>();
   const totals = new Map<string, SleepDay>();
+  const said = new Map<string, SleepDay>();
   const addInterval = (d: string, start: number, end: number, minutes: number | undefined, source: string, tz: string) => {
     const elapsed = (end - start) / 60000;
     const asleep = minutes ?? elapsed;
@@ -149,12 +150,17 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   for (const h of health) {
     const d = dayOf(h);
     if (diffDays(today, d) >= 14) continue;
-    if (h.sleepStart !== undefined && h.sleepEnd !== undefined) addInterval(d, h.sleepStart, h.sleepEnd, h.sleepMin, 'health log', h.tz ?? o.tz);
+    if (h.sleepSaid && h.sleepMin) { said.set(d, { hours: h.sleepMin / 60, source: 'their own words' }); continue; }
+    const elapsed = h.sleepStart !== undefined && h.sleepEnd !== undefined ? (h.sleepEnd - h.sleepStart) / 60000 : undefined;
+    // more sleep than its times hold: the whole day, with the times of only its longest sleep (as in health/sleep.ts), so only the total is known
+    if (elapsed !== undefined && !(h.sleepMin! > elapsed + 1)) addInterval(d, h.sleepStart!, h.sleepEnd!, h.sleepMin && Math.min(h.sleepMin, elapsed), 'health log', h.tz ?? o.tz);
     else if (h.sleepMin !== undefined && h.sleepMin > 0) totals.set(d, { hours: h.sleepMin / 60, source: 'health day total' });
   }
   const conflictingSleepDays: string[] = [];
   for (const [d, list] of intervals) {
-    const sleepDay = sleepHours(list);
+    const sleepDay = sleepHours(list), own = said.get(d);
+    // what they wrote down stays, unless the watch says the same night and knows more about it (as in health/sleep.ts)
+    if (own && !(sleepDay && Math.abs(sleepDay.hours - own.hours) * 60 <= 30)) continue;
     if (!sleepDay) { totals.delete(d); conflictingSleepDays.push(d); continue; }
     // A health-day total has no intervals. Separate logs for the same day may already be included in it.
     const summary = totals.get(d);
@@ -164,8 +170,8 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
       totals.delete(d);
       sleepDiscrepancies.push({ day: d, dailyHours: oneDecimal(summary.hours), intervalHours: oneDecimal(sleepDay.hours) });
     } else totals.set(d, { ...summary, episodes: sleepDay.episodes });
-
   }
+  for (const [d, own] of said) if (!totals.has(d)) totals.set(d, own);
   const currentFrom = addDays(today, -6);
   const recent = [...totals].filter(([d]) => d >= currentFrom);
   const nights = recent.map(([, s]) => s.hours);

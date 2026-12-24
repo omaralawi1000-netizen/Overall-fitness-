@@ -123,6 +123,13 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
 /** Lines that say nothing new to history: a take-over or a closing repeats what history said, the rest timer's are its own. */
 const silent = (l: JournalLine) => ['workout.adopt', 'rest.alarm', 'rest.alerted'].includes(l.command) || l.effect.ended === 'closed';
 
+/** The lines history doesn't hold yet: the ones a file brings that a cut-off restore left out. */
+export async function notRecorded(e: Engine, lines: readonly JournalLine[], after: Readonly<Record<string, number>>): Promise<JournalLine[]> {
+  const through = new Map<string, number>();
+  for (const id of new Set(lines.map((l) => l.workoutId))) through.set(id, Math.max(Object.hasOwn(after, id) ? after[id] : 0, await lastRecorded(e, lines.filter((l) => l.workoutId === id))));
+  return lines.filter((l) => l.seq > through.get(l.workoutId)! && !silent(l));
+}
+
 /** Record one line: why it could not be recorded, or whether it changed nothing in history. */
 async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStartHour?: number }): Promise<{ why?: string; quiet?: true }> {
   const id = lineActionId(line);
@@ -139,7 +146,7 @@ async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStar
     let why: string | undefined;
     const ops = (stored: AnyRecord[]) => {
       if (line.effect.undid === 'set.done' && at(stored.find((r) => r.id === line.effect.setId)) !== its) return [];
-      const out = toOps(line, stored, o);
+      const out = toOps(line, stored, { ...o, restSince: changedRestSince(e, line) });
       if (typeof out === 'string') { why = out; return []; }
       return out;
     };
@@ -154,6 +161,13 @@ async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStar
   }
 }
 
+/** The app changed the same rest after this line (skipped it, or added time) without having read the line yet. */
+function changedRestSince(e: Engine, line: JournalLine): boolean {
+  const now = line.effect.rest;
+  return e.actions().some((a) => a.at > line.atWall && !a.id.startsWith('journal:') && a.changes.some((c) => c.id === line.workoutId && !!c.after && 'rest' in c.after
+    && (!now || (c.before as { rest?: Rest } | null)?.rest?.afterSetId === now.afterSetId)));
+}
+
 function label(line: JournalLine): string {
   const what: Record<string, string> = { 'workout.start': 'Started the workout', 'set.done': 'Logged a set', 'set.adjust': 'Changed the next set',
     'rest.add': 'Changed the rest', 'rest.skip': 'Skipped the rest', 'undo.last': 'Undid the last change', 'workout.edit': 'Edited the workout',
@@ -166,7 +180,8 @@ const NUMBERS = ['kg', 'reps', 'durationSec', 'distanceM'];
 /** The core's plan holds only the numbers, and holds all of them: they replace the engine's numbers; anything else on
  * the engine's plan (a routine's rep range) stays. */
 const planned = (was: SetPlan | undefined, n: Numbers): SetPlan => {
-  const keep = Object.fromEntries(Object.entries(was ?? {}).filter(([k]) => !NUMBERS.includes(k)));
+  // a time he cleared (0) isn't among the core's numbers, and stays cleared
+  const keep = Object.fromEntries(Object.entries(was ?? {}).filter(([k, v]) => !NUMBERS.includes(k) || (k === 'durationSec' && v === 0)));
   return { ...keep, ...n };
 };
 const done = (d: Numbers & { atWall: number }): SetDone => {
@@ -178,7 +193,7 @@ const done = (d: Numbers & { atWall: number }): SetDone => {
  * The engine operations for one line, worked out from the records as they are, or why that is impossible. Reads only
  * the workout itself, its slots and sets, and the line's set (recordLine hands over just those).
  */
-export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; dayStartHour?: number }): Op[] | string {
+export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; dayStartHour?: number; restSince?: boolean }): Op[] | string {
   const ef = line.effect;
   const byId = new Map(records.map((r) => [r.id, r]));
   const session = byId.get(line.workoutId) as Session | undefined;
@@ -244,9 +259,9 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     const at = Math.max(line.atWall, ef.logged?.atWall ?? 0);
     return session!.events.some((x) => x.at > at) || records.some((r) => r.kind === 'set' && !r.deleted && r.id !== ef.setId && r.sessionId === line.workoutId && !!r.done && r.done.at > at);
   }
-  /** The rest as this line left it, if it changed it. */
+  /** The rest as this line left it, if it changed it. The newest change to it wins: one made in the app since then stays. */
   function restOps(): Op[] {
-    if (ef.rest === undefined || !open || outdated()) return [];
+    if (ef.rest === undefined || !open || o.restSince || outdated()) return [];
     return ef.rest || session!.rest ? [{ op: 'update', id: session!.id, set: { rest: ef.rest ? restOf(ef.rest, line.command === 'set.done' ? undefined : session!.rest) : null } }] : [];
   }
 }

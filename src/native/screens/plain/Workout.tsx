@@ -1,11 +1,12 @@
 // Plain: a workout that is over, opened: every exercise with its sets, each one open to fix, add or take away, and the
 // name, day, time and length of the workout itself (docs/engine/LOGGING.md).
 import { addExerciseTo, addSetTo, correctExercise, deleteWorkout, fixSet, fixWorkout, markNotDone, removeExerciseFrom, removeSet, type SetInput } from '../../../engine/logWorkout';
+import { noteExercise } from '../../../engine/liveWorkout';
 import type { Routine, Session, Slot, WorkSet } from '../../../engine/model';
 import { editRoutine, routineFromWorkout, workoutChanges, type WorkoutChange } from '../../../engine/routines';
 import { wallClock } from '../../../engine/time';
 import { exerciseInfo, exerciseName, tally, type ExerciseInfo } from '../../../engine/training';
-import { displayToM, kgToDisplay, mToDisplay, parseNum, type DistanceUnit, type WeightUnit } from '../../../engine/units';
+import { displayToM, kgToDisplay, mToDisplay, parseDecimal, type DistanceUnit, type WeightUnit } from '../../../engine/units';
 import { sessionDay, setsOf, trainedSec } from '../../../engine/workout';
 import { goBack } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
@@ -15,8 +16,8 @@ import { pickExercise } from './Exercises';
 import { Button, Note, openForm, openMenu, Rows, save, saveOrSay, type FieldSpec } from './kit';
 import { clockText, dayText, distanceUnit, L, lengthText, readClock, setText, whyText } from './say';
 
-const num = (s: string) => (s.trim() ? parseNum(s) ?? NaN : null);
-const str = (n: number | undefined) => (n === undefined ? '' : String(Math.round(n * 100) / 100));
+const num = (s: string) => (s.trim() ? parseDecimal(s) ?? NaN : null);
+const str = (n: number | undefined, dp = 2) => (n === undefined ? '' : String(Math.round(n * 10 ** dp) / 10 ** dp));
 
 /** The boxes a set of this exercise has, filled with what it says now. */
 function setFields(x: ExerciseInfo, unit: WeightUnit, far: DistanceUnit, set?: WorkSet): FieldSpec[] {
@@ -24,7 +25,7 @@ function setFields(x: ExerciseInfo, unit: WeightUnit, far: DistanceUnit, set?: W
   return [
     ...(x.logType === 'duration' || x.logType === 'distance' ? [
       { key: 'min', label: L('Minutes', 'Minutter'), kind: 'number', value: d?.durationSec === undefined ? '' : str(d.durationSec / 60) } as FieldSpec,
-      ...(x.logType === 'distance' ? [{ key: 'far', label: far, kind: 'number', value: d?.distanceM === undefined ? '' : str(mToDisplay(d.distanceM, far)) } as FieldSpec] : []),
+      ...(x.logType === 'distance' ? [{ key: 'far', label: far, kind: 'number', value: d?.distanceM === undefined ? '' : str(mToDisplay(d.distanceM, far), 3) } as FieldSpec] : []),
     ] : [kg, { key: 'reps', label: L('Reps', 'Gentagelser'), kind: 'number', value: str(d?.reps) } as FieldSpec]),
     { key: 'type', label: L('Kind', 'Slags'), kind: 'choice', value: set?.type ?? 'working', options: [['working', L('Working set', 'Arbejdssæt')], ['warmup', L('Warm-up', 'Opvarmning')]] },
   ];
@@ -50,6 +51,8 @@ function changeText(c: WorkoutChange, name: (id: string) => string): string {
     case 'sets': return L(`${x}: ${c.now} sets, not ${c.was}`, `${x}: ${c.now} sæt, ikke ${c.was}`);
     case 'warm-ups': return L(`${x}: ${c.now} warm-up sets, not ${c.was}`, `${x}: ${c.now} opvarmningssæt, ikke ${c.was}`);
     case 'rest': return L(`${x}: rest ${c.now} s, not ${c.was}`, `${x}: pause ${c.now} s, ikke ${c.was}`);
+    case 'note': return c.note ? L(`${x}: the note “${c.note}”`, `${x}: noten “${c.note}”`) : L(`${x}: no note`, `${x}: ingen note`);
+    case 'pair': { const y = name(c.with!); return c.now ? L(`${x} and ${y} in turn`, `${x} og ${y} på skift`) : L(`${x} and ${y} one after the other`, `${x} og ${y} hver for sig`); }
     case 'order': return L('The order of the exercises', 'Rækkefølgen af øvelserne');
   }
 }
@@ -118,6 +121,7 @@ export function WorkoutPage({ id }: { id: string }) {
                 value: set.skipped ? L('Skipped', 'Sprunget over') : setText(x, set.done, d.unit, far), onPress: over ? () => editSet(x, slot, set) : undefined })),
               ...(over ? [{ key: 'more', label: L('Add a set, or change the exercise', 'Tilføj et sæt, eller skift øvelsen'), onPress: () => openMenu({ title: exerciseName(x, d.lang), items: [
                 { label: L('Add a set', 'Tilføj et sæt'), stays: true, onPress: () => editSet(x, slot) },
+                { label: slot.note ? L('Change the note', 'Ret noten') : L('Write a note', 'Skriv en note'), stays: true, onPress: () => openForm({ title: exerciseName(x, d.lang), fields: [{ key: 'note', label: L('Note', 'Note'), kind: 'text', value: slot.note ?? '' }], save: (v) => (v.note.trim() === (slot.note ?? '') ? null : save((c) => noteExercise(c, slot.id, v.note))) }) },
                 { label: L('It was another exercise', 'Det var en anden øvelse'), stays: true, onPress: () => pickExercise(d.records, (ex) => saveOrSay((c) => correctExercise(c, slot.id, ex))) },
                 { label: L('Remove the exercise', 'Fjern øvelsen'), danger: true, onPress: () => saveOrSay((c) => removeExerciseFrom(c, slot.id)) },
               ] }) }] : []),

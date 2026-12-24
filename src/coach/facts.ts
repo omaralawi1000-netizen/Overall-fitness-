@@ -15,6 +15,7 @@ import { judgeWeightGoal, recordedWeighIns, trustedWeights, weightTrend } from '
 import { memoryPeriod } from '../engine/derived';
 import { habits, type Habit } from '../food/recent';
 import { dailyFoods } from '../engine/planned-meals';
+import { targetsOn } from '../engine/target-days';
 import { addDays, dayKeyAt, diffDays, startOfWeek, wallClock, weekdayOf } from '../engine/time';
 import { dismissibleCheckIns, recentCheckInOutcomes, quietCheckInTopics } from './check-in';
 import { numbersIn } from './untrusted';
@@ -188,9 +189,11 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     if (full.length >= 3) food28.push({ id: `food28.${k}AvgComplete`, value: Math.round(full.reduce((s, v) => s + v, 0) / full.length), unit, confidence: sureness(fullDays), note: `average of ${full.length} complete days${est ? `, ${est} with estimated foods` : ''}` });
     const any = logged.map((d) => perDay.get(d)![k]).filter((v): v is number => v !== undefined);
     if (any.length && any.length > full.length) food28.push({ id: `food28.${k}AvgLogged`, value: Math.round(any.reduce((s, v) => s + v, 0) / any.length), unit, confidence: 'partial', note: `average of what was logged on ${any.length} days; logs may be missing food` });
-    const t = targets[k as keyof typeof targets];
-    if (k === 'protein' && typeof t === 'number' && any.length) {
-      food28.push({ id: 'food28.proteinTargetDays', value: any.filter((v) => v >= t).length, unit: `of ${any.length} logged days`, confidence: 'measured', note: `days with at least ${t} g protein logged` });
+    // each day against the goal it had then, only where there was one
+    const aimed = k === 'protein' ? logged.flatMap((d) => { const v = perDay.get(d)!.protein, goal = targetsOn(settings, d).protein; return v !== undefined && goal !== undefined ? [{ v, goal }] : []; }) : [];
+    if (aimed.length) {
+      const goals = [...new Set(aimed.map((x) => x.goal))];
+      food28.push({ id: 'food28.proteinTargetDays', value: aimed.filter((x) => x.v >= x.goal).length, unit: `of ${aimed.length} logged days`, confidence: 'measured', note: goals.length === 1 ? `days with at least ${goals[0]} g protein logged` : 'days that reached the protein goal they had; it changed in this time' });
     }
   }
   // A low partial average can warrant a coverage question when the person's decision depends on intake.

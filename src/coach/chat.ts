@@ -34,7 +34,7 @@ export const COACH_SEARCHES_A_DAY = 10;
 export interface Card {
   tier: Answer['tier']; model: string; said: string; earlier: CoachTurn[]; facts: string;
   /** `undoes`: this line took back that earlier change ("undo" in words), so its own Undo brings it back */
-  did: { actionId: string; label: string; undone?: boolean; fresh?: boolean; undoes?: string }[];
+  did: { actionId: string; label: string; undone?: boolean; fresh?: boolean; undoes?: string; /** made on another phone (a restored talk): nothing to undo here */ gone?: true }[];
   offer?: Offer & { applied?: boolean };
   show?: Chart;
   /** a button to a page of the app */
