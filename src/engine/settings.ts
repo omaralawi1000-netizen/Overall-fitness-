@@ -3,7 +3,7 @@
  * settings screen and the Coach both change settings through here (`changeSetting`, `undoSetting`), so they can never
  * disagree. Stored numbers never change with a unit: a unit is only how they are shown and typed.
  */
-import type { Engine } from './engine';
+import type { ActionInput, Engine } from './engine';
 import type { AnyRecord, DayNote, FoodLog, Settings, Source } from './model';
 import { plannedMealOf, readPlannedMeal } from './planned-meals';
 import type { NewRecord, Op } from './plan';
@@ -155,6 +155,22 @@ export function dayMoves(records: AnyRecord[], o: { now: number; tz: string; fro
   });
 }
 
+/** The settings record where there is none: a new one, or the deleted one started over. */
+function firstSettings(all: readonly AnyRecord[], source: Source, more: Partial<Settings> = {}): Op {
+  const gone = all.find((r) => r.kind === 'settings');
+  return gone ? { op: 'update', id: gone.id, set: { deleted: null, source, name: null, body: null, weightSteps: null, ...defaultSettings(), ...more } }
+    : { op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings(), ...more } as NewRecord };
+}
+
+/** Their own weight jump for one lift, in kg, from which its next weights are worked out (training.ts); null: the app picks it. */
+export function setWeightStep(records: readonly AnyRecord[], o: { exerciseId: string; kg: number | null }): { ok: false; why: 'badNumber' | 'same' } | { ok: true; action: ActionInput } {
+  const cur = liveSettings(records), { [o.exerciseId]: was, ...rest } = cur?.weightSteps ?? {}, kg = o.kg === null ? undefined : Math.round(o.kg * 1000) / 1000;
+  if (kg !== undefined && !(kg > 0 && kg <= 50)) return { ok: false, why: 'badNumber' };
+  if (kg === was) return { ok: false, why: 'same' };
+  const weightSteps = { ...rest, ...(kg === undefined ? {} : { [o.exerciseId]: kg }) };
+  return { ok: true, action: { type: 'settings.change', label: 'Changed the weight jump', ops: [cur ? { op: 'update', id: cur.id, set: { weightSteps } } : firstSettings(records, 'tap', { weightSteps })] } };
+}
+
 export type Changed = { ok: true; actionId: string; label: string } | { ok: false; reason: string };
 
 /**
@@ -171,12 +187,7 @@ export async function changeSetting(e: Engine, key: SettingKey, value: unknown, 
   if (before === parsed) return { ok: false, reason: `${spec.label[0]} is already ${shown(key, parsed, false)}` };
   const source = o.source ?? 'tap', { now, tz } = e.moment();
   // The record itself is made in an action of its own, so undoing a change never has to take the whole record away.
-  const made = await e.commit({ type: 'settings.start', label: 'Settings', source, ops: [], opsFrom: (all): Op[] => {
-    if (liveSettings(all)) return [];
-    const gone = all.find((r) => r.kind === 'settings');
-    return gone ? [{ op: 'update', id: gone.id, set: { deleted: null, source, name: null, body: null, weightSteps: null, ...defaultSettings() } }]
-      : [{ op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings() } as NewRecord }];
-  } });
+  const made = await e.commit({ type: 'settings.start', label: 'Settings', source, ops: [], opsFrom: (all) => (liveSettings(all) ? [] : [firstSettings(all, source)]) });
   if (made.status === 'failed') return { ok: false, reason: made.error!.message };
   const da = (key === 'language' ? parsed : readSetting(e.allRecords(), 'language')) === 'da';
   const label = `${spec.label[da ? 1 : 0]}: ${shown(key, before, da)} → ${shown(key, parsed, da)}`;

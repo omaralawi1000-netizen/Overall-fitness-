@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
 import type { AnyRecord, FoodLog, Settings, WorkSet } from '../../src/engine/model';
 import type { NewRecord, Op } from '../../src/engine/plan';
-import { changeSetting, readSetting, SETTING_KEYS, undoSetting, type SettingKey } from '../../src/engine/settings';
+import { changeSetting, readSetting, setWeightStep, SETTING_KEYS, undoSetting, type SettingKey } from '../../src/engine/settings';
 import { dayKeyAt, startOfWeek } from '../../src/engine/time';
 import { beginPlanned, sessionDay } from '../../src/engine/workout';
 import type { Session } from '../../src/engine/model';
@@ -318,5 +318,37 @@ describe('moving the start of the week', () => {
     const r = await set(e, 'weekStart', 0);
     expect(e.actions().find((a) => a.id === r.actionId)!.changes.map((c) => c.kind)).toEqual(['settings']);
     expect(startOfWeek('2026-11-02', settings(e).weekStart)).toBe('2026-11-01');
+  });
+});
+
+describe('their own weight jump for one lift', () => {
+  const step = async (e: Engine, exerciseId: string, kg: number | null) => {
+    const r = setWeightStep(e.allRecords(), { exerciseId, kg });
+    if (!r.ok) return r.why;
+    const done = await e.commit({ ...r.action, source: 'tap' });
+    if (done.status !== 'saved') throw new Error(JSON.stringify(done));
+    return done.action!.id;
+  };
+  it('is kept per lift, can be taken back, and goes back to the app’s own choice when emptied', async () => {
+    const { e } = await fresh();
+    await step(e, 'bench-press', 1.25);
+    const id = await step(e, 'dips', 5);
+    expect(settings(e)).toMatchObject({ language: 'en', weightSteps: { 'bench-press': 1.25, dips: 5 } });
+    await e.undo(id);
+    expect(settings(e).weightSteps).toEqual({ 'bench-press': 1.25 });
+    await step(e, 'bench-press', null);
+    expect(settings(e).weightSteps).toEqual({});
+  });
+  it('comes back after everything was deleted, without the old ones', async () => {
+    const { e } = await fresh();
+    await step(e, 'bench-press', 1.25);
+    await put(e, { op: 'delete', id: 'settings' });
+    await step(e, 'dips', 5);
+    expect(settings(e).weightSteps).toEqual({ dips: 5 });
+  });
+  it.each([[0, 'badNumber'], [-1, 'badNumber'], [NaN, 'badNumber'], [51, 'badNumber'], [null, 'same']])('%s is refused', async (kg, why) => {
+    const { e } = await fresh();
+    expect(await step(e, 'dips', kg)).toBe(why);
+    expect(e.allRecords()).toEqual([]);
   });
 });
