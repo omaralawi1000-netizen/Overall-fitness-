@@ -118,7 +118,7 @@ taking the last one's; then quiet. `Nudge.kt` has the times, `Core.remind` says 
 - **Anything he does starts over:** Done, +30, Skip, a change in Aven. **+2 min** (the machine is taken) is a new rest. Swiping a
   card away is not an answer: the next one still comes.
 - **Locked: always one card, always with Done in sight, never a need to unfold** (Omar, 24 Dec: "put the done button just without being expanded"). Not only when
-  the rest is over: before the first set ("Back Squat", "Warm-up · 40 kg × 8"), in a rest ("Rest 1:45 · Back Squat", counting down), after Skip, paused (Resume stands there), and
+  the rest is over: before the first set ("Back Squat", "Warm-up · 40 kg × 8"), in a rest ("Rest 01:45 · Back Squat", counting down), after Skip, paused (Resume stands there), and
   unlocked and locked again. Unfolded it has the other buttons.
   - *Why it is one rule:* Android's plain card, the only kind the live bar takes, hides Done until it is unfolded. And no app can tell whether a OnePlus really draws its live bar.
     So nothing is guessed: **locked it is our own card, unlocked it is Android's plain one**, in the live bar where there is one. It changes over when he locks or unlocks (`Surfaces.build`, `WorkoutService.look`).
