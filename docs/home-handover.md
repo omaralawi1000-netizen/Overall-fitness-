@@ -4,7 +4,7 @@
 
 24 Dec 2026, 03:50. Omar, 03:41: **"The big number is not how I want it, but let's just settle it. That's a little polish we can do in the big polish one."**
 
-So Home's look is settled, the number is not. It is not a yes to the live app. At 03:56 he said how the number should be: big, behind the scene, like before. **The rule and the stills are at the top of section 2. He has not seen the stills yet.**
+So Home's look is settled, the number is not. It is not a yes to the live app. At 03:56 he said how the number should be: big, behind the scene, like before. **The rule and the stills are at the top of section 2. He has seen `for-omar-1.jpg` and asked one thing of it (the forest, 15:42), then: "we need to stop polishing this for now. We need to have it in the full polish session." So nothing more is drawn on Home until that session.**
 
 All files: shared folder `aven2/home-back-2026-12-24/` unless a path says otherwise.
 
@@ -52,7 +52,7 @@ Where it stands (part of the screen's height at 412 x 892; `LAND` in `embed.py`)
 | Hot springs | 54.0 % | on the plain, the steam drifts over it |
 | Waterfall | 51.8 % | in the sea, behind the green cliff |
 | Peaks above the clouds | 50.3 % | in the sea of clouds, in front of the peaks |
-| Forest | 64.5 % | on the ground between the trunks, as he liked it |
+| Forest | 64.5 % | **WRONG in these stills: it hangs in the mist above the leaves. Omar, 24 Dec 15:42: "Why did you remove this from the ground? It was good before."** See the first line under "Still weak" |
 
 **Digits:** two digits stand in the widest drawing, three (112, 62.5) one narrower, four and times (1947, 7:40) two narrower; at the cliffs and in the desert numbers of three digits and more go one further. So long numbers stand taller and the land hides less. Whoever makes it move: the drawing changes between places, so swap it unseen in a flight.
 
@@ -61,6 +61,7 @@ Where it stands (part of the screen's height at 412 x 892; `LAND` in `embed.py`)
 **A shorter number at the bridge was tried and dropped** (squeezed from below like the iPhone's clock, 82 % as tall): it hangs right above the glass with nothing under it, the same as the 30 he turned down on 23 Dec 22:12 ("it just looks bad"). When the widgets cover what it stands on, it goes small.
 
 **Still weak:**
+- **THE FOREST, FIRST THING TO FIX.** The one he liked (23 Dec 22:11 "That stands on the ground and the trees are there", 22:37 "very well done there") has the forest framed closer: `zoom: 1.25, pan: [-0.044, -0.070]` in `src/native/home/page/places.js`, with the near trunks from `WOOD` in `home.js`. That is what the test app still shows. When the page went back to the first approved pictures (24 Dec 00:31), that framing got lost, but the number's foot kept its height, so since then it stands in the mist: in his newest link and in these stills. The fix is the app's framing back, not a new spot for the number. Picture of the good one: `aven2/home-number-up-2026-12-23/place-goes-up-forest.jpg`, left. Check then what a swipe up does there.
 - The desert: in 112 the 2 is told by its curve and its long stroke, its foot is still behind the dune. Higher up the 1s float over the ground; in front of the dune it looks pasted on.
 - The salt flat with 62.5: the mountain hides the loop of the 6. Whole numbers are fine. Not moved, because this is the picture he approved; showing 63 there or taking another place that morning would solve it.
 - The bridge and the forest stand low, so there it always goes small on a swipe up, also with lower widgets.
