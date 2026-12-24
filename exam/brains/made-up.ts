@@ -1,4 +1,5 @@
 // A made-up person's autumn, and the screen's own conversation code around them: shared by tour.test.ts and life.test.ts.
+import { readFileSync } from 'node:fs';
 import { IDBFactory } from 'fake-indexeddb';
 import { claudeAsk } from '../../src/coach/claude-web';
 import { coachChat, type Kept } from '../../src/coach/chat';
@@ -58,6 +59,6 @@ export async function appOf(o: { name: string; lang: 'en' | 'da'; records: NewRe
   };
   const map = new Map<string, string>();
   const kept: Kept = { get: <T,>(k: string, d: T) => (map.has(k) ? JSON.parse(map.get(k)!) as T : d), put: (k, v) => { map.set(k, JSON.stringify(v)); return true; } };
-  const chat = coachChat({ engine: () => e, hasKey: () => !o.phone, kept, lang: () => o.lang, tz: () => TZ, now: o.now, ...(process.env.SEARCH ? { search: { searcher: async () => ({ passages: [], ms: 1, error: 'no search in the exam' }), on: () => true } } : {}), ask: o.phone ? async () => ({ error: 'NEEDS THE AI', usd: 0, ms: 0 }) : claude, foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../src/food/for-coach')).lookupFoods(name, f) } as never);
+  const chat = coachChat({ engine: () => e, hasKey: () => !o.phone, kept, lang: () => o.lang, tz: () => TZ, now: o.now, readPhoto: async (name: string) => ({ data: readFileSync(new URL(`photos/${name}.jpg`, import.meta.url)).toString('base64'), type: 'image/jpeg' }), ...(process.env.SEARCH ? { search: { searcher: async () => ({ passages: [], ms: 1, error: 'no search in the exam' }), on: () => true } } : {}), ask: o.phone ? async () => ({ error: 'NEEDS THE AI', usd: 0, ms: 0 }) : claude, foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../src/food/for-coach')).lookupFoods(name, f) } as never);
   return { e, chat, cause: () => cause, /** what the last turn did, emptied by reading it */ trail: () => trail.splice(0) };
 }

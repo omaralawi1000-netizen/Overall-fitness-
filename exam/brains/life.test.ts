@@ -5,6 +5,7 @@ import { it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { cardText } from '../../src/coach/chat';
 import type { NewRecord } from '../../src/engine/plan';
+import { photoText } from '../../src/coach/photo';
 import { addDays } from '../../src/engine/time';
 import { dayFood } from '../../src/food/totals';
 import { homeDay } from '../../src/home/home';
@@ -12,7 +13,7 @@ import { appOf, at, person, TZ } from './made-up';
 
 /** Monday of the lived week; the person's own autumn runs up to the Sunday before it. */
 const MON = '2026-12-14', day = (n: number) => addDays(MON, n);
-/** 'home' = they open the app and look; 'tap' = they press the button under the last answer; records = done by hand, without a word; other text = said to the Coach. */
+/** 'home' = they open the app and look; 'tap' = they press the button under the last answer; records = done by hand, without a word; 'photo:bowl how was that' = photos/bowl.jpg sent with those words; other text = said to the Coach. */
 type Step = string | NewRecord[];
 interface Life { id: string; lang?: 'da'; about: string; who?: (rs: NewRecord[]) => NewRecord[]; days: [n: number, time: string, ...Step[]][] }
 
@@ -77,6 +78,12 @@ const MOMENTS: Life[] = [
   { id: 'takedown', about: 'lost, but did the one thing he wanted', days: [[3, '16:00', 'saturday I got a match, I just want one clean takedown'], [5, '17:00', 'lost 8-2 but I got the takedown']] },
   { id: 'twonotone', about: 'past midnight, about yesterday', days: [[4, '19:00', 'had a cheeseburger'], [5, '00:07', 'it was two not one']] },
   { id: 'plates', about: 'plates on the bar', days: [[4, '16:05', 'what plates do I put on for 125']] },
+  // real pictures: two plates (Unsplash), a gym machine (Pexels), a protein bar's label (Open Food Facts, CC BY-SA), a program drawn as a notebook page
+  { id: 'plate', about: 'a photo of dinner, then a word about it', days: [[1, '18:40', 'photo:salmon', 'the salmon was more like 200 grams', 'enough protein today?']] },
+  { id: 'bowl', about: 'a bowl from a canteen', days: [[1, '12:20', 'photo:bowl had this for lunch']] },
+  { id: 'label', about: 'the back of a bar', days: [[1, '15:30', 'photo:bar-label had one of these']] },
+  { id: 'machine', about: 'a machine they do not know', days: [[2, '16:10', trained(2, '16:00', 'Push', [['bench-press', [[95, 6], [95, 5]]]], true), 'photo:cable-machine what is this and can I use it today']] },
+  { id: 'program', about: 'a program on paper', days: [[0, '17:00', 'photo:program a guy at the gym wrote me this, any good?', 'yeah set it up', 'home']] },
   { id: 'aside', about: 'plates said instead of the weight', days: [[2, '16:10', trained(2, '16:00', 'Push', [['bench-press', []]], true), 'bench, a twenty and a ten on each side, five reps']] },
   { id: 'thirteen', about: 'a little short at bedtime', days: [[3, '22:45', [ate(3, '07:30', 'breakfast', 'Skyr med müsli', 350, 420, 34), ate(3, '12:15', 'lunch', 'Rugbrød med makrel', 220, 510, 27), ate(3, '18:30', 'dinner', 'Kylling og ris', 800, 1010, 86)], 'im 13 grams short on protein do I need to eat more']] },
   { id: 'twinge', about: 'the back in the middle of a workout', days: [[4, '16:20', trained(4, '16:00', 'Pull', [['deadlift', [[140, 5]]], ['barbell-row', []]], true), 'felt a twinge in my back on that last deadlift']] },
@@ -102,7 +109,8 @@ it('life', async () => {
         if (step === 'home') { const h = homeDay(e.allRecords(), { now, tz: TZ, lang }), m = h.moments[h.now]; lines.push(`${time} HOME SAYS: ${m?.say[0] ?? '-'}${m?.pill ? ` [${Object.values(m.pill).filter((x) => typeof x === 'string').join(' / ')}]` : ''}`); const ask = await chat.checkInOnOpen(); if (ask) lines.push(`${time} COACH ASKS: ${cardText(ask)}`); continue; }
         if (step === 'tap') { lines.push(`${time} (taps the button: ${last && await chat.apply(last) ? 'done' : 'there was nothing to tap'})`); continue; }
         if (usd >= cap) { lines.push('STOPPED AT THE CAP'); return void out.set(c.id, lines.join('\n')); }
-        said++; chat.mine(step); const t0 = Date.now(), r = await chat.answer(step); lines.push(`${time} ME: ${step}`);
+        const [, photo, words] = /^photo:(\S+)\s*(.*)$/su.exec(step) ?? [undefined, undefined, step], text = photo ? photoText(words, lang) : words;
+        said++; chat.mine(text, photo); const t0 = Date.now(), r = await chat.answer(text); lines.push(`${time} ME: ${step}`);
         if (!r.ok) { lines.push(`      FAILED: ${r.error} [${r.cause?.split('\n').slice(0, 3).join(' ') ?? cause()}]`); continue; }
         const a = r.msg.a!; usd += a.usd ?? 0; last = r.msg.id;
         const extra = [a.did.length ? `did: ${a.did.map((d) => d.label).join(' | ')}` : '', a.offer ? `button: ${JSON.stringify(a.offer).slice(0, 220)}` : '', 'open' in a && a.open ? `opens: ${JSON.stringify(a.open)}` : ''].filter(Boolean);
