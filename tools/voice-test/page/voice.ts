@@ -7,7 +7,7 @@ import { packed, soundLine, unpacked, type Sound } from './sound';
 import type { Said, Tool } from './hands';
 
 export type Route = 'google' | 'realtime' | 'live';
-export interface Session { id: string; token?: string; model: string; voice: string; route: Route; instruction: string; tools: Tool[] }
+export interface Session { id: string; token?: string; model: string; voice: string; route: Route; through?: boolean; instruction: string; tools: Tool[] }
 export interface Heard { id: string; who: 'me' | 'coach'; text: string }
 export interface Listener {
   /** more words of a line that is being said */
@@ -88,13 +88,13 @@ const google: Open = async (s, mic, play, on) => {
 type Event = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const HELLO = 'The person just opened the talk. Say hello in a few words, then stop and let them speak.';
 
-/** The line through the PC to OpenRouter: opens it, and says in words why when it didn't open. */
+/** The line through the PC to OpenRouter or OpenAI: opens it, and says in words why when it didn't open. */
 function line(s: Session, on: Listener, got: (m: Event) => void, gone: () => void): Promise<{ send: (m: object) => void; close: (why?: string) => void }> {
   return new Promise((yes, no) => {
     const ws = new WebSocket(`ws://${location.host}/live?talk=${encodeURIComponent(s.id)}`);
     let open = false, ended = false, trouble = '';
     const over = (why?: string) => { if (ended) return; ended = true; gone(); ws.close(); if (open) on.closed(why); else no(new Error(why)); };
-    const late = setTimeout(() => over('The connection to OpenRouter did not open.'), 20_000);
+    const late = setTimeout(() => over('The connection did not open.'), 20_000);
     ws.onopen = () => { clearTimeout(late); open = true; yes({ send: (m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); }, close: over }); };
     ws.onmessage = ({ data }) => {
       const m = JSON.parse(String(data)) as Event;
@@ -175,13 +175,11 @@ const pause = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
  * is given to the voice to say. The talk goes on meanwhile. After 45 silent seconds the line sleeps until they speak.
  */
 const live: Open = async (s, mic, play, on) => {
-  const pc = new RTCPeerConnection(), events = pc.createDataChannel('oai-events'), had = new Set<string>();
-  let ended = false, open = false, trouble = '', done: (() => void) | undefined, mine = 0, since: Said[] = [];
-  const close = (why?: string) => { if (ended) return; ended = true; pc.close(); if (open) on.closed(why); };
-  const send = (m: object) => { if (events.readyState === 'open') events.send(JSON.stringify(m)); };
-  const line = { me: { n: 0, end: -1e9 }, coach: { n: 0, end: -1e9 } };
+  const had = new Set<string>();
+  let send: (m: object) => void = () => {}, close: (why?: string) => void = () => {}, trouble = '', done: (() => void) | undefined, mine = 0, since: Said[] = [];
+  const turn = { me: { n: 0, end: -1e9 }, coach: { n: 0, end: -1e9 } };
   const words = (who: Heard['who'], m: Event) => {
-    const x = line[who], fresh = m.start_ms - x.end > 1200, last = since.at(-1);
+    const x = turn[who], fresh = m.start_ms - x.end > 1200, last = since.at(-1);
     if (fresh) x.n++;
     x.end = m.end_ms;
     if (who === 'me') mine = Date.now();
@@ -199,13 +197,7 @@ const live: Open = async (s, mic, play, on) => {
     // OpenAI takes 500 tokens at a time
     for (const content of answer.match(/[\s\S]{1,1500}(?=\s|$)/gu) ?? []) send({ type: 'session.commentary.append', delegation_id: id, content: content.trim() });
   };
-  pc.ontrack = (e) => { play.srcObject = new MediaStream([e.track]); void play.play().catch(() => {}); };
-  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') close('The connection dropped.'); };
-  for (const t of mic.getAudioTracks()) pc.addTrack(t, mic);
-  const ready = new Promise<void>((r) => { events.onopen = () => r(); });
-  events.onclose = () => close(trouble || 'OpenAI ended the talk.');
-  events.onmessage = ({ data }) => {
-    const m = JSON.parse(String(data)) as Event;
+  const got = (m: Event) => {
     switch (m.type) {
       case 'session.input_transcript.delta': words('me', m); break;
       case 'session.output_transcript.delta': words('coach', m); break;
@@ -217,16 +209,36 @@ const live: Open = async (s, mic, play, on) => {
       case 'error': console.error('voice', JSON.stringify(m.error)); trouble = `OpenAI said: ${m.error?.message ?? 'something went wrong'}`;
     }
   };
-  try {
-    await pc.setLocalDescription(await pc.createOffer());
-    await Promise.race([new Promise<void>((r) => { const is = () => { if (pc.iceGatheringState === 'complete') r(); }; pc.onicegatheringstatechange = is; is(); }), pause(3000)]);
-    const r = await fetch('/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: s.id, sdp: pc.localDescription!.sdp }) }), said = await r.json();
-    if (!r.ok) throw new Error(said.error);
-    await pc.setRemoteDescription({ type: 'answer', sdp: said.sdp });
-    await Promise.race([ready, pause(15_000).then(() => { throw new Error(trouble || 'The connection to OpenAI did not open.'); })]);
-  } catch (x) { close(); throw x; }
-  open = true;
-  return { end: () => { if (ended) return; play.muted = true; done = () => { play.muted = false; close(); }; send({ type: 'session.close' }); setTimeout(() => done?.(), 3000); } };
+  if (s.through) {
+    let sound: Sound | undefined, began: () => void;
+    const started = new Promise<void>((r) => { began = r; });
+    const l = await line(s, on, (m) => { if (m.type === 'session.started') began(); else if (m.type === 'session.output_audio.delta') sound?.say(unpacked(m.delta)); else got(m); }, () => sound?.close());
+    ({ send, close } = l);
+    send({ type: 'session.start', session: { model: s.model, instructions: s.instruction, audio: { format: { type: 'audio/pcm', rate: 24000 }, output: { voice: s.voice } }, delegation: { type: 'client' } } });
+    await Promise.race([started, pause(15_000).then(() => { throw new Error(trouble || 'OpenAI did not start the talk.'); })]).catch((x) => { close(x.message); throw x; });
+    sound = await soundLine(mic, play, (pcm) => send({ type: 'session.input_audio.append', audio: packed(pcm) }));
+  } else {
+    const pc = new RTCPeerConnection(), events = pc.createDataChannel('oai-events');
+    let ended = false, open = false;
+    close = (why) => { if (ended) return; ended = true; pc.close(); if (open) on.closed(why); };
+    send = (m) => { if (events.readyState === 'open') events.send(JSON.stringify(m)); };
+    pc.ontrack = (e) => { play.srcObject = new MediaStream([e.track]); void play.play().catch(() => {}); };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') close('The connection dropped.'); };
+    for (const t of mic.getAudioTracks()) pc.addTrack(t, mic);
+    const ready = new Promise<void>((r) => { events.onopen = () => r(); });
+    events.onclose = () => close(trouble || 'OpenAI ended the talk.');
+    events.onmessage = ({ data }) => got(JSON.parse(String(data)) as Event);
+    try {
+      await pc.setLocalDescription(await pc.createOffer());
+      await Promise.race([new Promise<void>((r) => { const is = () => { if (pc.iceGatheringState === 'complete') r(); }; pc.onicegatheringstatechange = is; is(); }), pause(3000)]);
+      const r = await fetch('/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: s.id, sdp: pc.localDescription!.sdp }) }), said = await r.json();
+      if (!r.ok) throw new Error(said.error);
+      await pc.setRemoteDescription({ type: 'answer', sdp: said.sdp });
+      await Promise.race([ready, pause(15_000).then(() => { throw new Error(trouble || 'The connection to OpenAI did not open.'); })]);
+    } catch (x) { close(); throw x; }
+    open = true;
+  }
+  return { end: () => { play.muted = true; done = () => { play.muted = false; close(); }; send({ type: 'session.close' }); setTimeout(() => done?.(), 3000); } };
 };
 
 const WAYS: Record<Route, Open> = { google, realtime, live };

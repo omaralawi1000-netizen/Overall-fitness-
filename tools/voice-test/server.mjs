@@ -18,6 +18,8 @@ const PORT = Number(process.env.PORT ?? 8787), CAP = Number(process.env.CAP_USD 
 const GOOGLE = process.env.GOOGLE_BASE ?? 'https://generativelanguage.googleapis.com/v1beta';
 const OPENAI = process.env.OPENAI_BASE ?? 'https://api.openai.com/v1';
 const ROUTER = process.env.ROUTER_BASE ?? 'https://openrouter.ai';
+/** THROUGH_PC=1: GPT-Live's sound runs through here too, for a place that lets no direct sound line out (the cloud). It can't sleep then */
+const THROUGH = !!process.env.THROUGH_PC;
 const APPDATA = process.env.APPDATA ?? join(homedir(), '.config'), DIR = process.env.VOICE_DIR ?? join(homedir(), '.aven-voice-test');
 const PAGE = join(import.meta.dirname, '../../dist/voice-test');
 mkdirSync(DIR, { recursive: true });
@@ -69,7 +71,7 @@ const full = (t) => (read().usd >= CAP ? `The test's limit of $${CAP} is used up
 // a page that went away without a word: its talk is counted to the last sign of it, plus the minute Google may keep it open
 setInterval(() => { for (const [id, t] of talks) if (Date.now() - t.seen > 60_000) { count(t, t.seconds + (t.router ? 0 : 60)); t.cut?.(); talks.delete(id); } }, 10_000).unref();
 // a line that runs through here is timed here, and cut here when the money or the time is up
-setInterval(() => { for (const t of talks.values()) if (t.cut && t.router) { count(t, (Date.now() - t.began) / 1000); t.why = full(t); if (t.why) t.cut(); } }, 1000).unref();
+setInterval(() => { for (const t of talks.values()) if (t.cut && t.began) { count(t, (Date.now() - t.began) / 1000); t.why = full(t); if (t.why) t.cut(); } }, 1000).unref();
 
 async function google(path, body) {
   const r = await fetch(`${GOOGLE}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key() }, body: JSON.stringify(body) });
@@ -92,15 +94,15 @@ async function credit() {
   if (r?.ok) paid = openaiKey(); else console.log('GPT-Live is not open yet:', r ? `${r.status} ${(await r.text()).slice(0, 200).replace(/\s+/gu, ' ')}` : 'OpenAI could not be reached');
   return !!r?.ok;
 }
-/** Opens the page's line to OpenRouter and lets it run: only the key is added and the asking for its cost, what is said is not looked at. */
+/** Opens the page's line to OpenRouter (or OpenAI) and lets it run: only the key is added and the asking for its cost, what is said is not looked at. */
 function pass(q, socket, head) {
   const at = new URL(q.url, 'http://x'), t = talks.get(at.searchParams.get('talk'));
-  if (!ours(q) || q.headers.origin !== `http://${q.headers.host}` || at.pathname !== '/live' || !t?.router || t.began) return socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+  if (!ours(q) || q.headers.origin !== `http://${q.headers.host}` || at.pathname !== '/live' || !(t?.router || t?.through) || t.began) return socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
   t.began = Date.now(); socket.on('error', () => t.cut?.());
   const refuse = (why) => { t.why = why; socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); };
   const take = (name) => (q.headers[name] ? { [name]: q.headers[name] } : {});
-  const to = new URL(`${ROUTER}/api/alpha/realtime?model=${encodeURIComponent(VOICES[t.voice].router)}`);
-  const up = (to.protocol === 'http:' ? plain : secure)(to, { headers: { connection: 'Upgrade', upgrade: 'websocket', authorization: `Bearer ${routerKey()}`, ...take('sec-websocket-key'), ...take('sec-websocket-version'), 'sec-websocket-protocol': 'openrouter-events', ...take('sec-websocket-extensions') } });
+  const to = new URL(t.through ? `${OPENAI}/live/sessions` : `${ROUTER}/api/alpha/realtime?model=${encodeURIComponent(VOICES[t.voice].router)}`), name = t.through ? 'OpenAI' : 'OpenRouter';
+  const up = (to.protocol === 'http:' ? plain : secure)(to, { headers: { connection: 'Upgrade', upgrade: 'websocket', authorization: `Bearer ${t.through ? openaiKey() : routerKey()}`, ...take('sec-websocket-key'), ...take('sec-websocket-version'), ...(t.through ? {} : { 'sec-websocket-protocol': 'openrouter-events' }), ...take('sec-websocket-extensions') } });
   up.on('upgrade', (r, far, first) => {
     const give = Object.entries(r.headers).filter(([k]) => /^(?:upgrade|connection|sec-websocket-(?!protocol).*)$/u.test(k)).map(([k, v]) => `${k}: ${v}\r\n`).join('');
     socket.write(`HTTP/1.1 101 Switching Protocols\r\n${give}\r\n`); if (first.length) socket.write(first); if (head.length) far.write(head);
@@ -114,9 +116,9 @@ function pass(q, socket, head) {
   up.on('response', async (r) => {
     let text = ''; for await (const c of r) text += c;
     let said = ''; try { said = JSON.parse(text).error?.message ?? ''; } catch { /* not JSON */ }
-    refuse(r.statusCode === 402 ? 'There is not enough credit on OpenRouter.' : r.statusCode === 401 ? 'OpenRouter does not know that key.' : `OpenRouter said ${r.statusCode}: ${said || 'no reason given'}`);
+    refuse(r.statusCode === 402 ? `There is not enough credit on ${name}.` : r.statusCode === 401 ? `${name} does not know that key.` : `${name} said ${r.statusCode}: ${said || 'no reason given'}`);
   });
-  up.on('error', (x) => refuse(`OpenRouter could not be reached (${x.code ?? x.message}).`));
+  up.on('error', (x) => refuse(`${name} could not be reached (${x.code ?? x.message}).`));
   up.end();
 }
 
@@ -142,7 +144,7 @@ const routes = {
     const left = CAP - read().usd;
     if (left < v.perMinute) throw Object.assign(new Error(`The test's limit of $${CAP} is used up.`), { status: 402 });
     const talk = { voice, router, seconds: 0, usd: 0, reported: 0, extra: 0, asleep: 0, seen: Date.now() }, sounds = process.env.VOICE ?? v.voice;
-    if (router || direct) { const id = randomUUID(); talks.set(id, { ...talk, instruction, sounds }); return { id, model: voice, voice: sounds, left }; }
+    if (router || direct) { const id = randomUUID(); const through = direct && THROUGH; talks.set(id, { ...talk, instruction, sounds, through }); return { id, model: voice, voice: sounds, left, through }; }
     const { id } = await google('/interactions', { model: voice, store: false, system_instruction: instruction + (v.extra ?? ''), tools: [...tools, { type: 'google_search' }], generation_config: { ...v.config, speech_config: [{ voice: sounds, language: 'en-US' }] } });
     const { auth_token } = await google(`/interactions/${encodeURIComponent(id)}/auth_tokens`, { expire_time: new Date(Date.now() + (LONGEST_SEC + 60) * 1000).toISOString() });
     talks.set(id, talk);
@@ -154,7 +156,7 @@ const routes = {
    */
   async '/open'({ id, sdp }) {
     const t = talks.get(id);
-    if (!t?.sounds || VOICES[t.voice].way !== 'live' || t.opened || typeof sdp !== 'string') throw Object.assign(new Error('Unknown talk.'), { status: 400 });
+    if (!t?.sounds || VOICES[t.voice].way !== 'live' || t.opened || t.through || typeof sdp !== 'string') throw Object.assign(new Error('Unknown talk.'), { status: 400 });
     t.opened = true;
     const r = await fetch(`${OPENAI}/live/sessions`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey()}` }, body: JSON.stringify({
       session: { model: t.voice, instructions: t.instruction, audio: { output: { voice: t.sounds } }, delegation: { type: 'client' }, wake_policy: { type: 'speech' }, idle_timeout_s: 45, store: false }, transport: { type: 'webrtc', sdp } }) });
