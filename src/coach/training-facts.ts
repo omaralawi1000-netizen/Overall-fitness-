@@ -2,6 +2,7 @@
  * Training facts for the Coach's fact sheet: the plan for today and the next week, how each lift has moved, sessions per
  * week, and sleep. Code computes every number; the AI only explains them (Answer Bar rule 4).
  */
+import { knownNights, saidNight } from '../health/sleep';
 import type { Activity, AnyRecord, CustomExercise, HealthDay, Pause, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
 import { openDrafts, setsOf, shownNumber, sessionDay } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
@@ -144,7 +145,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
     const d = dayOf(h);
     if (diffDays(today, d) >= 14) continue;
     if (h.sleepStart !== undefined && h.sleepEnd !== undefined) addInterval(d, h.sleepStart, h.sleepEnd, h.sleepMin, 'health log', h.tz ?? o.tz);
-    else if (h.sleepMin !== undefined && h.sleepMin > 0) totals.set(d, { hours: h.sleepMin / 60, source: 'health day total' });
+    else if (h.sleepMin !== undefined && h.sleepMin > 0 && !saidNight(h)) totals.set(d, { hours: h.sleepMin / 60, source: 'health day total' });
   }
   const conflictingSleepDays: string[] = [];
   for (const [d, list] of intervals) {
@@ -160,6 +161,10 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
     } else totals.set(d, { ...summary, episodes: sleepDay.episodes });
 
   }
+  // a day the person told about: their words win over the watch, by the same rule as the Health screens
+  const told = new Set(health.filter((h) => saidNight(h) || h.napOwnMin).map(dayOf));
+  if (told.size) for (const n of knownNights(records, { today, now: o.now, tz: o.tz }, 13).nights) if (told.has(n.day)) totals.set(n.day, { hours: n.minutes / 60, source: n.own ? 'told by the person' : 'measured, with a nap they told' });
+  const open = (d: string) => !(told.has(d) && totals.has(d)), conflicts = conflictingSleepDays.filter(open), gaps = sleepDiscrepancies.filter((x) => open(x.day));
   const currentFrom = addDays(today, -6);
   const recent = [...totals].filter(([d]) => d >= currentFrom);
   const nights = recent.map(([, s]) => s.hours);
@@ -178,7 +183,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
     priorFrom: addDays(today, -13), priorTo: addDays(today, -7), currentFrom, currentTo: today, priorDays: prior.length,
     priorAvgHours: oneDecimal(meanHours(prior)), changeHours: oneDecimal(meanHours(nights) - meanHours(prior)),
   } : undefined;
-  return { conflictingSleepDays, ...(sleepDiscrepancies.length ? { sleepDiscrepancies } : {}), ...(heart ? { heart } : {}), ...(sleepComparison ? { sleepComparison } : {}), ...(latestSteps ? { latestSteps } : {}), ...(latestSleep ? { latestSleep } : {}), ...(sleep ? { sleep } : {}) };
+  return { conflictingSleepDays: conflicts, ...(gaps.length ? { sleepDiscrepancies: gaps } : {}), ...(heart ? { heart } : {}), ...(sleepComparison ? { sleepComparison } : {}), ...(latestSteps ? { latestSteps } : {}), ...(latestSleep ? { latestSleep } : {}), ...(sleep ? { sleep } : {}) };
 }
 
 interface WorkingSet { kg: number; reps: number; slotOrder: number; setOrder: number }

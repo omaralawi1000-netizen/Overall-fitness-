@@ -126,6 +126,10 @@ export interface Activity extends Envelope {
   hcId?: string;
   /** the planned practice this was logged as (week.ts `occurrenceId`): of two runs planned that day, the one they tapped */
   plannedAs?: string;
+  /** which app wrote it into Health Connect (`com.sec.android.app.shealth` is Samsung Health) */
+  app?: string;
+  /** records the person said are another practice than this one, though they look the same (log.ts `practicesOf`) */
+  notSame?: string[];
 }
 
 export interface RoutineItem { id: string; exerciseId: string; warmupSets: number; workingSets: number; repMin: number; repMax: number; restSec: number; supersetGroup?: string; note?: string; targetDurationSec?: number; targetDistanceM?: number }
@@ -225,7 +229,11 @@ export interface FoodItem extends Envelope {
 }
 export interface DayNote extends Envelope { kind: 'dayNote'; foodComplete?: boolean; note?: string }
 export interface Water extends Envelope { kind: 'water'; ml: number; dateOnly?: true }
-export interface Bodyweight extends Envelope { kind: 'bodyweight'; kg: number; entered?: Entered; dateOnly?: true; dateOnlyOrder?: number }
+export interface Bodyweight extends Envelope {
+  kind: 'bodyweight'; kg: number; entered?: Entered; dateOnly?: true; dateOnlyOrder?: number;
+  /** one that came in through Health Connect: its own id there, and the app that wrote it */
+  hcId?: string; app?: string;
+}
 export interface Measurement extends Envelope { kind: 'measurement'; part: 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'; cm: number; entered?: Entered; dateOnly?: true }
 
 // ── Health ────────────────────────────────────────────────
@@ -238,6 +246,10 @@ export interface Sleep extends Envelope {
   stageList?: SleepStage[];
   /** average heart rate while asleep, only from enough readings (`asleepAverage` in src/health/heart.ts) */
   avgHr?: number;
+  /** the night's heart rate: the average of every 5 minutes from `start` on, null where the watch had no reading */
+  heart?: (number | null)[];
+  /** Health Connect's own id for this sleep, the app that wrote it, and when it last changed there: when the phone had it */
+  hcId?: string; app?: string; arrivedAt?: number;
 }
 export interface HealthDay extends Envelope {
   kind: 'healthDay';
@@ -245,6 +257,12 @@ export interface HealthDay extends Envelope {
   restHr?: number; hrv?: number; spo2?: number; respRate?: number; vo2max?: number;
   weightKg?: number; bodyFat?: number; leanKg?: number; bmr?: number;
   sleepMin?: number; deepMin?: number; remMin?: number; lightMin?: number; awakeMin?: number; sleepStart?: number; sleepEnd?: number;
+  /** `sleepMin` is what the person said this night was: nothing measured takes its place (src/health/sleep.ts) */
+  sleepOwn?: true;
+  /** minutes of nap they said they took on this day, on top of the night */
+  napOwnMin?: number;
+  /** the day's step count at each time it was read: [minutes after midnight, steps]. Samsung gives no steps by the hour */
+  stepsAt?: [number, number][];
 }
 
 // ── The Coach ─────────────────────────────────────────────

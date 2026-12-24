@@ -1,4 +1,5 @@
 /** "I've ate 5 rice cakes, it knows what I'm talking about" (Omar, 23 Dec): what he says he did is written down at once. */
+import { sleepNow } from '../../src/health/sleep';
 import { describe, expect, it } from 'vitest';
 import type { ModelReply } from '../../src/coach/coach';
 import { newTalk, send } from '../../src/coach/send';
@@ -73,11 +74,16 @@ describe('what he did is written down', () => {
     expect(e.all('healthDay').some((x) => x.sleepMin)).toBe(false);
   });
 
-  it('the watch keeps its night, and he is told so', async () => {
-    const f = await chat([{ id: 's1', kind: 'sleep', day, at: 1, tz: TZ, start: 0, end: 7 * 3600e3, source: 'watch' } as unknown as NewRecord]);
+  it('the length he says wins over the watch, whose own record stays for an Undo', async () => {
+    const wake = Date.parse(`${day}T07:00:00+01:00`);
+    const f = await chat([{ id: 's1', kind: 'sleep', at: wake, tz: TZ, start: wake - 8 * 3600e3, end: wake, minutes: 450, source: 'watch' } as unknown as NewRecord]);
+    const night = () => sleepNow(f.e.allRecords(), { today: day, now: f.c.now(), tz: TZ }).lastNight;
+    expect(night()).toMatchObject({ night: { minutes: 450 } });
     const shown = await f.tell('slept 6 hours', { how: 'do', name: 'log_sleep', minutes: 360, day });
-    expect(shown.did).toEqual([]);
-    expect(shown.text).toMatch(/watch/);
+    expect(shown.did).toHaveLength(1);
+    expect(night()).toMatchObject({ night: { minutes: 360, own: true, start: wake - 8 * 3600e3 } });
+    await f.e.undo(shown.did[0].actionId);
+    expect(night()).toMatchObject({ night: { minutes: 450 } });
   });
 
   it('sets go into the open workout, else into a finished one for that day; undo leaves nothing', async () => {
@@ -137,9 +143,9 @@ describe('what he did is written down', () => {
   it('a nap goes on top of the night', async () => {
     const { e, tell } = await chat();
     await tell('slept 6 hours and took a one hour nap', { how: 'do', name: 'log_sleep', minutes: 360, day }, { how: 'do', name: 'log_sleep', minutes: 60, day });
-    expect(e.all('healthDay')[0].sleepMin).toBe(420);
+    expect(e.all('healthDay')[0]).toMatchObject({ sleepMin: 360, napOwnMin: 60 });
     await tell('another nap, 30 minutes', { how: 'do', name: 'log_sleep', minutes: 30, day });
-    expect(e.all('healthDay')[0].sleepMin).toBe(450);
+    expect(e.all('healthDay')[0]).toMatchObject({ sleepMin: 360, napOwnMin: 90 });
   });
 
   it('a warm-up ticks the warm-up; a set in a paused workout still counts', async () => {

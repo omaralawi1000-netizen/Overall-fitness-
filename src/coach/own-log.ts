@@ -7,7 +7,7 @@ import { CATALOG, type CatalogExercise } from '../engine/data/exercises';
 import { fmtNum } from '../engine/units';
 import { BODY_PARTS, logMeasurements, removeEntry, type BodyPart, type LogCtx } from '../engine/log';
 import { addExerciseTo, addSetTo, logWorkout } from '../engine/logWorkout';
-import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, HealthDay, Routine, Session, Sleep } from '../engine/model';
+import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, HealthDay, Routine, Session } from '../engine/model';
 import { matchExercises, SURE } from '../engine/parse/workout';
 import { readSport } from '../engine/parse/sport';
 import type { NewRecord, Op } from '../engine/plan';
@@ -20,7 +20,8 @@ import { currentWorkouts } from './short-workout';
 export type OwnLog =
   /** sets he did: into the workout that is open, else into that day's workout */
   | { name: 'log_sets'; exercise: string; sets: number; reps: number; kg: number; day: string }
-  | { name: 'log_sleep'; minutes: number; day: string }
+  /** `napMin`: how many of the minutes were a nap (coach.ts `withNaps`) */
+  | { name: 'log_sleep'; minutes: number; day: string; napMin?: number }
   | { name: 'log_measure'; part: BodyPart; cm: number; day: string }
   /** one entry of the log, by the id on the fact sheet */
   | { name: 'delete_entry'; entryId: string };
@@ -134,12 +135,13 @@ export function checkOwnLog(p: OwnLog, c: LogCtx, today: string, dayStart: numbe
       return made.ok ? { label: `${(da ? 'loggede ' : 'logged ') + BODY_PARTS[p.part][da ? 'da' : 'en'].toLowerCase()} ${fmtNum(p.cm, c.lang ?? 'en', 1)} cm${dayPart(p.day, today, da)}`, ops: made.action.ops! } : { why: `the measurement could not be saved (${made.why})` };
     }
     case 'log_sleep': {
-      // the watch knows better than a guess about the night, so its night stays
-      if (c.records.some((r): r is Sleep => r.kind === 'sleep' && !r.deleted && r.day === p.day)) return { why: 'the watch has that night' };
+      // what he says wins over the watch, whose own record stays as it is (src/health/sleep.ts)
       const label = `${da ? 'loggede søvn' : 'logged sleep'} ${hours(p.minutes, da)}${dayPart(p.day, today, da)}`;
       const had = c.records.find((r): r is HealthDay => r.kind === 'healthDay' && !r.deleted && r.day === p.day);
-      return { label, ops: [had ? { op: 'update', id: had.id, ifRev: had.rev, set: { sleepMin: p.minutes } }
-        : { op: 'create', record: { id: `hd${newId()}`, kind: 'healthDay', day: p.day, at: c.now, tz: c.tz, sleepMin: p.minutes } as NewRecord }] };
+      const nap = p.napMin ?? 0, night = p.minutes - nap;
+      const set = { ...(night > 0 ? { sleepMin: night, sleepOwn: true } : {}), ...(nap ? { napOwnMin: nap + (night > 0 ? 0 : had?.napOwnMin ?? 0) } : {}) };
+      return { label, ops: [had ? { op: 'update', id: had.id, ifRev: had.rev, set }
+        : { op: 'create', record: { id: `hd${newId()}`, kind: 'healthDay', day: p.day, at: c.now, tz: c.tz, ...set } as NewRecord }] };
     }
     case 'delete_entry': {
       const r = c.records.find((x) => x.id === p.entryId && !x.deleted);

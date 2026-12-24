@@ -158,14 +158,16 @@ export function checkRecord(r: unknown): string | null {
     case 'bodyweight': if (!number(o.kg) || !optional(o, ['entered'], validEntered)) return 'bad bodyweight'; break;
     case 'measurement': if (!number(o.cm) || !string(o.part) || !optional(o, ['entered'], validEntered)) return 'bad measurement'; break;
     case 'sleep':
-      if (!number(o.start) || !number(o.end) || !optional(o, ['avgHr'], number) ||
+      if (!number(o.start) || !number(o.end) || !optional(o, ['avgHr', 'arrivedAt'], number) || !optional(o, ['hcId', 'app'], string) ||
+        (o.heart !== undefined && !(Array.isArray(o.heart) && o.heart.every((v) => v === null || number(v)))) ||
         (o.stageList !== undefined && !(Array.isArray(o.stageList) && o.stageList.every((v) => dictionary(v) && string(v.stage) && number(v.at) && number(v.min))))) return 'bad sleep';
       break;
     case 'healthDay':
-      for (const k of ['steps', 'activeKcal', 'totalKcal', 'distanceM', 'floors', 'restHr', 'hrv', 'spo2', 'respRate', 'vo2max', 'weightKg', 'bodyFat', 'leanKg', 'bmr', 'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'sleepStart', 'sleepEnd'])
+      for (const k of ['steps', 'activeKcal', 'totalKcal', 'distanceM', 'floors', 'restHr', 'hrv', 'spo2', 'respRate', 'vo2max', 'weightKg', 'bodyFat', 'leanKg', 'bmr', 'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'sleepStart', 'sleepEnd', 'napOwnMin'])
         if (o[k] !== undefined && !number(o[k])) return 'bad health reading';
+      if (o.stepsAt !== undefined && !(Array.isArray(o.stepsAt) && o.stepsAt.every((v) => Array.isArray(v) && v.length === 2 && v.every(number)))) return 'bad step readings';
       break;
-    case 'activity': if (!optional(o, ['durationSec'], number) || !string(o.type)) return 'bad activity'; break;
+    case 'activity': if (!optional(o, ['durationSec'], number) || !string(o.type) || (o.notSame !== undefined && !strings(o.notSame))) return 'bad activity'; break;
   }
   return null;
 }

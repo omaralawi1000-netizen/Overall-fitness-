@@ -379,3 +379,35 @@ describe('nights that are easy to get wrong', () => {
     expect(sleepNow([night(TODAY, '23:00', '07:00'), half, { ...half, id: 'again' }], clock()).lastNight).toEqual({ state: 'conflict', minutes: [240, 480] });
   });
 });
+
+describe('what the person says about their sleep', () => {
+  const said = (more: object) => healthDay(TODAY, { source: 'coach', ...more });
+  const measured = night(TODAY, '23:00', '07:00', { minutes: 450, deepMin: 80, remMin: 90, lightMin: 280, avgHr: 52 });
+
+  it('wins over the watch, and keeps its times when the length fits inside them', () => {
+    const n = now([measured, said({ sleepMin: 360, sleepOwn: true })]).lastNight;
+    expect(n).toMatchObject({ state: 'known', night: { minutes: 360, start: measured.start, end: measured.end, avgHr: 52, own: true } });
+    expect(n).not.toHaveProperty('night.stages');
+  });
+  it('lets go of the times when the length can’t fit inside them', () => {
+    const n = now([night(TODAY, '02:00', '05:30'), said({ sleepMin: 480, sleepOwn: true })]).lastNight;
+    expect(n).toMatchObject({ state: 'known', night: { minutes: 480, own: true } });
+    expect(n).not.toHaveProperty('night.start');
+  });
+  it('settles two watches that disagree, and a piece of a night', () => {
+    const two = [night(TODAY, '23:00', '07:00', { minutes: 460 }), night(TODAY, '23:30', '06:00', { minutes: 370 })];
+    expect(now(two).lastNight.state).toBe('conflict');
+    expect(now([...two, said({ sleepMin: 420 })]).lastNight).toMatchObject({ state: 'known', night: { minutes: 420 } });
+    expect(now([night(TODAY, '04:00', '06:00'), said({ sleepMin: 420 })]).lastNight).toMatchObject({ state: 'known', night: { minutes: 420 } });
+  });
+  it('counts a nap the watch saw too once, and a nap alone never as a night', () => {
+    const nap = night(TODAY, '13:00', '14:00');
+    expect(now([measured, nap, said({ napOwnMin: 45 })], '15:00').lastNight).toMatchObject({ night: { minutes: 510, napMin: 60 } });
+    expect(now([measured, said({ napOwnMin: 45 })], '15:00').lastNight).toMatchObject({ night: { minutes: 495, napMin: 45 } });
+    expect(now([said({ napOwnMin: 45 })], '15:00').lastNight).toEqual({ state: 'missing', napMin: 45 });
+  });
+  it('is what the Coach reads as well', () => {
+    const rs = [measured, said({ sleepMin: 360, sleepOwn: true })];
+    expect(trainingFacts(rs, { today: TODAY, dayStart: 0, now: at(TODAY, '12:00'), tz: TZ } as never).latestSleep).toMatchObject({ day: TODAY, hours: 6 });
+  });
+});

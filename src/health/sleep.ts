@@ -127,7 +127,7 @@ function blockOf(s: Sleep, c: HealthClock): Block | undefined {
   const elapsed = (s.end - s.start) / MIN;
   const { minutes: counted, awakeMin: up } = s.stageList?.length ? nightFromStages(s.stageList) : { minutes: undefined, awakeMin: undefined };
   const awakeMin = s.awakeMin ?? up, minutes = s.minutes ?? counted ?? elapsed - (awakeMin ?? 0);
-  const own = s.source === 'tap' || s.source === 'voice' || s.source === 'coach';
+  const own = PERSON.includes(s.source);
   if (!(elapsed > 0) || elapsed > LONGEST_MIN || s.end > c.now || !(minutes > 0) || minutes > elapsed + 1) return undefined;
   return { start: s.start, end: s.end, minutes, awakeMin, stages: stagesOf(s), stageList: s.stageList, avgHr: s.avgHr, tz: s.tz ?? c.tz, own, fromTimes: s.minutes === undefined && awakeMin === undefined && !own };
 }
@@ -216,12 +216,37 @@ function dayFromTotal(h: HealthDay, c: HealthClock): LastNight | undefined {
   } };
 }
 
+const PERSON: Sleep['source'][] = ['tap', 'voice', 'coach'];
+/** Did the person say how long this night was? The Coach's own notes from before `sleepOwn` count too. */
+export const saidNight = (h: HealthDay): boolean => !!h.sleepMin && (!!h.sleepOwn || h.source === 'coach' || h.source === 'voice');
+
+/**
+ * What the person says about their sleep wins over anything measured, always. The night is as long as they said; the watch's
+ * times and heart rate stay beside it when that length fits inside them, its stages don't, because they add up to another
+ * night. What the watch wrote is untouched underneath, so an Undo brings it back. A nap they told goes on top of the night,
+ * once: the watch may have seen the same one.
+ */
+function asSaid(h: HealthDay, got: LastNight | undefined, c: HealthClock): LastNight | undefined {
+  const seen = got?.state === 'known' ? got.night : undefined;
+  const napSeen = seen?.napMin ?? (got?.state === 'missing' ? got.napMin : undefined) ?? 0, nap = Math.max(h.napOwnMin ?? 0, napSeen);
+  if (saidNight(h)) {
+    const start = seen ? seen.start : h.sleepStart, end = seen ? seen.end : h.sleepEnd;
+    const fits = start !== undefined && end !== undefined && !seen?.napsInside && end <= c.now && h.sleepMin! <= (end - start) / MIN + AGREE_WITHIN;
+    return { state: 'known', night: { day: h.day!, tz: seen?.tz ?? h.tz ?? c.tz, minutes: h.sleepMin! + nap, ...(fits ? { start, end } : {}),
+      ...(fits && seen?.avgHr !== undefined ? { avgHr: seen.avgHr } : {}), ...(nap ? { napMin: nap } : {}), own: true } };
+  }
+  if (!h.napOwnMin) return got;
+  if (seen) return { state: 'known', night: { ...seen, minutes: seen.minutes + nap - napSeen, napMin: nap } };
+  return !got || got.state === 'missing' ? { state: 'missing', napMin: nap } : got;
+}
+
 /** What is known about the sleep of each day, from `from` to `to`. A day with nothing at all isn't in it. */
 function sleepByDay(records: AnyRecord[], c: HealthClock, from: string, to: string): Map<string, LastNight> {
   const within = (d: string) => d >= from && d <= to;
   const out = new Map<string, LastNight>();
-  for (const h of live<HealthDay>(records, 'healthDay').sort((a, b) => a.updatedAt - b.updatedAt)) {
-    const got = h.day && within(h.day) ? dayFromTotal(h, c) : undefined;
+  const healthDays = live<HealthDay>(records, 'healthDay').sort((a, b) => a.updatedAt - b.updatedAt);
+  for (const h of healthDays) {
+    const got = h.day && within(h.day) && !saidNight(h) ? dayFromTotal(h, c) : undefined;
     if (got) out.set(h.day!, got);
   }
   // joined before they get a day, so a night in pieces on both sides of midnight stays one
@@ -242,6 +267,10 @@ function sleepByDay(records: AnyRecord[], c: HealthClock, from: string, to: stri
     // a nap or a piece says less than a total that is already there, also a long nap beside the night the total knows
     const beside = total?.state === 'known' && !bs.some((b) => (total.night.start !== undefined ? b.start < total.night.end! && b.end > total.night.start : inTheNight(b)));
     if (total?.state !== 'known' || !(beside || got.state === 'missing' || got.state === 'partial')) out.set(day, got);
+  }
+  for (const h of healthDays) {
+    const got = h.day && within(h.day) ? asSaid(h, out.get(h.day), c) : undefined;
+    if (got) out.set(h.day!, got);
   }
   return out;
 }
