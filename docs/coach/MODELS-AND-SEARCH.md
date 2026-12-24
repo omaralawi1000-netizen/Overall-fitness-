@@ -672,9 +672,12 @@ line; about $1.60, of which the voice about 5 cents a minute and the rest our Co
 - **What made the biggest difference:** 1. it answers from its sheet when the answer stands there ("why is my incline stuck": 1.8 s, was
   6). 2. It says only the main thing of an answer, in one or two sentences (it read out 35 seconds before). 3. A yes sets everything
   that was suggested, done by the app and not the model.
-- **Weak:** what our Coach has to think about takes 7 to 15 s, two to four requests of 1.5 to 6 s each. A small doubt (400 or 500 g of
-  skyr?) is asked about again in later answers. A doctor is still mentioned with a sore shoulder. Less effort for the thinking is
-  no way out: it was hardly faster and moved the workout to another day than he said.
+- **The thinking, before and after** (no voice, `exam/brains/voice-live.test.ts`, $0.40; fewer look-ups, and OpenRouter kept to one provider
+  so the rulebook is not read again): food and a sore shoulder 15.5 s, now 5.7; "what did I tell you about my shoulder" 12 s, now 1.3;
+  "yes, set that" 7 s, now at once; other everyday lines 1.6 to 9.6 s. A plan went from 6 s on Sonnet to 23.5 s on Opus, in the
+  background. Less effort is no way out: hardly faster.
+- **Weak:** asked to train tomorrow instead, it offered Sunday; "no, it was three hundred grams of rice" was argued away instead of
+  corrected; "yes, set that" also changed the skyr, which it had wrongly called done.
 - **Not known:** the direct line and its sleep (needs the PC), a real phone and room, his own voice, a Danish accent, gym noise.
 
 ## Sources (read 9 Dec 2026)

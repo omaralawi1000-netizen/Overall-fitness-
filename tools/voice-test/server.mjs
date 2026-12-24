@@ -127,7 +127,8 @@ async function think(q, r, text) {
   if (read().usd >= CAP) return r.writeHead(402, { 'content-type': 'application/json' }).end('{}');
   const body = JSON.parse(text), own = claudeKey(), t0 = Date.now();
   // claude-opus-5-5 is anthropic/claude-opus-5.5 there
-  if (!own) body.model = `anthropic/${body.model.replace(/-(\d+)-(\d+)$/u, '-$1.$2')}`;
+  // always the same provider there, or what it kept of the rulebook is lost and read again
+  if (!own) Object.assign(body, { model: `anthropic/${body.model.replace(/-(\d+)-(\d+)$/u, '-$1.$2')}`, provider: { order: ['anthropic'], allow_fallbacks: false } });
   const far = await fetch(own ? 'https://api.anthropic.com/v1/messages' : `${ROUTER}/api/v1/messages`, { method: 'POST', headers: { 'content-type': 'application/json', 'anthropic-version': '2023-06-01', ...(own ? { 'x-api-key': own } : { authorization: `Bearer ${routerKey()}` }) }, body: JSON.stringify(body) });
   if (!far.ok) { const why = await far.text(); console.error('the Coach\'s brain:', far.status, why.slice(0, 300)); return r.writeHead(far.status, { 'content-type': 'application/json' }).end(why); }
   r.writeHead(200, { 'content-type': far.headers.get('content-type') ?? 'application/json', 'cache-control': 'no-store' });
