@@ -79,6 +79,7 @@ Lives in the project's shared folder under `aven2/`. Not in git.
 - `aven2/design-inspiration-2026-11-02/`: 33 design stills with `notes.md`.
 - `aven2/research/aven2-tech-scan.html`: the tech scan as a page.
 - `aven2/2026-11-01-blank-page.md` and `aven2/2026-11-01-best-six.md`: the blank-page ideas and the best six.
+- `aven2/polish-step1-2026-12-24/`: step 1 of the whole-app polish: Home and Health on one page with the shared glass, the weight pop-up and the one Undo (page source, test tools, pictures; README first).
 - `aven2/real-details.md`: Omar's real details. `aven2/removal-diff.md`: the removal diff.
 - `e2/` (beside `aven2/`): the Coach exam's paid runs, one folder each with answers, judge reports and spend ledgers: `stage3/` (8 Nov, Coach vs Opus), `fable-2026-11-09/` (Fable 5.2 on the 11 big cases; result in `docs/COACH.md` §8), `check-2026-11-12/` (10 cases against Opus), `stage1-2026-11-12/` (the reset plan's stage 1: the Coach against bare Sonnet and against Opus in the same format), `smoke-2026-11-12/` (a 5-cent test of PR #100's low-food finding on Sonnet), `yardstick-2026-11-12/` (the yardstick's first baseline: catch rates of the saved answers, both checkers' verdicts, and the blind page's key, which must never be shown to a tester), `gateA-2026-11-22/` (findings v1 before and after on Sonnet: answers, verdicts, REPORT.md), `panel-2026-11-13/` (five simulated readers on the same 6 pairs, played by Sonnet and by Opus; it names which reply is which, so it never reaches a tester).
 

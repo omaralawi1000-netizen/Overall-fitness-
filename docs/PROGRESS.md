@@ -15,6 +15,19 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: polish step 1, the shared parts and the weight pop-up (24 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+- Omar, 24 Dec 16:15: "if I have to like weigh the scale, you know, type my kilos. It's just, scrolling and it's beautiful. Like a little pop-up", and "should we just start and I will, correct you if you do anything or maybe polish it even more." The one list for the whole polish is `docs/POLISH.md` (branch `claude/project-thread-bifair`, PR #216); this is its step 1.
+- Made: Home and Health on one private page, https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG, from the liked pages' own code. Sent to him 24 Dec 17:14, **no answer yet**. Nothing is in the app. Files, how it works and the test tools: shared folder `aven2/polish-step1-2026-12-24/` (README first).
+- His words behind it: scroll the kilos in a small pop-up; clear untinted blur; pop-ups frosted from the first frame; single round buttons with blur at the top; blur outside glass only under the navigation bar; one roundness; buttons a little faster; one movement that ends on the resting picture.
+- Claude's picks, not judged by him:
+  - The pop-up opens from a small + in the Weight widget on both screens, and from Health's + at the top. It starts at the last weight, one step is 0.1 kg, and the line and "Down 0.7 this week" follow while he scrolls. Tap the number to type.
+  - One Undo for every screen: a bar above the navigation bar, and its button cannot be pressed for the first 0.6 seconds.
+  - Home's round button at the top moved down to the same height as Health's. Home's widget edges are softer, like Health's. By day the glass eases off before it turns white.
+  - Tabs switch with a short cross-fade; weight, time of day and place are the same on both.
+- Checked on a computer: every tap on both screens, all 13 places by day and evening, 412 x 892, 412 x 757, 360 x 804 and 360 x 708, and the page opened in the artifact viewer. **Not checked on a phone:** smoothness, the look of the blur, touch feel.
+- Found on the way, not changed: Home says 6,240 steps where Health says 1240 or 9640; the Coach's morning line on Home says "an hour longer" where both widgets say 55 minutes.
+- Next step: his answer. Then fix what he names, or go on to step 2 in the list (the workout with its ending).
+
 ## Session: one list of everything Aven 2 still needs (night of 22 Dec 2026, Opus 5.6; thread "List everything the app still needs")
 - Omar, 22 Dec 02:26: "don't forget about anything, absolutely anything ... I need you to think of anything we still need for the app." 02:48: take old Aven "for inspiration. Not the design, just the functionality", make it better, add new things. 02:49: "It' the back end also."
 - `docs/INVENTORY.md` is rewritten as the one ranked list: ten things before Aven 2 can replace old Aven, each with a "Done when", one order of work, the back end gap by gap, what waits for Omar, all 247 old features with where they are now, and what is left out with the reason. It replaces the older lists; update its line when a piece lands.
