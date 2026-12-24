@@ -270,6 +270,40 @@ Found on the way:
   `aven2-coach.db`) and the in-app `backups/` folder are not in them. The phone read (below) confirmed it: Android is not backing up his
   workouts.
 
+### Android's own copy: how to try it without touching his data (worked out 24 Dec 2026, nothing built or run)
+The idea and why: `docs/INVENTORY.md`, 6. Read for it on 24 December: Google's pages on
+[the copy](https://developer.android.com/identity/data/autobackup) and [testing it](https://developer.android.com/identity/data/testingbackup).
+
+**What has to be built first** (small, one session):
+1. One file beside the seven daily copies, `android-copy/aven2.json`, written over each time a daily copy has passed its check (a new file
+   first, then renamed, so half a file is never picked up).
+2. Our own rules file instead of expo-secure-store's (`configureAndroidBackup: false`): the shared settings as today, never the
+   Coach's key, plus that one file; the same for moving to a new phone by cable.
+3. On an empty app with that file in it: "A copy from Tuesday, 214 workouts. Bring it in?", through the import that already exists
+   (`readBackupFile`, `bringIn`). **While that question is open the daily copy must not write over the file,** or the empty phone's copy
+   replaces the real one. This is the one way to lose everything, so it gets its test first.
+
+**Size:** 25 MB per app. Measured: a logged food is 1.1 kB in the file with its history, a glass of water 0.6 kB. A full day of his is
+then about 20 kB, so 7 to 8 MB a year (estimate). Unpacked it lasts about three years; packed it is a tenth. Pack it before that.
+
+**The try, in an app of its own:** id `dev.aven2.copytest` with a throwaway key, made-up data. `dev.aven2.app` and `dev.aven2.test` are never named
+in a command, and `bmgr wipe`, `bmgr init` and `backupnow --all` are never used: they reach other apps' copies.
+1. *On GitHub's test phone first,* where nothing can be harmed, with Android's own practice store (nothing leaves the phone):
+   `bmgr list transports` (write down the one with the star), `bmgr transport com.android.localtransport/.LocalTransport`,
+   `settings put secure backup_local_transport_parameters 'is_encrypted=true'`, `bmgr backupnow dev.aven2.copytest` (must say
+   `with result: Success`), uninstall that app, install the same file, open it.
+   Right when: it asks about the copy, and after Yes the counts are the same as before.
+2. *The same on the OnePlus.* Look first if `bmgr list transports` has the practice store; not every maker keeps it. Afterwards put the one with the star back
+   (`bmgr transport <name>`) and `settings delete secure backup_local_transport_parameters`, so the phone's own copies go on as before.
+3. *What else must hold:* signed with another key it brings nothing back and the app starts empty without an error. The Coach's key is not in
+   the file. A copy made in the middle of a workout: Android may stop the app for it, so the workout has to be there afterwards with every set.
+   (Today's builds already let Android do this, for the settings files; the try shows if it matters.) An empty app that is opened,
+   left alone a day and copied again still has the old file.
+4. *Google's real store, last:* the same with the starred one left on. It needs a Google account with backup on in the OnePlus, the made-up data goes to that
+   account, and Omar says yes to that first.
+
+**His own phone** only after the final app id and key (`docs/INVENTORY.md`, 3): Android gives a copy back only to the same id signed with the same key.
+
 ### The build on GitHub (22 Dec 2026)
 `.github/workflows/phone-build.yml` (the file is Omar's yes, 22 Dec). On a push to any branch but main that changes the
 app, a GitHub machine builds that commit with the same script as the PC (`build-signed.mjs`, test profile, x86_64) and
@@ -808,6 +842,9 @@ Opening and looks (all changed after the round of 23 Dec):
 28. What the whole-app reading fixed (24 Dec; made-up data, no key). a) Open Train, set the phone's date to tomorrow, come back: Train and Your week show tomorrow's day at once. b) Skyr and blueberries as breakfast
    on five days: Home offers "Skyr and blueberries", Log puts both in, Undo takes both out. c) Pull-ups with 10 kg for 12: the next workout asks for 12.5 kg. d) Under You, Strength, a lift: Weight jump can be set and
    emptied. e) Make an exercise, then Edit beside it in the list: the name changes; Delete takes it out of its routine, and Undo brings both back.
+29. What old Aven had, back again (24 Dec; made-up data, no key). a) With the phone's screen set to go dark after 30 seconds, start a workout and leave it on the table: it stays on through a rest and a minute more. Pause it, and it
+   goes dark as usual. b) Train, Change your routines, an exercise, "In turn with the next one": in the workout Done goes from the first to the second without a rest, then rests. The same with the phone locked: Done twice, one rest.
+   c) A finished workout, an exercise, "Write a note"; Train, All workouts: every month is there, and "bench" finds only the ones with bench in them. d) Change the calorie goal: today has the new one, yesterday still the old.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

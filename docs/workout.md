@@ -153,4 +153,4 @@ bounce) on top of `src/motion/tokens.ts`.
   bar would need the sheet's width and corners to animate, which are layout, not transform.
 - The live workout's header shows the clock and sets done; the kilos lifted are in the summary (they cut the line off).
 - Focus shows the next set only; skipping ahead to another set or exercise is done from the list.
-- Superset grouping, notes and plate maths from old Aven are not in yet.
+- Plate maths from old Aven is not in yet. Two exercises in turn and notes on an exercise work, but this screen has no button for them: `docs/INVENTORY.md`, "Buttons to place".

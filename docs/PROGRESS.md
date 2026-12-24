@@ -257,7 +257,7 @@ Omar: "take a look at your work many times, see if it actually makes sense". Eve
 - His own weight jump per exercise now comes over (`Settings.weightSteps`; the strength thread reads it), and stairs, warm-ups and recovery are no longer "other".
 - His real files on the PC (22 Dec, counts only): 2 Nov brings 2,083 records, 3 Dec then 43 more; nothing damaged, Undo exact. The 3 Dec file is a tenth of the size, and that showed a fault in his phone's order (3 Dec, 2 Nov, fresh): the fresh one would have looked like old Aven started over, and new targets stayed out. Fixed.
 - Next: the same test in that order (3 Dec, then 2 Nov), then a fresh file on the day he switches. The 13 Dec file isn't on the PC; no real file has yet brought a changed target or week.
-- Still no place in Aven 2, so not brought over (said in the report): target history, daily notes, weekly reviews, progress photos, dictation choices, training goal and equipment.
+- Still no place in Aven 2, so not brought over (said in the report): daily notes, weekly reviews, progress photos, dictation choices, training goal and equipment.
 
 ## Session: every setting changeable, logic only (22 Dec 2026; branch `claude/project-thread-q1e0n5`, from `3737211`)
 - Built `src/engine/settings.ts`: language, name, weight, distance and length units, day start, week start, default rest and birth year, sex, height, goal weight and the six food targets, with allowed values, Undo and tests (`tests/engine/settings.test.ts`, also on SQLite). No screen changed. One new optional field, `Settings.body` (also brought over by the old Aven import; nothing reads it yet).

@@ -159,7 +159,7 @@ real Undo).
 ### Settings
 **`settings`** (one record, `id: settings`): `language` (`en`, `da`), `dayStartHour` (0–6), `weekStart` (0 Sunday, 1
 Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food targets (`kcal?`, `protein?`, …,
-`waterMl`), `name?`, and `body?` (`birthYear`, `sex`, `heightCm`, `goalWeightKg`; all optional). Keys for AI services are never in data, backups or logs: they live in their own storage key (`a2.keys`, later).
+`waterMl`), `targetsWas?` (what a target was until which day, `src/engine/target-days.ts`), `name?`, and `body?` (`birthYear`, `sex`, `heightCm`, `goalWeightKg`; all optional). Keys for AI services are never in data, backups or logs: they live in their own storage key (`a2.keys`, later).
 
 Every setting is changed through one table, `src/engine/settings.ts` (`SETTINGS`: allowed values and labels), by
 `changeSetting` and `undoSetting`, so a settings screen and the Coach share the same rules. Units only change how a number
@@ -288,10 +288,10 @@ everyday step reads are counted and must not grow with history.
 - **What comes over**: workouts (sessions → session, slot and set records; ticked sets become `done`, the routine's targets
   become `planned`), custom exercises, routines and the plan, logged food (with its frozen numbers, estimate flag, quick
   entries), own foods, recipes and saved meals (→ `foodItem`; logged foods that came from one point at it), water, bodyweight, measurements, activities (wrestling and the rest), steps and health days, memory notes
-  (→ memory cards, goals kept), and settings (language, day start, week start, units, rest, targets, and his own weight jump per exercise as `weightSteps`).
+  (→ memory cards, goals kept), and settings (language, day start, week start, units, rest, targets, the calorie goals he had before as `targetsWas`, and his own weight jump per exercise as `weightSteps`).
   Stairs, warm-ups and recovery come over as what they are; earlier imports, which filed them under "other", are corrected.
 - **Skipped, with the reason in the report**: a workout still running in old Aven ("finish it there first"),
-  remembered dictation choices (they come with the Food phase; importing again then adds them without duplicates), heavy-day catch-ups and target history (Coach phase), weekly
+  remembered dictation choices (they come with the Food phase; importing again then adds them without duplicates), heavy-day catch-ups (Coach phase), weekly
   reviews, daily notes, progress photos and the Coach chat archive (Progress and Coach phases), and demo data.
 - **Never duplicates**: ids come from the old ids. A record already here is brought up to date (next section); one the person deleted here stays
   deleted; one an Undo took back (Undo of the import itself) comes back when the person imports again. The automatic

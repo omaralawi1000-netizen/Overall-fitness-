@@ -97,7 +97,8 @@ nothing. "Log everything you eat" is `no` only when too many days are empty: a d
 ## Known limits
 - A flexible rotation keeps one number of workouts a week: changing it changes how earlier weeks are held against it.
 - One practice recorded twice, once just before and once just after the day starts anew, counts as two.
-- A goal that was changed is shown for older weeks as it is now, or as words before its number was set.
+- A goal that was changed (a lift, a weight) is shown for older weeks as it is now, or as words before its number was set. Calories,
+  protein and the other daily numbers do keep their days (24 Dec, `docs/food.md`).
 
 ## Not in here
 Calories burned per lift, recovery percentages or a readiness score: nothing measured supports them. Sleep comes from

@@ -52,17 +52,18 @@ function numbers(d: TrainData, r: Routine, it: RoutineItem) {
 export function RoutinePage({ id }: { id: string }) {
   const d = useTrain(), r = d.records.find((x): x is Routine => x.id === id && x.kind === 'routine' && !x.deleted);
   if (!r) return <Screen title={L('Routine', 'Program')} back><Note>{L('This routine is gone.', 'Programmet findes ikke mere.')}</Note></Screen>;
-  const n = r.items.length;
+  const n = r.items.length, turn = (i: number) => !!r.items[i].supersetGroup && r.items[i].supersetGroup === r.items[i + 1]?.supersetGroup;
   return (
     <Screen title={r.name} back>
       <Note>{line(r)}</Note>
       <Rows empty={L('Nothing in it yet.', 'Der er intet i det endnu.')} items={r.items.map((it, i) => {
         const x = exerciseInfo(it.exerciseId, d.records), name = exerciseName(x, d.lang), reps = [...new Set([it.repMin, it.repMax].filter((x) => x !== undefined))].join('–');
         const what = x.logType === 'duration' || x.logType === 'distance' ? (it.targetDurationSec ? `${it.targetDurationSec} s` : '') : reps;
-        return { key: it.id, label: name, sub: [it.warmupSets ? `${it.warmupSets} ${L('warm-up', 'opvarmning')}` : '', it.restSec === undefined ? '' : `${L('rest', 'pause')} ${it.restSec} s`, it.note ?? ''].filter(Boolean).join(' · '), value: [known(it.workingSets), what].filter(Boolean).join(' × ') || undefined, onPress: () => openMenu({ title: name, items: [
+        return { key: it.id, label: name, sub: [turn(i) ? L('in turn with the next', 'på skift med den næste') : '', it.warmupSets ? `${it.warmupSets} ${L('warm-up', 'opvarmning')}` : '', it.restSec === undefined ? '' : `${L('rest', 'pause')} ${it.restSec} s`, it.note ?? ''].filter(Boolean).join(' · '), value: [known(it.workingSets), what].filter(Boolean).join(' × ') || undefined, onPress: () => openMenu({ title: name, items: [
           { label: L('Sets, reps and rest', 'Sæt, gentagelser og pause'), stays: true, onPress: () => numbers(d, r, it) },
           ...(i > 0 ? [{ label: L('Move up', 'Flyt op'), onPress: () => editOrSay(id, { do: 'move', itemId: it.id, to: i - 1 }) }] : []),
           ...(i < n - 1 ? [{ label: L('Move down', 'Flyt ned'), onPress: () => editOrSay(id, { do: 'move', itemId: it.id, to: i + 1 }) }] : []),
+          ...(i < n - 1 ? [{ on: turn(i), label: L('In turn with the next one', 'På skift med den næste'), sub: L('A set of each, then the rest', 'Et sæt af hver, så pausen'), onPress: () => editOrSay(id, { do: 'pair', itemId: it.id, on: !turn(i) }) }] : []),
           { label: L('Swap for another exercise', 'Byt til en anden øvelse'), stays: true, onPress: () => pickExercise(d.records, (ex) => editOrSay(id, { do: 'swap', itemId: it.id, exerciseId: ex })) },
           { label: L('Remove', 'Fjern'), danger: true, onPress: () => editOrSay(id, { do: 'remove', itemId: it.id }) },
         ] }) };
