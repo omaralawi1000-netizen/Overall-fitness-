@@ -31,7 +31,7 @@ Read this first to find anything. Then open only the file for the topic you're w
 - `docs/research/design-bar-2026-11-01.md`: the design bar.
 - `docs/research/taste-2026-11-01.md`: what Omar loves in old Aven (seven reviewers, two rounds) and the taste test link.
 - `docs/history/`: old material, history not direction (`old-aven-review.md`).
-- `docs/train-screen.md`: the Train screen: what the best gym apps share (22 Dec 2026), the screen sent to him, the switch from Home to Train (23 Dec 2026), the rounds before it, where every feature goes, what is kept or dropped from old Aven, open points.
+- `docs/train-screen.md`: the Train screen: what the best gym apps share (22 Dec 2026), the screen sent to him, the switch from Home to Train (23 Dec 2026), the training figures and the man in the window light (24 Dec 2026), the rounds before it, where every feature goes, what is kept or dropped from old Aven, open points.
 
 ## Tools and filing
 - `tools/looks/` and `tools/round/`: screenshot and clip scripts (`shot.mjs`, `clip.mjs`, `banding.py`) used for the look and round pages.
