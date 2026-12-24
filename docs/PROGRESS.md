@@ -8,6 +8,7 @@ After the pieces below. The Coach's rule stays: first everything the old one cou
 - **Muscle on a diet,** the last of old Aven's goal watch: while the weight goes down and most of the big lifts fall with it, the Coach says so.
 - **The phone's own workout code can be tried here** in twenty seconds without an emulator (`tools/native-ci/phone/run.sh`): 84 of 84.
 - **A seventh round with the real model** (four made-up people, 30 messages, $0.59; $9.75 in all): it writes the reason down, says it will look, and three weeks later says "It went from 70 kg × 8 to 75 kg × 9 in 3 workouts. That worked, so it stays." Four small faults, fixed: it asked "shall I?" about a reminder that was just asked for (an order for a setting is now simply done); after 2800 became 2200 it still called 2800 the target; it said "good to see you, nothing logged for 19 days" to somebody who weighs in every morning; it named one of two things being tried. Not played again since.
+- **On GitHub's phone** (`fd2ef84e`, run 51532586570): everything green; the reminder typed to the Coach came at its time on the locked phone, with Aven closed. What came after it is words and counting only, covered by tests. Codex was at its limit, so nobody but Claude has read this part.
 - **Not checked:** on his phone (`docs/native-app.md`, "The phone test", 34 and 35).
 
 ## Session: the Coach can do what the old one could, reads photos, speaks first and greets a friend (24 Dec 2026, night; branch `claude/project-thread-84w706`)
