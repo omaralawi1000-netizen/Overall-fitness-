@@ -72,6 +72,18 @@ describe('a sync', () => {
     expect(e.all('sleep')).toHaveLength(2);
     expect(p.port.kept().backDone).toBe(true);
   });
+  it('never skips older days because Health Connect asked for a pause', async () => {
+    const { e } = await fresh({ c: clock(start) }), p = phone(), read = p.port.read;
+    p.sleep = [night(0), night(100)];
+    let busy = true;
+    p.port.read = async (w) => { const x = await read(w); return busy && w.to < start ? { ...x, sleep: [], kinds: { ...x.kinds, sleep: 'failed' } } : x; };
+    for (let i = 0; i < 6; i++) await syncWatch(e, p.port);
+    expect(p.port.kept().backDone).toBeUndefined();
+    busy = false;
+    await syncWatch(e, p.port);
+    expect(e.all('sleep')).toHaveLength(2);
+    expect(p.port.kept()).toMatchObject({ backDone: true, stuck: 0 });
+  });
   it('lets go of the step notes only when they are saved, and does nothing while disconnected', async () => {
     const { e } = await fresh({ c: clock(start) }), p = phone();
     p.notes = [[start - 3600_000, 4000]];

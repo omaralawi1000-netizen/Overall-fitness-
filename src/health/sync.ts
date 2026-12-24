@@ -61,10 +61,12 @@ export async function syncWatch(e: Engine, port: WatchPort): Promise<void> {
     return WATCH_KINDS.filter((k) => read.kinds[k] === 'failed');
   };
 
-  const { now, tz } = e.moment(), patient = (port.kept().stuck ?? 0) < 3;
-  /** Read again at the next sync? A few times; what still can't be read then is left out, and the days go on. */
-  const again = (failed: string[]) => failed.includes('save') || (failed.length > 0 && patient);
-  const failed = await piece(recentWindow(port.kept(), now, tz)), stop = again(failed);
+  const { now, tz } = e.moment(), times = port.kept().stuck ?? 0;
+  const failed = await piece(recentWindow(port.kept(), now, tz));
+  /** Read again at the next sync? A few times; a kind that never can be read is left out then, and the days go on. All of them at
+   *  once, or one that could be read a moment ago, is Health Connect asking for a pause: skipping those days would lose them. */
+  const again = (lost: string[]) => lost.includes('save') || (lost.length > 0 && (times < 3 || lost.length >= s.reads!.length || (times < 20 && lost.some((k) => !(failed as string[]).includes(k)))));
+  const stop = again(failed);
   change({ failed, ...(failed.includes('save') ? {} : { syncedAt: now }), ...(stop ? {} : { lastAt: now }) });
   await sendAll(e, port);
 
