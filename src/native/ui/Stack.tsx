@@ -5,14 +5,14 @@
 //
 // A tap answers at once, however much the page has to read first: an empty page (the same backdrop and back arrow) slides
 // in, and what is on it comes as soon as it is ready.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { projection } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
-import { back, pop, useNav } from '../nav';
+import { back, pop, useNav, type Pushed } from '../nav';
 import { Screen } from './Screen';
 
 /** How far the page underneath sits to the left while one is pushed over it (iOS: about a third). */
@@ -26,19 +26,24 @@ export function Stack({ base }: { base: ReactNode }) {
   const { width } = useWindowDimensions();
   // each page's offset from the left, so the page under it can follow its slide
   const [offsets, setOffsets] = useState<Record<number, SharedValue<number>>>({});
-  const top = stack.at(-1);
+  // the pages on their way out: the one below already takes the next swipe or back button
+  const [going, setGoing] = useState<number[]>([]);
+  const top = [...stack].reverse().find((p) => !going.includes(p.id)) ?? stack.at(-1);
   const under = (i: number) => { const above = i + 1 < stack.length ? offsets[stack[i + 1].id] : undefined; return above; };
   return (
     <View style={{ flex: 1 }}>
       <Under x={stack.length ? offsets[stack[0].id] : undefined} width={width}>{base}</Under>
       {stack.map((p, i) => (
-        <Page key={p.id} id={p.id} width={width} top={p === top} onOffset={(x) => setOffsets((o) => (o[p.id] === x ? o : { ...o, [p.id]: x }))}>
-          <Under x={under(i)} width={width}><Soon>{p.render()}</Soon></Under>
+        <Page key={p.id} id={p.id} width={width} top={p === top} going={going.includes(p.id)} onGoing={() => setGoing((g) => [...g.filter((x) => stack.some((q) => q.id === x)), p.id])} onOffset={(x) => setOffsets((o) => (o[p.id] === x ? o : { ...o, [p.id]: x }))}>
+          <Under x={under(i)} width={width}><Content page={p} /></Under>
         </Page>
       ))}
     </View>
   );
 }
+
+/** What is on a page. Drawn once: another page coming or going, a note or a sheet is no reason to read it all again. */
+const Content = memo(function Content({ page }: { page: Pushed }) { return <Soon>{page.render()}</Soon>; });
 
 /** A page with another pushed over it: slides left by a third of the way the top page has come in, under a light shade. */
 function Under({ x, width, children }: { x?: SharedValue<number>; width: number; children: ReactNode }) {
@@ -90,7 +95,7 @@ function Soon({ children }: { children: ReactNode }) {
   );
 }
 
-function Page({ id, width, top, onOffset, children }: { id: number; width: number; top: boolean; onOffset: (x: SharedValue<number>) => void; children: ReactNode }) {
+function Page({ id, width, top, going, onGoing, onOffset, children }: { id: number; width: number; top: boolean; /** on its way out: what it no longer covers answers again */ going: boolean; onGoing: () => void; onOffset: (x: SharedValue<number>) => void; children: ReactNode }) {
   const x = useSharedValue(width);
   const start = useSharedValue(0);
   const leaving = useSharedValue(false);
@@ -99,6 +104,7 @@ function Page({ id, width, top, onOffset, children }: { id: number; width: numbe
 
   const out = (velocity: number) => {
     'worklet';
+    if (!leaving.value) scheduleOnRN(onGoing);
     leaving.value = true;
     x.value = withSpring(width, { ...springs.push, velocity, overshootClamping: true }, (done) => { if (done) scheduleOnRN(pop, id); });
   };
@@ -135,7 +141,11 @@ function Page({ id, width, top, onOffset, children }: { id: number; width: numbe
   const move = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[StyleSheet.absoluteFill, { boxShadow: '-8px 0px 28px rgba(0,0,0,0.18)' }, move]}>{children}</Animated.View>
+      {/* the finger lands on what stands still: a page still coming in covers only its own part of the screen, and a swipe back
+          beside it touched the page below (OnePlus, 24 Dec) */}
+      <View collapsable={false} pointerEvents={going ? 'box-none' : 'auto'} style={StyleSheet.absoluteFill}>
+        <Animated.View style={[StyleSheet.absoluteFill, { boxShadow: '-8px 0px 28px rgba(0,0,0,0.18)' }, move]}>{children}</Animated.View>
+      </View>
     </GestureDetector>
   );
 }

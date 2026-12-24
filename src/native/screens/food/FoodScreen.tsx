@@ -91,7 +91,9 @@ export function FoodScreen() {
     x.value = withSpring(-dir * width * 1.25, { ...springs.push, velocity });
   };
   // once the old day is fully off-screen, switch; the new one comes in from the other side
-  const comeIn = (dir: number) => { x.value = dir * width; x.value = withSpring(0, { ...springs.push, velocity: vel.value * 0.6 }); };
+  /** a new day has just been put at the side: a finger already down takes it from there */
+  const fresh = useSharedValue(false);
+  const comeIn = (dir: number) => { fresh.value = true; x.value = dir * width; x.value = withSpring(0, { ...springs.push, velocity: vel.value * 0.6 }); };
   function swap(dir: number) {
     const { day: from, today: end } = now.current, on = heading.current, next = on?.off ? addDays(on.to, dir) : on?.to ?? addDays(from, dir), to = next > end ? end : next;
     setDay(to);
@@ -134,9 +136,10 @@ export function FoodScreen() {
     failOffsetY: [-12, 12],
     // a touch catches the page wherever it is, even on its way out
     onBegin: () => { 'worklet'; cancelAnimation(x); caught.value = leaving.value; if (leaving.value !== 0) { leaving.value = 0; scheduleOnRN(caughtNow); } },
-    onActivate: (e) => { 'worklet'; start.value = x.value - e.translationX; },
+    onActivate: (e) => { 'worklet'; fresh.value = false; start.value = x.value - e.translationX; },
     onUpdate: (e) => {
       'worklet';
+      if (fresh.value) { fresh.value = false; cancelAnimation(x); start.value = x.value - e.translationX; }
       const t = start.value + e.translationX;
       // no days after today: that way it rubber-bands
       x.value = t < 0 && atToday ? -rubberBand(-t, width) : t;
@@ -179,7 +182,9 @@ export function FoodScreen() {
         ) : undefined}>
         <Strip strip={strip} day={day} today={today} look={look} onPick={go} coming={coming} />
 
+        {/* the finger lands on what stands still: a page on its way out isn't there to be touched (ui/Stack too) */}
         <GestureDetector gesture={swipe}>
+          <View collapsable={false}>
           <Animated.View style={[page, { gap: 14 }]}>
             <Card>
               <View style={styles.bigRow}>
@@ -223,6 +228,7 @@ export function FoodScreen() {
                 onRemove={(rec) => run(engine, removeFoods([rec]), onUndoable)} />
             ))}
           </Animated.View>
+          </View>
         </GestureDetector>
 
         <Text style={[styles.credit, { color: ink.soft }]}>Food data: {FOOD_CREDITS.map((c) => c.split(',')[0]).join(' · ')}</Text>
@@ -339,7 +345,10 @@ function Strip({ strip, day, today, look, onPick, coming }: { strip: ReturnType<
   });
   const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
+    // the finger lands on what stands still, not on the row: a quick second swipe comes while the row is off the screen, and
+    // there it would touch nothing at all (OnePlus, 24 Dec: lost up to 0.3 s after the first)
     <GestureDetector gesture={swipe}>
+    <View collapsable={false}>
     <Animated.View style={[styles.strip, slide]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {w > 0 && <Animated.View style={[styles.pill, { width: col, backgroundColor: look.card.fill, boxShadow: `${look.card.shadow}, ${look.card.edge}` }, pill]} />}
       {strip.map((d) => (
@@ -350,6 +359,7 @@ function Strip({ strip, day, today, look, onPick, coming }: { strip: ReturnType<
         </Press>
       ))}
     </Animated.View>
+    </View>
     </GestureDetector>
   );
 }
