@@ -7,6 +7,8 @@ import type { CoachRequest, ModelReply } from '../../src/coach/coach';
 import { forVoice, liveTalk, parts, type Line } from '../../src/coach/live-talk';
 import type { Ask } from '../../src/coach/send';
 import { Engine } from '../../src/engine/engine';
+import { routineList, startRoutine } from '../../src/engine/training';
+import { setsOf, tickSet } from '../../src/engine/workout';
 import { person } from '../../tools/voice-test/page/person';
 
 const TZ = 'Europe/Copenhagen', NOON = Date.parse('2026-12-24T14:00:00+01:00');
@@ -15,7 +17,9 @@ const say = (text: string, ...actions: object[]): ModelReply => ({ say: text, ac
 const me = (text: string): Line => ({ who: 'me', text }), coach = (text: string): Line => ({ who: 'coach', text });
 const skyr = { how: 'do', name: 'log_food', food: 'Skyr', amount: 500, unit: 'g', kcal: 315, protein: 55 };
 
-async function setup(answers: (ModelReply | Promise<ModelReply>)[], o: { empty?: true } = {}) {
+/** a model that prepares changes to the plan before it answers */
+type WithPlan = (plan: (input: object) => string) => ModelReply;
+async function setup(answers: (ModelReply | Promise<ModelReply> | WithPlan)[], o: { empty?: true } = {}) {
   let t = NOON;
   const e = await Engine.open({ idb: new IDBFactory(), name: `a2.live${Math.random()}`, now: () => t, tz: () => TZ });
   if (!o.empty) await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: person(NOON, TZ).map((record) => ({ op: 'create' as const, record })) });
@@ -27,7 +31,7 @@ async function setup(answers: (ModelReply | Promise<ModelReply>)[], o: { empty?:
     const r = answers.shift();
     if (!r) return { error: 'no answer scripted', usd: 0, ms: 1 };
     const stopped = new Promise<'stopped'>((done) => extra?.signal?.addEventListener('abort', () => done('stopped')));
-    const got = await Promise.race([Promise.resolve(r), stopped]);
+    const got = await Promise.race([Promise.resolve(typeof r === 'function' ? r((input) => extra!.plan!.run('change_plan', input)) : r), stopped]);
     return got === 'stopped' ? { error: 'stopped', usd: 0.01, ms: 1 } : { reply: got, usd: 0.01, ms: 1 };
   };
   const chat = coachChat({ engine: () => e, kept, ask, lang: () => 'en', tz: () => TZ, now: () => t });
@@ -38,6 +42,8 @@ async function setup(answers: (ModelReply | Promise<ModelReply>)[], o: { empty?:
 }
 const settle = () => new Promise((r) => setTimeout(r, 150));
 const gate = () => { let open!: (r: ModelReply) => void; const wait = new Promise<ModelReply>((r) => { open = r; }); return { open, wait }; };
+
+const play = async (s: Awaited<ReturnType<typeof setup>>, ...steps: [Line[], string?][]) => { s.live.start(); for (const [lines, id] of steps) { s.live.heard(lines, id); await s.live.done(); } };
 
 describe('what the voice starts with', () => {
   it('has the whole sheet, the notes, the plan and the workout, within what GPT-Live takes', async () => {
@@ -348,7 +354,6 @@ describe('found by playing it from outside', () => {
   type S = Awaited<ReturnType<typeof setup>>;
   const targets = (s: S) => s.e.all('settings')[0]!.targets, before = { kcal: 2700, protein: 170, waterMl: 2500 };
   /** each step: what was said, and the id when the voice handed it over */
-  const play = async (s: S, ...steps: [Line[], string?][]) => { s.live.start(); for (const [lines, id] of steps) { s.live.heard(lines, id); await s.live.done(); } };
   const texts = (s: S) => s.chat.msgs.map((m) => m.text.split('\n')[0]);
 
   it.each([
@@ -676,4 +681,46 @@ it('fits every message in what the voice takes, without links and marks', () => 
   expect(Math.max(...long.map((x) => x.length))).toBeLessThanOrEqual(1300);
   expect(parts('x'.repeat(3000)).every((x) => x.length <= 1300)).toBe(true);
   expect(forVoice({ id: 'a', role: 'co', at: 0, text: '**Five grams**[1] a day.\n- see https://example.com/x' })).toBe('Five grams a day.\nsee');
+});
+
+// Omar, 24 Dec: "I'm very tired today. What can I skip but still get the most effective thing?" Typed between two sets, or said
+describe('tired in the middle of a workout', () => {
+  const TIRED = "I'm very tired today. What can I skip but still get the most effective thing?";
+  const step = (change: string, exercise: string, to = '') => ({ change, routine: '', exercise, to, when: 'today', why: '', told: 'no' });
+  const inPush = async (question: string) => {
+    const read: string[] = [];
+    const s = await setup([(plan) => { read.push(plan(step('numbers', 'overhead press', '1 set')), plan(step('remove', 'incline dumbbell press'))); return say(`Keep the bench, it is still going up. One set of overhead press, and leave out the incline press. ${question}`); }, say('Go get it.')]);
+    const { ops, id } = startRoutine({ routine: routineList(s.e.allRecords()).find((x) => x.name === 'Push')!, records: s.e.allRecords(), now: NOON, day: '2026-12-24' });
+    await s.e.commit({ type: 'session.start', label: 's', ops });
+    const left = () => Object.fromEntries(setsOf(s.e.allRecords(), id).map((g) => [g.slot.exerciseId, g.sets.filter((x) => !x.done).length]));
+    const tick = () => s.e.commit({ type: 'set.tick', label: 't', ops: tickSet({ session: s.e.get<'session'>(id)!, set: setsOf(s.e.allRecords(), id)[0].sets.find((x) => !x.done)!, done: { kg: 92.5, reps: 7 }, now: NOON }) });
+    await tick();
+    expect(left()).toEqual(full);
+    return { ...s, left, read, tick };
+  };
+  const full = { 'bench-press': 2, 'overhead-press': 2, 'incline-db-press': 2 }, short = { 'bench-press': 2, 'overhead-press': 1 };
+
+  it('typed: the workout and the week are in front of the Coach, and one yes changes today, also after another set; one Undo brings it back', async () => {
+    const s = await inPush('Want me to set it like that?');
+    s.chat.mine(TIRED); await s.chat.answer(TIRED);
+    for (const part of ['OPEN WORKOUT: Push', 'tomorrow, Friday 2026-12-25: wrestling', '"What can I skip?"']) expect(s.asked[0].req.system).toContain(part);
+    expect(s.read.every((x) => x.startsWith('READY'))).toBe(true);
+    expect(s.left()).toEqual(full);
+    await s.tick();
+    s.chat.mine('yes'); await s.chat.answer('yes');
+    expect([s.left(), s.asked.length]).toEqual([{ ...short, 'bench-press': 1 }, 1]);
+    const answer = s.chat.msgs.at(-1)!;
+    expect(await s.chat.undo(answer.id, answer.a!.did[0].actionId)).toBe(true);
+    expect(s.left()).toEqual({ ...full, 'bench-press': 1 });
+  });
+
+  it.each([
+    ['Want me to set it like that?', true], ['Want me to skip those?', true], ['Skip the incline press and do one set of overhead?', true], ['Should I take them out?', true], ['Sound good?', true],
+    // half of it, or something else: the Coach reads the yes
+    ['Skip the incline press?', false], ['Ready for bench?', false],
+  ])('said: "%s" and a yes', async (q, does) => {
+    const s = await inPush('Want me to set it like that?');
+    await play(s, [[me(TIRED)], 'd1'], [[coach(`Keep the bench, it's still going up. One set of overhead press, and leave out the incline. ${q}`), me('yes')], 'd2']);
+    expect([s.left(), s.asked.length]).toEqual(does ? [short, 1] : [full, 2]);
+  });
 });
