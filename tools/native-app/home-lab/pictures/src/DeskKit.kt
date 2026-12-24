@@ -60,9 +60,10 @@ class DeskBoard(private val c: Canvas) : Board {
   override fun fill(s: Shape, argb: Int) { fill.color = argb; c.drawPath((s as DeskKit.Drawn).path, fill) }
   override fun stroke(s: Shape, wide: Float, argb: Int) { line.color = argb; line.strokeWidth = wide; c.drawPath((s as DeskKit.Drawn).path, line) }
   override fun shade(x: Float, y: Float, w: Float, h: Float, r: Float, down: Float, blur: Float, argb: Int) { c.save(); c.clipRRect(RRect.makeXYWH(x, y, w, h, r), ClipMode.DIFFERENCE, true); soft.color = argb; soft.maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, blur / 2); c.drawRRect(RRect.makeXYWH(x, y + down, w, h, r), soft); c.restore() }
-  override fun fade(y: Float, tall: Float, draw: () -> Unit) {
-    c.save(); c.clipRect(Rect.makeLTRB(-FAR, -FAR, FAR, y)); draw(); c.restore(); val r = Rect.makeLTRB(-60f, y, 480f, y + tall); c.save(); c.clipRect(r); c.saveLayer(r, null); draw()
-    c.drawRect(r, Paint().apply { blendMode = BlendMode.DST_IN; shader = Shader.makeLinearGradient(0f, y, 0f, y + tall, Gradient(Gradient.Colors(arrayOf(Color4f(-1), Color4f(0x4dffffff), Color4f(0xffffff)), floatArrayOf(0f, 6 / 13f, 1f), FilterTileMode.CLAMP))) }); c.restore(); c.restore()
+  override fun melt(wide: Float, a0: Float, a1: Float, b0: Float, b1: Float, draw: () -> Unit) { c.save(); c.clipRect(Rect.makeLTRB(0f, if (a1 > 0) a1 else -FAR, wide, b0)); draw(); c.restore(); strip(wide, b0, b1, draw); if (a1 > 0) strip(wide, a1, a0, draw) }
+  private fun strip(wide: Float, a: Float, b: Float, draw: () -> Unit) {
+    val r = Rect.makeLTRB(0f, minOf(a, b), wide, maxOf(a, b)); c.save(); c.clipRect(r); c.saveLayer(r, null); draw()
+    c.drawRect(r, Paint().apply { blendMode = BlendMode.DST_IN; shader = Shader.makeLinearGradient(0f, a, 0f, b, Gradient(Gradient.Colors(arrayOf(Color4f(-1), Color4f(0x4dffffff), Color4f(0xffffff)), floatArrayOf(0f, 6 / 13f, 1f), FilterTileMode.CLAMP))) }); c.restore(); c.restore()
   }
   private companion object { const val FAR = 1e4f }
 }

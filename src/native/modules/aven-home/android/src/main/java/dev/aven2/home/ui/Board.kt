@@ -17,8 +17,11 @@ interface Board {
   fun stroke(s: Shape, wide: Float, argb: Int)
   /** A soft shadow round a box that lets the light through: only outside it, down lower, blur wide. */
   fun shade(x: Float, y: Float, w: Float, h: Float, r: Float, down: Float, blur: Float, argb: Int)
-  /** What is drawn dissolves on its way down: whole at y, gone tall further on. */
-  fun fade(y: Float, tall: Float, draw: () -> Unit)
+  /**
+   * What is drawn is whole between a1 and b0 and dissolves on its way up to a0 and down to b1; a1 below 0: nothing happens at the top.
+   * Around the views, so in pixels, wide pixels across; draw is called once for each part.
+   */
+  fun melt(wide: Float, a0: Float, a1: Float, b0: Float, b1: Float, draw: () -> Unit)
 }
 
 /** A line that can be drawn: points in the order they come. */

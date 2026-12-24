@@ -18,6 +18,8 @@ import dev.aven2.home.ui.Look
 import dev.aven2.home.ui.Shape
 import dev.aven2.home.ui.TypeStyle
 import dev.aven2.home.ui.Words
+import kotlin.math.max
+import kotlin.math.min
 
 /** Home's words and lines as the phone draws them. */
 internal class PhoneKit(look: Look, shapes: String, private val assets: AssetManager) : Kit(look, shapes) {
@@ -53,7 +55,7 @@ internal class PhoneKit(look: Look, shapes: String, private val assets: AssetMan
 internal class PhoneBoard : Board {
   lateinit var c: Canvas
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-  private val melt = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }; private var meltAt = Float.NaN; private var meltTall = 0f; private val round = Path()
+  private val round = Path()
   override fun push() { c.save() }; override fun pop() { c.restore() }
   override fun move(x: Float, y: Float) = c.translate(x, y); override fun scale(s: Float) = c.scale(s, s)
   override fun clip(x: Float, y: Float, w: Float, h: Float, r: Float) { if (r <= 0) c.clipRect(x, y, x + w, y + h) else { round.rewind(); round.addRoundRect(x, y, x + w, y + h, r, r, Path.Direction.CW); c.clipPath(round) } }
@@ -74,10 +76,16 @@ internal class PhoneBoard : Board {
   }
   /** Android counts a shadow's width its own way; this is the one that looks as wide as in the sketch. */
   private fun wide(blur: Float) = ((blur / 2 - 0.5f) / 0.57735f).coerceAtLeast(0.1f)
-  override fun fade(y: Float, tall: Float, draw: () -> Unit) {
-    c.save(); c.clipRect(-FAR, -FAR, FAR, y); draw(); c.restore(); val n = c.saveLayer(-60f, y, 480f, y + tall, null); draw()
-    if (y != meltAt || tall != meltTall) { meltAt = y; meltTall = tall; melt.shader = LinearGradient(0f, y, 0f, y + tall, intArrayOf(-1, 0x4dffffff, 0x00ffffff), floatArrayOf(0f, 6 / 13f, 1f), Shader.TileMode.CLAMP) }
-    c.drawRect(-60f, y, 480f, y + tall, melt); c.restoreToCount(n)
+  override fun melt(wide: Float, a0: Float, a1: Float, b0: Float, b1: Float, draw: () -> Unit) {
+    val top = a1 > 0; c.save(); c.clipRect(0f, if (top) a1 else -FAR, wide, b0); draw(); c.restore(); strip(foot, wide, b0, b1, draw); if (top) strip(head, wide, a1, a0, draw)
+  }
+  private class Strip { val p = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }; var a = Float.NaN; var b = Float.NaN }
+  private val foot = Strip(); private val head = Strip()
+  /** Whole at a, gone at b. */
+  private fun strip(s: Strip, wide: Float, a: Float, b: Float, draw: () -> Unit) {
+    val y0 = min(a, b); val y1 = max(a, b); val n = c.saveLayer(0f, y0, wide, y1, null); draw()
+    if (a != s.a || b != s.b) { s.a = a; s.b = b; s.p.shader = LinearGradient(0f, a, 0f, b, intArrayOf(-1, 0x4dffffff, 0x00ffffff), floatArrayOf(0f, 6 / 13f, 1f), Shader.TileMode.CLAMP) }
+    c.drawRect(0f, y0, wide, y1, s.p); c.restoreToCount(n)
   }
   private companion object { const val FAR = 1e4f }
 }

@@ -38,6 +38,8 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   /** How wide and how tall each size is. */
   val wide = FloatArray(4); val tall = FloatArray(4); var k = 1f; private set
   private val f get() = stage.frame; private val gap = look.size("gap"); private val side = look.size("side")
+  /** How far the page has been rolled, and how much of that is still to be seen while it goes back into its widget. */
+  val roll = Roll(); val rolled get() = if (page.t > 0f || roll.now < 0f) roll.now else roll.now * clamp(page.v * 1.25f - 0.22f)
   /** The page's glass on the screen, while there is one. */
   val over = FloatArray(4)
 
@@ -79,8 +81,8 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   private fun grow(p: Float) { val q = 1 - (1 - clamp(p)).pow(2.2f); over[0] = f.px(mix(home[0], 0f, q)); over[1] = f.px(mix(home[1], 0f, p)); over[2] = f.px(mix(home[2], f.w, q)); over[3] = f.px(mix(home[3], f.h, p)) }
   private val home = FloatArray(4)
 
-  fun step() {
-    val up = stage.list.v > (if (parted) 0.54f else 0.64f); if (up != parted) { parted = up; stage.feel(5); val s = look.spring(if (up) "part" else "join"); part.damp = s[1]; part.to(if (up) 1f else 0f, s[0]) }
+  fun step(dt: Float) {
+    roll.step(dt); val up = stage.list.v > (if (parted) 0.54f else 0.64f); if (up != parted) { parted = up; stage.feel(5); val s = look.spring(if (up) "part" else "join"); part.damp = s[1]; part.to(if (up) 1f else 0f, s[0]) }
     val o = opened; if (o != null && page.t == 0f && page.still) { o.open = false; opened = null }
     val glass = clamp(stage.glass.v); val w01 = clamp(stage.list.v); val top = stage.listTop
     for (c in cells) {
@@ -98,27 +100,32 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   // ---------- opening and closing ----------
   fun at(x: Float, y: Float): Cell? = if (stage.list.v < 0.3f) null else cells.lastOrNull { it.o > 0.5f && x >= it.box[0] && x < it.box[0] + it.box[2] && y >= it.box[1] && y < it.box[1] + it.box[3] && y < f.bar }
   fun open(c: Cell) {
-    if (opened != null && opened !== c) return; if (opened == null) { opened?.open = false; opened = c; c.open = true; page.at(0f) }
+    if (opened != null && opened !== c) return; if (opened == null) { opened?.open = false; opened = c; c.open = true; page.at(0f); roll.at(0f) }
     val s = look.spring("open"); page.damp = s[1]; page.to(1f, s[0]); stage.feel(6)
   }
   fun close(vel: Float = page.vel) { if (opened == null) return; val s = look.spring("close"); page.damp = s[1]; page.to(0f, s[0], vel) }
 
   // ---------- the finger on a page: it holds the page's own spring, on the way up, on the way down and when it stands ----------
-  private var held = false; private var dragging = false; private var px = 0f; private var py = 0f; private var p0 = 0f; private val trace = Trace(); private val way get() = f.h * 0.62f
-  /** True when this finger belongs to the page. atTop: its words are scrolled to their top. */
+  private var held = false; private var dragging = false; private var rolling = false; private var r0 = 0f; private var after = false; private var px = 0f; private var py = 0f; private var p0 = 0f; private val trace = Trace(); private val way get() = f.h * 0.62f
+  /** True when this finger belongs to the page. */
   fun down(x: Float, y: Float, t: Double): Boolean {
-    if (opened == null || (page.t == 0f && !inside(x, y))) return false; held = true; dragging = false; px = x; py = y; trace.start(x, y, t); return true
+    if (opened == null || (page.t == 0f && !inside(x, y))) return false; held = true; dragging = false; after = false; rolling = !roll.still; if (rolling) { r0 = roll.now; roll.at(r0) }; px = x; py = y; trace.start(x, y, t); return true
   }
   private fun inside(x: Float, y: Float) = x >= over[0] && x < over[0] + over[2] && y >= over[1] && y < over[1] + over[3]
-  fun move(x: Float, y: Float, t: Double, atTop: Boolean = true) {
+  fun move(x: Float, y: Float, t: Double) {
     if (!held) return; trace.add(x, y, t); val dx = x - px; val dy = y - py
-    if (!dragging) { if (hypot(dx, dy) < 7 || abs(dy) < abs(dx) * 0.8f || (page.v > 0.999f && (dy < 0 || !atTop))) return; dragging = true; py = y; p0 = page.v }
+    if (rolling) { val r = r0 - dy; if (r >= 0f || page.v < 0.999f) { roll.hold(r, f.h); return }; roll.at(0f); rolling = false; dragging = true; after = true; py = y; p0 = page.v; return }   // rolled back to its top, the same finger goes on and takes the page along
+    if (!dragging) {
+      if (hypot(dx, dy) < 7 || abs(dy) < abs(dx) * 0.8f) return
+      if (page.v > 0.999f && page.t > 0f && (dy < 0 || roll.now > 0.5f)) { if (roll.most <= 0f && dy < 0) return; rolling = true; r0 = roll.now; py = y; return }
+      dragging = true; py = y; p0 = page.v
+    }
     page.hold(clamp(p0 - (y - py) / way, 0.02f, 1f))
   }
   /** True when it was a tap. */
   fun lift(x: Float, y: Float, t: Double, ok: Boolean = true): Boolean {
-    if (!held) return false; held = false; if (!dragging) return ok
-    dragging = false; val w = -trace.vy(t) / way; if (w < -0.7f || (w < 0.5f && page.v < (if (p0 < 0.5f) 0.5f else 0.80f))) close(w) else { val s = look.spring("catch"); page.damp = s[1]; page.to(1f, s[0], w) }
+    if (!held) return false; held = false; if (rolling) { rolling = false; roll.go(clamp(-trace.vy(t), -7000f, 7000f)); return false }; if (!dragging) return ok
+    dragging = false; val w = -trace.vy(t) / way; if (after && page.v > 0.9f) { val s = look.spring("catch"); page.damp = s[1]; page.to(1f, s[0], max(w, -0.7f)) } else if (w < -0.7f || (w < 0.5f && page.v < (if (p0 < 0.5f) 0.5f else 0.80f))) close(w) else { val s = look.spring("catch"); page.damp = s[1]; page.to(1f, s[0], w) }
     return false
   }
   val holding get() = dragging

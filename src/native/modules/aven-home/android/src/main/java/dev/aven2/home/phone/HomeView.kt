@@ -63,7 +63,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   /** What was tapped that somebody else has to do something about: "you", "go". */
   var onTap: (String) -> Unit = {}
   private val surface = SurfaceView(context); private val glass = if (!glassInLand && Build.VERSION.SDK_INT >= 33) Glass(parts.glass) else null
-  private val words = Layer(); private val faces = Layer(); private val top = Layer(); private val page = Over(); private var built = -1; private var data = ""; private var topInset = 0; private var bottomInset = 0; private var ticking = false; private var shown = false
+  private val words = Layer(); private val faces = Layer(true); private val top = Layer(); private val page = Over(); private var built = -1; private var data = ""; private var topInset = 0; private var bottomInset = 0; private var ticking = false; private var shown = false
 
   init {
     clipChildren = false; setWillNotDraw(true)
@@ -105,7 +105,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private fun show() {
     for (i in 0 until words.childCount) (words.getChildAt(i) as PieceView).show(); for (i in 0 until top.childCount) (top.getChildAt(i) as PieceView).show(); val open = screen.widgets.opened
     for (i in 0 until faces.childCount) { val v = faces.getChildAt(i) as PieceView; if ((screen.faces[i].cell === open)) v.hide() else v.show() }
-    page.show(); glass?.show()
+    faces.show(); page.show(); glass?.show()
   }
   override fun onAttachedToWindow() { super.onAttachedToWindow(); seen() }
   override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); seen() }
@@ -129,8 +129,11 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   fun back(): Boolean = screen.back().also { if (it) wake() }
 
   // ---------- its views ----------
-  private inner class Layer : ViewGroup(context) {
-    init { clipChildren = false; setWillNotDraw(true) }
+  /** melts: what lies on it dissolves where the bar, or the pill, begins. */
+  private inner class Layer(private val melts: Boolean = false) : ViewGroup(context) {
+    private val hem = PhoneBoard(); private var had = 0f; init { clipChildren = false; setWillNotDraw(true) }
+    fun show() { if (screen.edge != had) { had = screen.edge; invalidate() } }
+    override fun dispatchDraw(c: Canvas) { if (!melts) { super.dispatchDraw(c); return }; val t = drawingTime; hem.c = c; hem.melt(width.toFloat(), 0f, -1f, had * density, (had + HomeScreen.FADE) * density) { for (i in 0 until childCount) getChildAt(i).let { if (it.visibility == VISIBLE) drawChild(c, it, t) } } }
     override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) { for (i in 0 until childCount) getChildAt(i).layout(0, 0, 1, 1) }
     override fun hasOverlappingRendering() = false
   }
@@ -143,19 +146,23 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
       translationX = q.x * density; translationY = q.y * density; alpha = min(1f, q.o); scaleX = q.size; scaleY = q.size; if (mark != q.mark) { mark = q.mark; invalidate() }
     }
     override fun hasOverlappingRendering() = false
-    override fun onDraw(c: Canvas) { board.c = c; c.save(); c.scale(density, density); pen.all = 1f; q.show(pen); c.restore() }
+    override fun onDraw(c: Canvas) { board.c = c; c.save(); c.scale(density, density); pen.all = 1f; q.draw(pen); c.restore() }
   }
   /** The widget that grows into its page, with the page's rows under it, cut to the shape of its glass. */
   private inner class Over : ViewGroup(context) {
-    private val round = Path(); private var had = floatArrayOf(0f); private var cell: Any? = null
+    private val round = Path(); private val hem = PhoneBoard(); private var had = floatArrayOf(0f); private var cell: Any? = null
     init { clipChildren = false; setWillNotDraw(true) }
     override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) {}
     fun show() {
       val o = screen.widgets.opened; if (o !== cell) { cell = o; removeAllViews(); if (o != null) { screen.pages.find { it.cell === o }?.let { addView(PieceView(it)) }; screen.faces.find { it.cell === o }?.let { addView(PieceView(it)) }; addView(PieceView(screen.close)); addView(PieceView(screen.span)) } }
-      if (o == null) return; for (i in 0 until childCount) (getChildAt(i) as PieceView).show(); val b = o.box; val r = screen.widgets.corner; val now = floatArrayOf(b[0], b[1], b[2], b[3], r)
+      if (o == null) return; for (i in 0 until childCount) (getChildAt(i) as PieceView).show(); val b = o.box; val r = screen.widgets.corner; val now = floatArrayOf(b[0], b[1], b[2], b[3], r, screen.pageTop)
       if (!now.contentEquals(had)) { had = now; round.rewind(); round.addRoundRect(b[0] * density, b[1] * density, (b[0] + b[2]) * density, (b[1] + b[3]) * density, r * density, r * density, Path.Direction.CW); invalidate() }
     }
-    override fun dispatchDraw(c: Canvas) { if (childCount == 0) return; val whole = screen.widgets.page.v > 0.9999f; val n = c.save(); if (!whole) c.clipPath(round); val t = drawingTime; for (i in 0 until childCount) { if (i == childCount - 2) c.restoreToCount(n); val v = getChildAt(i); if (v.visibility == VISIBLE) drawChild(c, v, t) } }
+    override fun dispatchDraw(c: Canvas) {
+      if (childCount == 0) return; val t = drawingTime; fun put(from: Int, to: Int) { for (i in from until to) getChildAt(i).let { if (it.visibility == VISIBLE) drawChild(c, it, t) } }
+      val top = screen.pageTop; val end = screen.pageEnd; val n = c.save(); if (screen.widgets.page.v <= 0.9999f) c.clipPath(round)
+      hem.c = c; hem.melt(width.toFloat(), top * density, (top + 18) * density, end * density, (end + HomeScreen.FADE) * density) { put(0, childCount - 2) }; c.restoreToCount(n); put(childCount - 2, childCount)
+    }
   }
 
   /** The glass as the phone's own drawing makes it (assets/glass/glass.agsl), over the small picture of the land that lies behind it. */

@@ -45,10 +45,10 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: S
     val bm = Bitmap().apply { allocPixels(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL)) }; val c = Canvas(bm); c.drawImage(image(land, w, h), 0f, 0f)
     val under = image(behind, sheet.width, sheet.height).makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR); val all = Rect.makeWH(w.toFloat(), h.toFloat()); val p = home.panes
     fun lay(name: String, rect: Rect = all, tell: (Panes.Told) -> Unit) { val b = RuntimeShaderBuilder(glass.getValue(name)); tell { n, v -> b.uniform(n, v) }; b.child("behind", under); c.drawRect(rect, Paint().apply { shader = b.makeShader() }) }
-    fun put(q: Piece) { if (q.o <= 0.004f) return; c.save(); c.scale(d, d); pen.board = DeskBoard(c); pen.density = d; pen.all = q.o; pen.board.move(q.x, q.y); if (q.size != 1f) pen.board.scale(q.size); q.show(pen); c.restore() }
+    fun put(q: Piece) { if (q.o <= 0.004f) return; c.save(); c.scale(d, d); pen.board = DeskBoard(c); pen.density = d; pen.all = q.o; pen.board.move(q.x, q.y); if (q.size != 1f) pen.board.scale(q.size); q.draw(pen); c.restore() }
     lay("shade") { p.shade(it, sheet) }; if (p.liquid) lay("many") { p.many(it, sheet) }; for (i in (if (p.liquid) p.widgetsN else 0) until p.n) lay("one") { p.one(i, it, sheet) }
-    val open = home.widgets.opened; for (q in home.words.below) put(q); for (f in home.faces) if (f.cell !== open) put(f); lay("bar") { p.bar(it, sheet) }; put(home.words.top)
-    if (p.over) { lay("shade") { p.overShade(it, sheet) }; lay("one") { p.over(it, sheet) }; val b = p.overBox; c.save(); c.clipRRect(org.jetbrains.skia.RRect.makeXYWH(b[0] - b[2], b[1] - b[3], 2 * b[2], 2 * b[3], p.overForm[0]), true); for (g in home.pages) put(g); for (f in home.faces) if (f.cell === open) put(f); c.restore(); put(home.close); put(home.span) }
+    val open = home.widgets.opened; for (q in home.words.below) put(q); DeskBoard(c).melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { for (f in home.faces) if (f.cell !== open) put(f) }; lay("bar") { p.bar(it, sheet) }; put(home.words.top)
+    if (p.over) { lay("shade") { p.overShade(it, sheet) }; lay("one") { p.over(it, sheet) }; val b = p.overBox; c.save(); c.clipRRect(org.jetbrains.skia.RRect.makeXYWH(b[0] - b[2], b[1] - b[3], 2 * b[2], 2 * b[3], p.overForm[0]), true); DeskBoard(c).melt(w.toFloat(), home.pageTop * d, (home.pageTop + 18) * d, home.pageEnd * d, (home.pageEnd + HomeScreen.FADE) * d) { for (g in home.pages) put(g); for (f in home.faces) if (f.cell === open) put(f) }; c.restore(); put(home.close); put(home.span) }
     to.writeBytes(Image.makeFromBitmap(bm).encodeToData(EncodedImageFormat.PNG)!!.bytes)
   }
 }

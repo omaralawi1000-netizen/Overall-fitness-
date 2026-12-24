@@ -21,7 +21,7 @@ class FacePiece(val cell: Cell, val face: Face, private val screen: HomeScreen) 
   private var p = 0f; private var w = 0f; private var h = 0f; private var day = 1f
   fun step() {
     val b = cell.box; val open = cell === screen.widgets.opened; p = if (open) clamp(screen.widgets.page.v) else 0f; w = b[2]; h = b[3]; day = sm(0.3f, 0.7f, screen.stage.day.v)
-    x = b[0]; y = b[1]; o = if (open) 1f else cell.o * cell.said; val c = (if (open) screen.stage.frame.bar else screen.edge - y); cut = if (c < h) c else Float.NaN; shows(w, h, p, day, cut)
+    x = b[0]; y = b[1] - if (open) screen.widgets.rolled else 0f; o = if (open) 1f else cell.o * cell.said; shows(w, h, p, day)
   }
   override fun draw(pen: Pen) { pen.day = day; face.draw(pen, cell.size, w, cell.h, p, screen.widgets.k, screen.stage.frame.w, cell.w, 1 - day) }
 }
@@ -30,8 +30,10 @@ class PagePiece(val cell: Cell, private val face: Face, val page: Page, private 
   private var day = 1f
   fun step() {
     val open = cell === screen.widgets.opened; val p = if (open) clamp(screen.widgets.page.v) else 0f; if (p <= 0.002f) { o = 0f; return }; day = sm(0.3f, 0.7f, screen.stage.day.v)
-    val b = cell.box; size = clamp(b[2] / screen.stage.frame.w, 0.2f, 1f); x = b[0]; y = b[1] + mix(cell.h, face.spots.h, 1 - (1 - p).pow(1.5f)); o = sm(0.02f, 0.30f, p); val c = (b[1] + screen.stage.frame.bar - y) / size; cut = if (c < page.h) c else Float.NaN; shows(day, cut)
+    val b = cell.box; size = clamp(b[2] / screen.stage.frame.w, 0.2f, 1f); x = b[0]; y = b[1] + mix(cell.h, face.spots.h, 1 - (1 - p).pow(1.5f)) - screen.widgets.rolled; o = sm(0.02f, 0.30f, p); shows(day)
   }
+  /** How much longer the page is than the room over its bar. */
+  val more get() = maxOf(0f, face.spots.h + page.h + 8 - screen.stage.frame.bar)
   override fun draw(pen: Pen) { pen.day = day; page.draw(pen) }
 }
 
@@ -69,6 +71,9 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   var built = 0; private set
   /** Where the words on the widgets begin to dissolve: at the pill's foot while they come out of it, then at the bar. */
   val edge get() = stage.frame.let { mix(it.foot - 13, it.bar, sm(0.85f, 1f, stage.list.v)) }
+  /** The same on a page: at the bar, and, once it has been rolled, at the top (18 further down it is whole). */
+  val pageEnd get() = widgets.over[1] + stage.frame.bar
+  val pageTop get() = if (widgets.rolled > 0.5f) widgets.over[1] + stage.frame.top + 74 else -1e4f
   private var had = ""; private var hadFrame: Frame? = null; private var last = 0.0
 
   /** data: see docs/native-app.md, "What Home is told". */
@@ -90,7 +95,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
     val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now
-    stage.tick(now, wall); widgets.step(); words.step(dt); panes.step(coachPress = 0f); for (f in faces) f.step(); for (p in pages) p.step(); close.step(); span.step(); rest()
+    stage.tick(now, wall); widgets.step(dt); words.step(dt); panes.step(coachPress = 0f); for (f in faces) f.step(); for (p in pages) p.step(); close.step(); span.step(); rest()
   }
   fun tell(o: LandInput, s: Float, now: Double, glass: Boolean) { stage.tell(o, s, now); if (glass) panes.tell(o) else { o.boxN[0] = 0f; o.boxN[1] = -1f; o.barA.fill(0f); o.pillM[1] = 0f; o.ground[2] = 0f } }
 
@@ -116,9 +121,9 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
     }
     return null
   }
-  fun open(c: Cell) { if (widgets.opened == null) span.set(spans[c.id] ?: emptyList(), coach); widgets.open(c) }
+  fun open(c: Cell) { if (widgets.opened == null) span.set(spans[c.id] ?: emptyList(), coach); widgets.open(c); widgets.roll.most = pages.find { it.cell === c }?.more ?: 0f }
   /** The phone's Back: true when there was something of Home's to go back from. */
   fun back(): Boolean { if (widgets.opened != null) { widgets.close(); return true }; if (stage.list.t > 0f) { stage.rest(0); return true }; return false }
 
-  private companion object { const val NONE = 0; const val LIST = 1; const val PAGE = 2; const val YOU = 3 }
+  companion object { /** So far it takes words to dissolve. */ const val FADE = 13f; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3 }
 }

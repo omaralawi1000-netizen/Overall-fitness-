@@ -13,11 +13,6 @@ abstract class Piece {
   protected fun shows(vararg v: Float) { if (!had.contentEquals(v)) { had = v; mark++ } }
   protected fun again() { mark++ }
   abstract fun draw(pen: Pen)
-  /** Where its words begin to dissolve, on its own scale, because something lies over them there; NaN: nowhere. */
-  var cut = Float.NaN; protected set
-  /** The piece as it is seen, with its lower end dissolved where it has to. */
-  fun show(pen: Pen) { if (cut.isNaN()) draw(pen) else pen.board.fade(cut, FADE / size) { draw(pen) } }
-  protected companion object { const val FADE = 13f }
 }
 
 /** A place for words that change: the old ones are gone before the new ones come, whatever changed them. They settle in from just below and lift away. */
