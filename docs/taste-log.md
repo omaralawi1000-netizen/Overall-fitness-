@@ -69,6 +69,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 24 Dec 2026, 01:18 to 02:57 · Train and Food: both looks settled, polish waits for the whole app
+- **Train, "first three exercises, more gym"** (01:19): "But it doesn't make sense. I have a whole section to swipe to, but the only thing I see is push and a beautiful screen." Rejected as too empty of use, not as ugly.
+- **The gym changes with the day** (01:20): "Yes, the [gym] should change with the day. Of course it should. But you already had that idea. I don't know why you scrapped it." On the old rooms (01:22): "Yes, like that, but of course a little more polished, a lot more polished".
+- **Train, the week in sight and five rooms** (02:57): "Yes, this is settled... some of it needs a lot of polishing." A yes to the look, not to the app.
+- **Food, floating cards** (02:55): "The food, yeah, it looks fine. It still needs a lot of polishing... The look is fine... we have this settled now." And: on a swipe up the calories should shrink up beside Today, as on Health: "that's very good here also with the food".
+- **Reading:** a beautiful first screen is not enough, it has to be a reason to swipe there. Polish is one session for the whole app at the end, not screen by screen.
+- Files and what is left: `train-food-handover.md`.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".
