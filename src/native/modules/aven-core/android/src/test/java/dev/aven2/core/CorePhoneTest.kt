@@ -30,6 +30,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -393,7 +394,9 @@ class CorePhoneTest {
     val n = alert()!!
     assertEquals("Rest over", title(n)); assertEquals("Bench press · Set 1 · 80 kg × 8", text(n)); assertEquals(listOf("Done"), labels(n))
     assertEquals("folded, one look says what happened and what is next", listOf("Rest over · Bench press", "Set 1 · 80 kg × 8", "Done"), folded(n))
-    assertNotNull(n.bigContentView); assertNotNull(n.headsUpContentView); assertNull("not said twice", n.extras.getString(Notification.EXTRA_SUB_TEXT))
+    // the reminders' own way to keep their place among the cards (below), here too
+    assertFalse(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)); assertFalse(n.extras.getBoolean(Notification.EXTRA_SHOW_WHEN)); assertEquals(Core.wall().toDouble(), n.`when`.toDouble(), 2_000.0); assertEquals("0:00", clock(n.bigContentView))
+    assertLoud(n); assertNotNull(n.bigContentView); assertNotNull(n.headsUpContentView); assertNull("not said twice", n.extras.getString(Notification.EXTRA_SUB_TEXT))
     assertEquals("it stays as long as the workout does", 2 * 3_600_000L - 120_000L, n.timeoutAfter)
     val channel = notifications.getNotificationChannel(n.channelId)
     assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage); assertTrue(channel.shouldVibrate())
@@ -430,7 +433,7 @@ class CorePhoneTest {
     adopt(); val s = service(); tap(shown()!!, "Done"); unlock(); alarm()
     assertEquals("still out of the alert's group", Surfaces.CH_BEHIND, shown()!!.channelId); assertEquals(Notification.VISIBILITY_SECRET, shown()!!.visibility)
     assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(listOf("Done"), labels(shown()!!)); assertCountsUp(shown()!!)
-    lock(); assertOneCard("Done")
+    lock(); assertPutBack("Rest over", "Done")
     remind(Nudge.AGAIN); assertEquals("Still resting?", title(alert()!!)); assertEquals("1 of 4 sets", text(shown()!!)); assertEquals(emptyList<String>(), labels(shown()!!))
     unlock(); assertOneCard("Done", "+2 min")
     s.destroy()
@@ -454,19 +457,44 @@ class CorePhoneTest {
     assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility); assertEquals(Surfaces.CH_WORKOUT, n.channelId); assertTrue(n.flags and Notification.FLAG_ONGOING_EVENT != 0)
     assertEquals(buttons.toList(), labels(n)); assertCountsUp(n)
   }
+  /** Locked again: one card, the alert's, new and with Done in sight, and without a sound. The workout's own is hidden behind it. */
+  private fun assertPutBack(title: String, vararg buttons: String) {
+    val n = alert()!!
+    assertEquals(title, title(n)); assertEquals(buttons.toList(), labels(n)); assertEquals("Done", folded(n)[2]); assertEquals(Core.wall().toDouble(), n.`when`.toDouble(), 2_000.0)
+    assertTrue("no sound, no buzz, no pop-up", n.group != null && n.groupAlertBehavior == Notification.GROUP_ALERT_SUMMARY && n.flags and Notification.FLAG_GROUP_SUMMARY == 0)
+    assertEquals(NotificationManager.IMPORTANCE_HIGH, notifications.getNotificationChannel(n.channelId).importance)
+    assertEquals(Notification.VISIBILITY_SECRET, shown()!!.visibility); assertEquals(emptyList<String>(), labels(shown()!!))
+  }
+  private fun assertLoud(n: Notification) = assertEquals(Notification.GROUP_ALERT_ALL, n.groupAlertBehavior)
 
   @Test fun `unlocked for another song and locked again, the workout is still there with Done, at every reminder`() {
     adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
-    unlock(); assertOneCard("Done"); lock(); assertOneCard("Done")
-    remind(Nudge.AGAIN); assertEquals("Still resting?", title(alert()!!)); unlock(); lock(); assertOneCard("Done", "+2 min")
-    remind(Nudge.ASK); assertEquals("Still training?", title(alert()!!)); unlock(); lock(); assertOneCard("Done", "+2 min", "Finish")
-    tap(shown()!!, "Done"); assertEquals(listOf("Done", "+30", "Skip"), labels(shown()!!)); assertEquals(2, logged())
+    unlock(); assertOneCard("Done"); lock(); assertPutBack("Rest over", "Done")
+    remind(Nudge.AGAIN); assertEquals("Still resting?", title(alert()!!)); assertLoud(alert()!!); unlock(); assertOneCard("Done", "+2 min"); lock(); assertPutBack("Still resting?", "Done", "+2 min")
+    remind(Nudge.ASK); assertEquals("Still training?", title(alert()!!)); assertLoud(alert()!!); unlock(); lock(); assertPutBack("Still training?", "Done", "+2 min", "Finish")
+    tap(alert()!!, "Done"); assertNull(alert()); assertEquals(listOf("Done", "+30", "Skip"), labels(shown()!!)); assertEquals(2, logged())
+    unlock(); lock(); assertNull("a rest that is running has the workout's own card", alert()); assertEquals(Notification.VISIBILITY_PUBLIC, shown()!!.visibility)
+    s.destroy()
+  }
+
+  @Test fun `locked with the rest over, the card comes back only where it has something to say`() {
+    // the rest ran out while he was in Aven: only the tone, and no card until he locks it
+    adopt(); val s = service(); tap(shown()!!, "Done"); inAven(true); alarm(); assertNull(alert()); lock(); assertPutBack("Rest over", "Done")
+    // swiped away, the workout's own is there; a look without unlocking changes nothing
+    val swiped = alert()!!.deleteIntent; notifications.cancel(Surfaces.ALERT); shot(swiped); assertOneCard("Done")
+    lock(); val there = alert()!!
+    shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true); app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON)); settle(); lock(); assertSame(there, alert())
+    // a phone without a lock never says it was unlocked
+    phone(true, Intent.ACTION_SCREEN_ON); assertOneCard("Done"); lock(); assertPutBack("Rest over", "Done"); unlock()
+    // this kind of card switched off in the phone's settings: the workout's own stays
+    notifications.getNotificationChannel(Surfaces.CH_ALERT).importance = NotificationManager.IMPORTANCE_NONE
+    lock(); assertOneCard("Done")
     s.destroy()
   }
 
   @Test fun `a rest that ends while he is on the phone leaves its card in the shade until he locks it`() {
     adopt(); val s = service(); tap(shown()!!, "Done"); unlock(); alarm()
-    assertNotNull(alert()); lock(); assertOneCard("Done")
+    assertNotNull(alert()); lock(); assertPutBack("Rest over", "Done")
     s.destroy()
   }
 

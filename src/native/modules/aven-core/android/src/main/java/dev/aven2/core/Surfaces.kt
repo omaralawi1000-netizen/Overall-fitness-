@@ -201,8 +201,8 @@ object Surfaces {
   }
 
   /** The one loud card: the rest is over, the same once more, "Still training?" (Nudge). It stays until he does something or the next one
-   *  takes its place, and goes with the workout itself once that is forgotten. */
-  fun alert(context: Context, state: JSONObject, step: Int): Notification {
+   *  takes its place, and goes with the workout itself once that is forgotten. `quiet`: put back without a sound (Ring.screen). */
+  fun alert(context: Context, state: JSONObject, step: Int, quiet: Boolean = false): Notification {
     channels(context)
     val lang = Words.lang(state)
     val next = Rules.nextSet(Rules.setsOf(state))
@@ -214,12 +214,13 @@ object Surfaces {
       .setDeleteIntent(PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(CoreReceiver.ALERT_GONE)
         .setData(Uri.parse("aven-core://alert/" + Uri.encode(key))).putExtra("key", key), PendingIntent.FLAG_IMMUTABLE))
       .setTimeoutAfter(Core.untilForgotten(context).coerceAtLeast(1))
-    // Android orders a locked phone's cards by this time. A reminder that carried the end of the rest, for its clock, stood under
-    // everything that had come since once he had seen it (OnePlus, 24 Dec). So it carries its own moment and draws the clock
-    // itself. A second back: Android takes a time equal to the notification's making for none, and keeps the last card's.
-    val reminder = rest != null && step != Nudge.OVER
-    if (rest != null && !reminder) over(b, rest) else b.setWhen(Core.wall() - 1_000).setShowWhen(false)
-    val since = if (reminder) Rules.num(rest!!.get("endsAtMono"))!!.toLong() else null
+    // A card with the end of the rest as its time and Android's own running clock sank under an older card within half a minute,
+    // the reminders first and then Rest over (OnePlus, 24 Dec; which of the two does it isn't known). So it carries its own moment
+    // and draws the clock itself. A second back: Android takes a time equal to the notification's making for none, and keeps the last card's.
+    b.setWhen(Core.wall() - 1_000).setShowWhen(false)
+    val since = rest?.let { Rules.num(it.get("endsAtMono"))!!.toLong() }
+    // Android's own way to post without sound, buzz or pop-up and keep the kind, whose importance decides its place
+    if (quiet) b.setGroup("aven.quiet").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
     // what happened first, then what is next: the same words on a watch, in the pop-up and folded
     val said = Words.of(lang, when { next == null -> "allDone"; step == Nudge.OVER -> "restOver"; step == Nudge.AGAIN -> "again"; else -> "still" })
     b.setContentTitle(said).setContentText(if (next == null) Words.of(lang, "finishIt") else Words.next(state))

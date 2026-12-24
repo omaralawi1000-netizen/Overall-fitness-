@@ -273,8 +273,11 @@ function stillTalking() {
   check('S1a', 'still talking: unlocked, the reminder gives way to the workout\'s own card with the same buttons', !notification(2) && own?.lockScreen && own.channel === 'aven.workout.2' && own.actions.join() === 'Done,+2 min,Finish', own);
   sh('input keyevent KEYCODE_SLEEP');
   sleep(1500);
+  const back = notification(2), behind = notification();
+  check('S1a', 'still talking: locked again, the card with Done in sight is back, and it is the only one', back?.title === 'Still training?' && back.actions.join() === 'Done,+2 min,Finish' && back.channel === 'aven.rest-missed.alarm' && !behind?.lockScreen, { back, behind });
   sh('input keyevent KEYCODE_WAKEUP');
   sleep(1500);
+  writeFileSync(join(OUT, 'core-proof-locked-again.png'), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
   const tapped = /isKeyguardShowing=true/.test(sh('dumpsys window')) && tapOnLockScreen('Finish');
   sleep(1500);
   const saved = notification(3);
