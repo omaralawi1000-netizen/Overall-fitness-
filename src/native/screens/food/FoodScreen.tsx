@@ -80,7 +80,9 @@ export function FoodScreen() {
   /** the speed the old page left at, handed to the new one */
   const vel = useSharedValue(0);
   const pending = useRef(0);
-  const target = useRef<string | null>(null);
+  /** The day it is going to, from the tap or swipe until that day is drawn: `off` once the old one is off-screen. A quick next
+   *  one counts from there, however long the new day takes to draw. A page thrown by a finger says it only from `off` on. */
+  const heading = useRef<{ to: string; dir: number; off?: true } | null>(null);
   const leave = (dir: number, velocity: number) => {
     'worklet';
     leaving.value = dir;
@@ -89,11 +91,14 @@ export function FoodScreen() {
     x.value = withSpring(-dir * width * 1.25, { ...springs.push, velocity });
   };
   // once the old day is fully off-screen, switch; the new one comes in from the other side
+  const comeIn = (dir: number) => { x.value = dir * width; x.value = withSpring(0, { ...springs.push, velocity: vel.value * 0.6 }); };
   function swap(dir: number) {
+    const { day: from, today: end } = now.current, on = heading.current, next = on?.off ? addDays(on.to, dir) : on?.to ?? addDays(from, dir), to = next > end ? end : next;
+    setDay(to);
+    // there and back before the first was drawn: the same day comes in again, nothing new will be drawn
+    if (to === from) { heading.current = null; pending.current = 0; comeIn(dir); return; }
+    heading.current = { to, dir, off: true };
     pending.current = dir;
-    const to = target.current;
-    target.current = null;
-    setDay(to ?? addDays(now.current.day, dir));
   }
   useAnimatedReaction(() => leaving.value !== 0 && Math.abs(x.value) >= width, (off, was) => {
     if (!off || was) return;
@@ -103,28 +108,32 @@ export function FoodScreen() {
   });
   const go = useCallback((to: string) => {
     if (to > today || to === now.current.day) return;
-    const dir = to > now.current.day ? 1 : -1, going = !!target.current && leaving.value === dir;
-    target.current = to;
-    if (!going) leave(dir, 0); // on its way there already: it only lands further on
-  }, [day, today]); // eslint-disable-line react-hooks/exhaustive-deps
+    const dir = to > now.current.day ? 1 : -1, on = heading.current;
+    // between two days, or on its way there already: it only lands further on
+    if (on?.off) { on.to = to; setDay(to); return; }
+    if (on?.dir === dir) { on.to = to; return; }
+    heading.current = { to, dir };
+    leave(dir, 0);
+  }, [today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const coming = useCallback(() => heading.current?.to ?? null, []);
   useLayoutEffect(() => {
+    if (heading.current?.off && heading.current.to === day) heading.current = null;
     // the old day is off-screen, so nothing flashes: the new one starts off the other side and keeps the speed
     if (!pending.current) return;
     haptic.select();
-    x.value = pending.current * width;
-    x.value = withSpring(0, { ...springs.push, velocity: vel.value * 0.6 });
+    comeIn(pending.current);
     pending.current = 0;
   }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
   const atToday = day >= today;
-  const clearTarget = () => { target.current = null; };
+  const caughtNow = () => { if (!heading.current?.off) heading.current = null; };
   /** the way the page was going when a finger caught it on its way out, or 0 */
   const caught = useSharedValue(0);
-  const further = (dir: number) => { target.current = addDays(now.current.day, 2 * dir); };
+  const further = (dir: number) => { heading.current = { to: addDays(now.current.day, 2 * dir), dir }; };
   const swipe = usePanGesture({
     activeOffsetX: [-14, 14],
     failOffsetY: [-12, 12],
     // a touch catches the page wherever it is, even on its way out
-    onBegin: () => { 'worklet'; cancelAnimation(x); caught.value = leaving.value; if (leaving.value !== 0) { leaving.value = 0; scheduleOnRN(clearTarget); } },
+    onBegin: () => { 'worklet'; cancelAnimation(x); caught.value = leaving.value; if (leaving.value !== 0) { leaving.value = 0; scheduleOnRN(caughtNow); } },
     onActivate: (e) => { 'worklet'; start.value = x.value - e.translationX; },
     onUpdate: (e) => {
       'worklet';
@@ -168,7 +177,7 @@ export function FoodScreen() {
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.todayText, { color: ink.ink }]}>Today</Text>
           </Press>
         ) : undefined}>
-        <Strip strip={strip} day={day} today={today} look={look} onPick={go} />
+        <Strip strip={strip} day={day} today={today} look={look} onPick={go} coming={coming} />
 
         <GestureDetector gesture={swipe}>
           <Animated.View style={[page, { gap: 14 }]}>
@@ -256,7 +265,7 @@ function leftText(v: DayView): string {
 
 // ── The week ───────────────────────────────────────────────
 /** A tap goes to a day, a swipe to the same weekday a week earlier or later (never past today). */
-function Strip({ strip, day, today, look, onPick }: { strip: ReturnType<typeof weekStrip>; day: string; today: string; look: FoodLook; onPick: (d: string) => void }) {
+function Strip({ strip, day, today, look, onPick, coming }: { strip: ReturnType<typeof weekStrip>; day: string; today: string; look: FoodLook; onPick: (d: string) => void; /** the day on its way in, until it is drawn */ coming: () => string | null }) {
   const ink = look.ink;
   const [w, setW] = useState(0);
   const i = Math.max(0, strip.findIndex((d) => d.day === day));
@@ -278,17 +287,18 @@ function Strip({ strip, day, today, look, onPick }: { strip: ReturnType<typeof w
   const turning = useSharedValue(0);
   /** a finger that came down in between: it catches the new week when that comes in under it, and let go before that it counts as one week more */
   const early = useSharedValue(false);
-  const aim = useRef<string | null>(null);
   const last = strip.some((d) => d.isToday || d.future);
   // the day as it is when the swipe arrives: a quick second one can come before the row has been drawn for the new week
   const shown = useRef(day);
   shown.current = day;
-  const turn = (dir: number, more: boolean) => {
+  const turn = (dir: number) => {
     haptic.select();
-    const to = addDays((more && aim.current) || shown.current, dir * 7);
-    aim.current = to > today ? today : to;
-    onPick(aim.current);
+    const to = addDays(coming() ?? shown.current, dir * 7);
+    onPick(to > today ? today : to);
   };
+  // the row is out and nothing is coming: a finger caught the page on its way, so the day stayed. The row comes back. Is the
+  // new week only slow to draw, it waits for it
+  const settle = () => { if (!coming()) { turning.value = 0; x.value = withSpring(0, springs.calm); } };
   useLayoutEffect(() => {
     const dir = turning.value;
     if (!dir) return;
@@ -311,7 +321,7 @@ function Strip({ strip, day, today, look, onPick }: { strip: ReturnType<typeof w
       'worklet';
       const way = -flicked(e.translationX, e.velocityX, width);
       if (turning.value) {
-        if (way === turning.value) scheduleOnRN(turn, way, true);
+        if (way === turning.value) scheduleOnRN(turn, way);
         return;
       }
       early.value = false;
@@ -319,12 +329,11 @@ function Strip({ strip, day, today, look, onPick }: { strip: ReturnType<typeof w
       if (!dir) { x.value = withSpring(0, { ...springs.calm, velocity: e.velocityX }); return; }
       turning.value = dir;
       vel.value = e.velocityX;
-      x.value = withSpring(-dir * width * 1.25, { ...springs.push, velocity: e.velocityX }, () => {
+      x.value = withSpring(-dir * width * 1.25, { ...springs.push, velocity: e.velocityX }, (done) => {
         'worklet';
-        // still this week: a finger caught the page on its way, so the day stayed. The row comes back
-        if (turning.value) { turning.value = 0; x.value = withSpring(0, springs.calm); }
+        if (done && turning.value) scheduleOnRN(settle);
       });
-      scheduleOnRN(turn, dir, false);
+      scheduleOnRN(turn, dir);
     },
     onFinalize: () => { 'worklet'; if (!turning.value && Math.abs(x.value) > 0.5) x.value = withSpring(0, springs.calm); },
   });

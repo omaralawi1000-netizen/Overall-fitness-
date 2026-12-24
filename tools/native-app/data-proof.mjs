@@ -313,8 +313,9 @@ function phoneReady() {
   for (let i = 0; i < 180 && sh('getprop sys.boot_completed') !== '1'; i++) sleep(1000);
   if (sh('whoami') !== 'root') { adb('root'); sleep(3000); adb('wait-for-device'); }
   sh('settings put global hide_error_dialogs 1'); // "Pixel Launcher isn't responding" would lie over Aven; Aven's own crashes are read from the log
-  // Android's own start-up work first: on GitHub's machine it leaves no room for an app for a minute or so
-  for (let i = 0; i < 40 && Number(sh('cat /proc/loadavg').split(' ')[0]) > 6; i++) sleep(3000);
+  // Android's own start-up work first: on GitHub's machine it leaves no room for an app for a minute or so. The load is a mean
+  // of the last minute, so right after the start it still says "quiet" (24 Dec: Aven opened after 40 s, at a load on its way to 33)
+  for (let i = 0; i < 80 && (Number(sh('cat /proc/uptime').split(' ')[0]) < 100 || Number(sh('cat /proc/loadavg').split(' ')[0]) > 6); i++) sleep(3000);
   sh('input keyevent KEYCODE_WAKEUP');
   sh('wm dismiss-keyguard');
 }
@@ -730,11 +731,12 @@ function thursday() {
     const y = find(THURSDAY, 10)?.y, two = '2026-11-19', at = (share) => Math.round((screenW >> 1) + 800 * (share - 0.5));
     if (!y) return { ok: false, detail: 'no row' };
     const once = [['DOWN', 0], ['MOVE', 0.1], ['MOVE', 0.4], ['MOVE', 0.7], ['MOVE', 1], ['UP', 1]].map(([kind, s]) => `input motionevent ${kind} ${at(s)} ${y}`);
+    const t0 = Date.now();
     sh([...once, ...once].join('; '));
-    const there = !!find(two, 10);
+    const ms = Date.now() - t0, there = !!find(two, 10);
     picture('2-two-weeks-earlier');
     tap('Back to today');
-    return { ok: there && !!find(THURSDAY, 10), detail: { there, now: words().slice(0, 12) } };
+    return { ok: there && !!find(THURSDAY, 10), detail: { there, ms, now: words().slice(0, 12) } };
   });
 
   // 3. the workout, one rest spent with the phone locked
