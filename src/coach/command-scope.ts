@@ -170,7 +170,7 @@ export function names(o: { label: string; proposal: Proposal }, text: string): b
 }
 
 /** The words an offer is asked with: "want me to set that?", "does that work for you?", "skal jeg sætte det?" */
-const ASKING = /(?<![\p{L}\d])(?:do you want|you want|would you like|want|shall|should|sounds? (?:good|okay|fine|right)|(?:does|how does|would) (?:that|it|this) (?:work|sound)|is that (?:okay|ok|fine|good)(?: with you)?|(?:are you )?(?:happy|okay|ok) with|ready to go with|give (?:that|it|this) a (?:go|try)|go ahead(?: and)?|go (?:up|down|with|for)|start(?: small)? with|for you|okay|ok|deal|all (?:three|four|of)|all|both|me|i|we|to|so|and|then|just|first|now|it|that|this|those|these|them|the|a|of|at|in|up|down|on|as|with|your|my|day|daily|new|do|set|save|add|log|try|use|change|make|put|write|take|raise|lower|bump|move|update|let['’]?s|let us|numbers?|changes?|vil du have|har du lyst til|er det (?:okay|ok|fint|i orden)|lyder det (?:godt|fint|okay)|lyder godt|skal|jeg|vi|at|så|og|bare|nu|det|den|dem|de|dit|din|dine|på|til|op|ned|ind|om dagen|begge|alle(?: tre)?|sætte?|gemme?|tilføje?|logge|gøre?|ændre?|hæve?|sænke?|lægge?|flytte?|for dig)(?![\p{L}\d])/giu;
+const ASKING = /(?<![\p{L}\d])(?:do you want|you want|would you like|want|shall|should|sounds? (?:good|okay|fine|right)|(?:does|how does|would) (?:that|it|this) (?:work|sound)|is that (?:okay|ok|fine|good)(?: with you)?|(?:are you )?(?:happy|okay|ok) with|ready to go with|give (?:that|it|this) a (?:go|try)|go ahead(?: and)?|go (?:up|down|with|for)|start(?: small)? with|for you|okay|ok|deal|all (?:three|four|of)|all|both|me|i|we|to|so|and|then|just|first|now|like|it|that|this|those|these|them|the|a|of|at|in|up|down|on|as|with|your|my|day|daily|new|do|set|save|add|log|try|use|change|make|put|write|take|raise|lower|bump|move|update|let['’]?s|let us|numbers?|changes?|vil du have|har du lyst til|er det (?:okay|ok|fint|i orden)|lyder det (?:godt|fint|okay)|lyder godt|skal|jeg|vi|at|så|sådan|og|bare|nu|det|den|dem|de|dit|din|dine|på|til|op|ned|ind|om dagen|begge|alle(?: tre)?|sætte?|gemme?|tilføje?|logge|gøre?|ændre?|hæve?|sænke?|lægge?|flytte?|for dig)(?![\p{L}\d])/giu;
 const UNITS = /^(?:kcal|calories?|kalorier|g|grams?|gram|ml|l|lit(?:er|re)s?|kg)$/iu;
 /** the words of a sentence, with "one eighty" and "2,200" as numbers */
 const wordsIn = (text: string, without = /$^/gu): string[] => mergeNumberWords(text.toLowerCase().replace(/(?<=\p{L})-(?=\p{L})/gu, ' ').split(/\s+/u)).join(' ').replace(/(\d)[.,](?=\d{3}(?!\d))/gu, '$1').replace(/(\d)(?=\p{L})/gu, '$1 ').replace(without, ' ')
@@ -184,6 +184,15 @@ const isOf = (o: { label: string; proposal: Proposal }, word: string): boolean =
   return !/^(?:logged|kcal|protein)$/u.test(word) && wordsIn(o.label).includes(word);
 };
 
+/** a change that takes something away is asked with other words: "want me to skip those?" */
+const LESS = /^(?:skip|drop|cut|trim|remove|take|out|springe?|droppe?|skære?|fjerne?|over|væk|ud)$/u;
+const takesAway = ({ proposal: p }: { proposal: Proposal }): boolean => p.name === 'skip_sessions' || p.name === 'shorten_workout' || (p.name === 'change_plan' && p.steps.every((x) => /^(?:remove|off|numbers)$/u.test(x.change)));
+/** Do these words name the whole change? "Skip the incline press?" is half of "one set of overhead press; no incline press". */
+const whole = (o: { label: string }, words: readonly string[]): boolean => {
+  const parts = o.label.split('; ').map((x) => wordsIn(x));
+  return parts.length < 2 || parts.every((x, i) => words.some((w) => x.includes(w) && !parts.some((y, k) => k !== i && y.includes(w))));
+};
+
 /**
  * What a yes aloud surely answers: of all that waits, what the Coach's last question asked for. Sure means that every word of
  * the question is one to ask with, or one of the change itself; "ready for three sets of bench?" holds other words, so then it
@@ -193,16 +202,16 @@ const isOf = (o: { label: string; proposal: Proposal }, word: string): boolean =
 export function askedAbout<T extends { label: string; proposal: Proposal }>(waiting: readonly T[], said: string, before = ''): T[] {
   const questions = sentencesOf(said).filter((x) => x.includes('?'));
   if (questions.length !== 1) return [];
-  const left = wordsIn(questions[0], ASKING).filter((w) => !UNITS.test(w) || waiting.some((x) => isOf(x, w)));
+  const left = wordsIn(questions[0], ASKING).filter((w) => (!UNITS.test(w) || waiting.some((x) => isOf(x, w))) && !(LESS.test(w) && waiting.every(takesAway)));
   // "your target" is any of them
   const its = left.filter((w) => !/^(?:targets?|mål(?:et|ene)?)$/u.test(w));
-  if (its.length) return its.every((w) => waiting.some((x) => isOf(x, w))) ? waiting.filter((x) => its.some((w) => isOf(x, w))) : [];
+  if (its.length) return its.every((w) => waiting.some((x) => isOf(x, w))) ? waiting.filter((x) => its.some((w) => isOf(x, w)) && whole(x, its)) : [];
   if (left.length) return waiting.filter((x) => x.proposal.name === 'set_target');
   const about = sentencesOf(said).filter((x) => !x.includes('?')).join(' ').trim() || before;
   // a target spoken of with some other number is another matter: "55 grams of protein in"
   const words = wordsIn(about), figures = words.filter((w) => /^\d/u.test(w)), targets = waiting.filter((x) => x.proposal.name === 'set_target');
   const other = figures.length > 0 && !figures.some((w) => targets.some((x) => isOf(x, w)));
-  return isChoice(waiting, about) ? [] : waiting.filter((x) => (x.proposal.name === 'set_target' ? !other && words.some((w) => isOf(x, w)) : words.some((w) => !/^\d/u.test(w) && isOf(x, w))));
+  return isChoice(waiting, about) ? [] : waiting.filter((x) => (x.proposal.name === 'set_target' ? !other && words.some((w) => isOf(x, w)) : words.some((w) => !/^\d/u.test(w) && isOf(x, w)) && whole(x, words)));
 }
 
 /** "Either 180 protein or 2,200 calories, one of them is enough": one yes can't mean both. "Half a kilo or so a week" is no choice. */
