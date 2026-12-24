@@ -312,6 +312,19 @@ tool, `look_back` (`src/coach/look-back.ts`), and judges per question whether to
   a day or a workout stays findable after he asks the Coach to forget a memory (he deletes it in the log), and a
   thumbs-down keeps what the answer had read, as it already keeps the facts.
 
+## Changing the plan (built 24 Dec, branch `claude/project-thread-84w706`; test app only until Omar's yes)
+Omar, 24 Dec, on the Coach having no hands for the plan: "How did we not think of that? It needs to do absolutely everything... It needs to be almost a real life coach." The look of the Coach stays as it is.
+- **What it can do:** swap an exercise, add one, take one out, other sets, reps and rest, the order; a new routine, a new name, delete one; the whole week, one day, a sport beside it or off it, move,
+  trade two days, a break and back again. For good, for one day, or in the workout that is open now ("the rack is taken"). A whole new plan is one change with one Undo.
+- **One tool, `change_plan`** (`src/coach/change-plan.ts`), with six plain text fields, called inside the turn beside `look_back`. As actions of the reply it would need too many fields for Claude's size limit, and in the
+  turn the phone can answer first: "NOT POSSIBLE: that day has Legs already", or "READY: ..." with the days after the change, so the model sees legs land the day before wrestling.
+- **Nothing is saved while it thinks.** Each call is tried on a copy of the records (`planSteps`). The steps then become one ordinary action, `change_plan`, checked again, saved and undone like all the others.
+- **At once or as a button:** at once only when the person's own words tell it to; a question ("is it smart to swap...?") gets the verdict and a button, whatever the model claims. "Yes" in words runs exactly the offer
+  that is waiting. An offer from before the routine changed is refused, not guessed at (`planStamp`).
+- **What it reads each time:** the routines with their exercises and numbers, the open workout with its sets done, and `ideas`: the best stand-ins with what he did on them last, or what the plan does twice and never ([week.md](../week.md), "Stand-ins").
+- **Legs today instead of Push:** the two days trade when Legs was planned within a week (`doInstead`).
+- **Left as it is:** in the open workout a done set never moves; warm-ups there are added on its screen; two lifting workouts on one weekday every week can't be planned; the week of a rotation has to be given days first.
+
 ## Not in it yet
 Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target

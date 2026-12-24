@@ -310,8 +310,8 @@ has passed its whole test yet; 2 and 10 are the closest.
 15. **Fix last week's mistake** (Claude). **New:** a list of recent changes, each with Undo. The app keeps them all, and Undo
     already refuses to overwrite something newer. Today the button is gone after eight seconds. (On a new phone the list
     starts empty.)
-16. **The Coach does what he asks for** (Claude). 15 actions today. Next come the ones he'd say in a normal week: change a
-    routine, log a practice, take a break, set a goal, fix an old entry. Matching old Aven's 56 is not the aim. It can
+16. **The Coach does what he asks for** (Claude). Logging, corrections and the plan are in. Next come the ones he'd say in a normal week: set a goal, a reminder,
+    open a page. Matching old Aven's 56 is not the aim. It can
     now look up what old Aven's saw (item 7): what he usually eats with his own amounts, what he wrote on a day, a workout or
     an exercise, sets per muscle and records, measurements, body fat, oxygen and VO2 max. Still blind to the app itself: "where do I change my target?"
     gets a guess, because nothing tells it which pages exist. The answer should open the page. Then a photo
@@ -324,8 +324,9 @@ has passed its whole test yet; 2 and 10 are the closest.
       *There already:* a swap in a routine that keeps sets, reps and rest (`editRoutine`, `do: 'swap'`, `src/engine/routines.ts`) and one in the
       running workout (`src/engine/liveWorkout.ts`), both with Undo; muscles and equipment per exercise; sets per muscle
       (`src/progress/read.ts`); how each lift moves; and the Coach can look his routines up (item 7).
-      *Missing:* the kind of movement per exercise (flat, incline, fly: today two presses are both only "chest"), so code can say which ones
-      really overlap; what overlaps across the whole planned week; a list of good stand-ins; and a Coach action that swaps (it has none).
+      *Added 24 Dec, logic, test app only:* the kind of movement per exercise, stand-ins best first, what a routine does twice and what the week leaves out (`src/engine/stand-ins.ts`), and
+      the Coach swaps, by order or by button, for good, for a day or in the open workout. *Missing:* the swap list on the workout's own screen.
+    - **The Coach changes the plan (Omar, 24 Dec: "It needs to do absolutely everything"):** routines, the week, breaks, a whole new plan, one Undo each (`docs/coach/IN-APP.md`, "Changing the plan"). Logic, test app only.
 17. **The Coach looks ahead and looks back, quietly** (Claude, eyes). One line on the home, one after a workout, one on
     Sunday. The part worth the most: every change it makes keeps its reason and what it expected, and weeks later the Coach
     compares. "You finished both shorter sessions; the sick Thursday didn't count." It says "too early" or "can't tell" when
