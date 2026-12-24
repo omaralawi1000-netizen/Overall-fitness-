@@ -407,6 +407,42 @@ class CorePhoneTest {
     s.destroy()
   }
 
+  @Test fun `two exercises in turn - the card and the alarm follow, done here or in the app`() {
+    fun turns() = JSONArray().put(set("a1", "x0", "Bench press").put("restSec", 0)).put(set("b1", "x1", "Cable row", 70.0)).put(set("a2", "x0", "Bench press").put("restSec", 0)).put(set("b2", "x1", "Cable row", 70.0))
+    assertEquals("accepted", adopt(sets = turns()).getJSONObject("answer").getString("status"))
+    service()
+    tap(shown()!!, "Done")
+    assertNull(rest())
+    assertTrue(title(shown()!!)!!.contains("Cable row") || text(shown()!!)!!.contains("Cable row"))
+    tap(shown()!!, "Done")
+    assertEquals("b1", rest()!!.getString("afterSetId"))
+    alarm()
+    assertNotNull(alert())
+    // the rest of it is ticked in the app
+    val sets = state().getJSONArray("sets")
+    sets.getJSONObject(2).put("done", JSONObject().put("kg", 80).put("reps", 8).put("atWall", Core.wall()))
+    assertEquals("accepted", adopt(sets = sets, forRev = state().getLong("rev"), more = { put("afterSeq", state().getLong("seq")) }).getJSONObject("answer").getString("status"))
+    assertEquals("b2", Rules.nextSet(Rules.setsOf(state()))!!.getString("id"))
+  }
+
+  @Test fun `a broken state or line stops nothing - the next workout goes on the card, and the line says whose it is`() {
+    adopt()
+    service()
+    tap(shown()!!, "Done")
+    val s = Core.store(app)
+    s.writableDatabase.execSQL("UPDATE lines SET line='{oops' WHERE workout_id='w1' AND seq=2")
+    for (bad in listOf("{oops", "{\"kind\":\"aven.workout-core\",\"format\":${Rules.JOURNAL_FORMAT}}")) {
+      s.setMeta("state", bad)
+      val held = call("look")!!
+      assertTrue(held.isNull("state"))
+      assertTrue(lines().any { it.getString("workoutId") == "w1" && it.getLong("seq") == 2L && !it.has("command") })
+    }
+    assertEquals("accepted", adopt("w2").getJSONObject("answer").getString("status"))
+    tap(shown()!!, "Done")
+    assertEquals(120, rest()!!.getInt("totalSec"))
+    assertEquals(2, lines().count { it.getString("workoutId") == "w2" })
+  }
+
   @Test fun `killed right after saving a hand-over, the same one asked again still puts the workout on the lock screen`() {
     adopt()
     while (shadowOf(app).nextStartedService != null) Unit

@@ -8,6 +8,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { springs } from '../../motion/tokens';
+import { useCoachOpen } from '../coach/open';
 import { dropToast, useNav } from '../nav';
 import { Press } from './Press';
 import { SIZE, TYPE, useBarLook } from './theme';
@@ -18,11 +19,11 @@ export function Toast() {
   // above the tab's own bar when it has one and nothing is pushed over it (nav.setDock); on the home the open workout is in
   // that bar, not on top of it
   const lift = stack.length ? 0 : (dock[tab] ?? 0);
-  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} action={note.action ?? 'Undo'} stays={!!note.sticky && !!note.undo}
+  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} action={note.action ?? 'Undo'} ms={note.ms ?? (!note.undo ? 4000 : note.sticky ? null : 8000)} waits={!!note.sticky}
     above={foot ? foot + 10 : SIZE.tabGap + SIZE.tabBar + 12 + (lift ? lift + 10 : 0) + (tab === 'home' && lift ? 0 : mini)} />;
 }
 
-function Note({ id, text, undo, action, stays, above }: { id: number; text: string; undo?: () => void; action: string; stays: boolean; above: number }) {
+function Note({ id, text, undo, action, ms, waits, above }: { id: number; text: string; undo?: () => void; action: string; ms: number | null; waits: boolean; above: number }) {
   const look = useBarLook();
   const insets = useSafeAreaInsets();
   const p = useSharedValue(0);
@@ -32,13 +33,14 @@ function Note({ id, text, undo, action, stays, above }: { id: number; text: stri
     'worklet';
     p.value = withTiming(0, { duration: 200, easing: Easing.in(Easing.quad) }, (done) => { if (done) scheduleOnRN(gone); });
   };
+  useEffect(() => { p.value = withSpring(1, springs.quick); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // the Coach covers it: a save that failed waits, and its time starts when he can see it (Codex, 13 Dec)
+  const hidden = useCoachOpen() !== false && waits;
   useEffect(() => {
-    p.value = withSpring(1, springs.quick);
-    // a save that failed, with Try again, stays until tapped or swiped away: it may have shown behind the Coach (Codex, 13 Dec)
-    if (stays) return;
-    const t = setTimeout(leave, undo ? 8000 : 4000);
+    if (ms === null || hidden) return;
+    const t = setTimeout(leave, ms);
     return () => clearTimeout(t);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hidden]); // eslint-disable-line react-hooks/exhaustive-deps
   const pan = usePanGesture({
     activeOffsetY: 6,
     onUpdate: (e) => { 'worklet'; drag.value = Math.max(0, e.translationY); },

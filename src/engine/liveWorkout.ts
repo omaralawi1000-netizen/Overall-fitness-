@@ -144,8 +144,10 @@ export function justLogged(records: AnyRecord[], sessionId: string): JustLogged 
 export function moreSets(c: LogCtx, slotId: string): Logged {
   const at = slotIn(c, slotId);
   if (!at) return no('missing');
-  const last = at.sets.filter((s) => s.type === 'working').at(-1), id = newId('t');
-  return change(id, 'set.add', `Added a set to ${at.x.name}`, W.addSet({ slot: at.slot, sets: at.sets, id, planned: last?.done ? { kg: last.done.kg, reps: last.done.reps } : last?.planned }));
+  const last = at.sets.filter((s) => s.type === 'working').at(-1), did = last?.done, id = newId('t');
+  // only the numbers it has: pull-ups without a weight, a plank's time (OnePlus, 24 Dec)
+  const planned = did ? T.onlyFor(at.x.logType, { kg: did.kg, reps: did.reps, durationSec: did.durationSec, distanceM: did.distanceM }) : last?.planned;
+  return change(id, 'set.add', `Added a set to ${at.x.name}`, W.addSet({ slot: at.slot, sets: at.sets, id, planned }));
 }
 export function dropSet(c: LogCtx, setId: string): Logged {
   const at = setIn(c, setId);

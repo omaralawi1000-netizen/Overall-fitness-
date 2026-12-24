@@ -23,7 +23,7 @@ export interface Pushed { id: number; render: () => ReactNode }
  * at once and stays put when the keyboard opens (the keyboard covers its lower part), for a page that types and scrolls.
  */
 export interface SheetEntry { id: number; render: (close: () => void) => ReactNode; tall?: boolean }
-export interface Note { id: number; text: string; undo?: () => void; action?: string; sticky?: boolean; key?: string }
+export interface Note { id: number; text: string; undo?: () => void; action?: string; sticky?: boolean; ms?: number; key?: string }
 
 interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>>; mini: number; foot: number }
 let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {}, mini: 0, foot: 0 };
@@ -55,15 +55,18 @@ export function dropSheet(id?: number) { if (state.sheet && (id === undefined ||
 /**
  * A short note above the tab bar, with Undo when it is given (or another word for its button). A new one replaces the old,
  * except over a `sticky` one (a save that failed): an ordinary note waits until it has gone, so a later tap's note never
- * hides that something wasn't saved (Codex, 13 Dec). Only the newest waiting ordinary note is kept; a second failure
+ * hides that something wasn't saved (Codex, 13 Dec). `ms` is how long it stands; a sticky one with a button and no `ms`
+ * stays until he taps it or swipes it away. Only the newest waiting ordinary note is kept; a second failure
  * waits behind the first, and every failure shows before it. `key` names the action a note
  * is about, so `forgetNote` can take back its "Added…" when that very save fails.
  */
 let waiting: Note | null = null;
 /** failure notes behind the one shown: each one is kept, in order, so no Try again is lost (Codex, 13 Dec) */
 const failures: Note[] = [];
-export function toast(text: string, undo?: () => void, action = 'Undo', o: { sticky?: boolean; key?: string } = {}) {
-  const note = { id: ++seq, text, undo, action, sticky: !!o.sticky, key: o.key };
+export function toast(text: string, undo?: () => void, action = 'Undo', o: { sticky?: boolean; ms?: number; key?: string } = {}) {
+  const note = { id: ++seq, text, undo, action, sticky: !!o.sticky, ms: o.ms, key: o.key };
+  // the same failure again (he tapped twice), with nothing to tap on it: said once
+  if (note.sticky && !undo && [state.note, ...failures].some((x) => x?.sticky && !x.undo && x.text === text)) return;
   if (state.note?.sticky) {
     if (note.sticky) failures.push(note); else waiting = note;
     return;

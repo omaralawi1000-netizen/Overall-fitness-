@@ -2,7 +2,7 @@
 // with its exercises and Start; then every routine (tap one to see what's in it, Start from there), an empty workout,
 // and the last finished workouts. Starting brings the live workout up over everything (WorkoutLayer). It is a page of
 // the app (ui/Screen: the wallpaper of the hour, the large title that shrinks as you scroll), so it moves like the others.
-import { useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import type { Routine, Session } from '../../../engine/model';
@@ -13,6 +13,7 @@ import { sessionDay, shownMs } from '../../../engine/workout';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { Card, Screen, Section } from '../../ui/Screen';
+import { Reveal } from '../../ui/scroll';
 import { SIZE, TYPE, useLook, type Look } from '../../ui/theme';
 import { push } from '../../nav';
 import { Rows } from '../plain/kit';
@@ -61,8 +62,11 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
   // every set to do, the warm-ups too: the same number the workout counts
   const sets = r.items.reduce((n, it) => n + it.warmupSets + it.workingSets, 0);
   const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };
+  // unfolded low on the page, its Start would be under the bar at the bottom
+  const card = useRef<ComponentRef<typeof View>>(null), reveal = useContext(Reveal);
+  useEffect(() => { if (open && !hero) reveal?.(card); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- as it unfolds, not when the page's room changes
   return (
-    <Animated.View layout={layout}>
+    <Animated.View ref={card} layout={layout}>
       <Card pad={0}>
         <Press label={r.name} onPress={hero ? () => void beginWorkout(r.id) : onToggle} style={s.cardTop}>
           <View style={{ flex: 1 }}>

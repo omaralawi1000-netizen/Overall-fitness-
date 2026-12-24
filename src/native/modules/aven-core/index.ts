@@ -4,8 +4,8 @@
  * step (src/contracts/live.ts, CorePort). Formats: src/contracts/journal.ts (lines, state) and commands.ts (requests).
  */
 import { requireNativeModule } from 'expo-modules-core';
-import { readLine, readState, type CoreAnswer } from '../../../contracts/journal';
-import type { CorePort, Held } from '../../../contracts/live';
+import { readLine, type CoreAnswer } from '../../../contracts/journal';
+import { readHeld, type CorePort } from '../../../contracts/live';
 import { readUnrecorded } from '../../../contracts/record';
 import type { TrainReminder } from '../../../engine/reminder';
 
@@ -20,14 +20,6 @@ const native = requireNativeModule<{
 
 const parse = (text: string | null): unknown => (text == null ? null : JSON.parse(text));
 const ask = async (method: string, arg: unknown) => parse(await native.ask(method, typeof arg === 'string' ? arg : JSON.stringify(arg)));
-
-/** A line in a newer format stops its workout there, and a newer state counts as one ("update Aven"). */
-function readHeld(raw: unknown): Held {
-  const { state, lines } = raw as { state: unknown; lines: unknown[] };
-  const s = state == null ? null : readState(state);
-  const read = readUnrecorded(lines, readLine);
-  return { state: s?.ok ? s.value : null, lines: read.lines, unreadable: read.unreadable + (s && !s.ok ? 1 : 0) };
-}
 
 /** The phone can run a workout on the lock screen (Android 10 or newer). */
 export const available: boolean = native.available;

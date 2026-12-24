@@ -4,6 +4,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { idbStore, type Store } from '../../src/engine/store';
 import { Engine } from '../../src/engine/engine';
 import type { NewRecord, Op } from '../../src/engine/plan';
+import { newId } from '../../src/engine/util';
+import { canTryAgain, notSaved } from '../../src/engine/notSaved';
 import { buildOn, isStale } from '../../src/engine/derived';
 import { clock, diskFull, fresh, water, TZ } from './helpers';
 
@@ -310,6 +312,23 @@ describe('saving states', () => {
       expect(e.failures()).toHaveLength(0);
       expect(told).toHaveLength(2);
     } finally { restore(); }
+  });
+
+  it('says what went wrong, so space is only blamed when it is space (OnePlus, 24 Dec)', async () => {
+    const { e } = await eng();
+    const why: (string | undefined)[] = [];
+    const run = async (kg: number | undefined) => {
+      const { id, result } = e.run({ type: 'x', label: 'Set', ops: [{ op: 'create', record: { id: newId('t'), kind: 'set', day: '2026-11-02', sessionId: 's', slotId: 'l', order: 0, type: 'working', planned: { kg, reps: 8 } } as never }] });
+      e.watchSave(id, result, (_, error) => why.push(error?.code));
+      await result; await new Promise((r) => setTimeout(r, 0));
+    };
+    await run(undefined);
+    const restore = await diskFull((s) => s === 'actions');
+    try { await run(80); } finally { restore(); }
+    expect(why).toEqual(['invalid', 'full']);
+    expect(why.map((code) => notSaved('en', { code } as never, 'Added a set to Pull-Up'))).toEqual(["Couldn't save: Added a set to Pull-Up.", "Couldn't save: Added a set to Pull-Up. Your phone is out of space."]);
+    expect(why.map((code) => canTryAgain({ code } as never))).toEqual([false, true]);
+    expect([notSaved('da', undefined), notSaved('da', { code: 'full' }), notSaved('en', { code: 'readOnly' })]).toEqual(['Det kunne ikke gemmes.', 'Det kunne ikke gemmes. Din telefon er fyldt op.', "That couldn't be saved. Update Aven first."]);
   });
 
   it('Try again saves nothing once something newer was saved, and works once per note (Codex, 13 Dec)', async () => {

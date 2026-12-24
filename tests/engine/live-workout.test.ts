@@ -222,6 +222,42 @@ describe('the running workout, one function per tap', () => {
   });
 });
 
+describe('one more set, like the last one', () => {
+  const add = async (w: Awaited<ReturnType<typeof workout>>, slotId: string) => { const r = await w.run((c) => live.moreSets(c, slotId)); if (!r.ok) throw new Error(r.why); return w.set(r.id); };
+
+  it('of pull-ups done without a weight asks for the reps and no weight (OnePlus, 24 Dec: "Couldn\'t save")', async () => {
+    const w = await workout();
+    await w.run((c) => live.addExercise(c, 'w', 'chin-up'));
+    const { slot: { id }, sets: first } = setsOf(w.e.allRecords(), 'w').at(-1)!;
+    for (const s of first) await w.run((c) => live.doneSet(c, s.id, { reps: 9 }));
+    expect(w.set(first.at(-1)!.id).done).toEqual({ reps: 9, at: w.c.now() });
+    expect((await add(w, id)).planned).toEqual({ reps: 9 });
+  });
+
+  it('of a plank asks for its time', async () => {
+    const w = await workout();
+    await w.run((c) => live.doneSet(c, 'p1', { durationSec: 60 }));
+    expect((await add(w, 'p')).planned).toEqual({ durationSec: 60 });
+  });
+
+  it('of a run asks for what was logged of it', async () => {
+    const w = await workout();
+    await w.run((c) => live.addExercise(c, 'w', 'run'));
+    const { slot: { id }, sets } = setsOf(w.e.allRecords(), 'w').at(-1)!;
+    for (const s of sets) await w.run((c) => live.doneSet(c, s.id, { distanceM: 3000 }));
+    expect((await add(w, id)).planned).toEqual({ distanceM: 3000 });
+  });
+
+  it('of one not done yet asks for the same as it; how hard it felt and when it was done are never copied', async () => {
+    const w = await workout();
+    expect((await add(w, 'u')).planned).toEqual({ reps: 8, kg: 10 });
+    expect((await add(w, 'n')).planned).toEqual({});
+    await w.run((c) => live.doneSet(c, 'a1'));
+    await w.run((c) => live.doneSet(c, 'a2', { kg: 80, reps: 7, rpe: 9 }));
+    expect((await add(w, 'a')).planned).toEqual({ kg: 80, reps: 7 });
+  });
+});
+
 describe('a set that went worse than asked', () => {
   /** Bench asked for 80 kg × 8 four times, the third a little lighter. */
   async function bench() {

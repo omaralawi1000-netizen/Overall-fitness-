@@ -161,6 +161,17 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     first set, in a rest, after Skip, paused and over. Locked, the workout's card is our own layout; unlocked it is Android's plain one, which can be in the live bar. No setting and no guess,
     since no app can tell whether the OnePlus draws its live bar (`docs/workout.md`, "Locked"). A better layout for the card is being drawn elsewhere; this one stays until he has picked.
 
+- **Sixth round (`859bbdc7`, 24 Dec, afternoon).** Two faults, fixed in the build after it, not on a phone yet. Test: `docs/native-app.md`, step 36:
+  - **Two exercises "in turn" stopped the lock screen,** for that workout and every one after it, also after a force-close. The app read the phone's saved workout by a stricter rule than it was
+    written by (each exercise's sets in one go, no going back), and gave up at that point: before closing the old workout, before handing over the new one. Now it reads it as written, and whatever it can't
+    read is closed or written over instead of waited for; logged sets are kept apart from it, so none is lost. A stuck phone frees itself when Aven opens. Why no test saw it: the pretend phone
+    in the tests handed its state over without this reading. It goes through it now.
+  - **"+ Add set" did nothing after a set without weight** (pull-ups, plank) and blamed the phone's space. The new set copied an empty weight, which nothing may be saved with. The note talks about space only when
+    that is the reason, and goes away by itself. Looked for the same elsewhere: only here. The live app (main) has neither the button's code nor the lock-screen part.
+  - Small: a routine unfolded low on Train scrolls up until Start is in sight; a second line never begins with "·".
+  - **No Finish on the card right after the last set is on purpose:** it says "Every set is done", and Finish comes with the question ten minutes later (`docs/workout.md`), so he can still add a set. Whether it should be
+    there at once goes with the card's new layout, which waits for his pick.
+
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
 Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?
 - **Before:** one buzz, a card that left by itself after three minutes, then silence. And the workout left the live bar exactly when the rest ended.

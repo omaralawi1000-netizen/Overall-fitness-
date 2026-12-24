@@ -536,7 +536,8 @@ export function readState(raw: unknown): Read<CoreState> {
   if (!f.ok) return f;
   const o = raw as Record<string, unknown>;
   if (typeof o.workoutId !== 'string' || typeof o.rev !== 'number' || (o.status !== 'running' && o.status !== 'finished')) return { ok: false, why: 'invalid', detail: 'missing fields' };
-  const sets = readSets(o.sets);
+  // as loose as the hand-over: what the core took it must be able to give back (two exercises in turn; OnePlus, 24 Dec)
+  const sets = readSets(o.sets, true);
   if (!sets.ok) return { ok: false, why: 'invalid', detail: sets.error };
   return { ok: true, value: raw as CoreState };
 }

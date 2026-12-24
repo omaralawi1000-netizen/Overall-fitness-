@@ -11,6 +11,7 @@ import type { Op } from '../../../engine/plan';
 import { addDays, dayKeyAt, deviceTz } from '../../../engine/time';
 import { settingsIn } from '../../../engine/log';
 import { appEngine, takeBack } from '../../data/db';
+import { notSaved } from '../../../engine/notSaved';
 import { noteProblem } from '../../data/problems';
 import { openSheet, toast } from '../../nav';
 import { Icon } from '../../ui/Icon';
@@ -41,7 +42,7 @@ export async function save(make: (c: LogCtx & { today: string }) => Answer | Act
   const { id, result } = e.run({ ...a, source: 'tap' });
   const done = await result.catch((err: unknown) => { noteProblem('saving', err); return null; });
   if (done?.status === 'failed') noteProblem('saving', done.error);
-  if (!done || done.status === 'failed') return L('That couldn’t be saved. Your phone may be out of space.', 'Det kunne ikke gemmes. Din telefon er måske fyldt op.');
+  if (!done || done.status === 'failed') return notSaved(lang, done?.error);
   if (done.status === 'conflict') return L('It changed while you had it open. Close this and open it again.', 'Den blev ændret imens. Luk, og åbn den igen.');
   if (done.status === 'saved') toast(a.label, () => takeBack(e, id), L('Undo', 'Fortryd'), { key: id });
   return null;
@@ -77,7 +78,8 @@ export function Rows({ items, empty }: { items: RowItem[]; empty?: string }) {
           <>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[TYPE.body, { color: r.danger ? look.danger : ink.ink }]}>{r.label}</Text>
-              {r.sub ? <Text style={[TYPE.small, { color: ink.soft }]}>{r.sub}</Text> : null}
+              {/* a long line breaks after a dot, never before it */}
+              {r.sub ? <Text style={[TYPE.small, { color: ink.soft }]}>{r.sub.replaceAll(' · ', '\u00a0· ')}</Text> : null}
             </View>
             {r.value ? <Text style={[TYPE.body, styles.value, { color: ink.soft }]}>{r.value}</Text> : null}
             {r.on !== undefined ? <Text style={[TYPE.body, { color: ink.ink, width: 18 }]}>{r.on ? '✓' : ''}</Text> : r.onPress && !r.danger ? <Icon name="back" color={ink.soft} size={18} flip /> : null}

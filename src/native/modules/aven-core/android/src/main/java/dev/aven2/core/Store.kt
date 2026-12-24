@@ -34,8 +34,12 @@ class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 
     else writableDatabase.insertWithOnConflict("meta", null, ContentValues().apply { put("k", k); put("v", v) }, SQLiteDatabase.CONFLICT_REPLACE)
   }
 
-  /** The saved workout. One in an older format (a test build's) is let go: history has what mattered, and hands it over again. */
-  fun state(): JSONObject? = meta("state")?.let { JSONObject(it) }?.takeIf { it.optInt("format") >= Rules.JOURNAL_FORMAT }
+  /** The saved workout. One in an older format (a test build's), or without what every workout has, is let go: its lines are
+   *  kept, history has what mattered, and hands it over again. So a broken one never stands in the way of the next. */
+  fun state(): JSONObject? = meta("state")?.let { runCatching { JSONObject(it) }.getOrNull() }?.takeIf { s ->
+    s.optInt("format") >= Rules.JOURNAL_FORMAT && s.opt("workoutId") is String && s.opt("status") is String && s.opt("rev") is Number && s.opt("seq") is Number &&
+      s.opt("sets") is JSONArray && s.opt("undo") is JSONArray && s.opt("clock") is JSONObject
+  }
 
   /** The last line this workout has here (0: none), so its numbers are never used twice. */
   fun lastSeq(workoutId: String): Long =
@@ -67,8 +71,9 @@ class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 
 
   /** The lines the engine has not yet said are in history, in order. */
   fun unrecorded(): JSONArray = JSONArray().also { out ->
-    readableDatabase.rawQuery("SELECT line FROM lines WHERE recorded=0 ORDER BY workout_id, seq", null).use { c ->
-      while (c.moveToNext()) out.put(JSONObject(c.getString(0)))
+    readableDatabase.rawQuery("SELECT line, workout_id, seq FROM lines WHERE recorded=0 ORDER BY workout_id, seq", null).use { c ->
+      // whatever is wrong with a line, it says whose it is, so only its own workout waits for it
+      while (c.moveToNext()) out.put((runCatching { JSONObject(c.getString(0)) }.getOrNull() ?: JSONObject().put("seq", c.getLong(2))).put("workoutId", c.getString(1)))
     }
   }
 

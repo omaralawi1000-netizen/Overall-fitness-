@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { nextSet as coreNext, readLine, ReferenceCore, type CoreAnswer, type JournalLine } from '../../src/contracts/journal';
-import { handover, liveSync, openWorkout, same, type CorePort } from '../../src/contracts/live';
+import { nextSet as coreNext, ReferenceCore, type CoreAnswer, type JournalLine } from '../../src/contracts/journal';
+import { handover, liveSync, openWorkout, readHeld, same, type CorePort } from '../../src/contracts/live';
 import type { Engine } from '../../src/engine/engine';
 import { doneSet } from '../../src/engine/liveWorkout';
 import type { Session, WorkSet } from '../../src/engine/model';
@@ -27,7 +27,9 @@ class Phone {
   get mono() { return this.c.now() - this.bootWall; }
   private stamp() { return { atWall: this.c.now(), atMono: this.mono, boot: this.boot }; }
   get lines(): JournalLine[] { return this.core.lines.filter((l) => l.seq > (this.marked.get(l.workoutId) ?? 0)); }
-  held = () => ({ state: this.core.state && structuredClone(this.core.state), lines: this.lines.map((l) => { const r = readLine(JSON.parse(JSON.stringify(l))); if (!r.ok) throw new Error('unreadable'); return r.value; }), unreadable: 0 });
+  /** as text, and read back by the app's own reader (until 24 Dec it was handed over as it was, which hid that the app
+   *  could not read a workout with two exercises in turn) */
+  held = () => readHeld(JSON.parse(JSON.stringify({ state: this.core.state, lines: this.lines })));
   /** What Core.kt does before anything else, and when Android says the clock was set. */
   look() { const s = this.core.state, k = s?.clock; if (s?.status === 'running' && k?.boot === this.boot && k!.offset !== this.bootWall) this.moved(); }
   /** A button on the locked phone, drawn from what the core holds. */
@@ -92,7 +94,7 @@ class App {
 }
 async function both() { const c = clock(START), phone = new Phone(c), app = await App.on(phone, c); await app.start(); return { c, phone, app }; }
 /** Bench and row in turn, two rounds, then a plank. */
-const inTurn = (id = 'w1') => startSession({ id, now: START, day: '2026-12-22', name: 'Upper', slots: [
+const inTurn = (id = 'w1', now = START) => startSession({ id, now, day: '2026-12-22', name: 'Upper', slots: [
   { id: 'a', exerciseId: 'bench-press', restSec: 120, supersetGroup: 'g', sets: [1, 2].map((n) => ({ id: `a${n}`, planned: { kg: 80, reps: 8 } })) },
   { id: 'b', exerciseId: 'barbell-row', restSec: 90, supersetGroup: 'g', sets: [1, 2].map((n) => ({ id: `b${n}`, planned: { kg: 70, reps: 8 } })) },
   { id: 'p', exerciseId: 'plank', restSec: 60, sets: [{ id: 'p1', planned: { durationSec: 45 } }] }] }).ops;
@@ -115,6 +117,58 @@ describe('two exercises in turn on the locked phone', () => {
     expect(did).toEqual(['a1:0', 'b1:90', 'a2:0', 'b2:90', 'p1:0']);
     // one hand-over at the start: nothing he did on the lock screen made the app hand it over again
     expect(phone.sent).toEqual(['workout.adopt']);
+  });
+
+  it('a Done on the locked phone is in history with its numbers and time, its Undo takes it back, and a tick in the app moves the card on (OnePlus, 24 Dec)', async () => {
+    const c = clock(START), phone = new Phone(c), app = await App.on(phone, c);
+    await app.do(inTurn());
+    c.tick(30_000);
+    phone.lockDone();
+    await app.live.sync(true);
+    expect(app.set('a1').done).toEqual({ kg: 80, reps: 8, at: c.now() });
+    // the next one here: a round is over, so the rest runs in both and the card goes on to the bench
+    c.tick(30_000);
+    const r = doneSet({ records: app.e.allRecords(), now: c.now(), tz: TZ }, 'b1', { kg: 70, reps: 9 });
+    if (r.ok) await app.do(r.action.ops);
+    app.agree();
+    expect(coreNext(phone.core.state!.sets)!.id).toBe('a2');
+    expect(phone.core.state!.rest).toMatchObject({ afterSetId: 'b1', totalSec: 90, phase: 'running' });
+    // Skip, Done, Undo, Pause and Finish on the locked phone, each read by the app
+    for (const [command, check] of [
+      ['rest.skip', () => expect(app.s.rest).toBeUndefined()],
+      ['done', () => expect(doneIds(app)).toEqual(['a1', 'a2', 'b1'])],
+      ['undo.last', () => expect(doneIds(app)).toEqual(['a1', 'b1'])],
+      ['workout.pause', () => expect(app.s.state).toBe('paused')],
+      ['workout.finish', () => expect(app.session().state).toBe('finished')],
+    ] as const) {
+      c.tick(20_000);
+      const answer = command === 'done' ? phone.lockDone().answer : phone.lock(command);
+      expect([command, answer.status]).toEqual([command, 'accepted']);
+      await app.live.sync(true);
+      app.agree();
+      check();
+    }
+    expect(doneIds(app)).toEqual(['a1', 'b1']);
+  });
+
+  it('three in turn with uneven sets, warm-ups and one left out, tapped here and there in turn: the app reads every state', async () => {
+    const c = clock(START), phone = new Phone(c), app = await App.on(phone, c);
+    const kg = { planned: { kg: 40, reps: 10 } };
+    await app.do(startSession({ id: 'w1', now: START, day: '2026-12-22', name: 'Three', slots: [
+      { id: 'a', exerciseId: 'bench-press', restSec: 120, supersetGroup: 'g', sets: [{ id: 'aw', type: 'warmup', ...kg }, { id: 'a1', ...kg }, { id: 'a2', ...kg }, { id: 'a3', ...kg }] },
+      { id: 'b', exerciseId: 'barbell-row', restSec: 90, supersetGroup: 'g', sets: [{ id: 'b1', ...kg }] },
+      { id: 'c', exerciseId: 'chin-up', restSec: 60, supersetGroup: 'g', sets: [{ id: 'c1', planned: { reps: 8 } }, { id: 'c2', planned: { reps: 8 } }] }] }).ops);
+    app.agree();
+    await app.do(skipSet(app.set('a2')));
+    app.agree();
+    for (let n = 0; coreNext(phone.core.state!.sets); n++) {
+      c.tick(60_000);
+      if (n % 2) phone.lockDone();
+      else { const r = doneSet({ records: app.e.allRecords(), now: c.now(), tz: TZ }, nextSet(app.e.allRecords(), 'w1')!.set.id); if (r.ok) await app.do(r.action.ops); }
+      await app.live.sync(true);
+      app.agree();
+    }
+    expect(doneIds(app).sort()).toEqual(['a1', 'a3', 'aw', 'b1', 'c1', 'c2']);
   });
 
   it('the app being closed for the whole of it changes nothing, and a set ticked there first turns the round round', async () => {
@@ -560,13 +614,112 @@ describe('the open workout on the phone\'s own part', () => {
     expect(coreNext(phone.core.state!.sets)!.id).toBe('w1a1');
   });
 
-  it('a newer core than this app: nothing is recorded and nothing is told', async () => {
-    const { phone, app } = await both();
-    phone.port.look = async () => ({ ...phone.held(), unreadable: 1 });
+  it('a line from a newer Aven: its own workout waits for it and keeps it, the next workout does not', async () => {
+    const { c, phone, app } = await both();
+    phone.lockDone();
+    phone.core.lines.at(-1)!.format = 99 as never;
     const n = phone.sent.length;
     await app.live.sync(true);
     expect(phone.sent.length).toBe(n);
     expect(app.faults).toEqual([expect.stringContaining('update Aven')]);
+    await app.do(discardSession(app.s, c.now()));
+    c.tick(60_000);
+    await app.start('w2');
+    await app.tick('w2a1', { kg: 40, reps: 10 });
+    expect(phone.core.state).toMatchObject({ workoutId: 'w2', status: 'running' });
+    c.tick(60_000);
+    const { id } = phone.lockDone();
+    await app.live.sync(true);
+    expect(app.set(id).done).toEqual({ kg: 80, reps: 8, at: c.now() });
+    expect(phone.lines.some((l) => l.workoutId === 'w1' && l.command === 'set.done')).toBe(true); // still there for a newer Aven
+  });
+
+  // whatever is wrong with it: an app that can't read the state must be able to get past it (OnePlus, 24 Dec)
+  const broken: [string, (s: Record<string, any>) => void][] = [
+    ['a rest that is no whole number', (s) => { s.sets[1].restSec = 1.5; }],
+    ['a field nobody knows', (s) => { s.sets[1].tempo = 3; }],
+    ['a newer format', (s) => { s.format = 99; }],
+    ['one set twice', (s) => { s.sets.push(s.sets[0]); }],
+  ];
+  it.each(broken)('a state that can\'t be read (%s): sets done on the lock screen are kept, the workout goes on, and so does the next one', async (_, spoil) => {
+    const { c, phone, app } = await both();
+    c.tick(60_000);
+    phone.lockDone();
+    spoil(phone.core.state!);
+    await app.live.sync(true);
+    expect(app.set('w1a1').done).toMatchObject({ kg: 40, reps: 10 });
+    expect(app.faults).toEqual([expect.stringContaining('can\'t be read')]);
+    app.faults = [];
+    app.agree(); // handed over anew
+    // and once more, with another workout started before the app looks
+    c.tick(60_000);
+    phone.lockDone();
+    spoil(phone.core.state!);
+    await app.e.run({ type: 't', label: 't', ops: finishSession(app.s, c.now()) }).result;
+    c.tick(60_000);
+    await app.e.run({ type: 't', label: 't', ops: startSession({ id: 'w2', now: c.now(), day: '2026-12-22', name: 'Pull', slots: [{ id: 'w2a', exerciseId: 'barbell-row', restSec: 90, sets: [{ id: 'w2a1', planned: { kg: 60, reps: 8 } }, { id: 'w2a2', planned: { kg: 60, reps: 8 } }] }] }).ops }).result;
+    await app.restart();
+    expect(app.faults.every((f) => f.includes('can\'t be read'))).toBe(true);
+    app.faults = [];
+    app.agree();
+    expect(phone.core.state).toMatchObject({ workoutId: 'w2', status: 'running' });
+    expect(app.set('w1a2').done).toMatchObject({ kg: 80, reps: 8 });
+    phone.lockDone();
+    await app.live.sync(true);
+    app.agree();
+    expect(app.set('w2a1').done).toMatchObject({ kg: 60, reps: 8 });
+  });
+
+  it('a state the app can never read is still handed every change, so the card and the rest follow', async () => {
+    const { c, phone, app } = await both();
+    const held = phone.held;
+    phone.held = () => { const h = held(); return h.state ? { ...h, state: null, odd: { ...h.state, why: 'odd' } } : h; };
+    for (const id of ['w1a1', 'w1a2']) {
+      c.tick(60_000);
+      await app.tick(id);
+      expect(phone.core.state!.sets.find((s) => s.id === id)!.done).toBeDefined();
+      expect(phone.core.state!.rest).toMatchObject({ afterSetId: id, phase: 'running' });
+    }
+  });
+
+  it('a phone stuck by the version before (it could not read two exercises in turn) frees itself: every set is kept, and the next workouts work', async () => {
+    const c = clock(START), phone = new Phone(c), app = await App.on(phone, c);
+    await app.do(inTurn());
+    // from here the old app heard nothing and told nothing, while taps went on in both
+    const quietly = async (ops: Op[]) => { c.tick(60_000); expect((await app.e.run({ type: 't', label: 't', ops }).result).status).toBe('saved'); };
+    const tick = async (id: string) => { const r = doneSet({ records: app.e.allRecords(), now: c.now(), tz: TZ }, id); if (r.ok) await quietly(r.action.ops); };
+    c.tick(60_000);
+    phone.lockDone(); // the bench, on the lock screen
+    await tick('b1');
+    await tick('a2');
+    await quietly(finishSession(app.s, c.now()));
+    await quietly(startSession({ id: 'w2', now: c.now(), day: '2026-12-22', name: 'Push', slots: [{ id: 'x', exerciseId: 'bench-press', restSec: 120, sets: [{ id: 'x1', planned: { kg: 80, reps: 8 } }, { id: 'x2', planned: { kg: 80, reps: 8 } }] }] }).ops);
+    await app.restart(); // the new version
+    app.agree();
+    expect(doneIds(app)).toEqual(['a1', 'a2', 'b1']);
+    expect(app.session('w1').state).toBe('finished');
+    expect(phone.core.state).toMatchObject({ workoutId: 'w2', status: 'running' });
+    c.tick(60_000);
+    phone.lockDone();
+    expect(phone.core.state!.rest).toMatchObject({ afterSetId: 'x1', phase: 'running' });
+    await app.live.sync(true);
+    app.agree();
+    expect(doneIds(app, 'w2')).toEqual(['x1']);
+  });
+
+  it('an ordinary workout after one with two in turn, and one in turn after that', async () => {
+    const c = clock(START), phone = new Phone(c), app = await App.on(phone, c);
+    const again = () => inTurn('w3', c.now()).map((o) => JSON.parse(JSON.stringify(o).replace(/"(id|slotId)":"([abp]\d?)"/g, '"$1":"z$2"')) as Op);
+    for (const id of ['w1', 'w2', 'w3']) {
+      await (id === 'w2' ? app.start(id) : app.do(id === 'w1' ? inTurn() : again()));
+      app.agree();
+      while (coreNext(phone.core.state!.sets)) { c.tick(60_000); expect(phone.lockDone().answer.status).toBe('accepted'); await app.live.sync(true); app.agree(); }
+      await app.do(finishSession(app.s, c.now()));
+      app.agree();
+      expect(setsOf(app.e.allRecords(), id).every((g) => g.sets.every((s) => !!s.done))).toBe(true);
+      c.tick(3_600_000);
+    }
+    expect(phone.sent.filter((x) => x === 'workout.adopt')).toHaveLength(3);
   });
 
   it.each([3_600_000, -3_600_000])('the clock is set %i ms in a rest: the rest keeps its length, the workout too, and the set stands where it was', async (jump) => {

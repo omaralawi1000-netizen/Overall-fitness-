@@ -869,6 +869,9 @@ Opening and looks (all changed after the round of 23 Dec):
 34. The reminder to train (made-up data, no key). a) Type "remind me to train at" and a time three minutes ahead, on a day with a workout; allow notifications if asked; close Aven and lock the phone: the card comes on the minute and names the workout and its first set. b) Tap it: Aven opens. c) Again, but start the workout before the time: nothing comes.
    d) Tomorrow morning it still comes by itself, Aven not opened since. e) "Don't remind me any more": Settings says Off.
 35. Did it work? (needs a key). a) "Swap bench press for incline dumbbell press for good, I'm stuck": the Coach does it and says it will look in about three weeks. b) "Is anything being tried right now?": it names that swap and how it stands. c) Undo under the swap: asked again, nothing is being tried.
+36. Two exercises in turn (24 Dec; made-up data, no key). a) On a phone that is stuck (an "in turn" workout from `859bbdc7` or older): put the build over the top, open Aven once, start any workout: its card is on the lock screen and the rest rings.
+   b) In a routine, "In turn with the next one" on the first exercise; start it, log a set, lock: the card names the other exercise, Done logs it, then comes the rest. Finish, start an ordinary workout, lock: its own card and its own rest.
+   c) "+ Add set" on pull-ups without weight and on plank adds a set each time. d) Train: unfold a routine whose card is just above the bar at the bottom: the page moves up until its Start is in sight.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

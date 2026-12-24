@@ -260,13 +260,13 @@ export class Engine {
   }
 
   /**
-   * Says when a tap's save fails (a full phone), with a Try again that runs it once more under the same action id (so it
-   * can never land twice) and watches that try too. `tell` gets the Try again; nothing is said when it saved.
+   * Says when a tap's save fails, with a Try again that runs it once more under the same action id (so it
+   * can never land twice) and watches that try too. `tell` gets the Try again and what went wrong; nothing is said when it saved.
    * Try again works once per note, and only while nothing else has been saved or is waiting to be since the failure:
    * its changes were worked out from the data as it was then, so after a newer change (a Pause that failed, then the
    * workout finished) it would undo that change. Then it returns false and saves nothing (Codex, 13 Dec).
    */
-  watchSave(id: string, result: Promise<Result>, tell: (tryAgain: () => boolean) => void): void {
+  watchSave(id: string, result: Promise<Result>, tell: (tryAgain: () => boolean, error?: EngineError) => void): void {
     void result.then((r) => {
       if (r.status !== 'failed') return;
       const mark = this.changes;
@@ -278,7 +278,7 @@ export class Engine {
         const again = this.retry(id);
         if (again) this.watchSave(again.id, again.result, tell);
         return true;
-      });
+      }, r.error);
     }, () => undefined);
   }
 

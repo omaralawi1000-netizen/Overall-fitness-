@@ -16,11 +16,30 @@ import { blockOf, canLog, countable, exerciseInfo, exerciseName, onlyFor, pastOf
 import { newId } from '../engine/util';
 import { forgotten, openDrafts, turns } from '../engine/workout';
 import { LIMITS, type CommandRequest } from './commands';
-import { nextSet, SAME_REST_MS, type CoreAnswer, type CoreSet, type CoreState, type JournalLine, type Numbers } from './journal';
-import { highestLine, recordedBefore, recordJournal } from './record';
+import { nextSet, readLine, readState, SAME_REST_MS, type CoreAnswer, type CoreSet, type CoreState, type JournalLine, type Numbers } from './journal';
+import { highestLine, readUnrecorded, recordedBefore, recordJournal } from './record';
 
 /** What the core holds: its state, and the lines history hasn't been given yet. */
-export interface Held { state: CoreState | null; lines: JournalLine[]; /** lines or a state in a newer format than this app reads */ unreadable: number }
+export interface Held {
+  state: CoreState | null; lines: JournalLine[];
+  /** a state this app can't read: only which workout it is and where it stands, enough to close it or hand it over anew */
+  odd?: Pick<CoreState, 'workoutId' | 'rev' | 'seq' | 'status'> & { why: string };
+  /** the workouts with a line this app can't read (a newer Aven's): theirs wait. null: a line that doesn't say whose it is */
+  unread: (string | null)[];
+}
+/** The core's answer as it comes over, read. The tests' phone answers through here too, so what the app can't read shows there first. */
+export function readHeld(raw: unknown): Held {
+  const { state, lines } = raw as { state: unknown; lines: unknown[] };
+  const s = state == null ? null : readState(state), o = state as CoreState;
+  const unread = new Set<string | null>();
+  const read = readUnrecorded(lines, (l) => {
+    const r = readLine(l), id = (l as { workoutId?: unknown } | null)?.workoutId;
+    if (!r.ok) unread.add(typeof id === 'string' ? id : null);
+    return r;
+  });
+  return { state: s?.ok ? s.value : null, lines: read.lines, unread: [...unread],
+    ...(s && !s.ok ? { odd: { workoutId: String(o.workoutId), rev: Number(o.rev) || 0, seq: Number(o.seq) || 0, status: o.status, why: s.why === 'tooNew' ? 'a newer format' : s.detail } } : {}) };
+}
 /** The core, from the app's side. Nothing here may hold up the screen. */
 export interface CorePort {
   look(): Promise<Held>;
@@ -100,18 +119,19 @@ export function same(state: CoreState, want: Handover): boolean {
     && Math.abs(p.paused ? (have.leftMs ?? 0) - p.rest.leftMs! : have.endsAtWall - p.rest.endsAtWall) < SAME_REST_MS;
 }
 
-/** The one thing to tell the core now, or nothing. */
-function toTell(state: CoreState | null, records: AnyRecord[], o: LiveOptions): Pick<CommandRequest, 'command' | 'workoutId' | 'forRev'> & { params: Record<string, unknown> } | null {
+/** The one thing to tell the core now, or nothing. A state that can't be read is never the workout as history has it: its
+ *  workout is closed, or handed over anew. So whatever is wrong with it, it is gone with the next thing he does. */
+function toTell({ state, odd }: Held, records: AnyRecord[], o: LiveOptions): Pick<CommandRequest, 'command' | 'workoutId' | 'forRev'> & { params: Record<string, unknown> } | null {
   const open = openWorkout(records);
-  const running = state?.status === 'running' ? state : null;
-  const close = (s: CoreState) => ({ command: 'workout.finish' as const, workoutId: s.workoutId, forRev: s.rev, params: { how: 'closed' } });
+  const held = state ?? odd, running = held?.status === 'running' ? held : null;
+  const close = (s: NonNullable<typeof running>) => ({ command: 'workout.finish' as const, workoutId: s.workoutId, forRev: s.rev, params: { how: 'closed' } });
   if (running && running.workoutId !== open?.id) return close(running);
   if (!open) return null;
   // left open and forgotten: off the lock screen, so no old button works; the home offers to finish it, and it comes back
   // when he carries on
   if (forgotten(records, open, o.now())) return running ? close(running) : null;
   const want = handover(records, open, o.lang);
-  if (running && same(running, want)) return null;
+  if (running && state && same(state, want)) return null;
   return { command: 'workout.adopt', workoutId: want.workoutId, forRev: running?.rev ?? 0, params: { ...want.params } };
 }
 
@@ -130,11 +150,15 @@ export function liveSync(e: Engine, port: CorePort, o: LiveOptions) {
 
   /** The core's lines into history. False: something is wrong, and the core must not be told anything on top of it. */
   async function record(h: Held): Promise<boolean> {
-    if (h.unreadable) { o.fault('the phone\'s part holds a newer workout: update Aven'); return false; }
-    if (!h.lines.length) return true;
+    if (h.odd) o.fault(`the phone's part can't be read: ${h.odd.why}`);
+    if (h.unread.length) o.fault('the phone\'s part holds a newer workout: update Aven');
+    if (h.unread.includes(null)) return false;
+    // as below: only the open workout waits for its lines. Those of any other are kept, and hold nothing up.
+    const waits = h.unread.includes(openWorkout(e.allRecords())?.id ?? null);
+    if (!h.lines.length) return !waits;
     const settings = e.all('settings')[0];
     const done = await recordJournal(e, h.lines, { tz: o.tz(), dayStartHour: settings?.dayStartHour, after: recordedBefore(h.lines) });
-    let ok = true;
+    let ok = !waits;
     for (const [workoutId, r] of Object.entries(done)) {
       if (r.through > 0) await port.recorded(workoutId, r.through);
       if (!r.parked) continue;
@@ -155,10 +179,10 @@ export function liveSync(e: Engine, port: CorePort, o: LiveOptions) {
       if (!(await record(h))) return;
       // what is still being saved may yet fail and be taken back
       await e.settle();
-      const tell = toTell(h.state, e.allRecords(), o);
+      const tell = toTell(h, e.allRecords(), o);
       if (!tell) { held = h; return; }
       // every line the core had when it was looked at is in history now, or this would not be reached
-      const read = h.state?.workoutId === tell.workoutId ? h.state!.seq : 0;
+      const had = h.state ?? h.odd, read = had?.workoutId === tell.workoutId ? had!.seq : 0;
       const params = tell.command === 'workout.adopt' ? { ...tell.params, afterSeq: Math.max(read, await highestLine(e, tell.workoutId!)) } : tell.params;
       const { answer, ...now } = await port.send({ requestId: newId('a'), source: 'screen', ...tell, params });
       held = now;

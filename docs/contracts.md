@@ -86,6 +86,9 @@ first.** A lost or doubled set is the worst thing that can happen, and this way 
 - So once the lines are in, history knows at least as much as the core, and handing it over whole can take nothing away. A
   hand-over that got lost is made good by the next one. A tap in the very moment of a hand-over makes it `stale`: the line
   is recorded and the workout handed over again.
+- **What the app can't read never stands in the way** (24 Dec): a state it can't read keeps only which workout it is and
+  where it stands (`readHeld`), enough to close it or hand it over anew. Logged sets are lines, not the state, so none is
+  lost. A line it can't read (a newer Aven's) is kept, and only its own workout waits for it.
 - **Never twice:** a set has one id, and a line fills in that set; it never adds one. Ticked on the lock screen and in Aven at
   once is one set, with what was typed in Aven. A line read twice is recorded once (`lastRecorded`, `highestLine`).
 - **Taken out in Aven, done on the lock screen, in the same moment:** he did it, so the set and its exercise come back.
