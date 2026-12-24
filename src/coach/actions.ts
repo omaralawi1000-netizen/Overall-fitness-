@@ -22,6 +22,7 @@ import { fatFits, saidFat, searchFoods } from '../food/search';
 import { logOnlyFoods, usualFoods } from '../food/recent';
 import { foodAnywhere } from '../food/sure';
 import type { Food } from '../food/types';
+import { planStamp, planSteps, type PlanStep } from './change-plan';
 import { routineOn } from './training-facts';
 import { changedKeys, type NewRecord, type Op } from '../engine/plan';
 import { defaultSettings, TARGET_NAME, TARGET_RANGE, TARGET_UNIT, type TargetKey } from '../engine/settings';
@@ -79,6 +80,8 @@ export type Proposal =
   | { name: 'move_session'; from: string; to: string }
   /** skip the planned sessions from one day to another, all of them or only one routine's ("no legs for a month") */
   | { name: 'skip_sessions'; from: string; to: string; routine?: string }
+  /** what the plan tool prepared this turn (change-plan.ts), replayed as one change; `stamp`: the records it rests on, as they were */
+  | { name: 'change_plan'; steps: PlanStep[]; stamp: string }
   /** a food the person said they ate, with the AI's estimate, stored and shown as an estimate */
   | { name: 'log_food'; food: string; amount: number; unit: FoodUnit; kcal: number; protein: number; meal?: Meal; day?: string; countWord?: string; recipeYield?: number;
     /** set by code: the figures were checked against a page or the food database this turn, so the app's own match never swaps them */
@@ -280,6 +283,12 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
     return 'why' in made ? { ok: false, reason: made.why } : ok(mode === 'proposal', made.label, made.ops);
   }
   switch (p.name) {
+    case 'change_plan': {
+      const made = planSteps(o.records, p.steps, { today: day, now: o.now, lang: da ? 'da' : 'en' });
+      if ('why' in made) return { ok: false, reason: made.why };
+      if (planStamp(o.records, made.ops) !== p.stamp) return { ok: false, reason: 'the scheduled sessions changed' };
+      return ok(mode === 'proposal', made.label, made.ops);
+    }
     case 'set_target': {
       const [lo, hi] = TARGET_RANGE[p.key];
       if (p.value < lo || p.value > hi) return { ok: false, reason: `${p.key} target ${p.value} is outside ${lo}–${hi}` };
@@ -707,7 +716,7 @@ function verify(c: Extract<Checked, { ok: true }>, e: Engine): boolean {
       return !(old?.op === 'update' && old.set.validUntil) || e.get<'memory'>(old.id)?.validUntil === old.set.validUntil;
     }
     case 'forget': return !!r && !!r.deleted;
-    case 'undo_set_log':
+    case 'undo_set_log': case 'change_plan':
     case 'undo_last': return false; // verified using the Undo receipt in apply
     case 'move_planned': return c.ops.every((x) => { const r = x.op === 'update' ? e.get(x.id) as unknown as Record<string, unknown> : undefined; return !!r && x.op === 'update' && Object.entries(x.set).every(([k, v]) => deepEqual(r[k] ?? null, v ?? null)); });
     case 'log_foods':
@@ -815,7 +824,7 @@ export async function apply(e: Engine, c: Extract<Checked, { ok: true }>, action
     }
   }
   if (res.status !== 'saved') return { failed: res.error?.message ?? res.status };
-  if (fresh.proposal.name === 'log_set') return (await savedReceipt(e, actionId)) ?? { failed: 'the change is not there after saving' };
+  if (fresh.proposal.name === 'log_set' || fresh.proposal.name === 'change_plan') return (await savedReceipt(e, actionId)) ?? { failed: 'the change is not there after saving' };
   if (!verify(fresh, e)) return { failed: 'the change is not there after saving' };
   const foodId = fresh.proposal.name === 'log_food' ? res.action?.changes.find(ch => ch.kind === 'food')?.id : undefined;
   return { did: { actionId, label: fresh.label, undo: true, ...(foodId ? { foodId } : {}) } };

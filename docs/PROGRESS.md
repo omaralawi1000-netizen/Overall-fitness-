@@ -1,5 +1,16 @@
 # Progress
 
+## Session: the Coach can change the plan (24 Dec 2026, night; branch `claude/project-thread-84w706`)
+Omar, on the Coach having no hands for the plan: "How did we not think of that? It needs to do absolutely everything... Think of everything. It needs to be almost a real life coach. Give it context." His yes covers swaps, routines, the week for good and
+saving a plan the Coach wrote, each with Undo, in the test app first. The Coach's look is untouched. How it works: `docs/coach/IN-APP.md`, "Changing the plan".
+- **Swaps, routines, the week, breaks, a whole new plan**, by order or by button, for good, for one day or in the open workout ("the rack is taken"). One tool (`src/coach/change-plan.ts`) on top of the week and routine logic that was already there.
+- **Knows what can replace what** (`src/engine/stand-ins.ts`): same movement first, then what he has done before; also what a routine does twice and what the week leaves out.
+- **Only dumbbells for two weeks:** one call changes every workout of the trip, today's open one too (`gear`).
+- **Real talks on the PC** (made-up person, 40 talks, $2.03): the right thing was done in all but one, which gave no answer (a second try is built in now). Nine small faults found and fixed: a note offered instead of the swap, a plan saved before it was read, sets counted wrong, a lost wrestling time.
+- **Codex read the code (PR #212):** eleven faults, all real, all fixed: the worst was that "today" on a button tapped the next day meant the next day's workout, and "tonight" in Danish became every time. Its second read found nothing.
+- **Checked:** 62 new tests, English and Danish, Undo each time; `npm run verify` green.
+- **Not checked:** on a phone.
+
 ## Session: the next set always pushes, and one bad day never lowers it (24 Dec 2026, after midnight; branch `claude/project-thread-84w706`)
 Omar: "the coach should always try to push me." Also: nobody gets a new rep every session, and a bad night's sleep shouldn't change the target. The coordinator's go, test app only; logic, no new look. Rules: `suggest` in `src/engine/training.ts`.
 - **One bad day:** a workout a little below the one before is looked past ("usual": one more rep than that one). Two in a row are the new level.

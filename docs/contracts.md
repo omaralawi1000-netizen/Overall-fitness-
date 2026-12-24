@@ -40,7 +40,7 @@ requests in `commands.json`.
   `atMono` (time since the phone started).
 - **The request id is the button.** Each drawn button gets its own id. A retry or a double tap of the same button
   gets the first answer again, never a second change. For engine commands the request id is the action id.
-- All 15 of the Coach's actions are in the list (a new Coach action that is missing fails to compile in the test).
+- All of the Coach's actions are in the list (a new Coach action that is missing fails to compile in the test).
   Until each has its own implementation they run through the Coach's pipeline (`run.ts`).
 
 ## 2. The workout journal

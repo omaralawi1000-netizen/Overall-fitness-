@@ -1,5 +1,5 @@
 // A tour of what the Coach does: one made-up person, two dozen short talks through the screen's own conversation code. Not scored: read it.
-//   AVEN_ANTHROPIC_KEY=… CAP_USD=1.5 OUT=tour.txt npx vitest run --config exam/vitest.config.ts exam/brains/tour.test.ts   (PHONE=1: without the AI, free)
+//   AVEN_ANTHROPIC_KEY=… CAP_USD=1.5 OUT=tour.txt npx vitest run --config exam/vitest.config.ts exam/brains/tour.test.ts   (PHONE=1: without the AI, free; SEARCH=1: with the search tool there, finding nothing)
 import { it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { IDBFactory } from 'fake-indexeddb';
@@ -41,7 +41,7 @@ function person(lang: 'en' | 'da'): NewRecord[] {
     if (wd !== 6) out.push({ id: `s${day}`, kind: 'sleep', day, at: at(day, '06:45'), start: at(addDays(day, -1), '23:15'), end: at(day, '06:45'), minutes: 420 - (wd === 2 ? 60 : 0), source: 'watch' });
   }
   const items = (xs: [string, number, number, number][]) => xs.map(([exerciseId, workingSets, repMin, repMax], i) => ({ id: `i${exerciseId}${i}`, exerciseId, warmupSets: 0, workingSets, repMin, repMax, restSec: 150 }));
-  out.push({ id: 'r-push', kind: 'routine', name: 'Push', items: items([['bench-press', 3, 5, 8], ['overhead-press', 3, 6, 10], ['incline-dumbbell-press', 3, 8, 12], ['dumbbell-bench-press', 3, 8, 12]]) }, { id: 'r-pull', kind: 'routine', name: 'Pull', items: items([['deadlift', 3, 4, 6], ['barbell-row', 3, 6, 10], ['lat-pulldown', 3, 8, 12]]) });
+  out.push({ id: 'r-push', kind: 'routine', name: 'Push', items: items([['bench-press', 3, 5, 8], ['overhead-press', 3, 6, 10], ['incline-db-press', 3, 8, 12], ['db-bench-press', 3, 8, 12]]) }, { id: 'r-pull', kind: 'routine', name: 'Pull', items: items([['deadlift', 3, 4, 6], ['barbell-row', 3, 6, 10], ['lat-pulldown', 3, 8, 12]]) });
   out.push({ id: 'plan', kind: 'plan', mode: 'weekly', weekly: { 3: 'r-push', 5: 'r-pull' }, rotation: { order: [], pointer: 0, perWeek: 0 }, overrides: [], cleared: [], activities: { 2: ['wrestling'], 4: ['wrestling'] } });
   return out as unknown as NewRecord[];
 }
@@ -62,7 +62,18 @@ const TOUR: { id: string; lang?: 'da'; say: string[] }[] = [
   { id: 'review', say: ['how did my week go, honestly?'] },
   { id: 'health', say: ['how has my sleep been, and is it hurting my training?'] },
   { id: 'advice', say: ['you told me to go to bed earlier last week. did it work?'] },
-  { id: 'plan', say: ['make me a 4 week plan to get stronger while losing a bit of fat, I wrestle twice a week'] },
+  { id: 'plan', say: ['make me a 4 week plan to get stronger while losing a bit of fat, I wrestle twice a week', 'yes, set it up'] },
+  { id: 'taken', say: ['start my push workout', "the overhead press rack is taken, what can I do instead?", 'ok do that', 'and only 2 sets of the last exercise today'] },
+  { id: 'dumbbells', say: ["I'm at home tomorrow with only dumbbells, change my push day for that"] },
+  { id: 'fit', say: ['from now on I wrestle Mondays and Wednesdays at 18:30. fix my week so my lifting fits around it'] },
+  { id: 'byt', lang: 'da', say: ['byt lat pulldown ud med pull-ups fremover', 'jeg tager på ferie fra mandag til søndag'] },
+  { id: 'less', say: ["my shoulders are sore every week. what would you change in my plan?", 'yes'] },
+  { id: 'later', say: ['pull on thursdays from now on, not this week tho', 'no put it back like it was'] },
+  { id: 'two', say: ['3 sets is too much for me on everything, do 2', 'why did you change that?'] },
+  { id: 'skulder', lang: 'da', say: ['skift bænkpres ud med noget andet indtil min skulder er god igen', 'er min plan egentlig god?'] },
+  { id: 'spain', say: ["I'm in Spain from Monday till the 4th, the hotel gym only has dumbbells", 'yes do that'] },
+  { id: 'maybe', say: ["I'm considering swapping cable flies for the pec deck", 'ok, but only on tuesday'] },
+  { id: 'calves', say: ['add something for calves and abs where it fits', 'less, that day is long enough already'] },
   { id: 'app', say: ['where do I change my calorie target?', 'just set it to 2600'] },
   { id: 'remind', say: ['remind me to take creatine at 9 tonight'] },
   { id: 'photo', say: ['can I send you a photo of my dinner?'] },
@@ -81,14 +92,16 @@ it('tour', async () => {
     let now = at(TODAY, '14:00'); const lang = c.lang ?? 'en';
     const e = await Engine.open({ idb: new IDBFactory(), name: `a2.tour.${c.id}`, now: () => now, tz: () => TZ });
     await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: person(lang).map((record) => ({ op: 'create' as const, record })) });
+    // the person reads "didn't come through"; what really went wrong goes in the report
+    let cause = ''; const real = claudeAsk(() => key, { lang: () => lang }), claude: typeof real = async (...a) => { const r = await real(...a); cause = r.cause ?? ''; return r; };
     const map = new Map<string, string>();
     const kept: Kept = { get: <T,>(k: string, d: T) => (map.has(k) ? JSON.parse(map.get(k)!) as T : d), put: (k, v) => { map.set(k, JSON.stringify(v)); return true; } };
-    const chat = coachChat({ engine: () => e, hasKey: () => !phone, kept, lang: () => lang, tz: () => TZ, now: () => now, ask: phone ? async () => ({ error: 'NEEDS THE AI', usd: 0, ms: 0 }) : claudeAsk(() => key, { lang: () => lang }), foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../src/food/for-coach')).lookupFoods(name, f) } as never);
+    const chat = coachChat({ engine: () => e, hasKey: () => !phone, kept, lang: () => lang, tz: () => TZ, now: () => now, ...(process.env.SEARCH ? { search: { searcher: async () => ({ passages: [], ms: 1, error: 'no search in the tour' }), on: () => true } } : {}), ask: phone ? async () => ({ error: 'NEEDS THE AI', usd: 0, ms: 0 }) : claude, foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../src/food/for-coach')).lookupFoods(name, f) } as never);
     const lines = [`== ${c.id}`];
     for (const said of c.say) {
       now += 60_000; const local = chat.canAnswerLocally(said);
       chat.mine(said); const t0 = Date.now(); const r = await chat.answer(said);
-      if (!r.ok) { lines.push(`ME: ${said}`, `  FAILED: ${r.error}`); break; }
+      if (!r.ok) { lines.push(`ME: ${said}`, `  FAILED: ${r.error} [${cause}]`); break; }
       const a = r.msg.a!; usd += a.usd ?? 0;
       lines.push(`ME: ${said}`, `  COACH [${a.model}, ${a.tier ?? ''}, local=${local}, ${Date.now() - t0} ms, $${(a.usd ?? 0).toFixed(4)}${a.fellBack ? ', FELL BACK' : ''}]: ${cardText(r.msg)}`, `  did: ${a.did.map((d) => d.label).join(' | ') || '-'}   button: ${JSON.stringify((a as never as { offer?: unknown }).offer ?? null)}   deeper=${chat.canThinkDeeper(r.msg.id)}   chart=${JSON.stringify((a as never as { show?: unknown }).show ?? null)}`);
     }

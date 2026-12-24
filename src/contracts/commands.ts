@@ -112,6 +112,9 @@ export const COMMANDS: readonly CommandSpec[] = [
     params: { day, key: { t: 'text', max: 60 }, to: day, clash: opt({ t: 'one', of: ['swap'] }) } },
   { name: 'plan.skip', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'skip_sessions', says: 'Skip planned sessions between two days, all or one routine\'s.',
     params: { from: day, to: day, routine: opt({ t: 'text', max: 60 }) } },
+  // one step of a change in the Coach's words (change-plan.ts CHANGE_PLAN_TOOL says what each field holds)
+  { name: 'plan.change', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'change_plan', says: 'Change a routine or the week: swap, add, remove, new, day, move, break.',
+    params: { change: { t: 'text', min: 2, max: 20 }, routine: opt({ t: 'text', max: 60 }), exercise: opt({ t: 'text', max: 80 }), to: opt({ t: 'text', max: 600 }), when: opt({ t: 'text', max: 80 }) } },
   { name: 'food.log_estimate', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_food', says: 'Log a food he said he ate, from an estimate, shown as an estimate.',
     params: { food: { t: 'text', min: 2, max: 80 }, amount: n(0.1, 3000), unit: { t: 'one', of: ['g', 'ml', 'piece', 'portion'] }, kcal: n(0, 4000), protein: n(0, 250),
       meal: opt({ t: 'one', of: ['breakfast', 'lunch', 'dinner', 'snack'] }), day: opt(day), countWord: opt({ t: 'text', max: 40 }), recipeYield: opt(n(1, 100)) } },

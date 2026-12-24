@@ -83,6 +83,16 @@ week to look at. `saveStarter` saves it as one action beside the routines alread
 upper and lower, 5 or 6 push, pull, legs. Days picked for them stay off sport days, and leg days off the day before
 wrestling or running where the week allows and it doesn't cost a free Sunday. It is a conventional place to begin, ported from old Aven, not a tailored plan.
 
+## Stand-ins (`src/engine/stand-ins.ts`)
+What can take the place of an exercise, best first, for the Coach and for the swap list of the workout.
+- Each exercise has a kind of movement finer than its muscle (`patternOf`): a row and a pulldown are both a pull and don't replace each other; flat, incline and low presses
+  are three things; a fly is not a press. Worked out from the catalogue's own fields and ids, so a new exercise needs nothing extra.
+- Order: the same movement, then the same kind on the same muscle, then what else it trains. One he has done before and gear he already uses win between two alike. One another day has
+  already goes down; one this routine has is never offered. A plank never replaces a crunch, a shrug a pulldown, or a press a face pull.
+- `gear` keeps only what can be done there. `gearIn` reads it from words ("dumbbells, no bench", "elastikker"); bodyweight always works, but pull-ups, dips and hanging need a bar, and a bench is there unless they say not.
+- `planCheck`: exercises of one routine with the same movement, planned sets a week per muscle (a helping muscle counts half), and muscles with none. It counts the plan, not what was done.
+- His own exercises are found by name but not offered as stand-ins yet: the app doesn't know their movement.
+
 ## Not included
 - Supersets: they are kept, and `shorten` keeps them whole, but nothing makes one yet.
 - A change is worked out from the records as they are and saved right away. Every record it changes is guarded, so one

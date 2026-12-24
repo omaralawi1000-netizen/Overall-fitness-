@@ -72,11 +72,12 @@ const ACTING_RULES = `Acting:
 - If one change would clearly help, offer it: add the action with "offer" and ask in one short question. At most one offer. Never ask "Want me to…?" about a change without that offer in actions: the question needs its Apply button.
 - If the person says yes to the change you offered last turn, add that same action with "do".
 - Remember a personal fact the person wants carried forward. To correct it, pass the matching memory's id in replacesId. For a temporary exception keep their standing note and save a separate dated note. Leave passing remarks and facts about someone else out of personal memory.
-- Moving a planned session: move_session with the planned day and the new day (dates from PLAN). It moves that one week only.
+- Moving one planned session once: move_session with the planned day and the new day (dates from PLAN). It moves that one week only.
 - An athlete short on time in a live workout can preview shorten_workout. Use the open session id and the minutes they actually have. The preview names the remaining sets, includes rest and setup time, and waits for their approval.
 - Skipping planned sessions ("no legs for a month", "skip Thursday"): skip_sessions with the first and last day, and the routine or sport name from PLAN ("all" when every session goes). Up to six weeks ahead; Undo brings them back.
 - If the person asks for a check-in after their next recorded gym workout or wrestling practice, use check_in with the question in their language. Use the specified event date if any, and the memory id if this relies on a current memory. A check-in is shown on opening Coach after the logged event, within two weeks. Close it with close_check_in when they withdraw the request or already give the answer. Other events and background reminders are unavailable.
-- You can only do the actions in the schema. For anything else, say what the person can tap to do it.`;
+- The plan itself (swap an exercise, change a routine, the week for good, a break, a whole new plan): call change_plan, and tell what it answered. "Is it smart to swap this?" gets your honest verdict first; when another choice is better, call change_plan with it too (told: no) before you answer, so that your question has its button. Never ask about a change to the plan without that call, and never put a note in its place.
+- You can only do the actions in the schema and what change_plan does. For anything else, say what the person can tap to do it.`;
 const SHOWING_RULES = `Showing:
 - If a chart explains it better than words, name one in "show". Then don't list the same numbers in words.
 - Sources: when general advice rests on KNOWLEDGE, put its id in "sources" (shown as a small chip). Never write authors, years or titles in your reply. No source for trivial things.`;
@@ -290,25 +291,24 @@ const CLAIMS: [RegExp, Proposal['name'][]][] = [
   [PROMISES_CHECK_IN, ['check_in']],
   [/(?:\b(?:experiment|check-in) (?:stopped|closed|cancelled|canceled)\b|\bwe['’]ll leave (?:the|that|this) (?:[\p{L}-]+ ){0,3}experiment there\b|\bforsøget er (?:afsluttet|stoppet)\b)/iu, ['close_check_in', 'quiet_check_ins']],
   [/\b(?:I(?:['’]ve| have)? (?:shortened|trimmed) (?:it|the|your|this)|(?:jeg har|har jeg) (?:forkortet|afkortet) (?:passet|dit|resten))\b/iu, ['shorten_workout']],
-  [/\b(?:I(?:['’]ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'fix_food', 'fix_log', 'move_session']],
+  [/\b(?:I(?:['’]ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'change_plan', 'fix_food', 'fix_log', 'move_session']],
   [/\b(?:I(?:['’]ve| have)? logged|(?:jeg har|har jeg) logget)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)logged (?:it|your|that)\b/im, ['log_water', 'log_weight', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
-  [/\b(?:I(?:['’]ve| have)? (?:saved|noted|added)|(?:jeg har|har jeg) (?:gemt|noteret|tilføjet))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)saved (?:it|your|that)\b/im, ['remember', 'log_water', 'log_weight', 'log_food', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
-  [/\b(?:I(?:['’]ve| have)? (?:removed|deleted|forgot|forgotten|dropped)|(?:jeg har|har jeg) (?:slettet|fjernet|glemt))\b/im, ['forget', 'delete_entry']],
-  [/\b(?:I(?:['’]ve| have)? (?:moved|rescheduled)|(?:jeg har|har jeg) flyttet)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)moved (?:it|your|that|the)\b/im, ['move_session', 'move_planned']],
+  [/\b(?:I(?:['’]ve| have)? (?:saved|noted|added)|(?:jeg har|har jeg) (?:gemt|noteret|tilføjet))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)saved (?:it|your|that)\b/im, ['remember', 'change_plan', 'log_water', 'log_weight', 'log_food', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
+  [/\b(?:I(?:['’]ve| have)? (?:removed|deleted|forgot|forgotten|dropped)|(?:jeg har|har jeg) (?:slettet|fjernet|glemt))\b/im, ['forget', 'delete_entry', 'change_plan']],
+  [/\b(?:I(?:['’]ve| have)? (?:moved|rescheduled)|(?:jeg har|har jeg) flyttet)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)moved (?:it|your|that|the)\b/im, ['move_session', 'move_planned', 'change_plan']],
   [/\b(?:I(?:['’]ve| have)? (?:corrected|fixed)|(?:jeg har|har jeg) rettet)\b/im, ['fix_food', 'fix_log']],
   // a sentence that opens with what was done, or a passive "er logget": the 4 Nov speed run showed "Moved Pull to
   // Sunday instead." and "Done: Full body A moves to Tuesday" with nothing moved
-  [/(?:^|[.!?]\s+)(?:moved|flyttede|flyttet)\b/im, ['move_session', 'move_planned']],
+  [/(?:^|[.!?]\s+)(?:moved|flyttede|flyttet)\b/im, ['move_session', 'move_planned', 'change_plan']],
   [opener('logged|logget|loggede', 'logget|logged'), ['log_water', 'log_weight', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
-  [/(?:^|[.!?]\s+)(?:set|updated|changed|raised|lowered|sat|ændret|opdateret|hævet|sænket)\b(?! (?:a|an|up)\b)/im, ['set_target', 'fix_food', 'fix_log', 'move_session']],
-  [opener('saved|noted|gemt|noteret', 'gemt|noteret'), ['remember', 'log_water', 'log_weight', 'log_food', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
-  [/(?:^|[.!?]\s+)(?:removed|deleted|slettet|fjernet)\b/im, ['forget', 'delete_entry']],
+  [/(?:^|[.!?]\s+)(?:set|updated|changed|raised|lowered|sat|ændret|opdateret|hævet|sænket)\b(?! (?:a|an|up)\b)/im, ['set_target', 'change_plan', 'fix_food', 'fix_log', 'move_session']],
+  [opener('saved|noted|gemt|noteret', 'gemt|noteret'), ['remember', 'change_plan', 'log_water', 'log_weight', 'log_food', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
+  [/(?:^|[.!?]\s+)(?:removed|deleted|slettet|fjernet)\b/im, ['forget', 'delete_entry', 'change_plan']],
   [/(?:^|[.!?]\s+)(?:fixed|corrected|rettet)\b/im, ['fix_food', 'fix_log']],
-  [/(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[,:.!–—-]/im, ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
-  [/\b(?:I(?:['’]ve| have)? (?:skipped|cancelled|canceled|cleared)|(?:jeg har|har jeg) (?:sprunget|aflyst|fjernet passe))\b|(?:^|[.!?]\s+)(?:skipped|cancelled|canceled|aflyst)\b/im, ['skip_sessions']],
+  [/(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[,:.!–—-]/im, ['set_target', 'change_plan', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
+  [/\b(?:I(?:['’]ve| have)? (?:skipped|cancelled|canceled|cleared)|(?:jeg har|har jeg) (?:sprunget|aflyst|fjernet passe))\b|(?:^|[.!?]\s+)(?:skipped|cancelled|canceled|aflyst)\b/im, ['skip_sessions', 'change_plan']],
   [/\b(?:I(?:['’]ve| have)? started|(?:jeg har|har jeg) startet)\b/im, ['start_workout']],
-  // the Coach cannot swap anything, so this is never backed
-  [/\b(?:I(?:['’]ve| have)? swapped|(?:jeg har|har jeg) byttet)\b/im, []],
+  [/\b(?:I(?:['’]ve| have)? swapped|(?:jeg har|har jeg) byttet)\b|(?:^|[.!?]\s+)(?:swapped|added|replaced|byttet|tilføjet|udskiftet)\b/im, ['change_plan']],
 ];
 /** claims in `say` that no action in `did` backs: a "moved your workout" next to a memory write still counts (Codex, PR #81) */
 export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
@@ -343,7 +343,7 @@ function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined 
 }
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
-const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it|gør det|go ahead|kør|apply|please|tak|det)\b[\s,.!]*)+$/iu;
+const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it|gør det|go ahead|kør|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) it (?:up|in)|let['’]?s do it|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))\b[\s,.!]*)+$/iu;
 /** the person's whole message is a yes to the last Apply button ("yes", "ok do it", "ja tak") */
 export const accepts = (text: string): boolean => ACCEPT.test(text);
 
@@ -411,7 +411,7 @@ const COULD_NOT: Record<Proposal['name'], [string, string]> = {
   quiet_check_ins: ['turn off check-ins for that topic', 'slå opfølgninger om emnet fra'],
   check_in: ['save that check-in', 'gemme opfølgningen'], close_check_in: ['close that check-in', 'afslutte opfølgningen'],
   set_target: ['change that target', 'ændre målet'], remember: ['save that note', 'gemme noten'], forget: ['remove that note', 'slette noten'],
-  log_water: ['log the water', 'logge vandet'], log_weight: ['log the weight', 'logge vægten'], move_session: ['move that session', 'flytte passet'], skip_sessions: ['skip those sessions', 'springe passene over'],
+  log_water: ['log the water', 'logge vandet'], log_weight: ['log the weight', 'logge vægten'], change_plan: ['change your plan', 'ændre din plan'], move_session: ['move that session', 'flytte passet'], skip_sessions: ['skip those sessions', 'springe passene over'],
   log_food: ['log that food', 'logge maden'], fix_food: ['fix that entry', 'rette posten'], fix_log: ['fix that entry', 'rette posten'],
 };
 /** "kcal target 900 is outside 1200–5000": the one reason the person needs to hear, since they asked for that number */
@@ -540,6 +540,10 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       if (how === 'do' && unbackedClaims(reply.say, []).length) failed.push({ name: 'remember', reason: 'note was not requested' });
       continue;
     }
+    // "Want me to make the swap?" over a button that keeps a note about it (tour, 24 Dec): the question is not about the note
+    if (proposal.name === 'remember' && how === 'offer' && !/(?<!\p{L})(?:remember|note|keep|save|husk\w*|not[eé]r\w*|gem\w*)(?!\p{L})/iu.test(sentencesOf(reply.say).filter((x) => x.includes('?')).join(' '))) {
+      refused.push('a note offered under another question'); continue;
+    }
     // A check-in is created only on the athlete's own invitation. Ordinary chat must stay quiet.
     if (proposal.name === 'check_in' && !agreed && (ctx.untrusted || !asksFor('check_in', ctx.personText) || !invitesQuietTopics(proposal.question, ctx.personText, e.allRecords(), proposal.memoryId))) {
       refused.push('no invitation for a check-in');
@@ -634,7 +638,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     // "set protein to 180", then "hmm 175"
     const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
     const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
-    const planned = how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
+    const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? tellsPlan('change_plan', ctx.personText) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
     const checked = agreed || amountAnswer || local || (trusted && !recipe) ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
