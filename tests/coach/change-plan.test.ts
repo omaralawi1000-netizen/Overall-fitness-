@@ -126,7 +126,7 @@ describe('an exercise', () => {
 describe('other gear', () => {
   it('a trip with only dumbbells: every workout on those days, in one call, and the routines stay', async () => {
     const p = await person(), r = await make(p, st('gear', { to: 'dumbbells', when: '2026-12-22 to 2027-01-04' }));
-    expect(r.label).toBe('Push: Barbell Bench Press → Dumbbell Bench Press, Cable Fly → Dumbbell Fly, Triceps Pushdown → Triceps Kickback (only today and Tuesday 29 December); Pull: Barbell Row → One-arm Dumbbell Row, Lat Pulldown → Chest-supported Dumbbell Row (only Thursday and Thursday 31 December); Legs: Back Squat → Goblet Squat, Leg Extension → Walking Lunge (only Saturday and Saturday 2 January)');
+    expect(r.label).toBe('Push: Barbell Bench Press → Dumbbell Bench Press, Cable Fly → Dumbbell Fly, Triceps Pushdown → Triceps Kickback (only today and Tuesday 29 December); Pull: Barbell Row → One-arm Dumbbell Row, Lat Pulldown → Chest-supported Dumbbell Row (only Thursday 24 December and Thursday 31 December); Legs: Back Squat → Goblet Squat, Leg Extension → Walking Lunge (only Saturday 26 December and Saturday 2 January)');
     expect(p.names('pull')).toEqual(['barbell-row', 'lat-pulldown', 'db-curl', 'hammer-curl']);
     const on = (day: string) => dayPlan(p.all(), day, TODAY).items.find((i) => i.routine)!.routine!.items.map((i) => i.exerciseId);
     expect(on(THU)).toEqual(['one-arm-db-row', 'chest-supported-row', 'db-curl', 'hammer-curl']);

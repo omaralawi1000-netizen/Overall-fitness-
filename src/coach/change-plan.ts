@@ -393,13 +393,15 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
         const e = editRoutine(now, { today, id: r.id, edits, ...(day ? { only: day } : {}) });
         if (!e.ok) return engineSays(e);
         now = after(now, e, today); ops.push(...e.ops);
-        const key = `${r.name}: ${words}`; says.set(key, [...(says.get(key) ?? []), day ? dayWord(day, today, lang) : '']);
+        const key = `${r.name}: ${words}`; says.set(key, [...(says.get(key) ?? []), day ?? '']);
       }
     }
     if (!seen) return { why: 'no workout is planned then: put one on that day first' };
     if (!ops.length) return { why: 'all of it can be done with that already' };
+    // "Wednesday and Wednesday 30 December" reads odd: with several days each has its date
+    const on = (days: string[]) => days.map((d) => dayWord(d, days.length > 1 && d !== today ? addDays(d, -30) : today, lang));
     const and = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${da ? 'og' : 'and'} ${xs.at(-1)}`);
-    return { ops, label: [...says].map(([what, on]) => (!on.length ? what : `${what} (${always ? (da ? 'hver gang' : 'every time') : `${da ? 'kun' : 'only'} ${and(on)}`})`)).join('; ') };
+    return { ops, label: [...says].map(([what, days]) => (!days.length ? what : `${what} (${always ? (da ? 'hver gang' : 'every time') : `${da ? 'kun' : 'only'} ${and(on(days))}`})`)).join('; ') };
   }
   function fitted(now: AnyRecord[], r: Routine, gear: Gear): { edits: RoutineEdit[]; words: string } {
     let items = r.items; const edits: RoutineEdit[] = [], words: string[] = [];
