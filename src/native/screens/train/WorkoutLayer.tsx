@@ -26,7 +26,7 @@ import {
   type ExerciseInfo, type Summary as Sum,
 } from '../../../engine/training';
 import { fmtNum, kgToDisplay } from '../../../engine/units';
-import { elapsedMs, restLeftMs, setsOf, shownMs } from '../../../engine/workout';
+import { elapsedMs, restLeftMs, screenOnUntil, setsOf, shownMs } from '../../../engine/workout';
 import { nearestSnap, rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
@@ -37,6 +37,7 @@ import { provide, setFoot, setMini, toast, useNav } from '../../nav';
 import { act, atTap, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { ExerciseCard, type RowView } from './ExerciseCard';
 import { haptic } from '../../ui/haptics';
+import { useScreenOn } from '../../ui/keepAwake';
 import { HoldButton } from './HoldButton';
 import { Focus } from './Focus';
 import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
@@ -110,6 +111,8 @@ export function WorkoutLayer() {
   const visible = !!session || !!finished;
   // while a workout is open its small bar rests on the tab bar on every tab: pages keep clear of it (nav.setMini)
   useEffect(() => { setMini(session ? MINI : 0); return () => setMini(0); }, [!!session]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useScreenOn(session ? screenOnUntil(d.records, session) : null);
 
   // ── the sheet's position ───────────────────────────
   // Small, the sheet rests on the floating tab bar (its whole height from the screen's bottom edge).

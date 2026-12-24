@@ -75,6 +75,14 @@ export function lastSign(records: AnyRecord[], s: Session): number {
 export function forgotten(records: AnyRecord[], s: Session, now: number): boolean {
   return (s.state === 'active' || s.state === 'paused') && now - lastSign(records, s) >= FORGOTTEN_AFTER_MS;
 }
+/**
+ * Until when the phone's screen stays on by itself: while the workout runs and he is there, so it never goes dark in a
+ * set or a rest. Ten minutes without a sign of him, or after his rest, the phone's own time-out counts again. Null: a
+ * pause, or no workout.
+ */
+export function screenOnUntil(records: AnyRecord[], s: Session): number | null {
+  return s.state === 'active' ? Math.max(lastSign(records, s), s.rest?.endsAt ?? 0) + 600_000 : null;
+}
 /** The clock a workout shows: one left open stands where he left it, not at "14:20:09" the next afternoon. */
 export function shownMs(records: AnyRecord[], s: Session, now: number): number {
   if (!forgotten(records, s, now)) return elapsedMs(s, now);

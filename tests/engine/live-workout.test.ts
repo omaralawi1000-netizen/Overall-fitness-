@@ -4,7 +4,7 @@ import { finishWorkout } from '../../src/engine/logWorkout';
 import type { LogCtx, Logged } from '../../src/engine/log';
 import type { Session, Slot, WorkSet } from '../../src/engine/model';
 import { exerciseInfo, performances, suggest } from '../../src/engine/training';
-import { elapsedMs, forgotten, setsOf, shownMs, startSession, trainedSec } from '../../src/engine/workout';
+import { elapsedMs, forgotten, screenOnUntil, setsOf, shownMs, startSession, trainedSec } from '../../src/engine/workout';
 import { fresh, TZ } from './helpers';
 
 async function workout() {
@@ -68,6 +68,18 @@ describe('the running workout, one function per tap', () => {
     at(500); expect(shown()).toBe(115); await w.run((c) => live.pauseWorkout(c, 'w')); expect([shown(), w.s().state]).toEqual([115, 'paused']);
     at(700); expect(shown()).toBe(115); await w.run((c) => live.doneSet(c, 'u1')); expect(shown()).toBe(115);
     at(705); await w.run((c) => finishWorkout(c, 'w')); expect(trainedSec(w.s())).toBe(120 * 60);
+  });
+
+  it('the screen stays on between sets, not on a pause and not once he has left it', async () => {
+    const MIN = 60_000, w = await workout(), start = w.s().startedAt!, at = (min: number) => { w.c.tick(start + min * MIN - w.c.now()); };
+    const until = () => { const x = screenOnUntil(w.e.allRecords(), w.s()); return x === null ? null : (x - start) / MIN; };
+    expect(until()).toBe(10);
+    at(5); await w.run((c) => live.doneSet(c, 'a1'));
+    expect(until()).toBe(5 + w.s().rest!.totalSec / 60 + 10);
+    await w.run((c) => live.skipRest(c, 'w')); expect(until()).toBe(15);
+    at(7); await w.run((c) => live.pauseWorkout(c, 'w')); expect(until()).toBeNull();
+    at(9); await w.run((c) => live.resumeWorkout(c, 'w')); expect(until()).toBeGreaterThanOrEqual(19);
+    await w.run((c) => finishWorkout(c, 'w')); expect(until()).toBeNull();
   });
 
   it('Undo of the set he came back with leaves the workout as it was, and its length holds only training', async () => {
