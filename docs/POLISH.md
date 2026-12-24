@@ -19,8 +19,9 @@ His answer, 24 Dec 04:54: "We do that in the session. In the all-in-one polish s
 |---|---|---|---|
 | 1 | **The workout** | Four pictures side by side; rough moving versions are being made | Which one (section 7) |
 | 2 | **Home's big number** | Pictures of the newest rule in all 13 places, being finished | Is this it (section 3) |
-| 3 | **The Coach** | Three moving concepts, promised to him 24 Dec 04:54 | Which one (section 11) |
+| 3 | **The Coach, a voice you talk to** | Three moving concepts, promised to him 24 Dec 04:54 | Which one (section 11) |
 | 4 | **The first time you open the app** | Drawn together with the Coach concepts | Which one (section 10) |
+| 5 | **The app icon and the start picture** | Nothing. Last, so they fit the looks of the workout and the Coach | Which one (section 10) |
 
 Already in front of him, he can answer any time: the lock screen card (section 8). The rest timer follows the workout's look and needs no pick of its own.
 
@@ -142,7 +143,7 @@ His words, 24 Dec 04:54: "I mean, they look fine, but they can also be polished 
 **Start from:** `aven2/train-food-pick-2026-12-24/HANDOVER.md`.
 
 ### To draw
-- [ ] **The five rooms, better.** The gym changes with the day (24 Dec 01:20), "a lot more polished" (01:22). His questions there, not answered: "Should the mat have two different persons? And should the pull and the rest and the push have a figure doing a squat or a bench?"
+- [ ] **The five rooms, better.** The gym changes with the day (24 Dec 01:20), "a lot more polished" (01:22). **No people in them:** he asked about it there (01:22), Claude advised against it, and the rooms he settled at 02:57 are empty.
 - [ ] The light of each room for legs, pull, wrestling and rest.
 - [ ] A day that has passed, another week, and the Adjust pop-up.
 - [ ] What you see when you pull up: "make sure you can still pull up for more information" (23 Dec 04:27).
@@ -279,7 +280,7 @@ Suggestions sent to him 24 Dec 04:41 (*Claude's*): one dark rack beside the wall
 
 **Needs a look first:**
 - [ ] **The first time you open the app.** "I think that should also look very good and very alive" (24 Dec 04:54). Drawn together with the Coach concepts, not in the session. The Coach asks: goal, sports and program are "something the coach should ask you when you start using the app, or the first thing when you open the app" (22 Dec 23:10). A real talk: "it asks me all the questions it needs, like absolutely everything" (24 Dec 00:00), the basics too (height, weight, male or female, 00:01), later also by live voice. His friends will see this first.
-- [ ] **The app icon and the picture while it starts.** Easy to forget: nobody has drawn them and he has not been asked.
+- [ ] **The app icon and the picture while it starts.** Needs a look, last: after the workout and the Coach, so they fit those. Easy to forget: nobody has drawn them and he has not been asked.
 
 **The small pages, simple, made in the session** in the look of the screen they open from:
 - [ ] Typing in food.
@@ -302,10 +303,12 @@ From "Buttons to place" in the newest `INVENTORY.md` (branch `claude/project-thr
 ## 11. The Coach
 
 **Its look needs his pick before the session.** 22 Dec 00:57: "I want to wait for the coach because I want to have something special for the coach... It's everywhere". Newest, 24 Dec 04:54: "The coach look can still wait, I think, or maybe you can design some concepts, some moving concepts that would look very amazing of the coach."
-- [ ] Three moving concepts for him to pick from. The first open comes with them.
-- [ ] Room for the Coach on every screen until then.
+
+**It is a voice first.** 24 Dec 04:56: "I'm gonna design it like a voice interface where I'm gonna like talk to a real life coach." And 04:57: "it has to be incredibly beautiful and seamless and absolutely interactive and like helps me through and everything like that."
+- [ ] Three moving concepts for him to pick from, made in the thread "Design moving Coach concepts". The first open comes with them.
+- [ ] The polish session does not design the Coach. It leaves room for the voice on every screen, and puts in the look he picked.
 - [~] Its words through the day, where they fit (23 Dec 05:08, 14:36): lines for every screen are proposed, no yes. "the messages need to mean something, not just something": a motivational quote, a useful fact, something about his health. "you need to at least give it a 9. Keep going." (05:27)
-- [ ] Live voice in the talk (24 Dec 00:04).
+- [ ] Which live voice it uses is not decided (Gemini Live or GPT's, he asked 24 Dec 04:56). That is about what it can do, not its look.
 - For the concepts: his references of 6 December are in `taste-log.md` and `inspiration/`; two approved ideas in `keepers.md` (the Coach as light that fills the screen, the Ask bar that becomes the conversation).
 
 ## 12. Done when
