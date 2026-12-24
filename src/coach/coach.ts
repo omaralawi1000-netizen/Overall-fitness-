@@ -177,6 +177,8 @@ export interface CoachTurn {
   /** when the person wrote it, "Thursday 2026-12-17, 16:05": the talk goes on for days, and without it yesterday's "tonight"
    *  and yesterday's lunch counted as today's (24 Dec, twelve lived weeks) */
   written?: string;
+  /** said by the live voice in its own words, without the Coach's brain (live-talk.ts) */
+  aloud?: true;
 }
 export const LOOKED_HEAD = "(What you looked up in their records for this message; it counts as FACTS:)";
 export interface CoachRequest { language?: 'en' | 'da'; system: string; turns: { role: 'user' | 'model'; text: string; photo?: Photo }[]; schema: typeof REPLY_SCHEMA }
@@ -364,7 +366,7 @@ function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined 
 }
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
-const ACCEPT = /^\s*(?:(?:ja|jo|jep|jada|yes|yeah?|yeh|yep|yup|yh|ok|okay|alright|sure|absolutely|definitely|of course|why not|klart|selvfølgelig|gerne|fint|fine|correct|right|rigtigt|it is|that['’]s right|det er (?:det|rigtigt)|do (?:it|that)|gør det|go ahead|go for it|that works|kør(?: (?:på|bare))?|bare|log (?:it|det)|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) (?:it|that|them|those|both)(?: (?:up|in))?|do (?:them|both)|both|(?:do )?all of (?:it|them|that)|that sounds (?:good|great|fine)|let['’]?s (?:do (?:it|that)|go)|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))(?!\p{L})[\s,.!]*)+$/iu;
+const ACCEPT = /^\s*(?:(?:oh|um+|uh|øhm?)[\s,.]+)*(?:(?:ja|jo|jep|jada|yes|yeah?|yeh|yep|yup|yh|ok|okay|alright|sure|absolutely|definitely|of course|why not|klart|selvfølgelig|gerne|fint|fine|correct|right|rigtigt|it is|that['’]s right|det er (?:det|rigtigt)|do (?:it|that)|gør det|go ahead|go for it|that works|kør(?: (?:på|bare))?|bare|log (?:it|det)|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) (?:it|that|them|those|both)(?: (?:up|in))?|do (?:them|both)|both|(?:do )?all of (?:it|them|that)|that sounds (?:good|great|fine)|let['’]?s (?:do (?:it|that)|go)|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))(?!\p{L})[\s,.!]*)+$/iu;
 /** the person's whole message is a yes to the last Apply button ("yes", "ok do it", "ja tak") */
 export const accepts = (text: string): boolean => ACCEPT.test(text);
 
@@ -512,14 +514,13 @@ function guessedToday(actions: ModelReply['actions'], today: string): { kcal: nu
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
 /** the same change: one target is not another */
-const sameKind = (a: Proposal, b: Proposal) => a.name === b.name && (a.name !== 'set_target' || a.key === (b as typeof a).key);
-/** "180 or 160?" is a choice: a yes takes neither along with the button */
-/** a choice of two: one yes can't mean both */
-export const EITHER = /(?<!\p{L})(?:or|eller)(?!\p{L})/iu;
+export const sameKind = (a: Proposal, b: Proposal) => a.name === b.name && (a.name !== 'set_target' || a.key === (b as typeof a).key);
 
 export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; photo?: true; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; /** the changes the Coach's last turn made, by action id: what "no, 250 ml" is about */ lastActions?: string[]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean;
   /** the Coach's own words just before this message */
   before?: string;
+  /** aloud, a yes may be to something else than what waits: only what the model took it for */
+  aloud?: boolean;
   /** the answer's figures came from the web this turn: a food log becomes an Apply button he confirms (searchNote, Codex PR #176) */
   fromWeb?: boolean;
   /** a food log that belongs to a meal whose amount was asked and not answered by this message (aboutOpen) */
@@ -542,7 +543,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // a reply made on the phone (local-log.ts, set-log.ts) was read from the person's own words, amount and day included
   const local = !!ctx.local && !ctx.untrusted;
   // a yes to several things does all of them, also the one the model forgot to name again
-  if (accepted.length > 1) reply = { ...reply, actions: [...reply.actions, ...accepted.filter((o) => !reply.actions.some((a) => a.how === 'do' && sameKind(a as Proposal, o.proposal))).map((o) => ({ how: 'do' as const, ...o.proposal }))] };
+  if (accepted.length > 1 && !ctx.aloud) reply = { ...reply, actions: [...reply.actions, ...accepted.filter((o) => !reply.actions.some((a) => a.how === 'do' && sameKind(a as Proposal, o.proposal))).map((o) => ({ how: 'do' as const, ...o.proposal }))] };
   const mealsNamed = reply.actions.some((a) => a.name === 'log_food' && !!a.meal);
   for (const [index, a] of sameLift(withNaps(reply.actions, ctx.personText), e.allRecords(), ctx.now, ctx.sheet.now.day).entries()) {
     const { how, ...p } = a;

@@ -22,8 +22,8 @@ import { FEEDBACK_KEY, rate, type Rating } from './feedback';
 import { askedAbout } from './command-scope';
 import { turnLanguage } from './language';
 import { asGuest, onRecord, privateTurn } from './privacy';
-import { route, saysWhatHeDid, type Tier } from './route';
-import { localCoachReply, more, newTalk, refreshMemoryContext, send, type Answer, type Ask, type Talk } from './send';
+import { route, type Tier } from './route';
+import { localCoachReply, more, newTalk, refreshMemoryContext, REFUSES, send, stillWaits, type Answer, type Ask, type Talk } from './send';
 import type { FoodLookup } from './food-lookup';
 import type { Passage, Searcher } from './search';
 
@@ -132,6 +132,8 @@ export interface Live {
 export type Answered = { ok: true; msg: Msg; redraw: string[] } | { ok: false; error: string; cause?: string };
 /** the Coach's place in the talk while it thinks in the background: whoever answers meanwhile knows it is coming */
 const THINKING = '(You are working this one out in the background and it comes by itself: do not answer it here.)';
+/** a question in form, and a request: "can you make it three days?" */
+const ASKS_FOR = /^(?:(?:and|also|oh|og|okay|hey|so|men)[\s,]+)*(?:can|could|would|will|kan|kunne|vil) (?:you|we|du|vi)(?!\p{L})/iu;
 export type Applied = { ok: true } | { ok: false; reason: string };
 
 export function coachChat(o: ChatOptions) {
@@ -336,6 +338,7 @@ export function coachChat(o: ChatOptions) {
         ask: o.ask, now: now(), tz: o.tz(), lang, onTier,
         requestId, signal: controller.signal,
         ...(opts.voice ? { voice: true } : {}),
+        ...(opts.onlyIfDone === 'told' ? { told: true } : {}),
         ...(o.hasKey && !o.hasKey() ? { noKey: true } : {}),
         ...(opts.forceTier ? { forceTier: opts.forceTier } : {}),
         ...(opts.onSay ? { onSay: opts.onSay } : {}),
@@ -390,7 +393,7 @@ export function coachChat(o: ChatOptions) {
       keep();
       return { ok: true, msg: m, redraw: [] };
     }
-    if (opts.onlyIfDone) { if (opts.onlyIfDone === 'told') on.convo = on.convo.slice(-1); const since = open.pending.filter((x) => !offered.some((y) => y.id === x.id)); rejoin(open, on, [], !a.transient); open.pending = [...on.pending, ...since]; if (on.lastMove) open.lastMove = on.lastMove; }
+    if (opts.onlyIfDone) { if (opts.onlyIfDone === 'told') on.convo = on.convo.slice(-1); const since = open.pending.filter((x) => !offered.some((y) => y.id === x.id)); rejoin(open, on, [], !a.transient); open.pending = [...on.pending, ...since]; }
     const redraw = new Set<string>();
     if (last) redraw.add(last.id); // its More button goes
     last = a.transient ? null : { id: m.id, answer: a };
@@ -430,12 +433,15 @@ export function coachChat(o: ChatOptions) {
     thinksLong(text: string): boolean {
       if (talk.guest || accepts(text) || privateTurn(text) || localCoachReply(o.engine(), talk, text, now(), turnLanguage(text, o.lang(), talk.convo), { today: todayKey(), tz: o.tz() })) return false;
       const by = (history: Tier[]) => route(text, { history, untrusted: talk.untrusted }) === 'big';
-      // while a plan is being thought out, a question is one of its own; "make it three days a week" is about the plan, whatever was logged in between
-      return aside > 0 ? by([]) || (!text.includes('?') && by(['big'])) : by(talk.history);
+      // while a plan is being thought out, a question is one of its own; "make it three days a week", also as "can you …?", is about the plan, whatever was logged in between
+      return aside > 0 ? by([]) || ((!text.includes('?') || ASKS_FOR.test(text)) && by(['big'])) : by(talk.history);
     },
 
     /** What the two of them said last, oldest first, and what still waits for a yes: a live voice starts where the talk was. */
     lastSaid: () => ({ turns: talk.guest ? [] : talk.convo.filter((t) => t.text !== THINKING).map(({ role, text }) => ({ role, text })), at: msgs.at(-1)?.at, waiting: talk.guest ? [] : talk.pending.map((x) => x.label), thinking: aside > 0 }),
+
+    /** how many of the things that wait these words of the voice surely ask for */
+    asksFor: (text: string) => askedAbout(talk.pending, text, [...talk.convo].reverse().find((t) => t.role === 'coach')?.text).length,
 
     /** What was said aloud without the Coach's brain ("morning" and "what's next?"): in the talk and its history like the rest. `had`: what waited for a yes when it was said; what was offered since is untouched. */
     spoken(lines: readonly { who: 'me' | 'coach'; text: string }[], had: readonly string[] = talk.pending.map((x) => x.label)): void {
@@ -445,18 +451,12 @@ export function coachChat(o: ChatOptions) {
       if (!said.length || talk.guest) return;
       const clock = wallClock(now(), o.tz()), written = `${dated(todayKey())}, ${[clock.h, clock.min].map((x) => String(x).padStart(2, '0')).join(':')}`;
       for (const l of said) {
-        talk.convo = [...talk.convo, l.who === 'me' ? { role: 'person', text: l.text.trim(), written } : { role: 'coach', text: l.text.trim() }];
+        talk.convo = [...talk.convo, l.who === 'me' ? { role: 'person', text: l.text.trim(), written } : { role: 'coach', text: l.text.trim(), aloud: true }];
         msgs.push({ id: newId(l.who === 'me' ? 'm' : 'c'), role: l.who === 'me' ? 'me' : 'co', text: l.text.trim(), at: now() });
       }
-      // a yes from here on is to what the voice asked last, not to a button from before it; and anything he said that wasn't a yes left the button behind
-      const since = talk.pending.filter((x) => !had.includes(x.label));
-      talk.pending = talk.pending.filter((x) => had.includes(x.label));
-      for (const [i, l] of said.entries()) {
-        const rest = said.slice(i + 1), next = rest.findIndex((x) => x.who === 'me');
-        if (l.who === 'me') { if (!accepts(l.text) && !saysWhatHeDid(l.text)) talk.pending = []; }
-        else if (!rest.slice(0, next < 0 ? undefined : next).some((x) => x.text.includes('?'))) talk.pending = askedAbout(talk.pending, l.text);
-      }
-      talk.pending = [...talk.pending, ...since];
+      // what waited stays until it is turned down: which question a yes is to, is judged when it comes (local-log.ts, localYesNo)
+      const refused = said.some((l) => l.who === 'me' && !accepts(l.text) && REFUSES.test(l.text));
+      talk.pending = stillWaits(talk.pending.filter((x) => !refused || !had.includes(x.label)), talk.convo);
       delete talk.askedAmount; delete talk.openPortion;
       last = null;
       keep();

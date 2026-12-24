@@ -169,29 +169,48 @@ export function names(o: { label: string; proposal: Proposal }, text: string): b
   return words.some((w) => said.includes(w));
 }
 
-const questionsOf = (said: string): string[] => sentencesOf(said).filter((x) => x.includes('?'));
-/** "Want that?", "Set all three?", "Want me to put it in?": whatever was offered last */
-const THAT_ONE = /^(?:(?:so|and|ok(?:ay)?|then|så|og)[, ]+)?(?:(?:do you )?want(?: me to)?|shall (?:i|we)|should (?:i|we)|would you like(?: me to)?|how about|skal (?:jeg|vi)|vil du have,?(?: at)?(?: jeg)?)?\s*(?:go ahead and )?(?:(?:set|save|add|log|do|use|change|start|make|put|write|take|raise|go with|sæt|gem|tilføj|gør|skift|brug|lav)\s+)?(?:all (?:three|four|of (?:them|it))|(?:both|all)(?: of them)?|that|it|those|them|these|this|det|den|dem|begge|dem alle)(?: (?:up|in|down|for you|now|op|ind|ned|for dig|nu))?\s*\?$/iu;
-export const offersThat = (said: string): boolean => questionsOf(said).some((x) => THAT_ONE.test(x.trim()));
-
-/** Does a question speak of this change: by its name, or by its number ("want to go up to one eighty?") */
-const isAbout = (o: { label: string; proposal: Proposal }, question: string): boolean => {
-  if (names(o, question)) return true;
-  const said = numbersIn(mergeNumberWords(question.split(/\s+/u)).map((w) => NUMBER_WORDS[w.toLowerCase()] ?? w).join(' '));
-  return o.proposal.name === 'set_target' && said.some((n) => n === (o.proposal as { value: number }).value || n * 1000 === (o.proposal as { value: number }).value);
+/** The words an offer is asked with: "want me to set that?", "does that work for you?", "skal jeg sætte det?" */
+const ASKING = /(?<![\p{L}\d])(?:do you want|you want|would you like|want|shall|should|sounds? (?:good|okay|fine|right)|(?:does|how does|would) (?:that|it|this) (?:work|sound)|is that (?:okay|ok|fine|good)(?: with you)?|(?:are you )?(?:happy|okay|ok) with|ready to go with|give (?:that|it|this) a (?:go|try)|go ahead(?: and)?|go (?:up|down|with|for)|start(?: small)? with|for you|okay|ok|deal|all (?:three|four|of)|all|both|me|i|we|to|so|and|then|just|first|now|it|that|this|those|these|them|the|a|of|at|in|up|down|on|as|with|your|my|day|daily|new|do|set|save|add|log|try|use|change|make|put|write|take|raise|lower|bump|move|update|let['’]?s|let us|numbers?|changes?|vil du have|har du lyst til|er det (?:okay|ok|fint|i orden)|lyder det (?:godt|fint|okay)|lyder godt|skal|jeg|vi|at|så|og|bare|nu|det|den|dem|de|dit|din|dine|på|til|op|ned|ind|om dagen|begge|alle(?: tre)?|sætte?|gemme?|tilføje?|logge|gøre?|ændre?|hæve?|sænke?|lægge?|flytte?|for dig)(?![\p{L}\d])/giu;
+const UNITS = /^(?:kcal|calories?|kalorier|g|grams?|gram|ml|l|lit(?:er|re)s?|kg)$/iu;
+/** the words of a sentence, with "one eighty" and "2,200" as numbers */
+const wordsIn = (text: string, without = /$^/gu): string[] => mergeNumberWords(text.toLowerCase().replace(/(?<=\p{L})-(?=\p{L})/gu, ' ').split(/\s+/u)).join(' ').replace(/(\d)[.,](?=\d{3}(?!\d))/gu, '$1').replace(/(\d)(?=\p{L})/gu, '$1 ').replace(without, ' ')
+  .split(/[^\p{L}\d.]+/u).map((w) => w.replace(/^\.+|\.+$/gu, '')).filter(Boolean).map((w) => String(NUMBER_WORDS[w] ?? w)).join(' ')
+  // "twenty one fifty", "twenty two hundred"
+  .replace(/(?<![\d.])([1-9]\d) (?:(\d\d)|1(00)|hundred)(?![\d.])/gu, (_, a: string, b?: string, c?: string) => a + (b ?? c ?? '00')).replace(/(\d+(?:\.\d+)?) (thousand|tusind)/gu, (_, n: string) => String(Number(n) * 1000)).split(' ').filter(Boolean);
+/** Is this word of a question about that change: its name, or its own number? */
+const isOf = (o: { label: string; proposal: Proposal }, word: string): boolean => {
+  const p = o.proposal;
+  if (p.name === 'set_target') return targetWords[p.key].test(word) || Number(word) === p.value || (p.key === 'waterMl' && (Number(word) * 1000 === p.value || /^(?:drink|drikke?)$/u.test(word)));
+  return !/^(?:logged|kcal|protein)$/u.test(word) && wordsIn(o.label).includes(word);
 };
 
-/** What a yes aloud answers: of all that waits, what the last question was about ("Should I set nineteen sixty as your target?" leaves the skyr alone). Nothing, when it asked something else. */
-export function askedAbout<T extends { label: string; proposal: Proposal }>(waiting: readonly T[], said: string): T[] {
-  const asked = questionsOf(said), question = asked.join(' ');
-  if (!asked.length) return [...waiting];
-  const about = waiting.filter((x) => isAbout(x, question)), targets = waiting.filter((x) => x.proposal.name === 'set_target');
-  return about.length ? about : /(?<!\p{L})(?:targets?|mål(?:et|ene)?)(?!\p{L})/iu.test(question) && targets.length ? targets : offersThat(said) ? [...waiting] : [];
+/**
+ * What a yes aloud surely answers: of all that waits, what the Coach's last question asked for. Sure means that every word of
+ * the question is one to ask with, or one of the change itself; "ready for three sets of bench?" holds other words, so then it
+ * is nothing, and the Coach's model reads the yes. A question that names nothing ("sound good?") is about the words right
+ * before it: in the same breath, else in `before`.
+ */
+export function askedAbout<T extends { label: string; proposal: Proposal }>(waiting: readonly T[], said: string, before = ''): T[] {
+  const questions = sentencesOf(said).filter((x) => x.includes('?'));
+  if (questions.length !== 1) return [];
+  const left = wordsIn(questions[0], ASKING).filter((w) => !UNITS.test(w) || waiting.some((x) => isOf(x, w)));
+  // "your target" is any of them
+  const its = left.filter((w) => !/^(?:targets?|mål(?:et|ene)?)$/u.test(w));
+  if (its.length) return its.every((w) => waiting.some((x) => isOf(x, w))) ? waiting.filter((x) => its.some((w) => isOf(x, w))) : [];
+  if (left.length) return waiting.filter((x) => x.proposal.name === 'set_target');
+  const about = sentencesOf(said).filter((x) => !x.includes('?')).join(' ').trim() || before;
+  // a target spoken of with some other number is another matter: "55 grams of protein in"
+  const words = wordsIn(about), figures = words.filter((w) => /^\d/u.test(w)), targets = waiting.filter((x) => x.proposal.name === 'set_target');
+  const other = figures.length > 0 && !figures.some((w) => targets.some((x) => isOf(x, w)));
+  return isChoice(waiting, about) ? [] : waiting.filter((x) => (x.proposal.name === 'set_target' ? !other && words.some((w) => isOf(x, w)) : words.some((w) => !/^\d/u.test(w) && isOf(x, w))));
 }
 
-/** "Either 180 protein or 2,200 calories, one of them is enough": one yes can't mean both */
+/** "Either 180 protein or 2,200 calories, one of them is enough": one yes can't mean both. "Half a kilo or so a week" is no choice. */
 export function isChoice(waiting: readonly { label: string; proposal: Proposal }[], said: string): boolean {
-  return sentencesOf(said).some((x) => /(?<!\p{L})(?:or|eller)(?!\p{L})/iu.test(x) && (x.includes('?') || waiting.filter((w) => names(w, x)).length > 1));
+  return sentencesOf(said).some((x) => {
+    const [first, ...rest] = x.split(/(?<!\p{L})(?:or|eller)(?!\p{L})/iu);
+    return rest.length > 0 && (x.includes('?') || waiting.some((a) => names(a, first) && waiting.some((b) => !names(b, first) && names(b, rest.join(' ')))));
+  });
 }
 
 /** "want the target at 180?" "yeah": the Coach asked for exactly this change, of this target to this number */
@@ -206,7 +225,9 @@ export function askedFor(p: Proposal, before = ''): boolean {
 
 function targetScope(p: Extract<Proposal, { name: 'set_target' }>, text: string): ScopeDecision {
   if (!targetCommand.test(text.trim())) return 'preview';
-  const clauses = text.split(/\s+(?:and|og)\s+|[;.!?](?!\d)/iu);
+  // as it is said aloud: "to one eighty", "to three litres"
+  const digits = mergeNumberWords(text.split(/\s+/u)).join(' ').replace(/(\p{L}+)(?=\s+lit(?:er|re)s?(?!\p{L}))/giu, (w) => String(NUMBER_WORDS[w.toLowerCase()] ?? w));
+  const clauses = digits.split(/\s+(?:and|og)\s+|[;.!?](?!\d)/iu);
   const own = clauses.filter((s) => targetWords[p.key].test(s));
   if (!own.length) return 'mismatch';
   const scoped = own.some((s) => {

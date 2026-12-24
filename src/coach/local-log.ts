@@ -22,10 +22,9 @@ import { isNamed } from '../food/search';
 import { bareCount, foodAnywhere, isKindOf, readSurely, sameSize } from '../food/sure';
 import type { Food } from '../food/types';
 import { activityInput, mealAt, type Meal, type Proposal } from './actions';
-import { askedAbout, isChoice, offersThat } from './command-scope';
-import { accepts, EITHER, type ModelReply, type Offer, OFFERS } from './coach';
+import { askedAbout, isChoice } from './command-scope';
+import { accepts, type ModelReply, type Offer, OFFERS } from './coach';
 import { logDate } from './log-date';
-import { sentencesOf } from './language';
 import { bodyReading } from './untrusted';
 import type { SetContext } from './set-log';
 
@@ -33,7 +32,7 @@ type Act = ModelReply['actions'][number];
 type Lang = 'en' | 'da';
 /** A food question the phone asked itself: what the answer completes. */
 export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; meal?: Meal; day: string; said: string; about?: true }
-interface TalkSoFar extends SetContext { pending: Offer[]; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastActions?: string[] }
+interface TalkSoFar extends SetContext { pending: Offer[]; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string; aloud?: true }[]; openPick?: OpenPick; lastActions?: string[] }
 export interface LocalContext { e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean; /** said to the live voice */ voice?: boolean }
 
 const W0 = '(?<![\\p{L}\\p{N}])', W1 = '(?![\\p{L}\\p{N}])';
@@ -381,21 +380,19 @@ function settle(c: LocalContext, records: AnyRecord[], acts: Act[], said: string
 
 const NO = /^\s*(?:no|nope|nej|niks)(?![\p{L}])[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
 const OURS: Proposal['name'][] = ['log_water', 'log_weight', 'log_activity', 'undo_last', 'move_session', 'move_planned', 'start_workout'];
-const SURE = whole('yes|yeah|yep|yup|do|set|both|all|go|ja|jo|jep|gør|sæt|gem|kør');
-/** "did you really only have 100 g protein?" is about them; "three litres a day?" is about what waits */
-const ASKS_THEM = /^\W*(?:(?:so|and|but|og|men|så)[, ]+)?(?:did|do|does|are|is|was|were|have|has|had|how|what|which|when|where|why|who|can|er|var|har|havde|hvad|hvor|hvordan|hvornår|hvilke[nt]?|hvorfor|kan|fik|spiste)(?!\p{L})/iu;
 /** "yes" or "no" to the button under the last answer: that change, at once. When the answer asked more than that one thing, or
- * something else, the model reads it. "yeah" to a beginner's plan took the model 14.9 seconds (24 Dec). */
+ * something else, the model reads it. "yeah" to a beginner's plan took the model 14.9 seconds (24 Dec). Aloud the voice asks in
+ * its own words, so there it is only what those surely asked for (`askedAbout`). */
 export function localYesNo(c: LocalContext, text: string): ModelReply | undefined {
-  const last = c.talk.convo.at(-1), [said, own] = (last?.text ?? '').split('(Apply button shown: '), about = askedAbout(c.talk.pending, said);
-  // aloud, a question the voice asked by itself may be about something else than what waits
-  const pending = about.length || (c.voice && own === undefined) ? about : c.talk.pending, offer = pending[0], questions = last?.role === 'coach' ? (last.text.match(/\?/gu) ?? []).length : 2;
-  // aloud, the voice asks for what an answer without a question left waiting (live-talk.ts, forVoice)
-  const asked = questions === 1 ? (OFFERS.test(said) || offersThat(said) || (!!c.voice && about.length > 0 && !ASKS_THEM.test(sentencesOf(said).find((x) => x.includes('?'))!))) && !EITHER.test(last!.text) : !!c.voice && !questions && !isChoice(c.talk.pending, said);
-  if (!offer || !(asked || (pending.length === 1 && (c.noKey || OURS.includes(offer.proposal.name))))) return;
+  const coach = c.talk.convo.filter((t) => t.role === 'coach'), last = c.talk.convo.at(-1), all = c.talk.pending;
+  if (!last || last.role !== 'coach') return;
+  const [said, button] = last.text.split('(Apply button shown: '), questions = (said.match(/\?/gu) ?? []).length, aloud = !!c.voice || !!last.aloud;
+  // what the Coach offered in its own answer, without a question, is that answer's whole point
+  const own = button !== undefined && !questions, pending = !aloud || own ? all : askedAbout(all, said, button === undefined ? coach.at(-2)?.text : last.text), offer = pending[0];
+  const asked = aloud ? !own || !isChoice(all, said) : questions === 1 && OFFERS.test(said) && !isChoice(all, said);
+  if (!offer || !(asked || (!aloud && pending.length === 1 && (c.noKey || OURS.includes(offer.proposal.name))))) return;
   if (NO.test(text)) return say(c, 'Okay, I’ll leave it.', 'Okay, jeg lader det være.');
-  // after a quick log in between, "okay" is about the log
-  if (!accepts(text) || (!questions && !last!.text.includes('(Apply button shown: ') && !SURE.test(text))) return;
+  if (!accepts(text)) return;
   const actions = pending.map((x) => ({ how: 'do' as const, ...x.proposal }));
   return offer.proposal.name === 'change_plan' ? { ...say(c, 'Done.', 'Klaret.'), actions } : say(c, 'Okay.', 'Okay.', actions);
 }

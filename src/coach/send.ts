@@ -19,7 +19,7 @@ import { currentWorkouts, shortWorkoutMinutes, workoutFinish } from './short-wor
 import { groundTargetStatements, names, mealDay, targetReading } from './command-scope';
 import { savedReceipt, writesDown, type Proposal } from './actions';
 import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
-import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, withoutOfferLine, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
+import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, sameKind, withoutOfferLine, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { HURT, route, saysWhatHeDid, type Tier } from './route';
 import { weekBudget } from './week';
@@ -249,7 +249,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   if (measurement && when.day) return { say: lang === 'da' ? 'Logget.' : 'Logged.', actions: [{ how: 'do', ...measurement, day: when.day }] };
   // his own words about the entry just made, so a page in the talk changes nothing here
   // an amount after a question or an offer answers that, so the model reads it
-  const correction = talk.askedAmount || talk.pending.length || (previous?.role === 'coach' && /\?/u.test(previous.text)) ? undefined : correctionReply(e, talk.lastActions, talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse(), text, today, lang, dayInDoubt({ now, tz, today }, text));
+  const correction = talk.askedAmount || (talk.pending.length && (!o.voice || previous?.text.includes('(Apply button shown: '))) || (previous?.role === 'coach' && /\?/u.test(previous.text)) ? undefined : correctionReply(e, talk.lastActions, talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse(), text, today, lang, dayInDoubt({ now, tz, today }, text));
   if (correction) return correction;
   const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
@@ -288,6 +288,8 @@ export interface SendOptions {
   tz: string;
   lang: 'en' | 'da';
   voice?: boolean;
+  /** things they told earlier in this talk that nobody wrote down, read once more when the line closes */
+  told?: boolean;
   attachment?: CoachTurn['untrusted'];
   /** a photo with this message (`fresh`), or one of their last messages' still in front of the Coach */
   photo?: Photo & { fresh: boolean };
@@ -396,8 +398,11 @@ const offeredBefore = (offer: Offer, alone: boolean, before: readonly CoachTurn[
   const asks = sentencesOf(say).filter((x) => x.includes('?')).join(' ');
   return before.some((t) => t.role === 'coach' && t.text.split('(Apply button shown: ')[1]?.includes(offer.label)) && !accepts(text) && !names(offer, text) && !(asks && (alone || names(offer, asks)));
 };
-/** "no, keep them as they are": what was offered is off the table */
-const REFUSES = /(?<!\p{L})(?:no|nope|nah|not|never|don['’]?t|leave|keep|forget|nej|niks|ikke|aldrig|lad|behold|glem)(?!\p{L})/iu;
+/** "no, keep them as they are", "hm, not now": what was offered is off the table. "I'm not sleeping well" is something else. */
+export const REFUSES = /^\W*(?:(?:h+m+|well|um+|uh|oh|ok|okay|actually|i|i['’]d|i['’]ll|let['’]s|please|jeg|vi|øh|bare)\W+)*(?:no|nope|nah|not|never|don['’]?t|leave|keep|forget|nej|niks|ikke|aldrig|lad|behold|glem)(?!\p{L})/iu;
+
+/** An offer nobody came back to in the last ten turns is over. */
+export const stillWaits = (offers: Offer[], convo: readonly CoachTurn[]): Offer[] => offers.filter((x) => convo.slice(-10).some((t) => t.role === 'coach' && t.text.includes(x.label)));
 
 /**
  * Send one message. On success the talk is updated (the person's turn and the Coach's reply are added); on a failed call
@@ -414,7 +419,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (!guest) refreshMemoryContext(talk, e, sheet.now.day);
   const usedMemory = talk.memoryContext;
   const before = recentConvo(guest ? guestChats.get(talk) ?? [] : talk.convo);
-  const lang = turnLanguage(text, o.lang, before);
+  const lang = turnLanguage(text, o.lang, before), aloud = !!o.voice || !!before.at(-1)?.aloud;
   const local = o.attachment || o.photo?.fresh || o.notice || o.forceTier ? undefined : localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey, voice: o.voice });
   let usd = 0, ms = 0;
 
@@ -446,7 +451,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const withPlan = (reply: ModelReply): ModelReply => {
     const steps = desk?.steps() ?? [], page = desk?.page(), r = page ? { ...reply, open: page } : reply;
     // a yes to the button from last turn, in words, is that change, whether the model asked for it again or not
-    const waiting = accepts(text) && !untrustedBefore ? talk.pending.find((x) => x.proposal.name === 'change_plan') : undefined;
+    const waiting = accepts(text) && !untrustedBefore && (!aloud || steps.length) ? talk.pending.find((x) => x.proposal.name === 'change_plan') : undefined;
     if (waiting) return { ...r, actions: [{ how: 'do', ...waiting.proposal }, ...r.actions] };
     const made = steps.length ? planSteps(requestRecords, steps, planEnv) : undefined;
     return made && 'ops' in made ? { ...r, actions: [{ how: desk!.told() ? 'do' : 'offer', name: 'change_plan', steps, stamp: planStamp(requestRecords, made.ops) }, ...r.actions] } : r;
@@ -578,6 +583,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
       if (reports.length) req.system += '\nRecent training the athlete personally reported, without a workout entry: ' + JSON.stringify(reports);
     }
     if (o.voice && tier !== 'big') req.system += SPOKEN_NOTE;
+    if (o.told) req.system += '\nThey told you this earlier in the talk above, and it may have been written down since: log only what FACTS don\'t have yet.';
     if (wants && !o.search && !refusesSearch(text)) req.system += '\nThe person asked you to look something up, but web search is not turned on here (it needs a Brave Search key). Say so in a few words, never as if you had looked, and answer with what you know.';
     if (o.photo) { const { fresh, ...photo } = o.photo; req.system += `\n\n${photoNote(fresh, photo.taken && takenEarlier(photo.taken, `${sheet.now.day} ${written.slice(-5)}`) ? `${dated(photo.taken.slice(0, 10))}, ${photo.taken.slice(11)}` : undefined)}`; req.turns = req.turns.map((t, i) => (i === req.turns.length - 1 ? { ...t, photo } : t)); }
     req.language = lang;
@@ -719,7 +725,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), sheet.usual?.map((u) => u.name));
   reply = amount.reply;
   if (amount.asked && amount.open) amount.open.mealDay = mealDay(text, sheet.now.day) ?? null;
-  const shown = await finishTurn(e, reply, { requestRecords, ...(o.photo?.fresh ? { photo: true } : {}), ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, before: talk.convo.at(-1)?.role === 'coach' ? talk.convo.at(-1)!.text : undefined, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
+  const shown = await finishTurn(e, reply, { requestRecords, ...(o.photo?.fresh ? { photo: true } : {}), ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, ...(aloud ? { aloud } : {}), pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, before: talk.convo.at(-1)?.role === 'coach' ? talk.convo.at(-1)!.text : undefined, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
   const all = [...shown.offers, ...(shown.also ?? [])], fresh = o.voice ? all.filter((x) => !offeredBefore(x, all.length === 1, before, text, shown.text)) : all, without = withoutOfferLine(shown.text);
   const twice = fresh.length < all.length && !!(fresh.length || without || shown.did.length);
   if (twice) {
@@ -741,8 +747,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   talk.convo = recentConvo([...retainedConvo, { role: 'coach', text: shown.offers.length ? `${shown.text}\n\n(Apply button shown: ${shown.offers.map((x) => x.label).join('; ')}${shown.also ? `; a yes in words also does: ${shown.also.map((x) => x.label).join('; ')}` : ''})` : shown.text }]);
   talk.history = [...talk.history, tier].slice(-24);
   talk.webRead = talk.webRead || (untrusted && !talk.untrusted) || undefined;
-  // aloud, a quick "I just had some water" stands between the question and their yes
-  if (!(o.voice && !shown.offers.length && (twice || shown.did.length) && !accepts(text) && !REFUSES.test(text) && !shown.text.includes('?'))) talk.pending = [...shown.offers, ...(shown.also ?? [])];
+  // aloud, other things come between a question and their yes: what waits goes when it is done, turned down, or something new is offered
+  const offered = [...shown.offers, ...(shown.also ?? [])], left = !o.voice || offered.length || (REFUSES.test(text) && !shown.did.length) ? [] : talk.pending.filter((x) => !shown.did.some((d) => sameKind(d.proposal, x.proposal)));
+  talk.pending = offered.length ? offered : stillWaits(left, talk.convo);
   talk.lastDid = shown.did.map((d) => d.name);
   talk.lastActions = shown.did.map((d) => d.actionId);
   const moved = shown.did.find((d) => d.proposal.name === 'move_session' || (d.proposal.name === 'move_planned' && d.proposal.key === 'main'));

@@ -21,7 +21,7 @@ import { buildFacts, renderFacts } from './facts';
 import { dated } from './look-back';
 import { currentSlot } from './own-log';
 import { sentencesOf } from './language';
-import { onRecord, privateNext, privateTurn, runsOf } from './privacy';
+import { onRecord, privateNext, privateTurn, runsOf, turnsDown } from './privacy';
 import { tells } from './untrusted';
 
 export interface Line { who: 'me' | 'coach'; text: string }
@@ -200,8 +200,8 @@ export function liveTalk(o: LiveOptions) {
       o.changed?.();
     }
     if (!job.quiet) {
-      // what it said while they waited ("let me look") is not what they answer from here on, unless it offered something
-      if (!loose.some((l) => l.who === 'me')) loose = loose.filter((l) => OFFERS.test(l.text));
+      // what it said while they waited ("let me look") is nothing to answer, unless it asked something
+      if (!loose.some((l) => l.who === 'me')) loose = loose.filter((l) => l.text.includes('?'));
       send('say', r.ok ? forVoice(r.msg) : `That did not go through: ${r.error} Nothing was changed. Ask them to say it once more.`, job);
     // the voice let it pass and nobody asked: it may only mention what is now saved
     } else if (done) { noted = `That is written down already. ${forVoice(r.msg)}`; send('know', `Written down from what they said: ${forVoice(r.msg)}`, job); }
@@ -236,12 +236,12 @@ export function liveTalk(o: LiveOptions) {
 
   /** the words of one turn, and what was said before it */
   const cut = (lines: Line[]): { before: Line[]; text: string; after: Line[] } | null => {
-    const heard = lines.filter((l, i) => l.who === 'me' || !(LISTENING.test(l.text) && lines[i + 1]?.who === 'me'));
+    const heard = lines.filter((l, i) => l.who === 'me' || !(LISTENING.test(l.text) && !l.text.includes('?') && lines[i + 1]?.who === 'me'));
     let end = heard.length - 1;
     while (end >= 0 && !(heard[end].who === 'me' && /[\p{L}\d]/u.test(heard[end].text))) end--;
     if (end < 0) return null;
     let start = end;
-    const from = (i: number) => { while (i > 0 && heard[i - 1].who === 'me') i--; return i; };
+    const from = (i: number) => { while (i > 0 && heard[i - 1].who === 'me' && !turnsDown(heard[i - 1].text)) i--; return i; };
     start = from(start);
     // "off the record" "sure" "my shoulder feels weird": one private turn
     for (let mid = start; mid > 0;) {
@@ -254,20 +254,21 @@ export function liveTalk(o: LiveOptions) {
   };
   const put = (job: Omit<Job, 'line'>) => { queue.push({ ...job, line }); void work(); };
   const mentions = (text: string) => tellsSomething(text) && !privateTurn(text), toWrite = (text: string) => mentions(text) && DONE.test(text);
+  const newest = () => [...o.chat.lastSaid().turns].reverse().find((t) => t.role === 'coach')?.text ?? '';
+  /** "want that?" "yes please", and the voice says "done" or talks on without handing it over */
+  const saysYes = (text: string, asked: string) => accepts(text) && o.chat.lastSaid().waiting.length > 0 && (OFFERS.test(asked) || o.chat.asksFor(asked) > 0);
   /** What was said before the turn that is handed over: food they told on the way is written down first. Gives back the rest. */
   const onTheWay = (before: Line[]): Line[] => {
     let rest: Line[] = [];
     const runs = runsOf(onRecord(before));
     for (let i = 0; i < runs.length; i++) {
       const text = runs[i].map((l) => l.text.trim()).join(' '), his = runs[i][0].who === 'me';
-      if (his && toWrite(text)) { put({ before: rest, text, ids: [], quiet: true, after: runs[++i] ?? [] }); rest = []; continue; }
+      if (his && (toWrite(text) || saysYes(text, rest.at(-1)?.text ?? newest()))) { put({ before: rest, text, ids: [], quiet: true, after: runs[++i] ?? [] }); rest = []; continue; }
       rest.push(...runs[i]);
       if (his && mentions(text)) unread.push(text);
     }
     return rest;
   };
-
-  const newest = () => [...o.chat.lastSaid().turns].reverse().find((t) => t.role === 'coach')?.text ?? '';
 
   const live = {
     /** The sheet and the talk so far, for a new line. Also after a mute, a dropped line or the next morning. */
@@ -304,14 +305,21 @@ export function liveTalk(o: LiveOptions) {
     heard(lines: readonly Line[], id?: string): void {
       // the voice saying an answer in its own words: the talk has that answer already
       // it is no echo when it isn't half in there, and a question of its own that it adds is what a "yes" answers
-      const fresh = lines.flatMap((l) => {
+      const fresh: Line[] = [];
+      for (const l of lines) {
         const g = l.who === 'coach' && given.find((x) => echoes(l.text, x));
-        if (!g) return [l];
+        if (!g) { fresh.push(l); continue; }
         given = given.filter((x) => x !== g);
+        // now they heard the answer: what the voice asked before it is over
+        if (!loose.some((x) => x.who === 'me')) loose = loose.filter((x) => OFFERS.test(x.text));
+        const { waiting } = o.chat.lastSaid(), own = sentencesOf(l.text).filter((x) => x.includes('?'));
+        if (!own.length) continue;
+        // the button's own answer stands last in the talk and it asks for all of that: nothing new. Else its own words are what a yes answers
+        if (waiting.length) { if (loose.length || fresh.length || !newest().includes('(Apply button shown: ') || o.chat.asksFor(l.text) < waiting.length) fresh.push(l); continue; }
         // an answer to something earlier: its question is the last one again
-        const own = sentencesOf(l.text).filter((x) => x.includes('?') && !(echoes(x, g) && echoes(x, newest()))).join(' ');
-        return own ? [{ ...l, text: own }] : [];
-      });
+        const other = own.filter((x) => !(echoes(x, g) && echoes(x, newest()))).join(' ');
+        if (other) fresh.push({ ...l, text: other });
+      }
       const all = [...loose, ...fresh], turn = cut(all);
       if (!turn) {
         loose = all;
@@ -322,9 +330,7 @@ export function liveTalk(o: LiveOptions) {
         if (noted) return send('say', noted, { ids: [id], line });
         return send('say', o.chat.msgs.length ? 'There is nothing new to do. If they asked for something, ask them to say it once more.' : 'Ask them to say it once more.', { ids: [id], line });
       }
-      const news = fresh.some((l) => l.who === 'me'), asked = turn.before.at(-1)?.text ?? newest();
-      // "want that?" "yes please" and the voice says "done" without handing it over
-      const yes = accepts(turn.text) && asked.includes('?') && o.chat.lastSaid().waiting.length > 0;
+      const news = fresh.some((l) => l.who === 'me'), yes = saysYes(turn.text, turn.before.at(-1)?.text ?? newest());
       if (news) noted = '';
       if (hush && news) {
         if (!id) { hush = ''; loose = []; return; }
