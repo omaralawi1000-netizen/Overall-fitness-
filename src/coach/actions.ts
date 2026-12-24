@@ -25,6 +25,8 @@ import type { Food } from '../food/types';
 import { planStamp, planSteps } from './change-plan';
 import type { PlanStep } from './plan-words';
 import { routineOn } from './training-facts';
+import { usualPractice } from '../home/usual';
+import { readTraining } from '../progress/read';
 import { changedKeys, type NewRecord, type Op } from '../engine/plan';
 import { defaultSettings, TARGET_NAME, TARGET_RANGE, TARGET_UNIT, type TargetKey } from '../engine/settings';
 import { addDays, dayKeyAt, diffDays, isDayKey, wallClock } from '../engine/time';
@@ -51,7 +53,7 @@ export type LocalProposal =
   /** foods from the app's own list, by id, with the amount as said */
   | { name: 'log_foods'; items: { foodId: string; qty: Quantity; estimated?: true }[]; meal?: Meal; day?: string }
   /** `day` only when it was named; `title` is the name of a sport without a type of its own */
-  | { name: 'log_activity'; type: ActivityType; title?: string; minutes?: number; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number; intensity?: 1 | 2 | 3; start?: { h: number; min: number }; day?: string }
+  | { name: 'log_activity'; type: ActivityType; title?: string; minutes?: number; /** nobody said how long: the minutes are what theirs usually take */ usual?: true; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number; intensity?: 1 | 2 | 3; start?: { h: number; min: number }; day?: string }
   /** an offer carries the workout as it was and the day it was made: a tap on it later starts nothing else */
   | { name: 'start_workout'; routineId: string; rev?: number; day?: string }
   /** what `move_session` can't: a day that has passed, a sport, two days that trade (week.ts). `key` names it on its day */
@@ -259,7 +261,7 @@ export function readProposal(raw: unknown): Proposal | { error: string } {
 export function expiredMemoryQuestion(reason: string, lang: 'en' | 'da'): string | undefined {
   const end = /^expired memory: (\d{4}-\d{2}-\d{2})$/u.exec(reason)?.[1];
   if (!end) return;
-  return lang === 'da' ? `Slutdatoen ${end} er passeret. Hvilken dato skal noten gælde til?` : `The end date ${end} has passed. What date should the note apply through?`;
+  return lang === 'da' ? `Det sluttede ${end}. Til hvilken dato skal noten gælde?` : `That ended on ${end}. What date should the note apply through?`;
 }
 
 const MEAL_WORDS: Record<Meal, [string, string]> = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['snacks', 'mellemmåltid'] };
@@ -337,10 +339,12 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         ops, undefined, { ...p, day: foodDay, ...(boundMeal ? { meal: boundMeal } : {}) });
     }
     case 'log_activity': {
-      const made = logActivity({ records: o.records, now: o.now, tz: o.tz, lang: da ? 'da' : 'en' }, activityInput(p));
+      // "went to wrestling", and nothing about how long: as long as theirs always are, and the line says so
+      const t = p.minutes || p.distance ? undefined : readTraining(o.records, { now: o.now, tz: o.tz }), usual = t && t.practices.filter((x) => x.type === p.type && x.minutes.value !== null).length >= 3 ? usualPractice(t, p.type) : undefined;
+      const all = usual ? { ...p, minutes: usual, usual: true as const } : p, made = logActivity({ records: o.records, now: o.now, tz: o.tz, lang: da ? 'da' : 'en' }, activityInput(all));
       if (!made.ok) return { ok: false, reason: `the practice could not be placed (${made.why})` };
-      const label = made.action.label + feltWords(p, da);
-      return ok(false, label[0].toLowerCase() + label.slice(1) + (p.day && p.day !== day ? ' · ' + dayName(p.day, da) : ''), made.action.ops ?? []);
+      const label = made.action.label + (all.usual ? (da ? ' (som du plejer)' : ' (your usual)') : '') + feltWords(p, da);
+      return ok(false, label[0].toLowerCase() + label.slice(1) + (p.day && p.day !== day ? ' · ' + dayName(p.day, da) : ''), made.action.ops ?? [], undefined, all);
     }
     case 'start_workout': {
       const routine = o.records.find((r): r is Routine => r.kind === 'routine' && !r.deleted && r.id === p.routineId)
@@ -666,7 +670,7 @@ function feltWords(p: Pick<ActivityDetails, 'rounds' | 'intensity'>, da: boolean
 
 /** The proposal in the engine's words: `title` is the practice's own name (`name` is the action's). */
 export function activityInput(p: Extract<Proposal, { name: 'log_activity' }>): Parameters<typeof logActivity>[1] {
-  const { name: _action, title, day, start, ...rest } = p;
+  const { name: _action, title, day, start, usual: _usual, ...rest } = p;
   return { ...rest, ...(title ? { name: title } : {}), ...(day || start ? { when: { ...(day ? { day } : {}), ...(start ? { start } : {}) } } : {}) };
 }
 

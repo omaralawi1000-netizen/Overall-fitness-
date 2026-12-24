@@ -1,3 +1,5 @@
+import { diffDays, isDayKey } from '../engine/time';
+import { dayWord } from '../engine/week-words';
 import type { CoachTurn } from './coach';
 
 export type CoachLanguage = 'en' | 'da';
@@ -48,4 +50,14 @@ const HALF = new RegExp(`(?:[^.!?…\\s]|(?<!\\p{L})(?:${SHORT}|${UNIT})\\.)\\s*
 export function sentencesOf(text: string, finished = true): string[] {
   const parts = text.split(BETWEEN).filter((x) => x.trim());
   return finished || !HALF.test(text) ? parts : parts.slice(0, -1);
+}
+
+/** "on Saturday 2026-12-19", "(2026-12-19)", "since 2026-11-06": the raw dates the Coach copies out of its facts, said as a person says them. */
+export function plainDates(text: string, today: string, lang: CoachLanguage): string {
+  const names = '(?:mon|tues|wednes|thurs|fri|satur|sun|man|tirs|ons|tors|fre|lør|søn)(?:day|dag)|today|tomorrow|yesterday|i dag|i morgen|i går';
+  return text.replace(new RegExp(`(?:(?<!\\p{L})(on|på)\\s+)?(?:(?<!\\p{L})(${names}),?\\s+)?(?:(?<!\\p{L})(?:on|den|d\\.)\\s+)?(\\()?(?<![\\d-])(20\\d\\d-\\d\\d-\\d\\d)(?![\\d-])(\\))?`, 'giu'), (all, lead: string | undefined, named: string | undefined, open: string | undefined, day: string, close: string | undefined) => {
+    if (!isDayKey(day)) return all;
+    const n = diffDays(day, today), word = n === -1 ? (lang === 'da' ? 'i går' : 'yesterday') : dayWord(day, today, lang), on = Math.abs(n) > 1 && (lead || (lang === 'en' && /(?<!\p{L})on\s+\(?20\d\d/u.test(all)));
+    return `${on ? `${lead ?? 'on'} ` : ''}${open && !named ? '(' : ''}${word}${close && !(open && named) ? ')' : ''}`;
+  });
 }

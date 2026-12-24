@@ -32,7 +32,7 @@ const before = (date: string) => (rs: NewRecord[]) => rs.filter((r) => !('day' i
 /** the bench has stood at 95 kg for 6, 5 since the middle of November */
 const stuck = (rs: NewRecord[]) => rs.map((r) => (r.kind === 'set' && r.day! >= '2026-11-11' && r.slotId.endsWith('x0') ? { ...r, done: { ...r.done!, kg: 95, reps: r.order ? 5 : 6 } } : r)) as NewRecord[];
 const only = (kinds: string[]) => (rs: NewRecord[]) => rs.filter((r) => kinds.includes(r.kind));
-const runs = (rs: NewRecord[]) => [...only(['settings', 'bodyweight', 'sleep'])(rs), ...Array.from({ length: 24 }, (_, i) => sport(-2 - i * 3, '17:00', 'running', 32 + (i % 3) * 6, { distanceM: 5500 + (i % 3) * 1200 }))];
+const runs = (rs: NewRecord[]) => [...only(['settings', 'bodyweight', 'sleep'])(rs), ...Array.from({ length: 24 }, (_, i) => sport(-2 - i * 3, '17:00', 'run', 32 + (i % 3) * 6, { distanceM: 5500 + (i % 3) * 1200 }))];
 
 const WEEKS: Life[] = [
   { id: 'normal', about: 'an ordinary week: push on Wednesday, pull on Friday, wrestling Tuesday and Thursday', days: [
@@ -92,7 +92,7 @@ it('life', async () => {
   const out = new Map<string, string>(), all = [...WEEKS, ...MOMENTS].filter((c) => !picked || picked.includes(c.id)); let usd = 0, said = 0;
   const live = async (c: Life) => {
     let now = at(day(c.days[0][0]), c.days[0][1]), last: string | undefined, shown: string | undefined; const lang = c.lang ?? 'en', lines = [`== ${c.id}: ${c.about}`];
-    const { e, chat, cause } = await appOf({ name: c.id, lang, records: (c.who ?? ((r) => r))(person(lang, MON)), now: () => now, phone, key });
+    const { e, chat, cause } = await appOf({ name: c.id, lang, records: (c.who ?? ((r) => r))(person(lang, MON).filter((r) => r.id !== `s${MON}`)), now: () => now, phone, key });
     for (const [n, time, ...steps] of c.days) {
       now = at(day(n), time); if (shown !== day(n)) lines.push(`-- ${new Date(now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: TZ })}`); shown = day(n);
       for (const step of steps) {
@@ -102,7 +102,7 @@ it('life', async () => {
         if (step === 'tap') { lines.push(`${time} (taps the button: ${last && await chat.apply(last) ? 'done' : 'there was nothing to tap'})`); continue; }
         if (usd >= cap) { lines.push('STOPPED AT THE CAP'); return void out.set(c.id, lines.join('\n')); }
         said++; chat.mine(step); const t0 = Date.now(), r = await chat.answer(step); lines.push(`${time} ME: ${step}`);
-        if (!r.ok) { lines.push(`      FAILED: ${r.error} [${cause()}]`); continue; }
+        if (!r.ok) { lines.push(`      FAILED: ${r.error} [${r.cause?.split('\n').slice(0, 3).join(' ') ?? cause()}]`); continue; }
         const a = r.msg.a!; usd += a.usd ?? 0; last = r.msg.id;
         const extra = [a.did.length ? `did: ${a.did.map((d) => d.label).join(' | ')}` : '', a.offer ? `button: ${JSON.stringify(a.offer).slice(0, 220)}` : '', 'open' in a && a.open ? `opens: ${JSON.stringify(a.open)}` : ''].filter(Boolean);
         lines.push(`      COACH [${a.tier ?? 'phone'}, ${((Date.now() - t0) / 1000).toFixed(1)} s]: ${cardText(r.msg)}`, ...extra.map((x) => `      ${x}`));

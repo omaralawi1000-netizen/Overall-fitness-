@@ -95,6 +95,11 @@ export function usualMinutes(t: Training, routineId: string): number | undefined
   const xs = t.workouts.filter((w) => w.routineId === routineId && w.minutes.value !== null).slice(-5).map((w) => w.minutes.value!);
   return xs.length ? Math.round(middle(xs)) : undefined;
 }
+/** When a sport of theirs usually starts, in minutes after midnight, read like `usualStart`. */
+export function usualSportStart(t: Training, type: string): number | undefined {
+  const xs = t.practices.filter((p) => p.type === type && p.startAt !== undefined).slice(-8).map((p) => minuteOf(p.startAt!, t.tz));
+  return xs.length >= 3 ? middle(xs) : undefined;
+}
 /** How long a practice of this sport usually lasts. */
 export function usualPractice(t: Training, type: string): number | undefined {
   const xs = t.practices.filter((p) => p.type === type && p.minutes.value !== null).slice(-5).map((p) => p.minutes.value!);

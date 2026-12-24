@@ -9,6 +9,7 @@ import { dayKeyAt } from '../engine/time';
 import { newId } from '../engine/util';
 import { apply, check, savedReceipt, type Proposal } from './actions';
 import type { Page } from './app-guide';
+import { PHOTO_MESSAGES, type Photo } from './photo';
 import { hasCheckInPermission, retainedWithdrawalText, takeDueCheckIn } from './check-in';
 import { accepts, withoutOfferLine, type Chart, type CoachTurn, type Offer } from './coach';
 import { renderFacts } from './facts';
@@ -59,6 +60,8 @@ export interface Msg {
   a?: Card;
   transient?: true;
   waiting?: { offerId?: string; private?: true };
+  /** where the photo they sent with it is kept on the phone */
+  photo?: string;
 }
 
 /**
@@ -93,6 +96,8 @@ export interface ChatOptions {
   foods?: FoodLookup;
   /** false: no AI to ask, so the phone answers what it can itself (local-log.ts). Left out: there is one. */
   hasKey?: () => boolean;
+  /** a photo of theirs, read from where the screen put it; undefined when it is gone */
+  readPhoto?: (where: string) => Promise<Photo | undefined>;
   /** messages dropped from the kept talk (the oldest past 80), so the screen drops them too and no button points at one (Codex, PR #144) */
   onPrune?: (ids: string[]) => void;
 }
@@ -104,7 +109,8 @@ export interface Live {
   onSay?: (say: string) => void;
   onSearch?: (query: string) => void;
 }
-export type Answered = { ok: true; msg: Msg; redraw: string[] } | { ok: false; error: string };
+/** `cause`: what really went wrong, for tests and the exam; never shown */
+export type Answered = { ok: true; msg: Msg; redraw: string[] } | { ok: false; error: string; cause?: string };
 export type Applied = { ok: true } | { ok: false; reason: string };
 
 export function coachChat(o: ChatOptions) {
@@ -212,6 +218,12 @@ export function coachChat(o: ChatOptions) {
       return { ok: true as const };
     });
 
+  /** the photo that came with this message, or with one of the last before it */
+  const inFront = async (): Promise<(Photo & { fresh: boolean }) | undefined> => {
+    const mine = msgs.filter((m) => m.role === 'me').slice(-PHOTO_MESSAGES), m = [...mine].reverse().find((x) => x.photo), photo = m && (await o.readPhoto?.(m.photo!));
+    return photo && { ...photo, fresh: !msgs.slice(msgs.indexOf(m) + 1).some((x) => x.role === 'co') };
+  };
+
   const runAnswer = async (
     text: string,
     onTier?: (tier: Tier, model: string) => void,
@@ -227,8 +239,9 @@ export function coachChat(o: ChatOptions) {
       ? msgs.find((x) => x.id === opts.requestId && x.role === 'me')
       : [...msgs].reverse().find((x) => x.role === 'me' && x.waiting);
     const requestId = opts.requestId ?? pendingMe?.id ?? newId('req');
-    let r: Awaited<ReturnType<typeof send>>;
+    let r: Awaited<ReturnType<typeof send>>, cause: string | undefined;
     try {
+      const photo = await inFront();
       r = await send(o.engine(), talk, text, {
         ask: o.ask, now: now(), tz: o.tz(), lang, onTier,
         requestId, signal: controller.signal,
@@ -237,10 +250,12 @@ export function coachChat(o: ChatOptions) {
         ...(opts.onSay ? { onSay: opts.onSay } : {}),
         ...(o.search?.on() ? { search: { searcher: o.search.searcher, coachLeft: () => Math.max(0, COACH_SEARCHES_A_DAY - searches().coachToday), onSearch: (q: string, by: 'person' | 'coach') => { countSearch(by === 'coach'); opts.onSearch?.(q); } } } : {}),
         ...(o.foods ? { foods: o.foods } : {}),
+        ...(photo ? { photo } : {}),
         // everything the two of them ever said, for "what did you say about creatine?"; not this message, nor private ones
         talks: () => everything(o.kept, msgs.filter((m) => !m.transient && m.id !== requestId)),
       });
-    } catch {
+    } catch (x) {
+      cause = String((x as Error)?.stack ?? x);
       r = { ok: false, error: lang === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 };
     } finally {
       if (activeAbort === controller) activeAbort = null;
@@ -249,7 +264,7 @@ export function coachChat(o: ChatOptions) {
     if (!r.ok) {
       if (pendingMe?.waiting) { delete pendingMe.waiting; keep(); }
       spend(r.usd, 0);
-      return { ok: false, error: r.error };
+      return { ok: false, error: r.error, ...(cause ? { cause } : {}) };
     }
     if (pendingMe?.waiting) delete pendingMe.waiting;
     const a = r.answer;
@@ -312,12 +327,12 @@ export function coachChat(o: ChatOptions) {
     abort() { activeAbort?.abort(); },
 
     /** the person's message, kept before the answer comes */
-    mine(text: string): Msg {
+    mine(text: string, photo?: string): Msg {
       const isPrivate = privateTurn(text);
       const isGuest = asGuest(text, talk.guest);
       const acceptedOffer = talk.pending.length === 1 && accepts(text) ? talk.pending[0].id : undefined;
       const me: Msg = {
-        id: newId('m'), role: 'me', text, at: now(),
+        id: newId('m'), role: 'me', text, at: now(), ...(photo ? { photo } : {}),
         ...(isPrivate || isGuest ? { transient: true as const } : {}),
         waiting: { ...(acceptedOffer ? { offerId: acceptedOffer } : {}), ...(isPrivate ? { private: true as const } : {}) },
       };

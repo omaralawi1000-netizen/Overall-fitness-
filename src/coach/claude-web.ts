@@ -50,7 +50,7 @@ export function systemBlocks(system: string) {
 }
 
 export function claudeBody(model: string, req: CoachRequest, effort: Effort) {
-  const messages = req.turns.map((t) => ({ role: t.role === 'model' ? 'assistant' : 'user', content: t.text || '…' }));
+  const messages = req.turns.map((t) => ({ role: t.role === 'model' ? 'assistant' : 'user', content: t.photo ? [{ type: 'image', source: { type: 'base64', media_type: t.photo.type, data: t.photo.data } }, { type: 'text', text: t.text || '…' }] : t.text || '…' }));
   if (messages[0]?.role !== 'user') messages.unshift({ role: 'user', content: '…' });
   return { model, max_tokens: 1200 + 6000, system: systemBlocks(req.system), messages, output_config: { effort, format: { type: 'json_schema', schema: jsonSchema(req.schema as typeof REPLY_SCHEMA) } } };
 }

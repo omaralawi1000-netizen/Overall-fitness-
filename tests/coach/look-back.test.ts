@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { claudeAsk } from '../../src/coach/claude-web';
 import { CHAT_KEYS, coachChat } from '../../src/coach/chat';
-import { coachRequest, LOOKED_HEAD, type CoachTurn, type ModelReply } from '../../src/coach/coach';
+import { coachRequest, type CoachTurn, type ModelReply } from '../../src/coach/coach';
 import type { Past } from '../../src/coach/history';
 import { LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote } from '../../src/coach/look-back';
 import { more, newTalk, recentConvo, send, type Ask, type TurnTools } from '../../src/coach/send';
@@ -375,7 +375,7 @@ describe('in an answer', () => {
     const f = await person(), m = looking([[AUG]], [say('You had lasagne.')]), talk = newTalk();
     const r = await send(f.e, talk, 'what did I eat on 11 August?', { ask: m.ask, now: f.c.now(), tz: ETZ, lang: 'en' });
     if (!r.ok) throw new Error(r.error);
-    expect(coachRequest(r.answer.sheet, talk.convo).turns[0].text.startsWith(`what did I eat on 11 August?\n\n${LOOKED_HEAD}\nFOOD`)).toBe(true);
+    expect(coachRequest(r.answer.sheet, talk.convo).turns[0].text).toMatch(/^\[\w+ [\d-]+, \d\d:\d\d\] what did I eat on 11 August\?\n\n\(What you looked up[^\n]*\nFOOD/);
   });
 
   it('the chat gives its own old messages, without the question itself, and keeps what was read for a thumbs-down', async () => {

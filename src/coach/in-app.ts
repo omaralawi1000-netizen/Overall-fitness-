@@ -175,6 +175,7 @@ function goalStep(records: AnyRecord[], thing: string, to: string, when: string,
     line = `${exerciseName(info, env.lang)} ${[...(kg !== undefined ? [`${fmtNum(kg, env.lang, 2)} kg`] : []), ...(num.reps ? [`× ${num.reps}`] : []), ...(num.durationSec ? [`${num.durationSec} s`] : []), ...(num.distanceM ? [`${num.distanceM} m`] : [])].join(' ')}`;
     i = { text: line, kind: 'lift', exerciseId: x.id, ...(typeof target === 'number' ? { target } : {}), ...(typeof num.reps === 'number' ? { reps: num.reps } : {}) };
   } else if (to) return { why: 'to needs a number the app can follow ("weight 80 kg", "bench press 100 kg x 5", "4 lifting a week"), or empty for a goal in words' };
+  else if (!thing) return { why: 'thing needs the goal in their words' };
   else i = { text: thing, kind: 'words' };
   // the same thing twice is one goal: another weight, another number for that lift
   const card = meant ?? cards.find((c) => c.goal && c.goal.target !== undefined && (i.kind === 'weight' ? c.goal.metric === 'weight' : i.kind === 'lift' ? c.goal.metric === 'lift' && c.exerciseIds?.[0] === i.exerciseId : i.kind === 'weekly' && c.goal.weekly === i.weekly));

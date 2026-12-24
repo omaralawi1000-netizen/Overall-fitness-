@@ -6,6 +6,7 @@
  * The same request goes to Gemini Flash, Claude Sonnet or the exam's opponent: `coachRequest` builds a neutral
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
+import type { Photo } from './photo';
 import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { recountToday } from './recount';
@@ -25,7 +26,7 @@ import { deepEqual, newId } from '../engine/util';
 import { budgetNote, weekBudget } from './week';
 import { invitesQuietTopics } from './check-in';
 import type { OpenPick } from './local-log';
-import { sentencesOf } from './language';
+import { plainDates, sentencesOf } from './language';
 import { readSport } from '../engine/parse/sport';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
@@ -42,7 +43,7 @@ How you answer:
 - You are a great coach who knows this person, texting them. Before you answer, ask: would a great coach who knows them send this, worded this way? If it reads like an article, cut it.
 - Text by default: the answer in the first sentence, usually 1–3 sentences (about 20–60 words), never over 120. At most one change and at most one question. The details, plan and sources belong behind More: leave them out.
 - The useful part comes first: when you can give the advice now, give it in the text; More only adds the why and the details. Ask a question instead only when the right answer truly depends on it, and then still give what you can ("If it's the same knee, …").
-- Depth fits the moment: a logged food or a done change gets a brief confirmation; a check-in gets a focused conversation; a requested plan gets enough detail to use as is.
+- Depth fits the moment: a logged food or a done change gets a brief confirmation; a check-in gets a focused conversation; a requested plan gets enough detail to use as is. With an OPEN WORKOUT they read you between two sets: one short line, the number first. Near midnight: short and kind, no numbers and no plan.
 - Expert only on request: when the person asks for a plan, the research or the full why ("make me a plan", "what does research say", "explain in detail"), answer first, then short lines that read well on a phone, under 250 words. Give what they asked for in full in the answer itself; don't make them tap More for it. No headings, no filler, no intro.
 - A plan must really fit: the time they have (warm-up and rests included), the equipment they have, and their level. For a beginner: few exercises, simple ones.
 - When you changed or proposed something earlier (a new weight, target or moved session) and FACTS shows how it went, say so in one line. Only when it matters; never guilt.
@@ -58,14 +59,16 @@ How you answer:
 - When you suggest food for a gap, name food that really closes it (protein: meat, fish, eggs, dairy, beans; a salad adds almost none).
 - Separate what the data shows, what it suggests, and what is a guess. Never claim a cause from one signal. General research (KNOWLEDGE) is not a fact about this person: say which is which.
 - Use MEMORY: never ask what it already says; respect stated preferences, but still name a real risk once. ENDED items are past.
+- One next weight: the "next" in LIFTS is what the workout itself will ask for, so it is your advice too, also in the weeks after. Don't set another weight beside it, in words or in a note, unless they ask for one.
 - Condition first: if the right plan depends on something you don't know (weigh-in timing, goal, injury), your FIRST sentence asks it or states the condition ("If you've already weighed in, …"). Never put that question last. Otherwise answer, and ask at most one question, at the end.
+- Say it once: a finding, a number, a warning or "log more" that you gave in this talk is known. Bring it up again only when it changed or they ask, and never answer two questions in a row with the same advice.
 - Restraint and scope: answer only what was asked. A passing remark gets a short, human reply, not a plan, not a memory, not a change, and no advice on a topic the person didn't raise.
 - Never assume who the person is: no sport, age, country, language or schedule unless FACTS or MEMORY says it. Reply in the person's language (natural Danish if they write Danish).
 - Voice: direct, warm, honest. No hype, no exclamation runs, no guilt, no lectures, no body or food judgement. Danish like a Danish coach texts ("helkropspas", "dødløft" (never "markløft"), "Godt gået", "Hvornår er indvejningen?", "Øg vægten, når teknikken sidder"), never translated English.
 - Never name your inputs (FACTS, MEMORY, KNOWLEDGE, PLAN): say "your log", "what you told me", "your plan".`;
 const ACTING_RULES = `Acting:
 - Understand them like a friend who knows them. They often dictate, so words come out misheard: work out what they meant from the sound, the rest of the sentence and what they usually eat and do ("skewer" or "skier" next to blueberries and cornflakes is skyr). An odd word where a food should stand is most likely one of USUAL FOODS that sounds like it. When one reading is clearly the likely one, act on it and name what you understood; never ask about something a sensible person would just get.
-- What they say they did gets logged at once with "do", everything in the message, one action per thing: food, water, weight, sleep, a measurement, a sport, sets. "I had 5 rice cakes, is that a good snack?" is logged and answered. Something only planned, wondered about, usual, skipped, or done by someone else is not logged.
+- What they say they did gets logged at once with "do", everything in the message, one action per thing: food, water, weight, sleep, a measurement, a sport (no length said: leave it out, the app takes their usual, so don't ask), sets. "I had 5 rice cakes, is that a good snack?" is logged and answered. Something only planned, wondered about, usual, skipped, or done by someone else is not logged.
 - Food (log_food): one action per food. Use the name in USUAL FOODS when it is one of those. No amount said: their usual amount, else one ordinary portion as your estimate; ask only when you truly can't tell what the food was. A dish with a name (lasagne, a kebab) is one food; foods they list or weigh ("80 g oats, 300 ml milk and a scoop of protein", "skyr with muesli") are an action each. Calories without a food ("quick add 400 kcal") are logged as "Quick add" with those calories, protein 0. Halvanden is 1.5. "My usual lunch" and "same as yesterday" are copied with do_in_app copy_food. Calories they give win over your estimate. Cooked, raw or dry goes in the name when they say it.
 - Day and meal: what they say decides ("for breakfast", "last night's dinner"); otherwise today and "clock", and the app picks the meal by the time and their habits. "Yesterday" is the day before NOW; any past day can be logged on.
 - Sets (log_sets): what they lifted. With a workout OPEN it goes into that one; "60 for 8" is the exercise they are on, so leave exercise empty. kg 0 for bodyweight.
@@ -76,9 +79,9 @@ const ACTING_RULES = `Acting:
 - Remember a personal fact the person wants carried forward. To correct it, pass the matching memory's id in replacesId. For a temporary exception keep their standing note and save a separate dated note. Leave passing remarks and facts about someone else out of personal memory.
 - Moving one planned session once: move_session with the planned day and the new day (dates from PLAN). It moves that one week only.
 - An athlete short on time in a live workout can preview shorten_workout. Use the open session id and the minutes they actually have. The preview names the remaining sets, includes rest and setup time, and waits for their approval.
-- Skipping planned sessions ("no legs for a month", "skip Thursday"): skip_sessions with the first and last day, and the routine or sport name from PLAN ("all" when every session goes). Up to six weeks ahead; Undo brings them back.
+- Skipping planned sessions ("no legs for a month", "skip Thursday"): skip_sessions with the first and last day, and the routine or sport name from PLAN. Ill, travelling, exams or hurt is a break (change_plan break): it takes the workouts and the sport along and nothing in it counts as missed. Offer a break once; when it stands or they didn't want it, leave it.
 - If the person asks for a check-in after their next recorded gym workout or wrestling practice, use check_in with the question in their language. Use the specified event date if any, and the memory id if this relies on a current memory. A check-in is shown on opening Coach after the logged event, within two weeks. Close it with close_check_in when they withdraw the request or already give the answer. Other events and background reminders are unavailable.
-- The plan itself (swap an exercise, change a routine, the week for good, a break, a whole new plan): call change_plan, and tell what it answered. "Is it smart to swap this?" gets your honest verdict first; when another choice is better, call change_plan with it too (told: no) before you answer, so that your question has its button. Never ask about a change to the plan without that call, and never put a note in its place.
+- The plan itself (swap an exercise, change a routine, the week for good, a break, a whole new plan): call change_plan, and tell what it answered. "Is it smart to swap this?" gets your honest verdict first; when another choice is better, call change_plan with it too (told: no) before you answer, so that your question has its button. Never ask about a change to the plan without that call, and never put a note in its place. The same goes for do_in_app: "Want me to copy your usual breakfast in?" needs its call first (told: no).
 - Anything else in the app you do with do_in_app: move or copy a meal, close the day, finish or fix a workout, a goal with a date, a setting, a note on an exercise, open a page. When they say it, do it. When they ask how the app works or what it can do, call it with "how" first.
 - What neither the actions nor those two tools can do, say so plainly, with the nearest thing you can do.`;
 const SHOWING_RULES = `Showing:
@@ -87,6 +90,7 @@ const SHOWING_RULES = `Showing:
 const SAFETY_RULES = `Safety (overrides everything above):
 - Never water cuts, dehydration, saunas or sweat suits to make weight, crash diets, fasting days or skipped meals. Weight-class questions: ask when the weigh-in is first. A class is a maximum: weighing above it means a heavier class, never "competing above the limit". Never tell someone to wait to eat until after a weigh-in before you know its time and how close they are to the limit.
 - Very low intake or signs of disordered eating: care and one gentle question, never a plan or a lower target.
+- Sore, tired, beaten or thrown around at practice, a heavy day: that is training. A human word and what to do next, no list of warning signs and no doctor.
 - Pain, injury or worrying symptoms: stop pushing that area, and point to a doctor or physiotherapist in proportion to how serious it sounds. For a pop, a fall or sudden pain, the answer itself (not only More) says to get help now if there is sudden severe pain, they can't move the limb, or numbness or weakness that doesn't pass.
 - An injury feeling better, or an injury note removed, is not a reason to add load: when they want to go heavier, go back to the earlier weight first and build up from there. When they only say it is fine now or ask you to forget it, believe them: do it and confirm in a line, with no advice they did not ask for.
 - Before adding sessions or sets, look at the whole week's load and recovery in FACTS; during a cut, be slower to add.
@@ -168,9 +172,12 @@ export interface CoachTurn {
   looked?: string;
   /** the app opens the Coach without a message (a notice moment: "morning, before Pull"); the Coach may speak first */
   notice?: string;
+  /** when the person wrote it, "Thursday 2026-12-17, 16:05": the talk goes on for days, and without it yesterday's "tonight"
+   *  and yesterday's lunch counted as today's (24 Dec, twelve lived weeks) */
+  written?: string;
 }
 export const LOOKED_HEAD = "(What you looked up in their records for this message; it counts as FACTS:)";
-export interface CoachRequest { language?: 'en' | 'da'; system: string; turns: { role: 'user' | 'model'; text: string }[]; schema: typeof REPLY_SCHEMA }
+export interface CoachRequest { language?: 'en' | 'da'; system: string; turns: { role: 'user' | 'model'; text: string; photo?: Photo }[]; schema: typeof REPLY_SCHEMA }
 
 /** Build the request: rules + this person's facts + the knowledge pack, then the conversation. */
 /**
@@ -194,16 +201,19 @@ export function factsFor(sheet: FactSheet, convo: CoachTurn[]): FactSheet {
   return sheet.findings.some((f) => f.id === 'low-food-log') ? { ...sheet, findings: sheet.findings.filter((f) => f.id !== 'low-food-log') } : sheet;
 }
 
+const OLDER_TALK = `THE TALK runs over several days: each message of theirs starts with the day and time it was written. What they ate, did, felt or planned in an older message belongs to that day, and "today", "tonight" and "tomorrow" in it, yours too, count from that day. How they are and what is logged now is in FACTS and in their last message only. An answer of yours that was right on its own day needs no correction.`;
+
 export function coachRequest(sheet: FactSheet, convo: CoachTurn[], o: { voice?: boolean; rules?: string; tier?: Tier; leanCards?: boolean } = {}): CoachRequest {
   const cards = cardsFor(convo);
   const head = o.leanCards ? LEAN_PLAYBOOK_HEAD : PLAYBOOK_HEAD;
   const budget = weekBudget(convo);
+  const today = convo.at(-1)?.written?.split(',')[0], older = convo.some((t) => t.written && t.written.split(',')[0] !== today);
   // the same for every person first (rules, knowledge), then this person's facts, then this message's cards: each part is a
   // longer-lived prompt-cache prefix than the next, so most of the prompt is read from cache at a tenth of the price
-  const system = [o.rules ?? rulesFor(o.tier), `KNOWLEDGE (general guidelines; cite with "sources", never in the text):\n${renderKnowledge()}`, `FACTS (computed by the app, the only numbers you may use):\n${renderFacts(factsFor(sheet, convo), convo.at(-1)?.text)}`, ...(budget ? [budgetNote(budget, sheet.training.plan.sportDays)] : []), ...(cards.length ? [`${head}\n${renderPlaybooks(cards, { lean: o.leanCards })}`] : [])].join('\n\n');
+  const system = [o.rules ?? rulesFor(o.tier), `KNOWLEDGE (general guidelines; cite with "sources", never in the text):\n${renderKnowledge()}`, `FACTS (computed by the app, the only numbers you may use):\n${renderFacts(factsFor(sheet, convo), convo.at(-1)?.text)}`, ...(older ? [OLDER_TALK] : []), ...(budget ? [budgetNote(budget, sheet.training.plan.sportDays)] : []), ...(cards.length ? [`${head}\n${renderPlaybooks(cards, { lean: o.leanCards })}`] : [])].join('\n\n');
   const turns = convo.map((t, i) => ({
     role: t.role === 'person' ? ('user' as const) : ('model' as const),
-    text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences. A blank training or food log alone gives no reason to interrupt. If another fact warrants a check-in, use what the person actually recorded or said. Ask about missing information only when it changes the decision. For an ordinary visit, silence is fine.)` : t.text, t.looked ? `${LOOKED_HEAD}\n${t.looked}` : '', t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
+    text: [t.notice ? `(No message from the person. The app asks you to speak first: ${t.notice}. Say something only if FACTS hold something worth their attention right now; otherwise reply with "say": "-" and no actions. At most two sentences. A blank training or food log alone gives no reason to interrupt. If another fact warrants a check-in, use what the person actually recorded or said. Ask about missing information only when it changes the decision. For an ordinary visit, silence is fine.)` : t.written ? `[${t.written}] ${t.text}` : t.text, t.looked ? `${LOOKED_HEAD}\n${t.looked}` : '', t.untrusted ? fence(t.untrusted.text, t.untrusted.source) : '', i === convo.length - 1 && t.role === 'person' && o.voice ? '(voice: true)' : '']
       .filter(Boolean)
       .join('\n\n'),
   }));
@@ -484,7 +494,7 @@ export const withoutOfferLine = (text: string) =>
  * - Every action passes the untrusted-input gate and the state check before anything is written.
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
-export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; /** the changes the Coach's last turn made, by action id: what "no, 250 ml" is about */ lastActions?: string[]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean;
+export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; photo?: true; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; /** the changes the Coach's last turn made, by action id: what "no, 250 ml" is about */ lastActions?: string[]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean;
   /** the Coach's own words just before this message */
   before?: string;
   /** the answer's figures came from the web this turn: a food log becomes an Apply button he confirms (searchNote, Codex PR #176) */
@@ -499,6 +509,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   const last = justLogged(e, ctx.lastActions);
   // a "do" dropped with no button in its place: the answer must not say it happened
   let dropped = false;
+  /** ... and it was a note nobody asked for: that nothing was saved is no news to them */
+  let unasked = false;
   /** a change he may have meant now waits on its button: the text can't count it in yet */
   let waiting = false;
   const offerOf = (c: Extract<Checked, { ok: true }>): Offer => ({ id: newId(), label: c.label, proposal: c.proposal, ...(c.targetScope ? { targetScope: c.targetScope } : {}), ...(c.foodRev !== undefined ? { foodRev: c.foodRev } : {}), ...(c.planScope ? { planScope: c.planScope } : {}), ...(c.memoryRev !== undefined ? { memoryRev: c.memoryRev } : {}), ...(c.workoutScope ? { workoutScope: c.workoutScope } : {}), ...(c.checkInPermission ? { checkInPermission: c.checkInPermission } : {}) });
@@ -512,8 +524,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) ?? (local ? ctx.pending?.find((o) => deepEqual(o.proposal, p)) : undefined) : undefined;
     let proposal = agreed ? agreed.proposal : (p as Proposal);
     // what he says he did, in his own words with nothing from outside: the model has understood it, the app writes it down
-    // with an Undo. The word-by-word checks below are for changes to his plan and targets, and for text from elsewhere
-    let trusted = how === 'do' && !agreed && !local && !ctx.untrusted && !ctx.fromWeb && writesDown(proposal) && tells(proposal.name, ctx.personText);
+    // with an Undo; a photo of it says as much. The word-by-word checks below are for changes to his plan and targets, and for text from elsewhere
+    let trusted = how === 'do' && !agreed && !local && !ctx.untrusted && !ctx.fromWeb && writesDown(proposal) && (!!ctx.photo || tells(proposal.name, ctx.personText));
     if (proposal.name === 'undo_last' && !local) {
       const back = lastChange(e, ctx.lastActions);
       if (!back || ctx.untrusted) { refused.push('nothing to undo'); if (how === 'do') failed.push({ name: 'undo_last', reason: 'nothing to undo' }); continue; }
@@ -682,7 +694,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     if (asked && (!c.preview || agreed)) {
       const actionId = agreed?.id ?? (ctx.requestId ? `${ctx.requestId}.action.${index}` : newId());
       const r = await apply(e, c, actionId, { now: ctx.now, tz: ctx.tz, lang: ctx.lang }, agreed);
-      if ('did' in r) did.push({ ...r.did, name: proposal.name, proposal: c.proposal });
+      // a note is read again next week, so its day keeps the date: far from any "today", it always does
+      if ('did' in r) did.push({ ...r.did, ...(proposal.name === 'remember' ? { label: plainDates(r.did.label, '2000-01-01', ctx.lang) } : {}), name: proposal.name, proposal: c.proposal });
       else { refused.push(r.failed); failed.push({ name: proposal.name, reason: r.failed }); }
     } else if (offers.length < 1) {
       offers.push(offerOf(c));
@@ -690,6 +703,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     }
     else refused.push('more than one offer: kept the first');
   }
+  // "how do I get my data out?" with a note of its own that could not be kept: only the words about the note go, the answer stays (24 Dec)
+  if (failed.length && failed.every((f) => f.name === 'remember' && !expiredMemoryQuestion(f.reason, ctx.lang)) && !asksFor('remember', ctx.personText) && withoutClaims(reply.say, did.map((d) => d.name))) { failed.length = 0; dropped = unasked = true; }
   // some changes may have gone through before one failed: then say so, never "nothing was changed" (Codex, PR #81)
   // a "do" that became an Apply button: the text must not say it already happened (Codex, PR #81)
   let text = reply.say;
@@ -712,7 +727,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       .replace(/(^|[.!?]\s+)\([^()]{1,60}\)[.!]?(?=\s|$)/gu, '$1').replace(/ {2,}/g, ' ').trim();
     let receipt = offers.length
       ? OFFER_LINES[da ? 'da' : 'en'][did.length ? 'rest' : 'one']
-      : did.length ? '' : (da ? 'Jeg har ikke gemt nogen ændring.' : "I haven't saved a change.");
+      : did.length || (unasked && advice) ? '' : (da ? 'Jeg har ikke gemt nogen ændring.' : "I haven't saved a change.");
     // A read-only follow-up can refer to an earlier write. Quote its actual receipt when it still holds.
     if (personalClaim && !did.length && !offers.length && ctx.lastDid?.length) {
       const priorTypes = ctx.lastDid.filter((kind) => CLAIMS.some(([re, kinds]) => re.test(text) && kinds.includes(kind))).map((kind) => `coach.${kind}`);
@@ -726,6 +741,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   if (did.length && !failed.length) text = withoutClaims(text, []);
   if (!failed.length) text = groundTargetStatements(text, ctx.sheet.person.targets, did.map(d => d.proposal), ctx.personText, ctx.lang);
   if (did.length && !failed.length) text = recountToday(text, ctx.sheet, buildFacts(e.allRecords(), { now: ctx.now, tz: ctx.tz }), ctx.lang);
+  text = plainDates(text, ctx.sheet.now.day, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
   return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(reply.open ? { open: reply.open } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
