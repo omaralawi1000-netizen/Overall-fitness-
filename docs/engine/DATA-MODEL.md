@@ -190,7 +190,10 @@ was changed since (undo the setting first, or delete the entry).
 - **Undo reverses only its own change.** Undo checks that every field it would put back still holds the action's
   `after` value. If anything newer changed one of them, Undo stops and lists what changed ("set 2 was edited after
   this"), instead of overwriting newer work. Undoing a creation also stops if a field was added since (a set created by
-  "start workout" and then ticked). Undo is itself an action, so it can be undone too. Nothing ever restores an
+  "start workout" and then ticked). Nor may it hide or misname what he added
+  himself (24 Dec): a workout or exercise he has done a set of his own in since stays, with only that set, while the rest is taken back;
+  a swap he has done a set on since, an own exercise or a routine in use, and a redo that would do either are refused whole
+  (`neededSince`, `doneOnSwapped`). The app's note says so when an Undo is refused. Undo is itself an action, so it can be undone too. Nothing ever restores an
   old whole-state copy over newer edits.
 - **Deleting or changing a fact invalidates what was built on it.** Every write gives a record a new `stamp` (the
   action's id), also an Undo; a restore or import keeps the stamp of the state it copies. A derived record is stale

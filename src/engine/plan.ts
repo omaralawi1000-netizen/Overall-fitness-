@@ -414,6 +414,32 @@ export function heldBack(action: Action, records: Map<string, Rec>, ctx: Ctx, si
   }
 }
 /**
+ * What undoing any other change may not take away (Codex, 24 Dec): the workout and the exercise a set he did since belongs
+ * to, and an own exercise or a routine something else uses now. `records`: all that could need them.
+ */
+export function neededSince(action: Action, records: Iterable<Rec>, ctx: Ctx): Set<string> {
+  const all = new Map([...records].map((r) => [r.id, r])), hold = new Set<string>();
+  for (;;) {
+    const { next } = planUndo(action, all, ctx, true, hold), before = hold.size;
+    const as = (id: unknown) => next.get(id as string) ?? all.get(id as string);
+    const stays = (id: unknown) => { const r = as(id); return !!r && !r.deleted; };
+    const need = (id: unknown) => { if (next.get(id as string)?.deleted && !all.get(id as string)?.deleted) hold.add(id as string); };
+    for (const { id } of all.values()) {
+      const r = as(id)!;
+      if (r.deleted) continue;
+      // a set nobody did, or an exercise with none done, is nothing to keep a workout for
+      if (r.kind === 'set' ? r.done : r.kind !== 'slot' || stays(r.sessionId)) for (const x of uses(r as unknown as AnyRecord)) need(x);
+      if (r.kind === 'plan') for (const x of next.keys()) if (planUses(r, x)) need(x);
+    }
+    if (hold.size === before) return hold;
+  }
+}
+/** The swapped exercise a set was done on since (`since`: the actions saved after it): going back would put that set under the old one. */
+export const doneOnSwapped = (action: Action, records: Map<string, Rec | undefined>, since: Action[]): string | undefined =>
+  action.changes.find((c) => c.kind === 'slot' && c.before && !c.before.deleted && c.after.exerciseId !== undefined && since.some((a) => a.changes.some((x) =>
+    x.kind === 'set' && x.after.done && !x.before?.done && ((r) => !!r?.done && !r.deleted && r.slotId === c.id)(records.get(x.id)))))?.id;
+
+/**
  * The records this one can't do without (the plan's routines apart, since how far back they count differs: `planned`). A
  * finished workout keeps its own name, and food its own numbers, so neither needs what it was made from.
  */
