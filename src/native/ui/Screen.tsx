@@ -30,8 +30,10 @@ export function useBottomRoom() {
   return insets.bottom + SIZE.tabGap + SIZE.tabBar + 28 + mini;
 }
 
-export function Screen({ title, back, right, children, contentStyle, scrollY }: {
+export function Screen({ title, oneLine, back, right, children, contentStyle, scrollY }: {
   title: string;
+  /** for a title that changes while the page stands (Food's day): one line, drawn smaller when it must, always as high */
+  oneLine?: boolean;
   /** a pushed page: a back arrow at the top left (the swipe from the left edge works either way) */
   back?: boolean;
   /** a button at the top right (keep it to one) */
@@ -49,7 +51,7 @@ export function Screen({ title, back, right, children, contentStyle, scrollY }: 
   const onScroll = useAnimatedScrollHandler((e) => { y.value = e.contentOffset.y; moved.value = Date.now(); });
   const room = useBottomRoom();
   const barH = insets.top + SIZE.topBar;
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const page = useRef<Animated.ScrollView>(null);
   const reveal = useCallback((what: RefObject<ComponentRef<typeof View> | null>) => what.current?.measureInWindow((_x, top, _w, h) => {
     // only as far as needed, and never so far that its own top goes under the bar at the top
@@ -73,8 +75,8 @@ export function Screen({ title, back, right, children, contentStyle, scrollY }: 
       <Reveal.Provider value={reveal}>
       <Animated.ScrollView ref={page} onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         contentContainerStyle={[{ paddingTop: barH + 4, paddingBottom: room, paddingHorizontal: SIZE.side, gap: 14 }, contentStyle]}>
-        <Animated.View style={[{ transformOrigin: 'left center', marginBottom: 6 }, large]}>
-          <Text accessibilityRole="header" style={[TYPE.largeTitle, { color: look.ink.ink }]}>{title}</Text>
+        <Animated.View style={[{ transformOrigin: 'left center', marginBottom: 6 }, oneLine && { height: TYPE.largeTitle.lineHeight * fontScale, justifyContent: 'center' }, large]}>
+          <Text accessibilityRole="header" {...(oneLine ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.5 } : {})} style={[TYPE.largeTitle, { color: look.ink.ink }]}>{title}</Text>
         </Animated.View>
         {children}
       </Animated.ScrollView>

@@ -86,6 +86,10 @@ describe('training', () => {
     const legs = (lang?: 'da') => said([...base, ...workout(15, 9, 'Legs', undefined, { 'back-squat': [100, 5] }, 7)], at(15, 10), 'training', lang);
     expect([legs(), legs('da')]).toEqual(['That’s Legs done. It took 7 min.', 'Legs er klaret. Det tog 7 min.']);
   });
+  it('extra weight on a pull-up is a best too, and says that it is extra', () => {
+    const pull = (lang?: 'da') => said([...base, ...workout(8, 9, 'Pull', undefined, { 'pull-up': [0, 10] }), ...workout(15, 9, 'Pull', undefined, { 'pull-up': [5, 8] }, 7)], at(15, 10), 'training', lang);
+    expect([pull(), pull('da')]).toEqual(['A new best on pull-up: +5 kg. Pull took 7 min.', 'Ny rekord i pull-up: +5 kg. Pull tog 7 min.']);
+  });
   it('a best also says what it beat, now and then', () => {
     const lift = (n: number) => said([...base, ...Array.from({ length: n }, (_, i) => workout(3 + i, 9, 'Pull', 'r-pull', { 'barbell-row': [60 + i * 2, 8] })).flat()], at(2 + n, 11), 'training');
     expect([3, 4].map(lift)).toEqual(expect.arrayContaining([expect.stringMatching(/^Your best yet, up from 6\d\. Pull took 52 min\.$/), 'That’s your best yet. Pull took 52 min.']));

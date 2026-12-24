@@ -101,6 +101,13 @@ describe('training', () => {
     return l;
   };
 
+  it('new bests are the ones the workout itself called a best, extra weight and a stronger set too', () => {
+    const l = log();
+    l.workout('2026-12-01', { 'pull-up': [[5, 8]], 'bench-press': [[80, 8]], 'barbell-row': [[60, 8]] });
+    l.workout('2026-12-08', { 'pull-up': [[10, 6]], 'bench-press': [[80, 9]], 'barbell-row': [[62.5, 8]] });
+    expect(look(l, { what: 'training', from: '2026-12-01', to: '2026-12-10' })).toContain('New bests: Barbell Row 62.5 kg (before: 60 kg) on 2026-12-08; Barbell Bench Press 80 kg × 9 (their strongest set so far) on 2026-12-08; Pull-up +10 kg (before: +5 kg) on 2026-12-08.');
+  });
+
   it('bench in October: the heaviest, the best set and the change, worked out', () => {
     const s = look(bench(), { what: 'training', words: 'bench', from: '2026-10-01', to: '2026-10-31' });
     expect(s).toMatch(/2 workouts in this stretch\. Heaviest 90 kg × 2 on Tuesday 2026-10-20/);

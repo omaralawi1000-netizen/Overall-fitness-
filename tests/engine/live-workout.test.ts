@@ -5,7 +5,7 @@ import type { LogCtx, Logged } from '../../src/engine/log';
 import type { Session, Slot, WorkSet } from '../../src/engine/model';
 import { exerciseInfo, performances, restNow, suggest } from '../../src/engine/training';
 import { handover } from '../../src/contracts/live';
-import { elapsedMs, forgotten, screenOnUntil, setsOf, shownMs, startSession, trainedSec } from '../../src/engine/workout';
+import { elapsedMs, finishSession, forgotten, screenOnUntil, setsOf, shownMs, startSession, tickSet, trainedSec } from '../../src/engine/workout';
 import { fresh, TZ } from './helpers';
 
 async function workout() {
@@ -95,8 +95,15 @@ describe('the running workout, one function per tap', () => {
     w.c.tick(600 * MIN); await w.run((c) => finishWorkout(c, 'w')); expect(trainedSec(w.s())).toBe(5 * 60);
   });
 
-  it('says when a set is a new best', async () => {
-    const w = await workout();
+  it('says when a set is a new best, and never the first time an exercise is done', async () => {
+    const first = await workout();
+    await first.run((c) => live.doneSet(c, 'a1'));
+    // heavier than the set before it, but the finish screen has nothing to compare it with either
+    expect(live.doneSet(first.ctx(), 'a2', { kg: 85, reps: 8 })).toMatchObject({ best: false });
+    const w = await workout(), old = startSession({ id: 'old', now: w.c.now() - 86_400_000, day: '2026-11-01', name: 'Push', slots: [{ id: 'o', exerciseId: 'bench-press', sets: [{ id: 'o1' }] }] });
+    await w.run(() => ({ ok: true, id: 'old', action: { type: 'session.start', label: '', ops: old.ops } }) as Logged);
+    await w.run(() => ({ ok: true, id: 'o1', action: { type: 'set.tick', label: '', ops: tickSet({ session: w.e.get<'session'>('old')!, set: w.set('o1'), done: { kg: 80, reps: 8 }, now: w.c.now() - 86_000_000 }) } }) as Logged);
+    await w.run(() => ({ ok: true, id: 'old', action: { type: 'session.finish', label: '', ops: finishSession(w.e.get<'session'>('old')!, w.c.now() - 85_000_000) } }) as Logged);
     await w.run((c) => live.doneSet(c, 'a1'));
     expect(live.doneSet(w.ctx(), 'a2', { kg: 85, reps: 8 })).toMatchObject({ best: true });
     expect(live.doneSet(w.ctx(), 'a2')).toMatchObject({ best: false });
@@ -129,7 +136,7 @@ describe('the running workout, one function per tap', () => {
     // numbers that can't be logged never take the set away again
     expect(live.logNumbers(w.ctx(), 'a1', { kg: 80, reps: undefined })).toMatchObject({ ok: false, why: 'empty' });
     // not done yet: it is a plain Done
-    expect(await w.run((c) => live.logNumbers(c, 'a2', { kg: 85, reps: 8 }))).toMatchObject({ ok: true, best: true, action: { type: 'set.tick' } });
+    expect(await w.run((c) => live.logNumbers(c, 'a2', { kg: 85, reps: 8 }))).toMatchObject({ ok: true, best: false, action: { type: 'set.tick' } });
   });
 
   it('a corrected weight lets go of the pounds it was said in, corrected reps keep them', async () => {

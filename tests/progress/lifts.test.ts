@@ -1,7 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { summarize } from '../../src/engine/training';
+import { newBest, summarize } from '../../src/engine/training';
 import { liftRecords, liftSessions, liftStatus, lightWeeks, nextTarget, recordsBetween, repBests, standout, strength } from '../../src/progress/lifts';
+import type { DoneSet } from '../../src/progress/read';
 import { Log, plus } from './log';
 
 const MON = '2026-10-05'; // a Monday
@@ -150,6 +151,27 @@ describe('records', () => {
     });
   });
 
+  it('one rule: a workout has a record in a lift exactly when one of its sets was called "New best"', () => {
+    let seed = 7;
+    const pick = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    const l = new Log('2027-06-30'), lifts = ['bench-press', 'pull-up', 'assisted-pull-up', 'plank'];
+    for (let i = 0; i < 80; i++) l.workout(plus(MON, i * 2), Object.fromEntries(lifts.map((id) => [id, Array.from({ length: 3 }, () => (id === 'plank' ? { durationSec: 40 + pick(60) }
+      : pick(15) === 0 ? { kg: 60 + pick(9) * 2.5 } : [id === 'pull-up' ? pick(7) * 2.5 : 40 + pick(17) * 2.5, 3 + pick(14)] as [number, number]))])));
+    const t = l.read();
+    let told = 0;
+    for (const id of lifts) {
+      const past: DoneSet[] = [];
+      for (const e of t.byLift.get(id)!) {
+        const inWorkout = past.length ? e.sets.filter((s, i) => newBest(t.info(id).logType, s, [...past, ...e.sets.slice(0, i)])) : [];
+        const mine = recordsBetween(t, e.workout.day, e.workout.day).filter((r) => r.exerciseId === id);
+        expect(mine.length > 0, `${id} ${e.workout.day}`).toBe(inWorkout.length > 0);
+        told += mine.length;
+        past.push(...e.sets);
+      }
+    }
+    expect(told).toBeGreaterThan(10);
+  });
+
   it('a workout typed in later takes its place in time', () => {
     const l = new Log('2026-10-30');
     l.workout('2026-10-06', { 'bench-press': [[80, 8]] });
@@ -166,9 +188,9 @@ describe('records', () => {
     l.workout('2026-10-20', { 'bench-press': [[90, 5]] });
     const t = l.read();
     expect(recordsBetween(t, '2026-10-06', '2026-10-13')).toEqual([]);
-    // the finish screen says the same: the estimate rose, the weight is no record
-    expect(recordsBetween(t, '2026-10-20', '2026-10-20').map((r) => r.kind)).toEqual(['e1rm']);
-    expect(summarize(l.records, t.workouts[2].id, 0).records.map((r) => r.kind)).toEqual(['e1rm']);
+    // the workout and the finish screen say the same: nobody knows how many reps the 100 kg were
+    expect(recordsBetween(t, '2026-10-20', '2026-10-20')).toEqual([]);
+    expect(summarize(l.records, t.workouts[2].id, 0).records).toEqual([]);
   });
 });
 

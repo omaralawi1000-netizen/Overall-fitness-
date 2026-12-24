@@ -530,6 +530,24 @@ describe('the summary', () => {
     expect(summarize(g.all(), plain, 0).records[0]).toEqual({ exerciseId: 'pull-up', kind: 'reps', value: 13, previous: 12, previousKg: 10, setId: expect.any(String) });
   });
 
+  it('extra weight: heavier than ever is a best on its own, and so is the most reps with that weight', async () => {
+    const g = await gym(), recs = async (sets: Done[]) => { const id = await g.workout({ ex: { 'pull-up': sets } }); return summarize(g.all(), id, 0).records; };
+    expect(await recs([[0, 10]])).toEqual([]);
+    expect(await recs([[5, 8]])).toMatchObject([{ kind: 'kg', value: 5, previous: 0 }]); // the first extra weight ever
+    expect(await recs([[10, 6], [0, 12]])).toMatchObject([{ kind: 'kg', value: 10, previous: 5 }, { kind: 'reps', value: 12, previous: 10 }]);
+    expect(await recs([[10, 8]])).toEqual([{ exerciseId: 'pull-up', kind: 'reps', value: 8, previous: 6, kg: 10, previousKg: 10, atWeight: true, setId: expect.any(String) }]);
+    expect(await recs([[12.5, 13]])).toMatchObject([{ kind: 'kg', value: 12.5, previous: 10 }]); // one set, one card
+    expect(await recs([[10, 13], [0, 13]])).toEqual([]);
+  });
+
+  it('a weight: more reps than ever with it is a best when nothing heavier or stronger fell', async () => {
+    const g = await gym(), recs = async (sets: Done[]) => { const id = await g.workout({ ex: { 'bench-press': sets } }); return summarize(g.all(), id, 0).records; };
+    await recs([[100, 5], [60, 15], [50, 20]]);
+    expect(await recs([[60, 17]])).toEqual([{ exerciseId: 'bench-press', kind: 'reps', value: 17, previous: 15, kg: 60, previousKg: 60, atWeight: true, setId: expect.any(String) }]);
+    expect(await recs([[95, 9]])).toMatchObject([{ kind: 'e1rm', kg: 95, reps: 9 }]);
+    expect(await recs([[60, 12]])).toEqual([]); // 60 kg went 17 times before
+  });
+
   it('no record: more than last time, else the n-th workout this month', async () => {
     const g = await gym();
     await g.workout({ routineId: 'r', ex: { 'bench-press': [[80, 8]] } });

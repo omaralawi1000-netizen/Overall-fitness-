@@ -23,9 +23,9 @@ import { SPORT_WORDS } from '../engine/week-words';
 import { amountLabel, settingsOf } from '../food/day';
 import { average, foodByDay, type DayFood } from '../food/totals';
 import { knownNights, live, type Night } from '../health/sleep';
-import { liftRecords, liftSessions, recordsBetween, type LiftSession } from '../progress/lifts';
+import { liftRecords, liftSessions, recordsBetween, type LiftSession, type RecordBroken } from '../progress/lifts';
 import { addUp, count as counted, muscleSets, readTraining, type Count, type DoneSet, type Practice, type Training, type Workout } from '../progress/read';
-import { setWords } from '../progress/words';
+import { bestText, setWords } from '../progress/words';
 import { kgToDisplay } from '../engine/units';
 import type { Past } from './history';
 import { DAYS } from './training-facts';
@@ -267,8 +267,10 @@ function training(records: AnyRecord[], t: Training, r: Range, words: string, en
   }
   const days = [...new Set([...workouts.map((w) => w.day), ...sports.map((p) => p.day)])].sort();
   const muscles = Object.entries(muscleSets(t, workouts).sets).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${m} ${r1(n)}`);
-  const broken = recordsBetween(t, k.from, k.to).filter((x) => x.kind !== 'e1rm' && workouts.some((w) => w.id === x.workoutId));
-  const best = new Map(broken.map((x) => [x.exerciseId, x])); // the last one of a lift stands
+  const broken = recordsBetween(t, k.from, k.to).filter((x) => workouts.some((w) => w.id === x.workoutId));
+  // the last of its kind stands; a stronger set at a weight lifted before is told only where nothing heavier or longer fell
+  const plain = (x: RecordBroken) => x.kind !== 'e1rm' && !x.atWeight, told = new Set(broken.filter(plain).map((x) => x.exerciseId));
+  const best = new Map(broken.filter((x) => plain(x) || !told.has(x.exerciseId)).map((x) => [`${x.exerciseId} ${plain(x) ? x.kind : ''}`, x]));
   // the weight lifted and the minutes of a sport, in all and by week: "how much did I lift this week?", "how long was I on the mat?"
   const lifted = (ws: Workout[]) => { const c = whole ? addUp(ws.map((w) => w.kilos)) : counted(0, 'unknown'); return c.value ? `${least({ ...c, value: r0(kgToDisplay(c.value, say.unit)) }, say.unit)} lifted` : ''; };
   const bySport = (ps: Practice[]) => {
@@ -294,7 +296,7 @@ function training(records: AnyRecord[], t: Training, r: Range, words: string, en
     ...(workouts.length > 1 && muscles.length ? [`Working sets in all by muscle (a helping muscle counts half): ${muscles.join(', ')}.`] : []),
     ...(lifted(workouts) ? [`In all ${lifted(workouts)} (weight times reps, warm-ups too)${workouts.some((w) => w.unloadedSets) ? `, and ${plural(workouts.reduce((n, w) => n + w.unloadedSets, 0), 'set')} with no weight to count` : ''}.`, ...usual('Lifted', say.unit, (w) => { const c = addUp(ofWeek(workouts, w).map((x) => x.kilos)); return { ...c, value: c.value && kgToDisplay(c.value, say.unit) }; })] : []),
     ...(sports.length > 1 ? [`Sport and cardio in all: ${bySport(sports).join(', ')}.`, ...usual('Sport and cardio', 'min', (w) => addUp(ofWeek(sports, w).map((p) => p.minutes)))] : []),
-    ...(best.size ? [`New bests: ${[...best.values()].slice(-8).map((x) => `${nameOf(x.exerciseId)} ${x.kind === 'kg' ? `${r1(x.value)} kg (before: ${r1(x.previous)} kg)` : x.kind === 'reps' ? `${x.value} reps (before: ${x.previous})` : `${r0(x.value)} ${x.kind === 'duration' ? 's' : 'm'} (before: ${r0(x.previous)})`} on ${x.day}`).join('; ')}.`] : []),
+    ...(best.size ? [`New bests: ${[...best.values()].slice(-8).map((x) => `${nameOf(x.exerciseId)} ${bestText(t, x, say)} (${x.kind === 'e1rm' ? 'their strongest set so far' : `before: ${bestText(t, x, say, 'previous')}`}) on ${x.day}`).join('; ')}.`] : []),
   ];
   const note = (id: string) => { const n = byId.get(id)?.note; return n ? `; note: "${one(n, 200)}"` : ''; };
   const slotNotes = new Map<string, string>();

@@ -14,6 +14,7 @@ import { openDrafts, setsOf } from '../engine/workout';
 import { dayFood } from '../food/totals';
 import { recordsBetween } from '../progress/lifts';
 import { readTraining } from '../progress/read';
+import { bestText } from '../progress/words';
 import { planStamp, planSteps } from './change-plan';
 import type { ModelReply } from './coach';
 import type { Slot } from '../home/usual';
@@ -56,8 +57,8 @@ export function localInApp(c: LocalContext, text: string): ModelReply | undefine
     // nothing ticked is no workout to be proud of: the Coach asks what happened
     if (!ticked) return;
     return act(step('finish'), (then) => {
-      const best = recordsBetween(readTraining(then, { now: c.now, tz: c.tz }), c.today, c.today).filter((x) => x.workoutId === open.id && (x.kind === 'kg' || x.kind === 'reps')).slice(0, 2);
-      const line = (da: boolean) => best.map((x) => `${exerciseName(exerciseInfo(x.exerciseId, records), da ? 'da' : 'en')} ${x.kind === 'kg' ? `${fmtNum(x.value, da ? 'da' : 'en', 2)} kg` : `${x.value} reps`}`).join(da ? ' og ' : ' and '), g = left();
+      const t = readTraining(then, { now: c.now, tz: c.tz }), best = recordsBetween(t, c.today, c.today).filter((x) => x.workoutId === open.id).slice(0, 2), unit = settingsIn(records)?.units.weight ?? 'kg';
+      const line = (da: boolean) => best.map((x) => `${exerciseName(exerciseInfo(x.exerciseId, records), da ? 'da' : 'en')} ${bestText(t, x, { lang: da ? 'da' : 'en', unit })}`).join(da ? ' og ' : ' and '), g = left();
       return [
         [ticked === sets.length ? 'Good work, every set done.' : `Good work, ${ticked} of ${sets.length} sets done.`, best.length ? `New best: ${line(false)}.` : '', g ? `You still have ${g} g protein to go today.` : ''].filter(Boolean).join(' '),
         [ticked === sets.length ? 'Godt gået, alle sæt er taget.' : `Godt gået, ${ticked} af ${sets.length} sæt er taget.`, best.length ? `Ny rekord: ${line(true)}.` : '', g ? `Du mangler stadig ${g} g protein i dag.` : ''].filter(Boolean).join(' '),

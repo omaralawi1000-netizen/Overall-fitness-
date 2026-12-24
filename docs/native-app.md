@@ -882,6 +882,9 @@ Opening and looks (all changed after the round of 23 Dec):
    k) Your week: do another workout than today's, then Move today's to tomorrow; also "move legs to tomorrow" to the Coach. Your log, delete a workout: the page goes back by itself, with Undo.
 38. The reminder to train on the minute (24 Dec). a) Set one 3 minutes ahead, lock: within a second or two of the minute; the alarm sign shows until then. b) Set one 2 hours ahead: no alarm sign; the phone's alarm list (`adb shell dumpsys alarm`, `dev.aven2.core.TRAIN`)
    has an ordinary one 75 minutes before it. Leave the phone locked and still: from about an hour before, the sign; the card on the minute. c) Restart the phone in between, and move the workout to tomorrow in between: the same, and no sign left behind.
+39. New bests, the row of days (24 Dec, made-up data). a) Pull-ups: one workout 5 kg × 8, the next 10 kg × 6: "★ Best" in the set, "+10 kg, was +5 kg" at the end, "A new best on pull-up: +10 kg" on Home, and
+   the Coach says it when it finishes the workout. b) An exercise never done before: no "Best" on its second set. c) Food, swipe the row of days: the title is "Thu 26 November" on one line and the row stays where it
+   is, also with the largest text. d) Two quick swipes right after each other: two weeks.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

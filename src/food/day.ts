@@ -110,12 +110,12 @@ export function weekStrip(records: AnyRecord[], day: string, today: string): Str
   });
 }
 
-/** "Today", "Yesterday", "Tomorrow" or "Thursday 3 December". */
+/** "Today", "Yesterday", "Tomorrow" or "Thu 3 December": short, so the page's title stays on one line and nothing under it jumps. */
 export function dayTitle(day: string, today: string): string {
   if (day === today) return 'Today';
   if (day === addDays(today, -1)) return 'Yesterday';
   if (day === addDays(today, 1)) return 'Tomorrow';
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(/^(\w{3})\w*,?/, '$1');
 }
 
 /** Mark a day's food as complete (all you ate), or take that back. One Undo. */

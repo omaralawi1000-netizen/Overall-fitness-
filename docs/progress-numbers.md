@@ -46,7 +46,9 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
   machine's own jump once seen twice). Bodyweight alone keeps asking for one more rep. **Heavy and light days in turn** (24 Dec, `ownKind`): when a weight comes back after another one at
   least 10 % apart, today goes only by the days of its own kind: the ones whose reps are in today's range, else the ones whose turn it is. **The same exercise twice in one workout** goes first by first, second by second
   (`pastOf`), in the targets, the "last time" and on the lock screen. The jump per lift is set in kg by `setWeightStep` (`src/engine/settings.ts`).
-- **Records** are the finish screen's own rules, replayed in order, so a workout typed in later takes its place in time.
+- **Records: one rule, `bestsIn` in `src/engine/training.ts`** (24 Dec), for the "Best" in the workout, the finish screen, Home, the weekly review and the Coach: heavier than ever, or more reps than
+  ever with that weight or a heavier one. A lift with a weight has one per workout: the weight, else the estimate, else "60 kg × 17". With your own body it can have two, from two sets: the most extra weight and
+  the most reps ever. They are replayed in order, so a workout typed in later takes its place in time.
   The first time a lift is done is a starting point, never a record. A weight written without its reps is no record, but it
   is what the next one has to beat. Two workouts on one day are compared only when both have a time.
 - **A light week** (a deload) is told from the lifting: two workouts or more, and either the lifts at 90 % or less of the six

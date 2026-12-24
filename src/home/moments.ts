@@ -329,11 +329,11 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     if (s?.done) {
       const pill = k < 0 ? sessionRow(s) : next(at('training')), min = s.workout?.minutes.value ?? s.practice?.minutes.value ?? undefined;
       if (s.workout) {
-        const star = standout(d.t, s.workout.id), lift = star?.kind === 'record' && star.record.kind === 'kg' ? star.record.exerciseId : undefined;
+        const star = standout(d.t, s.workout.id), rec = star?.kind === 'record' ? star.record : undefined, extra = rec?.kind === 'kg' && d.t.info(rec.exerciseId).logType === 'bodyweightReps', lift = rec?.kind === 'kg' && !extra ? rec.exerciseId : undefined;
         const entry = s.workout.lifts.find((l) => l.exerciseId === lift) ?? s.workout.lifts.find((l) => l.sets.some((q) => q.kg) && d.t.info(l.exerciseId).logType === 'weightReps');
         const top = entry && [...entry.sets].filter((q) => q.kg).sort((a, b) => b.kg! - a.kg! || (b.reps ?? 0) - (a.reps ?? 0))[0], x = entry && d.t.info(entry.exerciseId);
-        const best = star?.kind === 'record' && star.record.kind === 'kg' ? kilos(d, star.record.previous) : '';
-        const head = lift ? turn(d.t.workouts.length, [L('That’s your best yet.', 'Det er din bedste til dato.'), L(`Your best yet, up from ${best}.`, `Din bedste til dato, op fra ${best}.`)]) : star?.kind === 'moreKilos' ? L(`${kilos(d, star.kilos)} ${d.unit} more than last time.`, `${kilos(d, star.kilos)} ${d.unit} mere end sidst.`) : star?.kind === 'back' ? L('Good to have you back.', 'Godt at have dig tilbage.')
+        const best = rec?.previous ? kilos(d, rec.previous) : '';
+        const head = lift ? turn(d.t.workouts.length, [L('That’s your best yet.', 'Det er din bedste til dato.'), ...(best ? [L(`Your best yet, up from ${best}.`, `Din bedste til dato, op fra ${best}.`)] : [])]) : extra ? L(`A new best on ${liftName(d, d.t.info(rec!.exerciseId))}: +${kilos(d, rec!.value)} ${d.unit}.`, `Ny rekord i ${liftName(d, d.t.info(rec!.exerciseId))}: +${kilos(d, rec!.value)} ${d.unit}.`) : star?.kind === 'moreKilos' ? L(`${kilos(d, star.kilos)} ${d.unit} more than last time.`, `${kilos(d, star.kilos)} ${d.unit} mere end sidst.`) : star?.kind === 'back' ? L('Good to have you back.', 'Godt at have dig tilbage.')
           : star?.kind === 'moreReps' ? L('More reps than last time.', 'Flere gentagelser end sidst.') : star?.kind === 'record' ? L('A new best today.', 'En ny rekord i dag.') : L(`That’s ${s.name} done.`, `${s.name} er klaret.`);
         // the name once: the head may have said it already
         const named = head.includes(s.name), took = min ? named ? L(` It took ${lengthOf(d, min)}.`, ` Det tog ${lengthOf(d, min)}.`) : L(` ${s.name} took ${lengthOf(d, min)}.`, ` ${s.name} tog ${lengthOf(d, min)}.`) : '';

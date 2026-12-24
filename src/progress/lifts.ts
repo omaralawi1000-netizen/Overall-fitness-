@@ -3,7 +3,7 @@
  * how many go up, and which records fell in a week. Rules in plain words: docs/progress-numbers.md.
  */
 import { isStuck } from '../coach/training-facts';
-import { epley, nextTarget as targetOf, performancesByExercise, type Performance, type Record_, type Suggestion } from '../engine/training';
+import { bestsIn, epley, nextTarget as targetOf, performancesByExercise, type Performance, type Record_, type Suggestion } from '../engine/training';
 import { diffDays } from '../engine/time';
 import { sessionDay } from '../engine/workout';
 import { bodyKg, measureOf, score, weekEnd, type DoneSet, type LiftEntry, type Measure, type Training, type Workout } from './read';
@@ -92,37 +92,25 @@ export function repBests(t: Training, exerciseId: string): { reps: number; kg: n
   return out;
 }
 
-export interface RecordBroken { exerciseId: string; day: string; workoutId: string; setId: string; kind: Record_['kind']; value: number; previous: number }
+export interface RecordBroken extends Record_ { day: string; workoutId: string }
 /**
- * The records that fell from one day to another, as each workout's finish screen counts them, replayed in order so a
- * workout typed in later still lands in its place. The first time a lift is done is a starting point, never a record.
+ * The records that fell from one day to another, by the rule of the workout and its finish screen (`bestsIn`), replayed in
+ * order so a workout typed in later still lands in its place. The first time a lift is done is a starting point, never a record.
  */
 export function recordsBetween(t: Training, from: string, to: string): RecordBroken[] {
   const out: RecordBroken[] = [];
   for (const [exerciseId, entries] of t.byLift) {
-    const { logType } = t.info(exerciseId);
-    const kinds: [Record_['kind'], (s: DoneSet) => number][] = logType === 'weightReps' ? [['kg', (s) => (s.reps ? s.kg ?? 0 : 0)], ['e1rm', (s) => e1rmOf([s])]]
-      : logType === 'duration' ? [['duration', (s) => s.durationSec ?? 0]] : logType === 'distance' ? [['distance', (s) => s.distanceM ?? 0]] : [['reps', (s) => s.reps ?? 0]];
-    // the most of each kind in a workout; a weight written without its reps is no record, but a lighter one after it isn't one either
-    const most = (e: LiftEntry) => kinds.map(([kind, of]) => Math.max(0, ...e.sets.map((s) => (kind === 'kg' ? s.kg ?? 0 : of(s)))));
-    let best = kinds.map(() => 0), sameDay: LiftEntry[] = [];
+    const { logType } = t.info(exerciseId), past: DoneSet[] = [];
+    let sameDay: LiftEntry[] = [];
     for (const e of entries) {
       if (e.workout.day > to) break;
-      const raise = (by: LiftEntry[]) => by.map(most).reduce((a, b) => a.map((v, i) => Math.max(v, b[i])), best);
-      if (sameDay[0] && sameDay[0].workout.day !== e.workout.day) { best = raise(sameDay); sameDay = []; }
+      if (sameDay[0] && sameDay[0].workout.day !== e.workout.day) { for (const x of sameDay) past.push(...x.sets); sameDay = []; }
       // within a day only the clock tells which came first
-      const before = raise(sameDay.filter((x) => x.workout.timed && e.workout.timed));
+      const before = sameDay.filter((x) => x.workout.timed && e.workout.timed).flatMap((x) => x.sets);
       sameDay.push(e);
-      let taken = false; // a heavier lift is the one that matters: the estimate counts only when the weight itself is no record
-      kinds.forEach(([kind, of], i) => {
-        const previous = before[i];
-        const set = e.sets.reduce((a, b) => (of(b) > of(a) ? b : a));
-        const value = of(set);
-        if (value <= previous + 1e-9) return;
-        if (!previous || taken || e.workout.day < from) return;
-        taken = true;
-        out.push({ exerciseId, day: e.workout.day, workoutId: e.workout.id, setId: set.id, kind, value: kind === 'e1rm' ? r1(value) : value, previous: kind === 'e1rm' ? r1(previous) : previous });
-      });
+      if (e.workout.day < from) continue;
+      for (const r of bestsIn(logType, e.sets, before.length ? [...past, ...before] : past))
+        out.push({ exerciseId, day: e.workout.day, workoutId: e.workout.id, ...r, ...(r.kind === 'e1rm' ? { value: r1(r.value), previous: r1(r.previous) } : {}) });
     }
   }
   return out.sort((a, b) => a.day.localeCompare(b.day) || a.exerciseId.localeCompare(b.exerciseId));
@@ -290,8 +278,9 @@ export function standout(t: Training, workoutId: string): Standout | null {
   const i = t.workouts.findIndex((w) => w.id === workoutId), w = t.workouts[i];
   if (!w) return null;
   const order: Record_['kind'][] = ['kg', 'e1rm', 'reps', 'duration', 'distance'];
+  const gain = (r: RecordBroken) => (r.previous ? r.value / r.previous : 1); // the first extra weight ever has nothing to be compared with
   const records = recordsBetween(t, w.day, w.day).filter((r) => r.workoutId === w.id)
-    .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.value / b.previous - a.value / a.previous);
+    .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || gain(b) - gain(a));
   if (records.length) return { kind: 'record', record: records[0], more: records.length - 1 };
   // the ones before it, newest first; within a day only the clock tells
   const earlier = t.workouts.slice(0, i).filter((x) => x.day < w.day || (x.timed && w.timed)).reverse();

@@ -7,7 +7,7 @@ import type { SetDone, WeekFocus } from '../engine/model';
 import { fmtClock } from '../engine/time';
 import { fmtNum, kgToDisplay, mToDisplay, type DistanceUnit } from '../engine/units';
 import type { GoalView } from './goals';
-import type { Standout } from './lifts';
+import type { RecordBroken, Standout } from './lifts';
 import type { Muscle, Training } from './read';
 
 export type Lang = 'en' | 'da';
@@ -78,14 +78,23 @@ const TARGET: Record<Suggestion['kind'], [string, string]> = {
 /** Why the next workout asks for what it asks for, in one short line. */
 export const targetLine = (x: Suggestion, lang: Lang) => TARGET[x.kind][lang === 'da' ? 1 : 0];
 
+/** What a record was, in the set's own numbers: "82.5 kg", "+12.5 kg", "12 reps, +10 kg", "60 kg × 12". An estimate is told by the set it is from. */
+export function bestText(t: Training, r: RecordBroken, s: Say, which: 'value' | 'previous' = 'value'): string {
+  const v = r[which], own = t.info(r.exerciseId).logType === 'bodyweightReps', kg = which === 'value' ? r.kg : r.previousKg;
+  if (r.kind === 'kg') return own && !v ? (s.lang === 'da' ? 'uden ekstra vægt' : 'no extra weight') : `${own ? '+' : ''}${load(v, s)}`;
+  if (r.kind === 'duration') return fmtClock(v);
+  if (r.kind === 'distance') return `${fmtNum(v / 1000, s.lang, 2)} km`;
+  const reps = r.kind === 'e1rm' ? r.reps : v;
+  return kg && !own ? `${load(kg, s)} × ${reps}` : `${num(reps ?? 0, s)} reps${kg ? `, +${load(kg, s)}` : ''}`;
+}
 /** The best thing about a workout ("New best in Bench press: 85 kg"). */
 export function standoutLine(t: Training, x: Standout, s: Say): string {
   const da = s.lang === 'da';
   if (x.kind === 'back') return da ? `Første loggede pas i ${num(x.days, s)} dage` : `First logged session in ${num(x.days, s)} days`;
   if (x.kind === 'moreKilos') return da ? `${load(x.kilos, s)} mere end sidst` : `${load(x.kilos, s)} more than last time`;
   if (x.kind === 'moreReps') return da ? `${num(x.reps, s)} ${x.reps === 1 ? 'gentagelse' : 'gentagelser'} mere i ${lift(t, x.exerciseId, s)}` : `${num(x.reps, s)} more ${x.reps === 1 ? 'rep' : 'reps'} in ${lift(t, x.exerciseId, s)}`;
-  const { kind, value, exerciseId } = x.record, name = lift(t, exerciseId, s);
-  const what = kind === 'kg' ? load(value, s) : kind === 'reps' ? `${num(value, s)} reps` : kind === 'duration' ? `${num(Math.floor(value / 60), s)}:${String(Math.round(value % 60)).padStart(2, '0')}` : `${fmtNum(value / 1000, s.lang, 2)} km`;
+  const { kind, exerciseId } = x.record, name = lift(t, exerciseId, s);
+  const what = bestText(t, x.record, s);
   // an estimate isn't something that was lifted, so it isn't given as a number that was
   if (kind === 'e1rm') return da ? `Dit stærkeste sæt i ${name}` : `Your strongest set in ${name}`;
   return da ? `Ny rekord i ${name}: ${what}` : `New best in ${name}: ${what}`;

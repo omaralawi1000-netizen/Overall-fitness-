@@ -103,8 +103,9 @@ export function FoodScreen() {
   });
   const go = useCallback((to: string) => {
     if (to > today || to === day) return;
+    const dir = to > day ? 1 : -1, going = !!target.current && leaving.value === dir;
     target.current = to;
-    leave(to > day ? 1 : -1, 0);
+    if (!going) leave(dir, 0); // on its way there already: it only lands further on
   }, [day, today]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     // the old day is off-screen, so nothing flashes: the new one starts off the other side and keeps the speed
@@ -156,7 +157,7 @@ export function FoodScreen() {
   const dockBottom = insets.bottom + SIZE.tabGap + SIZE.tabBar + 10 + mini;
   return (
     <View style={{ flex: 1 }}>
-      <Screen title={dayTitle(day, today)} contentStyle={{ paddingBottom: dockBottom + 56 + 24 }}
+      <Screen oneLine title={dayTitle(day, today)} contentStyle={{ paddingBottom: dockBottom + 56 + 24 }}
         right={day !== today ? (
           <Press label="Back to today" onPress={() => go(today)} style={[styles.todayBtn, { backgroundColor: ink.track }]}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.todayText, { color: ink.ink }]}>Today</Text>
@@ -268,13 +269,17 @@ function Strip({ strip, day, today, look, onPick }: { strip: ReturnType<typeof w
   // the row follows the finger, leaves with the page under it, and the new week comes in from the other side
   const { width } = useWindowDimensions();
   const x = useSharedValue(0), start = useSharedValue(0), vel = useSharedValue(0);
-  /** -1 or +1 from the let go until that week is here: a second swipe waits for it */
+  /** -1 or +1 from the let go until that week is here */
   const turning = useSharedValue(0);
+  /** a finger that came down in between: it catches the new week when that comes in under it, and let go before that it counts as one week more */
+  const early = useSharedValue(false);
+  const aim = useRef<string | null>(null);
   const last = strip.some((d) => d.isToday || d.future);
-  const turn = (dir: number) => {
+  const turn = (dir: number, more: boolean) => {
     haptic.select();
-    const to = addDays(day, dir * 7);
-    onPick(to > today ? today : to);
+    const to = addDays((more && aim.current) || day, dir * 7);
+    aim.current = to > today ? today : to;
+    onPick(aim.current);
   };
   useLayoutEffect(() => {
     const dir = turning.value;
@@ -286,16 +291,21 @@ function Strip({ strip, day, today, look, onPick }: { strip: ReturnType<typeof w
   const swipe = usePanGesture({
     activeOffsetX: [-14, 14],
     failOffsetY: [-12, 12],
-    onActivate: (e) => { 'worklet'; if (turning.value) return; cancelAnimation(x); start.value = x.value - e.translationX; },
+    onActivate: (e) => { 'worklet'; early.value = turning.value !== 0; if (early.value) return; cancelAnimation(x); start.value = x.value - e.translationX; },
     onUpdate: (e) => {
       'worklet';
       if (turning.value) return;
+      if (early.value) { early.value = false; cancelAnimation(x); start.value = x.value - e.translationX; }
       const t = start.value + e.translationX;
       x.value = t < 0 && last ? -rubberBand(-t, width) : t;
     },
     onDeactivate: (e) => {
       'worklet';
-      if (turning.value) return;
+      if (turning.value || early.value) {
+        const way = e.translationX + projection(e.velocityX);
+        if (turning.value && Math.abs(way) > width * 0.33 && way * turning.value < 0) scheduleOnRN(turn, turning.value, true);
+        return;
+      }
       const land = x.value + projection(e.velocityX), dir = land > width * 0.33 ? -1 : land < -width * 0.33 && !last ? 1 : 0;
       if (!dir) { x.value = withSpring(0, { ...springs.calm, velocity: e.velocityX }); return; }
       turning.value = dir;
@@ -305,7 +315,7 @@ function Strip({ strip, day, today, look, onPick }: { strip: ReturnType<typeof w
         // still this week: a finger caught the page on its way, so the day stayed. The row comes back
         if (turning.value) { turning.value = 0; x.value = withSpring(0, springs.calm); }
       });
-      scheduleOnRN(turn, dir);
+      scheduleOnRN(turn, dir, false);
     },
     onFinalize: () => { 'worklet'; if (!turning.value && Math.abs(x.value) > 0.5) x.value = withSpring(0, springs.calm); },
   });

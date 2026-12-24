@@ -89,7 +89,7 @@ describe('the week strip and titles', () => {
     expect(v.kcal).toMatchObject({ value: 0, trust: 'whole' });
   });
   it('names days plainly', () => {
-    expect([dayTitle('2026-12-06', '2026-12-06'), dayTitle('2026-12-05', '2026-12-06'), dayTitle('2026-12-03', '2026-12-06')]).toEqual(['Today', 'Yesterday', 'Thursday 3 December']);
+    expect([dayTitle('2026-12-06', '2026-12-06'), dayTitle('2026-12-05', '2026-12-06'), dayTitle('2026-12-03', '2026-12-06')]).toEqual(['Today', 'Yesterday', 'Thu 3 December']);
   });
 });
 

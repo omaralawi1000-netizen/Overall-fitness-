@@ -90,8 +90,9 @@ export function lastTime(records: AnyRecord[], exerciseId: string, skipSessionId
   return pastOf(performances(records, exerciseId, skipSessionId), block)[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
 }
 
+type Known = Pick<SetDone, 'kg' | 'reps' | 'durationSec' | 'distanceM'>;
 export interface Bests { kg: number; e1rm: number; reps: number; durationSec: number; distanceM: number }
-export function bestsOf(sets: Pick<SetDone, 'kg' | 'reps' | 'durationSec' | 'distanceM'>[]): Bests {
+export function bestsOf(sets: Known[]): Bests {
   const b: Bests = { kg: 0, e1rm: 0, reps: 0, durationSec: 0, distanceM: 0 };
   for (const s of sets) {
     if (s.kg) b.kg = Math.max(b.kg, s.kg);
@@ -110,7 +111,7 @@ export type NewBest = { kind: 'kg' | 'reps' | 'duration' | 'distance'; kg?: numb
  * than ever; or more reps than ever at this weight or heavier; or longer or further than ever. Assisted: more reps than
  * ever. The first time an exercise is done is a starting point, never a best.
  */
-export function newBest(logType: LogType, now: Omit<SetDone, 'at'>, prior: Omit<SetDone, 'at'>[]): NewBest | null {
+export function newBest(logType: LogType, now: Known, prior: Known[]): NewBest | null {
   if (!prior.length) return null;
   if (logType === 'duration') { const b = Math.max(0, ...prior.map((p) => p.durationSec ?? 0)); return b > 0 && (now.durationSec ?? 0) > b ? { kind: 'duration', durationSec: now.durationSec } : null; }
   if (logType === 'distance') { const b = Math.max(0, ...prior.map((p) => p.distanceM ?? 0)); return b > 0 && (now.distanceM ?? 0) > b ? { kind: 'distance', distanceM: now.distanceM } : null; }
@@ -127,15 +128,49 @@ export function newBest(logType: LogType, now: Omit<SetDone, 'at'>, prior: Omit<
   return null;
 }
 
-/** The sets a tick is compared with: every finished workout of the exercise, plus the other sets ticked today before it. */
+/** The sets a tick is compared with: every finished workout of the exercise, plus the other sets ticked today before it; none the first time it is done. */
 export function priorFor(records: AnyRecord[], session: Session, slot: Slot, set: WorkSet): Omit<SetDone, 'at'>[] {
   const out: Omit<SetDone, 'at'>[] = [];
   for (const p of performances(records, slot.exerciseId, session.id)) for (const s of p.sets) if (countable(s)) out.push(s.done!);
+  // the first workout with an exercise is a starting point as a whole: its second set beats nothing either
+  if (!out.length) return out;
   for (const { slot: sl, sets } of setsOf(records, session.id)) {
     if (sl.exerciseId !== slot.exerciseId) continue;
     for (const s of sets) if (s.id !== set.id && countable(s) && (s.done!.at <= (set.done?.at ?? Infinity))) out.push(s.done!);
   }
   return out;
+}
+
+/**
+ * The bests of one exercise in one workout, for the finish screen, Home and the Coach: only sets the workout itself called
+ * "New best" (`newBest`), so none is told in the set and missing at the end, or the other way round. A lift with a weight has
+ * one: the heaviest ever, else the strongest by estimate, else the most reps ever with that weight. With your own body it can
+ * have two, when they are different sets: the most extra weight ever, and the most reps ever.
+ */
+export function bestsIn<S extends Known & { id: string }>(logType: LogType, sets: S[], prior: Known[]): Omit<Record_, 'exerciseId'>[] {
+  const fell = sets.filter((s) => newBest(logType, s, prior));
+  if (!fell.length) return [];
+  const before = bestsOf(prior), kgOf = (d: Known) => (d.reps ? d.kg ?? 0 : 0), repsOf = (d: Known) => d.reps ?? 0;
+  const top = (of: (d: Known) => number, then: (d: Known) => number = () => 0) => fell.reduce((a, b) => (of(b) - of(a) || then(b) - then(a)) > 0 ? b : a);
+  const kg = (key: 'kg' | 'previousKg', v: number | undefined) => (v ? { [key]: v } : {});
+  if (logType === 'duration' || logType === 'distance') {
+    const key = logType === 'duration' ? 'durationSec' : 'distanceM', s = top((d) => d[key] ?? 0);
+    return [{ kind: logType, value: s[key]!, previous: before[key], setId: s.id }];
+  }
+  const most = top(repsOf, logType === 'bodyweightReps' ? kgOf : undefined);
+  if (logType === 'assisted') return [{ kind: 'reps', value: most.reps!, previous: before.reps, setId: most.id }];
+  const out: Omit<Record_, 'exerciseId'>[] = [], heavy = top(kgOf, repsOf);
+  if (kgOf(heavy) > before.kg + 1e-6) out.push({ kind: 'kg', value: heavy.kg!, previous: before.kg, setId: heavy.id });
+  if (logType === 'bodyweightReps') {
+    const was = Math.max(0, ...prior.filter((d) => d.reps === before.reps).map((d) => d.kg ?? 0));
+    if (most.reps! > before.reps && !(out.length && most.id === heavy.id)) out.push({ kind: 'reps', value: most.reps!, previous: before.reps, setId: most.id, ...kg('kg', most.kg), ...kg('previousKg', was) });
+  } else if (!out.length) {
+    const est = (d: Known) => bestsOf([d]).e1rm, s = top(est);
+    if (est(s) > before.e1rm + 1e-9) out.push({ kind: 'e1rm', value: est(s), previous: before.e1rm, setId: s.id, kg: s.kg, reps: s.reps });
+  }
+  if (out.length) return out;
+  const s = top((d) => epley(d.kg ?? 0, repsOf(d))), was = prior.filter((d) => (d.kg ?? 0) >= s.kg! - 1e-6 && d.reps).reduce((a, b) => ((repsOf(b) - repsOf(a) || (b.kg ?? 0) - (a.kg ?? 0)) > 0 ? b : a));
+  return [{ kind: 'reps', value: s.reps!, previous: was.reps!, setId: s.id, ...kg('kg', s.kg), ...kg('previousKg', was.kg), atWeight: true }];
 }
 
 /** Did this set beat the same set last time? What was gained, or null. Kg in kg; the screen formats it. */
@@ -572,8 +607,10 @@ export function tally(records: AnyRecord[], sessionId: string): { done: number; 
 }
 
 export interface Record_ { exerciseId: string; kind: 'kg' | 'e1rm' | 'reps' | 'duration' | 'distance'; value: number; previous: number; setId: string;
-  /** most reps of a lift with your own body: the extra weight on that set, and on the one it beat */
-  kg?: number; previousKg?: number }
+  /** most reps: the weight on that set (extra weight, with your own body), and on the one it beat; an estimate: the set it is from */
+  kg?: number; previousKg?: number; reps?: number;
+  /** not the most reps ever, but the most with this weight or a heavier one */
+  atWeight?: true }
 export interface Summary {
   durationMs: number;
   sets: number;
@@ -600,7 +637,7 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
   const earlier = (s: Session) => (timed(s) && timed(session) ? endOf(s) < endOf(session) : (s.day ?? '') < (session.day ?? ''));
   const groups = setsOf(records, sessionId);
   const exercises: Summary['exercises'] = [];
-  const recs: Record_[] = [];
+  const recs: Record_[] = [], judged = new Set<string>();
   let sets = 0, volumeKg = 0;
   for (const g of groups) {
     const done = g.sets.filter((s) => s.done && !s.skipped);
@@ -613,31 +650,15 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
     const score = (d: SetDone) => (lt === 'duration' ? d.durationSec ?? 0 : lt === 'distance' ? d.distanceM ?? 0 : lt === 'assisted' ? -(d.kg ?? 1e6) : epley(d.kg ?? 0, d.reps ?? 0));
     const best = [...work].sort((a, b) => score(b.done!) - score(a.done!) || (b.done!.reps ?? 0) - (a.done!.reps ?? 0))[0]?.done;
     exercises.push({ exerciseId: g.slot.exerciseId, logType: lt, sets: done.length, ...(best ? { best: { kg: best.kg, reps: best.reps, durationSec: best.durationSec, distanceM: best.distanceM } } : {}) });
+    // the same exercise twice in one workout is one lift: judged once, on all its sets
+    if (judged.has(g.slot.exerciseId)) continue;
+    judged.add(g.slot.exerciseId);
     const prior = performances(records, g.slot.exerciseId, sessionId).filter((p) => earlier(p.session)).flatMap((p) => p.sets.filter(countable).map((s) => s.done!));
-    if (!prior.length || !work.length) continue;
-    const before = bestsOf(prior);
-    const take = (kind: Record_['kind'], value: (d: SetDone) => number, prev: number) => {
-      let top: WorkSet | undefined;
-      for (const s of work) if (!top || value(s.done!) > value(top.done!)) top = s;
-      if (!top || prev <= 0 || value(top.done!) <= prev + 1e-9) return;
-      // the same exercise twice in one workout: the better of the two
-      const had = recs.findIndex((r) => r.exerciseId === g.slot.exerciseId && r.kind === kind);
-      if (had >= 0 && recs[had].value >= value(top.done!)) return;
-      const most = (sets: SetDone[], v: number) => (lt === 'bodyweightReps' ? Math.max(0, ...sets.filter((d) => value(d) === v).map((d) => d.kg ?? 0)) : 0);
-      const kg = most(work.map((s) => s.done!), value(top.done!)), previousKg = most(prior, prev);
-      recs.splice(had < 0 ? recs.length : had, 1, { exerciseId: g.slot.exerciseId, kind, value: value(top.done!), previous: prev, setId: top.id, ...(kg ? { kg } : {}), ...(previousKg ? { previousKg } : {}) });
-    };
-    if (lt === 'weightReps') {
-      take('kg', (d) => (d.reps ? d.kg ?? 0 : 0), before.kg);
-      take('e1rm', (d) => (d.kg && d.reps && d.reps <= 12 ? epley(d.kg, d.reps) : 0), before.e1rm);
-    } else if (lt === 'bodyweightReps' || lt === 'assisted') take('reps', (d) => d.reps ?? 0, before.reps);
-    else if (lt === 'duration') take('duration', (d) => d.durationSec ?? 0, before.durationSec);
-    else if (lt === 'distance') take('distance', (d) => d.distanceM ?? 0, before.distanceM);
+    const mine = groups.filter((o) => o.slot.exerciseId === g.slot.exerciseId).flatMap((o) => o.sets.filter(countable));
+    recs.push(...bestsIn(lt, mine.map((s) => ({ ...s.done!, id: s.id })), prior).map((r) => ({ exerciseId: g.slot.exerciseId, ...r })));
   }
-  // a heavier lift is the one that matters; e1RM only when the weight itself isn't a record
   const order: Record_['kind'][] = ['kg', 'e1rm', 'reps', 'duration', 'distance'];
-  const shown = recs.filter((r) => !(r.kind === 'e1rm' && recs.some((k) => k.exerciseId === r.exerciseId && k.kind === 'kg')))
-    .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  const shown = recs.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 
   const prior = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId && earlier(r));
   const key = (s: Session) => (session.routineId ? s.routineId === session.routineId : s.name.trim().toLowerCase() === session.name.trim().toLowerCase());

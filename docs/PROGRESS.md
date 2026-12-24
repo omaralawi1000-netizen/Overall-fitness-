@@ -184,11 +184,14 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
   - **A note steps aside for a sheet** that opens after it (a food, the number pad, a menu) and comes back with its Undo when the sheet has closed.
   - **The reminder to train on the minute.** The OnePlus gives an ordinary alarm up to an hour of slack, exact or not. So an ordinary one goes off 75 minutes before and sets an alarm clock's, whose sign shows only for that last stretch (`Remind.kt`).
   - **A planned workout another one was done instead of** can be moved, traded or skipped, by hand and by the Coach; before, "It's already done", and the Coach took next week's.
-  - **A pull-up's record says its extra weight.** Known and left: in the workout a heavier extra weight counts as a best, on the finish screen, Home and the Coach only more reps do.
+  - **A pull-up's record says its extra weight.**
   - For the polish: the Move sheet is full height and more than half empty.
   - **GitHub's phone on `447a8443` (run 51642445818, 24 Dec):** first opening 10 of 10, watch 10 of 10, lock screen 26 of 26, the Thursday 31 of 33. One of the two was the test's own: the routine's page was
     there, but the app writes "20 s" with a space that never breaks and the test looked for a plain one. The other: the quick swipe on Food's week row did nothing. That emulator passes on only a few points of a
-    swipe, so probably the test too, but not proven; the next run moves the finger point by point and notes which way turned the week. Try step 37's swipe by hand on the OnePlus.
+    swipe, so probably the test too, but not proven; the next run moves the finger point by point and notes which way turned the week. On the OnePlus the swipe works, quick and slow, so it was the test.
+  - **After `f30242fe`, not on a phone yet (step 39):** one rule for a new best everywhere (`docs/progress-numbers.md`): what the workout calls a best is also one on the finish screen, Home and with the Coach,
+    extra weight on pull-ups included. Before, a weight could also be missing at the end (60 kg × 17 while 100 kg stood), and the second set of an exercise never done before got "New best". Food's day title
+    is one line ("Thu 17 December"), so the row of days stays still; a second quick swipe on it counts as one more week, or catches the new one.
   - **One rule for counting sets:** "9 sets" of a workout is every set ticked, warm-ups too, as on Train, in the workout and on the lock screen (`Workout.ticked`). Weeks, muscles and progress count working sets, and a screen that shows those says "working sets".
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)

@@ -221,6 +221,11 @@ describe('the lines', () => {
     expect(standoutLine(t, record('kg', 100), { lang: 'en', unit: 'lb' })).toBe('New best in Barbell Bench Press: 220.46 lb');
     expect(standoutLine(t, record('e1rm', 107.3), en)).toBe('Your strongest set in Barbell Bench Press');
     expect(standoutLine(t, record('duration', 95), en)).toBe('New best in Barbell Bench Press: 1:35');
+    // extra weight says it is extra, and a set at a weight says both numbers
+    const best = (exerciseId: string, r: object) => standoutLine(t, { kind: 'record', more: 0, record: { exerciseId, day: MON, workoutId: 'w', setId: 's', ...r } } as never, en);
+    expect(best('pull-up', { kind: 'kg', value: 12.5, previous: 0 })).toBe('New best in Pull-up: +12.5 kg');
+    expect(best('pull-up', { kind: 'reps', value: 12, previous: 11, kg: 10 })).toBe('New best in Pull-up: 12 reps, +10 kg');
+    expect(best('bench-press', { kind: 'reps', value: 17, previous: 15, kg: 60, atWeight: true })).toBe('New best in Barbell Bench Press: 60 kg × 17');
     expect(targetLine({ kind: 'again', sets: [] }, 'da')).toBe('Sidst var lettere, så tilbage til vægten fra før');
     const card = l.put({ kind: 'memory', text: 'x', topic: 'goal', scope: 'standing', validFrom: MON, lastSeen: 1, origin: 'said', goal: { metric: 'weight', target: 80, startDate: MON } } as never);
     expect(paceLine(goalView(l.read(), card), 'en')).toBe('No weigh-in yet.');
