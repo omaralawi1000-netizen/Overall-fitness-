@@ -44,6 +44,19 @@ describe('what he did is written down', () => {
     expect(shown.offers).toEqual([]);
   });
 
+  // Omar, 24 Dec: "Say it out loud, like 500 grams of skyr, 200 grams of blueberries or something like that."
+  it.each([
+    ['en', '500 grams of skyr, 200 grams of blueberries'], ['en', 'I ate 500 grams of skyr with 200 grams of blueberries'], ['en', 'five hundred grams of skyr, two hundred grams of blueberries'],
+    ['en', '500 grams of skyr 200 grams of blueberries'], ['da', '500 gram skyr og 200 gram blåbær'], ['da', 'fem hundrede gram skyr, to hundrede gram blåbær'],
+  ] as const)('%s, said out loud: "%s" is logged at once with exactly those amounts, by the phone itself', async (lang, said) => {
+    for (const noKey of [true, false]) {
+      const f = await fresh();
+      const r = await send(f.e, newTalk(), said, { now: f.c.now(), tz: TZ, lang, noKey, ask: async () => { throw Error('no AI needed'); } });
+      expect(f.e.all('food').map((x) => [x.foodRef ? x.name.toLowerCase() : x.name, x.grams])).toEqual([[expect.stringContaining('skyr'), 500], [expect.stringContaining('blåbær'), 200]]);
+      expect(r.ok && [r.answer.shown.offers.length, r.answer.shown.did.length]).toEqual([0, 1]);
+    }
+  });
+
   it('a food he has logged himself keeps his own numbers, for the new amount', async () => {
     const { e, tell } = await chat([meal('f1', 'My own bread', yesterday, 100, 300)]);
     await tell('had 50 g of my own bread', eat('My own bread', 50, { kcal: 90 }));
