@@ -6,6 +6,7 @@
 import type { AnyRecord, Plan, Settings } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { defaultSettings, TARGET_RANGE } from '../engine/settings';
+import { fmtNum } from '../engine/units';
 import { newId } from '../engine/util';
 import { sportText } from '../engine/week-words';
 import { weekPlan } from '../engine/week';
@@ -64,10 +65,11 @@ export function foodTargets(records: AnyRecord[], aim: string, said: string, env
   const lean = cm ? Math.min(kg!, 27 * (cm / 100) ** 2) : kg!, protein = Math.round((lean * (way === 'lose' ? 2 : 1.8)) / 5) * 5;
   const was = settings?.targets, body = { ...settings?.body, ...(cm ? { heightCm: cm } : {}), ...(born ? { birthYear: born } : {}), ...(sex ? { sex } : {}) };
   const sameBody = JSON.stringify(Object.entries(body).sort()) === JSON.stringify(Object.entries(settings?.body ?? {}).sort());
-  if (was?.kcal === kcal && was.protein === protein && sameBody) return { why: `their targets are ${kcal} kcal and ${protein} g protein already, and that fits` };
+  const weighed: Op[] = told && last?.kg !== told ? [{ op: 'create', record: { id: newId('bw'), kind: 'bodyweight', day: env.today, kg: told } as NewRecord }] : [];
+  if (was?.kcal === kcal && was.protein === protein && sameBody) return weighed.length ? { ops: weighed, label: `${da ? 'Vejning' : 'Weigh-in'}: ${fmtNum(told!, env.lang, 1)} kg`, says: ` Their targets of ${kcal} kcal and ${protein} g protein still fit that weight, so those stay.` } : { why: `their targets are ${kcal} kcal and ${protein} g protein already, and that fits` };
   const ops: Op[] = settings ? [{ op: 'update', id: settings.id, set: sameBody ? {} : { body }, target: { key: 'kcal', before: was?.kcal, value: kcal } }, { op: 'update', id: settings.id, set: {}, target: { key: 'protein', before: was?.protein, value: protein } }]
     : [{ op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings(), body, targets: { kcal, protein } } as NewRecord }];
-  if (told && last?.kg !== told) ops.push({ op: 'create', record: { id: newId('bw'), kind: 'bodyweight', day: env.today, kg: told } as NewRecord });
+  ops.push(...weighed);
   const pace = way === 'lose' ? ', less to lose fat' : way === 'gain' ? ', more to gain' : '';
   return { ops, label: da ? `Dagens mål: ${kcal} kcal og ${protein} g protein` : `Daily targets: ${kcal} kcal and ${protein} g protein`,
     says: ` ${own ? `From their own log: about ${own} kcal holds their weight` : `An estimate from their body and ${week} training ${week === 1 ? 'day' : 'days'} a week: about ${Math.round(hold / 50) * 50} kcal holds their weight`}${pace}. Say it is a start: after two or three weeks of logged food and a few weigh-ins it is worked out from their own numbers.${told && last?.kg !== told ? ` Their weight, ${told} kg, is logged with it.` : ''}` };

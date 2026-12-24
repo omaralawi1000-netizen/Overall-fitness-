@@ -37,8 +37,14 @@ const minutesIn = (s: string): number | undefined => {
   const clock = /(\d+):([0-5]\d)/u.exec(s), hours = /(\d+(?:[.,]\d+)?)\s*(?:h(?:ours?|rs?)?|t(?:imer?)?)(?!\p{L})(?:\s*(?:and|og)?\s*(\d{1,2}))?/iu.exec(s);
   return clock ? Number(clock[1]) * 60 + Number(clock[2]) : hours ? Math.round(num(hours[1]) * 60) + Number(hours[2] ?? 0) : /\d/u.test(s) ? Number(/\d+/u.exec(s)![0]) : undefined;
 };
-/** "2 min", "1:30", "90", "90 seconds" */
-const secondsIn = (s: string) => { const clock = /(\d+):([0-5]\d)/u.exec(s); if (clock) return Number(clock[1]) * 60 + Number(clock[2]); const m = /(\d+(?:[.,]\d+)?)\s*(m\w*)?/iu.exec(s); return m ? Math.round(num(m[1]) * (m[2] || num(m[1]) < 10 ? 60 : 1)) : undefined; };
+/** "2 min", "1:30", "1 min 30 s", "90", "5 seconds"; a bare number under ten is minutes */
+const secondsIn = (s: string): number | undefined => {
+  const clock = /(\d+):([0-5]\d)/u.exec(s), of = (re: RegExp) => num(re.exec(s)?.[1] ?? '0');
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  const more = String.raw`(\d+(?:[.,]\d+)?)\s*(?:(?:more|extra|ekstra|mere)\s+)?`, told = of(new RegExp(`${more}m(?:in\\p{L}*)?(?!\\p{L})`, 'iu')) * 60 + of(new RegExp(`${more}s(?:e[ck]\\p{L}*)?(?!\\p{L})`, 'iu'));
+  const bare = /\d+(?:[.,]\d+)?/u.exec(s), n = bare ? num(bare[0]) : undefined;
+  return Math.round(told) || (n === undefined ? undefined : Math.round(n * (n < 10 ? 60 : 1)));
+};
 
 export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
   const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), thing = s.exercise.trim(), to = s.to.trim();

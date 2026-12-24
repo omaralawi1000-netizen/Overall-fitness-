@@ -6,6 +6,7 @@ import type { AnyRecord, FoodItem, FoodLog, FoodPart } from '../engine/model';
 import type { Op } from '../engine/plan';
 import { addDays, diffDays } from '../engine/time';
 import { dayWord } from '../engine/week-words';
+import { fmtNum } from '../engine/units';
 import { noonOf } from '../engine/when';
 import { settingsIn } from '../engine/log';
 import { after } from '../engine/week';
@@ -136,10 +137,11 @@ export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       const it = savedNamed(records, thing);
       if ('why' in it) return it;
       const meal = namedMeal(s.to);
-      const made = it.type === 'meal' ? logMeal(it, { ...w, ...(meal ? { meal } : {}) }) : logOne(it, s.to, { ...w, ...(meal ? { meal } : {}) });
+      if (it.type === 'meal' && GRAMS.test(s.to)) return { why: `${it.name} is several foods: say how much of the whole meal, like half or 2, or log the foods with their own grams` };
+      const times = howMany(s.to), made = it.type === 'meal' ? logMeal(it, { ...w, times, ...(meal ? { meal } : {}) }) : logOne(it, s.to, { ...w, ...(meal ? { meal } : {}) });
       if ('error' in made) return { why: made.error };
       const ops = made.action.ops!, rows = ops.flatMap((o) => (o.op === 'create' ? [o.record as unknown as FoodLog] : []));
-      return { ops, label: `${t('Logged', 'Loggede')} ${it.name}${rows.length === 1 ? `, ${amountLabel(rows[0], env.lang).replace(/^(?=\D+$)/u, '1 ')}` : ''}: ${partKcal(rows, 'kcal')} kcal, ${partKcal(rows, 'protein')} g protein${day === env.today ? '' : ` (${dayIs(day, env)})`}`, says: then(ops, day) };
+      return { ops, label: `${t('Logged', 'Loggede')} ${it.type === 'meal' && times !== 1 ? `${fmtNum(times, env.lang, 2)} × ` : ''}${it.name}${rows.length === 1 ? `, ${amountLabel(rows[0], env.lang).replace(/^(?=\D+$)/u, '1 ')}` : ''}: ${partKcal(rows, 'kcal')} kcal, ${partKcal(rows, 'protein')} g protein${day === env.today ? '' : ` (${dayIs(day, env)})`}`, says: then(ops, day) };
     }
     case 'recipe': {
       if (!thing) return { why: 'thing needs the name of the dish' };
@@ -224,11 +226,14 @@ function savedNamed(records: AnyRecord[], said: string): FoodItem | { why: strin
   return { why: fits.length ? `"${said}" can be ${fits.map((x) => x.name).join(' or ')}` : `nothing saved is called "${said}". Saved: ${all.map((x) => x.name).slice(0, 30).join(', ') || 'nothing yet'}` };
 }
 
+const GRAMS = /(\d+(?:[.,]\d+)?)\s*(g|gram|grams|ml)(?!\p{L})/iu;
+/** "half", "double", "2 servings", "1/2"; one when no number is said */
+const howMany = (said: string) => (/(?<!\p{L})(?:half|halv|halvdelen)(?!\p{L})|1\/2|½/iu.test(said) ? 0.5 : /(?<!\p{L})(?:double|twice|dobbelt)/iu.test(said) ? 2 : num(/\d+(?:[.,]\d+)?/u.exec(said)?.[0] ?? '1') || 1);
 /** some of a saved recipe or own food: "2 servings", "half", "300 g", else one serving (or its first portion, else 100) */
 function logOne(it: FoodItem, said: string, w: { at: number; tz: string; dayStartHour: number; meal?: string }) {
   const food = itemFood(it);
   if (!food) return { error: `the weight of ${it.name} is not known: save it again with grams, or log it as an estimate` };
-  const { meal, ...when } = w, grams = /(\d+(?:[.,]\d+)?)\s*(g|gram|grams|ml)(?!\p{L})/iu.exec(said), much = /(?<!\p{L})(?:half|halv|halvdelen)/iu.test(said) ? 0.5 : num(/(\d+(?:[.,]\d+)?)/u.exec(said)?.[1] ?? '1');
+  const { meal, ...when } = w, grams = GRAMS.exec(said), much = howMany(said);
   const p = food.portions.find((x) => /whole|hele/iu.test(said) && x.id === 'whole') ?? food.portions[0];
   return logFoods([{ food, qty: grams ? { amount: num(grams[1]), unit: food.basis } : p ? { amount: much, unit: 'portion', portionId: p.id } : { amount: 100, unit: food.basis }, ...(meal ? { meal } : {}) }], when);
 }

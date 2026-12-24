@@ -150,13 +150,16 @@ export function saveMeal(name: string, from: FoodLog[] | (LogItem | FoodPart)[])
   return { id, action: { type: 'foodItem.add', label: `Saved the meal ${name.trim()}`, ops: [{ op: 'create', record: { id, kind: 'foodItem', type: 'meal', name: name.trim(), parts } as NewRecord }] } };
 }
 
-/** Log a saved meal: each of its foods, as saved, in one action (one Undo). */
-export function logMeal(it: FoodItem, w: When & { meal?: string }): { action: ActionInput } | { error: string } {
+/** Log a saved meal, or `times` of it (0.5: half): each of its foods in one action (one Undo). */
+export function logMeal(it: FoodItem, w: When & { meal?: string; times?: number }): { action: ActionInput } | { error: string } {
   if (it.type !== 'meal' || !it.parts?.length) return { error: `${it.name} is not a saved meal` };
   const meal = w.meal ?? defaultMeal(w.at, w.tz);
   const day = dayKeyAt(w.at, w.tz, w.dayStartHour ?? 0);
+  const k = w.times ?? 1, some = (v: number) => (k === 1 ? v : Math.round(v * k * 10) / 10);
+  const part = (p: FoodPart): FoodPart => ({ ...p, portion: { ...p.portion, amount: some(p.portion.amount) }, ...(p.grams !== undefined ? { grams: some(p.grams) } : {}), ...(p.ml !== undefined ? { ml: some(p.ml) } : {}),
+    nutrients: Object.fromEntries(Object.entries(p.nutrients).map(([n, v]) => [n, some(v as number)])) });
   const ops: Op[] = it.parts.map((p) => ({ op: 'create', record: {
-    id: newId('f'), kind: 'food', at: w.at, tz: w.tz, day, meal, ...p, estimated: !!p.estimated, ...(w.source ? { source: w.source } : {}),
+    id: newId('f'), kind: 'food', at: w.at, tz: w.tz, day, meal, ...part(p), estimated: !!p.estimated, ...(w.source ? { source: w.source } : {}),
   } as NewRecord }));
   return { action: { type: 'food.log', label: `Logged ${it.name} (${it.parts.length} ${it.parts.length === 1 ? 'food' : 'foods'})`, ...(w.source ? { source: w.source } : {}), ops } };
 }

@@ -45,6 +45,13 @@ describe('a photo sent to the Coach', () => {
     expect(t.asked.map((r) => !!r.turns.at(-1)!.photo)).toEqual([true, true, true, false]);
     expect(t.asked[1].system).toContain('already answered'); expect(t.asked[3].system).not.toContain('PHOTO:');
   });
+  it('a photo of theirs is not for a guest, and a guest\'s not for them', async () => {
+    const t = await talk([{}, {}, {}, {}, {}]), seen = () => t.asked.map((r) => r.turns.at(-1)!.photo?.data);
+    await t.tell(photoText('', 'en'), PLATE); await t.tell('I am a guest. What is in the picture?'); await t.tell(photoText('and this one', 'en'), DINNER); await t.tell('is it any good for me');
+    expect(seen()).toEqual(['UExBVEU=', undefined, 'RElOTkVS', 'RElOTkVS']);
+    await t.tell('I\'m the owner again. What was on my plate?');
+    expect(seen().at(-1)).not.toBe('RElOTkVS');
+  });
   it('sending again after a failed answer sends the photo again', async () => {
     const t = await talk([{ error: 'No connection.' }, {}]);
     expect((await t.tell(photoText('', 'en'), PLATE)).ok).toBe(false);

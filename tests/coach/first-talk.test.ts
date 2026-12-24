@@ -62,6 +62,8 @@ describe('how much to eat', () => {
     expect(p.settings()).toMatchObject({ targets: { kcal: 2150, protein: 165 }, body: { heightCm: 181, birthYear: 2004, sex: 'male' } });
     expect(p.all().filter((x): x is Bodyweight => x.kind === 'bodyweight' && !x.deleted).map((x) => x.kg)).toEqual([82]);
     expect(p.say('app', 'food_targets', 'lose').says).toContain('already, and that fits');
+    // a new weight they said is kept, also where the targets stay
+    expect(p.say('app', 'food_targets', 'lose', '83 kg').says).toContain('READY: Weigh-in: 83 kg. Their targets of 2150 kcal and 165 g protein still fit');
     expect((await p.e.undo(id)).status).toBe('saved');
     expect(p.all().filter((x) => !x.deleted && x.kind === 'bodyweight')).toEqual([]);
   });

@@ -87,6 +87,12 @@ describe('food', () => {
     expect(r.says[0]).toContain('is then 726 of 2400 kcal and 112 of 160 g protein');
     await r.undo();
   });
+  it('a button to copy a meal is for that meal as it was: corrected since, it is not the same one', async () => {
+    const p = await person(), stamp = () => { const steps = planDesk(p.all(), p.env()); steps.run(st('copy_food', 'breakfast', '', 'yesterday')); const m = planSteps(p.all(), steps.steps(), p.env()); return 'ops' in m ? planStamp(p.all(), m.ops) : ''; }, was = stamp();
+    expect(stamp()).toBe(was);
+    await make(p, [st('wrong_food', 'skyr', '300 g', 'yesterday')]);
+    expect(stamp()).not.toBe(was);
+  });
   it('one food out of a meal, to another meal and another day', async () => {
     const p = await person(), r = await make(p, [st('move_food', 'the chicken', 'dinner yesterday')]);
     expect(p.foods(MON)).toContain('dinner Chicken breast 180'); expect(p.foods(TODAY)).toEqual([]);
@@ -129,6 +135,10 @@ describe('food', () => {
     const r = await make(p, [st('log_saved', 'my breakfast', 'breakfast')]);
     expect(p.foods(TODAY)).toHaveLength(3); expect(r.label).toBe('Logged My breakfast: 429 kcal, 56 g protein');
     await r.undo();
+    const half = await make(p, [st('log_saved', 'my breakfast', 'half, breakfast')]);
+    expect(half.label).toBe('Logged 0.5 × My breakfast: 215 kcal, 28 g protein'); expect(p.foods(TODAY)).toEqual(['breakfast Blueberries 100', 'breakfast Skyr naturel 250', 'lunch Chicken breast 180']); await half.undo();
+    expect((await make(p, [st('log_saved', 'my breakfast', '2 servings, breakfast')])).label).toBe('Logged 2 × My breakfast: 858 kcal, 113 g protein');
+    expect(said(p, st('log_saved', 'my breakfast', '300 g'))).toContain('say how much of the whole meal');
     const w = await make(p, [st('save_meal', 'Evening oats', 'oats 80 g, milk 200 ml')]);
     expect(w.label).toMatch(/^Saved the meal Evening oats: .*80 g.*200 ml.*kcal/u);
   });
@@ -214,6 +224,8 @@ describe('the open workout', () => {
     await make(p, [st('rest', '', '3 min')]); expect(left()).toBe(180);
     await make(p, [st('rest', '', '+30')]); expect(left()).toBe(210);
     await make(p, [st('rest', '', '-60')]); expect(left()).toBe(150);
+    await make(p, [st('rest', '', '+5 seconds')]); expect(left()).toBe(155);
+    for (const [says, sec] of [['1 min 30 s', 90], ['30 more seconds', 30], ['45', 45], ['4', 240], ['2,5 min', 150]] as const) { await make(p, [st('rest', '', says)]); expect([says, left()]).toEqual([says, sec]); }
     await make(p, [st('rest', '', 'skip')]); expect(p.session(TODAY).rest ?? null).toBeNull();
   });
   it('without one, it says so', async () => {
