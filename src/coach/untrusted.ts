@@ -11,6 +11,7 @@ import { readBodyweight, readWater } from '../engine/parse/body';
 import { requestsCheckInWithdrawal } from './check-in';
 import { sentencesOf } from './language';
 import { FORGOT } from './privacy';
+import { sportNamed } from '../engine/week-words';
 
 export type UntrustedSource = 'web' | 'label' | 'product' | 'tool';
 
@@ -154,6 +155,9 @@ const PLAN_WORDS = { move_session: words('move|push|shift|do|flyt|ryk|skub|tag')
 const MAYBE = words('might|maybe|perhaps|probably|not sure|usually|normally|wish|måske|nok|ved ikke|plejer|gad vide');
 export const tellsPlan = (name: 'move_session' | 'skip_sessions' | 'change_plan', text: string): boolean =>
   (tells(name, text) || (saysNotTo(text) && PLAN_WORDS[name].test(text.replace(NOT_ASKED, ' ')))) && !MAYBE.test(text) && !ADVICE.test(text);
+/** "two days maybe, I play football tuesdays at 7": how their week is, said flat out, whatever they are unsure of beside it */
+const NOT_SURE = words('might|maybe|perhaps|probably|not sure|used to|like to|want to|wanna|thinking|måske|nok|ved ikke|plejede|gerne|overvejer');
+export const saysSport = (text: string): boolean => text.split(/[,.;!?\n]|(?<!\p{L})(?:and|but|og|men)(?!\p{L})/u).some((x) => !!sportNamed(x) && !NOT_SURE.test(x) && !ASKING.test(x) && !ADVICE.test(x) && !saysNotTo(x)) && !/\?/u.test(text);
 const SAYS_SAVED = /(?<!\p{L})(?:logged|saved|noted|added|recorded|logget|gemt|noteret|tilføjet|skrevet ned|registreret)(?!\p{L})/iu;
 const NOT_SAVED = /(?<!\p{L})(?:not|nothing|never|isn['’]t|haven['’]t|hasn['’]t|wasn['’]t|didn['’]t|can['’]t|couldn['’]t|no|if|once|when|you(?:['’]ve| have)?|ikke|intet|aldrig|ingen|hvis|når|du har|har du)(?!\p{L})/iu;
 /** "Your watch already logged the four hours": it was there before they said a word, nothing is promised */

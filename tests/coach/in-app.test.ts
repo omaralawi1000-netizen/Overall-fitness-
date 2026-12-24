@@ -409,6 +409,8 @@ describe('settings, exercises and pages', () => {
     const p = await person(); expect(inAppNote(p.all(), p.env())).toBe('');
     await make(p, [st('save_meal', 'My breakfast', 'breakfast', 'yesterday')]); await p.start(TODAY); p.c.set(p.c.now() + 10 * 60_000);
     expect(inAppNote(p.all(), p.env())).toBe('The open workout, Push: running, 10 min.\nSAVED FOOD (do_in_app log_saved): saved meals: My breakfast.');
+    // "your workout shows 2580 minutes" (24 Dec)
+    p.c.set(p.c.now() + 43 * 3_600_000); expect(inAppNote(p.all(), p.env())).toContain(`The open workout, Push: left open since ${TODAY}.`);
   });
 });
 

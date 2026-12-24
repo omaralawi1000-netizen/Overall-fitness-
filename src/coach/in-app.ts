@@ -7,13 +7,14 @@
 import type { AnyRecord, MemoryCard } from '../engine/model';
 import type { Op } from '../engine/plan';
 import { createExercise, deleteExercise, editExercise, MUSCLES } from '../engine/own-exercises';
+import { settingsIn } from '../engine/log';
 import { copyRoutine } from '../engine/routines';
 import { readSetting, SETTING_KEYS, SETTINGS, settingOps, setWeightStep, shown } from '../engine/settings';
 import { exerciseInfo, exerciseName } from '../engine/training';
 import { addDays, dayKeyAt, wallClock } from '../engine/time';
 import { fmtNum } from '../engine/units';
 import { after } from '../engine/week';
-import { openDrafts } from '../engine/workout';
+import { forgotten, openDrafts, sessionDay } from '../engine/workout';
 import { savedItems } from '../food/items';
 import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalView, type GoalInput } from '../progress/goals';
 import { readTraining } from '../progress/read';
@@ -79,7 +80,7 @@ export function inAppNote(records: AnyRecord[], env: Env): string {
   const names = (type: 'meal' | 'recipe' | 'own') => savedItems(records, type).slice(0, 25).map((x) => x.name).join(', '), open = openDrafts(records)[0];
   const saved = ([['meal', 'saved meals'], ['recipe', 'recipes'], ['own', 'own foods']] as const).flatMap(([k, l]) => (names(k) ? [`${l}: ${names(k)}`] : []));
   const usual = Object.values(usualOf(records, env)).map((m) => `${m.slot} ${m.name.en}${m.kcal ? ` (${m.kcal} kcal, ${m.protein} g protein)` : ''}`);
-  return [...(usual.length ? [`USUAL MEALS (do_in_app copy_food "usual breakfast"): ${usual.join('; ')}.`] : []), ...(open ? [`The open workout, ${open.name}: ${restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
+  return [...(usual.length ? [`USUAL MEALS (do_in_app copy_food "usual breakfast"): ${usual.join('; ')}.`] : []), ...(open ? [`The open workout, ${open.name}: ${forgotten(records, open, env.now) ? `left open since ${sessionDay(open, settingsIn(records)?.dayStartHour ?? 0)}` : restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
 }
 
 /** "I didn't train today" at 00:20 is about the evening that just ended, not about the day that began twenty minutes ago. */

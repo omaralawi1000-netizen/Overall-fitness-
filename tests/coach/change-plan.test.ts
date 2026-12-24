@@ -503,6 +503,10 @@ describe('in the conversation', () => {
     expect(p.state()).toBe(before);
     expect(m.a!.offer).toBeTruthy();
   });
+  it.each([['two days maybe, I play football tuesdays at 7', 1], ['jeg spiller fodbold om tirsdagen, måske træne to gange', 1], ['maybe I start with football on tuesdays', 0], ['should I play football tuesdays?', 0]] as const)('a sport of their week, "%s": %i saved at once', async (words, saved) => {
+    const p = await person(), t = talk(p, [{ calls: [st('also', { to: 'football', when: 'every tuesday 19:00', told: 'yes' })], say: 'Two days fit around it.' }]), m = await t.tell(words);
+    expect(m.a!.did.length).toBe(saved); expect(!!m.a!.offer).toBe(!saved);
+  });
   it.each(["I'm considering swapping cable flies for pec deck", 'Jeg overvejer at skifte cable fly ud med pec deck', 'maybe pec deck is better than cable flies'])('"%s" weighs it: a button', async (words) => {
     const p = await person(), before = p.state(), t = talk(p, [{ calls: [st('swap', { exercise: 'cable fly', to: 'pec deck', told: 'yes' })], say: 'I would.' }]);
     const m = await t.tell(words);
