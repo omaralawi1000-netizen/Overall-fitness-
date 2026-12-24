@@ -1,6 +1,6 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00, last changed 15:50. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 16:00. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
 - **It starts nothing.** No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
@@ -13,20 +13,15 @@ Written 24 December 2026, 05:00, last changed 15:50. For the session that polish
 
 His answer, 24 Dec 04:54: "We do that in the session. In the all-in-one polish session. So one session has it all, I think." And: "you need to use logic yourself". So what already has a look goes into the session and is decided there with logic, without asking him again first. **That he said to decide it is not the same as him saying it looks good:** he still sees every screen before it goes live.
 
-**Needs his eyes before the session can start,** one at a time (he gets overwhelmed by many things at once, 22 Dec 22:50):
+**Every main screen now has a look to start from.** On 24 Dec 15:50 he picked the workout (the floor with the man's shadow, section 7) and the Coach ("the place answers", section 11). Both are picks of a look, not a yes to the live app. The coordinator asked him the same minute if the session should start, with the workout first. **It starts on his yes, not before.**
 
-| | What | What is ready | What he must answer |
-|---|---|---|---|
-| 1 | **The workout** | Four pictures side by side; rough moving versions are being made | Which one (section 7) |
-| 2 | **The Coach, a voice you talk to** | Three moving concepts, promised to him 24 Dec 04:54 | Which one (section 11) |
-| 3 | **The first time you open the app** | Drawn together with the Coach concepts | Which one (section 10) |
-| 4 | **The app icon and the start picture** | Nothing. Last, so they fit the looks of the workout and the Coach | Which one (section 10) |
+**Still needs a look, last:** the app icon and the start picture, so they fit the rest (section 10).
 
 Already in front of him, he can answer any time: the lock screen card (section 8). The rest timer follows the workout's look and needs no pick of its own.
 
-**Goes straight into the session:** Home's big number, which he stopped until then (24 Dec 15:42, section 3); You, goals, the weekly review and settings (section 9); Health's full pages, which he has not seen (section 6); Home's widget sizes (section 3); the small pages (section 10). The session does not invent new screens: designing and polishing at the same time is how the whole-app version of 23 December got too big and forgot things (*Claude's* pushback, told to him).
+**Goes straight into the session:** the workout and the Coach, as picked; the first time you open the app, which follows the Coach's look (section 10); Home's big number, which he stopped until then (24 Dec 15:42, section 3); You, goals, the weekly review and settings (section 9); Health's full pages, which he has not seen (section 6); Home's widget sizes (section 3); the small pages (section 10). The session does not invent new screens: designing and polishing at the same time is how the whole-app version of 23 December got too big and forgot things (*Claude's* pushback, told to him).
 
-**The session starts when** he likes every section. His words, 24 Dec 00:24: "We need to focus on in each section. Then when I like each section, then after that we make it. We make them in one session polished together so they look like each other like one app." And 02:55: "a fresh session gets the whole app and polishes everything... making all of the widgets look the same, like the same glass, the same tint, and make them look better."
+**How he wants it done.** His words, 24 Dec 00:24: "We need to focus on in each section. Then when I like each section, then after that we make it. We make them in one session polished together so they look like each other like one app." And 02:55: "a fresh session gets the whole app and polishes everything... making all of the widgets look the same, like the same glass, the same tint, and make them look better."
 
 ## 2. The whole app
 
@@ -43,7 +38,7 @@ Already in front of him, he can answer any time: the lock screen card (section 8
 Omar sent them 24 Dec 04:42 and said: "This is also for the whole app. Which should we implement?" (04:43), then "Yes, just save those for the big polish session." (04:44). How to use each one is *Claude's* reading.
 
 **Three to build:**
-- [ ] **Peak-end: endings that feel good.** No screen has one yet. Start here, right after the workout look is picked: the last set and the end of the workout, with what you beat. Then an evening moment on Home, and the weekly review opening like something.
+- [ ] **Peak-end: endings that feel good.** No screen has one yet. Start here, with the workout: the last set and the end of the workout, with what you beat. Then an evening moment on Home, and the weekly review opening like something.
 - [ ] **Goal-gradient: always show how close you are.** "30 g protein left, that's one skyr." The same for the last set, the week's workouts and the goal weight. The Coach may speak up when you are almost there.
 - [ ] **Doherty: everything answers at once,** under 0.4 seconds. A log lands the same moment, also without internet. The Coach shows at once that it is working. Done reacts under the finger.
 
@@ -118,7 +113,7 @@ What he asked for, 24 Dec 03:56: "Maybe we should bring it back like before. Lik
 The rule that was drawn from it (told back to him, **he has not said yes**): big and part of the scene in every place; it stays still on a swipe up unless a widget would touch it; only then does it go small under the Coach's words (that part is *Claude's*); it is gone when there is nothing worth showing; the Coach picks the number, always from real data. The Coach's own words are plain text.
 - [~] Pictures of all 13 places are ready (`aven2/home-embedded-2026-12-24/pictures/`, `for-omar-1.jpg` to `-3.jpg`). He has only commented on the forest, so nothing on the others counts as a yes.
 - [ ] Still weak: the desert, where the dune hides the foot of a last 2, and 62.5 on the salt flat, where the mountain hides part of the 6. The cliffs are fixed.
-- [ ] May the widgets begin a little lower, so the number can stay in 11 of 13 places? *Claude* suggests it. At the bridge and the forest it goes small either way.
+- [~] The widgets begin a little lower, so the number can stay in 11 of 13 places. The final still pictures are drawn that way (*Claude's* decision, he was not asked). At the bridge and the forest it goes small either way.
 - [ ] Only then the movement. Nothing of this has moved, or been on a phone.
 
 **Eleven earlier versions are out.** All of them, with his words, are in section 2 of the handover and in `aven2/home-back-2026-12-24/pictures/every-number-he-has-seen.jpg`. Look at that sheet before drawing a twelfth.
@@ -229,17 +224,23 @@ He turned down the small opened cards, 23 Dec 23:47: "There's a fuck ton of data
 
 **Out:** the list, the three layouts of 22 Dec 20:49, the sheet, borders with gradients, thick glass, trees across the middle of the number.
 
-## 7. PLACE KEPT: the workout (not picked)
+## 7. The workout
 
-He is choosing between four (24 Dec 04:37: "Let's bring back the all four. Let's compare them."):
-1. **Gym wall:** numbers painted on real brick.
-2. **Statue:** the trained muscle in the light, a record turns it to gold.
-3. **Steps:** each step is a rep.
-4. **The scrolling floor:** `https://claude.ai/artifact/QPFvgMHTk8xxhews7eRgrS`.
+**The look is picked: the floor.** "Let's just settle with the floor workout. You get what I mean? The one I liked before, where the shadow, because there you can animate it so it's any machine, but we can make it a lot better and polish it." (24 Dec 15:50). Not a yes to the live app.
 
-All four on one sheet: `aven2/workout-four-compare-2026-12-24/`. The first three: `aven2/workout-three-fresh-2026-12-24/`. Rough moving versions are being made. His words so far: "Wow, all of them are actually not bad." (03:03); the wall "very beautiful", the statue "very good", the steps "very creative. Damn, this is hard." (03:09). **None of that is a pick.** *Claude's* pick: the statue.
+**Which floor** (the coordinator's reading, told to him, **he has not confirmed it**): the one where a man's shadow does the exercise in the window light and the real weight lies in his hands. `https://claude.ai/artifact/QPFvgMHTk8xxhews7eRgrS`. It is not the floor without the man on the page with all four (`https://claude.ai/artifact/56fPmT3AT3FmQdQbmLBEMG`).
+**Start from:** `aven2/workout-scroll-2026-12-24/README.md` (the page) and `aven2/floor-figure-2026-12-24/README.md` (the man).
 
-### What any of them must do (his words, on any workout look)
+### To polish on it
+- [ ] The picture itself, first the light and the wood (*Claude's* weakest part of it).
+- [ ] More exercises. Four have a body now: row, pull-up, leg press, cable row. Seven are rough: curl, push-up, plank, squat, deadlift, press, bench. A new one is about ten lines. Until then an exercise shows only its real weight, and that works.
+- [ ] Two small fixes that are found but not put in: the leg press man's back and head, and the pull-up man's hips (last part of the man's README).
+- [ ] The rest has five buttons, too many (law 2 of the checks).
+- [ ] The strip on the other screens while a workout runs is not on this page.
+- [ ] Try it on a phone. It has never run on one, and a machine costs more than a barbell.
+- [ ] Worth taking over from the page with all four, *Claude's* ideas: today against last week, plates per side when you tap the kilos, a heavier set that moves slower and buzzes deeper, a rest you can read from two metres.
+
+### What it must do (his words, on any workout look)
 - [ ] **Feel like a gym.** Home's places in the workout: "That doesn't feel like a gym" (24 Dec 04:46). But part of the app, and "a workout screen" (23 Dec 02:00).
 - [ ] Work cheaply for every machine and still look amazing (24 Dec 01:07).
 - [ ] The next set always in sight: "I need to know my next set" (23 Dec 21:56). But only that one, "not the next three sets" (22 Dec 23:59).
@@ -249,17 +250,17 @@ All four on one sheet: `aven2/workout-four-compare-2026-12-24/`. The first three
 - [ ] A smart Swap with the best choice first (23 Dec 22:08).
 - [ ] A rest screen that is "much better... Like wow." (22 Dec 21:21)
 - [ ] "very rewarding every time I hit a new rep and every time I hit a new weight... Make it feel alive" (23 Dec 23:56).
-- [ ] Weight and reps beside each other, and you can scroll them (24 Dec 01:05).
-- [ ] The bar moves, and "slams" when the rest is over (24 Dec 01:09), if the look has a bar.
+- [~] Weight and reps beside each other, and you can scroll them (24 Dec 01:05). It is on the page.
+- [~] The bar moves, and "slams" when the rest is over (24 Dec 01:09). It is on the page.
 - [ ] Dead hangs with a timer, and wrestling exercises (22 Dec 23:20).
 - [ ] A running workout on the other screens needs "something exceptional" (23 Dec 14:11). He liked the pop-up of `https://claude.ai/artifact/2EqY3pWsaBgZYmQJXvG25V` (15:50), not its look.
 - [ ] A "unique animation to seamlessly animate" into the workout (23 Dec 15:57).
-- [ ] An ending (law 1). No design has one.
+- [ ] An ending (law 1). It has none.
 - [ ] The motion he praised most: `https://claude.ai/artifact/UFmVRL41nkMxgDAtSVZZ8B`, untouched copy in `aven2/workout-floor-LIKED-2026-12-23/`.
 
-Suggestions sent to him 24 Dec 04:41 (*Claude's*): one dark rack beside the wall, never the machine itself; the statue turns to the trained side and gold stays; the steps become a stadium; the floor without the man. For any look: readable from two metres in the rest, a race against last week, a tap on the kilos shows the plates per side, a heavier set buzzes deeper.
+**Not picked:** the gym wall, the statue and the steps. He had praised all three (24 Dec 03:09), so keep their files: `aven2/workout-three-fresh-2026-12-24/`, `aven2/workout-four-moving-2026-12-24/`.
 
-**Out, don't bring back:** the grip; the workout in Food's layout ("way too cluttered"); the calm one; solid 3D numbers; 3D icons (24 Dec 00:47); the plate; the lane; light as a clock; window light on the floor; the blue panel; Codex's three; the bar from the side; the window room; set tables; the bar that rolls in; the brick wall with a real weight (24 Dec 04:37); Home's places in the workout.
+**Out, don't bring back:** the grip; the workout in Food's layout ("way too cluttered"); the calm one; solid 3D numbers; 3D icons (24 Dec 00:47); the plate; the lane; light as a clock; the blue panel; Codex's three; the bar from the side; the window room; set tables; the bar that rolls in; the brick wall with a real weight (24 Dec 04:37); Home's places in the workout. Window light on the floor was a no on an older floor ("I don't know why there's light", 23 Dec 05:46). On the picked one the light has a reason, since it carries the shadow.
 
 ## 8. Rest timer and lock screen
 
@@ -269,7 +270,7 @@ Suggestions sent to him 24 Dec 04:41 (*Claude's*): one dark rack beside the wall
 - [~] He forgets the next set (23 Dec 05:03). Reminders come after 2 and 5 minutes; their words are not judged. On his Samsung the Now Bar needs a hidden switch.
 
 ### The rest timer
-- [ ] "make sure the rest timer has an amazing animation... in the now bar, the notification" (23 Dec 22:15). Its page is not shown to him, and its gym floor is out. Redraw it in the picked workout look.
+- [ ] "make sure the rest timer has an amazing animation... in the now bar, the notification" (23 Dec 22:15). Its page is not shown to him. Redraw it on the picked floor, and make it work for a machine too, not only a barbell.
 - Keep (*Claude's*, `aven2/rest-alive-2026-12-23/README.md`): our own screen over the lock for the last 3 seconds, 3-2-1 felt as buzzes, the set in one glance, the words "Start set 3" and "Log set 3".
 
 ## 9. You, goals, the weekly review and settings
@@ -282,8 +283,8 @@ Suggestions sent to him 24 Dec 04:41 (*Claude's*): one dark rack beside the wall
 
 ## 10. Not designed yet
 
-**Needs a look first:**
-- [ ] **The first time you open the app.** "I think that should also look very good and very alive" (24 Dec 04:54). Drawn together with the Coach concepts, not in the session. The Coach asks: goal, sports and program are "something the coach should ask you when you start using the app, or the first thing when you open the app" (22 Dec 23:10). A real talk: "it asks me all the questions it needs, like absolutely everything" (24 Dec 00:00), the basics too (height, weight, male or female, 00:01), later also by live voice. His friends will see this first.
+**The first open, and what still needs a look:**
+- [ ] **The first time you open the app.** "I think that should also look very good and very alive" (24 Dec 04:54). It follows the Coach's look: a rough one is the third moment of "the place answers" on the Coach's page (section 11). He picked that idea but said nothing about the first open itself. The Coach asks: goal, sports and program are "something the coach should ask you when you start using the app, or the first thing when you open the app" (22 Dec 23:10). A real talk: "it asks me all the questions it needs, like absolutely everything" (24 Dec 00:00), the basics too (height, weight, male or female, 00:01), later also by live voice. His friends will see this first.
 - [ ] **The app icon and the picture while it starts.** Needs a look, last: after the workout and the Coach, so they fit those. Easy to forget: nobody has drawn them and he has not been asked.
 
 **The small pages, simple, made in the session** in the look of the screen they open from:
@@ -306,14 +307,18 @@ From "Buttons to place" in the newest `INVENTORY.md` (branch `claude/project-thr
 
 ## 11. The Coach
 
-**Its look needs his pick before the session.** 22 Dec 00:57: "I want to wait for the coach because I want to have something special for the coach... It's everywhere". Newest, 24 Dec 04:54: "The coach look can still wait, I think, or maybe you can design some concepts, some moving concepts that would look very amazing of the coach."
+**The look is picked: the place answers.** The place itself moves with the voices, and what is said rises out of it. "And I love the moving coach that plays answers. I love it actually... Holy shit. First time, first try. Insane." (24 Dec 15:50). Not a yes to the live app. He did not pick the pen or the birds.
+
+**Start from:** `https://claude.ai/artifact/3mPwahc8nMW7roRyypxKvW` (the first of the three), files and README in `aven2/coach-concepts-2026-12-24/`. The voice there is recorded, no real Coach is behind it yet.
 
 **It is a voice first.** 24 Dec 04:56: "I'm gonna design it like a voice interface where I'm gonna like talk to a real life coach." And 04:57: "it has to be incredibly beautiful and seamless and absolutely interactive and like helps me through and everything like that."
-- [ ] Three moving concepts for him to pick from, made in the thread "Design moving Coach concepts". The first open comes with them.
-- [ ] The polish session does not design the Coach. It leaves room for the voice on every screen, and puts in the look he picked.
+- [ ] **No water where there is none.** "We can make it a lot better for the gym and the other places. If I'm in food, we can make it a little better because there's obviously no water there, and you try to duplicate it with water on the floor... we have to also polish that. But we can do that in the polish section" (24 Dec 15:50). *Claude's* suggestion, told to him: each place answers with what is really there. In the gym the window light and the dust, at the food the light, the shadows and maybe steam.
+- [ ] That answer has to exist for all 13 places and for every screen, by day and by night. Not all of the 13 have water.
+- [ ] Room for it on every screen.
+- [ ] Try it on a phone, with a real microphone and in a loud room.
 - [~] Its words through the day, where they fit (23 Dec 05:08, 14:36): lines for every screen are proposed, no yes. "the messages need to mean something, not just something": a motivational quote, a useful fact, something about his health. "you need to at least give it a 9. Keep going." (05:27)
 - [ ] Which live voice it uses is not decided (Gemini Live or GPT's, he asked 24 Dec 04:56). That is about what it can do, not its look.
-- For the concepts: his references of 6 December are in `taste-log.md` and `inspiration/`; two approved ideas in `keepers.md` (the Coach as light that fills the screen, the Ask bar that becomes the conversation).
+- Older inspiration: his references of 6 December are in `taste-log.md` and `inspiration/`; two approved ideas in `keepers.md` (the Coach as light that fills the screen, the Ask bar that becomes the conversation).
 
 ## 12. Done when
 
