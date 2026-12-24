@@ -2,7 +2,7 @@
 
 **State: WORKING VERSION, not Omar's yes.** We go ahead with "opens quiet, tap to talk, mute goes on in text" until he has felt it. Nothing is built and no voice has been tried yet.
 
-**The goal (Omar, 24 Dec, on a 7 out of 10): "I still want it to be as close as it can be at 10 out of 10."** The version that feels best wins. Cost is kept in check, it doesn't decide.
+**The goal (Omar, 24 Dec, on a 7 out of 10): "I still want it to be as close as it can be at 10 out of 10."** How it feels decides. Cost is kept in check.
 
 Omar, 24 Dec: "I'm rarely gonna talk in the gym. But how should we structure this? Like, can I just mute the voice model also? So it's just, text... so we don't waste money but get the best experience possible for everybody?" And: "It's still a good idea we have that chatbot, right? Because I still want it, to be intelligent, very intelligent, and think about things and make the best plan."
 
@@ -98,13 +98,13 @@ Cost doesn't pick the version. If the best one lands well above the normal line 
 - **For friends** the key can't sit in the app: a small server has to open each talk. Start with 30 live minutes a month each, about 12 kr; text goes on after that.
 
 ## Which voice
-Not decided, and the structure is the same whichever wins. Three to try side by side on the same short talks:
+**One at a time (Omar, 24 Dec): "just go with one. See if it's good enough. If it's not, just go with the other one."** The voice thread starts with the one that did best so far and makes it as good as it can get.
+Good enough means the four targets in "From 7 to 10" and Omar's ears. If it falls short, the next one. The structure is the same whichever it ends up being. The candidates:
 1. **Gemini Live 1:** cutting in is built in, Danish listed, cheapest for short talks.
 2. **GPT-Live 1.2:** every harder question can go to our own Coach, so voice and chat think alike. A steady price a minute, also in long talks. Danish not listed.
 3. **Our own Coach read out loud,** no live line: the same brain as the chat, about $0.026 an answer (the message, plus 12 seconds of Gemini 3.8 Flash TTS at the price from 1 January). Slower back-and-forth; stopping it takes a tap.
 
-**The one that feels best to Omar wins,** judged on the four things above. No version gets a head start for being simpler or cheaper. The winner can be a mix: a live voice for ears, mouth and cutting in,
-with our own Coach's words in it. The microphone and reading out loud are built whatever wins (rules 1 and 9).
+It can be a mix: a live voice for ears, mouth and cutting in, with our own Coach's words in it. The microphone and reading out loud are built whichever voice it is (rules 1 and 9).
 
 For the test through OpenRouter: Gemini Live there gives no text of what the Coach says (alpha), so no words on the screen; Google directly does.
 It only takes a key that stays on a server or the PC, and it holds back $0.50 of the credit while a talk is open.
