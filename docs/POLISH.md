@@ -1,6 +1,6 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00, last changed 17:30. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 18:45. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
 - **The session has started** (section 1). No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
@@ -132,7 +132,7 @@ Sent to him 24 Dec 17:14: `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG`. H
   - **Full screen:** he reads, compares, searches or changes several things. The widget itself grows until it is the page (a Health widget, Add food, an exercise, a goal).
   - If it would have to scroll, it is full screen. Never a pop-up on a pop-up: a small one that needs more grows.
   - It keeps what he said before: Health's widgets are pages, "a little pop-up is not worth it" (23 Dec 23:47); camera and barcode, "It's not a full screen" (23 Dec 01:10); never a sheet over the full width, "It's not widgets anymore." (23 Dec 22:19); "some of them should be, full screen pop-ups, and some of them should be just little pop-ups" (23 Dec 22:22).
-- [ ] The rule built into every screen, not only written.
+- [ ] The rule built into every screen, not only written. The test app breaks it (OnePlus, 24 Dec): on Train and Food a pop-up with one field fills the whole screen and the keyboard stays away. Weight jump, Kcal target and Note become small pop-ups with the keyboard up at once. Find a workout is a list, so full screen, also with the keyboard up (*Claude's*).
 - [~] **Logging his weight: a small pop-up where you scroll the kilos.** 24 Dec 16:15: "if I have to like weigh the scale, you know, type my kilos. It's just, scrolling and it's beautiful. Like a little pop-up." The same one from Home, Health and everywhere else a weight is logged. *The coordinator's and Claude's:* the same scrolling numbers as in the workout, it starts at his last weight, one step is 0.1 kg, and typing it stays possible (tap the number). Step 1: "It's fine" (17:17).
 - [~] A pop-up grows out of what you tapped, "pop-up with morph" (15 Nov 07:29), and is frosted from its first frame: "when the pop-ups appear, they're transparent, then transform to frosted glass. I need you to fix that" (2 Nov 20:33, on an older build). Step 1 has them frosted from the first frame.
 - [~] **One Undo everywhere** (*Claude's*). Today there are three: a bar for 4 seconds, 8 seconds in the rest, and the Coach's line. Same place, same look, same time. It can't be pressed the very moment it appears (his rule, 1 Nov, after the old app's double tap). Step 1 has the one bar; the rest and the Coach still have to take it over.
@@ -232,6 +232,8 @@ His words, 24 Dec 04:54: "I mean, they look fine, but they can also be polished 
 - [ ] **The five rooms, better.** The gym changes with the day (24 Dec 01:20), "a lot more polished" (01:22). **No people in them:** he asked about it there (01:22), Claude advised against it, and the rooms he settled at 02:57 are empty. The man's shadow belongs to the workout alone.
 - [ ] The light of each room for legs, pull, wrestling and rest.
 - [ ] A day that has passed, another week, and the Adjust pop-up.
+- [ ] "Your own exercise" in the test app: Save is cut off at the bottom, and in Edit both Save and Delete are out of sight until you scroll (OnePlus, 24 Dec). They must always be in sight.
+- [ ] Weight jump, Note and Find a workout open by the shared rule, with the keyboard up at once (section 2).
 - [ ] What you see when you pull up: "make sure you can still pull up for more information" (23 Dec 04:27).
 - [ ] An opened exercise and an opened workout. An exercise opens with its figure moving, how to do it, and how far he has come: "when I tap the name or the exercise, it has the moving figure and all the information" (3 Nov 10:28). He liked that a workout "expands seamlessly" (22 Dec 20:42).
 - [ ] From Start into the workout: a "unique animation to seamlessly animate" (23 Dec 15:57). It goes from this room to the picked floor.
@@ -266,6 +268,7 @@ His words, 24 Dec 04:54: "I mean, they look fine, but they can also be polished 
 - [ ] The meals: "breakfast, lunch, snacks. Can it look better overall?" (23 Dec 01:10)
 - [~] Log his own dinner; the time of day picks the meal (23 Dec 01:27), also when he says it (04:25).
 - [~] Camera and barcode as small pop-ups that grow out of their own icon: "It's not a full screen." (23 Dec 01:10). Profile and calendar the same way.
+- [ ] Kcal target and Note: small pop-ups with the keyboard up at once (section 2). While a workout runs, only one strip at the bottom, not four bars (section 7).
 - [~] Scrolled down it should fill the screen, not half (23 Dec 05:43). The settled picture does.
 - [ ] The water, "maybe better" (22 Dec 20:17). The settled picture has a card with a wave and "+ 250 ml" instead of the old strip. Other sizes of glass still need a place. Later, not now: water that moves when you tilt the phone ("Not my main focus right now, but we can always add this.", 2 Nov).
 - [ ] No empty space at the top of an opened meal (22 Dec 20:17).
@@ -345,6 +348,7 @@ He asked for it again 24 Dec 17:17: "all the watch data and everything like that
 - [ ] Two small fixes that are found but not put in: the leg press man's back and head, and the pull-up man's hips (last part of the man's README).
 - [ ] The rest has five buttons, too many (Hick, section 2): −15, Fix set 1, +15, Skip rest, Coach.
 - [ ] The strip on the other screens while a workout runs is not on this page. It needs "something exceptional" (23 Dec 14:11). He liked the pop-up of `https://claude.ai/artifact/2EqY3pWsaBgZYmQJXvG25V` (15:50), not its look.
+- [ ] **That strip must not pile up.** In the test app up to four bars lie on top of each other on Food and cover nearly half the screen, and the workout bar has another width than the rest (OnePlus, 24 Dec). *Claude's* pick, still to be drawn: one strip in the place of the big button, as wide as the bar below, with nothing else stacked on it. It counts for every screen.
 - [ ] Try it on a phone. It has never run on one, and a machine costs more than a barbell.
 - [ ] Worth taking over from the page with all four, *Claude's* ideas: today against last week, plates per side when you tap the kilos, a heavier set that moves slower and buzzes deeper, a rest you can read from two metres.
 
