@@ -11,19 +11,20 @@ const WORKLET = `registerProcessor('mic', class extends AudioWorkletProcessor {
   }
 });`;
 
-export interface Sound { say(piece: string): void; hush(): void; close(): void }
+export interface Sound { say(pcm: Int16Array): void; hush(): void; close(): void; /** still speaking */ busy(): boolean }
+export const packed = (pcm: Int16Array) => { const b = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
+export const unpacked = (piece: string) => { const raw = Uint8Array.from(atob(piece), (c) => c.charCodeAt(0)); return new Int16Array(raw.buffer, 0, raw.length >> 1); };
 
-export async function soundLine(mic: MediaStream, play: HTMLAudioElement, out: (piece: string) => void): Promise<Sound> {
+export async function soundLine(mic: MediaStream, play: HTMLAudioElement, out: (pcm: Int16Array) => void): Promise<Sound> {
   const ctx = new AudioContext({ sampleRate: RATE }), url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
   await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url); await ctx.resume();
   const ear = new AudioWorkletNode(ctx, 'mic', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' }), mouth = ctx.createMediaStreamDestination();
   ctx.createMediaStreamSource(mic).connect(ear);
-  ear.port.onmessage = ({ data }) => out(btoa(String.fromCharCode(...new Uint8Array(data as ArrayBuffer))));
+  ear.port.onmessage = ({ data }) => out(new Int16Array(data as ArrayBuffer));
   play.srcObject = mouth.stream; void play.play().catch(() => {});
   let next = 0; const playing = new Set<AudioBufferSourceNode>();
   return {
-    say(piece) {
-      const raw = Uint8Array.from(atob(piece), (c) => c.charCodeAt(0)), pcm = new Int16Array(raw.buffer, 0, raw.length >> 1);
+    say(pcm) {
       if (!pcm.length) return;
       const b = ctx.createBuffer(1, pcm.length, RATE), c = b.getChannelData(0), s = ctx.createBufferSource();
       for (let i = 0; i < pcm.length; i++) c[i] = pcm[i] / 32768;
@@ -32,6 +33,7 @@ export async function soundLine(mic: MediaStream, play: HTMLAudioElement, out: (
       if (next < ctx.currentTime) next = ctx.currentTime + 0.08;
       s.start(next); next += b.duration;
     },
+    busy: () => next > ctx.currentTime,
     hush() { for (const s of playing) s.stop(); playing.clear(); next = 0; },
     close() { ear.port.onmessage = null; void ctx.close(); },
   };

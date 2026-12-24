@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Talks to the Coach without a person: plays recorded lines into the page's microphone in a real browser and measures.
-//   node tools/voice-test/try.mjs <one speaker's clips, such as clips/ryan> [--voice gpt-live-1.2] [--noise gym.wav] [--db -6] [--only food,cut] [--at-once 3] [--out result.json]
+//   node tools/voice-test/try.mjs <one speaker's clips, such as clips/ryan> [--voice gpt-live-1.2] [--noise gym.wav] [--db -6] [--only food,cut] [--at-once 3] [--one-call] [--out result.json]
 //   node tools/voice-test/try.mjs --stand-in [--shots <folder>]     no key, free: each voice's other end is scripted, on all three roads
 // Start server.mjs first. The clips and the noise come from clips.mjs.
+// --one-call: all of them in one long call, to see what a minute costs as the talk grows.
 // What it reports for each line: which tools were called with what, how long from the last word he said to the first sound of the
 // answer, and for a cut-in how long the coach kept talking.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -17,7 +18,7 @@ const ROADS = { google: 'gemini-live-1', realtime: 'gemini-live-1', live: 'gpt-l
 /** In the page before its own code: a microphone made of clips and noise, and an ear on what the coach says. */
 function rig({ standIn }) {
   const ctx = new AudioContext(), out = ctx.createMediaStreamDestination(), at = () => performance.now();
-  const t = window.__talk = { sound: [], said: [], tools: [] };
+  const t = window.__talk = { sound: [], said: [], costs: [] };
   navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); const hush = ctx.createConstantSource(); hush.offset.value = 0; hush.connect(out); hush.start(); return out.stream; };
   const buffer = async (b64) => ctx.decodeAudioData(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer);
   t.play = async (b64) => { const s = ctx.createBufferSource(); s.buffer = await buffer(b64); s.connect(out); const from = at(); s.start(); await new Promise((r) => { s.onended = r; }); t.said.push([from, at()]); };
@@ -35,7 +36,7 @@ function rig({ standIn }) {
   const real = window.fetch;
   window.fetch = async (url, o) => {
     if (String(url).endsWith('/talk')) t.kept = JSON.parse(o.body);
-    if (String(url).endsWith('/beat')) { const r = await real(url, o); r.clone().json().then((x) => { t.cost = x; }); return r; }
+    if (String(url).endsWith('/beat')) { const r = await real(url, o); r.clone().json().then((x) => { t.cost = x; t.costs.push([Math.round(JSON.parse(o.body).seconds), x.usd]); }); return r; }
     if (!standIn || !String(url).includes(':webrtc')) return real(url, o);
     // Google, played by another connection in the same page: a tone for a voice, and whatever events the script sends
     const pc = new Real(), tone = ctx.createOscillator(), vol = ctx.createGain(), dest = ctx.createMediaStreamDestination();
@@ -67,9 +68,9 @@ async function talk(page, name, lines, noise) {
   await page.click('#talk'); await page.waitForFunction(() => document.body.classList.length === 0 || document.body.classList.contains('live'), null, { timeout: 30_000 });
   if (!(await page.$('body.live'))) throw new Error('refused:');
   if (noise) await page.evaluate(([b, g]) => window.__talk.noise(b, g), [noise, 10 ** (Number(arg('db', -6)) / 20)]);
-  const sounds = () => page.evaluate(() => ({ now: performance.now(), sound: window.__talk.sound, said: window.__talk.said }));
+  const sounds = () => page.evaluate(() => ({ now: performance.now(), sound: window.__talk.sound, said: window.__talk.said, busy: /Looking/u.test(document.getElementById('state').textContent) }));
   /** until the coach has been silent for a while; `most`: it may never have spoken at all */
-  const quiet = async (gap = 2500, most = 25_000) => { for (const end = Date.now() + most; Date.now() < end; await wait(100)) { const s = await sounds(), since = Math.max(s.sound.at(-1) ?? 0, s.said.at(-1)?.[1] ?? 0); if (s.sound.length && s.now - since > gap && s.sound.at(-1) > (s.said.at(-1)?.[1] ?? 0)) return; } };
+  const quiet = async (gap = 2500, most = 60_000) => { let until = 0; for (const end = Date.now() + most; Date.now() < end; await wait(100)) { const s = await sounds(), since = Math.max(s.sound.at(-1) ?? 0, s.said.at(-1)?.[1] ?? 0); if (s.busy) { until = Date.now() + 8000; continue; } if (s.sound.length && Date.now() > until - 5500 && s.now - since > gap && s.sound.at(-1) > (s.said.at(-1)?.[1] ?? 0)) return; } };
   await quiet(1500, 8000);
   const out = [];
   for (const [i, l] of lines.entries()) {
@@ -81,12 +82,12 @@ async function talk(page, name, lines, noise) {
     // for a cut-in: the last sound of the old answer is the one before the first pause of 400 ms after he began to speak
     const during = sound.filter((x) => x > from), stopped = l.cut ? during.find((x, k) => (during[k + 1] ?? Infinity) - x > 400) : undefined;
     const first = l.cut && stopped ? after.find((x) => x > stopped + 400) : after[0];
-    out.push({ say: l.say, firstSoundMs: first ? Math.round(first - end) : null, ...(l.cut ? { keptTalkingMs: stopped ? Math.round(stopped - from) : 0 } : {}) });
+    out.push({ say: l.say, firstSoundMs: first ? Math.round(first - end) : null, spokeMs: after.length * 20, ...(l.cut ? { keptTalkingMs: stopped ? Math.round(stopped - from) : 0 } : {}) });
   }
   await page.click('#talk'); await page.waitForFunction(() => window.__talk.kept, null, { timeout: 5000 }); await wait(300);
-  const { kept, cost } = await page.evaluate(() => ({ kept: window.__talk.kept, cost: window.__talk.cost }));
+  const { kept, cost, costs } = await page.evaluate(() => window.__talk);
   const tools = kept.told.filter((x) => x.kind === 'tool'), wants = lines.flatMap((l) => l.want);
-  return { name, lines: out, wants: wants.map(([tool, ...has]) => ({ tool, ok: tools.some((x) => x.name === tool && has.every((re) => re.test(JSON.stringify(x.args)))) })), told: kept.told, seconds: kept.seconds, usd: cost?.usd, reported: cost?.reported, usage: kept.usage };
+  return { name, lines: out, wants: wants.map(([tool, ...has]) => ({ tool, ok: tools.some((x) => tool.split('|').includes(x.name) && has.every((re) => re.test(JSON.stringify(x.args)))) })), told: kept.told, seconds: kept.seconds, usd: cost?.usd, reported: cost?.reported, costs, usage: kept.usage };
 }
 
 /**
@@ -191,12 +192,12 @@ try {
   if (STAND_IN) { let good = true; for (const road of Object.keys(ROADS)) good = await standIn(browser, road) && good; process.exitCode = good ? 0 : 1; }
   else {
     const only = String(arg('only', '')).split(',').filter(Boolean), noise = arg('noise') && readFileSync(arg('noise')).toString('base64'), all = [];
-    const todo = Object.entries(TALKS).filter(([name]) => !only.length || only.includes(name));
+    const some = Object.entries(TALKS).filter(([name]) => !only.length || only.includes(name)), todo = arg('one-call') ? [[some.map(([name]) => name).join('+'), some.flatMap(([, lines]) => lines)]] : some;
     const one = async ([name, lines]) => {
       const page = await open(browser), r = await talk(page, name, lines, noise).catch(async (x) => ({ name, failed: String(x.message ?? x), state: await page.textContent('#state').catch(() => '') }));
       await page.context().close(); all.push(r);
       console.log([`== ${name} ${r.failed ? `FAILED ${r.failed} ${r.state}` : `${r.seconds} s, $${r.usd?.toFixed(4)} (reported $${r.reported?.toFixed(4)})`}`,
-        ...(r.lines ?? []).map((l) => `   "${l.say}" first sound ${l.firstSoundMs} ms${l.keptTalkingMs === undefined ? '' : `, kept talking ${l.keptTalkingMs} ms`}`),
+        ...(r.lines ?? []).map((l) => `   "${l.say}" first sound ${l.firstSoundMs} ms, spoke ${l.spokeMs} ms${l.keptTalkingMs === undefined ? '' : `, kept talking ${l.keptTalkingMs} ms`}`),
         ...(r.wants ?? []).map((w) => `   ${w.ok ? 'ok  ' : 'MISS'} ${w.tool}`),
         ...(r.told ?? []).map((t) => `     ${t.at} ${t.kind} ${t.kind === 'tool' ? `${t.name} ${JSON.stringify(t.args)} -> ${t.answer.slice(0, 160).replaceAll('\n', ' / ')}` : t.text ?? ''}`)].join('\n'));
       if (arg('out')) writeFileSync(arg('out'), JSON.stringify(all, null, 1));

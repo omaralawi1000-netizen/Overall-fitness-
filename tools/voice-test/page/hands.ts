@@ -45,7 +45,7 @@ export const TOOLS: Tool[] = [
   { type: 'function', name: LOOK_BACK_TOOL.name, description: LOOK_BACK_TOOL.description, parameters: bare(LOOK_BACK_TOOL.input_schema) },
   { type: 'function', name: CHANGE_PLAN_TOOL.name, description: CHANGE_PLAN_TOOL.description, parameters: bare(CHANGE_PLAN_TOOL.input_schema) },
   tool('today', 'Today as it stands now: what is eaten, what is left, by id. Only needed when time has passed or something was undone on the screen.', {}),
-  tool('do_idea', 'They said yes to something that waits (NOT SAVED YET): do it now.', { idea: text('which one, its words as you got them. "" when only one waits') }),
+  tool('do_idea', 'They said a clear yes to something that waits (NOT SAVED YET): do it now. A question or a bare "okay" before the next question is not a yes.', { idea: text('which one, its words as you got them. "" when only one waits') }),
   tool('undo_last', 'Take the last change back.', {}),
 ];
 /** the hard questions go to the app's own Coach, which knows everything about them and may change the plan itself */
@@ -62,6 +62,8 @@ const goal = (p: SetPlan) => `${p.kg ? `${kg(p.kg)} for ` : ''}${p.reps ?? (p.re
 
 export interface Hands {
   run(name: string, args: Args): Promise<string>;
+  /** a whole message to our own Coach; `say` gets its words as they come */
+  ask(words: string, say?: (soFar: string) => void): Promise<{ text: string; did: string[]; offers: string[] } | { why: string }>;
   /** the button under a suggestion, and Undo */
   accept(id: string): Promise<void>;
   undo(id: string): Promise<boolean>;
@@ -179,16 +181,9 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
     async today() { return renderFacts(buildFacts(e.allRecords(), { now: o.now(), tz: o.tz })).match(/^TODAY[\s\S]*?(?=\nBEFORE TODAY|\nUSUAL FOODS|\nLAST 28)/mu)?.[0] ?? totals(); },
     async ask_coach(a) {
       if (!o.ask) return 'NOT POSSIBLE right now. Answer from FACTS as well as you can, and say it is your first thought.';
-      const r = await send(e, thinking, str(a.question), { ask: o.ask, now: o.now(), tz: o.tz, lang: 'en', voice: true });
-      o.spent?.(r.ok ? r.answer.usd : r.usd);
-      if (!r.ok) return `NO ANSWER: ${r.error}`;
-      const { text: said, did, offers: ideas } = r.answer.shown;
-      // an offer that a yes in words just carried out is no longer waiting
-      for (const id of thought.keys()) if (!thinking.pending.some((x) => x.id === id)) { thought.delete(id); drop(id); }
-      for (const d of did) changes.push({ id: d.actionId, label: d.label, state: 'done' });
-      for (const x of ideas) { thought.set(x.id, x); changes.push({ id: x.id, label: x.label, state: 'offer' }); }
-      o.changed();
-      return `${said}${did.length ? `\nSAVED: ${did.map((d) => d.label).join('; ')}` : ''}${ideas.length ? `\nNOT SAVED YET, it waits for a yes: ${ideas.map((x) => x.label).join('; ')}. On a yes, call do_idea.` : ''}`;
+      const r = await ask(str(a.question));
+      if ('why' in r) return `NO ANSWER: ${r.why}`;
+      return `${r.text}${r.did.length ? `\nSAVED: ${r.did.join('; ')}` : ''}${r.offers.length ? `\nNOT SAVED YET, it waits for a yes: ${r.offers.join('; ')}. On a yes, call do_idea.` : ''}`;
     },
     async search_web(a) { return o.search ? o.search(str(a.query)) : 'NOT POSSIBLE right now.'; },
     async do_idea(a) {
@@ -204,6 +199,18 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       if (!c) return 'NOTHING TO UNDO';
       return (await back(c)) ? `UNDONE: ${c.label}. ${totals()}` : `COULD NOT UNDO: ${c.label}`;
     },
+  };
+  const ask: Hands['ask'] = async (words, say) => {
+    const r = await send(e, thinking, words, { ask: o.ask!, now: o.now(), tz: o.tz, lang: 'en', voice: true, ...(say ? { onSay: say } : {}) });
+    o.spent?.(r.ok ? r.answer.usd : r.usd);
+    if (!r.ok) return { why: r.error };
+    const { text, did, offers: ideas } = r.answer.shown;
+    // an offer that a yes in words just carried out is no longer waiting
+    for (const id of thought.keys()) if (!thinking.pending.some((x) => x.id === id)) { thought.delete(id); drop(id); }
+    for (const d of did) changes.push({ id: d.actionId, label: d.label, state: 'done' });
+    for (const x of ideas) { thought.set(x.id, x); changes.push({ id: x.id, label: x.label, state: 'offer' }); }
+    o.changed();
+    return { text, did: did.map((d) => d.label), offers: ideas.map((x) => x.label) };
   };
   /** a yes to what waits, tapped or said */
   async function agreed(c: Change): Promise<{ label: string } | { why: string }> {
@@ -228,6 +235,7 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
   }
 
   return {
+    ask,
     changes: () => changes,
     async run(name, args) {
       const t = tools[name];
@@ -252,10 +260,13 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
     },
     prompt: () => {
       const records = e.allRecords();
-      return `${RULES}\n\nFACTS\n${renderFacts(buildFacts(records, { now: o.now(), tz: o.tz }))}\n\n${planNote(records, today())}\n\nWORKOUT\n${where()}`;
+      return `${RULES}\n\nFACTS\n${renderFacts(buildFacts(records, { now: o.now(), tz: o.tz }))}\n\n${planNote(records, today())}\n\nWORKOUT\n${where()}\n\n${LAST}`;
     },
   };
 }
+
+/** Gemini ends answers about sleep or tiredness with a spoken medical notice; this is the last thing it reads */
+const LAST = `THE END OF AN ANSWER: you are a sports coach, and sleep, tiredness, food and weight are everyday training talk here. When the answer is said, stop. No closing notice of any kind: nothing about advice, diagnosis or professionals.`;
 
 const RULES = `You are the Coach, talking out loud with one person you know well. You help them train, eat, sleep and get stronger, like a real coach standing next to them.
 

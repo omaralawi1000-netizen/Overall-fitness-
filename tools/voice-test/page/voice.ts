@@ -1,12 +1,12 @@
 /**
  * The voices, all behind one door: `open` takes the talk the server started, the microphone and a place to play, and tells
- * what happens. Three ways in: Gemini and GPT through OpenRouter (the PC passes the line on and adds the key), and Gemini
- * straight from Google when there is no OpenRouter key. The page, the data and the tools are the same for all of them.
+ * what happens. Gemini and GPT come through OpenRouter (the PC passes the line on and adds the key), Gemini straight from Google
+ * when there is no OpenRouter key, and `aloud` is no live voice: our own Coach hears, thinks and is read out loud. The page, the data and the tools are the same for all of them.
  */
-import { soundLine, type Sound } from './sound';
+import { packed, soundLine, unpacked, type Sound } from './sound';
 import type { Tool } from './hands';
 
-export type Route = 'google' | 'realtime' | 'live';
+export type Route = 'google' | 'realtime' | 'live' | 'aloud';
 export interface Session { id: string; token?: string; model: string; voice: string; route: Route; instruction: string; tools: Tool[] }
 export interface Heard { id: string; who: 'me' | 'coach'; text: string }
 export interface Listener {
@@ -14,6 +14,8 @@ export interface Listener {
   heard(h: Heard): void;
   /** the voice asks for a tool; the answer goes back to it as text */
   call(name: string, args: Record<string, unknown>): Promise<string>;
+  /** a whole message to our own Coach; `say` gets its words as they come, the answer is all of them */
+  ask(words: string, say: (soFar: string) => void): Promise<string>;
   /** the coach was cut off */
   cut(): void;
   /** what the provider says was used, as it says it */
@@ -87,7 +89,7 @@ const HELLO = 'The person just opened the talk. Say hello in a few words, then s
 /** The line through the PC to OpenRouter: opens it, and says in words why when it didn't open. */
 function line(s: Session, on: Listener, got: (m: Event) => void, gone: () => void): Promise<{ send: (m: object) => void; close: (why?: string) => void }> {
   return new Promise((yes, no) => {
-    const ws = new WebSocket(`ws://${location.host}/live?talk=${encodeURIComponent(s.id)}`, ['openrouter-events']);
+    const ws = new WebSocket(`ws://${location.host}/live?talk=${encodeURIComponent(s.id)}`);
     let open = false, ended = false, trouble = '';
     const over = (why?: string) => { if (ended) return; ended = true; gone(); ws.close(); if (open) on.closed(why); else no(new Error(why)); };
     const late = setTimeout(() => over('The connection to OpenRouter did not open.'), 20_000);
@@ -117,29 +119,39 @@ const caller = (on: Listener) => {
   };
 };
 
-/** Gemini in OpenAI's Realtime events, as OpenRouter translates them. Live 1 sends no text of what the coach says. */
+/**
+ * OpenAI's Realtime events: GPT-Realtime's own, and what OpenRouter translates Gemini into. Gemini goes on by itself after a tool;
+ * GPT has to be asked for its next words, once nothing is running or being said.
+ */
 const realtime: Open = async (s, mic, play, on) => {
   let sound: Sound | undefined, mine = 0, ready: () => void;
-  const set = new Promise<void>((r) => { ready = r; }), call = caller(on), duplex = s.model.includes('duplex');
+  const set = new Promise<void>((r) => { ready = r; }), call = caller(on), duplex = s.model.includes('duplex'), gpt = s.model.startsWith('gpt');
+  let busy = false, owed = false, running = 0;
+  const next = () => { if (busy || running) { owed = true; return; } owed = false; l.send({ type: 'response.create' }); };
   const l = await line(s, on, async (m) => {
     switch (m.type) {
       case 'session.updated': ready(); break;
-      case 'response.output_audio.delta': sound?.say(m.delta); break;
+      case 'response.created': busy = true; break;
+      case 'response.done': busy = false; if (owed) next(); break;
+      case 'response.output_audio.delta': sound?.say(unpacked(m.delta)); break;
       case 'response.output_audio_transcript.delta': on.heard({ id: `c${m.item_id ?? m.response_id}`, who: 'coach', text: m.delta }); break;
       case 'conversation.item.input_audio_transcription.completed': if (m.transcript?.trim()) on.heard({ id: `m${++mine}`, who: 'me', text: m.transcript.trim() }); break;
       case 'input_audio_buffer.speech_started': sound?.hush(); on.cut(); break;
       case 'response.function_call_arguments.done': {
+        running++;
         const output = await call(m.call_id, m.name, m.arguments);
+        running--;
         if (output !== undefined) l.send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: m.call_id, output: JSON.stringify({ answer: output }) } });
+        if (gpt) next();
       }
     }
   }, () => sound?.close());
   l.send({ type: 'session.update', session: {
     type: 'realtime', instructions: s.instruction + (duplex ? `\n\n${HELLO}` : ''), tools: s.tools, tool_choice: 'auto', ...(duplex ? { reasoning: { effort: 'low' } } : {}),
-    audio: { input: { format: { type: 'audio/pcm', rate: 24000 }, transcription: {}, turn_detection: { type: 'server_vad' } }, output: { voice: s.voice } } } });
+    audio: { input: { format: { type: 'audio/pcm', rate: 24000 }, transcription: gpt ? null : {}, turn_detection: { type: 'server_vad' } }, output: { voice: s.voice } } } });
   // the first update has to be in before anything else, or the talk runs on defaults without the tools
   await Promise.race([set, new Promise((r) => setTimeout(r, 4000))]);
-  sound = await soundLine(mic, play, (audio) => l.send({ type: 'input_audio_buffer.append', audio }));
+  sound = await soundLine(mic, play, (pcm) => l.send({ type: 'input_audio_buffer.append', audio: packed(pcm) }));
   if (!duplex) { l.send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: HELLO }] } }); l.send({ type: 'response.create' }); }
   return { end: () => l.close() };
 };
@@ -171,7 +183,7 @@ const live: Open = async (s, mic, play, on) => {
       case 'session.started': started(); break;
       case 'session.closed': on.usage('total', { seconds: m.usage?.seconds }); closed?.(); break;
       case 'session.usage.updated': on.usage('total', { seconds: m.usage?.seconds }); break;
-      case 'session.output_audio.delta': sound?.say(m.delta); break;
+      case 'session.output_audio.delta': sound?.say(unpacked(m.delta)); break;
       case 'session.input_transcript.delta': words('me', m); break;
       case 'session.output_transcript.delta': words('coach', m); break;
       case 'response.event': void behind(m.delegation_id, m.event);
@@ -182,7 +194,7 @@ const live: Open = async (s, mic, play, on) => {
     input: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: `${HELLO} Speak English.` }] }],
     delegation: { type: 'responses', responses: { model: 'gpt-6-luna', reasoning: { effort: 'low' }, max_output_tokens: 2000, tools: s.tools.map((t) => ({ ...t, strict: false })), instructions: s.instruction.replace(/^[\s\S]*?(?=Looking things up)/u, BEHIND).slice(0, 16_000) } } } });
   await Promise.race([begun, new Promise((_, no) => setTimeout(() => no(new Error('GPT did not start the talk.')), 15_000))]).catch((x) => { l.close(x.message); throw x; });
-  sound = await soundLine(mic, play, (audio) => l.send({ type: 'session.input_audio.append', audio }));
+  sound = await soundLine(mic, play, (pcm) => l.send({ type: 'session.input_audio.append', audio: packed(pcm) }));
   return { end: () => { sound?.hush(); closed = () => l.close(); l.send({ type: 'session.close' }); setTimeout(() => l.close(), 3000); } };
 };
 const BEHIND = `You are the hands of a Coach who is talking out loud with one person. The Coach hands you what has to be looked up, written down, changed or thought through. Do it with the tools, then answer in one to three plain sentences the Coach can say, with the numbers the tool gave you. Never claim something is saved unless the tool said SAVED.
@@ -206,11 +218,79 @@ Do not delegate when:
 
 Never say something is saved, and never give a number that depends on the backend, before its result is there.`;
 
-const WAYS: Record<Route, Open> = { google, realtime, live };
-/** Duplex is there with ?all in the address: it costs four times as much as Live 1 */
+const post = (path: string, body: object) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+/** $ a letter for Eleven v4 Turbo, looked up 24 Dec 2026 */
+const LETTER = 40e-6;
+/** quiet for this many 40 ms pieces ends what they say; this many loud ones begin it */
+const DONE = 17, BEGIN = 3;
+/** Our own Coach by ear and mouth: a pause ends their turn, the words go to the Coach as if typed, each sentence is read out as it comes. */
+const aloud: Open = async (_, mic, play, on) => {
+  let turn = 0, usd = 0, floor = 0.004, loud = 0, quiet = 0, pieces: Int16Array[] = [], talking = false, gone = false;
+  const spent = (x: number) => { usd += x; on.usage('total', { line: usd }); };
+
+  /** the sentences of one answer, fetched at once and played in order */
+  function mouth(mine: number) {
+    let last: Promise<unknown> = Promise.resolve();
+    return (words: string) => {
+      if (!/\p{L}|\d/u.test(words)) return;
+      spent(words.length * LETTER);
+      const got = post('/say', { words });
+      last = last.then(async () => {
+        const r = await got; if (!r.ok || !r.body) return;
+        const from = r.body.getReader(); let odd = new Uint8Array(0);
+        for (;;) {
+          const { done, value } = await from.read(); if (done) return;
+          if (mine !== turn || gone) return void from.cancel();
+          const all = new Uint8Array(odd.length + value.length); all.set(odd); all.set(value, odd.length);
+          odd = all.slice(all.length & ~1); sound.say(new Int16Array(all.buffer, 0, all.length >> 1));
+        }
+      }).catch((x) => console.error('say', x));
+    };
+  }
+  async function answer(pcm: Int16Array) {
+    const mine = ++turn, r = await post('/hear', { sound: packed(pcm) }), { text, usd: cost } = await r.json();
+    spent(cost ?? 0);
+    if (!text?.trim() || gone) return;
+    on.heard({ id: `m${mine}`, who: 'me', text: text.trim() });
+    let said = ''; const say = mouth(mine), id = `c${mine}`;
+    const more = (all: string) => {
+      // the last look over the answer may have changed what was already read out: then the right one is said whole
+      const rest = all.startsWith(said) ? all.slice(said.length) : ` ${all}`;
+      if (mine !== turn || !rest.trim()) return;
+      said = all; on.heard({ id, who: 'coach', text: rest }); say(rest.trim());
+    };
+    more(await on.ask(text.trim(), more));
+  }
+  const sound = await soundLine(mic, play, (pcm) => {
+    const level = Math.sqrt(pcm.reduce((s, x) => s + (x / 32768) ** 2, 0) / pcm.length), over = level > Math.max(0.012, floor * 3);
+    if (!over) floor += (level - floor) * 0.05;
+    pieces.push(pcm); loud = over ? loud + 1 : 0;
+    if (!talking) {
+      pieces = pieces.slice(-10);
+      if (loud < BEGIN) return;
+      talking = true; quiet = 0; turn++;
+      if (sound.busy()) on.cut();
+      sound.hush();
+    }
+    quiet = over ? 0 : quiet + 1;
+    const n = pieces.length;
+    if (quiet < DONE && n < 25 * 40) return;
+    const whole = new Int16Array(n * pcm.length); pieces.forEach((p, i) => whole.set(p, i * pcm.length));
+    talking = false; pieces = [];
+    void answer(whole).catch((x) => { gone = true; sound.close(); on.closed(x instanceof Error ? x.message : String(x)); });
+  });
+  const hello = "Hey, good to hear from you. What's on your mind?";
+  on.heard({ id: 'hello', who: 'coach', text: hello }); mouth(turn)(hello);
+  return { end() { gone = true; sound.close(); } };
+};
+
+const WAYS: Record<Route, Open> = { google, realtime, live, aloud };
+/** with ?all in the address: Duplex costs four times as much as Live 1, and OpenRouter refuses GPT-Live on Omar's account */
 export const VOICES: { id: string; name: string; extra?: true }[] = [
   { id: 'gemini-live-1', name: 'Gemini' },
-  { id: 'gpt-live-1.2', name: 'GPT' },
+  { id: 'gpt-realtime-2.1', name: 'GPT' },
+  { id: 'our-coach', name: 'Our Coach' },
+  { id: 'gpt-live-1.2', name: 'GPT-Live', extra: true },
   { id: 'gemini-live-duplex-1', name: 'Gemini Duplex', extra: true },
 ];
 export const open: Open = (s, ...rest) => WAYS[s.route](s, ...rest);

@@ -60,7 +60,7 @@ const can = await fetch('/what').then((r) => r.json()) as { roads: Record<string
 let extra = 0;
 const coach = hands(e, { now, tz, changed: () => { changes(coach.changes()); today(); }, spent: (usd) => { extra += usd; },
   ...(can.brain ? { ask: claudeAsk(() => 'on the PC', { lang: () => 'en', base: `${location.origin}/coach` }) } : {}),
-  ...(can.search ? { search: async (query) => { const r = await post<{ text: string; usd: number }>('/search', { query }); extra += r.usd; return r.text; } } : {}) });
+  ...(can.search ? { search: (query) => post<{ text: string; usd: number }>('/search', { query }).then((r) => { extra += r.usd; return r.text; }, () => 'The search did not work.') } : {}) });
 today();
 
 const voices = VOICES.filter((v) => !v.extra || location.search.includes('all'));
@@ -81,7 +81,7 @@ async function start() {
   const voice = picked, lines = new Map<string, HTMLElement>(), told: object[] = [];
   let ended = false, talk: Talk | undefined, session: Session | undefined, mic: MediaStream | undefined, screen: { release(): Promise<void> } | undefined, ear: AudioContext | undefined;
   const before = extra;
-  let began = 0, usage: Record<string, unknown> | undefined, beat = 0, frame = 0, missed = 0, lastWord = now();
+  let working = 0, began = 0, usage: Record<string, unknown> | undefined, beat = 0, frame = 0, missed = 0, lastWord = now();
   const seconds = () => (began ? (now() - began) / 1000 : 0);
   const used = () => ({ ...usage, extra: extra - before });
   const note = (kind: string, x: object) => told.push({ at: Math.round(seconds() * 10) / 10, kind, ...x });
@@ -120,7 +120,12 @@ async function start() {
         line.textContent += text; bottom();
         const t = told.find((x) => (x as { id?: string }).id === id) as { text: string }; t.text += text;
       },
-      async call(name, args) { lastWord = now(); const t0 = now(), answer = await coach.run(name, args); note('tool', { name, args, answer, ms: now() - t0 }); return answer; },
+      async call(name, args) { lastWord = now(); working++; const t0 = now(), answer = await coach.run(name, args).finally(() => { working--; lastWord = now(); }); note('tool', { name, args, answer, ms: now() - t0 }); return answer; },
+      async ask(words, say) {
+        lastWord = now(); working++; const t0 = now(), r = await coach.ask(words, say).finally(() => { working--; lastWord = now(); });
+        const answer = 'why' in r ? `I can't think right now. ${r.why}` : r.text;
+        note('tool', { name: 'our_coach', args: { words, ...('why' in r ? {} : { did: r.did, offers: r.offers }) }, answer, ms: now() - t0 }); return answer;
+      },
       cut: () => note('cut', {}),
       usage(kind, u) { usage = kind === 'total' ? { ...usage, ...u } : add(usage ?? {}, u as Record<string, unknown>); },
       closed: (why) => finish(why),
@@ -145,7 +150,7 @@ async function start() {
     const c = theirs(), level = Math.max(c, mine());
     size += (Math.min(1, level * 5) - size) * 0.25;
     ring.style.transform = `scale(${1 + size * 0.7})`;
-    const words = `${c > 0.01 ? 'Coach is talking' : 'Listening'} · ${clock(seconds())}${spent >= 0.005 ? ` · ${cents(spent)}` : ''}`;
+    const words = `${c > 0.01 ? 'Coach is talking' : working ? 'Looking into it' : 'Listening'} · ${clock(seconds())}${spent >= 0.005 ? ` · ${cents(spent)}` : ''}`;
     if (state.textContent !== words) state.textContent = words;
     frame = requestAnimationFrame(draw);
   };
