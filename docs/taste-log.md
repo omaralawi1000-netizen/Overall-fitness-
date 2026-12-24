@@ -69,10 +69,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
-### 24 Dec 2026, night: figures on the workout floor (no verdict yet)
+### 24 Dec 2026, night: figures on the workout floor (the floor lost, the figures were never judged)
 His words (23:48 UTC): "you need to refine the icons, the figures. They need a lot of polish." And 00:07 UTC, on an exercise figure on the floor: "Yes, we need to find a way to make it very cheap with every exercise, but it still looks amazing and have excellent animation potential."
 Made: the shadow of a real body in the window light, holding the real bar. Row, pull-up, leg press, cable row. Not shown to him yet.
 Reading: a yes to trying, not to a look. The 32 small figures he said looked good on 22 Dec wait until he has judged this one.
+Then (24 Dec, 02:05 UTC), asked whether the scrolling floor feels good or one of the three fresh workout pictures beats it: "No, that 3 definitely beats it."
+Reading (the coordinator's): the fresh pictures beat the floor, so work on the floor and its figures stopped. Not certain which of the three he means, and he said nothing about the figures themselves.
 
 ### 23 Dec 2026 · Train: the glass is still too blue
 - 05:33, with a picture of the panel at sunset: "Is it supposed to be this blue still? You know, the thing here. And how can you make it look better? The whole thing, it maybe needs a little more blur behind it still."

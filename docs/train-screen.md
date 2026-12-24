@@ -224,16 +224,16 @@ A yes to the figures, not to the Train screen. All 21 were redrawn at 20:30, and
   GPT named nine of ten without words; carry was read as a shrug and face pull was a guess, so those two lean on their name.
 - **Still to draw:** leg press, leg curl, leg extension, dip, hip thrust, calf raise, walk, swim.
 
-### The man in the window light, for the workout floor (24 Dec, shown to nobody yet but Claude)
-His words: 23:48 UTC, 23 Dec: "you need to refine the icons, the figures. They need a lot of polish." 00:07 UTC, on a figure for every exercise on the floor: "Yes, we need to find a way to make it very cheap with every exercise, but it still looks amazing and have excellent animation potential." A yes to trying. **He has not seen the result.**
+### The man in the window light, for the workout floor (24 Dec, STOPPED, kept for reuse)
+His words: 23:48 UTC, 23 Dec: "you need to refine the icons, the figures. They need a lot of polish." 00:07 UTC, on a figure for every exercise on the floor: "Yes, we need to find a way to make it very cheap with every exercise, but it still looks amazing and have excellent animation potential." A yes to trying. **Stopped 24 Dec, 02:05 UTC:** compared with the three fresh workout pictures he said "No, that 3 definitely beats it.", read by the coordinator as: the fresh ones beat the floor. He said nothing about the figures themselves. Nothing more is drawn; the body and the poses can be used again in the new workout.
 
 - **What it is:** the shadow of a real 3D body with joints (MakeHuman, CC0) in the light from the window. On a barbell exercise the real bar on the floor lies in his hands, so when the bar jumps he does the rep. He stands a little turned (the row 45 degrees): straight from the front the row looked like an ape standing still.
 - **Why a shadow:** a man painted white on the floor vanished in the sunlight. A shadow belongs in that light, and it needs no drawing of its own.
 - **Cheap:** a new exercise is two poses and its gear, about ten lines. One 348 kB body for all. The movement and the slide from one exercise to the next come by themselves.
-- **Done:** barbell row, weighted pull-up, leg press, seated cable row. Curl, push-up, plank and the rest are rough and on hold until he has seen the first ones move. The small badges too: they will be made from the same body afterwards.
+- **Done:** barbell row, weighted pull-up, leg press, seated cable row. Curl, push-up, plank and the rest are rough and on hold. The small badges too: they will be made from the same body afterwards.
 - **Rules:** the whole man inside one clean pane; the light ends before the words and before the numbers; few, heavy shapes in a machine; hands always hold something; the gear a little lighter than the man. Evening = the low sun, night = the moon, through the same window, no extra lamp. At night the shadow is made darker. The weight itself is always real and lies where he moves it (bar in the hands, plates on the sled or the post, a plate on the belt), everything else is shadow; plates on rods at the sides looked like a barbell cut in half.
 - **Files:** shared folder `aven2/floor-figure-2026-12-24/` (README first). The moving page belongs to the workout thread: `aven2/workout-scroll-2026-12-24/page/`.
-- **Score, Claude alone:** row and pull-up 9, leg press and cable row 8.5. Weakest: the leg press man is smaller than the others, and the real plates on the machines are still being put in. Never on a phone, no outside check.
+- **Score, Claude alone:** row and pull-up 9, leg press and cable row 8.5. The real plates lie on the machines now. Weakest: the leg press man is smaller than the others and hangs a little free of his back pad, and the plate on the pull-up covers his thighs (fixes for both: README in the folder). Never on a phone, no outside check.
 
 ## The three layouts
 Same sample data, same place, same look. Scores out of 10: Claude / GPT Astra (second round, stills only, never on a phone).
