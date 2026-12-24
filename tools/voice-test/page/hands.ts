@@ -38,9 +38,10 @@ export const TOOLS: Tool[] = [
     exercise: text('the lift; empty for the one they are on. Add "warm-up" for a warm-up, "correction" to correct the last sets'), sets: number('how many sets like this'), reps: number('reps in each'), kg: number('kg, 0 for bodyweight'), day: DAY }),
   tool('log_other', 'Write down water, body weight, sleep or a sport.', {
     what: { type: 'string', enum: ['water', 'weight', 'sleep', 'sport'] }, amount: number('ml, kg, minutes slept or minutes of sport'), sport: text('which sport; otherwise empty'), day: DAY }),
+  tool('set_target', 'Change a daily target: calories, protein or water. Only when they ask for it or said yes to the number.', { what: { type: 'string', enum: ['kcal', 'protein', 'waterMl'] }, value: number('kcal, grams or ml a day') }),
   tool('fix_entry', 'Correct or remove something already written down ("no, 300 grams", "delete that"). Never log a correction as a new entry.', {
     id: text('the id of the entry, from FACTS, a look back or the answer that saved it'), change: { type: 'string', enum: ['amount', 'delete'] }, amount: number('the new amount in the unit it has; 0 for delete') }),
-  tool('workout', 'The workout itself. now: what they do next, with the weight and what they did last time. start: starts it. finish: ends it.', {
+  tool('workout', 'The workout itself. now: what they do next, with the weight and what they did last time. start: only when they say they begin training now. finish: ends it.', {
     step: { type: 'string', enum: ['now', 'start', 'finish'] }, routine: text('which workout to start; empty for the one planned today') }),
   { type: 'function', name: LOOK_BACK_TOOL.name, description: LOOK_BACK_TOOL.description, parameters: bare(LOOK_BACK_TOOL.input_schema) },
   { type: 'function', name: CHANGE_PLAN_TOOL.name, description: CHANGE_PLAN_TOOL.description, parameters: bare(CHANGE_PLAN_TOOL.input_schema) },
@@ -62,8 +63,6 @@ const goal = (p: SetPlan) => `${p.kg ? `${kg(p.kg)} for ` : ''}${p.reps ?? (p.re
 
 export interface Hands {
   run(name: string, args: Args): Promise<string>;
-  /** a whole message to our own Coach; `say` gets its words as they come */
-  ask(words: string, say?: (soFar: string) => void): Promise<{ text: string; did: string[]; offers: string[] } | { why: string }>;
   /** the button under a suggestion, and Undo */
   accept(id: string): Promise<void>;
   undo(id: string): Promise<boolean>;
@@ -140,6 +139,7 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
         : a.what === 'sleep' ? { name: 'log_sleep', amount: a.amount, day: d } : { name: 'log_activity', what: a.sport, amount: a.amount, day: d };
       return `${said(await save(raw))}${a.what === 'water' ? `\n${totals()}` : ''}`;
     },
+    async set_target(a) { return said(await save({ name: 'set_target', key: a.what, value: a.value })); },
     async fix_entry(a) {
       const id = str(a.id), r = e.get(id);
       if (!r || r.deleted) return `NOT SAVED: no entry has that id. ${await tools.today({})}`;
@@ -181,9 +181,16 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
     async today() { return renderFacts(buildFacts(e.allRecords(), { now: o.now(), tz: o.tz })).match(/^TODAY[\s\S]*?(?=\nBEFORE TODAY|\nUSUAL FOODS|\nLAST 28)/mu)?.[0] ?? totals(); },
     async ask_coach(a) {
       if (!o.ask) return 'NOT POSSIBLE right now. Answer from FACTS as well as you can, and say it is your first thought.';
-      const r = await ask(str(a.question));
-      if ('why' in r) return `NO ANSWER: ${r.why}`;
-      return `${r.text}${r.did.length ? `\nSAVED: ${r.did.join('; ')}` : ''}${r.offers.length ? `\nNOT SAVED YET, it waits for a yes: ${r.offers.join('; ')}. On a yes, call do_idea.` : ''}`;
+      const r = await send(e, thinking, str(a.question), { ask: o.ask, now: o.now(), tz: o.tz, lang: 'en', voice: true });
+      o.spent?.(r.ok ? r.answer.usd : r.usd);
+      if (!r.ok) return `NO ANSWER: ${r.error}`;
+      const { text: said, did, offers: ideas } = r.answer.shown;
+      // an offer that a yes in words just carried out is no longer waiting
+      for (const id of thought.keys()) if (!thinking.pending.some((x) => x.id === id)) { thought.delete(id); drop(id); }
+      for (const d of did) changes.push({ id: d.actionId, label: d.label, state: 'done' });
+      for (const x of ideas) { thought.set(x.id, x); changes.push({ id: x.id, label: x.label, state: 'offer' }); }
+      o.changed();
+      return `${said.replace(/\n\nDid in the app:[^\n]*/u, '')}${did.length ? `\nSAVED: ${did.map((d) => d.label).join('; ')}` : ''}${ideas.length ? `\nNOT SAVED YET, it waits for a yes: ${ideas.map((x) => x.label).join('; ')}. On a yes, call do_idea.` : ''}`;
     },
     async search_web(a) { return o.search ? o.search(str(a.query)) : 'NOT POSSIBLE right now.'; },
     async do_idea(a) {
@@ -199,18 +206,6 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       if (!c) return 'NOTHING TO UNDO';
       return (await back(c)) ? `UNDONE: ${c.label}. ${totals()}` : `COULD NOT UNDO: ${c.label}`;
     },
-  };
-  const ask: Hands['ask'] = async (words, say) => {
-    const r = await send(e, thinking, words, { ask: o.ask!, now: o.now(), tz: o.tz, lang: 'en', voice: true, ...(say ? { onSay: say } : {}) });
-    o.spent?.(r.ok ? r.answer.usd : r.usd);
-    if (!r.ok) return { why: r.error };
-    const { text, did, offers: ideas } = r.answer.shown;
-    // an offer that a yes in words just carried out is no longer waiting
-    for (const id of thought.keys()) if (!thinking.pending.some((x) => x.id === id)) { thought.delete(id); drop(id); }
-    for (const d of did) changes.push({ id: d.actionId, label: d.label, state: 'done' });
-    for (const x of ideas) { thought.set(x.id, x); changes.push({ id: x.id, label: x.label, state: 'offer' }); }
-    o.changed();
-    return { text, did: did.map((d) => d.label), offers: ideas.map((x) => x.label) };
   };
   /** a yes to what waits, tapped or said */
   async function agreed(c: Change): Promise<{ label: string } | { why: string }> {
@@ -235,7 +230,6 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
   }
 
   return {
-    ask,
     changes: () => changes,
     async run(name, args) {
       const t = tools[name];
@@ -272,7 +266,7 @@ const RULES = `You are the Coach, talking out loud with one person you know well
 
 How you talk
 - Short. One or two sentences, then let them talk. One thing at a time. More only when they ask for more.
-- The answer comes first. Be honest, also when it isn't what they hoped for. Warm and calm: no hype, no praise for a question, no lecture, no warnings nobody asked for.
+- The answer comes first. Be honest, also when it isn't what they hoped for. Warm and calm: no hype, no praise for a question, no slogans, no cheering a glass of water, no lecture, no warnings nobody asked for.
 - Say numbers the way people do: "ninety two and a half", "about seven hundred calories". Days are "today", "Tuesday". Never read out a list, an id or a date in numbers.
 - They speak English with some Danish words, and the sound is often a gym. When a word sounds odd, take what fits: "skewer" or "skier" next to food is skyr. Only ask when you truly can't tell. If they speak Danish, answer in Danish.
 - Music, machines and other people talking are around them. Only answer what is said to you.
@@ -286,4 +280,6 @@ Looking things up and doing things
 - If a tool says it could not be saved, say so plainly and try the obvious fix yourself.
 - While you look something up you can keep talking, but don't announce it every time.
 - Search the web only for things out in the world: a product, a price, opening hours, a new study. Never for their own data.
-- What deserves real thought you don't answer off the top of your head: call ask_coach. Say in a few words that you want to think about it, then give its answer in your own voice, short, and keep its numbers and its reasons.`;
+- "Yeah, do that" to something you said means: do it now, with a tool. do_idea when something waits for a yes, otherwise change_plan or set_target with what you said. When FACTS show the workout already asks for it by itself, say that it's already in there. Only what a tool SAVED is set: a number you advised is not.
+- What deserves real thought (why something is stuck, a plan, a cut, a choice over weeks) goes to ask_coach, with their question as they said it. It works in the background. Until it answers, talk on like a person would: say what you already see in FACTS, or ask the one thing you want to know. No "let me think about that". They can talk about something else meanwhile, and you just go along.
+- When its answer comes, say the main thing with its number and its reason in two or three sentences, as your own thought. Then stop. The rest only when they ask.`;

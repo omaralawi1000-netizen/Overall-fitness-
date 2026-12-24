@@ -11,7 +11,7 @@ const WORKLET = `registerProcessor('mic', class extends AudioWorkletProcessor {
   }
 });`;
 
-export interface Sound { say(pcm: Int16Array): void; hush(): void; close(): void; /** still speaking */ busy(): boolean }
+export interface Sound { say(pcm: Int16Array): void; /** a new answer begins */ mark(): void; /** silence at once; the milliseconds of this answer that were heard, if it was still being said */ hush(): number | undefined; close(): void }
 export const packed = (pcm: Int16Array) => { const b = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
 export const unpacked = (piece: string) => { const raw = Uint8Array.from(atob(piece), (c) => c.charCodeAt(0)); return new Int16Array(raw.buffer, 0, raw.length >> 1); };
 
@@ -22,7 +22,7 @@ export async function soundLine(mic: MediaStream, play: HTMLAudioElement, out: (
   ctx.createMediaStreamSource(mic).connect(ear);
   ear.port.onmessage = ({ data }) => out(new Int16Array(data as ArrayBuffer));
   play.srcObject = mouth.stream; void play.play().catch(() => {});
-  let next = 0; const playing = new Set<AudioBufferSourceNode>();
+  let next = 0, from = 0; const playing = new Set<AudioBufferSourceNode>();
   return {
     say(pcm) {
       if (!pcm.length) return;
@@ -33,8 +33,12 @@ export async function soundLine(mic: MediaStream, play: HTMLAudioElement, out: (
       if (next < ctx.currentTime) next = ctx.currentTime + 0.08;
       s.start(next); next += b.duration;
     },
-    busy: () => next > ctx.currentTime,
-    hush() { for (const s of playing) s.stop(); playing.clear(); next = 0; },
+    mark() { from = Math.max(next, ctx.currentTime); },
+    hush() {
+      const heard = next > ctx.currentTime ? Math.max(0, Math.round((ctx.currentTime - from) * 1000)) : undefined;
+      for (const s of playing) s.stop(); playing.clear(); next = 0;
+      return heard;
+    },
     close() { ear.port.onmessage = null; void ctx.close(); },
   };
 }

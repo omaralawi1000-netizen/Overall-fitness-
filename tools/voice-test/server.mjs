@@ -50,8 +50,6 @@ const VOICES = {
     used: (u) => (u.total_audio_seconds ?? 0) / 60 * 0.09 + ((u.total_input_tokens ?? 0) - (u.total_cached_tokens ?? 0)) * 1.5 * M + (u.total_cached_tokens ?? 0) * 0.075 * M + ((u.total_output_tokens ?? 0) + (u.total_thought_tokens ?? 0)) * 7.5 * M,
   },
   'gpt-realtime-2.1': { router: 'openai/gpt-realtime-2.1', way: 'realtime', voice: 'cedar', perMinute: 0.06 },
-  // our own Coach, heard by Scribe v3 and read out loud by Eleven v4 Turbo: no price by the minute, only for what is said
-  'our-coach': { router: '', way: 'aloud', voice: 'george', perMinute: 0 },
   // the voice; what the model behind it uses comes on top, as reported
   'gpt-live-1.2': { router: 'openai/gpt-live-1.2', way: 'live', voice: 'meridian', perMinute: 0.05 },
 };
@@ -87,17 +85,10 @@ async function router(path, body) {
   if (!r.ok) { console.error(path, r.status, (await r.text()).slice(0, 300)); throw Object.assign(new Error(`OpenRouter said ${r.status}.`), { status: 502 }); }
   return r;
 }
-/** the Coach's words as raw 24 kHz sound, passed on as it comes */
-const aloud = async (r, { words }) => {
-  const far = await router('/audio/speech', { model: 'elevenlabs/eleven-v4-turbo', input: String(words).slice(0, 2000), voice: VOICES['our-coach'].voice, response_format: 'pcm' });
-  r.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' });
-  Readable.fromWeb(far.body).on('error', () => r.destroy()).pipe(r);
-};
-
 /** Opens the page's line to OpenRouter and lets it run: only the key is added and the asking for its cost, what is said is not looked at. */
 function pass(q, socket, head) {
   const at = new URL(q.url, 'http://x'), t = talks.get(at.searchParams.get('talk'));
-  if (!ours(q) || q.headers.origin !== `http://${q.headers.host}` || at.pathname !== '/live' || !t?.router || !VOICES[t.voice].router || t.began) return socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+  if (!ours(q) || q.headers.origin !== `http://${q.headers.host}` || at.pathname !== '/live' || !t?.router || t.began) return socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
   t.began = Date.now(); socket.on('error', () => t.cut?.());
   const refuse = (why) => { t.why = why; socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); };
   const take = (name) => (q.headers[name] ? { [name]: q.headers[name] } : {});
@@ -162,14 +153,6 @@ const routes = {
   },
   /** why a line did not open or was cut from here: a browser doesn't tell */
   async '/why'({ id }) { return { why: talks.get(id)?.why ?? '' }; },
-  /** what they said (raw 24 kHz sound), as words */
-  async '/hear'({ sound }) {
-    const raw = Buffer.from(String(sound), 'base64'), head = Buffer.alloc(44);
-    head.write('RIFF', 0); head.writeUInt32LE(36 + raw.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
-    head.writeUInt32LE(24_000, 24); head.writeUInt32LE(48_000, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(raw.length, 40);
-    const r = await router('/audio/transcriptions', { model: 'elevenlabs/scribe-v3', input_audio: { data: Buffer.concat([head, raw]).toString('base64'), format: 'wav' } }), said = await r.json();
-    return { text: said.text ?? '', usd: said.usage?.cost ?? 0 };
-  },
   /** one web search, answered in a few sentences by a small model */
   async '/search'({ query }) {
     const said = await (await router('/chat/completions', {
@@ -193,11 +176,10 @@ createServer(async (q, r) => {
     if (!ours(q)) return send(403, { error: 'Not from here.' });
     const path = new URL(q.url, 'http://x').pathname;
     if (q.method === 'POST') {
-      const brain = path === '/coach/v1/messages', say = path === '/say';
-      if (q.headers.origin !== `http://${q.headers.host}` || (!brain && !say && !Object.hasOwn(routes, path))) return send(403, { error: 'Not from here.' });
-      let text = ''; for await (const c of q) { text += c; if (text.length > 4e6) return send(413, { error: 'Too long.' }); }
+      const brain = path === '/coach/v1/messages';
+      if (q.headers.origin !== `http://${q.headers.host}` || (!brain && !Object.hasOwn(routes, path))) return send(403, { error: 'Not from here.' });
+      let text = ''; for await (const c of q) { text += c; if (text.length > 1e6) return send(413, { error: 'Too long.' }); }
       if (brain) return await think(q, r, text);
-      if (say) return await aloud(r, JSON.parse(text));
       return send(200, await routes[path](JSON.parse(text)));
     }
     if (path === '/what') return send(200, what());

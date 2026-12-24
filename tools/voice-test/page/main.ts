@@ -121,11 +121,6 @@ async function start() {
         const t = told.find((x) => (x as { id?: string }).id === id) as { text: string }; t.text += text;
       },
       async call(name, args) { lastWord = now(); working++; const t0 = now(), answer = await coach.run(name, args).finally(() => { working--; lastWord = now(); }); note('tool', { name, args, answer, ms: now() - t0 }); return answer; },
-      async ask(words, say) {
-        lastWord = now(); working++; const t0 = now(), r = await coach.ask(words, say).finally(() => { working--; lastWord = now(); });
-        const answer = 'why' in r ? `I can't think right now. ${r.why}` : r.text;
-        note('tool', { name: 'our_coach', args: { words, ...('why' in r ? {} : { did: r.did, offers: r.offers }) }, answer, ms: now() - t0 }); return answer;
-      },
       cut: () => note('cut', {}),
       usage(kind, u) { usage = kind === 'total' ? { ...usage, ...u } : add(usage ?? {}, u as Record<string, unknown>); },
       closed: (why) => finish(why),

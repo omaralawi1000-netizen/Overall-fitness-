@@ -59,6 +59,7 @@ it('looks back and logs the rest', async () => {
   expect(await h.run('log_other', { what: 'water', amount: 500, sport: '', day: '' })).toContain('SAVED');
   expect(await h.run('log_other', { what: 'weight', amount: 82.4, sport: '', day: '' })).toContain('SAVED');
   expect(await h.run('log_other', { what: 'sport', amount: 90, sport: 'wrestling', day: '2026-12-23' })).toContain('SAVED');
+  expect(await h.run('set_target', { what: 'kcal', value: 2240 })).toMatch(/SAVED[\s\S]*2,240/u);
   expect(await h.run('log_food', { foods: [], meal: 'clock', day: '' })).toContain('NOT SAVED');
 });
 
