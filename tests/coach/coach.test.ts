@@ -124,7 +124,8 @@ describe('code decides what happens', () => {
     });
     expect(s.did.map((d) => d.label)).toEqual(['remembered "Works late shifts every Thursday"']);
     expect(s.offers).toHaveLength(1);
-    expect(s.refused).toContain('more than one offer: kept the first');
+    // the others have no button of their own; a yes in words does them too
+    expect(s.also).toHaveLength(1);
   });
 
   it('a "do" the input gate rejects never leaves the model\'s "Logged." showing (Codex, PR #81)', async () => {

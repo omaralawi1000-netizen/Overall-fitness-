@@ -162,6 +162,32 @@ describe('what is handed over', () => {
     expect(chat.msgs.map((m) => m.text).join('|')).not.toContain('Shall I raise');
   });
 
+  it('sets everything a plan suggested on one yes, also what the model forgets to name again', async () => {
+    const target = (key: string, value: number) => ({ name: 'set_target', key, value });
+    const { live, e, said } = await setup([
+      say('Eat 2,000 calories and 170 grams of protein, and drink three litres. Want me to set that?', { how: 'offer', ...target('kcal', 2000) }, { how: 'offer', ...target('protein', 175) }, { how: 'offer', ...target('waterMl', 3000) }),
+      say('All set.', { how: 'do', ...target('kcal', 2000) })]);
+    live.start();
+    live.heard([me('how do I lose a bit of fat before March?')], 'd1');
+    await live.done();
+    expect(said[0].text).toMatch(/waits for their yes: .*2,?000.*175.*3,?000/u);
+    live.heard([coach('Two thousand calories, one seventy five protein, three litres. Shall I set those?'), me('Yes, set those.')], 'd2');
+    await live.done();
+    expect(e.all('settings')[0].targets).toMatchObject({ kcal: 2000, protein: 175, waterMl: 3000 });
+  });
+
+  it('a yes to a choice between two does not do both', async () => {
+    const { live, e } = await setup([
+      say('Protein at 180, or more water?', { how: 'offer', name: 'set_target', key: 'protein', value: 180 }, { how: 'offer', name: 'set_target', key: 'waterMl', value: 3000 }),
+      say('Which one?')]);
+    live.start();
+    live.heard([me('what should I change first?')], 'd1');
+    await live.done();
+    live.heard([me('yes')], 'd2');
+    await live.done();
+    expect(e.all('settings')[0].targets).toMatchObject({ waterMl: 2500 });
+  });
+
   it('a handover without new words joins what is being worked on', async () => {
     const wait = gate();
     const { live, said, asked } = await setup([wait.wait]);

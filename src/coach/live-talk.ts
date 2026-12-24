@@ -96,8 +96,8 @@ export function parts(text: string, max = PART): string[] {
 /** an answer as the voice gets it: no links, marks or list signs, and what is saved apart from what waits for a yes */
 export function forVoice(m: Msg): string {
   const words = cardText(m).replace(/\[\d{1,3}\]/gu, '').replace(/https?:\/\/\S+/gu, '').replace(/[*_#`]+/gu, '').replace(/^\s*[-•]\s+/gmu, '').trim();
-  const done = m.a?.did.filter((d) => !d.undone).map((d) => d.label) ?? [], offer = m.a?.offer && !m.a.offer.applied ? m.a.offer.label : '';
-  return [words, done.length ? `(Saved: ${done.join('; ')}.)` : '', offer ? `(NOT saved yet, it waits for their yes: ${offer}. Ask them.)` : ''].filter(Boolean).join('\n');
+  const done = m.a?.did.filter((d) => !d.undone).map((d) => d.label) ?? [], offer = m.a?.offer && !m.a.offer.applied ? [m.a.offer.label, ...(m.a.also ?? [])].join('; ') : '';
+  return [words, done.length ? `(Saved: ${done.join('; ')}. Nothing else was changed.)` : '', offer ? `(NOT saved yet, it waits for their yes: ${offer}. Ask them.)` : ''].filter(Boolean).join('\n');
 }
 
 const RULES = `You are the Coach, talking out loud with one person you know well. You help them train, eat, sleep and get stronger, like a real coach standing next to them. You talk; the backend is your own deeper thinking and your hands. To them it is all you: never mention a backend, a sheet or a tool.

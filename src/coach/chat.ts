@@ -40,6 +40,8 @@ export interface Card {
   /** `undoes`: this line took back that earlier change ("undo" in words), so its own Undo brings it back */
   did: { actionId: string; label: string; undone?: boolean; fresh?: boolean; undoes?: string; /** made on another phone (a restored talk): nothing to undo here */ gone?: true }[];
   offer?: Offer & { applied?: boolean };
+  /** what a yes in words does together with the button */
+  also?: string[];
   show?: Chart;
   /** a button to a page of the app */
   open?: Page;
@@ -366,6 +368,7 @@ export function coachChat(o: ChatOptions) {
         earlier: a.transient ? [] : earlier, facts: a.transient ? '' : renderFacts(a.sheet),
         did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label, ...undoes(d.proposal) })),
         ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
+        ...(a.shown.also ? { also: a.shown.also.map((x) => x.label) } : {}),
         ...(a.shown.show ? { show: a.shown.show } : {}),
         ...(a.shown.open ? { open: a.shown.open } : {}),
         ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),

@@ -709,10 +709,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   talk.openPortion = remainingPortion(amount.open, shown.did.flatMap((d) => d.proposal.name === 'log_food' ? [d.proposal.food] : []));
   // the food database's figures stay with his turn, whichever step found them
   const retainedConvo: CoachTurn[] = [...talk.convo, local ? { ...kept, text: retainedWithdrawalText(text) } : kept];
-  talk.convo = recentConvo([...retainedConvo, { role: 'coach', text: shown.offers.length ? `${shown.text}\n\n(Apply button shown: ${shown.offers.map((x) => x.label).join('; ')})` : shown.text }]);
+  talk.convo = recentConvo([...retainedConvo, { role: 'coach', text: shown.offers.length ? `${shown.text}\n\n(Apply button shown: ${shown.offers.map((x) => x.label).join('; ')}${shown.also ? `; a yes in words also does: ${shown.also.map((x) => x.label).join('; ')}` : ''})` : shown.text }]);
   talk.history = [...talk.history, tier].slice(-24);
   talk.webRead = talk.webRead || (untrusted && !talk.untrusted) || undefined;
-  talk.pending = shown.offers;
+  talk.pending = [...shown.offers, ...(shown.also ?? [])];
   talk.lastDid = shown.did.map((d) => d.name);
   talk.lastActions = shown.did.map((d) => d.actionId);
   const moved = shown.did.find((d) => d.proposal.name === 'move_session' || (d.proposal.name === 'move_planned' && d.proposal.key === 'main'));
