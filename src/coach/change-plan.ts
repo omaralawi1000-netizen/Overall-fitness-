@@ -18,6 +18,8 @@ import { newId } from '../engine/util';
 import { addExtra, after, baseId, dayPlan, doInstead, move, nextInRotation, pause, resume, setDay, setSport, setWeek, skip, swapDays, whichOne, type Edit, type PlannedItem, type Refused, type Scope } from '../engine/week';
 import { consequence, dayWord, sportNamed, SPORT_WORDS, wholeWeek } from '../engine/week-words';
 import { openDrafts, setsOf } from '../engine/workout';
+import { guideFor, pageNamed, type Page } from './app-guide';
+import { frozen, inApp, inAppStep } from './in-app';
 import type { ToolSpec } from './look-back';
 import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, numbersOf, type PlanStep, timeIn, titleOf, type Tried, unread, WD, weekdays } from './plan-words';
 import { DAYS } from './training-facts';
@@ -100,6 +102,7 @@ const engineSays = (r: Refused): { why: string } => ({ why: r.why === 'taken' ? 
 
 /** What a step does to the records it is given. */
 function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
+  if (inApp(s.change)) return inAppStep(records, s, env);
   const { today, lang } = env, da = lang === 'da';
   const name = (id: string) => { const x = exerciseInfo(id, records); return da ? x.nameDa ?? x.name : x.name; };
   const weekly = EVERY.test(s.when), days = daysIn(s.when, today), scope: Scope = weekly ? 'weekly' : 'once';
@@ -113,6 +116,7 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
   const noRoutine = (said: string) => ({ why: `no routine is called "${said}". There is: ${routineList(records).map((r) => r.name).join(', ') || 'none yet'}` });
 
   if (unread(s.when) && !NO_DAY.has(s.change)) return { why: `when "${s.when}" is no day the app can read: today, a date${EXERCISE.has(s.change) ? ' or every time' : ', or every and a weekday'}` };
+  if (EXERCISE.has(s.change) && !weekly && days && days.at(-1)! < today) return { why: 'that day has passed: use today, a day to come or every time' };
   switch (s.change) {
     case 'swap': case 'add': case 'remove': case 'numbers': case 'order': return exerciseStep();
     case 'gear': return gearStep();
@@ -491,21 +495,27 @@ const TOO_LONG = 3000;
 /** "set it up", "gem den": told to put a plan in, not only to write one */
 const GO = /(?<!\p{L})(?:set (?:it|this|that|them|me) up|save|use (?:it|this|that)|put (?:it|this|them) in|go ahead|do it|start (?:it|this|with it)|switch (?:me )?(?:to|over)|replace my|sæt (?:det|den|dem|mig) (?:op|i gang)|gem|læg (?:det|den|dem) ind|brug (?:det|den)|skift til|erstat min)(?!\p{L})/iu;
 
-/** What a turn holds while the model works on the plan. */
-export interface PlanDesk { run: (input: unknown) => string; steps: () => PlanStep[]; told: () => boolean; left: () => boolean }
+/** What a turn holds while the model works with its hands: the steps of both tools, as one change. */
+export interface PlanDesk { run: (input: unknown) => string; steps: () => PlanStep[]; told: () => boolean; left: () => boolean; /** the page the answer opens with a button (in-app.ts) */ page: () => Page | undefined }
 export function planDesk(records: AnyRecord[], env: Env, said = ''): PlanDesk {
   // a whole new plan takes the place of the week they have: they read it first, unless they said to set it up
   const go = GO.test(said), whole = (xs: PlanStep[]) => !go && xs.some((x) => x.change === 'new') && xs.some((x) => x.change === 'week');
-  let steps: PlanStep[] = [], told = true, calls = 0;
+  let steps: PlanStep[] = [], told = true, calls = 0, page: Page | undefined;
   return {
-    steps: () => steps, told: () => told && !whole(steps), left: () => calls < PLAN_LIMITS.calls,
+    steps: () => steps, told: () => told && !whole(steps), left: () => calls < PLAN_LIMITS.calls, page: () => page,
     run: (input) => {
       calls++;
       const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
-      let s: PlanStep = { change: text(o.change).toLowerCase().replace(/[\s-]+/gu, '_'), routine: text(o.routine), exercise: text(o.exercise), to: text(o.to), when: text(o.when) };
+      const change = text(o.change).toLowerCase().replace(/[\s-]+/gu, '_'), thing = text(o.thing) || text(o.exercise) || text(o.routine), mine = inApp(change);
+      let s: PlanStep = mine ? { change, routine: '', exercise: thing, to: text(o.to), when: text(o.when) } : { change, routine: text(o.routine), exercise: text(o.exercise) || text(o.thing), to: text(o.to), when: text(o.when) };
       if (Object.values(s).some((x) => x.length > TOO_LONG)) return 'NOT POSSIBLE: that is too long. Make it in smaller changes.';
-      s = { ...s, when: dated(s.when || (FROM_NOW.has(s.change) ? 'today' : ''), env.today), ...(['move', 'swap_days', 'break'].includes(s.change) && !EVERY.test(s.when) ? { to: dated(s.to, env.today) } : {}) };
-      if (s.change === 'clear') { steps = []; told = true; return 'Nothing is prepared now.'; }
+      if (change === 'how') return guideFor(`${thing} ${s.to}`);
+      if (change === 'open') {
+        page = pageNamed(thing || s.to);
+        return page ? `READY: a button to ${page} stands under your reply. Say in a sentence what is there.` : `NOT POSSIBLE: no page is called "${thing || s.to}".`;
+      }
+      s = mine ? frozen(s, env.today) : { ...s, when: dated(s.when || (FROM_NOW.has(s.change) ? 'today' : ''), env.today), ...(['move', 'swap_days', 'break'].includes(s.change) && !EVERY.test(s.when) ? { to: dated(s.to, env.today) } : {}) };
+      if (s.change === 'clear') { steps = []; told = true; page = undefined; return 'Nothing is prepared now.'; }
       const before = planSteps(records, steps, env), now = 'ops' in before ? after(records, before, env.today) : records;
       if (s.change === 'ideas') return ideas(now, s, env);
       if (steps.some((x) => JSON.stringify(x) === JSON.stringify(s))) return 'You prepared exactly that already.';
@@ -514,7 +524,7 @@ export function planDesk(records: AnyRecord[], env: Env, said = ''): PlanDesk {
       const one = tryStep(now, s, env);
       steps = [...steps, { ...s, ...('made' in one ? one.made : {}) }];
       if (!/^(?:y|j)/iu.test(text(o.told))) told = false;
-      return `READY: ${'label' in one ? one.label : next.label}.${sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${told && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : told && !whole(steps) ? ' It is saved with your reply, and the app shows that line with an Undo, so don\'t say it is done. Say what it means for their training, in a sentence or two.' : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
+      return `READY: ${'label' in one ? one.label : next.label}.${'says' in one ? one.says ?? '' : ''}${mine ? '' : sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${told && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : told && !whole(steps) ? ` It is saved with your reply, and the app shows that line with an Undo, so don't say it is done. ${mine ? 'Answer in a sentence, with a figure from above when it helps.' : 'Say what it means for their training, in a sentence or two.'}` : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
     },
   };
 }

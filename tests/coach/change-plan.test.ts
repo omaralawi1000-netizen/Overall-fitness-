@@ -300,7 +300,8 @@ describe('never something other than what was said', () => {
   });
   it('a time it can not read is asked about, never made every time', async () => {
     const p = await person(), fly = { exercise: 'cable fly', to: 'pec deck' };
-    for (const when of ['next time', 'in two weeks', 'yesterday', 'i går', 'once']) expect(said(p, st('swap', { ...fly, when })), when).toContain('no day the app can read');
+    for (const when of ['yesterday', 'i går']) expect(said(p, st('swap', { ...fly, when })), when).toContain('that day has passed');
+    for (const when of ['next time', 'in two weeks', 'once']) expect(said(p, st('swap', { ...fly, when })), when).toContain('no day the app can read');
     for (const when of ['i aften', 'tonight', 'this evening', 'right now']) expect(said(p, st('swap', { ...fly, when })), when).toContain('(only today)');
     for (const when of ['', 'every time', 'from now on', 'permanently', 'fremover']) expect(said(p, st('swap', { ...fly, when })), when).toContain('(every time)');
     expect(said(p, st('break', { when: 'when I travel' }))).toContain('no day the app can read');
@@ -428,7 +429,7 @@ function kept(): Kept { const map = new Map<string, string>(); return { get: <T>
 /** A model that calls the tool, then says something. */
 function talk(p: P, turns: { calls?: ReturnType<typeof st>[]; say: string }[], lang: 'en' | 'da' = 'en') {
   const heard: { tool: string[]; tools?: Parameters<Ask>[3]; last: string }[] = [];
-  const ask: Ask = async (_m, req, _e, tools) => { const t = turns.shift()!; heard.push({ tool: (t.calls ?? []).map((x) => tools!.plan!.run(x)), tools, last: req.turns.at(-1)!.text }); return { reply: say(t.say), usd: 0.001, ms: 5 }; };
+  const ask: Ask = async (_m, req, _e, tools) => { const t = turns.shift()!; heard.push({ tool: (t.calls ?? []).map((x) => tools!.plan!.run('change_plan', x)), tools, last: req.turns.at(-1)!.text }); return { reply: say(t.say), usd: 0.001, ms: 5 }; };
   const chat = coachChat({ engine: () => p.e, kept: kept(), ask, lang: () => lang, tz: () => TZ, now: p.c.now });
   const tell = async (text: string) => { chat.mine(text); const r = await chat.answer(text); if (!r.ok) throw new Error(r.error); return r.msg; };
   return { chat, tell, heard };

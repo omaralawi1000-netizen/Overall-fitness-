@@ -9,6 +9,8 @@
 import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { recountToday } from './recount';
+import type { Page } from './app-guide';
+import { inApp } from './in-app';
 import { commandScope, planFits, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, FoodLog, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
@@ -77,7 +79,8 @@ const ACTING_RULES = `Acting:
 - Skipping planned sessions ("no legs for a month", "skip Thursday"): skip_sessions with the first and last day, and the routine or sport name from PLAN ("all" when every session goes). Up to six weeks ahead; Undo brings them back.
 - If the person asks for a check-in after their next recorded gym workout or wrestling practice, use check_in with the question in their language. Use the specified event date if any, and the memory id if this relies on a current memory. A check-in is shown on opening Coach after the logged event, within two weeks. Close it with close_check_in when they withdraw the request or already give the answer. Other events and background reminders are unavailable.
 - The plan itself (swap an exercise, change a routine, the week for good, a break, a whole new plan): call change_plan, and tell what it answered. "Is it smart to swap this?" gets your honest verdict first; when another choice is better, call change_plan with it too (told: no) before you answer, so that your question has its button. Never ask about a change to the plan without that call, and never put a note in its place.
-- You can only do the actions in the schema and what change_plan does. For anything else, say what the person can tap to do it.`;
+- Anything else in the app you do with do_in_app: move or copy a meal, close the day, finish or fix a workout, a goal with a date, a setting, a note on an exercise, open a page. When they say it, do it. When they ask how the app works or what it can do, call it with "how" first.
+- What neither the actions nor those two tools can do, say so plainly, with the nearest thing you can do.`;
 const SHOWING_RULES = `Showing:
 - If a chart explains it better than words, name one in "show". Then don't list the same numbers in words.
 - Sources: when general advice rests on KNOWLEDGE, put its id in "sources" (shown as a small chip). Never write authors, years or titles in your reply. No source for trivial things.`;
@@ -222,6 +225,8 @@ export function moreRequest(sheet: FactSheet, convo: CoachTurn[], short: string,
 
 export interface ModelReply {
   say: string; actions: ({ how: 'do' | 'offer' } & Proposal)[]; show?: Chart; sources?: Guideline['id'][];
+  /** a page the answer opens with a button (in-app.ts `open`), put in by the phone */
+  open?: Page;
   /** "do" actions dropped as broken: the text may claim them, so they count as failed when shown (Codex, PR #81) */
   brokenDo?: Failed[];
   /** the phone asked which food it was: what the answer completes (local-log.ts) */
@@ -269,6 +274,8 @@ export interface Shown {
   /** Apply buttons, each checked against the current state; applied later through `apply` */
   offers: Offer[];
   show?: Chart;
+  /** a button to a page of the app */
+  open?: Page;
   /** source chips: the knowledge-pack guidelines the answer relied on, each with its checked sources */
   sources?: { id: Guideline['id']; topic: string; titles: string[] }[];
   /** everything code refused, for the exam log; never shown */
@@ -292,19 +299,19 @@ const CLAIMS: [RegExp, Proposal['name'][]][] = [
   [/(?:\b(?:experiment|check-in) (?:stopped|closed|cancelled|canceled)\b|\bwe['’]ll leave (?:the|that|this) (?:[\p{L}-]+ ){0,3}experiment there\b|\bforsøget er (?:afsluttet|stoppet)\b)/iu, ['close_check_in', 'quiet_check_ins']],
   [/\b(?:I(?:['’]ve| have)? (?:shortened|trimmed) (?:it|the|your|this)|(?:jeg har|har jeg) (?:forkortet|afkortet) (?:passet|dit|resten))\b/iu, ['shorten_workout']],
   [/\b(?:I(?:['’]ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'change_plan', 'fix_food', 'fix_log', 'move_session']],
-  [/\b(?:I(?:['’]ve| have)? logged|(?:jeg har|har jeg) logget)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)logged (?:it|your|that)\b/im, ['log_water', 'log_weight', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
+  [/\b(?:I(?:['’]ve| have)? logged|(?:jeg har|har jeg) logget)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)logged (?:it|your|that)\b/im, ['log_water', 'log_weight', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity', 'log_sets', 'log_sleep', 'log_measure', 'change_plan']],
   [/\b(?:I(?:['’]ve| have)? (?:saved|noted|added)|(?:jeg har|har jeg) (?:gemt|noteret|tilføjet))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)saved (?:it|your|that)\b/im, ['remember', 'change_plan', 'log_water', 'log_weight', 'log_food', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
   [/\b(?:I(?:['’]ve| have)? (?:removed|deleted|forgot|forgotten|dropped)|(?:jeg har|har jeg) (?:slettet|fjernet|glemt))\b/im, ['forget', 'delete_entry', 'change_plan']],
   [/\b(?:I(?:['’]ve| have)? (?:moved|rescheduled)|(?:jeg har|har jeg) flyttet)\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)moved (?:it|your|that|the)\b/im, ['move_session', 'move_planned', 'change_plan']],
-  [/\b(?:I(?:['’]ve| have)? (?:corrected|fixed)|(?:jeg har|har jeg) rettet)\b/im, ['fix_food', 'fix_log']],
+  [/\b(?:I(?:['’]ve| have)? (?:corrected|fixed)|(?:jeg har|har jeg) rettet)\b/im, ['fix_food', 'fix_log', 'change_plan']],
   // a sentence that opens with what was done, or a passive "er logget": the 4 Nov speed run showed "Moved Pull to
   // Sunday instead." and "Done: Full body A moves to Tuesday" with nothing moved
   [/(?:^|[.!?]\s+)(?:moved|flyttede|flyttet)\b/im, ['move_session', 'move_planned', 'change_plan']],
-  [opener('logged|logget|loggede', 'logget|logged'), ['log_water', 'log_weight', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
+  [opener('logged|logget|loggede', 'logget|logged'), ['log_water', 'log_weight', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity', 'log_sets', 'log_sleep', 'log_measure', 'change_plan']],
   [/(?:^|[.!?]\s+)(?:set|updated|changed|raised|lowered|sat|ændret|opdateret|hævet|sænket)\b(?! (?:a|an|up)\b)/im, ['set_target', 'change_plan', 'fix_food', 'fix_log', 'move_session']],
   [opener('saved|noted|gemt|noteret', 'gemt|noteret'), ['remember', 'change_plan', 'log_water', 'log_weight', 'log_food', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
   [/(?:^|[.!?]\s+)(?:removed|deleted|slettet|fjernet)\b/im, ['forget', 'delete_entry', 'change_plan']],
-  [/(?:^|[.!?]\s+)(?:fixed|corrected|rettet)\b/im, ['fix_food', 'fix_log']],
+  [/(?:^|[.!?]\s+)(?:fixed|corrected|rettet)\b/im, ['fix_food', 'fix_log', 'change_plan']],
   [/(?:^|[.!?]\s+)(?:done|all set|gjort|klaret)\s*[,:.!–—-]/im, ['set_target', 'change_plan', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food', 'fix_log', 'log_foods', 'log_activity', 'log_sets', 'log_sleep', 'log_measure']],
   [/\b(?:I(?:['’]ve| have)? (?:skipped|cancelled|canceled|cleared)|(?:jeg har|har jeg) (?:sprunget|aflyst|fjernet passe))\b|(?:^|[.!?]\s+)(?:skipped|cancelled|canceled|aflyst)\b/im, ['skip_sessions', 'change_plan']],
   [/\b(?:I(?:['’]ve| have)? started|(?:jeg har|har jeg) startet)\b/im, ['start_workout']],
@@ -411,7 +418,7 @@ const COULD_NOT: Record<Proposal['name'], [string, string]> = {
   quiet_check_ins: ['turn off check-ins for that topic', 'slå opfølgninger om emnet fra'],
   check_in: ['save that check-in', 'gemme opfølgningen'], close_check_in: ['close that check-in', 'afslutte opfølgningen'],
   set_target: ['change that target', 'ændre målet'], remember: ['save that note', 'gemme noten'], forget: ['remove that note', 'slette noten'],
-  log_water: ['log the water', 'logge vandet'], log_weight: ['log the weight', 'logge vægten'], change_plan: ['change your plan', 'ændre din plan'], move_session: ['move that session', 'flytte passet'], skip_sessions: ['skip those sessions', 'springe passene over'],
+  log_water: ['log the water', 'logge vandet'], log_weight: ['log the weight', 'logge vægten'], change_plan: ['make that change', 'lave den ændring'], move_session: ['move that session', 'flytte passet'], skip_sessions: ['skip those sessions', 'springe passene over'],
   log_food: ['log that food', 'logge maden'], fix_food: ['fix that entry', 'rette posten'], fix_log: ['fix that entry', 'rette posten'],
 };
 /** "kcal target 900 is outside 1200–5000": the one reason the person needs to hear, since they asked for that number */
@@ -638,7 +645,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     // "set protein to 180", then "hmm 175"
     const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
     const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
-    const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? tellsPlan('change_plan', ctx.personText) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
+    const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? proposal.steps.every((x) => inApp(x.change)) || tellsPlan('change_plan', ctx.personText) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
     const checked = agreed || amountAnswer || local || (trusted && !recipe) ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
@@ -721,5 +728,5 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   if (did.length && !failed.length) text = recountToday(text, ctx.sheet, buildFacts(e.allRecords(), { now: ctx.now, tz: ctx.tz }), ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
-  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
+  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(reply.open ? { open: reply.open } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
 }

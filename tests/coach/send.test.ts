@@ -326,7 +326,7 @@ describe('the phone call to Claude', () => {
     const req = { system: 'x', turns: [{ role: 'user' as const, text: 'hi' }], schema: REPLY_SCHEMA };
     const bodies: Record<string, unknown>[] = [], good = JSON.stringify({ say: 'Hi.', actions: [], show: 'none', sources: [] });
     const saying = (texts: string[]) => claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async (_u, init) => { bodies.push(JSON.parse(String(init!.body))); return Response.json({ stop_reason: 'end_turn', usage: { input_tokens: 1000, output_tokens: 0 }, content: [{ type: 'text', text: texts.shift()! }] }); } });
-    const plan = { tool: { name: 'change_plan', description: '', input_schema: {} }, note: 'ROUTINES', left: () => true, run: () => '' };
+    const plan = { tools: [{ name: 'change_plan', description: '', input_schema: {} }], note: 'ROUTINES', left: () => true, run: () => '' };
     const once = await saying(['', good])('claude-haiku-5-5', req, 'medium', { plan } as never);
     expect(once).toMatchObject({ reply: { say: 'Hi.' } });
     expect(once.usd).toBeCloseTo(2 * costOf('claude-haiku-5-5', { input_tokens: 1000, output_tokens: 0 }), 8);

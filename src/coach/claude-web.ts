@@ -183,11 +183,11 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
     // their records first: that tool is there on every message, so the cached start of the prompt stays the same
     if (look || plan || search) {
       body.system = [...body.system, { type: 'text', text: [look?.note, plan?.note, search?.note].filter(Boolean).map((n) => `\n\n${n}`).join('') }];
-      body.tools = [...(look ? [look.tool] : []), ...(plan ? [plan.tool] : []), ...(search ? [SEARCH_TOOL] : [])];
+      body.tools = [...(look ? [look.tool] : []), ...(plan?.tools ?? []), ...(search ? [SEARCH_TOOL] : [])];
     }
     const mayLook = () => !!look?.left() && ms() < LOOK_MS, mayPlan = () => !!plan?.left() && ms() < LOOK_MS, maySearch = () => !!search?.left() && ms() < SEARCH_MS;
     /** answered on the phone, at once */
-    const own = (name: string) => name === look?.tool.name || name === plan?.tool.name;
+    const hand = (name: string) => !!plan?.tools.some((x) => x.name === name), own = (name: string) => name === look?.tool.name || hand(name);
     let inTurn = true;
     let usd = 0;
     let stop = '';
@@ -233,10 +233,10 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
       let served = false;
       const uses = blocks.filter((x) => x.type === 'tool_use');
       for (const b of uses) {
-        const mine = !!look && b.name === look.tool.name && mayLook(), change = !!plan && b.name === plan.tool.name && mayPlan(), web = !!search && b.name === 'search' && maySearch();
+        const mine = !!look && b.name === look.tool.name && mayLook(), change = !!plan && hand(b.name) && mayPlan(), web = !!search && b.name === 'search' && maySearch();
         served ||= mine || change || web;
         const content = mine ? look.run(b.input)
-          : change ? plan.run(b.input)
+          : change ? plan!.run(b.name, b.input)
           : web ? await search.run(String(b.input?.query ?? ''), b.input?.deep === true, b.input?.fresh === true)
             : 'Limit reached: answer now with what you have, and say what you could not confirm.';
         results.push({ type: 'tool_result', tool_use_id: b.id, content });
@@ -248,7 +248,7 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
       const quiet = !blocks.some((x) => x.type === 'text' && String(x.text ?? '').trim());
       if (inTurn && quiet && results.length && (round === 0 || uses.every((b) => own(b.name)))) {
         const last = body.messages.at(-1);
-        const found = uses.map((b, i) => `${b.name === 'search' ? `Web search for "${String(b.input?.query ?? '')}" (the search you asked for)` : b.name === plan?.tool.name ? `change_plan ${JSON.stringify(b.input)} (the change you asked for)` : `Their records, ${JSON.stringify(b.input)} (the look you asked for)`}:\n${results[i].content}`).join('\n\n');
+        const found = uses.map((b, i) => `${b.name === 'search' ? `Web search for "${String(b.input?.query ?? '')}" (the search you asked for)` : hand(b.name) ? `${b.name} ${JSON.stringify(b.input)} (you called this)` : `Their records, ${JSON.stringify(b.input)} (the look you asked for)`}:\n${results[i].content}`).join('\n\n');
         const had = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content;
         body.messages = [...body.messages.slice(0, -1), { ...last, content: [...had, { type: 'text', text: found }] }];
       } else { inTurn = false; body.messages = [...body.messages, { role: 'assistant', content: blocks.filter((x) => x.type !== 'text' || String(x.text ?? '').trim()) }, { role: 'user', content: results }]; } // Claude refuses an empty text block sent back

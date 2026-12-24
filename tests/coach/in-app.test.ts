@@ -1,0 +1,320 @@
+// The Coach's hands for the rest of the app (src/coach/in-app.ts): what the old Coach could, each thing on its own with one
+// Undo, then through the whole conversation.
+import { afterEach, describe, expect, it } from 'vitest';
+import { guideFor, PAGES, pageNamed } from '../../src/coach/app-guide';
+import { planDesk, planStamp, planSteps } from '../../src/coach/change-plan';
+import { coachChat, type Kept } from '../../src/coach/chat';
+import type { ModelReply } from '../../src/coach/coach';
+import { IN_APP_TOOL, inAppNote } from '../../src/coach/in-app';
+import type { Ask } from '../../src/coach/send';
+import type { Engine } from '../../src/engine/engine';
+import type { FoodLog, MemoryCard, Routine, Session, Settings } from '../../src/engine/model';
+import type { NewRecord } from '../../src/engine/plan';
+import { startRoutine } from '../../src/engine/training';
+import { openDrafts, setsOf, tickSet } from '../../src/engine/workout';
+import { savedItems } from '../../src/food/items';
+import { clock, fresh, TZ } from '../engine/helpers';
+
+const open: Engine[] = [];
+afterEach(() => { open.splice(0).forEach((e) => e.close()); });
+// Tuesday 22 December 2026, 18:00. Push is on Tuesdays; the last one was a week ago.
+const TODAY = '2026-12-22', MON = '2026-12-21', LAST = '2026-12-15';
+const at = (day: string, time = '12:00') => Date.parse(`${day}T${time}:00+01:00`);
+const it1 = (id: string, exerciseId: string, more = {}) => ({ id, exerciseId, warmupSets: 0, workingSets: 3, repMin: 6, repMax: 10, restSec: 120, ...more });
+
+async function person(o: { bare?: boolean } = {}) {
+  const c = clock(at('2026-12-01', '10:00')), { e } = await fresh({ c });
+  open.push(e);
+  const rec = (record: Record<string, unknown>) => ({ op: 'create' as const, record: record as unknown as NewRecord });
+  const food = (id: string, day: string, meal: string, name: string, grams: number, kcal: number, protein: number) => rec({ id, kind: 'food', day, at: at(day, meal === 'breakfast' ? '08:00' : '12:30'), tz: TZ, meal, name, dataSource: 'dtu', portion: { amount: grams, unit: 'g' }, grams, estimated: false, nutrients: { kcal, protein } });
+  if (!o.bare) await e.commit({ type: 'setup', label: 'setup', ops: [
+    rec({ id: 'settings', kind: 'settings', language: 'en', dayStartHour: 0, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: { kcal: 2400, protein: 160 } }),
+    rec({ id: 'push', kind: 'routine', name: 'Push', items: [it1('p1', 'bench-press'), it1('p2', 'lateral-raise')] }),
+    rec({ id: 'legs', kind: 'routine', name: 'Legs', items: [it1('l1', 'back-squat')] }),
+    rec({ id: 'plan', kind: 'plan', mode: 'weekly', weekly: { 0: null, 1: null, 2: 'push', 3: null, 4: null, 5: null, 6: 'legs' }, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: {} }),
+    food('f1', MON, 'breakfast', 'Skyr naturel', 500, 315, 55), food('f2', MON, 'breakfast', 'Blueberries', 200, 114, 1.4), food('f3', TODAY, 'lunch', 'Chicken breast', 180, 297, 56),
+  ] });
+  const all = () => e.allRecords();
+  const start = async (when: string) => {
+    c.set(when.includes('T') ? Date.parse(when) : at(when, '17:00'));
+    const { id, ops } = startRoutine({ routine: e.get<'routine'>('push') as Routine, records: all(), now: c.now(), day: when.slice(0, 10) });
+    await e.commit({ type: 'session.start', label: 's', ops });
+    return id;
+  };
+  const tick = async (id: string, exerciseId: string, done: { kg: number; reps: number }, minutes = 3) => {
+    c.set(c.now() + minutes * 60_000);
+    const set = setsOf(all(), id).find((g) => g.slot.exerciseId === exerciseId)!.sets.find((x) => !x.done)!;
+    await e.commit({ type: 'set.tick', label: 't', ops: tickSet({ session: e.get<'session'>(id)!, set, done, now: c.now() }) });
+  };
+  if (!o.bare) {
+    const id = await start(LAST);
+    for (const r of [8, 8, 7]) await tick(id, 'bench-press', { kg: 80, reps: r });
+    for (const r of [12, 12, 10]) await tick(id, 'lateral-raise', { kg: 10, reps: r });
+    const s = planSteps(all(), [{ change: 'finish', routine: '', exercise: '', to: '', when: '' }], { today: LAST, now: c.now(), tz: TZ, lang: 'en' });
+    if ('why' in s) throw new Error(s.why);
+    await e.commit({ type: 'coach.change_plan', label: s.label, ops: s.ops });
+  }
+  c.set(at(TODAY, '18:00'));
+  const state = () => JSON.stringify(all().filter((r) => !r.deleted).map(({ rev: _r, updatedAt: _u, stamp: _s, ...r }) => Object.fromEntries(Object.entries(r).sort(([a], [b]) => (a < b ? -1 : 1))) as { id: string }).sort((a, b) => (a.id < b.id ? -1 : 1)));
+  const env = (lang: 'en' | 'da' = 'en') => ({ today: TODAY, now: c.now(), tz: TZ, lang });
+  return { e, c, all, state, env, start, tick,
+    foods: (day: string) => all().filter((r): r is FoodLog => r.kind === 'food' && !r.deleted && r.day === day).map((f) => `${f.meal} ${f.name} ${f.portion.amount}`).sort(),
+    goals: () => all().filter((r): r is MemoryCard => r.kind === 'memory' && !r.deleted && r.topic === 'goal'),
+    settings: () => e.get<'settings'>('settings') as Settings,
+    session: (day: string) => all().find((r): r is Session => r.kind === 'session' && !r.deleted && r.day === day)! };
+}
+type P = Awaited<ReturnType<typeof person>>;
+const st = (change: string, thing = '', to = '', when = '', told = 'yes') => ({ change, thing, to, when, told });
+type St = ReturnType<typeof st>;
+const said = (p: P, x: St, lang: 'en' | 'da' = 'en') => planDesk(p.all(), p.env(lang)).run(x);
+/** Prepares the calls, saves what they made as one change, and checks that one Undo brings back exactly what was there. */
+async function make(p: P, calls: St[], lang: 'en' | 'da' = 'en') {
+  const desk = planDesk(p.all(), p.env(lang)), says = calls.map((x) => desk.run(x));
+  for (const x of says) expect(x).toMatch(/^READY/u);
+  const made = planSteps(p.all(), desk.steps(), p.env(lang));
+  if ('why' in made) throw new Error(made.why);
+  const before = p.state(), { status, action } = await p.e.commit({ type: 'coach.change_plan', label: made.label, ops: made.ops });
+  expect(status).toBe('saved');
+  return { says, label: made.label, undo: async () => { expect((await p.e.undo(action!.id)).status).toBe('saved'); expect(p.state()).toBe(before); } };
+}
+
+describe('food', () => {
+  it('"same breakfast as yesterday" copies the whole meal to today, with what the day is then', async () => {
+    const p = await person(), r = await make(p, [st('copy_food', 'breakfast', '', 'yesterday')]);
+    expect(p.foods(TODAY)).toEqual(['breakfast Blueberries 200', 'breakfast Skyr naturel 500', 'lunch Chicken breast 180']);
+    expect(r.label).toBe('Copied breakfast (2) to today: 429 kcal, 56 g protein');
+    expect(r.says[0]).toContain('is then 726 of 2400 kcal and 112 of 160 g protein');
+    await r.undo();
+  });
+  it('one food out of a meal, to another meal and another day', async () => {
+    const p = await person(), r = await make(p, [st('move_food', 'the chicken', 'dinner yesterday')]);
+    expect(p.foods(MON)).toContain('dinner Chicken breast 180'); expect(p.foods(TODAY)).toEqual([]);
+    expect(r.label).toBe('Moved Chicken breast, 180 g to yesterday, dinner');
+    await r.undo();
+    const da = await make(p, [st('move_food', 'chicken', 'aftensmad')], 'da');
+    expect(da.label).toMatch(/^Flyttede .*180 g til aftensmad$/u);
+  });
+  it('a food with its amount, a meal, or the whole day goes', async () => {
+    const p = await person(), r = await make(p, [st('remove_food', 'skyr 500 g', '', 'yesterday')]);
+    expect(p.foods(MON)).toEqual(['breakfast Blueberries 200']); expect(r.label).toBe('Removed Skyr naturel, 500 g (yesterday)');
+    await r.undo();
+    await make(p, [st('remove_food', 'all', '', 'yesterday')]);
+    expect(p.foods(MON)).toEqual([]);
+  });
+  it('what is not there is said with what is', async () => {
+    const p = await person();
+    expect(said(p, st('remove_food', 'pizza'))).toContain('"pizza" is not in today\'s log. There is: Chicken breast 180 g (lunch)');
+    expect(said(p, st('copy_food', 'dinner', '', 'yesterday'))).toContain('there is no dinner on yesterday');
+    expect(said(p, st('move_food', 'chicken', 'next week'))).toContain('to needs a meal, a day or both');
+  });
+  it('"that\'s all I ate today" closes the day, and it opens again', async () => {
+    const p = await person(), r = await make(p, [st('day_eaten')]);
+    expect(r.label).toBe('All food for today is logged'); expect(r.says[0]).toContain('297 of 2400 kcal');
+    expect(said(p, st('day_eaten'))).toContain('closed already');
+    expect((await make(p, [st('day_eaten', '', 'no')], 'da')).label).toBe('Mad for i dag er åben igen');
+  });
+  it('a meal is saved from what stands there, or from words, and logged with one word', async () => {
+    const p = await person();
+    await make(p, [st('save_meal', 'My breakfast', 'breakfast', 'yesterday')]);
+    expect(savedItems(p.all(), 'meal')[0]).toMatchObject({ name: 'My breakfast', parts: [{ name: 'Skyr naturel' }, { name: 'Blueberries' }] });
+    const r = await make(p, [st('log_saved', 'my breakfast', 'breakfast')]);
+    expect(p.foods(TODAY)).toHaveLength(3); expect(r.label).toBe('Logged My breakfast: 429 kcal, 56 g protein');
+    await r.undo();
+    const w = await make(p, [st('save_meal', 'Evening oats', 'oats 80 g, milk 200 ml')]);
+    expect(w.label).toMatch(/^Saved the meal Evening oats: .*80 g.*200 ml.*kcal/u);
+  });
+  it('a recipe from its ingredients: per serving, saved once, changed under the same name', async () => {
+    const p = await person(), r = await make(p, [st('recipe', 'Bolognese', '400 g minced beef, 100 g onion, my sauce 300 g = 180 kcal 5 protein, serves 4')]);
+    expect(r.label).toMatch(/^Saved the recipe Bolognese: 4 servings of \d+ kcal, \d+ g protein$/u); expect(r.says[0]).toContain('my sauce 300 g (estimate)');
+    const log = await make(p, [st('log_saved', 'bolognese', '2 servings, dinner')]);
+    expect(p.foods(TODAY).filter((x) => x.startsWith('dinner'))).toEqual(['dinner Bolognese 2']); await log.undo();
+    await make(p, [st('recipe', 'bolognese', '400 g minced beef, 100 g onion, serves 2')]);
+    expect(savedItems(p.all(), 'recipe')).toHaveLength(1);
+  });
+  it('a food of their own from its label, then one bar of it', async () => {
+    const p = await person(), r = await make(p, [st('own_food', 'Gym bar', 'per 100 g: kcal 380, protein 33, carbs 40, fat 12, salt 0.5; bar 45 g')]);
+    expect(r.label).toBe('Added your food Gym bar: 380 kcal, 33 g protein per 100 g');
+    expect((await make(p, [st('log_saved', 'gym bar')])).label).toBe('Logged Gym bar, 1 bar: 171 kcal, 15 g protein');
+    expect((await make(p, [st('forget_saved', 'gym bar')])).label).toBe('Forgot Gym bar');
+    expect(p.foods(TODAY)).toContain('dinner Gym bar 1');
+  });
+});
+
+describe('the open workout', () => {
+  it('finish: the sets that were done and how long it was', async () => {
+    const p = await person(), id = await p.start(TODAY);
+    await p.tick(id, 'bench-press', { kg: 82.5, reps: 8 }); await p.tick(id, 'bench-press', { kg: 82.5, reps: 7 }); p.c.set(p.c.now() + 5 * 60_000);
+    const r = await make(p, [st('finish')]);
+    expect(openDrafts(p.all())).toHaveLength(0); expect(p.session(TODAY).state).toBe('finished');
+    expect(r.label).toMatch(/^Finished Push \(\d+ min\)$/u); expect(r.says[0]).toContain('2 of 6 sets were done');
+    await r.undo(); expect(openDrafts(p.all())).toHaveLength(1);
+  });
+  it('pause, go on, throw away', async () => {
+    const p = await person(), id = await p.start(TODAY);
+    await make(p, [st('pause')]); expect(p.session(TODAY).state).toBe('paused');
+    p.c.set(p.c.now() + 60_000); await make(p, [st('resume')]); expect(p.session(TODAY).state).toBe('active');
+    await p.tick(id, 'bench-press', { kg: 80, reps: 8 });
+    const r = await make(p, [st('discard')]); expect(r.says[0]).toContain('1 sets that were done go with it'); expect(openDrafts(p.all())).toHaveLength(0); await r.undo();
+  });
+  it('the rest: more, less, over, and one of a length they say', async () => {
+    const p = await person(), id = await p.start(TODAY);
+    expect(said(p, st('rest', '', 'skip'))).toContain('no rest is running');
+    await p.tick(id, 'bench-press', { kg: 80, reps: 8 });
+    const left = () => (p.session(TODAY).rest!.endsAt - p.c.now()) / 1000;
+    await make(p, [st('rest', '', '3 min')]); expect(left()).toBe(180);
+    await make(p, [st('rest', '', '+30')]); expect(left()).toBe(210);
+    await make(p, [st('rest', '', '-60')]); expect(left()).toBe(150);
+    await make(p, [st('rest', '', 'skip')]); expect(p.session(TODAY).rest ?? null).toBeNull();
+  });
+  it('without one, it says so', async () => {
+    const p = await person();
+    for (const x of ['pause', 'resume', 'discard']) expect(said(p, st(x)), x).toContain('no workout is open');
+    expect(said(p, st('finish'))).toContain(`The last ones: Push ${LAST}`);
+  });
+  it('a note stands on the exercise now and next time', async () => {
+    const p = await person(), id = await p.start(TODAY);
+    await make(p, [st('exercise_note', 'bench press', 'grip on the ring, slow down')]);
+    expect((p.e.get<'routine'>('push') as Routine).items[0].note).toBe('grip on the ring, slow down');
+    expect(setsOf(p.all(), id)[0].slot.note).toBe('grip on the ring, slow down');
+    await make(p, [st('exercise_note', 'bench press')]); expect((p.e.get<'routine'>('push') as Routine).items[0].note ?? '').toBe('');
+  });
+});
+
+describe('a workout that is over', () => {
+  const kg = (p: P) => setsOf(p.all(), p.session(LAST).id)[0].sets.map((s) => (s.done ? `${s.done.kg}x${s.done.reps}` : '-'));
+  it('one wrong set, last week', async () => {
+    const p = await person(), r = await make(p, [st('fix_set', 'bench press set 2', '82.5 kg', LAST)]);
+    expect(kg(p)).toEqual(['80x8', '82.5x8', '80x7']); expect(r.label).toBe('Barbell Bench Press, set 2 80 kg × 8 → 82.5 kg × 8, Push (Tuesday 15 December)');
+    await r.undo(); expect(kg(p)).toEqual(['80x8', '80x8', '80x7']);
+  });
+  it('the last set, all of them, one that was not done, one more, one deleted', async () => {
+    const p = await person();
+    await make(p, [st('fix_set', 'last bench set', '9 reps')]); expect(kg(p)[2]).toBe('80x9');
+    await make(p, [st('fix_set', 'all bench sets', '77.5 kg')]); expect(kg(p)).toEqual(['77.5x8', '77.5x8', '77.5x9']);
+    await make(p, [st('fix_set', 'bench set 3', 'delete')]); expect(kg(p)).toEqual(['77.5x8', '77.5x8']);
+    await make(p, [st('fix_set', 'bench', 'add 70x12')]); expect(kg(p)).toEqual(['77.5x8', '77.5x8', '70x12']);
+    expect(said(p, st('fix_set', 'bench', '80x8'))).toContain('say which set of Barbell Bench Press');
+    expect(said(p, st('fix_set', 'deadlift set 1', '80x8'))).toContain('is in no workout');
+  });
+  it('its name, how long, when, a note, and gone', async () => {
+    const p = await person();
+    await make(p, [st('fix_workout', 'push', '55 minutes', LAST)]);
+    await make(p, [st('fix_workout', '', 'name Push heavy', LAST)]); await make(p, [st('fix_workout', '', 'note shoulder felt fine', LAST)]);
+    expect(p.session(LAST)).toMatchObject({ name: 'Push heavy', note: 'shoulder felt fine' });
+    const r = await make(p, [st('fix_workout', '', 'delete', LAST)]); expect(p.session(LAST)).toBeUndefined(); await r.undo();
+  });
+  it('logged as the wrong exercise', async () => {
+    const p = await person(), r = await make(p, [st('wrong_exercise', 'bench press', 'dumbbell bench press', LAST)]);
+    expect(setsOf(p.all(), p.session(LAST).id)[0].slot.exerciseId).toBe('db-bench-press'); await r.undo();
+  });
+  it('"did push like last time yesterday" writes it down with last time\'s sets', async () => {
+    const p = await person(), r = await make(p, [st('same_workout', 'push', '50 minutes', 'yesterday')]);
+    expect(setsOf(p.all(), p.session(MON).id)[0].sets.map((s) => s.done?.reps)).toEqual([8, 8, 7]);
+    expect(r.label).toContain('Logged Push (yesterday) as last time: Barbell Bench Press 3 × 80 kg × 7'); await r.undo();
+    expect(said(p, st('same_workout', 'legs'))).toContain('there is no earlier Legs to copy');
+  });
+  it('a planned day without training stops being asked about', async () => {
+    const p = await person(); expect((await make(p, [st('not_trained')], 'da')).label).toBe('Ingen træning i dag');
+  });
+});
+
+describe('goals', () => {
+  it('a lift with a date: what stands now, and the pace it takes', async () => {
+    const p = await person(), r = await make(p, [st('goal', '', 'bench press 100 kg x5', '2027-06-01')]);
+    expect(p.goals()[0]).toMatchObject({ text: 'Barbell Bench Press 100 kg × 5', exerciseIds: ['bench-press'], goal: { metric: 'lift', target: 100, reps: 5, by: '2027-06-01' } });
+    expect(r.label).toBe('Goal: Barbell Bench Press 100 kg × 5 by 1 June 2027'); expect(r.says[0]).toMatch(/It stands like this: now .* kg.*goal 100 kg for 5.*by 2027-06-01 \(161 days\).*the date asks for 0.57 kg a week/u);
+    await r.undo(); expect(p.goals()).toHaveLength(0);
+  });
+  it('the same goal again is the same goal with a new number', async () => {
+    const p = await person();
+    await make(p, [st('goal', '', 'weight 80 kg', '2027-04-01')]); await make(p, [st('goal', '', 'weight 78 kg')]);
+    expect(p.goals()).toHaveLength(1); expect(p.goals()[0]).toMatchObject({ text: 'Weigh 78 kg', goal: { target: 78, by: '2027-04-01' } });
+    await make(p, [st('goal', 'weight', '', '2027-05-01')]); expect(p.goals()[0].goal).toMatchObject({ target: 78, by: '2027-05-01' });
+  });
+  it('workouts a week, reps, seconds, or only words', async () => {
+    const p = await person();
+    await make(p, [st('goal', '', '4 lifting a week')]); await make(p, [st('goal', '', 'pull-ups 12 reps')]); await make(p, [st('goal', '', 'plank 120 s')]); await make(p, [st('goal', 'feel strong at wrestling')]);
+    expect(p.goals().map((g) => [g.goal?.metric, g.goal?.target])).toEqual([['other', 4], ['lift', 0], ['lift', 120], ['other', undefined]]);
+  });
+  it('what was agreed about it, reached, dropped', async () => {
+    const p = await person();
+    await make(p, [st('goal', '', 'bench press 100 kg x5')]); await make(p, [st('goal', 'feel lighter')]);
+    await make(p, [st('goal', 'bench', 'plan: 2.5 kg more every second week')]); expect(p.goals().find((g) => g.exerciseIds)!.goal!.plan).toBe('2.5 kg more every second week');
+    expect((await make(p, [st('goal', 'the bench goal', 'done')], 'da')).label).toBe('Mål nået: Barbell Bench Press 100 kg × 5');
+    expect((await make(p, [st('goal', 'feel lighter', 'drop')])).label).toBe('Let the goal go: Feel lighter');
+    expect(said(p, st('goal', 'marathon', 'done'))).toContain('say which goal');
+  });
+  it('not one that can not be: a date that has passed, a lift without a number', async () => {
+    const p = await person();
+    expect(said(p, st('goal', '', 'weight 80 kg', '2026-12-01'))).toContain('the date has to be after today');
+    expect(said(p, st('goal', '', 'bench press 100 kg'))).toMatch(/^(?:NOT POSSIBLE: say for how many reps|READY)/u);
+    expect(said(p, st('goal', '', 'weight 80 kg', 'next summer'))).toContain('YYYY-MM-DD');
+  });
+});
+
+describe('settings, exercises and pages', () => {
+  it('a setting by its name or by what it is called on the screen', async () => {
+    const p = await person(), r = await make(p, [st('setting', 'restSeconds', '90')]);
+    expect(p.settings().restDefaultSec).toBe(90); await r.undo();
+    await make(p, [st('setting', 'default rest', '150')]); expect(p.settings().restDefaultSec).toBe(150);
+    expect(said(p, st('setting', 'wallpaper', 'blue'))).toContain('there is no setting called "wallpaper"');
+    expect(said(p, st('setting', 'goalWeightKg', '80'))).toContain('use goal');
+  });
+  it('also in an app that has none yet', async () => {
+    const p = await person({ bare: true }); await make(p, [st('setting', 'name', 'Jonas')]); expect(p.settings()).toMatchObject({ name: 'Jonas', language: expect.any(String) });
+  });
+  it('an exercise of their own, into the routine in the same go, the smallest jump, a copied routine', async () => {
+    const p = await person(), desk = planDesk(p.all(), p.env());
+    expect(desk.run(st('new_exercise', 'Tyre flip', 'shoulders, chest; barbell; reps'))).toMatch(/^READY: New exercise: Tyre flip/u);
+    expect(desk.run({ change: 'add', routine: 'push', exercise: 'tyre flip', to: '3x8-10', when: '', told: 'yes' })).toMatch(/^READY: Push: \+ Tyre flip/u);
+    await make(p, [st('new_exercise', 'Tyre flip', 'shoulders; barbell')]); await make(p, [st('forget_exercise', 'tyre flip')]);
+    await make(p, [st('weight_jump', 'lateral raise', '1.25 kg')]); expect(p.settings().weightSteps).toEqual({ 'lateral-raise': 1.25 });
+    await make(p, [st('copy_routine', 'push', 'Push B')]); expect(p.all().some((r) => r.kind === 'routine' && r.name === 'Push B')).toBe(true);
+  });
+  it('knows its own app, and opens a page', () => {
+    expect(guideFor('can I scan a barcode?')).toContain('scans a barcode'); expect(guideFor('hvor finder jeg indstillinger')).toContain('You, Settings');
+    expect(guideFor('xyzzy').split('\n').length).toBeGreaterThan(10);
+    for (const [x, page] of [['goals', 'goals'], ['Your week', 'week'], ['weekly review', 'review'], ['Indstillinger', 'settings'], ['add food', 'add_food'], ['sleep', 'sleep']]) expect(pageNamed(x), x).toBe(page);
+    expect(Object.keys(PAGES).every((k) => IN_APP_TOOL.description.includes(k))).toBe(true);
+  });
+  it('the prompt names what the tool can be called with', async () => {
+    const p = await person(); expect(inAppNote(p.all(), p.env())).toBe('');
+    await make(p, [st('save_meal', 'My breakfast', 'breakfast', 'yesterday')]); await p.start(TODAY); p.c.set(p.c.now() + 10 * 60_000);
+    expect(inAppNote(p.all(), p.env())).toBe('The open workout, Push: running, 10 min.\nSAVED FOOD (do_in_app log_saved): saved meals: My breakfast.');
+  });
+});
+
+describe('in the conversation', () => {
+  function kept(): Kept { const map = new Map<string, string>(); return { get: <T>(k: string, d: T) => (map.has(k) ? (JSON.parse(map.get(k)!) as T) : d), put: (k, v) => { map.set(k, JSON.stringify(v)); } }; }
+  function talk(p: P, turns: { calls?: St[]; say: string }[]) {
+    const heard: string[][] = [];
+    const ask: Ask = async (_m, _req, _e, tools) => { const t = turns.shift()!; heard.push((t.calls ?? []).map((x) => tools!.plan!.run('do_in_app', x))); return { reply: { say: t.say, actions: [] } as ModelReply, usd: 0.001, ms: 5 }; };
+    const chat = coachChat({ engine: () => p.e, kept: kept(), ask, lang: () => 'en', tz: () => TZ, now: p.c.now });
+    return { chat, heard, tell: async (text: string) => { chat.mine(text); const r = await chat.answer(text); if (!r.ok) throw new Error(r.error); return r.msg; } };
+  }
+  it('told: it is done at once, with one Undo for all of it', async () => {
+    const p = await person(), t = talk(p, [{ calls: [st('copy_food', 'breakfast', '', 'yesterday'), st('day_eaten')], say: 'That puts you at 726 kcal, a light day.' }]), m = await t.tell("I had the same breakfast as yesterday, and that's all I'm eating today");
+    expect(m.a!.did.map((d) => d.label)).toEqual(['Copied breakfast (2) to today: 429 kcal, 56 g protein; All food for today is logged']); expect(m.text).toContain('726');
+    expect(p.foods(TODAY)).toHaveLength(3);
+    await t.chat.undo(m.id, m.a!.did[0].actionId); expect(p.foods(TODAY)).toHaveLength(1);
+  });
+  it('an idea of its own waits behind the button', async () => {
+    const p = await person(), t = talk(p, [{ calls: [st('save_meal', 'Breakfast', 'breakfast', 'yesterday', 'no')], say: 'You eat that often. Should I save it as a meal?' }]), m = await t.tell('what did I eat yesterday morning');
+    expect(m.a!.did).toEqual([]); expect(m.a!.offer?.label).toMatch(/^Saved the meal Breakfast/u); expect(savedItems(p.all(), 'meal')).toHaveLength(0);
+    await t.chat.apply(m.id); expect(savedItems(p.all(), 'meal')).toHaveLength(1);
+  });
+  it('a page opens from a button under the answer, and changes nothing', async () => {
+    const p = await person(), before = p.state(), t = talk(p, [{ calls: [st('how', 'where do I set a goal?'), st('open', 'goals')], say: 'Your goals are under You.' }]), m = await t.tell('where do I set a goal?');
+    expect(m.a).toMatchObject({ open: 'goals', did: [] }); expect(t.heard[0][0]).toContain('You, Goals'); expect(p.state()).toBe(before);
+  });
+  it('what an offer rests on changed: refused, not guessed at', async () => {
+    const p = await person(), d = planDesk(p.all(), p.env()); d.run(st('fix_set', 'bench set 1', '85 kg', LAST));
+    const made = planSteps(p.all(), d.steps(), p.env()); if ('why' in made) throw new Error(made.why);
+    const stamp = planStamp(p.all(), made.ops); await make(p, [st('fix_set', 'bench set 1', '82 kg', LAST)]);
+    const now = planSteps(p.all(), d.steps(), p.env()); expect('ops' in now && planStamp(p.all(), now.ops)).not.toBe(stamp);
+  });
+  it('a button tapped the next day still means the day it was offered for', async () => {
+    const p = await person(), d = planDesk(p.all(), p.env()); d.run(st('copy_food', 'breakfast', '', 'yesterday')); d.run(st('move_food', 'chicken', 'dinner yesterday'));
+    expect(d.steps().map((s) => [s.to, s.when])).toEqual([[TODAY, MON], [`dinner yesterday ${MON}`, TODAY]]);
+  });
+});

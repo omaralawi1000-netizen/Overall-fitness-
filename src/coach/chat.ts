@@ -8,6 +8,7 @@ import type { Engine } from '../engine/engine';
 import { dayKeyAt } from '../engine/time';
 import { newId } from '../engine/util';
 import { apply, check, savedReceipt, type Proposal } from './actions';
+import type { Page } from './app-guide';
 import { hasCheckInPermission, retainedWithdrawalText, takeDueCheckIn } from './check-in';
 import { accepts, withoutOfferLine, type Chart, type CoachTurn, type Offer } from './coach';
 import { renderFacts } from './facts';
@@ -35,6 +36,8 @@ export interface Card {
   did: { actionId: string; label: string; undone?: boolean; fresh?: boolean; undoes?: string }[];
   offer?: Offer & { applied?: boolean };
   show?: Chart;
+  /** a button to a page of the app */
+  open?: Page;
   sources?: string[];
   /** what the answer looked up: the queries, the sources it named by their number in the text, and what it read (for a thumbs-down) */
   web?: { q: string[]; src: { n: number; url: string }[]; p?: Passage[]; lo?: number[] };
@@ -260,6 +263,7 @@ export function coachChat(o: ChatOptions) {
         did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label, ...undoes(d.proposal) })),
         ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
         ...(a.shown.show ? { show: a.shown.show } : {}),
+        ...(a.shown.open ? { open: a.shown.open } : {}),
         ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
         ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })), ...(a.transient ? {} : { p: a.web.passages }), ...(a.web.leftOut.length ? { lo: a.web.leftOut } : {}) } } : {}),
         ...(a.foods?.length && !a.transient ? { fd: a.foods } : {}),

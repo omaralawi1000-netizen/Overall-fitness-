@@ -22,7 +22,7 @@ import { PAGES } from './app-guide';
 import { FOOD_CHANGES, foodStep } from './in-app-food';
 import { restLine, setIn, WORKOUT_CHANGES, workoutStep } from './in-app-workout';
 import type { ToolSpec } from './look-back';
-import { daysIn, type Env, findExercise, findRoutine, type PlanStep, type Tried } from './plan-words';
+import { dated, daysIn, type Env, findExercise, findRoutine, type PlanStep, type Tried } from './plan-words';
 
 export const IN_APP_TOOL: ToolSpec = {
   name: 'do_in_app',
@@ -75,7 +75,15 @@ export function inAppNote(records: AnyRecord[], env: Env): string {
   return [...(open ? [`The open workout, ${open.name}: ${restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
 }
 
+/** Days in words become dates, so a button tapped tomorrow still means the day it was offered for. A weekday is the last one. */
+export function frozen(s: PlanStep, today: string): PlanStep {
+  if (s.change === 'goal') return { ...s, when: dated(s.when, today) };
+  const food = FOOD_CHANGES.has(s.change), to = food || s.change === 'fix_workout' ? daysIn(s.to, today, true)?.[0] ?? (s.change === 'copy_food' ? today : undefined) : undefined;
+  return { ...s, when: dated(s.when || (food || s.change === 'same_workout' || s.change === 'not_trained' ? 'today' : ''), today, true), ...(to && !s.to.includes(to) ? { to: `${s.to} ${to}`.trim() } : {}) };
+}
+
 export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
+  if (s.when && !daysIn(s.when, env.today) && s.change !== 'goal') return { why: `when "${s.when}" is no day the app can read: yesterday, a weekday or YYYY-MM-DD` };
   if (FOOD_CHANGES.has(s.change)) return foodStep(records, s, env);
   if (WORKOUT_CHANGES.has(s.change)) return workoutStep(records, s, env);
   const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), thing = s.exercise.trim(), to = s.to.trim();
@@ -133,17 +141,20 @@ const UNIT: Record<NonNullable<GoalView['unit']>, string> = { kg: 'kg', reps: 'r
 export function goalStands(g: GoalView): string {
   if (g.kind === 'words') return 'no number set';
   const u = g.unit ? ` ${UNIT[g.unit]}` : '', at = (v: number) => `${fmtNum(v, 'en', 1)}${u}`;
+  // too early to know the pace, but what the date asks for is plain
+  const need = g.neededPerWeek ?? (g.kind !== 'weekly' && g.daysLeft && g.daysLeft > 0 && g.now !== undefined && g.target !== undefined && g.now !== g.target ? (g.target - g.now) / (g.daysLeft / 7) : undefined);
   return [
     g.now !== undefined ? `now ${at(g.now)}${g.estimated ? ' (estimated from other sets)' : ''}` : '', g.target !== undefined ? `goal ${at(g.target)}${g.reps && g.unit === 'kg' ? ` for ${g.reps}` : ''}` : '',
     g.start !== undefined && g.start !== g.now ? `started at ${at(g.start)}` : '', g.percent !== undefined ? `${g.percent} % of the way` : '',
     g.by ? `by ${g.by}${g.daysLeft !== undefined ? ` (${g.daysLeft} days)` : ''}` : 'no date', g.perWeek !== undefined ? `moves ${fmtNum(g.perWeek, 'en', 2)}${u} a week` : '',
-    g.neededPerWeek !== undefined ? `needs ${fmtNum(g.neededPerWeek, 'en', 2)}${u} a week` : '', g.eta ? `there around ${g.eta} at this rate` : '', g.weeksHit ? `${g.weeksHit.hit} of ${g.weeksHit.of} weeks made it` : '', paceLine(g, 'en').replace(/\.$/u, ''),
+    need !== undefined ? `the date asks for ${fmtNum(need, 'en', 2)}${u} a week` : '', g.eta ? `there around ${g.eta} at this rate` : '', g.weeksHit ? `${g.weeksHit.hit} of ${g.weeksHit.of} weeks made it` : '', paceLine(g, 'en').replace(/\.$/u, ''),
   ].filter(Boolean).join(', ');
 }
 
 function goalStep(records: AnyRecord[], thing: string, to: string, when: string, env: Env): Tried {
   const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), tr = readTraining(records, { now: env.now, tz: env.tz }), cards = goalCards(tr);
-  const words = (s: string) => fold(s).split(' ').filter((w) => w.length > 2 || /\d/u.test(w)), near = (c: MemoryCard) => { const a = words(c.text), b = words(thing); return b.length ? b.filter((x) => a.includes(x)).length / Math.min(a.length || 1, b.length) : 0; };
+  const words = (s: string) => fold(s).split(' ').filter((w) => (w.length > 2 || /\d/u.test(w)) && !['the', 'goal', 'target', 'mål', 'målet', 'med', 'mit'].includes(w));
+  const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) > 3 && (a.startsWith(b) || b.startsWith(a))), near = (c: MemoryCard) => { const a = words(c.text), b = words(thing); return b.length ? b.filter((x) => a.some((y) => same(x, y))).length / Math.min(a.length || 1, b.length) : 0; };
   const best = cards.map((c) => ({ c, n: near(c) })).sort((a, b) => b.n - a.n)[0], meant = best && best.n >= 0.5 ? best.c : undefined;
   const list = cards.map((c) => c.text).join('; ') || 'none yet', one = meant ?? (cards.length === 1 && !thing ? cards[0] : undefined);
   const end = /^(?:done|reached|hit|nået|færdig)/iu.test(to) ? 'done' as const : /^(?:drop|stop|remove|delete|forget|give up|slet|drop|fjern)/iu.test(to) ? 'dropped' as const : undefined;

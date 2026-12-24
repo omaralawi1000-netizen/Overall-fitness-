@@ -39,7 +39,7 @@ export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried 
   const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), thing = s.exercise.trim(), to = s.to.trim();
   const c: LogCtx = { records, now: env.now, tz: env.tz, lang: env.lang }, dayStart = settingsIn(records)?.dayStartHour ?? 0;
   const name = (id: string) => exerciseName(exerciseInfo(id, records), env.lang);
-  const open = openDrafts(records)[0], day = daysIn(s.when, env.today)?.[0];
+  const open = openDrafts(records)[0], day = daysIn(s.when, env.today, true)?.[0];
   const over = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && (r.state === 'finished' || r.state === 'abandoned')).sort((a, b) => b.at - a.at);
   const which = (x: Session) => `${x.name} (${dayIs(sessionDay(x, dayStart), env)})`;
   const recent = () => over.slice(0, 5).map((x) => `${x.name} ${sessionDay(x, dayStart)}`).join(', ') || 'none yet';
@@ -85,7 +85,7 @@ export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried 
       if (called) return says(fixWorkout(c, x.id, { name: called }), `${which(x)} → ${called}`);
       if (note !== undefined) return says(fixWorkout(c, x.id, { note: note || null }), note ? `${t('Note on', 'Note til')} ${which(x)}: ${note}` : `${t('Took the note off', 'Fjernede noten fra')} ${which(x)}`);
       const min = /(\d+)\s*(?:m(?:in\w*)?)(?!\p{L})/iu.exec(to), hours = /(\d+(?:[.,]\d+)?)\s*(?:h(?:ours?)?|t(?:imer?)?)(?!\p{L})/iu.exec(to), minutes = min || hours ? Math.round((hours ? num(hours[1]) * 60 : 0) + (min ? Number(min[1]) : 0)) : undefined;
-      const start = timeIn(to)?.split(':').map(Number), on = daysIn(to, env.today)?.[0], back = /finished|counts|færdig|tæller/iu.test(to) && x.state === 'abandoned';
+      const start = timeIn(to)?.split(':').map(Number), on = daysIn(to, env.today, true)?.[0], back = /finished|counts|færdig|tæller/iu.test(to) && x.state === 'abandoned';
       if (minutes === undefined && !start && !on && !back) return { why: 'to needs what is wrong: "name Push B", "note ...", "55 minutes", "start 17:30", a date, "finished" or "delete"' };
       const r = fixWorkout(c, x.id, { ...(minutes !== undefined ? { minutes } : {}), ...(on || start ? { when: { ...(on ? { day: on } : {}), ...(start ? { start: { h: start[0], min: start[1] } } : {}) } } : {}), ...(back ? { finished: true as const } : {}) });
       return says(r, `${t('Fixed', 'Rettede')} ${which(x)}: ${[...(minutes !== undefined ? [`${minutes} min`] : []), ...(start ? [`${t('started', 'startede')} ${timeIn(to)}`] : []), ...(on ? [dayIs(on, env)] : []), ...(back ? [t('counts as done', 'tæller som færdig')] : [])].join(', ')}`);

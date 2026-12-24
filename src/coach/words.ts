@@ -3,6 +3,7 @@
  * (src/native/coach/), so both say the same thing. Words only one of them needs stay with it.
  */
 import type { Engine } from '../engine/engine';
+import { PAGES, type Page } from './app-guide';
 
 export const CHAT_WORDS = {
   en: {
@@ -41,15 +42,21 @@ export const fill = (s: string, v: Record<string, string | number> = {}) => s.re
 
 /** what an offered change would do, from the label it gets once done: "changed water 500 → 250 ml" is "Change water …" until he taps */
 const TO_DO: [RegExp, string][] = [
-  [/^logged /u, 'Log '], [/^changed /u, 'Change '], [/^moved /u, 'Move '], [/^skipped /u, 'Skip '], [/^started /u, 'Start '], [/^undid: /u, 'Undo: '],
-  [/^remembered /u, 'Remember '], [/^updated /u, 'Update '], [/^forgot /u, 'Forget '], [/^closed /u, 'Close '],
-  [/^loggede /u, 'Log '], [/^rettede /u, 'Ret '], [/^flyttede /u, 'Flyt '], [/^sprang over /u, 'Spring over '], [/^startede /u, 'Start '], [/^fortrød: /u, 'Fortryd: '],
-  [/^huskede /u, 'Husk '], [/^glemte /u, 'Glem '], [/^afsluttede /u, 'Afslut '],
+  [/^logged /iu, 'Log '], [/^changed /iu, 'Change '], [/^moved /iu, 'Move '], [/^skipped /iu, 'Skip '], [/^started /iu, 'Start '], [/^undid: /iu, 'Undo: '],
+  [/^remembered /iu, 'Remember '], [/^updated /iu, 'Update '], [/^forgot /iu, 'Forget '], [/^closed /iu, 'Close '],
+  [/^copied /iu, 'Copy '], [/^removed /iu, 'Remove '], [/^deleted /iu, 'Delete '], [/^saved /iu, 'Save '], [/^added /iu, 'Add '], [/^fixed /iu, 'Fix '], [/^finished /iu, 'Finish '], [/^paused /iu, 'Pause '],
+  [/^threw away: /iu, 'Throw away '], [/^took /iu, 'Take '], [/^goal: /iu, 'Save the goal: '],
+  [/^loggede /iu, 'Log '], [/^rettede /iu, 'Ret '], [/^flyttede /iu, 'Flyt '], [/^sprang over /iu, 'Spring over '], [/^startede /iu, 'Start '], [/^fortrød: /iu, 'Fortryd: '],
+  [/^huskede /iu, 'Husk '], [/^glemte /iu, 'Glem '], [/^afsluttede /iu, 'Afslut '],
+  [/^kopierede /iu, 'Kopiér '], [/^slettede /iu, 'Slet '], [/^fjernede /iu, 'Fjern '], [/^gemte /iu, 'Gem '], [/^tilføjede /iu, 'Tilføj '], [/^droppede /iu, 'Drop '], [/^smed væk: /iu, 'Smid væk: '], [/^tog /iu, 'Tag '], [/^mål: /iu, 'Gem målet: '],
 ];
 export function offerLabel(label: string, lang: 'en' | 'da'): string {
   const found = TO_DO.find(([re]) => re.test(label));
   return found ? label.replace(found[0], found[1]) : `${CHAT_WORDS[lang].apply}: ${label}`;
 }
+
+/** The button to a page of the app (in-app.ts `open`). */
+export const openLabel = (page: Page, lang: 'en' | 'da') => `${lang === 'da' ? 'Åbn' : 'Open'} ${PAGES[page][lang === 'da' ? 1 : 0]}`;
 
 /** The greeting: the time of day, and the first name in the data if there is one. */
 export function greeting(lang: 'en' | 'da', hour: number, fullName?: string) {

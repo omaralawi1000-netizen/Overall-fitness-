@@ -27,9 +27,9 @@ export const clashIn = (s: string) => /\b(swap|both|replace)\b/iu.exec(s)?.[1].t
 export const timeIn = (s: string) => { const m = /\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/u.exec(s); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : undefined; };
 export const ALL = /^(?:all|every\w*|alle?|alt)$/iu;
 export const EVERY = /\b(?:every|each|always|weekly|for good|from now|permanent\w*|hver|altid|fast|fremover)\b/iu;
-const dateFor = (today: string, wd: number) => addDays(today, (wd - weekdayOf(today) + 7) % 7);
-/** The days a text names: dates as they are, weekdays as the next one (today counts). Null: none named. */
-export function daysIn(s: string, today: string): string[] | null {
+const dateFor = (today: string, wd: number, back?: boolean) => addDays(today, back ? -((weekdayOf(today) - wd + 7) % 7) : (wd - weekdayOf(today) + 7) % 7);
+/** The days a text names: dates as they are, weekdays as the next one, or the last one with `back` (today counts in both). Null: none named. */
+export function daysIn(s: string, today: string, back?: boolean): string[] | null {
   const dates = (s.match(/\d{4}-\d{2}-\d{2}/gu) ?? []).filter(isDayKey);
   if (dates.length) return dates;
   if (/\b(?:today|tonight|(?<!from )now|this (?:morning|afternoon|evening)|i dag|i aften|nu)\b/iu.test(s)) return [today];
@@ -38,11 +38,11 @@ export function daysIn(s: string, today: string): string[] | null {
   if (/\b(?:day before yesterday|i forgårs)\b/iu.test(s)) return [addDays(today, -2)];
   if (/\b(?:yesterday|last night|i går|i nat)\b/iu.test(s)) return [addDays(today, -1)];
   const wds = weekdays(s);
-  return wds.length ? wds.map((n) => dateFor(today, n)) : null;
+  return wds.length ? wds.map((n) => dateFor(today, n, back)) : null;
 }
 /** A day in words becomes its date, so a button tapped tomorrow still means the day it was offered for (Codex, PR #212). */
-export const dated = (s: string, today: string) => {
-  const days = EVERY.test(s) ? null : daysIn(s, today);
+export const dated = (s: string, today: string, back?: boolean) => {
+  const days = EVERY.test(s) ? null : daysIn(s, today, back);
   return days ? [days.join(' to '), clashIn(s), timeIn(s)].filter(Boolean).join(' ') : s;
 };
 /** words of `when` that name no day the app can read: "next time" is not every time */

@@ -11,8 +11,8 @@ import { settingsIn } from '../engine/log';
 import { after } from '../engine/week';
 import { amountLabel, copyFoods, markComplete } from '../food/day';
 import { addOwnFood, addRecipe, changeItem, itemFood, logMeal, partOf, recipeNumbers, removeItem, saveMeal, savedItems, type OwnFoodInput } from '../food/items';
-import { foodName, loggedName } from '../food/library';
-import { foodRecord, logFoods, removeFoods, type LogItem } from '../food/log';
+import { loggedName } from '../food/library';
+import { foodRecord, logFoods, pickOf, removeFoods, type LogItem } from '../food/log';
 import { readSurely } from '../food/sure';
 import { dayFood } from '../food/totals';
 import { namedMeal } from './command-scope';
@@ -70,7 +70,7 @@ function dayIsThen(records: AnyRecord[], day: string): string {
 
 export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
   const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), thing = s.exercise.trim(), at = env.now, tz = env.tz;
-  const day = daysIn(s.when, env.today)?.[0] ?? env.today;
+  const day = daysIn(s.when, env.today, true)?.[0] ?? env.today;
   if (day > env.today && s.change !== 'copy_food') return { why: 'that day has not come yet' };
   const w = { at: day === env.today ? at : noonOf(day, tz, at), tz, dayStartHour: settingsIn(records)?.dayStartHour ?? 0 };
   const some = (foods: FoodLog[], meal?: string) => (meal && foods.length > 1 ? `${MEAL[meal][da ? 1 : 0]} (${foods.length})` : foods.length > 3 ? t(`${foods.length} foods`, `${foods.length} ting`) : foods.map((f) => `${loggedName(f, env.lang)}, ${amountLabel(f, env.lang)}`).join('; '));
@@ -80,7 +80,7 @@ export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
     case 'move_food': case 'copy_food': {
       const got = foodsNamed(records, thing, day, env);
       if ('why' in got) return got;
-      const meal = namedMeal(s.to) ?? (/snack/iu.test(s.to) ? 'snack' : undefined), to = daysIn(s.to, env.today)?.[0] ?? (s.change === 'copy_food' ? env.today : undefined);
+      const meal = namedMeal(s.to) ?? (/snack/iu.test(s.to) ? 'snack' : undefined), to = daysIn(s.to, env.today, true)?.[0] ?? (s.change === 'copy_food' ? env.today : undefined);
       if (!meal && !to) return { why: 'to needs a meal, a day or both' };
       if (to && to > env.today) return { why: 'food is logged on a day that has come' };
       const where = [...(to && (to !== day || s.change === 'copy_food') ? [dayIs(to, env)] : []), ...(meal ? [MEAL[meal][da ? 1 : 0]] : [])].join(', ');
@@ -122,7 +122,7 @@ export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       const made = it.type === 'meal' ? logMeal(it, { ...w, ...(meal ? { meal } : {}) }) : logOne(it, s.to, { ...w, ...(meal ? { meal } : {}) });
       if ('error' in made) return { why: made.error };
       const ops = made.action.ops!, rows = ops.flatMap((o) => (o.op === 'create' ? [o.record as unknown as FoodLog] : []));
-      return { ops, label: `${t('Logged', 'Loggede')} ${it.name}${rows.length === 1 ? `, ${amountLabel(rows[0], env.lang)}` : ''}: ${partKcal(rows, 'kcal')} kcal, ${partKcal(rows, 'protein')} g protein${day === env.today ? '' : ` (${dayIs(day, env)})`}`, says: then(ops, day) };
+      return { ops, label: `${t('Logged', 'Loggede')} ${it.name}${rows.length === 1 ? `, ${amountLabel(rows[0], env.lang).replace(/^(?=\D+$)/u, '1 ')}` : ''}: ${partKcal(rows, 'kcal')} kcal, ${partKcal(rows, 'protein')} g protein${day === env.today ? '' : ` (${dayIs(day, env)})`}`, says: then(ops, day) };
     }
     case 'recipe': {
       if (!thing) return { why: 'thing needs the name of the dish' };
@@ -174,7 +174,8 @@ function logOne(it: FoodItem, said: string, w: { at: number; tz: string; dayStar
  */
 function partsFrom(records: AnyRecord[], text: string, env: Env): FoodPart[] | { why: string } {
   const out: FoodPart[] = [], unsure: string[] = [];
-  for (const line of text.split(/[;\n]|,(?!\d)/u).map((x) => x.trim()).filter((x) => /\p{L}/u.test(x))) {
+  // "oats 80 g" is read like "80 g oats"
+  for (const line of text.split(/[;\n]|,(?!\d)/u).map((x) => x.trim().replace(/^(\D*\p{L}\D*?)\s*[:,]?\s+(\d+(?:[.,]\d+)?\s*(?:g|gram|grams|kg|ml|dl|cl|l|stk|pcs)\.?)$/iu, '$2 $1')).filter((x) => /\p{L}/u.test(x))) {
     const own = /^(.+?)\s*=\s*(\d+(?:[.,]\d+)?)\s*kcal(?:\D+?(\d+(?:[.,]\d+)?)\s*(?:g\s*)?(?:protein|p)?)?/iu.exec(line);
     if (own) {
       const q = /(\d+(?:[.,]\d+)?)\s*(g|ml)(?!\p{L})/iu.exec(own[1]), amount = q ? num(q[1]) : 1, unit = (q?.[2].toLowerCase() ?? 'portion') as 'g' | 'ml' | 'portion';
@@ -183,11 +184,13 @@ function partsFrom(records: AnyRecord[], text: string, env: Env): FoodPart[] | {
     }
     const read = readSurely(line, records, env.now);
     if (!read.picks.length) { unsure.push(`"${line}" needs an amount and a food`); continue; }
-    for (const p of read.picks) {
-      if (p.food && p.qty && !p.problem) {
-        const r = foodRecord({ food: p.food, qty: p.qty, estimated: p.estimated } as LogItem, { at: 0, tz: 'UTC' });
+    for (const x of read.picks) {
+      // several kinds fit ("minced beef"): the likeliest, and the answer names it, so a wrong one is said again by its name
+      const p = x.food || !x.alternatives.length ? x : pickOf(x.row, x.alternatives[0], []);
+      if (p.food && p.qty) {
+        const r = foodRecord({ food: p.food, qty: p.qty, estimated: p.estimated || !!x.problem } as LogItem, { at: 0, tz: 'UTC' });
         if ('error' in r) unsure.push(r.error); else out.push(partOf(r.record as unknown as FoodLog));
-      } else unsure.push(p.problem === 'needsGrams' ? `"${line}" needs grams or ml` : p.alternatives.length ? `"${line}" can be ${[...new Set([...(p.food ? [p.food] : []), ...p.alternatives].map((f) => foodName(f)))].slice(0, 4).join(' / ')}: write one of those names` : `"${line}" is not in the food list: write it with its numbers, "${line} = 250 kcal 12 protein"`);
+      } else unsure.push(p.problem === 'needsGrams' ? `"${line}" needs grams or ml` : `"${line}" is not in the food list: write it with its numbers, "${line} = 250 kcal 12 protein"`);
     }
   }
   return unsure.length ? { why: unsure.join('. ') } : out.length ? out : { why: 'to needs the foods with their amounts' };

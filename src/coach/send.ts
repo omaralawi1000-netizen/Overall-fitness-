@@ -28,6 +28,7 @@ import { checkInReport, exactMeasurement, fence, numbersIn, tells, type Untruste
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './change-plan';
+import { IN_APP_TOOL, inAppNote } from './in-app';
 import { LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
 import type { Past } from './history';
 import { asksFoodFigures, foodNamesFrom, renderFoods, type FoodLookup } from './food-lookup';
@@ -45,8 +46,8 @@ export interface TurnTools {
   onSay?: (say: string) => void;
   /** their own records (look-back.ts): `run` does one look, at once and on the phone, and returns what the Coach reads */
   look?: { tool: ToolSpec; note: string; run: (input: unknown) => string; left: () => boolean };
-  /** changes to their plan (change-plan.ts): tried on a copy at once, saved only after the answer */
-  plan?: { tool: ToolSpec; note: string; run: (input: unknown) => string; left: () => boolean };
+  /** the Coach's hands, the plan (change-plan.ts) and the rest of the app (in-app.ts): tried on a copy at once, saved only after the answer */
+  plan?: { tools: ToolSpec[]; note: string; run: (tool: string, input: unknown) => string; left: () => boolean };
   /** web search on this turn: `run` does one search and returns what the Coach reads; `left` says whether one more may go */
   search?: { note: string; run: (query: string, deep?: boolean, fresh?: boolean) => Promise<string>; left: () => boolean };
 }
@@ -409,11 +410,11 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     },
   };
   const planEnv = { today: sheet.now.day, now: o.now, tz: o.tz, lang };
-  const desk = look && planDesk(requestRecords, planEnv, text), planText = look ? planNote(requestRecords, sheet.now.day) : '';
-  const plan: TurnTools['plan'] = desk && { tool: CHANGE_PLAN_TOOL, note: planText, left: desk.left, run: (input) => { const says = desk.run(input); plans.push(`change_plan ${JSON.stringify(input)}: ${says}`); return says; } };
+  const desk = look && planDesk(requestRecords, planEnv, text), planText = look ? [planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv)].filter(Boolean).join('\n\n') : '';
+  const plan: TurnTools['plan'] = desk && { tools: [CHANGE_PLAN_TOOL, IN_APP_TOOL], note: planText, left: desk.left, run: (tool, input) => { const says = desk.run(input); plans.push(`${tool} ${JSON.stringify(input)}: ${says}`); return says; } };
   /** what the tool prepared, as an action like any other: at once when they told it to, else behind the button */
-  const withPlan = (r: ModelReply): ModelReply => {
-    const steps = desk?.steps() ?? [];
+  const withPlan = (reply: ModelReply): ModelReply => {
+    const steps = desk?.steps() ?? [], page = desk?.page(), r = page ? { ...reply, open: page } : reply;
     // a yes to the button from last turn, in words, is that change, whether the model asked for it again or not
     const waiting = accepts(text) && !untrustedBefore ? talk.pending.find((x) => x.proposal.name === 'change_plan') : undefined;
     if (waiting) return { ...r, actions: [{ how: 'do', ...waiting.proposal }, ...r.actions] };
