@@ -186,6 +186,17 @@ describe('two workouts on one day', () => {
   });
 });
 
+describe('all lifts at a glance', () => {
+  it('one just back is told apart from one it is too early to say about, as in its own row (OnePlus, 24 Dec)', () => {
+    const l = new Log('2026-12-24');
+    for (const d of ['2026-11-02', '2026-11-05', '2026-12-22']) l.workout(d, { 'bench-press': [[80, 8]] });
+    l.workout('2026-12-23', { 'back-squat': [[100, 5]] });
+    const s = strength(l.read());
+    expect(s.lifts.map((x) => x.status.trend).sort()).toEqual(['back', 'early']);
+    expect(s).toMatchObject({ back: 1, early: 1 });
+  });
+});
+
 describe('light weeks', () => {
   const lifts = (k: number, sets = 4) => ({ 'bench-press': Array(sets).fill([80 * k, 8]), 'back-squat': Array(sets).fill([100 * k, 8]), 'seated-cable-row': Array(sets).fill([60 * k, 10]) });
   const weeks = (l: Log, n: number) => { for (let i = 0; i < n; i++) for (const d of [0, 2, 4]) l.workout(plus(MON, i * 7 + d), lifts(1 + i * 0.01)); };

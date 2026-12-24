@@ -37,18 +37,18 @@ export function WorkoutsPage() {
   const { d, t } = useTraining(), [find, setFind] = useState(''), [shown, setShown] = useState(MONTHS_AT_ONCE);
   const months = useMemo(() => workoutMonths(t, { find, lang }), [t, find]);
   const search = () => openForm({
-    title: L('Find a workout', 'Find en træning'), fields: [{ key: 'q', label: L('Its name, or an exercise in it', 'Navnet, eller en øvelse i den'), kind: 'text', value: find }],
+    title: L('Find a workout', 'Find en træning'), fields: [{ key: 'q', label: L('Its name, or an exercise in it', 'Navnet, eller en øvelse i den'), kind: 'text', value: find }], button: L('Find', 'Find'),
     save: (v) => { setFind(v.q.trim()); setShown(MONTHS_AT_ONCE); return null; },
   });
   return (
-    <Screen title={L('All workouts', 'Alle træninger')}>
+    <Screen title={L('All workouts', 'Alle træninger')} back>
       <Rows items={[{ key: 'find', label: L('Find a workout or an exercise', 'Find en træning eller en øvelse'), value: find || undefined, onPress: search },
         ...(find ? [{ key: 'all', label: L('Show all', 'Vis alle'), onPress: () => setFind('') }] : [])]} />
       {months.length === 0 && <Note>{find ? L(`No workout with “${find}”.`, `Ingen træning med “${find}”.`) : L('Your finished workouts show up here.', 'Dine færdige træninger vises her.')}</Note>}
       {months.slice(0, shown).map((m) => (
         <Section key={m.month} title={`${monthText(m.month)} · ${m.workouts.length}`}>
           <Rows items={m.workouts.map((w) => ({
-            key: w.id, label: w.name, sub: dayText(w.day, d.today), value: counted(w.sets, (n) => nSets(n, lang)),
+            key: w.id, label: w.name, sub: dayText(w.day, d.today), value: counted(w.ticked, (n) => nSets(n, lang)),
             onPress: () => push(() => <WorkoutPage id={w.id} />),
           }))} />
         </Section>
@@ -70,7 +70,7 @@ export function StrengthPage() {
   const { d, t } = useTraining(), s = useMemo(() => strength(t), [t]);
   return (
     <Screen title={L('Strength', 'Styrke')} back>
-      {s.lifts.length > 0 && <Note>{[[s.up, L('going up', 'går op')], [s.steady, L('steady', 'stabile')], [s.stuck, L('stuck', 'står stille')], [s.down, L('going down', 'går ned')], [s.early, L('too early to say', 'for tidligt at sige')]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · ')}</Note>}
+      {s.lifts.length > 0 && <Note>{[[s.up, L('going up', 'går op')], [s.steady, L('steady', 'stabile')], [s.stuck, L('stuck', 'står stille')], [s.down, L('going down', 'går ned')], [s.back, L('just back', 'lige tilbage')], [s.early, L('too early to say', 'for tidligt at sige')]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · ')}</Note>}
       <Rows empty={L('Your lifts show up here once you have logged a workout.', 'Dine løft kommer her, når du har logget en træning.')} items={s.lifts.map(({ exerciseId, status }) => ({
         key: exerciseId, label: exerciseName(t.info(exerciseId), d.lang), sub: `${status.sessions.length} ${L(status.sessions.length === 1 ? 'workout' : 'workouts', status.sessions.length === 1 ? 'træning' : 'træninger')}`,
         value: `${TREND[status.trend]}${status.changePct !== undefined ? ` ${status.changePct > 0 ? '+' : ''}${n1(status.changePct)} %` : ''}`, onPress: () => push(() => <LiftPage id={exerciseId} />) }))} />
@@ -195,7 +195,7 @@ export function ReviewPage() {
           { key: 'st', label: L('Weeks in a row', 'Uger i træk'), sub: L(`with ${r.streak.target} sessions or more`, `med ${r.streak.target} pas eller flere`), value: String(r.streak.weeks) },
         ]} />
       </Section>
-      {muscles.length > 0 && <Section title={L('Sets by muscle', 'Sæt pr. muskel')}><Rows items={muscles.map(([m, n]) => ({ key: m, label: cap(muscleName(m as Muscle, lang)), sub: usual(r.usual?.muscles?.[m as Muscle], n1), value: n1(n) }))} /></Section>}
+      {muscles.length > 0 && <Section title={L('Working sets by muscle', 'Arbejdssæt pr. muskel')}><Rows items={muscles.map(([m, n]) => ({ key: m, label: cap(muscleName(m as Muscle, lang)), sub: usual(r.usual?.muscles?.[m as Muscle], n1), value: n1(n) }))} /></Section>}
       <Section title={L('Food and weight', 'Mad og vægt')}>
         <Rows items={[
           { key: 'f', label: L('Days with food logged', 'Dage med mad logget'), sub: `${r.food.daysComplete} ${L('marked as everything', 'markeret som alt')}`, value: `${r.food.daysLogged} ${L('of', 'af')} 7` },

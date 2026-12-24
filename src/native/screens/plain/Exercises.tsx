@@ -11,7 +11,7 @@ import { openSheet } from '../../nav';
 import { SheetHeader } from '../../ui/ModalSheet';
 import { Press } from '../../ui/Press';
 import { TYPE, useLook } from '../../ui/theme';
-import { Button, openForm, save, type FieldSpec } from './kit';
+import { Button, Note, openForm, save, type FieldSpec } from './kit';
 import { cap, L, lang } from './say';
 import { Scrolls } from '../../ui/scroll';
 
@@ -75,6 +75,7 @@ function Pick({ records, close, onPick }: { records: AnyRecord[]; close: () => v
           style={[TYPE.body, { minHeight: 52, borderRadius: 16, paddingHorizontal: 16, color: ink.ink, backgroundColor: ink.track }]} />
       </View>
       <Scrolls>{(moves) => <FlatList {...moves} data={list} keyExtractor={(x) => x.id} keyboardShouldPersistTaps="handled" initialNumToRender={14} contentContainerStyle={{ paddingBottom: 40 }}
+        ListEmptyComponent={<View style={{ paddingHorizontal: 20, paddingTop: 20 }}><Note>{L(`No exercise called “${q.trim()}”. Try a shorter word, or make your own.`, `Ingen øvelse hedder “${q.trim()}”. Prøv et kortere ord, eller lav din egen.`)}</Note></View>}
         ListFooterComponent={<View style={{ padding: 20 }}><Button quiet label={L('Make your own', 'Lav din egen')} onPress={make} /></View>}
         renderItem={({ item }) => {
           const mine = own.get(item.id), edit = L('Edit', 'Ret');

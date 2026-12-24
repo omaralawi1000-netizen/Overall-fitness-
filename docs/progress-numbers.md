@@ -67,6 +67,7 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
   (rowing, a run) is part of that workout; wrestling, a swim and a hike never are.
 - Kilos are weight × reps, warm-ups included, as on the finish screen, but without the help of an assisted machine (the finish
   screen still counts that help). `unloadedSets` says how many sets had no kilos to count, so "0 kg" never stands alone.
+- A workout's own number of sets ("9 sets") is `ticked`: warm-ups too, as Train and the lock screen count. `sets` holds only the working sets, and a screen that shows them says so.
 - Muscle sets: 1 for the main muscle, ½ for each other one. Cardio is left out. An exercise with no muscle is `unsorted`,
   and then the others are at least that many.
 - Kinds: `first`, `empty`, `back` (two weeks or more without training before it), `light`, `normal`. Usual = the mean of up to 4

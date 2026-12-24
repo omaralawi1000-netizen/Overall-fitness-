@@ -26,7 +26,7 @@ const STEP_PX = 16;
 const RULER_PAD = 25 * STEP_PX;
 const RULER_MARKS = 90;
 
-export interface PadTarget { title: string; sub: string; logType: LogType; values: Values; done: boolean }
+export interface PadTarget { title: string; sub: string; logType: LogType; values: Values; done: boolean; /** the number he tapped (0: the first) */ at?: number }
 
 export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
   target: PadTarget | null; lang: Lang; unit: WeightUnit;

@@ -44,7 +44,9 @@ export interface Workout {
   lifts: LiftEntry[];
   /** exercises on the workout with nothing written about their sets */
   blank: string[];
-  /** working sets ticked */
+  /** every set ticked, warm-ups too: "9 sets" as the workout itself, Train and the lock screen say it */
+  ticked: Count;
+  /** working sets ticked: what weeks, muscles and progress count. A screen that shows it says "working sets" */
   sets: Count;
   /** kilos lifted, warm-ups included (weight × reps, as on the finish screen, without the help of an assisted machine) */
   kilos: Count;
@@ -106,7 +108,7 @@ function readWorkouts(records: AnyRecord[], dayStart: number, info: (id: string)
       id: s.id, name: s.name, day: sessionDay(s, dayStart), at: s.startedAt ?? s.endedAt ?? s.at, timed: (s.startedAt ?? s.endedAt) !== undefined,
       ...(s.routineId ? { routineId: s.routineId } : {}), ...(s.plannedDay ? { plannedDay: s.plannedDay } : {}),
       minutes: count(Math.round(sec / 60), sec > 0 && (s.startedAt === undefined || sec <= LEFT_RUNNING_SEC) ? 'whole' : 'unknown'),
-      lifts: [], blank: [], sets: count(0, 'unknown'), kilos: count(0, 'unknown'), unloadedSets: 0, setsPlannedDone: 0, setsLeft: 0,
+      lifts: [], blank: [], ticked: count(0, 'unknown'), sets: count(0, 'unknown'), kilos: count(0, 'unknown'), unloadedSets: 0, setsPlannedDone: 0, setsLeft: 0,
     };
     let working = 0, kilos = 0, ticked = 0, missing = false;
     const lifts = new Map<string, LiftEntry>();
@@ -133,6 +135,7 @@ function readWorkouts(records: AnyRecord[], dayStart: number, info: (id: string)
     // a finished workout with nothing ticked was trained all the same: what was done in it is unknown, not zero
     const trust: Trust = !ticked ? 'unknown' : w.blank.length ? 'atLeast' : 'whole';
     w.lifts = [...lifts.values()];
+    w.ticked = count(ticked, trust);
     w.sets = count(working, trust);
     // weights left out of every set are not "at least 0 kg"
     w.kilos = count(kilos, !missing ? trust : kilos ? 'atLeast' : 'unknown');

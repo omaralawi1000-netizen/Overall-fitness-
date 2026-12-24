@@ -307,13 +307,13 @@ export function WorkoutLayer() {
   };
   const onTick = useStable(tick);
   const onMenu = useStable((set: WorkSet) => setSetMenu({ set, label: cardOf(set.id)?.rows.find((r) => r.set.id === set.id)?.label ?? '' }));
-  const onEdit = useStable((set: WorkSet) => openPad(set));
-  const openPad = (set: WorkSet) => {
+  const onEdit = useStable((set: WorkSet, at: number) => openPad(set, at));
+  const openPad = (set: WorkSet, at = 0) => {
     const c = cardOf(set.id);
     if (!c) return;
     const row = c.rows.find((r) => r.set.id === set.id)!;
     const prev = row.prev ? `${t(lang, 'last')} ${row.prev.kg ? `${w(row.prev.kg, unit, lang)} ${unit} × ` : ''}${row.prev.reps ?? row.prev.durationSec ?? ''}` : '';
-    setPad({ set, slot: c.slot, target: { title: name(c.x), sub: [set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`, prev].filter(Boolean).join(' · '), logType: c.x.logType, values: row.values, done: !!set.done } });
+    setPad({ set, slot: c.slot, target: { title: name(c.x), sub: [set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`, prev].filter(Boolean).join(' · '), logType: c.x.logType, values: row.values, done: !!set.done, at } });
   };
   const save = (setId: string, v: Values) => {
     const r = changeSet(atTap(), setId, v);

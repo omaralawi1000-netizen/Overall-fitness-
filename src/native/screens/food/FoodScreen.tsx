@@ -1,6 +1,6 @@
 // The Food tab: one day's food. The week across the top, the day's number with its bar and macros, the four meals,
-// and "Add food" by the thumb. Swipe the day sideways to go to another day: it follows the finger and the next day
-// slides in on a spring. Swipe a food away to remove it, tap it to change it; every change has Undo.
+// and "Add food" by the thumb. Swipe the day sideways to go to another day, or the week's row to go a week back or on:
+// it follows the finger and the next one slides in on a spring. Swipe a food away to remove it, tap it to change it; every change has Undo.
 //
 // The rule (Omar, 2 Dec): what's logged isn't all you ate. A day with nothing logged shows "nothing logged", never
 // 0 kcal, and a total is "so far" until you mark the day complete.
@@ -162,7 +162,7 @@ export function FoodScreen() {
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.todayText, { color: ink.ink }]}>Today</Text>
           </Press>
         ) : undefined}>
-        <Strip strip={strip} day={day} look={look} onPick={go} />
+        <Strip strip={strip} day={day} today={today} look={look} onPick={go} />
 
         <GestureDetector gesture={swipe}>
           <Animated.View style={[page, { gap: 14 }]}>
@@ -249,7 +249,8 @@ function leftText(v: DayView): string {
 }
 
 // ── The week ───────────────────────────────────────────────
-function Strip({ strip, day, look, onPick }: { strip: ReturnType<typeof weekStrip>; day: string; look: FoodLook; onPick: (d: string) => void }) {
+/** A tap goes to a day, a swipe to the same weekday a week earlier or later (never past today). */
+function Strip({ strip, day, today, look, onPick }: { strip: ReturnType<typeof weekStrip>; day: string; today: string; look: FoodLook; onPick: (d: string) => void }) {
   const ink = look.ink;
   const [w, setW] = useState(0);
   const i = Math.max(0, strip.findIndex((d) => d.day === day));
@@ -263,8 +264,55 @@ function Strip({ strip, day, look, onPick }: { strip: ReturnType<typeof weekStri
   }, [i, week, at]);
   const col = w / 7;
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: at.value * col }] }));
+
+  // the row follows the finger, leaves with the page under it, and the new week comes in from the other side
+  const { width } = useWindowDimensions();
+  const x = useSharedValue(0), start = useSharedValue(0), vel = useSharedValue(0);
+  /** -1 or +1 from the let go until that week is here: a second swipe waits for it */
+  const turning = useSharedValue(0);
+  const last = strip.some((d) => d.isToday || d.future);
+  const turn = (dir: number) => {
+    haptic.select();
+    const to = addDays(day, dir * 7);
+    onPick(to > today ? today : to);
+  };
+  useLayoutEffect(() => {
+    const dir = turning.value;
+    if (!dir) return;
+    turning.value = 0;
+    x.value = dir * width;
+    x.value = withSpring(0, { ...springs.push, velocity: vel.value * 0.6 });
+  }, [week]); // eslint-disable-line react-hooks/exhaustive-deps
+  const swipe = usePanGesture({
+    activeOffsetX: [-14, 14],
+    failOffsetY: [-12, 12],
+    onActivate: (e) => { 'worklet'; if (turning.value) return; cancelAnimation(x); start.value = x.value - e.translationX; },
+    onUpdate: (e) => {
+      'worklet';
+      if (turning.value) return;
+      const t = start.value + e.translationX;
+      x.value = t < 0 && last ? -rubberBand(-t, width) : t;
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (turning.value) return;
+      const land = x.value + projection(e.velocityX), dir = land > width * 0.33 ? -1 : land < -width * 0.33 && !last ? 1 : 0;
+      if (!dir) { x.value = withSpring(0, { ...springs.calm, velocity: e.velocityX }); return; }
+      turning.value = dir;
+      vel.value = e.velocityX;
+      x.value = withSpring(-dir * width * 1.25, { ...springs.push, velocity: e.velocityX }, () => {
+        'worklet';
+        // still this week: a finger caught the page on its way, so the day stayed. The row comes back
+        if (turning.value) { turning.value = 0; x.value = withSpring(0, springs.calm); }
+      });
+      scheduleOnRN(turn, dir);
+    },
+    onFinalize: () => { 'worklet'; if (!turning.value && Math.abs(x.value) > 0.5) x.value = withSpring(0, springs.calm); },
+  });
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
-    <View style={styles.strip} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+    <GestureDetector gesture={swipe}>
+    <Animated.View style={[styles.strip, slide]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {w > 0 && <Animated.View style={[styles.pill, { width: col, backgroundColor: look.card.fill, boxShadow: `${look.card.shadow}, ${look.card.edge}` }, pill]} />}
       {strip.map((d) => (
         <Press key={d.day} label={d.day} onPress={() => onPick(d.day)} style={[styles.stripDay, { opacity: d.future ? 0.35 : 1 }]}>
@@ -273,7 +321,8 @@ function Strip({ strip, day, look, onPick }: { strip: ReturnType<typeof weekStri
           <View style={[styles.mark, d.status === 'complete' ? { backgroundColor: look.meter.under } : d.status === 'partial' ? { backgroundColor: ink.soft } : null]} />
         </Press>
       ))}
-    </View>
+    </Animated.View>
+    </GestureDetector>
   );
 }
 

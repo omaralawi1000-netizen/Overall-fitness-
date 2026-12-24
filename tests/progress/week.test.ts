@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { muscleSets, trainingDays } from '../../src/progress/read';
+import { tally } from '../../src/engine/training';
 import { streak, usualWeek, week, workoutMonths } from '../../src/progress/week';
 import { at, Log, plus } from './log';
 
@@ -207,6 +208,13 @@ describe('all old workouts', () => {
   const shown = (find?: string, lang?: 'da') => workoutMonths(l.read(), { find, lang }).map((m) => [m.month, m.workouts.map((w) => w.name)]);
   it('month by month, the newest first, months without one left out', () => {
     expect(shown()).toEqual([['2026-12', ['Shoulders', 'Push']], ['2026-09', ['Legs']]]);
+  });
+  it('counts the sets as Train and the workout itself do, warm-ups too (OnePlus, 24 Dec)', () => {
+    const x = new Log('2026-12-24'), sets = () => { const t = x.read(), [w] = workoutMonths(t)[0].workouts; return [w.ticked.value, tally(x.records, w.id).done, w.sets.value]; };
+    x.workout('2026-12-20', { 'bench-press': [[80, 8], [80, 8], null] }, { warmups: [[40, 10]] });
+    expect(sets()).toEqual([3, 3, 2]);
+    x.workout('2026-12-22', { 'back-squat': [null] }, { warmups: [[40, 10]] });
+    expect(sets()).toEqual([1, 1, 0]);
   });
   it('can be searched by its name or an exercise in it, in his language too', () => {
     expect(shown('LEG')).toEqual([['2026-09', ['Legs']]]);

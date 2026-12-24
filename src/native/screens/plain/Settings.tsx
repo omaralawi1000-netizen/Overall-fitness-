@@ -7,7 +7,7 @@ import { toast } from '../../nav';
 import { Screen } from '../../ui/Screen';
 import { useTrain } from '../train/data';
 import { Note, openForm, Rows } from './kit';
-import { L } from './say';
+import { L, lang } from './say';
 
 const WORD: Record<string, string> = { en: 'English', da: 'Dansk', monday: L('Monday', 'Mandag'), sunday: L('Sunday', 'Søndag'), male: L('Male', 'Mand'), female: L('Female', 'Kvinde'), on: L('On', 'Til'), off: L('Off', 'Fra') };
 const name = (k: SettingKey) => L(...SETTINGS[k].label);
@@ -27,7 +27,7 @@ export function SettingsPage() {
       title: name(k), note: k === 'trainAt' ? L('On days with something planned, also with Aven closed. Empty turns it off.', 'De dage, du har noget planlagt, også når Aven er lukket. Tom slår den fra.') : list ? undefined : SETTINGS[k].values,
       fields: [list ? { key: 'v', label: name(k), kind: 'choice', options: list.map((x) => [x, WORD[x] ?? x]), value: was, optional: canBeEmpty(k) } : { key: 'v', label: name(k), kind: k === 'name' || k === 'trainAt' ? 'text' : 'number', value: was }],
       save: async (v) => {
-        const e = await appEngine(), r = await changeSetting(e, k, v.v.trim() === '' ? (canBeEmpty(k) ? null : '') : v.v);
+        const e = await appEngine(), r = await changeSetting(e, k, v.v.trim() === '' ? (canBeEmpty(k) ? null : '') : v.v, { lang });
         if (!r.ok) return r.reason;
         toast(r.label, () => { void undoSetting(e, r.actionId); }, L('Undo', 'Fortryd'), { key: r.actionId });
         return null;

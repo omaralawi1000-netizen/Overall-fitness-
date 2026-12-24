@@ -19,11 +19,18 @@ import { F, NUM, R, useC } from './look';
 import { useRest } from './RestBar';
 import { clock, t, type Lang } from './words';
 
+/** Where the first number ends and the second begins, as a share of the whole width: the line stands in the middle, its
+ *  digits big, the units small, so the wider number has more than half of it. */
+function split(two: [string, string][]): number {
+  const [a, b] = two.map(([v, u]) => v.length * 4 + u.length + 1);
+  return 0.5 + (0.5 * (a - b)) / (a + b + 5);
+}
+
 export interface FocusCard { slot: Slot; x: ExerciseInfo; rows: RowView[] }
 
 export function Focus({ session, cards, nextId, nextShort, done, total, lang, unit, onTick, onEdit, onAll, onAdd, onAdjust, onSkip, onResume }: {
   session: Session; cards: FocusCard[]; nextId: string | undefined; nextShort: string; done: number; total: number; lang: Lang; unit: WeightUnit;
-  onTick: (set: WorkSet) => void; onEdit: (set: WorkSet) => void; onAll: () => void; onAdd: () => void;
+  onTick: (set: WorkSet) => void; onEdit: (set: WorkSet, at: number) => void; onAll: () => void; onAdd: () => void;
   onAdjust: (sec: number) => void; onSkip: () => void; onResume: () => void;
 }) {
   const C = useC();
@@ -60,7 +67,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
         ) : face === 'set' && card && row && big ? (
           <Animated.View key={row.set.id} entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={s.center}>
             <Text style={[s.kicker, soft]} numberOfLines={1}>{exerciseName(card.x, lang)}</Text>
-            <Press on="fixed" label={t(lang, 'editSet')} onPress={() => onEdit(row.set)} style={s.numTap}>
+            <Press on="fixed" label={t(lang, 'editSet')} onPressAt={(share) => onEdit(row.set, big.length > 1 && share > split(big) ? 1 : 0)} style={s.numTap}>
               <Text style={[s.huge, NUM, ink]} numberOfLines={1} adjustsFontSizeToFit>
                 {big.map(([v, u], i) => (
                   <Text key={i}>{i > 0 && <Text style={[s.times, soft]}>{'  ×  '}</Text>}{v}<Text style={[s.unit, soft]}> {u}</Text></Text>

@@ -680,6 +680,18 @@ function thursday() {
     return { ok: day === 'Mark the day complete' && !started && [...food, ...train].every((d) => d === true || d > 60), detail: { food, day, train, started } };
   });
 
+  step('the week above the day on Food swipes a week back and on again', () => {
+    toTabs('Food');
+    const back = '2026-11-26';
+    for (let i = 0; i < 3; i++) { sh(`input swipe ${screenW >> 1} ${Math.round(screenH * 0.35)} ${screenW >> 1} ${Math.round(screenH * 0.75)} 200`); sleep(800); }
+    const swipe = (day, dx) => { const b = find(day, 10); if (b) sh(`input swipe ${(screenW >> 1) - dx / 2} ${b.y} ${(screenW >> 1) + dx / 2} ${b.y} 250`); sleep(1500); };
+    swipe(THURSDAY, 700);
+    const earlier = !!find(back, 5), gone = !pick(nodes(), THURSDAY);
+    picture('2-a-week-earlier');
+    swipe(back, -700);
+    return { ok: earlier && gone && !!find(THURSDAY, 5), detail: { earlier, gone, now: words().slice(0, 12) } };
+  });
+
   // 3. the workout, one rest spent with the phone locked
   setClock(`${THURSDAY}T17:00:00+01:00`);
   /** "3/9" as the workout says it. */

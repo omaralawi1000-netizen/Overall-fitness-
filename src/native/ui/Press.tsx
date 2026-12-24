@@ -23,15 +23,18 @@ const SLIP = {
   fixed: { x: 40, y: 40, any: 40 },
 };
 
-export function Press({ onPress, onLongPress, style, children, label, on = 'page' }: {
-  onPress: () => void; onLongPress?: () => void; style?: StyleProp<ViewStyle>; children: ReactNode; label: string;
+export function Press({ onPress, onPressAt, onLongPress, style, children, label, on = 'page' }: {
+  onLongPress?: () => void; style?: StyleProp<ViewStyle>; children: ReactNode; label: string;
   /** what it sits on; left out, it is as careful as on a scrolling page */
   on?: keyof typeof SLIP;
-}) {
+} & ({ onPress: () => void; onPressAt?: undefined } |
+  /** instead, for a button that shows two things: how far across it the finger was (0 left, 1 right) */
+  { onPressAt: (share: number) => void; onPress?: undefined })) {
   const scale = useSharedValue(1);
   const stopsPage = useStopsPage();
   // this finger only stopped the page
   const stopping = useSharedValue(false);
+  const wide = useSharedValue(0);
   const tap = useTapGesture({
     // A finger may rest on a button while the user decides: no time limit, only the small movement limit.
     maxDuration: 60_000,
@@ -43,9 +46,11 @@ export function Press({ onPress, onLongPress, style, children, label, on = 'page
       stopping.value = stopsPage();
       if (!stopping.value) scale.value = press.scale;
     },
-    onActivate: () => {
+    onActivate: (e) => {
       'worklet';
-      if (!stopping.value) scheduleOnRN(onPress);
+      if (stopping.value) return;
+      if (onPressAt) scheduleOnRN(onPressAt, wide.value ? e.x / wide.value : 0);
+      else if (onPress) scheduleOnRN(onPress);
     },
     onFinalize: () => {
       'worklet';
@@ -67,7 +72,7 @@ export function Press({ onPress, onLongPress, style, children, label, on = 'page
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View accessible accessibilityRole="button" accessibilityLabel={label} style={[style, anim]}>
+      <Animated.View accessible accessibilityRole="button" accessibilityLabel={label} onLayout={onPressAt && ((e) => { wide.value = e.nativeEvent.layout.width; })} style={[style, anim]}>
         {children}
       </Animated.View>
     </GestureDetector>

@@ -249,8 +249,8 @@ export interface Strength {
   /** the lifts done in the last 8 weeks, the most trained first */
   lifts: { exerciseId: string; status: LiftStatus }[];
   up: number; steady: number; stuck: number; down: number;
-  /** back after a break, or too few sessions to say */
-  early: number;
+  /** just back after a break; too few sessions to say */
+  back: number; early: number;
 }
 /** All lifts at a glance. Cardio machines are left out: they are not strength. */
 export function strength(t: Training, asOf = t.today): Strength {
@@ -259,7 +259,7 @@ export function strength(t: Training, asOf = t.today): Strength {
     .filter((l) => l.status.trend !== 'none' && l.status.trend !== 'away')
     .sort((a, b) => b.status.sessions.length - a.status.sessions.length || a.exerciseId.localeCompare(b.exerciseId));
   const n = (...trends: LiftTrend[]) => lifts.filter((l) => trends.includes(l.status.trend)).length;
-  return { lifts, up: n('up'), steady: n('steady'), stuck: n('stuck'), down: n('down'), early: n('back', 'early') };
+  return { lifts, up: n('up'), steady: n('steady'), stuck: n('stuck'), down: n('down'), back: n('back'), early: n('early') };
 }
 
 // ── what to aim for next ─────────────────────────────────

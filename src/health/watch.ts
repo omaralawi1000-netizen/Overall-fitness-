@@ -121,9 +121,9 @@ function sleepFields(s: WatchRead['sleep'][number]): Partial<Sleep> {
 
 /** Everything the read says that isn't here yet. `gone`: Health Connect ids of workouts deleted in old Aven (importOld.ts).
  *  `echoes`: the weights Aven sent out itself (send.ts). */
-export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string; gone?: readonly string[]; echoes?: readonly Echo[] }): WatchPlan {
+export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string; gone?: readonly string[]; echoes?: readonly Echo[]; /** what the screens are in; left out, the language chosen in settings */ lang?: 'en' | 'da' }): WatchPlan {
   const here = new Map(records.map((r) => [r.id, r]));
-  const settings = records.find((r) => r.kind === 'settings' && !r.deleted), dayStart = settings?.kind === 'settings' ? settings.dayStartHour : 0, da = settings?.kind === 'settings' && settings.language === 'da';
+  const settings = records.find((r) => r.kind === 'settings' && !r.deleted), dayStart = settings?.kind === 'settings' ? settings.dayStartHour : 0, da = (c.lang ?? (settings?.kind === 'settings' ? settings.language : 'en')) === 'da';
   const out: WatchPlan = { ops: [], sleep: 0, workouts: 0, weights: 0, days: 0 };
   const theirs = <T extends { app: string }>(xs: T[]) => xs.filter((x) => !OWN_APPS.includes(x.app));
   const ok = (k: WatchKind) => read.kinds[k] === 'ok';

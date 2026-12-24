@@ -63,6 +63,7 @@ export function Picker({ mode, current, records, lang, onPick, onClose }: {
         keyboardShouldPersistTaps="handled"
         style={{ height: 520 }}
         initialNumToRender={14}
+        ListEmptyComponent={<Text style={s.none}>{t(lang, muscle && q.trim() ? 'noMatchMuscle' : 'noMatch', { q: q.trim(), m: muscle ? muscleName(muscle, lang) : '' })}</Text>}
         renderItem={({ item, index }) => (
           <>
             {sameCount > 0 && (index === 0 || index === sameCount) && (
@@ -89,6 +90,7 @@ const mk = (C: Pal) => StyleSheet.create({
   chipText: { fontFamily: F.medium, fontSize: 14, color: C.ink },
   section: { fontFamily: F.medium, fontSize: 12, color: C.faint, textTransform: 'uppercase', letterSpacing: 0.6, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4 },
   item: { paddingHorizontal: 20, paddingVertical: 12, minHeight: 56, justifyContent: 'center' },
+  none: { fontFamily: F.regular, fontSize: 15, lineHeight: 21, color: C.soft, textAlign: 'center', paddingHorizontal: 30, paddingVertical: 28 },
   itemName: { fontFamily: F.medium, fontSize: 16, color: C.ink },
   itemSub: { fontFamily: F.regular, fontSize: 13, color: C.soft, marginTop: 2 },
 });

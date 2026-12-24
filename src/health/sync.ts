@@ -28,6 +28,8 @@ export interface WatchKept extends WatchMemory {
   failed?: (WatchKind | 'send' | 'save')[];
 }
 export interface WatchPort {
+  /** what the screens are in */
+  lang?: 'en' | 'da';
   state(): WatchState;
   read(w: ReadWindow): Promise<WatchRead>;
   /** SendPlan */
@@ -51,7 +53,7 @@ export async function syncWatch(e: Engine, port: WatchPort): Promise<void> {
   const piece = async (w: ReadWindow): Promise<NonNullable<WatchKept['failed']>> => {
     const read = await port.read(w);
     await e.refresh();
-    const action = watchAction(planWatch(e.allRecords(), read, { tz: e.moment().tz, gone: await e.meta<string[]>(WATCH_GONE), echoes: port.kept().echoes }));
+    const action = watchAction(planWatch(e.allRecords(), read, { tz: e.moment().tz, gone: await e.meta<string[]>(WATCH_GONE), echoes: port.kept().echoes, lang: port.lang }));
     if (action) { const r = await e.commit(action); if (r.status === 'failed' || r.status === 'conflict') return ['save']; }
     if (read.notes?.length) port.forgetNotes(read.notes.at(-1)![0]);
     return WATCH_KINDS.filter((k) => read.kinds[k] === 'failed');

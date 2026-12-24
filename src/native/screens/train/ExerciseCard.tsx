@@ -50,7 +50,7 @@ function sameRow(a: { r: RowView; lt: LogType; unit: WeightUnit; lang: Lang }, b
 }
 
 const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu }: {
-  r: RowView; lt: LogType; unit: WeightUnit; lang: Lang; onTick: (s: WorkSet) => void; onEdit: (s: WorkSet) => void; onMenu: (s: WorkSet) => void;
+  r: RowView; lt: LogType; unit: WeightUnit; lang: Lang; onTick: (s: WorkSet) => void; onEdit: (s: WorkSet, at: number) => void; onMenu: (s: WorkSet) => void;
 }) {
   const C = useC();
   const s = useStyles(mk, C);
@@ -78,7 +78,7 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
       ) : (
         <Text style={[s.prev, NUM]} numberOfLines={1}>{prevText(lt, r.prev, unit, lang)}</Text>
       )}
-      <Press label={cells.map((c) => c.join(' ')).join(', ')} onPress={() => onEdit(r.set)} style={s.cells}>
+      <Press label={cells.map((c) => c.join(' ')).join(', ')} onPressAt={(share) => onEdit(r.set, cells.length > 1 && share > 0.5 ? 1 : 0)} style={s.cells}>
         {cells.map(([v, u], i) => (
           <View key={i} style={[s.cell, !done && s.cellOpen]}>
             <Rolling text={v} style={{ ...s.cellText, color: ink, opacity: done || r.set.planned ? 1 : 0.55 }} />
@@ -93,7 +93,7 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
 
 export const ExerciseCard = memo(function ExerciseCard({ name, sub, aim, rows, lt, unit, lang, onName, onTick, onEdit, onMenu, onAddSet }: {
   name: string; sub: string; aim: string | null; rows: RowView[]; lt: LogType; unit: WeightUnit; lang: Lang;
-  onName: () => void; onTick: (s: WorkSet) => void; onEdit: (s: WorkSet) => void; onMenu: (s: WorkSet) => void; onAddSet: () => void;
+  onName: () => void; onTick: (s: WorkSet) => void; onEdit: (s: WorkSet, at: number) => void; onMenu: (s: WorkSet) => void; onAddSet: () => void;
 }) {
   const C = useC();
   const s = useStyles(mk, C);

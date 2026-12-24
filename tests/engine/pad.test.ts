@@ -27,6 +27,17 @@ describe('a flick on the ruler', () => {
   });
 });
 
+describe('the number he tapped', () => {
+  it('is the one that opens, the first when nothing says', () => {
+    const lift = { logType: 'weightReps', values: { kg: 80, reps: 8 } } as const;
+    expect([undefined, 0, 1].map((at) => pad.open({ ...lift, at }, 'kg').field)).toEqual(['kg', 'kg', 'reps']);
+    expect(pad.values(pad.type(pad.open({ ...lift, at: 1 }, 'kg'), '9'))).toEqual({ kg: 80, reps: 9 });
+    // pull-ups with weight show the reps first, a plank has one number
+    expect(pad.open({ logType: 'bodyweightReps', values: { reps: 8, kg: 5 }, at: 1 }, 'kg').field).toBe('kg');
+    expect(pad.open({ logType: 'duration', values: {}, at: 1 }, 'kg').field).toBe('durationSec');
+  });
+});
+
 describe('the ruler under the finger, + and −', () => {
   it('step the number from where it was, never under 0', () => {
     let p = pad.grab(bench());

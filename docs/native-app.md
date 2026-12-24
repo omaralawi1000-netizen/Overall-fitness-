@@ -872,6 +872,9 @@ Opening and looks (all changed after the round of 23 Dec):
 36. Two exercises in turn (24 Dec; made-up data, no key). a) On a phone that is stuck (an "in turn" workout from `859bbdc7` or older): put the build over the top, open Aven once, start any workout: its card is on the lock screen and the rest rings.
    b) In a routine, "In turn with the next one" on the first exercise; start it, log a set, lock: the card names the other exercise, Done logs it, then comes the rest. Finish, start an ordinary workout, lock: its own card and its own rest.
    c) "+ Add set" on pull-ups without weight and on plank adds a set each time. d) Train: unfold a routine whose card is just above the bar at the bottom: the page moves up until its Start is in sight.
+37. The small finds of 24 Dec (made-up data, no key). a) Settings, language Danish, change the calorie goal: the Undo line is in English. b) Train, All workouts: a back arrow; "Find"; the same number of sets as on Train.
+   c) Finish a short first workout: Home says its name once. d) In a workout tap the weight, close, tap the reps: the pad opens on the one tapped, big and in the list. e) Add exercise, type "zzz": it says nothing is called that.
+   f) Food: swipe the week's row to the right: a week earlier, the same weekday; to the left: back, never past today. Touch the page while it moves: the row comes back too. A tap on a day still works.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

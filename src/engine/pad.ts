@@ -33,10 +33,11 @@ const DP: Record<Field, number> = { kg: 2, reps: 0, durationSec: 0, distanceM: 3
 const plain = (n: number, dp: number) => String(Math.round(n * 10 ** dp) / 10 ** dp);
 const stepOf = (p: PadState) => ({ kg: p.unit === 'lb' ? 5 : 2.5, reps: 1, durationSec: 5, distanceM: 0.1 })[p.field];
 
-export function open(o: { logType: LogType; values: Values }, unit: WeightUnit): PadState {
+/** `at`: which of its numbers was tapped, in the order the screens show them (as here); the first when nothing says. */
+export function open(o: { logType: LogType; values: Values; at?: number }, unit: WeightUnit): PadState {
   const v = o.values, fields = FIELDS[o.logType], text = (n: number | undefined, f: Field) => (n === undefined ? '' : plain(n, DP[f]));
   return {
-    fields, field: fields[0], fresh: true, dirty: false, unit, was: v, touched: {}, base: 0,
+    fields, field: fields[o.at ?? 0] ?? fields[0], fresh: true, dirty: false, unit, was: v, touched: {}, base: 0,
     text: { kg: text(v.kg && kgToDisplay(v.kg, unit), 'kg'), reps: text(v.reps, 'reps'), durationSec: text(v.durationSec, 'durationSec'), distanceM: text(v.distanceM && v.distanceM / 1000, 'distanceM') },
   };
 }

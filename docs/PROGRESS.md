@@ -171,6 +171,11 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
   - Small: a routine unfolded low on Train scrolls up until Start is in sight; a second line never begins with "·".
   - **No Finish on the card right after the last set is on purpose:** it says "Every set is done", and Finish comes with the question ten minutes later (`docs/workout.md`), so he can still add a set. Whether it should be
     there at once goes with the card's new layout, which waits for his pick.
+  - **On the OnePlus the same evening (`9eed14fb`):** installed over the top, the stuck card went when Aven opened, and the next ordinary workout had its own card and rest. "In turn", "+ Add set" on pull-ups and plank,
+    Start in sight and the "·" are right. Eight small finds from that round, fixed in the build after it, not on a phone yet (step 37): the Undo line of a setting is in the language of the screens, not the one chosen
+    in Settings (the names of the watch's workouts too); All workouts has a back arrow and "Find"; Home says the workout's name once; Strength counts "just back" by itself; the pad opens on the number tapped (it always
+    opened on the weight); a search for an exercise without a hit says so; Food's week row swipes a week at a time.
+  - **One rule for counting sets:** "9 sets" of a workout is every set ticked, warm-ups too, as on Train, in the workout and on the lock screen (`Workout.ticked`). Weeks, muscles and progress count working sets, and a screen that shows those says "working sets".
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
 Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?

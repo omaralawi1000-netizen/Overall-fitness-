@@ -56,6 +56,14 @@ describe('the table', () => {
     expect(e.allRecords()).toEqual([]);
   });
 
+  it('its Undo line is in the language of the screens, whatever is chosen here (OnePlus, 24 Dec)', async () => {
+    const { e } = await fresh();
+    await set(e, 'language', 'da');
+    await set(e, 'kcal', 2600);
+    expect(await changeSetting(e, 'kcal', 2300, { lang: 'en' })).toMatchObject({ label: 'Kcal target: 2600 kcal → 2300 kcal' });
+    expect(await changeSetting(e, 'kcal', 2400)).toMatchObject({ label: 'Kaloriemål: 2300 kcal → 2400 kcal' });
+  });
+
   it('clears a name and a target', async () => {
     const { e } = await fresh();
     await set(e, 'name', 'Jonas');

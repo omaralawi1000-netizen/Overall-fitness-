@@ -201,9 +201,10 @@ export type Changed = { ok: true; actionId: string; label: string } | { ok: fals
 
 /**
  * Change one setting, as one Undo-able action. `value` may be what was typed or said ("lb", "søndag", "2.500"); an empty
- * name or target clears it. Says why when nothing was written.
+ * name or target clears it. Says why when nothing was written. `lang`: what the screens are in, which needn't be the
+ * language chosen here (the app is in English for now); left out, it is the chosen one.
  */
-export async function changeSetting(e: Engine, key: SettingKey, value: unknown, o: { source?: Source } = {}): Promise<Changed> {
+export async function changeSetting(e: Engine, key: SettingKey, value: unknown, o: { source?: Source; lang?: 'en' | 'da' } = {}): Promise<Changed> {
   const spec = SETTINGS[key];
   const parsed = spec.parse(value);
   if (parsed === undefined) return { ok: false, reason: `${spec.label[0]} takes ${spec.values}` };
@@ -215,7 +216,7 @@ export async function changeSetting(e: Engine, key: SettingKey, value: unknown, 
   // The record itself is made in an action of its own, so undoing a change never has to take the whole record away.
   const made = await e.commit({ type: 'settings.start', label: 'Settings', source, ops: [], opsFrom: (all) => (liveSettings(all) ? [] : [firstSettings(all, source)]) });
   if (made.status === 'failed') return { ok: false, reason: made.error!.message };
-  const da = (key === 'language' ? parsed : readSetting(e.allRecords(), 'language')) === 'da';
+  const da = (o.lang ?? (key === 'language' ? parsed : readSetting(e.allRecords(), 'language'))) === 'da';
   const label = `${spec.label[da ? 1 : 0]}: ${shown(key, before, da)} → ${shown(key, parsed, da)}`;
   const res = await e.commit({ type: 'settings.change', label, source, ops: [], opsFrom: (all) => settingOps(all, key, parsed, { now, tz, source }) });
   if (res.status !== 'saved') return { ok: false, reason: res.error?.message ?? 'nothing changed' };

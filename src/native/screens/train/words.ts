@@ -52,6 +52,8 @@ const W = {
   makeWarm: ['Make it a warm-up', 'Gør det til opvarmning'],
   makeWork: ['Make it a working set', 'Gør det til arbejdssæt'],
   search: ['Search exercises', 'Søg øvelser'],
+  noMatch: ['No exercise called “{q}”. Try a shorter word.', 'Ingen øvelse hedder “{q}”. Prøv et kortere ord.'],
+  noMatchMuscle: ['No exercise called “{q}” under {m}.', 'Ingen øvelse hedder “{q}” under {m}.'],
   sameMuscles: ['Works the same muscles', 'Træner de samme muskler'],
   all: ['All exercises', 'Alle øvelser'],
   next: ['Next', 'Næste'],

@@ -8,6 +8,7 @@ import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { FRESH, sendAll, syncWatch, takeBack, type WatchKept, type WatchPort, type WatchState } from '../../health/sync';
 import { isTestBuild } from '../modules/aven-core';
 import * as phone from '../modules/aven-core/watch';
+import { APP_LANG } from '../lang';
 import { appEngine } from './db';
 import { noteProblem } from './problems';
 
@@ -30,6 +31,7 @@ function phoneState(): WatchState { try { return phone.state(); } catch (err) { 
 
 const port: WatchPort = {
   ...phone,
+  lang: APP_LANG,
   state: phoneState,
   kept: () => current().kept,
   keep: (kept) => { db.setItemSync(KEY, JSON.stringify(kept)); show({ kept }); },

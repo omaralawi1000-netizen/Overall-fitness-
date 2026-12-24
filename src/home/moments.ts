@@ -326,10 +326,11 @@ export function moments(d: Day): { list: Moment[]; now: number } {
         const star = standout(d.t, s.workout.id), lift = star?.kind === 'record' && star.record.kind === 'kg' ? star.record.exerciseId : undefined;
         const entry = s.workout.lifts.find((l) => l.exerciseId === lift) ?? s.workout.lifts.find((l) => l.sets.some((q) => q.kg) && d.t.info(l.exerciseId).logType === 'weightReps');
         const top = entry && [...entry.sets].filter((q) => q.kg).sort((a, b) => b.kg! - a.kg! || (b.reps ?? 0) - (a.reps ?? 0))[0], x = entry && d.t.info(entry.exerciseId);
-        const took = min ? L(` ${s.name} took ${lengthOf(d, min)}.`, ` ${s.name} tog ${lengthOf(d, min)}.`) : '';
         const best = star?.kind === 'record' && star.record.kind === 'kg' ? kilos(d, star.record.previous) : '';
         const head = lift ? turn(d.t.workouts.length, [L('That’s your best yet.', 'Det er din bedste til dato.'), L(`Your best yet, up from ${best}.`, `Din bedste til dato, op fra ${best}.`)]) : star?.kind === 'moreKilos' ? L(`${kilos(d, star.kilos)} ${d.unit} more than last time.`, `${kilos(d, star.kilos)} ${d.unit} mere end sidst.`) : star?.kind === 'back' ? L('Good to have you back.', 'Godt at have dig tilbage.')
           : star?.kind === 'moreReps' ? L('More reps than last time.', 'Flere gentagelser end sidst.') : star?.kind === 'record' ? L('A new best today.', 'En ny rekord i dag.') : L(`That’s ${s.name} done.`, `${s.name} er klaret.`);
+        // the name once: the head may have said it already
+        const named = head.includes(s.name), took = min ? named ? L(` It took ${lengthOf(d, min)}.`, ` Det tog ${lengthOf(d, min)}.`) : L(` ${s.name} took ${lengthOf(d, min)}.`, ` ${s.name} tog ${lengthOf(d, min)}.`) : '';
         const say = [head + took, head];
         if (top && x) {
           const history = (d.t.byLift.get(x.id) ?? []).filter((e) => e.workout.id !== s.workout!.id && e.sets.some((q) => q.kg)).reverse().map((e) => ({ kg: Math.max(...e.sets.map((q) => q.kg ?? 0)), day: e.workout.day }));
