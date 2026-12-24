@@ -12,6 +12,7 @@ import type { Kept } from '../../coach/chat';
 import { appEngine } from '../data/db';
 import { throwaway } from '../data/selfTest';
 import { braveSearch } from '../../coach/search';
+import { readPhoto } from './photo';
 import { currentBraveKey, currentKey, kept, loadKeys } from './kept';
 import { APP_LANG, type Lang } from '../lang';
 
@@ -31,6 +32,8 @@ const PHONE = {
     scheduleChanged: 'Your schedule changed since this card was shown.',
     setsChanged: 'Your workout sets changed since this card was shown.',
     webSources: 'Web sources',
+    photo: 'Photo', shoot: 'Take a photo', choosePhoto: 'Choose a photo', photoOff: 'Take the photo away', photoAsk: 'Say something about it, or just send it',
+    noCamera: "Aven may not use the camera. You can allow it in your phone's settings.", photoFailed: "That photo couldn't be opened. Try again.",
   },
   da: {
     back: 'Tilbage', close: 'Luk',
@@ -46,6 +49,8 @@ const PHONE = {
     scheduleChanged: 'Din plan har ændret sig siden kortet blev vist.',
     setsChanged: 'Dine sæt har ændret sig siden kortet blev vist.',
     webSources: 'Webkilder',
+    photo: 'Foto', shoot: 'Tag et billede', choosePhoto: 'Vælg et billede', photoOff: 'Fjern billedet', photoAsk: 'Skriv noget om det, eller bare send det',
+    noCamera: 'Aven må ikke bruge kameraet. Du kan give lov i telefonens indstillinger.', photoFailed: 'Billedet kunne ikke åbnes. Prøv igen.',
   },
 };
 const T = { en: { ...CHAT_WORDS.en, ...PHONE.en }, da: { ...CHAT_WORDS.da, ...PHONE.da } };
@@ -73,7 +78,7 @@ export function coachSession(demo = false): Promise<Session> {
     // the app's one language, so the Coach never answers in a different one from the page around it
     const lang: Lang = APP_LANG;
     const hasKey = () => demo || !!currentKey();
-    const chat = coachChat({ engine: () => engine, hasKey, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz,
+    const chat = coachChat({ engine: () => engine, hasKey, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz, readPhoto,
       // the app reaches Brave directly (the web page needs the relay); the preview never leaves the phone
       ...(demo ? {} : {
         search: { searcher: braveSearch({ base: 'https://api.search.brave.com', key: currentBraveKey }), on: () => !!currentBraveKey() },

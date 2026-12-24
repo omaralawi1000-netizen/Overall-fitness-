@@ -5,7 +5,7 @@ import { coachChat, type Kept } from '../../src/coach/chat';
 import { claudeAsk } from '../../src/coach/claude-web';
 import type { CoachRequest } from '../../src/coach/coach';
 import type { ModelReply } from '../../src/coach/coach';
-import { photoText, saidWith } from '../../src/coach/photo';
+import { photoText, saidWith, takenEarlier } from '../../src/coach/photo';
 import type { Ask } from '../../src/coach/send';
 import type { FoodLog } from '../../src/engine/model';
 
@@ -16,12 +16,12 @@ let n = 0;
 async function talk(answers: (Partial<ModelReply> | { error: string })[], store = kept()) {
   const e = await Engine.open({ idb: new IDBFactory(), name: `a2.photo${n++}`, now: () => NOW, tz: () => TZ }), asked: CoachRequest[] = [];
   const ask: Ask = async (_m, req) => { asked.push(req); const a = answers.shift()!; return 'error' in a ? { error: String(a.error), usd: 0, ms: 1 } : { reply: { say: 'ok', actions: [], ...a } as ModelReply, usd: 0, ms: 1 }; };
-  const photos: Record<string, string> = { 'file:///plate.jpg': 'UExBVEU=' };
-  const chat = coachChat({ engine: () => e, kept: store, ask, lang: () => 'en', tz: () => TZ, now: () => NOW, readPhoto: async (w) => (photos[w] ? { data: photos[w], type: 'image/jpeg' } : undefined) });
+  const photos: Record<string, string> = { 'file:///plate.jpg': 'UExBVEU=', 'file:///dinner.jpg': 'RElOTkVS' };
+  const chat = coachChat({ engine: () => e, kept: store, ask, lang: () => 'en', tz: () => TZ, now: () => NOW, readPhoto: async (w) => (photos[w] ? { data: photos[w], type: 'image/jpeg', ...(w === DINNER ? { taken: '2026-12-20 19:10' } : {}) } : undefined) });
   const tell = async (text: string, photo?: string) => { chat.mine(text, photo); return chat.answer(text); };
   return { e, chat, asked, photos, tell, foods: () => e.allRecords().filter((r): r is FoodLog => r.kind === 'food' && !r.deleted).map((f) => `${f.name} ${f.portion.amount}`) };
 }
-const PLATE = 'file:///plate.jpg';
+const PLATE = 'file:///plate.jpg', DINNER = 'file:///dinner.jpg';
 
 describe('a photo sent to the Coach', () => {
   it('a plate without a word is logged at once, amounts and all, and one Undo each takes it back', async () => {
@@ -50,6 +50,15 @@ describe('a photo sent to the Coach', () => {
     expect((await t.tell(photoText('', 'en'), PLATE)).ok).toBe(false);
     await t.chat.answer(photoText('', 'en'), undefined);
     expect(t.asked[1].turns.at(-1)!.photo).toBeDefined(); expect(t.asked[1].system).toContain('they sent the picture with this message');
+  });
+  it("yesterday's dinner, chosen from the phone today, lands on yesterday's dinner", async () => {
+    const t = await talk([{ say: 'Logged on yesterday.', actions: [{ ...(log('Lasagne', 350, 520, 28) as object), day: '2026-12-20', meal: 'dinner' } as never] }]);
+    await t.tell(photoText('', 'en'), DINNER);
+    expect(t.asked[0].system).toContain('It was taken Sunday 2026-12-20, 19:10'); expect(t.asked[0].turns.at(-1)!.photo).toBeDefined();
+    expect(t.e.allRecords().filter((r): r is FoodLog => r.kind === 'food').map((f) => [f.day, f.meal])).toEqual([['2026-12-20', 'dinner']]);
+  });
+  it('a photo from just now, from the future or from last month says no time', () => {
+    const at = '2026-12-21 12:40'; expect(['2026-12-21 12:30', '2026-12-21 14:00', '2026-11-20 12:00', '2026-12-21 08:05'].map((x) => takenEarlier(x, at))).toEqual([false, false, false, true]);
   });
   it('a photo that is gone from the phone: the words alone', async () => {
     const t = await talk([{}]); delete t.photos[PLATE]; const r = await t.tell(photoText('is this enough protein', 'en'), PLATE);

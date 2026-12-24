@@ -32,7 +32,7 @@ import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './ch
 import { IN_APP_TOOL, inAppNote } from './in-app';
 import { dated, LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
 import type { Past } from './history';
-import { photoNote, type Photo } from './photo';
+import { photoNote, takenEarlier, type Photo } from './photo';
 import { asksFoodFigures, foodNamesFrom, renderFoods, type FoodLookup } from './food-lookup';
 import { asksToSearch, citedIn, CURRENT, staleSources, keptText, logBacked, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Found, type Passage, type Searcher } from './search';
 
@@ -555,7 +555,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
       if (reports.length) req.system += '\nRecent training the athlete personally reported, without a workout entry: ' + JSON.stringify(reports);
     }
     if (wants && !o.search && !refusesSearch(text)) req.system += '\nThe person asked you to look something up, but web search is not turned on here (it needs a Brave Search key). Say so in a few words, never as if you had looked, and answer with what you know.';
-    if (o.photo) { const { fresh, ...photo } = o.photo; req.system += `\n\n${photoNote(fresh)}`; req.turns = req.turns.map((t, i) => (i === req.turns.length - 1 ? { ...t, photo } : t)); }
+    if (o.photo) { const { fresh, ...photo } = o.photo; req.system += `\n\n${photoNote(fresh, photo.taken && takenEarlier(photo.taken, `${sheet.now.day} ${written.slice(-5)}`) ? `${dated(photo.taken.slice(0, 10))}, ${photo.taken.slice(11)}` : undefined)}`; req.turns = req.turns.map((t, i) => (i === req.turns.length - 1 ? { ...t, photo } : t)); }
     req.language = lang;
     return req;
   };

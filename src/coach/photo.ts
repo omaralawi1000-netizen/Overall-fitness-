@@ -2,7 +2,11 @@
  * A photo sent to the Coach (24 Dec 2026): a plate, a label, a machine, a written program. The same Coach looks at it in the same turn as the words
  * with it and does the useful thing with its own tools, so there is no second reader with its own rules (old Aven had one per kind of photo).
  */
-export interface Photo { data: string; type: 'image/jpeg' | 'image/png' | 'image/webp' }
+export interface Photo {
+  data: string; type: 'image/jpeg' | 'image/png' | 'image/webp';
+  /** when it was taken, on the clock of the phone: "2026-12-20 19:10". Yesterday's dinner, chosen from the phone today, is still yesterday's */
+  taken?: string;
+}
 
 /** what a photo sent without a word says in the talk */
 export const PHOTO_ONLY = { en: '(a photo)', da: '(et foto)' } as const;
@@ -12,8 +16,12 @@ export const saidWith = (text: string) => text.replace(/^\((?:a photo|et foto)\)
 /** how many of their messages a photo stays in front of the Coach, its own included: "what's that on the left?" */
 export const PHOTO_MESSAGES = 3;
 
-/** what the Coach is told on a turn with a photo; `fresh` = it came with this message */
-export const photoNote = (fresh: boolean) => fresh ? `PHOTO: they sent the picture with this message. The words with it decide; without any, do what it is most likely for. Say in a few words what you see, and do it:
+const clockMs = (x: string) => Date.parse(`${x.replace(' ', 'T')}Z`);
+/** taken a while before it was sent, and not so long ago that the picture is about something else than their log */
+export const takenEarlier = (taken: string, now: string) => { const h = (clockMs(now) - clockMs(taken)) / 3_600_000; return h > 0.75 && h < 7 * 24; };
+
+/** what the Coach is told on a turn with a photo; `fresh` = it came with this message, `taken` = when, if that was not just now */
+export const photoNote = (fresh: boolean, taken?: string) => fresh ? `PHOTO: they sent the picture with this message.${taken ? ` It was taken ${taken}: what is on it was eaten or done then, so log it on that day and at that hour's meal.` : ''} The words with it decide; without any, do what it is most likely for. Say in a few words what you see, and do it:
 - Food or drink they are having: log it at once, one log_food for each food you can tell apart. Judge the amounts from the plate, the cutlery, a hand, the pack; oil and sauce only when you see them. Name the amounts you judged in your reply ("about 180 g rice"), so that a word from them puts it right. "Can I eat this?", "for tomorrow" or a shelf in a shop is not eaten: answer, log nothing.
 - A label or a pack: use its printed figures, never your own guess. They had it: log it with them. Else keep it as their own food (do_in_app own_food, with the figures per 100 g) and ask how much they had.
 - A machine or anything else in a gym: name it, what it trains, how to set it up and do it, in three short lines at most, and whether it has a place in their plan.

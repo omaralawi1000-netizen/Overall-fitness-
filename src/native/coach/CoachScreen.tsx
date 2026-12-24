@@ -17,6 +17,7 @@ import { springs } from '../../motion/tokens';
 import type { BackupPlan } from '../../engine/backupFile';
 import { cardText, type Msg } from '../../coach/chat';
 import { looksLikeClaudeKey } from '../../coach/claude-web';
+import { photoText, saidWith } from '../../coach/photo';
 import { dismissibleCheckIns } from '../../coach/check-in';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
 import { looksLikeBraveKey, publicLink, siteOf } from '../../coach/search';
@@ -32,6 +33,7 @@ import { bringInAll, pickBackup } from '../data/backups';
 import { pictureCover } from '../home/Places';
 import { closeCoach, takeLead, useCoachOpen } from './open';
 import { openPage } from './pages';
+import { lostPhoto, newPhoto, tidyPhotos } from './photo';
 import { coachSession, type Session } from './session';
 import { kept, saveKey } from './kept';
 import { ChartCard } from './ChartCard';
@@ -42,6 +44,8 @@ import { Scrolls } from '../ui/scroll';
 const SKIPPED_DATA = 'a2:coach.aven';
 /** a deeper green than the home's "next" so the white tick reads on it; a warm amber for a failed answer */
 const DONE = '#1F7A5C', WARN = '#E09A2D';
+/** a photo taken but not sent yet: closing the Coach must not cost them the picture of a plate they have eaten by now */
+let unsent: string | null = null;
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
 /** Drawn over the whole app while the Coach is open; slides up like a sheet and back down. */
@@ -139,7 +143,9 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const { wait, err } = useLive(chat);
   const setWait = (w: Wait) => setLive(chat, { wait: w });
   const setErr = (e: Live['err']) => setLive(chat, { err: e });
-  const [needKey, setNeedKey] = useState<{ then?: string } | null>(null);
+  const [needKey, setNeedKey] = useState<{ then?: string; photo?: string } | null>(null);
+  const [shot, setShown] = useState(unsent), setShot = (x: string | null) => { unsent = x; setShown(x); };
+  const [picking, setPicking] = useState(false), [taking, setTaking] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
   const [moreOn, setMoreOn] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
@@ -170,16 +176,21 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     })();
     return () => { active = false; };
   }, [chat]);
+  useEffect(() => {
+    if (s.demo) return;
+    tidyPhotos([...chat.msgs.map((m) => m.photo), unsent ?? undefined]);
+    void lostPhoto().then((x) => { if (x) setShot(x); }).catch(() => {});
+  }, [chat, s]);
   const say = (text: string) => setToast((x) => ({ text, n: (x?.n ?? 0) + 1 }));
   const toEnd = () => requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
 
-  async function talkTo(text: string, again = false) {
+  async function talkTo(text: string, again = false, photo?: string) {
     if (chat.busy) return;
     // Local commands (set logs, short finish, water/weight, red-flag safety) run immediately with no API key.
-    if (!s.hasKey() && !chat.canAnswerLocally(text)) { setNeedKey({ then: text }); toEnd(); return; }
+    if (!s.hasKey() && (photo || !chat.canAnswerLocally(text))) { setNeedKey({ then: text, photo }); toEnd(); return; }
     setNeedKey(null); // he went on to something that needs no key: its answer comes last, never above a card he can't see past
     setErr(null);
-    if (!again) born.current.add(chat.mine(text).id);
+    if (!again) born.current.add(chat.mine(text, photo).id);
     setWait('quick'); bump(); toEnd();
     let still: ReturnType<typeof setTimeout> | undefined;
     // a big question goes to the strong model and can take half a minute: say so, so the wait reads as work, not a hang
@@ -192,14 +203,25 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   }
   const send = () => {
     const v = draft.trim();
-    if (!v || chat.busy) return; /* busy: the draft stays */
+    if ((!v && !shot) || taking || chat.busy) return; /* busy: the draft stays */
+    const text = shot ? photoText(v, s.lang()) : v, photo = shot ?? undefined;
     // no key yet and not a quick on-phone command: the words stay in the field under the key card, and go once the
     // key is saved (they vanished without a sign before: OnePlus test pass, 13 Dec)
-    if (!s.hasKey() && !chat.canAnswerLocally(v)) { setNeedKey({ then: v }); toEnd(); return; }
-    setDraft(''); void talkTo(v);
+    if (!s.hasKey() && (photo || !chat.canAnswerLocally(v))) { setNeedKey({ then: text, photo }); toEnd(); return; }
+    setDraft(''); setShot(null); setPicking(false); void talkTo(text, false, photo);
   };
+  const take = async (from: 'camera' | 'phone') => {
+    if (taking) return;
+    setPicking(false); setTaking(true);
+    try {
+      const x = await newPhoto(from);
+      if (x === 'no camera') say(t('noCamera')); else if (x) setShot(x);
+    } catch { say(t('photoFailed')); }
+    setTaking(false);
+  };
+  const dropShot = () => { setShot(null); setNeedKey((k) => (k?.photo ? {} : k)); };
   /** the held words went with the saved key: the field is cleared, unless it was changed meanwhile */
-  const sentHeld = (then?: string) => { if (then) setDraft((d) => (d.trim() === then ? '' : d)); };
+  const sentHeld = (then?: string, photo?: string) => { if (then) setDraft((d) => (d.trim() === saidWith(then) ? '' : d)); if (photo && photo === shot) setShot(null); };
 
   const applyError = (reason: string) => {
     if (reason === 'that target changed') return t('targetChanged');
@@ -272,14 +294,33 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
 
           <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
             <View onLayout={(e) => setComposerH(e.nativeEvent.layout.height)} style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: insets.bottom + 10 }}>
-              <Pane ink={ink} radius={28} pad={0} inner={st.composer}>
-                <TextInput
-                  value={draft} onChangeText={setDraft} multiline placeholder={t('ph')} placeholderTextColor={ink.soft}
-                  style={[st.input, { color: ink.ink }]} accessibilityLabel={t('ph')}
-                />
-                <Press on="fixed" label={t('send')} onPress={send} style={[st.sendB, { backgroundColor: ink.button, opacity: draft.trim() && !wait ? 1 : 0.35 }]}>
-                  <Icon name="send" color={ink.buttonInk} size={20} />
-                </Press>
+              <Pane ink={ink} radius={28} pad={0}>
+                {picking && (
+                  <Rise style={st.above}>
+                    <Pill label={t('shoot')} ink={ink} onPress={() => void take('camera')} />
+                    <Pill label={t('choosePhoto')} ink={ink} onPress={() => void take('phone')} />
+                  </Rise>
+                )}
+                {shot && !picking && (
+                  <Rise style={st.above}>
+                    <Image source={{ uri: shot }} style={st.shot} accessibilityLabel={t('photo')} />
+                    <Press on="fixed" label={t('photoOff')} onPress={dropShot} style={[st.round, { backgroundColor: ink.track }]}><Icon name="plus" turn={45} color={ink.ink} size={20} /></Press>
+                  </Rise>
+                )}
+                <View style={[st.composer, s.demo && { paddingLeft: 18 }]}>
+                  {!s.demo && (
+                    <Press on="fixed" label={t('photo')} onPress={() => setPicking((x) => !x)} style={st.sendB}>
+                      <Icon name={picking ? 'plus' : 'camera'} turn={picking ? 45 : undefined} color={ink.soft} />
+                    </Press>
+                  )}
+                  <TextInput
+                    value={draft} onChangeText={setDraft} multiline placeholder={t(shot ? 'photoAsk' : 'ph')} placeholderTextColor={ink.soft}
+                    style={[st.input, { color: ink.ink }]} accessibilityLabel={t('ph')}
+                  />
+                  <Press on="fixed" label={t('send')} onPress={send} style={[st.sendB, { backgroundColor: ink.button, opacity: (draft.trim() || shot) && !wait && !taking ? 1 : 0.35 }]}>
+                    <Icon name="send" color={ink.buttonInk} size={20} />
+                  </Press>
+                </View>
               </Pane>
             </View>
             {/* just above the message field, riding the keyboard with it, drawn after it so nothing covers it. Placed by the
@@ -318,7 +359,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
           : noData
             ? <DataCard s={s} ink={ink} fill={fill} say={say} onDone={bump} />
             : <Hello s={s} ink={ink} fill={fill} onStart={(x) => void talkTo(x)} />)}
-        {needKey && <KeyCard s={s} ink={ink} fill={fill} then={needKey.then} onSaved={(then) => { setNeedKey(null); say(t('keySet')); sentHeld(then); if (then) void talkTo(then); }} />}
+        {needKey && <KeyCard s={s} ink={ink} fill={fill} then={needKey.then} onSaved={(then) => { const { photo } = needKey; setNeedKey(null); say(t('keySet')); sentHeld(then, photo); if (then) void talkTo(then, false, photo); }} />}
         {wait && (
           <Rise style={[st.card, fill, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
             <Dots color={ink.soft} />
@@ -360,9 +401,12 @@ function CheckInCard({ m, ink, fill, t, rise }: { m: Msg; ink: Ink; fill: Fill; 
 }
 
 function Mine({ m, ink, rise }: { m: Msg; ink: Ink; rise: boolean }) {
+  const [gone, setGone] = useState(false);
+  const photo = gone ? undefined : m.photo, text = photo ? saidWith(m.text) : m.text;
   return (
-    <Rise on={rise} style={[st.mine, { backgroundColor: ink.button }]}>
-      <Text selectable style={[st.body, { color: ink.buttonInk }]}>{m.text}</Text>
+    <Rise on={rise} style={[st.mine, { backgroundColor: ink.button }, !!photo && { paddingHorizontal: 5, paddingTop: 5, paddingBottom: text ? 11 : 5 }]}>
+      {!!photo && <Image source={{ uri: photo }} onError={() => setGone(true)} style={st.sentShot} />}
+      {!!text && <Text selectable style={[st.body, { color: ink.buttonInk }, !!photo && { width: 208, marginTop: 9, marginHorizontal: 11 }]}>{text}</Text>}
     </Rise>
   );
 }
@@ -642,7 +686,10 @@ const st = StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: F.semibold, fontSize: 17, letterSpacing: -0.2 },
   meta: { fontFamily: F.regular, fontSize: 12.5, marginTop: 1 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingLeft: 18, paddingRight: 6, paddingVertical: 6 },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, paddingHorizontal: 6, paddingVertical: 6 },
+  above: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingTop: 10 },
+  shot: { width: 72, height: 72, borderRadius: 18 },
+  sentShot: { width: 230, height: 230, borderRadius: 18, borderBottomRightRadius: 5 },
   input: { flex: 1, minHeight: 44, maxHeight: 140, fontFamily: F.regular, fontSize: 16, lineHeight: 22, paddingTop: 11, paddingBottom: 11 },
   sendB: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 26, borderWidth: StyleSheet.hairlineWidth, padding: 18 },

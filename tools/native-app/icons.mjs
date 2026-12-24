@@ -17,6 +17,8 @@ const ICONS = {
   send: line('M12 19V5M5.5 11.5 12 5l6.5 6.5'),
   close: line('M6 9.5 12 15.5l6-6'),
   dots: [5, 12, 19].map((x) => `<circle cx="${x}" cy="12" r="1.8" fill="#000"/>`).join(''),
+  // a photo for the Coach
+  camera: line('M4.5 8.2h2.7l1.5-2.4h6.6l1.5 2.4h2.7A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V9.7a1.5 1.5 0 0 1 1.5-1.5ZM12 16.3a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z'),
   // the app shell (ui/TabBar, ui/Screen)
   back: line('M15 5 8 12l7 7'),
   plus: line('M12 5v14M5 12h14'),
