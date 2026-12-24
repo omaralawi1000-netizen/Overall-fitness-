@@ -34,7 +34,7 @@ The rule told back to him from that (1, 2, 4 and 5 are his words; that 3 means s
 4. When there is nothing worth showing it is gone; only the scene and the Coach's words are left.
 5. The Coach picks the number and the few words beside it ("invented" is read as chosen), always from real data, never made up. The Coach's sentence at the top is plain text, not part of the scene.
 
-**Drawn as stills, not moved, not on a link, he has not said yes to them:** `aven2/home-embedded-2026-12-24/` (README, `pictures/`, `embed.py` that makes both working pages from `page/`). Scenes, clouds and land untouched, nothing added.
+**Drawn as stills, not moved, not on a link, he has not said yes to them:** `aven2/home-embedded-2026-12-24/` (README, `pictures/for-omar-1.jpg` to `-3.jpg` with all 13 places, `embed.py` that makes the working page from `page/`: `low` is the final one). Scenes, clouds and land untouched, nothing added.
 
 Where it stands (part of the screen's height at 412 x 892; `LAND` in `embed.py`):
 
@@ -45,23 +45,26 @@ Where it stands (part of the screen's height at 412 x 892; `LAND` in `embed.py`)
 | Mountain lake | 46.2 % | behind the white peaks |
 | Barley field | 52.2 % | on the far edge of the field, in front of the hill |
 | Island | 54.5 % | on the water in front of the island, mirrored |
-| Cliffs | 54.8 % | in the sea, behind the cliff and the rocks |
+| Cliffs | 52.0 % | out at sea, at the horizon, 14 % of the width further right, so the cliff covers only the lower part of the first digit |
 | Ice | 41.5 % | behind the edge of the glacier |
 | Bridge | 58.6 % | on the bridge, behind the train |
-| Desert | 44.0 % | behind the dune |
+| Desert | 43.6 % | behind the dune, 14 % of the width further left |
 | Hot springs | 54.0 % | on the plain, the steam drifts over it |
 | Waterfall | 51.8 % | in the sea, behind the green cliff |
 | Peaks above the clouds | 50.3 % | in the sea of clouds, in front of the peaks |
 | Forest | 64.5 % | on the ground between the trunks, as he liked it |
 
-**The widgets decide rule 2.** As they are today they touch it in 7 places on 412 x 892 (city, barley, island, cliffs, bridge, hot springs, forest), in 9 on the OnePlus in the app (360 x 804: also waterfall and peaks) and in all but the ice and the desert on a small phone (360 x 708). If they begin just under the line where the numbers stand (55 % of the screen), it stays in 11 of 13 places on every size: 412 x 892, 360 x 804, 412 x 757 and 360 x 708. That costs 25 of the two small tiles' 186 height on a big phone; on a small one they become 107 high with the drawing small beside the name. Bridge and forest stand lower than that, so there it goes small. Claude's suggestion, not decided.
+**Digits:** two digits stand in the widest drawing, three (112, 62.5) one narrower, four and times (1947, 7:40) two narrower; at the cliffs and in the desert numbers of three digits and more go one further. So long numbers stand taller and the land hides less. Whoever makes it move: the drawing changes between places, so swap it unseen in a flight.
+
+**The widgets decide rule 2.** As they are today they touch it in 7 places on 412 x 892 (city, barley, island, cliffs, bridge, hot springs, forest), in 9 on the OnePlus in the app (360 x 804: also waterfall and peaks) and in all but the ice and the desert on a small phone (360 x 708). If they begin just under the line where the numbers stand (55 % of the screen), it stays in 11 of 13 places on every size: 412 x 892, 360 x 804, 412 x 757 and 360 x 708. That costs 25 of the two small tiles' 186 height on a big phone; on a small one they become 107 high with the drawing small beside the name. Bridge and forest stand lower than that, so there it goes small. The coordinator said yes to the lower widgets (04:51); Omar has not been asked yet.
+
+**A shorter number at the bridge was tried and dropped** (squeezed from below like the iPhone's clock, 82 % as tall): it hangs right above the glass with nothing under it, the same as the 30 he turned down on 23 Dec 22:12 ("it just looks bad"). When the widgets cover what it stands on, it goes small.
 
 **Still weak:**
-- The desert, the weakest: the dune covers the foot of the last digit, so a 2 at the end (112, 62.5) is hard to tell. In front of the dune it looks pasted on.
-- The cliffs: a long number (1947, 62.5) loses most of its first digit behind the cliff. The salt flat: 62.5 can be read, but only just.
-- An idea for those, not drawn: let the number step a little sideways there, so the land covers another part of it.
+- The desert: in 112 the 2 is told by its curve and its long stroke, its foot is still behind the dune. Higher up the 1s float over the ground; in front of the dune it looks pasted on.
+- The salt flat with 62.5: the mountain hides the loop of the 6. Whole numbers are fine. Not moved, because this is the picture he approved; showing 63 there or taking another place that morning would solve it.
 - The bridge and the forest stand low, so there it always goes small on a swipe up, also with lower widgets.
-- Nothing has moved yet: not the way between big and small, not a flight between two places. Looked at: all 13 places by day with 112, opened and swiped up; 12 of them in the morning, the evening and at night. Not on a phone.
+- Nothing has moved yet: not the way between big and small, not a flight between two places. Looked at in the final version, on 412 x 892: all 13 places by day with 112, opened and swiped up; 1947 and 62.5 in all but the forest; the cliffs and the desert also at night, on 360 x 804 and on 360 x 708. The other places on small phones and at night were looked at one round earlier, before the narrower digits. Not on a phone.
 
 Small things that came with it, in `embed.py` only: the words beside the number are always white at the waterfall (dark ones vanished on the cliff), sun and moon step aside down to the last line of those words, and the haze at the number's foot is half as strong.
 

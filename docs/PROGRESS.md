@@ -1,10 +1,11 @@
 # Progress
 
-## Session: the number big and part of the scene again, stills only (24 Dec 2026, 03:56 to 04:50; branch `claude/project-thread-iod8cl`)
+## Session: the number big and part of the scene again, stills only (24 Dec 2026, 03:56 to 05:25; branch `claude/project-thread-iod8cl`)
 His words are in `docs/taste-log.md` (03:56). **Stills only: he has not seen them, nothing is on his link or in the app, nothing moves.** The rule, the spot in each place and what is weak: `docs/home-handover.md`, section 2. Pictures and the script that makes the page: shared folder `aven2/home-embedded-2026-12-24/`.
 - **The rule:** big and part of the scene; stays put on a swipe up unless a widget would touch it, then small under the Coach's words; gone when it has nothing to say; the Coach picks it from real data.
-- **Found:** today's widgets touch it in 7 of 13 places on a big phone, 9 on the OnePlus, 11 on a small one. If they begin just under the line where the numbers stand, it stays in 11 of 13 on every size. That is a suggestion, not decided.
-- **Weak:** the last digit in the desert, long numbers at the cliffs, and the bridge and the forest, where it always goes small.
+- **Found:** today's widgets touch it in 7 of 13 places on a big phone, 9 on the OnePlus, 11 on a small one. If they begin just under the line where the numbers stand, it stays in 11 of 13 on every size. The final stills are drawn that way; the coordinator said yes, Omar has not been asked.
+- **Second round, 04:51:** at the cliffs the number moved right and out to the horizon, in the desert left, and long numbers got narrower digits everywhere. A shorter number at the bridge was tried and dropped: it hangs over the glass like the 30 he turned down.
+- **Weak:** the foot of a last 2 in the desert, 62.5 on the salt flat, and the bridge and the forest, where it goes small on a swipe up.
 - **Next:** his word on the stills and on the lower widgets, then the movement, then `src/native/home/page/` and `docs/DESIGN.md` 0.7.
 
 ## Session: back to the approved Home, only the number changes: SETTLED, the number waits for the whole-app polish (24 Dec 2026, 00:31 to 03:55; branch `claude/project-thread-iod8cl`)
