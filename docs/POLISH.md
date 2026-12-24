@@ -1,6 +1,6 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 15:50. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
 - **It starts nothing.** No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
@@ -18,14 +18,13 @@ His answer, 24 Dec 04:54: "We do that in the session. In the all-in-one polish s
 | | What | What is ready | What he must answer |
 |---|---|---|---|
 | 1 | **The workout** | Four pictures side by side; rough moving versions are being made | Which one (section 7) |
-| 2 | **Home's big number** | Pictures of the newest rule in all 13 places, being finished | Is this it (section 3) |
-| 3 | **The Coach, a voice you talk to** | Three moving concepts, promised to him 24 Dec 04:54 | Which one (section 11) |
-| 4 | **The first time you open the app** | Drawn together with the Coach concepts | Which one (section 10) |
-| 5 | **The app icon and the start picture** | Nothing. Last, so they fit the looks of the workout and the Coach | Which one (section 10) |
+| 2 | **The Coach, a voice you talk to** | Three moving concepts, promised to him 24 Dec 04:54 | Which one (section 11) |
+| 3 | **The first time you open the app** | Drawn together with the Coach concepts | Which one (section 10) |
+| 4 | **The app icon and the start picture** | Nothing. Last, so they fit the looks of the workout and the Coach | Which one (section 10) |
 
 Already in front of him, he can answer any time: the lock screen card (section 8). The rest timer follows the workout's look and needs no pick of its own.
 
-**Goes straight into the session:** You, goals, the weekly review and settings (section 9); Health's full pages, which he has not seen (section 6); Home's widget sizes (section 3); the small pages (section 10). The session does not invent new screens: designing and polishing at the same time is how the whole-app version of 23 December got too big and forgot things (*Claude's* pushback, told to him).
+**Goes straight into the session:** Home's big number, which he stopped until then (24 Dec 15:42, section 3); You, goals, the weekly review and settings (section 9); Health's full pages, which he has not seen (section 6); Home's widget sizes (section 3); the small pages (section 10). The session does not invent new screens: designing and polishing at the same time is how the whole-app version of 23 December got too big and forgot things (*Claude's* pushback, told to him).
 
 **The session starts when** he likes every section. His words, 24 Dec 00:24: "We need to focus on in each section. Then when I like each section, then after that we make it. We make them in one session polished together so they look like each other like one app." And 02:55: "a fresh session gets the whole app and polishes everything... making all of the widgets look the same, like the same glass, the same tint, and make them look better."
 
@@ -103,19 +102,24 @@ He said yes to them for the whole app: "They look good. But if you can maybe mak
 
 ## 3. Home
 
-**The look is settled, except the big number.** "The big number is not how I want it, but let's just settle it. That's a little polish we can do in the big polish one." (24 Dec 03:41). Not a yes to the live app.
+**The look is settled, except the big number. All work on Home waits for the session** (24 Dec 15:42). "The big number is not how I want it, but let's just settle it. That's a little polish we can do in the big polish one." (24 Dec 03:41). Not a yes to the live app.
 
 **The look:** `https://claude.ai/artifact/R2zwJKwNNSYrMZpeXKBXma` ("Yes, looks very good.", 23 Dec 00:56). The first one he loved: `https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk` ("Holy shit, that's fucking amazing.", 22 Dec 00:56).
 **Start from:** `aven2/home-back-2026-12-24/HANDOVER.md`. Pictures the app needs: `aven2/home-app-pictures-2026-12-23/home-pictures.zip`.
 **The scenes are finished.** Add nothing to them: "You fucking ruined the scenes... You just needed to make the numbers a little smaller." (24 Dec 00:31)
 
-### PLACE KEPT: the big number (still being decided)
-His newest words, 24 Dec 03:56: "Maybe we should bring it back like before. Like, it was behind the scenes, it was beautiful... It has to look embedded in with all the ones... Maybe it shouldn't go small if nothing touches it anyway. But if anything touches it, it can just shift up... What do you suggest?"
+### The big number: stopped until the session
+His newest words, 24 Dec 15:42, on the forest picture: "Why did you remove this from the ground? It was good before. And we need to stop polishing this for now. We need to have it in the full polish session." So draw nothing more on Home before that.
 
-The rule being drawn (told back to him, **he has not said yes**): big and part of the scene in every place; it stays still on a swipe up unless a widget would touch it; only then does it go small under the Coach's words (that part is *Claude's*); it is gone when there is nothing worth showing; the Coach picks the number, always from real data. The Coach's own words are plain text.
-- [ ] His yes on the pictures (`aven2/home-embedded-2026-12-24/`). Weakest now: the desert and the cliffs, where the land hides part of a digit. The bridge and the forest stand low.
-- [ ] Then: may the widgets begin a little lower, so the number can stay in 11 of 13 places?
-- [ ] Only then the movement.
+- [ ] **First thing on Home: put the forest's number back on the ground.** In the forest he liked, the picture was framed closer, so the number's feet stood in the leaves. That framing got lost on the design page and now the number hangs in the mist. The test app still has the good one. Bring that framing back, don't look for a new spot. How: handover, section 2, "Still weak", first line. The good picture: `aven2/home-number-up-2026-12-23/place-goes-up-forest.jpg`, on the left.
+
+What he asked for, 24 Dec 03:56: "Maybe we should bring it back like before. Like, it was behind the scenes, it was beautiful... It has to look embedded in with all the ones... Maybe it shouldn't go small if nothing touches it anyway. But if anything touches it, it can just shift up... What do you suggest?"
+
+The rule that was drawn from it (told back to him, **he has not said yes**): big and part of the scene in every place; it stays still on a swipe up unless a widget would touch it; only then does it go small under the Coach's words (that part is *Claude's*); it is gone when there is nothing worth showing; the Coach picks the number, always from real data. The Coach's own words are plain text.
+- [~] Pictures of all 13 places are ready (`aven2/home-embedded-2026-12-24/pictures/`, `for-omar-1.jpg` to `-3.jpg`). He has only commented on the forest, so nothing on the others counts as a yes.
+- [ ] Still weak: the desert, where the dune hides the foot of a last 2, and 62.5 on the salt flat, where the mountain hides part of the 6. The cliffs are fixed.
+- [ ] May the widgets begin a little lower, so the number can stay in 11 of 13 places? *Claude* suggests it. At the bridge and the forest it goes small either way.
+- [ ] Only then the movement. Nothing of this has moved, or been on a phone.
 
 **Eleven earlier versions are out.** All of them, with his words, are in section 2 of the handover and in `aven2/home-back-2026-12-24/pictures/every-number-he-has-seen.jpg`. Look at that sheet before drawing a twelfth.
 
