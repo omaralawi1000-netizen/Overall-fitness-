@@ -285,6 +285,8 @@ export interface Shown {
   did: (Did & { name: Proposal['name']; proposal: Proposal })[];
   /** Apply buttons, each checked against the current state; applied later through `apply` */
   offers: Offer[];
+  /** suggested together with the button, without one of their own: a yes in words does these too */
+  also?: Offer[];
   show?: Chart;
   /** a button to a page of the app */
   open?: Page;
@@ -362,7 +364,7 @@ function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined 
 }
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
-const ACCEPT = /^\s*(?:(?:ja|jo|jep|jada|yes|yeah?|yeh|yep|yup|yh|ok|okay|alright|sure|absolutely|definitely|of course|why not|klart|selvfølgelig|gerne|fint|fine|correct|right|rigtigt|it is|that['’]s right|det er (?:det|rigtigt)|do (?:it|that)|gør det|go ahead|go for it|that works|kør(?: (?:på|bare))?|bare|log (?:it|det)|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) it (?:up|in)|let['’]?s (?:do (?:it|that)|go)|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))(?!\p{L})[\s,.!]*)+$/iu;
+const ACCEPT = /^\s*(?:(?:ja|jo|jep|jada|yes|yeah?|yeh|yep|yup|yh|ok|okay|alright|sure|absolutely|definitely|of course|why not|klart|selvfølgelig|gerne|fint|fine|correct|right|rigtigt|it is|that['’]s right|det er (?:det|rigtigt)|do (?:it|that)|gør det|go ahead|go for it|that works|kør(?: (?:på|bare))?|bare|log (?:it|det)|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) (?:it|that|them|those|both)(?: (?:up|in))?|do (?:them|both)|both|(?:do )?all of (?:it|them|that)|that sounds (?:good|great|fine)|let['’]?s (?:do (?:it|that)|go)|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))(?!\p{L})[\s,.!]*)+$/iu;
 /** the person's whole message is a yes to the last Apply button ("yes", "ok do it", "ja tak") */
 export const accepts = (text: string): boolean => ACCEPT.test(text);
 
@@ -509,6 +511,11 @@ function guessedToday(actions: ModelReply['actions'], today: string): { kcal: nu
  * - Every action passes the untrusted-input gate and the state check before anything is written.
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
+/** the same change: one target is not another */
+const sameKind = (a: Proposal, b: Proposal) => a.name === b.name && (a.name !== 'set_target' || a.key === (b as typeof a).key);
+/** "180 or 160?" is a choice: a yes takes neither along with the button */
+const EITHER = /(?<!\p{L})(?:or|eller)(?!\p{L})/iu;
+
 export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; photo?: true; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; /** the changes the Coach's last turn made, by action id: what "no, 250 ml" is about */ lastActions?: string[]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean;
   /** the Coach's own words just before this message */
   before?: string;
@@ -518,7 +525,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   openMeal?: (food: string) => boolean }): Promise<Shown> {
   const refused: string[] = [];
   const did: Shown['did'] = [];
-  const offers: Offer[] = [];
+  const offers: Offer[] = [], also: Offer[] = [];
   const failed: Failed[] = [...(reply.brokenDo ?? [])];
   const turn = { userText: ctx.personText, untrusted: ctx.untrusted, sheet: sheetNumbers(ctx.sheet, ctx.personText) };
   const last = justLogged(e, ctx.lastActions);
@@ -533,10 +540,12 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   const accepted = !ctx.untrusted && ACCEPT.test(ctx.personText) ? (ctx.pending ?? []) : [];
   // a reply made on the phone (local-log.ts, set-log.ts) was read from the person's own words, amount and day included
   const local = !!ctx.local && !ctx.untrusted;
+  // a yes to several things does all of them, also the one the model forgot to name again
+  if (accepted.length > 1) reply = { ...reply, actions: [...reply.actions, ...accepted.filter((o) => !reply.actions.some((a) => a.how === 'do' && sameKind(a as Proposal, o.proposal))).map((o) => ({ how: 'do' as const, ...o.proposal }))] };
   const mealsNamed = reply.actions.some((a) => a.name === 'log_food' && !!a.meal);
   for (const [index, a] of sameLift(withNaps(reply.actions, ctx.personText), e.allRecords(), ctx.now, ctx.sheet.now.day).entries()) {
     const { how, ...p } = a;
-    const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) ?? (local ? ctx.pending?.find((o) => deepEqual(o.proposal, p)) : undefined) : undefined;
+    const agreed = how === 'do' ? accepted.find((o) => sameKind(o.proposal, p as Proposal)) ?? (local ? ctx.pending?.find((o) => deepEqual(o.proposal, p)) : undefined) : undefined;
     let proposal = agreed ? agreed.proposal : (p as Proposal);
     // what he says he did, in his own words with nothing from outside: the model has understood it, the app writes it down
     // with an Undo; a photo of it says as much. The word-by-word checks below are for changes to his plan and targets, and for text from elsewhere
@@ -718,6 +727,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       offers.push(offerOf(c));
       if (how === 'do') waiting = true;
     }
+    // three new targets in one plan and one button: a yes in words means all of them, not only the first
+    else if (!EITHER.test(sentencesOf(reply.say).filter((x) => x.includes('?')).join(' ')) && ![...offers, ...also].some((x) => sameKind(x.proposal, c.proposal))) also.push(offerOf(c));
     else refused.push('more than one offer: kept the first');
   }
   // "how do I get my data out?" with a note of its own that could not be kept: only the words about the note go, the answer stays (24 Dec)
@@ -768,5 +779,5 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // a workout that just began is one tap away
   const opened = reply.open ?? (did.some((d) => d.name === 'start_workout' || (d.proposal.name === 'change_plan' && d.proposal.steps.some((s) => s.change === 'start'))) ? 'workout' : undefined);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
-  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(opened ? { open: opened } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
+  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(also.length && offers.length ? { also } : {}), ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(opened ? { open: opened } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
 }

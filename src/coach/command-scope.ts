@@ -166,7 +166,9 @@ export function askedFor(p: Proposal, before = ''): boolean {
   if (p.name !== 'set_target' || !before.includes('?')) return false;
   const keys = (Object.keys(targetWords) as TargetKey[]).filter((k) => targetWords[k].test(before));
   const question = before.split(/(?<=[.!?])\s+/u).filter((x) => x.includes('?')).join(' ');
-  return keys.includes(p.key) && (keys.length === 1 || targetWords[p.key].test(question)) && [...numbersIn(question), ...(p.key === 'waterMl' ? millilitres(question) : [])].includes(p.value);
+  // "2,000 calories and 170 protein. Want me to set that?": the numbers stand before the question
+  const asked = numbersIn(question).length ? question : before;
+  return targetWords[p.key].test(asked === before || keys.length > 1 ? asked : before) && [...numbersIn(asked), ...(p.key === 'waterMl' ? millilitres(asked) : [])].includes(p.value);
 }
 
 function targetScope(p: Extract<Proposal, { name: 'set_target' }>, text: string): ScopeDecision {
