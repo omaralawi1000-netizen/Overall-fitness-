@@ -16,7 +16,7 @@ import { copyFoods, dayTitle, dayView, figureText, markComplete, todayKey, weekS
 import { saveMeal } from '../../../food/items';
 import { defaultMeal, removeFoods } from '../../../food/log';
 import { FOOD_CREDITS, loggedName } from '../../../food/library';
-import { projection, rubberBand, rubberBandSlope } from '../../../motion/physics';
+import { flicked, rubberBand, rubberBandSlope } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
 import { Press } from '../../ui/Press';
 import { provide, setDock, useNav } from '../../nav';
@@ -102,8 +102,8 @@ export function FoodScreen() {
     scheduleOnRN(swap, dir);
   });
   const go = useCallback((to: string) => {
-    if (to > today || to === day) return;
-    const dir = to > day ? 1 : -1, going = !!target.current && leaving.value === dir;
+    if (to > today || to === now.current.day) return;
+    const dir = to > now.current.day ? 1 : -1, going = !!target.current && leaving.value === dir;
     target.current = to;
     if (!going) leave(dir, 0); // on its way there already: it only lands further on
   }, [day, today]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -117,11 +117,14 @@ export function FoodScreen() {
   }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
   const atToday = day >= today;
   const clearTarget = () => { target.current = null; };
+  /** the way the page was going when a finger caught it on its way out, or 0 */
+  const caught = useSharedValue(0);
+  const further = (dir: number) => { target.current = addDays(now.current.day, 2 * dir); };
   const swipe = usePanGesture({
     activeOffsetX: [-14, 14],
     failOffsetY: [-12, 12],
     // a touch catches the page wherever it is, even on its way out
-    onBegin: () => { 'worklet'; cancelAnimation(x); if (leaving.value !== 0) { leaving.value = 0; scheduleOnRN(clearTarget); } },
+    onBegin: () => { 'worklet'; cancelAnimation(x); caught.value = leaving.value; if (leaving.value !== 0) { leaving.value = 0; scheduleOnRN(clearTarget); } },
     onActivate: (e) => { 'worklet'; start.value = x.value - e.translationX; },
     onUpdate: (e) => {
       'worklet';
@@ -133,9 +136,11 @@ export function FoodScreen() {
       'worklet';
       const t = start.value + e.translationX;
       const v = t < 0 && atToday ? e.velocityX * rubberBandSlope(-t, width) : e.velocityX;
-      const land = x.value + projection(v);
-      if (land > width * 0.33) leave(-1, v);
-      else if (land < -width * 0.33 && !atToday) leave(1, v);
+      // caught on its way out: swiped on is one day more, swiped back is no change, let go is where it was heading
+      const way = -flicked(e.translationX, v, width), out = caught.value;
+      const dir = !out || way === out ? way : way ? 0 : -flicked(x.value, 0, width);
+      if (way && way === out) scheduleOnRN(further, way);
+      if (dir === -1 || (dir === 1 && !atToday)) leave(dir, v);
       else x.value = withSpring(0, { ...springs.calm, velocity: v });
     },
     onFinalize: () => { 'worklet'; if (leaving.value === 0 && Math.abs(x.value) > 0.5 && Math.abs(x.value) < width) x.value = withSpring(0, springs.calm); },
@@ -275,9 +280,12 @@ function Strip({ strip, day, today, look, onPick }: { strip: ReturnType<typeof w
   const early = useSharedValue(false);
   const aim = useRef<string | null>(null);
   const last = strip.some((d) => d.isToday || d.future);
+  // the day as it is when the swipe arrives: a quick second one can come before the row has been drawn for the new week
+  const shown = useRef(day);
+  shown.current = day;
   const turn = (dir: number, more: boolean) => {
     haptic.select();
-    const to = addDays((more && aim.current) || day, dir * 7);
+    const to = addDays((more && aim.current) || shown.current, dir * 7);
     aim.current = to > today ? today : to;
     onPick(aim.current);
   };
@@ -301,12 +309,13 @@ function Strip({ strip, day, today, look, onPick }: { strip: ReturnType<typeof w
     },
     onDeactivate: (e) => {
       'worklet';
-      if (turning.value || early.value) {
-        const way = e.translationX + projection(e.velocityX);
-        if (turning.value && Math.abs(way) > width * 0.33 && way * turning.value < 0) scheduleOnRN(turn, turning.value, true);
+      const way = -flicked(e.translationX, e.velocityX, width);
+      if (turning.value) {
+        if (way === turning.value) scheduleOnRN(turn, way, true);
         return;
       }
-      const land = x.value + projection(e.velocityX), dir = land > width * 0.33 ? -1 : land < -width * 0.33 && !last ? 1 : 0;
+      early.value = false;
+      const dir = way === 1 && last ? 0 : way;
       if (!dir) { x.value = withSpring(0, { ...springs.calm, velocity: e.velocityX }); return; }
       turning.value = dir;
       vel.value = e.velocityX;

@@ -223,6 +223,8 @@ export interface Suggestion {
   kind: 'first' | 'add-weight' | 'less-help' | 'add-reps' | 'usual' | 'hold' | 'stalled' | 'push' | 'back' | 'again' | 'ease';
   /** one target per working set; a set past the list uses the last one */
   sets: SetPlan[];
+  /** the last workout was cut short and says nothing, so this goes by the one before it */
+  cutShort?: true;
 }
 const fullEnough = (p: Performance) => { const done = p.sets.filter(countable).length; return done * 2 >= p.sets.filter((s) => s.type === 'working').length; };
 /** Does it say what was lifted, held or covered in the first working set? */
@@ -294,8 +296,9 @@ function ownKind(all: Performance[], range: { min: number; max: number }): Perfo
 }
 
 /**
- * What to aim for today, from the last workout where at least half the planned working sets were done (a cut-short day
- * says little). Set 1 reached the top of the rep range last time and no set fell below it: every set gets one weight step,
+ * What to aim for today, from the last workout where at least half the planned working sets were done. A cut-short day says
+ * little (`cutShort`), unless its first set was already heavier and stronger than what that day asked for: never a step back
+ * right after a best. Set 1 reached the top of the rep range last time and no set fell below it: every set gets one weight step,
  * reps back to the bottom. Otherwise the same weight per set and one more rep than last time (never above the top). Set 1 below the bottom
  * of the range: hold the weight. Not better in three workouts at one weight, in set 1 or in the sets together: a step more
  * weight for fewer reps (push), at most two under the range, or the lift would creep up to singles. Stuck under the range: a
@@ -307,10 +310,25 @@ function ownKind(all: Performance[], range: { min: number; max: number }): Perfo
  * workout starts) it is the last weight less 10 or 20 %, for no more reps than last time.
  */
 export function suggest(x: ExerciseInfo, past: Performance[], range: { min: number; max: number }, now?: number): Suggestion {
-  const enough = past.filter(fullEnough);
+  const away = (from: number | undefined, i: number) => (from !== undefined && past[i] ? (from - endOf(past[i])) / DAY_MS : 0);
+  const newest = past.findIndex(fullEnough);
+  let counts = past.filter(fullEnough);
+  for (let i = newest - 1; i >= 0; i--) if (outdid(x.logType, past[i], aimFrom(x, counts, range, away(endOf(past[i]), i + 1)).sets[0], range.min)) counts = [past[i], ...counts];
+  const aim = aimFrom(x, counts, range, away(now, 0));
+  return counts.length && counts[0] !== past[0] && aim.kind !== 'ease' ? { ...aim, cutShort: true } : aim;
+}
+/** Was the first set heavier (or helped less) than it was asked to be, and stronger? One try at a max (under half the reps) says nothing about sets. */
+function outdid(t: LogType, p: Performance, asked: SetPlan, repMin: number): boolean {
+  const d = p.sets.find(countable)?.done;
+  if (!d?.reps || d.kg === undefined || asked.kg === undefined || d.reps * 2 < repMin) return false;
+  if (t === 'assisted') return d.kg < asked.kg - 1e-6;
+  return (t === 'weightReps' || t === 'bodyweightReps') && d.kg > asked.kg + 1e-6 && epley(d.kg, d.reps) > epley(asked.kg, asked.reps ?? repMin);
+}
+/** `suggest`, from the workouts that count; `away`: the days since he last did the lift. */
+function aimFrom(x: ExerciseInfo, enough: Performance[], range: { min: number; max: number }, away: number): Suggestion {
   // one logged from memory without its numbers says nothing about today: the last one with numbers does
   const told = enough.filter((p) => tells(x.logType, p));
-  const any = told.length ? told : enough, all = x.logType === 'weightReps' ? ownKind(any, range) : any, away = now !== undefined && past.length ? (now - endOf(past[0])) / DAY_MS : 0;
+  const any = told.length ? told : enough, all = x.logType === 'weightReps' ? ownKind(any, range) : any;
   const dipped = x.logType === 'weightReps' ? dip(all, range.min) : 0, ok = all.slice(dipped);
   const off = !dipped && (x.logType === 'weightReps' || x.logType === 'bodyweightReps') && offDay(ok, range.min);
   const work = ok[off ? 1 : 0]?.sets.filter(countable).map((s) => s.done!) ?? [];
@@ -617,10 +635,18 @@ export interface Summary {
   volumeKg: number;
   exercises: { exerciseId: string; logType: LogType; sets: number; best?: Omit<SetDone, 'at'> }[];
   records: Record_[];
-  /** compared with the last time this routine (or a workout of this name) was finished */
+  /** compared with the last time this routine (or a workout of this name with mostly the same lifts) was finished */
   vsLast?: { volumeKg: number; sets: number };
   /** the one line the summary leads with */
   headline: { key: 'record' | 'biggest' | 'more' | 'nth'; exerciseId?: string; kind?: Record_['kind']; n?: number; /** the very first one there is */ first?: true; moreKg?: number };
+}
+
+/** The lifts of each of these workouts: one with a set ticked, or logged without its sets. In one go through the records, since a name can have years of workouts. */
+function liftsDone(records: AnyRecord[], sessions: Set<string>): Map<string, Set<string>> {
+  const open = new Map<string, boolean>(), out = new Map<string, Set<string>>();
+  for (const r of records) if (r.kind === 'set' && !r.deleted && sessions.has(r.sessionId)) open.set(r.slotId, !!open.get(r.slotId) || (!!r.done && !r.skipped));
+  for (const r of records) if (r.kind === 'slot' && !r.deleted && sessions.has(r.sessionId) && open.get(r.id) !== false) out.set(r.sessionId, (out.get(r.sessionId) ?? new Set()).add(r.exerciseId));
+  return out;
 }
 
 /**
@@ -662,7 +688,11 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
 
   const prior = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId && earlier(r));
   const key = (s: Session) => (session.routineId ? s.routineId === session.routineId : s.name.trim().toLowerCase() === session.name.trim().toLowerCase());
-  const like = prior.filter(key).sort((a, b) => endOf(b) - endOf(a));
+  // the same routine, with a lift in common. Without one, only the name is the same (every empty workout is a "Workout"), so
+  // at least half of the lifts have to be: kilos of other lifts say nothing about today
+  const named = prior.filter(key), liftsOf = liftsDone(records, new Set([sessionId, ...named.map((s) => s.id)])), today = liftsOf.get(sessionId) ?? new Set<string>();
+  const alike = (s: Session) => { const then = liftsOf.get(s.id) ?? new Set<string>(), both = [...then].filter((x) => today.has(x)).length; return both > 0 && (!!session.routineId || both * 2 >= Math.max(then.size, today.size)); };
+  const like = named.filter(alike).sort((a, b) => endOf(b) - endOf(a));
   // kilos can be compared only when both are known in full: a lift logged without its sets or weights isn't 0 kg
   const whole = (id: string) => { const all = setsOf(records, id); return all.length > 0 && all.every((g) => g.sets.length > 0 && (exerciseInfo(g.slot.exerciseId, records).logType !== 'weightReps' || g.sets.every((s) => !s.done || (s.done.kg !== undefined && s.done.reps !== undefined)))); };
   const known = whole(sessionId);
@@ -672,7 +702,7 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
 
   let headline: Summary['headline'];
   if (shown.length) headline = { key: 'record', exerciseId: shown[0].exerciseId, kind: shown[0].kind };
-  else if (volumeKg > 0 && known && like.length >= 2 && like.every((s) => whole(s.id) && volumeKg > volOf(s.id).volumeKg)) headline = { key: 'biggest' };
+  else if (volumeKg > 0 && known && like.length >= 2 && like.length === named.length && like.every((s) => whole(s.id) && volumeKg > volOf(s.id).volumeKg)) headline = { key: 'biggest' };
   else if (vsLast && volumeKg - vsLast.volumeKg >= 1) headline = { key: 'more', moreKg: volumeKg - vsLast.volumeKg };
   else {
     const month = (session.day ?? '').slice(0, 7);

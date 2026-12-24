@@ -47,7 +47,7 @@ import { Pad, type PadTarget, type Values } from './Pad';
 import { Picker, muscleName } from './Picker';
 import { OVER_MS, RestBar } from './RestBar';
 import { Summary } from './Summary';
-import { nextLine, clock, t, w, type Lang } from './words';
+import { hung, nextLine, clock, t, w, type Lang } from './words';
 import { Scrolls } from '../../ui/scroll';
 
 const MINI = 64;
@@ -84,10 +84,13 @@ function lastDoneSlot(groups: { slot: Slot; sets: WorkSet[] }[]): string | undef
   return id;
 }
 
-function aimText(x: ExerciseInfo, kind: ReturnType<typeof suggest>['kind'], first: { repMin?: number; repMax?: number; kg?: number } | undefined, prevKg: number | undefined, lang: Lang, unit: 'kg' | 'lb'): string | null {
-  if (x.logType !== 'weightReps') return null;
+/** Why today asks for these numbers, in one line. Your own body with nothing hung on it is always one more rep: nothing to say. */
+function aimText(x: ExerciseInfo, { kind, cutShort }: ReturnType<typeof suggest>, first: { repMin?: number; repMax?: number; kg?: number } | undefined, prevKg: number | undefined, lang: Lang, unit: 'kg' | 'lb'): string | null {
+  if (x.logType !== 'weightReps' && !((x.logType === 'bodyweightReps' || x.logType === 'assisted') && first?.kg)) return null;
+  if (cutShort) return t(lang, 'sugCutShort');
   if (kind === 'first') return t(lang, 'firstTime', { a: first?.repMin ?? 8, b: first?.repMax ?? 12 });
   if (kind === 'add-weight' && first?.kg !== undefined && prevKg !== undefined) return t(lang, 'sugAddWeight', { x: `${fmtNum(kgToDisplay(first.kg - prevKg, unit), lang, 2)} ${unit}`, b: first.repMax ?? 12 });
+  if (kind === 'less-help' && first?.kg !== undefined && prevKg !== undefined) return t(lang, 'sugLessHelp', { x: `${fmtNum(kgToDisplay(prevKg - first.kg, unit), lang, 2)} ${unit}`, b: first.repMax ?? 12 });
   if (kind === 'add-reps') return t(lang, 'sugAddReps');
   if (kind === 'hold') return t(lang, 'sugHold');
   if (kind === 'usual') return t(lang, 'sugUsual');
@@ -252,8 +255,8 @@ export function WorkoutLayer() {
       });
       const firstWork = g.sets.find((s) => s.type === 'working' && !s.done);
       const sug = suggest(x, past, { min: firstWork?.planned?.repMin ?? 8, max: firstWork?.planned?.repMax ?? 12 }, session.startedAt);
-      const aim = g.sets.some((s) => s.done) ? null : aimText(x, sug.kind, firstWork?.planned, prevSets[0]?.kg, lang, unit);
-      const sub = prevSets.length ? `${t(lang, 'lastTime')}: ${prevSets.map((p) => (p.kg ? `${w(p.kg, unit, lang)}×${p.reps ?? '–'}` : `${p.reps ?? p.durationSec ?? '–'}`)).join('  ')}` : x.muscles.slice(0, 3).map((m) => muscleName(m, lang)).join(' · ');
+      const aim = g.sets.some((s) => s.done) ? null : aimText(x, sug, firstWork?.planned, prevSets[0]?.kg, lang, unit);
+      const sub = prevSets.length ? `${t(lang, 'lastTime')}: ${prevSets.map((p) => (p.kg && x.logType === 'bodyweightReps' ? hung(p, unit, lang, true) : p.kg ? `${w(p.kg, unit, lang)}×${p.reps ?? '–'}` : `${p.reps ?? p.durationSec ?? '–'}`)).join('  ')}` : x.muscles.slice(0, 3).map((m) => muscleName(m, lang)).join(' · ');
       return { slot: g.slot, x, rows, aim, sub, sets: g.sets, prevSets };
     });
     const tl = tally(d.records, session.id);
@@ -315,7 +318,7 @@ export function WorkoutLayer() {
     const c = cardOf(set.id);
     if (!c) return;
     const row = c.rows.find((r) => r.set.id === set.id)!;
-    const prev = row.prev ? `${t(lang, 'last')} ${row.prev.kg ? `${w(row.prev.kg, unit, lang)} ${unit} × ` : ''}${row.prev.reps ?? row.prev.durationSec ?? ''}` : '';
+    const prev = row.prev ? `${t(lang, 'last')} ${row.prev.kg && c.x.logType === 'bodyweightReps' ? hung(row.prev, unit, lang) : `${row.prev.kg ? `${w(row.prev.kg, unit, lang)} ${unit} × ` : ''}${row.prev.reps ?? row.prev.durationSec ?? ''}`}` : '';
     setPad({ set, slot: c.slot, target: { title: name(c.x), sub: [set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`, prev].filter(Boolean).join(' · '), logType: c.x.logType, values: row.values, done: !!set.done, at } });
   };
   const save = (setId: string, v: Values) => {

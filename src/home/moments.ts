@@ -73,7 +73,7 @@ function lines(s: string, wide = 15): string[] {
 // ── the weight to aim for ──────────────────────────────────
 
 /** What to aim for in a routine: its first lift with a weight that is known, as the workout itself will ask for it. */
-interface Aim { x: ExerciseInfo; kg: number; reps?: number; kind: ReturnType<typeof suggest>['kind']; last?: { kg: number; reps?: number }; past: { kg: number; reps?: number; day: string }[] }
+interface Aim { x: ExerciseInfo; kg: number; reps?: number; kind: ReturnType<typeof suggest>['kind']; cutShort?: true; last?: { kg: number; reps?: number }; past: { kg: number; reps?: number; day: string }[] }
 function aimOf(d: Day, r: Routine): Aim | undefined {
   const past = performancesByExercise(d.records, r.items.map((i) => i.exerciseId));
   for (const i of r.items) {
@@ -86,7 +86,7 @@ function aimOf(d: Day, r: Routine): Aim | undefined {
       const top = p.sets.filter((q) => q.type === 'working' && q.done?.kg).map((q) => q.done!).sort((a, b) => b.kg! - a.kg! || (b.reps ?? 0) - (a.reps ?? 0))[0];
       return top ? [{ kg: top.kg!, reps: top.reps, day: p.session.day ?? dayKeyAt(p.session.startedAt ?? p.session.at, p.session.tz, d.dayStart) }] : [];
     });
-    return { x, kg: best.kg!, reps: best.reps ?? best.repMin, kind: s.kind, last: tops[0], past: tops };
+    return { x, kg: best.kg!, reps: best.reps ?? best.repMin, kind: s.kind, cutShort: s.cutShort, last: tops[0], past: tops };
   }
   return undefined;
 }
@@ -96,6 +96,7 @@ const liftLabel = (d: Day, x: ExerciseInfo, reps?: number) => { const l = lines(
 /** Why this weight, in one line. */
 function aimSay(d: Day, a: Aim): string[] {
   const kg = kilos(d, a.kg), last = a.last && kilos(d, a.last.kg);
+  if (a.cutShort) return [d.L(`Aim for ${kg} ${d.unit} today. Last time was cut short.`, `Gå efter ${kg} ${d.unit} i dag. Sidst blev afbrudt.`), d.L(`Aim for ${kg} ${d.unit} today.`, `Gå efter ${kg} ${d.unit} i dag.`)];
   switch (a.kind) {
     case 'add-weight': return last && last !== kg ? [d.L(`Aim for ${kg} ${d.unit} today. Last time was ${last}.`, `Gå efter ${kg} ${d.unit} i dag. Sidst var det ${last}.`)] : [d.L(`Aim for ${kg} ${d.unit} today.`, `Gå efter ${kg} ${d.unit} i dag.`)];
     case 'stalled': return [d.L('The weight has stood still. Go for one more rep.', 'Vægten har stået stille. Gå efter én gentagelse mere.'), d.L('Go for one more rep today.', 'Gå efter én gentagelse mere.')];

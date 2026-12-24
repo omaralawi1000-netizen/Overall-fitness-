@@ -94,6 +94,32 @@ describe('progression (ported from old Aven suggestProgression)', () => {
     expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 }).sets[0]).toEqual({ reps: 8, kg: 82.5 });
   });
 
+  it('says so when it goes by an earlier workout because the last one was cut short', async () => {
+    const g = await gym(), aim = (id = 'bench-press') => suggest(exerciseInfo(id, []), performances(g.all(), id), { min: 8, max: 12 });
+    await g.workout({ ex: { 'bench-press': [[80, 12], [80, 12], [80, 12]] } });
+    expect(aim().cutShort).toBeUndefined();
+    await g.workout({ ex: { 'bench-press': [[60, 5]] }, plannedSets: 4 });
+    expect(aim()).toMatchObject({ kind: 'add-weight', cutShort: true });
+    await g.workout({ ex: { 'bench-press': [[82.5, 8], [82.5, 8], [82.5, 8]] } });
+    expect(aim().cutShort).toBeUndefined();
+  });
+
+  it('a cut-short workout with a first set heavier and stronger than it was asked for counts: no step back after a best (OnePlus, 24 Dec)', async () => {
+    const aim = async (id: string, full: Done[], ...cut: Done[]) => {
+      const g = await gym();
+      await g.workout({ ex: { [id]: full } });
+      for (const set of cut) await g.workout({ ex: { [id]: [set] }, plannedSets: 3 });
+      return suggest(exerciseInfo(id, []), performances(g.all(), id), { min: 8, max: 12 });
+    };
+    const ten: Done[] = [[10, 12], [10, 12], [10, 12]], eighty: Done[] = [[80, 12], [80, 12], [80, 12]];
+    expect(await aim('pull-up', ten, [20, 6])).toEqual({ kind: 'add-reps', sets: [{ reps: 7, kg: 20 }] });
+    expect(await aim('bench-press', eighty, [90, 8])).toMatchObject({ sets: [{ reps: 9, kg: 90 }] });
+    // it still counts when the one after it was cut short too, and weak
+    expect(await aim('pull-up', ten, [20, 6], [0, 5])).toEqual({ kind: 'add-reps', sets: [{ reps: 7, kg: 20 }], cutShort: true });
+    // a try at a max, a weight that was too much, and what was asked for anyway: the plan stays
+    for (const set of [[100, 3], [90, 4], [82.5, 8]] as Done[]) expect(await aim('bench-press', eighty, set)).toMatchObject({ kind: 'add-weight', sets: [{ reps: 8, kg: 82.5 }, {}, {}], cutShort: true });
+  });
+
   it('three workouts without beating set 1 at one weight: a bit more weight, fewer reps', async () => {
     const g = await gym();
     for (const r of [9, 9, 8, 9]) await g.workout({ ex: { 'bench-press': [[80, r]] } });
@@ -546,6 +572,23 @@ describe('the summary', () => {
     expect(await recs([[60, 17]])).toEqual([{ exerciseId: 'bench-press', kind: 'reps', value: 17, previous: 15, kg: 60, previousKg: 60, atWeight: true, setId: expect.any(String) }]);
     expect(await recs([[95, 9]])).toMatchObject([{ kind: 'e1rm', kg: 95, reps: 9 }]);
     expect(await recs([[60, 12]])).toEqual([]); // 60 kg went 17 times before
+  });
+
+  it('empty workouts share a name, not lifts: only one with mostly the same lifts is compared (OnePlus, 24 Dec)', async () => {
+    const g = await gym(), vs = async (o: Parameters<typeof g.workout>[0]) => { const id = await g.workout(o); return summarize(g.all(), id, 0).vsLast; };
+    await g.workout({ name: 'Workout', ex: { 'bench-press': [[80, 8]], 'db-bench-press': [[30, 8]] } });
+    await g.workout({ name: 'Workout', ex: { 'back-squat': [[100, 8], [100, 8]] } });
+    const pull = await g.workout({ name: 'Workout', ex: { 'pull-up': [[50, 10], [50, 10], [50, 10], [50, 10]] } });
+    expect(summarize(g.all(), pull, 0)).toMatchObject({ vsLast: undefined, headline: { key: 'nth', n: 3 } });
+    const press = await g.workout({ name: 'Workout', ex: { 'bench-press': [[80, 8], [75, 8]], 'back-extension': [[0, 8]] } });
+    expect(summarize(g.all(), press, 0)).toMatchObject({ vsLast: { volumeKg: 80 * 8 + 30 * 8, sets: 2 }, headline: { key: 'more' } });
+    // one lift of three is not the same workout; in a routine it is
+    const far = { 'bench-press': [[80, 8]], 'back-squat': [[100, 5]], 'barbell-row': [[60, 5]] } as Record<string, Done[]>;
+    expect(await vs({ name: 'Other', ex: { 'pull-up': [[0, 8]] } })).toBeUndefined();
+    await g.workout({ routineId: 'r', ex: { 'bench-press': [[80, 8]] } });
+    expect(await vs({ routineId: 'r', ex: far })).toEqual({ volumeKg: 640, sets: 1 });
+    await g.workout({ routineId: 'q', ex: { 'pull-up': [[0, 8]] } });
+    expect(await vs({ routineId: 'q', ex: far })).toBeUndefined();
   });
 
   it('no record: the very first one, more than last time, else the n-th workout this month', async () => {

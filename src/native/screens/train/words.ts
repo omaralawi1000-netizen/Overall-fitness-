@@ -117,6 +117,8 @@ const W = {
   firstTime: ['First time: pick a weight you can do {a}–{b} reps with', 'Første gang: vælg en vægt du kan tage {a}–{b} gange'],
   sugAddWeight: ['+{x} on every set: set 1 hit {b} last time', '+{x} på alle sæt: sæt 1 nåede {b} sidst'],
   sugAddReps: ['Same weight, one more rep each', 'Samme vægt, én gentagelse mere'],
+  sugLessHelp: ['{x} less help on every set: set 1 hit {b} last time', '{x} mindre hjælp på alle sæt: sæt 1 nåede {b} sidst'],
+  sugCutShort: ['Last time was cut short, so this follows the time before', 'Sidst blev afbrudt, så det her følger gangen før'],
   sugHold: ['Hold the weight and build set 1 back up', 'Hold vægten og byg sæt 1 op igen'],
   sugUsual: ['Last time was a bit low: one more than your usual', 'Sidst var lidt under: én mere end normalt'],
   sugPush: ['Stuck for 3 workouts: a bit heavier, fewer reps', 'Stået stille i 3 træninger: lidt tungere, færre gentagelser'],
@@ -138,6 +140,11 @@ export function t(lang: Lang, key: Key, vars: Record<string, string | number> = 
 export const nSets = (n: number, lang: Lang) => `${n} ${t(lang, n === 1 ? 'set' : 'sets').toLowerCase()}`;
 export const w = (kg: number | undefined, unit: WeightUnit, lang: Lang) => (kg === undefined ? '–' : fmtNum(kgToDisplay(kg, unit), lang, unit === 'lb' ? 0 : 2));
 
+/** Your own body with weight hung on: the reps first and the weight with its plus, on every line that says such a set.
+ *  "6 reps, +20 kg"; `short` where there is little room: "6, +20". */
+export const hung = (v: { reps?: number; kg?: number }, unit: WeightUnit, lang: Lang, short = false) =>
+  `${v.reps ?? '–'}${short ? '' : ` ${t(lang, 'reps')}`}, +${w(v.kg, unit, lang)}${short ? '' : ` ${unit}`}`;
+
 /** "12:05" or "1:02:05". */
 export function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -153,13 +160,14 @@ export function tonnage(kg: number, unit: WeightUnit, lang: Lang): string {
 }
 
 /** The set to do next in words, the same on the workout screen and in the phone's own rest alert: "Barbell Bench Press", "Set 3",
- *  "80 kg × 8". */
+ *  "80 kg × 8", "6 reps, +20 kg". */
 export function nextLine(x: ExerciseInfo, set: WorkSet, label: string, v: Omit<SetDone, 'at'>, unit: WeightUnit, lang: Lang): { name: string; set: string; numbers: string } {
   return {
     name: exerciseName(x, lang),
     set: set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${label}`,
     numbers: x.logType === 'duration' ? `${v.durationSec ?? '–'} s`
       : x.logType === 'distance' ? (v.distanceM !== undefined ? `${fmtNum(v.distanceM / 1000, lang, 2)} km` : '–')
-      : v.kg !== undefined ? `${w(v.kg, unit, lang)} ${unit} × ${v.reps ?? '–'}` : `${v.reps ?? '–'} ${t(lang, 'reps')}`,
+      : x.logType === 'bodyweightReps' && v.kg ? hung(v, unit, lang)
+      : v.kg !== undefined && x.logType !== 'bodyweightReps' ? `${w(v.kg, unit, lang)} ${unit} × ${v.reps ?? '–'}` : `${v.reps ?? '–'} ${t(lang, 'reps')}`,
   };
 }

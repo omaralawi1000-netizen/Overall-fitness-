@@ -53,8 +53,8 @@ export function push(render: () => ReactNode): number {
   set({ stack: [...state.stack, { id, render }] });
   return id;
 }
-/** Take the top screen off (after its slide-out has finished: ui/Stack calls this). */
-export function pop() { if (state.stack.length) set({ stack: state.stack.slice(0, -1) }); }
+/** Take a screen off after its slide-out has finished (ui/Stack calls this with its id): only that one, however late it comes. */
+export function pop(id = state.stack.at(-1)?.id) { if (state.stack.some((p) => p.id === id)) set({ stack: state.stack.filter((p) => p.id !== id) }); }
 export function openSheet(render: SheetEntry['render'], o: { tall?: boolean } = {}): number {
   const id = ++seq;
   set({ sheet: { id, render, tall: o.tall } });

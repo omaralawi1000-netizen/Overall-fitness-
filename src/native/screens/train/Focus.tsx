@@ -43,7 +43,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
   const ofKind = card && row ? card.rows.filter((r) => (r.set.type === 'warmup') === warm) : [];
   const place = row ? t(lang, warm ? 'warmOf' : 'setOf', { a: ofKind.indexOf(row) + 1, b: ofKind.length }) : '';
   const big = card && row ? cellText(card.x.logType, row.values, unit, lang) : null;
-  const last = row?.prev ? `${t(lang, 'last')} ${cellText(card!.x.logType, row.prev, unit, lang).map(([v, u]) => `${v} ${u}`).join(' × ')}` : '';
+  const last = row?.prev ? `${t(lang, 'last')} ${cellText(card!.x.logType, row.prev, unit, lang).map(([v, u]) => `${v} ${u}`).join(card!.x.logType === 'bodyweightReps' ? ', ' : ' × ')}` : '';
 
   // what the picture says now, and what the pill holds
   const face = paused ? 'paused' : resting ? 'rest' : cards.length === 0 ? 'empty' : !row ? 'done' : 'set';

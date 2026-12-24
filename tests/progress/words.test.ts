@@ -11,7 +11,7 @@ describe('a set in words', () => {
     expect(setWords(lift, {}, kg)).toBe('Done, numbers not known');
     expect(setWords(lift, undefined, kg)).toBe('Not done');
     expect(setWords({ logType: 'bodyweightReps' }, { kg: 0, reps: 12 }, kg)).toBe('12 reps');
-    expect(setWords({ logType: 'bodyweightReps' }, { kg: 10, reps: 5 }, kg)).toBe('+10 kg × 5');
+    expect(setWords({ logType: 'bodyweightReps' }, { kg: 10, reps: 5 }, kg)).toBe('5 reps, +10 kg');
     expect(setWords({ logType: 'duration' }, { durationSec: 45 }, kg)).toBe('0:45');
     expect(setWords({ logType: 'distance' }, { durationSec: 1500, distanceM: 5000 }, kg)).toBe('25:00, 5 km');
     expect(setWords({ logType: 'distance' }, { distanceM: 8046.72 }, { ...kg, far: 'mi' })).toBe('5 mi');

@@ -21,11 +21,12 @@ export const muscleName = (m: Muscle, lang: Lang) => MUSCLE[m][lang === 'da' ? 1
 
 const num = (n: number, s: Say) => fmtNum(n, s.lang);
 const load = (kg: number, s: Say) => `${fmtNum(kgToDisplay(kg, s.unit), s.lang, 2)} ${s.unit}`;
-/** A set as it is known: "80 kg × 6", "12 reps", "0:45". A number nobody wrote is left out, never shown as 0. */
+/** A set as it is known: "80 kg × 6", "12 reps", "6 reps, +20 kg", "0:45". A number nobody wrote is left out, never shown as 0. */
 export function setWords(x: Pick<ExerciseInfo, 'logType'>, d: Omit<SetDone, 'at'> | undefined, s: Say & { far: DistanceUnit }): string {
   const da = s.lang === 'da';
   if (!d) return da ? 'Ikke lavet' : 'Not done';
   const kg = d.kg === undefined ? undefined : x.logType === 'assisted' ? `${load(d.kg, s)} ${da ? 'hjælp' : 'help'}` : x.logType === 'bodyweightReps' ? (d.kg ? `+${load(d.kg, s)}` : undefined) : load(d.kg, s);
+  if (x.logType === 'bodyweightReps' && kg && d.reps !== undefined) return `${d.reps} reps, ${kg}`;
   const reps = d.reps === undefined ? undefined : kg ? `× ${d.reps}` : `${d.reps} reps`;
   const rest = [d.durationSec === undefined ? undefined : fmtClock(d.durationSec), d.distanceM === undefined ? undefined : `${fmtNum(mToDisplay(d.distanceM, s.far), s.lang, 2)} ${s.far}`].filter(Boolean).join(', ');
   return [[kg, reps].filter(Boolean).join(' '), rest].filter(Boolean).join(', ') || (da ? 'Lavet, tal kendes ikke' : 'Done, numbers not known');
@@ -76,7 +77,7 @@ const TARGET: Record<Suggestion['kind'], [string, string]> = {
   ease: ['It has been a while, so start easier', 'Det er et stykke tid siden, så start lettere'],
 };
 /** Why the next workout asks for what it asks for, in one short line. */
-export const targetLine = (x: Suggestion, lang: Lang) => TARGET[x.kind][lang === 'da' ? 1 : 0];
+export const targetLine = (x: Suggestion, lang: Lang) => (x.cutShort ? (lang === 'da' ? 'Sidst blev afbrudt, så det her følger gangen før' : 'Last time was cut short, so this follows the time before') : TARGET[x.kind][lang === 'da' ? 1 : 0]);
 
 /** What a record was, in the set's own numbers: "82.5 kg", "+12.5 kg", "12 reps, +10 kg", "60 kg × 12". An estimate is told by the set it is from. */
 export function bestText(t: Training, r: RecordBroken, s: Say, which: 'value' | 'previous' = 'value'): string {

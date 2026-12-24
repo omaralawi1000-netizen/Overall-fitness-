@@ -31,7 +31,7 @@ export async function pickBackup(e: Engine): Promise<BackupPlan | null> {
   }
 }
 
-/** Opens the share sheet with today's backup. Returns how many records went into it. */
+/** Opens the share sheet with today's backup. Returns how many records it holds. */
 export async function shareBackup(e: Engine): Promise<number> {
   const b = await exportBackup(e, new Date(), phoneExtras);
   const f = new File(Paths.cache, backupName());
@@ -39,7 +39,8 @@ export async function shareBackup(e: Engine): Promise<number> {
   f.create();
   await f.write(JSON.stringify(b));
   await Sharing.shareAsync(f.uri, { mimeType: 'application/json', dialogTitle: 'Save an Aven 2 backup' });
-  return b.records.length;
+  // the deleted ones go along too (another phone has to hear of them), but "Your data" counts what is there
+  return b.records.filter((r) => !r.deleted).length;
 }
 
 /** Write what the preview showed, then the Coach's conversation where this phone has none. `note` says what that did. */

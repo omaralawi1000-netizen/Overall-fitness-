@@ -725,6 +725,18 @@ function thursday() {
     return { ok: earlier && gone && again, detail: { how, earlier, gone, again, now: words().slice(0, 12) } };
   });
 
+  // on the OnePlus the second of two quick swipes was lost every time (24 Dec): it caught the new week still coming in
+  step('two quick swipes on that row go two weeks back, and Today comes home', () => {
+    const y = find(THURSDAY, 10)?.y, two = '2026-11-19', at = (share) => Math.round((screenW >> 1) + 800 * (share - 0.5));
+    if (!y) return { ok: false, detail: 'no row' };
+    const once = [['DOWN', 0], ['MOVE', 0.1], ['MOVE', 0.4], ['MOVE', 0.7], ['MOVE', 1], ['UP', 1]].map(([kind, s]) => `input motionevent ${kind} ${at(s)} ${y}`);
+    sh([...once, ...once].join('; '));
+    const there = !!find(two, 10);
+    picture('2-two-weeks-earlier');
+    tap('Back to today');
+    return { ok: there && !!find(THURSDAY, 10), detail: { there, now: words().slice(0, 12) } };
+  });
+
   // 3. the workout, one rest spent with the phone locked
   setClock(`${THURSDAY}T17:00:00+01:00`);
   /** "3/9" as the workout says it. */

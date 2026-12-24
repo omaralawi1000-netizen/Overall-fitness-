@@ -40,6 +40,8 @@ const t = readTraining(records, { now, tz });   // read once per change, then as
   Dec: one bad day or a light week of up to eight days (set 1 at 90 % or less) is looked past, back to the sets before it; after 3
   weeks away the weight starts 10 % lower than the last normal workout, after 8 weeks 20 %. And the weight goes up only when
   set 1 reached the top of the range and no other set fell under the bottom of it. `targetLine` says why in one line.
+  A workout where under half of a lift's planned sets were done is looked past, and since 24 Dec the line says so ("Last time was cut short, so this follows the time before"). Its first set
+  counts after all when it was heavier and stronger than that day asked for: after one set of pull-ups at +20 kg × 6 it asks for +20 × 7, not the +12.5 × 8 from the workout before.
   "Stood still for three workouts" means set 1 and the sets together, the same number of sets each time. The step is their own for that exercise
   (`settings.weightSteps`, kg per exercise id, from old Aven's weight jumps) else the jump they made themselves twice in a row, else 1 kg for dumbbells under 10 kg and 2 kg from there, 5 kg on a squat or deadlift from 100 kg, 2.5 kg for the rest.
   Since 24 Dec weight hung on a bodyweight lift, and the help on an assisted one, follow the same rule at the top of the range (`less-help`: one step less help, by the

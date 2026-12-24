@@ -12,7 +12,7 @@ import { Press } from '../../ui/Press';
 import { Check } from './Check';
 import { F, M, NUM, pop, R, useC, useStyles, type Pal } from './look';
 import { Rolling } from './Rolling';
-import { t, w, type Lang } from './words';
+import { hung, t, w, type Lang } from './words';
 
 export interface RowView {
   set: WorkSet;
@@ -39,7 +39,7 @@ function prevText(lt: LogType, p: Omit<SetDone, 'at'> | undefined, unit: WeightU
   if (!p) return '–';
   if (lt === 'duration') return `${p.durationSec ?? '–'} s`;
   if (lt === 'distance') return `${fmtNum((p.distanceM ?? 0) / 1000, lang, 2)} km`;
-  if (lt === 'bodyweightReps' && !p.kg) return `${p.reps ?? '–'}`;
+  if (lt === 'bodyweightReps') return p.kg ? hung(p, unit, lang, true) : `${p.reps ?? '–'}`;
   return `${fmtNum(kgToDisplay(p.kg ?? 0, unit), lang, 2)} × ${p.reps ?? '–'}`;
 }
 

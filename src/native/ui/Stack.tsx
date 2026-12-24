@@ -32,7 +32,7 @@ export function Stack({ base }: { base: ReactNode }) {
     <View style={{ flex: 1 }}>
       <Under x={stack.length ? offsets[stack[0].id] : undefined} width={width}>{base}</Under>
       {stack.map((p, i) => (
-        <Page key={p.id} width={width} top={p === top} onOffset={(x) => setOffsets((o) => (o[p.id] === x ? o : { ...o, [p.id]: x }))}>
+        <Page key={p.id} id={p.id} width={width} top={p === top} onOffset={(x) => setOffsets((o) => (o[p.id] === x ? o : { ...o, [p.id]: x }))}>
           <Under x={under(i)} width={width}><Soon>{p.render()}</Soon></Under>
         </Page>
       ))}
@@ -90,7 +90,7 @@ function Soon({ children }: { children: ReactNode }) {
   );
 }
 
-function Page({ width, top, onOffset, children }: { width: number; top: boolean; onOffset: (x: SharedValue<number>) => void; children: ReactNode }) {
+function Page({ id, width, top, onOffset, children }: { id: number; width: number; top: boolean; onOffset: (x: SharedValue<number>) => void; children: ReactNode }) {
   const x = useSharedValue(width);
   const start = useSharedValue(0);
   const leaving = useSharedValue(false);
@@ -100,7 +100,7 @@ function Page({ width, top, onOffset, children }: { width: number; top: boolean;
   const out = (velocity: number) => {
     'worklet';
     leaving.value = true;
-    x.value = withSpring(width, { ...springs.push, velocity, overshootClamping: true }, (done) => { if (done) scheduleOnRN(pop); });
+    x.value = withSpring(width, { ...springs.push, velocity, overshootClamping: true }, (done) => { if (done) scheduleOnRN(pop, id); });
   };
   // the back button and Android's back slide the page out the same way
   useEffect(() => {
@@ -122,7 +122,8 @@ function Page({ width, top, onOffset, children }: { width: number; top: boolean;
       'worklet';
       if (leaving.value) return;
       const land = x.value + projection(e.velocityX);
-      if (land > width / 2) out(e.velocityX);
+      // another page came over this one with the finger still on it: that swipe was not for this one
+      if (!e.canceled && land > width / 2) out(e.velocityX);
       else x.value = withSpring(0, { ...springs.push, velocity: e.velocityX });
     },
     onFinalize: () => {
