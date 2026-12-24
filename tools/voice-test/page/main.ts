@@ -25,7 +25,7 @@ const e = await Engine.open({ name: DB, now, tz: () => tz });
 const own = location.search.includes('made-up') ? [] : (await fetch('/mine').then((r) => r.json()) as { files: Backup[] }).files, isMine = own.length > 0;
 const until = isMine ? await bringMine(e, own) : undefined, then = asItStood(e.allRecords(), until, now(), tz);
 if (!isMine) await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: person(now(), tz).map((record) => ({ op: 'create' as const, record })) });
-if (until) $('whose').textContent = `It knows your own log from old Aven, up to ${new Date(`${until}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}. This is a copy: what you change here changes nothing in your app.`;
+if (isMine) $('whose').textContent = `It knows your own log from old Aven${until ? `, with training and food up to ${new Date(`${until}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : ''}. This is a copy: what you change here changes nothing in your app.`;
 if (then) $('sleep').textContent = '“How was I sleeping back then?”';
 $('other').hidden = !isMine;
 

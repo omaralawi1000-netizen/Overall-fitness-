@@ -11,22 +11,28 @@ import { dated } from '../../../src/coach/look-back';
 
 export interface Backup { at: number; text: string }
 
-/** Brings the backups in, oldest first, and gives the last day they know. */
+/**
+ * Brings the backups in, oldest first. Gives the last day of training or food in them, when that is not today or yesterday: a
+ * file can be weeks newer than the last thing he logged in it, since the watch goes on by itself.
+ */
 export async function bringMine(e: Engine, files: Backup[]): Promise<string | undefined> {
-  const { now, tz } = e.moment(), today = dayKeyAt(now, tz), ago = (d: string) => { const n = diffDays(today, d); return n === 1 ? 'yesterday' : `${n} days ago`; };
-  let until: string | undefined;
+  const { now, tz } = e.moment(), today = dayKeyAt(now, tz);
   for (const f of [...files].sort((a, b) => a.at - b.at)) {
     const plan = await readBackupFile(e, f.text, { now, tz });
     if (!plan.ok) throw new Error(plan.lines[0]);
     const { status } = await bringIn(e, plan);
     if (status !== 'saved' && status !== 'noop') throw new Error('Your old Aven backup could not be read in.');
-    until = dayKeyAt(f.at, tz);
   }
-  if (!until || until >= today) return until;
+  const records = e.allRecords().filter((r) => !r.deleted);
+  const last = (...kinds: string[]) => records.reduce((d, r) => { const day = r.day ?? dayKeyAt(r.at, r.tz); return kinds.includes(r.kind) && day > d && day <= today ? day : d; }, '');
+  const until = last('session', 'food');
+  if (!until || diffDays(today, until) < 2) return undefined;
+  const ends = ([['workout in the gym', last('session')], ['food', last('food')], ['night of sleep', last('sleep', 'health')], ['weigh-in', last('bodyweight')], ['sport or activity', last('activity')]] as const)
+    .filter(([, day]) => day).map(([what, day]) => `the last ${what} is from ${dated(day)}`).join(', ');
   // the voice and the thinking behind it both read what is remembered about them
   await e.commit({ type: 'import', label: 'how old the log is', source: 'import', ops: [{ op: 'create', record: {
     id: 'm-copy', kind: 'memory', topic: 'about', scope: 'standing', validFrom: until, lastSeen: now, origin: 'said',
-    text: `ABOUT THIS LOG: it is a copy of my old app, and the copy ends on ${dated(until)}, ${ago(until)}. What I trained, ate, slept and weighed after that day is not in it: unknown, not missed, so don't treat it as a break: "lighter, back after a break" on this sheet only comes from the copy ending, so ask me what I lifted last before you use such a weight. The plan and targets are from then too. When you use a number from it, say it is from back then ("late October you did...") and never as this week or my last workout. When it matters what I do now, ask me.`,
+    text: `ABOUT THIS LOG: it is an old copy of my app, not my log of today. In it ${ends}. What I did after that is not in it: unknown, not missed, so don't treat it as a break: "lighter, back after a break" on this sheet only comes from the copy ending, so ask me what I lifted last before you use such a weight. The plan and targets are from then too. When you use a number from it, say when it is from ("late October you did...") and never as this week or my last workout. When it matters what I do now, ask me.`,
   } as never }] });
   return until;
 }
@@ -45,5 +51,5 @@ export function asItStood(records: AnyRecord[], until: string | undefined, now: 
     if (/^[A-Z]{3}/u.test(line)) keep = THEN.test(line);
     if (keep) blocks.push(line);
   }
-  return `\n\nAS IT STOOD ON ${dated(until)}, the last day of the copy. "Last 7 days", "this week" and "next" below mean that week, not now: say "back then" or name the month.\n${blocks.join('\n')}`.slice(0, ROOM);
+  return `\n\nAS IT STOOD ON ${dated(until)}, the last day with training or food in the copy. "Last 7 days", "this week" and "next" below mean that week, not now: say "back then" or name the month.\n${blocks.join('\n')}`.slice(0, ROOM);
 }

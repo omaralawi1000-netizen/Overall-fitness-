@@ -681,9 +681,10 @@ line; about $1.60, of which the voice about 5 cents a minute and the rest our Co
   so look at that one first in a real talk. **Still weak:** a plan takes 28 s.
   A physio is still named when a sore shoulder "hangs around".
 - **His own log** (24 Dec, 18:30, on "is it okay that the voice uses your real training, food and sleep? OpenAI then gets the parts it needs
-  while you talk": "Yes, it's okay"). On his PC the page reads his old Aven backups (`aven*.json` in Downloads, or in `backups` in the test's
-  folder) with the app's own importer, oldest first, into a copy that is made anew each time the page opens. A newer backup in Downloads counts
-  the next time. The Coach is told on which day the copy ends, that what came after is unknown and not missed, and how things stood that day.
+  while you talk": "Yes, it's okay"). On his PC the page reads his old Aven backups (`aven*.json` in the folder `talk.bat`
+  names and in Downloads) with the app's own importer, oldest first, into a copy that is made anew each time the page opens. A newer backup in Downloads counts
+  the next time. The Coach is told the last day of each kind in the copy (a file can be weeks newer than the last
+  thing logged in it), that what came after is unknown and not missed, and how things stood on the last day with training or food.
   His log goes to GPT-Live and to our Coach straight at Anthropic, to no other voice and not through OpenRouter. Files, talks and sheet stay on
   the PC. The made-up person is at `?made-up`.
 - **Not known:** the direct line and its sleep (needs the PC), a real phone and room, his own voice, a Danish accent, gym noise.

@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { IDBFactory } from 'fake-indexeddb';
 import { expect, it } from 'vitest';
 import { coachChat, type Kept } from '../../src/coach/chat';
+import { dated } from '../../src/coach/look-back';
 import { liveTalk } from '../../src/coach/live-talk';
 import { Engine } from '../../src/engine/engine';
 import { asItStood, bringMine, type Backup } from '../../tools/voice-test/page/mine';
@@ -29,7 +30,7 @@ const old = madeUpOldAven(oldData), LAST = JSON.parse(old).exportedAt as string,
 it('an old copy: its last day is said, and how things stood then comes with it', async () => {
   const { until, then, said, e } = await opened([backup(old)], Date.parse(LAST) + 40 * DAY);
   expect(until).toBe(LAST.slice(0, 10));
-  expect(said).toMatch(/the copy ends on \w+day 20\d\d-\d\d-\d\d, 40 days ago/u);
+  expect(said).toMatch(/In it the last workout in the gym is from \w+day 20\d\d-\d\d-\d\d, the last food is from \w+day /u);
   expect(said).toContain('0 finished sessions logged');
   expect(then).toMatch(/AS IT STOOD ON [\s\S]*[1-9]\d* finished sessions logged[\s\S]*LIFTS/u);
   expect(then).not.toMatch(/^(?:PLAN|MEMORY|USUAL|TODAY|NOW)/mu);
@@ -47,7 +48,9 @@ it('a newer file is added to the older one, whatever order they come in', async 
   later.exportedAt = new Date(at).toISOString();
   later.data.weights = [...later.data.weights, { id: 'new-one', date: later.exportedAt.slice(0, 10), kg: 81.1, at }];
   const a = await opened([backup(JSON.stringify(later)), backup(old)], at + 20 * DAY), b = await opened([backup(old)], at + 20 * DAY);
-  expect(a.until).toBe(later.exportedAt.slice(0, 10));
+  // the file is newer, the last thing he ate or lifted in it is not
+  expect(a.until).toBe(b.until);
+  expect(a.said).toContain(`the last weigh-in is from ${dated(later.exportedAt.slice(0, 10))}`);
   expect(a.e.all('bodyweight').length).toBe(b.e.all('bodyweight').length + 1);
 });
 

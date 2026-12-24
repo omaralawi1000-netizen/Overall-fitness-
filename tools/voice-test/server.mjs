@@ -6,6 +6,7 @@
 //   node tools/voice-test/server.mjs          CAP_USD=8 PORT=8787
 // Kept in the folder .aven-voice-test in his user folder, never in the repo: what was spent, and the text of each talk. Not in
 // %APPDATA%: Windows gives a program started by the Claude app its own copy of that, and the money stop would count twice.
+import { execFileSync } from 'node:child_process';
 import { createServer, request as plain } from 'node:http';
 import { request as secure } from 'node:https';
 import { randomUUID } from 'node:crypto';
@@ -208,14 +209,18 @@ const routes = {
 };
 
 /**
- * Omar's old Aven backups, for a Coach that knows him (his yes, 24 Dec). Read where they lie, in Downloads or in `backups` beside
- * the ledger, and never changed: a newer file in Downloads counts the next time the page opens. His photos and old chats stay out.
+ * Omar's old Aven backups, for a Coach that knows him (his yes, 24 Dec). Read where they lie, in Downloads and in the folders
+ * talk.bat names (BACKUPS), and never changed: a newer file in Downloads counts the next time the page opens. His photos and old chats stay out.
  * Only with our own key for the Coach's thinking, so his log takes no other road.
  */
+const downloads = () => {
+  // Windows lets him move Downloads to another drive, and keeps where in the registry
+  try { return /REG_\w+\s+(.+?)\s*$/mu.exec(execFileSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders', '/v', '{374DE290-123F-4565-9164-39C4925E467B}'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))[1].replace(/%(\w+)%/gu, (_, n) => process.env[n] ?? ''); } catch { return join(homedir(), 'Downloads'); }
+};
 function mine() {
   if (!claudeKey()) return [];
   const found = new Map();
-  for (const dir of process.env.BACKUPS?.split(';') ?? [join(homedir(), 'Downloads'), join(DIR, 'backups')]) {
+  for (const dir of new Set([...(process.env.BACKUPS?.split(';').filter(Boolean) ?? []), downloads()])) {
     let names = []; try { names = readdirSync(dir).filter((n) => /aven.*\.json$/iu.test(n)); } catch { /* no such folder */ }
     for (const n of names) {
       try {
@@ -224,7 +229,8 @@ function mine() {
       } catch { console.log('A backup in', dir, 'could not be read and is left out.'); }
     }
   }
-  return [...found.values()].sort((a, b) => a.at - b.at);
+  console.log(`his own log: ${found.size} backup${found.size === 1 ? '' : 's'}, saved ${[...found.keys()].sort((a, b) => a - b).map((at) => new Date(at).toISOString().slice(0, 10)).join(', ') || 'never'}`);
+  return [...found.values()];
 }
 
 const ours = (q) => /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/u.test(q.headers.host ?? '');

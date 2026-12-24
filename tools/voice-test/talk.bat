@@ -15,6 +15,8 @@ for %%f in ("%APPDATA%\Aven\openai-key.locked" "%LOCALAPPDATA%\Packages\Claude_p
 if not defined LOCKED goto start
 for /f "delims=" %%k in ('powershell -NoProfile -Command "[Net.NetworkCredential]::new('', (ConvertTo-SecureString (Get-Content -Raw $env:LOCKED).Trim())).Password"') do set "OPENAI_API_KEY=%%k"
 :start
+rem Omar's old Aven backups on this PC; a newer one in Downloads is found by itself
+if not defined BACKUPS set "BACKUPS=D:\aven2-build\omar-backups"
 start "" /min cmd /c "timeout /t 3 >nul & start http://localhost:8787"
 node tools/voice-test/server.mjs
 :end
