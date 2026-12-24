@@ -71,6 +71,7 @@ const MOMENTS: Life[] = [
   { id: 'dryrice', about: 'nine lunches with the rice logged as dry', who: (rs) => [...rs.filter((r) => !(r.kind === 'food' && r.meal === 'lunch' && r.day! >= day(-9))), ...Array.from({ length: 9 }, (_, i) => ate(i - 9, '12:15', 'lunch', 'Rice, dry', 250, 875, 18, { state: 'dry' }))], days: [[0, '12:30', 'wait, the rice ive been logging for lunch, I weighed it cooked not dry']] },
   { id: 'rice', about: 'raw or cooked', days: [[0, '12:30', '200 grams of rice and 150 grams of chicken for lunch']] },
   { id: 'fifty', about: 'fifteen heard as fifty', days: [[2, '16:40', trained(2, '16:00', 'Push', [['bench-press', [[95, 6], [95, 5]]], ['lateral-raise', [[8, 15]]]], true), 'lateral raises 8 kilos fifty reps']] },
+  { id: 'warmup', about: 'a warm-up corrected, then two sets in one message', days: [[2, '16:05', trained(2, '16:00', 'Push', [['bench-press', []]], true), 'did a warmup set on bench, 40 kilos ten times'], [2, '16:06', 'no the warmup was 50'], [2, '16:15', 'bench was 80 for 8 and then 7 on the second one']] },
   { id: 'half', about: 'the last rep was a half', days: [[2, '16:10', trained(2, '16:00', 'Push', [['bench-press', []]], true), 'bench 95 for eight, the last one was a half']] },
   { id: 'twentymin', about: 'short on time', days: [[4, '16:00', 'only got 20 minutes today']] },
   { id: 'takedown', about: 'lost, but did the one thing he wanted', days: [[3, '16:00', 'saturday I got a match, I just want one clean takedown'], [5, '17:00', 'lost 8-2 but I got the takedown']] },
@@ -92,7 +93,7 @@ it('life', async () => {
   const out = new Map<string, string>(), all = [...WEEKS, ...MOMENTS].filter((c) => !picked || picked.includes(c.id)); let usd = 0, said = 0;
   const live = async (c: Life) => {
     let now = at(day(c.days[0][0]), c.days[0][1]), last: string | undefined, shown: string | undefined; const lang = c.lang ?? 'en', lines = [`== ${c.id}: ${c.about}`];
-    const { e, chat, cause } = await appOf({ name: c.id, lang, records: (c.who ?? ((r) => r))(person(lang, MON).filter((r) => r.id !== `s${MON}`)), now: () => now, phone, key });
+    const { e, chat, cause, trail } = await appOf({ name: c.id, lang, records: (c.who ?? ((r) => r))(person(lang, MON).filter((r) => r.id !== `s${MON}`)), now: () => now, phone, key });
     for (const [n, time, ...steps] of c.days) {
       now = at(day(n), time); if (shown !== day(n)) lines.push(`-- ${new Date(now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: TZ })}`); shown = day(n);
       for (const step of steps) {
@@ -105,7 +106,8 @@ it('life', async () => {
         if (!r.ok) { lines.push(`      FAILED: ${r.error} [${r.cause?.split('\n').slice(0, 3).join(' ') ?? cause()}]`); continue; }
         const a = r.msg.a!; usd += a.usd ?? 0; last = r.msg.id;
         const extra = [a.did.length ? `did: ${a.did.map((d) => d.label).join(' | ')}` : '', a.offer ? `button: ${JSON.stringify(a.offer).slice(0, 220)}` : '', 'open' in a && a.open ? `opens: ${JSON.stringify(a.open)}` : ''].filter(Boolean);
-        lines.push(`      COACH [${a.tier ?? 'phone'}, ${((Date.now() - t0) / 1000).toFixed(1)} s]: ${cardText(r.msg)}`, ...extra.map((x) => `      ${x}`));
+        const took = (Date.now() - t0) / 1000, way = trail();
+        lines.push(`      COACH [${a.tier ?? 'phone'}, ${took.toFixed(1)} s${a.retried ? ', ASKED TWICE' : ''}${a.slips.length ? `, slips: ${a.slips.join(' ')}` : ''}]: ${cardText(r.msg)}`, ...extra.map((x) => `      ${x}`), ...(took > 10 ? way.map((x) => `      · ${x}`) : []));
       }
       const f = dayFood(e.allRecords(), day(n));
       if (f.foods.length) lines.push(`      (the day so far: ${f.foods.map((x) => `${x.meal} ${x.name}`).join(', ')} = ${Math.round(f.sum.kcal ?? 0)} kcal, ${Math.round(f.sum.protein ?? 0)} g protein)`);

@@ -367,14 +367,18 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
   const foods = reply.actions.flatMap((a) => (unsure(a) && a.name === 'log_food' ? [a.food] : []));
   if (!foods.length) return { reply, asked: false };
   const names = foods.map((f) => f.replace(/,?\s*(?:for |til )?(?:breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad)$/iu, ''));
-  const what = names.join(lang === 'da' ? ' og ' : ' and ');
+  // in the middle of a sentence it is "cereal", unless they wrote it with a capital themselves
+  const what = names.map((x) => (personText.includes(x) || /^\p{Lu}{2}/u.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1))).join(lang === 'da' ? ' og ' : ' and ');
   const ask = lang === 'da' ? `Hvor meget ${what} fik du cirka? Et gæt er fint, så logger jeg det.` : `Roughly how much ${what} did you have? A guess is fine, then I'll log it.`;
   // the rest of the answer stays (advice on a sore knee in the same message, say); only the sentences about the guessed
   // log go, since they claim a log and a figure that never happened (Codex, PR #147)
   // the amount is then the one question, and a bare "That's an estimate." about the log that didn't happen goes too (1 Dec:
   // "That's an estimate. Is that everything you've eaten today? Roughly how much pasta…" was two questions and a stray line)
   const rest = sentencesOf(reply.say).filter((x) => !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim())).join(' ').trim();
-  const say = rest ? `${rest}\n\n${ask}` : ask;
+  // "had cereal" said nothing else, so whatever the rest is about, it was about the log that isn't there (24 Dec: "Logged a
+  // small bowl as a guess" over "Roughly how much Cereal did you have?")
+  const only = reply.actions.length === 1 && personText.trim().split(/\s+/u).length <= 3 && !/\?/u.test(personText);
+  const say = rest && !only ? `${rest}\n\n${ask}` : ask;
   return { reply: { ...reply, say, actions: reply.actions.filter((a) => !unsure(a)) }, asked: true, foods: names };
 }
 

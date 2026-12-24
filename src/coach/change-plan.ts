@@ -525,6 +525,7 @@ export function planDesk(records: AnyRecord[], env: Env, said = ''): PlanDesk {
       if (change === 'how') return guideFor(`${thing} ${s.to}`);
       if (change === 'open') {
         page = pageNamed(thing || s.to);
+        if (page === 'home' && !/home|hjem|forside|start/iu.test(said)) { page = undefined; return 'NOT POSSIBLE: nobody needs a button to the home screen. Answer without one.'; }
         return page ? `READY: a button to ${page} stands under your reply. Say in a sentence what is there.` : `NOT POSSIBLE: no page is called "${thing || s.to}".`;
       }
       const doubt = mine && whichDay(s, env);

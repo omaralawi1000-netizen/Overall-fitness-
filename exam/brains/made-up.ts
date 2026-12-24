@@ -47,9 +47,17 @@ export function person(lang: 'en' | 'da', until = TODAY): NewRecord[] {
 export async function appOf(o: { name: string; lang: 'en' | 'da'; records: NewRecord[]; now: () => number; phone: boolean; key: string }) {
   const e = await Engine.open({ idb: new IDBFactory(), name: `a2.exam.${o.name}`, now: o.now, tz: () => TZ });
   await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: o.records.map((record) => ({ op: 'create' as const, record })) });
-  let cause = ''; const real = claudeAsk(() => o.key, { lang: () => o.lang }), claude: typeof real = async (...a) => { const r = await real(...a); cause = r.cause ?? ''; return r; };
+  let cause = ''; const real = claudeAsk(() => o.key, { lang: () => o.lang }), trail: string[] = [];
+  // where a slow answer lost its time: every question to the model, and every call of a tool inside it, with the seconds since the turn began
+  const claude: typeof real = async (model, req, effort, turn) => {
+    const t0 = Date.now(), since = () => ((Date.now() - t0) / 1000).toFixed(1); let words = '';
+    const note = <A extends unknown[]>(what: (...a: A) => string, run: (...a: A) => string) => (...a: A) => { const says = run(...a); trail.push(`${since()} s ${what(...a)}${says.startsWith('NOT') ? ' (no)' : ''}`); return says; };
+    const r = await real(model, req, effort, turn && { ...turn, onSay: (s) => { words ||= since(); turn.onSay?.(s); },
+      ...(turn.look ? { look: { ...turn.look, run: note((x: unknown) => `look ${JSON.stringify(x).slice(0, 90)}`, turn.look.run) } } : {}), ...(turn.plan ? { plan: { ...turn.plan, run: note((tool: string, x: unknown) => `${tool} ${JSON.stringify(x).slice(0, 90)}`, turn.plan.run) } } : {}) });
+    trail.push(`${since()} s answered (${model} ${effort}, first words at ${words || '-'})`); cause = r.cause ?? ''; return r;
+  };
   const map = new Map<string, string>();
   const kept: Kept = { get: <T,>(k: string, d: T) => (map.has(k) ? JSON.parse(map.get(k)!) as T : d), put: (k, v) => { map.set(k, JSON.stringify(v)); return true; } };
   const chat = coachChat({ engine: () => e, hasKey: () => !o.phone, kept, lang: () => o.lang, tz: () => TZ, now: o.now, ...(process.env.SEARCH ? { search: { searcher: async () => ({ passages: [], ms: 1, error: 'no search in the exam' }), on: () => true } } : {}), ask: o.phone ? async () => ({ error: 'NEEDS THE AI', usd: 0, ms: 0 }) : claude, foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../src/food/for-coach')).lookupFoods(name, f) } as never);
-  return { e, chat, cause: () => cause };
+  return { e, chat, cause: () => cause, /** what the last turn did, emptied by reading it */ trail: () => trail.splice(0) };
 }

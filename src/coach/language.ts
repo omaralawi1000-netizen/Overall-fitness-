@@ -52,6 +52,9 @@ export function sentencesOf(text: string, finished = true): string[] {
   return finished || !HALF.test(text) ? parts : parts.slice(0, -1);
 }
 
+/** "1. Bench 2. Rows 3. Squats" in one line is a list: each on its own line */
+export const listLines = (text: string): string => (/(?:^|\s)1\. \S.*\s2\. \S/u.test(text) ? text.replace(/(?<=\S) +(?=[1-9]\. \p{Lu})/gu, '\n') : text);
+
 /** "on Saturday 2026-12-19", "(2026-12-19)", "since 2026-11-06": the raw dates the Coach copies out of its facts, said as a person says them. */
 export function plainDates(text: string, today: string, lang: CoachLanguage): string {
   const names = '(?:mon|tues|wednes|thurs|fri|satur|sun|man|tirs|ons|tors|fre|lør|søn)(?:day|dag)|today|tomorrow|yesterday|i dag|i morgen|i går';

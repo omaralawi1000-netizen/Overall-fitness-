@@ -85,7 +85,7 @@ describe('sets go where he said', () => {
   };
   it('two sets in one message stay on the exercise he was on, also when it had one left', async () => {
     const { say, of, set } = await gym();
-    await say('bench 80 for 8', set('bench', 80, 8));
+    await say('bench 80 for 8'); // the phone does that one itself
     await say('80 for 8, then 7', set('', 80, 8), set('', 80, 7));
     expect(of('bench-press')).toEqual([['working', 80, 8], ['working', 80, 8], ['working', 80, 7]]);
     expect(of('barbell-row')).toEqual([]);
@@ -96,7 +96,7 @@ describe('sets go where he said', () => {
   it('a corrected warm-up is a warm-up, never the working set', async () => {
     const { say, of, set } = await gym();
     await say('warmed up on bench, 50 for 10', set('bench warm-up', 50, 10));
-    await say('bench 80 for 8', set('bench', 80, 8));
+    await say('bench 80 for 8'); // the phone does that one itself
     await say('no, the warm-up was 40 for 10', set('bench warm-up correction', 40, 10));
     expect(of('bench-press')).toEqual([['warmup', 40, 10], ['working', 80, 8]]);
   });

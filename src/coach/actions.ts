@@ -53,7 +53,7 @@ export type LocalProposal =
   /** foods from the app's own list, by id, with the amount as said */
   | { name: 'log_foods'; items: { foodId: string; qty: Quantity; estimated?: true }[]; meal?: Meal; day?: string }
   /** `day` only when it was named; `title` is the name of a sport without a type of its own */
-  | { name: 'log_activity'; type: ActivityType; title?: string; minutes?: number; /** nobody said how long: the minutes are what theirs usually take */ usual?: true; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number; intensity?: 1 | 2 | 3; start?: { h: number; min: number }; day?: string }
+  | { name: 'log_activity'; type: ActivityType; title?: string; minutes?: number; /** true: nobody said how long, so the minutes are what theirs usually take. false: a match, which is never as long as a practice */ usual?: boolean; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number; intensity?: 1 | 2 | 3; start?: { h: number; min: number }; day?: string }
   /** an offer carries the workout as it was and the day it was made: a tap on it later starts nothing else */
   | { name: 'start_workout'; routineId: string; rev?: number; day?: string }
   /** what `move_session` can't: a day that has passed, a sport, two days that trade (week.ts). `key` names it on its day */
@@ -340,7 +340,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
     }
     case 'log_activity': {
       // "went to wrestling", and nothing about how long: as long as theirs always are, and the line says so
-      const t = p.minutes || p.distance ? undefined : readTraining(o.records, { now: o.now, tz: o.tz }), usual = t && t.practices.filter((x) => x.type === p.type && x.minutes.value !== null).length >= 3 ? usualPractice(t, p.type) : undefined;
+      const t = p.minutes || p.distance || p.usual === false ? undefined : readTraining(o.records, { now: o.now, tz: o.tz }), usual = t && t.practices.filter((x) => x.type === p.type && x.minutes.value !== null).length >= 3 ? usualPractice(t, p.type) : undefined;
       const all = usual ? { ...p, minutes: usual, usual: true as const } : p, made = logActivity({ records: o.records, now: o.now, tz: o.tz, lang: da ? 'da' : 'en' }, activityInput(all));
       if (!made.ok) return { ok: false, reason: `the practice could not be placed (${made.why})` };
       const label = made.action.label + (all.usual ? (da ? ' (som du plejer)' : ' (your usual)') : '') + feltWords(p, da);

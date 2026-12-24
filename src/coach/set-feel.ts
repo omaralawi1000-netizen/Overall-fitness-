@@ -20,7 +20,21 @@ const FEEL = new RegExp(`(?:^|[\\s,.;]+)(?:(?:but|and|men|og) )?(?:(?:that(?: (?
 /** "20 kilos felt easy": the weight of the set, said again */
 const WEIGHT_ONLY = /^(\d+(?:[.,]\d+)?)\s*(?:kg|kilos?)$/iu;
 
+/** "bench 95 for eight, the last one was a half": seven good ones */
+const HALF = /[\s,.;]+(?:(?:but|and|with|though|men|og|med) )?(?:the |my |den |det )?(?:(?:last|final|sidste)(?: (?:one|rep|gentagelse))?(?: (?:was|were|var))?(?: (?:only|just|like|kun|bare))? (?:a |en )?(?:half|halv)(?: (?:one|rep))?|(?:last|final|sidste)(?: (?:one|rep|gentagelse))? (?:failed|didn[’']?t (?:go up|count|make it)|fejlede|gik ikke op|tæller ikke))[.!]*$/iu;
+
+/** The set without its last, half rep. */
+function localHalf(c: LocalContext, text: string): ModelReply | undefined {
+  const m = text.length <= 100 && !/\?/u.test(text) ? HALF.exec(text.trim()) : null, records = c.e.allRecords(), da = c.lang === 'da';
+  const log = m && localSetReply(records, c.talk, text.trim().slice(0, m.index), c.now, da)?.actions[0];
+  if (log?.name !== 'log_set' || log.reps < 2) return;
+  const clean = { ...log, reps: log.reps - 1 };
+  return checkedSetLog(records, clean, c.now, da) && say(c, `${clean.reps} clean ones. The half doesn't count, so that's the one to get next time.`, `${clean.reps} rene. Den halve tæller ikke, så den tager du næste gang.`, [clean]);
+}
+
 export function localFeel(c: LocalContext, text: string): ModelReply | undefined {
+  const half = localHalf(c, text);
+  if (half) return half;
   const clean = text.trim(), m = clean.length <= 80 && !/\?/u.test(clean) ? FEEL.exec(clean) : null, open = m && openDrafts(c.e.allRecords())[0];
   if (!m || !open) return;
   const told = clean.slice(0, m.index).trim(), light = /^(?:light|easy|let|nemt)$/iu.test(m[3]), too = !!m[2], far = too && !!m[1];

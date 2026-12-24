@@ -19,7 +19,7 @@ import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalView, type Go
 import { readTraining } from '../progress/read';
 import { PAGES } from './app-guide';
 import { goalStands } from './facts';
-import { FOOD_CHANGES, foodStep, usualOf } from './in-app-food';
+import { FOOD_CHANGES, foodStep, spanIn, usualOf } from './in-app-food';
 import { restLine, setIn, WORKOUT_CHANGES, workoutStep } from './in-app-workout';
 import type { ToolSpec } from './look-back';
 import { dated, daysIn, type Env, findExercise, findRoutine, type PlanStep, type Tried } from './plan-words';
@@ -32,6 +32,7 @@ export const IN_APP_TOOL: ToolSpec = {
     'FOOD',
     '- move_food: foods of that day (names, a meal such as "lunch", or all) | the meal, the day or both ("dinner yesterday"). copy_food: the same, copied; to empty = today. "Same breakfast as yesterday" is copy_food breakfast, when yesterday; "my usual breakfast" is copy_food "usual breakfast". Copied foods keep all their numbers, so use this and not log_food for something eaten before in the same amount.',
     '- remove_food: foods, a meal or all of a day. One entry of today by its id is delete_entry.',
+    '- wrong_food: what is logged | the food it really was ("cooked rice"), the right amount ("200 g") or both. when a day, or "since 2026-12-05" or "every time" for all of them at once ("the rice I\'ve been logging was cooked, not dry"). One it doesn\'t know comes with its numbers: "naan 100 g = 290 kcal 9 protein".',
     '- day_eaten: "that\'s all I ate today" closes the day | empty, or "no" to open it again.',
     '- save_meal: a name | a meal of that day ("breakfast"), or foods with amounts. log_saved: a saved meal, recipe or own food | how much ("2 servings", "300 g") and the meal.',
     '- recipe: the dish | "400 g minced beef, 100 g onion, 200 g pasta, serves 4" (cooked 900 g if weighed). One that isn\'t in the food list: "naan 120 g = 350 kcal 11 protein".',
@@ -85,7 +86,9 @@ export function whichDay(s: PlanStep, env: Env): string | undefined {
 /** Days in words become dates, so a button tapped tomorrow still means the day it was offered for. A weekday is the last one. */
 export function frozen(s: PlanStep, today: string): PlanStep {
   if (s.change === 'goal') return { ...s, when: dated(s.when, today) };
-  const food = FOOD_CHANGES.has(s.change), to = food || s.change === 'fix_workout' ? daysIn(s.to, today, true)?.[0] ?? (s.change === 'copy_food' ? today : undefined) : undefined;
+  const over = s.change === 'wrong_food' ? spanIn(s.when, today) : undefined;
+  if (over) return { ...s, when: over.from === over.to ? over.to : `${over.from} to ${over.to}` };
+  const food = FOOD_CHANGES.has(s.change), to = (food && s.change !== 'wrong_food') || s.change === 'fix_workout' ? daysIn(s.to, today, true)?.[0] ?? (s.change === 'copy_food' ? today : undefined) : undefined;
   return { ...s, when: dated(s.when || (food || s.change === 'same_workout' || s.change === 'not_trained' ? 'today' : ''), today, true), ...(to && !s.to.includes(to) ? { to: `${s.to} ${to}`.trim() } : {}) };
 }
 

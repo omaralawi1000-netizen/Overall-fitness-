@@ -4,7 +4,7 @@
  */
 import type { AnyRecord, FoodItem, FoodLog, FoodPart } from '../engine/model';
 import type { Op } from '../engine/plan';
-import { diffDays } from '../engine/time';
+import { addDays, diffDays } from '../engine/time';
 import { dayWord } from '../engine/week-words';
 import { noonOf } from '../engine/when';
 import { settingsIn } from '../engine/log';
@@ -12,14 +12,15 @@ import { after } from '../engine/week';
 import { amountLabel, copyFoods, markComplete } from '../food/day';
 import { addOwnFood, addRecipe, changeItem, itemFood, logMeal, partOf, recipeNumbers, removeItem, saveMeal, savedItems, type OwnFoodInput } from '../food/items';
 import { loggedName } from '../food/library';
-import { foodRecord, logFoods, pickOf, removeFoods, type LogItem } from '../food/log';
+import { changeFood, foodRecord, logFoods, pickOf, removeFoods, type LogItem } from '../food/log';
 import { readSurely } from '../food/sure';
 import { dayFood } from '../food/totals';
+import type { Food } from '../food/types';
 import { eatenFoods, type Slot, usualMeals } from '../home/usual';
 import { namedMeal } from './command-scope';
-import { daysIn, type Env, type PlanStep, type Tried } from './plan-words';
+import { daysIn, type Env, EVERY, type PlanStep, type Tried } from './plan-words';
 
-export const FOOD_CHANGES = new Set(['move_food', 'copy_food', 'remove_food', 'day_eaten', 'save_meal', 'log_saved', 'recipe', 'own_food', 'forget_saved']);
+export const FOOD_CHANGES = new Set(['move_food', 'copy_food', 'remove_food', 'wrong_food', 'day_eaten', 'save_meal', 'log_saved', 'recipe', 'own_food', 'forget_saved']);
 
 const MEAL: Record<string, [string, string]> = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['snacks', 'mellemmåltid'] };
 const foodsOn = (records: AnyRecord[], day: string) => records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted && r.day === day).sort((a, b) => a.at - b.at);
@@ -113,6 +114,7 @@ export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       const ops = removeFoods(got.foods).ops!;
       return { ops, label: `${t('Removed', 'Slettede')} ${some(got.foods, got.meal)}${day === env.today ? '' : ` (${dayIs(day, env)})`}`, says: then(ops, day) };
     }
+    case 'wrong_food': return wrongFood(records, s, day, env, then);
     case 'day_eaten': {
       const on = !/^(?:no|not|open|nej|ikke|åben)/iu.test(s.to.trim()), a = markComplete(records, day, on, { at: w.at, tz });
       if (!a?.ops) return { why: on ? 'that day is closed already' : 'that day is open already' };
@@ -167,6 +169,54 @@ export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
   }
 }
 
+/** "since 5 December", "the last nine days", "every time": the days up to today such a correction goes over */
+const SINCE = /(?<!\p{L})(?:since|from|after|siden|fra)(?!\p{L})/iu, LAST = /(?:last|past|sidste|seneste)\s+(?:(\d+)\s+)?(day|week|month|dag|uge|måned)/iu;
+export function spanIn(when: string, today: string): { from: string; to: string } | undefined {
+  const days = daysIn(when, today, true) ?? [], last = LAST.exec(when);
+  if (last) return { from: addDays(today, 1 - Number(last[1] ?? 1) * (/^(?:week|uge)/iu.test(last[2]) ? 7 : /^m/iu.test(last[2]) ? 31 : 1)), to: today };
+  if (days.length > 1) { const [a, b] = [...days].sort(); return { from: a, to: b > today ? today : b }; }
+  if (days.length && SINCE.test(when)) return { from: days[0], to: today };
+  return EVERY.test(when) || /(?<!\p{L})(?:all|alle)(?!\p{L})/iu.test(when) ? { from: addDays(today, -365), to: today } : undefined;
+}
+
+/** "The rice I've been logging was cooked, not dry": the food it really was, on one day or in every log of it, with one Undo.
+ *  Each keeps its own amount unless they said another. */
+function wrongFood(records: AnyRecord[], s: PlanStep, day: string, env: Env, then: (ops: Op[], ...days: string[]) => string): Tried {
+  const span = spanIn(s.when, env.today) ?? { from: day, to: day }, one = span.from === span.to, t = (en: string, d: string) => (env.lang === 'da' ? d : en);
+  const inside = records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted && !!r.day && r.day >= span.from && r.day <= span.to).sort((a, b) => a.at - b.at);
+  const hits = inside.filter((f) => { const got = foodsNamed([f], s.exercise, f.day!, env); return 'foods' in got && !got.meal; });
+  if (!hits.length) { const got = foodsNamed(records, s.exercise, span.to, env); return { why: 'why' in got ? got.why : 'thing needs the food by its name, not the meal' }; }
+  const names = [...new Set(hits.map((f) => loggedName(f, env.lang)))];
+  if (names.length > 1) return { why: `"${s.exercise}" can be ${names.join(' or ')}: say which` };
+  // "200 g" is another amount of the same food; "cooked rice" the same amount of another; "cooked rice 200 g" both
+  const AMOUNT = /(\d+(?:[.,]\d+)?)\s*(g|gram|grams|ml)(?!\p{L})/iu, amount = s.to.includes('=') ? null : AMOUNT.exec(s.to), food = s.to.replace(amount?.[0] ?? '', ' ').replace(/\s+/gu, ' ').trim();
+  const ops: Op[] = []; let name = names[0];
+  for (const f of hits) {
+    if (!/\p{L}/u.test(food)) {
+      if (!amount) return { why: 'to needs the food it really was, or the right amount' };
+      const made = changeFood(f, { qty: { amount: num(amount[1]), unit: amount[2].toLowerCase() === 'ml' ? 'ml' : 'g' } });
+      if ('error' in made) return { why: made.error };
+      ops.push(...made.action.ops!.map((o) => ({ ...o, ifRev: f.rev }) as Op));
+      continue;
+    }
+    const basis = f.ml !== undefined && f.grams === undefined ? 'ml' : 'g', size = amount ? num(amount[1]) : f.grams ?? f.ml;
+    if (!size) return { why: `${loggedName(f)} was logged without a weight: say in to how much it was` };
+    // one with its own numbers ("rice, cooked 100 g = 130 kcal 2.7 protein") is scaled to what was eaten
+    const read = partsFrom(records, food.includes('=') ? food : `${size} ${basis} ${food}`, env);
+    if (!Array.isArray(read)) return read;
+    if (read.length !== 1) return { why: 'to needs one food' };
+    const p = read[0], k = size / (p.grams ?? p.ml ?? size), r1 = (v: number) => Math.round(v * k * 10) / 10;
+    name = p.name;
+    ops.push({ op: 'update', id: f.id, ifRev: f.rev, set: { name: p.name, foodRef: p.foodRef ?? null, brand: p.brand ?? null, dataSource: p.dataSource, state: null, estimated: !!p.estimated,
+      portion: { amount: size, unit: basis }, grams: basis === 'g' ? size : null, ml: basis === 'ml' ? size : null, nutrients: Object.fromEntries(Object.entries(p.nutrients).map(([n, v]) => [n, r1(v as number)])) } });
+  }
+  const now = after(records, { ops }, env.today), changed = hits.map((f) => now.find((r) => r.id === f.id) as unknown as FoodLog), n = hits.length;
+  const kcal = `${partKcal(hits, 'kcal')} → ${partKcal(changed, 'kcal')} kcal`, times = n > 1 ? t(` in ${n} places`, ` ${n} steder`) : '';
+  const what = name === names[0] ? `${names[0]}${n > 1 ? '' : `, ${amountLabel(hits[0], env.lang)}`} → ${amountLabel(changed[0], env.lang)}` : `${names[0]} → ${loggedName(changed[0], env.lang)}`;
+  return { ops, label: `${t('Corrected', 'Rettede')} ${what}${times}${one && span.to !== env.today ? ` (${dayIs(span.to, env)})` : ''}: ${kcal}`,
+    says: one ? then(ops, span.to) : ` ${n} logs from ${hits[0].day} to ${hits.at(-1)!.day}, ${partKcal(hits.slice(-1), 'kcal')} → ${partKcal(changed.slice(-1), 'kcal')} kcal and ${partKcal(hits.slice(-1), 'protein')} → ${partKcal(changed.slice(-1), 'protein')} g protein in the last one.${then(ops, hits.at(-1)!.day!)}` };
+}
+
 function savedNamed(records: AnyRecord[], said: string): FoodItem | { why: string } {
   const all = savedItems(records), w = fold(said);
   const exact = all.filter((x) => fold(x.name) === w), fits = exact.length ? exact : all.filter((x) => w && (` ${fold(x.name)} `.includes(` ${w} `) || ` ${w} `.includes(` ${fold(x.name)} `)));
@@ -182,6 +232,10 @@ function logOne(it: FoodItem, said: string, w: { at: number; tz: string; dayStar
   const p = food.portions.find((x) => /whole|hele/iu.test(said) && x.id === 'whole') ?? food.portions[0];
   return logFoods([{ food, qty: grams ? { amount: num(grams[1]), unit: food.basis } : p ? { amount: much, unit: 'portion', portionId: p.id } : { amount: 100, unit: food.basis }, ...(meal ? { meal } : {}) }], when);
 }
+
+/** the likeliest of several kinds: cooked when they said cooked, raw when they said raw ("cooked potatoes" is no potato flour) */
+const COOKED = /(?<!\p{L})(?:cooked|boiled|fried|baked|roasted|grilled|steamed|kogte?|stegte?|bagte?|grillede?|dampede?)(?!\p{L})/iu, UNCOOKED = /(?<!\p{L})(?:raw|dry|uncooked|rå|tørr?(?:e|et)?)(?!\p{L})/iu;
+const asSaid = (foods: Food[], said: string): Food => [COOKED, UNCOOKED].flatMap((how) => (how.test(said) ? foods.find((f) => how.test(`${f.name} ${f.nameEn ?? ''}`)) ?? [] : []))[0] ?? foods[0];
 
 /**
  * "400 g minced beef, 1 onion 100 g, 2 dl cream": each found in the food list and worked out there. One that isn't in it
@@ -201,7 +255,7 @@ function partsFrom(records: AnyRecord[], text: string, env: Env): FoodPart[] | {
     if (!read.picks.length) { unsure.push(`"${line}" needs an amount and a food`); continue; }
     for (const x of read.picks) {
       // several kinds fit ("minced beef"): the likeliest, and the answer names it, so a wrong one is said again by its name
-      const p = x.food || !x.alternatives.length ? x : pickOf(x.row, x.alternatives[0], []);
+      const p = x.food || !x.alternatives.length ? x : pickOf(x.row, asSaid(x.alternatives, line), []);
       if (p.food && p.qty) {
         const r = foodRecord({ food: p.food, qty: p.qty, estimated: p.estimated || !!x.problem } as LogItem, { at: 0, tz: 'UTC' });
         if ('error' in r) unsure.push(r.error); else out.push(partOf(r.record as unknown as FoodLog));

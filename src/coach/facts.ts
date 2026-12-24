@@ -15,7 +15,7 @@ import { judgeWeightGoal, recordedWeighIns, trustedWeights, weightTrend } from '
 import { memoryPeriod } from '../engine/derived';
 import { habits, type Habit } from '../food/recent';
 import { dailyFoods } from '../engine/planned-meals';
-import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
+import { addDays, dayKeyAt, diffDays, startOfWeek, wallClock, weekdayOf } from '../engine/time';
 import { dismissibleCheckIns, recentCheckInOutcomes, quietCheckInTopics } from './check-in';
 import { numbersIn } from './untrusted';
 import { computeFindings, KCAL_FLOOR, planNotes, renderFindings, type Finding } from './findings';
@@ -72,7 +72,7 @@ export interface FactSheet {
   /** the last 28 days, today not included */
   food28: { daysLogged: number; daysComplete: number; facts: Fact[] };
   weight: { latest?: Fact; latestDay?: string; trend?: Fact; odd: { id: string; kg: number; day: string }[] };
-  training: { sessions7: number; sessions28: number; activities7: Record<string, number> } & TrainingFacts;
+  training: { sessions7: number; sessions28: number; /** finished since this week's first day: "this week" is never the last seven days */ week: { from: string; sessions: number }; activities7: Record<string, number> } & TrainingFacts;
   /** what stands out, worked out by code, most important first, each with its next step (findings.ts) */
   findings: Finding[];
   /** what the data can't say, in plain words */
@@ -264,6 +264,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   const sessions = live<Session>(records, 'session').filter((s) => s.state !== 'discarded');
   const finishedIn = (days: number) => sessions.filter((s) => s.state === 'finished' && diffDays(today, sessionDay(s, dayStart)) < days && sessionDay(s, dayStart) <= today).length;
   const practicesToday = live<Activity>(records, 'activity').filter((a) => dayOf(a, dayStart) === today).sort((a, b) => a.at - b.at);
+  const weekFrom = startOfWeek(today, settings?.weekStart ?? 1);
   const activities7: Record<string, number> = {};
   for (const a of live<AnyRecord>(records, 'activity') as (AnyRecord & { type: string })[]) {
     const d = dayOf(a, dayStart);
@@ -299,7 +300,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     ...(usual.length ? { usual } : {}), ...(before.food.length || before.logs.length ? { before } : {}),
     food28: { daysLogged: logged.length, daysComplete: done.length, facts: food28 },
     weight: { ...(latest ? { latest, latestDay: last?.day } : {}), ...(trend ? { trend } : {}), odd: odd.map((w) => ({ id: w.id, kg: w.kg, day: dayOf(w, dayStart) })) },
-    training: { sessions7: finishedIn(7), sessions28: finishedIn(28), activities7, ...trainingFacts(records, { today, dayStart, now: o.now, tz: o.tz }) },
+    training: { sessions7: finishedIn(7), sessions28: finishedIn(28), week: { from: weekFrom, sessions: finishedIn(diffDays(today, weekFrom) + 1) }, activities7, ...trainingFacts(records, { today, dayStart, now: o.now, tz: o.tz }) },
     findings: [],
     trust,
   };
@@ -324,7 +325,7 @@ export function sheetNumbers(s: FactSheet, question?: string): number[] {
   for (const f of [...s.today.entries, ...(s.before?.food ?? []), ...(s.usual ?? [])]) out.push(f.amount, ...(f.kcal !== undefined ? [f.kcal] : []), ...(f.protein !== undefined ? [f.protein] : []));
   // memory is the person's own words, shown on the sheet: "my old protein target was 215 g" is a number they gave (Codex, PR #73)
   for (const m of [...s.memory, ...s.ended]) out.push(...numbersIn(m.text));
-  out.push(s.food28.daysLogged, s.food28.daysComplete, s.training.sessions7, s.training.sessions28, ...Object.values(s.training.activities7), ...trainingNumbers(s.training, question));
+  out.push(s.food28.daysLogged, s.food28.daysComplete, s.training.sessions7, s.training.week.sessions, s.training.sessions28, ...Object.values(s.training.activities7), ...trainingNumbers(s.training, question));
   return out;
 }
 
@@ -360,7 +361,7 @@ export function renderFacts(s: FactSheet, question?: string): string {
   if (s.today.sessions.length) out.push(...s.today.sessions.map((x) => `- session: ${x.name} (${x.state})`));
   const withholdKcal = s.findings.some((f) => f.id === 'low-food-log');
   const food28Lines = s.food28.facts.map((f) => (withholdKcal && f.id === 'food28.kcalAvgLogged' ? `- ${f.id}: withheld (partial log, coverage unclear)` : line(f, L)));
-  out.push(`LAST 28 DAYS: food logged ${s.food28.daysLogged} days, ${s.food28.daysComplete} complete; ${s.training.sessions28} finished sessions logged (${s.training.sessions7} logged in the last 7 days)`, ...food28Lines);
+  out.push(`LAST 28 DAYS: food logged ${s.food28.daysLogged} days, ${s.food28.daysComplete} complete; ${s.training.sessions28} finished sessions logged (${s.training.sessions7} logged in the last 7 days, ${s.training.week.sessions} this week, which began ${s.training.week.from === s.now.day ? 'today' : s.training.week.from})`, ...food28Lines);
   const acts = Object.entries(s.training.activities7);
   if (acts.length) out.push(`- activities logged in the last 7 days: ${acts.map(([k, v]) => `${k} ${v}`).join(', ')}`);
   out.push(...renderTraining(s.training, question), ...planNotes(s));

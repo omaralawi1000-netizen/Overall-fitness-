@@ -47,6 +47,9 @@ describe('a practice without its length', () => {
     const f = await life('usual');
     const r = await f.say('2026-12-15', '21:00', 'went anyway, got thrown around all night at wrestling', { say: 'Those nights teach you the most.', actions: [{ how: 'do', name: 'log_activity', type: 'wrestling' }] });
     expect(r.did[0].label).toBe('logged wrestling, 90 min (your usual)');
+    // a match is minutes long: "lost 8-2" is no 90 minutes
+    const match = await f.say('2026-12-15', '22:00', 'lost my match 8-2 but I got the takedown', { say: 'You got the one you wanted.', actions: [{ how: 'do', name: 'log_activity', type: 'wrestling' }] });
+    expect(match.did[0].label).toBe('logged wrestling');
     // a sport they never did has no usual
     const run = await f.say('2026-12-16', '18:00', 'went for a run', { say: 'Nice.', actions: [{ how: 'do', name: 'log_activity', type: 'run' }] });
     expect(run.did[0].label).not.toContain('usual');

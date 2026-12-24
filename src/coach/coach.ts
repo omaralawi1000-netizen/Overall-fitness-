@@ -27,7 +27,7 @@ import { deepEqual, newId } from '../engine/util';
 import { budgetNote, weekBudget } from './week';
 import { invitesQuietTopics } from './check-in';
 import type { OpenPick } from './local-log';
-import { plainDates, sentencesOf } from './language';
+import { listLines, plainDates, sentencesOf } from './language';
 import { readSport } from '../engine/parse/sport';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
@@ -72,8 +72,8 @@ const ACTING_RULES = `Acting:
 - What they say they did gets logged at once with "do", everything in the message, one action per thing: food, water, weight, sleep, a measurement, a sport (no length said: leave it out, the app takes their usual, so don't ask), sets. "I had 5 rice cakes, is that a good snack?" is logged and answered. Something only planned, wondered about, usual, skipped, or done by someone else is not logged.
 - Food (log_food): one action per food. Use the name in USUAL FOODS when it is one of those. No amount said: their usual amount, else one ordinary portion as your estimate; ask only when you truly can't tell what the food was. A dish with a name (lasagne, a kebab) is one food; foods they list or weigh ("80 g oats, 300 ml milk and a scoop of protein", "skyr with muesli") are an action each. Calories without a food ("quick add 400 kcal") are logged as "Quick add" with those calories, protein 0. Halvanden is 1.5. "My usual lunch" and "same as yesterday" are copied with do_in_app copy_food. Calories they give win over your estimate. Cooked, raw or dry goes in the name when they say it.
 - Day and meal: what they say decides ("for breakfast", "last night's dinner"); otherwise today and "clock", and the app picks the meal by the time and their habits. "Yesterday" is the day before NOW; any past day can be logged on.
-- Sets (log_sets): what they lifted. With a workout OPEN it goes into that one; "60 for 8" is the exercise they are on, so leave exercise empty. kg 0 for bodyweight.
-- A correction ("no, 150", "the eggs were 4", "only half of it") changes the entry it is about: fix_food or fix_log with its id and the new amount. The wrong food: log_food with the wrong entry's id in replacesId. "Delete that": delete_entry with the id. "Undo": undo_last. Never log a correction as a new entry.
+- Sets (log_sets): what they lifted. With a workout OPEN it goes into that one; "60 for 8" is the exercise they are on, so leave exercise empty. kg 0 for bodyweight. A half or failed last rep doesn't count: "8, the last one was a half" is 7, and say so.
+- A correction ("no, 150", "the eggs were 4", "only half of it") changes the entry it is about: fix_food or fix_log with its id and the new amount. The wrong food: log_food with the wrong entry's id in replacesId; wrong on several days: wrong_food in do_in_app. "Delete that": delete_entry with the id. "Undo": undo_last. Never log a correction as a new entry.
 - If they tell you to change something you can change, do it. Write your reply as if it worked, short; the app shows the change and an Undo under it. If their data raises a concern, name it in one sentence with their number.
 - If one change would clearly help, offer it: add the action with "offer" and ask in one short question. At most one offer. Never ask "Want me to…?" about a change without that offer in actions: the question needs its Apply button.
 - If the person says yes to the change you offered last turn, add that same action with "do".
@@ -489,6 +489,8 @@ export const withoutOfferLine = (text: string) =>
   Object.values(OFFER_LINES).flatMap((l) => [l.one, l.rest]).reduce((t, l) => t.replace(` ${l}`, '').replace(l, ''), text)
     .split(/\n/).map((line) => sentencesOf(line).filter((x) => !TAP_ASK.test(x.trim())).join(' ')).join('\n').trim();
 
+/** "lost 8-2", "had my match today": minutes long, not the 90 of a practice */
+const MATCH = /(?<!\p{L})(?:match(?:es)?|tournament|competition|bout|kamp(?:en|e)?|stævnet?|turnering(?:en)?|konkurrencen?|(?:lost|won|tabte|vandt) (?:it |den )?\d+\s*(?:-|–|to|til)\s*\d+)(?!\p{L})/iu, PRACTICE = /(?<!\p{L})(?:practi[cs]e|training|træning(?:en)?|sparring)(?!\p{L})/iu;
 /** the model's own figures for the foods it logs today: its sum of the day is made of them */
 function guessedToday(actions: ModelReply['actions'], today: string): { kcal: number; protein: number } {
   const foods = actions.flatMap((a) => (a.how === 'do' && a.name === 'log_food' && (a.day ?? today) === today ? [a] : []));
@@ -543,6 +545,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       const said = readSport(ctx.personText, ctx.lang);
       if (said && said.type === proposal.type) proposal = { ...proposal, ...(said.distance ? { distance: said.distance } : {}), ...(said.rounds ? { rounds: said.rounds } : {}), ...(said.intensity ? { intensity: said.intensity } : {}) };
     }
+    if (proposal.name === 'log_activity' && !proposal.minutes && MATCH.test(`${ctx.personText} ${proposal.title ?? ''}`) && !PRACTICE.test(ctx.personText)) proposal = { ...proposal, usual: false };
     // calories he gave himself are the food's, whatever the app knows about one like it
     if (trusted && proposal.name === 'log_food' && gaveCalories(ctx.personText, proposal.kcal, proposal.amount)) proposal = { ...proposal, sourced: true };
     if (localOnly(proposal) && !local) {
@@ -748,7 +751,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   if (did.length && !failed.length) text = withoutClaims(text, []);
   if (!failed.length) text = groundTargetStatements(text, ctx.sheet.person.targets, did.map(d => d.proposal), ctx.personText, ctx.lang);
   if (did.length && !failed.length) text = recountToday(text, ctx.sheet, buildFacts(e.allRecords(), { now: ctx.now, tz: ctx.tz }), ctx.lang, guessedToday(reply.actions, ctx.sheet.now.day));
-  text = plainDates(text, ctx.sheet.now.day, ctx.lang);
+  text = plainDates(listLines(text), ctx.sheet.now.day, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
   return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(reply.open ? { open: reply.open } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };

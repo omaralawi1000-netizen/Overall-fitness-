@@ -149,6 +149,46 @@ describe('food', () => {
   });
 });
 
+describe('a food that was another one', () => {
+  // rice logged as dry on four lunches, weighed cooked; one of them half as much
+  const rice = async (lang: 'en' | 'da' = 'en') => {
+    const p = await person(), days = ['2026-12-16', '2026-12-17', '2026-12-20', TODAY];
+    await p.e.commit({ type: 'import', label: 'rice', ops: days.map((day, i) => ({ op: 'create' as const, record: { id: `r${i}`, kind: 'food', day, at: at(day, '12:15'), tz: TZ, meal: 'lunch', name: 'Rice, dry', state: 'dry', dataSource: 'custom', portion: { amount: i ? 250 : 125, unit: 'g' }, grams: i ? 250 : 125, estimated: false, nutrients: { kcal: i ? 875 : 437, protein: i ? 18 : 9 } } as unknown as NewRecord })) });
+    return { p, lang, kcal: () => p.all().filter((r): r is FoodLog => r.kind === 'food' && !r.deleted && r.id.startsWith('r')).map((f) => Math.round(f.nutrients.kcal!)) };
+  };
+  it('every log of it at once, each with its own amount, and one Undo', async () => {
+    const { p, kcal } = await rice(), r = await make(p, [st('wrong_food', 'rice', 'cooked rice', 'since 2026-12-16')]);
+    const now = kcal();
+    expect(now).toHaveLength(4);
+    for (const k of now.slice(1)) { expect(k).toBeGreaterThan(300); expect(k).toBeLessThan(450); }
+    expect(now[0]).toBeCloseTo(now[1] / 2, -1);
+    expect(r.label).toMatch(/^Corrected Rice, dry → .*(?:cooked|boiled|kogt).* in 4 places: 3062 → 1\d{3} kcal$/iu);
+    expect(r.says[0]).toContain('4 logs from 2026-12-16 to 2026-12-22, 875 → ');
+    await r.undo();
+    expect(said(p, st('wrong_food', 'rice', 'cooked potatoes'))).toMatch(/Potato, boiled|Kartoffel, kogt/u);
+    // all of them, without naming a day; and only the last few days
+    expect(said(p, st('wrong_food', 'rice', 'cooked rice', 'every time'))).toContain('in 4 places');
+    expect(said(p, st('wrong_food', 'rice', 'cooked rice', 'last 3 days'))).toContain('in 2 places');
+  });
+  it('one day of it, the right amount, or a food with its own numbers', async () => {
+    const { p, kcal } = await rice();
+    const one = await make(p, [st('wrong_food', 'rice', 'cooked rice')]);
+    expect(kcal().slice(0, 3)).toEqual([437, 875, 875]); expect(one.says[0]).toContain(`The log of ${TODAY} is then`);
+    await one.undo();
+    const less = await make(p, [st('wrong_food', 'rice', '200 g', 'every time')]);
+    expect(kcal()).toEqual([699, 700, 700, 700]); expect(less.label).toContain('Rice, dry → 200 g in 4 places');
+    await less.undo();
+    await make(p, [st('wrong_food', 'the rice', 'fried rice 100 g = 180 kcal 4 protein', 'since 2026-12-20')]);
+    expect(kcal()).toEqual([437, 875, 450, 450]);
+  });
+  it('says so when it is not there, not one food, or not named', async () => {
+    const { p } = await rice();
+    expect(said(p, st('wrong_food', 'pasta', 'cooked pasta', 'every time'))).toMatch(/^NOT POSSIBLE.*is not in/u);
+    expect(said(p, st('wrong_food', 'lunch', 'cooked rice', 'every time'))).toContain('by its name');
+    expect(said(p, st('wrong_food', 'rice', '', 'every time'))).toContain('to needs the food it really was');
+  });
+});
+
 describe('the open workout', () => {
   it('finish: the sets that were done and how long it was', async () => {
     const p = await person(), id = await p.start(TODAY);
