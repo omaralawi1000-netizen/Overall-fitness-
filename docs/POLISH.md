@@ -1,6 +1,6 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00, last changed 16:45. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 17:20. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
 - **The session has started, in small steps** (section 1). No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
@@ -25,7 +25,7 @@ Written 24 December 2026, 05:00, last changed 16:45. For the session that polish
 
 ### The order (*Claude's*)
 One screen at a time, each shown to him before the next.
-1. **Now:** the shared parts, on two screens first: glass, top, bottom, corners, buttons and pop-ups (section 2), shown with the pop-up for his weight. Every other screen needs them. Logging the weight is also the first thing that needs the one Undo, so its look begins here.
+1. **Made, waiting for his word:** the shared parts on Home and Health, shown with the pop-up for his weight (section 2, "Step 1"). Every other screen needs them.
 2. The workout with its ending, the rest and the lock screen card (7, 8).
 3. The Coach talking, first in the gym and in one place (11).
 4. Food, with talking in it (5).
@@ -94,9 +94,15 @@ From his own brief (`BRIEF.md`, "Signature moments"), forgotten here until 24 De
 He asked for "something universal. Something with the animations and how it shrinks" (23 Dec 22:12), like the clock on the iPhone's lock screen: "how it stretches the clock and shrinks the clock, and it's so seamless. Like before it touches" (15:32).
 - [ ] *Claude's* reading of all his words together: **it stays where it is as long as nothing touches it. Where a widget would touch it, it gets small in one movement before they meet, and stands beside or under the title.** On Food and Health the widgets always reach it, so there it always goes small (he asked for that, 24 Dec 02:55 and 23 Dec 01:44). On Home it depends on the place (section 3). On Train it is the word PUSH (section 4).
 
+### Step 1: the shared parts on Home and Health, no answer yet
+Sent to him 24 Dec 17:14: `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG`. **Nothing on it is a yes, and nothing is in the app.** Files and traps: `aven2/polish-step1-2026-12-24/README.md`. The lines marked "Step 1" below are on it. The other screens take the parts from there, after his yes.
+
+*Claude's* picks on it, not his: a small + in the Weight widget on both screens and the + at the top of Health open the weight pop-up; one step is 0.1 kg; Undo sits above the navigation bar and can't be pressed for the first 0.6 seconds; Home's top button moved down to Health's height; softer widget edges on Home; by day the glass eases off before it turns white; tabs switch with a short cross-fade.
+- [ ] Blur, smoothness and touch on a phone. It has not been on one.
+
 ### Glass
 Newest recipe: version 3, shared folder `aven2/one-glass-2026-12-23/`. It has no colour of its own, and there is a light and a dark one for the whole screen.
-- [~] He has not judged version 3. On version 2: "Yes, it looks fine. It looks good. You can of course polish it more." (23 Dec 17:27), then "I feel like the white one doesn't really have blur." (17:31). Version 3 took the white off.
+- [~] He has not judged version 3. On version 2: "Yes, it looks fine. It looks good. You can of course polish it more." (23 Dec 17:27), then "I feel like the white one doesn't really have blur." (17:31). Version 3 took the white off. Step 1 shows it on Home and Health.
 - [ ] **Keep the clean, untinted blur, on every screen.** He asked if it was forgotten, 24 Dec 16:13: "Don't you like the blur and everything like that? Don't you already forgot that? how the blur is going to be. You know, we made the blur so much better than the other sections, so it's not like tinted and ugly."
 - [ ] Put it in every screen of the app: "How the tint is. You said you would fix that. In the app." (23 Dec 22:44)
 - [ ] The text must stay readable on it in all 13 places (23 Dec 17:31).
@@ -110,20 +116,23 @@ Newest recipe: version 3, shared folder `aven2/one-glass-2026-12-23/`. It has no
 ### Top, bottom and corners
 - [~] **Top:** single round buttons with blur. No strip, no line (23 Dec 14:03). No blur behind the clock and the status icons (23 Dec 02:03).
 - [~] **Bottom:** the only fade is under the navigation bar, so text disappears there. "Everything else should stay sharp because there's blur" inside the glass. "And that's for all of the things." (23 Dec 17:11)
-- [ ] **Same corners everywhere, and small things inside a widget follow the widget's corner:** "make sure everything is aligned beautifully... everything has the same roundness" (23 Dec 05:09, said on Health).
+- [~] **Same corners everywhere, and small things inside a widget follow the widget's corner:** "make sure everything is aligned beautifully... everything has the same roundness" (23 Dec 05:09, said on Health). Step 1, on Home and Health.
 
 ### Buttons and pop-ups
 - [~] **Every button does something, with a seamless animation** (23 Dec 14:03): "when I go in the train section and I click on the buttons, it doesn't really happen anything... it's not only the train section, it's the whole app." A plan for every button is in `BUTTONS.md` (on branch `claude/project-thread-rarcnm`, PR 210). It is *Claude's*, he has not judged it.
 - [ ] **Two kinds of pop-ups:** "some of them should be, full screen pop-ups, and some of them should be just little pop-ups" (23 Dec 22:22).
-- [ ] **Logging his weight: a small pop-up where you scroll the kilos.** 24 Dec 16:15: "if I have to like weigh the scale, you know, type my kilos. It's just, scrolling and it's beautiful. Like a little pop-up." The same one from Home, Health and everywhere else a weight is logged. *The coordinator's and Claude's:* the same scrolling numbers as in the workout, it starts at his last weight, one step is 0.1 kg, and typing it stays possible.
-- [ ] A pop-up grows out of what you tapped, "pop-up with morph" (15 Nov 07:29), and is frosted from its first frame: "when the pop-ups appear, they're transparent, then transform to frosted glass. I need you to fix that" (2 Nov 20:33, on an older build).
-- [ ] **One Undo everywhere** (*Claude's*). Today there are three: a bar for 4 seconds, 8 seconds in the rest, and the Coach's line. Same place, same look, same time. It can't be pressed the very moment it appears (his rule, 1 Nov, after the old app's double tap).
-- [ ] The phone's own Back closes what is open. On Food's page it leaves the page instead (OnePlus, 23 Dec).
+- [~] **Logging his weight: a small pop-up where you scroll the kilos.** 24 Dec 16:15: "if I have to like weigh the scale, you know, type my kilos. It's just, scrolling and it's beautiful. Like a little pop-up." The same one from Home, Health and everywhere else a weight is logged. *The coordinator's and Claude's:* the same scrolling numbers as in the workout, it starts at his last weight, one step is 0.1 kg, and typing it stays possible (tap the number). Step 1.
+- [~] A pop-up grows out of what you tapped, "pop-up with morph" (15 Nov 07:29), and is frosted from its first frame: "when the pop-ups appear, they're transparent, then transform to frosted glass. I need you to fix that" (2 Nov 20:33, on an older build). Step 1 has them frosted from the first frame.
+- [~] **One Undo everywhere** (*Claude's*). Today there are three: a bar for 4 seconds, 8 seconds in the rest, and the Coach's line. Same place, same look, same time. It can't be pressed the very moment it appears (his rule, 1 Nov, after the old app's double tap). Step 1 has the one bar; the rest and the Coach still have to take it over.
+- [~] The phone's own Back closes what is open. Step 1, on Home and Health. On Food's page it leaves the page instead (OnePlus, 23 Dec).
 - [ ] **Floating widgets you swipe up**, on Train and Food too, as on Health (23 Dec 22:24). Not a full-width sheet: "It's not widgets anymore." (22:19)
+
+### The same facts on every screen
+- [ ] **One number for one thing.** The liked pages were made apart and don't agree (found 24 Dec, not changed): Home says 6,240 steps, Health 1,240 by day and 9,640 in the evening; Home's morning line says "an hour longer" where the widgets say 55 minutes. When the screens come together they read the same made-up day.
 
 ### Motion
 One guide: `MOTION.md` (on branch `claude/project-thread-5rpevd`), page `https://claude.ai/artifact/1JTZhGgevXcRCxAku39HSh`. He said yes to its four movements: "Yes, they feel good now. It's just the button can be a little faster" (23 Dec 00:56). Which of his favourite clips fits which moment: `keepers.md`.
-- [ ] Buttons a little faster, as he asked there.
+- [~] Buttons a little faster, as he asked there. Step 1, on Home and Health.
 - [ ] **A movement ends on exactly the picture it stops at.** "when animation settles, it jumps back to another design" (23 Dec 15:50). His biggest complaint, on Food too.
 - [ ] **A swipe up follows the finger, then settles softly:** "when I swipe up, it's very stiff, and it snaps into place. I don't like that." (6 Dec 14:26, on an older build)
 - [ ] Movements start fast and slow down at the end (22 Dec 22:47).
