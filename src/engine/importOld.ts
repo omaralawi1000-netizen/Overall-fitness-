@@ -266,6 +266,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
     push({ ...env(`old:food:${f.id}`, f.at, f.date), kind: 'food', name: snap.name, meal: (str(f.mealId) && meals.get(f.mealId)) || 'snacks', ...(str(snap.foodId) ? { foodRef: itemIds.get(snap.foodId) ?? `old:${snap.foodId}` } : {}),
       dataSource: f.quick ? 'quick' : SRC[snap.source] ?? 'custom', portion, ...basisAmount, ...(['raw', 'cooked', 'dry'].includes(snap.state) ? { state: snap.state } : {}),
       estimated: !!f.estimated, nutrients, ...(str(snap.brand) ? { brand: snap.brand } : {}), ...(str(f.note) ? { note: f.note } : {}) } as FoodLog, 'food');
+    if (nutrients.kcal === undefined) doubt.add(`old:food:${f.id}`); // lost its numbers there: never a reason to empty them here
   }
 
   for (const w of each(data.water)) {

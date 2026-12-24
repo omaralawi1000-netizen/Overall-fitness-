@@ -34,6 +34,7 @@ import { INK, WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
 import { DATA, SIZE, useBarLook, useLook, type Ink } from '../../ui/theme';
 import { provide, setFoot, setMini, toast, useNav } from '../../nav';
+import { bringInSets, setsWaiting } from '../../data/liveWorkout';
 import { act, atTap, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { ExerciseCard, type RowView } from './ExerciseCard';
 import { haptic } from '../../ui/haptics';
@@ -334,7 +335,12 @@ export function WorkoutLayer() {
   const discard = () => { if (session) act(discardWorkout(atTap(), session.id), t(lang, 'thrownAway')); };
   const finish = () => {
     if (!session || !view) return;
-    if (view.tl.done === 0) { discard(); return; }
+    if (view.tl.done > 0) { finishNow(session); return; }
+    if (!setsWaiting(session.id)) { discard(); return; }
+    // one was logged on the lock screen and isn't in yet: it comes in first, and is never thrown away as "nothing logged"
+    void bringInSets(session.id).then((all) => (all ? finishNow(session) : toast(t(lang, 'notSaved'))), () => toast(t(lang, 'notSaved')));
+  };
+  const finishNow = (session: Session) => {
     // the summary shows at once; if the save fails the workout comes back (the engine takes the change back) and so must
     // the sheet, with a note, instead of a summary of a workout that isn't saved
     // only this workout's summary goes: a late failure never clears the summary of one finished after it

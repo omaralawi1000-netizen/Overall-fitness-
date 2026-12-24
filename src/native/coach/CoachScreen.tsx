@@ -513,7 +513,7 @@ function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: F
     setPlan(null);
     try {
       const { r } = await bringInAll(engine, plan);
-      say(r.status === 'saved' ? t('brought') : r.status === 'noop' ? t('nothingNew') : t('importFailed'));
+      say(r.status === 'saved' || r.steps ? t('brought') : r.status === 'noop' ? t('nothingNew') : t('importFailed'));
     } catch { say(t('importFailed')); }
     setLines([]); onDone();
   };

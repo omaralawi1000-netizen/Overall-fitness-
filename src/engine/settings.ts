@@ -139,6 +139,8 @@ export function dayMoves(records: AnyRecord[], o: { now: number; tz: string; fro
     if (r.kind === 'dayNote' || r.kind === 'slot' || r.kind === 'set' || !tonight(r)) continue;
     if (r.kind === 'session' && r.state === 'planned') continue;
     if (r.kind === 'bodyweight' && r.dateOnly) continue;
+    // a workout or practice with only a day was before the moment it was written down: it stays, unless that would be tomorrow
+    if (next > today && ((r.kind === 'session' && r.startedAt === undefined) || (r.kind === 'activity' && r.startAt === undefined))) continue;
     // old planned-meal taps count once a day: never move one onto its twin or away from one, or the totals would change
     if (r.kind === 'food' && marker(r) && foods.some((f) => f !== r && marker(f) === marker(r) &&
       (dayOf(f) === next || (dayOf(f) === today && !tonight(f))))) continue;

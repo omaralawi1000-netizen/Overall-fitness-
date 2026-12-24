@@ -123,6 +123,13 @@ export async function recordJournal(e: Engine, lines: readonly JournalLine[], o:
 /** Lines that say nothing new to history: a take-over or a closing repeats what history said, the rest timer's are its own. */
 const silent = (l: JournalLine) => ['workout.adopt', 'rest.alarm', 'rest.alerted'].includes(l.command) || l.effect.ended === 'closed';
 
+/** The lines history doesn't hold yet: the ones a file brings that a cut-off restore left out. */
+export async function notRecorded(e: Engine, lines: readonly JournalLine[], after: Readonly<Record<string, number>>): Promise<JournalLine[]> {
+  const through = new Map<string, number>();
+  for (const id of new Set(lines.map((l) => l.workoutId))) through.set(id, Math.max(Object.hasOwn(after, id) ? after[id] : 0, await lastRecorded(e, lines.filter((l) => l.workoutId === id))));
+  return lines.filter((l) => l.seq > through.get(l.workoutId)! && !silent(l));
+}
+
 /** Record one line: why it could not be recorded, or whether it changed nothing in history. */
 async function recordLine(e: Engine, line: JournalLine, o: { tz: string; dayStartHour?: number }): Promise<{ why?: string; quiet?: true }> {
   const id = lineActionId(line);

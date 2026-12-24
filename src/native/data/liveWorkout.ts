@@ -23,6 +23,13 @@ const fault = (why: string) => {
   noteProblem('live-workout', new Error(why));
 };
 
+/** Reads the phone's own part again; set once the saved workouts are open. */
+let takeIn: () => Promise<void> = async () => {};
+/** A set logged on the lock screen that isn't in history yet: a moment at most, unless saving fails (the phone is full). */
+export const setsWaiting = (workoutId: string) => core.available && core.unrecorded().lines.some((l) => l.workoutId === workoutId && l.command === 'set.done');
+/** Bring them in now. False: they still can't be saved. */
+export async function bringInSets(workoutId: string): Promise<boolean> { await takeIn(); return !setsWaiting(workoutId); }
+
 /** At the app's root, once. Nothing is said before the saved workouts are open: "no workout" must never be a guess. */
 export function useLiveWorkout() {
   useEffect(() => {
@@ -37,6 +44,7 @@ export function useLiveWorkout() {
       e = opened;
       const live = liveSync(opened, core.isTestBuild() ? traced(opened) : core, { tz: deviceTz, lang: APP_LANG, now: Date.now, fault });
       sync = (look) => { if (!held()) void live.sync(look); };
+      takeIn = () => live.sync(true);
       // once for a burst of changes, and in the same breath as the tap: React Native's timers stop when the screen locks
       stop = opened.subscribe(() => { if (!soon) { soon = true; queueMicrotask(() => { soon = false; if (!gone) sync(false); void askOnce(opened); }); } });
       sync(true);
