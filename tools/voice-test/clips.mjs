@@ -19,7 +19,7 @@ for (const v of Object.keys(VOICES)) for (const end of ['', '.json']) if (!exist
   if (!r.ok) throw new Error(`${v}: ${r.status}`);
   writeFileSync(file(v) + end, Buffer.from(await r.arrayBuffer()));
 }
-const say = (v, text, to, pace = 1) => execFileSync(PIPER, ['-m', file(v), '-f', to, '--length-scale', String(pace)], { input: text, stdio: ['pipe', 'ignore', 'ignore'] });
+const say = (v, text, to, pace = 1) => execFileSync(PIPER, ['-m', file(v), '-f', to, '--length-scale', String(pace)], { input: text, stdio: ['pipe', 'ignore', 'ignore'], env: { ...process.env, PYTHONUTF8: '1' } });
 const ffmpeg = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a]);
 
 const lines = new Map(Object.values(TALKS).flat().map((l) => [l.clip, l.say]));

@@ -3,7 +3,8 @@
 // talk at Google and hands the page a token that is good for that one talk; the sound then goes straight between phone and
 // Google. It listens on this PC only: a phone reaches it over the test cable's own tunnel (adb reverse), never over the net.
 //   node tools/voice-test/server.mjs          CAP_USD=4 PORT=8787
-// Kept in %APPDATA%\Aven\voice-test, never in the repo: what was spent, and the text of each talk.
+// Kept in the folder .aven-voice-test in his user folder, never in the repo: what was spent, and the text of each talk. Not in
+// %APPDATA%: Windows gives a program started by the Claude app its own copy of that, and the money stop would count twice.
 import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -11,7 +12,7 @@ import { extname, join, normalize, sep } from 'node:path';
 
 const PORT = Number(process.env.PORT ?? 8787), CAP = Number(process.env.CAP_USD ?? 4), LONGEST_SEC = 20 * 60;
 const GOOGLE = process.env.GOOGLE_BASE ?? 'https://generativelanguage.googleapis.com/v1beta';
-const APPDATA = process.env.APPDATA ?? join(homedir(), '.config'), DIR = process.env.VOICE_DIR ?? join(APPDATA, 'Aven', 'voice-test');
+const APPDATA = process.env.APPDATA ?? join(homedir(), '.config'), DIR = process.env.VOICE_DIR ?? join(homedir(), '.aven-voice-test');
 const PAGE = join(import.meta.dirname, '../../dist/voice-test');
 mkdirSync(DIR, { recursive: true });
 

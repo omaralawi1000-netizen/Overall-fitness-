@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Talks to the Coach without a person: plays recorded lines into the page's microphone in a real browser and measures.
-//   node tools/voice-test/try.mjs <folder with the clips> [--voice gemini-live-duplex-1] [--noise gym.wav] [--db -6] [--only food,cut] [--at-once 3] [--out result.json]
+//   node tools/voice-test/try.mjs <one speaker's clips, such as clips/ryan> [--voice gemini-live-duplex-1] [--noise gym.wav] [--db -6] [--only food,cut] [--at-once 3] [--out result.json]
 //   node tools/voice-test/try.mjs --stand-in [--shots <folder>]     no key, no Google, free: a scripted Google inside the page
 // Start server.mjs first. The clips and the noise come from clips.mjs.
 // What it reports for each line: which tools were called with what, how long from the last word he said to the first sound of the
@@ -59,7 +59,8 @@ async function open(browser) {
 
 async function talk(page, name, lines, noise) {
   if (VOICE !== 'gemini-live-1') await page.click(`#voices button:nth-child(2)`);
-  await page.click('#talk'); await page.waitForSelector('body.live', { timeout: 30_000 });
+  await page.click('#talk'); await page.waitForFunction(() => document.body.classList.length === 0 || document.body.classList.contains('live'), null, { timeout: 30_000 });
+  if (!(await page.$('body.live'))) throw new Error('refused:');
   if (noise) await page.evaluate(([b, g]) => window.__talk.noise(b, g), [noise, 10 ** (Number(arg('db', -6)) / 20)]);
   const sounds = () => page.evaluate(() => ({ now: performance.now(), sound: window.__talk.sound, said: window.__talk.said }));
   /** until the coach has been silent for a while; `most`: it may never have spoken at all */
@@ -129,5 +130,6 @@ try {
       if (arg('out')) writeFileSync(arg('out'), JSON.stringify(all, null, 1));
     };
     await Promise.all(Array.from({ length: Number(arg('at-once', 3)) }, async () => { while (todo.length) await one(todo.shift()); }));
+    if (all.some((r) => r.failed)) process.exitCode = 1;
   }
 } finally { await browser.close(); }
