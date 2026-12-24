@@ -49,9 +49,12 @@ export const dated = (s: string, today: string, back?: boolean) => {
 export const unread = (s: string) => !EVERY.test(s) && !daysIn(s, '2026-01-01') && /\p{L}/u.test(s.replace(/\b(?:swap|both|replace)\b/giu, ''));
 
 const n = (s: string) => Number(s.replace(',', '.'));
-/** "3x5-8 rest 180", "4 sets", "8-12 reps", "3x45s", "2 warm-ups" */
+const KG = /(?:@\s*)?(\d+(?:[.,]\d+)?)\s*(?:kg|kilos?)(?!\p{L})/u;
+/** "85 kg": what the sets left in the open workout weigh. A routine holds no weight, the app works it out from last time. */
+export const weightOf = (text: string): number | undefined => { const m = KG.exec(text.toLowerCase()); return m ? n(m[1]) : undefined; };
+/** "3x5-8 rest 180", "4 sets", "8-12 reps", "3x45s", "2 warm-ups"; a weight is no number of reps */
 export function numbersOf(text: string): ItemNumbers {
-  let s = ` ${text.toLowerCase().replace(/[–—]/gu, '-').replace(/×/gu, 'x')} `;
+  let s = ` ${text.toLowerCase().replace(/[–—]/gu, '-').replace(/×/gu, 'x').replace(KG, ' ')} `;
   const out: ItemNumbers = {};
   const take = (re: RegExp, f: (m: RegExpExecArray) => void) => { const m = re.exec(s); if (m) { f(m); s = s.replace(m[0], ' '); } };
   take(/(?:rest|pause|hvil)\D{0,4}(\d+):([0-5]\d)(?:\s*min\w*)?/u, (m) => { out.restSec = n(m[1]) * 60 + n(m[2]); });

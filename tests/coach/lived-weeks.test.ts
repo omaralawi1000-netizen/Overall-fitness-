@@ -54,6 +54,12 @@ describe('a practice without its length', () => {
 });
 
 describe('words around a change', () => {
+  it('sleep the watch has already is not taken for something it failed to save', async () => {
+    const f = await life('watch');
+    for (const words of ['Your watch already logged those four hours. Keep today easy and sleep early.', 'Four hours is already logged. Keep today easy and sleep early.'])
+      expect((await f.say('2026-12-15', '07:00', 'slept like shit, four hours maybe', { say: words, actions: [] })).text).toBe(words);
+    expect((await f.say('2026-12-15', '08:00', 'had cereal with milk', { say: 'Cereal is already logged.', actions: [] })).text).toContain("haven't saved any of that");
+  });
   it('a note nobody asked for never takes the answer with it', async () => {
     const f = await life('note'), now = at(MON, '10:00'), ctx = { personText: 'how do I get my data out', untrusted: false, now, tz: TZ, lang: 'en' as const };
     const r = await finishTurn(f.e, { say: "I can't export it from here yet. I've noted that you want it.", actions: [{ how: 'do', name: 'remember', text: 'Wants to export data', topic: 'other', replacesId: 'gone' }] } as unknown as ModelReply, { ...ctx, sheet: buildFacts(f.e.allRecords(), { now, tz: TZ }) });
@@ -63,5 +69,29 @@ describe('words around a change', () => {
     expect(asksFoodFigures('played padel for 2 hours, my watch says 700 calories, can I eat more')).toBe(false);
     expect(asksFoodFigures('jeg har forbrændt 700 kalorier, må jeg spise mere')).toBe(false);
     expect(asksFoodFigures('how much protein is in a skyr')).toBe(true);
+  });
+});
+
+describe('something it did is never covered by "that answer didn\'t land"', () => {
+  const bench = { how: 'do' as const, name: 'log_sets' as const, exercise: 'bench press', sets: 1, reps: 5, kg: 80, day: '2026-12-16' };
+  it('the weight it worked out from the plates is its own figure, no invention', async () => {
+    const f = await life('aside');
+    const r = await f.say('2026-12-16', '16:10', 'bench, a twenty and a ten on each side, five reps', { say: "That's 80 kg for 5, a clean start.", actions: [bench] });
+    expect(r.text).toMatch(/^That's 80 kg for 5, a clean start\./);
+    expect(f.seen).toHaveLength(1);
+  });
+  it('a made-up figure beside it goes with its sentence, without a second question', async () => {
+    const f = await life('beside');
+    const r = await f.say('2026-12-16', '16:10', 'bench, a twenty and a ten on each side, five reps', { say: 'Good start to the day. You last benched 73 kg for 9 here.', actions: [bench] });
+    expect(r.text).toContain('Good start to the day.');
+    expect(r.text).not.toMatch(/73|didn't land/);
+    expect(r.did[0].label).toMatch(/80 kg × 5/);
+    expect(f.seen).toHaveLength(1);
+  });
+  it('and when nothing of the words can stay, what it did still stands', async () => {
+    const f = await life('nothing');
+    const r = await f.say('2026-12-16', '16:10', 'bench, a twenty and a ten on each side, five reps', { say: 'You last benched 73 kg for 9.', actions: [bench] });
+    expect(r.text).toMatch(/^Got it\./);
+    expect(r.did[0].label).toMatch(/80 kg × 5/);
   });
 });

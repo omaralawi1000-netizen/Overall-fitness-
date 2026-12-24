@@ -489,6 +489,12 @@ export const withoutOfferLine = (text: string) =>
   Object.values(OFFER_LINES).flatMap((l) => [l.one, l.rest]).reduce((t, l) => t.replace(` ${l}`, '').replace(l, ''), text)
     .split(/\n/).map((line) => sentencesOf(line).filter((x) => !TAP_ASK.test(x.trim())).join(' ')).join('\n').trim();
 
+/** the model's own figures for the foods it logs today: its sum of the day is made of them */
+function guessedToday(actions: ModelReply['actions'], today: string): { kcal: number; protein: number } {
+  const foods = actions.flatMap((a) => (a.how === 'do' && a.name === 'log_food' && (a.day ?? today) === today ? [a] : []));
+  return { kcal: foods.reduce((n, a) => n + a.kcal, 0), protein: foods.reduce((n, a) => n + a.protein, 0) };
+}
+
 /**
  * Turn a model's reply into what the person sees. Code decides:
  * - "do" runs only when the person's own words asked for that kind of change (`asksFor`); otherwise it becomes an offer.
@@ -741,7 +747,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // Only the stored receipt may name the changed amount, food or session. Preserve independent coaching advice.
   if (did.length && !failed.length) text = withoutClaims(text, []);
   if (!failed.length) text = groundTargetStatements(text, ctx.sheet.person.targets, did.map(d => d.proposal), ctx.personText, ctx.lang);
-  if (did.length && !failed.length) text = recountToday(text, ctx.sheet, buildFacts(e.allRecords(), { now: ctx.now, tz: ctx.tz }), ctx.lang);
+  if (did.length && !failed.length) text = recountToday(text, ctx.sheet, buildFacts(e.allRecords(), { now: ctx.now, tz: ctx.tz }), ctx.lang, guessedToday(reply.actions, ctx.sheet.now.day));
   text = plainDates(text, ctx.sheet.now.day, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));

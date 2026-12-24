@@ -14,6 +14,7 @@ import { createRoutine, deleteRoutine, editRoutine, minutesOf, newItem, type Ite
 import { canDo, gearIn, planCheck, standIns, type Gear } from '../engine/stand-ins';
 import { addDays, diffDays, weekdayOf } from '../engine/time';
 import { addExercise, deleteSet, exerciseInfo, onlyFor, performances, removeExercise, routineList, setRest, suggest, swapExercise } from '../engine/training';
+import { fmtNum } from '../engine/units';
 import { newId } from '../engine/util';
 import { addExtra, after, baseId, dayPlan, doInstead, move, nextInRotation, pause, resume, setDay, setSport, setWeek, skip, swapDays, whichOne, type Edit, type PlannedItem, type Refused, type Scope } from '../engine/week';
 import { consequence, dayWord, sportNamed, SPORT_WORDS, wholeWeek } from '../engine/week-words';
@@ -21,7 +22,7 @@ import { openDrafts, setsOf } from '../engine/workout';
 import { guideFor, pageNamed, type Page } from './app-guide';
 import { frozen, inApp, inAppStep, whichDay } from './in-app';
 import type { ToolSpec } from './look-back';
-import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, numbersOf, type PlanStep, timeIn, titleOf, type Tried, unread, WD, weekdays } from './plan-words';
+import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, numbersOf, type PlanStep, timeIn, titleOf, type Tried, unread, WD, weekdays, weightOf } from './plan-words';
 import { DAYS } from './training-facts';
 
 export const CHANGE_PLAN_TOOL: ToolSpec = {
@@ -34,7 +35,7 @@ export const CHANGE_PLAN_TOOL: ToolSpec = {
     '- swap: exercise is replaced by to; the sets, reps and rest stay. to empty: the best stand-in.',
     '- add: exercise into routine, to = its numbers ("3x10-15 rest 90"), or empty for the usual.',
     '- remove: exercise out of routine.',
-    '- numbers: exercise gets to ("4 sets", "5-8 reps", "3x45s", "rest 120"). exercise "all" for every one in the routine.',
+    '- numbers: exercise gets to ("4 sets", "5-8 reps", "3x45s", "rest 120"). exercise "all" for every one in the routine. In the open workout also the weight of the sets left ("85 kg").',
     '- order: exercise goes to place to (1 = first).',
     '- gear: only what to names is there ("dumbbells", "machines and cables", "nothing", with "no bench" or "a pull-up bar" when said): every exercise that needs something else gets its best stand-in, in one call. when = today, a date, a trip as "2026-12-21 to 2027-01-04", or every time for a gym that is theirs. The workout has to be on that day: put it there first.',
     '- new: a new routine named routine, to = "bench press 3x5-8 rest 180, row 3x8-10, plank 3x45s".',
@@ -252,7 +253,7 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       }
       case 'numbers': {
         const to = numbersOf(s.to);
-        if (!Object.keys(to).length) return { why: 'to needs numbers, like "4 sets" or "3x8-10"' };
+        if (!Object.keys(to).length) return { why: weightOf(s.to) ? 'a routine holds no weight: the app works out the next one from what they lifted last time. A weight is only for the sets left in an open workout' : 'to needs numbers, like "4 sets" or "3x8-10"' };
         const ids = (r: Routine) => (has ? [itemOf(r)] : r.items);
         const words = (r: Routine, then: AnyRecord[]) => { const now = [...then].filter((x): x is Routine => x.kind === 'routine' && !x.deleted && (x.id === r.id || x.basedOn === r.id)).at(-1) ?? r;
           return ids(r).map((i) => { const x = now.items.find((k) => k.id === i.id) ?? i; return `${name(i.exerciseId)} ${RANGE(i, records)} → ${RANGE(x, records)}${x.restSec !== i.restSec ? `, ${da ? 'pause' : 'rest'} ${x.restSec} s` : ''}${x.warmupSets !== i.warmupSets ? `, ${x.warmupSets} ${da ? 'opvarmning' : 'warm-up'}` : ''}`; }).join(', '); };
@@ -352,7 +353,7 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
 
   /** the workout that is open: the lock screen follows by itself */
   function inWorkout(session: Session, slots: Slot[]): Tried {
-    const here = da ? 'i den her træning' : 'in this workout', to = numbersOf(s.to), any = Object.keys(to).length > 0;
+    const here = da ? 'i den her træning' : 'in this workout', to = numbersOf(s.to), kg = weightOf(s.to), any = Object.keys(to).length > 0;
     if (to.warmupSets !== undefined && (s.change === 'add' || s.change === 'numbers')) return { why: 'warm-ups of the open workout are added on its screen: leave them out of to' };
     if (s.change === 'add') {
       const got = findExercise(records, s.exercise);
@@ -384,10 +385,15 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
         if (sets.some((x) => x.done)) return { why: 'it has sets done already, and they stay. With numbers it can have no more sets than those' };
         return { ops: removeExercise({ session, records, slot }), label: `− ${name(has.id)} (${here})` };
       case 'numbers': {
-        if (!any) return { why: 'to needs numbers, like "4 sets" or "3x8-10"' };
-        const ops = setNumbers(records, session, slot, to);
-        if (!('why' in ops) && !ops.length) return { why: 'it is like that already' };
-        return 'why' in ops ? ops : { ops, label: `${name(has.id)} ${setsNow(records, session, slot)} → ${setsNow(after(records, { ops }, today), session, slot)}${restSays} (${here})` };
+        if (!any && kg === undefined) return { why: 'to needs numbers, like "4 sets" or "3x8-10"' };
+        const made = any ? setNumbers(records, session, slot, to) : [];
+        if ('why' in made) return made;
+        const then = after(records, { ops: made }, today), weighed = kg === undefined ? [] : setWeight(then, session, slot, kg);
+        if ('why' in weighed) return weighed;
+        const ops = [...made, ...weighed];
+        if (!ops.length) return { why: 'it is like that already' };
+        const reps = any ? ` ${setsNow(records, session, slot)} → ${setsNow(then, session, slot)}${restSays}` : '', left = weighed.length;
+        return { ops, label: `${name(has.id)}${reps}${kg === undefined ? '' : `${any ? ',' : ''} ${fmtNum(kg, lang, 2)} kg ${da ? (left === 1 ? 'i det næste sæt' : `i de ${left} sæt, der er tilbage`) : left === 1 ? 'for the next set' : `for the ${left} sets left`}`} (${here})` };
       }
       case 'order': {
         const at = parseInt(s.to, 10), rest = slots.filter((x) => x.id !== slot.id);
@@ -431,6 +437,13 @@ function setNumbers(records: AnyRecord[], session: Session, slot: Slot, to: Item
   if (to.repMin !== undefined || to.targetDurationSec || to.targetDistanceM) kept.forEach((y, i) => ops.push({ op: 'update', id: y.id, set: { planned: aim(done + i) } }));
   for (let i = working.length, order = Math.max(-1, ...all.map((y) => y.order)) + 1; i < want; i++, order++) ops.push({ op: 'create', record: { id: newId('t'), kind: 'set', day: slot.day, sessionId: session.id, slotId: slot.id, order, type: 'working', planned: aim(i) } as NewRecord });
   return ops;
+}
+/** Another weight on the sets still to do; the reps they aim for stay. Empty: it is that already. */
+function setWeight(records: AnyRecord[], session: Session, slot: Slot, kg: number): Op[] | { why: string } {
+  const x = exerciseInfo(slot.exerciseId, records), todo = (setsOf(records, session.id).find((g) => g.slot.id === slot.id)?.sets ?? []).filter((s) => s.type === 'working' && !s.done && !s.skipped && !s.trimmed);
+  if (!['weightReps', 'bodyweightReps', 'assisted'].includes(x.logType) || kg <= 0 || kg > 1000) return { why: 'that exercise has no such weight' };
+  if (!todo.length) return { why: 'its sets are done already' };
+  return todo.filter((s) => s.planned?.kg !== kg).map((s): Op => ({ op: 'update', id: s.id, set: { planned: { ...s.planned, kg } } }));
 }
 const onDay = (records: AnyRecord[], day: string, r?: Routine, sport?: ActivityType): PlannedItem | undefined =>
   dayPlan(records, day, day).items.find((i) => (sport ? i.sport === sport : !!i.routine && baseId(i.routine) === r!.id));

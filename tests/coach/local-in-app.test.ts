@@ -69,3 +69,48 @@ describe('done on the phone, without the AI', () => {
     await q.tell('is that all I ate today?'); expect(q.said).toHaveLength(1);
   });
 });
+
+describe('how a set felt, between two sets', () => {
+  // four sets of bench, two done at 97.5 kg × 6 at 16:10 and 16:14; it is 16:16
+  const gym = async (text: string, o: { planned?: Record<string, number>; ticked?: number; n?: number; at?: string; lang?: 'en' | 'da' } = {}) => {
+    const now = at(WED, o.at ?? '16:16'), lang = o.lang ?? 'en';
+    const { e } = await appOf({ name: `feel${n++}`, lang, records: [...person(lang, MON), ...sets(o.n ?? 4, o.ticked ?? 2).map((r) => (r.kind === 'set' ? { ...r, planned: o.planned ?? { kg: 97.5, reps: 6 } } : r) as NewRecord)], now: () => now, phone: true, key: '' });
+    let asked = 0;
+    const r = await send(e, newTalk(), text, { ask: async () => { asked++; return { reply: { say: 'ASKED THE AI', actions: [] }, usd: 0, ms: 0 }; }, now, tz: TZ, lang });
+    if (!r.ok) throw new Error(r.error);
+    return { e, text: r.answer.shown.text, did: r.answer.shown.did, asked, left: () => e.all('set').filter((s) => s.sessionId === 'w' && !s.done).map((s) => s.planned?.kg) };
+  };
+  it('writes the set down and says what to take next, with no talk of the plan', async () => {
+    const a = await gym('97.5 for 6, felt heavy');
+    expect(a.asked).toBe(0);
+    expect(a.text).toMatch(/^That's how a good set feels\. Stay at 97\.5 kg\./);
+    expect(a.did.map((d) => d.proposal.name)).toEqual(['log_set']);
+    expect(a.left()).toEqual([97.5]);
+    expect((await gym('97.5 for 5 but that was hard')).text).toMatch(/^One short is nothing\. Stay at 97\.5 kg\./);
+    expect((await gym('97,5 kilo 6 gange, det var tungt', { lang: 'da' })).text).toMatch(/^Sådan føles et godt sæt\. Bliv på 97,5 kg\./);
+  });
+  it('too heavy or too light changes the sets left, with one Undo', async () => {
+    const a = await gym('that was way too heavy');
+    expect([a.asked, a.did.length]).toEqual([0, 1]);
+    expect(a.text).toMatch(/^Then drop to 85 kg and get all the reps\./);
+    expect(a.did[0].label).toContain('85 kg for the 2 sets left');
+    expect(a.left()).toEqual([85, 85]);
+    await a.e.undo(a.did[0].actionId);
+    expect(a.left()).toEqual([97.5, 97.5]);
+    // three short of the six: the weight that gives six
+    const short = await gym('97.5 for 3, too heavy');
+    expect(short.text).toMatch(/^Then drop to 90 kg/);
+    expect([short.did.map((d) => d.proposal.name), short.left()]).toEqual([['log_set', 'change_plan'], [90]]);
+    expect((await gym('97.5 kilos felt easy')).left()).toEqual([100, 100]);
+    expect((await gym('alt for let', { lang: 'da' })).text).toMatch(/^Så tag 107,5 kg i det næste\./);
+  });
+  it('asks the Coach when it can not know which set, or it is about something else', async () => {
+    for (const [text, o] of [['that was way too heavy', { at: '16:50' }], ['80 kilos felt easy', {}], ['today felt so heavy', {}], ['lunch was too heavy', {}], ['is that too heavy?', {}]] as [string, object][]) {
+      const a = await gym(text, o);
+      expect(a.asked, text).toBe(1);
+      expect(a.left(), text).toEqual([97.5, 97.5]);
+    }
+    // its last set: nothing left to change
+    expect((await gym('that was hard', { n: 2 })).text).toMatch(/^That was its last set\./);
+  });
+});

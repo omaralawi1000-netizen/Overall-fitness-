@@ -156,8 +156,10 @@ export const tellsPlan = (name: 'move_session' | 'skip_sessions' | 'change_plan'
   (tells(name, text) || (saysNotTo(text) && PLAN_WORDS[name].test(text.replace(NOT_ASKED, ' ')))) && !MAYBE.test(text) && !ADVICE.test(text);
 const SAYS_SAVED = /(?<!\p{L})(?:logged|saved|noted|added|recorded|logget|gemt|noteret|tilføjet|skrevet ned|registreret)(?!\p{L})/iu;
 const NOT_SAVED = /(?<!\p{L})(?:not|nothing|never|isn['’]t|haven['’]t|hasn['’]t|wasn['’]t|didn['’]t|can['’]t|couldn['’]t|no|if|once|when|you(?:['’]ve| have)?|ikke|intet|aldrig|ingen|hvis|når|du har|har du)(?!\p{L})/iu;
-/** the sentences of an answer that say something was written down ("Protein bar logged.", "Den er gemt") */
-export const saysSaved = (say: string): string[] => sentencesOf(say).filter((x) => SAYS_SAVED.test(x) && !NOT_SAVED.test(x) && !/\?\s*$/u.test(x));
+/** "Your watch already logged the four hours": it was there before they said a word, nothing is promised */
+const BY_ITSELF = words('watch|by itself|uret|ur|af sig selv'), ALREADY = words('already|allerede'), MEASURED = words('sle(?:ep|pt)|nights?|hours?|steps|søvn|sov|nat(?:ten)?|timers?|skridt');
+/** the sentences of an answer that say something was written down now ("Protein bar logged.", "Den er gemt") */
+export const saysSaved = (say: string): string[] => sentencesOf(say).filter((x) => SAYS_SAVED.test(x) && !NOT_SAVED.test(x) && !/\?\s*$/u.test(x) && !BY_ITSELF.test(x) && !(ALREADY.test(x) && MEASURED.test(x)));
 /** A volunteered answer whose subject matches the outstanding question can close that one experiment. */
 export function reportsOutcome(text: string, question: string): boolean {
   if (/[?]/u.test(text) || ADVICE.test(text)) return false;

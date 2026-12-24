@@ -8,6 +8,7 @@
 import { dayInDoubt, localLog, localUndo, localYesNo, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localInApp } from './local-in-app';
 import { localPlan } from './local-plan';
+import { localFeel } from './set-feel';
 import { localSetReply, type SetContext } from './set-log';
 import { dismissibleCheckIns, retainedWithdrawalText, withdrawalReply } from './check-in';
 import type { Engine } from '../engine/engine';
@@ -249,7 +250,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey };
-  return localYesNo(c, text) ?? localUndo(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
+  return localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
 }
 
 export interface Answer {
@@ -634,7 +635,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const told = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && writesDown(a));
   const keep = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && (writesDown(a) || a.name === 'move_session' || a.name === 'skip_sessions'));
   let retryFailed: string | undefined;
-  const ctx = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')), ...(ev1 || o.photo ? { sourced: true } : {}), logged: told(reply).length > 0, unsaved: !reply.actions.length && !reply.brokenDo?.length && !accepts(text) && !untrusted && tells('log_food', text) };
+  /** the figures of what an answer does: "a twenty and a ten on each side" is saved as 80 kg, and a prepared goal has its own step */
+  const acts = (r: ModelReply) => numbersIn(JSON.stringify([r.actions, desk?.steps() ?? []]));
+  const ctx = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')), acts: acts(reply), ...(ev1 || o.photo ? { sourced: true } : {}), logged: told(reply).length > 0, unsaved: !reply.actions.length && !reply.brokenDo?.length && !accepts(text) && !untrusted && tells('log_food', text) };
   let retryReply: ModelReply | undefined;
   // the retry is the same request with the reason on its last turn, so the playbook cards stay (as in the exam); a turn that
   // searched keeps its passages and doesn't search again, but may still look in their records. An answer checked against its sources isn't asked where its figures
@@ -651,13 +654,15 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     }
     if (again.reply) { const ev = evidence(again.reply) ?? ev1; retryReply = ev ? check(again.reply, ev) : again.reply; }
     else retryFailed = again.error ?? 'no reply';
+    if (retryReply) ctx.acts = [...acts(reply), ...acts(retryReply)];
     return retryReply?.say ?? reply.say;
   });
   if (o.signal?.aborted) return { ok: false, error: lang === 'da' ? 'Stoppet.' : 'Stopped.', usd };
   if (!guest) refreshMemoryContext(talk, e, sheet.now.day);
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
   if (retryFailed) return { ok: false, error: `retry: ${retryFailed}`, usd };
-  if (g.retried) reply = g.fellBack ? { ...reply, say: g.say, actions: keep(reply), ...(reply.brokenDo ? { brokenDo: [] } : {}) } : !retryReply ? reply : retryReply.actions.length ? retryReply : { ...retryReply, actions: keep(reply) }; // new words never lose what he told it
+  if (!g.retried) reply = { ...reply, say: g.say };
+  else reply = g.fellBack ? { ...reply, say: !text.includes('?') && (keep(reply).length || desk?.steps().length) ? (lang === 'da' ? 'Modtaget.' : 'Got it.') : g.say, actions: keep(reply), ...(reply.brokenDo ? { brokenDo: [] } : {}) } : !retryReply ? reply : { ...retryReply, say: g.say, actions: retryReply.actions.length ? retryReply.actions : keep(reply) }; // new words never lose what he told it
 
   if (!local) reply = withPlan(reply);
 

@@ -148,7 +148,7 @@ export const incrementFor = (x: Pick<ExerciseInfo, 'name' | 'equipment' | 'stepK
 /** The step this lift really goes up by: when the last two rises to a new heaviest weight were both another jump than the
  *  standard one, the smaller of them (small plates, a machine's pins). Early leaps to find the right weight don't count. On
  *  an assisted lift the rises are to a new least help, and up to 5 kg is a machine's own jump. */
-function stepFor(x: ExerciseInfo, past: Performance[], kg: number): number {
+export function stepFor(x: ExerciseInfo, past: Performance[], kg: number): number {
   const usual = incrementFor(x, kg), assisted = x.logType === 'assisted';
   if (x.stepKg) return usual;
   const rises: { by: number; own: boolean }[] = [];

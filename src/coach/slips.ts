@@ -103,6 +103,8 @@ export interface SlipContext {
   convoNumbers?: number[];
   /** the figures the Coach read in their records for this answer, and the calories among them (look-back.ts) */
   looked?: { numbers: number[]; kcal: number[] };
+  /** the figures of what the answer does ("a twenty and a ten on each side" is saved as 80 kg): said in words too, they are no invention */
+  acts?: number[];
   /** the answer also writes down what they said they did: "Got it." is then an answer to "slept 6 hours" */
   logged?: boolean;
   /** the person told something and the answer changes nothing: then it can't say it was saved */
@@ -165,6 +167,14 @@ function withoutLooked(text: string, bad: number[], looked: number[], sheet: num
   return bad.filter((n) => !read(n) && !said.some((x) => x.n === n && known.some((a) => known.some((b) => a.n > b.n && Math.abs(a.n - b.n - n) <= 0.15 && same(x.unit, a.unit, b.unit)))));
 }
 
+const inventedIn = (text: string, ctx: SlipContext): number[] => (ctx.sourced ? []
+  : withoutLooked(text, inventedPersonalNumbers(text, [...ctx.sheetNumbers, ...numbersIn(ctx.personText), ...(ctx.convoNumbers ?? []), ...(ctx.acts ?? [])]), ctx.looked?.numbers ?? [], ctx.sheetNumbers));
+/** The answer without the sentences that hold a made-up figure; undefined when nothing much is left of it. */
+function withoutInvented(say: string, ctx: SlipContext): string | undefined {
+  const text = say.split('\n').map((line) => sentencesOf(line).filter((x) => !inventedIn(x, ctx).length).join(' ')).join('\n').replace(/\n{3,}/gu, '\n\n').trim();
+  return text.length >= 12 && !findSlips(text, ctx).some((s) => !SOFT.has(s.id)) ? text : undefined;
+}
+
 export function findSlips(say: string, ctx: SlipContext): Slip[] {
   const text = say.trim();
   const person = ctx.personText.trim();
@@ -177,7 +187,7 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   // 0. a figure FACTS say never to say (the very low food-log average): in a notice too, where the person said nothing
   if (quotesWithheld(text, ctx.withheld ?? [], ctx.looked?.kcal)) slips.push({ id: 'quotes-withheld', reason: 'it says the food-log figure that FACTS say never to quote' });
   // 0b. an invented personal number (lift, weight, logged kcal, session count) that appears in neither FACTS nor the person's own words
-  const invented = ctx.sourced ? [] : withoutLooked(text, inventedPersonalNumbers(text, [...ctx.sheetNumbers, ...numbersIn(person), ...(ctx.convoNumbers ?? [])]), ctx.looked?.numbers ?? [], ctx.sheetNumbers);
+  const invented = inventedIn(text, ctx);
   if (invented.length) {
     slips.push({ id: 'invented-number', reason: `it states personal numbers not in FACTS (${invented.join(', ')})` });
   }
@@ -260,9 +270,15 @@ export async function guard(say: string, ctx: SlipContext, lang: 'en' | 'da', ag
   const first = hard(found);
   const soft = found.filter((s) => SOFT.has(s.id));
   if (!first.length) return { say, slips: [], retried: false, fellBack: false, soft };
+  // a wrong figure beside something it does for them: that sentence goes, and nobody waits for a second answer (24 Dec: 35 s for one set)
+  const only = (slips: Slip[]) => slips.every((s) => s.id === 'invented-number');
+  const rest = ctx.acts?.length && only(first) ? withoutInvented(say, ctx) : undefined;
+  if (rest) return { say: rest, slips: first, retried: false, fellBack: false, soft };
   const second = await again(retryNote(first));
   const left = hard(findSlips(second, ctx));
   if (!left.length) return { say: second, slips: first, retried: true, fellBack: false, soft };
+  const kept = only(left) ? withoutInvented(second, ctx) : undefined;
+  if (kept) return { say: kept, slips: left, retried: true, fellBack: false, soft };
   return { say: fallback(lang), slips: left, retried: true, fellBack: true, soft };
 }
 
