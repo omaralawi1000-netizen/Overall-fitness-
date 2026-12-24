@@ -81,12 +81,14 @@ A goal is a memory card with `goal` (as before, so the Coach reads it). New opti
   sessions over 2 weeks, or just after a break. Done a day after its date is still `reached`, with the day (`reachedOn`).
 - **Weight:** judged by the same function as the Coach (`judgeWeightGoal` in `src/engine/bodyweight.ts`, moved out of
   `src/coach/facts.ts` unchanged), except that the first two weeks say "too early" here.
+- **So many a week:** a week with a break in it only counts when it got there anyway, and this week on a break is no verdict (`paused`), never "behind" (24 Dec).
 - Where it started is saved with the goal. A new number or date keeps the start; something else to measure starts today.
 
 ## The weekly review
 Due from noon on the week's last day and all of the next day. Up to three things for next week, best first: planned sessions
 nothing was logged for, a lift with a goal that isn't getting there or a stuck lift, planned sets left open, protein (only from
-whole days), a muscle that dropped to under half of usual, logging food (only when under 4 days have any). With none of them: keep going. Before a week off
+whole days), a muscle that dropped to under half of usual, logging food (only when under 4 days have any). With none of them: keep going. A stuck lift is only named while it is still one of his: done in the
+last two weeks and not taken out of its routine since (24 Dec: a lift he had swapped out for standing still came back as "beat your best" for eight weeks). Before a week off
 there is nothing to train for, so only food can come up. A light week, a first
 week and the first days back judge no lift, set or muscle.
 

@@ -137,6 +137,7 @@ arm, thigh, neck), `cm` (+ `entered` when typed in inches). All three: `dateOnly
 asleep, only from enough readings; rules in `docs/health.md`).
 **`healthDay`** (`id: health:<day>`): the watch's numbers for a day, every one optional: `steps?`, `activeKcal?`,
 `restHr?`, `hrv?`, `spo2?`, `respRate?`, `vo2max?`, `bodyFat?`, and so on. A missing night or number is simply absent.
+`sleepSaid?: true`: `sleepMin` is what the person wrote down themselves (`logSleep`). The watch sync writes its nights as `sleep` records and never touches these two.
 
 ### The Coach (shapes now, used in the Coach phase)
 **`memory`**: one memory card (COACH.md §1, with the §11 fixes).

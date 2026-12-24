@@ -200,10 +200,12 @@ function dayFromBlocks(day: string, blocks: Block[]): LastNight {
   } };
 }
 
-/** A day old Aven wrote: a total, with the times of its longest sleep. */
+/** A day's total: from old Aven, with the times of its longest sleep, or as somebody wrote it down (`logSleep`). */
 function dayFromTotal(h: HealthDay, c: HealthClock): LastNight | undefined {
   const minutes = h.sleepMin;
   if (minutes === undefined || !(minutes > 0) || minutes > LONGEST_MIN) return undefined;
+  // their word for the night: so long, and nothing about when
+  if (h.sleepSaid) return { state: 'known', night: { day: h.day!, tz: h.tz ?? c.tz, minutes, own: true } };
   const { sleepStart: start, sleepEnd: end } = h;
   const timed = start !== undefined && end !== undefined && end > start && end <= c.now;
   const pieces = timed && minutes > (end - start) / MIN + 1;
@@ -239,6 +241,8 @@ function sleepByDay(records: AnyRecord[], c: HealthClock, from: string, to: stri
   }
   for (const [day, bs] of blocks) {
     const got = dayFromBlocks(day, bs), total = out.get(day);
+    // what somebody wrote down stays, unless the watch says the same night and knows more about it
+    if (total?.state === 'known' && total.night.own && !(got.state === 'known' && (got.night.own || Math.abs(got.night.minutes - total.night.minutes) <= AGREE_WITHIN))) continue;
     // a nap or a piece says less than a total that is already there, also a long nap beside the night the total knows
     const beside = total?.state === 'known' && !bs.some((b) => (total.night.start !== undefined ? b.start < total.night.end! && b.end > total.night.start : inTheNight(b)));
     if (total?.state !== 'known' || !(beside || got.state === 'missing' || got.state === 'partial')) out.set(day, got);

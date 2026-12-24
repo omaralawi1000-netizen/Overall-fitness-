@@ -249,6 +249,8 @@ export interface HealthDay extends Envelope {
   restHr?: number; hrv?: number; spo2?: number; respRate?: number; vo2max?: number;
   weightKg?: number; bodyFat?: number; leanKg?: number; bmr?: number;
   sleepMin?: number; deepMin?: number; remMin?: number; lightMin?: number; awakeMin?: number; sleepStart?: number; sleepEnd?: number;
+  /** `sleepMin` is the person's own word for that night (`logSleep`), not a watch's */
+  sleepSaid?: true;
 }
 
 // ── The Coach ─────────────────────────────────────────────

@@ -39,6 +39,7 @@ if (r.ok) engine.run(r.action); else show(r.why); // r.field says which box
 | weight | `logWeight` | `fixWeight` | `removeEntry` |
 | water | `logWater` | `fixWater` | `removeEntry` |
 | measurements, several at once | `logMeasurements` | `fixMeasurement` | `removeEntry` |
+| a night, in hours | `logSleep` | `logSleep` again | `logSleep` with `null` |
 | wrestling, run, any sport | `logActivity`, `logPractice` | `fixActivity` | `removeEntry` |
 | a workout | `logWorkout` | `fixWorkout` | `deleteWorkout` |
 | its exercises | `addExerciseTo` | `correctExercise` | `removeExerciseFrom` |

@@ -168,6 +168,7 @@ export function checkRecord(r: unknown): string | null {
     case 'healthDay':
       for (const k of ['steps', 'activeKcal', 'totalKcal', 'distanceM', 'floors', 'restHr', 'hrv', 'spo2', 'respRate', 'vo2max', 'weightKg', 'bodyFat', 'leanKg', 'bmr', 'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'sleepStart', 'sleepEnd'])
         if (o[k] !== undefined && !number(o[k])) return 'bad health reading';
+      if (o.sleepSaid !== undefined && o.sleepSaid !== true) return 'bad health reading';
       break;
     case 'activity': if (!optional(o, ['durationSec'], number) || !string(o.type)) return 'bad activity'; break;
   }

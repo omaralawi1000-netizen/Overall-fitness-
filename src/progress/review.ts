@@ -3,7 +3,7 @@
  * here (words.ts) and no look: a screen or the Coach calls `review`. Rules in plain words: docs/progress-numbers.md.
  */
 import type { ActionInput } from '../engine/engine';
-import type { MemoryCard, WeekFocus } from '../engine/model';
+import type { MemoryCard, Routine, WeekFocus } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { weightTrend, type WeightTrend } from '../engine/bodyweight';
 import { targetsOn } from '../engine/target-days';
@@ -64,6 +64,14 @@ export interface Priority {
 }
 const FOOD_DAYS = 4;
 
+/** Still one of their lifts: done in the last two weeks, and not taken out of the routine it was done in. */
+function stillDone(t: Training, exerciseId: string, asOf: string): boolean {
+  const last = t.byLift.get(exerciseId)?.filter((e) => e.workout.day <= asOf).at(-1)?.workout;
+  if (!last || diffDays(asOf, last.day) >= 14) return false;
+  const routines = t.records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted);
+  return !routines.some((r) => r.id === last.routineId) || routines.some((r) => r.items.some((i) => i.exerciseId === exerciseId));
+}
+
 /**
  * What matters most for the week after this one, best first, three at most. Each comes from something in the week that is
  * known. A light week, a first week and the first days back say nothing about progress, so then only planning and food
@@ -86,7 +94,7 @@ export function priorities(t: Training, from: string): Priority[] {
   if (judged && !resting) {
     // a lift with a goal that isn't getting there comes before one that is only stuck
     const lagging = goals(t, asOf).find((g) => g.kind === 'lift' && ['behind', 'stuck', 'down'].includes(g.pace));
-    const stuck = strength(t, asOf).lifts.find((l) => l.status.trend === 'stuck');
+    const stuck = strength(t, asOf).lifts.find((l) => l.status.trend === 'stuck' && stillDone(t, l.exerciseId, asOf));
     const beat = lagging?.exerciseId ?? stuck?.exerciseId;
     if (beat) add({ kind: 'beat', exerciseId: beat, target: 1, ...(lagging ? { goalId: lagging.id } : {}) });
     const finished = (w.setsPlannedDone / (w.setsPlannedDone + w.setsLeft)) * 100;

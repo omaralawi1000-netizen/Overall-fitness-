@@ -249,6 +249,15 @@ describe('training facts', () => {
     expect(sparse.training.sleepComparison).toBeUndefined();
   });
 
+  it('sleep: what they wrote down is the night, unless the watch says the same and knows more', () => {
+    const watch = (hours: number) => env('sleep', '2026-11-03', { start: at('2026-11-03', '07') - hours * 36e5, end: at('2026-11-03', '07') });
+    const said = env('healthDay', '2026-11-03', { sleepMin: 300, sleepSaid: true });
+    const facts = (...rs: AnyRecord[]) => buildFacts(rs, { now: NOW, tz: TZ }).training;
+    expect(facts(said, watch(7))).toMatchObject({ latestSleep: { day: '2026-11-03', hours: 5, source: 'their own words' }, conflictingSleepDays: [] });
+    expect(facts(said, watch(7)).sleepDiscrepancies).toBeUndefined();
+    expect(facts(said, watch(5.25)).latestSleep).toMatchObject({ hours: 5.3, episodes: [{ time: '01:45–07:00' }] });
+  });
+
   it('sleep: a nap adds to that day, never counts as another short night (Codex, PR #81)', () => {
     const rec = (endDay: string, endHour: string, hours: number) => env('sleep', endDay, { start: at(endDay, endHour) - hours * 36e5, end: at(endDay, endHour) });
     const rs = ['2026-10-31', '2026-11-01', '2026-11-02'].flatMap((d) => [rec(d, '07', 8), rec(d, '15', 1)]);

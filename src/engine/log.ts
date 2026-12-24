@@ -7,7 +7,7 @@
  * into a sentence, and nothing is written. What the person didn't say stays out of the record: unknown, never zero.
  */
 import type { ActionInput } from './engine';
-import type { Activity, AnyRecord, Bodyweight, Measurement, Session, Settings, Water } from './model';
+import type { Activity, AnyRecord, Bodyweight, HealthDay, Measurement, Session, Settings, Water } from './model';
 import { readSport } from './parse/sport';
 import type { NewRecord, Op } from './plan';
 import { dayKeyAt, wallClock } from './time';
@@ -199,6 +199,33 @@ export function fixMeasurement(c: LogCtx, id: string, o: { value?: number; unit?
   return change(id, 'measurement.fix', label, Object.keys(set).length ? [{ op: 'update', id, set, ifRev: rec.rev }] : []);
 }
 
+// ── a night ──────────────────────────────────────────────
+
+const goodNight = (min: number) => within(min, 10, 18 * 60);
+/** "7 h 30 min" */
+export const sleepWords = (c: LogCtx, min: number) => `${Math.floor(min / 60)} ${words(c)('h', 't')}${min % 60 ? ` ${min % 60} min` : ''}`;
+/**
+ * How long somebody slept, in their own words, on the day they got up: one number a day, beside what the watch has. It
+ * wins over the watch unless they agree (src/health/sleep.ts). `null` takes it away again. `nap`: only a nap, no night.
+ */
+export function logSleep(c: LogCtx, o: { minutes: number | null; day?: string; nap?: boolean }): Logged {
+  if (o.minutes !== null && !goodNight(o.minutes)) return no('badNumber', 'minutes');
+  const m = whenIn(c, o.day === undefined ? {} : { day: o.day });
+  if ('why' in m) return no(m.why);
+  const rec = c.records.filter((r): r is HealthDay => r.kind === 'healthDay' && !r.deleted && r.day === m.day).sort((a, b) => a.updatedAt - b.updatedAt).at(-1), t = words(c);
+  if (o.minutes === null) {
+    return rec?.sleepSaid ? change(rec.id, 'sleep.delete', t('Deleted the sleep', 'Slettede søvnen'), [{ op: 'update', id: rec.id, ifRev: rec.rev, set: { sleepMin: null, sleepSaid: null } }]) : no('missing');
+  }
+  const minutes = Math.round(o.minutes), label = `${t('Slept', 'Sov')} ${sleepWords(c, minutes)}`, said = o.nap ? {} : { sleepSaid: true as const };
+  if (!rec) {
+    const id = `health:${m.day}`; // the day's own record, the watch's numbers go in it too
+    return { ok: true, id, action: { type: 'sleep.log', label, ops: [{ op: 'create', record: { id, kind: 'healthDay', sleepMin: minutes, ...said, ...place(c, m) } as NewRecord }] } };
+  }
+  // the times and stages beside a total belong to the night a watch saw
+  const set = changed(rec, { sleepMin: minutes, ...said, ...(o.nap ? {} : { sleepStart: null, sleepEnd: null, deepMin: null, remMin: null, lightMin: null, awakeMin: null }) });
+  return change(rec.id, 'sleep.log', label, Object.keys(set).length ? [{ op: 'update', id: rec.id, set, ifRev: rec.rev }] : []);
+}
+
 // ── taking one away ──────────────────────────────────────
 
 /** Delete a weigh-in, a glass of water, a measurement or a practice. Undo brings it back as it was. */
@@ -238,7 +265,7 @@ export function dayBegan(c: LogCtx, rec: AnyRecord & { durationSec?: number }, w
 
 // ── what is on a day ─────────────────────────────────────
 
-export interface DayLog { workouts: Session[]; activities: Activity[]; weighIns: Bodyweight[]; water: Water[]; measurements: Measurement[] }
+export interface DayLog { workouts: Session[]; activities: Activity[]; weighIns: Bodyweight[]; water: Water[]; measurements: Measurement[]; /** the night they wrote down */ slept?: HealthDay }
 const began = (r: AnyRecord) => (r.kind === 'session' ? r.startedAt : r.kind === 'activity' ? r.startAt : undefined) ?? r.at;
 /** Everything of these logged on a day, in the order it happened: what a day's page lists and offers to fix. An empty
  *  list means nothing was logged, never that nothing was done. */
@@ -247,7 +274,8 @@ export function dayLog(records: AnyRecord[], day: string): DayLog {
   const on = <K extends AnyRecord['kind']>(kind: K) => records.filter((r): r is Extract<AnyRecord, { kind: K }> => r.kind === kind && !r.deleted
     && (r.kind === 'session' ? r.state !== 'planned' && r.state !== 'discarded' && sessionDay(r, dayStart) === day : dayOfRecord(r, dayStart) === day))
     .sort((a, b) => began(a) - began(b) || a.createdAt - b.createdAt);
-  return { workouts: on('session'), activities: on('activity'), weighIns: on('bodyweight'), water: on('water'), measurements: on('measurement') };
+  const slept = on('healthDay').filter((h) => h.sleepSaid).at(-1);
+  return { workouts: on('session'), activities: on('activity'), weighIns: on('bodyweight'), water: on('water'), measurements: on('measurement'), ...(slept ? { slept } : {}) };
 }
 
 // ── the watch and the person logging the same practice ───

@@ -66,6 +66,7 @@ has passed its whole test yet; 2 and 10 are the closest.
    | One glass of water | Food, and Home if it has room; two more sizes behind a long press | `glasses`, `logWater` |
    | Copy the whole day to another day | Food, the day's own menu | `copyDay` |
    | All workouts, with search | Train, under the last few | `workoutMonths`; plain page there already |
+   | Write down a night, in hours | Health, on the sleep page, and where last night is "not measured" | `logSleep`; plain button there already |
 
 5. **His hands, once each:** the gym session (2), the final key (3), three Google clicks (6), Android's health question (8).
 6. **Moving day (3), then seven days with only Aven 2 (10).**
@@ -245,6 +246,9 @@ has passed its whole test yet; 2 and 10 are the closest.
 - **In the test app**, under Health → Sleep and recovery (#195, `docs/health.md`): last night, his normal, heart rate asleep, steps, what stands out, rest per
   muscle, sleep against lifts. Tried twice on 22 December on his real history: four answers were wrong the first time (full
   nights called short, for one), the fixes held the second time, and one more (a long nap taken for the night) is fixed too.
+- *24 Dec:* **a night can be written down by hand now** (branch `claude/project-thread-gwdq5b`): his watch has no night on more than half the days, and until now only the Coach
+  could write one, which the watch then replaced without a word, also with a night it had stopped measuring. For the reader: old Aven's list of watch workouts he deleted (`hcGone`) isn't
+  brought over yet, the reader needs a place for it or they come back; and a night's heart readings go in one short list, because all of it is in every daily copy.
 - **Missing.** The reader itself: records kept by their own ids, late, changed and deleted ones, the practice the watch
   recorded matched to the one he typed (and split again when that was wrong), and nothing that old Aven wrote there itself,
   or his weigh-ins come in twice. A watch workout he deleted in old Aven stays deleted. Then his yes to Android's question.
@@ -284,6 +288,8 @@ has passed its whole test yet; 2 and 10 are the closest.
   - What the Coach costs this month, with a limit. It counts today, but nothing stops it.
 - *24 Dec:* **every page but Home and Food stayed on yesterday** when the app was left open over night: Train offered yesterday's
   workout, and "last night" was the night before, until something was saved. Fixed for all of them in one place (branch `claude/project-thread-gwdq5b`).
+- *24 Dec, read line by line:* the numbers behind goals, the weekly review and Health hold up. Two faults, both fixed: a holiday counted as a failed week for "three times a week", and a
+  lift he had swapped out because it stood still came back as next week's "beat your best".
 - **Better this time.** The weekly review only draws conclusions from days with enough logged, and picks at most three things
   for next week. After a week with too little logged it says so and picks none.
 - **Done when** every setting can be changed and undone, a new calorie goal leaves last week as it looked, and the Sunday
@@ -637,7 +643,8 @@ proposal; this list is the order until he says otherwise. **Not added:** safety 
 - On 24 December he said it plainly: "You don't take a look at the code, see what's already implemented". So the code itself was read, not the plans: the engine,
   the week, workouts, food, home, strength and all the plain pages of the test app, and old Aven's data, workout, settings and every text on its screens. Looked for: what old Aven had and
   this one lost, what is written but no button reaches, and what goes wrong on an ordinary day. The list held up; about ten things were wrong or
-  missing. Not read line by line: the Coach (its own thread), the lock-screen core, the import, backups, goals and the weekly review, the Health maths. Nothing was run on a phone.
+  missing. The import, backups, goals, the weekly review and the Health maths were read line by line
+  after that, the same night. Not read here: the Coach (its own thread) and the lock-screen core. Nothing was run on a phone.
 - GPT (`gpt-6.2-astra`, high) first wrote its own list of 56 situations without seeing ours. Most were handled. It added:
   undoing an old mistake, targets by date, the odd weeks, no first day, big text and a screen reader.
 - Then it lived 21 days with this list once and tried to break it three times. **All three times it gave 6 of 10, with new

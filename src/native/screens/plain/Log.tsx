@@ -2,10 +2,10 @@
 // fix or take away, and a button for each thing that can be logged by hand, today or on a day before
 // (docs/engine/LOGGING.md).
 import { useState } from 'react';
-import { dayLog, BODY_PARTS, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logWater, logWeight, removeEntry, settingsIn, type BodyPart } from '../../../engine/log';
+import { dayLog, BODY_PARTS, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logSleep, logWater, logWeight, removeEntry, settingsIn, type BodyPart } from '../../../engine/log';
 import { ACTIVITY_NAMES, fixActivity, logActivity, logPractice, plannedPractices, type ActivityDetails } from '../../../engine/logActivity';
 import { draftWorkout, logWorkout } from '../../../engine/logWorkout';
-import type { Activity, ActivityType, Bodyweight, Measurement, Routine, Water } from '../../../engine/model';
+import type { Activity, ActivityType, Bodyweight, HealthDay, Measurement, Routine, Water } from '../../../engine/model';
 import { addDays, wallClock } from '../../../engine/time';
 import { routineList, tally } from '../../../engine/training';
 import { cmToDisplay, fmtNum, kgToDisplay, parseNum } from '../../../engine/units';
@@ -61,6 +61,18 @@ async function openWater(day: string, today: string, had?: Water) {
     title: L('Water', 'Vand'), fields: [{ key: 'v', label: 'ml', kind: 'number', value: String(usual) }, dayField(day, today)],
     save: (v) => save((c) => (had ? fixWater(c, had.id, { ...(v.v !== String(had.ml) ? { ml: num(v.v) ?? NaN } : {}), ...(v.day !== had.day ? { when: { day: v.day } } : {}) }) : logWater(c, { ml: num(v.v) ?? NaN, when: whenOf(v, c) }))),
     more: had ? [remove(had.id)] : undefined,
+  });
+}
+/** A night in hours and minutes, on the day they got up: from a day, or from Sleep and recovery. */
+export function openSleep(day: string, today: string, had?: HealthDay) {
+  const was = had?.sleepMin;
+  openForm({
+    title: L('Sleep', 'Søvn'), note: L('How long you slept, on the day you got up.', 'Hvor længe du sov, på den dag du stod op.'),
+    fields: [{ key: 'h', label: L('Hours', 'Timer'), kind: 'number', value: was === undefined ? '' : String(Math.floor(was / 60)) }, { key: 'm', label: L('Minutes', 'Minutter'), kind: 'number', value: was === undefined ? '' : String(was % 60) },
+      // a night is one number on its day: another day is another night
+      ...(had ? [] : [dayField(day, today)])],
+    save: (v) => save((c) => logSleep(c, { minutes: (num(v.h) ?? 0) * 60 + (num(v.m) ?? 0), day: had?.day ?? v.day })),
+    more: had ? [{ label: L('Remove', 'Fjern'), danger: true, onPress: () => save((c) => logSleep(c, { minutes: null, day: had.day })) }] : undefined,
   });
 }
 const PARTS = Object.keys(BODY_PARTS) as BodyPart[];
@@ -181,7 +193,7 @@ export function DayPage({ first }: { first?: string }) {
   const log = dayLog(d.records, day), units = settingsIn(d.records)?.units;
   const open = plannedPractices(d.records, day).filter((p) => !p.loggedId);
   const water = log.water.reduce((s, w) => s + w.ml, 0);
-  const anything = log.workouts.length + log.activities.length + log.weighIns.length + log.water.length + log.measurements.length;
+  const anything = log.workouts.length + log.activities.length + log.weighIns.length + log.water.length + log.measurements.length + (log.slept ? 1 : 0);
   return (
     <Screen title={L('Your log', 'Din log')} back>
       <Stepper text={dayText(day, d.today)} onBack={() => setDay(addDays(day, -1))} onNext={day < d.today ? () => setDay(addDays(day, 1)) : undefined} />
@@ -189,6 +201,7 @@ export function DayPage({ first }: { first?: string }) {
         { label: L('Weight', 'Vægt'), stays: true, onPress: () => void openWeight(day) },
         { label: L('Water', 'Vand'), stays: true, onPress: () => openWater(day, d.today) },
         { label: L('Sport', 'Sport'), stays: true, onPress: () => void openSport(day) },
+        { label: L('Sleep', 'Søvn'), stays: true, onPress: () => openSleep(day, d.today, log.slept) },
         { label: L('A workout you did', 'En træning, du har lavet'), stays: true, onPress: () => void openPastWorkout(day) },
         { label: L('Body measurements', 'Kropsmål'), stays: true, onPress: () => void openMeasure(day, d.today) },
       ] })} />}
@@ -213,11 +226,12 @@ export function DayPage({ first }: { first?: string }) {
             onPress: () => void openSport(day, a) }))} />
         </Section>
       )}
-      {log.weighIns.length + log.water.length + log.measurements.length > 0 && (
+      {(log.slept || log.weighIns.length + log.water.length + log.measurements.length > 0) && (
         <Section title={L('Body', 'Krop')}>
           <Rows items={[
             ...log.weighIns.map((w) => ({ key: w.id, label: L('Weight', 'Vægt'), value: `${fmtNum(kgToDisplay(w.kg, d.unit), lang)} ${d.unit}`, onPress: () => void openWeight(day, w) })),
             ...log.water.map((w) => ({ key: w.id, label: L('Water', 'Vand'), value: `${fmtNum(w.ml, lang)} ml`, onPress: () => openWater(day, d.today, w) })),
+            ...(log.slept ? [{ key: 'slept', label: L('Sleep', 'Søvn'), value: lengthText(log.slept.sleepMin!), onPress: () => openSleep(day, d.today, log.slept) }] : []),
             ...log.measurements.map((m) => ({ key: m.id, label: cap(BODY_PARTS[m.part][lang]), value: `${fmtNum(cmToDisplay(m.cm, units?.length ?? 'cm'), lang)} ${units?.length ?? 'cm'}`, onPress: () => void openMeasure(day, d.today, m) })),
           ]} />
           {log.water.length > 1 && <Note>{L(`${fmtNum(water, lang)} ml of water logged`, `${fmtNum(water, lang)} ml vand logget`)}</Note>}
