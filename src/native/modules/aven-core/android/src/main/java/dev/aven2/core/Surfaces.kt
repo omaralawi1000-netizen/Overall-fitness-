@@ -89,9 +89,10 @@ object Surfaces {
   /** A OnePlus's live bar has rules of its own (seen 23 Dec): closed it shows the title and no clock, opened it leaves the text out. */
   internal var onePlus: () -> Boolean = { Build.MANUFACTURER.equals("OnePlus", ignoreCase = true) }
 
-  /** The time left, for a live bar that draws no clock itself: the end of the rest, or null when there is nothing to say (WorkoutService). */
+  /** The time left, for a live bar that draws no clock itself: the end of the rest, or null when there is nothing to say (WorkoutService).
+   *  Locked, the card has a clock of its own (`build`). */
   fun countsLeft(context: Context, state: JSONObject): Long? =
-    state.optJSONObject("rest")?.takeIf { it.getString("phase") == "running" && state.opt("paused") != true && onePlus() && live(context) }
+    state.optJSONObject("rest")?.takeIf { it.getString("phase") == "running" && state.opt("paused") != true && onePlus() && live(context) && Ring.unlocked(context) }
       ?.let { Rules.num(it.get("endsAtMono"))!!.toLong() }
 
   /** The few letters beside the sign in a closed live bar. Other phones draw the running clock there themselves. */
@@ -147,7 +148,12 @@ object Surfaces {
     .setVisibility(Notification.VISIBILITY_PUBLIC)
     .setContentIntent(openApp(context))
 
-  /** The open workout: the next set, the rest counting down (drawn by Android itself from the end time), and the buttons. */
+  /**
+   * The open workout: the next set, the rest counting down (drawn by Android itself from the end time), and the buttons. While he is
+   * on the phone it may be in the live bar, which takes Android's plain style only. Folded on a locked phone that style shows no Done,
+   * and whether a OnePlus really draws its live bar no app can know. So locked it is always our own layout, with Done in sight
+   * (Omar, 24 Dec: "put the done button just without being expanded"); WorkoutService draws it again when he locks or unlocks.
+   */
   fun build(context: Context, state: JSONObject): Notification {
     channels(context)
     val lang = Words.lang(state)
@@ -164,18 +170,28 @@ object Surfaces {
     if (behind && !(live(context) && Ring.seen)) return b.setContentTitle(state.getString("title")).setContentText(Words.progress(state)).build()
     if (next == null) b.setContentTitle(Words.of(lang, "allDone")).setContentText(state.getString("title"))
     else b.setContentTitle(next.getString("exercise")).setContentText(Words.set(state, next))
-    if (state.opt("paused") == true) {
-      b.setSubText(Words.of(lang, "paused")).addAction(button(context, state, "resume", Words.of(lang, "resume")))
-    } else {
-      val resting = rest?.getString("phase") == "running"
-      // one line for both on a OnePlus, whose opened live bar has no other place for the set
-      val small = { word: String -> Words.of(lang, word) + if (next != null && onePlus() && live(context)) " · ${Words.set(state, next)}" else "" }
-      if (resting) b.setSubText(small("rest")).setWhen(Rules.num(rest!!.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still).setChronometerCountDown(!still)
-      else if (rest != null) over(b.setSubText(small("restOver")), rest)
-      if (next != null) b.addAction(done(context, state, next))
-      if (resting) b.addAction(button(context, state, "add30", "+30")).addAction(button(context, state, "skip", Words.of(lang, "skip")))
-      else late(context, state, Core.nudged(context, state)).forEach { b.addAction(it) }
+    val paused = state.opt("paused") == true
+    val resting = !paused && rest?.getString("phase") == "running"
+    val step = Core.nudged(context, state)
+    val buttons = if (paused) listOf(button(context, state, "resume", Words.of(lang, "resume")))
+      else listOfNotNull(next?.let { done(context, state, it) }) + if (resting) listOf(button(context, state, "add30", "+30"), button(context, state, "skip", Words.of(lang, "skip"))) else late(context, state, step)
+    buttons.forEach { b.addAction(it) }
+    if (next != null && !Ring.unlocked(context)) {
+      val name = next.getString("exercise")
+      val title = when {
+        paused -> "${Words.of(lang, "paused")} · $name"
+        resting -> "${Words.of(lang, "rest")} %s · ${name.replace("%", "%%")}"
+        rest != null || step != Nudge.OVER -> "${Words.of(lang, missed(step))} · $name"
+        else -> name
+      }
+      return inSight(context, ownMoment(b), title, Words.set(state, next), buttons.first(), rest.takeIf { !paused })
     }
+    // one line for both on a OnePlus, whose opened live bar has no other place for the set
+    val small = { word: String -> Words.of(lang, word) + if (next != null && onePlus() && live(context)) " · ${Words.set(state, next)}" else "" }
+    if (paused) b.setSubText(Words.of(lang, "paused"))
+    else if (resting) b.setSubText(small("rest")).setWhen(Rules.num(rest!!.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still).setChronometerCountDown(!still)
+    // counting up how long it is over
+    else if (rest != null) b.setSubText(small("restOver")).setWhen(Rules.num(rest.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still)
     // written as Android 16's own call for it writes it
     if (live(context)) short(context, state, next)?.let { b.addExtras(Bundle().apply { putString("android.shortCriticalText", it) }) }
     return promoted(context, b)
@@ -187,22 +203,26 @@ object Surfaces {
     if (step == Nudge.ASK) button(context, state, "finish", Words.of(Words.lang(state), "finish")) else null,
   )
 
-  /** Counting up how long the rest is over. */
-  private fun over(b: Notification.Builder, rest: JSONObject) = b.setWhen(Rules.num(rest.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still)
-
   /** Two lines in our own layout, with a button beside them or without (where Android draws the notification's buttons itself),
-   *  and then how long the rest is over, since that moment on the phone's own clock. */
-  private fun lines(context: Context, title: String, text: String, button: Notification.Action?, since: Long? = null) = RemoteViews(context.packageName, R.layout.aven_next).apply {
-    if (since != null) { setViewVisibility(R.id.aven_next_over, View.VISIBLE); setChronometer(R.id.aven_next_over, since, null, !still) }
-    setTextViewText(R.id.aven_next_title, title)
+   *  and then how long the rest is over. */
+  private fun lines(context: Context, title: String, text: String, button: Notification.Action?, rest: JSONObject?) = RemoteViews(context.packageName, R.layout.aven_next).apply {
+    val end = rest?.let { Rules.num(it.get("endsAtMono"))!!.toLong() }
+    if (end != null && rest.getString("phase") == "running") {
+      setViewVisibility(R.id.aven_next_title, View.GONE); setViewVisibility(R.id.aven_next_left, View.VISIBLE)
+      setString(R.id.aven_next_left, "setFormat", title) // before the time, or a clock that stands still shows the time alone
+      setChronometerCountDown(R.id.aven_next_left, true); setChronometer(R.id.aven_next_left, end, title, !still)
+    } else {
+      setTextViewText(R.id.aven_next_title, title)
+      if (end != null && button == null) { setViewVisibility(R.id.aven_next_over, View.VISIBLE); setChronometer(R.id.aven_next_over, end, null, !still) }
+    }
     setTextViewText(R.id.aven_next_text, text)
     if (button == null) setViewVisibility(R.id.aven_next_done, View.GONE)
     else { setTextViewText(R.id.aven_next_done, button.title); setOnClickPendingIntent(R.id.aven_next_done, button.actionIntent) }
   }
 
   /** The one loud card: the rest is over, the same once more, "Still training?" (Nudge). It stays until he does something or the next one
-   *  takes its place, and goes with the workout itself once that is forgotten. `quiet`: put back without a sound (Ring.screen). */
-  fun alert(context: Context, state: JSONObject, step: Int, quiet: Boolean = false): Notification {
+   *  takes its place, and goes with the workout itself once that is forgotten. */
+  fun alert(context: Context, state: JSONObject, step: Int): Notification {
     channels(context)
     val lang = Words.lang(state)
     val next = Rules.nextSet(Rules.setsOf(state))
@@ -214,25 +234,30 @@ object Surfaces {
       .setDeleteIntent(PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(CoreReceiver.ALERT_GONE)
         .setData(Uri.parse("aven-core://alert/" + Uri.encode(key))).putExtra("key", key), PendingIntent.FLAG_IMMUTABLE))
       .setTimeoutAfter(Core.untilForgotten(context).coerceAtLeast(1))
-    // A card with the end of the rest as its time and Android's own running clock sank under an older card within half a minute,
-    // the reminders first and then Rest over (OnePlus, 24 Dec; which of the two does it isn't known). So it carries its own moment
-    // and draws the clock itself. A second back: Android takes a time equal to the notification's making for none, and keeps the last card's.
-    b.setWhen(Core.wall() - 1_000).setShowWhen(false)
-    val since = rest?.let { Rules.num(it.get("endsAtMono"))!!.toLong() }
-    // Android's own way to post without sound, buzz or pop-up and keep the kind, whose importance decides its place
-    if (quiet) b.setGroup("aven.quiet").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+    ownMoment(b)
     // what happened first, then what is next: the same words on a watch, in the pop-up and folded
-    val said = Words.of(lang, when { next == null -> "allDone"; step == Nudge.OVER -> "restOver"; step == Nudge.AGAIN -> "again"; else -> "still" })
+    val said = Words.of(lang, if (next == null) "allDone" else missed(step))
     b.setContentTitle(said).setContentText(if (next == null) Words.of(lang, "finishIt") else Words.next(state))
     val buttons = listOfNotNull(next?.let { done(context, state, it) }) + late(context, state, step)
     buttons.forEach { b.addAction(it) }
-    // folded, as a locked phone shows it, Android hides the buttons and its own small label: the first button stands beside the
-    // words there, one press and no unfolding (OnePlus, 23 Dec). When the first line is too long the exercise is cut, never the numbers.
     val (title, text) = if (next == null) said to Words.of(lang, "finishIt") else "$said · ${next.getString("exercise")}" to Words.set(state, next)
-    val plain = { lines(context, title, text, null, since) }
-    return b.setStyle(Notification.DecoratedCustomViewStyle())
-      .setCustomContentView(lines(context, title, text, buttons.firstOrNull())).setCustomBigContentView(plain()).setCustomHeadsUpContentView(plain()).build()
+    return inSight(context, b, title, text, buttons.firstOrNull(), rest)
   }
+
+  private fun missed(step: Int) = when (step) { Nudge.OVER -> "restOver"; Nudge.AGAIN -> "again"; else -> "still" }
+
+  /** Folded, as a locked phone shows it, Android hides the buttons and its own small label: the first button stands beside the
+   *  words there, one press and no unfolding (OnePlus, 23 Dec). When the first line is too long the exercise is cut, never the numbers.
+   *  `rest`: over, how long is shown once unfolded; running, the time left is where the title says %s. */
+  private fun inSight(context: Context, b: Notification.Builder, title: String, text: String, button: Notification.Action?, rest: JSONObject?): Notification {
+    val plain = { lines(context, title, text, null, rest) }
+    return b.setStyle(Notification.DecoratedCustomViewStyle())
+      .setCustomContentView(lines(context, title, text, button, rest)).setCustomBigContentView(plain()).setCustomHeadsUpContentView(plain()).build()
+  }
+
+  /** Android orders a locked phone's cards by the time they carry, so ours carry their own moment and draw their clock themselves.
+   *  A second back: Android takes a time equal to the notification's making for none, and keeps the last card's. */
+  private fun ownMoment(b: Notification.Builder) = b.setWhen(Core.wall() - 1_000).setShowWhen(false)
 
   /** Finished from the lock screen: gone by itself after a minute; a tap opens Aven, where Undo is. */
   fun saved(context: Context, state: JSONObject): Notification {

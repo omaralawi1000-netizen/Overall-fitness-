@@ -117,9 +117,13 @@ taking the last one's; then quiet. `Nudge.kt` has the times, `Core.remind` says 
   off in the middle of a set he did on time. A timed or a long set next (a 20 min run) gets its own time on top.
 - **Anything he does starts over:** Done, +30, Skip, a change in Aven. **+2 min** (the machine is taken) is a new rest. Swiping a
   card away is not an answer: the next one still comes.
-- **Locked: always one card with Done in sight.** The reminder is it, live bar or not. Once he unlocks, the workout's own card takes over with the same buttons.
-  When he locks the phone again with the rest still over, the reminder's card comes back as a new one, without sound or buzz (24 Dec): the workout's own shows no Done
-  when folded and lies under older cards, and a card he has already seen is left off a lock screen (OnePlus, 23 and 24 Dec). While a rest runs, and after Skip, the workout's own card is there.
+- **Locked: always one card, always with Done in sight, never a need to unfold** (Omar, 24 Dec: "put the done button just without being expanded"). Not only when
+  the rest is over: before the first set ("Back Squat", "Warm-up · 40 kg × 8"), in a rest ("Rest 1:45 · Back Squat", counting down), after Skip, paused (Resume stands there), and
+  unlocked and locked again. Unfolded it has the other buttons.
+  - *Why it is one rule:* Android's plain card, the only kind the live bar takes, hides Done until it is unfolded. And no app can tell whether a OnePlus really draws its live bar.
+    So nothing is guessed: **locked it is our own card, unlocked it is Android's plain one**, in the live bar where there is one. It changes over when he locks or unlocks (`Surfaces.build`, `WorkoutService.look`).
+  - *What it costs:* no live bar while the phone is locked; there the card says the same and has Done.
+  - At 0, 2 and 5 minutes the reminder is the one card. Once he has unlocked, the workout's own takes over with the same words and buttons (a phone leaves a card he has already seen off the lock screen).
 - **Skip, then talking:** only the question, five minutes after the Skip. Before the first set of the day nothing, he may be warming up.
   **Every set done, never finished:** one question after ten minutes, with Finish. **Paused:** nothing.
 - **Finish** there ends the workout at the last set, not now, so the talking isn't training, and says "Workout saved · 5 of 9 sets"

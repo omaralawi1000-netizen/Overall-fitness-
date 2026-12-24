@@ -175,7 +175,15 @@ function s1a() {
   const s = state();
   check('S1a', 'set 1 saved by the core, one revision on', s.sets[0].done && s.rev === r + 1, { rev: s.rev, done: s.sets[0].done });
   const after = notification();
-  check('S1a', 'the notification shows the next set and its rest counting down, on the lock screen', after && after.text?.startsWith('Set 2') && after.chronometer && after.countdown && after.actions.includes('+30') && after.actions.includes('Skip') && after.lockScreen && (after.promoted || !hasLiveUpdates()), after);
+  // folded, as a locked phone shows it: the time left and Done beside it, in our own layout, which can't be in Android's live bar
+  sh('input keyevent KEYCODE_SLEEP');
+  sleep(1000);
+  sh('input keyevent KEYCODE_WAKEUP');
+  sleep(1500);
+  const sight = screen(), left = sight.find((x) => /^Rest \d+:\d\d · /.test(x.text)), beside = left && sight.find((x) => /^done$/i.test(x.text) && Math.abs(x.y - left.y) < 120);
+  writeFileSync(join(OUT, 'core-proof-locked-rest.png'), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
+  check('S1a', 'in a rest the locked phone shows the time left and Done beside it, nothing unfolded', isLocked() && !!beside, { left, beside, ...(beside ? {} : { words: sight.map((x) => x.text).filter(Boolean) }) });
+  check('S1a', 'the notification shows the next set, on the lock screen', after && after.text?.startsWith('Set 2') && !after.promoted && after.actions.includes('+30') && after.actions.includes('Skip') && after.lockScreen, after);
   check('S1a', 'still no JavaScript: the tap ran in the core alone', !procs().app, procs());
   // the first Done tapped again (a double tap, a stale shade): the same request id, so the first answer, nothing moves
   const old = door('tapDrawn', `${r}/done`);
@@ -273,10 +281,11 @@ function stillTalking() {
   check('S1a', 'still talking: unlocked, the reminder gives way to the workout\'s own card with the same buttons', !notification(2) && own?.lockScreen && own.channel === 'aven.workout.2' && own.actions.join() === 'Done,+2 min,Finish', own);
   sh('input keyevent KEYCODE_SLEEP');
   sleep(1500);
-  const back = notification(2), behind = notification();
-  check('S1a', 'still talking: locked again, the card with Done in sight is back, and it is the only one', back?.title === 'Still training?' && back.actions.join() === 'Done,+2 min,Finish' && back.channel === 'aven.rest-missed.alarm' && !behind?.lockScreen, { back, behind });
+  const back = notification();
   sh('input keyevent KEYCODE_WAKEUP');
   sleep(1500);
+  const there = screen(), says = there.find((x) => /^Still training\? · /.test(x.text)), press = says && there.find((x) => /^done$/i.test(x.text) && Math.abs(x.y - says.y) < 120);
+  check('S1a', 'still talking: locked again, still that one card, now with Done in sight', !notification(2) && back?.lockScreen && back.channel === 'aven.workout.2' && !back.promoted && back.actions.join() === 'Done,+2 min,Finish' && !!press, { back, says, press });
   writeFileSync(join(OUT, 'core-proof-locked-again.png'), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
   const tapped = /isKeyguardShowing=true/.test(sh('dumpsys window')) && tapOnLockScreen('Finish');
   sleep(1500);

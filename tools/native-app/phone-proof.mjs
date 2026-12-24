@@ -266,6 +266,8 @@ function p1() {
   const w = startWorkout('p1', [90, 90, 90], 0);
   send(w, 'set.done', { setId: 's1' }, door('state').rev);
   sleep(1500);
+  const used = notification(); // while the phone is in use; locked, the card is our own layout, which Android never puts in its live bar
+  if (!phone().keyguard) check('P1: with the phone in use Android promotes it (a Live Update), counting down', used?.promoted && used?.countdown, used);
   sh('input keyevent KEYCODE_SLEEP');
   sleep(2500);
   sh('input keyevent KEYCODE_WAKEUP');
@@ -273,8 +275,7 @@ function p1() {
   const ph = phone();
   check('P1: the phone is locked (lock screen showing)', ph.keyguard, ph);
   const nf = notification();
-  check('P1: Android holds the workout notification, public on the lock screen, counting down', nf?.lockScreen && nf?.countdown, nf);
-  check('P1: Android promotes it (a Live Update)', nf?.promoted, nf?.promoted);
+  check('P1: Android holds the workout notification, public on the lock screen, in our own layout', nf?.lockScreen && !nf?.promoted, nf);
   const lock = screen();
   const bar = lock.filter((x) => x.top > 2600 && x.text && !/%|until full|Lock screen|Collapsed/.test(x.text));
   note('the Now Bar holds (bottom of the lock screen)', bar.map((x) => x.text));

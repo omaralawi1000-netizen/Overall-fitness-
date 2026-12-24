@@ -104,8 +104,9 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
 - **Fifth round (`872b7a4`, live switch off, 24 Dec before morning).** Passed: the clock after two and a half hours, always one card with Done at 0, 2 and 5 min, a newer build over the top in the middle
   of a workout. Two faults in step 9, fixed in the build after `c96d3dc`, not on a phone yet:
   - **"Rest over" sank under an older card** within half a minute; the two reminders, which carry their own moment, stayed on top. It is made the same way as those now.
-  - **Unlocked and locked again, there was no Done without unfolding.** The workout's own card can't show it folded without losing Android's live bar. So when he locks the phone with
-    the rest over, the reminder's card comes back, without sound or buzz, and the workout's own hides behind it.
+  - **Unlocked and locked again, there was no Done without unfolding.** Omar, 24 Dec: can Done be there "without being expanded"? Now it always is while the phone is locked: before the
+    first set, in a rest, after Skip, paused and over. Locked, the workout's card is our own layout; unlocked it is Android's plain one, which can be in the live bar. No setting and no guess,
+    since no app can tell whether the OnePlus draws its live bar (`docs/workout.md`, "Locked"). A better layout for the card is being drawn elsewhere; this one stays until he has picked.
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
 Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?

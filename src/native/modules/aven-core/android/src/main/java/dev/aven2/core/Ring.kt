@@ -49,7 +49,11 @@ object Ring {
       if (sound != null) { if (call) buzz(context, buzz) else tone(context.applicationContext, sound) }
       return
     }
-    if (allowed) stepBehind(context, state)
+    if (allowed) {
+      up = true
+      seen = unlocked(context)
+      manager(context).notify(Surfaces.WORKOUT, Surfaces.build(context, state)) // steps behind first, or Android folds the two together
+    }
     manager(context).notify(Surfaces.ALERT, Surfaces.alert(context, state, step))
     if (allowed) Light.up(context)
     val silent = context.getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_SILENT
@@ -58,19 +62,10 @@ object Ring {
     Core.log(context, "alert $step: asked Android to alert (notifications ${if (allowed) "on" else "OFF"}, ringer ${if (silent) "silent" else "not silent"})")
   }
 
-  /** The workout's own card goes behind first, or Android folds the two together. */
-  private fun stepBehind(context: Context, state: JSONObject, silently: Boolean = false) {
-    up = true
-    seen = unlocked(context)
-    quiet = silently
-    manager(context).notify(Surfaces.WORKOUT, Surfaces.build(context, state))
-  }
-
   /** The alert goes when the workout moves on, and when he is back in Aven. */
   fun clear(context: Context) {
     up = false
     seen = false
-    quiet = false
     manager(context).cancel(Surfaces.ALERT)
   }
 
@@ -80,41 +75,23 @@ object Ring {
   @Volatile var seen = false
     private set
 
-  /** The card was put back when he locked the phone, without a sound. */
-  @Volatile private var quiet = false
-
   /**
-   * On the open phone the workout's own card is enough: it takes over at the unlock. Locked it is not: folded it shows no Done, and
-   * it lies under older cards (OnePlus, 24 Dec). And the alert he has had before him can't just stay, for a phone leaves what he has
-   * already seen off the lock screen (23 Dec). So each time he locks the phone with the rest over, the alert's card comes back as a
-   * new one, without a sound. One he hasn't unlocked the phone for yet stays as it is.
+   * A phone leaves what he has already seen off the lock screen, unless it is an ongoing one like the workout's own: unlocked for
+   * another song and locked again, there was no card and no Done (OnePlus, 23 Dec). So once he has had the alert before him the
+   * workout's own card takes over: at the unlock, or at the next lock when it came while he was on the phone. On the locked phone
+   * that one has its Done in sight too (Surfaces.build).
    */
   fun screen(context: Context, action: String?) = synchronized(Core) {
-    if (action == Intent.ACTION_SCREEN_ON && up(context) && unlocked(context)) seen = true
-    val off = action == Intent.ACTION_SCREEN_OFF
-    // a phone without a lock says no unlock: there a loud card that lit the screen stays, one put back has done its work
-    if (up(context) && (action == Intent.ACTION_USER_PRESENT || seen && (off || quiet))) {
-      clear(context)
-      Core.log(context, "alert: seen, the workout's own card takes over")
-      WorkoutService.sync(context)
-    }
-    if (off && !up(context)) putBack(context)
+    if (!up(context)) return@synchronized
+    if (action == Intent.ACTION_SCREEN_ON && unlocked(context)) seen = true
+    if (action != Intent.ACTION_USER_PRESENT && !(action == Intent.ACTION_SCREEN_OFF && seen)) return@synchronized
+    clear(context)
+    Core.log(context, "alert: seen, the workout's own card takes over")
+    WorkoutService.sync(context)
   }
 
-  private fun putBack(context: Context) {
-    val state = Core.open(context) ?: return
-    val step = Core.nudged(context, state)
-    val over = state.optJSONObject("rest")?.getString("phase") == "settled" || step != Nudge.OVER
-    if (!over || state.opt("paused") == true || Rules.nextSet(Rules.setsOf(state)) == null) return
-    Surfaces.channels(context)
-    val kind = manager(context).getNotificationChannel(Surfaces.channel(step))
-    if (!manager(context).areNotificationsEnabled() || kind.importance == NotificationManager.IMPORTANCE_NONE) return
-    stepBehind(context, state, silently = true)
-    manager(context).notify(Surfaces.ALERT, Surfaces.alert(context, state, step, quiet = true))
-    Core.log(context, "alert $step: locked, put back without a sound")
-  }
-
-  private fun unlocked(context: Context) =
+  /** He is using the phone, not only looking at the locked one. */
+  fun unlocked(context: Context) =
     context.getSystemService(PowerManager::class.java).isInteractive && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
   /** The alert is showing. Kept here because Android's own list runs a moment behind; asked of Android after a restart. */
