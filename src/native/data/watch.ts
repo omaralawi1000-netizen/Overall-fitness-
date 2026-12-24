@@ -51,6 +51,8 @@ export async function syncNow(asked = true) {
   await run(async () => { await syncWatch(await appEngine(), port); last = Date.now(); });
 }
 
+/** Whether connecting also starts sending. Not in the test app: beside the real one it would put everything into Samsung Health a second time. */
+export const sendsAtOnce = () => !isTestBuild();
 /** The one question. False when Android gave nothing: then its own page with the switches is the way. */
 export async function connect(): Promise<boolean> {
   const { ask } = phoneState();
@@ -59,8 +61,7 @@ export async function connect(): Promise<boolean> {
   const state = phoneState();
   show({ state });
   if (!state.reads?.length) return false;
-  // the test app beside the real one would put everything into Samsung Health a second time
-  port.keep({ ...current().kept, on: true, send: current().kept.on ? current().kept.send : !!state.writes?.length && !isTestBuild() });
+  port.keep({ ...current().kept, on: true, send: current().kept.on ? current().kept.send : !!state.writes?.length && sendsAtOnce() });
   phone.noteSteps(!!state.background);
   void syncNow();
   return true;
