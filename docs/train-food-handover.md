@@ -5,7 +5,7 @@
 - **Food**, 02:55: "The food, yeah, it looks fine. It still needs a lot of polishing... that comes at the last, when you need the polishing of the whole app, like making all of the widgets look the same, like the same glass, the same tint... The look is fine... we have this settled now."
 - **Train**, 02:57, after pictures 2 and 3 of round three: "Yes, this is settled... some of it needs a lot of polishing."
 
-After his yes on Train, two things were still made better: the wrestling room (a real mat instead of a flat oval) and the light cards (less white). He has not seen those two changes. The pictures he saw are in `round-3/shown-to-omar-0255/`.
+After his yes on Train, two things were still made better: the wrestling room (a real mat instead of a flat oval) and the light cards (less white). Picture 2 with both was sent to him at 03:01, he has not said anything about it. The pictures he saw are in `round-3/shown-to-omar-0255/`.
 
 All files: shared folder `aven2/train-food-pick-2026-12-24/`.
 
