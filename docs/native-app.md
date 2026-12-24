@@ -802,6 +802,9 @@ Opening and looks (all changed after the round of 23 Dec):
     Make the paused workout small: the bar says "Paused", with a grey dot and no rest standing still.
 25. Leave a workout open overnight. Home shows the day as usual with "Still open, 4 of 10 sets" and Open; no clock of 14 hours, no lunch in the evening.
 26. Scroll a list, set the phone's clock an hour back, tap things in lists: they work. Then the clock back to automatic.
+27. The Coach changes the plan (needs a key; made-up data). a) "Swap cable flies for pec deck": it says what it did, the routine has the pec deck, Undo brings the flies back. b) Start a workout and say
+   "the rack is taken": another exercise in this workout only, on the lock screen too, and the routine stays as it was. c) "Make me a 4 week plan": it is written out first, nothing is saved before the button;
+   after the tap the week on Home and in Train is the new one, and one Undo brings all of the old week back.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):
