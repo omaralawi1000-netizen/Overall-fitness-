@@ -227,6 +227,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     if (reason === 'that target changed') return t('targetChanged');
     if (reason === 'the scheduled sessions changed') return t('scheduleChanged');
     if (reason === 'the remaining sets changed') return t('setsChanged');
+    if (reason === 'the food entry changed') return t('entryChanged');
     return t('failedApply');
   };
 

@@ -71,7 +71,7 @@ const UNIT: [RegExp, 'g' | 'ml' | 'count', number][] = [
   [/^(?:ml|millilit(?:er|re)s?)$/iu, 'ml', 1], [/^cl$/iu, 'ml', 10], [/^(?:dl|decilit(?:er|re)s?)$/iu, 'ml', 100], [/^(?:l|lit(?:er|re)s?)$/iu, 'ml', 1000],
   [/^(?:portions?|portioner|servings?|pieces?|stk\.?|styk(?:ker)?|x)$/iu, 'count', 1],
 ];
-interface Said { amount: number; unit?: 'g' | 'ml' | 'count'; food: string }
+interface Said { amount: number; unit?: 'g' | 'ml' | 'count'; /** portions, by that word */ portions?: true; food: string }
 /** "2 eggs", "to æg", "150 g", "1,5 portion", "two of them": one amount, and the food's name when it was said. */
 function amountSaid(body: string): Said | undefined {
   const words = mergeNumberWords(body.replace(/\d[\d.,]*\d/gu, (n) => String(numbersIn(n)[0])).replace(/^(?:about|around|roughly|like|ca\.?|cirka|omkring)\s+/iu, '').split(/\s+/u), true);
@@ -83,7 +83,7 @@ function amountSaid(body: string): Said | undefined {
   const food = (found ? rest.slice(1) : rest).join(' ').replace(/^(?:of|af)\s+/iu, '').replace(/^(?:it|that|this|them|those|these|den|det|dem|de|the)$/iu, '').trim();
   // a second amount belongs to a second thing: one plain correction only
   if (/\d/u.test(food) || /(?:^|\s)(?:and|og|with|med)(?:\s|$)|[,;]/iu.test(food)) return;
-  return { amount: amount * (found?.[2] ?? 1), ...(found ? { unit: found[1] } : {}), food };
+  return { amount: amount * (found?.[2] ?? 1), ...(found ? { unit: found[1] } : {}), ...(/^(?:portion|serving)/iu.test(rest[0] ?? '') ? { portions: true as const } : {}), food };
 }
 
 /** plurals off, English and Danish alike: "eggs" is egg, "forårsruller" is forårsrulle */
@@ -103,11 +103,20 @@ function names(said: string, entry: FoodLog): boolean {
  * milk is no milk, so the Coach decides there. */
 const sameFood = (said: string, entry: FoodLog): boolean => names(said, entry) || calls(entry.name, said);
 
+/** "2 slices, 80 g": how many of what one portion of it holds */
+function heldBy(entry: FoodLog): { n: number; what: string } | undefined {
+  const m = entry.portion.unit === 'portion' ? /^(\d+(?:[.,]\d+)?)\s+(\p{L}[\p{L}\s-]*)/u.exec(entry.portion.label ?? '') : null;
+  return m && !/^(?:oz|ounces?|fl|lbs?|mg)$/iu.test(m[2].split(/\s/u)[0]) && !UNIT.some(([re, unit]) => unit !== 'count' && re.test(m[2].split(/\s/u)[0])) ? { n: Number(m[1].replace(',', '.')), what: m[2].trim() } : undefined;
+}
+
 /** the amount in the unit the entry can be scaled by, or undefined when it can't be told ("2" for 200 g) */
 function forFood(entry: FoodLog, said: Said): Extract<Proposal, { name: 'fix_food' }> | undefined {
   const { amount: old, unit } = entry.portion;
   const counted = unit === 'piece' || unit === 'portion';
-  const fix = { name: 'fix_food' as const, foodId: entry.id, amount: said.amount };
+  // a portion of "2 slices, 80 g" is counted in slices, as he says it: "no, 3" is one and a half of it, not three (Codex, 24 Dec)
+  const each = counted && !said.portions && (!said.unit || said.unit === 'count') ? heldBy(entry)?.n ?? 1 : 1;
+  if (each !== 1 && !said.food && Number.isInteger(old) && old > 1) return; // two portions of two slices: which of them he counts is for the Coach
+  const fix = { name: 'fix_food' as const, foodId: entry.id, amount: each === 1 ? said.amount : Math.round((said.amount / each) * 1000) / 1000 };
   if (said.unit === 'count') return counted ? fix : undefined;
   if (!said.unit) return counted ? fix : !said.food && said.amount >= old / 10 && said.amount <= old * 10 ? fix : undefined;
   return said.unit === unit || (said.unit === 'g' ? entry.grams : entry.ml) ? { ...fix, unit: said.unit } : undefined;
@@ -169,7 +178,7 @@ function practice(entry: Activity, body: string, before: readonly string[], lang
 }
 
 /** A plain correction of what was just logged, read on the phone; `before` is what he said earlier, newest first. Undefined when it is anything else. */
-export function correctionReply(e: Engine, actionIds: readonly string[] | undefined, before: readonly string[], text: string, today: string, lang: 'en' | 'da'): ModelReply | undefined {
+export function correctionReply(e: Engine, actionIds: readonly string[] | undefined, before: readonly string[], text: string, today: string, lang: 'en' | 'da', doubt = false): ModelReply | undefined {
   const last = justLogged(e, actionIds);
   if (!last.length) return;
   const read = corrected(text);
@@ -177,6 +186,11 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
   const when = logDate(read.body, today);
   const day = when.explicit ? when.day : undefined;
   if (when.explicit && !day) return;
+  // between midnight and the hour his day starts, "yesterday" can be two days: asked here too, like when he logs (Codex, 24 Dec)
+  if (day && doubt) {
+    const on = new Date(`${last[0].day ?? today}T12:00:00Z`).toLocaleDateString(lang === 'da' ? 'da-DK' : 'en-GB', { weekday: 'long', timeZone: 'UTC' });
+    return { say: lang === 'da' ? `Lige nu står det på ${on}. Hvilken dag var det?` : `Right now it is on ${on}. Which day was it?`, actions: [] };
+  }
   const body = when.withoutDate;
   const done = (actions: Proposal[]): ModelReply => ({ say: lang === 'da' ? 'Rettet.' : 'Corrected.', actions: actions.map((a) => ({ how: 'do' as const, ...a })) });
   // "no, that was yesterday": the same entries on the right day
@@ -191,7 +205,7 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
   const said = amountSaid(body);
   if (unclear(last, body)) return;
   if (foods.length) {
-    const named = said?.food ? foods.filter((f) => names(said.food, f)) : foods;
+    const named = said?.food ? foods.filter((f) => names(said.food, f) || calls(said.food, heldBy(f)?.what ?? '')) : foods;
     // "250 ml milk, not oat milk", "not the apple, one banana": another food takes its place, which is the Coach's to do
     const wrong = read.not?.replace(/^[\d.,]+\s*(?:g|ml|dl|cl|l)?(?!\p{L})\s*/iu, '');
     if (said?.food && wrong && nameWords(wrong).join(' ') !== nameWords(said.food).join(' ')) return;

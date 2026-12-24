@@ -32,6 +32,11 @@ export function setIn(s: string): SetInput {
   return { ...(kg ? { kg: num(kg[1]), unit: lb(kg[2]) } : {}), ...(reps ? { reps: Number(reps[1]) } : {}), ...(time ? { durationSec: Math.round(num(time[1]) * (/^min/iu.test(time[2]) ? 60 : 1)) } : {}), ...(far ? { distanceM: Math.round(num(far[1]) * (far[2] === 'km' ? 1000 : 1)) } : {}) };
 }
 const numbers = (d: Partial<SetDone> | undefined, lang: 'en' | 'da') => (!d ? '–' : d.durationSec ? `${d.durationSec} s` : d.distanceM ? `${d.distanceM} m` : `${d.kg ? `${fmtNum(d.kg, lang, 2)} kg × ` : ''}${d.reps ?? '–'}${d.kg ? '' : ' reps'}`);
+/** how long it took: "55", "55 minutes", "1:10", "1 hour 10", "1.5 hours", "1 t 10" */
+const minutesIn = (s: string): number | undefined => {
+  const clock = /(\d+):([0-5]\d)/u.exec(s), hours = /(\d+(?:[.,]\d+)?)\s*(?:h(?:ours?|rs?)?|t(?:imer?)?)(?!\p{L})(?:\s*(?:and|og)?\s*(\d{1,2}))?/iu.exec(s);
+  return clock ? Number(clock[1]) * 60 + Number(clock[2]) : hours ? Math.round(num(hours[1]) * 60) + Number(hours[2] ?? 0) : /\d/u.test(s) ? Number(/\d+/u.exec(s)![0]) : undefined;
+};
 /** "2 min", "1:30", "90", "90 seconds" */
 const secondsIn = (s: string) => { const clock = /(\d+):([0-5]\d)/u.exec(s); if (clock) return Number(clock[1]) * 60 + Number(clock[2]); const m = /(\d+(?:[.,]\d+)?)\s*(m\w*)?/iu.exec(s); return m ? Math.round(num(m[1]) * (m[2] || num(m[1]) < 10 ? 60 : 1)) : undefined; };
 
@@ -49,8 +54,8 @@ export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried 
   switch (s.change) {
     case 'finish': {
       if (!open) return { why: `no workout is open. The last ones: ${recent()}` };
-      const minutes = /(\d+)/u.exec(to), late = forgotten(records, open, env.now), n = counted(open);
-      const r = finishWorkout(c, open.id, { ...(minutes ? { minutes: Number(minutes[1]) } : {}), ...(/\bnow\b/iu.test(to) ? { end: 'now' as const } : {}) });
+      const minutes = minutesIn(to), late = forgotten(records, open, env.now), n = counted(open);
+      const r = finishWorkout(c, open.id, { ...(minutes ? { minutes } : {}), ...(/\bnow\b/iu.test(to) ? { end: 'now' as const } : {}) });
       if (!r.ok && r.why === 'empty') return { why: 'it was left open with nothing ticked: use discard, or say how many minutes it was' };
       const then = r.ok ? (after(records, { ops: r.action.ops! }, env.today).find((x) => x.id === open.id) as Session) : open;
       const min = Math.round((trainedSec(then) ?? 0) / 60);
@@ -76,7 +81,7 @@ export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried 
         const called = /^(?:name|call(?:ed)?|rename)\s*:?\s*(.+)$/iu.exec(to)?.[1], note = noteIn(to);
         if (called) return says(renameWorkout(c, open.id, called), `${open.name} → ${called}`);
         if (note !== undefined) return { ops: [{ op: 'update', id: open.id, ifRev: open.rev, set: { note: note || null } }], label: note ? `${t('Note on', 'Note til')} ${open.name}: ${note}` : `${t('Took the note off', 'Fjernede noten fra')} ${open.name}` };
-        return { why: 'that workout is still open: only its name and note can be fixed. Finish it first, or use discard' };
+        return { why: 'that workout is still open: only its name and note can be fixed. Finish it first, or use discard. For an earlier one give its date in when' };
       }
       const x = session();
       if ('why' in x) return x;
@@ -84,7 +89,7 @@ export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried 
       const called = /^(?:name|call(?:ed)?|rename)\s*:?\s*(.+)$/iu.exec(to)?.[1], note = noteIn(to);
       if (called) return says(fixWorkout(c, x.id, { name: called }), `${which(x)} → ${called}`);
       if (note !== undefined) return says(fixWorkout(c, x.id, { note: note || null }), note ? `${t('Note on', 'Note til')} ${which(x)}: ${note}` : `${t('Took the note off', 'Fjernede noten fra')} ${which(x)}`);
-      const min = /(\d+)\s*(?:m(?:in\w*)?)(?!\p{L})/iu.exec(to), hours = /(\d+(?:[.,]\d+)?)\s*(?:h(?:ours?)?|t(?:imer?)?)(?!\p{L})/iu.exec(to), minutes = min || hours ? Math.round((hours ? num(hours[1]) * 60 : 0) + (min ? Number(min[1]) : 0)) : undefined;
+      const minutes = /\d\s*(?:m(?:in\w*)?|h(?:ours?|rs?)?|t(?:imer?)?)(?!\p{L})/iu.test(to) ? minutesIn(to.replace(/\d+:\d\d|\d{4}-\d\d-\d\d/gu, ' ')) : undefined;
       const start = timeIn(to)?.split(':').map(Number), on = daysIn(to, env.today, true)?.[0], back = /finished|counts|færdig|tæller/iu.test(to) && x.state === 'abandoned';
       if (minutes === undefined && !start && !on && !back) return { why: 'to needs what is wrong: "name Push B", "note ...", "55 minutes", "start 17:30", a date, "finished" or "delete"' };
       const r = fixWorkout(c, x.id, { ...(minutes !== undefined ? { minutes } : {}), ...(on || start ? { when: { ...(on ? { day: on } : {}), ...(start ? { start: { h: start[0], min: start[1] } } : {}) } } : {}), ...(back ? { finished: true as const } : {}) });
@@ -110,8 +115,8 @@ export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried 
       if (there) return { why: `${r.name} is logged on that day already` };
       const draft = draftWorkout(records, { routineId: r.id, day: on }), known = draft.exercises.filter((x) => x.last?.sets.length);
       if (!known.length) return { why: `there is no earlier ${r.name} to copy: ask what they did, and use log_sets` };
-      const minutes = /(\d+)/u.exec(to);
-      const made = logWorkout(c, { routineId: r.id, ...(on === env.today ? {} : { when: { day: on } }), ...(minutes ? { minutes: Number(minutes[1]) } : {}), exercises: known.map((x) => ({ exerciseId: x.exerciseId, sets: x.last!.sets })) });
+      const minutes = minutesIn(to);
+      const made = logWorkout(c, { routineId: r.id, ...(on === env.today ? {} : { when: { day: on } }), ...(minutes ? { minutes } : {}), exercises: known.map((x) => ({ exerciseId: x.exerciseId, sets: x.last!.sets })) });
       const line = known.map((x) => { const top = x.last!.sets.filter((k) => k.type !== 'warmup').at(-1); return `${name(x.exerciseId)} ${x.last!.sets.filter((k) => k.type !== 'warmup').length} × ${numbers(top as Partial<SetDone>, env.lang)}`; }).join(', ');
       return says(made, `${t('Logged', 'Loggede')} ${r.name}${on === env.today ? '' : ` (${dayIs(on, env)})`} ${t('as last time', 'som sidst')}: ${line}`, known.length < draft.exercises.length ? ` Left out, never done before: ${draft.exercises.filter((x) => !x.last?.sets.length).map((x) => titleOf(x.exerciseId, records)).join(', ')}.` : undefined);
     }
@@ -135,7 +140,8 @@ export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried 
   function named(x: Session, said: string) { const w = said.toLowerCase(); return x.name.toLowerCase().includes(w) || w.includes(x.name.toLowerCase()); }
   /** the workout that is over which the day and the name mean; without either the newest */
   function session(): Session | { why: string } {
-    const on = over.filter((x) => (!day || sessionDay(x, dayStart) === day) && (!thing || named(x, thing)));
+    const fits = over.filter((x) => (!day || sessionDay(x, dayStart) === day) && (!thing || named(x, thing))), called = fits.filter((x) => x.name.toLowerCase() === thing.toLowerCase());
+    const on = called.length ? called : fits; // "Push B" is not the newer "Push"
     if (!on.length) return { why: `no such workout${day ? ` on ${day}` : ''}. The last ones: ${recent()}` };
     return day && on.length > 1 && !thing ? { why: `that day has ${on.map((x) => x.name).join(' and ')}: say which` } : on[0];
   }
@@ -146,7 +152,10 @@ export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried 
     let close: string[] = [];
     for (const x of all) {
       const groups = setsOf(records, x.id), got = findExercise(records, said, groups.map((g) => g.slot.exerciseId));
-      if ('id' in got) { const g = groups.find((k) => k.slot.exerciseId === got.id)!; return { session: x, slot: g.slot, sets: g.sets, live: x === open }; }
+      if ('id' in got) {
+        // the same exercise twice in one workout: the block he did last
+        const at = (k: (typeof groups)[number]) => Math.max(0, ...k.sets.map((z) => z.done?.at ?? 0)), g = groups.filter((k) => k.slot.exerciseId === got.id).reduce((a, k) => (at(k) > at(a) ? k : a));
+        return { session: x, slot: g.slot, sets: g.sets, live: x === open }; }
       if ('both' in got) return { why: `"${said}" can be ${got.close.join(' or ')}` };
       if (!close.length) close = got.close;
     }

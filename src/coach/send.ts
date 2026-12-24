@@ -243,7 +243,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   if (measurement && when.day) return { say: lang === 'da' ? 'Logget.' : 'Logged.', actions: [{ how: 'do', ...measurement, day: when.day }] };
   // his own words about the entry just made, so a page in the talk changes nothing here
   // an amount after a question or an offer answers that, so the model reads it
-  const correction = talk.askedAmount || talk.pending.length || (previous?.role === 'coach' && /\?/u.test(previous.text)) ? undefined : correctionReply(e, talk.lastActions, talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse(), text, today, lang);
+  const correction = talk.askedAmount || talk.pending.length || (previous?.role === 'coach' && /\?/u.test(previous.text)) ? undefined : correctionReply(e, talk.lastActions, talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse(), text, today, lang, dayInDoubt({ now, tz, today }, text));
   if (correction) return correction;
   const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);

@@ -8,6 +8,7 @@ import { FEEDBACK_KEY } from '../../coach/feedback';
 import { PAST_KEY, pastForBackup, restorePast } from '../../coach/history';
 import type { Extras, ExtrasSource } from '../../engine/backup';
 import { kept } from '../coach/kept';
+import { talkCameIn } from '../coach/session';
 import * as core from '../modules/aven-core';
 
 const COACH_KEYS = [...Object.values(CHAT_KEYS), FEEDBACK_KEY];
@@ -31,7 +32,7 @@ export function phoneExtras(): ExtrasSource {
 export function bringInCoach(x: Extras | undefined): string | undefined {
   if (!x?.coach || !Object.keys(x.coach).length) return undefined;
   const had = kept.get<Msg[]>(CHAT_KEYS.msgs, []).length > 0;
-  if (!had) for (const [k, v] of Object.entries(x.coach)) if (COACH_KEYS.includes(k)) kept.put(k, JSON.parse(v));
+  if (!had) { for (const [k, v] of Object.entries(x.coach)) if (COACH_KEYS.includes(k)) kept.put(k, JSON.parse(v)); talkCameIn(); }
   // older chats always join, by id: a restore never deletes or doubles one (after the line above, so the screen's own are skipped)
   const added = restorePast(kept, x.coach[PAST_KEY], CHAT_KEYS.msgs);
   const more = added === null ? ' The older chats in the file could not be saved (the phone is full); run the restore again once there is room.' : added ? ` ${added} older chat messages were added back.` : '';

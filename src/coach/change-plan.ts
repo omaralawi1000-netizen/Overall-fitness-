@@ -19,7 +19,7 @@ import { addExtra, after, baseId, dayPlan, doInstead, move, nextInRotation, paus
 import { consequence, dayWord, sportNamed, SPORT_WORDS, wholeWeek } from '../engine/week-words';
 import { openDrafts, setsOf } from '../engine/workout';
 import { guideFor, pageNamed, type Page } from './app-guide';
-import { frozen, inApp, inAppStep } from './in-app';
+import { frozen, inApp, inAppStep, whichDay } from './in-app';
 import type { ToolSpec } from './look-back';
 import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, numbersOf, type PlanStep, timeIn, titleOf, type Tried, unread, WD, weekdays } from './plan-words';
 import { DAYS } from './training-facts';
@@ -514,6 +514,8 @@ export function planDesk(records: AnyRecord[], env: Env, said = ''): PlanDesk {
         page = pageNamed(thing || s.to);
         return page ? `READY: a button to ${page} stands under your reply. Say in a sentence what is there.` : `NOT POSSIBLE: no page is called "${thing || s.to}".`;
       }
+      const doubt = mine && whichDay(s, env);
+      if (doubt) return `NOT POSSIBLE yet: ${doubt}.`;
       s = mine ? frozen(s, env.today) : { ...s, when: dated(s.when || (FROM_NOW.has(s.change) ? 'today' : ''), env.today), ...(['move', 'swap_days', 'break'].includes(s.change) && !EVERY.test(s.when) ? { to: dated(s.to, env.today) } : {}) };
       if (s.change === 'clear') { steps = []; told = true; page = undefined; return 'Nothing is prepared now.'; }
       const before = planSteps(records, steps, env), now = 'ops' in before ? after(records, before, env.today) : records;

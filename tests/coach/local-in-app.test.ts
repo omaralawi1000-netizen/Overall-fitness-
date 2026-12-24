@@ -47,6 +47,11 @@ describe('done on the phone, without the AI', () => {
       expect(r.did[0].label).toContain('Skyr med müsli');
       expect(a.e.all('food').filter((f) => f.day === WED).map((f) => f.name)).toEqual(['Skyr med müsli']);
     }
+    // tapped on Home already, and now said too: asked, and a yes logs it
+    const twice = await app(), talk = newTalk();
+    await twice.tell('usual breakfast', talk);
+    const again = await twice.tell('my usual breakfast', talk);
+    expect([again.did.length, again.offers.length, again.text]).toEqual([0, 1, expect.stringContaining('in your day already. Did you have it twice?')]);
     const da = await app([], WED, 'da');
     expect((await da.tell('min sædvanlige morgenmad')).did[0].label).toContain('Skyr med müsli');
     // Monday's log is empty, so there is no dinner of yesterday to copy on a Tuesday: the Coach says so
@@ -58,6 +63,8 @@ describe('done on the phone, without the AI', () => {
     const r = await a.tell("that's all I ate today");
     expect(r.text).toMatch(/^That makes 640 kcal, 22 g protein today\./);
     expect(a.said).toEqual([]);
+    // nothing logged yet: it may be last night he means, just after midnight
+    const empty = await app(); await empty.tell("that's all I ate today"); expect(empty.said).toHaveLength(1);
     const q = await app();
     await q.tell('is that all I ate today?'); expect(q.said).toHaveLength(1);
   });

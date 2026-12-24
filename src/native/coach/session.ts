@@ -30,7 +30,7 @@ const PHONE = {
     memoryH: 'Memory & check-ins', memoryS: '{n} notes · {c} open check-ins', view: 'View',
     targetChanged: 'That target changed since this card was shown.',
     scheduleChanged: 'Your schedule changed since this card was shown.',
-    setsChanged: 'Your workout sets changed since this card was shown.',
+    setsChanged: 'Your workout sets changed since this card was shown.', entryChanged: 'You changed that entry since, so I left it alone.',
     webSources: 'Web sources',
     photo: 'Photo', shoot: 'Take a photo', choosePhoto: 'Choose a photo', photoOff: 'Take the photo away', photoAsk: 'Say something about it, or just send it',
     noCamera: "Aven may not use the camera. You can allow it in your phone's settings.", photoFailed: "That photo couldn't be opened. Try again.",
@@ -47,7 +47,7 @@ const PHONE = {
     memoryH: 'Hukommelse og opfølgninger', memoryS: '{n} noter · {c} åbne opfølgninger', view: 'Vis',
     targetChanged: 'Det mål har ændret sig siden kortet blev vist.',
     scheduleChanged: 'Din plan har ændret sig siden kortet blev vist.',
-    setsChanged: 'Dine sæt har ændret sig siden kortet blev vist.',
+    setsChanged: 'Dine sæt har ændret sig siden kortet blev vist.', entryChanged: 'Du har ændret den siden, så jeg har ladet den være.',
     webSources: 'Webkilder',
     photo: 'Foto', shoot: 'Tag et billede', choosePhoto: 'Vælg et billede', photoOff: 'Fjern billedet', photoAsk: 'Skriv noget om det, eller bare send det',
     noCamera: 'Aven må ikke bruge kameraet. Du kan give lov i telefonens indstillinger.', photoFailed: 'Billedet kunne ikke åbnes. Prøv igen.',
@@ -95,3 +95,5 @@ export function coachSession(demo = false): Promise<Session> {
   p.catch(() => { making[k] = null; });
   return p;
 }
+/** a backup brought the Coach's talk in: a Coach that is open already goes on with it */
+export const talkCameIn = () => { void making.real?.then((s) => s.chat.reread(), () => {}); };

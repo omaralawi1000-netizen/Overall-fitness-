@@ -4,6 +4,7 @@
  * the 16 to 18 seconds the AI took over them (24 Dec, twelve lived weeks). Anything beyond those words goes to the Coach.
  */
 import { settingsIn } from '../engine/log';
+import type { FoodLog } from '../engine/model';
 import { addDays } from '../engine/time';
 import { exerciseInfo, exerciseName } from '../engine/training';
 import { fmtNum } from '../engine/units';
@@ -14,7 +15,9 @@ import { recordsBetween } from '../progress/lifts';
 import { readTraining } from '../progress/read';
 import { planStamp, planSteps } from './change-plan';
 import type { ModelReply } from './coach';
-import { say, type LocalContext } from './local-log';
+import type { Slot } from '../home/usual';
+import { loggedAlready, usualOf } from './in-app-food';
+import { dayInDoubt, say, type LocalContext } from './local-log';
 import type { PlanStep } from './plan-words';
 
 const phrase = (body: string) => new RegExp(`^(?:(?:ok|okay|alright|hey|coach|så|and|og|yeah|yep|please)[\\s,]+)*(?:${body})(?:[\\s,]+(?:now|nu|today|for today|i dag|for i dag|please|tak|thanks|coach))*[\\s.!]*$`, 'iu');
@@ -31,13 +34,13 @@ const EN: Record<string, string> = { morgenmad: 'breakfast', frokost: 'lunch', a
 const mealIn = (m: RegExpExecArray | null) => { const w = m?.slice(1).find(Boolean)?.toLowerCase(); return w && (EN[w] ?? w); };
 
 export function localInApp(c: LocalContext, text: string): ModelReply | undefined {
-  if (text.length > 80) return;
+  if (text.length > 80 || dayInDoubt(c, text)) return;
   const records = c.e.allRecords(), open = openDrafts(records)[0], env = { today: c.today, now: c.now, tz: c.tz, lang: c.lang };
   const step = (change: string, thing = '', to = '', when = c.today): PlanStep => ({ change, routine: '', exercise: thing, to, when });
   /** nothing is said, and the Coach answers, when the app can't do it just like that */
-  const act = (s: PlanStep, words: (then: ReturnType<typeof after>) => [string, string]): ModelReply | undefined => {
+  const act = (s: PlanStep, words: (then: ReturnType<typeof after>) => [string, string], how: 'do' | 'offer' = 'do'): ModelReply | undefined => {
     const made = planSteps(records, [s], env);
-    return 'ops' in made ? say(c, ...words(after(records, made, c.today)), [{ how: 'do', name: 'change_plan', steps: [s], stamp: planStamp(records, made.ops) }]) : undefined;
+    return 'ops' in made ? say(c, ...words(after(records, made, c.today)), [{ how, name: 'change_plan', steps: [s], stamp: planStamp(records, made.ops) }]) : undefined;
   };
   // their protein, when it is known and a meal is still missing: the one thing to do after training
   const left = () => { const goal = settingsIn(records)?.targets?.protein, had = dayFood(records, c.today, settingsIn(records)?.dayStartHour ?? 0).sum.protein; return goal && had && goal - had >= 20 ? Math.round(goal - had) : undefined; };
@@ -57,9 +60,13 @@ export function localInApp(c: LocalContext, text: string): ModelReply | undefine
   }
   if (open?.rest && REST.test(text)) return act(step('rest', '', 'skip'), () => ['Next set, go.', 'Næste sæt, kom så.']);
   const usual = mealIn(USUAL.exec(text)), again = mealIn(AGAIN.exec(text));
-  if (usual) return act(step('copy_food', `usual ${usual}`, c.today), () => ['Your usual.', 'Det sædvanlige.']);
-  if (again) return act(step('copy_food', again, c.today, addDays(c.today, -1)), () => ['Same as yesterday.', 'Det samme som i går.']);
-  if (EATEN.test(text)) return act(step('day_eaten'), () => {
+  // tapped on Home a minute ago and now said as well: asked, not logged a second time
+  const eat = (s: PlanStep, foods: FoodLog[], en: string, da: string) => (foods.length && loggedAlready(records, foods, c.today) ? act(s, () => ['That one is in your day already. Did you have it twice?', 'Den står der allerede i dag. Spiste du det to gange?'], 'offer') : act(s, () => [en, da]));
+  const logged = records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted);
+  if (usual) return eat(step('copy_food', `usual ${usual}`, c.today), usualOf(records, env)[usual as Slot]?.refs.flatMap((id) => logged.find((f) => f.id === id) ?? []) ?? [], 'Your usual.', 'Det sædvanlige.');
+  if (again) return eat(step('copy_food', again, c.today, addDays(c.today, -1)), logged.filter((f) => f.day === addDays(c.today, -1) && f.meal === again), 'Same as yesterday.', 'Det samme som i går.');
+  // with nothing logged it may be last night's day he means, just after midnight: the Coach asks
+  if (EATEN.test(text) && logged.some((f) => f.day === c.today)) return act(step('day_eaten'), () => {
     const { sum } = dayFood(records, c.today, settingsIn(records)?.dayStartHour ?? 0), n = (v = 0) => fmtNum(Math.round(v), c.lang), both = `${n(sum.kcal)} kcal, ${n(sum.protein)} g protein`;
     return [`That makes ${both} today.`, `Det blev ${both} i dag.`];
   });

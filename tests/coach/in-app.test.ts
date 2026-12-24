@@ -335,3 +335,46 @@ describe('in the conversation', () => {
     expect(d.steps().map((s) => [s.to, s.when])).toEqual([[TODAY, MON], [`dinner yesterday ${MON}`, TODAY]]);
   });
 });
+
+// Read again for the faults Codex found beside it (24 Dec): the right one of two, the right day, the right number.
+describe('never the wrong one', () => {
+  it('logged twice by mistake: one of the two goes', async () => {
+    const p = await person();
+    await make(p, [st('copy_food', 'chicken', '', TODAY)]); expect(p.foods(TODAY)).toHaveLength(2);
+    await make(p, [st('remove_food', 'chicken')]); expect(p.foods(TODAY)).toEqual(['lunch Chicken breast 180']);
+  });
+  it('"my usual" without a meal is asked, and a second time of the same is said', async () => {
+    const p = await person();
+    expect(said(p, st('copy_food', 'usual'))).toContain('say which meal');
+    await make(p, [st('copy_food', 'breakfast', '', 'yesterday')]);
+    expect(said(p, st('copy_food', 'breakfast', '', 'yesterday'))).toContain('a second time');
+  });
+  it('an hour and ten is 70 minutes, not one', async () => {
+    const p = await person(), min = () => { const s = p.session(LAST); return Math.round((s.endedAt! - s.startedAt!) / 60_000); };
+    for (const [to, n] of [['1 hour 10', 70], ['1.5 hours', 90], ['1 t 10 min', 70], ['55 minutes', 55]] as const) { await make(p, [st('fix_workout', 'push', to, LAST)]); expect(min(), to).toBe(n); }
+    expect((await make(p, [st('same_workout', 'push', '1 hour', 'yesterday')])).label).toContain('Logged Push'); const s = p.session(MON); expect(s.durationSec ?? (s.endedAt! - s.startedAt!) / 1000).toBe(3600);
+  });
+  it('the workout with exactly that name, not a newer one that only begins like it', async () => {
+    const p = await person();
+    await make(p, [st('fix_workout', '', 'name Push heavy', LAST)]); await make(p, [st('same_workout', 'push', '', 'yesterday')]);
+    expect((await make(p, [st('fix_workout', 'Push heavy', 'note good one')])).label).toContain('Tuesday 15 December');
+  });
+  it('the same exercise twice in one workout: the last set is in the block done last', async () => {
+    const p = await person(), id = p.session(LAST).id, rec = (r: object) => ({ op: 'create' as const, record: r as NewRecord });
+    await p.e.commit({ type: 'seed', label: 'seed', ops: [rec({ id: 'x2', kind: 'slot', day: LAST, at: at(LAST, '17:40'), sessionId: id, exerciseId: 'bench-press', order: 9 }), rec({ id: 'x2s', kind: 'set', day: LAST, at: at(LAST, '17:40'), sessionId: id, slotId: 'x2', order: 0, type: 'working', done: { kg: 60, reps: 15, at: at(LAST, '19:40') } })] });
+    expect((await make(p, [st('fix_set', 'last bench set', '14 reps')])).label).toContain('60 kg × 15 → 60 kg × 14');
+  });
+  it('two goals alike: the plain one, and a number never lands on a goal about something else', async () => {
+    const p = await person();
+    await make(p, [st('goal', '', 'incline dumbbell press 40 kg x5')]); await make(p, [st('goal', '', 'bench press 100 kg x5')]); await make(p, [st('goal', 'Win a wrestling tournament')]);
+    await make(p, [st('goal', 'wrestling', '3 sport a week')]);
+    expect(p.goals().map((g) => g.text).sort()).toEqual(['Barbell Bench Press 100 kg × 5', 'Incline Dumbbell Press 40 kg × 5', 'Win a wrestling tournament', 'Wrestling']);
+    expect((await make(p, [st('goal', 'bench press', 'done')])).label).toBe('Goal reached: Barbell Bench Press 100 kg × 5');
+  });
+  it('"I didn\'t train today" just after midnight is asked for its date, never put on the day that has just begun', async () => {
+    const p = await person(); p.c.set(at(TODAY, '00:20'));
+    expect(said(p, st('not_trained'))).toContain(`say the date in when: ${MON} for the day that just ended`);
+    expect(said(p, st('day_eaten', '', '', 'today'))).toMatch(/^NOT POSSIBLE yet/);
+    expect(said(p, st('not_trained', '', '', TODAY))).toMatch(/^READY/);
+  });
+});

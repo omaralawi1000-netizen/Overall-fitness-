@@ -10,6 +10,7 @@ import { createExercise, deleteExercise, editExercise, MUSCLES } from '../engine
 import { copyRoutine } from '../engine/routines';
 import { readSetting, SETTING_KEYS, SETTINGS, settingOps, setWeightStep, shown } from '../engine/settings';
 import { exerciseInfo, exerciseName } from '../engine/training';
+import { addDays, dayKeyAt, wallClock } from '../engine/time';
 import { fmtNum } from '../engine/units';
 import { after } from '../engine/week';
 import { openDrafts } from '../engine/workout';
@@ -73,6 +74,12 @@ export function inAppNote(records: AnyRecord[], env: Env): string {
   const saved = ([['meal', 'saved meals'], ['recipe', 'recipes'], ['own', 'own foods']] as const).flatMap(([k, l]) => (names(k) ? [`${l}: ${names(k)}`] : []));
   const usual = Object.values(usualOf(records, env)).map((m) => `${m.slot} ${m.name.en}${m.kcal ? ` (${m.kcal} kcal, ${m.protein} g protein)` : ''}`);
   return [...(usual.length ? [`USUAL MEALS (do_in_app copy_food "usual breakfast"): ${usual.join('; ')}.`] : []), ...(open ? [`The open workout, ${open.name}: ${restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
+}
+
+/** "I didn't train today" at 00:20 is about the evening that just ended, not about the day that began twenty minutes ago. */
+export function whichDay(s: PlanStep, env: Env): string | undefined {
+  if (!['day_eaten', 'not_trained', 'same_workout'].includes(s.change) || !/^\s*(?:today|tonight|i dag|i aften)?\s*$/iu.test(s.when) || dayKeyAt(env.now, env.tz, 0) !== env.today || wallClock(env.now, env.tz).h >= 5) return;
+  return `it is just past midnight, so say the date in when: ${addDays(env.today, -1)} for the day that just ended (most likely), ${env.today} for the one that has begun`;
 }
 
 /** Days in words become dates, so a button tapped tomorrow still means the day it was offered for. A weekday is the last one. */
@@ -142,8 +149,10 @@ const dateIs = (day: string, env: Env) => new Date(`${day}T12:00:00Z`).toLocaleD
 function goalStep(records: AnyRecord[], thing: string, to: string, when: string, env: Env): Tried {
   const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), tr = readTraining(records, { now: env.now, tz: env.tz }), cards = goalCards(tr);
   const words = (s: string) => fold(s).split(' ').filter((w) => (w.length > 2 || /\d/u.test(w)) && !['the', 'goal', 'target', 'mål', 'målet', 'med', 'mit'].includes(w));
-  const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) > 3 && (a.startsWith(b) || b.startsWith(a))), near = (c: MemoryCard) => { const a = words(c.text), b = words(thing); return b.length ? b.filter((x) => a.some((y) => same(x, y))).length / Math.min(a.length || 1, b.length) : 0; };
-  const best = cards.map((c) => ({ c, n: near(c) })).sort((a, b) => b.n - a.n)[0], meant = best && best.n >= 0.5 ? best.c : undefined;
+  const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) > 3 && (a.startsWith(b) || b.startsWith(a))), shared = (c: MemoryCard) => { const a = words(c.text); return words(thing).filter((x) => a.some((y) => same(x, y))).length; };
+  // "bench press" fits "Bench press 100 kg" and "Incline bench press 80 kg": the one with the fewest words beside it, and a tie is asked
+  const fits = cards.map((c) => ({ c, n: shared(c) / Math.min(words(c.text).length || 1, words(thing).length || 1), more: words(c.text).filter((x) => !/\d/u.test(x)).length })).filter((x) => x.n >= 0.5).sort((a, b) => b.n - a.n || a.more - b.more);
+  const meant = fits[1] && fits[1].n === fits[0].n && fits[1].more === fits[0].more ? undefined : fits[0]?.c;
   const list = cards.map((c) => c.text).join('; ') || 'none yet', one = meant ?? (cards.length === 1 && !thing ? cards[0] : undefined);
   const end = /^(?:done|reached|hit|nået|færdig)/iu.test(to) ? 'done' as const : /^(?:drop|stop|remove|delete|forget|give up|slet|drop|fjern)/iu.test(to) ? 'dropped' as const : undefined;
   if (end) {
@@ -178,13 +187,14 @@ function goalStep(records: AnyRecord[], thing: string, to: string, when: string,
   else if (!thing) return { why: 'thing needs the goal in their words' };
   else i = { text: thing, kind: 'words' };
   // the same thing twice is one goal: another weight, another number for that lift
-  const card = meant ?? cards.find((c) => c.goal && c.goal.target !== undefined && (i.kind === 'weight' ? c.goal.metric === 'weight' : i.kind === 'lift' ? c.goal.metric === 'lift' && c.exerciseIds?.[0] === i.exerciseId : i.kind === 'weekly' && c.goal.weekly === i.weekly));
+  // "wrestling, 3 a week" is a goal of its own beside "Win a wrestling tournament": a number goes on a goal it is mostly about
+  const card = (meant && (i.kind === 'words' || shared(meant) * 2 >= words(meant.text).length) ? meant : undefined) ?? cards.find((c) => c.goal && c.goal.target !== undefined && (i.kind === 'weight' ? c.goal.metric === 'weight' : i.kind === 'lift' ? c.goal.metric === 'lift' && c.exerciseIds?.[0] === i.exerciseId : i.kind === 'weekly' && c.goal.weekly === i.weekly));
   if (card && i.kind === 'words' && by && card.goal?.target !== undefined) {
     const g = { ...card.goal, by }; line = card.text;
     return standing([{ op: 'update', id: card.id, ifRev: card.rev, set: { goal: g, lastSeen: env.now } }], card.id, `${t('Goal', 'Mål')}: ${line} ${t('by', 'inden')} ${dateIs(by, env)}`);
   }
   // their own words stay while they still hold: a text with an old number in it gives way to the new line
-  const text = thing && (!card || fold(thing) !== fold(card.text)) && !(card && best!.n >= 0.5) ? thing : card && !/\d/u.test(card.text) ? card.text : line || thing;
+  const text = thing && (!card || fold(thing) !== fold(card.text)) && card !== meant ? thing : card && !/\d/u.test(card.text) ? card.text : line || thing;
   const input: GoalInput = { ...i, text: text[0].toUpperCase() + text.slice(1), ...(by ?? card?.goal?.by ? { by: by ?? card!.goal!.by } : {}) }, wrong = text ? goalProblem(tr, input) : 'text';
   if (wrong) return { why: { text: 'thing needs the goal in their words', target: 'the number to reach is missing or can not be right', reps: 'say for how many reps', exercise: 'say which exercise', date: 'the date has to be after today' }[wrong] };
   const label = `${t('Goal', 'Mål')}: ${input.text}${line && fold(line) !== fold(input.text) ? ` (${line})` : ''}${input.by ? ` ${t('by', 'inden')} ${dateIs(input.by, env)}` : ''}`;

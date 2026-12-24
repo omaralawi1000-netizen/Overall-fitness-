@@ -58,11 +58,19 @@ function foodsNamed(records: AnyRecord[], said: string, day: string, env: Env): 
   for (const p of parts) {
     const got = hits(p);
     if (!got.length) return { why: `"${p.trim()}" is not in ${dayIs(day, env)}'s log. There is: ${on.map(say).join(', ')}` };
+    // logged twice by mistake: either of them is the one, and the later one goes
+    if (got.length > 1 && new Set(got.map(say)).size === 1) got.splice(0, got.length - 1);
     if (got.length > 1) return { why: `"${p.trim()}" can be ${got.map(say).join(' or ')}: say it with its amount or meal` };
     if (!out.includes(got[0])) out.push(got[0]);
   }
   return out.length ? { foods: out } : { why: `thing needs a food, a meal or all. There is: ${on.map(say).join(', ')}` };
 }
+
+/** These same foods in the same amounts are in that meal of that day already: he tapped his usual breakfast and says it too. */
+export const loggedAlready = (records: AnyRecord[], foods: FoodLog[], day: string, meal?: string) => {
+  const key = (f: FoodLog, m = f.meal) => `${m} ${f.name} ${f.portion.amount} ${f.portion.unit}`, on = foodsOn(records, day).map((f) => key(f));
+  return foods.every((f) => on.includes(key(f, (meal ?? f.meal) as FoodLog['meal'])));
+};
 
 const partKcal = (xs: { nutrients: FoodPart['nutrients'] }[], k: 'kcal' | 'protein') => n0(xs.reduce((s, x) => s + (x.nutrients[k] ?? 0), 0));
 /** what a day adds up to, for the model: it never counts itself */
@@ -82,7 +90,8 @@ export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
 
   switch (s.change) {
     case 'move_food': case 'copy_food': {
-      const slot = /(?<!\p{L})(?:usual|normal|sædvanlig|plejer)/iu.test(thing) && s.change === 'copy_food' ? (namedMeal(thing) ?? 'snack') as Slot : undefined, usual = slot && usualOf(records, env)[slot];
+      const mine = s.change === 'copy_food' && /(?<!\p{L})(?:usual|normal|sædvanlig|plejer)/iu.test(thing), slot = mine ? (namedMeal(thing) ?? (/snack|mellemmåltid/iu.test(thing) ? 'snack' : undefined)) as Slot | undefined : undefined, usual = slot && usualOf(records, env)[slot];
+      if (mine && !slot) return { why: 'say which meal: usual breakfast, lunch, dinner or snack' };
       if (slot && !usual) return { why: `no ${slot} is eaten often enough to be the usual one: copy the one from a day` };
       const got = usual ? { foods: usual.refs.flatMap((id) => records.find((r): r is FoodLog => r.id === id && r.kind === 'food') ?? []), meal: undefined } : foodsNamed(records, thing, day, env);
       if ('why' in got) return got;
@@ -93,7 +102,7 @@ export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       if (s.change === 'copy_food') {
         const made = copyFoods(got.foods, { day: to!, ...(meal ? { meal } : {}) }, { at: to === env.today ? at : noonOf(to!, tz, at), tz });
         if (!made?.ops) return { why: 'there is nothing to copy' };
-        return { ops: made.ops, label: `${t('Copied', 'Kopierede')} ${some(got.foods, got.meal)} ${t('to', 'til')} ${where}: ${partKcal(got.foods, 'kcal')} kcal, ${partKcal(got.foods, 'protein')} g protein`, says: then(made.ops, to!) };
+        return { ops: made.ops, label: `${t('Copied', 'Kopierede')} ${some(got.foods, got.meal)} ${t('to', 'til')} ${where}: ${partKcal(got.foods, 'kcal')} kcal, ${partKcal(got.foods, 'protein')} g protein`, says: `${loggedAlready(records, got.foods, to!, meal) ? ' The same foods are in that meal already: this logs them a second time.' : ''}${then(made.ops, to!)}` };
       }
       const ops = got.foods.flatMap((f): Op[] => { const set = { ...(meal && f.meal !== meal ? { meal } : {}), ...(to && f.day !== to ? { day: to } : {}) }; return Object.keys(set).length ? [{ op: 'update', id: f.id, ifRev: f.rev, set }] : []; });
       return ops.length ? { ops, label: `${t('Moved', 'Flyttede')} ${some(got.foods, got.meal)} ${t('to', 'til')} ${where}`, ...(to && to !== day ? { says: then(ops, day, to) } : {}) } : { why: 'it stands there already' };

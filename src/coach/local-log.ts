@@ -30,7 +30,7 @@ type Act = ModelReply['actions'][number];
 type Lang = 'en' | 'da';
 /** A food question the phone asked itself: what the answer completes. */
 export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; meal?: Meal; day: string; said: string; about?: true }
-interface TalkSoFar { pending: Offer[]; lastDid: string[]; askedAmount?: boolean; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastLoggedSet?: { actionId: string } }
+interface TalkSoFar { pending: Offer[]; lastDid: string[]; askedAmount?: boolean; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastLoggedSet?: { actionId: string }; lastActions?: string[] }
 export interface LocalContext { e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean }
 
 const W0 = '(?<![\\p{L}\\p{N}])', W1 = '(?![\\p{L}\\p{N}])';
@@ -433,20 +433,23 @@ export function localUndo(c: LocalContext, text: string): ModelReply | undefined
   if (any && open[0] && open[0].id === c.talk.lastLoggedSet?.actionId) return; // the set it just logged (set-log.ts)
   const records = c.e.allRecords();
   const fits = any ? undefined : fitting(c, records, what);
+  // he tapped Undo under it and says it too: that one is back already. The one before it is asked about, never taken (Codex, 24 Dec)
+  const just = c.talk.lastDid.includes('undo_last') ? [] : c.e.actions().filter((a) => c.talk.lastActions?.includes(a.id));
+  const back = any && just.length && just.every((a) => a.undoneBy) ? just[0].label : undefined;
   const last = any ? open[0] : fits && open.find((a) => a.changes.some(fits));
-  if (!last) return any ? say(c, 'There’s nothing to undo.', 'Der er ikke noget at fortryde.') : undefined;
+  if (!last) return back ? say(c, `“${back}” is undone already.`, `“${back}” er allerede fortrudt.`) : any ? say(c, 'There’s nothing to undo.', 'Der er ikke noget at fortryde.') : undefined;
   const started = dayStart(records);
   // "delete the skyr" after its amount was corrected means the skyr, not the correction
   if (m.groups?.removes && last.changes.some((ch) => ch.before)) return;
   const today = dayKeyAt(last.at, last.tz, started) === c.today;
   // eggs and skyr logged in one go come back in one go: that is shown first
-  if (last.source === 'coach' && today && (!fits || last.changes.every(fits))) {
+  if (last.source === 'coach' && today && !back && (!fits || last.changes.every(fits))) {
     // one message can have logged two things ("500 ml vand og 200 g skyr"): "undo" takes the message back
     const turn = any ? /^(.+\.action\.)\d+$/u.exec(last.id)?.[1] : undefined;
     const all = turn ? open.filter((a) => a.id.startsWith(turn)) : [last];
     return say(c, 'Undone.', 'Fortrudt.', all.map((a) => ({ how: 'do', name: 'undo_last', actionId: a.id, what: a.label })));
   }
   const when = today ? '' : ` (${dayText(dayKeyAt(last.at, last.tz, started), c.lang)})`;
-  return say(c, `Undo “${last.label}”${when}?`, `Skal “${last.label}”${when} fortrydes?`,
+  return say(c, `${back ? `“${back}” is undone already. ` : ''}Undo “${last.label}”${back ? ' too' : ''}${when}?`, `${back ? `“${back}” er allerede fortrudt. ` : ''}Skal “${last.label}”${back ? ' også' : ''}${when} fortrydes?`,
     [{ how: 'offer', name: 'undo_last', actionId: last.id, what: last.label }]);
 }

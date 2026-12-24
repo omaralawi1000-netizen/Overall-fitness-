@@ -9,6 +9,7 @@
 import type { Photo } from './photo';
 import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
+import { sameLift } from './own-log';
 import { recountToday } from './recount';
 import type { Page } from './app-guide';
 import { inApp } from './in-app';
@@ -519,7 +520,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // a reply made on the phone (local-log.ts, set-log.ts) was read from the person's own words, amount and day included
   const local = !!ctx.local && !ctx.untrusted;
   const mealsNamed = reply.actions.some((a) => a.name === 'log_food' && !!a.meal);
-  for (const [index, a] of withNaps(reply.actions, ctx.personText, e).entries()) {
+  for (const [index, a] of sameLift(withNaps(reply.actions, ctx.personText, e), e.allRecords(), ctx.now, ctx.sheet.now.day).entries()) {
     const { how, ...p } = a;
     const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) ?? (local ? ctx.pending?.find((o) => deepEqual(o.proposal, p)) : undefined) : undefined;
     let proposal = agreed ? agreed.proposal : (p as Proposal);

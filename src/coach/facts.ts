@@ -156,6 +156,8 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     }
     perDay.set(d, sum);
   }
+  // a day marked complete with nothing on it is a day he ate nothing: it counts as 0, like on the Food page (Codex, 24 Dec)
+  for (const d of complete) if (!perDay.has(d)) perDay.set(d, Object.fromEntries(NUTRIENTS.map(([k]) => [k, 0])));
   const whole = (d: string, k: string) => complete.has(d) && !gaps.get(d)?.has(k);
   /** a whole total is measured unless an estimated food went into it */
   const sureness = (ds: string[]): Confidence => (ds.some((d) => guessed.has(d)) ? 'estimate' : 'measured');

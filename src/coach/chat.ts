@@ -172,6 +172,12 @@ export function coachChat(o: ChatOptions) {
   });
   const undoes = (p: Proposal) => (p.name === 'undo_last' || p.name === 'undo_set_log' ? { undoes: p.actionId } : {});
 
+  /** a tap on a card, told to the Coach: it reads the talk, not the screen */
+  const tapped = (en: string, da: string) => {
+    const lt = talk.convo.at(-1);
+    if (lt?.role === 'coach') lt.text += `\n\n(${o.lang() === 'da' ? da : en})`;
+  };
+
   /** Undo one change an answer made: `undone`, `changed` when it was changed since (the newer change is kept, and the
    * screen says so: Codex, 13 Dec), `failed` when the save failed, or `none` (already undone, or not this card's). */
   const undoDetailed = (id: string, actionId: string): Promise<'undone' | 'changed' | 'failed' | 'none'> =>
@@ -183,6 +189,7 @@ export function coachChat(o: ChatOptions) {
       if (r.status !== 'saved') return 'failed' as const;
       d.undone = true;
       if (d.undoes) markUndone(d.undoes, false);
+      tapped(`The person tapped Undo: ${d.label}.`, `Personen trykkede Fortryd: ${d.label}.`);
       refreshMemoryContext(talk, o.engine(), todayKey());
       keep();
       return 'undone' as const;
@@ -206,13 +213,13 @@ export function coachChat(o: ChatOptions) {
       a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true, ...undoes(a.offer.proposal) });
       if ('actionId' in a.offer.proposal) markUndone(a.offer.proposal.actionId, true);
       // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
-      if (talk.pending.some((x) => x.id === a.offer!.id)) {
-        talk.pending = [];
-        talk.lastDid = [a.offer.proposal.name];
-        talk.lastActions = [r.did.actionId];
-        const lt = talk.convo.at(-1);
-        if (lt?.role === 'coach') lt.text += lang === 'da' ? '\n\n(Personen trykkede Anvend.)' : '\n\n(The person tapped Apply.)';
-      }
+      const newest = talk.pending.some((x) => x.id === a.offer!.id);
+      if (newest) talk.pending = [];
+      // a button higher up is the last thing done too: "no, 89" after it means that entry, not the water logged in between (Codex, 24 Dec)
+      talk.lastDid = [a.offer.proposal.name];
+      talk.lastActions = [r.did.actionId];
+      const which = newest ? '' : `: ${r.did.label}`;
+      tapped(`The person tapped Apply${which}.`, `Personen trykkede Anvend${which}.`);
       refreshMemoryContext(talk, e, todayKey());
       keep();
       return { ok: true as const };
@@ -519,6 +526,14 @@ export function coachChat(o: ChatOptions) {
         did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms,
         ...(a.web?.p ? { web: { queries: a.web.q, passages: a.web.p } } : {}), ...(a.fd?.length ? { foods: a.fd } : {}), ...(a.lk ? { looked: a.lk } : {}) };
       o.kept.put(FEEDBACK_KEY, rate(o.kept.get<Rating[]>(FEEDBACK_KEY, []), r));
+    },
+
+    /** The kept talk was changed from outside (a backup came in): the open one is read again, else its next save would write over it. */
+    reread(): void {
+      if (busy) return; // a message of his is kept already, so the backup left this talk alone
+      talk = o.kept.get<Talk>(CHAT_KEYS.talk, newTalk());
+      msgs = [...o.kept.get<Msg[]>(CHAT_KEYS.msgs, []), ...msgs.filter((m) => m.transient)];
+      last = null;
     },
 
     /** A new conversation. False while an answer is on its way: it would land, and could act, in the new talk. */
