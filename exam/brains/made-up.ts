@@ -6,6 +6,10 @@ import { coachChat, type Kept } from '../../src/coach/chat';
 import { Engine } from '../../src/engine/engine';
 import type { NewRecord } from '../../src/engine/plan';
 import { addDays, diffDays, weekdayOf } from '../../src/engine/time';
+
+/** the voice test's server takes requests from its own page only */
+const fromPage: typeof fetch = (u, o) => fetch(u, { ...o, headers: { ...(o?.headers as Record<string, string>), origin: new URL(String(u)).origin } });
+
 export const TZ = 'Europe/Copenhagen', TODAY = '2026-12-18';
 export const at = (day: string, time = '12:00') => Date.parse(`${day}T${time}:00+01:00`);
 /** 1 September to `until`, whose breakfast is logged. Logs nothing on Mondays, nor from 23 to 29 November; benches on Wednesdays, deadlifts every other Friday until 6 November. */
@@ -48,7 +52,7 @@ export function person(lang: 'en' | 'da', until = TODAY): NewRecord[] {
 export async function appOf(o: { name: string; lang: 'en' | 'da'; records: NewRecord[]; now: () => number; phone: boolean; key: string }) {
   const e = await Engine.open({ idb: new IDBFactory(), name: `a2.exam.${o.name}`, now: o.now, tz: () => TZ });
   await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: o.records.map((record) => ({ op: 'create' as const, record })) });
-  let cause = ''; const real = claudeAsk(() => o.key, { lang: () => o.lang, ...(process.env.BASE ? { base: process.env.BASE } : {}) }), trail: string[] = [];
+  let cause = ''; const real = claudeAsk(() => o.key, { lang: () => o.lang, ...(process.env.BASE ? { base: process.env.BASE, fetchFn: fromPage } : {}) }), trail: string[] = [];
   // where a slow answer lost its time: every question to the model, and every call of a tool inside it, with the seconds since the turn began
   const claude: typeof real = async (model, req, effort, turn) => {
     const t0 = Date.now(), since = () => ((Date.now() - t0) / 1000).toFixed(1); let words = '';
