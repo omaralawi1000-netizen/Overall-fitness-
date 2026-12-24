@@ -22,6 +22,7 @@ import { numbersIn } from './untrusted';
 import { computeFindings, KCAL_FLOOR, planNotes, renderFindings, type Finding } from './findings';
 import { goalView, type GoalView } from '../progress/goals';
 import { readTraining, type Training } from '../progress/read';
+import { stands } from './promise';
 import { paceLine } from '../progress/words';
 import { fmtNum } from '../engine/units';
 import { DAYS, renderTraining, trainingFacts, trainingNumbers, type TrainingFacts } from './training-facts';
@@ -52,13 +53,13 @@ export interface FactSheet {
   now: { at: number; day: string; weekday: number; hour: number; partOfDay: 'night' | 'morning' | 'midday' | 'afternoon' | 'evening' };
   person: { name?: string; language: 'en' | 'da'; targets: Fact[] };
   /** standing and current memory, in the person's words */
-  memory: { id: string; text: string; topic: MemoryCard['topic']; until?: string }[];
+  memory: { id: string; text: string; topic: MemoryCard['topic']; until?: string; /** a promise for a week, counted by the app */ stands?: string }[];
   upcomingMemory?: { id: string; text: string; from: string; until?: string }[];
   quietCheckIns?: ReturnType<typeof quietCheckInTopics>;
   checkIns?: { id: string; question: string; after: string; day?: string; asked?: boolean }[];
   outcomes?: { question: string; text: string; day: string }[];
   /** Memory that has run out, including temporary events and resolved constraints. */
-  ended: { id: string; text: string; endedOn: string }[];
+  ended: { id: string; text: string; endedOn: string; stands?: string }[];
   goals: GoalFact[];
   today: { food: Fact[]; foodComplete: boolean; left: Fact[]; water?: Fact; weighIn?: Fact;
     /** today's single water logs, weigh-in and practices, by id, so one of them can be corrected */
@@ -131,11 +132,13 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   const memory: FactSheet['memory'] = [];
   const ended: FactSheet['ended'] = [];
   const upcoming: NonNullable<FactSheet['upcomingMemory']> = [];
+  let read: Training | undefined;
+  const counted = (m: MemoryCard) => (m.focus && diffDays(today, m.focus.week) < 21 ? { stands: stands((read ??= readTraining(records, { now: o.now, tz: o.tz })), m.focus) } : {});
   for (const m of live<MemoryCard>(records, 'memory').sort((a, b) => b.lastSeen - a.lastSeen)) {
     const period = memoryPeriod(m, today);
-    if (period === 'ended') ended.push({ id: m.id, text: m.text, endedOn: m.validUntil! });
+    if (period === 'ended') ended.push({ id: m.id, text: m.text, endedOn: m.validUntil!, ...counted(m) });
     else if (period === 'upcoming') upcoming.push({ id: m.id, text: m.text, from: m.validFrom, ...(m.validUntil ? { until: m.validUntil } : {}) });
-    else memory.push({ id: m.id, text: m.text, topic: m.topic, ...(m.validUntil ? { until: m.validUntil } : {}) });
+    else memory.push({ id: m.id, text: m.text, topic: m.topic, ...(m.validUntil ? { until: m.validUntil } : {}), ...counted(m) });
   }
 
   // ── food ──
@@ -249,7 +252,6 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
 
   // ── goals ──
   const goals: GoalFact[] = [];
-  let read: Training | undefined;
   for (const m of live<MemoryCard>(records, 'memory')) {
     const g = m.goal;
     // an ended or not-yet-started goal is not a current one (it is listed under ENDED, or not yet at all: Codex, PR #73)
@@ -327,7 +329,7 @@ export function sheetNumbers(s: FactSheet, question?: string): number[] {
   for (const x of s.before?.logs ?? []) if (x.amount !== undefined) out.push(x.amount);
   for (const f of [...s.today.entries, ...(s.before?.food ?? []), ...(s.usual ?? [])]) out.push(f.amount, ...(f.kcal !== undefined ? [f.kcal] : []), ...(f.protein !== undefined ? [f.protein] : []));
   // memory is the person's own words, shown on the sheet: "my old protein target was 215 g" is a number they gave (Codex, PR #73)
-  for (const m of [...s.memory, ...s.ended]) out.push(...numbersIn(m.text));
+  for (const m of [...s.memory, ...s.ended]) out.push(...numbersIn(`${m.text} ${m.stands ?? ''}`));
   out.push(s.food28.daysLogged, s.food28.daysComplete, s.training.sessions7, s.training.week.sessions, s.training.sessions28, ...Object.values(s.training.activities7), ...trainingNumbers(s.training, question));
   return out;
 }
@@ -344,12 +346,12 @@ export function renderFacts(s: FactSheet, question?: string): string {
   if (s.person.name) out.push(`NAME: ${s.person.name}`);
   out.push(...renderFindings(s.findings));
   out.push('TARGETS:', ...(s.person.targets.length ? s.person.targets.map((f) => line(f, L)) : ['- none set']));
-  out.push('MEMORY (current, in their words):', ...(s.memory.length ? s.memory.map((m) => `- ${m.id} [${m.topic}] ${m.text}${m.until ? ` (until ${m.until})` : ''}`) : ['- none']));
+  out.push('MEMORY (current, in their words):', ...(s.memory.length ? s.memory.map((m) => `- ${m.id} [${m.topic}] ${m.text}${m.until ? ` (until ${m.until})` : ''}${m.stands ? `: ${m.stands}` : ''}`) : ['- none']));
   if (s.quietCheckIns?.length) out.push('Do not start a check-in about ' + s.quietCheckIns.join(', ') + '. Answer if the person raises the topic themselves.');
   if (s.checkIns?.length) out.push('REQUESTED CHECK-INS (wait for the event; an already asked question awaits the athlete’s answer):', ...s.checkIns.map((i) => `- ${i.id}, after ${i.after}${i.asked ? ' (already asked)' : ''}${i.day ? ' on ' + i.day : ''}: ${i.question}`));
   if (s.outcomes?.length) out.push('RECENT EXPERIMENT OUTCOMES (athlete reports):', ...s.outcomes.map((item) => JSON.stringify(item)));
   if (s.upcomingMemory?.length) out.push('UPCOMING (applies only from the stated date):', ...s.upcomingMemory.map((m) => `- ${m.id}: ${m.text}, from ${m.from}${m.until ? ' through ' + m.until : ''}`));
-  if (s.ended.length) out.push('ENDED (past, not current):', ...s.ended.map((m) => `- ${m.id} ${m.text} (ended ${m.endedOn})`));
+  if (s.ended.length) out.push('ENDED (past, not current):', ...s.ended.map((m) => `- ${m.id} ${m.text} (ended ${m.endedOn})${m.stands ? `: ${m.stands}` : ''}`));
   if (s.goals.length) out.push('GOALS:', ...s.goals.map((g) => `- ${g.text}: ${g.stands ? `${g.stands}${g.plan ? `. Agreed: ${g.plan}` : ''}` : `${g.status}${g.target !== undefined ? `, target ${fmt(g.target, L)}` : ''}${g.by ? ` by ${g.by}` : ''}${g.neededKgPerWeek !== undefined ? `, needs ${fmt(g.neededKgPerWeek, L)} kg/week` : ''}${g.plan ? `. Agreed: ${g.plan}` : ''}`}`));
   out.push(`TODAY (food ${s.today.foodComplete ? 'marked complete' : 'not finished'}):`, ...[...s.today.food, ...s.today.left].map((f) => line(f, L)));
   for (const f of [s.today.water, s.today.weighIn]) if (f) out.push(line(f, L));

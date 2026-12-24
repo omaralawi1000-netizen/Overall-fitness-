@@ -8,7 +8,7 @@ import { useTrain } from '../train/data';
 import { Note, openForm, Rows } from './kit';
 import { L } from './say';
 
-const WORD: Record<string, string> = { en: 'English', da: 'Dansk', monday: L('Monday', 'Mandag'), sunday: L('Sunday', 'Søndag'), male: L('Male', 'Mand'), female: L('Female', 'Kvinde') };
+const WORD: Record<string, string> = { en: 'English', da: 'Dansk', monday: L('Monday', 'Mandag'), sunday: L('Sunday', 'Søndag'), male: L('Male', 'Mand'), female: L('Female', 'Kvinde'), on: L('On', 'Til'), off: L('Off', 'Fra') };
 const name = (k: SettingKey) => L(...SETTINGS[k].label);
 /** The choices of a setting that only takes a few words, from its own list ("kg | lb"). */
 const choices = (k: SettingKey) => { const v = SETTINGS[k].values; return v.includes('|') ? v.replace(/, or empty$/, '').split('|').map((x) => x.trim()) : null; };

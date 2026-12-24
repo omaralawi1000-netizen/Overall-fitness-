@@ -6,7 +6,7 @@ import type { Activity, AnyRecord, CustomExercise, HealthDay, Plan, Routine, Ses
 import { openDrafts, setsOf, shownNumber, sessionDay } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
-import { exerciseInfo, nextTarget, performancesByExercise } from '../engine/training';
+import { exerciseInfo, nextTarget, performancesByExercise, type Suggestion } from '../engine/training';
 import { nextInRotation, type PlannedItem, pauseOn, weekOn, weekPlan } from '../engine/week';
 import { usualMinutes, usualPractice, usualSportStart, usualStart } from '../home/usual';
 import { readTraining } from '../progress/read';
@@ -20,10 +20,12 @@ export interface LiftFact {
   /** how many sessions in a row ended on exactly the same best set (kg × reps) */
   sameInARow: number;
   /** what the next workout asks for in its first set: the app's own target (engine/training `nextTarget`), so the Coach and the workout say the same */
-  next?: { kg: number; reps: number };
+  next?: { kg: number; reps: number; why?: string };
   /** A gain in another comparable working set while the best set was unchanged. */
   otherSetGain?: { kg: number; fromReps: number; toReps: number };
 }
+/** why the next one isn't simply one more rep, in the Coach's own words to pass on */
+const NEXT_WHY: Partial<Record<Suggestion['kind'], string>> = { ease: 'lighter, back after a break', push: 'stuck, so a step heavier for fewer reps', back: 'stuck under the range, so a step lighter for more reps', 'add-weight': 'the top of the range is reached' };
 interface OpenWorkout {
   id: string;
   name: string;
@@ -320,8 +322,8 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const past = performancesByExercise(records, [...idOf.values()]);
   for (const [l, id] of idOf) {
     const history = (past.get(id) ?? []).filter((p) => sessionDay(p.session, dayStart) <= today);
-    const aim = nextTarget({ records, x: exerciseInfo(id, records), past: history, lastRoutineId: history[0]?.session.routineId, now: o.now }).sets[0];
-    if (aim?.kg !== undefined && aim.reps !== undefined) l.next = { kg: aim.kg, reps: aim.reps };
+    const target = nextTarget({ records, x: exerciseInfo(id, records), past: history, lastRoutineId: history[0]?.session.routineId, now: o.now }), aim = target.sets[0];
+    if (aim?.kg !== undefined && aim.reps !== undefined) l.next = { kg: aim.kg, reps: aim.reps, ...(NEXT_WHY[target.kind] ? { why: NEXT_WHY[target.kind] } : {}) };
   }
   lifts.sort((a, b) => b.best.length - a.best.length || a.exercise.localeCompare(b.exercise));
 
@@ -399,7 +401,7 @@ export function renderTraining(t: TrainingFacts, question?: string): string[] {
   }
   if (t.lifts.length) {
     out.push('LIFTS (best working set per session, oldest first):');
-    for (const l of t.lifts) out.push(`- ${l.exercise}: ${l.best.map((b) => `${b.kg}×${b.reps} (${b.day})`).join(', ')}; ${l.status}${l.sameInARow >= 3 ? `; same best set ${l.sameInARow} sessions in a row` : ''}${l.otherSetGain ? `; another working set improved at ${l.otherSetGain.kg} kg from ${l.otherSetGain.fromReps} to ${l.otherSetGain.toReps} reps` : ''}`);
+    for (const l of t.lifts) out.push(`- ${l.exercise}: ${l.best.map((b) => `${b.kg}×${b.reps} (${b.day})`).join(', ')}; ${l.status}${l.sameInARow >= 3 ? `; same best set ${l.sameInARow} sessions in a row` : ''}${l.otherSetGain ? `; another working set improved at ${l.otherSetGain.kg} kg from ${l.otherSetGain.fromReps} to ${l.otherSetGain.toReps} reps` : ''}${l.next ? `; next ${l.next.kg} kg × ${l.next.reps}${l.next.why ? ` (${l.next.why})` : ''}` : ''}`);
   }
   const history = requestedSetHistory(t, question);
   if (history.length > LIFTS_PER_REQUEST) out.push(`Last set details for the most recent ${LIFTS_PER_REQUEST} matching lifts are shown; other lifts are omitted.`);
@@ -459,6 +461,7 @@ export function trainingNumbers(t: TrainingFacts, question?: string): number[] {
     out.push(l.sameInARow, l.best.length);
     for (const b of l.best) out.push(b.kg, b.reps);
     if (l.otherSetGain) out.push(l.otherSetGain.kg, l.otherSetGain.fromReps, l.otherSetGain.toReps);
+    if (l.next) out.push(l.next.kg, l.next.reps);
   }
   for (const h of requestedSetHistory(t, question).slice(0, LIFTS_PER_REQUEST)) {
     out.push(h.sets.length);

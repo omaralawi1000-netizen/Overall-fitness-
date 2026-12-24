@@ -95,6 +95,20 @@ export function standIns(records: AnyRecord[], exerciseId: string, o: { routine?
   }).sort((a, b) => b.score - a.score).slice(0, o.limit ?? 5).map(({ score: _s, ...x }) => x);
 }
 
+const BESIDE: Record<string, string[]> = { quads: ['hamstrings', 'glutes', 'calves'], hamstrings: ['quads', 'glutes'], glutes: ['quads', 'hamstrings'], calves: ['quads', 'hamstrings'], biceps: ['back'], back: ['biceps'], triceps: ['chest', 'shoulders'], chest: ['triceps', 'shoulders'], shoulders: ['chest', 'triceps'] };
+/** For a muscle the plan leaves out: the exercise to add and the routine it belongs in, done before or with gear they use first. */
+export function addFor(records: AnyRecord[], muscle: string): { exerciseId: string; routine: Routine } | undefined {
+  const plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted), week = new Set(plan?.mode === 'weekly' ? Object.values(plan.weekly) : []);
+  const all = routinesOf(records).filter((r) => week.has(r.id)), sets = (r: Routine, m: string[]) => r.items.reduce((n, i) => n + (m.includes(exerciseInfo(i.exerciseId, records).muscles[0]) ? i.workingSets ?? 3 : 0), 0);
+  // beside what it works with, and in the shorter one of two
+  const routine = [...all].sort((a, b) => sets(b, BESIDE[muscle] ?? []) - sets(a, BESIDE[muscle] ?? []) || a.items.length - b.items.length)[0];
+  if (!routine) return;
+  const mine = CATALOG.filter((x) => x.muscles[0] === muscle && !timed(x.logType)), past = performancesByExercise(records, mine.map((x) => x.id));
+  const used = new Set(all.flatMap((r) => r.items.flatMap((i) => CATALOG_BY_ID.get(i.exerciseId)?.equipment ?? [])));
+  const score = (x: CatalogExercise) => (past.get(x.id)?.length ? 2 : 0) + (x.equipment.every((q) => used.has(q)) ? 1 : 0), best = [...mine].sort((a, b) => score(b) - score(a))[0];
+  return best && { exerciseId: best.id, routine };
+}
+
 export interface PlanCheck {
   /** exercises of one routine that do the same thing */
   twice: { routine: string; exerciseIds: string[] }[];

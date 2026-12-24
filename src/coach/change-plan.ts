@@ -144,7 +144,9 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       const e = createRoutine(records, { name: s.routine, items });
       if (!e.ok) return { why: 'it needs a name in routine' };
       const made = (e.ops[0] as { record: unknown }).record as Routine;
-      return { ops: e.ops, label: `${da ? 'Nyt program' : 'New routine'} ${made.name}: ${runs(items).map((run) => run.map((i) => `${name(i.exerciseId)} ${RANGE(i, records)}`).join(' + ')).join(', ')}` };
+      return { ops: e.ops, label: `${da ? 'Nyt program' : 'New routine'} ${made.name}: ${runs(items).map((run) => run.map((i) => `${name(i.exerciseId)} ${RANGE(i, records)}`).join(' + ')).join(', ')}`,
+        // "two days maybe" got "say Monday and Thursday" and a routine that stood on no day (24 Dec)
+        says: ' It stands on no day yet: when you know their days, or name some in your reply, put it on them in the same go with week or day.' };
     }
     case 'rename': case 'delete': {
       const r = findRoutine(records, s.routine);
@@ -542,7 +544,7 @@ const GO = /(?<!\p{L})(?:set (?:it|this|that|them|me) up|save|use (?:it|this|tha
 const NO_CHANGE = 'there is no change called';
 /** The step this one puts right: the same exercise, goal, setting or new routine said again, better. "5 sets" and then "5x5" is one change, not two on a button. */
 function betterOf(steps: PlanStep[], s: PlanStep): number {
-  if (!['numbers', 'swap', 'goal', 'setting', 'new', 'week', 'start'].includes(s.change)) return -1;
+  if (!['numbers', 'swap', 'goal', 'setting', 'new', 'week', 'start', 'own_food', 'promise'].includes(s.change)) return -1;
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   return steps.findIndex((x) => x.change === s.change && (['week', 'start'].includes(s.change) || (same(x.routine, s.routine) && same(x.exercise, s.exercise) && same(x.when, s.when)))
     && (s.change !== 'numbers' || Object.keys({ ...numbersOf(x.to), ...(weightOf(x.to) ? { kg: 1 } : {}) }).every((k) => k in { ...numbersOf(s.to), ...(weightOf(s.to) ? { kg: 1 } : {}) })));

@@ -201,7 +201,8 @@ const round = (kg: number) => Math.round(kg * 1000) / 1000;
 const endOf = (p: Performance) => p.session.endedAt ?? p.session.startedAt ?? p.session.at;
 const DAY_MS = 86_400_000;
 /** Away from a lift this long: start 10 % lighter, 20 % after eight weeks. */
-const AWAY_DAYS = 21, LONG_AWAY_DAYS = 56;
+export const AWAY_DAYS = 21;
+const LONG_AWAY_DAYS = 56;
 
 /**
  * How many of the newest workouts of a weighted lift were a dip to look past: a light week or a bad day. Set 1 at 90 % or

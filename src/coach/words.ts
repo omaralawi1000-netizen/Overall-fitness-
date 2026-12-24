@@ -45,10 +45,10 @@ const TO_DO: [RegExp, string][] = [
   [/^logged /iu, 'Log '], [/^changed /iu, 'Change '], [/^moved /iu, 'Move '], [/^skipped /iu, 'Skip '], [/^started /iu, 'Start '], [/^undid: /iu, 'Undo: '],
   [/^remembered /iu, 'Remember '], [/^updated /iu, 'Update '], [/^forgot /iu, 'Forget '], [/^closed /iu, 'Close '],
   [/^copied /iu, 'Copy '], [/^removed /iu, 'Remove '], [/^deleted /iu, 'Delete '], [/^saved /iu, 'Save '], [/^added /iu, 'Add '], [/^fixed /iu, 'Fix '], [/^finished /iu, 'Finish '], [/^paused /iu, 'Pause '],
-  [/^threw away: /iu, 'Throw away '], [/^took /iu, 'Take '], [/^goal: /iu, 'Save the goal: '],
+  [/^threw away: /iu, 'Throw away '], [/^took /iu, 'Take '], [/^goal: /iu, 'Save the goal: '], [/^promised(?=[: ])/iu, 'Promise'],
   [/^loggede /iu, 'Log '], [/^rettede /iu, 'Ret '], [/^flyttede /iu, 'Flyt '], [/^sprang over /iu, 'Spring over '], [/^startede /iu, 'Start '], [/^fortrød: /iu, 'Fortryd: '],
   [/^huskede /iu, 'Husk '], [/^glemte /iu, 'Glem '], [/^afsluttede /iu, 'Afslut '],
-  [/^kopierede /iu, 'Kopiér '], [/^slettede /iu, 'Slet '], [/^fjernede /iu, 'Fjern '], [/^gemte /iu, 'Gem '], [/^tilføjede /iu, 'Tilføj '], [/^droppede /iu, 'Drop '], [/^smed væk: /iu, 'Smid væk: '], [/^tog /iu, 'Tag '], [/^mål: /iu, 'Gem målet: '],
+  [/^kopierede /iu, 'Kopiér '], [/^slettede /iu, 'Slet '], [/^fjernede /iu, 'Fjern '], [/^gemte /iu, 'Gem '], [/^tilføjede /iu, 'Tilføj '], [/^droppede /iu, 'Drop '], [/^smed væk: /iu, 'Smid væk: '], [/^tog /iu, 'Tag '], [/^mål: /iu, 'Gem målet: '], [/^lovede(?=[: ])/iu, 'Lov'],
 ];
 export function offerLabel(label: string, lang: 'en' | 'da'): string {
   const found = TO_DO.find(([re]) => re.test(label));

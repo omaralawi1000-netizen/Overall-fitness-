@@ -31,14 +31,14 @@ describe('the table', () => {
     const { e } = await fresh();
     const got = Object.fromEntries(SETTING_KEYS.map((k) => [k, readSetting(e.allRecords(), k)]));
     expect(got).toEqual({ language: 'en', name: null, weightUnit: 'kg', distanceUnit: 'km', lengthUnit: 'cm', dayStartHour: 0, weekStart: 1,
-      restSeconds: 120, birthYear: null, sex: null, heightCm: null, goalWeightKg: null, kcal: null, protein: null, carbs: null, fat: null, fibre: null, waterMl: null });
+      restSeconds: 120, coachFirst: 'on', birthYear: null, sex: null, heightCm: null, goalWeightKg: null, kcal: null, protein: null, carbs: null, fat: null, fibre: null, waterMl: null });
     expect(e.allRecords()).toEqual([]);
   });
 
   it.each([
     ['language', 'da', 'da'], ['language', 'Dansk', 'da'], ['name', '  Jonas ', 'Jonas'], ['weightUnit', 'LB', 'lb'],
     ['distanceUnit', 'mi', 'mi'], ['lengthUnit', 'in', 'in'], ['dayStartHour', '4', 4], ['weekStart', 'søndag', 0],
-    ['weekStart', 'Monday', 1], ['restSeconds', 92, 90], ['kcal', '2500', 2500], ['protein', 160.4, 160], ['waterMl', 3000, 3000],
+    ['weekStart', 'Monday', 1], ['coachFirst', 'fra', 'off'], ['restSeconds', 92, 90], ['kcal', '2500', 2500], ['protein', 160.4, 160], ['waterMl', 3000, 3000],
     ['birthYear', '2004', 2004], ['sex', 'Kvinde', 'female'], ['heightCm', '181,4', 181], ['goalWeightKg', '82,5', 82.5],
   ] as [SettingKey, unknown, unknown][])('%s takes %o', async (key, raw, want) => {
     const { e } = await fresh();

@@ -141,6 +141,7 @@ describe('food', () => {
     expect(savedItems(p.all(), 'recipe')).toHaveLength(1);
   });
   it('a food of their own from its label, then one bar of it', async () => {
+    const twice = planDesk((await person()).all(), (await person()).env()); for (const protein of [20, 21]) twice.run(st('own_food', 'Date bar', `per 100 g: kcal 417, protein ${protein}`)); expect(twice.steps()).toHaveLength(1);
     const p = await person(), r = await make(p, [st('own_food', 'Gym bar', 'per 100 g: kcal 380, protein 33, carbs 40, fat 12, salt 0.5; bar 45 g')]);
     expect(r.label).toBe('Added your food Gym bar: 380 kcal, 33 g protein per 100 g');
     expect((await make(p, [st('log_saved', 'gym bar')])).label).toBe('Logged Gym bar, 1 bar: 171 kcal, 15 g protein');
@@ -246,7 +247,9 @@ describe('"just give me something"', () => {
   });
   it('one of their own, or an empty one; a better list takes the first one\'s place', async () => {
     const p = await person(), legs = await make(p, [st('start', 'legs')]); expect(openDrafts(p.all())[0]).toMatchObject({ name: 'Legs', routineId: 'legs' }); await legs.undo();
-    const none = await make(p, [st('start')]); expect(openDrafts(p.all())[0].name).toBe('Workout'); expect(none.label).toBe('Started an empty workout'); await none.undo();
+    // "I'm at the gym, what do I do?" got an empty workout beside a routine of their own (24 Dec)
+    expect(said(p, st('start'))).toContain('a routine of theirs as thing (Push');
+    const none = await make(p, [st('start', 'empty')]); expect(openDrafts(p.all())[0].name).toBe('Workout'); expect(none.label).toBe('Started an empty workout'); await none.undo();
     const d = planDesk(p.all(), p.env()); d.run(st('start', 'Quick', 'bench press 3x8')); d.run(st('start', 'Quick one', 'bench press 3x8, seated cable row 3x10')); expect(d.steps().map((x) => x.exercise)).toEqual(['Quick one']);
   });
   it('not beside an open one, not for tomorrow, and not with an exercise nobody knows', async () => {
@@ -331,6 +334,39 @@ describe('goals', () => {
     expect(said(p, st('goal', '', 'weight 80 kg', '2026-12-01'))).toContain('the date has to be after today');
     expect(said(p, st('goal', '', 'bench press 100 kg'))).toMatch(/^(?:NOT POSSIBLE: say for how many reps|READY)/u);
     expect(said(p, st('goal', '', 'weight 80 kg', 'next summer'))).toContain('YYYY-MM-DD');
+  });
+});
+
+describe('a promise for the week', () => {
+  const notes = (p: P) => p.all().flatMap((r) => (r.kind === 'memory' && !r.deleted && r.focus ? [`${r.text} (${r.focus.kind} ${r.focus.target}, week ${r.focus.week})`] : []));
+  const facts = (p: P) => renderFacts(buildFacts(p.all(), { now: p.c.now(), tz: TZ })).split('\n').filter((l) => l.includes('[promise]') || /ended 2026/u.test(l));
+  it('"I will log every day this week" is counted by the app, and the Coach sees how it goes', async () => {
+    const p = await person(), r = await make(p, [st('promise', 'log food', 'every day', 'this week')]);
+    // a Tuesday, and Monday has food on it
+    expect(r.label).toBe('Promised: Log everything you eat on 7 days');
+    expect(notes(p)).toEqual(['Log everything you eat on 7 days (logFood 7, week 2026-12-21)']);
+    expect(facts(p)[0]).toMatch(/until 2026-12-27\): still running, 2 of 7$/u);
+    await r.undo();
+  });
+  it('next week, a new number in the same go, and one said again is one', async () => {
+    const p = await person(), r = await make(p, [st('promise', 'protein', '150 g', 'next week'), st('promise', 'protein', '170 g', 'next week')]);
+    expect(r.label).toBe('Promised for next week: 170 g of protein a day');
+    expect(notes(p)).toEqual(['170 g of protein a day (protein 170, week 2026-12-28)']);
+    expect(said(p, st('promise', 'protein', '170 g', 'next week'))).toContain('they promised exactly that already');
+  });
+  it('sessions, sets, a muscle and a lift, in both languages; anything else is a note', async () => {
+    const p = await person(), label = (x: St, lang: 'en' | 'da' = 'en') => said(p, x, lang).split('. It counts')[0];
+    expect(label(st('promise', 'all my workouts'))).toBe('READY: Promised: Get all 2 planned sessions in');
+    expect(label(st('promise', 'finish all my sets'))).toBe('READY: Promised: Finish the sets you planned');
+    expect(label(st('promise', 'chest sets', '12'))).toBe('READY: Promised: At least 12 sets for chest');
+    expect(label(st('promise', 'beat bench press', '', 'next week'))).toBe('READY: Promised for next week: Beat your best set in Barbell Bench Press');
+    expect(label(st('promise', 'logge mad', '5 dage', 'næste uge'), 'da')).toBe('READY: Lovede for næste uge: Log al maden 5 dage');
+    expect(said(p, st('promise', 'stop smoking'))).toContain('Anything else goes in remember');
+  });
+  it('a button made last week still means that week, and says it is over', async () => {
+    const p = await person(), desk = planDesk(p.all(), p.env());
+    desk.run(st('promise', 'sessions', '3', '', 'no'));
+    expect(planSteps(p.all(), desk.steps(), { ...p.env(), today: '2026-12-29', now: at('2026-12-29') })).toEqual({ why: 'that week is over' });
   });
 });
 

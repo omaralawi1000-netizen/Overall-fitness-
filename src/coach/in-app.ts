@@ -23,6 +23,7 @@ import { FOOD_CHANGES, foodStep, spanIn, usualOf } from './in-app-food';
 import { restLine, setIn, WORKOUT_CHANGES, workoutStep } from './in-app-workout';
 import type { ToolSpec } from './look-back';
 import { dated, daysIn, type Env, findExercise, findRoutine, type PlanStep, type Tried } from './plan-words';
+import { nextWeek, promiseStep } from './promise';
 
 export const IN_APP_TOOL: ToolSpec = {
   name: 'do_in_app',
@@ -38,7 +39,7 @@ export const IN_APP_TOOL: ToolSpec = {
     '- recipe: the dish | "400 g minced beef, 100 g onion, 200 g pasta, serves 4" (cooked 900 g if weighed). One that isn\'t in the food list: "naan 120 g = 350 kcal 11 protein".',
     '- own_food: a name | the label: "per 100 g: kcal 380, protein 8, carbs 60, fat 12, fibre 5; bar 45 g". forget_saved: a saved meal, recipe or own food goes.',
     'WORKOUT',
-    '- start: a workout for right now that is not in their plan ("just give me something", "a quick upper") | its exercises as in change_plan new: "lat pulldown 3x8-10, seated cable row 3x10, dumbbell curl 3x12". You choose them: what fits the day, the gear and what is rested, no more than the time they have. Weights come from their log. Empty = an empty workout. Their own routine is started with start_workout.',
+    '- start: a workout for right now that is not in their plan ("just give me something", "a quick upper") | its exercises as in change_plan new: "lat pulldown 3x8-10, seated cable row 3x10, dumbbell curl 3x12". You choose them: what fits the day, the gear and what is rested, no more than the time they have. Weights come from their log. The word empty as thing = a blank one. Their own routine ("what do I do now?" at the gym, too) is started with start_workout.',
     '- finish: the open workout is done | the minutes if they said them. discard: it is thrown away. pause, resume. rest: | "skip", "+30", "-15", or a length to start one ("90", "2 min").',
     '- fix_set: a set already logged or ticked, of any day: "bench press set 2", "last squat set", "all rows sets" | what it was ("80x8", "82.5 kg", "7 reps", "not done", "delete", "add 80x8"). Not for logging a new one.',
     '- fix_workout: a workout by its name | "name Push B", "note shoulder felt fine", "55 minutes", "start 17:30", a date, "finished" (left open or thrown away by mistake), or "delete".',
@@ -46,6 +47,7 @@ export const IN_APP_TOOL: ToolSpec = {
     '- exercise_note: an exercise | a note on it. when empty: it stands there in every workout ("seat 4, slow down"). when a day: how it went in that workout ("left shoulder felt tight"), shown the next time. Empty to takes it off. A fact about them goes in remember instead.',
     'GOALS',
     '- goal: their words, or the goal it is about | "weight 80 kg", "bench press 100 kg x 5", "pull-ups 12 reps", "plank 120 s", "4 lifting a week" (lifting, sport or any), "done", "drop", "plan: what you two agreed" or empty for words only. when = the date to reach it. It answers where they are now and the pace it takes: say it when that is not realistic. This is the way to save a goal, not remember.',
+    '- promise: something for this week or the next (when = "next week") that the app then counts: log food (to = days), sessions, protein (to = grams a day), finish my sets, sets for a muscle, beat an exercise. "I will log every day this week" is this, not remember.',
     'APP',
     `- setting: one of these | its value. ${SETTING_KEYS.filter((k) => k !== 'goalWeightKg').map((k) => `${k} (${SETTINGS[k].values})`).join('; ')}. Daily targets go with set_target; empty here takes a target away.`,
     '- new_exercise: the name of one the app lacks | "chest, triceps; dumbbell; reps" (muscles; gear; reps, time, distance, bodyweight or assisted). An own one that is there already gets what to says ("name Tyre flip heavy", other muscles). forget_exercise: one of their own. weight_jump: an exercise | the smallest step it can go up ("1.25 kg"; empty = the usual). copy_routine: a routine | the new name.',
@@ -66,7 +68,7 @@ export const IN_APP_TOOL: ToolSpec = {
   },
 };
 
-const REST = new Set(['goal', 'setting', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
+const REST = new Set(['goal', 'promise', 'setting', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
 /** the changes of this tool; the plan's are change-plan.ts */
 export const inApp = (change: string) => FOOD_CHANGES.has(change) || WORKOUT_CHANGES.has(change) || REST.has(change);
 
@@ -87,6 +89,7 @@ export function whichDay(s: PlanStep, env: Env): string | undefined {
 /** Days in words become dates, so a button tapped tomorrow still means the day it was offered for. A weekday is the last one. */
 export function frozen(s: PlanStep, today: string): PlanStep {
   if (s.change === 'goal') return { ...s, when: dated(s.when, today) };
+  if (s.change === 'promise') return { ...s, when: nextWeek(s) ? addDays(today, 7) : daysIn(s.when, today)?.[0] ?? today };
   const over = s.change === 'wrong_food' ? spanIn(s.when, today) : undefined;
   if (over) return { ...s, when: over.from === over.to ? over.to : `${over.from} to ${over.to}` };
   const food = FOOD_CHANGES.has(s.change), to = (food && s.change !== 'wrong_food') || s.change === 'fix_workout' ? daysIn(s.to, today, true)?.[0] ?? (s.change === 'copy_food' ? today : undefined) : undefined;
@@ -94,17 +97,18 @@ export function frozen(s: PlanStep, today: string): PlanStep {
 }
 
 export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
-  if (s.when && !daysIn(s.when, env.today) && s.change !== 'goal') return { why: `when "${s.when}" is no day the app can read: yesterday, a weekday or YYYY-MM-DD` };
+  if (s.when && !daysIn(s.when, env.today) && s.change !== 'goal' && s.change !== 'promise') return { why: `when "${s.when}" is no day the app can read: yesterday, a weekday or YYYY-MM-DD` };
   if (FOOD_CHANGES.has(s.change)) return foodStep(records, s, env);
   if (WORKOUT_CHANGES.has(s.change)) return workoutStep(records, s, env);
   const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), thing = s.exercise.trim(), to = s.to.trim();
   switch (s.change) {
     case 'goal': return goalStep(records, thing, to, s.when, env);
+    case 'promise': return promiseStep(records, thing, to, s.when, env);
     case 'setting': {
       const w = thing.toLowerCase().replace(/[^\p{L}]/gu, ''), key = SETTING_KEYS.find((k) => k.toLowerCase() === w || SETTINGS[k].label.some((l) => l.toLowerCase().replace(/[^\p{L}]/gu, '') === w));
       if (!key) return { why: `there is no setting called "${thing}". There is: ${SETTING_KEYS.join(', ')}` };
       if (key === 'goalWeightKg') return { why: 'a goal weight is a goal: use goal with "weight 80 kg"' };
-      const value = SETTINGS[key].parse(/^(?:none|empty|off|ingen|tom)$/iu.test(to) ? '' : to), was = readSetting(records, key);
+      const value = SETTINGS[key].parse(/^(?:none|empty|off|ingen|tom)$/iu.test(to) && key !== 'coachFirst' ? '' : to), was = readSetting(records, key);
       if (value === undefined) return { why: `${key} takes ${SETTINGS[key].values}` };
       if (value === was) return { why: `it is ${shown(key, value, false)} already` };
       return { ops: settingOps(records, key, value, { now: env.now, tz: env.tz, source: 'coach' }), label: `${SETTINGS[key].label[da ? 1 : 0]}: ${shown(key, was, da)} → ${shown(key, value, da)}` };

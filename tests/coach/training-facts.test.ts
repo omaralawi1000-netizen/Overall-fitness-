@@ -108,6 +108,9 @@ describe('training facts', () => {
     expect(s.training.weeks).toEqual([1, 1, 1, 1]);
     expect(renderFacts(s)).toMatch(/row[^\n]*70×8[^\n]*flat; same best set 4 sessions in a row/i);
     expect(sheetNumbers(s)).toContain(4);
+    // the weight the next workout opens with stands beside every lift: without it "what do I bench today?" got 95 while Home said 96 (24 Dec)
+    expect(renderFacts(s)).toMatch(/row[^\n]*next 72\.5 kg × 6 \(stuck, so a step heavier for fewer reps\)/i); expect(renderFacts(s)).toMatch(/bench[^\n]*next 85 kg × 7(?: |\n|$)/i);
+    expect(renderFacts(buildFacts(rs, { now: NOW + 40 * 86_400_000, tz: TZ }))).toMatch(/lighter, back after a break/);
   });
 
   it("today's plan and the next week come from the weekly plan, overrides and cleared days", () => {

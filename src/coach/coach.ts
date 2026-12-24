@@ -60,7 +60,7 @@ How you answer:
 - When you suggest food for a gap, name food that really closes it (protein: meat, fish, eggs, dairy, beans; a salad adds almost none).
 - Separate what the data shows, what it suggests, and what is a guess. Never claim a cause from one signal. General research (KNOWLEDGE) is not a fact about this person: say which is which.
 - Use MEMORY: never ask what it already says; respect stated preferences, but still name a real risk once. ENDED items are past.
-- One next weight: the "next" in LIFTS is what the workout itself will ask for, so it is your advice too, also in the weeks after. Don't set another weight beside it, in words or in a note, unless they ask for one.
+- One next weight: the "next" in LIFTS is what the workout itself will ask for in the first set, so it is your answer to "what do I lift today?" too, also when they are stuck or back after a break. Don't set another weight or rep goal beside it, in words or in a note, unless they ask for one.
 - Condition first: if the right plan depends on something you don't know (weigh-in timing, goal, injury), your FIRST sentence asks it or states the condition ("If you've already weighed in, …"). Never put that question last. Otherwise answer, and ask at most one question, at the end.
 - Say it once: a finding, a number, a warning or "log more" that you gave in this talk is known. Bring it up again only when it changed or they ask, and never answer two questions in a row with the same advice.
 - Restraint and scope: answer only what was asked. A passing remark gets a short, human reply, not a plan, not a memory, not a change, and no advice on a topic the person didn't raise.
@@ -479,7 +479,7 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
 }
 
 /** the one question in an answer offers something: "Want me to put it in your plan?" */
-export const OFFERS = /(?:want me to|shall i|should i|do you want|would you like|is it ok if i|skal jeg|vil du have|må jeg)(?!\p{L})[^?]*\?/iu;
+export const OFFERS = /(?:(?:want me to|shall i|should i|do you want|would you like|is it ok if i|skal (?:jeg|den|det|de)|vil du have|må jeg)(?!\p{L})|(?<![\p{L}'’] ?)want (?!to\b|the (?:details|why)\b))[^?]*\?/iu;
 /** the app's own line under an answer whose change waits on the Apply button; once the person taps it the line is no
  *  longer true, so the page leaves it out (13 Dec preview run) */
 export const OFFER_LINES = {

@@ -8,6 +8,9 @@ import type { Engine } from '../engine/engine';
 import { dayKeyAt } from '../engine/time';
 import { newId } from '../engine/util';
 import { apply, check, savedReceipt, type Proposal } from './actions';
+import { planStamp, planSteps } from './change-plan';
+import { leftAlone, notices, pickNotice, type Noticed } from './notice';
+import type { PlanStep } from './plan-words';
 import type { Page } from './app-guide';
 import { PHOTO_MESSAGES, type Photo } from './photo';
 import { hasCheckInPermission, retainedWithdrawalText, takeDueCheckIn } from './check-in';
@@ -25,7 +28,7 @@ import type { Passage, Searcher } from './search';
 /** Small saved values: the web page's localStorage, the phone's own key-value store. Reads never throw. */
 export interface Kept { get<T>(k: string, d: T): T; put(k: string, v: unknown): void }
 
-export const CHAT_KEYS = { talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 'a2:coach.spend', sent: 'a2:coach.exported', searches: 'a2:coach.searches' } as const;
+export const CHAT_KEYS = { talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 'a2:coach.spend', sent: 'a2:coach.exported', searches: 'a2:coach.searches', noticed: 'a2:coach.noticed' } as const;
 
 /** searches the Coach may start on its own a day (docs/coach/MODELS-AND-SEARCH.md §4); the ones the person asks for never count */
 export const COACH_SEARCHES_A_DAY = 10;
@@ -50,6 +53,8 @@ export interface Card {
   lang?: 'en' | 'da';
   transient?: true;
   thumb?: 'up' | 'down';
+  /** the Coach brought this up by itself (notice.ts), and which situation it is about */
+  first?: string;
 }
 export interface Msg {
   id: string;
@@ -225,6 +230,44 @@ export function coachChat(o: ChatOptions) {
       return { ok: true as const };
     });
 
+  const noticed = () => o.kept.get<Noticed>(CHAT_KEYS.noticed, { told: {}, cold: {} });
+  /** What the Coach brought up on an earlier day and nobody answered goes, so the talk never fills up with its questions. */
+  const unanswered = () => { const was = noticed(), tail = msgs.at(-1); return !busy && tail?.a?.first && tail.id === was.msg && was.day !== todayKey() && !tail.a.offer?.applied ? tail : undefined; };
+  const dropUnanswered = () => {
+    const was = noticed(), tail = unanswered();
+    if (!tail) return;
+    msgs = msgs.slice(0, -1);
+    if (talk.convo.at(-1)?.text === tail.text) talk.convo = talk.convo.slice(0, -1);
+    talk.pending = [];
+    keep();
+    o.kept.put(CHAT_KEYS.noticed, leftAlone(was, todayKey()));
+    o.onPrune?.([tail.id]);
+  };
+  /** The Coach's own first words of the day, with a button when the app can do it. Not in a workout, not in a talk that is going on. */
+  const speakFirst = (): Msg | null => {
+    const e = o.engine(), today = todayKey(), tail = msgs.at(-1), was = noticed();
+    if (talk.guest || busy || tail?.waiting || was.day === today || e.all('settings')[0]?.coachFirst === 'off') return null;
+    // a question of an answer from a moment ago is still on the table, a button of it a while longer
+    if (tail && now() - tail.at < (talk.pending.length || talk.askedAmount ? 6 : 0.5) * 3_600_000) return null;
+    const lang = o.lang(), env = { today, now: now(), tz: o.tz(), lang }, records = e.allRecords();
+    const made = (steps: PlanStep[]) => { const x = planSteps(records, steps, env); return 'ops' in x ? x : undefined; };
+    // without the AI a question of its own would lead nowhere: only what the phone can do or say by itself
+    const all = notices(records, env, (steps) => !!made(steps)).filter((n) => !o.hasKey || o.hasKey() || n.steps || !n.text.includes('?'));
+    const { kept, notice } = pickNotice(all, was, today);
+    if (!notice) { o.kept.put(CHAT_KEYS.noticed, kept); return null; }
+    const ops = notice.steps && made(notice.steps), offer = ops && { id: newId(), label: ops.label, proposal: { name: 'change_plan' as const, steps: notice.steps!, stamp: planStamp(records, ops.ops) } };
+    const m: Msg = { id: newId('c'), role: 'co', text: notice.text, at: now(), a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did: [], ...(offer ? { offer } : {}), slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang, first: notice.id } };
+    last = null;
+    refreshMemoryContext(talk, e, today);
+    talk.lastDid = []; delete talk.lastActions; delete talk.askedAmount; delete talk.openPortion;
+    talk.pending = offer ? [offer] : [];
+    talk.convo = [...talk.convo, { role: 'coach' as const, text: m.text }].slice(-24);
+    msgs.push(m);
+    keep();
+    o.kept.put(CHAT_KEYS.noticed, { ...kept, msg: m.id });
+    return m;
+  };
+
   /** the photo that came with this message, or with one of the last before it */
   const inFront = async (): Promise<(Photo & { fresh: boolean }) | undefined> => {
     const mine = msgs.filter((m) => m.role === 'me').slice(-PHOTO_MESSAGES), m = [...mine].reverse().find((x) => x.photo), photo = m && (await o.readPhoto?.(m.photo!));
@@ -397,10 +440,11 @@ export function coachChat(o: ChatOptions) {
       });
     },
 
-    /** Deliver one due event-based check-in when opening an idle chat. Returns the added message, or null when none is due. */
+    /** Opening an idle talk: a check-in they agreed to comes first; else the one thing worth bringing up today (notice.ts). Returns the added message, or null. */
     async checkInOnOpen(): Promise<Msg | null> {
+      dropUnanswered();
       const idle = () => !talk.guest && !busy && !msgs.at(-1)?.waiting && !talk.pending.length && !talk.askedAmount;
-      if (!idle()) return null;
+      if (!idle()) return speakFirst();
       const e = o.engine();
       let added: Msg | null = null;
       await takeDueCheckIn(e, now(), (item) => {
@@ -417,7 +461,7 @@ export function coachChat(o: ChatOptions) {
         added = question;
         return true;
       });
-      return added;
+      return added ?? speakFirst();
     },
 
     /**
@@ -444,9 +488,9 @@ export function coachChat(o: ChatOptions) {
     visibleMsgs(): Msg[] {
       const e = o.engine();
       const records = e.allRecords();
-      const t = now();
+      const t = now(), gone = unanswered();
       return msgs.filter((m) => {
-        if (m.role !== 'checkIn') return true;
+        if (m.role !== 'checkIn') return m !== gone;
         const item = e.get<'coachItem'>(m.id);
         return !!item && hasCheckInPermission(item, records, t);
       });

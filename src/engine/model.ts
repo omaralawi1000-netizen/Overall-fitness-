@@ -307,6 +307,8 @@ export interface Settings extends Envelope {
   /** their own weight jump per exercise id, in kg; without one the standard step counts (`incrementFor`) */
   weightSteps?: Record<string, number>;
   name?: string;
+  /** 'off': the Coach doesn't bring anything up by itself when they open the talk (src/coach/notice.ts) */
+  coachFirst?: 'off';
   /** About the person, all optional. Stored in cm and kg, whatever the display units. */
   body?: { birthYear?: number; sex?: 'male' | 'female'; heightCm?: number; goalWeightKg?: number };
 }

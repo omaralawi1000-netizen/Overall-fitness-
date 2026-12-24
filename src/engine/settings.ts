@@ -25,7 +25,7 @@ export const defaultSettings = () => ({
 
 /** null = not set (only a name or a target can be empty) */
 export type SettingValue = string | number | null;
-type Values = Pick<Settings, 'language' | 'dayStartHour' | 'weekStart' | 'units' | 'restDefaultSec' | 'targets' | 'name' | 'body'>;
+type Values = Pick<Settings, 'language' | 'dayStartHour' | 'weekStart' | 'units' | 'restDefaultSec' | 'targets' | 'name' | 'body' | 'coachFirst'>;
 export interface SettingSpec {
   label: [en: string, da: string];
   /** the allowed values in words, for a screen or the Coach */
@@ -95,6 +95,10 @@ export const SETTINGS = {
     label: ['Default rest', 'Standardpause'], values: '15–600 seconds, in steps of 5', get: (s) => s.restDefaultSec,
     parse: within(15, 600, 5), patch: (v) => ({ restDefaultSec: v }),
   } as SettingSpec,
+  coachFirst: {
+    label: ['Coach speaks first', 'Coachen taler først'], values: 'on | off', get: (s) => s.coachFirst ?? 'on',
+    parse: choice({ on: 'on', yes: 'on', 'til': 'on', ja: 'on', off: 'off', no: 'off', fra: 'off', nej: 'off' }), patch: (v) => ({ coachFirst: v === 'off' ? 'off' : null }),
+  } as SettingSpec,
   birthYear: body('birthYear', ['Birth year', 'Fødselsår'], 'a year from 1900', (raw) => within(1900, new Date().getFullYear(), 1)(raw)),
   sex: body('sex', ['Sex', 'Køn'], 'male | female', choice({ male: 'male', man: 'male', mand: 'male', female: 'female', woman: 'female', kvinde: 'female' })),
   heightCm: body('heightCm', ['Height', 'Højde'], '100–250 cm', within(100, 250, 1)),
@@ -111,7 +115,7 @@ export function readSetting(records: readonly AnyRecord[], key: SettingKey): Set
 }
 
 export const shown = (key: SettingKey, v: SettingValue, da: boolean) =>
-  v === null ? '–' : key === 'weekStart' ? (v === 1 ? (da ? 'mandag' : 'Monday') : (da ? 'søndag' : 'Sunday'))
+  v === null ? '–' : key === 'coachFirst' ? (v === 'off' ? (da ? 'fra' : 'off') : (da ? 'til' : 'on')) : key === 'weekStart' ? (v === 1 ? (da ? 'mandag' : 'Monday') : (da ? 'søndag' : 'Sunday'))
     : key === 'heightCm' ? `${v} cm` : key === 'goalWeightKg' ? `${v} kg`
     : key === 'dayStartHour' ? `${String(v).padStart(2, '0')}:00` : key === 'restSeconds' ? `${v} s`
     : Object.hasOwn(TARGET_UNIT, key) ? `${v} ${TARGET_UNIT[key as TargetKey]}` : String(v);
@@ -162,7 +166,7 @@ export function dayMoves(records: AnyRecord[], o: { now: number; tz: string; fro
 /** The settings record where there is none: a new one, or the deleted one started over. */
 function firstSettings(all: readonly AnyRecord[], source: Source, more: Partial<Settings> = {}): Op {
   const gone = all.find((r) => r.kind === 'settings');
-  return gone ? { op: 'update', id: gone.id, set: { deleted: null, source, name: null, body: null, weightSteps: null, targetsWas: null, ...defaultSettings(), ...more } }
+  return gone ? { op: 'update', id: gone.id, set: { deleted: null, source, name: null, coachFirst: null, body: null, weightSteps: null, targetsWas: null, ...defaultSettings(), ...more } }
     : { op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings(), ...more } as NewRecord };
 }
 
