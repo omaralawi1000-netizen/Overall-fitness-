@@ -1,10 +1,10 @@
 /**
  * The voices, all behind one door: `open` takes the talk the server started, the microphone and a place to play, and tells
- * what happens. Gemini and GPT come through OpenRouter (the PC passes the line on and adds the key), Gemini straight from Google
- * when there is no OpenRouter key. The page, the data and the tools are the same for all of them.
+ * what happens. GPT-Live comes straight from OpenAI. Gemini and GPT-Realtime come through OpenRouter (the PC passes the line on and
+ * adds the key), Gemini straight from Google when there is no OpenRouter key. The page and the data are the same for all of them.
  */
 import { packed, soundLine, unpacked, type Sound } from './sound';
-import type { Tool } from './hands';
+import type { Said, Tool } from './hands';
 
 export type Route = 'google' | 'realtime' | 'live';
 export interface Session { id: string; token?: string; model: string; voice: string; route: Route; instruction: string; tools: Tool[] }
@@ -14,6 +14,10 @@ export interface Listener {
   heard(h: Heard): void;
   /** the voice asks for a tool; the answer goes back to it as text */
   call(name: string, args: Record<string, unknown>): Promise<string>;
+  /** GPT-Live hands something over: what both said since the last time; the answer is given to the voice to say */
+  handover(said: Said[]): Promise<string>;
+  /** the line fell asleep in the silence, or woke up */
+  asleep(is: boolean): void;
   /** the coach was cut off */
   cut(): void;
   /** what the provider says was used, as it says it */
@@ -163,74 +167,74 @@ const realtime: Open = async (s, mic, play, on) => {
   return { end: () => l.close() };
 };
 
+const pause = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
+
 /**
- * GPT-Live in its own events. The voice only talks; a second model behind it (OpenAI calls it delegation) uses the tools and
- * hands the result back, and what needs real thought goes on from there to our own Coach (`ask_coach`).
+ * GPT-Live straight from OpenAI over WebRTC, in its own events. The voice only talks. What needs more than its sheet it hands
+ * over ("client delegation"): the event names no task, so the page gets what both said since the last time, and what comes back
+ * is given to the voice to say. The talk goes on meanwhile. After 45 silent seconds the line sleeps until they speak.
  */
 const live: Open = async (s, mic, play, on) => {
-  let sound: Sound | undefined, started: () => void, closed: (() => void) | undefined, backend = 0;
-  const begun = new Promise<void>((r) => { started = r; }), call = caller(on), work = new Map<string, Promise<void>[]>();
-  const said = { me: { n: 0, end: -1e9 }, coach: { n: 0, end: -1e9 } };
-  const words = (who: Heard['who'], m: Event) => { const x = said[who]; if (m.start_ms - x.end > 1200) x.n++; x.end = m.end_ms; on.heard({ id: `${who}${x.n}`, who, text: m.delta }); };
-  const behind = async (id: string, m: Event) => {
-    if (m.type === 'response.output_item.done' && m.item?.type === 'function_call') {
-      const { call_id, name, arguments: args } = m.item;
-      work.set(id, [...work.get(id) ?? [], call(call_id, name, args).then((output) => { if (output !== undefined) l.send({ type: 'response.item.create', item: { type: 'function_call_output', call_id, output } }); })]);
-    }
-    if (/^response\.(?:completed|incomplete|failed|cancelled)$/u.test(m.type)) {
-      const u = m.response?.usage;
-      // gpt-6-luna: $0.10 in, $0.01 from the cache, $0.50 out per million tokens
-      if (u) { const hit = u.input_tokens_details?.cached_tokens ?? 0; on.usage('total', { backend: backend += ((u.input_tokens - hit) * 0.1 + hit * 0.01 + u.output_tokens * 0.5) / 1e6 }); }
-      const todo = work.get(id); work.delete(id);
-      if (todo) { await Promise.all(todo); l.send({ type: 'response.create' }); }
-    }
+  const pc = new RTCPeerConnection(), events = pc.createDataChannel('oai-events'), had = new Set<string>();
+  let ended = false, open = false, trouble = '', done: (() => void) | undefined, mine = 0, since: Said[] = [];
+  const close = (why?: string) => { if (ended) return; ended = true; pc.close(); if (open) on.closed(why); };
+  const send = (m: object) => { if (events.readyState === 'open') events.send(JSON.stringify(m)); };
+  const line = { me: { n: 0, end: -1e9 }, coach: { n: 0, end: -1e9 } };
+  const words = (who: Heard['who'], m: Event) => {
+    const x = line[who], fresh = m.start_ms - x.end > 1200, last = since.at(-1);
+    if (fresh) x.n++;
+    x.end = m.end_ms;
+    if (who === 'me') mine = Date.now();
+    if (last?.who === who && !fresh) last.text += m.delta; else since.push({ who, text: m.delta });
+    on.heard({ id: `${who}${x.n}`, who, text: m.delta });
   };
-  const l = await line(s, on, (m) => {
+  const over = async (id: string) => {
+    if (had.has(id)) return;
+    had.add(id);
+    // the written words come a moment after the spoken ones: wait until his have settled
+    for (const end = Date.now() + 1200; Date.now() < end && (Date.now() - mine < 400 || !since.some((x) => x.who === 'me'));) await pause(50);
+    const said = since; since = [];
+    if (!said.some((x) => x.who === 'me')) return send({ type: 'session.thinking.append', delegation_id: id, content: 'Nothing new was asked. What is being worked on comes by itself.' });
+    const answer = await on.handover(said.map((x) => ({ ...x, text: x.text.trim() }))).catch((x) => { console.error('handover', x); return 'NOT SAVED: something went wrong in the app.'; });
+    // OpenAI takes 500 tokens at a time
+    for (const content of answer.match(/[\s\S]{1,1500}(?=\s|$)/gu) ?? []) send({ type: 'session.commentary.append', delegation_id: id, content: content.trim() });
+  };
+  pc.ontrack = (e) => { play.srcObject = new MediaStream([e.track]); void play.play().catch(() => {}); };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') close('The connection dropped.'); };
+  for (const t of mic.getAudioTracks()) pc.addTrack(t, mic);
+  const ready = new Promise<void>((r) => { events.onopen = () => r(); });
+  events.onclose = () => close(trouble || 'OpenAI ended the talk.');
+  events.onmessage = ({ data }) => {
+    const m = JSON.parse(String(data)) as Event;
     switch (m.type) {
-      case 'session.started': started(); break;
-      case 'session.closed': on.usage('total', { seconds: m.usage?.seconds }); closed?.(); break;
-      case 'session.usage.updated': on.usage('total', { seconds: m.usage?.seconds }); break;
-      case 'session.output_audio.delta': sound?.say(unpacked(m.delta)); break;
       case 'session.input_transcript.delta': words('me', m); break;
       case 'session.output_transcript.delta': words('coach', m); break;
-      case 'response.event': void behind(m.delegation_id, m.event);
+      case 'session.delegation.created': void over(m.delegation.id); break;
+      case 'session.paused': on.asleep(true); break;
+      case 'session.resumed': on.asleep(false); break;
+      case 'session.usage.updated': on.usage('total', m.usage); break;
+      case 'session.closed': on.usage('total', m.usage ?? {}); if (done) done(); else close(m.reason === 'expired' ? 'OpenAI ended the talk: it was too long.' : trouble || 'OpenAI ended the talk.'); break;
+      case 'error': console.error('voice', JSON.stringify(m.error)); trouble = `OpenAI said: ${m.error?.message ?? 'something went wrong'}`;
     }
-  }, () => sound?.close());
-  l.send({ type: 'session.start', session: {
-    instructions: `${s.instruction}\n\n${DELEGATE}`, audio: { format: { type: 'audio/pcm', rate: 24000 }, output: { voice: s.voice } },
-    input: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: `${HELLO} Speak English.` }] }],
-    delegation: { type: 'responses', responses: { model: 'gpt-6-luna', reasoning: { effort: 'low' }, max_output_tokens: 2000, tools: s.tools.map((t) => ({ ...t, strict: false })), instructions: s.instruction.replace(/^[\s\S]*?(?=Looking things up)/u, BEHIND).slice(0, 16_000) } } } });
-  await Promise.race([begun, new Promise((_, no) => setTimeout(() => no(new Error('GPT did not start the talk.')), 15_000))]).catch((x) => { l.close(x.message); throw x; });
-  sound = await soundLine(mic, play, (pcm) => l.send({ type: 'session.input_audio.append', audio: packed(pcm) }));
-  return { end: () => { sound?.hush(); closed = () => l.close(); l.send({ type: 'session.close' }); setTimeout(() => l.close(), 3000); } };
+  };
+  try {
+    await pc.setLocalDescription(await pc.createOffer());
+    await Promise.race([new Promise<void>((r) => { const is = () => { if (pc.iceGatheringState === 'complete') r(); }; pc.onicegatheringstatechange = is; is(); }), pause(3000)]);
+    const r = await fetch('/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: s.id, sdp: pc.localDescription!.sdp }) }), said = await r.json();
+    if (!r.ok) throw new Error(said.error);
+    await pc.setRemoteDescription({ type: 'answer', sdp: said.sdp });
+    await Promise.race([ready, pause(15_000).then(() => { throw new Error(trouble || 'The connection to OpenAI did not open.'); })]);
+  } catch (x) { close(); throw x; }
+  open = true;
+  return { end: () => { if (ended) return; play.muted = true; done = () => { play.muted = false; close(); }; send({ type: 'session.close' }); setTimeout(() => done?.(), 3000); } };
 };
-const BEHIND = `You are the hands of a Coach who is talking out loud with one person. The Coach hands you what has to be looked up, written down, changed or thought through. Do it with the tools, then answer in one to three plain sentences the Coach can say, with the numbers the tool gave you. Never claim something is saved unless the tool said SAVED.
-
-`;
-const DELEGATE = `Backchannel policy: Few. A short "mm-hm" at most, never over their words.
-
-Interruption policy: When they cut in, stop at once, listen until they finish, then follow what they said last. Other people talking, music and gym noise are not them: don't answer it.
-
-Delegation policy:
-Backend tools: everything named above. It writes down food, sets, water, weight, sleep and sport, corrects and undoes, runs the workout, looks back in their log, changes the plan, searches the web, and thinks hard questions through (ask_coach).
-
-Delegate to the backend when:
-- They say they ate, drank, lifted, weighed, slept or did something, or want anything written down, corrected, undone, started, finished, moved or swapped.
-- The answer needs something that is not in FACTS or in a result you already have.
-- The question deserves real thought: a plan, a stuck lift, a cut, a why.
-
-Do not delegate when:
-- You can answer from FACTS, from a result that still holds, or from the talk.
-- They are only chatting.
-
-Never say something is saved, and never give a number that depends on the backend, before its result is there.`;
 
 const WAYS: Record<Route, Open> = { google, realtime, live };
-/** Omar, 24 Dec: "just go with one. If it's not, just go with the other one." The others with ?all in the address: Duplex costs four times as much as Live 1, and OpenRouter refuses GPT-Live on Omar's account */
-export const VOICES: { id: string; name: string; extra?: true }[] = [
-  { id: 'gpt-realtime-2.1', name: 'GPT' },
-  { id: 'gemini-live-1', name: 'Gemini', extra: true },
-  { id: 'gpt-live-1.2', name: 'GPT-Live', extra: true },
-  { id: 'gemini-live-duplex-1', name: 'Gemini Duplex', extra: true },
+/** Omar, 24 Dec: "just go with one. If it's not, just go with the other one." The page takes the first this PC can start; all of them with ?all */
+export const VOICES: { id: string; name: string }[] = [
+  { id: 'gpt-live-1.2', name: 'GPT-Live' },
+  { id: 'gpt-realtime-2.1', name: 'GPT-Realtime' },
+  { id: 'gemini-live-1', name: 'Gemini' },
+  { id: 'gemini-live-duplex-1', name: 'Gemini Duplex' },
 ];
 export const open: Open = (s, ...rest) => WAYS[s.route](s, ...rest);

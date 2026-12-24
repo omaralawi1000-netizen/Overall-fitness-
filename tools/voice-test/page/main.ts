@@ -12,8 +12,8 @@ import { open as openVoice, VOICES, type Route, type Session, type Talk } from '
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const log = $('log'), state = $('state'), button = $<HTMLButtonElement>('talk'), sound = $<HTMLAudioElement>('sound'), ring = $('ring');
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, now = () => Date.now(), DB = 'a2.voice-test';
-/** nobody has said a word for this long: the talk ends by itself, since an open line costs money */
-const QUIET_MS = 3 * 60_000;
+/** nobody has said a word for this long: the talk ends by itself, since an open line costs money; one that sleeps costs less */
+const QUIET_MS = 2 * 60_000, ASLEEP_MS = 6 * 60_000;
 
 // a fresh made-up person every time the page opens
 await new Promise<void>((res) => { const r = indexedDB.deleteDatabase(DB); r.onsuccess = r.onerror = r.onblocked = () => res(); });
@@ -63,8 +63,8 @@ const coach = hands(e, { now, tz, changed: () => { changes(coach.changes()); tod
   ...(can.search ? { search: (query) => post<{ text: string; usd: number }>('/search', { query }).then((r) => { extra += r.usd; return r.text; }, () => 'The search did not work.') } : {}) });
 today();
 
-const voices = VOICES.filter((v) => !v.extra || location.search.includes('all'));
-let picked = voices.find((v) => can.roads[v.id]) ?? voices[0];
+let picked = VOICES.find((v) => can.roads[v.id]) ?? VOICES[0];
+const voices = location.search.includes('all') ? VOICES : [];
 $('voices').append(...voices.map((v) => {
   const b = el('button', '', v.name) as HTMLButtonElement;
   b.type = 'button'; b.role = 'radio'; b.dataset.voice = v.id; b.ariaChecked = String(v === picked);
@@ -81,10 +81,15 @@ async function start() {
   const voice = picked, lines = new Map<string, HTMLElement>(), told: object[] = [];
   let ended = false, talk: Talk | undefined, session: Session | undefined, mic: MediaStream | undefined, screen: { release(): Promise<void> } | undefined, ear: AudioContext | undefined;
   const before = extra;
-  let working = 0, began = 0, usage: Record<string, unknown> | undefined, beat = 0, frame = 0, missed = 0, lastWord = now();
+  let working = 0, asleep = false, began = 0, usage: Record<string, unknown> | undefined, beat = 0, frame = 0, missed = 0, lastWord = now();
   const seconds = () => (began ? (now() - began) / 1000 : 0);
   const used = () => ({ ...usage, extra: extra - before });
   const note = (kind: string, x: object) => told.push({ at: Math.round(seconds() * 10) / 10, kind, ...x });
+
+  const work = async (name: string, args: object, run: () => Promise<string>) => {
+    const t0 = lastWord = now(); working++;
+    try { const answer = await run(); note('tool', { name, args, answer, ms: now() - t0 }); return answer; } finally { working--; lastWord = now(); }
+  };
 
   const finish = stop = (why) => {
     if (ended) return;
@@ -107,9 +112,9 @@ async function start() {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).catch(() => { throw new Error('The microphone is off for this page. Allow it in Chrome and try again.'); });
     if (ended) return void mic.getTracks().forEach((t) => t.stop());
     const road = can.roads[voice.id];
-    if (!road) throw new Error(`${voice.name} needs the OpenRouter key on the PC.`);
+    if (!road) throw new Error('No voice can start yet: the PC needs a key with credit, for OpenAI or OpenRouter.');
     // straight from Google the search is Google's own
-    const said = { instruction: coach.prompt(), tools: [...TOOLS, ...(can.brain ? [THINK_TOOL] : []), ...(can.search && road !== 'google' ? [SEARCH_TOOL] : [])] };
+    const said = { instruction: coach.prompt(road === 'live' ? 'handover' : 'tools'), tools: road === 'live' ? [] : [...TOOLS, ...(can.brain ? [THINK_TOOL] : []), ...(can.search && road !== 'google' ? [SEARCH_TOOL] : [])] };
     session = { ...await post<Session>('/session', { voice: voice.id, ...said }), ...said, route: road };
     if (ended) return void post('/beat', { id: session.id, seconds: 0, over: true });
     talk = await openVoice(session, mic, sound, {
@@ -120,7 +125,9 @@ async function start() {
         line.textContent += text; bottom();
         const t = told.find((x) => (x as { id?: string }).id === id) as { text: string }; t.text += text;
       },
-      async call(name, args) { lastWord = now(); working++; const t0 = now(), answer = await coach.run(name, args).finally(() => { working--; lastWord = now(); }); note('tool', { name, args, answer, ms: now() - t0 }); return answer; },
+      call: (name, args) => work(name, args, () => coach.run(name, args)),
+      handover: (said) => work('handover', { said }, () => coach.handover(said)),
+      asleep: (is) => { asleep = is; note(is ? 'asleep' : 'awake', {}); if (!is) lastWord = now(); },
       cut: () => note('cut', {}),
       usage(kind, u) { usage = kind === 'total' ? { ...usage, ...u } : add(usage ?? {}, u as Record<string, unknown>); },
       closed: (why) => finish(why),
@@ -131,7 +138,7 @@ async function start() {
   began = lastWord = now(); document.body.className = 'live'; button.ariaLabel = 'End the talk';
   void navigator.wakeLock?.request('screen').then((w) => { if (ended) void w.release(); else screen = w; }).catch(() => {});
   beat = window.setInterval(() => {
-    if (now() - lastWord > QUIET_MS) return finish('It went quiet, so I ended the talk.');
+    if (!working && now() - lastWord > (asleep ? ASLEEP_MS : QUIET_MS)) return finish('It went quiet, so I ended the talk.');
     void post<{ stop: boolean; why: string; usd: number }>('/beat', { id: session!.id, seconds: seconds(), usage: used() }).then((r) => { missed = 0; if (ended) return; if (r.stop) finish(r.why); else spent = r.usd; }, () => { if (++missed >= 3) finish('The PC stopped answering.'); });
   }, 5000);
 
@@ -145,7 +152,7 @@ async function start() {
     const c = theirs(), level = Math.max(c, mine());
     size += (Math.min(1, level * 5) - size) * 0.25;
     ring.style.transform = `scale(${1 + size * 0.7})`;
-    const words = `${c > 0.01 ? 'Coach is talking' : working ? 'Looking into it' : 'Listening'} · ${clock(seconds())}${spent >= 0.005 ? ` · ${cents(spent)}` : ''}`;
+    const words = `${c > 0.01 ? 'Coach is talking' : working ? 'Looking into it' : asleep ? 'Resting, just speak' : 'Listening'} · ${clock(seconds())}${spent >= 0.005 ? ` · ${cents(spent)}` : ''}`;
     if (state.textContent !== words) state.textContent = words;
     frame = requestAnimationFrame(draw);
   };

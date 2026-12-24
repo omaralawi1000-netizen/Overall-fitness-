@@ -1,9 +1,10 @@
 # Progress
 
 ## Session: a Coach you can talk to, as a test (24 Dec 2026; branch `claude/project-thread-i3id3u`)
-A page on made-up data where Omar talks to Gemini Live 1 or Duplex 1. It looks things up, logs, runs the workout and changes the plan through the Coach's own code, with Undo. Not in the app, never published. What, why and results: `docs/coach/MODELS-AND-SEARCH.md` §11.
-- **Checked:** the tools (5 tests), the page against a pretend Google, the spending stop. **Not checked:** a real talk. Google's account has no credit (402).
-- **Next:** when the credit is there, run `clips.mjs` and `try.mjs` on the PC, then Omar tries it on the phone.
+A page on made-up data where Omar talks to one live voice, which hands the work to our own Coach and talks on meanwhile. Not in the app, never published. What, why and results: `docs/coach/MODELS-AND-SEARCH.md` §11.
+- **The voice:** GPT-Live 1.2 straight from OpenAI (his pick). GPT-Realtime 2.1 through his OpenRouter key until OpenAI has credit.
+- **Checked:** 51 real talks with recorded speech through OpenRouter ($3.45 of the $4), the tests of the hands, every road against a pretend other end, the spending stop. **Not checked:** GPT-Live for real, a phone, a person.
+- **Next:** what goes in and out of the talk comes from the thread that plans voice and chat (`src/coach/live-talk.ts`). When the credit is there: one short real call, fix, then Omar tries it.
 
 ## Session: the last of the old Coach, then its own advice (24 Dec 2026, morning; branch `claude/project-thread-84w706`)
 After the pieces below. The Coach's rule stays: first everything the old one could do.

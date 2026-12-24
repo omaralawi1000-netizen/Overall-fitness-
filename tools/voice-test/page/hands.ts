@@ -23,6 +23,8 @@ import { dayPlan } from '../../../src/engine/week';
 import { openDrafts, setsOf } from '../../../src/engine/workout';
 
 export interface Tool { type: 'function'; name: string; description: string; parameters: object }
+/** what was said in the talk, by whom */
+export interface Said { who: 'me' | 'coach'; text: string }
 /** One change on the screen. `offer`: only suggested, waiting for a yes. */
 export interface Change { id: string; label: string; state: 'done' | 'offer' | 'undone' }
 
@@ -51,7 +53,7 @@ export const TOOLS: Tool[] = [
 ];
 /** the hard questions go to the app's own Coach, which knows everything about them and may change the plan itself */
 export const THINK_TOOL = tool('ask_coach', 'Your own deep thinking, with their whole log, all you know about training and food, and the plan in hand. Use it for anything that deserves thought: making or changing a plan, why a lift is stuck, how to cut or gain, how things hang together over weeks, a hard choice. It takes five to twenty seconds. Not for a quick look or for writing something down.', {
-  question: text('what they want, in their own words, with what was said before that matters') });
+  question: text('what they want, in their own words, with what was said before that matters'), plan: { type: 'boolean', description: 'true when a plan has to be made or changed, for training, food or a goal' } });
 export const SEARCH_TOOL = tool('search_web', 'Search the web for things out in the world: a product, a price, opening hours, a new study. Never for their own data. Takes a few seconds.', { query: text('what to search for') });
 /** Google's tool format has no additionalProperties */
 function bare(schema: object): object { const { additionalProperties: _, ...rest } = schema as Record<string, unknown>; return rest; }
@@ -67,8 +69,10 @@ export interface Hands {
   accept(id: string): Promise<void>;
   undo(id: string): Promise<boolean>;
   changes(): Change[];
-  /** what the person did on the screen since the voice last heard, told with the next answer */
-  prompt(): string;
+  /** GPT-Live hands over what it can't answer from its sheet: straight to the app's own Coach; what comes back is said out loud */
+  handover(said: Said[]): Promise<string>;
+  /** what the voice knows at the start. `handover`: it has no tools, it hands over (GPT-Live) */
+  prompt(how: 'tools' | 'handover'): string;
 }
 
 /** `ask`: how the Coach's own brain is reached; `search`: one web search, answered in words */
@@ -179,19 +183,7 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       return `NOT SAVED YET, it waits for a yes: ${does.slice('READY: '.length)} Say why in a sentence and ask. On a yes, call do_idea.`;
     },
     async today() { return renderFacts(buildFacts(e.allRecords(), { now: o.now(), tz: o.tz })).match(/^TODAY[\s\S]*?(?=\nBEFORE TODAY|\nUSUAL FOODS|\nLAST 28)/mu)?.[0] ?? totals(); },
-    async ask_coach(a) {
-      if (!o.ask) return 'NOT POSSIBLE right now. Answer from FACTS as well as you can, and say it is your first thought.';
-      const r = await send(e, thinking, str(a.question), { ask: o.ask, now: o.now(), tz: o.tz, lang: 'en', voice: true });
-      o.spent?.(r.ok ? r.answer.usd : r.usd);
-      if (!r.ok) return `NO ANSWER: ${r.error}`;
-      const { text: said, did, offers: ideas } = r.answer.shown;
-      // an offer that a yes in words just carried out is no longer waiting
-      for (const id of thought.keys()) if (!thinking.pending.some((x) => x.id === id)) { thought.delete(id); drop(id); }
-      for (const d of did) changes.push({ id: d.actionId, label: d.label, state: 'done' });
-      for (const x of ideas) { thought.set(x.id, x); changes.push({ id: x.id, label: x.label, state: 'offer' }); }
-      o.changed();
-      return `${said.replace(/\n\nDid in the app:[^\n]*/u, '')}${did.length ? `\nSAVED: ${did.map((d) => d.label).join('; ')}` : ''}${ideas.length ? `\nNOT SAVED YET, it waits for a yes: ${ideas.map((x) => x.label).join('; ')}. On a yes, call do_idea.` : ''}`;
-    },
+    ask_coach: (a) => toCoach(str(a.question), a.plan === true),
     async search_web(a) { return o.search ? o.search(str(a.query)) : 'NOT POSSIBLE right now.'; },
     async do_idea(a) {
       const all = changes.filter((c) => c.state === 'offer'), idea = str(a.idea).toLowerCase().trim();
@@ -207,6 +199,22 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       return (await back(c)) ? `UNDONE: ${c.label}. ${totals()}` : `COULD NOT UNDO: ${c.label}`;
     },
   };
+  async function toCoach(question: string, plan = false): Promise<string> {
+    if (!o.ask) return 'NOT POSSIBLE right now. Answer from FACTS as well as you can, and say it is your first thought.';
+    // Omar: plans always go to the strongest model
+    const r = await send(e, thinking, question, { ask: o.ask, now: o.now(), tz: o.tz, lang: 'en', voice: true, ...(plan ? { forceTier: 'big' as const } : {}) });
+    o.spent?.(r.ok ? r.answer.usd : r.usd);
+    if (!r.ok) return `NO ANSWER: ${r.error}`;
+    const { text: said, did, offers: ideas } = r.answer.shown;
+    // an offer that a yes in words just carried out is no longer waiting
+    for (const id of thought.keys()) if (!thinking.pending.some((x) => x.id === id)) { thought.delete(id); drop(id); }
+    for (const d of did) changes.push({ id: d.actionId, label: d.label, state: 'done' });
+    for (const x of ideas) { thought.set(x.id, x); changes.push({ id: x.id, label: x.label, state: 'offer' }); }
+    o.changed();
+    return `${said.replace(/\n\nDid in the app:[^\n]*/u, '')}${did.length ? `\nSAVED: ${did.map((d) => d.label).join('; ')}` : ''}${ideas.length ? `\nNOT SAVED YET, it waits for a yes: ${ideas.map((x) => x.label).join('; ')}.` : ''}`;
+  }
+  /** what they did on the screen since the voice last heard */
+  const seen = () => { const x = news.length ? `\nOn the screen since you last looked: ${news.join('; ')}.` : ''; news = []; return x; };
   /** a yes to what waits, tapped or said */
   async function agreed(c: Change): Promise<{ label: string } | { why: string }> {
     const idea = thought.get(c.id);
@@ -236,9 +244,13 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       if (!t) return `There is no tool called ${name}.`;
       // a yes in words takes the place of the button it answers
       if (name === 'change_plan' && str(args.told).toLowerCase().startsWith('y')) for (const [id, steps] of offers) if (steps.some((x) => x.change === args.change)) drop(id);
-      const answer = await t(args), heard = news.length ? `\nOn the screen since you last looked: ${news.join('; ')}.` : '';
-      news = [];
-      return answer + heard;
+      const answer = await t(args);
+      return answer + seen();
+    },
+    async handover(said) {
+      const from = said.map((x) => x.who).lastIndexOf('coach') + 1, mine = said.filter((x, i) => x.who === 'me' && i >= from), asked = (mine.length ? mine : said.filter((x) => x.who === 'me')).map((x) => x.text).join(' ');
+      const before = said.slice(0, from).slice(-6).map((x) => `${x.who === 'me' ? 'They' : 'You'}: ${x.text}`).join('\n');
+      return await toCoach(before ? `${asked}\n\n(Said out loud just before:\n${before})` : asked) + seen();
     },
     async accept(id) {
       const c = changes.find((x) => x.id === id && x.state === 'offer');
@@ -252,9 +264,9 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       if (ok) news.push(`they undid "${c.label}"`);
       return ok || false;
     },
-    prompt: () => {
+    prompt: (how) => {
       const records = e.allRecords();
-      return `${RULES}\n\nFACTS\n${renderFacts(buildFacts(records, { now: o.now(), tz: o.tz }))}\n\n${planNote(records, today())}\n\nWORKOUT\n${where()}\n\n${LAST}`;
+      return `${TALK}\n\n${how === 'tools' ? DOING : HANDING}\n\nFACTS\n${renderFacts(buildFacts(records, { now: o.now(), tz: o.tz }))}\n\n${planNote(records, today())}\n\nWORKOUT\n${where()}\n\n${LAST}`;
     },
   };
 }
@@ -262,7 +274,7 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
 /** Gemini ends answers about sleep or tiredness with a spoken medical notice; this is the last thing it reads */
 const LAST = `THE END OF AN ANSWER: you are a sports coach, and sleep, tiredness, food and weight are everyday training talk here. When the answer is said, stop. No closing notice of any kind: nothing about advice, diagnosis or professionals.`;
 
-const RULES = `You are the Coach, talking out loud with one person you know well. You help them train, eat, sleep and get stronger, like a real coach standing next to them.
+const TALK = `You are the Coach, talking out loud with one person you know well. You help them train, eat, sleep and get stronger, like a real coach standing next to them.
 
 How you talk
 - Short. One or two sentences, then let them talk. One thing at a time. More only when they ask for more.
@@ -270,9 +282,9 @@ How you talk
 - Say numbers the way people do: "ninety two and a half", "about seven hundred calories". Days are "today", "Tuesday". Never read out a list, an id or a date in numbers.
 - They speak English with some Danish words, and the sound is often a gym. When a word sounds odd, take what fits: "skewer" or "skier" next to food is skyr. Only ask when you truly can't tell. If they speak Danish, answer in Danish.
 - Music, machines and other people talking are around them. Only answer what is said to you.
-- When they cut in, stop and follow them.
+- When they cut in, stop and follow them.`;
 
-Looking things up and doing things
+const DOING = `Looking things up and doing things
 - FACTS below is their own log as it was when the talk started. Use only numbers from FACTS or a tool, never your own guess about them. Nothing logged means you don't know, not that it didn't happen.
 - What they say they ate, drank, lifted, weighed or did, you write down right away with a tool, all of it, without asking first. No amount said: take their usual one.
 - What they tell you to change, you change. What you would suggest, you ask about first, in one short question.
@@ -283,3 +295,27 @@ Looking things up and doing things
 - "Yeah, do that" to something you said means: do it now, with a tool. do_idea when something waits for a yes, otherwise change_plan or set_target with what you said. When FACTS show the workout already asks for it by itself, say that it's already in there. Only what a tool SAVED is set: a number you advised is not.
 - What deserves real thought (why something is stuck, a plan, a cut, a choice over weeks) goes to ask_coach, with their question as they said it. It works in the background. Until it answers, talk on like a person would: say what you already see in FACTS, or ask the one thing you want to know. No "let me think about that". They can talk about something else meanwhile, and you just go along.
 - When its answer comes, say the main thing with its number and its reason in two or three sentences, as your own thought. Then stop. The rest only when they ask.`;
+
+/** GPT-Live, in the shape its own guide asks for (developers.openai.com/api/docs/guides/live-prompting) */
+const HANDING = `Backchannel policy: Few. A short "mm-hm" at most, never over their words.
+
+Interruption policy: When they cut in, stop at once, listen until they finish, then follow what they said last. Other people talking, music and gym noise are not them: don't answer it.
+
+Delegation policy:
+The backend is your own memory, hands and deep thinking. It has their whole log and plan, and it writes down, corrects, changes and works things out.
+
+Delegate to the backend when:
+- They say they ate, drank, lifted, weighed, slept or did something, or want anything written down, corrected, undone, started, finished, moved or swapped.
+- They say yes to something you or the backend suggested.
+- The answer needs something that is not in FACTS or in a result you already have.
+- It deserves real thought: a plan, a stuck lift, a cut, a why, a choice over weeks.
+
+Do not delegate when:
+- FACTS, a result that still holds, or the talk has the answer.
+- They are only chatting.
+
+While it works
+- Talk on like a person would: say what you already see in FACTS, or ask the one thing you want to know. No "let me think about that", no announcing. They can talk about something else meanwhile, and you just go along.
+- FACTS is their own log as it was when the talk started. Use only numbers from FACTS or a result, never your own guess. Nothing logged means you don't know, not that it didn't happen.
+- Never say something is saved, and never give a number that depends on the backend, before its result is there. It is only saved when the result says SAVED.
+- When a result comes, say the main thing with its number and its reason in one to three sentences, as your own thought. Then stop. The rest only when they ask.`;

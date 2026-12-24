@@ -37,17 +37,17 @@ function rig({ standIn }) {
   window.fetch = async (url, o) => {
     if (String(url).endsWith('/talk')) t.kept = JSON.parse(o.body);
     if (String(url).endsWith('/beat')) { const r = await real(url, o); r.clone().json().then((x) => { t.cost = x; t.costs.push([Math.round(JSON.parse(o.body).seconds), x.usd]); }); return r; }
-    if (!standIn || !String(url).includes(':webrtc')) return real(url, o);
-    // Google, played by another connection in the same page: a tone for a voice, and whatever events the script sends
+    if (!standIn || !/:webrtc|\/open$/u.test(String(url))) return real(url, o);
+    // Google or OpenAI, played by another connection in the same page: a tone for a voice, and whatever events the script sends
     const pc = new Real(), tone = ctx.createOscillator(), vol = ctx.createGain(), dest = ctx.createMediaStreamDestination();
     vol.gain.value = 0; tone.connect(vol).connect(dest); tone.start(); await ctx.resume();
     pc.addTrack(dest.stream.getAudioTracks()[0], dest.stream);
-    pc.ondatachannel = ({ channel }) => { t.events = channel; t.heard = []; channel.onmessage = (m) => t.heard.push(JSON.parse(m.data)); };
+    pc.ondatachannel = ({ channel }) => { t.events = channel; t.heard = []; channel.onmessage = (m) => { const x = JSON.parse(m.data); t.heard.push(x); if (x.type === 'session.close') channel.send(JSON.stringify({ type: 'session.closed', reason: 'close_requested', usage: { seconds: 90, active_seconds: 60, paused_seconds: 30 } })); }; };
     t.voice = (on) => { vol.gain.value = on ? 0.2 : 0; };
-    await pc.setRemoteDescription({ type: 'offer', sdp: JSON.parse(o.body).offer_sdp });
+    await pc.setRemoteDescription({ type: 'offer', sdp: JSON.parse(o.body).offer_sdp ?? JSON.parse(o.body).sdp });
     await pc.setLocalDescription(await pc.createAnswer());
     await new Promise((r) => { if (pc.iceGatheringState === 'complete') r(); else pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); });
-    return new Response(JSON.stringify({ answer_sdp: pc.localDescription.sdp }));
+    return new Response(JSON.stringify({ answer_sdp: pc.localDescription.sdp, sdp: pc.localDescription.sdp }));
   };
 }
 
@@ -92,41 +92,39 @@ async function talk(page, name, lines, noise) {
 
 /**
  * The other end of a voice, scripted: the same talk in each voice's own events. On the Google road it is a second connection
- * inside the page (rig), on the other two it is this end of the page's WebSocket.
+ * inside the page (rig), as it is for GPT-Live; for the voices through OpenRouter it is this end of the page's WebSocket.
  */
 function farEnd(road, page) {
-  const heard = []; let ws, tone, n = 0;
-  const wire = (m) => (road === 'google' ? page.evaluate((x) => window.__talk.events.send(JSON.stringify(x)), m) : ws.send(JSON.stringify(m)));
+  const heard = [], inside = road !== 'realtime'; let ws, tone, n = 0;
+  const wire = (m) => (inside ? page.evaluate((x) => window.__talk.events.send(JSON.stringify(x)), m) : ws.send(JSON.stringify(m)));
   const piece = Buffer.from(Int16Array.from({ length: 2400 }, (_, i) => Math.sin(i / 8) * 6000).buffer).toString('base64');
-  const all = async () => (road === 'google' ? page.evaluate(() => window.__talk.heard) : heard);
+  const all = async () => (inside ? page.evaluate(() => window.__talk.heard) : heard);
   const until = async (is) => { for (const end = Date.now() + 8000; Date.now() < end; await wait(30)) { const x = (await all())?.find(is); if (x) return x; } throw new Error(`never heard: ${is}`); };
-  const behind = (event) => wire({ type: 'response.event', delegation_id: `d${n}`, event });
   return {
     all, until, wire,
-    take(line) { ws = line; line.onMessage((m) => { const x = JSON.parse(m); heard.push(x); if (x.type === 'session.update') wire({ type: 'session.updated' }); if (x.type === 'session.start') wire({ type: 'session.started', session: {} }); if (x.type === 'session.close') wire({ type: 'session.closed', usage: { seconds: 60 } }); }); },
-    greeted: () => until((x) => (road === 'google' ? x.event_type === 'input' : road === 'realtime' ? x.type === 'response.create' : x.session?.input?.[0]?.role === 'developer')),
+    take(line) { ws = line; line.onMessage((m) => { const x = JSON.parse(m); heard.push(x); if (x.type === 'session.update') wire({ type: 'session.updated' }); }); },
+    greeted: () => until((x) => (road === 'google' ? x.event_type === 'input' : x.type === 'response.create')),
     async voice(on) {
-      if (road === 'google') return page.evaluate((x) => window.__talk.voice(x), on);
-      clearInterval(tone); const say = () => wire(road === 'realtime' ? { type: 'response.output_audio.delta', delta: piece } : { type: 'session.output_audio.delta', delta: piece });
+      if (inside) return page.evaluate((x) => window.__talk.voice(x), on);
+      clearInterval(tone); const say = () => wire({ type: 'response.output_audio.delta', delta: piece });
       if (on) { say(); tone = setInterval(say, 100); }
     },
     async line(who, text) {
       const id = `t${++n}`, words = text.match(/\S+\s*/gu);
       if (road === 'google') { await wire({ event_type: 'output.transcript.start', transcript_id: id, source: who === 'me' ? 'user' : 'model' }); for (const w of words) await wire({ event_type: 'output.transcript.delta', transcript_id: id, transcription_type: 'final', text: w }); }
-      else if (road === 'live') words.forEach((w, i) => wire({ type: who === 'me' ? 'session.input_transcript.delta' : 'session.output_transcript.delta', delta: w, start_ms: n * 10_000 + i * 200, end_ms: n * 10_000 + i * 200 + 180 }));
+      else if (road === 'live') for (const [i, w] of words.entries()) await wire({ type: who === 'me' ? 'session.input_transcript.delta' : 'session.output_transcript.delta', delta: w, start_ms: n * 10_000 + i * 200, end_ms: n * 10_000 + i * 200 + 180 });
       // Live 1 tells what it heard, not what it says
       else if (who === 'me') await wire({ type: 'conversation.item.input_audio_transcription.completed', item_id: null, transcript: text });
     },
     async call(call_id, name, args, answers = true) {
       if (road === 'google') await wire({ event_type: 'function_call', call_id, name, arguments: args });
-      else if (road === 'realtime') await wire({ type: 'response.function_call_arguments.done', call_id, name, arguments: JSON.stringify(args) });
-      else { n++; behind({ type: 'response.output_item.done', item: { type: 'function_call', call_id, name, arguments: JSON.stringify(args) } }); behind({ type: 'response.completed', response: { usage: { input_tokens: 9000, output_tokens: 200, input_tokens_details: { cached_tokens: 4000 } } } }); }
+      else await wire({ type: 'response.function_call_arguments.done', call_id, name, arguments: JSON.stringify(args) });
       if (!answers) return wait(300);
       const x = await until((y) => (road === 'google' ? y : y.item)?.call_id === call_id);
-      return road === 'google' ? x.result.answer : road === 'realtime' ? JSON.parse(x.item.output).answer : x.item.output;
+      return road === 'google' ? x.result.answer : JSON.parse(x.item.output).answer;
     },
-    cost: () => wire(road === 'google' ? { event_type: 'usage_update', usage: { input_tokens_by_modality: [{ modality: 'audio', tokens: 1000 }], output_tokens_by_modality: [{ modality: 'audio', tokens: 500 }] } } : { type: 'openrouter.session.cost', cost_dollars: 0.021, duration_ms: 60_000 }),
-    trouble: () => (road === 'google' ? wire({ event_type: 'error', error: { code: 500, message: 'made up' } }) : (wire({ type: 'error', error: { message: 'made up' } }), ws.close({ code: 1011 }))),
+    cost: () => wire(road === 'google' ? { event_type: 'usage_update', usage: { input_tokens_by_modality: [{ modality: 'audio', tokens: 1000 }], output_tokens_by_modality: [{ modality: 'audio', tokens: 500 }] } } : road === 'live' ? { type: 'session.usage.updated', usage: { seconds: 80, active_seconds: 60, paused_seconds: 20 } } : { type: 'openrouter.session.cost', cost_dollars: 0.021, duration_ms: 60_000 }),
+    trouble: async () => (road === 'google' ? wire({ event_type: 'error', error: { code: 500, message: 'made up' } }) : inside ? (await wire({ type: 'error', error: { message: 'made up' } }), page.evaluate(() => window.__talk.events.close())) : (wire({ type: 'error', error: { message: 'made up' } }), ws.close({ code: 1011 }))),
     quiet: () => clearInterval(tone),
   };
 }
@@ -147,14 +145,29 @@ async function standIn(browser, road) {
     await p.route('**/coach/v1/messages', (r) => r.fulfill({ status: 402, json: { error: { message: 'made up' } } }));
     await p.routeWebSocket('**/live?*', (ws) => far.take(ws));
   });
-  const { line, call } = far;
+  const { line, call } = far, shown = (words, most = 12_000) => page.waitForFunction((w) => new RegExp(w, 'u').test(document.getElementById('state').textContent), words, { timeout: most }).then(() => true, () => false);
   await shot('1-open');
   await page.click('#talk'); await page.waitForSelector('body.live');
+  if (road === 'live') {
+    ok('is quiet until spoken to', !(await far.all()).length && await shown('Listening'));
+    await line('me', 'What do I train today?'); await far.voice(true); ok('is heard, and shows who talks', await shown('Coach is talking')); await line('coach', 'Push, with the bench first.'); await far.voice(false);
+    const over = (id) => far.wire({ type: 'session.delegation.created', delegation: { id, target: 'client' }, offset_ms: 0 }), back = (id) => far.until((x) => x.delegation_id === id);
+    // the written words come after the handover, as they may in a real talk
+    await over('d1'); await wait(150); await line('me', 'Why is my incline press stuck?'); ok('keeps showing the talk while it works', await shown('Looking into it|Listening'));
+    const x = await back('d1'); ok('what comes back is given to the voice to say', x.type === 'session.commentary.append' && /NO ANSWER/u.test(x.content));
+    await over('d1'); await over('d2'); const y = await back('d2'); ok('nothing new to hand over: says so, and nothing is asked twice', y.type === 'session.thinking.append' && (await far.all()).length === 2);
+    await far.wire({ type: 'session.paused' }); ok('shows that it rests', await shown('Resting')); await far.wire({ type: 'session.resumed' }); ok('wakes up', await shown('Listening'));
+    await far.cost(); ok('shows what it costs', await shown('cent')); await shot('2-later'); await page.click('#talk'); ok(`ends: ${await page.textContent('#state')}`, await shown('about|under'));
+    const kept = await page.evaluate(() => window.__talk.kept.told), asked = kept.find((k) => k.name === 'handover')?.args.said; ok(`hands over both sides, in order: ${JSON.stringify(asked)}`, asked?.map((k) => k.who).join() === 'me,coach,me' && /stuck/u.test(asked[2].text));
+    ok('tells the PC what was used', beats.at(-1).usage.paused_seconds === 20);
+    await page.click('#talk'); await page.waitForSelector('body.live'); await far.trouble(); ok('an error is said and the button works again', await shown('made up') && !(await page.getAttribute('body', 'class')));
+    await page.context().close();
+    return results.every(Boolean);
+  }
   ok('says hello first', await far.greeted().then(Boolean));
   if (road !== 'google') {
-    const first = (await far.all())[0].session, tools = first.tools ?? first.delegation.responses.tools;
+    const first = (await far.all())[0].session, { tools } = first;
     ok('gets the rules, the facts and the tools', /FACTS/u.test(first.instructions) && ['log_food', 'ask_coach', 'search_web'].every((t) => tools.some((x) => x.name === t)));
-    if (road === 'live') ok('stays inside what GPT-Live takes', first.delegation.responses.instructions.length <= 16_384 && JSON.stringify(tools).length <= 16_384 && first.delegation.responses.instructions.includes('FACTS'));
     ok('the microphone goes out', await far.until((x) => x.audio?.length > 100 && /append/u.test(x.type)).then(Boolean));
   }
   await far.voice(true); await page.waitForFunction(() => /Coach is talking/u.test(document.getElementById('state').textContent)); ok('is heard, and shows who talks', true);
@@ -168,7 +181,6 @@ async function standIn(browser, road) {
   await line('me', 'I ate five hundred grams of skyr and thirty grams of cornflakes.');
   const answer = await call('1', 'log_food', { foods: [{ food: 'Skyr', amount: 500, unit: 'g', kcal: 315, protein: 55 }, { food: 'Cornflakes', amount: 30, unit: 'g', kcal: 113, protein: 2 }], meal: 'clock', day: '' });
   ok('logs food and answers', /SAVED[\s\S]*SAVED/u.test(answer)); await line('coach', 'Got it. Sixty eight grams of protein to go.');
-  if (road === 'live') ok('lets the model behind go on after the answer', await far.until((x) => x.type === 'response.create').then(Boolean));
   await call('1', 'log_food', { foods: [] }, false); ok('the same call twice is done once', (await page.locator('.change').count()) === 2);
   await shot('2-food');
   await page.locator('.change button').last().click(); await page.waitForSelector('.change.undone'); ok('Undo on the screen', true);
@@ -181,7 +193,7 @@ async function standIn(browser, road) {
   await far.cost(); await page.waitForFunction(() => /cent/u.test(document.getElementById('state').textContent), null, { timeout: 12_000 }).then(() => ok('shows what it costs', true), () => ok('shows what it costs', false));
   await shot('4-later'); await page.click('#talk');
   await page.waitForFunction(() => /about|under/u.test(document.getElementById('state').textContent)); ok(`ends: ${await page.textContent('#state')}`, await page.evaluate(() => window.__talk.kept.told.length > 6)); await shot('5-ended');
-  const last = beats.at(-1).usage; ok(`tells the PC what was used: ${JSON.stringify(last)}`, road === 'google' ? last.input_tokens_by_modality.length === 1 : last.line === 0.021 && last.extra === 0.01 && (road !== 'live' || last.backend > 0));
+  const last = beats.at(-1).usage; ok(`tells the PC what was used: ${JSON.stringify(last)}`, road === 'google' ? last.input_tokens_by_modality.length === 1 : last.line === 0.021 && last.extra === 0.01);
   await page.click('#talk'); await page.waitForSelector('body.live'); await far.trouble(); await page.waitForFunction(() => /made up/u.test(document.getElementById('state').textContent)); ok('an error is said and the button works again', !(await page.getAttribute('body', 'class')));
   far.quiet(); await page.context().close();
   return results.every(Boolean);

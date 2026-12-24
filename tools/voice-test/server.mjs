@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// The voice test's helper on Omar's PC (docs/coach/MODELS-AND-SEARCH.md, "The Coach you talk to"). It holds the keys. With an
-// OpenRouter key every voice goes through OpenRouter: the page's line runs through here, which only adds the key. Without one,
-// Gemini starts at Google and the page gets a token good for that one talk; the sound then goes straight between phone and
-// Google. It listens on this PC only: a phone reaches it over the test cable's own tunnel (adb reverse), never over the net.
+// The voice test's helper on Omar's PC (docs/coach/MODELS-AND-SEARCH.md, "The Coach you talk to"). It holds the keys. GPT-Live
+// starts at OpenAI from here, and the sound then goes straight between phone and OpenAI. With an OpenRouter key the other voices
+// go through OpenRouter: the page's line runs through here, which only adds the key. Without one, Gemini starts at Google and
+// the page gets a token good for that one talk. It listens on this PC only: a phone reaches it over the test cable's own tunnel (adb reverse), never over the net.
 //   node tools/voice-test/server.mjs          CAP_USD=4 PORT=8787
 // Kept in the folder .aven-voice-test in his user folder, never in the repo: what was spent, and the text of each talk. Not in
 // %APPDATA%: Windows gives a program started by the Claude app its own copy of that, and the money stop would count twice.
@@ -16,6 +16,7 @@ import { Readable } from 'node:stream';
 
 const PORT = Number(process.env.PORT ?? 8787), CAP = Number(process.env.CAP_USD ?? 4), LONGEST_SEC = 20 * 60;
 const GOOGLE = process.env.GOOGLE_BASE ?? 'https://generativelanguage.googleapis.com/v1beta';
+const OPENAI = process.env.OPENAI_BASE ?? 'https://api.openai.com/v1';
 const ROUTER = process.env.ROUTER_BASE ?? 'https://openrouter.ai';
 const APPDATA = process.env.APPDATA ?? join(homedir(), '.config'), DIR = process.env.VOICE_DIR ?? join(homedir(), '.aven-voice-test');
 const PAGE = join(import.meta.dirname, '../../dist/voice-test');
@@ -25,14 +26,12 @@ const key = () => {
   try { const k = readFileSync(join(APPDATA, 'Aven', 'gemini.key'), 'utf8').trim(); if (k) return k; } catch { /* no file: the environment */ }
   return process.env.GEMINI_API_KEY ?? '';
 };
-/** saved by openrouter-key.bat; read again each time, so a key saved while this runs counts at once */
-const routerKey = () => {
-  try { const k = readFileSync(join(homedir(), '.aven-voice-test', 'openrouter.key'), 'utf8').trim(); if (k) return k; } catch { /* no file: the environment */ }
-  return process.env.OPENROUTER_API_KEY ?? '';
-};
+/** read again each time, so a key saved while this runs counts at once; openrouter-key.bat saves the first */
+const saved = (file, or) => { try { return readFileSync(join(homedir(), '.aven-voice-test', file), 'utf8').trim() || (or ?? ''); } catch { return or ?? ''; } };
+const routerKey = () => saved('openrouter.key', process.env.OPENROUTER_API_KEY), openaiKey = () => saved('openai.key', process.env.OPENAI_API_KEY);
 const claudeKey = () => process.env.AVEN_ANTHROPIC_KEY ?? '';
 
-// ── the voices and what they cost (USD, looked up 24 Dec 2026: ai.google.dev/gemini-api/docs/pricing, openrouter.ai) ──
+// ── the voices and what they cost (USD, looked up 24 Dec 2026: ai.google.dev/gemini-api/docs/pricing, openrouter.ai, developers.openai.com/api/docs/pricing) ──
 const M = 1e-6;
 const VOICES = {
   'gemini-live-1': {
@@ -50,8 +49,8 @@ const VOICES = {
     used: (u) => (u.total_audio_seconds ?? 0) / 60 * 0.09 + ((u.total_input_tokens ?? 0) - (u.total_cached_tokens ?? 0)) * 1.5 * M + (u.total_cached_tokens ?? 0) * 0.075 * M + ((u.total_output_tokens ?? 0) + (u.total_thought_tokens ?? 0)) * 7.5 * M,
   },
   'gpt-realtime-2.1': { router: 'openai/gpt-realtime-2.1', way: 'realtime', voice: 'cedar', perMinute: 0.06 },
-  // the voice; what the model behind it uses comes on top, as reported
-  'gpt-live-1.2': { router: 'openai/gpt-live-1.2', way: 'live', voice: 'meridian', perMinute: 0.05 },
+  // straight from OpenAI: OpenRouter refuses it on Omar's account. Asleep it costs less than half
+  'gpt-live-1.2': { way: 'live', voice: 'meridian', perMinute: 0.05, used: (u) => ((u.active_seconds ?? u.seconds ?? 0) * 0.05 + (u.paused_seconds ?? 0) * 0.02) / 60 },
 };
 
 // ── the hard stop: every beat of a talk is on disk at once; past the cap no talk starts and a running one is told to end ──
@@ -60,8 +59,8 @@ const read = () => { try { return JSON.parse(readFileSync(LEDGER, 'utf8')); } ca
 /** the dearer of the two: what the provider reported and what the minutes cost by its price list */
 function count(t, seconds, usage) {
   const v = VOICES[t.voice];
-  if (usage) { t.reported = t.router ? Math.max(usage.line ?? 0, (usage.seconds ?? 0) / 60 * v.perMinute + (usage.backend ?? 0)) : v.used(usage); t.extra = Math.max(t.extra, usage.extra ?? 0); }
-  const long = Math.max(t.seconds, seconds), usd = Math.max(t.usd, Math.max(t.reported, long / 60 * v.perMinute) + t.extra), l = read();
+  if (usage) { t.reported = t.router ? usage.line ?? 0 : v.used(usage); t.asleep = Math.max(t.asleep, usage.paused_seconds ?? 0); t.extra = Math.max(t.extra, usage.extra ?? 0); }
+  const long = Math.max(t.seconds, seconds), usd = Math.max(t.usd, Math.max(t.reported, (long - t.asleep) / 60 * v.perMinute) + t.extra), l = read();
   writeFileSync(LEDGER, JSON.stringify({ usd: l.usd + usd - t.usd, minutes: l.minutes + (long - t.seconds) / 60, talks: l.talks + (t.seconds ? 0 : 1) }));
   Object.assign(t, { seconds: long, usd });
 }
@@ -70,7 +69,7 @@ const full = (t) => (read().usd >= CAP ? `The test's limit of $${CAP} is used up
 // a page that went away without a word: its talk is counted to the last sign of it, plus the minute Google may keep it open
 setInterval(() => { for (const [id, t] of talks) if (Date.now() - t.seen > 60_000) { count(t, t.seconds + (t.router ? 0 : 60)); t.cut?.(); talks.delete(id); } }, 10_000).unref();
 // a line that runs through here is timed here, and cut here when the money or the time is up
-setInterval(() => { for (const t of talks.values()) if (t.cut) { count(t, (Date.now() - t.began) / 1000); t.why = full(t); if (t.why) t.cut(); } }, 1000).unref();
+setInterval(() => { for (const t of talks.values()) if (t.cut && t.router) { count(t, (Date.now() - t.began) / 1000); t.why = full(t); if (t.why) t.cut(); } }, 1000).unref();
 
 async function google(path, body) {
   const r = await fetch(`${GOOGLE}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key() }, body: JSON.stringify(body) });
@@ -84,6 +83,14 @@ async function router(path, body) {
   const r = await fetch(`${ROUTER}/api/v1${path}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${routerKey()}` }, body: JSON.stringify(body) });
   if (!r.ok) { console.error(path, r.status, (await r.text()).slice(0, 300)); throw Object.assign(new Error(`OpenRouter said ${r.status}.`), { status: 502 }); }
   return r;
+}
+/** 'yes' once OpenAI takes the key and the account has credit; asked again until then, which is free */
+let paid = '';
+async function credit() {
+  if (!openaiKey() || paid === openaiKey()) return !!paid && paid === openaiKey();
+  const r = await fetch(`${OPENAI}/responses`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey()}` }, body: JSON.stringify({ model: 'gpt-6-luna', input: 'Say ok.', max_output_tokens: 16, store: false }), signal: AbortSignal.timeout(8000) }).catch(() => undefined);
+  if (r?.ok) paid = openaiKey(); else console.log('GPT-Live is not open yet:', r ? `${r.status} ${(await r.text()).slice(0, 200).replace(/\s+/gu, ' ')}` : 'OpenAI could not be reached');
+  return !!r?.ok;
 }
 /** Opens the page's line to OpenRouter and lets it run: only the key is added and the asking for its cost, what is said is not looked at. */
 function pass(q, socket, head) {
@@ -127,18 +134,35 @@ async function think(q, r, text) {
 
 const routes = {
   async '/session'({ voice, instruction, tools }) {
-    const v = Object.hasOwn(VOICES, voice) && VOICES[voice];
+    const v = Object.hasOwn(VOICES, voice) && VOICES[voice], direct = v.way === 'live';
     if (!v || typeof instruction !== 'string' || !Array.isArray(tools)) throw Object.assign(new Error('Unknown voice.'), { status: 400 });
-    const router = !!routerKey();
-    if (!router && (!v.used || !key())) throw Object.assign(new Error('There is no OpenRouter key on this PC yet.'), { status: 503 });
+    const router = !direct && !!routerKey();
+    if (direct && !openaiKey()) throw Object.assign(new Error('There is no OpenAI key on this PC yet.'), { status: 503 });
+    if (!direct && !router && (!v.used || !key())) throw Object.assign(new Error('There is no OpenRouter key on this PC yet.'), { status: 503 });
     const left = CAP - read().usd;
     if (left < v.perMinute) throw Object.assign(new Error(`The test's limit of $${CAP} is used up.`), { status: 402 });
-    const talk = { voice, router, seconds: 0, usd: 0, reported: 0, extra: 0, seen: Date.now() }, sounds = process.env.VOICE ?? v.voice;
-    if (router) { const id = randomUUID(); talks.set(id, talk); return { id, model: voice, voice: sounds, left }; }
+    const talk = { voice, router, seconds: 0, usd: 0, reported: 0, extra: 0, asleep: 0, seen: Date.now() }, sounds = process.env.VOICE ?? v.voice;
+    if (router || direct) { const id = randomUUID(); talks.set(id, { ...talk, instruction, sounds }); return { id, model: voice, voice: sounds, left }; }
     const { id } = await google('/interactions', { model: voice, store: false, system_instruction: instruction + (v.extra ?? ''), tools: [...tools, { type: 'google_search' }], generation_config: { ...v.config, speech_config: [{ voice: sounds, language: 'en-US' }] } });
     const { auth_token } = await google(`/interactions/${encodeURIComponent(id)}/auth_tokens`, { expire_time: new Date(Date.now() + (LONGEST_SEC + 60) * 1000).toISOString() });
     talks.set(id, talk);
     return { id, token: auth_token, model: voice, voice: sounds, left };
+  },
+  /**
+   * Starts GPT-Live for a talk, with the page's end of the line. The voice only talks: what needs more than its sheet it hands
+   * to the page (client delegation). It waits for them to speak first and falls asleep when both are silent.
+   */
+  async '/open'({ id, sdp }) {
+    const t = talks.get(id);
+    if (!t?.sounds || VOICES[t.voice].way !== 'live' || t.opened || typeof sdp !== 'string') throw Object.assign(new Error('Unknown talk.'), { status: 400 });
+    t.opened = true;
+    const r = await fetch(`${OPENAI}/live/sessions`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey()}` }, body: JSON.stringify({
+      session: { model: t.voice, instructions: t.instruction, audio: { output: { voice: t.sounds } }, delegation: { type: 'client' }, wake_policy: { type: 'speech' }, idle_timeout_s: 45, store: false }, transport: { type: 'webrtc', sdp } }) });
+    const said = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(said.error?.code === 'billing_not_active' ? 'There is no credit on the OpenAI account yet.' : `OpenAI said ${r.status}: ${said.error?.message ?? 'no reason given'}`), { status: 502 });
+    // a page that vanished can't close it: OpenAI does when the line drops, this only makes sure
+    t.cut = () => { t.cut = undefined; void fetch(`${OPENAI}/live/sessions/${encodeURIComponent(said.session.id)}/hangup`, { method: 'POST', headers: { authorization: `Bearer ${openaiKey()}` } }).catch(() => {}); };
+    return { sdp: said.transport.sdp };
   },
   /** every few seconds from a running talk; the answer says when to stop */
   async '/beat'({ id, seconds, usage, over }) {
@@ -166,7 +190,7 @@ const routes = {
 
 const ours = (q) => /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/u.test(q.headers.host ?? '');
 /** which voices can start, and by which road */
-const what = () => ({ roads: Object.fromEntries(Object.entries(VOICES).flatMap(([id, v]) => (routerKey() ? [[id, v.way]] : key() && v.used ? [[id, 'google']] : []))), brain: !!(claudeKey() || routerKey()), search: !!routerKey() });
+const what = async () => { const open = await credit(); return { roads: Object.fromEntries(Object.entries(VOICES).flatMap(([id, v]) => (v.way === 'live' ? (open ? [[id, v.way]] : []) : routerKey() ? [[id, v.way]] : key() && v.used ? [[id, 'google']] : []))), brain: !!(claudeKey() || routerKey()), search: !!routerKey() }; };
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 createServer(async (q, r) => {
@@ -182,7 +206,7 @@ createServer(async (q, r) => {
       if (brain) return await think(q, r, text);
       return send(200, await routes[path](JSON.parse(text)));
     }
-    if (path === '/what') return send(200, what());
+    if (path === '/what') return send(200, await what());
     // what OpenRouter itself says the key has used, for the measuring
     if (path === '/used') { const k = await fetch(`${ROUTER}/api/v1/key`, { headers: { authorization: `Bearer ${routerKey()}` } }).then((x) => x.json()).catch(() => ({})); return send(200, { usd: k.data?.usage ?? null }); }
     const file = normalize(join(PAGE, path === '/' ? 'index.html' : decodeURIComponent(path)));
@@ -190,4 +214,4 @@ createServer(async (q, r) => {
     let body; try { body = readFileSync(file); } catch { return send(404, { error: 'Not here.' }); }
     send(200, body, TYPES[extname(file)] ?? 'application/octet-stream');
   } catch (x) { send(x.status ?? 500, { error: x.status ? x.message : 'Something went wrong on the PC.' }); if (!x.status) console.error(x); }
-}).on('upgrade', pass).listen(PORT, '127.0.0.1', () => console.log(`Voice test on http://localhost:${PORT} · ${routerKey() ? 'OpenRouter key found' : key() ? 'no OpenRouter key: Gemini straight from Google' : 'NO KEY: run openrouter-key.bat'} · spent $${read().usd.toFixed(2)} of $${CAP}`));
+}).on('upgrade', pass).listen(PORT, '127.0.0.1', () => console.log(`Voice test on http://localhost:${PORT} · ${openaiKey() ? 'OpenAI key found' : 'no OpenAI key'} · ${routerKey() ? 'OpenRouter key found' : key() ? 'no OpenRouter key: Gemini straight from Google' : 'no OpenRouter key: run openrouter-key.bat'} · spent $${read().usd.toFixed(2)} of $${CAP}`));
