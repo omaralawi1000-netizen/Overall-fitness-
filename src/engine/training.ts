@@ -465,6 +465,9 @@ export function nextSet(records: AnyRecord[], sessionId: string): { slot: Slot; 
   return all.find((x, i) => i > last && open(x)) ?? all.find(open) ?? null;
 }
 
+/** The rest to count down now: none when nothing is left to rest for, as on the lock screen. It is only hidden, so a set added brings it back. */
+export const restNow = (records: AnyRecord[], session: Session): Session['rest'] => (session.rest && nextSet(records, session.id) ? session.rest : undefined);
+
 /** What a tick with nothing typed logs: what you typed, else the plan, else the same set last time. */
 export function valuesFor(set: WorkSet, last: Omit<SetDone, 'at'> | undefined, typed: Partial<Omit<SetDone, 'at'>> = {}): Omit<SetDone, 'at'> {
   const p = set.planned ?? {};
@@ -475,16 +478,16 @@ export function valuesFor(set: WorkSet, last: Omit<SetDone, 'at'> | undefined, t
   const distanceM = typed.distanceM ?? p.distanceM ?? last?.distanceM;
   if (kg !== undefined) out.kg = kg;
   if (reps !== undefined) out.reps = reps;
-  if (durationSec !== undefined) out.durationSec = durationSec;
+  if (durationSec) out.durationSec = durationSec; // 0: he cleared it, so last time's doesn't come back in its place
   if (distanceM !== undefined) out.distanceM = distanceM;
   if (typed.rpe !== undefined) out.rpe = typed.rpe;
   return out;
 }
 
-/** Whether these numbers are enough to log a set of this kind (else a tick opens the pad to ask for them). */
+/** Whether these numbers are enough to log a set of this kind (else a tick opens the pad to ask for them). No reps, no time and no distance is no set. */
 export function canLog(lt: LogType, v: Omit<SetDone, 'at'>): boolean {
-  return lt === 'weightReps' || lt === 'assisted' ? v.kg !== undefined && v.reps !== undefined
-    : lt === 'bodyweightReps' ? v.reps !== undefined : lt === 'duration' ? v.durationSec !== undefined : v.distanceM !== undefined;
+  return lt === 'weightReps' || lt === 'assisted' ? v.kg !== undefined && !!v.reps
+    : lt === 'bodyweightReps' ? !!v.reps : lt === 'duration' ? !!v.durationSec : !!v.distanceM;
 }
 
 const MEASURES = ['kg', 'reps', 'durationSec', 'distanceM'];

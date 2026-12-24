@@ -6,7 +6,7 @@ import type { Routine, Session, Slot, WorkSet } from '../../../engine/model';
 import { editRoutine, routineFromWorkout, workoutChanges, type WorkoutChange } from '../../../engine/routines';
 import { wallClock } from '../../../engine/time';
 import { exerciseInfo, exerciseName, tally, type ExerciseInfo } from '../../../engine/training';
-import { displayToM, kgToDisplay, mToDisplay, parseNum, type DistanceUnit, type WeightUnit } from '../../../engine/units';
+import { displayToM, kgToDisplay, mToDisplay, parseDecimal, type DistanceUnit, type WeightUnit } from '../../../engine/units';
 import { sessionDay, setsOf, trainedSec } from '../../../engine/workout';
 import { goBack } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
@@ -16,8 +16,8 @@ import { pickExercise } from './Exercises';
 import { Button, Note, openForm, openMenu, Rows, save, saveOrSay, type FieldSpec } from './kit';
 import { clockText, dayText, distanceUnit, L, lengthText, readClock, setText, whyText } from './say';
 
-const num = (s: string) => (s.trim() ? parseNum(s) ?? NaN : null);
-const str = (n: number | undefined) => (n === undefined ? '' : String(Math.round(n * 100) / 100));
+const num = (s: string) => (s.trim() ? parseDecimal(s) ?? NaN : null);
+const str = (n: number | undefined, dp = 2) => (n === undefined ? '' : String(Math.round(n * 10 ** dp) / 10 ** dp));
 
 /** The boxes a set of this exercise has, filled with what it says now. */
 function setFields(x: ExerciseInfo, unit: WeightUnit, far: DistanceUnit, set?: WorkSet): FieldSpec[] {
@@ -25,7 +25,7 @@ function setFields(x: ExerciseInfo, unit: WeightUnit, far: DistanceUnit, set?: W
   return [
     ...(x.logType === 'duration' || x.logType === 'distance' ? [
       { key: 'min', label: L('Minutes', 'Minutter'), kind: 'number', value: d?.durationSec === undefined ? '' : str(d.durationSec / 60) } as FieldSpec,
-      ...(x.logType === 'distance' ? [{ key: 'far', label: far, kind: 'number', value: d?.distanceM === undefined ? '' : str(mToDisplay(d.distanceM, far)) } as FieldSpec] : []),
+      ...(x.logType === 'distance' ? [{ key: 'far', label: far, kind: 'number', value: d?.distanceM === undefined ? '' : str(mToDisplay(d.distanceM, far), 3) } as FieldSpec] : []),
     ] : [kg, { key: 'reps', label: L('Reps', 'Gentagelser'), kind: 'number', value: str(d?.reps) } as FieldSpec]),
     { key: 'type', label: L('Kind', 'Slags'), kind: 'choice', value: set?.type ?? 'working', options: [['working', L('Working set', 'Arbejdssæt')], ['warmup', L('Warm-up', 'Opvarmning')]] },
   ];

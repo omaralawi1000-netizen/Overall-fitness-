@@ -420,7 +420,7 @@ function Answer({ m, s, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why
         </Rise>
       )}
       <Rise on={rise} delay={after + 60} style={st.tools}>
-        {a.did.filter((d) => !d.undone).map((d) => <Pill key={d.actionId} label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
+        {a.did.filter((d) => !d.undone && !d.gone).map((d) => <Pill key={d.actionId} label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
         {a.offer && !a.offer.applied && <Pill solid label={offerLabel(a.offer.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
         {canThinkDeeper && (
           <Pill solid={a.fellBack} label={t('thinkDeeper')} ink={ink} onPress={() => on.thinkDeeper(m)} />

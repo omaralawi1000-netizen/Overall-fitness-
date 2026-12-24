@@ -5,7 +5,7 @@ import type { MemoryCard } from '../../../engine/model';
 import { setWeightStep } from '../../../engine/settings';
 import { addDays } from '../../../engine/time';
 import { exerciseName, type ExerciseInfo } from '../../../engine/training';
-import { displayToKg, displayToM, fmtNum, kgToDisplay, mToDisplay, parseNum, type DistanceUnit } from '../../../engine/units';
+import { displayToKg, displayToM, fmtNum, kgToDisplay, mToDisplay, parseDecimal, type DistanceUnit } from '../../../engine/units';
 import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, removeGoal, type GoalInput, type GoalView } from '../../../progress/goals';
 import { liftRecords, liftSessions, liftStatus, nextTarget, strength, type LiftTrend, type RecordKind } from '../../../progress/lifts';
 import { muscleSets, readTraining, type Count, type Muscle, type Training } from '../../../progress/read';
@@ -81,7 +81,7 @@ export function StrengthPage() {
 const openStep = (x: ExerciseInfo, unit: 'kg' | 'lb') => openForm({
   title: L('Weight jump', 'Vægtspring'), note: L('How much this lift goes up by. Empty: Aven picks it.', 'Så meget går løftet op ad gangen. Tom: Aven vælger.'),
   fields: [{ key: 'v', label: unit, kind: 'number', value: x.stepKg ? fmtNum(kgToDisplay(x.stepKg, unit), lang, 2) : '' }],
-  save: (v) => { const n = v.v.trim() ? parseNum(v.v) ?? NaN : null; return save((c) => setWeightStep(c.records, { exerciseId: x.id, kg: n === null ? null : displayToKg(n, unit) })); },
+  save: (v) => { const n = v.v.trim() ? parseDecimal(v.v) ?? NaN : null; return save((c) => setWeightStep(c.records, { exerciseId: x.id, kg: n === null ? null : displayToKg(n, unit) })); },
 });
 function LiftPage({ id }: { id: string }) {
   const { d, t } = useTraining(), x = t.info(id), status = liftStatus(t, id), next = nextTarget(t, id), far = distanceUnit(d.records);
@@ -128,7 +128,7 @@ function openGoal(t: Training, unit: 'kg' | 'lb', kind: GoalInput['kind'], card?
       { key: 'text', label: kind === 'words' ? L('The goal', 'Målet') : L('In your own words (or empty)', 'Med dine egne ord (eller tom)'), kind: 'text', value: card?.text ?? '' },
     ],
     save: (v) => {
-      const raw = v.target?.trim() ? parseNum(v.target) ?? NaN : undefined, reps = v.reps?.trim() ? parseNum(v.reps) ?? NaN : undefined, by = v.by.trim() ? readDate(v.by, t.today) : undefined;
+      const raw = v.target?.trim() ? parseDecimal(v.target) ?? NaN : undefined, reps = v.reps?.trim() ? parseDecimal(v.reps) ?? NaN : undefined, by = v.by.trim() ? readDate(v.by, t.today) : undefined;
       if (v.by.trim() && !by) return L('Write the date like 1/3 2027.', 'Skriv datoen som 1/3 2027.');
       const target = raw === undefined ? undefined : loaded ? displayToKg(raw, unit) : type === 'duration' ? raw * 60 : type === 'distance' ? displayToM(raw, far) : raw;
       const words = kind === 'words' ? '' : kind === 'weight' ? `${L('Weigh', 'Veje')} ${v.target} ${unit}` : kind === 'weekly' ? `${v.target} ${L('times a week', 'gange om ugen')}`

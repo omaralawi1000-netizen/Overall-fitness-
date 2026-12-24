@@ -3,7 +3,8 @@ import * as live from '../../src/engine/liveWorkout';
 import { finishWorkout } from '../../src/engine/logWorkout';
 import type { LogCtx, Logged } from '../../src/engine/log';
 import type { Session, Slot, WorkSet } from '../../src/engine/model';
-import { exerciseInfo, performances, suggest } from '../../src/engine/training';
+import { exerciseInfo, performances, restNow, suggest } from '../../src/engine/training';
+import { handover } from '../../src/contracts/live';
 import { elapsedMs, forgotten, screenOnUntil, setsOf, shownMs, startSession, trainedSec } from '../../src/engine/workout';
 import { fresh, TZ } from './helpers';
 
@@ -114,6 +115,75 @@ describe('the running workout, one function per tap', () => {
     // added weight cleared on a bodyweight move is none
     await w.run((c) => live.doneSet(c, 'u1', { kg: undefined, reps: 9 }));
     expect(w.set('u1').done).toMatchObject({ kg: 0, reps: 9 });
+  });
+
+  it('Log set on the pad for a set logged on the lock screen meanwhile corrects it (Codex, 24 Dec)', async () => {
+    const w = await workout();
+    // the pad is open at 8, Done on the lock screen logs 8, and then he makes it 6
+    await w.run((c) => live.doneSet(c, 'a1'));
+    const at = w.set('a1').done!.at;
+    w.c.tick(20_000);
+    await w.run((c) => live.logNumbers(c, 'a1', { kg: 80, reps: 6 }));
+    expect(w.set('a1').done).toEqual({ kg: 80, reps: 6, at });
+    expect(live.logNumbers(w.ctx(), 'a1', { kg: 80, reps: 6 })).toEqual({ ok: false, why: 'same' });
+    // numbers that can't be logged never take the set away again
+    expect(live.logNumbers(w.ctx(), 'a1', { kg: 80, reps: undefined })).toMatchObject({ ok: false, why: 'empty' });
+    // not done yet: it is a plain Done
+    expect(await w.run((c) => live.logNumbers(c, 'a2', { kg: 85, reps: 8 }))).toMatchObject({ ok: true, best: true, action: { type: 'set.tick' } });
+  });
+
+  it('a corrected weight lets go of the pounds it was said in, corrected reps keep them', async () => {
+    const w = await workout();
+    await w.run((c) => live.doneSet(c, 'a1'));
+    await w.e.commit({ type: 'x', label: '', ops: [{ op: 'update', id: 'a1', set: { done: { ...w.set('a1').done, kg: 81.647, entered: { value: 180, unit: 'lb' } } } }] });
+    await w.run((c) => live.changeSet(c, 'a1', { reps: 6 }));
+    expect(w.set('a1').done).toMatchObject({ kg: 81.647, reps: 6, entered: { value: 180, unit: 'lb' } });
+    await w.run((c) => live.changeSet(c, 'a1', { kg: 81.647, reps: 7 }));
+    expect(w.set('a1').done!.entered).toBeDefined();
+    await w.run((c) => live.changeSet(c, 'a1', { kg: 85, reps: 7 }));
+    expect(w.set('a1').done).toEqual({ kg: 85, reps: 7, at: w.set('a1').done!.at });
+  });
+
+  it('no reps is no set, neither here nor on the lock screen', async () => {
+    const w = await workout();
+    expect(live.doneSet(w.ctx(), 'a1', { kg: 80, reps: 0 })).toMatchObject({ ok: false, why: 'empty' });
+    expect(live.doneSet(w.ctx(), 'p1', { durationSec: 0 })).toMatchObject({ ok: false, why: 'empty' });
+    await w.run((c) => live.changeSet(c, 'a1', { kg: 80, reps: 0 }));
+    expect(handover(w.e.allRecords(), w.s(), 'en').params.sets.find((x) => x.id === 'a1')!.plan).toEqual({});
+    // an empty bar, or nothing hung on, is a set
+    expect(live.doneSet(w.ctx(), 'u1', { kg: 0, reps: 5 })).toMatchObject({ ok: true });
+  });
+
+  it('a time he cleared stays cleared, on the screen and on the lock screen', async () => {
+    const w = await workout();
+    await w.e.commit({ type: 'x', label: '', ops: [
+      { op: 'create', record: { id: 'old', kind: 'session', day: '2026-10-30', at: w.c.now() - 3 * 86_400_000, name: 'Run', state: 'finished', startedAt: w.c.now() - 3 * 86_400_000, endedAt: w.c.now() - 3 * 86_400_000 + 1_500_000, pausedMs: 0, events: [] } as never },
+      { op: 'create', record: { id: 'or', kind: 'slot', day: '2026-10-30', sessionId: 'old', exerciseId: 'run', order: 0 } as never },
+      { op: 'create', record: { id: 'or1', kind: 'set', day: '2026-10-30', sessionId: 'old', slotId: 'or', order: 0, type: 'working', done: { distanceM: 5000, durationSec: 1500, at: w.c.now() - 3 * 86_400_000 } } as never }] });
+    await w.run((c) => live.addExercise(c, 'w', 'run'));
+    const id = setsOf(w.e.allRecords(), 'w').at(-1)!.sets[0].id, plan = () => handover(w.e.allRecords(), w.s(), 'en').params.sets.find((x) => x.id === id)!.plan;
+    expect(plan()).toEqual({ distanceM: 5000, durationSec: 1500 });
+    await w.run((c) => live.changeSet(c, id, { distanceM: 3000, durationSec: undefined }));
+    expect(plan()).toEqual({ distanceM: 3000 });
+    await w.run((c) => live.doneSet(c, id));
+    expect(w.set(id).done).toEqual({ distanceM: 3000, at: w.c.now() });
+    // and cleared on the pad together with Done
+    await w.run((c) => live.undoneSet(c, id));
+    await w.run((c) => live.doneSet(c, id, { distanceM: 4000, durationSec: undefined }));
+    expect(w.set(id).done).toEqual({ distanceM: 4000, at: w.c.now() });
+    await w.run((c) => live.changeSet(c, id, { distanceM: 4000, durationSec: 1200 }));
+    await w.run((c) => live.changeSet(c, id, { distanceM: 4000, durationSec: undefined }));
+    expect(w.set(id).done).toEqual({ distanceM: 4000, at: w.c.now() });
+  });
+
+  it('nothing left to do: no rest counts down, and a set added to it brings the rest back', async () => {
+    const w = await workout();
+    await w.run((c) => live.doneSet(c, 'a1'));
+    expect(restNow(w.e.allRecords(), w.s())).toMatchObject({ afterSetId: 'a1' });
+    for (const [id, v] of [['a2', undefined], ['p1', undefined], ['u1', undefined], ['n1', { kg: 60, reps: 8 }]] as const) await w.run((c) => live.doneSet(c, id, v));
+    expect(restNow(w.e.allRecords(), w.s())).toBeUndefined();
+    await w.run((c) => live.moreSets(c, 'n'));
+    expect(restNow(w.e.allRecords(), w.s())).toMatchObject({ afterSetId: 'n1' });
   });
 
   it('the rest: +30, −15, Skip, and nothing to do without one', async () => {

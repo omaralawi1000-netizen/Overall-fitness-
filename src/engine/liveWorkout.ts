@@ -41,7 +41,7 @@ function numbersFor(c: LogCtx, setId: string, typed: Typed = {}): Omit<SetDone, 
   const at = setIn(c, setId);
   if (!at) return undefined;
   const shown = T.shownSets(at.sets, T.lastTime(c.records, at.slot.exerciseId, at.session.id)).find((s) => s.set.id === setId);
-  return T.onlyFor(at.x.logType, { ...shown?.values, ...cleared(at.x.logType, typed) });
+  return told({ ...T.onlyFor(at.x.logType, { ...shown?.values, ...cleared(at.x.logType, typed) }) });
 }
 
 /**
@@ -71,8 +71,14 @@ export function undoneSet(c: LogCtx, setId: string): Logged {
   return at ? change(setId, 'set.untick', `Unticked a set of ${at.x.name}`, at.set.done ? W.untickSet(at.session, at.set) : []) : no('missing');
 }
 
-/** An added weight cleared on a bodyweight move is none (0), so last time's never comes back in its place. */
-const cleared = (lt: LogType, v: Typed): Typed => (lt === 'bodyweightReps' && 'kg' in v && v.kg === undefined ? { ...v, kg: 0 } : v);
+/** A number an exercise can do without, cleared, is none (0) in the plan, so last time's never comes back in its place: the
+ *  weight on a bodyweight move, the time of a run. */
+const cleared = (lt: LogType, v: Typed): Typed => {
+  const may = lt === 'bodyweightReps' ? 'kg' : lt === 'distance' ? 'durationSec' : undefined;
+  return may && may in v && v[may] === undefined ? { ...v, [may]: 0 } : v;
+};
+/** What is saved with a set: a cleared time is no time. */
+const told = <T extends Omit<SetDone, 'at'>>(d: T): T => { if (!d.durationSec) delete d.durationSec; return d; };
 
 /**
  * The sets still to do after one whose numbers changed go along with it: those at the same weight take the new weight, and
@@ -101,10 +107,19 @@ export function changeSet(c: LogCtx, setId: string, typed: Typed): Logged {
   const { set, x } = at, lt = x.logType, v = cleared(lt, typed);
   const { asked, ...own } = set.planned ?? {}, plans = { ...own, ...(asked && v.reps === undefined ? { asked } : {}) };
   if (!set.done) return change(setId, 'set.plan', 'Changed the numbers for a set', [{ op: 'update', id: setId, set: { planned: T.onlyFor(lt, { ...plans, ...v }) } }, ...goAlong(c, at, v)]);
-  const done = T.onlyFor(lt, { ...set.done, ...v });
-  if (T.canLog(lt, done)) return change(setId, 'set.edit', 'Changed a logged set', [{ op: 'update', id: setId, set: { done } }, ...goAlong(c, at, v)]);
+  // another weight is no longer what he said in pounds
+  const done = told(T.onlyFor(lt, { ...set.done, ...v, ...(v.kg !== undefined && v.kg !== set.done.kg ? { entered: undefined } : {}) }));
+  if (T.canLog(lt, done)) return change(setId, 'set.edit', 'Changed a logged set', [...(deepEqual(done, set.done) ? [] : [{ op: 'update' as const, id: setId, set: { done } }]), ...goAlong(c, at, v)]);
   const { at: _at, rpe: _rpe, rir: _rir, entered: _entered, ...plan } = done;
   return change(setId, 'set.untick', 'Cleared a logged set', [...W.untickSet(at.session, set), { op: 'update', id: setId, set: { planned: T.onlyFor(lt, { ...set.planned, ...plan, ...v }) } }]);
+}
+
+/** The pad's own button, "Log set": Done with these numbers, or, when the set was logged on the lock screen meanwhile, that set with them. */
+export function logNumbers(c: LogCtx, setId: string, typed: Typed): ReturnType<typeof doneSet> | Logged {
+  const r = doneSet(c, setId, typed);
+  if (r.ok || r.why !== 'same') return r;
+  const fix = changeSet(c, setId, typed);
+  return fix.ok && fix.action.type === 'set.untick' ? no('empty', 'set') : fix;
 }
 
 export interface JustLogged { setId: string; exerciseId: string; kg?: number; /** the reps it asked for */ asked: number; /** the reps it says now */ reps: number; /** the numbers to tap when it wasn't that many */ choices: number[] }

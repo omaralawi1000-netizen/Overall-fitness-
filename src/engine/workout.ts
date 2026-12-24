@@ -310,7 +310,7 @@ export function shortFinish(records: AnyRecord[], sessionId: string, minutes: nu
   for (const turn of turns(setsOf(records, sessionId))) {
     const { slot, set } = turn;
     if (set.done || set.skipped) continue;
-    const duration = Math.max(1, set.planned?.durationSec ?? 60);
+    const duration = Math.max(1, set.planned?.durationSec || 60);
     const rest = previous && !previous.straightOn ? Math.max(0, previous.slot.restSec ?? 90) : 0;
     const together = !!slot.supersetGroup && slot.supersetGroup === previous?.slot.supersetGroup;
     const setup = previous && slot.id !== previous.slot.id && !together ? 60 : 0;

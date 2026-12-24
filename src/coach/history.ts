@@ -127,4 +127,16 @@ export function restorePast(k: Kept, text: string | undefined, msgsKey: string):
   return mergeIn(k, rows(list), rows(k.get<unknown>(msgsKey, [])));
 }
 
+/**
+ * The talk in a backup, for the phone it is brought into: a restore brings the entries, not the changes that made them, so
+ * the Undo under an old answer has nothing to undo here. What it did stays on the card, marked `gone`, and the button goes.
+ */
+export async function withoutDeadUndo(coach: Record<string, string>, msgsKey: string, here: (actionId: string) => Promise<boolean>): Promise<Record<string, string>> {
+  let msgs: unknown;
+  try { msgs = JSON.parse(coach[msgsKey]); } catch { return coach; }
+  if (!Array.isArray(msgs)) return coach;
+  for (const m of msgs as { a?: { did?: { actionId: string; gone?: true }[] } }[]) for (const d of m?.a?.did ?? []) if (!await here(d.actionId)) d.gone = true;
+  return { ...coach, [msgsKey]: JSON.stringify(msgs) };
+}
+
 export { valid as isPast };

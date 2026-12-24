@@ -8,7 +8,7 @@ import { draftWorkout, logWorkout } from '../../../engine/logWorkout';
 import type { Activity, ActivityType, Bodyweight, HealthDay, Measurement, Routine, Water } from '../../../engine/model';
 import { addDays, wallClock } from '../../../engine/time';
 import { routineList, tally } from '../../../engine/training';
-import { cmToDisplay, fmtNum, kgToDisplay, parseNum } from '../../../engine/units';
+import { cmToDisplay, fmtNum, kgToDisplay, parseDecimal, parseNum } from '../../../engine/units';
 import type { When } from '../../../engine/when';
 import { trainedSec } from '../../../engine/workout';
 import { push } from '../../nav';
@@ -21,6 +21,8 @@ import { WorkoutPage } from './Workout';
 
 /** A number box: empty is "not said" (undefined), or "take it off" (null) in a fix. Words are NaN, which every check refuses. */
 const num = (s: string) => (s.trim() ? parseNum(s) ?? NaN : undefined);
+/** "0,125" km is 125 m, never 125 km */
+const far = (s: string) => (s.trim() ? parseDecimal(s) ?? NaN : undefined);
 const orOff = (s: string) => num(s) ?? null;
 const clockAt = (ms: number | undefined, tz: string) => (ms === undefined ? '' : clockText(wallClock(ms, tz)));
 
@@ -99,13 +101,13 @@ const EFFORT: [string, string][] = [['1', L('Easy', 'Let')], ['2', L('Hard', 'H√
 
 const details = (a?: Partial<Pick<Activity, 'durationSec' | 'distanceM' | 'rounds' | 'intensity' | 'note'>>, km = true): FieldSpec[] => [
   { key: 'minutes', label: L('Minutes', 'Minutter'), kind: 'number', value: a?.durationSec ? String(Math.round(a.durationSec / 60)) : '' },
-  { key: 'distance', label: km ? 'km' : 'mi', kind: 'number', value: a?.distanceM ? String(Math.round(a.distanceM / (km ? 10 : 16.09344)) / 100) : '' },
+  { key: 'distance', label: km ? 'km' : 'mi', kind: 'number', value: a?.distanceM ? String(Math.round(a.distanceM / (km ? 1 : 1.609344)) / 1000) : '' },
   { key: 'rounds', label: L('Rounds', 'Runder'), kind: 'number', value: a?.rounds ? String(a.rounds) : '' },
   { key: 'intensity', label: L('How hard', 'Hvor h√•rdt'), kind: 'choice', options: EFFORT, optional: true, value: a?.intensity ? String(a.intensity) : '' },
   { key: 'note', label: L('Note', 'Note'), kind: 'text', value: a?.note ?? '' },
 ];
 const said = (v: Record<string, string>): ActivityDetails => ({
-  ...(num(v.minutes) === undefined ? {} : { minutes: num(v.minutes) }), ...(num(v.distance) === undefined ? {} : { distance: { value: num(v.distance)! } }),
+  ...(num(v.minutes) === undefined ? {} : { minutes: num(v.minutes) }), ...(far(v.distance) === undefined ? {} : { distance: { value: far(v.distance)! } }),
   ...(num(v.rounds) === undefined ? {} : { rounds: num(v.rounds) }), ...(v.intensity ? { intensity: Number(v.intensity) as 1 | 2 | 3 } : {}), ...(v.note.trim() ? { note: v.note } : {}),
 });
 
@@ -126,7 +128,7 @@ export async function openSport(day: string, had?: Activity) {
       const first = Object.fromEntries(fields.map((f) => [f.key, f.value ?? ''])), did = (k: string) => v[k] !== first[k];
       return save((c) => fixActivity(c, had.id, {
         ...(did('type') ? { type: v.type as ActivityType } : {}), ...(did('name') ? { name: v.name.trim() || null } : {}),
-        ...(did('minutes') ? { minutes: orOff(v.minutes) } : {}), ...(did('distance') ? { distance: v.distance.trim() ? { value: num(v.distance)! } : null } : {}),
+        ...(did('minutes') ? { minutes: orOff(v.minutes) } : {}), ...(did('distance') ? { distance: v.distance.trim() ? { value: far(v.distance)! } : null } : {}),
         ...(did('rounds') ? { rounds: orOff(v.rounds) } : {}), ...(did('intensity') ? { intensity: v.intensity ? Number(v.intensity) as 1 | 2 | 3 : null } : {}), ...(did('note') ? { note: v.note.trim() || null } : {}),
         ...(did('day') || did('time') ? { when: { ...(did('day') ? { day: v.day } : {}), ...(did('time') ? { start: v.time.trim() ? readClock(v.time)! : null } : {}) } } : {}),
       }));

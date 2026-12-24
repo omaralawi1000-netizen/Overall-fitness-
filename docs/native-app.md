@@ -850,6 +850,10 @@ Opening and looks (all changed after the round of 23 Dec):
 30. What old Aven had, back again (24 Dec; made-up data, no key). a) With the phone's screen set to go dark after 30 seconds, start a workout and leave it on the table: it stays on through a rest and a minute more. Pause it, and it
    goes dark as usual. b) Train, Change your routines, an exercise, "In turn with the next one": in the workout Done goes from the first to the second without a rest, then rests. The same with the phone locked: Done twice, one rest.
    c) A finished workout, an exercise, "Write a note"; Train, All workouts: every month is there, and "bench" finds only the ones with bench in them. d) Change the calorie goal: today has the new one, yesterday still the old.
+31. The number pad and the end of a workout (24 Dec, Codex's list 4, 5 and 27; made-up data). a) Start a workout, tap the reps of the next set and type 6, leave the pad open and lock the phone. Press Done on the locked
+   screen, unlock, press "Log set": the set says 6, and the next one isn't ticked. b) On the pad, flick the weight sideways and tap the reps while the number still runs: the weight stops where it is, on a mark, and the reps don't move.
+   Again, and type 9 while it runs: the weight is 9. Again, and press "Log set" while it runs: what you saw last is what was saved. c) Do every set. After the last one nothing counts down and nothing buzzes, in the app or locked.
+   Then add a set: the rest that was left counts down again.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

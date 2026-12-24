@@ -191,6 +191,23 @@ describe('the open workout on the phone\'s own part', () => {
     expect(doneIds(app)).toEqual(['w1a1', 'w1a2']);
   });
 
+  it('the newest change to the rest wins: +30 on the notification, then skipped in the app before it read the +30', async () => {
+    const { c, phone, app } = await both();
+    await app.tick('w1a1', { kg: 40, reps: 10 });
+    c.tick(5000); phone.lock('rest.add', { sec: 30 });
+    c.tick(1000); await app.e.run({ type: 'rest.skip', label: 'Skipped the rest', ops: skipRest(app.s) }).result;
+    await app.live.sync();
+    app.agree();
+    expect(app.s.rest).toBeFalsy();
+    // the other way round the lock screen's is the newest
+    await app.tick('w1a2');
+    c.tick(5000); await app.e.run({ type: 'rest.adjust', label: 'Rest +30 s', ops: adjustRest(app.s, 30, c.now()) }).result;
+    c.tick(1000); phone.lock('rest.skip');
+    await app.live.sync();
+    app.agree();
+    expect(app.s.rest).toBeFalsy();
+  });
+
   it.each(['send', 'sent', 'recorded', 'marked'] as const)('killed at "%s": after opening again every set is there once, and both agree', async (at) => {
     for (const left of [0, 1]) {
       const { c, phone, app } = await both();
