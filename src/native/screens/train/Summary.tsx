@@ -31,10 +31,14 @@ function useCount(to: number, delay: number, ms = 900): number {
   return v;
 }
 
+/** The extra weight on a lift with your own body: ", +10 kg", or nothing. */
+const extra = (kg: number | undefined, unit: WeightUnit, lang: Lang) => (kg ? `, +${w(kg, unit, lang)} ${unit}` : '');
+
 /** An exercise's best set in its own measure: a run's distance and time, a hold's seconds, a lift's weight and reps. */
-function bestText(b: S['exercises'][number]['best'], unit: WeightUnit, lang: Lang): string {
+function bestText({ best: b, logType }: S['exercises'][number], unit: WeightUnit, lang: Lang): string {
   if (!b) return '';
   if (b.distanceM !== undefined) return [b.distanceM < 1000 ? `${Math.round(b.distanceM)} m` : `${fmtNum(b.distanceM / 1000, lang, 2)} km`, b.durationSec !== undefined ? `${b.durationSec} s` : ''].filter(Boolean).join(' · ');
+  if (b.reps && logType === 'bodyweightReps') return `${b.reps} ${t(lang, 'reps')}${extra(b.kg, unit, lang)}`;
   if (b.kg && b.reps) return `${w(b.kg, unit, lang)} ${unit} × ${b.reps}`;
   if (b.reps) return `${b.reps} ${t(lang, 'reps')}`;
   return b.durationSec !== undefined ? `${b.durationSec} s` : '';
@@ -66,11 +70,11 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
   const recText = (r: S['records'][number]) => {
     if (r.kind === 'e1rm') return `≈ ${w(Math.round(r.value), unit, lang)} ${unit}`; // an estimate: whole kilos
     if (r.kind === 'kg') return `${w(r.value, unit, lang)} ${unit}`;
-    if (r.kind === 'reps') return `${r.value} ${t(lang, 'reps')}`;
+    if (r.kind === 'reps') return `${r.value} ${t(lang, 'reps')}${extra(r.kg, unit, lang)}`;
     if (r.kind === 'duration') return `${r.value} s`;
     return `${fmtNum(r.value / 1000, lang, 2)} km`;
   };
-  const was = (r: S['records'][number]) => (r.kind === 'e1rm' ? `${w(Math.round(r.previous), unit, lang)} ${unit}` : r.kind === 'kg' ? `${w(r.previous, unit, lang)} ${unit}` : r.kind === 'reps' ? String(r.previous) : r.kind === 'duration' ? `${r.previous} s` : `${fmtNum(r.previous / 1000, lang, 2)} km`);
+  const was = (r: S['records'][number]) => (r.kind === 'e1rm' ? `${w(Math.round(r.previous), unit, lang)} ${unit}` : r.kind === 'kg' ? `${w(r.previous, unit, lang)} ${unit}` : r.kind === 'reps' ? `${r.previous}${extra(r.previousKg, unit, lang)}` : r.kind === 'duration' ? `${r.previous} s` : `${fmtNum(r.previous / 1000, lang, 2)} km`);
 
   return (
     <View style={[s.room, { paddingTop: insets.top + 24 }]}>
@@ -112,7 +116,7 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
           <Animated.View key={`${x.exerciseId}${i}`} entering={FadeInDown.delay(500 + i * 60).duration(260)} style={s.ex}>
             <Text style={s.exName} numberOfLines={1}>{nameOf(x.exerciseId)}</Text>
             <Text style={[s.exVal, NUM]}>
-              {[nSets(x.sets, lang), bestText(x.best, unit, lang)].filter(Boolean).join('  ·  ')}
+              {[nSets(x.sets, lang), bestText(x, unit, lang)].filter(Boolean).join('  ·  ')}
             </Text>
           </Animated.View>
         ))}

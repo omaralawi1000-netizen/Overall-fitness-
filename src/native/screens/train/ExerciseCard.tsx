@@ -72,7 +72,7 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
       {(r.best || r.gain) && done ? (
         <View style={s.prevSlot}>
           <Animated.View entering={r.best ? pop() : FadeIn.duration(200)} style={[s.chip, r.best ? s.chipBest : s.chipGain]}>
-            <Text style={[s.chipText, { color: r.best ? C.bestInkSoft : C.goText }]} numberOfLines={1}>{r.best ? `★ ${t(lang, 'newBest')}` : r.gain}</Text>
+            <Text style={[s.chipText, { color: r.best ? C.bestInkSoft : C.goText }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} accessibilityLabel={r.best ? t(lang, 'newBest') : undefined}>{r.best ? `★ ${t(lang, 'rowBest')}` : r.gain}</Text>
           </Animated.View>
         </View>
       ) : (

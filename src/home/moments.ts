@@ -119,12 +119,14 @@ function aimPast(d: Day, a: Aim, done?: string): Past | undefined {
 }
 // ── the times of the day ───────────────────────────────────
 
-interface Spot { key: MomentKey; at: number; end: number }
+/** `been`: it has happened, so it keeps its own time. */
+interface Spot { key: MomentKey; at: number; end: number; been?: boolean }
 /** When each moment is, and which one is now: `now` is the last whose turn has come. */
 function timetable(d: Day, focus?: Session): { spots: Spot[]; now: number } {
   const logged = (s: Slot) => { const at = d.foods.filter((f) => f.day === d.key && slotOf(f.food) === s).map((f) => d.hourOf(f.food.at)); return at.length ? Math.min(...at) : undefined; };
   const meal = (s: Slot, or: number, a: number, b: number) => { const u = d.meals[s]?.at ?? d.mealTimes[s]; return logged(s) ?? (u === undefined ? or : clamp(u / 60, a, b)); };
-  const mid: Spot[] = [{ key: 'lunch', at: meal('lunch', 12, 10, 15), end: 0 }, { key: 'dinner', at: meal('dinner', 19, 16.5, 22), end: 0 }, { key: 'training', at: focus?.at ?? 15.33, end: focus?.end ?? 0 }];
+  const eaten = (s: Slot) => (logged(s) ?? Infinity) <= d.real; // a meal logged ahead of its time is still to come
+  const mid: Spot[] = [{ key: 'lunch', at: meal('lunch', 12, 10, 15), end: 0, been: eaten('lunch') }, { key: 'dinner', at: meal('dinner', 19, 16.5, 22), end: 0, been: eaten('dinner') }, { key: 'training', at: focus?.at ?? 15.33, end: focus?.end ?? 0, been: focus?.done }];
   for (const s of mid) s.end = Math.max(s.end, s.at + (s.key === 'training' ? 0 : 0.4));
   // a planned meal in the middle of the training comes after it
   for (const s of mid.slice(0, 2)) if (focus && logged(s.key as Slot) === undefined && s.at > focus.at - 1 && s.at < focus.end + 0.25) { s.at = focus.end + 0.5; s.end = s.at + 0.4; }
@@ -135,7 +137,11 @@ function timetable(d: Day, focus?: Session): { spots: Spot[]; now: number } {
   // time to go to bed: the clock beside the night has to fit "be asleep by"
   const night = by === undefined ? Math.max(clamp(bed, 21.5, 26), mid[2].end + 1) : Math.max(clamp(by - 1 / 3, 20, 26), mid[2].end + 0.5);
   const spots: Spot[] = [{ key: 'morning', at: morning, end: morning }, ...mid, { key: 'night', at: night, end: night }];
-  for (let i = 1; i < 5; i++) if (spots[i].at < spots[i - 1].at + 0.5) { const by = spots[i - 1].at + 0.5 - spots[i].at; spots[i].at += by; spots[i].end += by; }
+  // half an hour between two of them at least; what has happened is never pushed on, least of all into the future (a dinner
+  // logged at 19:30, right after a workout, once stood there as "19:52, in 20 min")
+  const shift = (s: Spot, to: number) => { s.end += to - s.at; s.at = to; };
+  for (let i = 1; i < 5; i++) { const from = spots[i - 1].at + (spots[i].been ? 0 : 0.5); if (spots[i].at < from) shift(spots[i], from); }
+  for (let i = 3; i > 0; i--) { const s = spots[i], to = Math.min(s.at, s.been ? Math.max(d.real, spots[0].at) : s.at, spots[i + 1].at); if (to < s.at) shift(s, to); }
   let now = 0;
   for (let i = 1; i < 5; i++) {
     const s = spots[i], p = spots[i - 1], lead = s.key === 'training' ? Math.max(1, s.at - p.at - 2) : s.key === 'lunch' ? 2 : s.key === 'dinner' ? 1.5 : 1.25;

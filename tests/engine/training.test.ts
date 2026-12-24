@@ -519,6 +519,17 @@ describe('the summary', () => {
     expect(s.vsLast).toEqual({ volumeKg: 640, sets: 1 });
   });
 
+  it('most reps of a pull-up says the extra weight on that set, and on the one it beat (OnePlus, 24 Dec)', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'pull-up': [[10, 11], [0, 9]] } });
+    const id = await g.workout({ ex: { 'pull-up': [[0, 12], [10, 12]] } });
+    const s = summarize(g.all(), id, 0);
+    expect(s.records).toMatchObject([{ kind: 'reps', value: 12, kg: 10, previous: 11, previousKg: 10 }]);
+    expect(s.exercises).toMatchObject([{ logType: 'bodyweightReps', best: { kg: 10, reps: 12 } }]);
+    const plain = await g.workout({ ex: { 'pull-up': [[0, 13]] } });
+    expect(summarize(g.all(), plain, 0).records[0]).toEqual({ exerciseId: 'pull-up', kind: 'reps', value: 13, previous: 12, previousKg: 10, setId: expect.any(String) });
+  });
+
   it('no record: more than last time, else the n-th workout this month', async () => {
     const g = await gym();
     await g.workout({ routineId: 'r', ex: { 'bench-press': [[80, 8]] } });

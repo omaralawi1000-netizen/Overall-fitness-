@@ -571,12 +571,14 @@ export function tally(records: AnyRecord[], sessionId: string): { done: number; 
   return { done, total, volumeKg };
 }
 
-export interface Record_ { exerciseId: string; kind: 'kg' | 'e1rm' | 'reps' | 'duration' | 'distance'; value: number; previous: number; setId: string }
+export interface Record_ { exerciseId: string; kind: 'kg' | 'e1rm' | 'reps' | 'duration' | 'distance'; value: number; previous: number; setId: string;
+  /** most reps of a lift with your own body: the extra weight on that set, and on the one it beat */
+  kg?: number; previousKg?: number }
 export interface Summary {
   durationMs: number;
   sets: number;
   volumeKg: number;
-  exercises: { exerciseId: string; sets: number; best?: Omit<SetDone, 'at'> }[];
+  exercises: { exerciseId: string; logType: LogType; sets: number; best?: Omit<SetDone, 'at'> }[];
   records: Record_[];
   /** compared with the last time this routine (or a workout of this name) was finished */
   vsLast?: { volumeKg: number; sets: number };
@@ -610,7 +612,7 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
     // each exercise's best by its own measure: time for a hold, distance for a run, the least help on an assisted lift, else the strongest set
     const score = (d: SetDone) => (lt === 'duration' ? d.durationSec ?? 0 : lt === 'distance' ? d.distanceM ?? 0 : lt === 'assisted' ? -(d.kg ?? 1e6) : epley(d.kg ?? 0, d.reps ?? 0));
     const best = [...work].sort((a, b) => score(b.done!) - score(a.done!) || (b.done!.reps ?? 0) - (a.done!.reps ?? 0))[0]?.done;
-    exercises.push({ exerciseId: g.slot.exerciseId, sets: done.length, ...(best ? { best: { kg: best.kg, reps: best.reps, durationSec: best.durationSec, distanceM: best.distanceM } } : {}) });
+    exercises.push({ exerciseId: g.slot.exerciseId, logType: lt, sets: done.length, ...(best ? { best: { kg: best.kg, reps: best.reps, durationSec: best.durationSec, distanceM: best.distanceM } } : {}) });
     const prior = performances(records, g.slot.exerciseId, sessionId).filter((p) => earlier(p.session)).flatMap((p) => p.sets.filter(countable).map((s) => s.done!));
     if (!prior.length || !work.length) continue;
     const before = bestsOf(prior);
@@ -621,7 +623,9 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
       // the same exercise twice in one workout: the better of the two
       const had = recs.findIndex((r) => r.exerciseId === g.slot.exerciseId && r.kind === kind);
       if (had >= 0 && recs[had].value >= value(top.done!)) return;
-      recs.splice(had < 0 ? recs.length : had, 1, { exerciseId: g.slot.exerciseId, kind, value: value(top.done!), previous: prev, setId: top.id });
+      const most = (sets: SetDone[], v: number) => (lt === 'bodyweightReps' ? Math.max(0, ...sets.filter((d) => value(d) === v).map((d) => d.kg ?? 0)) : 0);
+      const kg = most(work.map((s) => s.done!), value(top.done!)), previousKg = most(prior, prev);
+      recs.splice(had < 0 ? recs.length : had, 1, { exerciseId: g.slot.exerciseId, kind, value: value(top.done!), previous: prev, setId: top.id, ...(kg ? { kg } : {}), ...(previousKg ? { previousKg } : {}) });
     };
     if (lt === 'weightReps') {
       take('kg', (d) => (d.reps ? d.kg ?? 0 : 0), before.kg);

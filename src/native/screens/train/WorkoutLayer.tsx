@@ -33,7 +33,7 @@ import { Press } from '../../ui/Press';
 import { INK, WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
 import { DATA, SIZE, useBarLook, useLook, type Ink } from '../../ui/theme';
-import { provide, setFoot, setMini, toast, useNav } from '../../nav';
+import { provide, setCover, setFoot, setMini, toast, useNav } from '../../nav';
 import { bringInSets, setsWaiting } from '../../data/liveWorkout';
 import { act, atTap, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { ExerciseCard, type RowView } from './ExerciseCard';
@@ -207,6 +207,9 @@ export function WorkoutLayer() {
   // full, a note stands above this sheet's own buttons, whatever tab lies under it: Focus's pill (16 + 84) and "All exercises"
   // over it (12 + 40), or the list's rest bar (12 + 76)
   useEffect(() => { setFoot(!expanded ? 0 : mode === 'focus' && !finished ? 152 : 88); return () => setFoot(0); }, [expanded, mode, finished]);
+  // its own sheets have their buttons where the note stands (nav.setCover)
+  const sheetUp = !!pad || !!picker || !!exMenu || !!setMenu || naming !== null;
+  useEffect(() => { setCover(sheetUp); return () => setCover(false); }, [sheetUp]);
   useEffect(() => { listK.value = withTiming(mode === 'list' || finished ? 1 : 0, { duration: 280 }); }, [mode, finished, listK]);
   const sharp = useAnimatedStyle(() => ({ opacity: 1 - listK.value }));
   // the day's picture goes only in the last stretch before the sheet is small, so the body never turns see-through over

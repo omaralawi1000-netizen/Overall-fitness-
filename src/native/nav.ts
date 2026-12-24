@@ -25,8 +25,8 @@ export interface Pushed { id: number; render: () => ReactNode }
 export interface SheetEntry { id: number; render: (close: () => void) => ReactNode; tall?: boolean }
 export interface Note { id: number; text: string; undo?: () => void; action?: string; sticky?: boolean; ms?: number; key?: string }
 
-interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>>; mini: number; foot: number }
-let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {}, mini: 0, foot: 0 };
+interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>>; mini: number; foot: number; cover: number }
+let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {}, mini: 0, foot: 0, cover: 0 };
 let seq = 0;
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((l) => l()); };
@@ -95,6 +95,11 @@ export function dropToast(id: number) {
 export function setMini(height: number) { if (state.mini !== height) set({ mini: height }); }
 /** What covers the tabs (the live workout, full) says how far up its own buttons reach, and the note stands above those. 0 when it goes. */
 export function setFoot(height: number) { if (state.foot !== height) set({ foot: height }); }
+/**
+ * A screen's own sheet (the workout's number pad, its menus) opened or closed. A note already showing waits out of the way
+ * until it has gone, as it does for `openSheet`: it would lie on the sheet's own buttons (ui/Toast.tsx).
+ */
+export function setCover(on: boolean) { if (on !== !!state.cover) set({ cover: on ? ++seq : 0 }); }
 export function setDock(tab: Tab, height: number) {
   if ((state.dock[tab] ?? 0) !== height) set({ dock: { ...state.dock, [tab]: height } });
 }

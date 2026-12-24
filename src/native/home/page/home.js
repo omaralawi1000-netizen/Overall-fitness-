@@ -1048,11 +1048,22 @@ const HOME = (() => {
     for (const v of Object.values(V)) { v.key = null; v.a = 0; v.i = -1; } GL.d = null; refresh(); texDirty = true;
   }
   let land = null;   // a workout that is done and hasn't carried him on yet
+  // what he did can change the order of the day (a late dinner comes after the workout). He stays with the moment he was at, not with its
+  // place in the row: everything that goes by that place moves along, and nothing on the screen stirs
+  function reorder(keys) {
+    const to = keys.map(k => D.moments.findIndex(m => m.key === k)); if (to.includes(-1) || to.every((j, i) => j === i)) return;
+    const was = [...lay]; to.forEach((j, i) => { lay[j] = was[i]; }); if (chg.i >= 0) chg.i = to[chg.i];
+    for (const v of [V.say, V.unit, V.tx, V.r]) if (v.i >= 0) { if (v.key && v.key.startsWith(`${v.i}|`)) v.key = to[v.i] + v.key.slice(1); v.i = to[v.i]; }
+    target = to[target]; cur = to[cur]; GL.i = to[GL.i] ?? GL.i; PS.i = to[PS.i] ?? PS.i; if (st.past >= 0) st.past = to[st.past];
+    hop = null; if (dragging) { P = null; dragging = false; stop(holdT); } pos.at(target);
+  }
   function take(next) {   // the day, as it is from here on
-    const first = !D.key, fresh = D.key !== next.key, was = nowI, there = target === was && !dragging, speaks = D.lang !== next.lang;
-    D = next; base = D.base; nowI = D.now; D.moments.forEach((m, i) => { H[i] = m.at; }); readClock(); fits.clear(); spotK = ''; refresh(); if (speaks || first) names(); if (speaks) texDirty = true;
+    const first = !D.key, fresh = D.key !== next.key, keys = D.moments.map(m => m.key), was = keys[nowI], there = target === nowI && !dragging, undo = () => M(target).pill?.b?.act === 'undo', took = undo(), speaks = D.lang !== next.lang;
+    D = next; base = D.base; nowI = D.now; D.moments.forEach((m, i) => { H[i] = m.at; }); if (!first && !fresh) reorder(keys); const moved = was !== D.moments[nowI].key;
+    readClock(); fits.clear(); spotK = BI.k = ''; refresh(); if (speaks || first) names(); if (speaks) texDirty = true;
     if (st.past >= 0 && !older(st.past).length) shutPast();
-    if (first) { begin(); texDirty = true; if (HOME_.stand) HOME_.stand(); } else if (fresh || (covered && was !== nowI)) standAtNow(); else if (was !== nowI && there) { turn = true; go(nowI, 0.8); }
+    // (the day goes on to its next moment, but not away from an Undo, nor from what he just took back: it waits until he has left it alone for a while)
+    if (first) { begin(); texDirty = true; if (HOME_.stand) HOME_.stand(); } else if (fresh || (covered && target !== nowI)) standAtNow(); else if (moved && there && !took && !undo()) { turn = true; go(nowI, 0.8); }
     const f = D.finished; if (f && store('aven-flown') !== f.id) { if (wall() - f.at < 45 * 60e3) land = f.id; else store('aven-flown', f.id); }
   }
   // out of sight: another screen of the app over it (the app says so), or the whole app away. The clock stands still, nothing is drawn, and it opens calm

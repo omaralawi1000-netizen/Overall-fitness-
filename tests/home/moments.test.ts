@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { homeDay } from '../../src/home/home';
 import { clockAt, type Lang } from '../../src/home/today';
-import { at, DAYS, food, full, night, practice, TZ, underWay } from './log';
+import { at, DAYS, food, full, night, practice, TZ, underWay, workout } from './log';
 
 const read = (name: string, lang: Lang = 'en') => homeDay(DAYS[name].records, { ...DAYS[name], tz: TZ, lang });
 /** The moment that is on, in one line: number, label | sentence | what the pill offers. */
@@ -175,6 +175,22 @@ describe('a workout under way', () => {
     const over = homeDay([...full, ...underWay(4, { rest: { startedAt: at(17, 15, 13), endsAt: at(17, 15, 16), totalSec: 180, afterSetId: 'l.3' } })], { now: at(17, 15, 14), tz: TZ, lang: 'en' });
     expect(over.running).toMatchObject({ sets: '4 of 4 sets' });
     expect(over.running!.restEnds).toBeUndefined();
+  });
+  it('a late dinner logged right after the workout stands at its own time, never in the future (OnePlus, 24 Dec)', () => {
+    const before = [...DAYS['before training'].records, ...workout(17, 21, 'Pull', 'r-pull', { 'barbell-row': [64.5, 8] }, 23)], c = { now: at(17, 21, 30), tz: TZ, lang: 'en' as const };
+    const after = homeDay([...before, food(17, 21, 30, 'dinner', 'Skyr', 23)], c), when = (k: string) => after.moments.find((m) => m.key === k)!.at;
+    expect(when('dinner')).toBeCloseTo(21.5);
+    expect(when('training')).toBeCloseTo(21);
+    expect(after.moments[after.now].key).toBe('dinner');
+    expect(homeDay(before, c).moments[homeDay(before, c).now].key).toBe('training');
+  });
+  it('whatever has happened is in the past, and the day runs forward', () => {
+    for (const [name, x] of Object.entries(DAYS)) for (let h = 10; h < 23.5; h += 0.5) for (const slot of ['lunch', 'dinner']) {
+      const now = at(17, Math.floor(h), (h % 1) * 60), d = homeDay([...x.records.filter((r) => r.at <= now), food(17, Math.floor(h), (h % 1) * 60, slot, 'Skyr', 23)], { now, tz: TZ, lang: 'en' });
+      if (d.key !== '2026-12-17') continue;
+      expect(d.moments.find((m) => m.key === slot)!.at, `${name} ${slot} ${h}`).toBeLessThanOrEqual(h + 1e-6);
+      d.moments.forEach((m, i) => expect(m.at, `${name} ${slot} ${h} ${m.key}`).toBeGreaterThanOrEqual(d.moments[i - 1]?.at ?? 0));
+    }
   });
   it('left open overnight isn’t what the day is about: no clock, no lunch in the evening, and the pill opens it (OnePlus, 23 Dec)', () => {
     for (const [d, h, m] of [[17, 17, 40], [18, 8, 0], [18, 13, 0], [18, 17, 35], [18, 23, 30]] as const) {

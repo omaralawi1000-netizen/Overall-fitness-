@@ -79,6 +79,7 @@ const W = {
   undo: ['Undo', 'Fortryd'],
   done: ['Done', 'Færdig'],
   newBest: ['New best', 'Ny rekord'],
+  rowBest: ['Best', 'Rekord'], // in a set's row, where "New best" had no room beside "12 reps, +12.5 kg"
   removed: ['Removed {x}', 'Fjernede {x}'],
   swapped: ['Swapped to {x}', 'Skiftede til {x}'],
   deleted: ['Set deleted', 'Sæt slettet'],
