@@ -95,7 +95,7 @@ Who saves what, and why a set can't be lost or counted twice: `docs/contracts.md
 | The clock is set or wrong | The rest is as long as it was |
 | The alarm comes late | It still rings up to three minutes late, as long as the screen would say Go; after that never. The reminders after it: the same three minutes |
 | Aven is updated in the middle of a workout | The workout stays open and comes back on the lock screen |
-| No sign of him for two hours | It leaves the lock screen, nothing is closed. The next change in Aven brings it back |
+| No sign of him for two hours | It leaves the lock screen, nothing is closed. The next change in Aven brings it back. Its clock stands at the last sign of him and goes on from there at the next set or pause: the hours away count as a pause (24 Dec) |
 | Two workouts open (old data) | The one started last is on the lock screen |
 | Notifications switched off | No buttons and no message, but still the buzz. Android asks when a workout is open and stops asking after two noes. While they are off, a short note with "Turn on" says so, at most once each time Aven starts. Only "Rest over" switched off in the phone's settings: nothing, as he chose |
 | Vibrate, silent, Do Not Disturb, music | Vibrate: the tone still sounds, on the alarm volume (as in old Aven), and it buzzes. Silent: still buzzes; the tone is up to the phone. Do Not Disturb: comes through if he lets alarms through, Android's normal setting. Music dips for the tone and carries on |

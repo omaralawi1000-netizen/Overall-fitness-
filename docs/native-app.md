@@ -770,7 +770,7 @@ Buttons, on the locked phone:
 What Aven changes, seen on the lock screen each time:
 7. Tick two sets out of order; untick one; −15; swap the exercise; add one; delete a set; move one up. Then Undo.
 8. Pause, lock for 90 s: silence. **Resume** on the lock screen: it rings when the rest that was left is over.
-9. At "Rest over" there is one card with the next set and Done, not a folded pair (changed 23 Dec), swipe the card away and the workout's own card has Done again. **Locked: one card, with OnePlus's live switch on and off**, at 0, 2 and 5 min (on 23 Dec the live card stood beside "Still resting?", two Dones). Turn the screen on without unlocking: it stays. **Unlock, open another app, lock again: the workout is there with Done** (on 23 Dec there was nothing), after 2 min with +2 min too, after 5 with Finish. On the phone in another app at zero: a card comes down, the live bar says "Go"; lock it: one card. Unlock into Aven: the card goes.
+9. At "Rest over" there is one card with the next set and Done, not a folded pair (changed 23 Dec), swipe the card away and the workout's own card has Done again. **Locked: one card, with OnePlus's live switch on and off**, at 0, 2 and 5 min (on 23 Dec the live card stood beside "Still resting?", two Dones). Turn the screen on without unlocking: it stays, and at 2 and 5 min it is above every card that came before it, the second time too (on 24 Dec it sank under an older one). **Unlock, open another app, lock again: the workout is there with Done** (on 23 Dec there was nothing), after 2 min with +2 min too, after 5 with Finish. On the phone in another app at zero: a card comes down, the live bar says "Go"; lock it: one card. Unlock into Aven: the card goes.
 9b. Do nothing after a rest, phone in the pocket: buzz at 0, a longer one at 2 min ("Still resting?"), "Still training?" at 5 min, then silence for ten. Once more with another app open: each comes down over it. +2 min on the second; Finish on the third (Aven then shows the workout ended at its last set). Do one set at a normal pace: no reminder in the middle of it.
 
 The hard ones:
@@ -779,7 +779,7 @@ The hard ones:
 12. A 5 min rest, restart the phone, unlock: workout and countdown are back, it rings on time. Done works before Aven is opened.
 13. In a rest, set the clock an hour ahead, then back to automatic: the rest is as long as it was.
 14. Install a newer test build over it in the middle of a workout: the workout is still open, on the lock screen too.
-15. Leave a workout alone for over two hours: gone from the lock screen, still open in Aven. Tick a set: it is back.
+15. Leave a workout alone for over two hours: gone from the lock screen, still open in Aven. Tick a set: it is back, and its clock goes on from where it stood (on 24 Dec it jumped from 5:27 to 2:33:52).
 16. Finish on the screen, and discard another: nothing left in the shade, no alarm icon (`adb shell dumpsys alarm | grep dev.aven2`).
 
 Sound and place:

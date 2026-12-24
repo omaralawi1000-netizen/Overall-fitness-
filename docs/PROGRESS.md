@@ -45,6 +45,12 @@ Omar: "Check everything the coach does... Check what the coach does right now." 
   lock screen, no Done left (the phone hides cards already seen, and ours waited hidden behind that one); and with the live bar on there were two cards. Now always one. Test: step 9.
   `4070c51` on GitHub's phone: 9 of 9, 23 of 24, 29 of 29. The one miss was the test looking 0.04 s too early after the unlock; the card did take over, and Finish on it worked after locking again.
   In the build after it: Home's clean glass (`d529559`).
+- **Fourth round (`ec84263`, night to 24 Dec).** Passed: Home's glass, the locked steps with the live bar on, the Done rules, Do Not Disturb. Two things fixed in the next build:
+  - **The workout's clock jumped from 5:27 to 2:33:52** when a set was logged after two and a half hours alone. 5:27 was right. Hours away (two or more without a sign of him) are now
+    a pause once he carries on, so the clock goes on from where it stood and the length holds only training. The same for a pause, the lock screen and the Coach; Undo takes it back.
+  - **"Still resting?" sank under an older card** once he had seen it. Android orders a locked phone's cards by the time they carry, and ours carried the end of the rest, for its clock.
+    A reminder now carries its own moment and draws the clock itself. What Android doesn't allow: staying above something that comes after it, or above a chat. Test: steps 9 and 15.
+  With it: PR #211, the Coach check and the next set's target. Left for the phone, once Omar has unlocked it: step 9 with the live switch off and after an unlock, step 20 in a pocket.
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
 Omar: "I keep forgetting ... when the next set, I'm on my phone, I'm just talking for like 15 minutes straight." And: can the live bar be on the Samsung's Now Bar?
