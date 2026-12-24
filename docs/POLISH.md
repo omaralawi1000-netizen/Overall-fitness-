@@ -1,6 +1,6 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00, last changed 19:25. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 22:55. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
 - **The session has started** (section 1). No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
@@ -419,7 +419,7 @@ He asked for it again 24 Dec 17:17: "all the watch data and everything like that
 - [ ] **The app icon and the picture while it starts.** Needs a look, last: after the workout and the Coach, so they fit those. Easy to forget: nobody has drawn them and he has not been asked.
 
 **The small pages, simple, made in the session** in the look of the screen they open from:
-- [ ] Moving a workout to another day, and the week plan or calendar.
+- [ ] Moving a workout to another day, and the week plan or calendar. In the test app the sheet for moving a workout is two thirds empty, and its buttons are at the top, far from the thumb (OnePlus, 24 Dec). By the opening rule it is a small pop-up (section 2), so no taller than what is in it, with its buttons low.
 - [ ] The pop-ups for logging.
 - Typing in food is in section 5, changing a goal in section 9.
 - [ ] Empty pages: no internet, no data yet, a friend's first day.
