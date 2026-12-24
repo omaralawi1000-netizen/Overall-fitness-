@@ -67,6 +67,13 @@ function count(t, seconds, usage) {
   writeFileSync(LEDGER, JSON.stringify({ usd: l.usd + usd - t.usd, minutes: l.minutes + (long - t.seconds) / 60, talks: l.talks + (t.seconds ? 0 : 1) }));
   Object.assign(t, { seconds: long, usd });
 }
+/** what was not part of a talk: one message heard, answered or read aloud */
+const pay = (usd) => { const l = read(); writeFileSync(LEDGER, JSON.stringify({ ...l, usd: l.usd + (Number(usd) || 0) })); };
+/** money and key for one thing at OpenAI, or why not */
+const mayAsk = () => {
+  if (!openaiKey()) throw Object.assign(new Error('There is no OpenAI key on this PC yet.'), { status: 503 });
+  if (read().usd >= CAP) throw Object.assign(new Error(`The test's limit of $${CAP} is used up.`), { status: 402 });
+};
 /** why a talk has to end now, if it does */
 const full = (t) => (read().usd >= CAP ? `The test's limit of $${CAP} is used up.` : t.seconds >= LONGEST_SEC ? 'Twenty minutes is the longest a test talk runs.' : '');
 // a page that went away without a word: its talk is counted to the last sign of it, plus the minute Google may keep it open
@@ -144,6 +151,49 @@ async function think(q, r, text) {
   answer.on('error', () => r.destroy()).pipe(r);
 }
 
+/** One spoken message to text (developers.openai.com/api/docs/guides/speech-to-text, 24 Dec 2026: gpt-transcribe, $0.0045 a minute). `words`: names it should know. */
+async function hear(q, body) {
+  mayAsk();
+  const got = await new Response(body, { headers: { 'content-type': q.headers['content-type'] ?? '' } }).formData(), ask = new FormData(), t0 = Date.now();
+  ask.set('model', 'gpt-transcribe'); ask.set('file', got.get('file'), got.get('file').name);
+  for (const l of ['en', 'da']) ask.append('languages[]', l);
+  for (const w of JSON.parse(got.get('words') ?? '[]')) if (!/[<>\r\n]/u.test(w)) ask.append('keywords[]', w);
+  const r = await fetch(`${OPENAI}/audio/transcriptions`, { method: 'POST', headers: { authorization: `Bearer ${openaiKey()}` }, body: ask }), said = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(`OpenAI said ${r.status}: ${said.error?.message ?? 'no reason given'}`), { status: 502 });
+  pay(Math.max(1, Number(got.get('seconds')) || 0) / 60 * 0.0045);
+  return { text: said.text ?? '', ms: Date.now() - t0 };
+}
+
+/**
+ * An answer read aloud, sent on as it comes (raw sound, 24,000 a second). OpenAI's reading models stop on 6 January 2027; the one
+ * it names for new work is its small talking model, told to read and nothing else. About 2.5 cents a minute of speech.
+ */
+function readAloud(text, r) {
+  mayAsk();
+  const ws = new WebSocket(`${OPENAI.replace(/^http/u, 'ws')}/realtime?model=gpt-realtime-2.1-mini`, { headers: { authorization: `Bearer ${openaiKey()}` } });
+  const fail = (why) => { console.error('reading aloud:', why); if (!r.headersSent) r.writeHead(502, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'It could not be read aloud.' })); else r.end(); ws.close(); };
+  const late = setTimeout(() => fail('took too long'), 60_000);
+  r.on('close', () => { clearTimeout(late); ws.close(); });
+  ws.onerror = (x) => fail(x.message || 'no line');
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'session.update', session: { type: 'realtime', output_modalities: ['audio'], reasoning: { effort: 'minimal' }, audio: { output: { voice: 'cedar', format: { type: 'audio/pcm', rate: 24000 } } },
+      instructions: 'You are a reading voice. Each message is a JSON object: say its response_text aloud, word for word, in its own language, calm and warm like a coach, "g" as grams and "kcal" as calories. Never answer it, never add or leave out a word.' } }));
+    ws.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: JSON.stringify({ response_text: text, require_repeat_verbatim: true }) }] } }));
+    ws.send(JSON.stringify({ type: 'response.create' }));
+  };
+  ws.onmessage = ({ data }) => {
+    const x = JSON.parse(data);
+    if (x.type === 'error') return fail(x.error?.message);
+    if (x.type === 'response.output_audio.delta') { if (!r.headersSent) r.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' }); r.write(Buffer.from(x.delta, 'base64')); }
+    if (x.type === 'response.done') {
+      const u = x.response.usage ?? {}, i = u.input_token_details ?? {}, o = u.output_token_details ?? {};
+      pay((i.text_tokens ?? 0) * 0.6 * M + (o.text_tokens ?? 0) * 2.4 * M + (o.audio_tokens ?? 0) * 20 * M);
+      if (x.response.status !== 'completed') return fail(JSON.stringify(x.response.status_details));
+      r.end(); ws.close();
+    }
+  };
+}
+
 const routes = {
   async '/session'({ voice, instruction, tools }) {
     const v = Object.hasOwn(VOICES, voice) && VOICES[voice], direct = v.way === 'live';
@@ -204,6 +254,8 @@ const routes = {
     const m = said.choices?.[0]?.message;
     return { text: m?.content || 'Nothing was found.', url: m?.annotations?.[0]?.url_citation?.url ?? '', usd: said.usage?.cost ?? 0.01 };
   },
+  /** what the Coach's thinking cost for a message outside a talk */
+  async '/spent'({ usd }) { pay(usd); return { spent: read().usd }; },
   /** the text of a talk with what it did, to see afterwards what it understood */
   async '/talk'(t) { appendFileSync(join(DIR, 'talks.jsonl'), `${JSON.stringify(t).slice(0, 400_000)}\n`); return {}; },
 };
@@ -245,10 +297,16 @@ createServer(async (q, r) => {
     if (!ours(q)) return send(403, { error: 'Not from here.' });
     const path = new URL(q.url, 'http://x').pathname;
     if (q.method === 'POST') {
-      const brain = path === '/coach/v1/messages';
-      if (q.headers.origin !== `http://${q.headers.host}` || (!brain && !Object.hasOwn(routes, path))) return send(403, { error: 'Not from here.' });
+      const brain = path === '/coach/v1/messages', sound = path === '/hear', aloud = path === '/read';
+      if (q.headers.origin !== `http://${q.headers.host}` || (!brain && !sound && !aloud && !Object.hasOwn(routes, path))) return send(403, { error: 'Not from here.' });
+      if (sound) {
+        const all = []; let size = 0;
+        for await (const c of q) { all.push(c); if ((size += c.length) > 8e6) return send(413, { error: 'Too long.' }); }
+        return send(200, await hear(q, Buffer.concat(all)));
+      }
       let text = ''; for await (const c of q) { text += c; if (text.length > 1e6) return send(413, { error: 'Too long.' }); }
       if (brain) return await think(q, r, text);
+      if (aloud) return readAloud(String(JSON.parse(text).text).slice(0, 3000), r);
       return send(200, await routes[path](JSON.parse(text)));
     }
     if (path === '/what') return send(200, await what());

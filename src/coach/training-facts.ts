@@ -346,7 +346,7 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
 
   const history = [...lastSets.values()].sort((a, b) => b.start - a.start || b.sessionId.localeCompare(a.sessionId));
   for (const h of history) h.sets.sort((a, b) => (slots.get(a.slotId)!.order - slots.get(b.slotId)!.order) || a.order - b.order);
-  return { plan: out, lastSets: history, lifts: lifts.slice(0, 8), assistedLifts: assistedLifts.slice(0, 8), weeks, openWorkouts,
+  return { plan: out, lastSets: history, lifts: lifts.slice(0, LIFTS_SHOWN), assistedLifts: assistedLifts.slice(0, 8), weeks, openWorkouts,
     recordedSessions, recordedActivities, ...recoveryFacts(records, o) };
 
 }
@@ -359,6 +359,8 @@ const SET_FIELDS = [
 // Keep pathological imported workouts bounded while preserving every performed set in ordinary sessions.
 const SETS_PER_LIFT = 64;
 const LIFTS_PER_REQUEST = 12;
+/** three full gym days: with 8, the bench of someone who trains nine lifts equally often was left out (Omar's own log, 24 Dec) */
+const LIFTS_SHOWN = 14;
 const historyWords = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 /** Only one performed workout per exercise. Read named lifts on demand, or the latest completed workout for a general review. */

@@ -5,11 +5,12 @@ import { dayKeyAt } from '../../../src/engine/time';
 import { dayPlan } from '../../../src/engine/week';
 import { openDrafts } from '../../../src/engine/workout';
 import { claudeAsk } from '../../../src/coach/claude-web';
-import { coachChat, CHAT_KEYS, type Kept } from '../../../src/coach/chat';
-import { liveTalk } from '../../../src/coach/live-talk';
+import { cardText, coachChat, CHAT_KEYS, type Kept } from '../../../src/coach/chat';
+import { forVoice, liveTalk } from '../../../src/coach/live-talk';
 import type { Ask } from '../../../src/coach/send';
 import { hands, SEARCH_TOOL, THINK_TOOL, TOOLS, type Change } from './hands';
-import { asItStood, bringMine, type Backup } from './mine';
+import { asItStood, bringMine, withThen, type Backup } from './mine';
+import { hush, names, read, record, shortLine, words, type Recording } from './once';
 import { person } from './person';
 import { open as openVoice, VOICES, type Route, type Session, type Talk } from './voice';
 
@@ -55,12 +56,14 @@ const cards = new Map<string, HTMLElement>();
 function changes(list: Change[]) {
   for (const [id, card] of cards) if (!list.some((c) => c.id === id)) { card.remove(); cards.delete(id); }
   for (const c of list) {
-    let card = cards.get(c.id);
-    if (!card) { card = put(el('div')); card.append(el('p', '', c.label), el('button')); cards.set(c.id, card); }
+    const old = cards.get(c.id), card = old ?? el('div');
+    if (!old) { card.append(el('p', '', c.label), el('button')); cards.set(c.id, card); }
     card.className = `change ${c.state}`;
     const b = card.querySelector('button')!;
     b.type = 'button'; b.hidden = c.state === 'undone'; b.textContent = c.state === 'offer' ? 'Yes, do it' : 'Undo';
     b.onclick = async () => { b.disabled = true; if (c.state === 'offer') await yes(c.id); else if (!await undo(c.id)) put(el('p', 'note', "Something was changed after that, so it can't be undone on its own.")); b.disabled = false; };
+    // filled first, so the page scrolls far enough to show all of it
+    if (!old) put(card);
   }
 }
 /** which voices this PC can start and by which road, and whether the Coach's own brain and web search can be reached */
@@ -97,12 +100,65 @@ $('voices').append(...voices.map((v) => {
   return b;
 }));
 
+// ── one thing, said or written ───────────────────────────
+
+const mic = $<HTMLButtonElement>('mic'), text = $<HTMLInputElement>('text'), aloud = $<HTMLInputElement>('aloud'), loud = $('loud'), ALOUD = 'voice-test.read-aloud';
+aloud.checked = localStorage.getItem(ALOUD) === 'on';
+aloud.onchange = () => { localStorage.setItem(ALOUD, aloud.checked ? 'on' : 'off'); if (!aloud.checked) hush(); };
+/** what is only written down needs no words back: the line with Undo says it */
+const WRITTEN = /^coach\.(?:log_|fix_|delete_entry|undo)/u;
+let turn = Promise.resolve(), waiting = 0, saying: Recording | undefined, starting = false;
+const wait = (by: number) => { waiting += by; if (!stop && !saying) state.textContent = waiting ? 'Looking into it' : ''; };
+
+function tell(said: string, heardIn?: number) {
+  put(el('p', 'me', said)); hush();
+  if (stop) return live.typed(said);
+  wait(1);
+  // one after the other, but what takes long thinking doesn't hold up the next thing
+  turn = turn.then(async () => {
+    while (chat.busy) await new Promise((r) => { setTimeout(r, 100); });
+    const t0 = now(), me = chat.mine(said), long = chat.thinksLong(said);
+    const run = chat.answer(said, undefined, { requestId: me.id, voice: true, ...(long ? { aside: new AbortController().signal } : {}) }).then((r) => {
+      const did = r.ok ? r.msg.a?.did ?? [] : [], quiet = r.ok && did.length > 0 && !r.msg.a?.offer && !/\?/u.test(said + r.msg.text) && did.every((d) => WRITTEN.test(e.actions().find((a) => a.id === d.actionId)?.type ?? ''));
+      const answer = r.ok ? cardText(r.msg) : `${r.error} Nothing was changed.`;
+      if (!quiet) put(el('p', r.ok ? 'coach' : 'note', answer));
+      redraw(); wait(-1); settle();
+      void post('/talk', { voice: 'one thing', day: new Date().toISOString(), said, heardIn, answer, quiet, did: did.map((d) => d.label), ms: now() - t0 }).catch(() => {});
+      if (aloud.checked && !stop && !saying) void read(quiet ? shortLine(did.map((d) => d.label)) : r.ok ? forVoice({ ...r.msg, text: answer, a: undefined }) : answer).catch((x: Error) => put(el('p', 'note', x.message)));
+    });
+    if (!long) await run;
+  }).catch((x) => { console.error(x); wait(-1); put(el('p', 'note', 'Something went wrong. Say it once more.')); });
+}
+$<HTMLFormElement>('bar').onsubmit = (x) => { x.preventDefault(); const t = text.value.trim(); text.value = ''; if (t) tell(t); };
+
+const quietBar = () => { document.body.classList.remove('saying'); mic.ariaLabel = 'Say one thing'; text.placeholder = 'Write, or tap the mic'; };
+mic.onclick = async () => {
+  if (saying) return saying.stop();
+  if (starting || stop) return;
+  starting = true; hush();
+  try {
+    const mine = saying = await record((x) => { loud.style.transform = `scale(${1 + x * 0.7})`; });
+    starting = false; document.body.classList.add('saying'); mic.ariaLabel = 'Done'; text.placeholder = 'Say one thing'; state.textContent = "Listening. Tap when you're done";
+    const got = await mine.done;
+    saying = undefined; quietBar();
+    if (stop) return;
+    if (!got) { state.textContent = "I didn't hear anything."; return; }
+    state.textContent = 'Writing it down';
+    const t0 = now(), said = await words(got, names(e.allRecords(), now()));
+    if (said) tell(said, now() - t0); else state.textContent = "I didn't catch that. Say it once more.";
+  } catch (x) { saying = undefined; quietBar(); state.textContent = x instanceof Error ? x.message : String(x); } finally { starting = false; }
+};
+
 // ── a talk ───────────────────────────────────────────────
 
 let stop: ((why?: string) => void) | undefined;
+/** what was spent outside a talk is told to the PC, once; a talk tells its own */
+let paid = 0;
+const settle = () => { if (stop) return; const due = extra() - paid; paid += due; if (due > 0) void post('/spent', { usd: due }, true).catch(() => {}); };
 button.onclick = () => { if (stop) stop(); else void start(); };
 
 async function start() {
+  saying?.cancel(); hush(); settle();
   const voice = picked, lines = new Map<string, HTMLElement>(), told: object[] = [];
   let ended = false, talk: Talk | undefined, session: Session | undefined, mic: MediaStream | undefined, screen: { release(): Promise<void> } | undefined, ear: AudioContext | undefined;
   const before = extra();
@@ -125,12 +181,13 @@ async function start() {
     sound.srcObject = null;
     document.body.className = ''; button.ariaLabel = 'Start talking'; for (const b of $('voices').querySelectorAll('button')) b.disabled = false;
     if (session) {
-      const { id } = session, tell = (over: boolean) => {
-        void post<{ usd: number }>('/beat', { id, seconds: length, usage: used(), over }, true).then((r) => { if (!stop) state.textContent = `${why ? `${why} ` : ''}${clock(length)}, ${cents(r.usd)}`; }).catch(() => {});
-        if (over) void post('/talk', { voice: voice.id, day: new Date().toISOString(), seconds: Math.round(length), usage: used(), told }, told.length < 150).catch(() => {});
+      const { id } = session, over = (last: boolean) => {
+        void post<{ usd: number }>('/beat', { id, seconds: length, usage: used(), over: last }, true).then((r) => { if (!stop) state.textContent = `${why ? `${why} ` : ''}${clock(length)}, ${cents(r.usd)}`; }).catch(() => {});
+        if (last) void post('/talk', { voice: voice.id, day: new Date().toISOString(), seconds: Math.round(length), usage: used(), told }, told.length < 150).catch(() => {});
       };
       // an answer still on its way lands on the screen, and what it costs counts too
-      if (live.busy) { tell(false); void live.done().then(() => tell(true)); } else tell(true);
+      const from = now(), end = () => { paid = extra(); over(true); };
+      if (live.busy) { over(false); void live.done().then(() => { for (const m of chat.msgs) if (m.a && m.at >= from) put(el('p', 'coach', cardText(m))); redraw(); end(); }); } else end();
     }
     state.textContent = why ?? '';
   };
@@ -144,7 +201,7 @@ async function start() {
     if (!road) throw new Error('No voice can start yet: the PC needs a key with credit, for OpenAI or OpenRouter.');
     // straight from Google the search is Google's own
     const start = road === 'live' ? live.start() : undefined;
-    const said = start ? { instruction: start.instructions + then, input: start.input, tools: [] } : { instruction: coach.prompt(), tools: [...TOOLS, ...(can.brain ? [THINK_TOOL] : []), ...(can.search && road !== 'google' ? [SEARCH_TOOL] : [])] };
+    const said = start ? { instruction: withThen(start.instructions, then), input: start.input, tools: [] } : { instruction: coach.prompt(), tools: [...TOOLS, ...(can.brain ? [THINK_TOOL] : []), ...(can.search && road !== 'google' ? [SEARCH_TOOL] : [])] };
     session = { ...await post<Session>('/session', { voice: voice.id, ...said }), ...said, route: road };
     if (ended) return void post('/beat', { id: session.id, seconds: 0, over: true });
     talk = await openVoice(session, mic, sound, {
@@ -192,7 +249,7 @@ async function start() {
   };
   draw();
 }
-addEventListener('pagehide', () => stop?.());
+addEventListener('pagehide', () => { stop?.(); saying?.cancel(); hush(); });
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const cents = (usd: number) => (usd < 0.01 ? 'under 1 cent' : usd < 1 ? `about ${Math.round(usd * 100)} cent${usd < 0.015 ? '' : 's'}` : `$${usd.toFixed(2)}`);

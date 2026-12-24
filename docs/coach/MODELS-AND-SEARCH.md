@@ -687,6 +687,19 @@ line; about $1.60, of which the voice about 5 cents a minute and the rest our Co
   thing logged in it), that what came after is unknown and not missed, and how things stood on the last day with training or food.
   His log goes to GPT-Live and to our Coach straight at Anthropic, to no other voice and not through OpenRouter. Files, talks and sheet stay on
   the PC. The made-up person is at `?made-up`.
+- **Saying one thing instead of talking** (Omar, 24 Dec: "It doesn't have to be a real back and forth with something like logging food or
+  asking a question"). On the same page: a mic (tap, say it, tap again) and a text field, beside the Talk button. The words go to the
+  Coach's one conversation like a typed message. What is only logged shows its line with Undo and nothing more; a question gets one answer
+  to read. "Read answers out loud" is one switch, off at first and kept as he left it; a log is then one short line without calories.
+  - *Hearing:* `gpt-transcribe` ($0.0045 a minute, looked up 24 Dec), because it takes his food and exercise names as a word list and runs on the same
+    key. whisper-1 and gpt-4o-transcribe close on 26 February 2027. Others claim fewer errors on English test sets (Scribe v3, MAI-Transcribe-2.5)
+    but need another account; try one only if this mishears him.
+  - *Reading:* `gpt-realtime-2.1-mini`, told to read word for word (about 2.5 cents a minute): OpenAI closes tts-1 and gpt-4o-mini-tts on
+    6 January 2027 and names it as what comes after.
+  - *Measured, with computer voices:* 0.4 to 1.8 s from his last word to the text. English food, amounts, sets and weights all right, also in
+    gym noise (one "heavy" became "high"). Danish right in quiet; in gym noise "80 gram havregryn" became "fire skiver". Skyr, blueberries and
+    corn flakes stood logged 1.2 s after the tap; two Danish things after 7.6 s; a question about the bench answered in 3.5 s. Reading starts after 1.0 to 1.7 s.
+  - *Not known:* his own voice, and Danish food names in an English sentence.
 - **Not known:** the direct line and its sleep (needs the PC), a real phone and room, his own voice, a Danish accent, gym noise.
 
 ## Sources (read 9 Dec 2026)

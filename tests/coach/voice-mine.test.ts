@@ -10,7 +10,8 @@ import { coachChat, type Kept } from '../../src/coach/chat';
 import { dated } from '../../src/coach/look-back';
 import { liveTalk } from '../../src/coach/live-talk';
 import { Engine } from '../../src/engine/engine';
-import { asItStood, bringMine, type Backup } from '../../tools/voice-test/page/mine';
+import { habits } from '../../src/food/recent';
+import { asItStood, bringMine, withThen, type Backup } from '../../tools/voice-test/page/mine';
 import { madeUpOldAven } from '../engine/fixtures/madeUp';
 import { oldData } from '../engine/fixtures/oldBackup';
 
@@ -21,7 +22,7 @@ async function opened(files: Backup[], now: number) {
   const kept: Kept = { get: (_k, or) => or, put: () => {} };
   const chat = coachChat({ engine: () => e, kept, lang: () => 'en', tz: () => TZ, now: () => now, ask: async () => ({ error: 'none', usd: 0, ms: 0 }) });
   const live = liveTalk({ chat, engine: () => e, now: () => now, tz: () => TZ, lang: () => 'en', say: () => {}, know: () => {} });
-  const said = live.start().instructions + then;
+  const said = withThen(live.start().instructions, then);
   live.stop();
   return { e, until, then, said };
 }
@@ -31,7 +32,11 @@ it('an old copy: its last day is said, and how things stood then comes with it',
   const { until, then, said, e } = await opened([backup(old)], Date.parse(LAST) + 40 * DAY);
   expect(until).toBe(LAST.slice(0, 10));
   expect(said).toMatch(/In it the last workout in the gym is from \w+day 20\d\d-\d\d-\d\d, the last food is from \w+day /u);
+  expect(said).toMatch(/the last night of sleep is from \w+day/u);
   expect(said).toContain('0 finished sessions logged');
+  // the lifts stand once, as they were
+  expect(said.match(/^LIFTS/gmu)).toHaveLength(1);
+  expect(said).not.toContain('STEP RECORD');
   expect(then).toMatch(/AS IT STOOD ON [\s\S]*[1-9]\d* finished sessions logged[\s\S]*LIFTS/u);
   expect(then).not.toMatch(/^(?:PLAN|MEMORY|USUAL|TODAY|NOW)/mu);
   expect(e.all('session').length).toBeGreaterThan(10);
@@ -52,6 +57,21 @@ it('a newer file is added to the older one, whatever order they come in', async 
   expect(a.until).toBe(b.until);
   expect(a.said).toContain(`the last weigh-in is from ${dated(later.exportedAt.slice(0, 10))}`);
   expect(a.e.all('bodyweight').length).toBe(b.e.all('bodyweight').length + 1);
+});
+
+it('what his real file got wrong: water typed in litres, and quick entries are not a food he usually eats', async () => {
+  const odd = JSON.parse(old), at = Date.parse(LAST);
+  const goals = (function find(x: unknown): Record<string, unknown> | undefined {
+    if (!x || typeof x !== 'object') return undefined;
+    return 'waterMl' in x && 'kcal' in x ? x as Record<string, unknown> : Object.values(x).map(find).find(Boolean);
+  })(odd.data.settings ?? odd.data);
+  expect(goals).toBeDefined();
+  goals!.waterMl = 3;
+  const { e } = await opened([backup(JSON.stringify(odd))], at + DAY);
+  expect(e.all('settings').at(-1)?.targets?.waterMl).toBe(3000);
+  const food = e.all('food')[0], quick = [1, 2, 3].map((i) => ({ ...food, id: `q${i}`, name: 'Quick entry', dataSource: 'quick' as const, at }));
+  expect(habits(quick, at).map((h) => h.name)).toEqual([]);
+  expect(habits(quick.map((q) => ({ ...q, dataSource: food.dataSource, name: 'Skyr' })), at).map((h) => h.name)).toEqual(['Skyr']);
 });
 
 const REAL = (process.env.A2_OLD_FILES ?? '').split(';').filter(Boolean);

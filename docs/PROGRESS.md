@@ -1,5 +1,10 @@
 # Progress
 
+## Session: his own log and a mic for one thing, on the voice test (24 Dec 2026; branch `claude/project-thread-i3id3u`)
+- The test page on his PC opens with his old Aven backups, and has a mic and a text field beside the Talk button. What was picked, measured and is still unknown: `docs/coach/MODELS-AND-SEARCH.md` §11.
+- His real files showed three things to fix in the app itself: a water goal typed in litres is read as litres, "Quick entry" is not a usual food, and the Coach's sheet shows 14 lifts instead of 8 (his bench was missing).
+- Next: he talks to it on the PC, and what the talk shows is fixed.
+
 ## Session: the voice gets his data, history and context (24 Dec 2026; branch `claude/project-thread-750668`)
 - Omar: "is it getting my data? Is it getting my history? Is it getting context? Like in a very good optimized way?" The voice had the fact sheet, but not the earlier talks, and our Coach got the question without the talk.
 - Built `src/coach/live-talk.ts`: the live voice as one more screen on the Coach's one conversation. How it works: `docs/coach/TALK-AND-TYPE.md`, "What it knows". The talks are played through in `tests/coach/live-talk.test.ts`; no real voice yet.
