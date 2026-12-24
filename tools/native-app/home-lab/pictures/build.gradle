@@ -6,6 +6,8 @@ sourceSets.main.kotlin {
 }
 dependencies {
   implementation 'org.json:json:20250517'
+  implementation 'org.jetbrains.skiko:skiko-awt:0.158.0'   // Skia, which draws everything on Android too: the glass and the words
+  runtimeOnly 'org.jetbrains.skiko:skiko-awt-runtime-linux-x64:0.158.0'
   for (m in ['lwjgl', 'lwjgl-opengles', 'lwjgl-egl']) implementation "org.lwjgl:$m:3.3.6"
   runtimeOnly 'org.lwjgl:lwjgl:3.3.6:natives-linux'
   runtimeOnly 'org.lwjgl:lwjgl-opengles:3.3.6:natives-linux'

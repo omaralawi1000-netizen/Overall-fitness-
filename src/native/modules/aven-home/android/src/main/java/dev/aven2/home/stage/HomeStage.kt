@@ -67,20 +67,17 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
 
   // ---------- the finger ----------
   private var how = 0; private var px = 0f; private var py = 0f; private var u0 = 0f; private var w0 = 0f; private var goal = -1f; private var rx = 0f; private var ry = 0f; private var rt = 0.0; private var onNumber = false
-  private val ht = DoubleArray(24); private val hx = FloatArray(24); private val hy = FloatArray(24); private var hn = 0
+  private val trace = Trace()
   /** Something for the hand to feel: how long, in milliseconds. */
   var feel: (Int) -> Unit = {}
   fun hitsNumber(x: Float, y: Float): Boolean { val i = track.near; val k = number.size; val left = number.x(i); return y > number.foot - frame.cap * k - 8 && y < number.foot + 6 && x > left - 14 && x < left + number.width(i) * k + 13 }
   fun down(x: Float, y: Float, t: Double, onGlass: Boolean) {
-    stirred = t; how = 0; px = x; py = y; hn = 0; note(x, y, t); goal = if (!list.still) list.t else -1f; w0 = list.v; if (!list.still) list.hold(list.v)   // caught on the way
+    stirred = t; how = 0; px = x; py = y; trace.start(x, y, t); goal = if (!list.still) list.t else -1f; w0 = list.v; if (!list.still) list.hold(list.v)   // caught on the way
     touchX = x; touchY = y; if (onGlass) touch.to(1f, 0.10f)
     if (list.v < 0.5f && !onGlass) { ring(x, y, 1f, t); rx = x; ry = y; rt = t; onNumber = hitsNumber(x, y); if (onNumber) number.press.to(1f, 0.12f); if (track.pos.vel != 0f && abs(track.pos.v - track.pos.t) > 0.03f) { track.take(x); how = DAY } }
   }
-  private fun note(x: Float, y: Float, t: Double) { if (hn == ht.size) { for (i in 1 until hn) { ht[i - 1] = ht[i]; hx[i - 1] = hx[i]; hy[i - 1] = hy[i] }; hn-- }; ht[hn] = t; hx[hn] = x; hy[hn] = y; hn++ }
-  /** Points a second over the last moment. */
-  private fun speed(v: FloatArray, now: Double): Float { if (hn < 2 || now - ht[hn - 1] > 70) return 0f; var a = hn - 1; while (a > 0 && ht[hn - 1] - ht[a - 1] <= 90) a--; if (a == hn - 1) a--; return ((v[hn - 1] - v[a]) / max(1.0, ht[hn - 1] - ht[a]) * 1000).toFloat() }
   fun move(x: Float, y: Float, t: Double) {
-    stirred = t; note(x, y, t); val dx = x - px; val dy = y - py; touchX = x; touchY = y
+    stirred = t; trace.add(x, y, t); val dx = x - px; val dy = y - py; touchX = x; touchY = y
     if (rt != 0.0 && list.v < 0.5f && hypot(x - rx, (y - ry) * 1.6f) > 44 && t - rt > 85) { ring(x, y, 0.55f, t); rx = x; ry = y; rt = t }   // a finger drawn through the water leaves a wake
     if (how == 0 && hypot(dx, dy) >= 7) {
       calmDown(); if (abs(dy) >= abs(dx) * 0.8f || list.v > 0.5f) { how = LIST; u0 = upOf(clamp(list.v, 0f, last.toFloat())); py = y } else { how = DAY; track.take(x) }
@@ -92,9 +89,9 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   /** True when it was a tap. */
   fun lift(x: Float, y: Float, t: Double, ok: Boolean = true): Boolean {
     stirred = t; calmDown(); rt = 0.0; val h = how; how = 0
-    if (h == DAY) { stay = false; track.drop(speed(hx, t)); return false }
+    if (h == DAY) { stay = false; track.drop(trace.vx(t)); return false }
     if (h == LIST) {
-      val v = speed(hy, t); val w = list.v; val from = if (goal >= 0) goal else Math.round(clamp(w0, 0f, last.toFloat())).toFloat(); val n = clamp(floor(clamp(if (v > 0) w - 1e-3f else w, 0f, last.toFloat())), 0f, last - 1f).toInt(); val room = rests[n + 1] - rests[n]; val far = w + (-v * 0.10f) / room
+      val v = trace.vy(t); val w = list.v; val from = if (goal >= 0) goal else Math.round(clamp(w0, 0f, last.toFloat())).toFloat(); val n = clamp(floor(clamp(if (v > 0) w - 1e-3f else w, 0f, last.toFloat())), 0f, last - 1f).toInt(); val room = rests[n + 1] - rests[n]; val far = w + (-v * 0.10f) / room
       val to = clamp(if (v < -320) floor(w + 1e-3f) + 1 else if (v > 320) kotlin.math.ceil(w - 1e-3f) - 1 else if (far > from) from + floor(far - from + 0.72f) else from - floor(from - far + 0.72f), 0f, last.toFloat())
       list.to(to, if (to > w) 0.46f else 0.42f, -v / room); return false
     }

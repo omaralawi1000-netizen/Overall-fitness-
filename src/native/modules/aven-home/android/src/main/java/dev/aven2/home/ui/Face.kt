@@ -1,0 +1,70 @@
+package dev.aven2.home.ui
+
+import dev.aven2.home.land.clamp
+import dev.aven2.home.land.mix
+import dev.aven2.home.land.sm
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+
+/** Where the things that travel from a widget to its page end up there: x and y of the name, the number, its unit, the line under them, the sentence; where the graph begins; where the page's own rows begin. */
+class Spots(val title: FloatArray, val number: FloatArray, val unit: FloatArray, val sub: FloatArray, val say: FloatArray, val hero: Float, val h: Float)
+
+/**
+ * What stands on a widget, for any size of its glass and for every moment on the way to its page (p: 0 the widget, 1 the page).
+ * Nothing is swapped: each word and each bar has one place in every size, and travels between them.
+ */
+abstract class Face(protected val kit: Kit, title: String, icon: String?) {
+  protected val name = kit.words(title, "title"); private val sign = icon?.let { kit.icon(it) }; protected abstract val tone: Tone
+  lateinit var spots: Spots
+  /** How much of each of the four sizes it is just now; how wide it stands at rest; how large everything on this phone is; how far the evening is; the phone's width. */
+  protected val part = floatArrayOf(0f, 1f, 0f, 0f); protected var rest = 0f; protected var k = 1f; protected var evening = 0f; protected var screen = 412f
+  protected var low = 0f   // a small one on a short phone: everything moves up a little
+
+  fun draw(pen: Pen, size: Int, w: Float, h: Float, tall: Float, p: Float, k: Float, screen: Float, rest: Float, evening: Float) {
+    for (i in 0..3) part[i] = if (i == size) 1f else 0f; this.k = k; this.screen = screen; this.rest = rest; this.evening = evening; low = 4 * clamp((79 - tall) / 12, 0f, 1.4f) * part[0]; paint(pen, w, h, p)
+  }
+  protected abstract fun paint(pen: Pen, w: Float, h: Float, p: Float)
+
+  /** One value for each size (NaN: that size has none). */
+  protected fun by(a: Float, b: Float, c: Float, d: Float): Float {
+    var s = 0f; var o = 0f; fun add(v: Float, r: Float) { if (r > 0 && !v.isNaN()) { s += v * r; o += r } }; add(a, part[0]); add(b, part[1]); add(c, part[2]); add(d, part[3])
+    return if (o > 0) s / o else if (!a.isNaN()) a else if (!b.isNaN()) b else if (!c.isNaN()) c else d
+  }
+  /** How much there is of something that only some sizes have. */
+  protected fun on(a: Float, b: Float, c: Float, d: Float): Float { val o = a * part[0] + b * part[1] + c * part[2] + d * part[3]; return if (o > 0.999f) 1f else sm(0.30f, 0.95f, o) }
+  /** On the page it is always there. */
+  protected fun comes(o: Float, p: Float) = 1 - (1 - o) * (1 - sm(0.24f, 0.74f, p))
+  /** Only on the widget. */
+  protected fun goes(o: Float, p: Float, by: Float = 0.3f) = o * (1 - sm(0f, by, p))
+  protected fun fast(p: Float) = 1 - (1 - clamp(p)).pow(1.5f)
+  protected val snug get() = min(1f, k + 0.06f)
+  protected fun valueY(h: Float, two: Boolean = false) = by(h - 41 * snug + 0.75f * low, h - 62 * snug, h - 40 * snug, h - 70 * snug) - if (two) 19 * snug * part[3] else 0f
+  protected fun secondY(h: Float) = h - 33 * snug
+  protected fun sayY(h: Float) = h - 35 * snug
+
+  protected fun head(pen: Pen, p: Float) {
+    if (sign != null) pen.icon(sign, 17f, 15 - low, 18f, tone, goes(1f, p), pen.look.size("iconSmall"))
+    pen.put(name, mix(42f, spots.title[0], p), mix(14 - low, spots.title[1], p), Tone.INK, 1f, mix(15 / 28f, 1f, p))
+  }
+  /** A small graph beside the name: never over it. */
+  protected fun besideName(wide: Float) = max(rest - wide, 42 + name.w * 15 / 28 + 10)
+  /** The number and its unit, the same in every widget. */
+  protected fun pair(pen: Pen, v: Words, u: Words, h: Float, p: Float, more: Float = 5f, two: Boolean = false) {
+    val s = 22 / v.style.size; val y = valueY(h, two); val q = fast(p); pen.put(v, mix(18f, spots.number[0], p), mix(y, spots.number[1], q), Tone.INK, 1f, mix(s, 1f, p))
+    pen.put(u, mix(18 + v.w * s + (if (u.text == "%") 3f else more), spots.number[0] + v.w + 8, p), mix(y + 6, spots.unit[1], q), Tone.INK2, 1f, mix(0.7f, 1f, p))
+  }
+  /** How it compares: under the number in the square, on the right of it where there is room. On the page the two stand under the number. */
+  protected fun beside(pen: Pen, v: Words, u: Words, w: Float, h: Float, p: Float, two: Boolean = false, unit: Float = on(0f, 0f, 1f, 1f)) {
+    val q = fast(p); val y = valueY(h, two); val s = by(14 / 22f, 16 / 22f, 14 / 22f, 14 / 22f); val su = 14 / 17f; val x0 = w - 18 - unit * (u.w * su + 4) - v.w * s; val x = by(18f, 18f, x0, x0); val y0 = by(y, secondY(h), y + 5.5f, y + 5.5f)
+    pen.put(v, mix(x, spots.sub[0], q), mix(y0, spots.sub[1] + 1, q), Tone.INK, comes(on(0f, 1f, 1f, 1f), p), mix(s, 17 / 22f, q))
+    pen.put(u, mix(x + v.w * s + 4, spots.sub[0] + v.w * 17 / 22 + 5, q), mix(y0 + 0.5f, spots.sub[1], q), Tone.INK2, comes(unit, p), mix(su, 1f, q))
+  }
+  /** The Coach's line: it goes at the pace of the line above it, so the two never cross. */
+  protected fun saying(pen: Pen, say: Words?, h: Float, p: Float, big: Float = 1f) {
+    if (say == null) return; val q = fast(p); val two = say.lines.size > 1; val o = comes(on(0f, 0f, 0f, big), p); val v = valueY(h, two); val y = by(v + 40, v + 48, v + 36, sayY(h) - if (two) 19 * snug * part[3] else 0f)
+    pen.put(say, mix(18f, spots.say[0], q), mix(y, spots.say[1], q) - (1 - o) * 6, Tone.INK, o, mix(0.75f, 1f, q))
+  }
+  protected fun same(a: Float, b: Float) = abs(a - b) < 1e-3f
+}

@@ -34,3 +34,14 @@ class Springs {
   fun step(dt: Float) { for (i in all.indices) all[i].step(dt) }
   val still: Boolean get() { for (i in all.indices) if (!all[i].still) return false; return true }
 }
+
+/** The last moment of a finger's way, to know how fast it lets go. */
+class Trace {
+  private val t = DoubleArray(24); private val x = FloatArray(24); private val y = FloatArray(24); private var n = 0
+  fun start(px: Float, py: Float, now: Double) { n = 0; add(px, py, now) }
+  fun add(px: Float, py: Float, now: Double) { if (n == t.size) { for (i in 1 until n) { t[i - 1] = t[i]; x[i - 1] = x[i]; y[i - 1] = y[i] }; n-- }; t[n] = now; x[n] = px; y[n] = py; n++ }
+  /** Points a second, over the last 90 ms; 0 when it had come to a stop. */
+  private fun speed(v: FloatArray, now: Double): Float { if (n < 2 || now - t[n - 1] > 70) return 0f; var a = n - 1; while (a > 0 && t[n - 1] - t[a - 1] <= 90) a--; if (a == n - 1) a--; return ((v[n - 1] - v[a]) / max(1.0, t[n - 1] - t[a]) * 1000).toFloat() }
+  fun vx(now: Double) = speed(x, now)
+  fun vy(now: Double) = speed(y, now)
+}
