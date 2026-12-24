@@ -109,7 +109,12 @@ export function numbersOf(text: string): ItemNumbers {
   let s = ` ${text.toLowerCase().replace(/[–—]/gu, '-').replace(/×/gu, 'x')} `;
   const out: ItemNumbers = {};
   const take = (re: RegExp, f: (m: RegExpExecArray) => void) => { const m = re.exec(s); if (m) { f(m); s = s.replace(m[0], ' '); } };
-  take(/(?:rest|pause|hvil)\D{0,4}(\d+(?:[.,]\d+)?)\s*(min\w*)?/u, (m) => { out.restSec = n(m[1]) * (m[2] || n(m[1]) < 10 ? 60 : 1); });
+  take(/(?:rest|pause|hvil)\D{0,4}(\d+):([0-5]\d)(?:\s*min\w*)?/u, (m) => { out.restSec = n(m[1]) * 60 + n(m[2]); });
+  // "2-3 min" is in between; "rest 3" can only be minutes, "rest 5 seconds" says what it is
+  if (out.restSec === undefined) take(/(?:rest|pause|hvil)\D{0,4}(\d+(?:[.,]\d+)?)(?:\s*-\s*(\d+(?:[.,]\d+)?))?\s*(min\w*|se[ck]\w*|s\b)?/u, (m) => {
+    const mid = m[2] ? (n(m[1]) + n(m[2])) / 2 : n(m[1]);
+    out.restSec = Math.round(mid * (m[3] ? (m[3].startsWith('min') ? 60 : 1) : mid < 10 ? 60 : 1));
+  });
   take(/(\d+)\s*(?:warm-?\s?ups?(?: sets?)?|opvarmnings?\w*)|(?:warm-?\s?ups?|opvarmning)\D{0,3}(\d+)/u, (m) => { out.warmupSets = n(m[1] ?? m[2]); });
   const sets = (m: RegExpExecArray) => { out.workingSets = n(m[1]); };
   take(/(\d+)\s*x\s*(?=\d)/u, sets);

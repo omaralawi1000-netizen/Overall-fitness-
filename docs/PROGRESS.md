@@ -7,7 +7,7 @@ saving a plan the Coach wrote, each with Undo, in the test app first. The Coach'
 - **Knows what can replace what** (`src/engine/stand-ins.ts`): same movement first, then what he has done before; also what a routine does twice and what the week leaves out.
 - **Only dumbbells for two weeks:** one call changes every workout of the trip, today's open one too (`gear`).
 - **Real talks on the PC** (made-up person, 33 talks, $1.50): the right thing was done in all but one, which gave no answer (a second try is built in now). Nine small faults found and fixed: a note offered instead of the swap, a plan saved before it was read, sets counted wrong, a lost wrestling time.
-- **Codex read the code (PR #212):** ten faults, all real, all fixed: the worst was that "today" on a button tapped the next day meant the next day's workout, and "tonight" in Danish became every time.
+- **Codex read the code (PR #212):** eleven faults, all real, all fixed: the worst was that "today" on a button tapped the next day meant the next day's workout, and "tonight" in Danish became every time.
 - **Checked:** 62 new tests, English and Danish, Undo each time; `npm run verify` green.
 - **Not checked:** on a phone.
 

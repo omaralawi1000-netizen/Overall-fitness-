@@ -402,6 +402,9 @@ describe('what a turn holds', () => {
     expect(n('5 km')).toEqual({ targetDistanceM: 5000 });
     expect(n('2 warm-ups')).toEqual({ warmupSets: 2 });
     expect(n('rest 3')).toEqual({ restSec: 180 });
+    expect([n('rest 5 seconds'), n('pause 5 sekunder'), n('rest 45s'), n('rest 2:30'), n('rest 2-3 min'), n('rest 60-90')].map((x) => x.restSec)).toEqual([5, 5, 45, 150, 150, 75]);
+    expect(n('rest 90 3 sets')).toEqual({ restSec: 90, workingSets: 3 });
+    expect(n('3x8-10 rest 2:30')).toEqual({ workingSets: 3, repMin: 8, repMax: 10, restSec: 150 });
     expect(n('heavier please')).toEqual({});
   });
   it('the tool has no optional fields: Claude refuses the grammar otherwise', () => {
