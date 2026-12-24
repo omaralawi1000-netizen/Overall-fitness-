@@ -5,7 +5,7 @@
  * model call and the language are passed in, so it runs in the browser, on the phone and in tests.
  */
 import type { Engine } from '../engine/engine';
-import { dayKeyAt } from '../engine/time';
+import { dayKeyAt, wallClock } from '../engine/time';
 import { newId } from '../engine/util';
 import { apply, check, savedReceipt, type Proposal } from './actions';
 import { planStamp, planSteps } from './change-plan';
@@ -17,10 +17,11 @@ import { hasCheckInPermission, retainedWithdrawalText, takeDueCheckIn } from './
 import { accepts, withoutOfferLine, type Chart, type CoachTurn, type Offer } from './coach';
 import { renderFacts } from './facts';
 import { archive, everything } from './history';
+import { dated } from './look-back';
 import { FEEDBACK_KEY, rate, type Rating } from './feedback';
 import { turnLanguage } from './language';
 import { asGuest, privateTurn } from './privacy';
-import type { Tier } from './route';
+import { route, type Tier } from './route';
 import { localCoachReply, more, newTalk, refreshMemoryContext, send, type Answer, type Ask, type Talk } from './send';
 import type { FoodLookup } from './food-lookup';
 import type { Passage, Searcher } from './search';
@@ -115,9 +116,19 @@ export interface Live {
   id?: string;
   onSay?: (say: string) => void;
   onSearch?: (query: string) => void;
+  /** the message of theirs it answers (`mine`): the newest waiting one when left out */
+  requestId?: string;
+  /** it is said aloud (live-talk.ts): shorter, no lists */
+  voice?: boolean;
+  /** thought out in the background: other messages are answered meanwhile, and this answer joins the talk when it is there */
+  aside?: AbortSignal;
+  /** the live voice answered already: kept only when it changed or offered something */
+  onlyIfDone?: boolean;
 }
 /** `cause`: what really went wrong, for tests and the exam; never shown */
 export type Answered = { ok: true; msg: Msg; redraw: string[] } | { ok: false; error: string; cause?: string };
+/** the Coach's place in the talk while it thinks in the background: whoever answers meanwhile knows it is coming */
+const THINKING = '(You are working this one out in the background and it comes by itself: do not answer it here.)';
 export type Applied = { ok: true } | { ok: false; reason: string };
 
 export function coachChat(o: ChatOptions) {
@@ -126,7 +137,9 @@ export function coachChat(o: ChatOptions) {
   let msgs = o.kept.get<Msg[]>(CHAT_KEYS.msgs, []);
   /** the newest answer as built, with its fact sheet: More needs it, so More is offered only under the newest answer this session */
   let last: { id: string; answer: Answer } | null = null;
-  let busy = false;
+  // an answer that was still being thought out when the app closed never comes
+  talk.convo = talk.convo.filter((t) => t.text !== THINKING);
+  let busy = false, aside = 0;
   let activeAbort: AbortController | null = null;
   /** a message whose Undo, Apply or More is on its way: a second tap waits for the first (a double tap must never apply twice) */
   const working = new Set<string>();
@@ -280,14 +293,29 @@ export function coachChat(o: ChatOptions) {
     return photo && { ...photo, fresh: !msgs.slice(msgs.indexOf(m) + 1).some((x) => x.role === 'co') };
   };
 
+  const copy = (t: Talk): Talk => JSON.parse(JSON.stringify(t)) as Talk;
+  /** a background answer takes the place that was kept for it (or the end, when a forgotten note cleared the talk meanwhile) */
+  const rejoin = (open: Talk, on: Talk, place: CoachTurn[], ok: boolean) => {
+    const turns = ok && !on.guest ? on.convo.slice(-2) : [], at = open.convo.indexOf(place[0]);
+    open.convo = at < 0 ? [...open.convo, ...turns] : open.convo.flatMap((t) => (t === place[0] ? turns : t === place[1] ? [] : [t]));
+    if (!turns.length) return;
+    if (on.pending.length) open.pending = on.pending;
+    if (on.lastDid.length) { open.lastDid = on.lastDid; open.lastActions = on.lastActions; }
+    if (on.sources) open.sources = on.sources;
+    if (on.webRead) open.webRead = true;
+  };
+
   const runAnswer = async (
     text: string,
     onTier?: (tier: Tier, model: string) => void,
-    opts: { forceTier?: Tier; requestId?: string } & Live = {},
+    opts: { forceTier?: Tier } & Live = {},
   ): Promise<Answered> => {
-    busy = true;
     const controller = new AbortController();
-    activeAbort = controller;
+    // in the background it works on a copy, so nothing said meanwhile is lost or waits; its place is kept in the open talk
+    const open = talk, place: CoachTurn[] = [{ role: 'person', text }, { role: 'coach', text: THINKING }];
+    if (opts.aside) { aside++; opts.aside.addEventListener('abort', () => controller.abort()); if (opts.aside.aborted) controller.abort(); } else { busy = true; activeAbort = controller; }
+    let on = opts.aside ? copy(open) : open;
+    if (opts.aside) { open.convo = [...open.convo, ...place]; open.history = [...open.history, 'big' as const].slice(-24); }
     const earlier = talk.convo.slice();
     const offered = talk.pending.slice();
     const lang = o.lang();
@@ -298,9 +326,10 @@ export function coachChat(o: ChatOptions) {
     let r: Awaited<ReturnType<typeof send>>, cause: string | undefined;
     try {
       const photo = await inFront();
-      r = await send(o.engine(), talk, text, {
+      const run = () => send(o.engine(), on, text, {
         ask: o.ask, now: now(), tz: o.tz(), lang, onTier,
         requestId, signal: controller.signal,
+        ...(opts.voice ? { voice: true } : {}),
         ...(o.hasKey && !o.hasKey() ? { noKey: true } : {}),
         ...(opts.forceTier ? { forceTier: opts.forceTier } : {}),
         ...(opts.onSay ? { onSay: opts.onSay } : {}),
@@ -310,13 +339,17 @@ export function coachChat(o: ChatOptions) {
         // everything the two of them ever said, for "what did you say about creatine?"; not this message, nor private ones
         talks: () => everything(o.kept, msgs.filter((m) => !m.transient && m.id !== requestId)),
       });
+      const notes = on.memoryContext;
+      r = await run();
+      // a note was corrected while it thought: once more, with the notes as they are now
+      if (!r.ok && opts.aside && !controller.signal.aborted && on.memoryContext !== notes) { spend(r.usd, 0); on = copy({ ...open, convo: open.convo.filter((t) => !place.includes(t)) }); r = await run(); }
     } catch (x) {
       cause = String((x as Error)?.stack ?? x);
       r = { ok: false, error: lang === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 };
     } finally {
-      if (activeAbort === controller) activeAbort = null;
-      busy = false;
+      if (opts.aside) aside--; else { busy = false; if (activeAbort === controller) activeAbort = null; }
     }
+    if (opts.aside) rejoin(open, on, place, r.ok);
     if (!r.ok) {
       if (pendingMe?.waiting) { delete pendingMe.waiting; keep(); }
       spend(r.usd, 0);
@@ -344,6 +377,13 @@ export function coachChat(o: ChatOptions) {
         slips: a.slips, retried: a.retried, fellBack: a.fellBack, usd: a.usd, ms: a.ms,
       },
     };
+    if (opts.onlyIfDone && !m.a!.did.length && !m.a!.offer) {
+      if (!a.transient) open.convo = open.convo.slice(0, -2);
+      open.pending = offered;
+      msgs = msgs.filter((x) => x !== pendingMe);
+      keep();
+      return { ok: true, msg: m, redraw: [] };
+    }
     const redraw = new Set<string>();
     if (last) redraw.add(last.id); // its More button goes
     last = a.transient ? null : { id: m.id, answer: a };
@@ -377,6 +417,28 @@ export function coachChat(o: ChatOptions) {
       const e = o.engine();
       const lang = turnLanguage(text, o.lang(), talk.convo);
       return !!localCoachReply(e, talk, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: !!o.hasKey && !o.hasKey() });
+    },
+
+    /** Whether this message goes to the strongest model, which takes a while: the live voice lets it run in the background. */
+    thinksLong: (text: string) => !talk.guest && !accepts(text) && !privateTurn(text) && route(text, { history: talk.history, untrusted: talk.untrusted }) === 'big',
+
+    /** What the two of them said last, oldest first, and what still waits for a yes: a live voice starts where the talk was. */
+    lastSaid: () => ({ turns: talk.guest ? [] : talk.convo.filter((t) => t.text !== THINKING).map(({ role, text }) => ({ role, text })), at: msgs.at(-1)?.at, waiting: talk.guest ? [] : talk.pending.map((x) => x.label), thinking: aside > 0 }),
+
+    /** What was said aloud without the Coach's brain ("morning" and "what's next?"): in the talk and its history like the rest. */
+    spoken(lines: readonly { who: 'me' | 'coach'; text: string }[]): void {
+      const said = lines.filter((l) => l.text.trim() && !privateTurn(l.text));
+      if (!said.length || talk.guest) return;
+      const clock = wallClock(now(), o.tz()), written = `${dated(todayKey())}, ${[clock.h, clock.min].map((x) => String(x).padStart(2, '0')).join(':')}`;
+      for (const l of said) {
+        talk.convo = [...talk.convo, l.who === 'me' ? { role: 'person', text: l.text.trim(), written } : { role: 'coach', text: l.text.trim() }];
+        msgs.push({ id: newId(l.who === 'me' ? 'm' : 'c'), role: l.who === 'me' ? 'me' : 'co', text: l.text.trim(), at: now() });
+      }
+      // a yes from here on is to what the voice just asked, not to a button from before it
+      if (said.at(-1)!.who === 'coach' && said.at(-1)!.text.includes('?')) talk.pending = [];
+      delete talk.askedAmount; delete talk.openPortion;
+      last = null;
+      keep();
     },
 
     /** Cancel an in-flight model call. */
@@ -431,12 +493,12 @@ export function coachChat(o: ChatOptions) {
     applyDetailed,
 
     /** "More" under the newest answer: the same brain and the same fact sheet (send.ts `more`). */
-    more(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    more(id: string, voice?: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
       return once(`${id}:more`, { ok: false as const, error: '' }, async () => {
         const a = card(id);
         if (!a || !last || last.id !== id || a.more) return { ok: false as const, error: '' };
         const x = await more(talk, last.answer, {
-          ask: o.ask, lang: last.answer.lang ?? o.lang(),
+          ask: o.ask, lang: last.answer.lang ?? o.lang(), ...(voice ? { voice } : {}),
           current: { engine: o.engine(), now: now(), tz: o.tz() },
         });
         spend(x.usd, 0);
@@ -506,7 +568,7 @@ export function coachChat(o: ChatOptions) {
     async recoverPending(): Promise<Msg[]> {
       // an answer still running in this app (the Coach closed and opened again meanwhile) stores its own result: leave its
       // waiting mark alone, or a crash after its writes but before its answer would lose the receipt (Codex, 13 Dec)
-      if (talk.guest || busy) return [];
+      if (talk.guest || busy || aside) return [];
       const e = o.engine();
       const added: Msg[] = [];
       let changed = false;
@@ -580,7 +642,7 @@ export function coachChat(o: ChatOptions) {
 
     /** The kept talk was changed from outside (a backup came in): the open one is read again, else its next save would write over it. */
     reread(): void {
-      if (busy) return; // a message of his is kept already, so the backup left this talk alone
+      if (busy || aside) return; // a message of his is kept already, so the backup left this talk alone
       talk = o.kept.get<Talk>(CHAT_KEYS.talk, newTalk());
       msgs = [...o.kept.get<Msg[]>(CHAT_KEYS.msgs, []), ...msgs.filter((m) => m.transient)];
       last = null;
@@ -588,7 +650,7 @@ export function coachChat(o: ChatOptions) {
 
     /** A new conversation. False while an answer is on its way: it would land, and could act, in the new talk. */
     reset(): boolean {
-      if (busy) return false;
+      if (busy || aside) return false;
       if (!archive(o.kept, persistMsgs())) return false; // could not be kept first: nothing is cleared
       talk = newTalk(); msgs = []; last = null; keep();
       return true;
