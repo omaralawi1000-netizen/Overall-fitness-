@@ -7,7 +7,7 @@ Omar: "nothing reads my watch? That's supposed to be coming. We're supposed to i
 - **What he types about a night wins now,** in the Coach and in every number. Before, the Coach refused it when the watch had that night.
 - **Out:** weight and meals, changed and deleted along with Aven's. Off in the test app.
 - **Plain page only,** no new look.
-- **Codex read it twice:** ten faults, all real, all fixed (an older day that couldn't be read was skipped for good; a late pulse erased what was there; a sent weight could stay behind in Samsung Health).
+- **Codex read it three times:** twelve faults, all real, all fixed (an older day that couldn't be read was skipped for good; a late pulse erased what was there; a sent weight could stay behind in Samsung Health).
 - **Checked:** every rule has a test; types, the Android bundle. First run with the pretend watch on GitHub's phone (24 Dec, 03:28 UTC): Aven connected and had the nights, steps, run and weigh-in right, once; weight and food went
   out and didn't come back. Its red marks were the test's own mistakes; the run with those put right is in PR #214.
 - **Only his S26 can prove:** what Samsung really hands over and when, how far back, the hourly step note, and that Samsung Health shows what was sent (`docs/native-app.md`, "The phone test", 32).
