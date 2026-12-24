@@ -1,0 +1,46 @@
+/* Plain on purpose: this page tests the voice. How the Coach looks is drawn elsewhere (docs/POLISH.md). */
+:root { color-scheme: dark; --bg: #101113; --card: #1c1e21; --line: #2c2f33; --ink: #f4f4f2; --soft: #a9adb3; --go: #f4f4f2; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; background: var(--bg); color: var(--ink); font: 400 17px/1.45 system-ui, sans-serif; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; background: none; border: 0; touch-action: manipulation; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+header { padding: calc(env(safe-area-inset-top) + 12px) 16px 12px; border-bottom: 1px solid var(--line); }
+#voices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--card); }
+#voices button { min-height: 44px; border-radius: 10px; color: var(--soft); font-size: 15px; font-weight: 500; }
+#voices [aria-checked=true] { background: #34373c; color: var(--ink); }
+#voices button:disabled { cursor: default; }
+#today { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px; padding: 14px 4px 0; }
+#today dt { color: var(--soft); font-size: 13px; }
+#today dd { font-weight: 600; font-size: 16px; font-variant-numeric: tabular-nums; }
+
+#log { overflow-y: auto; padding: 20px 20px 12px; display: flex; flex-direction: column; gap: 14px; }
+#hello { margin: auto 0; display: grid; gap: 10px; }
+#hello h1 { font-size: 28px; line-height: 1.15; font-weight: 650; letter-spacing: -.02em; }
+#hello ul { list-style: none; padding: 0; display: grid; gap: 8px; }
+#hello .quiet, #hello p { color: var(--soft); }
+#hello .quiet { font-size: 14px; margin-top: 8px; }
+.coach { font-size: 20px; line-height: 1.4; text-wrap: pretty; }
+.me { color: var(--soft); }
+.me::before { content: 'You  '; font-size: 13px; opacity: .75; }
+.change { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--card); font-size: 16px; line-height: 1.35; }
+.change p { flex: 1; min-width: 0; padding: 6px 0; overflow-wrap: anywhere; }
+.change p::first-letter { text-transform: uppercase; }
+.change button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 10px; background: #2c2f33; font-weight: 600; font-size: 15px; }
+.change.offer button { background: var(--go); color: #101113; }
+.change.undone p { color: var(--soft); text-decoration: line-through; }
+.note { color: var(--soft); font-size: 15px; }
+
+footer { display: grid; justify-items: center; gap: 12px; padding: 10px 16px calc(env(safe-area-inset-bottom) + 20px); }
+#state { min-height: 1.45em; color: var(--soft); font-size: 15px; font-variant-numeric: tabular-nums; text-align: center; }
+#talk { position: relative; width: 80px; height: 80px; border-radius: 50%; background: var(--go); color: #101113; display: grid; place-items: center; }
+#talk:active { transform: scale(.96); }
+#talk svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+#talk .mic rect { fill: currentColor; }
+#talk .stop { display: none; fill: currentColor; stroke: none; }
+.live #talk .mic, .opening #talk .mic { display: none; }
+.live #talk .stop, .opening #talk .stop { display: block; }
+#ring { position: absolute; inset: 0; border-radius: 50%; background: var(--go); opacity: 0; z-index: -1; will-change: transform; }
+.live #ring { opacity: .22; }
+footer { isolation: isolate; }

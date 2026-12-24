@@ -1,0 +1,152 @@
+/** The page of the voice test: the made-up person's day at the top, the talk and what it changed in the middle, one button. */
+import { Engine } from '../../../src/engine/engine';
+import { buildFacts } from '../../../src/coach/facts';
+import { dayKeyAt } from '../../../src/engine/time';
+import { dayPlan } from '../../../src/engine/week';
+import { openDrafts } from '../../../src/engine/workout';
+import { hands, TOOLS, type Change } from './hands';
+import { person } from './person';
+import { VOICES, type Session, type Talk } from './voice';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const log = $('log'), state = $('state'), button = $<HTMLButtonElement>('talk'), sound = $<HTMLAudioElement>('sound'), ring = $('ring');
+const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, now = () => Date.now(), DB = 'a2.voice-test';
+/** nobody has said a word for this long: the talk ends by itself, since an open line costs money */
+const QUIET_MS = 3 * 60_000;
+
+// a fresh made-up person every time the page opens
+await new Promise<void>((res) => { const r = indexedDB.deleteDatabase(DB); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+const e = await Engine.open({ name: DB, now, tz: () => tz });
+await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: person(now(), tz).map((record) => ({ op: 'create' as const, record })) });
+
+const post = async <T,>(path: string, body: object, keepalive = false): Promise<T> => {
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive });
+  const said = await r.json();
+  if (!r.ok) throw new Error(said.error ?? 'Something went wrong on the PC.');
+  return said;
+};
+
+// ── what is on the screen ────────────────────────────────
+
+const el = (tag: string, cls = '', words = '') => { const x = document.createElement(tag); x.className = cls; x.textContent = words; return x; };
+const bottom = () => log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' });
+const put = (x: HTMLElement) => { $('hello')?.remove(); log.append(x); bottom(); return x; };
+
+function today() {
+  const records = e.allRecords(), s = buildFacts(records, { now: now(), tz }), day = dayKeyAt(now(), tz), open = openDrafts(records)[0];
+  const fact = (id: string) => s.today.food.find((f) => f.id === `today.${id}`)?.value ?? 0, aim = (id: string) => s.person.targets.find((f) => f.id === `target.${id}`)?.value ?? 0;
+  const n = (x: number) => Math.round(x).toLocaleString('en-GB');
+  const plan = dayPlan(records, day, day).items.map((i) => i.routine?.name ?? 'Wrestling').join(' + ') || 'Rest';
+  $('today').replaceChildren(...[['Eaten', `${n(fact('kcal'))} of ${n(aim('kcal'))} kcal`], ['Protein', `${n(fact('protein'))} of ${n(aim('protein'))} g`], ['Today', open ? `${open.name}, started` : plan]]
+    .map(([name, value]) => { const d = el('div'); d.append(el('dt', '', name), el('dd', '', value)); return d; }));
+}
+
+const cards = new Map<string, HTMLElement>();
+function changes(list: Change[]) {
+  for (const [id, card] of cards) if (!list.some((c) => c.id === id)) { card.remove(); cards.delete(id); }
+  for (const c of list) {
+    let card = cards.get(c.id);
+    if (!card) { card = put(el('div')); card.append(el('p', '', c.label), el('button')); cards.set(c.id, card); }
+    card.className = `change ${c.state}`;
+    const b = card.querySelector('button')!;
+    b.type = 'button'; b.hidden = c.state === 'undone'; b.textContent = c.state === 'offer' ? 'Yes, do it' : 'Undo';
+    b.onclick = async () => { b.disabled = true; if (c.state === 'offer') await coach.accept(c.id); else if (!await coach.undo(c.id)) put(el('p', 'note', "Something was changed after that, so it can't be undone on its own.")); b.disabled = false; };
+  }
+}
+const coach = hands(e, { now, tz, changed: () => { changes(coach.changes()); today(); } });
+today();
+
+let picked = VOICES[0];
+$('voices').append(...VOICES.map((v) => {
+  const b = el('button', '', v.name) as HTMLButtonElement;
+  b.type = 'button'; b.role = 'radio'; b.ariaChecked = String(v === picked);
+  b.onclick = () => { picked = v; for (const x of $('voices').children) x.ariaChecked = String(x === b); };
+  return b;
+}));
+
+// ── a talk ───────────────────────────────────────────────
+
+let stop: ((why?: string) => void) | undefined;
+button.onclick = () => { if (stop) stop(); else void start(); };
+
+async function start() {
+  const voice = picked, lines = new Map<string, HTMLElement>(), told: object[] = [];
+  let ended = false, talk: Talk | undefined, session: Session | undefined, mic: MediaStream | undefined, screen: { release(): Promise<void> } | undefined, ear: AudioContext | undefined;
+  let began = 0, usage: Record<string, unknown> | undefined, beat = 0, frame = 0, missed = 0, lastWord = now();
+  const seconds = () => (began ? (now() - began) / 1000 : 0);
+  const note = (kind: string, x: object) => told.push({ at: Math.round(seconds() * 10) / 10, kind, ...x });
+
+  const finish = stop = (why) => {
+    if (ended) return;
+    const length = seconds();
+    ended = true; stop = undefined;
+    clearInterval(beat); cancelAnimationFrame(frame); ring.style.transform = '';
+    talk?.end(); mic?.getTracks().forEach((t) => t.stop()); void ear?.close(); void screen?.release().catch(() => {});
+    sound.srcObject = null;
+    document.body.className = ''; button.ariaLabel = 'Start talking'; for (const b of $('voices').querySelectorAll('button')) b.disabled = false;
+    if (session) {
+      void post<{ usd: number }>('/beat', { id: session.id, seconds: length, usage, over: true }, true).then((r) => { if (!stop) state.textContent = `${why ? `${why} ` : ''}${clock(length)}, ${cents(r.usd)}`; }).catch(() => {});
+      void post('/talk', { voice: voice.id, day: new Date().toISOString(), seconds: Math.round(length), usage, told }, told.length < 150).catch(() => {});
+    }
+    state.textContent = why ?? '';
+  };
+
+  document.body.className = 'opening'; button.ariaLabel = 'Stop'; state.textContent = 'Connecting…';
+  for (const b of $('voices').querySelectorAll('button')) b.disabled = true;
+  try {
+    mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).catch(() => { throw new Error('The microphone is off for this page. Allow it in Chrome and try again.'); });
+    if (ended) return void mic.getTracks().forEach((t) => t.stop());
+    session = await post<Session>('/session', { voice: voice.id, instruction: coach.prompt(), tools: TOOLS });
+    if (ended) return void post('/beat', { id: session.id, seconds: 0, over: true });
+    talk = await voice.open(session, mic, sound, {
+      heard({ id, who, text }) {
+        lastWord = now();
+        let line = lines.get(id);
+        if (!line) { lines.set(id, line = put(el('p', who))); note(who, { id, text: '' }); }
+        line.textContent += text; bottom();
+        const t = told.find((x) => (x as { id?: string }).id === id) as { text: string }; t.text += text;
+      },
+      async call(name, args) { lastWord = now(); const t0 = now(), answer = await coach.run(name, args); note('tool', { name, args, answer, ms: now() - t0 }); return answer; },
+      cut: () => note('cut', {}),
+      usage(kind, u) { usage = kind === 'total' ? u as Record<string, unknown> : add(usage ?? {}, u as Record<string, unknown>); },
+      closed: (why) => finish(why),
+    });
+  } catch (x) { finish(x instanceof Error ? x.message : String(x)); return; }
+  if (ended) { (talk as Talk).end(); return; }
+
+  began = lastWord = now(); document.body.className = 'live'; button.ariaLabel = 'End the talk';
+  void navigator.wakeLock?.request('screen').then((w) => { if (ended) void w.release(); else screen = w; }).catch(() => {});
+  beat = window.setInterval(() => {
+    if (now() - lastWord > QUIET_MS) return finish('It went quiet, so I ended the talk.');
+    void post<{ stop: boolean; why: string; usd: number }>('/beat', { id: session!.id, seconds: seconds(), usage }).then((r) => { missed = 0; if (ended) return; if (r.stop) finish(r.why); else spent = r.usd; }, () => { if (++missed >= 3) finish('The PC stopped answering.'); });
+  }, 5000);
+
+  // the ring moves with whoever is speaking
+  let spent = 0;
+  ear = new AudioContext();
+  const meter = (s: MediaStream) => { const a = ear!.createAnalyser(); a.fftSize = 512; ear!.createMediaStreamSource(s).connect(a); const buf = new Float32Array(512); return () => { a.getFloatTimeDomainData(buf); return Math.sqrt(buf.reduce((n, x) => n + x * x, 0) / 512); }; };
+  const mine = meter(mic), theirs = sound.srcObject ? meter(sound.srcObject as MediaStream) : () => 0;
+  let size = 0;
+  const draw = () => {
+    const c = theirs(), level = Math.max(c, mine());
+    size += (Math.min(1, level * 5) - size) * 0.25;
+    ring.style.transform = `scale(${1 + size * 0.7})`;
+    const words = `${c > 0.01 ? 'Coach is talking' : 'Listening'} · ${clock(seconds())}${spent >= 0.005 ? ` · ${cents(spent)}` : ''}`;
+    if (state.textContent !== words) state.textContent = words;
+    frame = requestAnimationFrame(draw);
+  };
+  draw();
+}
+addEventListener('pagehide', () => stop?.());
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const cents = (usd: number) => (usd < 0.01 ? 'under 1 cent' : usd < 1 ? `about ${Math.round(usd * 100)} cent${usd < 0.015 ? '' : 's'}` : `$${usd.toFixed(2)}`);
+/** token counts come turn by turn: numbers add up, the lists by kind of token too */
+function add(a: Record<string, unknown>, b: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    if (typeof v === 'number') out[k] = (Number(out[k]) || 0) + v;
+    else if (Array.isArray(v)) out[k] = [...((out[k] as object[]) ?? []), ...v].reduce<Record<string, unknown>[]>((all, x) => { const had = all.find((y) => y.modality === x.modality && y.type === x.type); if (had) Object.assign(had, add(had, { tokens: x.tokens ?? 0 })); else all.push({ ...x }); return all; }, []);
+  }
+  return out;
+}

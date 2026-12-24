@@ -624,6 +624,35 @@ step is needed (each tool step is a new request); a query the model writes can i
 digits is not verification (variant and serving size must match). All four are now in §4 and the re-test bar. This
 changed the pick: the first draft had Brave first.
 
+## 11. The Coach you talk to (24 Dec 2026, a test, not in the app)
+
+Omar, 24 Dec: "I'm gonna design it like a voice interface where I'm gonna like talk to a real life coach. It's either the Gemini
+4 Live or the real-time GPT, the newest one"; "it has to be incredibly beautiful and seamless and absolutely interactive"; and the
+voice models "can apparently do tasks... and take a look, and think and search and everything like that while you talk to them".
+This test answers one question: does it feel like a real coach? The page is plain on purpose; the look is drawn elsewhere.
+
+**The voices** (looked up 24 Dec; prices per minute of talk). All can call tools and search while they talk.
+
+| Voice | What it is | Price |
+|---|---|---|
+| `gemini-live-1` | The step after `gemini-4-live` (the one Omar named), same thinking setting. Takes turns, can be cut off. Danish listed | $0.005 in + $0.018 out |
+| `gemini-live-duplex-1` | Listens while it speaks, so "yeah" doesn't stop it. English mainly, beta. Google says it may skip a tool now and then | $0.09, plus thinking |
+| `gpt-live-1.2` | OpenAI's. Its hard work can go to our own Coach. Danish not in its voice list | $0.05, plus the model behind it |
+
+**How it is built** (`tools/voice-test/`). The phone sends sound straight to Google. The PC holds the key and hands out a pass that
+is good for one talk. What the voice looks up and does runs in the page through the Coach's own functions (`look_back`, `change_plan`,
+`check` and `apply`), so a talk saves exactly like a typed message, with Undo, and a figure like "68 grams left" is the app's sum.
+The voice may only say something is saved when the tool says SAVED. Another voice is one entry in `page/voice.ts` and one in `server.mjs`.
+
+**Choices made:** made-up person only, since the talk goes to Google. The phone reaches the PC through the test connection (`adb
+reverse`), so nothing of the PC is open to the net; the price is that it works only where the phone is connected to the PC. It
+stops at $4 in all and at 20 minutes a talk, and ends by itself after three quiet minutes. No safety rules in its instructions.
+
+**State:** the page, the tools and the spending stop are checked with a pretend Google (`try.mjs --stand-in`). **No real talk yet:**
+on 24 Dec Google refused both voices from the PC with 402, "Your prepayment credits are depleted", and the cloud's key with 403.
+OpenAI still answers "billing not active". To measure when it works: does it hear right in gym noise and with a Danish accent, the right
+tool, the time to its first word, cutting in, cost per minute, and what is too hard for the voice alone and should go to our own Coach.
+
 ## Sources (read 9 Dec 2026)
 
 - Anthropic pricing: https://platform.claude.com/docs/en/about-claude/pricing

@@ -1,5 +1,10 @@
 # Progress
 
+## Session: a Coach you can talk to, as a test (24 Dec 2026; branch `claude/project-thread-i3id3u`)
+A page on made-up data where Omar talks to Gemini Live 1 or Duplex 1. It looks things up, logs, runs the workout and changes the plan through the Coach's own code, with Undo. Not in the app, never published. What, why and results: `docs/coach/MODELS-AND-SEARCH.md` §11.
+- **Checked:** the tools (5 tests), the page against a pretend Google, the spending stop. **Not checked:** a real talk. Google's account has no credit (402).
+- **Next:** when the credit is there, run `clips.mjs` and `try.mjs` on the PC, then Omar tries it on the phone.
+
 ## Session: the whole app read again, old against new (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
 Omar: "You don't take a look at the code, see what's already implemented... or the whole overall app, how the back end, how anything works, how it can be better." Read in code, both apps, all but the Coach (what else was only skimmed: `docs/INVENTORY.md` section 9). What came out is in
 the one list, `docs/INVENTORY.md`, marked *24 Dec*. Five things that were simply wrong are fixed, for the test app, with no change to how anything looks:

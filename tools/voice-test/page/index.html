@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101113">
+<title>Talk to the Coach</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <div id="voices" role="radiogroup" aria-label="Voice"></div>
+  <dl id="today"></dl>
+</header>
+<main id="log" aria-live="polite">
+  <section id="hello">
+    <h1>Talk to the Coach</h1>
+    <p>A test with a made-up person. Nothing here is your real log.</p>
+    <p>Try:</p>
+    <ul>
+      <li>“What's my workout today?”</li>
+      <li>“I had 500 grams of skyr with 200 grams of blueberries.”</li>
+      <li>“How did I sleep this week?”</li>
+      <li>“Move my next leg day one day later.”</li>
+    </ul>
+    <p class="quiet">The text of each talk is kept on your PC, so I can see what it got wrong.</p>
+  </section>
+</main>
+<footer>
+  <p id="state" role="status"></p>
+  <button id="talk" type="button" aria-label="Start talking"><span id="ring" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><g class="mic"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></g><rect class="stop" x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+</footer>
+<audio id="sound" autoplay></audio>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
