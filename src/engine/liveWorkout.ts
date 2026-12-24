@@ -82,14 +82,17 @@ const told = <T extends Omit<SetDone, 'at'>>(d: T): T => { if (!d.durationSec) d
 
 /**
  * The sets still to do after one whose numbers changed go along with it: those at the same weight take the new weight, and
- * after fewer reps than asked none of them asks for more than he got, so the next Done says what is likely true too.
+ * after fewer reps than asked none of them asks for more than he got, so the next Done says what is likely true too. A set
+ * corrected after a later one at that weight was done moves nothing: that later one has the last word.
  */
 function goAlong(c: LogCtx, { session, slot, sets, set, x }: Place & { set: WorkSet }, v: Typed): Op[] {
   if (set.type !== 'working') return [];
   const shown = T.shownSets(sets, T.lastTime(c.records, slot.exerciseId, session.id, T.blockOf(c.records, slot))), i = shown.findIndex((s) => s.set.id === set.id), was = shown[i].values;
-  const most = set.done && v.reps !== undefined && v.reps < (set.planned?.reps ?? was.reps ?? 0) ? v.reps : Infinity;
-  return shown.slice(i + 1).flatMap(({ set: s, values }): Op[] => {
-    if (s.type !== 'working' || s.done || s.skipped || values.kg !== was.kg) return [];
+  const same = shown.slice(i + 1).filter(({ set: s, values }) => s.type === 'working' && !s.skipped && values.kg === was.kg);
+  if (same.some(({ set: s }) => s.done)) return [];
+  // against what it asked before an earlier set lowered it: six again after six of eight is still two short
+  const most = set.done && v.reps !== undefined && v.reps < (set.planned?.asked ?? set.planned?.reps ?? was.reps ?? 0) ? v.reps : Infinity;
+  return same.flatMap(({ set: s, values }): Op[] => {
     const { asked, ...plan } = s.planned ?? {}, own = asked ?? plan.reps ?? values.reps ?? 0;
     const reps = !set.done || v.reps === undefined ? (asked ? { asked } : {}) : most < own ? { reps: most, asked: own } : asked ? { reps: asked } : {};
     const next = T.onlyFor(x.logType, { ...plan, ...(v.kg !== undefined ? { kg: v.kg } : {}), ...reps });
@@ -105,7 +108,8 @@ export function changeSet(c: LogCtx, setId: string, typed: Typed): Logged {
   const at = setIn(c, setId);
   if (!at) return no('missing');
   const { set, x } = at, lt = x.logType, v = cleared(lt, typed);
-  const { asked, ...own } = set.planned ?? {}, plans = { ...own, ...(asked && v.reps === undefined ? { asked } : {}) };
+  // reps he typed himself are the plan now; the ones that stood there already aren't his
+  const { asked, ...own } = set.planned ?? {}, plans = { ...own, ...(asked && (v.reps === undefined || v.reps === own.reps) ? { asked } : {}) };
   if (!set.done) return change(setId, 'set.plan', 'Changed the numbers for a set', [{ op: 'update', id: setId, set: { planned: T.onlyFor(lt, { ...plans, ...v }) } }, ...goAlong(c, at, v)]);
   // another weight is no longer what he said in pounds
   const done = told(T.onlyFor(lt, { ...set.done, ...v, ...(v.kg !== undefined && v.kg !== set.done.kg ? { entered: undefined } : {}) }));

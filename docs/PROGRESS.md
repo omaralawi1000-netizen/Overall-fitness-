@@ -10,6 +10,7 @@ After the reading below. No look changed anywhere; what has no button yet is in 
   - A correction on the number pad was lost when the lock screen logged the same set first; a flick on the weight ran on into the reps.
   - Targets: a light day read as a bad day, a plank swapped for bench asked for one rep, the same lift twice in a routine got one target. The machine's help counted as weight lifted.
   - The rest rang after the last set of the workout. A rest he skipped came back.
+  - Found by Codex afterwards, in this branch's own work: after 6 of 8 the next sets ask for 6; doing those 6 made the third ask for 8 again. And a set corrected late no longer changes what comes after a set done since.
 - **Left out on purpose:** 32 (a wrong order after the phone's clock was set back by hand; it means reading the history in another way) and 35 (it can't happen while there is one version of the data).
 - **A night written down by hand** now stays when the watch says something else, a holiday is no failed week, and a lift he swapped out is not next week's work.
 - **Checked:** a test for each, seen failing first, except 28's button and 30 (a full phone), which are only in the screens. All tests, types and the Android bundle: see the pull request. **Not checked:** on a phone (`docs/native-app.md`, "The phone test", 30 and 31).
