@@ -11,7 +11,7 @@
  *
  * Plain-words rules: docs/engine/DATA-MODEL.md §4–6.
  */
-import { CHECKED, SCHEMA, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
+import { CHECKED, SCHEMA, WATCHED, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
 import { doneOnSwapped, EngineError, heldBack, neededSince, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
 import { deviceTz } from './time';
 import { newId } from './util';
@@ -70,7 +70,8 @@ export interface OpenOptions {
 
 const NEWER = 'This data was saved by a newer Aven 2. Update the app first.';
 
-const shownInHistory = (a: Action) => a.type !== CHECKED;
+/** Not something the person did: a sync would push their own steps out of the history, and be what "undo that" takes back. */
+const shownInHistory = (a: Action) => a.type !== CHECKED && a.type !== WATCHED;
 
 /** Oldest first: by time, then by the order they were saved in (`seq`), then by id. */
 function inOrder(acts: Action[]): Action[] {
@@ -352,7 +353,7 @@ export class Engine {
     const newer = new Map(touched.map((a) => [a.id, a]));
     // the same order and cut-off as reading them all (by time, then saving order): a clock set back puts a new action
     // below newer ones, and when the list is full it may fall off it (Codex, 14 Dec)
-    this.history = inOrder([action, ...this.history.filter((a) => a.id !== action.id).map((a) => newer.get(a.id) ?? a)]).reverse().slice(0, this.historySize);
+    this.history = inOrder([...(shownInHistory(action) ? [action] : []), ...this.history.filter((a) => a.id !== action.id).map((a) => newer.get(a.id) ?? a)]).reverse().slice(0, this.historySize);
     this.landedChange(action);
   }
 

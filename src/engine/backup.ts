@@ -27,6 +27,8 @@ export interface BackupFile {
   checksum: string;
   /** What else the phone keeps (added 9 Dec 2026, still format 1: a build that doesn't know it reads the records and ignores it). */
   extras?: Extras;
+  /** Watch workouts deleted in old Aven, by Health Connect id (added 24 Dec 2026). Beside the checksums, so a build that doesn't know it still takes the file. */
+  watchGone?: string[];
 }
 
 /**
@@ -46,6 +48,14 @@ export interface Extras {
 /** What the phone hands over at the cut-off (the Coach's store and the journal are not the engine's). */
 export interface ExtrasSource { coach?: Record<string, string>; journal?: { workoutId: string; seq: number }[] }
 
+/** The engine's own note of watch workouts that were deleted in old Aven: there is no record of them to delete here, and the watch still hands them over (src/health/watch.ts). */
+export const WATCH_GONE = 'watch.gone';
+export async function keepGone(e: Engine, ids: string[] | undefined) {
+  if (!ids?.length) return;
+  const had = (await e.meta<string[]>(WATCH_GONE)) ?? [], all = [...new Set([...had, ...ids])];
+  if (all.length > had.length) await e.setMeta(WATCH_GONE, all);
+}
+
 const checksumOf = (b: Pick<BackupFile, 'schema' | 'records' | 'actions'>) => sha256(canonicalJson({ schema: b.schema, records: b.records, actions: b.actions }));
 const extrasSum = (x: Omit<Extras, 'checksum'>) => sha256(canonicalJson({ cutoff: x.cutoff, coach: x.coach ?? null, journal: x.journal ?? null }));
 /** How far history has a workout: the highest journal line whose action is saved (src/contracts/record.ts `lineActionId`). */
@@ -61,8 +71,8 @@ export async function exportBackup(e: Engine, now = new Date(), extras?: () => E
   // the cut-off: what the phone keeps outside the engine first, in one step, then the records (see Extras)
   const outside = extras?.();
   // only what is saved: a change still being written (or that failed) is not in a backup
-  const { records, actions } = await e.stored();
-  const b: BackupFile = { app: 'a2-backup', format: 1, schema: SCHEMA, exportedAt: now.toISOString(), counts: countKinds(records), records, actions, checksum: await checksumOf({ schema: SCHEMA, records, actions }) };
+  const { records, actions } = await e.stored(), gone = await e.meta<string[]>(WATCH_GONE);
+  const b: BackupFile = { app: 'a2-backup', format: 1, schema: SCHEMA, exportedAt: now.toISOString(), counts: countKinds(records), records, actions, checksum: await checksumOf({ schema: SCHEMA, records, actions }), ...(gone?.length ? { watchGone: gone } : {}) };
   if (!outside || (!outside.coach && !outside.journal?.length)) return b;
   const x: Omit<Extras, 'checksum'> = { cutoff: now.toISOString() };
   if (outside.coach) x.coach = outside.coach;
@@ -95,6 +105,7 @@ export async function parseBackup(text: string): Promise<Parsed> {
   if (o?.app !== 'a2-backup' || o.format !== 1 || !Array.isArray(o.records) || !Array.isArray(o.actions) || typeof o.schema !== 'number' || typeof o.checksum !== 'string') {
     return { ok: false, problem: 'notBackup', detail: 'This is not an Aven 2 backup.' };
   }
+  if (o.watchGone !== undefined && !(Array.isArray(o.watchGone) && o.watchGone.every((x) => typeof x === 'string'))) return { ok: false, problem: 'records', detail: 'The list of deleted watch workouts in the file is broken.' };
   if (o.schema > SCHEMA) return { ok: false, problem: 'newer', detail: 'This backup was made by a newer Aven 2. Update the app first.' };
   if ((await checksumOf(o as BackupFile)) !== o.checksum) return { ok: false, problem: 'checksum', detail: 'The file was changed or damaged after it was saved (its checksum doesn\'t match).' };
   if (o.extras !== undefined) {
@@ -439,7 +450,7 @@ function carried(file0: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord
 export async function restore(e: Engine, b: BackupFile, mode: 'merge' | 'replace', actionId = newId('r')): Promise<Result> {
   // the date is only a label: a file without one still restores (Codex, 3 Dec: it threw here, after the snapshot)
   const day = typeof b.exportedAt === 'string' ? b.exportedAt.slice(0, 10) : 'an unknown day';
-  try { await e.snapshot(`before restoring a backup from ${day} (${mode})`); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
+  try { await keepGone(e, b.watchGone); await e.snapshot(`before restoring a backup from ${day} (${mode})`); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
   let extra: ReturnType<typeof carried> | undefined;
   return e.commit({ id: actionId, type: `restore.${mode}`, label: `Restored a backup from ${day} (${mode === 'merge' ? 'merged' : 'replaced'}): ${summarise(countKinds(b.records))}`, source: 'import', ops: [], deleteOthers: mode === 'replace',
     opsFrom: (stored, actions) => { const ops = restoreOps(b, mode, stored, actions, e.moment()); extra = carried(b, mode, stored, actions, ops); return ops; }, mark: () => extra! });

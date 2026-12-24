@@ -94,6 +94,7 @@ const WHOLE_NIGHT_MIN = 180;
 const SAME_NIGHT_GAP = 120;
 /** Two sources further apart than this disagree. */
 const AGREE_WITHIN = 30;
+export const SAMSUNG_HEALTH = 'com.sec.android.app.shealth';
 const LONGEST_MIN = 18 * 60;
 const MIN = 60_000;
 
@@ -101,7 +102,7 @@ const MIN = 60_000;
 const CUT_SHORT_UNDER = 300;
 const CUT_SHORT_BEFORE = 180;
 
-interface Block { start: number; end: number; minutes: number; awakeMin?: number; stages?: Night['stages']; stageList?: SleepStage[]; avgHr?: number; tz: string; own: boolean; fromTimes: boolean }
+interface Block { start: number; end: number; minutes: number; awakeMin?: number; stages?: Night['stages']; stageList?: SleepStage[]; avgHr?: number; tz: string; own: boolean; samsung: boolean; fromTimes: boolean }
 
 export const live = <T extends AnyRecord>(rs: AnyRecord[], kind: T['kind']) => rs.filter((r): r is T => r.kind === kind && !r.deleted);
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -113,8 +114,10 @@ export function quantile(xs: number[], q: number): number {
 
 /** What a night's record keeps, from its stages in order. For the watch sync. */
 export function nightFromStages(stageList: SleepStage[]): Pick<Sleep, 'minutes' | 'deepMin' | 'remMin' | 'lightMin' | 'awakeMin' | 'stageList'> {
+  // "asleep" and nothing finer: how deep isn't known, and that is not zero
+  const told = stageList.some((s) => s.stage === 'light' || s.stage === 'deep' || s.stage === 'rem');
   const of = (...stages: SleepStage['stage'][]) => Math.round(sum(stageList.filter((s) => stages.includes(s.stage)).map((s) => s.min)));
-  return { minutes: of('light', 'deep', 'rem', 'asleep'), awakeMin: of('awake'), lightMin: of('light'), deepMin: of('deep'), remMin: of('rem'), stageList };
+  return { minutes: of('light', 'deep', 'rem', 'asleep'), awakeMin: of('awake'), ...(told ? { lightMin: of('light'), deepMin: of('deep'), remMin: of('rem') } : {}), stageList };
 }
 
 function stagesOf(r: Sleep | HealthDay): Night['stages'] {
@@ -127,14 +130,15 @@ function blockOf(s: Sleep, c: HealthClock): Block | undefined {
   const elapsed = (s.end - s.start) / MIN;
   const { minutes: counted, awakeMin: up } = s.stageList?.length ? nightFromStages(s.stageList) : { minutes: undefined, awakeMin: undefined };
   const awakeMin = s.awakeMin ?? up, minutes = s.minutes ?? counted ?? elapsed - (awakeMin ?? 0);
-  const own = s.source === 'tap' || s.source === 'voice' || s.source === 'coach';
+  const own = PERSON.includes(s.source);
   if (!(elapsed > 0) || elapsed > LONGEST_MIN || s.end > c.now || !(minutes > 0) || minutes > elapsed + 1) return undefined;
-  return { start: s.start, end: s.end, minutes, awakeMin, stages: stagesOf(s), stageList: s.stageList, avgHr: s.avgHr, tz: s.tz ?? c.tz, own, fromTimes: s.minutes === undefined && awakeMin === undefined && !own };
+  return { start: s.start, end: s.end, minutes, awakeMin, stages: stagesOf(s), stageList: s.stageList, avgHr: s.avgHr, tz: s.tz ?? c.tz, own, samsung: s.app === SAMSUNG_HEALTH, fromTimes: s.minutes === undefined && awakeMin === undefined && !own };
 }
 
-/** The same sleep written by two sources is counted once: the person first, then a source that saw the stages, then the longest. */
+/** The same sleep written by two sources is counted once: the person first, then a source that saw the stages, then
+ *  Samsung Health (it has the watch itself, the others copy from it), then the longest. */
 function untangle(blocks: Block[]): { kept: Block[] } | { conflict: [number, number] } {
-  const rank = (b: Block) => (b.own ? 2 : 0) + (b.stages ? 1 : 0);
+  const rank = (b: Block) => (b.own ? 4 : 0) + (b.stages ? 2 : 0) + (b.samsung ? 1 : 0);
   const kept: Block[] = [], rivals = new Map<Block, Block[]>();
   for (const b of [...blocks].sort((x, y) => rank(y) - rank(x) || y.minutes - x.minutes)) {
     const over = kept.find((k) => b.start < k.end && b.end > k.start);
@@ -200,12 +204,10 @@ function dayFromBlocks(day: string, blocks: Block[]): LastNight {
   } };
 }
 
-/** A day's total: from old Aven, with the times of its longest sleep, or as somebody wrote it down (`logSleep`). */
+/** A day old Aven wrote: a total, with the times of its longest sleep. */
 function dayFromTotal(h: HealthDay, c: HealthClock): LastNight | undefined {
   const minutes = h.sleepMin;
   if (minutes === undefined || !(minutes > 0) || minutes > LONGEST_MIN) return undefined;
-  // their word for the night: so long, and nothing about when
-  if (h.sleepSaid) return { state: 'known', night: { day: h.day!, tz: h.tz ?? c.tz, minutes, own: true } };
   const { sleepStart: start, sleepEnd: end } = h;
   const timed = start !== undefined && end !== undefined && end > start && end <= c.now;
   const pieces = timed && minutes > (end - start) / MIN + 1;
@@ -218,12 +220,39 @@ function dayFromTotal(h: HealthDay, c: HealthClock): LastNight | undefined {
   } };
 }
 
+const PERSON: Sleep['source'][] = ['tap', 'voice', 'coach'];
+/** Did the person say how long this night was? The Coach's own notes from before `sleepSaid` count too. */
+export const saidNight = (h: HealthDay): boolean => !!h.sleepMin && (!!h.sleepSaid || h.source === 'coach' || h.source === 'voice');
+
+/**
+ * What the person says about their sleep wins over anything measured, always. The night is as long as they said; the watch's
+ * times and heart rate stay beside it when that length fits inside them, and its stages too when the two lengths agree
+ * (else they add up to another night). What the watch wrote is untouched underneath, so an Undo brings it back. A nap they told goes on top of the night,
+ * once: the watch may have seen the same one.
+ */
+function asSaid(h: HealthDay, got: LastNight | undefined, c: HealthClock): LastNight | undefined {
+  const seen = got?.state === 'known' ? got.night : undefined;
+  const napSeen = seen?.napMin ?? (got?.state === 'missing' ? got.napMin : undefined) ?? 0, nap = Math.max(h.napOwnMin ?? 0, napSeen);
+  if (saidNight(h)) {
+    const start = seen ? seen.start : h.sleepStart, end = seen ? seen.end : h.sleepEnd;
+    const fits = start !== undefined && end !== undefined && !seen?.napsInside && end <= c.now && h.sleepMin! <= (end - start) / MIN + AGREE_WITHIN;
+    const same = fits && seen && Math.abs(h.sleepMin! - (seen.minutes - napSeen)) <= AGREE_WITHIN;
+    return { state: 'known', night: { day: h.day!, tz: seen?.tz ?? h.tz ?? c.tz, minutes: h.sleepMin! + nap, ...(fits ? { start, end } : {}),
+      ...(same && seen.awakeMin !== undefined ? { awakeMin: seen.awakeMin } : {}), ...(same && seen.stages ? { stages: seen.stages } : {}), ...(same && seen.stageList ? { stageList: seen.stageList } : {}),
+      ...(fits && seen?.avgHr !== undefined ? { avgHr: seen.avgHr } : {}), ...(nap ? { napMin: nap } : {}), own: true } };
+  }
+  if (!h.napOwnMin) return got;
+  if (seen) return { state: 'known', night: { ...seen, minutes: seen.minutes + nap - napSeen, napMin: nap } };
+  return !got || got.state === 'missing' ? { state: 'missing', napMin: nap } : got;
+}
+
 /** What is known about the sleep of each day, from `from` to `to`. A day with nothing at all isn't in it. */
 function sleepByDay(records: AnyRecord[], c: HealthClock, from: string, to: string): Map<string, LastNight> {
   const within = (d: string) => d >= from && d <= to;
   const out = new Map<string, LastNight>();
-  for (const h of live<HealthDay>(records, 'healthDay').sort((a, b) => a.updatedAt - b.updatedAt)) {
-    const got = h.day && within(h.day) ? dayFromTotal(h, c) : undefined;
+  const healthDays = live<HealthDay>(records, 'healthDay').sort((a, b) => a.updatedAt - b.updatedAt);
+  for (const h of healthDays) {
+    const got = h.day && within(h.day) && !saidNight(h) ? dayFromTotal(h, c) : undefined;
     if (got) out.set(h.day!, got);
   }
   // joined before they get a day, so a night in pieces on both sides of midnight stays one
@@ -241,11 +270,13 @@ function sleepByDay(records: AnyRecord[], c: HealthClock, from: string, to: stri
   }
   for (const [day, bs] of blocks) {
     const got = dayFromBlocks(day, bs), total = out.get(day);
-    // what somebody wrote down stays, unless the watch says the same night and knows more about it
-    if (total?.state === 'known' && total.night.own && !(got.state === 'known' && (got.night.own || Math.abs(got.night.minutes - total.night.minutes) <= AGREE_WITHIN))) continue;
     // a nap or a piece says less than a total that is already there, also a long nap beside the night the total knows
     const beside = total?.state === 'known' && !bs.some((b) => (total.night.start !== undefined ? b.start < total.night.end! && b.end > total.night.start : inTheNight(b)));
     if (total?.state !== 'known' || !(beside || got.state === 'missing' || got.state === 'partial')) out.set(day, got);
+  }
+  for (const h of healthDays) {
+    const got = h.day && within(h.day) ? asSaid(h, out.get(h.day), c) : undefined;
+    if (got) out.set(h.day!, got);
   }
   return out;
 }

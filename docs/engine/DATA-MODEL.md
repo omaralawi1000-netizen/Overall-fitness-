@@ -87,7 +87,8 @@ bench are three exercises in one family. Records, plateaus and progress compare 
 (absent = not known), `startAt?`, `distanceM?`, `rounds?`, `intensity?` (1 easy, 2 hard, 3 max), `kcal?` (watch, shown only, never added to
 food), `avgHr?`, `maxHr?`, `note?`, `name?`, `hcId?` (Health Connect's own id for a watch activity; it stays put when old Aven
 re-syncs and hands out new ids, so a later backup can be matched to what is already here), `plannedAs?` (the planned practice it was logged as, so of two runs on
-one day the one that was tapped is done).
+one day the one that was tapped is done), `app?` (which app wrote it), `changedByHand?` (the person changed a watch activity: the sync leaves it alone) and
+`notSame?` (ids the person said are a different practice).
 
 **`routine`** and **`plan`**: the plan. A routine is `{ name, items: [{ id, exerciseId, warmupSets, workingSets, repMin,
 repMax, restSec, supersetGroup?, note? }] }`. The plan is one record (`id: plan`) with the weekly days, rotation, one-off
@@ -128,16 +129,18 @@ week and its sport times as they were up to a day) and `rotation.since` (`pointe
 Coach, with their yes) says the day's log is complete. **A day with food logged is not assumed to be a complete day**;
 averages skip days not marked complete, or say they're partial.
 
-**`water`**: `ml`. **`bodyweight`**: `kg` (+ `entered` when typed in lb). **`measurement`**: `part` (waist, chest, hips,
+**`water`**: `ml`. **`bodyweight`**: `kg` (+ `entered` when typed in lb; `hcId?` and `app?` when it came from Health Connect). **`measurement`**: `part` (waist, chest, hips,
 arm, thigh, neck), `cm` (+ `entered` when typed in inches). All three: `dateOnly?` when only the day is known.
 
-### Health (for the watch later)
+### Health
 **`sleep`**: one night or nap. `start`, `end` (ms), `minutes?`, `deepMin?`, `remMin?`, `lightMin?`, `awakeMin?`,
 `stageList?` (the stages in order: `stage` awake, light, deep, rem or asleep, `at` ms, `min`), `avgHr?` (average heart rate
-asleep, only from enough readings; rules in `docs/health.md`).
+asleep, only from enough readings; rules in `docs/health.md`), `heart?` (the night's pulse in one list: the average of every five minutes from `start`, empty where nothing was read), `hcId?` (Health
+Connect's own id), `app?` (which app wrote it) and `arrivedAt?` (when Aven first saw it).
 **`healthDay`** (`id: health:<day>`): the watch's numbers for a day, every one optional: `steps?`, `activeKcal?`,
-`restHr?`, `hrv?`, `spo2?`, `respRate?`, `vo2max?`, `bodyFat?`, and so on. A missing night or number is simply absent.
-`sleepSaid?: true`: `sleepMin` is what the person wrote down themselves (`logSleep`). The watch sync writes its nights as `sleep` records and never touches these two.
+`restHr?`, `hrv?`, `spo2?`, `respRate?`, `vo2max?`, `bodyFat?`, and so on. `sleepMin?` with `sleepSaid?: true` is a night the
+person wrote down or told the Coach (`logSleep`), and wins; the watch's nights are `sleep` records and never touch it.
+`napOwnMin?` a nap they typed; `stepsAt?` the count at each reading (`[minute of the day, steps]`). A missing night or number is simply absent.
 
 ### The Coach (shapes now, used in the Coach phase)
 **`memory`**: one memory card (COACH.md §1, with the §11 fixes).

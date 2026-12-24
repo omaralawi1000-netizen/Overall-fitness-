@@ -25,3 +25,12 @@ it('drops a count that was corrected to nothing', () => {
   const old = healthDay(TODAY, { steps: 900 });
   expect(stepsNow([{ ...old, id: 'b', steps: 0, updatedAt: old.updatedAt + 1 } as typeof old, old], clock())).not.toHaveProperty('today');
 });
+
+it('knows the usual count at this time of day, from days that were read around then', () => {
+  const day = (i: number, stepsAt: [number, number][]) => healthDay(addDays(TODAY, -i), { steps: 9000, stepsAt });
+  const read = [1, 2, 3, 4, 5].map((i) => day(i, [[660, 3000 + i * 100], [780, 4000 + i * 100]]));
+  expect(stepsNow(read, clock('12:00')).usualByNow).toEqual({ steps: 3800, days: 5 });
+  // two readings six hours apart say nothing about the middle
+  expect(stepsNow(read.map((_, i) => day(i + 1, [[540, 1000], [900, 6000]])), clock('12:00')).usualByNow).toBeUndefined();
+  expect(stepsNow(read.slice(1), clock('12:00')).usualByNow).toBeUndefined();
+});

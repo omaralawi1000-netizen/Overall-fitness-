@@ -2,6 +2,7 @@
  * Training facts for the Coach's fact sheet: the plan for today and the next week, how each lift has moved, sessions per
  * week, and sleep. Code computes every number; the AI only explains them (Answer Bar rule 4).
  */
+import { knownNights, saidNight } from '../health/sleep';
 import type { Activity, AnyRecord, CustomExercise, HealthDay, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
 import { openDrafts, setsOf, shownNumber, sessionDay } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
@@ -143,7 +144,6 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   const sleepDiscrepancies: NonNullable<TrainingFacts['sleepDiscrepancies']> = [];
   const intervals = new Map<string, SleepInterval[]>();
   const totals = new Map<string, SleepDay>();
-  const said = new Map<string, SleepDay>();
   const addInterval = (d: string, start: number, end: number, minutes: number | undefined, source: string, tz: string) => {
     const elapsed = (end - start) / 60000;
     const asleep = minutes ?? elapsed;
@@ -158,7 +158,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   for (const h of health) {
     const d = dayOf(h);
     if (diffDays(today, d) >= 14) continue;
-    if (h.sleepSaid && h.sleepMin) { said.set(d, { hours: h.sleepMin / 60, source: 'their own words' }); continue; }
+    if (saidNight(h)) continue;
     const elapsed = h.sleepStart !== undefined && h.sleepEnd !== undefined ? (h.sleepEnd - h.sleepStart) / 60000 : undefined;
     // more sleep than its times hold: the whole day, with the times of only its longest sleep (as in health/sleep.ts), so only the total is known
     if (elapsed !== undefined && !(h.sleepMin! > elapsed + 1)) addInterval(d, h.sleepStart!, h.sleepEnd!, h.sleepMin && Math.min(h.sleepMin, elapsed), 'health log', h.tz ?? o.tz);
@@ -166,9 +166,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   }
   const conflictingSleepDays: string[] = [];
   for (const [d, list] of intervals) {
-    const sleepDay = sleepHours(list), own = said.get(d);
-    // what they wrote down stays, unless the watch says the same night and knows more about it (as in health/sleep.ts)
-    if (own && !(sleepDay && Math.abs(sleepDay.hours - own.hours) * 60 <= 30)) continue;
+    const sleepDay = sleepHours(list);
     if (!sleepDay) { totals.delete(d); conflictingSleepDays.push(d); continue; }
     // A health-day total has no intervals. Separate logs for the same day may already be included in it.
     const summary = totals.get(d);
@@ -179,7 +177,10 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
       sleepDiscrepancies.push({ day: d, dailyHours: oneDecimal(summary.hours), intervalHours: oneDecimal(sleepDay.hours) });
     } else totals.set(d, { ...summary, episodes: sleepDay.episodes });
   }
-  for (const [d, own] of said) if (!totals.has(d)) totals.set(d, own);
+  // a day the person told about: their words win over the watch, by the same rule as the Health screens
+  const told = new Set(health.filter((h) => saidNight(h) || h.napOwnMin).map(dayOf));
+  if (told.size) for (const n of knownNights(records, { today, now: o.now, tz: o.tz }, 13).nights) if (told.has(n.day)) totals.set(n.day, { hours: n.minutes / 60, source: n.own ? 'told by the person' : 'measured, with a nap they told' });
+  const open = (d: string) => !(told.has(d) && totals.has(d)), conflicts = conflictingSleepDays.filter(open), gaps = sleepDiscrepancies.filter((x) => open(x.day));
   const currentFrom = addDays(today, -6);
   const recent = [...totals].filter(([d]) => d >= currentFrom);
   const nights = recent.map(([, s]) => s.hours);
@@ -198,7 +199,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
     priorFrom: addDays(today, -13), priorTo: addDays(today, -7), currentFrom, currentTo: today, priorDays: prior.length,
     priorAvgHours: oneDecimal(meanHours(prior)), changeHours: oneDecimal(meanHours(nights) - meanHours(prior)),
   } : undefined;
-  return { conflictingSleepDays, ...(sleepDiscrepancies.length ? { sleepDiscrepancies } : {}), ...(heart ? { heart } : {}), ...(sleepComparison ? { sleepComparison } : {}), ...(latestSteps ? { latestSteps } : {}), ...(latestSleep ? { latestSleep } : {}), ...(sleep ? { sleep } : {}) };
+  return { conflictingSleepDays: conflicts, ...(gaps.length ? { sleepDiscrepancies: gaps } : {}), ...(heart ? { heart } : {}), ...(sleepComparison ? { sleepComparison } : {}), ...(latestSteps ? { latestSteps } : {}), ...(latestSleep ? { latestSleep } : {}), ...(sleep ? { sleep } : {}) };
 }
 
 interface WorkingSet { kg: number; reps: number; slotOrder: number; setOrder: number }

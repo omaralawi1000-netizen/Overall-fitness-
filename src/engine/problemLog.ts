@@ -23,7 +23,7 @@ export const QUIET_MS = 5000;
 export const KINDS = ['crash', 'error', 'render', 'promise', 'anr', 'native-crash', 'low-memory', 'too-heavy', 'killed', 'failed-to-start'] as const;
 export type Kind = (typeof KINDS)[number];
 /** Where in the app it was caught. Fixed words only: a place is never built from data. */
-export const PLACES = ['anywhere', 'screen', 'live-workout', 'database', 'saving', 'backup', 'android', 'workout-core'] as const;
+export const PLACES = ['anywhere', 'screen', 'live-workout', 'database', 'saving', 'backup', 'android', 'workout-core', 'watch'] as const;
 export type Place = (typeof PLACES)[number];
 
 export type Entry = {
@@ -247,7 +247,7 @@ const KIND_WORDS: Record<Kind, string> = {
 };
 const PLACE_WORDS: Record<Place, string> = {
   anywhere: '', screen: 'drawing a screen', 'live-workout': 'saving the live workout', database: 'opening your data',
-  saving: 'saving a change', backup: 'the automatic backup', android: '', 'workout-core': 'the live workout',
+  saving: 'saving a change', backup: 'the automatic backup', android: '', 'workout-core': 'the live workout', watch: 'the watch',
 };
 const plain = (s: string | undefined, max = 40) => (s ?? '').replace(/[^\w .()+/-]/g, '').slice(0, max);
 
