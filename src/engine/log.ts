@@ -131,6 +131,18 @@ export function logWater(c: LogCtx, o: { ml: number; when?: When } & Once): Logg
   return { ok: true, id, action: { id: `log.${id}`, type: 'water.log', label: `${words(c)('Water', 'Vand')} ${fmtNum(ml, c.lang ?? 'en', 0)} ml`, ops: [{ op: 'create', record: { id, kind: 'water', ml, ...place(c, m) } as NewRecord }] } };
 }
 
+/**
+ * The glasses to offer for one tap, his most used first: what he logged at least twice of the last thirty, then the
+ * usual sizes (old Aven's). Three of them; the first is the one for a single button.
+ */
+export function glasses(records: AnyRecord[]): number[] {
+  const last = records.filter((r): r is Water => r.kind === 'water' && !r.deleted).sort((a, b) => b.at - a.at).slice(0, 30), times = new Map<number, number>();
+  for (const w of last) times.set(w.ml, (times.get(w.ml) ?? 0) + 1);
+  // a tie keeps the order they came in: the latest first
+  const own = [...times].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).map(([ml]) => ml);
+  return [...new Set([...own, 250, 500, 150])].slice(0, 3);
+}
+
 export function fixWater(c: LogCtx, id: string, o: { ml?: number; when?: WhenFix }): Logged {
   const rec = find(c, id, 'water');
   if (!rec) return no('missing');

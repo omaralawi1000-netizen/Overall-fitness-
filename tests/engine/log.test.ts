@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
-import { fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeight, practicesOf, removeEntry, samePractice, type LogCtx, type Logged } from '../../src/engine/log';
+import { fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logWater, logWeight, practicesOf, removeEntry, samePractice, type LogCtx, type Logged } from '../../src/engine/log';
 import { activityWords, addToActivity, fixActivity, logActivity, logPractice, plannedPractices } from '../../src/engine/logActivity';
 import { logWorkout } from '../../src/engine/logWorkout';
 import { dayPlan, move, setSportTime } from '../../src/engine/week';
@@ -362,5 +362,21 @@ describe('sport', () => {
     await e.commit({ type: 't', label: 't', ops: [{ op: 'update', id: 'plan', set: { pauses: [{ id: 'z', from: '2026-12-22', to: '2026-12-29', reason: 'sick' }] } }] });
     expect(on('2026-12-22')).toEqual([]);
     expect(on('2026-12-28')).toEqual([]);
+  });
+});
+
+describe('water in one tap', () => {
+  it('offers the glasses he really uses, the most used first', async () => {
+    const { e, c } = await at();
+    const drink = async (ml: number, times: number) => { for (let i = 0; i < times; i++) { c.tick(60_000); await save(e, logWater(ctx(e, c.now()), { ml })); } };
+    expect(glasses(e.allRecords())).toEqual([250, 500, 150]);
+    await drink(400, 1);
+    expect(glasses(e.allRecords())).toEqual([250, 500, 150]); // one glass is no habit yet
+    await drink(400, 2);
+    expect(glasses(e.allRecords())).toEqual([400, 250, 500]);
+    await drink(330, 4); await drink(700, 1);
+    expect(glasses(e.allRecords())).toEqual([330, 400, 250]);
+    await drink(500, 30); // an old habit fades
+    expect(glasses(e.allRecords())).toEqual([500, 250, 150]);
   });
 });

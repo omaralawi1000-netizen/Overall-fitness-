@@ -10,14 +10,15 @@ import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, removeGoal
 import { liftRecords, liftSessions, liftStatus, nextTarget, strength, type LiftTrend, type RecordKind } from '../../../progress/lifts';
 import { muscleSets, readTraining, type Count, type Muscle, type Training } from '../../../progress/read';
 import { pickFocus, review, reviewDue, type Outcome } from '../../../progress/review';
+import { workoutMonths } from '../../../progress/week';
 import { focusLine, muscleName, paceLine, targetLine } from '../../../progress/words';
 import { push } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
 import { useTrain } from '../train/data';
-import { tonnage } from '../train/words';
+import { nSets, tonnage } from '../train/words';
 import { pickExercise } from './Exercises';
 import { Button, Note, now, openForm, openMenu, Rows, save, saveOrSay, Stepper, type RowItem } from './kit';
-import { cap, dateBox, dateText, distanceUnit, farText, L, lang, lengthText, loadText, readDate, setText, whyText } from './say';
+import { cap, dateBox, dateText, dayText, distanceUnit, farText, L, lang, lengthText, loadText, monthText, readDate, setText, whyText } from './say';
 import { WorkoutPage } from './Workout';
 
 /** His training, read once per saved change. */
@@ -28,6 +29,34 @@ function useTraining() {
 const training = (c: { records: Training['records']; now: number; tz: string }) => readTraining(c.records, { now: c.now, tz: c.tz });
 const counted = (c: Count, f: (n: number) => string) => (c.value === null ? L('Not known', 'Ukendt') : `${c.trust === 'atLeast' ? L('at least ', 'mindst ') : ''}${f(c.value)}`);
 const n0 = (n: number) => fmtNum(n, lang, 0), n1 = (n: number) => fmtNum(n, lang, 1);
+
+// ── every workout ────────────────────────────────────────
+
+const MONTHS_AT_ONCE = 12;
+export function WorkoutsPage() {
+  const { d, t } = useTraining(), [find, setFind] = useState(''), [shown, setShown] = useState(MONTHS_AT_ONCE);
+  const months = useMemo(() => workoutMonths(t, { find, lang }), [t, find]);
+  const search = () => openForm({
+    title: L('Find a workout', 'Find en træning'), fields: [{ key: 'q', label: L('Its name, or an exercise in it', 'Navnet, eller en øvelse i den'), kind: 'text', value: find }],
+    save: (v) => { setFind(v.q.trim()); setShown(MONTHS_AT_ONCE); return null; },
+  });
+  return (
+    <Screen title={L('All workouts', 'Alle træninger')}>
+      <Rows items={[{ key: 'find', label: L('Find a workout or an exercise', 'Find en træning eller en øvelse'), value: find || undefined, onPress: search },
+        ...(find ? [{ key: 'all', label: L('Show all', 'Vis alle'), onPress: () => setFind('') }] : [])]} />
+      {months.length === 0 && <Note>{find ? L(`No workout with “${find}”.`, `Ingen træning med “${find}”.`) : L('Your finished workouts show up here.', 'Dine færdige træninger vises her.')}</Note>}
+      {months.slice(0, shown).map((m) => (
+        <Section key={m.month} title={`${monthText(m.month)} · ${m.workouts.length}`}>
+          <Rows items={m.workouts.map((w) => ({
+            key: w.id, label: w.name, sub: dayText(w.day, d.today), value: counted(w.sets, (n) => nSets(n, lang)),
+            onPress: () => push(() => <WorkoutPage id={w.id} />),
+          }))} />
+        </Section>
+      ))}
+      {months.length > shown && <Button quiet label={L('Show older', 'Vis ældre')} onPress={() => setShown(shown + MONTHS_AT_ONCE)} />}
+    </Screen>
+  );
+}
 
 // ── strength ─────────────────────────────────────────────
 

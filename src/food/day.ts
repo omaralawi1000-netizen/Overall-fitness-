@@ -9,7 +9,8 @@ import type { ActionInput } from '../engine/engine';
 import type { AnyRecord, DayNote, FoodLog, NutrientKey, Nutrients, Settings } from '../engine/model';
 import type { NewRecord } from '../engine/plan';
 import { targetsOn } from '../engine/target-days';
-import { addDays, dayKeyAt, startOfWeek, weekdayOf } from '../engine/time';
+import { addDays, dayKeyAt, startOfWeek, wallClock, weekdayOf } from '../engine/time';
+import { momentOn } from '../engine/when';
 import { newId } from '../engine/util';
 import { foodByDay, nutrientState, type DayFood } from './totals';
 import { loggedName, loggedPortion } from './library';
@@ -139,6 +140,18 @@ export function copyFoods(recs: FoodLog[], to: { day: string; meal?: string }, w
   });
   const what = recs.length === 1 ? loggedName(recs[0]) : `${recs.length} foods`;
   return { type: 'food.copy', label: `Copied ${what}`, ops };
+}
+
+/**
+ * A whole day's food again on another day. Each food keeps its meal and the time it was eaten: copied in the morning, a
+ * dinner stays a dinner at dinner time, so what is usual for them isn't learned wrong.
+ */
+export function copyDay(records: AnyRecord[], o: { from: string; to: string }, w: { tz: string }): ActionInput | null {
+  const start = settingsOf(records)?.dayStartHour ?? 0, foods = o.from === o.to ? [] : foodByDay(records, start).get(o.from)?.foods ?? [];
+  const made = copyFoods(foods, { day: o.to }, { at: 0, tz: w.tz });
+  if (!made) return null;
+  const at = (f: FoodLog) => momentOn(o.to, wallClock(f.at, f.tz), w.tz, start);
+  return { ...made, ops: made.ops!.map((op, i) => (op.op === 'create' ? { ...op, record: { ...op.record, at: at(foods[i]) } as NewRecord } : op)) };
 }
 
 // ── The amount ─────────────────────────────────────────────

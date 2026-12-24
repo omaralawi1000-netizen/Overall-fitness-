@@ -2,7 +2,7 @@
 // fix or take away, and a button for each thing that can be logged by hand, today or on a day before
 // (docs/engine/LOGGING.md).
 import { useState } from 'react';
-import { dayLog, BODY_PARTS, fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeight, removeEntry, settingsIn, type BodyPart } from '../../../engine/log';
+import { dayLog, BODY_PARTS, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logWater, logWeight, removeEntry, settingsIn, type BodyPart } from '../../../engine/log';
 import { ACTIVITY_NAMES, fixActivity, logActivity, logPractice, plannedPractices, type ActivityDetails } from '../../../engine/logActivity';
 import { draftWorkout, logWorkout } from '../../../engine/logWorkout';
 import type { Activity, ActivityType, Bodyweight, Measurement, Routine, Water } from '../../../engine/model';
@@ -55,9 +55,10 @@ export async function openWeight(day?: string, had?: Bodyweight) {
 }
 const remove = (id: string) => ({ label: L('Remove', 'Fjern'), danger: true, onPress: () => save((c) => removeEntry(c, id)) });
 
-function openWater(day: string, today: string, had?: Water) {
+async function openWater(day: string, today: string, had?: Water) {
+  const usual = had ? had.ml : glasses((await now()).records)[0];
   openForm({
-    title: L('Water', 'Vand'), fields: [{ key: 'v', label: 'ml', kind: 'number', value: had ? String(had.ml) : '500' }, dayField(day, today)],
+    title: L('Water', 'Vand'), fields: [{ key: 'v', label: 'ml', kind: 'number', value: String(usual) }, dayField(day, today)],
     save: (v) => save((c) => (had ? fixWater(c, had.id, { ...(v.v !== String(had.ml) ? { ml: num(v.v) ?? NaN } : {}), ...(v.day !== had.day ? { when: { day: v.day } } : {}) }) : logWater(c, { ml: num(v.v) ?? NaN, when: whenOf(v, c) }))),
     more: had ? [remove(had.id)] : undefined,
   });
