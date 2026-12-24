@@ -160,6 +160,20 @@ describe('what is kept to look back at', () => {
     const q = kept(LEGS).p; q.live(DAY, '2026-11-25'); q.change('2026-11-25', { ...LEGS, to: 'saturday', why: '' }); q.live('2026-11-25', '2026-12-15');
     expect(q.said(THREE)).toEqual([]);
   });
+  it('more rest on a lift that is being tried leaves the trial alone, and a sore shoulder is still asked about', () => {
+    const { p } = kept({ ...SWAP, why: 'feel: left shoulder hurts' }); p.live(DAY, '2026-11-18');
+    p.change('2026-11-18', st('numbers', 'incline dumbbell press', 'rest 180'));
+    p.change('2026-11-18', st('numbers', 'incline dumbbell press', '4x6-8', 'stronger: more work for it')); p.live('2026-11-18', THREE);
+    expect(openTrials(p.log.records).map((x) => x.trial.aim)).toEqual(['feel', 'stronger']);
+    expect(p.said(THREE)[0]).toContain('How is that now?');
+  });
+  it('other calories by hand since: that one is over', () => {
+    const p = life(); p.change(DAY, { change: 'food_targets', thing: 'lose', to: '82 kg, 181 cm, 19 years, male', when: '' });
+    for (let i = 0; i < 23; i++) p.log.weigh(plus(DAY, i), 82 - i * 0.05);
+    expect(p.said(THREE)).toHaveLength(1);
+    p.log.records = p.log.records.map((r) => (r.kind === 'settings' ? { ...r, targets: { ...r.targets, kcal: 2700 } } : r));
+    expect(p.said(THREE)).toEqual([]);
+  });
   it('taken out by hand: not a word', () => {
     const { p } = kept(SWAP); p.live(DAY, '2026-12-15');
     p.log.records = p.log.records.map((r) => (r.id === 'Push' && r.kind === 'routine' ? { ...r, items: r.items.filter((i) => !i.exerciseId.startsWith('incline')) } : r));

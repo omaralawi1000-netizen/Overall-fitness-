@@ -26,6 +26,7 @@ export type How = NonNullable<Trial['outcome']>['how'] | 'early' | 'ask';
 /** `en`/`da`: how it stands, in figures */
 export interface Standing { how: How; en: string; da: string }
 
+/** the first four are what a change to the plan can be for */
 const AIMS: TrialAim[] = ['stronger', 'done', 'feel', 'shorter', 'weight', 'protein', 'sleep', 'say'];
 /** three weeks show in a lift, a week or on the scale; how something feels shows sooner */
 const LOOK: Record<TrialAim, number> = { stronger: 21, done: 21, feel: 14, shorter: 14, weight: 21, protein: 14, sleep: 14, say: 14 };
@@ -37,7 +38,7 @@ export const openTrials = (records: AnyRecord[]) => trials(records).filter((x) =
 
 /** "stronger: stuck at 80 kg for weeks": what it should do, and why. Without a reason there is nothing to look at later. */
 function reason(why: string, change: string): { aim: TrialAim; text: string } | undefined {
-  const m = /^\s*(\p{L}+)\s*[:\-–—,]\s*(.*)$/su.exec(why), named = m && AIMS.find((a) => a === m[1].toLowerCase()), text = (named ? m[2] : why).trim();
+  const m = /^\s*(\p{L}+)\s*[:\-–—,]\s*(.*)$/su.exec(why), named = m && AIMS.slice(0, 4).find((a) => a === m[1].toLowerCase()), text = (named ? m[2] : why).trim();
   if (!text || /^(?:they|he|she|the person|user|you)\s+(?:asked|wants?|wanted|told|said|prefers?)\b|^(?:du|han|hun|de|personen|brugeren)\s+(?:bad|vil|ville|ønske\w*|spurgte|sagde|foretrækker)(?!\p{L})|^(?:asked for|wanted|bedt om|ønsket)(?!\p{L})/iu.test(text)) return;
   return { aim: named || (change === 'move' || change === 'day' || change === 'week' || change === 'new' || change === 'swap_days' ? 'done' : change === 'remove' ? 'shorter' : ['swap', 'add', 'numbers'].includes(change) ? 'stronger' : 'feel'), text };
 }
@@ -57,7 +58,9 @@ export function trialOps(records: AnyRecord[], then: AnyRecord[], s: PlanStep, t
     ...(s.change === 'swap' ? { exerciseId: t.made?.to ?? lift(s.to), was: old } : s.change === 'remove' ? { was: old } : old ? { exerciseId: old } : {}),
     ...(routine ? { routineId: routine } : {}), ...(on.length === 1 ? { to: on[0] } : {}),
   }, why = s.why && reason(s.why, s.change);
-  return why ? keep(records, { ...about, aim: why.aim, change: s.change, label: t.label }, why.text, env) : settled(records, { ...about, change: s.change }, env);
+  if (why) return keep(records, { ...about, aim: why.aim, change: s.change, label: t.label }, why.text, env);
+  // more rest on a lift that is being tried changes nothing about the trial: another exercise or another day does
+  return s.change === 'swap' || s.change === 'remove' || !FOR_GOOD.has(s.change) ? settled(records, { ...about, change: s.change }, env) : [];
 }
 
 const weekdaysOf = (records: AnyRecord[], id: string) => Object.entries(records.find((r): r is Plan => r.kind === 'plan' && !r.deleted)?.weekly ?? {}).flatMap(([d, r]) => (r === id ? [Number(d)] : []));
@@ -73,7 +76,7 @@ export function targetTrial(records: AnyRecord[], kcal: number, env: Env, label:
 
 /** Changed again: what the one before did is settled now, so it is neither blamed for this one nor asked about when it is gone. */
 function settled(records: AnyRecord[], t: Partial<Trial>, env: Env): Op[] {
-  const over = openTrials(records).filter(({ trial: x }) => (x.exerciseId ? x.exerciseId === t.exerciseId || x.exerciseId === t.was : false) || (t.aim === 'weight' && x.aim === 'weight') || (ITS_DAY.has(x.change) && (t.change === 'week' || (ITS_DAY.has(t.change ?? '') && x.routineId === t.routineId))) || (t.change === 'week' && x.change === 'week') || (t.change === 'try' && x.change === 'try' && x.aim === t.aim && t.aim !== 'say' && t.aim !== 'feel' && x.routineId === t.routineId));
+  const over = openTrials(records).filter(({ trial: x }) => (x.exerciseId ? x.exerciseId === t.was || (x.exerciseId === t.exerciseId && x.aim === t.aim) : false) || (t.aim === 'weight' && x.aim === 'weight') || (ITS_DAY.has(x.change) && (t.change === 'week' || (ITS_DAY.has(t.change ?? '') && x.routineId === t.routineId))) || (t.change === 'week' && x.change === 'week') || (t.change === 'try' && x.change === 'try' && x.aim === t.aim && t.aim !== 'say' && t.aim !== 'feel' && x.routineId === t.routineId));
   const train = over.length ? readTraining(records, env) : undefined;
   return over.map((x): Op => { const at = standing(train!, x.trial, env), how = at.how === 'early' || at.how === 'ask' ? 'dropped' : at.how; return { op: 'update', id: x.id, set: { trial: { ...x.trial, outcome: { how, text: at.en, day: env.today } } } }; });
 }
@@ -103,7 +106,7 @@ export function tryStepOut(records: AnyRecord[], thing: string, to: string, when
   const ops = keep(records, {
     aim, change: 'try', label: thing, ...(x && 'id' in x ? { exerciseId: x.id } : {}), ...(r ? { routineId: r.id } : {}), ...(aim === 'protein' ? { to: Math.round(grams!) } : aim === 'sleep' && n ? { to: Math.round(n * 60) } : {}), ...(aim === 'weight' ? { way } : {}),
     ...(look && look > env.today ? { look } : {}),
-  }, aim === 'say' ? to : '', env), created = ops.at(-1)!, day = created.op === 'create' ? (created.record as unknown as TrialItem).trial.look : '';
+  }, aim === 'say' ? to : aim === 'feel' ? rest : '', env), created = ops.at(-1)!, day = created.op === 'create' ? (created.record as unknown as TrialItem).trial.look : '';
   return { ops, label: `${env.lang === 'da' ? 'Prøver' : 'Trying'}: ${thing}`, says: ` The app looks at it on ${day}${aim === 'say' || aim === 'feel' ? ' and asks them how it went' : ''}.` };
 }
 
@@ -237,7 +240,8 @@ export const fellWords = (records: AnyRecord[], ids: string[], lang: 'en' | 'da'
 
 /** Still there to look at? The exercise taken out again, or the workout deleted, and it is over without a word. */
 function there(records: AnyRecord[], x: Trial): boolean {
-  if (x.change === 'try' || x.change === 'targets') return true;
+  if (x.change === 'try') return true;
+  if (x.change === 'targets') return Math.abs((records.find((r): r is Settings => r.kind === 'settings' && !r.deleted)?.targets.kcal ?? 0) - x.to!) < 100;
   const rs = routineList(records);
   if (ITS_DAY.has(x.change) && x.to !== undefined && !weekdaysOf(records, x.routineId!).includes(x.to)) return false;
   return x.exerciseId ? rs.some((r) => r.items.some((i) => i.exerciseId === x.exerciseId)) : x.routineId ? rs.some((r) => r.id === x.routineId) : true;
