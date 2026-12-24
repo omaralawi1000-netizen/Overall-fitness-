@@ -199,8 +199,10 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     causes, all outside the drawing: sorting days with `localeCompare`, which on Android asks Java every time; building the same search patterns again for every activity; and reading years again because a minute
     had passed. Now days are compared as plain text, a pattern is built once and a name is looked up once, and `readTraining` keeps its last answers while the records are the same. The same cure in Food, Health,
     the Coach's look-ups and the lists of exercises. In the phone's own JavaScript engine on the PC, three made-up years: Home 666 to 129 ms, a new minute 678 to 69, Strength 1,194 to 60, weekly review
-    1,269 to 135, All workouts 443 to 1, with exactly the same answers. **Not measured on a phone yet.** `tests/home/years.test.ts` counts the slow calls, so it can't creep back.
-  - **A tap answers at once:** a page slides in straight away, empty with its back arrow, and what is on it fades up when it is ready (`ui/Stack.tsx`, `Soon`); ready within 90 ms it is simply there. Two taps
+    1,269 to 135, All workouts 443 to 1, with exactly the same answers. **On the OnePlus with his own data** (`b342dfa1`, read to about 0.2 s), from tap to page in place: Home 3.7 to 0.2 s,
+    Strength 4.1 to 0.7, weekly review 4.6 to 0.7, All workouts 4.0 to 0.75; Goals, a short page, takes 0.75 too, so what is left is the slide. Nothing seen at a new minute. `tests/home/years.test.ts` counts the slow calls, so it can't creep back.
+  - **A tap answers at once:** a page slides in straight away, empty with its back arrow, and what is on it fades up when it is ready (`ui/Stack.tsx`, `Soon`); ready within 90 ms it is simply there. The slide runs at about 120 pictures a second on the OnePlus, with one hitch of 30 to 35 ms on the heavy pages, probably as the content lands. Left: landing it after
+    the slide would show every page empty for longer. For the polish session. Two taps
     within a third of a second open one page (`nav.ts`).
   - **Small ones, same build:** the Coach's top line counts finished workouts only (a thrown-away one counted too); the notification and the bar of a workout with nothing in it say "Add your first exercise", not
     "Every set is done"; Strength says "Looks at the last 8 weeks."
