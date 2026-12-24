@@ -20,7 +20,15 @@ The voice is one more screen on the Coach's one conversation (`src/coach/chat.ts
 - **Short waits:** an everyday answer aloud may look things up once, and not at all for something he only tells. An offer he didn't take up is not asked again.
 - **In step with the app:** every change, tapped or said, reaches the voice silently with the new sums.
 - **Nothing gets lost:** if he tells something and the voice doesn't pass it on, the app catches it, and reads the rest once more when the talk ends.
+- **A yes is only to the last question.** A no, or any other question in between, takes the offer off the table; "either this or that" is one of them.
+- **Off the record** covers his whole turn, the reply to it, and, said by itself, what he says next. Nothing of it is kept.
 - **Afterwards** it is all in the chat, with Undo, and the next talk or message goes on from there. An answer that was still on its way when he muted lands in the chat.
+
+## For when it goes into the app
+Found by playing it, and nothing the test page can run into:
+- **A guest.** Tapping Talk on a guest's chat gives the voice Omar's sheet, and a plan a guest asks for in the background forgets it is a guest, so food in it lands in his log. No Talk for a guest, or an empty sheet and nothing in the background.
+- **Typed, then Talk at once.** While a typed answer is still being thought out, a spoken question starts next to it on the same talk. Wait for the typed one, or hand it to the voice as the running answer.
+- Smaller: a yes is asked for twice when a note is forgotten in the same moment.
 
 ## Why mute closes the line
 Gemini Live 1 can't answer in text only: the sound is made and paid for anyway. GPT-Live 1.2 keeps billing an open line, muted or not ($0.05 a minute, $0.02 on standby).

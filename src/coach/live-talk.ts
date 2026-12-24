@@ -11,16 +11,17 @@ import type { Engine } from '../engine/engine';
 import type { SetPlan } from '../engine/model';
 import { dayKeyAt } from '../engine/time';
 import { exerciseInfo, exerciseName, performances } from '../engine/training';
+import { newId } from '../engine/util';
 import { dayPlan } from '../engine/week';
 import { openDrafts, setsOf } from '../engine/workout';
 import { planNote } from './change-plan';
 import { cardText, type CoachChat, type Msg } from './chat';
-import { accepts, withoutOfferLine } from './coach';
+import { accepts, OFFERS, withoutOfferLine } from './coach';
 import { buildFacts, renderFacts } from './facts';
 import { dated } from './look-back';
 import { currentSlot } from './own-log';
 import { sentencesOf } from './language';
-import { privateTurn } from './privacy';
+import { onRecord, privateNext, privateTurn, runsOf } from './privacy';
 import { tells } from './untrusted';
 
 export interface Line { who: 'me' | 'coach'; text: string }
@@ -57,6 +58,8 @@ const NUMBER = /^(?:\d+|(?:four|five|seven|eight|nine|eleven|twelve|\p{L}+teen|(
 const words = (t: string) => new Set((t.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []).filter((w) => !NUMBER.test(w)));
 /** the same thing said again: half of its telling words are in the answer it was given */
 const echoes = (said: string, answer: string) => { const s = [...words(said)], a = words(answer); return s.length > 0 && s.filter((w) => a.has(w)).length * 2 >= s.length; };
+/** "How much skyr was it?" */
+const AMOUNT = /(?<!\p{L})(?:how (?:much|many|big)|hvor (?:meget|mange|stor))(?!\p{L})/iu;
 const DETAILS = /want the details\?|vil du have detaljerne\?/iu;
 
 const kg = (n: number) => `${Math.round(n * 100) / 100} kg`;
@@ -137,14 +140,21 @@ SHEET is what the app knows right now. Updates that come later are newer than SH
 
 export function liveTalk(o: LiveOptions) {
   /** `shown`: the words of this turn alone, when `text` also holds the ones before it */
-  interface Job { before: Line[]; text: string; shown?: string; ids: string[]; quiet: boolean; line: number; /** the lines as they were said, for the talk when a quiet look found nothing to do */ lines?: Line[]; /** what the voice said to it itself */ after?: Line[] }
+  interface Job { before: Line[]; text: string; shown?: string; ids: string[]; quiet: boolean; line: number; /** a quiet look at what is in the talk already */ told?: true; /** what the voice said to it itself */ after?: Line[] }
   /** heard, but nobody's job yet: it goes into the talk with the next one */
   let loose: Line[] = [];
   const queue: Job[] = [];
   let current: Job | null = null, line = 0, open = false, told = '', seen = new Set<string>();
-  let long: (Job & { stop: AbortController }) | null = null;
+  /** `over`: whether its answer came through */
+  let long: (Job & { stop: AbortController; over: Promise<boolean> }) | null = null;
   /** what the voice was last given to say, until it said it: those lines are in the talk already, as the answer itself */
   let given: string[] = [];
+  /** told, in the talk, and not read for something to write down */
+  let unread: string[] = [];
+  /** "off the record", handed over by itself: the next words are private too */
+  let hush = '';
+  /** what the last quiet look wrote down, for a handover of the same words that comes late */
+  let noted = '';
   let unlisten: (() => void) | null = null, timer: ReturnType<typeof setTimeout> | undefined;
   const idle: (() => void)[] = [];
 
@@ -168,34 +178,49 @@ export function liveTalk(o: LiveOptions) {
     send('know', `UPDATE from the app, newer than SHEET.${fresh.length ? ` Just done: ${fresh.slice(-6).join('; ')}.` : ''}\n${state}`, { ids: [], line });
   };
 
-  const answer = async (job: Job, aside?: AbortSignal): Promise<void> => {
-    const { chat } = o, last = chat.msgs.at(-1);
+  const answer = async (job: Job, aside?: AbortSignal): Promise<boolean> => {
+    const { chat } = o, had = chat.lastSaid().waiting, last = chat.msgs.at(-1);
     // "want the details?" "yes": the same answer, longer
     if (last && accepts(job.text) && DETAILS.test(last.text) && !last.a?.offer && chat.canMore(last.id)) {
       const r = await chat.more(last.id, true), more = chat.msgs.find((m) => m.id === last.id)?.a?.more;
-      if (r.ok && more) { chat.spoken([{ who: 'me', text: job.text }]); o.changed?.(); return send('say', more, job); }
+      if (r.ok && more) { chat.spoken([{ who: 'me', text: job.text }]); o.changed?.(); send('say', more, job); return true; }
     }
-    const me = chat.mine(job.shown ?? job.text);
+    const { quiet } = job, me = job.told ? undefined : chat.mine(job.shown ?? job.text);
     o.changed?.();
-    const r = await chat.answer(job.text, undefined, { requestId: me.id, voice: true, ...(aside ? { aside } : {}), ...(job.quiet ? { onlyIfDone: true } : {}) });
+    const r = await chat.answer(job.text, undefined, { requestId: me?.id ?? newId('req'), voice: true, ...(aside ? { aside } : {}), ...(quiet ? { onlyIfDone: job.told ? 'told' as const : true as const } : {}) });
     o.changed?.();
-    if (aside?.aborted) return;
+    if (aside?.aborted && !r.ok) return false;
     tellState();
-    if (!r.ok) { if (!job.quiet) send('say', `That did not go through: ${r.error} Nothing was changed. Ask them to say it once more.`, job); return; }
-    if (!job.quiet) send('say', forVoice(r.msg), job);
+    const done = r.ok && !!(r.msg.a?.did.length || r.msg.a?.offer);
+    if (quiet) {
+      // the talk reads as it was said, with the receipt in between
+      const said: Line[] = job.told || done ? [] : [{ who: 'me', text: job.text }];
+      // the voice handed it over after all, a moment later
+      chat.spoken([...said, ...(!job.quiet && r.ok && !done ? [{ who: 'coach' as const, text: cardText(r.msg) }] : job.after ?? [])], had);
+      o.changed?.();
+    }
+    if (!job.quiet) {
+      // what it said while they waited ("let me look") is not what they answer from here on, unless it offered something
+      if (!loose.some((l) => l.who === 'me')) loose = loose.filter((l) => OFFERS.test(l.text));
+      send('say', r.ok ? forVoice(r.msg) : `That did not go through: ${r.error} Nothing was changed. Ask them to say it once more.`, job);
     // the voice let it pass and nobody asked: it may only mention what is now saved
-    else if (r.msg.a?.did.length || r.msg.a?.offer) send('know', `Written down from what they said: ${forVoice(r.msg)}`, job);
-    // nothing to write down: the talk reads as it was said
-    else { chat.spoken(job.lines ?? [{ who: 'me', text: job.text }, ...(job.after ?? [])]); o.changed?.(); }
+    } else if (done) { noted = `That is written down already. ${forVoice(r.msg)}`; send('know', `Written down from what they said: ${forVoice(r.msg)}`, job); }
+    else if (!r.ok) send('know', `This could not be written down: "${job.text}". Tell them when it fits, and have them say it again.`, job);
+    else if (AMOUNT.test(r.msg.text)) send('know', `"${job.text}" is NOT written down yet. Ask them when it fits: ${cardText(r.msg)}`, job);
+    return r.ok;
   };
 
   const failed = (x: unknown) => { console.warn('live talk', x); };
   const think = (job: Job) => {
-    // more words to what is being thought about ("make it three days"): one answer to all of it, not two
-    const mine = long ? { ...job, text: `${long.text}\n${job.text}`, shown: job.text, ids: [...long.ids, ...job.ids], stop: new AbortController() } : { ...job, stop: new AbortController() };
-    long?.stop.abort();
+    const was = long, mine = { ...job, stop: new AbortController(), over: Promise.resolve(false) };
+    was?.stop.abort();
     long = mine;
-    void answer(mine, mine.stop.signal).catch(failed).finally(() => { if (long === mine) long = null; settle(); });
+    mine.over = (async () => {
+      // more words to what is being thought about ("make it three days"): one answer to all of it, not two. Unless that answer was just there: then they are about it
+      if (was && !(await was.over)) Object.assign(mine, { text: `${was.text}\n${job.text}`, shown: job.text, ids: [...was.ids, ...job.ids] });
+      return !mine.stop.signal.aborted && answer(mine, mine.stop.signal);
+    })().catch((x) => { failed(x); return false; });
+    void mine.over.then(() => { if (long === mine) long = null; settle(); });
   };
 
   const settle = () => { if (!current && !queue.length && !long) idle.splice(0).forEach((f) => f()); };
@@ -216,16 +241,39 @@ export function liveTalk(o: LiveOptions) {
     while (end >= 0 && !(heard[end].who === 'me' && /[\p{L}\d]/u.test(heard[end].text))) end--;
     if (end < 0) return null;
     let start = end;
-    while (start > 0 && heard[start - 1].who === 'me') start--;
-    return { before: heard.slice(0, start), text: heard.slice(start, end + 1).map((l) => l.text.trim()).join(' '), after: heard.slice(end + 1) };
+    const from = (i: number) => { while (i > 0 && heard[i - 1].who === 'me') i--; return i; };
+    start = from(start);
+    // "off the record" "sure" "my shoulder feels weird": one private turn
+    for (let mid = start; mid > 0;) {
+      while (mid > 0 && heard[mid - 1].who === 'coach') mid--;
+      const first = from(mid);
+      if (first === mid || !privateNext(heard.slice(first, mid).map((l) => l.text).join(' '))) break;
+      start = mid = first;
+    }
+    return { before: heard.slice(0, start), text: heard.slice(start, end + 1).filter((l) => l.who === 'me').map((l) => l.text.trim()).join(' '), after: heard.slice(end + 1) };
   };
   const put = (job: Omit<Job, 'line'>) => { queue.push({ ...job, line }); void work(); };
+  const mentions = (text: string) => tellsSomething(text) && !privateTurn(text), toWrite = (text: string) => mentions(text) && DONE.test(text);
+  /** What was said before the turn that is handed over: food they told on the way is written down first. Gives back the rest. */
+  const onTheWay = (before: Line[]): Line[] => {
+    let rest: Line[] = [];
+    const runs = runsOf(onRecord(before));
+    for (let i = 0; i < runs.length; i++) {
+      const text = runs[i].map((l) => l.text.trim()).join(' '), his = runs[i][0].who === 'me';
+      if (his && toWrite(text)) { put({ before: rest, text, ids: [], quiet: true, after: runs[++i] ?? [] }); rest = []; continue; }
+      rest.push(...runs[i]);
+      if (his && mentions(text)) unread.push(text);
+    }
+    return rest;
+  };
+
+  const newest = () => [...o.chat.lastSaid().turns].reverse().find((t) => t.role === 'coach')?.text ?? '';
 
   const live = {
     /** The sheet and the talk so far, for a new line. Also after a mute, a dropped line or the next morning. */
     start(): Opening {
       const e = o.engine(), records = e.allRecords(), today = dayKeyAt(o.now(), o.tz(), e.all('settings')[0]?.dayStartHour ?? 0);
-      line++; open = true; given = []; seen = new Set(e.actions().map((a) => a.id));
+      line++; open = true; given = []; noted = ''; hush = ''; seen = new Set(e.actions().map((a) => a.id));
       told = `${totals(...at())}\n${where(...at())}`;
       unlisten?.();
       unlisten = e.subscribe(() => { clearTimeout(timer); timer = setTimeout(tellState, 300); });
@@ -260,7 +308,8 @@ export function liveTalk(o: LiveOptions) {
         const g = l.who === 'coach' && given.find((x) => echoes(l.text, x));
         if (!g) return [l];
         given = given.filter((x) => x !== g);
-        const own = sentencesOf(l.text).filter((x) => x.includes('?') && !echoes(x, g)).join(' ');
+        // an answer to something earlier: its question is the last one again
+        const own = sentencesOf(l.text).filter((x) => x.includes('?') && !(echoes(x, g) && echoes(x, newest()))).join(' ');
         return own ? [{ ...l, text: own }] : [];
       });
       const all = [...loose, ...fresh], turn = cut(all);
@@ -269,12 +318,23 @@ export function liveTalk(o: LiveOptions) {
         if (!id) return;
         // nothing new was said: it is about what is being worked on, or was just done
         const on = queue.at(-1) ?? current ?? long;
-        if (on) { on.ids.push(id); on.line = line; return; }
+        if (on) { on.ids.push(id); on.line = line; on.quiet = false; return; }
+        if (noted) return send('say', noted, { ids: [id], line });
         return send('say', o.chat.msgs.length ? 'There is nothing new to do. If they asked for something, ask them to say it once more.' : 'Ask them to say it once more.', { ids: [id], line });
       }
-      if (id || (fresh.some((l) => l.who === 'me') && tellsSomething(turn.text) && DONE.test(turn.text))) {
-        loose = id ? turn.after : [];
-        put({ before: turn.before, text: turn.text, ids: id ? [id] : [], quiet: !id, after: turn.after });
+      const news = fresh.some((l) => l.who === 'me'), asked = turn.before.at(-1)?.text ?? newest();
+      // "want that?" "yes please" and the voice says "done" without handing it over
+      const yes = accepts(turn.text) && asked.includes('?') && o.chat.lastSaid().waiting.length > 0;
+      if (news) noted = '';
+      if (hush && news) {
+        if (!id) { hush = ''; loose = []; return; }
+        turn.text = `${hush} ${turn.text}`; hush = '';
+      }
+      const secret = privateTurn(turn.text);
+      if (id || (news && (yes || toWrite(turn.text)))) {
+        if (secret && privateNext(turn.text)) hush = turn.text;
+        loose = id && !secret ? turn.after : [];
+        put({ before: onTheWay(turn.before), text: turn.text, ids: id ? [id] : [], quiet: !id, after: turn.after });
       } else loose = all;
     },
 
@@ -288,8 +348,8 @@ export function liveTalk(o: LiveOptions) {
     stop(): void {
       if (!open) return;
       open = false; clearTimeout(timer); unlisten?.(); unlisten = null;
-      const left = loose.splice(0), missed = left.filter((l) => l.who === 'me' && tellsSomething(l.text) && !privateTurn(l.text));
-      if (missed.length) put({ before: [], text: missed.map((l) => l.text.trim()).join('\n'), ids: [], quiet: true, lines: left });
+      const left = onRecord(loose.splice(0)), missed = [...unread.splice(0), ...left.flatMap((l) => (l.who === 'me' && mentions(l.text) ? [l.text.trim()] : []))];
+      if (missed.length) put({ before: left, text: missed.join('\n'), ids: [], quiet: true, told: true });
       else { o.chat.spoken(left); o.changed?.(); }
     },
 

@@ -19,7 +19,7 @@ import { currentWorkouts, shortWorkoutMinutes, workoutFinish } from './short-wor
 import { groundTargetStatements, names, mealDay, targetReading } from './command-scope';
 import { savedReceipt, writesDown, type Proposal } from './actions';
 import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
-import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, OFFERS, withoutOfferLine, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
+import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, withoutOfferLine, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { HURT, route, saysWhatHeDid, type Tier } from './route';
 import { weekBudget } from './week';
@@ -385,12 +385,17 @@ const still = (run: () => string): string => { try { return run(); } catch (x) {
 /** aloud: what the answer may be without, so that nobody waits for it */
 const SPOKEN_NOTE = `
 This is a live talk: they hear nothing until you are done, and every look-up costs them seconds. Look or search only when the answer would be wrong without it, and then for everything you need in one go. What they tell you in passing needs no look at all.
-An offer they didn't take up stays on their screen: don't bring it up again unless they do. Ordinary soreness gets what to do today, never a "get it checked".`;
+An offer they didn't take up stays on their screen: don't bring it up again unless they do. Ordinary soreness gets what to do today; leave out when to see somebody.
+When they say what they want, also as "can we do it tomorrow instead?", do exactly that at once and say in a few words what to mind. When they correct you, they are right: change it. Logging, and moving or skipping a day, are actions in your reply and need no call.`;
+/** "No, it was three hundred grams of rice": the entry is in FACTS */
+const CORRECTS = /^(?:no|nej|actually|faktisk|sorry|wait|vent)[,.\s]+(?:.*\s)?(?:it|that|i|det|jeg)(?:['’]s)?\s(?:was|were|had|ate|drank|slept|var|fik|spiste|drak|sov)\s.*(?:grams?|g|ml|lit(?:er|re)s?|kilos?|kg|reps?|sets?|hours?|pieces?|slices?|timer|styk|stk|skiver)(?!\p{L})/iu;
 /** it leans on something that isn't in the message: another day's meal, or the workout to be closed */
 const LEANS = /(?<!\p{L})(?:same|usual|again|like (?:yesterday|last)|as (?:yesterday|last)|finish\p{L}*|done with|samme|sædvanlige|plejer|igen|ligesom|færdig\p{L}*)(?!\p{L})/iu;
 /** the button of an earlier answer, offered once more though nobody took it up or came back to it (three times in one talk, 24 Dec). On the screen the button stays under that answer; aloud it is asked again and again */
-const offeredBefore = (offer: Offer, before: readonly CoachTurn[], text: string, say: string): boolean =>
-  before.some((t) => t.role === 'coach' && t.text.split('(Apply button shown: ')[1]?.includes(offer.label)) && !accepts(text) && !names(offer, text) && !OFFERS.test(say);
+const offeredBefore = (offer: Offer, alone: boolean, before: readonly CoachTurn[], text: string, say: string): boolean => {
+  const asks = sentencesOf(say).filter((x) => x.includes('?')).join(' ');
+  return before.some((t) => t.role === 'coach' && t.text.split('(Apply button shown: ')[1]?.includes(offer.label)) && !accepts(text) && !names(offer, text) && !(asks && (alone || names(offer, asks)));
+};
 /** "no, keep them as they are": what was offered is off the table */
 const REFUSES = /(?<!\p{L})(?:no|nope|nah|not|never|don['’]?t|leave|keep|forget|nej|niks|ikke|aldrig|lad|behold|glem)(?!\p{L})/iu;
 
@@ -606,7 +611,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     const shown = sentencesOf(s, false).filter((x) => !quotesWithheld(x, unquotable, lookedKcal(lookedIn(before, recordsRead()))) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums() }).length));
     if (shown.length) o.onSay!(plainDates(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '), sheet.now.day, lang));
   });
-  const quick = !o.voice || tier === 'big' ? undefined : saysWhatHeDid(text) && !LEANS.test(text) && !(['meal', 'recipe', 'own'] as const).some((k) => savedItems(requestRecords, k).some((x) => text.toLowerCase().includes(x.name.toLowerCase()))) ? 'none' as const : 'one' as const;
+  const quick = !o.voice || tier === 'big' ? undefined : (saysWhatHeDid(text) || CORRECTS.test(text)) && !LEANS.test(text) && !(['meal', 'recipe', 'own'] as const).some((k) => savedItems(requestRecords, k).some((x) => text.toLowerCase().includes(x.name.toLowerCase()))) ? 'none' as const : 'one' as const;
   const tools: TurnTools = { ...(quick ? { quick } : {}), ...(o.signal ? { signal: o.signal } : {}), ...(onSay ? { onSay } : {}), ...(look ? { look } : {}), ...(plan ? { plan } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && requests < coachAllowed && usd < SEARCH_LIMITS.usd && (searchFrom === undefined || timeLeft() > 0) } } : {}) };
   const dbAtAsk = dbNotes.length;
   const first1: Asked = local ? { reply: local, usd: 0, ms: 0 } : await o.ask(brain.model, req, effort, tools);
@@ -715,9 +720,13 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   reply = amount.reply;
   if (amount.asked && amount.open) amount.open.mealDay = mealDay(text, sheet.now.day) ?? null;
   const shown = await finishTurn(e, reply, { requestRecords, ...(o.photo?.fresh ? { photo: true } : {}), ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, before: talk.convo.at(-1)?.role === 'coach' ? talk.convo.at(-1)!.text : undefined, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
-  const without = withoutOfferLine(shown.text);
-  const twice = !!o.voice && shown.offers.length > 0 && !shown.also && !!(without || shown.did.length) && offeredBefore(shown.offers[0], before, text, shown.text);
-  if (twice) { shown.offers = []; shown.text = without; }
+  const all = [...shown.offers, ...(shown.also ?? [])], fresh = o.voice ? all.filter((x) => !offeredBefore(x, all.length === 1, before, text, shown.text)) : all, without = withoutOfferLine(shown.text);
+  const twice = fresh.length < all.length && !!(fresh.length || without || shown.did.length);
+  if (twice) {
+    shown.offers = fresh.slice(0, 1);
+    if (fresh.length > 1) shown.also = fresh.slice(1); else delete shown.also;
+    if (!fresh.length) shown.text = without;
+  }
   const report = !talk.untrusted && !shown.did.some((d) => d.name === 'log_activity') && trainingReport(text, sheet.now.day);
   if (report) talk.trainingReports = [...(talk.trainingReports ?? []).filter((r) => r.day !== report.day || r.activity !== report.activity), report].slice(-7);
   if (local?.pick) talk.openPick = local.pick; else delete talk.openPick;

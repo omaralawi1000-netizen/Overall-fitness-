@@ -53,6 +53,8 @@ describe('food', () => {
     for (let i = 1; i <= 6; i++) { food(l, plus(TODAY, -i), 'Mad', 2000 + i * 100, 150); complete(l, plus(TODAY, -i)); }
     food(l, TODAY, 'Skyr', 100);
     expect(look(l, { what: 'food', from: '2026-12-16' })).toMatch(/Average a day: 2350 kcal, 150 g protein.*\(6 complete days\)/);
+    // counted here: aloud the model named the wrong day as the lowest (24 Dec)
+    expect(look(l, { what: 'food', from: plus(TODAY, -6), to: plus(TODAY, -1) })).toMatch(/Lowest 2100 kcal on [^,.]+, highest 2600 kcal on /);
   });
 
   it('an average near the figure FACTS withhold stays withheld, a single day does not', () => {

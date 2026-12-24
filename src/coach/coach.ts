@@ -13,7 +13,7 @@ import { sameLift } from './own-log';
 import { recountFoods, recountToday } from './recount';
 import type { Page } from './app-guide';
 import { inApp } from './in-app';
-import { commandScope, planFits, askedFor, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
+import { commandScope, planFits, askedFor, isChoice, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, FoodLog, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
 import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, writesDown, type Checked, type Did, type FoodUnit, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
@@ -729,7 +729,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       if (how === 'do') waiting = true;
     }
     // three new targets in one plan and one button: a yes in words means all of them, not only the first
-    else if (!EITHER.test(sentencesOf(reply.say).filter((x) => x.includes('?')).join(' ')) && ![...offers, ...also].some((x) => sameKind(x.proposal, c.proposal))) also.push(offerOf(c));
+    else if (!isChoice([...offers, offerOf(c)], reply.say) && ![...offers, ...also].some((x) => sameKind(x.proposal, c.proposal))) also.push(offerOf(c));
     else refused.push('more than one offer: kept the first');
   }
   // "how do I get my data out?" with a note of its own that could not be kept: only the words about the note go, the answer stays (24 Dec)

@@ -4,6 +4,7 @@ import { parseFood } from '../engine/parse/food';
 import { addDays, dayKeyAt, diffDays, isDayKey, startOfWeek, weekdayOf } from '../engine/time';
 import type { AnyRecord, FoodLog, Plan, Routine, Settings } from '../engine/model';
 import type { Proposal, TargetKey } from './actions';
+import { sentencesOf } from './language';
 import { dayPlan } from '../engine/week';
 import { sportNamed } from '../engine/week-words';
 import { routineOn } from './training-facts';
@@ -168,9 +169,34 @@ export function names(o: { label: string; proposal: Proposal }, text: string): b
   return words.some((w) => said.includes(w));
 }
 
+const questionsOf = (said: string): string[] => sentencesOf(said).filter((x) => x.includes('?'));
+/** "Want that?", "Set all three?", "Want me to put it in?": whatever was offered last */
+const THAT_ONE = /^(?:(?:so|and|ok(?:ay)?|then|så|og)[, ]+)?(?:(?:do you )?want(?: me to)?|shall (?:i|we)|should (?:i|we)|would you like(?: me to)?|how about|skal (?:jeg|vi)|vil du have,?(?: at)?(?: jeg)?)?\s*(?:go ahead and )?(?:(?:set|save|add|log|do|use|change|start|make|put|write|take|raise|go with|sæt|gem|tilføj|gør|skift|brug|lav)\s+)?(?:all (?:three|four|of (?:them|it))|(?:both|all)(?: of them)?|that|it|those|them|these|this|det|den|dem|begge|dem alle)(?: (?:up|in|down|for you|now|op|ind|ned|for dig|nu))?\s*\?$/iu;
+export const offersThat = (said: string): boolean => questionsOf(said).some((x) => THAT_ONE.test(x.trim()));
+
+/** Does a question speak of this change: by its name, or by its number ("want to go up to one eighty?") */
+const isAbout = (o: { label: string; proposal: Proposal }, question: string): boolean => {
+  if (names(o, question)) return true;
+  const said = numbersIn(mergeNumberWords(question.split(/\s+/u)).map((w) => NUMBER_WORDS[w.toLowerCase()] ?? w).join(' '));
+  return o.proposal.name === 'set_target' && said.some((n) => n === (o.proposal as { value: number }).value || n * 1000 === (o.proposal as { value: number }).value);
+};
+
+/** What a yes aloud answers: of all that waits, what the last question was about ("Should I set nineteen sixty as your target?" leaves the skyr alone). Nothing, when it asked something else. */
+export function askedAbout<T extends { label: string; proposal: Proposal }>(waiting: readonly T[], said: string): T[] {
+  const asked = questionsOf(said), question = asked.join(' ');
+  if (!asked.length) return [...waiting];
+  const about = waiting.filter((x) => isAbout(x, question)), targets = waiting.filter((x) => x.proposal.name === 'set_target');
+  return about.length ? about : /(?<!\p{L})(?:targets?|mål(?:et|ene)?)(?!\p{L})/iu.test(question) && targets.length ? targets : offersThat(said) ? [...waiting] : [];
+}
+
+/** "Either 180 protein or 2,200 calories, one of them is enough": one yes can't mean both */
+export function isChoice(waiting: readonly { label: string; proposal: Proposal }[], said: string): boolean {
+  return sentencesOf(said).some((x) => /(?<!\p{L})(?:or|eller)(?!\p{L})/iu.test(x) && (x.includes('?') || waiting.filter((w) => names(w, x)).length > 1));
+}
+
 /** "want the target at 180?" "yeah": the Coach asked for exactly this change, of this target to this number */
 export function askedFor(p: Proposal, before = ''): boolean {
-  if (p.name !== 'set_target' || !before.includes('?')) return false;
+  if (p.name !== 'set_target' || !/\?|say the word|if you(?:['’]d)? (?:want|like|say)|hvis du (?:vil|siger)|bare sig til/iu.test(before)) return false;
   const keys = (Object.keys(targetWords) as TargetKey[]).filter((k) => targetWords[k].test(before));
   const question = before.split(/(?<=[.!?])\s+/u).filter((x) => x.includes('?')).join(' ');
   // "2,000 calories and 170 protein. Want me to set that?": the numbers stand before the question

@@ -19,9 +19,9 @@ import { renderFacts } from './facts';
 import { archive, everything } from './history';
 import { dated } from './look-back';
 import { FEEDBACK_KEY, rate, type Rating } from './feedback';
-import { names } from './command-scope';
-import { sentencesOf, turnLanguage } from './language';
-import { asGuest, privateTurn } from './privacy';
+import { askedAbout } from './command-scope';
+import { turnLanguage } from './language';
+import { asGuest, onRecord, privateTurn } from './privacy';
 import { route, saysWhatHeDid, type Tier } from './route';
 import { localCoachReply, more, newTalk, refreshMemoryContext, send, type Answer, type Ask, type Talk } from './send';
 import type { FoodLookup } from './food-lookup';
@@ -91,8 +91,6 @@ export function same(x: unknown, y: unknown): boolean {
   return JSON.stringify(norm(x)) === JSON.stringify(norm(y));
 }
 
-/** "Want me to set that?" and no more: about the change that waits */
-const THAT_ONE = /^(?:(?:so|and|ok(?:ay)?|så|og)[, ]+)?(?:(?:do you )?want me to|shall i|should i|would you like me to|skal jeg|vil du have,? (?:at )?jeg)\s+(?:go ahead and )?\p{L}+\s+(?:that|it|those|them|these|both|this|det|den|dem|begge)(?: (?:up|in|for you|now|op|ind|for dig|nu))?\s*\?$/iu;
 /** the talk keeps its newest 80 messages */
 const KEEP = 80;
 
@@ -127,8 +125,8 @@ export interface Live {
   voice?: boolean;
   /** thought out in the background: other messages are answered meanwhile, and this answer joins the talk when it is there */
   aside?: AbortSignal;
-  /** the live voice answered already: kept only when it changed or offered something */
-  onlyIfDone?: boolean;
+  /** the live voice answered already: kept only when it changed or offered something, and the talk is left alone when it didn't. 'told': what was said is in the talk already */
+  onlyIfDone?: true | 'told';
 }
 /** `cause`: what really went wrong, for tests and the exam; never shown */
 export type Answered = { ok: true; msg: Msg; redraw: string[] } | { ok: false; error: string; cause?: string };
@@ -319,7 +317,10 @@ export function coachChat(o: ChatOptions) {
     // in the background it works on a copy, so nothing said meanwhile is lost or waits; its place is kept in the open talk
     const open = talk, place: CoachTurn[] = [{ role: 'person', text }, { role: 'coach', text: THINKING }];
     if (opts.aside) { aside++; opts.aside.addEventListener('abort', () => controller.abort()); if (opts.aside.aborted) controller.abort(); } else { busy = true; activeAbort = controller; }
-    let on = opts.aside ? copy(open) : open;
+    let on = opts.aside || opts.onlyIfDone ? copy(open) : open;
+    // it only writes something down: never the plan's own model
+    if (opts.onlyIfDone) on.history = [];
+    if (opts.onlyIfDone === 'told') on.convo = on.convo.filter((t) => t.role === 'coach' || !text.includes(t.text));
     if (opts.aside) { open.convo = [...open.convo, ...place]; open.history = [...open.history, 'big' as const].slice(-24); }
     const earlier = talk.convo.slice();
     const offered = talk.pending.slice();
@@ -356,6 +357,7 @@ export function coachChat(o: ChatOptions) {
     }
     if (opts.aside) rejoin(open, on, place, r.ok);
     if (!r.ok) {
+      if (opts.onlyIfDone) msgs = msgs.filter((x) => x !== pendingMe);
       if (pendingMe?.waiting) { delete pendingMe.waiting; keep(); }
       spend(r.usd, 0);
       return { ok: false, error: r.error, ...(cause ? { cause } : {}) };
@@ -384,12 +386,11 @@ export function coachChat(o: ChatOptions) {
       },
     };
     if (opts.onlyIfDone && !m.a!.did.length && !m.a!.offer) {
-      if (!a.transient) open.convo = open.convo.slice(0, -2);
-      open.pending = offered;
       msgs = msgs.filter((x) => x !== pendingMe);
       keep();
       return { ok: true, msg: m, redraw: [] };
     }
+    if (opts.onlyIfDone) { if (opts.onlyIfDone === 'told') on.convo = on.convo.slice(-1); const since = open.pending.filter((x) => !offered.some((y) => y.id === x.id)); rejoin(open, on, [], !a.transient); open.pending = [...on.pending, ...since]; if (on.lastMove) open.lastMove = on.lastMove; }
     const redraw = new Set<string>();
     if (last) redraw.add(last.id); // its More button goes
     last = a.transient ? null : { id: m.id, answer: a };
@@ -426,14 +427,21 @@ export function coachChat(o: ChatOptions) {
     },
 
     /** Whether this message goes to the strongest model, which takes a while: the live voice lets it run in the background. */
-    thinksLong: (text: string) => !talk.guest && !accepts(text) && !privateTurn(text) && route(text, { history: talk.history, untrusted: talk.untrusted }) === 'big',
+    thinksLong(text: string): boolean {
+      if (talk.guest || accepts(text) || privateTurn(text) || localCoachReply(o.engine(), talk, text, now(), turnLanguage(text, o.lang(), talk.convo), { today: todayKey(), tz: o.tz() })) return false;
+      const by = (history: Tier[]) => route(text, { history, untrusted: talk.untrusted }) === 'big';
+      // while a plan is being thought out, a question is one of its own; "make it three days a week" is about the plan, whatever was logged in between
+      return aside > 0 ? by([]) || (!text.includes('?') && by(['big'])) : by(talk.history);
+    },
 
     /** What the two of them said last, oldest first, and what still waits for a yes: a live voice starts where the talk was. */
     lastSaid: () => ({ turns: talk.guest ? [] : talk.convo.filter((t) => t.text !== THINKING).map(({ role, text }) => ({ role, text })), at: msgs.at(-1)?.at, waiting: talk.guest ? [] : talk.pending.map((x) => x.label), thinking: aside > 0 }),
 
-    /** What was said aloud without the Coach's brain ("morning" and "what's next?"): in the talk and its history like the rest. */
-    spoken(lines: readonly { who: 'me' | 'coach'; text: string }[]): void {
-      const said = lines.filter((l) => l.text.trim() && !privateTurn(l.text));
+    /** What was said aloud without the Coach's brain ("morning" and "what's next?"): in the talk and its history like the rest. `had`: what waited for a yes when it was said; what was offered since is untouched. */
+    spoken(lines: readonly { who: 'me' | 'coach'; text: string }[], had: readonly string[] = talk.pending.map((x) => x.label)): void {
+      // the reply to something off the record may come later than the answer to it
+      const from = [...msgs].reverse().find((m) => m.role === 'me')?.transient ? lines.findIndex((l) => l.who === 'me') : 0;
+      const said = from < 0 ? [] : onRecord(lines.slice(from).filter((l) => l.text.trim()));
       if (!said.length || talk.guest) return;
       const clock = wallClock(now(), o.tz()), written = `${dated(todayKey())}, ${[clock.h, clock.min].map((x) => String(x).padStart(2, '0')).join(':')}`;
       for (const l of said) {
@@ -441,12 +449,14 @@ export function coachChat(o: ChatOptions) {
         msgs.push({ id: newId(l.who === 'me' ? 'm' : 'c'), role: l.who === 'me' ? 'me' : 'co', text: l.text.trim(), at: now() });
       }
       // a yes from here on is to what the voice asked last, not to a button from before it; and anything he said that wasn't a yes left the button behind
-      for (const l of said) {
-        if (l.who === 'me') { if (!accepts(l.text) && !saysWhatHeDid(l.text)) talk.pending = []; } else {
-          const asks = sentencesOf(l.text).filter((x) => x.includes('?')).join(' ');
-          if (asks && !THAT_ONE.test(l.text.trim())) talk.pending = talk.pending.filter((x) => names(x, asks));
-        }
+      const since = talk.pending.filter((x) => !had.includes(x.label));
+      talk.pending = talk.pending.filter((x) => had.includes(x.label));
+      for (const [i, l] of said.entries()) {
+        const rest = said.slice(i + 1), next = rest.findIndex((x) => x.who === 'me');
+        if (l.who === 'me') { if (!accepts(l.text) && !saysWhatHeDid(l.text)) talk.pending = []; }
+        else if (!rest.slice(0, next < 0 ? undefined : next).some((x) => x.text.includes('?'))) talk.pending = askedAbout(talk.pending, l.text);
       }
+      talk.pending = [...talk.pending, ...since];
       delete talk.askedAmount; delete talk.openPortion;
       last = null;
       keep();

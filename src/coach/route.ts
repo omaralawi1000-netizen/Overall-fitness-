@@ -112,7 +112,8 @@ const NEW_TOPIC = /^\s*(?:new topic|different question|unrelated|by the way|forr
 const RECALL = /(?<!\p{L})(?:what (?:did|have) (?:i|you|we)(?: just)? (?:say|said|tell|told|talk|write)|what was (?:it|that) (?:i|you) said|hvad (?:sagde|skrev|fortalte|snakkede) (?:jeg|du|vi))(?!\p{L})/iu;
 const SIGN_OFF = /^\s*(?:thanks(?: a lot)?|thank you|cheers|tak|mange tak)[.!]*\s*$/iu;
 /** "I just had a banana": something to write down and nothing to think out */
-export const saysWhatHeDid = (text: string): boolean => WRITES.some((n) => asksFor(n, text)) && tells('log_food', text) && !THINK.test(text);
+const DID = W('i(?:[\'’]ve)? (?:just |only |also )*(?:slept|weighed|weigh|wrestled|ran|cycled|swam|walked|trained|did)|slept|jeg (?:har )?(?:lige |kun |også )*(?:sovet|sov|vejede|vejer|vejet|brød|brydet|løb|løbet|cyklede|cyklet|svømmede|gik|gået|trænede|trænet|lavede|lavet)');
+export const saysWhatHeDid = (text: string): boolean => (DID.test(text) || WRITES.some((n) => asksFor(n, text))) && tells('log_food', text) && !THINK.test(text);
 
 /**
  * A self-contained log starts a new task. A continuation ("ok, and Saturday?") keeps the previous task's model.
