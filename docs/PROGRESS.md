@@ -3,7 +3,7 @@
 ## Session: a Coach you can talk to, as a test (24 Dec 2026; branch `claude/project-thread-i3id3u`)
 A page on made-up data where Omar talks to one live voice, which hands the work to our own Coach and talks on meanwhile. Not in the app, never published. What, why and results: `docs/coach/MODELS-AND-SEARCH.md` §11.
 - **The voice:** GPT-Live 1.2 straight from OpenAI (his pick). GPT-Realtime 2.1 through his OpenRouter key until OpenAI has credit.
-- **Checked:** 51 real talks with recorded speech through OpenRouter ($3.45 of the $4), the tests of the hands, every road against a pretend other end, the spending stop. **Not checked:** GPT-Live for real, a phone, a person.
+- **Checked:** 51 real talks with recorded speech through OpenRouter ($3.45 of the $8), the tests of the hands, every road against a pretend other end, the spending stop. **Not checked:** GPT-Live for real, a phone, a person.
 - **Next:** what goes in and out of the talk comes from the thread that plans voice and chat (`src/coach/live-talk.ts`). When the credit is there: one short real call, fix, then Omar tries it.
 
 ## Session: the last of the old Coach, then its own advice (24 Dec 2026, morning; branch `claude/project-thread-84w706`)

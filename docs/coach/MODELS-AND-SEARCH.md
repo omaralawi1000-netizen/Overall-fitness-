@@ -655,7 +655,7 @@ OpenAI. Until then the page takes GPT-Realtime 2.1 by itself. `?all` in the addr
 
 **Choices made:** made-up person only, since the talk goes to a company outside. The phone reaches the PC through the test connection
 (`adb reverse`), so nothing of the PC is open to the net; the price is that it works only where the phone is connected to the PC. It
-stops at $4 in all and at 20 minutes a talk, and ends by itself after two quiet minutes (six when the line sleeps, which costs
+stops at $8 in all (at most $1.50 of it for Claude's own GPT-Live tests, so the rest is Omar's to talk) and at 20 minutes a talk, and ends by itself after two quiet minutes (six when the line sleeps, which costs
 less; never while something is being worked out). No safety rules in its instructions.
 
 **Measured, 24 Dec** (51 real talks through OpenRouter with recorded English speech, 43 minutes, $3.45; nobody has listened, no phone):

@@ -3,7 +3,7 @@
 // starts at OpenAI from here, and the sound then goes straight between phone and OpenAI. With an OpenRouter key the other voices
 // go through OpenRouter: the page's line runs through here, which only adds the key. Without one, Gemini starts at Google and
 // the page gets a token good for that one talk. It listens on this PC only: a phone reaches it over the test cable's own tunnel (adb reverse), never over the net.
-//   node tools/voice-test/server.mjs          CAP_USD=4 PORT=8787
+//   node tools/voice-test/server.mjs          CAP_USD=8 PORT=8787
 // Kept in the folder .aven-voice-test in his user folder, never in the repo: what was spent, and the text of each talk. Not in
 // %APPDATA%: Windows gives a program started by the Claude app its own copy of that, and the money stop would count twice.
 import { createServer, request as plain } from 'node:http';
@@ -14,7 +14,7 @@ import { homedir } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
 import { Readable } from 'node:stream';
 
-const PORT = Number(process.env.PORT ?? 8787), CAP = Number(process.env.CAP_USD ?? 4), LONGEST_SEC = 20 * 60;
+const PORT = Number(process.env.PORT ?? 8787), CAP = Number(process.env.CAP_USD ?? 8), LONGEST_SEC = 20 * 60;
 const GOOGLE = process.env.GOOGLE_BASE ?? 'https://generativelanguage.googleapis.com/v1beta';
 const OPENAI = process.env.OPENAI_BASE ?? 'https://api.openai.com/v1';
 const ROUTER = process.env.ROUTER_BASE ?? 'https://openrouter.ai';
