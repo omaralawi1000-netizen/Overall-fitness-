@@ -393,7 +393,8 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
   }
   // a phone whose clock ran ahead must not shut out every later file
   const at = Math.min(o.asOf ?? newestIn(out), o.now), saved: SavedAt = o.local ? { from: at, to: o.now, local: true } : { from: at, to: o.asOf === undefined ? o.now : at };
-  return { records: out, skipped, saved, whole, seen, unsure, doubt };
+  const watchGone = [...list(data.hcGone)].filter(str);
+  return { records: out, skipped, saved, whole, seen, unsure, doubt, ...(watchGone.length ? { watchGone } : {}) };
 }
 /** Old Aven's lists, and what the ids of what comes from them start with (the longer prefixes first, see `prefixOf`). */
 const LISTS = [['exercises', 'old:exercise:'], ['sessions', 'old:session:'], ['routines', 'old:routine:'], ['recipes', 'old:foodItem:recipe:'], ['savedMeals', 'old:foodItem:meal:'], ['foods', 'old:foodItem:'],
@@ -741,6 +742,12 @@ export async function dryRun(e: Engine, mapped: Mapped, o: { revive?: boolean } 
   return { found: d.found, summary: summarise(d.found), toAdd: d.toAdd, toUpdate: d.toUpdate, toRemove: d.toRemove, writes: d.toAdd + d.toUpdate + d.toRemove, already: d.already, deletedHere: d.deletedHere, said: d.said, skipped: mapped.skipped, mapped, revive };
 }
 
+async function keepGone(e: Engine, ids: string[] | undefined) {
+  if (!ids?.length) return;
+  const had = (await e.meta<string[]>(WATCH_GONE)) ?? [], all = [...new Set([...had, ...ids])];
+  if (all.length > had.length) await e.setMeta(WATCH_GONE, all);
+}
+
 /**
  * Write the import as one action (one Undo), after a last-known-good copy. What it does is worked out again inside the
  * write, from the database as it is then: a change made after the preview, or an import running at the same time, is
@@ -748,6 +755,7 @@ export async function dryRun(e: Engine, mapped: Mapped, o: { revive?: boolean } 
  */
 export async function runImport(e: Engine, report: Report, actionId = newId('i')): Promise<Result & { said?: string[] }> {
   const { mapped, revive } = report;
+  try { await keepGone(e, mapped.watchGone); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
   // nothing to write, asked of the database now rather than taken from the preview (which can be stale: Codex, 3 Dec): no
   // write, and above all no last-known-good copy pushing out the older ones (the Coach page brings old Aven in on every open)
   try {

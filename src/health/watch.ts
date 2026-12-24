@@ -15,6 +15,7 @@ import type { NewRecord, Op } from '../engine/plan';
 import { dayKeyAt, wallClock } from '../engine/time';
 import { deepEqual, newId } from '../engine/util';
 import { asleepAverage } from './heart';
+import type { Echo } from './send';
 import { nightFromStages, sum } from './sleep';
 
 // ── what the phone hands over ─────────────────────────────
@@ -58,6 +59,8 @@ const SPORTS: Record<number, Named> = {
   46: ['mobility', 'Stretching', 'Udstrækning'], 47: ['other', 'Surfing'], 48: ['swim', 'Open water', 'Åbent vand'], 49: ['swim'], 50: ['other', 'Table tennis', 'Bordtennis'], 51: ['other', 'Tennis'],
   52: ['other', 'Volleyball'], 53: ['walk'], 54: ['other', 'Water polo', 'Vandpolo'], 57: ['other', 'Yoga'], 59: ['stairs', 'Stair climber', 'Trappemaskine'], 60: ['other', 'Elliptical', 'Crosstrainer'], 61: ['row', 'Rowing machine', 'Romaskine'],
 };
+/** Sports that go somewhere. The steps of a wrestling practice also add up to a distance, and it means nothing. */
+const GOES: ActivityType[] = ['run', 'walk', 'cycle', 'swim', 'row', 'hike'];
 const MARTIAL_ARTS = 24;
 /** Strength training and weightlifting: the gym is logged here set by set, and the watch knows no more than that it was done. */
 const LIFTING = [45, 55];
@@ -115,8 +118,9 @@ function sleepFields(s: WatchRead['sleep'][number]): Partial<Sleep> {
     ...(readings.length ? { heart: slots.map((x) => (x.length ? Math.round(sum(x) / x.length) : null)) } : {}) };
 }
 
-/** Everything the read says that isn't here yet. `gone`: Health Connect ids of workouts deleted in old Aven (importOld.ts). */
-export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string; gone?: readonly string[] }): WatchPlan {
+/** Everything the read says that isn't here yet. `gone`: Health Connect ids of workouts deleted in old Aven (importOld.ts).
+ *  `echoes`: the weights Aven sent out itself (send.ts). */
+export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string; gone?: readonly string[]; echoes?: readonly Echo[] }): WatchPlan {
   const here = new Map(records.map((r) => [r.id, r]));
   const settings = records.find((r) => r.kind === 'settings' && !r.deleted), dayStart = settings?.kind === 'settings' ? settings.dayStartHour : 0, da = settings?.kind === 'settings' && settings.language === 'da';
   const out: WatchPlan = { ops: [], sleep: 0, workouts: 0, weights: 0, days: 0 };
@@ -166,12 +170,12 @@ export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string
     const byHc = new Map(records.flatMap((r) => (r.kind === 'activity' && r.hcId ? [[r.hcId, r] as const] : [])));
     const mine = theirs(read.workouts).filter((w) => w.end - w.start >= SHORTEST_WORKOUT && !LIFTING.includes(w.type) && !c.gone?.includes(w.id));
     for (const w of mine) {
-      const found = byHc.get(w.id), n = { avgHr: sane('avgHr', w.avgHr), maxHr: sane('maxHr', w.maxHr), kcal: sane('kcal', w.kcal), distanceM: sane('distanceM', w.distanceM) };
+      const found = byHc.get(w.id), said = sportOf(w, wrestles, da), n = { avgHr: sane('avgHr', w.avgHr), maxHr: sane('maxHr', w.maxHr), kcal: sane('kcal', w.kcal), distanceM: GOES.includes(said.type) ? sane('distanceM', w.distanceM) : undefined };
       const measured = Object.fromEntries(Object.entries(n).filter(([, v]) => v !== undefined));
       const times = { startAt: w.start, durationSec: Math.round((w.end - w.start) / 1000) };
       // One the person changed keeps their words and times: only what the heart rate sensor hands over late still goes on.
       // One that came over from old Aven gets what it lacks.
-      const says = !found || untouched(found) ? { ...sportOf(w, wrestles, da), at: w.start, tz: c.tz, day: dayKeyAt(w.start, c.tz, dayStart), ...times, app: w.app, ...measured }
+      const says = !found || untouched(found) ? { ...said, at: w.start, tz: c.tz, day: dayKeyAt(w.start, c.tz, dayStart), ...times, app: w.app, ...measured }
         : found.source === 'watch' ? Object.fromEntries(Object.entries(measured).filter(([k]) => k !== 'distanceM')) : { ...times, ...measured };
       if (write({ id: `watch:${w.id}`, kind: 'activity', hcId: w.id, ...says }, found)) out.workouts++;
     }
@@ -182,7 +186,7 @@ export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string
     const weighIns = records.filter((r): r is Bodyweight => r.kind === 'bodyweight'), own = weighIns.filter((r) => !r.hcId);
     const dayOf = (r: Bodyweight) => dayOfRecord(r, dayStart);
     // their own weigh-in of a day is the day's weight; one they deleted, with the same number, is that one on its way back
-    const settled = (day: string, kg: number) => own.some((r) => dayOf(r) === day && (!r.deleted || Math.abs(r.kg - kg) < 0.06));
+    const settled = (day: string, kg: number) => own.some((r) => dayOf(r) === day && (!r.deleted || Math.abs(r.kg - kg) < 0.06)) || !!c.echoes?.some((e) => e.day === day && Math.abs(e.kg - kg) < 0.06);
     const mine = theirs(read.weights).flatMap((w) => { const kg = sane('kg', w.kg, 2), day = dayKeyAt(w.at, c.tz, dayStart); return kg === undefined || settled(day, kg) ? [] : [{ ...w, kg, day }]; });
     for (const w of mine) if (write({ id: `watch:${w.id}`, kind: 'bodyweight', at: w.at, tz: c.tz, day: w.day, kg: w.kg, hcId: w.id, app: w.app })) out.weights++;
     takeAway('bodyweight', new Set(mine.map((w) => w.id)), true);
