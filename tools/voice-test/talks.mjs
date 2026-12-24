@@ -20,6 +20,10 @@ export const TALKS = {
     { clip: 'long-question', say: 'Explain to me in detail how I should build my week to get stronger and lose fat.', want: [] }, { clip: 'wait-stop', say: 'Wait, stop. Just tell me one thing to do today.', cut: 2500, want: [] },
     { clip: 'plan', say: 'I want to lose four kilos before March, but keep my strength, and I wrestle twice a week. Think about it and tell me how we do that.', want: [] }, { clip: 'half-litre', say: 'Oh, and I just drank half a litre of water.', cut: 1500, want: [] }, { clip: 'yes-target', say: 'Yes, set that.', want: [] },
     { clip: 'shoulder-again', say: 'What did I tell you about my shoulder?', again: true, want: [] }],
+  // the short one: told in passing, a why, a plan with a log in the middle, a yes, and called again
+  short: [{ clip: 'passing', say: 'Hey. I had five hundred grams of skyr with blueberries before, and my shoulder was a bit sore on the last bench set.', want: [] }, { clip: 'why-incline', say: 'Why is my incline press not moving?', want: [] },
+    { clip: 'plan', say: 'I want to lose four kilos before March, but keep my strength, and I wrestle twice a week. Think about it and tell me how we do that.', want: [] }, { clip: 'half-litre', say: 'Oh, and I just drank half a litre of water.', cut: 1500, want: [] }, { clip: 'yes-target', say: 'Yes, set that.', want: [] },
+    { clip: 'shoulder-again', say: 'What did I tell you about my shoulder?', again: true, want: [] }],
   look: [{ clip: 'october', say: 'How heavy was I benching about two months ago?', want: [['look_back', /train/i]] }],
   search: [{ clip: 'creatine', say: 'Can you look up if there is any new research on creatine and sleep?', want: [] }],
   cut: [{ clip: 'long-question', say: 'Explain to me in detail how I should build my week to get stronger and lose fat.', want: [] }, { clip: 'wait-stop', say: 'Wait, stop. Just tell me one thing to do today.', cut: 2500, want: [] }],

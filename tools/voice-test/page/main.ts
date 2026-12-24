@@ -143,6 +143,7 @@ async function start() {
       heard({ id, who, text }) {
         lastWord = now();
         let line = lines.get(id);
+        if (!line && !text.trim()) return;
         if (!line) { lines.set(id, line = put(el('p', who))); note(who, { id, text: '' }); }
         line.textContent += text; bottom();
         const t = told.find((x) => (x as { id?: string }).id === id) as { text: string }; t.text += text;

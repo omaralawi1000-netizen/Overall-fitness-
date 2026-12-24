@@ -19,7 +19,7 @@ const ROADS = { google: 'gemini-live-1', realtime: 'gemini-live-1', live: 'gpt-l
 function rig({ standIn }) {
   const ctx = new AudioContext(), out = ctx.createMediaStreamDestination(), at = () => performance.now();
   const t = window.__talk = { sound: [], said: [], costs: [] };
-  navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); const hush = ctx.createConstantSource(); hush.offset.value = 0; hush.connect(out); hush.start(); return out.stream; };
+  navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); const hush = ctx.createConstantSource(); hush.offset.value = 0; hush.connect(out); hush.start(); return out.stream.clone(); };
   const buffer = async (b64) => ctx.decodeAudioData(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer);
   t.play = async (b64) => { const s = ctx.createBufferSource(); s.buffer = await buffer(b64); s.connect(out); const from = at(); s.start(); await new Promise((r) => { s.onended = r; }); t.said.push([from, at()]); };
   t.noise = async (b64, gain) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = await buffer(b64); s.loop = true; g.gain.value = gain; s.connect(g).connect(out); s.start(); };

@@ -125,13 +125,21 @@ function pass(q, socket, head) {
 /** The Coach's own brain, for the hard questions: the app's own request, passed on with a key. */
 async function think(q, r, text) {
   if (read().usd >= CAP) return r.writeHead(402, { 'content-type': 'application/json' }).end('{}');
-  const body = JSON.parse(text), own = claudeKey();
+  const body = JSON.parse(text), own = claudeKey(), t0 = Date.now();
   // claude-opus-5-5 is anthropic/claude-opus-5.5 there
   if (!own) body.model = `anthropic/${body.model.replace(/-(\d+)-(\d+)$/u, '-$1.$2')}`;
   const far = await fetch(own ? 'https://api.anthropic.com/v1/messages' : `${ROUTER}/api/v1/messages`, { method: 'POST', headers: { 'content-type': 'application/json', 'anthropic-version': '2023-06-01', ...(own ? { 'x-api-key': own } : { authorization: `Bearer ${routerKey()}` }) }, body: JSON.stringify(body) });
   if (!far.ok) { const why = await far.text(); console.error('the Coach\'s brain:', far.status, why.slice(0, 300)); return r.writeHead(far.status, { 'content-type': 'application/json' }).end(why); }
   r.writeHead(200, { 'content-type': far.headers.get('content-type') ?? 'application/json', 'cache-control': 'no-store' });
-  Readable.fromWeb(far.body).on('error', () => r.destroy()).pipe(r);
+  const answer = Readable.fromWeb(far.body);
+  // how long each request took and what it read, to find out why an answer is slow
+  let seen = '', first = 0;
+  answer.on('data', (c) => { first ||= Date.now() - t0; seen += c; });
+  answer.on('end', () => {
+    const last = (name) => Number([...seen.matchAll(new RegExp(`"${name}":\\s*(\\d+)`, 'gu'))].at(-1)?.[1] ?? 0);
+    console.log(`brain ${body.model} ${body.output_config?.effort ?? ''}: ${Date.now() - t0} ms, began after ${first}; read ${last('cache_read_input_tokens')} kept, ${last('cache_creation_input_tokens')} newly kept, ${last('input_tokens')} new; wrote ${last('output_tokens')}${seen.includes('"tool_use"') ? ', asked for a tool' : ''}`);
+  });
+  answer.on('error', () => r.destroy()).pipe(r);
 }
 
 const routes = {

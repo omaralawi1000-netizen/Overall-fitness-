@@ -15,7 +15,7 @@ import { dayPlan } from '../engine/week';
 import { openDrafts, setsOf } from '../engine/workout';
 import { planNote } from './change-plan';
 import { cardText, type CoachChat, type Msg } from './chat';
-import { accepts } from './coach';
+import { accepts, withoutOfferLine } from './coach';
 import { buildFacts, renderFacts } from './facts';
 import { dated } from './look-back';
 import { currentSlot } from './own-log';
@@ -95,7 +95,7 @@ export function parts(text: string, max = PART): string[] {
 
 /** an answer as the voice gets it: no links, marks or list signs, and what is saved apart from what waits for a yes */
 export function forVoice(m: Msg): string {
-  const words = cardText(m).replace(/\[\d{1,3}\]/gu, '').replace(/https?:\/\/\S+/gu, '').replace(/[*_#`]+/gu, '').replace(/^\s*[-•]\s+/gmu, '').trim();
+  const words = withoutOfferLine(cardText(m)).replace(/\[\d{1,3}\]/gu, '').replace(/https?:\/\/\S+/gu, '').replace(/[*_#`]+/gu, '').replace(/^\s*[-•]\s+/gmu, '').trim();
   const done = m.a?.did.filter((d) => !d.undone).map((d) => d.label) ?? [], offer = m.a?.offer && !m.a.offer.applied ? [m.a.offer.label, ...(m.a.also ?? [])].join('; ') : '';
   return [words, done.length ? `(Saved: ${done.join('; ')}. Nothing else was changed.)` : '', offer ? `(NOT saved yet, it waits for their yes: ${offer}. Ask them.)` : ''].filter(Boolean).join('\n');
 }
@@ -121,14 +121,14 @@ Backend tools:
 Delegate to the backend when:
 - They tell you something they ate, drank, lifted, did, weigh, slept, feel in their body, or want you to remember, even in passing. Every time, also when you answer the rest yourself.
 - They want something changed, corrected or taken back, or say yes to something you or the backend suggested.
-- They ask why, how, what they should do, whether something is a good idea, or for a plan.
-- They ask about something SHEET doesn't show, or what was said before.
+- They ask for a plan, or for judgement that SHEET doesn't already settle.
+- They ask about something neither SHEET nor this talk shows.
 
 Do not delegate when:
-- The answer stands on SHEET, in a newer update or in what was just said: what is left today, the next set, what is planned, their last lifts, last night's sleep.
+- The answer stands on SHEET, in a newer update or in what was just said: what is left today, the next set, what is planned, their last lifts, last night's sleep, and from FINDINGS why a lift is stuck and its next step.
 - It is small talk, or you need one short question to understand them.
 
-While the backend works, talk on like a person: at most a few words, or what you already see on SHEET about it. Never guess its answer, and never say something is saved, changed or set before the backend says so. They can talk about something else meanwhile; go along. When its answer comes, say the main thing with its number in your own words, then stop. If it waits for a yes, ask for it.
+While the backend works, talk on like a person: at most a few words, or what you already see on SHEET about it. Never guess its answer, and never say something is saved, changed or set before the backend says so. They can talk about something else meanwhile; go along. When its answer comes, say only the main thing with its number, in one or two sentences of your own, however long the answer is. Leave out warnings and doctors. They ask when they want more. If it waits for a yes, that is your one question.
 
 SHEET is what the app knows right now. Updates that come later are newer than SHEET: use the newest. Their numbers come from there or from the backend, never from you.`;
 

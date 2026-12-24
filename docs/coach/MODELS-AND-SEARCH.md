@@ -641,14 +641,13 @@ This test answers one question: does it feel like a real coach? The page is plai
 | `gpt-realtime-2.1` | OpenAI's before it, through OpenRouter. Takes turns | $0.10 to $0.19 as measured |
 
 **The pick: GPT-Live 1.2, straight from OpenAI** (Omar, 24 Dec: "why don't you try the newest one"; "just go with one. If it's not,
-just go with the other one"). OpenRouter refuses it on his account (403, "moderation is required"), so it waits for $5 of credit at
-OpenAI. Until then the page takes GPT-Realtime 2.1 by itself. `?all` in the address shows every voice.
+just go with the other one"). OpenRouter refuses it on his account, so it runs on his OpenAI credit (bought 24 Dec). `?all` in the
+address shows every voice.
 
 **How it is built** (`tools/voice-test/`). The PC holds the keys and starts the talk.
 - *GPT-Live:* the sound goes straight between the phone and OpenAI (WebRTC). The voice only talks and answers from its sheet.
-  Everything else it hands over (OpenAI's "client delegation"), and the page gives what both just said to our own Coach. No other
-  model with its own tools stands between them: one Coach, by voice and by text. It opens quiet, sleeps after 45 silent seconds and
-  wakes when he speaks.
+  Everything else it hands over (OpenAI's "client delegation") to the Coach's one conversation, by `src/coach/live-talk.ts`
+  (`docs/coach/TALK-AND-TYPE.md`). It opens quiet, sleeps after 45 silent seconds and wakes when he speaks.
 - *GPT-Realtime and Gemini:* the line runs through the PC to OpenRouter (Gemini straight to Google without that key). They use the
   tools in `page/hands.ts` themselves, and `ask_coach` for what deserves thought. Plans go to Opus.
 - Either way it is the Coach's own functions that save, with Undo, and something is only "saved" when the app says SAVED.
@@ -666,8 +665,17 @@ less; never while something is being worked out). No safety rules in its instruc
 | GPT-Realtime 2.1 | 1.3 to 1.8 s | better answers, asks our Coach by itself, talks on and logs water meanwhile, "yes, set that" gets saved | 10 to 19 cents a minute; mishears and stops when people talk nearby; answers Danish in English; doesn't show his words |
 | Our own Coach, only read out loud | 5.5 s | the Coach's own answers | too slow to be a talk; taken out again |
 
-**State:** GPT-Live is checked against a pretend OpenAI only (`try.mjs --stand-in`). **No real call yet:** OpenAI still answers
-"billing not active". Not known until then: its first word, whether it hands over when it should, gym noise, a Danish accent.
+**GPT-Live 1.2 for real, 24 Dec** (4 calls, 10 minutes, recorded English speech, sent through the server because the cloud has no direct
+line; about $1.60, of which the voice about 5 cents a minute and the rest our Coach's thinking):
+- **Good:** first sound 1.8 to 2.3 s after his last word. Every word right, "skyr" too. It hands over what is said in passing by itself
+  and never said "saved" before it was. It talks on while the Coach works, and a cut-in stops it in 0.2 to 0.9 s, once 2.2 s.
+- **What made the biggest difference:** 1. it answers from its sheet when the answer stands there ("why is my incline stuck": 1.8 s, was
+  6). 2. It says only the main thing of an answer, in one or two sentences (it read out 35 seconds before). 3. A yes sets everything
+  that was suggested, done by the app and not the model.
+- **Weak:** what our Coach has to think about takes 7 to 15 s, two to four requests of 1.5 to 6 s each. A small doubt (400 or 500 g of
+  skyr?) is asked about again in later answers. A doctor is still mentioned with a sore shoulder. Less effort for the thinking is
+  no way out: it was hardly faster and moved the workout to another day than he said.
+- **Not known:** the direct line and its sleep (needs the PC), a real phone and room, his own voice, a Danish accent, gym noise.
 
 ## Sources (read 9 Dec 2026)
 
