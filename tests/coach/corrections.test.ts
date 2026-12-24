@@ -476,7 +476,7 @@ describe('the phone never answers these itself', () => {
 describe('what the phone logged itself is corrected on the phone too (no AI in any of these)', () => {
   for (const [lang, first, then, left] of [
     ['en', 'I ate 3 eggs', ['no, 2 eggs'], ['2 portion 151']], ['da', '3 æg', ['nej, to'], ['2 portion 151']],
-    ['en', '200 g skyr and 2 eggs', ['no, 3 eggs'], ['200 g 140', '3 portion 227']], ['da', '200 g skyr', ['nej, 150 g'], ['150 g 105']],
+    ['en', '200 g skyr and 2 eggs', ['no, 3 eggs'], ['200 g 140', '3 portion 226']], ['da', '200 g skyr', ['nej, 150 g'], ['150 g 105']],
     ['da', 'et glas mælk', ['nej, to glas'], ['2 portion 198']], ['en', '2 cups of coffee', ['no, 3 cups', 'no, one'], ['1 portion 2']],
     ['da', '2 skiver rugbrød', ['nej, 3 skiver'], ['3 portion 284']], ['en', '1 dl oats', ['no, 2 dl', 'no, 40 g'], ['1 portion 146']],
     ['en', '500 ml water and 200 g skyr', ['no, 250 ml water'], ['200 g 140', '250 ml']],

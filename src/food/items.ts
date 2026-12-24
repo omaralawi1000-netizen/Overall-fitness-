@@ -116,10 +116,11 @@ export function partOf(r: Pick<FoodLog, 'name' | 'foodRef' | 'dataSource' | 'bra
     ...(r.grams !== undefined ? { grams: r.grams } : {}), ...(r.ml !== undefined ? { ml: r.ml } : {}), ...(r.estimated ? { estimated: true } : {}), nutrients: { ...r.nutrients } };
 }
 
-/** Foods and amounts (as for logging) → parts, or why one can't be worked out. */
-function partsOf(items: LogItem[]): FoodPart[] | { error: string } {
+/** Foods and amounts (as for logging) → parts, or why one can't be worked out. A part is one already. */
+function partsOf(items: (LogItem | FoodPart)[]): FoodPart[] | { error: string } {
   const parts: FoodPart[] = [];
   for (const it of items) {
+    if ('nutrients' in it) { parts.push(it); continue; }
     const r = foodRecord(it, { at: 0, tz: 'UTC' });
     if ('error' in r) return r;
     parts.push(partOf(r.record as FoodLog));
@@ -128,7 +129,7 @@ function partsOf(items: LogItem[]): FoodPart[] | { error: string } {
 }
 
 /** Save a recipe: its ingredients (foods and amounts), how many servings it makes, and its cooked weight if weighed. */
-export function addRecipe(name: string, ingredients: LogItem[], o: { servings?: number; cookedGrams?: number; note?: string } = {}): { action: ActionInput; id: string } | { error: string } {
+export function addRecipe(name: string, ingredients: (LogItem | FoodPart)[], o: { servings?: number; cookedGrams?: number; note?: string } = {}): { action: ActionInput; id: string } | { error: string } {
   if (!name.trim()) return { error: 'a recipe needs a name' };
   if (!ingredients.length) return { error: 'a recipe needs ingredients' };
   const parts = partsOf(ingredients);
@@ -140,29 +141,32 @@ export function addRecipe(name: string, ingredients: LogItem[], o: { servings?: 
 }
 
 /** Save foods you eat together as a meal: from foods already logged ("save this breakfast") or foods and amounts. */
-export function saveMeal(name: string, from: FoodLog[] | LogItem[]): { action: ActionInput; id: string } | { error: string } {
+export function saveMeal(name: string, from: FoodLog[] | (LogItem | FoodPart)[]): { action: ActionInput; id: string } | { error: string } {
   if (!name.trim()) return { error: 'a meal needs a name' };
   if (!from.length) return { error: 'a meal needs foods' };
-  const parts = 'kind' in from[0] ? (from as FoodLog[]).map(partOf) : partsOf(from as LogItem[]);
+  const parts = 'kind' in from[0] ? (from as FoodLog[]).map(partOf) : partsOf(from as (LogItem | FoodPart)[]);
   if ('error' in parts) return parts;
   const id = newId('fi');
   return { id, action: { type: 'foodItem.add', label: `Saved the meal ${name.trim()}`, ops: [{ op: 'create', record: { id, kind: 'foodItem', type: 'meal', name: name.trim(), parts } as NewRecord }] } };
 }
 
-/** Log a saved meal: each of its foods, as saved, in one action (one Undo). */
-export function logMeal(it: FoodItem, w: When & { meal?: string }): { action: ActionInput } | { error: string } {
+/** Log a saved meal, or `times` of it (0.5: half): each of its foods in one action (one Undo). */
+export function logMeal(it: FoodItem, w: When & { meal?: string; times?: number }): { action: ActionInput } | { error: string } {
   if (it.type !== 'meal' || !it.parts?.length) return { error: `${it.name} is not a saved meal` };
   const meal = w.meal ?? defaultMeal(w.at, w.tz);
   const day = dayKeyAt(w.at, w.tz, w.dayStartHour ?? 0);
+  const k = w.times ?? 1, some = (v: number) => (k === 1 ? v : Math.round(v * k * 10) / 10);
+  const part = (p: FoodPart): FoodPart => ({ ...p, portion: { ...p.portion, amount: some(p.portion.amount) }, ...(p.grams !== undefined ? { grams: some(p.grams) } : {}), ...(p.ml !== undefined ? { ml: some(p.ml) } : {}),
+    nutrients: Object.fromEntries(Object.entries(p.nutrients).map(([n, v]) => [n, some(v as number)])) });
   const ops: Op[] = it.parts.map((p) => ({ op: 'create', record: {
-    id: newId('f'), kind: 'food', at: w.at, tz: w.tz, day, meal, ...p, estimated: !!p.estimated, ...(w.source ? { source: w.source } : {}),
+    id: newId('f'), kind: 'food', at: w.at, tz: w.tz, day, meal, ...part(p), estimated: !!p.estimated, ...(w.source ? { source: w.source } : {}),
   } as NewRecord }));
   return { action: { type: 'food.log', label: `Logged ${it.name} (${it.parts.length} ${it.parts.length === 1 ? 'food' : 'foods'})`, ...(w.source ? { source: w.source } : {}), ops } };
 }
 
 /** Change a saved food, recipe or meal. For an own food give its fields; for a recipe or meal, new ingredients as foods and
  * amounts, servings or cooked weight (0 clears the weight). Foods logged before keep their numbers. */
-export function changeItem(it: FoodItem, ch: Partial<OwnFoodInput> & { ingredients?: LogItem[]; servings?: number; cookedGrams?: number }): { action: ActionInput } | { error: string } {
+export function changeItem(it: FoodItem, ch: Partial<OwnFoodInput> & { ingredients?: (LogItem | FoodPart)[]; servings?: number; cookedGrams?: number }): { action: ActionInput } | { error: string } {
   const set: Record<string, unknown> = {};
   if (it.type === 'own') {
     const f = ownFields({ name: it.name, basis: it.basis, per100: it.per100 ?? {}, portions: it.portions, brand: it.brand, barcode: it.barcode, density: it.density, words: it.words, note: it.note, ...ch });

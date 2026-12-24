@@ -47,6 +47,10 @@ import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowSensor
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
  * The whole core on a pretend Android (Robolectric): real taps on the drawn buttons, its file, alarms, notifications and
@@ -124,6 +128,7 @@ class CorePhoneTest {
     for ((type, field) in listOf(Core::class.java to "store", WorkoutService::class.java to "instance")) type.getDeclaredField(field).apply { isAccessible = true }.let { f ->
       (f.get(null) as? Store)?.close(); f.set(null, null)
     }
+    Remind::class.java.getDeclaredField("armed").apply { isAccessible = true }.set(null, null)
     Ring::class.java.getDeclaredField("up").apply { isAccessible = true }.set(null, null)
     Ring::class.java.getDeclaredField("seen").apply { isAccessible = true }.setBoolean(null, false)
     for (f in listOf("pressed", "done")) CoreReceiver::class.java.getDeclaredField(f).apply { isAccessible = true }.set(null, null)
@@ -195,6 +200,68 @@ class CorePhoneTest {
     Surfaces.live = { true }
     tap(shown()!!, "Done"); assertNull(few(shown()!!)); assertEquals("Rest", small(shown()!!))
     tap(shown()!!, "Skip"); assertEquals("80×8", few(shown()!!))
+  }
+
+  // ── time to train ──
+
+  private fun train(): Notification? = shadowOf(notifications).getNotification(Surfaces.TRAIN)
+  /** The minute that is `min` minutes from now, as Aven writes it and as the alarm has it. */
+  private fun at(min: Long) = LocalDateTime.ofInstant(Instant.ofEpochMilli(Core.wall()), ZoneId.systemDefault()).truncatedTo(ChronoUnit.MINUTES).plusMinutes(min)
+  private fun ms(at: LocalDateTime) = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+  private fun says(at: LocalDateTime, title: String, lift: Boolean = true) = JSONObject().put("at", at.toString()).put("title", title).put("text", "Time to train.").apply { if (lift) put("lift", true) }
+  private fun plan(vararg list: JSONObject) { provider.call("remind", JSONArray(list.toList()).toString(), null); settle() }
+  /** The phone sleeps until then, and the alarm goes off. */
+  private fun sleep(until: LocalDateTime, lateMs: Long = 0) {
+    pass(ms(until) - Core.wall() + lateMs)
+    alarms().toList().forEach { app.getSystemService(AlarmManager::class.java).cancel(it.operation!!) }
+    CoreReceiver().onReceive(app, Intent(CoreReceiver.TRAIN)); settle()
+  }
+
+  @Test fun `time to train is said with Aven closed, one alarm at a time, each once`() {
+    val push = at(60); val pull = at(60 + 2 * 1440)
+    plan(says(push, "Push"), says(pull, "Pull"))
+    assertNull(train()); assertEquals(listOf(ms(push)), alarms().map { it.triggerAtTime }); assertNull("no alarm sign all day", alarms().single().alarmClockInfo)
+    sleep(push)
+    assertEquals("Push", title(train()!!)); assertEquals("Time to train.", text(train()!!)); assertEquals(Surfaces.CH_TRAIN, train()!!.channelId)
+    assertEquals(listOf(ms(pull)), alarms().map { it.triggerAtTime })
+    notifications.cancelAll(); call("look"); BootReceiver().onReceive(app, Intent(Intent.ACTION_TIMEZONE_CHANGED)); settle()
+    assertNull("said once", train())
+    plan(); assertEquals("nothing planned, nothing set", 0, alarms().size)
+  }
+
+  @Test fun `a reminder set at six says nothing about five, and a phone that was off says it only while it helps`() {
+    val five = at(-60); val next = at(1440)
+    plan(says(five, "Push"), says(next, "Pull")); assertNull(train()); assertEquals(listOf(ms(next)), alarms().map { it.triggerAtTime })
+    restart(1440 * 60_000L + 30 * 60_000L); assertEquals("half an hour late", "Pull", title(train()!!))
+    plan(says(at(60), "Legs")); assertNull("another list: the old card goes", train())
+    restart(4 * 3_600_000L); assertNull("three hours late", train()); assertEquals(0, alarms().size)
+  }
+
+  @Test fun `the card goes when its training is done, and stays while it is ahead`() {
+    val now = at(1); plan(says(now, "Push and wrestling 18:30")); sleep(now)
+    plan(says(now, "Push and wrestling 18:30"), says(at(1440), "Pull")); assertNotNull(train())
+    plan(says(now, "Wrestling 18:30", lift = false), says(at(1440), "Pull")); assertNull("Push is done", train())
+    call("look"); assertNull("and the rest of it isn't said twice", train())
+  }
+
+  @Test fun `starting the workout takes the card away, and one that comes during it waits`() {
+    val push = at(1); plan(says(push, "Push")); sleep(push); assertNotNull(train())
+    adopt(); val s = service(); assertNull("two cards would be folded together", train())
+    val swim = at(30); plan(says(swim, "Swim 18:30", lift = false)); sleep(swim); assertNull(train())
+    plan(says(swim, "Swim 18:30", lift = false), says(at(1440), "Pull")); assertNull(train())
+    call("tell", JSONObject().put("requestId", "f").put("command", "workout.finish").put("source", "screen").put("workoutId", "w1").put("forRev", 1).put("params", JSONObject().put("how", "closed"))); settle()
+    assertEquals("Swim 18:30", title(train()!!))
+    s.destroy()
+  }
+
+  @Test fun `a workout done on the lock screen is not asked for again before Aven has heard of it`() {
+    val later = at(120); plan(says(later, "Push"))
+    adopt(); val s = service(); tap(shown()!!, "Done")
+    val workout = state(); pass(60_000)
+    CoreReceiver().onReceive(app, Intent(CoreReceiver.BUTTON).putExtra("workoutId", "w1").putExtra("rev", workout.getLong("rev")).putExtra("action", "finish")); settle()
+    s.destroy(); sleep(later); assertNull(train())
+    // Aven has it now, and says what is still ahead: this one isn't
+    call("recorded", JSONObject().put("workoutId", "w1").put("through", 9)); plan(says(at(1440), "Pull")); assertNull(train())
   }
 
   // ── Done, +30 and Skip on the lock screen ──

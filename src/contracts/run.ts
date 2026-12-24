@@ -41,7 +41,7 @@ function localProposal(e: Engine, name: string, p: Record<string, unknown>, o: {
   if (name === 'change_plan') {
     const say = (k: string) => String(p[k] ?? ''), records = e.allRecords();
     const steps = [{ change: say('change'), routine: say('routine'), exercise: say('exercise'), to: say('to'), when: say('when') }];
-    const made = planSteps(records, steps, { today: dayKeyAt(o.now, o.tz, e.all('settings')[0]?.dayStartHour ?? 0), now: o.now, lang: 'en' });
+    const made = planSteps(records, steps, { today: dayKeyAt(o.now, o.tz, e.all('settings')[0]?.dayStartHour ?? 0), now: o.now, tz: o.tz, lang: 'en' });
     return 'why' in made ? { error: made.why } : { name, steps, stamp: planStamp(records, made.ops) };
   }
   return { ...p, name } as Proposal;

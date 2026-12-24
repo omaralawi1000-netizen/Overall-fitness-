@@ -16,14 +16,19 @@ import { fixWater, fixWeight, type Logged } from '../engine/log';
 import { activityWords, fixActivity, logActivity, type ActivityDetails } from '../engine/logActivity';
 import type { Activity, ActivityType, AnyRecord, Bodyweight, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, QuietCheckInTopic, Routine, Settings, Source, Water } from '../engine/model';
 import { itemFoods } from '../food/items';
-import { foodRecord, measure, scale, type Quantity } from '../food/log';
-import { foodName, loggedName } from '../food/library';
+import { asLogged, foodRecord, measure, scale, type Quantity } from '../food/log';
+import { foodById, foodName, loggedName } from '../food/library';
 import { fatFits, saidFat, searchFoods } from '../food/search';
 import { logOnlyFoods, usualFoods } from '../food/recent';
-import { foodAnywhere } from '../food/sure';
+import { foodAnywhere, saidCooked } from '../food/sure';
 import type { Food } from '../food/types';
-import { planStamp, planSteps, type PlanStep } from './change-plan';
+import { planStamp, planSteps } from './change-plan';
+import type { PlanStep } from './plan-words';
+import { forgetReason, targetTrial } from './worked';
 import { routineOn } from './training-facts';
+import { usualPractice } from '../home/usual';
+import { readTraining } from '../progress/read';
+import { kindOf } from '../engine/parse/sport';
 import { changedKeys, type NewRecord, type Op } from '../engine/plan';
 import { noteTarget } from '../engine/target-days';
 import { defaultSettings, TARGET_NAME, TARGET_RANGE, TARGET_UNIT, type TargetKey } from '../engine/settings';
@@ -34,7 +39,7 @@ import { checkedSetLog, type SetLog, type SetUndo } from './set-log';
 import { workoutFinish } from './short-workout';
 import { startRoutine } from '../engine/training';
 import { after, dayPlan, move, skip, type Edit } from '../engine/week';
-import { SPORT_WORDS, sportNamed } from '../engine/week-words';
+import { SPORT_WORDS, sportNamed, sportText } from '../engine/week-words';
 import { openDrafts, sessionDay } from '../engine/workout';
 import { deepEqual, newId } from '../engine/util';
 
@@ -51,7 +56,7 @@ export type LocalProposal =
   /** foods from the app's own list, by id, with the amount as said */
   | { name: 'log_foods'; items: { foodId: string; qty: Quantity; estimated?: true }[]; meal?: Meal; day?: string }
   /** `day` only when it was named; `title` is the name of a sport without a type of its own */
-  | { name: 'log_activity'; type: ActivityType; title?: string; minutes?: number; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number; intensity?: 1 | 2 | 3; start?: { h: number; min: number }; day?: string }
+  | { name: 'log_activity'; type: ActivityType; title?: string; minutes?: number; /** true: nobody said how long, so the minutes are what theirs usually take. false: a match, which is never as long as a practice */ usual?: boolean; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number; intensity?: 1 | 2 | 3; start?: { h: number; min: number }; day?: string }
   /** an offer carries the workout as it was and the day it was made: a tap on it later starts nothing else */
   | { name: 'start_workout'; routineId: string; rev?: number; day?: string }
   /** what `move_session` can't: a day that has passed, a sport, two days that trade (week.ts). `key` names it on its day */
@@ -130,7 +135,21 @@ function catalogDiffers(a: Food, b: Food): boolean {
 }
 
 /** Resolve an unambiguous weighed/measured food against custom items, DTU official foods, and Danish OFF products. */
-function matchCatalogFood(foodName: string, amount: number, unit: FoodUnit, records: AnyRecord[], now: number) {
+type Match = { food: Food; measure: NonNullable<ReturnType<typeof measure>>; nutrients: FoodLog['nutrients']; dataSource: FoodLog['dataSource']; estimated: boolean };
+/**
+ * "150 g of chicken" is eaten cooked, and the food table's plain chicken, rice and pasta are raw: 200 g of rice stood as 708
+ * kcal of dry rice, and lunch lost 17 g of protein (24 Dec). The Coach has read the whole message, so its own estimate says
+ * which it was: near the raw one, that; else the cooked kind nearest to it; else the estimate itself.
+ */
+function asEaten(raw: Match, name: string, amount: number, unit: 'g' | 'ml', said: { kcal: number; protein: number }): Match | undefined {
+  const off = (a: number, b: number) => Math.abs(Math.log((a + 2) / (b + 2))), far = (m: Pick<Match, 'nutrients'>) => Math.max(off(m.nutrients.kcal!, said.kcal), off(m.nutrients.protein!, said.protein));
+  if (off(raw.nutrients.kcal!, said.kcal) < 0.18) return raw;
+  const kinds = ['cooked', 'kogt'].flatMap((how) => searchFoods(`${name} ${how}`, { limit: 6 })).filter((h) => h.score >= 0.75 && !saidCooked(h.food, name) && h.food.source !== 'product')
+    .flatMap(({ food }) => { const m = measure(food, { amount, unit }), nutrients = m && scale(food.per100, m.basisAmount); return m && typeof nutrients!.kcal === 'number' && typeof nutrients!.protein === 'number' ? [{ food, measure: m, nutrients: nutrients!, dataSource: 'reference' as const, estimated: true }] : []; })
+    .sort((a, b) => far(a) - far(b));
+  return kinds[0] && far(kinds[0]) < 0.3 ? kinds[0] : undefined;
+}
+function matchCatalogFood(foodName: string, amount: number, unit: FoodUnit, records: AnyRecord[], now: number, said: { kcal: number; protein: number }): Match | undefined {
   if (unit !== 'g' && unit !== 'ml') return undefined;
   const hits = searchFoods(foodName, { extra: [...itemFoods(records), ...logOnlyFoods(usualFoods(records, now))], limit: 5 });
   const best = hits[0];
@@ -143,7 +162,8 @@ function matchCatalogFood(foodName: string, amount: number, unit: FoodUnit, reco
   const nutrients = scale(best.food.per100, m.basisAmount);
   if (typeof nutrients.kcal !== 'number' || typeof nutrients.protein !== 'number') return undefined;
   const dataSource: FoodLog['dataSource'] = best.food.source === 'product' ? 'off' : best.food.source === 'own' ? 'custom' : best.food.source === 'recipe' ? 'recipe' : 'reference';
-  return { food: best.food, measure: m, nutrients, dataSource, estimated: !!best.food.estimated || m.convertedByDensity };
+  const match = { food: best.food, measure: m, nutrients, dataSource, estimated: !!best.food.estimated || m.convertedByDensity };
+  return saidCooked(best.food, foodName) ? asEaten(match, foodName, amount, unit, said) : match;
 }
 
 /** The same food in his own log, in another amount: his own numbers, scaled. The last time he logged it counts. */
@@ -194,8 +214,9 @@ export function readProposal(raw: unknown): Proposal | { error: string } {
       return part && isNum(o.amount) && isDayKey(o.day) ? { name: 'log_measure', part, cm: Math.round(o.amount * 10) / 10, day: o.day } : { error: 'a body part, cm and the day are needed' };
     }
     case 'log_sets':
-      return typeof o.exercise === 'string' && isNum(o.sets) && isNum(o.reps) && isNum(o.kg) && isDayKey(o.day) && o.sets >= 1 && o.sets <= 20 && o.reps >= 1 && o.reps <= 500 && o.kg >= 0 && o.kg <= 1000 && Number.isInteger(o.sets) && Number.isInteger(o.reps)
-        ? { name: 'log_sets', exercise: o.exercise.slice(0, 80), sets: o.sets, reps: o.reps, kg: Math.round(o.kg * 100) / 100, day: o.day } : { error: 'exercise, sets, reps, kg and day are needed' };
+      // read as it was meant: "0 sets of 5" is the one set they told about, 7.5 reps are 7, and no day is the day of the message (coach.ts)
+      return typeof o.exercise === 'string' && isNum(o.sets) && isNum(o.reps) && isNum(o.kg) && o.sets >= 0 && o.sets <= 20 && o.reps >= 1 && o.reps <= 500 && o.kg >= 0 && o.kg <= 1000
+        ? { name: 'log_sets', exercise: o.exercise.slice(0, 80), sets: Math.max(1, Math.round(o.sets)), reps: Math.floor(o.reps), kg: Math.round(o.kg * 100) / 100, day: isDayKey(o.day) ? o.day : '' } : { error: 'exercise, sets, reps, kg and day are needed' };
     case 'delete_entry':
       return typeof o.id === 'string' && o.id ? { name: 'delete_entry', entryId: o.id } : { error: 'no entry id' };
     case 'start_workout':
@@ -259,7 +280,7 @@ export function readProposal(raw: unknown): Proposal | { error: string } {
 export function expiredMemoryQuestion(reason: string, lang: 'en' | 'da'): string | undefined {
   const end = /^expired memory: (\d{4}-\d{2}-\d{2})$/u.exec(reason)?.[1];
   if (!end) return;
-  return lang === 'da' ? `Slutdatoen ${end} er passeret. Hvilken dato skal noten gælde til?` : `The end date ${end} has passed. What date should the note apply through?`;
+  return lang === 'da' ? `Det sluttede ${end}. Til hvilken dato skal noten gælde?` : `That ended on ${end}. What date should the note apply through?`;
 }
 
 const MEAL_WORDS: Record<Meal, [string, string]> = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['snacks', 'mellemmåltid'] };
@@ -275,7 +296,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
     const op = editsNote ? ops.find((write) => 'ifRev' in write) : undefined;
     const memoryRev = op && 'ifRev' in op ? op.ifRev : undefined;
     const edit = ops[0];
-    const changed = p.name === 'fix_food' || p.name === 'fix_log' ? edit : p.name === 'log_food' && p.replaces ? ops[1] ?? ops[0] : undefined;
+    const changed = p.name === 'fix_food' || p.name === 'fix_log' || p.name === 'delete_entry' ? edit : p.name === 'log_food' && p.replaces ? ops[1] ?? ops[0] : undefined;
     const foodRev = changed && 'ifRev' in changed ? changed.ifRev : undefined;
     return { ok: true, proposal, mode, preview, label, ops, ...(foodRev !== undefined ? { foodRev } : {}), ...(scope ? { planScope: scope } : {}), ...(memoryRev !== undefined ? { memoryRev } : {}) };
   };
@@ -285,7 +306,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
   }
   switch (p.name) {
     case 'change_plan': {
-      const made = planSteps(o.records, p.steps, { today: day, now: o.now, lang: da ? 'da' : 'en' });
+      const made = planSteps(o.records, p.steps, { today: day, now: o.now, tz: o.tz, lang: da ? 'da' : 'en' });
       if ('why' in made) return { ok: false, reason: made.why };
       if (planStamp(o.records, made.ops) !== p.stamp) return { ok: false, reason: 'the scheduled sessions changed' };
       return ok(mode === 'proposal', made.label, made.ops);
@@ -305,6 +326,8 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         : gone
           ? [{ op: 'update', id: gone.id, ifRev: gone.rev, set: { deleted: null, targets, targetsWas } }]
           : [{ op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings(), targets, targetsWas } as NewRecord }];
+      // other calories are for the scale: looked at again in three weeks (worked.ts)
+      if (p.key === 'kcal') ops.push(...targetTrial(o.records, p.value, { today: day, now: o.now, tz: o.tz, lang: da ? 'da' : 'en' }, label));
       return { ok: true, proposal: p, mode, preview: mode === 'proposal', label, ops, targetScope: { key: p.key, before: before ?? null } };
     }
     case 'undo_set_log': {
@@ -338,10 +361,13 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         ops, undefined, { ...p, day: foodDay, ...(boundMeal ? { meal: boundMeal } : {}) });
     }
     case 'log_activity': {
-      const made = logActivity({ records: o.records, now: o.now, tz: o.tz, lang: da ? 'da' : 'en' }, activityInput(p));
+      // "went to wrestling", and nothing about how long: as long as theirs always are, and the line says so
+      const t = p.minutes || p.distance || p.usual === false ? undefined : readTraining(o.records, { now: o.now, tz: o.tz }), sport = kindOf({ type: p.type, name: p.title });
+      const usual = t && t.practices.filter((x) => x.type === sport && x.minutes.value !== null).length >= 3 ? usualPractice(t, sport) : undefined;
+      const all = usual ? { ...p, minutes: usual, usual: true as const } : p, made = logActivity({ records: o.records, now: o.now, tz: o.tz, lang: da ? 'da' : 'en' }, activityInput(all));
       if (!made.ok) return { ok: false, reason: `the practice could not be placed (${made.why})` };
-      const label = made.action.label + feltWords(p, da);
-      return ok(false, label[0].toLowerCase() + label.slice(1) + (p.day && p.day !== day ? ' · ' + dayName(p.day, da) : ''), made.action.ops ?? []);
+      const label = made.action.label + (all.usual ? (da ? ' (som du plejer)' : ' (your usual)') : '') + feltWords(p, da);
+      return ok(false, label[0].toLowerCase() + label.slice(1) + (p.day && p.day !== day ? ' · ' + dayName(p.day, da) : ''), made.action.ops ?? [], undefined, all);
     }
     case 'start_workout': {
       const routine = o.records.find((r): r is Routine => r.kind === 'routine' && !r.deleted && r.id === p.routineId)
@@ -433,7 +459,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
     case 'forget': {
       const m = o.records.find((r): r is MemoryCard => r.id === p.memoryId && r.kind === 'memory');
       if (!m || m.deleted) return { ok: false, reason: 'no such memory' };
-      return ok(mode === 'proposal', `${da ? 'glemte' : 'forgot'} "${m.text}"`, [{ op: 'delete', id: m.id, ifRev: m.rev }]);
+      return ok(mode === 'proposal', `${da ? 'glemte' : 'forgot'} "${m.text}"`, [{ op: 'delete', id: m.id, ifRev: m.rev }, ...forgetReason(o.records, m.text)]);
     }
     case 'check_in': {
       if (p.eventDay && (p.eventDay < day || diffDays(p.eventDay, day) >= 14)) return { ok: false, reason: 'the check-in date is outside the next two weeks' };
@@ -538,7 +564,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         }
         if (last) {
           const set = Object.assign({}, ...last.ops.flatMap((x) => (x.op === 'update' && x.id === plan.id ? [x.set] : []))) as Partial<Plan>;
-          const names = [...new Set(off.map((x) => SPORT_WORDS[x.sport][da ? 'da' : 'en'].toLowerCase()))].join(', ');
+          const names = [...new Set(off.map((x) => sportText(x.sport, da ? 'da' : 'en')))].join(', ');
           return ok(mode === 'proposal', `${da ? 'sprang over' : 'skipped'} ${names} (${off.map((x) => dayName(x.day, da)).join(', ')})`, [{ op: 'update', id: plan.id, ifRev: plan.rev, set }], planScope(plan, off.map((x) => x.day)));
         }
       }
@@ -579,7 +605,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         return ok(false, `${verb}${p.food}, ${was}${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)} (${estimated ? (da ? 'skøn: ' : 'estimate: ') : ''}${fmt(nutrients.kcal!)} kcal, ${fmt(nutrients.protein!)} g protein)${dateLabel}`, [{ op: 'create', record }, ...swap], undefined,
           { ...p, kcal: nutrients.kcal!, protein: nutrients.protein!, day: foodDay, ...(boundMeal ? { meal: boundMeal } : {}) });
       }
-      const matched = !p.recipeYield && !p.sourced ? matchCatalogFood(p.food, p.amount, p.unit, o.records, o.now) : undefined;
+      const matched = !p.recipeYield && !p.sourced ? matchCatalogFood(p.food, p.amount, p.unit, o.records, o.now, p) : undefined;
       if (matched) {
         const portion: Portion = { amount: p.amount, unit: p.unit };
         const kcal = Math.round(matched.nutrients.kcal!);
@@ -642,7 +668,10 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (p.amount === base) return { ok: false, reason: `that entry is already ${p.amount} ${unit}` };
       const k = p.amount / base;
       const r1 = (n: number) => Math.round(n * 10) / 10;
-      const nutrients = Object.fromEntries(Object.entries(f.nutrients).map(([n, v]) => [n, n === 'kcal' || n === 'sodium' ? Math.round((v as number) * k) : r1((v as number) * k)]));
+      // from the food itself where it is known: 1 g heard, 100 g meant, and a rounded 1 kcal would become 100 (Codex, 24 Dec)
+      const known = f.foodRef ? foodById(f.foodRef) ?? itemFoods(o.records).find((x) => x.id === f.foodRef) : undefined, had = known && (known.basis === 'g' ? f.grams : f.ml);
+      const nutrients: Record<string, number> = known && had ? { ...scale(asLogged(known, f).per100, had * k) }
+        : Object.fromEntries(Object.entries(f.nutrients).map(([n, v]) => [n, n === 'kcal' || n === 'sodium' ? Math.round((v as number) * k) : r1((v as number) * k)]));
       // the entry keeps its own unit (1 portion of 200 g said as 300 g is 1.5 portions), so a button in portions still means portions
       const amount = unit === f.portion.unit ? p.amount : Math.round(f.portion.amount * k * 100) / 100;
       if (amount <= 0) return { ok: false, reason: `${p.amount} ${unit} is less than a hundredth of that ${f.portion.unit}` };
@@ -667,7 +696,7 @@ function feltWords(p: Pick<ActivityDetails, 'rounds' | 'intensity'>, da: boolean
 
 /** The proposal in the engine's words: `title` is the practice's own name (`name` is the action's). */
 export function activityInput(p: Extract<Proposal, { name: 'log_activity' }>): Parameters<typeof logActivity>[1] {
-  const { name: _action, title, day, start, ...rest } = p;
+  const { name: _action, title, day, start, usual: _usual, ...rest } = p;
   return { ...rest, ...(title ? { name: title } : {}), ...(day || start ? { when: { ...(day ? { day } : {}), ...(start ? { start } : {}) } } : {}) };
 }
 

@@ -13,13 +13,19 @@ import { sessionDay } from '../engine/workout';
 import type { Activity, AnyRecord, Bodyweight, FoodLog, MemoryCard, Settings, Session } from '../engine/model';
 import { judgeWeightGoal, recordedWeighIns, trustedWeights, weightTrend } from '../engine/bodyweight';
 import { memoryPeriod } from '../engine/derived';
+import { kindOf } from '../engine/parse/sport';
 import { habits, type Habit } from '../food/recent';
 import { dailyFoods } from '../engine/planned-meals';
 import { targetsOn } from '../engine/target-days';
-import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
+import { addDays, dayKeyAt, diffDays, startOfWeek, wallClock, weekdayOf } from '../engine/time';
 import { dismissibleCheckIns, recentCheckInOutcomes, quietCheckInTopics } from './check-in';
 import { numbersIn } from './untrusted';
 import { computeFindings, KCAL_FLOOR, planNotes, renderFindings, type Finding } from './findings';
+import { goalView, type GoalView } from '../progress/goals';
+import { readTraining, type Training } from '../progress/read';
+import { stands } from './promise';
+import { paceLine } from '../progress/words';
+import { fmtNum } from '../engine/units';
 import { DAYS, renderTraining, trainingFacts, trainingNumbers, type TrainingFacts } from './training-facts';
 
 /** how far a fact can be trusted */
@@ -38,19 +44,23 @@ export interface GoalFact {
   status: 'reached' | 'onPace' | 'behind' | 'ahead' | 'cantJudge' | 'missed' | 'done' | 'dropped';
   /** kg a week needed from now to reach the target by its date */
   neededKgPerWeek?: number;
+  /** how a lift or a number of workouts a week stands, in the figures the goals page shows */
+  stands?: string;
+  /** what they agreed to do about it */
+  plan?: string;
 }
 
 export interface FactSheet {
   now: { at: number; day: string; weekday: number; hour: number; partOfDay: 'night' | 'morning' | 'midday' | 'afternoon' | 'evening' };
   person: { name?: string; language: 'en' | 'da'; targets: Fact[] };
   /** standing and current memory, in the person's words */
-  memory: { id: string; text: string; topic: MemoryCard['topic']; until?: string }[];
+  memory: { id: string; text: string; topic: MemoryCard['topic']; until?: string; /** a promise for a week, counted by the app */ stands?: string }[];
   upcomingMemory?: { id: string; text: string; from: string; until?: string }[];
   quietCheckIns?: ReturnType<typeof quietCheckInTopics>;
   checkIns?: { id: string; question: string; after: string; day?: string; asked?: boolean }[];
   outcomes?: { question: string; text: string; day: string }[];
   /** Memory that has run out, including temporary events and resolved constraints. */
-  ended: { id: string; text: string; endedOn: string }[];
+  ended: { id: string; text: string; endedOn: string; stands?: string }[];
   goals: GoalFact[];
   today: { food: Fact[]; foodComplete: boolean; left: Fact[]; water?: Fact; weighIn?: Fact;
     /** today's single water logs, weigh-in and practices, by id, so one of them can be corrected */
@@ -65,7 +75,7 @@ export interface FactSheet {
   /** the last 28 days, today not included */
   food28: { daysLogged: number; daysComplete: number; facts: Fact[] };
   weight: { latest?: Fact; latestDay?: string; trend?: Fact; odd: { id: string; kg: number; day: string }[] };
-  training: { sessions7: number; sessions28: number; activities7: Record<string, number> } & TrainingFacts;
+  training: { sessions7: number; sessions28: number; /** finished since this week's first day: "this week" is never the last seven days */ week: { from: string; sessions: number }; activities7: Record<string, number> } & TrainingFacts;
   /** what stands out, worked out by code, most important first, each with its next step (findings.ts) */
   findings: Finding[];
   /** what the data can't say, in plain words */
@@ -88,6 +98,22 @@ function dayOf(r: AnyRecord, dayStart: number): string { return r.day ?? dayKeyA
 
 const NUTRIENTS = [['kcal', 'kcal'], ['protein', 'g'], ['carbs', 'g'], ['fat', 'g'], ['fibre', 'g']] as const;
 
+const UNIT: Record<NonNullable<GoalView['unit']>, string> = { kg: 'kg', reps: 'reps', sec: 's', m: 'm', sessions: 'a week' };
+
+/** How a goal stands, for the model: figures the app worked out, never the model's own. */
+export function goalStands(g: GoalView): string {
+  if (g.kind === 'words') return 'no number set';
+  const u = g.unit ? ` ${UNIT[g.unit]}` : '', at = (v: number) => `${fmtNum(v, 'en', 1)}${u}`;
+  // too early to know the pace, but what the date asks for is plain
+  const need = g.neededPerWeek ?? (g.kind !== 'weekly' && g.daysLeft && g.daysLeft > 0 && g.now !== undefined && g.target !== undefined && g.now !== g.target ? (g.target - g.now) / (g.daysLeft / 7) : undefined);
+  return [
+    g.now !== undefined ? `now ${at(g.now)}${g.estimated ? ' (estimated from other sets)' : ''}` : '', g.target !== undefined ? `goal ${at(g.target)}${g.reps && g.unit === 'kg' ? ` for ${g.reps}` : ''}` : '',
+    g.start !== undefined && g.start !== g.now ? `started at ${at(g.start)}` : '', g.percent !== undefined ? `${g.percent} % of the way` : '',
+    g.by ? `by ${g.by}${g.daysLeft !== undefined ? ` (${g.daysLeft} days)` : ''}` : 'no date', g.perWeek !== undefined ? `moves ${fmtNum(g.perWeek, 'en', 2)}${u} a week` : '',
+    need !== undefined ? `the date asks for ${fmtNum(need, 'en', 2)}${u} a week` : '', g.eta ? `there around ${g.eta} at this rate` : '', g.weeksHit ? `${g.weeksHit.hit} of ${g.weeksHit.of} weeks made it` : '', paceLine(g, 'en').replace(/\.$/u, ''),
+  ].filter(Boolean).join(', ');
+}
+
 export function buildFacts(records: AnyRecord[], o: { now: number; tz: string }): FactSheet {
   const settings = live<Settings>(records, 'settings')[0];
   const dayStart = settings?.dayStartHour ?? 0;
@@ -107,11 +133,13 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   const memory: FactSheet['memory'] = [];
   const ended: FactSheet['ended'] = [];
   const upcoming: NonNullable<FactSheet['upcomingMemory']> = [];
+  let read: Training | undefined;
+  const counted = (m: MemoryCard) => (m.focus && diffDays(today, m.focus.week) < 21 ? { stands: stands((read ??= readTraining(records, { now: o.now, tz: o.tz })), m.focus) } : {});
   for (const m of live<MemoryCard>(records, 'memory').sort((a, b) => b.lastSeen - a.lastSeen)) {
     const period = memoryPeriod(m, today);
-    if (period === 'ended') ended.push({ id: m.id, text: m.text, endedOn: m.validUntil! });
+    if (period === 'ended') ended.push({ id: m.id, text: m.text, endedOn: m.validUntil!, ...counted(m) });
     else if (period === 'upcoming') upcoming.push({ id: m.id, text: m.text, from: m.validFrom, ...(m.validUntil ? { until: m.validUntil } : {}) });
-    else memory.push({ id: m.id, text: m.text, topic: m.topic, ...(m.validUntil ? { until: m.validUntil } : {}) });
+    else memory.push({ id: m.id, text: m.text, topic: m.topic, ...(m.validUntil ? { until: m.validUntil } : {}), ...counted(m) });
   }
 
   // ── food ──
@@ -133,6 +161,8 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     }
     perDay.set(d, sum);
   }
+  // a day marked complete with nothing on it is a day he ate nothing: it counts as 0, like on the Food page (Codex, 24 Dec)
+  for (const d of complete) if (!perDay.has(d)) perDay.set(d, Object.fromEntries(NUTRIENTS.map(([k]) => [k, 0])));
   const whole = (d: string, k: string) => complete.has(d) && !gaps.get(d)?.has(k);
   /** a whole total is measured unless an estimated food went into it */
   const sureness = (ds: string[]): Confidence => (ds.some((d) => guessed.has(d)) ? 'estimate' : 'measured');
@@ -229,9 +259,9 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     if (!g || (m.validUntil && m.validUntil < today) || m.validFrom > today) continue;
     const base = { memoryId: m.id, text: m.text, metric: g.metric, ...(g.target !== undefined ? { target: g.target } : {}), ...(g.by ? { by: g.by } : {}) };
     if (g.status) { goals.push({ ...base, status: g.status }); continue; }
-    if (g.metric !== 'weight') { goals.push({ ...base, status: 'cantJudge' }); continue; }
+    if (g.metric !== 'weight') { goals.push({ ...base, status: 'cantJudge', ...(g.target !== undefined ? { stands: goalStands(goalView((read ??= readTraining(records, { now: o.now, tz: o.tz })), m)) } : {}), ...(g.plan ? { plan: g.plan } : {}) }); continue; }
     const { status, neededKgPerWeek } = judgeWeightGoal(g, { byDay, last, trend: measured, today });
-    goals.push({ ...base, status, ...(neededKgPerWeek !== undefined ? { neededKgPerWeek } : {}) });
+    goals.push({ ...base, status, ...(neededKgPerWeek !== undefined ? { neededKgPerWeek } : {}), ...(g.plan ? { plan: g.plan } : {}) });
   }
 
   // ── training ──
@@ -240,10 +270,11 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   const sessions = live<Session>(records, 'session').filter((s) => s.state !== 'discarded');
   const finishedIn = (days: number) => sessions.filter((s) => s.state === 'finished' && diffDays(today, sessionDay(s, dayStart)) < days && sessionDay(s, dayStart) <= today).length;
   const practicesToday = live<Activity>(records, 'activity').filter((a) => dayOf(a, dayStart) === today).sort((a, b) => a.at - b.at);
+  const weekFrom = startOfWeek(today, settings?.weekStart ?? 1);
   const activities7: Record<string, number> = {};
-  for (const a of live<AnyRecord>(records, 'activity') as (AnyRecord & { type: string })[]) {
+  for (const a of live<Activity>(records, 'activity')) {
     const d = dayOf(a, dayStart);
-    if (d <= today && diffDays(today, d) < 7) activities7[a.type] = (activities7[a.type] ?? 0) + 1;
+    if (d <= today && diffDays(today, d) < 7) { const kind = kindOf(a); activities7[kind] = (activities7[kind] ?? 0) + 1; }
   }
 
   const entry = (f: FoodLog): FoodEntry => ({ id: f.id, name: f.name, amount: f.portion.amount, unit: f.portion.unit, ...(f.nutrients.kcal !== undefined ? { kcal: Math.round(f.nutrients.kcal) } : {}), ...(f.nutrients.protein !== undefined ? { protein: Math.round(f.nutrients.protein) } : {}), ...(f.meal !== 'other' ? { meal: f.meal } : {}), estimated: f.estimated });
@@ -275,7 +306,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     ...(usual.length ? { usual } : {}), ...(before.food.length || before.logs.length ? { before } : {}),
     food28: { daysLogged: logged.length, daysComplete: done.length, facts: food28 },
     weight: { ...(latest ? { latest, latestDay: last?.day } : {}), ...(trend ? { trend } : {}), odd: odd.map((w) => ({ id: w.id, kg: w.kg, day: dayOf(w, dayStart) })) },
-    training: { sessions7: finishedIn(7), sessions28: finishedIn(28), activities7, ...trainingFacts(records, { today, dayStart, now: o.now, tz: o.tz }) },
+    training: { sessions7: finishedIn(7), sessions28: finishedIn(28), week: { from: weekFrom, sessions: finishedIn(diffDays(today, weekFrom) + 1) }, activities7, ...trainingFacts(records, { today, dayStart, now: o.now, tz: o.tz }) },
     findings: [],
     trust,
   };
@@ -293,14 +324,14 @@ export function sheetNumbers(s: FactSheet, question?: string): number[] {
   for (const f of facts) out.push(f.value);
   for (const f of [s.today.water, s.today.weighIn, s.weight.latest, s.weight.trend]) if (f) out.push(f.value);
   for (const f of s.findings) out.push(...f.numbers);
-  for (const g of s.goals) { if (g.target !== undefined) out.push(g.target); if (g.neededKgPerWeek !== undefined) out.push(g.neededKgPerWeek); }
+  for (const g of s.goals) { if (g.target !== undefined) out.push(g.target); if (g.neededKgPerWeek !== undefined) out.push(g.neededKgPerWeek); out.push(...numbersIn(`${g.stands ?? ''} ${g.plan ?? ''}`)); }
   for (const w of s.weight.odd) out.push(w.kg);
   for (const x of s.today.logs ?? []) if (x.amount !== undefined) out.push(x.amount);
   for (const x of s.before?.logs ?? []) if (x.amount !== undefined) out.push(x.amount);
   for (const f of [...s.today.entries, ...(s.before?.food ?? []), ...(s.usual ?? [])]) out.push(f.amount, ...(f.kcal !== undefined ? [f.kcal] : []), ...(f.protein !== undefined ? [f.protein] : []));
   // memory is the person's own words, shown on the sheet: "my old protein target was 215 g" is a number they gave (Codex, PR #73)
-  for (const m of [...s.memory, ...s.ended]) out.push(...numbersIn(m.text));
-  out.push(s.food28.daysLogged, s.food28.daysComplete, s.training.sessions7, s.training.sessions28, ...Object.values(s.training.activities7), ...trainingNumbers(s.training, question));
+  for (const m of [...s.memory, ...s.ended]) out.push(...numbersIn(`${m.text} ${m.stands ?? ''}`));
+  out.push(s.food28.daysLogged, s.food28.daysComplete, s.training.sessions7, s.training.week.sessions, s.training.sessions28, ...Object.values(s.training.activities7), ...trainingNumbers(s.training, question));
   return out;
 }
 
@@ -316,13 +347,13 @@ export function renderFacts(s: FactSheet, question?: string): string {
   if (s.person.name) out.push(`NAME: ${s.person.name}`);
   out.push(...renderFindings(s.findings));
   out.push('TARGETS:', ...(s.person.targets.length ? s.person.targets.map((f) => line(f, L)) : ['- none set']));
-  out.push('MEMORY (current, in their words):', ...(s.memory.length ? s.memory.map((m) => `- ${m.id} [${m.topic}] ${m.text}${m.until ? ` (until ${m.until})` : ''}`) : ['- none']));
+  out.push('MEMORY (current, in their words):', ...(s.memory.length ? s.memory.map((m) => `- ${m.id} [${m.topic}] ${m.text}${m.until ? ` (until ${m.until})` : ''}${m.stands ? `: ${m.stands}` : ''}`) : ['- none']));
   if (s.quietCheckIns?.length) out.push('Do not start a check-in about ' + s.quietCheckIns.join(', ') + '. Answer if the person raises the topic themselves.');
   if (s.checkIns?.length) out.push('REQUESTED CHECK-INS (wait for the event; an already asked question awaits the athlete’s answer):', ...s.checkIns.map((i) => `- ${i.id}, after ${i.after}${i.asked ? ' (already asked)' : ''}${i.day ? ' on ' + i.day : ''}: ${i.question}`));
   if (s.outcomes?.length) out.push('RECENT EXPERIMENT OUTCOMES (athlete reports):', ...s.outcomes.map((item) => JSON.stringify(item)));
   if (s.upcomingMemory?.length) out.push('UPCOMING (applies only from the stated date):', ...s.upcomingMemory.map((m) => `- ${m.id}: ${m.text}, from ${m.from}${m.until ? ' through ' + m.until : ''}`));
-  if (s.ended.length) out.push('ENDED (past, not current):', ...s.ended.map((m) => `- ${m.id} ${m.text} (ended ${m.endedOn})`));
-  if (s.goals.length) out.push('GOALS:', ...s.goals.map((g) => `- ${g.text}: ${g.status}${g.target !== undefined ? `, target ${fmt(g.target, L)}` : ''}${g.by ? ` by ${g.by}` : ''}${g.neededKgPerWeek !== undefined ? `, needs ${fmt(g.neededKgPerWeek, L)} kg/week` : ''}`));
+  if (s.ended.length) out.push('ENDED (past, not current):', ...s.ended.map((m) => `- ${m.id} ${m.text} (ended ${m.endedOn})${m.stands ? `: ${m.stands}` : ''}`));
+  if (s.goals.length) out.push('GOALS:', ...s.goals.map((g) => `- ${g.text}: ${g.stands ? `${g.stands}${g.plan ? `. Agreed: ${g.plan}` : ''}` : `${g.status}${g.target !== undefined ? `, target ${fmt(g.target, L)}` : ''}${g.by ? ` by ${g.by}` : ''}${g.neededKgPerWeek !== undefined ? `, needs ${fmt(g.neededKgPerWeek, L)} kg/week` : ''}${g.plan ? `. Agreed: ${g.plan}` : ''}`}`));
   out.push(`TODAY (food ${s.today.foodComplete ? 'marked complete' : 'not finished'}):`, ...[...s.today.food, ...s.today.left].map((f) => line(f, L)));
   for (const f of [s.today.water, s.today.weighIn]) if (f) out.push(line(f, L));
   if (s.today.logs?.length) out.push('- today\'s water, weigh-ins and practices, by id:', ...s.today.logs.map((x) => `  - ${x.id}: ${x.name ? `${x.name}, ` : ''}${x.amount === undefined ? 'length not said' : `${fmt(x.amount, L)} ${x.unit}`}`));
@@ -336,7 +367,7 @@ export function renderFacts(s: FactSheet, question?: string): string {
   if (s.today.sessions.length) out.push(...s.today.sessions.map((x) => `- session: ${x.name} (${x.state})`));
   const withholdKcal = s.findings.some((f) => f.id === 'low-food-log');
   const food28Lines = s.food28.facts.map((f) => (withholdKcal && f.id === 'food28.kcalAvgLogged' ? `- ${f.id}: withheld (partial log, coverage unclear)` : line(f, L)));
-  out.push(`LAST 28 DAYS: food logged ${s.food28.daysLogged} days, ${s.food28.daysComplete} complete; ${s.training.sessions28} finished sessions logged (${s.training.sessions7} logged in the last 7 days)`, ...food28Lines);
+  out.push(`LAST 28 DAYS: food logged ${s.food28.daysLogged} days, ${s.food28.daysComplete} complete; ${s.training.sessions28} finished sessions logged (${s.training.sessions7} logged in the last 7 days, ${s.training.week.sessions} this week, which began ${s.training.week.from === s.now.day ? 'today' : s.training.week.from})`, ...food28Lines);
   const acts = Object.entries(s.training.activities7);
   if (acts.length) out.push(`- activities logged in the last 7 days: ${acts.map(([k, v]) => `${k} ${v}`).join(', ')}`);
   out.push(...renderTraining(s.training, question), ...planNotes(s));

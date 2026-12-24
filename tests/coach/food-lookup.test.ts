@@ -95,7 +95,7 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
       if (!log.ok) throw new Error(log.error);
       // the database's figures are the app's own, so a log he asked for goes straight in, with Undo
       expect(log.answer.shown.did.length).toBe(1);
-      expect(seen[1]).toBe('log 150 g of it');
+      expect(seen[1]).toBe('[Monday 2026-11-02, 10:00] log 150 g of it');
       expect(talk.convo.some((t) => t.role === 'person' && /AVEN FOOD DATABASE/.test(t.text))).toBe(true);
       expect(web).toEqual([]);
     });

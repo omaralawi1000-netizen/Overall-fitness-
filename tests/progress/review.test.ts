@@ -47,6 +47,10 @@ describe('what to work on', () => {
     const good = new Log(plus(w(5), 6));
     steady(good, 6);
     expect(priorities(good.read(), w(5))).toEqual([{ focus: { week: w(6), kind: 'keep', target: 2 }, now: 2 }]);
+    // one run in a week aims at what the weeks before had, and at two when there were none
+    const runs = (weeks: number[]) => { const r = new Log(plus(w(5), 6)); weeks.forEach((n, i) => { for (let k = 0; k < n; k++) r.practice(plus(w(6 - weeks.length + i), k * 2), { type: 'run', durationSec: 1800 }); }); return priorities(r.read(), w(5))[0]; };
+    expect(runs([3, 3, 1])).toEqual({ focus: { week: w(6), kind: 'keep', target: 3 }, now: 1 });
+    expect(runs([1])).toEqual({ focus: { week: w(6), kind: 'keep', target: 2 }, now: 1 });
   });
 
   it('sets left, a lift that stands still and a dropped muscle', () => {

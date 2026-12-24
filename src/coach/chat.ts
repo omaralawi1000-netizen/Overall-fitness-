@@ -8,6 +8,11 @@ import type { Engine } from '../engine/engine';
 import { dayKeyAt } from '../engine/time';
 import { newId } from '../engine/util';
 import { apply, check, savedReceipt, type Proposal } from './actions';
+import { planStamp, planSteps } from './change-plan';
+import { leftAlone, notices, pickNotice, type Noticed } from './notice';
+import type { PlanStep } from './plan-words';
+import type { Page } from './app-guide';
+import { PHOTO_MESSAGES, type Photo } from './photo';
 import { hasCheckInPermission, retainedWithdrawalText, takeDueCheckIn } from './check-in';
 import { accepts, withoutOfferLine, type Chart, type CoachTurn, type Offer } from './coach';
 import { renderFacts } from './facts';
@@ -23,7 +28,7 @@ import type { Passage, Searcher } from './search';
 /** Small saved values: the web page's localStorage, the phone's own key-value store. Reads never throw. */
 export interface Kept { get<T>(k: string, d: T): T; put(k: string, v: unknown): void }
 
-export const CHAT_KEYS = { talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 'a2:coach.spend', sent: 'a2:coach.exported', searches: 'a2:coach.searches' } as const;
+export const CHAT_KEYS = { talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 'a2:coach.spend', sent: 'a2:coach.exported', searches: 'a2:coach.searches', noticed: 'a2:coach.noticed' } as const;
 
 /** searches the Coach may start on its own a day (docs/coach/MODELS-AND-SEARCH.md §4); the ones the person asks for never count */
 export const COACH_SEARCHES_A_DAY = 10;
@@ -35,6 +40,8 @@ export interface Card {
   did: { actionId: string; label: string; undone?: boolean; fresh?: boolean; undoes?: string; /** made on another phone (a restored talk): nothing to undo here */ gone?: true }[];
   offer?: Offer & { applied?: boolean };
   show?: Chart;
+  /** a button to a page of the app */
+  open?: Page;
   sources?: string[];
   /** what the answer looked up: the queries, the sources it named by their number in the text, and what it read (for a thumbs-down) */
   web?: { q: string[]; src: { n: number; url: string }[]; p?: Passage[]; lo?: number[] };
@@ -46,6 +53,8 @@ export interface Card {
   lang?: 'en' | 'da';
   transient?: true;
   thumb?: 'up' | 'down';
+  /** the Coach brought this up by itself (notice.ts), and which situation it is about */
+  first?: string;
 }
 export interface Msg {
   id: string;
@@ -55,7 +64,11 @@ export interface Msg {
   at: number;
   a?: Card;
   transient?: true;
+  /** somebody else wrote it on this phone (privacy.ts, `asGuest`) */
+  guest?: true;
   waiting?: { offerId?: string; private?: true };
+  /** where the photo they sent with it is kept on the phone */
+  photo?: string;
 }
 
 /**
@@ -90,6 +103,8 @@ export interface ChatOptions {
   foods?: FoodLookup;
   /** false: no AI to ask, so the phone answers what it can itself (local-log.ts). Left out: there is one. */
   hasKey?: () => boolean;
+  /** a photo of theirs, read from where the screen put it; undefined when it is gone */
+  readPhoto?: (where: string) => Promise<Photo | undefined>;
   /** messages dropped from the kept talk (the oldest past 80), so the screen drops them too and no button points at one (Codex, PR #144) */
   onPrune?: (ids: string[]) => void;
 }
@@ -101,7 +116,8 @@ export interface Live {
   onSay?: (say: string) => void;
   onSearch?: (query: string) => void;
 }
-export type Answered = { ok: true; msg: Msg; redraw: string[] } | { ok: false; error: string };
+/** `cause`: what really went wrong, for tests and the exam; never shown */
+export type Answered = { ok: true; msg: Msg; redraw: string[] } | { ok: false; error: string; cause?: string };
 export type Applied = { ok: true } | { ok: false; reason: string };
 
 export function coachChat(o: ChatOptions) {
@@ -163,6 +179,12 @@ export function coachChat(o: ChatOptions) {
   });
   const undoes = (p: Proposal) => (p.name === 'undo_last' || p.name === 'undo_set_log' ? { undoes: p.actionId } : {});
 
+  /** a tap on a card, told to the Coach: it reads the talk, not the screen */
+  const tapped = (en: string, da: string) => {
+    const lt = talk.convo.at(-1);
+    if (lt?.role === 'coach') lt.text += `\n\n(${o.lang() === 'da' ? da : en})`;
+  };
+
   /** Undo one change an answer made: `undone`, `changed` when it was changed since (the newer change is kept, and the
    * screen says so: Codex, 13 Dec), `failed` when the save failed, or `none` (already undone, or not this card's). */
   const undoDetailed = (id: string, actionId: string): Promise<'undone' | 'changed' | 'failed' | 'none'> =>
@@ -174,6 +196,7 @@ export function coachChat(o: ChatOptions) {
       if (r.status !== 'saved') return 'failed' as const;
       d.undone = true;
       if (d.undoes) markUndone(d.undoes, false);
+      tapped(`The person tapped Undo: ${d.label}.`, `Personen trykkede Fortryd: ${d.label}.`);
       refreshMemoryContext(talk, o.engine(), todayKey());
       keep();
       return 'undone' as const;
@@ -197,17 +220,65 @@ export function coachChat(o: ChatOptions) {
       a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true, ...undoes(a.offer.proposal) });
       if ('actionId' in a.offer.proposal) markUndone(a.offer.proposal.actionId, true);
       // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
-      if (talk.pending.some((x) => x.id === a.offer!.id)) {
-        talk.pending = [];
-        talk.lastDid = [a.offer.proposal.name];
-        talk.lastActions = [r.did.actionId];
-        const lt = talk.convo.at(-1);
-        if (lt?.role === 'coach') lt.text += lang === 'da' ? '\n\n(Personen trykkede Anvend.)' : '\n\n(The person tapped Apply.)';
-      }
+      const newest = talk.pending.some((x) => x.id === a.offer!.id);
+      if (newest) talk.pending = [];
+      // a button higher up is the last thing done too: "no, 89" after it means that entry, not the water logged in between (Codex, 24 Dec)
+      talk.lastDid = [a.offer.proposal.name];
+      talk.lastActions = [r.did.actionId];
+      const which = newest ? '' : `: ${r.did.label}`;
+      tapped(`The person tapped Apply${which}.`, `Personen trykkede Anvend${which}.`);
       refreshMemoryContext(talk, e, todayKey());
       keep();
       return { ok: true as const };
     });
+
+  const noticed = () => o.kept.get<Noticed>(CHAT_KEYS.noticed, { told: {}, cold: {} });
+  /** What the Coach brought up on an earlier day and nobody answered goes, so the talk never fills up with its questions. */
+  const unanswered = () => { const was = noticed(), tail = msgs.at(-1); return !busy && tail?.a?.first && tail.id === was.msg && was.day !== todayKey() && !tail.a.offer?.applied ? tail : undefined; };
+  const dropUnanswered = () => {
+    const was = noticed(), tail = unanswered();
+    if (!tail) return;
+    msgs = msgs.slice(0, -1);
+    if (talk.convo.at(-1)?.text === tail.text) talk.convo = talk.convo.slice(0, -1);
+    talk.pending = [];
+    keep();
+    o.kept.put(CHAT_KEYS.noticed, leftAlone(was, todayKey()));
+    o.onPrune?.([tail.id]);
+  };
+  /** The Coach's own first words of the day, with a button when the app can do it. Not in a workout, not in a talk that is going on. */
+  const speakFirst = (): Msg | null => {
+    const e = o.engine(), today = todayKey(), tail = msgs.at(-1), was = noticed();
+    if (talk.guest || busy || tail?.waiting || was.day === today || e.all('settings')[0]?.coachFirst === 'off') return null;
+    // a question of an answer from a moment ago is still on the table, a button of it a while longer
+    if (tail && now() - tail.at < (talk.pending.length || talk.askedAmount ? 6 : 0.5) * 3_600_000) return null;
+    const lang = o.lang(), env = { today, now: now(), tz: o.tz(), lang };
+    let records = e.allRecords();
+    const made = (steps: PlanStep[]) => { const x = planSteps(records, steps, env); return 'ops' in x ? x : undefined; };
+    // without the AI a question of its own would lead nowhere: only what the phone can do or say by itself
+    const dayOf = (at: number) => dayKeyAt(at, env.tz, e.all('settings')[0]?.dayStartHour ?? 0), said = msgs.slice(-40).flatMap((m) => (m.role === 'me' ? [{ day: dayOf(m.at), text: m.text }] : []));
+    const all = notices(records, env, (steps) => !!made(steps), said).filter((n) => !o.hasKey || o.hasKey() || n.steps || !n.text.includes('?'));
+    const { kept, notice } = pickNotice(all, was, today);
+    if (!notice) { o.kept.put(CHAT_KEYS.noticed, kept); return null; }
+    // said now, so kept now: a button under it counts from there
+    if (notice.trial) { const { id, set } = notice.trial; records = records.map((r) => (r.id === id && r.kind === 'coachItem' ? { ...r, trial: set } : r)); void e.commit({ id: newId(), type: 'coach.trial', label: 'Looked at whether it worked', source: 'system', ops: [{ op: 'update', id, set: { trial: set } }] }); }
+    const ops = notice.steps && made(notice.steps), offer = ops && { id: newId(), label: ops.label, proposal: { name: 'change_plan' as const, steps: notice.steps!, stamp: planStamp(records, ops.ops) } };
+    const m: Msg = { id: newId('c'), role: 'co', text: notice.text, at: now(), a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did: [], ...(offer ? { offer } : {}), slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang, first: notice.id } };
+    last = null;
+    refreshMemoryContext(talk, e, today);
+    talk.lastDid = []; delete talk.lastActions; delete talk.askedAmount; delete talk.openPortion;
+    talk.pending = offer ? [offer] : [];
+    talk.convo = [...talk.convo, { role: 'coach' as const, text: m.text }].slice(-24);
+    msgs.push(m);
+    keep();
+    o.kept.put(CHAT_KEYS.noticed, { ...kept, msg: m.id });
+    return m;
+  };
+
+  /** the photo that came with this message, or with one of the last before it: never one of the owner's for a guest, or the other way round, and a private one only with its own message */
+  const inFront = async (): Promise<(Photo & { fresh: boolean }) | undefined> => {
+    const mine = msgs.filter((m) => m.role === 'me').slice(-PHOTO_MESSAGES), cur = mine.at(-1), m = [...mine].reverse().find((x) => x.photo && (x === cur || (!!x.guest === !!cur!.guest && (!!x.guest || !x.transient)))), photo = m && (await o.readPhoto?.(m.photo!));
+    return photo && { ...photo, fresh: !msgs.slice(msgs.indexOf(m) + 1).some((x) => x.role === 'co') };
+  };
 
   const runAnswer = async (
     text: string,
@@ -224,8 +295,9 @@ export function coachChat(o: ChatOptions) {
       ? msgs.find((x) => x.id === opts.requestId && x.role === 'me')
       : [...msgs].reverse().find((x) => x.role === 'me' && x.waiting);
     const requestId = opts.requestId ?? pendingMe?.id ?? newId('req');
-    let r: Awaited<ReturnType<typeof send>>;
+    let r: Awaited<ReturnType<typeof send>>, cause: string | undefined;
     try {
+      const photo = await inFront();
       r = await send(o.engine(), talk, text, {
         ask: o.ask, now: now(), tz: o.tz(), lang, onTier,
         requestId, signal: controller.signal,
@@ -234,10 +306,12 @@ export function coachChat(o: ChatOptions) {
         ...(opts.onSay ? { onSay: opts.onSay } : {}),
         ...(o.search?.on() ? { search: { searcher: o.search.searcher, coachLeft: () => Math.max(0, COACH_SEARCHES_A_DAY - searches().coachToday), onSearch: (q: string, by: 'person' | 'coach') => { countSearch(by === 'coach'); opts.onSearch?.(q); } } } : {}),
         ...(o.foods ? { foods: o.foods } : {}),
+        ...(photo ? { photo } : {}),
         // everything the two of them ever said, for "what did you say about creatine?"; not this message, nor private ones
         talks: () => everything(o.kept, msgs.filter((m) => !m.transient && m.id !== requestId)),
       });
-    } catch {
+    } catch (x) {
+      cause = String((x as Error)?.stack ?? x);
       r = { ok: false, error: lang === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 };
     } finally {
       if (activeAbort === controller) activeAbort = null;
@@ -246,7 +320,7 @@ export function coachChat(o: ChatOptions) {
     if (!r.ok) {
       if (pendingMe?.waiting) { delete pendingMe.waiting; keep(); }
       spend(r.usd, 0);
-      return { ok: false, error: r.error };
+      return { ok: false, error: r.error, ...(cause ? { cause } : {}) };
     }
     if (pendingMe?.waiting) delete pendingMe.waiting;
     const a = r.answer;
@@ -260,6 +334,7 @@ export function coachChat(o: ChatOptions) {
         did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label, ...undoes(d.proposal) })),
         ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
         ...(a.shown.show ? { show: a.shown.show } : {}),
+        ...(a.shown.open ? { open: a.shown.open } : {}),
         ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
         ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })), ...(a.transient ? {} : { p: a.web.passages }), ...(a.web.leftOut.length ? { lo: a.web.leftOut } : {}) } } : {}),
         ...(a.foods?.length && !a.transient ? { fd: a.foods } : {}),
@@ -308,13 +383,13 @@ export function coachChat(o: ChatOptions) {
     abort() { activeAbort?.abort(); },
 
     /** the person's message, kept before the answer comes */
-    mine(text: string): Msg {
+    mine(text: string, photo?: string): Msg {
       const isPrivate = privateTurn(text);
       const isGuest = asGuest(text, talk.guest);
       const acceptedOffer = talk.pending.length === 1 && accepts(text) ? talk.pending[0].id : undefined;
       const me: Msg = {
-        id: newId('m'), role: 'me', text, at: now(),
-        ...(isPrivate || isGuest ? { transient: true as const } : {}),
+        id: newId('m'), role: 'me', text, at: now(), ...(photo ? { photo } : {}),
+        ...(isPrivate || isGuest ? { transient: true as const } : {}), ...(isGuest ? { guest: true as const } : {}),
         waiting: { ...(acceptedOffer ? { offerId: acceptedOffer } : {}), ...(isPrivate ? { private: true as const } : {}) },
       };
       msgs.push(me); keep();
@@ -371,10 +446,11 @@ export function coachChat(o: ChatOptions) {
       });
     },
 
-    /** Deliver one due event-based check-in when opening an idle chat. Returns the added message, or null when none is due. */
+    /** Opening an idle talk: a check-in they agreed to comes first; else the one thing worth bringing up today (notice.ts). Returns the added message, or null. */
     async checkInOnOpen(): Promise<Msg | null> {
+      dropUnanswered();
       const idle = () => !talk.guest && !busy && !msgs.at(-1)?.waiting && !talk.pending.length && !talk.askedAmount;
-      if (!idle()) return null;
+      if (!idle()) return speakFirst();
       const e = o.engine();
       let added: Msg | null = null;
       await takeDueCheckIn(e, now(), (item) => {
@@ -391,7 +467,7 @@ export function coachChat(o: ChatOptions) {
         added = question;
         return true;
       });
-      return added;
+      return added ?? speakFirst();
     },
 
     /**
@@ -418,9 +494,9 @@ export function coachChat(o: ChatOptions) {
     visibleMsgs(): Msg[] {
       const e = o.engine();
       const records = e.allRecords();
-      const t = now();
+      const t = now(), gone = unanswered();
       return msgs.filter((m) => {
-        if (m.role !== 'checkIn') return true;
+        if (m.role !== 'checkIn') return m !== gone;
         const item = e.get<'coachItem'>(m.id);
         return !!item && hasCheckInPermission(item, records, t);
       });
@@ -500,6 +576,14 @@ export function coachChat(o: ChatOptions) {
         did: a.did.map((d) => d.label), offered: a.offer ? [a.offer.label] : [], ...(a.more ? { more: a.more } : {}), slips: a.slips, retried: a.retried, fellBack: a.fellBack, facts: a.facts, usd: a.usd, ms: a.ms,
         ...(a.web?.p ? { web: { queries: a.web.q, passages: a.web.p } } : {}), ...(a.fd?.length ? { foods: a.fd } : {}), ...(a.lk ? { looked: a.lk } : {}) };
       o.kept.put(FEEDBACK_KEY, rate(o.kept.get<Rating[]>(FEEDBACK_KEY, []), r));
+    },
+
+    /** The kept talk was changed from outside (a backup came in): the open one is read again, else its next save would write over it. */
+    reread(): void {
+      if (busy) return; // a message of his is kept already, so the backup left this talk alone
+      talk = o.kept.get<Talk>(CHAT_KEYS.talk, newTalk());
+      msgs = [...o.kept.get<Msg[]>(CHAT_KEYS.msgs, []), ...msgs.filter((m) => m.transient)];
+      last = null;
     },
 
     /** A new conversation. False while an answer is on its way: it would land, and could act, in the new talk. */

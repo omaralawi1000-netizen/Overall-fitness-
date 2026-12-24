@@ -19,6 +19,25 @@
   <uses-permission android:name="android.permission.VIBRATE" />
   <!-- the home's evening sets the morning's alarm in the phone's own clock -->
   <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+  <!-- the watch's numbers from Health Connect (Watch.kt), asked for in one question on the Watch page; weight and food go there too -->
+  <uses-permission android:name="android.permission.health.READ_STEPS" />
+  <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+  <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+  <uses-permission android:name="android.permission.health.READ_SLEEP" />
+  <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+  <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+  <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+  <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+  <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+  <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
+  <uses-permission android:name="android.permission.health.READ_RESPIRATORY_RATE" />
+  <uses-permission android:name="android.permission.health.READ_VO2_MAX" />
+  <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
+  <uses-permission android:name="android.permission.health.READ_LEAN_BODY_MASS" />
+  <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+  <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+  <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
+  <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
   <application>
     <!-- the problem log in the app's process; it provides nothing and nothing outside can reach it -->
     <provider android:name="dev.aven2.core.ProblemStart" android:authorities="${applicationId}.problems" android:exported="false" />
@@ -29,8 +48,18 @@
         <action android:name="android.intent.action.BOOT_COMPLETED" />
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
         <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
       </intent-filter>
     </receiver>
+    <!-- the hourly note of the day's steps, and the page Android wants before an app may read health numbers -->
+    <service android:name="dev.aven2.core.WatchNotes" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+    <activity android:name="dev.aven2.core.WatchPrivacy" android:exported="false" android:label="Aven" android:theme="@android:style/Theme.DeviceDefault.DayNight" />
+    <activity-alias android:name="dev.aven2.core.WatchPermissionUsage" android:targetActivity="dev.aven2.core.WatchPrivacy" android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+      </intent-filter>
+    </activity-alias>
     <provider android:name="dev.aven2.core.CoreProvider" android:authorities="${applicationId}.core" android:process=":core" android:exported="false" />
   </application>
 </manifest>

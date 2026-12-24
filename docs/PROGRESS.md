@@ -5,6 +5,42 @@ A page on made-up data where Omar talks to Gemini Live 1 or Duplex 1. It looks t
 - **Checked:** the tools (5 tests), the page against a pretend Google, the spending stop. **Not checked:** a real talk. Google's account has no credit (402).
 - **Next:** when the credit is there, run `clips.mjs` and `try.mjs` on the PC, then Omar tries it on the phone.
 
+## Session: the last of the old Coach, then its own advice (24 Dec 2026, morning; branch `claude/project-thread-84w706`)
+After the pieces below. The Coach's rule stays: first everything the old one could do.
+- **A reminder to train:** "remind me to train at 17:30", also without internet, or in Settings. It comes only on days with something planned and names the first set. The old one came every day and never said which. How: `docs/coach/IN-APP.md`, "The reminder to train".
+- **How much he lifted, how long he was on the mat:** by week, by month and on average, also for one lift or one sport (`src/coach/look-back.ts`). A half week says so and is left out of the average. Two charts of it in the Coach's own plain card, no new look.
+- **Did it work?** A change made for a reason keeps that reason. Three weeks later the Coach looks in the log and says it in figures: "3 weeks ago we swapped Bench Press for Incline Press. It went from 24 kg × 7 to 24 kg × 10. That worked, so it stays." It didn't: something else? Never done: a button back. A sore shoulder: it asks. How: `docs/coach/IN-APP.md`, "Did it work?".
+- **Muscle on a diet,** the last of old Aven's goal watch: while the weight goes down and most of the big lifts fall with it, the Coach says so.
+- **The phone's own workout code can be tried here** in twenty seconds without an emulator (`tools/native-ci/phone/run.sh`): 84 of 84.
+- **A seventh round with the real model** (four made-up people, 30 messages, $0.59; $9.75 in all): it writes the reason down, says it will look, and three weeks later says "It went from 70 kg × 8 to 75 kg × 9 in 3 workouts. That worked, so it stays." Four small faults, fixed: it asked "shall I?" about a reminder that was just asked for (an order for a setting is now simply done); after 2800 became 2200 it still called 2800 the target; it said "good to see you, nothing logged for 19 days" to somebody who weighs in every morning; it named one of two things being tried. Not played again since.
+- **On GitHub's phone** (`fd2ef84e`, run 51532586570): everything green; the reminder typed to the Coach came at its time on the locked phone, with Aven closed. What came after it is words and counting only, covered by tests. Codex was at its limit, so nobody but Claude has read this part.
+- **Not checked:** on his phone (`docs/native-app.md`, "The phone test", 34 and 35).
+
+## Session: the Coach can do what the old one could, reads photos, speaks first and greets a friend (24 Dec 2026, night; branch `claude/project-thread-84w706`)
+Omar: "It needs to do absolutely everything... It needs to be almost a real life coach." And: "Last time I checked, that's already in the code." So first the old Coach's list, ranked by use (`docs/INVENTORY.md`, item 16), then what the played weeks showed. How it works: `docs/coach/IN-APP.md`, from "In the app" on. No new look: a camera button and a small picture in the Coach's own style.
+- **Hands for the whole app:** meals to another day, finish a workout, right any set, goals with a date, every setting, recipes, "just give me something", "chest and triceps tomorrow", open a page, how the app works. One Undo each.
+- **Photos:** a plate, a label, a machine, a written program.
+- **Speaks first** when the Coach is opened: one thing a day at most, worked out without the AI, with a button.
+- **The first talk** with somebody new: one question at a time, then a first week, calories and protein. Football and 16 other sports can stand in the week.
+- **Six rounds of played weeks with the real model** (made-up people; $9.16 in all, the tests of the plan included). What they found, all fixed: it didn't know which day something was said; it called a wrestling day free; simple things took up to 22 seconds because it did them twice; chicken was logged raw and rice dry; "1 hour 10" became a minute; it asked for 95 kg where the app asks for 96; a friend's football had no place in the week.
+- **Codex's list** (`aven2/codex-review-2026-12-24/`): the Coach's own, 1, 6 to 10, 19 to 21, 23 and 24, are fixed; 22 was in PR #215.
+- **Codex read the pull request:** five faults, all real, all fixed: a photo of his stood in front of the Coach for a guest too; a button to copy a meal copied it as corrected since; "half" of a saved meal logged all of it; "5 seconds" more rest became five minutes; a new weight was lost when the targets stayed the same.
+- **Checked:** a test for each; all tests, types and the Android bundle; the photo buttons on GitHub's phone. **Not checked:** on his phone (`docs/native-app.md`, "The phone test", 33), a photo from his own camera.
+- **Weakest point:** what it says is only as good as the model on the day; each round of real talks still found new small faults, fewer and smaller every time.
+- **Left of the old one:** voice (the charts and the daily reminder were built the same morning, above).
+
+## Session: the watch comes in by itself (24 Dec 2026, night; branch `claude/project-thread-l8i1sw`)
+Omar: "nothing reads my watch? That's supposed to be coming. We're supposed to implement that." And on sending weight and food to Samsung Health as old Aven did: "Yes, I do keep that." Rules: `docs/health.md`, "What comes in from the watch".
+- **In:** sleep with stages and the heart through the night, steps, workouts, weight and the rest Health Connect has; older days once, two years back. One Connect button (Health → Watch), one question from Android on two pages ("Allow all", then two switches: past data, and data in the background).
+- **Once, not twice:** a practice typed and on the watch, two apps for one night, what Aven itself sent. A wrong match can be split.
+- **What he types about a night wins now,** in the Coach and in every number. Before, the Coach refused it when the watch had that night.
+- **Out:** weight and meals, changed and deleted along with Aven's. Off in the test app.
+- **Plain page only,** no new look.
+- **Codex read it three times:** twelve faults, all real, all fixed (an older day that couldn't be read was skipped for good; a late pulse erased what was there; a sent weight could stay behind in Samsung Health).
+- **Checked:** every rule has a test; types, the Android bundle. On GitHub's Android 16 with a pretend watch app (`a991023`, run 51507566554, 24 Dec): 10 of 10. The nights, steps, run and weigh-in come in once,
+  weight and food go out once and don't come back, a night deleted on the watch goes, no crash. The Thursday test 29 of 29 on the same build.
+- **Only his S26 can prove:** what Samsung really hands over and when, how far back, the hourly step note, and that Samsung Health shows what was sent (`docs/native-app.md`, "The phone test", 32).
+
 ## Session: old Aven's lost working parts back, and Codex's list of 36 faults (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
 After the reading below. No look changed anywhere; what has no button yet is in `docs/INVENTORY.md`, "Buttons to place".
 - **From old Aven:** two exercises in turn (on the lock screen too), the screen staying on in a workout, a note on an exercise that comes back next time, goals by date, water in one tap, copying a whole day, every workout by month with a search, what he wrote on a day, his own meals by name.
@@ -15,8 +51,10 @@ After the reading below. No look changed anywhere; what has no button yet is in 
   - A correction on the number pad was lost when the lock screen logged the same set first; a flick on the weight ran on into the reps.
   - Targets: a light day read as a bad day, a plank swapped for bench asked for one rep, the same lift twice in a routine got one target. The machine's help counted as weight lifted.
   - The rest rang after the last set of the workout. A rest he skipped came back.
+  - Found by Codex afterwards, in this branch's own work: after 6 of 8 the next sets ask for 6; doing those 6 made the third ask for 8 again. And a set corrected late no longer changes what comes after a set done since.
+- **Home, when two sources give different lengths for last night,** says so and names both, instead of "No sleep from your watch". A night he wrote down himself was already right.
 - **Left out on purpose:** 32 (a wrong order after the phone's clock was set back by hand; it means reading the history in another way) and 35 (it can't happen while there is one version of the data).
-- **A night written down by hand** now stays when the watch says something else, a holiday is no failed week, and a lift he swapped out is not next week's work.
+- **A night written down by hand** stays when the watch says something else (the session above made it win always), a holiday is no failed week, and a lift he swapped out is not next week's work.
 - **Checked:** a test for each, seen failing first, except 28's button and 30 (a full phone), which are only in the screens. All tests, types and the Android bundle: see the pull request. **Not checked:** on a phone (`docs/native-app.md`, "The phone test", 30 and 31).
 - **Weakest point:** the workout's rules sit in plain code with tests; how the pad and the pairs feel in the hand nobody has tried.
 
@@ -28,7 +66,7 @@ the one list, `docs/INVENTORY.md`, marked *24 Dec*. Five things that were simply
 - **Home's Log takes the whole usual meal**, not one food of it (`src/home/usual.ts`).
 - **An exercise of his own can be changed and deleted**, in the list he picks from. **His smallest weight jump per lift** can be seen and changed, under Strength.
 - **Checked:** new tests for each, seen failing first; all tests, types and the Android bundle. **Not checked:** on a phone (`docs/native-app.md`, "The phone test", 28).
-- **Next, by what he would notice most:** the reader for the watch (8), a miss saved as a miss (2), Android's own free copy of the newest backup (6).
+- **Next, by what he would notice most:** the reader for the watch (8, built the same night, above), a miss saved as a miss (2), Android's own free copy of the newest backup (6).
 
 ## Session: the Coach can change the plan (24 Dec 2026, night; branch `claude/project-thread-84w706`)
 Omar, on the Coach having no hands for the plan: "How did we not think of that? It needs to do absolutely everything... Think of everything. It needs to be almost a real life coach. Give it context." His yes covers swaps, routines, the week for good and

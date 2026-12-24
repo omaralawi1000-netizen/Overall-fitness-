@@ -6,6 +6,7 @@
  */
 import { readReply, type CoachRequest, type REPLY_SCHEMA } from './coach';
 import type { Effort } from './brains';
+import { NOTHING_NEW } from './plan-words';
 import type { Ask, Asked } from './send';
 
 /** $ per million tokens, for the spend meter only (exam/providers.ts PRICES, checked 22 Nov and 1 Dec 2026). */
@@ -50,7 +51,7 @@ export function systemBlocks(system: string) {
 }
 
 export function claudeBody(model: string, req: CoachRequest, effort: Effort) {
-  const messages = req.turns.map((t) => ({ role: t.role === 'model' ? 'assistant' : 'user', content: t.text || '…' }));
+  const messages = req.turns.map((t) => ({ role: t.role === 'model' ? 'assistant' : 'user', content: t.photo ? [{ type: 'image', source: { type: 'base64', media_type: t.photo.type, data: t.photo.data } }, { type: 'text', text: t.text || '…' }] : t.text || '…' }));
   if (messages[0]?.role !== 'user') messages.unshift({ role: 'user', content: '…' });
   return { model, max_tokens: 1200 + 6000, system: systemBlocks(req.system), messages, output_config: { effort, format: { type: 'json_schema', schema: jsonSchema(req.schema as typeof REPLY_SCHEMA) } } };
 }
@@ -183,11 +184,11 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
     // their records first: that tool is there on every message, so the cached start of the prompt stays the same
     if (look || plan || search) {
       body.system = [...body.system, { type: 'text', text: [look?.note, plan?.note, search?.note].filter(Boolean).map((n) => `\n\n${n}`).join('') }];
-      body.tools = [...(look ? [look.tool] : []), ...(plan ? [plan.tool] : []), ...(search ? [SEARCH_TOOL] : [])];
+      body.tools = [...(look ? [look.tool] : []), ...(plan?.tools ?? []), ...(search ? [SEARCH_TOOL] : [])];
     }
     const mayLook = () => !!look?.left() && ms() < LOOK_MS, mayPlan = () => !!plan?.left() && ms() < LOOK_MS, maySearch = () => !!search?.left() && ms() < SEARCH_MS;
     /** answered on the phone, at once */
-    const own = (name: string) => name === look?.tool.name || name === plan?.tool.name;
+    const hand = (name: string) => !!plan?.tools.some((x) => x.name === name), own = (name: string) => name === look?.tool.name || hand(name);
     let inTurn = true;
     let usd = 0;
     let stop = '';
@@ -233,10 +234,10 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
       let served = false;
       const uses = blocks.filter((x) => x.type === 'tool_use');
       for (const b of uses) {
-        const mine = !!look && b.name === look.tool.name && mayLook(), change = !!plan && b.name === plan.tool.name && mayPlan(), web = !!search && b.name === 'search' && maySearch();
+        const mine = !!look && b.name === look.tool.name && mayLook(), change = !!plan && hand(b.name) && mayPlan(), web = !!search && b.name === 'search' && maySearch();
         served ||= mine || change || web;
         const content = mine ? look.run(b.input)
-          : change ? plan.run(b.input)
+          : change ? plan!.run(b.name, b.input)
           : web ? await search.run(String(b.input?.query ?? ''), b.input?.deep === true, b.input?.fresh === true)
             : 'Limit reached: answer now with what you have, and say what you could not confirm.';
         results.push({ type: 'tool_result', tool_use_id: b.id, content });
@@ -248,12 +249,13 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
       const quiet = !blocks.some((x) => x.type === 'text' && String(x.text ?? '').trim());
       if (inTurn && quiet && results.length && (round === 0 || uses.every((b) => own(b.name)))) {
         const last = body.messages.at(-1);
-        const found = uses.map((b, i) => `${b.name === 'search' ? `Web search for "${String(b.input?.query ?? '')}" (the search you asked for)` : b.name === plan?.tool.name ? `change_plan ${JSON.stringify(b.input)} (the change you asked for)` : `Their records, ${JSON.stringify(b.input)} (the look you asked for)`}:\n${results[i].content}`).join('\n\n');
+        // said last, so that it reads the calls as made: without it "yeah" to a new plan prepared the same plan five times (24 Dec, 14.9 s)
+        const found = `${uses.map((b, i) => `${b.name === 'search' ? `Web search for "${String(b.input?.query ?? '')}" (the search you asked for)` : hand(b.name) ? `${b.name} ${JSON.stringify(b.input)} (you called this)` : `Their records, ${JSON.stringify(b.input)} (the look you asked for)`}:\n${results[i].content}`).join('\n\n')}\n\n(What you called above is done and counts; the same call again changes nothing. Write your answer now, unless something else is still missing.)`;
         const had = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content;
         body.messages = [...body.messages.slice(0, -1), { ...last, content: [...had, { type: 'text', text: found }] }];
       } else { inTurn = false; body.messages = [...body.messages, { role: 'assistant', content: blocks.filter((x) => x.type !== 'text' || String(x.text ?? '').trim()) }, { role: 'user', content: results }]; } // Claude refuses an empty text block sent back
       // out of searches, looks, time or rounds, or asking only for what is used up: the next request may only answer (the Brave test's run 1 looped without an answer)
-      if (!served || !(mayLook() || mayPlan() || maySearch()) || round >= rounds - 2) body.tool_choice = { type: 'none' };
+      if (!served || results.every((r) => String(r.content).startsWith(NOTHING_NEW)) || !(mayLook() || mayPlan() || maySearch()) || round >= rounds - 2) body.tool_choice = { type: 'none' };
       // a look is instant but the answer after it is a whole new one: it gets its own time
       if (uses.some((b) => own(b.name))) { clearTimeout(deadline); deadline = setTimeout(cancel, 60_000); }
     }

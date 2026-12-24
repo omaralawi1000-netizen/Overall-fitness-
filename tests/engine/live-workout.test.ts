@@ -284,6 +284,41 @@ describe('a set that went worse than asked', () => {
     expect(w.asks()).toEqual(['did 77.5×6', '77.5×6', '70×12', '77.5×6']);
   });
 
+  it('doing what the lowered set asks for is no reason to ask for more again (Codex, 24 Dec)', async () => {
+    // four sets of 80 × 8, the first only got 6
+    const six = async () => {
+      const w = await bench();
+      for (const id of w.ids.slice(1)) await w.run((c) => live.changeSet(c, id, { kg: 80, reps: 8 }));
+      await w.run((c) => live.doneSet(c, 'a1'));
+      await w.run((c) => live.changeSet(c, 'a1', { reps: 6 }));
+      expect(w.asks()).toEqual(['did 80×6', '80×6', '80×6', '80×6']);
+      return w;
+    };
+    // logged on the pad, where the numbers are typed or stand there already
+    let w = await six();
+    await w.run((c) => live.logNumbers(c, w.ids[1], { kg: 80, reps: 6 }));
+    expect(w.asks()).toEqual(['did 80×6', 'did 80×6', '80×6', '80×6']);
+    // one more, but not all eight; then all eight
+    await w.run((c) => live.logNumbers(c, w.ids[2], { kg: 80, reps: 7 }));
+    expect(w.asks().at(-1)).toBe('80×7');
+    await w.run((c) => live.changeSet(c, w.ids[2], { reps: 8 }));
+    expect(w.asks().at(-1)).toBe('80×8');
+    // the pad opened and closed first, with the same reps still in it
+    w = await six();
+    await w.run((c) => live.changeSet(c, w.ids[1], { kg: 77.5, reps: 6 }));
+    await w.run((c) => live.logNumbers(c, w.ids[1], { kg: 77.5, reps: 6 }));
+    expect(w.asks()).toEqual(['did 80×6', 'did 77.5×6', '77.5×6', '77.5×6']);
+  });
+
+  it('a set corrected late leaves the next ones to the set done after it', async () => {
+    const w = await bench();
+    for (const id of w.ids.slice(1)) await w.run((c) => live.changeSet(c, id, { kg: 80, reps: 8 }));
+    await w.run((c) => live.doneSet(c, 'a1'));
+    await w.run((c) => live.doneSet(c, 'a2'));
+    await w.run((c) => live.changeSet(c, 'a1', { kg: 75, reps: 6 }));
+    expect(w.asks()).toEqual(['did 75×6', 'did 80×8', '80×8', '80×8']);
+  });
+
   it('the next workout builds on what he got', async () => {
     const w = await bench();
     for (const id of w.ids) await w.run((c) => live.doneSet(c, id));

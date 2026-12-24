@@ -9,6 +9,7 @@ import type { Activity, ActivityType, AnyRecord, Bodyweight, Session, SetDone, S
 import { addDays, dayKeyAt, startOfWeek } from '../engine/time';
 import { recordedWeighIns, trustedWeights } from '../engine/bodyweight';
 import { byWatch, lightOnly, practicesOf } from '../engine/log';
+import { kindOf } from '../engine/parse/sport';
 import { sessionDay, trainedSec } from '../engine/workout';
 import { settingsOf, type Trust } from '../food/day';
 
@@ -82,7 +83,7 @@ export interface Training {
 /** Kept and shown, not counted as training; nor is what only the watch knows of and is too little (`lightOnly`). */
 const EASY: readonly ActivityType[] = ['walk', 'warmup', 'recovery', 'mobility'];
 /** Never part of a lifting workout, whatever the times say. */
-const APART: readonly ActivityType[] = ['wrestling', 'swim', 'hike'];
+const APART: readonly ActivityType[] = ['wrestling', 'swim', 'hike', 'football', 'handball', 'basketball', 'volleyball', 'badminton', 'tennis', 'padel', 'mma', 'bjj', 'judo', 'climbing'];
 const LEFT_RUNNING_SEC = 5 * 3600;
 /** Cardio that starts this soon after the last set belongs to the workout. */
 const AFTER_MS = 20 * 60_000;
@@ -154,7 +155,7 @@ function practiceMinutes(group: Activity[]): Count {
 function readPractices(records: AnyRecord[], o: { dayStart: number; today: string; now: number }, workouts: Session[]): Practice[] {
   const byDay = new Map<string, Activity[]>();
   const timed = workouts.filter((w) => w.startedAt !== undefined && w.endedAt !== undefined && w.endedAt - w.startedAt <= LEFT_RUNNING_SEC * 1000);
-  const inGym = (a: Activity) => byWatch(a) && !APART.includes(a.type) && a.startAt !== undefined;
+  const inGym = (a: Activity) => byWatch(a) && !APART.includes(kindOf(a)) && a.startAt !== undefined;
   for (const r of records) {
     if (r.kind !== 'activity' || r.deleted || (r.startAt ?? 0) > o.now) continue;
     const day = r.day ?? dayKeyAt(r.startAt ?? r.at, r.tz, o.dayStart);
@@ -170,7 +171,7 @@ function readPractices(records: AnyRecord[], o: { dayStart: number; today: strin
       const startAt = g.find((a) => a.startAt !== undefined)?.startAt, name = g.find((a) => a.name)?.name;
       const training = !EASY.includes(g[0].type) && !lightOnly(g);
       const after = training && g.every(inGym) ? timed.find((w) => startAt! >= w.startedAt! && startAt! - w.endedAt! <= AFTER_MS) : undefined;
-      out.push({ ids: g.map((a) => a.id), type: g[0].type, ...(name ? { name } : {}), day, ...(startAt !== undefined ? { startAt } : {}), minutes: practiceMinutes(g), sport: training && !after, ...(after ? { partOf: after.id } : {}) });
+      out.push({ ids: g.map((a) => a.id), type: kindOf(g[0]), ...(name ? { name } : {}), day, ...(startAt !== undefined ? { startAt } : {}), minutes: practiceMinutes(g), sport: training && !after, ...(after ? { partOf: after.id } : {}) });
     }
   }
   return out.sort((a, b) => a.day.localeCompare(b.day) || (a.startAt ?? 0) - (b.startAt ?? 0));

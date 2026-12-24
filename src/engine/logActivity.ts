@@ -5,18 +5,15 @@
  */
 import { change, changed, dayBegan, dayOfRecord, dayStartOf, find, no, restart, settingsIn, whenIn, within, words, type LogCtx, type Logged, type Once, type Refused, type WhenFix } from './log';
 import type { Activity, ActivityType, AnyRecord } from './model';
+import { isNamed, kindOf, NAMED } from './parse/sport';
 import type { NewRecord, Op } from './plan';
 import { displayToM, fmtNum, mToDisplay, type DistanceUnit } from './units';
 import { newId } from './util';
 import { dayPlan, occurrenceId } from './week';
+import { SPORT_WORDS } from './week-words';
 import { fits, type Clock, type When } from './when';
 
-export const ACTIVITY_NAMES: Record<ActivityType, { en: string; da: string }> = {
-  wrestling: { en: 'Wrestling', da: 'Brydning' }, run: { en: 'Run', da: 'Løb' }, walk: { en: 'Walk', da: 'Gåtur' },
-  cycle: { en: 'Cycling', da: 'Cykling' }, swim: { en: 'Swim', da: 'Svømning' }, row: { en: 'Rowing', da: 'Roning' },
-  hike: { en: 'Hike', da: 'Vandretur' }, mobility: { en: 'Mobility', da: 'Mobilitet' }, stairs: { en: 'Stairs', da: 'Trapper' },
-  warmup: { en: 'Warm-up', da: 'Opvarmning' }, recovery: { en: 'Recovery', da: 'Restitution' }, other: { en: 'Activity', da: 'Aktivitet' },
-};
+export const ACTIVITY_NAMES = SPORT_WORDS;
 
 /** What can be said about a practice. Everything may be left out; null takes a value back to unknown. */
 export interface ActivityDetails {
@@ -66,8 +63,13 @@ const said = (c: LogCtx, a: Pick<Activity, 'type' | 'name' | 'durationSec' | 'di
   return a.name ? w : w[0].toLowerCase() + w.slice(1);
 };
 
+/** Football goes in as an "other" called Football; a name of its own stays beside it ("Football, Derby"). */
+const asLogged = (type: ActivityType, name: string | null | undefined, lang: 'en' | 'da' = 'en') => (!isNamed(type) ? { type, name }
+  : { type: 'other' as const, name: !name ? NAMED[type][lang] : kindOf({ type: 'other', name }) === type ? name : `${NAMED[type][lang]}, ${name}` });
+
 /** Log a practice, a run or any other sport. */
-export function logActivity(c: LogCtx, o: ActivityDetails & { type: ActivityType; when?: When; plannedAs?: string } & Once): Logged {
+export function logActivity(c: LogCtx, given: ActivityDetails & { type: ActivityType; when?: When; plannedAs?: string } & Once): Logged {
+  const o = { ...given, ...asLogged(given.type, given.name, c.lang) };
   const f = fields(c, o);
   if ('why' in f) return f;
   const known = Object.fromEntries(Object.entries(f.set).filter(([, v]) => v !== null)) as Partial<Activity>;
@@ -82,9 +84,12 @@ export function logActivity(c: LogCtx, o: ActivityDetails & { type: ActivityType
 }
 
 /** Change a logged practice. A new day keeps its clock time; `when.start: null` makes the time unknown. */
-export function fixActivity(c: LogCtx, id: string, o: ActivityDetails & { type?: ActivityType; when?: WhenFix }): Logged {
+export function fixActivity(c: LogCtx, id: string, given: ActivityDetails & { type?: ActivityType; when?: WhenFix }): Logged {
   const rec = find(c, id, 'activity');
   if (!rec) return no('missing');
+  // football that was really a run doesn't stay a run called Football
+  const old = rec.type === 'other' && given.type !== 'other' && kindOf(rec) !== given.type ? null : rec.name;
+  const o = given.type === undefined ? given : { ...given, ...asLogged(given.type, given.name === undefined ? old : given.name, c.lang) };
   const f = fields(c, o);
   if ('why' in f) return f;
   const was = dayOfRecord(rec, dayStartOf(c));
@@ -146,7 +151,7 @@ export function plannedPractices(records: AnyRecord[], day: string): Practice[] 
   const all = records.filter((r): r is Activity => r.kind === 'activity' && !r.deleted);
   return dayPlan(records, day, day).items.filter((i) => i.sport && i.state !== 'off').map((i) => {
     const type = i.sport!;
-    const last = all.filter((a) => a.type === type && dayOfRecord(a, dayStart) < day).sort((a, b) => (b.startAt ?? b.at) - (a.startAt ?? a.at))[0];
+    const last = all.filter((a) => kindOf(a) === type && dayOfRecord(a, dayStart) < day).sort((a, b) => (b.startAt ?? b.at) - (a.startAt ?? a.at))[0];
     return { id: occurrenceId(i), type, day, ...(i.by ? { loggedId: i.by } : {}),
       ...(last ? { last: { durationSec: last.durationSec, rounds: last.rounds, intensity: last.intensity } } : {}) };
   });

@@ -1,6 +1,6 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["dev.aven2.core.AvenCoreModule", "dev.aven2.core.AvenProblemsModule", "dev.aven2.core.AvenClockModule"]
+    "modules": ["dev.aven2.core.AvenCoreModule", "dev.aven2.core.AvenProblemsModule", "dev.aven2.core.AvenClockModule", "dev.aven2.core.AvenWatchModule"]
   }
 }

@@ -26,6 +26,7 @@ object Surfaces {
   const val WORKOUT = 1
   const val ALERT = 2
   const val SAVED = 3
+  const val TRAIN = 4
   /** Android keeps a channel as first made, so a change to it needs a new id (the first, "aven.workout", was a quiet one). */
   const val CH_WORKOUT = "aven.workout.2"
   /** Where the workout waits while the rest-over alert is up. Android folds two alerting notifications of one app into a
@@ -36,6 +37,8 @@ object Surfaces {
   const val CH_ALERT = "aven.rest-over.alarm"
   /** The reminders after a missed rest: a kind of their own, so he can switch them off in the phone's settings and keep Rest over. */
   const val CH_AGAIN = "aven.rest-missed.alarm"
+  /** Time to train: an ordinary notification with the phone's own sound, to switch off by itself in its settings. */
+  const val CH_TRAIN = "aven.train"
   fun channel(step: Int) = if (step == Nudge.OVER) CH_ALERT else CH_AGAIN
 
   /** Rest over, long enough to feel through a pocket (old Aven's own pattern). */
@@ -62,6 +65,8 @@ object Surfaces {
       NotificationChannel(CH_BEHIND, "Workout, while Rest over is showing", NotificationManager.IMPORTANCE_LOW).apply {
         setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
       })
+    if (nm.getNotificationChannel(CH_TRAIN) == null) nm.createNotificationChannel(
+      NotificationChannel(CH_TRAIN, "Time to train", NotificationManager.IMPORTANCE_HIGH).apply { lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
     nm.deleteNotificationChannel("aven.workout")
     for ((id, name, buzz) in listOf(Triple(CH_ALERT, "Rest over", REST_BUZZ), Triple(CH_AGAIN, "Reminder when you missed it", AGAIN_BUZZ)))
       if (nm.getNotificationChannel(id) == null) nm.createNotificationChannel(NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
@@ -265,6 +270,11 @@ object Surfaces {
     return base(context, CH_WORKOUT).setContentTitle(Words.of(Words.lang(state), "saved"))
       .setContentText("${state.getString("title")} · ${Words.progress(state)}").setAutoCancel(true).setTimeoutAfter(60_000).build()
   }
+
+  /** Today's training and its first set (Remind). A tap opens Aven, where it starts; after four hours it goes by itself. */
+  fun train(context: Context, title: String, text: String): Notification =
+    ownMoment(base(context, CH_TRAIN)).setCategory(Notification.CATEGORY_REMINDER).setContentTitle(title).setContentText(text)
+      .setAutoCancel(true).setTimeoutAfter(4 * 3_600_000L).build()
 
   /** Shown for the moment it takes a service with nothing to show to leave again (WorkoutService). */
   fun leaving(context: Context): Notification {

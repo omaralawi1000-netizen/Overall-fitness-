@@ -2,12 +2,15 @@
  * Training facts for the Coach's fact sheet: the plan for today and the next week, how each lift has moved, sessions per
  * week, and sleep. Code computes every number; the AI only explains them (Answer Bar rule 4).
  */
-import type { Activity, AnyRecord, CustomExercise, HealthDay, Pause, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
+import { knownNights, saidNight } from '../health/sleep';
+import type { Activity, AnyRecord, CustomExercise, HealthDay, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
 import { openDrafts, setsOf, shownNumber, sessionDay } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
-import { exerciseInfo, nextTarget, performancesByExercise } from '../engine/training';
-import { nextInRotation, pauseOn, weekOn, weekPlan } from '../engine/week';
+import { exerciseInfo, nextSet, nextTarget, performancesByExercise, type Suggestion } from '../engine/training';
+import { nextInRotation, type PlannedItem, pauseOn, weekOn, weekPlan } from '../engine/week';
+import { usualMinutes, usualPractice, usualSportStart, usualStart } from '../home/usual';
+import { readTraining } from '../progress/read';
 
 export interface LiftFact {
   exercise: string;
@@ -18,27 +21,39 @@ export interface LiftFact {
   /** how many sessions in a row ended on exactly the same best set (kg × reps) */
   sameInARow: number;
   /** what the next workout asks for in its first set: the app's own target (engine/training `nextTarget`), so the Coach and the workout say the same */
-  next?: { kg: number; reps: number };
+  next?: { kg: number; reps: number; why?: string };
   /** A gain in another comparable working set while the best set was unchanged. */
   otherSetGain?: { kg: number; fromReps: number; toReps: number };
 }
+/** why the next one isn't simply one more rep, in the Coach's own words to pass on */
+const NEXT_WHY: Partial<Record<Suggestion['kind'], string>> = { ease: 'lighter, back after a break', push: 'stuck, so a step heavier for fewer reps', back: 'stuck under the range, so a step lighter for more reps', 'add-weight': 'the top of the range is reached' };
+const upNext = (records: AnyRecord[], id: string): string[] => {
+  const one = nextSet(records, id), two = one && nextSet(records.map((r) => (r.id === one.set.id ? { ...one.set, done: { at: Number.MAX_SAFE_INTEGER } } : r)), id);
+  return [one, two].flatMap((x) => (x ? [`${x.set.type === 'warmup' ? 'warm-up' : 'set'} ${shownNumber(records, x.set)} of ${exerciseInfo(x.slot.exerciseId, records).name}`] : []));
+};
 interface OpenWorkout {
   id: string;
   name: string;
   day: string;
   state: Session['state'];
+  /** the set they are on, and the one after it */
+  next: string[];
   lifts: {
     name: string;
     restSec?: number;
     sets: { ordinal: number; type: WorkSet['type']; state: 'logged' | 'skipped' | 'pending'; values?: SetPlan & Partial<Pick<SetDone, 'rir' | 'rpe'>> }[];
   }[];
 }
+/** one thing on one day of the plan; `time` is set in the plan, `usual` is when they usually do it */
+interface PlanItem { what: string; state?: string; time?: string; usual?: string; minutes?: number }
 export interface TrainingFacts {
-  /** next: the 7 days after today (the week the findings count); later: from the 8th day to the end of next week (Sunday),
-   *  so "next week" is visible on any weekday (1 Dec, gate o05: on a Tuesday, exam week showed only its Monday) */
-  plan: { today?: string; next: { day: string; routine: string }[]; later?: { day: string; routine: string }[]; sportDays: Record<string, string[]>; note?: string;
+  /** next: the lifting of the 7 days after today (the week the findings count) */
+  plan: { today?: string; next: { day: string; routine: string }[]; sportDays: Record<string, string[]>; note?: string;
     /** dates in the next 7 days whose sport differs from the week's (moved, skipped or added once), and what they have */
     sportOn?: Record<string, string[]>;
+    /** every day from today to the end of next week, so "next week" is visible on any weekday (1 Dec, gate o05), with all that is on
+     *  it, sport too: "Tomorrow is free" was said of a wrestling day (24 Dec) */
+    days: { day: string; items: PlanItem[] }[];
     /** a break from the plan, now or in the next 7 days */
     pause?: { from: string; to?: string; reason?: string };
     /** days of the last 7 they said they didn't train */
@@ -129,7 +144,6 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   const sleepDiscrepancies: NonNullable<TrainingFacts['sleepDiscrepancies']> = [];
   const intervals = new Map<string, SleepInterval[]>();
   const totals = new Map<string, SleepDay>();
-  const said = new Map<string, SleepDay>();
   const addInterval = (d: string, start: number, end: number, minutes: number | undefined, source: string, tz: string) => {
     const elapsed = (end - start) / 60000;
     const asleep = minutes ?? elapsed;
@@ -144,7 +158,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   for (const h of health) {
     const d = dayOf(h);
     if (diffDays(today, d) >= 14) continue;
-    if (h.sleepSaid && h.sleepMin) { said.set(d, { hours: h.sleepMin / 60, source: 'their own words' }); continue; }
+    if (saidNight(h)) continue;
     const elapsed = h.sleepStart !== undefined && h.sleepEnd !== undefined ? (h.sleepEnd - h.sleepStart) / 60000 : undefined;
     // more sleep than its times hold: the whole day, with the times of only its longest sleep (as in health/sleep.ts), so only the total is known
     if (elapsed !== undefined && !(h.sleepMin! > elapsed + 1)) addInterval(d, h.sleepStart!, h.sleepEnd!, h.sleepMin && Math.min(h.sleepMin, elapsed), 'health log', h.tz ?? o.tz);
@@ -152,9 +166,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   }
   const conflictingSleepDays: string[] = [];
   for (const [d, list] of intervals) {
-    const sleepDay = sleepHours(list), own = said.get(d);
-    // what they wrote down stays, unless the watch says the same night and knows more about it (as in health/sleep.ts)
-    if (own && !(sleepDay && Math.abs(sleepDay.hours - own.hours) * 60 <= 30)) continue;
+    const sleepDay = sleepHours(list);
     if (!sleepDay) { totals.delete(d); conflictingSleepDays.push(d); continue; }
     // A health-day total has no intervals. Separate logs for the same day may already be included in it.
     const summary = totals.get(d);
@@ -165,7 +177,10 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
       sleepDiscrepancies.push({ day: d, dailyHours: oneDecimal(summary.hours), intervalHours: oneDecimal(sleepDay.hours) });
     } else totals.set(d, { ...summary, episodes: sleepDay.episodes });
   }
-  for (const [d, own] of said) if (!totals.has(d)) totals.set(d, own);
+  // a day the person told about: their words win over the watch, by the same rule as the Health screens
+  const told = new Set(health.filter((h) => saidNight(h) || h.napOwnMin).map(dayOf));
+  if (told.size) for (const n of knownNights(records, { today, now: o.now, tz: o.tz }, 13).nights) if (told.has(n.day)) totals.set(n.day, { hours: n.minutes / 60, source: n.own ? 'told by the person' : 'measured, with a nap they told' });
+  const open = (d: string) => !(told.has(d) && totals.has(d)), conflicts = conflictingSleepDays.filter(open), gaps = sleepDiscrepancies.filter((x) => open(x.day));
   const currentFrom = addDays(today, -6);
   const recent = [...totals].filter(([d]) => d >= currentFrom);
   const nights = recent.map(([, s]) => s.hours);
@@ -184,7 +199,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
     priorFrom: addDays(today, -13), priorTo: addDays(today, -7), currentFrom, currentTo: today, priorDays: prior.length,
     priorAvgHours: oneDecimal(meanHours(prior)), changeHours: oneDecimal(meanHours(nights) - meanHours(prior)),
   } : undefined;
-  return { conflictingSleepDays, ...(sleepDiscrepancies.length ? { sleepDiscrepancies } : {}), ...(heart ? { heart } : {}), ...(sleepComparison ? { sleepComparison } : {}), ...(latestSteps ? { latestSteps } : {}), ...(latestSleep ? { latestSleep } : {}), ...(sleep ? { sleep } : {}) };
+  return { conflictingSleepDays: conflicts, ...(gaps.length ? { sleepDiscrepancies: gaps } : {}), ...(heart ? { heart } : {}), ...(sleepComparison ? { sleepComparison } : {}), ...(latestSteps ? { latestSteps } : {}), ...(latestSleep ? { latestSleep } : {}), ...(sleep ? { sleep } : {}) };
 }
 
 interface WorkingSet { kg: number; reps: number; slotOrder: number; setOrder: number }
@@ -199,6 +214,9 @@ function otherSetGain(earliest: WorkingSet[], latest: WorkingSet[]): LiftFact['o
   return i === -1 ? undefined : { kg: after[i].kg, fromReps: before[i].reps, toReps: after[i].reps };
 }
 
+const ITEM_STATE: Partial<Record<PlannedItem['state'], string>> = { now: 'open now', done: 'done', instead: 'another workout was done instead', off: 'they said they didn\'t' };
+const itemLine = (i: PlanItem) => [`${i.what}${i.state ? ` (${i.state})` : ''}`, i.time ?? (i.usual && `usually ${i.usual}`), i.minutes && `about ${i.minutes} min`].filter(Boolean).join(', ');
+
 export function trainingFacts(records: AnyRecord[], o: TrainingWindow): TrainingFacts {
   const { today, dayStart } = o;
   const dayOf = (r: AnyRecord) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
@@ -206,14 +224,19 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   // ── plan ──
   const routines = new Map(live<Routine>(records, 'routine').map((r) => [r.id, r.name]));
   const plan = live<Plan>(records, 'plan')[0];
-  const out: TrainingFacts['plan'] = { next: [], sportDays: {} };
+  const out: TrainingFacts['plan'] = { next: [], sportDays: {}, days: [] };
   // to the Sunday that ends next week (weeks start on Monday): 7 more days from a Sunday, 13 from a Monday
   const days = weekPlan(records, today, today, ((7 - weekdayOf(today)) % 7) + 8);
   // a rotation's next one has no date: the note has it
   for (const [n, { day, items }] of days.entries()) for (const i of items) if (i.routine && i.from !== 'rotation') {
     if (!n) out.today = [out.today, i.routine.name].filter(Boolean).join(' and ');
-    else (n <= 7 ? out.next : (out.later ??= [])).push({ day: `${day} (${DAYS[weekdayOf(day)]})`, routine: i.routine.name });
+    else if (n <= 7) out.next.push({ day: `${day} (${DAYS[weekdayOf(day)]})`, routine: i.routine.name });
   }
+  const t = readTraining(records, { now: o.now, tz: o.tz }), clock = (min?: number) => (min === undefined ? undefined : `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`), start = clock(usualStart(t));
+  out.days = days.map(({ day, items }) => ({ day, items: items.filter((i) => i.from !== 'rotation').map((i): PlanItem => {
+    const usual = i.time ? undefined : i.sport ? clock(usualSportStart(t, i.sport)) : start, minutes = i.sport ? usualPractice(t, i.sport) : usualMinutes(t, i.routine!.id), state = ITEM_STATE[i.state];
+    return { what: i.sport ? i.sport : i.routine!.name, ...(state ? { state } : {}), ...(i.time ? { time: i.time } : {}), ...(usual ? { usual } : {}), ...(minutes ? { minutes } : {}) };
+  }) }));
   if (plan) {
     if (plan.mode === 'rotation') out.note = `rotation plan: ${plan.rotation.order.flatMap((id) => routines.get(id) ?? []).join(' → ')}, ${plan.rotation.perWeek} a week; next is ${nextInRotation(records)?.name ?? 'unknown'}`;
     for (const [wd, types] of Object.entries(plan.activities)) if (types.length) out.sportDays[DAYS[Number(wd)]] = types;
@@ -237,7 +260,7 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const custom = new Map(records.filter((r): r is CustomExercise => r.kind === 'exercise').map((e) => [e.id, e.name]));
   // The workout page may leave more than one draft open. Give each its date and state, without choosing one for the athlete.
   const openWorkouts = openDrafts(records).filter((s) => (s.startedAt ?? s.at) <= o.now).map((s) => ({
-    id: s.id, name: s.name, day: sessionDay(s, dayStart), state: s.state,
+    id: s.id, name: s.name, day: sessionDay(s, dayStart), state: s.state, next: upNext(records, s.id),
     lifts: setsOf(records, s.id).map(({ slot, sets }) => ({
       name: custom.get(slot.exerciseId) ?? CATALOG_BY_ID.get(slot.exerciseId)?.name ?? slot.exerciseId,
       restSec: slot.restSec,
@@ -306,8 +329,8 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const past = performancesByExercise(records, [...idOf.values()]);
   for (const [l, id] of idOf) {
     const history = (past.get(id) ?? []).filter((p) => sessionDay(p.session, dayStart) <= today);
-    const aim = nextTarget({ records, x: exerciseInfo(id, records), past: history, lastRoutineId: history[0]?.session.routineId, now: o.now }).sets[0];
-    if (aim?.kg !== undefined && aim.reps !== undefined) l.next = { kg: aim.kg, reps: aim.reps };
+    const target = nextTarget({ records, x: exerciseInfo(id, records), past: history, lastRoutineId: history[0]?.session.routineId, now: o.now }), aim = target.sets[0];
+    if (aim?.kg !== undefined && aim.reps !== undefined) l.next = { kg: aim.kg, reps: aim.reps, ...(NEXT_WHY[target.kind] ? { why: NEXT_WHY[target.kind] } : {}) };
   }
   lifts.sort((a, b) => b.best.length - a.best.length || a.exercise.localeCompare(b.exercise));
 
@@ -357,15 +380,16 @@ const asksHeart = (question = '') => /heart|pulse|puls|hrv|rhr|bpm|recovery|read
 
 export function renderTraining(t: TrainingFacts, question?: string): string[] {
   const out: string[] = [];
-  out.push(`PLAN: today ${t.plan.today ?? (t.plan.note ? 'see rotation' : 'no lifting session on file')}`);
+  // each day with its name, its workout and its sport, so what is on it is read and never pieced together
+  const [now, ...ahead] = t.plan.days, on = (items: PlanItem[]) => items.map(itemLine).join('; ') || (t.plan.note ? 'open, see the rotation' : 'nothing');
+  out.push(`PLAN: today ${on(now.items)}`);
   if (t.plan.pause) out.push(`- on a break from the plan${t.plan.pause.reason ? ` (${t.plan.pause.reason})` : ''}: ${t.plan.pause.from} to ${t.plan.pause.to ?? 'when they say they are back'}; nothing is planned in it and nothing in it was missed`);
   if (t.plan.note) out.push(`- ${t.plan.note}`);
-  for (const n of t.plan.next) out.push(`- ${n.day}: ${n.routine}`);
-  if (t.plan.later?.length) out.push(`- later, to the end of next week: ${t.plan.later.map((n) => `${n.day} ${n.routine}`).join(', ')}`);
-  const sport = Object.entries(t.plan.sportDays);
+  const sport = Object.entries(t.plan.sportDays), any = sport.length > 0 || t.plan.days.some((d) => d.items.length);
+  if (any) for (const [n, d] of ahead.slice(0, 7).entries()) out.push(`- ${n ? '' : 'tomorrow, '}${DAYS[weekdayOf(d.day)]} ${d.day}: ${on(d.items)}`);
+  const later = ahead.slice(7).filter((d) => d.items.length);
+  if (later.length) out.push(`- later, to the end of next week: ${later.map((d) => `${DAYS[weekdayOf(d.day)]} ${d.day} ${d.items.map((i) => i.what).join(' and ')}`).join(', ')}`);
   if (sport.length) out.push(`- sport days: ${sport.map(([d, ts]) => `${d} ${ts.join('+')}`).join(', ')}`);
-  const dated = Object.entries(t.plan.sportOn ?? {}).filter(([d, ts]) => ts.length || !t.plan.pause || !pauseOn([{ id: '', ...t.plan.pause } as Pause], d));
-  if (dated.length) out.push(`- sport on these dates only: ${dated.map(([d, ts]) => `${d} (${DAYS[weekdayOf(d)]}) ${ts.join('+') || 'none'}`).join(', ')}`);
   if (t.plan.notTrained) out.push(`- said they did not train on: ${t.plan.notTrained.join(', ')}`);
   out.push(`FINISHED SESSIONS LOGGED PER WEEK (oldest first): ${t.weeks.join(', ')}. A blank date means training is unknown. Use what the person reports; ask only when the answer changes the advice.`);
   if (t.recordedSessions.length) out.push('- finished sessions logged in the last 7 days: ' + t.recordedSessions.map((s) => `${s.day} ${s.name}`).join(', '));
@@ -381,10 +405,11 @@ export function renderTraining(t: TrainingFacts, question?: string): string[] {
       });
       out.push(`- ${lift.name}${lift.restSec === undefined ? '' : `, planned rest ${lift.restSec} s`}: ${sets.join('; ') || 'no sets recorded'}`);
     }
+    if (w.next.length) out.push(`- they are on ${w.next[0]}: a set they tell you now is that one, and what comes next is ${w.next[1] ?? 'the end of the workout'}`);
   }
   if (t.lifts.length) {
     out.push('LIFTS (best working set per session, oldest first):');
-    for (const l of t.lifts) out.push(`- ${l.exercise}: ${l.best.map((b) => `${b.kg}×${b.reps} (${b.day})`).join(', ')}; ${l.status}${l.sameInARow >= 3 ? `; same best set ${l.sameInARow} sessions in a row` : ''}${l.otherSetGain ? `; another working set improved at ${l.otherSetGain.kg} kg from ${l.otherSetGain.fromReps} to ${l.otherSetGain.toReps} reps` : ''}`);
+    for (const l of t.lifts) out.push(`- ${l.exercise}: ${l.best.map((b) => `${b.kg}×${b.reps} (${b.day})`).join(', ')}; ${l.status}${l.sameInARow >= 3 ? `; same best set ${l.sameInARow} sessions in a row` : ''}${l.otherSetGain ? `; another working set improved at ${l.otherSetGain.kg} kg from ${l.otherSetGain.fromReps} to ${l.otherSetGain.toReps} reps` : ''}${l.next ? `; next ${l.next.kg} kg × ${l.next.reps}${l.next.why ? ` (${l.next.why})` : ''}` : ''}`);
   }
   const history = requestedSetHistory(t, question);
   if (history.length > LIFTS_PER_REQUEST) out.push(`Last set details for the most recent ${LIFTS_PER_REQUEST} matching lifts are shown; other lifts are omitted.`);
@@ -429,6 +454,7 @@ export function renderTraining(t: TrainingFacts, question?: string): string[] {
 /** every number in the training block, for the invented-number check */
 export function trainingNumbers(t: TrainingFacts, question?: string): number[] {
   const out = [...t.weeks];
+  for (const d of t.plan.days) for (const i of d.items) out.push(...(i.time ?? i.usual ?? '').split(':').filter(Boolean).map(Number), ...(i.minutes ? [i.minutes] : []));
   for (const w of t.openWorkouts) for (const lift of w.lifts) {
     if (lift.restSec !== undefined) out.push(lift.restSec);
     for (const set of lift.sets) {
@@ -443,6 +469,7 @@ export function trainingNumbers(t: TrainingFacts, question?: string): number[] {
     out.push(l.sameInARow, l.best.length);
     for (const b of l.best) out.push(b.kg, b.reps);
     if (l.otherSetGain) out.push(l.otherSetGain.kg, l.otherSetGain.fromReps, l.otherSetGain.toReps);
+    if (l.next) out.push(l.next.kg, l.next.reps);
   }
   for (const h of requestedSetHistory(t, question).slice(0, LIFTS_PER_REQUEST)) {
     out.push(h.sets.length);

@@ -241,26 +241,22 @@ has passed its whole test yet; 2 and 10 are the closest.
   - It asks Android once for older data too. Without that yes only the last 30 days come.
   - It notes the day's step count each time it reads. Samsung doesn't share steps by the hour (Google's page), so this is
     the only sure way to say "more than you usually have by now". Today a half day is held against whole days.
-- **Today.** The Health tab shows three rows, filled only by old Aven's import. Nothing in the app reads Android's Health
-  Connect yet.
+- **Built 24 December, tried on GitHub's phone with a pretend watch, not on his** (branch `claude/project-thread-l8i1sw`, `docs/health.md` "What comes in from the watch"): the reader with the three
+  things above, late, changed and deleted records, one practice for two loggers and splitting them again, weight and food out to Samsung Health (his yes, 24 Dec), and a plain
+  watch page: connect, last synced, sync now, what Android has switched off, disconnect.
 - **In the test app**, under Health → Sleep and recovery (#195, `docs/health.md`): last night, his normal, heart rate asleep, steps, what stands out, rest per
   muscle, sleep against lifts. Tried twice on 22 December on his real history: four answers were wrong the first time (full
   nights called short, for one), the fixes held the second time, and one more (a long nap taken for the night) is fixed too.
 - *24 Dec:* **a night can be written down by hand now** (branch `claude/project-thread-gwdq5b`): his watch has no night on more than half the days, and until now only the Coach
-  could write one, which the watch then replaced without a word, also with a night it had stopped measuring. For the reader: old Aven's list of watch workouts he deleted (`hcGone`) isn't
-  brought over yet, the reader needs a place for it or they come back; and a night's heart readings go in one short list, because all of it is in every daily copy.
-- **Missing.** The reader itself: records kept by their own ids, late, changed and deleted ones, the practice the watch
-  recorded matched to the one he typed (and split again when that was wrong), and nothing that old Aven wrote there itself,
-  or his weigh-ins come in twice. A watch workout he deleted in old Aven stays deleted. Then his yes to Android's question.
-  Enough for the switch: last night, steps and the watch's workouts.
-- **Missing after the reader**, all of it in old Aven: a watch page (last synced, sync now, whether it also reads while the app is
-  closed, disconnect, and **new:** which kinds of data are switched off in Android), and blood oxygen, VO2 max and heart rate
-  asleep each against his own usual range. Sleep length already has one.
+  could write one, which the watch then replaced without a word, also with a night it had stopped measuring.
+  What he writes down wins now, whatever the watch says.
+- **Missing.** His yes to Android's question and a week on his phone. Then blood oxygen, VO2 max and heart rate asleep each against his own usual range (all in old Aven; sleep
+  length already has one), the night's heart drawn as a curve (the readings are kept), and the real screens.
 - **Not known yet:** whether last night is there in the morning before Samsung Health has been opened. If not, the home
   has to say so. Tested first, because it decides what the morning can show.
 - **What can come:** steps, sleep stages, blood oxygen, VO2 max, workouts with heart rate, and from the watch's body scan
   body fat and calories at rest. Resting heart rate, heart rate variability, breathing and skin temperature have never
-  arrived from Samsung (`docs/research/watch-data-2026-12-22.md` on `claude/project-thread-lz3org`). Lean mass, body water
+  arrived from Samsung (`docs/research/watch-data-2026-12-22.md`). Lean mass, body water
   and bone aren't on
   [Samsung's list](https://developer.samsung.com/health/blog/en/accessing-samsung-health-data-through-health-connect)
   either, so old Aven's rows for them were probably always empty; one look in his backup settles it. Lean mass can be worked
@@ -347,19 +343,27 @@ has passed its whole test yet; 2 and 10 are the closest.
     old Aven: fibre, sugar, saturated fat and salt for the day (kept, not shown), his own corrected copy of a food with
     wrong numbers, more than one portion size on it. **New:** what is left of the day after this portion, before he logs it.
     The Danish
-    product list is from October and nothing renews it. A photo of the plate is something to send the Coach (16), not a
-    feature of its own.
+    product list is from October and nothing renews it. A photo of the plate goes to the Coach (16).
 15. **Fix last week's mistake** (Claude). **New:** a list of recent changes, each with Undo. The app keeps them all, and Undo
     already refuses to overwrite something newer. Today the button is gone after eight seconds. (On a new phone the list
     starts empty.)
-16. **The Coach does what he asks for** (Claude). Logging, corrections and the plan are in. Next come the ones he'd say in a normal week: set a goal, a reminder,
-    open a page. Matching old Aven's 56 is not the aim. It can
-    now look up what old Aven's saw (item 7): what he usually eats with his own amounts, what he wrote on a day, a workout or
-    an exercise, sets per muscle and records, measurements, body fat, oxygen and VO2 max. Still blind to the app itself: "where do I change my target?"
-    gets a guess, because nothing tells it which pages exist. The answer should open the page. Then a photo
-    (a plate comes back as an estimate he can change), and a voice of its own. Until then there is the microphone on his
-    keyboard (without internet: see 5). Claude doesn't turn speech into text, so that needs a pick: the phone's own Danish
-    first, a paid one if it's poor.
+16. **The Coach does what he asks for** (Claude). **Rule since 24 Dec, told to Omar: first everything the old Coach could do, then the new things.** (Before that this
+    line said matching the old one was not the aim. He saw it himself: "Last time I checked, that's already in the code.")
+    - **Old Coach against new, from both codebases (24 Dec).** The logic is taken over, not the look. In the new app nearly everything on this list can be done *by hand*;
+      what is missing is the Coach's hand for it. Ranked by how often he'd use it. **✓ = built 24 Dec** (`docs/coach/IN-APP.md`, "In the app"), in the test app with this branch's pull request.
+      *The new Coach can already:* log food, calories, water, weight, measurements, sets, sport on any day, and what the old one couldn't: sleep; change an amount, put another food in its place, delete; start and
+      shorten a workout; swap, add, remove, reorder in a routine or the open workout; build, rename, delete routines; the week, one day, sports, breaks, gear; calorie, protein and water targets; notes with an end date;
+      look up everything logged and old talks; five charts; the web; Undo.
+      1. ✓ *Many times a day:* **a photo of the plate** (or of a label, a machine, a program: the old one read all four); a food or a whole meal **to another meal or day**, or copied; "that's all I ate today".
+      2. ✓ *Every workout:* **finish it, throw it away, pause, go on**; the rest (start, skip, longer); a note on an exercise; "that set was 8, not 10", also last week's; delete or rename a workout.
+      3. ✓ *Every week:* **a goal with a number and a date**, how it stands, the plan that was agreed and whether it holds, "done" or "dropped"; **open the right page and know how the app works** ("where do I change my target?");
+         **change any setting** (carbs, fat, fibre, default rest, units, language, name, height, when the day starts).
+      4. ✓ (the two charts stand in the Coach's plain card; their look waits). *Now and then:* save a meal, log a saved one by name; a recipe with its numbers from real foods; a food of his own from a label; a day built from muscles ("chest and triceps tomorrow"); a copy of a routine;
+         an exercise of his own; the weight jump of a lift; a chart of volume and of time on the mat; a promise ("log every day this week") that is counted and closed.
+      5. ✓ but for the backup and the habit of swapping back; it speaks when the Coach is opened, not on Home. *By itself, without being asked:* the old one put a note on Today for: a missed or open workout, heavy legs next to wrestling, a stuck lift, a muscle with little work, protein low for days, a goal off its pace or reached, no weigh-in, an old injury
+         ("still true?"), a backup. It learned from what he kept moving or swapping back (twice = a habit). It asked for a goal when there was none. One daily reminder for training (✓ 24 Dec, better than the old one: only on days with something planned, and it says what is first).
+      6. *Voice, not built:* it listened, read aloud and had a full voice screen. Here the keyboard's microphone does the first part; Claude doesn't turn speech into text, so more needs a pick (and the Coach's look).
+      Left out on purpose: colours, backgrounds and cards on Today (the new app has none), favourite foods (what he eats often comes first by itself), calories trimmed after a heavy day (his word, 2 Dec: later).
     - **Exercise swaps (Omar, 22 Dec):** "many exercises are actually good for a swap right now... it's like training the same thing", and "I can
       just ask it, is it a good idea to swap this for this, and what should I swap it for?" So: the Coach spots exercises in the week that
       train the same thing, answers that question with one pick and the reason, and makes the swap with one tap and Undo.
@@ -369,21 +373,21 @@ has passed its whole test yet; 2 and 10 are the closest.
       *Added 24 Dec, logic, test app only:* the kind of movement per exercise, stand-ins best first, what a routine does twice and what the week leaves out (`src/engine/stand-ins.ts`), and
       the Coach swaps, by order or by button, for good, for a day or in the open workout. *Missing:* the swap list on the workout's own screen.
     - **The Coach changes the plan (Omar, 24 Dec: "It needs to do absolutely everything"):** routines, the week, breaks, a whole new plan, one Undo each (`docs/coach/IN-APP.md`, "Changing the plan"). Logic, test app only.
-    - **What a real coach still has that ours doesn't** (24 Dec: Claude Opus, Codex and Gemini Neon each made a list with everything in the app in front of them; this is the three compared, best first):
-      1. *The rest of the hands.* Goals with a number and a date, "am I on track?", finish or tidy up a workout, fix a set from last week, longer rest on one lift, "that's all I ate today", "I didn't train Monday". The app can do nearly all of it; the Coach can't yet.
-      2. *Did it work?* Every change keeps why it was made and what it should do. Weeks later: it worked, it didn't, never really tried, or can't tell, and what now. What is solved stops coming up. All three call this the difference between an assistant and a coach (item 17).
-      3. *The first talk* (item 21): goal, days, sports, gear, one question at a time; and it takes over a program he pastes.
-      4. *Knows his gym and his body:* what each place has, seat and pin, what he hates, what hurts. One truth when he and the watch disagree about a night, and one meaning of "stuck".
-      5. *Reminders on the phone*, set by talking, for a time or after a sport.
-      6. *Speaks first:* one line at the right moment, quiet otherwise. Goes with the Coach's look.
-      7. *Knows what he is looking at:* "is this worth doing?" on an exercise, a meal or a chart.
-      8. *A photo* of a plate or a label.
-      Later: patterns over months, plans for a tournament or a trip that end by themselves, running plans, the calendar. Left out, all agree: live voice chat, automatic calorie changes, form-checking from video, social feeds.
+    - **After that, what a real coach still has** (24 Dec: Claude Opus, Codex and Gemini Neon each made a list; this is the three compared, best first). The weeks played with the Coach (24 Dec) decide the final order.
+      1. ✓ *Did it work?* (24 Dec, test app only, `docs/coach/IN-APP.md`) Every change keeps why it was made and what it should do. Weeks later: it worked, it didn't, never really tried, or can't tell, and what now. What is solved stops coming up. Old Aven did this for goals only
+         ("we agreed 9 reps; it's been 8, 8, 8, 8"). Here it only asks after the next workout, when he asked it to. All three call this the difference between an assistant and a coach (item 17).
+      2. ✓ *The first talk* (item 21): goal, days, sports, gear, one question at a time; and it takes over a program he pastes or photographs. Old Aven had a form.
+      3. *Knows his gym and his body:* what each place has, seat and pin, what he hates, what hurts. One truth when he and the watch disagree about a night, and one meaning of "stuck".
+      4. *Reminders on the phone*, set by talking, for a time or after a sport.
+      5. ✓ when the Coach is opened. *Speaks first:* one line at the right moment, quiet otherwise. On other screens it goes with the Coach's look.
+      6. *Knows what he is looking at:* "is this worth doing?" on an exercise, a meal or a chart (old Aven: a long press).
+      How he logs food, his words, 24 Dec: "Sometimes tap my usual meal if that's what I ate. Say it out loud, like 500 grams of skyr, 200 grams of blueberries or something like that. And sometimes also take a photo."
+      Later: patterns over months, plans for a tournament or a trip that end by themselves, running plans, the calendar. Left out, all agree: automatic calorie changes, form-checking from video, social feeds.
 17. **The Coach looks ahead and looks back, quietly** (Claude, eyes). One line on the home, one after a workout, one on
     Sunday. The part worth the most: every change it makes keeps its reason and what it expected, and weeks later the Coach
     compares. "You finished both shorter sessions; the sick Thursday didn't count." It says "too early" or "can't tell" when
-    that's the truth (#166 §7.3). Old Aven never did that. What it did do, on his own ask of 26 October, and the new one
-    doesn't: while he loses weight it watched whether his main lifts fell, the early sign of losing muscle, and said so.
+    that's the truth (#166 §7.3). Old Aven never did that. ✓ 24 Dec, test app only (`docs/coach/IN-APP.md`, "Did it work?"), with
+    what old Aven did do, on his own ask of 26 October: while he loses weight it watches whether his main lifts fall, the early sign of losing muscle, and says so.
     The app already works out five things without AI (`src/coach/findings.ts`: a stalled lift, fewer workouts, a goal off its
     pace, a heavy week, a food log too thin to trust), but they only come up when he asks. The home says one line
     per moment (`src/home/moments.ts`) and none of them is one of these yet. Old Aven also noticed: heavy legs the day before or after wrestling,
@@ -409,8 +413,8 @@ has passed its whole test yet; 2 and 10 are the closest.
     **Omar, 22 Dec:** his goal is "something the coach should ask you when you start using the app", so the Coach's talk asks for the goal
     (stronger, bigger, leaner), the sports with their days and times, and the program he follows now.
     *There already:* the questions (`docs/COACH.md` §6), goals as memory the Coach reads, sports with days and times in the week, routines,
-    and a starter week from the same answers. *Missing:* the talk itself, one place that saves all its answers (`onboard_profile` and
-    `set_goal` are planned, not built), and reading in a program he types or photographs instead of building it by hand.
+    and a starter week from the same answers. *Built 24 Dec, needs a key:* the talk itself, the first week from it,
+    first calories and protein, and a program read from a photo or a paste (`docs/coach/IN-APP.md`, "The first talk"). *Missing:* the first screen with the two ways, and the same talk without a key.
 22. **It looks like an app** (eyes). **New:** there is no icon, launch picture or version number yet (the notifications have a plain barbell since 23 Dec).
 23. **Danish all the way** (Claude, then a Danish reader). The app is fixed to English and doesn't listen to the language
     setting. About 60 texts and the camera question have no Danish.
@@ -458,7 +462,7 @@ spreadsheet, left and right side logged apart.
 | The Coach sees one fixed page of facts and can't look back | Fixed: it looks in his log for any dates, in the test app (#205) | The Coach exam, then the phone | Yes |
 | The new numbers were only tried on made-up data | Run twice on his real backups on 22 December, read only. First nine wrong answers, eight of them fixed; the fixes held, and the few small ones the second run found are fixed too (#193, #195) | The ninth comes with the import | Yes |
 | Targets have no history | Open. The import skips the old ones | Item 9 | Yes |
-| Nothing reads the watch's data | Open | Item 8 | Yes, then his yes to Android |
+| Nothing reads the watch's data | Built 24 December, tried with a pretend watch only | Item 8 | His yes to Android, then a week on his phone |
 | The phone never rang with the screen locked, and never asked if it may | In the test app, #201; a rest that ran out on the locked OnePlus gave its alert | The rest of the phone test in `docs/native-app.md` | With his hands |
 | Next weight after an unusual week | In the test app, #193 | The OnePlus | Yes |
 | Food search by name failed at times | Fixed, in the test app (#189) | The OnePlus | Yes |
@@ -613,10 +617,7 @@ screen by screen. By now all of them have had it. It found about 40 missing deta
   picks the right one. A key for speech comes back only if the phone's own Danish isn't good enough (16).
 - Switches for two workout views, water amounts, how pages move, the frame rate and online food search: the design decides,
   the water button remembers his last amounts, and online search only runs when he asks for it.
-- Route maps: nothing he uses reads them.
-- Writing food and weight into Health Connect. *24 Dec, corrected:* this said nothing he uses reads them, but old Aven does it because he asked
-  (20 October: "weight and nutrition, from Aven"), so Samsung Health shows both today and stops on moving day. Small once the
-  reader is there (8), and it must never read its own numbers back in. **Ask him once, with item 8.**
+- Route maps: nothing he uses reads them. (Food into Health Connect was here too; he wants it, 24 December.)
 - A world food list and exercise videos: thousands of doubtful entries and a lot of space. Danish foods he can trust, and
   the drawn figures.
 - A guest mode for a friend who borrows the phone: start an empty workout and throw it away.

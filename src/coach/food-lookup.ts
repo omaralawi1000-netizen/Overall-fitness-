@@ -24,7 +24,7 @@ const W0 = '(?<![\\p{L}\\p{N}_])', W1 = '(?![\\p{L}\\p{N}_])';
 /** a food's own figures: what it holds per 100 g, a serving or a pack */
 const NUTRIENT = new RegExp(`${W0}(?:protein|kcal|calories?|kalorie\\w*|energi|energy|fat|fedt|carbs?|carbohydrates?|kulhydrat\\w*|sugar|sukker|fib(?:er|re)|kostfibre|macros?|makro\\w*|nutrition(?:al)?(?: facts| info)?|næringsindhold|næringsværdi\\w*)${W1}`, 'iu');
 /** a question about how much someone should eat, or what research says, is knowledge, not one food's label */
-const KNOWLEDGE = new RegExp(`${W0}(?:research|stud(?:y|ies)|evidence|meta-?analys\\w*|forskning\\w*|undersøgelse\\w*|per kg|pr\\.? kg|/kg|intake|indtag\\w*|should i|do i need|how much should|hvor meget skal|hvor meget bør|bør jeg|skal jeg|recommend\\w*|anbefal\\w*|timing|deficit|underskud|surplus|overskud|bulk\\w*|cut(?:ting)?|my (?:target|goal)s?|mit mål|mine mål)${W1}`, 'iu');
+const KNOWLEDGE = new RegExp(`${W0}(?:research|stud(?:y|ies)|evidence|meta-?analys\\w*|forskning\\w*|undersøgelse\\w*|per kg|pr\\.? kg|/kg|intake|indtag\\w*|should i|do i need|how much should|hvor meget skal|hvor meget bør|bør jeg|skal jeg|recommend\\w*|anbefal\\w*|timing|deficit|underskud|surplus|overskud|bulk\\w*|cut(?:ting)?|my (?:target|goal)s?|mit mål|mine mål|(?:can|could|may) i (?:still )?eat|(?:kan|må) jeg (?:godt )?spise|burn(?:ed|t|s)?|forbrændt|brændt|(?:watch|ur) (?:says|said|siger|sagde))${W1}`, 'iu');
 
 /** a question about his own log ("How much protein have I eaten today?"): his fact sheet answers it, no food to look up.
  *  Only when the sentence ends there, so "jeg har spist 200 g skyr, hvor meget protein er der i?" still looks skyr up;

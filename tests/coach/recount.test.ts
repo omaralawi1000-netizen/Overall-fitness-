@@ -86,3 +86,18 @@ it('without a change nothing is touched', async () => {
   await p.tell('I ate 375 g moussaka', 'Good.', [moussaka]);
   expect(await p.tell('what should I eat for dinner?', 'You have 140 g protein left, so chicken.')).toContain('You have 140 g protein left, so chicken.');
 });
+
+describe('the day after a food it knows better than the Coach', () => {
+  // the Coach guesses 700 kcal and 30 g; last week's own lasagne, the one the app logs again, had 600 kcal and 40 g
+  const then = async (words: string, lang: 'en' | 'da' = 'en') => {
+    const p = await person(lang);
+    await p.tell(lang === 'da' ? 'jeg spiste 375 g moussaka' : 'I ate 375 g moussaka', 'Good.', [moussaka]);
+    await p.f.e.commit({ type: 'import', label: 'last week', source: 'tap', ops: [{ op: 'create', record: { id: 'own', kind: 'food', day: '2026-10-27', at: p.f.c.now() - 6 * 86_400_000, name: 'Lasagne', meal: 'dinner', dataSource: 'custom', portion: { amount: 400, unit: 'g' }, grams: 400, estimated: false, nutrients: { kcal: 600, protein: 40, carbs: 50, fat: 25 } } as NewRecord }] });
+    return p.tell(lang === 'da' ? 'vi fik lasagne hos min mor, jeg tror jeg spiste omkring 400 g' : 'we had lasagne at my moms, I think I ate like 400 g', words, [{ how: 'do', name: 'log_food', food: 'Lasagne', amount: 400, unit: 'g', kcal: 700, protein: 30 }]);
+  };
+  it("the Coach's own sum gives way to the app's", async () => {
+    expect(await then("That puts you around 1,200 kcal today. You're at 55 g protein now.")).toContain("That puts you around 1,100 kcal today. You're at 65 g protein now.");
+    expect(await then('Så er du på 1.200 kcal nu.', 'da')).toContain('Så er du på 1.100 kcal nu.');
+    expect(await then('1,300 kcal left today.')).toContain('1,400 kcal left today.');
+  });
+});

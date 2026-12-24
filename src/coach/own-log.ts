@@ -11,19 +11,17 @@ import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, Routin
 import { matchExercises, SURE } from '../engine/parse/workout';
 import { readSport } from '../engine/parse/sport';
 import type { NewRecord, Op } from '../engine/plan';
-import { exerciseInfo, exerciseName } from '../engine/training';
-import { diffDays } from '../engine/time';
+import { exerciseInfo, exerciseName, nextSet } from '../engine/training';
 import { newId } from '../engine/util';
 import { dayPlan } from '../engine/week';
 import { cameBack, sessionDay, setsOf } from '../engine/workout';
-import { knownNights } from '../health/sleep';
 import { currentWorkouts } from './short-workout';
 
 export type OwnLog =
   /** sets he did: into the workout that is open, else into that day's workout */
   | { name: 'log_sets'; exercise: string; sets: number; reps: number; kg: number; day: string }
-  /** nap: only a nap is known, nothing of the night (set by the code, never by the model) */
-  | { name: 'log_sleep'; minutes: number; day: string; nap?: true }
+  /** `napMin`: how many of the minutes were a nap (coach.ts `withNaps`) */
+  | { name: 'log_sleep'; minutes: number; day: string; napMin?: number }
   | { name: 'log_measure'; part: BodyPart; cm: number; day: string }
   /** one entry of the log, by the id on the fact sheet */
   | { name: 'delete_entry'; entryId: string };
@@ -66,7 +64,9 @@ export function currentSlot(records: AnyRecord[], sessionId: string) {
   const at = (g?: (typeof groups)[number]) => Math.max(0, ...(g?.sets.map((s) => s.done?.at ?? 0) ?? []));
   // two lifts told in one message carry the same time: the later one is where he is
   const last = groups.reduce<(typeof groups)[number] | undefined>((a, g) => (at(g) && at(g) >= at(a) ? g : a), undefined);
-  return last?.left.length ? last : groups.find((g) => g.left.length) ?? last;
+  // the set the screen shows next: in a superset that is the other exercise, not one more of the same
+  const next = nextSet(records, sessionId)?.slot.id;
+  return groups.find((g) => g.slot.id === next) ?? last;
 }
 
 const finishedOn = (records: AnyRecord[], day: string, dayStart: number) =>
@@ -75,20 +75,38 @@ const finishedOn = (records: AnyRecord[], day: string, dayStart: number) =>
 /** "bench warm-up": the numbers are a warm-up set, not the first working one */
 const CORRECTION = /[\s,(]*(?<![\p{L}])(?:correction|rettelse)(?![\p{L}])\)?/iu;
 const WARMUP = /[\s,(]*(?<![\p{L}])(?:warm(?:ed|ing)?[\s-]?ups?|opvarmning\p{L}*)(?![\p{L}])\)?/iu;
+const bare = (said: string) => said.replace(WARMUP, '').replace(CORRECTION, '').trim();
+/** "80 for 8, then 7" told as two entries: a set with no exercise named belongs to the one named before it, else to the
+ * one he was on when he said it (by its id). Looked up set by set, the second would land on the next exercise (Codex, 24 Dec). */
+export function sameLift<T extends { name: string }>(told: T[], records: AnyRecord[], now: number, today: string): T[] {
+  let lift: string | undefined;
+  return told.map((a) => {
+    const set = a as unknown as OwnLog;
+    if (set.name !== 'log_sets') return a;
+    const said = bare(set.exercise);
+    if (said) { lift = said; return a; }
+    const open = lift || set.day !== today ? undefined : underWay(records, now);
+    lift ??= open && currentSlot(records, open.id)?.slot.exerciseId;
+    return lift ? { ...a, exercise: `${lift} ${set.exercise}`.trim() } : a;
+  });
+}
+const underWay = (records: AnyRecord[], now: number) => currentWorkouts(records, now).find((s) => s.state === 'active' || s.state === 'paused');
 function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string, dayStart: number): Made {
-  const type = WARMUP.test(p.exercise) ? 'warmup' as const : 'working' as const, fix = CORRECTION.test(p.exercise), said = p.exercise.replace(WARMUP, '').replace(CORRECTION, '').trim();
+  const type = WARMUP.test(p.exercise) ? 'warmup' as const : 'working' as const, fix = CORRECTION.test(p.exercise), said = bare(p.exercise);
   const lang = c.lang ?? 'en', da = lang === 'da';
-  const open = p.day === today ? currentWorkouts(c.records, c.now).find((s) => s.state === 'active' || s.state === 'paused') : undefined;
-  const id = said ? exerciseFor(c.records, said, open) : open && currentSlot(c.records, open.id)?.slot.exerciseId;
+  const open = p.day === today ? underWay(c.records, c.now) : undefined;
+  const slots = open ? setsOf(c.records, open.id).map((g) => g.slot.exerciseId) : [];
+  const id = said ? slots.find((x) => x === said) ?? exerciseFor(c.records, said, open) : open && currentSlot(c.records, open.id)?.slot.exerciseId;
   if (!id) return { why: 'no such exercise' };
   const info = exerciseInfo(id, c.records);
   const one = { type, ...(p.kg > 0 ? { kg: p.kg, unit: 'kg' as const } : {}), reps: p.reps };
   const label = `${exerciseName(info, lang)}, ${type === 'warmup' ? (da ? 'opvarmning ' : 'warm-up ') : ''}${p.sets > 1 ? `${p.sets} ${da ? 'sæt' : 'sets'} · ` : ''}${p.kg > 0 ? `${fmtNum(p.kg, lang, 2)} kg × ` : ''}${p.reps}${p.kg > 0 ? '' : ' reps'}`;
   if (fix) {
     const session = open ?? finishedOn(c.records, p.day, dayStart);
-    const done = session ? setsOf(c.records, session.id).filter((g) => g.slot.exerciseId === id).flatMap((g) => g.sets).filter((s) => s.done).sort((a, b) => a.done!.at - b.done!.at || a.order - b.order).slice(-p.sets) : [];
-    if (!done.length) return { why: 'no such set' };
-    return { label: `${da ? 'rettede' : 'corrected'} ${label}${dayPart(p.day, today, da)}`, ops: [...done.map((s): Op => ({ op: 'update', id: s.id, ifRev: s.rev, set: { done: { ...s.done!, ...(p.kg > 0 ? { kg: p.kg } : {}), reps: p.reps } } })), { op: 'update', id: session!.id, ifRev: session!.rev, set: {} }] };
+    const done = session ? setsOf(c.records, session.id).filter((g) => g.slot.exerciseId === id).flatMap((g) => g.sets).filter((s) => s.done && (type === 'working' || s.type === 'warmup')).sort((a, b) => a.done!.at - b.done!.at || a.order - b.order).slice(-p.sets) : [];
+    // nothing to put right yet: then it is the first one ("correction" said of a set that was never logged)
+    if (!done.length) return open ? sets(c, { ...p, exercise: `${id}${type === 'warmup' ? ' warm-up' : ''}` }, today, dayStart) : { why: 'no such set' };
+    return { label: `${da ? 'rettede' : 'corrected'} ${label}${dayPart(p.day, today, da)}`, ops: [...done.map((s): Op => { const { entered, ...was } = s.done!; return { op: 'update', id: s.id, ifRev: s.rev, set: { done: { ...was, ...(p.kg > 0 ? { kg: p.kg } : entered ? { entered } : {}), reps: p.reps } } }; }), { op: 'update', id: session!.id, ifRev: session!.rev, set: {} }] };
   }
   if (open) {
     const group = setsOf(c.records, open.id).filter((g) => g.slot.exerciseId === id).sort((a, b) => Number(b.sets.some((s) => !s.done)) - Number(a.sets.some((s) => !s.done)))[0];
@@ -136,10 +154,8 @@ export function checkOwnLog(p: OwnLog, c: LogCtx, today: string, dayStart: numbe
       return made.ok ? { label: `${(da ? 'loggede ' : 'logged ') + BODY_PARTS[p.part][da ? 'da' : 'en'].toLowerCase()} ${fmtNum(p.cm, c.lang ?? 'en', 1)} cm${dayPart(p.day, today, da)}`, ops: made.action.ops! } : { why: `the measurement could not be saved (${made.why})` };
     }
     case 'log_sleep': {
-      // a remark doesn't replace a whole night the watch measured; a piece of one, a nap or two sources that differ it settles
-      const measured = knownNights(c.records.filter((r) => r.kind === 'sleep'), { today, now: c.now, tz: c.tz }, diffDays(today, p.day) + 60).nights;
-      if (measured.some((n) => n.day === p.day)) return { why: 'the watch has that night' };
-      const made = logSleep(c, p);
+      // what he says wins over the watch, whose own record stays as it is (src/health/sleep.ts)
+      const made = logSleep(c, { ...p, day: p.day === today ? undefined : p.day });
       return made.ok ? { label: `${da ? 'loggede søvn' : 'logged sleep'} ${sleepWords(c, p.minutes)}${dayPart(p.day, today, da)}`, ops: made.action.ops! }
         : { why: made.why === 'same' ? 'that sleep is already logged' : `the sleep could not be saved (${made.why})` };
     }

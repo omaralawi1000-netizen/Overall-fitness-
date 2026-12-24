@@ -71,6 +71,10 @@ function validCheckIn(v: unknown): boolean {
     (v.outcome === undefined || (dictionary(v.outcome) && text(v.outcome.text) && number(v.outcome.at)));
 }
 
+const validTrial = (v: unknown): boolean => dictionary(v) && string(v.aim) && isDayKey(v.from) && isDayKey(v.look) && string(v.change) && text(v.label) &&
+  optional(v, ['exerciseId', 'was', 'routineId', 'way'], string) && optional(v, ['to'], number) && optional(v, ['asked'], isDayKey) &&
+  (v.outcome === undefined || (dictionary(v.outcome) && string(v.outcome.how) && text(v.outcome.text) && isDayKey(v.outcome.day)));
+
 const validTargetsWas = (v: unknown) => v === undefined || (dictionary(v) && Object.values(v).every((l) => Array.isArray(l) &&
   l.every((x) => dictionary(x) && isDayKey(x.to) && (x.value === null || number(x.value)))));
 
@@ -154,23 +158,25 @@ export function checkRecord(r: unknown): string | null {
       break;
     case 'settings':
       if ((o.body !== undefined && !(dictionary(o.body) && optional(o.body, ['birthYear', 'heightCm', 'goalWeightKg'], number) && optional(o.body, ['sex'], string))) ||
-        !dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !validTargetsWas(o.targetsWas) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string') ||
+        !dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !validTargetsWas(o.targetsWas) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string') || (o.coachFirst !== undefined && o.coachFirst !== 'off') || (o.trainAt !== undefined && !isClock(o.trainAt)) ||
         (o.weightSteps !== undefined && !(numbers(o.weightSteps) && Object.values(o.weightSteps as object).every((n) => n > 0)))) return 'bad settings';
       break;
-    case 'coachItem': if (!string(o.stage) || typeof o.text !== 'string' || (o.checkIn !== undefined && !validCheckIn(o.checkIn))) return 'bad coach item'; break;
+    case 'coachItem': if (!string(o.stage) || typeof o.text !== 'string' || (o.checkIn !== undefined && !validCheckIn(o.checkIn)) || (o.trial !== undefined && !validTrial(o.trial))) return 'bad coach item'; break;
     case 'water': if (!number(o.ml)) return 'bad water amount'; break;
     case 'bodyweight': if (!number(o.kg) || !optional(o, ['entered'], validEntered)) return 'bad bodyweight'; break;
     case 'measurement': if (!number(o.cm) || !string(o.part) || !optional(o, ['entered'], validEntered)) return 'bad measurement'; break;
     case 'sleep':
-      if (!number(o.start) || !number(o.end) || !optional(o, ['avgHr'], number) ||
+      if (!number(o.start) || !number(o.end) || !optional(o, ['avgHr', 'arrivedAt'], number) || !optional(o, ['hcId', 'app'], string) ||
+        (o.heart !== undefined && !(Array.isArray(o.heart) && o.heart.every((v) => v === null || number(v)))) ||
         (o.stageList !== undefined && !(Array.isArray(o.stageList) && o.stageList.every((v) => dictionary(v) && string(v.stage) && number(v.at) && number(v.min))))) return 'bad sleep';
       break;
     case 'healthDay':
-      for (const k of ['steps', 'activeKcal', 'totalKcal', 'distanceM', 'floors', 'restHr', 'hrv', 'spo2', 'respRate', 'vo2max', 'weightKg', 'bodyFat', 'leanKg', 'bmr', 'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'sleepStart', 'sleepEnd'])
+      for (const k of ['steps', 'activeKcal', 'totalKcal', 'distanceM', 'floors', 'restHr', 'hrv', 'spo2', 'respRate', 'vo2max', 'weightKg', 'bodyFat', 'leanKg', 'bmr', 'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'sleepStart', 'sleepEnd', 'napOwnMin'])
         if (o[k] !== undefined && !number(o[k])) return 'bad health reading';
+      if (o.stepsAt !== undefined && !(Array.isArray(o.stepsAt) && o.stepsAt.every((v) => Array.isArray(v) && v.length === 2 && v.every(number)))) return 'bad step readings';
       if (o.sleepSaid !== undefined && o.sleepSaid !== true) return 'bad health reading';
       break;
-    case 'activity': if (!optional(o, ['durationSec'], number) || !string(o.type)) return 'bad activity'; break;
+    case 'activity': if (!optional(o, ['durationSec'], number) || !string(o.type) || (o.notSame !== undefined && !strings(o.notSame))) return 'bad activity'; break;
   }
   return null;
 }
@@ -303,6 +309,12 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
   for (const ch of [...action.changes].reverse()) {
     const cur = current.get(ch.id);
     const mine: Conflict[] = [];
+    // The Coach's note of what a change was for, looked at since, never stands in the way of taking the change back.
+    if (ch.kind === 'coachItem' && ch.after.trial) {
+      if (cur && !cur.deleted && !ch.before) ops.push({ op: 'delete', id: ch.id });
+      else if (cur && !cur.deleted && deepEqual(cur.trial, ch.after.trial)) ops.push({ op: 'update', id: ch.id, set: { trial: ch.before!.trial } });
+      continue;
+    }
     // The Coach's first target may create default settings. A later target or profile edit must survive Undo.
     if (!ch.before && ch.kind === 'settings' && action.type === 'coach.set_target' && cur && !cur.deleted && cur.rev > 1) {
       const written = ch.after.targets as Record<string, number>;

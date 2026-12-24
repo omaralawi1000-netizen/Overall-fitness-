@@ -6,6 +6,7 @@ import type { Op } from '../engine/plan';
 import { cameBack, setsOf, shownNumber } from '../engine/workout';
 import type { ModelReply } from './coach';
 import { currentSlot } from './own-log';
+import { findExercise } from './plan-words';
 import { currentWorkouts } from './short-workout';
 
 /** Local-only. The target and revision come from the athlete's workout, never from a model. */
@@ -48,6 +49,13 @@ export function checkedSetLog(records: AnyRecord[], p: SetLog, now: number, da: 
   return { label, ops };
 }
 
+/** the exercise of the open workout a name means */
+function liftIn(records: AnyRecord[], said: string, now: number): string | undefined {
+  const open = currentWorkouts(records, now).filter((s) => s.state === 'active');
+  const got = open.length === 1 ? findExercise(records, said, setsOf(records, open[0].id).map((g) => g.slot.exerciseId)) : undefined;
+  return got && 'id' in got ? got.id : undefined;
+}
+
 const key = (s: string) => s.toLocaleLowerCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export function localSetReply(records: AnyRecord[], context: SetContext, text: string, now: number, da: boolean): ModelReply | undefined {
@@ -73,7 +81,10 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   const selected = Number.isSafeInteger(ordinal) && ordinal > 0 && !(match?.[2].toLowerCase() === 'set' && number === 'to') ? match : null;
   // "sæt 30 gram mandler på" is food put on the log, not set number 30
   if (selected && !selected[1] && /^(?:g|gram|gr|ml|cl|dl|l|liter|kg|kcal|stk|skiver?|slices?|grams?)(?!\p{L})/iu.test(selected[4])) return;
-  const phrase = selected?.[4] ?? words.replace(/^(?:(?:this|the|my|mit|dette)\s+)?(?:set|sæt)\s*[:,]\s*/iu, '');
+  // "bench 95 for 8": the next set of that one, when it is in the open workout
+  const lead = selected || correct ? null : /^(?:(?:did|hit|got|tog|lavede)\s+)?(\p{L}[\p{L}' -]{2,40}?)\s*[,:]?\s+(\d.*)$/iu.exec(words);
+  const lift = lead && !explicit && !/^(?:set|sæt|for|with|at|med|på)$/iu.test(lead[1]) ? liftIn(records, lead[1], now) : undefined;
+  const phrase = selected?.[4] ?? (lift ? lead![2] : undefined) ?? words.replace(/^(?:(?:this|the|my|mit|dette)\s+)?(?:set|sæt)\s*[:,]\s*/iu, '');
   const ask = () => say('Which set? Give the exercise, set number and what you lifted.', 'Hvilket sæt? Skriv øvelsen, sætnummeret og det, du løftede.');
   if (/[?]/u.test(clean) || /[−-]\s*\d|;|\b(?:or|eller)\b/iu.test(phrase)) return explicit || selected ? ask() : undefined;
   const reading = understand(phrase, { workoutOpen: true });
@@ -90,7 +101,7 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   if (!sessions.length) return say('Start or resume your workout before logging a set.', 'Start eller genoptag dit pas, før du logger et sæt.');
   // the set just logged is done: the next numbers are the next set, not that one again
   const open = context.windowSet && records.some((r) => r.id === context.windowSet!.id && r.kind === 'set' && !r.done) ? context.windowSet : undefined;
-  const binding = selected ? undefined : correct ? context.lastLoggedSet : open;
+  const binding = selected || lift ? undefined : correct ? context.lastLoggedSet : open;
   let rows = sessions.flatMap(session => setsOf(records, session.id).flatMap(({ slot, sets }) => {
     const def = exercise(records, slot.exerciseId);
     if (selected?.[1] && ![slot.exerciseId, def?.name, def?.nameDa, ...(def?.aka ?? [])].some(n => n && key(n) === key(selected[1]))) return [];
@@ -99,7 +110,7 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   }));
   // "60 for 8" in the middle of a workout: the next set of the exercise he is on
   if (!binding && !selected && !correct && sessions.length === 1) {
-    const next = currentSlot(records, sessions[0].id);
+    const next = lift ? setsOf(records, sessions[0].id).find((g) => g.slot.exerciseId === lift && g.sets.some((s) => !s.done && !s.skipped && !s.trimmed)) : currentSlot(records, sessions[0].id);
     rows = rows.filter((s) => s.slotId === next?.slot.id && (s.type !== 'warmup' || rows.every((r) => r.slotId !== next.slot.id || r.type === 'warmup'))).slice(0, 1);
   }
   if (rows.length !== 1 || (!binding && !selected && (sessions.length !== 1 || correct))) return named || correct ? ask() : undefined;

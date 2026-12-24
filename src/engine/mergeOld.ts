@@ -16,7 +16,7 @@ import { joinTargets } from './target-days';
 import { exerciseInfo } from './training';
 import { deepEqual } from './util';
 import { importedWeek } from './week';
-import { SPORT_WORDS } from './week-words';
+import { sportText } from './week-words';
 
 export type Fields = Record<string, unknown>;
 
@@ -457,7 +457,7 @@ function mergePlan(base: Partial<Plan> | undefined, mine: Plan, old: Plan, c: Me
     else if (s === 'old') { weekly[d] = is; took(`${WEEKDAY[d]}: ${name(was)} → ${name(is)}`); }
     else if (s === 'clash') kept(`${WEEKDAY[d]} ${name(was)} (old Aven says ${name(is)})`);
     const a = mine.activities[d] ?? [], z = old.activities[d] ?? [], t = side(b.activities[d] ?? [], a, z);
-    const words = (l: ActivityType[]) => (l.length ? l.map((x) => SPORT_WORDS[x].en.toLowerCase()).join(' and ') : 'no sport');
+    const words = (l: ActivityType[]) => (l.length ? l.map((x) => sportText(x, 'en')).join(' and ') : 'no sport');
     if (t === 'old') { if (z.length) sports[d] = z; else delete sports[d]; took(`${WEEKDAY[d]}: ${words(a)} → ${words(z)}`); }
     if (t === 'clash') kept(`${WEEKDAY[d]} ${words(a)} (old Aven says ${words(z)})`);
   }

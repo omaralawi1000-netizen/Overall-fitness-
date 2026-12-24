@@ -12,7 +12,9 @@ import { Home } from './home/Home';
 import { CoachLayer } from './coach/CoachScreen';
 import { useAutoBackup } from './data/autoBackup';
 import { useLiveWorkout } from './data/liveWorkout';
+import { useTrainReminder } from './data/trainReminder';
 import { useProofRunner } from './data/proofRunner';
+import { useWatch } from './data/watch';
 import { goBack, provide, push, useNav, type Tab } from './nav';
 import { Stack } from './ui/Stack';
 import { Tabs } from './ui/Tabs';
@@ -38,6 +40,10 @@ export default function App() {
   useAutoBackup();
   // the open workout on the lock screen: Done, +30, Skip, and a rest's end is heard (src/native/data/liveWorkout.ts)
   useLiveWorkout();
+  // "Time to train", once a time is set (src/native/data/trainReminder.ts)
+  useTrainReminder();
+  // the watch's numbers in, weight and food out, once it is connected (src/native/data/watch.ts)
+  useWatch();
   // test builds only: the emulator rehearsals' backup steps (src/native/data/proofRunner.ts)
   useProofRunner();
   // You is a page pushed over whatever shows (the glyph at the home's top right), not a tab (DESIGN.md 7)

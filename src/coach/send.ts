@@ -6,12 +6,14 @@
  * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
  */
 import { dayInDoubt, localLog, localUndo, localYesNo, waterQuestion, weightQuestion, type OpenPick } from './local-log';
+import { localInApp } from './local-in-app';
 import { localPlan } from './local-plan';
+import { localFeel } from './set-feel';
 import { localSetReply, type SetContext } from './set-log';
 import { dismissibleCheckIns, retainedWithdrawalText, withdrawalReply } from './check-in';
 import type { Engine } from '../engine/engine';
 import type { MemoryCard } from '../engine/model';
-import { addDays, dayKeyAt, deviceTz, diffDays } from '../engine/time';
+import { addDays, dayKeyAt, deviceTz, diffDays, wallClock } from '../engine/time';
 import { currentWorkouts, shortWorkoutMinutes, workoutFinish } from './short-workout';
 import { groundTargetStatements, mealDay, targetReading } from './command-scope';
 import { savedReceipt, writesDown, type Proposal } from './actions';
@@ -20,7 +22,8 @@ import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreReques
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { HURT, route, type Tier } from './route';
 import { weekBudget } from './week';
-import { sentencesOf, turnLanguage, type CoachLanguage } from './language';
+import { trialNote } from './worked';
+import { plainDates, sentencesOf, turnLanguage, type CoachLanguage } from './language';
 import { understand } from '../engine/parse';
 import { correctionReply, justLogged, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
@@ -28,8 +31,11 @@ import { checkInReport, exactMeasurement, fence, numbersIn, tells, type Untruste
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './change-plan';
-import { LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
+import { firstTalkNote } from './first-talk';
+import { IN_APP_TOOL, inAppNote } from './in-app';
+import { dated, LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
 import type { Past } from './history';
+import { photoNote, takenEarlier, type Photo } from './photo';
 import { asksFoodFigures, foodNamesFrom, renderFoods, type FoodLookup } from './food-lookup';
 import { asksToSearch, citedIn, CURRENT, staleSources, keptText, logBacked, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Found, type Passage, type Searcher } from './search';
 
@@ -45,8 +51,8 @@ export interface TurnTools {
   onSay?: (say: string) => void;
   /** their own records (look-back.ts): `run` does one look, at once and on the phone, and returns what the Coach reads */
   look?: { tool: ToolSpec; note: string; run: (input: unknown) => string; left: () => boolean };
-  /** changes to their plan (change-plan.ts): tried on a copy at once, saved only after the answer */
-  plan?: { tool: ToolSpec; note: string; run: (input: unknown) => string; left: () => boolean };
+  /** the Coach's hands, the plan (change-plan.ts) and the rest of the app (in-app.ts): tried on a copy at once, saved only after the answer */
+  plan?: { tools: ToolSpec[]; note: string; run: (tool: string, input: unknown) => string; left: () => boolean };
   /** web search on this turn: `run` does one search and returns what the Coach reads; `left` says whether one more may go */
   search?: { note: string; run: (query: string, deep?: boolean, fresh?: boolean) => Promise<string>; left: () => boolean };
 }
@@ -240,13 +246,13 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   if (measurement && when.day) return { say: lang === 'da' ? 'Logget.' : 'Logged.', actions: [{ how: 'do', ...measurement, day: when.day }] };
   // his own words about the entry just made, so a page in the talk changes nothing here
   // an amount after a question or an offer answers that, so the model reads it
-  const correction = talk.askedAmount || talk.pending.length || (previous?.role === 'coach' && /\?/u.test(previous.text)) ? undefined : correctionReply(e, talk.lastActions, talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse(), text, today, lang);
+  const correction = talk.askedAmount || talk.pending.length || (previous?.role === 'coach' && /\?/u.test(previous.text)) ? undefined : correctionReply(e, talk.lastActions, talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse(), text, today, lang, dayInDoubt({ now, tz, today }, text));
   if (correction) return correction;
   const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey };
-  return localYesNo(c, text) ?? localUndo(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
+  return localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
 }
 
 export interface Answer {
@@ -280,6 +286,8 @@ export interface SendOptions {
   lang: 'en' | 'da';
   voice?: boolean;
   attachment?: CoachTurn['untrusted'];
+  /** a photo with this message (`fresh`), or one of their last messages' still in front of the Coach */
+  photo?: Photo & { fresh: boolean };
   notice?: string;
   requestId?: string;
   /** no key: the phone asks back itself where a short question settles it (local-log.ts) */
@@ -368,6 +376,9 @@ function withoutUnbacked(say: string, bad: number[], lang: 'en' | 'da'): string 
 }
 const unsupportedIn = (sentence: string, bad: number[]) => numbersIn(sentence.replace(/\[\d{1,3}\]/g, ' ')).some((n) => bad.includes(n));
 
+/** One thing the app stumbles over in the records never costs them the whole answer: the Coach reads that it did not work. */
+const still = (run: () => string): string => { try { return run(); } catch (x) { console.warn('coach tool', x); return 'NOT POSSIBLE: the app could not read that. Answer without it, and do not say it was done.'; } };
+
 /**
  * Send one message. On success the talk is updated (the person's turn and the Coach's reply are added); on a failed call
  * the person's turn is taken back out, so sending again is the same request.
@@ -384,7 +395,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const usedMemory = talk.memoryContext;
   const before = recentConvo(guest ? guestChats.get(talk) ?? [] : talk.convo);
   const lang = turnLanguage(text, o.lang, before);
-  const local = o.attachment || o.notice || o.forceTier ? undefined : localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey });
+  const local = o.attachment || o.photo?.fresh || o.notice || o.forceTier ? undefined : localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey });
   let usd = 0, ms = 0;
 
   // ── their own records: the Coach judges whether FACTS are enough (look-back.ts) ──
@@ -403,17 +414,17 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
       if (lookedFor.has(key) || (todayOnly && sawToday)) { lookedOut = true; return lookedFor.has(key) ? 'You already looked at exactly that: it is above. Answer now.' : 'All of today is in FACTS. Answer now.'; }
       sawToday ||= todayOnly;
       lookedFor.add(key);
-      const found = lookBack(requestRecords, input, { now: o.now, tz: o.tz, lang, ...(o.talks ? { talks: o.talks } : {}), withhold: withheldNumbers(sheet) }, Math.min(LOOK_LIMITS.chars, lookRoom()));
+      const found = still(() => lookBack(requestRecords, input, { now: o.now, tz: o.tz, lang, ...(o.talks ? { talks: o.talks } : {}), withhold: withheldNumbers(sheet) }, Math.min(LOOK_LIMITS.chars, lookRoom())));
       looks.push(found);
       return found;
     },
   };
-  const planEnv = { today: sheet.now.day, now: o.now, lang };
-  const desk = look && planDesk(requestRecords, planEnv, text), planText = look ? planNote(requestRecords, sheet.now.day) : '';
-  const plan: TurnTools['plan'] = desk && { tool: CHANGE_PLAN_TOOL, note: planText, left: desk.left, run: (input) => { const says = desk.run(input); plans.push(`change_plan ${JSON.stringify(input)}: ${says}`); return says; } };
+  const planEnv = { today: sheet.now.day, now: o.now, tz: o.tz, lang };
+  const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), planText = look ? [firstTalkNote(requestRecords), planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv), trialNote(requestRecords, planEnv)].filter(Boolean).join('\n\n') : '';
+  const plan: TurnTools['plan'] = desk && { tools: [CHANGE_PLAN_TOOL, IN_APP_TOOL], note: planText, left: desk.left, run: (tool, input) => { const says = still(() => desk.run(input)); plans.push(`${tool} ${JSON.stringify(input)}: ${says}`); return says; } };
   /** what the tool prepared, as an action like any other: at once when they told it to, else behind the button */
-  const withPlan = (r: ModelReply): ModelReply => {
-    const steps = desk?.steps() ?? [];
+  const withPlan = (reply: ModelReply): ModelReply => {
+    const steps = desk?.steps() ?? [], page = desk?.page(), r = page ? { ...reply, open: page } : reply;
     // a yes to the button from last turn, in words, is that change, whether the model asked for it again or not
     const waiting = accepts(text) && !untrustedBefore ? talk.pending.find((x) => x.proposal.name === 'change_plan') : undefined;
     if (waiting) return { ...r, actions: [{ how: 'do', ...waiting.proposal }, ...r.actions] };
@@ -534,7 +545,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const withFoods = () => (dbNotes.length ? `${text}\n\n${dbNotes.join('\n\n')}` : text);
   // a page he pasted and a page the search found can both come with one message
   const extra = (web?: CoachTurn['untrusted']): CoachTurn['untrusted'] | undefined => (o.attachment && web ? { source: web.source, text: `${o.attachment.text}\n\n${web.text}` } : web ?? o.attachment);
-  const personTurn = (web?: CoachTurn['untrusted']): CoachTurn => { const u = extra(web); return { role: 'person', text: withFoods(), ...(looks.length ? { looked: recordsRead() } : {}), ...(u ? { untrusted: u } : {}), ...(o.notice ? { notice: o.notice } : {}) }; };
+  const clock = wallClock(o.now, o.tz), written = `${dated(sheet.now.day)}, ${[clock.h, clock.min].map((x) => String(x).padStart(2, '0')).join(':')}`;
+  const personTurn = (web?: CoachTurn['untrusted']): CoachTurn => { const u = extra(web); return { role: 'person', text: withFoods(), written, ...(looks.length ? { looked: recordsRead() } : {}), ...(u ? { untrusted: u } : {}), ...(o.notice ? { notice: o.notice } : {}) }; };
   let convo: CoachTurn[] = [...before, personTurn(outside && { source: outside.source, text: outside.text })];
   const opts = { voice: o.voice, rules: brainRules(brain), leanCards: brain.cards === 'lean' };
   const request = () => {
@@ -546,6 +558,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
       if (reports.length) req.system += '\nRecent training the athlete personally reported, without a workout entry: ' + JSON.stringify(reports);
     }
     if (wants && !o.search && !refusesSearch(text)) req.system += '\nThe person asked you to look something up, but web search is not turned on here (it needs a Brave Search key). Say so in a few words, never as if you had looked, and answer with what you know.';
+    if (o.photo) { const { fresh, ...photo } = o.photo; req.system += `\n\n${photoNote(fresh, photo.taken && takenEarlier(photo.taken, `${sheet.now.day} ${written.slice(-5)}`) ? `${dated(photo.taken.slice(0, 10))}, ${photo.taken.slice(11)}` : undefined)}`; req.turns = req.turns.map((t, i) => (i === req.turns.length - 1 ? { ...t, photo } : t)); }
     req.language = lang;
     return req;
   };
@@ -575,7 +588,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     // comes: a later "See [1]." would reject it, and it must never have shown (Codex round 82)
     const ev = withDb(web?.searches ? [...retained, ...web.passages] : retained.length ? retained : undefined);
     const shown = sentencesOf(s, false).filter((x) => !quotesWithheld(x, unquotable, lookedKcal(lookedIn(before, recordsRead()))) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums() }).length));
-    if (shown.length) o.onSay!(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '));
+    if (shown.length) o.onSay!(plainDates(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '), sheet.now.day, lang));
   });
   const tools: TurnTools = { ...(o.signal ? { signal: o.signal } : {}), ...(onSay ? { onSay } : {}), ...(look ? { look } : {}), ...(plan ? { plan } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && requests < coachAllowed && usd < SEARCH_LIMITS.usd && (searchFrom === undefined || timeLeft() > 0) } } : {}) };
   const dbAtAsk = dbNotes.length;
@@ -624,7 +637,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const told = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && writesDown(a));
   const keep = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && (writesDown(a) || a.name === 'move_session' || a.name === 'skip_sessions'));
   let retryFailed: string | undefined;
-  const ctx = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')), ...(ev1 ? { sourced: true } : {}), logged: told(reply).length > 0, unsaved: !reply.actions.length && !reply.brokenDo?.length && !accepts(text) && !untrusted && tells('log_food', text) };
+  /** the figures of what an answer does: "a twenty and a ten on each side" is saved as 80 kg, and a prepared goal has its own step */
+  const acts = (r: ModelReply) => numbersIn(JSON.stringify([r.actions, desk?.steps() ?? []]));
+  const ctx = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')), acts: acts(reply), ...(ev1 || o.photo ? { sourced: true } : {}), logged: told(reply).length > 0, unsaved: !reply.actions.length && !desk?.steps().length && !reply.brokenDo?.length && !accepts(text) && !untrusted && tells('log_food', text) };
   let retryReply: ModelReply | undefined;
   // the retry is the same request with the reason on its last turn, so the playbook cards stay (as in the exam); a turn that
   // searched keeps its passages and doesn't search again, but may still look in their records. An answer checked against its sources isn't asked where its figures
@@ -641,13 +656,15 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     }
     if (again.reply) { const ev = evidence(again.reply) ?? ev1; retryReply = ev ? check(again.reply, ev) : again.reply; }
     else retryFailed = again.error ?? 'no reply';
+    if (retryReply) ctx.acts = [...acts(reply), ...acts(retryReply)];
     return retryReply?.say ?? reply.say;
   });
   if (o.signal?.aborted) return { ok: false, error: lang === 'da' ? 'Stoppet.' : 'Stopped.', usd };
   if (!guest) refreshMemoryContext(talk, e, sheet.now.day);
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
   if (retryFailed) return { ok: false, error: `retry: ${retryFailed}`, usd };
-  if (g.retried) reply = g.fellBack ? { ...reply, say: g.say, actions: keep(reply), ...(reply.brokenDo ? { brokenDo: [] } : {}) } : !retryReply ? reply : retryReply.actions.length ? retryReply : { ...retryReply, actions: keep(reply) }; // new words never lose what he told it
+  if (!g.retried) reply = { ...reply, say: g.say };
+  else reply = g.fellBack ? { ...reply, say: !text.includes('?') && (keep(reply).length || desk?.steps().length) ? (lang === 'da' ? 'Modtaget.' : 'Got it.') : g.say, actions: keep(reply), ...(reply.brokenDo ? { brokenDo: [] } : {}) } : !retryReply ? reply : { ...retryReply, say: g.say, actions: retryReply.actions.length ? retryReply.actions : keep(reply) }; // new words never lose what he told it
 
   if (!local) reply = withPlan(reply);
 
@@ -675,11 +692,12 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const previousQuestion = talk.askedAmount ? talk.openPortion?.foods ?? askedFoodsIn(talk.convo.at(-1)?.text) : [];
   // "one more of them" says how much of what
   const more = reply.actions.some((a) => a.name === 'log_food' && moreOf(a, justLogged(e, talk.lastActions), text));
-  const amount = local || more ? { reply, asked: false, answered: false, open: undefined } : foodTurn(reply, text, lang, sheet.now.day, talk.openPortion, previousQuestion,
+  // amounts judged from a photo are the Coach's to give
+  const amount = local || more || o.photo?.fresh ? { reply, asked: false, answered: false, open: undefined } : foodTurn(reply, text, lang, sheet.now.day, talk.openPortion, previousQuestion,
     !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), sheet.usual?.map((u) => u.name));
   reply = amount.reply;
   if (amount.asked && amount.open) amount.open.mealDay = mealDay(text, sheet.now.day) ?? null;
-  const shown = await finishTurn(e, reply, { requestRecords, ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, before: talk.convo.at(-1)?.role === 'coach' ? talk.convo.at(-1)!.text : undefined, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
+  const shown = await finishTurn(e, reply, { requestRecords, ...(o.photo?.fresh ? { photo: true } : {}), ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, before: talk.convo.at(-1)?.role === 'coach' ? talk.convo.at(-1)!.text : undefined, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
   const report = !talk.untrusted && !shown.did.some((d) => d.name === 'log_activity') && trainingReport(text, sheet.now.day);
   if (report) talk.trainingReports = [...(talk.trainingReports ?? []).filter((r) => r.day !== report.day || r.activity !== report.activity), report].slice(-7);
   if (local?.pick) talk.openPick = local.pick; else delete talk.openPick;

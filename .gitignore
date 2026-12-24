@@ -10,8 +10,8 @@ exam/v2/cases-heldout.ts
 __pycache__/
 
 # the phone-rules JVM test (tools/native-ci)
-tools/native-ci/build/
-tools/native-ci/.gradle/
-tools/native-ci/.kotlin/
+tools/native-ci/**/build/
+tools/native-ci/**/.gradle/
+tools/native-ci/**/.kotlin/
 tools/search-relay/deployed.txt
 tools/search-relay/.wrangler/

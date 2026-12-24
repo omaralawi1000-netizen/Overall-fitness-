@@ -42,7 +42,7 @@ export function focusLine(t: Training, f: WeekFocus, s: Say): string {
     case 'muscle': return da ? `Mindst ${n} sæt for ${muscleName(f.muscle as Muscle, 'da')}` : `At least ${n} sets for ${muscleName(f.muscle as Muscle, 'en')}`;
     case 'protein': return da ? `${n} g protein om dagen` : `${n} g of protein a day`;
     case 'logFood': return da ? `Log al maden ${n} dage` : `Log everything you eat on ${n} days`;
-    case 'keep': return f.target === 1 ? (da ? 'Bliv ved: ét pas igen' : 'Keep going: one session again') : da ? `Bliv ved: ${n} pas igen` : `Keep going: ${n} sessions again`;
+    case 'keep': return f.target === 1 ? (da ? 'Bliv ved: ét pas' : 'Keep going: one session') : da ? `Bliv ved: ${n} pas` : `Keep going: ${n} sessions`;
   }
 }
 

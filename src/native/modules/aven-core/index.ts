@@ -7,6 +7,7 @@ import { requireNativeModule } from 'expo-modules-core';
 import { readLine, readState, type CoreAnswer } from '../../../contracts/journal';
 import type { CorePort, Held } from '../../../contracts/live';
 import { readUnrecorded } from '../../../contracts/record';
+import type { TrainReminder } from '../../../engine/reminder';
 
 const native = requireNativeModule<{
   available: boolean;
@@ -42,6 +43,9 @@ export const send: CorePort['send'] = async (request) => {
 
 /** These lines are in history now, so the core can let them go once the workout is over. */
 export const recorded: CorePort['recorded'] = async (workoutId, through) => { await ask('recorded', { workoutId, through }); };
+
+/** The coming reminders to train; the core keeps the list and says each at its time. */
+export const remind = async (list: TrainReminder[]) => { await ask('remind', list); };
 
 /** Something was tapped outside the app (the lock screen, the watch) and saved by the core. */
 export const onSaved = (listener: () => void) => native.addListener('saved', listener);

@@ -111,7 +111,10 @@ export interface ExerciseDef {
 }
 export interface CustomExercise extends Envelope, Omit<ExerciseDef, 'id'> { kind: 'exercise' }
 
-export type ActivityType = 'wrestling' | 'run' | 'walk' | 'cycle' | 'swim' | 'row' | 'hike' | 'mobility' | 'stairs' | 'warmup' | 'recovery' | 'other';
+/** Sports that have a place in the week and go into the log as an "other" with their name, as the watch and the old app write
+ *  them (`kindOf` in parse/sport.ts reads both) */
+export type NamedSport = 'football' | 'handball' | 'basketball' | 'volleyball' | 'badminton' | 'tennis' | 'padel' | 'boxing' | 'mma' | 'bjj' | 'judo' | 'climbing' | 'dance' | 'gymnastics' | 'crossfit' | 'yoga' | 'pilates';
+export type ActivityType = 'wrestling' | 'run' | 'walk' | 'cycle' | 'swim' | 'row' | 'hike' | 'mobility' | 'stairs' | 'warmup' | 'recovery' | NamedSport | 'other';
 export interface Activity extends Envelope {
   kind: 'activity';
   type: ActivityType;
@@ -130,6 +133,12 @@ export interface Activity extends Envelope {
   hcId?: string;
   /** the planned practice this was logged as (week.ts `occurrenceId`): of two runs planned that day, the one they tapped */
   plannedAs?: string;
+  /** which app wrote it into Health Connect (`com.sec.android.app.shealth` is Samsung Health) */
+  app?: string;
+  /** one from the watch that the person changed: the sync leaves their words alone (src/health/watch.ts) */
+  changedByHand?: true;
+  /** records the person said are another practice than this one, though they look the same (log.ts `practicesOf`) */
+  notSame?: string[];
 }
 
 export interface RoutineItem { id: string; exerciseId: string; warmupSets: number; workingSets: number; repMin: number; repMax: number; restSec: number; supersetGroup?: string; note?: string; targetDurationSec?: number; targetDistanceM?: number }
@@ -229,7 +238,11 @@ export interface FoodItem extends Envelope {
 }
 export interface DayNote extends Envelope { kind: 'dayNote'; foodComplete?: boolean; note?: string }
 export interface Water extends Envelope { kind: 'water'; ml: number; dateOnly?: true }
-export interface Bodyweight extends Envelope { kind: 'bodyweight'; kg: number; entered?: Entered; dateOnly?: true; dateOnlyOrder?: number }
+export interface Bodyweight extends Envelope {
+  kind: 'bodyweight'; kg: number; entered?: Entered; dateOnly?: true; dateOnlyOrder?: number;
+  /** one that came in through Health Connect: its own id there, and the app that wrote it */
+  hcId?: string; app?: string;
+}
 export interface Measurement extends Envelope { kind: 'measurement'; part: 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'; cm: number; entered?: Entered; dateOnly?: true }
 
 // ── Health ────────────────────────────────────────────────
@@ -242,6 +255,10 @@ export interface Sleep extends Envelope {
   stageList?: SleepStage[];
   /** average heart rate while asleep, only from enough readings (`asleepAverage` in src/health/heart.ts) */
   avgHr?: number;
+  /** the night's heart rate: the average of every 5 minutes from `start` on, null where the watch had no reading */
+  heart?: (number | null)[];
+  /** Health Connect's own id for this sleep, the app that wrote it, and when it last changed there: when the phone had it */
+  hcId?: string; app?: string; arrivedAt?: number;
 }
 export interface HealthDay extends Envelope {
   kind: 'healthDay';
@@ -249,8 +266,12 @@ export interface HealthDay extends Envelope {
   restHr?: number; hrv?: number; spo2?: number; respRate?: number; vo2max?: number;
   weightKg?: number; bodyFat?: number; leanKg?: number; bmr?: number;
   sleepMin?: number; deepMin?: number; remMin?: number; lightMin?: number; awakeMin?: number; sleepStart?: number; sleepEnd?: number;
-  /** `sleepMin` is the person's own word for that night (`logSleep`), not a watch's */
+  /** `sleepMin` is what the person said this night was (`logSleep`): nothing measured takes its place (src/health/sleep.ts) */
   sleepSaid?: true;
+  /** minutes of nap they said they took on this day, on top of the night */
+  napOwnMin?: number;
+  /** the day's step count at each time it was read: [minutes after midnight, steps]. Samsung gives no steps by the hour */
+  stepsAt?: [number, number][];
 }
 
 // ── The Coach ─────────────────────────────────────────────
@@ -283,6 +304,29 @@ export interface MemoryCard extends Envelope {
 export type LadderStage = 'observation' | 'recommendation' | 'proposal' | 'accepted' | 'undone' | 'dismissed' | 'expired';
 export type QuietCheckInTopic = 'consistency' | 'food' | 'sleep' | 'weight';
 export type CheckInEvent = 'workout' | 'wrestling';
+/** What a change was for: a lift that moves again, something that gets done, how it feels, a shorter workout, the scale, protein, sleep, or only their own word for it. */
+export type TrialAim = 'stronger' | 'done' | 'feel' | 'shorter' | 'weight' | 'protein' | 'sleep' | 'say';
+/** A change made for a reason, or something they agreed to try, looked at again weeks later (src/coach/worked.ts). The item's `text` is the reason. */
+export interface Trial {
+  aim: TrialAim;
+  from: string;
+  /** the day it is looked at */
+  look: string;
+  /** what was changed (`change` of the Coach's step), as it stood on the receipt */
+  change: string;
+  label: string;
+  exerciseId?: string;
+  /** the exercise it took the place of */
+  was?: string;
+  routineId?: string;
+  /** kcal, grams of protein or minutes of sleep it aims at; the weekday a workout was moved to */
+  to?: number;
+  /** the weight: down, up or steady */
+  way?: 'lose' | 'gain' | 'keep';
+  /** the Coach asked them, on this day */
+  asked?: string;
+  outcome?: { how: 'worked' | 'not' | 'untried' | 'unclear' | 'dropped'; text: string; day: string };
+}
 export interface CoachItem extends Envelope {
   kind: 'coachItem'; stage: LadderStage; text: string; expiresAt?: number; actionId?: string;
   /** A question the person explicitly requested after a completed event, optionally on a specific date. */
@@ -290,6 +334,7 @@ export interface CoachItem extends Envelope {
   /** A request to stop initiating a topic. It carries a category, never the reason the person gave. */
   quietTopic?: QuietCheckInTopic;
   quietVersion?: number;
+  trial?: Trial;
 }
 
 // ── Settings ──────────────────────────────────────────────
@@ -307,6 +352,10 @@ export interface Settings extends Envelope {
   /** their own weight jump per exercise id, in kg; without one the standard step counts (`incrementFor`) */
   weightSteps?: Record<string, number>;
   name?: string;
+  /** 'off': the Coach doesn't bring anything up by itself when they open the talk (src/coach/notice.ts) */
+  coachFirst?: 'off';
+  /** "17:30": when the phone says it is time to train, on days with something planned (reminder.ts). Without one it says nothing. */
+  trainAt?: string;
   /** About the person, all optional. Stored in cm and kg, whatever the display units. */
   body?: { birthYear?: number; sex?: 'male' | 'female'; heightCm?: number; goalWeightKg?: number };
 }
@@ -363,6 +412,8 @@ export interface Action {
 
 /** The type of the entry an import leaves when it changed nothing here but learned something (`saved`, `old`). The history doesn't show it. */
 export const CHECKED = 'import.checked';
+/** What came in from the watch (src/health/watch.ts). */
+export const WATCHED = 'watch.sync';
 
 /** Fields of the envelope the engine owns: callers never set them in a patch. */
 export const ENGINE_FIELDS = ['id', 'kind', 'v', 'createdAt', 'updatedAt', 'rev', 'stamp'] as const;
