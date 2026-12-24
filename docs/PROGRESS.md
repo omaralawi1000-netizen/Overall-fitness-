@@ -17,9 +17,10 @@ Problems found:
 
 ## Session: talking and typing as one Coach (24 Dec 2026, a plan; thread "Plan the best voice and chat Coach")
 - Omar: "can I just mute the voice model also? So it's just, text... so we don't waste money but get the best experience possible for everybody?"
-- Proposed, not built: `docs/coach/TALK-AND-TYPE.md`. One conversation that opens quiet, a Talk button for the live line, and mute closes that line while the talk goes on in text.
+- Working version, not his yes, not built: `docs/coach/TALK-AND-TYPE.md`. One conversation that opens quiet, a Talk button for the live line, and mute closes that line while the talk goes on in text.
 - Neon checked it (5/10) and the plan was changed: silence clock, typing during a talk, reading out loud, honest price ranges. Codex has not looked yet.
-- Next step: his yes, then the voice test. Build our own Coach read out loud first; a live voice only if it clearly beats that.
+- Omar on the 7 out of 10: "I still want it to be as close as it can be at 10 out of 10." So the version that feels best wins and cost is only kept in check. The plan's "From 7 to 10" lists the four things missing, the fix and the target for each.
+- Next step: the voice test (three versions side by side), its results into the plan, then Omar feels it.
 
 ## Session: one list of everything Aven 2 still needs (night of 22 Dec 2026, Opus 5.6; thread "List everything the app still needs")
 - Omar, 22 Dec 02:26: "don't forget about anything, absolutely anything ... I need you to think of anything we still need for the app." 02:48: take old Aven "for inspiration. Not the design, just the functionality", make it better, add new things. 02:49: "It' the back end also."
