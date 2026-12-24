@@ -1,6 +1,7 @@
 // The Coach's look in the person's own records (src/coach/look-back.ts), then through the whole send path.
 import { describe, expect, it } from 'vitest';
 import { claudeAsk } from '../../src/coach/claude-web';
+import { buildChartData } from '../../src/coach/chart-data';
 import { CHAT_KEYS, coachChat } from '../../src/coach/chat';
 import { coachRequest, type CoachTurn, type ModelReply } from '../../src/coach/coach';
 import type { Past } from '../../src/coach/history';
@@ -131,6 +132,48 @@ describe('training', () => {
   it('sets nobody wrote down are not guessed', () => {
     const l = log(); l.workout('2026-12-01', { 'bench-press': 'blank' });
     expect(look(l, { what: 'training' })).toMatch(/sets not written down: Barbell Bench Press/);
+  });
+});
+
+describe('how much was lifted, and how long on the mat', () => {
+  // four weeks from Monday 23 November; the week before is only half in the stretch asked for
+  const weeks = (units?: object) => {
+    const l = new Log(TODAY); l.settings(units ? { units } : {});
+    l.workout('2026-11-19', { 'bench-press': [[80, 10]] });
+    ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14'].forEach((mon, i) => {
+      l.workout(mon, { 'bench-press': [[80, 5], [80, 5]], 'back-squat': [[100, 5 + i]] });
+      l.practice(plus(mon, 1), { durationSec: 5400 }); if (i !== 2) l.practice(plus(mon, 3), { durationSec: 3600 });
+    });
+    l.workout('2026-12-21', { 'pull-up': [{ reps: 8 }] });
+    return l;
+  };
+  it('in all, by week and on average, with the half week named', () => {
+    const s = look(weeks(), { what: 'training', from: '2026-11-19', to: '' });
+    expect(s).toContain('In all 6600 kg lifted (weight times reps, warm-ups too), and 1 set with no weight to count.');
+    expect(s).toContain('Lifted, on average 1450 kg a week over the 4 whole weeks here that have any.');
+    expect(s).toContain('Sport and cardio in all: Wrestling 540 min (7 times).');
+    expect(s).toContain('Sport and cardio, on average 135 min a week over the 4 whole weeks');
+    expect(s).toMatch(/Week from Monday 2026-11-16 \(only Thursday 2026-11-19 to Sunday 2026-11-22\): 1 workout, 800 kg lifted/);
+    expect(s).toContain('Week from Monday 2026-12-07: 1 workout, 1500 kg lifted, sport or cardio: Wrestling 90 min');
+    expect(s).toContain('Week from Monday 2026-12-21 (this week so far): 1 workout\n');
+    expect(s).toMatch(/Day by day:\nThursday 2026-11-19/);
+  });
+  it('one sport: its own minutes; a muscle: no kilos, since they would count the whole workout; one lift: what was lifted in it', () => {
+    expect(look(weeks(), { what: 'training', from: '2026-12-14', to: '', words: 'brydning' })).toContain('Wrestling 150 min (2 times)');
+    expect(look(weeks(), { what: 'training', from: '2026-12-01', to: '', words: 'chest' })).not.toMatch(/kg lifted/);
+    expect(look(weeks(), { what: 'training', from: '2026-12-01', to: '', words: 'bench press' })).toContain('4 working sets, 1600 kg lifted in them in all.');
+  });
+  it('in pounds for who counts in pounds', () => {
+    expect(look(weeks({ weight: 'lb', distance: 'mi', length: 'in' }), { what: 'training', from: '2026-12-07', to: '2026-12-13' })).toContain('In all 3307 lb lifted');
+  });
+  it('the charts of both: week by week, the sport they name, and nothing drawn from one week', () => {
+    const l = weeks(), o = { now: at(TODAY, '20:00'), tz: TZ };
+    expect(buildChartData('volume-weeks', l.records, o)).toMatchObject({ title: 'Lifted per week', unit: 'kg', subtitle: 'average 1,320 kg in the weeks that are over', points: [{ label: '16/11', value: 800 }, { value: 1300 }, { value: 1400 }, { value: 1500 }, { value: 1600 }, { label: '21/12', value: 0, detail: '–' }] });
+    expect(buildChartData('sport-weeks', l.records, { ...o, lang: 'da' })).toMatchObject({ title: 'Brydning pr. uge', unit: 'min', points: [{ value: 150 }, { value: 150 }, { value: 90 }, { value: 150 }, { value: 0 }] });
+    l.practice('2026-12-08', { type: 'run', durationSec: 1800 }); l.practice('2026-12-15', { type: 'run', durationSec: 2400 });
+    expect(buildChartData('sport-weeks', l.records, { ...o, question: 'how much did I run?' })?.points.map((p) => p.value)).toEqual([30, 40, 0]);
+    const one = log(); one.workout('2026-12-15', { 'bench-press': [[80, 5]] });
+    expect(buildChartData('volume-weeks', one.records, o)).toBeNull();
   });
 });
 

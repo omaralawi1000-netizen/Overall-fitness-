@@ -3,6 +3,7 @@
 ## Session: the last of the old Coach, then its own advice (24 Dec 2026, morning; branch `claude/project-thread-84w706`)
 After the pieces below. The Coach's rule stays: first everything the old one could do.
 - **A reminder to train:** "remind me to train at 17:30", also without internet, or in Settings. It comes only on days with something planned and names the first set. The old one came every day and never said which. How: `docs/coach/IN-APP.md`, "The reminder to train".
+- **How much he lifted, how long he was on the mat:** by week, by month and on average, also for one lift or one sport (`src/coach/look-back.ts`). A half week says so and is left out of the average. Two charts of it in the Coach's own plain card, no new look.
 - **The phone's own workout code can be tried here** in twenty seconds without an emulator (`tools/native-ci/phone/run.sh`): 84 of 84.
 - **Not checked:** on his phone (`docs/native-app.md`, "The phone test", 34).
 
@@ -17,7 +18,7 @@ Omar: "It needs to do absolutely everything... It needs to be almost a real life
 - **Codex read the pull request:** five faults, all real, all fixed: a photo of his stood in front of the Coach for a guest too; a button to copy a meal copied it as corrected since; "half" of a saved meal logged all of it; "5 seconds" more rest became five minutes; a new weight was lost when the targets stayed the same.
 - **Checked:** a test for each; all tests, types and the Android bundle; the photo buttons on GitHub's phone. **Not checked:** on his phone (`docs/native-app.md`, "The phone test", 33), a photo from his own camera.
 - **Weakest point:** what it says is only as good as the model on the day; each round of real talks still found new small faults, fewer and smaller every time.
-- **Left of the old one:** charts of volume and mat time, voice (and a daily reminder, built the same morning, above).
+- **Left of the old one:** voice (the charts and the daily reminder were built the same morning, above).
 
 ## Session: the watch comes in by itself (24 Dec 2026, night; branch `claude/project-thread-l8i1sw`)
 Omar: "nothing reads my watch? That's supposed to be coming. We're supposed to implement that." And on sending weight and food to Samsung Health as old Aven did: "Yes, I do keep that." Rules: `docs/health.md`, "What comes in from the watch".

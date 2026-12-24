@@ -371,7 +371,7 @@ Someone new is met with a hello and one question. The Coach then asks one short 
 - **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week, less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
 
 ## Not in it yet
-Voice, charts of volume and of mat time, the "Think deeper" button, Gemini or OpenAI
+Voice, the "Think deeper" button, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target
 185 → 190 g") follows the data's language, so it is Danish on an English page when the two differ (fix lives in the shared
 check code, `src/coach/actions.ts`).

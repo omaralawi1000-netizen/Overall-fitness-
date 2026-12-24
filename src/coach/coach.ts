@@ -32,7 +32,7 @@ import { readSport } from '../engine/parse/sport';
 import { sportNamed } from '../engine/week-words';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
-export const CHARTS = ['weight-trend', 'kcal-days', 'protein-days', 'sessions-weeks', 'lift-progress'] as const;
+export const CHARTS = ['weight-trend', 'kcal-days', 'protein-days', 'sessions-weeks', 'volume-weeks', 'sport-weeks', 'lift-progress'] as const;
 export type Chart = (typeof CHARTS)[number];
 
 /**
@@ -157,7 +157,7 @@ export const REPLY_SCHEMA = {
         ],
       },
     },
-    show: { type: 'string', enum: ['none', ...CHARTS], description: 'a chart that explains it better than words, or none' },
+    show: { type: 'string', enum: ['none', ...CHARTS], description: 'a chart that explains it better than words, or none. volume-weeks: the weight lifted, sport-weeks: the minutes of a sport, week by week' },
     sources: { type: 'array', maxItems: 2, items: { type: 'string', enum: KNOWLEDGE.map((g) => g.id) }, description: 'KNOWLEDGE ids you relied on for general advice (shown as small chips); empty when none' },
   },
   required: ['say', 'actions', 'show', 'sources'],
