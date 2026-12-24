@@ -22,7 +22,8 @@ import { fatFits, saidFat, searchFoods } from '../food/search';
 import { logOnlyFoods, usualFoods } from '../food/recent';
 import { foodAnywhere } from '../food/sure';
 import type { Food } from '../food/types';
-import { planStamp, planSteps, type PlanStep } from './change-plan';
+import { planStamp, planSteps } from './change-plan';
+import type { PlanStep } from './plan-words';
 import { routineOn } from './training-facts';
 import { changedKeys, type NewRecord, type Op } from '../engine/plan';
 import { defaultSettings, TARGET_NAME, TARGET_RANGE, TARGET_UNIT, type TargetKey } from '../engine/settings';
@@ -284,7 +285,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
   }
   switch (p.name) {
     case 'change_plan': {
-      const made = planSteps(o.records, p.steps, { today: day, now: o.now, lang: da ? 'da' : 'en' });
+      const made = planSteps(o.records, p.steps, { today: day, now: o.now, tz: o.tz, lang: da ? 'da' : 'en' });
       if ('why' in made) return { ok: false, reason: made.why };
       if (planStamp(o.records, made.ops) !== p.stamp) return { ok: false, reason: 'the scheduled sessions changed' };
       return ok(mode === 'proposal', made.label, made.ops);

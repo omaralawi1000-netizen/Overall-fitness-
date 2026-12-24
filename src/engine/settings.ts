@@ -155,6 +155,15 @@ export function dayMoves(records: AnyRecord[], o: { now: number; tz: string; fro
   });
 }
 
+/** One setting's new value on the records as they are. Without any settings yet they are made with it. */
+export function settingOps(all: AnyRecord[], key: SettingKey, value: SettingValue, o: { now: number; tz: string }): Op[] {
+  const cur = liveSettings(all), patch = SETTINGS[key].patch(value, cur ?? defaultSettings()), gone = cur ? undefined : all.find((r) => r.kind === 'settings');
+  const set: Op = cur ? { op: 'update', id: cur.id, set: patch }
+    : gone ? { op: 'update', id: gone.id, set: { deleted: null, name: null, body: null, weightSteps: null, ...defaultSettings(), ...patch } }
+      : { op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings(), ...patch } as NewRecord };
+  return key === 'dayStartHour' ? [set, ...dayMoves(all, { ...o, from: cur?.dayStartHour ?? 0, to: value as number })] : [set];
+}
+
 export type Changed = { ok: true; actionId: string; label: string } | { ok: false; reason: string };
 
 /**
@@ -180,11 +189,7 @@ export async function changeSetting(e: Engine, key: SettingKey, value: unknown, 
   if (made.status === 'failed') return { ok: false, reason: made.error!.message };
   const da = (key === 'language' ? parsed : readSetting(e.allRecords(), 'language')) === 'da';
   const label = `${spec.label[da ? 1 : 0]}: ${shown(key, before, da)} → ${shown(key, parsed, da)}`;
-  const res = await e.commit({ type: 'settings.change', label, source, ops: [], opsFrom: (all): Op[] => {
-    const cur = liveSettings(all)!;
-    const set: Op = { op: 'update', id: cur.id, set: spec.patch(parsed, cur) };
-    return key === 'dayStartHour' ? [set, ...dayMoves(all, { now, tz, from: cur.dayStartHour, to: parsed as number })] : [set];
-  } });
+  const res = await e.commit({ type: 'settings.change', label, source, ops: [], opsFrom: (all) => settingOps(all, key, parsed, { now, tz }) });
   if (res.status !== 'saved') return { ok: false, reason: res.error?.message ?? 'nothing changed' };
   return { ok: true, actionId: res.action!.id, label };
 }

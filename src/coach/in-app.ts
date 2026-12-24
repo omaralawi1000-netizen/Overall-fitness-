@@ -1,0 +1,198 @@
+/**
+ * The Coach's hands for everything a person can do by hand in the app and that isn't the plan (docs/coach/IN-APP.md "In
+ * the app"): the food log, the open workout and the ones that are over, goals, settings, saved foods, own exercises,
+ * opening a page, how the app works. A second tool on the desk of change-plan.ts: plain text fields, tried on a copy of the
+ * records, saved with the reply as one change with one Undo.
+ */
+import type { AnyRecord, MemoryCard, Settings } from '../engine/model';
+import type { NewRecord, Op } from '../engine/plan';
+import { createExercise, deleteExercise, MUSCLES } from '../engine/own-exercises';
+import { copyRoutine } from '../engine/routines';
+import { readSetting, SETTING_KEYS, SETTINGS, settingOps, shown, type SettingKey } from '../engine/settings';
+import { settingsIn } from '../engine/log';
+import { exerciseInfo, exerciseName } from '../engine/training';
+import { fmtNum } from '../engine/units';
+import { after } from '../engine/week';
+import { openDrafts } from '../engine/workout';
+import { savedItems } from '../food/items';
+import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalView, type GoalInput, type GoalView } from '../progress/goals';
+import { readTraining } from '../progress/read';
+import { paceLine } from '../progress/words';
+import { PAGES } from './app-guide';
+import { FOOD_CHANGES, foodStep } from './in-app-food';
+import { restLine, setIn, WORKOUT_CHANGES, workoutStep } from './in-app-workout';
+import type { ToolSpec } from './look-back';
+import { daysIn, type Env, findExercise, findRoutine, type PlanStep, type Tried } from './plan-words';
+
+export const IN_APP_TOOL: ToolSpec = {
+  name: 'do_in_app',
+  description: [
+    'Do something in the app for the person that is neither logging a new food, set, weight, water, sleep or sport (those are actions of your reply) nor the plan (change_plan). It answers READY with what it does, or why not. Several calls in one message become one change with one Undo. Never say that such a thing is done, or offer it, without a call that came back READY.',
+    'when: the day it is about, today when empty: "yesterday", a weekday or YYYY-MM-DD (for the past the date is safest). change is one of (thing | to):',
+    'FOOD',
+    '- move_food: foods of that day (names, a meal such as "lunch", or all) | the meal, the day or both ("dinner yesterday"). copy_food: the same, copied; to empty = today. "Same breakfast as yesterday" is copy_food breakfast, when yesterday.',
+    '- remove_food: foods, a meal or all of a day. One entry of today by its id is delete_entry.',
+    '- day_eaten: "that\'s all I ate today" closes the day | empty, or "no" to open it again.',
+    '- save_meal: a name | a meal of that day ("breakfast"), or foods with amounts. log_saved: a saved meal, recipe or own food | how much ("2 servings", "300 g") and the meal.',
+    '- recipe: the dish | "400 g minced beef, 100 g onion, 200 g pasta, serves 4" (cooked 900 g if weighed). One that isn\'t in the food list: "naan 120 g = 350 kcal 11 protein".',
+    '- own_food: a name | the label: "per 100 g: kcal 380, protein 8, carbs 60, fat 12, fibre 5; bar 45 g". forget_saved: a saved meal, recipe or own food goes.',
+    'WORKOUT',
+    '- finish: the open workout is done | the minutes if they said them. discard: it is thrown away. pause, resume. rest: | "skip", "+30", "-15", or a length to start one ("90", "2 min").',
+    '- fix_set: a set already logged or ticked, of any day: "bench press set 2", "last squat set", "all rows sets" | what it was ("80x8", "82.5 kg", "7 reps", "not done", "delete", "add 80x8"). Not for logging a new one.',
+    '- fix_workout: a workout by its name | "name Push B", "note shoulder felt fine", "55 minutes", "start 17:30", a date, "finished" (left open or thrown away by mistake), or "delete".',
+    '- wrong_exercise: what is logged | the exercise it really was, or "remove". same_workout: a routine done as last time, logged for that day | minutes if known. not_trained: they didn\'t train that day.',
+    '- exercise_note: an exercise | the note that stands on it in every workout ("seat 4, slow down"); empty takes it off. A fact about them goes in remember instead.',
+    'GOALS',
+    '- goal: their words, or the goal it is about | "weight 80 kg", "bench press 100 kg x 5", "pull-ups 12 reps", "plank 120 s", "4 lifting a week" (lifting, sport or any), "done", "drop", "plan: what you two agreed" or empty for words only. when = the date to reach it. It answers where they are now and the pace it takes: say it when that is not realistic. This is the way to save a goal, not remember.',
+    'APP',
+    `- setting: one of these | its value. ${SETTING_KEYS.filter((k) => k !== 'goalWeightKg').map((k) => `${k} (${SETTINGS[k].values})`).join('; ')}. Daily targets go with set_target; empty here takes a target away.`,
+    '- new_exercise: the name of one the app lacks | "chest, triceps; dumbbell; reps" (muscles; gear; reps, time, distance, bodyweight or assisted). forget_exercise: one of their own. weight_jump: an exercise | the smallest step it can go up ("1.25 kg"). copy_routine: a routine | the new name.',
+    `- open: a page, as a button under your reply: ${Object.keys(PAGES).join(', ')}. Use it when they ask where something is or want to see it. how: what they ask about the app itself ("can I scan a barcode?"); answer from what it says, never from what apps usually do.`,
+  ].join('\n'),
+  // plain strings, all required: see look-back.ts
+  input_schema: {
+    type: 'object',
+    properties: {
+      change: { type: 'string', description: 'one word from the list' },
+      thing: { type: 'string', description: 'what it is about; otherwise empty' },
+      to: { type: 'string', description: 'what it becomes; otherwise empty' },
+      when: { type: 'string', description: 'the day, or for a goal its date; otherwise empty' },
+      told: { type: 'string', description: 'yes when the person told you to do this or said it happened, no when it is your suggestion or they only asked about it' },
+    },
+    required: ['change', 'thing', 'to', 'when', 'told'],
+    additionalProperties: false,
+  },
+};
+
+const REST = new Set(['goal', 'setting', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
+/** the changes of this tool; the plan's are change-plan.ts */
+export const inApp = (change: string) => FOOD_CHANGES.has(change) || WORKOUT_CHANGES.has(change) || REST.has(change);
+
+/** What is open and saved now, for the prompt: the names the tool can be called with. */
+export function inAppNote(records: AnyRecord[], env: Env): string {
+  const names = (type: 'meal' | 'recipe' | 'own') => savedItems(records, type).slice(0, 25).map((x) => x.name).join(', '), open = openDrafts(records)[0];
+  const saved = ([['meal', 'saved meals'], ['recipe', 'recipes'], ['own', 'own foods']] as const).flatMap(([k, l]) => (names(k) ? [`${l}: ${names(k)}`] : []));
+  return [...(open ? [`The open workout, ${open.name}: ${restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
+}
+
+export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
+  if (FOOD_CHANGES.has(s.change)) return foodStep(records, s, env);
+  if (WORKOUT_CHANGES.has(s.change)) return workoutStep(records, s, env);
+  const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), thing = s.exercise.trim(), to = s.to.trim();
+  switch (s.change) {
+    case 'goal': return goalStep(records, thing, to, s.when, env);
+    case 'setting': {
+      const w = thing.toLowerCase().replace(/[^\p{L}]/gu, ''), key = SETTING_KEYS.find((k) => k.toLowerCase() === w || SETTINGS[k].label.some((l) => l.toLowerCase().replace(/[^\p{L}]/gu, '') === w));
+      if (!key) return { why: `there is no setting called "${thing}". There is: ${SETTING_KEYS.join(', ')}` };
+      if (key === 'goalWeightKg') return { why: 'a goal weight is a goal: use goal with "weight 80 kg"' };
+      const value = SETTINGS[key].parse(/^(?:none|empty|off|ingen|tom)$/iu.test(to) ? '' : to), was = readSetting(records, key);
+      if (value === undefined) return { why: `${key} takes ${SETTINGS[key].values}` };
+      if (value === was) return { why: `it is ${shown(key, value, false)} already` };
+      return { ops: settingOps(records, key as SettingKey, value, { now: env.now, tz: env.tz }), label: `${SETTINGS[key].label[da ? 1 : 0]}: ${shown(key, was, da)} → ${shown(key, value, da)}` };
+    }
+    case 'new_exercise': {
+      const said = to.toLowerCase(), muscles = MUSCLES.filter((m) => new RegExp(`(?<!\\p{L})${m}`, 'iu').test(said)).sort((a, b) => said.indexOf(a) - said.indexOf(b));
+      const gear = (['barbell', 'dumbbell', 'machine', 'smith', 'cable', 'kettlebell', 'band', 'bench', 'bodyweight'] as const).filter((g) => said.includes(g));
+      const logType = /assisted/u.test(said) ? 'assisted' : /(?<!\p{L})(?:time|seconds|hold)/u.test(said) ? 'duration' : /distance|metres|km/u.test(said) ? 'distance' : /bodyweight/u.test(said) ? 'bodyweightReps' : 'weightReps';
+      const e = createExercise(records, { name: thing, muscles, equipment: gear, logType });
+      return e.ok ? { ops: e.ops, label: `${t('New exercise', 'Ny øvelse')}: ${thing} (${muscles.join(', ')})`, says: ' It can go into a routine now with change_plan add.' }
+        : { why: e.why === 'exists' ? `the app has it already, as ${exerciseInfo(e.id!, records).name}` : e.why === 'noName' ? 'thing needs its name' : `to needs its muscles, from: ${MUSCLES.join(', ')}` };
+    }
+    case 'forget_exercise': {
+      const x = records.find((r) => r.kind === 'exercise' && !r.deleted && r.name.toLowerCase() === thing.toLowerCase());
+      if (!x) return { why: `"${thing}" is not one of their own exercises` };
+      const e = deleteExercise(records, { id: x.id });
+      return e.ok ? { ops: e.ops, label: `${t('Deleted the exercise', 'Slettede øvelsen')} ${thing}`, says: ' What was logged with it stays.' } : { why: 'it is in the open workout: finish that first' };
+    }
+    case 'weight_jump': {
+      const x = findExercise(records, thing), kg = setIn(/\p{L}/u.test(to) ? to : `${to} kg`), set = settingsIn(records);
+      if (!('id' in x)) return { why: `"${thing}" is not an exercise in the app. Closest: ${x.close.join(', ')}` };
+      const step = typeof kg.kg === 'number' ? Math.round((kg.unit === 'lb' ? kg.kg * 0.45359237 : kg.kg) * 100) / 100 : 0;
+      if (!(step > 0 && step <= 50)) return { why: 'to needs the smallest step in kg, like "1.25 kg"' };
+      const weightSteps = { ...set?.weightSteps, [x.id]: step };
+      const op: Op = set ? { op: 'update', id: set.id, set: { weightSteps } as Partial<Settings> } : { op: 'create', record: { ...(settingOps(records, 'language', 'en', { now: env.now, tz: env.tz })[0] as { record: NewRecord }).record, weightSteps } as NewRecord };
+      return { ops: [op], label: `${exerciseName(exerciseInfo(x.id, records), env.lang)}: ${t('goes up', 'stiger')} ${fmtNum(step, env.lang, 2)} kg ${t('at a time', 'ad gangen')}` };
+    }
+    default: {
+      const r = findRoutine(records, thing);
+      if (!r) return { why: `no routine is called "${thing}"` };
+      const e = copyRoutine(records, { id: r.id, ...(to ? { name: to } : {}) });
+      return e.ok ? { ops: e.ops, label: `${t('Copied', 'Kopierede')} ${r.name}${to ? ` → ${to}` : ''}` } : { why: 'it could not be copied' };
+    }
+  }
+}
+
+// ── goals ────────────────────────────────────────────────
+
+const fold = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** "1 June", "1 June 2027" when it is another year */
+const dateIs = (day: string, env: Env) => new Date(`${day}T12:00:00Z`).toLocaleDateString(env.lang === 'da' ? 'da-DK' : 'en-GB', { day: 'numeric', month: 'long', ...(day.slice(0, 4) === env.today.slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' });
+const UNIT: Record<NonNullable<GoalView['unit']>, string> = { kg: 'kg', reps: 'reps', sec: 's', m: 'm', sessions: 'a week' };
+
+/** How a goal stands, for the model: figures the app worked out, never the model's own. */
+export function goalStands(g: GoalView): string {
+  if (g.kind === 'words') return 'no number set';
+  const u = g.unit ? ` ${UNIT[g.unit]}` : '', at = (v: number) => `${fmtNum(v, 'en', 1)}${u}`;
+  return [
+    g.now !== undefined ? `now ${at(g.now)}${g.estimated ? ' (estimated from other sets)' : ''}` : '', g.target !== undefined ? `goal ${at(g.target)}${g.reps && g.unit === 'kg' ? ` for ${g.reps}` : ''}` : '',
+    g.start !== undefined && g.start !== g.now ? `started at ${at(g.start)}` : '', g.percent !== undefined ? `${g.percent} % of the way` : '',
+    g.by ? `by ${g.by}${g.daysLeft !== undefined ? ` (${g.daysLeft} days)` : ''}` : 'no date', g.perWeek !== undefined ? `moves ${fmtNum(g.perWeek, 'en', 2)}${u} a week` : '',
+    g.neededPerWeek !== undefined ? `needs ${fmtNum(g.neededPerWeek, 'en', 2)}${u} a week` : '', g.eta ? `there around ${g.eta} at this rate` : '', g.weeksHit ? `${g.weeksHit.hit} of ${g.weeksHit.of} weeks made it` : '', paceLine(g, 'en').replace(/\.$/u, ''),
+  ].filter(Boolean).join(', ');
+}
+
+function goalStep(records: AnyRecord[], thing: string, to: string, when: string, env: Env): Tried {
+  const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), tr = readTraining(records, { now: env.now, tz: env.tz }), cards = goalCards(tr);
+  const words = (s: string) => fold(s).split(' ').filter((w) => w.length > 2 || /\d/u.test(w)), near = (c: MemoryCard) => { const a = words(c.text), b = words(thing); return b.length ? b.filter((x) => a.includes(x)).length / Math.min(a.length || 1, b.length) : 0; };
+  const best = cards.map((c) => ({ c, n: near(c) })).sort((a, b) => b.n - a.n)[0], meant = best && best.n >= 0.5 ? best.c : undefined;
+  const list = cards.map((c) => c.text).join('; ') || 'none yet', one = meant ?? (cards.length === 1 && !thing ? cards[0] : undefined);
+  const end = /^(?:done|reached|hit|nået|færdig)/iu.test(to) ? 'done' as const : /^(?:drop|stop|remove|delete|forget|give up|slet|drop|fjern)/iu.test(to) ? 'dropped' as const : undefined;
+  if (end) {
+    if (!one) return { why: `say which goal. There is: ${list}` };
+    const label = end === 'done' ? `${t('Goal reached', 'Mål nået')}: ${one.text}` : `${t('Let the goal go', 'Droppede målet')}: ${one.text}`;
+    return { ops: endGoal(tr, one, end, label).ops!, label, ...(end === 'done' ? { says: ' Mark the moment: say what it took, from their log.' } : {}) };
+  }
+  const plan = /^plan\s*:\s*(.+)$/isu.exec(to)?.[1].trim().slice(0, 300);
+  if (plan) {
+    if (!one) return { why: `say which goal the plan is for. There is: ${list}` };
+    return { ops: [{ op: 'update', id: one.id, ifRev: one.rev, set: { goal: { ...(one.goal ?? { metric: 'other', startDate: one.validFrom }), plan }, lastSeen: env.now } }], label: `${t('Plan for', 'Plan for')} ${one.text}: ${plan}` };
+  }
+  const by = when ? daysIn(when, env.today)?.[0] : undefined;
+  if (when && !by) return { why: 'when needs the date to reach it, as YYYY-MM-DD' };
+  const weekly = /(\d+)\s*(?:x|times|gange)?\s*(\p{L}*).*(?:a|per|each|every|om|hver|\/)\s*(?:week|ugen|uge)/iu.exec(to), num = setIn(to), said = to.replace(/\d.*$/su, '').trim();
+  let i: GoalInput, line = '';
+  if (weekly) {
+    const type = /lift|gym|workout|strength|weights|styrke|træn|pas/iu.test(weekly[2]) ? 'lifting' : /wrestl|sport|run|practice|bryd|løb/iu.test(weekly[2]) ? 'sport' : 'any';
+    line = `${weekly[1]} ${{ lifting: t('workouts', 'styrkepas'), sport: t('sport sessions', 'sportspas'), any: t('sessions', 'pas') }[type]} ${t('a week', 'om ugen')}`;
+    i = { text: line, kind: 'weekly', target: Number(weekly[1]), weekly: type };
+  } else if (/^(?:body\s?)?(?:weight|weigh|vægt|veje)/iu.test(said) || (!said && typeof num.kg === 'number' && num.reps == null)) {
+    if (typeof num.kg !== 'number') return { why: 'to needs the weight, like "weight 80 kg"' };
+    const kg = Math.round((num.unit === 'lb' ? num.kg * 0.45359237 : num.kg) * 10) / 10;
+    line = `${t('Weigh', 'Veje')} ${fmtNum(kg, env.lang, 1)} kg`; i = { text: line, kind: 'weight', target: kg };
+  } else if (said && Object.keys(num).length) {
+    const x = findExercise(records, said);
+    if (!('id' in x)) return { why: `"${said}" is not an exercise in the app. Closest: ${x.close.join(', ') || 'nothing'}` };
+    const info = exerciseInfo(x.id, records), kg = typeof num.kg === 'number' ? Math.round((num.unit === 'lb' ? num.kg * 0.45359237 : num.kg) * 100) / 100 : undefined, target = info.logType === 'duration' ? num.durationSec : info.logType === 'distance' ? num.distanceM : kg;
+    line = `${exerciseName(info, env.lang)} ${[...(kg !== undefined ? [`${fmtNum(kg, env.lang, 2)} kg`] : []), ...(num.reps ? [`× ${num.reps}`] : []), ...(num.durationSec ? [`${num.durationSec} s`] : []), ...(num.distanceM ? [`${num.distanceM} m`] : [])].join(' ')}`;
+    i = { text: line, kind: 'lift', exerciseId: x.id, ...(typeof target === 'number' ? { target } : {}), ...(typeof num.reps === 'number' ? { reps: num.reps } : {}) };
+  } else if (to) return { why: 'to needs a number the app can follow ("weight 80 kg", "bench press 100 kg x 5", "4 lifting a week"), or empty for a goal in words' };
+  else i = { text: thing, kind: 'words' };
+  // the same thing twice is one goal: another weight, another number for that lift
+  const card = meant ?? cards.find((c) => c.goal && c.goal.target !== undefined && (i.kind === 'weight' ? c.goal.metric === 'weight' : i.kind === 'lift' ? c.goal.metric === 'lift' && c.exerciseIds?.[0] === i.exerciseId : i.kind === 'weekly' && c.goal.weekly === i.weekly));
+  if (card && i.kind === 'words' && by && card.goal?.target !== undefined) {
+    const g = { ...card.goal, by }; line = card.text;
+    return standing([{ op: 'update', id: card.id, ifRev: card.rev, set: { goal: g, lastSeen: env.now } }], card.id, `${t('Goal', 'Mål')}: ${line} ${t('by', 'inden')} ${dateIs(by, env)}`);
+  }
+  // their own words stay while they still hold: a text with an old number in it gives way to the new line
+  const text = thing && (!card || fold(thing) !== fold(card.text)) && !(card && best!.n >= 0.5) ? thing : card && !/\d/u.test(card.text) ? card.text : line || thing;
+  const input: GoalInput = { ...i, text: text[0].toUpperCase() + text.slice(1), ...(by ?? card?.goal?.by ? { by: by ?? card!.goal!.by } : {}) }, wrong = text ? goalProblem(tr, input) : 'text';
+  if (wrong) return { why: { text: 'thing needs the goal in their words', target: 'the number to reach is missing or can not be right', reps: 'say for how many reps', exercise: 'say which exercise', date: 'the date has to be after today' }[wrong] };
+  const label = `${t('Goal', 'Mål')}: ${input.text}${line && fold(line) !== fold(input.text) ? ` (${line})` : ''}${input.by ? ` ${t('by', 'inden')} ${dateIs(input.by, env)}` : ''}`;
+  const made = card ? changeGoal(tr, card, input, label) : addGoal(tr, input, label), first = made.ops![0];
+  return standing(made.ops!, first.op === 'create' ? first.record.id : card!.id, label);
+
+  function standing(ops: Op[], id: string, l: string): Tried {
+    const now = readTraining(after(records, { ops }, env.today), { now: env.now, tz: env.tz }), c = goalCards(now).find((x) => x.id === id);
+    return { ops, label: l, ...(c && c.goal?.target !== undefined ? { says: ` It stands like this: ${goalStands(goalView(now, c))}.` } : {}) };
+  }
+}

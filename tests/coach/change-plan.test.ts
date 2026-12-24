@@ -1,6 +1,7 @@
 // The Coach's hands for the plan (src/coach/change-plan.ts): each change on its own, then through the whole conversation.
 import { afterEach, describe, expect, it } from 'vitest';
-import { CHANGE_PLAN_TOOL, numbersOf, PLAN_LIMITS, planDesk, planNote, planStamp, planSteps, type PlanStep } from '../../src/coach/change-plan';
+import { CHANGE_PLAN_TOOL, PLAN_LIMITS, planDesk, planNote, planStamp, planSteps } from '../../src/coach/change-plan';
+import { numbersOf, type PlanStep } from '../../src/coach/plan-words';
 import { cardText, coachChat, type Kept } from '../../src/coach/chat';
 import type { ModelReply } from '../../src/coach/coach';
 import type { Ask } from '../../src/coach/send';
@@ -37,7 +38,7 @@ async function person(o: { mode?: 'weekly' | 'rotation'; empty?: boolean } = {})
   c.set(Date.parse(`${TODAY}T18:00:00+01:00`));
   const all = () => e.allRecords();
   const state = () => JSON.stringify(all().filter((r) => !r.deleted).map(({ rev: _r, updatedAt: _u, stamp: _s, ...r }) => r).sort((a, b) => (a.id < b.id ? -1 : 1)));
-  const env = (lang: 'en' | 'da' = 'en') => ({ today: TODAY, now: c.now(), lang });
+  const env = (lang: 'en' | 'da' = 'en') => ({ today: TODAY, now: c.now(), tz: TZ, lang });
   const start = async (routineId = 'push') => {
     const { id, ops } = startRoutine({ routine: e.get<'routine'>(routineId) as Routine, records: all(), now: c.now(), day: TODAY });
     await e.commit({ type: 'session.start', label: 's', ops });

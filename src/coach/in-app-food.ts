@@ -1,0 +1,206 @@
+/**
+ * The Coach's hands for the food log beyond logging and fixing (in-app.ts has the tool): move, copy or remove foods and
+ * whole meals on any day, close a day, and the saved ones: meals, recipes, foods of their own.
+ */
+import type { AnyRecord, FoodItem, FoodLog, FoodPart } from '../engine/model';
+import type { Op } from '../engine/plan';
+import { diffDays } from '../engine/time';
+import { dayWord } from '../engine/week-words';
+import { noonOf } from '../engine/when';
+import { settingsIn } from '../engine/log';
+import { after } from '../engine/week';
+import { amountLabel, copyFoods, markComplete } from '../food/day';
+import { addOwnFood, addRecipe, changeItem, itemFood, logMeal, partOf, recipeNumbers, removeItem, saveMeal, savedItems, type OwnFoodInput } from '../food/items';
+import { foodName, loggedName } from '../food/library';
+import { foodRecord, logFoods, removeFoods, type LogItem } from '../food/log';
+import { readSurely } from '../food/sure';
+import { dayFood } from '../food/totals';
+import { namedMeal } from './command-scope';
+import { daysIn, type Env, type PlanStep, type Tried } from './plan-words';
+
+export const FOOD_CHANGES = new Set(['move_food', 'copy_food', 'remove_food', 'day_eaten', 'save_meal', 'log_saved', 'recipe', 'own_food', 'forget_saved']);
+
+const MEAL: Record<string, [string, string]> = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['snacks', 'mellemmåltid'] };
+const foodsOn = (records: AnyRecord[], day: string) => records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted && r.day === day).sort((a, b) => a.at - b.at);
+const fold = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const FILLER = /(?<!\p{L})(?:the|my|a|an|some|of|from|for|at|in|on|to|whole|entire|all|food|foods|meal|that|this|it|den|det|de|min|mit|mine|hele|til|fra|på|maden|mad|noget|alt)(?!\p{L})/giu;
+const ALL = /^(?:all|everything|all of it|the whole day|whole day|alt|det hele|hele dagen)$/iu;
+const num = (s: string) => Number(s.replace(',', '.'));
+const n0 = (v: number) => Math.round(v);
+
+/** "yesterday", "Friday", "Friday 11 December" */
+export const dayIs = (day: string, env: Env) => (diffDays(day, env.today) === -1 ? (env.lang === 'da' ? 'i går' : 'yesterday') : dayWord(day, env.today, env.lang));
+
+/** The foods a text means on a day: all, a meal, or named ones ("the skyr", "skyr 500 g", "lunch rice and chicken"). */
+function foodsNamed(records: AnyRecord[], said: string, day: string, env: Env): { foods: FoodLog[]; meal?: string } | { why: string } {
+  const on = foodsOn(records, day), say = (f: FoodLog) => `${loggedName(f)} ${amountLabel(f)} (${f.meal})`;
+  if (!on.length) return { why: `nothing is logged on ${dayIs(day, env)}` };
+  const id = on.find((f) => f.id === said.trim());
+  if (id) return { foods: [id] };
+  if (ALL.test(said.trim())) return { foods: on };
+  const meal = namedMeal(said) ?? (/(?<!\p{L})snacks?(?!\p{L})/iu.test(said) ? 'snack' : undefined);
+  const here = meal ? on.filter((f) => f.meal === meal) : on;
+  const words = (s: string) => fold(s.replace(FILLER, ' ')).split(' ').filter((w) => w.length > 1 && !/^\d+(?:g|ml|kg|stk|pcs|x)?$/u.test(w) && !['gram', 'grams', 'portion', 'portions', 'breakfast', 'morgenmad', 'morgenmaden', 'lunch', 'frokost', 'frokosten', 'dinner', 'aftensmad', 'aftensmaden', 'snack', 'snacks', 'mellemmåltid'].includes(w));
+  if (meal && !words(said).length) return here.length ? { foods: here, meal } : { why: `there is no ${meal} on ${dayIs(day, env)}. There is: ${on.map(say).join(', ')}` };
+  const like = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a)));
+  const hits = (part: string) => {
+    const w = words(part), has = (f: FoodLog) => { const x = fold(`${f.name} ${loggedName(f)} ${loggedName(f, 'da')} ${f.brand ?? ''}`).split(' '); return !!w.length && w.every((k) => x.some((y) => like(k, y))); };
+    const named = here.filter(has), figure = (part.match(/\d+(?:[.,]\d+)?/gu) ?? []).map(num);
+    const exact = figure.length ? named.filter((f) => figure.includes(f.portion.amount) || figure.includes(f.grams ?? -1)) : [];
+    return exact.length ? exact : named;
+  };
+  const whole = hits(said), parts = whole.length ? [said] : said.split(/[,;\n]|\s(?:and|og|&|\+)\s/iu).filter((p) => words(p).length);
+  const out: FoodLog[] = [];
+  for (const p of parts) {
+    const got = hits(p);
+    if (!got.length) return { why: `"${p.trim()}" is not in ${dayIs(day, env)}'s log. There is: ${on.map(say).join(', ')}` };
+    if (got.length > 1) return { why: `"${p.trim()}" can be ${got.map(say).join(' or ')}: say it with its amount or meal` };
+    if (!out.includes(got[0])) out.push(got[0]);
+  }
+  return out.length ? { foods: out } : { why: `thing needs a food, a meal or all. There is: ${on.map(say).join(', ')}` };
+}
+
+const partKcal = (xs: { nutrients: FoodPart['nutrients'] }[], k: 'kcal' | 'protein') => n0(xs.reduce((s, x) => s + (x.nutrients[k] ?? 0), 0));
+/** what a day adds up to, for the model: it never counts itself */
+function dayIsThen(records: AnyRecord[], day: string): string {
+  const { sum } = dayFood(records, day, settingsIn(records)?.dayStartHour ?? 0), goal = settingsIn(records)?.targets;
+  const of = (v = 0, g?: number) => `${n0(v)}${g ? ` of ${n0(g)}` : ''}`;
+  return ` The log of ${day} is then ${of(sum.kcal, goal?.kcal)} kcal and ${of(sum.protein, goal?.protein)} g protein.`;
+}
+
+export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
+  const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), thing = s.exercise.trim(), at = env.now, tz = env.tz;
+  const day = daysIn(s.when, env.today)?.[0] ?? env.today;
+  if (day > env.today && s.change !== 'copy_food') return { why: 'that day has not come yet' };
+  const w = { at: day === env.today ? at : noonOf(day, tz, at), tz, dayStartHour: settingsIn(records)?.dayStartHour ?? 0 };
+  const some = (foods: FoodLog[], meal?: string) => (meal && foods.length > 1 ? `${MEAL[meal][da ? 1 : 0]} (${foods.length})` : foods.length > 3 ? t(`${foods.length} foods`, `${foods.length} ting`) : foods.map((f) => `${loggedName(f, env.lang)}, ${amountLabel(f, env.lang)}`).join('; '));
+  const then = (ops: Op[], ...days: string[]) => { const now = after(records, { ops }, env.today); return [...new Set(days)].map((d) => dayIsThen(now, d)).join(''); };
+
+  switch (s.change) {
+    case 'move_food': case 'copy_food': {
+      const got = foodsNamed(records, thing, day, env);
+      if ('why' in got) return got;
+      const meal = namedMeal(s.to) ?? (/snack/iu.test(s.to) ? 'snack' : undefined), to = daysIn(s.to, env.today)?.[0] ?? (s.change === 'copy_food' ? env.today : undefined);
+      if (!meal && !to) return { why: 'to needs a meal, a day or both' };
+      if (to && to > env.today) return { why: 'food is logged on a day that has come' };
+      const where = [...(to && (to !== day || s.change === 'copy_food') ? [dayIs(to, env)] : []), ...(meal ? [MEAL[meal][da ? 1 : 0]] : [])].join(', ');
+      if (s.change === 'copy_food') {
+        const made = copyFoods(got.foods, { day: to!, ...(meal ? { meal } : {}) }, { at: to === env.today ? at : noonOf(to!, tz, at), tz });
+        if (!made?.ops) return { why: 'there is nothing to copy' };
+        return { ops: made.ops, label: `${t('Copied', 'Kopierede')} ${some(got.foods, got.meal)} ${t('to', 'til')} ${where}: ${partKcal(got.foods, 'kcal')} kcal, ${partKcal(got.foods, 'protein')} g protein`, says: then(made.ops, to!) };
+      }
+      const ops = got.foods.flatMap((f): Op[] => { const set = { ...(meal && f.meal !== meal ? { meal } : {}), ...(to && f.day !== to ? { day: to } : {}) }; return Object.keys(set).length ? [{ op: 'update', id: f.id, ifRev: f.rev, set }] : []; });
+      return ops.length ? { ops, label: `${t('Moved', 'Flyttede')} ${some(got.foods, got.meal)} ${t('to', 'til')} ${where}`, ...(to && to !== day ? { says: then(ops, day, to) } : {}) } : { why: 'it stands there already' };
+    }
+    case 'remove_food': {
+      const got = foodsNamed(records, thing, day, env);
+      if ('why' in got) return got;
+      const ops = removeFoods(got.foods).ops!;
+      return { ops, label: `${t('Removed', 'Slettede')} ${some(got.foods, got.meal)}${day === env.today ? '' : ` (${dayIs(day, env)})`}`, says: then(ops, day) };
+    }
+    case 'day_eaten': {
+      const on = !/^(?:no|not|open|nej|ikke|åben)/iu.test(s.to.trim()), a = markComplete(records, day, on, { at: w.at, tz });
+      if (!a?.ops) return { why: on ? 'that day is closed already' : 'that day is open already' };
+      return { ops: a.ops, label: on ? t(`All food for ${dayIs(day, env)} is logged`, `Al mad for ${dayIs(day, env)} er skrevet ned`) : t(`Food for ${dayIs(day, env)} is open again`, `Mad for ${dayIs(day, env)} er åben igen`), says: dayIsThen(records, day) };
+    }
+    case 'save_meal': {
+      if (!thing) return { why: 'thing needs a name for the meal' };
+      const got = foodsNamed(records, s.to || 'all', day, env);
+      // not something that stands in the log: foods with amounts, read like when they are logged
+      const read = 'why' in got ? partsFrom(records, s.to, env) : got.foods.map(partOf);
+      if (!Array.isArray(read)) return { why: `${read.why}. ${'why' in got ? got.why : ''}` };
+      const says = `${read.map((p) => `${p.name} ${amountLabel(p, env.lang)}`).join(', ')}: ${partKcal(read, 'kcal')} kcal, ${partKcal(read, 'protein')} g protein`;
+      const old = savedItems(records, 'meal').find((x) => fold(x.name) === fold(thing));
+      if (old) return { ops: [{ op: 'update', id: old.id, ifRev: old.rev, set: { parts: read } }], label: `${t('Changed the saved meal', 'Rettede det gemte måltid')} ${old.name}: ${says}` };
+      const made = saveMeal(thing, read);
+      return 'error' in made ? { why: made.error } : { ops: made.action.ops!, label: `${t('Saved the meal', 'Gemte måltidet')} ${thing}: ${says}` };
+    }
+    case 'log_saved': {
+      const it = savedNamed(records, thing);
+      if ('why' in it) return it;
+      const meal = namedMeal(s.to);
+      const made = it.type === 'meal' ? logMeal(it, { ...w, ...(meal ? { meal } : {}) }) : logOne(it, s.to, { ...w, ...(meal ? { meal } : {}) });
+      if ('error' in made) return { why: made.error };
+      const ops = made.action.ops!, rows = ops.flatMap((o) => (o.op === 'create' ? [o.record as unknown as FoodLog] : []));
+      return { ops, label: `${t('Logged', 'Loggede')} ${it.name}${rows.length === 1 ? `, ${amountLabel(rows[0], env.lang)}` : ''}: ${partKcal(rows, 'kcal')} kcal, ${partKcal(rows, 'protein')} g protein${day === env.today ? '' : ` (${dayIs(day, env)})`}`, says: then(ops, day) };
+    }
+    case 'recipe': {
+      if (!thing) return { why: 'thing needs the name of the dish' };
+      let rest = s.to; const take = (re: RegExp) => { const m = re.exec(rest); if (m) rest = rest.replace(m[0], ' '); return m ? num(m[1]) : undefined; };
+      const servings = take(/[,;.]?\s*(?:serves|makes|for|til)\s*(\d+)(?:\s*(?:servings?|portions?|people|portioner|personer))?/iu) ?? take(/[,;.]?\s*(\d+)\s*(?:servings?|portions?|portioner|personer)/iu);
+      const cookedGrams = take(/[,;.]?\s*(?:cooked|weighs|vejer|færdig)\s*(?:weight\s*)?(\d+)\s*g(?:rams?)?/iu);
+      const parts = partsFrom(records, rest, env);
+      if (!Array.isArray(parts)) return parts;
+      const n = recipeNumbers({ parts, servings, cookedGrams }), old = savedItems(records, 'recipe').find((x) => fold(x.name) === fold(thing));
+      const label = (verb: string) => `${verb} ${thing}: ${servings && servings > 1 ? `${servings} ${t('servings of', 'portioner à')} ` : ''}${n0(n.perServing.kcal ?? 0)} kcal, ${n0(n.perServing.protein ?? 0)} g protein`;
+      const says = ` In it: ${parts.map((p) => `${p.name} ${amountLabel(p)}${p.estimated ? ' (estimate)' : ''}`).join(', ')}. It is saved, not logged: log_saved logs a serving.`;
+      if (old) { const made = changeItem(old, { ingredients: parts, ...(servings ? { servings } : {}), ...(cookedGrams ? { cookedGrams } : {}) }); return 'error' in made ? { why: made.error } : { ops: made.action.ops!, label: label(t('Changed the recipe', 'Rettede opskriften')), says }; }
+      const made = addRecipe(thing, parts, { servings, cookedGrams });
+      return 'error' in made ? { why: made.error } : { ops: made.action.ops!, label: label(t('Saved the recipe', 'Gemte opskriften')), says };
+    }
+    case 'own_food': {
+      const f = ownFrom(thing, s.to);
+      if ('why' in f) return f;
+      const old = savedItems(records, 'own').find((x) => fold(x.name) === fold(thing)), made = old ? changeItem(old, f) : addOwnFood(f);
+      if ('error' in made) return { why: made.error };
+      return { ops: made.action.ops!, label: `${old ? t('Changed your food', 'Rettede din mad') : t('Added your food', 'Tilføjede din mad')} ${thing}: ${n0(f.per100.kcal!)} kcal${f.per100.protein !== undefined ? `, ${f.per100.protein} g protein` : ''} ${t('per', 'pr.')} 100 ${f.basis}`, says: ' It is saved, not logged: log_saved logs some of it.' };
+    }
+    default: {
+      const it = savedNamed(records, thing);
+      return 'why' in it ? it : { ops: removeItem(it).ops!, label: `${t('Forgot', 'Glemte')} ${it.name}`, says: ' What was logged from it stays.' };
+    }
+  }
+}
+
+function savedNamed(records: AnyRecord[], said: string): FoodItem | { why: string } {
+  const all = savedItems(records), w = fold(said);
+  const exact = all.filter((x) => fold(x.name) === w), fits = exact.length ? exact : all.filter((x) => w && (` ${fold(x.name)} `.includes(` ${w} `) || ` ${w} `.includes(` ${fold(x.name)} `)));
+  if (fits.length === 1) return fits[0];
+  return { why: fits.length ? `"${said}" can be ${fits.map((x) => x.name).join(' or ')}` : `nothing saved is called "${said}". Saved: ${all.map((x) => x.name).slice(0, 30).join(', ') || 'nothing yet'}` };
+}
+
+/** some of a saved recipe or own food: "2 servings", "half", "300 g", else one serving (or its first portion, else 100) */
+function logOne(it: FoodItem, said: string, w: { at: number; tz: string; dayStartHour: number; meal?: string }) {
+  const food = itemFood(it);
+  if (!food) return { error: `the weight of ${it.name} is not known: save it again with grams, or log it as an estimate` };
+  const { meal, ...when } = w, grams = /(\d+(?:[.,]\d+)?)\s*(g|gram|grams|ml)(?!\p{L})/iu.exec(said), much = /(?<!\p{L})(?:half|halv|halvdelen)/iu.test(said) ? 0.5 : num(/(\d+(?:[.,]\d+)?)/u.exec(said)?.[1] ?? '1');
+  const p = food.portions.find((x) => /whole|hele/iu.test(said) && x.id === 'whole') ?? food.portions[0];
+  return logFoods([{ food, qty: grams ? { amount: num(grams[1]), unit: food.basis } : p ? { amount: much, unit: 'portion', portionId: p.id } : { amount: 100, unit: food.basis }, ...(meal ? { meal } : {}) }], when);
+}
+
+/**
+ * "400 g minced beef, 1 onion 100 g, 2 dl cream": each found in the food list and worked out there. One that isn't in it
+ * comes with its numbers ("naan 120 g = 350 kcal 11 protein") and stays marked as an estimate.
+ */
+function partsFrom(records: AnyRecord[], text: string, env: Env): FoodPart[] | { why: string } {
+  const out: FoodPart[] = [], unsure: string[] = [];
+  for (const line of text.split(/[;\n]|,(?!\d)/u).map((x) => x.trim()).filter((x) => /\p{L}/u.test(x))) {
+    const own = /^(.+?)\s*=\s*(\d+(?:[.,]\d+)?)\s*kcal(?:\D+?(\d+(?:[.,]\d+)?)\s*(?:g\s*)?(?:protein|p)?)?/iu.exec(line);
+    if (own) {
+      const q = /(\d+(?:[.,]\d+)?)\s*(g|ml)(?!\p{L})/iu.exec(own[1]), amount = q ? num(q[1]) : 1, unit = (q?.[2].toLowerCase() ?? 'portion') as 'g' | 'ml' | 'portion';
+      out.push({ name: own[1].replace(q?.[0] ?? '', ' ').replace(/\s+/gu, ' ').trim(), dataSource: 'estimate', portion: { amount, unit }, ...(unit === 'g' ? { grams: amount } : unit === 'ml' ? { ml: amount } : {}), estimated: true, nutrients: { kcal: num(own[2]), ...(own[3] ? { protein: num(own[3]) } : {}) } });
+      continue;
+    }
+    const read = readSurely(line, records, env.now);
+    if (!read.picks.length) { unsure.push(`"${line}" needs an amount and a food`); continue; }
+    for (const p of read.picks) {
+      if (p.food && p.qty && !p.problem) {
+        const r = foodRecord({ food: p.food, qty: p.qty, estimated: p.estimated } as LogItem, { at: 0, tz: 'UTC' });
+        if ('error' in r) unsure.push(r.error); else out.push(partOf(r.record as unknown as FoodLog));
+      } else unsure.push(p.problem === 'needsGrams' ? `"${line}" needs grams or ml` : p.alternatives.length ? `"${line}" can be ${[...new Set([...(p.food ? [p.food] : []), ...p.alternatives].map((f) => foodName(f)))].slice(0, 4).join(' / ')}: write one of those names` : `"${line}" is not in the food list: write it with its numbers, "${line} = 250 kcal 12 protein"`);
+    }
+  }
+  return unsure.length ? { why: unsure.join('. ') } : out.length ? out : { why: 'to needs the foods with their amounts' };
+}
+
+/** "per 100 g: kcal 380, protein 8, carbs 60, fat 12, fibre 5; bar 45 g" */
+function ownFrom(name: string, text: string): OwnFoodInput & { basis: 'g' | 'ml' } | { why: string } {
+  if (!name) return { why: 'thing needs the name of the food' };
+  const [head, ...tail] = text.split(';'), per = /per\s*(\d+(?:[.,]\d+)?)?\s*(g|ml)(?!\p{L})/iu.exec(head), size = num(per?.[1] ?? '100') || 100, basis = (per?.[2].toLowerCase() ?? 'g') as 'g' | 'ml';
+  const figures = head.replace(per?.[0] ?? '', ' ');
+  const of = (words: string) => { const m = new RegExp(`(?<!\\p{L})(?:${words})\\s*:?\\s*(\\d+(?:[.,]\\d+)?)|(\\d+(?:[.,]\\d+)?)\\s*g?\\s*(?:${words})(?!\\p{L})`, 'iu').exec(figures); return m ? Math.round((num(m[1] ?? m[2]) / size) * 1000) / 10 : undefined; };
+  const kcal = of('kcal|calories|kalorier'), salt = of('salt'), per100 = { kcal, protein: of('protein'), carbs: of('carbs|carbohydrates?|kulhydrat'), fat: of('fat|fedt'), fibre: of('fibre|fiber|kostfibre'), sugar: of('sugars?|sukker'), satFat: of('saturated|mættet'), sodium: salt === undefined ? undefined : Math.round(salt * 400) };
+  if (kcal === undefined) return { why: 'to needs the numbers from the label: "per 100 g: kcal 380, protein 8, carbs 60, fat 12"' };
+  const portions = tail.flatMap((x) => { const m = /^(.*?)(\d+(?:[.,]\d+)?)\s*(?:g|ml)\s*$/iu.exec(x.trim()); return m && m[1].replace(/[=:]/gu, '').trim() ? [{ label: m[1].replace(/[=:]/gu, '').trim(), amount: num(m[2]) }] : []; });
+  return { name, basis, per100: Object.fromEntries(Object.entries(per100).filter(([, v]) => v !== undefined)), ...(portions.length ? { portions } : {}) };
+}
