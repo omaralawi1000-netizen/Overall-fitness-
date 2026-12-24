@@ -368,6 +368,16 @@ function start() {
   cleanInstall();
   const texts = look('1-first-open');
   check('start: the app opens and draws its home', !!appPid() && texts.length > 0, { texts: texts.slice(0, 12) });
+  // Opened for the first time ever, eight times: settings and records open in the same moment then, and once in a while
+  // the records lost that race and every page stayed empty (24 Dec, the Thursday of 9eed14fb)
+  for (let i = 0; i < 8; i++) {
+    sh(`pm clear ${PKG}`);
+    sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+    sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
+    sleep(4000);
+  }
+  const notOpened = adb('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').filter((l) => /\[aven-db\]|Could not open database/.test(l));
+  check('start: opened new eight times, the records open every time', !notOpened.length && !!appPid(), notOpened.slice(0, 3));
   // 2. it takes data in and hands all of it back
   push(made, 'made-up.json');
   const setup = ask('in', 'made-up.json');

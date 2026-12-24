@@ -11,12 +11,18 @@ import { openSql } from './expoSql';
 import { canTryAgain, notSaved } from '../../engine/notSaved';
 import { noteProblem } from './problems';
 
+const open = async () => Engine.open({ name: DB_NAME, store: await sqliteStore(await openSql('aven2.db'), DB_NAME) });
+
+/** Written down, and in the phone's log for the rehearsal, which opens Aven new many times (data-proof.mjs). */
+const notOpened = (err: unknown) => { console.warn(`[aven-db] not opened: ${String(err)}`); noteProblem('database', err); };
+
 let opening: Promise<Engine> | null = null;
 export function appEngine(): Promise<Engine> {
   if (!opening) {
-    opening = (async () => Engine.open({ name: DB_NAME, store: await sqliteStore(await openSql('aven2.db'), DB_NAME) }))();
+    // a second try by itself: the pages wait for this one promise and would stand empty until Aven is opened again
+    opening = open().catch((err) => { notOpened(err); return open(); });
     // once per try, however many are waiting on it
-    opening.catch((err) => { opening = null; noteProblem('database', err); });
+    opening.catch((err) => { opening = null; notOpened(err); });
   }
   return opening;
 }

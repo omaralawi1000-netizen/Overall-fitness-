@@ -175,6 +175,10 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     Start in sight and the "·" are right. Eight small finds from that round, fixed in the build after it, not on a phone yet (step 37): the Undo line of a setting is in the language of the screens, not the one chosen
     in Settings (the names of the watch's workouts too); All workouts has a back arrow and "Find"; Home says the workout's name once; Strength counts "just back" by itself; the pad opens on the number tapped (it always
     opened on the weight); a search for an exercise without a hit says so; Food's week row swipes a week at a time.
+  - **The first opening ever could come up empty (found by GitHub's phone on `9eed14fb`, run 51632151358, 24 Dec).** Right after an install the settings and the records
+    are opened in the same moment, and both make the folder for the databases. The one that finds it just made fails inside expo-sqlite, and if that was the records, every page
+    stood empty until Aven was closed and opened again (15 of that Thursday's 32 checks fell with it). Nothing was lost. An old fault, seldom, never once the app has been opened.
+    Now the folder is made first, opening is tried a second time by itself, and the rehearsal opens Aven new eight times in a row.
   - **One rule for counting sets:** "9 sets" of a workout is every set ticked, warm-ups too, as on Train, in the workout and on the lock screen (`Workout.ticked`). Weeks, muscles and progress count working sets, and a screen that shows those says "working sets".
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)
