@@ -15,6 +15,17 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: three moving ideas for the Coach, voice first (24 Dec 2026, Opus 5.6; thread "Design moving Coach concepts")
+- Omar, 24 Dec: "maybe you can design some concepts, some moving concepts that would look very amazing of the coach", "a voice interface where I'm gonna like talk to a real life coach", "it has to be incredibly beautiful and seamless and absolutely interactive". The first open "should also look very good and very alive".
+- Made: one private page with three ideas, https://claude.ai/artifact/3mPwahc8nMW7roRyypxKvW. Each shows a talk, one set in the gym and the first open. Files, frames and a README: `aven2/coach-concepts-2026-12-24/` in the shared folder. Nothing in the app; he has not judged them yet.
+  1. The place answers: water and light move with the voices, and what is said rises out of the water.
+  2. A coach with a pen: one white line listens, then writes the day, the tally, "+1" and the week, and the hand wipes it away.
+  3. Birds that become the answer, then the normal white number stays. In the gym it is chalk dust.
+- Decided by Claude, for any Coach look: voice first and typing as a small button; he can cut in while it talks; without reading you can tell if it listens, speaks or did something; everything it did shows with Undo; when it is too loud to be sure it asks with two big buttons and never guesses; gold only for a record. The Coach is not drawn as a person and not as a glowing ball.
+- Claude's guess at the strongest: ideas 1 and 2 together, the place answers and the pen writes what was done. Not built.
+- Weakest: voice and answers are recorded, so it is a played talk, and it has not run on a phone. The real talk is tested in thread "Let me talk to the Coach".
+- Next step: his verdict into `docs/taste-log.md`, then one idea is worked out further. No fourth idea and no polish before that.
+
 ## Session: one list of everything Aven 2 still needs (night of 22 Dec 2026, Opus 5.6; thread "List everything the app still needs")
 - Omar, 22 Dec 02:26: "don't forget about anything, absolutely anything ... I need you to think of anything we still need for the app." 02:48: take old Aven "for inspiration. Not the design, just the functionality", make it better, add new things. 02:49: "It' the back end also."
 - `docs/INVENTORY.md` is rewritten as the one ranked list: ten things before Aven 2 can replace old Aven, each with a "Done when", one order of work, the back end gap by gap, what waits for Omar, all 247 old features with where they are now, and what is left out with the reason. It replaces the older lists; update its line when a piece lands.
