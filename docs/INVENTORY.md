@@ -210,23 +210,19 @@ has passed its whole test yet; 2 and 10 are the closest.
   - It asks Android once for older data too. Without that yes only the last 30 days come.
   - It notes the day's step count each time it reads. Samsung doesn't share steps by the hour (Google's page), so this is
     the only sure way to say "more than you usually have by now". Today a half day is held against whole days.
-- **Today.** The Health tab shows three rows, filled only by old Aven's import. Nothing in the app reads Android's Health
-  Connect yet.
+- **Built 24 December, tried on GitHub's phone with a pretend watch, not on his** (branch `claude/project-thread-l8i1sw`, `docs/health.md` "What comes in from the watch"): the reader with the three
+  things above, late, changed and deleted records, one practice for two loggers and splitting them again, weight and food out to Samsung Health (his yes, 24 Dec), and a plain
+  watch page: connect, last synced, sync now, what Android has switched off, disconnect.
 - **In the test app**, under Health → Sleep and recovery (#195, `docs/health.md`): last night, his normal, heart rate asleep, steps, what stands out, rest per
   muscle, sleep against lifts. Tried twice on 22 December on his real history: four answers were wrong the first time (full
   nights called short, for one), the fixes held the second time, and one more (a long nap taken for the night) is fixed too.
-- **Missing.** The reader itself: records kept by their own ids, late, changed and deleted ones, the practice the watch
-  recorded matched to the one he typed (and split again when that was wrong), and nothing that old Aven wrote there itself,
-  or his weigh-ins come in twice. A watch workout he deleted in old Aven stays deleted. Then his yes to Android's question.
-  Enough for the switch: last night, steps and the watch's workouts.
-- **Missing after the reader**, all of it in old Aven: a watch page (last synced, sync now, whether it also reads while the app is
-  closed, disconnect, and **new:** which kinds of data are switched off in Android), and blood oxygen, VO2 max and heart rate
-  asleep each against his own usual range. Sleep length already has one.
+- **Missing.** His yes to Android's question and a week on his phone. Then blood oxygen, VO2 max and heart rate asleep each against his own usual range (all in old Aven; sleep
+  length already has one), the night's heart drawn as a curve (the readings are kept), and the real screens.
 - **Not known yet:** whether last night is there in the morning before Samsung Health has been opened. If not, the home
   has to say so. Tested first, because it decides what the morning can show.
 - **What can come:** steps, sleep stages, blood oxygen, VO2 max, workouts with heart rate, and from the watch's body scan
   body fat and calories at rest. Resting heart rate, heart rate variability, breathing and skin temperature have never
-  arrived from Samsung (`docs/research/watch-data-2026-12-22.md` on `claude/project-thread-lz3org`). Lean mass, body water
+  arrived from Samsung (`docs/research/watch-data-2026-12-22.md`). Lean mass, body water
   and bone aren't on
   [Samsung's list](https://developer.samsung.com/health/blog/en/accessing-samsung-health-data-through-health-connect)
   either, so old Aven's rows for them were probably always empty; one look in his backup settles it. Lean mass can be worked
@@ -416,7 +412,7 @@ spreadsheet, weight written to Health Connect, left and right side logged apart.
 | The Coach sees one fixed page of facts and can't look back | Fixed: it looks in his log for any dates, in the test app (#205) | The Coach exam, then the phone | Yes |
 | The new numbers were only tried on made-up data | Run twice on his real backups on 22 December, read only. First nine wrong answers, eight of them fixed; the fixes held, and the few small ones the second run found are fixed too (#193, #195) | The ninth comes with the import | Yes |
 | Targets have no history | Open. The import skips the old ones | Item 9 | Yes |
-| Nothing reads the watch's data | Open | Item 8 | Yes, then his yes to Android |
+| Nothing reads the watch's data | Built 24 December, tried with a pretend watch only | Item 8 | His yes to Android, then a week on his phone |
 | The phone never rang with the screen locked, and never asked if it may | In the test app, #201; a rest that ran out on the locked OnePlus gave its alert | The rest of the phone test in `docs/native-app.md` | With his hands |
 | Next weight after an unusual week | In the test app, #193 | The OnePlus | Yes |
 | Food search by name failed at times | Fixed, in the test app (#189) | The OnePlus | Yes |
@@ -569,7 +565,7 @@ screen by screen. By now all of them have had it. It found about 40 missing deta
   picks the right one. A key for speech comes back only if the phone's own Danish isn't good enough (16).
 - Switches for two workout views, water amounts, how pages move, the frame rate and online food search: the design decides,
   the water button remembers his last amounts, and online search only runs when he asks for it.
-- Route maps, writing food into Health Connect: nothing he uses reads them.
+- Route maps: nothing he uses reads them. (Food into Health Connect was here too; he wants it, 24 December.)
 - A world food list and exercise videos: thousands of doubtful entries and a lot of space. Danish foods he can trust, and
   the drawn figures.
 - A guest mode for a friend who borrows the phone: start an empty workout and throw it away.

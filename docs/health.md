@@ -1,7 +1,7 @@
-# Health: the numbers behind sleep and recovery (logic only, no screens)
+# Health: the numbers behind sleep and recovery, and the watch
 
 Started 22 Dec 2026 (thread "Work out sleep and recovery"). Code in `src/health/`, tests in `tests/health/`. The screens
-are drawn in the thread "Design the health section". Training totals, records and goals are not here.
+are drawn in the thread "Design the health section"; plain pages until then. Training totals, records and goals are not here.
 
 ## The starting point
 - A night arrives from the watch on fewer than half the days. Resting heart rate and HRV have never arrived. So nothing
@@ -35,7 +35,7 @@ What exists instead: `bodyNow`, the facts that stand out today, each with its ow
 
 `sleepNow` and `stepsNow` take the records and a clock (`today`, `now`, time zone). The others take what `readTraining`
 (`src/progress/read.ts`, the strength numbers) has read once, so training is counted in one place. Nothing here changes
-data. For the watch sync there are two helpers:
+data. The watch sync uses two of its helpers:
 `nightFromStages` (a night's minutes from its stages in order) and `asleepAverage` (its average heart rate).
 
 ### Last night
@@ -44,7 +44,7 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
 - A night belongs to the calendar day it ended on, in the time zone it was slept in. Pieces with under two hours between
   them are one night, also across midnight; the time between counts as awake. Somebody up at 03:45 sees that night right
   away, even when their day starts at four.
-- What the person typed wins over the watch. Then a source with stages, then the longest. Nothing is counted twice.
+- What the person typed wins over the watch, whenever they typed it. Then a source with stages, then the longest. Nothing is counted twice.
 - Under three hours, or under five hours and ending three hours before the usual time to get up, reads as a watch that
   stopped (`partial`), unless the person typed it.
 - Without a total, the time asleep comes from the stages. With only a from and a to, the length is that whole stretch, marked `fromTimes` (`night`, or `nap` for a nap beside a measured night): say "in bed", not "asleep".
@@ -118,9 +118,46 @@ Tried on 2,400 made-up lifters (a year, three workouts a week, under half the ni
 made-up logs, not a promise for one person. So `nothingClear` never means "sleep doesn't matter for you". Asked again every week, a false
 `lower` gets likelier, so ask it once a month at most.
 
-## What the watch sync has to save
-On `sleep`: `minutes`, the stage totals, `stageList` (the stages in order) and `avgHr`. Nights from before that have only totals, so
-their stages can't be drawn over time.
+## What comes in from the watch (24 Dec 2026)
+Samsung Health puts the watch's numbers into Android's Health Connect; Aven reads them there. Kotlin hands over what is there and decides nothing
+(`Watch.kt` in `src/native/modules/aven-core/`); every rule is TypeScript with tests: `src/health/watch.ts` (what a reading changes), `sync.ts` (when, and
+what to do when it fails), `send.ts` (what goes out). What the watch can send at all: `docs/research/watch-data-2026-12-22.md`.
+
+**When.** On opening Aven and on coming back to it, at most every five minutes, or with "Sync now" (Health → Watch). The last 14 days are read again each time,
+because the watch hands things over late. The first time everything older comes too, two years back in pieces of 60 days; an interrupted one goes on where it stopped.
+A kind switched on later gets its older days as well. While Aven is closed only the day's steps are noted, about once an hour.
+
+**Missing is unknown, never zero.** Each kind says for itself whether it was read, switched off or failed. Switched off or failed changes nothing that is
+there. A reading that is empty all through deletes nothing either.
+
+**One truth, in this order:**
+| What | Rule |
+|---|---|
+| A night the person typed | It wins, always, in every number. If the watch's own length is within 30 minutes, its stages, times and pulse are still shown with it |
+| Two apps for the same night | The person, then the one with stages, then Samsung Health, then the longest. Never added up |
+| The same practice typed and on the watch | Counts once. They are one when their times meet, or, without a time, when the watch has 15 minutes or more of something unnamed and a wrestling or other practice was typed. What the person said wins; the watch fills in pulse and calories |
+| That was wrong | "Not the same practice as the other one" in the menu on the day's page (`tellApart`), and it stays so |
+| Strength training on the watch | Not saved: Aven has the workout set by set. Under 3 minutes: not saved |
+| "Martial arts" on the watch | Wrestling for someone who wrestles, else "other" |
+| Steps | Health Connect's own total for the day, so phone and watch don't count twice. A day from old Aven only ever goes up |
+| Something the person changed or deleted | Stays as they left it. A watch workout deleted in old Aven stays deleted too |
+| Something deleted on the watch | Goes from Aven, unless the person had changed it |
+| What Aven itself wrote there | Never read back: not from old Aven, not from the test app, and not a copy of a weigh-in under another app's name |
+
+**What is kept from the first day,** because it can't be fetched later: the night's heart readings and stages with their times, when a night arrived
+(`arrivedAt`, for "is last night there in the morning?"), and the day's step count at each reading, so "usual by now" compares half a day with half days.
+
+What the sync does isn't in the list of changes and "undo" never takes it back: nobody did it.
+
+### Weight and food to Samsung Health
+Omar, 24 Dec, asked whether to keep old Aven's sending: "Yes, I do keep that." One weigh-in a day and one entry a meal, the last 90 days, when Aven syncs and when it is closed.
+A change replaces the same entry, a delete takes it out. A meal with a food of unknown calories is sent with what is known. What came from the watch or from old Aven's file isn't sent
+(old Aven had sent it already). Off by default in the test app, or everything would be there twice. Turning it off asks whether to leave or take out what is there.
+
+### Only his own phone can prove
+What Samsung Health really hands over, how far back, whether last night is there in the morning before Samsung Health was opened, whether Android runs the
+hourly step note on time, and whether Samsung Health shows the weight and food (its own sync from Health Connect must be on). GitHub's phone has a real Health Connect but a
+pretend watch (`docs/native-app.md`, "The watch on GitHub's phone").
 
 ## Honest limits
 - Run twice on Omar's real backups, on his PC, read only (22 Dec). The first run found false short nights, a false bedtime and false big

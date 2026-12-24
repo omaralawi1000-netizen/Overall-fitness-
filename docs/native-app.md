@@ -166,7 +166,7 @@ tried before their design exists. **Not a design, and not approved by Omar as on
 screen; the logic stays where it is (`src/engine/`, `src/progress/`, `src/health/`), and these files only call it.
 - Under You: Your log (log or fix anything by hand, any day), Goals, Weekly review, Strength (and one page per lift),
   Settings, Send a report. In Train: Your week, Change your routines, an old workout (tap it under Recent), Log a workout
-  you did. In Health: Sleep and recovery. A planned sport on the home opens its log.
+  you did. In Health: Sleep and recovery, Watch. A planned sport on the home opens its log.
 - `kit.tsx`: rows, buttons, forms and menus. Every change goes through `save` there: one saved action, a note with Undo,
   and the reason in words when it can't be done. `say.ts`: every word in both languages, and reading a typed date or time.
 - To swap one: replace the import where it is opened (`screens/you/index.tsx`, `train/TrainScreen.tsx`,
@@ -288,6 +288,10 @@ It also found that the workout wasn't on Android 16's lock screen at all: stock 
 notification there unless the phone's owner turns "show silent notifications" on (Android's own code,
 `KeyguardNotificationVisibilityProvider`). The workout's channel is now normal importance with no sound and no buzz, under a
 new id. Seen on stock Android only; OxygenOS and One UI have their own lock screens.
+
+**The watch on GitHub's phone** (`data-proof.mjs <emulator> watch <test-build.apk> <fake-watch.apk>`, 24 Dec): a pretend watch app (`tools/native-app/fake-watch/`)
+puts made-up nights, steps, a run, a gym session and a weigh-in into the phone's real Health Connect. Aven is connected with its own button and Android's own question, and must hold
+exactly those, once; then weight and food go out, another app copies the weigh-in, and a night is deleted. It says nothing about what Samsung Health hands over.
 
 **One ordinary Thursday** (`data-proof.mjs <emulator> thursday <test-build.apk> <the same, one version up>`): one day of
 his, tapped and typed on the real screens, with made-up data and the phone's clock set to Thursday 3 December. Old Aven's
@@ -805,6 +809,9 @@ Opening and looks (all changed after the round of 23 Dec):
 27. The Coach changes the plan (needs a key; made-up data). a) "Swap cable flies for pec deck": it says what it did, the routine has the pec deck, Undo brings the flies back. b) Start a workout and say
    "the rack is taken": another exercise in this workout only, on the lock screen too, and the routine stays as it was. c) "Make me a 4 week plan": it is written out first, nothing is saved before the button;
    after the tap the week on Home and in Train is the new one, and one Undo brings all of the old week back.
+29. The watch, on the S26 (the OnePlus has no watch, there it only shows that the page opens and asks). a) Health → Watch → Connect, Android's question once, everything on: "Last synced" gets a time, "Older days" ends at "All here".
+    b) Last night's hours, today's steps and the newest watch workout match Samsung Health. c) In the morning, before opening Samsung Health: is last night there? d) Weight and food: off in the test app; in the real app a weigh-in
+    typed in Aven shows in Samsung Health, once, and is still once in Aven an hour later. e) "I slept 6 hours" to the Coach: that is the night's length now. f) A wrestling practice typed and one on the watch: one line in Your log; "Not the same practice as the other one" in its menu splits them.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

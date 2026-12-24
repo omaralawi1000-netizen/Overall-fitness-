@@ -72,7 +72,7 @@ certain goes to the Coach, and what he tells the Coach he did is written down at
 - **Misheard words:** the prompt says he dictates. "500 grams of skewer with blueberries" is skyr, and it is logged without asking.
 - **What it can write:** food, water, weight, sport, sets, sleep, a body measurement, a deleted entry, a started workout, the last
   change undone (`own-log.ts`), on any past day. Two words in the exercise name carry the rest: "warm-up" and "correction". Sets go into the open workout, else into that day's finished one, else into a new finished one.
-  A night the watch already has stays the watch's, and he is told.
+  A sleep he says wins over the watch's (`docs/health.md`, "What comes in from the watch").
 - **It knows what he usually eats:** the fact sheet has USUAL FOODS (from his own log, 90 days) and yesterday's food by id, so "the usual",
   "same as yesterday" and a food without an amount work. A food he logged before keeps his own calories, scaled (`likeLastTime`).
 - **The meal:** what he says, else his own habit around that hour (four days or more), else the clock (`mealAt`).

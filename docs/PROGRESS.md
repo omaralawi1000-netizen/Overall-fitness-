@@ -1,5 +1,15 @@
 # Progress
 
+## Session: the watch comes in by itself (24 Dec 2026, night; branch `claude/project-thread-l8i1sw`)
+Omar: "nothing reads my watch? That's supposed to be coming. We're supposed to implement that." And on sending weight and food to Samsung Health as old Aven did: "Yes, I do keep that." Rules: `docs/health.md`, "What comes in from the watch".
+- **In:** sleep with stages and the heart through the night, steps, workouts, weight and the rest Health Connect has; older days once, two years back. One Connect button (Health → Watch), one question from Android.
+- **Once, not twice:** a practice typed and on the watch, two apps for one night, what Aven itself sent. A wrong match can be split.
+- **What he types about a night wins now,** in the Coach and in every number. Before, the Coach refused it when the watch had that night.
+- **Out:** weight and meals, changed and deleted along with Aven's. Off in the test app.
+- **Plain page only,** no new look.
+- **Checked:** 4,097 tests, the Android bundle, types. The pretend watch on GitHub's phone: running, result in the pull request.
+- **Only his S26 can prove:** what Samsung really hands over and when, how far back, the hourly step note, and that Samsung Health shows what was sent (`docs/native-app.md`, "The phone test", 29).
+
 ## Session: the Coach can change the plan (24 Dec 2026, night; branch `claude/project-thread-84w706`)
 Omar, on the Coach having no hands for the plan: "How did we not think of that? It needs to do absolutely everything... Think of everything. It needs to be almost a real life coach. Give it context." His yes covers swaps, routines, the week for good and
 saving a plan the Coach wrote, each with Undo, in the test app first. The Coach's look is untouched. How it works: `docs/coach/IN-APP.md`, "Changing the plan".
