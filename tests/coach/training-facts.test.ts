@@ -346,4 +346,14 @@ describe('maintenance', () => {
     expect(s.food28.facts.find((x) => x.id.startsWith('food28.kcalFor'))).toBeUndefined();
     expect(s.trust.join(' ')).toMatch(/No maintenance estimate yet: .* in the same weeks/);
   });
+
+  it('the lift a workout starts with is on the sheet, however many small ones are done more often (his own log, 24 Dec)', () => {
+    const small = Array.from({ length: 16 }, (_, i): [string, number, number] => [`small-${i}`, 20, 12]);
+    const rs = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-01'].flatMap((d, i) => session(d, i < 2 ? [['bench', 80 + i, 6], ...small] : small));
+    const lifts = buildFacts(rs, { now: NOW, tz: TZ }).training.lifts.map((l) => l.exercise);
+    expect(lifts).toHaveLength(14);
+    expect(lifts).toContain('bench');
+    // still told by how often, so it stands last
+    expect(lifts.at(-1)).toBe('bench');
+  });
 });

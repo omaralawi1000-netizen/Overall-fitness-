@@ -2,7 +2,7 @@
 
 ## Session: his own log and a mic for one thing, on the voice test (24 Dec 2026; branch `claude/project-thread-i3id3u`)
 - The test page on his PC opens with his old Aven backups, and has a mic and a text field beside the Talk button. What was picked, measured and is still unknown: `docs/coach/MODELS-AND-SEARCH.md` §11.
-- His real files showed three things to fix in the app itself: a water goal typed in litres is read as litres, "Quick entry" is not a usual food, and the Coach's sheet shows 14 lifts instead of 8 (his bench was missing).
+- His real files showed three things to fix in the app itself: a water goal typed in litres is read as litres, "Quick entry" is not a usual food, and the Coach's sheet shows 14 lifts instead of 8, always with the ones he starts his workouts with (his bench was missing).
 - Next: he talks to it on the PC, and what the talk shows is fixed.
 
 ## Session: the voice gets his data, history and context (24 Dec 2026; branch `claude/project-thread-750668`)
