@@ -143,9 +143,11 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
 /** Last night's sleep as the Health part and the home's page count it (a nap never stands in for the night), today's steps
  * and resting heart rate. */
 function healthToday(e: Engine, c: HealthClock): Health {
-  const day = live<HealthDay>(e, 'healthDay').filter((h) => h.day === c.today).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  // a sleep they told the Coach and the watch's count can be two records of one day
+  const days = live<HealthDay>(e, 'healthDay').filter((h) => h.day === c.today).sort((a, b) => b.updatedAt - a.updatedAt);
+  const newest = (k: 'steps' | 'restHr') => days.find((h) => h[k] !== undefined)?.[k] ?? null;
   const last = sleepNow(e.allRecords(), c).lastNight;
-  return { sleepMin: last.state === 'known' ? last.night.minutes : null, steps: day?.steps ?? null, restHr: day?.restHr ?? null };
+  return { sleepMin: last.state === 'known' ? last.night.minutes : null, steps: newest('steps'), restHr: newest('restHr') };
 }
 
 /** The heading for the day the totals count (before his day-start hour that is still yesterday). */

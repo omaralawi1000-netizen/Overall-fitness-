@@ -42,7 +42,11 @@ export interface Mapped {
   seen: Set<string>;
   unsure: Set<string>;
   doubt: Set<string>;
+  /** Health Connect ids of workouts the person deleted there: the watch must not bring them back (src/health/watch.ts) */
+  watchGone?: string[];
 }
+/** Where those are kept (engine meta). */
+export const WATCH_GONE = 'watch.gone';
 export interface Report {
   /** what old Aven's data held that comes over, by kind */
   found: Partial<Record<AnyRecord['kind'], number>>;
