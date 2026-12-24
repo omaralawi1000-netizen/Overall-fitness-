@@ -715,7 +715,7 @@ describe('tired in the middle of a workout', () => {
   });
 
   it.each([
-    ['Want me to set it like that?', true], ['Want me to skip those?', true], ['Skip the incline press and do one set of overhead?', true], ['Should I take them out?', true], ['Want me to apply that?', true], ['Want me to apply this shorter version?', true], ['Sound good?', true],
+    ['Want me to set it like that?', true], ['Want me to skip those?', true], ['Skip the incline press and do one set of overhead?', true], ['Should I take them out?', true], ['Want me to apply that?', true], ['Want me to make that change for today?', true], ['Want me to apply this shorter version?', true], ['Sound good?', true],
     // half of it, or something else: the Coach reads the yes
     ['Skip the incline press?', false], ['Ready for bench?', false],
   ])('said: "%s" and a yes', async (q, does) => {
