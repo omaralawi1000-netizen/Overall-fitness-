@@ -79,10 +79,16 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ## Entries
 
+### 24 Dec 2026, 00:31: "the number makes room" is a NO. "You fucking ruined the scenes ... You just needed to make the numbers a little smaller."
+On the moving page with cloud banks, moved peaks and a number that got shorter from below: **"Your score is not real. It's not even [centered]. No, it's fine, when it is there. It doesn't hit any trees. I see it looks very good. But like when I swipe up, like why it's just there? Should we just make it small like before? Or what do you suggest? I'm tired of this. You fucking ruined the scenes. Also, you brought a bunch of clouds in many scenes. It was very good before. You just ruined it. You just needed to make the numbers a little smaller. Oh my god."**
+- Reading: the scenes of the approved Home (`R2zwJKwNNSYrMZpeXKBXma`) are finished. The number a little smaller and in the middle of the screen, nothing else. On a swipe up he leans to "small like before".
+- **Lesson: never change a scene he has approved to solve a problem with something else.** Change the one thing he names, lay every scene beside the approved one, and send no score.
+- Made for it: the approved page's own files, number at 85 %, centred; on a swipe up it gets small and goes up under the sentence, the same in every place. Link sent 24 Dec 03:30, no answer yet, not in the app: https://claude.ai/artifact/66kk3cJeS8xo8fLx1br4Ac. Shared folder `aven2/home-back-2026-12-24/`.
+
 ### 23 Dec 2026, 23:38: no fog, a clearer 2 in the mountains, and shrinking like the iPhone's notifications
 On the pictures with the number behind the scene in all 13 places: **"Yes, I mean it looks fine, but now there's fog on the ones I liked ... some of them you can't really see the number right ... I know it's a two, but make it a little more obvious in some of the mountains. And I like in the forest. Now there's fog. I don't know if that's deliberate, but I liked when it stood on the ground. It looked very good actually. Should we just revert it back to the old thing where we have the widgets up and it stretches, or becomes it shrinks. Like, have you seen how iOS notifications are?"**
 Reading: behind the scene is right, but enough of each digit has to show. No effect on top of what he already liked (the fog was Claude's). On a swipe up the number gets shorter, as in the stretching version, only never taller than the size he loved.
-- Pictures sent 23:51: opened and swiped up. **Moving page sent 24 Dec 00:03, new link, no answer yet, not on a phone, not in the app:** https://claude.ai/artifact/TJmT2pLCUzbnuuG8obLMpC. Rule: shared folder `aven2/home-number-up-2026-12-23/README.md`.
+- Pictures sent 23:51: opened and swiped up. **Moving page sent 24 Dec 00:03: a NO at 00:31 (entry above), nothing of it in the app:** https://claude.ai/artifact/TJmT2pLCUzbnuuG8obLMpC. Rule: shared folder `aven2/home-number-up-2026-12-23/README.md`.
 
 ### 23 Dec 2026, 21:53 to 21:59: the big number that slides up onto the widgets: "EW, BRO. THAT DOESN'T LOOK GOOD"
 - 21:53, on the fourth version: "Yes, I think it's fine. If you use the logic. Does it still move up? I'm just asking. Does it still move up if the clock is in the way?" 21:55: "should it still show all the time ... what if the widgets overlap? Does it still become big? Just shifts a little up, or does it become small?"

@@ -1,14 +1,25 @@
 # Progress
 
+## Session: back to the approved Home, only the number changes (24 Dec 2026, 00:31 to 03:40; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md` (00:31). "The number makes room" with its cloud banks and moved peaks is out. **Page: https://claude.ai/artifact/66kk3cJeS8xo8fLx1br4Ac (version 1798079846-8b5d). He got the link at 03:30, no answer yet. The number is not in the app.**
+- **Base:** the approved page's own files. Scenes, clouds, crops and land untouched.
+- **The number:** 85 % of its size, its digits in the middle of the screen (the words beside it stay whole). In the forest it stands on the leaves between the trunks. 1947 is written without a comma, and the .5 of 62.5 stands small and high, so the land never hides the point.
+- **Swipe up (Claude's suggestion):** in one movement, on the finger, it gets small and goes up under the sentence, the same spot in every place, and grows back on the way down. It stops at its place: 1 % past at most, the cards 3 %, one landing (OnePlus, 24 Dec 03:36).
+- **Glass:** version 3, clear, no colour of its own. A red sky behind dark glass turns brown, so the bridge, the city, the barley field and the peaks above the clouds keep the light glass and dark words until the sun is 3 to 5 degrees down, evening and morning. The other nine turn at the height they always did. The turn takes about a second, the whole screen at once, never under a finger.
+- **Back:** closes Sleep, then the cards, then leaves. Each layer makes its own step in the touch that opens it.
+- **Checked:** 13 places at noon, 15:20, 19:00 and 23:00, down and up, the four above every quarter of an hour through sunset and sunrise, long pulls and flicks filmed picture by picture; on the OnePlus the long pulls and Back.
+- **In the folder, not on his link:** narrower small words at the waterfall, clear of the cliff's edge.
+- **In the app's code, for the next test-app build:** every opening starts in full sharpness and the first swipe has nothing left to build (`docs/native-app.md`). Not on a phone yet.
+- **Next:** his answer. After a yes the number, the late dark glass and the landing go into `src/native/home/page/`, `docs/DESIGN.md` 0.4 and 0.13, and the rule to the widget and Train and Food threads. Then the bridge and the waterfall in a quick swipe (57 to 62 pictures a second, worst gap 42 ms). Recipe, tools and pictures: shared folder `aven2/home-back-2026-12-24/`.
+
 ## Session: the number gets shorter from below when the widgets come up (23 Dec 2026, 23:38, to 24 Dec 00:15; branch `claude/project-thread-iod8cl`)
-His words are in `docs/taste-log.md` (23:38). **A page only: nothing of this is in the app, no answer from Omar yet.** Moving page: https://claude.ai/artifact/TJmT2pLCUzbnuuG8obLMpC.
+His words are in `docs/taste-log.md` (23:38). **OUT: Omar said no at 00:31 (session above). Nothing of this is in the app.** Moving page: https://claude.ai/artifact/TJmT2pLCUzbnuuG8obLMpC.
 - **At rest:** the size he loved, never taller. In the forest and in the lagoon it stands on the ground, everywhere else behind land or real clouds, lifted per place so the digits can be read. The fog of the session below is gone.
 - **Swipe up:** the number's top stays still and its foot rises with the finger until it is 74 % as tall, on the same spot in every place, free of the widgets. One value, the widgets' own, drives it. In the forest the top travels up too.
 - **Checked in Chromium:** 13 places on 360 x 708 and 412 x 892, swipes and flights filmed picture by picture, all touch tests, both ways of drawing give the same picture. Looked at 00:10: all 13 places just after midnight, and eight with the widgets up at night and in the evening. **Not checked:** an outside model.
 - **OnePlus, 24 Dec 00:09, night light only:** 61 to 68 pictures a second in quick swipes, about 89 in slow ones, worst gap 25 ms, never touches the widgets, flights without a blink. Three faults found and fixed on the same link (version 1798067962-a28f, the fixes seen in Chromium only): round digits were cut flat in the forest once they left the ground, the middle dark peak hid half a digit, and the leaves over the foot broke into small squares.
 - With the widgets up a touch on empty ground closes them; holding a place to fly to the next works only while they are down. Meant so.
 - Page, tools and rule: shared folder `aven2/home-number-up-2026-12-23/` (README, `page-shrinks/`, `tools/ios.py`).
-- **Next:** the fixes once on the OnePlus, also by day, his answer, then `src/native/home/page/` (keep the app's `trend()`, bring `sky_bank.jpg`), `docs/DESIGN.md` 0.4 and 0.13, `docs/native-app.md` "The home", and the widgets thread gets the rule.
 
 ## Session: the number stands behind something in every place (23 Dec 2026, 22:45 to 23:45; branch `claude/project-thread-iod8cl`)
 His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the app. He answered 23:38: fine, but no fog and clearer digits (session above).**
