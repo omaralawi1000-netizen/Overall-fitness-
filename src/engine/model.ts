@@ -111,7 +111,10 @@ export interface ExerciseDef {
 }
 export interface CustomExercise extends Envelope, Omit<ExerciseDef, 'id'> { kind: 'exercise' }
 
-export type ActivityType = 'wrestling' | 'run' | 'walk' | 'cycle' | 'swim' | 'row' | 'hike' | 'mobility' | 'stairs' | 'warmup' | 'recovery' | 'other';
+/** Sports that have a place in the week and go into the log as an "other" with their name, as the watch and the old app write
+ *  them (`kindOf` in parse/sport.ts reads both) */
+export type NamedSport = 'football' | 'handball' | 'basketball' | 'volleyball' | 'badminton' | 'tennis' | 'padel' | 'boxing' | 'mma' | 'bjj' | 'judo' | 'climbing' | 'dance' | 'gymnastics' | 'crossfit' | 'yoga' | 'pilates';
+export type ActivityType = 'wrestling' | 'run' | 'walk' | 'cycle' | 'swim' | 'row' | 'hike' | 'mobility' | 'stairs' | 'warmup' | 'recovery' | NamedSport | 'other';
 export interface Activity extends Envelope {
   kind: 'activity';
   type: ActivityType;

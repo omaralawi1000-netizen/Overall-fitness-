@@ -13,6 +13,7 @@ import { sessionDay } from '../engine/workout';
 import type { Activity, AnyRecord, Bodyweight, FoodLog, MemoryCard, Settings, Session } from '../engine/model';
 import { judgeWeightGoal, recordedWeighIns, trustedWeights, weightTrend } from '../engine/bodyweight';
 import { memoryPeriod } from '../engine/derived';
+import { kindOf } from '../engine/parse/sport';
 import { habits, type Habit } from '../food/recent';
 import { dailyFoods } from '../engine/planned-meals';
 import { targetsOn } from '../engine/target-days';
@@ -271,9 +272,9 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   const practicesToday = live<Activity>(records, 'activity').filter((a) => dayOf(a, dayStart) === today).sort((a, b) => a.at - b.at);
   const weekFrom = startOfWeek(today, settings?.weekStart ?? 1);
   const activities7: Record<string, number> = {};
-  for (const a of live<AnyRecord>(records, 'activity') as (AnyRecord & { type: string })[]) {
+  for (const a of live<Activity>(records, 'activity')) {
     const d = dayOf(a, dayStart);
-    if (d <= today && diffDays(today, d) < 7) activities7[a.type] = (activities7[a.type] ?? 0) + 1;
+    if (d <= today && diffDays(today, d) < 7) { const kind = kindOf(a); activities7[kind] = (activities7[kind] ?? 0) + 1; }
   }
 
   const entry = (f: FoodLog): FoodEntry => ({ id: f.id, name: f.name, amount: f.portion.amount, unit: f.portion.unit, ...(f.nutrients.kcal !== undefined ? { kcal: Math.round(f.nutrients.kcal) } : {}), ...(f.nutrients.protein !== undefined ? { protein: Math.round(f.nutrients.protein) } : {}), ...(f.meal !== 'other' ? { meal: f.meal } : {}), estimated: f.estimated });

@@ -23,6 +23,7 @@ import { FOOD_CHANGES, foodStep, spanIn, usualOf } from './in-app-food';
 import { restLine, setIn, WORKOUT_CHANGES, workoutStep } from './in-app-workout';
 import type { ToolSpec } from './look-back';
 import { dated, daysIn, type Env, findExercise, findRoutine, type PlanStep, type Tried } from './plan-words';
+import { foodTargets } from './first-talk';
 import { nextWeek, promiseStep } from './promise';
 
 export const IN_APP_TOOL: ToolSpec = {
@@ -47,6 +48,7 @@ export const IN_APP_TOOL: ToolSpec = {
     '- exercise_note: an exercise | a note on it. when empty: it stands there in every workout ("seat 4, slow down"). when a day: how it went in that workout ("left shoulder felt tight"), shown the next time. Empty to takes it off. A fact about them goes in remember instead.',
     'GOALS',
     '- goal: their words, or the goal it is about | "weight 80 kg", "bench press 100 kg x 5", "pull-ups 12 reps", "plank 120 s", "4 lifting a week" (lifting, sport or any), "done", "drop", "plan: what you two agreed" or empty for words only. when = the date to reach it. It answers where they are now and the pace it takes: say it when that is not realistic. This is the way to save a goal, not remember.',
+    '- food_targets: works out how much they should eat a day, calories and protein, and sets both | what for: lose, gain or keep | what they just told you about themselves ("82 kg, 181 cm, 22 years, male"; it is saved too, so no log_weight beside it). It says what is missing. A number they name themselves is set_target.',
     '- promise: something for this week or the next (when = "next week") that the app then counts: log food (to = days), sessions, protein (to = grams a day), finish my sets, sets for a muscle, beat an exercise. "I will log every day this week" is this, not remember.',
     'APP',
     `- setting: one of these | its value. ${SETTING_KEYS.filter((k) => k !== 'goalWeightKg').map((k) => `${k} (${SETTINGS[k].values})`).join('; ')}. Daily targets go with set_target; empty here takes a target away.`,
@@ -68,7 +70,7 @@ export const IN_APP_TOOL: ToolSpec = {
   },
 };
 
-const REST = new Set(['goal', 'promise', 'setting', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
+const REST = new Set(['goal', 'promise', 'food_targets', 'setting', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
 /** the changes of this tool; the plan's are change-plan.ts */
 export const inApp = (change: string) => FOOD_CHANGES.has(change) || WORKOUT_CHANGES.has(change) || REST.has(change);
 
@@ -103,6 +105,7 @@ export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
   const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), thing = s.exercise.trim(), to = s.to.trim();
   switch (s.change) {
     case 'goal': return goalStep(records, thing, to, s.when, env);
+    case 'food_targets': return foodTargets(records, thing, to, env);
     case 'promise': return promiseStep(records, thing, to, s.when, env);
     case 'setting': {
       const w = thing.toLowerCase().replace(/[^\p{L}]/gu, ''), key = SETTING_KEYS.find((k) => k.toLowerCase() === w || SETTINGS[k].label.some((l) => l.toLowerCase().replace(/[^\p{L}]/gu, '') === w));

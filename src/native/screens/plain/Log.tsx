@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { dayLog, BODY_PARTS, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logSleep, logWater, logWeight, removeEntry, settingsIn, type BodyPart } from '../../../engine/log';
 import { ACTIVITY_NAMES, fixActivity, logActivity, logPractice, plannedPractices, type ActivityDetails } from '../../../engine/logActivity';
 import { draftWorkout, logWorkout } from '../../../engine/logWorkout';
+import { kindOf } from '../../../engine/parse/sport';
 import type { Activity, ActivityType, Bodyweight, HealthDay, Measurement, Routine, Water } from '../../../engine/model';
 import { addDays, wallClock } from '../../../engine/time';
 import { routineList, tally } from '../../../engine/training';
@@ -115,7 +116,7 @@ export async function openSport(day: string, had?: Activity) {
   const { today, records } = await now(), km = settingsIn(records)?.units.distance !== 'mi';
   const was = had && { type: had.type as string, day: had.day ?? day, time: clockAt(had.startAt, had.tz), name: had.name ?? '' };
   const fields: FieldSpec[] = [
-    { key: 'type', label: L('Sport', 'Sport'), kind: 'choice', options: SPORTS.map((t) => [t, sportName(t)]), value: had?.type ?? 'wrestling' },
+    { key: 'type', label: L('Sport', 'Sport'), kind: 'choice', options: SPORTS.map((t) => [t, sportName(t)]), value: had ? kindOf(had) : 'wrestling' },
     { key: 'name', label: L('What it was (for Activity)', 'Hvad det var (for Aktivitet)'), kind: 'text', value: had?.name ?? '' },
     ...details(had, km), dayField(was?.day ?? day, today), timeField(L('Started at (if you know)', 'Startede kl. (hvis du ved det)'), was?.time),
   ];

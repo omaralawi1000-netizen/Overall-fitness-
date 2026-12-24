@@ -4,11 +4,12 @@
  * Old Aven's notes on Today (lib/nudges.ts there), minus the ones about safety, and with a button that does it where the
  * app can. `chat.ts` decides when; this file only what, best first.
  */
-import type { ActivityType, AnyRecord, Plan } from '../engine/model';
+import type { AnyRecord, Plan } from '../engine/model';
 import { addDays, diffDays, dayKeyAt, weekdayOf } from '../engine/time';
 import { AWAY_DAYS, exerciseInfo, exerciseName } from '../engine/training';
 import { addFor, planCheck } from '../engine/stand-ins';
-import { SPORT_WORDS } from '../engine/week-words';
+import { LEG_SPORTS } from '../engine/starter';
+import { SPORT_WORDS, sportText } from '../engine/week-words';
 import { baseId, dayPlan, notLogged, pauseOn, weekOn, whichOne } from '../engine/week';
 import { forgotten, openDrafts, sessionDay, setsOf } from '../engine/workout';
 import { amountLabel } from '../food/day';
@@ -23,6 +24,7 @@ import { didItHappen, priorities, reviewDue } from '../progress/review';
 import { focusLine, muscleName, setWords } from '../progress/words';
 import { week } from '../progress/week';
 import { quietCheckInTopics } from './check-in';
+import { isEmpty, learned } from './first-talk';
 import type { Env, PlanStep } from './plan-words';
 
 export interface Notice {
@@ -56,8 +58,6 @@ const step = (change: string, s: Partial<PlanStep> = {}): PlanStep => ({ change,
 const WEEKDAYS = { en: ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'], da: ['søndage', 'mandage', 'tirsdage', 'onsdage', 'torsdage', 'fredage', 'lørdage'] };
 const EN_DAY = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const LEGS = ['quads', 'hamstrings', 'glutes', 'calves'];
-/** Sports that heavy legs get in the way of. */
-const NEEDS_LEGS: ActivityType[] = ['wrestling', 'run', 'cycle', 'hike'];
 
 /** Everything worth bringing up now, best first. `can`: whether the app can do these steps as things are (a button that would be refused is no button). */
 export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[]) => boolean): Notice[] {
@@ -67,6 +67,9 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   const lift = (id: string) => exerciseName(exerciseInfo(id, d.records), env.lang), title = (id: string) => exerciseInfo(id, d.records).name;
   const plan = d.records.find((r): r is Plan => r.kind === 'plan'), paused = !!pauseOn(plan?.pauses, today), weekly = plan?.mode === 'weekly' ? plan : undefined;
   const free = (day: string) => { const p = dayPlan(d.records, day, today); return !p.pause && !p.items.some((i) => i.routine); };
+
+  // ── never opened before ──
+  if (isEmpty(d.records)) return [{ id: 'hello', text: L('Hi, I’m your coach. What are you training for, and what does your week look like now? One sentence is enough, and if you follow a program, send me a photo of it.', 'Hej, jeg er din coach. Hvad træner du efter, og hvordan ser din uge ud nu? En sætning er nok, og følger du et program, så send mig et billede af det.') }];
 
   // ── a workout nobody finished ──
   const open = openDrafts(d.records)[0];
@@ -123,6 +126,10 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   const sport = lost.find((i) => i.sport && i.day === addDays(today, -1));
   if (sport) add(`sport:${sport.day}:${sport.sport}`, L(`How was ${inText(d, sport)} yesterday? It isn't logged yet.`, `Hvordan gik det til ${inText(d, sport)} i går? Det er ikke logget endnu.`));
 
+  // ── new here, and the first talk stopped halfway ──
+  const knows = learned(d.records);
+  if (knows && !knows.week) add(`start:${knows.goal ? 'week' : 'goal'}`, knows.goal ? L('Your first week isn’t made yet. Which days can you train, and is it in a gym or at home?', 'Din første uge er ikke lavet endnu. Hvilke dage kan du træne, og er det i et center eller hjemme?') : L('What do you want to get out of training? Then I can make your first week.', 'Hvad vil du have ud af at træne? Så kan jeg lave din første uge.'));
+
   // ── nothing to steer by ──
   if (!goalCards(t, { all: true }).length && (t.workouts.length >= 5 || d.foods.length >= 30)) add('goal', L('What are you training for right now: stronger, leaner, or a date you want to be ready for? Then I can steer your weeks by it.', 'Hvad træner du efter lige nu: stærkere, lettere eller en dato, du vil være klar til? Så kan jeg styre dine uger efter det.'));
 
@@ -151,11 +158,11 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   if (weekly && !paused) for (const [wd, id] of Object.entries(weekly.weekly)) {
     const r = d.records.find((x) => x.id === id && x.kind === 'routine'), n = Number(wd);
     if (r?.kind !== 'routine' || r.items.reduce((s, i) => s + (LEGS.includes(exerciseInfo(i.exerciseId, d.records).muscles[0]) ? i.workingSets ?? 3 : 0), 0) < 6) continue;
-    const hard = (x: number) => (weekly.activities[x % 7] ?? []).find((a) => NEEDS_LEGS.includes(a)), same = hard(n), before = hard(n + 1), clash = same ?? before;
+    const hard = (x: number) => (weekly.activities[x % 7] ?? []).find((a) => LEG_SPORTS.has(a)), same = hard(n), before = hard(n + 1), clash = same ?? before;
     const to = clash && [1, 2, 3, 4, 5, 6].map((k) => (n + k) % 7).filter((x) => !weekly.weekly[x] && !hard(x) && !hard(x + 1)).sort((a, b) => gap(a, n) - gap(b, n))[0];
     if (!clash || to === undefined) continue;
     const steps = [step('move', { routine: r.name, to: EN_DAY[to], when: 'every week' })];
-    if (can(steps)) add(`legs:${r.id}:${wd}`, L(`${r.name} is on ${WEEKDAYS.en[n]}, ${same ? 'the same day as' : 'the day before'} ${SPORT_WORDS[clash].en.toLowerCase()}. ${WEEKDAYS.en[to]} are free, so your legs would be fresh for both. Should I move it there for good?`, `${r.name} ligger om ${WEEKDAYS.da[n].slice(0, -1)}en, ${same ? 'samme dag som' : 'dagen før'} ${SPORT_WORDS[clash].da.toLowerCase()}. ${WEEKDAYS.da[to][0].toUpperCase()}${WEEKDAYS.da[to].slice(1, -1)}en er fri, så benene er friske til begge dele. Skal jeg flytte det dertil fast?`), steps);
+    if (can(steps)) add(`legs:${r.id}:${wd}`, L(`${r.name} is on ${WEEKDAYS.en[n]}, ${same ? 'the same day as' : 'the day before'} ${sportText(clash, 'en')}. ${WEEKDAYS.en[to]} are free, so your legs would be fresh for both. Should I move it there for good?`, `${r.name} ligger om ${WEEKDAYS.da[n].slice(0, -1)}en, ${same ? 'samme dag som' : 'dagen før'} ${sportText(clash, 'da')}. ${WEEKDAYS.da[to][0].toUpperCase()}${WEEKDAYS.da[to].slice(1, -1)}en er fri, så benene er friske til begge dele. Skal jeg flytte det dertil fast?`), steps);
   }
 
   // ── a lift that stands still ──

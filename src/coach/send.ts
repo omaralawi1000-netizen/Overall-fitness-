@@ -30,6 +30,7 @@ import { checkInReport, exactMeasurement, fence, numbersIn, tells, type Untruste
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './change-plan';
+import { firstTalkNote } from './first-talk';
 import { IN_APP_TOOL, inAppNote } from './in-app';
 import { dated, LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
 import type { Past } from './history';
@@ -418,7 +419,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     },
   };
   const planEnv = { today: sheet.now.day, now: o.now, tz: o.tz, lang };
-  const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), planText = look ? [planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv)].filter(Boolean).join('\n\n') : '';
+  const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), planText = look ? [firstTalkNote(requestRecords), planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv)].filter(Boolean).join('\n\n') : '';
   const plan: TurnTools['plan'] = desk && { tools: [CHANGE_PLAN_TOOL, IN_APP_TOOL], note: planText, left: desk.left, run: (tool, input) => { const says = still(() => desk.run(input)); plans.push(`${tool} ${JSON.stringify(input)}: ${says}`); return says; } };
   /** what the tool prepared, as an action like any other: at once when they told it to, else behind the button */
   const withPlan = (reply: ModelReply): ModelReply => {

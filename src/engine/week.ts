@@ -7,6 +7,7 @@
  */
 import type { Activity, ActivityType, AnyRecord, EarlierWeek, Pause, PauseReason, Plan, PlanExtra, Routine, Session } from './model';
 import { dayOfRecord, lightOnly, practicesOf } from './log';
+import { kindOf } from './parse/sport';
 import { planOps, type NewRecord, type Op } from './plan';
 import { addDays, dayKeyAt, deviceTz, diffDays, isClock, startOfWeek, wallClock, weekdayOf } from './time';
 import { deepEqual, newId } from './util';
@@ -261,13 +262,13 @@ function dayOf(l: Look, day: string, today: string, plan = l.plan): DayPlan {
   for (const i of lifts) if (i.state === 'planned') take(i, began.find(free), () => 'instead');
   const tick = (i: PlannedItem, a: Activity | undefined) => { if (a && i.state === 'planned' && sports.includes(a)) { sports.splice(sports.indexOf(a), 1); i.state = 'done'; i.by = a.id; } };
   // the week's own practice is the same one when a change to the week set it down as today's extra
-  const picked = (i: PlannedItem, a: Activity) => a.type === i.sport && !!a.plannedAs && (a.plannedAs === occurrenceId(i) || (i.from === 'week' && a.plannedAs === occurrenceId({ ...i, key: `sport:${i.sport}` })));
+  const picked = (i: PlannedItem, a: Activity) => kindOf(a) === i.sport && !!a.plannedAs && (a.plannedAs === occurrenceId(i) || (i.from === 'week' && a.plannedAs === occurrenceId({ ...i, key: `sport:${i.sport}` })));
   for (const i of items) if (i.sport) tick(i, sports.find((a) => picked(i, a)));
   // of two runs on one day they didn't pick from, the one nearest in time to the one that was done
   const into = (h: number, min: number) => ((h - l.dayStart + 24) % 24) * 60 + min;
   const minutes = (a: Activity) => { const c = wallClock(a.startAt!, a.tz); return into(c.h, c.min); };
-  for (const { i, a } of items.flatMap((i) => (i.sport && i.time ? sports.filter((a) => free(a) && a.type === i.sport && a.startAt !== undefined).map((a) => ({ i, a, gap: Math.abs(minutes(a) - into(Number(i.time!.slice(0, 2)), Number(i.time!.slice(3)))) })) : [])).sort((x, y) => x.gap - y.gap)) tick(i, a);
-  for (const i of items) if (i.sport) tick(i, sports.find((a) => free(a) && a.type === i.sport));
+  for (const { i, a } of items.flatMap((i) => (i.sport && i.time ? sports.filter((a) => free(a) && kindOf(a) === i.sport && a.startAt !== undefined).map((a) => ({ i, a, gap: Math.abs(minutes(a) - into(Number(i.time!.slice(0, 2)), Number(i.time!.slice(3)))) })) : [])).sort((x, y) => x.gap - y.gap)) tick(i, a);
+  for (const i of items) if (i.sport) tick(i, sports.find((a) => free(a) && kindOf(a) === i.sport));
   const said = !!p?.notTrained.includes(day);
   if (day < today || said) for (const i of items) if (i.state === 'planned') i.state = said ? 'off' : 'notLogged';
   // in a break only what was done anyway shows
@@ -314,7 +315,7 @@ function caught(l: Look, today: string, days: number, early?: PlannedItem): { op
   // one done in the place of another is still that one done
   const spare = new Set(window.flatMap((d) => [...d.unplanned, ...d.items.flatMap((i) => (i.state === 'instead' ? [i.by!] : []))]));
   const did = [...l.sessions.flatMap((s) => (spare.has(s.id) && s.state === 'finished' ? [{ id: s.id, what: s.routineId as string | undefined, day: sessionDay(s, l.dayStart) }] : [])),
-    ...l.activities.flatMap((a) => (spare.has(a.id) ? [{ id: a.id, what: a.type as string, day: a.day ?? dayKeyAt(a.at, a.tz, l.dayStart) }] : []))];
+    ...l.activities.flatMap((a) => (spare.has(a.id) ? [{ id: a.id, what: kindOf(a) as string, day: a.day ?? dayKeyAt(a.at, a.tz, l.dayStart) }] : []))];
   const asked = window.slice(1, days + 1).flatMap((d) => d.items.filter((i) => i.state === 'notLogged'));
   // each one done answers for one planned; it makes way when another can answer for the same
   const covers = new Map<string, PlannedItem>();

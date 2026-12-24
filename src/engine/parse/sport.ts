@@ -3,7 +3,7 @@
  * What was not said stays out. `rest` is whatever is left once the sport and its numbers are taken out: dates are read by
  * the caller, and any other word there means the sentence was about something more, so it isn't a log.
  */
-import type { ActivityType } from '../model';
+import type { Activity, ActivityType, NamedSport } from '../model';
 import { mergeDecimals, mergeNumberWords, NUMBER_WORDS } from './words';
 
 export interface SportRead {
@@ -34,8 +34,23 @@ const SPORTS: [type: ActivityType, did: string, named: string, name?: string][] 
   ['other', '', 'volleyball|volley', 'Volleyball'], ['other', 'boxed|boksede|bokset', 'boxing|boksning', 'Boxing'], ['other', '', 'mma', 'MMA'],
   ['other', '', 'bjj|jiu[- ]?jitsu|brazilian jiu[- ]?jitsu', 'BJJ'], ['other', '', 'judo', 'Judo'], ['other', '', 'yoga', 'Yoga'],
   ['other', '', 'pilates', 'Pilates'], ['other', 'climbed|klatrede|klatret', 'climbing|bouldering|klatring', 'Climbing'], ['other', '', 'crossfit', 'CrossFit'],
+  ['other', 'danced|dansede|danset', 'dance|dancing|dans|dansetræning', 'Dance'], ['other', '', 'gymnastics|gymnastik', 'Gymnastics'],
 ];
-const NAMES_DA: Record<string, string> = { Football: 'Fodbold', Handball: 'Håndbold', Boxing: 'Boksning', Climbing: 'Klatring' };
+export const NAMED: Record<NamedSport, { en: string; da: string }> = {
+  football: { en: 'Football', da: 'Fodbold' }, handball: { en: 'Handball', da: 'Håndbold' }, basketball: { en: 'Basketball', da: 'Basketball' }, volleyball: { en: 'Volleyball', da: 'Volleyball' },
+  badminton: { en: 'Badminton', da: 'Badminton' }, tennis: { en: 'Tennis', da: 'Tennis' }, padel: { en: 'Padel', da: 'Padel' }, boxing: { en: 'Boxing', da: 'Boksning' }, mma: { en: 'MMA', da: 'MMA' },
+  bjj: { en: 'BJJ', da: 'BJJ' }, judo: { en: 'Judo', da: 'Judo' }, climbing: { en: 'Climbing', da: 'Klatring' }, dance: { en: 'Dance', da: 'Dans' }, gymnastics: { en: 'Gymnastics', da: 'Gymnastik' },
+  crossfit: { en: 'CrossFit', da: 'CrossFit' }, yoga: { en: 'Yoga', da: 'Yoga' }, pilates: { en: 'Pilates', da: 'Pilates' },
+};
+export const isNamed = (t: ActivityType): t is NamedSport => Object.hasOwn(NAMED, t);
+const kinds = new Map<string, ActivityType>();
+/** The sport a logged practice is: its type, or for an "other" the sport its name says, in either language ("Fodbold" is football). */
+export function kindOf(a: Pick<Activity, 'type' | 'name'>): ActivityType {
+  if (a.type !== 'other' || !a.name) return a.type;
+  let kind = kinds.get(a.name);
+  if (!kind) { const said = readSport(`${a.name} 1 min`)?.name?.toLowerCase() as ActivityType | undefined; kinds.set(a.name, kind = said && isNamed(said) ? said : 'other'); }
+  return kind;
+}
 
 /** Words around it that change nothing. */
 const AROUND = w("i(?!\\s+(?:går|dag|aftes|forgårs|morges|formiddags?|eftermiddags?|morgen)(?!\\p{L}))|i['’]ve|jeg|har|have|did|do|had|done|went|been|trained|training|træning|træningen|trænede|trænet|played|spillede|spillet|finished|færdig|blev|got back|came back|kom hjem|kommet hjem|from|fra|practice|session|var|was|været|for|a|an|en|et|til|to|på|just|lige|with|and|og|the|noget|some|my|min|tur|of|af");
@@ -104,5 +119,5 @@ export function readSport(text: string, lang: 'en' | 'da' = 'en'): SportRead | n
   // "wrestling" alone could be a question or a plan: a length, or a word that says it was done, makes it a log
   if (out.minutes === undefined && !out.distance && !out.rounds && !(done && WHO.test(text)) && !DONE.test(` ${rest} `)) { DONE.lastIndex = 0; return null; }
   DONE.lastIndex = 0;
-  return { type, ...(name ? { name: lang === 'da' ? NAMES_DA[name] ?? name : name } : {}), ...out, rest: rest.replace(AROUND, ' ').replace(/[\s,.:;!–-]+/g, ' ').trim() };
+  return { type, ...(name ? { name: NAMED[name.toLowerCase() as NamedSport][lang] } : {}), ...out, rest: rest.replace(AROUND, ' ').replace(/[\s,.:;!–-]+/g, ' ').trim() };
 }

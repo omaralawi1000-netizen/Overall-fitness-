@@ -270,7 +270,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   };
 
   const msgs = chat.visibleMsgs();
-  const empty = !msgs.length;
+  // the Coach's own hello to someone new: the way to bring in old data stays under it
+  const empty = !msgs.length || (msgs.length === 1 && msgs[0].a?.first === 'hello'), greeted = empty && !!msgs.length;
   const noData = !s.demo && !engine.all('session').length && !engine.all('food').length && kept.get<string>(SKIPPED_DATA, '') !== 'no';
   // the glass header runs under the status bar like the home's, so the talk never shows sharp behind the clock
   const headH = insets.top + 8 + 44 + 12;
@@ -359,7 +360,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
           ? <KeyCard s={s} ink={ink} fill={fill} onSaved={(then) => { say(t('keySet')); bump(); if (then) void talkTo(then); }} />
           : noData
             ? <DataCard s={s} ink={ink} fill={fill} say={say} onDone={bump} />
-            : <Hello s={s} ink={ink} fill={fill} onStart={(x) => void talkTo(x)} />)}
+            : !greeted && <Hello s={s} ink={ink} fill={fill} onStart={(x) => void talkTo(x)} />)}
         {needKey && <KeyCard s={s} ink={ink} fill={fill} then={needKey.then} onSaved={(then) => { const { photo } = needKey; setNeedKey(null); say(t('keySet')); sentHeld(then, photo); if (then) void talkTo(then, false, photo); }} />}
         {wait && (
           <Rise style={[st.card, fill, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>

@@ -27,6 +27,7 @@ import type { PlanStep } from './plan-words';
 import { routineOn } from './training-facts';
 import { usualPractice } from '../home/usual';
 import { readTraining } from '../progress/read';
+import { kindOf } from '../engine/parse/sport';
 import { changedKeys, type NewRecord, type Op } from '../engine/plan';
 import { noteTarget } from '../engine/target-days';
 import { defaultSettings, TARGET_NAME, TARGET_RANGE, TARGET_UNIT, type TargetKey } from '../engine/settings';
@@ -37,7 +38,7 @@ import { checkedSetLog, type SetLog, type SetUndo } from './set-log';
 import { workoutFinish } from './short-workout';
 import { startRoutine } from '../engine/training';
 import { after, dayPlan, move, skip, type Edit } from '../engine/week';
-import { SPORT_WORDS, sportNamed } from '../engine/week-words';
+import { SPORT_WORDS, sportNamed, sportText } from '../engine/week-words';
 import { openDrafts, sessionDay } from '../engine/workout';
 import { deepEqual, newId } from '../engine/util';
 
@@ -358,7 +359,8 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
     }
     case 'log_activity': {
       // "went to wrestling", and nothing about how long: as long as theirs always are, and the line says so
-      const t = p.minutes || p.distance || p.usual === false ? undefined : readTraining(o.records, { now: o.now, tz: o.tz }), usual = t && t.practices.filter((x) => x.type === p.type && x.minutes.value !== null).length >= 3 ? usualPractice(t, p.type) : undefined;
+      const t = p.minutes || p.distance || p.usual === false ? undefined : readTraining(o.records, { now: o.now, tz: o.tz }), sport = kindOf({ type: p.type, name: p.title });
+      const usual = t && t.practices.filter((x) => x.type === sport && x.minutes.value !== null).length >= 3 ? usualPractice(t, sport) : undefined;
       const all = usual ? { ...p, minutes: usual, usual: true as const } : p, made = logActivity({ records: o.records, now: o.now, tz: o.tz, lang: da ? 'da' : 'en' }, activityInput(all));
       if (!made.ok) return { ok: false, reason: `the practice could not be placed (${made.why})` };
       const label = made.action.label + (all.usual ? (da ? ' (som du plejer)' : ' (your usual)') : '') + feltWords(p, da);
@@ -559,7 +561,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         }
         if (last) {
           const set = Object.assign({}, ...last.ops.flatMap((x) => (x.op === 'update' && x.id === plan.id ? [x.set] : []))) as Partial<Plan>;
-          const names = [...new Set(off.map((x) => SPORT_WORDS[x.sport][da ? 'da' : 'en'].toLowerCase()))].join(', ');
+          const names = [...new Set(off.map((x) => sportText(x.sport, da ? 'da' : 'en')))].join(', ');
           return ok(mode === 'proposal', `${da ? 'sprang over' : 'skipped'} ${names} (${off.map((x) => dayName(x.day, da)).join(', ')})`, [{ op: 'update', id: plan.id, ifRev: plan.rev, set }], planScope(plan, off.map((x) => x.day)));
         }
       }

@@ -223,6 +223,9 @@ describe('the week', () => {
     expect(dayPlan(p.all(), FRI, TODAY).items).toMatchObject([{ sport: 'run', time: '17:00' }]);
     await make(p, st('off', { to: 'wrestling', when: 'every wednesday' }));
     expect(p.on(WED)).toEqual([]);
+    // a friend's sport, not only the ones the app knew
+    await make(p, st('also', { to: 'soccer', when: 'every wednesday 19:00' }));
+    expect(dayPlan(p.all(), WED, TODAY).items).toMatchObject([{ sport: 'football', time: '19:00' }]);
     await make(p, st('day', { to: 'rest', when: 'every saturday' }));
     expect(p.on(SAT)).toEqual([]);
   });

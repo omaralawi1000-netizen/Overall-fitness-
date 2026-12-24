@@ -18,7 +18,7 @@ import { addExercise, blockOf, deleteSet, exerciseInfo, onlyFor, pastOf, perform
 import { fmtNum } from '../engine/units';
 import { newId } from '../engine/util';
 import { addExtra, after, baseId, dayPlan, doInstead, move, nextInRotation, pause, resume, setDay, setSport, setWeek, skip, swapDays, whichOne, type Edit, type PlannedItem, type Refused, type Scope } from '../engine/week';
-import { consequence, dayWord, sportNamed, SPORT_WORDS, wholeWeek } from '../engine/week-words';
+import { consequence, dayWord, sportNamed, sportText, wholeWeek } from '../engine/week-words';
 import { openDrafts, paired, runs, setsOf } from '../engine/workout';
 import { guideFor, pageNamed, type Page } from './app-guide';
 import { frozen, inApp, inAppStep, whichDay } from './in-app';
@@ -130,6 +130,8 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
     for (const f of steps) { const e = f(now); if (!e.ok) return engineSays(e); labels.push(consequence(now, e, today)?.[lang] ?? e.label); ops.push(...e.ops); now = after(now, e, today); }
     return { ops, label: [...new Set(labels)].join('. ') };
   };
+  // a workout they called "Boxing" is that workout, not the sport
+  const sportIn = (said: string) => (routineList(records).some((r) => r.name.trim().toLowerCase() === said.trim().toLowerCase()) ? undefined : sportNamed(said));
   const noRoutine = (said: string) => ({ why: `no routine is called "${said}". There is: ${routineList(records).map((r) => r.name).join(', ') || 'none yet'}` });
 
   if (unread(s.when) && !NO_DAY.has(s.change)) return { why: `when "${s.when}" is no day the app can read: today, a date${EXERCISE.has(s.change) ? ' or every time' : ', or every and a weekday'}` };
@@ -178,8 +180,8 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       return chain(days.map((day) => (now) => (r && !weekly ? doInstead(now, { today, day, routineId: r.id }) : setDay(now, { today, day, routineId: r?.id ?? null, scope }))));
     }
     case 'also': case 'off': {
-      const said = s.to || s.routine, sport = sportNamed(said), r = sport ? undefined : findRoutine(records, said);
-      if (!sport && !r) return noRoutine(said);
+      const said = s.to || s.routine, sport = sportIn(said), r = sport ? undefined : findRoutine(records, said);
+      if (!sport && !r) return { why: `${noRoutine(said).why}. If it is a sport, the week has no such one: say so, and remember the days instead` };
       if (!days) return { why: 'when needs a day' };
       const time = timeIn(`${s.when} ${s.to} ${s.routine}`), on = s.change === 'also';
       if (sport && weekly) { const made = chain(days.map((day) => (now) => setSport(now, { today, weekday: weekdayOf(day), sport, on, ...(time ? { time } : {}) }))); return on && time && 'label' in made && !made.label.includes(time) ? { ...made, label: `${made.label} (${time})` } : made; }
@@ -188,7 +190,7 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       return chain(days.map((day) => (now) => { const i = onDay(now, day, r, sport); return i ? skip(now, { today, day, key: i.key }) : { ok: false, why: 'notPlanned' }; }));
     }
     case 'move': {
-      const sport = sportNamed(s.routine), r = sport ? undefined : findRoutine(records, s.routine);
+      const sport = sportIn(s.routine), r = sport ? undefined : findRoutine(records, s.routine);
       if (!sport && !r) return noRoutine(s.routine);
       const to = daysIn(s.to, today)?.[0];
       if (!to) return { why: 'to needs the new day' };
@@ -514,7 +516,7 @@ export const planStamp = (records: AnyRecord[], ops: Op[]): string => {
 const IN_WEEK = new Set(['week', 'day', 'also', 'off', 'move', 'swap_days', 'break', 'back', 'delete']);
 /** The days after a change, so the model sees what it does to the rest of the week (legs the day before wrestling). */
 function weekLine(before: AnyRecord[], records: AnyRecord[], today: string): string {
-  const on = (rs: AnyRecord[], day: string) => dayPlan(rs, day, today).items.map((i) => `${i.routine?.name ?? SPORT_WORDS[i.sport!].en.toLowerCase()}${i.time ? ` ${i.time}` : ''}`).join(' + ') || 'free';
+  const on = (rs: AnyRecord[], day: string) => dayPlan(rs, day, today).items.map((i) => `${i.routine?.name ?? sportText(i.sport!, 'en')}${i.time ? ` ${i.time}` : ''}`).join(' + ') || 'free';
   const says = Array.from({ length: 8 }, (_, k) => addDays(today, k)).map((day) => {
     const was = on(before, day), now = on(records, day);
     return `${DAYS[weekdayOf(day)].slice(0, 3)} ${day.slice(5)} ${now}${was === now ? '' : ` (was ${was})`}`;
@@ -544,7 +546,7 @@ const GO = /(?<!\p{L})(?:set (?:it|this|that|them|me) up|save|use (?:it|this|tha
 const NO_CHANGE = 'there is no change called';
 /** The step this one puts right: the same exercise, goal, setting or new routine said again, better. "5 sets" and then "5x5" is one change, not two on a button. */
 function betterOf(steps: PlanStep[], s: PlanStep): number {
-  if (!['numbers', 'swap', 'goal', 'setting', 'new', 'week', 'start', 'own_food', 'promise'].includes(s.change)) return -1;
+  if (!['numbers', 'swap', 'goal', 'setting', 'new', 'week', 'start', 'own_food', 'promise', 'food_targets'].includes(s.change)) return -1;
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   return steps.findIndex((x) => x.change === s.change && (['week', 'start'].includes(s.change) || (same(x.routine, s.routine) && same(x.exercise, s.exercise) && same(x.when, s.when)))
     && (s.change !== 'numbers' || Object.keys({ ...numbersOf(x.to), ...(weightOf(x.to) ? { kg: 1 } : {}) }).every((k) => k in { ...numbersOf(s.to), ...(weightOf(s.to) ? { kg: 1 } : {}) })));
