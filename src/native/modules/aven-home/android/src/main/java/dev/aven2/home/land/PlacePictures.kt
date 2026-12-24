@@ -1,0 +1,91 @@
+package dev.aven2.home.land
+
+import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** A picture taken out of its file: four bytes a pixel, top row first. */
+class Pic(val w: Int, val h: Int, val rgba: ByteBuffer, val free: () -> Unit = {})
+/** Where the pictures of the places are. Called away from the drawing. */
+fun interface PicSource { fun open(name: String): Pic }
+
+class Tex(val id: Int, val w: Int, val h: Int, val skyline: FloatArray? = null)
+
+/** The pictures of one place, on the chip. */
+class PlaceTex(val place: Place) {
+  lateinit var dawn: Tex; lateinit var day: Tex; lateinit var dusk: Tex; lateinit var depth: Tex; lateinit var mask: Tex; lateinit var axis: Tex; lateinit var grad: Tex; lateinit var night: Tex
+  var nplate: Tex? = null; var sky: Tex? = null; val codeClouds get() = place.sky.isNotEmpty() && sky == null
+  val aspect get() = day.w.toFloat() / day.h
+}
+
+/** Brings the pictures in: unpacked on another thread, laid on the chip a strip at a time, so loading the next place is never felt. */
+class PictureLoader(private val gl: Gl, private val src: PicSource, private val worker: Executor) {
+  enum class Kind { PHOTO, MASK, NEAREST, LINEAR, SKY }
+  private class Job(val name: String, val kind: Kind, val pic: Pic, val done: (Tex) -> Unit, val low: FloatArray?, val fix: ((Pic) -> Unit)?) { var tex = 0; var y = 0 }
+  private val arrived = ConcurrentLinkedQueue<() -> Unit>(); private val queue = ArrayDeque<Job>()
+  val idle get() = queue.isEmpty() && arrived.isEmpty()
+
+  fun load(name: String, kind: Kind, fix: ((Pic) -> Unit)? = null, failed: () -> Unit = {}, done: (Tex) -> Unit) = worker.execute {
+    try {
+      val p = src.open(name); fix?.invoke(p); val low = if (kind == Kind.MASK) skyline(p) else null
+      arrived.add { queue.addLast(Job(name, kind, p, done, low, fix)) }
+    } catch (e: Exception) { arrived.add(failed) }
+  }
+
+  /** room: how many bytes this frame may carry. */
+  fun step(room0: Int) {
+    var room = room0; while (true) (arrived.poll() ?: break)()
+    while (queue.isNotEmpty() && room > 0) {
+      val j = queue.first(); val w = j.pic.w; val h = j.pic.h; val mip = j.kind != Kind.NEAREST && j.kind != Kind.LINEAR
+      gl.activeTexture(15)   // a spare unit; every draw binds its own first
+      if (j.tex == 0) {
+        j.tex = gl.genTexture(); gl.bindTexture(Gl.TEX2D, j.tex); gl.texStorage2D(Gl.TEX2D, if (mip) levels(w, h) else 1, Gl.RGBA8, w, h)
+        params(Gl.TEX2D, if (mip) Gl.LINEAR_MIPMAP_LINEAR else if (j.kind == Kind.NEAREST) Gl.NEAREST else Gl.LINEAR, if (j.kind == Kind.NEAREST) Gl.NEAREST else Gl.LINEAR,
+          if (j.kind == Kind.SKY) Gl.REPEAT else if (j.kind == Kind.PHOTO) Gl.MIRROR else Gl.CLAMP, if (j.kind == Kind.PHOTO) Gl.MIRROR else Gl.CLAMP)
+      } else gl.bindTexture(Gl.TEX2D, j.tex)
+      if (j.y < h) {
+        val n = min(h - j.y, max(32, room / (w * 4))); j.pic.rgba.position(j.y * w * 4)
+        gl.texSubImage2D(Gl.TEX2D, 0, j.y, w, n, Gl.RGBA, Gl.UNSIGNED_BYTE, j.pic.rgba); j.y += n; room -= n * w * 4
+        if (mip || j.y < h) continue
+      } else if (mip) { gl.generateMipmap(Gl.TEX2D); room -= w * h }
+      queue.removeFirst(); j.pic.free(); j.done(Tex(j.tex, w, h, j.low))
+    }
+  }
+
+  fun place(p: Place, sky: (String, (Tex?) -> Unit) -> Unit, failed: () -> Unit, done: (PlaceTex) -> Unit) {
+    val t = PlaceTex(p); var left = 8 + (if (p.nightPlate) 1 else 0) + (if (p.sky.isNotEmpty()) 1 else 0); var lost = false
+    fun got() { if (--left == 0 && !lost) done(t) }
+    fun part(name: String, kind: Kind, fix: ((Pic) -> Unit)? = null, put: (Tex) -> Unit) = load("${p.prefix}_$name", kind, fix, { if (!lost) { lost = true; failed() } }) { put(it); got() }
+    part("dawn.jpg", Kind.PHOTO) { t.dawn = it }; part("day.jpg", Kind.PHOTO) { t.day = it }; part("dusk.jpg", Kind.PHOTO) { t.dusk = it }
+    part("depth.jpg", Kind.PHOTO, p.trunk?.let { { pic: Pic -> trunk(pic, it) } }) { t.depth = it }
+    part("mask.png", Kind.MASK, p.solid?.let { { pic: Pic -> solid(pic, it) } }) { t.mask = it }
+    part("axis.png", Kind.NEAREST) { t.axis = it }; part("skygrad.png", Kind.LINEAR) { t.grad = it }; part("night.png", Kind.LINEAR) { t.night = it }
+    if (p.nightPlate) part("nightplate.jpg", Kind.PHOTO) { t.nplate = it }
+    if (p.sky.isNotEmpty()) sky(p.sky) { t.sky = it; got() }   // no sky: the clouds in code stand in
+  }
+
+  fun params(target: Int, min: Int, mag: Int, s: Int, t: Int) { gl.texParameteri(target, Gl.MIN_FILTER, min); gl.texParameteri(target, Gl.MAG_FILTER, mag); gl.texParameteri(target, Gl.WRAP_S, s); gl.texParameteri(target, Gl.WRAP_T, t) }
+
+  companion object {
+    fun levels(w: Int, h: Int) = 32 - Integer.numberOfLeadingZeros(max(w, h))
+    /** Where the land begins in each column (from the top, 0 to 1), out of the mask made 32 times smaller. */
+    private fun skyline(p: Pic): FloatArray {
+      val w = max(1, p.w shr 5); val h = max(1, p.h shr 5); val out = FloatArray(w); val b = p.rgba
+      for (x in 0 until w) { var y = 0
+        while (y < h) { var s = 0; for (v in 0 until 32 step 4) for (u in 0 until 32 step 4) s += b.get((min(p.h - 1, y * 32 + v) * p.w + min(p.w - 1, x * 32 + u)) * 4).toInt() and 255; if (s < 128 * 64) break; y++ }
+        out[x] = y.toFloat() / h }
+      return out
+    }
+    /** A near trunk whose upper half the depth picture put far away, so the mist lay over it like a pale patch. */
+    private fun trunk(p: Pic, t: FloatArray) {
+      val n = (t[4] * p.w).roundToInt(); var y = 0
+      while (y + 16 <= t[5] * p.h) { val k = (y + 8f) / p.h - 0.5f; val x0 = ((t[0] + t[1] * k + t[2] * k * k + t[3] * k * k * k) * p.w).roundToInt()
+        for (v in y until y + 16) for (x in max(0, x0) until min(p.w, x0 + n)) for (c in 0..3) p.rgba.put((v * p.w + x) * 4 + c, t[6].toInt().toByte()); y += 16 }
+    }
+    /** A spot inside the rock that the mask took for water: the sun glittered through it like a hole. */
+    private fun solid(p: Pic, r: FloatArray) { for (y in (r[1] * p.h).roundToInt() until (r[3] * p.h).roundToInt()) for (x in (r[0] * p.w).roundToInt() until (r[2] * p.w).roundToInt()) for (c in 0..3) p.rgba.put((y * p.w + x) * 4 + c, if (c == 3) -1 else 0) }
+  }
+}

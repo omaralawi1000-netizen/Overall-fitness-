@@ -1,0 +1,7 @@
+// Two things that share the land's own code (src/native/modules/aven-home): "app", a small app of its own for trying and
+// measuring on a phone, and "pictures", which draws the same land on a computer. See README.md.
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = 'home-lab'
+include 'pictures'
+if (System.getenv('ANDROID_HOME')) include 'app'

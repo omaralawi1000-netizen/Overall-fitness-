@@ -15,3 +15,8 @@ tools/native-ci/**/.gradle/
 tools/native-ci/**/.kotlin/
 tools/search-relay/deployed.txt
 tools/search-relay/.wrangler/
+
+# the home lab (tools/native-app/home-lab)
+tools/native-app/home-lab/**/build/
+tools/native-app/home-lab/**/.gradle/
+tools/native-app/home-lab/**/.kotlin/

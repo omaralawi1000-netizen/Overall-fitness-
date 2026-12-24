@@ -1,0 +1,51 @@
+package dev.aven2.home.land
+
+/**
+ * What the screen over the land hands it for each picture: where the number and the glass stand, how far they are.
+ * The screen writes one on its own thread; the land copies it before it draws, so neither ever waits for the other.
+ */
+class LandInput {
+  private class V(val name: String, val comps: Int, size: Int) { val v = FloatArray(size) }
+  private val all = ArrayList<V>()
+  private fun v(name: String, comps: Int, n: Int = 1) = V(name, comps, comps * n).also { all.add(it) }.v
+
+  // the number (all in the screen's pixels)
+  val numBox = v("uNumBox", 2); val skyA = v("uSnA", 4); val skyB = v("uSnB", 4); val skyW = v("uSnW", 4); val mir = v("uMir", 3)
+  val numA = v("uNumA", 4); val numB = v("uNumB", 4); val numF = v("uNumF", 4); val numFy = v("uNumFy", 1); val numW = v("uNumW", 3)
+  val numInk = v("uNumInk", 3); val numK = v("uNumK", 4); val pol = v("uPol", 2); val numE = v("uNumE", 1); val leaf = v("uLeaf", 3)
+  // the days before it
+  val pastA = v("uPst", 4, 5); val pastB = v("uPsk", 4, 5); val pastQ = v("uPsq", 4); val pastBox = v("uPsb", 4); val pastI = v("uPsi", 1)
+  // rings on the water
+  val rings = v("uRip", 4, 6)
+  // the words' guard: the top of the picture held just far enough that they read
+  val guard = v("uInkG", 4)
+  // glass that the land draws itself (off while the count in glassN is 0)
+  val barBox = v("uGl", 4, 4); val barR = v("uGr", 4); val barA = v("uGa", 4); val barW = v("uGw", 4); val light = v("uGx", 4); val touch = v("uTch", 3)
+  val frost = v("uFrostA", 1); val boxes = v("uHb", 4, 24); val boxM = v("uHm", 4, 24); val boxT = v("uHt", 4, 24); val boxN = v("uHn", 4); val openA = v("uHa", 1)
+  val ground = v("uHe", 4); val glass = v("uHz2", 4); val keep = v("uHz3", 1); val glassSky = v("uGlassSky", 3); val top = v("uTop", 1); val dim = v("uDim", 1)
+  val pill = v("uPl", 4); val pillM = v("uPm", 4)
+
+  /** Each digit: from, to (in its picture), left, top, bottom, layer, strength, size. */
+  val strips = FloatArray(8 * 16); var stripN = 0; var stripCut = 1e6f
+  /** The numbers' pictures, one a layer; a changed one is drawn again. */
+  val layers = arrayOfNulls<NumText>(6); var past: List<NumText> = emptyList()
+
+  var place = 0; var sceneMs = 0.0; var lat = 56.2f; var lon = 10.2f
+  var cloudSpeed = 1f       // more than 1 while the day runs by under the finger
+  var moving = false        // something of the screen's moves: the land keeps the screen's pace
+  var glassOnly = false     // only the glass moves: the place behind may be drawn every other time
+  var stirred = 0L          // when he last touched it (ms on the land's clock)
+  var detail = 1f
+
+  init { numBox[0] = 1f; numBox[1] = 1f; skyW.fill(1f); numFy[0] = 1e6f; mir[0] = 1f; light[1] = 1f; ground[1] = 1f; glass[0] = 26f; glass[3] = 26f; barR.fill(1f); boxN[1] = -1f; boxN[2] = 1e6f; boxN[3] = -1e6f; barBox[1] = 1e6f; barBox[5] = 1e6f; barBox[9] = 1e6f; barBox[13] = 1e6f; ground[0] = 1e6f; numW.fill(1f) }
+
+  fun copyFrom(o: LandInput) {
+    for (i in all.indices) System.arraycopy(o.all[i].v, 0, all[i].v, 0, all[i].v.size)
+    System.arraycopy(o.strips, 0, strips, 0, strips.size); stripN = o.stripN; stripCut = o.stripCut
+    for (i in layers.indices) layers[i] = o.layers[i]
+    past = o.past; place = o.place; sceneMs = o.sceneMs; lat = o.lat; lon = o.lon; cloudSpeed = o.cloudSpeed; moving = o.moving; glassOnly = o.glassOnly; stirred = o.stirred; detail = o.detail
+  }
+  /** By the name the shaders know it by (for pictures that repeat the sketch's). */
+  internal fun set(name: String, x: FloatArray) { all.find { it.name == name }?.let { System.arraycopy(x, 0, it.v, 0, minOf(x.size, it.v.size)) } }
+  internal fun tell(u: Uniforms) { for (i in all.indices) u.fv(all[i].name, all[i].comps, all[i].v) }
+}
