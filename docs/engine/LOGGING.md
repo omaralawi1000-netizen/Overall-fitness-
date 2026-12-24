@@ -72,7 +72,8 @@ One function per tap, in `src/engine/liveWorkout.ts` (tests `tests/engine/live-w
 | Tap | Call |
 |---|---|
 | tick a set, as shown or with typed numbers | `doneSet(c, setId, typed?)`; `best` says it is a new best; `empty` means ask for the numbers |
-| untick; type numbers | `undoneSet(c, setId)`; `changeSet(c, setId, typed)` |
+| untick; type numbers | `undoneSet(c, setId)`; `changeSet(c, setId, typed)`. From an open number pad `logNumbers(c, setId, typed)`: Done, or a correction when the set was logged on the lock screen meanwhile. The pad's own rules (which box, what a digit, a drag, a flick and + do) are `src/engine/pad.ts`; a box for a distance or a weight reads its text with `parseDecimal` ("0,125" is 0.125) |
+| the rest to show | `restNow(records, session)`: none once every set is done. The history a set goes by when its exercise comes twice in a workout: `pastOf(past, blockOf(records, slot))` |
 | add a set, take one out, warm-up or working | `moreSets(c, slotId)`, `dropSet(c, setId)`, `setKind(c, setId, type)` |
 | add, swap, remove, move an exercise | `addExercise`, `swapExercise`, `removeExercise`, `moveExercise` |
 | the exercise's rest time | `restTime(c, slotId, bySec)` |

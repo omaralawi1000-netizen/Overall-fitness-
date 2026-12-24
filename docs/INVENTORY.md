@@ -645,6 +645,9 @@ proposal; this list is the order until he says otherwise. **Not added:** safety 
   this one lost, what is written but no button reaches, and what goes wrong on an ordinary day. The list held up; about ten things were wrong or
   missing. The import, backups, goals, the weekly review and the Health maths were read line by line
   after that, the same night. Not read here: the Coach (its own thread) and the lock-screen core. Nothing was run on a phone.
+- Codex (GPT) then read the same code from outside, the same night: 6 of 10, 36 faults, each checked and real. All that aren't the Coach's are fixed in the code
+  (`docs/PROGRESS.md`, 24 Dec), but two: **after the phone's clock was set back by hand**, the newest change is not the first one in the history and "undo" can take an older one; and an app older than a
+  backup file would describe it wrongly, which can't happen while there is one version of the data. Do that one before the first change of the data's version.
 - GPT (`gpt-6.2-astra`, high) first wrote its own list of 56 situations without seeing ours. Most were handled. It added:
   undoing an old mistake, targets by date, the odd weeks, no first day, big text and a screen reader.
 - Then it lived 21 days with this list once and tried to break it three times. **All three times it gave 6 of 10, with new

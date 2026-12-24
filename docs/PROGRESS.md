@@ -1,5 +1,20 @@
 # Progress
 
+## Session: old Aven's lost working parts back, and Codex's list of 36 faults (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
+After the reading below. No look changed anywhere; what has no button yet is in `docs/INVENTORY.md`, "Buttons to place".
+- **From old Aven:** two exercises in turn (on the lock screen too), the screen staying on in a workout, a note on an exercise that comes back next time, goals by date, water in one tap, copying a whole day, every workout by month with a search, what he wrote on a day, his own meals by name.
+- **A miss** can be saved as a miss in one call after Done. The button comes with the new workout screen.
+- **Codex (GPT) read the app's code:** 6 of 10, 36 faults, each checked and real (the shared folder's `aven2/codex-review-2026-12-24/README.md`). This branch has 2 to 5, 11 to 18, 22, 25 to 31, 33 and 34; the Coach's own are with the Coach's thread. The ones that could lose or falsify something:
+  - Undo hid a workout he had trained in since, or moved a set to the exercise he had swapped out. It now takes back the rest and leaves that, or says it can't.
+  - The wrong backup, Undo, then the right one: everything both held stayed gone.
+  - A correction on the number pad was lost when the lock screen logged the same set first; a flick on the weight ran on into the reps.
+  - Targets: a light day read as a bad day, a plank swapped for bench asked for one rep, the same lift twice in a routine got one target. The machine's help counted as weight lifted.
+  - The rest rang after the last set of the workout. A rest he skipped came back.
+- **Left out on purpose:** 32 (a wrong order after the phone's clock was set back by hand; it means reading the history in another way) and 35 (it can't happen while there is one version of the data).
+- **A night written down by hand** now stays when the watch says something else, a holiday is no failed week, and a lift he swapped out is not next week's work.
+- **Checked:** a test for each, seen failing first, except 28's button and 30 (a full phone), which are only in the screens. All tests, types and the Android bundle: see the pull request. **Not checked:** on a phone (`docs/native-app.md`, "The phone test", 30 and 31).
+- **Weakest point:** the workout's rules sit in plain code with tests; how the pad and the pairs feel in the hand nobody has tried.
+
 ## Session: the whole app read again, old against new (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
 Omar: "You don't take a look at the code, see what's already implemented... or the whole overall app, how the back end, how anything works, how it can be better." Read in code, both apps, all but the Coach (what else was only skimmed: `docs/INVENTORY.md` section 9). What came out is in
 the one list, `docs/INVENTORY.md`, marked *24 Dec*. Five things that were simply wrong are fixed, for the test app, with no change to how anything looks:
