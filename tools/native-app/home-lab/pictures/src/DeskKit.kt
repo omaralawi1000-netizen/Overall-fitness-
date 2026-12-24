@@ -8,6 +8,7 @@ import dev.aven2.home.ui.TypeStyle
 import dev.aven2.home.ui.Words
 import org.jetbrains.skia.BlendMode
 import org.jetbrains.skia.Canvas
+import org.jetbrains.skia.ClipMode
 import org.jetbrains.skia.Color4f
 import org.jetbrains.skia.FilterBlurMode
 import org.jetbrains.skia.FilterTileMode
@@ -58,6 +59,7 @@ class DeskBoard(private val c: Canvas) : Board {
   override fun ring(x: Float, y: Float, r: Float, wide: Float, argb: Int) { line.color = argb; line.strokeWidth = wide; c.drawCircle(x, y, r, line) }
   override fun fill(s: Shape, argb: Int) { fill.color = argb; c.drawPath((s as DeskKit.Drawn).path, fill) }
   override fun stroke(s: Shape, wide: Float, argb: Int) { line.color = argb; line.strokeWidth = wide; c.drawPath((s as DeskKit.Drawn).path, line) }
+  override fun shade(x: Float, y: Float, w: Float, h: Float, r: Float, down: Float, blur: Float, argb: Int) { c.save(); c.clipRRect(RRect.makeXYWH(x, y, w, h, r), ClipMode.DIFFERENCE, true); soft.color = argb; soft.maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, blur / 2); c.drawRRect(RRect.makeXYWH(x, y + down, w, h, r), soft); c.restore() }
   override fun fade(y: Float, tall: Float, draw: () -> Unit) {
     c.save(); c.clipRect(Rect.makeLTRB(-FAR, -FAR, FAR, y)); draw(); c.restore(); val r = Rect.makeLTRB(-60f, y, 480f, y + tall); c.save(); c.clipRect(r); c.saveLayer(r, null); draw()
     c.drawRect(r, Paint().apply { blendMode = BlendMode.DST_IN; shader = Shader.makeLinearGradient(0f, y, 0f, y + tall, Gradient(Gradient.Colors(arrayOf(Color4f(-1), Color4f(0x4dffffff), Color4f(0xffffff)), floatArrayOf(0f, 6 / 13f, 1f), FilterTileMode.CLAMP))) }); c.restore(); c.restore()

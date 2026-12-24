@@ -74,7 +74,7 @@ fun main(a: Array<String>) {
     for (s in a.drop(5)) { val k = s.substringBefore('='); val v = s.substringAfter('=', "")
       if (k == "at") { val q = v.split(':'); home = DeskHome(look, type, assets, File(f).readText()); home.set(q[0], q[3].toDouble(), w, h, d); home.run(4000); where = q[0]; land.still = Land.Still(look.places.indexOfFirst { it.prefix == q[0] }, q[1].toFloat(), q[2].toFloat(), moonEl = -10f, hour = q[3].toFloat(), aurora = 0f, season = 0); continue }
       val x = home!!; val hs = x.home
-      when (k) { "up" -> { hs.stage.rest(v.toInt()); x.run(3000) }; "day" -> { hs.stage.go(v.toInt()); x.run(3000) }; "open" -> { hs.widgets.open(hs.widgets.cells.first { it.id == v }) }; "close" -> hs.widgets.close(); "wait" -> x.run(v.toInt())
+      when (k) { "up" -> { hs.stage.rest(v.toInt()); x.run(3000) }; "day" -> { hs.stage.go(v.toInt()); x.run(3000) }; "open" -> { hs.open(hs.widgets.cells.first { it.id == v }) }; "close" -> hs.widgets.close(); "wait" -> x.run(v.toInt())
         "list" -> { hs.stage.list.at(v.toFloat()); x.run(8) }; "page" -> { hs.widgets.page.at(v.toFloat()); x.run(8) }
         "shot" -> { val i = look.places.indexOfFirst { it.prefix == where }; x.tell(input, d, false); if (System.getProperty("same") != null) { input.guard.fill(0f); input.guard[3] = 0.27f }; var n = 0; do { land.frame(n * 16.0, input, fb) } while (land.shown != i && ++n < 50); val bare = read(gl, fb, w, h); land.frost(sheet, sheetFb, hs.panes.soft, 5f)
           x.draw(bare, w, h, read(gl, sheetFb, sheet.width, sheet.height), sheet, d, File(out, "$v.png")); println("$v ${hs.widgets.cells.map { "${it.id} ${it.box.toList()}" }}") }

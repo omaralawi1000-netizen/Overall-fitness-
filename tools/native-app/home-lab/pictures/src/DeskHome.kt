@@ -48,7 +48,7 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: S
     fun put(q: Piece) { if (q.o <= 0.004f) return; c.save(); c.scale(d, d); pen.board = DeskBoard(c); pen.density = d; pen.all = q.o; pen.board.move(q.x, q.y); if (q.size != 1f) pen.board.scale(q.size); q.show(pen); c.restore() }
     lay("shade") { p.shade(it, sheet) }; if (p.liquid) lay("many") { p.many(it, sheet) }; for (i in (if (p.liquid) p.widgetsN else 0) until p.n) lay("one") { p.one(i, it, sheet) }
     val open = home.widgets.opened; for (q in home.words.below) put(q); for (f in home.faces) if (f.cell !== open) put(f); lay("bar") { p.bar(it, sheet) }; put(home.words.top)
-    if (p.over) { lay("shade") { p.overShade(it, sheet) }; lay("one") { p.over(it, sheet) }; val b = p.overBox; c.save(); c.clipRRect(org.jetbrains.skia.RRect.makeXYWH(b[0] - b[2], b[1] - b[3], 2 * b[2], 2 * b[3], p.overForm[0]), true); for (g in home.pages) put(g); for (f in home.faces) if (f.cell === open) put(f); c.restore(); put(home.close) }
+    if (p.over) { lay("shade") { p.overShade(it, sheet) }; lay("one") { p.over(it, sheet) }; val b = p.overBox; c.save(); c.clipRRect(org.jetbrains.skia.RRect.makeXYWH(b[0] - b[2], b[1] - b[3], 2 * b[2], 2 * b[3], p.overForm[0]), true); for (g in home.pages) put(g); for (f in home.faces) if (f.cell === open) put(f); c.restore(); put(home.close); put(home.span) }
     to.writeBytes(Image.makeFromBitmap(bm).encodeToData(EncodedImageFormat.PNG)!!.bytes)
   }
 }

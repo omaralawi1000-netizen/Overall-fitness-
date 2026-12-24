@@ -21,6 +21,8 @@ class Pen(val kit: Kit) {
     if (!still) board.pop()
   }
   fun box(x: Float, y: Float, w: Float, h: Float, r: Float, tone: Tone, o: Float = 1f) { if (!gone(o) && w > 0 && h > 0) board.box(x, y, w, h, r, ink(tone, o)) }
+  /** A button that lies on a page: light frost, and a soft shadow round it. */
+  fun raised(x: Float, y: Float, w: Float, h: Float, r: Float) { board.shade(x, y, w, h, r, 4f, 16f, ink(Tone.LIFT)); box(x, y, w, h, r, Tone.FROST) }
   fun dot(x: Float, y: Float, r: Float, tone: Tone, o: Float = 1f) { if (!gone(o) && r > 0) board.dot(x, y, r, ink(tone, o)) }
   fun ring(x: Float, y: Float, r: Float, wide: Float, tone: Tone, o: Float = 1f) { if (!gone(o)) board.ring(x, y, r, wide, ink(tone, o)) }
   fun line(s: Shape, wide: Float, tone: Tone, o: Float = 1f) { if (!gone(o)) board.stroke(s, wide, ink(tone, o)) }

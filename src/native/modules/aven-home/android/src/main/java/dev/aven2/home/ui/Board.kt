@@ -15,6 +15,8 @@ interface Board {
   fun dot(x: Float, y: Float, r: Float, argb: Int)
   fun fill(s: Shape, argb: Int)
   fun stroke(s: Shape, wide: Float, argb: Int)
+  /** A soft shadow round a box that lets the light through: only outside it, down lower, blur wide. */
+  fun shade(x: Float, y: Float, w: Float, h: Float, r: Float, down: Float, blur: Float, argb: Int)
   /** What is drawn dissolves on its way down: whole at y, gone tall further on. */
   fun fade(y: Float, tall: Float, draw: () -> Unit)
 }

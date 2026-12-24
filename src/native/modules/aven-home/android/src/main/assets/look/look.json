@@ -3,7 +3,7 @@
   "colour": {
     "ink": ["#0f1b38", "#f2f6ff"], "ink2": ["#0f1b38d6", "#f2f6ffdb"], "mark": ["#0f1b3842", "#ecf1ff61"], "axis": ["#0f1b3821", "#f2f6ff21"], "soft": ["#0f1b3817", "#ecf1ff21"],
     "land": ["#0f1b38", "#f6f8ff"], "land2": ["#0f1b38c2", "#f6f8ffe0"], "halo": ["#08102800", "#0810284d"], "place": ["#0f1b38", "#ffffff"], "place2": ["#0f1b38eb", "#fffffff2"],
-    "button": ["#14244a", "#ffffff"], "buttonSoft": ["#0f1b381a", "#ffffff29"], "card": ["#ffffff80", "#ffffff13"], "round": ["#ffffff75", "#ffffff1f"], "rule": ["#0f1b3817", "#ecf1ff1a"], "buttonInk": ["#ffffff", "#0f1b38"], "onDone": ["#ffffff", "#ffffff"],
+    "button": ["#14244a", "#ffffff"], "buttonSoft": ["#0f1b381a", "#ffffff29"], "card": ["#ffffff80", "#ffffff13"], "frost": ["#ffffff75", "#ffffff1f"], "thumb": ["#ffffff", "#ffffffeb"], "thumbInk": ["#0f1b38", "#0f1b38"], "lift": ["#0f1b381a", "#0f1b381a"], "rule": ["#0f1b3817", "#ecf1ff1a"], "buttonInk": ["#ffffff", "#0f1b38"], "onDone": ["#ffffff", "#ffffff"],
     "sleep": ["#6a4be0", "#a893ff"], "heart": ["#d8345a", "#ff8a9f"], "steps": ["#2563eb", "#86b2ff"], "fit": ["#cc4a28", "#ff9d78"], "body": ["#14805c", "#6fdfb4"], "food": ["#a86400", "#f2b65e"], "done": ["#2f74f0", "#3f7bf2"],
     "light": ["#b7a4ee", "#7d6bd0"], "rem": ["#8a66e4", "#a893ff"], "deep": ["#4b2aa8", "#e6deff"], "link": ["#8a66e480", "#a893ff80"], "stepsOld": ["#2563eb52", "#86b2ff61"]
   },
@@ -11,7 +11,7 @@
   "type": {
     "number": [52, 58, 600, -0.036], "unit": [20, 26, 500, -0.010], "mid": [22, 26, 600, -0.014], "sub": [17, 22, 500, -0.004], "title": [28, 34, 600, -0.020], "text": [20, 26, 500, -0.016],
     "row": [16, 22, 600, -0.008], "small": [14, 18, 500, 0], "tiny": [13, 18, 500, 0], "tinyBold": [13, 18, 600, 0], "mini": [12.5, 18, 500, 0], "miniBold": [12.5, 18, 600, 0],
-    "date": [14, 34, 600, 0.002, 1], "dateMore": [14, 34, 500, 0.002, 1], "head2": [17, 22, 600, -0.012], "head3": [15, 20, 600, -0.006], "tile": [30, 36, 600, -0.026], "tileUnit": [17, 22, 500, 0], "say": [23, 28, 500, -0.018], "sign": [27, 27, 500, -0.020], "label": [14, 17, 500, 0], "pill": [16, 20, 600, -0.006], "pill2": [13.5, 17, 500, 0, 1], "later": [14, 18, 500, 0, 1], "go": [16, 50, 600, -0.006], "tab": [11, 13, 500, 0], "tabOn": [11, 13, 600, 0]
+    "date": [14, 34, 600, 0.002, 1], "dateMore": [14, 34, 500, 0.002, 1], "head2": [17, 22, 600, -0.012], "head3": [15, 20, 600, -0.006], "tile": [30, 36, 600, -0.026], "tileUnit": [17, 22, 500, 0], "say": [23, 28, 500, -0.018], "sign": [27, 27, 500, -0.020], "label": [14, 17, 500, 0], "pill": [16, 20, 600, -0.006], "pill2": [13.5, 17, 500, 0, 1], "later": [14, 18, 500, 0, 1], "go": [16, 50, 600, -0.006], "span": [15, 20, 500, 0], "spanOn": [15, 20, 600, 0], "tab": [11, 13, 500, 0], "tabOn": [11, 13, 600, 0]
   },
   "size": { "tint": 0, "side": 14, "gap": 12, "corner": 30, "pillCorner": 32, "bar": 60, "button": 48, "icon": 1.75, "iconSmall": 2.15 },
   "spring": { "press": [0.16, 1], "pressOut": [0.34, 1], "open": [0.50, 1], "openPop": [0.42, 0.80], "close": [0.44, 1], "closePop": [0.38, 1], "catch": [0.40, 1], "part": [0.34, 0.82], "join": [0.20, 1] }

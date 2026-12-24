@@ -58,7 +58,7 @@ internal class PhoneBoard : Board {
   override fun move(x: Float, y: Float) = c.translate(x, y); override fun scale(s: Float) = c.scale(s, s)
   override fun clip(x: Float, y: Float, w: Float, h: Float, r: Float) { if (r <= 0) c.clipRect(x, y, x + w, y + h) else { round.rewind(); round.addRoundRect(x, y, x + w, y + h, r, r, Path.Direction.CW); c.clipPath(round) } }
   override fun line(l: Words.Line, x: Float, base: Float, argb: Int, halo: Float, haloArgb: Int) {
-    val m = l.made as? PhoneKit.Line ?: return; val p = m.paint; p.color = argb; if (halo > 0) p.setShadowLayer(halo * 0.5f, 0f, 1f, haloArgb)
+    val m = l.made as? PhoneKit.Line ?: return; val p = m.paint; p.color = argb; if (halo > 0) p.setShadowLayer(wide(halo), 0f, 1f, haloArgb)
     if (m.runs == null || Build.VERSION.SDK_INT < 31) c.drawText(m.text, x, base, p) else { c.save(); c.translate(x, base); for (r in m.runs) c.drawGlyphs(r.ids, 0, r.at, 0, r.ids.size, r.font, p); c.restore() }
     if (halo > 0) p.clearShadowLayer()
   }
@@ -67,6 +67,13 @@ internal class PhoneBoard : Board {
   override fun dot(x: Float, y: Float, r: Float, argb: Int) { fill.color = argb; c.drawCircle(x, y, r, fill) }
   override fun fill(s: Shape, argb: Int) { fill.color = argb; c.drawPath((s as PhoneKit.Drawn).path, fill) }
   override fun stroke(s: Shape, wide: Float, argb: Int) { line.color = argb; line.strokeWidth = wide; c.drawPath((s as PhoneKit.Drawn).path, line) }
+  private val cast = Paint(Paint.ANTI_ALIAS_FLAG)
+  override fun shade(x: Float, y: Float, w: Float, h: Float, r: Float, down: Float, blur: Float, argb: Int) {
+    if (Build.VERSION.SDK_INT < 28) return   // older ones can't draw it on the chip
+    c.save(); round.rewind(); round.addRoundRect(x, y, x + w, y + h, r, r, Path.Direction.CW); c.clipOutPath(round); cast.setShadowLayer(wide(blur), 0f, down, argb); c.drawRoundRect(x, y, x + w, y + h, r, r, cast); c.restore()
+  }
+  /** Android counts a shadow's width its own way; this is the one that looks as wide as in the sketch. */
+  private fun wide(blur: Float) = ((blur / 2 - 0.5f) / 0.57735f).coerceAtLeast(0.1f)
   override fun fade(y: Float, tall: Float, draw: () -> Unit) {
     c.save(); c.clipRect(-FAR, -FAR, FAR, y); draw(); c.restore(); val n = c.saveLayer(-60f, y, 480f, y + tall, null); draw()
     if (y != meltAt || tall != meltTall) { meltAt = y; meltTall = tall; melt.shader = LinearGradient(0f, y, 0f, y + tall, intArrayOf(-1, 0x4dffffff, 0x00ffffff), floatArrayOf(0f, 6 / 13f, 1f), Shader.TileMode.CLAMP) }

@@ -151,11 +151,11 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     init { clipChildren = false; setWillNotDraw(true) }
     override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) {}
     fun show() {
-      val o = screen.widgets.opened; if (o !== cell) { cell = o; removeAllViews(); if (o != null) { screen.pages.find { it.cell === o }?.let { addView(PieceView(it)) }; screen.faces.find { it.cell === o }?.let { addView(PieceView(it)) }; addView(PieceView(screen.close)) } }
+      val o = screen.widgets.opened; if (o !== cell) { cell = o; removeAllViews(); if (o != null) { screen.pages.find { it.cell === o }?.let { addView(PieceView(it)) }; screen.faces.find { it.cell === o }?.let { addView(PieceView(it)) }; addView(PieceView(screen.close)); addView(PieceView(screen.span)) } }
       if (o == null) return; for (i in 0 until childCount) (getChildAt(i) as PieceView).show(); val b = o.box; val r = screen.widgets.corner; val now = floatArrayOf(b[0], b[1], b[2], b[3], r)
       if (!now.contentEquals(had)) { had = now; round.rewind(); round.addRoundRect(b[0] * density, b[1] * density, (b[0] + b[2]) * density, (b[1] + b[3]) * density, r * density, r * density, Path.Direction.CW); invalidate() }
     }
-    override fun dispatchDraw(c: Canvas) { if (childCount == 0) return; val whole = screen.widgets.page.v > 0.9999f; val n = c.save(); if (!whole) c.clipPath(round); val t = drawingTime; for (i in 0 until childCount) { if (i == childCount - 1) c.restoreToCount(n); val v = getChildAt(i); if (v.visibility == VISIBLE) drawChild(c, v, t) } }
+    override fun dispatchDraw(c: Canvas) { if (childCount == 0) return; val whole = screen.widgets.page.v > 0.9999f; val n = c.save(); if (!whole) c.clipPath(round); val t = drawingTime; for (i in 0 until childCount) { if (i == childCount - 2) c.restoreToCount(n); val v = getChildAt(i); if (v.visibility == VISIBLE) drawChild(c, v, t) } }
   }
 
   /** The glass as the phone's own drawing makes it (assets/glass/glass.agsl), over the small picture of the land that lies behind it. */
