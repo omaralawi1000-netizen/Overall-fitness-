@@ -128,6 +128,8 @@ export interface Activity extends Envelope {
   plannedAs?: string;
   /** which app wrote it into Health Connect (`com.sec.android.app.shealth` is Samsung Health) */
   app?: string;
+  /** one from the watch that the person changed: the sync leaves their words alone (src/health/watch.ts) */
+  changedByHand?: true;
   /** records the person said are another practice than this one, though they look the same (log.ts `practicesOf`) */
   notSame?: string[];
 }
@@ -373,6 +375,8 @@ export interface Action {
 
 /** The type of the entry an import leaves when it changed nothing here but learned something (`saved`, `old`). The history doesn't show it. */
 export const CHECKED = 'import.checked';
+/** What came in from the watch (src/health/watch.ts). */
+export const WATCHED = 'watch.sync';
 
 /** Fields of the envelope the engine owns: callers never set them in a patch. */
 export const ENGINE_FIELDS = ['id', 'kind', 'v', 'createdAt', 'updatedAt', 'rev', 'stamp'] as const;

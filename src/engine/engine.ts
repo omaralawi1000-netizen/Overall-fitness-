@@ -11,7 +11,7 @@
  *
  * Plain-words rules: docs/engine/DATA-MODEL.md §4–6.
  */
-import { CHECKED, SCHEMA, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
+import { CHECKED, SCHEMA, WATCHED, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
 import { EngineError, heldBack, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
 import { deviceTz } from './time';
 import { newId } from './util';
@@ -70,7 +70,8 @@ export interface OpenOptions {
 
 const NEWER = 'This data was saved by a newer Aven 2. Update the app first.';
 
-const shownInHistory = (a: Action) => a.type !== CHECKED;
+/** Not something the person did: a sync would push their own steps out of the history, and be what "undo that" takes back. */
+const shownInHistory = (a: Action) => a.type !== CHECKED && a.type !== WATCHED;
 
 /** Oldest first: by time, then by the order they were saved in (`seq`), then by id. */
 function inOrder(acts: Action[]): Action[] {

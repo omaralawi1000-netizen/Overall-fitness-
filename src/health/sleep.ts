@@ -94,6 +94,7 @@ const WHOLE_NIGHT_MIN = 180;
 const SAME_NIGHT_GAP = 120;
 /** Two sources further apart than this disagree. */
 const AGREE_WITHIN = 30;
+export const SAMSUNG_HEALTH = 'com.sec.android.app.shealth';
 const LONGEST_MIN = 18 * 60;
 const MIN = 60_000;
 
@@ -101,7 +102,7 @@ const MIN = 60_000;
 const CUT_SHORT_UNDER = 300;
 const CUT_SHORT_BEFORE = 180;
 
-interface Block { start: number; end: number; minutes: number; awakeMin?: number; stages?: Night['stages']; stageList?: SleepStage[]; avgHr?: number; tz: string; own: boolean; fromTimes: boolean }
+interface Block { start: number; end: number; minutes: number; awakeMin?: number; stages?: Night['stages']; stageList?: SleepStage[]; avgHr?: number; tz: string; own: boolean; samsung: boolean; fromTimes: boolean }
 
 export const live = <T extends AnyRecord>(rs: AnyRecord[], kind: T['kind']) => rs.filter((r): r is T => r.kind === kind && !r.deleted);
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -129,12 +130,13 @@ function blockOf(s: Sleep, c: HealthClock): Block | undefined {
   const awakeMin = s.awakeMin ?? up, minutes = s.minutes ?? counted ?? elapsed - (awakeMin ?? 0);
   const own = PERSON.includes(s.source);
   if (!(elapsed > 0) || elapsed > LONGEST_MIN || s.end > c.now || !(minutes > 0) || minutes > elapsed + 1) return undefined;
-  return { start: s.start, end: s.end, minutes, awakeMin, stages: stagesOf(s), stageList: s.stageList, avgHr: s.avgHr, tz: s.tz ?? c.tz, own, fromTimes: s.minutes === undefined && awakeMin === undefined && !own };
+  return { start: s.start, end: s.end, minutes, awakeMin, stages: stagesOf(s), stageList: s.stageList, avgHr: s.avgHr, tz: s.tz ?? c.tz, own, samsung: s.app === SAMSUNG_HEALTH, fromTimes: s.minutes === undefined && awakeMin === undefined && !own };
 }
 
-/** The same sleep written by two sources is counted once: the person first, then a source that saw the stages, then the longest. */
+/** The same sleep written by two sources is counted once: the person first, then a source that saw the stages, then
+ *  Samsung Health (it has the watch itself, the others copy from it), then the longest. */
 function untangle(blocks: Block[]): { kept: Block[] } | { conflict: [number, number] } {
-  const rank = (b: Block) => (b.own ? 2 : 0) + (b.stages ? 1 : 0);
+  const rank = (b: Block) => (b.own ? 4 : 0) + (b.stages ? 2 : 0) + (b.samsung ? 1 : 0);
   const kept: Block[] = [], rivals = new Map<Block, Block[]>();
   for (const b of [...blocks].sort((x, y) => rank(y) - rank(x) || y.minutes - x.minutes)) {
     const over = kept.find((k) => b.start < k.end && b.end > k.start);
