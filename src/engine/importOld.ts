@@ -15,7 +15,7 @@ import { asEngineError, type Engine, type Result } from './engine';
 import { SCHEMA, type Activity, type ActivityType, type AnyRecord, type Bodyweight, type CustomExercise, type FoodDataSource, type FoodItem, type FoodLog, type FoodPart, type HealthDay, type Kind, type MemoryCard,
   type MemoryTopic, type Measurement, type Nutrients, type Plan, type Routine, type Session, type Settings, type Slot, type Water, type WorkSet, type Equipment, type LogType, type Action } from './model';
 import { checkRecord, uses, type Op } from './plan';
-import { dayKeyAt, isDayKey, wallClock } from './time';
+import { addDays, dayKeyAt, isDayKey, wallClock } from './time';
 import { deepEqual, newId } from './util';
 import { summarise, countKinds } from './backup';
 import { capped, nameList, nameRecord, partList } from './import-words';
@@ -352,12 +352,15 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
       ...(num(b.birthYear) ? { birthYear: b.birthYear } : {}), ...(b.sex === 'male' || b.sex === 'female' ? { sex: b.sex } : {}),
       ...(num(b.heightCm) ? { heightCm: b.heightCm } : {}), ...(num(b.goalWeightKg) ? { goalWeightKg: b.goalWeightKg } : {}),
     };
+    // the calorie goals before this one: old Aven noted the day each began and what it was before
+    const was = arr(data.targets).filter((x: Any) => dayKey(x?.from) && (x.prev === undefined || num(x.prev))).map((x: Any) => ({ to: addDays(x.from, -1), value: (x.prev ?? null) as number | null }))
+      .sort((a, b) => (a.to < b.to ? -1 : 1));
     // the person's own weight jump per exercise
     const weightSteps = Object.fromEntries(Object.entries(obj(data.increments)).filter(([, kg]) => num(kg) && kg > 0).map(([id, kg]) => [exId(id), kg]));
     push({ ...env('settings', o.now, undefined), kind: 'settings', ...(Object.keys(weightSteps).length ? { weightSteps } : {}), ...(Object.keys(body).length ? { body } : {}), language: st.language === 'da' ? 'da' : 'en',
       dayStartHour: num(st.dayStartHour) && st.dayStartHour >= 0 && st.dayStartHour <= 6 ? st.dayStartHour : 0, weekStart: st.weekStart === 0 ? 0 : 1,
       units: { weight: units.weight === 'lb' ? 'lb' : 'kg', distance: units.distance === 'mi' ? 'mi' : 'km', length: units.length === 'in' ? 'in' : 'cm' },
-      restDefaultSec: num(st.restDefaultSec) ? st.restDefaultSec : 120, targets, ...(str(st.name) ? { name: st.name } : {}) } as Settings, 'settings');
+      restDefaultSec: num(st.restDefaultSec) ? st.restDefaultSec : 120, targets, ...(was.length ? { targetsWas: { kcal: was } } : {}), ...(str(st.name) ? { name: st.name } : {}) } as Settings, 'settings');
   }
 
   // what doesn't come over yet, and why
@@ -367,7 +370,6 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
   skip('remembered dictation choices', keys('choices'), LATER);
   skip('training goal, experience, equipment and days', data.settings?.profile ? 1 : 0, 'Aven 2 has no place for them yet. They stay safe in old Aven.');
   skip('heavy-day catch-ups', n('catchUps'), 'The Coach phase decides these again from your food log.');
-  skip('target history', n('targets'), 'Comes with the Food phase (judging each day against its own target). Your current targets did come over.');
   skip('weekly reviews', n('reviews'), 'Comes with the Coach phase.');
   skip('daily notes', n('notes'), 'Comes with the Coach phase.');
   skip('progress photos', Math.max(n('photos'), o.photos ?? 0), 'Comes with the Progress phase. They stay safe in old Aven.');

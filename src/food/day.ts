@@ -8,6 +8,7 @@
 import type { ActionInput } from '../engine/engine';
 import type { AnyRecord, DayNote, FoodLog, NutrientKey, Nutrients, Settings } from '../engine/model';
 import type { NewRecord } from '../engine/plan';
+import { targetsOn } from '../engine/target-days';
 import { addDays, dayKeyAt, startOfWeek, weekdayOf } from '../engine/time';
 import { newId } from '../engine/util';
 import { foodByDay, nutrientState, type DayFood } from './totals';
@@ -60,7 +61,7 @@ export function dayView(records: AnyRecord[], day: string): DayView {
   const s = settingsOf(records);
   const start = s?.dayStartHour ?? 0;
   const d = foodByDay(records, start).get(day) ?? { day, foods: [], complete: false, status: 'empty' as const, meals: [], sum: {}, missing: [], estimated: false, entries: 0 };
-  const t = s?.targets ?? {};
+  const t = targetsOn(s, day);
   const kcal = fig(d, 'kcal', t.kcal);
   const keys = [...MEALS, ...d.meals.map((m) => m.meal).filter((m) => !(MEALS as readonly string[]).includes(m))];
   const meals = keys.map((meal): MealView => {

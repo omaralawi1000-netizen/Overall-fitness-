@@ -241,7 +241,7 @@ function restoreOne(r: AnyRecord, s: Sides): One | undefined {
   if (cur.deleted) return deletedBy(cur, s.types) === 'person' ? undefined : { op: { op: 'put', record: r, when: 'always' }, ...nothing };
   if (r.kind === 'settings') {
     const x = restoreSettings(cur as Settings, r, { mine: { ...settingsLog(s.mine), saved: s.old.mine.saved }, file: { ...settingsLog(s.file), saved: s.old.file.saved } }, { records: s.here });
-    return { ...(x.from.length ? { op: { op: 'update', id: cur.id, set: x.set } } : {}), took: x.took, kept: x.kept, from: x.from, agreed: x.agreed };
+    return { ...(Object.keys(x.set).length ? { op: { op: 'update', id: cur.id, set: x.set } } : {}), took: x.took, kept: x.kept, from: x.from, agreed: x.agreed };
   }
   if (blankPlan(r, s.file)) return nothing;
   if (blankPlan(cur as Plan, s.mine)) return { op: { op: 'put', record: r, when: 'always' }, ...nothing };

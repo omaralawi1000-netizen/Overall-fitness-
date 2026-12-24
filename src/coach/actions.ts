@@ -25,6 +25,7 @@ import type { Food } from '../food/types';
 import { planStamp, planSteps, type PlanStep } from './change-plan';
 import { routineOn } from './training-facts';
 import { changedKeys, type NewRecord, type Op } from '../engine/plan';
+import { noteTarget } from '../engine/target-days';
 import { defaultSettings, TARGET_NAME, TARGET_RANGE, TARGET_UNIT, type TargetKey } from '../engine/settings';
 import { addDays, dayKeyAt, diffDays, isDayKey, wallClock } from '../engine/time';
 import { CHECK_IN_WINDOW, dismissibleCheckIns, openCheckIns, quietId, quietPermission } from './check-in';
@@ -298,11 +299,12 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const label = `${TARGET_NAME[p.key][da ? 1 : 0]} ${before !== undefined ? `${fmt(before)} → ` : ''}${fmt(p.value)} ${unit}`;
       // no live settings: bring back one Undo removed (an id is never created twice, even deleted: Codex, PR #73), else create
       const gone = o.records.find((r): r is Settings => r.kind === 'settings' && !!r.deleted);
+      const targets = { [p.key]: p.value }, targetsWas = noteTarget({}, p.key, day);
       const ops: Op[] = settings
         ? [{ op: 'update', id: settings.id, set: {}, target: { key: p.key, before, value: p.value } }]
         : gone
-          ? [{ op: 'update', id: gone.id, ifRev: gone.rev, set: { deleted: null, targets: { [p.key]: p.value } } }]
-          : [{ op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings(), targets: { [p.key]: p.value } } as NewRecord }];
+          ? [{ op: 'update', id: gone.id, ifRev: gone.rev, set: { deleted: null, targets, targetsWas } }]
+          : [{ op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings(), targets, targetsWas } as NewRecord }];
       return { ok: true, proposal: p, mode, preview: mode === 'proposal', label, ops, targetScope: { key: p.key, before: before ?? null } };
     }
     case 'undo_set_log': {
@@ -765,8 +767,8 @@ export async function savedReceipt(e: Engine, actionId: string): Promise<{ did: 
       return !!r && !r.deleted && Object.entries(ch.after.targets as Record<string, number>).every(([key, value]) => (r.targets as Record<string, number>)[key] === value);
     }
     return !!r && !!r.deleted === !!ch.after.deleted && Object.entries(ch.after).every(([k, v]) => {
-      const keys = k === 'targets' ? changedKeys(ch, k) : undefined;
-      return keys ? keys.every((key) => (r.targets as Settings['targets'])[key as TargetKey] === (v as Settings['targets'])[key as TargetKey]) : deepEqual(r[k] ?? null, v ?? null);
+      const keys = changedKeys(ch, k), now = (r[k] ?? {}) as Record<string, unknown>;
+      return keys ? keys.every((key) => deepEqual(now[key], (v as Record<string, unknown>)[key])) : deepEqual(r[k] ?? null, v ?? null);
     });
   });
   const foodId = a.type === 'coach.log_food' ? a.changes.find(ch => ch.kind === 'food')?.id : undefined;

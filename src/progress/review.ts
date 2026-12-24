@@ -6,6 +6,7 @@ import type { ActionInput } from '../engine/engine';
 import type { MemoryCard, WeekFocus } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { weightTrend, type WeightTrend } from '../engine/bodyweight';
+import { targetsOn } from '../engine/target-days';
 import { addDays, diffDays, startOfWeek, wallClock } from '../engine/time';
 import { deepEqual, newId } from '../engine/util';
 import { average, foodByDay, nutrientState, type Average, type DayFood } from '../food/totals';
@@ -42,9 +43,10 @@ export function foodWeek(t: Training, from: string): FoodWeek {
   const byDay = foodCache.get(t) ?? foodCache.set(t, foodByDay(t.records, t.dayStart)).get(t)!;
   const all = Array.from({ length: 7 }, (_, i) => addDays(from, i)).filter((d) => d <= t.today);
   const days = all.flatMap((d) => byDay.get(d) ?? []);
-  const goal = settingsOf(t.records)?.targets.protein, kcal = average(days, 'kcal'), protein = average(days, 'protein');
-  const hit = goal ? days.filter((d) => (d.sum.protein ?? 0) >= goal * 0.95).length : 0;
-  const missed = goal ? days.filter((d) => nutrientState(d, 'protein') === 'whole' && (d.sum.protein ?? 0) < goal * 0.95).length : 0;
+  // each day against the goal it had; the week is told with the goal of its last day
+  const own = settingsOf(t.records), goalOn = (d: string) => targetsOn(own, d).protein, goal = goalOn(all[all.length - 1] ?? from), kcal = average(days, 'kcal'), protein = average(days, 'protein');
+  const had = days.flatMap((d) => { const g = goalOn(d.day); return g ? [{ d, met: (d.sum.protein ?? 0) >= g * 0.95 }] : []; });
+  const hit = had.filter((x) => x.met).length, missed = had.filter((x) => !x.met && nutrientState(x.d, 'protein') === 'whole').length;
   return { daysLogged: days.filter((d) => d.entries > 0).length, daysComplete: days.filter((d) => d.complete).length,
     ...(kcal ? { kcal } : {}), ...(protein ? { protein } : {}), ...(goal ? { proteinGoal: goal, proteinDays: { hit, missed, unknown: all.length - hit - missed } } : {}) };
 }

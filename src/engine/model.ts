@@ -300,6 +300,8 @@ export interface Settings extends Envelope {
   units: { weight: 'kg' | 'lb'; distance: 'km' | 'mi'; length: 'cm' | 'in' };
   restDefaultSec: number;
   targets: { kcal?: number; protein?: number; carbs?: number; fat?: number; fibre?: number; waterMl?: number };
+  /** the goals before those: per goal, up to and including which day it was what (null: none). Read with `targetsOn` (target-days.ts) */
+  targetsWas?: { [K in keyof Settings['targets']]?: { to: string; value: number | null }[] };
   /** their own weight jump per exercise id, in kg; without one the standard step counts (`incrementFor`) */
   weightSteps?: Record<string, number>;
   name?: string;

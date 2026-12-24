@@ -4,7 +4,8 @@
  * one database transaction.
  */
 import { ENGINE_FIELDS, KINDS, SCHEMA, SOURCES, type AnyRecord, type Change, type Action, type Kind, type Settings, type Source } from './model';
-import { isClock, isDayKey } from './time';
+import { noteTarget } from './target-days';
+import { dayKeyAt, isClock, isDayKey } from './time';
 import { deepEqual } from './util';
 
 /** A record as a caller hands it in: the engine fills version, revision and bookkeeping times. */
@@ -13,8 +14,8 @@ export type NewRecord = Fresh<AnyRecord>;
 
 export type Op =
   | { op: 'create'; record: NewRecord }
-  /** Set fields. null removes a field. ifUnset skips this update when a later write filled the named field. */
-  | { op: 'update'; id: string; set: Record<string, unknown>; ifRev?: number; ifUnset?: string; ifMatches?: Record<string, unknown>; target?: { key: keyof Settings['targets']; before?: number; value: number } }
+  /** Set fields. null removes a field. `target`: one goal, from today on (null: none any more). ifUnset skips this update when a later write filled the named field. */
+  | { op: 'update'; id: string; set: Record<string, unknown>; ifRev?: number; ifUnset?: string; ifMatches?: Record<string, unknown>; target?: { key: keyof Settings['targets']; before?: number; value: number | null } }
   /** soft delete; `ifExists`: a record that isn't there is fine (restore's "replace") */
   | { op: 'delete'; id: string; ifExists?: boolean; ifRev?: number }
   /**
@@ -69,6 +70,9 @@ function validCheckIn(v: unknown): boolean {
     (v.excludeSessions === undefined || strings(v.excludeSessions)) &&
     (v.outcome === undefined || (dictionary(v.outcome) && text(v.outcome.text) && number(v.outcome.at)));
 }
+
+const validTargetsWas = (v: unknown) => v === undefined || (dictionary(v) && Object.values(v).every((l) => Array.isArray(l) &&
+  l.every((x) => dictionary(x) && isDayKey(x.to) && (x.value === null || number(x.value)))));
 
 /** The plan's later fields (22 Dec): extra sessions, sports off or at a time, breaks, and the weeks before a change. */
 function validPlanDetails(o: Record<string, unknown>): boolean {
@@ -150,7 +154,7 @@ export function checkRecord(r: unknown): string | null {
       break;
     case 'settings':
       if ((o.body !== undefined && !(dictionary(o.body) && optional(o.body, ['birthYear', 'heightCm', 'goalWeightKg'], number) && optional(o.body, ['sex'], string))) ||
-        !dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string') ||
+        !dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !validTargetsWas(o.targetsWas) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string') ||
         (o.weightSteps !== undefined && !(numbers(o.weightSteps) && Object.values(o.weightSteps as object).every((n) => n > 0)))) return 'bad settings';
       break;
     case 'coachItem': if (!string(o.stage) || typeof o.text !== 'string' || (o.checkIn !== undefined && !validCheckIn(o.checkIn))) return 'bad coach item'; break;
@@ -250,7 +254,8 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
         const { key, before, value } = op.target;
         const targets = cur.targets as Settings['targets'];
         if (cur.kind !== 'settings' || targets[key] !== before) throw new EngineError('stale', 'that target changed');
-        set = { ...set, targets: { ...targets, [key]: value } };
+        const { [key]: _was, ...rest } = targets, today = dayKeyAt(ctx.now, ctx.tz, cur.dayStartHour as number);
+        set = { ...set, targets: value === null ? rest : { ...rest, [key]: value }, targetsWas: noteTarget(cur as unknown as Settings, key, today) };
       }
     }
     const before: Record<string, unknown> = {}, after: Record<string, unknown> = {};
@@ -273,13 +278,13 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
 }
 
 /** Fields of Settings that hold several settings each: a change to one only owns that key, for verification and Undo. */
-const SHARED = ['targets', 'units', 'body', 'weightSteps'];
+const SHARED = ['targets', 'targetsWas', 'units', 'body', 'weightSteps'];
 export function changedKeys(change: Change, field: string): string[] | undefined {
   // a field the record didn't have yet (`body`) reads as empty
   if (change.kind !== 'settings' || !SHARED.includes(field) || !change.before || !(field in change.before) || !change.after[field]) return;
   const before = (change.before[field] ?? {}) as Record<string, unknown>;
   const after = change.after[field] as Record<string, unknown>;
-  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => before[key] !== after[key]);
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => !deepEqual(before[key], after[key]));
 }
 
 export interface Conflict { id: string; field: string; expected: unknown; actual: unknown }
@@ -323,7 +328,7 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
         if (keys) {
           const saved = ch.after[f] as Record<string, unknown>;
           const actual = (cur[f] ?? {}) as Record<string, unknown>;
-          for (const key of keys) if (actual[key] !== saved[key]) mine.push({ id: ch.id, field: `${f}.${key}`, expected: saved[key], actual: actual[key] });
+          for (const key of keys) if (!deepEqual(actual[key], saved[key])) mine.push({ id: ch.id, field: `${f}.${key}`, expected: saved[key], actual: actual[key] });
         } else if (!deepEqual(cur[f] ?? null, ch.after[f] ?? null)) mine.push({ id: ch.id, field: f, expected: ch.after[f] ?? null, actual: cur[f] ?? null });
       }
     }
