@@ -12,8 +12,8 @@
 ## Session: a Coach you can talk to, as a test (24 Dec 2026; branch `claude/project-thread-i3id3u`)
 A page on made-up data where Omar talks to one live voice, which hands the work to our own Coach and talks on meanwhile. Not in the app, never published. What, why and results: `docs/coach/MODELS-AND-SEARCH.md` §11.
 - **The voice:** GPT-Live 1.2 straight from OpenAI, on the credit he bought. It runs on the app's own conversation (`src/coach/live-talk.ts`).
-- **Checked:** four real GPT-Live calls (10 minutes, recorded speech) and 51 on the other voices, about $5.70 in all (the stop on the PC is $8, with $2.70 left for him); every road against a pretend other end; the spending stop. **Not checked:** the direct line from the PC, a phone, a person.
-- **Next:** Omar talks to it (`talk.bat`). Everyday answers now come in 1 to 10 seconds, plans in about 24, in the background; what is still wrong stands in §11.
+- **Checked:** four real GPT-Live calls (10 minutes, recorded speech) and 51 on the other voices, about $6.05 in all (the stop on the PC is $8, with $2.70 left for him); every road against a pretend other end; the spending stop. **Not checked:** the direct line from the PC, a phone, a person.
+- **Next:** Omar talks to it (`talk.bat`). Everyday answers now come in 0 to 8 seconds, plans in about 28, in the background; what is still wrong stands in §11.
 
 ## Session: the last of the old Coach, then its own advice (24 Dec 2026, morning; branch `claude/project-thread-84w706`)
 After the pieces below. The Coach's rule stays: first everything the old one could do.
