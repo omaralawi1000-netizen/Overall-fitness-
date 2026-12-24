@@ -10,15 +10,16 @@
 import { CATALOG_BY_ID } from '../engine/data/exercises';
 import type { ActivityType, AnyRecord, Plan, PauseReason, Routine, RoutineItem, Session, SetPlan, Slot } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
+import { exerciseNotes } from '../engine/liveWorkout';
 import { createRoutine, deleteRoutine, editRoutine, minutesOf, newItem, type ItemNumbers, type RoutineEdit } from '../engine/routines';
 import { canDo, gearIn, planCheck, standIns, type Gear } from '../engine/stand-ins';
 import { addDays, diffDays, weekdayOf } from '../engine/time';
-import { addExercise, deleteSet, exerciseInfo, onlyFor, performances, removeExercise, routineList, setRest, suggest, swapExercise } from '../engine/training';
+import { addExercise, blockOf, deleteSet, exerciseInfo, onlyFor, pastOf, performances, removeExercise, routineList, setRest, suggest, swapExercise } from '../engine/training';
 import { fmtNum } from '../engine/units';
 import { newId } from '../engine/util';
 import { addExtra, after, baseId, dayPlan, doInstead, move, nextInRotation, pause, resume, setDay, setSport, setWeek, skip, swapDays, whichOne, type Edit, type PlannedItem, type Refused, type Scope } from '../engine/week';
 import { consequence, dayWord, sportNamed, SPORT_WORDS, wholeWeek } from '../engine/week-words';
-import { openDrafts, setsOf } from '../engine/workout';
+import { openDrafts, paired, runs, setsOf } from '../engine/workout';
 import { guideFor, pageNamed, type Page } from './app-guide';
 import { frozen, inApp, inAppStep, whichDay } from './in-app';
 import type { ToolSpec } from './look-back';
@@ -37,8 +38,9 @@ export const CHANGE_PLAN_TOOL: ToolSpec = {
     '- remove: exercise out of routine.',
     '- numbers: exercise gets to ("4 sets", "5-8 reps", "3x45s", "rest 120"). exercise "all" for every one in the routine. In the open workout also the weight of the sets left ("85 kg").',
     '- order: exercise goes to place to (1 = first).',
+    '- together: exercise and to are done in turn, a set of each and then the rest (a superset). to = "apart" ends it.',
     '- gear: only what to names is there ("dumbbells", "machines and cables", "nothing", with "no bench" or "a pull-up bar" when said): every exercise that needs something else gets its best stand-in, in one call. when = today, a date, a trip as "2026-12-21 to 2027-01-04", or every time for a gym that is theirs. The workout has to be on that day: put it there first.',
-    '- new: a new routine named routine, to = "bench press 3x5-8 rest 180, row 3x8-10, plank 3x45s".',
+    '- new: a new routine named routine, to = "bench press 3x5-8 rest 180, row 3x8-10, plank 3x45s". Two done in turn have a plus: "curl 3x10-12 + pushdown 3x10-12".',
     '- rename: routine becomes to. delete: routine is deleted.',
     '- week: the whole lifting week, to = "monday Push, wednesday Legs, friday Pull"; every other day has no lifting. Sports stay.',
     '- day: that day has to: a routine (planned later that week, it comes here and the two trade), or "rest" for no lifting.',
@@ -54,7 +56,7 @@ export const CHANGE_PLAN_TOOL: ToolSpec = {
   input_schema: {
     type: 'object',
     properties: {
-      change: { type: 'string', description: 'ideas, swap, add, remove, numbers, order, gear, new, rename, delete, week, day, also, off, move, swap_days, break, back or clear' },
+      change: { type: 'string', description: 'ideas, swap, add, remove, numbers, order, together, gear, new, rename, delete, week, day, also, off, move, swap_days, break, back or clear' },
       routine: { type: 'string', description: 'the routine (or sport) by its name; empty when the exercise or the day says which' },
       exercise: { type: 'string', description: 'the exercise it is about; otherwise empty' },
       to: { type: 'string', description: 'what it becomes; otherwise empty' },
@@ -67,7 +69,7 @@ export const CHANGE_PLAN_TOOL: ToolSpec = {
 };
 export const PLAN_LIMITS = { calls: 14 };
 
-const EXERCISE = new Set(['swap', 'add', 'remove', 'numbers', 'order', 'gear']), NO_DAY = new Set(['new', 'rename', 'delete', 'week']);
+const EXERCISE = new Set(['swap', 'add', 'remove', 'numbers', 'order', 'together', 'gear']), NO_DAY = new Set(['new', 'rename', 'delete', 'week']);
 /** without a day these start today */
 const FROM_NOW = new Set(['gear', 'break', 'back']);
 
@@ -81,7 +83,23 @@ const RANGE = (i: RoutineItem, records: AnyRecord[]) => {
   return type === 'duration' ? `${i.workingSets ?? 3}x${i.targetDurationSec ?? 40}s` : type === 'distance' ? (i.targetDistanceM ? `${i.workingSets ?? 1}x${i.targetDistanceM}m` : `${i.workingSets ?? 1}x`)
     : `${i.workingSets ?? 3}x${i.repMin === i.repMax ? i.repMin : `${i.repMin}-${i.repMax}`}`;
 };
-const listed = (records: AnyRecord[], items: RoutineItem[]) => items.map((i) => `${titleOf(i.exerciseId, records)} ${RANGE(i, records)}${i.note ? ` (note: ${i.note})` : ''}`).join(', ');
+const listed = (records: AnyRecord[], items: RoutineItem[]) => runs(items).map((run) => run.map((i) => `${titleOf(i.exerciseId, records)} ${RANGE(i, records)}${i.note ? ` (note: ${i.note})` : ''}`).join(' + ')).join(', ');
+/** Two of a list to be done in turn: the later one moves up behind the earlier (and what that is in turn with already). `to` null: exercise `a` stands alone again. */
+function inTurn<T extends { id: string; supersetGroup?: string }>(list: T[], a: string, to: string | null): { order: T[]; groups: (string | undefined)[] } | { why: string } {
+  const run = runs(list).find((r) => r.some((x) => x.id === a))!;
+  if (to === null) {
+    if (run.length < 2) return { why: 'it is done on its own already' };
+    const at = list.findIndex((x) => x.id === a), off = (l: { supersetGroup?: string }[], i: number) => paired(l, i, false).map((supersetGroup) => ({ supersetGroup }));
+    return { order: list, groups: [...(at > 0 ? [at - 1] : []), at].reduce(off, list as { supersetGroup?: string }[]).map((x) => x.supersetGroup) };
+  }
+  if (run.some((x) => x.id === to)) return { why: 'they are done in turn already' };
+  const [first, later] = list.findIndex((x) => x.id === a) < list.findIndex((x) => x.id === to) ? [a, to] : [to, a];
+  const last = runs(list).find((r) => r.some((x) => x.id === first))!.at(-1)!.id, order = list.filter((x) => x.id !== later);
+  const at = order.findIndex((x) => x.id === last);
+  order.splice(at + 1, 0, list.find((x) => x.id === later)!);
+  return { order, groups: paired(order, at, true) };
+}
+const APART = /^(?:apart|alone|on (?:its|their) own|no|off|separate(?:ly)?|hver for sig|alene|nej|fra)$/iu;
 
 /** The plan as it stands, for the prompt: without it the Coach would ask what is in his Push. */
 export function planNote(records: AnyRecord[], today: string): string {
@@ -89,9 +107,13 @@ export function planNote(records: AnyRecord[], today: string): string {
   const on = (id: string) => (plan?.mode === 'weekly' ? [1, 2, 3, 4, 5, 6, 0].filter((d) => plan.weekly[d] === id).map((d) => `${DAYS[d]}s`).join(' and ') : '');
   const lines = all.slice(0, 12).map((r) => `- ${r.name}${on(r.id) ? ` (${on(r.id)})` : plan?.mode === 'weekly' ? ' (not in the week)' : ''}: ${listed(records, r.items) || 'empty'}`);
   const open = openDrafts(records)[0];
-  const here = open ? setsOf(records, open.id).map((g) => `${titleOf(g.slot.exerciseId, records)} (${g.sets.filter((s) => s.done).length} of ${g.sets.length} sets done)`).join(', ') : '';
+  const here = open ? setsOf(records, open.id).map((g, k, all) => {
+    // what he wrote on it, today and the time before: "left shoulder" is why the bench is light
+    const n = exerciseNotes(records, g.slot.id), said = [...(n.now ? [`note: ${n.now}`] : []), ...(n.last ? [`he wrote on ${n.last.day}: ${n.last.text}`] : [])].join('; ');
+    return `${titleOf(g.slot.exerciseId, records)} (${g.sets.filter((s) => s.done).length} of ${g.sets.length} sets done${said ? `; ${said.slice(0, 240)}` : ''})${g.slot.supersetGroup && all[k + 1]?.slot.supersetGroup === g.slot.supersetGroup ? ' +' : k < all.length - 1 ? ',' : ''}`;
+  }).join(' ') : '';
   const own = dayPlan(records, today, today).items.find((i) => i.routine?.oneOff)?.routine;
-  return ['ROUTINES (what change_plan can change; it counts as FACTS):', ...(lines.length ? lines : ['none yet']),
+  return [`ROUTINES (what change_plan can change; it counts as FACTS${[...all.flatMap((r) => r.items), ...(open ? setsOf(records, open.id).map((g) => g.slot) : [])].some((i) => i.supersetGroup) ? '; a plus: done in turn, a superset' : ''}):`, ...(lines.length ? lines : ['none yet']),
     ...(plan?.mode === 'rotation' ? [`They go in turn, on any day. Next: ${nextInRotation(records)?.name ?? 'unknown'}.`] : []),
     ...(own ? [`Today only, ${own.name} is: ${listed(records, own.items)}`] : []),
     ...(here ? [`OPEN WORKOUT now, ${open!.name}: ${here}. A change for today changes this one.`] : [])].join('\n');
@@ -119,22 +141,23 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
   if (unread(s.when) && !NO_DAY.has(s.change)) return { why: `when "${s.when}" is no day the app can read: today, a date${EXERCISE.has(s.change) ? ' or every time' : ', or every and a weekday'}` };
   if (EXERCISE.has(s.change) && !weekly && days && days.at(-1)! < today) return { why: 'that day has passed: use today, a day to come or every time' };
   switch (s.change) {
-    case 'swap': case 'add': case 'remove': case 'numbers': case 'order': return exerciseStep();
+    case 'swap': case 'add': case 'remove': case 'numbers': case 'order': case 'together': return exerciseStep();
     case 'gear': return gearStep();
     case 'new': {
       const items: RoutineItem[] = [];
-      for (const part of s.to.split(/[;\n]|,(?!\d)(?!\s*(?:rest|pause|hvil)\b)/iu).map((x) => x.trim()).filter(Boolean)) {
+      for (const [part, more] of s.to.split(/[;\n]|,(?!\d)(?!\s*(?:rest|pause|hvil)\b)/iu).flatMap((x) => { const each = x.split(/\s\+\s/u).map((y) => y.trim()).filter(Boolean); return each.map((y, k) => [y, k > 0] as const); })) {
         // the numbers start at the first figure that isn't in a name; "21s" is no name in the app
         const m = /^(.*?)\s*[:,]?\s*(\d.*)?$/u.exec(part)!, got = findExercise(records, m[1].trim() || part);
         if (!('id' in got)) return { why: `"${m[1].trim()}" is not an exercise in the app. Closest: ${got.close.join(', ') || 'nothing'}` };
         if (items.some((i) => i.exerciseId === got.id)) return { why: `${titleOf(got.id, records)} is in it twice` };
-        items.push(newItem(records, got.id, numbersOf(m[2] ?? '')));
+        if (more) items.at(-1)!.supersetGroup ??= newId('ss');
+        items.push({ ...newItem(records, got.id, numbersOf(m[2] ?? '')), ...(more ? { supersetGroup: items.at(-1)!.supersetGroup } : {}) });
       }
       if (!items.length) return { why: 'to needs the exercises' };
       const e = createRoutine(records, { name: s.routine, items });
       if (!e.ok) return { why: 'it needs a name in routine' };
       const made = (e.ops[0] as { record: unknown }).record as Routine;
-      return { ops: e.ops, label: `${da ? 'Nyt program' : 'New routine'} ${made.name}: ${items.map((i) => `${name(i.exerciseId)} ${RANGE(i, records)}`).join(', ')}` };
+      return { ops: e.ops, label: `${da ? 'Nyt program' : 'New routine'} ${made.name}: ${runs(items).map((run) => run.map((i) => `${name(i.exerciseId)} ${RANGE(i, records)}`).join(' + ')).join(', ')}` };
     }
     case 'rename': case 'delete': {
       const r = findRoutine(records, s.routine);
@@ -250,6 +273,19 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       case 'remove': {
         if (on.some((r) => r.items.length === 1)) return { why: 'it is the only exercise there: delete the routine, or swap it' };
         return done(on, (r) => [{ do: 'remove', itemId: itemOf(r).id }], () => `− ${name(has!.id)}`);
+      }
+      case 'together': {
+        const other = APART.test(s.to.trim()) ? null : findExercise(records, s.to, [...new Set(on.flatMap((r) => r.items.map((i) => i.exerciseId)))]);
+        if (other && !('id' in other)) return { why: `to needs an exercise of ${on.map((r) => r.name).join(' or ')}: ${on.flatMap((r) => r.items.map((i) => titleOf(i.exerciseId, records))).join(', ')}` };
+        const rs = other ? on.filter((r) => r.items.some((i) => i.exerciseId === other.id)) : on;
+        if (!rs.length || other?.id === has!.id) return { why: 'they are not in the same routine: add the other one to it first' };
+        const made = rs.map((r) => ({ r, t: inTurn(r.items, itemOf(r).id, other ? r.items.find((i) => i.exerciseId === other.id)!.id : null) })), can = made.flatMap(({ r, t }) => ('why' in t ? [] : [{ r, t }]));
+        if (!can.length) return made[0].t as { why: string };
+        return done(can.map((x) => x.r), (r) => {
+          const { order, groups } = can.find((x) => x.r === r)!.t;
+          // moved first, then each pair said as it should be: the list is right after every edit
+          return [...order.flatMap((i, k): RoutineEdit[] => (r.items[k]?.id === i.id ? [] : [{ do: 'move', itemId: i.id, to: k }])), ...order.slice(0, -1).map((i, k): RoutineEdit => ({ do: 'pair', itemId: i.id, on: !!groups[k] && groups[k] === groups[k + 1] }))];
+        }, () => (other ? `${name(has!.id)} + ${name(other.id)} ${da ? 'på skift' : 'in turn'}` : `${name(has!.id)} ${da ? 'for sig selv' : 'on its own'}`));
       }
       case 'numbers': {
         const to = numbersOf(s.to);
@@ -402,6 +438,14 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
         return { ops: rest.flatMap((x, k): Op[] => (x.order === k ? [] : [{ op: 'update', id: x.id, set: { order: k } }])), label: `${name(has.id)} ${da ? 'som nr.' : 'as number'} ${rest.indexOf(slot) + 1} (${here})` };
       }
     }
+    if (s.change === 'together') {
+      const other = APART.test(s.to.trim()) ? null : findExercise(records, s.to, slots.map((x) => x.exerciseId));
+      if (other && (!('id' in other) || other.id === has.id)) return { why: `to needs another exercise of the open workout: ${slots.map((x) => titleOf(x.exerciseId, records)).join(', ')}` };
+      const made = inTurn(slots, slot.id, other && 'id' in other ? slots.find((x) => x.exerciseId === other.id)!.id : null);
+      if ('why' in made) return made;
+      const ops = made.order.flatMap((x, k): Op[] => (x.order === k && x.supersetGroup === made.groups[k] ? [] : [{ op: 'update', id: x.id, set: { order: k, supersetGroup: made.groups[k] ?? null } }]));
+      return { ops, label: `${name(has.id)}${other && 'id' in other ? ` + ${name(other.id)} ${da ? 'på skift' : 'in turn'}` : ` ${da ? 'for sig selv' : 'on its own'}`} (${here})` };
+    }
     if (sets.length && sets.every((x) => x.done || x.skipped)) return { why: 'its sets are done already: add the other one instead' };
     const base = records.find((r): r is Routine => r.kind === 'routine' && r.id === session.routineId);
     const items = slots.map((x) => ({ exerciseId: x.exerciseId }) as RoutineItem);
@@ -430,7 +474,7 @@ function setNumbers(records: AnyRecord[], session: Session, slot: Slot, to: Item
   let aim = (_i: number): SetPlan => was;
   if (to.repMin !== undefined) {
     // other reps ask for another weight: worked out again, as when an exercise is swapped
-    const range = { min: to.repMin, max: to.repMax ?? to.repMin }, sug = suggest(x, performances(records, x.id, session.id), range, session.startedAt ?? session.at).sets;
+    const range = { min: to.repMin, max: to.repMax ?? to.repMin }, sug = suggest(x, pastOf(performances(records, x.id, session.id), blockOf(records, slot)), range, session.startedAt ?? session.at).sets;
     aim = (i) => ({ repMin: range.min, repMax: range.max, ...sug[Math.min(i, sug.length - 1)] });
   } else if (to.targetDurationSec || to.targetDistanceM) aim = () => ({ ...onlyFor(x.logType, { durationSec: was.durationSec, distanceM: was.distanceM, kg: was.kg }), ...(to.targetDurationSec ? { durationSec: to.targetDurationSec } : {}), ...(to.targetDistanceM ? { distanceM: to.targetDistanceM } : {}) });
   const kept = todo.slice(0, want - done);

@@ -227,6 +227,12 @@ describe('the open workout', () => {
     expect(setsOf(p.all(), id)[0].slot.note).toBe('grip on the ring, slow down');
     await make(p, [st('exercise_note', 'bench press')]); expect((p.e.get<'routine'>('push') as Routine).items[0].note ?? '').toBe('');
   });
+  it('how it went today stands in today\'s workout only', async () => {
+    const p = await person(), id = await p.start(TODAY), r = await make(p, [st('exercise_note', 'bench press', 'left shoulder felt tight', 'today')]);
+    expect(setsOf(p.all(), id)[0].slot.note).toBe('left shoulder felt tight'); expect((p.e.get<'routine'>('push') as Routine).items[0].note ?? '').toBe('');
+    expect(r.label).toContain('left shoulder felt tight'); await r.undo(); expect(setsOf(p.all(), id)[0].slot.note).toBeUndefined();
+    await make(p, [st('exercise_note', 'bench press', 'too light', LAST)]); expect(setsOf(p.all(), p.session(LAST).id)[0].slot.note).toBe('too light');
+  });
 });
 
 describe('a workout that is over', () => {

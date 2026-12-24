@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { CHANGE_PLAN_TOOL, PLAN_LIMITS, planDesk, planNote, planStamp, planSteps } from '../../src/coach/change-plan';
 import { numbersOf, type PlanStep } from '../../src/coach/plan-words';
+import { currentSlot } from '../../src/coach/own-log';
 import { cardText, coachChat, type Kept } from '../../src/coach/chat';
 import type { ModelReply } from '../../src/coach/coach';
 import type { Ask } from '../../src/coach/send';
@@ -10,7 +11,7 @@ import type { Routine } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { startRoutine } from '../../src/engine/training';
 import { dayPlan } from '../../src/engine/week';
-import { finishSession, setsOf, tickSet } from '../../src/engine/workout';
+import { finishSession, runs, setsOf, tickSet } from '../../src/engine/workout';
 import { clock, fresh, TZ } from '../engine/helpers';
 
 const open: Engine[] = [];
@@ -503,5 +504,40 @@ describe('in the conversation', () => {
     const m = await t.tell('byt cable fly ud med pec deck');
     expect(cardText(m)).toBe('Samme bevægelse, bare lettere at gøre tungere.');
     expect(m.a!.did[0].label).toMatch(/^Push: Kabelflyes → .*\(hver gang\)$/);
+  });
+});
+
+describe('two exercises in turn', () => {
+  const groups = (items: { exerciseId: string; supersetGroup?: string }[]) => runs(items).map((r) => r.map((i) => i.exerciseId).join('+'));
+  it('in a routine: the later one moves up, for good or for one day, and apart again', async () => {
+    const p = await person(), items = () => groups((p.e.get<'routine'>('push') as Routine).items);
+    const r = await make(p, st('together', { exercise: 'triceps pushdown', to: 'incline dumbbell press', when: 'every time' }));
+    expect(items()).toEqual(['bench-press', 'incline-db-press+tricep-pushdown', 'chest-fly-cable', 'lateral-raise']);
+    expect(r.label).toContain('in turn (every time)');
+    // a third goes behind the two that are in turn already
+    await make(p, st('together', { exercise: 'incline dumbbell press', to: 'lateral raise', when: 'every time' }));
+    expect(items()).toEqual(['bench-press', 'incline-db-press+tricep-pushdown+lateral-raise', 'chest-fly-cable']);
+    await make(p, st('together', { exercise: 'triceps pushdown', to: 'apart', when: 'every time' }));
+    expect(items()).toEqual(['bench-press', 'incline-db-press', 'tricep-pushdown', 'lateral-raise', 'chest-fly-cable']);
+    expect(planDesk(p.all(), p.env()).run(st('together', { exercise: 'bench press', to: 'apart', when: 'every time' }))).toMatch(/^NOT POSSIBLE: it is done on its own already/);
+    expect(planDesk(p.all(), p.env()).run(st('together', { exercise: 'bench press', to: 'barbell row', when: 'every time' }))).toMatch(/^NOT POSSIBLE/);
+  });
+  it('a new routine with a plus, and the prompt says which ones are in turn', async () => {
+    const p = await person();
+    await make(p, st('new', { routine: 'Arms', to: 'bench press 3x5-8 rest 180, dumbbell curl 3x10-12 + triceps pushdown 3x10-12, plank 3x45s' }));
+    const arms = p.all().find((r): r is Routine => r.kind === 'routine' && r.name === 'Arms')!;
+    expect(groups(arms.items)).toEqual(['bench-press', 'db-curl+tricep-pushdown', 'plank']);
+    expect(planNote(p.all(), TODAY)).toContain('a plus: done in turn'); expect(planNote(p.all(), TODAY)).toMatch(/Curl 3x10-12 \+ .*Pushdown 3x10-12, Plank/);
+  });
+  it('in the open workout, and numbers without a name go to the one whose turn it is', async () => {
+    const p = await person(), id = await p.start(), here = () => groups(setsOf(p.all(), id).map((g) => g.slot));
+    await make(p, st('together', { exercise: 'bench press', to: 'lateral raise', when: 'today' }));
+    expect(here()[0]).toBe('bench-press+lateral-raise');
+    await p.done(id, 'bench-press');
+    expect(currentSlot(p.all(), id)!.slot.exerciseId).toBe('lateral-raise');
+    await p.done(id, 'lateral-raise');
+    expect(currentSlot(p.all(), id)!.slot.exerciseId).toBe('bench-press');
+    await make(p, st('together', { exercise: 'lateral raise', to: 'apart', when: 'today' }));
+    expect(here().slice(0, 2)).toEqual(['bench-press', 'lateral-raise']);
   });
 });

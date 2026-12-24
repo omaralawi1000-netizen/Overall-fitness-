@@ -6,7 +6,7 @@
 import type { AnyRecord, Session, SetDone, Slot, WorkSet } from '../engine/model';
 import { type LogCtx, type Logged, type Why } from '../engine/log';
 import { addSetTo, correctExercise, deleteWorkout, draftWorkout, finishWorkout, fixSet, fixWorkout, logWorkout, markNotDone, removeExerciseFrom, removeSet, type SetInput } from '../engine/logWorkout';
-import { adjustRest, changeSet, discardWorkout, dropSet, pauseWorkout, renameWorkout, resumeWorkout, skipRest, undoneSet } from '../engine/liveWorkout';
+import { adjustRest, changeSet, discardWorkout, dropSet, noteExercise, pauseWorkout, renameWorkout, resumeWorkout, skipRest, undoneSet } from '../engine/liveWorkout';
 import type { Op } from '../engine/plan';
 import { editRoutine } from '../engine/routines';
 import { fmtNum } from '../engine/units';
@@ -125,6 +125,11 @@ export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried 
       return e.ok ? { ops: e.ops, label: `${t('No training', 'Ingen træning')} ${dayIs(on, env)}`, says: ' The app stops asking about that day.' } : { why: 'nothing was planned and open on that day' };
     }
     default: {
+      if (day) {
+        // how it went that day: it stands in that workout and is shown the next time, and goes no further
+        const at = slotOf(thing), note = to.replace(/^note\s*:\s*/iu, '').trim().slice(0, 200);
+        return 'why' in at ? at : says(noteExercise(c, at.slot.id, note), note ? `${name(at.slot.exerciseId)}, ${which(at.session)}: ${note}` : `${t('Took the note off', 'Fjernede noten fra')} ${name(at.slot.exerciseId)}`, note ? ' It is shown the next time they do that exercise.' : undefined);
+      }
       // a note on an exercise stands on it in every workout from now on, and in the one that is open
       const items = routineList(records), here = open ? setsOf(records, open.id).map((g) => g.slot) : [];
       const x = findExercise(records, thing, [...new Set([...items.flatMap((r) => r.items.map((i) => i.exerciseId)), ...here.map((k) => k.exerciseId)])]);

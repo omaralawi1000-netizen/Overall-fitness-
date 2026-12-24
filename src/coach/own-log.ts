@@ -11,7 +11,7 @@ import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, Routin
 import { matchExercises, SURE } from '../engine/parse/workout';
 import { readSport } from '../engine/parse/sport';
 import type { NewRecord, Op } from '../engine/plan';
-import { exerciseInfo, exerciseName } from '../engine/training';
+import { exerciseInfo, exerciseName, nextSet } from '../engine/training';
 import { diffDays } from '../engine/time';
 import { newId } from '../engine/util';
 import { dayPlan } from '../engine/week';
@@ -66,7 +66,9 @@ export function currentSlot(records: AnyRecord[], sessionId: string) {
   const at = (g?: (typeof groups)[number]) => Math.max(0, ...(g?.sets.map((s) => s.done?.at ?? 0) ?? []));
   // two lifts told in one message carry the same time: the later one is where he is
   const last = groups.reduce<(typeof groups)[number] | undefined>((a, g) => (at(g) && at(g) >= at(a) ? g : a), undefined);
-  return last?.left.length ? last : groups.find((g) => g.left.length) ?? last;
+  // the set the screen shows next: in a superset that is the other exercise, not one more of the same
+  const next = nextSet(records, sessionId)?.slot.id;
+  return groups.find((g) => g.slot.id === next) ?? last;
 }
 
 const finishedOn = (records: AnyRecord[], day: string, dayStart: number) =>

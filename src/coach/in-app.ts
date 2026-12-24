@@ -42,7 +42,7 @@ export const IN_APP_TOOL: ToolSpec = {
     '- fix_set: a set already logged or ticked, of any day: "bench press set 2", "last squat set", "all rows sets" | what it was ("80x8", "82.5 kg", "7 reps", "not done", "delete", "add 80x8"). Not for logging a new one.',
     '- fix_workout: a workout by its name | "name Push B", "note shoulder felt fine", "55 minutes", "start 17:30", a date, "finished" (left open or thrown away by mistake), or "delete".',
     '- wrong_exercise: what is logged | the exercise it really was, or "remove". same_workout: a routine done as last time, logged for that day | minutes if known. not_trained: they didn\'t train that day.',
-    '- exercise_note: an exercise | the note that stands on it in every workout ("seat 4, slow down"); empty takes it off. A fact about them goes in remember instead.',
+    '- exercise_note: an exercise | a note on it. when empty: it stands there in every workout ("seat 4, slow down"). when a day: how it went in that workout ("left shoulder felt tight"), shown the next time. Empty to takes it off. A fact about them goes in remember instead.',
     'GOALS',
     '- goal: their words, or the goal it is about | "weight 80 kg", "bench press 100 kg x 5", "pull-ups 12 reps", "plank 120 s", "4 lifting a week" (lifting, sport or any), "done", "drop", "plan: what you two agreed" or empty for words only. when = the date to reach it. It answers where they are now and the pace it takes: say it when that is not realistic. This is the way to save a goal, not remember.',
     'APP',
