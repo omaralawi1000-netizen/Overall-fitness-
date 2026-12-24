@@ -194,7 +194,7 @@ describe('the week', () => {
   });
   it('a whole new plan is one change: the workouts and the week, with one Undo', async () => {
     const p = await person();
-    const r = await make(p, st('new', { routine: 'Upper', to: 'bench press 3x5-8 rest 180, barbell row 3x8-10, plank 3x45s' }), st('new', { routine: 'Lower', to: 'squat 3x5-8, leg curl 3x10-12' }), st('week', { to: 'monday rest, tuesday Upper, thursday Lower, saturday Upper' }));
+    const r = await make(p, st('new', { routine: 'Upper', to: 'bench press 3x5-8, rest 180, barbell row 3x8-10, plank 3x45s' }), st('new', { routine: 'Lower', to: 'squat 3x5-8, leg curl 3x10-12' }), st('week', { to: 'monday rest, tuesday Upper, thursday Lower, saturday Upper' }));
     expect(r.says.every((x) => x.startsWith('READY'))).toBe(true);
     expect([p.on(TODAY), p.on(THU), p.on(SAT), p.on(WED)]).toEqual([['Upper'], ['Lower'], ['Upper'], ['wrestling']]);
     const upper = p.all().find((x): x is Routine => x.kind === 'routine' && x.name === 'Upper')!;

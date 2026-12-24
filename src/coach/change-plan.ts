@@ -181,7 +181,7 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
     case 'swap': case 'add': case 'remove': case 'numbers': case 'order': return exerciseStep();
     case 'new': {
       const items: RoutineItem[] = [];
-      for (const part of s.to.split(/[;\n]|,(?!\d)/u).map((x) => x.trim()).filter(Boolean)) {
+      for (const part of s.to.split(/[;\n]|,(?!\d)(?!\s*(?:rest|pause|hvil)\b)/iu).map((x) => x.trim()).filter(Boolean)) {
         // the numbers start at the first figure that isn't in a name; "21s" is no name in the app
         const m = /^(.*?)\s*[:,]?\s*(\d.*)?$/u.exec(part)!, got = findExercise(records, m[1].trim() || part);
         if (!('id' in got)) return { why: `"${m[1].trim()}" is not an exercise in the app. Closest: ${got.close.join(', ') || 'nothing'}` };
