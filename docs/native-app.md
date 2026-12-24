@@ -93,10 +93,13 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
 - **A movement ends on the picture that stays.** A spring without bounce aims a hair past its end and stops when it gets there,
   so the last pixel doesn't creep for half a second, and what it leaves stands on whole pixels of the phone (`HAIR`, `pixel`).
 
-- **A phone that can't keep up gets a slightly less sharp place, not a stutter.** The page counts late pictures while something
-  moves: a fifth of 40 late (one swipe) and it steps down once nothing slides, remembers it for the next opening, and tries
-  full again after 45 calm seconds, twice at most (`places.js`: `softer`, `sharper`). Before 23 Dec it took seven or eight
-  swipes, seen on the OnePlus.
+- **Every opening starts in full sharpness; a phone that can't keep up goes one small step softer, never at once and never for good.**
+  The page counts late pictures only while something moves. Two swipes with a fifth of 40 late, or one with half of them, and it
+  steps down by one once nothing slides; after half a minute of quiet it steps back up by one, and waits three times longer each
+  time that was too much. Nothing is remembered between openings: until 24 Dec one busy moment made the next opening soft
+  (`places.js`: `softer`, `sharper`). Never under two thirds of the screen's own pixels.
+- **The first swipe has nothing left to build.** Once, while nothing moves, the widgets are laid out unseen for three pictures
+  (`dry` in `wPaint`, home.js).
 - **What stands together has to agree** (Omar, 23 Dec: "see if it actually makes sense"): the night's time and "be asleep by",
   the sentence and the widget under it, a planned meal and its moment. `tests/home/moments.test.ts` and `cards.test.ts` hold
   the pairs that once didn't.
@@ -842,7 +845,9 @@ Opening and looks (all changed after the round of 23 Dec):
 28. What the whole-app reading fixed (24 Dec; made-up data, no key). a) Open Train, set the phone's date to tomorrow, come back: Train and Your week show tomorrow's day at once. b) Skyr and blueberries as breakfast
    on five days: Home offers "Skyr and blueberries", Log puts both in, Undo takes both out. c) Pull-ups with 10 kg for 12: the next workout asks for 12.5 kg. d) Under You, Strength, a lift: Weight jump can be set and
    emptied. e) Make an exercise, then Edit beside it in the list: the name changes; Delete takes it out of its routine, and Undo brings both back.
-29. What old Aven had, back again (24 Dec; made-up data, no key). a) With the phone's screen set to go dark after 30 seconds, start a workout and leave it on the table: it stays on through a rest and a minute more. Pause it, and it
+29. Home's sharpness (24 Dec): close Aven fully and open it five times: the place is sharp at once, every time. The first swipe up after each opening is as even as the second. Then ten quick swipes up and
+   down: if the place got softer, half a minute of quiet makes it sharp again.
+30. What old Aven had, back again (24 Dec; made-up data, no key). a) With the phone's screen set to go dark after 30 seconds, start a workout and leave it on the table: it stays on through a rest and a minute more. Pause it, and it
    goes dark as usual. b) Train, Change your routines, an exercise, "In turn with the next one": in the workout Done goes from the first to the second without a rest, then rests. The same with the phone locked: Done twice, one rest.
    c) A finished workout, an exercise, "Write a note"; Train, All workouts: every month is there, and "bench" finds only the ones with bench in them. d) Change the calorie goal: today has the new one, yesterday still the old.
 
