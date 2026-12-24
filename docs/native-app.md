@@ -858,7 +858,7 @@ Opening and looks (all changed after the round of 23 Dec):
    screen, unlock, press "Log set": the set says 6, and the next one isn't ticked. b) On the pad, flick the weight sideways and tap the reps while the number still runs: the weight stops where it is, on a mark, and the reps don't move.
    Again, and type 9 while it runs: the weight is 9. Again, and press "Log set" while it runs: what you saw last is what was saved. c) Do every set. After the last one nothing counts down and nothing buzzes, in the app or locked.
    Then add a set: the rest that was left counts down again.
-32. The watch, on the S26 (the OnePlus has no watch, there it only shows that the page opens and asks). a) Health → Watch → Connect, Android's question once, everything on: "Last synced" gets a time, "Older days" ends at "All here".
+32. The watch, on the S26 (the OnePlus has no watch, there it only shows that the page opens and asks). a) Health → Watch → Connect, Android's question once: "Allow all", Allow, then on the second page both switches (past data and background), Allow: "Last synced" gets a time, "Older days" ends at "All here".
     b) Last night's hours, today's steps and the newest watch workout match Samsung Health. c) In the morning, before opening Samsung Health: is last night there? d) Weight and food: off in the test app; in the real app a weigh-in
     typed in Aven shows in Samsung Health, once, and is still once in Aven an hour later. e) "I slept 6 hours" to the Coach: that is the night's length now. f) A wrestling practice typed and one on the watch: one line in Your log; "Not the same practice as the other one" in its menu splits them.
 

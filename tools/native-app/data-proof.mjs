@@ -869,7 +869,7 @@ function fake(what) {
 }
 /** Android's own pages that ask for health numbers: everything on, Allow, until they are gone. Gives back what each showed. */
 function allowAll(name) {
-  const pages = [];
+  const pages = [], turned = new Set(); // a switch tapped twice is off again
   for (let i = 0; i < 8; i++) {
     sleep(2500);
     const front = sh('dumpsys activity activities | grep -m1 -i topResumedActivity');
@@ -879,8 +879,9 @@ function allowAll(name) {
     picture(`allow-${name}-${pages.length}`);
     const ready = () => all.some((x) => x.text === 'Allow' && !x.off);
     for (const w of ['Get started', 'Allow all', /past data/i, /background/i]) {
-      const hit = !ready() && all.find((x) => hits(w, x.text));
-      if (hit) { sh(`input tap ${hit.x} ${hit.y}`); sleep(1500); all = nodes(); }
+      // Allow can be pressed after the first switch: the other one is still off then
+      const hit = (typeof w !== 'string' || !ready()) && !turned.has(w) && all.find((x) => hits(w, x.text));
+      if (hit) { if (typeof w !== 'string') turned.add(w); sh(`input tap ${hit.x} ${hit.y}`); sleep(1500); all = nodes(); }
     }
     const yes = all.find((x) => x.text === 'Allow');
     if (yes) sh(`input tap ${yes.x} ${yes.y}`);
@@ -928,8 +929,8 @@ function watch() {
   let first = dayFile('synced');
   step('the night is there with its stages, its times and the heart through it, and the one from 100 days ago too', () => {
     const nights = live(first, 'sleep'), n = nights.find((x) => x.day === THURSDAY), o = nights.find((x) => x.day === old);
-    const detail = { nights: nights.map((x) => [x.day, x.minutes]), n: n && { start: sh(`date -d @${Math.round(n.start / 1000)} +%H:%M`), min: n.minutes, deep: n.deepMin, rem: n.remMin, light: n.lightMin, awake: n.awakeMin, avgHr: n.avgHr, stages: n.stageList?.length, heart: n.heart?.length } };
-    return { ok: nights.length === 2 && !!o && n?.minutes === 460 && n.deepMin === 90 && n.remMin === 90 && n.lightMin === 280 && n.awakeMin === 20 && n.stageList?.length === 5 && n.heart?.length === 48 && n.avgHr >= 54 && n.avgHr <= 56 && n.source === 'watch', detail };
+    const detail = { nights: nights.map((x) => [x.day, x.minutes]), heart: n?.heart?.filter((x) => x !== null).length, n: n && { start: sh(`date -d @${Math.round(n.start / 1000)} +%H:%M`), min: n.minutes, deep: n.deepMin, rem: n.remMin, light: n.lightMin, awake: n.awakeMin, avgHr: n.avgHr, stages: n.stageList?.length, heart: n.heart?.length } };
+    return { ok: nights.length === 3 && !!o && n?.minutes === 460 && n.deepMin === 90 && n.remMin === 90 && n.lightMin === 280 && n.awakeMin === 20 && n.stageList?.length === 5 && n.heart?.length === 96 && n.heart.filter((x) => x !== null).length === 48 && n.avgHr >= 54 && n.avgHr <= 56 && n.source === 'watch', detail };
   });
   step('steps, resting heart rate, the run and the weigh-in are there; the gym session the watch saw is not a second workout', () => {
     const days = Object.fromEntries(live(first, 'healthDay').map((d) => [d.day, [d.steps, d.restHr]]));
@@ -968,8 +969,8 @@ function watch() {
     told('forget');
     toWatch();
     syncAgain();
-    const nights = live(dayFile('after-the-delete'), 'sleep').map((x) => x.day);
-    return { ok: nights.join() === old, detail: nights };
+    const nights = live(dayFile('after-the-delete'), 'sleep').map((x) => x.day).sort();
+    return { ok: nights.join() === [old, before].join(), detail: nights };
   });
   step('the hourly note of the day\'s steps is asked for', () => {
     const jobs = sh('dumpsys jobscheduler').split('\n').filter((l) => l.includes(PKG) && l.includes('WatchNotes')).map((l) => l.trim().slice(0, 120));

@@ -83,6 +83,7 @@ public class Main extends Activity {
   private static List<Record> made() {
     List<Record> out = new ArrayList<>();
     night(out, 0);
+    night(out, 1);
     night(out, 100);
     // steps: 3,000 by ten and 2,000 more by noon; 7,000 the day before
     out.add(new StepsRecord.Builder(meta("steps-a"), at(0, 9 * 60), at(0, 10 * 60), 3000).build());

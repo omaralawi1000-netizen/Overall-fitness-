@@ -2,12 +2,14 @@
 
 ## Session: the watch comes in by itself (24 Dec 2026, night; branch `claude/project-thread-l8i1sw`)
 Omar: "nothing reads my watch? That's supposed to be coming. We're supposed to implement that." And on sending weight and food to Samsung Health as old Aven did: "Yes, I do keep that." Rules: `docs/health.md`, "What comes in from the watch".
-- **In:** sleep with stages and the heart through the night, steps, workouts, weight and the rest Health Connect has; older days once, two years back. One Connect button (Health → Watch), one question from Android.
+- **In:** sleep with stages and the heart through the night, steps, workouts, weight and the rest Health Connect has; older days once, two years back. One Connect button (Health → Watch), one question from Android on two pages ("Allow all", then two switches: past data, and data in the background).
 - **Once, not twice:** a practice typed and on the watch, two apps for one night, what Aven itself sent. A wrong match can be split.
 - **What he types about a night wins now,** in the Coach and in every number. Before, the Coach refused it when the watch had that night.
 - **Out:** weight and meals, changed and deleted along with Aven's. Off in the test app.
 - **Plain page only,** no new look.
-- **Checked:** 4,097 tests, the Android bundle, types. The pretend watch on GitHub's phone: running, result in the pull request.
+- **Codex read it twice:** ten faults, all real, all fixed (an older day that couldn't be read was skipped for good; a late pulse erased what was there; a sent weight could stay behind in Samsung Health).
+- **Checked:** every rule has a test; types, the Android bundle. First run with the pretend watch on GitHub's phone (24 Dec, 03:28 UTC): Aven connected and had the nights, steps, run and weigh-in right, once; weight and food went
+  out and didn't come back. Its red marks were the test's own mistakes; the run with those put right is in PR #214.
 - **Only his S26 can prove:** what Samsung really hands over and when, how far back, the hourly step note, and that Samsung Health shows what was sent (`docs/native-app.md`, "The phone test", 32).
 
 ## Session: old Aven's lost working parts back, and Codex's list of 36 faults (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
