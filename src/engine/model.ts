@@ -304,6 +304,29 @@ export interface MemoryCard extends Envelope {
 export type LadderStage = 'observation' | 'recommendation' | 'proposal' | 'accepted' | 'undone' | 'dismissed' | 'expired';
 export type QuietCheckInTopic = 'consistency' | 'food' | 'sleep' | 'weight';
 export type CheckInEvent = 'workout' | 'wrestling';
+/** What a change was for: a lift that moves again, something that gets done, how it feels, a shorter workout, the scale, protein, sleep, or only their own word for it. */
+export type TrialAim = 'stronger' | 'done' | 'feel' | 'shorter' | 'weight' | 'protein' | 'sleep' | 'say';
+/** A change made for a reason, or something they agreed to try, looked at again weeks later (src/coach/worked.ts). The item's `text` is the reason. */
+export interface Trial {
+  aim: TrialAim;
+  from: string;
+  /** the day it is looked at */
+  look: string;
+  /** what was changed (`change` of the Coach's step), as it stood on the receipt */
+  change: string;
+  label: string;
+  exerciseId?: string;
+  /** the exercise it took the place of */
+  was?: string;
+  routineId?: string;
+  /** kcal, grams of protein or minutes of sleep it aims at; the weekday a workout was moved to */
+  to?: number;
+  /** the weight: down, up or steady */
+  way?: 'lose' | 'gain' | 'keep';
+  /** the Coach asked them, on this day */
+  asked?: string;
+  outcome?: { how: 'worked' | 'not' | 'untried' | 'unclear' | 'dropped'; text: string; day: string };
+}
 export interface CoachItem extends Envelope {
   kind: 'coachItem'; stage: LadderStage; text: string; expiresAt?: number; actionId?: string;
   /** A question the person explicitly requested after a completed event, optionally on a specific date. */
@@ -311,6 +334,7 @@ export interface CoachItem extends Envelope {
   /** A request to stop initiating a topic. It carries a category, never the reason the person gave. */
   quietTopic?: QuietCheckInTopic;
   quietVersion?: number;
+  trial?: Trial;
 }
 
 // ── Settings ──────────────────────────────────────────────

@@ -364,6 +364,15 @@ One time a day, set by asking ("remind me to train at 17:30", also without inter
 - **It keeps quiet** during a workout, in a break, on a day moved or cleared, and when the phone was off until two hours too late. Starting the workout takes the card away.
 - Other reminders ("remind me to buy skyr") are not in it: Omar was asked, no answer yet.
 
+## Did it work? (24 Dec)
+A change made for a reason is looked at again weeks later, and the Coach says what came of it (`src/coach/worked.ts`).
+- **What is kept:** with a change that stays, the Coach writes why in one word and a few of theirs (`why` of `change_plan`): *stronger* (a lift should move), *done* (it should really get trained), *feel* (a pain, a dislike, tired legs), *shorter*. Other calories (100 kcal or more) count by themselves, for the scale. Something agreed that changes nothing in the app ("in bed by 23", "a shake after training") goes in with `do_in_app` *try*, for protein, sleep, a lift, a workout or in words. A change for one day, or without a reason, keeps nothing. It is part of the change: one Undo takes both.
+- **When:** after three weeks, two for how something feels, how long a workout takes, protein and sleep; or the day they said. A break counts for nothing.
+- **The app judges, from the log:** a swapped or added exercise from its own first time, new numbers from the best of the four before them, a moved workout by the weeks it got done in against as many before, a week by what was planned and done, the length by the median, calories by the trend on the scale. Four answers: it worked and stays; it didn't, something else?; never really tried (with a button back to the old exercise, or "you logged 2,900 and it should be 2,300"); or the log can't tell and it asks. Twice the time without enough to see is "can't tell". How something feels only they know: "The reason was “left shoulder hurts in dips”. How is that now?"
+- **How it comes up:** when the Coach is opened, once per change (Speaking first). What they answer is kept with *tried*. The Coach has the list in every talk (TRYING, WHAT CAME OF EARLIER ONES), so "did the swap work?" gets figures and it doesn't suggest again what didn't.
+- **Quiet otherwise:** a lift, the weight or the protein that is being worked on is not called stuck or behind in the meantime. Changed again, taken out by hand or older than four months: not a word. A forgotten note is out of the reason too.
+- **Weak spot:** three weeks show a lift that moves, not why. More sleep or less wrestling can have done it; it says what happened, not that the change caused it.
+
 ## The first talk (24 Dec; `docs/COACH.md` §6)
 Someone new is met with a hello and one question. The Coach then asks one short thing at a time: what for, what they do now and on which days, days, place and time, experience, and only then food (`first-talk.ts`).
 - No form and no step counter. What is known is read from the records, so it can stop and go on any day.

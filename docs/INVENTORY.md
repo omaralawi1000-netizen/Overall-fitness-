@@ -374,7 +374,7 @@ has passed its whole test yet; 2 and 10 are the closest.
       the Coach swaps, by order or by button, for good, for a day or in the open workout. *Missing:* the swap list on the workout's own screen.
     - **The Coach changes the plan (Omar, 24 Dec: "It needs to do absolutely everything"):** routines, the week, breaks, a whole new plan, one Undo each (`docs/coach/IN-APP.md`, "Changing the plan"). Logic, test app only.
     - **After that, what a real coach still has** (24 Dec: Claude Opus, Codex and Gemini Neon each made a list; this is the three compared, best first). The weeks played with the Coach (24 Dec) decide the final order.
-      1. *Did it work?* Every change keeps why it was made and what it should do. Weeks later: it worked, it didn't, never really tried, or can't tell, and what now. What is solved stops coming up. Old Aven did this for goals only
+      1. ✓ *Did it work?* (24 Dec, test app only, `docs/coach/IN-APP.md`) Every change keeps why it was made and what it should do. Weeks later: it worked, it didn't, never really tried, or can't tell, and what now. What is solved stops coming up. Old Aven did this for goals only
          ("we agreed 9 reps; it's been 8, 8, 8, 8"). Here it only asks after the next workout, when he asked it to. All three call this the difference between an assistant and a coach (item 17).
       2. ✓ *The first talk* (item 21): goal, days, sports, gear, one question at a time; and it takes over a program he pastes or photographs. Old Aven had a form.
       3. *Knows his gym and his body:* what each place has, seat and pin, what he hates, what hurts. One truth when he and the watch disagree about a night, and one meaning of "stuck".

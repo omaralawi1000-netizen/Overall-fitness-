@@ -868,6 +868,7 @@ Opening and looks (all changed after the round of 23 Dec):
    hello and asks one thing at a time; "I play football Tuesdays at 7" stands in Your week right after.
 34. The reminder to train (made-up data, no key). a) Type "remind me to train at" and a time three minutes ahead, on a day with a workout; allow notifications if asked; close Aven and lock the phone: the card comes on the minute and names the workout and its first set. b) Tap it: Aven opens. c) Again, but start the workout before the time: nothing comes.
    d) Tomorrow morning it still comes by itself, Aven not opened since. e) "Don't remind me any more": Settings says Off.
+35. Did it work? (needs a key). a) "Swap bench press for incline dumbbell press for good, I'm stuck": the Coach does it and says it will look in about three weeks. b) "Is anything being tried right now?": it names that swap and how it stands. c) Undo under the swap: asked again, nothing is being tried.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

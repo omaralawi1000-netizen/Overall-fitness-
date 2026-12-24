@@ -25,6 +25,7 @@ import { frozen, inApp, inAppStep, whichDay } from './in-app';
 import type { ToolSpec } from './look-back';
 import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, dayItems, itemsIn, listed, musclesIn, NOTHING_NEW, numbersOf, type PlanStep, RANGE, timeIn, titleOf, type Tried, unread, WD, weekdays, weightOf } from './plan-words';
 import { DAYS } from './training-facts';
+import { trialOps } from './worked';
 
 export const CHANGE_PLAN_TOOL: ToolSpec = {
   name: 'change_plan',
@@ -61,9 +62,10 @@ export const CHANGE_PLAN_TOOL: ToolSpec = {
       exercise: { type: 'string', description: 'the exercise it is about; otherwise empty' },
       to: { type: 'string', description: 'what it becomes; otherwise empty' },
       when: { type: 'string', description: 'today, a date, every time, every monday, every week; otherwise empty' },
+      why: { type: 'string', description: 'for a change that stays and has a reason, so the app can look in some weeks if it worked: stronger (a lift should move again), done (so it really gets trained), feel (a pain, a dislike, tired legs) or shorter, then a colon and the reason in a few words of their language: "feel: venstre skulder gør ondt i dips", "stronger: stood at 80 kg for a month". Empty when they just want it so' },
       told: { type: 'string', description: 'yes when the person told you to change this, no when it is your suggestion or they only asked about it' },
     },
-    required: ['change', 'routine', 'exercise', 'to', 'when', 'told'],
+    required: ['change', 'routine', 'exercise', 'to', 'when', 'why', 'told'],
     additionalProperties: false,
   },
 };
@@ -501,11 +503,15 @@ const onDay = (records: AnyRecord[], day: string, r?: Routine, sport?: ActivityT
 
 /** All the steps on these records, as one change. Fails whole: half a plan is never saved. */
 export function planSteps(records: AnyRecord[], steps: PlanStep[], env: Env): { ops: Op[]; label: string } | { why: string } {
-  let now = records; const ops: Op[] = [], labels: { says: string; week: boolean }[] = [];
+  let now = records; const ops: Op[] = [], labels: { says: string; week: boolean }[] = [], said = new Set<string>();
   for (const s of steps) {
     const t = tryStep(now, s, env);
     if ('why' in t) return t;
     if (!t.ops.length) return { why: 'it is like that already' };
+    // the reason stays with it, once: three swaps for the same shoulder are one thing to look back at
+    const kept = s.why && said.has(s.why) ? [] : trialOps(now, after(now, t, env.today), s, t, env, steps.some((x) => x.change === 'week'));
+    if (s.why && kept.some((o) => o.op === 'create')) said.add(s.why);
+    t.ops.push(...kept);
     const then = after(now, t, env.today);
     labels.push({ says: t.label, week: IN_WEEK.has(s.change) && s.change !== 'delete' && wholeWeek(now).en !== wholeWeek(then).en });
     now = then; ops.push(...t.ops);
@@ -562,7 +568,7 @@ const GO = /(?<!\p{L})(?:set (?:it|this|that|them|me) up|save|use (?:it|this|tha
 const NO_CHANGE = 'there is no change called';
 /** The step this one puts right: the same exercise, goal, setting or new routine said again, better. "5 sets" and then "5x5" is one change, not two on a button. */
 function betterOf(steps: PlanStep[], s: PlanStep): number {
-  if (!['numbers', 'swap', 'goal', 'setting', 'new', 'week', 'start', 'own_food', 'promise', 'food_targets'].includes(s.change)) return -1;
+  if (!['numbers', 'swap', 'goal', 'setting', 'new', 'week', 'start', 'own_food', 'promise', 'food_targets', 'try', 'tried'].includes(s.change)) return -1;
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   return steps.findIndex((x) => x.change === s.change && (['week', 'start'].includes(s.change) || (same(x.routine, s.routine) && same(x.exercise, s.exercise) && same(x.when, s.when)))
     && (s.change !== 'numbers' || Object.keys({ ...numbersOf(x.to), ...(weightOf(x.to) ? { kg: 1 } : {}) }).every((k) => k in { ...numbersOf(s.to), ...(weightOf(s.to) ? { kg: 1 } : {}) })));
@@ -580,7 +586,7 @@ export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false)
       calls++;
       const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
       const change = text(o.change).toLowerCase().replace(/[\s-]+/gu, '_'), thing = text(o.thing) || text(o.exercise) || text(o.routine), mine = inApp(change);
-      let s: PlanStep = mine ? { change, routine: '', exercise: thing, to: text(o.to), when: text(o.when) } : { change, routine: text(o.routine), exercise: text(o.exercise) || text(o.thing), to: text(o.to), when: text(o.when) };
+      let s: PlanStep = mine ? { change, routine: '', exercise: thing, to: text(o.to), when: text(o.when) } : { change, routine: text(o.routine), exercise: text(o.exercise) || text(o.thing), to: text(o.to), when: text(o.when), ...(text(o.why) ? { why: text(o.why) } : {}) };
       if (Object.values(s).some((x) => x.length > TOO_LONG)) return 'NOT POSSIBLE: that is too long. Make it in smaller changes.';
       if (change === 'how') return guideFor(`${thing} ${s.to}`);
       if (change === 'open') {
@@ -601,7 +607,8 @@ export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false)
       const one = tryStep(now, s, env);
       steps = put({ ...s, ...('made' in one ? one.made : {}) });
       if (!/^(?:y|j)/iu.test(text(o.told))) told = false;
-      return `READY: ${'label' in one ? one.label : next.label}.${'says' in one ? one.says ?? '' : ''}${mine ? '' : sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${told && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : told && !whole(steps) ? ` It is saved with your reply, and the app shows that line with an Undo, so don't say it is done. ${mine ? 'Answer in a sentence, with a figure from above when it helps.' : 'Say what it means for their training, in a sentence or two.'}` : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
+      const look = next.ops.flatMap((x) => (s.why && x.op === 'create' && x.record.kind === 'coachItem' && x.record.trial ? [x.record.trial.look] : [])).at(-1);
+      return `READY: ${'label' in one ? one.label : next.label}.${'says' in one ? one.says ?? '' : ''}${mine ? '' : sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${look ? ` The app looks in ${diffDays(look, env.today) / 7} weeks if it worked: say in a few words that you will.` : ''}${told && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : told && !whole(steps) ? ` It is saved with your reply, and the app shows that line with an Undo, so don't say it is done. ${mine ? 'Answer in a sentence, with a figure from above when it helps.' : 'Say what it means for their training, in a sentence or two.'}` : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
     },
   };
 }

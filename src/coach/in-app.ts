@@ -28,6 +28,7 @@ import type { ToolSpec } from './look-back';
 import { dated, daysIn, type Env, findExercise, findRoutine, type PlanStep, type Tried } from './plan-words';
 import { foodTargets } from './first-talk';
 import { nextWeek, promiseStep } from './promise';
+import { triedStep, tryStepOut } from './worked';
 
 export const IN_APP_TOOL: ToolSpec = {
   name: 'do_in_app',
@@ -52,6 +53,7 @@ export const IN_APP_TOOL: ToolSpec = {
     'GOALS',
     '- goal: their words, or the goal it is about | "weight 80 kg", "bench press 100 kg x 5", "pull-ups 12 reps", "plank 120 s", "4 lifting a week" (lifting, sport or any), "done", "drop", "plan: what you two agreed" or empty for words only. when = the date to reach it. It answers where they are now and the pace it takes: say it when that is not realistic. This is the way to save a goal, not remember.',
     '- food_targets: works out how much they should eat a day, calories and protein, and sets both | what for: lose, gain or keep | what they just told you about themselves ("82 kg, 181 cm, 22 years, male"; it is saved too, so no log_weight beside it). It says what is missing. A number they name themselves is set_target.',
+    '- try: something you two agree to try that changes nothing in the app ("a shake after training", "in bed by 23"): the app looks in some weeks if it worked | what should come of it: "protein 160", "sleep 8 h", "weight down", "stronger bench press", "done Legs", "shorter Push", "feel" or their own words. when = the day to look (empty: two to three weeks). Only when they said yes to it. tried: something under TRYING, once they say how it went | "worked", "didn\'t" or "drop", and why in their words.',
     '- promise: something for this week or the next (when = "next week") that the app then counts: log food (to = days), sessions, protein (to = grams a day), finish my sets, sets for a muscle, beat an exercise. "I will log every day this week" is this, not remember.',
     'APP',
     `- setting: one of these | its value. trainAt is the reminder to train: the phone says it at that time, by itself, on days with something planned (an hour before a sport that comes earlier). "on" when they name no time: the app takes an hour before they usually start. There are no other reminders. ${SETTING_KEYS.filter((k) => k !== 'goalWeightKg').map((k) => `${k} (${SETTINGS[k].values})`).join('; ')}. Daily targets go with set_target; empty here takes a target away.`,
@@ -73,7 +75,7 @@ export const IN_APP_TOOL: ToolSpec = {
   },
 };
 
-const REST = new Set(['goal', 'promise', 'food_targets', 'setting', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
+const REST = new Set(['goal', 'promise', 'try', 'tried', 'food_targets', 'setting', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
 /** the changes of this tool; the plan's are change-plan.ts */
 export const inApp = (change: string) => FOOD_CHANGES.has(change) || WORKOUT_CHANGES.has(change) || REST.has(change);
 
@@ -101,6 +103,10 @@ export function whichDay(s: PlanStep, env: Env): string | undefined {
 /** Days in words become dates, so a button tapped tomorrow still means the day it was offered for. A weekday is the last one. */
 export function frozen(s: PlanStep, today: string): PlanStep {
   if (s.change === 'goal') return { ...s, when: dated(s.when, today) };
+  if (s.change === 'try') {
+    const n = /(\d+|a|one|two|three|four|six|en|et|to|tre|fire|seks)\s*(?:weeks?|uger?)/iu.exec(s.when)?.[1].toLowerCase(), weeks = n && (Number(n) || { a: 1, one: 1, en: 1, et: 1, two: 2, to: 2, three: 3, tre: 3, four: 4, fire: 4, six: 6, seks: 6 }[n]);
+    return { ...s, when: weeks ? addDays(today, weeks * 7) : daysIn(s.when, today)?.[0] ?? '' };
+  }
   if (s.change === 'promise') return { ...s, when: nextWeek(s) ? addDays(today, 7) : daysIn(s.when, today)?.[0] ?? today };
   const over = s.change === 'wrong_food' ? spanIn(s.when, today) : undefined;
   if (over) return { ...s, when: over.from === over.to ? over.to : `${over.from} to ${over.to}` };
@@ -117,6 +123,8 @@ export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
     case 'goal': return goalStep(records, thing, to, s.when, env);
     case 'food_targets': return foodTargets(records, thing, to, env);
     case 'promise': return promiseStep(records, thing, to, s.when, env);
+    case 'try': return tryStepOut(records, thing, to, s.when, env);
+    case 'tried': return triedStep(records, thing, to, env);
     case 'setting': {
       const w = thing.toLowerCase().replace(/[^\p{L}]/gu, ''), key = SETTING_KEYS.find((k) => k.toLowerCase() === w || SETTINGS[k].label.some((l) => l.toLowerCase().replace(/[^\p{L}]/gu, '') === w));
       if (!key) return { why: `there is no setting called "${thing}". There is: ${SETTING_KEYS.join(', ')}` };

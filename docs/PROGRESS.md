@@ -4,8 +4,9 @@
 After the pieces below. The Coach's rule stays: first everything the old one could do.
 - **A reminder to train:** "remind me to train at 17:30", also without internet, or in Settings. It comes only on days with something planned and names the first set. The old one came every day and never said which. How: `docs/coach/IN-APP.md`, "The reminder to train".
 - **How much he lifted, how long he was on the mat:** by week, by month and on average, also for one lift or one sport (`src/coach/look-back.ts`). A half week says so and is left out of the average. Two charts of it in the Coach's own plain card, no new look.
+- **Did it work?** A change made for a reason keeps that reason. Three weeks later the Coach looks in the log and says it in figures: "3 weeks ago we swapped Bench Press for Incline Press. It went from 24 kg × 7 to 24 kg × 10. That worked, so it stays." It didn't: something else? Never done: a button back. A sore shoulder: it asks. How: `docs/coach/IN-APP.md`, "Did it work?".
 - **The phone's own workout code can be tried here** in twenty seconds without an emulator (`tools/native-ci/phone/run.sh`): 84 of 84.
-- **Not checked:** on his phone (`docs/native-app.md`, "The phone test", 34).
+- **Not checked:** on his phone (`docs/native-app.md`, "The phone test", 34 and 35); whether the real model writes the reason down when it should.
 
 ## Session: the Coach can do what the old one could, reads photos, speaks first and greets a friend (24 Dec 2026, night; branch `claude/project-thread-84w706`)
 Omar: "It needs to do absolutely everything... It needs to be almost a real life coach." And: "Last time I checked, that's already in the code." So first the old Coach's list, ranked by use (`docs/INVENTORY.md`, item 16), then what the played weeks showed. How it works: `docs/coach/IN-APP.md`, from "In the app" on. No new look: a camera button and a small picture in the Coach's own style.
