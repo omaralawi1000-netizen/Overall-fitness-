@@ -677,7 +677,8 @@ line; about $1.60, of which the voice about 5 cents a minute and the rest our Co
   "yes, set that" 7 s, now at once; other everyday lines 1.6 to 9.6 s. A plan went from 6 s on Sonnet to 23.5 s on Opus, in the
   background. Less effort is no way out: hardly faster.
 - **Checked once more after fixes** (the same lines, $0.36): "tomorrow instead" moves it to tomorrow, and "yes, set that" leaves the skyr alone.
-  **Still wrong:** "no, it was three hundred grams of rice" made the whole meal 300 g (it was 620, chicken included). A plan takes 28 s.
+  "No, it was three hundred grams of rice" made the whole meal 300 g (it was 620, chicken included): fixed after it, with tests only,
+  so look at that one first in a real talk. **Still weak:** a plan takes 28 s.
   A physio is still named when a sore shoulder "hangs around".
 - **Not known:** the direct line and its sleep (needs the PC), a real phone and room, his own voice, a Danish accent, gym noise.
 
