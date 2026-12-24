@@ -174,7 +174,7 @@ describe('the week', () => {
   it('for good: a day, a sport, a rest day; the answer shows the days after it', async () => {
     const p = await person();
     const r = await make(p, st('move', { routine: 'pull', to: 'friday', when: 'every week' }));
-    expect(r.says[0]).toMatch(/Pull is on Fridays from now on\. The next days are then: Tue 12-22 Push, Wed 12-23 wrestling 18:30, Thu 12-24 free, Fri 12-25 Pull, Sat 12-26 Legs/);
+    expect(r.says[0]).toMatch(/Pull is on Fridays from now on\. The next days are then: Tue 12-22 Push, Wed 12-23 wrestling 18:30, Thu 12-24 free \(was Pull\), Fri 12-25 Pull \(was free\), Sat 12-26 Legs/);
     expect([p.on(THU), p.on(FRI)]).toEqual([[], ['Pull']]);
     await r.undo();
     await make(p, st('also', { to: 'running', when: 'every friday 17:00' }));
@@ -214,6 +214,22 @@ describe('the week', () => {
     expect(r.saved).toBe(true);
     expect([p.on(WED), p.on(THU), p.on(SAT)]).toEqual([['wrestling'], ['Full body'], ['Full body']]);
     await r.undo();
+  });
+  it('several changes to the week are said once, as it ends up', async () => {
+    const p = await person(), r = await make(p, st('off', { to: 'wrestling', when: 'every monday and wednesday' }), st('also', { to: 'wrestling', when: 'every tuesday and thursday 17:00' }), st('move', { routine: 'pull', to: 'friday', when: 'every week' }), st('numbers', { exercise: 'squat', to: '4 sets' }));
+    expect(r.label).toBe('Legs: Back Squat 3x6-10 → 4x6-10 (every time); The week is now: Push on Tuesdays, wrestling on Tuesdays and Thursdays at 17:00, Pull on Fridays and Legs on Saturdays');
+    await r.undo();
+  });
+  it('a plan to read first is a button; "set it up" puts it in', async () => {
+    const p = await person(), calls = [st('new', { routine: 'Upper', to: 'bench press 3x5-8, barbell row 3x8-10' }), st('week', { to: 'tuesday and friday Upper' })];
+    const d = planDesk(p.all(), p.env(), 'make me a new plan'), says = calls.map((x) => d.run(x));
+    expect(says[0]).toContain('With a week it is a plan they read first');
+    expect(says[1]).toContain('becomes a button');
+    expect(d.told()).toBe(false);
+    for (const said of ['make me a new plan and set it up', 'lav en ny plan til mig og sæt den op']) { const g = planDesk(p.all(), p.env(), said); calls.forEach((x) => g.run(x)); expect(g.told()).toBe(true); }
+    // one new workout on its day takes nothing away
+    const one = planDesk(p.all(), p.env(), 'make me an upper day on fridays'); one.run(calls[0]); one.run(st('day', { to: 'Upper', when: 'every friday' }));
+    expect(one.told()).toBe(true);
   });
   it('sick, and back again', async () => {
     const p = await person(), r = await make(p, st('break', { routine: 'sick', when: 'today' }));
@@ -318,11 +334,22 @@ describe('in the conversation', () => {
     expect(await t.chat.apply(m.id)).toBeTruthy();
     expect(p.names('pull')).toEqual(['barbell-row', 'lat-pulldown', 'db-curl', 'face-pull']);
   });
+  it('a note is never the button under a question about the plan', async () => {
+    const p = await person(), chat = (q: string) => coachChat({ engine: () => p.e, kept: kept(), ask: async () => ({ reply: say(q, [{ how: 'offer', name: 'remember', text: 'Shoulders are sore every week', topic: 'health' }]), usd: 0, ms: 1 }), lang: () => 'en', tz: () => TZ, now: p.c.now });
+    const ask = async (q: string) => { const c = chat(q), t = 'my shoulders are sore every week, what would you change?'; c.mine(t); const r = await c.answer(t); return r.ok ? r.msg.a!.offer : r.error; };
+    expect(await ask('I would take the landmine press. Want me to make the swap?')).toBeFalsy();
+    expect(await ask('That is good to know. Should I remember that?')).toMatchObject({ label: expect.stringContaining('Shoulders') });
+  });
   it('a question never changes anything, whatever the model claims about being told', async () => {
     const p = await person(), before = p.state(), t = talk(p, [{ calls: [st('swap', { exercise: 'cable fly', to: 'pec deck', told: 'yes' })], say: 'I would. Pec Deck is easier to push hard.' }]);
     const m = await t.tell('should I swap cable flies for pec deck?');
     expect(p.state()).toBe(before);
     expect(m.a!.offer).toBeTruthy();
+  });
+  it.each(['yes, set it up', 'ok do the swap', 'ja tak, byt den', 'sounds good'])('"%s" is a yes to that button', async (yes) => {
+    const p = await person(), t = talk(p, [{ calls: [st('swap', { exercise: 'cable fly', to: 'pec deck', told: 'no' })], say: 'I would take Pec Deck. Want it?' }, { say: 'Start light.' }]);
+    await t.tell('what could I do instead of cable flies?'); await t.tell(yes);
+    expect(p.names()).toContain('pec-deck');
   });
   it('"yes" to the button runs that very change, once', async () => {
     const p = await person(), t = talk(p, [{ calls: [st('swap', { exercise: 'cable fly', to: 'pec deck', told: 'no' })], say: 'I would take Pec Deck. Want it?' }, { say: 'Done. Pec Deck is in Push.' }]);

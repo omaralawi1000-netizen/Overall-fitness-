@@ -17,7 +17,7 @@ import { addDays, isDayKey, weekdayOf } from '../engine/time';
 import { addExercise, deleteSet, exerciseInfo, onlyFor, performances, removeExercise, routineList, setRest, suggest, swapExercise } from '../engine/training';
 import { newId } from '../engine/util';
 import { addExtra, after, baseId, dayPlan, doInstead, move, nextInRotation, pause, resume, setDay, setSport, setWeek, skip, swapDays, whichOne, type Clash, type Edit, type PlannedItem, type Refused, type Scope } from '../engine/week';
-import { consequence, sportNamed, SPORT_WORDS } from '../engine/week-words';
+import { consequence, dayWord, sportNamed, SPORT_WORDS, wholeWeek } from '../engine/week-words';
 import { openDrafts, setsOf } from '../engine/workout';
 import type { ToolSpec } from './look-back';
 import { DAYS } from './training-facts';
@@ -47,7 +47,7 @@ export const CHANGE_PLAN_TOOL: ToolSpec = {
     '- clear: throw away what you prepared in this message.',
     'when: "today", a date YYYY-MM-DD, "every time" for an exercise change that stays, "every monday" (or several weekdays) or "every week" for the week. Read it from their words: "the rack is taken" and "I only have dumbbells here" are today; "I hate flies" and "from now on" are every time. Unsure: every time for an exercise, once for a day, and say which in your reply. A sport can carry its time: "every tuesday 18:30".',
     'If a day has something already the answer says so: call again with swap, both or replace added to when. Choose it yourself when their words settle it.',
-    'Writing a plan: one new per workout and one week, in the same go. Build it from what they do now, their goal, days, sports and gear; keep what works.',
+    'Writing a plan: one new per workout and one week, in the same go. Build it from what they do now, their goal, days, sports and gear; keep what works. It becomes a button, so they read it first, unless they said to set it up: write it out short, one line a day, and ask if it should go in.',
   ].join('\n'),
   // plain strings, all required: see look-back.ts
   input_schema: {
@@ -330,7 +330,7 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
         if (!e.ok) return engineSays(e);
         now = after(now, e, today); ops.push(...e.ops); says.push(`${r.name}: ${words(r, now)}`);
       }
-      const tail = day ? (day === today ? (da ? 'kun i dag' : 'only today') : `${da ? 'kun' : 'only'} ${day}`) : da ? 'hver gang' : 'every time';
+      const tail = day ? `${da ? 'kun' : 'only'} ${dayWord(day, today, lang)}` : da ? 'hver gang' : 'every time';
       return { ops, label: `${says.join('; ')} (${tail})` };
     }
   }
@@ -411,14 +411,19 @@ const onDay = (records: AnyRecord[], day: string, r?: Routine, sport?: ActivityT
 
 /** All the steps on these records, as one change. Fails whole: half a plan is never saved. */
 export function planSteps(records: AnyRecord[], steps: PlanStep[], env: Env): { ops: Op[]; label: string } | { why: string } {
-  let now = records; const ops: Op[] = [], labels: string[] = [];
+  let now = records; const ops: Op[] = [], labels: { says: string; week: boolean }[] = [];
   for (const s of steps) {
     const t = tryStep(now, s, env);
     if ('why' in t) return t;
     if (!t.ops.length) return { why: 'it is like that already' };
-    now = after(now, t, env.today); ops.push(...t.ops); labels.push(t.label);
+    const then = after(now, t, env.today);
+    labels.push({ says: t.label, week: IN_WEEK.has(s.change) && s.change !== 'delete' && wholeWeek(now).en !== wholeWeek(then).en });
+    now = then; ops.push(...t.ops);
   }
-  return ops.length ? { ops, label: labels.join('; ') } : { why: 'nothing to change' };
+  if (!ops.length) return { why: 'nothing to change' };
+  // several changes to the week that repeats: said once, as it ends up, not "wrestling is out of the week; wrestling is on Mondays"
+  const once = labels.filter((x) => x.week).length > 1;
+  return { ops, label: [...labels.filter((x) => !once || !x.week).map((x) => x.says), ...(once ? [`${env.lang === 'da' ? 'Ugen er nu' : 'The week is now'}: ${wholeWeek(now)[env.lang]}`] : [])].join('; ') };
 }
 
 /** The records a change rests on, as they were: an offer tapped after one of them changed is refused, not guessed at. */
@@ -432,22 +437,28 @@ export const planStamp = (records: AnyRecord[], ops: Op[]): string => {
 
 const IN_WEEK = new Set(['week', 'day', 'also', 'off', 'move', 'swap_days', 'break', 'back', 'delete']);
 /** The days after a change, so the model sees what it does to the rest of the week (legs the day before wrestling). */
-function weekLine(records: AnyRecord[], today: string): string {
-  const says = Array.from({ length: 8 }, (_, k) => dayPlan(records, addDays(today, k), today)).map((d) => {
-    const items = d.items.map((i) => `${i.routine?.name ?? SPORT_WORDS[i.sport!].en.toLowerCase()}${i.time ? ` ${i.time}` : ''}`);
-    return `${DAYS[weekdayOf(d.day)].slice(0, 3)} ${d.day.slice(5)} ${items.join(' + ') || 'free'}`;
+function weekLine(before: AnyRecord[], records: AnyRecord[], today: string): string {
+  const on = (rs: AnyRecord[], day: string) => dayPlan(rs, day, today).items.map((i) => `${i.routine?.name ?? SPORT_WORDS[i.sport!].en.toLowerCase()}${i.time ? ` ${i.time}` : ''}`).join(' + ') || 'free';
+  const says = Array.from({ length: 8 }, (_, k) => addDays(today, k)).map((day) => {
+    const was = on(before, day), now = on(records, day);
+    return `${DAYS[weekdayOf(day)].slice(0, 3)} ${day.slice(5)} ${now}${was === now ? '' : ` (was ${was})`}`;
   });
   return `The next days are then: ${says.join(', ')}.`;
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 600) : '');
 
+/** "set it up", "gem den": told to put a plan in, not only to write one */
+const GO = /(?<!\p{L})(?:set (?:it|this|that|them|me) up|save|use (?:it|this|that)|put (?:it|this|them) in|go ahead|do it|start (?:it|this|with it)|switch (?:me )?(?:to|over)|replace my|sæt (?:det|den|dem|mig) (?:op|i gang)|gem|læg (?:det|den|dem) ind|brug (?:det|den)|skift til|erstat min)(?!\p{L})/iu;
+
 /** What a turn holds while the model works on the plan. */
 export interface PlanDesk { run: (input: unknown) => string; steps: () => PlanStep[]; told: () => boolean; left: () => boolean }
-export function planDesk(records: AnyRecord[], env: Env): PlanDesk {
+export function planDesk(records: AnyRecord[], env: Env, said = ''): PlanDesk {
+  // a whole new plan takes the place of the week they have: they read it first, unless they said to set it up
+  const go = GO.test(said), whole = (xs: PlanStep[]) => !go && xs.some((x) => x.change === 'new') && xs.some((x) => x.change === 'week');
   let steps: PlanStep[] = [], told = true, calls = 0;
   return {
-    steps: () => steps, told: () => told, left: () => calls < PLAN_LIMITS.calls,
+    steps: () => steps, told: () => told && !whole(steps), left: () => calls < PLAN_LIMITS.calls,
     run: (input) => {
       calls++;
       const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
@@ -461,7 +472,7 @@ export function planDesk(records: AnyRecord[], env: Env): PlanDesk {
       const one = planSteps(now, [s], env);
       steps = [...steps, s];
       if (!/^(?:y|j)/iu.test(text(o.told))) told = false;
-      return `READY: ${'label' in one ? one.label : next.label}.${IN_WEEK.has(s.change) ? ` ${weekLine(after(records, next, env.today), env.today)}` : ''}${told ? ' It is saved with your reply, and the app shows that line with an Undo, so don\'t say it is done. Say what it means for their training, in a sentence or two.' : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
+      return `READY: ${'label' in one ? one.label : next.label}.${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${told && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : told && !whole(steps) ? ' It is saved with your reply, and the app shows that line with an Undo, so don\'t say it is done. Say what it means for their training, in a sentence or two.' : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
     },
   };
 }
@@ -473,7 +484,7 @@ function ideas(records: AnyRecord[], s: PlanStep, env: Env): string {
     return [
       ...(c.twice.length ? ['Does the same thing twice:', ...c.twice.map((t) => `- ${t.routine}: ${t.exerciseIds.map(says).join(' and ')}`)] : ['No routine does the same thing twice.']),
       ...(c.sets ? [`Planned sets a week (a helping muscle counts half): ${Object.entries(c.sets).map(([m, v]) => `${m} ${v}`).join(', ')}.${c.none.length ? ` Nothing at all: ${c.none.join(', ')}.` : ''}`] : []),
-      'Two of the same can be on purpose. Name the one change that helps most, not all of them.'].join('\n');
+      'Two of the same can be on purpose. Name the one change that helps most, not all of them, and call it (told: no) before you answer: without that call your question has no button.'].join('\n');
   }
   const open = openDrafts(records)[0], here = open && daysIn(s.when, env.today)?.[0] === env.today ? setsOf(records, open.id).map((g) => ({ exerciseId: g.slot.exerciseId }) as RoutineItem) : undefined;
   const mine = findExercise(records, s.exercise, [...new Set((here ?? (routine ? [routine] : routineList(records)).flatMap((r) => r.items)).map((i) => i.exerciseId))]);
@@ -485,5 +496,5 @@ function ideas(records: AnyRecord[], s: PlanStep, env: Env): string {
   return [`In place of ${says(got.id)} (${old?.muscles.join(', ') ?? ''}), best first:`, ...best.map((x) => {
     const last = performances(records, x.id)[0], top = last?.sets.filter((k) => k.done?.reps).map((k) => k.done!).sort((a, b) => (b.kg ?? 0) - (a.kg ?? 0))[0];
     return `- ${says(x.id)}: ${x.same ? 'same movement' : 'same muscle, another movement'}, ${x.equipment.join(' or ')}${top ? `, last did ${top.kg ? `${top.kg} kg x ` : ''}${top.reps} on ${x.last}` : ', never logged'}${x.alsoIn.length ? `, already in ${x.alsoIn.join(' and ')}` : ''}`;
-  }), 'Pick one yourself from what they said and what gear they have; name a second only if it is close.'].join('\n');
+  }), 'Pick one yourself from what they said and what gear they have; name a second only if it is close. Then call swap with it before you answer (told: no when they only asked): without that call your question has no button.'].join('\n');
 }

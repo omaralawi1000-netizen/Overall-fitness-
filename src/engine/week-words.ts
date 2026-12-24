@@ -33,7 +33,7 @@ const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 const list = (xs: string[], l: L) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${l === 'en' ? 'and' : 'og'} ${xs.at(-1)}`);
 
 /** "today", "Wednesday", and with its date when that is more than six days away. */
-function dayWord(day: string, today: string, l: L): string {
+export function dayWord(day: string, today: string, l: L): string {
   const n = diffDays(day, today);
   if (n === 0) return l === 'en' ? 'today' : 'i dag';
   if (n === 1) return l === 'en' ? 'tomorrow' : 'i morgen';
@@ -61,6 +61,13 @@ function repeating(records: AnyRecord[]): Map<string, { name: Name; wds: number[
   return out;
 }
 
+/** The whole week as it repeats: "Push on Tuesdays, wrestling on Mondays and Wednesdays at 18:30". */
+export function wholeWeek(records: AnyRecord[]): Words {
+  const days = [...repeating(records)], times = planOf(records)?.sportTimes ?? {};
+  const at = (id: string, wds: number[], l: L) => { const t = new Set(wds.map((wd) => times[wd]?.[id as ActivityType])), [one] = t; return t.size === 1 && one ? ` ${l === 'en' ? 'at' : 'kl.'} ${one}` : ''; };
+  return days.length ? both((l) => upper(list(days.map(([id, x]) => `${x.name(l)} ${onDays(x.wds, l)}${at(id, x.wds, l)}`), l))) : { en: 'The week is empty', da: 'Ugen er tom' };
+}
+
 /** Null when there is nothing to warn about (a new routine, a rename). */
 export function consequence(records: AnyRecord[], edit: Edit, today: string): Words | null {
   const then = after(records, edit, today);
@@ -75,7 +82,7 @@ export function consequence(records: AnyRecord[], edit: Edit, today: string): Wo
       for (let x = back && pauseOn(now!.pauses, back); x; x = back && pauseOn(now!.pauses, back)) back = x.to && addDays(x.to, 1);
       const start = p.from > today ? p.from : null;
       return both((l) => (l === 'en' ? `Nothing is planned${start ? ` from ${dayWord(start, today, l)}` : ''} until ${back ? dayWord(back, today, l) : 'you say you are back'}`
-        : `Intet er planlagt${start ? ` fra ${dayWord(start, today, l)}` : ''}${back ? ` før ${dayWord(back, today, l)}` : ', før du siger, du er tilbage'}`));
+        : `Intet er planlagt${start ? ` fra ${dayWord(start, today, l)}` : ''}${back ? ` ${start ? 'indtil' : 'før'} ${dayWord(back, today, l)}` : ', før du siger, du er tilbage'}`));
     }
     case 'plan.resume': return { en: 'The plan counts again', da: 'Planen gælder igen' };
     case 'plan.notTrained': {
@@ -87,10 +94,7 @@ export function consequence(records: AnyRecord[], edit: Edit, today: string): Wo
       const names = order.map((_, i) => then.find((r) => r.id === order[(pointer + i) % order.length])).flatMap((r) => (r?.kind === 'routine' ? [r.name] : []));
       return both((l) => (l === 'en' ? `${names[0]} is next${names.length > 1 ? `, then ${list(names.slice(1), l)}` : ''}, on any day` : `${names[0]} er den næste${names.length > 1 ? `, så ${list(names.slice(1), l)}` : ''}, på en dag du vælger`));
     }
-    case 'plan.week': case 'plan.starter': {
-      const days = [...repeating(then).values()];
-      return days.length ? both((l) => upper(list(days.map((x) => `${x.name(l)} ${onDays(x.wds, l)}`), l))) : { en: 'The week is empty', da: 'Ugen er tom' };
-    }
+    case 'plan.week': case 'plan.starter': return wholeWeek(then);
     case 'routine.editDay': return { en: 'Only that day. The routine itself stays as it is', da: 'Kun den dag. Selve programmet bliver, som det er' };
     case 'routine.resetDay': return { en: 'Back to the routine as it is', da: 'Tilbage til programmet, som det er' };
     case 'routine.edit': return { en: 'Every time from now on', da: 'Hver gang fra nu af' };

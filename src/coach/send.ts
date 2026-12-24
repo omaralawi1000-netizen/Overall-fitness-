@@ -408,7 +408,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     },
   };
   const planEnv = { today: sheet.now.day, now: o.now, lang };
-  const desk = look && planDesk(requestRecords, planEnv), planText = look ? planNote(requestRecords, sheet.now.day) : '';
+  const desk = look && planDesk(requestRecords, planEnv, text), planText = look ? planNote(requestRecords, sheet.now.day) : '';
   const plan: TurnTools['plan'] = desk && { tool: CHANGE_PLAN_TOOL, note: planText, left: desk.left, run: (input) => { const says = desk.run(input); plans.push(`change_plan ${JSON.stringify(input)}: ${says}`); return says; } };
   /** what the tool prepared, as an action like any other: at once when they told it to, else behind the button */
   const withPlan = (r: ModelReply): ModelReply => {

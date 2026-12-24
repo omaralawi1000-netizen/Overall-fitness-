@@ -456,7 +456,7 @@ describe('the consequence, in words', () => {
     expect(await says((r) => resume(r, t), (g) => g.did(pause(g.all(), { ...t, from: MON })))).toEqual({ en: 'The plan counts again', da: 'Planen gælder igen' });
     expect((await says((r) => didNotTrain(r, { ...t, day: MON })))?.en).toBe("No training on Monday. It won't be asked about again");
     expect((await says((r) => setRotation(r, { ...t, now: 1, order: ['push', 'pull'], next: 1 })))?.en).toBe('Pull is next, then Push, on any day');
-    expect((await says((r) => setWeek(r, { ...t, weekly: { 3: 'push', 5: null } })))?.en).toBe('Push on Mondays and Wednesdays and wrestling on Tuesdays');
+    expect((await says((r) => setWeek(r, { ...t, weekly: { 3: 'push', 5: null } })))?.en).toBe('Push on Mondays and Wednesdays and wrestling on Tuesdays at 17:00');
     expect((await says((r) => deleteRoutine(r, { ...t, id: 'pull' })))?.en).toBe('Pull is out of the week');
   });
 });

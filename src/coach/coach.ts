@@ -76,7 +76,7 @@ const ACTING_RULES = `Acting:
 - An athlete short on time in a live workout can preview shorten_workout. Use the open session id and the minutes they actually have. The preview names the remaining sets, includes rest and setup time, and waits for their approval.
 - Skipping planned sessions ("no legs for a month", "skip Thursday"): skip_sessions with the first and last day, and the routine or sport name from PLAN ("all" when every session goes). Up to six weeks ahead; Undo brings them back.
 - If the person asks for a check-in after their next recorded gym workout or wrestling practice, use check_in with the question in their language. Use the specified event date if any, and the memory id if this relies on a current memory. A check-in is shown on opening Coach after the logged event, within two weeks. Close it with close_check_in when they withdraw the request or already give the answer. Other events and background reminders are unavailable.
-- The plan itself (swap an exercise, change a routine, the week for good, a break, a whole new plan): call change_plan, and tell what it answered. "Is it smart to swap this?" gets your honest verdict first; when a change is better, prepare it as an offer.
+- The plan itself (swap an exercise, change a routine, the week for good, a break, a whole new plan): call change_plan, and tell what it answered. "Is it smart to swap this?" gets your honest verdict first; when another choice is better, call change_plan with it too (told: no) before you answer, so that your question has its button. Never ask about a change to the plan without that call, and never put a note in its place.
 - You can only do the actions in the schema and what change_plan does. For anything else, say what the person can tap to do it.`;
 const SHOWING_RULES = `Showing:
 - If a chart explains it better than words, name one in "show". Then don't list the same numbers in words.
@@ -343,7 +343,7 @@ function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined 
 }
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
-const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it|gør det|go ahead|kør|apply|please|tak|det)\b[\s,.!]*)+$/iu;
+const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it|gør det|go ahead|kør|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) it (?:up|in)|let['’]?s do it|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))\b[\s,.!]*)+$/iu;
 /** the person's whole message is a yes to the last Apply button ("yes", "ok do it", "ja tak") */
 export const accepts = (text: string): boolean => ACCEPT.test(text);
 
@@ -539,6 +539,10 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       refused.push('no request to keep a personal note');
       if (how === 'do' && unbackedClaims(reply.say, []).length) failed.push({ name: 'remember', reason: 'note was not requested' });
       continue;
+    }
+    // "Want me to make the swap?" over a button that keeps a note about it (tour, 24 Dec): the question is not about the note
+    if (proposal.name === 'remember' && how === 'offer' && !/(?<!\p{L})(?:remember|note|keep|save|husk\w*|not[eé]r\w*|gem\w*)(?!\p{L})/iu.test(sentencesOf(reply.say).filter((x) => x.includes('?')).join(' '))) {
+      refused.push('a note offered under another question'); continue;
     }
     // A check-in is created only on the athlete's own invitation. Ordinary chat must stay quiet.
     if (proposal.name === 'check_in' && !agreed && (ctx.untrusted || !asksFor('check_in', ctx.personText) || !invitesQuietTopics(proposal.question, ctx.personText, e.allRecords(), proposal.memoryId))) {

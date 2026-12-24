@@ -1,5 +1,5 @@
 // A tour of what the Coach does: one made-up person, two dozen short talks through the screen's own conversation code. Not scored: read it.
-//   AVEN_ANTHROPIC_KEY=… CAP_USD=1.5 OUT=tour.txt npx vitest run --config exam/vitest.config.ts exam/brains/tour.test.ts   (PHONE=1: without the AI, free)
+//   AVEN_ANTHROPIC_KEY=… CAP_USD=1.5 OUT=tour.txt npx vitest run --config exam/vitest.config.ts exam/brains/tour.test.ts   (PHONE=1: without the AI, free; SEARCH=1: with the search tool there, finding nothing)
 import { it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { IDBFactory } from 'fake-indexeddb';
@@ -68,6 +68,11 @@ const TOUR: { id: string; lang?: 'da'; say: string[] }[] = [
   { id: 'fit', say: ['from now on I wrestle Mondays and Wednesdays at 18:30. fix my week so my lifting fits around it'] },
   { id: 'byt', lang: 'da', say: ['byt lat pulldown ud med pull-ups fremover', 'jeg tager på ferie fra mandag til søndag'] },
   { id: 'less', say: ["my shoulders are sore every week. what would you change in my plan?", 'yes'] },
+  { id: 'later', say: ['pull on thursdays from now on, not this week tho', 'no put it back like it was'] },
+  { id: 'two', say: ['3 sets is too much for me on everything, do 2', 'why did you change that?'] },
+  { id: 'skulder', lang: 'da', say: ['skift bænkpres ud med noget andet indtil min skulder er god igen', 'er min plan egentlig god?'] },
+  { id: 'spain', say: ["I'm in Spain from Monday till the 4th, the hotel gym only has dumbbells", 'yes do that'] },
+  { id: 'calves', say: ['add something for calves and abs where it fits', 'less, that day is long enough already'] },
   { id: 'app', say: ['where do I change my calorie target?', 'just set it to 2600'] },
   { id: 'remind', say: ['remind me to take creatine at 9 tonight'] },
   { id: 'photo', say: ['can I send you a photo of my dinner?'] },
@@ -88,7 +93,7 @@ it('tour', async () => {
     await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: person(lang).map((record) => ({ op: 'create' as const, record })) });
     const map = new Map<string, string>();
     const kept: Kept = { get: <T,>(k: string, d: T) => (map.has(k) ? JSON.parse(map.get(k)!) as T : d), put: (k, v) => { map.set(k, JSON.stringify(v)); return true; } };
-    const chat = coachChat({ engine: () => e, hasKey: () => !phone, kept, lang: () => lang, tz: () => TZ, now: () => now, ask: phone ? async () => ({ error: 'NEEDS THE AI', usd: 0, ms: 0 }) : claudeAsk(() => key, { lang: () => lang }), foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../src/food/for-coach')).lookupFoods(name, f) } as never);
+    const chat = coachChat({ engine: () => e, hasKey: () => !phone, kept, lang: () => lang, tz: () => TZ, now: () => now, ...(process.env.SEARCH ? { search: { searcher: async () => ({ passages: [], ms: 1, error: 'no search in the tour' }), on: () => true } } : {}), ask: phone ? async () => ({ error: 'NEEDS THE AI', usd: 0, ms: 0 }) : claudeAsk(() => key, { lang: () => lang }), foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../src/food/for-coach')).lookupFoods(name, f) } as never);
     const lines = [`== ${c.id}`];
     for (const said of c.say) {
       now += 60_000; const local = chat.canAnswerLocally(said);
