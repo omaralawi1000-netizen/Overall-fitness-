@@ -79,11 +79,16 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ## Entries
 
+### 24 Dec 2026, 03:41: Home is settled, the big number waits for the polish of the whole app
+On the page with the number at 85 %, in the middle, small under the sentence on a swipe up: **"The big number is not how I want it, but let's just settle it. That's a little polish we can do in the big polish one."** In the same message, on the whole app: "But what to make it a 9 out of 10 or possibly a 10 out of 10?"
+- Reading: the look of Home is done, nothing more is drawn on it now. The number is a no in a kind voice, the eleventh version he has judged or been shown. He has not said what is wrong with it.
+- Every version with his words on each, and where his words agree and pull apart: shared folder `aven2/home-back-2026-12-24/HANDOVER.md`, section 2, and `pictures/every-number-he-has-seen.jpg`.
+
 ### 24 Dec 2026, 00:31: "the number makes room" is a NO. "You fucking ruined the scenes ... You just needed to make the numbers a little smaller."
 On the moving page with cloud banks, moved peaks and a number that got shorter from below: **"Your score is not real. It's not even [centered]. No, it's fine, when it is there. It doesn't hit any trees. I see it looks very good. But like when I swipe up, like why it's just there? Should we just make it small like before? Or what do you suggest? I'm tired of this. You fucking ruined the scenes. Also, you brought a bunch of clouds in many scenes. It was very good before. You just ruined it. You just needed to make the numbers a little smaller. Oh my god."**
 - Reading: the scenes of the approved Home (`R2zwJKwNNSYrMZpeXKBXma`) are finished. The number a little smaller and in the middle of the screen, nothing else. On a swipe up he leans to "small like before".
 - **Lesson: never change a scene he has approved to solve a problem with something else.** Change the one thing he names, lay every scene beside the approved one, and send no score.
-- Made for it: the approved page's own files, number at 85 %, centred; on a swipe up it gets small and goes up under the sentence, the same in every place. Link sent 24 Dec 03:30, no answer yet, not in the app: https://claude.ai/artifact/66kk3cJeS8xo8fLx1br4Ac. Shared folder `aven2/home-back-2026-12-24/`.
+- Made for it: the approved page's own files, number at 85 %, centred; on a swipe up it gets small and goes up under the sentence, the same in every place. Link sent 24 Dec 03:30, answered 03:41 (entry above), not in the app: https://claude.ai/artifact/66kk3cJeS8xo8fLx1br4Ac. Shared folder `aven2/home-back-2026-12-24/`.
 
 ### 23 Dec 2026, 23:38: no fog, a clearer 2 in the mountains, and shrinking like the iPhone's notifications
 On the pictures with the number behind the scene in all 13 places: **"Yes, I mean it looks fine, but now there's fog on the ones I liked ... some of them you can't really see the number right ... I know it's a two, but make it a little more obvious in some of the mountains. And I like in the forest. Now there's fog. I don't know if that's deliberate, but I liked when it stood on the ground. It looked very good actually. Should we just revert it back to the old thing where we have the widgets up and it stretches, or becomes it shrinks. Like, have you seen how iOS notifications are?"**

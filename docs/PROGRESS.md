@@ -1,7 +1,7 @@
 # Progress
 
-## Session: back to the approved Home, only the number changes (24 Dec 2026, 00:31 to 03:40; branch `claude/project-thread-iod8cl`)
-His words are in `docs/taste-log.md` (00:31). "The number makes room" with its cloud banks and moved peaks is out. **Page: https://claude.ai/artifact/66kk3cJeS8xo8fLx1br4Ac (version 1798079846-8b5d). He got the link at 03:30, no answer yet. The number is not in the app.**
+## Session: back to the approved Home, only the number changes: SETTLED, the number waits for the whole-app polish (24 Dec 2026, 00:31 to 03:55; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md` (00:31). "The number makes room" with its cloud banks and moved peaks is out. **Page: https://claude.ai/artifact/66kk3cJeS8xo8fLx1br4Ac (version 1798079846-8b5d). His answer 03:41: "The big number is not how I want it, but let's just settle it. That's a little polish we can do in the big polish one." The number is not in the app. The session that polishes the whole app starts from shared folder `aven2/home-back-2026-12-24/HANDOVER.md`.**
 - **Base:** the approved page's own files. Scenes, clouds, crops and land untouched.
 - **The number:** 85 % of its size, its digits in the middle of the screen (the words beside it stay whole). In the forest it stands on the leaves between the trunks. 1947 is written without a comma, and the .5 of 62.5 stands small and high, so the land never hides the point.
 - **Swipe up (Claude's suggestion):** in one movement, on the finger, it gets small and goes up under the sentence, the same spot in every place, and grows back on the way down. It stops at its place: 1 % past at most, the cards 3 %, one landing (OnePlus, 24 Dec 03:36).
@@ -10,7 +10,7 @@ His words are in `docs/taste-log.md` (00:31). "The number makes room" with its c
 - **Checked:** 13 places at noon, 15:20, 19:00 and 23:00, down and up, the four above every quarter of an hour through sunset and sunrise, long pulls and flicks filmed picture by picture; on the OnePlus the long pulls and Back.
 - **In the folder, not on his link:** narrower small words at the waterfall, clear of the cliff's edge.
 - **In the app's code, for the next test-app build:** every opening starts in full sharpness and the first swipe has nothing left to build (`docs/native-app.md`). Not on a phone yet.
-- **Next:** his answer. After a yes the number, the late dark glass and the landing go into `src/native/home/page/`, `docs/DESIGN.md` 0.4 and 0.13, and the rule to the widget and Train and Food threads. Then the bridge and the waterfall in a quick swipe (57 to 62 pictures a second, worst gap 42 ms). Recipe, tools and pictures: shared folder `aven2/home-back-2026-12-24/`.
+- **Next:** nothing is drawn on Home until that session. What it takes over: the number (all eleven versions with his words are in the handover), the late dark glass and the landing into `src/native/home/page/`, then `docs/DESIGN.md` 0.4, 0.7 and 0.13, and the bridge and the waterfall in a quick swipe (57 to 62 pictures a second, worst gap 42 ms).
 
 ## Session: the number gets shorter from below when the widgets come up (23 Dec 2026, 23:38, to 24 Dec 00:15; branch `claude/project-thread-iod8cl`)
 His words are in `docs/taste-log.md` (23:38). **OUT: Omar said no at 00:31 (session above). Nothing of this is in the app.** Moving page: https://claude.ai/artifact/TJmT2pLCUzbnuuG8obLMpC.

@@ -136,6 +136,8 @@ turned round at any moment. Seconds = the spring's response.
 - Every screen refresh while something moves, 60 a second at rest.
 
 ### 0.7 The number in each place
+**Open (24 Dec 03:41: "The big number is not how I want it, but let's just settle it").** The rules below are the approved page's and the test app's. The number is decided in the session that polishes the whole app: `aven2/home-back-2026-12-24/HANDOVER.md`, section 2, in the shared folder.
+
 One placement per place, never per value (9.6.6 still holds). Behind the land where the skyline carries it, in front
 elsewhere (his pick, 9 Dec). The base line stands so that the land covers a little of the feet and never a digit's
 shape. Only open, still water mirrors the number (the salt flat); where land fills the water its reflection would be
