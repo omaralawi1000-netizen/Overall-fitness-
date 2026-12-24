@@ -1,14 +1,17 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { expect, it } from 'vitest';
+import type { ModelReply } from '../../src/coach/coach';
 import { Engine } from '../../src/engine/engine';
 import { hands } from '../../tools/voice-test/page/hands';
 import { person } from '../../tools/voice-test/page/person';
 
 const TZ = 'Europe/Copenhagen', NOW = Date.parse('2026-12-24T14:00:00+01:00');
-async function talk(now = NOW) {
+async function talk(now = NOW, replies?: ModelReply[]) {
   const e = await Engine.open({ idb: new IDBFactory(), name: 'a2.voice', now: () => now, tz: () => TZ });
   await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: person(now, TZ).map((record) => ({ op: 'create' as const, record })) });
-  return { e, h: hands(e, { now: () => now, tz: TZ, changed: () => {} }) };
+  let usd = 0;
+  const ask = replies && (async () => ({ reply: replies.shift(), usd: 0.01, ms: 1 }));
+  return { e, h: hands(e, { now: () => now, tz: TZ, changed: () => {}, ...(ask ? { ask } : {}), spent: (x) => { usd += x; } }), spent: () => usd };
 }
 const skyr = { food: 'Skyr', amount: 500, unit: 'g', kcal: 315, protein: 55 };
 
@@ -66,4 +69,23 @@ it('has today planned and eaten at any hour, and nothing in the future', async (
     expect(await h.run('workout', { step: 'now', routine: '' })).toContain('Push');
     expect(h.prompt()).toContain('Skyr');
   }
+});
+
+it('hands a hard question to our own Coach: its idea waits for a yes, by tap or in words', async () => {
+  const less = (how: 'offer'): ModelReply => ({ say: 'Eat 200 kcal less for three weeks. Want that?', actions: [{ how, name: 'set_target', key: 'kcal', value: 2450 }] });
+  const { e, h, spent } = await talk(NOW, [less('offer'), less('offer')]);
+  const kcal = () => e.get<'settings'>('settings')!.targets.kcal, was = kcal();
+  expect(await h.run('ask_coach', { question: 'How do I lose a bit without losing strength?' })).toMatch(/200 kcal less[\s\S]*NOT SAVED YET/u);
+  expect(kcal()).toBe(was);
+  await h.accept(h.changes()[0].id);
+  expect([kcal(), h.changes()[0].state]).toEqual([2450, 'done']);
+  await h.undo(h.changes()[0].id);
+  expect(kcal()).toBe(was);
+  expect(await h.run('ask_coach', { question: 'What would you do then?' })).toContain('NOT SAVED YET');
+  expect(await h.run('do_idea', { idea: '' })).toMatch(/^SAVED: /u);
+  expect(await h.run('do_idea', { idea: '' })).toContain('NOTHING IS WAITING');
+  expect(kcal()).toBe(2450);
+  expect(h.changes().map((c) => c.state)).toEqual(['undone', 'done']);
+  expect(spent()).toBeCloseTo(0.02);
+  expect(await (await talk()).h.run('ask_coach', { question: 'Why?' })).toContain('NOT POSSIBLE');
 });

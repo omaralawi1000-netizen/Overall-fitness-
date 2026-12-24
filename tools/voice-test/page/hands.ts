@@ -6,10 +6,13 @@
  * the next sentence ("that leaves 90 grams") is the app's sum and not the model's.
  */
 import { apply, check, readProposal, type Proposal } from '../../../src/coach/actions';
-import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps, type PlanStep } from '../../../src/coach/change-plan';
+import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from '../../../src/coach/change-plan';
 import { buildFacts, renderFacts } from '../../../src/coach/facts';
 import { LOOK_BACK_TOOL, lookBack } from '../../../src/coach/look-back';
 import { currentSlot } from '../../../src/coach/own-log';
+import type { PlanStep } from '../../../src/coach/plan-words';
+import { newTalk, send, type Ask } from '../../../src/coach/send';
+import type { Offer } from '../../../src/coach/coach';
 import type { Engine } from '../../../src/engine/engine';
 import { finishWorkout } from '../../../src/engine/logWorkout';
 import type { SetPlan } from '../../../src/engine/model';
@@ -42,8 +45,13 @@ export const TOOLS: Tool[] = [
   { type: 'function', name: LOOK_BACK_TOOL.name, description: LOOK_BACK_TOOL.description, parameters: bare(LOOK_BACK_TOOL.input_schema) },
   { type: 'function', name: CHANGE_PLAN_TOOL.name, description: CHANGE_PLAN_TOOL.description, parameters: bare(CHANGE_PLAN_TOOL.input_schema) },
   tool('today', 'Today as it stands now: what is eaten, what is left, by id. Only needed when time has passed or something was undone on the screen.', {}),
+  tool('do_idea', 'They said yes to something that waits (NOT SAVED YET): do it now.', { idea: text('which one, its words as you got them. "" when only one waits') }),
   tool('undo_last', 'Take the last change back.', {}),
 ];
+/** the hard questions go to the app's own Coach, which knows everything about them and may change the plan itself */
+export const THINK_TOOL = tool('ask_coach', 'Your own deep thinking, with their whole log, all you know about training and food, and the plan in hand. Use it for anything that deserves thought: making or changing a plan, why a lift is stuck, how to cut or gain, how things hang together over weeks, a hard choice. It takes five to twenty seconds. Not for a quick look or for writing something down.', {
+  question: text('what they want, in their own words, with what was said before that matters') });
+export const SEARCH_TOOL = tool('search_web', 'Search the web for things out in the world: a product, a price, opening hours, a new study. Never for their own data. Takes a few seconds.', { query: text('what to search for') });
 /** Google's tool format has no additionalProperties */
 function bare(schema: object): object { const { additionalProperties: _, ...rest } = schema as Record<string, unknown>; return rest; }
 
@@ -62,8 +70,9 @@ export interface Hands {
   prompt(): string;
 }
 
-export function hands(e: Engine, o: { now: () => number; tz: string; changed: () => void }): Hands {
-  const changes: Change[] = [], offers = new Map<string, PlanStep[]>();
+/** `ask`: how the Coach's own brain is reached; `search`: one web search, answered in words */
+export function hands(e: Engine, o: { now: () => number; tz: string; changed: () => void; ask?: Ask; spent?: (usd: number) => void; search?: (query: string) => Promise<string> }): Hands {
+  const changes: Change[] = [], offers = new Map<string, PlanStep[]>(), thought = new Map<string, Offer>(), thinking = newTalk();
   let news: string[] = [];
   const at = () => ({ now: o.now(), tz: o.tz, lang: 'en' as const }), today = () => dayKeyAt(o.now(), o.tz);
   const show = (c: Change) => { changes.push(c); o.changed(); };
@@ -165,15 +174,52 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       }
       const id = newId(), label = does.slice('READY: '.length).split('. ')[0].replace(/\.$/u, '');
       offers.set(id, steps); show({ id, label, state: 'offer' });
-      return `NOT SAVED YET, it waits for a yes: ${does.slice('READY: '.length)} Say why in a sentence and ask. On a yes, call this again with told: yes.`;
+      return `NOT SAVED YET, it waits for a yes: ${does.slice('READY: '.length)} Say why in a sentence and ask. On a yes, call do_idea.`;
     },
     async today() { return renderFacts(buildFacts(e.allRecords(), { now: o.now(), tz: o.tz })).match(/^TODAY[\s\S]*?(?=\nBEFORE TODAY|\nUSUAL FOODS|\nLAST 28)/mu)?.[0] ?? totals(); },
+    async ask_coach(a) {
+      if (!o.ask) return 'NOT POSSIBLE right now. Answer from FACTS as well as you can, and say it is your first thought.';
+      const r = await send(e, thinking, str(a.question), { ask: o.ask, now: o.now(), tz: o.tz, lang: 'en', voice: true });
+      o.spent?.(r.ok ? r.answer.usd : r.usd);
+      if (!r.ok) return `NO ANSWER: ${r.error}`;
+      const { text: said, did, offers: ideas } = r.answer.shown;
+      // an offer that a yes in words just carried out is no longer waiting
+      for (const id of thought.keys()) if (!thinking.pending.some((x) => x.id === id)) { thought.delete(id); drop(id); }
+      for (const d of did) changes.push({ id: d.actionId, label: d.label, state: 'done' });
+      for (const x of ideas) { thought.set(x.id, x); changes.push({ id: x.id, label: x.label, state: 'offer' }); }
+      o.changed();
+      return `${said}${did.length ? `\nSAVED: ${did.map((d) => d.label).join('; ')}` : ''}${ideas.length ? `\nNOT SAVED YET, it waits for a yes: ${ideas.map((x) => x.label).join('; ')}. On a yes, call do_idea.` : ''}`;
+    },
+    async search_web(a) { return o.search ? o.search(str(a.query)) : 'NOT POSSIBLE right now.'; },
+    async do_idea(a) {
+      const all = changes.filter((c) => c.state === 'offer'), idea = str(a.idea).toLowerCase().trim();
+      const c = all.length === 1 ? all[0] : all.find((x) => idea && (x.label.toLowerCase().includes(idea) || idea.includes(x.label.toLowerCase())));
+      if (!c) return all.length ? `WHICH ONE? These wait: ${all.map((x) => x.label).join('; ')}` : 'NOTHING IS WAITING. When they asked for a change themselves, make it.';
+      const r = await agreed(c);
+      o.changed();
+      return 'why' in r ? `NOT SAVED: ${r.why}` : `SAVED: ${r.label}`;
+    },
     async undo_last() {
       const c = changes.filter((x) => x.state === 'done').at(-1);
       if (!c) return 'NOTHING TO UNDO';
       return (await back(c)) ? `UNDONE: ${c.label}. ${totals()}` : `COULD NOT UNDO: ${c.label}`;
     },
   };
+  /** a yes to what waits, tapped or said */
+  async function agreed(c: Change): Promise<{ label: string } | { why: string }> {
+    const idea = thought.get(c.id);
+    if (!idea) {
+      const p = plan(offers.get(c.id)!);
+      drop(c.id);
+      return p ? keep(p) : { why: 'it changed meanwhile' };
+    }
+    const ok = check(idea.proposal, 'command', { records: e.allRecords(), ...at(), workoutDeadline: idea.workoutScope?.deadlineAt });
+    const done = ok.ok ? await apply(e, ok, c.id, at(), idea) : { failed: ok.reason };
+    if ('failed' in done) return { why: done.failed };
+    thought.delete(c.id); thinking.pending = thinking.pending.filter((x) => x.id !== c.id);
+    Object.assign(c, { state: 'done', label: done.did.label });
+    return done.did;
+  }
   async function back(c: Change): Promise<boolean> {
     const r = await e.undo(c.id, { source: 'coach' });
     if (r.status === 'saved' || r.status === 'duplicate') c.state = 'undone';
@@ -193,11 +239,10 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       return answer + heard;
     },
     async accept(id) {
-      const steps = offers.get(id), c = changes.find((x) => x.id === id), p = steps && plan(steps);
-      if (!c || !p) return;
-      drop(id);
-      const r = await keep(p);
-      news.push('why' in r ? `they tapped yes to "${c.label}" but it could not be saved (${r.why})` : `they tapped yes: ${r.label}`);
+      const c = changes.find((x) => x.id === id && x.state === 'offer');
+      if (!c) return;
+      const was = c.label, r = await agreed(c);
+      news.push('why' in r ? `they tapped yes to "${was}" but it could not be saved (${r.why})` : `they tapped yes: ${r.label}`);
       o.changed();
     },
     async undo(id) {
@@ -229,4 +274,5 @@ Looking things up and doing things
 - It is only saved when the tool says SAVED. Then say it in a few words with what it means now ("Got it. Ninety grams of protein to go."). The screen shows the details and an Undo.
 - If a tool says it could not be saved, say so plainly and try the obvious fix yourself.
 - While you look something up you can keep talking, but don't announce it every time.
-- Search the web only for things out in the world: a product, a price, opening hours, a new study. Never for their own data.`;
+- Search the web only for things out in the world: a product, a price, opening hours, a new study. Never for their own data.
+- What deserves real thought you don't answer off the top of your head: call ask_coach. Say in a few words that you want to think about it, then give its answer in your own voice, short, and keep its numbers and its reasons.`;

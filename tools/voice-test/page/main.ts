@@ -4,9 +4,10 @@ import { buildFacts } from '../../../src/coach/facts';
 import { dayKeyAt } from '../../../src/engine/time';
 import { dayPlan } from '../../../src/engine/week';
 import { openDrafts } from '../../../src/engine/workout';
-import { hands, TOOLS, type Change } from './hands';
+import { claudeAsk } from '../../../src/coach/claude-web';
+import { hands, SEARCH_TOOL, THINK_TOOL, TOOLS, type Change } from './hands';
 import { person } from './person';
-import { VOICES, type Session, type Talk } from './voice';
+import { open as openVoice, VOICES, type Route, type Session, type Talk } from './voice';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const log = $('log'), state = $('state'), button = $<HTMLButtonElement>('talk'), sound = $<HTMLAudioElement>('sound'), ring = $('ring');
@@ -53,13 +54,20 @@ function changes(list: Change[]) {
     b.onclick = async () => { b.disabled = true; if (c.state === 'offer') await coach.accept(c.id); else if (!await coach.undo(c.id)) put(el('p', 'note', "Something was changed after that, so it can't be undone on its own.")); b.disabled = false; };
   }
 }
-const coach = hands(e, { now, tz, changed: () => { changes(coach.changes()); today(); } });
+/** which voices this PC can start and by which road, and whether the Coach's own brain and web search can be reached */
+const can = await fetch('/what').then((r) => r.json()) as { roads: Record<string, Route>; brain: boolean; search: boolean };
+/** what the thinking and the searches of this talk cost, besides the voice */
+let extra = 0;
+const coach = hands(e, { now, tz, changed: () => { changes(coach.changes()); today(); }, spent: (usd) => { extra += usd; },
+  ...(can.brain ? { ask: claudeAsk(() => 'on the PC', { lang: () => 'en', base: `${location.origin}/coach` }) } : {}),
+  ...(can.search ? { search: async (query) => { const r = await post<{ text: string; usd: number }>('/search', { query }); extra += r.usd; return r.text; } } : {}) });
 today();
 
-let picked = VOICES[0];
-$('voices').append(...VOICES.map((v) => {
+const voices = VOICES.filter((v) => !v.extra || location.search.includes('all'));
+let picked = voices.find((v) => can.roads[v.id]) ?? voices[0];
+$('voices').append(...voices.map((v) => {
   const b = el('button', '', v.name) as HTMLButtonElement;
-  b.type = 'button'; b.role = 'radio'; b.ariaChecked = String(v === picked);
+  b.type = 'button'; b.role = 'radio'; b.dataset.voice = v.id; b.ariaChecked = String(v === picked);
   b.onclick = () => { picked = v; for (const x of $('voices').children) x.ariaChecked = String(x === b); };
   return b;
 }));
@@ -72,8 +80,10 @@ button.onclick = () => { if (stop) stop(); else void start(); };
 async function start() {
   const voice = picked, lines = new Map<string, HTMLElement>(), told: object[] = [];
   let ended = false, talk: Talk | undefined, session: Session | undefined, mic: MediaStream | undefined, screen: { release(): Promise<void> } | undefined, ear: AudioContext | undefined;
+  const before = extra;
   let began = 0, usage: Record<string, unknown> | undefined, beat = 0, frame = 0, missed = 0, lastWord = now();
   const seconds = () => (began ? (now() - began) / 1000 : 0);
+  const used = () => ({ ...usage, extra: extra - before });
   const note = (kind: string, x: object) => told.push({ at: Math.round(seconds() * 10) / 10, kind, ...x });
 
   const finish = stop = (why) => {
@@ -85,8 +95,8 @@ async function start() {
     sound.srcObject = null;
     document.body.className = ''; button.ariaLabel = 'Start talking'; for (const b of $('voices').querySelectorAll('button')) b.disabled = false;
     if (session) {
-      void post<{ usd: number }>('/beat', { id: session.id, seconds: length, usage, over: true }, true).then((r) => { if (!stop) state.textContent = `${why ? `${why} ` : ''}${clock(length)}, ${cents(r.usd)}`; }).catch(() => {});
-      void post('/talk', { voice: voice.id, day: new Date().toISOString(), seconds: Math.round(length), usage, told }, told.length < 150).catch(() => {});
+      void post<{ usd: number }>('/beat', { id: session.id, seconds: length, usage: used(), over: true }, true).then((r) => { if (!stop) state.textContent = `${why ? `${why} ` : ''}${clock(length)}, ${cents(r.usd)}`; }).catch(() => {});
+      void post('/talk', { voice: voice.id, day: new Date().toISOString(), seconds: Math.round(length), usage: used(), told }, told.length < 150).catch(() => {});
     }
     state.textContent = why ?? '';
   };
@@ -96,9 +106,13 @@ async function start() {
   try {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).catch(() => { throw new Error('The microphone is off for this page. Allow it in Chrome and try again.'); });
     if (ended) return void mic.getTracks().forEach((t) => t.stop());
-    session = await post<Session>('/session', { voice: voice.id, instruction: coach.prompt(), tools: TOOLS });
+    const road = can.roads[voice.id];
+    if (!road) throw new Error(`${voice.name} needs the OpenRouter key on the PC.`);
+    // straight from Google the search is Google's own
+    const said = { instruction: coach.prompt(), tools: [...TOOLS, ...(can.brain ? [THINK_TOOL] : []), ...(can.search && road !== 'google' ? [SEARCH_TOOL] : [])] };
+    session = { ...await post<Session>('/session', { voice: voice.id, ...said }), ...said, route: road };
     if (ended) return void post('/beat', { id: session.id, seconds: 0, over: true });
-    talk = await voice.open(session, mic, sound, {
+    talk = await openVoice(session, mic, sound, {
       heard({ id, who, text }) {
         lastWord = now();
         let line = lines.get(id);
@@ -108,7 +122,7 @@ async function start() {
       },
       async call(name, args) { lastWord = now(); const t0 = now(), answer = await coach.run(name, args); note('tool', { name, args, answer, ms: now() - t0 }); return answer; },
       cut: () => note('cut', {}),
-      usage(kind, u) { usage = kind === 'total' ? u as Record<string, unknown> : add(usage ?? {}, u as Record<string, unknown>); },
+      usage(kind, u) { usage = kind === 'total' ? { ...usage, ...u } : add(usage ?? {}, u as Record<string, unknown>); },
       closed: (why) => finish(why),
     });
   } catch (x) { finish(x instanceof Error ? x.message : String(x)); return; }
@@ -118,7 +132,7 @@ async function start() {
   void navigator.wakeLock?.request('screen').then((w) => { if (ended) void w.release(); else screen = w; }).catch(() => {});
   beat = window.setInterval(() => {
     if (now() - lastWord > QUIET_MS) return finish('It went quiet, so I ended the talk.');
-    void post<{ stop: boolean; why: string; usd: number }>('/beat', { id: session!.id, seconds: seconds(), usage }).then((r) => { missed = 0; if (ended) return; if (r.stop) finish(r.why); else spent = r.usd; }, () => { if (++missed >= 3) finish('The PC stopped answering.'); });
+    void post<{ stop: boolean; why: string; usd: number }>('/beat', { id: session!.id, seconds: seconds(), usage: used() }).then((r) => { missed = 0; if (ended) return; if (r.stop) finish(r.why); else spent = r.usd; }, () => { if (++missed >= 3) finish('The PC stopped answering.'); });
   }, 5000);
 
   // the ring moves with whoever is speaking

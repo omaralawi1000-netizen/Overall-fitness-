@@ -1,0 +1,38 @@
+/**
+ * Sound for the voices that come over a WebSocket: the microphone out as small pieces of raw sound, the coach's pieces back
+ * in one unbroken line. What the coach says plays through the page's own <audio>, so the phone's echo canceller hears it.
+ */
+const RATE = 24_000, PIECE = 960; // 40 ms
+const WORKLET = `registerProcessor('mic', class extends AudioWorkletProcessor {
+  constructor() { super(); this.b = new Int16Array(${PIECE}); this.n = 0; }
+  process([[c]]) {
+    if (c) for (const x of c) { this.b[this.n++] = Math.max(-1, Math.min(1, x)) * 32767; if (this.n === ${PIECE}) { this.port.postMessage(this.b.slice().buffer); this.n = 0; } }
+    return true;
+  }
+});`;
+
+export interface Sound { say(piece: string): void; hush(): void; close(): void }
+
+export async function soundLine(mic: MediaStream, play: HTMLAudioElement, out: (piece: string) => void): Promise<Sound> {
+  const ctx = new AudioContext({ sampleRate: RATE }), url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+  await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url); await ctx.resume();
+  const ear = new AudioWorkletNode(ctx, 'mic', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' }), mouth = ctx.createMediaStreamDestination();
+  ctx.createMediaStreamSource(mic).connect(ear);
+  ear.port.onmessage = ({ data }) => out(btoa(String.fromCharCode(...new Uint8Array(data as ArrayBuffer))));
+  play.srcObject = mouth.stream; void play.play().catch(() => {});
+  let next = 0; const playing = new Set<AudioBufferSourceNode>();
+  return {
+    say(piece) {
+      const raw = Uint8Array.from(atob(piece), (c) => c.charCodeAt(0)), pcm = new Int16Array(raw.buffer, 0, raw.length >> 1);
+      if (!pcm.length) return;
+      const b = ctx.createBuffer(1, pcm.length, RATE), c = b.getChannelData(0), s = ctx.createBufferSource();
+      for (let i = 0; i < pcm.length; i++) c[i] = pcm[i] / 32768;
+      s.buffer = b; s.connect(mouth); s.onended = () => playing.delete(s); playing.add(s);
+      // a little room when the line ran dry, so uneven delivery doesn't crackle
+      if (next < ctx.currentTime) next = ctx.currentTime + 0.08;
+      s.start(next); next += b.duration;
+    },
+    hush() { for (const s of playing) s.stop(); playing.clear(); next = 0; },
+    close() { ear.port.onmessage = null; void ctx.close(); },
+  };
+}
