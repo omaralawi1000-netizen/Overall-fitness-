@@ -428,6 +428,13 @@ describe('the calls to Claude', () => {
     const { bodies } = await run([json([use('look_back', {})], 'tool_use'), json([answer])], (x) => ({ look: lookTool(x, 1) }));
     expect(bodies[0].tool_choice).toBeUndefined();
     expect(bodies[1].tool_choice).toEqual({ type: 'none' });
+    // the same change called again, or one the app doesn't know: the round after it may only answer (24 Dec, five rounds for one "yeah")
+    const plan = (says: string): TurnTools['plan'] => ({ tools: [{ name: 'change_plan', description: 'd', input_schema: { type: 'object' } }], note: 'P', run: () => says, left: () => true });
+    const again = await run([json([use('change_plan', { change: 'x' })], 'tool_use'), json([answer])], () => ({ plan: plan('NOTHING NEW: you prepared exactly that already.') }));
+    expect(again.bodies[1].tool_choice).toEqual({ type: 'none' });
+    const ready = await run([json([use('change_plan', { change: 'swap' })], 'tool_use'), json([answer])], () => ({ plan: plan('READY: Push: a → b.') }));
+    expect(ready.bodies[1].tool_choice).toBeUndefined();
+    expect(JSON.stringify(ready.bodies[1].messages)).toContain('done and counts');
     const spent = await run([json([use('search', { query: 'x' })], 'tool_use'), json([answer])], (x) => ({ look: lookTool(x), search: { note: 'S', run: async () => 'page', left: () => false } }));
     expect(spent.bodies[1].tool_choice).toEqual({ type: 'none' });
     const long = await run(Array.from({ length: 6 }, () => json([use('look_back', {})], 'tool_use')), (x) => ({ look: lookTool(x, 99) }));

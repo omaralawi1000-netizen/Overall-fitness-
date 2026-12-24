@@ -8,17 +8,17 @@ import { type LogCtx, type Logged, type Why } from '../engine/log';
 import { addSetTo, correctExercise, deleteWorkout, draftWorkout, finishWorkout, fixSet, fixWorkout, logWorkout, markNotDone, removeExerciseFrom, removeSet, type SetInput } from '../engine/logWorkout';
 import { adjustRest, changeSet, discardWorkout, dropSet, noteExercise, pauseWorkout, renameWorkout, resumeWorkout, skipRest, undoneSet } from '../engine/liveWorkout';
 import type { Op } from '../engine/plan';
-import { editRoutine } from '../engine/routines';
+import { editRoutine, minutesOf } from '../engine/routines';
 import { fmtNum } from '../engine/units';
-import { exerciseInfo, exerciseName, routineList } from '../engine/training';
+import { exerciseInfo, exerciseName, routineList, startEmpty, startRoutine } from '../engine/training';
 import { after, didNotTrain } from '../engine/week';
 import { elapsedMs, forgotten, openDrafts, restLeftMs, sessionDay, setsOf, shownNumber, trainedSec } from '../engine/workout';
 import { settingsIn } from '../engine/log';
 import { currentSlot } from './own-log';
 import { dayIs } from './in-app-food';
-import { daysIn, type Env, findExercise, findRoutine, type PlanStep, timeIn, titleOf, type Tried } from './plan-words';
+import { daysIn, type Env, findExercise, findRoutine, itemsIn, listed, type PlanStep, timeIn, titleOf, type Tried } from './plan-words';
 
-export const WORKOUT_CHANGES = new Set(['finish', 'discard', 'pause', 'resume', 'rest', 'fix_set', 'fix_workout', 'wrong_exercise', 'same_workout', 'not_trained', 'exercise_note']);
+export const WORKOUT_CHANGES = new Set(['start', 'finish', 'discard', 'pause', 'resume', 'rest', 'fix_set', 'fix_workout', 'wrong_exercise', 'same_workout', 'not_trained', 'exercise_note']);
 
 const WHY: Partial<Record<Why, string>> = { missing: 'it is not there any more', same: 'it is like that already', badNumber: 'that number can not be right', future: 'that would end later than now', open: 'that workout is still running', measure: 'it is counted another way, so its numbers would be wrong: remove it and log the right one', empty: 'nothing is ticked in it', badTime: 'that is not a time', unknownExercise: 'the app does not know that exercise' };
 const says = (r: Logged, label: string, more?: string): Tried => (r.ok ? { ops: r.action.ops!, label, ...(more ? { says: more } : {}) } : { why: WHY[r.why] ?? 'it could not be done' });
@@ -52,6 +52,18 @@ export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried 
   const counted = (x: Session) => { const sets = setsOf(records, x.id).flatMap((g) => g.sets.filter((k) => k.type === 'working' && !k.skipped)); return { done: sets.filter((k) => k.done).length, all: sets.length }; };
 
   switch (s.change) {
+    // "just give me something": a workout that stands in no plan, aimed at today's numbers like any other
+    case 'start': {
+      if (open) return { why: `${open.name} is open: put exercises in it with change_plan add, or finish or discard it first` };
+      if (day && day !== env.today) return { why: 'it begins right now: for another day make a routine with change_plan new and give it the day' };
+      const own = to ? undefined : findRoutine(records, thing), read = own || !to ? undefined : itemsIn(records, to);
+      if (read && 'why' in read) return read;
+      const called = own?.name ?? (thing || t('Workout', 'Træning')), items = own?.items ?? read?.items, restDefaultSec = settingsIn(records)?.restDefaultSec;
+      if (!items?.length) return { ops: startEmpty({ now: env.now, day: env.today, name: called }).ops, label: t('Started an empty workout', 'Startede en tom træning'), says: ' It has no exercises: they add them, or you do with their sets.' };
+      const { ops } = startRoutine({ routine: own ?? { name: called, items }, records, now: env.now, day: env.today, restDefaultSec });
+      const aims = items.flatMap((i, n) => { const slot = ops.flatMap((x) => (x.op === 'create' && x.record.kind === 'slot' && x.record.order === n ? [x.record.id] : []))[0], first = ops.flatMap((x) => (x.op === 'create' && x.record.kind === 'set' && x.record.slotId === slot && x.record.type === 'working' ? [x.record as unknown as WorkSet] : []))[0]?.planned; return first?.kg ? [`${titleOf(i.exerciseId, records)} ${first.kg} kg`] : []; });
+      return { ops, label: `${t('Started', 'Startede')} ${called}: ${listed(records, items)}`, says: ` About ${minutesOf({ items })} min.${aims.length ? ` Today's weights, from their log: ${aims.join(', ')}.` : ' No weights from before: tell them to pick one they could do a few more reps with.'}${own ? '' : ' It is only for today and changes nothing in the plan.'}` };
+    }
     case 'finish': {
       if (!open) return { why: `no workout is open. The last ones: ${recent()}` };
       const minutes = minutesIn(to), late = forgotten(records, open, env.now), n = counted(open);

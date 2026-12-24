@@ -7,7 +7,7 @@
 export const PAGES = {
   home: ['Home', 'Hjem'], train: ['Train', 'Træning'], food: ['Food', 'Mad'], health: ['Health', 'Sundhed'], you: ['You', 'Dig'],
   week: ['Your week', 'Din uge'], routines: ['Your routines', 'Dine programmer'], log: ['Your log', 'Din log'], goals: ['Goals', 'Mål'],
-  review: ['Weekly review', 'Ugens tilbageblik'], strength: ['Strength', 'Styrke'], settings: ['Settings', 'Indstillinger'], sleep: ['Sleep and recovery', 'Søvn og restitution'], add_food: ['Add food', 'Tilføj mad'],
+  review: ['Weekly review', 'Ugens tilbageblik'], strength: ['Strength', 'Styrke'], settings: ['Settings', 'Indstillinger'], sleep: ['Sleep and recovery', 'Søvn og restitution'], workout: ['the workout', 'træningen'], add_food: ['Add food', 'Tilføj mad'],
 } as const satisfies Record<string, readonly [string, string]>;
 export type Page = keyof typeof PAGES;
 

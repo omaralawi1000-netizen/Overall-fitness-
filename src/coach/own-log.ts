@@ -106,7 +106,8 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
   if (fix) {
     const session = open ?? finishedOn(c.records, p.day, dayStart);
     const done = session ? setsOf(c.records, session.id).filter((g) => g.slot.exerciseId === id).flatMap((g) => g.sets).filter((s) => s.done && (type === 'working' || s.type === 'warmup')).sort((a, b) => a.done!.at - b.done!.at || a.order - b.order).slice(-p.sets) : [];
-    if (!done.length) return { why: 'no such set' };
+    // nothing to put right yet: then it is the first one ("correction" said of a set that was never logged)
+    if (!done.length) return open ? sets(c, { ...p, exercise: `${id}${type === 'warmup' ? ' warm-up' : ''}` }, today, dayStart) : { why: 'no such set' };
     return { label: `${da ? 'rettede' : 'corrected'} ${label}${dayPart(p.day, today, da)}`, ops: [...done.map((s): Op => { const { entered, ...was } = s.done!; return { op: 'update', id: s.id, ifRev: s.rev, set: { done: { ...was, ...(p.kg > 0 ? { kg: p.kg } : entered ? { entered } : {}), reps: p.reps } } }; }), { op: 'update', id: session!.id, ifRev: session!.rev, set: {} }] };
   }
   if (open) {

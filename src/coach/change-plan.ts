@@ -23,7 +23,7 @@ import { openDrafts, paired, runs, setsOf } from '../engine/workout';
 import { guideFor, pageNamed, type Page } from './app-guide';
 import { frozen, inApp, inAppStep, whichDay } from './in-app';
 import type { ToolSpec } from './look-back';
-import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, numbersOf, type PlanStep, timeIn, titleOf, type Tried, unread, WD, weekdays, weightOf } from './plan-words';
+import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, itemsIn, listed, NOTHING_NEW, numbersOf, type PlanStep, RANGE, timeIn, titleOf, type Tried, unread, WD, weekdays, weightOf } from './plan-words';
 import { DAYS } from './training-facts';
 
 export const CHANGE_PLAN_TOOL: ToolSpec = {
@@ -78,12 +78,6 @@ const REFUSED: Partial<Record<Refused['why'], string>> = {
   rotation: 'their routines go in turn, without fixed weekdays: use week to give them days', paused: 'that day is in a break: end it first with back', notPlanned: 'it is not planned on that day', badTime: 'that is not a time',
 };
 
-const RANGE = (i: RoutineItem, records: AnyRecord[]) => {
-  const type = exerciseInfo(i.exerciseId, records).logType;
-  return type === 'duration' ? `${i.workingSets ?? 3}x${i.targetDurationSec ?? 40}s` : type === 'distance' ? (i.targetDistanceM ? `${i.workingSets ?? 1}x${i.targetDistanceM}m` : `${i.workingSets ?? 1}x`)
-    : `${i.workingSets ?? 3}x${i.repMin === i.repMax ? i.repMin : `${i.repMin}-${i.repMax}`}`;
-};
-const listed = (records: AnyRecord[], items: RoutineItem[]) => runs(items).map((run) => run.map((i) => `${titleOf(i.exerciseId, records)} ${RANGE(i, records)}${i.note ? ` (note: ${i.note})` : ''}`).join(' + ')).join(', ');
 /** Two of a list to be done in turn: the later one moves up behind the earlier (and what that is in turn with already). `to` null: exercise `a` stands alone again. */
 function inTurn<T extends { id: string; supersetGroup?: string }>(list: T[], a: string, to: string | null): { order: T[]; groups: (string | undefined)[] } | { why: string } {
   const run = runs(list).find((r) => r.some((x) => x.id === a))!;
@@ -144,16 +138,9 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
     case 'swap': case 'add': case 'remove': case 'numbers': case 'order': case 'together': return exerciseStep();
     case 'gear': return gearStep();
     case 'new': {
-      const items: RoutineItem[] = [];
-      for (const [part, more] of s.to.split(/[;\n]|,(?!\d)(?!\s*(?:rest|pause|hvil)\b)/iu).flatMap((x) => { const each = x.split(/\s\+\s/u).map((y) => y.trim()).filter(Boolean); return each.map((y, k) => [y, k > 0] as const); })) {
-        // the numbers start at the first figure that isn't in a name; "21s" is no name in the app
-        const m = /^(.*?)\s*[:,]?\s*(\d.*)?$/u.exec(part)!, got = findExercise(records, m[1].trim() || part);
-        if (!('id' in got)) return { why: `"${m[1].trim()}" is not an exercise in the app. Closest: ${got.close.join(', ') || 'nothing'}` };
-        if (items.some((i) => i.exerciseId === got.id)) return { why: `${titleOf(got.id, records)} is in it twice` };
-        if (more) items.at(-1)!.supersetGroup ??= newId('ss');
-        items.push({ ...newItem(records, got.id, numbersOf(m[2] ?? '')), ...(more ? { supersetGroup: items.at(-1)!.supersetGroup } : {}) });
-      }
-      if (!items.length) return { why: 'to needs the exercises' };
+      const read = itemsIn(records, s.to);
+      if ('why' in read) return read;
+      const { items } = read;
       const e = createRoutine(records, { name: s.routine, items });
       if (!e.ok) return { why: 'it needs a name in routine' };
       const made = (e.ops[0] as { record: unknown }).record as Routine;
@@ -224,7 +211,7 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       return edit(pause(records, { today, from: days?.[0] ?? today, ...(to ? { to } : {}), reason }));
     }
     case 'back': return edit(resume(records, { today, ...(days ? { day: days[0] } : {}) }));
-    default: return { why: `there is no change called "${s.change}"` };
+    default: return { why: `${NO_CHANGE} "${s.change}"` };
   }
 
   function exerciseStep(): Tried {
@@ -552,11 +539,20 @@ const TOO_LONG = 3000;
 /** "set it up", "gem den": told to put a plan in, not only to write one */
 const GO = /(?<!\p{L})(?:set (?:it|this|that|them|me) up|save|use (?:it|this|that)|put (?:it|this|them) in|go ahead|do it|start (?:it|this|with it)|switch (?:me )?(?:to|over)|replace my|sæt (?:det|den|dem|mig) (?:op|i gang)|gem|læg (?:det|den|dem) ind|brug (?:det|den)|skift til|erstat min)(?!\p{L})/iu;
 
+const NO_CHANGE = 'there is no change called';
+/** The step this one puts right: the same exercise, goal, setting or new routine said again, better. "5 sets" and then "5x5" is one change, not two on a button. */
+function betterOf(steps: PlanStep[], s: PlanStep): number {
+  if (!['numbers', 'swap', 'goal', 'setting', 'new', 'week', 'start'].includes(s.change)) return -1;
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  return steps.findIndex((x) => x.change === s.change && (['week', 'start'].includes(s.change) || (same(x.routine, s.routine) && same(x.exercise, s.exercise) && same(x.when, s.when)))
+    && (s.change !== 'numbers' || Object.keys({ ...numbersOf(x.to), ...(weightOf(x.to) ? { kg: 1 } : {}) }).every((k) => k in { ...numbersOf(s.to), ...(weightOf(s.to) ? { kg: 1 } : {}) })));
+}
+
 /** What a turn holds while the model works with its hands: the steps of both tools, as one change. */
 export interface PlanDesk { run: (input: unknown) => string; steps: () => PlanStep[]; told: () => boolean; left: () => boolean; /** the page the answer opens with a button (in-app.ts) */ page: () => Page | undefined }
-export function planDesk(records: AnyRecord[], env: Env, said = ''): PlanDesk {
-  // a whole new plan takes the place of the week they have: they read it first, unless they said to set it up
-  const go = GO.test(said), whole = (xs: PlanStep[]) => !go && xs.some((x) => x.change === 'new') && xs.some((x) => x.change === 'week');
+export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false): PlanDesk {
+  // a whole new plan takes the place of the week they have: they read it first, unless they said to set it up or just said yes to it
+  const go = yes || GO.test(said), whole = (xs: PlanStep[]) => !go && xs.some((x) => x.change === 'new') && xs.some((x) => x.change === 'week');
   let steps: PlanStep[] = [], told = true, calls = 0, page: Page | undefined;
   return {
     steps: () => steps, told: () => told && !whole(steps), left: () => calls < PLAN_LIMITS.calls, page: () => page,
@@ -570,19 +566,20 @@ export function planDesk(records: AnyRecord[], env: Env, said = ''): PlanDesk {
       if (change === 'open') {
         page = pageNamed(thing || s.to);
         if (page === 'home' && !/home|hjem|forside|start/iu.test(said)) { page = undefined; return 'NOT POSSIBLE: nobody needs a button to the home screen. Answer without one.'; }
+        if (page === 'workout' && !openDrafts(records).length) { page = undefined; return 'NOT POSSIBLE: no workout is open. do_in_app start begins one.'; }
         return page ? `READY: a button to ${page} stands under your reply. Say in a sentence what is there.` : `NOT POSSIBLE: no page is called "${thing || s.to}".`;
       }
       const doubt = mine && whichDay(s, env);
       if (doubt) return `NOT POSSIBLE yet: ${doubt}.`;
       s = mine ? frozen(s, env.today) : { ...s, when: dated(s.when || (FROM_NOW.has(s.change) ? 'today' : ''), env.today), ...(['move', 'swap_days', 'break'].includes(s.change) && !EVERY.test(s.when) ? { to: dated(s.to, env.today) } : {}) };
       if (s.change === 'clear') { steps = []; told = true; page = undefined; return 'Nothing is prepared now.'; }
-      const before = planSteps(records, steps, env), now = 'ops' in before ? after(records, before, env.today) : records;
+      const at = betterOf(steps, s), before = planSteps(records, at < 0 ? steps : steps.slice(0, at), env), now = 'ops' in before ? after(records, before, env.today) : records;
       if (s.change === 'ideas') return ideas(now, s, env);
-      if (steps.some((x) => JSON.stringify(x) === JSON.stringify(s))) return 'You prepared exactly that already.';
-      const next = planSteps(records, [...steps, s], env);
-      if ('why' in next) return `NOT POSSIBLE: ${next.why}.${steps.length ? ' What you prepared before stays.' : ' Nothing is prepared.'}`;
+      if (steps.some((x) => JSON.stringify(x) === JSON.stringify(s))) return `${NOTHING_NEW}: you prepared exactly that already, and it counts. Write your answer now.`;
+      const put = (x: PlanStep) => (at < 0 ? [...steps, x] : steps.map((y, i) => (i === at ? x : y))), next = planSteps(records, put(s), env);
+      if ('why' in next) return next.why.startsWith(NO_CHANGE) ? `${NOTHING_NEW}: ${next.why}. Food, sets, sport, water, weight and sleep are logged with an action of your reply, not here. Write your answer now.` : `NOT POSSIBLE: ${next.why}.${steps.length ? ' What you prepared before stays.' : ' Nothing is prepared.'}`;
       const one = tryStep(now, s, env);
-      steps = [...steps, { ...s, ...('made' in one ? one.made : {}) }];
+      steps = put({ ...s, ...('made' in one ? one.made : {}) });
       if (!/^(?:y|j)/iu.test(text(o.told))) told = false;
       return `READY: ${'label' in one ? one.label : next.label}.${'says' in one ? one.says ?? '' : ''}${mine ? '' : sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${told && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : told && !whole(steps) ? ` It is saved with your reply, and the app shows that line with an Undo, so don't say it is done. ${mine ? 'Answer in a sentence, with a figure from above when it helps.' : 'Say what it means for their training, in a sentence or two.'}` : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
     },

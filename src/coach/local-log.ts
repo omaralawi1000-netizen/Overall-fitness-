@@ -22,7 +22,7 @@ import { isNamed } from '../food/search';
 import { bareCount, foodAnywhere, isKindOf, readSurely, sameSize } from '../food/sure';
 import type { Food } from '../food/types';
 import { activityInput, mealAt, type Meal, type Proposal } from './actions';
-import type { ModelReply, Offer } from './coach';
+import { accepts, type ModelReply, type Offer, OFFERS } from './coach';
 import { logDate } from './log-date';
 import { bodyReading } from './untrusted';
 import type { SetContext } from './set-log';
@@ -377,15 +377,17 @@ function settle(c: LocalContext, records: AnyRecord[], acts: Act[], said: string
 
 // ── yes, no and undo ─────────────────────────────────────
 
-const YES = /^\s*(?:(?:ja|jo|jep|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|correct|right|rigtigt|det er det|it is|that['’]s right|det er rigtigt|do it|gør det|go ahead|log it|log det|please|tak)(?![\p{L}])[\s,.!]*)+$/iu;
 const NO = /^\s*(?:no|nope|nej|niks)(?![\p{L}])[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
 const OURS: Proposal['name'][] = ['log_water', 'log_weight', 'log_activity', 'undo_last', 'move_session', 'move_planned', 'start_workout'];
-/** "yes" or "no" to a change the phone itself put on a button (any button, when there is no key). */
+/** "yes" or "no" to the button under the last answer: that change, at once. When the answer asked more than that one thing, or
+ * something else, the model reads it. "yeah" to a beginner's plan took the model 14.9 seconds (24 Dec). */
 export function localYesNo(c: LocalContext, text: string): ModelReply | undefined {
-  const offer = c.talk.pending.length === 1 ? c.talk.pending[0] : undefined;
-  if (!offer || !(c.noKey || OURS.includes(offer.proposal.name))) return;
+  const offer = c.talk.pending.length === 1 ? c.talk.pending[0] : undefined, last = c.talk.convo.at(-1);
+  const asked = last?.role === 'coach' && (last.text.match(/\?/gu) ?? []).length === 1 && OFFERS.test(last.text);
+  if (!offer || !(c.noKey || asked || OURS.includes(offer.proposal.name))) return;
   if (NO.test(text)) return say(c, 'Okay, I’ll leave it.', 'Okay, jeg lader det være.');
-  if (YES.test(text)) return say(c, 'Okay.', 'Okay.', [{ how: 'do', ...offer.proposal }]);
+  if (!accepts(text)) return;
+  return offer.proposal.name === 'change_plan' ? { ...say(c, 'Done.', 'Klaret.'), actions: [{ how: 'do', ...offer.proposal }] } : say(c, 'Okay.', 'Okay.', [{ how: 'do', ...offer.proposal }]);
 }
 
 const UNDO = /^(?:(?:no|nej|ups|oops|wait|vent|ok|please|hov)[,.!\s]+)*(?:undo|fortryd|annuller|roll back|take (?:that|it) back|tag (?:lige )?(?:det|den)(?: (?:sidste|seneste)(?: (?:logning|registrering|ændring|ting))?)? tilbage|(?<removes>delete|remove|slet|fjern)(?=\s+(?:that|it|det|the last|det sidste|den sidste)))(?:\s+(?<what>.+?))?[.!\s]*$/iu;

@@ -121,7 +121,13 @@ describe('an exercise', () => {
     expect(say(st('add', { exercise: 'face pull' }))).toContain('say which routine');
     expect(say(st('numbers', { exercise: 'bench', to: 'heavier' }))).toContain('to needs numbers');
     expect(say(st('dance'))).toContain('there is no change called "dance"');
-    for (const x of [undefined, null, 'swap', {}, { change: 4 }]) expect(planDesk(p.all(), p.env()).run(x)).toMatch(/^NOT POSSIBLE/);
+    for (const x of [undefined, null, 'swap', {}, { change: 4 }]) expect(planDesk(p.all(), p.env()).run(x)).toMatch(/^NOTHING NEW/);
+  });
+  it('a better version of a step takes its place, and the same again says so', async () => {
+    const p = await person(), d = planDesk(p.all(), p.env()), first = st('numbers', { exercise: 'bench', routine: 'push', to: '5 sets' });
+    expect(d.run(first)).toMatch(/^READY/); expect(d.run(first)).toMatch(/^NOTHING NEW: you prepared exactly that already/);
+    expect(d.run(st('numbers', { exercise: 'bench', routine: 'push', to: '5x5' }))).toMatch(/^READY/); expect(d.steps().map((x) => x.to)).toEqual(['5x5']);
+    expect(d.run(st('numbers', { exercise: 'bench', routine: 'push', to: 'rest 180' }))).toMatch(/^READY/); expect(d.steps()).toHaveLength(2);
   });
 });
 

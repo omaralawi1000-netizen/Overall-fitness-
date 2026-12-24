@@ -10,7 +10,7 @@ import type { Photo } from './photo';
 import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { sameLift } from './own-log';
-import { recountToday } from './recount';
+import { recountFoods, recountToday } from './recount';
 import type { Page } from './app-guide';
 import { inApp } from './in-app';
 import { commandScope, planFits, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
@@ -361,7 +361,7 @@ function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined 
 }
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
-const ACCEPT = /^\s*(?:(?:ja|jo|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|do it|gør det|go ahead|kør|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) it (?:up|in)|let['’]?s do it|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))\b[\s,.!]*)+$/iu;
+const ACCEPT = /^\s*(?:(?:ja|jo|jep|jada|yes|yeah?|yeh|yep|yup|yh|ok|okay|alright|sure|absolutely|definitely|of course|why not|klart|selvfølgelig|gerne|fint|fine|correct|right|rigtigt|it is|that['’]s right|det er (?:det|rigtigt)|do it|gør det|go ahead|go for it|kør(?: (?:på|bare))?|bare|log (?:it|det)|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) it (?:up|in)|let['’]?s (?:do it|go)|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))(?!\p{L})[\s,.!]*)+$/iu;
 /** the person's whole message is a yes to the last Apply button ("yes", "ok do it", "ja tak") */
 export const accepts = (text: string): boolean => ACCEPT.test(text);
 
@@ -478,6 +478,8 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
   return da ? `Jeg kunne ikke ${what}, så intet er ændret.${why}` : `I couldn't ${what}, so nothing was changed.${why}`;
 }
 
+/** the one question in an answer offers something: "Want me to put it in your plan?" */
+export const OFFERS = /(?:want me to|shall i|should i|do you want|would you like|is it ok if i|skal jeg|vil du have|må jeg)(?!\p{L})[^?]*\?/iu;
 /** the app's own line under an answer whose change waits on the Apply button; once the person taps it the line is no
  *  longer true, so the page leaves it out (13 Dec preview run) */
 export const OFFER_LINES = {
@@ -583,6 +585,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       continue;
     }
     let commandText = ctx.personText;
+    if (proposal.name === 'log_sets' && !proposal.day) proposal = { ...proposal, day: logDate(ctx.personText, ctx.sheet.now.day).day ?? ctx.sheet.now.day };
     if (proposal.name === 'log_food' || proposal.name === 'log_weight' || proposal.name === 'log_water') {
       let when = logDate(ctx.personText, ctx.sheet.now.day);
       const given = agreed || ((local || trusted) && proposal.day);
@@ -738,7 +741,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     const advice = withoutClaims(waiting && !did.length ? withoutDone(withoutTally(text)) : waiting ? withoutTally(text) : text, completed)
       // what a dropped sentence left behind in brackets: "(Push)."
       .replace(/(^|[.!?]\s+)\([^()]{1,60}\)[.!]?(?=\s|$)/gu, '$1').replace(/ {2,}/g, ' ').trim();
-    let receipt = offers.length
+    // "Want me to put it in?" says by itself that nothing has changed
+    let receipt = offers.length && OFFERS.test(sentencesOf(advice).at(-1) ?? '') ? '' : offers.length
       ? OFFER_LINES[da ? 'da' : 'en'][did.length ? 'rest' : 'one']
       : did.length || (unasked && advice) ? '' : (da ? 'Jeg har ikke gemt nogen ændring.' : "I haven't saved a change.");
     // A read-only follow-up can refer to an earlier write. Quote its actual receipt when it still holds.
@@ -753,9 +757,15 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // Only the stored receipt may name the changed amount, food or session. Preserve independent coaching advice.
   if (did.length && !failed.length) text = withoutClaims(text, []);
   if (!failed.length) text = groundTargetStatements(text, ctx.sheet.person.targets, did.map(d => d.proposal), ctx.personText, ctx.lang);
+  if (did.length && !failed.length) {
+    const guesses = reply.actions.flatMap((a) => (a.how === 'do' && a.name === 'log_food' ? [a] : [])), foods = did.flatMap((d) => (d.proposal.name === 'log_food' ? [d.proposal] : []));
+    if (guesses.length === foods.length) text = recountFoods(text, foods.map((now, i) => ({ was: guesses[i], now })), ctx.lang);
+  }
   if (did.length && !failed.length) text = recountToday(text, ctx.sheet, buildFacts(e.allRecords(), { now: ctx.now, tz: ctx.tz }), ctx.lang, guessedToday(reply.actions, ctx.sheet.now.day));
   text = plainDates(listLines(text), ctx.sheet.now.day, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
+  // a workout that just began is one tap away
+  const opened = reply.open ?? (did.some((d) => d.name === 'start_workout' || (d.proposal.name === 'change_plan' && d.proposal.steps.some((s) => s.change === 'start'))) ? 'workout' : undefined);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
-  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(reply.open ? { open: reply.open } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
+  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(opened ? { open: opened } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
 }

@@ -374,8 +374,8 @@ function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, work
 /** What an older routine without a number of sets gets. */
 export const SETS = 3;
 
-/** A workout from a routine, every set aimed at today's suggestion. From a one-day copy it counts as the routine's own. */
-export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: number; day: string; restDefaultSec?: number }): { id: string; ops: Op[] } {
+/** A workout from a routine, every set aimed at today's suggestion. From a one-day copy it counts as the routine's own; exercises with only a name over them (the Coach's "something for today") are nobody's. */
+export function startRoutine(o: { routine: Routine | Pick<Routine, 'name' | 'items'>; records: AnyRecord[]; now: number; day: string; restDefaultSec?: number }): { id: string; ops: Op[] } {
   const history = performancesByExercise(o.records, o.routine.items.map((it) => it.exerciseId));
   const slots = o.routine.items.map((it, i) => {
     const past = pastOf(history.get(it.exerciseId) ?? [], o.routine.items.slice(0, i).filter((y) => y.exerciseId === it.exerciseId).length);
@@ -387,7 +387,7 @@ export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: n
     if (it.targetDistanceM) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, distanceM: s.planned?.distanceM ?? it.targetDistanceM };
     return { exerciseId: it.exerciseId, note: it.note, supersetGroup: it.supersetGroup, sets, restSec: it.restSec ?? o.restDefaultSec };
   });
-  return startSession({ now: o.now, day: o.day, name: o.routine.name, routineId: baseId(o.routine), slots });
+  return startSession({ now: o.now, day: o.day, name: o.routine.name, ...('id' in o.routine ? { routineId: baseId(o.routine) } : {}), slots });
 }
 
 /** An empty workout. */

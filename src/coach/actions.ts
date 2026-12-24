@@ -20,7 +20,7 @@ import { asLogged, foodRecord, measure, scale, type Quantity } from '../food/log
 import { foodById, foodName, loggedName } from '../food/library';
 import { fatFits, saidFat, searchFoods } from '../food/search';
 import { logOnlyFoods, usualFoods } from '../food/recent';
-import { foodAnywhere } from '../food/sure';
+import { foodAnywhere, saidCooked } from '../food/sure';
 import type { Food } from '../food/types';
 import { planStamp, planSteps } from './change-plan';
 import type { PlanStep } from './plan-words';
@@ -133,7 +133,21 @@ function catalogDiffers(a: Food, b: Food): boolean {
 }
 
 /** Resolve an unambiguous weighed/measured food against custom items, DTU official foods, and Danish OFF products. */
-function matchCatalogFood(foodName: string, amount: number, unit: FoodUnit, records: AnyRecord[], now: number) {
+type Match = { food: Food; measure: NonNullable<ReturnType<typeof measure>>; nutrients: FoodLog['nutrients']; dataSource: FoodLog['dataSource']; estimated: boolean };
+/**
+ * "150 g of chicken" is eaten cooked, and the food table's plain chicken, rice and pasta are raw: 200 g of rice stood as 708
+ * kcal of dry rice, and lunch lost 17 g of protein (24 Dec). The Coach has read the whole message, so its own estimate says
+ * which it was: near the raw one, that; else the cooked kind nearest to it; else the estimate itself.
+ */
+function asEaten(raw: Match, name: string, amount: number, unit: 'g' | 'ml', said: { kcal: number; protein: number }): Match | undefined {
+  const off = (a: number, b: number) => Math.abs(Math.log((a + 2) / (b + 2))), far = (m: Pick<Match, 'nutrients'>) => Math.max(off(m.nutrients.kcal!, said.kcal), off(m.nutrients.protein!, said.protein));
+  if (off(raw.nutrients.kcal!, said.kcal) < 0.18) return raw;
+  const kinds = ['cooked', 'kogt'].flatMap((how) => searchFoods(`${name} ${how}`, { limit: 6 })).filter((h) => h.score >= 0.75 && !saidCooked(h.food, name) && h.food.source !== 'product')
+    .flatMap(({ food }) => { const m = measure(food, { amount, unit }), nutrients = m && scale(food.per100, m.basisAmount); return m && typeof nutrients!.kcal === 'number' && typeof nutrients!.protein === 'number' ? [{ food, measure: m, nutrients: nutrients!, dataSource: 'reference' as const, estimated: true }] : []; })
+    .sort((a, b) => far(a) - far(b));
+  return kinds[0] && far(kinds[0]) < 0.3 ? kinds[0] : undefined;
+}
+function matchCatalogFood(foodName: string, amount: number, unit: FoodUnit, records: AnyRecord[], now: number, said: { kcal: number; protein: number }): Match | undefined {
   if (unit !== 'g' && unit !== 'ml') return undefined;
   const hits = searchFoods(foodName, { extra: [...itemFoods(records), ...logOnlyFoods(usualFoods(records, now))], limit: 5 });
   const best = hits[0];
@@ -146,7 +160,8 @@ function matchCatalogFood(foodName: string, amount: number, unit: FoodUnit, reco
   const nutrients = scale(best.food.per100, m.basisAmount);
   if (typeof nutrients.kcal !== 'number' || typeof nutrients.protein !== 'number') return undefined;
   const dataSource: FoodLog['dataSource'] = best.food.source === 'product' ? 'off' : best.food.source === 'own' ? 'custom' : best.food.source === 'recipe' ? 'recipe' : 'reference';
-  return { food: best.food, measure: m, nutrients, dataSource, estimated: !!best.food.estimated || m.convertedByDensity };
+  const match = { food: best.food, measure: m, nutrients, dataSource, estimated: !!best.food.estimated || m.convertedByDensity };
+  return saidCooked(best.food, foodName) ? asEaten(match, foodName, amount, unit, said) : match;
 }
 
 /** The same food in his own log, in another amount: his own numbers, scaled. The last time he logged it counts. */
@@ -197,8 +212,9 @@ export function readProposal(raw: unknown): Proposal | { error: string } {
       return part && isNum(o.amount) && isDayKey(o.day) ? { name: 'log_measure', part, cm: Math.round(o.amount * 10) / 10, day: o.day } : { error: 'a body part, cm and the day are needed' };
     }
     case 'log_sets':
-      return typeof o.exercise === 'string' && isNum(o.sets) && isNum(o.reps) && isNum(o.kg) && isDayKey(o.day) && o.sets >= 1 && o.sets <= 20 && o.reps >= 1 && o.reps <= 500 && o.kg >= 0 && o.kg <= 1000 && Number.isInteger(o.sets) && Number.isInteger(o.reps)
-        ? { name: 'log_sets', exercise: o.exercise.slice(0, 80), sets: o.sets, reps: o.reps, kg: Math.round(o.kg * 100) / 100, day: o.day } : { error: 'exercise, sets, reps, kg and day are needed' };
+      // read as it was meant: "0 sets of 5" is the one set they told about, 7.5 reps are 7, and no day is the day of the message (coach.ts)
+      return typeof o.exercise === 'string' && isNum(o.sets) && isNum(o.reps) && isNum(o.kg) && o.sets >= 0 && o.sets <= 20 && o.reps >= 1 && o.reps <= 500 && o.kg >= 0 && o.kg <= 1000
+        ? { name: 'log_sets', exercise: o.exercise.slice(0, 80), sets: Math.max(1, Math.round(o.sets)), reps: Math.floor(o.reps), kg: Math.round(o.kg * 100) / 100, day: isDayKey(o.day) ? o.day : '' } : { error: 'exercise, sets, reps, kg and day are needed' };
     case 'delete_entry':
       return typeof o.id === 'string' && o.id ? { name: 'delete_entry', entryId: o.id } : { error: 'no entry id' };
     case 'start_workout':
@@ -584,7 +600,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         return ok(false, `${verb}${p.food}, ${was}${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)} (${estimated ? (da ? 'skøn: ' : 'estimate: ') : ''}${fmt(nutrients.kcal!)} kcal, ${fmt(nutrients.protein!)} g protein)${dateLabel}`, [{ op: 'create', record }, ...swap], undefined,
           { ...p, kcal: nutrients.kcal!, protein: nutrients.protein!, day: foodDay, ...(boundMeal ? { meal: boundMeal } : {}) });
       }
-      const matched = !p.recipeYield && !p.sourced ? matchCatalogFood(p.food, p.amount, p.unit, o.records, o.now) : undefined;
+      const matched = !p.recipeYield && !p.sourced ? matchCatalogFood(p.food, p.amount, p.unit, o.records, o.now, p) : undefined;
       if (matched) {
         const portion: Portion = { amount: p.amount, unit: p.unit };
         const kcal = Math.round(matched.nutrients.kcal!);

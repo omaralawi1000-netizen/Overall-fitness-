@@ -60,6 +60,20 @@ function figuresIn(s: string): Figure[] {
   return out;
 }
 
+/** The foods this answer logs, as it guessed them and as they stand in the log: "about 560 kcal and 50 g protein together" over
+ * two foods that came to 452 and 34 (24 Dec). A guess that is one of theirs, or all of them together, gets the log's figure. */
+export function recountFoods(text: string, foods: { was: { kcal: number; protein: number }; now: { kcal: number; protein: number } }[], lang: 'en' | 'da'): string {
+  if (!foods.length) return text;
+  const sum = (k: 'was' | 'now') => ({ kcal: foods.reduce((n, f) => n + f[k].kcal, 0), protein: foods.reduce((n, f) => n + f[k].protein, 0) });
+  const pairs = [{ was: sum('was'), now: sum('now') }, ...foods], close = (a: number, b: number) => Math.abs(a - b) <= Math.max(2, b * 0.05);
+  return text.replace(AMOUNT, (all, digits: string, unit: string, nutrient: string | undefined) => {
+    const key = /^(?:kcal|cal|kal)/iu.test(unit) ? 'kcal' as const : nutrient && /^protein/iu.test(nutrient) ? 'protein' as const : undefined, n = numbersIn(digits)[0];
+    if (!key || pairs.some((p) => close(n, p.now[key]))) return all;
+    const guess = pairs.find((p) => is(n, p.was[key]));
+    return guess ? all.replace(digits, () => Math.round(guess.now[key]).toLocaleString(lang === 'da' ? 'da-DK' : 'en-GB')) : all;
+  });
+}
+
 export function recountToday(text: string, before: FactSheet, after: FactSheet, lang: 'en' | 'da', guessed: Partial<Record<TargetKey, number>> = {}): string {
   const was = countsOf(before), now = countsOf(after);
   /** the count it had, and the one it worked out itself */

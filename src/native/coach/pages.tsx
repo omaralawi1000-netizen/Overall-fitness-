@@ -7,10 +7,11 @@ import { GoalsPage, ReviewPage, StrengthPage } from '../screens/plain/Progress';
 import { RoutinesPage } from '../screens/plain/Routines';
 import { SettingsPage } from '../screens/plain/Settings';
 import { WeekPage } from '../screens/plain/Week';
+import { expandWorkout } from '../screens/train/data';
 import { closeCoach } from './open';
 
 const OPEN: Record<Page, () => void> = {
-  home: () => go('home'), train: () => go('train'), food: () => go('food'), health: () => go('health'), you: openYou, add_food: () => openFood(), log: () => openDay(),
+  home: () => go('home'), train: () => go('train'), food: () => go('food'), health: () => go('health'), you: openYou, add_food: () => openFood(), workout: expandWorkout, log: () => openDay(),
   week: () => push(() => <WeekPage />), routines: () => push(() => <RoutinesPage />), goals: () => push(() => <GoalsPage />), review: () => push(() => <ReviewPage />),
   strength: () => push(() => <StrengthPage />), settings: () => push(() => <SettingsPage />), sleep: () => push(() => <BodyPage />),
 };

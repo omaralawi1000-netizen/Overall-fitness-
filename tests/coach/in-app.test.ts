@@ -235,6 +235,27 @@ describe('the open workout', () => {
   });
 });
 
+describe('"just give me something"', () => {
+  it('a workout that stands in no plan begins, with today\'s weights from the log', async () => {
+    const p = await person(), week = JSON.stringify(p.e.get('plan')), m = await make(p, [st('start', 'Quick upper', 'bench press 3x8-10, seated cable row 3x10 rest 90, dumbbell curl 2x12')]), s = openDrafts(p.all())[0];
+    expect(m.label).toBe('Started Quick upper: Barbell Bench Press 3x8-10, Seated Cable Row 3x10, Dumbbell Curl 2x12');
+    expect(m.says[0]).toMatch(/About \d+ min\. Today's weights, from their log: Barbell Bench Press [\d.]+ kg\. It is only for today/u);
+    expect(s).toMatchObject({ name: 'Quick upper', state: 'active' }); expect(s.routineId).toBeUndefined(); expect(setsOf(p.all(), s.id).map((g) => g.sets.length)).toEqual([3, 3, 2]);
+    expect(JSON.stringify(p.e.get('plan'))).toBe(week); expect(p.all().filter((r) => r.kind === 'routine' && !r.deleted)).toHaveLength(2);
+    await m.undo();
+  });
+  it('one of their own, or an empty one; a better list takes the first one\'s place', async () => {
+    const p = await person(), legs = await make(p, [st('start', 'legs')]); expect(openDrafts(p.all())[0]).toMatchObject({ name: 'Legs', routineId: 'legs' }); await legs.undo();
+    const none = await make(p, [st('start')]); expect(openDrafts(p.all())[0].name).toBe('Workout'); expect(none.label).toBe('Started an empty workout'); await none.undo();
+    const d = planDesk(p.all(), p.env()); d.run(st('start', 'Quick', 'bench press 3x8')); d.run(st('start', 'Quick one', 'bench press 3x8, seated cable row 3x10')); expect(d.steps().map((x) => x.exercise)).toEqual(['Quick one']);
+  });
+  it('not beside an open one, not for tomorrow, and not with an exercise nobody knows', async () => {
+    const p = await person(); expect(said(p, st('start', 'x', 'bench press', '2026-12-23'))).toContain('it begins right now'); expect(said(p, st('start', 'x', 'zottman thing 3x8'))).toContain('is not an exercise in the app');
+    expect(said(p, st('open', 'workout'))).toContain('no workout is open');
+    await p.start(TODAY); expect(said(p, st('start', 'x', 'bench press'))).toContain('Push is open'); expect(said(p, st('open', 'workout'))).toMatch(/^READY/u);
+  });
+});
+
 describe('a workout that is over', () => {
   const kg = (p: P) => setsOf(p.all(), p.session(LAST).id)[0].sets.map((s) => (s.done ? `${s.done.kg}x${s.done.reps}` : '-'));
   it('one wrong set, last week', async () => {
@@ -360,6 +381,18 @@ describe('in the conversation', () => {
     expect(m.a!.did.map((d) => d.label)).toEqual(['Copied breakfast (2) to today: 429 kcal, 56 g protein; All food for today is logged']); expect(m.text).toContain('726');
     expect(p.foods(TODAY)).toHaveLength(3);
     await t.chat.undo(m.id, m.a!.did[0].actionId); expect(p.foods(TODAY)).toHaveLength(1);
+  });
+  it('a workout that began is one tap away', async () => {
+    const p = await person(), t = talk(p, [{ calls: [st('start', 'Quick upper', 'bench press 3x8-10')], say: 'Bench first.' }]), m = await t.tell('at the gym now, just give me something');
+    expect(m.a).toMatchObject({ open: 'workout', did: [{ label: 'Started Quick upper: Barbell Bench Press 3x8-10' }] });
+  });
+  it('"yeah" to its one offer is done by the phone; a second question goes to the model', async () => {
+    const offer = { calls: [st('save_meal', 'Breakfast', 'breakfast', 'yesterday', 'no')], say: 'You eat that often. Want me to save it as a meal?' };
+    const p = await person(), t = talk(p, [offer]); const first = await t.tell('what did I eat yesterday morning');
+    expect(first.text).toBe(offer.say); // the question says by itself that nothing has changed
+    const m = await t.tell('yeah go for it'); expect(m.text).toMatch(/^Did in the app: Saved the meal Breakfast/u); expect(savedItems(p.all(), 'meal')).toHaveLength(1);
+    const q = await person(), two = talk(q, [{ ...offer, say: 'Did you sleep well? Want me to save it as a meal?' }, { say: 'Good to hear.' }]); await two.tell('what did I eat yesterday morning'); await two.tell('yeah');
+    expect(two.heard).toHaveLength(2);
   });
   it('an idea of its own waits behind the button', async () => {
     const p = await person(), t = talk(p, [{ calls: [st('save_meal', 'Breakfast', 'breakfast', 'yesterday', 'no')], say: 'You eat that often. Should I save it as a meal?' }]), m = await t.tell('what did I eat yesterday morning');

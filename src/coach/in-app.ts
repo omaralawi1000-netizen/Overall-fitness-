@@ -38,6 +38,7 @@ export const IN_APP_TOOL: ToolSpec = {
     '- recipe: the dish | "400 g minced beef, 100 g onion, 200 g pasta, serves 4" (cooked 900 g if weighed). One that isn\'t in the food list: "naan 120 g = 350 kcal 11 protein".',
     '- own_food: a name | the label: "per 100 g: kcal 380, protein 8, carbs 60, fat 12, fibre 5; bar 45 g". forget_saved: a saved meal, recipe or own food goes.',
     'WORKOUT',
+    '- start: a workout for right now that is not in their plan ("just give me something", "a quick upper") | its exercises as in change_plan new: "lat pulldown 3x8-10, seated cable row 3x10, dumbbell curl 3x12". You choose them: what fits the day, the gear and what is rested, no more than the time they have. Weights come from their log. Empty = an empty workout. Their own routine is started with start_workout.',
     '- finish: the open workout is done | the minutes if they said them. discard: it is thrown away. pause, resume. rest: | "skip", "+30", "-15", or a length to start one ("90", "2 min").',
     '- fix_set: a set already logged or ticked, of any day: "bench press set 2", "last squat set", "all rows sets" | what it was ("80x8", "82.5 kg", "7 reps", "not done", "delete", "add 80x8"). Not for logging a new one.',
     '- fix_workout: a workout by its name | "name Push B", "note shoulder felt fine", "55 minutes", "start 17:30", a date, "finished" (left open or thrown away by mistake), or "delete".',

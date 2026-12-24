@@ -137,7 +137,7 @@ export function asksFor(name: Proposal['name'], text: string): boolean {
 export const hintsAt = (name: Proposal['name'], text: string): boolean =>
   asksFor(name, text) || requestClauses(text).some((s) => !ADVICE.test(s) && ASK_FOR[name].test(s));
 /** a clause that only asks or weighs something: "should I…", "what if…", "am I…", "skal jeg…" */
-const ASKING = /^[\s"'(]*(?:(?:so|and|or|eller|but|hey|ok(?:ay)?|hmm|uh|um|well|coach|så|og|men|hej|nå|øh)[ ,]+)*(?:should|shall|would|will|could i|can i|may i|is|are|am|do (?:i|you|we)|does|did (?:i|you|we)|have (?:i|you|we)|what(?! i (?:ate|had|did|drank)\b)|what['’]s|how|why|when(?:['’]s| do| did| is| should| was)|which|who|where|if|maybe (?:i|we)(?:['’]ll)?(?: (?:should|could|will|can|need))?|thinking|considering|imagine|suppose|say i|skal|bør|burde|ville?|må jeg|kan jeg|er (?:det|den|jeg|vi)|er(?= [^,.]*\?)|var (?:det|den|jeg)|har (?:jeg|du)|hvad|hvordan|hvorfor|hvornår|hvilke[nt]?|hvor|hvis|måske (?:skal|skulle|kan|bør|vil) jeg|overvejer)(?![\p{L}])/iu;
+const ASKING = /^[\s"'(]*(?:(?:so|and|or|eller|but|hey|ok(?:ay)?|hmm|uh|um|well|coach|be honest|honestly|tell me|seriously|så|og|men|hej|nå|øh|ærligt|helt ærligt|sig mig)[ ,]+)*(?:should|shall|would|will|could i|can i|may i|is|are|am|do (?:i|you|we)|does|did (?:i|you|we)|have (?:i|you|we)|what(?! i (?:ate|had|did|drank)\b)|what['’]s|how|why|when(?:['’]s| do| did| is| should| was)|which|who|where|if|maybe (?:i|we)(?:['’]ll)?(?: (?:should|could|will|can|need))?|thinking|considering|imagine|suppose|say i|skal|bør|burde|ville?|må jeg|kan jeg|er (?:det|den|jeg|vi)|er(?= [^,.]*\?)|var (?:det|den|jeg)|har (?:jeg|du)|hvad|hvordan|hvorfor|hvornår|hvilke[nt]?|hvor|hvis|måske (?:skal|skulle|kan|bør|vil) jeg|overvejer)(?![\p{L}])/iu;
 const TOLD_TOO = /^(?:(?:and|but|because|og|men|fordi|for|så|so) )*(?:i|we|jeg|vi|oh yeah|oh right|nå ja|had|ate|just|drank|slept|did|log|add|fik|spiste|drak|sov|lige|log|tilføj|sæt|start|begynd|begin)(?!\p{L})(?! (?:should|could|would|can|skal|kan|bør))/iu;
 /**
  * Does the message tell something (what he did, an order), and not only ask? "3 eggs, is that enough?" tells and asks. What
@@ -158,8 +158,10 @@ const SAYS_SAVED = /(?<!\p{L})(?:logged|saved|noted|added|recorded|logget|gemt|n
 const NOT_SAVED = /(?<!\p{L})(?:not|nothing|never|isn['’]t|haven['’]t|hasn['’]t|wasn['’]t|didn['’]t|can['’]t|couldn['’]t|no|if|once|when|you(?:['’]ve| have)?|ikke|intet|aldrig|ingen|hvis|når|du har|har du)(?!\p{L})/iu;
 /** "Your watch already logged the four hours": it was there before they said a word, nothing is promised */
 const BY_ITSELF = words('watch|by itself|uret|ur|af sig selv'), ALREADY = words('already|allerede'), MEASURED = words('sle(?:ep|pt)|nights?|hours?|steps|søvn|sov|nat(?:ten)?|timers?|skridt');
+/** "your last logged bench", "5 logged sessions", "only two days were logged": what is there, not what it did now */
+const DESCRIBES = /(?<!\p{L})(?:your|the|last|latest|first|few|\d+|of|every|each|one|two|three|these|those|any|with|as|dine?|dit|de|den|det|sidste|seneste|første|\d+|af|hver|to|tre|med|som) (?:logged|saved|noted|recorded|loggede|gemte|noterede|registrerede)(?!\p{L})|(?<!\p{L})(?:was|were|been|is|are|blev|var|er) (?:only |just |last |kun |sidst )?(?:logged|recorded|logget|registreret) (?:on|in|since|before|last|at|for|as|i|siden|før|sidste|som)(?!\p{L})/giu;
 /** the sentences of an answer that say something was written down now ("Protein bar logged.", "Den er gemt") */
-export const saysSaved = (say: string): string[] => sentencesOf(say).filter((x) => SAYS_SAVED.test(x) && !NOT_SAVED.test(x) && !/\?\s*$/u.test(x) && !BY_ITSELF.test(x) && !(ALREADY.test(x) && MEASURED.test(x)));
+export const saysSaved = (say: string): string[] => sentencesOf(say).filter((x) => SAYS_SAVED.test(x.replace(DESCRIBES, ' ')) && !NOT_SAVED.test(x) && !/\?\s*$/u.test(x) && !BY_ITSELF.test(x) && !(ALREADY.test(x) && MEASURED.test(x)));
 /** A volunteered answer whose subject matches the outstanding question can close that one experiment. */
 export function reportsOutcome(text: string, question: string): boolean {
   if (/[?]/u.test(text) || ADVICE.test(text)) return false;

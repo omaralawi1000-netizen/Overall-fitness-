@@ -107,7 +107,7 @@ it('life', async () => {
         const a = r.msg.a!; usd += a.usd ?? 0; last = r.msg.id;
         const extra = [a.did.length ? `did: ${a.did.map((d) => d.label).join(' | ')}` : '', a.offer ? `button: ${JSON.stringify(a.offer).slice(0, 220)}` : '', 'open' in a && a.open ? `opens: ${JSON.stringify(a.open)}` : ''].filter(Boolean);
         const took = (Date.now() - t0) / 1000, way = trail();
-        lines.push(`      COACH [${a.tier ?? 'phone'}, ${took.toFixed(1)} s${a.retried ? ', ASKED TWICE' : ''}${a.slips.length ? `, slips: ${a.slips.join(' ')}` : ''}]: ${cardText(r.msg)}`, ...extra.map((x) => `      ${x}`), ...(took > 10 ? way.map((x) => `      · ${x}`) : []));
+        lines.push(`      COACH [${a.tier ?? 'phone'}, ${took.toFixed(1)} s${a.retried ? ', ASKED TWICE' : ''}${a.slips.length ? `, slips: ${a.slips.join(' ')}` : ''}]: ${cardText(r.msg)}`, ...extra.map((x) => `      ${x}`), ...(took > 10 || a.retried || /couldn['’]t|kunne ikke/iu.test(cardText(r.msg)) ? way.map((x) => `      · ${x}`) : []));
       }
       const f = dayFood(e.allRecords(), day(n));
       if (f.foods.length) lines.push(`      (the day so far: ${f.foods.map((x) => `${x.meal} ${x.name}`).join(', ')} = ${Math.round(f.sum.kcal ?? 0)} kcal, ${Math.round(f.sum.protein ?? 0)} g protein)`);

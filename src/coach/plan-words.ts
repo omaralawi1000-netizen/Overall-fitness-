@@ -3,13 +3,18 @@
  * "friday", "3x5-8 rest 180" and "my push day" mean the same in both.
  */
 import { CATALOG, type CatalogExercise } from '../engine/data/exercises';
-import type { AnyRecord, CustomExercise, Routine } from '../engine/model';
+import type { AnyRecord, CustomExercise, Routine, RoutineItem } from '../engine/model';
 import { matchExercises, SURE, TIE } from '../engine/parse/workout';
 import type { Op } from '../engine/plan';
-import type { ItemNumbers } from '../engine/routines';
+import { type ItemNumbers, newItem } from '../engine/routines';
 import { addDays, isDayKey, weekdayOf } from '../engine/time';
 import { exerciseInfo, routineList } from '../engine/training';
+import { newId } from '../engine/util';
 import type { Clash } from '../engine/week';
+import { runs } from '../engine/workout';
+
+/** How a tool answers a call that did nothing: the same again, or no change it knows. A round of only these is the last one (claude-web.ts). */
+export const NOTHING_NEW = 'NOTHING NEW';
 
 /** One call of a tool, as the model wrote it. Replayed from these on the records of the moment it is saved. */
 export interface PlanStep { change: string; routine: string; exercise: string; to: string; when: string }
@@ -102,4 +107,27 @@ export function findRoutine(records: AnyRecord[], said: string): Routine | undef
   // "Pull" and "Pull Day" can both exist: a name that fits two is asked about, never guessed
   const same = all.filter((r) => fold(r.name) === w), fits = same.length ? same : all.filter((r) => ` ${fold(r.name)} `.includes(` ${w} `));
   return fits.length === 1 ? fits[0] : undefined;
+}
+
+// ── a routine in words ───────────────────────────────────
+
+/** "3x5-8", "3x40s" */
+export const RANGE = (i: RoutineItem, records: AnyRecord[]) => {
+  const type = exerciseInfo(i.exerciseId, records).logType;
+  return type === 'duration' ? `${i.workingSets ?? 3}x${i.targetDurationSec ?? 40}s` : type === 'distance' ? (i.targetDistanceM ? `${i.workingSets ?? 1}x${i.targetDistanceM}m` : `${i.workingSets ?? 1}x`)
+    : `${i.workingSets ?? 3}x${i.repMin === i.repMax ? i.repMin : `${i.repMin}-${i.repMax}`}`;
+};
+export const listed = (records: AnyRecord[], items: RoutineItem[]) => runs(items).map((run) => run.map((i) => `${titleOf(i.exerciseId, records)} ${RANGE(i, records)}${i.note ? ` (note: ${i.note})` : ''}`).join(' + ')).join(', ');
+/** "bench press 3x5-8 rest 150, incline dumbbell press 3x8-10 + cable fly 3x12, plank 3x40s": the exercises of a routine; a plus means done in turn. */
+export function itemsIn(records: AnyRecord[], said: string): { items: RoutineItem[] } | { why: string } {
+  const items: RoutineItem[] = [];
+  for (const [part, more] of said.split(/[;\n]|,(?!\d)(?!\s*(?:rest|pause|hvil)\b)/iu).flatMap((x) => { const each = x.split(/\s\+\s/u).map((y) => y.trim()).filter(Boolean); return each.map((y, k) => [y, k > 0] as const); })) {
+    // the numbers start at the first figure that isn't in a name; "21s" is no name in the app
+    const m = /^(.*?)\s*[:,]?\s*(\d.*)?$/u.exec(part)!, got = findExercise(records, m[1].trim() || part);
+    if (!('id' in got)) return { why: `"${m[1].trim()}" is not an exercise in the app. Closest: ${got.close.join(', ') || 'nothing'}` };
+    if (items.some((i) => i.exerciseId === got.id)) return { why: `${titleOf(got.id, records)} is in it twice` };
+    if (more) items.at(-1)!.supersetGroup ??= newId('ss');
+    items.push({ ...newItem(records, got.id, numbersOf(m[2] ?? '')), ...(more ? { supersetGroup: items.at(-1)!.supersetGroup } : {}) });
+  }
+  return items.length ? { items } : { why: 'to needs the exercises' };
 }

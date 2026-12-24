@@ -51,10 +51,10 @@ export async function appOf(o: { name: string; lang: 'en' | 'da'; records: NewRe
   // where a slow answer lost its time: every question to the model, and every call of a tool inside it, with the seconds since the turn began
   const claude: typeof real = async (model, req, effort, turn) => {
     const t0 = Date.now(), since = () => ((Date.now() - t0) / 1000).toFixed(1); let words = '';
-    const note = <A extends unknown[]>(what: (...a: A) => string, run: (...a: A) => string) => (...a: A) => { const says = run(...a); trail.push(`${since()} s ${what(...a)}${says.startsWith('NOT') ? ' (no)' : ''}`); return says; };
+    const note = <A extends unknown[]>(what: (...a: A) => string, run: (...a: A) => string) => (...a: A) => { const says = run(...a); trail.push(`${since()} s ${what(...a)}→ ${says.slice(0, 110).replace(/\s+/gu, ' ')}`); return says; };
     const r = await real(model, req, effort, turn && { ...turn, onSay: (s) => { words ||= since(); turn.onSay?.(s); },
       ...(turn.look ? { look: { ...turn.look, run: note((x: unknown) => `look ${JSON.stringify(x).slice(0, 90)}`, turn.look.run) } } : {}), ...(turn.plan ? { plan: { ...turn.plan, run: note((tool: string, x: unknown) => `${tool} ${JSON.stringify(x).slice(0, 90)}`, turn.plan.run) } } : {}) });
-    trail.push(`${since()} s answered (${model} ${effort}, first words at ${words || '-'})`); cause = r.cause ?? ''; return r;
+    trail.push(`${since()} s answered (${model} ${effort}, first words at ${words || '-'}): ${r.reply ? `${r.reply.say} ${JSON.stringify([r.reply.actions, r.reply.brokenDo]).slice(0, 400)}` : r.cause}`); cause = r.cause ?? ''; return r;
   };
   const map = new Map<string, string>();
   const kept: Kept = { get: <T,>(k: string, d: T) => (map.has(k) ? JSON.parse(map.get(k)!) as T : d), put: (k, v) => { map.set(k, JSON.stringify(v)); return true; } };
