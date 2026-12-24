@@ -6,7 +6,8 @@ import { CATALOG, type CatalogExercise } from '../engine/data/exercises';
 import type { AnyRecord, CustomExercise, Routine, RoutineItem } from '../engine/model';
 import { matchExercises, SURE, TIE } from '../engine/parse/workout';
 import type { Op } from '../engine/plan';
-import { type ItemNumbers, newItem } from '../engine/routines';
+import { type ItemNumbers, MUSCLE_WORDS, newItem } from '../engine/routines';
+import { type Focus, pickFor } from '../engine/stand-ins';
 import { addDays, isDayKey, weekdayOf } from '../engine/time';
 import { exerciseInfo, routineList } from '../engine/training';
 import { newId } from '../engine/util';
@@ -70,7 +71,9 @@ export function numbersOf(text: string): ItemNumbers {
   });
   take(/(\d+)\s*(?:warm-?\s?ups?(?: sets?)?|opvarmnings?\w*)|(?:warm-?\s?ups?|opvarmning)\D{0,3}(\d+)/u, (m) => { out.warmupSets = n(m[1] ?? m[2]); });
   const sets = (m: RegExpExecArray) => { out.workingSets = n(m[1]); };
+  // "4xmax" is four sets of as many as go: the usual reps stand, the sets are what they said
   take(/(\d+)\s*x\s*(?=\d)/u, sets);
+  if (out.workingSets === undefined) take(/(\d+)\s*x\s*(?:max\w*|amrap|failure|f(?!\p{L})|(?:til )?udmattelse)/u, sets);
   if (out.workingSets === undefined) take(/(\d+)\s*(?:sets?|sæt)(?!\p{L})(?:\s*(?:of|x|a|á|af))?/u, sets);
   take(/(\d+(?:[.,]\d+)?)\s*(km|min\w*|s|sec\w*|sek\w*|m)(?!\p{L})/u, (m) => {
     if (m[2] === 'km') out.targetDistanceM = n(m[1]) * 1000; else if (m[2] === 'm') out.targetDistanceM = n(m[1]);
@@ -130,4 +133,31 @@ export function itemsIn(records: AnyRecord[], said: string): { items: RoutineIte
     items.push({ ...newItem(records, got.id, numbersOf(m[2] ?? '')), ...(more ? { supersetGroup: items.at(-1)!.supersetGroup } : {}) });
   }
   return items.length ? { items } : { why: 'to needs the exercises' };
+}
+
+const AREAS: [RegExp, string[]][] = [
+  [/^(?:push|pres)$/u, ['chest', 'shoulders', 'triceps']], [/^(?:pull|træk)$/u, ['back', 'biceps']], [/^(?:arms?|arme?)$/u, ['biceps', 'triceps']], [/^(?:legs?|lower(?: body)?|ben|underkrop)$/u, ['quads', 'hamstrings', 'calves']],
+  [/^(?:upper(?: body)?|overkrop)$/u, ['back', 'chest', 'shoulders', 'biceps', 'triceps']], [/^(?:full ?body|whole body|hele kroppen|helkrop)$/u, ['quads', 'chest', 'back', 'hamstrings', 'shoulders', 'core']],
+  [/^(?:abs?|stomach|mave|mavemuskler)$/u, ['core']], [/^(?:lats?|traps?)$/u, ['back']], [/^(?:pecs?|brystet)$/u, ['chest']], [/^(?:delts?|shoulder|skulder)$/u, ['shoulders']], [/^(?:hams?|hammies)$/u, ['hamstrings']], [/^(?:quad|forlår)$/u, ['quads']], [/^(?:bum|butt|bag?ller?|numse|balder)$/u, ['glutes']], [/^calf$/u, ['calves']],
+];
+/** "chest and triceps, some shoulders, no dips": muscles and nothing but muscles; undefined when a word is something else. */
+export function musclesIn(said: string, records: AnyRecord[]): { focus: Focus[]; skip: string[] } | undefined {
+  const focus: Focus[] = [], skip: string[] = [];
+  for (const raw of said.toLowerCase().split(/[,;+&\n]|(?<!\p{L})(?:and|og|with|med)(?!\p{L})/u).map((x) => x.trim()).filter(Boolean)) {
+    const not = /^(?:no|not|without|but no|uden|ikke|ingen) (.+)$/u.exec(raw)?.[1];
+    if (not) { const x = findExercise(records, not); if (!('id' in x)) return; skip.push(x.id); continue; }
+    const light = /^(?:some|a (?:bit|little)(?: of)?|lidt|noget) /u.test(raw), w = raw.replace(/^(?:some|a (?:bit|little)(?: of)?|lidt|noget|only|just|kun|bare) /u, '').replace(/ (?:day|workout|dag|træning|only|kun)$/u, '');
+    const found = Object.keys(MUSCLE_WORDS).filter((m) => m !== 'cardio' && (m === w || MUSCLE_WORDS[m].da.toLowerCase() === w)), all = found.length ? found : AREAS.find(([re]) => re.test(w))?.[1];
+    if (!all) return;
+    for (const muscle of all) if (!focus.some((f) => f.muscle === muscle)) focus.push({ muscle, ...(light ? { light } : {}) });
+  }
+  return focus.length ? { focus, skip } : undefined;
+}
+/** What a workout for one day is made of: muscles ("chest and triceps", the app picks from what they do) or its exercises. */
+export function dayItems(records: AnyRecord[], said: string, lang: Lang): { items: RoutineItem[]; name?: string } | { why: string } {
+  const m = musclesIn(said, records);
+  if (!m) return itemsIn(records, said);
+  const items = pickFor(records, m.focus, m.skip).map((id) => newItem(records, id));
+  const words = m.focus.map((f) => MUSCLE_WORDS[f.muscle][lang]);
+  return { items, ...(words.length <= 3 ? { name: words.map((w, i) => (i ? w.toLowerCase() : w)).join(' + ') } : {}) };
 }

@@ -32,9 +32,9 @@ export function firstTalkNote(records: AnyRecord[]): string {
   const { goal, week, food, sports } = l;
   const learn = [
     ...(goal ? [] : ['what they are after (save it with do_in_app goal; without a number it is a goal in words)']),
-    ...(week ? [] : [`what they train or play now and on which days${sports.length ? ` (saved: ${sports.join(', ')})` : ' (sport goes in the week with change_plan also)'}; a program they follow can be pasted or sent as a photo and becomes their routines`,
+    ...(week ? [] : [`what they train or play now and on which days${sports.length ? ` (saved: ${sports.join(', ')})` : ' (sport goes in the week with change_plan also, told yes the moment they say it: it is how their week is)'}; a program they follow can be pasted or sent as a photo and becomes their routines`,
       'which days they can train, about how long, and where: a gym, or what they have at home', 'how long they have trained, and anything that hurts or that they will not do']),
-    ...(food ? [] : ['after the week, and only if food matters for what they are after: do_in_app food_targets, which says what it needs to know']),
+    ...(food ? [] : ['after the week, and only if food matters for what they are after: do_in_app food_targets, which says what it needs to know; told yes once they gave you those numbers for it']),
   ];
   return [`FIRST TALK: they are new, so this is you getting to know them, and you do ask. One short question a message, answerable in one sentence, after a few words about what they just said. Never a list of questions, and never "nothing is logged yet". Still to learn, in this order:`,
     ...learn.map((x) => `- ${x}`),

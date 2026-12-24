@@ -252,7 +252,8 @@ export function coachChat(o: ChatOptions) {
     const lang = o.lang(), env = { today, now: now(), tz: o.tz(), lang }, records = e.allRecords();
     const made = (steps: PlanStep[]) => { const x = planSteps(records, steps, env); return 'ops' in x ? x : undefined; };
     // without the AI a question of its own would lead nowhere: only what the phone can do or say by itself
-    const all = notices(records, env, (steps) => !!made(steps)).filter((n) => !o.hasKey || o.hasKey() || n.steps || !n.text.includes('?'));
+    const dayOf = (at: number) => dayKeyAt(at, env.tz, e.all('settings')[0]?.dayStartHour ?? 0), said = msgs.slice(-40).flatMap((m) => (m.role === 'me' ? [{ day: dayOf(m.at), text: m.text }] : []));
+    const all = notices(records, env, (steps) => !!made(steps), said).filter((n) => !o.hasKey || o.hasKey() || n.steps || !n.text.includes('?'));
     const { kept, notice } = pickNotice(all, was, today);
     if (!notice) { o.kept.put(CHAT_KEYS.noticed, kept); return null; }
     const ops = notice.steps && made(notice.steps), offer = ops && { id: newId(), label: ops.label, proposal: { name: 'change_plan' as const, steps: notice.steps!, stamp: planStamp(records, ops.ops) } };

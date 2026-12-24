@@ -345,6 +345,9 @@ const saysNumber = (text: string) => text.toLowerCase().replace(/(?:\bat|\bkl\.?
 const SOUNDS: Record<number, string> = { 1: 'won', 2: 'to|too', 4: 'for|fore', 8: 'ate' };
 const soundsLike = (amount: number, food: string, text: string) => !!SOUNDS[amount] && new RegExp(`(?<!\\p{L})(?:${SOUNDS[amount]}) ${esc(food.split(' ')[0])}`, 'iu').test(text);
 
+/** "I guessed about 60 g with milk": a guess that is taken back is not told about */
+const GUESSED = /(?<!\p{L})(?:i(?:['’]ve| have)?(?: just)? (?:guessed|guesstimated|assumed|estimated|figured)|my guess|jeg (?:har )?(?:gættede|gættet|skønnede|skønnet|antog|regnede med|gik ud fra))(?!\p{L})/iu;
+
 export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false, askedFoods: string[] = [], answered = justAsked, usual: string[] = []): { reply: ModelReply; asked: boolean; foods?: string[] } {
   const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
   const all = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
@@ -374,7 +377,7 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
   // log go, since they claim a log and a figure that never happened (Codex, PR #147)
   // the amount is then the one question, and a bare "That's an estimate." about the log that didn't happen goes too (1 Dec:
   // "That's an estimate. Is that everything you've eaten today? Roughly how much pasta…" was two questions and a stray line)
-  const rest = sentencesOf(reply.say).filter((x) => !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim())).join(' ').trim();
+  const rest = sentencesOf(reply.say).filter((x) => !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim()) && !GUESSED.test(x)).join(' ').trim();
   // "had cereal" said nothing else, so whatever the rest is about, it was about the log that isn't there (24 Dec: "Logged a
   // small bowl as a guess" over "Roughly how much Cereal did you have?")
   const only = reply.actions.length === 1 && personText.trim().split(/\s+/u).length <= 3 && !/\?/u.test(personText);

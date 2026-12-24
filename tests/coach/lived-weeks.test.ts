@@ -138,7 +138,8 @@ describe('sets as people say them', () => {
 describe('an answer about what is logged promises nothing', () => {
   it('"your last logged bench" and "was logged on" are no claims to have saved something', () => {
     expect(saysSaved('Your last logged bench was 92 kg. Only two days were logged in November, across 5 logged sessions.')).toEqual([]);
-    expect(saysSaved('Protein bar logged.')).toEqual(['Protein bar logged.']);
+    expect(saysSaved('With 0 sessions logged this week, start small. No food logged yet, so tell me one meal.')).toEqual([]);
+    expect(saysSaved('Protein bar logged.')).toEqual(['Protein bar logged.']); expect(saysSaved('2 eggs logged.')).toEqual(['2 eggs logged.']);
     expect(tells('log_food', 'be honest am I losing progress')).toBe(false);
   });
 });

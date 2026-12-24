@@ -25,7 +25,7 @@ import { focusLine, muscleName, setWords } from '../progress/words';
 import { week } from '../progress/week';
 import { quietCheckInTopics } from './check-in';
 import { isEmpty, learned } from './first-talk';
-import type { Env, PlanStep } from './plan-words';
+import { fold, type Env, type PlanStep } from './plan-words';
 
 export interface Notice {
   /** "missed:2026-12-21:r-legs": the kind, then what it is about. The same id is the same situation, brought up once. */
@@ -59,8 +59,10 @@ const WEEKDAYS = { en: ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursda
 const EN_DAY = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const LEGS = ['quads', 'hamstrings', 'glutes', 'calves'];
 
-/** Everything worth bringing up now, best first. `can`: whether the app can do these steps as things are (a button that would be refused is no button). */
-export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[]) => boolean): Notice[] {
+/** "didnt make it to pull": they told it already, so there is nothing left to ask */
+const DIDNT = /(?<!\p{L})(?:didn'?t|did not|couldn'?t|can'?t|missed|skip\w*|never made|not (?:going|making)|nåede|ikke|droppe\w*|sprang|springer)(?!\p{L})/iu, GYM = /(?<!\p{L})(?:gym|train\w*|workout|make it|træn\w*|center\w*|afsted)(?!\p{L})/iu;
+/** Everything worth bringing up now, best first. `can`: whether the app can do these steps as things are (a button that would be refused is no button). `said`: their own messages of the last days. */
+export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[]) => boolean, said: { day: string; text: string }[] = []): Notice[] {
   const d = readDay(records, env), { t, L } = d, today = d.cal, say = { lang: env.lang, unit: d.unit }, out: Notice[] = [];
   const quiet = new Set(quietCheckInTopics(d.records));
   const add = (id: string, text: string, steps?: PlanStep[]) => { out.push({ id, text, ...(steps ? { steps } : {}) }); };
@@ -100,7 +102,10 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   }
 
   // ── planned, and nothing logged for it ──
-  const lost = paused || quiet.has('consistency') || gone >= 10 ? [] : notLogged(d.records, today, 3), missed = lost.find((i) => i.routine && i.from !== 'rotation');
+  const lost = paused || quiet.has('consistency') || gone >= 10 ? [] : notLogged(d.records, today, 3), madeOn = plan && [dayKeyAt(plan.createdAt, plan.tz, d.dayStart), ...(plan.earlier?.length ? [addDays(plan.earlier.at(-1)!.until, 1)] : [])].sort().at(-1);
+  const toldOf = (i: { day: string; routine?: { name: string } }) => said.some((m) => m.day >= i.day && DIDNT.test(m.text) && (` ${fold(m.text)} `.includes(` ${fold(i.routine!.name)} `) || (m.day === i.day && GYM.test(m.text))));
+  // the day the week was made: made in the evening, its own workout was never on
+  const missed = lost.find((i) => i.routine && i.from !== 'rotation' && i.day !== madeOn && !toldOf(i));
   if (missed && !open) {
     const again = whichOne(d.records, { today, routineId: baseId(missed.routine!) }), until = again && again.day > today ? again.day : addDays(today, 5), late = d.real >= 20;
     const days = Array.from({ length: 5 }, (_, i) => addDays(today, i + (late ? 1 : 0))).filter((x) => x < until && free(x)), sports = (x: string) => dayPlan(d.records, x, today).items.length;
@@ -176,7 +181,8 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   }
 
   // ── what the week leaves out ──
-  const none = weekly && !paused && Object.values(weekly.weekly).filter(Boolean).length > 1 ? planCheck(d.records).none.filter((m) => m !== 'core') : [], muscle = (m: string) => muscleName(m as Muscle, env.lang).toLowerCase();
+  // someone in their first weeks has other things to get right
+  const none = weekly && !paused && t.workouts.length >= 8 && Object.values(weekly.weekly).filter(Boolean).length > 1 ? planCheck(d.records).none.filter((m) => m !== 'core') : [], muscle = (m: string) => muscleName(m as Muscle, env.lang).toLowerCase();
   if (none.length === 1) {
     const x = addFor(d.records, none[0]), steps = x ? [step('add', { routine: x.routine.name, exercise: title(x.exerciseId), when: 'every time' })] : [];
     if (x && can(steps)) add(`gap:${none[0]}`, L(`Your week has nothing for ${muscle(none[0])}. Should I add ${lift(x.exerciseId)} to ${x.routine.name}?`, `Din uge har ikke noget til ${muscle(none[0])}. Skal jeg lægge ${lift(x.exerciseId)} ind i ${x.routine.name}?`), steps);

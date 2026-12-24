@@ -16,7 +16,7 @@ import { elapsedMs, forgotten, openDrafts, restLeftMs, sessionDay, setsOf, shown
 import { settingsIn } from '../engine/log';
 import { currentSlot } from './own-log';
 import { dayIs } from './in-app-food';
-import { daysIn, type Env, findExercise, findRoutine, itemsIn, listed, type PlanStep, timeIn, titleOf, type Tried } from './plan-words';
+import { dayItems, daysIn, type Env, findExercise, findRoutine, listed, musclesIn, type PlanStep, timeIn, titleOf, type Tried } from './plan-words';
 
 export const WORKOUT_CHANGES = new Set(['start', 'finish', 'discard', 'pause', 'resume', 'rest', 'fix_set', 'fix_workout', 'wrong_exercise', 'same_workout', 'not_trained', 'exercise_note']);
 
@@ -56,12 +56,13 @@ export function workoutStep(records: AnyRecord[], s: PlanStep, env: Env): Tried 
     case 'start': {
       if (open) return { why: `${open.name} is open: put exercises in it with change_plan add, or finish or discard it first` };
       if (day && day !== env.today) return { why: 'it begins right now: for another day make a routine with change_plan new and give it the day' };
-      const own = to ? undefined : findRoutine(records, thing), read = own || !to ? undefined : itemsIn(records, to);
+      // the exercises sometimes come as the thing itself: "leg press 3x10, lat pulldown 3x10" is a list, no name
+      const own = to ? undefined : findRoutine(records, thing), what = to || (own || !(/,|\d\s*[x×]/iu.test(thing) || musclesIn(thing, records)) ? '' : thing), read = what ? dayItems(records, what, env.lang) : undefined;
       if (read && 'why' in read) return read;
       // "I'm at the gym, what do I do?" with a routine of their own is that one, never an empty workout (friend's first week, 24 Dec)
-      const blank = !to && /^(?:an? |en )?(?:empty|blank|tomt?)\b/iu.test(thing);
-      if (!own && !to && !blank && routineList(records).length) return { why: `say what: a routine of theirs as thing (${routineList(records).map((r) => r.name).join(', ')}), its exercises as to, or "empty" as thing for a blank one` };
-      const called = own?.name ?? ((!blank && thing) || t('Workout', 'Træning')), items = own?.items ?? read?.items, restDefaultSec = settingsIn(records)?.restDefaultSec;
+      const blank = /^(?:an? |en |et )?(?:empty|blank|tomt?)(?!\p{L})/iu.test(thing);
+      if (!own && !read && !blank && routineList(records).length) return { why: `say what: a routine of theirs as thing (${routineList(records).map((r) => r.name).join(', ')}), its exercises as to, or "empty" as thing for a blank one` };
+      const called = own?.name ?? ((!blank && thing !== what && thing) || read?.name || t('Workout', 'Træning')), items = own?.items ?? read?.items, restDefaultSec = settingsIn(records)?.restDefaultSec;
       if (!items?.length) return { ops: startEmpty({ now: env.now, day: env.today, name: called }).ops, label: t('Started an empty workout', 'Startede en tom træning'), says: ' It has no exercises: they add them, or you do with their sets.' };
       const { ops } = startRoutine({ routine: own ?? { name: called, items }, records, now: env.now, day: env.today, restDefaultSec });
       const aims = items.flatMap((i, n) => { const slot = ops.flatMap((x) => (x.op === 'create' && x.record.kind === 'slot' && x.record.order === n ? [x.record.id] : []))[0], first = ops.flatMap((x) => (x.op === 'create' && x.record.kind === 'set' && x.record.slotId === slot && x.record.type === 'working' ? [x.record as unknown as WorkSet] : []))[0]?.planned; return first?.kg ? [`${titleOf(i.exerciseId, records)} ${first.kg} kg`] : []; });

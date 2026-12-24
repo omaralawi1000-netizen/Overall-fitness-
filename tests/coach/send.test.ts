@@ -181,6 +181,11 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(r.reply.say).toBe("Good protein in it.\n\nRoughly how much pasta with chicken did you have? A guess is fine, then I'll log it.");
   });
 
+  it('a guess that is taken back is not told about, whatever else the answer offers (24 Dec, fifth round)', () => {
+    const r = askAmountFirst(say('I guessed about 60 g with milk. Your targets are still waiting under the button.', [{ how: 'do', name: 'log_food', food: 'Cereal', amount: 60, unit: 'g', kcal: 230, protein: 5 }, { how: 'offer', name: 'set_target', target: 'kcal', value: 2300 }] as never), 'had cereal', false, 'en');
+    expect(r.reply.say).toBe("Your targets are still waiting under the button.\n\nRoughly how much cereal did you have? A guess is fine, then I'll log it.");
+  });
+
   it('after the amount question, an answer about something else carries no food question (1 Dec live run)', () => {
     expect(askedFoodsIn("Good.\n\nRoughly how much pasta with chicken did you have? A guess is fine, then I'll log it.")).toEqual(['pasta with chicken']);
     const r = askAmountFirst(say('Done: legs are off the plan for the next month. Undo brings them back. Also, how big was that pasta with chicken?'), "I'm thinking of skipping legs for a month", true, 'en', false, ['pasta with chicken']);

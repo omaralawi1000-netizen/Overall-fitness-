@@ -146,6 +146,8 @@ describe('training facts', () => {
     expect(before).not.toContain('64 kg');
     expect(text).toContain('OPEN WORKOUT: Pull, started 2026-11-03, recorded state active');
     expect(text).toContain('OPEN WORKOUT: Unfinished legs, started 2026-11-02, recorded state paused');
+    // the set they are on and the one after it, by the app's own order (24 Dec: overhead press was named after the first bench set)
+    expect(before).toContain('- they are on warm-up 1 of Barbell Row: a set they tell you now is that one, and what comes next is the end of the workout');
     // numbered as the workout screen numbers them: warm-ups among warm-ups, working sets 1, 2, 3 (Codex, 13 Dec)
     expect(text).toMatch(/Barbell Row.*#1 warmup pending \(55 kg, 12 reps\); #1 working logged \(64 kg, 7 reps, 2 RIR\); #2 warmup skipped/i);
     expect(sheetNumbers(after)).toEqual(expect.arrayContaining([64, 55, 7, 12, 2]));

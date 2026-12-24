@@ -622,6 +622,19 @@ export function doInstead(records: AnyRecord[], o: { today: string; day: string;
   return d.done('plan.instead', `${routine.name} on ${dayName(o.day)}${was ? ` instead of ${named(was)}` : ''}`, was ? { displaced: { routineId: baseId(was.routine!), ...(to ? { to } : {}) } } : {});
 }
 
+/** A workout made for one day only: it is that day's main one, or stands beside one that is done or under way. */
+export function makeDay(records: AnyRecord[], o: { today: string; day: string; name: string; items: Routine['items'] }): Edit | Refused {
+  if (o.day < o.today) return no('past');
+  const d = new Draft(records, o.today), was = d.item(o.day, 'main');
+  if (d.paused(o.day)) return no('paused');
+  const routine = { id: newId('r'), kind: 'routine', name: o.name, items: o.items, oneOff: o.day } as unknown as Routine;
+  d.add({ op: 'create', record: routine as unknown as NewRecord });
+  d.l.routines.set(routine.id, routine);
+  if (was && settled(was)) d.beside(o.day, { routine }); else d.place(o.day, { routine });
+  if (o.day === o.today) d.setApart(true);
+  return d.done('plan.makeDay', `${o.name} on ${dayName(o.day)}`, was && !settled(was) ? { displaced: { routineId: baseId(was.routine!) } } : {});
+}
+
 function takeOff(d: Draft, i: PlannedItem) {
   if (i.key === 'main') { d.place(i.day, null); d.promote(i.day); }
   else if (i.key.startsWith('sport:')) d.p.sportOff.push({ date: i.day, type: i.sport! });

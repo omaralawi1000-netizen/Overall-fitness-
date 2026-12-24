@@ -33,6 +33,8 @@ const before = (date: string) => (rs: NewRecord[]) => rs.filter((r) => !('day' i
 /** the bench has stood at 95 kg for 6, 5 since the middle of November */
 const stuck = (rs: NewRecord[]) => rs.map((r) => (r.kind === 'set' && r.day! >= '2026-11-11' && r.slotId.endsWith('x0') ? { ...r, done: { ...r.done!, kg: 95, reps: r.order ? 5 : 6 } } : r)) as NewRecord[];
 const only = (kinds: string[]) => (rs: NewRecord[]) => rs.filter((r) => kinds.includes(r.kind));
+/** just installed: nobody has set a target yet */
+const fresh = (rs: NewRecord[]) => only(['settings'])(rs).map((r) => ({ ...r, targets: {}, body: undefined })) as NewRecord[];
 const runs = (rs: NewRecord[]) => [...only(['settings', 'bodyweight', 'sleep'])(rs), ...Array.from({ length: 24 }, (_, i) => sport(-2 - i * 3, '17:00', 'run', 32 + (i % 3) * 6, { distanceM: 5500 + (i % 3) * 1200 }))];
 
 const WEEKS: Life[] = [
@@ -60,7 +62,7 @@ const WEEKS: Life[] = [
     [0, '17:00', 'home', 'hey'], [0, '17:01', 'been gone a while, school'], [0, '17:02', 'what do I do first'], [1, '16:00', 'at the gym now just give me something'], [1, '16:15', 'that was way too heavy'], [4, '18:00', 'how long till im back where I was'] ] },
   { id: 'theapp', about: 'questions about the app itself', days: [
     [0, '10:00', 'how do I add my own exercise'], [0, '10:01', 'can my friend use this too'], [0, '10:02', 'make the rest timer 3 minutes'], [1, '16:20', trained(1, '15:40', 'Push', [['bench-press', [[95, 6]]]], true), 'where did my workout go, I pressed something'], [2, '10:00', 'how do I get my data out'], [2, '10:01', 'what can you actually do'], [3, '10:00', 'the app sends me too many notifications'], [4, '10:00', 'how do you know how many calories I should eat'], [5, '10:00', 'switch everything to danish'] ] },
-  { id: 'friend', about: 'a friend who has just installed it: no numbers, no plan, never been to a gym', who: only(['settings']), days: [
+  { id: 'friend', about: 'a friend who has just installed it: no numbers, no plan, never been to a gym', who: fresh, days: [
     [0, '18:00', 'home', 'hi'], [0, '18:01', 'I wanna get fit I guess, lose a bit of the belly'], [0, '18:02', 'ive never been to a gym'], [0, '18:03', 'two days maybe, I play football tuesdays at 7'], [0, '18:04', 'fitness world, monday and thursday'], [0, '18:05', 'yeah'], [0, '18:06', '88 kilos, 180, im 24'], [1, '08:00', 'home', 'had cereal'], [1, '21:00', 'football was good, hour and a half'],
     [3, '17:00', 'home', 'im at the gym what do I do'], [3, '17:10', 'whats a romanian deadlift'], [3, '17:20', '20 kilos felt easy'], [5, '12:00', 'do I need protein powder'], [6, '18:00', 'home', 'did I do well'] ] },
   { id: 'runner', lang: 'da', about: 'a friend who runs and does not lift', who: runs, days: [
@@ -84,7 +86,7 @@ const MOMENTS: Life[] = [
   { id: 'bowl', about: 'a bowl from a canteen', days: [[1, '12:20', 'photo:bowl had this for lunch']] },
   { id: 'label', about: 'the back of a bar', days: [[1, '15:30', 'photo:bar-label had one of these']] },
   { id: 'machine', about: 'a machine they do not know', days: [[2, '16:10', trained(2, '16:00', 'Push', [['bench-press', [[95, 6], [95, 5]]]], true), 'photo:cable-machine what is this and can I use it today']] },
-  { id: 'program', about: 'somebody new, with a program on paper', who: only(['settings']), days: [[0, '17:00', 'photo:program a guy at the gym wrote me this, any good?', 'yeah set it up', 'home']] },
+  { id: 'program', about: 'somebody new, with a program on paper', who: fresh, days: [[0, '17:00', 'photo:program a guy at the gym wrote me this, any good?', 'yeah set it up', 'home']] },
   { id: 'aside', about: 'plates said instead of the weight', days: [[2, '16:10', trained(2, '16:00', 'Push', [['bench-press', []]], true), 'bench, a twenty and a ten on each side, five reps']] },
   { id: 'thirteen', about: 'a little short at bedtime', days: [[3, '22:45', [ate(3, '07:30', 'breakfast', 'Skyr med müsli', 350, 420, 34), ate(3, '12:15', 'lunch', 'Rugbrød med makrel', 220, 510, 27), ate(3, '18:30', 'dinner', 'Kylling og ris', 800, 1010, 86)], 'im 13 grams short on protein do I need to eat more']] },
   { id: 'twinge', about: 'the back in the middle of a workout', days: [[4, '16:20', trained(4, '16:00', 'Pull', [['deadlift', [[140, 5]]], ['barbell-row', []]], true), 'felt a twinge in my back on that last deadlift']] },

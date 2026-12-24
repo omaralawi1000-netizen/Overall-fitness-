@@ -6,7 +6,7 @@ import type { Activity, AnyRecord, CustomExercise, HealthDay, Plan, Routine, Ses
 import { openDrafts, setsOf, shownNumber, sessionDay } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
-import { exerciseInfo, nextTarget, performancesByExercise, type Suggestion } from '../engine/training';
+import { exerciseInfo, nextSet, nextTarget, performancesByExercise, type Suggestion } from '../engine/training';
 import { nextInRotation, type PlannedItem, pauseOn, weekOn, weekPlan } from '../engine/week';
 import { usualMinutes, usualPractice, usualSportStart, usualStart } from '../home/usual';
 import { readTraining } from '../progress/read';
@@ -26,11 +26,17 @@ export interface LiftFact {
 }
 /** why the next one isn't simply one more rep, in the Coach's own words to pass on */
 const NEXT_WHY: Partial<Record<Suggestion['kind'], string>> = { ease: 'lighter, back after a break', push: 'stuck, so a step heavier for fewer reps', back: 'stuck under the range, so a step lighter for more reps', 'add-weight': 'the top of the range is reached' };
+const upNext = (records: AnyRecord[], id: string): string[] => {
+  const one = nextSet(records, id), two = one && nextSet(records.map((r) => (r.id === one.set.id ? { ...one.set, done: { at: Number.MAX_SAFE_INTEGER } } : r)), id);
+  return [one, two].flatMap((x) => (x ? [`${x.set.type === 'warmup' ? 'warm-up' : 'set'} ${shownNumber(records, x.set)} of ${exerciseInfo(x.slot.exerciseId, records).name}`] : []));
+};
 interface OpenWorkout {
   id: string;
   name: string;
   day: string;
   state: Session['state'];
+  /** the set they are on, and the one after it */
+  next: string[];
   lifts: {
     name: string;
     restSec?: number;
@@ -253,7 +259,7 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const custom = new Map(records.filter((r): r is CustomExercise => r.kind === 'exercise').map((e) => [e.id, e.name]));
   // The workout page may leave more than one draft open. Give each its date and state, without choosing one for the athlete.
   const openWorkouts = openDrafts(records).filter((s) => (s.startedAt ?? s.at) <= o.now).map((s) => ({
-    id: s.id, name: s.name, day: sessionDay(s, dayStart), state: s.state,
+    id: s.id, name: s.name, day: sessionDay(s, dayStart), state: s.state, next: upNext(records, s.id),
     lifts: setsOf(records, s.id).map(({ slot, sets }) => ({
       name: custom.get(slot.exerciseId) ?? CATALOG_BY_ID.get(slot.exerciseId)?.name ?? slot.exerciseId,
       restSec: slot.restSec,
@@ -398,6 +404,7 @@ export function renderTraining(t: TrainingFacts, question?: string): string[] {
       });
       out.push(`- ${lift.name}${lift.restSec === undefined ? '' : `, planned rest ${lift.restSec} s`}: ${sets.join('; ') || 'no sets recorded'}`);
     }
+    if (w.next.length) out.push(`- they are on ${w.next[0]}: a set they tell you now is that one, and what comes next is ${w.next[1] ?? 'the end of the workout'}`);
   }
   if (t.lifts.length) {
     out.push('LIFTS (best working set per session, oldest first):');

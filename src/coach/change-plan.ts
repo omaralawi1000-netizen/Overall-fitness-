@@ -17,13 +17,13 @@ import { addDays, diffDays, weekdayOf } from '../engine/time';
 import { addExercise, blockOf, deleteSet, exerciseInfo, onlyFor, pastOf, performances, removeExercise, routineList, setRest, suggest, swapExercise } from '../engine/training';
 import { fmtNum } from '../engine/units';
 import { newId } from '../engine/util';
-import { addExtra, after, baseId, dayPlan, doInstead, move, nextInRotation, pause, resume, setDay, setSport, setWeek, skip, swapDays, whichOne, type Edit, type PlannedItem, type Refused, type Scope } from '../engine/week';
+import { addExtra, after, baseId, dayPlan, doInstead, makeDay, move, nextInRotation, pause, resume, setDay, setSport, setWeek, skip, swapDays, whichOne, type Edit, type PlannedItem, type Refused, type Scope } from '../engine/week';
 import { consequence, dayWord, sportNamed, sportText, wholeWeek } from '../engine/week-words';
 import { openDrafts, paired, runs, setsOf } from '../engine/workout';
 import { guideFor, pageNamed, type Page } from './app-guide';
 import { frozen, inApp, inAppStep, whichDay } from './in-app';
 import type { ToolSpec } from './look-back';
-import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, itemsIn, listed, NOTHING_NEW, numbersOf, type PlanStep, RANGE, timeIn, titleOf, type Tried, unread, WD, weekdays, weightOf } from './plan-words';
+import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, dayItems, itemsIn, listed, musclesIn, NOTHING_NEW, numbersOf, type PlanStep, RANGE, timeIn, titleOf, type Tried, unread, WD, weekdays, weightOf } from './plan-words';
 import { DAYS } from './training-facts';
 
 export const CHANGE_PLAN_TOOL: ToolSpec = {
@@ -43,8 +43,8 @@ export const CHANGE_PLAN_TOOL: ToolSpec = {
     '- new: a new routine named routine, to = "bench press 3x5-8 rest 180, row 3x8-10, plank 3x45s". Two done in turn have a plus: "curl 3x10-12 + pushdown 3x10-12".',
     '- rename: routine becomes to. delete: routine is deleted.',
     '- week: the whole lifting week, to = "monday Push, wednesday Legs, friday Pull"; every other day has no lifting. Sports stay.',
-    '- day: that day has to: a routine (planned later that week, it comes here and the two trade), or "rest" for no lifting.',
-    '- also: a sport or a second workout (to) beside what the day has. off: a sport or workout (to) comes off that day.',
+    '- day: that day has to: a routine (planned later that week, it comes here and the two trade), "rest" for no lifting, or a workout for that day only: muscles ("chest, triceps, some shoulders, no dips": the app picks from what they do) or its exercises as in new; routine = its name.',
+    '- also: a sport or a second workout (to) beside what the day has. A sport they say they play or train on a day ("I play football tuesdays at 7") goes in at once, told: yes. off: a sport or workout (to) comes off that day.',
     '- move: a routine or sport (routine) goes to the day to ("friday" with when "every week", or a date). swap_days: the days when and to trade workouts.',
     '- break: nothing is planned from when to the last day to (empty: until they are back); routine = sick, holiday, injury or other. back: the plan counts again from when.',
     '- clear: throw away what you prepared in this message.',
@@ -148,7 +148,7 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       const made = (e.ops[0] as { record: unknown }).record as Routine;
       return { ops: e.ops, label: `${da ? 'Nyt program' : 'New routine'} ${made.name}: ${runs(items).map((run) => run.map((i) => `${name(i.exerciseId)} ${RANGE(i, records)}`).join(' + ')).join(', ')}`,
         // "two days maybe" got "say Monday and Thursday" and a routine that stood on no day (24 Dec)
-        says: ' It stands on no day yet: when you know their days, or name some in your reply, put it on them in the same go with week or day.' };
+        says: ' It stands on no day yet: when you know their days, or name some in your reply, put it on them in the same go with week or day. Else which day it goes on is the one question of your reply.' };
     }
     case 'rename': case 'delete': {
       const r = findRoutine(records, s.routine);
@@ -175,7 +175,21 @@ function tryStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
     }
     case 'day': {
       const rest = /^(?:rest|off|nothing|none|no lifting|hvile|fri|intet)$/iu.test(s.to.trim()), r = rest ? null : findRoutine(records, s.to || s.routine);
-      if (r === undefined) return noRoutine(s.to || s.routine);
+      if (r === undefined) {
+        const muscles = musclesIn(s.to, records);
+        if (!muscles && !/\d|,/u.test(s.to)) return noRoutine(s.to || s.routine);
+        if (weekly) return { why: 'a workout for every week is a routine: make it with new, then put it on its day' };
+        if (!days) return { why: 'when needs a day' };
+        const read = dayItems(records, s.to, env.lang);
+        if ('why' in read) return read;
+        const { items } = read, called = s.routine.trim() || read.name || (da ? 'Dagens træning' : 'Workout'), was = days.map((day) => dayPlan(records, day, today).items.find((i) => i.key === 'main' && i.state === 'planned')?.routine?.name);
+        const made = chain(days.map((day) => (now) => makeDay(now, { today, day, name: called, items: items.map((i) => ({ ...i, id: newId('ri') })) })));
+        if ('why' in made) return made;
+        return { ops: made.ops, label: `${days.map((day) => dayWord(day, today, env.lang)).join(', ').replace(/^\p{L}/u, (x) => x.toUpperCase())}: ${called}. ${runs(items).map((run) => run.map((i) => `${name(i.exerciseId)} ${RANGE(i, records)}`).join(' + ')).join(', ')}`,
+          // the button does what it says, also when they trained in between
+          made: { routine: called, to: listed(records, items) },
+          says: ` About ${minutesOf({ items })} min, only for that day.${was.some(Boolean) ? ` It takes the place of ${was.filter(Boolean).join(' and ')}, which that day then goes without: move it when it should not be lost.` : ''}` };
+      }
       if (!days) return { why: 'when needs a day' };
       return chain(days.map((day) => (now) => (r && !weekly ? doInstead(now, { today, day, routineId: r.id }) : setDay(now, { today, day, routineId: r?.id ?? null, scope }))));
     }

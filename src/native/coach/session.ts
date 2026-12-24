@@ -32,7 +32,7 @@ const PHONE = {
     scheduleChanged: 'Your schedule changed since this card was shown.',
     setsChanged: 'Your workout sets changed since this card was shown.', entryChanged: 'You changed that entry since, so I left it alone.',
     webSources: 'Web sources',
-    photo: 'Photo', shoot: 'Take a photo', choosePhoto: 'Choose a photo', photoOff: 'Take the photo away', photoAsk: 'Say something about it, or just send it',
+    photo: 'Photo', shoot: 'Take a photo', choosePhoto: 'Choose a photo', photoOff: 'Take the photo away', photoAsk: 'Add a word, or just send it',
     noCamera: "Aven may not use the camera. You can allow it in your phone's settings.", photoFailed: "That photo couldn't be opened. Try again.",
   },
   da: {
@@ -49,7 +49,7 @@ const PHONE = {
     scheduleChanged: 'Din plan har ændret sig siden kortet blev vist.',
     setsChanged: 'Dine sæt har ændret sig siden kortet blev vist.', entryChanged: 'Du har ændret den siden, så jeg har ladet den være.',
     webSources: 'Webkilder',
-    photo: 'Foto', shoot: 'Tag et billede', choosePhoto: 'Vælg et billede', photoOff: 'Fjern billedet', photoAsk: 'Skriv noget om det, eller bare send det',
+    photo: 'Foto', shoot: 'Tag et billede', choosePhoto: 'Vælg et billede', photoOff: 'Fjern billedet', photoAsk: 'Skriv et ord, eller bare send',
     noCamera: 'Aven må ikke bruge kameraet. Du kan give lov i telefonens indstillinger.', photoFailed: 'Billedet kunne ikke åbnes. Prøv igen.',
   },
 };

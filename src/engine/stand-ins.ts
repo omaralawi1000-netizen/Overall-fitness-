@@ -3,7 +3,7 @@
  * Plain functions for the Coach (change-plan.ts) and the swap list of the workout. Rules: docs/week.md "Stand-ins".
  */
 import { CATALOG, CATALOG_BY_ID, type CatalogExercise } from './data/exercises';
-import type { AnyRecord, Equipment, Plan, Routine } from './model';
+import type { AnyRecord, CustomExercise, Equipment, Plan, Routine } from './model';
 import { exerciseInfo, performancesByExercise } from './training';
 
 const COUNTED = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core'] as const;
@@ -107,6 +107,28 @@ export function addFor(records: AnyRecord[], muscle: string): { exerciseId: stri
   const used = new Set(all.flatMap((r) => r.items.flatMap((i) => CATALOG_BY_ID.get(i.exerciseId)?.equipment ?? [])));
   const score = (x: CatalogExercise) => (past.get(x.id)?.length ? 2 : 0) + (x.equipment.every((q) => used.has(q)) ? 1 : 0), best = [...mine].sort((a, b) => score(b) - score(a))[0];
   return best && { exerciseId: best.id, routine };
+}
+
+/** A muscle asked for; `light`: "some shoulders", one exercise. */
+export interface Focus { muscle: string; light?: boolean }
+/**
+ * "Chest and triceps tomorrow": the exercises for it, the ones they do most first, the big lifts before the small ones and no two
+ * that do the same thing while there is another. The muscle named first gets the most. `skip`: not these.
+ */
+export function pickFor(records: AnyRecord[], focus: Focus[], skip: string[] = []): string[] {
+  const own = records.filter((r): r is CustomExercise => r.kind === 'exercise' && !r.deleted) as unknown as CatalogExercise[], planned = new Set(routinesOf(records).flatMap((r) => r.items.map((i) => i.exerciseId)));
+  const full = focus.filter((f) => !f.light).length, out: string[] = [], beside = new Set<string>();
+  focus.forEach((f, place) => {
+    const mine = [...own, ...CATALOG].filter((x) => x.muscles[0] === f.muscle && !skip.includes(x.id) && !out.includes(x.id) && (!timed(x.logType) || f.muscle === 'core') && !poor(undefined, x));
+    const past = performancesByExercise(records, mine.map((x) => x.id)), used = new Set(records.flatMap((r) => (r.kind === 'slot' && !r.deleted ? CATALOG_BY_ID.get(r.exerciseId)?.equipment ?? [] : [])));
+    const big = (x: CatalogExercise) => ['push', 'pull', 'squat', 'hinge', 'lunge'].includes(x.movement);
+    const score = (x: CatalogExercise) => Math.min(past.get(x.id)?.length ?? 0, 12) + (planned.has(x.id) ? 6 : 0) + (big(x) ? 1 : 0) + (x.equipment.every((q) => used.has(q)) ? 0.5 : 0);
+    const best = [...mine].sort((a, b) => score(b) - score(a)), picks: CatalogExercise[] = [];
+    const room = f.light ? 1 : full === 1 ? 4 : full <= 3 ? (place === 0 && full === 2 ? 3 : 2) : place < 7 - full ? 2 : 1;
+    for (const fresh of [true, false]) for (const x of best) if (picks.length < room && !picks.includes(x) && (!fresh || !beside.has(patternOf(x)))) { picks.push(x); beside.add(patternOf(x)); }
+    out.push(...picks.sort((a, b) => Number(big(b)) - Number(big(a))).map((x) => x.id));
+  });
+  return out.slice(0, 8);
 }
 
 export interface PlanCheck {

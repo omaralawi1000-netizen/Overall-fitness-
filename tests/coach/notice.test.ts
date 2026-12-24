@@ -72,6 +72,23 @@ describe('what it brings up', () => {
     expect(dayPlan(p.all(), TODAY, TODAY).items.map((i) => i.routine?.name)).toEqual(['Pull']);
     expect(p.kinds()).not.toContain('missed');
   });
+  it('a workout they said they missed is not asked about again, another one still is', async () => {
+    const p = await person();
+    await p.live('2026-11-23', TODAY, ['2026-12-16']);
+    const kinds = (day: string, text: string) => notices(p.all(), p.env(), () => true, [{ day, text }]).map((n) => n.id.split(':')[0]);
+    expect(kinds('2026-12-16', 'didnt make it to pull, exam stuff')).not.toContain('missed');
+    expect(kinds('2026-12-17', 'I skipped pull yesterday')).not.toContain('missed');
+    expect(kinds('2026-12-16', 'cant get to the gym tonight')).not.toContain('missed');
+    expect(kinds('2026-12-16', 'pull today, what weight?')).toContain('missed');
+    expect(kinds('2026-12-14', 'missed pull')).toContain('missed'); // that was last week's
+  });
+  it('someone new is not asked about the day their week was made, nor what it leaves out', async () => {
+    const p = await person({ routines: { 'Full body': [lift('leg-press'), lift('bench-press'), lift('lat-pulldown')] }, week: { days: { 3: 'Full body', 6: 'Full body' } } });
+    const plan = p.e.get('plan')!; p.c.set(at(TODAY, '18:00'));
+    const list = (made: string) => notices(p.all().map((r) => (r.id === plan.id ? { ...r, createdAt: at(made, '18:30') } : r)), p.env(), () => true).map((n) => n.id.split(':')[0]);
+    expect(list('2026-12-16')).not.toContain('missed'); expect(list('2026-12-14')).toContain('missed');
+    expect(list('2026-12-14')).not.toContain('gap');
+  });
   it('late in the evening it is tomorrow, and not today any more', async () => {
     const p = await person({ week: { days: { 1: 'Push', 3: 'Pull', 6: 'Legs' } } });
     await p.live('2026-11-23', TODAY, ['2026-12-16']);

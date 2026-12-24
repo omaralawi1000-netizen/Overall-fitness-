@@ -9,7 +9,8 @@ import type { Ask } from '../../src/coach/send';
 import type { Engine } from '../../src/engine/engine';
 import type { Routine } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
-import { startRoutine } from '../../src/engine/training';
+import { addDays } from '../../src/engine/time';
+import { routineList, startRoutine } from '../../src/engine/training';
 import { dayPlan } from '../../src/engine/week';
 import { finishSession, runs, setsOf, tickSet } from '../../src/engine/workout';
 import { clock, fresh, TZ } from '../engine/helpers';
@@ -229,6 +230,29 @@ describe('the week', () => {
     await make(p, st('day', { to: 'rest', when: 'every saturday' }));
     expect(p.on(SAT)).toEqual([]);
   });
+  it('a workout for one day from muscles: what they do for them, in place of that day, and only then', async () => {
+    const p = await person(), r = await make(p, st('day', { to: 'chest and triceps, some shoulders', when: 'tomorrow' }));
+    expect(r.label).toMatch(/^Tomorrow: Chest \+ triceps \+ shoulders\. Barbell Bench Press 3x6-10, Incline Dumbbell Press 3x6-10, Cable Fly 3x6-10, Close-grip Bench Press 3x6-10, Triceps Pushdown 3x6-10, Lateral Raise 3x6-10$/);
+    expect(r.says[0]).toMatch(/About \d+ min, only for that day\. /);
+    expect([p.on(WED), p.on(addDays(WED, 7)), routineList(p.all()).length]).toEqual([['Chest + triceps + shoulders', 'wrestling'], ['wrestling'], 3]);
+    await r.undo();
+    const t = await make(p, st('day', { to: 'back, biceps, no hammer curl', when: THU }));
+    expect(t.says[0]).toContain('It takes the place of Pull, which that day then goes without');
+    expect(p.on(THU)).toEqual(['Back + biceps']);
+    // "no, make it arms": the first one goes, it doesn't wait behind the second
+    await make(p, st('day', { to: 'arms', when: THU }));
+    expect(p.on(THU)).toEqual(['Biceps + triceps']);
+    expect(p.all().filter((x) => x.kind === 'routine' && !x.deleted && x.oneOff).length).toBe(1);
+    expect((await make(p, st('day', { to: 'chest', when: 'every thursday' }))).says[0]).toContain('a workout for every week is a routine');
+    expect((await make(p, st('day', { to: 'Fullbody Blaster', when: THU }))).says[0]).toContain('no routine is called "Fullbody Blaster"');
+  });
+  it('and from exercises, with a name; one that is done stays, and this comes beside it', async () => {
+    const p = await person(), id = await p.start();
+    await p.done(id, 'bench-press', 2);
+    await p.e.commit({ type: 'x', label: 'x', ops: finishSession(p.e.get<'session'>(id)!, p.c.now()) });
+    await make(p, st('day', { routine: 'Finisher', to: 'db curl 3x12, plank 3x45s', when: 'today' }));
+    expect(p.on(TODAY)).toEqual(['Push', 'Finisher']);
+  });
   it('once: legs today trades with the day that had them, and nothing else moves', async () => {
     const p = await person(), r = await make(p, st('day', { to: 'legs', when: 'today' }));
     expect([p.on(TODAY), p.on(SAT), p.on(TUE2)]).toEqual([['Legs'], ['Push'], ['Push']]);
@@ -409,6 +433,8 @@ describe('what a turn holds', () => {
     const n = (s: string) => numbersOf(s);
     expect(n('3x5-8 rest 180')).toEqual({ workingSets: 3, repMin: 5, repMax: 8, restSec: 180 });
     expect(n('4 sets of 8-12')).toEqual({ workingSets: 4, repMin: 8, repMax: 12 });
+    // "pull-up 4xmax" became three sets of four (24 Dec)
+    expect(n('4xmax')).toEqual({ workingSets: 4 }); expect(n('3 x AMRAP rest 90')).toEqual({ workingSets: 3, restSec: 90 });
     expect(n('3 × 45 s, rest 1.5 min')).toEqual({ workingSets: 3, targetDurationSec: 45, restSec: 90 });
     expect(n('3 sæt á 10, pause 2 min')).toEqual({ workingSets: 3, repMin: 10, repMax: 10, restSec: 120 });
     expect(n('5 km')).toEqual({ targetDistanceM: 5000 });

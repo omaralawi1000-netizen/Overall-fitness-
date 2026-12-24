@@ -252,6 +252,14 @@ describe('"just give me something"', () => {
     const none = await make(p, [st('start', 'empty')]); expect(openDrafts(p.all())[0].name).toBe('Workout'); expect(none.label).toBe('Started an empty workout'); await none.undo();
     const d = planDesk(p.all(), p.env()); d.run(st('start', 'Quick', 'bench press 3x8')); d.run(st('start', 'Quick one', 'bench press 3x8, seated cable row 3x10')); expect(d.steps().map((x) => x.exercise)).toEqual(['Quick one']);
   });
+  it('the exercises named as the thing, or beside the word empty, are still a workout (24 Dec, fifth round)', async () => {
+    const p = await person(), a = await make(p, [st('start', 'leg press 3x10, lat pulldown 3x10')]);
+    expect(a.label).toBe('Started Workout: Leg Press 3x10, Lat Pulldown 3x10'); await a.undo();
+    const b = await make(p, [st('start', 'empty', 'leg press 3x10')]); expect(b.label).toBe('Started Workout: Leg Press 3x10'); await b.undo();
+    const c = await make(p, [st('start', 'chest')]); expect(c.label).toMatch(/^Started Chest: /u); await c.undo();
+    // a name with a figure in it is no list
+    expect(said(p, st('start', 'Push 2'))).toContain('a routine of theirs as thing');
+  });
   it('not beside an open one, not for tomorrow, and not with an exercise nobody knows', async () => {
     const p = await person(); expect(said(p, st('start', 'x', 'bench press', '2026-12-23'))).toContain('it begins right now'); expect(said(p, st('start', 'x', 'zottman thing 3x8'))).toContain('is not an exercise in the app');
     expect(said(p, st('open', 'workout'))).toContain('no workout is open');
