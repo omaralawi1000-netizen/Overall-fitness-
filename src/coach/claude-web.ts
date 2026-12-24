@@ -189,6 +189,7 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
     const mayLook = () => !!look?.left() && ms() < LOOK_MS, mayPlan = () => !!plan?.left() && ms() < LOOK_MS, maySearch = () => !!search?.left() && ms() < SEARCH_MS;
     /** answered on the phone, at once */
     const hand = (name: string) => !!plan?.tools.some((x) => x.name === name), own = (name: string) => name === look?.tool.name || hand(name);
+    if (turn?.quick === 'none' && body.tools) body.tool_choice = { type: 'none' };
     let inTurn = true;
     let usd = 0;
     let stop = '';
@@ -255,7 +256,7 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
         body.messages = [...body.messages.slice(0, -1), { ...last, content: [...had, { type: 'text', text: found }] }];
       } else { inTurn = false; body.messages = [...body.messages, { role: 'assistant', content: blocks.filter((x) => x.type !== 'text' || String(x.text ?? '').trim()) }, { role: 'user', content: results }]; } // Claude refuses an empty text block sent back
       // out of searches, looks, time or rounds, or asking only for what is used up: the next request may only answer (the Brave test's run 1 looped without an answer)
-      if (!served || results.every((r) => String(r.content).startsWith(NOTHING_NEW)) || !(mayLook() || mayPlan() || maySearch()) || round >= rounds - 2) body.tool_choice = { type: 'none' };
+      if (!served || results.every((r) => String(r.content).startsWith(NOTHING_NEW)) || !(mayLook() || mayPlan() || maySearch()) || round >= rounds - 2 || (turn?.quick && !uses.some((b) => hand(b.name)))) body.tool_choice = { type: 'none' };
       // a look is instant but the answer after it is a whole new one: it gets its own time
       if (uses.some((b) => own(b.name))) { clearTimeout(deadline); deadline = setTimeout(cancel, 60_000); }
     }

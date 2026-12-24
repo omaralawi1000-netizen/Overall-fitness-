@@ -624,6 +624,84 @@ step is needed (each tool step is a new request); a query the model writes can i
 digits is not verification (variant and serving size must match). All four are now in §4 and the re-test bar. This
 changed the pick: the first draft had Brave first.
 
+## 11. The Coach you talk to (24 Dec 2026, a test, not in the app)
+
+Omar, 24 Dec: "I'm gonna design it like a voice interface where I'm gonna like talk to a real life coach. It's either the Gemini
+4 Live or the real-time GPT, the newest one"; "it has to be incredibly beautiful and seamless and absolutely interactive"; and the
+voice models "can apparently do tasks... and take a look, and think and search and everything like that while you talk to them".
+This test answers one question: does it feel like a real coach? The page is plain on purpose; the look is drawn elsewhere.
+
+**The voices** (looked up 24 Dec; prices per minute of talk). All can call tools and search while they talk.
+
+| Voice | What it is | Price |
+|---|---|---|
+| `gemini-live-1` | The step after `gemini-4-live` (the one Omar named), same thinking setting. Takes turns, can be cut off. Danish listed | $0.005 in + $0.018 out |
+| `gemini-live-duplex-1` | Listens while it speaks, so "yeah" doesn't stop it. English mainly, beta. Google says it may skip a tool now and then | $0.09, plus thinking |
+| `gpt-live-1.2` | OpenAI's newest. Listens while it speaks; hard work goes to our own Coach meanwhile. Danish not in its voice list | $0.05, asleep $0.02, plus our Coach |
+| `gpt-realtime-2.1` | OpenAI's before it, through OpenRouter. Takes turns | $0.10 to $0.19 as measured |
+
+**The pick: GPT-Live 1.2, straight from OpenAI** (Omar, 24 Dec: "why don't you try the newest one"; "just go with one. If it's not,
+just go with the other one"). OpenRouter refuses it on his account, so it runs on his OpenAI credit (bought 24 Dec). `?all` in the
+address shows every voice.
+
+**How it is built** (`tools/voice-test/`). The PC holds the keys and starts the talk.
+- *GPT-Live:* the sound goes straight between the phone and OpenAI (WebRTC). The voice only talks and answers from its sheet.
+  Everything else it hands over (OpenAI's "client delegation") to the Coach's one conversation, by `src/coach/live-talk.ts`
+  (`docs/coach/TALK-AND-TYPE.md`). It opens quiet, sleeps after 45 silent seconds and wakes when he speaks.
+- *GPT-Realtime and Gemini:* the line runs through the PC to OpenRouter (Gemini straight to Google without that key). They use the
+  tools in `page/hands.ts` themselves, and `ask_coach` for what deserves thought. Plans go to Opus.
+- Either way it is the Coach's own functions that save, with Undo, and something is only "saved" when the app says SAVED.
+
+**Choices made:** made-up person only, since the talk goes to a company outside. The phone reaches the PC through the test connection
+(`adb reverse`), so nothing of the PC is open to the net; the price is that it works only where the phone is connected to the PC. It
+stops at $8 in all (at most $1.50 of it for Claude's own GPT-Live tests, so the rest is Omar's to talk) and at 20 minutes a talk, and ends by itself after two quiet minutes (six when the line sleeps, which costs
+less; never while something is being worked out). No safety rules in its instructions.
+
+**Measured, 24 Dec** (51 real talks through OpenRouter with recorded English speech, 43 minutes, $3.45; nobody has listened, no phone):
+
+| | First sound after his last word | Good | Weak |
+|---|---|---|---|
+| Gemini Live 1 | 1.2 to 2.1 s | every tool right, also in loud gym noise; about 5 to 7 cents a minute | says "this is not medical advice" after sleep or tiredness whatever it is told; thin advice; other people's talk cuts it off |
+| GPT-Realtime 2.1 | 1.3 to 1.8 s | better answers, asks our Coach by itself, talks on and logs water meanwhile, "yes, set that" gets saved | 10 to 19 cents a minute; mishears and stops when people talk nearby; answers Danish in English; doesn't show his words |
+| Our own Coach, only read out loud | 5.5 s | the Coach's own answers | too slow to be a talk; taken out again |
+
+**GPT-Live 1.2 for real, 24 Dec** (4 calls, 10 minutes, recorded English speech, sent through the server because the cloud has no direct
+line; about $1.60, of which the voice about 5 cents a minute and the rest our Coach's thinking):
+- **Good:** first sound 1.8 to 2.3 s after his last word. Every word right, "skyr" too. It hands over what is said in passing by itself
+  and never said "saved" before it was. It talks on while the Coach works, and a cut-in stops it in 0.2 to 0.9 s, once 2.2 s.
+- **What made the biggest difference:** 1. it answers from its sheet when the answer stands there ("why is my incline stuck": 1.8 s, was
+  6). 2. It says only the main thing of an answer, in one or two sentences (it read out 35 seconds before). 3. A yes sets everything
+  that was suggested, done by the app and not the model.
+- **The thinking, before and after** (no voice, `exam/brains/voice-live.test.ts`, $0.40; fewer look-ups, and OpenRouter kept to one provider
+  so the rulebook is not read again): food and a sore shoulder 15.5 s, now 5.7; "what did I tell you about my shoulder" 12 s, now 1.3;
+  "yes, set that" 7 s, now at once; other everyday lines 1.6 to 9.6 s. A plan went from 6 s on Sonnet to 23.5 s on Opus, in the
+  background. Less effort is no way out: hardly faster.
+- **Checked once more after fixes** (the same lines, $0.36): "tomorrow instead" moves it to tomorrow, and "yes, set that" leaves the skyr alone.
+  "No, it was three hundred grams of rice" made the whole meal 300 g (it was 620, chicken included): fixed after it, with tests only,
+  so look at that one first in a real talk. **Still weak:** a plan takes 28 s.
+  A physio is still named when a sore shoulder "hangs around".
+- **His own log** (24 Dec, 18:30, on "is it okay that the voice uses your real training, food and sleep? OpenAI then gets the parts it needs
+  while you talk": "Yes, it's okay"). On his PC the page reads his old Aven backups (`aven*.json` in the folder `talk.bat`
+  names and in Downloads) with the app's own importer, oldest first, into a copy that is made anew each time the page opens. A newer backup in Downloads counts
+  the next time. The Coach is told the last day of each kind in the copy (a file can be weeks newer than the last
+  thing logged in it), that what came after is unknown and not missed, and how things stood on the last day with training or food.
+  His log goes to GPT-Live and to our Coach straight at Anthropic, to no other voice and not through OpenRouter. Files, talks and sheet stay on
+  the PC. The made-up person is at `?made-up`.
+- **Saying one thing instead of talking** (Omar, 24 Dec: "It doesn't have to be a real back and forth with something like logging food or
+  asking a question"). On the same page: a mic (tap, say it, tap again) and a text field, beside the Talk button. The words go to the
+  Coach's one conversation like a typed message. What is only logged shows its line with Undo and nothing more; a question gets one answer
+  to read. "Read answers out loud" is one switch, off at first and kept as he left it; a log is then one short line without calories.
+  - *Hearing:* `gpt-transcribe` ($0.0045 a minute, looked up 24 Dec), because it takes his food and exercise names as a word list and runs on the same
+    key. whisper-1 and gpt-4o-transcribe close on 26 February 2027. Others claim fewer errors on English test sets (Scribe v3, MAI-Transcribe-2.5)
+    but need another account; try one only if this mishears him.
+  - *Reading:* `gpt-realtime-2.1-mini`, told to read word for word (about 2.5 cents a minute): OpenAI closes tts-1 and gpt-4o-mini-tts on
+    6 January 2027 and names it as what comes after.
+  - *Measured, with computer voices:* 0.4 to 1.8 s from his last word to the text. English food, amounts, sets and weights all right, also in
+    gym noise (one "heavy" became "high"). Danish right in quiet; in gym noise "80 gram havregryn" became "fire skiver". Skyr, blueberries and
+    corn flakes stood logged 1.2 s after the tap; two Danish things after 7.6 s; a question about the bench answered in 3.5 s. Reading starts after 1.0 to 1.7 s.
+  - *Not known:* his own voice, and Danish food names in an English sentence.
+- **Not known:** the direct line and its sleep (needs the PC), a real phone and room, his own voice, a Danish accent, gym noise.
+
 ## Sources (read 9 Dec 2026)
 
 - Anthropic pricing: https://platform.claude.com/docs/en/about-claude/pricing

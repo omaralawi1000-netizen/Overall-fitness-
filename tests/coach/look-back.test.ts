@@ -53,6 +53,8 @@ describe('food', () => {
     for (let i = 1; i <= 6; i++) { food(l, plus(TODAY, -i), 'Mad', 2000 + i * 100, 150); complete(l, plus(TODAY, -i)); }
     food(l, TODAY, 'Skyr', 100);
     expect(look(l, { what: 'food', from: '2026-12-16' })).toMatch(/Average a day: 2350 kcal, 150 g protein.*\(6 complete days\)/);
+    // counted here: aloud the model named the wrong day as the lowest (24 Dec)
+    expect(look(l, { what: 'food', from: plus(TODAY, -6), to: plus(TODAY, -1) })).toMatch(/Lowest 2100 kcal on [^,.]+, highest 2600 kcal on /);
   });
 
   it('an average near the figure FACTS withhold stays withheld, a single day does not', () => {
@@ -484,6 +486,16 @@ describe('the calls to Claude', () => {
     expect(long.bodies).toHaveLength(5);
     expect(long.bodies[4].tool_choice).toEqual({ type: 'none' });
     expect(long.r.error).toBeTruthy();
+  });
+  it('for the live voice: one round of looks and then the answer, none for words that only tell something', async () => {
+    const one = await run([json([use('look_back', {}), use('look_back', { what: 'talks' }, 't2')], 'tool_use'), json([answer])], (x) => ({ quick: 'one', look: lookTool(x) }));
+    expect(one.n.looks).toHaveLength(2);
+    expect(one.bodies.map((b) => b.tool_choice)).toEqual([undefined, { type: 'none' }]);
+    const none = await run([json([answer])], (x) => ({ quick: 'none', look: lookTool(x) }));
+    expect(none.bodies.map((b) => b.tool_choice)).toEqual([{ type: 'none' }]);
+    // stand-ins first and then the change: a change to the plan keeps its steps
+    const plan = await run([json([use('change_plan', { change: 'swap' })], 'tool_use'), json([answer])], () => ({ quick: 'one', plan: { tools: [{ name: 'change_plan', description: 'd', input_schema: { type: 'object' } }], note: 'P', run: () => 'Which one? a or b', left: () => true } }));
+    expect(plan.bodies[1].tool_choice).toBeUndefined();
   });
 });
 

@@ -13,7 +13,7 @@ import { sameLift } from './own-log';
 import { recountFoods, recountToday } from './recount';
 import type { Page } from './app-guide';
 import { inApp } from './in-app';
-import { commandScope, planFits, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
+import { commandScope, planFits, askedFor, isChoice, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, FoodLog, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
 import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, writesDown, type Checked, type Did, type FoodUnit, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
@@ -74,7 +74,7 @@ const ACTING_RULES = `Acting:
 - Food (log_food): one action per food. Use the name in USUAL FOODS when it is one of those. No amount said: their usual amount, else one ordinary portion as your estimate; ask only when you truly can't tell what the food was. A dish with a name (lasagne, a kebab) is one food; foods they list or weigh ("80 g oats, 300 ml milk and a scoop of protein", "skyr with muesli") are an action each. Calories without a food ("quick add 400 kcal") are logged as "Quick add" with those calories, protein 0. Halvanden is 1.5. "My usual lunch" and "same as yesterday" are copied with do_in_app copy_food. Calories they give win over your estimate. Cooked, raw or dry goes in the name when they say it.
 - Day and meal: what they say decides ("for breakfast", "last night's dinner"); otherwise today and "clock", and the app picks the meal by the time and their habits. "Yesterday" is the day before NOW; any past day can be logged on.
 - Sets (log_sets): what they lifted. With a workout OPEN it goes into that one; "60 for 8" is the exercise they are on, so leave exercise empty. kg 0 for bodyweight. A half or failed last rep doesn't count: "8, the last one was a half" is 7, and say so.
-- A correction ("no, 150", "the eggs were 4", "only half of it") changes the entry it is about: fix_food or fix_log with its id and the new amount. The wrong food: log_food with the wrong entry's id in replacesId; wrong on several days: wrong_food in do_in_app. "Delete that": delete_entry with the id. "Undo": undo_last. Never log a correction as a new entry.
+- A correction ("no, 150", "the eggs were 4", "only half of it") changes the entry it is about: fix_food or fix_log with its id and the new amount. Only a part of a dish ("the rice was 300 g" after chicken and rice): log_food the whole dish again under its same name, with replacesId, the other part as it was, and the new total grams, calories and protein. The wrong food: log_food with the wrong entry's id in replacesId; wrong on several days: wrong_food in do_in_app. "Delete that": delete_entry with the id. "Undo": undo_last. Never log a correction as a new entry.
 - If they tell you to change something you can change, do it. Write your reply as if it worked, short: a number you change is theirs from now on, so never say the old one is their target. The app shows the change and an Undo under it. If their data raises a concern, name it in one sentence with their number.
 - If one change would clearly help, offer it: add the action with "offer" and ask in one short question. At most one offer. Never ask "Want me to…?" about a change without that offer in actions: the question needs its Apply button.
 - If the person says yes to the change you offered last turn, add that same action with "do".
@@ -177,6 +177,8 @@ export interface CoachTurn {
   /** when the person wrote it, "Thursday 2026-12-17, 16:05": the talk goes on for days, and without it yesterday's "tonight"
    *  and yesterday's lunch counted as today's (24 Dec, twelve lived weeks) */
   written?: string;
+  /** said by the live voice in its own words, without the Coach's brain (live-talk.ts) */
+  aloud?: true;
 }
 export const LOOKED_HEAD = "(What you looked up in their records for this message; it counts as FACTS:)";
 export interface CoachRequest { language?: 'en' | 'da'; system: string; turns: { role: 'user' | 'model'; text: string; photo?: Photo }[]; schema: typeof REPLY_SCHEMA }
@@ -285,6 +287,8 @@ export interface Shown {
   did: (Did & { name: Proposal['name']; proposal: Proposal })[];
   /** Apply buttons, each checked against the current state; applied later through `apply` */
   offers: Offer[];
+  /** suggested together with the button, without one of their own: a yes in words does these too */
+  also?: Offer[];
   show?: Chart;
   /** a button to a page of the app */
   open?: Page;
@@ -362,7 +366,7 @@ function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined 
 }
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
-const ACCEPT = /^\s*(?:(?:ja|jo|jep|jada|yes|yeah?|yeh|yep|yup|yh|ok|okay|alright|sure|absolutely|definitely|of course|why not|klart|selvfølgelig|gerne|fint|fine|correct|right|rigtigt|it is|that['’]s right|det er (?:det|rigtigt)|do it|gør det|go ahead|go for it|kør(?: (?:på|bare))?|bare|log (?:it|det)|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) it (?:up|in)|let['’]?s (?:do it|go)|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))(?!\p{L})[\s,.!]*)+$/iu;
+const ACCEPT = /^\s*(?:(?:oh|um+|uh|øhm?)[\s,.]+)*(?:(?:ja|jo|jep|jada|yes|yeah?|yeh|yep|yup|yh|ok|okay|alright|sure|absolutely|definitely|of course|why not|klart|selvfølgelig|gerne|fint|fine|correct|right|rigtigt|it is|that['’]s right|det er (?:det|rigtigt)|do (?:it|that)|gør det|go ahead|go for it|that works|kør(?: (?:på|bare))?|bare|log (?:it|det)|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) (?:it|that|them|those|both)(?: (?:up|in))?|do (?:them|both)|both|(?:do )?all of (?:it|them|that)|that sounds (?:good|great|fine)|let['’]?s (?:do (?:it|that)|go)|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))(?!\p{L})[\s,.!]*)+$/iu;
 /** the person's whole message is a yes to the last Apply button ("yes", "ok do it", "ja tak") */
 export const accepts = (text: string): boolean => ACCEPT.test(text);
 
@@ -509,16 +513,21 @@ function guessedToday(actions: ModelReply['actions'], today: string): { kcal: nu
  * - Every action passes the untrusted-input gate and the state check before anything is written.
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
+/** the same change: one target is not another */
+export const sameKind = (a: Proposal, b: Proposal) => a.name === b.name && (a.name !== 'set_target' || a.key === (b as typeof a).key);
+
 export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; photo?: true; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; /** the changes the Coach's last turn made, by action id: what "no, 250 ml" is about */ lastActions?: string[]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean;
   /** the Coach's own words just before this message */
   before?: string;
+  /** aloud, a yes may be to something else than what waits: only what the model took it for */
+  aloud?: boolean;
   /** the answer's figures came from the web this turn: a food log becomes an Apply button he confirms (searchNote, Codex PR #176) */
   fromWeb?: boolean;
   /** a food log that belongs to a meal whose amount was asked and not answered by this message (aboutOpen) */
   openMeal?: (food: string) => boolean }): Promise<Shown> {
   const refused: string[] = [];
   const did: Shown['did'] = [];
-  const offers: Offer[] = [];
+  const offers: Offer[] = [], also: Offer[] = [];
   const failed: Failed[] = [...(reply.brokenDo ?? [])];
   const turn = { userText: ctx.personText, untrusted: ctx.untrusted, sheet: sheetNumbers(ctx.sheet, ctx.personText) };
   const last = justLogged(e, ctx.lastActions);
@@ -533,10 +542,12 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   const accepted = !ctx.untrusted && ACCEPT.test(ctx.personText) ? (ctx.pending ?? []) : [];
   // a reply made on the phone (local-log.ts, set-log.ts) was read from the person's own words, amount and day included
   const local = !!ctx.local && !ctx.untrusted;
+  // a yes to several things does all of them, also the one the model forgot to name again
+  if (accepted.length > 1 && !ctx.aloud) reply = { ...reply, actions: [...reply.actions, ...accepted.filter((o) => !reply.actions.some((a) => a.how === 'do' && sameKind(a as Proposal, o.proposal))).map((o) => ({ how: 'do' as const, ...o.proposal }))] };
   const mealsNamed = reply.actions.some((a) => a.name === 'log_food' && !!a.meal);
   for (const [index, a] of sameLift(withNaps(reply.actions, ctx.personText), e.allRecords(), ctx.now, ctx.sheet.now.day).entries()) {
     const { how, ...p } = a;
-    const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) ?? (local ? ctx.pending?.find((o) => deepEqual(o.proposal, p)) : undefined) : undefined;
+    const agreed = how === 'do' ? accepted.find((o) => sameKind(o.proposal, p as Proposal)) ?? (local ? ctx.pending?.find((o) => deepEqual(o.proposal, p)) : undefined) : undefined;
     let proposal = agreed ? agreed.proposal : (p as Proposal);
     // what he says he did, in his own words with nothing from outside: the model has understood it, the app writes it down
     // with an Undo; a photo of it says as much. The word-by-word checks below are for changes to his plan and targets, and for text from elsewhere
@@ -673,7 +684,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     }
     // "set protein to 180", then "hmm 175"
     const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
-    const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
+    const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || setsThat(proposal, ctx.personText, ctx.before) || (ACCEPT.test(ctx.personText) && askedFor(proposal, ctx.before)) || !!ctx.askedFor?.includes(proposal.name));
     const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? proposal.steps.every((x) => inApp(x.change)) || tellsPlan('change_plan', ctx.personText) || (proposal.steps.every((x) => x.change === 'also' && !!sportNamed(x.to || x.routine)) && saysSport(ctx.personText)) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
@@ -718,6 +729,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       offers.push(offerOf(c));
       if (how === 'do') waiting = true;
     }
+    // three new targets in one plan and one button: a yes in words means all of them, not only the first
+    else if (!isChoice([...offers, offerOf(c)], reply.say) && ![...offers, ...also].some((x) => sameKind(x.proposal, c.proposal))) also.push(offerOf(c));
     else refused.push('more than one offer: kept the first');
   }
   // "how do I get my data out?" with a note of its own that could not be kept: only the words about the note go, the answer stays (24 Dec)
@@ -768,5 +781,5 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // a workout that just began is one tap away
   const opened = reply.open ?? (did.some((d) => d.name === 'start_workout' || (d.proposal.name === 'change_plan' && d.proposal.steps.some((s) => s.change === 'start'))) ? 'workout' : undefined);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
-  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(opened ? { open: opened } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
+  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(also.length && offers.length ? { also } : {}), ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(opened ? { open: opened } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
 }

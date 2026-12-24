@@ -203,6 +203,7 @@ function food(records: AnyRecord[], r: Range, words: string, env: LookEnv, daySt
     `FOOD, ${span(k)}: food logged on ${logged.length} of ${plural(lengthOf(k), 'day')}${complete.length ? `, ${complete.length} marked complete` : ''}.${logged.length || complete.length ? '' : ' What they ate is unknown, not zero.'}`,
     ...starts(r, first),
     ...(logged.length > 1 ? [`Average a day: ${avg(logged)}.`] : []),
+    ...(['protein', 'kcal'] as const).flatMap((key) => { const by = logged.filter((d) => d.entries && d.sum[key] !== undefined && !d.missing.includes(key)).sort((a, b) => a.sum[key]! - b.sum[key]!), u = key === 'kcal' ? 'kcal' : 'g protein'; return by.length > 2 ? [`Lowest ${r0(by[0].sum[key]!)} ${u} on ${dated(by[0].day)}, highest ${r0(by.at(-1)!.sum[key]!)} ${u} on ${dated(by.at(-1)!.day)}.`] : []; }),
     ...(often.length ? [`Logged most often, with the last amount: ${often.map((x) => `${x.length} times ${item(x.at(-1)!)}`).join('; ')}.`] : []),
     ...(logged.length > 1 ? blankDays(k, (d) => !!all.get(d)?.entries || !!all.get(d)?.complete, 'No food logged') : []),
     ...(drank.length ? [`Water logged on ${plural(drank.length, 'day')}, ${r0(mean(drank.map((d) => water.get(d)!)))} ml on those days on average.`] : []),

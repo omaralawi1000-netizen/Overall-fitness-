@@ -22,6 +22,7 @@ import { fatFits, saidFat, searchFoods } from '../food/search';
 import { logOnlyFoods, usualFoods } from '../food/recent';
 import { foodAnywhere, saidCooked } from '../food/sure';
 import type { Food } from '../food/types';
+import { dishParts } from './corrections';
 import { planStamp, planSteps } from './change-plan';
 import type { PlanStep } from './plan-words';
 import { forgetReason, targetTrial } from './worked';
@@ -598,14 +599,16 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         const to = [...(meal !== wrong.meal && meal !== 'other' ? [MEAL_WORDS[meal][da ? 1 : 0]] : []), ...(foodDay !== wrong.day ? [foodDay === day ? (da ? 'i dag' : 'today') : dayName(foodDay, da)] : [])].join(', ');
         return ok(false, `${da ? 'flyttede' : 'moved'} ${wrong.name} ${da ? 'til' : 'to'} ${to}`, [{ op: 'update', id: wrong.id, ifRev: wrong.rev, set: { meal, day: foodDay } }], undefined, { ...p, day: foodDay, meal: meal as Meal });
       }
-      const own = !p.recipeYield && !p.sourced && !p.countWord ? likeLastTime(p.food, p.amount, p.unit, o.records) : undefined;
+      // more rice and the same chicken is another mix than last time: the Coach's own sum
+      const mixed = !!wrong && same && wrong.portion.unit === p.unit && wrong.portion.amount !== p.amount && dishParts(wrong).length > 1;
+      const own = !p.recipeYield && !p.sourced && !p.countWord && !mixed ? likeLastTime(p.food, p.amount, p.unit, o.records) : undefined;
       if (own) {
         const { nutrients, estimated, ...rest } = own;
         const record = { id: newId('f'), kind: 'food', day: foodDay, name: p.food, meal, portion: { amount: p.amount, unit: p.unit }, ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), estimated, nutrients } as NewRecord;
         return ok(false, `${verb}${p.food}, ${was}${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)} (${estimated ? (da ? 'skøn: ' : 'estimate: ') : ''}${fmt(nutrients.kcal!)} kcal, ${fmt(nutrients.protein!)} g protein)${dateLabel}`, [{ op: 'create', record }, ...swap], undefined,
           { ...p, kcal: nutrients.kcal!, protein: nutrients.protein!, day: foodDay, ...(boundMeal ? { meal: boundMeal } : {}) });
       }
-      const matched = !p.recipeYield && !p.sourced ? matchCatalogFood(p.food, p.amount, p.unit, o.records, o.now, p) : undefined;
+      const matched = !p.recipeYield && !p.sourced && !mixed ? matchCatalogFood(p.food, p.amount, p.unit, o.records, o.now, p) : undefined;
       if (matched) {
         const portion: Portion = { amount: p.amount, unit: p.unit };
         const kcal = Math.round(matched.nutrients.kcal!);

@@ -59,7 +59,7 @@ const most = <T,>(xs: T[]): [T, number] => [...xs.reduce((m, x) => m.set(x, (m.g
  * meal it mostly belongs to. For the Coach, who then knows what "skewer with blueberries" is. */
 export function habits(records: AnyRecord[], now: number, limit = 20): Habit[] {
   const by = new Map<string, FoodLog[]>();
-  for (const r of records) if (r.kind === 'food' && !r.deleted && r.portion.amount > 0 && now - r.at < 120 * 86_400_000) {
+  for (const r of records) if (r.kind === 'food' && !r.deleted && r.dataSource !== 'quick' && r.portion.amount > 0 && now - r.at < 120 * 86_400_000) {
     const key = r.name.trim().toLowerCase();
     by.set(key, [...(by.get(key) ?? []), r]);
   }

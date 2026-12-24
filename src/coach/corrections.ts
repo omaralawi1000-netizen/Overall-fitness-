@@ -103,6 +103,15 @@ function names(said: string, entry: FoodLog): boolean {
  * milk is no milk, so the Coach decides there. */
 const sameFood = (said: string, entry: FoodLog): boolean => names(said, entry) || calls(entry.name, said);
 
+/** "Chicken and rice" is two foods logged as one; a food from the app's list is one thing, whatever its name */
+export const dishParts = (entry: FoodLog): string[] => entry.foodRef ? [] : entry.name.split(/\s+(?:and|og|with|med|plus|in|i|on|på)\s+|\s*[&+,/]\s*/iu).filter((x) => nameWords(x).length);
+/** "the rice was 300 g" about "Chicken and rice": only a part of what was logged as one, so it is not the amount of the whole */
+function onlyPart(entry: FoodLog, said: string): boolean {
+  const words = nameWords(said.replace(/[.,!?;:](?!\d)/gu, ' ')), all = dishParts(entry);
+  const named = all.filter((x) => nameWords(x).some((w) => w.length > 1 && words.includes(w)));
+  return named.length > 0 && named.length < all.length;
+}
+
 /** "2 slices, 80 g": how many of what one portion of it holds */
 function heldBy(entry: FoodLog): { n: number; what: string } | undefined {
   const m = entry.portion.unit === 'portion' ? /^(\d+(?:[.,]\d+)?)\s+(\p{L}[\p{L}\s-]*)/u.exec(entry.portion.label ?? '') : null;
@@ -212,6 +221,7 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
     // "10 g of butter" after peanut butter, with butter logged earlier: that is the butter, for the model to find
     if (said?.food && named.length === 1 && nameWords(said.food).join(' ') !== nameWords(named[0].name).join(' ') &&
       e.all('food').some((f) => f.id !== named[0].id && nameWords(f.name).join(' ') === nameWords(said.food).join(' '))) return;
+    if (said && named.length === 1 && onlyPart(named[0], said.food)) return;
     if (said && named.length === 1 && !day) {
       const fix = forFood(named[0], said);
       if (fix) return already(named[0], fix.amount, fix.unit && fix.unit !== named[0].portion.unit ? NaN : named[0].portion.amount) ?? done([fix]);
@@ -301,6 +311,8 @@ export function fixScope(p: Proposal, last: Entry[], words: string, records: Any
   const sure = !just || clear(chosen, last, text) || (!!bare && !bare.food && !unclear(last, read.body));
   if (p.name === 'log_food') {
     if (chosen.kind !== 'food' || !sure) return 'preview';
+    // the whole dish again with that part put right: its new total is the Coach's sum, not a number he said
+    if (just && about && onlyPart(chosen, text) && calls(chosen.name, p.food) && p.unit === chosen.portion.unit && said.some((n) => n > 0 && n < p.amount)) return 'allow';
     if (just && about && sameFood(p.food, chosen) && among(said, p.amount)) return 'allow';
     if (!read?.strong) return 'preview';
     const named = nameWords(p.food).some((w) => nameWords(read.body).includes(w));
@@ -309,7 +321,7 @@ export function fixScope(p: Proposal, last: Entry[], words: string, records: Any
   // "one more" as the same entry made bigger: 3 becomes 4
   const now = chosen.kind === 'food' ? chosen.portion.amount : chosen.kind === 'water' ? chosen.ml : undefined;
   if (isFix(p) && just && clear(chosen, last, text) && told(text) && MORE.test(text) && now !== undefined && p.amount !== undefined && among(said, p.amount - now)) return 'allow';
-  if (!isFix(p) || (p.amount !== undefined && !among(said, p.amount))) return 'mismatch';
+  if (!isFix(p) || (p.amount !== undefined && (!among(said, p.amount) || (chosen.kind === 'food' && onlyPart(chosen, text))))) return 'mismatch';
   const when = logDate(text, today);
   if (when.explicit && when.day !== chosen.day) return 'mismatch';
   // his words name another entry than the one the model picked
@@ -340,6 +352,7 @@ export function understoodFix(p: Proposal, last: Entry[], words: string, records
   if (!chosen || !told(text) || !isFix(p) || p.amount === undefined) return false;
   const said = [...amounts(text), ...(chosen.kind === 'activity' ? [readSport(`did wrestling ${text}`)?.minutes ?? NaN] : chosen.kind === 'bodyweight' ? inKg(text) : [])];
   const now = chosen.kind === 'food' ? chosen.portion.amount : chosen.kind === 'water' ? chosen.ml : 0;
+  if (chosen.kind === 'food' && !BY.test(text) && !MORE.test(text) && onlyPart(chosen, text)) return false;
   // a plain amount is the new one; with "more" or "half" beside it, it can be what to add or the share
   if (!among(said, p.amount) && !(RELATIVE.test(text) && (!MORE.test(text) || !said.length || among(said, Math.abs(p.amount - now)) || said.some((n) => n < 1)))) return false;
   // "half of it" is half of what stands there, nothing else

@@ -332,7 +332,13 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
     const target = nextTarget({ records, x: exerciseInfo(id, records), past: history, lastRoutineId: history[0]?.session.routineId, now: o.now }), aim = target.sets[0];
     if (aim?.kg !== undefined && aim.reps !== undefined) l.next = { kg: aim.kg, reps: aim.reps, ...(NEXT_WHY[target.kind] ? { why: NEXT_WHY[target.kind] } : {}) };
   }
-  lifts.sort((a, b) => b.best.length - a.best.length || a.exercise.localeCompare(b.exercise));
+  // what he starts his workouts with (first or second, more than once) always has a place; the rest fill up by how often they are done
+  const orders = new Map<string, Set<number>>();
+  for (const bySession of perExercise.values()) for (const [id, x] of bySession) orders.set(id, (orders.get(id) ?? new Set()).add(x.working[0].slotOrder));
+  const early = (id: string, order: number) => [...orders.get(id)!].filter((n) => n < order).length < 2;
+  const main = new Set([...idOf].filter(([, ex]) => [...perExercise.get(ex)!].filter(([id, x]) => early(id, x.working[0].slotOrder)).length > 1).map(([l]) => l));
+  const often = (a: LiftFact, b: LiftFact) => b.best.length - a.best.length || a.exercise.localeCompare(b.exercise);
+  const shown = lifts.sort((a, b) => Number(main.has(b)) - Number(main.has(a)) || often(a, b)).slice(0, LIFTS_SHOWN).sort(often);
 
   // ── sessions per week ──
   const weeks = [0, 0, 0, 0];
@@ -346,7 +352,7 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
 
   const history = [...lastSets.values()].sort((a, b) => b.start - a.start || b.sessionId.localeCompare(a.sessionId));
   for (const h of history) h.sets.sort((a, b) => (slots.get(a.slotId)!.order - slots.get(b.slotId)!.order) || a.order - b.order);
-  return { plan: out, lastSets: history, lifts: lifts.slice(0, 8), assistedLifts: assistedLifts.slice(0, 8), weeks, openWorkouts,
+  return { plan: out, lastSets: history, lifts: shown, assistedLifts: assistedLifts.slice(0, 8), weeks, openWorkouts,
     recordedSessions, recordedActivities, ...recoveryFacts(records, o) };
 
 }
@@ -359,6 +365,8 @@ const SET_FIELDS = [
 // Keep pathological imported workouts bounded while preserving every performed set in ordinary sessions.
 const SETS_PER_LIFT = 64;
 const LIFTS_PER_REQUEST = 12;
+/** about three gym days. Counting sessions alone left out his bench: 14 other lifts were done more often (Omar's own log, 24 Dec) */
+const LIFTS_SHOWN = 14;
 const historyWords = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 /** Only one performed workout per exercise. Read named lifts on demand, or the latest completed workout for a general review. */
