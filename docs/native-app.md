@@ -811,7 +811,7 @@ Buttons, on the locked phone:
 What Aven changes, seen on the lock screen each time:
 7. Tick two sets out of order; untick one; −15; swap the exercise; add one; delete a set; move one up. Then Undo.
 8. Pause, lock for 90 s: silence. **Resume** on the lock screen: it rings when the rest that was left is over.
-9. At "Rest over" there is one card with the next set and Done, not a folded pair (changed 23 Dec), swipe the card away and the workout's own card has Done again. **Locked: one card, with OnePlus's live switch on and off**, at 0, 2 and 5 min (on 23 Dec the live card stood beside "Still resting?", two Dones). Turn the screen on without unlocking: it stays, and at 2 and 5 min it is above every card that came before it, the second time too (on 24 Dec it sank under an older one). **Unlock, open another app, lock again: the workout is there with Done** (on 23 Dec there was nothing), after 2 min with +2 min too, after 5 with Finish. On the phone in another app at zero: a card comes down, the live bar says "Go"; lock it: one card. Unlock into Aven: the card goes.
+9. At "Rest over" there is one card with the next set and Done, not a folded pair (changed 23 Dec), swipe the card away and the workout's own card has Done again. **Locked: one card, with OnePlus's live switch on and off**, at 0, 2 and 5 min (on 23 Dec the live card stood beside "Still resting?", two Dones). Turn the screen on without unlocking: it stays, and at 0, 2 and 5 min it is above every card that came before it, half a minute later too (on 24 Dec "Rest over" sank under an older one). **Unlock, open another app, lock again: one card with the same words, Done in sight without unfolding, and nothing sounds or buzzes** (on 24 Dec it was folded without Done); unfolded, after 2 min with +2 min too, after 5 with Finish. **Done in sight, folded, the rest of the time too, live switch on and off** (new 24 Dec): locked before the first set ("Back Squat" and the set), in a rest ("Rest 01:45 · Back Squat", counting down every second), after Skip, and paused (Resume). Lock and unlock in a rest: the live bar comes back within a second or two, the card doesn't blink and there are never two. On the phone in another app at zero: a card comes down, the live bar says "Go"; lock it: one card. Unlock into Aven: the card goes.
 9b. Do nothing after a rest, phone in the pocket: buzz at 0, a longer one at 2 min ("Still resting?"), "Still training?" at 5 min, then silence for ten. Once more with another app open: each comes down over it. +2 min on the second; Finish on the third (Aven then shows the workout ended at its last set). Do one set at a normal pace: no reminder in the middle of it.
 
 The hard ones:
@@ -864,8 +864,9 @@ Opening and looks (all changed after the round of 23 Dec):
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):
-ongoing, a standard style, a title, no layout of our own, no colour, not a silent-most channel. So the workout's own card must
-stay standard; only the loud card has our layout.
+ongoing, a standard style, a title, no layout of our own, no colour, not a silent-most channel. So the workout's own card is
+standard while he is on the phone. The loud card and, since 24 Dec, the workout's own card on a locked phone have our layout, with Done in sight, and are never in a live bar
+(`docs/workout.md`, "Locked"). For the Now Bar on a locked Samsung that means: not there, also if Samsung ever lets Aven in; then it is a choice between the two.
 - **The OnePlus shows it since `7b03ad4`** (23 Dec, 20:01, with its own switch on): a black capsule at the top, which opens into a card with the buttons.
   Before that it never did, though this page said so. Our fault: Aven asked only from Android
   36.1 on, and that phone says 36.0. Android has the live bar from 36.0; only the *call* that asks for it came with 36.1. So Aven now writes the request

@@ -30,6 +30,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -75,6 +76,9 @@ class CorePhoneTest {
   private fun folded(n: Notification) = n.contentView.apply(app, FrameLayout(app)).let { v ->
     listOf(R.id.aven_next_title, R.id.aven_next_text, R.id.aven_next_done).map { v.findViewById<TextView>(it).text.toString() }
   }
+  /** The locked card's running rest: its first line, and when it ends. */
+  private fun left(n: Notification) = n.contentView.apply(app, FrameLayout(app)).findViewById<Chronometer>(R.id.aven_next_left)
+  private fun ends() = left(shown()!!).let { assertEquals(View.VISIBLE, it.visibility); assertTrue(it.isCountDown); it.base - Core.mono() + Core.wall() }
   private fun labels(n: Notification) = n.actions?.map { it.title.toString() } ?: emptyList()
 
   private fun set(id: String, slot: String, name: String, kg: Double? = 80.0, reps: Int = 8, type: String = "working") = JSONObject().put("id", id).put("slotId", slot)
@@ -174,24 +178,20 @@ class CorePhoneTest {
 
   @Test fun `closed, the live bar says the next set, and a OnePlus the time left`() {
     Surfaces.live = { true }; Surfaces.onePlus = { true }
-    adopt(); service()
+    unlock(); adopt(); service()
     assertEquals("40×8", few(shown()!!))
-    shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true)
     tap(shown()!!, "Done")
     assertEquals("2:00", few(shown()!!)); assertEquals("Rest · Set 1 · 80 kg × 8", small(shown()!!))
     val main = shadowOf(Looper.getMainLooper())
     main.idleFor(Duration.ofMillis(10_050)); assertEquals("1:50", few(shown()!!))
     main.idleFor(Duration.ofSeconds(30)); assertEquals("1:20", few(shown()!!))
-    // the screen goes off: nothing is drawn, and it is right again the moment it comes on
-    shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(false)
-    main.idleFor(Duration.ofSeconds(30)); assertEquals("1:20", few(shown()!!))
-    shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true)
-    app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON)); settle(); assertEquals("0:50", few(shown()!!))
-    unlock(); main.idleFor(Duration.ofSeconds(60))
+    // locked, the card has a clock of its own and is drawn once; the live bar is right again the moment he unlocks
+    lock(); val card = shown()!!; main.idleFor(Duration.ofSeconds(30)); assertSame(card, shown()); assertNull(few(card))
+    unlock(); assertEquals("0:50", few(shown()!!)); main.idleFor(Duration.ofSeconds(60))
     assertEquals("Go", few(shown()!!)); assertEquals("Rest over · Set 1 · 80 kg × 8", small(shown()!!))
   }
   @Test fun `other phones draw the clock themselves, and one without a live bar gets nothing extra`() {
-    adopt(); service(); assertNull(few(shown()!!))
+    unlock(); adopt(); service(); assertNull(few(shown()!!))
     Surfaces.live = { true }
     tap(shown()!!, "Done"); assertNull(few(shown()!!)); assertEquals("Rest", small(shown()!!))
     tap(shown()!!, "Skip"); assertEquals("80×8", few(shown()!!))
@@ -206,12 +206,12 @@ class CorePhoneTest {
 
     tap(shown()!!, "Done")
     assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(listOf("Done", "+30", "Skip"), labels(shown()!!))
-    assertEquals(Rules.num(rest()!!.get("endsAtWall"))!!.toLong(), shown()!!.`when`)
-    assertEquals(listOf(shown()!!.`when`), alarms().map { it.alarmClockInfo!!.triggerTime })
+    assertEquals(Rules.num(rest()!!.get("endsAtWall"))!!.toLong(), ends())
+    assertEquals(listOf(ends()), alarms().map { it.alarmClockInfo!!.triggerTime })
 
-    val was = shown()!!.`when`
+    val was = ends()
     tap(shown()!!, "+30")
-    assertEquals(was + 30_000, shown()!!.`when`)
+    assertEquals(was + 30_000, ends())
     assertEquals("one alarm, the new one", listOf(was + 30_000), alarms().map { it.alarmClockInfo!!.triggerTime })
 
     tap(shown()!!, "Skip")
@@ -230,7 +230,7 @@ class CorePhoneTest {
   }
 
   @Test fun `the rest counts down, and a proof reading the screen finds the same buttons on a clock standing still`() {
-    adopt(); val s = service()
+    unlock(); adopt(); val s = service()
     tap(shown()!!, "Done")
     val counting = shown()!!
     assertTrue(counting.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
@@ -298,8 +298,8 @@ class CorePhoneTest {
   @Test fun `Resume tapped twice doesn't log the set whose Done takes its place, and +30 twice is a minute`() {
     adopt { put("paused", true) }; val s = service()
     tap(shown()!!, "Resume"); quick("Done"); assertEquals(0, logged())
-    tap(shown()!!, "Done"); val was = shown()!!.`when`
-    quick("+30"); quick("+30"); assertEquals(was + 60_000, shown()!!.`when`)
+    tap(shown()!!, "Done"); val was = ends()
+    quick("+30"); quick("+30"); assertEquals(was + 60_000, ends())
     s.destroy()
   }
 
@@ -359,7 +359,7 @@ class CorePhoneTest {
       put("paused", true).put("rest", JSONObject().put("afterSetId", "w").put("totalSec", 120).put("endsAtWall", Core.wall() + 45_000).put("leftMs", 45_000))
     }
     val s = service()
-    assertEquals(listOf("Resume"), labels(shown()!!)); assertEquals("Paused", shown()!!.extras.getString(Notification.EXTRA_SUB_TEXT)); assertEquals(0, alarms().size)
+    assertEquals(listOf("Resume"), labels(shown()!!)); assertEquals(listOf("Paused · Bench press", "Set 1 · 80 kg × 8", "Resume"), folded(shown()!!)); unlock(); assertEquals("Paused", small(shown()!!)); lock(); assertEquals(0, alarms().size)
     tap(shown()!!, "Resume")
     assertEquals(Core.wall() + 45_000, alarms().single().alarmClockInfo!!.triggerTime)
     s.destroy()
@@ -393,6 +393,7 @@ class CorePhoneTest {
     val n = alert()!!
     assertEquals("Rest over", title(n)); assertEquals("Bench press · Set 1 · 80 kg × 8", text(n)); assertEquals(listOf("Done"), labels(n))
     assertEquals("folded, one look says what happened and what is next", listOf("Rest over · Bench press", "Set 1 · 80 kg × 8", "Done"), folded(n))
+    assertEquals("placed by its own moment, like the reminders", Core.wall().toDouble(), n.`when`.toDouble(), 2_000.0); assertEquals("0:00", clock(n.bigContentView))
     assertNotNull(n.bigContentView); assertNotNull(n.headsUpContentView); assertNull("not said twice", n.extras.getString(Notification.EXTRA_SUB_TEXT))
     assertEquals("it stays as long as the workout does", 2 * 3_600_000L - 120_000L, n.timeoutAfter)
     val channel = notifications.getNotificationChannel(n.channelId)
@@ -421,7 +422,8 @@ class CorePhoneTest {
     val swiped = alert()!!.deleteIntent
     notifications.cancel(Surfaces.ALERT); shot(swiped)
     assertEquals(Surfaces.CH_WORKOUT, shown()!!.channelId); assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(listOf("Done"), labels(shown()!!)); assertEquals(Notification.VISIBILITY_PUBLIC, shown()!!.visibility)
-    assertEquals(Rules.num(rest()!!.get("endsAtWall"))!!.toLong(), shown()!!.`when`); assertCountsUp(shown()!!)
+    assertEquals(listOf("Rest over · Bench press", "Set 1 · 80 kg × 8", "Done"), folded(shown()!!))
+    unlock(); assertEquals(Rules.num(rest()!!.get("endsAtWall"))!!.toLong(), shown()!!.`when`); assertCountsUp(shown()!!)
     s.destroy()
   }
 
@@ -430,7 +432,7 @@ class CorePhoneTest {
     adopt(); val s = service(); tap(shown()!!, "Done"); unlock(); alarm()
     assertEquals("still out of the alert's group", Surfaces.CH_BEHIND, shown()!!.channelId); assertEquals(Notification.VISIBILITY_SECRET, shown()!!.visibility)
     assertEquals("Set 1 · 80 kg × 8", text(shown()!!)); assertEquals(listOf("Done"), labels(shown()!!)); assertCountsUp(shown()!!)
-    lock(); assertOneCard("Done")
+    lock(); assertLockedCard("Rest over · Bench press", "Done")
     remind(Nudge.AGAIN); assertEquals("Still resting?", title(alert()!!)); assertEquals("1 of 4 sets", text(shown()!!)); assertEquals(emptyList<String>(), labels(shown()!!))
     unlock(); assertOneCard("Done", "+2 min")
     s.destroy()
@@ -454,19 +456,50 @@ class CorePhoneTest {
     assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility); assertEquals(Surfaces.CH_WORKOUT, n.channelId); assertTrue(n.flags and Notification.FLAG_ONGOING_EVENT != 0)
     assertEquals(buttons.toList(), labels(n)); assertCountsUp(n)
   }
+  /** The same on the locked phone: it stays too, and its first button is in sight without unfolding. Not in a live bar, which would take that away. */
+  private fun assertLockedCard(says: String, vararg buttons: String) {
+    assertNull(alert()); val n = shown()!!
+    assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility); assertEquals(Surfaces.CH_WORKOUT, n.channelId); assertTrue(n.flags and Notification.FLAG_ONGOING_EVENT != 0)
+    assertEquals(buttons.toList(), labels(n)); assertEquals(buttons[0], folded(n)[2]); assertNull(few(n))
+    assertEquals(says, left(n).takeIf { it.visibility == View.VISIBLE }?.text?.toString() ?: folded(n)[0])
+    assertEquals(Core.wall().toDouble(), n.`when`.toDouble(), 2_000.0)
+  }
+
+  @Test fun `locked, Done is in sight from the first set to the last`() = lockedAllTheWay(false)
+  @Test fun `and on a phone with a live bar, which has it back once he unlocks`() = lockedAllTheWay(true)
+  private fun lockedAllTheWay(live: Boolean) {
+    Surfaces.live = { live }; adopt(); val s = service()
+    assertLockedCard("Bench press", "Done"); assertEquals("Warm-up · 40 kg × 8", folded(shown()!!)[1])
+    unlock(); assertEquals(if (live) "40×8" else null, few(shown()!!)); lock()
+    tap(shown()!!, "Done"); assertLockedCard("Rest 02:00 · Bench press", "Done", "+30", "Skip"); assertEquals("Set 1 · 80 kg × 8", folded(shown()!!)[1])
+    unlock(); assertTrue(shown()!!.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+    pass(30_000); lock(); assertLockedCard("Rest 01:30 · Bench press", "Done", "+30", "Skip")
+    tap(shown()!!, "Skip"); assertLockedCard("Bench press", "Done")
+    tap(shown()!!, "Done"); tap(shown()!!, "Skip"); tap(shown()!!, "Done"); tap(shown()!!, "Skip"); assertLockedCard("Cable row", "Done"); assertEquals("Set 1 · 70 kg × 10", folded(shown()!!)[1])
+    tap(shown()!!, "Done"); assertEquals("nothing left to do from here", "Every set is done", title(shown()!!))
+    s.destroy()
+  }
+
+  @Test fun `an exercise with a percent sign in its name, and a phone that says it is unlocked a moment before it is`() {
+    adopt(sets = JSONArray().put(set("a", "x0", "Squat 80%")).put(set("b", "x0", "Squat 80%"))); val s = service(); tap(shown()!!, "Done")
+    assertLockedCard("Rest 02:00 · Squat 80%", "Done", "+30", "Skip")
+    app.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT)); settle(); assertLockedCard("Rest 02:00 · Squat 80%", "Done", "+30", "Skip")
+    phone(true); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1)); assertTrue(shown()!!.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+    s.destroy()
+  }
 
   @Test fun `unlocked for another song and locked again, the workout is still there with Done, at every reminder`() {
     adopt(); val s = service(); tap(shown()!!, "Done"); alarm()
-    unlock(); assertOneCard("Done"); lock(); assertOneCard("Done")
-    remind(Nudge.AGAIN); assertEquals("Still resting?", title(alert()!!)); unlock(); lock(); assertOneCard("Done", "+2 min")
-    remind(Nudge.ASK); assertEquals("Still training?", title(alert()!!)); unlock(); lock(); assertOneCard("Done", "+2 min", "Finish")
+    unlock(); assertOneCard("Done"); lock(); assertLockedCard("Rest over · Bench press", "Done")
+    remind(Nudge.AGAIN); assertEquals("Still resting?", title(alert()!!)); unlock(); assertOneCard("Done", "+2 min"); lock(); assertLockedCard("Still resting? · Bench press", "Done", "+2 min")
+    remind(Nudge.ASK); assertEquals("Still training?", title(alert()!!)); unlock(); lock(); assertLockedCard("Still training? · Bench press", "Done", "+2 min", "Finish")
     tap(shown()!!, "Done"); assertEquals(listOf("Done", "+30", "Skip"), labels(shown()!!)); assertEquals(2, logged())
     s.destroy()
   }
 
   @Test fun `a rest that ends while he is on the phone leaves its card in the shade until he locks it`() {
     adopt(); val s = service(); tap(shown()!!, "Done"); unlock(); alarm()
-    assertNotNull(alert()); lock(); assertOneCard("Done")
+    assertNotNull(alert()); lock(); assertLockedCard("Rest over · Bench press", "Done")
     s.destroy()
   }
 
@@ -715,12 +748,13 @@ class CorePhoneTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE) // real letters with a real width
   @Test fun `folded, a long exercise is cut and the weight and reps never are, in Danish and in big letters too`() {
     val name = "Barbell Romanian Deadlift"
-    adopt(sets = JSONArray().put(set("a", "x0", name)).put(set("b", "x0", name, 102.5, 12))); val s = service(); tap(shown()!!, "Done"); wake()
-    for (lang in listOf("en", "da")) for (size in listOf(1f, 1.3f)) for (step in listOf(Nudge.OVER, Nudge.AGAIN, Nudge.ASK)) {
+    adopt(sets = JSONArray().put(set("a", "x0", name)).put(set("b", "x0", name, 102.5, 12))); val s = service(); tap(shown()!!, "Done"); val resting = state(); wake()
+    for (lang in listOf("en", "da")) for (size in listOf(1f, 1.3f)) for (step in listOf(null, Nudge.OVER, Nudge.AGAIN, Nudge.ASK)) {
       RuntimeEnvironment.setFontScale(size)
-      val card = Surfaces.alert(app, state().put("lang", lang), step).contentView.apply(app, FrameLayout(app))
+      if (step == null) Ring.clear(app) // the rest still running, on the workout's own card
+      val card = (if (step == null) Surfaces.build(app, resting.put("lang", lang)) else Surfaces.alert(app, state().put("lang", lang), step)).contentView.apply(app, FrameLayout(app))
       card.measure(View.MeasureSpec.makeMeasureSpec(CARD_WIDTH, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); card.layout(0, 0, card.measuredWidth, card.measuredHeight)
-      val drawn = listOf(R.id.aven_next_title, R.id.aven_next_text, R.id.aven_next_done).map { card.findViewById<TextView>(it).layout }
+      val drawn = listOf(if (step == null) R.id.aven_next_left else R.id.aven_next_title, R.id.aven_next_text, R.id.aven_next_done).map { card.findViewById<TextView>(it).layout }
       val at = "$lang, letters x $size, ${card.measuredHeight} high: " + drawn.map { it.text }
       assertEquals(at, listOf(0, 0), drawn.drop(1).map { it.getEllipsisCount(0) }); assertTrue(at, card.measuredHeight <= 48)
       if (size == 1f) assertEquals("$at, no smaller than it has to be", 14f, drawn[1].paint.textSize)
@@ -769,11 +803,11 @@ class CorePhoneTest {
 
   @Test fun `the phone restarts during a rest, and it goes on where it was`() {
     adopt(); var s = service(); tap(shown()!!, "Done")
-    val ends = shown()!!.`when`
+    val ends = ends()
     s.destroy(); restart(40_000)
     assertEquals(listOf(ends), alarms().map { it.alarmClockInfo!!.triggerTime })
     s = service()
-    assertEquals(ends, shown()!!.`when`); tap(shown()!!, "Done")
+    assertEquals(ends, ends()); tap(shown()!!, "Done")
     assertEquals(2, state().getJSONArray("sets").let { a -> (0 until a.length()).count { a.getJSONObject(it).has("done") } })
     s.destroy()
   }
@@ -786,9 +820,9 @@ class CorePhoneTest {
 
   @Test fun `the clock is set three hours ahead in a rest, and it still ends after the same time`() {
     adopt(); val s = service(); tap(shown()!!, "Done")
-    val left = shown()!!.`when` - Core.wall()
+    val left = ends() - Core.wall()
     setClock(3 * 3_600_000L); BootReceiver().onReceive(app, Intent(Intent.ACTION_TIME_CHANGED)); settle()
-    assertEquals(left, shown()!!.`when` - Core.wall())
+    assertEquals(left, ends() - Core.wall())
     assertEquals(left, alarms().single().alarmClockInfo!!.triggerTime - Core.wall())
     assertNotNull("not taken for a forgotten one", Core.open(app))
     s.destroy()
@@ -797,7 +831,7 @@ class CorePhoneTest {
   @Test fun `a clock set without a word is noticed with the next tap`() {
     adopt(); val s = service(); tap(shown()!!, "Done")
     setClock(-86_400_000); tap(shown()!!, "+30")
-    assertEquals("half a minute more, a second later", 149_000L, shown()!!.`when` - Core.wall())
+    assertEquals("half a minute more, a second later", 149_000L, ends() - Core.wall())
     assertEquals(listOf("workout.adopt", "set.done", "clock.moved", "rest.add"), lines().map { it.getString("command") })
     s.destroy()
   }

@@ -78,7 +78,8 @@ object Ring {
   /**
    * A phone leaves what he has already seen off the lock screen, unless it is an ongoing one like the workout's own: unlocked for
    * another song and locked again, there was no card and no Done (OnePlus, 23 Dec). So once he has had the alert before him the
-   * workout's own card takes over: at the unlock, or at the next lock when it came while he was on the phone.
+   * workout's own card takes over: at the unlock, or at the next lock when it came while he was on the phone. On the locked phone
+   * that one has its Done in sight too (Surfaces.build).
    */
   fun screen(context: Context, action: String?) = synchronized(Core) {
     if (!up(context)) return@synchronized
@@ -89,7 +90,8 @@ object Ring {
     WorkoutService.sync(context)
   }
 
-  private fun unlocked(context: Context) =
+  /** He is using the phone, not only looking at the locked one. */
+  fun unlocked(context: Context) =
     context.getSystemService(PowerManager::class.java).isInteractive && !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
   /** The alert is showing. Kept here because Android's own list runs a moment behind; asked of Android after a restart. */
