@@ -1,6 +1,6 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00, last changed 17:25. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 17:30. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
 - **The session has started** (section 1). No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
@@ -12,6 +12,8 @@ Written 24 December 2026, 05:00, last changed 17:25. For the session that polish
 ## 1. When it starts, and in what order
 
 **It has started, 24 Dec 16:15.** His words: "should we just start and I will, correct you if you do anything or maybe polish it even more." At 15:58 he still wanted to go through the whole list first. So this is a go to begin (the coordinator's reading), not a yes to every line: he has not gone through every screen. The thread is "Polish the whole app together".
+
+**The goal in his words,** 24 Dec 17:21: "take a look at the whole app and try to polish it as good as possible. But, make it one app. That's it."
 
 **Keep working, and show him a whole finished screen at a time.** 24 Dec 17:17, on step 1: "What the heck? Did you spend all the time only on the pop-up? There's so much to do. You have to keep working. It's fine, but this is just a little thing. You still have everything, like how the pop-ups are going to work and what needs full screen and all the watch data and everything like that. You get what I mean on the health. I'm just there's so much to do with the polish. I don't want you to forget." So the session goes on through this list without waiting for him after each piece. What he answers on the way is written here the same day. The live app still needs its own yes.
 
@@ -26,18 +28,19 @@ The open questions below are asked when their screen comes up. The short version
 **Food, Health and the voice go together with the Coach.** 24 Dec 15:54: "the food and the health and the voice. We're gonna polish that. So it can be with the coach." How talking works is in section 11 once; what is special for a screen stands under that screen.
 
 ### The order (*Claude's*)
-One whole screen after the other. Health moved to the front on 24 Dec 17:17, because he named it.
+One whole screen after the other, without waiting for him in between. It is the whole app, not only Health: "What about the full polish of the app and the other screens and everything like that?" (24 Dec 17:18)
 1. **Made:** the shared parts on Home and Health, with the pop-up for his weight (section 2, "Step 1").
-2. **Now:** one rule for all pop-ups, what is small and what is full screen (section 2, "Buttons and pop-ups").
+2. **Now:** how things open, and the widgets he shapes himself (section 2, "Buttons and pop-ups" and "Widgets").
 3. **Next:** all of Health, with its full pages and all the watch's data (6). Talking there comes with the Coach.
 4. The workout with its ending, the rest and the lock screen card (7, 8).
 5. The Coach talking, first in the gym and in one place, then on Health (11).
 6. Food, with talking in it (5).
-7. Home: the forest's number first, then the number everywhere, then the widget sizes (3).
+7. Home: the forest's number first, then the number everywhere (3).
 8. Train: the rooms and the figures (4).
 9. You, goals, the weekly review, settings (9).
 10. The first open and the small pages (10).
-11. The app icon and the start picture, last, so they fit the rest (10).
+11. The app icon and the start picture, so they fit the rest (10).
+12. Every screen side by side, as one app (12).
 
 The session does not invent new screens: designing and polishing at the same time is how the whole-app version of 23 December got too big and forgot things (*Claude's* pushback, told to him).
 
@@ -98,19 +101,19 @@ He asked for "something universal. Something with the animations and how it shri
 - [ ] *Claude's* reading of all his words together: **it stays where it is as long as nothing touches it. Where a widget would touch it, it gets small in one movement before they meet, and stands beside or under the title.** On Food and Health the widgets always reach it, so there it always goes small (he asked for that, 24 Dec 02:55 and 23 Dec 01:44). On Home it depends on the place (section 3). On Train it is the word PUSH (section 4).
 
 ### Step 1: the shared parts on Home and Health
-Sent to him 24 Dec 17:14: `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG`. His answer, 17:17: "It's fine, but this is just a little thing." The session reads that as the weight pop-up. **About the glass, the buttons, the corners and the Undo he said nothing, and nothing is in the app.** Files and traps: `aven2/polish-step1-2026-12-24/README.md`. The lines marked "Step 1" below are on it. The other screens take the parts from there.
+Sent to him 24 Dec 17:14: `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG`. His answer, 17:17: "It's fine, but this is just a little thing." The session reads that as the weight pop-up. The glass is settled since 17:21. **About the buttons, the corners and the Undo he said nothing, and nothing is in the app.** Files and traps: `aven2/polish-step1-2026-12-24/README.md`. The lines marked "Step 1" below are on it. The other screens take the parts from there.
 
 *Claude's* picks on it, not his: a small + in the Weight widget on both screens and the + at the top of Health open the weight pop-up; one step is 0.1 kg; Undo sits above the navigation bar and can't be pressed for the first 0.6 seconds; Home's top button moved down to Health's height; softer widget edges on Home; by day the glass eases off before it turns white; tabs switch with a short cross-fade.
 - [ ] Blur, smoothness and touch on a phone. It has not been on one.
 
 ### Glass
-Newest recipe: version 3, shared folder `aven2/one-glass-2026-12-23/`. It has no colour of its own, and there is a light and a dark one for the whole screen.
-- [~] He has not judged version 3. On version 2: "Yes, it looks fine. It looks good. You can of course polish it more." (23 Dec 17:27), then "I feel like the white one doesn't really have blur." (17:31). Version 3 took the white off. Step 1 shows it on Home and Health.
+**Settled.** 24 Dec 17:21: "Bro, we already have the blur settled. It has a look and a sketch on it." So design no new glass and don't ask about it again. The recipe is version 3 (the session's and the coordinator's reading of which one he means), shared folder `aven2/one-glass-2026-12-23/`. It has no colour of its own, and there is a light and a dark one for the whole screen.
+- [x] The look of the glass. Before that he said on version 2: "Yes, it looks fine. It looks good. You can of course polish it more." (23 Dec 17:27), then "I feel like the white one doesn't really have blur." (17:31). Version 3 took the white off. Step 1 shows it on Home and Health.
 - [ ] **Keep the clean, untinted blur, on every screen.** He asked if it was forgotten, 24 Dec 16:13: "Don't you like the blur and everything like that? Don't you already forgot that? how the blur is going to be. You know, we made the blur so much better than the other sections, so it's not like tinted and ugly."
 - [ ] Put it in every screen of the app: "How the tint is. You said you would fix that. In the app." (23 Dec 22:44)
 - [ ] The text must stay readable on it in all 13 places (23 Dec 17:31).
 - [ ] At night it must not be a dark lid: "a little like see-through blur... but like not too much because we have to see the things" (22 Dec 15:15, "on every scene").
-- [ ] The forest at sunset still turns the glass brownish.
+- [ ] One fault left to fix, not a new look: the forest at sunset still turns the glass brownish.
 - [ ] **Colour on the glass:** the glass itself has none, on any screen. The one exception is Health's soft colour in each widget, which he asked for himself (section 6). It doesn't spread to other screens.
 - [ ] More depth on buttons: "Give it also a little more depth at the buttons, all of the buttons" (23 Dec 01:00, said on Train).
 
@@ -123,11 +126,13 @@ Newest recipe: version 3, shared folder `aven2/one-glass-2026-12-23/`. It has no
 
 ### Buttons and pop-ups
 - [~] **Every button does something, with a seamless animation** (23 Dec 14:03): "when I go in the train section and I click on the buttons, it doesn't really happen anything... it's not only the train section, it's the whole app." A plan for every button is in `BUTTONS.md` (on branch `claude/project-thread-rarcnm`, PR 210). It is *Claude's*, he has not judged it.
-- [ ] **One rule for how pop-ups work and what needs full screen, for the whole app.** He asked again 24 Dec 17:17: "how the pop-ups are going to work and what needs full screen". Before that: "some of them should be, full screen pop-ups, and some of them should be just little pop-ups" (23 Dec 22:22). The session settles the wording, and it stands here. It has to fit what he already said:
-  - **Full screen:** a Health widget he opens, because "There's a fuck ton of data you need. So a little pop-up is not worth it" (23 Dec 23:47). Sleep "fills the whole screen" (23 Dec 01:44).
-  - **Small:** his weight (24 Dec 16:15), the camera and the barcode, "It's not a full screen" (23 Dec 01:10), and the profile and the calendar the same way.
-  - **Never** a sheet over the full width: "It's not widgets anymore." (23 Dec 22:19)
-  - Every pop-up in the app gets its place in the rule: Add food, a meal, an exercise, a past day, Adjust, a note, a goal, settings.
+- [~] **One rule for how things open, for the whole app.** 24 Dec 17:17: "how the pop-ups are going to work and what needs full screen". 17:18: "have a think of how the best way, the most logical way to have, if it's a small pop-up or full screen pop-up". It has to "look very, very good and make sense and use logic and still look amazing". The full rule, with every pop-up in the app placed, is `TASTE.md` 4c on branch `claude/project-thread-ayehxg`. The wording and most of the placing are *Claude's*; he answered "Yes, to make it look good" (17:19) to the idea. In short:
+  - **In its place:** one tap says it all. Nothing opens (a glass of water, Done with a set).
+  - **Small pop-up:** he sets or picks one thing. It grows out of what he tapped, takes half the screen at most, and never scrolls a list (weight, camera, barcode, a note).
+  - **Full screen:** he reads, compares, searches or changes several things. The widget itself grows until it is the page (a Health widget, Add food, an exercise, a goal).
+  - If it would have to scroll, it is full screen. Never a pop-up on a pop-up: a small one that needs more grows.
+  - It keeps what he said before: Health's widgets are pages, "a little pop-up is not worth it" (23 Dec 23:47); camera and barcode, "It's not a full screen" (23 Dec 01:10); never a sheet over the full width, "It's not widgets anymore." (23 Dec 22:19); "some of them should be, full screen pop-ups, and some of them should be just little pop-ups" (23 Dec 22:22).
+- [ ] The rule built into every screen, not only written.
 - [~] **Logging his weight: a small pop-up where you scroll the kilos.** 24 Dec 16:15: "if I have to like weigh the scale, you know, type my kilos. It's just, scrolling and it's beautiful. Like a little pop-up." The same one from Home, Health and everywhere else a weight is logged. *The coordinator's and Claude's:* the same scrolling numbers as in the workout, it starts at his last weight, one step is 0.1 kg, and typing it stays possible (tap the number). Step 1: "It's fine" (17:17).
 - [~] A pop-up grows out of what you tapped, "pop-up with morph" (15 Nov 07:29), and is frosted from its first frame: "when the pop-ups appear, they're transparent, then transform to frosted glass. I need you to fix that" (2 Nov 20:33, on an older build). Step 1 has them frosted from the first frame.
 - [~] **One Undo everywhere** (*Claude's*). Today there are three: a bar for 4 seconds, 8 seconds in the rest, and the Coach's line. Same place, same look, same time. It can't be pressed the very moment it appears (his rule, 1 Nov, after the old app's double tap). Step 1 has the one bar; the rest and the Coach still have to take it over.
@@ -136,6 +141,15 @@ Newest recipe: version 3, shared folder `aven2/one-glass-2026-12-23/`. It has no
 
 ### The same facts on every screen
 - [ ] **One number for one thing.** The liked pages were made apart and don't agree (found 24 Dec, not changed): Home says 6,240 steps, Health 1,240 by day and 9,640 in the evening; Home's morning line says "an hour longer" where the widgets say 55 minutes. When the screens come together they read the same made-up day.
+
+### Widgets he shapes himself, on Home and on Health
+**The thing that keeps being forgotten.** 24 Dec 17:18: "there's many styles for the widgets. You have to keep in mind, I can edit. You are keep forgetting." 17:22: "what about the customization and the widgets and everything like that? We already have a sketch on it, and you already made them for the health screen and everything like that to be customizable."
+- [~] **Every size:** small, square, wide, big, and stacks (23 Dec 14:32). Each looks good on its own and shows more when it is bigger, never the same thing larger.
+- [~] **Resized by hand,** "with insane animation still... it still needs to expand in a very good way in every size" (23 Dec 17:26). Also move, stack, add and remove.
+- [ ] **It opens well from every size,** and he chooses how. 24 Dec 17:22: "when I have a small widget, it can still animate very good into a pop-up or full screen or something like that if I set it to that, so it animates everything." While editing, each widget gets a switch: pop-up or full screen. It starts on full screen (the switch and the start are *Claude's*).
+- [ ] The same editing on both screens, with the same movements.
+
+**Start from the sketches, not from zero:** Home, `aven2/home-widgets-resize-2026-12-23/` (README first, its big number follows an old rule) and `https://claude.ai/artifact/R7cHL8MCZFsHKwGTj96YEB`; Health, `DRAW[id]` draws every widget in any size (`aven2/health-moving-2026-12-23/README.md`, "For the resizing"). Never leave his liked links changed: work on copies.
 
 ### Motion
 One guide: `MOTION.md` (on branch `claude/project-thread-5rpevd`), page `https://claude.ai/artifact/1JTZhGgevXcRCxAku39HSh`. He said yes to its four movements: "Yes, they feel good now. It's just the button can be a little faster" (23 Dec 00:56). Which of his favourite clips fits which moment: `keepers.md`.
@@ -199,7 +213,9 @@ The rule that was drawn from it (told back to him, **he has not said yes**; it i
 
 **Parked:** the whole place stepping back on a swipe up (`https://claude.ai/artifact/TqqWzpZLq3xX2uP3WKu6sF`, 23 Dec 04:18, his half idea, never answered). It would move the finished scenes, and he was unsure himself: "Maybe the background moving away. No. Actually, damn" (23 Dec 00:56). On the way into Train it stays as he saw it.
 
-### Widgets in more sizes (decided in the session)
+### Widgets in more sizes
+What counts for Home and Health together is in section 2, "Widgets he shapes himself". Only here:
+
 His words, 24 Dec 04:54: "I mean, they look fine, but they can also be polished in the session."
 - [~] "I need also a selection of big stack widgets and also small widgets for the home screen too." (23 Dec 14:32). Five Homes sent 15:50, no pick: `https://claude.ai/artifact/R9ro9J1k121hhYdC1WjYxY`. *Claude's* pick: a stack on top.
 - [~] Resize by hand: "so I can customize it myself with insane animation still... it still needs to expand in a very good way in every size" (23 Dec 17:26). A moving page exists (`https://claude.ai/artifact/R7cHL8MCZFsHKwGTj96YEB`). It uses a number that is out, so fix that before he sees it.
@@ -296,7 +312,7 @@ He asked for it again 24 Dec 17:17: "all the watch data and everything like that
 - [~] When you tap Sleep, "7 h 40" shrinks up to the top "very smoothly", and the page fills the whole screen (23 Dec 01:44).
 - [~] **Each widget keeps its own soft colour,** as on the page he said yes to: heart pink, sleep purple, without a border: "I like the gradient. It's not bad. It's just you made the borders like this." (23 Dec 01:44; asked for 22 Dec 23:46). *Claude* once removed the colour with the border, and he missed it (23 Dec 05:56).
 - [~] The widgets float, with a soft shadow (23 Dec 01:14, 05:08), but not as thick 3D glass ("Looks awful", 05:34).
-- [ ] Widgets in more sizes, small and big, with the same animations (23 Dec 04:06). After Home's.
+- [ ] **Widgets he can edit here too,** in every size and with the same animations (23 Dec 04:06, again 24 Dec 17:22): section 2, "Widgets he shapes himself". Made together with Health's pages, not after Home.
 - [~] **The Coach on top of Health sums it all up, and each page opens with a short message** (22 Dec 14:58, 23 Dec 05:08). Both are drawn; its words are only proposed.
 - [ ] Logged workouts belong here too: "the workouts I made, and what should be essential" (23 Dec 23:50).
 - [~] **How hard was wrestling, in about three words**, and how tired you are the day after (22 Dec 22:55, 23:38). Drawn: Easy, Normal, Hard on Train's wrestling day; Fresh, A bit, Very here. Still to draw: the reminder to log it.
