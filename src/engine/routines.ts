@@ -235,13 +235,15 @@ export function minutesOf(r: Pick<Routine, 'items'>): number {
 // ── keeping what a workout changed ───────────────────────
 
 export interface WorkoutChange {
-  what: 'added' | 'left out' | 'swapped' | 'sets' | 'warm-ups' | 'rest' | 'order' | 'pair';
+  what: 'added' | 'left out' | 'swapped' | 'sets' | 'warm-ups' | 'rest' | 'note' | 'order' | 'pair';
   exerciseId?: string;
   /** swapped: the one it took the place of */
   instead?: string;
   /** pair: the one after it, done in turn with it (`now` 1) or not any more (0) */
   with?: string;
   was?: number; now?: number;
+  /** note: what it says now; empty when it was taken off */
+  note?: string;
   /** what keeps it: hand the chosen changes' edits to `editRoutine` together, in this order */
   edits: RoutineEdit[];
 }
@@ -302,6 +304,9 @@ export function workoutChanges(records: AnyRecord[], sessionId: string): { routi
     if (g.work > 0) diff('sets', 'workingSets', SETS, g.work);
     diff('warm-ups', 'warmupSets', 0, g.warm);
     diff('rest', 'restSec', undefined, g.slot.restSec);
+    // a swapped one's own note went with it (`swap`), so only a new one counts there
+    const note = g.slot.note?.trim() ?? '';
+    if (note !== (asked.note?.trim() ?? '') && (note || asked.exerciseId === g.slot.exerciseId)) changes.push({ what: 'note', exerciseId: g.slot.exerciseId, note, edits: [{ do: 'note', note, itemId: mine.id }] });
   }
   const did = slots.flatMap((g) => (g.item && usual.has(g.item.id) ? [g.item.id] : []));
   const was = plan.items.filter((i) => did.includes(i.id)).map((i) => i.id);

@@ -393,7 +393,8 @@ export function swapExercise(o: { session: Session; records: AnyRecord[]; slot: 
   const ops: Op[] = [];
   const doneAny = sets.some((s) => s.done);
   if (!doneAny) {
-    ops.push({ op: 'update', id: o.slot.id, set: { exerciseId: o.exerciseId } });
+    // a note is about the exercise it was written on
+    ops.push({ op: 'update', id: o.slot.id, set: { exerciseId: o.exerciseId, note: null } });
     let i = 0;
     for (const s of sets) {
       if (s.type === 'working') ops.push({ op: 'update', id: s.id, set: { planned: aim(i++), skipped: null } });

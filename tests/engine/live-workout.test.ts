@@ -224,3 +224,53 @@ describe('a set that went worse than asked', () => {
     expect(suggest(exerciseInfo('bench-press', []), performances(w.e.allRecords(), 'bench-press'), { min: 6, max: 8 }).kind).toBe('hold');
   });
 });
+
+describe('a note on an exercise', () => {
+  const note = (w: Awaited<ReturnType<typeof workout>>, id: string) => live.exerciseNotes(w.e.allRecords(), id);
+  it('is written, changed and taken off in the running workout, one Undo each', async () => {
+    const w = await workout();
+    expect(await w.run((c) => live.noteExercise(c, 'a', '  Seat 4, elbows in '))).toMatchObject({ ok: true, action: { label: 'Note on Barbell Bench Press' } });
+    expect(note(w, 'a')).toEqual({ now: 'Seat 4, elbows in' });
+    expect(live.noteExercise(w.ctx(), 'a', 'Seat 4, elbows in')).toMatchObject({ ok: false, why: 'same' });
+    await w.run((c) => live.noteExercise(c, 'a', ' '));
+    expect(note(w, 'a')).toEqual({});
+    await w.e.undo(w.e.actions()[0].id);
+    expect(note(w, 'a').now).toBe('Seat 4, elbows in');
+    expect(live.noteExercise(w.ctx(), 'nope', 'x')).toMatchObject({ ok: false, why: 'missing' });
+  });
+  it('from last time is there next time, with its day, unless this one says the same', async () => {
+    const w = await workout();
+    await w.run((c) => live.noteExercise(c, 'a', 'Left shoulder pinched'));
+    await w.run((c) => live.doneSet(c, 'a1'));
+    await w.run((c) => finishWorkout(c, 'w'));
+    expect(note(w, 'a')).toEqual({ now: 'Left shoulder pinched' });
+    w.c.tick(7 * 86_400_000);
+    const start = (id: string, day: string) => w.e.commit({ type: 'session.start', label: '', ops: startSession({ id, now: w.c.now(), day, name: 'Push', slots: [{ id: `${id}a`, exerciseId: 'bench-press', sets: [{ planned: { kg: 80, reps: 8 } }] }] }).ops });
+    await start('v', '2026-11-09');
+    expect(note(w, 'va')).toEqual({ last: { text: 'Left shoulder pinched', day: '2026-11-02' } });
+    await w.run((c) => live.noteExercise(c, 'va', 'Left shoulder pinched'));
+    expect(note(w, 'va')).toEqual({ now: 'Left shoulder pinched' });
+    // a time without one: what was written before that is history, not a reminder any more
+    await w.run((c) => live.noteExercise(c, 'va', ''));
+    await w.run((c) => live.doneSet(c, setsOf(w.e.allRecords(), 'v')[0].sets[0].id));
+    await w.run((c) => finishWorkout(c, 'v'));
+    w.c.tick(7 * 86_400_000);
+    await start('u', '2026-11-16');
+    expect(note(w, 'ua')).toEqual({});
+  });
+  it('belongs to its exercise: swapped for another one, it is not on that one', async () => {
+    const w = await workout();
+    await w.run((c) => live.noteExercise(c, 'a', 'Seat 4'));
+    await w.run((c) => live.swapExercise(c, 'a', 'machine-chest-press'));
+    expect(note(w, 'a')).toEqual({});
+    await w.e.undo(w.e.actions()[0].id);
+    expect(note(w, 'a').now).toBe('Seat 4');
+  });
+  it('can still be written once the workout is over', async () => {
+    const w = await workout();
+    await w.run((c) => live.doneSet(c, 'a1'));
+    await w.run((c) => finishWorkout(c, 'w'));
+    expect(await w.run((c) => live.noteExercise(c, 'a', 'Grip slipped'))).toMatchObject({ ok: true });
+    expect(w.slot('a').note).toBe('Grip slipped');
+  });
+});

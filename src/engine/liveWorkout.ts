@@ -169,6 +169,21 @@ export function restTime(c: LogCtx, slotId: string, bySec: number): Logged {
   return at ? change(slotId, 'slot.rest', 'Rest time', T.setRest(at.slot, (at.slot.restSec ?? restDefault(c)) + bySec)) : no('missing');
 }
 
+/** His own words on an exercise in this workout: a cue, the seat height, how it felt. Empty takes it off. Also once the workout is over. */
+export function noteExercise(c: LogCtx, slotId: string, text: string): Logged {
+  const slot = find(c, slotId, 'slot'), session = slot && find(c, slot.sessionId, 'session'), note = text.trim();
+  if (!slot || !session || session.state === 'abandoned') return no('missing');
+  if (note === (slot.note ?? '')) return no('same');
+  return change(slotId, 'exercise.note', `Note on ${T.exerciseInfo(slot.exerciseId, c.records).name}`, [{ op: 'update', id: slotId, set: { note: note || null } }]);
+}
+/** What to show with an exercise: its note in this workout (one from the routine comes along), and what he wrote the last time he did it. */
+export function exerciseNotes(records: AnyRecord[], slotId: string): { now?: string; last?: { text: string; day: string } } {
+  const slot = records.find((r): r is Slot => r.kind === 'slot' && r.id === slotId && !r.deleted), session = slot && records.find((r): r is Session => r.kind === 'session' && r.id === slot.sessionId);
+  if (!slot || !session) return {};
+  const start = session.startedAt ?? session.at, before = T.performances(records, slot.exerciseId, session.id).find((p) => (p.session.startedAt ?? p.session.at) < start), was = before?.slot.note?.trim();
+  return { ...(slot.note ? { now: slot.note } : {}), ...(was && was !== slot.note ? { last: { text: was, day: W.sessionDay(before!.session, settingsIn(records)?.dayStartHour ?? 0) } } : {}) };
+}
+
 // ── the rest and the workout itself ──────────────────────
 
 /** The rest that runs now, longer (+30) or shorter (−15). */
