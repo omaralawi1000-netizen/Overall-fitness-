@@ -7,7 +7,7 @@ import { homeDay } from '../../src/home/home';
 import type { MomentKey, Press } from '../../src/home/moments';
 import { pressed, UNDO_MS, withUndo, writes } from '../../src/home/press';
 import { clock, fresh } from '../engine/helpers';
-import { at, DAYS, full, plan, TZ } from './log';
+import { at, DAYS, food, full, plan, TZ } from './log';
 
 async function open(name: string, records = DAYS[name].records, ms = DAYS[name].now) {
   const c = clock(ms), { e } = await fresh({ c });
@@ -36,6 +36,20 @@ describe('the home writes what its button says', () => {
     expect(typeof writes(p, e.allRecords(), now())).toBe('object');
   });
 
+  it('logs every part of a usual meal in one action, and nothing when a part of it is gone', async () => {
+    const rice = [10, 11, 13, 15, 16].map((d) => food(d, 12, 6, 'lunch', 'Salad', 2, 60));
+    const { e, now, button } = await open('noon', [...DAYS.noon.records, ...rice]), p = button('lunch');
+    const w = writes(p, e.allRecords(), now());
+    if (typeof w === 'string') throw new Error(w);
+    expect(w.label).toBe('Logged Chicken and rice and Salad');
+    const r = await e.commit(w);
+    expect(meals(e, '2026-12-17', 'lunch').map((f) => f.name)).toEqual(['Chicken and rice', 'Salad']);
+    await e.undo(r.action!.id);
+    expect(meals(e, '2026-12-17', 'lunch')).toHaveLength(0);
+    await e.commit({ type: 'food.delete', label: 'x', ops: [{ op: 'delete', id: 'f16-12-6' }] });
+    expect(writes(p, e.allRecords(), now())).toBe('gone');
+  });
+
   it('a dinner logged after midnight counts on the day it was for', async () => {
     const { e, c, now, button } = await open('noon');
     c.set(at(18, 0, 30));
@@ -48,7 +62,7 @@ describe('the home writes what its button says', () => {
 
   it('writes nothing when the food it would copy is gone', async () => {
     const { e, now, button } = await open('noon');
-    expect(writes({ ...button('lunch'), ref: 'nothing' } as Press, e.allRecords(), now())).toBe('gone');
+    expect(writes({ ...button('lunch'), refs: ['nothing'] } as Press, e.allRecords(), now())).toBe('gone');
   });
 
   it('ends a break that has no end, and Undo brings it back', async () => {
