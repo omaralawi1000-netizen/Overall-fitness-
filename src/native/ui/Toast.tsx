@@ -1,5 +1,5 @@
 // The short note above the tab bar after something changed ("Logged 200 g skyr"), with Undo when there is one. It rises
-// in on the quick spring, stays four seconds (eight with Undo, so there is time to reach it), and sinks away; a new note
+// in on the quick spring, stays four seconds (ten with Undo, so there is time to reach it), and sinks away; a new note
 // replaces it in place. Swipe it down to let it go early.
 import { useEffect } from 'react';
 import { Text, View } from 'react-native';
@@ -7,7 +7,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTim
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { springs } from '../../motion/tokens';
+import { note as stands, springs } from '../../motion/tokens';
 import { useCoachOpen } from '../coach/open';
 import { dropToast, useNav } from '../nav';
 import { Press } from './Press';
@@ -19,7 +19,7 @@ export function Toast() {
   // above the tab's own bar when it has one and nothing is pushed over it (nav.setDock); on the home the open workout is in
   // that bar, not on top of it
   const lift = stack.length ? 0 : (dock[tab] ?? 0);
-  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} action={note.action ?? 'Undo'} ms={note.ms ?? (!note.undo ? 4000 : note.sticky ? null : 8000)} waits={!!note.sticky}
+  return <Note key={note.id} id={note.id} text={note.text} undo={note.undo} action={note.action ?? 'Undo'} ms={note.ms ?? (!note.undo ? stands.plainMs : note.sticky ? null : stands.buttonMs)} waits={!!note.sticky}
     above={foot ? foot + 10 : SIZE.tabGap + SIZE.tabBar + 12 + (lift ? lift + 10 : 0) + (tab === 'home' && lift ? 0 : mini)} />;
 }
 

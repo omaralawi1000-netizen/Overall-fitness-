@@ -179,6 +179,7 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     are opened in the same moment, and both make the folder for the databases. The one that finds it just made fails inside expo-sqlite, and if that was the records, every page
     stood empty until Aven was closed and opened again (15 of that Thursday's 32 checks fell with it). Nothing was lost. An old fault, seldom, never once the app has been opened.
     Now the folder is made first, opening is tried a second time by itself, and the rehearsal opens Aven new eight times in a row.
+  - **Undo has one length in the whole app, ten seconds** (`note` in `src/motion/tokens.ts`). It was eight; on the OnePlus Home's felt like four. Home's counts from when the tick has been drawn.
   - **One rule for counting sets:** "9 sets" of a workout is every set ticked, warm-ups too, as on Train, in the workout and on the lock screen (`Workout.ticked`). Weeks, muscles and progress count working sets, and a screen that shows those says "working sets".
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)

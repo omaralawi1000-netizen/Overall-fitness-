@@ -7,6 +7,7 @@ import type { ActionInput } from '../engine/engine';
 import type { AnyRecord } from '../engine/model';
 import { resume } from '../engine/week';
 import { copyFoods } from '../food/day';
+import { note } from '../motion/tokens';
 import type { HomeDay } from './home';
 import type { MomentKey, Press } from './moments';
 import { readDay, type Clock } from './today';
@@ -28,8 +29,9 @@ export function writes(p: Press, records: AnyRecord[], clock: Clock): ActionInpu
   return 'gone';
 }
 
-/** How long Undo stands in the pill after a press that wrote something. */
-export const UNDO_MS = 8000;
+/** How long Undo stands in the pill after a press that wrote something: as long as in any note, from when it can be pressed
+ *  (the tick is drawn first, about a second). */
+export const UNDO_MS = note.buttonMs + 1000;
 /** A press just written: the pill it was made in keeps its words, with a tick and Undo. */
 export interface Pressed { id: string; key: MomentKey; t1: string; t2: string; until: number }
 export function pressed(day: HomeDay, key: MomentKey, p: Press, id: string, now: number): Pressed | undefined {

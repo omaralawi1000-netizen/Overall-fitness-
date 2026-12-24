@@ -49,7 +49,7 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   what was touched. The app calls `AVEN.day/insets/pause/hold/back`; the page posts `press`, `tab`, `coach`, `you`, `ink`,
   `layer`, `at`. It draws its own bar, pill and open workout, because glass there is made from the place behind it.
 - **What a press does:** `src/native/home/Home.tsx`. Two presses write (a usual meal, back from a break: `src/home/press.ts`),
-  each one engine action, decided from the records at the press and never twice, with Undo in the pill for 8 s. The rest open
+  each one engine action, decided from the records at the press and never twice, with Undo in the pill for 10 s, as in every note. The rest open
   something: the workout, a practice's own log, Food, a lift's history, the phone's clock (`data/phoneClock.ts`).
 - **The alarm is the phone's, not ours.** Set hands the time to the phone's own clock app, for the next time it is that
   o'clock (so it isn't offered while that is still today). The pill says "Alarm set for 06:30" only once Android itself
@@ -875,6 +875,7 @@ Opening and looks (all changed after the round of 23 Dec):
 37. The small finds of 24 Dec (made-up data, no key). a) Settings, language Danish, change the calorie goal: the Undo line is in English. b) Train, All workouts: a back arrow; "Find"; the same number of sets as on Train.
    c) Finish a short first workout: Home says its name once. d) In a workout tap the weight, close, tap the reps: the pad opens on the one tapped, big and in the list. e) Add exercise, type "zzz": it says nothing is called that.
    f) Food: swipe the week's row to the right: a week earlier, the same weekday; to the left: back, never past today. Touch the page while it moves: the row comes back too. A tap on a day still works.
+   g) Undo stands ten seconds everywhere: on Home after Log, on Food, on Train, in Settings.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

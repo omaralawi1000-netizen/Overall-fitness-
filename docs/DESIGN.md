@@ -149,7 +149,7 @@ app, this version not judged yet).
 - The line says why, or something he didn't know: "You slept an hour longer than usual.", "Have lunch and you're ready
   for Pull at 15:20.", "Rows are ready to go up. Last time was 62 kg."
 - The pill names the real thing with what it saves ("Chicken and rice / 54 g protein"), and its button is one verb: Log,
-  Start, Finish, Set, Undo. When it is done, the pill says it ("Logged") with Undo for 8 s, then what comes next with its
+  Start, Finish, Set, Undo. When it is done, the pill says it ("Logged") with Undo for 10 s, then what comes next with its
   time.
 - Behind him a moment is told in the past, ahead of him as the plan. The date stands for now; elsewhere the hour and how
   far away it is ("12:00 3 h ago").
