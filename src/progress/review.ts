@@ -13,7 +13,7 @@ import { average, foodByDay, nutrientState, type Average, type DayFood } from '.
 import { settingsOf } from '../food/day';
 import { goals, type GoalView } from './goals';
 import { liftSessions, strength, type Strength } from './lifts';
-import { weekEnd, type Muscle, type Training } from './read';
+import { once, weekEnd, type Muscle, type Training } from './read';
 import { streak, usualWeek, week, type Streak, type Usual, type Week } from './week';
 import { planned, type Planned } from './planned';
 
@@ -38,9 +38,8 @@ export interface FoodWeek {
   /** hit: at least 95 % of the goal, also on a day with more to come. missed: a whole day under it. The rest is unknown. */
   proteinDays?: { hit: number; missed: number; unknown: number };
 }
-const foodCache = new WeakMap<Training, Map<string, DayFood>>();
 export function foodWeek(t: Training, from: string): FoodWeek {
-  const byDay = foodCache.get(t) ?? foodCache.set(t, foodByDay(t.records, t.dayStart)).get(t)!;
+  const byDay = once<Map<string, DayFood>>(t, 'food', () => foodByDay(t.records, t.dayStart));
   const all = Array.from({ length: 7 }, (_, i) => addDays(from, i)).filter((d) => d <= t.today);
   const days = all.flatMap((d) => byDay.get(d) ?? []);
   // each day against the goal it had; the week is told with the goal of its last day

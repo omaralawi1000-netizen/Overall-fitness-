@@ -195,6 +195,15 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
   - **Also after it (step 40), from the OnePlus's round on a clean phone:** while a file was coming in, the card showed Undo for the file before it, and a tap took that one back. Now one file at a time,
     in or back out, whichever page asked (`useBringing` in `src/native/data/backups.ts`), and opened again the card says what is in from the data itself (`lastBroughtIn`). A file goes in whole or not at all, also when
     the phone ends Aven halfway. The note about the live bar waited over the number pad for minutes: now in a rest, ten seconds. "That’s your workout done", "Your first workout in Aven".
+  - **Slow pages (step 41).** With years in the app the OnePlus took 3.6 to 4.6 seconds to open Home, Strength, the weekly review and All workouts, and stood still for four at each new minute (`447a8443`). Three
+    causes, all outside the drawing: sorting days with `localeCompare`, which on Android asks Java every time; building the same search patterns again for every activity; and reading years again because a minute
+    had passed. Now days are compared as plain text, a pattern is built once and a name is looked up once, and `readTraining` keeps its last answers while the records are the same. The same cure in Food, Health,
+    the Coach's look-ups and the lists of exercises. In the phone's own JavaScript engine on the PC, three made-up years: Home 666 to 129 ms, a new minute 678 to 69, Strength 1,194 to 60, weekly review
+    1,269 to 135, All workouts 443 to 1, with exactly the same answers. **Not measured on a phone yet.** `tests/home/years.test.ts` counts the slow calls, so it can't creep back.
+  - **A tap answers at once:** a page slides in straight away, empty with its back arrow, and what is on it fades up when it is ready (`ui/Stack.tsx`, `Soon`); ready within 90 ms it is simply there. Two taps
+    within a third of a second open one page (`nav.ts`).
+  - **Small ones, same build:** the Coach's top line counts finished workouts only (a thrown-away one counted too); the notification and the bar of a workout with nothing in it say "Add your first exercise", not
+    "Every set is done"; Strength says "Looks at the last 8 weeks."
   - **Left as it is:** the hour that runs in Home's corner for the first seconds of a day ("09:35" at 20:48) is the opening he liked: the light runs from the morning to now, and the hour with it. For the polish session.
   - **One rule for counting sets:** "9 sets" of a workout is every set ticked, warm-ups too, as on Train, in the workout and on the lock screen (`Workout.ticked`). Weeks, muscles and progress count working sets, and a screen that shows those says "working sets".
 

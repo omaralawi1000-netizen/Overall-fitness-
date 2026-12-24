@@ -58,14 +58,23 @@ type PlanData = Pick<Plan, 'mode' | 'weekly' | 'rotation' | 'overrides' | 'clear
 interface Look { routines: Map<string, Routine>;
   /** deleted ones, and the day they went: days before it still had them */
   gone: Map<string, { routine: Routine; day: string }>;
-  sessions: Session[]; activities: Activity[]; plan: PlanData | null; planAt: number; planFrom: string; dayStart: number; weekStart: 0 | 1 }
+  sessions: Session[]; activities: Activity[];
+  /** the same by the day they count on */
+  byDay: () => Map<string, { sessions: Session[]; activities: Activity[] }>; plan: PlanData | null; planAt: number; planFrom: string; dayStart: number; weekStart: 0 | 1 }
 
 const dataOf = (p: Plan): PlanData => ({ mode: p.mode, weekly: p.weekly, rotation: p.rotation, overrides: p.overrides, cleared: p.cleared, activities: p.activities,
   extras: p.extras ?? [], sportOff: p.sportOff ?? [], sportTimes: p.sportTimes ?? {}, pauses: p.pauses ?? [], earlier: p.earlier ?? [], notTrained: p.notTrained ?? [], apart: p.apart ?? [] });
 
+function splitDays(l: Look): ReturnType<Look['byDay']> {
+  const days: ReturnType<Look['byDay']> = new Map(), on = (day: string) => days.get(day) ?? days.set(day, { sessions: [], activities: [] }).get(day)!;
+  for (const s of l.sessions) on(sessionDay(s, l.dayStart)).sessions.push(s);
+  for (const a of l.activities) on(dayOfRecord(a, l.dayStart)).activities.push(a);
+  return days;
+}
+
 function look(records: AnyRecord[]): Look {
-  const out: Look = { routines: new Map(), gone: new Map(), sessions: [], activities: [], plan: null, planAt: 0, planFrom: '', dayStart: 0, weekStart: 1 };
-  let plan: Plan | undefined;
+  const out: Look = { routines: new Map(), gone: new Map(), sessions: [], activities: [], byDay: () => (days ??= splitDays(out)), plan: null, planAt: 0, planFrom: '', dayStart: 0, weekStart: 1 };
+  let plan: Plan | undefined, days: ReturnType<Look['byDay']> | undefined;
   for (const r of records) {
     if (r.deleted) continue;
     if (r.kind === 'routine') out.routines.set(r.id, r);
@@ -249,10 +258,11 @@ function itemsOn(l: Look, day: string, today: string, p = l.plan): PlannedItem[]
 function dayOf(l: Look, day: string, today: string, plan = l.plan): DayPlan {
   const p = planOn(l, day, plan);
   const items = itemsOn(l, day, today, p);
-  const began = l.sessions.filter((s) => s.state !== 'planned' && s.state !== 'discarded' && (s.startedAt !== undefined || s.state === 'finished') && sessionDay(s, l.dayStart) === day)
+  const here = l.byDay().get(day) ?? { sessions: [], activities: [] };
+  const began = here.sessions.filter((s) => s.state !== 'planned' && s.state !== 'discarded' && (s.startedAt !== undefined || s.state === 'finished'))
     .sort((a, b) => (a.startedAt ?? a.at) - (b.startedAt ?? b.at));
   // one practice settles one planned one, also when it was typed and the watch recorded it too; a short ride settles none
-  const sports = practicesOf(l.activities.filter((a) => dayOfRecord(a, l.dayStart) === day)).filter((p) => !lightOnly(p)).map((p) => p[0]);
+  const sports = practicesOf(here.activities).filter((p) => !lightOnly(p)).map((p) => p[0]);
   const lifts = items.filter((i) => i.kind === 'lift');
   // each session is done on its own: first the workouts of the very routine, then any other settles what is left
   const take = (i: PlannedItem, s: Session | undefined, state: (s: Session) => PlannedItem['state']) => { if (!s) return; began.splice(began.indexOf(s), 1); i.state = state(s); i.by = s.id; };
@@ -282,7 +292,7 @@ function dayOf(l: Look, day: string, today: string, plan = l.plan): DayPlan {
   // a walk is good to see and leaves a rest day a rest day
   const walks = new Set(sports.flatMap((a) => (a.type === 'walk' ? [a.id] : [])));
   const trained = unplanned.some((id) => !walks.has(id));
-  const running = l.sessions.some((s) => (s.state === 'active' || s.state === 'paused') && sessionDay(s, l.dayStart) === day);
+  const running = here.sessions.some((s) => s.state === 'active' || s.state === 'paused');
   const state = running ? 'now' : has('planned') ? 'planned' : has('done') ? 'done' : has('instead') ? 'other' : trained ? (shown.length ? 'other' : 'done')
     : said ? 'off' : has('notLogged') ? 'notLogged' : why!;
   return { day, state, items: shown, unplanned, ...(why ? { free: why } : {}), ...(pause ? { pause } : {}) };

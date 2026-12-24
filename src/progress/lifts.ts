@@ -4,9 +4,11 @@
  */
 import { isStuck } from '../coach/training-facts';
 import { bestsIn, epley, nextTarget as targetOf, performancesByExercise, type Performance, type Record_, type Suggestion } from '../engine/training';
-import { diffDays } from '../engine/time';
+import type { Routine } from '../engine/model';
+import { addDays, diffDays } from '../engine/time';
 import { sessionDay } from '../engine/workout';
-import { bodyKg, measureOf, score, weekEnd, type DoneSet, type LiftEntry, type Measure, type Training, type Workout } from './read';
+import { bodyKg, measureOf, once, score, weekEnd, type DoneSet, type LiftEntry, type Measure, type Training, type Workout } from './read';
+import { byText } from '../engine/util';
 
 /** Estimates come only from sets of 12 reps or fewer: above that the formula flatters (as in engine/training.ts). */
 const E1RM_REPS = 12;
@@ -43,8 +45,8 @@ function sessionOf(t: Training, e: LiftEntry, measure: Measure): LiftSession {
 
 /** Every session of a lift, oldest first, up to and including a day (today by default). */
 export function liftSessions(t: Training, exerciseId: string, asOf = t.today): LiftSession[] {
-  const measure = measureOf(t, exerciseId);
-  return (t.byLift.get(exerciseId) ?? []).filter((e) => e.workout.day <= asOf).map((e) => sessionOf(t, e, measure));
+  const all = once(t, `sessions ${exerciseId}`, () => { const measure = measureOf(t, exerciseId); return (t.byLift.get(exerciseId) ?? []).map((e) => sessionOf(t, e, measure)); });
+  return all.filter((x) => x.day <= asOf);
 }
 
 // ── records ──────────────────────────────────────────────
@@ -113,12 +115,11 @@ export function recordsBetween(t: Training, from: string, to: string): RecordBro
         out.push({ exerciseId, day: e.workout.day, workoutId: e.workout.id, ...r, ...(r.kind === 'e1rm' ? { value: r1(r.value), previous: r1(r.previous) } : {}) });
     }
   }
-  return out.sort((a, b) => a.day.localeCompare(b.day) || a.exerciseId.localeCompare(b.exerciseId));
+  return out.sort((a, b) => byText(a.day, b.day) || byText(a.exerciseId, b.exerciseId));
 }
 
 // ── light weeks ──────────────────────────────────────────
 
-const lightCache = new WeakMap<Training, Set<string>>();
 /**
  * The weeks taken lighter on purpose (a deload), by the day they start on. Told from the lifting itself: at least two
  * workouts with their sets written, no two-week break before them, and either the lifts at 90 % or less of what they were
@@ -127,9 +128,8 @@ const lightCache = new WeakMap<Training, Set<string>>();
  * "What they were" is the middle of each week's best, so one great day doesn't make the next week light. A light
  * week never counts as getting weaker.
  */
-export function lightWeeks(t: Training): Set<string> {
-  const had = lightCache.get(t);
-  if (had) return had;
+export const lightWeeks = (t: Training): Set<string> => once(t, 'light weeks', () => findLightWeeks(t));
+function findLightWeeks(t: Training): Set<string> {
   const light = new Set<string>();
   const byWeek = new Map<string, Workout[]>();
   for (const w of t.workouts) { const k = t.weekOf(w.day); (byWeek.get(k) ?? byWeek.set(k, []).get(k)!).push(w); }
@@ -141,10 +141,10 @@ export function lightWeeks(t: Training): Set<string> {
     if (afterBreak) lowBefore = undefined; // not in a row
     lastDay = workouts.at(-1)!.day;
     if (mine.length) {
-      const ratios: number[] = [], ids = new Set(mine.flatMap((w) => w.lifts.map((l) => l.exerciseId)));
+      const ratios: number[] = [], ids = new Set(mine.flatMap((w) => w.lifts.map((l) => l.exerciseId))), sixWeeks = addDays(from, -42);
       for (const id of ids) {
         const all = liftSessions(t, id, weekEnd(from)).filter((x) => x.score > 0);
-        const now = all.filter((x) => x.day >= from), before = all.filter((x) => x.day < from && diffDays(from, x.day) <= 42 && !light.has(t.weekOf(x.day)));
+        const now = all.filter((x) => x.day >= from), before = all.filter((x) => x.day < from && x.day >= sixWeeks && !light.has(t.weekOf(x.day)));
         if (!now.length || before.length < 2) continue;
         const bests = new Map<string, number>();
         for (const x of before) bests.set(t.weekOf(x.day), Math.max(x.score, bests.get(t.weekOf(x.day)) ?? 0));
@@ -163,7 +163,6 @@ export function lightWeeks(t: Training): Set<string> {
       perWorkout.push(sets / mine.length);
     }
   }
-  lightCache.set(t, light);
   return light;
 }
 
@@ -205,7 +204,8 @@ function otherSetsGrew(run: LiftSession[], assisted: boolean): boolean {
   return last.sets.length > 1 && before.length > 0 && Math.max(...reps(run.slice(-STUCK_SESSIONS))) > Math.max(...before);
 }
 
-export function liftStatus(t: Training, exerciseId: string, asOf = t.today): LiftStatus {
+export const liftStatus = (t: Training, exerciseId: string, asOf = t.today): LiftStatus => once(t, `status ${exerciseId} ${asOf}`, () => statusOf(t, exerciseId, asOf));
+function statusOf(t: Training, exerciseId: string, asOf: string): LiftStatus {
   const all = liftSessions(t, exerciseId, asOf);
   if (!all.length) return { trend: 'none', sessions: [] };
   if (diffDays(asOf, all.at(-1)!.day) >= WINDOW_DAYS) return { trend: 'away', sessions: [] };
@@ -245,18 +245,18 @@ export function strength(t: Training, asOf = t.today): Strength {
   const lifts = [...t.byLift.keys()].filter((id) => t.info(id).muscles[0] !== 'cardio')
     .map((exerciseId) => ({ exerciseId, status: liftStatus(t, exerciseId, asOf) }))
     .filter((l) => l.status.trend !== 'none' && l.status.trend !== 'away')
-    .sort((a, b) => b.status.sessions.length - a.status.sessions.length || a.exerciseId.localeCompare(b.exerciseId));
+    .sort((a, b) => b.status.sessions.length - a.status.sessions.length || byText(a.exerciseId, b.exerciseId));
   const n = (...trends: LiftTrend[]) => lifts.filter((l) => trends.includes(l.status.trend)).length;
   return { lifts, up: n('up'), steady: n('steady'), stuck: n('stuck'), down: n('down'), back: n('back'), early: n('early') };
 }
 
 // ── what to aim for next ─────────────────────────────────
 
-const pastCache = new WeakMap<Training, Map<string, Performance[]>>();
 function suggestion(t: Training, exerciseId: string, asOf: string, now?: number): Suggestion {
-  const past = pastCache.get(t) ?? pastCache.set(t, performancesByExercise(t.records, [...t.byLift.keys()])).get(t)!;
+  const past = once<Map<string, Performance[]>>(t, 'past', () => performancesByExercise(t.records, [...t.byLift.keys()]));
+  const routines = once(t, 'routines', () => t.records.filter((r): r is Routine => r.kind === 'routine'));
   const last = t.byLift.get(exerciseId)?.at(-1)?.workout.routineId;
-  return targetOf({ records: t.records, x: t.info(exerciseId), past: (past.get(exerciseId) ?? []).filter((p) => sessionDay(p.session, t.dayStart) <= asOf), lastRoutineId: last, now });
+  return targetOf({ records: routines, x: t.info(exerciseId), past: (past.get(exerciseId) ?? []).filter((p) => sessionDay(p.session, t.dayStart) <= asOf), lastRoutineId: last, now });
 }
 /** What the next workout will ask for on this lift: the same rule the live workout starts with, in its routine's rep range. */
 export const nextTarget = (t: Training, exerciseId: string) => suggestion(t, exerciseId, t.today, t.now);

@@ -14,7 +14,7 @@ object Words {
   private const val KG_PER_LB = 0.45359237
   private val W = mapOf(
     "set" to ("Set" to "Sæt"), "warmup" to ("Warm-up" to "Opvarmning"), "reps" to ("reps" to "gent."), "rest" to ("Rest" to "Pause"),
-    "restOver" to ("Rest over" to "Pausen er slut"), "go" to ("Go" to "Kør"), "allDone" to ("Every set is done" to "Alle sæt er lavet"), "paused" to ("Paused" to "På pause"),
+    "restOver" to ("Rest over" to "Pausen er slut"), "go" to ("Go" to "Kør"), "allDone" to ("Every set is done" to "Alle sæt er lavet"), "noneYet" to ("Add your first exercise" to "Tilføj din første øvelse"), "paused" to ("Paused" to "På pause"),
     "done" to ("Done" to "Færdig"), "skip" to ("Skip" to "Spring over"), "resume" to ("Resume" to "Fortsæt"), "open" to ("Open Aven" to "Åbn Aven"),
     "workout" to ("Workout" to "Træning"), "of" to ("of" to "af"), "sets" to ("sets" to "sæt"),
     "again" to ("Still resting?" to "Stadig pause?"), "still" to ("Still training?" to "Stadig i gang?"), "finishIt" to ("Finish the workout?" to "Vil du afslutte træningen?"),
@@ -63,6 +63,9 @@ object Words {
     return "${sets.count { it.has("done") }} ${of(lang, "of")} ${sets.size} ${of(lang, "sets")}"
   }
 
-  /** The next set on one line, or that every set is done. */
-  fun next(state: JSONObject): String = Rules.nextSet(Rules.setsOf(state))?.let { "${it.getString("exercise")} · ${set(state, it)}" } ?: of(lang(state), "allDone")
+  /** What stands where the next set would: nothing in the workout yet, or every set done. */
+  fun nothingNext(state: JSONObject): String = of(lang(state), if (Rules.setsOf(state).isEmpty()) "noneYet" else "allDone")
+
+  /** The next set on one line, or why there is none. */
+  fun next(state: JSONObject): String = Rules.nextSet(Rules.setsOf(state))?.let { "${it.getString("exercise")} · ${set(state, it)}" } ?: nothingNext(state)
 }

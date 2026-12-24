@@ -6,6 +6,7 @@ import { FlatList, ScrollView } from 'react-native-gesture-handler';
 import { CATALOG, type CatalogExercise } from '../../../engine/data/exercises';
 import type { AnyRecord, CustomExercise } from '../../../engine/model';
 import { matchExercises } from '../../../engine/parse/workout';
+import { byName } from '../../../engine/util';
 import { Press } from '../../ui/Press';
 import { F, R, useC, useStyles, type Pal } from './look';
 import { TrainSheet } from './TrainSheet';
@@ -34,7 +35,7 @@ export function Picker({ mode, current, records, lang, onPick, onClose }: {
   const main = useMemo(() => pool.find((x) => x.id === current)?.muscles[0], [pool, current]);
   const list = useMemo(() => {
     const name = (x: CatalogExercise) => (lang === 'da' && x.nameDa ? x.nameDa : x.name);
-    let out = q.trim() ? matchExercises(q, pool, 60).map((m) => m.exercise) : [...pool].sort((a, b) => name(a).localeCompare(name(b)));
+    let out = q.trim() ? matchExercises(q, pool, 60).map((m) => m.exercise) : byName(pool, name);
     if (muscle) out = out.filter((x) => x.muscles.includes(muscle));
     out = out.filter((x) => x.id !== current);
     if (mode === 'swap' && main && !q.trim() && !muscle) out = [...out.filter((x) => x.muscles[0] === main), ...out.filter((x) => x.muscles[0] !== main)];

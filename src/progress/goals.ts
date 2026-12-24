@@ -13,6 +13,7 @@ import { newId } from '../engine/util';
 import { liftSessions, liftStatus } from './lifts';
 import { planned } from './planned';
 import { bodyKg, measureOf, score, weekEnd, type DoneSet, type Measure, type Training } from './read';
+import { byText } from '../engine/util';
 
 /**
  * reached: really done. ready: the estimate says it's there, go and try it. onPace, ahead, behind: against its date.
@@ -63,7 +64,7 @@ export function goalCards(t: Training, o: { all?: boolean; asOf?: string } = {})
   const day = o.asOf ?? t.today;
   return t.records.filter((r): r is MemoryCard => r.kind === 'memory' && !r.deleted && r.topic === 'goal' &&
     (o.all || ((!r.goal?.status || (!!r.goal.endedOn && r.goal.endedOn > day)) && r.validFrom <= day && !(r.validUntil && r.validUntil < day))))
-    .sort((a, b) => (a.goal?.startDate ?? a.validFrom).localeCompare(b.goal?.startDate ?? b.validFrom) || a.createdAt - b.createdAt);
+    .sort((a, b) => byText(a.goal?.startDate ?? a.validFrom, b.goal?.startDate ?? b.validFrom) || a.createdAt - b.createdAt);
 }
 
 const percentOf = (start: number | undefined, now: number | undefined, target: number) =>
@@ -154,7 +155,7 @@ function liftGoal(t: Training, base: GoalView, g: GoalPlan, exerciseId: string, 
 
 function weightGoal(t: Training, base: GoalView, g: GoalPlan, asOf: string): GoalView {
   const byDay = new Map([...t.weights].filter(([d]) => d <= asOf));
-  const last = asOf === t.today ? t.weight : [...byDay].sort((a, b) => a[0].localeCompare(b[0])).at(-1)?.[1];
+  const last = asOf === t.today ? t.weight : [...byDay].sort((a, b) => byText(a[0], b[0])).at(-1)?.[1];
   const trend = weightTrend(byDay, asOf);
   const j = judgeWeightGoal(g, { byDay, last, trend, today: asOf }), target = g.target!;
   const v: GoalView = { ...base, kind: 'weight', unit: 'kg', target, ...(j.startKg !== undefined ? { start: j.startKg } : {}), ...(last ? { now: last.kg } : {}) };

@@ -2,17 +2,23 @@
 // starts anywhere on it, moving right: the page follows the finger exactly, the page under it slides out from a little
 // to the left and its shade lifts, and on release a spring carries on at the finger's speed to wherever the flick
 // would have landed (iOS's projection), back or out. A touch catches a page mid-flight. Never a snap. All on the UI thread.
-import { useEffect, useState, type ReactNode } from 'react';
+//
+// A tap answers at once, however much the page has to read first: an empty page (the same backdrop and back arrow) slides
+// in, and what is on it comes as soon as it is ready.
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { projection } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 import { back, pop, useNav } from '../nav';
+import { Screen } from './Screen';
 
 /** How far the page underneath sits to the left while one is pushed over it (iOS: about a third). */
 const UNDER = 0.3;
+/** Content that is ready this soon is simply there, before the page has come in far enough to be seen empty; later it fades up. */
+const AT_ONCE_MS = 90, FADE_MS = 160;
 
 /** The tabs (`base`) with every pushed page over them. */
 export function Stack({ base }: { base: ReactNode }) {
@@ -27,7 +33,7 @@ export function Stack({ base }: { base: ReactNode }) {
       <Under x={stack.length ? offsets[stack[0].id] : undefined} width={width}>{base}</Under>
       {stack.map((p, i) => (
         <Page key={p.id} width={width} top={p === top} onOffset={(x) => setOffsets((o) => (o[p.id] === x ? o : { ...o, [p.id]: x }))}>
-          <Under x={under(i)} width={width}>{p.render()}</Under>
+          <Under x={under(i)} width={width}><Soon>{p.render()}</Soon></Under>
         </Page>
       ))}
     </View>
@@ -49,6 +55,38 @@ function Under({ x, width, children }: { x?: SharedValue<number>; width: number;
       {children}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, shade]} />
     </Animated.View>
+  );
+}
+
+/** The empty page first, then the real one under it, which it gives way to. (The empty one fades and not the page itself:
+ *  a WebView in a faded layer kills the app's drawing on his S26, ui/Tabs.) */
+function Soon({ children }: { children: ReactNode }) {
+  const [step, setStep] = useState<'empty' | 'giving way' | 'there'>('empty');
+  const since = useRef(0);
+  const cover = useSharedValue(1);
+  useEffect(() => {
+    since.current = Date.now();
+    // a frame later, so the slide has been handed over before the page begins to read
+    const next = requestAnimationFrame(() => setStep('giving way'));
+    return () => cancelAnimationFrame(next);
+  }, []);
+  useLayoutEffect(() => {
+    if (step !== 'giving way') return;
+    if (Date.now() - since.current <= AT_ONCE_MS) { setStep('there'); return; }
+    cover.value = withTiming(0, { duration: FADE_MS });
+    const done = setTimeout(() => setStep('there'), FADE_MS + 60);
+    return () => clearTimeout(done);
+  }, [step, cover]);
+  const fade = useAnimatedStyle(() => ({ opacity: cover.value }));
+  return (
+    <>
+      {step !== 'empty' && children}
+      {step !== 'there' && (
+        <Animated.View pointerEvents={step === 'empty' ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, fade]}>
+          <Screen title="" back>{null}</Screen>
+        </Animated.View>
+      )}
+    </>
   );
 }
 

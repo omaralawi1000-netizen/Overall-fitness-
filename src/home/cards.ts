@@ -5,7 +5,6 @@
  */
 import type { HealthDay } from '../engine/model';
 import { addDays, diffDays } from '../engine/time';
-import { exerciseInfo } from '../engine/training';
 import { weightTrend } from '../engine/bodyweight';
 import type { PlannedItem } from '../engine/week';
 import { sleepingHeart } from '../health/heart';
@@ -55,11 +54,12 @@ export interface Card {
 
 const SPORT: Partial<Record<string, Figure>> = { wrestling: 'wrestle', run: 'run', walk: 'run', hike: 'run', stairs: 'run', cycle: 'bike', row: 'row' };
 const PART: Record<string, 'push' | 'pull' | 'legs' | undefined> = { chest: 'push', shoulders: 'push', triceps: 'push', back: 'pull', lats: 'pull', traps: 'pull', biceps: 'pull', forearms: 'pull', quads: 'legs', hamstrings: 'legs', glutes: 'legs', calves: 'legs', adductors: 'legs', abductors: 'legs' };
+const SAYS: ['push' | 'pull' | 'legs' | 'upper', RegExp][] = [['push', /\bpush\b/i], ['pull', /\bpull\b/i], ['legs', /\b(legs?|lower|ben|underkrop)\b/i], ['upper', /\b(upper|overkrop)\b/i]];
 /** The figure of a routine: by its name when that says it, else by the muscles its exercises train first. */
 export function figureOf(d: Day, name: string, exercises: string[]): Figure {
-  const said = (['push', 'pull', 'legs', 'upper'] as const).find((k) => new RegExp(`\\b${k === 'legs' ? '(legs?|lower|ben|underkrop)' : k === 'upper' ? '(upper|overkrop)' : k}\\b`, 'i').test(name));
-  if (said) return said;
-  const parts = exercises.flatMap((id) => PART[exerciseInfo(id, d.records).muscles[0]] ?? []), share = (p: string) => parts.filter((x) => x === p).length / parts.length;
+  const said = SAYS.find(([, word]) => word.test(name));
+  if (said) return said[0];
+  const parts = exercises.flatMap((id) => PART[d.t.info(id).muscles[0]] ?? []), share = (p: string) => parts.filter((x) => x === p).length / parts.length;
   if (!parts.length) return 'full';
   for (const p of ['push', 'pull', 'legs'] as const) if (share(p) >= 0.6) return p;
   return share('legs') === 0 ? 'upper' : 'full';
@@ -76,8 +76,9 @@ export function week(d: Day): Week {
   const planned = (i: PlannedItem, state: Row['state']): Row => ({ on: i.day, fig: i.routine ? figureOf(d, i.routine.name, i.routine.items.map((x) => x.exerciseId)) : SPORT[i.sport!] ?? 'move', name: itemName(d, i), state,
     sub: join(cap(dayName(d, i.day)), i.routine ? routineLine(d, i.routine) : usualFor(d, i)), right: i.time ?? '', ...(i.time ? { time: i.time } : {}) });
 
-  const before: Row[] = [...d.t.workouts.filter((w) => w.day < d.key).map((w) => ({ at: w.at, row: lifted(w) })), ...d.t.practices.filter((p) => p.day < d.key && p.sport && !p.partOf).map((p) => ({ at: p.startAt ?? 0, row: practised(p) }))]
-    .filter((x) => diffDays(d.key, x.row.on) <= 14).sort((a, b) => (a.row.on === b.row.on ? a.at - b.at : a.row.on < b.row.on ? -1 : 1)).map((x) => x.row);
+  const from = addDays(d.key, -14), recent = (day: string) => day >= from && day < d.key;
+  const before: Row[] = [...d.t.workouts.filter((w) => recent(w.day)).map((w) => ({ at: w.at, row: lifted(w) })), ...d.t.practices.filter((p) => recent(p.day) && p.sport && !p.partOf).map((p) => ({ at: p.startAt ?? 0, row: practised(p) }))]
+    .sort((a, b) => (a.row.on === b.row.on ? a.at - b.at : a.row.on < b.row.on ? -1 : 1)).map((x) => x.row);
   const mine = sessionsOf(d), first = mine.find((s) => !s.done);
   const today: Row[] = mine.map((s) => (s.workout ? lifted(s.workout) : s.practice ? practised(s.practice) : planned(s.item!, s === first ? 'now' : 'next')));
   const plan = planOn(d, d.key), any = d.plan.some((p) => p.items.length);
@@ -153,7 +154,7 @@ function weight(d: Day): Card {
 }
 
 function food(d: Day): Card {
-  const { L } = d, by = foodByDay(d.records, d.dayStart), days = last7(d), kcal = days.map((x) => { const v = by.get(x)?.sum.kcal; return v === undefined ? null : Math.round(v); });
+  const { L } = d, by = foodByDay(d.records, d.dayStart, addDays(d.key, -7), d.key), days = last7(d), kcal = days.map((x) => { const v = by.get(x)?.sum.kcal; return v === undefined ? null : Math.round(v); });
   const now = kcal[6], goal = d.kcalGoal && Math.round(d.kcalGoal), on = weekday(d, d.key), least = !!by.get(d.key)?.missing.includes('kcal'), left = goal && now !== null ? goal - now : 0;
   const before = [1, 2, 3, 4, 5, 6, 7].flatMap((n) => by.get(addDays(d.key, -n)) ?? []), avg = average(before, 'kcal'), off = goal && avg ? avg.value - goal : 0;
   const v = now === null ? (late(d) ? L('Not logged', 'Ikke logget') : L('Nothing yet', 'Intet endnu')) : late(d) || !goal ? num(d, now) : left >= 0 ? L(`${num(d, left)} left`, `${num(d, left)} igen`) : L(`${num(d, -left)} over`, `${num(d, -left)} over`);
@@ -162,7 +163,7 @@ function food(d: Day): Card {
     : !goal ? L(`About ${num(d, avg.value)} a day on the days you logged.`, `Cirka ${num(d, avg.value)} om dagen på de dage, du loggede.`)
       : Math.abs(off) <= goal * 0.07 ? L('You’ve been close to your goal on the days you logged.', 'Du har ligget tæt på dit mål på de dage, du loggede.')
         : L(`About ${num(d, Math.abs(Math.round(off / 10) * 10))} ${off < 0 ? 'under' : 'over'} your goal on the days you logged.`, `Cirka ${num(d, Math.abs(Math.round(off / 10) * 10))} ${off < 0 ? 'under' : 'over'} dit mål på de dage, du loggede.`);
-  return { t: L('Calories', 'Kalorier'), ...(by.size ? {} : { go: { act: 'open', tab: 'food' } }), v, s, fig: 'bars', d: kcal, foot: letters(d), top: kcal.map((x) => (x === null ? '' : num(d, x))), say: [say],
+  return { t: L('Calories', 'Kalorier'), ...(by.size || d.foods.length ? {} : { go: { act: 'open', tab: 'food' } }), v, s, fig: 'bars', d: kcal, foot: letters(d), top: kcal.map((x) => (x === null ? '' : num(d, x))), say: [say],
     rows: [...(now !== null ? [[late(d) ? L(`Eaten on ${on}`, `Spist ${onDay(d, d.key)}`) : L('Eaten today', 'Spist i dag'), least ? L(`at least ${num(d, now)}`, `mindst ${num(d, now)}`) : num(d, now)] as [string, string]] : []), ...(goal ? [[L('Your goal', 'Dit mål'), num(d, goal)] as [string, string]] : []),
       ...(avg ? [[L(`Average, ${avg.days} logged day${avg.days === 1 ? '' : 's'}`, `Snit, ${avg.days} ${avg.days === 1 ? 'logget dag' : 'loggede dage'}`), num(d, avg.value)] as [string, string]] : [])] };
 }

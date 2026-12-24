@@ -4,7 +4,7 @@
  * at that moment, so it stays the same wherever the phone travels later.
  */
 
-const pad = (n: number) => String(n).padStart(2, '0');
+const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
 
 /** The phone's time zone right now ("Europe/Copenhagen"); UTC when the browser can't say. */
 export function deviceTz(): string {
@@ -23,20 +23,26 @@ function asked(ms: number, tz: string): { y: number; m: number; d: number; h: nu
   for (const x of f.formatToParts(new Date(ms))) if (x.type !== 'literal') p[x.type] = Number(x.value);
   return { y: p.year, m: p.month, d: p.day, h: p.hour % 24, min: p.minute };
 }
-/** How far the clock in `tz` is ahead of UTC when that UTC day begins, in ms. */
-function aheadOn(day: number, tz: string): number {
-  let days = AHEAD.get(tz);
-  if (!days) AHEAD.set(tz, (days = new Map()));
+const askedAhead = (day: number, tz: string, days: Map<number, number>): number => {
   let ahead = days.get(day);
   if (ahead === undefined) {
     const at = day * DAY_MS, w = asked(at, tz);
     days.set(day, (ahead = Date.UTC(w.y, w.m - 1, w.d, w.h, w.min) - at));
   }
   return ahead;
+};
+/** No place changes its clocks and back again this soon (Morocco, around Ramadan, takes a month). */
+const SAME_FOR = 8;
+/** How far the clock in `tz` is ahead of UTC when that UTC day begins, in ms. */
+function aheadOn(day: number, tz: string): number {
+  let days = AHEAD.get(tz);
+  if (!days) AHEAD.set(tz, (days = new Map()));
+  const from = Math.floor(day / SAME_FOR) * SAME_FOR, ahead = askedAhead(from, tz, days);
+  return ahead === askedAhead(from + SAME_FOR, tz, days) ? ahead : askedAhead(day, tz, days);
 }
 /**
  * The wall clock in `tz` at moment `ms`: year, month (1–12), day, hour (0–23), minute. Asking the system is slow, and years
- * of records ask thousands of times, so it is asked once a day; on a day the clocks change, for every moment.
+ * of records ask thousands of times, so it is asked once in eight days; on a day the clocks change, for every moment.
  */
 export function wallClock(ms: number, tz: string): { y: number; m: number; d: number; h: number; min: number } {
   const day = Math.floor(ms / DAY_MS), ahead = aheadOn(day, tz);
@@ -70,7 +76,7 @@ export function isDayKey(s: unknown): s is string {
 export const isClock = (s: unknown): s is string => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 
 // Calendar maths on day keys runs in UTC, where there are no clock changes, so adding days can never skip or repeat one.
-const toUtc = (key: string) => { const [y, m, d] = key.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+const toUtc = (key: string) => (key.length < 10 ? NaN : Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8)));
 const fromUtc = (t: number) => { const x = new Date(t); return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`; };
 
 export function addDays(key: string, n: number): string { return fromUtc(toUtc(key) + n * 86400000); }

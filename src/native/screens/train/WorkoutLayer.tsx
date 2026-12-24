@@ -456,7 +456,7 @@ export function WorkoutLayer() {
                   </ScrollView>}</Scrolls>
                   {(view.tl.total > 0 || !!session.rest || session.state === 'paused') && <View style={[s.barWrap, { bottom: insets.bottom + 12 }]}>
                     <RestBar
-                      session={session} next={view.nextText} nextShort={view.nextShort} nextSub={view.nextSub} lang={lang}
+                      session={session} next={view.nextText} none={t(lang, view.cards.length ? 'allDone' : 'emptyWorkout')} nextShort={view.nextShort} nextSub={view.nextSub} lang={lang}
                       onAdjust={(sec) => act(adjustRest(atTap(), session.id, sec))}
                       onSkip={() => act(skipRest(atTap(), session.id))}
                       onResume={() => act(resumeWorkout(atTap(), session.id))}

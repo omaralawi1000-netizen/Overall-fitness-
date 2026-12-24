@@ -6,6 +6,7 @@
  */
 import type { AnyRecord, HealthDay, Sleep, SleepStage } from '../engine/model';
 import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
+import { byText } from '../engine/util';
 
 /** `today` is the app's day (it honours the day start in the settings). */
 export interface HealthClock { today: string; now: number; tz: string }
@@ -250,15 +251,17 @@ function asSaid(h: HealthDay, got: LastNight | undefined, c: HealthClock): LastN
 function sleepByDay(records: AnyRecord[], c: HealthClock, from: string, to: string): Map<string, LastNight> {
   const within = (d: string) => d >= from && d <= to;
   const out = new Map<string, LastNight>();
-  const healthDays = live<HealthDay>(records, 'healthDay').sort((a, b) => a.updatedAt - b.updatedAt);
+  const healthDays = live<HealthDay>(records, 'healthDay').filter((h) => h.day && within(h.day)).sort((a, b) => a.updatedAt - b.updatedAt);
   for (const h of healthDays) {
-    const got = h.day && within(h.day) && !saidNight(h) ? dayFromTotal(h, c) : undefined;
+    const got = saidNight(h) ? undefined : dayFromTotal(h, c);
     if (got) out.set(h.day!, got);
   }
   // joined before they get a day, so a night in pieces on both sides of midnight stays one
   const joined: Block[][] = [];
   let end = -Infinity;
-  for (const b of live<Sleep>(records, 'sleep').flatMap((s) => blockOf(s, c) ?? []).sort((x, y) => x.start - y.start)) {
+  // no night in pieces is this long, so older ones can't reach into these days
+  const since = Date.parse(`${from}T00:00:00Z`) - 3 * 24 * 60 * MIN;
+  for (const b of live<Sleep>(records, 'sleep').filter((s) => !(s.end < since)).flatMap((s) => blockOf(s, c) ?? []).sort((x, y) => x.start - y.start)) {
     if ((b.start - end) / MIN <= SAME_NIGHT_GAP) joined.at(-1)!.push(b); else joined.push([b]);
     end = Math.max(end, b.end);
   }
@@ -275,7 +278,7 @@ function sleepByDay(records: AnyRecord[], c: HealthClock, from: string, to: stri
     if (total?.state !== 'known' || !(beside || got.state === 'missing' || got.state === 'partial')) out.set(day, got);
   }
   for (const h of healthDays) {
-    const got = h.day && within(h.day) ? asSaid(h, out.get(h.day), c) : undefined;
+    const got = asSaid(h, out.get(h.day!), c);
     if (got) out.set(h.day!, got);
   }
   return out;
@@ -287,7 +290,7 @@ function cutShort(n: LastNight, wake: number | undefined): boolean {
 }
 
 const nightsIn = (days: Map<string, LastNight>, from: string, to: string): Night[] =>
-  [...days].flatMap(([d, n]) => (n.state === 'known' && d >= from && d <= to ? [n.night] : [])).sort((a, b) => a.day.localeCompare(b.day));
+  [...days].flatMap(([d, n]) => (n.state === 'known' && d >= from && d <= to ? [n.night] : [])).sort((a, b) => byText(a.day, b.day));
 
 /**
  * Was the night itself, naps left out, under so many minutes? `unknown` when only a longest possible length is known (time

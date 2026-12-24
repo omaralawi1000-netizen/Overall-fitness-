@@ -8,7 +8,7 @@
 import { CATALOG_BY_ID } from './data/exercises';
 import type { AnyRecord, CustomExercise, Equipment, LogType, Routine, Session, SetDone, SetPlan, Settings, Slot, WorkSet } from './model';
 import type { NewRecord, Op } from './plan';
-import { newId } from './util';
+import { byText, nameKey, newId } from './util';
 import { baseId, routineFor } from './week';
 import { setsOf, startSession, turns } from './workout';
 
@@ -368,7 +368,7 @@ export function routineList(records: AnyRecord[]): Routine[] {
   const last = new Map<string, number>();
   for (const r of records) if (r.kind === 'session' && !r.deleted && r.routineId && r.state === 'finished') last.set(r.routineId, Math.max(last.get(r.routineId) ?? 0, r.endedAt ?? r.at));
   return records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && !r.oneOff)
-    .sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0) || a.name.localeCompare(b.name));
+    .sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0) || byText(nameKey(a.name), nameKey(b.name)));
 }
 
 /** The routine's last finished workout, if any: the one that started last (its day is workout.ts `sessionDay`). A one-day

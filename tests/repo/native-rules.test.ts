@@ -37,6 +37,13 @@ describe('the phone app', () => {
     const lists = { 'src/native/metro.config.js': (d: string) => `'../${d}'`, 'tools/native-app/build-signed.mjs': (d: string) => `'src/${d}'`, 'tools/native-app/run.bat': (d: string) => `"%REPO%\\src\\${d}"`, '.github/workflows/phone-build.yml': (d: string) => `'src/${d}/**'` };
     for (const [file, as] of Object.entries(lists)) expect([...shared].filter((d) => !readFileSync(file, 'utf8').includes(as(d))), file).toEqual([]);
   });
+  // On Android the phone's JavaScript asks Java for each of these: Home took 3.7 seconds (OnePlus, 24 Dec). What stays is
+  // said once for a screen, never per record.
+  it('never compares text or writes a number through the phone\'s own language rules where records are read', () => {
+    const bad = files('src').filter((f) => !f.includes(join('src', 'native', 'node_modules')))
+      .flatMap((f) => (/\.localeCompare\(/.test(readFileSync(f, 'utf8')) ? [f] : []));
+    expect(bad, 'use byText or byName (src/engine/util.ts)').toEqual([]);
+  });
   // the job that runs the tests doesn't install the phone app's packages, so such a test only works on a machine that has them
   it('is never imported by a test: what is worth testing lives in the shared folders', () => {
     const bad = readdirSync('tests', { recursive: true, encoding: 'utf8' }).filter((n) => /\.tsx?$/.test(n))

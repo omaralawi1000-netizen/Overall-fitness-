@@ -233,5 +233,8 @@ describe('the conversation a screen draws', () => {
     expect(greeting('en', 7, 'Omar Alawi')).toBe('Good morning, Omar');
     expect(greeting('da', 22)).toBe('God aften');
     expect(dataCounts(s.f.e, 'en')).toBe('No training or food data yet');
+    const workout = (id: string, state: string) => ({ id, state });
+    const e = { all: (kind: string) => (kind === 'session' ? [workout('a', 'finished'), workout('b', 'discarded'), workout('c', 'planned'), workout('d', 'active')] : []) } as unknown as typeof s.f.e;
+    expect(dataCounts(e, 'en'), 'only what was really done').toBe('1 workout · 0 foods logged');
   });
 });

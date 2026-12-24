@@ -42,7 +42,13 @@ export function go(tab: Tab) {
   if (tab === state.tab && !state.stack.length) return;
   set({ tab, stack: [] });
 }
+/** Two taps this close are one: he tapped again because the phone was busy, and both arrive together. */
+const SAME_TAP_MS = 350;
+let pushed = 0;
 export function push(render: () => ReactNode): number {
+  const now = Date.now(), last = state.stack.at(-1);
+  if (last && now >= pushed && now - pushed < SAME_TAP_MS) return last.id;
+  pushed = now;
   const id = ++seq;
   set({ stack: [...state.stack, { id, render }] });
   return id;

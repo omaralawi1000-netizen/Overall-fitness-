@@ -61,7 +61,7 @@ export function amountLabel(r: Pick<FoodLog, 'portion' | 'grams' | 'foodRef'>, l
 export function dayView(records: AnyRecord[], day: string): DayView {
   const s = settingsOf(records);
   const start = s?.dayStartHour ?? 0;
-  const d = foodByDay(records, start).get(day) ?? { day, foods: [], complete: false, status: 'empty' as const, meals: [], sum: {}, missing: [], estimated: false, entries: 0 };
+  const d = foodByDay(records, start, day, day).get(day) ?? { day, foods: [], complete: false, status: 'empty' as const, meals: [], sum: {}, missing: [], estimated: false, entries: 0 };
   const t = targetsOn(s, day);
   const kcal = fig(d, 'kcal', t.kcal);
   const keys = [...MEALS, ...d.meals.map((m) => m.meal).filter((m) => !(MEALS as readonly string[]).includes(m))];
@@ -94,7 +94,7 @@ function dayLine(d: Pick<DayFood, 'status' | 'estimated'>, kcal: Figure): string
 export function figureText(f: Figure, round = 0): string {
   if (f.value === null) return '–';
   const v = round ? Math.round(f.value * 10 ** round) / 10 ** round : Math.round(f.value);
-  const s = v.toLocaleString('en-GB').replace(/,/g, ' ');
+  const [whole, part] = String(v).split('.'), s = whole.replace(/\B(?=(\d{3})+$)/g, ' ') + (part ? `.${part}` : '');
   return f.trust === 'atLeast' ? `≥ ${s}` : s;
 }
 
@@ -102,8 +102,8 @@ export interface StripDay { day: string; letter: string; date: number; status: D
 /** The week that holds `day`, starting on the person's week start, with each day's state (dot: logged, ring: complete). */
 export function weekStrip(records: AnyRecord[], day: string, today: string): StripDay[] {
   const s = settingsOf(records);
-  const days = foodByDay(records, s?.dayStartHour ?? 0);
   const first = startOfWeek(day, s?.weekStart ?? 1);
+  const days = foodByDay(records, s?.dayStartHour ?? 0, first, addDays(first, 6));
   return Array.from({ length: 7 }, (_, i) => {
     const k = addDays(first, i);
     return { day: k, letter: 'SMTWTFS'[weekdayOf(k)], date: Number(k.slice(8)), status: days.get(k)?.status ?? 'empty', isToday: k === today, future: k > today };
@@ -147,7 +147,7 @@ export function copyFoods(recs: FoodLog[], to: { day: string; meal?: string }, w
  * dinner stays a dinner at dinner time, so what is usual for them isn't learned wrong.
  */
 export function copyDay(records: AnyRecord[], o: { from: string; to: string }, w: { tz: string }): ActionInput | null {
-  const start = settingsOf(records)?.dayStartHour ?? 0, foods = o.from === o.to ? [] : foodByDay(records, start).get(o.from)?.foods ?? [];
+  const start = settingsOf(records)?.dayStartHour ?? 0, foods = o.from === o.to ? [] : foodByDay(records, start, o.from, o.from).get(o.from)?.foods ?? [];
   const made = copyFoods(foods, { day: o.to }, { at: 0, tz: w.tz });
   if (!made) return null;
   const at = (f: FoodLog) => momentOn(o.to, wallClock(f.at, f.tz), w.tz, start);

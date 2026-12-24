@@ -56,8 +56,8 @@ export function useRest(session: Session) {
   return { rest, left, paused, resting, over, frac, goBg, pulse };
 }
 
-export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onSkip, onResume, onNext }: {
-  session: Session; next: string | null; nextShort: string; nextSub: string; lang: Lang;
+export function RestBar({ session, next, none, nextShort, nextSub, lang, onAdjust, onSkip, onResume, onNext }: {
+  session: Session; next: string | null; /** what stands there instead: every set done, or none yet */ none: string; nextShort: string; nextSub: string; lang: Lang;
   onAdjust: (sec: number) => void; onSkip: () => void; onResume: () => void; onNext: () => void;
 }) {
   const C = useC();
@@ -73,7 +73,7 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
       <Animated.View style={[s.bar, bar]}>
         <View style={s.textCol}>
           <Text style={s.kicker}>{t(lang, 'paused')}</Text>
-          <Text style={s.line} numberOfLines={1}>{next ?? t(lang, 'allDone')}</Text>
+          <Text style={s.line} numberOfLines={1}>{next ?? none}</Text>
         </View>
         <Press on="fixed" label={t(lang, 'resumeIt')} onPress={onResume} style={s.solid}><Text style={s.solidText}>{t(lang, 'resumeIt')}</Text></Press>
       </Animated.View>
@@ -84,7 +84,7 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
       <Animated.View style={[StyleSheet.absoluteFill, s.fill, fill]} />
       {resting || over ? (
         <>
-          <Press on="fixed" label={`${over ? t(lang, 'go') : t(lang, 'rest')}, ${next ?? t(lang, 'allDone')}`} onPress={onNext} style={s.clockCol}>
+          <Press on="fixed" label={`${over ? t(lang, 'go') : t(lang, 'rest')}, ${next ?? none}`} onPress={onNext} style={s.clockCol}>
             <Text style={s.kicker} numberOfLines={1}>{over ? t(lang, 'go') : t(lang, 'rest')}{next ? `  →  ${nextShort}` : ''}</Text>
             <Animated.View style={[s.clockRow, big]}>
               <Text style={[s.clock, NUM]}>{over ? `+${clock(-left!)}` : clock(left! + 999)}</Text>
@@ -102,9 +102,9 @@ export function RestBar({ session, next, nextShort, nextSub, lang, onAdjust, onS
           )}
         </>
       ) : (
-        <Press on="fixed" label={next ?? t(lang, 'allDone')} onPress={onNext} style={s.nextTap}>
+        <Press on="fixed" label={next ?? none} onPress={onNext} style={s.nextTap}>
           <Text style={s.kicker}>{next ? t(lang, 'next') : t(lang, 'done')}</Text>
-          <Text style={s.line} numberOfLines={1}>{next ?? t(lang, 'allDone')}</Text>
+          <Text style={s.line} numberOfLines={1}>{next ?? none}</Text>
           <Text style={s.nextSub} numberOfLines={1}>{next ? nextSub : t(lang, 'finishHint')}</Text>
         </Press>
       )}

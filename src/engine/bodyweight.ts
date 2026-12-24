@@ -1,5 +1,6 @@
 import type { Bodyweight, GoalPlan } from './model';
 import { addDays, dayKeyAt, diffDays } from './time';
+import { byText } from './util';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -10,8 +11,8 @@ export function recordedWeighIns(weights: Bodyweight[], now: number, today: stri
     const day = w.day ?? dayKeyAt(w.at, w.tz, dayStart);
     return w.deleted || !Number.isFinite(w.kg) || w.kg <= 0 || day > today || (!w.dateOnly && w.at > now)
       ? [] : [{ ...w, day }];
-  }).sort((a, b) => a.day.localeCompare(b.day) || Number(!!b.dateOnly) - Number(!!a.dateOnly) ||
-    (a.dateOnlyOrder ?? 0) - (b.dateOnlyOrder ?? 0) || a.at - b.at || a.updatedAt - b.updatedAt || a.id.localeCompare(b.id));
+  }).sort((a, b) => byText(a.day, b.day) || Number(!!b.dateOnly) - Number(!!a.dateOnly) ||
+    (a.dateOnlyOrder ?? 0) - (b.dateOnlyOrder ?? 0) || a.at - b.at || a.updatedAt - b.updatedAt || byText(a.id, b.id));
 }
 
 /** Compare real moments across recording zones. A date-only observation has no clock time to compare. */

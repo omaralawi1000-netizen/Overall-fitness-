@@ -8,7 +8,7 @@
  */
 import type { ActionInput } from './engine';
 import type { Activity, AnyRecord, Bodyweight, HealthDay, Measurement, Session, Settings, Water } from './model';
-import { readSport } from './parse/sport';
+import { sportIn } from './parse/sport';
 import type { NewRecord, Op } from './plan';
 import { dayKeyAt, wallClock } from './time';
 import { cmToDisplay, displayToCm, displayToKg, fmtNum, kgToDisplay, type LengthUnit, type WeightUnit } from './units';
@@ -289,7 +289,7 @@ export function dayLog(records: AnyRecord[], day: string): DayLog {
 export const byWatch = (a: Activity) => !!a.hcId || a.source === 'watch';
 const SHORT_SEC = 15 * 60, SLACK = SHORT_SEC * 1000;
 /** The sport of an "other" by its name, the same in both languages ("Fodbold" is "Football"). */
-const sportName = (a: Activity) => { const n = a.name?.trim().toLowerCase(); return a.type !== 'other' || !n || n === 'other' ? undefined : readSport(`${n} 1 min`)?.name?.toLowerCase() ?? n; };
+const sportName = (a: Activity) => { const n = a.name?.trim().toLowerCase(); return a.type !== 'other' || !n || n === 'other' ? undefined : sportIn(n) ?? n; };
 /** A record of the watch that says only that something was done. */
 const nameless = (a: Activity) => byWatch(a) && a.type === 'other' && !sportName(a);
 /** Both have a time: they began within 15 minutes, or overlap. */

@@ -7,6 +7,7 @@ import { createExercise, deleteExercise, editExercise, MUSCLES, routinesWith } f
 import { matchExercises } from '../../../engine/parse/workout';
 import { exerciseName, type ExerciseInfo } from '../../../engine/training';
 import { MUSCLE_WORDS } from '../../../engine/routines';
+import { byName } from '../../../engine/util';
 import { openSheet } from '../../nav';
 import { SheetHeader } from '../../ui/ModalSheet';
 import { Press } from '../../ui/Press';
@@ -55,7 +56,7 @@ function Pick({ records, close, onPick }: { records: AnyRecord[]; close: () => v
     ...CATALOG,
   ], [own]);
   const named = (x: CatalogExercise) => exerciseName(x as unknown as ExerciseInfo, lang);
-  const list = useMemo(() => (q.trim() ? matchExercises(q, pool, 40).map((m) => m.exercise) : [...pool].sort((a, b) => named(a).localeCompare(named(b)))), [q, pool]);
+  const list = useMemo(() => (q.trim() ? matchExercises(q, pool, 40).map((m) => m.exercise) : byName(pool, named)), [q, pool]);
   const make = () => openForm({
     title: L('Your own exercise', 'Din egen øvelse'),
     fields: fields({ name: q.trim() }),

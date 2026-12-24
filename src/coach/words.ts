@@ -69,6 +69,6 @@ export function greeting(lang: 'en' | 'da', hour: number, fullName?: string) {
 /** What the Coach can read, in one line: "12 workouts · 340 foods logged". */
 export function dataCounts(e: Engine, lang: 'en' | 'da') {
   const w = CHAT_WORDS[lang];
-  const s = e.all('session').length, f = e.all('food').length;
+  const s = e.all('session').filter((x) => x.state === 'finished').length, f = e.all('food').length;
   return s || f ? fill(w.dataLine, { w: s === 1 ? w.w1 : fill(w.wN, { n: s }), f: f === 1 ? w.f1 : fill(w.fN, { n: f }) }) : w.dataNone;
 }

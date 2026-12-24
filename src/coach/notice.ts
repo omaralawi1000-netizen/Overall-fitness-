@@ -27,6 +27,7 @@ import { quietCheckInTopics } from './check-in';
 import { isEmpty, learned } from './first-talk';
 import { fold, type Env, type PlanStep } from './plan-words';
 import { fellWords, onTheWayDown, trials, trying, verdicts } from './worked';
+import { byText } from '../engine/util';
 
 export interface Notice {
   /** "missed:2026-12-21:r-legs": the kind, then what it is about. The same id is the same situation, brought up once. */
@@ -115,7 +116,7 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   if (missed && !open) {
     const again = whichOne(d.records, { today, routineId: baseId(missed.routine!) }), until = again && again.day > today ? again.day : addDays(today, 5), late = d.real >= 20;
     const days = Array.from({ length: 5 }, (_, i) => addDays(today, i + (late ? 1 : 0))).filter((x) => x < until && free(x)), sports = (x: string) => dayPlan(d.records, x, today).items.length;
-    const to = [...days].sort((a, b) => sports(a) - sports(b) || a.localeCompare(b))[0], name = missed.routine!.name, steps = to ? [step('move', { routine: name, to, when: missed.day })] : [];
+    const to = [...days].sort((a, b) => sports(a) - sports(b) || byText(a, b))[0], name = missed.routine!.name, steps = to ? [step('move', { routine: name, to, when: missed.day })] : [];
     if (to && can(steps)) add(`missed:${missed.day}:${missed.key}`, L(`Nothing is logged for ${name} ${onDay(d, missed.day)}. Should I move it to ${onDay(d, to).replace(/^on /u, '')}?`, `Der er ikke logget noget for ${name} ${onDay(d, missed.day)}. Skal jeg flytte det til ${onDay(d, to).replace(/^på /u, '')}?`), steps);
     else add(`missed:${missed.day}:${missed.key}`, L(`Nothing is logged for ${name} ${onDay(d, missed.day)}. Did you do it? Then tell me what you lifted.`, `Der er ikke logget noget for ${name} ${onDay(d, missed.day)}. Fik du det lavet? Så sig, hvad du løftede.`));
   }

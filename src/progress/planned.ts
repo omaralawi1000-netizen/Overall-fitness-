@@ -4,6 +4,7 @@ import type { Plan } from '../engine/model';
 import { caughtUp, weekOn, weekPlan, type PlannedItem } from '../engine/week';
 import { ACTIVITY_NAMES } from '../engine/logActivity';
 import { weekEnd, type Training } from './read';
+import { byText } from '../engine/util';
 
 export interface Planned {
   /** planned sessions, lifting and sport */
@@ -39,7 +40,7 @@ export function planned(t: Training, from: string): Planned | null {
   const caught = [...mine.done, ...later(addDays(from, -7), [addDays(from, 3), t.today].sort()[0]).done.filter((x) => x.item.day < from)].map((x) => x.by);
   // one workout is one session: the one it took the place of is still open when it caught up on its own
   const twice = items.filter((i) => i.state === 'instead' && caught.includes(i.by!)), still = twice.filter((i) => i.day >= t.today).length;
-  const open = [...mine.open.filter((i) => i.day <= to), ...twice.filter((i) => i.day < t.today)].sort((a, b) => b.day.localeCompare(a.day));
+  const open = [...mine.open.filter((i) => i.day <= to), ...twice.filter((i) => i.day < t.today)].sort((a, b) => byText(b.day, a.day));
   const out: Planned = {
     planned: items.length, done: items.length - is('planned', 'now', 'off') - still - open.length, toDo: is('planned', 'now') + still, off: is('off'), notLogged: open.length,
     names: open.map((i) => (i.routine ? { en: i.routine.name, da: i.routine.name } : ACTIVITY_NAMES[i.sport!])), paused,

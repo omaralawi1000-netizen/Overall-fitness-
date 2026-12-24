@@ -24,6 +24,7 @@ import type { Tier } from './route';
 import { localCoachReply, more, newTalk, refreshMemoryContext, send, type Answer, type Ask, type Talk } from './send';
 import type { FoodLookup } from './food-lookup';
 import type { Passage, Searcher } from './search';
+import { byText } from '../engine/util';
 
 /** Small saved values: the web page's localStorage, the phone's own key-value store. Reads never throw. */
 export interface Kept { get<T>(k: string, d: T): T; put(k: string, v: unknown): void }
@@ -83,7 +84,7 @@ export const tightCites = (text: string) => text.replace(/[ \t]+(\[\d{1,3}\])/g,
 
 /** the same change, field by field (key order ignored): a different change of the same kind must not retire an offer (Codex, PR #144) */
 export function same(x: unknown, y: unknown): boolean {
-  const norm = (v: unknown): unknown => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, w]) => [k, norm(w)])) : Array.isArray(v) ? v.map(norm) : v);
+  const norm = (v: unknown): unknown => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => byText(a, b)).map(([k, w]) => [k, norm(w)])) : Array.isArray(v) ? v.map(norm) : v);
   return JSON.stringify(norm(x)) === JSON.stringify(norm(y));
 }
 

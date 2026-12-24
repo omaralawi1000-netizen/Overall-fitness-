@@ -18,7 +18,10 @@ export interface SportRead {
   rest: string;
 }
 
-const w = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, 'giu');
+/** Each pattern is built once: building one is slow on the phone, and one sentence needs about seventy. */
+const built = new Map<string, RegExp>();
+const pattern = (source: string): RegExp => built.get(source) ?? built.set(source, new RegExp(source, 'giu')).get(source)!;
+const w = (list: string) => pattern(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`);
 /** A word that says it happened ("ran", "løb"), and the sport's name, which alone could be about anything. */
 const SPORTS: [type: ActivityType, did: string, named: string, name?: string][] = [
   ['wrestling', 'wrestled|brydet|brødes', 'wrestling|wrestling practice|brydning|brydetræning|brød'],
@@ -43,13 +46,19 @@ export const NAMED: Record<NamedSport, { en: string; da: string }> = {
   crossfit: { en: 'CrossFit', da: 'CrossFit' }, yoga: { en: 'Yoga', da: 'Yoga' }, pilates: { en: 'Pilates', da: 'Pilates' },
 };
 export const isNamed = (t: ActivityType): t is NamedSport => Object.hasOwn(NAMED, t);
-const kinds = new Map<string, ActivityType>();
+const sports = new Map<string, string | undefined>();
+/** The sport a name says ("Fodbold" and "Football" are both "football"), if it says one. Years of practices carry the same few
+ *  names, so each is read once. */
+export function sportIn(name: string): string | undefined {
+  const n = name.trim().toLowerCase();
+  if (!sports.has(n)) sports.set(n, readSport(`${n} 1 min`)?.name?.toLowerCase());
+  return sports.get(n);
+}
 /** The sport a logged practice is: its type, or for an "other" the sport its name says, in either language ("Fodbold" is football). */
 export function kindOf(a: Pick<Activity, 'type' | 'name'>): ActivityType {
   if (a.type !== 'other' || !a.name) return a.type;
-  let kind = kinds.get(a.name);
-  if (!kind) { const said = readSport(`${a.name} 1 min`)?.name?.toLowerCase() as ActivityType | undefined; kinds.set(a.name, kind = said && isNamed(said) ? said : 'other'); }
-  return kind;
+  const said = sportIn(a.name) as ActivityType | undefined;
+  return said && isNamed(said) ? said : 'other';
 }
 
 /** Words around it that change nothing. */
@@ -74,7 +83,7 @@ export function readSport(text: string, lang: 'en' | 'da' = 'en'): SportRead | n
   const out: Partial<SportRead> = {};
   let twice = false;
   const take = (re: string, value: (m: string[]) => number | undefined, set: (v: number) => void, seen: () => boolean) => {
-    t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}.])${re}(?![\\p{L}\\p{N}])`, 'giu'), (all, ...m) => {
+    t = t.replace(pattern(`(?<![\\p{L}\\p{N}.])${re}(?![\\p{L}\\p{N}])`), (all, ...m) => {
       const v = value(m as string[]);
       if (v === undefined) return all;
       if (seen()) twice = true;

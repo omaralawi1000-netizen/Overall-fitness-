@@ -5,7 +5,7 @@ import { fold } from '../engine/parse/words';
 import { addDays, diffDays } from '../engine/time';
 import { exerciseName } from '../engine/training';
 import { lightWeeks, recordsBetween, type RecordBroken } from './lifts';
-import { addUp, muscleSets, MUSCLES, trainingDays, weekEnd, type Count, type Muscle, type MuscleSets, type Practice, type Training, type Workout } from './read';
+import { addUp, muscleSets, MUSCLES, once, trainingDays, weekEnd, type Count, type Muscle, type MuscleSets, type Practice, type Training, type Workout } from './read';
 
 /**
  * first: the first week anything was trained, so there is nothing to compare it with. empty: nothing logged, which is not
@@ -41,8 +41,9 @@ const within = <T extends { day: string }>(xs: T[], from: string, to: string) =>
 const nothing: Count = { value: null, trust: 'unknown' };
 
 /** The week a day is in. */
-export function week(t: Training, day = t.today): Week {
-  const from = t.weekOf(day), to = weekEnd(from);
+export const week = (t: Training, day = t.today): Week => { const from = t.weekOf(day); return once(t, `week ${from}`, () => readWeek(t, from)); };
+function readWeek(t: Training, from: string): Week {
+  const to = weekEnd(from);
   const workouts = within(t.workouts, from, to), all = within(t.practices, from, to), practices = all.filter((p) => p.sport);
   const days = trainingDays(t, from, to).map((d) => d.day);
   const before = days.length ? [t.workouts.filter((w) => w.day < from).at(-1)?.day, t.practices.filter((p) => p.sport && p.day < from).at(-1)?.day].filter((d) => d !== undefined).sort().at(-1) : undefined;

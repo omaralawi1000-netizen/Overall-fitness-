@@ -11,6 +11,7 @@ import { exerciseInfo, nextSet, nextTarget, performancesByExercise, type Suggest
 import { nextInRotation, type PlannedItem, pauseOn, weekOn, weekPlan } from '../engine/week';
 import { usualMinutes, usualPractice, usualSportStart, usualStart } from '../home/usual';
 import { readTraining } from '../progress/read';
+import { byText } from '../engine/util';
 
 export interface LiftFact {
   exercise: string;
@@ -131,7 +132,7 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   const { today, dayStart } = o;
   const dayOf = (r: AnyRecord) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
   const health = live<HealthDay>(records, 'healthDay').filter((h) => dayOf(h) <= today)
-    .sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || a.updatedAt - b.updatedAt);
+    .sort((a, b) => byText(dayOf(a), dayOf(b)) || a.updatedAt - b.updatedAt);
   const steps = health.filter((h) => h.steps !== undefined && h.steps >= 0).at(-1);
   const latestSteps = steps ? { day: dayOf(steps), steps: steps.steps! } : undefined;
 
@@ -274,7 +275,7 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const recordedSessions = sessions.flatMap((s) => {
     const day = recent.get(s.id);
     return day && diffDays(today, day) < 7 ? [{ day, name: s.name }] : [];
-  }).sort((a, b) => a.day.localeCompare(b.day));
+  }).sort((a, b) => byText(a.day, b.day));
   // an assisted lift records the help, so less weight is harder: the loaded-lift formula would read progress as a drop.
   // Compare assistance only at the same reps. Its history stays separate from loaded-lift findings.
   const assisted = new Set([...CATALOG_BY_ID.values()].filter((x) => x.logType === 'assisted').map((x) => x.id)
@@ -311,7 +312,7 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const lifts: LiftFact[] = [], idOf = new Map<LiftFact, string>();
   const assistedLifts: TrainingFacts['assistedLifts'] = [];
   for (const [ex, bySession] of perExercise) {
-    const ordered = [...bySession.values()].sort((a, b) => a.day.localeCompare(b.day) || a.t - b.t).slice(-6);
+    const ordered = [...bySession.values()].sort((a, b) => byText(a.day, b.day) || a.t - b.t).slice(-6);
     const best = ordered.map(({ day, kg, reps }) => ({ day, kg, reps }));
     const exercise = CATALOG_BY_ID.get(ex)?.name ?? custom.get(ex) ?? ex;
     if (assisted.has(ex)) { assistedLifts.push({ exercise, sets: best }); continue; }
@@ -325,14 +326,14 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
     lifts.push(lift);
     idOf.set(lift, ex);
   }
-  assistedLifts.sort((a, b) => b.sets.at(-1)!.day.localeCompare(a.sets.at(-1)!.day) || a.exercise.localeCompare(b.exercise));
+  assistedLifts.sort((a, b) => byText(b.sets.at(-1)!.day, a.sets.at(-1)!.day) || byText(a.exercise, b.exercise));
   const past = performancesByExercise(records, [...idOf.values()]);
   for (const [l, id] of idOf) {
     const history = (past.get(id) ?? []).filter((p) => sessionDay(p.session, dayStart) <= today);
     const target = nextTarget({ records, x: exerciseInfo(id, records), past: history, lastRoutineId: history[0]?.session.routineId, now: o.now }), aim = target.sets[0];
     if (aim?.kg !== undefined && aim.reps !== undefined) l.next = { kg: aim.kg, reps: aim.reps, ...(NEXT_WHY[target.kind] ? { why: NEXT_WHY[target.kind] } : {}) };
   }
-  lifts.sort((a, b) => b.best.length - a.best.length || a.exercise.localeCompare(b.exercise));
+  lifts.sort((a, b) => b.best.length - a.best.length || byText(a.exercise, b.exercise));
 
   // ── sessions per week ──
   const weeks = [0, 0, 0, 0];
@@ -342,9 +343,9 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
     const d = dayOf(a);
     return d <= today && diffDays(today, d) < 7 && (a.startAt ?? a.at) <= o.now;
   }).map((a) => ({ day: dayOf(a), name: a.name ?? a.type, minutes: a.durationSec === undefined ? undefined : Math.round(a.durationSec / 6) / 10, intensity: a.intensity }))
-    .sort((a, b) => a.day.localeCompare(b.day));
+    .sort((a, b) => byText(a.day, b.day));
 
-  const history = [...lastSets.values()].sort((a, b) => b.start - a.start || b.sessionId.localeCompare(a.sessionId));
+  const history = [...lastSets.values()].sort((a, b) => b.start - a.start || byText(b.sessionId, a.sessionId));
   for (const h of history) h.sets.sort((a, b) => (slots.get(a.slotId)!.order - slots.get(b.slotId)!.order) || a.order - b.order);
   return { plan: out, lastSets: history, lifts: lifts.slice(0, 8), assistedLifts: assistedLifts.slice(0, 8), weeks, openWorkouts,
     recordedSessions, recordedActivities, ...recoveryFacts(records, o) };

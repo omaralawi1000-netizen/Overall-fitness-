@@ -11,6 +11,7 @@
 import type { AnyRecord, DayNote, FoodLog, NutrientKey, Nutrients } from '../engine/model';
 import { dayKeyAt } from '../engine/time';
 import { dailyFoods } from '../engine/planned-meals';
+import { byText } from '../engine/util';
 
 export const NUTRIENT_KEYS: readonly NutrientKey[] = ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat', 'sodium'];
 
@@ -53,24 +54,25 @@ export function sumFoods(foods: FoodLog[]): Sum {
   return { sum, missing: NUTRIENT_KEYS.filter((k) => missing.has(k)), estimated: foods.some((f) => f.estimated), entries: foods.length };
 }
 
-/** Every day that has food logged or is marked complete, by day key. */
-export function foodByDay(records: AnyRecord[], dayStartHour = 0): Map<string, DayFood> {
+/** Every day that has food logged or is marked complete, by day key. `from` and `to`: only those days, so one day's page doesn't add up years. */
+export function foodByDay(records: AnyRecord[], dayStartHour = 0, from = '', to = '~'): Map<string, DayFood> {
+  const within = (d: string) => d >= from && d <= to;
   const foods = new Map<string, FoodLog[]>();
   // the one counting rule of the home and the Coach (engine/planned-meals): an old planned-meal tap reads as its meal,
   // once a day; Remove and Clear take its repeat taps with it (food/log.ts removeFoods)
-  const all = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted), (f) => dayOf(f, dayStartHour));
+  const all = dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted && within(dayOf(r, dayStartHour))), (f) => dayOf(f, dayStartHour));
   for (const r of all) {
     const d = dayOf(r, dayStartHour);
     (foods.get(d) ?? foods.set(d, []).get(d)!).push(r);
   }
-  const complete = new Set(records.filter((r): r is DayNote => r.kind === 'dayNote' && !r.deleted && !!r.foodComplete).map((n) => dayOf(n, dayStartHour)));
+  const complete = new Set(records.filter((r): r is DayNote => r.kind === 'dayNote' && !r.deleted && !!r.foodComplete).map((n) => dayOf(n, dayStartHour)).filter(within));
   const out = new Map<string, DayFood>();
   for (const day of new Set([...foods.keys(), ...complete])) out.set(day, makeDay(day, foods.get(day) ?? [], complete.has(day)));
   return out;
 }
 
 function makeDay(day: string, foods: FoodLog[], complete: boolean): DayFood {
-  foods.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+  foods.sort((a, b) => a.at - b.at || byText(a.id, b.id));
   const byMeal = new Map<string, FoodLog[]>();
   for (const f of foods) (byMeal.get(f.meal) ?? byMeal.set(f.meal, []).get(f.meal)!).push(f);
   return {
@@ -82,7 +84,7 @@ function makeDay(day: string, foods: FoodLog[], complete: boolean): DayFood {
 
 /** One day's food (an empty day when nothing is logged). */
 export function dayFood(records: AnyRecord[], day: string, dayStartHour = 0): DayFood {
-  return foodByDay(records, dayStartHour).get(day) ?? makeDay(day, [], false);
+  return foodByDay(records, dayStartHour, day, day).get(day) ?? makeDay(day, [], false);
 }
 
 /** How far a day's number can be trusted: the whole day, at least this much, or not known at all. */

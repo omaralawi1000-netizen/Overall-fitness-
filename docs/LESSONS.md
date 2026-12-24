@@ -18,6 +18,8 @@ Facts and taste learned the hard way (Oct 2026). Not old CSS rules: the new desi
 9. A tap must show on the very next frames (press dip at ~50 ms). Never wait on a timer before opening something.
 10. Android Back must close the top sheet, and a closing sheet must be catchable and turn round mid-motion.
 39. Screens behind the live workout never redraw on each tick of a timer; only the timer's own text changes (old `hooks.ts`, Omar 2 Nov).
+43. `localeCompare`, `toLocaleString` and `new RegExp` per record are free on a PC and slow on Android, where JavaScript asks Java: Home took 3.7 seconds with years of data (24 Dec). Use `byText`/`byName`
+    (`src/engine/util.ts`), build a pattern once, and count calls in a test (`tests/home/years.test.ts`), since a PC's time shows nothing. Try every page with years of made-up data, not a week.
 
 ## Voice, mic and speech
 11. Bluetooth earbuds drop the mic into call mode and wreck audio: prefer the phone's own mic.

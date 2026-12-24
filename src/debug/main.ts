@@ -12,6 +12,7 @@ import { backupName, countKinds, exportBackup, parseBackup, previewRestore, rest
 import { dryRun, mapOld, readOldBackup, readOldLocal, runImport, type Report } from '../engine/importOld';
 import { keepWhenUseful, usage } from '../engine/storage';
 import { understand, show } from '../engine/parse';
+import { byText } from '../engine/util';
 
 const $ = (id: string) => document.getElementById(id)!;
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -203,7 +204,7 @@ async function status() {
 function renderSaved(): string {
   const live = e.allRecords().filter((r) => !r.deleted);
   if (!live.length) return '<p class="muted">Nothing saved yet.</p>';
-  const workouts = e.all('session').filter((s) => s.state !== 'discarded').sort((a, b) => (b.day ?? '').localeCompare(a.day ?? '')).slice(0, 5);
+  const workouts = e.all('session').filter((s) => s.state !== 'discarded').sort((a, b) => byText(b.day ?? '', a.day ?? '')).slice(0, 5);
   const foods = e.all('food').sort((a, b) => b.at - a.at).slice(0, 5);
   return `<p>${esc(summarise(countKinds(live)))}</p>
     ${workouts.length ? `<p><b>Latest workouts</b></p><ul>${workouts.map((s) => `<li>${esc(s.day)} · ${esc(s.name)} · ${setsOf(live, s.id).reduce((n, x) => n + x.sets.filter((t) => t.done).length, 0)} sets done</li>`).join('')}</ul>` : ''}

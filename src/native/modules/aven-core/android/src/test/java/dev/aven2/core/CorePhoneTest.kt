@@ -601,6 +601,13 @@ class CorePhoneTest {
     s.destroy()
   }
 
+  @Test fun `a workout with nothing in it yet asks for the first exercise, open and locked`() {
+    adopt(sets = JSONArray()); val s = service()
+    assertEquals("Add your first exercise", title(shown()!!)); assertEquals("Push", text(shown()!!)); assertEquals(emptyList<String>(), labels(shown()!!))
+    unlock(); assertEquals("Add your first exercise", title(shown()!!)); assertNull(alert())
+    s.destroy()
+  }
+
   @Test fun `an exercise with a percent sign in its name, and a phone that says it is unlocked a moment before it is`() {
     adopt(sets = JSONArray().put(set("a", "x0", "Squat 80%")).put(set("b", "x0", "Squat 80%"))); val s = service(); tap(shown()!!, "Done")
     assertLockedCard("Rest 02:00 · Squat 80%", "Done", "+30", "Skip")

@@ -12,6 +12,7 @@ import { byWatch, lightOnly, practicesOf } from '../engine/log';
 import { kindOf } from '../engine/parse/sport';
 import { sessionDay, trainedSec } from '../engine/workout';
 import { settingsOf, type Trust } from '../food/day';
+import { byText } from '../engine/util';
 
 export const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'hamstrings', 'glutes', 'calves', 'core'] as const;
 export type Muscle = (typeof MUSCLES)[number];
@@ -82,6 +83,17 @@ export interface Training {
   weight?: Bodyweight;
 }
 
+const worked = new WeakMap<Training['byLift'], Map<string, unknown>>();
+/**
+ * Something worked out from one reading, once: the pages and the Coach ask the same questions of the same workouts again
+ * and again. Only for answers that go by the day, never by the minute, and that nobody changes afterwards.
+ */
+export function once<T>(t: Training, what: string, make: () => T): T {
+  const had = worked.get(t.byLift) ?? worked.set(t.byLift, new Map()).get(t.byLift)!;
+  if (!had.has(what)) had.set(what, make());
+  return had.get(what) as T;
+}
+
 /** Kept and shown, not counted as training; nor is what only the watch knows of and is too little (`lightOnly`). */
 const EASY: readonly ActivityType[] = ['walk', 'warmup', 'recovery', 'mobility'];
 /** Never part of a lifting workout, whatever the times say. */
@@ -140,7 +152,7 @@ function readWorkouts(records: AnyRecord[], dayStart: number, info: (id: string)
     // weights left out of every set are not "at least 0 kg"
     w.kilos = count(kilos, !missing ? trust : kilos ? 'atLeast' : 'unknown');
     return w;
-  }).sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at || a.id.localeCompare(b.id));
+  }).sort((a, b) => byText(a.day, b.day) || a.at - b.at || byText(a.id, b.id));
 }
 
 /** Minutes covered by the records that have a start, or the longest one said, whichever is more. */
@@ -177,11 +189,29 @@ function readPractices(records: AnyRecord[], o: { dayStart: number; today: strin
       out.push({ ids: g.map((a) => a.id), type: kindOf(g[0]), ...(name ? { name } : {}), day, ...(startAt !== undefined ? { startAt } : {}), minutes: practiceMinutes(g), sport: training && !after, ...(after ? { partOf: after.id } : {}) });
     }
   }
-  return out.sort((a, b) => a.day.localeCompare(b.day) || (a.startAt ?? 0) - (b.startAt ?? 0));
+  return out.sort((a, b) => byText(a.day, b.day) || (a.startAt ?? 0) - (b.startAt ?? 0));
 }
 
-/** Read everything once, then ask as often as you like. */
+interface Kept { records: AnyRecord[]; t: Training; /** the moment something already written comes in (a practice or a weigh-in later today) */ until: number }
+/** The last few readings: Home asks every minute, the Coach asks for a change shown before it is made and then for the real thing. */
+let kept: Kept[] = [];
+const KEEP = 3;
+
+/**
+ * Read everything once, then ask as often as you like. The same records (a changed one is a new object, engine.ts) on the
+ * same day give the same answer, so years are not read again because a minute passed.
+ */
 export function readTraining(records: AnyRecord[], o: { now: number; tz: string }): Training {
+  const was = kept.find((k) => k.t.tz === o.tz && k.t.now <= o.now && o.now < k.until && k.records.length === records.length
+    && dayKeyAt(o.now, o.tz, k.t.dayStart) === k.t.today && k.records.every((r, i) => r === records[i]));
+  const t = was ? { ...was.t, records, now: o.now } : read(records, o);
+  let until = was?.until ?? Infinity;
+  if (!was) for (const r of records) { const at = r.kind === 'activity' ? r.startAt : r.kind === 'bodyweight' ? r.at : undefined; if (at !== undefined && at > o.now && at < until) until = at; }
+  kept = [was ?? { records: [...records], t, until }, ...kept.filter((k) => k !== was)].slice(0, KEEP);
+  return t;
+}
+
+function read(records: AnyRecord[], o: { now: number; tz: string }): Training {
   const settings = settingsOf(records);
   const dayStart = settings?.dayStartHour ?? 0, weekStart = settings?.weekStart ?? 1;
   const today = dayKeyAt(o.now, o.tz, dayStart);
@@ -228,7 +258,7 @@ export function trainingDays(t: Training, from: string, to: string): TrainingDay
   const on = (d: string) => days.get(d) ?? days.set(d, { workouts: [], practices: [] }).get(d)!;
   for (const w of t.workouts) if (w.day >= from && w.day <= to) on(w.day).workouts.push(w);
   for (const p of t.practices) if (p.sport && p.day >= from && p.day <= to) on(p.day).practices.push(p);
-  return [...days].sort((a, b) => a[0].localeCompare(b[0])).map(([day, d]) => ({ day, ...d,
+  return [...days].sort((a, b) => byText(a[0], b[0])).map(([day, d]) => ({ day, ...d,
     minutes: addUp([...d.workouts, ...d.practices, ...t.practices.filter((p) => p.partOf && p.day === day)].map((x) => x.minutes)), muscles: muscleSets(t, d.workouts) }));
 }
 

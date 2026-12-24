@@ -30,6 +30,7 @@ import { kgToDisplay } from '../engine/units';
 import type { Past } from './history';
 import { DAYS } from './training-facts';
 import { numbersIn } from './untrusted';
+import { byText } from '../engine/util';
 
 /** The kinds of record the app keeps, not topics: which one holds the answer is the model's call. */
 const KINDS = ['food', 'training', 'body', 'health', 'plan', 'talks'] as const;
@@ -155,7 +156,7 @@ function food(records: AnyRecord[], r: Range, words: string, env: LookEnv, daySt
   const k = known(r, first);
   if (!k) return { head: [`FOOD, ${span(r)}: nothing logged${first ? ` (the food log starts on ${dated(first)})` : ' yet'}. What they ate is unknown, not zero.`], views: [] };
   const inside = within(k);
-  const days = [...all.values()].filter((d) => inside(d.day)).sort((a, b) => a.day.localeCompare(b.day));
+  const days = [...all.values()].filter((d) => inside(d.day)).sort((a, b) => byText(a.day, b.day));
   const macros = (f: Pick<FoodLog, 'nutrients'>) => MACROS.flatMap(([key, unit]) => (f.nutrients[key] === undefined ? [] : [`${r0(f.nutrients[key]!)} ${unit}`])).join(', ') || 'no numbers';
   const item = (f: FoodLog) => `${one(f.name)}${f.brand ? ` (${one(f.brand, 40)})` : ''}, ${amountLabel(f)}: ${macros(f)}${f.estimated ? ' (estimate)' : ''}`;
   // with its id, so "the lasagne on Tuesday was only 300 g" can be put right; the shorter views go without
@@ -354,7 +355,7 @@ function liftPart(t: Training, id: string, r: Range, name: string, unit: 'kg' | 
 function body(records: AnyRecord[], r: Range, now: number, dayStart: number, weekStart: 0 | 1): Section {
   const { byDay, odd } = trustedWeights(recordedWeighIns(live<Bodyweight>(records, 'bodyweight'), now, r.today, dayStart));
   const dayOf = (x: AnyRecord) => x.day ?? dayKeyAt(x.at, x.tz, dayStart);
-  const measured = live<Measurement>(records, 'measurement').map((m) => ({ m, day: dayOf(m) })).sort((a, b) => a.day.localeCompare(b.day));
+  const measured = live<Measurement>(records, 'measurement').map((m) => ({ m, day: dayOf(m) })).sort((a, b) => byText(a.day, b.day));
   const all = [...byDay.keys()].sort(), first = [all[0], measured[0]?.day].filter((d) => d !== undefined).sort()[0];
   const k = known(r, first);
   const kg = (d: string) => r1(byDay.get(d)!.kg);

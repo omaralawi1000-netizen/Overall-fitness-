@@ -70,7 +70,7 @@ export function StrengthPage() {
   const { d, t } = useTraining(), s = useMemo(() => strength(t), [t]);
   return (
     <Screen title={L('Strength', 'Styrke')} back>
-      {s.lifts.length > 0 && <Note>{[[s.up, L('going up', 'går op')], [s.steady, L('steady', 'stabile')], [s.stuck, L('stuck', 'står stille')], [s.down, L('going down', 'går ned')], [s.back, L('just back', 'lige tilbage')], [s.early, L('too early to say', 'for tidligt at sige')]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · ')}</Note>}
+      {s.lifts.length > 0 && <Note>{[[s.up, L('going up', 'går op')], [s.steady, L('steady', 'stabile')], [s.stuck, L('stuck', 'står stille')], [s.down, L('going down', 'går ned')], [s.back, L('just back', 'lige tilbage')], [s.early, L('too early to say', 'for tidligt at sige')]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · ')}{L('\nLooks at the last 8 weeks.', '\nSer på de sidste 8 uger.')}</Note>}
       <Rows empty={L('Your lifts show up here once you have logged a workout.', 'Dine løft kommer her, når du har logget en træning.')} items={s.lifts.map(({ exerciseId, status }) => ({
         key: exerciseId, label: exerciseName(t.info(exerciseId), d.lang), sub: `${status.sessions.length} ${L(status.sessions.length === 1 ? 'workout' : 'workouts', status.sessions.length === 1 ? 'træning' : 'træninger')}`,
         value: `${TREND[status.trend]}${status.changePct !== undefined ? ` ${status.changePct > 0 ? '+' : ''}${n1(status.changePct)} %` : ''}`, onPress: () => push(() => <LiftPage id={exerciseId} />) }))} />

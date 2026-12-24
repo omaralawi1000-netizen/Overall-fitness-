@@ -13,6 +13,7 @@ import { sumFoods } from '../food/totals';
 import { addUp, readTraining, type Practice } from '../progress/read';
 import type { Chart } from './coach';
 import { trainingFacts, type LiftFact } from './training-facts';
+import { byText } from '../engine/util';
 
 export interface ChartPoint {
   label: string;
@@ -132,7 +133,7 @@ export function buildChartData(
     for (const w of ws) byDay.set(w.day, w);
     const recent = [...byDay.entries()]
       .filter(([d]) => diffDays(today, d) < 28)
-      .sort(([a], [b]) => a.localeCompare(b))
+      .sort(([a], [b]) => byText(a, b))
       .slice(-10);
     if (recent.length < 2) return null;
     const first = recent[0][1].kg;

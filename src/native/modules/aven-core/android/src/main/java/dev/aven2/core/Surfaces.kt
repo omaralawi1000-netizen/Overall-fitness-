@@ -173,7 +173,7 @@ object Surfaces {
     // never beside the alert on a locked phone: OnePlus shows quiet ones there too, a second card saying "4 of 10 sets" (23 Dec)
     if (behind) b.setVisibility(Notification.VISIBILITY_SECRET)
     if (behind && !(live(context) && Ring.seen)) return b.setContentTitle(state.getString("title")).setContentText(Words.progress(state)).build()
-    if (next == null) b.setContentTitle(Words.of(lang, "allDone")).setContentText(state.getString("title"))
+    if (next == null) b.setContentTitle(Words.nothingNext(state)).setContentText(state.getString("title"))
     else b.setContentTitle(next.getString("exercise")).setContentText(Words.set(state, next))
     val paused = state.opt("paused") == true
     val resting = !paused && rest?.getString("phase") == "running"

@@ -20,6 +20,7 @@ import { planned } from '../progress/planned';
 import { readTraining, type Training } from '../progress/read';
 import { setWords } from '../progress/words';
 import { daysIn, type Env, EVERY, findExercise, findRoutine, fold, type PlanStep, type Tried } from './plan-words';
+import { byText } from '../engine/util';
 
 export type TrialItem = CoachItem & { trial: Trial };
 export type How = NonNullable<Trial['outcome']>['how'] | 'early' | 'ask';
@@ -31,7 +32,7 @@ const AIMS: TrialAim[] = ['stronger', 'done', 'feel', 'shorter', 'weight', 'prot
 /** three weeks show in a lift, a week or on the scale; how something feels shows sooner */
 const LOOK: Record<TrialAim, number> = { stronger: 21, done: 21, feel: 14, shorter: 14, weight: 21, protein: 14, sleep: 14, say: 14 };
 const isTrial = (r: AnyRecord): r is TrialItem => r.kind === 'coachItem' && !r.deleted && !!r.trial;
-export const trials = (records: AnyRecord[]): TrialItem[] => records.filter(isTrial).sort((a, b) => a.trial.from.localeCompare(b.trial.from) || a.at - b.at);
+export const trials = (records: AnyRecord[]): TrialItem[] => records.filter(isTrial).sort((a, b) => byText(a.trial.from, b.trial.from) || a.at - b.at);
 export const openTrials = (records: AnyRecord[]) => trials(records).filter((x) => !x.trial.outcome);
 
 // ── keeping one ──────────────────────────────────────────
