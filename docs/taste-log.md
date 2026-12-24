@@ -69,6 +69,13 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 24 Dec 2026, 15:50: two picks, the workout floor with the shadow and the Coach as "the place answers"
+His words, in one message: "Let's just settle with the floor workout. You get what I mean? The one I liked before, where the shadow, because there you can animate it so it's any machine, but we can make it a lot better and polish it. Don't you agree? And I love the moving coach that plays answers. I love it actually. We can make it a lot better for the gym and the other places. If I'm in food, we can make it a little better because there's obviously no water there, and you try to duplicate it with water on the floor. But it's the one I'm just remember that we have to also polish that. But we can do that in the polish section or something else. It's very very good. Good job. I kinda eager to try something else, but I really like it. Holy shit. First time, first try. Insane."
+- **Workout, picked:** the scrolling floor. Reading (the coordinator's, told to him, not confirmed): the version where the man's shadow does the exercise, https://claude.ai/artifact/QPFvgMHTk8xxhews7eRgrS, not the floor without the man. Not picked: the gym wall, the statue, the steps. Claude's pick was the statue.
+- **Coach, picked:** "the place answers", the first idea on https://claude.ai/artifact/3mPwahc8nMW7roRyypxKvW. Not picked: the pen, the birds. Claude's pick was the first two together.
+- Both are a yes to a look, not to the live app. Both get their polish in the whole-app session (`docs/POLISH.md`, sections 7 and 11).
+- **Reading:** he chose the workout for a practical reason, one idea that carries every machine. And an effect has to belong to the place it is in: water on a floor is a copy, not an answer.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".

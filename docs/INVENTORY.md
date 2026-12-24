@@ -8,6 +8,7 @@ Checked against the code in the night of 22 December 2026, and every part held a
 (PR #163), `everything-list-2026-12-06.md` in the shared folder, and the "what is missing" parts of PRs #163, #166, #170
 and #182. Those still say *how* to build a thing. What is open, and what comes first, is decided here.
 Whoever puts a piece into the phone app changes its line here in the same go. Nobody starts a second list.
+How the app looks, moves and feels, screen by screen, is in `POLISH.md`; this file is about what it can do.
 
 **How to read it**
 - *The test app* is the newest of everything: PR #200, `claude/project-thread-jh9bwa` at 3b8e4eb. *The phone app* is what came
