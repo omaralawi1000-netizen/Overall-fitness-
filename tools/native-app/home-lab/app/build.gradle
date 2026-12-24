@@ -1,0 +1,30 @@
+// A small app of its own with nothing but Home in it, drawn three ways, to try and to measure on a phone. Never the real app:
+// its own name, its own icon place, made-up data (../day.json). See ../README.md.
+plugins { id 'com.android.application' }
+
+def places = providers.gradleProperty('places').orNull   // the sketch's www folder: the places' pictures, and the sketch itself
+def made = layout.buildDirectory.dir('made')
+def gather = tasks.register('gather', Sync) {
+  if (places == null) doFirst { throw new GradleException('say where the pictures are: -Pplaces=<the sketch\'s www folder>') }
+  if (places != null) from(places) { into 'www' }
+  from("${rootProject.projectDir}/day.json"); into made
+}
+
+android {
+  namespace 'dev.aven2.homelab'
+  compileSdk 37
+  buildToolsVersion '37.0.0'
+  defaultConfig {
+    applicationId 'dev.aven2.homelab'
+    minSdk 24; targetSdk 36; versionCode 1; versionName '1'
+  }
+  buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }   // a release build runs as the real app does; the key is this computer's own throwaway one
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  sourceSets.main {
+    kotlin.srcDirs += "${rootProject.module}/src/main/java"
+    assets.srcDirs += ["${rootProject.module}/src/main/assets", made.get().asFile]
+  }
+  lint { checkReleaseBuilds false }
+}
+tasks.named('preBuild') { dependsOn gather }
+dependencies { implementation 'androidx.annotation:annotation:1.9.1' }

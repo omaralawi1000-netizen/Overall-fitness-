@@ -1,0 +1,20 @@
+package dev.aven2.home.phone
+
+import android.content.Context
+import dev.aven2.home.stage.Frame
+import dev.aven2.home.ui.HomeScreen
+import java.io.FileNotFoundException
+
+/** Home for the small app that tries and measures it (tools/native-app/home-lab): at a time of day of its own, and telling how long everything took. */
+class HomeTry(context: Context, parts: HomeParts, glassInLand: Boolean, wall: Long, picture: (Long, Long, Long) -> Unit, there: () -> Unit) {
+  val view = HomeView(context, parts, glassInLand)
+  init { view.clockOff = (wall - System.currentTimeMillis()).toDouble(); view.onLand = there; view.land.measure = true; view.watcher = object : LandThread.Told { override fun behind(b: Behind) {}; override fun picture(begun: Long, done: Long, chip: Long) = picture(begun, done, chip) } }
+  fun end() = view.end()
+  companion object {
+    /** The middle of the steps' widget when the list has come up: the same place on every way of drawing Home. */
+    fun spots(context: Context, day: String, w: Float, h: Float, density: Float): Pair<Float, Float> {
+      val p = HomeParts(context) { throw FileNotFoundException(it) }; val s = HomeScreen(p.kit, p.places, p.type); s.set(Frame(w, h, density, 0f, 0f), day); s.stage.rest(1); for (i in 0 until 400) s.tick(16.0 * i + 1, 1.79806680e12 + 12 * 3600e3)
+      val b = s.widgets.cells.first { it.id == "steps" }.box; return b[0] + b[2] / 2 to b[1] + b[3] / 2
+    }
+  }
+}

@@ -1,0 +1,148 @@
+package dev.aven2.home.phone
+
+import android.graphics.Bitmap
+import android.graphics.ColorSpace
+import android.graphics.PixelFormat
+import android.hardware.HardwareBuffer
+import android.media.Image
+import android.media.ImageReader
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLExt
+import android.opengl.EGLSurface
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Process
+import android.util.Log
+import android.view.Choreographer
+import android.view.Surface
+import androidx.annotation.RequiresApi
+import dev.aven2.home.land.Gl
+import dev.aven2.home.land.GlesGl
+import dev.aven2.home.land.Land
+import dev.aven2.home.land.LandInput
+import dev.aven2.home.land.LandLook
+import dev.aven2.home.land.PicSource
+import dev.aven2.home.land.Sheet
+import dev.aven2.home.land.Type
+import java.io.File
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
+
+/** What lies behind the views' glass, as the land last drew it: a small picture that never leaves the graphics chip. */
+class Behind(val picture: Bitmap, val sheet: Sheet)
+
+/**
+ * Draws the land on a thread of its own, so nothing the screen does can hold it up, and it can never hold up a finger.
+ *
+ * While something on the screen moves, the screen hands over where everything is (hand) and the land draws exactly that, meant for the
+ * same moment on the glass of the phone. While nothing does, the land goes on by itself, sixty pictures a second, until it has come to
+ * rest; then it draws nothing at all. The chip's memory is kept as long as this lives, so coming back to Home costs one picture.
+ */
+internal class LandThread(private val look: LandLook, private val pictures: PicSource, private val type: Type, private val kept: File, private val worker: Executor, private val glassBehind: Boolean, private val told: Told) {
+  interface Told {
+    /** On the land's own threads. */
+    fun behind(b: Behind); fun drawn(first: Boolean) {}
+    /** For measuring: when a picture was begun, handed in, and (when the chip can say) how long the chip worked on it, all in ns. */
+    fun picture(begun: Long, done: Long, chip: Long) {}
+  }
+  private val thread = HandlerThread("aven-land", Process.THREAD_PRIORITY_DISPLAY).apply { start() }; private val on = Handler(thread.looper)
+  private val waiting = LandInput(); private val input = LandInput(); private var fresh = false; private var asked = false; private var meant = 0L   // (these three under the lock of waiting)
+  private lateinit var display: EGLDisplay; private lateinit var config: EGLConfig; private var context: EGLContext = EGL14.EGL_NO_CONTEXT; private var idle: EGLSurface = EGL14.EGL_NO_SURFACE; private var window: EGLSurface = EGL14.EGL_NO_SURFACE
+  private var w = 0; private var h = 0; private var gl: Gl? = null; private var land: Land? = null; private var frost: Frost? = null; private lateinit var clock: Choreographer; private var ticking = false
+  private var lastHand = 0L; private var last = 0L; private var turn = 0; private var first = true; private var shown = true; private var awake = true
+  /** Measure how long the chip needs for a picture. */
+  @Volatile var measure = false
+  private var watch: Watch? = null
+
+  init { on.post { clock = Choreographer.getInstance(); begin() } }
+
+  // ---------- from the screen ----------
+  /** This is how it looks in this picture. at: when it will be seen (System.nanoTime), 0 when nobody can say. */
+  fun hand(at: Long, tell: (LandInput) -> Unit) {
+    synchronized(waiting) { tell(waiting); fresh = true; meant = at; if (asked) return; asked = true }
+    on.post(drawHanded)
+  }
+  private val drawHanded = Runnable { val at: Long; synchronized(waiting) { asked = false; at = meant }; lastHand = System.nanoTime(); awake = true; picture(at); tick() }
+  fun surface(s: Surface, width: Int, height: Int, points: Float, density: Float) = on.post {
+    if (window == EGL14.EGL_NO_SURFACE || width != w || height != h) { drop(); window = EGL14.eglCreateWindowSurface(display, config, s, intArrayOf(EGL14.EGL_NONE), 0) }
+    w = width; h = height; current(window); land?.size(w, h, points, density); if (glassBehind && Build.VERSION.SDK_INT >= 33) { if (frost?.w != w || frost?.h != h) { frost?.close(); frost = Frost(w, h) } }; awake = true; picture(0); tick()
+  }
+  /** Returns when the land has let go of the surface. */
+  fun gone() { val d = CountDownLatch(1); on.post { drop(); d.countDown() }; d.await(1, TimeUnit.SECONDS) }
+  /** Off the screen: nothing is drawn. */
+  fun shown(yes: Boolean) = on.post { shown = yes; if (yes) { awake = true; tick() } }
+  /** Ahead of time, while nothing moves: the next place. */
+  fun prepare(place: Int) = on.post { if (current(idle)) land?.prepare(place) }
+  fun still(s: Land.Still?) = on.post { land?.still = s; awake = true; tick() }
+  fun end() { on.post { clock.removeFrameCallback(beat); drop(); frost?.close(); EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(display, idle); EGL14.eglDestroyContext(display, context); thread.quitSafely() } }
+
+  // ---------- on the land's thread ----------
+  private fun begin() {
+    display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY); val v = IntArray(2); check(EGL14.eglInitialize(display, v, 0, v, 1)) { "no EGL" }
+    val c = arrayOfNulls<EGLConfig>(1); val ask = intArrayOf(EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT, EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_NONE)
+    check(EGL14.eglChooseConfig(display, ask, 0, c, 0, 1, v, 0) && v[0] > 0) { "no way to draw" }; config = c[0]!!
+    context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0); check(context != EGL14.EGL_NO_CONTEXT) { "no drawing: ${EGL14.eglGetError()}" }
+    idle = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0); current(idle)
+    val g = GlesGl(); gl = g; land = Land(g, look, pictures, type, ProgramStore(kept, g.getString(Gl.RENDERER) + g.getString(Gl.VERSION), look.vs + look.fs, worker), worker); watch = Watch(g.getString(Gl.EXTENSIONS))
+  }
+  private fun current(s: EGLSurface) = EGL14.eglMakeCurrent(display, s, s, context)
+  private fun drop() { if (window != EGL14.EGL_NO_SURFACE) { current(idle); EGL14.eglDestroySurface(display, window); window = EGL14.EGL_NO_SURFACE } }
+  private fun tick() { if (!ticking && shown && awake && window != EGL14.EGL_NO_SURFACE) { ticking = true; clock.postFrameCallback(beat) } }
+  private val beat = Choreographer.FrameCallback { t ->
+    ticking = false; val l = land
+    if (l != null && t - lastHand > 60_000_000) {   // nobody hands anything over: the land's own life, sixty a second
+      if (!l.drew || t - last > 13_500_000) picture(0); if (l.drew && l.resting && frostDone()) awake = false
+    }
+    tick()
+  }
+  private fun frostDone() = !glassBehind || turn == 0 || Build.VERSION.SDK_INT < 33
+  private fun picture(at: Long) {
+    val l = land ?: return; if (window == EGL14.EGL_NO_SURFACE || !shown) return; val begun = System.nanoTime()
+    synchronized(waiting) { if (!fresh && first) return; if (fresh) { input.copyFrom(waiting); fresh = false } }
+    if (!current(window)) { lost(); return }
+    val time = watch?.takeIf { measure }?.begin() ?: false
+    if (!l.frame(begun / 1e6, input)) { if (time) watch?.end(); return }   // its pictures or its programs aren't there yet: again in the next beat
+    if (time) watch?.end()
+    if (at > begun) EGLExt.eglPresentationTimeANDROID(display, window, at)
+    if (!EGL14.eglSwapBuffers(display, window)) { lost(); return }
+    last = begun; turn = (turn + 1) % 2; if (turn == 0 && Build.VERSION.SDK_INT >= 33) frost?.draw(l)
+    if (first) { first = false; told.drawn(true) } else told.drawn(false)
+    if (measure) told.picture(begun, System.nanoTime(), watch?.read() ?: 0L)
+  }
+  private fun lost() { Log.w("aven-land", "the surface is gone: ${EGL14.eglGetError()}"); drop() }
+
+  /** The small picture for under the views' glass, drawn straight into memory the views can draw from. */
+  @RequiresApi(33)
+  private inner class Frost(val w: Int, val h: Int) {
+    private val sheet = Sheet(w, h); private val hand = HandlerThread("aven-frost", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+    private val reader = ImageReader.newInstance(sheet.width, sheet.height, PixelFormat.RGBA_8888, 5, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
+    private val to = EGL14.eglCreateWindowSurface(display, config, reader.surface, intArrayOf(EGL14.EGL_NONE), 0); private val used = ArrayDeque<Image>(); private val space = ColorSpace.get(ColorSpace.Named.SRGB)
+    init { current(to); EGL14.eglSwapInterval(display, 0); reader.setOnImageAvailableListener({ take(it) }, Handler(hand.looper)) }
+    fun draw(l: Land) { if (!l.frostReady() || !current(to)) return; l.frost(sheet, 0, soft, RIM); EGL14.eglSwapBuffers(display, to); current(window) }
+    private fun take(r: ImageReader) {
+      val i = try { r.acquireNextImage() } catch (e: IllegalStateException) { null } ?: return
+      try { i.fence.use { f -> if (f.isValid) f.await(Duration.ofMillis(100)) } } catch (e: Exception) { }   // the chip has finished it before anyone draws from it
+      val b = i.hardwareBuffer?.use { Bitmap.wrapHardwareBuffer(it, space) }; if (b == null) { i.close(); return }
+      synchronized(used) { used.addLast(i); while (used.size > 3) used.removeFirst().close() }; told.behind(Behind(b, sheet))   // the last three stay whole: the screen may still be drawing from them
+    }
+    fun close() { current(idle); EGL14.eglDestroySurface(display, to); reader.setOnImageAvailableListener(null, null); hand.quitSafely(); synchronized(used) { used.forEach { it.close() }; used.clear() }; reader.close() }
+  }
+  /** How soft the place behind the glass is, in points; the screen says it with every picture. */
+  @Volatile var soft = 26f
+
+  /** The chip's own stopwatch, where it has one. */
+  private class Watch(extensions: String) {
+    private val can = "GL_EXT_disjoint_timer_query" in extensions; private val q = IntArray(6); private var i = 0; private var n = 0; private val r = IntArray(1)
+    fun begin(): Boolean { if (!can) return false; if (q[0] == 0) android.opengl.GLES30.glGenQueries(q.size, q, 0); if (n >= q.size) return false; android.opengl.GLES30.glBeginQuery(ELAPSED, q[i]); return true }
+    fun end() { android.opengl.GLES30.glEndQuery(ELAPSED); i = (i + 1) % q.size; n++ }
+    fun read(): Long { var out = 0L; while (n > 0) { val k = q[(i - n + 2 * q.size) % q.size]; android.opengl.GLES30.glGetQueryObjectuiv(k, android.opengl.GLES30.GL_QUERY_RESULT_AVAILABLE, r, 0); if (r[0] == 0) break; android.opengl.GLES30.glGetQueryObjectuiv(k, android.opengl.GLES30.GL_QUERY_RESULT, r, 0); out = r[0].toLong() and 0xffffffffL; n-- }; return out }
+    private companion object { const val ELAPSED = 0x88BF }
+  }
+  private companion object { const val RIM = 5f }
+}

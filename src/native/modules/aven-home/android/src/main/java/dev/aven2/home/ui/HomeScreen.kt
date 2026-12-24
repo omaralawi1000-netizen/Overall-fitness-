@@ -26,7 +26,7 @@ class FacePiece(val cell: Cell, val face: Face, private val screen: HomeScreen) 
   override fun draw(pen: Pen) { pen.day = day; face.draw(pen, cell.size, w, cell.h, p, screen.widgets.k, screen.stage.frame.w, cell.w, 1 - day) }
 }
 /** The page's own rows: they hang on the widget's lower edge and grow as wide as it does. */
-class PagePiece(private val cell: Cell, private val face: Face, val page: Page, private val screen: HomeScreen) : Piece() {
+class PagePiece(val cell: Cell, private val face: Face, val page: Page, private val screen: HomeScreen) : Piece() {
   private var day = 1f
   fun step() {
     val open = cell === screen.widgets.opened; val p = if (open) clamp(screen.widgets.page.v) else 0f; if (p <= 0.002f) { o = 0f; return }; day = sm(0.3f, 0.7f, screen.stage.day.v)
@@ -65,10 +65,17 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   }
   private fun face(id: String, o: JSONObject): Face = when (id) { "week" -> Week(kit, o); "sleep" -> Sleep(kit, o); "weight" -> Weight(kit, o); "food" -> Food(kit, o); "steps" -> Steps(kit, o); else -> error("no widget called $id") }
 
+  private var sum = 0f; private var quiet = 0
+  /** Nothing on the screen has moved for a while: it needn't be asked for a new picture until something happens. */
+  val resting get() = quiet > 20
+  private fun rest() {
+    var s = 0f; var i = 1; fun add(q: Piece) { s += (q.x + 1.7f * q.y + 90 * q.o + 70 * q.size + 13 * q.mark) * i++ }; for (q in words.below) add(q); add(words.top); for (q in faces) add(q); for (q in pages) add(q); add(close)
+    if (stage.alive || s != sum) quiet = 0 else quiet++; sum = s
+  }
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
     val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now
-    stage.tick(now, wall); widgets.step(); words.step(dt); panes.step(coachPress = 0f); for (f in faces) f.step(); for (p in pages) p.step(); close.step()
+    stage.tick(now, wall); widgets.step(); words.step(dt); panes.step(coachPress = 0f); for (f in faces) f.step(); for (p in pages) p.step(); close.step(); rest()
   }
   fun tell(o: LandInput, s: Float, now: Double, glass: Boolean) { stage.tell(o, s, now); if (glass) panes.tell(o) else { o.boxN[0] = 0f; o.boxN[1] = -1f; o.barA.fill(0f); o.pillM[1] = 0f; o.ground[2] = 0f } }
 

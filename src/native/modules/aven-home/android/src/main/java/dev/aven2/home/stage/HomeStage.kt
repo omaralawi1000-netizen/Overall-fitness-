@@ -144,6 +144,8 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   /** A finger that hasn't moved yet: it may still be a tap. */
   val pressing get() = how == 0
   val moving get() = how != 0 || !springs.still || !light.lite.still || number.moving
+  /** Rings on the water still run out, or the finger lies on the screen. */
+  val alive get() = moving || rings.isNotEmpty() || touch.v > 0f
   /** Only the list moves: the place behind may be drawn every other time. */
   val listOnly get() = how == LIST || !list.still || !lazy.still || !trail.still
 

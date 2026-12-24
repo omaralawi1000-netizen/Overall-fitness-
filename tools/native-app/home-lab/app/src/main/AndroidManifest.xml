@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:label="Home try" android:icon="@android:drawable/ic_menu_gallery" android:theme="@style/Bare" android:hardwareAccelerated="true" android:allowBackup="false">
+    <activity android:name=".LabActivity" android:exported="true" android:launchMode="singleTop" android:screenOrientation="portrait"
+      android:configChanges="orientation|screenSize|keyboard|uiMode|density|fontScale">
+      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+    </activity>
+  </application>
+</manifest>

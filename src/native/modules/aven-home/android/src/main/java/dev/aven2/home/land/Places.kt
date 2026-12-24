@@ -64,7 +64,7 @@ class Weather(var cloud: Float = 0.08f, var rain: Float = 0f, var snow: Float = 
 
 /** Everything the land looks like, read from the files the sketch exports. */
 class LandLook(vert: String, frag: String, places: String) {
-  val vs = vert; private val fs = frag
+  val vs = vert; internal val fs = frag
   private val j = JSONObject(places)
   val places: List<Place> = j.getJSONArray("places").let { a -> List(a.length()) { Place(a.getJSONObject(it), it) } }
   val stars: Array<FloatArray> = j.getJSONArray("stars").let { a -> Array(a.length()) { a.getJSONArray(it).floats() } }
