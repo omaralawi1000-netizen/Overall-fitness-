@@ -12,9 +12,9 @@
  */
 import type { Engine } from '../engine/engine';
 import type { AnyRecord, Session, SetDone, Settings, Slot, WorkSet } from '../engine/model';
-import { canLog, countable, exerciseInfo, exerciseName, onlyFor, performancesByExercise, shownSets } from '../engine/training';
+import { blockOf, canLog, countable, exerciseInfo, exerciseName, onlyFor, pastOf, performancesByExercise, shownSets } from '../engine/training';
 import { newId } from '../engine/util';
-import { forgotten, openDrafts } from '../engine/workout';
+import { forgotten, openDrafts, turns } from '../engine/workout';
 import { LIMITS, type CommandRequest } from './commands';
 import { nextSet, SAME_REST_MS, type CoreAnswer, type CoreSet, type CoreState, type JournalLine, type Numbers } from './journal';
 import { highestLine, recordedBefore, recordJournal } from './record';
@@ -50,25 +50,27 @@ function sane(v: Omit<SetDone, 'at'>): Numbers {
   return out;
 }
 
-/** What the core is told about the open workout: every set in order, each with the numbers its tick would log. */
+/** What the core is told about the open workout: every set in the order it is done (a superset goes back and forth), each
+ *  with the numbers its tick would log and the rest after it (none in the middle of a round). */
 export function handover(records: AnyRecord[], session: Session, lang: 'en' | 'da'): Handover {
   const settings = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted);
   const slots = records.filter((r): r is Slot => r.kind === 'slot' && r.sessionId === session.id && !r.deleted).sort((a, b) => a.order - b.order);
   const all = records.filter((r): r is WorkSet => r.kind === 'set' && r.sessionId === session.id && !r.deleted).sort((a, b) => a.order - b.order);
   const past = performancesByExercise(records, slots.map((s) => s.exerciseId), session.id);
-  const sets = slots.flatMap((slot): CoreSet[] => {
+  const per = new Map(slots.map((slot) => {
     const x = exerciseInfo(slot.exerciseId, records);
     const mine = all.filter((s) => s.slotId === slot.id);
-    const last = past.get(slot.exerciseId)?.[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
+    const last = pastOf(past.get(slot.exerciseId) ?? [], blockOf(slots, slot))[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
     const shown = new Map(shownSets(mine.filter((s) => !s.trimmed || s.done), last).map((s) => [s.set.id, s.values]));
     const restSec = Math.min(3600, Math.max(0, Math.round(slot.restSec ?? settings?.restDefaultSec ?? 120)));
-    return mine.map((s) => {
-      const values = onlyFor(x.logType, shown.get(s.id) ?? {});
-      return { id: s.id, slotId: slot.id, exerciseId: slot.exerciseId, exercise: exerciseName(x, lang) || slot.exerciseId, type: s.type, restSec,
-        // not enough to log: then the lock screen asks him to open Aven, as a tick on the screen opens the pad
-        plan: canLog(x.logType, values) ? sane(values) : {},
-        ...(s.done ? { done: { ...sane(s.done), atWall: s.done.at } } : s.skipped || s.trimmed ? { out: true as const } : {}) };
-    });
+    return [slot.id, { x, mine, shown, restSec }] as const;
+  }));
+  const sets = turns(slots.map((slot) => ({ slot, sets: per.get(slot.id)!.mine }))).map(({ slot, set: s, straightOn }): CoreSet => {
+    const { x, shown, restSec } = per.get(slot.id)!, values = onlyFor(x.logType, shown.get(s.id) ?? {});
+    return { id: s.id, slotId: slot.id, exerciseId: slot.exerciseId, exercise: exerciseName(x, lang) || slot.exerciseId, type: s.type, restSec: straightOn ? 0 : restSec,
+      // not enough to log: then the lock screen asks him to open Aven, as a tick on the screen opens the pad
+      plan: canLog(x.logType, values) ? sane(values) : {},
+      ...(s.done ? { done: { ...sane(s.done), atWall: s.done.at } } : s.skipped || s.trimmed ? { out: true as const } : {}) };
   });
   const paused = session.state === 'paused';
   const r = session.rest;
@@ -82,15 +84,15 @@ export function handover(records: AnyRecord[], session: Session, lang: 'en' | 'd
 
 const sameNumbers = (a: Numbers | undefined, b: Numbers | undefined) => !a === !b && NUMBERS.every((k) => a?.[k] === b?.[k]);
 
-/** Does the core hold the workout as history has it? The plan of a set that is done or left out says nothing any more. */
+/** Does the core hold the workout as history has it? The plan and rest of a set that is done or left out say nothing any more. */
 export function same(state: CoreState, want: Handover): boolean {
   const { params: p } = want;
   if (state.workoutId !== want.workoutId || state.title !== p.title || state.lang !== p.lang || state.unit !== p.unit || !!state.paused !== !!p.paused) return false;
   if (state.sets.length !== p.sets.length || nextSet(state.sets)?.id !== nextSet(p.sets)?.id) return false;
   if (!state.sets.every((a, i) => {
     const b = p.sets[i];
-    return a.id === b.id && a.slotId === b.slotId && a.exerciseId === b.exerciseId && a.exercise === b.exercise && a.type === b.type && a.restSec === b.restSec && a.out === b.out
-      && sameNumbers(a.done, b.done) && a.done?.atWall === b.done?.atWall && (!!a.done || !!a.out || sameNumbers(a.plan, b.plan));
+    return a.id === b.id && a.slotId === b.slotId && a.exerciseId === b.exerciseId && a.exercise === b.exercise && a.type === b.type && a.out === b.out
+      && sameNumbers(a.done, b.done) && a.done?.atWall === b.done?.atWall && (!!a.done || !!a.out || (a.restSec === b.restSec && sameNumbers(a.plan, b.plan)));
   })) return false;
   const have = state.rest;
   if (!have || !p.rest) return !have === !p.rest;

@@ -12,6 +12,7 @@
  */
 import { CHECKED, type Action, type Activity, type ActivityType, type AnyRecord, type Change, type Kind, type Plan, type Routine, type RoutineItem, type Settings } from './model';
 import { SETTINGS, defaultSettings, shown, type SettingKey, type SettingValue } from './settings';
+import { joinTargets } from './target-days';
 import { exerciseInfo } from './training';
 import { deepEqual } from './util';
 import { importedWeek } from './week';
@@ -24,7 +25,7 @@ export type Fields = Record<string, unknown>;
 /** Bookkeeping, and `hcId`, which only the activity matching reads (importOld.ts `sameActivities`). */
 const NEVER = ['id', 'kind', 'v', 'createdAt', 'updatedAt', 'rev', 'stamp', 'source', 'tz', 'deleted', 'builtFrom', 'legacyImport', 'hcId'];
 /** `at` that is only the time of the import, or a day's noon in whatever zone the phone was in. */
-const NO_TIME: Kind[] = ['exercise', 'plan', 'settings', 'routine', 'foodItem', 'healthDay', 'measurement'];
+const NO_TIME: Kind[] = ['exercise', 'plan', 'settings', 'routine', 'foodItem', 'healthDay', 'measurement', 'dayNote'];
 const counts = (kind: Kind, f: string) => !NEVER.includes(f) && !(f === 'at' && NO_TIME.includes(kind)) && !(kind === 'memory' && ['day', 'validFrom', 'lastSeen'].includes(f));
 
 /** The fields that say something about the thing itself. */
@@ -291,10 +292,11 @@ const said = (kind: Kind, mine: Fields, old: Fields) => { const a = amount(kind,
 const SHARED = ['targets', 'units', 'body', 'weightSteps'];
 /** "targets.kcal" → targets, kcal (an exercise's own id may hold a dot itself) */
 const split = (key: string): [string, string] => { const i = key.indexOf('.'); return i < 0 ? [key, ''] : [key.slice(0, i), key.slice(i + 1)]; };
-/** Settings as one flat list: { language, 'targets.kcal', 'units.weight', … } */
+/** Settings as one flat list: { language, 'targets.kcal', 'units.weight', … }. The goals of days gone by aren't settings to pick between: `joinTargets` */
 function flat(s: object): Fields {
   const out: Fields = {};
   for (const [k, v] of Object.entries(content('settings', s))) {
+    if (k === 'targetsWas') continue;
     if (SHARED.includes(k)) for (const [x, y] of Object.entries(v as object)) out[`${k}.${x}`] = y;
     else out[k] = v;
   }
@@ -309,6 +311,11 @@ function unflat(mine: Fields, set: Fields): Fields {
     if (v === undefined) delete f[x]; else f[x] = v;
   }
   return out;
+}
+/** What to write: the settings that come in, and the goals of the days before, put together from both. */
+function written(mine: Settings, other: Settings, set: Fields): Fields {
+  const was = joinTargets(mine, other, Object.keys(set).filter((k) => k.startsWith('targets.')).map((k) => split(k)[1]));
+  return { ...unflat(mine as unknown as Fields, set), ...(deepEqual(was, mine.targetsWas) ? {} : { targetsWas: was }) };
 }
 const KEY: Record<string, SettingKey> = { restDefaultSec: 'restSeconds', 'units.weight': 'weightUnit', 'units.distance': 'distanceUnit', 'units.length': 'lengthUnit' };
 type Named = Pick<MergeContext, 'records'>;
@@ -367,7 +374,7 @@ function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, 
     if (s === 'old') { set[k] = o[k]; out.took.push(settingTook(k, m[k], o[k], c)); }
     if (s === 'clash') { out.clash = true; out.kept.push(settingKept(k, m[k], o[k], 'old Aven', c)); }
   }
-  return { ...out, set: unflat(mine as unknown as Fields, set) };
+  return { ...out, set: written(mine, old, set) };
 }
 
 /**
@@ -387,7 +394,7 @@ export function restoreSettings(mine: Settings, file: Settings, on: { mine: Sett
     if (read === 'newer' || (there && (!here || later))) { set[k] = f[k]; out.took.push(settingTook(k, m[k], f[k], c)); }
     else if (there) out.kept.push(settingKept(k, m[k], f[k], 'the backup', c));
   }
-  return { ...out, set: unflat(mine as unknown as Fields, set), from: Object.keys(set), agreed };
+  return { ...out, set: written(mine, file, set), from: Object.keys(set), agreed };
 }
 /**
  * What old Aven said about settings put together from two phones (`from`: the keys the file's phone gave): each key as

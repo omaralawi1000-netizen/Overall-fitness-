@@ -21,6 +21,8 @@ export const lengthText = (min: number) => (min < 60 ? `${Math.round(min)} min` 
 export const WEEKDAYS = lang === 'da' ? ['Søndag', 'Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag'] : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = lang === 'da' ? ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'] : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const dateText = (day: string) => `${Number(day.slice(8))}${L('', '.')} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
+const LONG_MONTHS = lang === 'da' ? ['Januar', 'Februar', 'Marts', 'April', 'Maj', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'December'] : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const monthText = (month: string) => `${LONG_MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 export function dayText(day: string, today: string): string {
   const n = diffDays(today, day);
   const word = n === 0 ? L('Today', 'I dag') : n === 1 ? L('Yesterday', 'I går') : n === -1 ? L('Tomorrow', 'I morgen') : WEEKDAYS[weekdayOf(day)];

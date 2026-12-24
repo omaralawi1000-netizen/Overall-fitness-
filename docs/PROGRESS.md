@@ -1,5 +1,20 @@
 # Progress
 
+## Session: old Aven's lost working parts back, and Codex's list of 36 faults (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
+After the reading below. No look changed anywhere; what has no button yet is in `docs/INVENTORY.md`, "Buttons to place".
+- **From old Aven:** two exercises in turn (on the lock screen too), the screen staying on in a workout, a note on an exercise that comes back next time, goals by date, water in one tap, copying a whole day, every workout by month with a search, what he wrote on a day, his own meals by name.
+- **A miss** can be saved as a miss in one call after Done. The button comes with the new workout screen.
+- **Codex (GPT) read the app's code:** 6 of 10, 36 faults, each checked and real (the shared folder's `aven2/codex-review-2026-12-24/README.md`). This branch has 2 to 5, 11 to 18, 22, 25 to 31, 33 and 34; the Coach's own are with the Coach's thread. The ones that could lose or falsify something:
+  - Undo hid a workout he had trained in since, or moved a set to the exercise he had swapped out. It now takes back the rest and leaves that, or says it can't.
+  - The wrong backup, Undo, then the right one: everything both held stayed gone.
+  - A correction on the number pad was lost when the lock screen logged the same set first; a flick on the weight ran on into the reps.
+  - Targets: a light day read as a bad day, a plank swapped for bench asked for one rep, the same lift twice in a routine got one target. The machine's help counted as weight lifted.
+  - The rest rang after the last set of the workout. A rest he skipped came back.
+- **Left out on purpose:** 32 (a wrong order after the phone's clock was set back by hand; it means reading the history in another way) and 35 (it can't happen while there is one version of the data).
+- **A night written down by hand** now stays when the watch says something else, a holiday is no failed week, and a lift he swapped out is not next week's work.
+- **Checked:** a test for each, seen failing first, except 28's button and 30 (a full phone), which are only in the screens. All tests, types and the Android bundle: see the pull request. **Not checked:** on a phone (`docs/native-app.md`, "The phone test", 30 and 31).
+- **Weakest point:** the workout's rules sit in plain code with tests; how the pad and the pairs feel in the hand nobody has tried.
+
 ## Session: the whole app read again, old against new (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
 Omar: "You don't take a look at the code, see what's already implemented... or the whole overall app, how the back end, how anything works, how it can be better." Read in code, both apps, all but the Coach (what else was only skimmed: `docs/INVENTORY.md` section 9). What came out is in
 the one list, `docs/INVENTORY.md`, marked *24 Dec*. Five things that were simply wrong are fixed, for the test app, with no change to how anything looks:
@@ -292,7 +307,7 @@ Omar: "take a look at your work many times, see if it actually makes sense". Eve
 - His own weight jump per exercise now comes over (`Settings.weightSteps`; the strength thread reads it), and stairs, warm-ups and recovery are no longer "other".
 - His real files on the PC (22 Dec, counts only): 2 Nov brings 2,083 records, 3 Dec then 43 more; nothing damaged, Undo exact. The 3 Dec file is a tenth of the size, and that showed a fault in his phone's order (3 Dec, 2 Nov, fresh): the fresh one would have looked like old Aven started over, and new targets stayed out. Fixed.
 - Next: the same test in that order (3 Dec, then 2 Nov), then a fresh file on the day he switches. The 13 Dec file isn't on the PC; no real file has yet brought a changed target or week.
-- Still no place in Aven 2, so not brought over (said in the report): target history, daily notes, weekly reviews, progress photos, dictation choices, training goal and equipment.
+- Still no place in Aven 2, so not brought over (said in the report): weekly reviews, progress photos, dictation choices, training goal and equipment.
 
 ## Session: every setting changeable, logic only (22 Dec 2026; branch `claude/project-thread-q1e0n5`, from `3737211`)
 - Built `src/engine/settings.ts`: language, name, weight, distance and length units, day start, week start, default rest and birth year, sex, height, goal weight and the six food targets, with allowed values, Undo and tests (`tests/engine/settings.test.ts`, also on SQLite). No screen changed. One new optional field, `Settings.body` (also brought over by the old Aven import; nothing reads it yet).

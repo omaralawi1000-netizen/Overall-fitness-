@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
-import { fixMeasurement, fixWater, fixWeight, logMeasurements, logWater, logWeight, practicesOf, removeEntry, samePractice, type LogCtx, type Logged } from '../../src/engine/log';
+import { dayLog, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logSleep, logWater, logWeight, practicesOf, removeEntry, samePractice, type LogCtx, type Logged } from '../../src/engine/log';
 import { activityWords, addToActivity, fixActivity, logActivity, logPractice, plannedPractices } from '../../src/engine/logActivity';
 import { logWorkout } from '../../src/engine/logWorkout';
 import { dayPlan, move, setSportTime } from '../../src/engine/week';
-import type { Activity, Bodyweight, Measurement, Session, Water } from '../../src/engine/model';
+import type { Activity, Bodyweight, HealthDay, Measurement, Session, Water } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { momentOn, placeOn, resolveWhen } from '../../src/engine/when';
 import { recordedWeighIns, latestWeighIn } from '../../src/engine/bodyweight';
@@ -362,5 +362,61 @@ describe('sport', () => {
     await e.commit({ type: 't', label: 't', ops: [{ op: 'update', id: 'plan', set: { pauses: [{ id: 'z', from: '2026-12-22', to: '2026-12-29', reason: 'sick' }] } }] });
     expect(on('2026-12-22')).toEqual([]);
     expect(on('2026-12-28')).toEqual([]);
+  });
+});
+
+describe('water in one tap', () => {
+  it('offers the glasses he really uses, the most used first', async () => {
+    const { e, c } = await at();
+    const drink = async (ml: number, times: number) => { for (let i = 0; i < times; i++) { c.tick(60_000); await save(e, logWater(ctx(e, c.now()), { ml })); } };
+    expect(glasses(e.allRecords())).toEqual([250, 500, 150]);
+    await drink(400, 1);
+    expect(glasses(e.allRecords())).toEqual([250, 500, 150]); // one glass is no habit yet
+    await drink(400, 2);
+    expect(glasses(e.allRecords())).toEqual([400, 250, 500]);
+    await drink(330, 4); await drink(700, 1);
+    expect(glasses(e.allRecords())).toEqual([330, 400, 250]);
+    await drink(500, 30); // an old habit fades
+    expect(glasses(e.allRecords())).toEqual([500, 250, 150]);
+  });
+});
+
+describe('a night written down by hand', () => {
+  const night = (e: Engine) => e.all('healthDay') as HealthDay[];
+  it('is one number for the day, beside what the watch has, and goes away again', async () => {
+    const { e } = await at();
+    await e.commit({ type: 'seed', label: 'seed', ops: [{ op: 'create', record: { id: 'hd1', kind: 'healthDay', day: '2026-12-21', steps: 5000, sleepMin: 300, sleepStart: ms('2026-12-21T01:00:00+01:00'), sleepEnd: ms('2026-12-21T06:00:00+01:00'), deepMin: 40, awakeMin: 12 } as NewRecord }] });
+    const one = logSleep(ctx(e, NOW), { minutes: 450 });
+    const { undo } = await save(e, one);
+    expect(one).toMatchObject({ action: { label: 'Slept 7 h 30 min' } });
+    expect(night(e)).toHaveLength(1);
+    expect(night(e)[0]).toMatchObject({ steps: 5000, sleepMin: 450, sleepSaid: true });
+    // the times and stages were of another night than the one they say it was
+    for (const k of ['sleepStart', 'sleepEnd', 'deepMin', 'awakeMin']) expect(night(e)[0]).not.toHaveProperty(k);
+    expect(logSleep(ctx(e, NOW), { minutes: 450 })).toMatchObject({ ok: false, why: 'same' });
+    expect(dayLog(e.allRecords(), '2026-12-21').slept).toMatchObject({ sleepMin: 450 });
+    await e.undo(undo);
+    expect(night(e)[0]).toMatchObject({ sleepMin: 300, deepMin: 40 });
+    expect(dayLog(e.allRecords(), '2026-12-21')).not.toHaveProperty('slept');
+    expect(night(e)[0]).not.toHaveProperty('sleepSaid');
+  });
+  it('an earlier day, in Danish, and taken away without touching the steps', async () => {
+    const { e } = await at();
+    await e.commit({ type: 'seed', label: 'seed', ops: [{ op: 'create', record: { id: 'hd1', kind: 'healthDay', day: '2026-12-19', steps: 5000 } as NewRecord }] });
+    const made = logSleep(ctx(e, NOW, 'da'), { minutes: 480, day: '2026-12-19' });
+    await save(e, made);
+    expect(made).toMatchObject({ id: 'hd1', action: { label: 'Sov 8 t' } });
+    await save(e, logSleep(ctx(e, NOW), { minutes: null, day: '2026-12-19' }));
+    expect(night(e)[0]).toMatchObject({ steps: 5000 });
+    expect(night(e)[0]).not.toHaveProperty('sleepMin');
+    // a number from the watch is not theirs to take away here
+    await e.commit({ type: 'seed', label: 'seed', ops: [{ op: 'create', record: { id: 'hd2', kind: 'healthDay', day: '2026-12-18', sleepMin: 400 } as NewRecord }] });
+    expect(logSleep(ctx(e, NOW), { minutes: null, day: '2026-12-18' })).toMatchObject({ ok: false, why: 'missing' });
+  });
+  it('refuses what no night can be, and a day that has not come', async () => {
+    const { e } = await at();
+    expect(logSleep(ctx(e, NOW), { minutes: 5 })).toMatchObject({ why: 'badNumber', field: 'minutes' });
+    expect(logSleep(ctx(e, NOW), { minutes: 1200 })).toMatchObject({ why: 'badNumber' });
+    expect(logSleep(ctx(e, NOW), { minutes: 400, day: '2026-12-22' })).toMatchObject({ why: 'future' });
   });
 });

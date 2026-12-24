@@ -393,7 +393,10 @@ function withNaps(actions: ModelReply['actions'], text: string, e: Engine): Mode
     const night = a.name === 'log_sleep' ? out.find((x) => x.name === 'log_sleep' && x.day === a.day && x.how === a.how) : undefined;
     if (a.name !== 'log_sleep' || !nap) out.push(a);
     else if (night?.name === 'log_sleep') out[out.indexOf(night)] = { ...night, minutes: night.minutes + a.minutes };
-    else out.push(a.minutes < 180 ? { ...a, minutes: a.minutes + (e.all('healthDay').find((h) => h.day === a.day)?.sleepMin ?? 0) } : a);
+    else {
+      const had = e.all('healthDay').find((h) => h.day === a.day), before = had?.sleepMin ?? 0;
+      out.push(a.minutes < 180 ? { ...a, minutes: a.minutes + before, ...(had?.sleepSaid || before >= 180 ? {} : { nap: true as const }) } : a);
+    }
   }
   return out;
 }

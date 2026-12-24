@@ -35,6 +35,8 @@ export interface SettingSpec {
   parse: (raw: unknown) => SettingValue | undefined;
   /** the fields of Settings to write; null removes one */
   patch: (v: SettingValue, cur: Values) => Record<string, unknown>;
+  /** a goal: it counts from today on, so the days before keep theirs (`target` in plan.ts writes both) */
+  goal?: TargetKey;
 }
 
 const word = (raw: unknown) => (typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim().toLowerCase() : '');
@@ -54,7 +56,7 @@ const target = (k: TargetKey): SettingSpec => {
     label: [cap(TARGET_NAME[k][0]), cap(TARGET_NAME[k][1])], values: `${lo}–${hi} ${TARGET_UNIT[k]}, or empty`,
     get: (s) => s.targets[k] ?? null,
     parse: (raw) => (raw === null || raw === '' ? null : inRange(raw)),
-    patch: (v, s) => { const targets = { ...s.targets }; if (v === null) delete targets[k]; else targets[k] = v as number; return { targets }; },
+    patch: () => ({}), goal: k,
   };
 };
 
@@ -137,6 +139,8 @@ export function dayMoves(records: AnyRecord[], o: { now: number; tz: string; fro
     if (r.kind === 'dayNote' || r.kind === 'slot' || r.kind === 'set' || !tonight(r)) continue;
     if (r.kind === 'session' && r.state === 'planned') continue;
     if (r.kind === 'bodyweight' && r.dateOnly) continue;
+    // a workout or practice with only a day was before the moment it was written down: it stays, unless that would be tomorrow
+    if (next > today && ((r.kind === 'session' && r.startedAt === undefined) || (r.kind === 'activity' && r.startAt === undefined))) continue;
     // old planned-meal taps count once a day: never move one onto its twin or away from one, or the totals would change
     if (r.kind === 'food' && marker(r) && foods.some((f) => f !== r && marker(f) === marker(r) &&
       (dayOf(f) === next || (dayOf(f) === today && !tonight(f))))) continue;
@@ -158,7 +162,7 @@ export function dayMoves(records: AnyRecord[], o: { now: number; tz: string; fro
 /** The settings record where there is none: a new one, or the deleted one started over. */
 function firstSettings(all: readonly AnyRecord[], source: Source, more: Partial<Settings> = {}): Op {
   const gone = all.find((r) => r.kind === 'settings');
-  return gone ? { op: 'update', id: gone.id, set: { deleted: null, source, name: null, body: null, weightSteps: null, ...defaultSettings(), ...more } }
+  return gone ? { op: 'update', id: gone.id, set: { deleted: null, source, name: null, body: null, weightSteps: null, targetsWas: null, ...defaultSettings(), ...more } }
     : { op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings(), ...more } as NewRecord };
 }
 
@@ -193,7 +197,7 @@ export async function changeSetting(e: Engine, key: SettingKey, value: unknown, 
   const label = `${spec.label[da ? 1 : 0]}: ${shown(key, before, da)} → ${shown(key, parsed, da)}`;
   const res = await e.commit({ type: 'settings.change', label, source, ops: [], opsFrom: (all): Op[] => {
     const cur = liveSettings(all)!;
-    const set: Op = { op: 'update', id: cur.id, set: spec.patch(parsed, cur) };
+    const set: Op = { op: 'update', id: cur.id, set: spec.patch(parsed, cur), ...(spec.goal ? { target: { key: spec.goal, before: cur.targets[spec.goal], value: parsed as number | null } } : {}) };
     return key === 'dayStartHour' ? [set, ...dayMoves(all, { now, tz, from: cur.dayStartHour, to: parsed as number })] : [set];
   } });
   if (res.status !== 'saved') return { ok: false, reason: res.error?.message ?? 'nothing changed' };

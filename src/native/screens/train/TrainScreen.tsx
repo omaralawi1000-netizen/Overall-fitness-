@@ -19,6 +19,7 @@ import { Rows } from '../plain/kit';
 import { openPastWorkout, sportName } from '../plain/Log';
 import { L } from '../plain/say';
 import { WeekPage } from '../plain/Week';
+import { WorkoutsPage } from '../plain/Progress';
 import { WorkoutPage } from '../plain/Workout';
 import { RoutinesPage } from '../plain/Routines';
 import { beginWorkout, expandWorkout, useNow, useTrain, type TrainData } from './data';
@@ -169,7 +170,7 @@ export function TrainScreen() {
             })}
           </Card>
         )}
-        <Rows items={[{ key: 'past', label: L('Log a workout you did', 'Log en træning, du har lavet'), onPress: () => void openPastWorkout(d.today) }]} />
+        <Rows items={[...(recent.length ? [{ key: 'all', label: L('All workouts', 'Alle træninger'), onPress: () => push(() => <WorkoutsPage />) }] : []), { key: 'past', label: L('Log a workout you did', 'Log en træning, du har lavet'), onPress: () => void openPastWorkout(d.today) }]} />
       </Section>
     </Screen>
   );

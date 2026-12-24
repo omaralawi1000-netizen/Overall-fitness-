@@ -673,6 +673,29 @@ describe('import from old Aven', () => {
 });
 
 describe('fixes from the code review (2 Nov)', () => {
+  it('the wrong backup, Undo, then the right one: what is in both comes back, what he deleted himself does not (Codex, 24 Dec)', async () => {
+    const old = await eng();
+    await old.e.commit({ type: 'x', label: 'x', ops: [water('a', 100), water('b', 200), water('c', 300)] });
+    const wrong = await exportBackup(old.e);
+    await old.e.commit({ type: 'x', label: 'x', ops: [water('d', 400)] });
+    const right = await exportBackup(old.e);
+    const { e } = await eng();
+    // 'c' was here already and he deletes it himself
+    await e.commit({ type: 'x', label: 'x', ops: [water('c', 300)] });
+    await e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'c' }] });
+    const first = await restore(e, wrong, 'merge');
+    expect((await e.undo(first.action!.id)).status).toBe('saved');
+    expect(e.all('water')).toHaveLength(0);
+    expect(previewRestore(e, right, await e.allActions())).toMatchObject({ newHere: 3, newerInFile: 0, deletedOnPhone: 1 });
+    const again = await restore(e, right, 'merge');
+    expect(e.all('water').map((w) => w.id).sort()).toEqual(['a', 'b', 'd']);
+    // and that one can be taken back and brought in as often as he likes
+    expect((await e.undo(again.action!.id)).status).toBe('saved');
+    expect(e.all('water')).toHaveLength(0);
+    await restore(e, right, 'merge');
+    expect(e.all('water').map((w) => w.id).sort()).toEqual(['a', 'b', 'd']);
+  });
+
   it('a merge is decided against the database, so a delete in another tab after the preview still stays deleted', async () => {
     const { e, idb, name, c } = await eng();
     await e.commit({ type: 'x', label: 'x', ops: [water('a', 1)] });
