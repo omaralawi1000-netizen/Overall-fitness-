@@ -95,6 +95,7 @@ const W = {
   recordLong: ['Longest {x} yet', 'Længste {x} nogensinde'],
   biggest: ['Your biggest {x} yet', 'Din største {x} nogensinde'],
   more: ['{n} more than last {x}', '{n} mere end sidste {x}'],
+  nthFirst: ['Your first workout in Aven', 'Din første træning i Aven'],
   nth1: ['First workout this month', 'Første træning denne måned'],
   nth: ['Workout {n} this month', 'Træning nr. {n} denne måned'],
   time: ['Time', 'Tid'],

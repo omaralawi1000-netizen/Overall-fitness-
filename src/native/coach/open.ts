@@ -18,4 +18,5 @@ export const openCoach = (demo?: boolean, line?: string) => {
 /** The line the Coach was opened with, once: the screen takes it as it opens. */
 export const takeLead = () => { const l = lead; lead = null; return l; };
 export const closeCoach = () => set(false);
+export const coachOpen = () => open !== false;
 export const useCoachOpen = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => open);

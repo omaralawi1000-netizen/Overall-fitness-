@@ -31,6 +31,10 @@ let seq = 0;
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+/** Nothing lies over the screens and nothing is being said: the moment for a note that can wait. */
+export const calm = () => !state.sheet && !state.cover && !state.note;
+/** hears of every move, sheet and note */
+export const onNav = subscribe;
 export const useNav = () => useSyncExternalStore(subscribe, () => state);
 
 /** Show a tab. Screens pushed on the old tab go (a tab always opens at its own top). */

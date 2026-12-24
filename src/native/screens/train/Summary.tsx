@@ -69,7 +69,7 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
   const headline = h.key === 'record' ? (sum.records.length > 1 ? t(lang, 'bestHeadN', { n: sum.records.length }) : t(lang, 'bestHead1'))
     : h.key === 'biggest' ? t(lang, 'biggest', { x: name })
     : h.key === 'more' ? t(lang, 'more', { n: tonnage(h.moreKg ?? 0, unit, lang), x: name })
-    : h.n === 1 ? t(lang, 'nth1') : t(lang, 'nth', { n: h.n ?? 1 });
+    : h.first ? t(lang, 'nthFirst') : h.n === 1 ? t(lang, 'nth1') : t(lang, 'nth', { n: h.n ?? 1 });
   /** a record in its own measure, and the one it beat: "85 kg", "+12.5 kg", "12 reps, +10 kg", "60 kg × 12" */
   const recText = (r: Rec, v: number, kg: number | undefined) => {
     if (r.kind === 'e1rm') return `${w(Math.round(v), unit, lang)} ${unit}`; // an estimate: whole kilos

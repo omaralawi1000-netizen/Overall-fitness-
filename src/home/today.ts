@@ -105,13 +105,16 @@ const sportText = (d: Day, type: ActivityType) => { const own = YOURS[type]; ret
 export const inText = (d: Day, i: Pick<PlannedItem, 'routine' | 'sport'>) => (i.routine ? itemName(d, i) : sportText(d, i.sport!));
 // ── training: what is on today ─────────────────────────────
 
+/** Nobody gave it a name: it carries the word the app starts an empty workout with, in the language it was started in. */
+export const nameless = (name: string) => ['', 'workout', 'træning'].includes(name.trim().toLowerCase());
+
 /** One session of the day, planned or not, with when it is or was. */
 export interface Session { item?: PlannedItem; name: string; text: string; at: number; end: number; timed: boolean; done: boolean; workout?: Workout; practice?: Practice }
 export function sessionsOf(d: Day): Session[] {
   const ended = new Map(d.records.flatMap((r) => (r.kind === 'session' && r.endedAt !== undefined ? [[r.id, r.endedAt] as const] : [])));
   const did = (w: Workout, item?: PlannedItem): Session => {
     const at = w.timed ? d.hourOf(w.at) : 15, name = w.name.trim() || d.L('Workout', 'Træning'), end = ended.has(w.id) ? d.hourOf(ended.get(w.id)!) : at;
-    return { item, name, text: name, at: Math.min(at, d.real), end: Math.min(Math.max(end, at), d.real), timed: w.timed, done: true, workout: w };
+    return { item, name, text: nameless(name) ? d.L('your workout', 'din træning') : name, at: Math.min(at, d.real), end: Math.min(Math.max(end, at), d.real), timed: w.timed, done: true, workout: w };
   };
   const practised = (p: Practice, item?: PlannedItem): Session => {
     const at = p.startAt !== undefined ? d.hourOf(p.startAt) : timeOf(item?.time) ?? 18, name = p.name ?? sportWord(d, p.type);

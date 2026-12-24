@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { exportBackup } from '../../src/engine/backup';
 import type { Engine } from '../../src/engine/engine';
-import { bringIn, readBackupFile } from '../../src/engine/backupFile';
+import { bringIn, lastBroughtIn, readBackupFile, undoBringIn } from '../../src/engine/backupFile';
 import { fresh, water, TZ } from './helpers';
 import { oldBackupText } from './fixtures/oldBackup';
 
@@ -44,6 +44,27 @@ describe('bring in any backup file (the phone app\'s one button)', () => {
     expect(plan.lines[0]).toMatch(/^An Aven 2 backup from 2026-11-02 12:00 with /);
     expect((await bringIn(e, plan)).status).toBe('saved');
     expect(e.all('water').map((w) => w.id).sort()).toEqual(['mine', 'w1', 'w2']);
+  });
+
+  it('what a page says when it opens: the newest file that is still in, never one taken back or one that never went in', async () => {
+    const e = await eng(), since = e.moment().now - 7 * 86_400_000, named = () => lastBroughtIn(e.actions(), since)?.id;
+    const bring = async (text: string) => { const p = await readBackupFile(e, text, o); if (!p.ok) throw new Error(p.lines.join(' ')); return bringIn(e, p); };
+    expect(named()).toBeUndefined();
+    const december = await bring(oldBackupText());
+    expect(named()).toBe(december.action!.id);
+    // the same file again changes nothing, so the first one is still the one to take back
+    await bring(oldBackupText());
+    expect(named()).toBe(december.action!.id);
+    const other = await eng();
+    await other.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const november = await bring(JSON.stringify(await exportBackup(other, new Date('2026-11-02T11:00:00Z'))));
+    await e.commit({ type: 'food.log', label: 'something since', ops: [water('later', 100)] });
+    expect(named()).toBe(november.action!.id);
+    await undoBringIn(e, november.action!.id);
+    expect(named()).toBe(december.action!.id);
+    await undoBringIn(e, december.action!.id);
+    expect(named()).toBeUndefined();
+    expect(e.all('water').map((w) => w.id)).toEqual(['later']);
   });
 
   it('refuses anything else in plain words, and changes nothing', async () => {

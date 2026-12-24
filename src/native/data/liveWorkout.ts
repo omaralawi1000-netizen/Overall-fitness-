@@ -10,10 +10,13 @@ import { File, Paths } from 'expo-file-system';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { liveSync, openWorkout, type CorePort } from '../../contracts/live';
 import type { Engine } from '../../engine/engine';
+import { restNow } from '../../engine/training';
+import { restLeftMs } from '../../engine/workout';
 import { deviceTz } from '../../engine/time';
 import { APP_LANG } from '../lang';
 import * as core from '../modules/aven-core';
-import { toast } from '../nav';
+import { coachOpen } from '../coach/open';
+import { calm, forgetNote, onNav, toast } from '../nav';
 import { t } from '../screens/train/words';
 import { appEngine } from './db';
 import { noteProblem } from './problems';
@@ -67,17 +70,38 @@ export async function mayNotify(off: 'alertsOff' | 'reminderOff'): Promise<boole
   if (answer && answer !== PermissionsAndroid.RESULTS.GRANTED) toast(t(APP_LANG, off), () => void Linking.openSettings(), t(APP_LANG, 'turnOn'));
   return answer === PermissionsAndroid.RESULTS.GRANTED;
 }
-const askOnce = async (e: Engine) => { if (openWorkout(e.allRecords()) && await mayNotify('alertsOff')) liveBarOnce(); };
+const askOnce = async (e: Engine) => { if (openWorkout(e.allRecords()) && await mayNotify('alertsOff')) liveBarSoon(e); };
 
-const LIVE_BAR_TOLD = 'a2:liveBarTold';
-/** A OnePlus shows no app in its live bar until its owner turns that app on, and no app can read whether he has (tried both
- *  ways on the phone, 23 Dec). So it is said once, ever; the note stays until he taps it or swipes it away. */
-function liveBarOnce() {
+const LIVE_BAR = 'a2:liveBarTold';
+/**
+ * A OnePlus shows no app in its live bar until its owner turns that app on, and no app can read whether he has (tried both
+ * ways on the phone, 23 Dec). So Aven says it, in the first rest he gets with nothing open over the screen: then it is about
+ * what he sees, and he has the time. It goes by itself, steps aside for the number pad, and never outlives the workout; in
+ * a later workout it is said once more, unless he tapped it.
+ */
+function liveBarSoon(e: Engine) {
   if (Platform.OS !== 'android' || Platform.Version < 36 || Platform.constants.Manufacturer.toLowerCase() !== 'oneplus') return;
-  const kept = new SQLiteStorage('aven2-settings.db');
-  if (kept.getItemSync(LIVE_BAR_TOLD)) return;
-  kept.setItemSync(LIVE_BAR_TOLD, '1');
-  toast(t(APP_LANG, 'liveBar'), () => { if (!core.openLiveBarSettings()) void Linking.openSettings(); }, t(APP_LANG, 'turnOn'), { sticky: true });
+  const kept = new SQLiteStorage('aven2-settings.db'), told = kept.getItemSync(LIVE_BAR);
+  if (told === '1') return;
+  const resting = () => { const w = openWorkout(e.allRecords()), left = w && w.state !== 'paused' ? restLeftMs(restNow(e.allRecords(), w), Date.now()) : null; return !!left && left > 15_000; };
+  const good = () => AppState.currentState === 'active' && calm() && !coachOpen() && resting();
+  let soon: ReturnType<typeof setTimeout> | undefined, said = false;
+  const stop = () => { clearTimeout(soon); offs.forEach((off) => off()); };
+  const look = () => {
+    const w = openWorkout(e.allRecords());
+    if (!w) { stop(); forgetNote(LIVE_BAR); return; }
+    // (a breath after the set went in: its own movement and words come first)
+    if (said || w.id === told || soon || !good()) return;
+    soon = setTimeout(() => {
+      soon = undefined;
+      if (!good()) return;
+      said = true;
+      kept.setItemSync(LIVE_BAR, told ? '1' : w.id);
+      toast(t(APP_LANG, 'liveBar'), () => { kept.setItemSync(LIVE_BAR, '1'); if (!core.openLiveBarSettings()) void Linking.openSettings(); }, t(APP_LANG, 'turnOn'), { key: LIVE_BAR });
+    }, 1500);
+  };
+  const offs = [e.subscribe(look), onNav(look)];
+  look();
 }
 
 /** Rehearsal builds only: E9c's deliberately blocked line stays unrecorded while this file is there (data-proof.mjs). */

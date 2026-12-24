@@ -192,6 +192,10 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
   - **After `f30242fe`, not on a phone yet (step 39):** one rule for a new best everywhere (`docs/progress-numbers.md`): what the workout calls a best is also one on the finish screen, Home and with the Coach,
     extra weight on pull-ups included. Before, a weight could also be missing at the end (60 kg × 17 while 100 kg stood), and the second set of an exercise never done before got "New best". Food's day title
     is one line ("Thu 17 December"), so the row of days stays still; a second quick swipe on it counts as one more week, or catches the new one.
+  - **Also after it (step 40), from the OnePlus's round on a clean phone:** while a file was coming in, the card showed Undo for the file before it, and a tap took that one back. Now one file at a time,
+    in or back out, whichever page asked (`useBringing` in `src/native/data/backups.ts`), and opened again the card says what is in from the data itself (`lastBroughtIn`). A file goes in whole or not at all, also when
+    the phone ends Aven halfway. The note about the live bar waited over the number pad for minutes: now in a rest, ten seconds. "That’s your workout done", "Your first workout in Aven".
+  - **Left as it is:** the hour that runs in Home's corner for the first seconds of a day ("09:35" at 20:48) is the opening he liked: the light runs from the morning to now, and the hour with it. For the polish session.
   - **One rule for counting sets:** "9 sets" of a workout is every set ticked, warm-ups too, as on Train, in the workout and on the lock screen (`Workout.ticked`). Weeks, muscles and progress count working sets, and a screen that shows those says "working sets".
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)

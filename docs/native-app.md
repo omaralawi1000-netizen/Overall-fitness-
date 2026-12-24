@@ -835,7 +835,7 @@ Sound and place:
     asks for that switch, the first Android 16 doesn't check it ([PowerManager](https://developer.android.com/reference/android/os/PowerManager#ACQUIRE_CAUSES_WAKEUP)).
 
 Opening and looks (all changed after the round of 23 Dec):
-21. The live bar, on a fresh install or with the app's data cleared: start a workout, allow notifications: the note about the second switch, once; "Turn on" opens the
+21. The live bar, on a fresh install or with the app's data cleared: start a workout, allow notifications, log a set: in the rest the note about the second switch; "Turn on" opens the
     right page. Switch on, start a rest, go to the phone's home screen: the capsule has the time left ("1:50", in steps of ten), opened it has the set. Screen off for
     half a minute and on: the time is right at once. Rest over: "Go". No rest: "92.5×8".
 22. Open Aven from fully closed: dark blue at once, no white.
@@ -885,6 +885,11 @@ Opening and looks (all changed after the round of 23 Dec):
 39. New bests, the row of days (24 Dec, made-up data). a) Pull-ups: one workout 5 kg × 8, the next 10 kg × 6: "★ Best" in the set, "+10 kg, was +5 kg" at the end, "A new best on pull-up: +10 kg" on Home, and
    the Coach says it when it finishes the workout. b) An exercise never done before: no "Best" on its second set. c) Food, swipe the row of days: the title is "Thu 26 November" on one line and the row stays where it
    is, also with the largest text. d) Two quick swipes right after each other: two weeks.
+40. Files in, the live bar's note, names (24 Dec, made-up data). a) You → bring in one file, then a second: from the tap on "Bring it in" until it is done the card says only "Bringing it in…", with no Undo, no
+   Cancel and no second file; "Taking it back…" the same way. b) Close the page while it says that and open it again: it still says so, then what came in. c) Close the page and open it later, also after a force
+   stop: "Brought in today at …" with its Undo, which takes back that file and no other. d) Force stop in the middle of a big file: the count is the old one or the whole new one, never between, and the card says which.
+   e) "Save a backup" no longer takes the Undo away. f) OnePlus, app data cleared, first workout: no note at the start; about two seconds into the first rest, with the number pad closed, "See your rest in every app";
+   it goes after ten seconds, sinks away for the number pad, and is not on the finish screen or Home. g) An empty workout, the very first: "Your first workout in Aven", and Home says "That’s your workout done."
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):
@@ -899,8 +904,8 @@ standard while he is on the phone. The loud card and, since 24 Dec, the workout'
 - **On a OnePlus there is also a switch for each app**, off to begin with: Settings → Notifications & Quick Settings → Live Alerts → the app → "Show
   Live Updates on Live Alerts" ([Android Authority](https://www.androidauthority.com/oxygenos-16-features-3607625/),
   [MakeUseOf](https://www.makeuseof.com/i-found-4-oxygenos-features-so-useful-im-confused-why-oneplus-doesnt-show-them/)). With it off nothing shows,
-  and no app can tell: Android answers "allowed" either way and nothing in the phone's settings changes. So on a OnePlus Aven says it once, ever, at the first
-  workout with notifications allowed, and "Turn on" opens the page (`liveBarOnce`; the switch is the second row).
+  and no app can tell: Android answers "allowed" either way and nothing in the phone's settings changes. So on a OnePlus Aven says it itself, in the first
+  rest with nothing open over the screen, for ten seconds, and once more in a later workout unless he tapped it; "Turn on" opens the page (`liveBarSoon`; the switch is the second row).
 - **What the OnePlus makes of our card:** closed it shows the title ("Back Squat") and no clock; opened it shows title, clock, the small label and the buttons,
   but not the text with the set. So there the small label says both ("Rest · Set 1 · 92.5 kg × 8"), and the closed one gets Android's short text
   (`android.shortCriticalText`): the time left while resting, "Go" when it is over, the next set otherwise ("92.5×8"). **Not seen on the phone yet:** whether it shows

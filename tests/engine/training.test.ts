@@ -548,9 +548,10 @@ describe('the summary', () => {
     expect(await recs([[60, 12]])).toEqual([]); // 60 kg went 17 times before
   });
 
-  it('no record: more than last time, else the n-th workout this month', async () => {
+  it('no record: the very first one, more than last time, else the n-th workout this month', async () => {
     const g = await gym();
-    await g.workout({ routineId: 'r', ex: { 'bench-press': [[80, 8]] } });
+    const one = await g.workout({ routineId: 'r', ex: { 'bench-press': [[80, 8]] } });
+    expect(summarize(g.all(), one, 0).headline).toEqual({ key: 'nth', n: 1, first: true });
     const id = await g.workout({ routineId: 'r', ex: { 'bench-press': [[80, 8], [80, 8]] } });
     expect(summarize(g.all(), id, 0).headline).toEqual({ key: 'more', moreKg: 640 });
     const other = await g.workout({ name: 'Legs', ex: { 'bench-press': [[60, 5]] } });

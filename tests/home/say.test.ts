@@ -86,6 +86,11 @@ describe('training', () => {
     const legs = (lang?: 'da') => said([...base, ...workout(15, 9, 'Legs', undefined, { 'back-squat': [100, 5] }, 7)], at(15, 10), 'training', lang);
     expect([legs(), legs('da')]).toEqual(['That’s Legs done. It took 7 min.', 'Legs er klaret. Det tog 7 min.']);
   });
+  it('a workout nobody gave a name is yours, not "Workout" (OnePlus, 24 Dec)', () => {
+    const after = (name: string, lang?: 'da', before: AnyRecord[] = []) => said([...base, ...before, ...workout(15, 9, name, undefined, { 'pull-up': [5, 8] }, 7)], at(15, 10), 'training', lang);
+    expect([after('Workout'), after('Workout', 'da'), after('Træning')]).toEqual(['That’s your workout done. It took 7 min.', 'Din træning er klaret. Det tog 7 min.', 'That’s your workout done. It took 7 min.']);
+    expect(after('Workout', undefined, workout(8, 9, 'Pull', undefined, { 'pull-up': [0, 10] }))).toBe('A new best on pull-up: +5 kg. Your workout took 7 min.');
+  });
   it('extra weight on a pull-up is a best too, and says that it is extra', () => {
     const pull = (lang?: 'da') => said([...base, ...workout(8, 9, 'Pull', undefined, { 'pull-up': [0, 10] }), ...workout(15, 9, 'Pull', undefined, { 'pull-up': [5, 8] }, 7)], at(15, 10), 'training', lang);
     expect([pull(), pull('da')]).toEqual(['A new best on pull-up: +5 kg. Pull took 7 min.', 'Ny rekord i pull-up: +5 kg. Pull tog 7 min.']);

@@ -5,6 +5,7 @@
  * deliberate choice. Used by the phone app (src/native/data/backups.ts).
  */
 import type { Engine, Result } from './engine';
+import type { Action } from './model';
 import { nameList } from './import-words';
 import { parseBackup, previewRestore, restore, type BackupFile } from './backup';
 import { dryRun, mapOld, readOldBackup, runImport, type Report } from './importOld';
@@ -81,6 +82,14 @@ export async function bringIn(e: Engine, plan: Extract<BackupPlan, { ok: true }>
   const steps = waiting.filter((l) => l.seq <= journal[l.workoutId].through).length;
   return { ...r, journal, ...(steps ? { steps, said: [`${steps} step${steps === 1 ? '' : 's'} of the workout went in.`] } : {}) };
 }
+
+/**
+ * The newest file the person brought in that is still in, out of the latest changes (newest first). What a screen says about
+ * it comes from here when it opens, so it is true however the last one went: finished with the page closed, or never written
+ * because the phone ended the app. An import that ran by itself is not theirs to be told about.
+ */
+export const lastBroughtIn = (actions: readonly Action[], since: number): Action | undefined =>
+  actions.find((a) => (a.type === 'import.oldAven' || a.type.startsWith('restore.')) && !a.auto && !a.undoneBy && a.changes.length > 0 && a.at >= since);
 
 /**
  * Take an import or a restore back, as far as it can go without losing anything made since: what the person changed, and

@@ -16,7 +16,7 @@ import { loggedName } from '../food/library';
 import { standout } from '../progress/lifts';
 import { nextUp } from './running';
 import { afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, lunchThenDinner, proteinMet, slotName, turn, usualNight } from './say';
-import { cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, minutesTo, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
+import { cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, minutesTo, nameless, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
 import { slotOf, steadySlots, usualPractice, type Slot } from './usual';
 
 export type MomentKey = 'morning' | 'lunch' | 'training' | 'dinner' | 'night';
@@ -332,11 +332,11 @@ export function moments(d: Day): { list: Moment[]; now: number } {
         const star = standout(d.t, s.workout.id), rec = star?.kind === 'record' ? star.record : undefined, extra = rec?.kind === 'kg' && d.t.info(rec.exerciseId).logType === 'bodyweightReps', lift = rec?.kind === 'kg' && !extra ? rec.exerciseId : undefined;
         const entry = s.workout.lifts.find((l) => l.exerciseId === lift) ?? s.workout.lifts.find((l) => l.sets.some((q) => q.kg) && d.t.info(l.exerciseId).logType === 'weightReps');
         const top = entry && [...entry.sets].filter((q) => q.kg).sort((a, b) => b.kg! - a.kg! || (b.reps ?? 0) - (a.reps ?? 0))[0], x = entry && d.t.info(entry.exerciseId);
-        const best = rec?.previous ? kilos(d, rec.previous) : '';
+        const called = nameless(s.name) ? cap(s.text) : s.name, best = rec?.previous ? kilos(d, rec.previous) : '';
         const head = lift ? turn(d.t.workouts.length, [L('That’s your best yet.', 'Det er din bedste til dato.'), ...(best ? [L(`Your best yet, up from ${best}.`, `Din bedste til dato, op fra ${best}.`)] : [])]) : extra ? L(`A new best on ${liftName(d, d.t.info(rec!.exerciseId))}: +${kilos(d, rec!.value)} ${d.unit}.`, `Ny rekord i ${liftName(d, d.t.info(rec!.exerciseId))}: +${kilos(d, rec!.value)} ${d.unit}.`) : star?.kind === 'moreKilos' ? L(`${kilos(d, star.kilos)} ${d.unit} more than last time.`, `${kilos(d, star.kilos)} ${d.unit} mere end sidst.`) : star?.kind === 'back' ? L('Good to have you back.', 'Godt at have dig tilbage.')
-          : star?.kind === 'moreReps' ? L('More reps than last time.', 'Flere gentagelser end sidst.') : star?.kind === 'record' ? L('A new best today.', 'En ny rekord i dag.') : L(`That’s ${s.name} done.`, `${s.name} er klaret.`);
+          : star?.kind === 'moreReps' ? L('More reps than last time.', 'Flere gentagelser end sidst.') : star?.kind === 'record' ? L('A new best today.', 'En ny rekord i dag.') : L(`That’s ${s.text} done.`, `${called} er klaret.`);
         // the name once: the head may have said it already
-        const named = head.includes(s.name), took = min ? named ? L(` It took ${lengthOf(d, min)}.`, ` Det tog ${lengthOf(d, min)}.`) : L(` ${s.name} took ${lengthOf(d, min)}.`, ` ${s.name} tog ${lengthOf(d, min)}.`) : '';
+        const named = head.includes(s.text) || head.includes(called), took = min ? named ? L(` It took ${lengthOf(d, min)}.`, ` Det tog ${lengthOf(d, min)}.`) : L(` ${called} took ${lengthOf(d, min)}.`, ` ${called} tog ${lengthOf(d, min)}.`) : '';
         const say = [head + took, head];
         if (top && x) {
           const history = (d.t.byLift.get(x.id) ?? []).filter((e) => e.workout.id !== s.workout!.id && e.sets.some((q) => q.kg)).reverse().map((e) => ({ kg: Math.max(...e.sets.map((q) => q.kg ?? 0)), day: e.workout.day }));

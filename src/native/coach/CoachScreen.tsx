@@ -29,7 +29,7 @@ import { Press } from '../ui/Press';
 import { Pane } from '../home/Pane';
 import { F, INK, WALLPAPERS, type Ink } from '../home/look';
 import { useLook } from '../ui/theme';
-import { bringInAll, pickBackup } from '../data/backups';
+import { bringFileIn, pickBackup, useBringing } from '../data/backups';
 import { pictureCover } from '../home/Places';
 import { closeCoach, takeLead, useCoachOpen } from './open';
 import { openPage } from './pages';
@@ -548,6 +548,7 @@ function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: F
   const { t, engine } = s;
   const [plan, setPlan] = useState<Extract<BackupPlan, { ok: true }> | null>(null);
   const [lines, setLines] = useState<string[]>([]);
+  const { busy } = useBringing();
   const pick = async () => {
     try {
       const p = await pickBackup(engine);
@@ -558,18 +559,17 @@ function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: F
   };
   const go = async () => {
     if (!plan) return;
-    setPlan(null);
-    try {
-      const { r } = await bringInAll(engine, plan);
-      say(r.status === 'saved' || r.steps ? t('brought') : r.status === 'noop' ? t('nothingNew') : t('importFailed'));
-    } catch { say(t('importFailed')); }
-    setLines([]); onDone();
+    setPlan(null); setLines([]);
+    await bringFileIn(engine, plan, (came) => say(t(came === 'in' ? 'brought' : came === 'nothing' ? 'nothingNew' : 'importFailed')));
+    onDone();
   };
   return (
     <Rise style={[st.card, fill, { gap: 12 }]}>
       <Text style={[st.h, { color: ink.ink }]}>{t('dataT')}</Text>
       <Text style={[st.body, { color: ink.ink }]}>{t('dataP')}</Text>
-      {plan
+      {busy
+        ? <Text style={[st.body, { color: ink.ink }]}>{t('bringing')}</Text>
+        : plan
         ? <View style={st.tools}><Pill solid label={t('bringIt')} ink={ink} onPress={() => void go()} /><Pill label={t('cancel')} ink={ink} onPress={() => { setPlan(null); setLines([]); }} /></View>
         : <View style={st.tools}><Pill solid label={t('choose')} ink={ink} onPress={() => void pick()} /><Pill label={t('skip')} ink={ink} onPress={() => { kept.put(SKIPPED_DATA, 'no'); onDone(); }} /></View>}
       {lines.map((l, i) => <Text key={i} style={[st.small, { color: ink.soft }]}>{l}</Text>)}

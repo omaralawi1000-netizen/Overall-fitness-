@@ -620,7 +620,7 @@ export interface Summary {
   /** compared with the last time this routine (or a workout of this name) was finished */
   vsLast?: { volumeKg: number; sets: number };
   /** the one line the summary leads with */
-  headline: { key: 'record' | 'biggest' | 'more' | 'nth'; exerciseId?: string; kind?: Record_['kind']; n?: number; moreKg?: number };
+  headline: { key: 'record' | 'biggest' | 'more' | 'nth'; exerciseId?: string; kind?: Record_['kind']; n?: number; /** the very first one there is */ first?: true; moreKg?: number };
 }
 
 /**
@@ -676,7 +676,8 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
   else if (vsLast && volumeKg - vsLast.volumeKg >= 1) headline = { key: 'more', moreKg: volumeKg - vsLast.volumeKg };
   else {
     const month = (session.day ?? '').slice(0, 7);
-    headline = { key: 'nth', n: prior.filter((s) => (s.day ?? '').slice(0, 7) === month).length + 1 };
+    const first = !records.some((r) => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId);
+    headline = { key: 'nth', n: prior.filter((s) => (s.day ?? '').slice(0, 7) === month).length + 1, ...(first ? { first } : {}) };
   }
   return { durationMs, sets, volumeKg, exercises, records: shown, vsLast, headline };
 }
