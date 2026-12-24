@@ -41,6 +41,42 @@ Omar judges everything on his phone. Anything only the phone can show (blur, ban
 - **C (a blurred copy of the page) is not used**: it was the heaviest method and the only one that stuttered (4 hitches, worst frame 67 ms).
 - Judges flag rings behind glass (→ needs phone), backgrounds drawn without dithering behind glass, and D over moving content.
 
+## 4c. How things open (Claude's wording, 24 Dec; Omar on the idea behind it, 17:19: "Yes, to make it look good")
+His question: "the most logical way to have, if it's a small pop-up or full screen pop-up" (24 Dec 17:18). One test decides: **does he change one thing, or does he look?**
+
+| | When | What it is |
+|---|---|---|
+| **In its place** | One tap says it all | Nothing opens. The glass of water fills, the row unfolds, the bar at the bottom says what happened, with Undo. |
+| **Small pop-up** | He sets or picks one thing and is back | Grows out of what he tapped. The screen stays visible behind it. At most about half the screen high, never the full width, and **it never scrolls a list** (a number wheel may turn). |
+| **Full screen** | He reads, compares, searches or changes several things | The widget or card itself grows until it is the page, and shrinks back into its own place. |
+
+Laws that hold for all three:
+1. **If it would have to scroll, it is a full screen.** That settles every case nobody thought of.
+2. **Never a pop-up on a pop-up.** If a small one needs more, that same glass grows to the full screen. A small one may open over a full page (the + on the Weight page).
+3. **The widget is the button.** Tapping a widget opens its page from every size, small, square, wide, big or out of a stack; it is the same page and the same movement. A + on a widget is the quick way: it opens the small pop-up and never the page.
+4. Deeper in a page (a night in Sleep, a set list in a workout) the line he tapped opens in the same way. Back goes one step up, the X closes the whole page.
+5. The phone's Back, a swipe down, the X and a tap beside it are the same movement: back into where it came from. If he has moved or resized that widget meanwhile, it goes back to where it is now.
+6. Frosted from the first picture. Name, picture, number and line travel; nothing is swapped for a copy.
+
+Every place in the app:
+
+| Small pop-up | Full screen | In its place |
+|---|---|---|
+| Log a weight | A Health widget: Sleep, Heart, Steps, Workouts, Recovery, Weight, All your data | A glass of water |
+| How much of one food | A night, a day, a workout, a year inside those pages | Log my usual |
+| A meal he has eaten: change, eat again, delete | Add food (it searches) | Skip a meal |
+| Adjust today's training | An exercise: how to, its history, swap | Done with a set |
+| A day still to come: move it, rest | A day that has passed | Tap a reminder on or off |
+| A note | Your week and the month | Pick another week |
+| Camera, barcode | A goal and what it stands on | Ask the Coach (it answers on the screen he is on) |
+| The little calendar | The weekly review | |
+| You, behind the round button: goals, Settings, Watch | Settings, the Watch | |
+| Write down a night the watch missed | The running workout | |
+| Log wrestling: three words | | |
+| Which widget to add, while editing | | |
+
+His own words that this has to keep: Health's widgets are pages, "a little pop-up is not worth it" (23 Dec 23:47); the weight is "Like a little pop-up" (24 Dec 16:15); camera and barcode, "It's not a full screen", and profile and calendar the same way (23 Dec 01:10); never a sheet over the full width, "It's not widgets anymore" (23 Dec 22:19); "it still needs to expand in a very good way in every size" (23 Dec 17:26). Everything else in the table is Claude's placing.
+
 ## 5. Signature moments
 These get the most care, and each has its own motion spec in DESIGN.md:
 - the Coach listening and answering

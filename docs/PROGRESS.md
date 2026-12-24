@@ -17,7 +17,7 @@ Problems found:
 
 ## Session: polish step 1, the shared parts and the weight pop-up (24 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 - Omar, 24 Dec 16:15: "if I have to like weigh the scale, you know, type my kilos. It's just, scrolling and it's beautiful. Like a little pop-up", and "should we just start and I will, correct you if you do anything or maybe polish it even more." The one list for the whole polish is `docs/POLISH.md` (branch `claude/project-thread-bifair`, PR #216); this is its step 1.
-- Made: Home and Health on one private page, https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG, from the liked pages' own code. Sent to him 24 Dec 17:14, **no answer yet**. Nothing is in the app. Files, how it works and the test tools: shared folder `aven2/polish-step1-2026-12-24/` (README first).
+- Made: Home and Health on one private page, https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG, from the liked pages' own code. Sent to him 24 Dec 17:14. His answer, 17:17: "It's fine, but this is just a little thing... You have to keep working." That is about the weight pop-up; nothing said on the glass, the corners or Undo. Nothing is in the app. Files, how it works and the test tools: shared folder `aven2/polish-step1-2026-12-24/` (README first).
 - His words behind it: scroll the kilos in a small pop-up; clear untinted blur; pop-ups frosted from the first frame; single round buttons with blur at the top; blur outside glass only under the navigation bar; one roundness; buttons a little faster; one movement that ends on the resting picture.
 - Claude's picks, not judged by him:
   - The pop-up opens from a small + in the Weight widget on both screens, and from Health's + at the top. It starts at the last weight, one step is 0.1 kg, and the line and "Down 0.7 this week" follow while he scrolls. Tap the number to type.
@@ -26,7 +26,10 @@ Problems found:
   - Tabs switch with a short cross-fade; weight, time of day and place are the same on both.
 - Checked on a computer: every tap on both screens, all 13 places by day and evening, 412 x 892, 412 x 757, 360 x 804 and 360 x 708, and the page opened in the artifact viewer. **Not checked on a phone:** smoothness, the look of the blur, touch feel.
 - Found on the way, not changed: Home says 6,240 steps where Health says 1240 or 9640; the Coach's morning line on Home says "an hour longer" where both widgets say 55 minutes.
-- Next step: his answer. Then fix what he names, or go on to step 2 in the list (the workout with its ending).
+- **The whole list in one go, 24 Dec 17:19.** Asked whether to start with how things open and the widgets and then go through every screen, he said: "Yes, to make it look good, you still have everything you need to do. Why don't you give it everything now so it knows?" So there is no stop between screens. Order: how things open, widgets he edits himself (17:18: "there's many styles for the widgets. You have to keep in mind, I can edit"), Health with all the watch's data, workout and rest, Coach, Food, Home, Train, You, first open, small pages, icon, then all of them side by side.
+- How things open is written in `docs/TASTE.md` section 4c, with every pop-up in the app placed.
+- Glass: settled. 17:21: "we already have the blur settled. It has a look and a sketch on it ... try to polish it as good as possible. But, make it one app." So version 3 (`aven2/one-glass-2026-12-23/`) stays as it is on every screen.
+- Next step: Health, with widgets he can resize and full pages.
 
 ## Session: one list of everything Aven 2 still needs (night of 22 Dec 2026, Opus 5.6; thread "List everything the app still needs")
 - Omar, 22 Dec 02:26: "don't forget about anything, absolutely anything ... I need you to think of anything we still need for the app." 02:48: take old Aven "for inspiration. Not the design, just the functionality", make it better, add new things. 02:49: "It' the back end also."
