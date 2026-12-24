@@ -32,7 +32,7 @@ type Act = ModelReply['actions'][number];
 type Lang = 'en' | 'da';
 /** A food question the phone asked itself: what the answer completes. */
 export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; meal?: Meal; day: string; said: string; about?: true }
-interface TalkSoFar extends SetContext { pending: Offer[]; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string; aloud?: true }[]; openPick?: OpenPick; lastActions?: string[] }
+interface TalkSoFar extends SetContext { pending: Offer[]; movedOn?: true; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string; aloud?: true }[]; openPick?: OpenPick; lastActions?: string[] }
 export interface LocalContext { e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean; /** said to the live voice */ voice?: boolean }
 
 const W0 = '(?<![\\p{L}\\p{N}])', W1 = '(?![\\p{L}\\p{N}])';
@@ -382,10 +382,11 @@ const NO = /^\s*(?:no|nope|nej|niks)(?![\p{L}])[\s,.!]*(?:thanks|thank you|tak|e
 const OURS: Proposal['name'][] = ['log_water', 'log_weight', 'log_activity', 'undo_last', 'move_session', 'move_planned', 'start_workout'];
 /** "yes" or "no" to the button under the last answer: that change, at once. When the answer asked more than that one thing, or
  * something else, the model reads it. "yeah" to a beginner's plan took the model 14.9 seconds (24 Dec). Aloud the voice asks in
- * its own words, so there it is only what those surely asked for (`askedAbout`). */
+ * its own words, so there it is only what those surely asked for (`askedAbout`), and only as the first thing he says after
+ * the offer (`movedOn`). */
 export function localYesNo(c: LocalContext, text: string): ModelReply | undefined {
   const coach = c.talk.convo.filter((t) => t.role === 'coach'), last = c.talk.convo.at(-1), all = c.talk.pending;
-  if (!last || last.role !== 'coach') return;
+  if (!last || last.role !== 'coach' || c.talk.movedOn) return;
   const [said, button] = last.text.split('(Apply button shown: '), questions = (said.match(/\?/gu) ?? []).length, aloud = !!c.voice || !!last.aloud;
   // what the Coach offered in its own answer, without a question, is that answer's whole point
   const own = button !== undefined && !questions, pending = !aloud || own ? all : askedAbout(all, said, button === undefined ? coach.at(-2)?.text : last.text), offer = pending[0];

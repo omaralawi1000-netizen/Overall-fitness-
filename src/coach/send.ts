@@ -91,6 +91,8 @@ export interface Talk extends SetContext {
   history: Tier[];
   /** Apply buttons from the last answer: "yes" in words applies exactly these */
   pending: Offer[];
+  /** he has said something else since `pending` was offered: a yes may be to that, so the phone does nothing by itself and the model reads it */
+  movedOn?: true;
   lastDid: Proposal['name'][];
   /** the action ids behind `lastDid`: "no, 250 ml" changes the entry one of them wrote */
   lastActions?: string[];
@@ -192,10 +194,11 @@ const notesChanged = (lang: 'en' | 'da') => lang === 'da'
   : 'Your notes changed. Ask again for an answer using your current notes.';
 
 /** An exact time budget with one live workout has a local, checkable answer. Free-form requests still use the model. */
-export function localWorkoutReply(e: Engine, talk: Talk, text: string, now: number, lang: 'en' | 'da'): ModelReply | undefined {
+export function localWorkoutReply(e: Engine, talk: Talk, text: string, now: number, lang: 'en' | 'da', voice = false): ModelReply | undefined {
   const da = lang === 'da';
   const offer = talk.pending.length === 1 ? talk.pending[0] : undefined;
-  if (offer?.proposal.name === 'shorten_workout' && !talk.untrusted && accepts(text)) {
+  // aloud, which question a yes is to is judged in localYesNo
+  if (offer?.proposal.name === 'shorten_workout' && !talk.untrusted && !talk.movedOn && !voice && accepts(text)) {
     if (!offer.workoutScope?.deadlineAt || offer.workoutScope.deadlineAt <= now) return {
       say: da ? 'Tiden for den korte afslutning er gået. Hvor lang tid har du nu?' : 'The time for that shorter finish has passed. How much time do you have now?', actions: [],
     };
@@ -252,7 +255,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const correction = talk.askedAmount || (talk.pending.length && (!o.voice || previous?.text.includes('(Apply button shown: '))) || (previous?.role === 'coach' && /\?/u.test(previous.text)) ? undefined : correctionReply(e, talk.lastActions, talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse(), text, today, lang, dayInDoubt({ now, tz, today }, text));
   if (correction) return correction;
   const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
-  const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
+  const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang, !!o.voice || !!(previous as CoachTurn | undefined)?.aloud);
   if (first || talk.untrusted) return first;
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, voice: !!o.voice };
   return localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
@@ -750,6 +753,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // aloud, other things come between a question and their yes: what waits goes when it is done, turned down, or something new is offered
   const offered = [...shown.offers, ...(shown.also ?? [])], left = !o.voice || offered.length || (REFUSES.test(text) && !shown.did.length) ? [] : talk.pending.filter((x) => !shown.did.some((d) => sameKind(d.proposal, x.proposal)));
   talk.pending = offered.length ? offered : stillWaits(left, talk.convo);
+  if (offered.length) delete talk.movedOn; else talk.movedOn = true;
   talk.lastDid = shown.did.map((d) => d.name);
   talk.lastActions = shown.did.map((d) => d.actionId);
   const moved = shown.did.find((d) => d.proposal.name === 'move_session' || (d.proposal.name === 'move_planned' && d.proposal.key === 'main'));

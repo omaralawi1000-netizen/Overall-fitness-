@@ -284,7 +284,7 @@ export function coachChat(o: ChatOptions) {
     last = null;
     refreshMemoryContext(talk, e, today);
     talk.lastDid = []; delete talk.lastActions; delete talk.askedAmount; delete talk.openPortion;
-    talk.pending = offer ? [offer] : [];
+    talk.pending = offer ? [offer] : []; delete talk.movedOn;
     talk.convo = [...talk.convo, { role: 'coach' as const, text: m.text }].slice(-24);
     msgs.push(m);
     keep();
@@ -304,7 +304,6 @@ export function coachChat(o: ChatOptions) {
     const turns = ok && !on.guest ? on.convo.slice(-2) : [], at = open.convo.indexOf(place[0]);
     open.convo = at < 0 ? [...open.convo, ...turns] : open.convo.flatMap((t) => (t === place[0] ? turns : t === place[1] ? [] : [t]));
     if (!turns.length) return;
-    if (on.pending.length) open.pending = on.pending;
     if (on.lastDid.length) { open.lastDid = on.lastDid; open.lastActions = on.lastActions; }
     if (on.sources) open.sources = on.sources;
     if (on.webRead) open.webRead = true;
@@ -323,7 +322,7 @@ export function coachChat(o: ChatOptions) {
     // it only writes something down: never the plan's own model
     if (opts.onlyIfDone) on.history = [];
     if (opts.onlyIfDone === 'told') on.convo = on.convo.filter((t) => t.role === 'coach' || !text.includes(t.text));
-    if (opts.aside) { open.convo = [...open.convo, ...place]; open.history = [...open.history, 'big' as const].slice(-24); }
+    if (opts.aside) { open.movedOn = true; open.convo = [...open.convo, ...place]; open.history = [...open.history, 'big' as const].slice(-24); }
     const earlier = talk.convo.slice();
     const offered = talk.pending.slice();
     const lang = o.lang();
@@ -358,7 +357,9 @@ export function coachChat(o: ChatOptions) {
     } finally {
       if (opts.aside) aside--; else { busy = false; if (activeAbort === controller) activeAbort = null; }
     }
-    if (opts.aside) rejoin(open, on, place, r.ok);
+    // what he said while it was thinking came before this offer
+    const news = on.pending.filter((x) => !offered.some((y) => y.id === x.id));
+    if (opts.aside) { rejoin(open, on, place, r.ok); if (r.ok && !on.guest && news.length) { open.pending = news; delete open.movedOn; } }
     if (!r.ok) {
       if (opts.onlyIfDone) msgs = msgs.filter((x) => x !== pendingMe);
       if (pendingMe?.waiting) { delete pendingMe.waiting; keep(); }
@@ -393,7 +394,7 @@ export function coachChat(o: ChatOptions) {
       keep();
       return { ok: true, msg: m, redraw: [] };
     }
-    if (opts.onlyIfDone) { if (opts.onlyIfDone === 'told') on.convo = on.convo.slice(-1); const since = open.pending.filter((x) => !offered.some((y) => y.id === x.id)); rejoin(open, on, [], !a.transient); open.pending = [...on.pending, ...since]; }
+    if (opts.onlyIfDone) { if (opts.onlyIfDone === 'told') on.convo = on.convo.slice(-1); const since = open.pending.filter((x) => !offered.some((y) => y.id === x.id)); rejoin(open, on, [], !a.transient); open.pending = [...on.pending, ...since]; if (news.length) delete open.movedOn; else if (!since.length) open.movedOn = true; }
     const redraw = new Set<string>();
     if (last) redraw.add(last.id); // its More button goes
     last = a.transient ? null : { id: m.id, answer: a };
@@ -455,6 +456,7 @@ export function coachChat(o: ChatOptions) {
         msgs.push({ id: newId(l.who === 'me' ? 'm' : 'c'), role: l.who === 'me' ? 'me' : 'co', text: l.text.trim(), at: now() });
       }
       // what waited stays until it is turned down: which question a yes is to, is judged when it comes (local-log.ts, localYesNo)
+      if (said.some((l) => l.who === 'me') && talk.pending.every((x) => had.includes(x.label))) talk.movedOn = true;
       const refused = said.some((l) => l.who === 'me' && !accepts(l.text) && REFUSES.test(l.text));
       talk.pending = stillWaits(talk.pending.filter((x) => !refused || !had.includes(x.label)), talk.convo);
       delete talk.askedAmount; delete talk.openPortion;
