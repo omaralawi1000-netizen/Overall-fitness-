@@ -120,12 +120,12 @@ export function dayTitle(day: string, today: string): string {
 
 /** Mark a day's food as complete (all you ate), or take that back. One Undo. */
 export function markComplete(records: AnyRecord[], day: string, on: boolean, w: { at: number; tz: string }): ActionInput | null {
-  const note = live<DayNote>(records, 'dayNote').find((n) => n.day === day);
-  if (note) {
-    if (!!note.foodComplete === on) return null;
-    return { type: 'food.complete', label: on ? 'Marked the day complete' : 'Day no longer complete', ops: [{ op: 'update', id: note.id, set: { foodComplete: on } }] };
+  // a day can have two: the mark made here, and what he wrote on it in old Aven
+  const notes = live<DayNote>(records, 'dayNote').filter((n) => n.day === day), marked = notes.filter((n) => n.foodComplete);
+  if (marked.length > 0 === on) return null;
+  if (notes.length) {
+    return { type: 'food.complete', label: on ? 'Marked the day complete' : 'Day no longer complete', ops: (on ? notes.slice(0, 1) : marked).map((n) => ({ op: 'update', id: n.id, set: { foodComplete: on } })) };
   }
-  if (!on) return null;
   const record = { id: newId('dn'), kind: 'dayNote', at: w.at, tz: w.tz, day, foodComplete: true } as NewRecord;
   return { type: 'food.complete', label: 'Marked the day complete', ops: [{ op: 'create', record }] };
 }

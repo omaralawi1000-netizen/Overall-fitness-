@@ -137,8 +137,9 @@ has passed its whole test yet; 2 and 10 are the closest.
 - **Missing.**
   - The final app id and app-signing key first, so his data moves once and never again (master plan 3.5, PR #163).
   - Before moving day: a place in the data, or his yes to leave it in old Aven, for: progress photos, weekly
-    reviews, daily notes, old Coach chats, dictation choices, training goal and equipment. Body water, bone and skin
-    temperature are dropped today without a word (`importOld.ts`); the report has to name what stays behind.
+    reviews, old Coach chats, dictation choices, training goal and equipment. *24 Dec:* what he wrote on a day comes along now, food in a
+    meal of his own keeps that meal's name (it came in as "Meal_k3j9"), and the report names what stays: favourites, body water, bone and
+    temperature, and the watch workouts he deleted. The reader for the watch (8) needs that last list, or they come back.
   - The watch's detail by the minute (heart, sleep stages) was never in old Aven's backup. It has to be read again from
     Android (8), or old nights keep only their totals.
 - **Better this time.** The backup says what is in it, how old it is and where it lies (#166 §9.1).

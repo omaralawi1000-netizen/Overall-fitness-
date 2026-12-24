@@ -25,7 +25,7 @@ export type Fields = Record<string, unknown>;
 /** Bookkeeping, and `hcId`, which only the activity matching reads (importOld.ts `sameActivities`). */
 const NEVER = ['id', 'kind', 'v', 'createdAt', 'updatedAt', 'rev', 'stamp', 'source', 'tz', 'deleted', 'builtFrom', 'legacyImport', 'hcId'];
 /** `at` that is only the time of the import, or a day's noon in whatever zone the phone was in. */
-const NO_TIME: Kind[] = ['exercise', 'plan', 'settings', 'routine', 'foodItem', 'healthDay', 'measurement'];
+const NO_TIME: Kind[] = ['exercise', 'plan', 'settings', 'routine', 'foodItem', 'healthDay', 'measurement', 'dayNote'];
 const counts = (kind: Kind, f: string) => !NEVER.includes(f) && !(f === 'at' && NO_TIME.includes(kind)) && !(kind === 'memory' && ['day', 'validFrom', 'lastSeen'].includes(f));
 
 /** The fields that say something about the thing itself. */

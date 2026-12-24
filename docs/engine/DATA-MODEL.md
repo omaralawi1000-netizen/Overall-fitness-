@@ -289,10 +289,13 @@ everyday step reads are counted and must not grow with history.
   become `planned`), custom exercises, routines and the plan, logged food (with its frozen numbers, estimate flag, quick
   entries), own foods, recipes and saved meals (→ `foodItem`; logged foods that came from one point at it), water, bodyweight, measurements, activities (wrestling and the rest), steps and health days, memory notes
   (→ memory cards, goals kept), and settings (language, day start, week start, units, rest, targets, the calorie goals he had before as `targetsWas`, and his own weight jump per exercise as `weightSteps`).
+  What he wrote on a day in old Aven's Food menu comes as a day note (24 Dec), which the Coach reads when it looks back, and food in a meal of his own
+  keeps that meal's name. Left behind, and the report says so: favourite foods, body water, bone and temperature, and the list of watch workouts he
+  deleted (`hcGone`: the reader for the watch should ask for it, or they come back).
   Stairs, warm-ups and recovery come over as what they are; earlier imports, which filed them under "other", are corrected.
 - **Skipped, with the reason in the report**: a workout still running in old Aven ("finish it there first"),
   remembered dictation choices (they come with the Food phase; importing again then adds them without duplicates), heavy-day catch-ups (Coach phase), weekly
-  reviews, daily notes, progress photos and the Coach chat archive (Progress and Coach phases), and demo data.
+  reviews, progress photos and the Coach chat archive (Progress and Coach phases), and demo data.
 - **Never duplicates**: ids come from the old ids. A record already here is brought up to date (next section); one the person deleted here stays
   deleted; one an Undo took back (Undo of the import itself) comes back when the person imports again. The automatic
   import on every open (Coach page) leaves an Undo alone. Old Aven makes every id unique; if a hand-edited file repeats
