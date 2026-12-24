@@ -54,6 +54,7 @@ Laws that hold for all three:
 1. **If it would have to scroll, it is a full screen.** That settles every case nobody thought of.
 2. **Never a pop-up on a pop-up.** If a small one needs more, that same glass grows to the full screen. A small one may open over a full page (the + on the Weight page).
 3. **The widget is the button.** Tapping a widget opens its page from every size, small, square, wide, big or out of a stack; it is the same page and the same movement. A + on a widget is the quick way: it opens the small pop-up and never the page.
+   **He can choose, widget by widget** (24 Dec 17:22: "when I have a small widget, it can still animate very good into a pop-up or full screen or something like that if I set it to that, so it animates everything"). While editing, each widget has one switch: opens as a pop-up, or full screen. It starts on full screen. The pop-up is the top of that same page in a smaller glass: the number, the chart, one line from the Coach. Pull it up and the same glass grows into the full page.
 4. Deeper in a page (a night in Sleep, a set list in a workout) the line he tapped opens in the same way. Back goes one step up, the X closes the whole page.
 5. The phone's Back, a swipe down, the X and a tap beside it are the same movement: back into where it came from. If he has moved or resized that widget meanwhile, it goes back to where it is now.
 6. Frosted from the first picture. Name, picture, number and line travel; nothing is swapped for a copy.
