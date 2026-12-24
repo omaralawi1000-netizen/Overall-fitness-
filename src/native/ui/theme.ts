@@ -57,6 +57,8 @@ export interface Look {
   scrim: string;
   /** a sheet's own fill */
   sheet: string;
+  /** a word that takes something away, or says what went wrong: readable on this tone's cards and sheets */
+  danger: string;
 }
 
 /**
@@ -126,6 +128,7 @@ function lookFor(sky: Sky): Look {
     bar: BAR[w.tone],
     scrim: light ? 'rgba(10,14,30,0.32)' : 'rgba(0,0,0,0.5)',
     sheet: light ? '#F4F6FC' : '#211B4E',
+    danger: light ? '#C2372E' : '#FF9A94',
   };
 }
 

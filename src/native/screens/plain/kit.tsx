@@ -76,7 +76,7 @@ export function Rows({ items, empty }: { items: RowItem[]; empty?: string }) {
         const inner = (
           <>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[TYPE.body, { color: r.danger ? '#C2372E' : ink.ink }]}>{r.label}</Text>
+              <Text style={[TYPE.body, { color: r.danger ? look.danger : ink.ink }]}>{r.label}</Text>
               {r.sub ? <Text style={[TYPE.small, { color: ink.soft }]}>{r.sub}</Text> : null}
             </View>
             {r.value ? <Text style={[TYPE.body, styles.value, { color: ink.soft }]}>{r.value}</Text> : null}
@@ -143,7 +143,7 @@ export function openForm(o: {
   openSheet((close) => <Form {...o} close={close} />, { tall: true });
 }
 function Form({ title, note, fields, button, save: onSave, more, close }: Parameters<typeof openForm>[0] & { close: () => void }) {
-  const { ink } = useLook();
+  const look = useLook(), ink = look.ink;
   const [v, setV] = useState<Values>(() => Object.fromEntries(fields.map((f) => [f.key, f.value ?? (f.kind === 'day' ? f.today : '')])));
   const [why, setWhy] = useState('');
   // from the tap until it is known not to be saved: a second tap, also one while the sheet slides away, never saves twice
@@ -172,11 +172,11 @@ function Form({ title, note, fields, button, save: onSave, more, close }: Parame
                 keyboardType={f.kind === 'number' ? 'decimal-pad' : 'default'} style={[styles.input, { color: ink.ink, backgroundColor: ink.track }]} />}
           </View>
         ))}
-        {why ? <Text accessibilityLiveRegion="polite" style={[TYPE.body, { color: '#C2372E' }]}>{why}</Text> : null}
+        {why ? <Text accessibilityLiveRegion="polite" style={[TYPE.body, { color: look.danger }]}>{why}</Text> : null}
         <Button label={button ?? L('Save', 'Gem')} onPress={() => void act(() => onSave(v))} />
         {more?.map((m) => (
           <Press key={m.label} label={m.label} onPress={() => void act(m.onPress)} style={styles.more}>
-            <Text style={[TYPE.title, { color: m.danger ? '#C2372E' : ink.ink }]}>{m.label}</Text>
+            <Text style={[TYPE.title, { color: m.danger ? look.danger : ink.ink }]}>{m.label}</Text>
           </Press>
         ))}
       </KeyboardAwareScrollView>}</Scrolls>

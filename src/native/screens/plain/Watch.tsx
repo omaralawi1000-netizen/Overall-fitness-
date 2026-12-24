@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { deviceTz, wallClock } from '../../../engine/time';
 import { WATCH_KINDS, type WatchKind } from '../../../health/watch';
-import { connect, disconnect, openPermissions, readAgain, setSending, syncNow, takeOut, useWatchView } from '../../data/watch';
+import { connect, disconnect, openPermissions, readAgain, sendsAtOnce, setSending, syncNow, takeOut, useWatchView } from '../../data/watch';
 import { toast } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
 import { Button, Note, openMenu, Rows } from './kit';
@@ -39,7 +39,9 @@ export function WatchPage() {
   if (!kept.on) {
     return (
       <Screen title={L('Watch', 'Ur')} back>
-        <Note>{L('Sleep, heart rate, steps, workouts and weight come in by themselves, and your weight and food show up in Samsung Health. Android asks once: turn on everything.', 'Søvn, puls, skridt, træning og vægt kommer ind af sig selv, og din vægt og mad vises i Samsung Health. Android spørger én gang: slå alt til.')}</Note>
+        <Note>{L('Sleep, heart rate, steps, workouts and weight come in by themselves.', 'Søvn, puls, skridt, træning og vægt kommer ind af sig selv.')} {sendsAtOnce()
+          ? L('Your weight and food are sent to Samsung Health.', 'Din vægt og mad sendes til Samsung Health.')
+          : L('Your weight and food are only sent to Samsung Health if you turn that on afterwards.', 'Din vægt og mad sendes kun til Samsung Health, hvis du slår det til bagefter.')} {L('Android asks once: turn on everything.', 'Android spørger én gang: slå alt til.')}</Note>
         <Button label={L('Connect', 'Forbind')} onPress={() => void ask()} />
       </Screen>
     );
