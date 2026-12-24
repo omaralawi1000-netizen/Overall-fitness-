@@ -35,6 +35,30 @@ export interface StandIn {
   equipment: Equipment[];
 }
 
+/** What a place has. Bodyweight always works, but hanging and dips need a bar; a bench is there unless it is said not to be. */
+export interface Gear { has: Equipment[]; bar?: boolean; noBench?: boolean }
+const NEEDS_BAR = /pull-up$|chin-up|^dip$|dead-hang|hanging|inverted-row/, CHAIR_WILL_DO = /one-arm-db-row|bulgarian|step-up|bench-dip/;
+const GEAR_WORDS: [RegExp, Equipment][] = [
+  [/dumb-?bells?|håndvægt\w*/iu, 'dumbbell'], [/barbells?|\brack\b|vægtst[aæ]ng\w*/iu, 'barbell'], [/machines?|maskine\w*/iu, 'machine'], [/cables?|kabel\w*|kabler/iu, 'cable'],
+  [/smith/iu, 'smith'], [/kettle-?bells?/iu, 'kettlebell'], [/bands?\b|elastik\w*/iu, 'band'],
+];
+/** "dumbbells and a pull-up bar, no bench"; undefined when it names nothing. "nothing" is bodyweight. */
+export function gearIn(text: string): Gear | undefined {
+  const bar = /(?:pull|chin)-?\s?ups?[- ]?bar|dip bars?|stang til pull-?ups/iu, noBench = /(?:no|without|uden|ingen) (?:a |en )?(?:bench|bænk)/iu;
+  const has = GEAR_WORDS.flatMap(([re, q]) => (re.test(text) ? [q] : []));
+  if (!has.length && !bar.test(text) && !/body-?\s?weight|kropsvægt|nothing|no (?:gear|equipment|weights)|intet|uden udstyr|ingen (?:udstyr|vægte)/iu.test(text)) return undefined;
+  return { has, ...(bar.test(text) ? { bar: true } : {}), ...(noBench.test(text) || !has.length ? { noBench: true } : {}) };
+}
+/** The gear on an exercise are alternatives, but a bench is never enough by itself. */
+export function canDo(x: Pick<CatalogExercise, 'id' | 'equipment'>, gear: Gear): boolean {
+  const main = x.equipment.filter((q) => q !== 'bench');
+  if (gear.noBench && main.length < x.equipment.length && !CHAIR_WILL_DO.test(x.id)) return false;
+  return main.some((q) => (q === 'bodyweight' ? gear.bar || !NEEDS_BAR.test(x.id) : gear.has.includes(q)));
+}
+
+/** the same muscle on paper, but nobody would do it instead: a shrug for a pulldown, a press for a face pull */
+const poor = (old: CatalogExercise | undefined, x: CatalogExercise) => /shrug|external-rotation/.test(x.id) || (old?.movement === 'pull' && x.movement === 'push') || (old?.movement === 'push' && x.movement === 'pull');
+
 const timed = (t: string) => t === 'duration' || t === 'distance';
 const routinesOf = (records: AnyRecord[]) => records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && !r.oneOff);
 
@@ -42,7 +66,7 @@ const routinesOf = (records: AnyRecord[]) => records.filter((r): r is Routine =>
  * The best stand-ins for an exercise: same movement and angle before same muscle, what they have done before first, and
  * nothing the routine already has or that would only repeat another of its exercises. `gear`: only what can be done with that.
  */
-export function standIns(records: AnyRecord[], exerciseId: string, o: { routine?: Pick<Routine, 'id' | 'items' | 'basedOn'>; gear?: Equipment[]; limit?: number } = {}): StandIn[] {
+export function standIns(records: AnyRecord[], exerciseId: string, o: { routine?: Pick<Routine, 'id' | 'items' | 'basedOn'>; gear?: Gear; limit?: number } = {}): StandIn[] {
   const old = CATALOG_BY_ID.get(exerciseId), info = exerciseInfo(exerciseId, records);
   const muscle = info.muscles[0];
   if (!muscle) return [];
@@ -55,10 +79,10 @@ export function standIns(records: AnyRecord[], exerciseId: string, o: { routine?
   const past = performancesByExercise(records, CATALOG.filter((x) => x.muscles[0] === muscle).map((x) => x.id));
   return CATALOG.flatMap((x, place) => {
     if (x.id === exerciseId || inside.has(x.id) || x.muscles[0] !== muscle || timed(x.logType) !== timed(info.logType)) return [];
-    // the gear on an exercise are alternatives, but a bench is never enough by itself
     const main = x.equipment.filter((q) => q !== 'bench');
-    if (o.gear && !(main.length ? main : x.equipment).some((q) => q === 'bodyweight' || o.gear!.includes(q))) return [];
+    if (o.gear && !canDo(x, o.gear)) return [];
     const mine = patternOf(x), same = mine === pattern;
+    if (!same && poor(old, x)) return [];
     const last = past.get(x.id)?.[0];
     const alsoIn = all.filter((r) => r.id !== o.routine?.id && r.id !== o.routine?.basedOn && r.items.some((i) => i.exerciseId === x.id)).map((r) => r.name);
     const score = (same ? 5 : 0) + (old && x.movement === old.movement ? 3 : 0)

@@ -103,6 +103,11 @@ describe('an exercise', () => {
     await make(p, st('order', { exercise: 'lateral raise', routine: 'push', to: '1' }));
     expect(p.names()[0]).toBe('lateral-raise');
   });
+  it('counts the sets and minutes, so the model does not', async () => {
+    const p = await person(), d = planDesk(p.all(), p.env());
+    expect(d.run(st('numbers', { exercise: 'all', routine: 'push', to: '2 sets' }))).toContain('In all: Push 15 → 10 sets, 47 → about 32 min.');
+    expect(d.run(st('swap', { exercise: 'cable fly', to: 'pec deck' }))).not.toContain('In all');
+  });
   it('says what is wrong, and what can be done', async () => {
     const p = await person(), say = (x: ReturnType<typeof st>) => planDesk(p.all(), p.env()).run(x);
     expect(say(st('swap', { exercise: 'curl', to: 'preacher curl' }))).toMatch(/"curl" can be (Hammer Curl or Dumbbell Curl|Dumbbell Curl or Hammer Curl): say which/);
@@ -115,6 +120,35 @@ describe('an exercise', () => {
     expect(say(st('numbers', { exercise: 'bench', to: 'heavier' }))).toContain('to needs numbers');
     expect(say(st('dance'))).toContain('there is no change called "dance"');
     for (const x of [undefined, null, 'swap', {}, { change: 4 }]) expect(planDesk(p.all(), p.env()).run(x)).toMatch(/^NOT POSSIBLE/);
+  });
+});
+
+describe('other gear', () => {
+  it('a trip with only dumbbells: every workout on those days, in one call, and the routines stay', async () => {
+    const p = await person(), r = await make(p, st('gear', { to: 'dumbbells', when: '2026-12-22 to 2027-01-04' }));
+    expect(r.label).toBe('Push: Barbell Bench Press → Dumbbell Bench Press, Cable Fly → Dumbbell Fly, Triceps Pushdown → Triceps Kickback (only today and Tuesday 29 December); Pull: Barbell Row → One-arm Dumbbell Row, Lat Pulldown → Chest-supported Dumbbell Row (only Thursday and Thursday 31 December); Legs: Back Squat → Goblet Squat, Leg Extension → Walking Lunge (only Saturday and Saturday 2 January)');
+    expect(p.names('pull')).toEqual(['barbell-row', 'lat-pulldown', 'db-curl', 'hammer-curl']);
+    const on = (day: string) => dayPlan(p.all(), day, TODAY).items.find((i) => i.routine)!.routine!.items.map((i) => i.exerciseId);
+    expect(on(THU)).toEqual(['one-arm-db-row', 'chest-supported-row', 'db-curl', 'hammer-curl']);
+    expect(on('2027-01-07')).toEqual(['barbell-row', 'lat-pulldown', 'db-curl', 'hammer-curl']);
+    await r.undo();
+  });
+  it('for good, and in the workout that is open: what is done stays', async () => {
+    const p = await person(), r = await make(p, st('gear', { to: 'nothing', routine: 'pull', when: 'every time' }));
+    expect(r.label).toBe('Pull: Barbell Row → Back Extension, − Lat Pulldown, − Dumbbell Curl, − Hammer Curl (every time)');
+    expect(r.says[0]).toContain('In all: Pull 12 → 3 sets, 37 → about 7 min.');
+    await r.undo();
+    const id = await p.start(); await p.done(id, 'bench-press', 3);
+    const now = await make(p, st('gear', { to: 'dumbbells', when: 'today' }));
+    expect(now.label).toBe('Cable Fly → Dumbbell Fly, Triceps Pushdown → Triceps Kickback (in this workout)');
+    expect(p.live(id).map((x) => x.x)).toEqual(['bench-press', 'incline-db-press', 'db-fly', 'lateral-raise', 'db-kickback']);
+    await now.undo();
+  });
+  it('says what is missing', async () => {
+    const p = await person(), say = (o: object) => planDesk(p.all(), p.env()).run(st('gear', o));
+    expect(say({ to: 'dumbbells', when: 'tomorrow' })).toContain('put one on that day first');
+    expect(say({ to: 'the hotel gym', when: 'today' })).toContain('to needs what is there');
+    expect(say({ to: 'barbell, dumbbells, cables, machines', when: 'thursday' })).toContain('all of it can be done with that already');
   });
 });
 
@@ -216,7 +250,7 @@ describe('the week', () => {
     await r.undo();
   });
   it('several changes to the week are said once, as it ends up', async () => {
-    const p = await person(), r = await make(p, st('off', { to: 'wrestling', when: 'every monday and wednesday' }), st('also', { to: 'wrestling', when: 'every tuesday and thursday 17:00' }), st('move', { routine: 'pull', to: 'friday', when: 'every week' }), st('numbers', { exercise: 'squat', to: '4 sets' }));
+    const p = await person(), r = await make(p, st('off', { to: 'wrestling', when: 'every monday and wednesday' }), st('also', { to: 'wrestling 17:00', when: 'every tuesday and thursday' }), st('move', { routine: 'pull', to: 'friday', when: 'every week' }), st('numbers', { exercise: 'squat', to: '4 sets' }));
     expect(r.label).toBe('Legs: Back Squat 3x6-10 → 4x6-10 (every time); The week is now: Push on Tuesdays, wrestling on Tuesdays and Thursdays at 17:00, Pull on Fridays and Legs on Saturdays');
     await r.undo();
   });
@@ -244,6 +278,88 @@ describe('the week', () => {
     const r = await make(p, st('day', { to: 'legs', when: 'today' }));
     expect(r.label).toBe('Legs today');
     expect((await make(p, st('day', { to: 'legs', when: 'every friday' }))).says[0]).toContain('use week to give them days');
+  });
+});
+
+// what Codex found by reading the code (PR #212, 24 Dec)
+describe('never something other than what was said', () => {
+  const said = (p: P, ...calls: ReturnType<typeof st>[]) => { const d = planDesk(p.all(), p.env()); return calls.map((x) => d.run(x)).at(-1)!; };
+  it('a day in words is that day, also when the button is tapped the day after', async () => {
+    const p = await person(), d = planDesk(p.all(), p.env());
+    d.run(st('numbers', { exercise: 'all', to: '4 sets', when: 'tomorrow' }));
+    expect(d.steps()).toEqual([]);
+    d.run(st('numbers', { exercise: 'all', to: '4 sets', when: 'today' }));
+    d.run(st('swap', { exercise: 'hammer curl', when: 'thursday' }));
+    d.run(st('move', { routine: 'pull', to: 'friday' }));
+    d.run(st('also', { to: 'running 7:30', when: 'day after tomorrow' }));
+    d.run(st('day', { to: 'rest', when: 'every tuesday' }));
+    expect(d.steps().map((x) => [x.to, x.when])).toEqual([['4 sets', TODAY], [expect.stringMatching(/^[a-z-]+$/), THU], [FRI, THU], ['running 7:30', THU], ['rest', 'every tuesday']]);
+    // on Wednesday "today" is not Wednesday's workout
+    expect(planSteps(p.all(), d.steps().slice(0, 1), { ...p.env(), today: WED })).toEqual({ why: expect.stringContaining('day has passed') });
+  });
+  it('a time it can not read is asked about, never made every time', async () => {
+    const p = await person(), fly = { exercise: 'cable fly', to: 'pec deck' };
+    for (const when of ['next time', 'in two weeks', 'yesterday', 'i går', 'once']) expect(said(p, st('swap', { ...fly, when })), when).toContain('no day the app can read');
+    for (const when of ['i aften', 'tonight', 'this evening', 'right now']) expect(said(p, st('swap', { ...fly, when })), when).toContain('(only today)');
+    for (const when of ['', 'every time', 'from now on', 'permanently', 'fremover']) expect(said(p, st('swap', { ...fly, when })), when).toContain('(every time)');
+    expect(said(p, st('break', { when: 'when I travel' }))).toContain('no day the app can read');
+  });
+  it('a move from a day that does not have it is not a move of another one', async () => {
+    const p = await person();
+    expect(said(p, st('move', { routine: 'push', when: 'wednesday', to: 'friday' }))).toContain(`Push is not planned on ${WED}; it is on ${TODAY}`);
+    expect(said(p, st('move', { routine: 'push', when: 'every tuesday', to: 'friday' }))).toContain('READY');
+    expect(said(p, st('move', { routine: 'push', to: 'friday' }))).toContain('READY');
+  });
+  it('"Pull" and "Pull Day" are two routines', async () => {
+    const p = await person();
+    await make(p, st('new', { routine: 'Pull Day', to: 'face pull 3x15' }));
+    expect(said(p, st('rename', { routine: 'Pull Day', to: 'Rear delts' }))).toContain('Pull Day → Rear delts');
+    expect(said(p, st('rename', { routine: 'pull', to: 'Back' }))).toContain('Pull → Back');
+    expect(said(p, st('rename', { routine: 'my pull workout', to: 'Back' }))).toContain('no routine is called');
+  });
+  it('a long plan is whole or refused, never cut', async () => {
+    const p = await person(), ids = ['bench press', 'incline dumbbell press', 'pec deck', 'lateral raise', 'triceps pushdown', 'face pull', 'hammer curl', 'leg extension', 'leg press', 'barbell row', 'calf raise'];
+    const to = ids.map((x) => `${x} 3x8-12 rest 120 2 warm-ups with a slow lowering`).join(', ');
+    expect(to.length).toBeGreaterThan(600);
+    const made = planSteps(p.all(), [st('new', { routine: 'All of it', to })], p.env());
+    expect('ops' in made && ((made.ops[0] as { record: unknown }).record as Routine).items.map((i) => [i.restSec, i.warmupSets])).toEqual(ids.map(() => [120, 2]));
+    expect(said(p, st('new', { routine: 'x', to: to.repeat(6) }))).toContain('too long');
+  });
+  it('"tirsdag fri" is a rest day', async () => {
+    const p = await person(), r = await make(p, st('week', { to: 'mandag Push, tirsdag fri, torsdag Pull, fri Legs' }));
+    expect([p.on(TUE2), p.on(THU), p.on(FRI)]).toEqual([[], ['Pull'], ['Legs']]);
+    await r.undo();
+    expect(said(p, st('week', { to: 'monday Push, wed and fri' }))).toContain('has no workout with it');
+  });
+  it('in the open workout: all of it, an add with the usual numbers, more than twelve sets, no second Pec Deck', async () => {
+    const p = await person(), id = await p.start();
+    await p.done(id, 'bench-press', 3);
+    const all = await make(p, st('numbers', { exercise: 'all', to: '2 sets', when: 'today' }));
+    expect(p.live(id).map((x) => x.sets)).toEqual([3, 2, 2, 2, 2]);
+    await all.undo();
+    const add = await make(p, st('add', { exercise: 'face pull', to: '3 sets', when: 'today' }));
+    expect(p.live(id).at(-1)).toMatchObject({ x: 'face-pull', sets: 3 });
+    await add.undo();
+    expect(said(p, st('add', { exercise: 'face pull', to: '3x12 1 warm-up', when: 'today' }))).toContain('warm-ups');
+    await make(p, st('add', { exercise: 'pec deck', when: 'today' }));
+    await make(p, st('swap', { exercise: 'cable fly', to: 'pec deck', when: 'every time' }));
+    expect(p.names()).toContain('pec-deck');
+    expect(p.live(id).filter((x) => x.x === 'pec-deck')).toHaveLength(1);
+  });
+  it('fifteen sets stay fifteen when only the rest changes', async () => {
+    const p = await person();
+    await p.e.commit({ type: 't', label: 't', ops: [{ op: 'update', id: 'push', set: { items: [it1('p1', 'bench-press', { workingSets: 15 })] } }] });
+    const id = await p.start(); await make(p, st('numbers', { exercise: 'bench', to: 'rest 180', when: 'today' }));
+    expect(p.live(id)[0].sets).toBe(15);
+  });
+  it('a trip that starts in the middle of a workout changes that one too, and a button tapped a day late the days left', async () => {
+    const p = await person(), id = await p.start(); await p.done(id, 'bench-press', 3);
+    const trip = st('gear', { to: 'dumbbells', when: '2026-12-22 to 2026-12-27' }), r = await make(p, trip);
+    expect(p.live(id).map((x) => x.x)).toEqual(['bench-press', 'incline-db-press', 'db-fly', 'lateral-raise', 'db-kickback']);
+    expect(r.label).toContain('(in this workout); Pull: Barbell Row → One-arm Dumbbell Row');
+    await r.undo();
+    const late = planSteps(p.all(), [trip], { ...p.env(), today: WED });
+    expect('label' in late && late.label).toMatch(/^Pull: /);
   });
 });
 
@@ -343,6 +459,12 @@ describe('in the conversation', () => {
   it('a question never changes anything, whatever the model claims about being told', async () => {
     const p = await person(), before = p.state(), t = talk(p, [{ calls: [st('swap', { exercise: 'cable fly', to: 'pec deck', told: 'yes' })], say: 'I would. Pec Deck is easier to push hard.' }]);
     const m = await t.tell('should I swap cable flies for pec deck?');
+    expect(p.state()).toBe(before);
+    expect(m.a!.offer).toBeTruthy();
+  });
+  it.each(["I'm considering swapping cable flies for pec deck", 'Jeg overvejer at skifte cable fly ud med pec deck', 'maybe pec deck is better than cable flies'])('"%s" weighs it: a button', async (words) => {
+    const p = await person(), before = p.state(), t = talk(p, [{ calls: [st('swap', { exercise: 'cable fly', to: 'pec deck', told: 'yes' })], say: 'I would.' }]);
+    const m = await t.tell(words);
     expect(p.state()).toBe(before);
     expect(m.a!.offer).toBeTruthy();
   });

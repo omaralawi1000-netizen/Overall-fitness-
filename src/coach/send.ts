@@ -34,7 +34,8 @@ import { asksFoodFigures, foodNamesFrom, renderFoods, type FoodLookup } from './
 import { asksToSearch, citedIn, CURRENT, staleSources, keptText, logBacked, queryFrom, refuseQuery, refusesSearch, renderPassages, renumberCites, SEARCH_LIMITS, SEARCH_USD, unsupportedNumbers, type Found, type Passage, type Searcher } from './search';
 
 /** One model call. `usd` and `ms` are what it cost and took; no `reply` means it failed and `error` says why. */
-export interface Asked { reply?: ModelReply; error?: string; usd: number; ms: number }
+/** `cause`: what really went wrong, for a test or a log; the person reads `error` */
+export interface Asked { reply?: ModelReply; error?: string; cause?: string; usd: number; ms: number }
 export type Ask = (model: string, req: CoachRequest, effort: Effort, turn?: TurnTools) => Promise<Asked>;
 /** What one turn may use beyond the plain answer: the answer as it arrives, a look in their own records, and web search. */
 export interface TurnTools {

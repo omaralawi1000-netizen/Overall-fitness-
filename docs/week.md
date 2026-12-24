@@ -88,7 +88,8 @@ What can take the place of an exercise, best first, for the Coach and for the sw
 - Each exercise has a kind of movement finer than its muscle (`patternOf`): a row and a pulldown are both a pull and don't replace each other; flat, incline and low presses
   are three things; a fly is not a press. Worked out from the catalogue's own fields and ids, so a new exercise needs nothing extra.
 - Order: the same movement, then the same kind on the same muscle, then what else it trains. One he has done before and gear he already uses win between two alike. One another day has
-  already goes down; one this routine has is never offered. `gear` keeps only what can be done with that ("only dumbbells"). A plank never replaces a crunch.
+  already goes down; one this routine has is never offered. A plank never replaces a crunch, a shrug a pulldown, or a press a face pull.
+- `gear` keeps only what can be done there. `gearIn` reads it from words ("dumbbells, no bench", "elastikker"); bodyweight always works, but pull-ups, dips and hanging need a bar, and a bench is there unless they say not.
 - `planCheck`: exercises of one routine with the same movement, planned sets a week per muscle (a helping muscle counts half), and muscles with none. It counts the plan, not what was done.
 - His own exercises are found by name but not offered as stand-ins yet: the app doesn't know their movement.
 

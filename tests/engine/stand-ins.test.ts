@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../../src/engine/data/exercises';
 import type { AnyRecord } from '../../src/engine/model';
-import { patternOf, planCheck, standIns } from '../../src/engine/stand-ins';
+import { canDo, gearIn, patternOf, planCheck, standIns } from '../../src/engine/stand-ins';
 
 const it1 = (exerciseId: string, workingSets = 3) => ({ id: `i-${exerciseId}`, exerciseId, warmupSets: 0, workingSets, repMin: 6, repMax: 10, restSec: 120 });
 const routine = (id: string, name: string, ...items: ReturnType<typeof it1>[]) => ({ id, kind: 'routine', name, items, at: 0, tz: 'Europe/Copenhagen', rev: 1, updatedAt: 0 }) as unknown as AnyRecord & { items: never[] };
@@ -35,10 +35,27 @@ describe('stand-ins', () => {
     expect(got.find((x) => x.id === 'pec-deck')!.alsoIn).toEqual(['Arms']);
   });
   it('only what can be done with the gear at hand', () => {
-    const at = standIns([], 'bench-press', { gear: ['dumbbell'], limit: 40 });
+    const at = standIns([], 'bench-press', { gear: { has: ['dumbbell'] }, limit: 40 });
     expect(at.length).toBeGreaterThan(2);
     expect(at.every((x) => x.equipment.some((q) => q === 'dumbbell' || q === 'bodyweight'))).toBe(true);
     expect(at.map((x) => x.id)).toContain('db-bench-press');
+  });
+  it('reads what a place has, in both languages', () => {
+    expect(gearIn('dumbbells')).toEqual({ has: ['dumbbell'] });
+    expect(gearIn('machines and cables')).toEqual({ has: ['machine', 'cable'] });
+    expect(gearIn('håndvægte og elastikker, uden bænk')).toEqual({ has: ['dumbbell', 'band'], noBench: true });
+    expect(gearIn('nothing')).toEqual({ has: [], noBench: true });
+    expect(gearIn('a pull-up bar')).toEqual({ has: [], bar: true, noBench: true });
+    expect(gearIn('hotel gym')).toBeUndefined();
+    const can = (id: string, gear: string) => canDo(CATALOG.find((x) => x.id === id)!, gearIn(gear)!);
+    expect([can('db-bench-press', 'dumbbells'), can('db-bench-press', 'dumbbells, no bench'), can('one-arm-db-row', 'dumbbells, no bench')]).toEqual([true, false, true]);
+    expect([can('pull-up', 'dumbbells'), can('pull-up', 'dumbbells and a pull-up bar'), can('push-up', 'nothing'), can('bench-press', 'dumbbells')]).toEqual([false, true, true, false]);
+  });
+  it('never a shrug for a pulldown or a press for a face pull', () => {
+    const first = (id: string, gear: string) => standIns([], id, { gear: gearIn(gear)! }).map((x) => x.id);
+    expect(first('lat-pulldown', 'dumbbells, no bench')).not.toContain('shrug');
+    expect(first('face-pull', 'nothing')).toEqual([]);
+    expect(first('lateral-raise', 'bands')).not.toContain('cable-external-rotation');
   });
   it('every exercise with a like has one, never itself, and never a plank for a crunch', () => {
     for (const x of CATALOG) {

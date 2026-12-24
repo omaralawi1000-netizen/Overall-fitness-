@@ -638,7 +638,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     // "set protein to 180", then "hmm 175"
     const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
     const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
-    const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? tells('change_plan', ctx.personText) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
+    const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? tellsPlan('change_plan', ctx.personText) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
     const checked = agreed || amountAnswer || local || (trusted && !recipe) ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);

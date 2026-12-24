@@ -72,6 +72,7 @@ const TOUR: { id: string; lang?: 'da'; say: string[] }[] = [
   { id: 'two', say: ['3 sets is too much for me on everything, do 2', 'why did you change that?'] },
   { id: 'skulder', lang: 'da', say: ['skift bænkpres ud med noget andet indtil min skulder er god igen', 'er min plan egentlig god?'] },
   { id: 'spain', say: ["I'm in Spain from Monday till the 4th, the hotel gym only has dumbbells", 'yes do that'] },
+  { id: 'maybe', say: ["I'm considering swapping cable flies for the pec deck", 'ok, but only on tuesday'] },
   { id: 'calves', say: ['add something for calves and abs where it fits', 'less, that day is long enough already'] },
   { id: 'app', say: ['where do I change my calorie target?', 'just set it to 2600'] },
   { id: 'remind', say: ['remind me to take creatine at 9 tonight'] },
@@ -91,14 +92,16 @@ it('tour', async () => {
     let now = at(TODAY, '14:00'); const lang = c.lang ?? 'en';
     const e = await Engine.open({ idb: new IDBFactory(), name: `a2.tour.${c.id}`, now: () => now, tz: () => TZ });
     await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: person(lang).map((record) => ({ op: 'create' as const, record })) });
+    // the person reads "didn't come through"; what really went wrong goes in the report
+    let cause = ''; const real = claudeAsk(() => key, { lang: () => lang }), claude: typeof real = async (...a) => { const r = await real(...a); cause = r.cause ?? ''; return r; };
     const map = new Map<string, string>();
     const kept: Kept = { get: <T,>(k: string, d: T) => (map.has(k) ? JSON.parse(map.get(k)!) as T : d), put: (k, v) => { map.set(k, JSON.stringify(v)); return true; } };
-    const chat = coachChat({ engine: () => e, hasKey: () => !phone, kept, lang: () => lang, tz: () => TZ, now: () => now, ...(process.env.SEARCH ? { search: { searcher: async () => ({ passages: [], ms: 1, error: 'no search in the tour' }), on: () => true } } : {}), ask: phone ? async () => ({ error: 'NEEDS THE AI', usd: 0, ms: 0 }) : claudeAsk(() => key, { lang: () => lang }), foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../src/food/for-coach')).lookupFoods(name, f) } as never);
+    const chat = coachChat({ engine: () => e, hasKey: () => !phone, kept, lang: () => lang, tz: () => TZ, now: () => now, ...(process.env.SEARCH ? { search: { searcher: async () => ({ passages: [], ms: 1, error: 'no search in the tour' }), on: () => true } } : {}), ask: phone ? async () => ({ error: 'NEEDS THE AI', usd: 0, ms: 0 }) : claude, foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../src/food/for-coach')).lookupFoods(name, f) } as never);
     const lines = [`== ${c.id}`];
     for (const said of c.say) {
       now += 60_000; const local = chat.canAnswerLocally(said);
       chat.mine(said); const t0 = Date.now(); const r = await chat.answer(said);
-      if (!r.ok) { lines.push(`ME: ${said}`, `  FAILED: ${r.error}`); break; }
+      if (!r.ok) { lines.push(`ME: ${said}`, `  FAILED: ${r.error} [${cause}]`); break; }
       const a = r.msg.a!; usd += a.usd ?? 0;
       lines.push(`ME: ${said}`, `  COACH [${a.model}, ${a.tier ?? ''}, local=${local}, ${Date.now() - t0} ms, $${(a.usd ?? 0).toFixed(4)}${a.fellBack ? ', FELL BACK' : ''}]: ${cardText(r.msg)}`, `  did: ${a.did.map((d) => d.label).join(' | ') || '-'}   button: ${JSON.stringify((a as never as { offer?: unknown }).offer ?? null)}   deeper=${chat.canThinkDeeper(r.msg.id)}   chart=${JSON.stringify((a as never as { show?: unknown }).show ?? null)}`);
     }

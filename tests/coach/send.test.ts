@@ -322,6 +322,18 @@ describe('the phone call to Claude', () => {
     const cut = claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async () => new Response('{"stop_rea', { status: 200 }) });
     expect(await cut('claude-haiku-5-5', req, 'medium')).toMatchObject({ error: 'No connection. Try again.' });
   });
+  it('an answer nothing can read is asked for once more, without tools; the second time it says so and keeps the cause', async () => {
+    const req = { system: 'x', turns: [{ role: 'user' as const, text: 'hi' }], schema: REPLY_SCHEMA };
+    const bodies: Record<string, unknown>[] = [], good = JSON.stringify({ say: 'Hi.', actions: [], show: 'none', sources: [] });
+    const saying = (texts: string[]) => claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async (_u, init) => { bodies.push(JSON.parse(String(init!.body))); return Response.json({ stop_reason: 'end_turn', usage: { input_tokens: 1000, output_tokens: 0 }, content: [{ type: 'text', text: texts.shift()! }] }); } });
+    const plan = { tool: { name: 'change_plan', description: '', input_schema: {} }, note: 'ROUTINES', left: () => true, run: () => '' };
+    const once = await saying(['', good])('claude-haiku-5-5', req, 'medium', { plan } as never);
+    expect(once).toMatchObject({ reply: { say: 'Hi.' } });
+    expect(once.usd).toBeCloseTo(2 * costOf('claude-haiku-5-5', { input_tokens: 1000, output_tokens: 0 }), 8);
+    expect(bodies.map((b) => b.tool_choice)).toEqual([undefined, { type: 'none' }]);
+    expect(await saying(['', 'no'])('claude-haiku-5-5', req, 'medium')).toMatchObject({ error: expect.any(String), cause: expect.stringMatching(/not readable \(end_turn\).*; then not readable/) });
+    expect(bodies).toHaveLength(4);
+  });
 });
 
 describe('thumbs', () => {

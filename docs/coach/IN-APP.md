@@ -316,11 +316,15 @@ tool, `look_back` (`src/coach/look-back.ts`), and judges per question whether to
 Omar, 24 Dec, on the Coach having no hands for the plan: "How did we not think of that? It needs to do absolutely everything... It needs to be almost a real life coach." The look of the Coach stays as it is.
 - **What it can do:** swap an exercise, add one, take one out, other sets, reps and rest, the order; a new routine, a new name, delete one; the whole week, one day, a sport beside it or off it, move,
   trade two days, a break and back again. For good, for one day, or in the workout that is open now ("the rack is taken"). A whole new plan is one change with one Undo.
+- **Other gear** (`gear`): "only dumbbells from Monday till the 4th" changes every workout of those days in one call, today's open one too; what can't be done there gets its best stand-in, or is left out when there is none.
 - **One tool, `change_plan`** (`src/coach/change-plan.ts`), with six plain text fields, called inside the turn beside `look_back`. As actions of the reply it would need too many fields for Claude's size limit, and in the
   turn the phone can answer first: "NOT POSSIBLE: that day has Legs already", or "READY: ..." with the days after the change, so the model sees legs land the day before wrestling.
 - **Nothing is saved while it thinks.** Each call is tried on a copy of the records (`planSteps`). The steps then become one ordinary action, `change_plan`, checked again, saved and undone like all the others.
 - **At once or as a button:** at once only when the person's own words tell it to; a question ("is it smart to swap...?") gets the verdict and a button, whatever the model claims. "Yes" in words runs exactly the offer
-  that is waiting. An offer from before the routine changed is refused, not guessed at (`planStamp`).
+  that is waiting. An offer from before the routine changed is refused, not guessed at (`planStamp`). "I'm considering..." and "maybe" weigh it: a button. A whole new plan (workouts and week) is a button too, so it is read first, unless they said to set it up.
+- **Never something other than what was said:** "today" and "Friday" are kept as dates, so a button tapped a day later doesn't change another workout; a time it can't read ("next time") is asked about, never made every time; a name that fits
+  two routines too; a list too long is refused, not cut.
+- **The app counts, not the model:** READY says how many sets and minutes the changed workouts have now ("Push 15 → 10 sets, 47 → about 32 min"), and several changes to the week are said once, as it ends up.
 - **What it reads each time:** the routines with their exercises and numbers, the open workout with its sets done, and `ideas`: the best stand-ins with what he did on them last, or what the plan does twice and never ([week.md](../week.md), "Stand-ins").
 - **Legs today instead of Push:** the two days trade when Legs was planned within a week (`doInstead`).
 - **Left as it is:** in the open workout a done set never moves; warm-ups there are added on its screen; two lifting workouts on one weekday every week can't be planned; the week of a rotation has to be given days first.
