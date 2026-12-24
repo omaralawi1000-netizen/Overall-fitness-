@@ -29,7 +29,7 @@ The open questions below are asked when their screen comes up. The short version
 
 ### The order (*Claude's*)
 One whole screen after the other, without waiting for him in between. It is the whole app, not only Health: "What about the full polish of the app and the other screens and everything like that?" (24 Dec 17:18)
-All of it grows on one link, `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG` (private, not in the app). "Made" means made there, not a yes from him.
+All of it grows on one link, `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG` (private, not in the app), files in `aven2/whole-app-2026-12-24/` (README first). "Made" means made there, not a yes from him.
 1. **Made:** the shared parts on Home and Health, with the pop-up for his weight (section 2, "Step 1").
 2. **Made:** how things open, and on Health the widgets he shapes himself (section 2, "Buttons and pop-ups" and "Widgets").
 3. **Made:** all of Health, with its full pages and the watch's data (6). Talking there comes with the Coach.
@@ -148,7 +148,7 @@ Sent to him 24 Dec 17:14: `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG`. H
 - [~] **Every size:** small, square, wide, big, and stacks (23 Dec 14:32). Each looks good on its own and shows more when it is bigger, never the same thing larger.
 - [~] **Resized by hand,** "with insane animation still... it still needs to expand in a very good way in every size" (23 Dec 17:26). Also move, stack, add and remove.
 - [~] **It opens well from every size,** and he chooses how. 24 Dec 17:22: "when I have a small widget, it can still animate very good into a pop-up or full screen or something like that if I set it to that, so it animates everything." While editing, each widget gets a switch: pop-up or full screen. It starts on full screen (the switch and the start are *Claude's*).
-- [ ] The same editing on both screens, with the same movements. Health has all of the above since 24 Dec 19:14 (no word from him yet), Home is next. *Claude's* picks there: which widget opens as what, and "Add a widget" at the end of the list while editing.
+- [ ] The same editing on both screens, with the same movements. Health has all of the above since 24 Dec 18:55 (no word from him yet), Home is next. *Claude's* picks there: which widget opens as what, and "Add a widget" at the end of the list while editing.
 
 **Start from the sketches, not from zero:** Home, `aven2/home-widgets-resize-2026-12-23/` (README first, its big number follows an old rule) and `https://claude.ai/artifact/R7cHL8MCZFsHKwGTj96YEB`; Health, `DRAW[id]` draws every widget in any size (`aven2/health-moving-2026-12-23/README.md`, "For the resizing"). Never leave his liked links changed: work on copies.
 
@@ -304,7 +304,7 @@ His words: "I want to log food by voice. That's like a main thing I want to do."
 **The look:** `aven2/health-look-3-2026-12-23/1-first-screen.jpg`. **The movement:** `https://claude.ai/artifact/RsJejAJciCDNixfvoaYCdN`, code in `aven2/health-moving-2026-12-23/`. Rules: `DESIGN.md` 10.1 on branch `claude/project-thread-fl5czk`.
 
 ### The full pages, with all the watch's data (made, no word from him yet)
-**On the link since 24 Dec 19:14** (section 1), with the widgets in every size. *Claude's* picks: which widgets open as what, the plus on Weight, cardio on the Fitness page, the made-up numbers.
+**On the link since 24 Dec 18:55** (section 1), with the widgets in every size. *Claude's* picks: which widgets open as what, the plus on Weight, cardio on the Fitness page, the made-up numbers.
 He turned down the small opened cards, 23 Dec 23:47: "There's a fuck ton of data you need. So a little pop-up is not worth it... I want to be able to see the data when I want to. Of course, it needs to look good and organized."
 He asked for it again 24 Dec 17:17: "all the watch data and everything like that. You get what I mean on the health."
 - [~] **All the data the watch gives has a place he can find.** Every widget opens a full page: a day or night, a week, a month, a year, and each night, day and workout opens too. One page, "All your data", holds the rest. What the watch passes on, and what stays in Samsung Health (stress, sleep score, breathing and more), is in `research/watch-data-2026-12-22.md` on branch `claude/project-thread-jh9bwa`. The page says so plainly and invents nothing.
