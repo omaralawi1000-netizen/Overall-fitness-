@@ -6,8 +6,11 @@
 import type { AnyRecord, Bodyweight, FoodLog, Settings } from '../engine/model';
 import { recordedWeighIns } from '../engine/bodyweight';
 import { dailyFoods } from '../engine/planned-meals';
-import { dayKeyAt, diffDays } from '../engine/time';
+import { addDays, dayKeyAt, diffDays } from '../engine/time';
+import { fmtNum, kgToDisplay, type WeightUnit } from '../engine/units';
+import { SPORT_WORDS } from '../engine/week-words';
 import { sumFoods } from '../food/totals';
+import { addUp, readTraining, type Practice } from '../progress/read';
 import type { Chart } from './coach';
 import { trainingFacts, type LiftFact } from './training-facts';
 
@@ -27,6 +30,8 @@ export interface ChartData {
   target?: number;
 }
 
+/** as many bars as a card on a phone has room for */
+const CHART_WEEKS = 8;
 const dayOf = (r: AnyRecord, dayStart: number) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
 const shortDay = (day: string) => `${Number(day.slice(8))}/${Number(day.slice(5, 7))}`;
 
@@ -90,6 +95,31 @@ export function buildChartData(
       subtitle: da ? `${total} pas over de seneste 4 uger` : `${total} sessions over the last 4 weeks`,
       unit: da ? 'pas' : 'sessions',
       points: tf.weeks.map((n, i) => ({ label: labels[i], value: n, detail: `${n}` })),
+    };
+  }
+
+  if (kind === 'volume-weeks' || kind === 'sport-weeks') {
+    const t = readTraining(records, o), unit = kind === 'volume-weeks' ? settings?.units?.weight ?? 'kg' : 'min', lang = da ? 'da' : 'en';
+    const nameOf = (p: Practice) => p.name ?? SPORT_WORDS[p.type][lang];
+    // the sport they ask about, or the one they do most
+    const sports = new Map<string, number>();
+    for (const p of t.practices) if (p.sport && !p.partOf) sports.set(nameOf(p), (sports.get(nameOf(p)) ?? 0) + 1);
+    const q = o.question?.toLowerCase() ?? '', most = [...sports].sort((a, b) => b[1] - a[1]).map(([n]) => n), sport = most.find((n) => q.includes(n.toLowerCase())) ?? most[0];
+    const from = t.weekOf(t.today);
+    const weeks = Array.from({ length: CHART_WEEKS }, (_, i) => addDays(from, (i - CHART_WEEKS + 1) * 7)).map((w) => {
+      const mine = <T extends { day: string }>(xs: T[]) => xs.filter((x) => t.weekOf(x.day) === w);
+      const c = addUp(kind === 'volume-weeks' ? mine(t.workouts).map((x) => x.kilos) : mine(t.practices).filter((p) => nameOf(p) === sport).map((p) => p.minutes));
+      return { w, value: c.value === null ? 0 : Math.round(kind === 'volume-weeks' ? kgToDisplay(c.value, unit as WeightUnit) : c.value) };
+    });
+    const started = weeks.slice(weeks.findIndex((x) => x.value > 0)), over = started.slice(0, -1).filter((x) => x.value > 0);
+    if (!over.length || started.filter((x) => x.value > 0).length < 2) return null;
+    const n = (v: number) => fmtNum(v, lang, 0), avg = n(over.reduce((s, x) => s + x.value, 0) / over.length);
+    return {
+      kind,
+      title: kind === 'volume-weeks' ? (da ? 'Løftet pr. uge' : 'Lifted per week') : `${sport![0].toUpperCase()}${sport!.slice(1)} ${da ? 'pr. uge' : 'per week'}`,
+      subtitle: da ? `snit ${avg} ${unit} i de uger, der er slut` : `average ${avg} ${unit} in the weeks that are over`,
+      unit,
+      points: started.map((x) => ({ label: shortDay(x.w), value: x.value, detail: x.value ? n(x.value) : '–' })),
     };
   }
 

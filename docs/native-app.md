@@ -224,6 +224,7 @@ supported), React Native 0.88's setup page (`reactnative.dev/docs/set-up-your-en
   `verify.yml` runs on every push to a branch other than main, `verify-native` also bundles the app's JavaScript for
   Android (`expo export`, no emulator), and a third job `verify-rules` runs the Kotlin rules tests on a plain JVM
   (`tools/native-ci`). Not covered by GitHub: the Android build itself, the emulator proofs and the phone.
+  The phone's own workout code (locked phone, alarms, reminders) can be tried in twenty seconds without an emulator: `tools/native-ci/phone/run.sh` (fetches Google's Android tools once; needs Java and Gradle).
 
 ### The one signed build: `tools/native-app/build-signed.bat`
 Double-click (or `node tools/native-app/build-signed.mjs`). It never installs on his phone; that stays `run.bat`'s job
@@ -865,6 +866,9 @@ Opening and looks (all changed after the round of 23 Dec):
    say "90 for 7": the set is in, and the answer is about the next set of that lift. "That was 8, not 7" changes it. "That's it, I'm done" ends it at once. d) "Chest and triceps tomorrow": a button or done, and only tomorrow has it, not next week. e) "Where do I change
    the rest timer?": a button opens Settings. f) The camera button: take a photo of a plate; the small picture stands over the field with a ✕; send it with "Add a word" left empty: the foods are logged with amounts, and the picture stands in the talk after closing Aven. g) On an empty Aven the Coach says
    hello and asks one thing at a time; "I play football Tuesdays at 7" stands in Your week right after.
+34. The reminder to train (made-up data, no key). a) Type "remind me to train at" and a time three minutes ahead, on a day with a workout; allow notifications if asked; close Aven and lock the phone: the card comes on the minute and names the workout and its first set. b) Tap it: Aven opens. c) Again, but start the workout before the time: nothing comes.
+   d) Tomorrow morning it still comes by itself, Aven not opened since. e) "Don't remind me any more": Settings says Off.
+35. Did it work? (needs a key). a) "Swap bench press for incline dumbbell press for good, I'm stuck": the Coach does it and says it will look in about three weeks. b) "Is anything being tried right now?": it names that swap and how it stands. c) Undo under the swap: asked again, nothing is being tried.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

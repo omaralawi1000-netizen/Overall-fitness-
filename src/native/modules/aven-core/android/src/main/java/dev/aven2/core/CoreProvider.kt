@@ -6,6 +6,7 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -49,6 +50,7 @@ open class CoreProvider : ContentProvider() {
         s.tidy(s.state()?.takeIf { x -> x.getString("status") == "running" }?.getString("workoutId"), Core.wall())
         JSONObject().put("marked", marked)
       }
+      "remind" -> { Remind.set(c, JSONArray(arg ?: "[]")); null }
       "repair" -> { Core.repair(c, arg ?: "app"); Core.store(c).state() }
       "log" -> Core.store(c).logSince(arg?.toLongOrNull() ?: 0)
       "wake" -> {

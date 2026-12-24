@@ -1,6 +1,7 @@
 // Plain: every setting the app has (src/engine/settings.ts), each opened to change it. The rules for what is allowed are
 // there, so a wrong value is refused here with the words the engine gives.
 import { changeSetting, readSetting, SETTING_KEYS, SETTINGS, undoSetting, type SettingKey, type SettingValue } from '../../../engine/settings';
+import { usualTrainAt } from '../../../engine/reminder';
 import { appEngine } from '../../data/db';
 import { toast } from '../../nav';
 import { Screen } from '../../ui/Screen';
@@ -15,15 +16,16 @@ const choices = (k: SettingKey) => { const v = SETTINGS[k].values; return v.incl
 const canBeEmpty = (k: SettingKey) => SETTINGS[k].values.endsWith('or empty');
 const kept = (k: SettingKey, v: SettingValue) => (k === 'weekStart' ? (v === 1 ? 'monday' : 'sunday') : v === null ? '' : String(v));
 const UNIT: Partial<Record<SettingKey, string>> = { dayStartHour: ':00', restSeconds: ' s', heightCm: ' cm', goalWeightKg: ' kg', protein: ' g', carbs: ' g', fat: ' g', fibre: ' g', waterMl: ' ml', kcal: ' kcal' };
-const shown = (k: SettingKey, v: SettingValue) => { const x = kept(k, v); return x === '' ? L('Not set', 'Ikke sat') : `${WORD[x] ?? x}${UNIT[k] ?? ''}`; };
+const shown = (k: SettingKey, v: SettingValue) => { const x = kept(k, v); return x === '' ? (k === 'trainAt' ? WORD.off : L('Not set', 'Ikke sat')) : `${WORD[x] ?? x}${UNIT[k] ?? ''}`; };
 
 export function SettingsPage() {
   const d = useTrain();
   const open = (k: SettingKey) => {
-    const list = choices(k), was = kept(k, readSetting(d.records, k));
+    // no reminder yet: the time that fits them is filled in, so one tap sets it
+    const list = choices(k), was = kept(k, readSetting(d.records, k)) || (k === 'trainAt' ? usualTrainAt(d.records) : '');
     openForm({
-      title: name(k), note: list ? undefined : SETTINGS[k].values,
-      fields: [list ? { key: 'v', label: name(k), kind: 'choice', options: list.map((x) => [x, WORD[x] ?? x]), value: was, optional: canBeEmpty(k) } : { key: 'v', label: name(k), kind: k === 'name' ? 'text' : 'number', value: was }],
+      title: name(k), note: k === 'trainAt' ? L('On days with something planned, also with Aven closed. Empty turns it off.', 'De dage, du har noget planlagt, også når Aven er lukket. Tom slår den fra.') : list ? undefined : SETTINGS[k].values,
+      fields: [list ? { key: 'v', label: name(k), kind: 'choice', options: list.map((x) => [x, WORD[x] ?? x]), value: was, optional: canBeEmpty(k) } : { key: 'v', label: name(k), kind: k === 'name' || k === 'trainAt' ? 'text' : 'number', value: was }],
       save: async (v) => {
         const e = await appEngine(), r = await changeSetting(e, k, v.v.trim() === '' ? (canBeEmpty(k) ? null : '') : v.v);
         if (!r.ok) return r.reason;

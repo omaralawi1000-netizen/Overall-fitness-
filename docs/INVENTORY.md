@@ -358,10 +358,10 @@ has passed its whole test yet; 2 and 10 are the closest.
       2. ✓ *Every workout:* **finish it, throw it away, pause, go on**; the rest (start, skip, longer); a note on an exercise; "that set was 8, not 10", also last week's; delete or rename a workout.
       3. ✓ *Every week:* **a goal with a number and a date**, how it stands, the plan that was agreed and whether it holds, "done" or "dropped"; **open the right page and know how the app works** ("where do I change my target?");
          **change any setting** (carbs, fat, fibre, default rest, units, language, name, height, when the day starts).
-      4. ✓ but for the charts. *Now and then:* save a meal, log a saved one by name; a recipe with its numbers from real foods; a food of his own from a label; a day built from muscles ("chest and triceps tomorrow"); a copy of a routine;
+      4. ✓ (the two charts stand in the Coach's plain card; their look waits). *Now and then:* save a meal, log a saved one by name; a recipe with its numbers from real foods; a food of his own from a label; a day built from muscles ("chest and triceps tomorrow"); a copy of a routine;
          an exercise of his own; the weight jump of a lift; a chart of volume and of time on the mat; a promise ("log every day this week") that is counted and closed.
-      5. ✓ but for the backup, the habit of swapping back and the daily reminder; it speaks when the Coach is opened, not on Home. *By itself, without being asked:* the old one put a note on Today for: a missed or open workout, heavy legs next to wrestling, a stuck lift, a muscle with little work, protein low for days, a goal off its pace or reached, no weigh-in, an old injury
-         ("still true?"), a backup. It learned from what he kept moving or swapping back (twice = a habit). It asked for a goal when there was none. One daily reminder for training.
+      5. ✓ but for the backup and the habit of swapping back; it speaks when the Coach is opened, not on Home. *By itself, without being asked:* the old one put a note on Today for: a missed or open workout, heavy legs next to wrestling, a stuck lift, a muscle with little work, protein low for days, a goal off its pace or reached, no weigh-in, an old injury
+         ("still true?"), a backup. It learned from what he kept moving or swapping back (twice = a habit). It asked for a goal when there was none. One daily reminder for training (✓ 24 Dec, better than the old one: only on days with something planned, and it says what is first).
       6. *Voice, not built:* it listened, read aloud and had a full voice screen. Here the keyboard's microphone does the first part; Claude doesn't turn speech into text, so more needs a pick (and the Coach's look).
       Left out on purpose: colours, backgrounds and cards on Today (the new app has none), favourite foods (what he eats often comes first by itself), calories trimmed after a heavy day (his word, 2 Dec: later).
     - **Exercise swaps (Omar, 22 Dec):** "many exercises are actually good for a swap right now... it's like training the same thing", and "I can
@@ -374,7 +374,7 @@ has passed its whole test yet; 2 and 10 are the closest.
       the Coach swaps, by order or by button, for good, for a day or in the open workout. *Missing:* the swap list on the workout's own screen.
     - **The Coach changes the plan (Omar, 24 Dec: "It needs to do absolutely everything"):** routines, the week, breaks, a whole new plan, one Undo each (`docs/coach/IN-APP.md`, "Changing the plan"). Logic, test app only.
     - **After that, what a real coach still has** (24 Dec: Claude Opus, Codex and Gemini Neon each made a list; this is the three compared, best first). The weeks played with the Coach (24 Dec) decide the final order.
-      1. *Did it work?* Every change keeps why it was made and what it should do. Weeks later: it worked, it didn't, never really tried, or can't tell, and what now. What is solved stops coming up. Old Aven did this for goals only
+      1. ✓ *Did it work?* (24 Dec, test app only, `docs/coach/IN-APP.md`) Every change keeps why it was made and what it should do. Weeks later: it worked, it didn't, never really tried, or can't tell, and what now. What is solved stops coming up. Old Aven did this for goals only
          ("we agreed 9 reps; it's been 8, 8, 8, 8"). Here it only asks after the next workout, when he asked it to. All three call this the difference between an assistant and a coach (item 17).
       2. ✓ *The first talk* (item 21): goal, days, sports, gear, one question at a time; and it takes over a program he pastes or photographs. Old Aven had a form.
       3. *Knows his gym and his body:* what each place has, seat and pin, what he hates, what hurts. One truth when he and the watch disagree about a night, and one meaning of "stuck".
@@ -386,8 +386,8 @@ has passed its whole test yet; 2 and 10 are the closest.
 17. **The Coach looks ahead and looks back, quietly** (Claude, eyes). One line on the home, one after a workout, one on
     Sunday. The part worth the most: every change it makes keeps its reason and what it expected, and weeks later the Coach
     compares. "You finished both shorter sessions; the sick Thursday didn't count." It says "too early" or "can't tell" when
-    that's the truth (#166 §7.3). Old Aven never did that. What it did do, on his own ask of 26 October, and the new one
-    doesn't: while he loses weight it watched whether his main lifts fell, the early sign of losing muscle, and said so.
+    that's the truth (#166 §7.3). Old Aven never did that. ✓ 24 Dec, test app only (`docs/coach/IN-APP.md`, "Did it work?"), with
+    what old Aven did do, on his own ask of 26 October: while he loses weight it watches whether his main lifts fall, the early sign of losing muscle, and says so.
     The app already works out five things without AI (`src/coach/findings.ts`: a stalled lift, fewer workouts, a goal off its
     pace, a heavy week, a food log too thin to trust), but they only come up when he asks. The home says one line
     per moment (`src/home/moments.ts`) and none of them is one of these yet. Old Aven also noticed: heavy legs the day before or after wrestling,

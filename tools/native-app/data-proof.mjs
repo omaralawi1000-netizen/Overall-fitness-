@@ -847,6 +847,28 @@ function thursday() {
     picture('6-train');
     return { ok: c.same && !!train, detail: { ...c, train: words().slice(0, 15) } };
   });
+  // 7. the reminder to train: asked for in words, and said by the phone with Aven closed and the screen off
+  step('a reminder to train typed to the Coach comes at its time on the locked phone, with Aven closed, for what is still on today', () => {
+    setClock(`${THURSDAY}T21:57:00+01:00`);
+    toTabs('Home');
+    tap('Talk to the Coach');
+    const said = coachSays('remind me to train at 22.00', /The first one: today, Wrestling/);
+    sleep(3000); // it is handed over a moment after it is saved
+    sh('input keyevent KEYCODE_HOME');
+    sleep(1000);
+    sh(`am kill ${PKG}`);
+    sh('input keyevent KEYCODE_SLEEP');
+    const card = () => sh('dumpsys notification --noredact').split('NotificationRecord(').find((x) => x.includes(`pkg=${PKG} `) && x.includes(' id=4 '));
+    let up;
+    for (const until = Date.now() + 360_000; !(up = card()) && Date.now() < until;) sleep(3000);
+    const at = sh('date +%H:%M'), title = up?.match(/android\.title=\w+ \(([^)]*)\)/)?.[1];
+    sh('input keyevent KEYCODE_WAKEUP');
+    sleep(1500);
+    picture('7-time-to-train');
+    sh('wm dismiss-keyguard');
+    sleep(1500);
+    return { ok: !!up && /Wrestling/.test(title ?? '') && at >= '22:00', detail: { said, at, title } };
+  });
   pages();
   bad.push(...crashes());
   check('thursday: no crash and no freeze the whole day', !bad.length && !!appPid(), bad);

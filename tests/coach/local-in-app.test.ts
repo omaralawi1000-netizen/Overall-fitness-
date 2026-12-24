@@ -120,4 +120,18 @@ describe('how a set felt, between two sets', () => {
     // its last set: nothing left to change
     expect((await gym('that was hard', { n: 2 })).text).toMatch(/^That was its last set\./);
   });
+  it('a reminder to train, set and taken off, at once', async () => {
+    for (const [text, at] of [['remind me to train at 19:15', '19:15'], ['can you remind me at 7 pm to work out?', '19:00'], ['Mind mig om at træne kl. 19', '19:00'], ['mind mig om at træne klokken 17.30', '17:30'], ['remind me to go to the gym', undefined]] as const) {
+      const a = await app(), r = await a.tell(text), got = a.e.all('settings')[0].trainAt;
+      expect(a.said, text).toEqual([]);
+      if (at) expect(got, text).toBe(at); else expect(got).toMatch(/^1\d:[0-5]\d$/);
+      expect(r.text).toMatch(/^(?:Only on days with something planned\. The first one|Kun de dage, du har noget planlagt\. Den første): (?:today|tomorrow|\p{L}+day|i dag), \p{Lu}/u); expect(r.did[0].label).toMatch(new RegExp(`(?:off|fra) → ${got}$`, 'u'));
+      await a.tell("don't remind me any more"); expect(a.said).toEqual([]); expect(a.e.all('settings')[0].trainAt).toBeUndefined();
+    }
+    // which five o'clock, only today, or something else than training: the Coach reads those
+    const a = await app();
+    for (const text of ['remind me to train at 5', 'remind me to train today at 17:30', 'remind me to buy skyr at 17:00', 'remind me after wrestling']) await a.tell(text);
+    expect(a.said).toHaveLength(4);
+    expect(a.e.all('settings')[0].trainAt).toBeUndefined();
+  });
 });

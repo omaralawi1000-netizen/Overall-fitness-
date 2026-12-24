@@ -13,7 +13,7 @@ import type { FoodLog, MemoryCard, Routine, Session, Settings } from '../../src/
 import type { NewRecord } from '../../src/engine/plan';
 import { startRoutine } from '../../src/engine/training';
 import { openDrafts, setsOf, tickSet } from '../../src/engine/workout';
-import { savedItems } from '../../src/food/items';
+import { addOwnFood, savedItems } from '../../src/food/items';
 import { clock, fresh, TZ } from '../engine/helpers';
 
 const open: Engine[] = [];
@@ -155,9 +155,16 @@ describe('food', () => {
     const p = await person(), r = await make(p, [st('own_food', 'Gym bar', 'per 100 g: kcal 380, protein 33, carbs 40, fat 12, salt 0.5; bar 45 g')]);
     expect(r.label).toBe('Added your food Gym bar: 380 kcal, 33 g protein per 100 g');
     expect((await make(p, [st('log_saved', 'gym bar')])).label).toBe('Logged Gym bar, 1 bar: 171 kcal, 15 g protein');
+    expect(said(p, st('log_saved', 'gym bar', '100 ml'))).toContain('say how many grams');
     expect((await make(p, [st('forget_saved', 'gym bar')])).label).toBe('Forgot Gym bar');
     expect(p.foods(TODAY)).toContain('dinner Gym bar 1');
   });
+});
+
+it('100 ml of an oil they saved is 90 g of it, and 100 g is 100 g', async () => {
+  const p = await person(), oil = addOwnFood({ name: 'My oil', basis: 'g', per100: { kcal: 900 }, density: 0.9 }); if ('error' in oil) throw new Error(oil.error); await p.e.commit(oil.action);
+  expect((await make(p, [st('log_saved', 'my oil', '100 ml')])).label).toContain(': 810 kcal');
+  expect((await make(p, [st('log_saved', 'my oil', '100 g')])).label).toContain(': 900 kcal');
 });
 
 describe('a food that was another one', () => {
@@ -398,6 +405,17 @@ describe('settings, exercises and pages', () => {
     expect(said(p, st('setting', 'wallpaper', 'blue'))).toContain('there is no setting called "wallpaper"');
     expect(said(p, st('setting', 'goalWeightKg', '80'))).toContain('use goal');
   });
+  it('a reminder to train: at their time, at the usual one when they name none, and off again', async () => {
+    const p = await person(), r = await make(p, [st('setting', 'trainAt', '19:30')]);
+    expect(r.label).toBe('Reminder to train: off → 19:30');
+    expect(r.says[0]).toContain('The first one comes today at 19:30: Push.');
+    expect(inAppNote(p.all(), p.env())).toContain('The reminder to train comes at 19:30');
+    await make(p, [st('setting', 'reminder to train', 'off')]); expect(p.settings().trainAt).toBeUndefined();
+    // an hour before they usually start; it is 18:00, so today's has passed
+    expect((await make(p, [st('setting', 'trainAt', 'on')])).says[0]).toContain('The first one comes Saturday at 16:00: Legs.');
+    expect(said(p, st('setting', 'trainAt', 'after work'))).toContain('trainAt takes a time like 17:30');
+    const bare = await person({ bare: true }); expect(said(bare, st('setting', 'trainAt', '17:00'))).toContain('Nothing is planned');
+  });
   it('also in an app that has none yet', async () => {
     const p = await person({ bare: true }); await make(p, [st('setting', 'name', 'Jonas')]); expect(p.settings()).toMatchObject({ name: 'Jonas', language: expect.any(String) });
   });
@@ -434,6 +452,11 @@ describe('in the conversation', () => {
     const chat = coachChat({ engine: () => p.e, kept: kept(), ask, lang: () => 'en', tz: () => TZ, now: p.c.now });
     return { chat, heard, tell: async (text: string) => { chat.mine(text); const r = await chat.answer(text); if (!r.ok) throw new Error(r.error); return r.msg; } };
   }
+  it('a setting they ask for is set, whatever the model thinks of it; one it comes up with waits for a tap', async () => {
+    const p = await person(), told = (said: string) => { const d = planDesk(p.all(), p.env(), said); d.run(st('setting', 'trainAt', '17:30', '', 'no')); return d.steps().length === 1 && d.told(); };
+    for (const said of ['mind mig om at træne klokken halv seks', 'can you remind me to train at half past five', 'ok, sæt påmindelsen til halv seks']) expect(told(said), said).toBe(true);
+    for (const said of ['I keep forgetting to train', 'should I get a reminder?', 'jeg glemmer altid at træne']) expect(told(said), said).toBe(false);
+  });
   it('told: it is done at once, with one Undo for all of it', async () => {
     const p = await person(), t = talk(p, [{ calls: [st('copy_food', 'breakfast', '', 'yesterday'), st('day_eaten')], say: 'That puts you at 726 kcal, a light day.' }]), m = await t.tell("I had the same breakfast as yesterday, and that's all I'm eating today");
     expect(m.a!.did.map((d) => d.label)).toEqual(['Copied breakfast (2) to today: 429 kcal, 56 g protein; All food for today is logged']); expect(m.text).toContain('726');

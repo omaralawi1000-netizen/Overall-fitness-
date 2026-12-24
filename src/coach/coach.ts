@@ -32,7 +32,7 @@ import { readSport } from '../engine/parse/sport';
 import { sportNamed } from '../engine/week-words';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
-export const CHARTS = ['weight-trend', 'kcal-days', 'protein-days', 'sessions-weeks', 'lift-progress'] as const;
+export const CHARTS = ['weight-trend', 'kcal-days', 'protein-days', 'sessions-weeks', 'volume-weeks', 'sport-weeks', 'lift-progress'] as const;
 export type Chart = (typeof CHARTS)[number];
 
 /**
@@ -75,7 +75,7 @@ const ACTING_RULES = `Acting:
 - Day and meal: what they say decides ("for breakfast", "last night's dinner"); otherwise today and "clock", and the app picks the meal by the time and their habits. "Yesterday" is the day before NOW; any past day can be logged on.
 - Sets (log_sets): what they lifted. With a workout OPEN it goes into that one; "60 for 8" is the exercise they are on, so leave exercise empty. kg 0 for bodyweight. A half or failed last rep doesn't count: "8, the last one was a half" is 7, and say so.
 - A correction ("no, 150", "the eggs were 4", "only half of it") changes the entry it is about: fix_food or fix_log with its id and the new amount. The wrong food: log_food with the wrong entry's id in replacesId; wrong on several days: wrong_food in do_in_app. "Delete that": delete_entry with the id. "Undo": undo_last. Never log a correction as a new entry.
-- If they tell you to change something you can change, do it. Write your reply as if it worked, short; the app shows the change and an Undo under it. If their data raises a concern, name it in one sentence with their number.
+- If they tell you to change something you can change, do it. Write your reply as if it worked, short: a number you change is theirs from now on, so never say the old one is their target. The app shows the change and an Undo under it. If their data raises a concern, name it in one sentence with their number.
 - If one change would clearly help, offer it: add the action with "offer" and ask in one short question. At most one offer. Never ask "Want me to…?" about a change without that offer in actions: the question needs its Apply button.
 - If the person says yes to the change you offered last turn, add that same action with "do".
 - Remember a personal fact the person wants carried forward. To correct it, pass the matching memory's id in replacesId. For a temporary exception keep their standing note and save a separate dated note. Leave passing remarks and facts about someone else out of personal memory.
@@ -157,7 +157,7 @@ export const REPLY_SCHEMA = {
         ],
       },
     },
-    show: { type: 'string', enum: ['none', ...CHARTS], description: 'a chart that explains it better than words, or none' },
+    show: { type: 'string', enum: ['none', ...CHARTS], description: 'a chart that explains it better than words, or none. volume-weeks: the weight lifted, sport-weeks: the minutes of a sport, week by week' },
     sources: { type: 'array', maxItems: 2, items: { type: 'string', enum: KNOWLEDGE.map((g) => g.id) }, description: 'KNOWLEDGE ids you relied on for general advice (shown as small chips); empty when none' },
   },
   required: ['say', 'actions', 'show', 'sources'],
@@ -307,7 +307,7 @@ const opener = (verbs: string, passive: string) =>
  */
 const PROMISES_CHECK_IN = /(?:I['’]ll (?:ask (?:you )?after|check in|follow up|remind you)|jeg (?:vil |skal )?(?:spørge dig efter|følge op|minde dig om))/iu;
 const CLAIMS: [RegExp, Proposal['name'][]][] = [
-  [PROMISES_CHECK_IN, ['check_in']],
+  [PROMISES_CHECK_IN, ['check_in', 'change_plan']],
   [/(?:\b(?:experiment|check-in) (?:stopped|closed|cancelled|canceled)\b|\bwe['’]ll leave (?:the|that|this) (?:[\p{L}-]+ ){0,3}experiment there\b|\bforsøget er (?:afsluttet|stoppet)\b)/iu, ['close_check_in', 'quiet_check_ins']],
   [/\b(?:I(?:['’]ve| have)? (?:shortened|trimmed) (?:it|the|your|this)|(?:jeg har|har jeg) (?:forkortet|afkortet) (?:passet|dit|resten))\b/iu, ['shorten_workout']],
   [/\b(?:I(?:['’]ve| have)? (?:set|changed|updated|raised|lowered|increased|decreased)|(?:jeg har|har jeg) (?:sat|ændret|opdateret|hævet|sænket))\b|(?:^|[.!?]\s+|\b(?:done|ok|okay|klart|færdig),\s*)(?:set|changed|updated|raised|lowered|increased|decreased) (?:it|your|that|the)\b/im, ['set_target', 'change_plan', 'fix_food', 'fix_log', 'move_session']],

@@ -4,7 +4,7 @@
  * Old Aven's notes on Today (lib/nudges.ts there), minus the ones about safety, and with a button that does it where the
  * app can. `chat.ts` decides when; this file only what, best first.
  */
-import type { AnyRecord, Plan } from '../engine/model';
+import type { AnyRecord, Plan, Trial } from '../engine/model';
 import { addDays, diffDays, dayKeyAt, weekdayOf } from '../engine/time';
 import { AWAY_DAYS, exerciseInfo, exerciseName } from '../engine/training';
 import { addFor, planCheck } from '../engine/stand-ins';
@@ -26,6 +26,7 @@ import { week } from '../progress/week';
 import { quietCheckInTopics } from './check-in';
 import { isEmpty, learned } from './first-talk';
 import { fold, type Env, type PlanStep } from './plan-words';
+import { fellWords, onTheWayDown, trials, trying, verdicts } from './worked';
 
 export interface Notice {
   /** "missed:2026-12-21:r-legs": the kind, then what it is about. The same id is the same situation, brought up once. */
@@ -33,16 +34,19 @@ export interface Notice {
   text: string;
   /** what the button under it does */
   steps?: PlanStep[];
+  /** what came of a change of the Coach's own (worked.ts), kept once it has been said */
+  trial?: { id: string; set: Trial };
 }
 
 /** What it brought up before. A situation comes back after a while if it is still so; a kind he left without an answer twice stays quiet for a month. */
 export interface Noticed { /** the last day it spoke, and the message it spoke in */ day?: string; msg?: string; id?: string; told: Record<string, string>; cold: Record<string, { n: number; day: string }> }
 const kindOf = (id: string) => id.split(':')[0];
-const AGAIN: Record<string, number> = { scale: 14, pace: 21, hurt: 28, goal: 30 }, QUIET_DAYS = 30;
+const AGAIN: Record<string, number> = { scale: 14, pace: 21, hurt: 28, goal: 30, muscle: 28 }, QUIET_DAYS = 30;
 
 /** The last one stood there a whole day without an answer: once more and its kind stays quiet for a while. */
 export function leftAlone({ id, msg: _msg, ...was }: Noticed, today: string): Noticed {
-  const kind = id && kindOf(id);
+  // whether its own advice worked is said once, and needs no answer
+  const kind = id && kindOf(id) !== 'worked' && kindOf(id);
   return kind ? { ...was, cold: { ...was.cold, [kind]: { n: (was.cold[kind]?.n ?? 0) + 1, day: today } } } : was;
 }
 /** The one to bring up today, and what to keep of it. */
@@ -98,7 +102,9 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   if (!paused && !quiet.has('consistency') && gone >= 10 && t.workouts.length + t.practices.length >= 4) {
     const up = next ? L(` ${next.routine ? next.routine.name : SPORT_WORDS[next.sport!].en} is ${onDay(d, next.day)}.`, ` ${next.routine ? next.routine.name : SPORT_WORDS[next.sport!].da} er ${onDay(d, next.day)}.`) : '';
     const easier = gone >= AWAY_DAYS ? L(' The weights start a bit lower, and they come back fast.', ' Vægtene starter lidt lavere, og de kommer hurtigt igen.') : '';
-    add(`away:${lastDay}`, L(`Good to see you. The last thing in your log is from ${gone} days ago.${up}${easier} Are you in, or should the week look different for now?`, `Godt at se dig. Det sidste i din log er ${gone} dage gammelt.${up}${easier} Er du med, eller skal ugen se anderledes ud lige nu?`));
+    // somebody who weighs in every morning was never gone: it is only the training
+    const here = [...t.weights.keys(), ...foodByDay(d.records, d.dayStart).keys()].some((x) => diffDays(today, x) <= 3), hi = here ? '' : L('Good to see you. ', 'Godt at se dig. ');
+    add(`away:${lastDay}`, L(`${hi}There is no training in your log for ${gone} days.${up}${easier} Are you in, or should the week look different for now?`, `${hi}Der er ingen træning i din log i ${gone} dage.${up}${easier} Er du med, eller skal ugen se anderledes ud lige nu?`));
   }
 
   // ── planned, and nothing logged for it ──
@@ -113,6 +119,12 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
     if (to && can(steps)) add(`missed:${missed.day}:${missed.key}`, L(`Nothing is logged for ${name} ${onDay(d, missed.day)}. Should I move it to ${onDay(d, to).replace(/^on /u, '')}?`, `Der er ikke logget noget for ${name} ${onDay(d, missed.day)}. Skal jeg flytte det til ${onDay(d, to).replace(/^på /u, '')}?`), steps);
     else add(`missed:${missed.day}:${missed.key}`, L(`Nothing is logged for ${name} ${onDay(d, missed.day)}. Did you do it? Then tell me what you lifted.`, `Der er ikke logget noget for ${name} ${onDay(d, missed.day)}. Fik du det lavet? Så sig, hvad du løftede.`));
   }
+
+  // ── a change made for a reason, some weeks ago ──
+  const about: Partial<Record<Trial['aim'], string>> = { weight: 'weight', protein: 'food', sleep: 'sleep', done: 'consistency' };
+  if (!paused) for (const v of verdicts(t, env)) if (!quiet.has(about[v.set.aim] as 'weight')) out.push({ id: v.id, text: v.text, trial: { id: v.id.slice(7), set: v.set }, ...(v.steps && can(v.steps) ? { steps: v.steps } : {}) });
+  // and what is being tried right now is left alone until then
+  const tried = trying(d.records, today), onTrial = (exerciseId?: string) => !!exerciseId && tried.some((x) => x.aim === 'stronger' && x.exerciseId === exerciseId);
 
   // ── the week that is over, or as good as ──
   const from = reviewDue(t);
@@ -143,13 +155,21 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
     if (!id || Object.values(weekly.weekly).filter((x) => x === id).length > 1) continue;
     const three = t.workouts.filter((w) => w.routineId && baseIdOf(d, w.routineId) === id && diffDays(today, w.day) <= 35).slice(-3), on = three.length === 3 ? weekdayOf(three[0].day) : -1;
     if (on < 0 || on === Number(wd) || weekly.weekly[on] || !three.every((w) => weekdayOf(w.day) === on && weekOn(weekly, w.day).weekly[Number(wd)] === id)) continue;
-    const name = d.records.find((r) => r.id === id && r.kind === 'routine') as { name: string } | undefined, steps = name ? [step('move', { routine: name.name, to: EN_DAY[on], when: 'every week' })] : [];
+    const name = d.records.find((r) => r.id === id && r.kind === 'routine') as { name: string } | undefined, steps = name ? [step('move', { routine: name.name, to: EN_DAY[on], when: 'every week', why: L('done: it kept landing on that day', 'done: den landede alligevel på den dag') })] : [];
     if (name && can(steps)) add(`habit:${id}:${on}`, L(`${name.name} has landed on a ${WEEKDAYS.en[on].slice(0, -1)} three times in a row. Should I make that its day?`, `${name.name} er endt på en ${WEEKDAYS.da[on].slice(0, -1)} tre gange i træk. Skal jeg gøre det til dens dag?`), steps);
+  }
+
+  // ── the weight goes down, and the big lifts with it ──
+  const big = quiet.has('weight') ? undefined : onTheWayDown(t);
+  // (not when it was just said with the new calories)
+  if (big?.falling.length && !trials(d.records).some((x) => x.trial.aim === 'weight' && x.trial.outcome && diffDays(today, x.trial.outcome.day) < 28)) {
+    const rate = `${num(d, Math.abs(d.unit === 'lb' ? big.perWeek / 0.45359237 : big.perWeek), 1)} ${d.unit}`;
+    add(`muscle:${big.falling.join('-')}`, L(`You're losing ${rate} a week, and ${fellWords(d.records, big.falling, 'en')} have gone down with it. That can be muscle going too. Want to go through what to change?`, `Du taber ${rate} om ugen, og ${fellWords(d.records, big.falling, 'da')} er gået ned med. Det kan også være muskler, der ryger. Skal vi se på, hvad vi ændrer?`));
   }
 
   // ── goals that need a word ──
   for (const g of goals) {
-    if (g.kind === 'weekly' || g.kind === 'words' || g.target === undefined || (g.kind === 'weight' && quiet.has('weight'))) continue;
+    if (g.kind === 'weekly' || g.kind === 'words' || g.target === undefined || (g.kind === 'weight' && (quiet.has('weight') || (g.pace === 'behind' && tried.some((x) => x.aim === 'weight')))) || onTrial(g.exerciseId)) continue;
     const id = `pace:${g.id}:${g.pace}`, by = g.by ? L(` by ${shortDate(d, g.by)}`, ` inden ${shortDate(d, g.by)}`) : '', now = g.now !== undefined ? at(g, g.now) : '';
     if (g.pace === 'ready') add(id, L(`Your last sets say ${aim(g)} is in you. Go for it next time?`, `Dine sidste sæt siger, at du har ${aim(g)} i dig. Går du efter det næste gang?`));
     else if (g.pace === 'datePassed') add(id, L(`The date for ${aim(g)} has passed${now ? `, and you are at ${now}` : ''}. A new date, or a new goal?`, `Datoen for ${aim(g)} er passeret${now ? `, og du er på ${now}` : ''}. En ny dato eller et nyt mål?`));
@@ -166,13 +186,13 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
     const hard = (x: number) => (weekly.activities[x % 7] ?? []).find((a) => LEG_SPORTS.has(a)), same = hard(n), before = hard(n + 1), clash = same ?? before;
     const to = clash && [1, 2, 3, 4, 5, 6].map((k) => (n + k) % 7).filter((x) => !weekly.weekly[x] && !hard(x) && !hard(x + 1)).sort((a, b) => gap(a, n) - gap(b, n))[0];
     if (!clash || to === undefined) continue;
-    const steps = [step('move', { routine: r.name, to: EN_DAY[to], when: 'every week' })];
+    const steps = [step('move', { routine: r.name, to: EN_DAY[to], when: 'every week', why: L(`feel: fresh legs for ${r.name} and ${sportText(clash, 'en')}`, `feel: friske ben til ${r.name} og ${sportText(clash, 'da')}`) })];
     if (can(steps)) add(`legs:${r.id}:${wd}`, L(`${r.name} is on ${WEEKDAYS.en[n]}, ${same ? 'the same day as' : 'the day before'} ${sportText(clash, 'en')}. ${WEEKDAYS.en[to]} are free, so your legs would be fresh for both. Should I move it there for good?`, `${r.name} ligger om ${WEEKDAYS.da[n].slice(0, -1)}en, ${same ? 'samme dag som' : 'dagen før'} ${sportText(clash, 'da')}. ${WEEKDAYS.da[to][0].toUpperCase()}${WEEKDAYS.da[to].slice(1, -1)}en er fri, så benene er friske til begge dele. Skal jeg flytte det dertil fast?`), steps);
   }
 
   // ── a lift that stands still ──
   const inPlan = new Set(d.records.flatMap((r) => (r.kind === 'routine' && !r.oneOff ? r.items.map((i) => i.exerciseId) : [])));
-  const stuck = strength(t).lifts.find((l) => l.status.trend === 'stuck' && !byGoal.has(l.exerciseId) && inPlan.has(l.exerciseId) && l.status.best && diffDays(today, l.status.sessions.at(-1)!.day) < 14);
+  const stuck = strength(t).lifts.find((l) => l.status.trend === 'stuck' && !byGoal.has(l.exerciseId) && !onTrial(l.exerciseId) && inPlan.has(l.exerciseId) && l.status.best && diffDays(today, l.status.sessions.at(-1)!.day) < 14);
   if (stuck) {
     const best = liftStatus(t, stuck.exerciseId).best!, since = liftSessions(t, stuck.exerciseId).find((x) => x.best?.kg === best.best!.kg && x.best?.reps === best.best!.reps) ?? best, weeks = Math.floor(diffDays(today, since.day) / 7), now = nextTarget(t, stuck.exerciseId), set = now.sets[0], top = setWords(t.info(stuck.exerciseId), best.best, { ...say, far: 'km' }), name = lift(stuck.exerciseId);
     const still = weeks >= 3 ? L(`${name} has stood still for ${weeks} weeks at ${top}.`, `${name} har stået stille på ${top} i ${weeks} uger.`) : L(`${name} stands still at ${top}.`, `${name} står stille på ${top}.`);
@@ -184,7 +204,7 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   // someone in their first weeks has other things to get right
   const none = weekly && !paused && t.workouts.length >= 8 && Object.values(weekly.weekly).filter(Boolean).length > 1 ? planCheck(d.records).none.filter((m) => m !== 'core') : [], muscle = (m: string) => muscleName(m as Muscle, env.lang).toLowerCase();
   if (none.length === 1) {
-    const x = addFor(d.records, none[0]), steps = x ? [step('add', { routine: x.routine.name, exercise: title(x.exerciseId), when: 'every time' })] : [];
+    const x = addFor(d.records, none[0]), steps = x ? [step('add', { routine: x.routine.name, exercise: title(x.exerciseId), when: 'every time', why: L(`stronger: nothing for ${muscle(none[0])} in the week`, `stronger: intet til ${muscle(none[0])} i ugen`) })] : [];
     if (x && can(steps)) add(`gap:${none[0]}`, L(`Your week has nothing for ${muscle(none[0])}. Should I add ${lift(x.exerciseId)} to ${x.routine.name}?`, `Din uge har ikke noget til ${muscle(none[0])}. Skal jeg lægge ${lift(x.exerciseId)} ind i ${x.routine.name}?`), steps);
   } else if (none.length) {
     const two = none.slice(0, 3).map(muscle), list = `${two.slice(0, -1).join(', ')} ${L('or', 'eller')} ${two.at(-1)}`;
@@ -192,7 +212,7 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   }
 
   // ── protein, from the days that hold all of it ──
-  if (d.goal && !quiet.has('food')) {
+  if (d.goal && !quiet.has('food') && !tried.some((x) => x.aim === 'protein')) {
     const by = foodByDay(d.records, d.dayStart), days = Array.from({ length: 5 }, (_, i) => by.get(addDays(today, -1 - i))).filter((x) => x !== undefined), had = average(days, 'protein');
     if (had?.basis === 'complete' && had.days >= 3 && had.value < d.goal * 0.85) {
       const since = addDays(today, -45), seen = new Map<string, { n: number; p: number; says: string; kcal: number }>();

@@ -118,8 +118,11 @@ describe('what it brings up', () => {
   it('back after a while: glad, no reproach, what is next', async () => {
     const p = await person();
     await p.live('2026-11-02', '2026-11-21');
-    expect(p.list()[0].text).toBe('Good to see you. The last thing in your log is from 27 days ago. Legs is tomorrow. The weights start a bit lower, and they come back fast. Are you in, or should the week look different for now?');
+    expect(p.list()[0].text).toBe('Good to see you. There is no training in your log for 27 days. Legs is tomorrow. The weights start a bit lower, and they come back fast. Are you in, or should the week look different for now?');
     expect(p.kinds()).not.toContain('missed');
+    // on the scale yesterday: they were never gone
+    await p.e.commit({ type: 'weight', label: 'w', ops: [rec({ id: 'wy', kind: 'bodyweight', day: '2026-12-17', at: at('2026-12-17', '08:00'), kg: 81 })] });
+    expect(p.list()[0].text).toMatch(/^There is no training in your log for 27 days\./u);
   });
   it('a practice nobody wrote down', async () => {
     const p = await person({ week: { days: { 1: 'Push', 5: 'Pull' }, sports: { 3: ['wrestling'] } } });

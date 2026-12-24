@@ -22,6 +22,7 @@ import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreReques
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { HURT, route, type Tier } from './route';
 import { weekBudget } from './week';
+import { trialNote } from './worked';
 import { plainDates, sentencesOf, turnLanguage, type CoachLanguage } from './language';
 import { understand } from '../engine/parse';
 import { correctionReply, justLogged, moreOf } from './corrections';
@@ -419,7 +420,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     },
   };
   const planEnv = { today: sheet.now.day, now: o.now, tz: o.tz, lang };
-  const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), planText = look ? [firstTalkNote(requestRecords), planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv)].filter(Boolean).join('\n\n') : '';
+  const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), planText = look ? [firstTalkNote(requestRecords), planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv), trialNote(requestRecords, planEnv)].filter(Boolean).join('\n\n') : '';
   const plan: TurnTools['plan'] = desk && { tools: [CHANGE_PLAN_TOOL, IN_APP_TOOL], note: planText, left: desk.left, run: (tool, input) => { const says = still(() => desk.run(input)); plans.push(`${tool} ${JSON.stringify(input)}: ${says}`); return says; } };
   /** what the tool prepared, as an action like any other: at once when they told it to, else behind the button */
   const withPlan = (reply: ModelReply): ModelReply => {

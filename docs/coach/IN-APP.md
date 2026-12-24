@@ -354,7 +354,25 @@ When he opens the Coach and nothing is going on, it may bring up one thing (`not
 - **What, best first:** a workout left open, a goal reached, back after a while, a missed workout, the week that is over with one thing to promise for the next, a practice not logged, a first talk that stopped halfway, no goal, a workout that keeps landing on another day, a goal off its pace, legs in the way of a sport, a stuck lift, a muscle the week leaves out, protein low for days, the scale, an old injury.
 - **Never a nag:** one a day; not in a workout or a talk; a situation once; two left without an answer and that kind is quiet for a month; the unanswered one goes away. Off in Settings (`coachFirst`), or by saying so.
 - **Not asked:** what he already told it ("didn't make it to pull"), the workout of the day the week was made, and what the week leaves out before he has trained eight times.
-- Old Aven's notes, minus the ones about safety. Notifications and a daily reminder are not in it.
+- Old Aven's notes, minus the ones about safety. The one notification is the reminder to train, below.
+
+## The reminder to train (24 Dec)
+One time a day, set by asking ("remind me to train at 17:30", also without internet) or in Settings; off until then. `src/engine/reminder.ts` works out the next fourteen days, the phone keeps the list and says each one with Aven closed (`Remind.kt`).
+- **Only on days with something planned** and not done yet. It names the workout and its first set: "Push", and under it "Time to train. First: Barbell Bench Press, 80 kg × 7."
+- **A sport with a time** is said an hour before it starts, when that is earlier than his own time.
+- **"Remind me to train" without a time:** an hour before he usually starts.
+- **It keeps quiet** during a workout, in a break, on a day moved or cleared, and when the phone was off until two hours too late. Starting the workout takes the card away.
+- Other reminders ("remind me to buy skyr") are not in it: Omar was asked, no answer yet.
+
+## Did it work? (24 Dec)
+A change made for a reason is looked at again weeks later, and the Coach says what came of it (`src/coach/worked.ts`).
+- **What is kept:** with a change that stays, the Coach writes why in one word and a few of theirs (`why` of `change_plan`): *stronger* (a lift should move), *done* (it should really get trained), *feel* (a pain, a dislike, tired legs), *shorter*. Other calories (100 kcal or more) count by themselves, for the scale. Something agreed that changes nothing in the app ("in bed by 23", "a shake after training") goes in with `do_in_app` *try*, for protein, sleep, a lift, a workout or in words. A change for one day, or without a reason, keeps nothing. It is part of the change: one Undo takes both.
+- **When:** after three weeks, two for how something feels, how long a workout takes, protein and sleep; or the day they said. A break counts for nothing.
+- **The app judges, from the log:** a swapped or added exercise from its own first time, new numbers from the best of the four before them, a moved workout by the weeks it got done in against as many before, a week by what was planned and done, the length by the median, calories by the trend on the scale. Four answers: it worked and stays; it didn't, something else?; never really tried (with a button back to the old exercise, or "you logged 2,900 and it should be 2,300"); or the log can't tell and it asks. Twice the time without enough to see is "can't tell". How something feels only they know: "The reason was “left shoulder hurts in dips”. How is that now?"
+- **While the weight goes down,** it also watches the big lifts (old Aven did, on Omar's ask of 26 October: "make sure I'm not losing muscle"): two or more, and at least half of them, 3 % under their usual means it says so and asks about going slower.
+- **How it comes up:** when the Coach is opened, once per change (Speaking first). What they answer is kept with *tried*. The Coach has the list in every talk (TRYING, WHAT CAME OF EARLIER ONES), so "did the swap work?" gets figures and it doesn't suggest again what didn't.
+- **Quiet otherwise:** a lift, the weight or the protein that is being worked on is not called stuck or behind in the meantime. Changed again, taken out by hand or older than four months: not a word. A forgotten note is out of the reason too.
+- **Weak spot:** three weeks show a lift that moves, not why. More sleep or less wrestling can have done it; it says what happened, not that the change caused it.
 
 ## The first talk (24 Dec; `docs/COACH.md` §6)
 Someone new is met with a hello and one question. The Coach then asks one short thing at a time: what for, what they do now and on which days, days, place and time, experience, and only then food (`first-talk.ts`).
@@ -363,7 +381,7 @@ Someone new is met with a hello and one question. The Coach then asks one short 
 - **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week, less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
 
 ## Not in it yet
-Voice, charts of volume and of mat time, one daily reminder, the "Think deeper" button, Gemini or OpenAI
+Voice, the "Think deeper" button, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target
 185 → 190 g") follows the data's language, so it is Danish on an English page when the two differ (fix lives in the shared
 check code, `src/coach/actions.ts`).

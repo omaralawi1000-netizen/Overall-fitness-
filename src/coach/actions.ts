@@ -24,6 +24,7 @@ import { foodAnywhere, saidCooked } from '../food/sure';
 import type { Food } from '../food/types';
 import { planStamp, planSteps } from './change-plan';
 import type { PlanStep } from './plan-words';
+import { forgetReason, targetTrial } from './worked';
 import { routineOn } from './training-facts';
 import { usualPractice } from '../home/usual';
 import { readTraining } from '../progress/read';
@@ -325,6 +326,8 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         : gone
           ? [{ op: 'update', id: gone.id, ifRev: gone.rev, set: { deleted: null, targets, targetsWas } }]
           : [{ op: 'create', record: { id: 'settings', kind: 'settings', ...defaultSettings(), targets, targetsWas } as NewRecord }];
+      // other calories are for the scale: looked at again in three weeks (worked.ts)
+      if (p.key === 'kcal') ops.push(...targetTrial(o.records, p.value, { today: day, now: o.now, tz: o.tz, lang: da ? 'da' : 'en' }, label));
       return { ok: true, proposal: p, mode, preview: mode === 'proposal', label, ops, targetScope: { key: p.key, before: before ?? null } };
     }
     case 'undo_set_log': {
@@ -456,7 +459,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
     case 'forget': {
       const m = o.records.find((r): r is MemoryCard => r.id === p.memoryId && r.kind === 'memory');
       if (!m || m.deleted) return { ok: false, reason: 'no such memory' };
-      return ok(mode === 'proposal', `${da ? 'glemte' : 'forgot'} "${m.text}"`, [{ op: 'delete', id: m.id, ifRev: m.rev }]);
+      return ok(mode === 'proposal', `${da ? 'glemte' : 'forgot'} "${m.text}"`, [{ op: 'delete', id: m.id, ifRev: m.rev }, ...forgetReason(o.records, m.text)]);
     }
     case 'check_in': {
       if (p.eventDay && (p.eventDay < day || diffDays(p.eventDay, day) >= 14)) return { ok: false, reason: 'the check-in date is outside the next two weeks' };

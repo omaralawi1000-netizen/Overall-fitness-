@@ -308,6 +308,8 @@ export const weekOf = (records: AnyRecord[], day: string) => startOfWeek(day, lo
 export const notLogged = (records: AnyRecord[], today: string, days = 7): PlannedItem[] => caught(look(records), today, days).open;
 /** The same, with the ones done on another day and the workout or activity that did each. */
 export const caughtUp = (records: AnyRecord[], today: string, days = 7) => caught(look(records), today, days);
+/** One still ahead that was done sooner this week: Friday's Legs, on Thursday. */
+export const doneSooner = (records: AnyRecord[], today: string, i: PlannedItem) => caught(look(records), today, 7, i).done.some(({ item }) => item === i);
 
 /** `early`: one still ahead, asked about too: one done sooner that week can answer for it. */
 function caught(l: Look, today: string, days: number, early?: PlannedItem): { open: PlannedItem[]; done: { item: PlannedItem; by: string }[] } {

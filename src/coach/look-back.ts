@@ -24,8 +24,9 @@ import { amountLabel, settingsOf } from '../food/day';
 import { average, foodByDay, type DayFood } from '../food/totals';
 import { knownNights, live, type Night } from '../health/sleep';
 import { liftRecords, liftSessions, recordsBetween, type LiftSession } from '../progress/lifts';
-import { muscleSets, readTraining, type Count, type DoneSet, type Practice, type Training, type Workout } from '../progress/read';
+import { addUp, count as counted, muscleSets, readTraining, type Count, type DoneSet, type Practice, type Training, type Workout } from '../progress/read';
 import { setWords } from '../progress/words';
+import { kgToDisplay } from '../engine/units';
 import type { Past } from './history';
 import { DAYS } from './training-facts';
 import { numbersIn } from './untrusted';
@@ -51,7 +52,7 @@ export const LOOK_BACK_TOOL: ToolSpec = {
   input_schema: {
     type: 'object',
     properties: {
-      what: { type: 'string', description: `which records, one or more of: food (with water), training (workouts, lifts, sport), body (weight, measurements), health (sleep, steps, heart rate), plan (what was or is planned, routines), talks (what you two said, notes); "" for everything logged on those days` },
+      what: { type: 'string', description: `which records, one or more of: food (with water), training (workouts, lifts, sport; the weight lifted in all and the minutes of a sport, week by week), body (weight, measurements), health (sleep, steps, heart rate), plan (what was or is planned, routines), talks (what you two said, notes); "" for everything logged on those days` },
       from: { type: 'string', description: 'first day, before today, YYYY-MM-DD; "" for as far back as it goes' },
       to: { type: 'string', description: 'last day, YYYY-MM-DD, the same as from for one day; "" for up to today' },
       words: { type: 'string', description: 'only what matches: a lift ("bench press"), a food ("skyr"), a sport, a routine, a meal, a muscle, or what was talked about ("creatine"); "" for all of it' },
@@ -116,11 +117,11 @@ function fit(s: Section, room: number): string {
 }
 
 /** The same days week by week (with the months, when there are several), then month by month. */
-function grouped(days: string[], weekStart: 0 | 1, line: (label: string, days: string[]) => string): string[][] {
+function grouped(days: string[], weekStart: 0 | 1, line: (label: string, days: string[], weekFrom?: string) => string): string[][] {
   const by = (key: (d: string) => string, label: (k: string) => string) => {
     const m = new Map<string, string[]>();
     for (const d of days) (m.get(key(d)) ?? m.set(key(d), []).get(key(d))!).push(d);
-    return [...m].map(([k, ds]) => line(label(k), ds));
+    return [...m].map(([k, ds]) => line(label(k), ds, k.length > 7 ? k : undefined));
   };
   const weeks = by((d) => startOfWeek(d, weekStart), (k) => `Week from ${dated(k)}`), months = by((d) => d.slice(0, 7), (k) => `${MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`);
   // "more in November than in October?": the months stand beside the weeks, or the model works them out itself
@@ -244,7 +245,7 @@ function training(records: AnyRecord[], t: Training, r: Range, words: string, en
   const lifts = words ? liftsNamed(t, words) : [];
   if (lifts.length) {
     const shown = lifts.filter((id) => t.byLift.get(id)!.some((e) => inside(e.workout.day)));
-    const parts = (shown.length ? shown : lifts.slice(0, 2)).slice(0, 5).map((id) => liftPart(t, id, k, nameOf(id), (x) => set(id, x)));
+    const parts = (shown.length ? shown : lifts.slice(0, 2)).slice(0, 5).map((id) => liftPart(t, id, k, nameOf(id), say.unit, (x) => set(id, x)));
     const others = lifts.filter((id) => !shown.includes(id));
     const line = (label: string, ds: string[]) => `${label}: ${parts.map((p) => p.best(ds)).filter(Boolean).join('; ')}`;
     const days = [...new Set(parts.flatMap((p) => p.days))].sort();
@@ -255,27 +256,44 @@ function training(records: AnyRecord[], t: Training, r: Range, words: string, en
   }
 
   let workouts = t.workouts.filter((w) => inside(w.day)), sports = practices.filter((p) => inside(p.day));
-  let head0: string[] = [], filtered = false;
+  let head0: string[] = [], filtered = false, whole = true;
   if (words) {
     const hit = matcher(words);
     const muscle = (w: Workout) => w.lifts.some((l) => t.info(l.exerciseId).muscles.some(hit));
     const w1 = workouts.filter((w) => hit(w.name)), p1 = sports.filter((p) => hit(`${p.type} ${SPORT_WORDS[p.type].en} ${SPORT_WORDS[p.type].da} ${p.name ?? ''}`));
     const w2 = w1.length || p1.length ? w1 : workouts.filter(muscle);
-    if (w2.length || p1.length) { workouts = w2; sports = p1; filtered = true; head0 = [`Matching "${one(words, 40)}":`]; }
+    if (w2.length || p1.length) { workouts = w2; sports = p1; filtered = true; whole = w2 === w1; head0 = [`Matching "${one(words, 40)}":`]; }
     else head0 = [`Nothing here matches "${one(words, 40)}".${t.byLift.size ? ` The lifts they have logged: ${[...t.byLift].sort((a, b) => b[1].length - a[1].length).slice(0, 25).map(([id]) => nameOf(id)).join(', ')}.` : ''} What is logged:`];
   }
   const days = [...new Set([...workouts.map((w) => w.day), ...sports.map((p) => p.day)])].sort();
   const muscles = Object.entries(muscleSets(t, workouts).sets).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${m} ${r1(n)}`);
   const broken = recordsBetween(t, k.from, k.to).filter((x) => x.kind !== 'e1rm' && workouts.some((w) => w.id === x.workoutId));
   const best = new Map(broken.map((x) => [x.exerciseId, x])); // the last one of a lift stands
-  const minutes = sports.filter((p) => p.minutes.value !== null);
+  // the weight lifted and the minutes of a sport, in all and by week: "how much did I lift this week?", "how long was I on the mat?"
+  const lifted = (ws: Workout[]) => { const c = whole ? addUp(ws.map((w) => w.kilos)) : counted(0, 'unknown'); return c.value ? `${least({ ...c, value: r0(kgToDisplay(c.value, say.unit)) }, say.unit)} lifted` : ''; };
+  const bySport = (ps: Practice[]) => {
+    const m = new Map<string, Practice[]>();
+    for (const p of ps) { const n = one(p.name ?? SPORT_WORDS[p.type].en, 40); (m.get(n) ?? m.set(n, []).get(n)!).push(p); }
+    return [...m].sort((a, b) => b[1].length - a[1].length).slice(0, 4).map(([n, xs]) => `${n} ${least(addUp(xs.map((p) => p.minutes)), 'min') || 'for a time not known'}${xs.length > 1 ? ` (${xs.length} times)` : ''}`);
+  };
+  // a week cut off at either end is no week to compare
+  const part = (from: string) => { const to = addDays(from, 6); return from >= k.from && to > k.to && k.to === r.today ? ' (this week so far)' : from < k.from || to > k.to ? ` (only ${from < k.from ? dated(k.from) : dated(from)} to ${to > k.to ? dated(k.to) : dated(to)})` : ''; };
+  const count = (label: string, ds: string[], from?: string) => {
+    const ws = workouts.filter((w) => ds.includes(w.day)), ps = sports.filter((p) => ds.includes(p.day));
+    return `${label}${from ? part(from) : ''}: ${[ws.length || !ps.length ? plural(ws.length, 'workout') : '', lifted(ws), ps.length ? `sport or cardio: ${bySport(ps).join(', ')}` : ''].filter(Boolean).join(', ')}`;
+  };
+  const weekly = grouped(days, t.weekStart, count), several = new Set(days.map((d) => t.weekOf(d))).size > 1 ? ['Week by week:', ...weekly[0], 'Day by day:'] : [];
+  const fullWeeks = [...new Set(days.map((d) => t.weekOf(d)))].filter((w) => !part(w));
+  const usual = (what: string, unit: string, of: (from: string) => Count) => { const xs = fullWeeks.map(of).filter((c) => c.value); return xs.length > 1 ? [`${what}, on average ${r0(mean(xs.map((c) => c.value!)))} ${unit} a week over the ${xs.length} whole weeks here that have any.`] : []; };
+  const ofWeek = <T extends { day: string }>(xs: T[], from: string) => xs.filter((x) => t.weekOf(x.day) === from);
   const head = [
     ...head0,
     !days.length ? `TRAINING, ${span(k)}: nothing logged. Whether they trained is unknown, not missed.` : `TRAINING, ${span(k)}: ${plural(workouts.length, 'workout')} and ${sports.length} sport or cardio logged, on ${days.length} of ${plural(lengthOf(k), 'day')}.${filtered ? ' Only what matches is counted here; other training may be logged.' : days.length < lengthOf(k) ? ' On the other days nothing is logged: unknown, not missed.' : ''}`,
     ...open,
     ...starts(r, first),
     ...(workouts.length > 1 && muscles.length ? [`Working sets in all by muscle (a helping muscle counts half): ${muscles.join(', ')}.`] : []),
-    ...(minutes.length > 1 ? [`Sport and cardio: ${r0(minutes.reduce((n, p) => n + p.minutes.value!, 0))} minutes in all where the length is known (${minutes.length} of ${sports.length}).`] : []),
+    ...(lifted(workouts) ? [`In all ${lifted(workouts)} (weight times reps, warm-ups too)${workouts.some((w) => w.unloadedSets) ? `, and ${plural(workouts.reduce((n, w) => n + w.unloadedSets, 0), 'set')} with no weight to count` : ''}.`, ...usual('Lifted', say.unit, (w) => { const c = addUp(ofWeek(workouts, w).map((x) => x.kilos)); return { ...c, value: c.value && kgToDisplay(c.value, say.unit) }; })] : []),
+    ...(sports.length > 1 ? [`Sport and cardio in all: ${bySport(sports).join(', ')}.`, ...usual('Sport and cardio', 'min', (w) => addUp(ofWeek(sports, w).map((p) => p.minutes)))] : []),
     ...(best.size ? [`New bests: ${[...best.values()].slice(-8).map((x) => `${nameOf(x.exerciseId)} ${x.kind === 'kg' ? `${r1(x.value)} kg (before: ${r1(x.previous)} kg)` : x.kind === 'reps' ? `${x.value} reps (before: ${x.previous})` : `${r0(x.value)} ${x.kind === 'duration' ? 's' : 'm'} (before: ${r0(x.previous)})`} on ${x.day}`).join('; ')}.`] : []),
   ];
   const note = (id: string) => { const n = byId.get(id)?.note; return n ? `; note: "${one(n, 200)}"` : ''; };
@@ -291,12 +309,11 @@ function training(records: AnyRecord[], t: Training, r: Range, words: string, en
   const title = (w: Workout) => `${one(w.name)}${w.minutes.value ? `, ${w.minutes.value} min` : ''}`;
   const blank = (w: Workout) => (!w.lifts.length && !w.blank.length ? 'done, sets not written down' : w.blank.length ? `sets not written down: ${w.blank.map(nameOf).join(', ')}` : '');
   const onDay = (line: (w: Workout) => string) => days.map((d) => `${dated(d)}: ${[...workouts.filter((w) => w.day === d).map(line), ...sports.filter((p) => p.day === d).map(sport)].join('. ')}`);
-  const count = (label: string, ds: string[]) => `${label}: ${plural(workouts.filter((w) => ds.includes(w.day)).length, 'workout')}, ${sports.filter((p) => ds.includes(p.day)).length} sport or cardio`;
   return { head, views: [
-    onDay((w) => `${title(w)}: ${[...w.lifts.map((l) => { const n = slotNotes.get(`${w.id}/${l.exerciseId}`); return `${nameOf(l.exerciseId)} ${l.sets.map((x) => set(l.exerciseId, x)).join(', ')}${n ? ` ("${one(n, 120)}")` : ''}`; }), blank(w)].filter(Boolean).join('; ')}${note(w.id)}`),
-    onDay((w) => `${title(w)}: ${[...w.lifts.map((l) => top(l.exerciseId, l.sets, w.day, w.id)), blank(w)].filter(Boolean).join('; ')}`),
-    onDay((w) => `${title(w)}, ${least(w.sets, 'working sets') || 'sets not known'}`),
-    ...grouped(days, t.weekStart, count),
+    [...several, ...onDay((w) => `${title(w)}: ${[...w.lifts.map((l) => { const n = slotNotes.get(`${w.id}/${l.exerciseId}`); return `${nameOf(l.exerciseId)} ${l.sets.map((x) => set(l.exerciseId, x)).join(', ')}${n ? ` ("${one(n, 120)}")` : ''}`; }), blank(w)].filter(Boolean).join('; ')}${note(w.id)}`)],
+    [...several, ...onDay((w) => `${title(w)}: ${[...w.lifts.map((l) => top(l.exerciseId, l.sets, w.day, w.id)), blank(w)].filter(Boolean).join('; ')}`)],
+    [...several, ...onDay((w) => `${title(w)}, ${least(w.sets, 'working sets') || 'sets not known'}`)],
+    ...weekly,
   ] };
 }
 
@@ -306,7 +323,7 @@ function liftsNamed(t: Training, words: string): string[] {
   return matchExercises(words, pool, 12).filter((m) => m.score > SURE).map((m) => m.exercise.id);
 }
 
-function liftPart(t: Training, id: string, r: Range, name: string, set: (x: DoneSet) => string) {
+function liftPart(t: Training, id: string, r: Range, name: string, unit: 'kg' | 'lb', set: (x: DoneSet) => string) {
   const all = liftSessions(t, id), mine = all.filter((x) => within(r)(x.day));
   const at = (x: LiftSession) => `${dated(x.day)} ${x.best ? set(x.best) : 'numbers not known'}`;
   const records = liftRecords(t, id);
@@ -319,13 +336,14 @@ function liftPart(t: Training, id: string, r: Range, name: string, set: (x: Done
   const heaviest = (xs: LiftSession[]) => xs.flatMap((x) => x.sets.map((s) => ({ s, x }))).filter(({ s }) => s.kg && s.reps !== 0).sort((a, b) => b.s.kg! - a.s.kg! || (b.s.reps ?? 0) - (a.s.reps ?? 0))[0];
   const helped = t.info(id).logType === 'assisted';
   const h = helped ? undefined : heaviest(mine), top = mine.reduce((a, b) => (b.score > a.score ? b : a)), a = mine[0], z = mine.at(-1)!;
+  const moved = (xs: LiftSession[]) => { const kg = helped ? 0 : xs.reduce((n, x) => n + x.sets.reduce((m, y) => m + (y.kg ?? 0) * (y.reps ?? 0), 0), 0); return ` ${plural(xs.reduce((n, x) => n + x.sets.length, 0), 'working set')}${kg ? `, ${r0(kgToDisplay(kg, unit))} ${unit} lifted in them in all` : ''}.`; };
   const change = !helped && mine.length > 1 && a.best?.kg && z.best?.kg ? ` From first to last the best set went ${z.best.kg === a.best.kg ? `from ${a.best.reps ?? '?'} to ${z.best.reps ?? '?'} reps at the same weight` : `${z.best.kg > a.best.kg ? 'up' : 'down'} ${r1(Math.abs(z.best.kg - a.best.kg))} kg`}.` : '';
   return {
     days: mine.map((x) => x.day),
-    head: `${name}: ${plural(mine.length, 'workout')} in this stretch.${h ? ` Heaviest ${set(h.s)} on ${dated(h.x.day)}.` : ''}${top.best && top.best !== h?.s ? ` Best set ${at(top)}.` : ''}${mine.length > 1 ? ` First: ${at(a)}; last: ${at(z)}.${change}` : ''} ${ever}`,
+    head: `${name}: ${plural(mine.length, 'workout')} in this stretch.${h ? ` Heaviest ${set(h.s)} on ${dated(h.x.day)}.` : ''}${top.best && top.best !== h?.s ? ` Best set ${at(top)}.` : ''}${mine.length > 1 ? ` First: ${at(a)}; last: ${at(z)}.${change}` : ''}${moved(mine)} ${ever}`,
     all: mine.map((x) => `${name}, ${dated(x.day)}: ${x.sets.map(set).join(', ')}${x.e1rm ? ` (estimated one-rep max ${x.e1rm} kg)` : ''}`),
     tops: mine.map((x) => `${name}, ${at(x)}`),
-    best: (ds: string[]) => { const xs = mine.filter((x) => ds.includes(x.day)); return xs.length ? `${name} best ${at(xs.reduce((p, q) => (q.score > p.score ? q : p)))}` : ''; },
+    best: (ds: string[]) => { const xs = mine.filter((x) => ds.includes(x.day)); return xs.length ? `${name} best ${at(xs.reduce((p, q) => (q.score > p.score ? q : p)))}.${moved(xs)}` : ''; },
   };
 }
 

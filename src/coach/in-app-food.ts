@@ -235,7 +235,10 @@ function logOne(it: FoodItem, said: string, w: { at: number; tz: string; dayStar
   if (!food) return { error: `the weight of ${it.name} is not known: save it again with grams, or log it as an estimate` };
   const { meal, ...when } = w, grams = GRAMS.exec(said), much = howMany(said);
   const p = food.portions.find((x) => /whole|hele/iu.test(said) && x.id === 'whole') ?? food.portions[0];
-  return logFoods([{ food, qty: grams ? { amount: num(grams[1]), unit: food.basis } : p ? { amount: much, unit: 'portion', portionId: p.id } : { amount: 100, unit: food.basis }, ...(meal ? { meal } : {}) }], when);
+  // 100 ml of an oil weighs 90 g. A drink said in grams is near enough its millilitres; a millilitre of oats is not a gram
+  const unit = grams?.[2].toLowerCase() === 'ml' ? 'ml' : 'g';
+  if (grams && unit === 'ml' && food.basis === 'g' && !food.density) return { error: `${it.name} is kept by weight: say how many grams` };
+  return logFoods([{ food, qty: grams ? { amount: num(grams[1]), unit: food.density ? unit : food.basis } : p ? { amount: much, unit: 'portion', portionId: p.id } : { amount: 100, unit: food.basis }, ...(meal ? { meal } : {}) }], when);
 }
 
 /** the likeliest of several kinds: cooked when they said cooked, raw when they said raw ("cooked potatoes" is no potato flour) */

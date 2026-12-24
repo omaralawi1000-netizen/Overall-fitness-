@@ -251,13 +251,16 @@ export function coachChat(o: ChatOptions) {
     if (talk.guest || busy || tail?.waiting || was.day === today || e.all('settings')[0]?.coachFirst === 'off') return null;
     // a question of an answer from a moment ago is still on the table, a button of it a while longer
     if (tail && now() - tail.at < (talk.pending.length || talk.askedAmount ? 6 : 0.5) * 3_600_000) return null;
-    const lang = o.lang(), env = { today, now: now(), tz: o.tz(), lang }, records = e.allRecords();
+    const lang = o.lang(), env = { today, now: now(), tz: o.tz(), lang };
+    let records = e.allRecords();
     const made = (steps: PlanStep[]) => { const x = planSteps(records, steps, env); return 'ops' in x ? x : undefined; };
     // without the AI a question of its own would lead nowhere: only what the phone can do or say by itself
     const dayOf = (at: number) => dayKeyAt(at, env.tz, e.all('settings')[0]?.dayStartHour ?? 0), said = msgs.slice(-40).flatMap((m) => (m.role === 'me' ? [{ day: dayOf(m.at), text: m.text }] : []));
     const all = notices(records, env, (steps) => !!made(steps), said).filter((n) => !o.hasKey || o.hasKey() || n.steps || !n.text.includes('?'));
     const { kept, notice } = pickNotice(all, was, today);
     if (!notice) { o.kept.put(CHAT_KEYS.noticed, kept); return null; }
+    // said now, so kept now: a button under it counts from there
+    if (notice.trial) { const { id, set } = notice.trial; records = records.map((r) => (r.id === id && r.kind === 'coachItem' ? { ...r, trial: set } : r)); void e.commit({ id: newId(), type: 'coach.trial', label: 'Looked at whether it worked', source: 'system', ops: [{ op: 'update', id, set: { trial: set } }] }); }
     const ops = notice.steps && made(notice.steps), offer = ops && { id: newId(), label: ops.label, proposal: { name: 'change_plan' as const, steps: notice.steps!, stamp: planStamp(records, ops.ops) } };
     const m: Msg = { id: newId('c'), role: 'co', text: notice.text, at: now(), a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did: [], ...(offer ? { offer } : {}), slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang, first: notice.id } };
     last = null;

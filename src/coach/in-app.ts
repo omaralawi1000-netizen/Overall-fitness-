@@ -8,12 +8,14 @@ import type { AnyRecord, MemoryCard } from '../engine/model';
 import type { Op } from '../engine/plan';
 import { createExercise, deleteExercise, editExercise, MUSCLES } from '../engine/own-exercises';
 import { settingsIn } from '../engine/log';
+import { trainReminders, usualTrainAt } from '../engine/reminder';
 import { copyRoutine } from '../engine/routines';
 import { readSetting, SETTING_KEYS, SETTINGS, settingOps, setWeightStep, shown } from '../engine/settings';
 import { exerciseInfo, exerciseName } from '../engine/training';
 import { addDays, dayKeyAt, wallClock } from '../engine/time';
 import { fmtNum } from '../engine/units';
 import { after } from '../engine/week';
+import { dayWord } from '../engine/week-words';
 import { forgotten, openDrafts, sessionDay } from '../engine/workout';
 import { savedItems } from '../food/items';
 import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalView, type GoalInput } from '../progress/goals';
@@ -26,6 +28,7 @@ import type { ToolSpec } from './look-back';
 import { dated, daysIn, type Env, findExercise, findRoutine, type PlanStep, type Tried } from './plan-words';
 import { foodTargets } from './first-talk';
 import { nextWeek, promiseStep } from './promise';
+import { triedStep, tryStepOut } from './worked';
 
 export const IN_APP_TOOL: ToolSpec = {
   name: 'do_in_app',
@@ -50,9 +53,10 @@ export const IN_APP_TOOL: ToolSpec = {
     'GOALS',
     '- goal: their words, or the goal it is about | "weight 80 kg", "bench press 100 kg x 5", "pull-ups 12 reps", "plank 120 s", "4 lifting a week" (lifting, sport or any), "done", "drop", "plan: what you two agreed" or empty for words only. when = the date to reach it. It answers where they are now and the pace it takes: say it when that is not realistic. This is the way to save a goal, not remember.',
     '- food_targets: works out how much they should eat a day, calories and protein, and sets both | what for: lose, gain or keep | what they just told you about themselves ("82 kg, 181 cm, 22 years, male"; it is saved too, so no log_weight beside it). It says what is missing. A number they name themselves is set_target.',
+    '- try: something you two agree to try that changes nothing in the app ("a shake after training", "in bed by 23"): the app looks in some weeks if it worked | what should come of it: "protein 160", "sleep 8 h", "weight down", "stronger bench press", "done Legs", "shorter Push", "feel" or their own words. when = the day to look (empty: two to three weeks). Only when they said yes to it. tried: something under TRYING, once they say how it went | "worked", "didn\'t" or "drop", and why in their words.',
     '- promise: something for this week or the next (when = "next week") that the app then counts: log food (to = days), sessions, protein (to = grams a day), finish my sets, sets for a muscle, beat an exercise. "I will log every day this week" is this, not remember.',
     'APP',
-    `- setting: one of these | its value. ${SETTING_KEYS.filter((k) => k !== 'goalWeightKg').map((k) => `${k} (${SETTINGS[k].values})`).join('; ')}. Daily targets go with set_target; empty here takes a target away.`,
+    `- setting: one of these | its value. trainAt is the reminder to train: the phone says it at that time, by itself, on days with something planned (an hour before a sport that comes earlier). "on" when they name no time: the app takes an hour before they usually start. There are no other reminders. ${SETTING_KEYS.filter((k) => k !== 'goalWeightKg').map((k) => `${k} (${SETTINGS[k].values})`).join('; ')}. Daily targets go with set_target; empty here takes a target away.`,
     '- new_exercise: the name of one the app lacks | "chest, triceps; dumbbell; reps" (muscles; gear; reps, time, distance, bodyweight or assisted). An own one that is there already gets what to says ("name Tyre flip heavy", other muscles). forget_exercise: one of their own. weight_jump: an exercise | the smallest step it can go up ("1.25 kg"; empty = the usual). copy_routine: a routine | the new name.',
     `- open: a page, as a button under your reply: ${Object.keys(PAGES).join(', ')}. Use it when they ask where something is or want to see it. how: what they ask about the app itself ("can I scan a barcode?"); answer from what it says, never from what apps usually do.`,
   ].join('\n'),
@@ -71,16 +75,23 @@ export const IN_APP_TOOL: ToolSpec = {
   },
 };
 
-const REST = new Set(['goal', 'promise', 'food_targets', 'setting', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
+const REST = new Set(['goal', 'promise', 'try', 'tried', 'food_targets', 'setting', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
 /** the changes of this tool; the plan's are change-plan.ts */
 export const inApp = (change: string) => FOOD_CHANGES.has(change) || WORKOUT_CHANGES.has(change) || REST.has(change);
+
+/** the next reminder to train that is still to come */
+export function nextReminder(records: AnyRecord[], env: Env) {
+  const c = wallClock(env.now, env.tz), two = (n: number) => String(n).padStart(2, '0'), now = `${dayKeyAt(env.now, env.tz)}T${two(c.h)}:${two(c.min)}`;
+  return trainReminders(records, env).find((r) => r.at > now);
+}
 
 /** What is open and saved now, for the prompt: the names the tool can be called with. */
 export function inAppNote(records: AnyRecord[], env: Env): string {
   const names = (type: 'meal' | 'recipe' | 'own') => savedItems(records, type).slice(0, 25).map((x) => x.name).join(', '), open = openDrafts(records)[0];
   const saved = ([['meal', 'saved meals'], ['recipe', 'recipes'], ['own', 'own foods']] as const).flatMap(([k, l]) => (names(k) ? [`${l}: ${names(k)}`] : []));
   const usual = Object.values(usualOf(records, env)).map((m) => `${m.slot} ${m.name.en}${m.kcal ? ` (${m.kcal} kcal, ${m.protein} g protein)` : ''}`);
-  return [...(usual.length ? [`USUAL MEALS (do_in_app copy_food "usual breakfast"): ${usual.join('; ')}.`] : []), ...(open ? [`The open workout, ${open.name}: ${forgotten(records, open, env.now) ? `left open since ${sessionDay(open, settingsIn(records)?.dayStartHour ?? 0)}` : restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
+  const at = settingsIn(records)?.trainAt;
+  return [...(at ? [`The reminder to train comes at ${at} on days with something planned.`] : []), ...(usual.length ? [`USUAL MEALS (do_in_app copy_food "usual breakfast"): ${usual.join('; ')}.`] : []), ...(open ? [`The open workout, ${open.name}: ${forgotten(records, open, env.now) ? `left open since ${sessionDay(open, settingsIn(records)?.dayStartHour ?? 0)}` : restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
 }
 
 /** "I didn't train today" at 00:20 is about the evening that just ended, not about the day that began twenty minutes ago. */
@@ -92,6 +103,10 @@ export function whichDay(s: PlanStep, env: Env): string | undefined {
 /** Days in words become dates, so a button tapped tomorrow still means the day it was offered for. A weekday is the last one. */
 export function frozen(s: PlanStep, today: string): PlanStep {
   if (s.change === 'goal') return { ...s, when: dated(s.when, today) };
+  if (s.change === 'try') {
+    const n = /(\d+|a|one|two|three|four|six|en|et|to|tre|fire|seks)\s*(?:weeks?|uger?)/iu.exec(s.when)?.[1].toLowerCase(), weeks = n && (Number(n) || { a: 1, one: 1, en: 1, et: 1, two: 2, to: 2, three: 3, tre: 3, four: 4, fire: 4, six: 6, seks: 6 }[n]);
+    return { ...s, when: weeks ? addDays(today, weeks * 7) : daysIn(s.when, today)?.[0] ?? '' };
+  }
   if (s.change === 'promise') return { ...s, when: nextWeek(s) ? addDays(today, 7) : daysIn(s.when, today)?.[0] ?? today };
   const over = s.change === 'wrong_food' ? spanIn(s.when, today) : undefined;
   if (over) return { ...s, when: over.from === over.to ? over.to : `${over.from} to ${over.to}` };
@@ -108,14 +123,19 @@ export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
     case 'goal': return goalStep(records, thing, to, s.when, env);
     case 'food_targets': return foodTargets(records, thing, to, env);
     case 'promise': return promiseStep(records, thing, to, s.when, env);
+    case 'try': return tryStepOut(records, thing, to, s.when, env);
+    case 'tried': return triedStep(records, thing, to, env);
     case 'setting': {
       const w = thing.toLowerCase().replace(/[^\p{L}]/gu, ''), key = SETTING_KEYS.find((k) => k.toLowerCase() === w || SETTINGS[k].label.some((l) => l.toLowerCase().replace(/[^\p{L}]/gu, '') === w));
       if (!key) return { why: `there is no setting called "${thing}". There is: ${SETTING_KEYS.join(', ')}` };
       if (key === 'goalWeightKg') return { why: 'a goal weight is a goal: use goal with "weight 80 kg"' };
-      const value = SETTINGS[key].parse(/^(?:none|empty|off|ingen|tom)$/iu.test(to) && key !== 'coachFirst' ? '' : to), was = readSetting(records, key);
+      const value = SETTINGS[key].parse(key === 'trainAt' && /^(?:on|yes|usual|til|ja)$/iu.test(to) ? usualTrainAt(records) : /^(?:none|empty|off|ingen|tom)$/iu.test(to) && key !== 'coachFirst' ? '' : to), was = readSetting(records, key);
       if (value === undefined) return { why: `${key} takes ${SETTINGS[key].values}` };
       if (value === was) return { why: `it is ${shown(key, value, false)} already` };
-      return { ops: settingOps(records, key, value, { now: env.now, tz: env.tz, source: 'coach' }), label: `${SETTINGS[key].label[da ? 1 : 0]}: ${shown(key, was, da)} → ${shown(key, value, da)}` };
+      const ops = settingOps(records, key, value, { now: env.now, tz: env.tz, source: 'coach' }), label = `${SETTINGS[key].label[da ? 1 : 0]}: ${shown(key, was, da)} → ${shown(key, value, da)}`;
+      if (key !== 'trainAt' || !value) return { ops, label };
+      const first = nextReminder(after(records, { ops }, env.today), env);
+      return { ops, label, says: first ? ` The first one comes ${dayWord(first.at.slice(0, 10), env.today, 'en')} at ${first.at.slice(11)}: ${first.title}.` : ' Nothing is planned in the coming two weeks, so none will come until something is: say so.' };
     }
     case 'new_exercise': {
       const said = to.toLowerCase(), muscles = MUSCLES.filter((m) => new RegExp(`(?<!\\p{L})${m}`, 'iu').test(said)).sort((a, b) => said.indexOf(a) - said.indexOf(b));
