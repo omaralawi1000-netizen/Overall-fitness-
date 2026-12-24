@@ -1,6 +1,6 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00, last changed 19:20. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 19:25. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
 - **The session has started** (section 1). No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
@@ -141,7 +141,7 @@ Sent to him 24 Dec 17:14: `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG`. H
 - [ ] **Floating widgets you swipe up**, on Train and Food too, as on Health (23 Dec 22:24). Not a full-width sheet: "It's not widgets anymore." (22:19)
 
 ### The same facts on every screen
-- [ ] **One number for one thing.** The liked pages were made apart and don't agree (found 24 Dec, not changed): Home says 6,240 steps, Health 1,240 by day and 9,640 in the evening; Home's morning line says "an hour longer" where the widgets say 55 minutes. When the screens come together they read the same made-up day.
+- [ ] **One number for one thing.** Being fixed with Home: 6,240 steps at midday, 9,640 in the evening and 55 minutes, on every screen. The liked pages were made apart and didn't agree (found 24 Dec): Home says 6,240 steps, Health 1,240 by day and 9,640 in the evening; Home's morning line says "an hour longer" where the widgets say 55 minutes. When the screens come together they read the same made-up day.
 
 ### Widgets he shapes himself, on Home and on Health
 **The thing that keeps being forgotten.** 24 Dec 17:18: "there's many styles for the widgets. You have to keep in mind, I can edit. You are keep forgetting." 17:22: "what about the customization and the widgets and everything like that? We already have a sketch on it, and you already made them for the health screen and everything like that to be customizable."
@@ -308,8 +308,8 @@ His words: "I want to log food by voice. That's like a main thing I want to do."
 He turned down the small opened cards, 23 Dec 23:47: "There's a fuck ton of data you need. So a little pop-up is not worth it... I want to be able to see the data when I want to. Of course, it needs to look good and organized."
 He asked for it again 24 Dec 17:17: "all the watch data and everything like that. You get what I mean on the health."
 - [~] **All the data the watch gives has a place he can find.** Every widget opens a full page: a day or night, a week, a month, a year, and each night, day and workout opens too. One page, "All your data", holds the rest. What the watch passes on, and what stays in Samsung Health (stress, sleep score, breathing and more), is in `research/watch-data-2026-12-22.md` on branch `claude/project-thread-jh9bwa`. The page says so plainly and invents nothing.
-- [~] Full pages are drawn in `aven2/health-pages-2026-12-24/`. Start from pictures 1, 2 and 4. When he sees them, tell him that Cardio and Last 7 days are gone, and that Workouts, Recovery and All your data are new. Those two were on the page he said yes to, so both must stay easy to reach (*Claude's*).
-- [ ] Check on the link that these two are gone: "Fitness 47.9" is not explained, and rows show through the page's name.
+- [~] Full pages are drawn in `aven2/health-pages-2026-12-24/`. Start from pictures 1, 2 and 4. **Tell him when he sees them:** Cardio is on the Fitness page, Last 7 days is the first row under Workouts in "All your data" (the Workouts widget shows the same number), and Workouts, Recovery and All your data are new. Those two were on the page he said yes to, so both must stay easy to reach (*Claude's*).
+- [~] "Fitness 47.9" is explained on its page, and rows fade out under the page's name instead of showing through it.
 - [~] The movement from widget to page: "the animations can be a lot better when you pop up the thing."
 
 ### His wishes
@@ -319,11 +319,11 @@ He asked for it again 24 Dec 17:17: "all the watch data and everything like that
 - [~] The widgets float, with a soft shadow (23 Dec 01:14, 05:08), but not as thick 3D glass ("Looks awful", 05:34).
 - [~] **Widgets he can edit here too,** in every size and with the same animations (23 Dec 04:06, again 24 Dec 17:22): section 2, "Widgets he shapes himself". Made together with Health's pages, not after Home.
 - [~] **The Coach on top of Health sums it all up, and each page opens with a short message** (22 Dec 14:58, 23 Dec 05:08). Both are drawn; its words are only proposed.
-- [ ] Logged workouts belong here too: "the workouts I made, and what should be essential" (23 Dec 23:50).
-- [~] **How hard was wrestling, in about three words**, and how tired you are the day after (22 Dec 22:55, 23:38). Drawn: Easy, Normal, Hard on Train's wrestling day; Fresh, A bit, Very here. Still to draw: the reminder to log it.
+- [~] Logged workouts belong here too: "the workouts I made, and what should be essential" (23 Dec 23:50). The Workouts page lists them, each opens on its own page.
+- [~] **How hard was wrestling, in about three words**, and how tired you are the day after (22 Dec 22:55, 23:38). Drawn: Easy, Normal, Hard on Train's wrestling day; Fresh, A bit, Very here. The small question widget turns into "How was wrestling?" when practice is over and he hasn't said. The phone's own notification is still to be made (section 8).
 - [~] Setting a weight happens "at finger level", smooth (22 Dec 23:46): the small pop-up where you scroll the kilos (section 2).
 - [ ] The Add list, blurred in dark: he likes it, "It just needs a little polish." (23 Dec 00:01)
-- [ ] A button to write down a night the watch missed, on the sleep page and where it says "not measured". The logic is built.
+- [~] A button to write down a night the watch missed: in the + at the top of Health, the + on the Sleep page, and by tapping the empty night in the chart.
 - [~] No wasted space, but not cramped either (23 Dec 14:03, then 14:30). The big number in the middle, partly behind something real. The look he said yes to does both, so keep its measures.
 - [ ] Bring back: the Alpine lake, the number behind the land, all four widgets whole at rest, "7 h 40 asleep" under the title.
 
@@ -402,6 +402,7 @@ He asked for it again 24 Dec 17:17: "all the watch data and everything like that
 - Keep (*Claude's*, `aven2/rest-alive-2026-12-23/README.md`): our own screen over the lock for the last 3 seconds, 3-2-1 felt as buzzes, the set in one glance.
 - [ ] **One word for one act.** The lock screen card says "Done", his own word. The picked floor says "Log set 1 of 4", the rest page "Start set 3" and "Log set 3". *Claude's* pick: "Done" everywhere, with the set beside it.
 - [ ] The rest starts out of the button he pressed (approved idea, 2 Nov, `keepers.md`), and the next set is in sight the whole time (section 7).
+- [ ] **A reminder to log wrestling, as a notification on the phone,** after practice when he hasn't said how it was. It asks in the same three words as Health: Easy, Normal, Hard. Not made yet (section 6).
 
 ## 9. You, goals, the weekly review and settings
 
