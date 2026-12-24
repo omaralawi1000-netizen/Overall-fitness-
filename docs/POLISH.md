@@ -1,6 +1,6 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00, last changed 18:45. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 18:50. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
 - **The session has started** (section 1). No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
@@ -435,7 +435,7 @@ What works already but has no button in the design now stands under its own scre
 
 ### Voice and chat, one Coach (a working version)
 He asked: "When should we ever use the live voice compared to the normal?" (24 Dec 16:05), and "can I just mute the voice model also? So it's just, text" (16:07), the best for everybody without wasting money. The thread "Plan the best voice and chat Coach" owns this. **We go ahead with this until he has felt it. It is not his yes,** and no voice has been tried yet (`coach/TALK-AND-TYPE.md`, branch `claude/project-thread-750668`, PR 222):
-- [ ] **It opens quiet,** always, also if the last talk was out loud. You type, or tap the microphone and say one thing. The answer is words on the screen. Logging is always this way.
+- [ ] **It opens quiet,** always, also if the last talk was out loud. You type, or tap the microphone and say one thing: this is the normal way. What he says becomes text, food is logged with Undo, a question gets one answer in words on the screen.
 - [ ] **Talk** is the biggest button there: a real back-and-forth, out loud. Only when he taps it, never by itself. For the first open and for talking something through.
 - [ ] **Quiet**, the same button while it talks, is the mute: the live line closes and the same conversation goes on in text.
 - [ ] **Typing in the middle of a talk** stops the voice, and the answer comes on the screen. Speak again and the talk goes on.
@@ -449,6 +449,7 @@ He asked: "When should we ever use the live voice compared to the normal?" (24 D
 - [ ] **Reading a plan:** a whole week or a new program stands on the screen, also when he asked out loud, with one button to say yes. It has to be a plan you can read, not a long message.
 - [ ] **Longer answers:** short first, the rest one tap away.
 - [ ] **Photos:** sending a meal, a label, a machine or a program, and what comes back. The built Coach can read all four (`INVENTORY.md`), the picked look doesn't show it.
+- [ ] **The microphone and Talk must look clearly different at a glance** (the coordinator's setup, told to him, he has not tried it), so nobody starts a live talk when they only wanted to log food. To solve in the drawing: Talk is planned as the biggest button, but the microphone is the one he needs most. *Claude's* suggestion: the microphone sits in the typing bar, Talk stands apart with its word on it.
 - [ ] **Talk or quiet, seen at once:** the one button in both states, and what it looks like when a talk closes by itself. Nobody should wonder if it still listens.
 - [ ] **While it thinks hard:** a plan can take 6 to 20 seconds. It says the first real thing it sees, you can keep talking, and the plan lands on the screen. It must look like thinking, not like waiting.
 
