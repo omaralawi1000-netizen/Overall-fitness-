@@ -59,6 +59,8 @@ His words decide the first three. The rest is Claude's plan, not seen by him.
 
 Seven days as round figures: filled = the day you look at, ring = today when you look at another, tick = logged, rest gets no tick. One filled button on a screen. Blue only when a weight goes up. No people in the rooms. No colour in the glass, and the soft fade only under the navigation bar. Round buttons 36 from the top, 8 apart, first letter 26 from the left, cards end at 730 of 892.
 
-## 6. One question he has not answered
+## 6. How he logs food (answered 24 Dec, 03:00)
 
-When he has just eaten, what does he do first: tap his usual, say it, or take a photo? That one gets Food's big button. "Log my usual" stands there now, as Claude's guess.
+"Sometimes tap my usual meal if that's what I ate. Say it out loud, like 500 grams of skyr, 200 grams of blueberries or something like that. And sometimes also take a photo."
+
+So all three, depending on the day, and Food stays as drawn: "Log my usual" is the big button, and the microphone and the camera are always in sight in Add food. What he says out loud comes with grams, several foods in one sentence.
