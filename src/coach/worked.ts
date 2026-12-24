@@ -311,6 +311,6 @@ export function trialNote(records: AnyRecord[], env: Env): string {
     ...cut,
     ...(open.length ? ['TRYING (changes made for a reason; the app counts how they stand):', ...open.map((x) => { const at = standing(t, x.trial, env); return `- since ${x.trial.from}, ${one(x.trial.label)}${SHOULD[x.trial.aim] ? ` (${SHOULD[x.trial.aim]})` : ''}.${why(x)} So far: ${[at.en, x.trial.asked && at.how === 'ask' ? 'only they can say' : SAID[at.how]].filter(Boolean).join(' ')}${at.how === 'early' ? `, looked at on ${x.trial.look}` : ''}${x.trial.asked ? `. You asked on ${x.trial.asked}: when they answer, do_in_app tried` : ''}.`; })] : []),
     ...(over.length ? ['WHAT CAME OF EARLIER ONES:', ...over.map((x) => `- ${x.trial.from} to ${x.trial.outcome!.day}, ${one(x.trial.label)}.${why(x)} ${SAID[x.trial.outcome!.how]}: ${one(x.trial.outcome!.text)}`)] : []),
-    "Asked whether something worked, answer from this, in figures. Don't suggest again what didn't work, and don't change what is being tried before it is looked at, unless they want to.",
+    "Asked what is being tried, name every one of them. Asked whether something worked, answer from this, in figures. Don't suggest again what didn't work, and don't change what is being tried before it is looked at, unless they want to.",
   ].join('\n');
 }

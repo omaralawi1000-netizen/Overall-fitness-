@@ -574,6 +574,8 @@ function betterOf(steps: PlanStep[], s: PlanStep): number {
     && (s.change !== 'numbers' || Object.keys({ ...numbersOf(x.to), ...(weightOf(x.to) ? { kg: 1 } : {}) }).every((k) => k in { ...numbersOf(s.to), ...(weightOf(s.to) ? { kg: 1 } : {}) })));
 }
 
+/** "mind mig om at træne klokken halv seks", "can you turn the sound off": an order, so a setting is just set (one tap takes it back) */
+const ORDER = /^(?:(?:ok|okay|hey|hi|hej|coach|and|og|also|så|please)[\s,]+)*(?:(?:can|could|will|would) you |(?:kan|vil|gider) du (?:ikke )?(?:lige )?)?(?:please )?(?:remind|mind|minde|set|sæt|sætte|change|ændre?|make|gør|gøre|turn|slå|switch|skifte?|stop|drop|use|brug|bruge|put)(?!\p{L})/iu;
 /** What a turn holds while the model works with its hands: the steps of both tools, as one change. */
 export interface PlanDesk { run: (input: unknown) => string; steps: () => PlanStep[]; told: () => boolean; left: () => boolean; /** the page the answer opens with a button (in-app.ts) */ page: () => Page | undefined }
 export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false): PlanDesk {
@@ -606,7 +608,7 @@ export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false)
       if ('why' in next) return next.why.startsWith(NO_CHANGE) ? `${NOTHING_NEW}: ${next.why}. Food, sets, sport, water, weight and sleep are logged with an action of your reply, not here. Write your answer now.` : `NOT POSSIBLE: ${next.why}.${steps.length ? ' What you prepared before stays.' : ' Nothing is prepared.'}`;
       const one = tryStep(now, s, env);
       steps = put({ ...s, ...('made' in one ? one.made : {}) });
-      if (!/^(?:y|j)/iu.test(text(o.told))) told = false;
+      if (!/^(?:y|j)/iu.test(text(o.told)) && !(s.change === 'setting' && ORDER.test(said))) told = false;
       const look = next.ops.flatMap((x) => (s.why && x.op === 'create' && x.record.kind === 'coachItem' && x.record.trial ? [x.record.trial.look] : [])).at(-1);
       return `READY: ${'label' in one ? one.label : next.label}.${'says' in one ? one.says ?? '' : ''}${mine ? '' : sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${look ? ` The app looks in ${diffDays(look, env.today) / 7} weeks if it worked: say in a few words that you will.` : ''}${told && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : told && !whole(steps) ? ` It is saved with your reply, and the app shows that line with an Undo, so don't say it is done. ${mine ? 'Answer in a sentence, with a figure from above when it helps.' : 'Say what it means for their training, in a sentence or two.'}` : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
     },

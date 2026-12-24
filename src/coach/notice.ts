@@ -102,7 +102,9 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   if (!paused && !quiet.has('consistency') && gone >= 10 && t.workouts.length + t.practices.length >= 4) {
     const up = next ? L(` ${next.routine ? next.routine.name : SPORT_WORDS[next.sport!].en} is ${onDay(d, next.day)}.`, ` ${next.routine ? next.routine.name : SPORT_WORDS[next.sport!].da} er ${onDay(d, next.day)}.`) : '';
     const easier = gone >= AWAY_DAYS ? L(' The weights start a bit lower, and they come back fast.', ' Vægtene starter lidt lavere, og de kommer hurtigt igen.') : '';
-    add(`away:${lastDay}`, L(`Good to see you. The last thing in your log is from ${gone} days ago.${up}${easier} Are you in, or should the week look different for now?`, `Godt at se dig. Det sidste i din log er ${gone} dage gammelt.${up}${easier} Er du med, eller skal ugen se anderledes ud lige nu?`));
+    // somebody who weighs in every morning was never gone: it is only the training
+    const here = [...t.weights.keys(), ...foodByDay(d.records, d.dayStart).keys()].some((x) => diffDays(today, x) <= 3), hi = here ? '' : L('Good to see you. ', 'Godt at se dig. ');
+    add(`away:${lastDay}`, L(`${hi}There is no training in your log for ${gone} days.${up}${easier} Are you in, or should the week look different for now?`, `${hi}Der er ingen træning i din log i ${gone} dage.${up}${easier} Er du med, eller skal ugen se anderledes ud lige nu?`));
   }
 
   // ── planned, and nothing logged for it ──

@@ -452,6 +452,11 @@ describe('in the conversation', () => {
     const chat = coachChat({ engine: () => p.e, kept: kept(), ask, lang: () => 'en', tz: () => TZ, now: p.c.now });
     return { chat, heard, tell: async (text: string) => { chat.mine(text); const r = await chat.answer(text); if (!r.ok) throw new Error(r.error); return r.msg; } };
   }
+  it('a setting they ask for is set, whatever the model thinks of it; one it comes up with waits for a tap', async () => {
+    const p = await person(), told = (said: string) => { const d = planDesk(p.all(), p.env(), said); d.run(st('setting', 'trainAt', '17:30', '', 'no')); return d.steps().length === 1 && d.told(); };
+    for (const said of ['mind mig om at træne klokken halv seks', 'can you remind me to train at half past five', 'ok, sæt påmindelsen til halv seks']) expect(told(said), said).toBe(true);
+    for (const said of ['I keep forgetting to train', 'should I get a reminder?', 'jeg glemmer altid at træne']) expect(told(said), said).toBe(false);
+  });
   it('told: it is done at once, with one Undo for all of it', async () => {
     const p = await person(), t = talk(p, [{ calls: [st('copy_food', 'breakfast', '', 'yesterday'), st('day_eaten')], say: 'That puts you at 726 kcal, a light day.' }]), m = await t.tell("I had the same breakfast as yesterday, and that's all I'm eating today");
     expect(m.a!.did.map((d) => d.label)).toEqual(['Copied breakfast (2) to today: 429 kcal, 56 g protein; All food for today is logged']); expect(m.text).toContain('726');
