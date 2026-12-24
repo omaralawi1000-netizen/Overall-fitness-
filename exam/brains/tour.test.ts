@@ -41,7 +41,7 @@ function person(lang: 'en' | 'da'): NewRecord[] {
     if (wd !== 6) out.push({ id: `s${day}`, kind: 'sleep', day, at: at(day, '06:45'), start: at(addDays(day, -1), '23:15'), end: at(day, '06:45'), minutes: 420 - (wd === 2 ? 60 : 0), source: 'watch' });
   }
   const items = (xs: [string, number, number, number][]) => xs.map(([exerciseId, workingSets, repMin, repMax], i) => ({ id: `i${exerciseId}${i}`, exerciseId, warmupSets: 0, workingSets, repMin, repMax, restSec: 150 }));
-  out.push({ id: 'r-push', kind: 'routine', name: 'Push', items: items([['bench-press', 3, 5, 8], ['overhead-press', 3, 6, 10], ['incline-dumbbell-press', 3, 8, 12], ['dumbbell-bench-press', 3, 8, 12]]) }, { id: 'r-pull', kind: 'routine', name: 'Pull', items: items([['deadlift', 3, 4, 6], ['barbell-row', 3, 6, 10], ['lat-pulldown', 3, 8, 12]]) });
+  out.push({ id: 'r-push', kind: 'routine', name: 'Push', items: items([['bench-press', 3, 5, 8], ['overhead-press', 3, 6, 10], ['incline-db-press', 3, 8, 12], ['db-bench-press', 3, 8, 12]]) }, { id: 'r-pull', kind: 'routine', name: 'Pull', items: items([['deadlift', 3, 4, 6], ['barbell-row', 3, 6, 10], ['lat-pulldown', 3, 8, 12]]) });
   out.push({ id: 'plan', kind: 'plan', mode: 'weekly', weekly: { 3: 'r-push', 5: 'r-pull' }, rotation: { order: [], pointer: 0, perWeek: 0 }, overrides: [], cleared: [], activities: { 2: ['wrestling'], 4: ['wrestling'] } });
   return out as unknown as NewRecord[];
 }
@@ -62,7 +62,12 @@ const TOUR: { id: string; lang?: 'da'; say: string[] }[] = [
   { id: 'review', say: ['how did my week go, honestly?'] },
   { id: 'health', say: ['how has my sleep been, and is it hurting my training?'] },
   { id: 'advice', say: ['you told me to go to bed earlier last week. did it work?'] },
-  { id: 'plan', say: ['make me a 4 week plan to get stronger while losing a bit of fat, I wrestle twice a week'] },
+  { id: 'plan', say: ['make me a 4 week plan to get stronger while losing a bit of fat, I wrestle twice a week', 'yes, set it up'] },
+  { id: 'taken', say: ['start my push workout', "the overhead press rack is taken, what can I do instead?", 'ok do that', 'and only 2 sets of the last exercise today'] },
+  { id: 'dumbbells', say: ["I'm at home tomorrow with only dumbbells, change my push day for that"] },
+  { id: 'fit', say: ['from now on I wrestle Mondays and Wednesdays at 18:30. fix my week so my lifting fits around it'] },
+  { id: 'byt', lang: 'da', say: ['byt lat pulldown ud med pull-ups fremover', 'jeg tager på ferie fra mandag til søndag'] },
+  { id: 'less', say: ["my shoulders are sore every week. what would you change in my plan?", 'yes'] },
   { id: 'app', say: ['where do I change my calorie target?', 'just set it to 2600'] },
   { id: 'remind', say: ['remind me to take creatine at 9 tonight'] },
   { id: 'photo', say: ['can I send you a photo of my dinner?'] },
