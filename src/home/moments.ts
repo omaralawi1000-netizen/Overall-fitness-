@@ -240,7 +240,8 @@ export function moments(d: Day): { list: Moment[]; now: number } {
           : from !== undefined && to !== undefined && !ln.night.napsInside ? [L(`You slept from ${clockAt(d.hourOf(from) + 24)} to ${clockAt(d.hourOf(to))}.`, `Du sov fra ${clockAt(d.hourOf(from) + 24)} til ${clockAt(d.hourOf(to))}.`)] : [todaySay || L('Good morning.', 'Godmorgen.')];
       return { n: span(m), u: 'min', l: ln.night.fromTimes ? L('in bed,\nabout', 'i sengen,\ncirka') : L('slept', 'søvn'), say, pill, ...(past ? { past } : {}) };
     }
-    const why = !tracked ? '' : ln.state === 'notYet' ? L('Last night isn’t in yet.', 'Nattens søvn mangler endnu.') : ln.state === 'partial' ? L('Your watch only caught part of the night.', 'Dit ur fik kun en del af natten.') : L('No sleep from your watch.', 'Ingen søvn fra dit ur.');
+    const why = !tracked ? '' : ln.state === 'notYet' ? L('Last night isn’t in yet.', 'Nattens søvn mangler endnu.') : ln.state === 'partial' ? L('Your watch only caught part of the night.', 'Dit ur fik kun en del af natten.')
+      : ln.state === 'conflict' ? L('Two sources don’t agree on last night.', 'To kilder er ikke enige om natten.') : L('No sleep from your watch.', 'Ingen søvn fra dit ur.');
     const say = [`${why} ${todaySay}`.trim(), todaySay || why].filter(Boolean);
     return { ...weighed(d, left), say: say.length ? say : [L('Good morning.', 'Godmorgen.')], pill };
   };
