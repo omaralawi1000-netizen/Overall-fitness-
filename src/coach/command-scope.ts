@@ -170,7 +170,7 @@ export function names(o: { label: string; proposal: Proposal }, text: string): b
 }
 
 /** The words an offer is asked with: "want me to set that?", "does that work for you?", "skal jeg sætte det?" */
-const ASKING = /(?<![\p{L}\d])(?:do you want|you want|would you like|want|shall|should|sounds? (?:good|okay|fine|right)|(?:does|how does|would) (?:that|it|this) (?:work|sound)|is that (?:okay|ok|fine|good)(?: with you)?|(?:are you )?(?:happy|okay|ok) with|ready to go with|give (?:that|it|this) a (?:go|try)|go ahead(?: and)?|go (?:up|down|with|for)|start(?: small)? with|for you|okay|ok|deal|all (?:three|four|of)|all|both|me|i|we|to|so|and|then|just|first|now|like|it|that|this|those|these|them|the|a|of|at|in|up|down|on|as|with|your|my|day|daily|new|do|set|save|add|log|try|use|change|make|put|write|take|raise|lower|bump|move|update|let['’]?s|let us|numbers?|changes?|vil du have|har du lyst til|er det (?:okay|ok|fint|i orden)|lyder det (?:godt|fint|okay)|lyder godt|skal|jeg|vi|at|så|sådan|og|bare|nu|det|den|dem|de|dit|din|dine|på|til|op|ned|ind|om dagen|begge|alle(?: tre)?|sætte?|gemme?|tilføje?|logge|gøre?|ændre?|hæve?|sænke?|lægge?|flytte?|for dig)(?![\p{L}\d])/giu;
+const ASKING = /(?<![\p{L}\d])(?:do you want|you want|would you like|want|shall|should|sounds? (?:good|okay|fine|right)|(?:does|how does|would) (?:that|it|this) (?:work|sound)|is that (?:okay|ok|fine|good)(?: with you)?|(?:are you )?(?:happy|okay|ok) with|ready to go with|give (?:that|it|this) a (?:go|try)|go ahead(?: and)?|go (?:up|down|with|for)|start(?: small)? with|for you|okay|ok|deal|all (?:three|four|of)|all|both|me|i|we|to|so|and|then|just|first|now|like|it|that|this|those|these|them|the|a|of|at|in|up|down|on|as|with|your|my|day|daily|new|do|set|save|apply|add|log|try|use|change|make|put|write|take|raise|lower|bump|move|update|let['’]?s|let us|numbers?|changes?|vil du have|har du lyst til|er det (?:okay|ok|fint|i orden)|lyder det (?:godt|fint|okay)|lyder godt|skal|jeg|vi|at|så|sådan|og|bare|nu|det|den|dem|de|dit|din|dine|på|til|op|ned|ind|om dagen|begge|alle(?: tre)?|sætte?|gemme?|tilføje?|logge|gøre?|ændre?|hæve?|sænke?|lægge?|flytte?|for dig)(?![\p{L}\d])/giu;
 const UNITS = /^(?:kcal|calories?|kalorier|g|grams?|gram|ml|l|lit(?:er|re)s?|kg)$/iu;
 /** the words of a sentence, with "one eighty" and "2,200" as numbers */
 const wordsIn = (text: string, without = /$^/gu): string[] => mergeNumberWords(text.toLowerCase().replace(/(?<=\p{L})-(?=\p{L})/gu, ' ').split(/\s+/u)).join(' ').replace(/(\d)[.,](?=\d{3}(?!\d))/gu, '$1').replace(/(\d)(?=\p{L})/gu, '$1 ').replace(without, ' ')
@@ -185,7 +185,7 @@ const isOf = (o: { label: string; proposal: Proposal }, word: string): boolean =
 };
 
 /** a change that takes something away is asked with other words: "want me to skip those?" */
-const LESS = /^(?:skip|drop|cut|trim|remove|take|out|springe?|droppe?|skære?|fjerne?|over|væk|ud)$/u;
+const LESS = /^(?:shorter|version|skip|drop|cut|trim|remove|take|out|springe?|droppe?|skære?|fjerne?|over|væk|ud)$/u;
 const takesAway = ({ proposal: p }: { proposal: Proposal }): boolean => p.name === 'skip_sessions' || p.name === 'shorten_workout' || (p.name === 'change_plan' && p.steps.every((x) => /^(?:remove|off|numbers)$/u.test(x.change)));
 /** Do these words name the whole change? "Skip the incline press?" is half of "one set of overhead press; no incline press". */
 const whole = (o: { label: string }, words: readonly string[]): boolean => {
