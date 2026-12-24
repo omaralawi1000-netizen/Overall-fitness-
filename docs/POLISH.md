@@ -1,6 +1,6 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00, last changed 18:50. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 19:20. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
 - **The session has started** (section 1). No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
@@ -29,13 +29,14 @@ The open questions below are asked when their screen comes up. The short version
 
 ### The order (*Claude's*)
 One whole screen after the other, without waiting for him in between. It is the whole app, not only Health: "What about the full polish of the app and the other screens and everything like that?" (24 Dec 17:18)
+All of it grows on one link, `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG` (private, not in the app). "Made" means made there, not a yes from him.
 1. **Made:** the shared parts on Home and Health, with the pop-up for his weight (section 2, "Step 1").
-2. **Now:** how things open, and the widgets he shapes himself (section 2, "Buttons and pop-ups" and "Widgets").
-3. **Next:** all of Health, with its full pages and all the watch's data (6). Talking there comes with the Coach.
-4. The workout with its ending, the rest and the lock screen card (7, 8).
-5. The Coach talking, first in the gym and in one place, then on Health (11).
-6. Food, with talking in it (5).
-7. Home: the forest's number first, then the number everywhere (3).
+2. **Made:** how things open, and on Health the widgets he shapes himself (section 2, "Buttons and pop-ups" and "Widgets").
+3. **Made:** all of Health, with its full pages and the watch's data (6). Talking there comes with the Coach.
+4. **Now:** Home: the same widgets, the forest's number first, then the number everywhere (3).
+5. The workout with its ending, the rest and the lock screen card (7, 8).
+6. The Coach talking, first in the gym and in one place, then on Health (11).
+7. Food, with talking in it (5).
 8. Train: the rooms and the figures (4).
 9. You, goals, the weekly review, settings (9).
 10. The first open and the small pages (10).
@@ -146,8 +147,8 @@ Sent to him 24 Dec 17:14: `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG`. H
 **The thing that keeps being forgotten.** 24 Dec 17:18: "there's many styles for the widgets. You have to keep in mind, I can edit. You are keep forgetting." 17:22: "what about the customization and the widgets and everything like that? We already have a sketch on it, and you already made them for the health screen and everything like that to be customizable."
 - [~] **Every size:** small, square, wide, big, and stacks (23 Dec 14:32). Each looks good on its own and shows more when it is bigger, never the same thing larger.
 - [~] **Resized by hand,** "with insane animation still... it still needs to expand in a very good way in every size" (23 Dec 17:26). Also move, stack, add and remove.
-- [ ] **It opens well from every size,** and he chooses how. 24 Dec 17:22: "when I have a small widget, it can still animate very good into a pop-up or full screen or something like that if I set it to that, so it animates everything." While editing, each widget gets a switch: pop-up or full screen. It starts on full screen (the switch and the start are *Claude's*).
-- [ ] The same editing on both screens, with the same movements.
+- [~] **It opens well from every size,** and he chooses how. 24 Dec 17:22: "when I have a small widget, it can still animate very good into a pop-up or full screen or something like that if I set it to that, so it animates everything." While editing, each widget gets a switch: pop-up or full screen. It starts on full screen (the switch and the start are *Claude's*).
+- [ ] The same editing on both screens, with the same movements. Health has all of the above since 24 Dec 19:14 (no word from him yet), Home is next. *Claude's* picks there: which widget opens as what, and "Add a widget" at the end of the list while editing.
 
 **Start from the sketches, not from zero:** Home, `aven2/home-widgets-resize-2026-12-23/` (README first, its big number follows an old rule) and `https://claude.ai/artifact/R7cHL8MCZFsHKwGTj96YEB`; Health, `DRAW[id]` draws every widget in any size (`aven2/health-moving-2026-12-23/README.md`, "For the resizing"). Never leave his liked links changed: work on copies.
 
@@ -302,24 +303,25 @@ His words: "I want to log food by voice. That's like a main thing I want to do."
 
 **The look:** `aven2/health-look-3-2026-12-23/1-first-screen.jpg`. **The movement:** `https://claude.ai/artifact/RsJejAJciCDNixfvoaYCdN`, code in `aven2/health-moving-2026-12-23/`. Rules: `DESIGN.md` 10.1 on branch `claude/project-thread-fl5czk`.
 
-### The full pages, with all the watch's data (next, he has not seen them)
+### The full pages, with all the watch's data (made, no word from him yet)
+**On the link since 24 Dec 19:14** (section 1), with the widgets in every size. *Claude's* picks: which widgets open as what, the plus on Weight, cardio on the Fitness page, the made-up numbers.
 He turned down the small opened cards, 23 Dec 23:47: "There's a fuck ton of data you need. So a little pop-up is not worth it... I want to be able to see the data when I want to. Of course, it needs to look good and organized."
 He asked for it again 24 Dec 17:17: "all the watch data and everything like that. You get what I mean on the health."
-- [ ] **All the data the watch gives has a place he can find.** Every widget opens a full page: a day or night, a week, a month, a year, and each night, day and workout opens too. One page, "All your data", holds the rest. What the watch passes on, and what stays in Samsung Health (stress, sleep score, breathing and more), is in `research/watch-data-2026-12-22.md` on branch `claude/project-thread-jh9bwa`. The page says so plainly and invents nothing.
+- [~] **All the data the watch gives has a place he can find.** Every widget opens a full page: a day or night, a week, a month, a year, and each night, day and workout opens too. One page, "All your data", holds the rest. What the watch passes on, and what stays in Samsung Health (stress, sleep score, breathing and more), is in `research/watch-data-2026-12-22.md` on branch `claude/project-thread-jh9bwa`. The page says so plainly and invents nothing.
 - [~] Full pages are drawn in `aven2/health-pages-2026-12-24/`. Start from pictures 1, 2 and 4. When he sees them, tell him that Cardio and Last 7 days are gone, and that Workouts, Recovery and All your data are new. Those two were on the page he said yes to, so both must stay easy to reach (*Claude's*).
-- [ ] Fix first: "Fitness 47.9" is not explained, and rows show through the page's name.
-- [ ] Then the movement from widget to page: "the animations can be a lot better when you pop up the thing."
+- [ ] Check on the link that these two are gone: "Fitness 47.9" is not explained, and rows show through the page's name.
+- [~] The movement from widget to page: "the animations can be a lot better when you pop up the thing."
 
 ### His wishes
 - [~] **Sleep shows last night first,** the seven days after a tap (22 Dec 23:46, 23 Dec 04:06).
 - [~] When you tap Sleep, "7 h 40" shrinks up to the top "very smoothly", and the page fills the whole screen (23 Dec 01:44).
 - [~] **Each widget keeps its own soft colour,** as on the page he said yes to: heart pink, sleep purple, without a border: "I like the gradient. It's not bad. It's just you made the borders like this." (23 Dec 01:44; asked for 22 Dec 23:46). *Claude* once removed the colour with the border, and he missed it (23 Dec 05:56).
 - [~] The widgets float, with a soft shadow (23 Dec 01:14, 05:08), but not as thick 3D glass ("Looks awful", 05:34).
-- [ ] **Widgets he can edit here too,** in every size and with the same animations (23 Dec 04:06, again 24 Dec 17:22): section 2, "Widgets he shapes himself". Made together with Health's pages, not after Home.
+- [~] **Widgets he can edit here too,** in every size and with the same animations (23 Dec 04:06, again 24 Dec 17:22): section 2, "Widgets he shapes himself". Made together with Health's pages, not after Home.
 - [~] **The Coach on top of Health sums it all up, and each page opens with a short message** (22 Dec 14:58, 23 Dec 05:08). Both are drawn; its words are only proposed.
 - [ ] Logged workouts belong here too: "the workouts I made, and what should be essential" (23 Dec 23:50).
 - [~] **How hard was wrestling, in about three words**, and how tired you are the day after (22 Dec 22:55, 23:38). Drawn: Easy, Normal, Hard on Train's wrestling day; Fresh, A bit, Very here. Still to draw: the reminder to log it.
-- [ ] Setting a weight happens "at finger level", smooth (22 Dec 23:46): the small pop-up where you scroll the kilos (section 2).
+- [~] Setting a weight happens "at finger level", smooth (22 Dec 23:46): the small pop-up where you scroll the kilos (section 2).
 - [ ] The Add list, blurred in dark: he likes it, "It just needs a little polish." (23 Dec 00:01)
 - [ ] A button to write down a night the watch missed, on the sleep page and where it says "not measured". The logic is built.
 - [~] No wasted space, but not cramped either (23 Dec 14:03, then 14:30). The big number in the middle, partly behind something real. The look he said yes to does both, so keep its measures.
