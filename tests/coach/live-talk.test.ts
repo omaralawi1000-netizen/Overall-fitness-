@@ -34,7 +34,7 @@ async function setup(answers: (ModelReply | Promise<ModelReply>)[], o: { empty?:
   const said: { text: string; id: string | null }[] = [], known: string[] = [];
   const live = liveTalk({ chat, engine: () => e, now: () => t, tz: () => TZ, lang: () => 'en', say: (text, id) => said.push({ text, id }), know: (text) => known.push(text) });
   const eaten = (food: string) => e.all('food').filter((f) => !f.deleted && f.name === food && f.day === '2026-12-24').map((f) => f.portion.amount);
-  return { e, chat, live, said, known, asked, eaten, kept, later: (ms: number) => { t += ms; } };
+  return { e, chat, live, said, known, asked, answers, eaten, kept, later: (ms: number) => { t += ms; } };
 }
 const settle = () => new Promise((r) => setTimeout(r, 150));
 const gate = () => { let open!: (r: ModelReply) => void; const wait = new Promise<ModelReply>((r) => { open = r; }); return { open, wait }; };
@@ -399,6 +399,33 @@ describe('found by playing it from outside', () => {
     const s = await setup([say('Changed.'), say('Changed.')]);
     await play(s, [[me('No, it was three hundred grams of rice.')], 'd1'], [[me('nej, det var 300 gram ris')], 'd2']);
     expect(s.asked.map((a) => a.quick)).toEqual(['none', 'none']);
+  });
+
+  const dish = { how: 'do', name: 'log_food', food: 'Chicken and rice', amount: 620, unit: 'g', kcal: 806, protein: 64, meal: 'lunch' };
+  it.each(['No, it was three hundred grams of rice.', 'no, the rice was 300 grams', 'nej, det var 300 gram rice', 'the chicken was 200'])('"%s" is about a part of the dish, never all of it', async (text) => {
+    const s = await setup([say('Logged.', dish), say('Changed.', { ...dish, amount: 520, kcal: 680, protein: 62, replaces: 'x' })]);
+    s.live.start();
+    s.live.heard([me('I had chicken and rice for lunch.')], 'd1'); await s.live.done();
+    const id = s.e.all('food').find((f) => f.name === 'Chicken and rice' && f.day === '2026-12-24')!.id;
+    s.later(20_000);
+    s.answers[0] = say('Changed.', { ...dish, amount: 520, kcal: 680, protein: 62, replaces: id });
+    s.live.heard([coach('Chicken and rice is in.'), me(text)], 'd2'); await s.live.done();
+    expect(s.asked).toHaveLength(2);
+    expect(s.eaten('Chicken and rice')).toEqual([520]);
+    expect(s.e.all('food').find((f) => !f.deleted && f.portion.amount === 520)!.nutrients).toMatchObject({ kcal: 680, protein: 62 });
+    expect(s.chat.lastSaid().waiting).toEqual([]);
+  });
+
+  it('a part taken for the whole by the model changes nothing; without a name it is the whole', async () => {
+    const s = await setup([say('Logged.', dish)]);
+    s.live.start();
+    s.live.heard([me('I had chicken and rice for lunch.')], 'd1'); await s.live.done();
+    s.answers.push(say('Changed.', { how: 'do', name: 'fix_food', foodId: s.e.all('food').find((f) => f.name === 'Chicken and rice' && f.day === '2026-12-24')!.id, amount: 300 }));
+    s.live.heard([me('no, the rice was 300 grams')], 'd2'); await s.live.done();
+    expect(s.eaten('Chicken and rice')).toEqual([620]);
+    const whole = await setup([say('Logged.', dish)]);
+    await play(whole, [[me('I had chicken and rice for lunch.')], 'd1'], [[me('no, 500 grams')], 'd2']);
+    expect(whole.eaten('Chicken and rice')).toEqual([500]);
   });
 
   it('what the voice puts forward without a question is done on a yes, not asked again', async () => {
