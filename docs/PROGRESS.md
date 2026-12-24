@@ -1,7 +1,7 @@
 # Progress
 
 ## Session: the whole app read again, old against new (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
-Omar: "You don't take a look at the code, see what's already implemented... or the whole overall app, how the back end, how anything works, how it can be better." Read in code, both apps, all but the Coach. What came out is in
+Omar: "You don't take a look at the code, see what's already implemented... or the whole overall app, how the back end, how anything works, how it can be better." Read in code, both apps, all but the Coach (what else was only skimmed: `docs/INVENTORY.md` section 9). What came out is in
 the one list, `docs/INVENTORY.md`, marked *24 Dec*. Five things that were simply wrong are fixed, for the test app, with no change to how anything looks:
 - **A new day reaches every page** (`src/engine/new-day.ts`, called in `src/native/screens/train/data.ts`): left open over night, Train, the week, the log, sleep and goals stayed on yesterday until something was saved.
 - **Weight on pull-ups and dips goes up, help goes down** at the top of the rep range (`suggest` in `src/engine/training.ts`). Before: one more rep for ever.

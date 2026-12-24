@@ -618,9 +618,9 @@ proposal; this list is the order until he says otherwise. **Not added:** safety 
   morning before is marked, from the test app's own notes and the OnePlus test, and his wishes from that night are written down.
   Not gone through point by point again: "So we do not have to recheck it. It's an actual good list."
 - On 24 December he said it plainly: "You don't take a look at the code, see what's already implemented". So the code itself was read, not the plans: the engine,
-  workouts, food, home, progress and all the plain pages of the test app, and old Aven's data, workout, settings and every text on its screens. Looked for: what old Aven had and
+  the week, workouts, food, home, strength and all the plain pages of the test app, and old Aven's data, workout, settings and every text on its screens. Looked for: what old Aven had and
   this one lost, what is written but no button reaches, and what goes wrong on an ordinary day. The list held up; about ten things were wrong or
-  missing. Not read line by line: the Coach (its own thread), the lock-screen core, the import, the Health maths. Nothing was run on a phone.
+  missing. Not read line by line: the Coach (its own thread), the lock-screen core, the import, backups, goals and the weekly review, the Health maths. Nothing was run on a phone.
 - GPT (`gpt-6.2-astra`, high) first wrote its own list of 56 situations without seeing ours. Most were handled. It added:
   undoing an old mistake, targets by date, the odd weeks, no first day, big text and a screen reader.
 - Then it lived 21 days with this list once and tried to break it three times. **All three times it gave 6 of 10, with new
