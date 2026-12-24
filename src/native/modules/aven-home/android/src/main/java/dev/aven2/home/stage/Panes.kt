@@ -22,19 +22,19 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
   val overBox = FloatArray(4); val overForm = FloatArray(4); val overTint = FloatArray(4); var over = false; private set
   /** Do the widgets still hang together? */
   var liquid = true; private set
-  private var s = 1f; private var page = 0f; private var barOn = 0f
+  private val colour = look.size("tint"); private var s = 1f; private var page = 0f; private var barOn = 0f
   private val pill = FloatArray(4); private val pillM = FloatArray(4); private val barR = FloatArray(4); private val barA = FloatArray(4); private val bar = FloatArray(4); private val coach = FloatArray(4); private val lens = FloatArray(4)
   private val gone = FloatArray(4); private val one = FloatArray(1); private val made = FloatArray(6); private val t3 = FloatArray(3); private val t4 = FloatArray(4); private val b4 = FloatArray(4); private val f4 = FloatArray(4); private val c4 = FloatArray(4)
 
   private fun put(i: Int, x: Float, y: Float, w: Float, h: Float, r: Float, o: Float, press: Float, kind: Float, id: String?) {
     val k = i * 4; box[k] = (x + w / 2) * s; box[k + 1] = (y + h / 2) * s; box[k + 2] = w / 2 * s; box[k + 3] = h / 2 * s; form[k] = max(0f, min(r, h / 2)) * s; form[k + 1] = o; form[k + 2] = clamp(press); form[k + 3] = kind
-    if (id != null) { look.tint(id, stage.day.v, tint, k); tint[k + 3] = 1f } else for (j in 0..3) tint[k + j] = 0f
+    if (id != null) { look.tint(id, stage.day.v, tint, k); tint[k + 3] = colour } else for (j in 0..3) tint[k + j] = 0f
   }
   /** lens: over which of the four tabs it lies; pressed: the bar and the Coach. */
   fun step(lensAt: Float = 0f, pillPress: Float = 0f, barPress: Float = 0f, coachPress: Float = 0f) {
     val f = stage.frame; s = f.density; val glass = clamp(stage.glass.v); val corner = look.size("corner"); val list = stage.list.v; val side = look.size("side"); val day = stage.day.v; n = 0; over = false
     for (c in widgets.cells) { val b = c.box
-      if (c === widgets.opened) { over = true; page = clamp(widgets.page.v); overBox[0] = (b[0] + b[2] / 2) * s; overBox[1] = (b[1] + b[3] / 2) * s; overBox[2] = b[2] / 2 * s; overBox[3] = b[3] / 2 * s; overForm[0] = widgets.corner * s; overForm[1] = 1f; overForm[2] = c.press.v * (1 - page); overForm[3] = page; look.tint(c.id, day, overTint); overTint[3] = 1f }
+      if (c === widgets.opened) { over = true; page = clamp(widgets.page.v); overBox[0] = (b[0] + b[2] / 2) * s; overBox[1] = (b[1] + b[3] / 2) * s; overBox[2] = b[2] / 2 * s; overBox[3] = b[3] / 2 * s; overForm[0] = widgets.corner * s; overForm[1] = 1f; overForm[2] = c.press.v * (1 - page); overForm[3] = page; look.tint(c.id, day, overTint); overTint[3] = colour }
       else if (c.o > 0.004f && n < MOST - 1) put(n++, b[0], b[1], b[2], b[3], corner, c.o, c.press.v, 1f, c.id) }
     widgetsN = n; val z = 1.6f * widgets.you.v; val y = f.top + 36 - stage.up; val o = clamp(stage.words.v); if (o > 0.004f && y > -60) put(n++, f.w - 62 + z, y + z, 48 - 2 * z, 48 - 2 * z, 24 - z, o, widgets.you.v, 0f, null)
     // the pill they come out of

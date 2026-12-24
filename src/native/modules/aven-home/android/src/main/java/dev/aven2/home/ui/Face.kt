@@ -29,8 +29,9 @@ abstract class Face(protected val kit: Kit, title: String, icon: String?) {
   protected val part = floatArrayOf(0f, 1f, 0f, 0f); protected var rest = 0f; protected var k = 1f; protected var evening = 0f; protected var screen = 412f
   protected var low = 0f   // a small one on a short phone: everything moves up a little
 
-  fun draw(pen: Pen, size: Int, w: Float, h: Float, tall: Float, p: Float, k: Float, screen: Float, rest: Float, evening: Float) {
-    for (i in 0..3) part[i] = if (i == size) 1f else 0f; this.k = k; this.screen = screen; this.rest = rest; this.evening = evening; low = 4 * clamp((79 - tall) / 12, 0f, 1.4f) * part[0]; paint(pen, w, h, p)
+  /** w: how wide its glass is just now; h: how high the widget is, also while the glass is already growing into the page: the page's own words go down with it. */
+  fun draw(pen: Pen, size: Int, w: Float, h: Float, p: Float, k: Float, screen: Float, rest: Float, evening: Float) {
+    for (i in 0..3) part[i] = if (i == size) 1f else 0f; this.k = k; this.screen = screen; this.rest = rest; this.evening = evening; low = 4 * clamp((79 - h) / 12, 0f, 1.4f) * part[0]; paint(pen, w, h, p)
   }
   protected abstract fun paint(pen: Pen, w: Float, h: Float, p: Float)
 

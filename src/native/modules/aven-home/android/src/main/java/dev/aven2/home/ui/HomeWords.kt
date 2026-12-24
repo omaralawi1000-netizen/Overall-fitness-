@@ -102,7 +102,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   private val later = object : Piece() {
     val v = Voice<Told.One>(); private var day = 1f
     fun step(t: Told, dt: Float) { val m = t.moments[cur]; if (v.step("$version|$cur|${m.later}|${m.done}", cur, may && goOn.v < 0.06f, dt, 0.05f) { m }) again(); if (!v.going) day = stage.dayAt(f.w - 50); x = f.w - 36 + v.way(side(v.about)) * 0.6f; y = stage.listTop + 23 + v.off; o = v.seen * pill.on; shows(day) }
-    override fun draw(pen: Pen) { pen.day = day; val m = v.now ?: return; if (m.later != null) { val w = kit.words(m.later, "small"); pen.put(w, -w.w, 0f, Tone.INK2) } else if (m.done) pen.icon(kit.icon("check"), -22f, -2f, 22f, Tone.INK2, 1f, 2f) }
+    override fun draw(pen: Pen) { pen.day = day; val m = v.now ?: return; if (m.later != null) { val w = kit.words(m.later, "later"); pen.put(w, -w.w, 0f, Tone.INK2) } else if (m.done) pen.icon(kit.icon("check"), -22f, -2f, 22f, Tone.INK2, 1f, 2f) }
   }
   private val go = object : Piece() {
     private val on = goOn; private var text: Words? = null; private var quiet = false; private var lab = 0f; private var day = 1f; val press = stage.springs.spring(0f, 0.12f)

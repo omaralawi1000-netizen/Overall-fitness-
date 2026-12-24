@@ -21,18 +21,25 @@ class FacePiece(val cell: Cell, val face: Face, private val screen: HomeScreen) 
   private var p = 0f; private var w = 0f; private var h = 0f; private var day = 1f
   fun step() {
     val b = cell.box; val open = cell === screen.widgets.opened; p = if (open) clamp(screen.widgets.page.v) else 0f; w = b[2]; h = b[3]; day = sm(0.3f, 0.7f, screen.stage.day.v)
-    x = b[0]; y = b[1]; o = if (open) 1f else cell.o * cell.said; shows(w, h, p, day)
+    x = b[0]; y = b[1]; o = if (open) 1f else cell.o * cell.said; val c = (if (open) screen.stage.frame.bar else screen.edge - y); cut = if (c < h) c else Float.NaN; shows(w, h, p, day, cut)
   }
-  override fun draw(pen: Pen) { pen.day = day; face.draw(pen, cell.size, w, h, cell.h, p, screen.widgets.k, screen.stage.frame.w, cell.w, 1 - day) }
+  override fun draw(pen: Pen) { pen.day = day; face.draw(pen, cell.size, w, cell.h, p, screen.widgets.k, screen.stage.frame.w, cell.w, 1 - day) }
 }
 /** The page's own rows: they hang on the widget's lower edge and grow as wide as it does. */
 class PagePiece(private val cell: Cell, private val face: Face, val page: Page, private val screen: HomeScreen) : Piece() {
   private var day = 1f
   fun step() {
     val open = cell === screen.widgets.opened; val p = if (open) clamp(screen.widgets.page.v) else 0f; if (p <= 0.002f) { o = 0f; return }; day = sm(0.3f, 0.7f, screen.stage.day.v)
-    val b = cell.box; size = clamp(b[2] / screen.stage.frame.w, 0.2f, 1f); x = b[0]; y = b[1] + mix(cell.h, face.spots.h, 1 - (1 - p).pow(1.5f)); o = sm(0.02f, 0.30f, p); shows(day)
+    val b = cell.box; size = clamp(b[2] / screen.stage.frame.w, 0.2f, 1f); x = b[0]; y = b[1] + mix(cell.h, face.spots.h, 1 - (1 - p).pow(1.5f)); o = sm(0.02f, 0.30f, p); val c = (b[1] + screen.stage.frame.bar - y) / size; cut = if (c < page.h) c else Float.NaN; shows(day, cut)
   }
   override fun draw(pen: Pen) { pen.day = day; page.draw(pen) }
+}
+
+/** The way back from a page. */
+class ClosePiece(private val screen: HomeScreen) : Piece() {
+  private var day = 1f
+  fun step() { val p = if (screen.widgets.opened != null) clamp(screen.widgets.page.v) else 0f; day = sm(0.3f, 0.7f, screen.stage.day.v); val f = screen.stage.frame; o = sm(0.45f, 0.80f, p); size = mix(0.8f, 1f, o); x = f.w - 62 + 24 * (1 - size); y = f.top + 36 + 24 * (1 - size); shows(day) }
+  override fun draw(pen: Pen) { pen.day = day; pen.box(0f, 0f, 48f, 48f, 24f, Tone.ROUND); pen.icon(pen.kit.icon("x"), 14f, 14f, 20f, Tone.INK, 1f, 2f) }
 }
 
 /**
@@ -42,8 +49,11 @@ class PagePiece(private val cell: Cell, private val face: Face, val page: Page, 
 class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: Boolean = false) {
   val stage = HomeStage(places, type, calm); val widgets = Widgets(stage, kit.look, stage.springs); val panes = Panes(stage, widgets, kit.look); val words = HomeWords(kit, stage, widgets)
   var faces: List<FacePiece> = emptyList(); private set; var pages: List<PagePiece> = emptyList(); private set
+  val close = ClosePiece(this)
   /** Goes up when there are other widgets than before. */
   var built = 0; private set
+  /** Where the words on the widgets begin to dissolve: at the pill's foot while they come out of it, then at the bar. */
+  val edge get() = stage.frame.let { mix(it.foot - 13, it.bar, sm(0.85f, 1f, stage.list.v)) }
   private var had = ""; private var hadFrame: Frame? = null; private var last = 0.0
 
   /** data: see docs/native-app.md, "What Home is told". */
@@ -58,7 +68,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
     val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now
-    stage.tick(now, wall); widgets.step(); words.step(dt); panes.step(coachPress = 0f); for (f in faces) f.step(); for (p in pages) p.step()
+    stage.tick(now, wall); widgets.step(); words.step(dt); panes.step(coachPress = 0f); for (f in faces) f.step(); for (p in pages) p.step(); close.step()
   }
   fun tell(o: LandInput, s: Float, now: Double, glass: Boolean) { stage.tell(o, s, now); if (glass) panes.tell(o) else { o.boxN[0] = 0f; o.boxN[1] = -1f; o.barA.fill(0f); o.pillM[1] = 0f; o.ground[2] = 0f } }
 

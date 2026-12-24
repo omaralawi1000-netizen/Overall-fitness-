@@ -5,10 +5,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-/** One way of setting words, in points: how large, how far apart its lines, how heavy, how far apart its letters (in parts of the size). */
-class TypeStyle(val size: Float, val line: Float, val weight: Int, val track: Float)
+/** One way of setting words, in points: how large, how far apart its lines, how heavy, how far apart its letters (in parts of the size), and whether all its digits are equally wide, for numbers that run. */
+class TypeStyle(val size: Float, val line: Float, val weight: Int, val track: Float, val even: Boolean)
 
-enum class Tone { INK, INK2, MARK, AXIS, SOFT, LAND, LAND2, HALO, PLACE, PLACE2, BUTTON, BUTTON_INK, BUTTON_SOFT, CARD, RULE, ON_DONE, SLEEP, HEART, STEPS, FIT, BODY, FOOD, DONE, LIGHT, REM, DEEP, LINK }
+enum class Tone { INK, INK2, MARK, AXIS, SOFT, LAND, LAND2, HALO, PLACE, PLACE2, BUTTON, BUTTON_INK, BUTTON_SOFT, CARD, RULE, ON_DONE, SLEEP, HEART, STEPS, FIT, BODY, FOOD, DONE, LIGHT, REM, DEEP, LINK, STEPS_OLD, ROUND }
 
 /** Everything about how it looks that isn't drawn by the shaders: assets/look/look.json, read once. */
 class Look(json: String) {
@@ -17,7 +17,7 @@ class Look(json: String) {
   private fun pair(a: JSONArray) = arrayOf(four(a.getString(0)), four(a.getString(1)))
   private val colours = o.getJSONObject("colour").let { c -> Array(Tone.entries.size) { i -> pair(c.getJSONArray(Tone.entries[i].name.lowercase().split('_').let { w -> w[0] + w.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) } })) } }
   private val tints = o.getJSONObject("tint").let { t -> t.keys().asSequence().associateWith { pair(t.getJSONArray(it)) } }
-  private val types = o.getJSONObject("type").let { t -> t.keys().asSequence().associateWith { k -> t.getJSONArray(k).let { TypeStyle(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), it.getInt(2), it.getDouble(3).toFloat()) } } }
+  private val types = o.getJSONObject("type").let { t -> t.keys().asSequence().associateWith { k -> t.getJSONArray(k).let { TypeStyle(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), it.getInt(2), it.getDouble(3).toFloat(), it.optInt(4) == 1) } } }
   private val springs = o.getJSONObject("spring").let { t -> t.keys().asSequence().associateWith { k -> t.getJSONArray(k).let { floatArrayOf(it.getDouble(0).toFloat(), it.getDouble(1).toFloat()) } } }
   private val sizes = o.getJSONObject("size").let { t -> t.keys().asSequence().associateWith { t.getDouble(it).toFloat() } }
 

@@ -6,13 +6,17 @@ import dev.aven2.home.ui.Look
 import dev.aven2.home.ui.Shape
 import dev.aven2.home.ui.TypeStyle
 import dev.aven2.home.ui.Words
+import org.jetbrains.skia.BlendMode
 import org.jetbrains.skia.Canvas
+import org.jetbrains.skia.Color4f
 import org.jetbrains.skia.FilterBlurMode
+import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Font
 import org.jetbrains.skia.FontEdging
 import org.jetbrains.skia.FontHinting
 import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.FontVariation
+import org.jetbrains.skia.Gradient
 import org.jetbrains.skia.MaskFilter
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.PaintMode
@@ -23,6 +27,7 @@ import org.jetbrains.skia.PathBuilder
 import org.jetbrains.skia.PathFillMode
 import org.jetbrains.skia.RRect
 import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Shader
 import org.jetbrains.skia.TextBlob
 import org.jetbrains.skia.TextBlobBuilder
 import org.jetbrains.skia.shaper.Shaper
@@ -37,7 +42,7 @@ class DeskKit(look: Look, shapes: String, font: File) : Kit(look, shapes) {
   override fun shape(): Shape = Drawn(PathBuilder())
   override fun set(text: String, style: TypeStyle): Words.Line {
     val f = fonts.getOrPut(style.weight to style.size) { Font(face.makeClone(FontVariation("wght", style.weight.toFloat())), style.size).apply { isSubpixel = true; hinting = FontHinting.NONE; edging = FontEdging.ANTI_ALIAS; isLinearMetrics = true } }
-    if (text.isEmpty()) return Words.Line(text, style, 0f, null); val l = shaper.shapeLine(text, f, numbers); val g = l.glyphs; val p = l.positions; val gap = style.track * style.size
+    if (text.isEmpty()) return Words.Line(text, style, 0f, null); val l = shaper.shapeLine(text, f, if (style.even) numbers else ShapingOptions.DEFAULT); val g = l.glyphs; val p = l.positions; val gap = style.track * style.size
     return Words.Line(text, style, l.width + gap * g.size, TextBlobBuilder().appendRunPosH(f, g, FloatArray(g.size) { p[it * 2] + it * gap }, 0f).build())
   }
 }
@@ -53,4 +58,9 @@ class DeskBoard(private val c: Canvas) : Board {
   override fun ring(x: Float, y: Float, r: Float, wide: Float, argb: Int) { line.color = argb; line.strokeWidth = wide; c.drawCircle(x, y, r, line) }
   override fun fill(s: Shape, argb: Int) { fill.color = argb; c.drawPath((s as DeskKit.Drawn).path, fill) }
   override fun stroke(s: Shape, wide: Float, argb: Int) { line.color = argb; line.strokeWidth = wide; c.drawPath((s as DeskKit.Drawn).path, line) }
+  override fun fade(y: Float, tall: Float, draw: () -> Unit) {
+    c.save(); c.clipRect(Rect.makeLTRB(-FAR, -FAR, FAR, y)); draw(); c.restore(); val r = Rect.makeLTRB(-60f, y, 480f, y + tall); c.save(); c.clipRect(r); c.saveLayer(r, null); draw()
+    c.drawRect(r, Paint().apply { blendMode = BlendMode.DST_IN; shader = Shader.makeLinearGradient(0f, y, 0f, y + tall, Gradient(Gradient.Colors(arrayOf(Color4f(-1), Color4f(0x4dffffff), Color4f(0xffffff)), floatArrayOf(0f, 6 / 13f, 1f), FilterTileMode.CLAMP))) }); c.restore(); c.restore()
+  }
+  private companion object { const val FAR = 1e4f }
 }

@@ -15,6 +15,8 @@ interface Board {
   fun dot(x: Float, y: Float, r: Float, argb: Int)
   fun fill(s: Shape, argb: Int)
   fun stroke(s: Shape, wide: Float, argb: Int)
+  /** What is drawn dissolves on its way down: whole at y, gone tall further on. */
+  fun fade(y: Float, tall: Float, draw: () -> Unit)
 }
 
 /** A line that can be drawn: points in the order they come. */
@@ -41,7 +43,7 @@ class Drawing(val parts: List<Part>) { class Part(val shape: Shape, val line: Bo
 
 /** Makes what the board draws, and keeps it. */
 abstract class Kit(val look: Look, shapes: String) {
-  /** A line in the app's own letters, its numbers all equally wide. made: whatever the board needs to draw it. */
+  /** A line in the app's own letters. made: whatever the board needs to draw it. */
   protected abstract fun set(text: String, style: TypeStyle): Words.Line
   abstract fun shape(): Shape
   private val all = JSONObject(shapes); private val drawn = HashMap<String, Drawing>(); private val said = HashMap<String, Words>()
