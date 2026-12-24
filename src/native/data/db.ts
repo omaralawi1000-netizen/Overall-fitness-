@@ -3,6 +3,8 @@
  * The test databases (selfTest.ts) are separate files and never touch it.
  */
 import { DB_NAME, Engine, type Result } from '../../engine/engine';
+import { CHAT_WORDS } from '../../coach/words';
+import { APP_LANG } from '../lang';
 import { forgetNote, toast } from '../nav';
 import { sqliteStore } from '../../engine/sqlite';
 import { openSql } from './expoSql';
@@ -16,6 +18,14 @@ export function appEngine(): Promise<Engine> {
     opening.catch((err) => { opening = null; noteProblem('database', err); });
   }
   return opening;
+}
+
+/** Undo from the app's note. When the engine keeps things as they are (he changed it since), that is said, never silent. */
+export function takeBack(e: Engine, id: string): void {
+  void e.undo(id).then((r) => {
+    if (r.status === 'conflict') toast(CHAT_WORDS[APP_LANG].undoChanged);
+    else if (r.status === 'failed' && r.error?.code !== 'alreadyUndone') toast(CHAT_WORDS[APP_LANG].undoFailed);
+  });
 }
 
 /**

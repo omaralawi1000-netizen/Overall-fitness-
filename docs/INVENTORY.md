@@ -2,7 +2,8 @@
 
 From the first open to a friend installing it, ranked by what matters most for Omar using it every day.
 Checked against the code in the night of 22 December 2026, and every part held against old Aven a second time that afternoon.
-**What was finished since is marked, state 23 December, 04:45 his time** (section 9).
+**What was finished since is marked, state 23 December, 04:45 his time.** On 24 December the newest code (3843d0e) and old Aven's were read
+against each other again, everything but the Coach; what the list had wrong or missed is in the items, marked *24 Dec* (section 9).
 
 **This is the only list.** It replaces the feature inventory of 27 October that stood in this file, `FEATURES-PLAN.md`
 (PR #163), `everything-list-2026-12-06.md` in the shared folder, and the "what is missing" parts of PRs #163, #166, #170
@@ -10,7 +11,7 @@ and #182. Those still say *how* to build a thing. What is open, and what comes f
 Whoever puts a piece into the phone app changes its line here in the same go. Nobody starts a second list.
 
 **How to read it**
-- *The test app* is the newest of everything: PR #200, `claude/project-thread-jh9bwa` at 3b8e4eb. *The phone app* is what came
+- *The test app* is the newest of everything: PR #200, `claude/project-thread-jh9bwa` (3843d0e on 24 December). *The phone app* is what came
   before it, `claude/home-oneplus-fixes` at 3737211: "Today" in an item means that one. *The live page* is `main`; nothing below is on it.
 - The steps, never mixed: *logic ready* (written and tested on its own branch, no screen calls it), then *in the test app*
   (built into one app with a plain button, PR #200; run on GitHub's emulator, most of it on the OnePlus), then *on the OnePlus*, then
@@ -49,11 +50,24 @@ has passed its whole test yet; 2 and 10 are the closest.
    middle of a workout passed too.** Still to do there: the steps that ring, a restart and his voice (`docs/native-app.md`, "The
    ordinary Thursday on the OnePlus"), then the same day with the new home in it. It is also the rehearsal for moving day.
 3. **Being worked on beside it:** the Coach understands anything he says (7).
-   **Free to start** (Claude, nobody has them yet): the reader for the watch's data (8), targets by
-   date (9, before moving day, or the old ones have nowhere to go), first numbers, a spending limit and delete everything
+   **Free to start** (Claude, nobody has them yet): **first of all the reader for the watch's data (8)**, because without it Health and
+   half of what Home says in the morning stay empty (*24 Dec*); then first numbers, a spending limit and delete everything
    (9), a memory per exercise (13), full Danish with a switch (23), real place and
    weather (18).
 4. **Each screen goes in when he has said yes to it (1).** What is left of 4, 5 and 9 comes with its screen.
+   **Buttons to place** (*24 Dec:* the logic is written and tested, the designed screens have no button for it yet; whoever polishes a screen puts it there. How to call each: `docs/engine/LOGGING.md`):
+
+   | What | Where it belongs | Call |
+   |---|---|---|
+   | "That was fewer": the reps he really did, up to three to tap | Workout, right after Done, gone by itself after the next tap | `justLogged`, then `changeSet` |
+   | Two exercises in turn, on and off | Workout, the exercise's menu; the pair shown as one | `pairExercise` |
+   | A note on an exercise, and last time's | Workout, the exercise's menu; last time's note under the name | `noteExercise`, `exerciseNotes` |
+   | A note on the whole workout | Workout, the finish page | `fixWorkout` with `note` |
+   | One glass of water | Food, and Home if it has room; two more sizes behind a long press | `glasses`, `logWater` |
+   | Copy the whole day to another day | Food, the day's own menu | `copyDay` |
+   | All workouts, with search | Train, under the last few | `workoutMonths`; plain page there already |
+   | Write down a night, in hours | Health, on the sleep page, and where last night is "not measured" | `logSleep`; plain button there already |
+
 5. **His hands, once each:** the gym session (2), the final key (3), three Google clicks (6), Android's health question (8).
 6. **Moving day (3), then seven days with only Aven 2 (10).**
 
@@ -100,7 +114,12 @@ has passed its whole test yet; 2 and 10 are the closest.
     before the fix), unlocking during an alert, a restart in the middle of a rest, music, three long rests with the screen off. The
     steps are in `docs/native-app.md`, "The workout on the lock screen". The plan calls this Stage 1, and he has only said yes to
     Stage 0: nothing goes live before he says so.
-  - The screen goes dark in the middle of a set. Old Aven kept it on.
+  - *24 Dec:* the screen going dark in the middle of a set is fixed (branch `claude/project-thread-gwdq5b`): it stays on while a workout runs, until ten minutes after the last
+    sign of him. In the workout screen already, not tried on a phone.
+  - *24 Dec:* **a miss is saved as a hit.** Done saves the reps that were asked for, so 7 done of 10 becomes 10 unless he opens the
+    set and corrects it, and the next weight goes up on it. Everything that decides his next weight stands on this. After Done, one
+    tap for "fewer". **Logic ready** (branch `claude/project-thread-gwdq5b`); the button goes with the new workout screen. On the lock screen the card's three places are taken
+    (Done, +30, Skip), so "fewer" there would have to take the place of one of them during the rest: a choice for the workout screen's thread.
   - A "try the alert" button. Samsung can mute an app without saying so, and he should hear that at home, not after his first
     heavy set.
   - A workout left open overnight is saved as fifteen hours of training (logic ready, #191: Finish must call it).
@@ -118,9 +137,10 @@ has passed its whole test yet; 2 and 10 are the closest.
   PC on 22 December, none damaged; that showed one more fault, fixed since, so they have to go through once more.
 - **Missing.**
   - The final app id and app-signing key first, so his data moves once and never again (master plan 3.5, PR #163).
-  - Before moving day: a place in the data, or his yes to leave it in old Aven, for: target history, progress photos, weekly
-    reviews, daily notes, old Coach chats, dictation choices, training goal and equipment. Body water, bone and skin
-    temperature are dropped today without a word (`importOld.ts`); the report has to name what stays behind.
+  - Before moving day: a place in the data, or his yes to leave it in old Aven, for: progress photos, weekly
+    reviews, old Coach chats, dictation choices, training goal and equipment. *24 Dec:* what he wrote on a day comes along now, food in a
+    meal of his own keeps that meal's name (it came in as "Meal_k3j9"), and the report names what stays: favourites, body water, bone and
+    temperature, and the watch workouts he deleted. The reader for the watch (8) needs that last list, or they come back.
   - The watch's detail by the minute (heart, sleep stages) was never in old Aven's backup. It has to be read again from
     Android (8), or old nights keep only their totals.
 - **Better this time.** The backup says what is in it, how old it is and where it lies (#166 §9.1).
@@ -134,8 +154,11 @@ has passed its whole test yet; 2 and 10 are the closest.
 - **In the test app**, under Train → Your week and Change your routines (#198, `docs/week.md`): make, copy and change routines, own exercises, a day with a workout,
   extras and a sport at their own times, move, swap, skip, a starter week without AI. Workouts in turn on any day, with how
   many a week; next follows what he did. Under an old workout: keep what went differently in its routine, or save it as a new one.
-- **Missing.** Its real screens, with exercises dragged into order as in old Aven (today: Move up, Move down). Not
-  written: putting two exercises together in a routine.
+- **Missing.** Its real screens, with exercises dragged into order as in old Aven (today: Move up, Move down). *24 Dec:*
+  putting two exercises together in a routine is written, with a plain switch, and the workout and the lock screen then go back and forth between them (branch `claude/project-thread-gwdq5b`). *24 Dec:* "legs today instead", where push takes the leg day, is written
+  (`doInstead` in `src/engine/week.ts`) but only the Coach reaches it; chosen by hand, push just falls out of the week. Train's settled drawing needs it.
+- *24 Dec:* **an exercise of his own could be made, but never renamed, corrected or deleted,** though the logic was there. Now with Edit beside it in the list
+  he picks from (branch `claude/project-thread-gwdq5b`). Copying a built-in one is still only logic.
 - **Fixed 22 Dec:** the note on an exercise and a pair from old Aven were lost when the workout started. They now come along,
   and the note shows on the finished workout's page. The workout screen itself doesn't show either yet.
 - **Better this time.** Lifting and wrestling live in one week. A change for one day happens at once, with Undo. A change for
@@ -151,10 +174,12 @@ has passed its whole test yet; 2 and 10 are the closest.
 - **In the test app:** all of it by hand under You → Your log, plus fixing, repeating or typing in an old workout (#191,
   `docs/engine/LOGGING.md`); every old workout under Recent opens. A typed line such as "200 g skyr", "løb 5 km på 28 min i
   går" or "undo" to the Coach without a key (#197).
-- **Missing.** Its real screens. The usual breakfast offered at breakfast, and water in one tap, on the home too: old Aven has
-  both. The older workouts than the last few in a list. A day to choose when fixing food. A bar scanned once is found again without
-  internet, and the number under a barcode can be typed when the camera can't read it. A whole day copied, and to any day (a
-  meal goes only to today now). The home's sport card, Finish and "still training?" have to call the new functions.
+- **On the home since 23 December:** the usual meal in one tap. *24 Dec:* it logged only one food of it (the skyr, not the blueberries) and then
+  the button was gone. Now it logs everything he eats together on most of those days, and says so (branch `claude/project-thread-gwdq5b`).
+- **Missing.** Its real screens. The same button on Food, and water in one tap, on the home too: old Aven has
+  both. *24 Dec:* both, copying a whole day, and every
+  workout there is with a search are **logic ready** (branch `claude/project-thread-gwdq5b`); Train has a plain "All workouts". A day to choose when fixing food. A bar scanned once is found again without
+  internet, and the number under a barcode can be typed when the camera can't read it. One meal copied to another day than today. The home's sport card, Finish and "still training?" have to call the new functions.
 - **Missing too: a slip is asked about while he types.** A weigh-in 3 kg off his last week is already kept out of his trend and
   goal (`src/engine/bodyweight.ts`), but nobody tells him. For food there is no check: old Aven noticed one item above 1,500
   kcal, five times his usual amount, and the same thing twice within two minutes. One quiet "82 or 72?", never a stop.
@@ -175,6 +200,12 @@ has passed its whole test yet; 2 and 10 are the closest.
 - **Today.** Seven daily copies in a folder on the same phone, and a file he can save by hand. A lost phone loses it all.
 - **Written, paused** until just before the switch (`claude/project-thread-4dp01c`): a copy in his own Google Drive, 14
   tests, never run on a phone. Needs three one-time clicks from him.
+- *24 Dec,* **a way without the three clicks** (Claude's pick, not built): Android itself copies an app's files to the phone owner's Google account, free,
+  about once a day on Wi-Fi, locked with the phone's own PIN, and puts them back when the app is installed on a new phone
+  ([Google's page](https://developer.android.com/identity/data/autobackup), read 24 December). It is already switched on in Aven, but only for small
+  settings files: the workouts and food are left out (`docs/native-app.md`, checkpoint 1). At most 25 MB per app, so it has to be the newest daily copy, packed small, not all seven.
+  It works for friends too, with nothing to set up. How to try it without touching his data is worked out step by step (`docs/native-app.md`, "Android's
+  own copy"): made-up data in an app of its own, GitHub's phone first. It needs the final key (3), because another key gets nothing back. The Drive copy stays as the one he can see and open.
 - **Better this time.** One notice when the last copy is old, with the button to copy now. Not every morning.
 - **Done when** an empty install on the OnePlus gets everything back from Drive. Only the Coach's key is typed in again: it is
   left out of every copy on purpose.
@@ -216,6 +247,9 @@ has passed its whole test yet; 2 and 10 are the closest.
 - **In the test app**, under Health → Sleep and recovery (#195, `docs/health.md`): last night, his normal, heart rate asleep, steps, what stands out, rest per
   muscle, sleep against lifts. Tried twice on 22 December on his real history: four answers were wrong the first time (full
   nights called short, for one), the fixes held the second time, and one more (a long nap taken for the night) is fixed too.
+- *24 Dec:* **a night can be written down by hand now** (branch `claude/project-thread-gwdq5b`): his watch has no night on more than half the days, and until now only the Coach
+  could write one, which the watch then replaced without a word, also with a night it had stopped measuring.
+  What he writes down wins now, whatever the watch says.
 - **Missing.** His yes to Android's question and a week on his phone. Then blood oxygen, VO2 max and heart rate asleep each against his own usual range (all in old Aven; sleep
   length already has one), the night's heart drawn as a curve (the readings are kept), and the real screens.
 - **Not known yet:** whether last night is there in the morning before Samsung Health has been opened. If not, the home
@@ -241,12 +275,17 @@ has passed its whole test yet; 2 and 10 are the closest.
 - **Missing.** The screens (being drawn). What he really burns a day, worked out from his food and weight: the Coach already
   gets it once there are enough full days (`src/coach/facts.ts`), but no screen shows it. Show it with how sure it is, and
   at a reached goal weight, what keeps him there. Only shown: calories that adjust themselves are later, by his word. A goal
-  for sleep, if it stays in the drawing: weight, a lift and workouts a week have their numbers, sleep doesn't. Plus four
-  things nobody has built:
-  - Targets kept by date, so a new calorie goal doesn't rewrite how last month looks. Old Aven had this.
+  for sleep, if it stays in the drawing: weight, a lift and workouts a week have their numbers, sleep doesn't. Plus three
+  things nobody has built, and one that is:
+  - Targets kept by date, so a new calorie goal doesn't rewrite how last month looks. *24 Dec:* **logic ready** (branch `claude/project-thread-gwdq5b`), and old
+    Aven's list of calorie goals comes along with the import (3). No button needed: the day's page and the weekly review use it by themselves.
   - **New:** the first daily calories and protein worked out from height, weight, age and goal.
-  - Delete everything, with a copy first.
+  - Delete everything, with a copy first (*24 Dec:* the deleting itself is only written for the web page's storage, not for the phone's).
   - What the Coach costs this month, with a limit. It counts today, but nothing stops it.
+- *24 Dec:* **every page but Home and Food stayed on yesterday** when the app was left open over night: Train offered yesterday's
+  workout, and "last night" was the night before, until something was saved. Fixed for all of them in one place (branch `claude/project-thread-gwdq5b`).
+- *24 Dec, read line by line:* the numbers behind goals, the weekly review and Health hold up. Two faults, both fixed: a holiday counted as a failed week for "three times a week", and a
+  lift he had swapped out because it stood still came back as next week's "beat your best".
 - **Better this time.** The weekly review only draws conclusions from days with enough logged, and picks at most three things
   for next week. After a week with too little logged it says so and picks none.
 - **Done when** every setting can be changed and undone, a new calorie goal leaves last week as it looked, and the Sunday
@@ -286,7 +325,10 @@ has passed its whole test yet; 2 and 10 are the closest.
     this set, Done, Undo, rest. A late tap can't tick the wrong set: every Done names its set. The watch shows whether a tap
     has arrived, so he doesn't tap twice when the phone is out of reach. How: #166 §2.
 12. **The next set is right** (Claude). In the test app: after a light week, a bad day or a long break the next weight now makes
-    sense (#193, re-tested). Missing: warm-ups in plates he can load, his last numbers beside each substitute when the machine
+    sense (#193, re-tested). *24 Dec:* pull-ups and dips with weight on, and lifts with the machine's help, only ever asked for one more rep, 13, 14, 15, in both apps.
+    Now they move like the rest: at the top of the range more weight, or less help. His own smallest jump per lift came along from old Aven but could
+    not be seen or changed; now under You → Strength → the lift (both on branch `claude/project-thread-gwdq5b`). Missing: a plank or a run
+    only asks for the same again; warm-ups in plates he can load, his last numbers beside each substitute when the machine
     is taken, two exercises in turn, timed sets that count down, "how many more could you?" only when it changes something.
     Old Aven also had "only what my equipment allows" in the exercise list; the app has no place for his equipment yet.
     **New, from the apps other people use:** which plates go on each side of the bar, a shorter rest after a warm-up (today
@@ -386,7 +428,7 @@ has passed its whole test yet; 2 and 10 are the closest.
 Android only. An iPhone version costs a paid account, a second build and a second phone to test on.
 
 **Good, for later:** a round timer for the mat, a competition day as one entry, a spoken cue in headphones, his data as a
-spreadsheet, weight written to Health Connect, left and right side logged apart.
+spreadsheet, left and right side logged apart.
 
 **Wishes from the night of 23 December, written down, not planned yet**
 - Widgets on Health that he can make bigger or smaller, moving as well as the rest.
@@ -473,7 +515,8 @@ screen by screen. By now all of them have had it. It found about 40 missing deta
   away with Undo, empty workout, summary with records and last time.
 - Logic ready: rest, sound, Done, +30 and Skip on the lock screen, "still training?", fix a finished one, workout detail,
   delete, repeat (2, 5); keep a change in the routine, or save the workout as a new one (4).
-- Missing: screen on (2); two exercises in turn, effort (12: old Aven's own numbers for it are kept); exercise note, injury
+- Logic ready since *24 Dec*, buttons to place (1): two exercises in turn, exercise note, a miss in one tap. The screen stays on by itself.
+- Missing: effort (12: old Aven's own numbers for it are kept); injury
   flag (13); sets by voice (16); note, planned against done and next time in the summary (5).
 - Goes another way: the check-in form after a workout became a question from the Coach, only when it helps.
 - Left to the new design: status bar, progress line, Finish glow, card sheen, gliding outline, jump to the next set, the last
@@ -485,7 +528,7 @@ screen by screen. By now all of them have had it. It found about 40 missing deta
 - Logic ready: make, copy and order routines, own exercises, fixed days, rotation, one-off days kept out of the list, sport
   days, missed ones, sport and cardio with rounds and effort, starter plan (4, 5), weight step per lift (13).
 - Missing: screens for all of that, picking several exercises at once, the muscles of each routine on its row, dragging into
-  order, making a pair (4); full history (5); only what his equipment allows, by kind of
+  order (4); only what his equipment allows, by kind of
   equipment and movement (12); exercise page with chart and steps, muscle map (13).
 
 **Food** (looked at twice)
@@ -493,7 +536,8 @@ screen by screen. By now all of them have had it. It found about 40 missing deta
   clear a meal, one sheet to add, search in both languages with 1,390 official Danish foods and 3,660 Danish products
   offline, online search, barcode, quick add, own foods, saved meals, recipes by cooked weight, last time's amount in one
   tap, "that's everything today".
-- Missing: water button, scanned products again offline, a barcode typed by hand, copying a whole day or to another day (5);
+- Logic ready since *24 Dec*, buttons to place (1): water in one tap, copying a whole day.
+- Missing: scanned products again offline, a barcode typed by hand, one meal copied to another day (5);
   favourites, own meal names, notes on a day, jump to a date, the day's fibre, sugar, saturated fat and salt, a corrected
   copy of a food, several portions (14); plate photo, dictation and its remembered choices, recipes with a shopping list from the Coach (16); each day against
   its own target (9).
@@ -589,6 +633,14 @@ proposal; this list is the order until he says otherwise. **Not added:** safety 
 - On 23 December, at night, he asked "Have we forgotten anything?" and whether there was still a big list. What was finished since the
   morning before is marked, from the test app's own notes and the OnePlus test, and his wishes from that night are written down.
   Not gone through point by point again: "So we do not have to recheck it. It's an actual good list."
+- On 24 December he said it plainly: "You don't take a look at the code, see what's already implemented". So the code itself was read, not the plans: the engine,
+  the week, workouts, food, home, strength and all the plain pages of the test app, and old Aven's data, workout, settings and every text on its screens. Looked for: what old Aven had and
+  this one lost, what is written but no button reaches, and what goes wrong on an ordinary day. The list held up; about ten things were wrong or
+  missing. The import, backups, goals, the weekly review and the Health maths were read line by line
+  after that, the same night. Not read here: the Coach (its own thread) and the lock-screen core. Nothing was run on a phone.
+- Codex (GPT) then read the same code from outside, the same night: 6 of 10, 36 faults, each checked and real. All that aren't the Coach's are fixed in the code
+  (`docs/PROGRESS.md`, 24 Dec), but two: **after the phone's clock was set back by hand**, the newest change is not the first one in the history and "undo" can take an older one; and an app older than a
+  backup file would describe it wrongly, which can't happen while there is one version of the data. Do that one before the first change of the data's version.
 - GPT (`gpt-6.2-astra`, high) first wrote its own list of 56 situations without seeing ours. Most were handled. It added:
   undoing an old mistake, targets by date, the odd weeks, no first day, big text and a screen reader.
 - Then it lived 21 days with this list once and tried to break it three times. **All three times it gave 6 of 10, with new

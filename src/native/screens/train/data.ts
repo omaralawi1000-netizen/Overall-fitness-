@@ -1,14 +1,16 @@
 // The workout's link to the data: the one engine (data/db.ts), a hook that re-reads on every saved change, every change
 // as one engine action (so Undo works on each, through the app's note with Undo), and starting a workout from anywhere.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import type { Engine } from '../../../engine/engine';
 import type { LogCtx, Logged } from '../../../engine/log';
-import type { AnyRecord, Session, Settings } from '../../../engine/model';
+import type { AnyRecord, Session } from '../../../engine/model';
+import { onNewDay } from '../../../engine/new-day';
 import { dayKeyAt, deviceTz } from '../../../engine/time';
 import { routineFor, startEmpty, startRoutine } from '../../../engine/training';
 import { openDrafts } from '../../../engine/workout';
 import type { WeightUnit } from '../../../engine/units';
-import { appEngine, sayIfNotSaved } from '../../data/db';
+import { appEngine, sayIfNotSaved, takeBack } from '../../data/db';
 import { toast } from '../../nav';
 import { t, type Lang } from './words';
 import { APP_LANG } from '../../lang';
@@ -19,9 +21,19 @@ const subs = new Set<() => void>();
 const ping = () => { version++; subs.forEach((f) => f()); };
 let loading: Promise<Engine> | null = null;
 function load() {
-  loading ??= appEngine().then((e) => { engine = e; e.subscribe(ping); ping(); return e; });
+  loading ??= appEngine().then((e) => {
+    engine = e;
+    e.subscribe(ping);
+    const look = onNewDay(() => `${deviceTz()} ${today()}`, ping);
+    AppState.addEventListener('change', (x) => { if (x === 'active') look(); });
+    ping();
+    return e;
+  });
   return loading;
 }
+const settingsNow = () => engine?.all('settings')[0];
+/** The day it is now, by the person's own start of the day: before it, it is still the day before. */
+const today = () => dayKeyAt(Date.now(), deviceTz(), settingsNow()?.dayStartHour ?? 0);
 
 export interface TrainData {
   e: Engine | null;
@@ -37,21 +49,19 @@ export interface TrainData {
   open: Session | null;
 }
 
-/** Everything the workout screens read, fresh after every saved change. */
+/** Everything the workout screens read, fresh after every saved change and when a new day begins. */
 export function useTrain(): TrainData {
   useEffect(() => { void load(); }, []);
   const v = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => version);
   return useMemo(() => {
-    const records = engine?.allRecords() ?? [];
-    const settings = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted);
-    const tz = deviceTz();
+    const records = engine?.allRecords() ?? [], settings = settingsNow(), tz = deviceTz();
     const drafts = openDrafts(records).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
     return {
       e: engine, records, tz,
       lang: APP_LANG,
       unit: settings?.units.weight ?? 'kg',
       restDefaultSec: settings?.restDefaultSec ?? 120,
-      today: dayKeyAt(Date.now(), tz, settings?.dayStartHour ?? 0),
+      today: today(),
       dayStart: settings?.dayStartHour ?? 0,
       open: drafts[0] ?? null,
     };
@@ -83,7 +93,7 @@ export function act(r: Logged, undo?: string, failed?: () => void): string | nul
   if (failed) void result.then((x) => { if (x.status === 'failed') failed(); });
   else sayIfNotSaved(engine, id, result, label);
   // a thrown-away workout comes back only while no other one is open (never two at once)
-  if (undo) toast(undo, () => { if (type === 'session.discard' && engine && openDrafts(engine.allRecords()).length) return; void engine?.undo(id); }, 'Undo', { key: id });
+  if (undo) toast(undo, () => { if (type === 'session.discard' && engine && openDrafts(engine.allRecords()).length) return; if (engine) takeBack(engine, id); }, 'Undo', { key: id });
   return id;
 }
 
@@ -105,10 +115,7 @@ export async function beginWorkout(routineId?: string | 'today'): Promise<{ id: 
   await e.settle();
   const records = e.allRecords();
   if (openDrafts(records).length) { expandWorkout(); return null; }
-  const settings = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted);
-  const lang = APP_LANG;
-  const now = Date.now();
-  const day = dayKeyAt(now, deviceTz(), settings?.dayStartHour ?? 0);
+  const settings = settingsNow(), lang = APP_LANG, now = Date.now(), day = today();
   const routine = routineId === 'today' ? routineFor(records, day) : routineId ? records.find((r) => r.id === routineId && r.kind === 'routine' && !r.deleted) : undefined;
   const { ops } = routine && routine.kind === 'routine'
     ? startRoutine({ routine, records, now, day, restDefaultSec: settings?.restDefaultSec })

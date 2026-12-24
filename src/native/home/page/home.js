@@ -891,7 +891,9 @@ const HOME = (() => {
   }
   function wPaint() {
     if (!D.key) return;
-    const r = wid.v, vis = r > 0.004, a0 = RM ? sm(0.5, 1, r) : 1, rr = RM ? (r < 0.5 ? 0 : 1) : r, pi = W3.page, gy = pi < 0 ? 0 : grown(), gx = Math.min(gy, 1), others = () => 1 - (pi < 0 ? 0 : sm(0, 0.18, pgY.v)), hs = sheet(), dim = 1 - 0.62 * clamp(heldAny()), dip = RM && pi >= 0 ? Math.abs(2 * pgY.v - 1) : 1;
+    const dry = wid.v <= 0.004 && W3.dryK !== D.week && words.v > 0.99 && HOME_.quiet();   // once, while nothing moves: the widgets are laid out unseen, so the first swipe has nothing left to build
+    if (dry && (W3.dry = (W3.dry || 0) + 1) > 2) { W3.dry = 0; W3.dryK = D.week; }
+    const r = dry ? 1 : wid.v, vis = r > 0.004, a0 = RM ? sm(0.5, 1, r) : 1, rr = RM ? (r < 0.5 ? 0 : 1) : r, pi = W3.page, gy = pi < 0 ? 0 : grown(), gx = Math.min(gy, 1), others = () => 1 - (pi < 0 ? 0 : sm(0, 0.18, pgY.v)), hs = sheet(), dim = 1 - 0.62 * clamp(heldAny()), dip = RM && pi >= 0 ? Math.abs(2 * pgY.v - 1) : 1;
     const al = i => (vis ? a0 * (pi === i ? dip : pi >= 0 ? others(i) : 1) * (hs !== i ? dim : 1) : 0);
     moved(Wk.e, 0); drawWeek(layR(0), pi === 0 ? gx : 0, pi === 0 ? gy : 0, rr, al(0));
     const shownNow = {};
@@ -905,6 +907,7 @@ const HOME = (() => {
         put(Wd.d, R[0] + R[2] - 18 - 41, R[1] + 22.5, clamp(lift.v * 2.2) * a0); css(Wd.b, 'transform', `translate3d(${f1((end ? (n - 1) * (1 - end) : m) * 10)}px,0,0)`);
       }
     }
+    for (const e of [Wk.e, ...[1, 2].map(i => card(pick[i - 1]).e)]) css(e, 'opacity', dry ? '0.004' : '');
     if (!W3.edit) css(Wd.e, 'visibility', 'hidden'); for (const k in cards) if (!shownNow[k]) css(cards[k].e, 'visibility', 'hidden');
     { const e = $('wx'), a = pi < 0 ? 0 : sm(0.62, 0.95, pgY.v) * a0, R = pi < 0 ? null : nowR(pi); css(e, 'visibility', a > 0.01 ? 'visible' : 'hidden'); css(e, 'opacity', f1(a)); css(e, 'pointerEvents', a > 0.5 ? 'auto' : 'none'); if (R) { css(e, 'transform', `translate3d(${f1(R[0] + R[2] - 54)}px,${f1(R[1] + 8)}px,0)`); tint(e, dayAt(L.W - 40)); }
       const q = $('wsw'), b = pi > 0 ? a : 0; css(q, 'visibility', b > 0.01 ? 'visible' : 'hidden'); css(q, 'opacity', f1(b)); css(q, 'pointerEvents', b > 0.5 ? 'auto' : 'none'); if (R && pi > 0) { css(q, 'transform', `translate3d(${f1(R[0] + R[2] - 54 - 68)}px,${f1(R[1] + 6)}px,0)`); tint(q, dayAt(L.W - 90)); } }
@@ -1143,7 +1146,7 @@ const HOME = (() => {
   const HOME_ = { now, tick, blobOf, bare: v => { bare = v; }, bindNumber, bindGlass, banks, flight, bindFlight, ink: () => {}, moonX, moonY, sunX, sceneMs: () => base + hourNow() * 3600e3,
     still: RM, el: () => {}, opening: () => day.on && day.first, cloudK: () => (RM ? 1 : 1 + 46 * clamp(lightV / 5, -1, 1)), rip, w: () => L.W,
     readInk: false, guard: () => [!!V.say.d, bare ? 0 : strong() * sm(0, 0.6, words.v)], get numV() { return numV; }, strips: STRIPS,
-    gap: () => (busy() ? (now() < PC.slow ? 15 : 5) : HOME_.rest() > 20000 ? 30 : 15), pace,
+    gap: () => (busy() || P ? (now() < PC.slow ? 15 : 5) : HOME_.rest() > 20000 ? 30 : 15), pace,
     holding: () => !!P && P.hold > 0 && now() - P.hold > 150 && !(P.drag || P.pull || P.wid || P.pg || P.sw),   // a finger that rests on the place: it may be about to fly
     half, moving: busy, steady: () => !busy() || now() < PC.slow || PC.beat > 12, rest: () => now() - Math.max(lastAct, PC.act), quiet: () => !busy() && !P && HOME_.rest() > 700, calm: () => !sliding() && now() - PC.by > 200,   // (calm: nothing but the water moves)
    

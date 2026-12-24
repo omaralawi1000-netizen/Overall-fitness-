@@ -35,8 +35,16 @@ log it, so a later database update never changes your history. "200 g skyr og to
 (`src/engine/parse/food.ts`) and then to the best food for each part. Amounts that are guessed (one banana, two eggs)
 are marked as estimates.
 
+A meal is copied with `copyFoods`, a whole day with `copyDay(records, { from, to }, { tz })` (24 Dec): each food keeps its meal and the
+time it was eaten, so what is usual for him isn't learned wrong. "That's everything today" is not copied.
+
 Said to the Coach there is no list to pick from, so `src/food/sure.ts` is stricter: the words must be a food's whole name and
 not differ much between the foods they could mean; otherwise the Coach asks (`docs/coach/IN-APP.md` "Without a key").
+
+### Goals by date (24 Dec)
+A new goal counts from the day it is set. `settings.targets` is the goal of now, `settings.targetsWas` what it was until which
+day, and `targetsOn(settings, day)` (`src/engine/target-days.ts`) is the only thing a screen should ask. The day's page, the weekly
+review and the Coach's protein days do. Old Aven's own list of calorie goals comes in with the import. The Coach's chart draws today's line.
 
 ### Totals
 For a day and for each meal: the sums, and for every nutrient whether it's a full total or only "at least" (some food

@@ -10,15 +10,16 @@ import { copyFoods } from '../food/day';
 import type { HomeDay } from './home';
 import type { MomentKey, Press } from './moments';
 import { readDay, type Clock } from './today';
-import { slotOf } from './usual';
+import { mealName, slotOf } from './usual';
 
 /** `done`: it already happened (a second tap, or logged in Food meanwhile). `gone`: what it would copy is no longer there. */
 export function writes(p: Press, records: AnyRecord[], clock: Clock): ActionInput | 'done' | 'gone' {
   const d = readDay(records, clock);
   if (p.act === 'log') {
     if (d.foods.some((f) => f.day === p.day && slotOf(f.food) === p.slot)) return 'done';
-    const usual = d.foods.find((f) => f.food.id === p.ref)?.food, copy = usual && copyFoods([usual], { day: p.day, meal: p.slot }, { at: d.now, tz: d.tz });
-    return copy ? { ...copy, type: 'food.log', label: `Logged ${usual.name}` } : 'gone';
+    // all of it or nothing: half of what the button said would be a wrong meal
+    const usual = p.refs.flatMap((id) => d.foods.find((f) => f.food.id === id)?.food ?? []), copy = usual.length === p.refs.length && copyFoods(usual, { day: p.day, meal: p.slot }, { at: d.now, tz: d.tz });
+    return copy ? { ...copy, type: 'food.log', label: `Logged ${mealName(usual, 'en')}` } : 'gone';
   }
   if (p.act === 'resume') {
     const back = resume(records, { today: d.cal });

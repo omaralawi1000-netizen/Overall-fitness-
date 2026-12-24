@@ -312,6 +312,17 @@
       ]
     },
     {
+      "name": "Two exercises in turn: handed over in the order they are done, Done goes back and forth and only the round starts a rest",
+      "plan": "contracts.md, supersets",
+      "steps": [
+        {"request": {"requestId": "bad", "command": "workout.adopt", "forRev": 1, "params": {"title": "Push", "afterSeq": 1, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 8}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}]}}, "expect": {"status": "refused", "reason": "bad_value", "rev": 1}},
+        {"request": {"requestId": "ad", "command": "workout.adopt", "forRev": 1, "params": {"title": "Push", "afterSeq": 1, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 8}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}, {"id": "s5", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 8}, "restSec": 90}]}}, "expect": {"status": "accepted", "rev": 2, "next": "s1", "rest": null}},
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 2, "source": "lock", "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 3, "next": "s4", "rest": null}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 3, "source": "lock", "params": {"setId": "s4"}}, "expect": {"status": "accepted", "rev": 4, "next": "s2", "arm": "w1#4", "rest": {"phase": "running", "totalSec": 90, "ticket": "w1#4"}}},
+        {"request": {"requestId": "ed", "command": "workout.edit", "forRev": 4, "params": {"sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 8}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}, {"id": "s5", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 8}, "restSec": 90}]}}, "expect": {"status": "refused", "reason": "bad_value", "rev": 4}}
+      ]
+    },
+    {
       "name": "Taking over again while it runs needs the revision it was made for, and replaces the rest's alarm",
       "plan": "contracts.md, format 2",
       "steps": [

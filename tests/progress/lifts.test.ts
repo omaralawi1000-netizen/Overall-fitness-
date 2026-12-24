@@ -251,6 +251,11 @@ describe('light weeks, part two', () => {
     [[[20, 8], [20, 6]], ...Array(5).fill([[20, 8], [40, 10]])].forEach((sets, i) => l.workout(plus(MON, i * 7), { 'assisted-pull-up': sets }));
     expect(liftStatus(l.read('2026-11-10'), 'assisted-pull-up').trend).toBe('stuck');
   });
+  it('is never called stuck while the next workout asks for less help', () => {
+    const l = new Log('2026-12-06');
+    for (let i = 0; i < 6; i++) l.workout(plus(MON, i * 7), { 'assisted-pull-up': [[20, 12], [20, 10]] });
+    expect(liftStatus(l.read('2026-11-10'), 'assisted-pull-up').trend).toBe('steady');
+  });
   it('an assisted set with no help written is unknown, not done without help', () => {
     const l = new Log('2026-10-20');
     l.workout('2026-10-06', { 'assisted-pull-up': [[20, 6]] });

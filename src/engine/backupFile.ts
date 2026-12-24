@@ -10,7 +10,7 @@ import { parseBackup, previewRestore, restore, type BackupFile } from './backup'
 import { dryRun, mapOld, readOldBackup, runImport, type Report } from './importOld';
 import { wallClock } from './time';
 import { readLine, type JournalLine } from '../contracts/journal';
-import { recordJournal, type Recorded } from '../contracts/record';
+import { notRecorded, recordJournal, type Recorded } from '../contracts/record';
 
 const two = (n: number) => String(n).padStart(2, '0');
 /** When a backup was made, on this phone's clock (the file keeps UTC), so it matches the times shown beside it. */
@@ -49,9 +49,10 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
   // a recovery file: the live workout's lines its history didn't hold yet, recorded once the file is in
   const raw = p.backup.extras?.journal;
   const read = (raw?.lines ?? []).map(readLine);
-  const journal = read.filter((x) => x.ok).map((x) => x.value);
+  const known = read.filter((x) => x.ok).map((x) => x.value);
+  const journal = await notRecorded(e, known, { ...raw?.after });
   return {
-    ok: true, kind: 'aven2', writes, backup: p.backup,
+    ok: true, kind: 'aven2', writes: writes + journal.length, backup: p.backup,
     lines: [
       `An Aven 2 backup from ${madeAt(v.exportedAt, o.tz)} with ${v.summary}.`,
       `Will add ${v.newHere}, update ${v.newerInFile} to what the file has and remove ${v.removed.length}. The same: ${v.same}. Kept as on this phone: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
@@ -62,9 +63,9 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
       ...v.settings.took.map((t) => `Your settings: ${t}`), ...v.settings.kept.map((t) => `Kept yours: ${t}`),
       ...(p.backup.extras?.coach && Object.keys(p.backup.extras.coach).length ? ['It also holds the Coach conversation, which comes back only if this phone has none yet.'] : []),
       ...(journal.length ? [`It also holds ${journal.length} step${journal.length === 1 ? '' : 's'} of a workout not yet in history; they go in after the file.`] : []),
-      ...(read.length > journal.length ? [`${read.length - journal.length} workout step${read.length - journal.length === 1 ? '' : 's'} in the file need a newer Aven 2 and stay out.`] : []),
+      ...(read.length > known.length ? [`${read.length - known.length} workout step${read.length - known.length === 1 ? '' : 's'} in the file need a newer Aven 2 and stay out.`] : []),
     ],
-    ...(journal.length && raw ? { journal: { lines: journal, after: { ...raw.after }, tz: o.tz } } : {}),
+    ...(journal.length && raw ? { journal: { lines: known, after: { ...raw.after }, tz: o.tz } } : {}),
   };
 }
 
@@ -72,11 +73,13 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
  * Write what `readBackupFile` showed. Re-decided inside the write, so anything that changed meanwhile is respected. A
  * recovery file's workout lines are then recorded from where the file's history stood (`journal`: how far each got).
  */
-export async function bringIn(e: Engine, plan: Extract<BackupPlan, { ok: true }>): Promise<Result & { journal?: Recorded; said?: string[] }> {
+export async function bringIn(e: Engine, plan: Extract<BackupPlan, { ok: true }>): Promise<Result & { journal?: Recorded; /** how many of the workout's waiting steps went in */ steps?: number; said?: string[] }> {
   if (plan.kind === 'oldAven') return runImport(e, plan.report);
   const r = await restore(e, plan.backup, 'merge');
   if (!plan.journal || (r.status !== 'saved' && r.status !== 'noop')) return r;
-  return { ...r, journal: await recordJournal(e, plan.journal.lines, { tz: plan.journal.tz, after: plan.journal.after }) };
+  const { lines, tz, after } = plan.journal, waiting = await notRecorded(e, lines, after), journal = await recordJournal(e, lines, { tz, after });
+  const steps = waiting.filter((l) => l.seq <= journal[l.workoutId].through).length;
+  return { ...r, journal, ...(steps ? { steps, said: [`${steps} step${steps === 1 ? '' : 's'} of the workout went in.`] } : {}) };
 }
 
 /**

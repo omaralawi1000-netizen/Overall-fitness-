@@ -48,11 +48,11 @@ export function focusLine(t: Training, f: WeekFocus, s: Say): string {
 
 const EN_WHY = {
   noNumber: 'No number on it yet.', noStart: 'Where it started isn’t known.', noWeighIn: 'No weigh-in yet.', fewWeighIns: 'It takes 6 weigh-ins over 2 weeks to see a trend.', newGoal: 'Too new to say.',
-  neverDone: 'Not logged yet.', fewSessions: 'It takes 4 sessions over 2 weeks to see a trend.', break: 'Back after a break, so it starts over.', highReps: 'It takes a set of 12 reps or fewer to estimate it.', notMoving: 'Not moving right now.', daysGone: 'Not enough days left this week.',
+  neverDone: 'Not logged yet.', fewSessions: 'It takes 4 sessions over 2 weeks to see a trend.', break: 'Back after a break, so it starts over.', highReps: 'It takes a set of 12 reps or fewer to estimate it.', notMoving: 'Not moving right now.', daysGone: 'Not enough days left this week.', paused: 'On a break, so this week doesn’t count.',
 } as const;
 const DA_WHY: Record<keyof typeof EN_WHY, string> = {
   noNumber: 'Der er intet tal på endnu.', noStart: 'Udgangspunktet kendes ikke.', noWeighIn: 'Ingen vejning endnu.', fewWeighIns: 'Det kræver 6 vejninger over 2 uger at se en retning.', newGoal: 'For nyt til at sige noget.',
-  neverDone: 'Ikke logget endnu.', fewSessions: 'Det kræver 4 pas over 2 uger at se en retning.', break: 'Tilbage efter en pause, så den starter forfra.', highReps: 'Det kræver et sæt på højst 12 gentagelser at regne det ud.', notMoving: 'Står stille lige nu.', daysGone: 'Der er ikke dage nok tilbage i ugen.',
+  neverDone: 'Ikke logget endnu.', fewSessions: 'Det kræver 4 pas over 2 uger at se en retning.', break: 'Tilbage efter en pause, så den starter forfra.', highReps: 'Det kræver et sæt på højst 12 gentagelser at regne det ud.', notMoving: 'Står stille lige nu.', daysGone: 'Der er ikke dage nok tilbage i ugen.', paused: 'Du holder pause, så ugen tæller ikke med.',
 };
 const PACE: Record<GoalView['pace'], [string, string]> = {
   done: ['Done.', 'Nået.'], dropped: ['Let go.', 'Droppet.'], reached: ['Reached.', 'Nået.'], ready: ['You should have it. Go and try.', 'Du burde have den. Prøv.'],
@@ -65,6 +65,7 @@ export const paceLine = (g: GoalView, lang: Lang) => (g.why ? (lang === 'da' ? D
 const TARGET: Record<Suggestion['kind'], [string, string]> = {
   first: ['First time: find a weight that fits', 'Første gang: find en vægt, der passer'],
   'add-weight': ['You reached the top of the range, so the weight goes up', 'Du nåede toppen, så vægten går op'],
+  'less-help': ['You reached the top of the range, so the help goes down', 'Du nåede toppen, så hjælpen går ned'],
   'add-reps': ['Same as last time, one more rep', 'Som sidst, én gentagelse mere'],
   usual: ['Last time was a little below your usual. One more rep than your usual', 'Sidst var lidt under dit normale. Én gentagelse mere end normalt'],
   hold: ['Same weight until the reps are back up', 'Samme vægt, til gentagelserne er oppe igen'],

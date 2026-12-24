@@ -5,9 +5,9 @@
  */
 import { CATALOG, type CatalogExercise } from '../engine/data/exercises';
 import { fmtNum } from '../engine/units';
-import { BODY_PARTS, logMeasurements, removeEntry, type BodyPart, type LogCtx } from '../engine/log';
+import { BODY_PARTS, logMeasurements, logSleep, removeEntry, sleepWords, type BodyPart, type LogCtx } from '../engine/log';
 import { addExerciseTo, addSetTo, logWorkout } from '../engine/logWorkout';
-import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, HealthDay, Routine, Session } from '../engine/model';
+import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, Routine, Session } from '../engine/model';
 import { matchExercises, SURE } from '../engine/parse/workout';
 import { readSport } from '../engine/parse/sport';
 import type { NewRecord, Op } from '../engine/plan';
@@ -123,7 +123,6 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
 }
 
 const dayPart = (day: string, today: string, da: boolean) => (day === today ? '' : ` · ${new Date(`${day}T12:00:00Z`).toLocaleDateString(da ? 'da-DK' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}`);
-const hours = (min: number, da: boolean) => `${Math.floor(min / 60)} ${da ? 't' : 'h'}${min % 60 ? ` ${min % 60} min` : ''}`;
 
 export function checkOwnLog(p: OwnLog, c: LogCtx, today: string, dayStart: number): Made {
   const da = c.lang === 'da';
@@ -136,12 +135,9 @@ export function checkOwnLog(p: OwnLog, c: LogCtx, today: string, dayStart: numbe
     }
     case 'log_sleep': {
       // what he says wins over the watch, whose own record stays as it is (src/health/sleep.ts)
-      const label = `${da ? 'loggede søvn' : 'logged sleep'} ${hours(p.minutes, da)}${dayPart(p.day, today, da)}`;
-      const had = c.records.find((r): r is HealthDay => r.kind === 'healthDay' && !r.deleted && r.day === p.day);
-      const nap = p.napMin ?? 0, night = p.minutes - nap;
-      const set = { ...(night > 0 ? { sleepMin: night, sleepOwn: true } : {}), ...(nap ? { napOwnMin: nap + (night > 0 ? 0 : had?.napOwnMin ?? 0) } : {}) };
-      return { label, ops: [had ? { op: 'update', id: had.id, ifRev: had.rev, set }
-        : { op: 'create', record: { id: `hd${newId()}`, kind: 'healthDay', day: p.day, at: c.now, tz: c.tz, ...set } as NewRecord }] };
+      const made = logSleep(c, p);
+      return made.ok ? { label: `${da ? 'loggede søvn' : 'logged sleep'} ${sleepWords(c, p.minutes)}${dayPart(p.day, today, da)}`, ops: made.action.ops! }
+        : { why: made.why === 'same' ? 'that sleep is already logged' : `the sleep could not be saved (${made.why})` };
     }
     case 'delete_entry': {
       const r = c.records.find((x) => x.id === p.entryId && !x.deleted);

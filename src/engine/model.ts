@@ -72,10 +72,14 @@ export interface Slot extends Envelope {
   order: number;
   note?: string;
   restSec?: number;
+  /** done in turn with the exercises right before or after it that share it (workout.ts `turns`) */
   supersetGroup?: string;
+  /** swapped in halfway a superset: the slot whose turns it took over */
+  insteadOf?: string;
 }
 
-export interface SetPlan { reps?: number; repMin?: number; repMax?: number; kg?: number; durationSec?: number; distanceM?: number }
+/** `asked`: the reps it asked for before a set that got fewer lowered it (liveWorkout.ts `changeSet`) */
+export interface SetPlan { reps?: number; asked?: number; repMin?: number; repMax?: number; kg?: number; durationSec?: number; distanceM?: number }
 export interface SetDone { reps?: number; kg?: number; durationSec?: number; distanceM?: number; rpe?: number; rir?: number; at: number; entered?: Entered }
 export interface WorkSet extends Envelope {
   kind: 'set';
@@ -259,8 +263,8 @@ export interface HealthDay extends Envelope {
   restHr?: number; hrv?: number; spo2?: number; respRate?: number; vo2max?: number;
   weightKg?: number; bodyFat?: number; leanKg?: number; bmr?: number;
   sleepMin?: number; deepMin?: number; remMin?: number; lightMin?: number; awakeMin?: number; sleepStart?: number; sleepEnd?: number;
-  /** `sleepMin` is what the person said this night was: nothing measured takes its place (src/health/sleep.ts) */
-  sleepOwn?: true;
+  /** `sleepMin` is what the person said this night was (`logSleep`): nothing measured takes its place (src/health/sleep.ts) */
+  sleepSaid?: true;
   /** minutes of nap they said they took on this day, on top of the night */
   napOwnMin?: number;
   /** the day's step count at each time it was read: [minutes after midnight, steps]. Samsung gives no steps by the hour */
@@ -316,6 +320,8 @@ export interface Settings extends Envelope {
   units: { weight: 'kg' | 'lb'; distance: 'km' | 'mi'; length: 'cm' | 'in' };
   restDefaultSec: number;
   targets: { kcal?: number; protein?: number; carbs?: number; fat?: number; fibre?: number; waterMl?: number };
+  /** the goals before those: per goal, up to and including which day it was what (null: none). Read with `targetsOn` (target-days.ts) */
+  targetsWas?: { [K in keyof Settings['targets']]?: { to: string; value: number | null }[] };
   /** their own weight jump per exercise id, in kg; without one the standard step counts (`incrementFor`) */
   weightSteps?: Record<string, number>;
   name?: string;

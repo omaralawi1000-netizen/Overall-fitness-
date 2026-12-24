@@ -82,7 +82,7 @@ describe('the day it is on', () => {
 describe('what a button does', () => {
   const press = (name: string) => { const d = read(name); return d.moments[d.now].pill?.b; };
   it('logs the usual meal, starts the routine, opens the right practice', () => {
-    expect(press('noon')).toEqual({ act: 'log', slot: 'lunch', ref: 'f16-12-5', day: '2026-12-17', text: 'Log' });
+    expect(press('noon')).toEqual({ act: 'log', slot: 'lunch', refs: ['f16-12-5'], day: '2026-12-17', text: 'Log' });
     expect(press('before training')).toEqual({ act: 'start', routine: 'r-pull', text: 'Start' });
     expect(press('at practice')).toMatchObject({ act: 'sport', id: expect.stringContaining('wrestling') });
     expect(press('past midnight')).toEqual({ act: 'alarm', h: 6, min: 30, text: 'Set' });
@@ -164,6 +164,10 @@ describe('a workout under way', () => {
     const later = homeDay([...full, ...underWay(1, { pausedMs: 5 * 60000 })], { now: at(17, 15, 30), tz: TZ, lang: 'en' });
     expect(later.running!.from).toBe(at(17, 15, 5));
     expect(read('training paused').running).toMatchObject({ stands: 20 * 60000 });
+    // after the last set there is nothing to rest for
+    const over = homeDay([...full, ...underWay(4, { rest: { startedAt: at(17, 15, 13), endsAt: at(17, 15, 16), totalSec: 180, afterSetId: 'l.3' } })], { now: at(17, 15, 14), tz: TZ, lang: 'en' });
+    expect(over.running).toMatchObject({ sets: '4 of 4 sets' });
+    expect(over.running!.restEnds).toBeUndefined();
   });
   it('left open overnight isn’t what the day is about: no clock, no lunch in the evening, and the pill opens it (OnePlus, 23 Dec)', () => {
     for (const [d, h, m] of [[17, 17, 40], [18, 8, 0], [18, 13, 0], [18, 17, 35], [18, 23, 30]] as const) {

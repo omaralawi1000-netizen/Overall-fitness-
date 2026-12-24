@@ -1,7 +1,9 @@
 /**
  * A week in numbers, what is usual for this person, and how many weeks in a row (docs/progress-numbers.md).
  */
+import { fold } from '../engine/parse/words';
 import { addDays, diffDays } from '../engine/time';
+import { exerciseName } from '../engine/training';
 import { lightWeeks, recordsBetween, type RecordBroken } from './lifts';
 import { addUp, muscleSets, MUSCLES, trainingDays, weekEnd, type Count, type Muscle, type MuscleSets, type Practice, type Training, type Workout } from './read';
 
@@ -104,4 +106,19 @@ export function streak(t: Training, o: { target?: number; paused?: (from: string
   for (let w = addDays(now, -7); w >= first; w = addDays(w, -7)) if ((sessions.get(w) ?? 0) >= target || !o.paused?.(w)) past.push((sessions.get(w) ?? 0) >= target);
   const broken = past.indexOf(false), recent = past.slice(0, 12);
   return { weeks: (broken < 0 ? past.length : broken) + (thisWeek >= target ? 1 : 0), target, thisWeek, kept: recent.filter(Boolean).length, of: recent.length };
+}
+
+// ── every workout there is ───────────────────────────────
+
+export interface WorkoutMonth { month: string; workouts: Workout[] }
+/** All finished workouts, the newest first, month by month ("2026-12"). `find`: only those with it in their name or in an exercise they had. */
+export function workoutMonths(t: Training, o: { find?: string; lang?: 'en' | 'da' } = {}): WorkoutMonth[] {
+  const q = fold(o.find ?? '').trim(), has = (s: string) => fold(s).includes(q), months: WorkoutMonth[] = [];
+  const named = new Map<string, boolean>(), hit = (id: string) => named.get(id) ?? named.set(id, [t.info(id)].some((x) => has(x.name) || has(exerciseName(x, o.lang ?? 'en')))).get(id)!;
+  for (const w of [...t.workouts].reverse()) {
+    if (q && !has(w.name) && ![...w.lifts.map((l) => l.exerciseId), ...w.blank].some(hit)) continue;
+    const month = w.day.slice(0, 7), last = months[months.length - 1];
+    if (last?.month === month) last.workouts.push(w); else months.push({ month, workouts: [w] });
+  }
+  return months;
 }

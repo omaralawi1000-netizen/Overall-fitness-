@@ -50,6 +50,22 @@ describe('a usual meal', () => {
     expect(moment([settings(), ...often([8, 10, 13, 15], 12, 0, 'lunch', 'Soup', undefined)], at(17, 12), 'lunch').pill!.b).toMatchObject({ act: 'food' });
     expect(moment([settings(), ...[8, 10, 13, 15].map((d, i) => food(d, 8 + i * 3, 0, 'lunch', 'Bread', 10))], at(17, 12), 'lunch').pill!.b).toMatchObject({ act: 'food' });
   });
+  it('is everything they eat with it: skyr and blueberries, logged with one tap', () => {
+    const bowl = (d: number, berries = true) => [food(d, 7, 30, 'breakfast', 'Skyr, natural', 55), ...(berries ? [food(d, 7, 31, 'breakfast', 'Blueberries, raw', 1)] : [])];
+    const pill = (records: AnyRecord[]) => moment([settings(), ...records], at(17, 7, 30), 'morning').pill!;
+    const both = [8, 10, 12, 13, 15].flatMap((d) => bowl(d));
+    expect(pill(both)).toMatchObject({ t1: 'Skyr and Blueberries', t2: '56 g protein', b: { act: 'log', refs: ['f15-7-30', 'f15-7-31'] } });
+    // left out once, and it is still part of it, with the amount from the time before
+    expect(pill([...both, ...bowl(16, false)])).toMatchObject({ t1: 'Skyr and Blueberries', b: { refs: ['f16-7-30', 'f15-7-31'] } });
+    // now and then is not usual, and neither is a part whose protein nobody knows
+    expect(pill([8, 10, 12, 13, 15, 16].flatMap((d) => bowl(d, d < 13)))).toMatchObject({ t1: 'Skyr, natural', t2: '55 g protein' });
+    expect(pill([8, 10, 13, 15].flatMap((d) => [...bowl(d, false), food(d, 7, 31, 'breakfast', 'Honey', undefined)]))).toMatchObject({ t1: 'Skyr, natural' });
+    expect(pill([8, 10, 13, 15].flatMap((d) => [...bowl(d), food(d, 7, 33, 'breakfast', 'Oats', 8)]))).toMatchObject({ t1: 'Skyr and 2 more', t2: '64 g protein' });
+  });
+  it('is one sitting: another snack the same evening is not part of the afternoon’s', () => {
+    const records = [settings(), ...[8, 10, 13, 15].flatMap((d) => [food(d, 15, 0, 'snack', 'Skyr', 20), food(d, 21, 0, 'snack', 'Nuts', 6)])];
+    expect(JSON.stringify(read(records, at(17, 15)).moments)).not.toContain('Skyr and');
+  });
   it('that was only tapped as planned, in the old app, is copied as the food it stands for', () => {
     const tap = (d: number) => rec(`pm${d}lunch`, 'food', at(d, 12), { name: 'meal:lunch', meal: 'lunch', dataSource: 'quick', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 } });
     const records = [settings(), ...[8, 10, 13, 15].map(tap)], pill = moment(records, at(17, 12), 'lunch').pill!;

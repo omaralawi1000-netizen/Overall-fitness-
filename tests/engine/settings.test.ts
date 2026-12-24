@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
 import type { AnyRecord, FoodLog, Settings, WorkSet } from '../../src/engine/model';
 import type { NewRecord, Op } from '../../src/engine/plan';
-import { changeSetting, readSetting, SETTING_KEYS, undoSetting, type SettingKey } from '../../src/engine/settings';
+import { changeSetting, readSetting, setWeightStep, SETTING_KEYS, undoSetting, type SettingKey } from '../../src/engine/settings';
 import { dayKeyAt, startOfWeek } from '../../src/engine/time';
 import { beginPlanned, sessionDay } from '../../src/engine/workout';
 import type { Session } from '../../src/engine/model';
@@ -204,6 +204,21 @@ describe('moving the start of the day', () => {
     expect(e.actions().find((a) => a.id === r.actionId)!.changes.map((c) => c.kind)).toEqual(['settings']);
   });
 
+  it('a workout or a practice written down after midnight for the day before stays there: nobody knows when it began (Codex\'s list, 33)', async () => {
+    const { e } = await fresh({ c: night() });
+    await set(e, 'dayStartHour', 4);
+    const late = { at: at('2026-11-03T00:20:00'), day: '2026-11-02' };
+    await put(e, { op: 'create', record: { id: 'push', kind: 'session', name: 'Push', state: 'finished', events: [], pausedMs: 0, ...late } as unknown as NewRecord },
+      { op: 'create', record: { id: 'x', kind: 'slot', sessionId: 'push', exerciseId: 'bench-press', order: 0, ...late } as unknown as NewRecord },
+      { op: 'create', record: { id: 'mat', kind: 'activity', type: 'wrestling', ...late } as NewRecord });
+    await set(e, 'dayStartHour', 0);
+    for (const id of ['push', 'x', 'mat']) expect(e.get(id)!.day).toBe('2026-11-02');
+    // the other way it has to go along, or it would lie in the future
+    await put(e, { op: 'create', record: { id: 'now', kind: 'session', name: 'Push', state: 'finished', events: [], pausedMs: 0, at: at('2026-11-03T00:40:00'), day: '2026-11-03' } as unknown as NewRecord });
+    await set(e, 'dayStartHour', 4);
+    expect(e.get('now')!.day).toBe('2026-11-02');
+  });
+
   it('goes by when a practice began, not by when it was written down', async () => {
     const { e } = await fresh({ c: night() });
     await set(e, 'dayStartHour', 4);
@@ -318,5 +333,37 @@ describe('moving the start of the week', () => {
     const r = await set(e, 'weekStart', 0);
     expect(e.actions().find((a) => a.id === r.actionId)!.changes.map((c) => c.kind)).toEqual(['settings']);
     expect(startOfWeek('2026-11-02', settings(e).weekStart)).toBe('2026-11-01');
+  });
+});
+
+describe('their own weight jump for one lift', () => {
+  const step = async (e: Engine, exerciseId: string, kg: number | null) => {
+    const r = setWeightStep(e.allRecords(), { exerciseId, kg });
+    if (!r.ok) return r.why;
+    const done = await e.commit({ ...r.action, source: 'tap' });
+    if (done.status !== 'saved') throw new Error(JSON.stringify(done));
+    return done.action!.id;
+  };
+  it('is kept per lift, can be taken back, and goes back to the app’s own choice when emptied', async () => {
+    const { e } = await fresh();
+    await step(e, 'bench-press', 1.25);
+    const id = await step(e, 'dips', 5);
+    expect(settings(e)).toMatchObject({ language: 'en', weightSteps: { 'bench-press': 1.25, dips: 5 } });
+    await e.undo(id);
+    expect(settings(e).weightSteps).toEqual({ 'bench-press': 1.25 });
+    await step(e, 'bench-press', null);
+    expect(settings(e).weightSteps).toEqual({});
+  });
+  it('comes back after everything was deleted, without the old ones', async () => {
+    const { e } = await fresh();
+    await step(e, 'bench-press', 1.25);
+    await put(e, { op: 'delete', id: 'settings' });
+    await step(e, 'dips', 5);
+    expect(settings(e).weightSteps).toEqual({ dips: 5 });
+  });
+  it.each([[0, 'badNumber'], [-1, 'badNumber'], [NaN, 'badNumber'], [51, 'badNumber'], [null, 'same']])('%s is refused', async (kg, why) => {
+    const { e } = await fresh();
+    expect(await step(e, 'dips', kg)).toBe(why);
+    expect(e.allRecords()).toEqual([]);
   });
 });

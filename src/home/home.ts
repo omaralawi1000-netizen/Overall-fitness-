@@ -5,7 +5,7 @@
  */
 import type { AnyRecord } from '../engine/model';
 import { dayKeyAt } from '../engine/time';
-import { tally } from '../engine/training';
+import { restNow, tally } from '../engine/training';
 import { elapsedMs, forgotten, openDrafts, restLeftMs } from '../engine/workout';
 import { cards, week, type Card, type CardKey, type Week } from './cards';
 import { moments, type Moment } from './moments';
@@ -29,7 +29,7 @@ export interface HomeDay {
 function running(d: Day): Running | undefined {
   const s = openDrafts(d.records).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
   if (!s || forgotten(d.records, s, d.now)) return undefined; // left open: the day goes on, with a word about it (moments.ts)
-  const { done, total } = tally(d.records, s.id), spent = elapsedMs(s, d.now), rest = s.state === 'paused' ? null : restLeftMs(s.rest, d.now);
+  const { done, total } = tally(d.records, s.id), spent = elapsedMs(s, d.now), rest = s.state === 'paused' ? null : restLeftMs(restNow(d.records, s), d.now);
   return { id: s.id, name: s.name.trim() || d.L('Workout', 'Træning'), sets: total ? d.L(`${done} of ${total} sets`, `${done} af ${total} sæt`) : '', from: d.now - spent,
     ...(s.state === 'paused' ? { stands: spent } : {}), ...(rest !== null && rest > 0 ? { restEnds: d.now + rest } : {}) };
 }

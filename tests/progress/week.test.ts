@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { muscleSets, trainingDays } from '../../src/progress/read';
-import { streak, usualWeek, week } from '../../src/progress/week';
+import { streak, usualWeek, week, workoutMonths } from '../../src/progress/week';
 import { at, Log, plus } from './log';
 
 const MON = '2026-10-05';
@@ -196,5 +196,22 @@ describe('weeks in a row', () => {
     expect(streak(l.read())).toMatchObject({ weeks: 2, thisWeek: 2 });
     // a holiday week that was set as a break is stepped over
     expect(streak(l.read(), { paused: (w) => w === plus(MON, 21) })).toMatchObject({ weeks: 5, kept: 4, of: 4 });
+  });
+});
+
+describe('all old workouts', () => {
+  const l = new Log('2026-12-24');
+  l.workout('2026-09-30', { 'back-squat': [[100, 5]] }, { name: 'Legs' });
+  l.workout('2026-12-01', { 'bench-press': [[80, 8]] });
+  l.workout('2026-12-22', { 'overhead-press': [[40, 8]] }, { name: 'Shoulders' });
+  const shown = (find?: string, lang?: 'da') => workoutMonths(l.read(), { find, lang }).map((m) => [m.month, m.workouts.map((w) => w.name)]);
+  it('month by month, the newest first, months without one left out', () => {
+    expect(shown()).toEqual([['2026-12', ['Shoulders', 'Push']], ['2026-09', ['Legs']]]);
+  });
+  it('can be searched by its name or an exercise in it, in his language too', () => {
+    expect(shown('LEG')).toEqual([['2026-09', ['Legs']]]);
+    expect(shown(' bench ')).toEqual([['2026-12', ['Push']]]);
+    expect(shown('bænkpres', 'da')).toEqual([['2026-12', ['Push']]]);
+    expect(shown('deadlift')).toEqual([]);
   });
 });

@@ -2,21 +2,23 @@
 // (docs/progress-numbers.md); a number nobody knows is a word here, never a zero.
 import { useMemo, useState } from 'react';
 import type { MemoryCard } from '../../../engine/model';
+import { setWeightStep } from '../../../engine/settings';
 import { addDays } from '../../../engine/time';
-import { exerciseName } from '../../../engine/training';
-import { displayToKg, displayToM, fmtNum, kgToDisplay, mToDisplay, parseNum, type DistanceUnit } from '../../../engine/units';
+import { exerciseName, type ExerciseInfo } from '../../../engine/training';
+import { displayToKg, displayToM, fmtNum, kgToDisplay, mToDisplay, parseDecimal, type DistanceUnit } from '../../../engine/units';
 import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, removeGoal, type GoalInput, type GoalView } from '../../../progress/goals';
 import { liftRecords, liftSessions, liftStatus, nextTarget, strength, type LiftTrend, type RecordKind } from '../../../progress/lifts';
 import { muscleSets, readTraining, type Count, type Muscle, type Training } from '../../../progress/read';
 import { pickFocus, review, reviewDue, type Outcome } from '../../../progress/review';
+import { workoutMonths } from '../../../progress/week';
 import { focusLine, muscleName, paceLine, targetLine } from '../../../progress/words';
 import { push } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
 import { useTrain } from '../train/data';
-import { tonnage } from '../train/words';
+import { nSets, tonnage } from '../train/words';
 import { pickExercise } from './Exercises';
 import { Button, Note, now, openForm, openMenu, Rows, save, saveOrSay, Stepper, type RowItem } from './kit';
-import { cap, dateBox, dateText, distanceUnit, farText, L, lang, lengthText, loadText, readDate, setText, whyText } from './say';
+import { cap, dateBox, dateText, dayText, distanceUnit, farText, L, lang, lengthText, loadText, monthText, readDate, setText, whyText } from './say';
 import { WorkoutPage } from './Workout';
 
 /** His training, read once per saved change. */
@@ -27,6 +29,34 @@ function useTraining() {
 const training = (c: { records: Training['records']; now: number; tz: string }) => readTraining(c.records, { now: c.now, tz: c.tz });
 const counted = (c: Count, f: (n: number) => string) => (c.value === null ? L('Not known', 'Ukendt') : `${c.trust === 'atLeast' ? L('at least ', 'mindst ') : ''}${f(c.value)}`);
 const n0 = (n: number) => fmtNum(n, lang, 0), n1 = (n: number) => fmtNum(n, lang, 1);
+
+// ── every workout ────────────────────────────────────────
+
+const MONTHS_AT_ONCE = 12;
+export function WorkoutsPage() {
+  const { d, t } = useTraining(), [find, setFind] = useState(''), [shown, setShown] = useState(MONTHS_AT_ONCE);
+  const months = useMemo(() => workoutMonths(t, { find, lang }), [t, find]);
+  const search = () => openForm({
+    title: L('Find a workout', 'Find en træning'), fields: [{ key: 'q', label: L('Its name, or an exercise in it', 'Navnet, eller en øvelse i den'), kind: 'text', value: find }],
+    save: (v) => { setFind(v.q.trim()); setShown(MONTHS_AT_ONCE); return null; },
+  });
+  return (
+    <Screen title={L('All workouts', 'Alle træninger')}>
+      <Rows items={[{ key: 'find', label: L('Find a workout or an exercise', 'Find en træning eller en øvelse'), value: find || undefined, onPress: search },
+        ...(find ? [{ key: 'all', label: L('Show all', 'Vis alle'), onPress: () => setFind('') }] : [])]} />
+      {months.length === 0 && <Note>{find ? L(`No workout with “${find}”.`, `Ingen træning med “${find}”.`) : L('Your finished workouts show up here.', 'Dine færdige træninger vises her.')}</Note>}
+      {months.slice(0, shown).map((m) => (
+        <Section key={m.month} title={`${monthText(m.month)} · ${m.workouts.length}`}>
+          <Rows items={m.workouts.map((w) => ({
+            key: w.id, label: w.name, sub: dayText(w.day, d.today), value: counted(w.sets, (n) => nSets(n, lang)),
+            onPress: () => push(() => <WorkoutPage id={w.id} />),
+          }))} />
+        </Section>
+      ))}
+      {months.length > shown && <Button quiet label={L('Show older', 'Vis ældre')} onPress={() => setShown(shown + MONTHS_AT_ONCE)} />}
+    </Screen>
+  );
+}
 
 // ── strength ─────────────────────────────────────────────
 
@@ -47,6 +77,12 @@ export function StrengthPage() {
     </Screen>
   );
 }
+/** The smallest plate or pin they have for this lift. */
+const openStep = (x: ExerciseInfo, unit: 'kg' | 'lb') => openForm({
+  title: L('Weight jump', 'Vægtspring'), note: L('How much this lift goes up by. Empty: Aven picks it.', 'Så meget går løftet op ad gangen. Tom: Aven vælger.'),
+  fields: [{ key: 'v', label: unit, kind: 'number', value: x.stepKg ? fmtNum(kgToDisplay(x.stepKg, unit), lang, 2) : '' }],
+  save: (v) => { const n = v.v.trim() ? parseDecimal(v.v) ?? NaN : null; return save((c) => setWeightStep(c.records, { exerciseId: x.id, kg: n === null ? null : displayToKg(n, unit) })); },
+});
 function LiftPage({ id }: { id: string }) {
   const { d, t } = useTraining(), x = t.info(id), status = liftStatus(t, id), next = nextTarget(t, id), far = distanceUnit(d.records);
   const value = (k: RecordKind, v: number) => (k === 'reps' ? `${v} reps` : k === 'time' ? lengthText(v / 60) : k === 'distance' ? farText(v, far) : loadText(v, d.unit));
@@ -54,7 +90,8 @@ function LiftPage({ id }: { id: string }) {
     <Screen title={exerciseName(x, d.lang)} back>
       <Note>{TREND[status.trend] || L('Not done yet', 'Ikke lavet endnu')}</Note>
       <Section title={L('Next time', 'Næste gang')}>
-        <Rows items={[{ key: 'n', label: targetLine(next, d.lang), value: next.sets[0] ? setText(x, next.sets[0], d.unit, far) : undefined }]} />
+        <Rows items={[{ key: 'n', label: targetLine(next, d.lang), value: next.sets[0] ? setText(x, next.sets[0], d.unit, far) : undefined },
+          ...(x.logType === 'duration' || x.logType === 'distance' ? [] : [{ key: 'step', label: L('Weight jump', 'Vægtspring'), value: x.stepKg ? loadText(x.stepKg, d.unit) : L('Aven picks it', 'Aven vælger'), onPress: () => openStep(x, d.unit) }])]} />
       </Section>
       <Section title={L('Your best', 'Dit bedste')}>
         <Rows empty={L('None yet.', 'Intet endnu.')} items={liftRecords(t, id).map((r) => ({ key: r.kind, label: RECORD[r.kind], sub: dateText(r.day), value: value(r.kind, r.value), onPress: () => push(() => <WorkoutPage id={r.workoutId} />) }))} />
@@ -91,7 +128,7 @@ function openGoal(t: Training, unit: 'kg' | 'lb', kind: GoalInput['kind'], card?
       { key: 'text', label: kind === 'words' ? L('The goal', 'Målet') : L('In your own words (or empty)', 'Med dine egne ord (eller tom)'), kind: 'text', value: card?.text ?? '' },
     ],
     save: (v) => {
-      const raw = v.target?.trim() ? parseNum(v.target) ?? NaN : undefined, reps = v.reps?.trim() ? parseNum(v.reps) ?? NaN : undefined, by = v.by.trim() ? readDate(v.by, t.today) : undefined;
+      const raw = v.target?.trim() ? parseDecimal(v.target) ?? NaN : undefined, reps = v.reps?.trim() ? parseDecimal(v.reps) ?? NaN : undefined, by = v.by.trim() ? readDate(v.by, t.today) : undefined;
       if (v.by.trim() && !by) return L('Write the date like 1/3 2027.', 'Skriv datoen som 1/3 2027.');
       const target = raw === undefined ? undefined : loaded ? displayToKg(raw, unit) : type === 'duration' ? raw * 60 : type === 'distance' ? displayToM(raw, far) : raw;
       const words = kind === 'words' ? '' : kind === 'weight' ? `${L('Weigh', 'Veje')} ${v.target} ${unit}` : kind === 'weekly' ? `${v.target} ${L('times a week', 'gange om ugen')}`

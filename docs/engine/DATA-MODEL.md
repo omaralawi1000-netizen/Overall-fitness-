@@ -135,10 +135,11 @@ arm, thigh, neck), `cm` (+ `entered` when typed in inches). All three: `dateOnly
 ### Health
 **`sleep`**: one night or nap. `start`, `end` (ms), `minutes?`, `deepMin?`, `remMin?`, `lightMin?`, `awakeMin?`,
 `stageList?` (the stages in order: `stage` awake, light, deep, rem or asleep, `at` ms, `min`), `avgHr?` (average heart rate
-asleep, only from enough readings; rules in `docs/health.md`), `heart?` (the night's readings: seconds after `start`, beats), `hcId?` (Health
+asleep, only from enough readings; rules in `docs/health.md`), `heart?` (the night's pulse in one list: the average of every five minutes from `start`, empty where nothing was read), `hcId?` (Health
 Connect's own id), `app?` (which app wrote it) and `arrivedAt?` (when Aven first saw it).
 **`healthDay`** (`id: health:<day>`): the watch's numbers for a day, every one optional: `steps?`, `activeKcal?`,
-`restHr?`, `hrv?`, `spo2?`, `respRate?`, `vo2max?`, `bodyFat?`, and so on. `sleepMin?` with `sleepOwn?: true` is a night the person typed, and wins;
+`restHr?`, `hrv?`, `spo2?`, `respRate?`, `vo2max?`, `bodyFat?`, and so on. `sleepMin?` with `sleepSaid?: true` is a night the
+person wrote down or told the Coach (`logSleep`), and wins; the watch's nights are `sleep` records and never touch it.
 `napOwnMin?` a nap they typed; `stepsAt?` the count at each reading (`[minute of the day, steps]`). A missing night or number is simply absent.
 
 ### The Coach (shapes now, used in the Coach phase)
@@ -162,7 +163,7 @@ real Undo).
 ### Settings
 **`settings`** (one record, `id: settings`): `language` (`en`, `da`), `dayStartHour` (0–6), `weekStart` (0 Sunday, 1
 Monday), display units (`kg`/`lb`, `km`/`mi`, `cm`/`in`), `restDefaultSec`, food targets (`kcal?`, `protein?`, …,
-`waterMl`), `name?`, and `body?` (`birthYear`, `sex`, `heightCm`, `goalWeightKg`; all optional). Keys for AI services are never in data, backups or logs: they live in their own storage key (`a2.keys`, later).
+`waterMl`), `targetsWas?` (what a target was until which day, `src/engine/target-days.ts`), `name?`, and `body?` (`birthYear`, `sex`, `heightCm`, `goalWeightKg`; all optional). Keys for AI services are never in data, backups or logs: they live in their own storage key (`a2.keys`, later).
 
 Every setting is changed through one table, `src/engine/settings.ts` (`SETTINGS`: allowed values and labels), by
 `changeSetting` and `undoSetting`, so a settings screen and the Coach share the same rules. Units only change how a number
@@ -192,7 +193,10 @@ was changed since (undo the setting first, or delete the entry).
 - **Undo reverses only its own change.** Undo checks that every field it would put back still holds the action's
   `after` value. If anything newer changed one of them, Undo stops and lists what changed ("set 2 was edited after
   this"), instead of overwriting newer work. Undoing a creation also stops if a field was added since (a set created by
-  "start workout" and then ticked). Undo is itself an action, so it can be undone too. Nothing ever restores an
+  "start workout" and then ticked). Nor may it hide or misname what he added
+  himself (24 Dec): a workout or exercise he has done a set of his own in since stays, with only that set, while the rest is taken back;
+  a swap he has done a set on since, an own exercise or a routine in use, and a redo that would do either are refused whole
+  (`neededSince`, `doneOnSwapped`). The app's note says so when an Undo is refused. Undo is itself an action, so it can be undone too. Nothing ever restores an
   old whole-state copy over newer edits.
 - **Deleting or changing a fact invalidates what was built on it.** Every write gives a record a new `stamp` (the
   action's id), also an Undo; a restore or import keeps the stamp of the state it copies. A derived record is stale
@@ -291,11 +295,14 @@ everyday step reads are counted and must not grow with history.
 - **What comes over**: workouts (sessions → session, slot and set records; ticked sets become `done`, the routine's targets
   become `planned`), custom exercises, routines and the plan, logged food (with its frozen numbers, estimate flag, quick
   entries), own foods, recipes and saved meals (→ `foodItem`; logged foods that came from one point at it), water, bodyweight, measurements, activities (wrestling and the rest), steps and health days, memory notes
-  (→ memory cards, goals kept), and settings (language, day start, week start, units, rest, targets, and his own weight jump per exercise as `weightSteps`).
+  (→ memory cards, goals kept), and settings (language, day start, week start, units, rest, targets, the calorie goals he had before as `targetsWas`, and his own weight jump per exercise as `weightSteps`).
+  What he wrote on a day in old Aven's Food menu comes as a day note (24 Dec), which the Coach reads when it looks back, and food in a meal of his own
+  keeps that meal's name. Left behind, and the report says so: favourite foods, body water, bone and temperature, and the list of watch workouts he
+  deleted (`hcGone`: the reader for the watch should ask for it, or they come back).
   Stairs, warm-ups and recovery come over as what they are; earlier imports, which filed them under "other", are corrected.
 - **Skipped, with the reason in the report**: a workout still running in old Aven ("finish it there first"),
-  remembered dictation choices (they come with the Food phase; importing again then adds them without duplicates), heavy-day catch-ups and target history (Coach phase), weekly
-  reviews, daily notes, progress photos and the Coach chat archive (Progress and Coach phases), and demo data.
+  remembered dictation choices (they come with the Food phase; importing again then adds them without duplicates), heavy-day catch-ups (Coach phase), weekly
+  reviews, progress photos and the Coach chat archive (Progress and Coach phases), and demo data.
 - **Never duplicates**: ids come from the old ids. A record already here is brought up to date (next section); one the person deleted here stays
   deleted; one an Undo took back (Undo of the import itself) comes back when the person imports again. The automatic
   import on every open (Coach page) leaves an Undo alone. Old Aven makes every id unique; if a hand-edited file repeats

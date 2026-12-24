@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { nextSet as coreNext, readLine, ReferenceCore, type CoreAnswer, type JournalLine } from '../../src/contracts/journal';
 import { handover, liveSync, openWorkout, same, type CorePort } from '../../src/contracts/live';
 import type { Engine } from '../../src/engine/engine';
+import { doneSet } from '../../src/engine/liveWorkout';
 import type { Session, WorkSet } from '../../src/engine/model';
 import type { Op } from '../../src/engine/plan';
 import { nextSet, removeExercise, swapExercise } from '../../src/engine/training';
@@ -90,7 +91,54 @@ class App {
   }
 }
 async function both() { const c = clock(START), phone = new Phone(c), app = await App.on(phone, c); await app.start(); return { c, phone, app }; }
+/** Bench and row in turn, two rounds, then a plank. */
+const inTurn = (id = 'w1') => startSession({ id, now: START, day: '2026-12-22', name: 'Upper', slots: [
+  { id: 'a', exerciseId: 'bench-press', restSec: 120, supersetGroup: 'g', sets: [1, 2].map((n) => ({ id: `a${n}`, planned: { kg: 80, reps: 8 } })) },
+  { id: 'b', exerciseId: 'barbell-row', restSec: 90, supersetGroup: 'g', sets: [1, 2].map((n) => ({ id: `b${n}`, planned: { kg: 70, reps: 8 } })) },
+  { id: 'p', exerciseId: 'plank', restSec: 60, sets: [{ id: 'p1', planned: { durationSec: 45 } }] }] }).ops;
 const doneIds = (a: App, id = 'w1') => setsOf(a.e.allRecords(), id).flatMap((g) => g.sets.filter((s) => s.done).map((s) => s.id));
+
+describe('two exercises in turn on the locked phone', () => {
+  it('Done goes back and forth between them, and only a round starts a rest', async () => {
+    const c = clock(START), phone = new Phone(c), app = await App.on(phone, c);
+    await app.do(inTurn());
+    app.agree();
+    const did: string[] = [];
+    for (let n = 0; n < 5; n++) {
+      c.tick(60_000);
+      const { id, answer } = phone.lockDone();
+      expect(answer.status).toBe('accepted');
+      did.push(`${id}:${phone.core.state!.rest?.totalSec ?? 0}`);
+      await app.live.sync(true);
+      app.agree();
+    }
+    expect(did).toEqual(['a1:0', 'b1:90', 'a2:0', 'b2:90', 'p1:0']);
+    // one hand-over at the start: nothing he did on the lock screen made the app hand it over again
+    expect(phone.sent).toEqual(['workout.adopt']);
+  });
+
+  it('the app being closed for the whole of it changes nothing, and a set ticked there first turns the round round', async () => {
+    const c = clock(START), phone = new Phone(c), app = await App.on(phone, c);
+    await app.do(inTurn());
+    for (let n = 0; n < 3; n++) { c.tick(60_000); phone.lockDone(); }
+    await app.restart();
+    app.agree();
+    expect(doneIds(app)).toEqual(['a1', 'a2', 'b1']);
+    expect(phone.core.state!.rest).toBeNull();
+    const free = clock(START), second = new Phone(free), other = await App.on(second, free);
+    await other.do(inTurn());
+    free.tick(60_000);
+    const r = doneSet({ records: other.e.allRecords(), now: free.now(), tz: TZ }, 'b1');
+    if (r.ok) await other.do(r.action.ops);
+    other.agree();
+    expect(coreNext(second.core.state!.sets)!.id).toBe('a1');
+    free.tick(60_000);
+    second.lockDone();
+    expect(second.core.state!.rest).toMatchObject({ afterSetId: 'a1', totalSec: 120 });
+    await other.live.sync(true);
+    other.agree();
+  });
+});
 
 describe('the open workout on the phone\'s own part', () => {
   it('a workout started in the app is on the lock screen, with the numbers a tick would log', async () => {
@@ -141,6 +189,23 @@ describe('the open workout on the phone\'s own part', () => {
     await app.restart();
     app.agree();
     expect(doneIds(app)).toEqual(['w1a1', 'w1a2']);
+  });
+
+  it('the newest change to the rest wins: +30 on the notification, then skipped in the app before it read the +30', async () => {
+    const { c, phone, app } = await both();
+    await app.tick('w1a1', { kg: 40, reps: 10 });
+    c.tick(5000); phone.lock('rest.add', { sec: 30 });
+    c.tick(1000); await app.e.run({ type: 'rest.skip', label: 'Skipped the rest', ops: skipRest(app.s) }).result;
+    await app.live.sync();
+    app.agree();
+    expect(app.s.rest).toBeFalsy();
+    // the other way round the lock screen's is the newest
+    await app.tick('w1a2');
+    c.tick(5000); await app.e.run({ type: 'rest.adjust', label: 'Rest +30 s', ops: adjustRest(app.s, 30, c.now()) }).result;
+    c.tick(1000); phone.lock('rest.skip');
+    await app.live.sync();
+    app.agree();
+    expect(app.s.rest).toBeFalsy();
   });
 
   it.each(['send', 'sent', 'recorded', 'marked'] as const)('killed at "%s": after opening again every set is there once, and both agree', async (at) => {

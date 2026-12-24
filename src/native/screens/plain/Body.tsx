@@ -1,6 +1,7 @@
 // Plain: sleep and recovery. What is known is a number with its nights behind it, and what isn't is said in a word: a
 // night nobody measured is never "no sleep" (docs/health.md).
 import { useMemo, type ReactNode } from 'react';
+import { dayLog } from '../../../engine/log';
 import { wallClock } from '../../../engine/time';
 import { fmtNum } from '../../../engine/units';
 import { bodyNow, muscleRest, type BodyCheck, type BodyNote, type MuscleRest } from '../../../health/recovery';
@@ -12,8 +13,8 @@ import { MUSCLE_WORDS } from '../../../engine/routines';
 import { readTraining } from '../../../progress/read';
 import { Screen, Section } from '../../ui/Screen';
 import { useTrain } from '../train/data';
-import { Note, Rows, type RowItem } from './kit';
-import { sportName } from './Log';
+import { Button, Note, Rows, type RowItem } from './kit';
+import { openSleep, sportName } from './Log';
 import { clockText, dateText, L, lang, lengthText } from './say';
 
 const n0 = (n: number) => fmtNum(n, lang, 0);
@@ -24,7 +25,7 @@ function lastNight(n: LastNight): RowItem {
   const label = L('Last night', 'I nat');
   switch (n.state) {
     case 'known': return { key: 'l', label, value: slept(n.night),
-      sub: [n.night.start !== undefined && n.night.end !== undefined && !n.night.napsInside ? `${clockText(wallClock(n.night.start, n.night.tz))} – ${clockText(wallClock(n.night.end, n.night.tz))}` : '', n.night.awakeMin !== undefined ? `${L('awake', 'vågen')} ${lengthText(n.night.awakeMin)}` : '', n.night.napMin ? `${L('naps', 'lure')} ${lengthText(n.night.napMin)}` : ''].filter(Boolean).join(' · ') || undefined };
+      sub: [n.night.start !== undefined && n.night.end !== undefined && !n.night.napsInside ? `${clockText(wallClock(n.night.start, n.night.tz))} – ${clockText(wallClock(n.night.end, n.night.tz))}` : '', n.night.awakeMin !== undefined ? `${L('awake', 'vågen')} ${lengthText(n.night.awakeMin)}` : '', n.night.napMin ? `${L('naps', 'lure')} ${lengthText(n.night.napMin)}` : '', n.night.own ? L('as you wrote it', 'som du skrev det') : ''].filter(Boolean).join(' · ') || undefined };
     case 'notYet': return { key: 'l', label, value: L('Not here yet', 'Ikke kommet endnu') };
     case 'missing': return { key: 'l', label, value: L('Not measured', 'Ikke målt') };
     case 'partial': return { key: 'l', label, sub: L('The watch only got part of it.', 'Uret fik kun en del af den.'), value: L('Not known', 'Ukendt') };
@@ -64,7 +65,7 @@ export function BodyPage() {
         { key: 'week', label: L('Last 7 days', 'De sidste 7 dage'), sub: `${s.week.nights} ${L('of', 'af')} 7 ${L('nights measured', 'nætter målt')}`, value: s.week.avgMin === undefined ? L('Too few nights', 'For få nætter') : lengthText(s.week.avgMin) },
         s.normal ? { key: 'normal', label: L('Your usual night', 'Din normale nat'), sub: [`${lengthText(s.normal.low)} – ${lengthText(s.normal.high)}`, s.normal.bed !== undefined && s.normal.wake !== undefined ? `${ofDay(s.normal.bed)} – ${ofDay(s.normal.wake)}` : '', `${s.normal.nights} ${L('nights', 'nætter')}`].filter(Boolean).join(' · '), value: lengthText(s.normal.minutes) }
           : { key: 'normal', label: L('Your usual night', 'Din normale nat'), value: L(`${s.nightsToNormal} more nights needed`, `mangler ${s.nightsToNormal} nætter`) },
-      ])}
+      ], <Button label={L('Write down a night', 'Skriv en nat ned')} quiet onPress={() => openSleep(d.today, d.today, dayLog(d.records, d.today).slept)} />)}
       {part(L('Today', 'I dag'), body.notes.length ? body.notes.map(noteRow) : [{ key: 'clear', label: body.state === 'clear' ? L('Nothing measured stands out', 'Intet målt skiller sig ud') : L('Not enough measured to say', 'Ikke målt nok til at sige noget') }],
         body.notChecked.length > 0 && <Note>{L('Not measured today: ', 'Ikke målt i dag: ')}{body.notChecked.map((c) => CHECK[c]).join(', ')}</Note>)}
       {part(L('Steps and heart', 'Skridt og puls'), [

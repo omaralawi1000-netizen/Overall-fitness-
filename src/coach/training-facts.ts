@@ -144,8 +144,11 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   for (const h of health) {
     const d = dayOf(h);
     if (diffDays(today, d) >= 14) continue;
-    if (h.sleepStart !== undefined && h.sleepEnd !== undefined) addInterval(d, h.sleepStart, h.sleepEnd, h.sleepMin, 'health log', h.tz ?? o.tz);
-    else if (h.sleepMin !== undefined && h.sleepMin > 0 && !saidNight(h)) totals.set(d, { hours: h.sleepMin / 60, source: 'health day total' });
+    if (saidNight(h)) continue;
+    const elapsed = h.sleepStart !== undefined && h.sleepEnd !== undefined ? (h.sleepEnd - h.sleepStart) / 60000 : undefined;
+    // more sleep than its times hold: the whole day, with the times of only its longest sleep (as in health/sleep.ts), so only the total is known
+    if (elapsed !== undefined && !(h.sleepMin! > elapsed + 1)) addInterval(d, h.sleepStart!, h.sleepEnd!, h.sleepMin && Math.min(h.sleepMin, elapsed), 'health log', h.tz ?? o.tz);
+    else if (h.sleepMin !== undefined && h.sleepMin > 0) totals.set(d, { hours: h.sleepMin / 60, source: 'health day total' });
   }
   const conflictingSleepDays: string[] = [];
   for (const [d, list] of intervals) {
@@ -159,7 +162,6 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
       totals.delete(d);
       sleepDiscrepancies.push({ day: d, dailyHours: oneDecimal(summary.hours), intervalHours: oneDecimal(sleepDay.hours) });
     } else totals.set(d, { ...summary, episodes: sleepDay.episodes });
-
   }
   // a day the person told about: their words win over the watch, by the same rule as the Health screens
   const told = new Set(health.filter((h) => saidNight(h) || h.napOwnMin).map(dayOf));

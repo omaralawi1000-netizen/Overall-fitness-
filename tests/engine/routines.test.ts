@@ -182,6 +182,23 @@ describe('routines', () => {
     expect(workoutChanges(g.all(), id)!.changes).toEqual([]);
   });
 
+  it('a note written in the workout can go into the routine, one that was there says nothing', async () => {
+    const g = await gym();
+    await g.did(editRoutine(g.all(), { today: WED, id: 'pull', edits: [{ do: 'note', note: 'Slow down', itemId: g.routine('pull')!.items[1].id }] }));
+    const id = await g.start('pull', WED), [row, pulldown] = setsOf(g.all(), id);
+    expect(pulldown.slot.note).toBe('Slow down');
+    await g.tickAll(id);
+    await g.run([{ op: 'update', id: row.slot.id, set: { note: 'Straps' } }]);
+    await g.finish(id);
+    expect(workoutChanges(g.all(), id)!.changes).toMatchObject([{ what: 'note', exerciseId: 'barbell-row', note: 'Straps' }]);
+    await g.run([{ op: 'update', id: pulldown.slot.id, set: { note: null } }]);
+    const { changes } = workoutChanges(g.all(), id)!;
+    expect(changes.map((c) => [c.what, c.exerciseId, c.note])).toEqual([['note', 'barbell-row', 'Straps'], ['note', pulldown.slot.exerciseId, '']]);
+    await g.did(editRoutine(g.all(), { today: WED, id: 'pull', edits: changes.flatMap((c) => c.edits) }));
+    expect(g.routine('pull')!.items.map((i) => i.note)).toEqual(['Straps', undefined, undefined]);
+    expect(workoutChanges(g.all(), id)!.changes).toEqual([]);
+  });
+
   it('one swapped in its place for another muscle is a swap', async () => {
     const g = await gym();
     const id = await g.start('pull', WED);

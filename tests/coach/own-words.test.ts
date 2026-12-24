@@ -86,6 +86,19 @@ describe('what he did is written down', () => {
     expect(night()).toMatchObject({ night: { minutes: 450 } });
   });
 
+  it('a nap alone is no night: the watch keeps its own, and an empty day stays unknown', async () => {
+    const wake = Date.parse(`${day}T07:00:00+01:00`), nap = { how: 'do', name: 'log_sleep', minutes: 40, day } as Act;
+    const f = await chat([{ id: 's1', kind: 'sleep', at: wake, tz: TZ, start: wake - 8 * 3600e3, end: wake, minutes: 420, source: 'watch' } as unknown as NewRecord]), g = await chat();
+    const night = (x: typeof f) => sleepNow(x.e.allRecords(), { today: day, now: x.c.now(), tz: TZ }).lastNight;
+    await f.tell('fell asleep on the sofa, took a 40 minute nap', nap);
+    expect(night(f)).toMatchObject({ state: 'known', night: { minutes: 460, napMin: 40 } });
+    expect(night(f)).not.toHaveProperty('night.own');
+    await g.tell('took a 40 minute nap', nap);
+    expect(g.e.all('healthDay')[0]).toMatchObject({ napOwnMin: 40 });
+    for (const k of ['sleepMin', 'sleepSaid']) expect(g.e.all('healthDay')[0]).not.toHaveProperty(k);
+    expect(night(g).state).not.toBe('known');
+  });
+
   it('sets go into the open workout, else into a finished one for that day; undo leaves nothing', async () => {
     const { e, c, tell } = await chat();
     const shown = await tell('did 3 sets of 8 bench at 80', { how: 'do', name: 'log_sets', exercise: 'bench press', sets: 3, reps: 8, kg: 80, day });

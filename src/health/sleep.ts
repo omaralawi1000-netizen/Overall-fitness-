@@ -221,13 +221,13 @@ function dayFromTotal(h: HealthDay, c: HealthClock): LastNight | undefined {
 }
 
 const PERSON: Sleep['source'][] = ['tap', 'voice', 'coach'];
-/** Did the person say how long this night was? The Coach's own notes from before `sleepOwn` count too. */
-export const saidNight = (h: HealthDay): boolean => !!h.sleepMin && (!!h.sleepOwn || h.source === 'coach' || h.source === 'voice');
+/** Did the person say how long this night was? The Coach's own notes from before `sleepSaid` count too. */
+export const saidNight = (h: HealthDay): boolean => !!h.sleepMin && (!!h.sleepSaid || h.source === 'coach' || h.source === 'voice');
 
 /**
  * What the person says about their sleep wins over anything measured, always. The night is as long as they said; the watch's
- * times and heart rate stay beside it when that length fits inside them, its stages don't, because they add up to another
- * night. What the watch wrote is untouched underneath, so an Undo brings it back. A nap they told goes on top of the night,
+ * times and heart rate stay beside it when that length fits inside them, and its stages too when the two lengths agree
+ * (else they add up to another night). What the watch wrote is untouched underneath, so an Undo brings it back. A nap they told goes on top of the night,
  * once: the watch may have seen the same one.
  */
 function asSaid(h: HealthDay, got: LastNight | undefined, c: HealthClock): LastNight | undefined {
@@ -236,7 +236,9 @@ function asSaid(h: HealthDay, got: LastNight | undefined, c: HealthClock): LastN
   if (saidNight(h)) {
     const start = seen ? seen.start : h.sleepStart, end = seen ? seen.end : h.sleepEnd;
     const fits = start !== undefined && end !== undefined && !seen?.napsInside && end <= c.now && h.sleepMin! <= (end - start) / MIN + AGREE_WITHIN;
+    const same = fits && seen && Math.abs(h.sleepMin! - (seen.minutes - napSeen)) <= AGREE_WITHIN;
     return { state: 'known', night: { day: h.day!, tz: seen?.tz ?? h.tz ?? c.tz, minutes: h.sleepMin! + nap, ...(fits ? { start, end } : {}),
+      ...(same && seen.awakeMin !== undefined ? { awakeMin: seen.awakeMin } : {}), ...(same && seen.stages ? { stages: seen.stages } : {}), ...(same && seen.stageList ? { stageList: seen.stageList } : {}),
       ...(fits && seen?.avgHr !== undefined ? { avgHr: seen.avgHr } : {}), ...(nap ? { napMin: nap } : {}), own: true } };
   }
   if (!h.napOwnMin) return got;

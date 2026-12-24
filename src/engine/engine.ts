@@ -12,7 +12,7 @@
  * Plain-words rules: docs/engine/DATA-MODEL.md §4–6.
  */
 import { CHECKED, SCHEMA, WATCHED, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
-import { EngineError, heldBack, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
+import { doneOnSwapped, EngineError, heldBack, neededSince, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
 import { deviceTz } from './time';
 import { newId } from './util';
 import { MIGRATIONS, migrateRecord } from './migrations';
@@ -401,8 +401,15 @@ export class Engine {
           for (const a of log) if ((a.seq ?? -1) > (action.seq ?? -1)) for (const ch of a.changes) since.set(ch.id, new Set([...(since.get(ch.id) ?? []), ...Object.keys(ch.after)]));
           hold = heldBack(action, new Map(all.map((r) => [r.id, r])) as Map<string, never>, ctx, since);
         }
-        const planned = planUndo(action, cur as Map<string, never>, ctx, skip, hold);
+        let planned = planUndo(action, cur as Map<string, never>, ctx, skip, hold);
         if (planned.conflicts.length && !skip) return { status: 'conflict', conflicts: planned.conflicts };
+        const kept = hold ? undefined : await this.keptBack(t, action, cur, ctx);
+        if (kept?.size) {
+          planned = planUndo(action, cur as Map<string, never>, ctx, true, kept);
+          // what he added keeps only what it is in; an Undo that can take nothing else back, a swap he trained on and a redo are refused whole
+          const whole = action.undoes || action.changes.some((ch) => kept.has(ch.id) && ch.before && !ch.before.deleted);
+          if (!skip && (whole || !planned.changes.length)) return { status: 'conflict', conflicts: planned.conflicts };
+        }
         if (!planned.changes.length) return { status: 'noop', conflicts: planned.conflicts };
         const seq = await this.nextSeq(t);
         const undoAction: Action = { id, at: ctx.now, tz: ctx.tz, source, type: 'undo', label: `Undo: ${action.label}`, undoes: target, changes: planned.changes, seq };
@@ -423,6 +430,32 @@ export class Engine {
     // nothing written here; another copy may have saved meanwhile (a duplicate): catch up if so
     else { await this.refresh(); this.emit(); }
     return out;
+  }
+
+  /** What this Undo has to leave because of something done since (`neededSince`, `doneOnSwapped`). Reads only what can need it. */
+  private async keptBack(t: Tx, action: Action, cur: Map<string, Rec | undefined>, ctx: Ctx): Promise<Set<string>> {
+    const made = action.changes.filter((ch) => (!ch.before || ch.before.deleted) && ['session', 'slot', 'exercise', 'routine'].includes(ch.kind));
+    const all = new Map([...cur].filter((x): x is [string, Rec] => !!x[1]));
+    if (made.some((ch) => ch.kind === 'exercise' || ch.kind === 'routine')) for (const r of (await t.getAll('records')) as Rec[]) all.set(r.id, r);
+    else for (const id of new Set(made.map((ch) => (ch.kind === 'session' ? ch.id : (cur.get(ch.id)?.sessionId as string | undefined))))) {
+      if (id) for (const r of (await t.workoutParts(id)) as Rec[]) all.set(r.id, r);
+    }
+    const kept = made.length ? neededSince(action, all.values() as never, ctx) : new Set<string>();
+    const swapped = action.changes.find((ch) => ch.kind === 'slot' && ch.before && !ch.before.deleted && ch.after.exerciseId !== undefined);
+    if (swapped) {
+      for (const r of (await t.workoutParts(cur.get(swapped.id)?.sessionId as string)) as Rec[]) all.set(r.id, r);
+      const slot = doneOnSwapped(action, all as Map<string, never>, await this.savedAfter(t, action));
+      if (slot) for (const ch of action.changes) if (ch.id === slot || cur.get(ch.id)?.slotId === slot) kept.add(ch.id);
+    }
+    return kept;
+  }
+
+  /** Every action saved after this one, by the saving order; the whole log only when a clock set back hides some of them. */
+  private async savedAfter(t: Tx, action: Action): Promise<Action[]> {
+    const last = await t.get('meta', 'actionSeq'), n = (typeof last === 'number' ? last : 0) - (action.seq ?? 0);
+    const after = (acts: unknown[]) => (acts as Action[]).filter((a) => a.id !== action.id && (a.seq ?? 0) > (action.seq ?? 0));
+    const near = after(await t.recentActions(n));
+    return near.length >= n ? near : after(await t.getAll('actions'));
   }
 
   // ── snapshots, migrations, wiping ───────────────────────

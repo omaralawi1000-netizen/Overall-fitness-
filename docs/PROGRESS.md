@@ -8,7 +8,32 @@ Omar: "nothing reads my watch? That's supposed to be coming. We're supposed to i
 - **Out:** weight and meals, changed and deleted along with Aven's. Off in the test app.
 - **Plain page only,** no new look.
 - **Checked:** 4,097 tests, the Android bundle, types. The pretend watch on GitHub's phone: running, result in the pull request.
-- **Only his S26 can prove:** what Samsung really hands over and when, how far back, the hourly step note, and that Samsung Health shows what was sent (`docs/native-app.md`, "The phone test", 29).
+- **Only his S26 can prove:** what Samsung really hands over and when, how far back, the hourly step note, and that Samsung Health shows what was sent (`docs/native-app.md`, "The phone test", 32).
+
+## Session: old Aven's lost working parts back, and Codex's list of 36 faults (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
+After the reading below. No look changed anywhere; what has no button yet is in `docs/INVENTORY.md`, "Buttons to place".
+- **From old Aven:** two exercises in turn (on the lock screen too), the screen staying on in a workout, a note on an exercise that comes back next time, goals by date, water in one tap, copying a whole day, every workout by month with a search, what he wrote on a day, his own meals by name.
+- **A miss** can be saved as a miss in one call after Done. The button comes with the new workout screen.
+- **Codex (GPT) read the app's code:** 6 of 10, 36 faults, each checked and real (the shared folder's `aven2/codex-review-2026-12-24/README.md`). This branch has 2 to 5, 11 to 18, 22, 25 to 31, 33 and 34; the Coach's own are with the Coach's thread. The ones that could lose or falsify something:
+  - Undo hid a workout he had trained in since, or moved a set to the exercise he had swapped out. It now takes back the rest and leaves that, or says it can't.
+  - The wrong backup, Undo, then the right one: everything both held stayed gone.
+  - A correction on the number pad was lost when the lock screen logged the same set first; a flick on the weight ran on into the reps.
+  - Targets: a light day read as a bad day, a plank swapped for bench asked for one rep, the same lift twice in a routine got one target. The machine's help counted as weight lifted.
+  - The rest rang after the last set of the workout. A rest he skipped came back.
+- **Left out on purpose:** 32 (a wrong order after the phone's clock was set back by hand; it means reading the history in another way) and 35 (it can't happen while there is one version of the data).
+- **A night written down by hand** stays when the watch says something else (the session above made it win always), a holiday is no failed week, and a lift he swapped out is not next week's work.
+- **Checked:** a test for each, seen failing first, except 28's button and 30 (a full phone), which are only in the screens. All tests, types and the Android bundle: see the pull request. **Not checked:** on a phone (`docs/native-app.md`, "The phone test", 30 and 31).
+- **Weakest point:** the workout's rules sit in plain code with tests; how the pad and the pairs feel in the hand nobody has tried.
+
+## Session: the whole app read again, old against new (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
+Omar: "You don't take a look at the code, see what's already implemented... or the whole overall app, how the back end, how anything works, how it can be better." Read in code, both apps, all but the Coach (what else was only skimmed: `docs/INVENTORY.md` section 9). What came out is in
+the one list, `docs/INVENTORY.md`, marked *24 Dec*. Five things that were simply wrong are fixed, for the test app, with no change to how anything looks:
+- **A new day reaches every page** (`src/engine/new-day.ts`, called in `src/native/screens/train/data.ts`): left open over night, Train, the week, the log, sleep and goals stayed on yesterday until something was saved.
+- **Weight on pull-ups and dips goes up, help goes down** at the top of the rep range (`suggest` in `src/engine/training.ts`). Before: one more rep for ever.
+- **Home's Log takes the whole usual meal**, not one food of it (`src/home/usual.ts`).
+- **An exercise of his own can be changed and deleted**, in the list he picks from. **His smallest weight jump per lift** can be seen and changed, under Strength.
+- **Checked:** new tests for each, seen failing first; all tests, types and the Android bundle. **Not checked:** on a phone (`docs/native-app.md`, "The phone test", 28).
+- **Next, by what he would notice most:** the reader for the watch (8, built the same night, above), a miss saved as a miss (2), Android's own free copy of the newest backup (6).
 
 ## Session: the Coach can change the plan (24 Dec 2026, night; branch `claude/project-thread-84w706`)
 Omar, on the Coach having no hands for the plan: "How did we not think of that? It needs to do absolutely everything... Think of everything. It needs to be almost a real life coach. Give it context." His yes covers swaps, routines, the week for good and
@@ -36,6 +61,35 @@ Omar: "Check everything the coach does... Check what the coach does right now." 
 - **Fixed, run again live:** a sport can be skipped ("skip wrestling next Tuesday"); older food can be corrected (its id now comes back with a look); "just set it to 2600" is done at once. Also (code tests only): "sæt 30 gram mandler på" is not set number 30; a sentence about what is logged is no longer cut out of an answer; a stray "(Push)." is gone.
 - **Biggest gap: it advises but has no hands for the plan.** It finds the overlap and names the swap, then says "do it yourself". It can't change a routine, the lasting week or save its own four-week plan, though the week logic (`src/engine/week.ts`) already can. Next to build, on Omar's yes.
 - **Still there:** no knowledge of where things are in the app; no reminders, photos or first-open questions; it can't check whether its advice worked; a goal is only a note; the watch wins over "I slept 5 hours"; sleep and the stuck lift come up in too many answers; being sick for a week waits on a button whose text contradicts itself. Home's line opens the Coach without bringing the line along (`openCoach()` in `Home.tsx` passes none).
+## Session: back to the approved Home, only the number changes (24 Dec 2026, 00:31 to 03:40; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md` (00:31). "The number makes room" with its cloud banks and moved peaks is out. **Page: https://claude.ai/artifact/66kk3cJeS8xo8fLx1br4Ac (version 1798079846-8b5d). He got the link at 03:30, no answer yet. The number is not in the app.**
+- **Base:** the approved page's own files. Scenes, clouds, crops and land untouched.
+- **The number:** 85 % of its size, its digits in the middle of the screen (the words beside it stay whole). In the forest it stands on the leaves between the trunks. 1947 is written without a comma, and the .5 of 62.5 stands small and high, so the land never hides the point.
+- **Swipe up (Claude's suggestion):** in one movement, on the finger, it gets small and goes up under the sentence, the same spot in every place, and grows back on the way down. It stops at its place: 1 % past at most, the cards 3 %, one landing (OnePlus, 24 Dec 03:36).
+- **Glass:** version 3, clear, no colour of its own. A red sky behind dark glass turns brown, so the bridge, the city, the barley field and the peaks above the clouds keep the light glass and dark words until the sun is 3 to 5 degrees down, evening and morning. The other nine turn at the height they always did. The turn takes about a second, the whole screen at once, never under a finger.
+- **Back:** closes Sleep, then the cards, then leaves. Each layer makes its own step in the touch that opens it.
+- **Checked:** 13 places at noon, 15:20, 19:00 and 23:00, down and up, the four above every quarter of an hour through sunset and sunrise, long pulls and flicks filmed picture by picture; on the OnePlus the long pulls and Back.
+- **In the folder, not on his link:** narrower small words at the waterfall, clear of the cliff's edge.
+- **In the app's code, for the next test-app build:** every opening starts in full sharpness and the first swipe has nothing left to build (`docs/native-app.md`). Not on a phone yet.
+- **Next:** his answer. After a yes the number, the late dark glass and the landing go into `src/native/home/page/`, `docs/DESIGN.md` 0.4 and 0.13, and the rule to the widget and Train and Food threads. Then the bridge and the waterfall in a quick swipe (57 to 62 pictures a second, worst gap 42 ms). Recipe, tools and pictures: shared folder `aven2/home-back-2026-12-24/`.
+
+## Session: the number gets shorter from below when the widgets come up (23 Dec 2026, 23:38, to 24 Dec 00:15; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md` (23:38). **OUT: Omar said no at 00:31 (session above). Nothing of this is in the app.** Moving page: https://claude.ai/artifact/TJmT2pLCUzbnuuG8obLMpC.
+- **At rest:** the size he loved, never taller. In the forest and in the lagoon it stands on the ground, everywhere else behind land or real clouds, lifted per place so the digits can be read. The fog of the session below is gone.
+- **Swipe up:** the number's top stays still and its foot rises with the finger until it is 74 % as tall, on the same spot in every place, free of the widgets. One value, the widgets' own, drives it. In the forest the top travels up too.
+- **Checked in Chromium:** 13 places on 360 x 708 and 412 x 892, swipes and flights filmed picture by picture, all touch tests, both ways of drawing give the same picture. Looked at 00:10: all 13 places just after midnight, and eight with the widgets up at night and in the evening. **Not checked:** an outside model.
+- **OnePlus, 24 Dec 00:09, night light only:** 61 to 68 pictures a second in quick swipes, about 89 in slow ones, worst gap 25 ms, never touches the widgets, flights without a blink. Three faults found and fixed on the same link (version 1798067962-a28f, the fixes seen in Chromium only): round digits were cut flat in the forest once they left the ground, the middle dark peak hid half a digit, and the leaves over the foot broke into small squares.
+- With the widgets up a touch on empty ground closes them; holding a place to fly to the next works only while they are down. Meant so.
+- Page, tools and rule: shared folder `aven2/home-number-up-2026-12-23/` (README, `page-shrinks/`, `tools/ios.py`).
+
+## Session: the number stands behind something in every place (23 Dec 2026, 22:45 to 23:45; branch `claude/project-thread-iod8cl`)
+His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the app. He answered 23:38: fine, but no fog and clearer digits (session above).**
+- **The rule in the pictures:** one size, the one he loved. Its foot always stands behind land. Where no land is high enough (bridge, city, cliffs, island) a bank of real clouds over the horizon stands in front of it.
+- **It stays where it is:** the widgets come up under it. Only the forest's number rises, between the trunks, and ground fog comes up with it and stands in front of its foot. Over the clouds the number stands behind the dark peaks.
+- **Small screens:** the widgets get lower, the number doesn't move. A low tile has its drawing small in the corner. Looked at all 13 places on 360 x 708 by day and in the evening and on 412 x 892 at sunset.
+- Tried and dropped: one common height in every place (it lifted the number off its land in four places), and a foot that fades out in the forest's air (nothing stood in front of it).
+- Pictures, page and tools: shared folder `aven2/home-number-up-2026-12-23/` (README, `page-behind/`).
+- **Next, only after his yes:** a moving page on a new link, the OnePlus, then `src/native/home/page/` and `docs/DESIGN.md` 0.4 and 0.13, and the widgets thread gets the rule for tall stacks.
 
 ## Session: the glass without a tint is in the test app's Home (23 Dec 2026, 22:44 to 23:10; branch `claude/project-thread-iod8cl`)
 - Omar: "I mean the widgets. How the tint is. You said you would fix that. In the app." The test app still had the older glass: navy, brown or cream laid over the blur.
@@ -257,7 +311,7 @@ Omar: "take a look at your work many times, see if it actually makes sense". Eve
 - His own weight jump per exercise now comes over (`Settings.weightSteps`; the strength thread reads it), and stairs, warm-ups and recovery are no longer "other".
 - His real files on the PC (22 Dec, counts only): 2 Nov brings 2,083 records, 3 Dec then 43 more; nothing damaged, Undo exact. The 3 Dec file is a tenth of the size, and that showed a fault in his phone's order (3 Dec, 2 Nov, fresh): the fresh one would have looked like old Aven started over, and new targets stayed out. Fixed.
 - Next: the same test in that order (3 Dec, then 2 Nov), then a fresh file on the day he switches. The 13 Dec file isn't on the PC; no real file has yet brought a changed target or week.
-- Still no place in Aven 2, so not brought over (said in the report): target history, daily notes, weekly reviews, progress photos, dictation choices, training goal and equipment.
+- Still no place in Aven 2, so not brought over (said in the report): weekly reviews, progress photos, dictation choices, training goal and equipment.
 
 ## Session: every setting changeable, logic only (22 Dec 2026; branch `claude/project-thread-q1e0n5`, from `3737211`)
 - Built `src/engine/settings.ts`: language, name, weight, distance and length units, day start, week start, default rest and birth year, sex, height, goal weight and the six food targets, with allowed values, Undo and tests (`tests/engine/settings.test.ts`, also on SQLite). No screen changed. One new optional field, `Settings.body` (also brought over by the old Aven import; nothing reads it yet).

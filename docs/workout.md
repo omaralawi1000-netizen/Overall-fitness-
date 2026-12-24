@@ -61,14 +61,14 @@ the red for taking something away are still the workout's own placeholders.
   The phone itself knows about the rest too, so it is heard with the phone locked: "When the phone is locked" below.
 - **Changing the workout:** tap an exercise's name for swap (same main muscle first), move up or down, rest time and
   remove (with Undo). Tap a set number to make it a warm-up or a working set, or delete it. "Add exercise" at the end.
-  A swap with sets done keeps them and moves the rest to the new exercise.
+  A swap with sets done keeps them and moves the rest to the new exercise. The rep range goes along, except to or from an exercise done for time or distance (then 8 to 12).
 - **Finishing is a hold** (a tap never ends a workout; it says "Hold Finish to end the workout", 23 Dec): the fill runs while you hold and springs back if you let go. A
   workout with nothing logged is thrown away instead (with Undo). "Throw away" at the bottom is a longer hold. Pause
   stops the clock and the rest; logging a set resumes it. A new workout waits until the last finish or Undo is really
   saved, so a finish that fails (the workout comes back, with a note) never leaves two open.
 - **The summary** cross-fades in on the same sheet: one true headline ("New best." with the record in a line under it,
   else the biggest of this routine, else more than last time, else the how-many-th workout this month), time, sets and
-  kilos in big thin numbers counting up one after another,
+  kilos (without the help of an assisted machine) in big thin numbers counting up one after another,
   new bests springing in gold (a best by estimated one-rep max shows whole kilos with "≈" and says it is an
   estimate), each exercise's best set in its own measure (a run's km and time, a hold's seconds).
 
@@ -153,4 +153,4 @@ bounce) on top of `src/motion/tokens.ts`.
   bar would need the sheet's width and corners to animate, which are layout, not transform.
 - The live workout's header shows the clock and sets done; the kilos lifted are in the summary (they cut the line off).
 - Focus shows the next set only; skipping ahead to another set or exercise is done from the list.
-- Superset grouping, notes and plate maths from old Aven are not in yet.
+- Plate maths from old Aven is not in yet. Two exercises in turn and notes on an exercise work, but this screen has no button for them: `docs/INVENTORY.md`, "Buttons to place".
