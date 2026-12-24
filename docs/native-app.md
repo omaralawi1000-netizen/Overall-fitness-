@@ -854,6 +854,10 @@ Opening and looks (all changed after the round of 23 Dec):
    screen, unlock, press "Log set": the set says 6, and the next one isn't ticked. b) On the pad, flick the weight sideways and tap the reps while the number still runs: the weight stops where it is, on a mark, and the reps don't move.
    Again, and type 9 while it runs: the weight is 9. Again, and press "Log set" while it runs: what you saw last is what was saved. c) Do every set. After the last one nothing counts down and nothing buzzes, in the app or locked.
    Then add a set: the rest that was left counts down again.
+32. The Coach's hands (needs a key; made-up data). a) Open the Coach: at most one thing is brought up; its button does what the words say, one Undo takes it back. b) "My usual breakfast" is logged at once. "Move lunch to yesterday" moves it. c) In a workout
+   say "90 for 7": the set is in, and the answer is about the next set of that lift. "That was 8, not 7" changes it. "That's it, I'm done" ends it at once. d) "Chest and triceps tomorrow": a button or done, and only tomorrow has it, not next week. e) "Where do I change
+   the rest timer?": a button opens Settings. f) The camera button: take a photo of a plate; the small picture stands over the field with a ✕; send it with "Add a word" left empty: the foods are logged with amounts, and the picture stands in the talk after closing Aven. g) On an empty Aven the Coach says
+   hello and asks one thing at a time; "I play football Tuesdays at 7" stands in Your week right after.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

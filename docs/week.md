@@ -83,6 +83,14 @@ week to look at. `saveStarter` saves it as one action beside the routines alread
 upper and lower, 5 or 6 push, pull, legs. Days picked for them stay off sport days, and leg days off the day before
 wrestling or running where the week allows and it doesn't cost a free Sunday. It is a conventional place to begin, ported from old Aven, not a tailored plan.
 
+## Sports
+- `ActivityType` holds the ones with a type of their own (wrestling, run, ...) and `NamedSport` 17 more: football, handball, basketball, volleyball, badminton, tennis, padel, boxing, mma, bjj, judo, climbing, dance, gymnastics, crossfit, yoga, pilates.
+- **In the plan** a named sport is its own word. **In the log** it stays `type: 'other'` with the name ("Football, Cup final"), as old data and backups have it. Everything that compares the two goes through `kindOf` (`src/engine/parse/sport.ts`), so logged football settles planned football.
+- `sportText(t, lang)` is its name in a sentence. Which ones tire the legs: `LEG_SPORTS` in `starter.ts`.
+
+## A workout for one day
+`makeDay(records, { today, day, name, items })` puts a workout on one date and in no week: the main one of the day, or an extra beside one that is done. `pickFor(records, focus, skip)` fills it from muscles: what he has done before and his own gear first, a big lift before the small ones, a muscle said "some" of with one exercise.
+
 ## Stand-ins (`src/engine/stand-ins.ts`)
 What can take the place of an exercise, best first, for the Coach and for the swap list of the workout.
 - Each exercise has a kind of movement finer than its muscle (`patternOf`): a row and a pulldown are both a pull and don't replace each other; flat, incline and low presses
@@ -98,5 +106,4 @@ What can take the place of an exercise, best first, for the Coach and for the sw
 - A change is worked out from the records as they are and saved right away. Every record it changes is guarded, so one
   changed elsewhere in between stops it. What it only read (is this exercise in an open workout?) is not checked again.
 - Two workouts on the same weekday every week: one is weekly, the other is added per date.
-- The Coach moves and skips with its own `move_session` and `skip_sessions`, as tuned, on the same plan. It reads breaks,
-  moved sports and extra sessions, but can't set them yet.
+- The Coach moves and skips with its own `move_session` and `skip_sessions`, as tuned, on the same plan; everything else it does with `change_plan` (`docs/coach/IN-APP.md`, "Changing the plan").

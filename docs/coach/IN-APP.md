@@ -329,8 +329,41 @@ Omar, 24 Dec, on the Coach having no hands for the plan: "How did we not think o
 - **Legs today instead of Push:** the two days trade when Legs was planned within a week (`doInstead`).
 - **Left as it is:** in the open workout a done set never moves; warm-ups there are added on its screen; two lifting workouts on one weekday every week can't be planned; the week of a rotation has to be given days first.
 
+- **A workout for one day only:** "chest and triceps tomorrow, no dips" becomes a workout on that day and nowhere else (`day` with muscles or exercises; `makeDay` in `week.ts`, `pickFor` in `stand-ins.ts`). Right now, at the gym: `start`, below.
+- **Sports by name:** football, handball, padel and 14 more stand in the week like wrestling and running do ([week.md](../week.md), "Sports"). One he says he plays goes in at once, not behind a button.
+
+## In the app (built 24 Dec, same branch; test app only until Omar's yes)
+Omar, 24 Dec: first everything the old Coach could do, then the new things. The comparison is in `docs/INVENTORY.md`, item 16.
+- **A second tool, `do_in_app`** (`src/coach/in-app.ts`, with `in-app-food.ts` and `in-app-workout.ts`), for what he can do by hand and that isn't the plan. Same rules as `change_plan`: tried on a copy first, one change, one Undo, a button when it is only a suggestion.
+- **Food:** move or copy foods, a meal or a day; take away; put another food in its place, also "the rice was cooked, all week"; close the day; save a meal, a recipe, a food from its label, and log one of those.
+- **Workout:** `start` a workout that stands in no plan ("just give me something"), finish, throw away, pause, go on, the rest; right a set of any day; right, rename, date or delete a finished workout; swap a wrongly logged exercise; a note on an exercise, for good or for that day.
+- **Goals:** a goal in words, with a number and a date; done, dropped, the plan that was agreed. `food_targets` works out calories and protein (below). `promise`: "I'll log every day this week" is kept as the weekly review's one thing (`promise.ts`), so the app counts it and the Coach says how it went.
+- **The app itself:** every setting, own exercises, weight jumps, a copy of a routine, opening a page with a button, and how the app works (`app-guide.ts`; it answers from that page, never from what apps usually do).
+- **Said exactly so, the phone does it without the AI** (`local-in-app.ts`): "that's it, I'm done", "my usual breakfast", "same lunch as yesterday", "that's all I ate today", "skip rest". It took the model 16 to 18 seconds. Anything more in the sentence goes to the Coach.
+- **What it reads:** today and the last days with their dates in every message (it once took Monday's words for today's), the set he is on and the one after it, and the app's own next weight for each lift, so the Coach and the workout ask for the same.
+- **"NOTHING NEW":** a call that repeats one is answered so. Simple things took up to 22 seconds because it did them twice.
+
+## Photos (24 Dec)
+A plate, a label, a machine, a written program, a scale: the Coach looks at it in the same turn and uses its own tools (`photo.ts`). No second reader with rules of its own, as old Aven had.
+- The picture stays in front of it for three of his messages ("what's that on the left?"). One taken earlier is logged on the day and hour it was taken.
+- It is kept on the phone only (`src/native/coach/photo.ts`) and goes to Claude with the message. No backup has it.
+- Tried with five real pictures and a real model on 24 Dec; the buttons and the small picture on GitHub's phone. Not yet with his own camera.
+
+## Speaking first (24 Dec)
+When he opens the Coach and nothing is going on, it may bring up one thing (`notice.ts`), worked out on the phone without the AI and without a notification. With a button where the app can do it.
+- **What, best first:** a workout left open, a goal reached, back after a while, a missed workout, the week that is over with one thing to promise for the next, a practice not logged, a first talk that stopped halfway, no goal, a workout that keeps landing on another day, a goal off its pace, legs in the way of a sport, a stuck lift, a muscle the week leaves out, protein low for days, the scale, an old injury.
+- **Never a nag:** one a day; not in a workout or a talk; a situation once; two left without an answer and that kind is quiet for a month; the unanswered one goes away. Off in Settings (`coachFirst`), or by saying so.
+- **Not asked:** what he already told it ("didn't make it to pull"), the workout of the day the week was made, and what the week leaves out before he has trained eight times.
+- Old Aven's notes, minus the ones about safety. Notifications and a daily reminder are not in it.
+
+## The first talk (24 Dec; `docs/COACH.md` §6)
+Someone new is met with a hello and one question. The Coach then asks one short thing at a time: what for, what they do now and on which days, days, place and time, experience, and only then food (`first-talk.ts`).
+- No form and no step counter. What is known is read from the records, so it can stop and go on any day.
+- **Their first week** is a plan behind a button. A program they follow can be pasted or photographed instead.
+- **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week, less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
+
 ## Not in it yet
-Voice, charts (the model's `show` is not drawn yet), the "Think deeper" button, the Coach speaking first, Gemini or OpenAI
+Voice, charts of volume and of mat time, one daily reminder, the "Think deeper" button, Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target
 185 → 190 g") follows the data's language, so it is Danish on an English page when the two differ (fix lives in the shared
 check code, `src/coach/actions.ts`).
@@ -343,4 +376,6 @@ export, a reload, Danish, and web search: the Brave key in Settings, the search 
 source, the relay request). `tests/coach/search.test.ts` (offline: triggers, queries, the number check on the Brave test's
 answers, the streamed call and its tool loop, search through the send path, the relay). `tests/coach/look-back.test.ts` (offline: every kind of look, both languages, the
 loop, follow-ups, guests). Live (PC, paid): `exam/brains/search-app.test.ts`, `look-back-live.test.ts`,
-`corrections-live.test.ts`.
+`corrections-live.test.ts`,
+`life.test.ts` (whole made-up weeks: normal, ill, holiday, a friend's first week, a runner, photos; prints the talks to be read, `PHONE=1` runs it free without the AI),
+`tour.test.ts` (one of everything the Coach can do).
