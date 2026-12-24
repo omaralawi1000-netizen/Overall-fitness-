@@ -8,12 +8,15 @@
  * data. Everything else (logging, lookups, everyday chat, single safety questions) stays on Sonnet. A setup without a
  * big model answers big turns with its deep one, so today's Coach is unchanged until the exam shows Fable is worth it.
  */
-import { asksFor } from './untrusted';
+import { asksFor, tells } from './untrusted';
 import type { FactSheet } from './facts';
 
 export type Tier = 'quick' | 'deep' | 'big';
 
 const ACTIONS = ['set_target', 'remember', 'forget', 'log_water', 'log_weight', 'move_session', 'skip_sessions', 'log_food', 'fix_food', 'fix_log'] as const;
+
+/** things the person says they did: written down, whatever was being talked about */
+const WRITES = ['log_food', 'log_water', 'log_weight', 'log_sets', 'log_activity', 'log_sleep'] as const;
 
 const W = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}_])(?:${list})(?![\\p{L}\\p{N}_])`, 'iu');
 
@@ -104,12 +107,14 @@ const SIGN_OFF = /^\s*(?:thanks(?: a lot)?|thank you|cheers|tak|mange tak)[.!]*\
 /**
  * A self-contained log starts a new task. A continuation ("ok, and Saturday?") keeps the previous task's model.
  */
-export function route(text: string, o: { sheet: FactSheet; history: Tier[]; untrusted: boolean; notice?: string }): Tier {
+export function route(text: string, o: { sheet?: FactSheet; history: Tier[]; untrusted: boolean; notice?: string }): Tier {
   // a big task keeps its model for the follow-ups ("make it 3 days instead"), so the plan is finished by the one that began it
   if (isBigTask(text, o.notice)) return 'big';
   const previous = o.history.at(-1);
   const standalone = SINGLE_LOG.test(text) || NEW_TOPIC.test(text) || SIGN_OFF.test(text) || (LOOKUP.test(text) && MEASURE.test(text));
-  if (!o.notice && !standalone && previous === 'big') return 'big';
+  // "I just had a banana" in the middle of planning is written down at once, not thought about for half a minute
+  const justTells = WRITES.some((n) => asksFor(n, text)) && tells('log_food', text) && !THINK.test(text);
+  if (!o.notice && !standalone && !justTells && previous === 'big') return 'big';
   if (o.untrusted || (!standalone && previous === 'deep')) return 'deep';
   // no message: the Coach speaking first is a judgment call (worth saying or silence), so the strong model
   if (!text.trim()) return 'deep';

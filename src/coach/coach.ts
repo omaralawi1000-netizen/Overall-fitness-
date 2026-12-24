@@ -13,7 +13,7 @@ import { sameLift } from './own-log';
 import { recountFoods, recountToday } from './recount';
 import type { Page } from './app-guide';
 import { inApp } from './in-app';
-import { commandScope, planFits, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
+import { commandScope, planFits, askedFor, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, FoodLog, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
 import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, writesDown, type Checked, type Did, type FoodUnit, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
@@ -362,7 +362,7 @@ function unitSaid(text: string, amount: number): FoodUnit | 'other' | undefined 
 }
 
 /** a reply that only accepts what was offered: "ja, gør det", "yes, do it", "ok please" */
-const ACCEPT = /^\s*(?:(?:ja|jo|jep|jada|yes|yeah?|yeh|yep|yup|yh|ok|okay|alright|sure|absolutely|definitely|of course|why not|klart|selvfølgelig|gerne|fint|fine|correct|right|rigtigt|it is|that['’]s right|det er (?:det|rigtigt)|do it|gør det|go ahead|go for it|kør(?: (?:på|bare))?|bare|log (?:it|det)|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) it (?:up|in)|let['’]?s (?:do it|go)|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))(?!\p{L})[\s,.!]*)+$/iu;
+const ACCEPT = /^\s*(?:(?:ja|jo|jep|jada|yes|yeah?|yeh|yep|yup|yh|ok|okay|alright|sure|absolutely|definitely|of course|why not|klart|selvfølgelig|gerne|fint|fine|correct|right|rigtigt|it is|that['’]s right|det er (?:det|rigtigt)|do (?:it|that)|gør det|go ahead|go for it|that works|kør(?: (?:på|bare))?|bare|log (?:it|det)|apply|please|tak|det|(?:do|make) the (?:swap|change)|(?:swap|save|use) it|(?:set|put) it (?:up|in)|let['’]?s (?:do (?:it|that)|go)|sounds good|lyder godt|perfect|perfekt|byt den|gem (?:det|den)|(?:sæt|læg) (?:det|den) (?:op|ind))(?!\p{L})[\s,.!]*)+$/iu;
 /** the person's whole message is a yes to the last Apply button ("yes", "ok do it", "ja tak") */
 export const accepts = (text: string): boolean => ACCEPT.test(text);
 
@@ -673,7 +673,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     }
     // "set protein to 180", then "hmm 175"
     const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
-    const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
+    const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || setsThat(proposal, ctx.personText, ctx.before) || (ACCEPT.test(ctx.personText) && askedFor(proposal, ctx.before)) || !!ctx.askedFor?.includes(proposal.name));
     const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? proposal.steps.every((x) => inApp(x.change)) || tellsPlan('change_plan', ctx.personText) || (proposal.steps.every((x) => x.change === 'also' && !!sportNamed(x.to || x.routine)) && saysSport(ctx.personText)) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
