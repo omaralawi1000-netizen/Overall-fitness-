@@ -106,6 +106,13 @@ describe('what stands together has to agree', () => {
     expect(of('morning').say[0]).toContain('55 min');
     expect(d.cards.sleep.s).toBe('55 min more than usual');
   });
+  it('two watches that don’t agree on the night is said as that, never as no sleep (24 Dec)', () => {
+    const other = { ...night(17, [2, 0], [7, 0]), id: 'other' }, day = { records: [...DAYS.wakes.records.filter((r) => r.id !== 's17'), night(17, [23, 0], [6, 40]), other], now: at(17, 7, 30), tz: TZ };
+    const en = homeDay(day.records, { ...day, lang: 'en' }), da = homeDay(day.records, { ...day, lang: 'da' });
+    expect(en.moments[en.now].say[0]).toBe('Two sources don’t agree on last night. Today is Pull.');
+    expect(da.moments[da.now].say[0]).toBe('To kilder er ikke enige om natten. I dag er det Pull.');
+    expect([en.cards.sleep.v, en.cards.sleep.say]).toEqual(['Not sure', ['Two sources don’t agree on last night: 5 h or 7 h 40.']]);
+  });
   it('the clock and what is left until something always add up, also between two minutes', () => {
     const day = DAYS['one of two done'];
     for (const [min, sec, left] of [[45, 0, '1:45'], [45, 1, '1:45'], [45, 59, '1:45'], [46, 0, '1:44']] as const) {
