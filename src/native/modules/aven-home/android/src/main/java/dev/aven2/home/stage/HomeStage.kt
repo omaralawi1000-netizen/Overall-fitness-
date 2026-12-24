@@ -1,0 +1,158 @@
+package dev.aven2.home.stage
+
+import dev.aven2.home.land.*
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+
+/** Today as Home shows it: the midnight it began with (ms), which moment is now, and the hour, words and number of each of the five. */
+class DayPlan(val base: Double, val now: Int, val hours: DoubleArray, val moments: List<Moment>, val lat: Float, val lon: Float)
+
+/**
+ * Home's whole movement, without a single view: what the finger does to the day and to the list of widgets, where the light
+ * is, where the number stands, how far everything is. The views and the land read it once for every picture.
+ * It is the sketch's home.js, part for part.
+ */
+class HomeStage(private val look: LandLook, type: Type, private val calm: Boolean = false) {
+  val springs = Springs(); val track = DayTrack(springs); val light = LightClock(springs); val number = NumberStand(look, type, springs, track)
+  val words = springs.spring(0f, 0.6f); val glass = springs.spring(0f, 0.55f)          // the words and the glass, coming in
+  val pull = springs.spring(0f, 0.34f)                                                 // the days before, drawn out of the ground
+  val list = springs.spring(0f, 0.42f); val lazy = springs.spring(0f, 0.27f); val trail = springs.spring(0f, 0.34f); val jog = springs.spring(0f, 0.44f)   // how far the widgets are up; two that come after it; what a change of the list moved, given back softly
+  val day = springs.spring(1f, 0.34f)                                                  // light glass with dark words (1), or dark with white (0)
+  private val top = springs.spring(0f, 0.44f)
+  private val look3 = Array(6) { springs.spring(FIRST[it], 0.6f) }; private var looked = false   // the glass's own three numbers and the breath of sky in it, for this light
+  val touch = springs.spring(0f, 0.18f); var touchX = 0f; var touchY = 0f
+
+  var frame = Frame(412f, 892f, 3f); private set
+  var plan = DayPlan(0.0, 0, DoubleArray(5), emptyList(), 56.2f, 10.2f); private set
+  var place = look.places[0]; private set
+  /** How far the list has gone up at each place it rests. */
+  var rests = floatArrayOf(0f, 1f); private set
+  val last get() = rests.size - 1
+  var moment = 0; private set            // the moment the words are about
+  var elev = 20f; private set; var bright = false; private set   // how high the sun is in the picture; is it light enough for dark words
+  private var time = -1.0; private var started = false; private var opened = false; private var lastHour = Double.NaN; private var rate = 0f; private var stay = false; var stirred = 0.0; private set
+  private val sun = Sky.Sun(); private var keptOn = false; private var keptPlace: Place? = null
+  private class Ring(val x: Float, val y: Float, val a: Float, val t: Double); private val rings = ArrayDeque<Ring>()
+
+  private fun sunAt(h: Double) = Sky.sun(plan.base + h * LightClock.HOUR, plan.lat.toDouble(), plan.lon.toDouble(), sun).el
+
+  fun set(frame: Frame = this.frame, place: Place = this.place, plan: DayPlan = this.plan, rests: FloatArray = this.rests) {
+    val was = this.plan; this.frame = frame; this.place = place; this.plan = plan; this.rests = rests; number.set(frame, place, plan.moments); light.day(plan.base, plan.lat, plan.lon) { Sky.sun(it, plan.lat.toDouble(), plan.lon.toDouble(), sun).el }
+    if (!started && plan.moments.isNotEmpty()) { started = true; track.at(plan.now); moment = plan.now; light.lite.at(light.warp(plan.hours[plan.now])); elev = sunAt(light.hour); bright = elev >= place.inkFrom; day.at(if (bright) 1f else 0f); top.at(topAt()); number.hide.to(0f, 0.75f); words.to(1f, 0.45f); glass.to(1f, 0.42f) }
+    else if (was.now != plan.now && !track.dragging && track.target == was.now) track.go(plan.now, 0.8f)
+    if (!list.still || list.v > last) list.at(clamp(list.v, 0f, last.toFloat())); top.to(topAt())
+  }
+
+  // ---------- the list of widgets ----------
+  private val t0 get() = frame.pillY
+  /** The line under the small number: a list that comes higher takes the words and the number up with it. */
+  private fun line() = frame.head + NumberStand.HANG + frame.cap * NumberStand.SMALL + 14
+  private fun topAt() = min(rests[min(2, last)], t0 - line())
+  fun upOf(w: Float): Float { val n = clamp(floor(w), 0f, last - 1f).toInt(); return mix(rests[n], rests[n + 1], w - n) }
+  private fun wOf(u: Float): Float { var n = 0; while (n < last - 1 && u > rests[n + 1]) n++; return n + (u - rests[n]) / (rests[n + 1] - rests[n]) }
+  /** Past an end it goes on at the speed it came with and gives up softly. */
+  private fun past(d: Float, speed: Float, most: Float) = if (d <= 0) 0f else most * (1 - exp(-speed * d / most))
+  /** Where the first widget's top edge is on the screen. */
+  val listTop: Float get() { val w = list.v; return t0 - upOf(clamp(w, 0f, last.toFloat())) + jog.v - past(w - last, 110f, 22f) + past(-w, 60f, 8f) }
+  /** How far the title and the line of words have gone up with the list, past the first rest. */
+  val up get() = max(0f, t0 - top.v - listTop)
+  private fun carry(): Float {
+    var m = 0; for (k in 1..last) if (t0 - rests[k] < frame.y(place.stand.base) + 12) { m = k; break }; if (m == 0) return 0f
+    return clamp((upOf(list.v) - rests[m - 1]) / max(1f, min(rests[m], t0 - line()) - rests[m - 1]), -1f, 1.2f)
+  }
+
+  // ---------- the finger ----------
+  private var how = 0; private var px = 0f; private var py = 0f; private var u0 = 0f; private var w0 = 0f; private var goal = -1f; private var rx = 0f; private var ry = 0f; private var rt = 0.0; private var onNumber = false
+  private val ht = DoubleArray(24); private val hx = FloatArray(24); private val hy = FloatArray(24); private var hn = 0
+  /** Something for the hand to feel: how long, in milliseconds. */
+  var feel: (Int) -> Unit = {}
+  fun hitsNumber(x: Float, y: Float): Boolean { val i = track.near; val k = number.size; val left = number.x(i); return y > number.foot - frame.cap * k - 8 && y < number.foot + 6 && x > left - 14 && x < left + number.width(i) * k + 13 }
+  fun down(x: Float, y: Float, t: Double, onGlass: Boolean) {
+    stirred = t; how = 0; px = x; py = y; hn = 0; note(x, y, t); goal = if (!list.still) list.t else -1f; w0 = list.v; if (!list.still) list.hold(list.v)   // caught on the way
+    touchX = x; touchY = y; if (onGlass) touch.to(1f, 0.10f)
+    if (list.v < 0.5f && !onGlass) { ring(x, y, 1f, t); rx = x; ry = y; rt = t; onNumber = hitsNumber(x, y); if (onNumber) number.press.to(1f, 0.12f); if (track.pos.vel != 0f && abs(track.pos.v - track.pos.t) > 0.03f) { track.take(x); how = DAY } }
+  }
+  private fun note(x: Float, y: Float, t: Double) { if (hn == ht.size) { for (i in 1 until hn) { ht[i - 1] = ht[i]; hx[i - 1] = hx[i]; hy[i - 1] = hy[i] }; hn-- }; ht[hn] = t; hx[hn] = x; hy[hn] = y; hn++ }
+  /** Points a second over the last moment. */
+  private fun speed(v: FloatArray, now: Double): Float { if (hn < 2 || now - ht[hn - 1] > 70) return 0f; var a = hn - 1; while (a > 0 && ht[hn - 1] - ht[a - 1] <= 90) a--; if (a == hn - 1) a--; return ((v[hn - 1] - v[a]) / max(1.0, ht[hn - 1] - ht[a]) * 1000).toFloat() }
+  fun move(x: Float, y: Float, t: Double) {
+    stirred = t; note(x, y, t); val dx = x - px; val dy = y - py; touchX = x; touchY = y
+    if (rt != 0.0 && list.v < 0.5f && hypot(x - rx, (y - ry) * 1.6f) > 44 && t - rt > 85) { ring(x, y, 0.55f, t); rx = x; ry = y; rt = t }   // a finger drawn through the water leaves a wake
+    if (how == 0 && hypot(dx, dy) >= 7) {
+      calmDown(); if (abs(dy) >= abs(dx) * 0.8f || list.v > 0.5f) { how = LIST; u0 = upOf(clamp(list.v, 0f, last.toFloat())); py = y } else { how = DAY; track.take(x) }
+    }
+    if (how == DAY) { if (track.drag(x)) feel(5) }
+    else if (how == LIST) { var w = wOf(u0 - (y - py)); if (w > last) w = last + (w - last) * 0.7f; list.hold(w) }
+  }
+  private fun calmDown() { number.press.to(0f, 0.32f); touch.to(0f, 0.34f); onNumber = false }
+  /** True when it was a tap. */
+  fun lift(x: Float, y: Float, t: Double, ok: Boolean = true): Boolean {
+    stirred = t; calmDown(); rt = 0.0; val h = how; how = 0
+    if (h == DAY) { stay = false; track.drop(speed(hx, t)); return false }
+    if (h == LIST) {
+      val v = speed(hy, t); val w = list.v; val from = if (goal >= 0) goal else Math.round(clamp(w0, 0f, last.toFloat())).toFloat(); val n = clamp(floor(clamp(if (v > 0) w - 1e-3f else w, 0f, last.toFloat())), 0f, last - 1f).toInt(); val room = rests[n + 1] - rests[n]; val far = w + (-v * 0.10f) / room
+      val to = clamp(if (v < -320) floor(w + 1e-3f) + 1 else if (v > 320) kotlin.math.ceil(w - 1e-3f) - 1 else if (far > from) from + floor(far - from + 0.72f) else from - floor(from - far + 0.72f), 0f, last.toFloat())
+      list.to(to, if (to > w) 0.46f else 0.42f, -v / room); return false
+    }
+    if (goal >= 0) list.to(goal, 0.44f); return ok
+  }
+  fun go(i: Int) { track.go(i, 0.6f) }
+  fun rest(w: Int) { list.to(clamp(w.toFloat(), 0f, last.toFloat()), if (w > list.v) 0.46f else 0.42f) }
+  private fun ring(x: Float, y: Float, a: Float, t: Double) { if (rings.size >= 6) rings.removeFirst(); rings.addLast(Ring(x, y, if (calm) a * 0.35f else a, t)) }
+
+  // ---------- one picture ----------
+  private fun light(h: Double): Boolean = sunAt(h) >= place.inkFrom
+  // when the evening comes while Home is open, words and glass turn together, and never under a finger or while something moves
+  private fun nowBright(): Boolean { if (keptPlace !== place || (how == 0 && list.still && track.pos.still)) { keptPlace = place; keptOn = light(plan.hours[plan.now]) }; return keptOn }
+  private fun brightAt(i: Int) = if (i == plan.now) nowBright() else light(plan.hours[i])
+
+  /** now: ms on the screen's clock; wall: the real time. */
+  fun tick(now: Double, wall: Double) {
+    if (!started) return; val dt = if (time < 0) 0f else clamp(((now - time) / 1000).toFloat(), 0f, 0.05f); time = now; plan.hours[plan.now] = (wall - plan.base) / LightClock.HOUR
+    if (!track.dragging && !stay && track.target != plan.now && now - stirred > 20000) track.go(plan.now, 0.8f)
+    lazy.aim(list.v); trail.aim(list.v); springs.step(dt); track.settle()
+    light.bias(Triple(place.prefix, plan.now, plan.base), plan.hours) { light(it) }
+    val g = light.at(track.pos.v, track, plan.hours); val l = light.lite
+    if (l.still && abs(g - l.v) < 0.01f) l.at(g) else { l.t = g; l.still = false; l.resp = if (track.dragging) 0.16f else if (track.hop != null) 0.5f else 0.42f; l.cap = if (track.dragging) 10f else if (track.hop != null) 8f else 6f; l.step(dt) }
+    val h = light.hour; rate = if (dt > 0 && !lastHour.isNaN()) ((h - lastHour) / dt).toFloat() else 0f; lastHour = h; elev = sunAt(h); val th = place.inkFrom
+    if (track.dragging) { if (abs(track.pos.v - track.slot(moment)) > 0.54f) moment = track.near } else moment = track.target   // under the finger the words belong to the nearest moment; let go, and they belong to the one it is on its way to
+    if (l.still || !opened) bright = if (moment == plan.now) nowBright() else elev >= th else if (if (bright) elev < th - 0.25f else elev > th + 0.25f) bright = !bright
+    val want = brightAt(moment); if (!opened) { day.at(if (want) 1f else 0f); opened = true } else if (want != (day.t > 0.5f) && (if (want) elev > th - 1 else elev < th + 1)) day.to(if (want) 1f else 0f, if (track.target == plan.now && track.hop == null && track.pos.still) 1.1f else 0.34f)   // slower when it is the evening itself that comes
+    glassFor(); guardStep(dt); number.step(elev, up, carry()); while (rings.isNotEmpty() && now - rings.first().t > 4200) rings.removeFirst()
+  }
+  /** The one glass (aven2/one-glass, version 3): how much the dark one lets through; the darkest behind the light one and how much of the place's light and dark it keeps; the breath of sky in the dark one. */
+  private fun glassFor() {
+    val r = place.light[if (light.hour % 24 < 12.2) 0 else 1]; val e = look.sunSteps; var i = 0; while (i < 7 && elev > e[i + 1]) i++; val q = clamp((elev - e[i]) / (e[i + 1] - e[i])); fun m(k: Int) = mix(r[i][k], r[i + 1][k], q)
+    val hi = m(1); val lo = m(2); val l = 0.2126f * m(3) + 0.7152f * m(4) + 0.0722f * m(5); val k = min(2f, 0.9f / max(0.001f, max(m(3), max(m(4), m(5))) / l - 1))
+    for (j in 0..5) { val v = when (j) { 0 -> min(0.5f, 0.25f / hi); 1 -> lo; 2 -> min(1f, 0.23f / max(hi - lo, 0.05f)); else -> 0.07f * max(0f, 1 + (m(j) / l - 1) * k) }; val s = look3[j]; if (!looked) s.at(v) else if (abs(s.t - v) > 2e-3f) s.to(v) }; looked = true   // in steps too small to see, so it can come to rest
+  }
+  /** What the glass is made of now: through, darkest, keep, sky r g b. */
+  fun glassLook(out: FloatArray) { for (i in 0..5) out[i] = look3[i].v }
+
+  val moving get() = how != 0 || !springs.still || !light.lite.still || number.moving
+  /** Only the list moves: the place behind may be drawn every other time. */
+  val listOnly get() = how == LIST || !list.still || !lazy.still || !trail.still
+
+  // the top of the picture held just far enough that the words read: under dark ones its shadows are lifted, under white ones its highlights are held and it darkens a little
+  private val guard = floatArrayOf(0f, 0f, 0f, 0.27f)
+  private fun guardStep(dt: Float) { val g = strength() * sm(0f, 0.6f, words.v); val k = 1 - exp(-dt / 0.16f)
+    for (j in 0..2) { val to = g * (if (bright) DARK_INK else LIGHT_INK)[j]; guard[j] = if (abs(to - guard[j]) < 0.002f) to else guard[j] + (to - guard[j]) * k } }
+  private fun strength() = if (bright) max(steps(look.inkDark, place.inkDark, elev), if (place.inkFrom < 0) sm(3f, 0f, elev) else 0f) else if (elev < -5.5f) place.inkLight[0] * sm(-7.5f, -5.5f, elev) else steps(look.inkLight, place.inkLight, elev)
+  private fun steps(xs: FloatArray, ys: FloatArray, x: Float): Float { var i = 0; while (i < xs.size - 2 && x > xs[i + 1]) i++; return mix(ys[i], ys[i + 1], clamp((x - xs[i]) / (xs[i + 1] - xs[i]))) }
+
+  /** Everything the land needs for this picture. s: the surface's pixels for each point. */
+  fun tell(o: LandInput, s: Float, now: Double) {
+    val seen = 1 - sm(16f, 84f, up); number.tell(o, s, seen, 1f, pull.v)
+    o.place = place.index; o.sceneMs = plan.base + light.hour * LightClock.HOUR; o.lat = plan.lat; o.lon = plan.lon; o.cloudSpeed = if (calm) 1f else 1 + 46 * clamp(rate / 5, -1f, 1f)
+    o.moving = moving; o.glassOnly = listOnly; o.stirred = stirred.toLong(); val r = o.rings; r.fill(0f)
+    rings.forEachIndexed { i, q -> val g = max(0.0, (now - q.t) / 1000).toFloat(); r[i * 4] = q.x * s; r[i * 4 + 1] = (frame.h - q.y) * s; r[i * 4 + 2] = g; r[i * 4 + 3] = q.a * sm(0f, 0.10f, g) * exp(-0.95f * g) * (1 - sm(3f, 4.2f, g)) }
+    guard.copyInto(o.guard)
+  }
+
+  private companion object { const val DAY = 1; const val LIST = 2; val FIRST = floatArrayOf(0.5f, 0.2f, 0.4f, 0.05f, 0.05f, 0.05f)
+    val DARK_INK = floatArrayOf(0.6f, 0f, 0f); val LIGHT_INK = floatArrayOf(0f, 0.55f, 0.16f) }
+}

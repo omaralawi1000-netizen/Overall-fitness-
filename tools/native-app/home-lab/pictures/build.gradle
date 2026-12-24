@@ -1,7 +1,7 @@
 plugins { id 'org.jetbrains.kotlin.jvm'; id 'application' }
 kotlin { jvmToolchain(21) }
 sourceSets.main.kotlin {
-  srcDirs = ['src', "${rootProject.module}/src/main/java/dev/aven2/home/land"]
+  srcDirs = ["src", "${rootProject.module}/src/main/java/dev/aven2/home/land", "${rootProject.module}/src/main/java/dev/aven2/home/stage"]
   exclude '**/GlesGl.kt', '**/LandThread.kt', '**/PhoneType.kt'
 }
 dependencies {
