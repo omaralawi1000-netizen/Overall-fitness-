@@ -2,11 +2,11 @@
 // fix or take away, and a button for each thing that can be logged by hand, today or on a day before
 // (docs/engine/LOGGING.md).
 import { useState } from 'react';
-import { dayLog, BODY_PARTS, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logSleep, logWater, logWeight, removeEntry, settingsIn, type BodyPart } from '../../../engine/log';
+import { dayLog, BODY_PARTS, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logSleep, logWater, logWeight, practicesOf, removeEntry, samePractice, settingsIn, tellApart, type BodyPart } from '../../../engine/log';
 import { ACTIVITY_NAMES, fixActivity, logActivity, logPractice, plannedPractices, type ActivityDetails } from '../../../engine/logActivity';
 import { draftWorkout, logWorkout } from '../../../engine/logWorkout';
 import { kindOf } from '../../../engine/parse/sport';
-import type { Activity, ActivityType, Bodyweight, HealthDay, Measurement, Routine, Water } from '../../../engine/model';
+import type { Activity, ActivityType, AnyRecord, Bodyweight, HealthDay, Measurement, Routine, Water } from '../../../engine/model';
 import { addDays, wallClock } from '../../../engine/time';
 import { routineList, tally } from '../../../engine/training';
 import { cmToDisplay, fmtNum, kgToDisplay, parseDecimal, parseNum } from '../../../engine/units';
@@ -134,8 +134,13 @@ export async function openSport(day: string, had?: Activity) {
         ...(did('day') || did('time') ? { when: { ...(did('day') ? { day: v.day } : {}), ...(did('time') ? { start: v.time.trim() ? readClock(v.time)! : null } : {}) } } : {}),
       }));
     },
-    more: had ? [remove(had.id)] : undefined,
+    more: had ? [...twin(records, had), remove(had.id)] : undefined,
   });
+}
+/** The watch's record and the typed one count as one practice; when they were two, one tap says so. */
+function twin(records: AnyRecord[], a: Activity) {
+  const other = samePractice(records, a);
+  return other ? [{ label: L('Not the same practice as the other one', 'Ikke samme træning som den anden'), onPress: () => save((c) => tellApart(c, a.id, other.id)) }] : [];
 }
 
 /** A planned practice (from the home's card or its day): the sport and the day are known, so one tap on Save is enough. */
@@ -193,7 +198,7 @@ export const openDay = (day?: string) => { push(() => <DayPage first={day} />); 
 export function DayPage({ first }: { first?: string }) {
   const d = useTrain();
   const [day, setDay] = useState(first ?? d.today);
-  const log = dayLog(d.records, day), units = settingsIn(d.records)?.units;
+  const log = dayLog(d.records, day), twins = new Set(practicesOf(log.activities).filter((g) => g.length > 1).flat().map((a) => a.id)), units = settingsIn(d.records)?.units;
   const open = plannedPractices(d.records, day).filter((p) => !p.loggedId);
   const water = log.water.reduce((s, w) => s + w.ml, 0);
   const anything = log.workouts.length + log.activities.length + log.weighIns.length + log.water.length + log.measurements.length + (log.slept ? 1 : 0);
@@ -224,7 +229,7 @@ export function DayPage({ first }: { first?: string }) {
       {log.activities.length > 0 && (
         <Section title={L('Sport', 'Sport')}>
           <Rows items={log.activities.map((a) => ({ key: a.id, label: a.type === 'other' && a.name ? a.name : sportName(a.type),
-            sub: [a.startAt !== undefined ? clockAt(a.startAt, a.tz) : '', a.intensity ? EFFORT[a.intensity - 1][1] : '', a.note ?? ''].filter(Boolean).join(' · ') || undefined,
+            sub: [twins.has(a.id) ? L('Counted as one with the other', 'Tæller som én med den anden') : '', a.startAt !== undefined ? clockAt(a.startAt, a.tz) : '', a.intensity ? EFFORT[a.intensity - 1][1] : '', a.note ?? ''].filter(Boolean).join(' · ') || undefined,
             value: [a.distanceM ? `${fmtNum(units?.distance === 'mi' ? a.distanceM / 1609.344 : a.distanceM / 1000, lang, 1)} ${units?.distance ?? 'km'}` : '', a.durationSec ? lengthText(a.durationSec / 60) : ''].filter(Boolean).join(', ') || undefined,
             onPress: () => void openSport(day, a) }))} />
         </Section>

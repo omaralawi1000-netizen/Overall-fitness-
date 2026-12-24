@@ -12,18 +12,16 @@ import { matchExercises, SURE } from '../engine/parse/workout';
 import { readSport } from '../engine/parse/sport';
 import type { NewRecord, Op } from '../engine/plan';
 import { exerciseInfo, exerciseName, nextSet } from '../engine/training';
-import { diffDays } from '../engine/time';
 import { newId } from '../engine/util';
 import { dayPlan } from '../engine/week';
 import { cameBack, sessionDay, setsOf } from '../engine/workout';
-import { knownNights } from '../health/sleep';
 import { currentWorkouts } from './short-workout';
 
 export type OwnLog =
   /** sets he did: into the workout that is open, else into that day's workout */
   | { name: 'log_sets'; exercise: string; sets: number; reps: number; kg: number; day: string }
-  /** nap: only a nap is known, nothing of the night (set by the code, never by the model) */
-  | { name: 'log_sleep'; minutes: number; day: string; nap?: true }
+  /** `napMin`: how many of the minutes were a nap (coach.ts `withNaps`) */
+  | { name: 'log_sleep'; minutes: number; day: string; napMin?: number }
   | { name: 'log_measure'; part: BodyPart; cm: number; day: string }
   /** one entry of the log, by the id on the fact sheet */
   | { name: 'delete_entry'; entryId: string };
@@ -156,10 +154,8 @@ export function checkOwnLog(p: OwnLog, c: LogCtx, today: string, dayStart: numbe
       return made.ok ? { label: `${(da ? 'loggede ' : 'logged ') + BODY_PARTS[p.part][da ? 'da' : 'en'].toLowerCase()} ${fmtNum(p.cm, c.lang ?? 'en', 1)} cm${dayPart(p.day, today, da)}`, ops: made.action.ops! } : { why: `the measurement could not be saved (${made.why})` };
     }
     case 'log_sleep': {
-      // a remark doesn't replace a whole night the watch measured; a piece of one, a nap or two sources that differ it settles
-      const measured = knownNights(c.records.filter((r) => r.kind === 'sleep'), { today, now: c.now, tz: c.tz }, diffDays(today, p.day) + 60).nights;
-      if (measured.some((n) => n.day === p.day)) return { why: 'the watch has that night' };
-      const made = logSleep(c, p);
+      // what he says wins over the watch, whose own record stays as it is (src/health/sleep.ts)
+      const made = logSleep(c, { ...p, day: p.day === today ? undefined : p.day });
       return made.ok ? { label: `${da ? 'loggede søvn' : 'logged sleep'} ${sleepWords(c, p.minutes)}${dayPart(p.day, today, da)}`, ops: made.action.ops! }
         : { why: made.why === 'same' ? 'that sleep is already logged' : `the sleep could not be saved (${made.why})` };
     }

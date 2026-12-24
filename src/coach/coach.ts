@@ -404,20 +404,21 @@ function gaveCalories(text: string, kcal: number, amount: number): boolean {
 const movesEntry = (p: Extract<Proposal, { name: 'log_food' }>, was: FoodLog | undefined, text: string) => was?.kind === 'food' && !/\?/u.test(text) && was.portion.amount === p.amount && was.portion.unit === p.unit && (was.name.toLowerCase() === p.food.toLowerCase() || /^(?:please |and |og )?(?:put|move|file|flyt|læg|sæt) (?:it|that|this|them|den|det|dem)(?!\p{L})/iu.test(text.trim())) &&
   ((p.meal !== undefined && p.meal !== was.meal && namedMeal(text) === p.meal) || (p.day !== undefined && p.day !== was.day && logDate(text, p.day).explicit));
 
-/** A nap goes on top of the night: the day's sleep is one number. */
-function withNaps(actions: ModelReply['actions'], text: string, e: Engine): ModelReply['actions'] {
-  const nap = /(?<![\p{L}])(?:nap(?:s|ped)?|power ?nap|(?:middags)?lur(?:en)?)(?![\p{L}])/iu.test(text);
-  const out: ModelReply['actions'] = [];
-  for (const a of actions) {
-    const night = a.name === 'log_sleep' ? out.find((x) => x.name === 'log_sleep' && x.day === a.day && x.how === a.how) : undefined;
-    if (a.name !== 'log_sleep' || !nap) out.push(a);
-    else if (night?.name === 'log_sleep') out[out.indexOf(night)] = { ...night, minutes: night.minutes + a.minutes };
-    else {
-      const had = e.all('healthDay').find((h) => h.day === a.day), before = had?.sleepMin ?? 0;
-      out.push(a.minutes < 180 ? { ...a, minutes: a.minutes + before, ...(had?.sleepSaid || before >= 180 ? {} : { nap: true as const }) } : a);
-    }
-  }
-  return out;
+/**
+ * A nap goes on top of the night and never stands in for it. What one message tells of one day is one entry: the longest is
+ * the night when it is long enough to be one, or when they speak of a night too; all the rest were naps.
+ */
+function withNaps(actions: ModelReply['actions'], text: string): ModelReply['actions'] {
+  if (!/(?<![\p{L}])(?:nap(?:s|ped)?|power ?nap|(?:middags)?lur(?:en|e)?)(?![\p{L}])/iu.test(text)) return actions;
+  const night = /(?<![\p{L}])(?:(?:last |to)?night|overnight|i nat|natten?)(?![\p{L}])/iu.test(text);
+  return actions.flatMap((a, i): ModelReply['actions'] => {
+    if (a.name !== 'log_sleep') return [a];
+    const told = actions.flatMap((x, at) => (x.name === 'log_sleep' && x.day === a.day && x.how === a.how ? [{ at, minutes: x.minutes }] : []));
+    if (told[0].at !== i) return [];
+    const all = told.map((x) => x.minutes), longest = Math.max(...all), minutes = all.reduce((x, y) => x + y, 0);
+    const naps = minutes - (longest >= 180 || (night && all.length > 1) ? longest : 0);
+    return [{ ...a, minutes, ...(naps ? { napMin: naps } : {}) }];
+  });
 }
 
 /** a "do" that did not happen, by action, with the reason kept for the exam log (never shown as it is) */
@@ -441,7 +442,6 @@ const OUT_OF_RANGE = /target (\d+) is outside (\d+)–(\d+)/;
 function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string {
   const da = lang === 'da';
   if (failed.some(f => f.reason === 'the log date is unclear' || f.reason === 'the meal date is unclear')) return askLogDate(da);
-  if (failed.every((f) => f.reason === 'the watch has that night')) return da ? 'Dit ur har allerede den nat, så jeg har ladet urets tal stå.' : 'Your watch already has that night, so I kept its numbers.';
   const fmt = (n: string) => Number(n).toLocaleString(da ? 'da-DK' : 'en-GB');
   const what = [...new Set(failed.map((f) => COULD_NOT[f.name as Proposal['name']]?.[da ? 1 : 0] ?? (da ? 'lave den ændring' : 'make that change')))].join(da ? ' eller ' : ' or ');
   const expired = failed.flatMap(f => expiredMemoryQuestion(f.reason, lang) ?? [])[0];
@@ -534,7 +534,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // a reply made on the phone (local-log.ts, set-log.ts) was read from the person's own words, amount and day included
   const local = !!ctx.local && !ctx.untrusted;
   const mealsNamed = reply.actions.some((a) => a.name === 'log_food' && !!a.meal);
-  for (const [index, a] of sameLift(withNaps(reply.actions, ctx.personText, e), e.allRecords(), ctx.now, ctx.sheet.now.day).entries()) {
+  for (const [index, a] of sameLift(withNaps(reply.actions, ctx.personText), e.allRecords(), ctx.now, ctx.sheet.now.day).entries()) {
     const { how, ...p } = a;
     const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) ?? (local ? ctx.pending?.find((o) => deepEqual(o.proposal, p)) : undefined) : undefined;
     let proposal = agreed ? agreed.proposal : (p as Proposal);

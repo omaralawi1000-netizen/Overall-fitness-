@@ -169,7 +169,7 @@ tried before their design exists. **Not a design, and not approved by Omar as on
 screen; the logic stays where it is (`src/engine/`, `src/progress/`, `src/health/`), and these files only call it.
 - Under You: Your log (log or fix anything by hand, any day), Goals, Weekly review, Strength (and one page per lift),
   Settings, Send a report. In Train: Your week, Change your routines, an old workout (tap it under Recent), Log a workout
-  you did. In Health: Sleep and recovery. A planned sport on the home opens its log.
+  you did. In Health: Sleep and recovery, Watch. A planned sport on the home opens its log.
 - `kit.tsx`: rows, buttons, forms and menus. Every change goes through `save` there: one saved action, a note with Undo,
   and the reason in words when it can't be done. `say.ts`: every word in both languages, and reading a typed date or time.
 - To swap one: replace the import where it is opened (`screens/you/index.tsx`, `train/TrainScreen.tsx`,
@@ -325,6 +325,10 @@ It also found that the workout wasn't on Android 16's lock screen at all: stock 
 notification there unless the phone's owner turns "show silent notifications" on (Android's own code,
 `KeyguardNotificationVisibilityProvider`). The workout's channel is now normal importance with no sound and no buzz, under a
 new id. Seen on stock Android only; OxygenOS and One UI have their own lock screens.
+
+**The watch on GitHub's phone** (`data-proof.mjs <emulator> watch <test-build.apk> <fake-watch.apk>`, 24 Dec): a pretend watch app (`tools/native-app/fake-watch/`)
+puts made-up nights, steps, a run, a gym session and a weigh-in into the phone's real Health Connect. Aven is connected with its own button and Android's own question, and must hold
+exactly those, once; then weight and food go out, another app copies the weigh-in, and a night is deleted. It says nothing about what Samsung Health hands over.
 
 **One ordinary Thursday** (`data-proof.mjs <emulator> thursday <test-build.apk> <the same, one version up>`): one day of
 his, tapped and typed on the real screens, with made-up data and the phone's clock set to Thursday 3 December. Old Aven's
@@ -854,7 +858,10 @@ Opening and looks (all changed after the round of 23 Dec):
    screen, unlock, press "Log set": the set says 6, and the next one isn't ticked. b) On the pad, flick the weight sideways and tap the reps while the number still runs: the weight stops where it is, on a mark, and the reps don't move.
    Again, and type 9 while it runs: the weight is 9. Again, and press "Log set" while it runs: what you saw last is what was saved. c) Do every set. After the last one nothing counts down and nothing buzzes, in the app or locked.
    Then add a set: the rest that was left counts down again.
-32. The Coach's hands (needs a key; made-up data). a) Open the Coach: at most one thing is brought up; its button does what the words say, one Undo takes it back. b) "My usual breakfast" is logged at once. "Move lunch to yesterday" moves it. c) In a workout
+32. The watch, on the S26 (the OnePlus has no watch, there it only shows that the page opens and asks). a) Health → Watch → Connect, Android's question once: "Allow all", Allow, then on the second page both switches (past data and background), Allow: "Last synced" gets a time, "Older days" ends at "All here".
+    b) Last night's hours, today's steps and the newest watch workout match Samsung Health. c) In the morning, before opening Samsung Health: is last night there? d) Weight and food: off in the test app; in the real app a weigh-in
+    typed in Aven shows in Samsung Health, once, and is still once in Aven an hour later. e) "I slept 6 hours" to the Coach: that is the night's length now. f) A wrestling practice typed and one on the watch: one line in Your log; "Not the same practice as the other one" in its menu splits them.
+33. The Coach's hands (needs a key; made-up data). a) Open the Coach: at most one thing is brought up; its button does what the words say, one Undo takes it back. b) "My usual breakfast" is logged at once. "Move lunch to yesterday" moves it. c) In a workout
    say "90 for 7": the set is in, and the answer is about the next set of that lift. "That was 8, not 7" changes it. "That's it, I'm done" ends it at once. d) "Chest and triceps tomorrow": a button or done, and only tomorrow has it, not next week. e) "Where do I change
    the rest timer?": a button opens Settings. f) The camera button: take a photo of a plate; the small picture stands over the field with a ✕; send it with "Add a word" left empty: the foods are logged with amounts, and the picture stands in the talk after closing Aven. g) On an empty Aven the Coach says
    hello and asks one thing at a time; "I play football Tuesdays at 7" stands in Your week right after.
