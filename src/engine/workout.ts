@@ -81,6 +81,17 @@ export function shownMs(records: AnyRecord[], s: Session, now: number): number {
   const at = lastSign(records, s);
   return Math.max(0, at - (s.startedAt ?? s.at) - pausedUntil(s, at));
 }
+/**
+ * He carries on with a workout he had left open (a set ticked, a pause): the hours since the last sign of him become a
+ * pause, so its clock goes on from where it stood and its length holds only training. `session` is the workout as it is
+ * after `ops`, for the step that brought him back. Not left open: nothing to do.
+ */
+export function cameBack(records: AnyRecord[], s: Session, now: number): { session: Session; ops: Op[] } {
+  if (s.state !== 'active' || !forgotten(records, s, now)) return { session: s, ops: [] };
+  const at = lastSign(records, s);
+  const set = { pausedMs: s.pausedMs + now - at, events: [...s.events, { type: 'pause' as const, at }, { type: 'resume' as const, at: now }] };
+  return { session: { ...s, ...set }, ops: [{ op: 'update', id: s.id, set }] };
+}
 /** Paused time up to a moment inside the workout, from its events (one without them: what it counted). */
 export function pausedUntil(s: Session, t: number): number {
   let ms = 0, since: number | undefined;

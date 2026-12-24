@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { newTalk, send } from '../../src/coach/send';
 import { check, apply, readProposal } from '../../src/coach/actions';
 import { localSetReply } from '../../src/coach/set-log';
-import { startSession } from '../../src/engine/workout';
+import { shownMs, startSession } from '../../src/engine/workout';
 import { fresh, TZ } from '../engine/helpers';
 import type { Engine } from '../../src/engine/engine';
 
@@ -40,6 +40,15 @@ describe('hands-free logging', () => {
     expect(e.get<'set'>(two)!.done).toEqual(original);
     expect((await e.undo(first.did[0].actionId)).status).toBe('saved');
     expect(e.get<'set'>(two)!.done).toBeUndefined();
+  });
+
+  it('told to the Coach hours later, the workout\'s clock goes on from where it stood', async () => {
+    const { e, c, options, msg, two } = await setup();
+    await msg('80 for 8');
+    c.tick(150 * 60_000); options.now = c.now();
+    expect((await msg('80 for 7')).did).toHaveLength(1);
+    expect(e.get<'set'>(two)!.done).toMatchObject({ reps: 7, at: c.now() });
+    expect(shownMs(e.allRecords(), e.get<'session'>('s')!, c.now() + 60_000)).toBe(60_000);
   });
 
   it('plain numbers are the next set of the exercise he is on, one after the other (23 Dec)', async () => {

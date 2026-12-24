@@ -14,7 +14,7 @@ import type { AnyRecord, Rest, Session, SetDone, SetPlan, Slot, WorkSet } from '
 import type { NewRecord, Op } from '../engine/plan';
 import { dayKeyAt } from '../engine/time';
 import { deepEqual } from '../engine/util';
-import { beginPlanned, discardSession, finishAtLastSet, finishSession, pauseSession, resumeSession, startSession, untickSet } from '../engine/workout';
+import { beginPlanned, cameBack, discardSession, finishAtLastSet, finishSession, pauseSession, resumeSession, startSession, untickSet } from '../engine/workout';
 import { SURFACE_SOURCE } from './commands';
 import type { CoreRest, CoreSet, JournalLine, Numbers } from './journal';
 
@@ -204,7 +204,7 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
       // swapped it for: he did both
       if (set!.done && !set!.deleted) return swapped ? backOnItsOwn(session, records, slot, set!, line) : [];
       // taken out in the app in the same moment: he did it, so it stays, with its exercise
-      return [...(open && session.state === 'paused' && (session.pausedAt ?? 0) <= line.atWall ? resumeSession(session, line.atWall) : []),
+      return [...(open && session.state === 'paused' && (session.pausedAt ?? 0) <= line.atWall ? resumeSession(session, line.atWall) : cameBack(records, session, line.atWall).ops),
         ...(slot?.deleted && !swapped ? [{ op: 'update' as const, id: slot.id, set: { deleted: null } }] : []),
         { op: 'update', id: set!.id, set: { done: done(ef.logged!), skipped: null, deleted: null } },
         ...(swapped ? backOnItsOwn(session, records, slot, set!, line) : []), ...restOps()];
@@ -214,8 +214,11 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     case 'rest.add':
     case 'rest.skip':
       return restOps();
-    case 'workout.pause':
-      return outdated() ? [] : [...pauseSession(session, line.atWall), ...restOps()];
+    case 'workout.pause': {
+      if (outdated()) return [];
+      const back = cameBack(records, session, line.atWall);
+      return [...back.ops, ...pauseSession(back.session, line.atWall), ...restOps()];
+    }
     case 'workout.resume':
       return outdated() ? [] : [...resumeSession(session, line.atWall), ...restOps()];
     case 'undo.last':

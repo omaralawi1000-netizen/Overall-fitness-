@@ -4,7 +4,7 @@ import { Engine } from '../../src/engine/engine';
 import type { Session, Slot, WorkSet } from '../../src/engine/model';
 import { readLine, ReferenceCore, type CoreSet, type JournalLine } from '../../src/contracts/journal';
 import { exportBackup, restore } from '../../src/engine/backup';
-import { startSession } from '../../src/engine/workout';
+import { elapsedMs, startSession } from '../../src/engine/workout';
 import { lastRecorded, lineActionId, readUnrecorded, recordedBefore, recordJournal } from '../../src/contracts/record';
 import { clock, fresh, TZ } from '../engine/helpers';
 
@@ -47,6 +47,16 @@ describe('recording the journal into history', () => {
     expect(s2.planned).toMatchObject({ kg: 82.5, reps: 8 });
     expect(s3.done).toBeUndefined();
     expect(await lastRecorded(e, lines)).toBe(lines.length);
+  });
+
+  it('Done or Pause on the lock screen after hours away: the hours are a pause, not training', async () => {
+    const t0 = file.defaults.atWall, MIN = 60_000, later = (min: number) => ({ atWall: t0 + min * MIN, atMono: file.defaults.atMono + min * MIN });
+    for (const [command, params] of [['set.done', { setId: 's2' }], ['workout.pause', {}]] as const) {
+      const e = await eng(), core = new ReferenceCore();
+      for (const s of [file.start, { requestId: '1', command: 'set.done', forRev: 1, params: { setId: 's1' }, ...later(6) }, { requestId: '2', command, forRev: 2, params, ...later(156) }]) expect(core.handle(req(s)).status).toBe('accepted');
+      await recordJournal(e, core.lines, { tz: TZ });
+      expect(elapsedMs(e.get<'session'>('w1') as Session, t0 + 156 * MIN) / MIN, command).toBe(6);
+    }
   });
 
   it('reading the journal twice changes nothing', async () => {

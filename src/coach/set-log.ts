@@ -3,7 +3,7 @@ import type { AnyRecord, Entered, SetDone } from '../engine/model';
 import { NUMBER_WORDS } from '../engine/parse/words';
 import { guardSet, understand } from '../engine/parse';
 import type { Op } from '../engine/plan';
-import { setsOf, shownNumber } from '../engine/workout';
+import { cameBack, setsOf, shownNumber } from '../engine/workout';
 import type { ModelReply } from './coach';
 import { currentSlot } from './own-log';
 import { currentWorkouts } from './short-workout';
@@ -43,7 +43,7 @@ export function checkedSetLog(records: AnyRecord[], p: SetLog, now: number, da: 
   const name = (da && def.nameDa) || def.name;
   const weight = kg === undefined ? '' : kg.toLocaleString(da ? 'da-DK' : 'en-GB') + (def.logType === 'assisted' ? (da ? ' kg hjælp × ' : ' kg assistance × ') : ' kg × ');
   const label = `${name}, ${set.type === 'warmup' ? (da ? 'opvarmning' : 'warm-up') : da ? 'sæt' : 'set'} ${shownNumber(records, set)} · ${weight}${p.reps} ${da ? 'gentagelser' : 'reps'}`;
-  const ops: Op[] = [{ op: 'update', id: session.id, ifRev: session.rev, set: {} },
+  const ops: Op[] = [{ op: 'update', id: session.id, ifRev: session.rev, set: {} }, ...(set.done ? [] : cameBack(records, session, now).ops),
     { op: 'update', id: slot.id, ifRev: slot.rev, set: {} }, { op: 'update', id: set.id, ifRev: set.rev, set: { done } }];
   return { label, ops };
 }

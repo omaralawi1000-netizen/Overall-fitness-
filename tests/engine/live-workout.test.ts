@@ -3,7 +3,7 @@ import * as live from '../../src/engine/liveWorkout';
 import { finishWorkout } from '../../src/engine/logWorkout';
 import type { LogCtx, Logged } from '../../src/engine/log';
 import type { Session, Slot, WorkSet } from '../../src/engine/model';
-import { setsOf, startSession } from '../../src/engine/workout';
+import { elapsedMs, forgotten, setsOf, shownMs, startSession, trainedSec } from '../../src/engine/workout';
 import { fresh, TZ } from './helpers';
 
 async function workout() {
@@ -50,6 +50,35 @@ describe('the running workout, one function per tap', () => {
     const r = await w.run((c) => live.doneSet(c, 'a1'));
     expect(w.s()).toMatchObject({ state: 'active', pausedMs: 600_000, rest: { afterSetId: 'a1' } });
     expect(r.ok && r.action.ops.length).toBe(3);
+  });
+
+  it('left alone for hours, its clock goes on from where it stood when he carries on (OnePlus, 24 Dec)', async () => {
+    const MIN = 60_000, w = await workout(), start = w.s().startedAt!, at = (min: number) => { w.c.tick(start + min * MIN - w.c.now()); };
+    const shown = () => shownMs(w.e.allRecords(), w.s(), w.c.now()) / MIN;
+    at(5); await w.run((c) => live.doneSet(c, 'a1'));
+    at(153); expect(shown()).toBe(5);
+    await w.run((c) => live.doneSet(c, 'a2')); // it said 5:27 before this set and 2:33:52 after it
+    expect([shown(), elapsedMs(w.s(), w.c.now()) / MIN, w.s().state]).toEqual([5, 5, 'active']);
+    expect(w.s().rest).toMatchObject({ afterSetId: 'a2' });
+    at(163); expect([shown(), forgotten(w.e.allRecords(), w.s(), w.c.now())]).toEqual([15, false]);
+    // not left open: under two hours is a long break, and it counts
+    at(263); await w.run((c) => live.doneSet(c, 'p1')); expect(shown()).toBe(115);
+    // left alone once more, and this time he presses pause
+    at(500); expect(shown()).toBe(115); await w.run((c) => live.pauseWorkout(c, 'w')); expect([shown(), w.s().state]).toEqual([115, 'paused']);
+    at(700); expect(shown()).toBe(115); await w.run((c) => live.doneSet(c, 'u1')); expect(shown()).toBe(115);
+    at(705); await w.run((c) => finishWorkout(c, 'w')); expect(trainedSec(w.s())).toBe(120 * 60);
+  });
+
+  it('Undo of the set he came back with leaves the workout as it was, and its length holds only training', async () => {
+    const MIN = 60_000, w = await workout();
+    w.c.tick(4 * MIN); await w.run((c) => live.doneSet(c, 'a1'));
+    const was = w.s();
+    w.c.tick(150 * MIN); await w.run((c) => live.doneSet(c, 'a2'));
+    expect((await w.e.undo(w.e.actions()[0].id)).status).toBe('saved');
+    expect(w.s()).toMatchObject({ pausedMs: 0, events: was.events, rest: was.rest }); expect(shownMs(w.e.allRecords(), w.s(), w.c.now())).toBe(5 * MIN);
+    await w.run((c) => live.doneSet(c, 'a2'));
+    // forgotten again, and finished the next day: it ends at the last set, five minutes long
+    w.c.tick(600 * MIN); await w.run((c) => finishWorkout(c, 'w')); expect(trainedSec(w.s())).toBe(5 * 60);
   });
 
   it('says when a set is a new best', async () => {

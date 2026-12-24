@@ -19,12 +19,15 @@ import android.os.SystemClock
 import android.os.Vibrator
 import android.provider.Settings
 import android.view.View
+import android.widget.Chronometer
 import android.widget.FrameLayout
+import android.widget.RemoteViews
 import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -541,6 +544,11 @@ class CorePhoneTest {
   private fun assertCountsUp(n: Notification) {
     assertTrue(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)); assertFalse(n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
   }
+  /** The clock a card draws itself, or none. */
+  private fun clock(v: RemoteViews) = v.apply(app, FrameLayout(app)).findViewById<Chronometer>(R.id.aven_next_over).takeIf { it.visibility == View.VISIBLE }
+    ?.let { ((Core.mono() - it.base + 500) / 1000).let { s -> "${s / 60}:${"%02d".format(s % 60)}" } }
+  /** When it was made, which Android keeps to itself. */
+  private fun Notification.creationTime() = Notification::class.java.getField("creationTime").getLong(this)
   /** Rest over, and he does nothing. */
   private fun missed(sets: JSONArray = push()) = run { adopt(sets = sets); val s = service(); tap(shown()!!, "Done"); wake(); s }
 
@@ -549,7 +557,10 @@ class CorePhoneTest {
     assertEquals("Rest over", title(alert()!!)); assertEquals("long enough to do the set and tap Done", 120_000L, untilAlarm())
     wake()
     val again = alert()!!
-    assertEquals("Still resting?", title(again)); assertEquals("Bench press · Set 1 · 80 kg × 8", text(again)); assertEquals(listOf("Done", "+2 min"), labels(again)); assertCountsUp(again)
+    assertEquals("Still resting?", title(again)); assertEquals("Bench press · Set 1 · 80 kg × 8", text(again)); assertEquals(listOf("Done", "+2 min"), labels(again))
+    // placed by its own moment, or it sinks under whatever came since the rest ended; the clock is in the card
+    assertFalse(again.extras.getBoolean(Notification.EXTRA_SHOW_WHEN)); assertEquals(Core.wall().toDouble(), again.`when`.toDouble(), 2_000.0); assertNotEquals("or Android takes it for none", again.creationTime(), again.`when`)
+    for (v in listOf(again.bigContentView, again.headsUpContentView)) assertEquals("2:00", clock(v)); assertNull("folded there is only room for Done", clock(again.contentView))
     assertEquals(listOf("Still resting? · Bench press", "Set 1 · 80 kg × 8", "Done"), folded(again))
     val channel = notifications.getNotificationChannel(again.channelId)
     assertEquals("on top of another app", NotificationManager.IMPORTANCE_HIGH, channel.importance); assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)

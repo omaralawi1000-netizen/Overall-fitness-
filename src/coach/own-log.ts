@@ -14,7 +14,7 @@ import type { NewRecord, Op } from '../engine/plan';
 import { exerciseInfo, exerciseName } from '../engine/training';
 import { newId } from '../engine/util';
 import { dayPlan } from '../engine/week';
-import { sessionDay, setsOf } from '../engine/workout';
+import { cameBack, sessionDay, setsOf } from '../engine/workout';
 import { currentWorkouts } from './short-workout';
 
 export type OwnLog =
@@ -97,7 +97,7 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
     if (!group) ops.push({ op: 'create', record: { ...base, id: slotId, kind: 'slot', exerciseId: id, order: setsOf(c.records, open.id).length } as NewRecord });
     const order = Math.max(-1, ...(group?.sets.map((s) => s.order) ?? [])) + 1;
     for (let i = left.length; i < p.sets; i++) ops.push({ op: 'create', record: { ...base, id: `t${newId()}`, kind: 'set', slotId, order: order + i, type, done } as NewRecord });
-    return { label, ops: [...ops, { op: 'update', id: open.id, ifRev: open.rev, set: {} }] };
+    return { label, ops: [...ops, { op: 'update', id: open.id, ifRev: open.rev, set: {} }, ...cameBack(c.records, open, c.now).ops] };
   }
   const rows = Array.from({ length: p.sets }, () => one);
   const session = finishedOn(c.records, p.day, dayStart);

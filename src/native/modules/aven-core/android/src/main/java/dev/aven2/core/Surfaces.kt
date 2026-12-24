@@ -190,8 +190,10 @@ object Surfaces {
   /** Counting up how long the rest is over. */
   private fun over(b: Notification.Builder, rest: JSONObject) = b.setWhen(Rules.num(rest.get("endsAtWall"))!!.toLong()).setShowWhen(true).setUsesChronometer(!still)
 
-  /** Two lines in our own layout, with a button beside them or without (where Android draws the notification's buttons itself). */
-  private fun lines(context: Context, title: String, text: String, button: Notification.Action?) = RemoteViews(context.packageName, R.layout.aven_next).apply {
+  /** Two lines in our own layout, with a button beside them or without (where Android draws the notification's buttons itself),
+   *  and then how long the rest is over, since that moment on the phone's own clock. */
+  private fun lines(context: Context, title: String, text: String, button: Notification.Action?, since: Long? = null) = RemoteViews(context.packageName, R.layout.aven_next).apply {
+    if (since != null) { setViewVisibility(R.id.aven_next_over, View.VISIBLE); setChronometer(R.id.aven_next_over, since, null, !still) }
     setTextViewText(R.id.aven_next_title, title)
     setTextViewText(R.id.aven_next_text, text)
     if (button == null) setViewVisibility(R.id.aven_next_done, View.GONE)
@@ -212,7 +214,12 @@ object Surfaces {
       .setDeleteIntent(PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(CoreReceiver.ALERT_GONE)
         .setData(Uri.parse("aven-core://alert/" + Uri.encode(key))).putExtra("key", key), PendingIntent.FLAG_IMMUTABLE))
       .setTimeoutAfter(Core.untilForgotten(context).coerceAtLeast(1))
-    if (rest != null) over(b, rest) else b.setShowWhen(false)
+    // Android orders a locked phone's cards by this time. A reminder that carried the end of the rest, for its clock, stood under
+    // everything that had come since once he had seen it (OnePlus, 24 Dec). So it carries its own moment and draws the clock
+    // itself. A second back: Android takes a time equal to the notification's making for none, and keeps the last card's.
+    val reminder = rest != null && step != Nudge.OVER
+    if (rest != null && !reminder) over(b, rest) else b.setWhen(Core.wall() - 1_000).setShowWhen(false)
+    val since = if (reminder) Rules.num(rest!!.get("endsAtMono"))!!.toLong() else null
     // what happened first, then what is next: the same words on a watch, in the pop-up and folded
     val said = Words.of(lang, when { next == null -> "allDone"; step == Nudge.OVER -> "restOver"; step == Nudge.AGAIN -> "again"; else -> "still" })
     b.setContentTitle(said).setContentText(if (next == null) Words.of(lang, "finishIt") else Words.next(state))
@@ -221,7 +228,7 @@ object Surfaces {
     // folded, as a locked phone shows it, Android hides the buttons and its own small label: the first button stands beside the
     // words there, one press and no unfolding (OnePlus, 23 Dec). When the first line is too long the exercise is cut, never the numbers.
     val (title, text) = if (next == null) said to Words.of(lang, "finishIt") else "$said · ${next.getString("exercise")}" to Words.set(state, next)
-    val plain = { lines(context, title, text, null) }
+    val plain = { lines(context, title, text, null, since) }
     return b.setStyle(Notification.DecoratedCustomViewStyle())
       .setCustomContentView(lines(context, title, text, buttons.firstOrNull())).setCustomBigContentView(plain()).setCustomHeadsUpContentView(plain()).build()
   }
