@@ -1,5 +1,6 @@
 // Plain: a workout that is over, opened: every exercise with its sets, each one open to fix, add or take away, and the
 // name, day, time and length of the workout itself (docs/engine/LOGGING.md).
+import { useRef } from 'react';
 import { addExerciseTo, addSetTo, correctExercise, deleteWorkout, fixSet, fixWorkout, markNotDone, removeExerciseFrom, removeSet, type SetInput } from '../../../engine/logWorkout';
 import { noteExercise } from '../../../engine/liveWorkout';
 import type { Routine, Session, Slot, WorkSet } from '../../../engine/model';
@@ -8,7 +9,7 @@ import { wallClock } from '../../../engine/time';
 import { exerciseInfo, exerciseName, tally, type ExerciseInfo } from '../../../engine/training';
 import { displayToM, kgToDisplay, mToDisplay, parseDecimal, type DistanceUnit, type WeightUnit } from '../../../engine/units';
 import { sessionDay, setsOf, trainedSec } from '../../../engine/workout';
-import { goBack } from '../../nav';
+import { leaveScreen } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
 import { useTrain } from '../train/data';
 import { nSets, tonnage } from '../train/words';
@@ -58,7 +59,10 @@ function changeText(c: WorkoutChange, name: (id: string) => string): string {
 }
 
 export function WorkoutPage({ id }: { id: string }) {
-  const d = useTrain();
+  const live = useTrain(), shown = useRef(live), deleting = useRef(false);
+  // deleted from here: it stays as it was while the page slides away
+  if (!deleting.current || live.records.some((r) => r.id === id && !r.deleted)) shown.current = live;
+  const d = shown.current;
   const s = d.records.find((r): r is Session => r.id === id && r.kind === 'session' && !r.deleted);
   if (!s) return <Screen title={L('Workout', 'Træning')} back><Note>{d.e ? L('This workout is gone.', 'Træningen findes ikke mere.') : L('Opening your data…', 'Åbner dine data…')}</Note></Screen>;
   const far = distanceUnit(d.records), over = s.state !== 'active' && s.state !== 'paused', tl = tally(d.records, id), sec = trainedSec(s), day = sessionDay(s, d.dayStart);
@@ -103,7 +107,7 @@ export function WorkoutPage({ id }: { id: string }) {
         return save((c) => fixWorkout(c, id, { ...(v.name !== s.name ? { name: v.name } : {}), ...(v.note !== (s.note ?? '') ? { note: v.note.trim() || null } : {}),
           ...(Object.keys(when).length ? { when } : {}), ...(v.minutes !== minutes ? { minutes: num(v.minutes) } : {}) }));
       },
-      more: [{ label: L('Delete the workout', 'Slet træningen'), danger: true, onPress: async () => { const no = await save((c) => deleteWorkout(c, id)); if (!no) goBack(); return no; } }],
+      more: [{ label: L('Delete the workout', 'Slet træningen'), danger: true, onPress: async () => { deleting.current = true; const no = await save((c) => deleteWorkout(c, id)); deleting.current = !no; if (!no) leaveScreen(); return no; } }],
     });
   };
   return (

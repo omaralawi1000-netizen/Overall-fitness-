@@ -22,9 +22,12 @@ object Remind {
   private const val UP = "trainUp"
   /** Later than this it is no use any more. */
   private const val LATE_MS = 2 * 3_600_000L
+  /** How long before it the ordinary alarm hands over to an alarm clock's: longer than the hour the OnePlus lets an ordinary one wait. */
+  private const val LAST_MS = 75 * 60_000L
 
-  /** The time the alarm is set for. In memory only: a restart of the phone, or anything else that takes the alarm, takes this too. */
-  @Volatile private var armed: Long? = null
+  private data class Alarm(val at: Long, val clock: Boolean)
+  /** The alarm that is set. In memory only: a restart of the phone, or anything else that takes the alarm, takes this too. */
+  @Volatile private var armed: Alarm? = null
 
   private class Entry(val at: String, val title: String, val text: String, val lift: Boolean) {
     val ms get() = LocalDateTime.parse(at).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -80,16 +83,23 @@ object Remind {
     Core.store(context).setMeta(UP, null)
   }
 
-  /** An ordinary alarm: an alarm clock's would show its sign all day and take the place of the one that wakes him. */
+  /**
+   * Two alarms, one after the other. Only an alarm clock's is on the minute: the OnePlus gives an ordinary one up to an hour of
+   * slack, exact or not (24 Dec). But an alarm clock's shows its sign, and takes the place of the one that wakes him, for as long
+   * as it is set. So an ordinary one goes off well before, and from there it is an alarm clock's.
+   */
   private fun arm(context: Context) {
-    val from = now()
-    val at = list(Core.store(context)).firstOrNull { it.at > from }?.ms
-    if (at == armed) return
-    armed = at
+    val from = now(); val exact = Alarms.canExact(context)
+    val next = list(Core.store(context)).firstOrNull { it.at > from }?.ms?.let {
+      if (!exact) Alarm(it, false) else if (it - Core.wall() > LAST_MS) Alarm(it - LAST_MS, false) else Alarm(it, true)
+    }
+    if (next == armed) return
+    armed = next
     val am = context.getSystemService(AlarmManager::class.java)
     val pi = PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(CoreReceiver.TRAIN), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    if (at == null) am.cancel(pi)
-    else if (Alarms.canExact(context)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-    else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    if (next == null) am.cancel(pi)
+    else if (next.clock) am.setAlarmClock(AlarmManager.AlarmClockInfo(next.at, Surfaces.openApp(context)), pi)
+    else if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, pi)
+    else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, pi)
   }
 }

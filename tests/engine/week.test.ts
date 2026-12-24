@@ -784,6 +784,32 @@ describe('corners the outside check found', () => {
     await w.sport(MON, 'wrestling');
     expect(why(go(w, TUE, SAT, { key: 'sport:wrestling' }))).toBe('done');
   });
+  it('one another workout was done instead of is still to do: moved, traded or skipped (OnePlus, 24 Dec)', async () => {
+    const other = async () => { const w = await week(WED); await w.train(WED, 'arms'); expect(w.at(WED)).toBe('pull instead'); return w; };
+    const a = await other(), pull = { today: WED, day: WED, key: 'main', scope: 'once' as const };
+    expect(whichOne(a.all(), { today: WED, routineId: 'pull' })?.day).toBe(WED);
+    const undo = await a.did(move(a.all(), { ...pull, to: THU }));
+    expect([a.at(WED), a.at(THU), a.at(WED2)]).toEqual(['rest', 'pull + wrestling', 'pull']);
+    await undo();
+    // Friday's Legs comes to today and is still to do there: the workout done before that was not it
+    await a.did(move(a.all(), { ...pull, to: FRI, clash: 'swap' }));
+    expect([a.at(WED), a.at(FRI)]).toEqual(['legs', 'pull']);
+    const b = await other();
+    await b.did(swapDays(b.all(), { today: WED, a: WED, b: SAT, scope: 'once' }));
+    expect([b.at(WED), b.at(SAT)]).toEqual(['rest', 'pull']);
+    const c = await other();
+    await c.did(skip(c.all(), pull));
+    expect([c.at(WED), c.at(WED2)]).toEqual(['rest', 'pull']);
+    // looked at the day after, it can still find a new day
+    const d = await other(); d.today.today = THU;
+    await d.did(move(d.all(), { ...pull, today: THU, to: SAT }));
+    expect([d.at(WED), d.at(SAT)]).toEqual(['rest', 'pull']);
+    // the very one done is done
+    const e = await week(WED); await e.train(WED, 'pull');
+    expect(why(move(e.all(), { ...pull, to: THU }))).toBe('done');
+    expect(why(skip(e.all(), pull))).toBe('done');
+  });
+
   it('Legs instead of Pull when today\'s Legs is done already is refused', async () => {
     const w = await week(WED);
     await w.did(addExtra(w.all(), { today: WED, day: WED, routineId: 'legs' }));

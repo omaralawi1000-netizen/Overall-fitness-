@@ -220,10 +220,10 @@ class CorePhoneTest {
   @Test fun `time to train is said with Aven closed, one alarm at a time, each once`() {
     val push = at(60); val pull = at(60 + 2 * 1440)
     plan(says(push, "Push"), says(pull, "Pull"))
-    assertNull(train()); assertEquals(listOf(ms(push)), alarms().map { it.triggerAtTime }); assertNull("no alarm sign all day", alarms().single().alarmClockInfo)
+    assertNull(train()); assertEquals(listOf(ms(push)), alarms().map { it.triggerAtTime }); assertNotNull("on the minute", alarms().single().alarmClockInfo)
     sleep(push)
     assertEquals("Push", title(train()!!)); assertEquals("Time to train.", text(train()!!)); assertEquals(Surfaces.CH_TRAIN, train()!!.channelId)
-    assertEquals(listOf(ms(pull)), alarms().map { it.triggerAtTime })
+    assertEquals(listOf(ms(pull.minusMinutes(75))), alarms().map { it.triggerAtTime }); assertNull("no alarm sign for days", alarms().single().alarmClockInfo)
     notifications.cancelAll(); call("look"); BootReceiver().onReceive(app, Intent(Intent.ACTION_TIMEZONE_CHANGED)); settle()
     assertNull("said once", train())
     plan(); assertEquals("nothing planned, nothing set", 0, alarms().size)
@@ -231,10 +231,28 @@ class CorePhoneTest {
 
   @Test fun `a reminder set at six says nothing about five, and a phone that was off says it only while it helps`() {
     val five = at(-60); val next = at(1440)
-    plan(says(five, "Push"), says(next, "Pull")); assertNull(train()); assertEquals(listOf(ms(next)), alarms().map { it.triggerAtTime })
+    plan(says(five, "Push"), says(next, "Pull")); assertNull(train()); assertEquals(listOf(ms(next.minusMinutes(75))), alarms().map { it.triggerAtTime })
     restart(1440 * 60_000L + 30 * 60_000L); assertEquals("half an hour late", "Pull", title(train()!!))
     plan(says(at(60), "Legs")); assertNull("another list: the old card goes", train())
     restart(4 * 3_600_000L); assertNull("three hours late", train()); assertEquals(0, alarms().size)
+  }
+
+  @Test fun `the last stretch is an alarm clock's, so it comes on the minute however late the ordinary one was (OnePlus, 24 Dec)`() {
+    fun set(at: LocalDateTime, clock: Boolean) = alarms().single().let { assertEquals(ms(at), it.triggerAtTime); assertEquals(clock, it.alarmClockInfo != null) }
+    val push = at(300); plan(says(push, "Push")); set(push.minusMinutes(75), false)
+    // the phone kept it waiting for an hour: nothing is said yet, and from here it is exact
+    sleep(push.minusMinutes(75), 60 * 60_000L); assertNull(train()); set(push, true)
+    // moved to later, back again, off
+    val later = push.plusMinutes(180); plan(says(later, "Push")); set(later.minusMinutes(75), false)
+    plan(says(push, "Push")); set(push, true)
+    // the phone starts again, and the clock is set back and forth
+    restart(5 * 60_000L); set(push, true)
+    setClock(-3 * 3_600_000L); BootReceiver().onReceive(app, Intent(Intent.ACTION_TIME_CHANGED)); settle(); set(push.minusMinutes(75), false)
+    setClock(3 * 3_600_000L); BootReceiver().onReceive(app, Intent(Intent.ACTION_TIME_CHANGED)); settle(); set(push, true)
+    // Aven is opened in the last stretch, before the ordinary one has come: it takes over there and then
+    sleep(push); assertEquals("Push", title(train()!!)); assertEquals(0, alarms().size)
+    val pull = at(100); plan(says(pull, "Pull")); set(pull.minusMinutes(75), false); pass(40 * 60_000L); call("look"); settle(); set(pull, true)
+    plan(); assertEquals(0, alarms().size)
   }
 
   @Test fun `the card goes when its training is done, and stays while it is ahead`() {

@@ -88,7 +88,7 @@ function moveDay(c: LocalContext, records: AnyRecord[], what: string): ModelRepl
   if (said.length && !sport && !fits.length) return;
   const is = (i: PlannedItem) => (sport ? i.sport === sport : !!i.routine && (!said.length || fits.some((r) => baseId(r) === baseId(i.routine!))));
   const weekStart = c.e.all('settings')[0]?.weekStart ?? 1;
-  const open = (i: PlannedItem) => i.state === 'planned' || i.state === 'notLogged';
+  const open = (i: PlannedItem) => i.state === 'planned' || i.state === 'notLogged' || (i.state === 'instead' && i.day === c.today);
   // the days it is on: a week back when nothing is logged for it, and the next two weeks
   const all = [...notLogged(records, c.today), ...weekPlan(records, c.today, c.today, 15).flatMap((d) => d.items)].filter((i) => is(i) && open(i))
     // "this week's push" is not last Sunday's

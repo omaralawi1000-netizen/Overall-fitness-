@@ -337,14 +337,14 @@ function caught(l: Look, today: string, days: number, early?: PlannedItem): { op
 
 /**
  * The planned one somebody means by "push" or "wrestling": the nearest to today, within a week back (when nothing is logged
- * for it) and two weeks ahead. Of two as near, the one that has passed.
+ * for it) and two weeks ahead; today's too when another workout was done instead of it. Of two as near, the one that has passed.
  */
 export function whichOne(records: AnyRecord[], o: { today: string; routineId?: string; sport?: ActivityType }): PlannedItem | undefined {
   const l = look(records);
   const id = o.routineId && (l.routines.get(o.routineId)?.basedOn ?? o.routineId);
   const is = (i: PlannedItem) => (id ? !!i.routine && baseId(i.routine) === id : i.sport === o.sport);
   const past = notLogged(records, o.today).find(is);
-  const ahead = Array.from({ length: 15 }, (_, n) => dayOf(l, addDays(o.today, n), o.today).items).flat().find((i) => is(i) && i.state === 'planned');
+  const ahead = Array.from({ length: 15 }, (_, n) => dayOf(l, addDays(o.today, n), o.today).items).flat().find((i) => is(i) && (i.state === 'planned' || (i.state === 'instead' && i.day === o.today)));
   if (!past || !ahead) return past ?? ahead;
   return diffDays(o.today, past.day) <= diffDays(ahead.day, o.today) ? past : ahead;
 }
@@ -551,6 +551,8 @@ const has = (d: Draft, day: string, r: Routine, not?: string) => d.day(day).item
 /** What would be on a day twice if two days traded their main workouts. */
 const tradeTwin = (d: Draft, x: PlannedItem | undefined, a: string, y: PlannedItem | undefined, b: string) => (x && has(d, b, x.routine!)) ?? (y && has(d, a, y.routine!));
 const settled = (i: PlannedItem | undefined) => !!i && (i.state === 'now' || i.state === 'done' || i.state === 'instead');
+/** Itself done or under way. One another workout was done instead of is still to do, so it can be moved, traded or skipped. */
+const fixed = (i: PlannedItem | undefined) => settled(i) && i!.state !== 'instead';
 
 // ── setting, skipping, adding ────────────────────────────
 
@@ -576,13 +578,13 @@ export function setDay(records: AnyRecord[], o: { today: string; day: string; ro
     d.p.cleared = d.p.cleared.filter((x) => x !== o.day);
     if (deepEqual({ ...d.p, earlier: 0 }, d.l.plan && { ...d.l.plan, earlier: 0 })) return no('nothing');
     // today's is done or under way: today keeps it, the new week starts next time
-    const kept = settled(today) && today!.state !== 'instead';
+    const kept = fixed(today);
     if (kept) d.place(first, { routine: today!.routine!, origin: today!.originDay });
     d.merge();
     return d.done('plan.set', `Every ${dayName(o.day)}: ${says}`, { startsOn: kept ? addDays(first, 7) : first });
   }
   const was = d.item(o.day, 'main');
-  if ((settled(was) && was!.state !== 'instead') || (!routine && d.day(o.day).items.some((i) => i.routine && (i.state === 'now' || i.state === 'done')))) return no('done');
+  if (fixed(was) || (!routine && d.day(o.day).items.some((i) => i.routine && (i.state === 'now' || i.state === 'done')))) return no('done');
   if (was && routine && was.routine!.id === routine.id) return no('nothing');
   const beside = routine && has(d, o.day, routine, 'main');
   // it stands beside the main one: now it is the main one
@@ -606,7 +608,7 @@ export function doInstead(records: AnyRecord[], o: { today: string; day: string;
   if (d.paused(o.day)) return no('paused');
   const was = d.item(o.day, 'main');
   if (was && baseId(was.routine!) === baseId(routine)) return no('nothing');
-  if (settled(was) && was!.state !== 'instead') return no('done');
+  if (fixed(was)) return no('done');
   if (d.day(o.day).items.some((i) => i.routine && baseId(i.routine) === baseId(routine) && (i.state === 'done' || i.state === 'now'))) return no('done');
   const dayHas = has(d, o.day, routine);
   let to: string | undefined;
@@ -649,7 +651,7 @@ export function skip(records: AnyRecord[], o: { today: string; day: string; key:
   const d = new Draft(records, o.today);
   const i = d.item(o.day, o.key);
   if (!i) return no('notPlanned');
-  if (settled(i)) return no('done');
+  if (fixed(i)) return no('done');
   takeOff(d, i);
   return d.done('plan.skip', `Skipped ${named(i)} on ${dated(o.day)}`);
 }
@@ -741,7 +743,7 @@ export function move(records: AnyRecord[], o: { today: string; day: string; key:
 }
 
 function moveLift(d: Draft, i: PlannedItem, o: { to: string; clash?: Clash }): Edit | Refused {
-  if (over(d, i)) return no('done');
+  if (i.state !== 'instead' && over(d, i)) return no('done');
   if (i.day === o.to) return no('nothing');
   const there = d.item(o.to, 'main');
   const twin = has(d, o.to, i.routine!);
@@ -934,7 +936,7 @@ function moveSport(d: Draft, i: PlannedItem, o: { to: string; scope: Scope; clas
     let displaced: Edit['displaced'];
     if (o.clash === 'swap') {
       const x = d.item(i.day, 'main'), y = d.item(o.to, 'main');
-      if (settled(x) || settled(y)) return no('done');
+      if (fixed(x) || fixed(y)) return no('done');
       const twin = tradeTwin(d, x, i.day, y, o.to);
       if (twin) return no('already', { by: twin });
       if (x || y) { d.swap(i.day, o.to); if (y) displaced = { routineId: baseId(y.routine!), to: i.day }; }
@@ -1038,7 +1040,7 @@ export function swapDays(records: AnyRecord[], o: { today: string; a: string; b:
   if (o.a < o.today || o.b < o.today) return no('past');
   if (d.paused(o.a) || d.paused(o.b)) return no('paused');
   if (!x && !y) return no('notPlanned');
-  if (settled(x) || settled(y)) return no('done');
+  if (fixed(x) || fixed(y)) return no('done');
   if (x && y && baseId(x.routine!) === baseId(y.routine!)) return no('nothing');
   const twin = tradeTwin(d, x, o.a, y, o.b);
   if (twin) return no('already', { by: twin });

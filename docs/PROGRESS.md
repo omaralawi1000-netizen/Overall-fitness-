@@ -180,6 +180,12 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     stood empty until Aven was closed and opened again (15 of that Thursday's 32 checks fell with it). Nothing was lost. An old fault, seldom, never once the app has been opened.
     Now the folder is made first, opening is tried a second time by itself, and the rehearsal opens Aven new eight times in a row.
   - **Undo has one length in the whole app, ten seconds** (`note` in `src/motion/tokens.ts`). It was eight; on the OnePlus Home's felt like four. Home's counts from when the tick has been drawn.
+  - **Home stays on a late dinner.** A dinner logged after the workout stood at its usual hour before, then jumped past the workout, and the page stayed on the place instead of the moment. Now what has happened stands at its own time, never in the future, and the page follows the moment by name (`timetable` in `src/home/moments.ts`, `reorder` in `home.js`).
+  - **A note steps aside for a sheet** that opens after it (a food, the number pad, a menu) and comes back with its Undo when the sheet has closed.
+  - **The reminder to train on the minute.** The OnePlus gives an ordinary alarm up to an hour of slack, exact or not. So an ordinary one goes off 75 minutes before and sets an alarm clock's, whose sign shows only for that last stretch (`Remind.kt`).
+  - **A planned workout another one was done instead of** can be moved, traded or skipped, by hand and by the Coach; before, "It's already done", and the Coach took next week's.
+  - **A pull-up's record says its extra weight.** Known and left: in the workout a heavier extra weight counts as a best, on the finish screen, Home and the Coach only more reps do.
+  - For the polish: the Move sheet is full height and more than half empty.
   - **One rule for counting sets:** "9 sets" of a workout is every set ticked, warm-ups too, as on Train, in the workout and on the lock screen (`Workout.ticked`). Weeks, muscles and progress count working sets, and a screen that shows those says "working sets".
 
 ## Session: he keeps talking after the rest (23 Dec 2026; branch `claude/project-thread-57s5s3`, on `claude/project-thread-jh9bwa`)

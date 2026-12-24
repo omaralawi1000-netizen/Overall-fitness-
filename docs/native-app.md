@@ -876,6 +876,12 @@ Opening and looks (all changed after the round of 23 Dec):
    c) Finish a short first workout: Home says its name once. d) In a workout tap the weight, close, tap the reps: the pad opens on the one tapped, big and in the list. e) Add exercise, type "zzz": it says nothing is called that.
    f) Food: swipe the week's row to the right: a week earlier, the same weekday; to the left: back, never past today. Touch the page while it moves: the row comes back too. A tap on a day still works.
    g) Undo stands ten seconds everywhere: on Home after Log, on Food, on Train, in Settings.
+   h) The usual dinner not logged, a workout just finished: on Home swipe back to dinner, Log: the page stays on dinner with its Undo in sight and its header is never "in 20 min"; Undo: still on dinner. The same on breakfast in the evening.
+   i) Remove a food, open the next one at once: nothing lies on Breakfast, Lunch, Dinner; close it: the Undo is back for ten seconds. In a workout, delete a set, tap a weight: nothing lies on the number pad.
+   j) A pull-up set with +12.5 kg that is a best: "★ Best" in full. Finish: "12 reps, +12.5 kg, was 11, +10 kg".
+   k) Your week: do another workout than today's, then Move today's to tomorrow; also "move legs to tomorrow" to the Coach. Your log, delete a workout: the page goes back by itself, with Undo.
+38. The reminder to train on the minute (24 Dec). a) Set one 3 minutes ahead, lock: within a second or two of the minute; the alarm sign shows until then. b) Set one 2 hours ahead: no alarm sign; the phone's alarm list (`adb shell dumpsys alarm`, `dev.aven2.core.TRAIN`)
+   has an ordinary one 75 minutes before it. Leave the phone locked and still: from about an hour before, the sign; the card on the minute. c) Restart the phone in between, and move the workout to tomorrow in between: the same, and no sign left behind.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

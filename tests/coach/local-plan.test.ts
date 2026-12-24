@@ -6,7 +6,7 @@ import { apply, check } from '../../src/coach/actions';
 import type { ModelReply } from '../../src/coach/coach';
 import { editRoutine, resetDay } from '../../src/engine/routines';
 import { dayPlan, weekPlan } from '../../src/engine/week';
-import { finishSession } from '../../src/engine/workout';
+import { finishSession, startSession } from '../../src/engine/workout';
 import { clock, fresh, TZ } from '../engine/helpers';
 
 // Tuesday 22 December 2026. Push A Monday (missed yesterday), Pull Wednesday, Legs Friday; wrestling Tuesday and Thursday.
@@ -108,6 +108,18 @@ describe('move a planned day in words', () => {
     expect(on(from)).not.toContain(what);
     expect((await say('undo')).did).toHaveLength(1);
     expect(all()).toEqual(before);
+  });
+
+  it('moves one that another workout was done instead of (OnePlus, 24 Dec)', async () => {
+    const { e, c, say, on } = await week();
+    c.set(Date.parse(`${WED}T10:00:00+01:00`));
+    const s = startSession({ now: c.now(), day: WED, name: 'Push B', routineId: 'Push B', slots: [{ exerciseId: 'bench-press', sets: [{}] }] });
+    await e.commit({ type: 's', label: 's', ops: s.ops });
+    await e.commit({ type: 'f', label: 'f', ops: finishSession(e.get<'session'>(s.id)!, c.now() + 1) });
+    c.tick(60_000);
+    const r = await say('move pull to tomorrow');
+    expect(r.did, r.text).toHaveLength(1);
+    expect([on(WED), on(THU)]).toEqual([[], ['Pull', 'wrestling']]);
   });
 
   it('moves today’s workout of a rotation too (Codex, PR #199)', async () => {

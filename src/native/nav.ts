@@ -118,6 +118,9 @@ export function goBack(): boolean {
   return false;
 }
 
+/** The pushed screen that shows goes, whatever sheet is still open over it: what it was about has been deleted. */
+export const leaveScreen = () => { if (state.stack.length) (back.popTop ?? pop)(); };
+
 // ── What other parts do, by name ──────────────────────────────
 // The part that owns a job registers it (the workout screen registers startWorkout, the food screen openFood ...), so the
 // home and the Coach can ask for it without knowing where it lives. Until a part registers, its tab opens.

@@ -261,6 +261,15 @@ describe('the week', () => {
     await make(p, st('move', { routine: 'pull', to: 'saturday', when: 'swap' }));
     expect([p.on(THU), p.on(SAT)]).toEqual([['Legs'], ['Pull']]);
   });
+  it('one that another workout was done instead of can still be moved, not next week\'s in its place (OnePlus, 24 Dec)', async () => {
+    const p = await person(), id = await p.start('pull');
+    await p.done(id, 'barbell-row');
+    await p.e.commit({ type: 'f', label: 'f', ops: finishSession(p.e.get<'session'>(id)!, p.c.now() + 1) });
+    const r = await make(p, st('move', { routine: 'push', to: 'tomorrow' }));
+    expect(r.saved, r.says[0]).toBe(true);
+    expect([p.on(TODAY), p.on(WED), p.on(TUE2)]).toEqual([[], ['Push', 'wrestling'], ['Push']]);
+    await r.undo();
+  });
   it('a whole new plan is one change: the workouts and the week, with one Undo', async () => {
     const p = await person();
     const r = await make(p, st('new', { routine: 'Upper', to: 'bench press 3x5-8, rest 180, barbell row 3x8-10, plank 3x45s' }), st('new', { routine: 'Lower', to: 'squat 3x5-8, leg curl 3x10-12' }), st('week', { to: 'monday rest, tuesday Upper, thursday Lower, saturday Upper' }));

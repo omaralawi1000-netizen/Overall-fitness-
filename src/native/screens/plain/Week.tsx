@@ -111,7 +111,7 @@ export function WeekPage() {
         <Section key={p.day} title={dayText(p.day, d.today)}>
           <Rows items={[
             ...p.items.map((i) => ({ key: i.key, label: nameOf(i), sub: [i.time, i.from === 'moved' ? L(`moved from ${dateText(i.originDay ?? p.day)}`, `flyttet fra ${dateText(i.originDay ?? p.day)}`) : '', i.onlyToday ? L('changed for this day', 'ændret for denne dag') : ''].filter(Boolean).join(' · ') || undefined, value: ITEM[i.state], onPress: () => openItem(d, i) })),
-            { key: 'day', label: p.items.length ? L('Change this day', 'Skift dagen') : STATE[p.state], sub: p.unplanned.length ? L(`${p.unplanned.length} logged that wasn’t planned`, `${p.unplanned.length} logget, som ikke var planlagt`) : undefined, onPress: () => openDaySheet(d, p) },
+            { key: 'day', label: p.items.length ? L('Change this day', 'Skift dagen') : STATE[p.state], sub: p.unplanned.length ? L(`${p.unplanned.length} logged that ${p.unplanned.length === 1 ? 'wasn’t' : 'weren’t'} planned`, `${p.unplanned.length} logget, som ikke var planlagt`) : undefined, onPress: () => openDaySheet(d, p) },
           ]} />
         </Section>
       ))}
