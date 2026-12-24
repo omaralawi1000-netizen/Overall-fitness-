@@ -1,6 +1,6 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00, last changed 16:30. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 16:45. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
 - **The session has started, in small steps** (section 1). No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
@@ -41,7 +41,7 @@ The session does not invent new screens: designing and polishing at the same tim
 ### Where his answer changes the work
 - [x] **The workout: is it the floor with the man's shadow?** Taken as settled. He was shown that picture and asked, and said "we can always polish the floor" (24 Dec 16:13). That it means yes is the coordinator's reading (section 7).
 - [ ] **The Coach: does he answer on the screen you are on, or does talking open a page of its own?** *Claude's* pick: on the screen you are on (section 11).
-- [ ] **The Coach: does it open quiet, with Talk as a button of its own?** Proposed to him 24 Dec 16:13, no answer yet (section 11, "Voice and chat").
+- [ ] **The Coach opens quiet, with Talk as a button of its own.** The working version: build and draw it that way, he judges it when he has felt it. Not his yes (section 11, "Voice and chat").
 - [ ] **Home's number: does the rule fit, and are the other twelve places right?** He has only spoken about the forest (section 3).
 - [ ] **The lock screen card:** pictures sent 24 Dec 04:38, no answer (section 8).
 
@@ -241,7 +241,7 @@ His words, 24 Dec 04:54: "I mean, they look fine, but they can also be polished 
 
 ### Talking to the Coach here
 His words: "I want to log food by voice. That's like a main thing I want to do." And: "if I say um, I've ate 5 rice cakes, it knows what I'm talking about... and it uses logic. Instead of just being dumb." (23 Dec 04:23). "Say it out loud, like 500 grams of skyr, 200 grams of blueberries" (24 Dec 03:00). How talking works everywhere is in section 11; this is what Food needs on top.
-- [ ] **How he starts:** the microphone in Add food, always in sight (drawn). The round Coach button is on the same screen, so there are two ways in. *Claude's* answer: both open the same Coach with the same look. The microphone listens for food at once: tap, say it, it is logged. That is one sentence and never opens a live talk (part of the proposal in section 11, "Voice and chat"). Never a second kind of voice box.
+- [ ] **How he starts:** the microphone in Add food, always in sight (drawn). The round Coach button is on the same screen, so there are two ways in. *Claude's* answer: both open the same Coach with the same look. The microphone listens for food at once: tap, say it, it is logged. That is one sentence and never opens a live talk (the working version in section 11, "Voice and chat"). Never a second kind of voice box.
 - [ ] **What moves while it listens and answers:** open. Only what it must not be is said: "there's obviously no water there, and you try to duplicate it with water on the floor" (24 Dec 15:50, section 11). *Claude's* suggestion, told to him: the light and the shadows, maybe steam.
 - [ ] **How the food lands:** open, he hasn't said. *Claude's* suggestion: the bowl comes up with what he said, slides into its meal, and the calories count down in the same movement. A food without a photo is an empty plate with a fork, never a wrong picture.
 - [ ] **Fix and Undo:** amounts he said are logged at once and can be changed right after, in the same line that has Undo. An estimate says that it is one.
@@ -343,7 +343,7 @@ He turned down the small opened cards, 23 Dec 23:47: "There's a fuck ton of data
 - [ ] **On the picked floor, not on Train's room.** The sketch he loved shows a set with the bench and the mountain behind it. The floor is newer. It already has window light, so that light can move with the voice, as long as the man's shadow stays readable (*Claude's*).
 - [ ] What the sketch does and he loved as a whole: "Got nine." puts a big 9 in the place, says "Nine!", logs the set with Undo, then says the next weight. Coming from the same Coach button beside Log.
 - [ ] In a loud gym: two big buttons to pick from when it is unsure (*Claude's* rule on that page). It must never guess a set. A set said wrong is fixed without losing it (2 Nov 20:19).
-- [ ] A machine is taken: one line, typed or said, and the swap comes up with a button (from the proposal in section 11).
+- [ ] A machine is taken: one line, typed or said, and the swap comes up with a button (from the working version in section 11).
 
 **Not picked:** the gym wall, the statue and the steps. He had praised all three (24 Dec 03:09), so keep their files: `aven2/workout-three-fresh-2026-12-24/`, `aven2/workout-four-moving-2026-12-24/`.
 
@@ -395,27 +395,30 @@ What works already but has no button in the design now stands under its own scre
 
 **And a chat beside it,** just as good. 24 Dec 16:03: "It's still a good idea we have that chatbot, right? Because I still want it, to be intelligent, very intelligent, and think about things and make the best plan for me and for which one who's using the thing. I want it to be a very good experience and a polished experience."
 
-### Voice and chat, one Coach (being settled)
-He asked: "When should we ever use the live voice compared to the normal?" (24 Dec 16:05), and "can I just mute the voice model also? So it's just, text" (16:07), the best for everybody without wasting money. The thread "Plan the best voice and chat Coach" owns this. **Its proposal, no answer from him yet** (`coach/TALK-AND-TYPE.md` on branch `claude/project-thread-750668`; it replaces the coordinator's "hold to say one thing, tap to talk"):
-- [ ] **It opens quiet.** You type, or tap the microphone and say one thing. The answer is words on the screen. Logging is always this way.
+### Voice and chat, one Coach (a working version)
+He asked: "When should we ever use the live voice compared to the normal?" (24 Dec 16:05), and "can I just mute the voice model also? So it's just, text" (16:07), the best for everybody without wasting money. The thread "Plan the best voice and chat Coach" owns this. **We go ahead with this until he has felt it. It is not his yes,** and no voice has been tried yet (`coach/TALK-AND-TYPE.md`, branch `claude/project-thread-750668`, PR 222):
+- [ ] **It opens quiet,** always, also if the last talk was out loud. You type, or tap the microphone and say one thing. The answer is words on the screen. Logging is always this way.
 - [ ] **Talk** is the biggest button there: a real back-and-forth, out loud. Only when he taps it, never by itself. For the first open and for talking something through.
-- [ ] **Quiet**, the same button while it talks, is the mute: the voice stops and the same conversation goes on in text.
+- [ ] **Quiet**, the same button while it talks, is the mute: the live line closes and the same conversation goes on in text.
+- [ ] **Typing in the middle of a talk** stops the voice, and the answer comes on the screen. Speak again and the talk goes on.
+- [ ] **A talk closes by itself** after two minutes of silence. The conversation stays, one tap opens it again.
 - [ ] Holding the Coach button on any screen says one thing at once. A shortcut, never the only way.
 
-**What that needs drawn, whichever way he answers.** The picked sketch only shows the talk out loud:
-- [ ] **The place that answers when nobody speaks.** What moves when he types and reads? This is the way he will meet it most, if he says yes. *Claude's* suggestion: the same place and the same big number or word, only calmer.
+**What that needs drawn.** The picked sketch only shows the talk out loud:
+- [ ] **The place that answers when nobody speaks.** What moves when he types and reads? This is the way he will meet it most. *Claude's* suggestion: the same place and the same big number or word, only calmer.
 - [ ] **The chat itself:** writing with the keyboard up, the words of both, scrolling back. Text he can read on all 13 places, by day and by night.
 - [ ] **From voice to chat and back without losing the thread:** one conversation, what was said stands there as text, an answer that was cut off is finished in text. One movement, not a new page.
 - [ ] **Reading a plan:** a whole week or a new program stands on the screen, also when he asked out loud, with one button to say yes. It has to be a plan you can read, not a long message.
 - [ ] **Longer answers:** short first, the rest one tap away.
 - [ ] **Photos:** sending a meal, a label, a machine or a program, and what comes back. The built Coach can read all four (`INVENTORY.md`), the picked look doesn't show it.
-- [ ] **While it thinks hard:** a plan can take 6 to 20 seconds. It must look like thinking, not like waiting.
+- [ ] **Talk or quiet, seen at once:** the one button in both states, and what it looks like when a talk closes by itself. Nobody should wonder if it still listens.
+- [ ] **While it thinks hard:** a plan can take 6 to 20 seconds. It says the first real thing it sees, you can keep talking, and the plan lands on the screen. It must look like thinking, not like waiting.
 
 ### How talking works, on every screen
 He loved it as a whole, so what it shows is the start. He has not spoken about its parts. Everything else is open for the session, with *Claude's* suggestion where there is one. What Food, Health, Home, Train and the workout need on top stands under those screens.
 - [ ] **Where it happens: on the screen you are on, or on a page of its own?** He hasn't said, and it changes the work (section 1). *Claude's* pick: on the screen you are on. The widgets step aside, the place answers, and when you close it the new thing is there. That fits "The coach is the overall app... It's everywhere" (22 Dec 00:57), and it is why every place needs its own answer.
-- [ ] **How he starts:** one tap on the round Coach button, bottom right, on the same spot on every screen (drawn on all of them). If it then listens or waits quietly is the question above. It listens only after a tap: always listening failed in the old app, it reacted to him talking to others (`LESSONS.md` 15).
-- [ ] **While he talks:** the place moves with his voice, and his words stand at the bottom as he says them. Shown.
+- [ ] **How he starts:** one tap on the round Coach button, bottom right, on the same spot on every screen (drawn on all of them). That opens the Coach quietly, it doesn't listen yet (the working version above). It listens only after a tap on the microphone or Talk: always listening failed in the old app, it reacted to him talking to others (`LESSONS.md` 15).
+- [ ] **While he talks out loud:** the place moves with his voice, and his words stand at the bottom as he says them. Shown.
 - [ ] **While it looks something up:** he wants it to "take a look, and think and search and everything like that while you talk to them" (24 Dec 05:00). Law 3 says you see at once that it works. Not drawn.
 - [ ] **While it answers:** its words at the top, the big number or word rises in the place, and he can cut in ("No, Friday."). Shown.
 - [ ] **What it did:** one line with a tick, what changed, and Undo. Shown. It must be the shared Undo (section 2).
@@ -423,8 +426,8 @@ He loved it as a whole, so what it shows is the start. He has not spoken about i
 - [ ] **It shows, not only tells:** a curve or a comparison in the answer when that explains better (his ask, 1 Nov 12:16). Not drawn in this look.
 - [ ] **How it speaks first:** small questions and suggestions that come up around the app (23 Dec 04:33), answered with a tap. How often: "That's dynamic. The coach knows that." (6 Dec 20:37). Only its lines of text have a proposal, the look is open.
 - [ ] **When it doesn't hear you, has no internet or no key:** simple logging still works then, but no picture shows it.
-- [ ] **Sound:** the page has a button for it. By the proposal above it never speaks out loud by itself.
-- [ ] **Typing** is a small button at the bottom left in the sketch. By the proposal above it is the other way round: quiet first, Talk as the big button.
+- [ ] **Sound:** the page has a button for it. In the working version it never speaks out loud by itself.
+- [ ] **Typing** is a small button at the bottom left in the sketch. In the working version it is the other way round: quiet first, Talk as the big button.
 - [ ] Its mood follows how he is doing: "harsh on me" if he is far behind, "casual" on a normal day, "nice" when he does well (27 Oct 18:10). The place could follow that a little (*Claude's*). Never red, never a grade.
 
 ### To polish
