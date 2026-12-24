@@ -4,7 +4,7 @@
 
 24 Dec 2026, 03:50. Omar, 03:41: **"The big number is not how I want it, but let's just settle it. That's a little polish we can do in the big polish one."**
 
-So Home's look is settled, the number is not. It is not a yes to the live app. What exactly is wrong with the number he has not said; the coordinator asked him at 03:41. **Read his answer before touching it.**
+So Home's look is settled, the number is not. It is not a yes to the live app. At 03:56 he said how the number should be: big, behind the scene, like before. **The rule and the stills are at the top of section 2. He has not seen the stills yet.**
 
 All files: shared folder `aven2/home-back-2026-12-24/` unless a path says otherwise.
 
@@ -21,7 +21,51 @@ All files: shared folder `aven2/home-back-2026-12-24/` unless a path says otherw
 - **In the test app** (branch `claude/project-thread-iod8cl`, `src/native/home/page/`): the approved Home on his real records, with the approved number, plus the glass without colour. **The smaller number is not in the app.** Two different sets of code: carry changes over one by one, never copy a whole file. The app has parts the page doesn't: `trend()` (the weight line), his own records, still pictures while it loads, a rehearsal of the first swipe.
 - All pictures of the places: `aven2/home-app-pictures-2026-12-23/home-pictures.zip`.
 
-## 2. The big number: every version he has seen
+## 2. The big number
+
+### The rule now (24 Dec, 03:56): big and part of the scene again
+
+His words, 03:49: "Does the number disappear by itself sometimes, or is there always a number?" 03:56: "Yes, use logic for everything ... we still haven't figured out on which layout it should be. Maybe we should bring it back like before. Like, it was behind the scenes, it was beautiful and everything like that. And also the forest one is also beautiful ... It has to look embedded in with all the ones. And also, like the coach quotes and the things coach say to me, it doesn't have to be embedded. Numbers can also be invented by the coach, to show me ... And words like that besides it ... Maybe it shouldn't go small if nothing touches it anyway. But if anything touches it, it can just shift up. Oh, maybe I have a big widget someday I swap to and it actually touches it. What do you suggest?"
+
+The rule told back to him from that (1, 2, 4 and 5 are his words; that 3 means small and not shifted up is Claude's suggestion, from his "Ew, bro" on version 5):
+1. Big, the approved size, and part of the scene in every place: it stands on or behind something real.
+2. On a swipe up it stays exactly where it is as long as nothing touches it.
+3. Only where a widget would touch it does it go small under the Coach's words. Never big and shifted up.
+4. When there is nothing worth showing it is gone; only the scene and the Coach's words are left.
+5. The Coach picks the number and the few words beside it ("invented" is read as chosen), always from real data, never made up. The Coach's sentence at the top is plain text, not part of the scene.
+
+**Drawn as stills, not moved, not on a link, he has not said yes to them:** `aven2/home-embedded-2026-12-24/` (README, `pictures/`, `embed.py` that makes both working pages from `page/`). Scenes, clouds and land untouched, nothing added.
+
+Where it stands (part of the screen's height at 412 x 892; `LAND` in `embed.py`):
+
+| Place | Its foot | Stands |
+|---|---|---|
+| Salt flat | 47.8 % | behind the mountain |
+| City | 54.8 % | behind the towers |
+| Mountain lake | 46.2 % | behind the white peaks |
+| Barley field | 52.2 % | on the far edge of the field, in front of the hill |
+| Island | 54.5 % | on the water in front of the island, mirrored |
+| Cliffs | 54.8 % | in the sea, behind the cliff and the rocks |
+| Ice | 41.5 % | behind the edge of the glacier |
+| Bridge | 58.6 % | on the bridge, behind the train |
+| Desert | 44.0 % | behind the dune |
+| Hot springs | 54.0 % | on the plain, the steam drifts over it |
+| Waterfall | 51.8 % | in the sea, behind the green cliff |
+| Peaks above the clouds | 50.3 % | in the sea of clouds, in front of the peaks |
+| Forest | 64.5 % | on the ground between the trunks, as he liked it |
+
+**The widgets decide rule 2.** As they are today they touch it in 7 places on 412 x 892 (city, barley, island, cliffs, bridge, hot springs, forest), in 9 on the OnePlus in the app (360 x 804: also waterfall and peaks) and in all but the ice and the desert on a small phone (360 x 708). If they begin just under the line where the numbers stand (55 % of the screen), it stays in 11 of 13 places on every size: 412 x 892, 360 x 804, 412 x 757 and 360 x 708. That costs 25 of the two small tiles' 186 height on a big phone; on a small one they become 107 high with the drawing small beside the name. Bridge and forest stand lower than that, so there it goes small. Claude's suggestion, not decided.
+
+**Still weak:**
+- The desert, the weakest: the dune covers the foot of the last digit, so a 2 at the end (112, 62.5) is hard to tell. In front of the dune it looks pasted on.
+- The cliffs: a long number (1947, 62.5) loses most of its first digit behind the cliff. The salt flat: 62.5 can be read, but only just.
+- An idea for those, not drawn: let the number step a little sideways there, so the land covers another part of it.
+- The bridge and the forest stand low, so there it always goes small on a swipe up, also with lower widgets.
+- Nothing has moved yet: not the way between big and small, not a flight between two places. Looked at: all 13 places by day with 112, opened and swiped up; 12 of them in the morning, the evening and at night. Not on a phone.
+
+Small things that came with it, in `embed.py` only: the words beside the number are always white at the waterfall (dark ones vanished on the cliff), sun and moon step aside down to the last line of those words, and the haze at the number's foot is half as strong.
+
+### Every version he has seen before that
 
 One sheet with all of them and his words: `pictures/every-number-he-has-seen.jpg`. Don't make any of these again as they are.
 
@@ -53,9 +97,9 @@ One sheet with all of them and his words: `pictures/every-number-he-has-seen.jpg
 - **Whether it must always be there.** He asked twice (21:55, 21:59) and never got to choose on Home.
 
 ### How to start (Claude's advice, not his)
-1. Get one fact from him first: is it wrong when he opens the app, or when he swipes up? Everything in the table mixes the two.
-2. If it is at rest: lay size and place side by side as stills, in the forest, at a mountain and at the bridge. The bridge is the hard one: nothing there is high enough to stand behind.
-3. If it is the swipe: look at Food and Health first. There the number shrinks up beside the title, and that he likes: "it smoothly ... shrinks, you know, the calorie level up besides the today, and that's very good here also with the food." Home is the only screen where it ends as a thing of its own in the sky. One rule for all four is what the polish session is for.
+1. Start from the rule at the top of this section and its stills, not from version 11. If he has answered on the stills, his answer wins.
+2. Get his yes on the stills first, then on how high the widgets may stand, since rule 2 hangs on it. Only then the movement.
+3. The movement has one job: from big in the scene to small under the sentence, only in the places where a widget would touch it. Food and Health already do that beside their title, and that he likes: "it smoothly ... shrinks, you know, the calorie level up besides the today, and that's very good here also with the food."
 4. Always show it beside version 1. No score.
 
 ## 3. What moves, and how
@@ -88,7 +132,7 @@ New on this page, and needed by every screen that shows a place: **dark glass in
 - **The number.** See 2.
 - **Bridge and waterfall lose pictures in a quick swipe:** 57 to 62 a second on the OnePlus, longest gap 42 ms. The unseen preparing from the app may already help; try that first.
 - **The small words beside the number** ("protein left today") lie on moving sky, so white cloud behind them is the hardest case.
-- **Widgets you can resize** (`aven2/home-widgets-resize-2026-12-23/`) still use number version 5, which is out. They wait for the new rule. He has not seen that page.
+- **Widgets you can resize** (`aven2/home-widgets-resize-2026-12-23/`) still use number version 5, which is out. They need the rule at the top of section 2: a stack that would touch the number makes it small. He has not seen that page.
 - **Never seen on his S26.** Only on the OnePlus.
 - **Kept on purpose:** the Coach's words at the top stay exactly as they are (22:32). The Coach's own look waits for him.
 
