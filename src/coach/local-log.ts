@@ -379,6 +379,7 @@ function settle(c: LocalContext, records: AnyRecord[], acts: Act[], said: string
 
 const NO = /^\s*(?:no|nope|nej|niks)(?![\p{L}])[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
 const OURS: Proposal['name'][] = ['log_water', 'log_weight', 'log_activity', 'undo_last', 'move_session', 'move_planned', 'start_workout'];
+const SURE = whole('yes|yeah|yep|yup|do|set|both|all|go|ja|jo|jep|gør|sæt|gem|kør');
 /** "yes" or "no" to the button under the last answer: that change, at once. When the answer asked more than that one thing, or
  * something else, the model reads it. "yeah" to a beginner's plan took the model 14.9 seconds (24 Dec). */
 export function localYesNo(c: LocalContext, text: string): ModelReply | undefined {
@@ -387,7 +388,8 @@ export function localYesNo(c: LocalContext, text: string): ModelReply | undefine
   const asked = questions === 1 ? OFFERS.test(last!.text) && !EITHER.test(last!.text) : !!c.voice && !questions;
   if (!offer || !(asked || (pending.length === 1 && (c.noKey || OURS.includes(offer.proposal.name))))) return;
   if (NO.test(text)) return say(c, 'Okay, I’ll leave it.', 'Okay, jeg lader det være.');
-  if (!accepts(text)) return;
+  // after a quick log in between, "okay" is about the log
+  if (!accepts(text) || (!questions && !last!.text.includes('(Apply button shown: ') && !SURE.test(text))) return;
   const actions = pending.map((x) => ({ how: 'do' as const, ...x.proposal }));
   return offer.proposal.name === 'change_plan' ? { ...say(c, 'Done.', 'Klaret.'), actions } : say(c, 'Okay.', 'Okay.', actions);
 }

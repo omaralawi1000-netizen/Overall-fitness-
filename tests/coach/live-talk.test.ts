@@ -232,6 +232,42 @@ describe('what is handed over', () => {
     expect(asked.length).toBeLessThanOrEqual(2);
   });
 
+  const three = (): ModelReply => say('Eat 2,000 calories, 175 grams of protein and three litres of water. Want me to set those?', { how: 'offer', name: 'set_target', key: 'kcal', value: 2000 }, { how: 'offer', name: 'set_target', key: 'protein', value: 175 }, { how: 'offer', name: 'set_target', key: 'waterMl', value: 3000 });
+  it.each([['answered by the voice itself', undefined], ['handed over', 'd2']])('a no drops the offer, %s: a later "sounds good" saves nothing', async (_n, id) => {
+    const { live, e } = await setup([three(), ...(id ? [say('Fine, they stay.')] : []), say('Good.')]);
+    live.start();
+    live.heard([me('what should my targets be?')], 'd1');
+    await live.done();
+    const was = e.all('settings')[0].targets;
+    live.heard([coach('Two thousand calories, one seventy five protein, three litres. Want me to set those?'), me('No, keep them as they are.')], id);
+    await live.done();
+    live.heard([coach('Okay. Push is today, start with the bench.'), me('Alright, sounds good.')], 'd3');
+    await live.done();
+    expect(e.all('settings')[0].targets).toEqual(was);
+  });
+
+  it("a yes to the voice's own new question is not a yes to the offer before it", async () => {
+    const { live, e } = await setup([three(), say('Good, start with the bar.')]);
+    live.start();
+    live.heard([me('what should my targets be?')], 'd1');
+    await live.done();
+    const was = e.all('settings')[0].targets;
+    live.heard([coach('Are you warmed up?'), me('Yes.')], 'd2');
+    await live.done();
+    expect(e.all('settings')[0].targets).toEqual(was);
+  });
+
+  it('a yes to one of the things offered sets that one', async () => {
+    const { live, e, asked } = await setup([three()]);
+    live.start();
+    live.heard([me('what should my targets be?')], 'd1');
+    await live.done();
+    live.heard([coach("Let's start small. Shall I set the calorie target?"), me('Yes, do that.')], 'd2');
+    await live.done();
+    expect(e.all('settings')[0].targets).toMatchObject({ kcal: 2000, protein: 170, waterMl: 2500 });
+    expect(asked).toHaveLength(1);
+  });
+
   it('a handover without new words joins what is being worked on', async () => {
     const wait = gate();
     const { live, said, asked } = await setup([wait.wait]);

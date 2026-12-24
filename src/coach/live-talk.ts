@@ -19,6 +19,7 @@ import { accepts, withoutOfferLine } from './coach';
 import { buildFacts, renderFacts } from './facts';
 import { dated } from './look-back';
 import { currentSlot } from './own-log';
+import { sentencesOf } from './language';
 import { privateTurn } from './privacy';
 import { tells } from './untrusted';
 
@@ -51,7 +52,9 @@ const DONE = /\d|(?<!\p{L})(?:an?|en|et|one|two|three|four|five|six|half|couple|
 const tellsSomething = (text: string) => tells('log_food', text) && text.trim().split(/\s+/u).length > 1 && !accepts(text);
 /** "mm-hmm" while they talk is listening, not a turn */
 const LISTENING = /^\W*(?:mm+|m?hm+|mm-?hmm|uh-?huh|yeah|yep|right|okay|ok|ja|jo|nå)\W*$/iu;
-const words = (t: string) => new Set(t.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []);
+/** without the numbers: the voice says "twenty one fifty" where the answer has 2,150 */
+const NUMBER = /^(?:\d+|(?:four|five|seven|eight|nine|eleven|twelve|\p{L}+teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand|point|half)\p{L}*)$/u;
+const words = (t: string) => new Set((t.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []).filter((w) => !NUMBER.test(w)));
 /** the same thing said again: half of its telling words are in the answer it was given */
 const echoes = (said: string, answer: string) => { const s = [...words(said)], a = words(answer); return s.length > 0 && s.filter((w) => a.has(w)).length * 2 >= s.length; };
 const DETAILS = /want the details\?|vil du have detaljerne\?/iu;
@@ -251,10 +254,15 @@ export function liveTalk(o: LiveOptions) {
      * answered by itself, so only something they did that should be written down is acted on, quietly.
      */
     heard(lines: readonly Line[], id?: string): void {
-      const first = lines.findIndex((l) => l.who === 'me');
       // the voice saying an answer in its own words: the talk has that answer already
-      const fresh = lines.filter((l, i) => l.who === 'me' || !given.some((g) => (first < 0 || i < first) || echoes(l.text, g)));
-      if (lines.some((l) => l.who === 'coach')) given = first < 0 || lines.at(-1)!.who === 'coach' ? given : [];
+      // it is no echo when it isn't half in there, and a question of its own that it adds is what a "yes" answers
+      const fresh = lines.flatMap((l) => {
+        const g = l.who === 'coach' && given.find((x) => echoes(l.text, x));
+        if (!g) return [l];
+        given = given.filter((x) => x !== g);
+        const own = sentencesOf(l.text).filter((x) => x.includes('?') && !echoes(x, g)).join(' ');
+        return own ? [{ ...l, text: own }] : [];
+      });
       const all = [...loose, ...fresh], turn = cut(all);
       if (!turn) {
         loose = all;

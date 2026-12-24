@@ -16,10 +16,10 @@ import { savedItems } from '../food/items';
 import type { MemoryCard } from '../engine/model';
 import { addDays, dayKeyAt, deviceTz, diffDays, wallClock } from '../engine/time';
 import { currentWorkouts, shortWorkoutMinutes, workoutFinish } from './short-workout';
-import { groundTargetStatements, mealDay, targetReading } from './command-scope';
+import { groundTargetStatements, names, mealDay, targetReading } from './command-scope';
 import { savedReceipt, writesDown, type Proposal } from './actions';
 import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
-import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, withoutOfferLine, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
+import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, OFFERS, withoutOfferLine, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { HURT, route, saysWhatHeDid, type Tier } from './route';
 import { weekBudget } from './week';
@@ -389,11 +389,10 @@ An offer they didn't take up stays on their screen: don't bring it up again unle
 /** it leans on something that isn't in the message: another day's meal, or the workout to be closed */
 const LEANS = /(?<!\p{L})(?:same|usual|again|like (?:yesterday|last)|as (?:yesterday|last)|finish\p{L}*|done with|samme|sædvanlige|plejer|igen|ligesom|færdig\p{L}*)(?!\p{L})/iu;
 /** the button of an earlier answer, offered once more though nobody took it up or came back to it (three times in one talk, 24 Dec). On the screen the button stays under that answer; aloud it is asked again and again */
-const offeredBefore = (label: string, before: readonly CoachTurn[], text: string, say: string): boolean => {
-  const about = (label.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((w) => !/^(?:changed|target|goal|from|kcal|ændrede|ændret|mål)$/u.test(w));
-  const named = (t: string) => about.some((w) => t.toLowerCase().includes(w));
-  return before.some((t) => t.role === 'coach' && t.text.includes('(Apply button shown: ') && t.text.split('(Apply button shown: ')[1].includes(label)) && !accepts(text) && !named(text) && !sentencesOf(say).some((x) => x.includes('?') && (named(x) || !about.length));
-};
+const offeredBefore = (offer: Offer, before: readonly CoachTurn[], text: string, say: string): boolean =>
+  before.some((t) => t.role === 'coach' && t.text.split('(Apply button shown: ')[1]?.includes(offer.label)) && !accepts(text) && !names(offer, text) && !OFFERS.test(say);
+/** "no, keep them as they are": what was offered is off the table */
+const REFUSES = /(?<!\p{L})(?:no|nope|nah|not|never|don['’]?t|leave|keep|forget|nej|niks|ikke|aldrig|lad|behold|glem)(?!\p{L})/iu;
 
 /**
  * Send one message. On success the talk is updated (the person's turn and the Coach's reply are added); on a failed call
@@ -717,7 +716,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (amount.asked && amount.open) amount.open.mealDay = mealDay(text, sheet.now.day) ?? null;
   const shown = await finishTurn(e, reply, { requestRecords, ...(o.photo?.fresh ? { photo: true } : {}), ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, before: talk.convo.at(-1)?.role === 'coach' ? talk.convo.at(-1)!.text : undefined, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
   const without = withoutOfferLine(shown.text);
-  const twice = !!o.voice && shown.offers.length > 0 && !shown.also && !!(without || shown.did.length) && offeredBefore(shown.offers[0].label, before, text, shown.text);
+  const twice = !!o.voice && shown.offers.length > 0 && !shown.also && !!(without || shown.did.length) && offeredBefore(shown.offers[0], before, text, shown.text);
   if (twice) { shown.offers = []; shown.text = without; }
   const report = !talk.untrusted && !shown.did.some((d) => d.name === 'log_activity') && trainingReport(text, sheet.now.day);
   if (report) talk.trainingReports = [...(talk.trainingReports ?? []).filter((r) => r.day !== report.day || r.activity !== report.activity), report].slice(-7);
@@ -734,7 +733,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   talk.history = [...talk.history, tier].slice(-24);
   talk.webRead = talk.webRead || (untrusted && !talk.untrusted) || undefined;
   // aloud, a quick "I just had some water" stands between the question and their yes
-  if (!(o.voice && !shown.offers.length && (twice || shown.did.length) && !accepts(text) && !shown.text.includes('?'))) talk.pending = [...shown.offers, ...(shown.also ?? [])];
+  if (!(o.voice && !shown.offers.length && (twice || shown.did.length) && !accepts(text) && !REFUSES.test(text) && !shown.text.includes('?'))) talk.pending = [...shown.offers, ...(shown.also ?? [])];
   talk.lastDid = shown.did.map((d) => d.name);
   talk.lastActions = shown.did.map((d) => d.actionId);
   const moved = shown.did.find((d) => d.proposal.name === 'move_session' || (d.proposal.name === 'move_planned' && d.proposal.key === 'main'));

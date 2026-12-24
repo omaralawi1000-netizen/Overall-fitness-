@@ -161,6 +161,13 @@ export function setsThat(p: Proposal, text: string, before = ''): boolean {
   return keys.length === 1 && keys[0] === p.key && numbersIn(text).includes(p.value);
 }
 
+/** Is a button's change what these words are about? "that calorie target" names the kcal target, "Push" the move of Push. */
+export function names(o: { label: string; proposal: Proposal }, text: string): boolean {
+  if (o.proposal.name === 'set_target') return targetWords[o.proposal.key].test(text);
+  const words = (o.label.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((w) => !/^(?:changed|moved|added|from|with|ændrede|ændret|flyttede|flyttet)$/u.test(w)), said = text.toLowerCase();
+  return words.some((w) => said.includes(w));
+}
+
 /** "want the target at 180?" "yeah": the Coach asked for exactly this change, of this target to this number */
 export function askedFor(p: Proposal, before = ''): boolean {
   if (p.name !== 'set_target' || !before.includes('?')) return false;

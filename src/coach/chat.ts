@@ -19,9 +19,10 @@ import { renderFacts } from './facts';
 import { archive, everything } from './history';
 import { dated } from './look-back';
 import { FEEDBACK_KEY, rate, type Rating } from './feedback';
-import { turnLanguage } from './language';
+import { names } from './command-scope';
+import { sentencesOf, turnLanguage } from './language';
 import { asGuest, privateTurn } from './privacy';
-import { route, type Tier } from './route';
+import { route, saysWhatHeDid, type Tier } from './route';
 import { localCoachReply, more, newTalk, refreshMemoryContext, send, type Answer, type Ask, type Talk } from './send';
 import type { FoodLookup } from './food-lookup';
 import type { Passage, Searcher } from './search';
@@ -90,6 +91,8 @@ export function same(x: unknown, y: unknown): boolean {
   return JSON.stringify(norm(x)) === JSON.stringify(norm(y));
 }
 
+/** "Want me to set that?" and no more: about the change that waits */
+const THAT_ONE = /^(?:(?:so|and|ok(?:ay)?|så|og)[, ]+)?(?:(?:do you )?want me to|shall i|should i|would you like me to|skal jeg|vil du have,? (?:at )?jeg)\s+(?:go ahead and )?\p{L}+\s+(?:that|it|those|them|these|both|this|det|den|dem|begge)(?: (?:up|in|for you|now|op|ind|for dig|nu))?\s*\?$/iu;
 /** the talk keeps its newest 80 messages */
 const KEEP = 80;
 
@@ -437,8 +440,13 @@ export function coachChat(o: ChatOptions) {
         talk.convo = [...talk.convo, l.who === 'me' ? { role: 'person', text: l.text.trim(), written } : { role: 'coach', text: l.text.trim() }];
         msgs.push({ id: newId(l.who === 'me' ? 'm' : 'c'), role: l.who === 'me' ? 'me' : 'co', text: l.text.trim(), at: now() });
       }
-      // a yes from here on is to what the voice just asked, not to a button from before it
-      if (said.at(-1)!.who === 'coach' && said.at(-1)!.text.includes('?')) talk.pending = [];
+      // a yes from here on is to what the voice asked last, not to a button from before it; and anything he said that wasn't a yes left the button behind
+      for (const l of said) {
+        if (l.who === 'me') { if (!accepts(l.text) && !saysWhatHeDid(l.text)) talk.pending = []; } else {
+          const asks = sentencesOf(l.text).filter((x) => x.includes('?')).join(' ');
+          if (asks && !THAT_ONE.test(l.text.trim())) talk.pending = talk.pending.filter((x) => names(x, asks));
+        }
+      }
       delete talk.askedAmount; delete talk.openPortion;
       last = null;
       keep();
