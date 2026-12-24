@@ -74,7 +74,7 @@ What it was: number 3 of the five floor designs, made to move. Kilos and reps pa
 - 01:05, on what he meant by "the one I like": "the paint is physically the kilos, like right beside each other, and I just scroll the kilos, scroll the numbers." 01:06, on number 3: "Yes, exactly. Uh, can you try to make that move? But can we try to make it even better? ... Make it even more beautiful?"
 - 01:07, on machines shown as an empty floor: "No, I don't like that." On a figure on the floor: "Yes, we need to find a way to make it very cheap with every exercise, but it still looks amazing and have excellent animation potential."
 - 01:09: "also have a barbell and everything like that because I like how they move and slam into the thing when it is rested... try to make everything fit together".
-- 03:05, a minute after he got the moving page, asked whether the floor feels good or one of three fresh designs (a gym wall, a statue, steps) beats it: "No, that 3 definitely beats it." Reading, not certain: the fresh ones win. It isn't clear which one he means, and "3" was also the name of this floor.
+- 03:05, on three fresh designs (a gym wall, a statue, steps): "Wow, all of them are actually not bad." Then, asked whether this floor feels good or one of the three beats it: "No, that 3 definitely beats it." Reading: the fresh ones win and the floor stops. Which one he means isn't clear yet; he has been asked.
 - Reading: the wish behind it stays whatever the look becomes: numbers he scrolls, a bar that slams when the set is done, one cheap way to show every exercise. How to reuse those parts: shared folder `aven2/workout-scroll-2026-12-24/README.md`.
 
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
