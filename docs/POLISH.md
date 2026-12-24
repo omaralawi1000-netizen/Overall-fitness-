@@ -1,9 +1,9 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00, last changed 17:20. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 17:25. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
-- **The session has started, in small steps** (section 1). No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
+- **The session has started** (section 1). No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
 - **Who said it matters.** Text in "quotation marks" with a time is Omar's (he dictates, so expect misheard words; times are Danish). Everything marked *Claude* is a pick or a reading, and can be wrong.
 - **One thread edits this list:** "List everything the polish needs". The session tells it what is finished and what he adds, the same day, and it goes under its screen. What he says about one screen stays with that screen ("You send it to the other fucking threads. Don't do that.", 22 Dec 20:26).
 
@@ -11,9 +11,11 @@ Written 24 December 2026, 05:00, last changed 17:20. For the session that polish
 
 ## 1. When it starts, and in what order
 
-**It has started, 24 Dec 16:15, in small steps.** His words: "should we just start and I will, correct you if you do anything or maybe polish it even more." At 15:58 he still wanted to go through the whole list first. So this is a go to begin (the coordinator's reading), not a yes to every line: he has not gone through every screen. The thread is "Polish the whole app together".
+**It has started, 24 Dec 16:15.** His words: "should we just start and I will, correct you if you do anything or maybe polish it even more." At 15:58 he still wanted to go through the whole list first. So this is a go to begin (the coordinator's reading), not a yes to every line: he has not gone through every screen. The thread is "Polish the whole app together".
 
-**One step, then stop and show him:** one link, one question. The open questions below wait until their screen comes up. The short version of this list, to look at with him then, is in the shared folder, `aven2/polish-list/GO-THROUGH.md`. What he answers is written here before the next step.
+**Keep working, and show him a whole finished screen at a time.** 24 Dec 17:17, on step 1: "What the heck? Did you spend all the time only on the pop-up? There's so much to do. You have to keep working. It's fine, but this is just a little thing. You still have everything, like how the pop-ups are going to work and what needs full screen and all the watch data and everything like that. You get what I mean on the health. I'm just there's so much to do with the polish. I don't want you to forget." So the session goes on through this list without waiting for him after each piece. What he answers on the way is written here the same day. The live app still needs its own yes.
+
+The open questions below are asked when their screen comes up. The short version of this list is in the shared folder, `aven2/polish-list/GO-THROUGH.md`.
 
 **Everything in one session.** 24 Dec 04:54: "We do that in the session. In the all-in-one polish session. So one session has it all, I think." And: "you need to use logic yourself". So what already has a look is decided there with logic, without asking him again first. **That he said to decide it is not the same as him saying it looks good:** he still sees every screen before it goes live.
 
@@ -24,17 +26,18 @@ Written 24 December 2026, 05:00, last changed 17:20. For the session that polish
 **Food, Health and the voice go together with the Coach.** 24 Dec 15:54: "the food and the health and the voice. We're gonna polish that. So it can be with the coach." How talking works is in section 11 once; what is special for a screen stands under that screen.
 
 ### The order (*Claude's*)
-One screen at a time, each shown to him before the next.
-1. **Made, waiting for his word:** the shared parts on Home and Health, shown with the pop-up for his weight (section 2, "Step 1"). Every other screen needs them.
-2. The workout with its ending, the rest and the lock screen card (7, 8).
-3. The Coach talking, first in the gym and in one place (11).
-4. Food, with talking in it (5).
-5. Health, with its full pages and talking in it (6).
-6. Home: the forest's number first, then the number everywhere, then the widget sizes (3).
-7. Train: the rooms and the figures (4).
-8. You, goals, the weekly review, settings (9).
-9. The first open and the small pages (10).
-10. The app icon and the start picture, last, so they fit the rest (10).
+One whole screen after the other. Health moved to the front on 24 Dec 17:17, because he named it.
+1. **Made:** the shared parts on Home and Health, with the pop-up for his weight (section 2, "Step 1").
+2. **Now:** one rule for all pop-ups, what is small and what is full screen (section 2, "Buttons and pop-ups").
+3. **Next:** all of Health, with its full pages and all the watch's data (6). Talking there comes with the Coach.
+4. The workout with its ending, the rest and the lock screen card (7, 8).
+5. The Coach talking, first in the gym and in one place, then on Health (11).
+6. Food, with talking in it (5).
+7. Home: the forest's number first, then the number everywhere, then the widget sizes (3).
+8. Train: the rooms and the figures (4).
+9. You, goals, the weekly review, settings (9).
+10. The first open and the small pages (10).
+11. The app icon and the start picture, last, so they fit the rest (10).
 
 The session does not invent new screens: designing and polishing at the same time is how the whole-app version of 23 December got too big and forgot things (*Claude's* pushback, told to him).
 
@@ -94,8 +97,8 @@ From his own brief (`BRIEF.md`, "Signature moments"), forgotten here until 24 De
 He asked for "something universal. Something with the animations and how it shrinks" (23 Dec 22:12), like the clock on the iPhone's lock screen: "how it stretches the clock and shrinks the clock, and it's so seamless. Like before it touches" (15:32).
 - [ ] *Claude's* reading of all his words together: **it stays where it is as long as nothing touches it. Where a widget would touch it, it gets small in one movement before they meet, and stands beside or under the title.** On Food and Health the widgets always reach it, so there it always goes small (he asked for that, 24 Dec 02:55 and 23 Dec 01:44). On Home it depends on the place (section 3). On Train it is the word PUSH (section 4).
 
-### Step 1: the shared parts on Home and Health, no answer yet
-Sent to him 24 Dec 17:14: `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG`. **Nothing on it is a yes, and nothing is in the app.** Files and traps: `aven2/polish-step1-2026-12-24/README.md`. The lines marked "Step 1" below are on it. The other screens take the parts from there, after his yes.
+### Step 1: the shared parts on Home and Health
+Sent to him 24 Dec 17:14: `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG`. His answer, 17:17: "It's fine, but this is just a little thing." The session reads that as the weight pop-up. **About the glass, the buttons, the corners and the Undo he said nothing, and nothing is in the app.** Files and traps: `aven2/polish-step1-2026-12-24/README.md`. The lines marked "Step 1" below are on it. The other screens take the parts from there.
 
 *Claude's* picks on it, not his: a small + in the Weight widget on both screens and the + at the top of Health open the weight pop-up; one step is 0.1 kg; Undo sits above the navigation bar and can't be pressed for the first 0.6 seconds; Home's top button moved down to Health's height; softer widget edges on Home; by day the glass eases off before it turns white; tabs switch with a short cross-fade.
 - [ ] Blur, smoothness and touch on a phone. It has not been on one.
@@ -120,8 +123,12 @@ Newest recipe: version 3, shared folder `aven2/one-glass-2026-12-23/`. It has no
 
 ### Buttons and pop-ups
 - [~] **Every button does something, with a seamless animation** (23 Dec 14:03): "when I go in the train section and I click on the buttons, it doesn't really happen anything... it's not only the train section, it's the whole app." A plan for every button is in `BUTTONS.md` (on branch `claude/project-thread-rarcnm`, PR 210). It is *Claude's*, he has not judged it.
-- [ ] **Two kinds of pop-ups:** "some of them should be, full screen pop-ups, and some of them should be just little pop-ups" (23 Dec 22:22).
-- [~] **Logging his weight: a small pop-up where you scroll the kilos.** 24 Dec 16:15: "if I have to like weigh the scale, you know, type my kilos. It's just, scrolling and it's beautiful. Like a little pop-up." The same one from Home, Health and everywhere else a weight is logged. *The coordinator's and Claude's:* the same scrolling numbers as in the workout, it starts at his last weight, one step is 0.1 kg, and typing it stays possible (tap the number). Step 1.
+- [ ] **One rule for how pop-ups work and what needs full screen, for the whole app.** He asked again 24 Dec 17:17: "how the pop-ups are going to work and what needs full screen". Before that: "some of them should be, full screen pop-ups, and some of them should be just little pop-ups" (23 Dec 22:22). The session settles the wording, and it stands here. It has to fit what he already said:
+  - **Full screen:** a Health widget he opens, because "There's a fuck ton of data you need. So a little pop-up is not worth it" (23 Dec 23:47). Sleep "fills the whole screen" (23 Dec 01:44).
+  - **Small:** his weight (24 Dec 16:15), the camera and the barcode, "It's not a full screen" (23 Dec 01:10), and the profile and the calendar the same way.
+  - **Never** a sheet over the full width: "It's not widgets anymore." (23 Dec 22:19)
+  - Every pop-up in the app gets its place in the rule: Add food, a meal, an exercise, a past day, Adjust, a note, a goal, settings.
+- [~] **Logging his weight: a small pop-up where you scroll the kilos.** 24 Dec 16:15: "if I have to like weigh the scale, you know, type my kilos. It's just, scrolling and it's beautiful. Like a little pop-up." The same one from Home, Health and everywhere else a weight is logged. *The coordinator's and Claude's:* the same scrolling numbers as in the workout, it starts at his last weight, one step is 0.1 kg, and typing it stays possible (tap the number). Step 1: "It's fine" (17:17).
 - [~] A pop-up grows out of what you tapped, "pop-up with morph" (15 Nov 07:29), and is frosted from its first frame: "when the pop-ups appear, they're transparent, then transform to frosted glass. I need you to fix that" (2 Nov 20:33, on an older build). Step 1 has them frosted from the first frame.
 - [~] **One Undo everywhere** (*Claude's*). Today there are three: a bar for 4 seconds, 8 seconds in the rest, and the Coach's line. Same place, same look, same time. It can't be pressed the very moment it appears (his rule, 1 Nov, after the old app's double tap). Step 1 has the one bar; the rest and the Coach still have to take it over.
 - [~] The phone's own Back closes what is open. Step 1, on Home and Health. On Food's page it leaves the page instead (OnePlus, 23 Dec).
@@ -276,8 +283,10 @@ His words: "I want to log food by voice. That's like a main thing I want to do."
 
 **The look:** `aven2/health-look-3-2026-12-23/1-first-screen.jpg`. **The movement:** `https://claude.ai/artifact/RsJejAJciCDNixfvoaYCdN`, code in `aven2/health-moving-2026-12-23/`. Rules: `DESIGN.md` 10.1 on branch `claude/project-thread-fl5czk`.
 
-### The full pages (decided in the session, he has not seen them)
+### The full pages, with all the watch's data (next, he has not seen them)
 He turned down the small opened cards, 23 Dec 23:47: "There's a fuck ton of data you need. So a little pop-up is not worth it... I want to be able to see the data when I want to. Of course, it needs to look good and organized."
+He asked for it again 24 Dec 17:17: "all the watch data and everything like that. You get what I mean on the health."
+- [ ] **All the data the watch gives has a place he can find.** Every widget opens a full page: a day or night, a week, a month, a year, and each night, day and workout opens too. One page, "All your data", holds the rest. What the watch passes on, and what stays in Samsung Health (stress, sleep score, breathing and more), is in `research/watch-data-2026-12-22.md` on branch `claude/project-thread-jh9bwa`. The page says so plainly and invents nothing.
 - [~] Full pages are drawn in `aven2/health-pages-2026-12-24/`. Start from pictures 1, 2 and 4. When he sees them, tell him that Cardio and Last 7 days are gone, and that Workouts, Recovery and All your data are new. Those two were on the page he said yes to, so both must stay easy to reach (*Claude's*).
 - [ ] Fix first: "Fitness 47.9" is not explained, and rows show through the page's name.
 - [ ] Then the movement from widget to page: "the animations can be a lot better when you pop up the thing."
