@@ -1,4 +1,4 @@
-/** The page of the voice test: the made-up person's day at the top, the talk and what it changed in the middle, one button. */
+/** The page of the voice test: the person's day at the top (Omar's own log, or a made-up person with ?made-up), the talk and what it changed in the middle, one button. */
 import { Engine } from '../../../src/engine/engine';
 import { buildFacts } from '../../../src/coach/facts';
 import { dayKeyAt } from '../../../src/engine/time';
@@ -9,6 +9,7 @@ import { coachChat, CHAT_KEYS, type Kept } from '../../../src/coach/chat';
 import { liveTalk } from '../../../src/coach/live-talk';
 import type { Ask } from '../../../src/coach/send';
 import { hands, SEARCH_TOOL, THINK_TOOL, TOOLS, type Change } from './hands';
+import { asItStood, bringMine, type Backup } from './mine';
 import { person } from './person';
 import { open as openVoice, VOICES, type Route, type Session, type Talk } from './voice';
 
@@ -18,10 +19,15 @@ const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, now = () => Date.no
 /** nobody has said a word for this long: the talk ends by itself, since an open line costs money; one that sleeps costs less */
 const QUIET_MS = 2 * 60_000, ASLEEP_MS = 6 * 60_000;
 
-// a fresh made-up person every time the page opens
+// a fresh copy every time the page opens
 await new Promise<void>((res) => { const r = indexedDB.deleteDatabase(DB); r.onsuccess = r.onerror = r.onblocked = () => res(); });
 const e = await Engine.open({ name: DB, now, tz: () => tz });
-await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: person(now(), tz).map((record) => ({ op: 'create' as const, record })) });
+const own = location.search.includes('made-up') ? [] : (await fetch('/mine').then((r) => r.json()) as { files: Backup[] }).files, isMine = own.length > 0;
+const until = isMine ? await bringMine(e, own) : undefined, then = asItStood(e.allRecords(), until, now(), tz);
+if (!isMine) await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: person(now(), tz).map((record) => ({ op: 'create' as const, record })) });
+if (isMine) $('whose').textContent = `It knows your own log from old Aven${until ? `, with training and food up to ${new Date(`${until}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : ''}. This is a copy: what you change here changes nothing in your app.`;
+if (then) $('sleep').textContent = '“How was I sleeping back then?”';
+$('other').hidden = !isMine;
 
 const post = async <T,>(path: string, body: object, keepalive = false): Promise<T> => {
   const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive });
@@ -59,6 +65,8 @@ function changes(list: Change[]) {
 }
 /** which voices this PC can start and by which road, and whether the Coach's own brain and web search can be reached */
 const can = await fetch('/what').then((r) => r.json()) as { roads: Record<string, Route>; brain: boolean; search: boolean };
+// his own log goes to OpenAI's voice and to our own Coach, which is what he said yes to, and to no other voice
+if (isMine) can.roads = Object.fromEntries(Object.entries(can.roads).filter(([, road]) => road === 'live'));
 const ask: Ask | undefined = can.brain ? claudeAsk(() => 'on the PC', { lang: () => 'en', base: `${location.origin}/coach` }) : undefined;
 /** what the thinking and the searches cost since the page opened, besides the voice */
 let spentHere = 0;
@@ -136,7 +144,7 @@ async function start() {
     if (!road) throw new Error('No voice can start yet: the PC needs a key with credit, for OpenAI or OpenRouter.');
     // straight from Google the search is Google's own
     const start = road === 'live' ? live.start() : undefined;
-    const said = start ? { instruction: start.instructions, input: start.input, tools: [] } : { instruction: coach.prompt(), tools: [...TOOLS, ...(can.brain ? [THINK_TOOL] : []), ...(can.search && road !== 'google' ? [SEARCH_TOOL] : [])] };
+    const said = start ? { instruction: start.instructions + then, input: start.input, tools: [] } : { instruction: coach.prompt(), tools: [...TOOLS, ...(can.brain ? [THINK_TOOL] : []), ...(can.search && road !== 'google' ? [SEARCH_TOOL] : [])] };
     session = { ...await post<Session>('/session', { voice: voice.id, ...said }), ...said, route: road };
     if (ended) return void post('/beat', { id: session.id, seconds: 0, over: true });
     talk = await openVoice(session, mic, sound, {
