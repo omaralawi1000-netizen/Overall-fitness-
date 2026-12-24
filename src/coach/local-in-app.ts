@@ -32,7 +32,7 @@ const AGAIN = phrase(`(?:(?:i )?(?:had|ate|log)|(?:jeg )?(?:fik|spiste)|log)?\\s
 const EATEN = phrase("(?:that[’' ]?s|that is|det var|det er) (?:all|alt|everything)(?: the food)?(?: (?:that )?(?:i|jeg)(?:[’']?(?:ve|ll)| have| had| har)? ?(?:ate|eaten|eating|eat|had|spiste|spist|spiser))|(?:i[’' ]?m|i am|jeg er) (?:done|finished|færdig) (?:eating|with food|med at spise)|(?:close|luk) (?:the day|dagen)");
 const REST = phrase('skip (?:the |my )?rest|(?:spring|skip) pausen(?: over)?');
 // "at 5" alone could be the morning: the Coach reads that one
-const TIME = '(?:at |kl\\.? ?)?(\\d{1,2}[:.][0-5]\\d(?: ?[ap]m)?|\\d{1,2} ?[ap]m|1[2-9]|2[0-3])', TO_TRAIN = '(?:to |about |om at |om |på at )(?:train|training|work ?out|lift|go to the gym|træne|træning|styrketræne)';
+const TIME = '(?:at |(?:kl\\.?|klokken) ?)?(\\d{1,2}[:.][0-5]\\d(?: ?[ap]m)?|\\d{1,2} ?[ap]m|1[2-9]|2[0-3])', TO_TRAIN = '(?:to |about |om at |om |på at )(?:train|training|work ?out|lift|go to the gym|træne|træning|styrketræne)';
 const REMIND = phrase(`(?:(?:can|could|will) you |(?:kan|vil) du )?(?:remind me|mind mig|mind(?:e)? mig)(?: ${TIME})? ${TO_TRAIN}(?: ${TIME})?[?]?`);
 const NO_REMIND = phrase('(?:stop reminding me|(?:please )?(?:don[’\']?t|do not) remind me(?: any ?more)?|stop med at minde mig|mind mig ikke(?: mere)?)(?: (?:to |about |om at |om |på )(?:train|training|work ?out|træne|træning))?(?: any ?more| mere)?');
 

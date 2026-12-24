@@ -121,7 +121,7 @@ describe('how a set felt, between two sets', () => {
     expect((await gym('that was hard', { n: 2 })).text).toMatch(/^That was its last set\./);
   });
   it('a reminder to train, set and taken off, at once', async () => {
-    for (const [text, at] of [['remind me to train at 19:15', '19:15'], ['can you remind me at 7 pm to work out?', '19:00'], ['Mind mig om at træne kl. 19', '19:00'], ['remind me to go to the gym', undefined]] as const) {
+    for (const [text, at] of [['remind me to train at 19:15', '19:15'], ['can you remind me at 7 pm to work out?', '19:00'], ['Mind mig om at træne kl. 19', '19:00'], ['mind mig om at træne klokken 17.30', '17:30'], ['remind me to go to the gym', undefined]] as const) {
       const a = await app(), r = await a.tell(text), got = a.e.all('settings')[0].trainAt;
       expect(a.said, text).toEqual([]);
       if (at) expect(got, text).toBe(at); else expect(got).toMatch(/^1\d:[0-5]\d$/);
