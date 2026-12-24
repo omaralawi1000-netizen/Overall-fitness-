@@ -385,19 +385,21 @@ function gaveCalories(text: string, kcal: number, amount: number): boolean {
 const movesEntry = (p: Extract<Proposal, { name: 'log_food' }>, was: FoodLog | undefined, text: string) => was?.kind === 'food' && !/\?/u.test(text) && was.portion.amount === p.amount && was.portion.unit === p.unit && (was.name.toLowerCase() === p.food.toLowerCase() || /^(?:please |and |og )?(?:put|move|file|flyt|læg|sæt) (?:it|that|this|them|den|det|dem)(?!\p{L})/iu.test(text.trim())) &&
   ((p.meal !== undefined && p.meal !== was.meal && namedMeal(text) === p.meal) || (p.day !== undefined && p.day !== was.day && logDate(text, p.day).explicit));
 
-/** A nap goes on top of the night and never stands in for it. A night and a nap told together are one entry. */
+/**
+ * A nap goes on top of the night and never stands in for it. What one message tells of one day is one entry: the longest is
+ * the night when it is long enough to be one, or when they speak of a night too; all the rest were naps.
+ */
 function withNaps(actions: ModelReply['actions'], text: string): ModelReply['actions'] {
-  const nap = /(?<![\p{L}])(?:nap(?:s|ped)?|power ?nap|(?:middags)?lur(?:en)?)(?![\p{L}])/iu.test(text);
-  const out: ModelReply['actions'] = [];
-  for (const a of actions) {
-    const night = a.name === 'log_sleep' ? out.find((x) => x.name === 'log_sleep' && x.day === a.day && x.how === a.how) : undefined;
-    if (a.name !== 'log_sleep' || !nap) out.push(a);
-    else if (night?.name === 'log_sleep') {
-      const nights = night.napMin === undefined ? night : a, naps = nights === night ? a : night;
-      out[out.indexOf(night)] = { ...nights, minutes: night.minutes + a.minutes, napMin: naps.napMin ?? naps.minutes };
-    } else out.push(a.minutes < 180 ? { ...a, napMin: a.minutes } : a);
-  }
-  return out;
+  if (!/(?<![\p{L}])(?:nap(?:s|ped)?|power ?nap|(?:middags)?lur(?:en|e)?)(?![\p{L}])/iu.test(text)) return actions;
+  const night = /(?<![\p{L}])(?:(?:last |to)?night|overnight|i nat|natten?)(?![\p{L}])/iu.test(text);
+  return actions.flatMap((a, i): ModelReply['actions'] => {
+    if (a.name !== 'log_sleep') return [a];
+    const told = actions.flatMap((x, at) => (x.name === 'log_sleep' && x.day === a.day && x.how === a.how ? [{ at, minutes: x.minutes }] : []));
+    if (told[0].at !== i) return [];
+    const all = told.map((x) => x.minutes), longest = Math.max(...all), minutes = all.reduce((x, y) => x + y, 0);
+    const naps = minutes - (longest >= 180 || (night && all.length > 1) ? longest : 0);
+    return [{ ...a, minutes, ...(naps ? { napMin: naps } : {}) }];
+  });
 }
 
 /** a "do" that did not happen, by action, with the reason kept for the exam log (never shown as it is) */

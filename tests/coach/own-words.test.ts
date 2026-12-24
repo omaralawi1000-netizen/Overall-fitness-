@@ -161,6 +161,16 @@ describe('what he did is written down', () => {
     expect(e.all('healthDay')[0]).toMatchObject({ sleepMin: 360, napOwnMin: 90 });
   });
 
+  it('two naps in one message are two naps, and a short night told with a nap is still the night', async () => {
+    const { e, tell } = await chat(), slept = (minutes: number) => ({ how: 'do', name: 'log_sleep', minutes, day }) as Act;
+    await tell('I took two naps, 40 minutes and 20 minutes', slept(40), slept(20));
+    expect(e.all('healthDay')[0]).toMatchObject({ napOwnMin: 60 });
+    expect(e.all('healthDay')[0]).not.toHaveProperty('sleepMin');
+    const g = await chat();
+    await g.tell('only got 2 hours last night, then a 30 minute nap', slept(120), slept(30));
+    expect(g.e.all('healthDay')[0]).toMatchObject({ sleepMin: 120, sleepSaid: true, napOwnMin: 30 });
+  });
+
   it('a warm-up ticks the warm-up; a set in a paused workout still counts', async () => {
     const { e, c, tell } = await chat();
     const open = startSession({ id: 's', now: c.now(), day, name: 'Push', slots: [{ exerciseId: 'bench-press', restSec: 90, sets: [{ type: 'warmup', planned: { kg: 40, reps: 10 } }, { planned: { kg: 80, reps: 8 } }] as never }] });

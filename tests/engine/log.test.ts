@@ -423,6 +423,14 @@ describe('a night written down by hand', () => {
     await save(e, logSleep(ctx(e, NOW), { minutes: 20, napMin: 20 }));
     expect(night(e)[0]).toMatchObject({ sleepMin: 450, sleepSaid: true, napOwnMin: 60 });
   });
+  it('up before the day starts, it is this morning’s night: by its day, and by itself once the watch has it', async () => {
+    const { e } = await at(), early = ms('2026-12-21T03:45:00+01:00');
+    await e.commit({ type: 'seed', label: 'seed', ops: [{ op: 'create', record: settings({ dayStartHour: 4 }) }] });
+    expect(logSleep(ctx(e, early), { minutes: 270 })).toMatchObject({ action: { ops: [{ record: { day: '2026-12-20' } }] } });
+    expect(logSleep(ctx(e, early), { minutes: 270, day: '2026-12-21' })).toMatchObject({ action: { ops: [{ record: { day: '2026-12-21' } }] } });
+    await e.commit({ type: 'seed', label: 'seed', ops: [{ op: 'create', record: { id: 's1', kind: 'sleep', start: ms('2026-12-20T23:00:00+01:00'), end: ms('2026-12-21T03:40:00+01:00'), minutes: 275, source: 'watch' } as unknown as NewRecord }] });
+    expect(logSleep(ctx(e, early), { minutes: 240 })).toMatchObject({ action: { ops: [{ record: { day: '2026-12-21' } }] } });
+  });
   it('can be written down again after an Undo', async () => {
     const { e } = await at();
     const { undo } = await save(e, logSleep(ctx(e, NOW), { minutes: 450 }));

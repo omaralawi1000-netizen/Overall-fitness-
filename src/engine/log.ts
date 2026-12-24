@@ -15,6 +15,7 @@ import { cmToDisplay, displayToCm, displayToKg, fmtNum, kgToDisplay, type Length
 import { deepEqual, newId } from './util';
 import { placeOn, resolveWhen, type Clock, type Moment, type When, type WhenProblem } from './when';
 import { sessionDay } from './workout';
+import { knownNights } from '../health/sleep';
 
 export interface LogCtx {
   /** engine.allRecords() at the tap */
@@ -208,10 +209,13 @@ export const sleepWords = (c: LogCtx, min: number) => `${Math.floor(min / 60)} $
  * How long somebody slept, in their own words, on the day they got up: one number a day, beside what the watch has, and it
  * always wins (src/health/sleep.ts). `null` takes it away again. `napMin`: how many of the minutes were a nap. A nap goes
  * beside the night and never stands in for it; told alone, it goes on top of the naps they told before.
+ * The day is the calendar's, as for every night: up at 03:45 with a day start of four is this morning. Without a day it is
+ * that morning once its night is there, else the day the app is on.
  */
 export function logSleep(c: LogCtx, o: { minutes: number | null; day?: string; napMin?: number }): Logged {
   if (o.minutes !== null && !goodNight(o.minutes)) return no('badNumber', 'minutes');
-  const m = whenIn(c, o.day === undefined ? {} : { day: o.day });
+  const day = o.day ?? knownNights(c.records, { today: dayKeyAt(c.now, c.tz, dayStartOf(c)), now: c.now, tz: c.tz }).today;
+  const m = resolveWhen({ day }, { now: c.now, tz: c.tz, dayStart: 0 });
   if ('why' in m) return no(m.why);
   const rec = c.records.filter((r): r is HealthDay => r.kind === 'healthDay' && !r.deleted && r.day === m.day).sort((a, b) => a.updatedAt - b.updatedAt).at(-1), t = words(c);
   if (o.minutes === null) {

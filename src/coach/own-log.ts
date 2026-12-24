@@ -135,7 +135,7 @@ export function checkOwnLog(p: OwnLog, c: LogCtx, today: string, dayStart: numbe
     }
     case 'log_sleep': {
       // what he says wins over the watch, whose own record stays as it is (src/health/sleep.ts)
-      const made = logSleep(c, p);
+      const made = logSleep(c, { ...p, day: p.day === today ? undefined : p.day });
       return made.ok ? { label: `${da ? 'loggede søvn' : 'logged sleep'} ${sleepWords(c, p.minutes)}${dayPart(p.day, today, da)}`, ops: made.action.ops! }
         : { why: made.why === 'same' ? 'that sleep is already logged' : `the sleep could not be saved (${made.why})` };
     }
