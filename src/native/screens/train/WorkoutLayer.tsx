@@ -22,7 +22,7 @@ import {
 } from '../../../engine/liveWorkout';
 import { finishWorkout } from '../../../engine/logWorkout';
 import {
-  bestsOf, countable, exerciseInfo, exerciseName, gainOnLast, nextSet, performances, performancesByExercise, restNow, shownSets, suggest, summarize, tally,
+  blockOf, bestsOf, countable, exerciseInfo, exerciseName, gainOnLast, nextSet, performances, pastOf, performancesByExercise, restNow, shownSets, suggest, summarize, tally,
   type ExerciseInfo, type Summary as Sum,
 } from '../../../engine/training';
 import { fmtNum, kgToDisplay } from '../../../engine/units';
@@ -237,7 +237,7 @@ export function WorkoutLayer() {
     const history = performancesByExercise(d.records, groups.map((g) => g.slot.exerciseId), session.id);
     const cards = groups.map((g) => {
       const x = exerciseInfo(g.slot.exerciseId, d.records);
-      const past = history.get(g.slot.exerciseId) ?? [];
+      const past = pastOf(history.get(g.slot.exerciseId) ?? [], blockOf(d.records, g.slot));
       const prevSets = past[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
       const rows: RowView[] = shownSets(g.sets, prevSets).map(({ set, number, prev, values }) => {
         const warm = number === null;

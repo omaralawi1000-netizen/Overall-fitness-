@@ -12,7 +12,7 @@
  */
 import type { Engine } from '../engine/engine';
 import type { AnyRecord, Session, SetDone, Settings, Slot, WorkSet } from '../engine/model';
-import { canLog, countable, exerciseInfo, exerciseName, onlyFor, performancesByExercise, shownSets } from '../engine/training';
+import { blockOf, canLog, countable, exerciseInfo, exerciseName, onlyFor, pastOf, performancesByExercise, shownSets } from '../engine/training';
 import { newId } from '../engine/util';
 import { forgotten, openDrafts, turns } from '../engine/workout';
 import { LIMITS, type CommandRequest } from './commands';
@@ -60,7 +60,7 @@ export function handover(records: AnyRecord[], session: Session, lang: 'en' | 'd
   const per = new Map(slots.map((slot) => {
     const x = exerciseInfo(slot.exerciseId, records);
     const mine = all.filter((s) => s.slotId === slot.id);
-    const last = past.get(slot.exerciseId)?.[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
+    const last = pastOf(past.get(slot.exerciseId) ?? [], blockOf(slots, slot))[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
     const shown = new Map(shownSets(mine.filter((s) => !s.trimmed || s.done), last).map((s) => [s.set.id, s.values]));
     const restSec = Math.min(3600, Math.max(0, Math.round(slot.restSec ?? settings?.restDefaultSec ?? 120)));
     return [slot.id, { x, mine, shown, restSec }] as const;

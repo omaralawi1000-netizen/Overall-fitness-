@@ -40,7 +40,7 @@ const onSession = (c: LogCtx, id: string, type: string, label: (s: Session) => s
 function numbersFor(c: LogCtx, setId: string, typed: Typed = {}): Omit<SetDone, 'at'> | undefined {
   const at = setIn(c, setId);
   if (!at) return undefined;
-  const shown = T.shownSets(at.sets, T.lastTime(c.records, at.slot.exerciseId, at.session.id)).find((s) => s.set.id === setId);
+  const shown = T.shownSets(at.sets, T.lastTime(c.records, at.slot.exerciseId, at.session.id, T.blockOf(c.records, at.slot))).find((s) => s.set.id === setId);
   return told({ ...T.onlyFor(at.x.logType, { ...shown?.values, ...cleared(at.x.logType, typed) }) });
 }
 
@@ -86,7 +86,7 @@ const told = <T extends Omit<SetDone, 'at'>>(d: T): T => { if (!d.durationSec) d
  */
 function goAlong(c: LogCtx, { session, slot, sets, set, x }: Place & { set: WorkSet }, v: Typed): Op[] {
   if (set.type !== 'working') return [];
-  const shown = T.shownSets(sets, T.lastTime(c.records, slot.exerciseId, session.id)), i = shown.findIndex((s) => s.set.id === set.id), was = shown[i].values;
+  const shown = T.shownSets(sets, T.lastTime(c.records, slot.exerciseId, session.id, T.blockOf(c.records, slot))), i = shown.findIndex((s) => s.set.id === set.id), was = shown[i].values;
   const most = set.done && v.reps !== undefined && v.reps < (set.planned?.reps ?? was.reps ?? 0) ? v.reps : Infinity;
   return shown.slice(i + 1).flatMap(({ set: s, values }): Op[] => {
     if (s.type !== 'working' || s.done || s.skipped || values.kg !== was.kg) return [];
@@ -195,7 +195,7 @@ export function noteExercise(c: LogCtx, slotId: string, text: string): Logged {
 export function exerciseNotes(records: AnyRecord[], slotId: string): { now?: string; last?: { text: string; day: string } } {
   const slot = records.find((r): r is Slot => r.kind === 'slot' && r.id === slotId && !r.deleted), session = slot && records.find((r): r is Session => r.kind === 'session' && r.id === slot.sessionId);
   if (!slot || !session) return {};
-  const start = session.startedAt ?? session.at, before = T.performances(records, slot.exerciseId, session.id).find((p) => (p.session.startedAt ?? p.session.at) < start), was = before?.slot.note?.trim();
+  const start = session.startedAt ?? session.at, before = T.pastOf(T.performances(records, slot.exerciseId, session.id), T.blockOf(records, slot)).find((p) => (p.session.startedAt ?? p.session.at) < start), was = before?.slot.note?.trim();
   return { ...(slot.note ? { now: slot.note } : {}), ...(was && was !== slot.note ? { last: { text: was, day: W.sessionDay(before!.session, settingsIn(records)?.dayStartHour ?? 0) } } : {}) };
 }
 

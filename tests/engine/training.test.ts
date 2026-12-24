@@ -3,9 +3,10 @@ import type { Engine } from '../../src/engine/engine';
 import type { AnyRecord, Plan, Routine, Session, Settings, WorkSet } from '../../src/engine/model';
 import type { NewRecord, Op } from '../../src/engine/plan';
 import {
-  addExercise, exerciseInfo, lastTime, moveExercise, newBest, nextSet, performances, performancesByExercise, priorFor, removeExercise, routineFor, routineList,
+  addExercise, blockOf, exerciseInfo, lastTime, moveExercise, newBest, nextSet, performances, performancesByExercise, priorFor, removeExercise, routineFor, routineList,
   startRoutine, suggest, summarize, swapExercise, tally, valuesFor, warmupPlan,
 } from '../../src/engine/training';
+import { handover } from '../../src/contracts/live';
 import { finishSession, setsOf, startSession, tickSet } from '../../src/engine/workout';
 import { fresh } from './helpers';
 
@@ -169,6 +170,18 @@ describe('always a push, never pulled down by one bad day (Omar, 24 Dec)', () =>
     ['two bad days under the range are no reason to go lighter', [s(82.5, 11), s(82.5, 11), s(82.5, 7), s(82.5, 7)], 'stalled 82.5x8'],
     ['after the push it builds from there', [...Array(4).fill(s(80, 10, 9)), s(82.5, 8, 7)], 'add-reps 82.5x9 82.5x8'],
   ])('%s', async (_, days, want) => { expect(text(await aim(days))).toBe(want); });
+
+  // heavy days and light days in turn (Codex's list, 11): each goes by its own, never by the other
+  it.each<[string, Done[][], { min: number; max: number }, string]>([
+    ['the light day, after a light one', [s(100, 5), s(75, 10), s(100, 5), s(75, 10)], { min: 8, max: 12 }, 'add-reps 75x11'],
+    ['the light day, after a heavy one', [s(75, 10), s(100, 5), s(75, 10), s(100, 5)], { min: 8, max: 12 }, 'add-reps 75x11'],
+    ['the heavy day', [s(100, 5), s(75, 10), s(100, 5), s(75, 10)], { min: 3, max: 5 }, 'add-weight 102.5x3'],
+    ['both going up on the way', [s(95, 5), s(70, 12), s(97.5, 5), s(72.5, 9), s(100, 4), s(72.5, 10)], { min: 3, max: 5 }, 'add-reps 100x5'],
+    ['one routine with a range for both: the other one\'s turn', [s(100, 6), s(75, 11), s(100, 6), s(75, 11)], { min: 5, max: 12 }, 'add-reps 100x7'],
+    ['the same reps, only lighter', [s(100, 8), s(80, 8), s(100, 8), s(80, 8)], { min: 6, max: 10 }, 'add-reps 100x9'],
+    ['only the third one shows it', [s(75, 10), s(100, 5), s(75, 10)], { min: 8, max: 12 }, 'add-reps 75x11'],
+    ['a bad day between good ones is no pattern', [s(100, 8), s(100, 8), s(80, 8), s(100, 8)], { min: 6, max: 10 }, 'add-reps 100x9'],
+  ])('heavy and light days in turn: %s', async (_, days, range, want) => { expect(text(await aim(days, range))).toBe(want); });
 
   it('light dumbbells go up by one kilo, and wait for the reps when that is a big step', async () => {
     expect(text(await aim([s(8, 15, 14)], { min: 12, max: 15 }, 'db-bench-press'))).toBe('add-weight 9x12 9x12');
@@ -339,6 +352,20 @@ describe('changing the workout', () => {
     expect(w.groups().map((x) => [x.slot.exerciseId, x.sets.length])).toEqual([['bench-press', 3], ['pull-up', 2]]);
   });
 
+  it('a swap between exercises of another kind starts with the new one\'s own reps, not the old one\'s hidden ones (Codex\'s list, 12)', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[80, 9]] } });
+    const { id, ops } = startSession({ now: g.c.now(), day: '2026-11-20', name: 'Core', slots: [
+      { id: 'a', exerciseId: 'plank', sets: [{ planned: { repMin: 1, repMax: 1, durationSec: 45 } }] }, { id: 'b', exerciseId: 'barbell-row', sets: [{ planned: { repMin: 4, repMax: 6 } }] }] });
+    await g.put(ops);
+    const swap = (slot: number, exerciseId: string) => g.put(swapExercise({ session: g.e.get<'session'>(id)!, records: g.all(), slot: setsOf(g.all(), id)[slot].slot, exerciseId }));
+    await swap(0, 'bench-press');
+    expect(setsOf(g.all(), id)[0].sets[0].planned).toEqual({ repMin: 8, repMax: 12, kg: 80, reps: 10 });
+    // the same kind keeps the range the routine asked for
+    await swap(1, 'db-row');
+    expect(setsOf(g.all(), id)[1].sets[0].planned).toMatchObject({ repMin: 4, repMax: 6 });
+  });
+
   it('a set with no rest after it stops the last set\'s timer instead of leaving it counting', async () => {
     const g = await gym();
     const w = await live(g);
@@ -431,7 +458,55 @@ describe('what a tick logs when nothing is typed', () => {
   });
 });
 
+describe('the same exercise twice in one workout (Codex\'s list, 13)', () => {
+  it('first goes by first and second by second: the targets, and what is shown as last time', async () => {
+    const g = await gym();
+    const two = (id: string) => startSession({ now: g.c.now(), day: '2026-11-20', name: 'Push', routineId: 'r', id, slots: [
+      { id: `${id}a`, exerciseId: 'bench-press', sets: [{}] }, { id: `${id}b`, exerciseId: 'bench-press', sets: [{}] }] });
+    const play = async (id: string, a: Done | null, b: Done | null) => {
+      await g.put(two(id).ops);
+      for (const [i, d] of [a, b].entries()) if (d) await g.put(tickSet({ session: g.e.get<'session'>(id)!, set: setsOf(g.all(), id)[i].sets[0], done: { kg: d[0], reps: d[1] }, now: g.c.now() }));
+      await g.put(finishSession(g.e.get<'session'>(id)!, g.c.now()));
+      g.c.tick(2 * DAY);
+    };
+    await play('one', [70, 10], [80, 8]);
+    const item = { exerciseId: 'bench-press', warmupSets: 0, workingSets: 1, repMin: 8, repMax: 12 };
+    const routine = { kind: 'routine', id: 'r', at: 0, name: 'Push', items: [{ id: 'i1', ...item }, { id: 'i2', ...item }] } as unknown as Routine;
+    const aims = () => startRoutine({ routine, records: g.all(), now: g.c.now(), day: '2026-11-25' }).ops.flatMap((o) => (o.op === 'create' && o.record.kind === 'set' ? [(o.record as WorkSet).planned] : []));
+    expect(aims()).toMatchObject([{ kg: 70, reps: 11 }, { kg: 80, reps: 9 }]);
+    // the first block left out one day doesn't turn the second into the first
+    await play('two', null, [80, 9]);
+    expect(aims()).toMatchObject([{ kg: 70, reps: 11 }, { kg: 80, reps: 10 }]);
+    // on the screen, on the lock screen and in what a tick logs
+    expect(lastTime(g.all(), 'bench-press', undefined, 0)).toMatchObject([{ kg: 70, reps: 10 }]);
+    expect(lastTime(g.all(), 'bench-press', undefined, 1)).toMatchObject([{ kg: 80, reps: 9 }]);
+    await g.put(two('now').ops);
+    expect(setsOf(g.all(), 'now').map(({ slot }) => blockOf(g.all(), slot))).toEqual([0, 1]);
+    expect(handover(g.all(), g.e.get<'session'>('now')!, 'en').params.sets.map((x) => x.plan)).toEqual([{ kg: 70, reps: 10 }, { kg: 80, reps: 9 }]);
+    // never done twice before: both go by the one there is
+    expect(lastTime(g.all().filter((r) => r.id !== 'oneb' && r.id !== 'twob'), 'bench-press', undefined, 1)).toMatchObject([{ kg: 70, reps: 10 }]);
+  });
+});
+
 describe('the summary', () => {
+  it('the help of an assisted lift is not weight lifted, and less help is the better set (Codex\'s list, 14)', async () => {
+    const g = await gym();
+    const id = await g.workout({ ex: { 'assisted-pull-up': [[40, 8], [20, 8]], 'bench-press': [[80, 5]] } });
+    expect(tally(g.all(), id)).toEqual({ done: 3, total: 3, volumeKg: 400 });
+    expect(summarize(g.all(), id, 0)).toMatchObject({ volumeKg: 400, exercises: [{ exerciseId: 'assisted-pull-up', best: { kg: 20, reps: 8 } }, { exerciseId: 'bench-press' }] });
+  });
+
+  it('two blocks of one lift with a record each: the best of them is the one it says (Codex\'s list, 15)', async () => {
+    const g = await gym();
+    await g.workout({ ex: { 'bench-press': [[80, 5]] } });
+    g.c.tick(DAY);
+    await g.put(startSession({ now: g.c.now(), day: '2026-11-20', name: 'Push', id: 'x', slots: [{ exerciseId: 'bench-press', sets: [{}] }, { exerciseId: 'bench-press', sets: [{}] }] }).ops);
+    for (const [i, kg] of [82.5, 85].entries()) await g.put(tickSet({ session: g.e.get<'session'>('x')!, set: setsOf(g.all(), 'x')[i].sets[0], done: { kg, reps: 5 }, now: g.c.now() }));
+    await g.put(finishSession(g.e.get<'session'>('x')!, g.c.now()));
+    const top = setsOf(g.all(), 'x')[1].sets[0].id;
+    expect(summarize(g.all(), 'x', 0).records).toEqual([{ exerciseId: 'bench-press', kind: 'kg', value: 85, previous: 80, setId: top }]);
+  });
+
   it('a heavier lift than ever leads; first-time exercises set a starting point only', async () => {
     const g = await gym();
     await g.workout({ routineId: 'r', ex: { 'bench-press': [[80, 8]] } });

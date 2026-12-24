@@ -249,6 +249,17 @@ describe('training facts', () => {
     expect(sparse.training.sleepComparison).toBeUndefined();
   });
 
+  it('sleep: an old night with a nap in it keeps its whole total, as on the Health page (Codex\'s list, 22)', () => {
+    const day = '2026-11-03', end = at(day, '07'), night = (sleepMin: number) => env('healthDay', day, { sleepStart: end - 7 * 36e5, sleepEnd: end, sleepMin });
+    const got = (sleepMin: number) => buildFacts([night(sleepMin)], { now: NOW, tz: TZ }).training;
+    // 7.5 hours over the day, the times of only the 7-hour sleep: which part of it was the nap isn't known, so no times
+    expect(got(450).latestSleep).toEqual({ day, hours: 7.5, source: 'health day total' });
+    expect(got(450).conflictingSleepDays).toEqual([]);
+    expect(got(400).latestSleep).toMatchObject({ hours: 6.7, episodes: [{ time: '00:00–07:00' }] });
+    // rounded up by old Aven to just over its own times
+    expect(got(420.5).latestSleep).toMatchObject({ hours: 7, episodes: [{ time: '00:00–07:00' }] });
+  });
+
   it('sleep: what they wrote down is the night, unless the watch says the same and knows more', () => {
     const watch = (hours: number) => env('sleep', '2026-11-03', { start: at('2026-11-03', '07') - hours * 36e5, end: at('2026-11-03', '07') });
     const said = env('healthDay', '2026-11-03', { sleepMin: 300, sleepSaid: true });

@@ -145,7 +145,9 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
     const d = dayOf(h);
     if (diffDays(today, d) >= 14) continue;
     if (h.sleepSaid && h.sleepMin) { said.set(d, { hours: h.sleepMin / 60, source: 'their own words' }); continue; }
-    if (h.sleepStart !== undefined && h.sleepEnd !== undefined) addInterval(d, h.sleepStart, h.sleepEnd, h.sleepMin, 'health log', h.tz ?? o.tz);
+    const elapsed = h.sleepStart !== undefined && h.sleepEnd !== undefined ? (h.sleepEnd - h.sleepStart) / 60000 : undefined;
+    // more sleep than its times hold: the whole day, with the times of only its longest sleep (as in health/sleep.ts), so only the total is known
+    if (elapsed !== undefined && !(h.sleepMin! > elapsed + 1)) addInterval(d, h.sleepStart!, h.sleepEnd!, h.sleepMin && Math.min(h.sleepMin, elapsed), 'health log', h.tz ?? o.tz);
     else if (h.sleepMin !== undefined && h.sleepMin > 0) totals.set(d, { hours: h.sleepMin / 60, source: 'health day total' });
   }
   const conflictingSleepDays: string[] = [];
