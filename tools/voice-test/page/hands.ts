@@ -1,5 +1,6 @@
 /**
- * What the voice can look up and do. Every tool ends in the Coach's own functions (src/coach/), so a talk reads and writes
+ * What a voice with tools (Gemini, GPT-Realtime) can look up and do; GPT-Live has none and goes through src/coach/live-talk.ts.
+ * Every tool ends in the Coach's own functions (src/coach/), so a talk reads and writes
  * exactly like a typed message: checked, saved, then verified, each change with its own Undo.
  *
  * The voice hears a result, never an id it has to say. A save answers with what was saved and the day's numbers after it, so
@@ -9,22 +10,19 @@ import { apply, check, readProposal, type Proposal } from '../../../src/coach/ac
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from '../../../src/coach/change-plan';
 import { buildFacts, renderFacts } from '../../../src/coach/facts';
 import { LOOK_BACK_TOOL, lookBack } from '../../../src/coach/look-back';
-import { currentSlot } from '../../../src/coach/own-log';
+import { totals, where } from '../../../src/coach/live-talk';
 import type { PlanStep } from '../../../src/coach/plan-words';
 import { newTalk, send, type Ask } from '../../../src/coach/send';
 import type { Offer } from '../../../src/coach/coach';
 import type { Engine } from '../../../src/engine/engine';
 import { finishWorkout } from '../../../src/engine/logWorkout';
-import type { SetPlan } from '../../../src/engine/model';
 import { dayKeyAt, isDayKey } from '../../../src/engine/time';
-import { exerciseInfo, exerciseName, performances } from '../../../src/engine/training';
+import { exerciseInfo, exerciseName } from '../../../src/engine/training';
 import { newId } from '../../../src/engine/util';
 import { dayPlan } from '../../../src/engine/week';
 import { openDrafts, setsOf } from '../../../src/engine/workout';
 
 export interface Tool { type: 'function'; name: string; description: string; parameters: object }
-/** what was said in the talk, by whom */
-export interface Said { who: 'me' | 'coach'; text: string }
 /** One change on the screen. `offer`: only suggested, waiting for a yes. */
 export interface Change { id: string; label: string; state: 'done' | 'offer' | 'undone' }
 
@@ -61,7 +59,6 @@ function bare(schema: object): object { const { additionalProperties: _, ...rest
 type Args = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const kg = (n: number) => `${Math.round(n * 100) / 100} kg`;
-const goal = (p: SetPlan) => `${p.kg ? `${kg(p.kg)} for ` : ''}${p.reps ?? (p.repMin === p.repMax ? p.repMin : `${p.repMin} to ${p.repMax}`)} reps`;
 
 export interface Hands {
   run(name: string, args: Args): Promise<string>;
@@ -69,10 +66,8 @@ export interface Hands {
   accept(id: string): Promise<void>;
   undo(id: string): Promise<boolean>;
   changes(): Change[];
-  /** GPT-Live hands over what it can't answer from its sheet: straight to the app's own Coach; what comes back is said out loud */
-  handover(said: Said[]): Promise<string>;
-  /** what the voice knows at the start. `handover`: it has no tools, it hands over (GPT-Live) */
-  prompt(how: 'tools' | 'handover'): string;
+  /** what the voice knows at the start */
+  prompt(): string;
 }
 
 /** `ask`: how the Coach's own brain is reached; `search`: one web search, answered in words */
@@ -100,28 +95,7 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
   const said = (r: Awaited<ReturnType<typeof save>>) => ('why' in r ? `NOT SAVED: ${r.why}` : `SAVED: ${r.label}${r.id ? ` [id ${r.id}]` : ''}`);
   const day = (v: unknown) => (isDayKey(v) ? v : today());
 
-  /** the day's totals and what is left, as the app counts them */
-  function totals(): string {
-    const s = buildFacts(e.allRecords(), { now: o.now(), tz: o.tz });
-    return `Today now: ${[...s.today.food, ...s.today.left, ...(s.today.water ? [s.today.water] : [])].map((f) => `${f.id.replace(/^today\./u, '')} ${f.value} ${f.unit}`).join(', ') || 'nothing logged'}.`;
-  }
-
-  function where(): string {
-    const records = e.allRecords(), open = openDrafts(records)[0];
-    if (!open) {
-      const plan = dayPlan(records, today(), today()).items.map((i) => i.routine ? `${i.routine.name} (${i.routine.items.map((x) => `${exerciseName(exerciseInfo(x.exerciseId, records), 'en')} ${x.workingSets ?? 3} sets of ${x.repMin} to ${x.repMax}, last time ${last(x.exerciseId)}`).join('; ')})` : i.sport);
-      return `No workout is open. Planned today: ${plan.join(' and ') || 'nothing'}.`;
-    }
-    const slot = currentSlot(records, open.id), todo = slot?.sets.find((x) => !x.done && !x.skipped);
-    const rest = setsOf(records, open.id).filter((g) => g.slot.id !== slot?.slot.id && g.sets.some((x) => !x.done && !x.skipped)).map((g) => exerciseName(exerciseInfo(g.slot.exerciseId, records), 'en'));
-    if (!slot || !todo) return `${open.name} is open and every set is done. Offer to finish it.`;
-    const working = slot.sets.filter((x) => x.type === 'working');
-    return `${open.name} is open. Next: ${exerciseName(exerciseInfo(slot.slot.exerciseId, records), 'en')}, set ${working.indexOf(todo) + 1} of ${working.length}, aim ${goal(todo.planned ?? {})}. Last time: ${last(slot.slot.exerciseId)}. ${rest.length ? `After that: ${rest.join(', ')}.` : 'It is the last exercise.'}`;
-  }
-  function last(exerciseId: string): string {
-    const p = performances(e.allRecords(), exerciseId)[0];
-    return p ? p.sets.filter((x) => x.done?.reps).map((x) => `${x.done!.kg ? `${kg(x.done!.kg)} x ` : ''}${x.done!.reps}`).join(', ') : 'never done';
-  }
+  const sums = () => totals(e, o.now(), o.tz), next = () => where(e, o.now(), o.tz);
 
   const plan = (steps: PlanStep[]): Proposal | null => {
     const made = planSteps(e.allRecords(), steps, { today: today(), ...at() });
@@ -134,20 +108,20 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       if (!foods.length) return 'NOT SAVED: which food is needed';
       const out: string[] = [];
       for (const f of foods) out.push(said(await save({ name: 'log_food', ...f, meal: a.meal || 'clock', day: day(a.day) })));
-      return `${out.join('\n')}\n${totals()}`;
+      return `${out.join('\n')}\n${sums()}`;
     },
-    async log_sets(a) { return `${said(await save({ name: 'log_sets', exercise: str(a.exercise), sets: a.sets, reps: a.reps, kg: a.kg, day: day(a.day) }))}\n${where()}`; },
+    async log_sets(a) { return `${said(await save({ name: 'log_sets', exercise: str(a.exercise), sets: a.sets, reps: a.reps, kg: a.kg, day: day(a.day) }))}\n${next()}`; },
     async log_other(a) {
       const d = day(a.day);
       const raw = a.what === 'water' ? { name: 'log_water', ml: a.amount, day: d } : a.what === 'weight' ? { name: 'log_weight', kg: a.amount, day: d }
         : a.what === 'sleep' ? { name: 'log_sleep', amount: a.amount, day: d } : { name: 'log_activity', what: a.sport, amount: a.amount, day: d };
-      return `${said(await save(raw))}${a.what === 'water' ? `\n${totals()}` : ''}`;
+      return `${said(await save(raw))}${a.what === 'water' ? `\n${sums()}` : ''}`;
     },
     async set_target(a) { return said(await save({ name: 'set_target', key: a.what, value: a.value })); },
     async fix_entry(a) {
       const id = str(a.id), r = e.get(id);
       if (!r || r.deleted) return `NOT SAVED: no entry has that id. ${await tools.today({})}`;
-      return `${said(await save(a.change === 'delete' ? { name: 'delete_entry', id } : r.kind === 'food' ? { name: 'fix_food', foodId: id, amount: a.amount } : { name: 'fix_log', entryId: id, amount: a.amount }))}\n${totals()}`;
+      return `${said(await save(a.change === 'delete' ? { name: 'delete_entry', id } : r.kind === 'food' ? { name: 'fix_food', foodId: id, amount: a.amount } : { name: 'fix_log', entryId: id, amount: a.amount }))}\n${sums()}`;
     },
     async workout(a) {
       if (a.step === 'start') {
@@ -155,7 +129,7 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
         const which = str(a.routine) || planned?.id;
         if (!which) return 'NOT STARTED: nothing is planned today. Ask which one.';
         const r = await save({ name: 'start_workout', id: which });
-        return `${'why' in r ? `NOT STARTED: ${r.why}` : `STARTED: ${r.label}`}\n${where()}`;
+        return `${'why' in r ? `NOT STARTED: ${r.why}` : `STARTED: ${r.label}`}\n${next()}`;
       }
       if (a.step === 'finish') {
         const open = openDrafts(e.allRecords())[0];
@@ -166,7 +140,7 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
         show({ id, label: `finished ${open!.name}`, state: 'done' });
         return `FINISHED: ${open!.name}, ${setsOf(e.allRecords(), open!.id).map((g) => `${exerciseName(exerciseInfo(g.slot.exerciseId, e.allRecords()), 'en')} ${g.sets.filter((x) => x.done).map((x) => `${x.done!.kg ? `${kg(x.done!.kg)} x ` : ''}${x.done!.reps}`).join(', ') || 'not done'}`).join('; ')}.`;
       }
-      return where();
+      return next();
     },
     async look_back(a) { return lookBack(e.allRecords(), a, at()); },
     async change_plan(a) {
@@ -182,7 +156,7 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       offers.set(id, steps); show({ id, label, state: 'offer' });
       return `NOT SAVED YET, it waits for a yes: ${does.slice('READY: '.length)} Say why in a sentence and ask. On a yes, call do_idea.`;
     },
-    async today() { return renderFacts(buildFacts(e.allRecords(), { now: o.now(), tz: o.tz })).match(/^TODAY[\s\S]*?(?=\nBEFORE TODAY|\nUSUAL FOODS|\nLAST 28)/mu)?.[0] ?? totals(); },
+    async today() { return renderFacts(buildFacts(e.allRecords(), { now: o.now(), tz: o.tz })).match(/^TODAY[\s\S]*?(?=\nBEFORE TODAY|\nUSUAL FOODS|\nLAST 28)/mu)?.[0] ?? sums(); },
     ask_coach: (a) => toCoach(str(a.question), a.plan === true),
     async search_web(a) { return o.search ? o.search(str(a.query)) : 'NOT POSSIBLE right now.'; },
     async do_idea(a) {
@@ -196,7 +170,7 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
     async undo_last() {
       const c = changes.filter((x) => x.state === 'done').at(-1);
       if (!c) return 'NOTHING TO UNDO';
-      return (await back(c)) ? `UNDONE: ${c.label}. ${totals()}` : `COULD NOT UNDO: ${c.label}`;
+      return (await back(c)) ? `UNDONE: ${c.label}. ${sums()}` : `COULD NOT UNDO: ${c.label}`;
     },
   };
   async function toCoach(question: string, plan = false): Promise<string> {
@@ -247,11 +221,6 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       const answer = await t(args);
       return answer + seen();
     },
-    async handover(said) {
-      const from = said.map((x) => x.who).lastIndexOf('coach') + 1, mine = said.filter((x, i) => x.who === 'me' && i >= from), asked = (mine.length ? mine : said.filter((x) => x.who === 'me')).map((x) => x.text).join(' ');
-      const before = said.slice(0, from).slice(-6).map((x) => `${x.who === 'me' ? 'They' : 'You'}: ${x.text}`).join('\n');
-      return await toCoach(before ? `${asked}\n\n(Said out loud just before:\n${before})` : asked) + seen();
-    },
     async accept(id) {
       const c = changes.find((x) => x.id === id && x.state === 'offer');
       if (!c) return;
@@ -264,9 +233,9 @@ export function hands(e: Engine, o: { now: () => number; tz: string; changed: ()
       if (ok) news.push(`they undid "${c.label}"`);
       return ok || false;
     },
-    prompt: (how) => {
+    prompt: () => {
       const records = e.allRecords();
-      return `${TALK}\n\n${how === 'tools' ? DOING : HANDING}\n\nFACTS\n${renderFacts(buildFacts(records, { now: o.now(), tz: o.tz }))}\n\n${planNote(records, today())}\n\nWORKOUT\n${where()}\n\n${LAST}`;
+      return `${TALK}\n\n${DOING}\n\nFACTS\n${renderFacts(buildFacts(records, { now: o.now(), tz: o.tz }))}\n\n${planNote(records, today())}\n\nWORKOUT\n${next()}\n\n${LAST}`;
     },
   };
 }
@@ -295,27 +264,3 @@ const DOING = `Looking things up and doing things
 - "Yeah, do that" to something you said means: do it now, with a tool. do_idea when something waits for a yes, otherwise change_plan or set_target with what you said. When FACTS show the workout already asks for it by itself, say that it's already in there. Only what a tool SAVED is set: a number you advised is not.
 - What deserves real thought (why something is stuck, a plan, a cut, a choice over weeks) goes to ask_coach, with their question as they said it. It works in the background. Until it answers, talk on like a person would: say what you already see in FACTS, or ask the one thing you want to know. No "let me think about that". They can talk about something else meanwhile, and you just go along.
 - When its answer comes, say the main thing with its number and its reason in two or three sentences, as your own thought. Then stop. The rest only when they ask.`;
-
-/** GPT-Live, in the shape its own guide asks for (developers.openai.com/api/docs/guides/live-prompting) */
-const HANDING = `Backchannel policy: Few. A short "mm-hm" at most, never over their words.
-
-Interruption policy: When they cut in, stop at once, listen until they finish, then follow what they said last. Other people talking, music and gym noise are not them: don't answer it.
-
-Delegation policy:
-The backend is your own memory, hands and deep thinking. It has their whole log and plan, and it writes down, corrects, changes and works things out.
-
-Delegate to the backend when:
-- They say they ate, drank, lifted, weighed, slept or did something, or want anything written down, corrected, undone, started, finished, moved or swapped.
-- They say yes to something you or the backend suggested.
-- The answer needs something that is not in FACTS or in a result you already have.
-- It deserves real thought: a plan, a stuck lift, a cut, a why, a choice over weeks.
-
-Do not delegate when:
-- FACTS, a result that still holds, or the talk has the answer.
-- They are only chatting.
-
-While it works
-- Talk on like a person would: say what you already see in FACTS, or ask the one thing you want to know. No "let me think about that", no announcing. They can talk about something else meanwhile, and you just go along.
-- FACTS is their own log as it was when the talk started. Use only numbers from FACTS or a result, never your own guess. Nothing logged means you don't know, not that it didn't happen.
-- Never say something is saved, and never give a number that depends on the backend, before its result is there. It is only saved when the result says SAVED.
-- When a result comes, say the main thing with its number and its reason in one to three sentences, as your own thought. Then stop. The rest only when they ask.`;

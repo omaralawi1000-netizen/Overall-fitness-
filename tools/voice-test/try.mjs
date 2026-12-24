@@ -72,8 +72,10 @@ async function talk(page, name, lines, noise) {
   /** until the coach has been silent for a while; `most`: it may never have spoken at all */
   const quiet = async (gap = 2500, most = 60_000) => { let until = 0; for (const end = Date.now() + most; Date.now() < end; await wait(100)) { const s = await sounds(), since = Math.max(s.sound.at(-1) ?? 0, s.said.at(-1)?.[1] ?? 0); if (s.busy) { until = Date.now() + 8000; continue; } if (s.sound.length && Date.now() > until - 5500 && s.now - since > gap && s.sound.at(-1) > (s.said.at(-1)?.[1] ?? 0)) return; } };
   await quiet(1500, 8000);
-  const out = [];
+  const out = [], earlier = [];
   for (const [i, l] of lines.entries()) {
+    // hung up and called again: the talk has to go on where it was
+    if (l.again) { await page.click('#talk'); await page.waitForFunction(() => window.__talk.kept, null, { timeout: 60_000 }); earlier.push(...await page.evaluate(() => { const t = window.__talk.kept.told; window.__talk.kept = undefined; return t; })); await page.click('#talk'); await page.waitForSelector('body.live'); await wait(1500); }
     const before = (await page.evaluate(() => window.__talk.sound.length));
     await page.evaluate((b) => window.__talk.play(b), wav(l.clip));
     const { said } = await sounds(), [from, end] = said.at(-1);
@@ -84,10 +86,10 @@ async function talk(page, name, lines, noise) {
     const first = l.cut && stopped ? after.find((x) => x > stopped + 400) : after[0];
     out.push({ say: l.say, firstSoundMs: first ? Math.round(first - end) : null, spokeMs: after.length * 20, ...(l.cut ? { keptTalkingMs: stopped ? Math.round(stopped - from) : 0 } : {}) });
   }
-  await page.click('#talk'); await page.waitForFunction(() => window.__talk.kept, null, { timeout: 5000 }); await wait(300);
+  await page.click('#talk'); await page.waitForFunction(() => window.__talk.kept, null, { timeout: 60_000 }); await wait(300);
   const { kept, cost, costs } = await page.evaluate(() => window.__talk);
   const tools = kept.told.filter((x) => x.kind === 'tool'), wants = lines.flatMap((l) => l.want);
-  return { name, lines: out, wants: wants.map(([tool, ...has]) => ({ tool, ok: tools.some((x) => tool.split('|').includes(x.name) && has.every((re) => re.test(JSON.stringify(x.args)))) })), told: kept.told, seconds: kept.seconds, usd: cost?.usd, reported: cost?.reported, costs, usage: kept.usage };
+  return { name, lines: out, wants: wants.map(([tool, ...has]) => ({ tool, ok: tools.some((x) => tool.split('|').includes(x.name) && has.every((re) => re.test(JSON.stringify(x.args)))) })), told: [...earlier, ...kept.told], seconds: kept.seconds, usd: cost?.usd, reported: cost?.reported, costs, usage: kept.usage };
 }
 
 /**
@@ -154,11 +156,14 @@ async function standIn(browser, road) {
     const over = (id) => far.wire({ type: 'session.delegation.created', delegation: { id, target: 'client' }, offset_ms: 0 }), back = (id) => far.until((x) => x.delegation_id === id);
     // the written words come after the handover, as they may in a real talk
     await over('d1'); await wait(150); await line('me', 'Why is my incline press stuck?'); ok('keeps showing the talk while it works', await shown('Looking into it|Listening'));
-    const x = await back('d1'); ok('what comes back is given to the voice to say', x.type === 'session.commentary.append' && /NO ANSWER/u.test(x.content));
-    await over('d1'); await over('d2'); const y = await back('d2'); ok('nothing new to hand over: says so, and nothing is asked twice', y.type === 'session.thinking.append' && (await far.all()).length === 2);
+    const x = await back('d1'); ok('what comes back is given to the voice to say', x.type === 'session.commentary.append' && /did not go through/u.test(x.content));
+    await over('d1'); await over('d2'); const y = await back('d2'); ok('nothing new to hand over: says so, and nothing is asked twice', /nothing new/u.test(y.content) && (await far.all()).filter((k) => k.type === 'session.commentary.append').length === 2);
+    await line('me', 'I drank half a litre of water.'); await page.waitForSelector('.change.done'); ok('told in passing and not handed over: written down anyway', true);
+    const z = await far.until((k) => k.type === 'session.thinking.append' && /Just done/u.test(k.content)); ok('and the voice knows it, without saying it', z.delegation_id === null);
+    await page.click('.change button'); await page.waitForSelector('.change.undone'); ok('Undo on the screen, and the voice hears of it', await far.until((k) => /taken back/u.test(k.content ?? '')).then(Boolean));
     await far.wire({ type: 'session.paused' }); ok('shows that it rests', await shown('Resting')); await far.wire({ type: 'session.resumed' }); ok('wakes up', await shown('Listening'));
     await far.cost(); ok('shows what it costs', await shown('cent')); await shot('2-later'); await page.click('#talk'); ok(`ends: ${await page.textContent('#state')}`, await shown('about|under'));
-    const kept = await page.evaluate(() => window.__talk.kept.told), asked = kept.find((k) => k.name === 'handover')?.args.said; ok(`hands over both sides, in order: ${JSON.stringify(asked)}`, asked?.map((k) => k.who).join() === 'me,coach,me' && /stuck/u.test(asked[2].text));
+    const asked = (await page.evaluate(() => window.__talk.kept.told)).filter((k) => k.kind === 'said').flatMap((k) => k.lines); ok('passes on both sides, each word once', asked.map((k) => k.who).join() === 'me,coach,me,me' && /stuck/u.test(asked[2].text));
     ok('tells the PC what was used', beats.at(-1).usage.paused_seconds === 20);
     await page.click('#talk'); await page.waitForSelector('body.live'); await far.trouble(); ok('an error is said and the button works again', await shown('made up') && !(await page.getAttribute('body', 'class')));
     await page.context().close();
@@ -211,7 +216,7 @@ try {
       console.log([`== ${name} ${r.failed ? `FAILED ${r.failed} ${r.state}` : `${r.seconds} s, $${r.usd?.toFixed(4)} (reported $${r.reported?.toFixed(4)})`}`,
         ...(r.lines ?? []).map((l) => `   "${l.say}" first sound ${l.firstSoundMs} ms, spoke ${l.spokeMs} ms${l.keptTalkingMs === undefined ? '' : `, kept talking ${l.keptTalkingMs} ms`}`),
         ...(r.wants ?? []).map((w) => `   ${w.ok ? 'ok  ' : 'MISS'} ${w.tool}`),
-        ...(r.told ?? []).map((t) => `     ${t.at} ${t.kind} ${t.kind === 'tool' ? `${t.name} ${JSON.stringify(t.args)} -> ${t.answer.slice(0, 160).replaceAll('\n', ' / ')}` : t.text ?? ''}`)].join('\n'));
+        ...(r.told ?? []).map((t) => `     ${t.at} ${t.kind} ${t.kind === 'tool' ? `${t.name} ${JSON.stringify(t.args)} -> ${t.answer.slice(0, 160).replaceAll('\n', ' / ')}` : t.kind === 'said' ? `${t.id ? 'handed over' : 'heard'}: ${t.lines.map((x) => `${x.who}: ${x.text}`).join(' | ')}` : t.text ?? ''}`)].join('\n'));
       if (arg('out')) writeFileSync(arg('out'), JSON.stringify(all, null, 1));
     };
     await Promise.all(Array.from({ length: Number(arg('at-once', 3)) }, async () => { while (todo.length) await one(todo.shift()); }));

@@ -154,12 +154,12 @@ const routes = {
    * Starts GPT-Live for a talk, with the page's end of the line. The voice only talks: what needs more than its sheet it hands
    * to the page (client delegation). It waits for them to speak first and falls asleep when both are silent.
    */
-  async '/open'({ id, sdp }) {
+  async '/open'({ id, sdp, input = [] }) {
     const t = talks.get(id);
     if (!t?.sounds || VOICES[t.voice].way !== 'live' || t.opened || t.through || typeof sdp !== 'string') throw Object.assign(new Error('Unknown talk.'), { status: 400 });
     t.opened = true;
     const r = await fetch(`${OPENAI}/live/sessions`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey()}` }, body: JSON.stringify({
-      session: { model: t.voice, instructions: t.instruction, audio: { output: { voice: t.sounds } }, delegation: { type: 'client' }, wake_policy: { type: 'speech' }, idle_timeout_s: 45, store: false }, transport: { type: 'webrtc', sdp } }) });
+      session: { model: t.voice, instructions: t.instruction, input, audio: { output: { voice: t.sounds } }, delegation: { type: 'client' }, wake_policy: { type: 'speech' }, idle_timeout_s: 45, store: false }, transport: { type: 'webrtc', sdp } }) });
     const said = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(said.error?.code === 'billing_not_active' ? 'There is no credit on the OpenAI account yet.' : `OpenAI said ${r.status}: ${said.error?.message ?? 'no reason given'}`), { status: 502 });
     // a page that vanished can't close it: OpenAI does when the line drops, this only makes sure
@@ -179,12 +179,20 @@ const routes = {
   },
   /** why a line did not open or was cut from here: a browser doesn't tell */
   async '/why'({ id }) { return { why: talks.get(id)?.why ?? '' }; },
-  /** one web search, answered in a few sentences by a small model */
+  /** one web search, answered in a few sentences by a small model: OpenAI's own search, or OpenRouter's */
   async '/search'({ query }) {
-    const said = await (await router('/chat/completions', {
-      model: 'openai/gpt-6-luna', max_tokens: 1500, reasoning: { effort: 'low' }, tools: [{ type: 'openrouter:web_search', parameters: { engine: 'exa', max_results: 5 } }],
-      messages: [{ role: 'user', content: `Today is ${new Date().toISOString().slice(0, 10)}. Search the web and answer in at most four plain sentences, with dates and figures only from what you found, and name the sources in words, no links. If it isn't there, say so. The person lives in Denmark. Question: ${String(query).slice(0, 400)}` }] })).json().catch(() => ({}));
-    return { text: said.choices?.[0]?.message?.content || 'Nothing was found.', usd: said.usage?.cost ?? 0.01 };
+    const input = `Today is ${new Date().toISOString().slice(0, 10)}. Search the web and answer in at most four plain sentences, with dates and figures only from what you found, and name the sources in words, no links. If it isn't there, say so. The person lives in Denmark. Question: ${String(query).slice(0, 400)}`;
+    if (await credit()) {
+      if (read().usd >= CAP) throw Object.assign(new Error(`The test's limit of $${CAP} is used up.`), { status: 402 });
+      const r = await fetch(`${OPENAI}/responses`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey()}` }, body: JSON.stringify({ model: 'gpt-6-luna', input, tools: [{ type: 'web_search' }], reasoning: { effort: 'low' }, max_output_tokens: 1500, store: false }) }), said = await r.json().catch(() => ({}));
+      const parts = (said.output ?? []).flatMap((x) => x.content ?? []), text = parts.map((x) => x.text ?? '').join(' ').trim();
+      if (!r.ok) console.error('search', r.status, said.error?.message);
+      // a cent a search on its price list, and the few words around it
+      return { text: text || 'Nothing was found.', url: parts.flatMap((x) => x.annotations ?? []).find((x) => x.url)?.url ?? '', usd: 0.01 * Math.max(1, (said.output ?? []).filter((x) => x.type === 'web_search_call').length) + 0.005 };
+    }
+    const said = await (await router('/chat/completions', { model: 'openai/gpt-6-luna', max_tokens: 1500, reasoning: { effort: 'low' }, tools: [{ type: 'openrouter:web_search', parameters: { engine: 'exa', max_results: 5 } }], messages: [{ role: 'user', content: input }] })).json().catch(() => ({}));
+    const m = said.choices?.[0]?.message;
+    return { text: m?.content || 'Nothing was found.', url: m?.annotations?.[0]?.url_citation?.url ?? '', usd: said.usage?.cost ?? 0.01 };
   },
   /** the text of a talk with what it did, to see afterwards what it understood */
   async '/talk'(t) { appendFileSync(join(DIR, 'talks.jsonl'), `${JSON.stringify(t).slice(0, 400_000)}\n`); return {}; },
@@ -192,7 +200,7 @@ const routes = {
 
 const ours = (q) => /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/u.test(q.headers.host ?? '');
 /** which voices can start, and by which road */
-const what = async () => { const open = await credit(); return { roads: Object.fromEntries(Object.entries(VOICES).flatMap(([id, v]) => (v.way === 'live' ? (open ? [[id, v.way]] : []) : routerKey() ? [[id, v.way]] : key() && v.used ? [[id, 'google']] : []))), brain: !!(claudeKey() || routerKey()), search: !!routerKey() }; };
+const what = async () => { const open = await credit(); return { roads: Object.fromEntries(Object.entries(VOICES).flatMap(([id, v]) => (v.way === 'live' ? (open ? [[id, v.way]] : []) : routerKey() ? [[id, v.way]] : key() && v.used ? [[id, 'google']] : []))), brain: !!(claudeKey() || routerKey()), search: open || !!routerKey() }; };
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 createServer(async (q, r) => {

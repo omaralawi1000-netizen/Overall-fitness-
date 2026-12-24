@@ -68,7 +68,7 @@ it('has today planned and eaten at any hour, and nothing in the future', async (
     const now = Date.parse(iso), { e, h } = await talk(now);
     expect(e.allRecords().every((r) => !('at' in r) || (r.at ?? 0) <= now)).toBe(true);
     expect(await h.run('workout', { step: 'now', routine: '' })).toContain('Push');
-    expect(h.prompt('tools')).toContain('Skyr');
+    expect(h.prompt()).toContain('Skyr');
   }
 });
 

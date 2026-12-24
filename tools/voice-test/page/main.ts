@@ -5,6 +5,9 @@ import { dayKeyAt } from '../../../src/engine/time';
 import { dayPlan } from '../../../src/engine/week';
 import { openDrafts } from '../../../src/engine/workout';
 import { claudeAsk } from '../../../src/coach/claude-web';
+import { coachChat, CHAT_KEYS, type Kept } from '../../../src/coach/chat';
+import { liveTalk } from '../../../src/coach/live-talk';
+import type { Ask } from '../../../src/coach/send';
 import { hands, SEARCH_TOOL, THINK_TOOL, TOOLS, type Change } from './hands';
 import { person } from './person';
 import { open as openVoice, VOICES, type Route, type Session, type Talk } from './voice';
@@ -51,16 +54,30 @@ function changes(list: Change[]) {
     card.className = `change ${c.state}`;
     const b = card.querySelector('button')!;
     b.type = 'button'; b.hidden = c.state === 'undone'; b.textContent = c.state === 'offer' ? 'Yes, do it' : 'Undo';
-    b.onclick = async () => { b.disabled = true; if (c.state === 'offer') await coach.accept(c.id); else if (!await coach.undo(c.id)) put(el('p', 'note', "Something was changed after that, so it can't be undone on its own.")); b.disabled = false; };
+    b.onclick = async () => { b.disabled = true; if (c.state === 'offer') await yes(c.id); else if (!await undo(c.id)) put(el('p', 'note', "Something was changed after that, so it can't be undone on its own.")); b.disabled = false; };
   }
 }
 /** which voices this PC can start and by which road, and whether the Coach's own brain and web search can be reached */
 const can = await fetch('/what').then((r) => r.json()) as { roads: Record<string, Route>; brain: boolean; search: boolean };
-/** what the thinking and the searches of this talk cost, besides the voice */
-let extra = 0;
-const coach = hands(e, { now, tz, changed: () => { changes(coach.changes()); today(); }, spent: (usd) => { extra += usd; },
-  ...(can.brain ? { ask: claudeAsk(() => 'on the PC', { lang: () => 'en', base: `${location.origin}/coach` }) } : {}),
-  ...(can.search ? { search: (query) => post<{ text: string; usd: number }>('/search', { query }).then((r) => { extra += r.usd; return r.text; }, () => 'The search did not work.') } : {}) });
+const ask: Ask | undefined = can.brain ? claudeAsk(() => 'on the PC', { lang: () => 'en', base: `${location.origin}/coach` }) : undefined;
+/** what the thinking and the searches cost since the page opened, besides the voice */
+let spentHere = 0;
+const extra = () => spentHere + kept.get(CHAT_KEYS.spend, { usd: 0 }).usd;
+const search = (query: string) => post<{ text: string; url: string; usd: number }>('/search', { query }).then((r) => { spentHere += r.usd; return r; });
+const redraw = () => { changes([...coach.changes(), ...inTalk()]); today(); };
+
+/** the voices with tools */
+const coach = hands(e, { now, tz, changed: redraw, spent: (usd) => { spentHere += usd; }, ...(ask ? { ask } : {}), ...(can.search ? { search: (q) => search(q).then((r) => r.text, () => 'The search did not work.') } : {}) });
+
+/** GPT-Live is one more screen on the app's own conversation, which goes on when the talk is started again */
+const memory = new Map<string, string>(), kept: Kept = { get: <T,>(k: string, or: T) => (memory.has(k) ? JSON.parse(memory.get(k)!) as T : or), put: (k, v) => { memory.set(k, JSON.stringify(v)); } };
+const chat = coachChat({ engine: () => e, kept, lang: () => 'en', tz: () => tz, now, ask: ask ?? (async () => ({ error: 'The thinking needs a key on the PC.', usd: 0, ms: 0 })),
+  ...(can.search ? { search: { on: () => true, searcher: async (q) => { const t0 = now(); return search(q).then((r) => ({ passages: [{ n: 1, url: r.url, title: 'What the web says', text: r.text }], ms: now() - t0 }), () => ({ passages: [], ms: now() - t0, error: 'search' })); } } } : {}) });
+let onLine: Pick<Talk, 'say' | 'know'> | undefined;
+const live = liveTalk({ chat, engine: () => e, now, tz: () => tz, lang: () => 'en', say: (text, id) => onLine?.say?.(text, id), know: (text, id) => onLine?.know?.(text, id), changed: redraw });
+const inTalk = (): Change[] => chat.msgs.flatMap(({ a }) => [...(a?.did.map((d) => ({ id: d.actionId, label: d.label, state: d.undone ? 'undone' as const : 'done' as const })) ?? []), ...(a?.offer && !a.offer.applied ? [{ id: a.offer.id, label: a.offer.label, state: 'offer' as const }] : [])]);
+async function yes(id: string) { const m = chat.msgs.find((x) => x.a?.offer?.id === id); if (m) await chat.apply(m.id); else await coach.accept(id); redraw(); }
+async function undo(id: string) { const m = chat.msgs.find((x) => x.a?.did.some((d) => d.actionId === id)), ok = await (m ? chat.undo(m.id, id) : coach.undo(id)); redraw(); return ok; }
 today();
 
 let picked = VOICES.find((v) => can.roads[v.id]) ?? VOICES[0];
@@ -80,10 +97,10 @@ button.onclick = () => { if (stop) stop(); else void start(); };
 async function start() {
   const voice = picked, lines = new Map<string, HTMLElement>(), told: object[] = [];
   let ended = false, talk: Talk | undefined, session: Session | undefined, mic: MediaStream | undefined, screen: { release(): Promise<void> } | undefined, ear: AudioContext | undefined;
-  const before = extra;
+  const before = extra();
   let working = 0, asleep = false, began = 0, usage: Record<string, unknown> | undefined, beat = 0, frame = 0, missed = 0, lastWord = now();
   const seconds = () => (began ? (now() - began) / 1000 : 0);
-  const used = () => ({ ...usage, extra: extra - before });
+  const used = () => ({ ...usage, extra: extra() - before });
   const note = (kind: string, x: object) => told.push({ at: Math.round(seconds() * 10) / 10, kind, ...x });
 
   const work = async (name: string, args: object, run: () => Promise<string>) => {
@@ -96,12 +113,16 @@ async function start() {
     const length = seconds();
     ended = true; stop = undefined;
     clearInterval(beat); cancelAnimationFrame(frame); ring.style.transform = '';
-    talk?.end(); mic?.getTracks().forEach((t) => t.stop()); void ear?.close(); void screen?.release().catch(() => {});
+    talk?.end(); live.stop(); onLine = undefined; mic?.getTracks().forEach((t) => t.stop()); void ear?.close(); void screen?.release().catch(() => {});
     sound.srcObject = null;
     document.body.className = ''; button.ariaLabel = 'Start talking'; for (const b of $('voices').querySelectorAll('button')) b.disabled = false;
     if (session) {
-      void post<{ usd: number }>('/beat', { id: session.id, seconds: length, usage: used(), over: true }, true).then((r) => { if (!stop) state.textContent = `${why ? `${why} ` : ''}${clock(length)}, ${cents(r.usd)}`; }).catch(() => {});
-      void post('/talk', { voice: voice.id, day: new Date().toISOString(), seconds: Math.round(length), usage: used(), told }, told.length < 150).catch(() => {});
+      const { id } = session, tell = (over: boolean) => {
+        void post<{ usd: number }>('/beat', { id, seconds: length, usage: used(), over }, true).then((r) => { if (!stop) state.textContent = `${why ? `${why} ` : ''}${clock(length)}, ${cents(r.usd)}`; }).catch(() => {});
+        if (over) void post('/talk', { voice: voice.id, day: new Date().toISOString(), seconds: Math.round(length), usage: used(), told }, told.length < 150).catch(() => {});
+      };
+      // an answer still on its way lands on the screen, and what it costs counts too
+      if (live.busy) { tell(false); void live.done().then(() => tell(true)); } else tell(true);
     }
     state.textContent = why ?? '';
   };
@@ -114,7 +135,8 @@ async function start() {
     const road = can.roads[voice.id];
     if (!road) throw new Error('No voice can start yet: the PC needs a key with credit, for OpenAI or OpenRouter.');
     // straight from Google the search is Google's own
-    const said = { instruction: coach.prompt(road === 'live' ? 'handover' : 'tools'), tools: road === 'live' ? [] : [...TOOLS, ...(can.brain ? [THINK_TOOL] : []), ...(can.search && road !== 'google' ? [SEARCH_TOOL] : [])] };
+    const start = road === 'live' ? live.start() : undefined;
+    const said = start ? { instruction: start.instructions, input: start.input, tools: [] } : { instruction: coach.prompt(), tools: [...TOOLS, ...(can.brain ? [THINK_TOOL] : []), ...(can.search && road !== 'google' ? [SEARCH_TOOL] : [])] };
     session = { ...await post<Session>('/session', { voice: voice.id, ...said }), ...said, route: road };
     if (ended) return void post('/beat', { id: session.id, seconds: 0, over: true });
     talk = await openVoice(session, mic, sound, {
@@ -126,7 +148,7 @@ async function start() {
         const t = told.find((x) => (x as { id?: string }).id === id) as { text: string }; t.text += text;
       },
       call: (name, args) => work(name, args, () => coach.run(name, args)),
-      handover: (said) => work('handover', { said }, () => coach.handover(said)),
+      said: (lines, id) => { note('said', { lines, id }); live.heard(lines, id); },
       asleep: (is) => { asleep = is; note(is ? 'asleep' : 'awake', {}); if (!is) lastWord = now(); },
       cut: () => note('cut', {}),
       usage(kind, u) { usage = kind === 'total' ? { ...usage, ...u } : add(usage ?? {}, u as Record<string, unknown>); },
@@ -134,10 +156,13 @@ async function start() {
     });
   } catch (x) { finish(x instanceof Error ? x.message : String(x)); return; }
   if (ended) { (talk as Talk).end(); return; }
+  const { say, know } = talk;
+  onLine = { say: (text, id) => { note('say', { text, id }); say?.(text, id); }, know: (text, id) => { note('know', { text, id }); know?.(text, id); } };
 
   began = lastWord = now(); document.body.className = 'live'; button.ariaLabel = 'End the talk';
   void navigator.wakeLock?.request('screen').then((w) => { if (ended) void w.release(); else screen = w; }).catch(() => {});
   beat = window.setInterval(() => {
+    if (live.busy) lastWord = now();
     if (!working && now() - lastWord > (asleep ? ASLEEP_MS : QUIET_MS)) return finish('It went quiet, so I ended the talk.');
     void post<{ stop: boolean; why: string; usd: number }>('/beat', { id: session!.id, seconds: seconds(), usage: used() }).then((r) => { missed = 0; if (ended) return; if (r.stop) finish(r.why); else spent = r.usd; }, () => { if (++missed >= 3) finish('The PC stopped answering.'); });
   }, 5000);
@@ -152,7 +177,7 @@ async function start() {
     const c = theirs(), level = Math.max(c, mine());
     size += (Math.min(1, level * 5) - size) * 0.25;
     ring.style.transform = `scale(${1 + size * 0.7})`;
-    const words = `${c > 0.01 ? 'Coach is talking' : working ? 'Looking into it' : asleep ? 'Resting, just speak' : 'Listening'} · ${clock(seconds())}${spent >= 0.005 ? ` · ${cents(spent)}` : ''}`;
+    const words = `${c > 0.01 ? 'Coach is talking' : working || live.busy ? 'Looking into it' : asleep ? 'Resting, just speak' : 'Listening'} · ${clock(seconds())}${spent >= 0.005 ? ` · ${cents(spent)}` : ''}`;
     if (state.textContent !== words) state.textContent = words;
     frame = requestAnimationFrame(draw);
   };
