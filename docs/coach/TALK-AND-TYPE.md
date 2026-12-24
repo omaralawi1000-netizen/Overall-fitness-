@@ -1,16 +1,17 @@
 # Talking and typing to the Coach (24 Dec 2026)
 
-**Working version, not Omar's yes.** Next step: he talks to it. The part under "What it knows" is built and tested without a real voice (`src/coach/live-talk.ts`); the voice itself is a test page (`tools/voice-test/`), not in the app.
+**Told to Omar on 24 Dec, not tried yet, not his yes.** It stays like this until he has tried it. Next step: he does. The part under "What it knows" is built and tested without a real voice (`src/coach/live-talk.ts`); the voice itself is a test page (`tools/voice-test/`), not in the app.
 
 Omar: "can I just mute the voice model also? So it's just, text." · "I still want it to be as close as it can be at 10 out of 10." · "just go with one. See if it's good enough. If it's not, just go with the other one." · "don't overcomplicate this... it can talk with me like while it's doing something in the background. That's what those models are good at."
 
+Omar, later the same day: "It doesn't have to be a real back and forth with something like logging food or asking a question."
+
 ## How it works
-- **It opens quiet.** Type, or tap the microphone and say one thing. The answer is text.
-- **Tap to talk.** One live voice. It talks by itself, and you can cut in.
-- **It works in the background while you keep talking:** looks things up, logs, and gets plans and hard answers from our own Coach (`src/coach/`). Plans also come up on the screen, with Undo.
-- **Mute** closes the live line, and the same conversation goes on in text.
-- **Same Coach, same memory,** talked or typed.
-- It closes after two minutes of silence, never while something is still being worked out.
+1. **One Coach, ours** (`src/coach/`), with one conversation, one memory and one set of data.
+2. **Typing or tapping the microphone is the normal way.** Say it once and speech becomes text. Food is logged, with Undo. A question gets one answer.
+3. **The live GPT voice is an extra Talk button,** for a real conversation. You can cut in, and it works in the background while you keep talking. Muting it closes the live line, and the same conversation goes on in text.
+
+If the live voice annoys him, only the Talk button goes. The live line also closes after two minutes of silence, never while something is still being worked out.
 
 ## What it knows (Omar, 24 Dec: "is it getting my data? Is it getting my history? Is it getting context? Like in a very good optimized way?")
 The voice is one more screen on the Coach's one conversation (`src/coach/chat.ts`), not a second Coach.
@@ -20,7 +21,7 @@ The voice is one more screen on the Coach's one conversation (`src/coach/chat.ts
 - **Short waits:** an everyday answer aloud may look things up once, and not at all for something he only tells. An offer he didn't take up is not asked again.
 - **In step with the app:** every change, tapped or said, reaches the voice silently with the new sums.
 - **Nothing gets lost:** if he tells something and the voice doesn't pass it on, the app catches it, and reads the rest once more when the talk ends.
-- **A yes is only to the last question.** A no, or any other question in between, takes the offer off the table; "either this or that" is one of them.
+- **A yes belongs to the question he just heard.** The phone saves it at once only when that question was surely about the change that waits: every word of it asks ("sound good?", "want me to set that?") or names the change ("the protein, one eighty?"). In every other case nothing is saved and our Coach reads the yes. An offer goes when it is done, turned down ("no", "no, don't save that") or replaced by a new one.
 - **Off the record** covers his whole turn, the reply to it, and, said by itself, what he says next. Nothing of it is kept.
 - **Afterwards** it is all in the chat, with Undo, and the next talk or message goes on from there. An answer that was still on its way when he muted lands in the chat.
 

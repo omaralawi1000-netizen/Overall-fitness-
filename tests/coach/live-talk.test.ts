@@ -540,6 +540,134 @@ describe('found by playing it from outside', () => {
     expect(s.said.at(-1)!.text).toMatch(/written down already.*500 g Skyr/u);
     expect(s.eaten('Skyr')).toEqual([400, 500]);
   });
+
+  // the second reading from outside, about 190 talks: which question a yes belongs to
+  const three = say('For losing fat: 2,200 kcal, 180 g protein and three litres of water. Want me to set all three?', kcal, protein, water);
+  const eat = { ...skyr, how: 'offer' }, Water = () => say('Three litres of water a day would suit you. Want that?', water), Eat = () => say('Skyr would cover it, 500 grams. Want me to add it?', eat), nothing = () => say('Go get it.');
+  const first = async (answer: ModelReply, ...steps: [Line[], string?][]) => { const s = await setup([answer, nothing(), nothing()]); await play(s, [[me('what should I change?')], 'd1'], ...steps); return s; };
+
+  it.each(['You could go to three litres. Sound good?', 'Does that work for you?', 'Should I go ahead?', 'How does that sound?', 'Shall we?', 'Deal?', 'Want me to go ahead and set that?', 'Want me to raise it to three?', 'Should I update your target?', 'Three litres of water a day, okay?', 'Skal jeg sætte det?', 'Er det okay?', 'Lyder det godt?'])('"%s" asks for what was just offered: the first yes does it, without the model', async (q) => {
+    const s = await first(Water(), [[coach(q), me('oh yes')], 'd2']);
+    expect([targets(s).waterMl, s.asked.length]).toEqual([3000, 1]);
+  });
+
+  it.each([
+    [Eat(), 'Skyr is an easy one. Want to push your protein to 180?'],
+    [Water(), 'Three litres it could be. First, ready for three sets of bench?'],
+    [Water(), 'Three litres would suit you. Getting enough water in today?'],
+    [Water(), 'Good set. Are you okay?'],
+    [Water(), 'Did you do that?'],
+    [Water(), 'You good?'],
+    [say('2,000 kcal a day would do it. Want that?', offer('kcal', 2000)), 'Two thousand would do it. Time for two more sets?'],
+    [say('Want me to log 500 ml of water?', { how: 'offer', name: 'log_water', ml: 500 }), 'Did you drink any water at all today?'],
+  ])('a yes to another question that shares a word or a number saves nothing by itself: the Coach reads it (%#)', async (answer, q) => {
+    const s = await first(answer, [[coach(q), me('yes')], 'd2']);
+    expect([targets(s), s.eaten('Skyr'), s.e.all('water').length, s.asked.length]).toEqual([before, [400], 0, 2]);
+    expect(s.chat.lastSaid().waiting).toHaveLength(1);
+  });
+
+  it.each([
+    ['Protein to one eighty?', { ...before, protein: 180 }],
+    ['Let us start with the protein, one eighty. Okay?', { ...before, protein: 180 }],
+    ['Calories first, twenty two hundred?', { ...before, kcal: 2200 }],
+    ['Twenty-two hundred calories, one eighty protein and three litres. Okay?', { kcal: 2200, protein: 180, waterMl: 3000 }],
+  ])('of three that wait, "%s" and a yes sets what was asked, and the rest still waits', async (q, after) => {
+    const s = await first(three, [[coach(q), me('yes')], 'd2']);
+    expect(targets(s)).toEqual(after);
+    expect(s.chat.lastSaid().waiting).toHaveLength(q.startsWith('Twenty') ? 0 : 2);
+  });
+
+  it('two asked one after the other are both done', async () => {
+    const s = await first(three, [[coach('Protein to one eighty?'), me('yes')], 'd2'], [[coach('And the water to three litres?'), me('yes')], 'd3']);
+    expect([targets(s), s.asked.length]).toEqual([{ ...before, protein: 180, waterMl: 3000 }, 1]);
+  });
+
+  it.each(['no, I just ate', "no, don't save that", 'nej, gem det ikke'])('"%s" turns the offer down, handed over or not, and what comes next is written down', async (no) => {
+    for (const id of [undefined, 'd2']) {
+      const s = await first(Eat(), [[coach('Skyr, 500 grams. Add it?'), me(no)], id], [[coach('Okay. Bench next.'), me("yeah let's go")], 'd3'], [[me('I just drank 500 ml of water')], 'd4']);
+      expect([s.eaten('Skyr'), s.e.all('water').length, s.chat.lastSaid().waiting]).toEqual([[400], 1, []]);
+    }
+    // both in one breath; "no, I just ate, and I drank …" is for the model
+    if (no.includes('ate')) return;
+    const s = await first(Eat(), [[coach('Skyr, 500 grams. Add it?'), me(no), me('I just drank 500 ml of water'), coach('Good.')]]);
+    expect([s.eaten('Skyr'), s.e.all('water').length, s.chat.lastSaid().waiting]).toEqual([[400], 1, []]);
+  });
+
+  it('after a quick log, "yeah" to a line without a question is about the log', async () => {
+    const s = await first(Water(), [[coach('Three litres. Want that?'), me('I just ate 500 grams of skyr')], 'd2'], [[coach('Skyr is in, 55 grams of protein.'), me('yeah')], 'd3']);
+    expect(targets(s)).toEqual(before);
+  });
+
+  it('a correction in between leaves the question standing', async () => {
+    const s = await first(Water(), [[coach('Three litres. Want that?'), me('I just ate 500 grams of skyr')], 'd2'], [[coach('In.'), me('no, it was 400 grams')], 'd3'], [[coach('Changed. So, the three litres?'), me('yes')], 'd4']);
+    expect([targets(s).waterMl, s.eaten('Skyr'), s.asked.length]).toEqual([3000, [400, 400], 1]);
+  });
+
+  it.each(['For losing half a kilo or so a week: 2,200 kcal and 180 g protein. Want me to set both?', 'With three or four sessions a week you need 2,200 kcal and 180 g protein. Want me to set both?'])('"%s" is no choice, typed or aloud', async (text) => {
+    const s = await first(say(text, kcal, protein), [[coach('2,200 and 180. Set both?'), me('yes')], 'd2']);
+    expect(targets(s)).toEqual({ ...before, kcal: 2200, protein: 180 });
+    const typed = await setup([say(text, kcal, protein)]);
+    for (const x of ['what should I eat to lose fat?', 'yes']) { typed.chat.mine(x); await typed.chat.answer(x); }
+    expect(targets(typed)).toEqual({ ...before, kcal: 2200, protein: 180 });
+  });
+
+  it('a yes to what the voice asked while they waited is not a yes to the offer that landed meanwhile', async () => {
+    const wait = gate(), s = await setup([wait.wait, nothing()]);
+    s.live.start();
+    s.live.heard([me('should I drink more?')], 'd1'); await settle();
+    s.live.heard([coach('Let me see. Is the shoulder okay today?')]);
+    wait.open(Water()); await s.live.done();
+    s.live.heard([me('yes')], 'd2'); await s.live.done();
+    expect(targets(s)).toEqual(before);
+    expect(s.asked.at(-1)!.req.turns.at(-2)!.text).toContain('shoulder okay');
+    s.live.heard([coach('Good. And the water, three litres?'), me('yes')], 'd3'); await s.live.done();
+    expect(targets(s).waterMl).toBe(3000);
+  });
+
+  it('a yes typed after the voice asked something else saves nothing by itself', async () => {
+    const s = await first(say('Want me to log 500 ml of water?', { how: 'offer', name: 'log_water', ml: 500 }), [[coach('Ready for bench?')]]);
+    s.live.stop(); await s.live.done();
+    s.chat.mine('yes'); await s.chat.answer('yes');
+    expect([s.e.all('water').length, s.asked.length]).toEqual([0, 2]);
+  });
+
+  it('a plan change that waits is not made on a yes to something else', async () => {
+    const s = await first(say('Push could go to tomorrow. Want me to move it?', { how: 'offer', name: 'move_session', from: '2026-12-24', to: '2026-12-25' }), [[coach('How is the energy, ready for push now?'), me('yes')], 'd2']);
+    expect([s.e.actions().filter((a) => a.source === 'coach'), s.chat.lastSaid().waiting.length]).toEqual([[], 1]);
+  });
+
+  it('"no, Saturday" after a quiet yes to a move is about that move, not the one before', async () => {
+    const move = (how: string, from: string, to: string) => ({ how, name: 'move_session', from: `2026-12-${from}`, to: `2026-12-${to}` });
+    const s = await setup([say('Push could go to tomorrow. Want me to move it?', move('offer', '24', '25')), say('Saturday it is.', move('do', '25', '26'))]);
+    await play(s, [[me('move legs to Sunday')], 'd1'], [[coach('Done.'), me('what about push?')], 'd2'], [[coach('Push could go to tomorrow. Move it?'), me('yes'), coach('Done.')]], [[me('no, Saturday')], 'd3']);
+    expect([s.e.actions().filter((a) => a.source === 'coach').length, s.chat.lastSaid().waiting]).toEqual([3, []]);
+  });
+
+  it('more words to a plan join it, also asked politely', async () => {
+    const plan = gate(), s = await setup([plan.wait]);
+    s.live.start();
+    s.live.heard([me(PLAN)], 'd1'); await settle();
+    for (const [x, joins] of [['can you make it three days a week?', true], ['could we do three days instead?', true], ['and what about my shoulder?', false], ['can you log 500 ml of water?', false]] as const) expect([x, s.chat.thinksLong(x)]).toEqual([x, joins]);
+    plan.open(say('Four days.')); await s.live.done();
+  });
+
+  it.each([['set my protein to one eighty', protein, { ...before, protein: 180 }], ['set the water to three litres', water, { ...before, waterMl: 3000 }]])('"%s" is an order, in words as in figures', async (text, change, after) => {
+    const s = await setup([say('Done.', { ...change, how: 'do' })]);
+    await play(s, [[me(text)], 'd1']);
+    expect(targets(s)).toEqual(after);
+  });
+
+  it('two answers that land together both keep what they offered', async () => {
+    const plan = gate(), look = gate(), s = await setup([plan.wait, look.wait]);
+    s.live.start();
+    s.live.heard([me(PLAN)], 'd1'); await settle();
+    s.live.heard([me('I had a burger for lunch at the airport'), coach('Nice.')]); await settle();
+    plan.open(say('For that plan protein should be 180. Set it?', protein)); await settle();
+    look.open(say('In.', { ...skyr, food: 'Burger', amount: 1, unit: 'piece', kcal: 600, protein: 30 })); await s.live.done();
+    expect(s.chat.lastSaid().waiting).toHaveLength(1);
+    s.live.heard([coach('Your protein should go to 180 for that plan. Set it?'), me('yes')], 'd3'); await s.live.done();
+    expect(targets(s).protein).toBe(180);
+  });
 });
 
 it('fits every message in what the voice takes, without links and marks', () => {
