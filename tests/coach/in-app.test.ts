@@ -13,7 +13,7 @@ import type { FoodLog, MemoryCard, Routine, Session, Settings } from '../../src/
 import type { NewRecord } from '../../src/engine/plan';
 import { startRoutine } from '../../src/engine/training';
 import { openDrafts, setsOf, tickSet } from '../../src/engine/workout';
-import { savedItems } from '../../src/food/items';
+import { addOwnFood, savedItems } from '../../src/food/items';
 import { clock, fresh, TZ } from '../engine/helpers';
 
 const open: Engine[] = [];
@@ -155,9 +155,16 @@ describe('food', () => {
     const p = await person(), r = await make(p, [st('own_food', 'Gym bar', 'per 100 g: kcal 380, protein 33, carbs 40, fat 12, salt 0.5; bar 45 g')]);
     expect(r.label).toBe('Added your food Gym bar: 380 kcal, 33 g protein per 100 g');
     expect((await make(p, [st('log_saved', 'gym bar')])).label).toBe('Logged Gym bar, 1 bar: 171 kcal, 15 g protein');
+    expect(said(p, st('log_saved', 'gym bar', '100 ml'))).toContain('say how many grams');
     expect((await make(p, [st('forget_saved', 'gym bar')])).label).toBe('Forgot Gym bar');
     expect(p.foods(TODAY)).toContain('dinner Gym bar 1');
   });
+});
+
+it('100 ml of an oil they saved is 90 g of it, and 100 g is 100 g', async () => {
+  const p = await person(), oil = addOwnFood({ name: 'My oil', basis: 'g', per100: { kcal: 900 }, density: 0.9 }); if ('error' in oil) throw new Error(oil.error); await p.e.commit(oil.action);
+  expect((await make(p, [st('log_saved', 'my oil', '100 ml')])).label).toContain(': 810 kcal');
+  expect((await make(p, [st('log_saved', 'my oil', '100 g')])).label).toContain(': 900 kcal');
 });
 
 describe('a food that was another one', () => {
