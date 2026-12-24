@@ -1,5 +1,15 @@
 # Progress
 
+## Session: the whole app read again, old against new (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
+Omar: "You don't take a look at the code, see what's already implemented... or the whole overall app, how the back end, how anything works, how it can be better." Read in code, both apps, all but the Coach. What came out is in
+the one list, `docs/INVENTORY.md`, marked *24 Dec*. Five things that were simply wrong are fixed, for the test app, with no change to how anything looks:
+- **A new day reaches every page** (`src/engine/new-day.ts`, called in `src/native/screens/train/data.ts`): left open over night, Train, the week, the log, sleep and goals stayed on yesterday until something was saved.
+- **Weight on pull-ups and dips goes up, help goes down** at the top of the rep range (`suggest` in `src/engine/training.ts`). Before: one more rep for ever.
+- **Home's Log takes the whole usual meal**, not one food of it (`src/home/usual.ts`).
+- **An exercise of his own can be changed and deleted**, in the list he picks from. **His smallest weight jump per lift** can be seen and changed, under Strength.
+- **Checked:** new tests for each, seen failing first; all tests, types and the Android bundle. **Not checked:** on a phone (`docs/native-app.md`, "The phone test", 28).
+- **Next, by what he would notice most:** the reader for the watch (8), a miss saved as a miss (2), Android's own free copy of the newest backup (6).
+
 ## Session: the Coach can change the plan (24 Dec 2026, night; branch `claude/project-thread-84w706`)
 Omar, on the Coach having no hands for the plan: "How did we not think of that? It needs to do absolutely everything... Think of everything. It needs to be almost a real life coach. Give it context." His yes covers swaps, routines, the week for good and
 saving a plan the Coach wrote, each with Undo, in the test app first. The Coach's look is untouched. How it works: `docs/coach/IN-APP.md`, "Changing the plan".
