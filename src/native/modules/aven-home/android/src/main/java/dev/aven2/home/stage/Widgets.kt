@@ -61,8 +61,8 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   private fun rests(f: Frame): FloatArray {
     val ends = cells.map { it.y + it.h }.sorted(); val end = ends.lastOrNull() ?: 0f; fun fit(most: Float) = ends.lastOrNull { it <= most + 1 } ?: ends.firstOrNull() ?: 64f
     val b = arrayListOf(fit(f.foot - (f.y(0.548f) + 12))); val high = fit(f.foot - (f.head + NumberStand.HANG + f.cap * NumberStand.SMALL + 4)); if (high > b[0] + 1) b.add(high)
-    while (b.last() < end - 1) { val was = b.last(); val y0 = cells.filter { it.y + it.h > was + 1 }.minOf { it.y }; val to = fit(y0 + f.foot - 44); b.add(if (to > was + 1) to else ends.first { it > was + 1 }) }
-    for (c in cells) c.whole = BooleanArray(b.size + 1) { val n = max(0, it - 1); c.y + c.h <= b[n] + 1 && (n < 1 || f.foot - b[n] + c.y > 30) }
+    while (b.last() < end - 1) { val was = b.last(); val y0 = cells.filter { it.y + it.h > was + 1 }.minOf { it.y }; val to = fit(y0 + f.foot - f.top - 44); b.add(if (to > was + 1) to else ends.first { it > was + 1 }) }
+    for (c in cells) c.whole = BooleanArray(b.size + 1) { val n = max(0, it - 1); c.y + c.h <= b[n] + 1 && (n < 1 || f.foot - b[n] + c.y > f.top + 30) }
     return FloatArray(b.size + 1) { if (it == 0) 0f else b[it - 1] - 64 }.also { if (it[1] < 40) it[1] = 40f }
   }
 
@@ -85,7 +85,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
     val glass = clamp(stage.glass.v); val w01 = clamp(stage.list.v); val top = stage.listTop
     for (c in cells) {
       place(c, c.box); if (c === opened) { c.box.copyInto(home); grow(page.v); over.copyInto(c.box); c.o = glass; c.said = 1f; continue }
-      val y = c.box[1]; for (i in 0..3) c.box[i] = f.px(c.box[i]); var a = glass * seen(c); if (y + c.h < 110) a *= sm(52f, 118f, y + c.h); if (y > f.bar + 24) a = 0f
+      val y = c.box[1]; for (i in 0..3) c.box[i] = f.px(c.box[i]); var a = glass * seen(c); if (y + c.h < f.top + 110) a *= sm(f.top + 52, f.top + 118, y + c.h); if (y > f.bar + 24) a = 0f
       val far = clamp((y - top) / 420); c.o = a; c.said = if (w01 >= 1) 1f else sm(0.09f + 0.30f * far, 0.40f + 0.42f * far, w01)
     }
   }

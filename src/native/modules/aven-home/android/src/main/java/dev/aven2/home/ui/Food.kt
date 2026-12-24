@@ -10,8 +10,8 @@ import org.json.JSONObject
 
 /** What is eaten today: what is left of the calories, protein, carbs and fat, and in the big one the meals. */
 class Food(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "food") {
-  override val tone = Tone.FOOD
-  private val v = kit.words(o.getString("value"), "number"); private val u = kit.words(o.getString("unit"), "unit"); private val next = kit.words(o.getString("next"), "mid"); private val about = kit.words(o.getString("about"), "sub"); private val sub = kit.words(o.getString("sub"), "sub"); private val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
+  override val tone = Tone.FOOD; override val graph = 88f
+  override val v = kit.words(o.getString("value"), "number"); private val u = kit.words(o.getString("unit"), "unit"); private val next = kit.words(o.getString("next"), "mid"); private val about = kit.words(o.getString("about"), "sub"); private val sub = kit.words(o.getString("sub"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
   private val much = o.getDouble("much").toFloat(); private fun <T> each(a: JSONArray, f: (JSONObject) -> T) = List(a.length()) { f(a.getJSONObject(it)) }
   private class Macro(val name: Words, val n: Words, val of: Words, val much: Float); private val macros = each(o.getJSONArray("macros")) { Macro(kit.words(it.getString("name"), "tiny"), kit.words(it.getString("n"), "row"), kit.words(it.getString("of"), "tiny"), it.getDouble("much").toFloat()) }
   private class Meal(val name: Words, val what: Words, val kcal: Words, val eaten: Boolean); private val meals = each(o.getJSONArray("meals")) { Meal(kit.words(it.getString("name"), "row"), kit.words(it.getString("what"), "tiny"), kit.words(it.getString("kcal"), "small"), it.getBoolean("eaten")) }

@@ -24,8 +24,9 @@ abstract class Shape {
   /** A soft line through these points (x, y, x, y ...). */
   fun through(p: FloatArray, n: Int) {
     clear(); move(p[0], p[1])
-    for (i in 0 until n - 1) { fun x(k: Int) = p[k.coerceIn(0, n - 1) * 2]; fun y(k: Int) = p[k.coerceIn(0, n - 1) * 2 + 1]
-      cubic(x(i) + (x(i + 1) - x(i - 1)) / 6, y(i) + (y(i + 1) - y(i - 1)) / 6, x(i + 1) - (x(i + 2) - x(i)) / 6, y(i + 1) - (y(i + 2) - y(i)) / 6, x(i + 1), y(i + 1)) }
+    fun x(k: Int) = p[k.coerceIn(0, n - 1) * 2]
+    fun y(k: Int) = p[k.coerceIn(0, n - 1) * 2 + 1]
+    for (i in 0 until n - 1) cubic(x(i) + (x(i + 1) - x(i - 1)) / 6, y(i) + (y(i + 1) - y(i - 1)) / 6, x(i + 1) - (x(i + 2) - x(i)) / 6, y(i + 1) - (y(i + 2) - y(i)) / 6, x(i + 1), y(i + 1))
   }
 }
 

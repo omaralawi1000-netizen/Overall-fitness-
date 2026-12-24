@@ -8,8 +8,8 @@ import org.json.JSONObject
 
 /** The steps of today and the six days before. */
 class Steps(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "steps") {
-  override val tone = Tone.STEPS
-  private val v = kit.words(o.getString("value"), "number"); private val u = kit.words(o.getString("unit"), "unit"); private val usual = kit.words(o.getString("usual"), "mid"); private val than = kit.words(o.getString("than"), "sub"); private val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
+  override val tone = Tone.STEPS; override val graph = 220f
+  override val v = kit.words(o.getString("value"), "number"); private val u = kit.words(o.getString("unit"), "unit"); private val usual = kit.words(o.getString("usual"), "mid"); private val than = kit.words(o.getString("than"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
   private val days = o.getJSONArray("days").let { a -> FloatArray(a.length()) { a.getJSONObject(it).getDouble("n").toFloat() } }; private val most = max(1f, days.max())
   private val day = o.getJSONArray("days").let { a -> Array(a.length()) { kit.words(a.getJSONObject(it).getString("day"), if (it == a.length() - 1) "miniBold" else "mini") } }
   private val n = o.getJSONArray("days").let { a -> Array(a.length()) { kit.words(a.getJSONObject(it).getString("words"), if (it == a.length() - 1) "miniBold" else "mini") } }

@@ -7,8 +7,8 @@ import org.json.JSONObject
 
 /** His weight over four weeks, only the days he stood on the scale. */
 class Weight(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "scale") {
-  override val tone = Tone.BODY
-  private val v = kit.words(o.getString("value"), "number"); private val u = kit.words(o.getString("unit"), "unit"); private val change = kit.words(o.getString("change"), "mid"); private val since = kit.words(o.getString("since"), "sub"); private val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
+  override val tone = Tone.BODY; override val graph = 220f
+  override val v = kit.words(o.getString("value"), "number"); private val u = kit.words(o.getString("unit"), "unit"); private val change = kit.words(o.getString("change"), "mid"); private val since = kit.words(o.getString("since"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
   private val first = kit.words(o.getString("first"), "miniBold"); private val dates = o.getJSONArray("dates").let { a -> Array(a.length()) { kit.words(a.getString(it), if (it == a.length() - 1) "miniBold" else "mini") } }
   private val ago = o.getJSONArray("points").let { a -> FloatArray(a.length()) { a.getJSONArray(it).getDouble(0).toFloat() } }; private val kg = o.getJSONArray("points").let { a -> FloatArray(a.length()) { a.getJSONArray(it).getDouble(1).toFloat() } }
   private val p2 = FloatArray(ago.size * 2); private val line = kit.shape(); private val plus = kit.icon("plus"); private val hi = kg.max(); private val lo = kg.min()

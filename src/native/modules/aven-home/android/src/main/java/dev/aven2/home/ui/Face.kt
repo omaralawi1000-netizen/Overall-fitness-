@@ -9,7 +9,9 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /** Where the things that travel from a widget to its page end up there: x and y of the name, the number, its unit, the line under them, the sentence; where the graph begins; where the page's own rows begin. */
-class Spots(val title: FloatArray, val number: FloatArray, val unit: FloatArray, val sub: FloatArray, val say: FloatArray, val hero: Float, val h: Float)
+class Spots(top: Float, graph: Float, wide: Float, say: Words?) {
+  val hero = top + 96; private val y = hero + graph; val title = floatArrayOf(24f, top + 44); val number = floatArrayOf(24f, y); val unit = floatArrayOf(24 + wide + 8, y + 27); val sub = floatArrayOf(24f, y + 60); val say = floatArrayOf(24f, y + 94); val h = y + 94 + (say?.h ?: -8f)
+}
 
 /**
  * What stands on a widget, for any size of its glass and for every moment on the way to its page (p: 0 the widget, 1 the page).
@@ -17,7 +19,12 @@ class Spots(val title: FloatArray, val number: FloatArray, val unit: FloatArray,
  */
 abstract class Face(protected val kit: Kit, title: String, icon: String?) {
   protected val name = kit.words(title, "title"); private val sign = icon?.let { kit.icon(it) }; protected abstract val tone: Tone
-  lateinit var spots: Spots
+  protected abstract val v: Words; protected abstract val say: Words?
+  /** How high its graph is on the page. */
+  protected abstract val graph: Float
+  lateinit var spots: Spots; private set
+  /** top: what the phone keeps for its clock. */
+  fun stand(top: Float) { spots = Spots(top, graph, v.w, say) }
   /** How much of each of the four sizes it is just now; how wide it stands at rest; how large everything on this phone is; how far the evening is; the phone's width. */
   protected val part = floatArrayOf(0f, 1f, 0f, 0f); protected var rest = 0f; protected var k = 1f; protected var evening = 0f; protected var screen = 412f
   protected var low = 0f   // a small one on a short phone: everything moves up a little

@@ -9,10 +9,10 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Where things are on this screen, in points. No phone shrinks the screen: bar, buttons and words are equally large on all of them, the widgets take what room there is. */
-class Frame(val w: Float, val h: Float, val density: Float) {
-  val bar = h - 74                  // the top of the bar at the bottom
+class Frame(val w: Float, val h: Float, val density: Float, /** What the phone keeps for itself: its clock at the top, its line at the bottom. */ val top: Float = 0f, bottom: Float = 0f) {
+  val bar = h - 60 - max(14f, bottom + 6)   // the top of the bar at the bottom
   val foot = bar - 12               // where the widgets end
-  val head = 111f                   // the line under the sentence
+  val head = top + 111              // the line under the sentence
   val pillY = foot - 64
   val cap = min(0.262f * h, min(y(0.449f) - head - 14, w * 0.62f))   // how tall the digits are
   val span = min(w * 0.74f, 320f)   // the finger's way from one moment to the next

@@ -9,8 +9,8 @@ import org.json.JSONObject
 
 /** Last night: when he was in which sleep. By day the length is the big number on the land, so the widget says how it compares; in the evening it has both. */
 class Sleep(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "moon") {
-  override val tone = Tone.SLEEP
-  private val v = kit.words(o.getString("value"), "number"); private val pre = kit.words(o.getString("pre"), "sub"); private val more = kit.words(o.getString("more"), "mid"); private val than = kit.words(o.getString("than"), "sub"); private val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
+  override val tone = Tone.SLEEP; override val graph = 194f
+  override val v = kit.words(o.getString("value"), "number"); private val pre = kit.words(o.getString("pre"), "sub"); private val more = kit.words(o.getString("more"), "mid"); private val than = kit.words(o.getString("than"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
   private val from = kit.words(o.getString("from"), "small"); private val to = kit.words("to", "small"); private val until = kit.words(o.getString("until"), "small")
   private val kinds = o.getJSONArray("kinds").let { a -> Array(3) { kit.words(a.getJSONArray(it).getString(0), "mini") } }; private val long = o.getJSONArray("kinds").let { a -> Array(3) { kit.words(a.getJSONArray(it).getString(1), "miniBold") } }
   private val stage = o.getJSONArray("stages").let { a -> IntArray(a.length()) { a.getJSONArray(it).getInt(0) } }; private val mins = o.getJSONArray("stages").let { a -> FloatArray(a.length()) { a.getJSONArray(it).getDouble(1).toFloat() } }; private val slept = mins.sum()

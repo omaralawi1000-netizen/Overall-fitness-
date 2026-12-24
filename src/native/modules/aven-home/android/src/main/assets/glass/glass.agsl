@@ -105,9 +105,10 @@ half4 main(float2 s) {
   return lay(s, g, a);
 }
 
-//# shade: the shadow they all throw, 7 down and 22 wide; none on the glass itself
+//# shade: the shadow they all throw; none on the glass itself
 uniform float4 uB[12]; uniform float4 uM[12]; uniform float uN;   // here the last of uM says: 1 a widget in the list, 0 a button
-uniform float4 uPill, uPillM; uniform float4 uBar, uCoach, uBarR, uBarA; uniform float uDark;
+uniform float4 uPill, uPillM; uniform float4 uBar, uCoach, uBarR, uBarA;
+uniform float3 uThrow;        // how dark it is, how far down it falls, how wide it runs out
 float2 bed(float2 s) {
   float b = 1e4, b0 = 1e4, c = 1e4, on = 0.0, h = 1.0 - uPillM.z, k = max(26.0 * h * uPx, 0.01);
   for (int i = 0; i < 12; i++) if (float(i) < uN && uM[i].y >= 0.002) { float e = sdR(s, uB[i], uM[i].x) + (1.0 - uM[i].y) * 7.0 * uPx; if (e < b0) { b0 = e; on = uM[i].y * mix(1.0, under(s.y), uM[i].w); } if (uM[i].w > 0.5) b = sminG(b, e, k); else c = min(c, e); }
@@ -115,7 +116,7 @@ float2 bed(float2 s) {
 }
 float bar(float2 s) { return sminG(sdR(s, uBar, uBarR.x) + (1.0 - uBarA.x) * 9.0 * uPx, sdR(s, uCoach, uBarR.y) + (1.0 - uBarA.y) * 9.0 * uPx, 13.0 * uPx); }
 half4 main(float2 s) {
-  float2 q = s - float2(0.0, 7.0 * uPx), r = bed(q); float w = 22.0 * uPx, a = max(smoothstep(w, -w, r.x) * r.y, smoothstep(w, -w, bar(q)) * uBarA.x);
+  float2 q = s - float2(0.0, uThrow.y), r = bed(q); float w = uThrow.z, a = max(smoothstep(w, -w, r.x) * r.y, smoothstep(w, -w, bar(q)) * uBarA.x);
   if (a <= 0.0) return half4(0.0);
-  return half4(half3(0.0), half(a * uDark));
+  return half4(half3(0.0), half(a * uThrow.x));
 }

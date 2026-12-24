@@ -9,8 +9,8 @@ import org.json.JSONObject
 
 /** Yesterday, today and what comes: five trainings, each with its own figure. */
 class Week(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "week") {
-  override val tone = Tone.DONE
-  private val v = kit.words(o.getString("value"), "number"); private val short = kit.words(o.getString("short"), "unit"); private val u = kit.words(o.getString("unit"), "unit"); private val sub = kit.words(o.getString("sub"), "sub"); private val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
+  override val tone = Tone.DONE; override val graph = 109f
+  override val v = kit.words(o.getString("value"), "number"); private val short = kit.words(o.getString("short"), "unit"); private val u = kit.words(o.getString("unit"), "unit"); private val sub = kit.words(o.getString("sub"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
   private class Day(val fig: Drawing, val day: Words, val name: Words, val at: Words, val about: Words, val state: String, val off: Int)
   private val days = o.getJSONArray("days").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { Day(kit.figure(it.getString("figure")), kit.words(it.getString("day"), if (it.getInt("off") == 0) "tinyBold" else "tiny"), kit.words(it.getString("name"), "row"), kit.words(it.getString("when"), "tiny"), kit.words(it.getString("about"), "tiny"), it.getString("state"), it.getInt("off")) } } }
 
@@ -20,7 +20,8 @@ class Week(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "week") {
     pen.icon(d.fig, x + r - 12.5f * s, y + r - 12.5f * s, 25 * s, if (d.state == "done") Tone.ON_DONE else if (d.state == "now") Tone.INK else Tone.INK2, o)
   }
   override fun paint(pen: Pen, w: Float, h: Float, p: Float) {
-    val y = valueY(h); val q = fast(p); val first = max(0, days.indexOfFirst { it.state != "done" }); head(pen, p); fun m(a: Float, b: Float) = mix(a, b, p); val hero = spots.hero
+    val y = valueY(h); val q = fast(p); val first = max(0, days.indexOfFirst { it.state != "done" }); head(pen, p); val hero = spots.hero
+    fun m(a: Float, b: Float) = mix(a, b, p)
     run {   // small: what comes next and when. Square: today and the next two. Wide: the five side by side. Big: the five under each other, with everything there is to say
       val s = 22 / v.style.size; val o = comes(on(1f, 0f, 0f, 0f), p); pen.put(v, m(18f, spots.number[0]), mix(y, spots.number[1], q), Tone.INK, o, m(s, 1f)); val few = p < 0.3f && part[0] > 0.5f
       pen.put(if (few) short else u, m(18 + v.w * m(s, 1f) + 5, spots.unit[0]), mix(y + 6, spots.unit[1], q), Tone.INK2, if (few) o * (1 - sm(0.05f, 0.25f, p)) else sm(0.36f, 0.8f, p), m(0.7f, 1f))

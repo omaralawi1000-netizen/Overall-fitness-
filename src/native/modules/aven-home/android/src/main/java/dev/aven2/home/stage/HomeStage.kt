@@ -34,6 +34,11 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   val last get() = rests.size - 1
   var moment = 0; private set            // the moment the words are about
   var elev = 20f; private set; var bright = false; private set   // how high the sun is in the picture; is it light enough for dark words
+  /** While the light turns, a line of it crosses the bar and the pill: from which side (1 from the right, -1 from the left). What stands on them takes its colour as the line goes by. */
+  var side = 1f; private set; private var litBy = 0
+  /** Will the words of the moment they are about be dark? And is the light that far yet? */
+  var wanted = true; private set
+  val ripe get() = wanted == (day.t > 0.5f)
   private var time = -1.0; private var started = false; private var opened = false; private var lastHour = Double.NaN; private var rate = 0f; private var stay = false; var stirred = 0.0; private set
   private val sun = Sky.Sun(); private var keptOn = false; private var keptPlace: Place? = null
   private class Ring(val x: Float, val y: Float, val a: Float, val t: Double); private val rings = ArrayDeque<Ring>()
@@ -118,9 +123,15 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
     val h = light.hour; rate = if (dt > 0 && !lastHour.isNaN()) ((h - lastHour) / dt).toFloat() else 0f; lastHour = h; elev = sunAt(h); val th = place.inkFrom
     if (track.dragging) { if (abs(track.pos.v - track.slot(moment)) > 0.54f) moment = track.near } else moment = track.target   // under the finger the words belong to the nearest moment; let go, and they belong to the one it is on its way to
     if (l.still || !opened) bright = if (moment == plan.now) nowBright() else elev >= th else if (if (bright) elev < th - 0.25f else elev > th + 0.25f) bright = !bright
-    val want = brightAt(moment); if (!opened) { day.at(if (want) 1f else 0f); opened = true } else if (want != (day.t > 0.5f) && (if (want) elev > th - 1 else elev < th + 1)) day.to(if (want) 1f else 0f, if (track.target == plan.now && track.hop == null && track.pos.still) 1.1f else 0.34f)   // slower when it is the evening itself that comes
+    val want = brightAt(moment); if (!opened) { day.at(if (want) 1f else 0f); opened = true } else if (want != (day.t > 0.5f) && (if (want) elev > th - 1 else elev < th + 1)) turn(want, if (track.target == plan.now && track.hop == null && track.pos.still) 1.1f else 0.34f)   // slower when it is the evening itself that comes
+    wanted = want; if (day.still) litBy = moment
     glassFor(); guardStep(dt); number.step(elev, up, carry()); while (rings.isNotEmpty() && now - rings.first().t > 4200) rings.removeFirst()
   }
+  private fun turn(want: Boolean, r: Float) { if (day.still) side = (if (want) 1 else -1) * (track.hop?.dir?.toFloat() ?: if (moment < litBy) -1f else 1f); day.to(if (want) 1f else 0f, r) }
+  /** Where that line is, in points; NaN while it stands. */
+  val line get() = if (day.still || list.v > 0.3f) Float.NaN else if (side > 0) mix(frame.w + BAND, -BAND, day.v) else mix(-BAND, frame.w + BAND, day.v)
+  /** 1: on light glass here, 0: on dark. */
+  fun dayAt(x: Float): Float { val l = line; return if (l.isNaN()) sm(0.3f, 0.7f, day.v) else if ((x - l) * side > 0) 1f else 0f }
   /** The one glass (aven2/one-glass, version 3): how much the dark one lets through; the darkest behind the light one and how much of the place's light and dark it keeps; the breath of sky in the dark one. */
   private fun glassFor() {
     val r = place.light[if (light.hour % 24 < 12.2) 0 else 1]; val e = look.sunSteps; var i = 0; while (i < 7 && elev > e[i + 1]) i++; val q = clamp((elev - e[i]) / (e[i + 1] - e[i])); fun m(k: Int) = mix(r[i][k], r[i + 1][k], q)
@@ -130,6 +141,8 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   /** What the glass is made of now: through, darkest, keep, sky r g b. */
   fun glassLook(out: FloatArray) { for (i in 0..5) out[i] = look3[i].v }
 
+  /** A finger that hasn't moved yet: it may still be a tap. */
+  val pressing get() = how == 0
   val moving get() = how != 0 || !springs.still || !light.lite.still || number.moving
   /** Only the list moves: the place behind may be drawn every other time. */
   val listOnly get() = how == LIST || !list.still || !lazy.still || !trail.still
@@ -150,6 +163,6 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
     guard.copyInto(o.guard)
   }
 
-  private companion object { const val DAY = 1; const val LIST = 2; val FIRST = floatArrayOf(0.5f, 0.2f, 0.4f, 0.05f, 0.05f, 0.05f)
-    val DARK_INK = floatArrayOf(0.6f, 0f, 0f); val LIGHT_INK = floatArrayOf(0f, 0.55f, 0.16f) }
+  companion object { const val BAND = 44f; private const val DAY = 1; private const val LIST = 2; private val FIRST = floatArrayOf(0.5f, 0.2f, 0.4f, 0.05f, 0.05f, 0.05f)
+    private val DARK_INK = floatArrayOf(0.6f, 0f, 0f); private val LIGHT_INK = floatArrayOf(0f, 0.55f, 0.16f) }
 }

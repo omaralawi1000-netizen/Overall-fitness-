@@ -37,6 +37,11 @@ private fun compare(land: Land, told: JSONObject) {
   }
 }
 
+/** What was just drawn, from its top row down. */
+private fun read(gl: Gl, fb: Int, w: Int, h: Int): ByteArray {
+  gl.finish(); val b = ByteBuffer.allocateDirect(w * h * 4); gl.bindFramebuffer(Gl.FRAMEBUFFER, fb); gl.readPixels(0, 0, w, h, b); val out = ByteArray(w * h * 4)
+  for (y in 0 until h) { b.position((h - 1 - y) * w * 4); b.get(out, y * w * 4, w * 4) }; return out
+}
 private fun save(gl: Gl, fb: Int, w: Int, h: Int, to: File) {
   gl.finish(); val b = ByteBuffer.allocateDirect(w * h * 4); gl.bindFramebuffer(Gl.FRAMEBUFFER, fb); gl.readPixels(0, 0, w, h, b)
   val im = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB); fun c(o: Int) = b.get(o).toInt() and 255
@@ -64,6 +69,18 @@ fun main(a: Array<String>) {
   val t = gl.genTexture(); val fb = gl.genFramebuffer(); gl.activeTexture(15); gl.bindTexture(Gl.TEX2D, t); gl.texStorage2D(Gl.TEX2D, 1, Gl.RGBA8, w, h); gl.bindFramebuffer(Gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(Gl.COLOR0, t)
   val sheet = Sheet(w, h); val sheetFb = gl.genFramebuffer(); gl.bindTexture(Gl.TEX2D, gl.genTexture().also { x -> gl.bindTexture(Gl.TEX2D, x); gl.texStorage2D(Gl.TEX2D, 1, Gl.RGBA8, sheet.width, sheet.height); gl.bindFramebuffer(Gl.FRAMEBUFFER, sheetFb); gl.framebufferTexture2D(Gl.COLOR0, x) })
   val input = LandInput().apply { sceneMs = 1798113600000.0 }
+  System.getProperty("home")?.let { f ->   // Home whole: place:sun:azimuth:hour, then what is done one after the other: up=2, day=3, open=steps, close, wait=120 (ms); each "shot=name" is a picture
+    val assets = dir.parentFile; var home: DeskHome? = null; var where = ""
+    for (s in a.drop(5)) { val k = s.substringBefore('='); val v = s.substringAfter('=', "")
+      if (k == "at") { val q = v.split(':'); home = DeskHome(look, type, assets, File(f).readText()); home.set(q[0], q[3].toDouble(), w, h, d); home.run(4000); where = q[0]; land.still = Land.Still(look.places.indexOfFirst { it.prefix == q[0] }, q[1].toFloat(), q[2].toFloat(), moonEl = -10f, hour = q[3].toFloat(), aurora = 0f, season = 0); continue }
+      val x = home!!; val hs = x.home
+      when (k) { "up" -> { hs.stage.rest(v.toInt()); x.run(3000) }; "day" -> { hs.stage.go(v.toInt()); x.run(3000) }; "open" -> { hs.widgets.open(hs.widgets.cells.first { it.id == v }) }; "close" -> hs.widgets.close(); "wait" -> x.run(v.toInt())
+        "list" -> { hs.stage.list.at(v.toFloat()); x.run(8) }; "page" -> { hs.widgets.page.at(v.toFloat()); x.run(8) }
+        "shot" -> { val i = look.places.indexOfFirst { it.prefix == where }; x.tell(input, d, false); if (System.getProperty("same") != null) { input.guard.fill(0f); input.guard[3] = 0.27f }; var n = 0; do { land.frame(n * 16.0, input, fb) } while (land.shown != i && ++n < 50); val bare = read(gl, fb, w, h); land.frost(sheet, sheetFb, hs.panes.soft, 5f)
+          x.draw(bare, w, h, read(gl, sheetFb, sheet.width, sheet.height), sheet, d, File(out, "$v.png")); println("$v ${hs.widgets.cells.map { "${it.id} ${it.box.toList()}" }}") }
+        else -> error("what is $k") } }
+    return
+  }
   for (s in a.drop(5)) {
     val q = s.split(':'); val i = look.places.indexOfFirst { it.prefix == q[0] }
     land.still = Land.Still(i, q[1].toFloat(), q.getOrNull(2)?.toFloat() ?: 220f, moonEl = -10f, hour = q.getOrNull(3)?.toFloat() ?: 12f, aurora = 0f, season = 0)
