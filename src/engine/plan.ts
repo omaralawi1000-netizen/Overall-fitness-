@@ -154,7 +154,7 @@ export function checkRecord(r: unknown): string | null {
       break;
     case 'settings':
       if ((o.body !== undefined && !(dictionary(o.body) && optional(o.body, ['birthYear', 'heightCm', 'goalWeightKg'], number) && optional(o.body, ['sex'], string))) ||
-        !dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !validTargetsWas(o.targetsWas) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string') ||
+        !dictionary(o.units) || !optional(o.units, ['weight', 'distance', 'length'], text) || !numbers(o.targets) || !validTargetsWas(o.targetsWas) || !number(o.dayStartHour) || !number(o.weekStart) || (o.name !== undefined && typeof o.name !== 'string') || (o.coachFirst !== undefined && o.coachFirst !== 'off') ||
         (o.weightSteps !== undefined && !(numbers(o.weightSteps) && Object.values(o.weightSteps as object).every((n) => n > 0)))) return 'bad settings';
       break;
     case 'coachItem': if (!string(o.stage) || typeof o.text !== 'string' || (o.checkIn !== undefined && !validCheckIn(o.checkIn))) return 'bad coach item'; break;

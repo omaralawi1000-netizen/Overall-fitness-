@@ -28,14 +28,14 @@ describe('the plan on the sheet', () => {
   it('a break: nothing planned in it, and it is not a gap', () => {
     const s = sheet(plan({ pauses: [{ id: 'z', from: '2026-11-02', to: '2026-11-05', reason: 'sick' }] }));
     expect(s).toContain('on a break from the plan (sick): 2026-11-02 to 2026-11-05');
-    expect(s).not.toContain('2026-11-04 (Wednesday): Pull');
-    expect(s).toContain('2026-11-06 (Friday): Push');
+    expect(s).not.toContain('Wednesday 2026-11-04: Pull');
+    expect(s).toContain('Friday 2026-11-06: Push');
   });
   it('wrestling moved to Wednesday this week, and a second workout on Friday', () => {
     const s = sheet(plan({ sportOff: [{ date: '2026-11-03', type: 'wrestling' }], extras: [{ id: 'x', date: '2026-11-04', activity: 'wrestling', originDate: '2026-11-03' }, { id: 'y', date: '2026-11-06', routineId: 'pull' }] }));
-    expect(s).toContain('sport on these dates only: 2026-11-03 (Tuesday) none, 2026-11-04 (Wednesday) wrestling');
-    expect(s).toMatch(/2026-11-06 \(Friday\): Push[\s\S]*2026-11-06 \(Friday\): Pull/);
-    expect(sheet(plan({}))).not.toContain('these dates only');
+    expect(s).toMatch(/PLAN: today nothing\n- tomorrow, Wednesday 2026-11-04: .*wrestling/);
+    expect(s).toContain('Friday 2026-11-06: Push; Pull');
+    expect(sheet(plan({}))).toMatch(/PLAN: today wrestling\n/);
   });
   it('a flexible rotation moves on by itself', () => {
     const p = plan({ mode: 'rotation', rotation: { order: ['push', 'pull'], pointer: 0, perWeek: 3 } });
@@ -48,18 +48,29 @@ describe('the plan on the sheet', () => {
   });
   it('a rotation with a workout set on a date, and one made for a day alone', () => {
     const p = plan({ mode: 'rotation', rotation: { order: ['push', 'pull'], pointer: 0, perWeek: 3 }, overrides: [{ date: '2026-11-04', routineId: 'pull' }] });
-    expect(sheet(p)).toContain('2026-11-04 (Wednesday): Pull');
+    expect(sheet(p)).toContain('Wednesday 2026-11-04: Pull');
     const one = { ...env('routine', '2026-11-01', { name: 'Short one', items: [], oneOff: '2026-11-05' }), id: 'one' } as AnyRecord;
-    expect(sheet([...plan({}), one])).toContain('2026-11-05 (Thursday): Short one');
-    expect(sheet([one])).toContain('2026-11-05 (Thursday): Short one');
+    expect(sheet([...plan({}), one])).toContain('Thursday 2026-11-05: Short one');
+    expect(sheet([one])).toContain('Thursday 2026-11-05: Short one');
   });
   it('wrestling in a break loads nothing', () => {
     const f = buildFacts(plan({ pauses: [{ id: 'z', from: '2026-11-03', to: '2026-11-03' }] }), { now: NOW, tz: TZ });
     expect(f.training.plan.sportOn).toEqual({ '2026-11-03': [] });
-    expect(renderFacts(f)).not.toContain('these dates only');
+    expect(renderFacts(f)).toContain('PLAN: today nothing');
   });
   it('a workout put on a day whose own is off is there', () => {
-    expect(sheet(plan({ overrides: [{ date: '2026-11-04', routineId: 'push', originDate: '2026-11-06' }], cleared: ['2026-11-04', '2026-11-06'] }))).toContain('2026-11-04 (Wednesday): Push');
+    expect(sheet(plan({ overrides: [{ date: '2026-11-04', routineId: 'push', originDate: '2026-11-06' }], cleared: ['2026-11-04', '2026-11-06'] }))).toContain('Wednesday 2026-11-04: Push');
+  });
+});
+
+describe('the plan day by day', () => {
+  it('names the sport of each day with when they usually do it, so no wrestling day is called free', () => {
+    const practice = (day: string, h: string) => env('activity', day, { type: 'wrestling', startAt: Date.parse(`${day}T${h}:00+01:00`), durationSec: 5400 });
+    const s = renderFacts(buildFacts([...plan({}), practice('2026-10-27', '19:00'), practice('2026-10-29', '19:00'), practice('2026-10-31', '19:10')], { now: NOW, tz: TZ }));
+    expect(s).toContain('PLAN: today wrestling, usually 19:00, about 90 min');
+    expect(s).toMatch(/- tomorrow, Wednesday 2026-11-04: /);
+    // a time set in the plan stands over the habit
+    expect(renderFacts(buildFacts([...plan({ sportTimes: { 2: { wrestling: '18:30' } } }), practice('2026-10-27', '19:00'), practice('2026-10-29', '19:00'), practice('2026-10-31', '19:10')], { now: NOW, tz: TZ }))).toContain('PLAN: today wrestling, 18:30, about 90 min');
   });
 });
 
@@ -97,6 +108,9 @@ describe('training facts', () => {
     expect(s.training.weeks).toEqual([1, 1, 1, 1]);
     expect(renderFacts(s)).toMatch(/row[^\n]*70×8[^\n]*flat; same best set 4 sessions in a row/i);
     expect(sheetNumbers(s)).toContain(4);
+    // the weight the next workout opens with stands beside every lift: without it "what do I bench today?" got 95 while Home said 96 (24 Dec)
+    expect(renderFacts(s)).toMatch(/row[^\n]*next 72\.5 kg × 6 \(stuck, so a step heavier for fewer reps\)/i); expect(renderFacts(s)).toMatch(/bench[^\n]*next 85 kg × 7(?: |\n|$)/i);
+    expect(renderFacts(buildFacts(rs, { now: NOW + 40 * 86_400_000, tz: TZ }))).toMatch(/lighter, back after a break/);
   });
 
   it("today's plan and the next week come from the weekly plan, overrides and cleared days", () => {
@@ -112,10 +126,9 @@ describe('training facts', () => {
     expect(s.training.plan.sportDays).toEqual({ Monday: ['wrestling'], Wednesday: ['wrestling'] });
     expect(renderFacts(s)).toMatch(/PLAN: today Full body A/);
     // the rest of next week too (gate o05: on a Tuesday, "exam week next week" showed only its first days)
-    expect(s.training.plan.later).toEqual([{ day: '2026-11-12 (Thursday)', routine: 'Full body B' }]);
-    expect(renderFacts(s)).toMatch(/- later, to the end of next week: 2026-11-12 \(Thursday\) Full body B/);
+    expect(renderFacts(s)).toMatch(/- later, to the end of next week: Wednesday 2026-11-11 wrestling, Thursday 2026-11-12 Full body B/);
     // from a Sunday the next 7 days already end next week, so nothing is added
-    expect(buildFacts(rs, { now: Date.parse('2026-11-08T15:00:00+01:00'), tz: TZ }).training.plan.later).toBeUndefined();
+    expect(renderFacts(buildFacts(rs, { now: Date.parse('2026-11-08T15:00:00+01:00'), tz: TZ }))).not.toContain('later, to the end');
   });
 
   it('keeps logged, skipped and pending sets separate in each open workout, including out-of-order work', () => {
@@ -133,6 +146,8 @@ describe('training facts', () => {
     expect(before).not.toContain('64 kg');
     expect(text).toContain('OPEN WORKOUT: Pull, started 2026-11-03, recorded state active');
     expect(text).toContain('OPEN WORKOUT: Unfinished legs, started 2026-11-02, recorded state paused');
+    // the set they are on and the one after it, by the app's own order (24 Dec: overhead press was named after the first bench set)
+    expect(before).toContain('- they are on warm-up 1 of Barbell Row: a set they tell you now is that one, and what comes next is the end of the workout');
     // numbered as the workout screen numbers them: warm-ups among warm-ups, working sets 1, 2, 3 (Codex, 13 Dec)
     expect(text).toMatch(/Barbell Row.*#1 warmup pending \(55 kg, 12 reps\); #1 working logged \(64 kg, 7 reps, 2 RIR\); #2 warmup skipped/i);
     expect(sheetNumbers(after)).toEqual(expect.arrayContaining([64, 55, 7, 12, 2]));

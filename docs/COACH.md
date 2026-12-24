@@ -125,6 +125,8 @@ with data; it never writes UI code, and no AI-generated code ever runs.
 
 ## 4. When it speaks first
 
+*Built 24 Dec for when the Coach is opened, no notifications (`docs/coach/IN-APP.md`, "Speaking first"). The rest below is the plan.*
+
 **For the person:** it decides by itself whether something is worth saying, and usually it isn't. When it speaks, it's
 one short message that matters, often with one button.
 
@@ -186,6 +188,8 @@ one person: before release, 3–5 more testers do the same blind page, and a tas
 agree. A person's own preference ("be shorter", "be harder on me") still goes in their memory.
 
 ## 6. Onboarding: how it gets to know someone
+
+*Built 24 Dec, with a key (`docs/coach/IN-APP.md`, "The first talk"). Without a key: still only the starter plan under Train.*
 
 **For the person:** the first open is a short talk, not a form. The Coach asks one thing at a time, each answerable in
 one spoken sentence, in Danish or English:

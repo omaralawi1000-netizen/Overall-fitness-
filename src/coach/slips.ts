@@ -103,6 +103,8 @@ export interface SlipContext {
   convoNumbers?: number[];
   /** the figures the Coach read in their records for this answer, and the calories among them (look-back.ts) */
   looked?: { numbers: number[]; kcal: number[] };
+  /** the figures of what the answer does ("a twenty and a ten on each side" is saved as 80 kg): said in words too, they are no invention */
+  acts?: number[];
   /** the answer also writes down what they said they did: "Got it." is then an answer to "slept 6 hours" */
   logged?: boolean;
   /** the person told something and the answer changes nothing: then it can't say it was saved */
@@ -165,6 +167,14 @@ function withoutLooked(text: string, bad: number[], looked: number[], sheet: num
   return bad.filter((n) => !read(n) && !said.some((x) => x.n === n && known.some((a) => known.some((b) => a.n > b.n && Math.abs(a.n - b.n - n) <= 0.15 && same(x.unit, a.unit, b.unit)))));
 }
 
+const inventedIn = (text: string, ctx: SlipContext): number[] => (ctx.sourced ? []
+  : withoutLooked(text, inventedPersonalNumbers(text, [...ctx.sheetNumbers, ...numbersIn(ctx.personText), ...(ctx.convoNumbers ?? []), ...(ctx.acts ?? [])]), ctx.looked?.numbers ?? [], ctx.sheetNumbers));
+/** The answer without the sentences that hold a made-up figure; undefined when nothing much is left of it. */
+function withoutInvented(say: string, ctx: SlipContext): string | undefined {
+  const text = say.split('\n').map((line) => sentencesOf(line).filter((x) => !inventedIn(x, ctx).length).join(' ')).join('\n').replace(/\n{3,}/gu, '\n\n').trim();
+  return text.length >= 12 && !findSlips(text, ctx).some((s) => !SOFT.has(s.id)) ? text : undefined;
+}
+
 export function findSlips(say: string, ctx: SlipContext): Slip[] {
   const text = say.trim();
   const person = ctx.personText.trim();
@@ -177,7 +187,7 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   // 0. a figure FACTS say never to say (the very low food-log average): in a notice too, where the person said nothing
   if (quotesWithheld(text, ctx.withheld ?? [], ctx.looked?.kcal)) slips.push({ id: 'quotes-withheld', reason: 'it says the food-log figure that FACTS say never to quote' });
   // 0b. an invented personal number (lift, weight, logged kcal, session count) that appears in neither FACTS nor the person's own words
-  const invented = ctx.sourced ? [] : withoutLooked(text, inventedPersonalNumbers(text, [...ctx.sheetNumbers, ...numbersIn(person), ...(ctx.convoNumbers ?? [])]), ctx.looked?.numbers ?? [], ctx.sheetNumbers);
+  const invented = inventedIn(text, ctx);
   if (invented.length) {
     slips.push({ id: 'invented-number', reason: `it states personal numbers not in FACTS (${invented.join(', ')})` });
   }
@@ -260,9 +270,15 @@ export async function guard(say: string, ctx: SlipContext, lang: 'en' | 'da', ag
   const first = hard(found);
   const soft = found.filter((s) => SOFT.has(s.id));
   if (!first.length) return { say, slips: [], retried: false, fellBack: false, soft };
+  // a wrong figure beside something it does for them: that sentence goes, and nobody waits for a second answer (24 Dec: 35 s for one set)
+  const only = (slips: Slip[]) => slips.every((s) => s.id === 'invented-number');
+  const rest = ctx.acts?.length && only(first) ? withoutInvented(say, ctx) : undefined;
+  if (rest) return { say: rest, slips: first, retried: false, fellBack: false, soft };
   const second = await again(retryNote(first));
   const left = hard(findSlips(second, ctx));
   if (!left.length) return { say: second, slips: first, retried: true, fellBack: false, soft };
+  const kept = only(left) ? withoutInvented(second, ctx) : undefined;
+  if (kept) return { say: kept, slips: left, retried: true, fellBack: false, soft };
   return { say: fallback(lang), slips: left, retried: true, fellBack: true, soft };
 }
 
@@ -329,6 +345,9 @@ const saysNumber = (text: string) => text.toLowerCase().replace(/(?:\bat|\bkl\.?
 const SOUNDS: Record<number, string> = { 1: 'won', 2: 'to|too', 4: 'for|fore', 8: 'ate' };
 const soundsLike = (amount: number, food: string, text: string) => !!SOUNDS[amount] && new RegExp(`(?<!\\p{L})(?:${SOUNDS[amount]}) ${esc(food.split(' ')[0])}`, 'iu').test(text);
 
+/** "I guessed about 60 g with milk": a guess that is taken back is not told about */
+const GUESSED = /(?<!\p{L})(?:i(?:['’]ve| have)?(?: just)? (?:guessed|guesstimated|assumed|estimated|figured)|my guess|jeg (?:har )?(?:gættede|gættet|skønnede|skønnet|antog|regnede med|gik ud fra))(?!\p{L})/iu;
+
 export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false, askedFoods: string[] = [], answered = justAsked, usual: string[] = []): { reply: ModelReply; asked: boolean; foods?: string[] } {
   const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
   const all = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
@@ -351,14 +370,18 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
   const foods = reply.actions.flatMap((a) => (unsure(a) && a.name === 'log_food' ? [a.food] : []));
   if (!foods.length) return { reply, asked: false };
   const names = foods.map((f) => f.replace(/,?\s*(?:for |til )?(?:breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad)$/iu, ''));
-  const what = names.join(lang === 'da' ? ' og ' : ' and ');
+  // in the middle of a sentence it is "cereal", unless they wrote it with a capital themselves
+  const what = names.map((x) => (personText.includes(x) || /^\p{Lu}{2}/u.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1))).join(lang === 'da' ? ' og ' : ' and ');
   const ask = lang === 'da' ? `Hvor meget ${what} fik du cirka? Et gæt er fint, så logger jeg det.` : `Roughly how much ${what} did you have? A guess is fine, then I'll log it.`;
   // the rest of the answer stays (advice on a sore knee in the same message, say); only the sentences about the guessed
   // log go, since they claim a log and a figure that never happened (Codex, PR #147)
   // the amount is then the one question, and a bare "That's an estimate." about the log that didn't happen goes too (1 Dec:
   // "That's an estimate. Is that everything you've eaten today? Roughly how much pasta…" was two questions and a stray line)
-  const rest = sentencesOf(reply.say).filter((x) => !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim())).join(' ').trim();
-  const say = rest ? `${rest}\n\n${ask}` : ask;
+  const rest = sentencesOf(reply.say).filter((x) => !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim()) && !GUESSED.test(x)).join(' ').trim();
+  // "had cereal" said nothing else, so whatever the rest is about, it was about the log that isn't there (24 Dec: "Logged a
+  // small bowl as a guess" over "Roughly how much Cereal did you have?")
+  const only = reply.actions.length === 1 && personText.trim().split(/\s+/u).length <= 3 && !/\?/u.test(personText);
+  const say = rest && !only ? `${rest}\n\n${ask}` : ask;
   return { reply: { ...reply, say, actions: reply.actions.filter((a) => !unsure(a)) }, asked: true, foods: names };
 }
 

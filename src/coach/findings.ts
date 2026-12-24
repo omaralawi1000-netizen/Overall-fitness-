@@ -185,7 +185,7 @@ export function computeFindings(sheet: FactSheet, o: { lowFoodAvg?: number }): F
 
 export function renderFindings(fs: Finding[]): string[] {
   if (!fs.length) return [];
-  return ['FINDINGS (worked out by the app, most important first; each ends in a next step you can say as it is; use the ones that fit the question, never recite them all):', ...fs.map((f) => `- [${f.id}] ${f.text} (applies: ${f.when})`)];
+  return ['FINDINGS (worked out by the app, most important first; each ends in a next step you can say as it is; use the ones that fit the question, never recite them all. A next weight stands in their next workout by itself: "ok do that" needs no change and no goal):', ...fs.map((f) => `- [${f.id}] ${f.text} (applies: ${f.when})`)];
 }
 
 // ── the plan as a reference: which days are taken, and which free days sit next to a session ──

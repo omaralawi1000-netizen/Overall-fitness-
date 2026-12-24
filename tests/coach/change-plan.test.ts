@@ -1,15 +1,18 @@
 // The Coach's hands for the plan (src/coach/change-plan.ts): each change on its own, then through the whole conversation.
 import { afterEach, describe, expect, it } from 'vitest';
-import { CHANGE_PLAN_TOOL, numbersOf, PLAN_LIMITS, planDesk, planNote, planStamp, planSteps, type PlanStep } from '../../src/coach/change-plan';
+import { CHANGE_PLAN_TOOL, PLAN_LIMITS, planDesk, planNote, planStamp, planSteps } from '../../src/coach/change-plan';
+import { numbersOf, type PlanStep } from '../../src/coach/plan-words';
+import { currentSlot } from '../../src/coach/own-log';
 import { cardText, coachChat, type Kept } from '../../src/coach/chat';
 import type { ModelReply } from '../../src/coach/coach';
 import type { Ask } from '../../src/coach/send';
 import type { Engine } from '../../src/engine/engine';
 import type { Routine } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
-import { startRoutine } from '../../src/engine/training';
+import { addDays } from '../../src/engine/time';
+import { routineList, startRoutine } from '../../src/engine/training';
 import { dayPlan } from '../../src/engine/week';
-import { finishSession, setsOf, tickSet } from '../../src/engine/workout';
+import { finishSession, runs, setsOf, tickSet } from '../../src/engine/workout';
 import { clock, fresh, TZ } from '../engine/helpers';
 
 const open: Engine[] = [];
@@ -37,7 +40,7 @@ async function person(o: { mode?: 'weekly' | 'rotation'; empty?: boolean } = {})
   c.set(Date.parse(`${TODAY}T18:00:00+01:00`));
   const all = () => e.allRecords();
   const state = () => JSON.stringify(all().filter((r) => !r.deleted).map(({ rev: _r, updatedAt: _u, stamp: _s, ...r }) => r).sort((a, b) => (a.id < b.id ? -1 : 1)));
-  const env = (lang: 'en' | 'da' = 'en') => ({ today: TODAY, now: c.now(), lang });
+  const env = (lang: 'en' | 'da' = 'en') => ({ today: TODAY, now: c.now(), tz: TZ, lang });
   const start = async (routineId = 'push') => {
     const { id, ops } = startRoutine({ routine: e.get<'routine'>(routineId) as Routine, records: all(), now: c.now(), day: TODAY });
     await e.commit({ type: 'session.start', label: 's', ops });
@@ -119,7 +122,13 @@ describe('an exercise', () => {
     expect(say(st('add', { exercise: 'face pull' }))).toContain('say which routine');
     expect(say(st('numbers', { exercise: 'bench', to: 'heavier' }))).toContain('to needs numbers');
     expect(say(st('dance'))).toContain('there is no change called "dance"');
-    for (const x of [undefined, null, 'swap', {}, { change: 4 }]) expect(planDesk(p.all(), p.env()).run(x)).toMatch(/^NOT POSSIBLE/);
+    for (const x of [undefined, null, 'swap', {}, { change: 4 }]) expect(planDesk(p.all(), p.env()).run(x)).toMatch(/^NOTHING NEW/);
+  });
+  it('a better version of a step takes its place, and the same again says so', async () => {
+    const p = await person(), d = planDesk(p.all(), p.env()), first = st('numbers', { exercise: 'bench', routine: 'push', to: '5 sets' });
+    expect(d.run(first)).toMatch(/^READY/); expect(d.run(first)).toMatch(/^NOTHING NEW: you prepared exactly that already/);
+    expect(d.run(st('numbers', { exercise: 'bench', routine: 'push', to: '5x5' }))).toMatch(/^READY/); expect(d.steps().map((x) => x.to)).toEqual(['5x5']);
+    expect(d.run(st('numbers', { exercise: 'bench', routine: 'push', to: 'rest 180' }))).toMatch(/^READY/); expect(d.steps()).toHaveLength(2);
   });
 });
 
@@ -215,8 +224,34 @@ describe('the week', () => {
     expect(dayPlan(p.all(), FRI, TODAY).items).toMatchObject([{ sport: 'run', time: '17:00' }]);
     await make(p, st('off', { to: 'wrestling', when: 'every wednesday' }));
     expect(p.on(WED)).toEqual([]);
+    // a friend's sport, not only the ones the app knew
+    await make(p, st('also', { to: 'soccer', when: 'every wednesday 19:00' }));
+    expect(dayPlan(p.all(), WED, TODAY).items).toMatchObject([{ sport: 'football', time: '19:00' }]);
     await make(p, st('day', { to: 'rest', when: 'every saturday' }));
     expect(p.on(SAT)).toEqual([]);
+  });
+  it('a workout for one day from muscles: what they do for them, in place of that day, and only then', async () => {
+    const p = await person(), r = await make(p, st('day', { to: 'chest and triceps, some shoulders', when: 'tomorrow' }));
+    expect(r.label).toMatch(/^Tomorrow: Chest \+ triceps \+ shoulders\. Barbell Bench Press 3x6-10, Incline Dumbbell Press 3x6-10, Cable Fly 3x6-10, Close-grip Bench Press 3x6-10, Triceps Pushdown 3x6-10, Lateral Raise 3x6-10$/);
+    expect(r.says[0]).toMatch(/About \d+ min, only for that day\. /);
+    expect([p.on(WED), p.on(addDays(WED, 7)), routineList(p.all()).length]).toEqual([['Chest + triceps + shoulders', 'wrestling'], ['wrestling'], 3]);
+    await r.undo();
+    const t = await make(p, st('day', { to: 'back, biceps, no hammer curl', when: THU }));
+    expect(t.says[0]).toContain('It takes the place of Pull, which that day then goes without');
+    expect(p.on(THU)).toEqual(['Back + biceps']);
+    // "no, make it arms": the first one goes, it doesn't wait behind the second
+    await make(p, st('day', { to: 'arms', when: THU }));
+    expect(p.on(THU)).toEqual(['Biceps + triceps']);
+    expect(p.all().filter((x) => x.kind === 'routine' && !x.deleted && x.oneOff).length).toBe(1);
+    expect((await make(p, st('day', { to: 'chest', when: 'every thursday' }))).says[0]).toContain('a workout for every week is a routine');
+    expect((await make(p, st('day', { to: 'Fullbody Blaster', when: THU }))).says[0]).toContain('no routine is called "Fullbody Blaster"');
+  });
+  it('and from exercises, with a name; one that is done stays, and this comes beside it', async () => {
+    const p = await person(), id = await p.start();
+    await p.done(id, 'bench-press', 2);
+    await p.e.commit({ type: 'x', label: 'x', ops: finishSession(p.e.get<'session'>(id)!, p.c.now()) });
+    await make(p, st('day', { routine: 'Finisher', to: 'db curl 3x12, plank 3x45s', when: 'today' }));
+    expect(p.on(TODAY)).toEqual(['Push', 'Finisher']);
   });
   it('once: legs today trades with the day that had them, and nothing else moves', async () => {
     const p = await person(), r = await make(p, st('day', { to: 'legs', when: 'today' }));
@@ -299,7 +334,8 @@ describe('never something other than what was said', () => {
   });
   it('a time it can not read is asked about, never made every time', async () => {
     const p = await person(), fly = { exercise: 'cable fly', to: 'pec deck' };
-    for (const when of ['next time', 'in two weeks', 'yesterday', 'i går', 'once']) expect(said(p, st('swap', { ...fly, when })), when).toContain('no day the app can read');
+    for (const when of ['yesterday', 'i går']) expect(said(p, st('swap', { ...fly, when })), when).toContain('that day has passed');
+    for (const when of ['next time', 'in two weeks', 'once']) expect(said(p, st('swap', { ...fly, when })), when).toContain('no day the app can read');
     for (const when of ['i aften', 'tonight', 'this evening', 'right now']) expect(said(p, st('swap', { ...fly, when })), when).toContain('(only today)');
     for (const when of ['', 'every time', 'from now on', 'permanently', 'fremover']) expect(said(p, st('swap', { ...fly, when })), when).toContain('(every time)');
     expect(said(p, st('break', { when: 'when I travel' }))).toContain('no day the app can read');
@@ -397,6 +433,8 @@ describe('what a turn holds', () => {
     const n = (s: string) => numbersOf(s);
     expect(n('3x5-8 rest 180')).toEqual({ workingSets: 3, repMin: 5, repMax: 8, restSec: 180 });
     expect(n('4 sets of 8-12')).toEqual({ workingSets: 4, repMin: 8, repMax: 12 });
+    // "pull-up 4xmax" became three sets of four (24 Dec)
+    expect(n('4xmax')).toEqual({ workingSets: 4 }); expect(n('3 x AMRAP rest 90')).toEqual({ workingSets: 3, restSec: 90 });
     expect(n('3 × 45 s, rest 1.5 min')).toEqual({ workingSets: 3, targetDurationSec: 45, restSec: 90 });
     expect(n('3 sæt á 10, pause 2 min')).toEqual({ workingSets: 3, repMin: 10, repMax: 10, restSec: 120 });
     expect(n('5 km')).toEqual({ targetDistanceM: 5000 });
@@ -427,7 +465,7 @@ function kept(): Kept { const map = new Map<string, string>(); return { get: <T>
 /** A model that calls the tool, then says something. */
 function talk(p: P, turns: { calls?: ReturnType<typeof st>[]; say: string }[], lang: 'en' | 'da' = 'en') {
   const heard: { tool: string[]; tools?: Parameters<Ask>[3]; last: string }[] = [];
-  const ask: Ask = async (_m, req, _e, tools) => { const t = turns.shift()!; heard.push({ tool: (t.calls ?? []).map((x) => tools!.plan!.run(x)), tools, last: req.turns.at(-1)!.text }); return { reply: say(t.say), usd: 0.001, ms: 5 }; };
+  const ask: Ask = async (_m, req, _e, tools) => { const t = turns.shift()!; heard.push({ tool: (t.calls ?? []).map((x) => tools!.plan!.run('change_plan', x)), tools, last: req.turns.at(-1)!.text }); return { reply: say(t.say), usd: 0.001, ms: 5 }; };
   const chat = coachChat({ engine: () => p.e, kept: kept(), ask, lang: () => lang, tz: () => TZ, now: p.c.now });
   const tell = async (text: string) => { chat.mine(text); const r = await chat.answer(text); if (!r.ok) throw new Error(r.error); return r.msg; };
   return { chat, tell, heard };
@@ -465,6 +503,10 @@ describe('in the conversation', () => {
     expect(p.state()).toBe(before);
     expect(m.a!.offer).toBeTruthy();
   });
+  it.each([['two days maybe, I play football tuesdays at 7', 1], ['jeg spiller fodbold om tirsdagen, måske træne to gange', 1], ['maybe I start with football on tuesdays', 0], ['should I play football tuesdays?', 0]] as const)('a sport of their week, "%s": %i saved at once', async (words, saved) => {
+    const p = await person(), t = talk(p, [{ calls: [st('also', { to: 'football', when: 'every tuesday 19:00', told: 'yes' })], say: 'Two days fit around it.' }]), m = await t.tell(words);
+    expect(m.a!.did.length).toBe(saved); expect(!!m.a!.offer).toBe(!saved);
+  });
   it.each(["I'm considering swapping cable flies for pec deck", 'Jeg overvejer at skifte cable fly ud med pec deck', 'maybe pec deck is better than cable flies'])('"%s" weighs it: a button', async (words) => {
     const p = await person(), before = p.state(), t = talk(p, [{ calls: [st('swap', { exercise: 'cable fly', to: 'pec deck', told: 'yes' })], say: 'I would.' }]);
     const m = await t.tell(words);
@@ -501,5 +543,40 @@ describe('in the conversation', () => {
     const m = await t.tell('byt cable fly ud med pec deck');
     expect(cardText(m)).toBe('Samme bevægelse, bare lettere at gøre tungere.');
     expect(m.a!.did[0].label).toMatch(/^Push: Kabelflyes → .*\(hver gang\)$/);
+  });
+});
+
+describe('two exercises in turn', () => {
+  const groups = (items: { exerciseId: string; supersetGroup?: string }[]) => runs(items).map((r) => r.map((i) => i.exerciseId).join('+'));
+  it('in a routine: the later one moves up, for good or for one day, and apart again', async () => {
+    const p = await person(), items = () => groups((p.e.get<'routine'>('push') as Routine).items);
+    const r = await make(p, st('together', { exercise: 'triceps pushdown', to: 'incline dumbbell press', when: 'every time' }));
+    expect(items()).toEqual(['bench-press', 'incline-db-press+tricep-pushdown', 'chest-fly-cable', 'lateral-raise']);
+    expect(r.label).toContain('in turn (every time)');
+    // a third goes behind the two that are in turn already
+    await make(p, st('together', { exercise: 'incline dumbbell press', to: 'lateral raise', when: 'every time' }));
+    expect(items()).toEqual(['bench-press', 'incline-db-press+tricep-pushdown+lateral-raise', 'chest-fly-cable']);
+    await make(p, st('together', { exercise: 'triceps pushdown', to: 'apart', when: 'every time' }));
+    expect(items()).toEqual(['bench-press', 'incline-db-press', 'tricep-pushdown', 'lateral-raise', 'chest-fly-cable']);
+    expect(planDesk(p.all(), p.env()).run(st('together', { exercise: 'bench press', to: 'apart', when: 'every time' }))).toMatch(/^NOT POSSIBLE: it is done on its own already/);
+    expect(planDesk(p.all(), p.env()).run(st('together', { exercise: 'bench press', to: 'barbell row', when: 'every time' }))).toMatch(/^NOT POSSIBLE/);
+  });
+  it('a new routine with a plus, and the prompt says which ones are in turn', async () => {
+    const p = await person();
+    await make(p, st('new', { routine: 'Arms', to: 'bench press 3x5-8 rest 180, dumbbell curl 3x10-12 + triceps pushdown 3x10-12, plank 3x45s' }));
+    const arms = p.all().find((r): r is Routine => r.kind === 'routine' && r.name === 'Arms')!;
+    expect(groups(arms.items)).toEqual(['bench-press', 'db-curl+tricep-pushdown', 'plank']);
+    expect(planNote(p.all(), TODAY)).toContain('a plus: done in turn'); expect(planNote(p.all(), TODAY)).toMatch(/Curl 3x10-12 \+ .*Pushdown 3x10-12, Plank/);
+  });
+  it('in the open workout, and numbers without a name go to the one whose turn it is', async () => {
+    const p = await person(), id = await p.start(), here = () => groups(setsOf(p.all(), id).map((g) => g.slot));
+    await make(p, st('together', { exercise: 'bench press', to: 'lateral raise', when: 'today' }));
+    expect(here()[0]).toBe('bench-press+lateral-raise');
+    await p.done(id, 'bench-press');
+    expect(currentSlot(p.all(), id)!.slot.exerciseId).toBe('lateral-raise');
+    await p.done(id, 'lateral-raise');
+    expect(currentSlot(p.all(), id)!.slot.exerciseId).toBe('bench-press');
+    await make(p, st('together', { exercise: 'lateral raise', to: 'apart', when: 'today' }));
+    expect(here().slice(0, 2)).toEqual(['bench-press', 'lateral-raise']);
   });
 });

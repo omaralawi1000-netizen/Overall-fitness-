@@ -107,7 +107,11 @@ export function priorities(t: Training, from: string): Priority[] {
     if (drop) add({ kind: 'muscle', muscle: drop.m, target: Math.max(1, Math.round(drop.n * 0.8)) }, { now: drop.now, usual: drop.n });
   }
   if (food.daysLogged && food.daysLogged < FOOD_DAYS) add({ kind: 'logFood', target: FOOD_DAYS }, { now: food.daysLogged });
-  if (!out.length && sessions && !resting) add({ kind: 'keep', target: sessions }, { now: sessions });
+  if (!out.length && sessions && !resting) {
+    // a thin week is no measure: what they usually get to, and never only one (a runner after a week with one run was held to "one session again", 24 Dec)
+    const before = [1, 2, 3, 4].map((i) => week(t, addDays(from, -7 * i))).filter((x) => x.kind === 'normal').map((x) => x.workouts.length + x.practices.length).filter(Boolean);
+    add({ kind: 'keep', target: Math.max(2, sessions, Math.round(before.reduce((s, n) => s + n, 0) / (before.length || 1))) }, { now: sessions });
+  }
   return out.slice(0, 3);
 }
 

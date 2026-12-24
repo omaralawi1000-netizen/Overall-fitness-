@@ -22,15 +22,16 @@ import { isNamed } from '../food/search';
 import { bareCount, foodAnywhere, isKindOf, readSurely, sameSize } from '../food/sure';
 import type { Food } from '../food/types';
 import { activityInput, mealAt, type Meal, type Proposal } from './actions';
-import type { ModelReply, Offer } from './coach';
+import { accepts, type ModelReply, type Offer, OFFERS } from './coach';
 import { logDate } from './log-date';
 import { bodyReading } from './untrusted';
+import type { SetContext } from './set-log';
 
 type Act = ModelReply['actions'][number];
 type Lang = 'en' | 'da';
 /** A food question the phone asked itself: what the answer completes. */
 export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; meal?: Meal; day: string; said: string; about?: true }
-interface TalkSoFar { pending: Offer[]; lastDid: string[]; askedAmount?: boolean; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastLoggedSet?: { actionId: string } }
+interface TalkSoFar extends SetContext { pending: Offer[]; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastActions?: string[] }
 export interface LocalContext { e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean }
 
 const W0 = '(?<![\\p{L}\\p{N}])', W1 = '(?![\\p{L}\\p{N}])';
@@ -376,15 +377,17 @@ function settle(c: LocalContext, records: AnyRecord[], acts: Act[], said: string
 
 // ── yes, no and undo ─────────────────────────────────────
 
-const YES = /^\s*(?:(?:ja|jo|jep|yes|yeah|yep|ok|okay|sure|klart|gerne|fint|correct|right|rigtigt|det er det|it is|that['’]s right|det er rigtigt|do it|gør det|go ahead|log it|log det|please|tak)(?![\p{L}])[\s,.!]*)+$/iu;
 const NO = /^\s*(?:no|nope|nej|niks)(?![\p{L}])[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
 const OURS: Proposal['name'][] = ['log_water', 'log_weight', 'log_activity', 'undo_last', 'move_session', 'move_planned', 'start_workout'];
-/** "yes" or "no" to a change the phone itself put on a button (any button, when there is no key). */
+/** "yes" or "no" to the button under the last answer: that change, at once. When the answer asked more than that one thing, or
+ * something else, the model reads it. "yeah" to a beginner's plan took the model 14.9 seconds (24 Dec). */
 export function localYesNo(c: LocalContext, text: string): ModelReply | undefined {
-  const offer = c.talk.pending.length === 1 ? c.talk.pending[0] : undefined;
-  if (!offer || !(c.noKey || OURS.includes(offer.proposal.name))) return;
+  const offer = c.talk.pending.length === 1 ? c.talk.pending[0] : undefined, last = c.talk.convo.at(-1);
+  const asked = last?.role === 'coach' && (last.text.match(/\?/gu) ?? []).length === 1 && OFFERS.test(last.text);
+  if (!offer || !(c.noKey || asked || OURS.includes(offer.proposal.name))) return;
   if (NO.test(text)) return say(c, 'Okay, I’ll leave it.', 'Okay, jeg lader det være.');
-  if (YES.test(text)) return say(c, 'Okay.', 'Okay.', [{ how: 'do', ...offer.proposal }]);
+  if (!accepts(text)) return;
+  return offer.proposal.name === 'change_plan' ? { ...say(c, 'Done.', 'Klaret.'), actions: [{ how: 'do', ...offer.proposal }] } : say(c, 'Okay.', 'Okay.', [{ how: 'do', ...offer.proposal }]);
 }
 
 const UNDO = /^(?:(?:no|nej|ups|oops|wait|vent|ok|please|hov)[,.!\s]+)*(?:undo|fortryd|annuller|roll back|take (?:that|it) back|tag (?:lige )?(?:det|den)(?: (?:sidste|seneste)(?: (?:logning|registrering|ændring|ting))?)? tilbage|(?<removes>delete|remove|slet|fjern)(?=\s+(?:that|it|det|the last|det sidste|den sidste)))(?:\s+(?<what>.+?))?[.!\s]*$/iu;
@@ -433,20 +436,23 @@ export function localUndo(c: LocalContext, text: string): ModelReply | undefined
   if (any && open[0] && open[0].id === c.talk.lastLoggedSet?.actionId) return; // the set it just logged (set-log.ts)
   const records = c.e.allRecords();
   const fits = any ? undefined : fitting(c, records, what);
+  // he tapped Undo under it and says it too: that one is back already. The one before it is asked about, never taken (Codex, 24 Dec)
+  const just = c.talk.lastDid.includes('undo_last') ? [] : c.e.actions().filter((a) => c.talk.lastActions?.includes(a.id));
+  const back = any && just.length && just.every((a) => a.undoneBy) ? just[0].label : undefined;
   const last = any ? open[0] : fits && open.find((a) => a.changes.some(fits));
-  if (!last) return any ? say(c, 'There’s nothing to undo.', 'Der er ikke noget at fortryde.') : undefined;
+  if (!last) return back ? say(c, `“${back}” is undone already.`, `“${back}” er allerede fortrudt.`) : any ? say(c, 'There’s nothing to undo.', 'Der er ikke noget at fortryde.') : undefined;
   const started = dayStart(records);
   // "delete the skyr" after its amount was corrected means the skyr, not the correction
   if (m.groups?.removes && last.changes.some((ch) => ch.before)) return;
   const today = dayKeyAt(last.at, last.tz, started) === c.today;
   // eggs and skyr logged in one go come back in one go: that is shown first
-  if (last.source === 'coach' && today && (!fits || last.changes.every(fits))) {
+  if (last.source === 'coach' && today && !back && (!fits || last.changes.every(fits))) {
     // one message can have logged two things ("500 ml vand og 200 g skyr"): "undo" takes the message back
     const turn = any ? /^(.+\.action\.)\d+$/u.exec(last.id)?.[1] : undefined;
     const all = turn ? open.filter((a) => a.id.startsWith(turn)) : [last];
     return say(c, 'Undone.', 'Fortrudt.', all.map((a) => ({ how: 'do', name: 'undo_last', actionId: a.id, what: a.label })));
   }
   const when = today ? '' : ` (${dayText(dayKeyAt(last.at, last.tz, started), c.lang)})`;
-  return say(c, `Undo “${last.label}”${when}?`, `Skal “${last.label}”${when} fortrydes?`,
+  return say(c, `${back ? `“${back}” is undone already. ` : ''}Undo “${last.label}”${back ? ' too' : ''}${when}?`, `${back ? `“${back}” er allerede fortrudt. ` : ''}Skal “${last.label}”${back ? ' også' : ''}${when} fortrydes?`,
     [{ how: 'offer', name: 'undo_last', actionId: last.id, what: last.label }]);
 }

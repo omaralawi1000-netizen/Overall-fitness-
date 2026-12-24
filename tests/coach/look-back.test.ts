@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { claudeAsk } from '../../src/coach/claude-web';
 import { CHAT_KEYS, coachChat } from '../../src/coach/chat';
-import { coachRequest, LOOKED_HEAD, type CoachTurn, type ModelReply } from '../../src/coach/coach';
+import { coachRequest, type CoachTurn, type ModelReply } from '../../src/coach/coach';
 import type { Past } from '../../src/coach/history';
 import { LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote } from '../../src/coach/look-back';
 import { more, newTalk, recentConvo, send, type Ask, type TurnTools } from '../../src/coach/send';
@@ -375,7 +375,7 @@ describe('in an answer', () => {
     const f = await person(), m = looking([[AUG]], [say('You had lasagne.')]), talk = newTalk();
     const r = await send(f.e, talk, 'what did I eat on 11 August?', { ask: m.ask, now: f.c.now(), tz: ETZ, lang: 'en' });
     if (!r.ok) throw new Error(r.error);
-    expect(coachRequest(r.answer.sheet, talk.convo).turns[0].text.startsWith(`what did I eat on 11 August?\n\n${LOOKED_HEAD}\nFOOD`)).toBe(true);
+    expect(coachRequest(r.answer.sheet, talk.convo).turns[0].text).toMatch(/^\[\w+ [\d-]+, \d\d:\d\d\] what did I eat on 11 August\?\n\n\(What you looked up[^\n]*\nFOOD/);
   });
 
   it('the chat gives its own old messages, without the question itself, and keeps what was read for a thumbs-down', async () => {
@@ -428,6 +428,13 @@ describe('the calls to Claude', () => {
     const { bodies } = await run([json([use('look_back', {})], 'tool_use'), json([answer])], (x) => ({ look: lookTool(x, 1) }));
     expect(bodies[0].tool_choice).toBeUndefined();
     expect(bodies[1].tool_choice).toEqual({ type: 'none' });
+    // the same change called again, or one the app doesn't know: the round after it may only answer (24 Dec, five rounds for one "yeah")
+    const plan = (says: string): TurnTools['plan'] => ({ tools: [{ name: 'change_plan', description: 'd', input_schema: { type: 'object' } }], note: 'P', run: () => says, left: () => true });
+    const again = await run([json([use('change_plan', { change: 'x' })], 'tool_use'), json([answer])], () => ({ plan: plan('NOTHING NEW: you prepared exactly that already.') }));
+    expect(again.bodies[1].tool_choice).toEqual({ type: 'none' });
+    const ready = await run([json([use('change_plan', { change: 'swap' })], 'tool_use'), json([answer])], () => ({ plan: plan('READY: Push: a → b.') }));
+    expect(ready.bodies[1].tool_choice).toBeUndefined();
+    expect(JSON.stringify(ready.bodies[1].messages)).toContain('done and counts');
     const spent = await run([json([use('search', { query: 'x' })], 'tool_use'), json([answer])], (x) => ({ look: lookTool(x), search: { note: 'S', run: async () => 'page', left: () => false } }));
     expect(spent.bodies[1].tool_choice).toEqual({ type: 'none' });
     const long = await run(Array.from({ length: 6 }, () => json([use('look_back', {})], 'tool_use')), (x) => ({ look: lookTool(x, 99) }));

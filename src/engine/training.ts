@@ -163,7 +163,7 @@ export const incrementFor = (x: Pick<ExerciseInfo, 'name' | 'equipment' | 'stepK
 /** The step this lift really goes up by: when the last two rises to a new heaviest weight were both another jump than the
  *  standard one, the smaller of them (small plates, a machine's pins). Early leaps to find the right weight don't count. On
  *  an assisted lift the rises are to a new least help, and up to 5 kg is a machine's own jump. */
-function stepFor(x: ExerciseInfo, past: Performance[], kg: number): number {
+export function stepFor(x: ExerciseInfo, past: Performance[], kg: number): number {
   const usual = incrementFor(x, kg), assisted = x.logType === 'assisted';
   if (x.stepKg) return usual;
   const rises: { by: number; own: boolean }[] = [];
@@ -201,7 +201,8 @@ const round = (kg: number) => Math.round(kg * 1000) / 1000;
 const endOf = (p: Performance) => p.session.endedAt ?? p.session.startedAt ?? p.session.at;
 const DAY_MS = 86_400_000;
 /** Away from a lift this long: start 10 % lighter, 20 % after eight weeks. */
-const AWAY_DAYS = 21, LONG_AWAY_DAYS = 56;
+export const AWAY_DAYS = 21;
+const LONG_AWAY_DAYS = 56;
 
 /**
  * How many of the newest workouts of a weighted lift were a dip to look past: a light week or a bad day. Set 1 at 90 % or
@@ -374,8 +375,8 @@ function plannedSets(x: ExerciseInfo, past: Performance[], warmups: number, work
 /** What an older routine without a number of sets gets. */
 export const SETS = 3;
 
-/** A workout from a routine, every set aimed at today's suggestion. From a one-day copy it counts as the routine's own. */
-export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: number; day: string; restDefaultSec?: number }): { id: string; ops: Op[] } {
+/** A workout from a routine, every set aimed at today's suggestion. From a one-day copy it counts as the routine's own; exercises with only a name over them (the Coach's "something for today") are nobody's. */
+export function startRoutine(o: { routine: Routine | Pick<Routine, 'name' | 'items'>; records: AnyRecord[]; now: number; day: string; restDefaultSec?: number }): { id: string; ops: Op[] } {
   const history = performancesByExercise(o.records, o.routine.items.map((it) => it.exerciseId));
   const slots = o.routine.items.map((it, i) => {
     const past = pastOf(history.get(it.exerciseId) ?? [], o.routine.items.slice(0, i).filter((y) => y.exerciseId === it.exerciseId).length);
@@ -387,7 +388,7 @@ export function startRoutine(o: { routine: Routine; records: AnyRecord[]; now: n
     if (it.targetDistanceM) for (const s of sets) if (s.type === 'working') s.planned = { ...s.planned, distanceM: s.planned?.distanceM ?? it.targetDistanceM };
     return { exerciseId: it.exerciseId, note: it.note, supersetGroup: it.supersetGroup, sets, restSec: it.restSec ?? o.restDefaultSec };
   });
-  return startSession({ now: o.now, day: o.day, name: o.routine.name, routineId: baseId(o.routine), slots });
+  return startSession({ now: o.now, day: o.day, name: o.routine.name, ...('id' in o.routine ? { routineId: baseId(o.routine) } : {}), slots });
 }
 
 /** An empty workout. */

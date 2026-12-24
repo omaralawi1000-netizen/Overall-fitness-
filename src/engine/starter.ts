@@ -95,7 +95,7 @@ function numbers(goal: Goal, exp: Experience) {
 }
 
 /** Sports that take the legs: no leg day the day before one, where the week allows it. */
-const LEG_SPORTS = new Set<ActivityType>(['wrestling', 'run', 'cycle', 'row', 'hike', 'stairs']);
+export const LEG_SPORTS = new Set<ActivityType>(['wrestling', 'run', 'cycle', 'row', 'hike', 'stairs', 'football', 'handball', 'basketball', 'volleyball', 'badminton', 'tennis', 'padel', 'mma', 'bjj', 'judo']);
 const monday = (wd: number) => (wd + 6) % 7;
 
 const legSports = (sports: NonNullable<StarterAnswers['sports']>) => new Set(sports.filter((s) => LEG_SPORTS.has(s.sport)).map((s) => s.weekday));

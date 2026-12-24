@@ -347,19 +347,27 @@ has passed its whole test yet; 2 and 10 are the closest.
     old Aven: fibre, sugar, saturated fat and salt for the day (kept, not shown), his own corrected copy of a food with
     wrong numbers, more than one portion size on it. **New:** what is left of the day after this portion, before he logs it.
     The Danish
-    product list is from October and nothing renews it. A photo of the plate is something to send the Coach (16), not a
-    feature of its own.
+    product list is from October and nothing renews it. A photo of the plate goes to the Coach (16).
 15. **Fix last week's mistake** (Claude). **New:** a list of recent changes, each with Undo. The app keeps them all, and Undo
     already refuses to overwrite something newer. Today the button is gone after eight seconds. (On a new phone the list
     starts empty.)
-16. **The Coach does what he asks for** (Claude). Logging, corrections and the plan are in. Next come the ones he'd say in a normal week: set a goal, a reminder,
-    open a page. Matching old Aven's 56 is not the aim. It can
-    now look up what old Aven's saw (item 7): what he usually eats with his own amounts, what he wrote on a day, a workout or
-    an exercise, sets per muscle and records, measurements, body fat, oxygen and VO2 max. Still blind to the app itself: "where do I change my target?"
-    gets a guess, because nothing tells it which pages exist. The answer should open the page. Then a photo
-    (a plate comes back as an estimate he can change), and a voice of its own. Until then there is the microphone on his
-    keyboard (without internet: see 5). Claude doesn't turn speech into text, so that needs a pick: the phone's own Danish
-    first, a paid one if it's poor.
+16. **The Coach does what he asks for** (Claude). **Rule since 24 Dec, told to Omar: first everything the old Coach could do, then the new things.** (Before that this
+    line said matching the old one was not the aim. He saw it himself: "Last time I checked, that's already in the code.")
+    - **Old Coach against new, from both codebases (24 Dec).** The logic is taken over, not the look. In the new app nearly everything on this list can be done *by hand*;
+      what is missing is the Coach's hand for it. Ranked by how often he'd use it. **✓ = built 24 Dec** (`docs/coach/IN-APP.md`, "In the app"), in the test app with this branch's pull request.
+      *The new Coach can already:* log food, calories, water, weight, measurements, sets, sport on any day, and what the old one couldn't: sleep; change an amount, put another food in its place, delete; start and
+      shorten a workout; swap, add, remove, reorder in a routine or the open workout; build, rename, delete routines; the week, one day, sports, breaks, gear; calorie, protein and water targets; notes with an end date;
+      look up everything logged and old talks; five charts; the web; Undo.
+      1. ✓ *Many times a day:* **a photo of the plate** (or of a label, a machine, a program: the old one read all four); a food or a whole meal **to another meal or day**, or copied; "that's all I ate today".
+      2. ✓ *Every workout:* **finish it, throw it away, pause, go on**; the rest (start, skip, longer); a note on an exercise; "that set was 8, not 10", also last week's; delete or rename a workout.
+      3. ✓ *Every week:* **a goal with a number and a date**, how it stands, the plan that was agreed and whether it holds, "done" or "dropped"; **open the right page and know how the app works** ("where do I change my target?");
+         **change any setting** (carbs, fat, fibre, default rest, units, language, name, height, when the day starts).
+      4. ✓ but for the charts. *Now and then:* save a meal, log a saved one by name; a recipe with its numbers from real foods; a food of his own from a label; a day built from muscles ("chest and triceps tomorrow"); a copy of a routine;
+         an exercise of his own; the weight jump of a lift; a chart of volume and of time on the mat; a promise ("log every day this week") that is counted and closed.
+      5. ✓ but for the backup, the habit of swapping back and the daily reminder; it speaks when the Coach is opened, not on Home. *By itself, without being asked:* the old one put a note on Today for: a missed or open workout, heavy legs next to wrestling, a stuck lift, a muscle with little work, protein low for days, a goal off its pace or reached, no weigh-in, an old injury
+         ("still true?"), a backup. It learned from what he kept moving or swapping back (twice = a habit). It asked for a goal when there was none. One daily reminder for training.
+      6. *Voice, not built:* it listened, read aloud and had a full voice screen. Here the keyboard's microphone does the first part; Claude doesn't turn speech into text, so more needs a pick (and the Coach's look).
+      Left out on purpose: colours, backgrounds and cards on Today (the new app has none), favourite foods (what he eats often comes first by itself), calories trimmed after a heavy day (his word, 2 Dec: later).
     - **Exercise swaps (Omar, 22 Dec):** "many exercises are actually good for a swap right now... it's like training the same thing", and "I can
       just ask it, is it a good idea to swap this for this, and what should I swap it for?" So: the Coach spots exercises in the week that
       train the same thing, answers that question with one pick and the reason, and makes the swap with one tap and Undo.
@@ -369,16 +377,16 @@ has passed its whole test yet; 2 and 10 are the closest.
       *Added 24 Dec, logic, test app only:* the kind of movement per exercise, stand-ins best first, what a routine does twice and what the week leaves out (`src/engine/stand-ins.ts`), and
       the Coach swaps, by order or by button, for good, for a day or in the open workout. *Missing:* the swap list on the workout's own screen.
     - **The Coach changes the plan (Omar, 24 Dec: "It needs to do absolutely everything"):** routines, the week, breaks, a whole new plan, one Undo each (`docs/coach/IN-APP.md`, "Changing the plan"). Logic, test app only.
-    - **What a real coach still has that ours doesn't** (24 Dec: Claude Opus, Codex and Gemini Neon each made a list with everything in the app in front of them; this is the three compared, best first):
-      1. *The rest of the hands.* Goals with a number and a date, "am I on track?", finish or tidy up a workout, fix a set from last week, longer rest on one lift, "that's all I ate today", "I didn't train Monday". The app can do nearly all of it; the Coach can't yet.
-      2. *Did it work?* Every change keeps why it was made and what it should do. Weeks later: it worked, it didn't, never really tried, or can't tell, and what now. What is solved stops coming up. All three call this the difference between an assistant and a coach (item 17).
-      3. *The first talk* (item 21): goal, days, sports, gear, one question at a time; and it takes over a program he pastes.
-      4. *Knows his gym and his body:* what each place has, seat and pin, what he hates, what hurts. One truth when he and the watch disagree about a night, and one meaning of "stuck".
-      5. *Reminders on the phone*, set by talking, for a time or after a sport.
-      6. *Speaks first:* one line at the right moment, quiet otherwise. Goes with the Coach's look.
-      7. *Knows what he is looking at:* "is this worth doing?" on an exercise, a meal or a chart.
-      8. *A photo* of a plate or a label.
-      Later: patterns over months, plans for a tournament or a trip that end by themselves, running plans, the calendar. Left out, all agree: live voice chat, automatic calorie changes, form-checking from video, social feeds.
+    - **After that, what a real coach still has** (24 Dec: Claude Opus, Codex and Gemini Neon each made a list; this is the three compared, best first). The weeks played with the Coach (24 Dec) decide the final order.
+      1. *Did it work?* Every change keeps why it was made and what it should do. Weeks later: it worked, it didn't, never really tried, or can't tell, and what now. What is solved stops coming up. Old Aven did this for goals only
+         ("we agreed 9 reps; it's been 8, 8, 8, 8"). Here it only asks after the next workout, when he asked it to. All three call this the difference between an assistant and a coach (item 17).
+      2. ✓ *The first talk* (item 21): goal, days, sports, gear, one question at a time; and it takes over a program he pastes or photographs. Old Aven had a form.
+      3. *Knows his gym and his body:* what each place has, seat and pin, what he hates, what hurts. One truth when he and the watch disagree about a night, and one meaning of "stuck".
+      4. *Reminders on the phone*, set by talking, for a time or after a sport.
+      5. ✓ when the Coach is opened. *Speaks first:* one line at the right moment, quiet otherwise. On other screens it goes with the Coach's look.
+      6. *Knows what he is looking at:* "is this worth doing?" on an exercise, a meal or a chart (old Aven: a long press).
+      How he logs food, his words, 24 Dec: "Sometimes tap my usual meal if that's what I ate. Say it out loud, like 500 grams of skyr, 200 grams of blueberries or something like that. And sometimes also take a photo."
+      Later: patterns over months, plans for a tournament or a trip that end by themselves, running plans, the calendar. Left out, all agree: automatic calorie changes, form-checking from video, social feeds.
 17. **The Coach looks ahead and looks back, quietly** (Claude, eyes). One line on the home, one after a workout, one on
     Sunday. The part worth the most: every change it makes keeps its reason and what it expected, and weeks later the Coach
     compares. "You finished both shorter sessions; the sick Thursday didn't count." It says "too early" or "can't tell" when
@@ -409,8 +417,8 @@ has passed its whole test yet; 2 and 10 are the closest.
     **Omar, 22 Dec:** his goal is "something the coach should ask you when you start using the app", so the Coach's talk asks for the goal
     (stronger, bigger, leaner), the sports with their days and times, and the program he follows now.
     *There already:* the questions (`docs/COACH.md` §6), goals as memory the Coach reads, sports with days and times in the week, routines,
-    and a starter week from the same answers. *Missing:* the talk itself, one place that saves all its answers (`onboard_profile` and
-    `set_goal` are planned, not built), and reading in a program he types or photographs instead of building it by hand.
+    and a starter week from the same answers. *Built 24 Dec, needs a key:* the talk itself, the first week from it,
+    first calories and protein, and a program read from a photo or a paste (`docs/coach/IN-APP.md`, "The first talk"). *Missing:* the first screen with the two ways, and the same talk without a key.
 22. **It looks like an app** (eyes). **New:** there is no icon, launch picture or version number yet (the notifications have a plain barbell since 23 Dec).
 23. **Danish all the way** (Claude, then a Danish reader). The app is fixed to English and doesn't listen to the language
     setting. About 60 texts and the camera question have no Danish.

@@ -4,6 +4,7 @@
  */
 import type { ActivityType, AnyRecord, Plan } from './model';
 import { addDays, diffDays, weekdayOf } from './time';
+import { NAMED } from './parse/sport';
 import type { Words } from './routines';
 import { after, baseId, dayPlan, type Edit, pauseOn, type PlannedItem, weekOf, weekPlan } from './week';
 
@@ -11,10 +12,14 @@ export const SPORT_WORDS: Record<ActivityType, Words> = {
   wrestling: { en: 'Wrestling', da: 'Brydning' }, run: { en: 'Run', da: 'Løb' }, walk: { en: 'Walk', da: 'Gåtur' },
   cycle: { en: 'Cycling', da: 'Cykling' }, swim: { en: 'Swim', da: 'Svømning' }, row: { en: 'Rowing', da: 'Roning' },
   hike: { en: 'Hike', da: 'Vandretur' }, mobility: { en: 'Mobility', da: 'Mobilitet' }, stairs: { en: 'Stairs', da: 'Trapper' },
-  warmup: { en: 'Warm-up', da: 'Opvarmning' }, recovery: { en: 'Recovery', da: 'Restitution' }, other: { en: 'Activity', da: 'Aktivitet' },
+  warmup: { en: 'Warm-up', da: 'Opvarmning' }, recovery: { en: 'Recovery', da: 'Restitution' }, ...NAMED,
+  other: { en: 'Activity', da: 'Aktivitet' },
 };
+/** The sport inside a sentence: "run", "football", "MMA". */
+export const sportText = (t: ActivityType, lang: keyof Words) => { const w = SPORT_WORDS[t][lang]; return /[A-ZÆØÅ].*[A-ZÆØÅ]/u.test(w) ? w : w.toLowerCase(); };
 
-const ALSO: Partial<Record<ActivityType, string[]>> = { wrestling: ['wrestle', 'brydetræning', 'bryde'], run: ['running', 'løbetur', 'løbe'], walk: ['walking'], cycle: ['bike', 'biking', 'cykeltur', 'cykle'], swim: ['swimming', 'svømme'], hike: ['hiking'] };
+const ALSO: Partial<Record<ActivityType, string[]>> = { wrestling: ['wrestle', 'brydetræning', 'bryde'], run: ['running', 'løbetur', 'løbe'], walk: ['walking'], cycle: ['bike', 'biking', 'cykeltur', 'cykle'], swim: ['swimming', 'svømme'], hike: ['hiking'],
+  football: ['soccer'], basketball: ['basket'], volleyball: ['volley'], padel: ['paddel'], bjj: ['(?:brazilian )?jiu[- ]?jitsu'], climbing: ['bouldering'], dance: ['dancing', 'dansetræning'] };
 /** The sport a message names, in English or Danish. */
 export const sportNamed = (text: string): ActivityType | undefined => (Object.keys(SPORT_WORDS) as ActivityType[]).find((t) => t !== 'other' &&
   [SPORT_WORDS[t].en, SPORT_WORDS[t].da, ...(ALSO[t] ?? [])].some((w) => new RegExp(`(?<!\\p{L})${w}(?:en|et)?(?!\\p{L})`, 'iu').test(text)));
@@ -43,7 +48,7 @@ export function dayWord(day: string, today: string, l: L): string {
 const onDay = (day: string, today: string, l: L) => { const w = dayWord(day, today, l); return l === 'en' && diffDays(day, today) !== 0 && diffDays(day, today) !== 1 ? `on ${w}` : w; };
 const onDays = (wds: number[], l: L) => (l === 'en' ? `on ${list(wds.map((wd) => `${DAY.en[wd]}s`), l)}` : `om ${list(wds.map((wd) => `${DAY.da[wd]}en`), l)}`);
 
-const nameOf = (i: PlannedItem) => (l: L) => (i.routine ? i.routine.name : SPORT_WORDS[i.sport!][l].toLowerCase());
+const nameOf = (i: PlannedItem) => (l: L) => (i.routine ? i.routine.name : sportText(i.sport!, l));
 const planOf = (records: AnyRecord[]) => records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
 
 type Name = (l: L) => string;
@@ -56,7 +61,7 @@ function repeating(records: AnyRecord[]): Map<string, { name: Name; wds: number[
     const id = p.mode === 'weekly' ? p.weekly[wd] : null;
     const r = id ? records.find((x) => x.id === id && !x.deleted) : undefined;
     if (r?.kind === 'routine') add(r.id, () => r.name, wd);
-    for (const s of p.activities[wd] ?? []) add(s, (l) => SPORT_WORDS[s][l].toLowerCase(), wd);
+    for (const s of p.activities[wd] ?? []) add(s, (l) => sportText(s, l), wd);
   }
   return out;
 }

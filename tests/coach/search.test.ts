@@ -361,7 +361,7 @@ describe('the streamed call', () => {
     // the first search's passages go back inside his turn, so the answer streams (diag-fresh, 14 Dec)
     const msgs = bodies[1].messages as { role: string; content: unknown }[];
     expect(msgs.length).toBe(1);
-    expect(msgs[0]).toMatchObject({ role: 'user', content: [{ type: 'text', text: 'hi' }, { type: 'text', text: 'Web search for "arla skyr protein" (the search you asked for):\n[1] https://arla.dk: 10 g' }] });
+    expect(msgs[0]).toMatchObject({ role: 'user', content: [{ type: 'text', text: 'hi' }, { type: 'text', text: 'Web search for "arla skyr protein" (the search you asked for):\n[1] https://arla.dk: 10 g\n\n(What you called above is done and counts; the same call again changes nothing. Write your answer now, unless something else is still missing.)' }] });
     expect(JSON.stringify(msgs)).not.toContain('tool_result');
     expect(said.at(-1)).toBe('Arla skyr has 10 g per 100 g [1].');
     expect(said.length).toBeGreaterThan(2);

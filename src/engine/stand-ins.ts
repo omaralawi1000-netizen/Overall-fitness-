@@ -3,7 +3,7 @@
  * Plain functions for the Coach (change-plan.ts) and the swap list of the workout. Rules: docs/week.md "Stand-ins".
  */
 import { CATALOG, CATALOG_BY_ID, type CatalogExercise } from './data/exercises';
-import type { AnyRecord, Equipment, Plan, Routine } from './model';
+import type { AnyRecord, CustomExercise, Equipment, Plan, Routine } from './model';
 import { exerciseInfo, performancesByExercise } from './training';
 
 const COUNTED = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core'] as const;
@@ -93,6 +93,42 @@ export function standIns(records: AnyRecord[], exerciseId: string, o: { routine?
       - place / 200;
     return [{ score, id: x.id, same, alsoIn, equipment: x.equipment, ...(last?.session.day ? { last: last.session.day } : {}) }];
   }).sort((a, b) => b.score - a.score).slice(0, o.limit ?? 5).map(({ score: _s, ...x }) => x);
+}
+
+const BESIDE: Record<string, string[]> = { quads: ['hamstrings', 'glutes', 'calves'], hamstrings: ['quads', 'glutes'], glutes: ['quads', 'hamstrings'], calves: ['quads', 'hamstrings'], biceps: ['back'], back: ['biceps'], triceps: ['chest', 'shoulders'], chest: ['triceps', 'shoulders'], shoulders: ['chest', 'triceps'] };
+/** For a muscle the plan leaves out: the exercise to add and the routine it belongs in, done before or with gear they use first. */
+export function addFor(records: AnyRecord[], muscle: string): { exerciseId: string; routine: Routine } | undefined {
+  const plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted), week = new Set(plan?.mode === 'weekly' ? Object.values(plan.weekly) : []);
+  const all = routinesOf(records).filter((r) => week.has(r.id)), sets = (r: Routine, m: string[]) => r.items.reduce((n, i) => n + (m.includes(exerciseInfo(i.exerciseId, records).muscles[0]) ? i.workingSets ?? 3 : 0), 0);
+  // beside what it works with, and in the shorter one of two
+  const routine = [...all].sort((a, b) => sets(b, BESIDE[muscle] ?? []) - sets(a, BESIDE[muscle] ?? []) || a.items.length - b.items.length)[0];
+  if (!routine) return;
+  const mine = CATALOG.filter((x) => x.muscles[0] === muscle && !timed(x.logType)), past = performancesByExercise(records, mine.map((x) => x.id));
+  const used = new Set(all.flatMap((r) => r.items.flatMap((i) => CATALOG_BY_ID.get(i.exerciseId)?.equipment ?? [])));
+  const score = (x: CatalogExercise) => (past.get(x.id)?.length ? 2 : 0) + (x.equipment.every((q) => used.has(q)) ? 1 : 0), best = [...mine].sort((a, b) => score(b) - score(a))[0];
+  return best && { exerciseId: best.id, routine };
+}
+
+/** A muscle asked for; `light`: "some shoulders", one exercise. */
+export interface Focus { muscle: string; light?: boolean }
+/**
+ * "Chest and triceps tomorrow": the exercises for it, the ones they do most first, the big lifts before the small ones and no two
+ * that do the same thing while there is another. The muscle named first gets the most. `skip`: not these.
+ */
+export function pickFor(records: AnyRecord[], focus: Focus[], skip: string[] = []): string[] {
+  const own = records.filter((r): r is CustomExercise => r.kind === 'exercise' && !r.deleted) as unknown as CatalogExercise[], planned = new Set(routinesOf(records).flatMap((r) => r.items.map((i) => i.exerciseId)));
+  const full = focus.filter((f) => !f.light).length, out: string[] = [], beside = new Set<string>();
+  focus.forEach((f, place) => {
+    const mine = [...own, ...CATALOG].filter((x) => x.muscles[0] === f.muscle && !skip.includes(x.id) && !out.includes(x.id) && (!timed(x.logType) || f.muscle === 'core') && !poor(undefined, x));
+    const past = performancesByExercise(records, mine.map((x) => x.id)), used = new Set(records.flatMap((r) => (r.kind === 'slot' && !r.deleted ? CATALOG_BY_ID.get(r.exerciseId)?.equipment ?? [] : [])));
+    const big = (x: CatalogExercise) => ['push', 'pull', 'squat', 'hinge', 'lunge'].includes(x.movement);
+    const score = (x: CatalogExercise) => Math.min(past.get(x.id)?.length ?? 0, 12) + (planned.has(x.id) ? 6 : 0) + (big(x) ? 1 : 0) + (x.equipment.every((q) => used.has(q)) ? 0.5 : 0);
+    const best = [...mine].sort((a, b) => score(b) - score(a)), picks: CatalogExercise[] = [];
+    const room = f.light ? 1 : full === 1 ? 4 : full <= 3 ? (place === 0 && full === 2 ? 3 : 2) : place < 7 - full ? 2 : 1;
+    for (const fresh of [true, false]) for (const x of best) if (picks.length < room && !picks.includes(x) && (!fresh || !beside.has(patternOf(x)))) { picks.push(x); beside.add(patternOf(x)); }
+    out.push(...picks.sort((a, b) => Number(big(b)) - Number(big(a))).map((x) => x.id));
+  });
+  return out.slice(0, 8);
 }
 
 export interface PlanCheck {

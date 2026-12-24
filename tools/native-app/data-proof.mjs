@@ -628,6 +628,34 @@ function thursday() {
     return { ok: !!seen, detail: words().slice(0, 25) };
   });
   internet(true);
+  step('a photo chosen from the phone sits by the message field, waits there for the key, and can be taken away', () => {
+    sh('mkdir -p /sdcard/Pictures; screencap -p /sdcard/Pictures/plate.png');
+    sh('content call --uri content://media --method scan_volume --arg external_primary');
+    toTabs('Home');
+    tap('Talk to the Coach');
+    tap('Photo');
+    picture('2-photo-take-or-choose');
+    tap('Choose a photo');
+    tap(/taken on|^(photo|image)\b.*\d/i, { sec: 60 }); // Android's own picker
+    if (!find('Take the photo away', 30)) throw new Error(`the photo did not come back. It shows: ${words().slice(0, 40).join(' | ')}`);
+    picture('2-photo-chosen');
+    tap('Send');
+    const key = !!find('Add your Claude key'), stays = !!pick(nodes(), 'Take the photo away');
+    tap('Take the photo away');
+    return { ok: key && stays && !pick(nodes(), 'Take the photo away'), detail: { key, stays } };
+  });
+  step('a photo taken with the phone\'s camera comes back to the Coach', () => {
+    toTabs('Home');
+    tap('Talk to the Coach');
+    tap('Photo');
+    tap('Take a photo');
+    if (find(/while using the app/i, 10)) tap(/while using the app/i);
+    for (const w of [/^(next|got it|no thanks|deny|don.t allow)$/i, /shutter|take photo/i, /^(done|ok|save)$/i]) if (find(w, 15)) tap(w);
+    const back = !!find('Take the photo away', 30);
+    picture('2-photo-taken');
+    if (back) tap('Take the photo away');
+    return { ok: back, detail: words().slice(0, 25) };
+  });
   step('a page scrolled with the finger on a button scrolls, and nothing is pressed', () => {
     /** Drag the page from this button, as slowly as a thumb does. How far the button went, or true when it went off the screen. */
     const drag = (w, dy, ms) => {

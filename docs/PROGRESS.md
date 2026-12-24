@@ -1,5 +1,17 @@
 # Progress
 
+## Session: the Coach can do what the old one could, reads photos, speaks first and greets a friend (24 Dec 2026, night; branch `claude/project-thread-84w706`)
+Omar: "It needs to do absolutely everything... It needs to be almost a real life coach." And: "Last time I checked, that's already in the code." So first the old Coach's list, ranked by use (`docs/INVENTORY.md`, item 16), then what the played weeks showed. How it works: `docs/coach/IN-APP.md`, from "In the app" on. No new look: a camera button and a small picture in the Coach's own style.
+- **Hands for the whole app:** meals to another day, finish a workout, right any set, goals with a date, every setting, recipes, "just give me something", "chest and triceps tomorrow", open a page, how the app works. One Undo each.
+- **Photos:** a plate, a label, a machine, a written program.
+- **Speaks first** when the Coach is opened: one thing a day at most, worked out without the AI, with a button.
+- **The first talk** with somebody new: one question at a time, then a first week, calories and protein. Football and 16 other sports can stand in the week.
+- **Six rounds of played weeks with the real model** (made-up people; $9.16 in all, the tests of the plan included). What they found, all fixed: it didn't know which day something was said; it called a wrestling day free; simple things took up to 22 seconds because it did them twice; chicken was logged raw and rice dry; "1 hour 10" became a minute; it asked for 95 kg where the app asks for 96; a friend's football had no place in the week.
+- **Codex's list** (`aven2/codex-review-2026-12-24/`): the Coach's own, 1, 6 to 10, 19 to 21, 23 and 24, are fixed; 22 was in PR #215.
+- **Checked:** a test for each; all tests, types and the Android bundle; the photo buttons on GitHub's phone. **Not checked:** on his phone (`docs/native-app.md`, "The phone test", 32), a photo from his own camera.
+- **Weakest point:** what it says is only as good as the model on the day; each round of real talks still found new small faults, fewer and smaller every time.
+- **Left of the old one:** charts of volume and mat time, one daily reminder, voice.
+
 ## Session: old Aven's lost working parts back, and Codex's list of 36 faults (24 Dec 2026, night; branch `claude/project-thread-gwdq5b`)
 After the reading below. No look changed anywhere; what has no button yet is in `docs/INVENTORY.md`, "Buttons to place".
 - **From old Aven:** two exercises in turn (on the lock screen too), the screen staying on in a workout, a note on an exercise that comes back next time, goals by date, water in one tap, copying a whole day, every workout by month with a search, what he wrote on a day, his own meals by name.

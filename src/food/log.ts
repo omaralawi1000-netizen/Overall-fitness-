@@ -56,6 +56,19 @@ export function scale(per100: Nutrients, basisAmount: number): Nutrients {
   return out;
 }
 
+/** The food as it was when this entry was logged. Your own food or recipe may have changed since, and what is logged keeps
+ * its numbers: then the entry's own are used. Otherwise the food's, which aren't rounded (Codex, 24 Dec). */
+export function asLogged(food: Food, rec: Pick<FoodLog, 'grams' | 'ml' | 'portion' | 'nutrients'>): Food {
+  const had = food.basis === 'g' ? rec.grams : rec.ml;
+  if (!had) return food;
+  const near = (a: number, b: number, slack: number) => Math.abs(a - b) <= Math.max(slack, b * 0.02);
+  const now = scale(food.per100, had), logged = Object.entries(rec.nutrients) as [NutrientKey, number][];
+  const same = logged.every(([k, v]) => near(now[k] ?? 0, v, k === 'kcal' || k === 'sodium' ? 1 : 0.5));
+  const each = rec.portion.unit === 'portion' ? had / rec.portion.amount : 0;
+  return { ...food, per100: same ? food.per100 : Object.fromEntries(logged.map(([k, v]) => [k, (v * 100) / had])),
+    portions: food.portions.map((p) => (each && (p.labelDa ?? p.label) === rec.portion.label && !near(p.amount, each, 0.1) ? { ...p, amount: each } : p)) };
+}
+
 /** The meal a food goes in when none is said, by the hour where you are (the Coach uses the same hours). */
 export function defaultMeal(at: number, tz: string): Meal {
   const h = wallClock(at, tz).h;
@@ -111,7 +124,7 @@ export function logFoods(items: LogItem[], w: When): { action: ActionInput } | {
 }
 
 /** Change a logged food: its amount, its meal or its day, or swap it for another food. Numbers are worked out again
- * from the food when it's still in the library (or in `foods`: your own foods and recipes, items.ts `itemFoods`); otherwise
+ * from the food as it was logged (asLogged) when it's still in the library (or in `foods`: your own foods and recipes, items.ts `itemFoods`); otherwise
  * the logged numbers are scaled by the new amount, which is only safe for the same unit, never a different portion. */
 export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal?: string; day?: string; estimated?: boolean },
   o: { foods?: Food[] } = {}): { action: ActionInput } | { error: string } {
@@ -119,7 +132,8 @@ export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal
   const set: Record<string, unknown> = {};
   if (ch.meal && ch.meal !== rec.meal) set.meal = ch.meal;
   if (ch.day && ch.day !== rec.day) set.day = ch.day;
-  const food = ch.food ?? (rec.foodRef ? o.foods?.find((f) => f.id === rec.foodRef) ?? foodById(rec.foodRef) : undefined);
+  const known = ch.food ?? (rec.foodRef ? o.foods?.find((f) => f.id === rec.foodRef) ?? foodById(rec.foodRef) : undefined);
+  const food = known && known.id === rec.foodRef ? asLogged(known, rec) : known;
   if (ch.qty || ch.food) {
     const qty = ch.qty ?? (rec.portion.unit === 'g' || rec.portion.unit === 'ml' ? { amount: rec.portion.amount, unit: rec.portion.unit } : undefined);
     if (food && qty) {

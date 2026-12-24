@@ -19,6 +19,8 @@ const TWO_FOODS = /^(?:oatmeal|havregrød|porridge|grød|chips|pizza|burger|keba
 const COOKED_FIRST = /fisk|kød|and og gås|kylling|kalkun|fuglevildt|skaldyr|bløddyr|indmad|korn og gryn|pastaprodukter|tørrede bælgplanter/iu;
 const RAW = /(?:^|[\s,])(?:rå|råt|raw|tørrede?|dry|uncooked)(?=$|[\s,])/iu;
 const SAYS_RAW = /(?:^|\s)(?:rå|råt|raw|tør|tørre|tørret|dry|uncooked|ukogte?)(?=$|\s)/iu;
+/** the numbers of the raw thing, said without "raw": nobody eats 200 g of dry rice */
+export const saidCooked = (f: Food, said: string) => uncooked(f) && !SAYS_RAW.test(said);
 const uncooked = (f: Food) => RAW.test(f.name) && (f.group ? COOKED_FIRST.test(f.group) : f.state === 'raw');
 /** "1 egg ~55 g" is one of the "eggs" said, and so is a can or a cup; "1 dl" or "1 pack" is not. */
 function countsAs(label: string, said: string): boolean {

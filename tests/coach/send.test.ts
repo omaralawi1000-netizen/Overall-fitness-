@@ -181,6 +181,11 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(r.reply.say).toBe("Good protein in it.\n\nRoughly how much pasta with chicken did you have? A guess is fine, then I'll log it.");
   });
 
+  it('a guess that is taken back is not told about, whatever else the answer offers (24 Dec, fifth round)', () => {
+    const r = askAmountFirst(say('I guessed about 60 g with milk. Your targets are still waiting under the button.', [{ how: 'do', name: 'log_food', food: 'Cereal', amount: 60, unit: 'g', kcal: 230, protein: 5 }, { how: 'offer', name: 'set_target', target: 'kcal', value: 2300 }] as never), 'had cereal', false, 'en');
+    expect(r.reply.say).toBe("Your targets are still waiting under the button.\n\nRoughly how much cereal did you have? A guess is fine, then I'll log it.");
+  });
+
   it('after the amount question, an answer about something else carries no food question (1 Dec live run)', () => {
     expect(askedFoodsIn("Good.\n\nRoughly how much pasta with chicken did you have? A guess is fine, then I'll log it.")).toEqual(['pasta with chicken']);
     const r = askAmountFirst(say('Done: legs are off the plan for the next month. Undo brings them back. Also, how big was that pasta with chicken?'), "I'm thinking of skipping legs for a month", true, 'en', false, ['pasta with chicken']);
@@ -326,7 +331,7 @@ describe('the phone call to Claude', () => {
     const req = { system: 'x', turns: [{ role: 'user' as const, text: 'hi' }], schema: REPLY_SCHEMA };
     const bodies: Record<string, unknown>[] = [], good = JSON.stringify({ say: 'Hi.', actions: [], show: 'none', sources: [] });
     const saying = (texts: string[]) => claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async (_u, init) => { bodies.push(JSON.parse(String(init!.body))); return Response.json({ stop_reason: 'end_turn', usage: { input_tokens: 1000, output_tokens: 0 }, content: [{ type: 'text', text: texts.shift()! }] }); } });
-    const plan = { tool: { name: 'change_plan', description: '', input_schema: {} }, note: 'ROUTINES', left: () => true, run: () => '' };
+    const plan = { tools: [{ name: 'change_plan', description: '', input_schema: {} }], note: 'ROUTINES', left: () => true, run: () => '' };
     const once = await saying(['', good])('claude-haiku-5-5', req, 'medium', { plan } as never);
     expect(once).toMatchObject({ reply: { say: 'Hi.' } });
     expect(once.usd).toBeCloseTo(2 * costOf('claude-haiku-5-5', { input_tokens: 1000, output_tokens: 0 }), 8);
