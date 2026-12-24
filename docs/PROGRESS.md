@@ -204,6 +204,8 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     within a third of a second open one page (`nav.ts`).
   - **Small ones, same build:** the Coach's top line counts finished workouts only (a thrown-away one counted too); the notification and the bar of a workout with nothing in it say "Add your first exercise", not
     "Every set is done"; Strength says "Looks at the last 8 weeks."
+  - **`f30242fe` on GitHub's phone:** start 10/10, watch 10/10, lock screen 26/26, Thursday 32/33. The one: the week row on Food didn't turn. The picture shows why, and it is the test: the step before had scrolled the
+    page, so the row lay behind the top bar. The test now pulls the page down first.
   - **Left as it is:** the hour that runs in Home's corner for the first seconds of a day ("09:35" at 20:48) is the opening he liked: the light runs from the morning to now, and the hour with it. For the polish session.
   - **One rule for counting sets:** "9 sets" of a workout is every set ticked, warm-ups too, as on Train, in the workout and on the lock screen (`Workout.ticked`). Weeks, muscles and progress count working sets, and a screen that shows those says "working sets".
 

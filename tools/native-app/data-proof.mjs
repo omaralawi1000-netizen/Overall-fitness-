@@ -694,7 +694,13 @@ function thursday() {
   step('the week above the day on Food swipes a week back and on again', () => {
     toTabs('Food');
     const back = '2026-11-26';
-    for (let i = 0; i < 3; i++) { sh(`input swipe ${screenW >> 1} ${Math.round(screenH * 0.35)} ${screenW >> 1} ${Math.round(screenH * 0.75)} 200`); sleep(800); }
+    // The step before left the page a little way down, with the row behind the bar at the top, where no finger reaches it: that,
+    // and not the row, failed this step twice on 24 Dec. So the page is pulled down until the row is clear of the bar.
+    for (let i = 0; i < 8 && !(find(THURSDAY, 10)?.y > screenH * 0.17); i++) {
+      const pull = (kind, share) => `input motionevent ${kind} ${screenW >> 1} ${Math.round(screenH * (0.35 + 0.35 * share))}`;
+      sh([pull('DOWN', 0), ...[0.1, 0.3, 0.5, 0.75, 1].map((x) => pull('MOVE', x)), pull('UP', 1)].join('; '));
+      sleep(900);
+    }
     // Point by point first: of a quick swipe GitHub's emulator passes on so little that the row sees a short pull and rightly
     // comes back (24 Dec). A quick one is tried only when that did nothing, and `how` says which one turned the week.
     const how = [];
