@@ -1,9 +1,9 @@
-// Plain: choose an exercise (search in Danish or English), or make one of your own when it isn't there.
+// Plain: choose an exercise (search in Danish or English), make one of your own when it isn't there, and change or delete those.
 import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CATALOG, type CatalogExercise } from '../../../engine/data/exercises';
 import type { AnyRecord, CustomExercise, Equipment, LogType } from '../../../engine/model';
-import { createExercise, MUSCLES } from '../../../engine/own-exercises';
+import { createExercise, deleteExercise, editExercise, MUSCLES, routinesWith } from '../../../engine/own-exercises';
 import { matchExercises } from '../../../engine/parse/workout';
 import { exerciseName, type ExerciseInfo } from '../../../engine/training';
 import { MUSCLE_WORDS } from '../../../engine/routines';
@@ -11,7 +11,7 @@ import { openSheet } from '../../nav';
 import { SheetHeader } from '../../ui/ModalSheet';
 import { Press } from '../../ui/Press';
 import { TYPE, useLook } from '../../ui/theme';
-import { Button, openForm, save } from './kit';
+import { Button, openForm, save, type FieldSpec } from './kit';
 import { cap, L, lang } from './say';
 import { Scrolls } from '../../ui/scroll';
 
@@ -19,26 +19,46 @@ const muscle = (m: string) => { const w = MUSCLE_WORDS[m]; return cap(w ? L(w.en
 const KINDS: [LogType, string][] = [['weightReps', L('Weight and reps', 'Vægt og reps')], ['bodyweightReps', L('Bodyweight reps', 'Kropsvægt, reps')], ['assisted', L('With help', 'Med hjælp')], ['duration', L('Time', 'Tid')], ['distance', L('Distance', 'Distance')]];
 const GEAR: [Equipment, string][] = [['barbell', L('Barbell', 'Stang')], ['dumbbell', L('Dumbbell', 'Håndvægt')], ['machine', L('Machine', 'Maskine')], ['cable', L('Cable', 'Kabel')], ['bodyweight', L('Bodyweight', 'Kropsvægt')], ['other', L('Other', 'Andet')]];
 
+const fields = (x: { name: string; muscles?: string[]; equipment?: Equipment[]; logType?: LogType }): FieldSpec[] => [
+  { key: 'name', label: L('Name', 'Navn'), kind: 'text', value: x.name },
+  { key: 'muscle', label: L('Main muscle', 'Primær muskel'), kind: 'choice', options: MUSCLES.map((m) => [m, muscle(m)]), value: x.muscles?.[0] },
+  { key: 'gear', label: L('Done with', 'Laves med'), kind: 'choice', options: GEAR, optional: true, value: x.equipment?.[0] },
+  { key: 'kind', label: L('How a set is counted', 'Sådan tælles et sæt'), kind: 'choice', options: KINDS, value: x.logType ?? 'weightReps' },
+];
+/** Change or delete one of their own. What the form shows one of (a second muscle, more gear) keeps the rest. */
+function editOwn(x: CustomExercise, records: AnyRecord[]) {
+  const used = routinesWith(records, x.id).map((r) => r.name).join(', ');
+  const swap = <T extends string>(was: T[], first: string) => (first === (was[0] ?? '') ? undefined : first ? [first as T, ...was.slice(1).filter((w) => w !== first)] : []);
+  openForm({
+    title: x.name, fields: fields(x),
+    ...(used ? { note: L(`Used in ${used}. Deleting it takes it out of there; sets you did stay.`, `Bruges i ${used}. Sletter du den, ryger den ud af dem; dine sæt bliver.`) } : {}),
+    save: (v) => {
+      const muscles = swap(x.muscles, v.muscle), equipment = swap(x.equipment, v.gear);
+      return save((c) => {
+        const r = editExercise(c.records, { id: x.id, set: { ...(v.name.trim() !== x.name ? { name: v.name } : {}), logType: v.kind as LogType, ...(muscles ? { muscles } : {}), ...(equipment ? { equipment } : {}) } });
+        return !r.ok && r.why === 'nothing' ? { ok: false, why: 'same' } : r;
+      });
+    },
+    more: [{ label: L('Delete the exercise', 'Slet øvelsen'), danger: true, onPress: () => save((c) => deleteExercise(c.records, { id: x.id })) }],
+  });
+}
+
 export function pickExercise(records: AnyRecord[], onPick: (id: string) => void) {
   openSheet((close) => <Pick records={records} close={close} onPick={onPick} />, { tall: true });
 }
 function Pick({ records, close, onPick }: { records: AnyRecord[]; close: () => void; onPick: (id: string) => void }) {
   const { ink } = useLook();
   const [q, setQ] = useState('');
+  const own = useMemo(() => new Map(records.flatMap((r) => (r.kind === 'exercise' && !r.deleted ? [[r.id, r] as const] : []))), [records]);
   const pool = useMemo<CatalogExercise[]>(() => [
-    ...records.filter((r): r is CustomExercise => r.kind === 'exercise' && !r.deleted).map((x) => ({ ...x, movement: '', instructions: [] }) as unknown as CatalogExercise),
+    ...[...own.values()].map((x) => ({ ...x, movement: '', instructions: [] }) as unknown as CatalogExercise),
     ...CATALOG,
-  ], [records]);
+  ], [own]);
   const named = (x: CatalogExercise) => exerciseName(x as unknown as ExerciseInfo, lang);
   const list = useMemo(() => (q.trim() ? matchExercises(q, pool, 40).map((m) => m.exercise) : [...pool].sort((a, b) => named(a).localeCompare(named(b)))), [q, pool]);
   const make = () => openForm({
     title: L('Your own exercise', 'Din egen øvelse'),
-    fields: [
-      { key: 'name', label: L('Name', 'Navn'), kind: 'text', value: q.trim() },
-      { key: 'muscle', label: L('Main muscle', 'Primær muskel'), kind: 'choice', options: MUSCLES.map((m) => [m, muscle(m)]) },
-      { key: 'gear', label: L('Done with', 'Laves med'), kind: 'choice', options: GEAR, optional: true },
-      { key: 'kind', label: L('How a set is counted', 'Sådan tælles et sæt'), kind: 'choice', options: KINDS, value: 'weightReps' },
-    ],
+    fields: fields({ name: q.trim() }),
     save: async (v) => {
       if (!v.muscle) return L('Choose a muscle.', 'Vælg en muskel.');
       let id = '';
@@ -56,13 +76,23 @@ function Pick({ records, close, onPick }: { records: AnyRecord[]; close: () => v
       </View>
       <Scrolls>{(moves) => <FlatList {...moves} data={list} keyExtractor={(x) => x.id} keyboardShouldPersistTaps="handled" initialNumToRender={14} contentContainerStyle={{ paddingBottom: 40 }}
         ListFooterComponent={<View style={{ padding: 20 }}><Button quiet label={L('Make your own', 'Lav din egen')} onPress={make} /></View>}
-        renderItem={({ item }) => (
-          <Press label={named(item)} onPress={() => { close(); onPick(item.id); }} style={[styles.item, { borderBottomColor: ink.track }]}>
-            <Text style={[TYPE.body, { color: ink.ink }]}>{named(item)}</Text>
-            <Text style={[TYPE.small, { color: ink.soft }]}>{item.muscles.map(muscle).join(' · ')}</Text>
-          </Press>
-        )} />}</Scrolls>
+        renderItem={({ item }) => {
+          const mine = own.get(item.id), edit = L('Edit', 'Ret');
+          return (
+            <View style={[styles.row, { borderBottomColor: ink.track }]}>
+              <Press label={named(item)} onPress={() => { close(); onPick(item.id); }} style={styles.item}>
+                <Text style={[TYPE.body, { color: ink.ink }]}>{named(item)}</Text>
+                <Text style={[TYPE.small, { color: ink.soft }]}>{item.muscles.map(muscle).join(' · ')}</Text>
+              </Press>
+              {mine ? <Press label={`${edit} ${named(item)}`} onPress={() => editOwn(mine, records)} style={styles.edit}><Text style={[TYPE.label, { color: ink.soft }]}>{edit}</Text></Press> : null}
+            </View>
+          );
+        }} />}</Scrolls>
     </View>
   );
 }
-const styles = StyleSheet.create({ item: { paddingHorizontal: 20, paddingVertical: 12, minHeight: 56, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth } });
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
+  item: { flex: 1, paddingHorizontal: 20, paddingVertical: 12, minHeight: 56, justifyContent: 'center' },
+  edit: { minWidth: 64, paddingRight: 20, alignItems: 'flex-end', justifyContent: 'center' },
+});

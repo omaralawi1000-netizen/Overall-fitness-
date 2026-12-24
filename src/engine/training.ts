@@ -146,19 +146,21 @@ export const incrementFor = (x: Pick<ExerciseInfo, 'name' | 'equipment' | 'stepK
   x.stepKg ?? (x.equipment.includes('dumbbell') ? (kg < 10 ? 1 : 2) : LOWER_BODY.test(x.name) && kg >= 100 ? 5 : 2.5);
 
 /** The step this lift really goes up by: when the last two rises to a new heaviest weight were both another jump than the
- *  standard one, the smaller of them (small plates, a machine's pins). Early leaps to find the right weight don't count. */
+ *  standard one, the smaller of them (small plates, a machine's pins). Early leaps to find the right weight don't count. On
+ *  an assisted lift the rises are to a new least help, and up to 5 kg is a machine's own jump. */
 function stepFor(x: ExerciseInfo, past: Performance[], kg: number): number {
-  const usual = incrementFor(x, kg);
+  const usual = incrementFor(x, kg), assisted = x.logType === 'assisted';
   if (x.stepKg) return usual;
   const rises: { by: number; own: boolean }[] = [];
-  let top = 0;
+  let best = 0;
   for (const p of [...past].reverse()) {
-    const w = p.sets.find(countable)?.done?.kg ?? 0;
-    if (top > 0 && w > top + 1e-6) rises.push({ by: round(w - top), own: !same(w - top, incrementFor(x, top)) });
-    top = Math.max(top, w);
+    const w = p.sets.find(countable)?.done?.kg ?? 0, by = Math.abs(w - best);
+    if (!w || (best > 0 && (assisted ? w > best - 1e-6 : w < best + 1e-6))) continue;
+    if (best > 0) rises.push({ by: round(by), own: !same(by, incrementFor(x, best)) });
+    best = w;
   }
   const two = rises.slice(-2), by = Math.min(...two.map((r) => r.by));
-  return two.length === 2 && two.every((r) => r.own) && by >= 0.5 && by <= Math.max(usual, kg * 0.1) ? by : usual;
+  return two.length === 2 && two.every((r) => r.own) && by >= 0.5 && by <= Math.max(assisted ? 5 : usual, kg * 0.1) ? by : usual;
 }
 
 /** Reps to aim for after a jump in weight: as hard as before by the one-rep-max formula, never above the old reps. */
@@ -166,8 +168,9 @@ export const nextReps = (kg: number, reps: number, step: number) => Math.max(1, 
 
 export interface Suggestion {
   /** usual: one more rep than the workout before last, because the last one was a little below it. push: stuck, so a bit more
-   *  weight for fewer reps. back: stuck under the rep range, so a step lighter for more reps. again: back to the weights from before a light week or one bad day. ease: lighter, after three weeks or more away. */
-  kind: 'first' | 'add-weight' | 'add-reps' | 'usual' | 'hold' | 'stalled' | 'push' | 'back' | 'again' | 'ease';
+   *  weight for fewer reps. back: stuck under the rep range, so a step lighter for more reps. less-help: an assisted lift
+   *  at the top of the range, so a step less help. again: back to the weights from before a light week or one bad day. ease: lighter, after three weeks or more away. */
+  kind: 'first' | 'add-weight' | 'less-help' | 'add-reps' | 'usual' | 'hold' | 'stalled' | 'push' | 'back' | 'again' | 'ease';
   /** one target per working set; a set past the list uses the last one */
   sets: SetPlan[];
 }
@@ -228,7 +231,8 @@ function offDay([a, b, c]: Performance[], repMin: number): boolean {
  * of the range: hold the weight. Not better in three workouts at one weight, in set 1 or in the sets together: a step more
  * weight for fewer reps (push), at most two under the range, or the lift would creep up to singles. Stuck under the range: a
  * step back for more reps (back). Falling, or a step too big for that: one more rep still (stalled). A last workout a little below the one before it doesn't count (`offDay`).
- * Other log types: one more rep, or the same time or distance.
+ * Bodyweight with weight hung on, and an assisted lift: the same step at the top of the range (more weight, less help), else
+ * one more rep. Bodyweight alone: always one more rep. Timed and distance: the same again.
  * A light week or one bad day is looked past: the same sets as before it. After three weeks or more away (`now` = when this
  * workout starts) it is the last weight less 10 or 20 %, for no more reps than last time.
  */
@@ -249,9 +253,15 @@ export function suggest(x: ExerciseInfo, past: Performance[], range: { min: numb
     return { kind: 'ease', sets: asBefore().map((p) => (p.kg && less < 1 ? { reps: Math.min(range.max, p.reps), kg: Math.max(Math.min(p.kg, step), round(Math.floor((p.kg * less) / step + 1e-6) * step)) } : p)) };
   }
   if (dipped) return { kind: 'again', sets: asBefore() };
-  if (x.logType !== 'weightReps') return { kind: off ? 'usual' : 'add-reps', sets: work.map((d) => ({ reps: Math.max(1, (d.reps ?? 0) + 1), ...(d.kg !== undefined ? { kg: d.kg } : {}) })) };
-  const r1 = work[0].reps ?? 0, step = stepFor(x, all, work[0].kg ?? 0);
-  if (r1 >= range.max && work.every((d) => d.reps === undefined || d.reps >= range.min)) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + step) } : {}) })) };
+  const r1 = work[0].reps ?? 0, step = stepFor(x, all, work[0].kg ?? 0), atTop = r1 >= range.max && work.every((d) => d.reps === undefined || d.reps >= range.min);
+  if (x.logType !== 'weightReps') {
+    // a weight hung on, or the machine's help, moves like any other weight; with neither there is only one more rep, past the top too
+    const loaded = !!work[0].kg, moves = loaded && atTop, by = x.logType === 'assisted' ? -step : step;
+    const sets = work.map((d) => (moves && d.kg ? { reps: range.min, kg: Math.max(0, round(d.kg + by)) }
+      : { reps: Math.min(loaded ? range.max : Infinity, Math.max(1, (d.reps ?? 0) + 1)), ...(d.kg !== undefined ? { kg: d.kg } : {}) }));
+    return { kind: moves ? (by < 0 ? 'less-help' : 'add-weight') : off ? 'usual' : 'add-reps', sets };
+  }
+  if (atTop) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + step) } : {}) })) };
   const sets = work.map((d) => ({ reps: Math.min(range.max, Math.max(1, (d.reps ?? range.min - 1) + 1)), ...(d.kg !== undefined ? { kg: d.kg } : {}) }));
   const run: SetDone[][] = [];
   for (const p of ok) {

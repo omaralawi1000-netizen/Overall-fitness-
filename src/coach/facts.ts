@@ -19,6 +19,10 @@ import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/tim
 import { dismissibleCheckIns, recentCheckInOutcomes, quietCheckInTopics } from './check-in';
 import { numbersIn } from './untrusted';
 import { computeFindings, KCAL_FLOOR, planNotes, renderFindings, type Finding } from './findings';
+import { goalView, type GoalView } from '../progress/goals';
+import { readTraining, type Training } from '../progress/read';
+import { paceLine } from '../progress/words';
+import { fmtNum } from '../engine/units';
 import { DAYS, renderTraining, trainingFacts, trainingNumbers, type TrainingFacts } from './training-facts';
 
 /** how far a fact can be trusted */
@@ -37,6 +41,10 @@ export interface GoalFact {
   status: 'reached' | 'onPace' | 'behind' | 'ahead' | 'cantJudge' | 'missed' | 'done' | 'dropped';
   /** kg a week needed from now to reach the target by its date */
   neededKgPerWeek?: number;
+  /** how a lift or a number of workouts a week stands, in the figures the goals page shows */
+  stands?: string;
+  /** what they agreed to do about it */
+  plan?: string;
 }
 
 export interface FactSheet {
@@ -86,6 +94,22 @@ function partOfDay(h: number): FactSheet['now']['partOfDay'] {
 function dayOf(r: AnyRecord, dayStart: number): string { return r.day ?? dayKeyAt(r.at, r.tz, dayStart); }
 
 const NUTRIENTS = [['kcal', 'kcal'], ['protein', 'g'], ['carbs', 'g'], ['fat', 'g'], ['fibre', 'g']] as const;
+
+const UNIT: Record<NonNullable<GoalView['unit']>, string> = { kg: 'kg', reps: 'reps', sec: 's', m: 'm', sessions: 'a week' };
+
+/** How a goal stands, for the model: figures the app worked out, never the model's own. */
+export function goalStands(g: GoalView): string {
+  if (g.kind === 'words') return 'no number set';
+  const u = g.unit ? ` ${UNIT[g.unit]}` : '', at = (v: number) => `${fmtNum(v, 'en', 1)}${u}`;
+  // too early to know the pace, but what the date asks for is plain
+  const need = g.neededPerWeek ?? (g.kind !== 'weekly' && g.daysLeft && g.daysLeft > 0 && g.now !== undefined && g.target !== undefined && g.now !== g.target ? (g.target - g.now) / (g.daysLeft / 7) : undefined);
+  return [
+    g.now !== undefined ? `now ${at(g.now)}${g.estimated ? ' (estimated from other sets)' : ''}` : '', g.target !== undefined ? `goal ${at(g.target)}${g.reps && g.unit === 'kg' ? ` for ${g.reps}` : ''}` : '',
+    g.start !== undefined && g.start !== g.now ? `started at ${at(g.start)}` : '', g.percent !== undefined ? `${g.percent} % of the way` : '',
+    g.by ? `by ${g.by}${g.daysLeft !== undefined ? ` (${g.daysLeft} days)` : ''}` : 'no date', g.perWeek !== undefined ? `moves ${fmtNum(g.perWeek, 'en', 2)}${u} a week` : '',
+    need !== undefined ? `the date asks for ${fmtNum(need, 'en', 2)}${u} a week` : '', g.eta ? `there around ${g.eta} at this rate` : '', g.weeksHit ? `${g.weeksHit.hit} of ${g.weeksHit.of} weeks made it` : '', paceLine(g, 'en').replace(/\.$/u, ''),
+  ].filter(Boolean).join(', ');
+}
 
 export function buildFacts(records: AnyRecord[], o: { now: number; tz: string }): FactSheet {
   const settings = live<Settings>(records, 'settings')[0];
@@ -220,15 +244,16 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
 
   // ── goals ──
   const goals: GoalFact[] = [];
+  let read: Training | undefined;
   for (const m of live<MemoryCard>(records, 'memory')) {
     const g = m.goal;
     // an ended or not-yet-started goal is not a current one (it is listed under ENDED, or not yet at all: Codex, PR #73)
     if (!g || (m.validUntil && m.validUntil < today) || m.validFrom > today) continue;
     const base = { memoryId: m.id, text: m.text, metric: g.metric, ...(g.target !== undefined ? { target: g.target } : {}), ...(g.by ? { by: g.by } : {}) };
     if (g.status) { goals.push({ ...base, status: g.status }); continue; }
-    if (g.metric !== 'weight') { goals.push({ ...base, status: 'cantJudge' }); continue; }
+    if (g.metric !== 'weight') { goals.push({ ...base, status: 'cantJudge', ...(g.target !== undefined ? { stands: goalStands(goalView((read ??= readTraining(records, { now: o.now, tz: o.tz })), m)) } : {}), ...(g.plan ? { plan: g.plan } : {}) }); continue; }
     const { status, neededKgPerWeek } = judgeWeightGoal(g, { byDay, last, trend: measured, today });
-    goals.push({ ...base, status, ...(neededKgPerWeek !== undefined ? { neededKgPerWeek } : {}) });
+    goals.push({ ...base, status, ...(neededKgPerWeek !== undefined ? { neededKgPerWeek } : {}), ...(g.plan ? { plan: g.plan } : {}) });
   }
 
   // ── training ──
@@ -290,7 +315,7 @@ export function sheetNumbers(s: FactSheet, question?: string): number[] {
   for (const f of facts) out.push(f.value);
   for (const f of [s.today.water, s.today.weighIn, s.weight.latest, s.weight.trend]) if (f) out.push(f.value);
   for (const f of s.findings) out.push(...f.numbers);
-  for (const g of s.goals) { if (g.target !== undefined) out.push(g.target); if (g.neededKgPerWeek !== undefined) out.push(g.neededKgPerWeek); }
+  for (const g of s.goals) { if (g.target !== undefined) out.push(g.target); if (g.neededKgPerWeek !== undefined) out.push(g.neededKgPerWeek); out.push(...numbersIn(`${g.stands ?? ''} ${g.plan ?? ''}`)); }
   for (const w of s.weight.odd) out.push(w.kg);
   for (const x of s.today.logs ?? []) if (x.amount !== undefined) out.push(x.amount);
   for (const x of s.before?.logs ?? []) if (x.amount !== undefined) out.push(x.amount);
@@ -319,7 +344,7 @@ export function renderFacts(s: FactSheet, question?: string): string {
   if (s.outcomes?.length) out.push('RECENT EXPERIMENT OUTCOMES (athlete reports):', ...s.outcomes.map((item) => JSON.stringify(item)));
   if (s.upcomingMemory?.length) out.push('UPCOMING (applies only from the stated date):', ...s.upcomingMemory.map((m) => `- ${m.id}: ${m.text}, from ${m.from}${m.until ? ' through ' + m.until : ''}`));
   if (s.ended.length) out.push('ENDED (past, not current):', ...s.ended.map((m) => `- ${m.id} ${m.text} (ended ${m.endedOn})`));
-  if (s.goals.length) out.push('GOALS:', ...s.goals.map((g) => `- ${g.text}: ${g.status}${g.target !== undefined ? `, target ${fmt(g.target, L)}` : ''}${g.by ? ` by ${g.by}` : ''}${g.neededKgPerWeek !== undefined ? `, needs ${fmt(g.neededKgPerWeek, L)} kg/week` : ''}`));
+  if (s.goals.length) out.push('GOALS:', ...s.goals.map((g) => `- ${g.text}: ${g.stands ? `${g.stands}${g.plan ? `. Agreed: ${g.plan}` : ''}` : `${g.status}${g.target !== undefined ? `, target ${fmt(g.target, L)}` : ''}${g.by ? ` by ${g.by}` : ''}${g.neededKgPerWeek !== undefined ? `, needs ${fmt(g.neededKgPerWeek, L)} kg/week` : ''}${g.plan ? `. Agreed: ${g.plan}` : ''}`}`));
   out.push(`TODAY (food ${s.today.foodComplete ? 'marked complete' : 'not finished'}):`, ...[...s.today.food, ...s.today.left].map((f) => line(f, L)));
   for (const f of [s.today.water, s.today.weighIn]) if (f) out.push(line(f, L));
   if (s.today.logs?.length) out.push('- today\'s water, weigh-ins and practices, by id:', ...s.today.logs.map((x) => `  - ${x.id}: ${x.name ? `${x.name}, ` : ''}${x.amount === undefined ? 'length not said' : `${fmt(x.amount, L)} ${x.unit}`}`));

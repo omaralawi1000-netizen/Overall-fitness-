@@ -179,6 +179,21 @@ describe('always a push, never pulled down by one bad day (Omar, 24 Dec)', () =>
     expect(text(await aim([s(0, 10, 8), s(0, 8, 7)], undefined, 'pull-up'))).toBe('usual 0x11 0x9');
     expect(text(await aim(Array(6).fill(s(0, 8, 7)), undefined, 'pull-up'))).toBe('add-reps 0x9 0x8');
   });
+  it('added weight on a bodyweight lift goes up at the top of the range, like any other weight', async () => {
+    expect(text(await aim([s(10, 12, 10)], undefined, 'pull-up'))).toBe('add-weight 12.5x8 12.5x8');
+    expect(text(await aim([s(10, 12, 6)], undefined, 'pull-up'))).toBe('add-reps 10x12 10x7');
+    expect(text(await aim([s(10, 12, 10), s(12.5, 8, 7)], undefined, 'pull-up'))).toBe('add-reps 12.5x9 12.5x8');
+    expect(text(await aim([s(10, 12, 10), s(10, 11, 9)], undefined, 'pull-up'))).toBe('add-weight 12.5x8 12.5x8');
+    // with nothing hung on there is no weight to raise: one more rep, past the top too
+    expect(text(await aim([s(0, 12, 12)], undefined, 'pull-up'))).toBe('add-reps 0x13 0x13');
+  });
+  it('an assisted lift gets less help at the top of the range, by the jump their machine has', async () => {
+    expect(text(await aim([s(40, 12, 10)], undefined, 'assisted-pull-up'))).toBe('less-help 37.5x8 37.5x8');
+    expect(text(await aim([s(40, 12, 7)], undefined, 'assisted-pull-up'))).toBe('add-reps 40x12 40x8');
+    expect(text(await aim([s(40, 12), s(35, 12), s(30, 12)], undefined, 'assisted-pull-up'))).toBe('less-help 25x8');
+    expect(text(await aim([s(2, 12)], undefined, 'assisted-pull-up'))).toBe('less-help 0x8');
+    expect(text(await aim([s(0, 12)], undefined, 'assisted-pull-up'))).toBe('add-reps 0x13');
+  });
   it('a week off changes nothing', async () => {
     const g = await gym();
     await g.workout({ ex: { 'bench-press': [[80, 9]] } });

@@ -23,7 +23,7 @@ export type MomentKey = 'morning' | 'lunch' | 'training' | 'dinner' | 'night';
 /** What a button does. The page only sends it back; src/native/home carries it out. */
 export type Press =
   /** log the usual meal, in one tap */
-  | { act: 'log'; slot: Slot; ref: string; day: string }
+  | { act: 'log'; slot: Slot; refs: string[]; day: string }
   /** open Food on this meal */
   | { act: 'food'; slot: Slot; day: string }
   /** start this routine */
@@ -175,7 +175,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   const kcal = eaten.length && eaten.every((f) => f.food.nutrients.kcal !== undefined) ? Math.round(eaten.reduce((a, f) => a + f.food.nutrients.kcal!, 0)) : undefined;
   const grams = (n: number) => L(`${n} g protein`, `${n} g protein`);
 
-  const mealButton = (s: Slot): Pill['b'] => { const u = d.meals[s]; return u ? { act: 'log', slot: s, ref: u.ref, day: d.key, text: 'Log' } : { act: 'food', slot: s, day: d.key, text: 'Log' }; };
+  const mealButton = (s: Slot): Pill['b'] => { const u = d.meals[s]; return u ? { act: 'log', slot: s, refs: u.refs, day: d.key, text: 'Log' } : { act: 'food', slot: s, day: d.key, text: 'Log' }; };
   /** A meal in the pill. `ahead`: only what it is and when. */
   const mealRow = (s: Slot, ahead = false): Pill => {
     const here = inSlot(s), u = d.meals[s], time = d.mealTimes[s] ?? u?.at, when = spots.find((x) => x.key === s)?.at;

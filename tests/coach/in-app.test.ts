@@ -5,6 +5,7 @@ import { guideFor, PAGES, pageNamed } from '../../src/coach/app-guide';
 import { planDesk, planStamp, planSteps } from '../../src/coach/change-plan';
 import { coachChat, type Kept } from '../../src/coach/chat';
 import type { ModelReply } from '../../src/coach/coach';
+import { buildFacts, renderFacts } from '../../src/coach/facts';
 import { IN_APP_TOOL, inAppNote } from '../../src/coach/in-app';
 import type { Ask } from '../../src/coach/send';
 import type { Engine } from '../../src/engine/engine';
@@ -100,6 +101,14 @@ describe('food', () => {
     await r.undo();
     await make(p, [st('remove_food', 'all', '', 'yesterday')]);
     expect(p.foods(MON)).toEqual([]);
+  });
+  it('"my usual breakfast" is what they eat most mornings, the same as Home\'s button', async () => {
+    const p = await person();
+    expect(said(p, st('copy_food', 'usual breakfast'))).toContain('no breakfast is eaten often enough');
+    for (const day of ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']) await make(p, [st('copy_food', 'breakfast', day, MON)]);
+    const r = await make(p, [st('copy_food', 'my usual breakfast')]);
+    expect(p.foods(TODAY).filter((x) => x.startsWith('breakfast'))).toEqual(['breakfast Blueberries 200', 'breakfast Skyr naturel 500']);
+    await r.undo(); expect(inAppNote(p.all(), p.env())).toMatch(/^USUAL MEALS .*breakfast Skyr naturel and blueberries \(429 kcal, 56 g protein\)\.$/iu);
   });
   it('what is not there is said with what is', async () => {
     const p = await person();
@@ -231,6 +240,12 @@ describe('goals', () => {
     expect(p.goals()).toHaveLength(1); expect(p.goals()[0]).toMatchObject({ text: 'Weigh 78 kg', goal: { target: 78, by: '2027-04-01' } });
     await make(p, [st('goal', 'weight', '', '2027-05-01')]); expect(p.goals()[0].goal).toMatchObject({ target: 78, by: '2027-05-01' });
   });
+  it('the Coach sees on every message how each goal stands, and what was agreed', async () => {
+    const p = await person();
+    await make(p, [st('goal', '', 'bench press 100 kg x5', '2027-06-01')]); await make(p, [st('goal', '', '4 lifting a week')]); await make(p, [st('goal', 'bench', 'plan: bench twice a week')]);
+    const facts = renderFacts(buildFacts(p.all(), { now: p.c.now(), tz: TZ }), '');
+    expect(facts).toMatch(/- Barbell Bench Press 100 kg × 5: now 86.9 kg .*the date asks for 0.57 kg a week.*Agreed: bench twice a week/u); expect(facts).toMatch(/- 4 workouts a week: .*goal 4 a week/u);
+  });
   it('workouts a week, reps, seconds, or only words', async () => {
     const p = await person();
     await make(p, [st('goal', '', '4 lifting a week')]); await make(p, [st('goal', '', 'pull-ups 12 reps')]); await make(p, [st('goal', '', 'plank 120 s')]); await make(p, [st('goal', 'feel strong at wrestling')]);
@@ -267,8 +282,10 @@ describe('settings, exercises and pages', () => {
     const p = await person(), desk = planDesk(p.all(), p.env());
     expect(desk.run(st('new_exercise', 'Tyre flip', 'shoulders, chest; barbell; reps'))).toMatch(/^READY: New exercise: Tyre flip/u);
     expect(desk.run({ change: 'add', routine: 'push', exercise: 'tyre flip', to: '3x8-10', when: '', told: 'yes' })).toMatch(/^READY: Push: \+ Tyre flip/u);
-    await make(p, [st('new_exercise', 'Tyre flip', 'shoulders; barbell')]); await make(p, [st('forget_exercise', 'tyre flip')]);
-    await make(p, [st('weight_jump', 'lateral raise', '1.25 kg')]); expect(p.settings().weightSteps).toEqual({ 'lateral-raise': 1.25 });
+    await make(p, [st('new_exercise', 'Tyre flip', 'shoulders; barbell')]); 
+    await make(p, [st('new_exercise', 'tyre flip', 'back, quads')]); await make(p, [st('new_exercise', 'tyre flip', 'name Big tyre flip')]);
+    expect(p.all().find((r) => r.kind === 'exercise' && !r.deleted)).toMatchObject({ name: 'Big tyre flip', muscles: ['back', 'quads'] }); await make(p, [st('forget_exercise', 'big tyre flip')]);
+    await make(p, [st('weight_jump', 'lateral raise', '1.25 kg')]); expect(p.settings().weightSteps).toEqual({ 'lateral-raise': 1.25 }); await make(p, [st('weight_jump', 'lateral raise')]); expect(p.settings().weightSteps).toEqual({});
     await make(p, [st('copy_routine', 'push', 'Push B')]); expect(p.all().some((r) => r.kind === 'routine' && r.name === 'Push B')).toBe(true);
   });
   it('knows its own app, and opens a page', () => {

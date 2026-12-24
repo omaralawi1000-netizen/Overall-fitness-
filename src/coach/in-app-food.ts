@@ -15,6 +15,7 @@ import { loggedName } from '../food/library';
 import { foodRecord, logFoods, pickOf, removeFoods, type LogItem } from '../food/log';
 import { readSurely } from '../food/sure';
 import { dayFood } from '../food/totals';
+import { eatenFoods, type Slot, usualMeals } from '../home/usual';
 import { namedMeal } from './command-scope';
 import { daysIn, type Env, type PlanStep, type Tried } from './plan-words';
 
@@ -30,6 +31,9 @@ const n0 = (v: number) => Math.round(v);
 
 /** "yesterday", "Friday", "Friday 11 December" */
 export const dayIs = (day: string, env: Env) => (diffDays(day, env.today) === -1 ? (env.lang === 'da' ? 'i går' : 'yesterday') : dayWord(day, env.today, env.lang));
+
+/** What they eat in each meal on most days, the same as Home's one-tap meal. */
+export const usualOf = (records: AnyRecord[], env: Env) => usualMeals(eatenFoods(records, settingsIn(records)?.dayStartHour ?? 0), env.today, env.tz).meals;
 
 /** The foods a text means on a day: all, a meal, or named ones ("the skyr", "skyr 500 g", "lunch rice and chicken"). */
 function foodsNamed(records: AnyRecord[], said: string, day: string, env: Env): { foods: FoodLog[]; meal?: string } | { why: string } {
@@ -78,7 +82,9 @@ export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
 
   switch (s.change) {
     case 'move_food': case 'copy_food': {
-      const got = foodsNamed(records, thing, day, env);
+      const slot = /(?<!\p{L})(?:usual|normal|sædvanlig|plejer)/iu.test(thing) && s.change === 'copy_food' ? (namedMeal(thing) ?? 'snack') as Slot : undefined, usual = slot && usualOf(records, env)[slot];
+      if (slot && !usual) return { why: `no ${slot} is eaten often enough to be the usual one: copy the one from a day` };
+      const got = usual ? { foods: usual.refs.flatMap((id) => records.find((r): r is FoodLog => r.id === id && r.kind === 'food') ?? []), meal: undefined } : foodsNamed(records, thing, day, env);
       if ('why' in got) return got;
       const meal = namedMeal(s.to) ?? (/snack/iu.test(s.to) ? 'snack' : undefined), to = daysIn(s.to, env.today, true)?.[0] ?? (s.change === 'copy_food' ? env.today : undefined);
       if (!meal && !to) return { why: 'to needs a meal, a day or both' };

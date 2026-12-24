@@ -80,7 +80,7 @@ const RANGE = (i: RoutineItem, records: AnyRecord[]) => {
   return type === 'duration' ? `${i.workingSets ?? 3}x${i.targetDurationSec ?? 40}s` : type === 'distance' ? (i.targetDistanceM ? `${i.workingSets ?? 1}x${i.targetDistanceM}m` : `${i.workingSets ?? 1}x`)
     : `${i.workingSets ?? 3}x${i.repMin === i.repMax ? i.repMin : `${i.repMin}-${i.repMax}`}`;
 };
-const listed = (records: AnyRecord[], items: RoutineItem[]) => items.map((i) => `${titleOf(i.exerciseId, records)} ${RANGE(i, records)}`).join(', ');
+const listed = (records: AnyRecord[], items: RoutineItem[]) => items.map((i) => `${titleOf(i.exerciseId, records)} ${RANGE(i, records)}${i.note ? ` (note: ${i.note})` : ''}`).join(', ');
 
 /** The plan as it stands, for the prompt: without it the Coach would ask what is in his Push. */
 export function planNote(records: AnyRecord[], today: string): string {

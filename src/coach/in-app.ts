@@ -4,22 +4,21 @@
  * opening a page, how the app works. A second tool on the desk of change-plan.ts: plain text fields, tried on a copy of the
  * records, saved with the reply as one change with one Undo.
  */
-import type { AnyRecord, MemoryCard, Settings } from '../engine/model';
-import type { NewRecord, Op } from '../engine/plan';
-import { createExercise, deleteExercise, MUSCLES } from '../engine/own-exercises';
+import type { AnyRecord, MemoryCard } from '../engine/model';
+import type { Op } from '../engine/plan';
+import { createExercise, deleteExercise, editExercise, MUSCLES } from '../engine/own-exercises';
 import { copyRoutine } from '../engine/routines';
-import { readSetting, SETTING_KEYS, SETTINGS, settingOps, shown, type SettingKey } from '../engine/settings';
-import { settingsIn } from '../engine/log';
+import { readSetting, SETTING_KEYS, SETTINGS, settingOps, setWeightStep, shown } from '../engine/settings';
 import { exerciseInfo, exerciseName } from '../engine/training';
 import { fmtNum } from '../engine/units';
 import { after } from '../engine/week';
 import { openDrafts } from '../engine/workout';
 import { savedItems } from '../food/items';
-import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalView, type GoalInput, type GoalView } from '../progress/goals';
+import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalView, type GoalInput } from '../progress/goals';
 import { readTraining } from '../progress/read';
-import { paceLine } from '../progress/words';
 import { PAGES } from './app-guide';
-import { FOOD_CHANGES, foodStep } from './in-app-food';
+import { goalStands } from './facts';
+import { FOOD_CHANGES, foodStep, usualOf } from './in-app-food';
 import { restLine, setIn, WORKOUT_CHANGES, workoutStep } from './in-app-workout';
 import type { ToolSpec } from './look-back';
 import { dated, daysIn, type Env, findExercise, findRoutine, type PlanStep, type Tried } from './plan-words';
@@ -30,7 +29,7 @@ export const IN_APP_TOOL: ToolSpec = {
     'Do something in the app for the person that is neither logging a new food, set, weight, water, sleep or sport (those are actions of your reply) nor the plan (change_plan). It answers READY with what it does, or why not. Several calls in one message become one change with one Undo. Never say that such a thing is done, or offer it, without a call that came back READY.',
     'when: the day it is about, today when empty: "yesterday", a weekday or YYYY-MM-DD (for the past the date is safest). change is one of (thing | to):',
     'FOOD',
-    '- move_food: foods of that day (names, a meal such as "lunch", or all) | the meal, the day or both ("dinner yesterday"). copy_food: the same, copied; to empty = today. "Same breakfast as yesterday" is copy_food breakfast, when yesterday.',
+    '- move_food: foods of that day (names, a meal such as "lunch", or all) | the meal, the day or both ("dinner yesterday"). copy_food: the same, copied; to empty = today. "Same breakfast as yesterday" is copy_food breakfast, when yesterday; "my usual breakfast" is copy_food "usual breakfast". Copied foods keep all their numbers, so use this and not log_food for something eaten before in the same amount.',
     '- remove_food: foods, a meal or all of a day. One entry of today by its id is delete_entry.',
     '- day_eaten: "that\'s all I ate today" closes the day | empty, or "no" to open it again.',
     '- save_meal: a name | a meal of that day ("breakfast"), or foods with amounts. log_saved: a saved meal, recipe or own food | how much ("2 servings", "300 g") and the meal.',
@@ -46,7 +45,7 @@ export const IN_APP_TOOL: ToolSpec = {
     '- goal: their words, or the goal it is about | "weight 80 kg", "bench press 100 kg x 5", "pull-ups 12 reps", "plank 120 s", "4 lifting a week" (lifting, sport or any), "done", "drop", "plan: what you two agreed" or empty for words only. when = the date to reach it. It answers where they are now and the pace it takes: say it when that is not realistic. This is the way to save a goal, not remember.',
     'APP',
     `- setting: one of these | its value. ${SETTING_KEYS.filter((k) => k !== 'goalWeightKg').map((k) => `${k} (${SETTINGS[k].values})`).join('; ')}. Daily targets go with set_target; empty here takes a target away.`,
-    '- new_exercise: the name of one the app lacks | "chest, triceps; dumbbell; reps" (muscles; gear; reps, time, distance, bodyweight or assisted). forget_exercise: one of their own. weight_jump: an exercise | the smallest step it can go up ("1.25 kg"). copy_routine: a routine | the new name.',
+    '- new_exercise: the name of one the app lacks | "chest, triceps; dumbbell; reps" (muscles; gear; reps, time, distance, bodyweight or assisted). An own one that is there already gets what to says ("name Tyre flip heavy", other muscles). forget_exercise: one of their own. weight_jump: an exercise | the smallest step it can go up ("1.25 kg"; empty = the usual). copy_routine: a routine | the new name.',
     `- open: a page, as a button under your reply: ${Object.keys(PAGES).join(', ')}. Use it when they ask where something is or want to see it. how: what they ask about the app itself ("can I scan a barcode?"); answer from what it says, never from what apps usually do.`,
   ].join('\n'),
   // plain strings, all required: see look-back.ts
@@ -72,7 +71,8 @@ export const inApp = (change: string) => FOOD_CHANGES.has(change) || WORKOUT_CHA
 export function inAppNote(records: AnyRecord[], env: Env): string {
   const names = (type: 'meal' | 'recipe' | 'own') => savedItems(records, type).slice(0, 25).map((x) => x.name).join(', '), open = openDrafts(records)[0];
   const saved = ([['meal', 'saved meals'], ['recipe', 'recipes'], ['own', 'own foods']] as const).flatMap(([k, l]) => (names(k) ? [`${l}: ${names(k)}`] : []));
-  return [...(open ? [`The open workout, ${open.name}: ${restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
+  const usual = Object.values(usualOf(records, env)).map((m) => `${m.slot} ${m.name.en}${m.kcal ? ` (${m.kcal} kcal, ${m.protein} g protein)` : ''}`);
+  return [...(usual.length ? [`USUAL MEALS (do_in_app copy_food "usual breakfast"): ${usual.join('; ')}.`] : []), ...(open ? [`The open workout, ${open.name}: ${restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
 }
 
 /** Days in words become dates, so a button tapped tomorrow still means the day it was offered for. A weekday is the last one. */
@@ -96,12 +96,17 @@ export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       const value = SETTINGS[key].parse(/^(?:none|empty|off|ingen|tom)$/iu.test(to) ? '' : to), was = readSetting(records, key);
       if (value === undefined) return { why: `${key} takes ${SETTINGS[key].values}` };
       if (value === was) return { why: `it is ${shown(key, value, false)} already` };
-      return { ops: settingOps(records, key as SettingKey, value, { now: env.now, tz: env.tz }), label: `${SETTINGS[key].label[da ? 1 : 0]}: ${shown(key, was, da)} → ${shown(key, value, da)}` };
+      return { ops: settingOps(records, key, value, { now: env.now, tz: env.tz, source: 'coach' }), label: `${SETTINGS[key].label[da ? 1 : 0]}: ${shown(key, was, da)} → ${shown(key, value, da)}` };
     }
     case 'new_exercise': {
       const said = to.toLowerCase(), muscles = MUSCLES.filter((m) => new RegExp(`(?<!\\p{L})${m}`, 'iu').test(said)).sort((a, b) => said.indexOf(a) - said.indexOf(b));
       const gear = (['barbell', 'dumbbell', 'machine', 'smith', 'cable', 'kettlebell', 'band', 'bench', 'bodyweight'] as const).filter((g) => said.includes(g));
       const logType = /assisted/u.test(said) ? 'assisted' : /(?<!\p{L})(?:time|seconds|hold)/u.test(said) ? 'duration' : /distance|metres|km/u.test(said) ? 'distance' : /bodyweight/u.test(said) ? 'bodyweightReps' : 'weightReps';
+      const mine = records.find((r) => r.kind === 'exercise' && !r.deleted && r.name.toLowerCase() === thing.toLowerCase()), called = /^(?:name|rename|call(?:ed)?)\s*:?\s*(.+)$/iu.exec(to)?.[1];
+      if (mine) {
+        const e = editExercise(records, { id: mine.id, set: called ? { name: called } : { ...(muscles.length ? { muscles } : {}), ...(gear.length ? { equipment: gear } : {}), ...(/reps|time|seconds|hold|distance|bodyweight|assisted/u.test(said) ? { logType } : {}) } });
+        return e.ok ? { ops: e.ops, label: called ? `${thing} → ${called}` : `${t('Changed the exercise', 'Rettede øvelsen')} ${thing}` } : { why: { hasHistory: 'sets of it are logged, so how it is counted can not change', exists: 'another exercise has that name', nothing: 'it is like that already' }[e.why as string] ?? 'that could not be changed' };
+      }
       const e = createExercise(records, { name: thing, muscles, equipment: gear, logType });
       return e.ok ? { ops: e.ops, label: `${t('New exercise', 'Ny øvelse')}: ${thing} (${muscles.join(', ')})`, says: ' It can go into a routine now with change_plan add.' }
         : { why: e.why === 'exists' ? `the app has it already, as ${exerciseInfo(e.id!, records).name}` : e.why === 'noName' ? 'thing needs its name' : `to needs its muscles, from: ${MUSCLES.join(', ')}` };
@@ -113,13 +118,11 @@ export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       return e.ok ? { ops: e.ops, label: `${t('Deleted the exercise', 'Slettede øvelsen')} ${thing}`, says: ' What was logged with it stays.' } : { why: 'it is in the open workout: finish that first' };
     }
     case 'weight_jump': {
-      const x = findExercise(records, thing), kg = setIn(/\p{L}/u.test(to) ? to : `${to} kg`), set = settingsIn(records);
+      const x = findExercise(records, thing), usual = /^(?:none|usual|default|auto\w*|the app|normal|standard|ingen)?$/iu.test(to), kg = setIn(/\p{L}/u.test(to) ? to : `${to} kg`);
       if (!('id' in x)) return { why: `"${thing}" is not an exercise in the app. Closest: ${x.close.join(', ')}` };
-      const step = typeof kg.kg === 'number' ? Math.round((kg.unit === 'lb' ? kg.kg * 0.45359237 : kg.kg) * 100) / 100 : 0;
-      if (!(step > 0 && step <= 50)) return { why: 'to needs the smallest step in kg, like "1.25 kg"' };
-      const weightSteps = { ...set?.weightSteps, [x.id]: step };
-      const op: Op = set ? { op: 'update', id: set.id, set: { weightSteps } as Partial<Settings> } : { op: 'create', record: { ...(settingOps(records, 'language', 'en', { now: env.now, tz: env.tz })[0] as { record: NewRecord }).record, weightSteps } as NewRecord };
-      return { ops: [op], label: `${exerciseName(exerciseInfo(x.id, records), env.lang)}: ${t('goes up', 'stiger')} ${fmtNum(step, env.lang, 2)} kg ${t('at a time', 'ad gangen')}` };
+      if (!usual && typeof kg.kg !== 'number') return { why: 'to needs the smallest step in kg, like "1.25 kg", or empty for the usual' };
+      const step = usual ? null : kg.unit === 'lb' ? kg.kg! * 0.45359237 : kg.kg!, r = setWeightStep(records, { exerciseId: x.id, kg: step }), lift = exerciseName(exerciseInfo(x.id, records), env.lang);
+      return r.ok ? { ops: r.action.ops!, label: step === null ? `${lift}: ${t('the usual jump', 'det normale spring')}` : `${lift}: ${t('goes up', 'stiger')} ${fmtNum(step, env.lang, 2)} kg ${t('at a time', 'ad gangen')}` } : { why: r.why === 'same' ? 'it is like that already' : 'the step has to be up to 50 kg' };
     }
     default: {
       const r = findRoutine(records, thing);
@@ -135,21 +138,6 @@ export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
 const fold = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** "1 June", "1 June 2027" when it is another year */
 const dateIs = (day: string, env: Env) => new Date(`${day}T12:00:00Z`).toLocaleDateString(env.lang === 'da' ? 'da-DK' : 'en-GB', { day: 'numeric', month: 'long', ...(day.slice(0, 4) === env.today.slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' });
-const UNIT: Record<NonNullable<GoalView['unit']>, string> = { kg: 'kg', reps: 'reps', sec: 's', m: 'm', sessions: 'a week' };
-
-/** How a goal stands, for the model: figures the app worked out, never the model's own. */
-export function goalStands(g: GoalView): string {
-  if (g.kind === 'words') return 'no number set';
-  const u = g.unit ? ` ${UNIT[g.unit]}` : '', at = (v: number) => `${fmtNum(v, 'en', 1)}${u}`;
-  // too early to know the pace, but what the date asks for is plain
-  const need = g.neededPerWeek ?? (g.kind !== 'weekly' && g.daysLeft && g.daysLeft > 0 && g.now !== undefined && g.target !== undefined && g.now !== g.target ? (g.target - g.now) / (g.daysLeft / 7) : undefined);
-  return [
-    g.now !== undefined ? `now ${at(g.now)}${g.estimated ? ' (estimated from other sets)' : ''}` : '', g.target !== undefined ? `goal ${at(g.target)}${g.reps && g.unit === 'kg' ? ` for ${g.reps}` : ''}` : '',
-    g.start !== undefined && g.start !== g.now ? `started at ${at(g.start)}` : '', g.percent !== undefined ? `${g.percent} % of the way` : '',
-    g.by ? `by ${g.by}${g.daysLeft !== undefined ? ` (${g.daysLeft} days)` : ''}` : 'no date', g.perWeek !== undefined ? `moves ${fmtNum(g.perWeek, 'en', 2)}${u} a week` : '',
-    need !== undefined ? `the date asks for ${fmtNum(need, 'en', 2)}${u} a week` : '', g.eta ? `there around ${g.eta} at this rate` : '', g.weeksHit ? `${g.weeksHit.hit} of ${g.weeksHit.of} weeks made it` : '', paceLine(g, 'en').replace(/\.$/u, ''),
-  ].filter(Boolean).join(', ');
-}
 
 function goalStep(records: AnyRecord[], thing: string, to: string, when: string, env: Env): Tried {
   const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), tr = readTraining(records, { now: env.now, tz: env.tz }), cards = goalCards(tr);
