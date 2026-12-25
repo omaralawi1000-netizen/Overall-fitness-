@@ -17,7 +17,7 @@ class Sleep(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "moon") {
 
   override fun paint(pen: Pen, w: Float, h: Float, p: Float) {
     val e = evening; val hero = spots.hero; val s = 22 / v.style.size; val z = snug; val y0 = by(h - 41 * z, h - 62 * z, h - 40 * min(1f, k + 0.05f), h - 92 * z); val low = secondY(h); val e1 = sm(0.38f, 0.90f, e); head(pen, p)
-    val g0 = by(13f, 44 * k, 40 * k + (1 - k) * 22, 44 * k + 4); var rh = mix(by(mix(8f, 11f, clamp((h - 78) / 20)), (y0 - g0 - 12) / 3, 25.5f * k - (1 - k) * 10, (y0 - g0 - 12) / 3), 50f, p); var gy = mix(g0, hero + 6, p); var bh = mix(by(6.5f, 15 * k, 17 * k, 24 * k), 30f, p)
+    val g0 = by(13f, 44 * k, 40 * k + (1 - k) * 22, 44 * k + 4); var rh = mix(by(min(mix(8f, 11f, clamp((h - 78) / 20)), (y0 - g0 + 3) / 3), (y0 - g0 - 12) / 3, min(25.5f * k - (1 - k) * 10, (y0 - g0 - 6) / 3), (y0 - g0 - 12) / 3), 50f, p); var gy = mix(g0, hero + 6, p); var bh = mix(by(6.5f, 15 * k, 17 * k, 24 * k), 30f, p)
     var x0 = mix(by(besideName(84f), 18f, 68f, 68f), 82f, p); var x1 = w - mix(by(18f, 18f, 74f, 74f), 88f, p); var there = 1f
     // he steps back to the week: the night grows small and becomes the last of its bars
     if (far { val t = clamp(at); val room = graph - 56; val b = last(at, w, room); there = 1 - sm(0.55f, 0.95f, t); x0 = mix(x0, b[0], t); x1 = mix(x1, b[0] + b[1], t); gy = mix(gy, hero + graph - 36 - b[2], t); rh = mix(rh, b[2] / 3, t); bh = mix(bh, b[2] / 3, t); bars(pen, w, hero + graph - 36, room, at, tone, Tone.SLEEP_OLD, 1f, there, x0, t) } && there <= 0f) { own(pen) {}; return }

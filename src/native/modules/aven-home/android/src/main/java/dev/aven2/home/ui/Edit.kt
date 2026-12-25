@@ -11,6 +11,7 @@ import dev.aven2.home.stage.WIDE
 import dev.aven2.home.stage.Widgets
 import org.json.JSONObject
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -97,6 +98,17 @@ class Tray(private val screen: HomeScreen) : Piece() {
     pen.day = day; pen.put(kit.words((words ?: return).more, "head2"), 18f, 14f)
     tiles.forEachIndexed { i, t -> val a = left(i); val b = top(i); pen.box(a, b, wide, high, 20f, if (i == down) Tone.MARK else Tone.SOFT); val m = b + high / 2; t.sign?.let { pen.icon(it, a + 13, m - 9, 18f, t.tone, 1f, pen.look.size("iconSmall")) }; pen.put(t.name, a + 41, m - 18.5f); pen.put(t.value, a + 41, m + 0.5f, Tone.INK2) }
   }
+}
+
+/** How many lie in one stack and which of them is in front, along the foot of its glass: it stands still while they slide by. */
+class Dots(private val screen: HomeScreen) : Piece() {
+  private var day = 1f; private var many = 0; private var at = 0f
+  fun on(c: Cell?) {
+    val s = screen.widgets; val e = if (c == null) 1f else clamp(s.cells.edit.v); if (c == null || e >= 1f || c === s.openedIn || c === s.weigh.cell) { o = 0f; return }
+    many = c.keys.size; at = c.at - c.slid.v / (c.rest + 12); day = sm(0.3f, 0.7f, screen.stage.day.v); x = c.box[0] + (c.rest - many * STEP) / 2; y = c.box[1] + c.high - 10; o = c.o * c.said * clamp(c.stack.v) * (1 - e) * (1 - clamp(s.lowOf(c.high)) * c.part[SMALL]); shows(many.toFloat(), at, day)
+  }
+  override fun draw(pen: Pen) { pen.day = day; for (i in 0 until many) { val d = abs(((i - at) % many + many * 1.5f) % many - many / 2f); pen.dot((i + 0.5f) * STEP, 4f, 2f, Tone.INK, mix(0.85f, 0.28f, clamp(d))) } }
+  companion object { private const val STEP = 8f; const val MOST = 3 }
 }
 
 /** What stands on one widget, on its way to its page and back, in whatever size its glass has just now. */

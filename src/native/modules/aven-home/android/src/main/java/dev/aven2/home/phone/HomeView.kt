@@ -137,7 +137,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private var frame: Frame? = null
   private fun fit() {
     if (width == 0 || height == 0 || data.isEmpty()) return; val f = frame ?: Frame(width / density, height / density, density, max(0f, topInset / density - 23), bottomInset / density).also { frame = it }; screen.set(f, data)
-    if (!screen.stage.clear && !waits) { waits = true; postDelayed(clears, BARE) }; if (built != screen.built) { built = screen.built; faces.removeAllViews(); for (q in screen.faces.values) faces.addView(PieceView(q)); faces.addView(PieceView(screen.addRow)) }
+    if (!screen.stage.clear && !waits) { waits = true; postDelayed(clears, BARE) }; if (built != screen.built) { built = screen.built; faces.removeAllViews(); for (q in screen.faces.values) faces.addView(PieceView(q)); for (q in screen.dots) faces.addView(PieceView(q)); faces.addView(PieceView(screen.addRow)) }
     prepare(); wake()
   }
   override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { frame = null; fit() }

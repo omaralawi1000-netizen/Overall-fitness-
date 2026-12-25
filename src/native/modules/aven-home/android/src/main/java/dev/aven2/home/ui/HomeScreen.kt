@@ -72,7 +72,7 @@ class SpanBar(private val screen: HomeScreen) : Piece() {
 class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits: String, calm: Boolean = false) {
   val stage = HomeStage(places, kit.look, type, calm); val widgets = Widgets(stage, kit.look, stage.springs, calm); private val cells = widgets.cells; val panes = Panes(stage, widgets, kit.look); val words = HomeWords(kit, stage, widgets); internal val tools = Tools(kit)
   /** What stands on each widget there is something to say for, out in the list or not. */
-  val faces = LinkedHashMap<String, FacePiece>(); val pages = LinkedHashMap<String, PagePiece>()
+  val faces = LinkedHashMap<String, FacePiece>(); val dots = List(Dots.MOST) { Dots(this) }; val pages = LinkedHashMap<String, PagePiece>()
   val number = NumberPage(this, digits); val close = ClosePiece(this); val pick = Pick(this); val span = SpanBar(this); val editBar = EditBar(this); val addRow = AddRow(this); val plus = AddPlus(this); val tray = Tray(this); val writing = PagePlus(this); val weigh = WeighPiece(this); val small = SmallPiece(this); val note = NotePiece(this); internal var coach = ""; private set; private val fars = HashMap<String, Far>()
   /** What lies on the glass of the page that is open and is cut to its shape; and what stands over that. */
   val onPage: List<Piece> get() = if (number.on) listOf(number.body) else listOfNotNull(pages[widgets.opened], faces[widgets.opened]); val overPage: List<Piece> get() = if (number.on) listOf(number.digits, close, writing, span) else listOf(close, writing, span)
@@ -216,7 +216,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   /** Something on it is another than in the picture before: it has to be drawn. */
   val changed get() = quiet == 0
   private fun rest() {
-    var s = 0f; var i = 1; fun add(q: Piece) { s += (q.x + 1.7f * q.y + 90 * q.o + 70 * q.size + 13 * q.mark) * i++ }; for (q in words.below) add(q); for (q in onBar) add(q); for (q in faces.values) add(q); for (q in pages.values) add(q); add(number.body); add(number.digits); add(close); add(span); add(addRow); add(plus); add(tray); add(weigh); add(writing); add(small); add(small.digits); add(note)
+    var s = 0f; var i = 1; fun add(q: Piece) { s += (q.x + 1.7f * q.y + 90 * q.o + 70 * q.size + 13 * q.mark) * i++ }; for (q in words.below) add(q); for (q in onBar) add(q); for (q in faces.values) add(q); for (q in dots) add(q); for (q in pages.values) add(q); add(number.body); add(number.digits); add(close); add(span); add(addRow); add(plus); add(tray); add(weigh); add(writing); add(small); add(small.digits); add(note)
     if (stage.alive || s != sum || mine != NONE) quiet = 0 else quiet++; sum = s
   }
   /** now: ms on the screen's clock; wall: the real time. */
@@ -228,7 +228,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   private val used = HashSet<String>()
   /** Every face goes to the widget it stands on; of a stack that is being turned two are seen. */
   private fun stand() {
-    used.clear(); widgets.lead?.let { stand(it) }; for (c in widgets.shown) if (c !== widgets.lead && c in cells.all) stand(c); for (c in cells.going) stand(c); for (q in faces.values) if (q.id !in used) q.gone()
+    used.clear(); widgets.lead?.let { stand(it) }; for (c in widgets.shown) if (c !== widgets.lead && c in cells.all) stand(c); for (c in cells.going) stand(c); for (q in faces.values) if (q.id !in used) q.gone(); var n = 0; for (c in cells.all) if (c.keys.size > 1 && c !== widgets.lead && n < dots.size) dots[n++].on(c); while (n < dots.size) dots[n++].on(null)
   }
   private fun stand(c: Cell) {
     val s = if (c === widgets.openedIn) 0f else c.slid.v; val turns = abs(s) > 0.3f && c.keys.size > 1; val own = c in cells.all; if (used.add(c.id)) faces[c.id]?.on(c, if (turns) s else 0f, own)
