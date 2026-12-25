@@ -58,6 +58,15 @@ export async function openWeight(day?: string, had?: Bodyweight) {
 }
 /** Today's weight, scrolled to on Home (in his own unit): saved at once; the note with Undo comes when the pop-up is back in its widget. */
 export const weighed = (value: number) => saveOrSay((c) => logWeight(c, { value }), 450);
+/** A night nobody measured, from the page about his sleep on Home: in minutes, on the day he got up. */
+export const sleptFor = (day: string, minutes: number) => saveOrSay((c) => logSleep(c, { minutes, day }), 450);
+/** Something he did without the app, from the page about his week on Home (src/home/small.ts): "r:" a routine, whose sets he can write afterwards, "p:" a practice that stands in his plan, "s:" another sport. */
+export const didIt = (what: string, day: string, minutes: number) => saveOrSay((c) => {
+  const id = what.slice(2), when = day === c.today ? {} : { when: { day } };
+  if (what.startsWith('p:')) return logPractice(c, id, { minutes });
+  if (what.startsWith('s:')) return logActivity(c, { type: id as ActivityType, minutes, ...when });
+  return logWorkout(c, { routineId: id, minutes, ...when, exercises: draftWorkout(c.records, { routineId: id, day }).exercises.map((x) => ({ exerciseId: x.exerciseId, sets: [] })) });
+}, 450);
 const remove = (id: string) => ({ label: L('Remove', 'Fjern'), danger: true, onPress: () => save((c) => removeEntry(c, id)) });
 
 async function openWater(day: string, today: string, had?: Water) {

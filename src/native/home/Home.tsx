@@ -7,12 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { homeOf, type HomeDay } from '../../home/home';
 import type { MomentKey } from '../../home/moments';
 import { pressed, UNDO_MS, withUndo, writes, type Pressed as Kept } from '../../home/press';
-import { readDay, type Clock } from '../../home/today';
+import { clockAt, readDay, type Clock } from '../../home/today';
 import { dayKeyAt } from '../../engine/time';
 import { sayIfNotSaved } from '../data/db';
 import { nextAlarm, setAlarm, showAlarms } from '../data/phoneClock';
 import { back, go, openCoach, openFood, openYou, setDock, toast, useNav, weighIn } from '../nav';
-import { openPractice } from '../screens/plain/Log';
+import { didIt, openPractice, sleptFor } from '../screens/plain/Log';
 import { beginWorkout, expandWorkout, useTrain } from '../screens/train/data';
 import { useShownLang } from '../shownLang';
 import { haptic } from '../ui/haptics';
@@ -63,12 +63,15 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   useEffect(() => () => clearTimeout(alarmLook.current), []);
 
   // ── the day goes over ─────────────────────────────────
-  const clock = (): Clock => ({ now: Date.now(), tz: data.tz, lang, alarm: nextAlarm() });
+  /** the alarm he has just asked for, until the phone says it has it */
+  const asked = useRef<number>(undefined);
+  const clock = (): Clock => ({ now: Date.now(), tz: data.tz, lang, alarm: nextAlarm(), asked: asked.current });
   const send = () => {
     if (!data.e) return;
     const c = clock(), d = readDay(data.e.allRecords(), c), next = withUndo(homeOf(d), undo.current, c.now);
     setDay(next);
     page.current?.day(next, d);
+    return next;
   };
   const latest = useRef(send);
   latest.current = send;
@@ -127,10 +130,12 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   const confirmAlarm = (before: number | undefined, look = 0) => {
     alarmLook.current = setTimeout(() => {
       alarmLook.current = undefined;
-      latest.current();
-      const now = nextAlarm();
-      if (now !== undefined && now !== before) return;
-      if (look < ALARM_LOOKS.length - 1) confirmAlarm(before, look + 1);
+      const now = nextAlarm(), there = now !== undefined && now !== before, last = look === ALARM_LOOKS.length - 1;
+      if (there || last) asked.current = undefined;
+      const pill = latest.current()?.moments.at(-1)?.pill;
+      // the night's pill says it itself, unless it has something else to say first
+      if (there) { if (pill?.b?.act !== 'clock') { const t = new Date(now), at = clockAt(t.getHours() + t.getMinutes() / 60); toast(say(`Alarm set for ${at}`, `Alarm sat til ${at}`)); } return; }
+      if (!last) confirmAlarm(before, look + 1);
       else toast(say('Check that the alarm is in your clock.', 'Tjek, at alarmen står i dit ur.'), () => { if (!showAlarms()) noClock(); }, say('Open', 'Åbn'));
     }, ALARM_LOOKS[look]);
   };
@@ -152,9 +157,14 @@ function HomeOf({ isNew }: { isNew: boolean }) {
       case 'undo': takeBack(p.id); return;
       case 'alarm':
         if (alarmLook.current) return; // a second tap while the clock is at it would make a second alarm
-        { const before = nextAlarm(); if (setAlarm(p.h, p.min)) confirmAlarm(before); else noClock(); }
+        { const before = nextAlarm();
+          if (!setAlarm(p.h, p.min)) { noClock(); return; }
+          const rings = new Date(now); rings.setHours(p.h, p.min, 0, 0); if (rings.getTime() <= now) rings.setDate(rings.getDate() + 1);
+          asked.current = rings.getTime(); send(); confirmAlarm(before); }
         return;
       case 'clock': if (!showAlarms()) noClock(); return;
+      case 'night': sleptFor(p.day, p.minutes); return;
+      case 'did': didIt(p.id, p.day, p.minutes); return;
       case 'food': openFood(p.slot, p.day === dayKeyAt(now, data.tz, data.dayStart) ? undefined : p.day); return;
       case 'log': case 'resume': {
         const w = writes(p, e.allRecords(), clock());

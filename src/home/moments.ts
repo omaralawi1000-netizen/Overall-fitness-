@@ -39,6 +39,9 @@ export type Press =
   /** set the phone's alarm, and once one is set: the phone's clock, where it can be changed or turned off */
   | { act: 'alarm'; h: number; min: number }
   | { act: 'clock' }
+  /** a night nobody measured, on the day they got up; and something they did that day without the app: a routine or a sport (small.ts) */
+  | { act: 'night'; day: string; minutes: number }
+  | { act: 'did'; id: string; day: string; minutes: number }
   /** back from a break */
   | { act: 'resume' }
   | { act: 'coach' }
@@ -156,13 +159,14 @@ function timetable(d: Day, focus?: Session): { spots: Spot[]; now: number } {
 }
 /** When they usually go to bed, in hours (23.5, 24.75); half past ten and a bit when nobody knows. */
 const bedOf = (d: Day) => { const b = d.sleep.normal?.bed; return b === undefined ? 23 : (b < 720 ? b + 1440 : b) / 60; };
-/** The night to come, in hours: the phone's alarm, when they get up (the alarm, else their usual time), and when to be
- *  asleep for that: in time for a full night, or at their own bedtime when that gives more. */
-function nightOf(d: Day): { bed: number; alarm?: number; ring?: number; by?: number } {
+/** When to be asleep for that hour of getting up: in time for a full night, or at their own bedtime when that gives more. */
+export const asleepBy = (d: Day, ring: number) => Math.floor(Math.max(20.5, Math.min(bedOf(d), ring - clamp((d.sleep.normal?.minutes ?? 480) / 60, 7.5, 9))) * 12 + 1e-6) / 12;
+/** The night to come, in hours: the phone's alarm, when they get up (the alarm, else their usual time), and when to be asleep for that. */
+export function nightOf(d: Day): { bed: number; alarm?: number; asked?: number; ring?: number; by?: number } {
   // nobody sets an alarm for 06:36 or goes to bed at 23:06
-  const bed = bedOf(d), wake = d.sleep.normal?.wake === undefined ? undefined : Math.round(d.sleep.normal.wake / 5) * 5, set = d.alarm === undefined ? undefined : d.hourOf(d.alarm);
-  const alarm = set !== undefined && set > 27 && set < 37 ? set : undefined, ring = alarm ?? (wake === undefined ? undefined : 24 + wake / 60);
-  return { bed, alarm, ring, by: ring === undefined ? undefined : Math.floor(Math.max(20.5, Math.min(bed, ring - clamp((d.sleep.normal?.minutes ?? 480) / 60, 7.5, 9))) * 12 + 1e-6) / 12 };
+  const wake = d.sleep.normal?.wake === undefined ? undefined : Math.round(d.sleep.normal.wake / 5) * 5, soon = (ms?: number) => { const h = ms === undefined ? undefined : d.hourOf(ms); return h !== undefined && h > 27 && h < 37 ? h : undefined; };
+  const alarm = soon(d.alarm), asked = alarm === undefined ? soon(d.asked) : undefined, ring = alarm ?? asked ?? (wake === undefined ? undefined : 24 + wake / 60);
+  return { bed: bedOf(d), alarm, asked, ring, by: ring === undefined ? undefined : asleepBy(d, ring) };
 }
 
 // ── the five moments ───────────────────────────────────────
@@ -378,11 +382,12 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   };
 
   const night = (): Omit<Moment, 'at' | 'key'> => {
-    const k = rel('night'), { alarm, ring, by } = nightOf(d);
+    const k = rel('night'), { alarm, asked, ring, by } = nightOf(d);
     const missed = today.find((s) => over(s)), dinner = d.logsFood && !d.fed && !inSlot('dinner').length;
     // set or not has to be plain at a glance. The phone's clock takes an hour and a minute and rings the next time they come, so
     // before that time this morning it would ring today: nothing is offered then
     const ringRow: Pill | undefined = alarm !== undefined ? { t1: L(`Alarm set for ${clockAt(alarm)}`, `Alarm sat til ${clockAt(alarm)}`), t2: ringsWhen(d, alarm), b: { act: 'clock', text: L('Change', 'Ret'), quiet: true } }
+      : asked !== undefined ? { t1: L(`Alarm for ${clockAt(asked)}`, `Alarm kl. ${clockAt(asked)}`), t2: L('Setting it now', 'Sætter den nu') }
       : ring !== undefined && d.real > ring - 24 ? { t1: L(`Alarm for ${clockAt(ring)}?`, `Alarm kl. ${clockAt(ring)}?`), t2: L('Your usual time', 'Som du plejer'), b: { act: 'alarm', h: Math.floor(Math.round((ring % 24) * 60) / 60), min: Math.round((ring % 24) * 60) % 60, text: L('Set', 'Sæt') } } : undefined;
     const pill = k > 0 ? ringRow ?? tomorrowRow() : missed ? sessionRow(missed) : dinner && d.real < 24 ? mealRow('dinner') : ringRow ?? tomorrowRow();
     const first = tomorrows[0], day = d.cal !== d.key ? L('today', 'i dag') : L('tomorrow', 'i morgen'), restful = tomorrow.free === 'rest', lifting = today.find((s) => !s.done && s.item?.routine && s !== running);

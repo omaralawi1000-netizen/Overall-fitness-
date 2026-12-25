@@ -6,6 +6,7 @@ import { farOf } from '../../home/far';
 import type { HomeDay } from '../../home/home';
 import type { MomentKey, Press } from '../../home/moments';
 import type { Day } from '../../home/today';
+import { pressOf } from '../../home/small';
 import { firstOf, toldOf, type Told, type WidgetKey } from '../../home/told';
 import { HomeView, isOn, turn, type HomeSays, type HomeViewRef } from '../modules/aven-home';
 import { SIZE } from '../ui/theme';
@@ -41,6 +42,7 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
     if (!h || !m) return;
     const press = (p: Press | undefined, key: MomentKey) => { if (p) onSay({ type: 'press', press: p, at: key }); };
     if (what === 'go') { press(h.running && at.current === h.now ? { act: 'workout' } : m.pill?.b, m.key); return; }
+    const chosen = pressOf(what); if (chosen) { press(chosen, m.key); return; }
     const [how, id] = what.split(':') as [string, WidgetKey];
     press(how === 'weigh' ? { act: 'weigh', value: Number(id) } : how === 'add' ? { act: 'weigh' } : firstOf(h, id), m.key);
   };

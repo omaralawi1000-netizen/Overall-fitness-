@@ -20,6 +20,7 @@ import type { HomeDay, Running } from './home';
 import { liftName, type Moment, type MomentKey, type Pill, type Press } from './moments';
 import { HEALTH_GOALS } from './numbers';
 import { slotName } from './say';
+import { smallOf, type SmallKey, type SmallTold } from './small';
 import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, onDay, sessionsOf, shortDate, span, sportWord, weekday, type Day, type Lang } from './today';
 import { mealName, slotOf, type Slot } from './usual';
 
@@ -53,6 +54,7 @@ export interface Told {
   lang: Lang; key: string; date: string; base: number; now: number; moments: MomentTold[]; running?: Running & { go: string; rest: string; paused: string }; finished?: { id: string; at: number };
   away: { now: string; in: string; ago: string; h: string; min: string }; tabs: string[]; all: WidgetKey[]; first: { k: WidgetKey[]; s: 0 | 1 | 2 | 3; c: 0 | 1; p: WidgetKey[] }[]; lat: number; lon: number; edit: Record<string, string | string[]>;
   widgets: { week: WeekTold | EmptyTold; sleep: NightTold | BarsTold | EmptyTold; weight: TrendTold | EmptyTold; food: FoodTold | EmptyTold; steps: BarsTold | EmptyTold; heart: TrendTold | EmptyTold }; /** no widget: only the page behind the number */ lift?: LiftTold;
+  /** the small pop-ups there is something for: small.ts */ small: Partial<Record<SmallKey, SmallTold>>;
 }
 
 // ── small things all of them use ───────────────────────────
@@ -257,7 +259,7 @@ export function toldOf(h: HomeDay, d: Day): Told {
     away: L({ now: 'now', in: 'in %', ago: '% ago', h: 'h', min: 'min' }, { now: 'nu', in: 'om %', ago: 'for % siden', h: 't', min: 'min' }), tabs: L(['Home', 'Train', 'Food', 'Health', 'Coach'], ['Hjem', 'Træning', 'Mad', 'Sundhed', 'Coach']), all: WIDGETS, first: FIRST, ...HERE,
     edit: L<Told['edit']>({ sizes: ['Small', 'Square', 'Wide', 'Big'], move: 'Put it where you want it', wait: 'Hold here to stack them', stack: 'Let go to stack them', opens: 'opens as', pop: 'Pop-up', full: 'Full screen', fullShort: 'Full', hint: ['Hold and drag to move', 'Pull a corner to resize'], add: 'Add a widget', more: 'More widgets', done: 'Done' },
       { sizes: ['Lille', 'Firkant', 'Bred', 'Stor'], move: 'Læg den, hvor du vil', wait: 'Hold her for at stable dem', stack: 'Slip for at stable dem', opens: 'åbner som', pop: 'Lille vindue', full: 'Hele skærmen', fullShort: 'Hele', hint: ['Hold og træk for at flytte', 'Træk i et hjørne for størrelsen'], add: 'Tilføj en widget', more: 'Flere widgets', done: 'Færdig' }),
-    widgets, ...(lifted ? { lift: lifted } : {}),
+    widgets, ...(lifted ? { lift: lifted } : {}), small: smallOf(d, h),
   };
 }
 /** Where a tap on a widget with nothing in it goes: to where the first one is put in. */
