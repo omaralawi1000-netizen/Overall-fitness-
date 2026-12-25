@@ -55,6 +55,8 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   /** The last picture showed the place once more as it was, so it cost little; hid: all of it lay under glass, and only what shines through that glass was made. */
   var again = false; private set
   var hid = false; private set
+  /** The earlier numbers' pictures are still being made, one with each picture of the land. */
+  var waits = false; private set
   /** The first whole picture has been drawn. */
   var drew = false; private set
   /** The place in the last picture: the one before, for as long as the new one's pictures are on their way. */
@@ -204,7 +206,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     val p = t.place; val s = scene(p); val k = s.w.toFloat() / w; val kl = log2(k); val px = w / wide
     u.f("uDith8", if (s.half) 0f else 1f); u.f("uSk", k); u.f("uSkL", kl); u.f("uNLFade", 1f); u.f("uInkS", if (input.frost[0] > 0) 1f else 0f)
     number.pictures(u, input, wide, density, px)
-    val pastUnit = if (p.nightPlate) 13 else 11; val past = input.past.isNotEmpty() && number.past(input.past, pastUnit); if (!past) { u.f("uPsq", 0f, 0f, 0f, 0f); gl.activeTexture(pastUnit); gl.bindTexture(Gl.TEX_ARRAY, noPast) }
+    val pastUnit = if (p.nightPlate) 13 else 11; val past = input.past.isNotEmpty() && number.past(input.past, pastUnit); waits = input.past.isNotEmpty() && !past; if (!past) { u.f("uPsq", 0f, 0f, 0f, 0f); gl.activeTexture(pastUnit); gl.bindTexture(Gl.TEX_ARRAY, noPast) }
     number.draw(u, input, w, px); gl.bindVertexArray(0)
     u.f("uRes", s.w.toFloat(), s.h.toFloat()); u.f("uNumLo", -kl); bind(6, "uNumL", number.tex); u.i("uPstT", pastUnit); gl.viewport(0, 0, s.w, s.h)
     again = still == null && s.n > 1 && input.glassOnly && sceneTurn; sceneTurn = !again   // its last picture once more, under glass that has moved on

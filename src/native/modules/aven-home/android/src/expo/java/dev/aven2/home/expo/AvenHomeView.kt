@@ -19,7 +19,7 @@ class AvenHomeView(context: Context, appContext: AppContext) : ExpoView(context,
 
   init {
     home?.let { h ->
-      h.onLand = { say("ready") }; h.onFail = { fail(it) }; h.onTap = { say("tap", "what" to it) }; h.onKeep = { kept.list = it }
+      h.onLand = { say("ready") }; h.onFail = { fail(it) }; h.onTap = { say("tap", "what" to it) }; h.onKeep = { kept.list = it }; h.onTip = { kept.knows = true }
       h.onStands = { say("stands", "at" to it.at, "dark" to it.dark, "layer" to it.layer) }; addView(h)
     }
   }

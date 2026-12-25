@@ -22,6 +22,8 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   /** It has a button of its own that puts in a new one. */
   open val adds = false
   protected abstract val v: Words; protected abstract val say: Words?
+  /** Does its sentence take two lines? Then what stands over it moves up. */
+  private val twice get() = (say?.lines?.size ?: 1) > 1
   /** How high its graph is on the page. */
   protected abstract val graph: Float
   lateinit var spots: Spots; private set
@@ -52,7 +54,7 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   protected fun goes(o: Float, p: Float, by: Float = 0.3f) = o * (1 - sm(0f, by, p))
   protected fun fast(p: Float) = 1 - (1 - clamp(p)).pow(1.5f)
   protected val snug get() = min(1f, k + 0.06f)
-  protected fun valueY(h: Float, two: Boolean = false) = by(h - 41 * snug + 0.75f * low, h - 62 * snug, h - 40 * snug, h - 70 * snug) - if (two) 19 * snug * part[3] else 0f
+  protected fun valueY(h: Float, two: Boolean = twice) = by(h - 41 * snug + 0.75f * low, h - 62 * snug, h - 40 * snug, h - 70 * snug) - if (two) 19 * snug * part[3] else 0f
   protected fun secondY(h: Float) = h - 33 * snug
   protected fun sayY(h: Float) = h - 35 * snug
 
@@ -63,20 +65,20 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   /** A small graph beside the name: never over it. */
   protected fun besideName(wide: Float) = max(rest - wide, 42 + name.w * 15 / 28 + 10)
   /** The number and its unit, the same in every widget. */
-  protected fun pair(pen: Pen, v: Words, u: Words, h: Float, p: Float, gap: Float = 5f, two: Boolean = false, more: Words? = null, y: Float = valueY(h, two)) {
+  protected fun pair(pen: Pen, v: Words, u: Words, h: Float, p: Float, gap: Float = 5f, two: Boolean = twice, more: Words? = null, y: Float = valueY(h, two)) {
     val s = 22 / v.style.size; val q = fast(p); pen.put(v, mix(18f, spots.number[0], p), mix(y, spots.number[1], q), Tone.INK, 1f, mix(s, 1f, p))
     val x = mix(18 + v.w * s + (if (u.text == "%") 3f else gap), spots.number[0] + v.w + 8, p); val uy = mix(y + 6, spots.unit[1], q); val us = mix(0.7f, 1f, p); pen.put(u, x, uy, Tone.INK2, 1f, us)
     if (more != null) { val all = kit.words("${u.text} ${more.text}", "unit").w; val fits = if (18 + v.w * s + gap + all * 0.7f <= (screen - 40) / 2 - 16) 1f else 0f; pen.put(more, x + (all - more.w) * us, uy, Tone.INK2, comes(on(fits, fits, 1f, 1f), p), us) }   // the rest of its words: not on a half-wide one where they would come too near its edge
   }
   /** How it compares: under the number in the square, on the right of it where there is room. On the page the two stand under the number. */
-  protected fun beside(pen: Pen, v: Words, u: Words, w: Float, h: Float, p: Float, two: Boolean = false, unit: Float = on(0f, 0f, 1f, 1f)) {
+  protected fun beside(pen: Pen, v: Words, u: Words, w: Float, h: Float, p: Float, two: Boolean = twice, unit: Float = on(0f, 0f, 1f, 1f)) {
     val q = fast(p); val y = valueY(h, two); val s = by(14 / 22f, 16 / 22f, 14 / 22f, 14 / 22f); val su = 14 / 17f; val x0 = w - 18 - unit * (u.w * su + 4) - v.w * s; val x = by(18f, 18f, x0, x0); val y0 = by(y, secondY(h), y + 5.5f, y + 5.5f)
     pen.put(v, mix(x, spots.sub[0], q), mix(y0, spots.sub[1] + 1, q), Tone.INK, comes(on(0f, 1f, 1f, 1f), p), mix(s, 17 / 22f, q))
     pen.put(u, mix(x + v.w * s + 4, spots.sub[0] + v.w * 17 / 22 + 5, q), mix(y0 + 0.5f, spots.sub[1], q), Tone.INK2, comes(unit, p), mix(su, 1f, q))
   }
   /** The Coach's line: it goes at the pace of the line above it, so the two never cross. */
   protected fun saying(pen: Pen, say: Words?, h: Float, p: Float, big: Float = 1f) {
-    if (say == null) return; val q = fast(p); val two = say.lines.size > 1; val o = comes(on(0f, 0f, 0f, big), p); val v = valueY(h, two); val y = by(v + 40, v + 48, v + 36, sayY(h) - if (two) 19 * snug * part[3] else 0f)
+    if (say == null) return; val q = fast(p); val o = comes(on(0f, 0f, 0f, big), p); val v = valueY(h); val y = by(v + 40, v + 48, v + 36, sayY(h) - if (twice) 19 * snug * part[3] else 0f)
     pen.put(say, mix(18f, spots.say[0], q), mix(y, spots.say[1], q) - (1 - o) * 6, Tone.INK, o, mix(0.75f, 1f, q))
   }
   protected fun same(a: Float, b: Float) = abs(a - b) < 1e-3f

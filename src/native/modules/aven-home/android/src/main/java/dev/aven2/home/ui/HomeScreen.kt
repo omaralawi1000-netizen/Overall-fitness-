@@ -104,7 +104,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** data: see docs/native-app.md, "What Home is told". */
   fun set(frame: Frame, data: String) {
     if (data == had && frame === hadFrame) return; val turned = frame !== hadFrame; had = data; hadFrame = frame; kit.screen = frame.w; val o = JSONObject(data); val t = Told(o); val w = o.getJSONObject("widgets"); val order = o.getJSONArray("all").let { a -> List(a.length()) { a.getString(it) } }.filter { w.has(it) }
-    val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon)); words.set(t); coach = t.tabs[4]
+    val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon)); words.set(t); coach = t.tabs[4]; stage.knows = o.optBoolean("knows", true)
     val had = faces.keys.toList(); val new = order.mapNotNull { k -> face(k, w.getJSONObject(k))?.let { k to it } }.toMap(); faces.keys.retainAll(new.keys); for ((k, f) in new) { f.stand(frame.top); faces.getOrPut(k) { FacePiece(k, f, this) }.face = f }; val other = faces.keys.toList() != had
     pages.keys.retainAll(new.keys); for (k in new.keys) { val q = w.getJSONObject(k).optJSONArray("page"); if (q == null) pages.remove(k) else Page(kit, q, frame.w).let { g -> pages.getOrPut(k) { PagePiece(k, { faces.getValue(k).face }, g, this) }.page = g } }
     spans = new.keys.associateWith { k -> w.getJSONObject(k).optJSONArray("spans")?.let { a -> List(a.length()) { i -> a.getString(i) } } ?: emptyList() }; EditWords(o.getJSONObject("edit")).let { editBar.words = it; addRow.words = it; tray.words = it; words.doneWord = it.done }; cells.every = new.keys.toList(); tray.fresh(); if (other) built++
@@ -189,10 +189,11 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
       SLIDE -> c?.let { val s = it.slid; val d = it.rest + 12; val v = trace.vx(t); val to = if (ok && (abs(s.v) > d * 0.34f || (abs(v) > 260 && v * s.v > 0))) sign(s.v) * d else 0f; s.to(to, 0.38f, v); if (to != 0f) stage.feel(6) }
       PAGE -> { if (!w.lift(x, y, t, ok)) return null; if (b) { stage.feel(6); w.close() } else if (w.page.v < 0.9f || w.page.t == 0f) return null else if (w.isPop) { if (w.inside(x, y)) w.full() else { stage.feel(5); w.close() } } else if (span.coachAt(x, y)) return "coach" else span.tap(x, y) }
       TRAY -> if (tap) { if (i >= 0) pick(i) else if (b || !w.inside(x, y)) { stage.feel(5); cells.shutTray() } }
-      YOU -> return if (tap) "you" else null
+      YOU -> { if (tap) stage.shutBefore(); return if (tap) "you" else null }
       ADD, ROW -> { if (was == ROW) stage.lift(x, y, t, ok); if (tap) { w.fromRow = was == ROW; cells.openTray() } }
       BAR -> if (tap && y > f.bar - 6) return onBar(x, y, t)
       LIST -> { val still = stage.lift(x, y, t, ok); if (!still || !tap) return null
+        if (stage.list.v < 0.02f) { if (stage.track.target != stage.plan.now && words.onDate(x, y)) { stage.feel(5); stage.go(stage.plan.now); return null }; val d = words.onDot(x, y); if (d >= 0) { stage.feel(5); stage.go(d); return null } }
         if (cells.editing) { if (c == null) leave(t) else if (low) cells.takeAway(c) else { stage.feel(5); cells.chosen = c }; return null }
         if (caught) return null; if (c != null) { val g = faces[c.id]?.face; if (g is Empty) { stage.feel(5); return "first:${c.id}" }; if (g?.adds == true && x > c.box[0] + c.box[2] - 52 && y < c.box[1] + 52) { stage.feel(5); return "add:${c.id}" }; open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
         if (stage.list.v < 0.1f && y > f.pillY && y < f.foot) { if (x > f.w - 112 && words.goes) return "go"; stage.rest(1) } }
@@ -201,7 +202,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   }
   private fun onBar(x: Float, y: Float, t: Double): String? {
     val f = stage.frame; if (cells.editing) { if (x > f.w - 80) { stage.feel(8); leave(t) } else { val how = editBar.tap(x, y); val id = editBar.chosen; if (how > 0 && id != null) { if (how == 1) cells.pops.add(id) else cells.pops.remove(id); stage.feel(6); keep() } }; return null }
-    if (x > f.w - 80) return "coach"; val i = ((x - 19) / ((f.w - 108) / 4)).toInt().coerceIn(0, 3); stage.feel(5); if (i != words.tab) return "tab$i"; if (stage.list.t >= 1f) stage.rest(0) else stage.go(stage.plan.now); return null
+    if (x > f.w - 80) return "coach"; val i = ((x - 19) / ((f.w - 108) / 4)).toInt().coerceIn(0, 3); stage.feel(5); if (i != words.tab) return "tab$i"; if (stage.list.t >= 1f) stage.rest(0) else if (stage.ofBefore >= 0 || stage.track.target != stage.plan.now) stage.go(stage.plan.now) else stage.rest(1); return null
   }
   private fun pick(i: Int) { val top = stage.listTop; val f = stage.frame; val o = widgets.over; val a = tray.spot(i); cells.add(tray.id(i), Spot(a.x, a.y - top, a.w, a.h), Spot(o[0], o[1] - top, o[2], o[3]), (f.top + 118 + f.foot) / 2 - top) }
   /** He starts to change his widgets, and is done with it. */
@@ -213,11 +214,11 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   }
   /** The phone's Back: true when there was something of Home's to go back from. */
   fun back(): Boolean {
-    if (widgets.opened != null && widgets.page.t > 0f) widgets.close() else if (cells.tray.t > 0f) cells.shutTray() else if (cells.editing) leave(last) else if (stage.list.t > 0f) stage.rest(0) else return false; return true
+    if (widgets.opened != null && widgets.page.t > 0f) widgets.close() else if (cells.tray.t > 0f) cells.shutTray() else if (cells.editing) leave(last) else if (stage.list.t > 0f) stage.rest(0) else if (stage.ofBefore >= 0) stage.shutBefore() else return false; return true
   }
 
   /** What stands open over the land, and closes first when he goes back: a page (or a pop-up), his changing the widgets, the widgets. */
-  val layer get() = if (widgets.opened != null && widgets.page.t > 0f) "page" else if (cells.editing || cells.tray.t > 0f) "edit" else if (stage.list.t > 0.5f) "widgets" else null
+  val layer get() = if (widgets.opened != null && widgets.page.t > 0f) "page" else if (cells.editing || cells.tray.t > 0f) "edit" else if (stage.list.t > 0.5f) "widgets" else if (stage.ofBefore >= 0) "past" else null
   /** He has been somewhere else: everything is put away at once, and it opens at now. */
   fun fresh() {
     if (had.isEmpty()) return; if (mine != NONE) lift(lx, ly, last, false); if (cells.editing) leave(last); next = null; widgets.shut(); for (s in arrayOf(barDown, coachDown, panes.add, widgets.you, widgets.row)) s.at(0f); load(JSONArray(due ?: given)); due = null; val r = widgets.set(stage.frame); stage.fresh(); stage.set(rests = r)

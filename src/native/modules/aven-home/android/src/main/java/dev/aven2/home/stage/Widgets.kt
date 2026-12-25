@@ -106,7 +106,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
     stage.number.hide.aim(if (opened != null && page.t > 0f && whole.t > 0.5f) 1f else 0f, if (page.t > 0f) 0.55f else 0.62f)   // a whole page takes the number's place: it sets behind the land, and rises again with the way back
     val act = cells.act?.takeIf { (cells.mode != 0 || cells.lift.v > 0.01f) && it in cells.all }; val fl = cells.flying?.takeIf { it in cells.all }; lead = fl ?: act; shown.clear(); for (c in cells.all) if (c !== lead) shown.add(c); shown.addAll(cells.going); lead?.let { shown.add(it) }
     onTop = if (opened != null) PAGE else if (cells.tray.v > 0.002f) TRAY else if (lead != null) HELD else NOTHING; if (onTop == TRAY) tray(over)
-    val glass = clamp(stage.glass.v); val w01 = clamp(stage.list.v); val top = stage.listTop; val dm = lit
+    val glass = clamp(stage.glass.v) * stage.pillOn; val w01 = clamp(stage.list.v); val top = stage.listTop; val dm = lit
     for (c in shown) {
       place(c, c.box); val b = c.box; c.peek = peek(c); b[3] -= c.peek; val out = c !in cells.all
       if (c === openedIn) { b.copyInto(home); c.high = b[3]; c.rest = b[2]; grow(page.v); over.copyInto(b); c.o = glass; c.said = 1f; continue }

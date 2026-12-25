@@ -2,7 +2,7 @@ package dev.aven2.home.phone
 
 import android.content.Context
 
-/** What Home itself remembers on this phone: how his widgets stand, and the place he is at. Nothing of his records. */
+/** What Home itself remembers on this phone: how his widgets stand, the place he is at, what he has been shown. Nothing of his records. */
 class HomeKept(context: Context) {
   private val kept = context.applicationContext.getSharedPreferences("aven-home", Context.MODE_PRIVATE)
   /** The new home is the one that shows. */
@@ -11,7 +11,9 @@ class HomeKept(context: Context) {
   var list get() = kept.getString("list", null); set(v) = kept.edit().putString("list", v).apply()
   /** The place, by its two letters; null: the first one. */
   var place get() = kept.getString("place", null); set(v) = kept.edit().putString("place", v).apply()
+  /** He knows that the days before can be pulled up. */
+  var knows get() = kept.getBoolean("knows", false); set(v) = kept.edit().putBoolean("knows", v).apply()
 
   /** The day as the app tells it, with what is kept here put in front. */
-  fun with(told: String) = listOfNotNull(place?.let { "\"place\":\"$it\"" }, list?.let { "\"list\":$it" }).let { mine -> if (mine.isEmpty()) told else "{" + mine.joinToString(",") + "," + told.substringAfter('{') }
+  fun with(told: String) = listOfNotNull("\"knows\":$knows", place?.let { "\"place\":\"$it\"" }, list?.let { "\"list\":$it" }).joinToString(",", "{", ",") + told.substringAfter('{')
 }

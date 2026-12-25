@@ -17,7 +17,7 @@ class Bars(kit: Kit, o: JSONObject, sign: String, override val tone: Tone, priva
   override fun paint(pen: Pen, w: Float, h: Float, p: Float) {
     val y = valueY(h); head(pen, p); pair(pen, v, u, h, p, more = more); beside(pen, usual, than, w, h, p, unit = 0f); saying(pen, say, h, p)
     val side = mix(18f, 24f, p); val st = (w - 2 * side) / 7; val on = on(0f, 1f, 1f, 1f); val lab = comes(on(0f, 0f, 0f, 1f), p)
-    val base = mix(by(y - 10, y - 12, y - 12, y - 34), spots.hero + 184, p); val top = mix(by(h * 0.5f, 46 * k, 46 * k, 70 * k), spots.hero + 26, p); val bw = mix(by(14f, 15f, 30f, 30f), 28f, p); val round = mix(by(5f, 6f, 9f, 9f), 9f, p)
+    val base = mix(by(y - 10, y - 12, y - 12, y - 34), spots.hero + 184, p); val top = mix(by(h * 0.5f, 46 * k, 46 * k, max(66f, 70 * k)), spots.hero + 26, p); val bw = mix(by(14f, 15f, 30f, 30f), 28f, p); val round = mix(by(5f, 6f, 9f, 9f), 9f, p)
     pen.box(side, base - 0.5f, w - 2 * side, 1f, 0f, Tone.AXIS, lab)
     for (i in days.indices) {
       val x = side + st * (i + 0.5f); val last = i == days.lastIndex; val grown = max(on, sm(0f, 0.16f + i * 0.012f, p)); val hh = max(3f, days[i] / most * (base - top)) * grown

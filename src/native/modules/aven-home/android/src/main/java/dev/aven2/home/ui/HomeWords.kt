@@ -3,23 +3,28 @@ package dev.aven2.home.ui
 import dev.aven2.home.land.clamp
 import dev.aven2.home.land.mix
 import dev.aven2.home.land.sm
+import dev.aven2.home.stage.Before
 import dev.aven2.home.stage.DayTrack
 import dev.aven2.home.stage.HomeStage
 import dev.aven2.home.stage.Moment
+import dev.aven2.home.stage.PastStand
 import dev.aven2.home.stage.Widgets
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+private fun JSONArray.words() = List(length()) { getString(it) }
+
 /** What Home says today: ready words, so the screen only has to set them. See docs/native-app.md, "What Home is told". */
 class Told(o: JSONObject) {
-  class One(val hour: Double, val moment: Moment, val say: List<String>, val line: String, val more: String, val go: String?, val quiet: Boolean, val later: String?, val done: Boolean)
+  class One(val hour: Double, val moment: Moment, val say: List<String>, /** What is said of the days before, and that they are there to be pulled up. */ val sayBefore: List<String>, val tip: List<String>, val line: String, val more: String, val go: String?, val quiet: Boolean, val later: String?, val done: Boolean)
   val date: String = o.getString("date"); val now = o.getInt("now"); val base = o.getDouble("base"); val lat = o.getDouble("lat").toFloat(); val lon = o.getDouble("lon").toFloat()
-  val moments = o.getJSONArray("moments").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { m -> One(m.getDouble("hour"), Moment(m.getString("number"), m.getString("unit"), m.getString("label")), m.optJSONArray("say")?.let { s -> List(s.length()) { s.getString(it) } } ?: listOf(m.getString("say")), m.getString("line"), m.getString("more"), m.optString("go").ifEmpty { null }, m.optBoolean("quiet"), m.optString("later").ifEmpty { null }, m.optBoolean("done")) } } }
+  val moments = o.getJSONArray("moments").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { m -> val p = m.optJSONObject("past"); One(m.getDouble("hour"), Moment(m.getString("number"), m.getString("unit"), m.getString("label"), p?.getJSONArray("list")?.let { a -> List(a.length()) { k -> a.getJSONArray(k).let { b -> Before(b.getString(0), b.getString(1)) } } } ?: emptyList()), m.optJSONArray("say")?.words() ?: listOf(m.getString("say")), p?.getJSONArray("say")?.words() ?: emptyList(), p?.getJSONArray("tip")?.words() ?: emptyList(), m.getString("line"), m.getString("more"), m.optString("go").ifEmpty { null }, m.optBoolean("quiet"), m.optString("later").ifEmpty { null }, m.optBoolean("done")) } } }
   /** A workout that is under way takes now's pill: its name, how long it lasts or what is left of the rest, and how far he is. */
   class Run(val name: String, val sets: String, private val from: Double, private val stands: Boolean, private val restEnds: Double, private val go: String, private val rest: String, private val paused: String) {
-    fun one(m: One) = One(m.hour, m.moment, m.say, name, "", go, true, null, false)
+    fun one(m: One) = One(m.hour, m.moment, m.say, m.sayBefore, m.tip, name, "", go, true, null, false)
     fun more(wall: Double): String { val left = restEnds - wall; return (if (stands) paused else if (left > 0) "$rest ${clock(left + 999)}" else clock(wall - from)) + if (sets.isEmpty()) "" else ", $sets" }
     private fun clock(ms: Double): String { val s = max(0, (ms / 1000).toInt()); return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
   }
@@ -43,6 +48,9 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   var tab = 0
   /** There is a button on the pill to press. */
   val goes get() = goOn.t > 0f
+  /** Is the finger on the date, or on one of the dots (which)? */
+  fun onDate(x: Float, y: Float) = x < 24 + (date.now?.main?.w ?: 60f) + 14 && y > f.top + 12 && y < f.top + 56
+  fun onDot(x: Float, y: Float) = if (dots.o < 0.5f || y < f.pillY - 38 || y > f.pillY - 2 || abs(x - f.w / 2) > 64) -1 else ((x - f.w / 2 + 60) / 24).toInt().coerceIn(0, 4)
   /** What this place is like: does the ground above the pill stay dark by day? */
   private val darkGround get() = stage.place.darkGround
   private fun side(about: Int) = stage.track.slot(about).let { if (it == DayTrack.FAR) 0f else clamp(it - stage.track.pos.v, -1f, 1f) }
@@ -65,7 +73,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   private val say = object : Piece() {
     val v = Voice<Words>(); private var dark = true
     fun step(t: Told, dt: Float) {
-      val m = t.moments[cur]; if (v.step("$version|$cur|${stage.wanted}", cur, may, dt) { val wide = minOf(318f, f.w - 68); val all = m.say.map { kit.words(it, "say", wide) }; all.firstOrNull { it.lines.size <= 2 } ?: all.last() }) { dark = stage.wanted; again() }
+      val m = t.moments[cur]; val what = if (stage.says && stage.ofBefore == cur) m.sayBefore else if (stage.tips && cur == t.now) m.tip else m.say; if (v.step("$version|$cur|${stage.wanted}|${what.firstOrNull()}", cur, may, dt) { val wide = minOf(318f, f.w - 68); val all = what.ifEmpty { m.say }.map { kit.words(it, "say", wide) }; all.firstOrNull { it.lines.size <= 2 } ?: all.last() }) { dark = stage.wanted; again() }
       val i = stage.words.v; x = 24f + v.way(side(v.about)); y = f.top + 55 - stage.up + (1 - i) * 8 + v.off; o = v.seen * i * high()
     }
     override fun draw(pen: Pen) { pen.day = if (dark) 1f else 0f; v.now?.let { pen.put(it, 0f, 0f, Tone.PLACE, halo = 14f) } }
@@ -89,12 +97,22 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
       u.lines.forEachIndexed { i, w -> pen.put(w, mix(0f, at, a), mix(17f + 17 * (i + 1), 9.5f, b), Tone.PLACE2, halo = h); at += w.w + 4 }
     }
   }
+  /** Which day each of the numbers from before was, over its head. */
+  private inner class DayOf(private val k: Int) : Piece() {
+    private var w: Words? = null; private var dark = false
+    fun step() {
+      val s = stage.before.spots[k]; val a = sm(0.62f, 1f, s.up); o = a * stage.words.v; if (a <= 0f) return; if (w?.text != s.day) { w = kit.words(s.day, "label"); again() }; dark = stage.bright && stage.place.prefix == "gs"
+      x = minOf(s.x - s.w / 2 + 1, f.w - 14 - w!!.w); y = s.y - s.h - 21 + (1 - a) * 6; shows(if (dark) 1f else 0f)
+    }
+    override fun draw(pen: Pen) { pen.day = if (dark) 1f else 0f; w?.let { pen.put(it, 0f, 0f, Tone.PLACE, halo = if (dark) 0f else 10f) } }
+  }
+  private val daysOf = List(PastStand.MOST) { DayOf(it) }
   /** The five moments of the day. */
   private val dots = object : Piece() {
     private val c = FloatArray(5); private var white = false
     fun step(t: Told) {
       for (i in c.indices) { val s = stage.track.slot(i); c[i] = if (s == DayTrack.FAR) 0f else clamp(1 - abs(s - stage.track.pos.v)) }; white = !stage.bright || darkGround
-      x = f.w / 2 - 60; y = f.pillY - 31 - max(f.pillY - stage.listTop, 0f); o = stage.words.v * widgets.free(f.pillY - 31, 36f, 340f) * (1 - sm(0.02f, 0.10f, stage.list.v)); shows(c[0], c[1], c[2], c[3], c[4], if (white) 1f else 0f, t.now.toFloat())
+      x = f.w / 2 - 60; y = f.pillY - 31 - max(f.pillY - stage.listTop, 0f); o = stage.words.v * widgets.free(f.pillY - 31, 36f, 340f) * (1 - sm(0.02f, 0.10f, stage.list.v)) * (1 - sm(0f, 0.08f, stage.pull.v)); shows(c[0], c[1], c[2], c[3], c[4], if (white) 1f else 0f, t.now.toFloat())
     }
     override fun draw(pen: Pen) { pen.day = if (white) 0f else 1f; for (i in c.indices) { val w = 6 + 12 * c[i]; pen.box(24f * i + 12 - w / 2, 15f, w, 6f, 3f, Tone.PLACE, mix(if (i <= (told?.now ?: 0)) 0.72f else 0.50f, 1f, c[i])) } }
   }
@@ -106,7 +124,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
       val m = t.pill(cur); val run = t.run.takeIf { cur == t.now }; val room = f.w - 28 - 22 - (if (m.go != null) 103 else if (m.done) 52 else if (m.later != null) 74 else 22); fun more() = kit.cut(run?.more(wall) ?: m.more, "pill2", room)
       if (v.step("$version|$cur|${m.line}|${m.more}", cur, may, dt, 0.03f) { Line(kit.cut(m.line, "pill", room), more()) }) { line = v.now; clock = ""; again() }
       if (run != null && v.about == cur && !v.going) more().let { if (it.text != clock) { clock = it.text; line = v.now?.let { l -> Line(l.main, it) }; again() } }
-      on = stage.words.v * sm(0.5f, 1f, stage.glass.v) * (1 - sm(0.045f, 0.14f, stage.list.v)) * widgets.free(f.pillY, 64f, 340f); if (!v.going) day = stage.dayAt(106f)
+      on = stage.words.v * sm(0.5f, 1f, stage.glass.v) * stage.pillOn * (1 - sm(0.045f, 0.14f, stage.list.v)) * widgets.free(f.pillY, 64f, 340f); if (!v.going) day = stage.dayAt(106f)
       x = 36f + v.way(side(v.about)) * 0.6f; y = stage.listTop + 13 + v.off; o = v.seen * on; shows(day, room)
     }
     override fun draw(pen: Pen) { pen.day = day; val l = line ?: return; pen.put(l.main, 0f, 0f, Tone.INK); pen.put(l.rest!!, 0f, 21f, Tone.INK2) }
@@ -150,12 +168,12 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   /** The five tabs, and the way out; they lie over the widgets. */
   val bar: Piece get() = tabs; val done: Piece get() = out
   /** In the order they lie on each other. */
-  val below = listOf<Piece>(date, say, unit, dots, pill, later, go, you)
+  val below = listOf<Piece>(date, say, unit) + daysOf + listOf(dots, pill, later, go, you)
 
   fun set(t: Told) { told = t; version++ }
   /** wall: the real time. */
   fun step(dt: Float, wall: Double) {
     val t = told ?: return; cur = stage.moment; val fit = stage.ripe; lag = if (fit) 0f else lag + dt; may = stage.words.t > 0 && (fit || lag > 0.35f)
-    date.step(t, dt); say.step(t, dt); unit.step(t, dt); dots.step(t); pill.step(t, dt, wall); later.step(t, dt); go.step(t, dt); you.step(); tabs.step(); out.step()
+    date.step(t, dt); say.step(t, dt); unit.step(t, dt); for (d in daysOf) d.step(); dots.step(t); pill.step(t, dt, wall); later.step(t, dt); go.step(t, dt); you.step(); tabs.step(); out.step()
   }
 }

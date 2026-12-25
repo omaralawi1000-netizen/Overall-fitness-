@@ -13,8 +13,8 @@ class Week(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "week") {
   private val short = kit.words(o.getString("short"), "unit"); private val u = kit.words(o.getString("unit"), "unit"); private val half = (kit.screen - 40) / 2; private val shrunk = 22 / kit.look.type("number").size
   override val v = kit.cut(o.getString("value"), "number", kit.screen - 56 - u.w); private val few = kit.cut(o.getString("value"), "number", (half - 36) / shrunk); private val both = few.w * shrunk + 5 + short.w * 0.7f <= half - 36
   private val sub = kit.words(o.getString("sub"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", minOf(330f, kit.screen - 48)) }
-  private class Day(val fig: Drawing, val day: Words, val name: Words, val brief: Words, val at: Words, val about: Words, val state: String, val off: Int)
-  private val days = o.getJSONArray("days").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { Day(kit.figure(it.getString("figure")), kit.words(it.getString("day"), if (it.getInt("off") == 0) "tinyBold" else "tiny"), kit.cut(it.getString("name"), "row", kit.screen - 28 - 72 - 18 - 12 - kit.words(it.getString("about"), "tiny").w), kit.cut(it.getString("name"), "row", (half - 63 - 12) / 0.95f), kit.cut(it.getString("when"), "tiny", half - 63 - 8), kit.words(it.getString("about"), "tiny"), it.getString("state"), it.getInt("off")) } } }
+  private class Day(val fig: Drawing, val day: Words, val name: Words, val brief: Words, val at: Words, val whole: Words, val one: Words, val about: Words, val state: String, val off: Int)
+  private val days = o.getJSONArray("days").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { Day(kit.figure(it.getString("figure")), kit.words(it.getString("day"), if (it.getInt("off") == 0) "tinyBold" else "tiny"), kit.cut(it.getString("name"), "row", kit.screen - 28 - 72 - 18 - 12 - kit.words(it.getString("about"), "tiny").w), kit.cut(it.getString("name"), "row", (half - 63 - 12) / 0.95f), kit.cut(it.getString("when"), "tiny", half - 63 - 8), kit.words(it.getString("when"), "tiny"), kit.cut(it.getString("name"), "row", kit.screen - 28 - 56 - 18 - 8 - 10 - kit.words(it.getString("when"), "tiny").w - kit.words(it.getString("about"), "tiny").w), kit.words(it.getString("about"), "tiny"), it.getString("state"), it.getInt("off")) } } }
 
   /** A training's round sign: filled when it is done, ringed when it is today's. s: its size against 46. */
   private fun sign(pen: Pen, d: Day, x: Float, y: Float, s: Float, o: Float) {
@@ -35,7 +35,8 @@ class Week(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "week") {
       sign(pen, d, m(by(w - 48, 14f, mid - cs / 2, 16f), 14 + (i + 0.5f) * pw - 28), mix(by(11f, y1, 38 + gap, y3), hero + 12, q), m(by(34 / 46f, cq / 46, cs / 46, cb / 46), 56 / 46f), comes(on(if (i == first) 1f else 0f, here, 1f, 1f), p))
       pen.put(d.day, m(mid, 14 + (i + 0.5f) * pw) - d.day.w / 2, mix(38 + gap + cs + 6 + gap * 0.4f, hero + 75, q), if (d.off == 0) Tone.INK else Tone.INK2, comes(on(0f, 0f, 1f, 0f), p))
       val lo = on(0f, here, 0f, 1f) * (1 - sm(0f, 0.2f, p)); val tx = by(0f, 14 + cq + 11, Float.NaN, 16 + cb + 12); val cy = by(0f, y1 + cq / 2, Float.NaN, y3 + cb / 2)
-      pen.put(if (part[1] > 0.5f) d.brief else d.name, tx, cy - 21, Tone.INK, lo, by(0.95f, 0.95f, 0.95f, 1f)); pen.put(d.at, tx, cy + 1, Tone.INK2, lo); pen.put(d.about, w - 18 - d.about.w, cy - 9, Tone.INK2, on(0f, 0f, 0f, 1f) * (1 - sm(0f, 0.2f, p)))
+      val line = part[3] * (1 - sm(36f, 42f, rb)); val word = if (part[1] > 0.5f) d.brief else if (line > 0.5f) d.one else d.name   // the big one on a short phone: when stands beside what, as the meals do in Food
+      pen.put(word, tx, cy - 21 + 9.5f * line, Tone.INK, lo, by(0.95f, 0.95f, 0.95f, 1f)); pen.put(if (part[1] > 0.5f) d.at else d.whole, tx + (word.w + 8) * line, cy + 1 - 9.5f * line, Tone.INK2, lo); pen.put(d.about, w - 18 - d.about.w, cy - 9, Tone.INK2, on(0f, 0f, 0f, 1f) * (1 - sm(0f, 0.2f, p)))
     }
   }
 }

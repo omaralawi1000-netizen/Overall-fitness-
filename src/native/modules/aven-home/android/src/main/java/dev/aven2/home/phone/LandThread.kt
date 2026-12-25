@@ -110,7 +110,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   private fun beat(t: Long) {
     val l = land
     if (l != null && t - lastHand > (if (fresh) 14_000_000 else 60_000_000)) {   // nobody hands anything over: what it was told last, then its own life, sixty a second
-      if (!l.drew || t - last > (if (l.hid && !fresh) SLOW else 13_500_000)) picture(0); if (l.drew && l.resting && !stale) awake = false
+      if (!l.drew || t - last > (if (l.hid && !fresh) SLOW else 13_500_000)) picture(0); if (l.drew && l.resting && !stale && !l.waits) awake = false
     }
     tick()
   }

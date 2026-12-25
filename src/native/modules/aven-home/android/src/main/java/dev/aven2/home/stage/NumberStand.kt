@@ -23,7 +23,7 @@ class Frame(val w: Float, val h: Float, val density: Float, /** What the phone k
 }
 
 /** What stands on the land at one moment of the day. */
-class Moment(val number: String, val unit: String, val label: String)
+class Moment(val number: String, val unit: String, val label: String, /** The same number on the days before, nearest first. */ val before: List<Before> = emptyList())
 
 /**
  * The big number: where it stands in this place, how large, and how far each of its digits has gone down behind the land.
