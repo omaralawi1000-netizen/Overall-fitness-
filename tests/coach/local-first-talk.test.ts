@@ -290,3 +290,19 @@ it('Danish written in an English app stays Danish: the week, the button and what
   expect(week).toMatchObject({ card: { week: [{ day: 'Mandag' }, { day: 'Tirsdag' }, { day: 'Torsdag' }, { day: 'Fredag' }] } });
   const next = await p.add(); expect(next.text).toMatch(/^Så er din uge på plads/u); expect(p.chat.picks(next.id)).toMatchObject({ lang: 'da' });
 });
+it('"30 min max" is not Danish, "I don\'t know" is no goal, and "yes" to what they weigh gets asked again', async () => {
+  const p = await friend('en');
+  expect(await p.say('i dont know really')).toMatchObject({ ask: 'name', text: expect.stringContaining('a bit of everything') });
+  expect(await p.say('Tea', 'I dont train', 'monday', '30 min max')).toMatchObject({ ask: 'place', text: expect.stringContaining('Where will you train?') });
+  await p.say('outside', 'no', 'nah'); await p.add();
+  expect(await p.say('no', 'never stopped', 'yes', 'yes')).toMatchObject({ ask: 'body', text: expect.stringContaining('What are they?') });
+  expect(await p.say('70 kg 168 cm 28 female')).toMatchObject({ ask: 'life' });
+  expect(p.settings().targets?.kcal).toBeGreaterThan(1500);
+  // a match is trained towards; a break is for being away
+  expect(((await p.say('student', 'like a friend', 'a marathon on 11 october')) as { full: string }).full).not.toContain('break');
+  expect(p.notes().join(' ')).not.toMatch(/dont know|dont train|never stopped/u);
+});
+it('running and swimming are said as things you do', async () => {
+  const p = await friend('en');
+  expect(await p.say('get fit', 'Lea', 'I run monday and wednesday, swim sunday')).toMatchObject({ text: expect.stringContaining('Running and swimming are in your week.') });
+});

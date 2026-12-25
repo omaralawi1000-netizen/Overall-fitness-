@@ -14,7 +14,8 @@ function languageIn(text: string): CoachLanguage | undefined {
   if (asks) return /^(?:english|engelsk)$/i.test(asks[1]) ? 'en' : 'da';
   const shortRequest = /(?:^|[.!?]\s+)(?:please\s+|venligst\s+)?(?:in\s+|på\s+)?(english|engelsk|danish|dansk)\s*(?:[, ]+\s*(?:please|tak))?[.!?]?$/iu.exec(text.trim());
   if (shortRequest) return /^(?:english|engelsk)$/i.test(shortRequest[1]) ? 'en' : 'da';
-  const tokens = text.toLowerCase().match(/\p{L}+/gu) ?? [];
+  // "30 min" is minutes, not Danish for mine
+  const tokens = text.toLowerCase().replace(/\d\s*min(?!\p{L})/gu, ' ').match(/\p{L}+/gu) ?? [];
   let da = 0, en = 0;
   for (const word of tokens) {
     if (danish.has(word)) da++;

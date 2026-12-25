@@ -10,8 +10,8 @@ import { buildStarter, type StarterAnswers } from '../engine/starter';
 import { WEEKDAY } from '../engine/mergeOld';
 import { exerciseInfo, exerciseName } from '../engine/training';
 import { weekPlan } from '../engine/week';
-import { dayWord, SPORT_WORDS, sportText } from '../engine/week-words';
-import { ANY_DAY, daysOf, daysOff, experienceIn, minutesIn, otherDays, painsIn, placeIn, unwanted } from './first-heard';
+import { dayWord, SPORT_WORDS } from '../engine/week-words';
+import { ANY_DAY, daysOf, daysOff, experienceIn, minutesIn, otherDays, painsIn, placeIn, sportSaid, unwanted } from './first-heard';
 import type { Met } from './first-talk';
 import type { Env, PlanStep } from './plan-words';
 
@@ -62,7 +62,7 @@ export function whyThis(records: AnyRecord[], met: Met | undefined, lang: Lang):
   const pains = [...painsIn(said.hurt ?? '', true), ...painsIn(Object.entries(said).flatMap(([t, x]) => (t === 'hurt' ? [] : [x])).join('. '))].filter((p, i, all) => all.findIndex((x) => x.en === p.en) === i);
   const now = used(a), free = used({ ...a, hurts: [], avoid: [] }), out = [...free].filter((id) => !now.has(id)), instead = [...now].filter((id) => !free.has(id));
   const joints = pains.filter((p) => p.joint), other = pains.filter((p) => !p.joint), who = joints.length ? up(L(`for ${list(joints.map((p) => p.en), lang)}`, `for ${list(joints.map((p) => p.da), lang)}s skyld`)) : L('Because you asked', 'Fordi du bad om det');
-  const off = new Set(a.sports!.map((s) => s.weekday)), sports = [...new Set(a.sports!.map((s) => sportText(s.sport, lang)))], lifting = Object.entries(buildStarter(a).weekly).flatMap(([d, n]) => (n === null ? [] : [Number(d)]));
+  const off = new Set(a.sports!.map((s) => s.weekday)), sports = [...new Set(a.sports!.map((s) => sportSaid(s.sport, lang)))], lifting = Object.entries(buildStarter(a).weekly).flatMap(([d, n]) => (n === null ? [] : [Number(d)]));
   return [
     ...(out.length ? [instead.length ? L(`${who}: ${names(instead)} instead of ${names(out)}.`, `${who}: ${names(instead)} i stedet for ${names(out)}.`) : L(`${who}: no ${names(out)}.`, `${who}: ingen ${names(out)}.`)]
       : joints.length ? [L(`Nothing in it is heavy on ${list(joints.map((p) => p.en), lang)}.`, `Der er ikke noget i den, der er hårdt ved ${list(joints.map((p) => p.da), lang)}.`)] : []),

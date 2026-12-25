@@ -5,7 +5,8 @@
  */
 import { CATALOG_BY_ID } from '../engine/data/exercises';
 import type { Access, StarterAnswers } from '../engine/starter';
-import { sportNamed } from '../engine/week-words';
+import type { ActivityType } from '../engine/model';
+import { sportNamed, sportText } from '../engine/week-words';
 import { QUESTIONS } from './first-questions';
 import { timeIn } from './plan-words';
 
@@ -24,6 +25,10 @@ export const UNSURE = /^\P{L}*(?:i (?:don['’]?t|do not) (?:know|care)|not sure
 export const NO = /^\W*(?:no|nope|none|nothing|never|nah|nej|ingen(?:ting)?|intet|aldrig|der sker ikke noget)(?!\p{L})/iu;
 /** "no, nothing at all", and not "no squats" or "no, but exams in january" */
 export const onlyNo = (text: string) => NO.test(text) && /^(?:(?:no|nope|none|nothing|never|nah|not|at|all|really|right|now|thanks|hurts|coming|up|reminder|nej|ingen(?:ting)?|intet|aldrig|slet|ikke|tak|noget|der|sker|gør|ondt|lige|nu|påmindelse)(?!\p{L})\P{L}*)+$/iu.test(text.replace(/^\P{L}+/u, ''));
+/** "yes" to a question that wants more than that */
+export const onlyYes = (text: string) => /^\P{L}*(?:yes|yeah|yep|sure|ok(?:ay)?|please|ja|jo|gerne|fint)(?:\P{L}+(?:please|sure|of course|tak|gerne|da))*\P{L}*$/iu.test(text);
+/** A sport inside a sentence: "running is in your week", not "run is". */
+export const sportSaid = (t: ActivityType, lang: 'en' | 'da') => (lang === 'en' ? ({ run: 'running', walk: 'walking', cycle: 'cycling', swim: 'swimming', hike: 'hiking' } as Partial<Record<ActivityType, string>>)[t] : undefined) ?? sportText(t, lang);
 /** "at 19", "kl. 18.30", "7 pm" */
 export const clock = (text: string) => { const m = /(?<!\p{L})(?:at|kl\.?|around|ved)\s*(\d{1,2})(?![\d:.]\d)\s*(pm)?|(?<!\d)(\d{1,2})\s*(am|pm)(?!\p{L})/iu.exec(text), h = m && Number(m[1] ?? m[3]) + (/pm/iu.test(m[2] ?? m[4] ?? '') && Number(m[1] ?? m[3]) < 12 ? 12 : 0); return timeIn(text) ?? (h && h < 24 ? `${String(h).padStart(2, '0')}:00` : undefined); };
 
@@ -75,6 +80,7 @@ export function placeIn(text: string, asked = false): { access: Access; bar: boo
 const YEARS = ['a year|one|et år|et års|et', 'two|to', 'three|tre', 'four|fire', 'five|fem', 'many years|mange år|ten|ti'];
 /** How long they have lifted: "a year, maybe a bit more" is some, not a lot. */
 export function experienceIn(level: string): StarterAnswers['experience'] {
+  if (onlyNo(level) || /^\W*(?:not (?:really|much|yet)|ikke (?:rigtig|endnu|så meget))/iu.test(level)) return 'new';
   const years = Number(/(\d+)/u.exec(level)?.[1] ?? NaN) || YEARS.findIndex((w) => is(w).test(level)) + 1;
   if (/less|under|month|måned/iu.test(level) || !years) return !level || /less|under|month|måned|never|aldrig/iu.test(level) ? 'new' : 'some';
   return years > 3 || (years === 3 && /more|mere|over/iu.test(level)) ? 'experienced' : 'some';

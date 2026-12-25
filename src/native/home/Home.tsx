@@ -58,7 +58,7 @@ export function Home() {
   useEffect(() => () => clearTimeout(alarmLook.current), []);
 
   // ── the day goes over ─────────────────────────────────
-  const clock = (): Clock => ({ now: Date.now(), tz: data.tz, lang, alarm: nextAlarm(), talk: data.e && leftOff(data.e.allRecords(), kept.get<{ met?: Met }>(CHAT_KEYS.talk, {}).met, dayKeyAt(Date.now(), data.tz, data.e.get<'settings'>('settings')?.dayStartHour ?? 0)) });
+  const clock = (): Clock => ({ now: Date.now(), tz: data.tz, lang, alarm: nextAlarm(), talk: data.e ? leftOff(data.e.allRecords(), kept.get<{ met?: Met }>(CHAT_KEYS.talk, {}).met, dayKeyAt(Date.now(), data.tz, data.e.get<'settings'>('settings')?.dayStartHour ?? 0)) : undefined });
   const send = () => {
     if (!data.e) return;
     const c = clock(), next = withUndo(homeDay(data.e.allRecords(), c), undo.current, c.now);

@@ -9,7 +9,7 @@ import { after } from '../engine/week';
 import { onDays, sportNamed, sportText } from '../engine/week-words';
 import { planStamp, planSteps } from './change-plan';
 import type { ModelReply } from './coach';
-import { clock, daysOf, goalIn, is, levelTold, LIFTS, minutesIn, nameIn, NO, onlyNo, otherDays, painsIn, placeIn, saysAim, SKIPS, sportsIn, UNSURE, weekdays, weightIn } from './first-heard';
+import { clock, daysOf, goalIn, is, levelTold, LIFTS, minutesIn, nameIn, NO, onlyNo, onlyYes, otherDays, painsIn, placeIn, saysAim, SKIPS, sportSaid, sportsIn, UNSURE, weekdays, weightIn } from './first-heard';
 import { forWeek, type Mark, QUESTIONS, TOPICS, type Topic } from './first-questions';
 import { askText, knowsWeight, metAfter, ownProgram, toAsk, type Met } from './first-talk';
 import { became, closing, firstWeek, foodAim, plain, weekDays, whyThis } from './first-week';
@@ -27,6 +27,10 @@ type Act = ModelReply['actions'][number];
 const ASKS = /^\P{L}*(?:what|why|how|when|where|which|who|can|could|do|does|is|are|should|will|would|hvad|hvorfor|hvordan|hvornår|hvor|hvilke[nt]?|hvem|kan|kunne|skal|er|må|vil|gør)(?!\p{L})/iu;
 /** the same without the question mark, for words no answer begins with */
 const WONDERS = /^\P{L}*(?:what (?:is|are|does|do|should|about)|how (?:do|does|much|should|can)|why (?:is|are|do|does|should)|hvad (?:er|betyder|gør|skal)|hvordan (?:gør|skal|kan)|hvorfor (?:er|skal|gør))(?!\p{L})/iu;
+/** nothing at all, in a sentence */
+const IDLE = /^\P{L}*(?:(?:i |jeg )?(?:do not|don['’]?t|træner ikke)(?: really| rigtig)?(?: train| work ?out| exercise| do anything)?(?: (?:at all|anymore|now|right now|yet|lige nu|endnu|mere))?)\P{L}*$/iu;
+/** what they are away or busy for, so a break makes sense; a match is a day to train towards */
+const AWAY = /trip|travel|holiday|vacation|away|abroad|exam|surgery|operat|moving|wedding|rejse|ferie|eksamen|flytter|bryllup|væk/iu;
 /** what they did once is no plan for the week */
 const ONCE = /used to|(?<!\p{L})(?:stopped|quit|back then|plejede|stoppede|dengang|førhen)(?!\p{L})/iu;
 
@@ -60,7 +64,7 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
   // "tuesday at 19", when the question was which days they play
   const sport = topic === 'now' && !sportNamed(said) && weekdays(said).length ? sportNamed(met.said?.now ?? '') : undefined, words = sport ? `${sportText(sport, 'en')} ${said}` : said;
   const named = none || byTap || ONCE.test(said) || ['before', 'dates', 'eating'].includes(topic) ? [] : sportsIn(words).filter((s) => s.days.length), put = named.filter((s) => s.days.map((d) => step('also', '', sportText(s.sport as ActivityType, 'en'), `every ${WEEKDAY[d].toLowerCase()}${s.time ? ` ${s.time}` : ''} both`)).some(Boolean));
-  const sports = [...new Set(named.map((s) => sportText(s.sport as ActivityType, c.lang)))].join(L(' and ', ' og ')), sportIn = sports && L(`${up(sports)} ${sports.includes(' and ') ? 'are' : 'is'} in your week.`, `${up(sports)} står i din uge.`);
+  const sports = [...new Set(named.map((s) => sportSaid(s.sport as ActivityType, c.lang)))].join(L(' and ', ' og ')), sportIn = sports && L(`${up(sports)} ${sports.includes(' and ') ? 'are' : 'is'} in your week.`, `${up(sports)} står i din uge.`);
   let heard = named.length > 0;
   if (!none && !byTap) {
     const hurts = topic === 'hurt' ? [] : painsIn(said);
@@ -90,6 +94,7 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
   if (!none) switch (topic) {
     case 'goal':
       if (missed(saysAim(said))) return again(askText(topic, records, met, c.lang), undefined);
+      if (UNSURE.test(said) || onlyNo(said)) { effect = L('That’s fine, we start with a bit of everything. Tell me when you know.', 'Det er helt fint, vi starter med lidt af det hele. Sig til, når du ved det.'); break; }
       // the second try told of something else as well: the talk goes on without a goal
       if (!saysAim(said) && !byTap && (heard || weekdays(said).length)) break;
       step('goal', goalIn(said, c.lang)); effect = L('Your goal decides the plan and the food.', 'Dit mål bestemmer planen og maden.'); break;
@@ -102,13 +107,13 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
     case 'now': {
       const some = byTap ? picked(2) || picked(3) : !named.length && !!sportNamed(said) && !ONCE.test(said);
       if (some && first) {
-        const it = !byTap && sportNamed(said) ? sportText(sportNamed(said)!, c.lang) : '';
+        const it = !byTap && sportNamed(said) ? sportSaid(sportNamed(said)!, c.lang) : '';
         return again(it ? L(`${up(it)}, good. On which days, and when? “Tuesday and Thursday at 19” is enough.`, `${up(it)}, godt. Hvilke dage, og hvornår? “Tirsdag og torsdag kl. 19” er nok.`)
           : picked(2) ? L('Which sport, and on which days? “Football Tuesday at 19” is enough.', 'Hvilken sport, og hvilke dage? “Fodbold tirsdag kl. 19” er nok.') : L('Which one, and on which days? “Run Tuesday and Saturday” is enough.', 'Hvad af det, og hvilke dage? “Løb tirsdag og lørdag” er nok.'));
       }
       const free = LIFTS.test(said) && !byTap && !ownProgram(said) ? daysOf(said) : undefined, own = ownProgram(said);
       if (Array.isArray(free)) { told.days = free.map((d) => WEEKDAY[d].toLowerCase()).join(', '); settled.push('days'); effect = L(`Then I put the workouts ${onDays(free, 'en')}.`, `Så lægger jeg træningen ${onDays(free, 'da')}.`); }
-      if (!onlyNo(said) && !put.length && !(byTap && picked(0))) note('about', 'Trains now', 'Træner nu', [first || byTap ? '' : met.said?.now, UNSURE.test(said) ? '' : said].filter(Boolean).join('. ') || said);
+      if (!onlyNo(said) && !IDLE.test(said) && !put.length && !(byTap && picked(0))) note('about', 'Trains now', 'Træner nu', [first || byTap ? '' : met.said?.now, UNSURE.test(said) ? '' : said].filter(Boolean).join('. ') || said);
       if (named.length) effect = `${sportIn} ${effect || L('The workouts go around it.', 'Træningen bliver lagt uden om.')}`;
       else if (own) effect = L('You can type it in under Train, Routines. The Coach can read it from a photo once it is connected.', 'Du kan skrive det ind under Træn, Programmer. Coachen kan læse det fra et billede, når den er forbundet.');
       else if (!first && !byTap && weekdays(said).length) { const days = otherDays(said); effect = L(`I can’t put that one in the week by name yet, but ${listed(days, 'en')} ${days.length > 1 ? 'stay' : 'stays'} free for it.`, `Den kan jeg ikke sætte i ugen med navn endnu, men ${listed(days, 'da')} bliver holdt fri til den.`); }
@@ -120,7 +125,7 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
     case 'days': if (!daysOf(said) && first) return again(L('Which weekdays, or how many? “Monday and Thursday” or “two” is enough. You can move them later.', 'Hvilke ugedage, eller hvor mange? “Mandag og torsdag” eller “to” er nok. Du kan flytte dem senere.')); break;
     case 'long': { const min = minutesIn(said, true); if (missed(!!min || /as long|så lang/iu.test(said))) return again(askText(topic, records, met, c.lang)); effect = min ? L(`Then each workout fits in ${min} minutes.`, `Så er der plads til hver træning på ${min} minutter.`) : L('Then each one takes the time it needs.', 'Så tager hver træning den tid, den skal.'); break; }
     case 'place': if (missed(!!placeIn(said, true))) return again(askText(topic, records, met, c.lang)); effect = L('Then you only get exercises you can do there.', 'Så får du kun øvelser, du kan lave der.'); break;
-    case 'level': if (missed(!!levelTold(said) || /\d|year|month|år|måned|never|aldrig/iu.test(said))) return again(askText(topic, records, met, c.lang)); if (!picked(0)) note('about', 'Has lifted', 'Har styrketrænet'); effect = picked(0) ? L('Then we start with few sets, so you can learn the lifts.', 'Så starter vi med få sæt, så du kan lære øvelserne.') : L('That sets how much you start with.', 'Det bestemmer, hvor meget du starter med.'); break;
+    case 'level': if (missed(!!levelTold(said) || /\d|year|month|år|måned|never|aldrig/iu.test(said))) return again(askText(topic, records, met, c.lang)); if (!picked(0) && !onlyNo(said)) note('about', 'Has lifted', 'Har styrketrænet'); effect = picked(0) || onlyNo(said) ? L('Then we start with few sets, so you can learn the lifts.', 'Så starter vi med få sæt, så du kan lære øvelserne.') : L('That sets how much you start with.', 'Det bestemmer, hvor meget du starter med.'); break;
     case 'hurt': if (!onlyNo(said)) { note('health', 'Hurts, or not for them', 'Gør ondt, eller er ikke noget for dem'); effect = x.week ? L('An exercise that bothers it can be swapped where you see it, in the workout or under Train.', 'En øvelse, der generer det, kan byttes dér, hvor du ser den, i træningen eller under Træn.') : ''; } break;
     case 'remind': {
       if (NO.test(said) || picked(3) || /(?<!\p{L})(?:ikke|ingen|uden|no|not|without|don['’]?t)(?!\p{L}).*(?:påmind|minde|remind)/iu.test(said)) break;
@@ -131,7 +136,7 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
       if (time && step('setting', 'trainAt', time)) effect = L(`The phone reminds you at ${time} on the days you train.`, `Telefonen minder dig om det kl. ${time} de dage, du træner.`); break;
     }
     case 'before': {
-      if (picked(5) || onlyNo(said)) break;
+      if (picked(5) || onlyNo(said) || /never (?:really )?(?:stop|quit)|(?:n['’]t|not) (?:really )?(?:stop|quit)|(?:aldrig|ikke) (?:rigtig )?(?:stoppet|holdt op)/iu.test(said)) break;
       note('about', 'Stopped training before', 'Stoppede med at træne før');
       const why: [string, string][] = [
         ['Then short and steady wins: a small week you keep beats a full one you don’t.', 'Så hellere kort og fast: en lille uge, du holder, slår en fuld, du ikke gør.'],
@@ -157,9 +162,10 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
       if (!step('food_targets', aim, body)) {
         const made = planSteps(records, [{ change: 'food_targets', routine: '', exercise: aim, to: body, when: '' }], env), missing = 'why' in made ? /needs their ([a-z, ]+):/u.exec(made.why)?.[1].split(', ') : undefined;
         if (!missing) break;
+        if (onlyYes(said) && first) return again(L('Good. What are they? “82 kg, 181 cm, 22 years, male” is enough.', 'Godt. Hvad er de? “82 kg, 181 cm, 22 år, mand” er nok.'), undefined);
         if (!/\d/u.test(said) || /\d.*\d.*\d/u.test(met.said?.body ?? '')) { effect = L('I’ll leave how much for now. You can set it in Settings.', 'Så lader jeg det ligge for nu. Du kan sætte det i Indstillinger.'); break; }
         const da: Record<string, string> = { weight: 'vægt', height: 'højde', age: 'alder' }, like: Record<string, [string, string]> = { weight: ['82 kg', '82 kg'], height: ['181 cm', '181 cm'], age: ['22 years', '22 år'] };
-        return again(L(`I still need your ${missing.join(' and ')}, like “${missing.map((m) => like[m][0]).join(', ')}”.`, `Jeg mangler din ${missing.map((m) => da[m]).join(' og ')}, f.eks. “${missing.map((m) => like[m][1]).join(', ')}”.`), body);
+        return again(L(`And your ${missing.join(' and ')}? “${missing.map((m) => like[m][0]).join(', ')}” is enough.`, `Og din ${missing.map((m) => da[m]).join(' og ')}? “${missing.map((m) => like[m][1]).join(', ')}” er nok.`), body);
       }
       effect = L('That is a start. Your own log makes it more exact in a few weeks.', 'Det er en start. Din egen log gør det mere præcist om et par uger.'); break;
     }
@@ -167,7 +173,7 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
     case 'life': note('life', 'Everyday life', 'Hverdag'); break;
     case 'coached': if (picked(3)) { step('setting', 'coachFirst', 'off'); effect = L('Then I only speak when you do.', 'Så siger jeg kun noget, når du gør.'); } else note('preference', 'Wants to be talked to', 'Vil gerne tales til'); break;
     case 'watch': if (!NO.test(said)) { open = 'health'; effect = L('Under Health, Watch you connect it with one tap. Then sleep, steps and workouts come in by themselves.', 'Under Helbred, Ur forbinder du det med ét tryk. Så kommer søvn, skridt og træning ind af sig selv.'); } break;
-    case 'dates': if (!onlyNo(said) && !picked(0)) { note('life', 'Coming up', 'Kommer snart'); effect = L('Under Train you can plan a break for it.', 'Under Træn kan du lægge en pause ind til det.'); } break;
+    case 'dates': if (!onlyNo(said) && !picked(0)) { note('life', 'Coming up', 'Kommer snart'); effect = AWAY.test(said) ? L('Under Train you can plan a break for it.', 'Under Træn kan du lægge en pause ind til det.') : L('Good to know, I’ll keep it in mind.', 'Godt at vide, det husker jeg.'); } break;
   }
   // what else a long answer held is there for the Coach
   if (!none && !byTap && said.length > 60 && !notes.some((n) => 'text' in n && !/^(?:Hurts|Gør ondt): /u.test(n.text))) note('about', 'Also said', 'Sagde også');
