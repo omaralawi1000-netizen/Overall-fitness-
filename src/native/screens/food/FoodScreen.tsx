@@ -5,7 +5,7 @@
 // The rule (Omar, 2 Dec): what's logged isn't all you ate. A day with nothing logged shows "nothing logged", never
 // 0 kcal, and a total is "so far" until you mark the day complete.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AppState, BackHandler, Keyboard, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, cancelAnimation, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -431,7 +431,7 @@ function MealMenu({ m, look, today, onClose, onSave, onCopyToday, onClear }: {
   const [closing, setClosing] = useState(false);
   const shut = useRef(false);
   const once = (f: () => void) => () => { if (!shut.current) f(); };
-  const close = () => { shut.current = true; setClosing(true); k.value = withSpring(0, { ...springs.quick, overshootClamping: true }, (done) => { if (done) scheduleOnRN(onClose); }); };
+  const close = () => { shut.current = true; setClosing(true); Keyboard.dismiss(); k.value = withSpring(0, { ...springs.quick, overshootClamping: true }, (done) => { if (done) scheduleOnRN(onClose); }); };
   const closeRef = useRef(close);
   closeRef.current = close;
   // Android's Back closes the menu, not the page under it (registered after the app's own, so it is asked first)
@@ -443,7 +443,9 @@ function MealMenu({ m, look, today, onClose, onSave, onCopyToday, onClear }: {
   useEffect(() => { setCover(true); return () => setCover(false); }, []);
   const card = useAnimatedStyle(() => ({ opacity: k.value, transform: [{ scale: interpolate(k.value, [0, 1], [0.95, 1]) }, { translateY: interpolate(k.value, [0, 1], [12, 0]) }] }));
   const scrim = useAnimatedStyle(() => ({ opacity: k.value }));
-  const tapAway = useTapGesture({ onActivate: () => { 'worklet'; scheduleOnRN(close); } });
+  // a second quick tap on the meal is not one beside its menu
+  const up = useSharedValue(false);
+  const tapAway = useTapGesture({ onBegin: () => { 'worklet'; up.value = k.value > 0.9; }, onActivate: () => { 'worklet'; if (up.value) scheduleOnRN(close); } });
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={closing ? 'none' : 'auto'}>
       <GestureDetector gesture={tapAway}>

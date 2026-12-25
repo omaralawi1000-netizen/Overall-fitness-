@@ -4,9 +4,9 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { TYPE, useLook } from '../../ui/theme';
 import type { Engine } from '../../../engine/engine';
-import { lastBroughtIn, readBackupFile, type BackupPlan } from '../../../engine/backupFile';
+import { lastBroughtIn, type BackupPlan } from '../../../engine/backupFile';
 import { appEngine } from '../../data/db';
-import { bringFileIn, forgetTold, pickBackup, shareBackup, takeFileBack, tellIfCutShort, useBringing, type Told } from '../../data/backups';
+import { bringFileIn, forgetTold, pickBackup, readFile, shareBackup, takeFileBack, tellIfCutShort, useBringing, type Told } from '../../data/backups';
 import { pickBackupFolder, readCopy, setAutoBackup, useAutoBackupState, type Copy } from '../../data/autoBackup';
 import { folderLabel } from '../../../engine/autoBackup';
 import { deviceTz, momentWords } from '../../../engine/time';
@@ -48,7 +48,7 @@ export function DataCard() {
   const fail = (err: unknown) => setLines([`Something went wrong: ${(err as Error)?.message ?? String(err)}. Nothing was changed.`]);
   const pick = () => { if (e) choose(() => pickBackup(e)); };
   // a saved automatic copy goes through the same steps as a file picked by hand: what would change first, then "Bring it in"
-  const fromCopy = (c: Copy) => { if (e) choose(async () => readBackupFile(e, await readCopy(c), { now: Date.now(), tz: deviceTz() })); };
+  const fromCopy = (c: Copy) => { if (e) choose(async () => readFile(e, await readCopy(c))); };
   const save = () => { if (e && !busy) { const n = clear(); shareBackup(e).then((made) => { if (n === choice.current) setLines([`Backup made with ${countOf(made, 'record')}. Pick where to keep it (Drive or Files is best).`]); }, (err) => { if (n === choice.current) fail(err); }); } };
 
   // the last file brought in and its Undo: they stay until another is brought in, whatever is looked at meanwhile. Opened

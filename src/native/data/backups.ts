@@ -14,8 +14,9 @@ import { CHAT_KEYS } from '../../coach/chat';
 import { withoutDeadUndo } from '../../coach/history';
 import type { Engine } from '../../engine/engine';
 import { backupName, exportBackup } from '../../engine/backup';
+import { onlyTalk } from '../../engine/mergeOld';
 import { bringIn, lastBroughtIn, readBackupFile, undoBringIn, type BackupPlan } from '../../engine/backupFile';
-import { bringInCoach, phoneExtras } from './backupExtras';
+import { bringInCoach, onlyFirstTalk, phoneExtras, takeCoachBack } from './backupExtras';
 import { backUpNow } from './autoBackup';
 import { deviceTz } from '../../engine/time';
 
@@ -25,7 +26,7 @@ export async function pickBackup(e: Engine): Promise<BackupPlan | null> {
   if (r.canceled || !r.assets.length) return null;
   const file = new File(r.assets[0].uri);
   try {
-    return await readBackupFile(e, await file.text(), { now: Date.now(), tz: deviceTz() });
+    return await readFile(e, await file.text());
   } finally {
     try { file.delete(); } catch { /* the picker's copy; the system clears its cache anyway */ }
   }
@@ -43,11 +44,15 @@ export async function shareBackup(e: Engine): Promise<number> {
   return b.records.filter((r) => !r.deleted).length;
 }
 
-/** Write what the preview showed, then the Coach's conversation where this phone has none. `note` says what that did. */
+/** What the file says and would do here (`readBackupFile`), on this phone as it is now. */
+export const readFile = (e: Engine, text: string) => readBackupFile(e, text, { now: Date.now(), tz: deviceTz(), firstTalk: onlyFirstTalk() });
+
+/** Write what the preview showed, then the Coach's conversation where this phone has none, or only its first questions. `note` says what that did. */
 export async function bringInAll(e: Engine, plan: Extract<BackupPlan, { ok: true }>): Promise<{ r: Awaited<ReturnType<typeof bringIn>>; note?: string }> {
+  const first = onlyFirstTalk() && !!onlyTalk(e.allRecords(), await e.allActions()); // asked before the file's own workouts are in
   const r = await bringIn(e, plan);
   const x = plan.kind === 'aven2' && (r.status === 'saved' || r.status === 'noop') ? plan.backup.extras : undefined;
-  const note = x && bringInCoach({ ...x, ...(x.coach ? { coach: await withoutDeadUndo(x.coach, CHAT_KEYS.msgs, async (id) => !!(await e.storedChange(id))) } : {}) });
+  const note = x && bringInCoach({ ...x, ...(x.coach ? { coach: await withoutDeadUndo(x.coach, CHAT_KEYS.msgs, async (id) => !!(await e.storedChange(id))) } : {}) }, { first, by: r.action?.id ?? '' });
   // a big import changes a lot at once: the automatic backup (when on) takes a fresh copy now, instead of keeping
   // only this morning's copy from before it until tomorrow (Codex, 13 Dec). Never throws; off stays off.
   if (r.status === 'saved') void backUpNow(true);
@@ -96,6 +101,7 @@ export const bringFileIn = (e: Engine, plan: Extract<BackupPlan, { ok: true }>, 
 /** Takes back what it can and names what stayed because he changed it since; the plain undo would stop instead. */
 export const takeFileBack = (e: Engine, id: string) => oneAtATime('back', async () => {
   const { r, lines } = await undoBringIn(e, id);
+  if (r.status !== 'failed') takeCoachBack(id);
   return { lines, ...(r.status === 'failed' ? { undo: id } : {}) };
 });
 

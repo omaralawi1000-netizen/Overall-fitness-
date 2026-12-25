@@ -9,6 +9,11 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **Not in it yet:** the pop-up for the alarm, the sketch's own Undo and its short list behind the plus (the app's own are used), picking a single bar on a page, "Log" on the pill opening the new pop-up, words read aloud for the blind.
 - **Next:** the OnePlus, side by side with the sketch; then his list.
 
+## Session: the joined build tried on the OnePlus, and a backup after the first talk (25 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
+- **Tried on the OnePlus (`0625bb21`):** step 42 passes, a double tap counts once, and 1,422 records were saved, emptied and brought back all the same. What it found is fixed; steps in `docs/native-app.md`, 44: the words "Log set" did nothing, a tap where a sheet was rising closed it, Add food left its keyboard standing and slid in two ways at once, Weight filled the screen for one field, "1 notes", and under the Coach's sheets the message field stuck out.
+- **A backup brought in after the first talk wins over it.** Before, a talk of five minutes beat a year of data: its week, calories and conversation were the newest, so the file's stayed out. Now they make way as long as nobody has trained or logged anything on that phone. What the person changed by hand after the talk is theirs and stays. One Undo takes it all back, the conversation too. The rule: `docs/engine/DATA-MODEL.md`, "A backup after the first talk"; tests `tests/engine/backup-after-talk.test.ts`, played with the real first talk.
+- **Not on a phone yet.**
+
 ## Session: the Coach's first talk, all of it (25 Dec 2026, night; branch `claude/project-thread-ee3iaq`, into the test app's branch)
 Omar: "maybe 7 minutes... The coach should ask all the important questions, like all of them, so they can help them better, and the coach can know them even better and personalize." How it works: `docs/coach/IN-APP.md`, "The first talk". The look is the design session's; the answers to tap are plain pills for now.
 - **17 questions, each because its answer changes something:** eight for the first week, seven that make it theirs, two on later days. With answers to tap in both languages, "Skip this one" and "Just start". What isn't asked comes one a day.
@@ -275,6 +280,8 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
       "Undo", and the later count that misses it. Clearing and taking back the same breakfast works in a test of the app's own logic (`tests/coach/local-log.test.ts`), so it is either the note gone before the slow machine pressed it, or the
       button itself. The step now finds the button in the picture, presses within a second or two and writes down how long it took: if it is red again, it is the app.
     **The Coach's first talk is in this app** (PR #223 at `42029064`; its own story at the top of this file). What to try: step 43 in `docs/native-app.md`.
+    **`0625bb21`, both together, is all green on GitHub's phone** (run 51733344160): 10, 10, 26 and 37 of 37. Pressed 5.7 s after it was cleared, Undo brings the breakfast back and the later count is right: the two red ones were the test
+      pressing too late, not the app. Next: the OnePlus, steps 42 (k to s) and 43.
     The other red one, "no freeze", was the test: after the restart it opened Aven 40 s in, with Android still starting (load 33).
     It took the load's mean of the last minute for quiet. It now waits at least 100 s.
     After one set of pull-ups at +20 kg × 6 the next workout asked for +12.5 kg × 8: not from the rep range, but because a workout with under half its sets done was always looked past. Now a first set heavier and stronger than asked
