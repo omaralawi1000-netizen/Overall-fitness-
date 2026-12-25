@@ -74,9 +74,9 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     w = width; h = height; current(window); land?.size(w, h, points, density); if (glassBehind && Build.VERSION.SDK_INT >= 33) { if (frost?.w != w || frost?.h != h) { frost?.close(); frost = Frost(w, h) } }; awake = true; picture(0); tick()
   }
   /** Returns when the land has let go of the surface. */
-  fun gone() { val d = CountDownLatch(1); on.post { drop(); d.countDown() }; d.await(1, TimeUnit.SECONDS) }
+  fun gone() { val d = CountDownLatch(1); if (on.post { drop(); d.countDown() }) d.await(1, TimeUnit.SECONDS) }
   /** Off the screen: nothing is drawn. */
-  fun shown(yes: Boolean) = on.post { shown = yes; if (yes) { awake = true; tick() } }
+  fun shown(yes: Boolean) { if (thread.isAlive) on.post { shown = yes; if (yes) { awake = true; tick() } } }
   /** Ahead of time, while nothing moves: the next place. */
   fun prepare(place: Int) = on.post { if (current(idle)) land?.prepare(place) }
   fun still(s: Land.Still?) = on.post { land?.still = s; awake = true; tick() }

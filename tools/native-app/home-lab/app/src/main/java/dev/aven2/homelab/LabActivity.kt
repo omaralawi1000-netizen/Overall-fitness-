@@ -44,13 +44,13 @@ class LabActivity : Activity() {
   override fun onCreate(saved: Bundle?) { super.onCreate(saved); bare(); room = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }; setContentView(room); take(intent) }
   override fun onNewIntent(i: Intent) { super.onNewIntent(i); take(i) }
   private fun take(i: Intent) { clear(); hour = i.getFloatExtra("hour", 12f); i.getStringExtra("way")?.let { start(it, i.getBooleanExtra("walk", false)) } ?: ask() }
-  private fun clear() { hand.removeCallbacksAndMessages(null); home?.end(); home = null; web?.destroy(); web = null; room.removeAllViews() }
+  private fun clear() { hand.removeCallbacksAndMessages(null); room.removeAllViews(); home?.end(); home = null; web?.destroy(); web = null }
 
-  /** The whole screen, nothing of the phone's own on it, at its fastest. */
+  /** The whole screen without the phone's clock, at its fastest. Its line at the bottom stays: without it Android puts a note of its own over the first opening. */
   private fun bare() {
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); val a = window.attributes; val d = if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
     d?.let { val now = it.mode; a.preferredDisplayModeId = it.supportedModes.filter { m -> m.physicalWidth == now.physicalWidth && m.physicalHeight == now.physicalHeight }.maxBy { m -> m.refreshRate }.modeId }; window.attributes = a
-    if (Build.VERSION.SDK_INT >= 30) { window.setDecorFitsSystemWindows(false); window.decorView.post { window.insetsController?.hide(WindowInsets.Type.systemBars()) } } else @Suppress("DEPRECATION") run { window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION }
+    if (Build.VERSION.SDK_INT >= 30) { window.setDecorFitsSystemWindows(false); window.decorView.post { window.insetsController?.hide(WindowInsets.Type.statusBars()) } } else @Suppress("DEPRECATION") run { window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION }
   }
   private fun ask() {
     val l = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }; fun line(t: String, tap: () -> Unit) = l.addView(TextView(this).apply { text = t; textSize = 20f; setTextColor(Color.WHITE); setPadding(60, 50, 60, 50); setOnClickListener { tap() } })
