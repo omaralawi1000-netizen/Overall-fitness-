@@ -3,7 +3,7 @@
 // through the engine's action log so it is Undo-able and immediately refreshes Coach context.
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MemoryCard } from '../../engine/model';
@@ -36,7 +36,7 @@ export function MemorySheet({
   const y = useSharedValue(1);
   const closeRef = useRef(() => {});
   closeRef.current = () => {
-    y.value = withTiming(1, { duration: 220, easing: Easing.in(Easing.cubic) }, (done) => {
+    y.value = withSpring(1, { ...springs.sheet, overshootClamping: true }, (done) => {
       'worklet';
       if (done) scheduleOnRN(onClose);
     });
@@ -47,7 +47,9 @@ export function MemorySheet({
     return () => sub.remove();
   }, []);
 
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: y.value * 560 }] }));
+  // its own height and the gap under it, measured: a long list began half in sight and blinked away at the end
+  const far = useSharedValue(height);
+  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: y.value * far.value }] }));
   const scrim = useAnimatedStyle(() => ({ opacity: 1 - y.value }));
 
   const now = Date.now();
@@ -127,7 +129,7 @@ export function MemorySheet({
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,8,20,0.34)' }, scrim]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => closeRef.current()} accessibilityLabel={t('close')} />
       </Animated.View>
-      <Animated.View style={[st.wrap, { bottom: insets.bottom + 12 }, panel]}>
+      <Animated.View onLayout={(e) => { far.value = e.nativeEvent.layout.height + insets.bottom + 24; }} style={[st.wrap, { bottom: insets.bottom + 12 }, panel]}>
         {/* a number, not a percentage: inside an auto-height parent a % max height is ignored and a long list ran off the screen */}
         <View style={[st.sheet, fill, { maxHeight: Math.round(height * 0.78) - insets.top }]}>
           <View style={st.header}>

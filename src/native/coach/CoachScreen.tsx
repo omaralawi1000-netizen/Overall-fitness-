@@ -7,7 +7,7 @@
 // cards as soft frosted fills; Geist. A first finish for Omar to feel, not an approved design.
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Image, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
@@ -61,7 +61,7 @@ export function CoachLayer() {
       setShown(open);
       y.value = withSpring(0, springs.sheet);
     } else {
-      y.value = withTiming(height, { duration: 280, easing: Easing.in(Easing.cubic) }, (done) => {
+      y.value = withSpring(height, { ...springs.sheet, overshootClamping: true }, (done) => {
         'worklet';
         if (done) scheduleOnRN(setShown, false);
       });
@@ -605,14 +605,16 @@ function Settings({ s, ink, fill, onClose, onKey, onMemory, onNew, say }: {
   useEffect(() => { if (!sure) return; const id = setTimeout(() => setSure(false), 4000); return () => clearTimeout(id); }, [sure]);
   const y = useSharedValue(1);
   const closeRef = useRef(() => {});
-  closeRef.current = () => { y.value = withTiming(1, { duration: 220, easing: Easing.in(Easing.cubic) }, (done) => { 'worklet'; if (done) scheduleOnRN(onClose); }); };
+  closeRef.current = () => { y.value = withSpring(1, { ...springs.sheet, overshootClamping: true }, (done) => { 'worklet'; if (done) scheduleOnRN(onClose); }); };
   const close = () => closeRef.current();
   useEffect(() => { y.value = withSpring(0, springs.sheet); }, [y]);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeRef.current(); return true; });
     return () => sub.remove();
   }, []);
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: y.value * 520 }] }));
+  // its own height and the gap under it, measured: a taller one began half in sight and blinked away at the end
+  const { height } = useWindowDimensions(), far = useSharedValue(height);
+  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: y.value * far.value }] }));
   const scrim = useAnimatedStyle(() => ({ opacity: 1 - y.value }));
   const sum = chat.summary();
   const n = sum.ratings.length;
@@ -637,7 +639,7 @@ function Settings({ s, ink, fill, onClose, onKey, onMemory, onNew, say }: {
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,8,20,0.32)' }, scrim]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('close')} />
       </Animated.View>
-      <Animated.View style={[{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 12 }, panel]}>
+      <Animated.View onLayout={(e) => { far.value = e.nativeEvent.layout.height + insets.bottom + 24; }} style={[{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 12 }, panel]}>
         {/* Frosted fill surface (no extra live blur layer) to stay within the 120 Hz two-blur GPU budget */}
         <View style={[st.card, fill, { borderRadius: 32, padding: 22, gap: 18 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>

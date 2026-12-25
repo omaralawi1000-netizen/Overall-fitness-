@@ -252,6 +252,16 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     - **Back with a meal's menu open went to Home** and left the menu open on Food, where the next touch could hit "Clear breakfast". Back now closes the menu, leaving Food closes it too, and a menu on its way out answers no tap.
       Every other menu and pop-up was looked through: they close on Back; the Coach over an open workout now closes before the workout does. "Clear" is one step with one Undo, 10 s on the screen. Both are in the Thursday test.
     - "1 record", "1 food", "1 exercise". A swipe back with no pause at all after a tap still finds no page to take hold of, and leaves it open; left as it is.
+    **`6eb33ab9` on GitHub's phone** (run 51709427037): 10, 10, 26 and 34 of 37. Back closes the menu there. The three red ones come from the two new steps: "Undo" was pressed after its ten seconds, because the step looked twice and took a
+      picture first, so the breakfast stayed away and a later count missed it; and the swipe before the still finger was too short to be one, so it says nothing about the repair. Both steps are put right; the still finger now proves by the
+      number's place that it stopped the page.
+  - **How it moves, gone through on Omar's word** (25 Dec: "if they notice something off, just fix it... make it much better with the animations"; the old screens' look stays). Read in the code, not on a phone yet:
+    - **A hurried double tap does one thing.** On "Log set" the second half landed on Skip, which stands in the same place, and the rest was gone; on Skip it logged the next set. On a row's tick it logged the set and took it back. On Log in
+      Add food it could log the food twice, on "Copy to today" copy it twice, and on "Add food" the sheet blinked and began again. Sheets and pop-ups on their way out now take a tap and do nothing with it.
+    - **One sheet opening another** (a menu, then its form) blinked: the old one was gone at once. Now it goes down while the new one comes up.
+    - **The Coach, its settings and its memory** close on the same spring as every other sheet; they started slowly and sped up, the only ones that did. A long memory list was half in sight when it opened and blinked away at the end.
+    - **A note thrown down** goes on down; it turned round and came up while it faded.
+    - The workout's summary touched while it closes goes on closing (from `6eb33ab9` it would have come back up).
     The other red one, "no freeze", was the test: after the restart it opened Aven 40 s in, with Android still starting (load 33).
     It took the load's mean of the last minute for quiet. It now waits at least 100 s.
     After one set of pull-ups at +20 kg × 6 the next workout asked for +12.5 kg × 8: not from the rep range, but because a workout with under half its sets done was always looked past. Now a first set heavier and stronger than asked

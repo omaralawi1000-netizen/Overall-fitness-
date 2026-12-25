@@ -4,7 +4,7 @@
 // land, open or gone. The shade behind it is tied to where it is, so it lifts with the finger. A tap on the shade, the
 // close button or Android's back close it the same way. It rides above the keyboard; a `tall` sheet fills the height
 // at once and stays put, so the keyboard covers its lower part. All on the UI thread.
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, interpolate, Extrapolation, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -13,7 +13,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { projection, rubberClamp, rubberClampSlope } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
-import { back, dropSheet, useNav } from '../nav';
+import { back, dropSheet, useNav, type SheetEntry } from '../nav';
 import { haptic } from './haptics';
 import { Icon } from './Icon';
 import { Press } from './Press';
@@ -22,13 +22,21 @@ import { SIZE, TYPE, useLook } from './theme';
 interface Ctl { y: SharedValue<number>; h: SharedValue<number>; closing: SharedValue<boolean>; close: (velocity?: number) => void }
 const SheetCtl = createContext<Ctl | null>(null);
 
+/** The open sheet. One that opens another in its place goes down while the new one comes up, instead of blinking away. */
 export function SheetHost() {
   const { sheet } = useNav();
-  if (!sheet) return null;
-  return <Host key={sheet.id} id={sheet.id} render={sheet.render} tall={!!sheet.tall} />;
+  const [before, setBefore] = useState<SheetEntry[]>([]);
+  const last = useRef(sheet);
+  if (last.current !== sheet) {
+    const was = last.current;
+    last.current = sheet;
+    if (was && sheet) setBefore((b) => [...b, was]);
+  }
+  const gone = (id: number) => { dropSheet(id); setBefore((b) => (b.some((s) => s.id === id) ? b.filter((s) => s.id !== id) : b)); };
+  return <>{[...before, ...(sheet ? [sheet] : [])].map((s) => <Host key={s.id} id={s.id} render={s.render} tall={!!s.tall} replaced={s !== sheet} onGone={gone} />)}</>;
 }
 
-function Host({ id, render, tall }: { id: number; render: (close: () => void) => ReactNode; tall: boolean }) {
+function Host({ id, render, tall, replaced, onGone }: { id: number; render: (close: () => void) => ReactNode; tall: boolean; replaced: boolean; onGone: (id: number) => void }) {
   const look = useLook();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -37,6 +45,7 @@ function Host({ id, render, tall }: { id: number; render: (close: () => void) =>
   const y = useSharedValue(height);
   const opened = useSharedValue(false);
   const closing = useSharedValue(false);
+  const [going, setGoing] = useState(false);
   const kb = useReanimatedKeyboardAnimation();
 
   const ctl = useMemo<Ctl>(() => ({
@@ -45,7 +54,8 @@ function Host({ id, render, tall }: { id: number; render: (close: () => void) =>
       'worklet';
       if (closing.value) return;
       closing.value = true;
-      y.value = withSpring(h.value + 40, { ...springs.sheet, velocity, overshootClamping: true }, (done) => { if (done) scheduleOnRN(dropSheet, id); });
+      scheduleOnRN(setGoing, true);
+      y.value = withSpring(h.value + 40, { ...springs.sheet, velocity, overshootClamping: true }, (done) => { if (done) scheduleOnRN(onGone, id); });
     },
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -53,6 +63,7 @@ function Host({ id, render, tall }: { id: number; render: (close: () => void) =>
     back.closeSheet = mine;
     return () => { if (back.closeSheet === mine) back.closeSheet = null; };
   }, [ctl]);
+  useEffect(() => { if (replaced) ctl.close(0); }, [replaced, ctl]);
 
   const shade = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, Math.max(1, h.value)], [1, 0], Extrapolation.CLAMP) }));
   // keyboard height is negative while it is open
@@ -60,11 +71,12 @@ function Host({ id, render, tall }: { id: number; render: (close: () => void) =>
   const close = () => ctl.close(0);
   return (
     <SheetCtl.Provider value={ctl}>
-      <View style={StyleSheet.absoluteFill}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: look.scrim }, shade]}>
+      <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+        <Animated.View pointerEvents={replaced ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, { backgroundColor: look.scrim }, shade]}>
           <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={close} />
         </Animated.View>
-        <Animated.View
+        {/* going down it takes what still lands on it and does nothing with it: a second tap on Log is not a second food */}
+        <Animated.View pointerEvents={going ? 'box-only' : 'auto'}
           onLayout={(e) => {
             h.value = e.nativeEvent.layout.height;
             // the first layout opens it: from just below its own height, so it never jumps
