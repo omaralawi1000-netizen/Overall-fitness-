@@ -14,7 +14,7 @@ import kotlin.math.min
 class Heap {
   @JvmField val box = FloatArray(4 * MOST); @JvmField val form = FloatArray(4 * MOST); @JvmField val tint = FloatArray(4 * MOST); @JvmField var n = 0
   fun top(i: Int = 0) = box[i * 4 + 1] - box[i * 4 + 3]
-  companion object { const val MOST = 24 }
+  companion object { const val MOST = LandInput.PANES }
 }
 
 /**

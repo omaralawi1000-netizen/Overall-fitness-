@@ -32,6 +32,13 @@ land = land.replace(/(texture\(uAX, vec2\([^;]*?), 0\.5\)\)/g, '$1, 0.5 / 257.0)
 // the land that answers the Coach's voice: only where VOICE is asked for. Elsewhere it is a plain nought, so the chip leaves all of it out
 land = swap(land, 'uniform vec4 uVk;', '\n#ifdef VOICE\nuniform vec4 uVk;\n#else\nconst vec4 uVk = vec4(0.0);\n#endif\n');
 
+// A phone may allow a program as few as 224 numbers (a single float counts as four). The sketch keeps room for 24 panes of glass and packs the
+// rest together; the app never has more than 20 (LandInput.PANES), which leaves its last pass with 219. The gym's own room and wood aren't here at all.
+for (const n of ['uHb[24]', 'uHm[24]', 'uHt[24]']) land = swap(land, `uniform vec4 ${n};`, `uniform vec4 ${n.replace('24', '20')};`);
+if (land.split('NL(24)').length !== 3) throw new Error('the sketch goes through its panes of glass another way now');
+land = land.replaceAll('NL(24)', 'NL(20)');
+land = swap(land, 'uniform float uWood;', 'const float uWood = 0.0;'); if (land.includes('uniform vec4 uGf;')) land = swap(land, 'uniform vec4 uGf;', 'const vec4 uGf = vec4(1.0);');
+
 const places = read('places.js'), home = read('home.js'), shared = read('shared.js');
 const T = run(`${between(places, 'const DEF = {', '// the 30 brightest stars')}
   ${between(places, 'const BRIGHT = ', '// the night\'s view')}
@@ -48,6 +55,10 @@ const H = run(`${between(home, 'const WOOD = ', '// gap: as wide')}
   ({ WOOD, LAND, FEET, DRY, SHADE, DARKG, INKL, INKD, INK, PAL })`);
 const G = run(`(${home.match(/LIGHT = (\{"al".*?\})[,;]/s)[1]})`);
 const EL = run(`(${(home.match(/\bEL = (\[[^\]]*\])/) || read('health.js').match(/\bEL = (\[[^\]]*\])/))[1]})`);
+// The words beside the number lay on the windmills' sails and on the green mountain, where nobody can read them: there they stand on one line above it,
+// as they do at the cliffs. (Until the sketch has it too.)
+for (const k of ['ba', 'tr']) H.LAND[k].lab = 1;
+H.LAND.ba.dx = -0.06;   // and the last digit doesn't lie on a sail either
 for (const p of T.PLACES) {
   const k = p.prefix;
   p.dusk = T.DUSK[T.DUSK_OF[k]]; p.stand = H.LAND[k]; p.feet = H.FEET[k]; p.dry = H.DRY[k] || 0; p.shade = H.SHADE[k] || 0; p.darkGround = H.DARKG[k] || 0;

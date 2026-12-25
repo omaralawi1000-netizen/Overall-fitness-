@@ -21,7 +21,7 @@ class LandInput {
   val guard = v("uInkG", 4)
   // glass that the land draws itself (off while the count in glassN is 0)
   val barBox = v("uGl", 4, 4); val barR = v("uGr", 4); val barA = v("uGa", 4); val barW = v("uGw", 4); val light = v("uGx", 4); val touch = v("uTch", 3)
-  val frost = v("uFrostA", 1); val boxes = v("uHb", 4, 24); val boxM = v("uHm", 4, 24); val boxT = v("uHt", 4, 24); val boxN = v("uHn", 4); val openA = v("uHa", 1)
+  val frost = v("uFrostA", 1); val boxes = v("uHb", 4, PANES); val boxM = v("uHm", 4, PANES); val boxT = v("uHt", 4, PANES); val boxN = v("uHn", 4); val openA = v("uHa", 1)
   val ground = v("uHe", 4); val glass = v("uHz2", 4); val keep = v("uHz3", 1); val glassSky = v("uGlassSky", 3); val top = v("uTop", 1); val dim = v("uDim", 1)
   val pill = v("uPl", 4); val pillM = v("uPm", 4)
 
@@ -61,5 +61,5 @@ class LandInput {
   /** By the name the shaders know it by (for pictures that repeat the sketch's). */
   internal fun set(name: String, x: FloatArray) { all.find { it.name == name }?.let { System.arraycopy(x, 0, it.v, 0, minOf(x.size, it.v.size)) } }
   internal fun tell(u: Uniforms) { for (i in all.indices) u.fv(all[i].name, all[i].comps, all[i].v) }
-  companion object { const val HOLES = 26 }
+  companion object { const val HOLES = 26; /** So many panes of glass at most (export-land.cjs, glass.agsl). */ const val PANES = 20 }
 }
