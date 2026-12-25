@@ -50,6 +50,7 @@ class LabActivity : Activity() {
   private fun bare() {
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); val a = window.attributes; val d = if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
     d?.let { val now = it.mode; a.preferredDisplayModeId = it.supportedModes.filter { m -> m.physicalWidth == now.physicalWidth && m.physicalHeight == now.physicalHeight }.maxBy { m -> m.refreshRate }.modeId }; window.attributes = a
+    if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
     if (Build.VERSION.SDK_INT >= 30) { window.setDecorFitsSystemWindows(false); window.decorView.post { window.insetsController?.hide(WindowInsets.Type.statusBars()) } } else @Suppress("DEPRECATION") run { window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION }
   }
   private fun ask() {
