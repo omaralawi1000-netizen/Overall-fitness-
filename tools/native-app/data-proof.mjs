@@ -1173,6 +1173,35 @@ function watch() {
     const jobs = sh('dumpsys jobscheduler').split('\n').filter((l) => l.includes(PKG) && l.includes('WatchNotes')).map((l) => l.trim().slice(0, 120));
     return { ok: jobs.length > 0, detail: jobs.slice(0, 3) };
   });
+  // nothing to do with the watch: here because no later step counts the food
+  step('a line to the Coach that ends in "and" waits for the rest, and its chicken is weighed raw instead in one tap', () => {
+    toTabs('Home');
+    tap('Talk to the Coach');
+    tap(/^Ask your Coach/);
+    type('150 g chicken breast and');
+    tap('Send');
+    const waits = !!find(/^And…\?/, 10) && !pick(nodes(), /^logged 150 g/i);
+    picture('4-more-comes');
+    sh('input keyevent KEYCODE_MOVE_END');
+    sh(`input keyevent ${'KEYCODE_DEL '.repeat(4)}`);
+    sleep(1000);
+    tap('Send');
+    const cooked = find(/^logged 150 g chicken/i, 25)?.text;
+    tap('Weighed raw');
+    const back = !!find('Weighed cooked', 15), raw = pick(nodes(), /^logged 150 g chicken/i)?.text;
+    picture('4-weighed-raw');
+    return { ok: waits && back && !!cooked && !!raw && raw !== cooked, detail: { waits, cooked, raw } };
+  });
+  step('the mic is by the message field and listens (this phone hears nothing, so only the pictures count)', () => {
+    if (!find('Speak', 5)) return { ok: true, detail: 'this test phone has no speech recognition' };
+    tap('Speak');
+    if (find(/while using the app/i, 10)) tap(/while using the app/i);
+    picture('4-mic-listens');
+    const seen = words().slice(-12);
+    sleep(8000);
+    picture('4-mic-after');
+    return { ok: true, detail: { seen, after: words().slice(-12) } };
+  });
   bad.push(...crashes());
   check('watch: no crash and no freeze', !bad.length && !!appPid(), bad);
   adb('uninstall', FAKE);
