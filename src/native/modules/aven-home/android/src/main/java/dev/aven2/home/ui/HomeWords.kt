@@ -65,7 +65,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   private val date = object : Piece() {
     val v = Voice<Line>(); private var txt = ""
     fun step(t: Told, dt: Float) {
-      val real = t.moments[t.now].hour.let { stage.plan.hours.getOrElse(t.now) { _ -> it } }; val runs = stage.rounds; val off = runs || abs(stage.track.pos.v - stage.track.slot(t.now)) > 0.04f; val h = stage.light.hour.toDouble(); val m = (h * 60).roundToInt()
+      val real = t.moments[t.now].hour.let { stage.plan.hours.getOrElse(t.now) { _ -> it } }; val runs = stage.rounds; val off = runs || abs(stage.track.pos.v - stage.track.slot(t.now)) > 0.04f; val h = stage.light.hour.toDouble(); val m = if (abs(h - real) < 1 / 60.0) (real * 60 + 1e-6).toInt() else (h * 60).roundToInt()   // now is what the phone's own clock says: 10:14 until it is 10:15
       fun hour(): Line { val s = "%02d:%02d".format(m / 60 % 24, m % 60); return Line(kit.words(s, "date"), if (runs) null else kit.words(t.away(h - real), "dateMore")) }
       if (v.step(if (off) "hour" else t.date, 0, true, dt) { if (off) hour() else Line(kit.words(t.date, "date"), null) }) again()
       if (off && v.about == 0 && v.key == "hour") { now = hour(); val s = now!!.main.text + (now!!.rest?.text ?: ""); if (s != txt) { txt = s; again() } } else now = v.now
