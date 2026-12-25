@@ -61,5 +61,9 @@ class Digits(json: String) {
     to.move(x + a, t); to.line(e - a, t); to.cubic(e - a * c, t, e, t + b * c, e, t + b); to.line(e, y - b); to.cubic(e, y - b * c, e - a * c, y, e - a, y); to.line(x + a, y); to.cubic(x + a * c, y, x, y - b * c, x, y - b); to.line(x, t + b); to.cubic(x, t + b * c, x + a * c, t, x + a, t); to.close()
     if (ch == ',') { to.move(x + w * 0.4f, y - h / 2); to.line(e, y - h / 2); to.line(e, y); to.line(x + w * 0.52f, y + h * 1.2f); to.line(x + w * 0.1f, y + h * 1.2f); to.close() }
   }
-  private companion object { const val DOT = 0.141f;  const val STEPS = 8; const val SHORT = 0.535f; const val LINE = 0.96f; const val LONG = 1.49f }
+  companion object {
+    private const val DOT = 0.141f; private const val STEPS = 8; private const val SHORT = 0.535f; private const val LINE = 0.96f; private const val LONG = 1.49f
+    /** Round the number, with room for the finger: where a glass that comes out of it begins. */
+    fun round(land: List<Ink>, out: FloatArray) { if (land.isEmpty()) return; val a = land.minOf { it.x }; val b = land.maxOf { it.right }; val e = land.maxOf { it.y }; val h = land.maxOf { it.h }; out[0] = a - 16; out[1] = e - h - 16; out[2] = b - a + 32; out[3] = h + 32 }
+  }
 }

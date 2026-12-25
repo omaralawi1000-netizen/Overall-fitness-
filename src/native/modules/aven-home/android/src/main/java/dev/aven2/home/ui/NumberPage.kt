@@ -12,7 +12,7 @@ import kotlin.math.max
  * else (the week behind "3 sessions"), the number goes down behind the land instead, as it does for any page.
  */
 class NumberPage(private val screen: HomeScreen, digits: String) {
-  private val lib by lazy { Digits(digits) }; private val stage get() = screen.stage; private val s get() = screen.widgets; private val kit get() = screen.kit
+  internal val lib by lazy { Digits(digits) }; private val stage get() = screen.stage; private val s get() = screen.widgets; private val kit get() = screen.kit
   private var face: Face? = null; private var page: Page? = null; private var of = -1; private var land: List<Digits.Ink> = emptyList(); private var ends: List<Digits.Ink> = emptyList()
   /** Is the page that is open the number's? */
   val on get() = s.opened != null && s.fromNumber
@@ -39,13 +39,11 @@ class NumberPage(private val screen: HomeScreen, digits: String) {
     if (!alike()) { land = land.filter { !it.mark }; ends = ends.filter { !it.mark } }   // a point only one of them has, as in 1,780
     same = now.isNotEmpty() && alike(); if (was && !same && s.page.v > 0.9f) stage.number.hide.at(1f)
   }
-  /** Round the number, with room for the finger: where the glass begins. */
-  private fun box(out: FloatArray) { if (land.isEmpty()) return; val a = land.minOf { it.x }; val b = land.maxOf { it.right }; val e = land.maxOf { it.y }; val h = land.maxOf { it.h }; out[0] = a - 16; out[1] = e - h - 16; out[2] = b - a + 32; out[3] = h + 32 }
 
   /** They stand exactly on the land's own digits before they change places with them, and exactly on the written ones at the other end: never two numbers beside each other. */
   private fun wayOf(q: Float) = clamp((q - 0.02f) / 0.965f)
   /** Before the widgets take their step. */
-  fun step() { if (!on) { s.flies = false; stage.shown = 1f; stage.said = 1f; same = false; return }; look(); box(s.home); s.flies = same; stage.shown = if (same) 1 - sm(0.01f, 0.02f, q) else 1f; stage.said = 1 - sm(0f, 0.10f, q) }
+  fun step() { if (!on) { s.flies = false; stage.shown = 1f; stage.said = 1f; same = false; return }; look(); Digits.round(land, s.home); s.flies = same; stage.shown = if (same) 1 - sm(0.01f, 0.02f, q) else 1f; stage.said = 1 - sm(0f, 0.10f, q) }
   /** Its words and rows, still in their place. */
   val body = Body()
   inner class Body internal constructor() : Piece() {

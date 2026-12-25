@@ -65,7 +65,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private val density = resources.displayMetrics.density; private val calm = Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled(); internal val screen = HomeScreen(parts.kit, parts.places, parts.type, parts.digits, calm); private val board = PhoneBoard(); private val pen = Pen(parts.kit).also { it.board = board; it.density = density }
   @Volatile private var behind: Behind? = null
   internal val land = LandThread(parts.places, parts.pictures, parts.type, parts.kept, parts.worker, !glassInLand, object : LandThread.Told {
-    override fun behind(b: Behind) { if (behind == null) post { clear() }; behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation() } }
+    override fun behind(b: Behind) { if (behind == null) post { clear() }; behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation(); if (screen.panes.small.n > 0) g.small.postInvalidateOnAnimation() } }
     override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); post { screen.stage.lit = true; opening?.leave(); opening = null; if (glassInLand) clear(); wake(); onLand() } } }
     override fun picture(begun: Long, done: Long, chip: Long) { watcher?.picture(begun, done, chip) }
     override fun next(place: Int, ready: Boolean) { post { screen.next(place, ready); asked = -2; if (!ready) prepare(); wake() } }
@@ -94,7 +94,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   var onFail: (Throwable) -> Unit = {}
   private var stands: Standing? = null
   private val surface = SurfaceView(context); private val glass = if (!glassInLand && Build.VERSION.SDK_INT >= 33) Glass(parts.glass) else null
-  private val words = Layer(); private val faces = Layer(true); private val front = Over(true); private val top = Layer(); private val page = Over(false); private val last = Layer(cuts = false); private val hole = Path(); private var holed = false; private var built = -1; private var data = ""; private var topInset = 0; private var bottomInset = 0; private var ticking = false; private var shown = false; private var waits = false
+  private val words = Layer(); private val faces = Layer(true); private val front = Over(true); private val top = Layer(); private val page = Over(false); private val last = Layer(cuts = false); private val small = Layer(cuts = false); private val hole = Path(); private var holed = false; private var built = -1; private var data = ""; private var topInset = 0; private var bottomInset = 0; private var ticking = false; private var shown = false; private var waits = false
 
   init {
     clipChildren = false; setWillNotDraw(true); land.rim = parts.look.glass("blurRim"); screen.stage.clear = false; screen.stage.lit = false
@@ -103,8 +103,8 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
       override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) { land.surface(h.surface, w, hh, w / density, density); wake() }
       override fun surfaceDestroyed(h: SurfaceHolder) = land.gone()
     })
-    for (v in listOfNotNull(surface, glass?.under, words, faces, glass?.front, front, glass?.bar, top, glass?.over, page, last)) addView(v)
-    for (q in screen.words.below) words.addView(PieceView(q)); for (q in screen.onBar) top.addView(PieceView(q)); last.addView(PieceView(screen.plus)); screen.stage.feel = { if (it > 0) performHapticFeedback(if (it > 5) HapticFeedbackConstants.VIRTUAL_KEY else HapticFeedbackConstants.CLOCK_TICK) }
+    for (v in listOfNotNull(surface, glass?.under, words, faces, glass?.front, front, glass?.bar, top, glass?.over, page, last, glass?.small, small)) addView(v)
+    for (q in screen.words.below) words.addView(PieceView(q)); for (q in screen.onBar) top.addView(PieceView(q)); last.addView(PieceView(screen.plus)); small.addView(PieceView(screen.small)); small.addView(PieceView(screen.small.digits)); screen.stage.feel = { if (it > 0) performHapticFeedback(if (it > 5) HapticFeedbackConstants.VIRTUAL_KEY else HapticFeedbackConstants.CLOCK_TICK) }
   }
 
   // ---------- what it shows ----------
@@ -150,13 +150,13 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   /** For tries: another time of day than the real one, in ms ahead of it. */
   internal var clockOff = 0.0
   private fun show() {
-    val w = screen.widgets; if (glassInLand) cut(); words.show(); top.show(); last.show()
+    val w = screen.widgets; if (glassInLand) { cut(); screen.small.solid = screen.panes.over.n > 0 }; words.show(); top.show(); last.show(); small.show()
     for (i in 0 until faces.childCount) { val v = faces.getChildAt(i) as PieceView; val c = (v.q as? FacePiece)?.cell; if (c != null && (c === w.openedIn || c === w.lead || c === w.weigh.cell)) v.hide() else v.show() }
     faces.melt(); front.show(); page.show(); glass?.show()
   }
   /** Where the land draws the glass itself, what lies on top has to take the words under it away. */
   private fun cut() {
-    val p = screen.panes; val h = if (p.over.n > 0) p.over else if (p.hand.n > 0) p.hand else null; if (h == null && !holed) return; holed = h != null; hole.rewind()
+    val p = screen.panes; val h = if (p.over.n > 0) p.over else if (p.hand.n > 0) p.hand else if (p.small.n > 0) p.small else null; if (h == null && !holed) return; holed = h != null; hole.rewind()
     if (h != null) { val b = h.box; val r = h.form[0]; hole.addRoundRect(b[0] - b[2], b[1] - b[3], b[0] + b[2], b[1] + b[3], r, r, Path.Direction.CW) }; words.invalidate(); faces.invalidate(); top.invalidate()
   }
   override fun onAttachedToWindow() { super.onAttachedToWindow(); seen() }
@@ -253,14 +253,15 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     val front = Sheet { c, b -> stands(c, b, p.hand) }
     val bar = Sheet { c, b -> val f = screen.stage.frame; barOf.draw(c, b, 0f, (f.bar - 8) * density, width.toFloat(), (f.bar + 68) * density) { t -> p.bar(t, b.sheet) } }
     val over = Sheet { c, b -> stands(c, b, p.over) }
+    val small = Sheet { c, b -> if (p.smallDark > 0.002f) { dark.color = (p.smallDark * 255).roundToInt() shl 24; c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dark) }; stands(c, b, p.small) }
     /** What stands higher than the rest, with the shadow it throws round itself. */
     private fun stands(c: Canvas, b: Behind, q: Heap) {
       if (q.n == 0) return; val s = 90 * density; if (screen.widgets.page.v < 0.9999f || screen.widgets.whole.v < 0.9999f || q !== p.over) pane(q, 0) { l, t, r, e -> shade.draw(c, b, l - s, t - s, min(width.toFloat(), r + s), min(height.toFloat(), e + s)) { k -> p.shadeOf(q, k, b.sheet) } }; for (i in q.n - 1 downTo 0) glass(c, b, q, i)
     }
     private fun glass(c: Canvas, b: Behind, q: Heap, i: Int) { if (q.form[i * 4 + 1] > 0.004f) pane(q, i) { l, t, r, e -> one.draw(c, b, l, t, r, e) { k -> p.one(q, i, k, b.sheet) } } }
     private inline fun pane(q: Heap, i: Int, draw: (Float, Float, Float, Float) -> Unit) { val b = q.box; val k = i * 4; draw(floor(b[k] - b[k + 2]) - 2, floor(b[k + 1] - b[k + 3]) - 2, ceil(b[k] + b[k + 2]) + 2, ceil(b[k + 1] + b[k + 3]) + 2) }
-    private var hadFront = false; private var hadOver = false
-    fun show() { under.invalidate(); bar.invalidate(); if (p.hand.n > 0 || hadFront) front.invalidate(); hadFront = p.hand.n > 0; if (p.over.n > 0 || hadOver) over.invalidate(); hadOver = p.over.n > 0 }
+    private var hadFront = false; private var hadOver = false; private var hadSmall = false
+    fun show() { under.invalidate(); bar.invalidate(); if (p.hand.n > 0 || hadFront) front.invalidate(); hadFront = p.hand.n > 0; if (p.over.n > 0 || hadOver) over.invalidate(); hadOver = p.over.n > 0; if (p.small.n > 0 || hadSmall) small.invalidate(); hadSmall = p.small.n > 0 }
 
     /** One of its programs. */
     inner class Pane(code: String) {

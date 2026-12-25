@@ -7,6 +7,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * Everything that moves on Home is one of these, so it can be caught and turned round at any moment and goes on with the
@@ -56,6 +57,30 @@ class Roll {
     repeat(n) { vel += (-w * w * (now - end) - 2 * w * vel) * h; now += vel * h }; if (abs(now - end) < 0.2f && abs(vel) < 6f) at(end)
   }
   private companion object { const val SLOWS = 2.3f }   // as far as Android's own lists go with the same push
+}
+
+/** A wheel he turns, in lines: it goes on by itself and always comes to rest on one of them. turns: after the last line comes the first, so it never ends. */
+class Reel(private val calm: Boolean = false) {
+  private class Way(val to: Float, val a: Float, val b: Float, val k: Float) { var x = 0f }
+  private var way: Way? = null; private var least = 0; private var most = 0; private var turns = false
+  /** Where it stands. */
+  var pos = 0f; private set
+  fun set(least: Int, most: Int, at: Int, turns: Boolean = false) { this.least = least; this.most = most; this.turns = turns; at(at.toFloat()) }
+  fun at(x: Float) { pos = x; way = null }
+  private fun line(x: Float) = x.roundToInt().let { if (turns) it else it.coerceIn(least, most) }
+  val rolls get() = way != null
+  /** The line that is in the middle now, and the one it will come to rest on. */
+  val near get() = line(pos); val aim get() = way?.to?.roundToInt() ?: near
+  /** Under the finger; past an end it gives a little. */
+  fun hold(x: Float) { way = null; pos = if (turns) x else if (x > most) most + (x - most) * 0.3f else if (x < least) least - (least - x) * 0.3f else x }
+  /** A finger lands on it. True when that caught it on its way; one that was about to rest is there already. */
+  fun stop(): Boolean { val m = way ?: return false; way = null; if (abs(m.to - pos) > 0.25f) return true; pos = m.to; return false }
+  /** On to a line, where it comes to rest; v: how fast it is, in lines a second; k: how soon. */
+  fun roll(to: Float, v: Float = 0f, k: Float = 0f) {
+    val t = line(to).toFloat(); if (calm) return at(t); val d = abs(t - pos)
+    val q = if (k > 0f) k else if (d <= 1.2f) 13f else clamp(1.7f * abs(v) / max(1f, d), 4.5f, 14f); val a = pos - t; way = Way(t, a, v + q * a, q)
+  }
+  fun step(dt: Float) { val m = way ?: return; m.x += dt; val y = (m.a + m.b * m.x) * exp(-m.k * m.x); pos = m.to + y; if (abs(y) < 0.004f && m.x > 0.05f) at(m.to) }
 }
 
 /** The last moment of a finger's way, to know how fast it lets go. */

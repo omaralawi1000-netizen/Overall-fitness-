@@ -42,6 +42,8 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   val roll = Roll(); val rolled get() = if (page.t > 0f || roll.now < 0f) roll.now else roll.now * clamp(page.v * 1.25f - 0.22f)
   /** The small pop-up where he scrolls to his weight, out of the widget with his weight. */
   val weigh = Weigh(stage, look, springs, calm)
+  /** The small pop-up for one thing he sets or writes down, over whatever is open. */
+  val small = Small(stage, look, springs, calm)
   /** What lies over everything else: the page, that pop-up, the panel with the other widgets, or the one in his hand. */
   val over = FloatArray(4); var onTop = NOTHING; private set
   /** The one in his hand, or on its way out of the panel. */
@@ -104,7 +106,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
 
   fun step(dt: Float, now: Double) {
     val go = cells.busy; if (go || moved) cells.tick(now); moved = go
-    roll.step(dt); weigh.step(dt, now); val up = stage.list.v > (if (parted) 0.54f else 0.64f); if (up != parted) { parted = up; stage.feel(5); val s = look.spring(if (up) "part" else "join"); part.damp = s[1]; part.to(if (up) 1f else 0f, s[0]) }
+    roll.step(dt); weigh.step(dt, now); small.step(dt, now); val up = stage.list.v > (if (parted) 0.54f else 0.64f); if (up != parted) { parted = up; stage.feel(5); val s = look.spring(if (up) "part" else "join"); part.damp = s[1]; part.to(if (up) 1f else 0f, s[0]) }
     if (opened != null && page.t == 0f && page.still) { openedIn?.open = false; opened = null; openedIn = null; fromNumber = false }
     if (openedIn != null && openedIn !in cells.all) openedIn = opened?.let { cells.cell(it) }
     stage.number.hide.aim(if (opened != null && !flies && page.t > 0f && whole.t > 0.5f) 1f else 0f, if (page.t > 0f) 0.55f else 0.62f)   // a whole page takes the number's place: it sets behind the land, and rises again with the way back
@@ -142,17 +144,17 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   /** The page of the big number: always a whole one, out of the place where the number stands (home). */
   fun openNumber(id: String) { if (opened != null) return; opened = id; openedIn = null; fromNumber = true; page.at(0f); roll.at(0f); whole.at(1f); val s = look.spring("open"); page.damp = s[1]; page.to(1f, s[0]); stage.feel(6) }
   /** Shut at once, while nobody looks: the widgets are in the pill again. */
-  fun shut() { openedIn?.open = false; opened = null; openedIn = null; fromNumber = false; held = false; dragging = false; rolling = false; rising = false; weigh.shut(); page.at(0f); whole.at(1f); roll.at(0f); parted = false; part.at(0f) }
+  fun shut() { openedIn?.open = false; opened = null; openedIn = null; fromNumber = false; held = false; dragging = false; rolling = false; rising = false; weigh.shut(); small.shut(); page.at(0f); whole.at(1f); roll.at(0f); parted = false; part.at(0f) }
   /** The same glass goes on to the whole page. */
   fun full(vel: Float = whole.vel) { if (!isPop) return; val s = look.spring("full"); whole.to(1f, s[0], vel); stage.feel(6) }
   fun close(vel: Float = page.vel) { if (opened == null) return; val s = look.spring(if (whole.v < 0.5f) "closePop" else "close"); page.damp = s[1]; page.to(0f, s[0], vel) }
 
   // ---------- the finger on a page: it holds the page's own spring, on the way up, on the way down and when it stands ----------
-  private var held = false; private var dragging = false; private var rolling = false; private var rising = false; private var small = false; private var r0 = 0f; private var after = false; private var px = 0f; private var py = 0f; private var p0 = 0f; private val trace = Trace()
-  private val way get() = f.h * if (small) 0.42f else 0.62f; private val rise get() = max(120f, pop[1])
+  private var held = false; private var dragging = false; private var rolling = false; private var rising = false; private var popped = false; private var r0 = 0f; private var after = false; private var px = 0f; private var py = 0f; private var p0 = 0f; private val trace = Trace()
+  private val way get() = f.h * if (popped) 0.42f else 0.62f; private val rise get() = max(120f, pop[1])
   /** True when this finger belongs to the page. */
   fun down(x: Float, y: Float, t: Double): Boolean {
-    if (opened == null || (page.t == 0f && !inside(x, y))) return false; held = true; dragging = false; after = false; rising = false; small = whole.t < 0.5f || whole.v < 0.5f; rolling = !roll.still; if (rolling) { r0 = roll.now; roll.at(r0) }; px = x; py = y; trace.start(x, y, t); return true
+    if (opened == null || (page.t == 0f && !inside(x, y))) return false; held = true; dragging = false; after = false; rising = false; popped = whole.t < 0.5f || whole.v < 0.5f; rolling = !roll.still; if (rolling) { r0 = roll.now; roll.at(r0) }; px = x; py = y; trace.start(x, y, t); return true
   }
   fun inside(x: Float, y: Float) = x >= over[0] && x < over[0] + over[2] && y >= over[1] && y < over[1] + over[3]
   fun move(x: Float, y: Float, t: Double) {
@@ -161,7 +163,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
     if (rising) { whole.hold(clamp(-dy / rise)); return }
     if (!dragging) {
       if (hypot(dx, dy) < 7 || abs(dy) < abs(dx) * 0.8f) return
-      if (small && dy < 0 && page.t > 0f && page.v > 0.9f) { rising = true; py = y; return }
+      if (popped && dy < 0 && page.t > 0f && page.v > 0.9f) { rising = true; py = y; return }
       if (page.v > 0.999f && page.t > 0f && whole.v > 0.999f && (dy < 0 || roll.now > 0.5f)) { if (roll.most <= 0f && dy < 0) return; rolling = true; r0 = roll.now; py = y; return }
       dragging = true; py = y; p0 = min(1f, page.v)
     }

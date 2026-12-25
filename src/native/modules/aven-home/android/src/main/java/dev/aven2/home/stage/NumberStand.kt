@@ -38,6 +38,8 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   val hide = springs.spring(1f, 0.9f); val press = springs.spring(0f, 0.26f); private val change = springs.spring(0f, "number")
   var frame = Frame(412f, 892f, 3f); private set
   var place = look.places[0]; private set
+  /** Its own digits are away, on a page or in the alarm: a new number is there at once, so they come back into that one. */
+  var unseen = false
   /** While he is on his way to another place. The number is lifted off the line it stood on, carried, and set down on the next one. */
   var flight: Flight? = null
   /** Held, or on its way in a moment: it has come off its line. */
@@ -71,7 +73,7 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
     if (changing == i) { if (texts[lay[i]]!!.text == want) { change.to(0f); return }; if (texts[spare]?.text == want) { change.to(1f); return } }
     if (changing >= 0) endChange(); if (texts[lay[i]]?.text == want) return
     if (texts[spare]?.text != want || texts[spare]?.cap != frame.cap) texts[spare] = make(want)
-    if (track.near != i) { val o = lay[i]; lay[i] = spare; spare = o; return }   // nobody is looking at it
+    if (track.near != i || unseen) { val o = lay[i]; lay[i] = spare; spare = o; return }   // nobody is looking at it
     changing = i; change.at(0f); change.to(1f, 0.62f)
   }
   private fun endChange() { if (changing < 0) return; if (change.t == 1f) { val o = lay[changing]; lay[changing] = spare; spare = o }; changing = -1; change.at(0f) }

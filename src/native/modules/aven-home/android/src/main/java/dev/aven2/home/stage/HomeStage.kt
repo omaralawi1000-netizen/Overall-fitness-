@@ -202,7 +202,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
     if (l.still || !opened) bright = if (moment == plan.now) nowBright() else elev >= th else if (if (bright) elev < th - 0.25f else elev > th + 0.25f) bright = !bright
     val want = brightAt(moment); if (!opened) { day.at(if (want) 1f else 0f); opened = true } else if (want != (day.t > 0.5f) && (if (want) elev > th - 1 else elev < th + 1)) turn(want, if (track.target == plan.now && track.hop == null && track.pos.still) 1.1f else 0.34f)   // slower when it is the evening itself that comes
     wanted = if (round != null) bright else want; if (day.still) litBy = moment
-    glassFor(); guardStep(dt); number.step(elev, up, carry()); while (rings.isNotEmpty() && now - rings.first().t > 4200) rings.removeFirst()
+    glassFor(); guardStep(dt); number.unseen = shown <= 0.001f; number.step(elev, up, carry()); while (rings.isNotEmpty() && now - rings.first().t > 4200) rings.removeFirst()
   }
   private fun before(now: Double) {
     val p = pull.v; val out = ofBefore >= 0; before.step(p); if (out) says = p > (if (says) 0.18f else 0.30f); if (lands && p > 0.85f) { lands = false; feel(12) }; if (out && how != PULL && now - stirred > 20000) shutBefore(0.5f)
@@ -227,6 +227,8 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   /** What the glass is made of now: through, darkest, keep, sky r g b. */
   fun glassLook(out: FloatArray) { for (i in 0..5) out[i] = look3[i].v }
 
+  /** Something small is open over the day he looks at: it doesn't go back to now meanwhile. */
+  fun stays(on: Boolean, now: Double) { if (stay && !on) stirred = now; stay = on }
   /** A finger that hasn't moved yet: it may still be a tap. */
   val pressing get() = how == 0
   /** How much there is of the big number, and of the words beside it: less while its own digits are on their way to a page. */

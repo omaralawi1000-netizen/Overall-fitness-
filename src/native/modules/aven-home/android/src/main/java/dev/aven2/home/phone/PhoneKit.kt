@@ -76,15 +76,15 @@ internal class PhoneBoard : Board {
   }
   /** Android counts a shadow's width its own way; this is the one that looks as wide as in the sketch. */
   private fun wide(blur: Float) = ((blur / 2 - 0.5f) / 0.57735f).coerceAtLeast(0.1f)
-  override fun melt(wide: Float, a0: Float, a1: Float, b0: Float, b1: Float, draw: () -> Unit) {
-    val top = a1 > 0; c.save(); c.clipRect(0f, if (top) a1 else -FAR, wide, b0); draw(); c.restore(); strip(foot, wide, b0, b1, draw); if (top) strip(head, wide, a1, a0, draw)
+  override fun melt(wide: Float, a0: Float, a1: Float, b0: Float, b1: Float, even: Boolean, draw: () -> Unit) {
+    val top = a1 > 0; c.save(); c.clipRect(0f, if (top) a1 else -FAR, wide, b0); draw(); c.restore(); strip(foot, wide, b0, b1, even, draw); if (top) strip(head, wide, a1, a0, even, draw)
   }
   private class Strip { val p = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }; var a = Float.NaN; var b = Float.NaN }
   private val foot = Strip(); private val head = Strip()
   /** Whole at a, gone at b. */
-  private fun strip(s: Strip, wide: Float, a: Float, b: Float, draw: () -> Unit) {
+  private fun strip(s: Strip, wide: Float, a: Float, b: Float, even: Boolean, draw: () -> Unit) {
     val y0 = min(a, b); val y1 = max(a, b); val n = c.saveLayer(0f, y0, wide, y1, null); draw()
-    if (a != s.a || b != s.b) { s.a = a; s.b = b; s.p.shader = LinearGradient(0f, a, 0f, b, intArrayOf(-1, 0x4dffffff, 0x00ffffff), floatArrayOf(0f, 6 / 13f, 1f), Shader.TileMode.CLAMP) }
+    if (a != s.a || b != s.b) { s.a = a; s.b = b; s.p.shader = LinearGradient(0f, a, 0f, b, intArrayOf(-1, if (even) 0x80ffffff.toInt() else 0x4dffffff, 0x00ffffff), floatArrayOf(0f, if (even) 0.5f else 6 / 13f, 1f), Shader.TileMode.CLAMP) }
     c.drawRect(0f, y0, wide, y1, s.p); c.restoreToCount(n)
   }
   private companion object { const val FAR = 1e4f }

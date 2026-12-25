@@ -21,9 +21,9 @@ interface Board {
   fun shade(x: Float, y: Float, w: Float, h: Float, r: Float, down: Float, blur: Float, argb: Int)
   /**
    * What is drawn is whole between a1 and b0 and dissolves on its way up to a0 and down to b1; a1 below 0: nothing happens at the top.
-   * Around the views, so in pixels, wide pixels across; draw is called once for each part.
+   * Around the views it is in pixels, wide pixels across; draw is called once for each part. even: at the same pace all the way.
    */
-  fun melt(wide: Float, a0: Float, a1: Float, b0: Float, b1: Float, draw: () -> Unit)
+  fun melt(wide: Float, a0: Float, a1: Float, b0: Float, b1: Float, even: Boolean = false, draw: () -> Unit)
 }
 
 /** A line that can be drawn: points in the order they come. */

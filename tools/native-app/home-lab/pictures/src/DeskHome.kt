@@ -63,6 +63,7 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: S
     for (q in home.words.below) put(q); hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { for (f in home.faces.values) if (f.cell == null || (f.cell !== open && f.cell !== lead && f !== weighs)) put(f); put(home.addRow) }
     stands(p.hand); if (lead != null) { val face = { hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { home.faces[lead.id]?.let { put(it) } } }; if (lead === home.widgets.cells.flying) cut(30f) { put(home.tray); face() } else face() }; lay("bar") { p.bar(it, sheet) }; for (q in home.onBar) put(q); stands(p.over)
     if (top == Widgets.PAGE) { cut(home.widgets.corner) { hem.melt(w.toFloat(), home.pageTop * d, (home.pageTop + 18) * d, home.pageEnd * d, (home.pageEnd + HomeScreen.FADE) * d) { for (q in home.onPage) put(q) } }; for (q in home.overPage) put(q) } else if (top == Widgets.TRAY) cut(30f) { put(home.tray) } else if (top == Widgets.WEIGH) { weighs?.let { put(it) }; put(home.weigh) }; put(home.plus)
+    if (p.small.n > 0) { val a = p.smallDark; if (a > 0f) c.drawRect(all, Paint().apply { color = (a * 255).toInt() shl 24 }); stands(p.small) }; put(home.small); put(home.small.digits)
     to.writeBytes(Image.makeFromBitmap(bm).encodeToData(EncodedImageFormat.PNG)!!.bytes)
   }
 }

@@ -26,11 +26,13 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
 
   /** What lies next to each other: first the widgets (listN of them, a stack's lower ones last), then the round button. Over them the one in his hand, with its stack; over everything the page, the pop-up or the panel. */
   val list = Heap(); var listN = 0; private set; val hand = Heap(); val over = Heap()
+  /** The small pop-up, over all of that; and how much darker it makes what lies under it. */
+  val small = Heap(); var smallDark = 0f; private set
   /** Do the widgets still hang together? */
   var liquid = true; private set
   /** The round button at the top that brings the other widgets, pressed. */
   val add = stage.springs.spring(0f, "press")
-  private val colour = look.size("tint"); private var s = 1f; private var page = 0f; private var thrown = 0f; private var raised = 0f; private var barOn = 0f; private var dim = 0f
+  private val colour = look.size("tint"); private var s = 1f; private var page = 0f; private var thrown = 0f; private var raised = 0f; private var smallUp = 0f; private var barOn = 0f; private var dim = 0f
   private val pill = FloatArray(4); private val pillM = FloatArray(4); private val barR = FloatArray(4); private val barA = FloatArray(4); private val bar = FloatArray(4); private val coach = FloatArray(4); private val lens = FloatArray(4)
   private val gone = FloatArray(4); private val one = FloatArray(1); private val made = FloatArray(6); private val t3 = FloatArray(3); private val t4 = FloatArray(4); private val b4 = FloatArray(4); private val f4 = FloatArray(4); private val c4 = FloatArray(4); private val other = FloatArray(3)
 
@@ -50,7 +52,7 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
 
   /** lens: over which of the four tabs it lies; pressed: the bar and the Coach. */
   fun step(lensAt: Float = 0f, pillPress: Float = 0f, barPress: Float = 0f, coachPress: Float = 0f) {
-    val f = stage.frame; s = f.density; val glass = clamp(stage.glass.v); val corner = look.size("corner"); val up = stage.list.v; val side = look.size("side"); val w = widgets; val e = clamp(w.cells.edit.v); list.n = 0; hand.n = 0; over.n = 0; page = 0f; thrown = 0f; raised = if (w.lead == null) 0f else if (w.lead === w.cells.flying) 1 - sm(0.6f, 1f, w.cells.fly.v) else 0.6f * clamp(w.cells.lift.v); dim = w.dim * mix(look.glass("dim"), look.glass("dimByDay"), stage.day.v)
+    val f = stage.frame; s = f.density; val glass = clamp(stage.glass.v); val corner = look.size("corner"); val up = stage.list.v; val side = look.size("side"); val w = widgets; val e = clamp(w.cells.edit.v); list.n = 0; hand.n = 0; over.n = 0; small.n = 0; page = 0f; thrown = 0f; raised = if (w.lead == null) 0f else if (w.lead === w.cells.flying) 1 - sm(0.6f, 1f, w.cells.fly.v) else 0.6f * clamp(w.cells.lift.v); dim = w.dim * mix(look.glass("dim"), look.glass("dimByDay"), stage.day.v)
     for (c in w.shown) {
       if (c === w.openedIn) { val p = clamp(w.page.v); under(list, c, w.home, glass * (1 - sm(0f, 0.12f, p)), clamp(c.stack.v) * (1 - sm(0f, 0.12f, p)), 1f) }
       else if (c === w.weigh.cell) { val q = 1 - sm(0f, 0.12f, w.weigh.p.v); under(list, c, c.box, glass * q, clamp(c.stack.v) * q, 1f) }
@@ -64,6 +66,7 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
       Widgets.WEIGH -> { page = clamp(w.weigh.p.v); put(over, b[0], b[1], b[2], b[3], corner, 1f, (w.weigh.cell?.press?.v ?: 0f) * (1 - page), 0f, w.weigh.cell); thrown = sm(0f, 0.35f, page) }
       Widgets.TRAY -> { page = clamp(w.cells.tray.v); put(over, b[0], b[1], b[2], b[3], mix(look.size(if (w.fromRow) "row" else "tray"), corner, page), 1f, 0f, 0f); thrown = sm(0f, 0.35f, page) }
     }
+    val m = w.small; smallDark = 0f; if (m.up && m.seen > 0f) { val q = clamp(m.p.v); put(small, m.box[0], m.box[1], m.box[2], m.box[3], m.corner, m.seen, 0f, 0f); smallUp = sm(0f, 0.35f, q); smallDark = q * mix(look.glass("dim"), look.glass("dimByDay"), stage.day.v) }
     val y = f.top + 36 - stage.up; if (y > -60) { val o = clamp(stage.words.v) * w.free(y, 48f); val y1 = o * (1 - sm(0f, 0.6f, e)); val a1 = if (w.onTop == Widgets.TRAY) 0f else o * sm(0.1f, 0.9f, e) * w.more; val z = 1.6f * max(w.you.v, add.v); if (max(y1, a1) > 0.004f) put(list, f.w - 62 + z, y + z, 48 - 2 * z, 48 - 2 * z, 24 - z, max(y1, a1), max(w.you.v, add.v), 0f) }
     // the pill they come out of
     val part = w.part.v; val top = stage.listTop; val foot = mix(f.foot, f.h + 40, max(sm(1f, 1.2f, up), sm(0f, 0.5f, part))); val g = pillPress * 2; liquid = part < 0.999f
@@ -90,12 +93,12 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
   private fun heap(t: Told, p: Heap, n: Int, tints: Boolean) { t.set("uB", p.box); t.set("uM", p.form); if (tints) t.set("uT", p.tint); t.set("uN", one(n.toFloat())) }
   /** What the list and the bar throw; then what lies on them: it stands higher the further it comes, until it is the whole screen. */
   fun shade(t: Told, sheet: Sheet) { light(t, sheet, dim); heap(t, list, list.n, false); t.set("uPill", pill); t.set("uPillM", pillM); t.set("uBar", bar); t.set("uCoach", coach); t.set("uBarR", barR); t.set("uBarA", barA); throwing(t, 0f) }
-  fun shadeOf(p: Heap, t: Told, sheet: Sheet) { light(t, sheet, 0f); heap(t, p, 1, false); t.set("uPill", gone); t.set("uPillM", gone); t.set("uBar", bar); t.set("uCoach", coach); t.set("uBarR", barR); t.set("uBarA", gone); throwing(t, if (p === hand) raised else thrown) }
+  fun shadeOf(p: Heap, t: Told, sheet: Sheet) { light(t, sheet, 0f); heap(t, p, 1, false); t.set("uPill", gone); t.set("uPillM", gone); t.set("uBar", bar); t.set("uCoach", coach); t.set("uBarR", barR); t.set("uBarA", gone); throwing(t, if (p === hand) raised else if (p === small) smallUp else thrown) }
   private fun throwing(t: Told, e: Float) { t3[0] = mix(look.glass("shadow"), look.glass("shadowLifted"), e); t3[1] = mix(look.glass("shadowDown"), look.glass("shadowDownLifted"), e) * s; t3[2] = mix(look.glass("shadowWide"), look.glass("shadowWideLifted"), e) * s; t.set("uThrow", t3) }
   fun many(t: Told, sheet: Sheet) { light(t, sheet, dim); heap(t, list, listN, true); t.set("uPill", pill); t.set("uPillM", pillM) }
   /** One of them by itself. kind: 0 a widget in the list, 1 the round button, 2 what lies over everything. */
   fun one(p: Heap, i: Int, t: Told, sheet: Sheet) {
-    val kind = if (p === over) 2f else if (p === list && i >= listN) 1f else 0f; light(t, sheet, if (p === over) 0f else dim); for (j in 0..3) { b4[j] = p.box[i * 4 + j]; f4[j] = if (j < 3 || p === over) p.form[i * 4 + j] else 0f; c4[j] = p.tint[i * 4 + j] }; t.set("uBox", b4); t.set("uIs", f4); t.set("uTint", c4); t.set("uKind", one(kind))
+    val high = p === over || p === small; val kind = if (high) 2f else if (p === list && i >= listN) 1f else 0f; light(t, sheet, if (high) 0f else dim); for (j in 0..3) { b4[j] = p.box[i * 4 + j]; f4[j] = if (j < 3 || p === over) p.form[i * 4 + j] else 0f; c4[j] = p.tint[i * 4 + j] }; t.set("uBox", b4); t.set("uIs", f4); t.set("uTint", c4); t.set("uKind", one(kind))
   }
   fun bar(t: Told, sheet: Sheet) { light(t, sheet, dim); heap(t, list, listN, true); t.set("uBar", bar); t.set("uCoach", coach); t.set("uLens", lens); t.set("uBarR", barR); t.set("uBarA", barA) }
 
@@ -114,16 +117,17 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
       for (j in 0..3) { val d = abs(e[j] - was[q + j]); was[q + j] = e[j]; val far = if (r < 1f && d < 0.01f && (if (j < 2) e[j] <= 0f else e[j] >= if (j == 2) w else h)) 0f else 0.3f * r + 10 * s + 4 * d; to[t + j] = if (j < 2) max(0f, e[j] + far) else min(if (j == 2) w else h, e[j] - far) }
       if (to[t + 2] - to[t] < 24 * s || to[t + 3] - to[t + 1] < 24 * s) return; o.holeN++; if (to[t] <= 0f && to[t + 1] <= 0f && to[t + 2] >= w && to[t + 3] >= h) o.hidden = true
     }
-    for (i in 0 until listN) put(list, i, true); for (i in 0 until hand.n) put(hand, i, false); for (i in 0 until over.n) put(over, i, false)
+    for (i in 0 until listN) put(list, i, true); for (i in 0 until hand.n) put(hand, i, false); for (i in 0 until over.n) put(over, i, false); for (i in 0 until small.n) put(small, i, false)
   }
 
   // ---------- for the land, when it draws the glass itself ----------
   fun tell(o: LandInput) {
+    val over = if (this.over.n > 0) this.over else small   // over a page the small one brings its own ground
     stage.glassLook(made); val f = stage.frame; var k = 0; val held = over.n == 0 && hand.n > 0; val room = Heap.MOST - over.n - hand.n
     fun pane(p: Heap, i: Int, end: Float) { for (j in 0..3) { o.boxes[k * 4 + j] = p.box[i * 4 + j]; o.boxM[k * 4 + j] = if (j < 3) p.form[i * 4 + j] else 0f; o.boxT[k * 4 + j] = if (j < 3) p.tint[i * 4 + j] else end }; k++ }
     if (!held) for (i in 0 until hand.n) pane(hand, i, 1f); for (i in 0 until min(room, list.n)) pane(list, i, if (i < listN) 1f else 0f); if (held) for (i in 1 until hand.n) pane(hand, i, 1f); val top = if (over.n > 0 || held) k else -1; if (over.n > 0) pane(over, 0, if (widgets.onTop == Widgets.PAGE) -page else 1f) else if (held) pane(hand, 0, 1f)
     var high = f.bar * s; for (i in 0 until listN) high = min(high, list.top(i)); if (hand.n > 0) high = min(high, hand.top()); if (over.n > 0) high = min(high, over.top())
-    four(o.boxN, k.toFloat(), top.toFloat(), high, 84 * s); o.openA[0] = if (held) hand.form[1] else 1f; four(o.ground, f.bar * s, 60 * s, barOn, if (held) raised else thrown); four(o.glass, look.glass("blur"), made[0], made[1], blur); o.keep[0] = made[2]; for (i in 0..2) o.glassSky[i] = made[3 + i]
+    four(o.boxN, k.toFloat(), top.toFloat(), high, 84 * s); o.openA[0] = if (held) hand.form[1] else if (over === small && small.n > 0) small.form[1] else 1f; four(o.ground, f.bar * s, 60 * s, barOn, if (held) raised else if (over === small) smallUp else thrown); four(o.glass, look.glass("blur"), made[0], made[1], blur); o.keep[0] = made[2]; for (i in 0..2) o.glassSky[i] = made[3 + i]
     bar.copyInto(o.barBox); coach.copyInto(o.barBox, 4); four(t4, 0f, 1e5f * s, s, s).copyInto(o.barBox, 8); lens.copyInto(o.barBox, 12); four(o.barR, barR[0], barR[1], s, barR[2]); four(o.barA, barA[0], barA[1], 0f, barR[3]); four(o.barW, barA[2], barA[3], 0f, if (stage.line.isNaN()) 0f else stage.side)
     pill.copyInto(o.pill); pillM.copyInto(o.pillM); four(o.light, stage.day.v, s, mix(0.35f, 0.75f, sm(-5f, 0f, stage.elev)), -1f); o.touch[0] = stage.touchX * s; o.touch[1] = stage.touchY * s; o.touch[2] = stage.touch.v * 0.7f; o.top[0] = 0.5f; o.dim[0] = dim; o.frost[0] = 0f
   }
