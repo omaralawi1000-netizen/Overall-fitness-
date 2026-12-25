@@ -153,7 +153,7 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
     sky[0] = 0f; sky[1] = if (v.on) 1f else 0f; sky[2] = if (v.on) v.skyX * s else 0f; sky[3] = y0 * s
     num[0] = if (v.on) v.layer.toFloat() else 0f; num[1] = if (v.on) v.al * strength * seen else 0f; num[2] = if (v.on) v.x * s else 0f; num[3] = y * s; if (!v.on) return
     val g = v.text!!.g; for (k in g.indices) { if (v.d[k] >= 1.5f || o.stripN >= 16) continue; val a = if (k > 0) g[k - 1].cut else 0f; val b = if (g[k].cut != 0f) g[k].cut else g[k].x + g[k].w + 20; val y1 = (y + v.d[k] * drop) * s; val q = o.stripN++ * 8; val t = o.strips
-      t[q] = a * s; t[q + 1] = min(b * s, bw); t[q + 2] = (v.x + a * v.k) * s; t[q + 3] = y1; t[q + 4] = y1 + bh * v.k; t[q + 5] = v.layer.toFloat(); t[q + 6] = v.al * strength; t[q + 7] = v.k }
+      t[q] = a * s; t[q + 1] = min(b * s, bw); t[q + 2] = (v.x + a * v.k) * s; t[q + 3] = y1; t[q + 4] = y1 + bh * v.k; t[q + 5] = v.layer.toFloat(); t[q + 6] = v.al * strength * seen; t[q + 7] = v.k }
   }
 
   /** The ink of the digits that stand there now, and of the point between them. */
