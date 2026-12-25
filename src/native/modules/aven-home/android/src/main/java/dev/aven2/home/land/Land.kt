@@ -57,6 +57,8 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   var hid = false; private set
   /** The earlier numbers' pictures are still being made, one with each picture of the land. */
   var waits = false; private set
+  /** A movement of the glass has only just begun, and the land was at rest: the place stays as it was a moment longer, so the start of the movement has the chip to itself, and then wakes softly. */
+  var holds = false
   /** The first whole picture has been drawn. */
   var drew = false; private set
   /** The place in the last picture: the one before, for as long as the new one's pictures are on their way. */
@@ -124,7 +126,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
 
   /** The land lives for a while after a touch, then it slows to a stop: 24 s awake and 9 s to come to rest, less where little of it is seen. */
   private fun live(dt: Float, now: Double, input: LandInput) {
-    val since = now - input.stirred; val goal = if (input.moving) 1f else 1 - sm(1000 * input.awake, 1375 * input.awake, since.toFloat())
+    val since = now - input.stirred; val goal = if (holds) 0f else if (input.moving) 1f else 1 - sm(1000 * input.awake, 1375 * input.awake, since.toFloat())
     pace += clamp(goal - pace, -dt / 0.6f, dt / 0.9f); clock += dt * pace
     if (!tiltX.isNaN()) { val v = tilt; if (v[5] == 0f) { v[2] = tiltX; v[3] = tiltY; v[5] = 1f }
       val a = 1 - exp(-dt / 8); val b = 1 - exp(-dt / 0.3f); v[2] += (tiltX - v[2]) * a; v[3] += (tiltY - v[3]) * a
@@ -209,7 +211,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     val pastUnit = if (p.nightPlate) 13 else 11; val past = input.past.isNotEmpty() && number.past(input.past, pastUnit); waits = input.past.isNotEmpty() && !past; if (!past) { u.f("uPsq", 0f, 0f, 0f, 0f); gl.activeTexture(pastUnit); gl.bindTexture(Gl.TEX_ARRAY, noPast) }
     number.draw(u, input, w, px); gl.bindVertexArray(0)
     u.f("uRes", s.w.toFloat(), s.h.toFloat()); u.f("uNumLo", -kl); bind(6, "uNumL", number.tex); u.i("uPstT", pastUnit); gl.viewport(0, 0, s.w, s.h)
-    again = still == null && s.n > 1 && input.glassOnly && sceneTurn; sceneTurn = !again   // its last picture once more, under glass that has moved on
+    again = still == null && s.n > 1 && input.glassOnly && (holds || sceneTurn); sceneTurn = !again   // its last picture once more, under glass that has moved on
     repeat(if (again) 0 else if (s.n == 0 || still != null) 2 else 1) {   // twice the first time, so its water mirrors this very picture
       bind(14, "uMirT", s.b[s.i].t); gl.bindFramebuffer(Gl.FRAMEBUFFER, s.b[1 - s.i].fb); gl.discard(if (s.pos != 0) 2 else 1, false)
       pr.use(u, k); gl.drawTriangles(3); s.i = 1 - s.i; s.n++

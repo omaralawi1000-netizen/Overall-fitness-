@@ -37,7 +37,7 @@ import java.io.FileNotFoundException
  *   C  the land with the glass in the same drawing
  * Opened by hand it asks which. From a computer: am start -n dev.aven2.homelab/.LabActivity --es way B --ez walk true --ef hour 12
  *   P  how many pictures a second the phone lets an app draw at all; T  what each part of the land costs its chip
- * tries: yields=0,paced=0,holes=0,half=0,frozen=1 (Tries in LandThread.kt), to see what each of them gives.
+ * tries: yields=0,paced=0,holes=0,half=0,frozen=1,hold=0 (Tries in LandThread.kt), to see what each of them gives.
  * walk: a finger of its own goes through everything and the numbers go to the log (HOMELAB).
  */
 class LabActivity : Activity() {
@@ -49,7 +49,7 @@ class LabActivity : Activity() {
   private fun take(i: Intent) { clear(); hour = i.getFloatExtra("hour", 12f); tries(i.getStringExtra("tries") ?: ""); i.getStringExtra("way")?.let { start(it, i.getBooleanExtra("walk", false)) } ?: ask() }
   private fun tries(s: String) {
     fun of(n: String, other: Boolean) = s.split(',').find { it.startsWith("$n=") }?.endsWith("1") ?: other
-    Tries.yields = of("yields", true); Tries.paced = of("paced", true); Tries.holes = of("holes", true); Tries.half = of("half", true); Tries.frozen = of("frozen", false)
+    Tries.yields = of("yields", true); Tries.paced = of("paced", true); Tries.holes = of("holes", true); Tries.half = of("half", true); Tries.frozen = of("frozen", false); Tries.hold = s.split(',').find { it.startsWith("hold=") }?.drop(5)?.toIntOrNull() ?: 200
   }
   private fun tell(t: String) { t.chunked(3500).forEach { Log.i("HOMELAB", "RESULT $it") }; Log.i("HOMELAB", "DONE $way") }
   private fun clear() { hand.removeCallbacksAndMessages(null); room.removeAllViews(); home?.end(); home = null; web?.destroy(); web = null }

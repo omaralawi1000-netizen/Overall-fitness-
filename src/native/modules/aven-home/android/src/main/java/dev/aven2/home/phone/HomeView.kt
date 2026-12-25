@@ -74,7 +74,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   /** He has changed his widgets: the list to keep, and to be told again as "list". */
   var onKeep: (String) -> Unit by screen::onKeep
   /** He has been told that the days before can be pulled up: once is enough. */
-  var onTip: () -> Unit by screen.stage::onTip
+  var onTip: () -> Unit get() = screen.stage.onTip; set(f) { screen.stage.onTip = f }
   /** at: the moment its words are about; dark: they are dark, on a bright place; layer: what stands open over the land (HomeScreen.layer). */
   data class Standing(val at: Int, val dark: Boolean, val layer: String?)
   /** What stands on it has changed for those around it. */

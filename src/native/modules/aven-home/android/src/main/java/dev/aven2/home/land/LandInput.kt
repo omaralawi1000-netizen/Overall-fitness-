@@ -48,6 +48,12 @@ class LandInput {
     for (i in layers.indices) layers[i] = o.layers[i]
     past = o.past; place = o.place; sceneMs = o.sceneMs; lat = o.lat; lon = o.lon; cloudSpeed = o.cloudSpeed; moving = o.moving; awake = o.awake; glassOnly = o.glassOnly; System.arraycopy(o.holes, 0, holes, 0, holes.size); holeN = o.holeN; hidden = o.hidden; stirred = o.stirred; detail = o.detail
   }
+  /** Would the land look the same with this one? (Not asked: the time of day, and where glass lies over it.) */
+  fun same(o: LandInput): Boolean {
+    if (place != o.place || stripN != o.stripN || stripCut != o.stripCut || detail != o.detail || lat != o.lat || lon != o.lon || past !== o.past) return false
+    for (i in 0 until stripN * 8) if (strips[i] != o.strips[i]) return false; for (i in layers.indices) if (layers[i] !== o.layers[i]) return false
+    for (i in all.indices) if (!all[i].v.contentEquals(o.all[i].v)) return false; return true
+  }
   /** By the name the shaders know it by (for pictures that repeat the sketch's). */
   internal fun set(name: String, x: FloatArray) { all.find { it.name == name }?.let { System.arraycopy(x, 0, it.v, 0, minOf(x.size, it.v.size)) } }
   internal fun tell(u: Uniforms) { for (i in all.indices) u.fv(all[i].name, all[i].comps, all[i].v) }
