@@ -19,7 +19,7 @@ import { Icon } from './Icon';
 import { Press } from './Press';
 import { SIZE, TYPE, useLook } from './theme';
 
-interface Ctl { y: SharedValue<number>; h: SharedValue<number>; close: (velocity?: number) => void }
+interface Ctl { y: SharedValue<number>; h: SharedValue<number>; closing: SharedValue<boolean>; close: (velocity?: number) => void }
 const SheetCtl = createContext<Ctl | null>(null);
 
 export function SheetHost() {
@@ -40,7 +40,7 @@ function Host({ id, render, tall }: { id: number; render: (close: () => void) =>
   const kb = useReanimatedKeyboardAnimation();
 
   const ctl = useMemo<Ctl>(() => ({
-    y, h,
+    y, h, closing,
     close: (velocity = 0) => {
       'worklet';
       if (closing.value) return;
@@ -85,22 +85,25 @@ function Host({ id, render, tall }: { id: number; render: (close: () => void) =>
 function useSheetPan() {
   const ctl = useContext(SheetCtl);
   if (!ctl) throw new Error('Inside a sheet only');
-  const { y, h, close } = ctl;
+  const { y, h, closing, close } = ctl;
   const start = useSharedValue(0);
   const dragged = useSharedValue(false);
   return usePanGesture({
     activeOffsetY: [-8, 8],
     failOffsetX: [-20, 20],
-    onBegin: () => { 'worklet'; dragged.value = false; cancelAnimation(y); },
-    onActivate: (e) => { 'worklet'; dragged.value = true; start.value = y.value - e.translationY; },
-    onUpdate: (e) => { 'worklet'; y.value = rubberClamp(start.value + e.translationY, 0, h.value * 2, h.value); },
+    // a touch catches it while it opens. Closing it goes on, whatever touches it: caught there it would come back up and never
+    // close again (`close` answers once)
+    onBegin: () => { 'worklet'; dragged.value = false; if (!closing.value) cancelAnimation(y); },
+    onActivate: (e) => { 'worklet'; if (closing.value) return; dragged.value = true; start.value = y.value - e.translationY; },
+    onUpdate: (e) => { 'worklet'; if (!dragged.value || closing.value) return; y.value = rubberClamp(start.value + e.translationY, 0, h.value * 2, h.value); },
     onDeactivate: (e) => {
       'worklet';
+      if (!dragged.value || closing.value) return;
       const v = e.velocityY * rubberClampSlope(start.value + e.translationY, 0, h.value * 2, h.value);
       if (y.value + projection(v) > h.value * 0.45) close(v);
       else { y.value = withSpring(0, { ...springs.sheet, velocity: v }); scheduleOnRN(haptic.select); }
     },
-    onFinalize: () => { 'worklet'; if (!dragged.value && y.value !== 0) y.value = withSpring(0, springs.sheet); },
+    onFinalize: () => { 'worklet'; if (!dragged.value && !closing.value && y.value !== 0) y.value = withSpring(0, springs.sheet); },
   });
 }
 

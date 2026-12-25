@@ -14,6 +14,7 @@ import { sourceBadge, startQty } from '../../../food/day';
 import { foodName, portionName } from '../../../food/library';
 import type { Food } from '../../../food/types';
 import { APP_LANG } from '../../lang';
+import { countOf } from '../../../engine/units';
 import { Press } from '../../ui/Press';
 import { Button, Chip } from './parts';
 import { F, type FoodLook } from './look';
@@ -165,7 +166,7 @@ function ItemRow({ item, look, onPress, onLongPress }: { item: FoodItem; look: F
   const sub = item.type === 'own'
     ? `Your food · ${item.per100?.kcal !== undefined ? `${Math.round(item.per100.kcal)} kcal / 100 ${item.basis ?? 'g'}` : ''}`
     : item.type === 'recipe' ? `Recipe · ${n?.perServing.kcal !== undefined ? `${Math.round(n.perServing.kcal)} kcal a serving` : 'weight unknown'}`
-      : `${item.parts?.length ?? 0} foods · ${n?.total.kcal !== undefined ? `${Math.round(n.total.kcal)} kcal` : ''} · tap to log`;
+      : `${countOf(item.parts?.length ?? 0, 'food')} · ${n?.total.kcal !== undefined ? `${Math.round(n.total.kcal)} kcal` : ''} · tap to log`;
   return (
     <Press label={item.name} onPress={onPress} onLongPress={onLongPress} style={[styles.row, styles.rowMain]}>
       <Text numberOfLines={1} style={[styles.rowName, { color: ink.ink }]}>{item.name}</Text>

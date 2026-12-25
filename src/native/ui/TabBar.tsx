@@ -73,7 +73,8 @@ export function TabBar() {
       x.value = withSpring(to, { ...springs.calm, velocity: e.velocityX });
       scheduleOnRN(go, TABS[Math.round(to / tabW)]);
     },
-    onFinalize: () => { 'worklet'; dragging.value = false; },
+    // a tap that stopped the highlight on its way sends it on: tapping the tab it was going to changes nothing else
+    onFinalize: () => { 'worklet'; if (!dragging.value && x.value !== index * tabW) x.value = withSpring(index * tabW, springs.calm); dragging.value = false; },
   });
 
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));

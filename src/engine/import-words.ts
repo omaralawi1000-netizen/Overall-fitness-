@@ -2,6 +2,7 @@
 import { summarise, countKinds } from './backup';
 import type { AnyRecord } from './model';
 import { dayName } from './mergeOld';
+import { countOf } from './units';
 import { SPORT_WORDS } from './week-words';
 
 const short = (t: string) => (t.length > 40 ? `${t.slice(0, 38).trimEnd()}…` : t);
@@ -39,6 +40,6 @@ export function nameList(rs: AnyRecord[], records: ReadonlyMap<string, AnyRecord
 export function partList(rs: AnyRecord[], records: ReadonlyMap<string, AnyRecord>, word: 'in' | 'from'): string[] {
   const by = new Map<string, { slot: number; set: number }>();
   for (const r of rs) if (r.kind === 'slot' || r.kind === 'set') { const n = by.get(r.sessionId) ?? { slot: 0, set: 0 }; n[r.kind]++; by.set(r.sessionId, n); }
-  const many = (n: number, one: string) => (n ? [`${n} ${one}${n === 1 ? '' : 's'}`] : []);
+  const many = (n: number, one: string) => (n ? [countOf(n, one)] : []);
   return capped([...by].map(([id, n]) => { const w = records.get(id); return `${[...many(n.slot, 'exercise'), ...many(n.set, 'set')].join(' and ')} ${word} ${w ? nameRecord(w, records) : 'a workout'}`; }), 4);
 }

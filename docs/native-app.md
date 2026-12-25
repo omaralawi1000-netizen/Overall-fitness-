@@ -900,6 +900,9 @@ Opening and looks (all changed after the round of 23 Dec):
    app (the lock screen still says "20 kg × 6"). e) Two empty workouts with different lifts: no "Last time" at the end of the second. With the same lifts: it is there. f) You: "Your data" and the line after "Save a backup" say the same number.
    g) Tap a row and swipe back at once: the new page goes, the page under it stays. With two pages open, two quick swipes back: both go. h) Food: a swipe that starts on the big calorie number, and one on the grams of
    protein, carbs or fat, changes the day; a tap on a meal's number opens its menu; a page or a sheet pulled with the finger on a number moves. i) Food opened before breakfast, breakfast logged, yesterday and back: a tap on Breakfast opens only its menu; holding it does the same. j) You, Your data: every day reads "today", "yesterday" or "24 Dec", never 2026-12-24.
+   k) Food: swipe to yesterday and touch the page with a still finger as it leaves: it stops, and goes on to yesterday when the finger lifts. The same after a tap on a day further back, and after a week's swipe: it lands on that day.
+   l) A meal's menu open, then Back: the menu goes and Food stays; Back again: Home. With the menu open, tap Train and come back to Food: no menu. "Clear breakfast", then Undo: all of it is back. m) Touch a sheet (Add food) while it opens: it opens
+   all the way; while it closes: it closes. Tap Start and touch the workout as it comes up: it comes all the way up. n) A copy with one record says "1 record".
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

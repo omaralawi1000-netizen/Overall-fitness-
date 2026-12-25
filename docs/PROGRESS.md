@@ -219,6 +219,14 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     **`79b5ea19` on GitHub's phone** (run 51692242287): 10, 10, 26 and 34 of 35. Two quick swipes now go two weeks, a swipe from the big number changes the day, and a tap on "374 kcal" opens the menu. The red one is a fault that was there before:
     the same tap also opened Add food. A meal's header listened for a hold only while the meal had food in it, and swapping that on one button left the old tap alive. So: open Food before breakfast, log it, look at yesterday and come back, tap
     Breakfast, and two things opened. Now a button has a hold always or never (`ui/Press.tsx`), the only place that swapped one.
+    **`648510fb` on the OnePlus** (25 Dec): quick swipes, swipes from the numbers, the tap on Breakfast and a swipe back 0.05 to 0.3 s after a tap are right. Two faults:
+    - **A finger that only touched the page on its way to yesterday brought today back** (9 of 9; before the swipe sat on the still view that touch hit nothing). Cause, read in gesture-handler's own code and matching all three things
+      seen: the touch stops the page as it lands, but `onDeactivate`, where it was sent on, is called only for a touch that became a swipe. A still one ends in `onFinalize`, which knew only "back to today". Now that sends it on, also
+      to a day that was tapped or a week away. The same gap closed elsewhere: a sheet touched while it closes (it could come up again and then not close), a pop-up in the workout, the workout's own sheet, a food swiped halfway and the
+      bar's highlight, each touched on its way and left standing there.
+    - **Back with a meal's menu open went to Home** and left the menu open on Food, where the next touch could hit "Clear breakfast". Back now closes the menu, leaving Food closes it too, and a menu on its way out answers no tap.
+      Every other menu and pop-up was looked through: they close on Back; the Coach over an open workout now closes before the workout does. "Clear" is one step with one Undo, 10 s on the screen. Both are in the Thursday test.
+    - "1 record", "1 food", "1 exercise". A swipe back with no pause at all after a tap still finds no page to take hold of, and leaves it open; left as it is.
     The other red one, "no freeze", was the test: after the restart it opened Aven 40 s in, with Android still starting (load 33).
     It took the load's mean of the last minute for quiet. It now waits at least 100 s.
     After one set of pull-ups at +20 kg × 6 the next workout asked for +12.5 kg × 8: not from the rep range, but because a workout with under half its sets done was always looked past. Now a first set heavier and stronger than asked

@@ -52,8 +52,11 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const close = () => closeRef.current();
+  const dragged = useSharedValue(false);
   const settle = (v: number) => {
     'worklet';
+    // closed by its own button with the finger still on it: it goes, and comes off the screen
+    if (!shown.value) { y.value = withSpring(h.value + 40, { ...M.sheet, velocity: v }, (fin) => { if (fin) scheduleOnRN(setMounted, false); }); return; }
     const end = y.value + projection(v);
     if (end > h.value * 0.45) { y.value = withSpring(h.value + 40, { ...M.sheet, velocity: v }); scheduleOnRN(close); }
     else y.value = withSpring(0, { ...M.sheet, velocity: v });
@@ -61,10 +64,12 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
   const pan = usePanGesture({
     activeOffsetY: [-8, 8],
     failOffsetX: [-24, 24],
-    onBegin: () => { 'worklet'; cancelAnimation(y); },
-    onActivate: (e) => { 'worklet'; start.value = y.value - e.translationY; },
+    onBegin: () => { 'worklet'; dragged.value = false; if (shown.value) cancelAnimation(y); },
+    onActivate: (e) => { 'worklet'; dragged.value = true; start.value = y.value - e.translationY; },
     onUpdate: (e) => { 'worklet'; y.value = rubberClamp(start.value + e.translationY, 0, h.value + 40, h.value); },
     onDeactivate: (e) => { 'worklet'; settle(e.velocityY * rubberClampSlope(start.value + e.translationY, 0, h.value + 40, h.value)); },
+    // caught on its way up and never dragged: it goes on up instead of standing half open
+    onFinalize: () => { 'worklet'; if (!dragged.value && shown.value && y.value !== 0) y.value = withSpring(0, M.sheet); },
   });
   const tap = useTapGesture({ onActivate: () => { 'worklet'; scheduleOnRN(close); } });
 

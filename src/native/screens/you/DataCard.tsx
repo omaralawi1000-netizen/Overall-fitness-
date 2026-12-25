@@ -10,6 +10,7 @@ import { bringFileIn, forgetTold, pickBackup, shareBackup, takeFileBack, tellIfC
 import { pickBackupFolder, readCopy, setAutoBackup, useAutoBackupState, type Copy } from '../../data/autoBackup';
 import { folderLabel } from '../../../engine/autoBackup';
 import { deviceTz, momentWords } from '../../../engine/time';
+import { countOf } from '../../../engine/units';
 import { Press } from '../../ui/Press';
 
 /** how long the last file brought in is still named here, with its Undo, when the page is opened again */
@@ -48,7 +49,7 @@ export function DataCard() {
   const pick = () => { if (e) choose(() => pickBackup(e)); };
   // a saved automatic copy goes through the same steps as a file picked by hand: what would change first, then "Bring it in"
   const fromCopy = (c: Copy) => { if (e) choose(async () => readBackupFile(e, await readCopy(c), { now: Date.now(), tz: deviceTz() })); };
-  const save = () => { if (e && !busy) { const n = clear(); shareBackup(e).then((made) => { if (n === choice.current) setLines([`Backup made with ${made} records. Pick where to keep it (Drive or Files is best).`]); }, (err) => { if (n === choice.current) fail(err); }); } };
+  const save = () => { if (e && !busy) { const n = clear(); shareBackup(e).then((made) => { if (n === choice.current) setLines([`Backup made with ${countOf(made, 'record')}. Pick where to keep it (Drive or Files is best).`]); }, (err) => { if (n === choice.current) fail(err); }); } };
 
   // the last file brought in and its Undo: they stay until another is brought in, whatever is looked at meanwhile. Opened
   // again, the page says it from the data itself, so it is true however the last one ended; taken back elsewhere, it goes
@@ -59,7 +60,7 @@ export function DataCard() {
   return (
     <View style={{ gap: 10 }}>
       <Text style={styles.h}>Your data</Text>
-      <Text style={styles.small}>{e ? `${e.allRecords().filter((r) => !r.deleted).length} records on this phone` : 'Opening…'}</Text>
+      <Text style={styles.small}>{e ? `${countOf(e.allRecords().filter((r) => !r.deleted).length, 'record')} on this phone` : 'Opening…'}</Text>
       {busy ? (
         <View accessible accessibilityLiveRegion="polite" style={[styles.button, styles.quiet, styles.wide]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>{busy === 'in' ? 'Bringing it in…' : 'Taking it back…'}</Text></View>
       ) : (
@@ -112,7 +113,7 @@ function AutoBackupRow({ onBring }: { onBring: (c: Copy) => void }) {
       </View>
       {list.length > 0 && <Text style={[styles.small, { marginTop: 6 }]}>Saved copies. Tap one to see what it would bring back:</Text>}
       {list.map((c) => {
-        const what = `${dayAndTime(c.at)} · ${c.live} records · ${c.place === 'app' ? 'in the app' : folderLabel(c.place)}${c.goneSince ? ' · not found' : ''}`;
+        const what = `${dayAndTime(c.at)} · ${countOf(c.live, 'record')} · ${c.place === 'app' ? 'in the app' : folderLabel(c.place)}${c.goneSince ? ' · not found' : ''}`;
         return <Press key={`${c.uri}|${c.at}`} label={`Bring back the copy from ${what}`} onPress={() => onBring(c)} style={styles.copy}><Text style={styles.copyText}>{what}</Text></Press>;
       })}
     </View>

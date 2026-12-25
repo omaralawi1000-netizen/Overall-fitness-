@@ -25,6 +25,7 @@ Facts and taste learned the hard way (Oct 2026). Not old CSS rules: the new desi
 45. An Android text field takes the whole touch from every gesture around it, and `pointerEvents` on the field itself does nothing. A number drawn with one sits in a View with `pointerEvents="none"` (25 Dec; a repo test checks it).
 46. Never swap the gesture on a detector for another one: gesture-handler 3.3 with Reanimated leaves the first one listening, with the buttons' old words in it, so one tap did two things (25 Dec). Keep one gesture for a detector's whole
     life and turn it on or off inside.
+47. A touch that never became a drag calls only `onBegin` and `onFinalize`, never `onDeactivate` (gesture-handler 3.3). So whatever `onBegin` stops, `onFinalize` must send on to where it was going, not to a fixed place (25 Dec: a page on its way to yesterday came back).
 
 ## Voice, mic and speech
 11. Bluetooth earbuds drop the mic into call mode and wreck audio: prefer the phone's own mic.

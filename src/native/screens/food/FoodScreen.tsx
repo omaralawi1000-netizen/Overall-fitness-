@@ -5,7 +5,7 @@
 // The rule (Omar, 2 Dec): what's logged isn't all you ate. A day with nothing logged shows "nothing logged", never
 // 0 kcal, and a total is "so far" until you mark the day complete.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AppState, BackHandler, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, cancelAnimation, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,7 +19,7 @@ import { FOOD_CREDITS, loggedName } from '../../../food/library';
 import { flicked, rubberBand, rubberBandSlope } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
 import { Press } from '../../ui/Press';
-import { provide, setDock, useNav } from '../../nav';
+import { provide, setCover, setDock, useNav } from '../../nav';
 import { haptic } from '../../ui/haptics';
 import { Card, Screen } from '../../ui/Screen';
 import { SIZE, TYPE } from '../../ui/theme';
@@ -80,19 +80,20 @@ export function FoodScreen() {
   /** the speed the old page left at, handed to the new one */
   const vel = useSharedValue(0);
   const pending = useRef(0);
+  /** a new day has just been put at the side: a finger already down takes it from there */
+  const fresh = useSharedValue(false);
   /** The day it is going to, from the tap or swipe until that day is drawn: `off` once the old one is off-screen. A quick next
    *  one counts from there, however long the new day takes to draw. A page thrown by a finger says it only from `off` on. */
   const heading = useRef<{ to: string; dir: number; off?: true } | null>(null);
   const leave = (dir: number, velocity: number) => {
     'worklet';
     leaving.value = dir;
+    fresh.value = false;
     vel.value = velocity;
     // aims past the edge, so the swap happens while it is still moving (no wait for a spring to settle)
     x.value = withSpring(-dir * width * 1.25, { ...springs.push, velocity });
   };
   // once the old day is fully off-screen, switch; the new one comes in from the other side
-  /** a new day has just been put at the side: a finger already down takes it from there */
-  const fresh = useSharedValue(false);
   const comeIn = (dir: number) => { fresh.value = true; x.value = dir * width; x.value = withSpring(0, { ...springs.push, velocity: vel.value * 0.6 }); };
   function swap(dir: number) {
     const { day: from, today: end } = now.current, on = heading.current, next = on?.off ? addDays(on.to, dir) : on?.to ?? addDays(from, dir), to = next > end ? end : next;
@@ -127,10 +128,17 @@ export function FoodScreen() {
     pending.current = 0;
   }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
   const atToday = day >= today;
-  const caughtNow = () => { if (!heading.current?.off) heading.current = null; };
   /** the way the page was going when a finger caught it on its way out, or 0 */
   const caught = useSharedValue(0);
-  const further = (dir: number) => { heading.current = { to: addDays(now.current.day, 2 * dir), dir }; };
+  /** and the day it was going to, when it was tapped or a week away (a swiped page goes one day and names none) */
+  const held = useRef<typeof heading.current>(null);
+  const caughtNow = () => { held.current = heading.current?.off ? null : heading.current; if (held.current) heading.current = null; };
+  const goOn = () => { if (!heading.current) heading.current = held.current; held.current = null; };
+  const further = (dir: number) => {
+    const on = heading.current, next = held.current?.to ?? addDays(on?.off ? on.to : now.current.day, dir);
+    heading.current = { to: addDays(next, dir), dir };
+    held.current = null;
+  };
   const swipe = usePanGesture({
     activeOffsetX: [-14, 14],
     failOffsetY: [-12, 12],
@@ -151,11 +159,22 @@ export function FoodScreen() {
       // caught on its way out: swiped on is one day more, swiped back is no change, let go is where it was heading
       const way = -flicked(e.translationX, v, width), out = caught.value;
       const dir = !out || way === out ? way : way ? 0 : -flicked(x.value, 0, width);
+      caught.value = 0;
       if (way && way === out) scheduleOnRN(further, way);
+      else if (dir && dir === out) scheduleOnRN(goOn);
       if (dir === -1 || (dir === 1 && !atToday)) leave(dir, v);
       else x.value = withSpring(0, { ...springs.calm, velocity: v });
     },
-    onFinalize: () => { 'worklet'; if (leaving.value === 0 && Math.abs(x.value) > 0.5 && Math.abs(x.value) < width) x.value = withSpring(0, springs.calm); },
+    // a finger that never moved ends here and nowhere else (onDeactivate is only for a touch that became a swipe): the page it
+    // stopped on its way out goes on to where it was heading (OnePlus, 25 Dec: it came back to today, 9 of 9)
+    onFinalize: () => {
+      'worklet';
+      const out = caught.value;
+      caught.value = 0;
+      if (leaving.value !== 0) return;
+      if (out) { scheduleOnRN(goOn); leave(out, 0); }
+      else if (Math.abs(x.value) > 0.5 && (fresh.value || Math.abs(x.value) < width)) x.value = withSpring(0, springs.calm);
+    },
   });
   const page = useAnimatedStyle(() => ({
     transform: [{ translateX: x.value }],
@@ -164,13 +183,16 @@ export function FoodScreen() {
 
   // ── menus on a meal ──
   const [menu, setMenu] = useState<MealView | null>(null);
+  // it belongs to this page: another tab, a page or a sheet over it, and it is gone when he comes back
+  const { mini, tab, stack, sheet } = useNav();
+  const inFront = tab === 'food' && !stack.length && !sheet;
+  useEffect(() => { if (!inFront) setMenu(null); }, [inFront]);
 
   const complete = view.status === 'complete';
   const kcal = view.kcal;
   const ratio = kcal.value !== null && kcal.goal ? kcal.value / kcal.goal : null;
 
   // above the small live-workout bar too, while a workout is open (nav.setMini)
-  const { mini } = useNav();
   const dockBottom = insets.bottom + SIZE.tabGap + SIZE.tabBar + 10 + mini;
   return (
     <View style={{ flex: 1 }}>
@@ -405,12 +427,23 @@ function MealMenu({ m, look, today, onClose, onSave, onCopyToday, onClear }: {
   const [error, setError] = useState('');
   const k = useSharedValue(0);
   useEffect(() => { k.value = withSpring(1, springs.calm); }, [k]);
-  const close = () => { k.value = withSpring(0, { ...springs.quick, overshootClamping: true }, (done) => { if (done) scheduleOnRN(onClose); }); };
+  // once it is closing nothing in it answers: "Clear" sits where the next tap lands
+  const [closing, setClosing] = useState(false);
+  const close = () => { setClosing(true); k.value = withSpring(0, { ...springs.quick, overshootClamping: true }, (done) => { if (done) scheduleOnRN(onClose); }); };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  // Android's Back closes the menu, not the page under it (registered after the app's own, so it is asked first)
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeRef.current(); return true; });
+    return () => sub.remove();
+  }, []);
+  // a note already there would lie on it (nav.setCover); the one that says what was cleared comes after, so it shows
+  useEffect(() => { setCover(true); return () => setCover(false); }, []);
   const card = useAnimatedStyle(() => ({ opacity: k.value, transform: [{ scale: interpolate(k.value, [0, 1], [0.95, 1]) }, { translateY: interpolate(k.value, [0, 1], [12, 0]) }] }));
   const scrim = useAnimatedStyle(() => ({ opacity: k.value }));
   const tapAway = useTapGesture({ onActivate: () => { 'worklet'; scheduleOnRN(close); } });
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View style={StyleSheet.absoluteFill} pointerEvents={closing ? 'none' : 'auto'}>
       <GestureDetector gesture={tapAway}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: look.scrim }, scrim]} />
       </GestureDetector>

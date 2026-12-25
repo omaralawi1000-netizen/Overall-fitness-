@@ -761,6 +761,45 @@ function thursday() {
     return { ok: day && menu && alone && away, detail: { day, menu, alone, away } };
   });
 
+  // on the OnePlus a finger that only touched the page on its way out brought today back, 9 of 9 (25 Dec). `stopped`: while the
+  // finger lay there the page stood still with the old day, so this try really caught it; the others came too early or too late
+  step('a still finger on a page on its way to yesterday lets it go on', () => {
+    const big = scrollTo('the big number', (all) => all.find((x) => x.field && /^374$/.test(x.text)));
+    if (!big) return { ok: false, detail: words().slice(0, 25) };
+    const at = (kind, x) => `input motionevent ${kind} ${Math.round(x)} ${big.y}`, x0 = screenW * 0.2, tries = [];
+    const swiped = [at('DOWN', x0), ...[0.1, 0.3, 0.6].map((s) => at('MOVE', x0 + screenW * 0.7 * s)), at('UP', x0 + screenW * 0.42)];
+    for (const wait of [0, 0.03, 0.06, 0.1, 0.15, 0.2]) {
+      sh([...swiped, ...(wait ? [`sleep ${wait}`] : []), at('DOWN', screenW * 0.6)].join('; '));
+      let stopped = false;
+      try { stopped = !pick(nodes(), 'Back to today'); } finally { sh(at('UP', screenW * 0.6)); }
+      const on = !!find('Back to today', 10);
+      tries.push({ wait, stopped, on });
+      if (on) { tap('Back to today'); find(THURSDAY, 10); sleep(800); }
+      if (!on || tries.filter((t) => t.stopped).length === 2) break;
+    }
+    picture('2-still-finger');
+    return { ok: tries.every((t) => t.on), detail: { caught: tries.filter((t) => t.stopped).length, tries } };
+  });
+
+  // Back went to Home with the menu still open on Food, and the next touch there hit "Clear breakfast" (OnePlus, 25 Dec)
+  step('Back closes a meal\'s menu and stays on Food, and a cleared breakfast comes back with Undo', () => {
+    const number = (all) => all.find((x) => x.field && /^(≥ )?374 kcal$/.test(x.text)), SAVE = 'Save as a meal to log again';
+    const open = () => { tap('the breakfast\'s number', { scroll: true, by: number }); return !!find(SAVE, 10); };
+    const menu = open();
+    if (menu) sh('input keyevent KEYCODE_BACK');
+    sleep(1200);
+    const after = nodes(), closed = !pick(after, SAVE), food = !!pick(after, 'Scan a barcode');
+    picture('2-back-from-the-menu');
+    if (!menu || !closed || !food) return { ok: false, detail: { menu, closed, food } };
+    open();
+    tap('Clear breakfast');
+    const undo = find('Undo', 8), cleared = !number(nodes());
+    picture('2-breakfast-cleared');
+    if (undo) sh(`input tap ${undo.x} ${undo.y}`);
+    const back = !!find(/^(≥ )?374 kcal$/, 10);
+    return { ok: !!undo && cleared && back, detail: { menu, closed, food, undo: !!undo, cleared, back } };
+  });
+
   // 3. the workout, one rest spent with the phone locked
   setClock(`${THURSDAY}T17:00:00+01:00`);
   /** "3/9" as the workout says it. */
