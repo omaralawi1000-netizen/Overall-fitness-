@@ -191,18 +191,13 @@ agree. A person's own preference ("be shorter", "be harder on me") still goes in
 
 *Built 24 Dec, with a key (`docs/coach/IN-APP.md`, "The first talk"). Without a key: still only the starter plan under Train.*
 
-**For the person:** the first open is a short talk, not a form. The Coach asks one thing at a time, each answerable in
-one spoken sentence, in Danish or English:
-1. What should I call you, and which language?
-2. What do you do on a normal day (school, work, shifts)?
-3. What training or sport do you do now, and how often? (Never trained is a fine answer.)
-4. What are you after (stronger, bigger, leaner, fitter, a sport goal, or just healthier)?
-5. Anything I should know (injuries, food you don't eat, how you want to be coached)?
-6. Do you have an AI key? (A 3-step how-to for a free Gemini key, or skip.)
+**For the person:** the first open is a talk of about seven minutes (Omar, 25 Dec), not a form, in Danish or English: one
+question at a time, to tap, type or dictate. Eight questions, then a first week to add or change; nine more make the food, the
+reminder and the way it talks theirs. They can start at any point, and the rest comes one a day. The list, and what each answer
+changes: `docs/coach/IN-APP.md`, "The first talk". Only questions whose answer changes something get in.
 
-Each answer appears as a memory card as it's said. It ends with a first week (training and food targets) as a preview:
-Apply, or say what to change. Age, height and weight are asked only if the goal needs them. A friend can do all of it
-alone. With no key, the same questions come as big tap answers, and the plan comes from the app's starter rules.
+A friend can do all of it alone. Still missing: with no key or no internet, the same questions as tap answers and the plan from
+the app's starter rules.
 
 Build notes: the old 6-step form (`Onboarding.tsx`) and `starter.ts` become the no-key path and the plan generator.
 

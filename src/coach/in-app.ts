@@ -5,7 +5,8 @@
  * records, saved with the reply as one change with one Undo.
  */
 import type { AnyRecord, MemoryCard } from '../engine/model';
-import type { Op } from '../engine/plan';
+import type { NewRecord, Op } from '../engine/plan';
+import { quietId } from './check-in';
 import { createExercise, deleteExercise, editExercise, MUSCLES } from '../engine/own-exercises';
 import { settingsIn } from '../engine/log';
 import { trainReminders, usualTrainAt } from '../engine/reminder';
@@ -52,11 +53,12 @@ export const IN_APP_TOOL: ToolSpec = {
     '- exercise_note: an exercise | a note on it. when empty: it stands there in every workout ("seat 4, slow down"). when a day: how it went in that workout ("left shoulder felt tight"), shown the next time. Empty to takes it off. A fact about them goes in remember instead.',
     'GOALS',
     '- goal: their words, or the goal it is about | "weight 80 kg", "bench press 100 kg x 5", "pull-ups 12 reps", "plank 120 s", "4 lifting a week" (lifting, sport or any), "done", "drop", "plan: what you two agreed" or empty for words only. when = the date to reach it. It answers where they are now and the pace it takes: say it when that is not realistic. This is the way to save a goal, not remember.',
-    '- food_targets: works out how much they should eat a day, calories and protein, and sets both | what for: lose, gain or keep | what they just told you about themselves ("82 kg, 181 cm, 22 years, male"; it is saved too, so no log_weight beside it). It says what is missing. A number they name themselves is set_target.',
+    '- food_targets: works out how much they should eat a day, calories and protein, and sets both | what for: lose, gain or keep | what they just told you about themselves ("82 kg, 181 cm, 22 years, male"; it is saved too, so no log_weight beside it). It says what is missing. Only protein: say so in what for ("gain, only protein"), and their weight is enough. A number they name themselves is set_target.',
     '- try: something you two agree to try that changes nothing in the app ("a shake after training", "in bed by 23"): the app looks in some weeks if it worked | what should come of it: "protein 160", "sleep 8 h", "weight down", "stronger bench press", "done Legs", "shorter Push", "feel" or their own words. when = the day to look (empty: two to three weeks). Only when they said yes to it. tried: something under TRYING, once they say how it went | "worked", "didn\'t" or "drop", and why in their words.',
     '- promise: something for this week or the next (when = "next week") that the app then counts: log food (to = days), sessions, protein (to = grams a day), finish my sets, sets for a muscle, beat an exercise. "I will log every day this week" is this, not remember.',
     'APP',
     `- setting: one of these | its value. trainAt is the reminder to train: the phone says it at that time, by itself, on days with something planned (an hour before a sport that comes earlier). "on" when they name no time: the app takes an hour before they usually start. There are no other reminders. ${SETTING_KEYS.filter((k) => k !== 'goalWeightKg').map((k) => `${k} (${SETTINGS[k].values})`).join('; ')}. Daily targets go with set_target; empty here takes a target away.`,
+    '- quiet: food, weight, sleep or consistency: you bring that subject up no more by yourself, for someone who doesn\'t want it | empty, or "no" to end it.',
     '- new_exercise: the name of one the app lacks | "chest, triceps; dumbbell; reps" (muscles; gear; reps, time, distance, bodyweight or assisted). An own one that is there already gets what to says ("name Tyre flip heavy", other muscles). forget_exercise: one of their own. weight_jump: an exercise | the smallest step it can go up ("1.25 kg"; empty = the usual). copy_routine: a routine | the new name.',
     `- open: a page, as a button under your reply: ${Object.keys(PAGES).join(', ')}. Use it when they ask where something is or want to see it. how: what they ask about the app itself ("can I scan a barcode?"); answer from what it says, never from what apps usually do.`,
   ].join('\n'),
@@ -75,7 +77,8 @@ export const IN_APP_TOOL: ToolSpec = {
   },
 };
 
-const REST = new Set(['goal', 'promise', 'try', 'tried', 'food_targets', 'setting', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
+const QUIET = ['food', 'weight', 'sleep', 'consistency'] as const;
+const REST = new Set(['goal', 'promise', 'try', 'tried', 'food_targets', 'setting', 'quiet', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
 /** the changes of this tool; the plan's are change-plan.ts */
 export const inApp = (change: string) => FOOD_CHANGES.has(change) || WORKOUT_CHANGES.has(change) || REST.has(change);
 
@@ -136,6 +139,13 @@ export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       if (key !== 'trainAt' || !value) return { ops, label };
       const first = nextReminder(after(records, { ops }, env.today), env);
       return { ops, label, says: first ? ` The first one comes ${dayWord(first.at.slice(0, 10), env.today, 'en')} at ${first.at.slice(11)}: ${first.title}.` : ' Nothing is planned in the coming two weeks, so none will come until something is: say so.' };
+    }
+    case 'quiet': {
+      const topic = QUIET.find((x) => thing.toLowerCase().includes(x)), on = !/^(?:no|off|end|nej|fra)$/iu.test(to), old = topic && records.find((r) => r.kind === 'coachItem' && r.id === quietId(topic));
+      if (!topic) return { why: `quiet takes ${QUIET.join(', ')}` };
+      if (!!(old && !old.deleted) === on) return { why: 'it is like that already' };
+      return { ops: [old ? (on ? { op: 'update', id: old.id, set: { deleted: null } } : { op: 'delete', id: old.id }) : { op: 'create', record: { id: quietId(topic), kind: 'coachItem', quietTopic: topic, quietVersion: 0, stage: 'accepted', text: '' } as NewRecord }],
+        label: `${on ? t('The Coach leaves alone', 'Coachen lader ligge') : t('The Coach may bring up again', 'Coachen må tage op igen')}: ${{ food: t('food', 'mad'), weight: t('weight', 'vægt'), sleep: t('sleep', 'søvn'), consistency: t('missed workouts', 'missede træninger') }[topic]}` };
     }
     case 'new_exercise': {
       const said = to.toLowerCase(), muscles = MUSCLES.filter((m) => new RegExp(`(?<!\\p{L})${m}`, 'iu').test(said)).sort((a, b) => said.indexOf(a) - said.indexOf(b));

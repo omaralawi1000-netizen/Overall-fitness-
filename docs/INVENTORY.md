@@ -414,7 +414,8 @@ has passed its whole test yet; 2 and 10 are the closest.
     (stronger, bigger, leaner), the sports with their days and times, and the program he follows now.
     *There already:* the questions (`docs/COACH.md` §6), goals as memory the Coach reads, sports with days and times in the week, routines,
     and a starter week from the same answers. *Built 24 Dec, needs a key:* the talk itself, the first week from it,
-    first calories and protein, and a program read from a photo or a paste (`docs/coach/IN-APP.md`, "The first talk"). *Missing:* the first screen with the two ways, and the same talk without a key.
+    first calories and protein, and a program read from a photo or a paste (`docs/coach/IN-APP.md`, "The first talk"). *25 Dec:* all
+    of old Aven's questions and more, with answers to tap, skip, and the rest on later days. *Missing:* the first screen with the two ways, and the same talk without a key.
 22. **It looks like an app** (eyes). **New:** there is no icon, launch picture or version number yet (the notifications have a plain barbell since 23 Dec).
 23. **Danish all the way** (Claude, then a Danish reader). The app is fixed to English and doesn't listen to the language
     setting. About 60 texts and the camera question have no Danish.

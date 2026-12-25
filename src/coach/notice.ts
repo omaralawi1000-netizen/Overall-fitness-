@@ -24,7 +24,8 @@ import { didItHappen, priorities, reviewDue } from '../progress/review';
 import { focusLine, muscleName, setWords } from '../progress/words';
 import { week } from '../progress/week';
 import { quietCheckInTopics } from './check-in';
-import { isEmpty, learned } from './first-talk';
+import type { Topic } from './first-questions';
+import { isEmpty, type Met, nextQuestion, toAsk } from './first-talk';
 import { fold, type Env, type PlanStep } from './plan-words';
 import { fellWords, onTheWayDown, trials, trying, verdicts } from './worked';
 import { byText } from '../engine/util';
@@ -35,6 +36,8 @@ export interface Notice {
   text: string;
   /** what the button under it does */
   steps?: PlanStep[];
+  /** a question of the first talk */
+  ask?: Topic;
   /** what came of a change of the Coach's own (worked.ts), kept once it has been said */
   trial?: { id: string; set: Trial };
 }
@@ -42,7 +45,7 @@ export interface Notice {
 /** What it brought up before. A situation comes back after a while if it is still so; a kind he left without an answer twice stays quiet for a month. */
 export interface Noticed { /** the last day it spoke, and the message it spoke in */ day?: string; msg?: string; id?: string; told: Record<string, string>; cold: Record<string, { n: number; day: string }> }
 const kindOf = (id: string) => id.split(':')[0];
-const AGAIN: Record<string, number> = { scale: 14, pace: 21, hurt: 28, goal: 30, muscle: 28 }, QUIET_DAYS = 30;
+const AGAIN: Record<string, number> = { start: 1, scale: 14, pace: 21, hurt: 28, goal: 30, muscle: 28 }, QUIET_DAYS = 30;
 
 /** The last one stood there a whole day without an answer: once more and its kind stays quiet for a while. */
 export function leftAlone({ id, msg: _msg, ...was }: Noticed, today: string): Noticed {
@@ -67,7 +70,7 @@ const LEGS = ['quads', 'hamstrings', 'glutes', 'calves'];
 /** "didnt make it to pull": they told it already, so there is nothing left to ask */
 const DIDNT = /(?<!\p{L})(?:didn'?t|did not|couldn'?t|can'?t|missed|skip\w*|never made|not (?:going|making)|nåede|ikke|droppe\w*|sprang|springer)(?!\p{L})/iu, GYM = /(?<!\p{L})(?:gym|train\w*|workout|make it|træn\w*|center\w*|afsted)(?!\p{L})/iu;
 /** Everything worth bringing up now, best first. `can`: whether the app can do these steps as things are (a button that would be refused is no button). `said`: their own messages of the last days. */
-export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[]) => boolean, said: { day: string; text: string }[] = []): Notice[] {
+export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[]) => boolean, said: { day: string; text: string }[] = [], met?: Met): Notice[] {
   const d = readDay(records, env), { t, L } = d, today = d.cal, say = { lang: env.lang, unit: d.unit }, out: Notice[] = [];
   const quiet = new Set(quietCheckInTopics(d.records));
   const add = (id: string, text: string, steps?: PlanStep[]) => { out.push({ id, text, ...(steps ? { steps } : {}) }); };
@@ -76,7 +79,7 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   const free = (day: string) => { const p = dayPlan(d.records, day, today); return !p.pause && !p.items.some((i) => i.routine); };
 
   // ── never opened before ──
-  if (isEmpty(d.records)) return [{ id: 'hello', text: L('Hi, I’m your coach. What are you training for, and what does your week look like now? One sentence is enough, and if you follow a program, send me a photo of it.', 'Hej, jeg er din coach. Hvad træner du efter, og hvordan ser din uge ud nu? En sætning er nok, og følger du et program, så send mig et billede af det.') }];
+  if (isEmpty(d.records) && !met) return [{ id: 'hello', ask: 'goal', text: L('Hi, I’m your coach. I’ll ask you a few things first, so your week, your food and the way I talk fit you. It takes about seven minutes, less if you just want to start. What are you after?', 'Hej, jeg er din coach. Først spørger jeg dig om nogle ting, så din uge, din mad og måden jeg taler på passer til dig. Det tager omkring syv minutter, mindre hvis du bare vil i gang. Hvad vil du gerne opnå?') }];
 
   // ── a workout nobody finished ──
   const open = openDrafts(d.records)[0];
@@ -145,8 +148,9 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   if (sport) add(`sport:${sport.day}:${sport.sport}`, L(`How was ${inText(d, sport)} yesterday? It isn't logged yet.`, `Hvordan gik det til ${inText(d, sport)} i går? Det er ikke logget endnu.`));
 
   // ── new here, and the first talk stopped halfway ──
-  const knows = learned(d.records);
-  if (knows && !knows.week) add(`start:${knows.goal ? 'week' : 'goal'}`, knows.goal ? L('Your first week isn’t made yet. Which days can you train, and is it in a gym or at home?', 'Din første uge er ikke lavet endnu. Hvilke dage kan du træne, og er det i et center eller hjemme?') : L('What do you want to get out of training? Then I can make your first week.', 'Hvad vil du have ud af at træne? Så kan jeg lave din første uge.'));
+  const talk = toAsk(d.records, met), ask = nextQuestion(d.records, met, env.lang);
+  if (ask && !(quiet.has('food') && ['count', 'body', 'eating'].includes(ask.topic))) out.push({ id: `start:${ask.topic}`, text: `${talk?.going ? L('We got this far.', 'Vi nåede hertil.') : L('One more thing I’d like to know.', 'Der er én ting mere, jeg gerne vil vide.')} ${ask.text}`, ask: ask.topic });
+  else if (talk && !talk.week && !ask) add('start:week', L('Your first week isn’t made yet. Should I make it from what you’ve told me?', 'Din første uge er ikke lavet endnu. Skal jeg lave den ud fra det, du har fortalt mig?'));
 
   // ── nothing to steer by ──
   if (!goalCards(t, { all: true }).length && (t.workouts.length >= 5 || d.foods.length >= 30)) add('goal', L('What are you training for right now: stronger, leaner, or a date you want to be ready for? Then I can steer your weeks by it.', 'Hvad træner du efter lige nu: stærkere, lettere eller en dato, du vil være klar til? Så kan jeg styre dine uger efter det.'));

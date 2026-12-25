@@ -2,7 +2,13 @@
 // and the first calorie and protein targets.
 import { afterEach, describe, expect, it } from 'vitest';
 import { planDesk, planSteps } from '../../src/coach/change-plan';
-import { firstTalkNote } from '../../src/coach/first-talk';
+import { quietCheckInTopics } from '../../src/coach/check-in';
+import { coachChat, type Kept } from '../../src/coach/chat';
+import { FIRST_TALK_SCHEMA, REPLY_SCHEMA, type ModelReply } from '../../src/coach/coach';
+import { forWeek, QUESTIONS, TOPICS } from '../../src/coach/first-questions';
+import { firstTalkNote, metAfter, nextQuestion, type Met } from '../../src/coach/first-talk';
+import { localCoachReply, newTalk, type Ask, type Talk } from '../../src/coach/send';
+import { CHAT_WORDS } from '../../src/coach/words';
 import { notices } from '../../src/coach/notice';
 import type { Engine } from '../../src/engine/engine';
 import type { Bodyweight, Settings } from '../../src/engine/model';
@@ -26,32 +32,116 @@ async function friend() {
 describe('the first talk', () => {
   it('says hello in an empty app, and nothing else', async () => {
     const p = await friend();
-    expect(p.brings()).toEqual(['Hi, I’m your coach. What are you training for, and what does your week look like now? One sentence is enough, and if you follow a program, send me a photo of it.']);
-    expect(p.brings('da')[0]).toMatch(/^Hej, jeg er din coach\./u);
+    expect(p.brings()).toHaveLength(1);
+    expect(p.brings()[0]).toMatch(/^Hi, I’m your coach\..*What are you after\?$/u);
+    expect(p.brings('da')[0]).toMatch(/^Hej, jeg er din coach\..*Hvad vil du gerne opnå\?$/u);
+  });
+  it('every question has both languages, the same number of answers, and none the phone would log by itself', async () => {
+    const p = await friend();
+    for (const t of TOPICS) {
+      const q = QUESTIONS[t];
+      expect(q.picks?.en.length).toBe(q.picks?.da.length);
+      for (const lang of ['en', 'da'] as const) for (const x of [...(q.picks?.[lang] ?? []), CHAT_WORDS[lang].skipIt, CHAT_WORDS[lang].justStart]) expect([x, localCoachReply(p.e, { ...newTalk(), convo: [{ role: 'coach', text: q.ask[lang] }] }, x, p.c.now(), lang, { today: TODAY, tz: TZ })]).toEqual([x, undefined]);
+    }
   });
   it('what it still wants to know shrinks as they tell it, over as many days as it takes', async () => {
-    const p = await friend();
-    expect(firstTalkNote(p.all())).toMatch(/what they are after[\s\S]*which days they can train[\s\S]*food_targets[\s\S]*make their first week/u);
+    const p = await friend(), note = (met?: Met) => firstTalkNote(p.all(), met, TODAY);
+    expect(note()).toMatch(/ask-goal[\s\S]*ask-days[\s\S]*make the week[\s\S]*ask-body[\s\S]*ask-done/u);
     await p.say('app', 'goal', 'get fit').save();
-    expect(firstTalkNote(p.all())).not.toContain('what they are after (save');
-    expect(p.brings()[0]).toBe('Your first week isn’t made yet. Which days can you train, and is it in a gym or at home?');
+    expect(note()).not.toContain('- ask-goal');
     await p.say('plan', 'also', '', 'football', 'every tuesday').save();
-    expect(firstTalkNote(p.all())).toContain('(saved: football)');
+    expect(note()).not.toContain('- ask-now');
     await p.say('plan', 'new', 'Full body', 'goblet squat 3x8-12, push-up 3x8-12, lat pulldown 3x8-12').save();
     await p.say('plan', 'week', '', 'monday Full body, thursday Full body').save();
-    expect(firstTalkNote(p.all())).not.toContain('make their first week');
-    expect(firstTalkNote(p.all())).toContain('food_targets');
+    expect(note()).not.toMatch(/make the week|- ask-days/u);
+    expect(note()).toContain('- ask-body');
     await p.say('app', 'food_targets', 'keep', '82 kg, 181 cm, 22 years, male').save();
-    expect(firstTalkNote(p.all())).toBe('');
+    expect(note()).not.toContain('- ask-body');
+    expect(note({ asked: [], done: true })).toBe('');
+  });
+  it('a question passed over is settled, a jump past the week leaves the week open', () => {
+    const met = metAfter([], undefined, { ask: 'days', wrote: false }, TODAY)!;
+    expect(met.asked).toEqual(['goal', 'name', 'now', 'days']);
+    expect(nextQuestion([], met, 'da')).toEqual({ topic: 'long', text: 'Hvor lang tid må en træning tage?' });
+    expect(metAfter([], met, { ask: 'life', wrote: false }, TODAY)!.asked).not.toContain('place');
+    // the week was written: nothing more to ask for it, and until it is in nothing else in fixed words either
+    const wrote = metAfter([], met, { wrote: true }, TODAY)!;
+    expect(wrote.asked).toEqual(TOPICS.filter(forWeek));
+    expect(nextQuestion([], wrote, 'en')).toBeUndefined();
+  });
+  it('after "just start" one question a day at most, and none once it was summed up', async () => {
+    const p = await friend(), later = metAfter([], { asked: ['goal'] }, { ask: 'later', wrote: false }, TODAY)!;
+    await p.say('plan', 'new', 'Full body', 'goblet squat 3x8-12').save();
+    await p.say('plan', 'week', '', 'monday Full body').save();
+    expect(firstTalkNote(p.all(), later, TODAY)).toBe('');
+    expect(firstTalkNote(p.all(), later, addDays(TODAY, 1))).toMatch(/^STILL TO LEARN[\s\S]*ask-name/u);
+    expect(notices(p.all(), p.env(), () => true, [], later).find((n) => n.ask)).toMatchObject({ id: 'start:name', text: 'One more thing I’d like to know. What should I call you?' });
+    expect(notices(p.all(), p.env(), () => true, [], { ...later, done: true }).find((n) => n.ask)).toBeUndefined();
+  });
+  it('a week made in a hurry leaves how long they have lifted and what hurts to ask, a normal one nothing', () => {
+    const left = (met: Met) => TOPICS.filter((t) => forWeek(t) && !met.asked.includes(t));
+    expect(left(metAfter([], { asked: ['goal'] }, { ask: 'later', wrote: true }, TODAY)!)).toEqual(['level', 'hurt']);
+    expect(left(metAfter([], { asked: ['goal'] }, { ask: 'remind', wrote: true }, TODAY)!)).toEqual([]);
+  });
+  it('workouts without fixed days are a plan too: it doesn’t say every day that the week isn’t made', async () => {
+    const p = await friend();
+    await p.say('plan', 'new', 'Home', 'push-up 2x8-12').save();
+    expect(notices(p.all(), p.env(), () => true, [], { asked: [...TOPICS] }).map((n) => n.id)).not.toContain('start:week');
+  });
+  it('goes on by itself: hello, answers to tap, the week behind its button, the next question', async () => {
+    const p = await friend(), map = new Map<string, string>(), kept: Kept = { get: <T,>(k: string, d: T) => (map.has(k) ? JSON.parse(map.get(k)!) as T : d), put: (k, v) => { map.set(k, JSON.stringify(v)); } };
+    let next: Ask = async () => ({ error: 'x', usd: 0, ms: 0 }), schema: unknown;
+    const chat = coachChat({ engine: () => p.e, kept, ask: (m, req, ...x) => { schema = req.schema; return next(m, req, ...x); }, lang: () => 'en', tz: () => TZ, now: p.c.now, hasKey: () => true });
+    const answer = async (text: string, reply: ModelReply, use: [string, Record<string, string>][] = []) => {
+      next = async (_m, _r, _e, turn) => { for (const [tool, input] of use) expect(turn!.plan!.run(tool, input)).toContain('READY'); return { reply, usd: 0, ms: 0 }; };
+      p.c.set(p.c.now() + 20_000); chat.mine(text); const r = await chat.answer(text); if (!r.ok) throw new Error(r.cause ?? r.error); return r.msg;
+    };
+    const hello = (await chat.checkInOnOpen())!;
+    expect(chat.picks(hello.id)).toMatchObject({ topic: 'goal', many: true, start: true });
+    const days = await answer('Get stronger', { say: 'Then the big lifts come first. Which days can you train?', actions: [], ask: 'days' });
+    expect(schema).toBe(FIRST_TALK_SCHEMA);
+    expect(chat.picks(hello.id)).toBeUndefined();
+    expect(chat.picks(days.id)?.picks[0]).toBe('Monday');
+    const full = { routine: 'Full body', exercise: '', when: '', why: '', told: 'no' };
+    const week = await answer('Monday, Thursday', { say: 'Two full bodies, Monday and Thursday. Should it go in?', actions: [] }, [['change_plan', { ...full, change: 'new', to: 'goblet squat 3x8-12, push-up 3x8-12' }], ['change_plan', { ...full, change: 'week', routine: '', to: 'monday Full body, thursday Full body' }]]);
+    expect(week.a?.offer).toBeDefined();
+    expect(await chat.apply(week.id)).toBe(true);
+    const on = chat.msgs.at(-1)!;
+    expect(on.text).toBe('Your week is in. What time do you usually train? I can have the phone remind you.');
+    expect(chat.picks(on.id)?.topic).toBe('remind');
+    // a new conversation doesn't start over
+    chat.reset();
+    expect(kept.get<Talk>('a2:coach.talk', newTalk()).met?.asked).toContain('remind');
+    const done = await answer('No reminder', { say: 'That is it. First workout on Monday.', actions: [], ask: 'done' });
+    expect(chat.picks(done.id)).toBeUndefined();
+    await answer('ok', { say: 'See you Monday.', actions: [] });
+    expect(schema).toBe(REPLY_SCHEMA);
+  });
+  it('a subject they don’t want is left alone, with Undo', async () => {
+    const p = await friend(), r = p.say('app', 'quiet', 'food');
+    expect(r.says).toContain('READY');
+    const { id } = await r.save();
+    expect(quietCheckInTopics(p.all())).toEqual(['food']);
+    await p.e.undo(id);
+    expect(quietCheckInTopics(p.all())).toEqual([]);
   });
   it('is over for someone who trains already', async () => {
     const p = await friend();
     await p.e.commit({ type: 'x', label: 'x', ops: [0, 1, 2].map((i) => ({ op: 'create' as const, record: { id: `a${i}`, kind: 'activity', type: 'run', day: addDays(TODAY, -i), at: at(addDays(TODAY, -i)), tz: TZ, durationSec: 1800 } as NewRecord })) });
-    expect(firstTalkNote(p.all())).toBe('');
+    expect(firstTalkNote(p.all(), undefined, TODAY)).toBe('');
   });
 });
 
 describe('how much to eat', () => {
+  it('only protein: their weight is enough, and the calories stay as they are', async () => {
+    const p = await friend();
+    expect(p.say('app', 'food_targets', 'gain, only protein').says).toContain('it needs their weight');
+    const r = p.say('app', 'food_targets', 'gain, only protein', '79 kg');
+    expect(r.says).toContain('READY: Daily target: 140 g protein.');
+    await r.save();
+    expect(p.settings().targets.protein).toBe(140);
+    expect(p.settings().targets.kcal).toBeUndefined();
+  });
   it('asks for what is missing, then sets both, with their body and weight saved in the same Undo', async () => {
     const p = await friend();
     expect(p.say('app', 'food_targets', 'lose', '82 kg').says).toContain('it needs their height, age: ask for those in one question');
@@ -63,7 +153,7 @@ describe('how much to eat', () => {
     expect(p.all().filter((x): x is Bodyweight => x.kind === 'bodyweight' && !x.deleted).map((x) => x.kg)).toEqual([82]);
     expect(p.say('app', 'food_targets', 'lose').says).toContain('already, and that fits');
     // a new weight they said is kept, also where the targets stay
-    expect(p.say('app', 'food_targets', 'lose', '83 kg').says).toContain('READY: Weigh-in: 83 kg. Their targets of 2150 kcal and 165 g protein still fit');
+    expect(p.say('app', 'food_targets', 'lose', '83 kg').says).toContain('READY: Weigh-in: 83 kg. Their target of 2150 kcal and 165 g protein still fits');
     expect((await p.e.undo(id)).status).toBe('saved');
     expect(p.all().filter((x) => !x.deleted && x.kind === 'bodyweight')).toEqual([]);
   });

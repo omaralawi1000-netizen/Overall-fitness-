@@ -374,10 +374,19 @@ A change made for a reason is looked at again weeks later, and the Coach says wh
 - **Quiet otherwise:** a lift, the weight or the protein that is being worked on is not called stuck or behind in the meantime. Changed again, taken out by hand or older than four months: not a word. A forgotten note is out of the reason too.
 - **Weak spot:** three weeks show a lift that moves, not why. More sleep or less wrestling can have done it; it says what happened, not that the change caused it.
 
-## The first talk (24 Dec; `docs/COACH.md` §6)
-Someone new is met with a hello and one question. The Coach then asks one short thing at a time: what for, what they do now and on which days, days, place and time, experience, and only then food (`first-talk.ts`).
-- No form and no step counter. What is known is read from the records, so it can stop and go on any day.
-- **Their first week** is a plan behind a button. A program they follow can be pasted or photographed instead.
+## The first talk (24 Dec, all of it 25 Dec; `docs/COACH.md` §6)
+Omar, 25 Dec: "maybe 7 minutes... The coach should ask all the important questions, like all of them, so they can help them better, and the coach can know them even better and personalize."
+Someone new is met with a hello and one question. After that one short question a message, up to 17, and **every question is there because its answer changes something** (`first-questions.ts` is the list, with what each is for):
+- **For the first week (8):** goal, name, what they do now and when, days, how long, place, experience, what hurts. Then the week, behind a button.
+- **What makes it theirs (9):** time of day and a reminder, what made them stop before, whether they want to track food at all, body (calories and protein), what they eat and don't, what their days are like, how to be talked to, a watch, what is coming up.
+- **It says what an answer led to** before it asks the next, every saved thing has its line with Undo, and it ends with a short summary and what they do first.
+- **Answers to tap** (`chat.picks`): fixed words in both languages, several where several can be right, always "Skip this one", and "Just start" as long as the talk runs. Typing or dictating always works too.
+- **Their pace.** Somebody who tells a lot is not asked what they said already. "Just start" makes the week at once from what is known, and says what it assumed.
+- **The rest later:** one question a day at most, when the Coach is opened or at the end of an answer. Two left without an answer and it is quiet for a month.
+- **How it keeps track:** the model names the question it asks in `show` (`ask-days`; a reply format of its own, `FIRST_TALK_SCHEMA`, used only here), and what was asked is kept with the talk (`Met`), so a new conversation doesn't start over. A question passed over counts as settled. Someone who already has data never gets any of it.
+- **After the tap on "Add it"** the app asks the next question by itself, without the AI. Before, the talk stood still there.
+- **No food tracking** is a real choice: no targets, and the Coach doesn't bring food up (`do_in_app` *quiet*, also for weight, sleep and missed workouts, any day, with Undo).
+- A program they follow can be pasted or photographed instead of a week being made.
 - **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week, less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
 
 ## Not in it yet
@@ -396,4 +405,4 @@ answers, the streamed call and its tool loop, search through the send path, the 
 loop, follow-ups, guests). Live (PC, paid): `exam/brains/search-app.test.ts`, `look-back-live.test.ts`,
 `corrections-live.test.ts`,
 `life.test.ts` (whole made-up weeks: normal, ill, holiday, a friend's first week, a runner, photos; prints the talks to be read, `PHONE=1` runs it free without the AI),
-`tour.test.ts` (one of everything the Coach can do).
+`tour.test.ts` (one of everything the Coach can do), `first-talk.test.ts` (eight very different new people, played by an AI, with the minutes and the price of each).

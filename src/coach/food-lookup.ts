@@ -31,8 +31,15 @@ const KNOWLEDGE = new RegExp(`${W0}(?:research|stud(?:y|ies)|evidence|meta-?anal
  *  a meal, a time or company may close it: "did I eat at lunch with Jonas?" goes to no food lookup (Codex round 81) */
 const OWN_LOG = new RegExp(`${W0}(?:(?:have|did)\\s+i|i(?:'ve|\\s+have)|har\\s+jeg|jeg\\s+har)\\s+(?:(?:had|got|get|eaten|eat|ate|logged|tracked|left|remaining|spist|fået|logget|indtaget|tilbage)\\s*)+(?:(?:so\\s+far|today|this\\s+week|yesterday|in\\s+total|indtil\\s+videre|i\\s+dag|i\\s+går|denne\\s+uge|i\\s+alt|(?:this|last)\\s+(?:morning|evening|night)|i\\s+(?:morges|aftes)|(?:at|for|to|in|til|ved|i|om)\\s+(?:the\\s+)?(?:breakfast|lunch|dinner|supper|snack|morgenmad(?:en)?|frokost(?:en)?|aftensmad(?:en)?|middag(?:en)?|mellemmåltid(?:et)?))\\s*)*(?:(?:with|med)\\s+[^.!?\\d]{1,40})?(?=[.!?]|$)`, 'iu');
 
+/** body fat, and whether to count at all: "I want to lose fat", "only protein", "am I getting enough protein". No food has that name, and looking one up made the Coach distrust the rest of the talk (25 Dec) */
+const FEW = "(?:[\\p{L}'’]+\\s+){0,3}", COUNTED = '(?:protein|kcal|calories?|kalorier?|carbs?|kulhydrat\\w*|macros?|makro\\w*)';
+const NO_FOOD = new RegExp(`${W0}(?:${[
+  `(?:los(?:e|ing)|lost|drop|shed|gain|tabe?r?|tabt|smide?r?)\\s+${FEW}(?:fat|fedt)`, '(?:fat|fedt)[ -]?(?:loss|tab)', 'body[ -]?fat', 'kropsfedt',
+  `(?:count|track)(?:ing)?\\s+${FEW}${COUNTED}`, `(?:tælle?r?|holde?r? (?:styr på|øje med))\\s+${FEW}${COUNTED}`,
+  `(?:get|getting|eat|eating|får?|spiser?)\\s+${FEW}(?:enough|nok)\\s+${COUNTED}`].join('|')})${W1}|^\\W*(?:only|just|kun|bare)\\s+${COUNTED}\\W*$`, 'iu');
+
 /** Is this a question about a food's or product's own figures ("protein in Arla Skyr", "kalorier i en Snickers")? */
-export const asksFoodFigures = (text: string): boolean => NUTRIENT.test(text) && !KNOWLEDGE.test(text) && !OWN_LOG.test(text);
+export const asksFoodFigures = (text: string): boolean => NUTRIENT.test(text) && !KNOWLEDGE.test(text) && !OWN_LOG.test(text) && !NO_FOOD.test(text);
 
 const FILLER = new RegExp(`${W0}(?:please|can you|could you|kan du|vil du|search(?: for| up| online| the web)?|look (?:it |that |this )?up|look up|google(?: it)?|check online|find out|søg(?: efter| på nettet)?|slå (?:det |op |efter )?op|slå op|tjek|how much|how many|what(?:'s| is| are)?|is|are|was|er|hvor (?:meget|mange)|hvad|er der|is there|are there|does|do|has|have|har|indeholder|contain\\w*|the|a|an|en|et|in|i|of|af|for|per|pr\\.?|100 ?g|100 ?ml|gram|grams|g|ml|one|a single|one serving|serving|portion|tub|pot|pack|bæger|stk\\.?|piece|it|det)${W1}`, 'giu');
 

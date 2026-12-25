@@ -240,7 +240,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     apply: async (m: Msg) => {
       const res = await chat.applyDetailed(m.id);
       if (!res.ok) say(applyError(res.reason));
-      bump();
+      bump(); toEnd(); // the first talk goes on by itself after their week
     },
     more: async (m: Msg) => {
       setMoreOn(m.id);
@@ -272,6 +272,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const msgs = chat.visibleMsgs();
   // the Coach's own hello to someone new: the way to bring in old data stays under it
   const empty = !msgs.length || (msgs.length === 1 && msgs[0].a?.first === 'hello'), greeted = empty && !!msgs.length;
+  const asks = msgs.length ? chat.picks(msgs.at(-1)!.id) : undefined;
   const noData = !s.demo && !engine.all('session').length && !engine.all('food').length && kept.get<string>(SKIPPED_DATA, '') !== 'no';
   // the glass header runs under the status bar like the home's, so the talk never shows sharp behind the clock
   const headH = insets.top + 8 + 44 + 12;
@@ -355,6 +356,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
             : <Answer key={m.id} m={m} s={s} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)}
                 canMore={chat.canMore(m.id)} canThinkDeeper={chat.canThinkDeeper(m.id)} moreOn={moreOn === m.id}
                 why={why === m.id} on={on} />)}
+
+        {asks && !wait && !err && !needKey && s.hasKey() && <Picks key={msgs.at(-1)!.id} q={asks} ink={ink} t={t} onSay={(x) => void talkTo(x)} />}
 
         {empty && !needKey && (!s.hasKey()
           ? <KeyCard s={s} ink={ink} fill={fill} onSaved={(then) => { say(t('keySet')); bump(); if (then) void talkTo(then); }} />
@@ -490,6 +493,21 @@ function Answer({ m, s, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why
       </Rise>
       {why && <Why ink={ink} t={t} onSave={(note) => on.why(m, note)} />}
     </View>
+  );
+}
+
+/** The answers to a question of the first talk, to tap instead of type: one at once, or several and then Send. */
+function Picks({ q, ink, t, onSay }: { q: NonNullable<ReturnType<Session['chat']['picks']>>; ink: Ink; t: T; onSay: (x: string) => void }) {
+  const [on, setOn] = useState<string[]>([]);
+  const tap = (x: string) => (q.many ? setOn((was) => (was.includes(x) ? was.filter((y) => y !== x) : [...was, x])) : onSay(x));
+  return (
+    <Rise style={{ gap: 12 }}>
+      {q.picks.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{q.picks.map((x) => <Pill key={x} label={x} solid={on.includes(x)} ink={ink} onPress={() => tap(x)} />)}</View>}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {on.length > 0 ? <Pill solid label={t('send')} ink={ink} onPress={() => onSay(q.picks.filter((x) => on.includes(x)).join(', '))} /> : <Pill label={t('skipIt')} ink={ink} onPress={() => onSay(t('skipIt'))} />}
+        {q.start && !on.length && <Pill label={t('justStart')} ink={ink} onPress={() => onSay(t('justStart'))} />}
+      </View>
+    </Rise>
   );
 }
 

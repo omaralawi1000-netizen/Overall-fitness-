@@ -1,5 +1,19 @@
 # Progress
 
+## Session: the Coach's first talk, all of it (25 Dec 2026, night; branch `claude/project-thread-ee3iaq`, into the test app's branch)
+Omar: "maybe 7 minutes... The coach should ask all the important questions, like all of them, so they can help them better, and the coach can know them even better and personalize." How it works: `docs/coach/IN-APP.md`, "The first talk". The look is the design session's; the answers to tap are plain pills for now.
+- **17 questions, each because its answer changes something:** eight for the first week, nine that make it theirs. With answers to tap in both languages, "Skip this one" and "Just start". What isn't asked comes one a day.
+- **The talk goes on by itself** after the week is added. Before, it stood still there.
+- **"I don't want to count" is respected:** no targets and no word about food (`do_in_app` *quiet*, with Undo). "Only protein" needs their weight and nothing else.
+- **Played by four made-up people, with GPT in the Coach's place** (no Claude key in the cloud; then the OpenAI credit ran out). About 4.7 minutes for all of it in the longest one, 2 to 2.5 to the first week. What it found, fixed:
+  - "Lose fat" was looked up as a food called Lose. The answer came from the web, so nothing they said afterwards was saved. The same happened to anyone who wrote "I want to lose fat".
+  - A home workout without fixed days counted as no week, so it asked every day whether to make one.
+  - After "just start" how long they have lifted and what hurts were never asked. Not knowing where they train, it guessed; now that is the one thing it asks first.
+  - A protein target waited behind a button and was lost when the talk went on.
+- **The Coach said Aven doesn't read the watch yet.** It does since PR #214; corrected.
+- **Not checked:** the real Coach (Claude) with the new reply format, which needs one paid run on the PC: `exam/brains/first-talk.test.ts`, about $3 to $5. The other four people (one talks a lot, one brings a program, one plays handball, one runs). On a phone.
+- **Weakest point:** with no key or no internet a new person still gets no first talk.
+
 ## Session: the last of the old Coach, then its own advice (24 Dec 2026, morning; branch `claude/project-thread-84w706`)
 After the pieces below. The Coach's rule stays: first everything the old one could do.
 - **A reminder to train:** "remind me to train at 17:30", also without internet, or in Settings. It comes only on days with something planned and names the first set. The old one came every day and never said which. How: `docs/coach/IN-APP.md`, "The reminder to train".

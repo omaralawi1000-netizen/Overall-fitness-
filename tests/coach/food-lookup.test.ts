@@ -11,6 +11,9 @@ describe('a food\'s figures come from the food database first (13 Dec)', () => {
   it('knows a question about a food\'s own figures from a knowledge question, and finds the food\'s name', () => {
     expect(asksFoodFigures('Look up the protein in Arla Skyr')).toBe(true);
     expect(asksFoodFigures('kalorier i havregryn')).toBe(true);
+    // what they are after is no food: "Lose fat" was looked up as one called Lose, and nothing they said after it was saved (25 Dec)
+    for (const t of ['Lose fat', 'I want to lose some fat', 'fat loss', 'Tabe fedt', 'jeg vil gerne tabe lidt fedt', 'Only protein', 'Kun protein', 'I don’t want to count calories', 'jeg vil ikke tælle kalorier', 'do I get enough protein', 'får jeg nok protein']) expect([t, asksFoodFigures(t)]).toEqual([t, false]);
+    for (const t of ['fat in 100 g cheese', 'fedt i skyr 0,2', 'low fat milk calories', 'protein in tuna']) expect([t, asksFoodFigures(t)]).toEqual([t, true]);
     expect(asksFoodFigures('How much protein should I eat per kg?')).toBe(false);
     expect(asksFoodFigures('What does research say about creatine and sleep?')).toBe(false);
     expect(asksFoodFigures('What should I do on a deload week?')).toBe(false);

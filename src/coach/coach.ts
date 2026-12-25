@@ -7,6 +7,7 @@
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
 import type { Photo } from './photo';
+import { MARKS, type Mark } from './first-questions';
 import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { sameLift } from './own-log';
@@ -165,6 +166,9 @@ export const REPLY_SCHEMA = {
   propertyOrdering: ['say', 'actions', 'show', 'sources'],
 };
 
+/** The same reply while they are getting to know each other: `show` can also name the question it asks (first-talk.ts). */
+export const FIRST_TALK_SCHEMA: typeof REPLY_SCHEMA = { ...REPLY_SCHEMA, properties: { ...REPLY_SCHEMA.properties, show: { type: 'string', enum: ['none', ...CHARTS, ...MARKS.map((m) => `ask-${m}`)], description: 'the name of the question this reply asks (ask-goal, ask-days…), ask-later when they want to start now, ask-done for the closing summary; otherwise none, or a chart that explains it better than words' } } };
+
 export interface CoachTurn {
   role: 'person' | 'coach';
   text: string;
@@ -236,7 +240,7 @@ export function moreRequest(sheet: FactSheet, convo: CoachTurn[], short: string,
 }
 
 export interface ModelReply {
-  say: string; actions: ({ how: 'do' | 'offer' } & Proposal)[]; show?: Chart; sources?: Guideline['id'][];
+  say: string; actions: ({ how: 'do' | 'offer' } & Proposal)[]; show?: Chart; /** the question of the first talk it asks */ ask?: Mark; sources?: Guideline['id'][];
   /** a page the answer opens with a button (in-app.ts `open`), put in by the phone */
   open?: Page;
   /** "do" actions dropped as broken: the text may claim them, so they count as failed when shown (Codex, PR #81) */
@@ -272,10 +276,11 @@ export function readReply(raw: unknown): { reply: ModelReply; dropped: string[] 
     else actions.push({ how, ...p });
   }
   const show = CHARTS.includes(o.show as Chart) ? (o.show as Chart) : undefined;
-  if (o.show !== undefined && o.show !== 'none' && !show) dropped.push(`unknown chart ${String(o.show)}`);
+  const ask = MARKS.find((m) => o.show === `ask-${m}`);
+  if (o.show !== undefined && o.show !== 'none' && !show && !ask) dropped.push(`unknown chart ${String(o.show)}`);
   const ids = new Set<string>(KNOWLEDGE.map((g) => g.id));
   const sources = (Array.isArray(o.sources) ? o.sources : []).filter((x): x is Guideline['id'] => { const ok = typeof x === 'string' && ids.has(x); if (!ok) dropped.push(`unknown source ${String(x)}`); return ok; }).slice(0, 2);
-  return { reply: { say: o.say.trim(), actions, ...(show ? { show } : {}), ...(sources.length ? { sources: [...new Set(sources)] } : {}), ...(brokenDo.length ? { brokenDo } : {}) }, dropped };
+  return { reply: { say: o.say.trim(), actions, ...(show ? { show } : {}), ...(ask ? { ask } : {}), ...(sources.length ? { sources: [...new Set(sources)] } : {}), ...(brokenDo.length ? { brokenDo } : {}) }, dropped };
 }
 
 export interface Offer { id: string; label: string; proposal: Proposal; targetScope?: TargetScope; planScope?: PlanScope; foodRev?: number; memoryRev?: number; workoutScope?: WorkoutScope; checkInPermission?: string }
@@ -286,6 +291,8 @@ export interface Shown {
   /** Apply buttons, each checked against the current state; applied later through `apply` */
   offers: Offer[];
   show?: Chart;
+  /** the question of the first talk it asks */
+  ask?: Mark;
   /** a button to a page of the app */
   open?: Page;
   /** source chips: the knowledge-pack guidelines the answer relied on, each with its checked sources */
@@ -768,5 +775,5 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // a workout that just began is one tap away
   const opened = reply.open ?? (did.some((d) => d.name === 'start_workout' || (d.proposal.name === 'change_plan' && d.proposal.steps.some((s) => s.change === 'start'))) ? 'workout' : undefined);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
-  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(opened ? { open: opened } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
+  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(reply.ask && !failed.length && (reply.ask === 'later' || reply.ask === 'done' || text.includes('?')) ? { ask: reply.ask } : {}), ...(opened ? { open: opened } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
 }
