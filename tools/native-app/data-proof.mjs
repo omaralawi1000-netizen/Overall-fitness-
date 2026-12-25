@@ -465,9 +465,9 @@ const pick = (all, w) => all.find((x) => x.desc && hits(w, x.desc)) ?? all.find(
 /** The same on the page that lies on top: a page pushed over another is listed after it, and both are listed. */
 const pickTop = (all, w) => pick([...all].reverse(), w);
 /** Wait until it is on the screen. Null when it never came. */
-function find(w, sec = 20) {
+function find(w, sec = 20, by = pick) {
   for (const until = Date.now() + sec * 1000; ;) {
-    const hit = pick(nodes(), w);
+    const hit = by(nodes(), w);
     if (hit || Date.now() > until) return hit ?? null;
     sleep(500);
   }
@@ -485,7 +485,7 @@ function scrollTo(w, by = pick) {
 }
 /** Tap it by its name. `scroll`: swipe the page up until it is there and clear of the bars at the bottom. `by`: which of several. */
 function tap(w, { sec = 20, scroll = false, by = pick } = {}) {
-  const hit = scroll ? scrollTo(w, by) : find(w, sec);
+  const hit = scroll ? scrollTo(w, by) : find(w, sec, by);
   if (!hit) throw new Error(`"${w}" is not on the screen. It shows: ${words().slice(0, 40).join(' | ')}`);
   console.log(`      ${new Date().toISOString().slice(11, 19)} tap ${w}`); // the last one before a dead emulator is the place to look
   sh(`input tap ${hit.x} ${hit.y}`);
@@ -1249,7 +1249,7 @@ function friends() {
   talk('the way to his week', [
     [{ type: 'I want to get stronger and lose a bit of fat' }, /What should I call you\?$/, { taps: false }],
     [{ type: 'just call me jonas' }, /^Hi Jonas\. What do you do now/],
-    ['I play a sport', /^Which sport, and on which days/, { taps: false }],
+    [['I play a sport'], /^Which sport, and on which days/, { taps: false }],
     [{ type: 'Wrestling monday and wednesday 18.30' }, /Which other days can you train\?$/],
     [['Tuesday', 'Friday'], /How long can a workout take\?$/],
     [{ type: 'wrestling is 18.30 to 20, otherwise an hour' }, /60 minutes\. Where will you train\?$/],
@@ -1284,7 +1284,7 @@ function friends() {
   tap('Talk to the Coach');
   talk('in Danish, half the way', [
     [null, /What are you after\?$/],
-    [{ type: 'tabe fedt og sove bedre' }, /Hvad skal jeg kalde dig\?$/, { taps: false }],
+    [{ type: 'tabe 5 kilo' }, /Hvad skal jeg kalde dig\?$/, { taps: false }],
     [{ type: 'sofie, og jeg er 31' }, /^Hej Sofie\. Hvad træner du nu/],
     [{ type: 'jeg spiller badminton' }, /^Badminton, godt\./],
     [['Mandag', 'Torsdag'], /Hvilke andre dage kan du træne\?$/],
@@ -1324,7 +1324,11 @@ function friends() {
     ['In a gym', /Here is your first week/],
     ['Put it in', /^You.re set\. First up:/],
   ]);
-  step('mik: the week he took is the one on Home', () => { tap('Open Home'); sleep(2500); shot('home-after'); return { ok: words().some((x) => /Full body/.test(x)), detail: words().slice(0, 30) }; });
+  step('mik: the week he took is there', () => {
+    tap('Open Home'); sleep(2500); shot('home-after');
+    tap('Train', { by: pickTop }); sleep(2500); shot('train-after');
+    return { ok: words().some((x) => /Full body/.test(x)), detail: words().slice(0, 40) };
+  });
   bad.push(...crashes());
 
   // somebody who has used Aven before, on a new phone
@@ -1338,7 +1342,9 @@ function friends() {
     tap('Choose the file');
     if (!find(NAME, 12)) { tap(/Show roots/); tap('Downloads'); }
     tap(NAME);
-    if (!find('Bring it in', 60)) throw new Error('nothing to bring in'); shot('what-comes-in');
+    const go = find('Bring it in', 60); sleep(1500); shot('what-comes-in');
+    const at = nodes().find((x) => x.desc === 'Bring it in');
+    if (!go || !at || at.y < 300 || at.y > screenH * 0.88) throw new Error(`"Bring it in" is out of sight (at ${at?.y} of ${screenH})`);
     tap('Bring it in');
     return sees(/^Welcome back/, { taps: false, sec: 90 });
   });

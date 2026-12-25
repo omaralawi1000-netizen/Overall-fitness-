@@ -6,6 +6,7 @@
  */
 import type { Engine } from '../engine/engine';
 import { dayKeyAt } from '../engine/time';
+import { heldWords } from '../engine/units';
 import { after } from '../engine/week';
 import { newId } from '../engine/util';
 import { apply, check, savedReceipt, type Proposal } from './actions';
@@ -798,7 +799,12 @@ export function coachChat(o: ChatOptions) {
     },
 
     /** The Coach is still getting to know them: only then the screen says so, and nothing about a key. */
-    get meeting() { return !!talk.met && !talk.met.done && !talk.guest && !!toAsk(o.engine().allRecords(), talk.met)?.going; },
+    get meeting() {
+      if (!talk.met || talk.met.done || talk.guest) return false;
+      const x = toAsk(o.engine().allRecords(), talk.met);
+      // "just start" still leaves the question or two their week needs
+      return !!x && (x.going || (!x.week && !!talk.met.open && !!msgs.at(-1)?.a?.ask));
+    },
 
     /**
      * Someone who has used Aven before brings their backup in at the hello: the hello goes first, so the talk in the file finds
@@ -815,8 +821,7 @@ export function coachChat(o: ChatOptions) {
         if (msgs.length || isEmpty(records)) return;
         // what their data doesn't tell comes one a day, like for everyone who is no longer new
         talk.met = { asked: [], later: true, day: todayKey() };
-        const s = o.engine().all('session').filter((x) => x.state === 'finished').length, f = new Set(o.engine().all('food').map((x) => x.day)).size, name = o.engine().all('settings')[0]?.name;
-        const has = [...(s ? [da ? `${s} ${s === 1 ? 'træning' : 'træninger'}` : `${s} ${s === 1 ? 'workout' : 'workouts'}`] : []), ...(f ? [da ? `${f} ${f === 1 ? 'dag' : 'dage'} med mad` : `${f} ${f === 1 ? 'day' : 'days'} of food`] : [])].join(da ? ' og ' : ' and ');
+        const has = heldWords(records, da ? 'da' : 'en'), name = o.engine().all('settings')[0]?.name;
         says(da ? `Velkommen tilbage${name ? `, ${name}` : ''}. ${has ? `Jeg har dine ${has}, så vi går videre, hvor du slap.` : 'Dine data er her, så vi går videre, hvor du slap.'}` : `Welcome back${name ? `, ${name}` : ''}. ${has ? `I have your ${has}, so we go on where you left off.` : 'Your data is here, so we go on where you left off.'}`, 'back');
       };
     },

@@ -14,7 +14,7 @@ import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboar
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { springs } from '../../motion/tokens';
-import type { BackupPlan } from '../../engine/backupFile';
+import { type BackupPlan, inShort } from '../../engine/backupFile';
 import { cardText, type Msg } from '../../coach/chat';
 import { looksLikeClaudeKey } from '../../coach/claude-web';
 import { photoText, saidWith } from '../../coach/photo';
@@ -546,6 +546,9 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
           {beside && !d.undone && !d.gone && <Pill label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />}
         </View>
       ));
+  // the phone's own fixed words in the first talk are nothing to rate; without a button the row is not there, so it takes no room
+  const rated = !a.transient && !(a.model === 'on-device' && (a.ask || a.talk || a.first));
+  const tools = rated || canThinkDeeper || canMore || moreOn || (!!a.offer && !a.offer.applied) || !!a.open || (!beside && undoable.length > 0) || a.did.some((d) => d.swap && !d.undone && !d.gone);
   // each source under the number the text names it by
   const safeWeb = (a.web?.src ?? []).flatMap((w) => {
     const url = publicLink(w.url);
@@ -586,7 +589,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
           {!!a.more && <Text selectable style={[st.body, { color: ink.ink, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ink.track, paddingTop: 10 }]}>{a.more}</Text>}
         </Rise>
       )}
-      <Rise on={rise} delay={after + 60} style={st.tools}>
+      {tools && <Rise on={rise} delay={after + 60} style={st.tools}>
         {!beside && undoable.map((d) => <Pill key={d.actionId} label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
         {a.did.map((d) => d.swap && !d.undone && !d.gone && <Pill key={`${d.actionId}~`} label={t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked')} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
         {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? CHAT_WORDS[a.lang ?? s.lang()].putIn : offerLabel(a.offer.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
@@ -599,7 +602,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
           : <Pill label={t('more')} ink={ink} onPress={() => on.more(m)} />)}
         {/* the chosen thumb sits in a filled circle and the other fades back: it reads at a glance, not by colour alone.
             Pushed right as a pair, also when the buttons before them wrap onto a second line */}
-        {!a.transient && !(a.model === 'on-device' && (a.ask || a.talk)) && (
+        {rated && (
           <View style={{ flexDirection: 'row', marginLeft: 'auto' }}>
             {(['up', 'down'] as const).map((th) => (
               <Press key={th} label={t(th === 'up' ? 'good' : 'bad')} onPress={() => on.thumb(m, th)} style={[st.thumb, a.thumb === th && { backgroundColor: ink.track }]}>
@@ -608,7 +611,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
             ))}
           </View>
         )}
-      </Rise>
+      </Rise>}
       {why && <Why ink={ink} t={t} onSave={(note) => on.why(m, note)} />}
     </View>
   );
@@ -684,13 +687,13 @@ function KeyCard({ s, ink, fill, then, onSaved }: { s: Session; ink: Ink; fill: 
 function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: Fill; say: (x: string) => void; onDone: () => void }) {
   const { t, engine } = s;
   const [plan, setPlan] = useState<Extract<BackupPlan, { ok: true }> | null>(null);
-  const [lines, setLines] = useState<string[]>([]);
+  const [lines, setLines] = useState<string[]>([]), [all, setAll] = useState(false);
   const { busy } = useBringing();
   const pick = async () => {
     try {
       const p = await pickBackup(engine);
       if (!p) return;
-      setLines(p.lines);
+      setLines(p.lines); setAll(false);
       if (p.ok && p.writes > 0) setPlan(p); else if (p.ok) say(t('nothingNew'));
     } catch { say(t('importFailed')); }
   };
@@ -705,13 +708,14 @@ function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: F
   return (
     <Rise style={[st.card, fill, { gap: 12 }]}>
       <Text style={[st.h, { color: ink.ink }]}>{t('dataT')}</Text>
-      <Text style={[st.body, { color: ink.ink }]}>{t('dataP')}</Text>
+      {/* what the file holds in one sentence and the button right under it: the whole list stood between somebody and "Bring it in" */}
+      <Text style={[st.body, { color: ink.ink }]}>{plan ? inShort(plan, { now: Date.now(), tz: deviceTz(), lang: s.lang() }) : t('dataP')}</Text>
       {busy
         ? <Text style={[st.body, { color: ink.ink }]}>{t('bringing')}</Text>
         : plan
-        ? <View style={st.tools}><Pill solid label={t('bringIt')} ink={ink} onPress={() => void go()} /><Pill label={t('cancel')} ink={ink} onPress={() => { setPlan(null); setLines([]); }} /></View>
+        ? <View style={st.tools}><Pill solid label={t('bringIt')} ink={ink} onPress={() => void go()} /><Pill label={t('cancel')} ink={ink} onPress={() => { setPlan(null); setLines([]); }} />{!all && <Pill label={t('details')} ink={ink} onPress={() => setAll(true)} />}</View>
         : <View style={st.tools}><Pill solid label={t('choose')} ink={ink} onPress={() => void pick()} /><Pill label={t('skip')} ink={ink} onPress={onDone} /></View>}
-      {lines.map((l, i) => <Text key={i} style={[st.small, { color: ink.soft }]}>{l}</Text>)}
+      {(all || !plan) && lines.map((l, i) => <Text key={i} style={[st.small, { color: ink.soft }]}>{l}</Text>)}
     </Rise>
   );
 }

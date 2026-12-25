@@ -62,7 +62,7 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
 
   // ── whatever they were asked: a sport with its days, what hurts, their days, how long, where, how long they have lifted, their weight ──
   // "tuesday at 19", when the question was which days they play
-  const sport = topic === 'now' && !sportNamed(said) && weekdays(said).length ? sportNamed(met.said?.now ?? '') : undefined, words = sport ? `${sportText(sport, 'en')} ${said}` : said;
+  const sport = topic === 'now' && !sportNamed(said) && weekdays(said).length ? sportNamed(met.said?.now ?? '') : undefined, words = sport ? `${sportText(sport, 'en')} ${said}${clock(said) ? '' : ` ${clock(met.said?.now ?? '') ?? ''}`}`.trim() : said;
   const named = none || byTap || ONCE.test(said) || ['before', 'dates', 'eating'].includes(topic) ? [] : sportsIn(words).filter((s) => s.days.length), put = named.filter((s) => s.days.map((d) => step('also', '', sportText(s.sport as ActivityType, 'en'), `every ${WEEKDAY[d].toLowerCase()}${s.time ? ` ${s.time}` : ''} both`)).some(Boolean));
   const sports = [...new Set(named.map((s) => sportSaid(s.sport as ActivityType, c.lang)))].join(L(' and ', ' og ')), sportIn = sports && L(`${up(sports)} ${sports.includes(' and ') ? 'are' : 'is'} in your week.`, `${up(sports)} står i din uge.`);
   let heard = named.length > 0;
@@ -106,9 +106,11 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
     }
     case 'now': {
       const some = byTap ? picked(2) || picked(3) : !named.length && !!sportNamed(said) && !ONCE.test(said);
-      if (some && first) {
+      // "wrestling is 18.30 to 20", when the question was which sport: its days are still missing
+      if (some && (first || !(sportNamed(met.said?.now ?? '') || /vari|whenever|differ|fixed|forskel|skifte|faste/iu.test(said)))) {
         const it = !byTap && sportNamed(said) ? sportSaid(sportNamed(said)!, c.lang) : '';
-        return again(it ? L(`${up(it)}, good. On which days, and when? “Tuesday and Thursday at 19” is enough.`, `${up(it)}, godt. Hvilke dage, og hvornår? “Tirsdag og torsdag kl. 19” er nok.`)
+        return again(it && clock(said) ? L(`${up(it)}, good. On which days? “Tuesday and Thursday” is enough.`, `${up(it)}, godt. Hvilke dage? “Tirsdag og torsdag” er nok.`)
+          : it ? L(`${up(it)}, good. On which days, and when? “Tuesday and Thursday at 19” is enough.`, `${up(it)}, godt. Hvilke dage, og hvornår? “Tirsdag og torsdag kl. 19” er nok.`)
           : picked(2) ? L('Which sport, and on which days? “Football Tuesday at 19” is enough.', 'Hvilken sport, og hvilke dage? “Fodbold tirsdag kl. 19” er nok.') : L('Which one, and on which days? “Run Tuesday and Saturday” is enough.', 'Hvad af det, og hvilke dage? “Løb tirsdag og lørdag” er nok.'));
       }
       const free = LIFTS.test(said) && !byTap && !ownProgram(said) ? daysOf(said) : undefined, own = ownProgram(said);
@@ -124,7 +126,7 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
     // it varies: asked once more, then the phone picks two and says so
     case 'days': if (!daysOf(said) && first) return again(L('Which weekdays, or how many? “Monday and Thursday” or “two” is enough. You can move them later.', 'Hvilke ugedage, eller hvor mange? “Mandag og torsdag” eller “to” er nok. Du kan flytte dem senere.')); break;
     case 'long': { const min = minutesIn(said, true); if (missed(!!min || /as long|så lang/iu.test(said))) return again(askText(topic, records, met, c.lang)); effect = min ? L(`Then each workout fits in ${min} minutes.`, `Så er der plads til hver træning på ${min} minutter.`) : L('Then each one takes the time it needs.', 'Så tager hver træning den tid, den skal.'); break; }
-    case 'place': if (missed(!!placeIn(said, true))) return again(askText(topic, records, met, c.lang)); effect = L('Then you only get exercises you can do there.', 'Så får du kun øvelser, du kan lave der.'); break;
+    case 'place': if (missed(!!placeIn(said, true))) return again(askText(topic, records, met, c.lang)); effect = placeIn(said, true)?.access === 'fullGym' ? L('Then we can use everything a gym has.', 'Så kan vi bruge alt, hvad et center har.') : L('Then you only get exercises you can do there.', 'Så får du kun øvelser, du kan lave der.'); break;
     case 'level': if (missed(!!levelTold(said) || /\d|year|month|år|måned|never|aldrig/iu.test(said))) return again(askText(topic, records, met, c.lang)); if (!picked(0) && !onlyNo(said)) note('about', 'Has lifted', 'Har styrketrænet'); effect = picked(0) || onlyNo(said) ? L('Then we start with few sets, so you can learn the lifts.', 'Så starter vi med få sæt, så du kan lære øvelserne.') : L('That sets how much you start with.', 'Det bestemmer, hvor meget du starter med.'); break;
     case 'hurt': if (!onlyNo(said)) { note('health', 'Hurts, or not for them', 'Gør ondt, eller er ikke noget for dem'); effect = x.week ? L('An exercise that bothers it can be swapped where you see it, in the workout or under Train.', 'En øvelse, der generer det, kan byttes dér, hvor du ser den, i træningen eller under Træn.') : ''; } break;
     case 'remind': {

@@ -22,7 +22,7 @@ const PHONE = {
   en: {
     back: 'Back', usedBefore: 'I’ve used Aven before', close: 'Close',
     dataT: 'Welcome back', dataP: 'Pick your backup file, usually in Downloads (its name begins with aven). Then your workouts, food, weight and notes are here, and I read them too.',
-    choose: 'Choose the file', skip: 'Not now', bringIt: 'Bring it in', bringing: 'Bringing it in…', cancel: 'Cancel',
+    choose: 'Choose the file', skip: 'Not now', bringIt: 'Bring it in', bringing: 'Bringing it in…', cancel: 'Cancel', details: 'Details',
     brought: 'Your Aven data is in.', nothingNew: 'Nothing new to bring in.', importFailed: "Your Aven data couldn't be brought in. Nothing changed.",
     keyFail: "The key couldn't be saved on this phone. Try again.", add: 'Add',
     sure: 'Tap again to clear this conversation', from: 'Based on',
@@ -43,7 +43,7 @@ const PHONE = {
   da: {
     back: 'Tilbage', usedBefore: 'Jeg har brugt Aven før', close: 'Luk',
     dataT: 'Velkommen tilbage', dataP: 'Vælg din backupfil, som regel under Overførsler (navnet begynder med aven). Så er dine træninger, mad, vægt og noter her, og jeg læser dem også.',
-    choose: 'Vælg filen', skip: 'Ikke nu', bringIt: 'Hent det ind', bringing: 'Henter det ind…', cancel: 'Annullér',
+    choose: 'Vælg filen', skip: 'Ikke nu', bringIt: 'Hent det ind', bringing: 'Henter det ind…', cancel: 'Annullér', details: 'Detaljer',
     brought: 'Dine Aven-data er hentet.', nothingNew: 'Intet nyt at hente.', importFailed: 'Dine Aven-data kunne ikke hentes ind. Intet er ændret.',
     keyFail: 'Nøglen kunne ikke gemmes på telefonen. Prøv igen.', add: 'Tilføj',
     sure: 'Tryk igen for at rydde samtalen', from: 'Bygger på',

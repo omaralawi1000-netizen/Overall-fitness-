@@ -16,6 +16,7 @@ The OnePlus played it without a key: quick and mostly clear, but a friend would 
 - **Home** says seven minutes, and leads somebody back who left half way (`leftOff`), but never past a workout that waits.
 - **With quick logging (PR #224) in it:** something logged in the middle of the talk stands above the question, never under it.
 - **GitHub's phone plays the whole talk** as three friends and one who comes back, with a picture of every question (`data-proof.mjs ... friends`, `docs/native-app.md`).
+- **What its first pictures showed, fixed:** "Bring it in" stood out of sight above a wall of technical lines (now one sentence, the button under it, the rest behind "Details"); a sport told with its hour but not its days was dropped (its days are asked once); after "Just start" the screen no longer said it was getting to know them while a question stood open; empty room under every card; thumbs under fixed words; "tabe 5 kilo" was answered in English. Several red steps were the test's own fault: its Send tapped the wrong button.
 
 ## Session: logging is instant, typed or said (25 Dec 2026, night; branch `claude/project-thread-dlw35v`, PR #224 into the test app's branch)
 Omar: "when I just, type in some food and like log some food through voice and everything so it understands, it should happen very quickly." How it works: `docs/coach/IN-APP.md`, "Logging fast". The look is the whole-app polish's; the new parts are plain.

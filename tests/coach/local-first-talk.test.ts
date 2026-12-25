@@ -258,6 +258,21 @@ it('the end shows what it all became, and nothing says "→" or repeats what the
   expect(seen.join(' | ')).not.toMatch(/→|remembered|–/u);
   expect(seen).toContain('Reminder to train: 17:30');
 });
+it('a sport told with its hour but not its days is asked for its days once, and the hour is kept', async () => {
+  const p = await friend('en');
+  expect(await p.say('Get stronger', 'Jonas', 'I play a sport', 'Wrestling is 18.30 to 20, otherwise an hour')).toMatchObject({ text: 'Wrestling, good. On which days? “Tuesday and Thursday” is enough.' });
+  await p.say('monday and wednesday');
+  expect(p.e.all('plan')[0]).toBeTruthy();
+  expect(p.chat.msgs.flatMap((m) => m.a?.did ?? []).map((d) => d.label).join()).toMatch(/Wrestling on Mondays and Wednesdays at 18:30/);
+  const q = await friend('en');
+  expect(await q.say('Get stronger', 'Jonas', 'I play a sport', 'football, it varies')).toMatchObject({ text: expect.stringMatching(/^Good to know\. No fixed days/) });
+});
+it('"just start" is still the first talk while a question their week needs stands open', async () => {
+  const p = await friend('en');
+  await p.say('Build muscle', 'Mik', 'Just start, ask me the rest another day');
+  expect(p.chat.msgs.at(-1)!.text).toMatch(/Where will you train\?$/);
+  expect(p.chat.meeting).toBe(true);
+});
 it('"just start" ends on what comes first, in the language they write', async () => {
   const p = await friend('da');
   await p.say('Få mere muskel', 'Sofie', 'bare gå i gang', 'I et center');

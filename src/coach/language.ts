@@ -5,8 +5,8 @@ import type { CoachTurn } from './coach';
 export type CoachLanguage = 'en' | 'da';
 
 // Count distinctive everyday words ("to" is two in Danish). Routine names, units, numbers and shared words such as "protein" carry no vote.
-const danish = new Set('jeg mig min mit mine du din dit dine det den de dig er har havde vil kan skal må ikke og eller men til på fra med om af et en gange ugen hvad hvor hvordan hvornår hvorfor noget mere lidt kun nu her ja nej tak flyt flytte loggede husk ændr sæt fortryd minutter tilbage vand vægt vejede spiste drak fredag torsdag onsdag tirsdag mandag lørdag søndag'.split(' '));
-const english = new Set('me my mine you your it the a an is are have had will would can should not and or but on from with of what where how when why some more less only now here yes no please move remember change set undo minutes left water weight weighed ate drank friday thursday wednesday tuesday monday saturday sunday'.split(' '));
+const danish = new Set('jeg mig min mit mine du din dit dine det den de dig er har havde vil kan skal må ikke og eller men til på fra med om af et en gange ugen hvad hvor hvordan hvornår hvorfor noget mere lidt kun nu her ja nej tak flyt flytte loggede husk ændr sæt fortryd minutter tilbage vand vægt vejede spiste drak fredag torsdag onsdag tirsdag mandag lørdag søndag tabe tabt bedre stærkere blive være træne træner træning spille spiller sove'.split(' '));
+const english = new Set('me my mine you your it the a an is are have had will would can should not and or but on from with of what where how when why some more less only now here yes no please move remember change set undo minutes left water weight weighed ate drank friday thursday wednesday tuesday monday saturday sunday want lose better stronger'.split(' '));
 
 function languageIn(text: string): CoachLanguage | undefined {
   const request = /\b(?:reply|respond|answer|write|svar|besvar|skriv)\s+(?:(?:please|venligst)\s+)?(?:(?:in|på)\s+)?(english|engelsk|danish|dansk)\b/giu;
