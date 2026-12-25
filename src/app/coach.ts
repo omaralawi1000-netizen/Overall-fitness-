@@ -163,6 +163,12 @@ function drawNote(html: string, id = newId('n')) {
   log.append(el); rise(el);
   return el;
 }
+/** a line that got no answer keeps its Try again, also after the page was closed */
+function drawFailed(text: string, why: string, of: string) {
+  const el = drawNote(`<span class="err">${esc(why)}</span> <button class="tbtn" data-retry>${t('retry')}</button>`);
+  el.querySelector('[data-retry]')!.addEventListener('click', () => talkTo(text, { el, of }));
+}
+const drawOld = (m: Msg) => { if (m.role === 'co') drawCo(m, false); else if (m.role === 'me') { drawMe(m, false); if (m.failed) drawFailed(m.text, m.failed, m.id); } else drawNote(esc(m.text), m.id); };
 const redraw = (id: string) => { const m = chat.msgs.find((x) => x.id === id); if (m?.a) drawCo(m); };
 /** the message, and those whose line it took back or brought back */
 const redrawWith = (m: Msg) => { const back = m.a!.did.flatMap((d) => d.undoes ?? []); for (const x of chat.msgs) if (x.id === m.id || x.a?.did.some((d) => back.includes(d.actionId))) redraw(x.id); };
@@ -207,13 +213,13 @@ function avenCard() {
 }
 
 // ── talking ──
-async function talkTo(text: string, again?: HTMLElement) {
+async function talkTo(text: string, again?: { el: HTMLElement; of: string }) {
   if (chat.busy) return;
   if (!get<string>(K.key, '') && !chat.canAnswerLocally(text)) { keyCard(() => talkTo(text)); toBottom(); return; }
   go.disabled = true;
   if (!chat.msgs.length) log.innerHTML = '';
-  if (again) again.remove();
-  else drawMe(chat.mine(text));
+  const of = again?.of ?? chat.mine(text).id;
+  if (again) again.el.remove(); else drawMe(chat.msgs.find((m) => m.id === of)!);
   const wait = drawNote('<div class="wait"><span class="dots"><i></i><i></i><i></i></span><small hidden></small></div>');
   toBottom();
   let still = 0;
@@ -250,15 +256,13 @@ async function talkTo(text: string, again?: HTMLElement) {
     clearTimeout(still);
     sm.textContent = t(searched++ ? 'searchingMore' : 'searching', { q }); sm.hidden = false; sm.style.opacity = '1'; toBottom();
   };
-  const r = await chat.answer(text, onTier, { id, onSay, onSearch });
+  const r = await chat.answer(text, onTier, { id, of, onSay, onSearch });
   clearTimeout(still);
   wait.remove();
   if (!r.ok) (live as HTMLElement | null)?.remove();
   go.disabled = false;
   if (!r.ok) {
-    const n = drawNote(`<span class="err">${esc(r.error)}</span> <button class="tbtn" data-retry>${t('retry')}</button>`);
-    n.querySelector('[data-retry]')!.addEventListener('click', () => talkTo(text, n));
-    toBottom();
+    drawFailed(text, r.error, of); toBottom();
     return;
   }
   if (!live) fresh.add(r.msg.id);
@@ -373,7 +377,7 @@ $('#langSeg').addEventListener('click', (ev) => {
   const l = (ev.target as HTMLElement).closest<HTMLButtonElement>('button')?.dataset.l;
   if (l !== 'en' && l !== 'da') return;
   LANG = l; try { localStorage.setItem('a2:lang', l); } catch { /* blocked: this session only */ } words(); paintSheet(); dataLine();
-  log.innerHTML = ''; if (chat.msgs.length) chat.visibleMsgs().forEach((m) => (m.role === 'me' ? drawMe(m, false) : m.role === 'checkIn' || m.role === 'lead' ? drawNote(esc(m.text), m.id) : drawCo(m, false))); else welcome();
+  log.innerHTML = ''; if (chat.msgs.length) chat.visibleMsgs().forEach(drawOld); else welcome();
 });
 // never while an answer is on its way: it would land, and could act, in the new talk (Codex, PR #144)
 $('#newB').addEventListener('click', () => { if (!chat.reset()) { toast(t('waitFirst')); return; } closeSheet(); welcome(); toast(t('cleared')); });
@@ -388,7 +392,7 @@ Engine.open().then(async (eng) => {
   await chat.recoverPending();
   await chat.checkInOnOpen();
   const visible = chat.visibleMsgs();
-  if (visible.length) { visible.forEach((m) => (m.role === 'me' ? drawMe(m, false) : m.role === 'checkIn' || m.role === 'lead' ? drawNote(esc(m.text), m.id) : drawCo(m, false))); toBottom(false); } else welcome();
+  if (visible.length) { visible.forEach(drawOld); toBottom(false); } else welcome();
   // new workouts and food from old Aven come in on every open, once the person said yes
   if (get<string>(K.aven, '') === '1') void bringAven(undefined, { auto: true, local: true }).then(() => dataLine(now()));
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});

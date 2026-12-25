@@ -1,4 +1,4 @@
-import { mergeNumberWords, NUMBER_WORDS } from '../engine/parse/words';
+import { longhand, mergeNumberWords, NUMBER_WORDS } from '../engine/parse/words';
 import { addDays, isDayKey, weekdayOf } from '../engine/time';
 
 const months = [
@@ -36,7 +36,7 @@ export function logDate(text: string, today: string): LogDate {
   const values: (string | undefined)[] = [];
   const take = (day?: string) => { values.push(day); return marker; };
   // "i mandags" is the Monday that has been
-  let rest = text.normalize('NFKC').replaceAll(marker, ' ').replace(re('i (mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)s'), 'sidste $1');
+  let rest = longhand(text.normalize('NFKC')).replaceAll(marker, ' ').replace(re('i (mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)s'), 'sidste $1');
   if (rest.search(LEFTOVERS) >= 0) rest = rest.replace(MADE, ' ');
   rest = rest.replace(offset, (_, past: string, future: string, fromNow: string) => {
     const words = mergeNumberWords((past ?? future ?? fromNow).toLowerCase().split(/[ -]+/u), true);

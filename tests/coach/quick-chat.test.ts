@@ -90,10 +90,10 @@ describe('while the Coach is still thinking', () => {
     s.go[0]('Sleep more.');
     await s.big.answer;
     expect(s.chat.msgs.map((m) => (m.role === 'me' ? m.text : m.a!.did[0] ? 'saved' : m.text))).toEqual(['why am I so tired lately', 'Sleep more.', '500 ml water', 'saved', '3 eggs', 'saved']);
-    // and the talk knows all of it
+    // and the talk knows all of it, with his newest line last: "that" is the eggs
     const next = s.say('how much protein was that');
     await vi.waitFor(() => expect(s.go).toHaveLength(2)); s.go[1]('About 19 g.'); await next.answer;
-    expect(s.seen[1].join(' | ')).toMatch(/500 ml water.*3 eggs.*Sleep more\./u);
+    expect(s.seen[1].join(' | ')).toMatch(/500 ml water.*Sleep more\..*3 eggs/u);
   });
   it('anything that leans on the talk waits for its turn', async () => {
     const s = await thinking(), undo = s.say('undo that'), after = s.say('why');

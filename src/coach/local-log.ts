@@ -15,7 +15,7 @@ import { understand } from '../engine/parse';
 import { BOTTLE_ML, GLASS_ML } from '../engine/parse/body';
 import { splitSegments, type FoodRow, type Quantity } from '../engine/parse/food';
 import { readSport } from '../engine/parse/sport';
-import { mergeDecimals, mergeNumberWords, tokens } from '../engine/parse/words';
+import { longhand, mergeDecimals, mergeNumberWords, tokens } from '../engine/parse/words';
 import { dayKeyAt, diffDays, wallClock } from '../engine/time';
 import { differs, pickOf, scale, measure, type FoodPick } from '../food/log';
 import { plainName } from '../food/library';
@@ -53,18 +53,20 @@ const NOT_A_REPORT = whole("not|never|no|n['’]t|\\p{L}+n['’]t|without|ikke|a
 /** "har jeg løbet i dag" opens a question; "i dag har jeg løbet 5 km" is a report. */
 const ASKS = /^(?:har|løb|spiste|drak|fik|trænede|cyklede|gik|var|vejede|vejer)\s+(?:jeg|vi)(?!\p{L})/iu;
 /** What a mouth says while it thinks. "like" only before a number: "like 200 grams". */
-const FILLER = /(?<![\p{L}\p{N}])(?:u+m+|u+h+m*|e+r+m|hm+|ø+h+m*|altså|you know|like(?=\s+\d))(?![\p{L}\p{N}])[\s,.]*/giu;
+const FILLER = /(?<![\p{L}\p{N}])(?:u+m+|u+h+m*|e+r+m|hm+|ø+h+m*|lol|ha(?:ha)+|oops|altså|you know|like(?=\s+\d))(?![\p{L}\p{N}])[\s,.]*/giu;
 const START = /^(?:(?:hey|hi|hej|ok|okay|alright|yo|så|so|nå|coach|aven|please|venligst|lige|just|and|og|also|også|then|derefter)(?=[\s,!])[\s,!]*)+/iu;
 const ASK_TO = /^(?:can you|could you|will you|would you|kan du|vil du|gider du|kunne du)\s+(?:please\s+|lige\s+|venligst\s+)?/iu;
 const COMMAND = /^(?:logg?e?|add|track|record|register|registrere?|tilføje?|skrive?|note|notere?|notér|put me down for|put)\s+(?:(?:down|ned|ind|in|at|that|på)\s+)*(?=\S)/iu;
 const END = /[\s,]*(?:please|plz|tak|thanks|thank you|cheers|exactly|præcis|(?:to|in|on) (?:my|the) (?:log|diary)|(?:til|i) (?:min )?(?:log|loggen|dagbog)|for me|for mig)\s*$/iu;
 
 /** Where or beside what it happened. It changes nothing about the log. */
-const WHERE = whole("on (?:the|my) way (?:home|here|back|to (?:school|work|class|the gym|practice|training))|på vej (?:hjem|herhen|(?:i|til|på) (?:skole|skolen|arbejde|træning|gymmet))|on the (?:bus|train)|i (?:bussen|toget|skolen|gymmet)|at (?:work|school|the gym)|in the gym|på arbejde|before breakfast|før morgenmad|(?:before|after) (?:school|class|work|practice|training|the gym)|(?:før|efter) (?:skole|skolen|arbejde|træning|træningen)", 'giu');
+const WHERE = whole("on (?:the|my) way (?:home|here|back|to (?:school|work|class|the gym|practice|training))|på vej (?:hjem|herhen|(?:i|til|på) (?:skole|skolen|arbejde|træning|gymmet))|on the (?:bus|train)|i (?:bussen|toget|skolen|gymmet)|at (?:work|school|the gym)|in the gym|på arbejde|before breakfast|før morgenmad|(?:before|after|during) (?:school|class|work|practice|training|the gym)|(?:før|efter|under) (?:skole|skolen|arbejde|træning|træningen)", 'giu');
 /** "500 g skyr at home" is what stands in the fridge, unless they say they had it. */
 const AT_HOME = whole('at home|hjemme|derhjemme', 'giu'), HAD = whole('ate|eaten|had|having|eating|drank|drunk|drinking|spiste|spist|fik|fået|drak|drukket');
 /** The same thing said in more ways than the readers know, made plain. Only words that mean exactly that. */
 const PLAINLY: [RegExp, string][] = [
+  // "4 eggs 2 rye bread": every food opens with its number
+  [/(?<=^\d.*\p{L})\s+(?=\d+(?:[.,]\d+)?\s*(?!(?:min|km|kcal|sec|sek|hour|time|day|dag|reps|sets|sæt|gange))(?:(?:g|gr|gram|grams|ml|cl|dl)\s+)?\p{L}{3})/giu, ', '],
   // "120 g pasta with 150 g chicken": two foods, each with its own amount
   [/\s(?:with|med)\s(?=\d+(?:[.,]\d+)?\s?(?:g|gr|gram|grams|ml|cl|dl)\s)/giu, ', '],
   // "one more banana", "en banan mere": one banana, on top of what is there (`MORE` keeps it from being asked about)
@@ -75,13 +77,13 @@ const PLAINLY: [RegExp, string][] = [
   [WHERE, ' '], [/(?:,\s*|\s*\()((?:un)?cooked|boiled|raw|dry|kogte?|ukogte?|stegte?|rå|råt|tørt?|tørre)(?:\)|(?=\s*(?:$|[,.]|(?:and|og|with|med)\s)))/giu, ' $1'], [/(?<!\p{L})ét(?!\p{L})/giu, 'et'], [/(?<!\p{L})én(?!\p{L})/giu, 'en'], [whole('i går aftes', 'giu'), 'i aftes'], [whole('her til morgen', 'giu'), 'i morges'],
   [whole('halvande[nt](?! times?(?!\\p{L}))', 'giu'), '1.5'], [whole('et par|a couple(?: of)?', 'giu'), 'ca 2'], [/(?<![\d.,])(\d{1,2})[.,](\d{3})(?=\s*(?:ml|g|gr|gram|grams|m|meters?|metres?)(?!\p{L}))/giu, '$1$2'],
   [whole('(?:a|1|one) (?:lit(?:re|er)|l) and a half(?: of)?', 'giu'), '1.5 l'], [whole('(?:a |en )?(?:quarter(?: of a)?|kvart) lit(?:re|er)(?: of)?', 'giu'), '250 ml'], [whole('trekvart liter', 'giu'), '750 ml'],
-  [/^(?:i |jeg )?(?:just )?weighed (?:myself|in)(?: at)?(?!\p{L})/iu, 'weighed'], [/^(?:(?:my|today['’]s|min|dagens|morning) )*(?:weigh[- ]?in|vejning)(?: (?:was|is|var|er|at|på))?(?!\p{L})[\s:]*/iu, 'weight '],
+  [/^(?:i |jeg )?(?:just )?weighed (?:myself|in)(?: at)?(?!\p{L})/iu, 'weighed'], [/^(?:(?:my|today['’]s|min|dagens|morning) )*(?:weigh[- ]?in|vejning)(?: (?:was|is|var|er|at|på))?(?!\p{L})[\s:]*/iu, 'weight '], [/^(?:(?:the|my) )?(?:scales?|vægten) (?:says?|said|shows?|showed|siger|sagde|viser|viste)(?!\p{L})/iu, 'weight'],
 ];
 
 /** The report without its politeness, and whether it was an order to log ("log …"). Nothing for a question. */
 function report(text: string): { body: string; command: boolean } | undefined {
   // "fireoghalvfems komma fire" → 94.4: dictation doesn't always write the number itself
-  let t = mergeDecimals(mergeNumberWords(text.normalize('NFKC').trim().split(/\s+/)).join(' '));
+  let t = mergeDecimals(mergeNumberWords(longhand(text.normalize('NFKC').trim()).split(/\s+/)).join(' '));
   t = t.replace(FILLER, ' ').replace(/\s+(?=,)/gu, '').replace(/,(?:\s*,)+/gu, ',').replace(/^[\s,]+/u, '').replace(START, '');
   const polite = ASK_TO.exec(t);
   if (polite) t = t.slice(polite[0].length);
@@ -357,7 +359,7 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
 const SLEPT = "(?:(?:i|jeg|i['’]ve|we)\\s+)?(?:(?:have|har|only|just|kun|lige)\\s+)*", HOW_WELL = "(?:\\s+(?:(?:really|so|pretty|very|rigtig|virkelig|meget)\\s+)?(?:bad|badly|terribl[ey]|awful|well|good|great|okay|ok|fine|dårligt|elendigt|godt|fint))?";
 const HOURS = new RegExp(`^${SLEPT}(?:(slept|sov|sovet|got|fik)${HOW_WELL}[\\s,]+(?:(?:for|i|kun|only|about|around|omkring|cirka|ca\\.?)\\s+)*)?(\\d{1,2}(?:[.,]\\d{1,2})?)(\\s+(?:and a half|og en halv))?\\s*(?:h|hrs?|hours?|timers?|time)(?:\\s*(?:and\\s+|og\\s+)?(\\d{1,2})\\s*(?:m|mins?|minutes?|minut(?:ter)?)?)?(\\s+(?:of\\s+)?(?:sleep|søvn))?$`, 'iu');
 const CLOCK = "(?:kl\\.?\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)?";
-const FROM_TO = new RegExp(`^${SLEPT}(?:(?:slept|sov|sovet)${HOW_WELL}\\s+(?:(?:from|fra)\\s+)?${CLOCK}\\s*(?:to|til|till|until|-|–)\\s*${CLOCK}|(?:went to (?:bed|sleep)|fell asleep|gik i seng|faldt i søvn)\\s+(?:(?:at|around|omkring|cirka)\\s+)*${CLOCK}[\\s,]+(?:and|og)\\s+(?:(?:i|jeg)\\s+)?(?:woke(?: up)?|got up|vågnede|stod op)\\s+(?:(?:at|around|omkring|cirka)\\s+)*${CLOCK})$`, 'iu');
+const FROM_TO = new RegExp(`^${SLEPT}(?:(?:slept|sov|sovet)${HOW_WELL}\\s+(?:(?:from|fra)\\s+)?${CLOCK}\\s*(?:to|til|till|until|-|–)\\s*${CLOCK}|(?:went to (?:bed|sleep)|fell asleep|gik i seng|faldt i søvn)\\s+(?:(?:at|around|omkring|cirka)\\s+)*${CLOCK}[\\s,]+(?:(?:and|og)\\s+)?(?:(?:i|jeg)\\s+)?(?:woke(?: up)?|got up|vågnede|stod op)\\s+(?:(?:at|around|omkring|cirka)\\s+)*${CLOCK})$`, 'iu');
 const LAST_NIGHT = whole('last night|tonight|i nat');
 /** "I slept 7 hours", "slept 1 to 9", "sov fra 23:30 til 7": last night, on the day they woke up. */
 export function localSleep(c: LocalContext, text: string): ModelReply | undefined {

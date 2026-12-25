@@ -111,9 +111,9 @@ function Backdrop({ sky, children, glass }: { sky: keyof typeof WALLPAPERS; chil
 }
 
 /**
- * What is happening to each of his lines: its answer is on the way (with the foods it named, once they are known), or it
- * failed and can be tried again. Kept with the conversation, not the screen: closing the Coach mid-answer and opening it
- * again shows the wait still running, then the answer or the error (Codex, 13 Dec).
+ * What is happening to each of his lines: its answer is on the way, with the foods it named once they are known. Kept with the
+ * conversation, not the screen: closing the Coach mid-answer and opening it again shows the wait still running (Codex, 13 Dec).
+ * A line that failed says so itself (`Msg.failed`), so it also stands there after the app was closed; `err` is only for Think deeper.
  */
 type Wait = 'quick' | 'big' | 'still';
 interface Turn { wait?: Wait; foods?: string[]; err?: string; text: string; photo?: string }
@@ -149,10 +149,12 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const [counts, setCounts] = useState(() => dataCounts(engine, s.lang()));
   const [draft, setDraft] = useState('');
   const going = useTurns(chat);
-  /** an earlier line's error goes when he says something new */
+  /** Think deeper's error goes when he says something new */
   const clearErrors = () => { for (const [id, x] of [...going]) if (x.err) setTurn(chat, id, null); };
   /** a line that ends in "and": it waits for the rest, unless he sends it again as it is */
   const [held, setHeld] = useState<string | null>(null);
+  /** Android won't ask him about the mic any more: only its settings can */
+  const [micOff, setMicOff] = useState(false);
   const [needKey, setNeedKey] = useState<{ then?: string; photo?: string } | null>(null);
   const [shot, setShown] = useState(unsent), setShot = (x: string | null) => { unsent = x; setShown(x); };
   const [picking, setPicking] = useState(false), [taking, setTaking] = useState(false);
@@ -204,23 +206,19 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     clearErrors();
     const id = of ?? chat.mine(text, photo).id;
     if (!of) born.current.add(id);
-    setTurn(chat, id, { wait: 'quick', text, photo }); bump(); toEnd();
+    // an older line tried again is answered where it stands: the talk stays where he is reading
+    const end = id === chat.msgs.filter((m) => m.role === 'me').at(-1)?.id ? toEnd : () => {};
+    setTurn(chat, id, { wait: 'quick', text, photo }); bump(); end();
     let still: ReturnType<typeof setTimeout> | undefined;
     const r = await chat.answer(text, (tier) => {
       // a big question goes to the strong model and can take half a minute: say so, so the wait reads as work, not a hang
       if (tier === 'big') { setTurn(chat, id, { wait: 'big' }); still = setTimeout(() => setTurn(chat, id, { wait: 'still' }), 15_000); }
     }, { of: id, onFoods: (foods) => setTurn(chat, id, { foods }) });
     clearTimeout(still);
-    if (!r.ok) {
-      // no internet: the line itself says that it waits
-      if (r.later) { setTurn(chat, id, null); void catchUp(s); } else setTurn(chat, id, { wait: undefined, err: r.error });
-      bump(); toEnd();
-      return;
-    }
     setTurn(chat, id, null);
-    born.current.add(r.msg.id);
-    if (r.msg.a?.did.length) haptic.tap();
-    bump(); toEnd();
+    // the line itself says that it waits, or that it got no answer
+    if (r.ok) { born.current.add(r.msg.id); if (r.msg.a?.did.length) haptic.tap(); } else if (r.later) void catchUp(s);
+    bump(); end();
   }
   /** One line for the Coach, typed or spoken. */
   const sendLine = (v: string) => {
@@ -237,11 +235,18 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     sendLine(v);
   };
   const mic = useMic({
-    engine, lang: s.lang(), words: setDraft, line: sendLine,
-    ended: (w, words) => { if (w === 'more') setHeld(words); else say(t(w === 'nothing' ? 'heardNothing' : w === 'permission' ? 'noMic' : w === 'network' ? 'hearNet' : 'hearFailed')); },
+    engine, lang: s.lang(), words: setDraft, line: sendLine, logs: (x) => !shot && chat.logs(x),
+    ended: (w, words) => {
+      if (w === 'more') setHeld(words);
+      else if (w === 'blocked') setMicOff(true);
+      else if (w !== 'after') say(t(w === 'nothing' ? 'heardNothing' : w === 'permission' ? 'noMic' : w === 'network' ? 'hearNet' : 'hearFailed'));
+    },
   });
+  // the Coach slides away: from that moment it hears nothing more
+  const open = useCoachOpen(), hush = mic.cancel;
+  useEffect(() => { if (!open) hush(); }, [open, hush]);
   const hears = mic.state !== 'off', speak = mic.can && !s.demo && !draft.trim() && !shot && !hears;
-  const listen = () => { Keyboard.dismiss(); setPicking(false); setHeld(null); mic.start(); };
+  const listen = () => { Keyboard.dismiss(); setPicking(false); setHeld(null); setMicOff(false); mic.start(); };
   const take = async (from: 'camera' | 'phone') => {
     if (taking) return;
     setPicking(false); setTaking(true);
@@ -314,11 +319,12 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const noData = !s.demo && !engine.all('session').length && !engine.all('food').length && kept.get<string>(SKIPPED_DATA, '') !== 'no';
   // a wait whose line isn't in sight (Think deeper, a private line after closing the Coach) stands last
   const first = [...going].find(([, x]) => !x.err)?.[0], loose = [...going].filter(([id]) => !msgs.some((m) => m.id === id));
+  const lastMine = msgs.filter((m) => m.role === 'me').at(-1);
   const under = ([id, x]: [string, Turn]) => x.err
     ? <Failed key={`${id}!`} text={x.err} ink={ink} fill={fill} t={t} onRetry={() => {
       setTurn(chat, id, null);
-      const deeper = id.startsWith(DEEPER) && msgs.find((m) => m.id === id.slice(DEEPER.length));
-      void (deeper ? on.thinkDeeper(deeper) : talkTo(x.text, x.photo, id));
+      const deeper = msgs.find((m) => m.id === id.slice(DEEPER.length));
+      if (deeper) void on.thinkDeeper(deeper);
     }} />
     : <Waiting key={`${id}?`} turn={x} canStop={id === first} ink={ink} fill={fill} t={t} onStop={() => chat.abort()} />;
   // the glass header runs under the status bar like the home's, so the talk never shows sharp behind the clock
@@ -355,6 +361,13 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
                   <Rise style={st.above}>
                     <Image source={{ uri: shot }} style={st.shot} accessibilityLabel={t('photo')} />
                     <Press on="fixed" label={t('photoOff')} onPress={dropShot} style={[st.round, { backgroundColor: ink.track }]}><Icon name="plus" turn={45} color={ink.ink} size={20} /></Press>
+                  </Rise>
+                )}
+                {mic.away && <Rise style={[st.above, { paddingHorizontal: 18 }]}><Text style={[st.small, { color: ink.soft }]}>{t('hearAway')}</Text></Rise>}
+                {micOff && !hears && !draft && !picking && !shot && (
+                  <Rise style={[st.above, { paddingLeft: 18 }]}>
+                    <Text style={[st.small, { color: ink.soft, flex: 1 }]}>{t('micBlocked')}</Text>
+                    <Pill label={t('openSettings')} ink={ink} onPress={() => { setMicOff(false); void Linking.openSettings(); }} />
                   </Rise>
                 )}
                 {!!held && held === draft.trim() && <Rise style={[st.above, { paddingHorizontal: 18 }]}><Text style={[st.small, { color: ink.soft }]}>{t('moreComes')}</Text></Rise>}
@@ -409,7 +422,9 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
             : <Answer m={m} s={s} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)}
                 canMore={chat.canMore(m.id)} canThinkDeeper={chat.canThinkDeeper(m.id)} moreOn={moreOn === m.id}
                 why={why === m.id} on={on} />}
-          {going.has(m.id) && under([m.id, going.get(m.id)!])}
+          {going.has(m.id) ? under([m.id, going.get(m.id)!]) : !m.failed ? null : m === lastMine
+            ? <Failed text={m.failed} ink={ink} fill={fill} t={t} onRetry={() => void talkTo(m.text, m.photo, m.id)} />
+            : <Press label={t('noAnswer')} onPress={() => void talkTo(m.text, m.photo, m.id)} style={st.later}><Text style={[st.small, { color: ink.soft }]}>{t('noAnswer')}</Text></Press>}
         </Fragment>)}
 
         {asks && !going.size && !needKey && <Picks key={msgs.at(-1)!.id} q={asks} ink={ink} t={t} onSay={(x) => void talkTo(x)} />}

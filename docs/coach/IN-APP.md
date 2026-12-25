@@ -58,31 +58,44 @@ key or no key, in Danish or English, with the same receipt and Undo as any other
 ## Logging fast (built 25 Dec, branch `claude/project-thread-dlw35v`, PR #224; test app only until Omar's yes)
 Omar, 25 Dec: "when I just, type in some food and like log some food through voice and everything so it understands, it should happen very quickly." A log goes the shortest way that reads it for sure:
 
-1. **The phone** (`local-log.ts`, `quick-sets.ts`): food with amounts, water, weight, sport, "7 hours of sleep", and in an open workout "same again", "6 reps", "92.5 x 6". No internet, no AI, 18 ms on a PC.
+1. **The phone** (`local-log.ts`, `quick-sets.ts`): food with amounts, water, weight, sport, "7 hours of sleep", and in an open workout "same again", "6 reps", "92.5 x 6", "Bench 95 x 8", "3x8 90 kg", "10 reps" at pull-ups, "warm up 60 for 10", "rpe 9". Also "one more banana", "no, 300 g" and "undo". No internet, no AI, 18 ms on a PC.
 2. **The food helper** (`quick-log.ts`): food said in any other words. One short question to Sonnet without thinking: the line, and up to 45 foods from the app's own list that its words match. It answers with rows only (which food, how much, which meal) or NO.
    **Every figure comes from the food list, never from the helper.** Rows that don't fit the list or the line are dropped and the Coach reads the line instead, so it is slower then, not wrong.
 3. **The Coach**, with everything else: questions, plans, corrections, "I didn't eat it", a food the list doesn't have.
 
 - **The Coach thinking stops nothing.** A plain log the phone can read is saved while the Coach still works on an earlier question (`beside` in `chat.ts`). Every other line waits its turn and is never lost.
+- **"Undo" and "no, 300 g" are about the newest line he said,** not the newest one that was saved. While that line is still being read or waits for internet, "undo" takes it back.
+- **A line he said ends as saved, waiting, or a clear question.** Waiting lines ("Not logged yet. I keep trying.") are tried again after 5, 15, 30, 60 and 300 seconds, outlive a new talk and a closed app, and keep the day he said them. Any other line without an answer keeps "Try again".
+  Said again in the meantime, it is asked about instead of logged twice.
+- **Not eaten, so the Coach's:** a meal that is still to come ("200 g rice for dinner" at noon; "log 200 g rice for dinner" does log), a favour ("can you save…"), what is at home. A nap or hours that can't be last night go to the Coach too, so the watch's night stays.
+- **A question of the Coach's above his line changes nothing** for "200 g skyr": it is saved at once, unless it can be the answer. The app's own "About how many grams of lasagne?" takes a number only as the very next thing, on the same day.
 - **What it shows:** after 0.15 s the foods it heard, by name, under his own line; then one receipt with one Undo. "About" stands in front of an amount he didn't say. No amount said: his usual one (after three times), else a normal portion.
   Only a single food over about 150 kcal is asked about, with a normal portion on a button.
 - **Raw or cooked:** the weight on the plate counts as cooked, and one tap ("Weighed raw") changes it.
 - **"200 g rice and…"** waits for the rest instead of saving half a sentence.
 - **No internet:** what the phone can't read is kept, says so, and is logged by itself later on the day it was said (`catchUp` in `session.ts`).
 - **Leftovers from yesterday** are eaten today.
-- **The mic** (`Ear.kt`, `ear.ts`, `hear.ts`): the phone's own free hearing, on the phone itself where it can, in the app's language, told the names of his usual foods and lifts. One tap, say it, and it sends itself; the words then go exactly the way typed ones do.
-  No sound is kept or sent by Aven. The live voice (Talk) is another thing and stays apart (`TALK-AND-TYPE.md` on the voice branch).
+- **The mic** (`Ear.kt`, `ear.ts`, `hear.ts`): the phone's own free hearing, in the app's language, told the names of his usual foods and lifts. One tap, say it, and it sends itself; the words then go exactly the way typed ones do.
+  - *A breath doesn't end it.* A log is sent at once and the mic listens on for 3 seconds ("and 200 g blueberries" becomes a line of its own). A question waits 1.5 s for its other half. "200 g rice and…" listens on.
+  - *A time limit:* no new word for 10 seconds and it stops by itself; what it heard is sent or stays in the field.
+  - *Where the sound goes:* Aven keeps and sends no sound. The phone hears by itself where it can. Without that language's pack Android's ordinary hearing does it, over the internet, so **the sound may leave the phone, and a line above the field says so** each time. Android offers the pack once, after he is done talking.
+  - The live voice (Talk) is another thing and stays apart (`TALK-AND-TYPE.md` on the voice branch).
 - **The live web page** (`src/app/coach.ts`) has neither the helper nor the mic.
 
-**How good, and what that rests on (25 Dec).** 60 lines written by somebody who had never seen the app, half of them messy food in English and Danish, for a new user without any history:
+**How good, and what that rests on (25 Dec).** 140 lines typed or said the way people do, English and Danish, written by somebody who had not seen the code: 110 everyday logs (60 food, 10 drinks, 20 sets, 8 weigh-ins, 8 nights, 4 corrections) and 30 that are no log.
 
-| | Before the fixes they led to |
-|---|---|
-| 36 food lines | 27 logged fast and right, 1 on the wrong day, 8 left to the Coach (slower, not wrong) |
-| 12 that are no log | 0 saved |
+| Who answers the 110 logs | Before this | First try | After the small fixes it led to |
+|---|---|---|---|
+| the phone, at once | 27 | 45 | 55 |
+| the food helper | 0 | 52 | 50 |
+| the Coach (slower, not wrong) | 83 | 13 | 5 |
 
-The wrong day and seven of the eight are fixed (missing foods like kofta, lentil soup and "pomfritter"), so those 60 lines are no longer fresh. *Measured:* the phone's reading, and what the app does with the rows. *A stand-in:* a Claude helper wrote the rows from the exact question, since no paid call was allowed.
-*Guesses until he tries it with his key:* 1 to 1.5 s for the helper (the Coach took 4.6 s in the middle and up to 23 s, measured), 0.2 to 0.5 s for the phone's hearing, and how well that hears Danish food names in English.
+Of the 30 that are no log, none was saved, in all three. The right half of the table rests on lines the fixes were made for, so the next honest count needs new ones. Before it, 60 other messy lines: 27 of 36 food lines right and fast, 1 on the wrong day, 8 left to the Coach, 0 of 12 others saved.
+The five the Coach still gets: a burger, haribo and a shawarma the food list doesn't have by that name, a plate of pasta with meat sauce the helper split in two, and "same weight" with no set before it.
+
+*Measured:* what the phone reads, and what the app does with the rows. The outside check's 45 plays are read line by line too, and its eleven faults are gone.
+*A stand-in:* a Claude helper wrote the rows from the exact question, since no paid call was allowed. All 50 were what was meant; the amounts nobody said are normal portions.
+*Guesses until he tries it with his key:* 1 to 1.5 s for the helper (the Coach took 4.6 s in the middle and up to 23 s, measured), 0.2 to 0.5 s for the phone's hearing, how long a breath it allows, and how well it hears Danish food names in English.
 
 ## In his own words
 Omar, 23 Dec: "I wanted to like understand me natively ... it uses logic. Instead of just being dumb." What the phone can't read for

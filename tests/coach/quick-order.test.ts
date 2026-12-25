@@ -179,8 +179,8 @@ describe('beside a thinking Coach', () => {
   it('what the helper leaves to the Coach waits for its turn, and is asked of the helper only once', async () => {
     const go: (() => void)[] = [], s = setup(await fresh(), { quick: async () => ({ text: 'NO', usd: 0, ms: 1 }), ask: () => new Promise((r) => { go.push(() => r({ reply: { say: 'Hm.', actions: [] }, usd: 0, ms: 0 })); }) });
     const big = s.start('why am I so tired lately'); await vi.waitFor(() => expect(go).toHaveLength(1));
-    const food = s.start('chicken and rice'); await new Promise((r) => setTimeout(r, 5));
-    expect([s.asked.length, go.length]).toEqual([1, 1]);
+    const food = s.start('chicken and rice'); await vi.waitFor(() => expect(s.asked).toHaveLength(1)); await new Promise((r) => setTimeout(r, 5));
+    expect(go).toHaveLength(1);
     go[0](); await big.answer; await vi.waitFor(() => expect(go).toHaveLength(2)); go[1](); await food.answer;
     expect([s.asked.length, s.talk()]).toEqual([1, ['> why am I so tired lately', 'Hm.', '> chicken and rice', 'Hm.']]);
   });
@@ -199,4 +199,11 @@ it('raw or cooked: when the second half fails, what he ate stays in the log', as
   expect(await s.chat.swap(r.msg.id, r.msg.a!.did[0].actionId)).toBe('failed');
   undo.mockRestore();
   expect(s.log()).toEqual(['Ris 250']);
+});
+
+it('a double tap on Send saves the line once, and asks about the second', async () => {
+  const s = setup(await fresh());
+  await Promise.all([s.start('3 eggs').answer, s.start('3 eggs').answer]);
+  expect(s.log()).toHaveLength(1);
+  expect(s.talk().at(-1)).toMatch(/Again\?$/u);
 });

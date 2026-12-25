@@ -35,9 +35,10 @@ const PHONE = {
     webSources: 'Web sources',
     photo: 'Photo', shoot: 'Take a photo', choosePhoto: 'Choose a photo', photoOff: 'Take the photo away', photoAsk: 'Add a word, or just send it',
     noCamera: "Aven may not use the camera. You can allow it in your phone's settings.", photoFailed: "That photo couldn't be opened. Try again.",
-    mic: 'Speak', micOff: 'Stop listening', listening: 'Listening…', noMic: "Aven may not use the microphone. You can allow it in your phone's settings.",
+    mic: 'Speak', micOff: 'Stop listening', listening: 'Listening…', noMic: 'Aven needs the microphone for this. Tap it again to allow it.', micBlocked: 'The microphone is off for Aven.', openSettings: 'Open settings',
+    hearAway: 'Heard over the internet: the sound may leave your phone.',
     heardNothing: "I didn't hear anything.", hearNet: 'Your phone needs internet to hear you right now. You can type it.', hearFailed: "Your phone couldn't hear that. Try again, or type it.",
-    moreComes: 'And…? Finish it, or send it like this.', loggedLater: 'No internet. This gets logged by itself.', weighedRaw: 'Weighed raw', weighedCooked: 'Weighed cooked',
+    moreComes: 'And…? Finish it, or send it like this.', loggedLater: 'Not logged yet. I keep trying.', noAnswer: 'No answer yet. Try again', weighedRaw: 'Weighed raw', weighedCooked: 'Weighed cooked',
   },
   da: {
     back: 'Tilbage', close: 'Luk',
@@ -55,9 +56,10 @@ const PHONE = {
     webSources: 'Webkilder',
     photo: 'Foto', shoot: 'Tag et billede', choosePhoto: 'Vælg et billede', photoOff: 'Fjern billedet', photoAsk: 'Skriv et ord, eller bare send',
     noCamera: 'Aven må ikke bruge kameraet. Du kan give lov i telefonens indstillinger.', photoFailed: 'Billedet kunne ikke åbnes. Prøv igen.',
-    mic: 'Tal', micOff: 'Stop med at lytte', listening: 'Lytter…', noMic: 'Aven må ikke bruge mikrofonen. Du kan give lov i telefonens indstillinger.',
+    mic: 'Tal', micOff: 'Stop med at lytte', listening: 'Lytter…', noMic: 'Aven skal bruge mikrofonen til det. Tryk igen for at give lov.', micBlocked: 'Mikrofonen er slået fra for Aven.', openSettings: 'Åbn indstillinger',
+    hearAway: 'Hørt over internettet: lyden kan forlade telefonen.',
     heardNothing: 'Jeg hørte ikke noget.', hearNet: 'Telefonen skal bruge internet for at høre dig lige nu. Du kan skrive det.', hearFailed: 'Telefonen hørte det ikke. Prøv igen, eller skriv det.',
-    moreComes: 'Og…? Gør den færdig, eller send den sådan her.', loggedLater: 'Intet internet. Det bliver logget af sig selv.', weighedRaw: 'Vejet rå', weighedCooked: 'Vejet tilberedt',
+    moreComes: 'Og…? Gør den færdig, eller send den sådan her.', loggedLater: 'Ikke logget endnu. Jeg bliver ved med at prøve.', noAnswer: 'Intet svar endnu. Prøv igen', weighedRaw: 'Vejet rå', weighedCooked: 'Vejet tilberedt',
   },
 };
 const T = { en: { ...CHAT_WORDS.en, ...PHONE.en }, da: { ...CHAT_WORDS.da, ...PHONE.da } };
@@ -106,12 +108,12 @@ export function coachSession(demo = false): Promise<Session> {
 /** a backup brought the Coach's talk in: a Coach that is open already goes on with it */
 export const talkCameIn = () => { void making.real?.then((s) => s.chat.reread(), () => {}); };
 
-// ── food lines said without internet ─────────────────────
+// ── food lines that couldn't be read yet ─────────────────────
 /** the talk is drawn again when a line that waited has its answer */
 const caught = new Set<() => void>();
 export const onCaughtUp = (f: () => void) => { caught.add(f); return () => { caught.delete(f); }; };
 /** seconds between tries while the app is open; coming back to the app tries at once */
-const TRIES = [5, 15, 30, 60];
+const TRIES = [5, 15, 30, 60, 300];
 let tried = 0, next: ReturnType<typeof setTimeout> | undefined, trying = false;
 /** Logs the lines that wait for internet now, and goes on trying until none is left. */
 export async function catchUp(s: Session): Promise<void> {

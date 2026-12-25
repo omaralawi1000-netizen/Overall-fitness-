@@ -13,7 +13,10 @@ import { currentSlot } from './own-log';
 import { EFFORT, liftIn, type SetContext } from './set-log';
 import { currentWorkouts } from './short-workout';
 
-const GOT = /^(?:(?:and|og|ok|okay|yeah|ja|then|så|i|jeg|just|lige|only|kun)[\s,]+)*(?:(?:did|got|hit|made|managed|had|fik|tog|lavede|klarede)\s+)?(?:only\s+|kun\s+)?/iu;
+const GOT = /^(?:(?:and|og|ok|okay|yeah|ja|then|så|i|jeg|just|lige|only|kun|done|færdig|all|alle)[\s,]+)*(?:(?:did|got|hit|made|managed|had|fik|tog|lavede|klarede)\s+)?(?:only\s+|kun\s+)?/iu;
+const THIS_TIME = /[\s,]+(?:this time|denne gang|den her gang)$/iu;
+/** "I only got 5 on that one": the set he just did */
+const THAT_ONE = /[\s,]+(?:(?:on|in|for) (?:this|that) (?:one|set)|i det sæt|på den)$/iu;
 const WARM = /^(?:warm(?:ed|ing)?[\s-]?up|opvarmning)[\s,:]+(?=\d)|[\s,(]+(?:warm(?:ed|ing)?[\s-]?up|opvarmning)\)?$/iu;
 const words = (d: Pick<SetDone, 'kg' | 'reps' | 'entered'>, reps = d.reps) => `${d.entered ? `${d.entered.value} lb` : d.kg !== undefined ? `${d.kg} kg` : ''}${d.kg !== undefined ? ' for ' : ''}${reps} reps`;
 /** "3x8 90 kg", "90 kg 3x8", "3x8" as "3 sets of 90 kg for 8" */
@@ -29,21 +32,23 @@ const setsByReps = (body: string, weight: (n: number) => boolean): string => {
 export function fullSet(records: AnyRecord[], context: SetContext, text: string, now: number, today: string): string | ModelReply['actions'] | undefined {
   const open = currentWorkouts(records, now).filter((s) => s.state === 'active');
   if (open.length !== 1 || text.length > 60 || /\?/u.test(text)) return;
-  const said = text.trim().replace(/[.!]+$/u, '');
+  const said = text.trim().replace(/[.!]+$/u, '').replace(THIS_TIME, '');
   // straight after a set was saved: "no, 5 reps" puts that one right
   const wrong = context.lastLoggedSet && context.lastDid?.length === 1 && context.lastDid[0] === 'log_set' && /^(?:no|nej|nope|sorry|undskyld|actually|faktisk|make that|it was|det var)[\s,]+(?=.*\d)/iu.exec(said);
-  if (wrong) return `correction: ${said.slice(wrong[0].length).replace(/^(?:only|kun|it was|det var|i mean)\s+/iu, '')}`;
+  if (wrong) return `correction: ${said.slice(wrong[0].length).replace(/^(?:only|kun|it was|det var|i mean)\s+/iu, '').replace(/[\s,]+(?:not|ikke)\s+\d.*$/iu, '')}`;
   // while he rests, the last set is the one he just did
   const resting = (restLeftMs(open[0].rest, now) ?? 0) > 0, was = resting && /^(?:the |my |det |mit )?(?:last|sidste) (?:set|one|sæt) (?:was|var)\s+(?=\d)/iu.exec(said);
   if (was && context.lastLoggedSet) return `correction: ${said.slice(was[0].length)}`;
   const effort = EFFORT.exec(said)?.[0] ?? '', warm = WARM.test(said);
-  const told = said.slice(0, said.length - effort.length).replace(WARM, '').replace(GOT, '').replace(/^(?:the|det) (?=same|samme)/iu, '').replace(/\+\s*(?=\d)/u, '');
-  // "bench 95 x 8", "12 pull ups": that lift, else the one he is on
-  const lead = /^(\p{L}[\p{L}' -]{2,40}?)\s*[,:]?\s+(\d.*)$/iu.exec(told), tail = /^(\d{1,2})\s+(\p{L}[\p{L}' -]{3,40})$/iu.exec(told), name = lead?.[1] ?? tail?.[2] ?? '';
-  const lift = name && !/^(?:same weight|samme vægt)/iu.test(name) ? liftIn(records, name, now) : undefined, body = lift ? lead?.[2] ?? `${tail![1]} reps` : told;
+  const told = said.slice(0, said.length - effort.length).replace(THAT_ONE, '').replace(WARM, '').replace(GOT, '').replace(/^(?:the|det) (?=same|samme)/iu, '').replace(/\+\s*(?=\d)/u, '');
+  // "bench 95 x 8", "85x10 bench", "12 pull ups": that lift, else the one he is on
+  const lead = /^(\p{L}[\p{L}' -]{2,40}?)\s*[,:]?\s+(\d.*)$/iu.exec(told), tail = /^(\d.*?)\s+(\p{L}[\p{L}' -]{3,40})$/iu.exec(told), name = lead?.[1] ?? tail?.[2] ?? '';
+  const lift = name && !/^(?:same weight|samme vægt)/iu.test(name) ? liftIn(records, name, now) : undefined, body = lift ? lead?.[2] ?? (/^\d{1,2}$/u.test(tail![1]) ? `${tail![1]} reps` : tail![1]) : told;
   const mine = lift ? setsOf(records, open[0].id).find((g) => g.slot.exerciseId === lift) : undefined, set = mine?.sets.find((s) => !s.done && !s.skipped && !s.trimmed);
   const slot = lift ? mine : currentSlot(records, open[0].id), up = lift ? (set ? nextUp(records, open[0], { slot: mine!.slot, set }) : undefined) : nextUp(records, open[0], nextSet(records, open[0].id));
   const last = slot?.sets.filter((s) => s.done && s.type === 'working').sort((a, b) => b.done!.at - a.done!.at || b.order - a.order)[0]?.done;
+  // a moment after a set was saved, "that one" is that set and not the next: the Coach's to read
+  if (THAT_ONE.test(said) && last && now - last.at < 90_000) return;
   const planned = [up?.kg, last?.kg, ...(slot?.sets.map((s) => s.planned?.kg) ?? [])].filter((x): x is number => !!x), near = (kg: number) => planned.some((x) => Math.abs(kg - x) <= 0.4 * x);
   const free = up?.x.logType === 'bodyweightReps';
   const one = (d: Pick<SetDone, 'kg' | 'reps' | 'entered'>) => `${lift ? `${name} ` : d.kg === undefined ? 'log this set: ' : ''}${words(d)}${effort}`;

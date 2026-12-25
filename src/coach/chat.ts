@@ -171,7 +171,8 @@ export function coachChat(o: ChatOptions) {
   const placeOf = (id: string) => msgs.findIndex((x) => x.id === id);
   function settle(next?: Msg) {
     if (!beyond || (inLine > 0 && !(next && msgs.indexOf(next) > placeOf(beyond.of)))) return;
-    Object.assign(talk, beyond.newest);
+    const { newest, convo } = beyond;
+    Object.assign(talk, newest, { convo: [...talk.convo.filter((t) => !convo.includes(t)), ...convo] });
     beyond = undefined;
     keep();
   }
@@ -396,7 +397,7 @@ export function coachChat(o: ChatOptions) {
   const runAnswer = async (
     text: string,
     onTier?: (tier: Tier, model: string) => void,
-    opts: { forceTier?: Tier; requestId?: string; quick?: 'only' | 'done' } & Live = {},
+    opts: { forceTier?: Tier; requestId?: string; quick?: 'only' | 'done'; /** called once it waits for Claude */ out?: () => void } & Live = {},
     own?: Talk,
   ): Promise<Answered | { ok: false; passed: true; error: '' }> => {
     const controller = new AbortController();
@@ -422,8 +423,8 @@ export function coachChat(o: ChatOptions) {
     try {
       const photo = await inFront(pendingMe?.id);
       r = await send(o.engine(), talking, text, {
-        ask: o.ask, now: said, tz: o.tz(), lang, onTier,
-        ...(o.quick && opts.quick !== 'done' ? { quick: o.quick } : {}), ...(opts.quick === 'only' ? { quickOnly: true as const } : {}),
+        ask: (...x) => { opts.out?.(); return o.ask(...x); }, now: said, tz: o.tz(), lang, onTier,
+        ...(o.quick && opts.quick !== 'done' ? { quick: (...x) => { opts.out?.(); return o.quick!(...x); } } : {}), ...(opts.quick === 'only' ? { quickOnly: true as const } : {}),
         ...(dropped ? { dropped: true as const } : {}), saidAt: saidAt(),
         ...(opts.onFoods ? { onFoods: opts.onFoods } : {}),
         requestId, signal: controller.signal,
@@ -601,6 +602,12 @@ export function coachChat(o: ChatOptions) {
       return !!localCoachReply(e, talk, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: !!o.hasKey && !o.hasKey(), saidAt: saidAt() });
     },
 
+    /** A line that is saved, or puts the last one right, without the Coach: the mic sends it at the first pause and listens on. */
+    logs(text: string): boolean {
+      const e = o.engine(), lang = turnLanguage(text, o.lang(), talk.convo), at = { ...talk, ...beyond?.newest, convo: [...talk.convo, ...(beyond?.convo ?? [])] }, local = localCoachReply(e, at, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: !!o.hasKey && !o.hasKey(), saidAt: saidAt() });
+      return local ? onlyLogs(local) || setsRight(local) : !!o.quick && !(o.hasKey && !o.hasKey()) && !talk.untrusted && !!quickQuestion({ e, talk: at, now: now(), tz: o.tz(), lang, today: todayKey(), noKey: false }, text);
+    },
+
     /** Cancel an in-flight model call. */
     abort() { activeAbort?.abort(); },
 
@@ -626,8 +633,13 @@ export function coachChat(o: ChatOptions) {
       const opts = { ...live, ...(live.of ? { requestId: live.of } : {}) }, m = live.of ? msgs.find((x) => x.id === live.of) : undefined;
       const inOrder = (own?: Talk, quick?: 'done') => inTurn(async () => {
         // "undo" right after a line the helper still reads is about that line
-        await reading.get((m && lineBefore(m)?.id) ?? '');
-        return (await runAnswer(text, onTier, { ...opts, ...(quick ? { quick } : {}) }, own)) as Answered;
+        const read = reading.get((m && lineBefore(m)?.id) ?? '');
+        if (read) await read;
+        // a line beside this one starts once this one is out with Claude: until then the phone is about to save it
+        const was = sides;
+        let out!: () => void;
+        sides = new Promise<void>((r) => { out = r; }).then(() => was);
+        try { return (await runAnswer(text, onTier, { ...opts, out, ...(quick ? { quick } : {}) }, own)) as Answered; } finally { out(); }
       });
       // Try again on an older line: the talk has gone on since, so it is read on its own
       if (m?.failed && msgs.slice(msgs.indexOf(m) + 1).some((x) => x.role === 'me') && toLog(m)) return inOrder(alone(m));

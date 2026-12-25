@@ -36,11 +36,11 @@ describe('the short things said between two sets', () => {
     // its weight, other reps
     ['same weight, 5 reps', [90, 5]], ['same weight for 5', [90, 5]], ['samme vægt, 5 gange', [90, 5]], ['same weight but only 5', [90, 5]],
     // the weight the app shows for the next one
-    ['6 reps', [92.5, 6]], ['I got 5', [92.5, 5]], ['got 5', [92.5, 5]], ['only 4', [92.5, 4]], ['jeg fik 5', [92.5, 5]], ['done', [92.5, 6]],
+    ['6 reps', [92.5, 6]], ['I got 5', [92.5, 5]], ['got 5', [92.5, 5]], ['only 4', [92.5, 4]], ['jeg fik 5', [92.5, 5]], ['done', [92.5, 6]], ['done, all 6', [92.5, 6]], ['same weight, 5 reps this time', [90, 5]],
     // which number is the weight
     ['92.5 x 6', [92.5, 6]], ['92.5x6', [92.5, 6]], ['6 x 95', [95, 6]], ['95 × 5', [95, 5]], ['95kg x8', [95, 8]], ['95 gange 8', [95, 8]],
     // with the lift named
-    ['Bench 95 x 8', [95, 8]], ['bænk 95x8', [95, 8]], ['bench 6 reps', [92.5, 6]],
+    ['Bench 95 x 8', [95, 8]], ['bænk 95x8', [95, 8]], ['bench 6 reps', [92.5, 6]], ['95x8 bænk', [95, 8]],
   ])('%s', async (text, set) => {
     const { say, done } = await gym();
     const r = await say(text);
@@ -65,6 +65,18 @@ describe('the short things said between two sets', () => {
       expect((await say(text)).coach, text).toBe(false);
       expect(done(), text).toEqual([set]);
     }
+    const other = await gym({ first: '90 for 8' });
+    expect((await other.say('sorry 7 not 8')).coach).toBe(false);
+    expect(other.done()).toEqual([[90, 7]]);
+  });
+
+  it('"on that one" is the set he just did, and never the next one', async () => {
+    const first = await gym({ first: '' });
+    expect((await first.say('I only got 5 on that one')).coach).toBe(false);
+    expect(first.done()).toEqual([[92.5, 5]]);
+    const saved = await gym();
+    expect((await saved.say('I only got 5 on that one')).coach).toBe(true);
+    expect(saved.done()).toEqual([[90, 7]]);
   });
 
   it('a set of another lift of today, a warm-up, and how hard it was', async () => {

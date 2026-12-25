@@ -13,42 +13,59 @@ import android.speech.SpeechRecognizer
 /**
  * The phone's own speech recognition, for the Coach's mic: one thing said, its words told as they are heard. The one that
  * works on the phone itself goes first (no internet, no sound leaves the phone); a phone or a language without it uses the
- * phone's ordinary one. Everything here runs on the main thread, as Android asks. `tell` gets what happened and a text:
- * ready, words (so far), level (0 to 1), done (all it heard), or failed (why).
+ * phone's ordinary one. Everything here runs on the main thread, as Android asks. `tell` gets what happened, a text and
+ * which `listen` it belongs to: ready, words (so far), level (0 to 1), done (all it heard), failed (why), or away (the
+ * ordinary one listens now, and that one may send the sound over the internet).
  */
-class Ear(private val context: Context, private val tell: (what: String, text: String) -> Unit) {
+class Ear(private val context: Context, private val tell: (what: String, text: String, turn: Int) -> Unit) {
   private val main = Handler(Looper.getMainLooper())
   private var ear: SpeechRecognizer? = null
   private var onPhone = false
-  /** languages the phone's own one turned out not to have */
-  private val notOnPhone = mutableSetOf<String>()
+  /** the phone's own one, while it fetches a language */
+  private var fetching: SpeechRecognizer? = null
   /** what is being listened to now; a word from an older one is thrown away */
   private var turn = 0
 
-  /** `words`: names it is likely to hear (his foods, his exercises). Android 13 and newer lean towards them. */
-  fun listen(language: String, words: List<String>) {
-    cancel()
-    begin(language, words, canOnPhone(context) && language !in notOnPhone, false)
+  /** `words`: names it is likely to hear (his foods, his exercises). Android 13 and newer lean towards them. `call`: the app's own number for this one. */
+  fun listen(language: String, words: List<String>, call: Int) {
+    halt()
+    begin(Asked(language, words, call), canOnPhone(context) && language !in notOnPhone, false)
   }
+  private class Asked(val language: String, val words: List<String>, val call: Int)
 
   /** He is done: what was heard so far comes as `done`. */
   fun stop() { ear?.stopListening() }
 
   /** Nothing of it is wanted any more, and nothing more is told. */
-  fun cancel() { turn++; ear?.cancel() }
+  fun cancel() {
+    halt()
+    // not while he talks: Android's question may cover the app
+    toFetch.toList().forEach { toFetch -= it; fetch(it) }
+  }
+  private fun halt() { turn++; ear?.cancel() }
 
-  fun close() { turn++; ear?.destroy(); ear = null }
+  fun close() { turn++; ear?.destroy(); ear = null; fetching?.destroy(); fetching = null }
 
-  private fun begin(language: String, words: List<String>, own: Boolean, again: Boolean) {
+  private fun begin(asked: Asked, own: Boolean, again: Boolean) {
     val mine = ++turn
-    val said = Heard(mine, language, words, own, again)
+    val said = Heard(mine, asked, own, again)
     if (ear == null || onPhone != own) {
       ear?.destroy()
       ear = if (own && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
       onPhone = own
     }
     ear?.setRecognitionListener(said)
-    ear?.startListening(ask(language, words))
+    ear?.startListening(ask(asked.language, asked.words))
+    if (!own) tell("away", "", asked.call)
+  }
+
+  /** The phone can hear this language by itself but hasn't fetched it: Android asks him, once, and from then on no sound leaves the phone. */
+  private fun fetch(language: String) {
+    val kept = context.getSharedPreferences("aven.ear", Context.MODE_PRIVATE)
+    if (Build.VERSION.SDK_INT < 33 || kept.getBoolean(language, false)) return
+    kept.edit().putBoolean(language, true).apply()
+    fetching?.destroy()
+    fetching = SpeechRecognizer.createOnDeviceSpeechRecognizer(context).also { it.triggerModelDownload(ask(language, emptyList())) }
   }
 
   private fun ask(language: String, words: List<String>) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -64,10 +81,10 @@ class Ear(private val context: Context, private val tell: (what: String, text: S
     }
   }
 
-  private inner class Heard(val mine: Int, val language: String, val words: List<String>, val own: Boolean, val again: Boolean) : RecognitionListener {
+  private inner class Heard(val mine: Int, val asked: Asked, val own: Boolean, val again: Boolean) : RecognitionListener {
     private var ready = false
     private var last = ""
-    private fun now(what: String, text: String = "") { if (mine == turn) tell(what, text) }
+    private fun now(what: String, text: String = "") { if (mine == turn) tell(what, text, asked.call) }
 
     override fun onReadyForSpeech(params: Bundle?) { ready = true; now("ready") }
     override fun onRmsChanged(db: Float) = now("level", ((db + 2f) / 12f).coerceIn(0f, 1f).toString())
@@ -77,11 +94,12 @@ class Ear(private val context: Context, private val tell: (what: String, text: S
     override fun onError(error: Int) {
       if (mine != turn) return
       // the one before it hadn't let go yet
-      if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY && !again) { main.postDelayed({ if (mine == turn) begin(language, words, own, true) }, 200); return }
+      if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY && !again) { main.postDelayed({ if (mine == turn) begin(asked, own, true) }, 200); return }
       val noLanguage = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
       if (own && (noLanguage || !ready && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && error != SpeechRecognizer.ERROR_AUDIO) && SpeechRecognizer.isRecognitionAvailable(context)) {
-        if (noLanguage) notOnPhone += language
-        return begin(language, words, false, again)
+        if (noLanguage) notOnPhone += asked.language
+        if (error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) toFetch += asked.language
+        return begin(asked, false, again)
       }
       now("failed", when (error) {
         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "nothing"
@@ -99,6 +117,10 @@ class Ear(private val context: Context, private val tell: (what: String, text: S
   }
 
   companion object {
+    /** languages the phone's own one turned out not to have, kept while the app runs: finding out costs a moment each time */
+    private val notOnPhone = mutableSetOf<String>()
+    private val toFetch = mutableSetOf<String>()
+    internal fun forget() { notOnPhone.clear(); toFetch.clear() }
     fun canOnPhone(c: Context) = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(c)
     fun available(c: Context) = canOnPhone(c) || SpeechRecognizer.isRecognitionAvailable(c)
   }

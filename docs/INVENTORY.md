@@ -230,7 +230,8 @@ has passed its whole test yet; 2 and 10 are the closest.
 - **Since 23 Dec it understands him in his own words** (`docs/coach/IN-APP.md` "In his own words"): food, water, weight, sport, sets, sleep and
   measurements, several at once, misheard words included, logged at once with Undo. 445 hidden test sentences: 88% right (30% before, on a sample).
 - **Since 25 Dec a log doesn't wait for the Coach** (PR #224, `docs/coach/IN-APP.md` "Logging fast"): the phone saves what it can read, also while the Coach
-  is still thinking; other food goes to a small silent helper that only picks from the app's food list; a mic button uses the phone's own hearing. Still to
+  is still thinking; other food goes to a small silent helper that only picks from the app's food list; a mic button uses the phone's own hearing. An outside
+  check found eleven faults (undo and "no, 300 g" on the wrong entry, lines lost without a word, plans saved as eaten, a nap over the night), all fixed. Still to
   come: the helper with his real key, and the mic with his voice.
 - **Better this time.** Say it wrong, say it right, and the log is right. "No, two" means what he just logged, and the answer
   shows what changed ("Dinner: 3 eggs → 2") with Undo. It asks only when it isn't clear which entry he means.

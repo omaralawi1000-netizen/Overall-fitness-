@@ -6,6 +6,7 @@
  * How and why: docs/coach/IN-APP.md "Logging fast".
  */
 import { rowQuantity, splitSegments, type FoodRow, type Quantity } from '../engine/parse/food';
+import { longhand } from '../engine/parse/words';
 import { cookedOf, rawOf } from '../food/cooked';
 import { foodName, plainName } from '../food/library';
 import { measure, scale } from '../food/log';
@@ -80,7 +81,7 @@ const line = (f: Food, i: number, usual: Quantity | undefined) => {
 
 /** The short question for a line, or nothing when it isn't one for the helper. */
 export function quickQuestion(c: LocalContext, text: string): QuickQuestion | undefined {
-  const t = text.trim();
+  const t = longhand(text.trim());
   if (!t || t.length > 300 || t.includes('?') || COACHS.test(t) || takesBack(t) || mealToCome(c, t) || !tells('log_food', t)) return;
   if (c.talk.openPortion || c.talk.askedAmount) return;
   if (!logDate(t, c.today).day || dayInDoubt(c, t)) return;
@@ -139,9 +140,9 @@ export function quickReply(c: LocalContext, text: string, q: QuickQuestion, wrot
     if (!food || food.per100.kcal === undefined) return;
     const item = none ? usualOf(food, amounts.get(food.id)) ?? estimate(food, total) : asSaid(food, amount, unit.toLowerCase(), total, about);
     if (!item) return;
-    // one big food alone with no amount: that is worth one short question, with a normal one a tap away
+    // one big plate alone with no amount: that is worth one short question, with a normal one a tap away. A drink comes in a glass or a bottle.
     const kcal = scale(food.per100, measure(food, item.qty)?.basisAmount ?? 0).kcal ?? 0;
-    if (none && !item.usual && rows.length === 1 && kcal > BIG_KCAL) return howMuch(c, food, item, meal, day, text);
+    if (none && !item.usual && rows.length === 1 && food.basis === 'g' && kcal > BIG_KCAL) return howMuch(c, food, item, meal, day, text);
     meals.set(meal, [...(meals.get(meal) ?? []), item]);
   }
   const acts: ModelReply['actions'] = [...(water ? [{ how: 'do' as const, name: 'log_water' as const, ml: Math.round(water), day }] : []),
@@ -171,7 +172,7 @@ function howMuch(c: LocalContext, food: Food, item: Item, meal: Meal | undefined
   const name = plainName(food, c.lang).split(',')[0].toLowerCase(), normal = Math.round(measure(food, item.qty)?.basisAmount ?? 0);
   const row: FoodRow = { raw: text, amount: 1, dim: 'count', query: food.name };
   return {
-    ...say(c, `About how many grams of ${name}? A normal portion is around ${normal} ${food.basis}.`, `Cirka hvor mange gram (${name})? En normal portion er omkring ${normal} ${food.basis}.`, [{ how: 'offer', name: 'log_foods', items: [item], ...(meal ? { meal } : {}), day }]),
+    ...say(c, `About how many grams of ${name}? A normal portion is around ${normal} g.`, `Cirka hvor mange gram (${name})? En normal portion er omkring ${normal} g.`, [{ how: 'offer', name: 'log_foods', items: [item], ...(meal ? { meal } : {}), day }]),
     pick: { actions: [], row, foods: [food.id], grams: true, normal, ...(meal ? { meal } : {}), day, said: text },
   };
 }
