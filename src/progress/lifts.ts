@@ -3,7 +3,7 @@
  * how many go up, and which records fell in a week. Rules in plain words: docs/progress-numbers.md.
  */
 import { isStuck } from '../coach/training-facts';
-import { bestsIn, epley, nextTarget as targetOf, performancesByExercise, type Performance, type Record_, type Suggestion } from '../engine/training';
+import { alikeLifts, bestsIn, epley, nextTarget as targetOf, performancesByExercise, type Performance, type Record_, type Suggestion } from '../engine/training';
 import type { Routine } from '../engine/model';
 import { addDays, diffDays } from '../engine/time';
 import { sessionDay } from '../engine/workout';
@@ -286,7 +286,9 @@ export function standout(t: Training, workoutId: string): Standout | null {
   const earlier = t.workouts.slice(0, i).filter((x) => x.day < w.day || (x.timed && w.timed)).reverse();
   const before = [earlier[0]?.day, ...t.practices.filter((p) => p.sport && p.day < w.day).map((p) => p.day).slice(-1)].filter((d) => d !== undefined).sort().at(-1);
   if (before && diffDays(w.day, before) >= 14) return { kind: 'back', days: diffDays(w.day, before) };
-  const like = earlier.find((x) => (w.routineId ? x.routineId === w.routineId : x.name.trim().toLowerCase() === w.name.trim().toLowerCase()));
+  // the same last workout the finish screen compares with, so the two never say different things
+  const did = (x: Workout) => new Set([...x.lifts.map((l) => l.exerciseId), ...x.blank]), mine = did(w);
+  const like = earlier.find((x) => (w.routineId ? x.routineId === w.routineId : x.name.trim().toLowerCase() === w.name.trim().toLowerCase()) && alikeLifts(did(x), mine, !!w.routineId));
   if (like && w.kilos.trust === 'whole' && like.kilos.trust === 'whole' && w.kilos.value! - like.kilos.value! >= 1 && like.kilos.value! > 0) return { kind: 'moreKilos', kilos: Math.round(w.kilos.value! - like.kilos.value!) };
   let most: { exerciseId: string; reps: number } | undefined;
   for (const l of w.lifts) {
