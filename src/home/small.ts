@@ -45,14 +45,20 @@ function alarm(d: Day, h: HomeDay): SmallTold | undefined {
   };
 }
 
-/** The newest night of the last two weeks that nobody measured, since the first one there is. */
+/** The nights of the last two weeks that nobody measured, since the first one there is, the newest first: which it is (`what`), and how it is said. */
+export function missedNights(d: Day): { day: string; what: string; sub: string }[] {
+  const first = d.nights.at(-1)?.day, has = new Set(d.nights.map((x) => x.day)); if (first === undefined) return [];
+  return Array.from({ length: 14 }, (_, i) => addDays(d.key, -i)).filter((x) => x > first && !has.has(x)).map((day) => {
+    const date = `${weekday(d, day)} ${shortDate(d, day)}`; return { day, what: `night:${day}`, sub: day === d.cal ? d.L('Last night', 'I nat') : d.L(`Night before ${date}`, `Natten til ${date.toLowerCase()}`) };
+  });
+}
+
+/** The newest of them. */
 function night(d: Day): SmallTold | undefined {
-  const first = d.nights.at(-1)?.day, has = new Set(d.nights.map((x) => x.day)), L = d.L;
-  const day = first === undefined ? undefined : Array.from({ length: 14 }, (_, i) => addDays(d.key, -i)).find((x) => x > first && !has.has(x));
-  if (day === undefined) return undefined;
-  const { bed = 23 * 60, wake = 7 * 60 } = d.sleep.normal ?? {}, near = (m: number) => Math.round(m / 15) % 96, rows = QUARTERS.map((m) => clockAt(m / 60)), date = `${weekday(d, day)} ${shortDate(d, day)}`;
+  const it = missedNights(d)[0], L = d.L; if (!it) return undefined;
+  const { bed = 23 * 60, wake = 7 * 60 } = d.sleep.normal ?? {}, near = (m: number) => Math.round(m / 15) % 96, rows = QUARTERS.map((m) => clockAt(m / 60));
   return {
-    what: `night:${day}`, title: L('A missed night', 'En nat, der mangler'), sub: day === d.cal ? L('Last night', 'I nat') : L(`Night before ${date}`, `Natten til ${date.toLowerCase()}`), ok: L('Save', 'Gem'),
+    what: it.what, title: L('A missed night', 'En nat, der mangler'), sub: it.sub, ok: L('Save', 'Gem'),
     wheels: [{ name: L('Asleep', 'Sov fra'), least: 0, step: 15, rows, at: near(bed), turns: true }, { name: L('Awake', 'Vågnede'), least: 0, step: 15, rows, at: near(wake), turns: true }],
     sums: QUARTERS.map((m) => (m < 15 || m > 18 * 60 ? ['', ''] : [lengthOf(d, m), L(' asleep', ' søvn')])),
   };

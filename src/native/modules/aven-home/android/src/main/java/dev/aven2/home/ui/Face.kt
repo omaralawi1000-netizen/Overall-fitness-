@@ -44,7 +44,7 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   /** As the page behind the big number, where the digits come flying: how much there is of its graph and name, of the words round its number, and of the number itself; push: how far the unit still is to the right of its place, with the digits; sink: how far the words under them still are below theirs. */
   fun lead(pen: Pen, w: Float, graph: Float, words: Float, figure: Float, push: Float, sink: Float) {
     whole = pen.all; this.words = words; this.figure = figure; this.push = push; this.sink = sink; pen.all = whole * graph; draw(pen, WHOLE, w, spots.h, 1f, 1f, w, w, 0f, 0f); pen.all = whole
-    if (figure < words) for ((q, x) in letters) pen.put(q, spots.number[0] + x + push * (x + q.w) / v.w, spots.number[1], Tone.INK, words); whole = -1f; this.push = 0f; this.sink = 0f
+    if (figure < words) for ((q, x) in letters) pen.put(q, spots.number[0] + x + push * (x + q.w) / v.w, spots.number[1], Tone.INK, words * mine); whole = -1f; this.push = 0f; this.sink = 0f
   }
   /** The letters in its number (7 h 40): they don't fly with the digits, they come with the words, as far to the right as the digits before them still are. */
   private val letters by lazy { figures.indices.filter { figures[it].isLetter() }.map { i -> kit.words(figures[i].toString(), "number").let { it to kit.words(figures.take(i + 1), "number").w - it.w } } }
@@ -56,9 +56,13 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   protected fun counted(pen: Pen, draw: () -> Unit) = share(pen, figure, draw)
 
   /** Longer stretches of time, once its page has asked for them; which one he is at (0: only this widget). */
-  var far: Far? = null; var at = 0f; private val stretch get() = if (at > 0.001f) far else null
+  var far: Far? = null; var at = 0f; private val stretch get() = if (at > 0.001f || picked > 0.001f) far else null
+  /** How much of its words has made way for one day of it that he points at (Pick.kt). */
+  var picked = 0f; private val mine get() = (1 - sm(0f, 0.45f, at)) * (1 - sm(0f, 0.40f, picked))
   /** What it says of its own stretch of time: it goes when he steps back to a longer one, and theirs come. */
-  protected fun own(pen: Pen, draw: () -> Unit) { val b = stretch ?: return draw(); val a = pen.all; pen.all = a * (1 - sm(0f, 0.45f, at)); if (pen.all > 0f) draw(); pen.all = a; said(pen) { b.words(pen, spots, at) } }
+  protected fun own(pen: Pen, draw: () -> Unit) { val b = stretch ?: return draw(); val a = pen.all; pen.all = a * mine; if (pen.all > 0f) draw(); pen.all = a; said(pen) { b.words(pen, spots, at) } }
+  /** What is the same in every stretch: it makes way only for a day he points at. */
+  protected fun now(pen: Pen, draw: () -> Unit) { val a = pen.all; pen.all = a * (1 - sm(0f, 0.40f, picked)); if (pen.all > 0f) draw(); pen.all = a }
   /** Its graph in the longer stretches; false: it is at its own. */
   protected fun far(draw: Far.() -> Unit): Boolean { (stretch ?: return false).draw(); return true }
 

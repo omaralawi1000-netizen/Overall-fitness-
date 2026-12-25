@@ -16,9 +16,10 @@ const same = (from: number, to: number, n: number) => Object.fromEntries(Array.f
 const names = (f: ReturnType<typeof far>) => f?.spans.map((x) => x.name);
 
 describe('the longer stretches of a widget page', () => {
-  it('has none when nothing older is known than the widget shows', () => {
-    expect(far('steps', steps(same(0, 6, 8000)))).toBeUndefined();
-    expect(far('weight', [weigh(17, 80), weigh(7, 81)])).toBeUndefined();
+  it('has only its own when nothing older is known than the widget shows, and nothing at all to say of a single reading', () => {
+    expect(names(far('steps', steps(same(0, 6, 8000))))).toEqual(['Week']);
+    expect(names(far('weight', [weigh(17, 80), weigh(7, 81)]))).toEqual(['Month']);
+    expect(far('weight', [weigh(17, 80)])).toBeUndefined();
     for (const id of ['steps', 'sleep', 'weight', 'heart', 'food', 'week'] as WidgetKey[]) expect(far(id, [])).toBeUndefined();
   });
 
@@ -50,6 +51,30 @@ describe('the longer stretches of a widget page', () => {
     if (!('days' in w.steps) || !('dates' in w.weight)) throw new Error('no data');
     expect(far('steps', years())!.spans[0].week).toEqual(w.steps.days.map((x) => [x.day, x.words]));
     expect(far('weight', years())!.spans[0]).toMatchObject({ days: w.weight.span, dates: w.weight.dates, first: w.weight.first });
+  });
+
+  it('says what one day is when he points at it: its number, which day, and the average or how far from now', () => {
+    const s = far('steps', steps({ ...same(1, 7, 9000), 0: 200, 3: 11500 }))!, said = Object.fromEntries(s.said.map((x) => [x[0], x.slice(1)]));
+    expect(said[3]).toEqual(['11,500', 'Monday']); expect(said[1]).toEqual(['9,000', 'Yesterday']); expect(said[0]).toEqual(['200', 'Today']); expect(s.one).toBe('steps');
+    expect(s.spans[0].usual).toBe('9,357 on average'); // the seven days before today, as on the widget
+    const w = far('weight', [weigh(17, 80), weigh(16, 80.02), weigh(7, 81.2), weigh(-30, 79)], 'da')!;
+    expect(w.said.map((x) => x.slice(1))).toEqual([['79', '31. okt.', '1 kg mindre end nu'], ['81,2', '7. dec.', '1,2 kg mere end nu'], ['80', 'I går', 'det samme som nu'], ['80', 'I dag', 'den nyeste']]);
+  });
+
+  it('says a month in the year: its whole name and what a day in it was', () => {
+    const m = far('steps', steps({ ...same(1, 16, 9000), ...same(17, 40, 8000) }))!.months!;
+    expect(m.at(-1)!.slice(3)).toEqual(['Dec', '9,000', 'December']); expect(m.at(-2)!.slice(3)).toEqual(['Nov', '8,000', 'November']); expect(m[0].slice(3)).toEqual(['Jan', '', 'January']);
+  });
+
+  it('knows which nights he can still put in, as the small pop-up says them', () => {
+    const all = years(), gone = all.filter((r) => !(r.kind === 'sleep' && ['2026-12-15', '2026-12-12'].includes(new Date((r as { end?: number }).end ?? 0).toISOString().slice(0, 10)))), open = far('sleep', gone)!.open!, days = open.map((x) => x[1].slice(6));
+    expect(days).toEqual(expect.arrayContaining(['2026-12-15', '2026-12-12'])); for (const [ago, what, sub] of open) { expect(what).toBe(`night:${addDays('2026-12-17', -ago)}`); expect(sub).toMatch(/^(Night before|Last night)/); }
+    expect(far('sleep', gone)!.said.map((x) => x[0])).not.toContain(2);
+  });
+
+  it('draws its first stretch with the same points as the widget, so pointing at a day changes nothing else', () => {
+    const d = readDay(years(), { now: NOW, tz: TZ, lang: 'en' }), w = toldOf(homeOf(d), d).widgets;
+    for (const id of ['weight', 'heart'] as const) { const t = w[id], f = far(id, years())!; if (!('points' in t)) throw new Error('no data'); expect(f.points.filter(([ago]) => ago < f.spans[0].days)).toEqual(t.points); }
   });
 
   it('speaks both languages, and never says a number nobody measured', () => {

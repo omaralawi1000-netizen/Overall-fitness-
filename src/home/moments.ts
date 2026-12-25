@@ -352,15 +352,15 @@ export function moments(d: Day): { list: Moment[]; now: number } {
           const past = aimPast(d, { x, kg: top.kg!, kind: 'hold', past: history });
           return { n: kilos(d, top.kg!), u: d.unit, l: liftLabel(d, x, top.reps), say, pill, opens: { lift: x.id, kg: top.kg!, reps: top.reps }, ...withPast(past) };
         }
-        return { ...(min ? { n: num(d, min), u: 'min', l: L('trained', 'trænet') } : { ...weekNumber(d) }), say, pill };
+        return { ...(min ? { n: num(d, min), u: 'min', l: L('trained', 'trænet'), opens: 'week' as const } : { ...weekNumber(d) }), say, pill };
       }
-      return { ...(min ? min >= 60 ? { n: span(min), u: 'min', l: low(s.name) } : { n: num(d, min), u: 'min', l: low(s.name) } : { ...weekNumber(d) }), say: s.practice ? afterPractice(d, s) : [L(`That’s ${s.text} done for today.`, `${s.name} er klaret for i dag.`)], pill };
+      return { ...(min ? { n: min >= 60 ? span(min) : num(d, min), u: 'min', l: low(s.name), opens: 'week' as const } : { ...weekNumber(d) }), say: s.practice ? afterPractice(d, s) : [L(`That’s ${s.text} done for today.`, `${s.name} er klaret for i dag.`)], pill };
     }
     if (s?.item?.sport) {
       const row = sessionRow(s), usual = usualPractice(d.t, s.item.sport);
       if (s.timed && d.real < s.at) return { n: span(minutesTo(s.at, d.real)), u: 'min', l: L(`until\n${s.text}`, `til\n${s.text}`), opens: 'week', pill: row,
         say: beforePractice(d, s, clockAt(s.at), d.logsFood && !d.fed && !inSlot('dinner').length && spots[at('dinner')].at >= s.end ? clockAt(spots[at('dinner')].at) : undefined) };
-      if (s.timed && d.real < s.end) return { ...(usual ? { n: num(d, Math.max(1, Math.round((s.end - d.real) * 60))), u: 'min', l: L('left,\nabout', 'tilbage,\ncirka') } : { ...weekNumber(d) }), say: [s.text === low(s.name) ? L(`You’re at ${s.text} now. Log it after.`, `Du er til ${s.text} nu. Log det bagefter.`) : L(`You’re on ${s.text} now. Log it after.`, `Du er på ${s.text} nu. Log den bagefter.`)], pill: row };
+      if (s.timed && d.real < s.end) return { ...(usual ? { n: num(d, Math.max(1, Math.round((s.end - d.real) * 60))), u: 'min', l: L('left,\nabout', 'tilbage,\ncirka'), opens: 'week' as const } : { ...weekNumber(d) }), say: [s.text === low(s.name) ? L(`You’re at ${s.text} now. Log it after.`, `Du er til ${s.text} nu. Log det bagefter.`) : L(`You’re on ${s.text} now. Log it after.`, `Du er på ${s.text} nu. Log den bagefter.`)], pill: row };
       return { ...weekNumber(d), say: [s.timed ? L(`How was ${s.text}?`, `Hvordan gik ${s.text}?`) : L(`${s.name} is on for today.`, `Der er ${s.text} i dag.`)], pill: row };
     }
     // lifting: today's, or on a day without a plan the one that comes next

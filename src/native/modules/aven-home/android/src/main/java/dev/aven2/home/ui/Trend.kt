@@ -45,7 +45,7 @@ class Trend(kit: Kit, o: JSONObject, sign: String, override val tone: Tone, over
   override fun paint(pen: Pen, w: Float, h: Float, p: Float) {
     val hero = spots.hero; val y = valueY(h); val q = goes(1 - edit, p, 0.4f); val s = 1 - 0.04f * low
     val cx = w - 28; val cy = 28 - 1.2f * low; if (adds && !taken) { pen.box(cx - 17 * s, cy - 17 * s, 34 * s, 34 * s, 17 * s, Tone.INK, 0.10f * q); pen.icon(plus, cx - 9 * s, cy - 9 * s, 18 * s, Tone.INK, q, 2.1f) }
-    if (!taken) { head(pen, p); said(pen) { pair(pen, v, u, h, p, 4f) } }; own(pen) { said(pen) { beside(pen, change, since, w, h, p); saying(pen, say, h, p) } }
+    if (!taken) { head(pen, p); now(pen) { said(pen) { pair(pen, v, u, h, p, 4f) } } }; own(pen) { said(pen) { beside(pen, change, since, w, h, p); saying(pen, say, h, p) } }
     if (far { line(pen, w, top(h, p), foot(h, p), hero + 184, least, at, tone) }) return
     lay(w, h, p); val n = ago.size; if (!taken) { if (n > 1) { line.through(p2, n); pen.line(line, 2.4f, tone) }; val e = n * 2 - 2; pen.dot(p2[e], p2[e + 1], mix(by(4f, 5f, 5f, 5f), 5.5f, p), tone, if (n > 1) 1f else comes(on(0f, 1f, 1f, 1f), p)) }
     val o = comes(on(0f, 0f, 0f, 1f), p); val side = mix(18f, 24f, p); val ay = mix(y - 36, hero + 184, p); pen.box(side, ay - 0.5f, w - 2 * side, 1f, 0f, Tone.AXIS, o)

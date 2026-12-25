@@ -88,6 +88,8 @@ export const kilos = (d: Day, kg: number) => num(d, kgToDisplay(kg, d.unit), 1);
 export const shortDate = (d: Day, day: string) => `${Number(day.slice(8))}${d.L('', '.')} ${MON[d.lang][Number(day.slice(5, 7)) - 1]}`;
 /** "Thursday 17 December", "Torsdag 17. december" */
 export const longDate = (d: Day, day: string) => `${weekday(d, day)} ${Number(day.slice(8))}${d.L('', '.')} ${MONTH[d.lang][Number(day.slice(5, 7)) - 1]}`;
+/** The whole name, to stand first: "December" */
+export const monthName = (d: Day, day: string) => cap(MONTH[d.lang][Number(day.slice(5, 7)) - 1]);
 export const weekday = (d: Day, day: string) => cap(WD[d.lang][weekdayOf(day)]);
 /** "today", "tomorrow", "yesterday", else the weekday, and the date from a week away. */
 export function dayName(d: Day, day: string): string {

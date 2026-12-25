@@ -179,6 +179,8 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
     return false
   }
   val holding get() = dragging || rising
+  /** The finger moves the page itself. */
+  val busy get() = holding || rolling
 
   companion object { /** How high the row is that brings another widget. */ const val ROW = 52f; const val NOTHING = 0; const val PAGE = 1; const val TRAY = 2; const val HELD = 3; const val WEIGH = 4 }
 }

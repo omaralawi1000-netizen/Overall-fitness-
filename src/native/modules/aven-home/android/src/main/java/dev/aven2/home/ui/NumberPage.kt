@@ -3,6 +3,7 @@ package dev.aven2.home.ui
 import dev.aven2.home.land.clamp
 import dev.aven2.home.land.mix
 import dev.aven2.home.land.sm
+import dev.aven2.home.stage.Frame
 import org.json.JSONObject
 import kotlin.math.max
 
@@ -13,7 +14,10 @@ import kotlin.math.max
  */
 class NumberPage(private val screen: HomeScreen, digits: String) {
   internal val lib by lazy { Digits(digits) }; private val stage get() = screen.stage; private val s get() = screen.widgets; private val kit get() = screen.kit
-  private var face: Face? = null; private var page: Page? = null; private var of = -1; private var land: List<Digits.Ink> = emptyList(); private var ends: List<Digits.Ink> = emptyList()
+  private class Sheet(val face: Face, val page: Page?)
+  private var turn: Turn<Sheet>? = null; private var had = ""; private var hadFrame: Frame? = null; private val face get() = turn?.now?.face; private val page get() = turn?.now?.page; private var of = -1; private var land: List<Digits.Ink> = emptyList(); private var ends: List<Digits.Ink> = emptyList()
+  /** What it is about. */
+  var name = ""; private set
   /** Is the page that is open the number's? */
   val on get() = s.opened != null && s.fromNumber
   /** The same digits on both sides. */
@@ -24,15 +28,22 @@ class NumberPage(private val screen: HomeScreen, digits: String) {
   fun make(i: Int, told: JSONObject): Boolean {
     val m = told.getJSONArray("moments").getJSONObject(i); val id = m.optString("page"); if (id.isEmpty()) return false; val o = if (id == "lift") told.optJSONObject("lift") else told.getJSONObject("widgets").optJSONObject(id); if (o == null || o.has("none")) return false
     val lead = m.optJSONObject("lead"); val w = if (lead == null) o else JSONObject(o.toString()).apply { put("value", m.getString("number")); put("unit", lead.getString("unit")); put("sub", lead.getString("sub")); remove("unitMore") }
-    face = (if (id == "lift") Lift(kit, w) else screen.face(id, w) ?: return false).also { it.stand(stage.frame.top) }; page = o.optJSONArray("page")?.let { Page(kit, it, stage.frame.w) }; of = i; name = id; whole = id != "lift" && lead == null; face?.far = if (whole) screen.farOf(id) else null; body.fresh(); aim(); return true
+    val f = if (id == "lift") Lift(kit, w) else screen.face(id, w) ?: return false; val again = on && name == id; of = i; name = id; show(f, w, id != "lift" && lead == null, again); return true
   }
-  /** What it is about. */
-  var name = ""; private set
   /** It is that widget's own page, with nothing on it that is only about the number: then it has the longer stretches of time too. */
   var whole = false; private set
+  /** Where its graph stands. */
+  val spots get() = face?.spots
   fun far(id: String, f: Far?) { if (on && whole && id == name) { face?.far = f; body.fresh() } }
-  /** The day has been told again while it is open. */
-  fun again(told: JSONObject) { if (on) make(of, told) }
+  /** The day has been told again while it is open. Its number may be about something else by now (he has just written that workout down): then what lies open stays, as that widget's own page. */
+  fun again(told: JSONObject) {
+    if (!on) return; if (told.getJSONArray("moments").getJSONObject(of).optString("page") == name) { make(of, told); return }; val o = told.getJSONObject("widgets").optJSONObject(name)?.takeIf { !it.has("none") } ?: return; show(screen.face(name, o) ?: return, o, true, true)
+  }
+  /** again: it lies open and says something new, so the old goes over into it; what says the same stays as it is. */
+  private fun show(f: Face, o: JSONObject, all: Boolean, again: Boolean) {
+    val s = "$name$all$o"; if (again && s == had && stage.frame === hadFrame) return; val soft = again && stage.frame === hadFrame && body.o > 0.5f; had = s; hadFrame = stage.frame; f.stand(stage.frame.top); f.far = if (all) screen.farOf(name) else null; whole = all
+    val q = Sheet(f, o.optJSONArray("page")?.let { Page(kit, it, stage.frame.w) }); val t = turn; if (t == null) turn = Turn(stage.springs, q) else t.to(q, soft); body.fresh(); aim()
+  }
   private fun aim() { val f = face ?: return; val t = f.figures; written = lib.of(kit, "number", t, f.spots.number[0], Pen.base(kit.look.type("number"), f.spots.number[1], stage.frame.density)); look() }
   private fun look() {
     val now = if (stage.track.near == of) stage.number.digits() else emptyList(); if (now.isNotEmpty()) land = now; ends = written; val was = same; fun alike() = land.size == ends.size && land.indices.all { land[it].ch == ends[it].ch }
@@ -50,14 +61,14 @@ class NumberPage(private val screen: HomeScreen, digits: String) {
     private var day = 1f; private var graph = 0f; private var words = 0f; private var figure = 0f; private var push = 0f; private var sink = 0f
     internal fun fresh() = again()
     internal fun step() { if (!on) { o = 0f; return }; val q = q; day = sm(0.3f, 0.7f, stage.day.v); o = sm(0.14f, 0.60f, q); x = 0f; y = 26 * (1 - q) * (1 - q) - s.rolled; val late = sm(0.74f, 0.97f, q); graph = sm(0.36f, 0.80f, q); words = late; figure = if (same) sm(0.986f, 0.992f, q) else late
-      val way = if (same) 1 - wayOf(q) else 0f; push = if (way > 0f) way * (land.last().right - ends.last().right) else 0f; sink = if (way > 0f) way * (land[0].y - ends[0].y) else 0f; val at = if (whole) screen.span.v else 0f; face?.at = at; shows(day, graph, words, figure, push, sink, at) }
-    override fun draw(pen: Pen) { val f = face ?: return; pen.day = day; f.lead(pen, stage.frame.w, graph, words, figure, push, sink); pen.into(0f, f.spots.h) { page?.draw(pen) } }
+      val way = if (same) 1 - wayOf(q) else 0f; push = if (way > 0f) way * (land.last().right - ends.last().right) else 0f; sink = if (way > 0f) way * (land[0].y - ends[0].y) else 0f; val at = if (whole) screen.span.v else 0f; face?.at = at; face?.picked = if (whole) screen.pick.v else 0f; shows(day, graph, words, figure, push, sink, at, if (whole) screen.pick.shown else 0f, turn?.step() ?: 1f) }
+    override fun draw(pen: Pen) { val t = turn ?: return; pen.day = day; t.draw(pen, stage.frame.w, tall + (page?.h ?: 0f)) { it.face.lead(pen, stage.frame.w, graph, words, figure, push, sink); pen.into(0f, it.face.spots.h) { it.page?.draw(pen) } } }
   }
   /** The digits on their way. */
   val digits = Flight()
   inner class Flight internal constructor() : Piece() {
     private val shape = kit.shape(); private var way = 0f; private var day = 1f; private var up = 0f
-    internal fun step() { val q = q; o = if (!on || !same) 0f else sm(0f, 0.01f, q) * (1 - sm(0.993f, 0.998f, q)) * (1 - sm(0f, 0.4f, screen.span.v)); if (o <= 0f) return; way = wayOf(q); day = sm(0.3f, 0.7f, stage.day.v); x = 0f; y = 0f; up = s.rolled; shows(way, day, up, land[0].x, land[0].y) }
+    internal fun step() { val q = q; o = if (!on || !same) 0f else sm(0f, 0.01f, q) * (1 - sm(0.993f, 0.998f, q)) * (1 - sm(0f, 0.4f, screen.span.v)) * (1 - sm(0f, 0.4f, screen.pick.v)); if (o <= 0f) return; way = wayOf(q); day = sm(0.3f, 0.7f, stage.day.v); x = 0f; y = 0f; up = s.rolled; shows(way, day, up, land[0].x, land[0].y) }
     override fun draw(pen: Pen) { if (land.size != ends.size) return; lib.between(shape, land, if (up == 0f) ends else ends.map { Digits.Ink(it.ch, it.x, it.w, it.y - up, it.h) }, way); pen.day = day; pen.white(shape, 1 - sm(0.06f, 0.20f, way)) }
   }
 }
