@@ -6,9 +6,10 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **In it, on his own data:** the 13 places with the number in the land, the five moments, the days before, all six widgets in every size, moved, resized, stacked, added and removed by hand, their pages (small or whole), week, month and year on four of them, the number's own page, the trip to the next place, the light coming round to now, and the small pop-up where he scrolls to his weight.
 - **Its look is one file** (`look.json`), so his list can be worked through without touching how it moves.
 - **Measured on the OnePlus with a made-up day:** 114 to 125 pictures a second under a finger, there after 0.26 s, at rest one picture a second. Not measured there yet: how the first pictures of a movement feel now, week/month/year, the weight pop-up, and all of it with real data.
-- **After the first whole version (`52415701`, the one the OnePlus tries):** the small pop-ups for the alarm, a missed night and a workout; the sketch's one line with Undo; "Log" for his weight opens the small pop-up; a number that changes goes over softly; the big number says "7 t 10" in Danish; the sketch's newest waterfall and forest.
+- **After the first whole version (`52415701`, the one the OnePlus tries):** the small pop-ups for the alarm, a missed night and a workout; the sketch's one line with Undo; "Log" for his weight opens the small pop-up; a number that changes goes over softly; an open page follows what was just written down; the big number says "7 t 10" in Danish; the sketch's newest waterfall and forest.
 - **Better than the sketch:** beside the windmills and on the green mountain the words next to the number could not be read; there they now stand on one line above it.
-- **Not in it yet:** picking a single bar on a page, the small pop-ups' words read aloud for the blind.
+- **Also better:** on steps, sleep, weight and heart he can tap one day, or slide along them, and the big number is that day's; a night without a bar has a small plus to put it in.
+- **Not in it yet:** the small pop-ups' words read aloud for the blind.
 - **Next:** what the OnePlus finds; then his list.
 
 ## Session: the joined build tried on the OnePlus, and a backup after the first talk (25 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
