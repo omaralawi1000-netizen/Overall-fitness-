@@ -41,7 +41,7 @@ describe('bring in any backup file (the phone app\'s one button)', () => {
     expect(plan.kind).toBe('aven2');
     expect(plan.writes).toBe(2);
     // made at 11:00 UTC: shown on this phone's clock, as the automatic backup's list shows it
-    expect(plan.lines[0]).toMatch(/^An Aven 2 backup from 2026-11-02 12:00 with /);
+    expect(plan.lines[0]).toMatch(/^An Aven 2 backup from today at 12:00 with /);
     expect((await bringIn(e, plan)).status).toBe('saved');
     expect(e.all('water').map((w) => w.id).sort()).toEqual(['mine', 'w1', 'w2']);
   });

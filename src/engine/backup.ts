@@ -13,7 +13,7 @@ import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
 import { activityKey, asOldSaid, blankPlan, comparedTo, deletedBy, importWrote, knownFrom, latest, noted, planned, restoreSettings, sameContent, settingsBase, settingsLog, WEEKDAY } from './mergeOld';
 import { dayMoves } from './settings';
-import { dayKeyAt } from './time';
+import { dateWords, dayKeyAt } from './time';
 import { nameList } from './import-words';
 
 export interface BackupFile {
@@ -449,7 +449,7 @@ function carried(file0: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord
 /** Restore as one action, after a last-known-good copy. Returns the engine's result (one Undo takes it all back). */
 export async function restore(e: Engine, b: BackupFile, mode: 'merge' | 'replace', actionId = newId('r')): Promise<Result> {
   // the date is only a label: a file without one still restores (Codex, 3 Dec: it threw here, after the snapshot)
-  const day = typeof b.exportedAt === 'string' ? b.exportedAt.slice(0, 10) : 'an unknown day';
+  const at = Date.parse(b.exportedAt), { now, tz } = e.moment(), day = Number.isFinite(at) ? dateWords(dayKeyAt(at, tz), dayKeyAt(now, tz)) : 'an unknown day';
   try { await keepGone(e, b.watchGone); await e.snapshot(`before restoring a backup from ${day} (${mode})`); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
   let extra: ReturnType<typeof carried> | undefined;
   return e.commit({ id: actionId, type: `restore.${mode}`, label: `Restored a backup from ${day} (${mode === 'merge' ? 'merged' : 'replaced'}): ${summarise(countKinds(b.records))}`, source: 'import', ops: [], deleteOthers: mode === 'replace',

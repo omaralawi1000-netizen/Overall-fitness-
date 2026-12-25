@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { addDays, dayKeyAt, diffDays, fmtDurationLong, isDayKey, startOfWeek, wallClock } from '../../src/engine/time';
+import { dateWords, momentWords, addDays, dayKeyAt, diffDays, fmtDurationLong, isDayKey, startOfWeek, wallClock } from '../../src/engine/time';
 import { displayToKg, kgToDisplay, parseNum } from '../../src/engine/units';
 
 const CPH = 'Europe/Copenhagen';
@@ -87,4 +87,14 @@ describe('the wall clock', () => {
       }
     }
   });
+});
+
+it('says when something happened as a person would, never as 2026-12-24', () => {
+  const tz = 'Europe/Copenhagen', now = Date.parse('2026-12-25T00:20:00+01:00'), said = (iso: string) => momentWords(Date.parse(iso), now, tz);
+  expect(said('2026-12-25T00:20:00+01:00')).toBe('today at 00:20');
+  expect(said('2026-12-24T22:43:00+01:00')).toBe('yesterday at 22:43');
+  expect(said('2026-12-23T23:05:00Z')).toBe('yesterday at 00:05'); // the phone's own clock decides the day
+  expect(said('2026-12-03T09:05:00+01:00')).toBe('3 Dec at 09:05');
+  expect(said('2025-12-24T09:05:00+01:00')).toBe('24 Dec 2025 at 09:05');
+  expect(dateWords('2027-01-04', '2026-12-25', 'da')).toBe('4. jan. 2027');
 });

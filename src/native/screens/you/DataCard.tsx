@@ -9,12 +9,12 @@ import { appEngine } from '../../data/db';
 import { bringFileIn, forgetTold, pickBackup, shareBackup, takeFileBack, tellIfCutShort, useBringing, type Told } from '../../data/backups';
 import { pickBackupFolder, readCopy, setAutoBackup, useAutoBackupState, type Copy } from '../../data/autoBackup';
 import { folderLabel } from '../../../engine/autoBackup';
-import { dayKeyAt, deviceTz } from '../../../engine/time';
+import { deviceTz, momentWords } from '../../../engine/time';
 import { Press } from '../../ui/Press';
 
 /** how long the last file brought in is still named here, with its Undo, when the page is opened again */
 const NAMED_MS = 7 * 86_400_000;
-const dayAndTime = (ms: number) => { const d = dayKeyAt(ms, deviceTz()); return `${d === dayKeyAt(Date.now(), deviceTz()) ? 'today' : d} at ${new Date(ms).toTimeString().slice(0, 5)}`; };
+const dayAndTime = (ms: number) => momentWords(ms, Date.now(), deviceTz());
 
 export function DataCard() {
   const [e, setE] = useState<Engine | null>(null);

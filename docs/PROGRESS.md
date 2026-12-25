@@ -211,10 +211,19 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
   - **`b342dfa1` on GitHub's phone** (run 51663982532): everything green, 10, 10, 26 and 33 of 33.
   - **What the OnePlus found in it, fixed (step 42):** the second of two quick swipes on Food's row of days was lost: it caught the new week still coming in from the side, a whole width away, and the row went by where it
     lay, not by what the finger did. Now the finger's own way decides (`flicked` in `src/motion/physics.ts`), on the row and on the day page, and a page caught on its way out and swiped on goes one day further. The Thursday test has the two swipes.
+    Two repairs (`25d201e5`, `ed3f8f8f`) didn't help, because both were for a finger that never arrived. **The cause, proven on the OnePlus 25 Dec:** the swipe sat on the row that slides, and Android only gives a touch to what is drawn
+    under it. The row on its way off the screen isn't there for about 0.3 s: a finger put down 105 to 200 ms after the lift and held still until the row was back gave one week, 4 of 4; put down after 430 ms two weeks, 4 of 4. The day page had the
+    same. Now the swipe sits on a view that stands still, on the row, the day page and the pages that slide in (`ui/Stack.tsx`), where the page underneath also takes the next swipe or the back button at once. Not on a phone yet.
+    **A swipe or tap that started on one of Food's rolling numbers did nothing** (0 of 15): the number is drawn with Android's text field, which takes the touch from everything around it. A tap on a meal's "374 kcal" was lost the same way. Now no
+    touch reaches it, in Food, the amount sheet and its dial, the only places that draw numbers so. The Thursday test swipes and taps on the numbers themselves.
+    The other red one, "no freeze", was the test: after the restart it opened Aven 40 s in, with Android still starting (load 33).
+    It took the load's mean of the last minute for quiet. It now waits at least 100 s.
     After one set of pull-ups at +20 kg × 6 the next workout asked for +12.5 kg × 8: not from the rep range, but because a workout with under half its sets done was always looked past. Now a first set heavier and stronger than asked
     counts, and when a cut-short one is looked past the app says so (`docs/progress-numbers.md`). Pull-ups with weight read "6 reps, +20 kg" in every place in the app; the lock screen still says "20 kg × 6", since the phone's own part doesn't
     know what kind of lift it is (for the new lock-screen card). The end of a workout is compared only with one of the same routine that shares a lift, or of the same name with at least half the lifts in common. A backup counts
     as "Your data" does, without the deleted ones (they still go along in the file). A page swiped away takes only itself off, never the one above or below.
+  - **Days in words:** "Brought in 2026-12-24 at 22:43" on You now reads "yesterday at 22:43", later "24 Dec at 22:43", with the year when it is another. The same in the list of copies, a backup's own lines, the note about a break and
+    what the Coach remembers (`dateWords`, `momentWords` in `src/engine/time.ts`).
   - **Left as it is:** the hour that runs in Home's corner for the first seconds of a day ("09:35" at 20:48) is the opening he liked: the light runs from the morning to now, and the hour with it. For the polish session.
   - **One rule for counting sets:** "9 sets" of a workout is every set ticked, warm-ups too, as on Train, in the workout and on the lock screen (`Workout.ticked`). Weeks, muscles and progress count working sets, and a screen that shows those says "working sets".
 

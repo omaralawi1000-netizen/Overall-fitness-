@@ -81,6 +81,16 @@ const fromUtc = (t: number) => { const x = new Date(t); return `${x.getUTCFullYe
 
 export function addDays(key: string, n: number): string { return fromUtc(toUtc(key) + n * 86400000); }
 export function diffDays(a: string, b: string): number { return Math.round((toUtc(a) - toUtc(b)) / 86400000); }
+const MONTHS = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], da: ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'] };
+/** A date to read: "24 Dec", "24. dec." in Danish, with its year when that is another than today's. */
+export function dateWords(day: string, today: string, lang: 'en' | 'da' = 'en'): string {
+  return `${Number(day.slice(8))}${lang === 'da' ? '.' : ''} ${MONTHS[lang][Number(day.slice(5, 7)) - 1]}${day.slice(0, 4) === today.slice(0, 4) ? '' : ` ${day.slice(0, 4)}`}`;
+}
+/** A moment that has been: "today at 00:20", "yesterday at 22:43", "24 Dec at 22:43". */
+export function momentWords(ms: number, now: number, tz: string): string {
+  const day = dayKeyAt(ms, tz), today = dayKeyAt(now, tz), w = wallClock(ms, tz);
+  return `${day === today ? 'today' : day === addDays(today, -1) ? 'yesterday' : dateWords(day, today)} at ${pad(w.h)}:${pad(w.min)}`;
+}
 /** 0 = Sunday … 6 = Saturday */
 export function weekdayOf(key: string): number { return new Date(toUtc(key)).getUTCDay(); }
 export function startOfWeek(key: string, weekStart: 0 | 1): string { return addDays(key, -((weekdayOf(key) - weekStart + 7) % 7)); }

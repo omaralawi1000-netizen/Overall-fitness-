@@ -34,11 +34,13 @@ export function Num({ value, style, decimals = 0, prefix = '', suffix = '' }: { 
   });
   if (value === null) return <Text style={style}>–</Text>;
   // the final text, unseen, gives the number its size in the row (each digit as an 8, the widest, so a number passing
-  // through on its way never runs into what's beside it); the rolling text is drawn over it
+  // through on its way never runs into what's beside it); the rolling text is drawn over it. No touch may reach it: a text
+  // field on Android stops every gesture around it the moment it is touched, a day's swipe and a tap on a meal too, and it
+  // has no pointerEvents of its own (OnePlus, 25 Dec)
   return (
-    <View>
+    <View pointerEvents="none">
       <Text style={[style, { opacity: 0 }]}>{prefix + numText(value, decimals).replace(/\d/g, '8') + suffix}</Text>
-      <AText editable={false} caretHidden underlineColorAndroid="transparent" pointerEvents="none" multiline={false}
+      <AText editable={false} caretHidden underlineColorAndroid="transparent" multiline={false}
         style={[style, styles.rolling]} animatedProps={props} />
     </View>
   );
