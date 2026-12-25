@@ -49,7 +49,7 @@ class Trend(kit: Kit, o: JSONObject, sign: String, override val tone: Tone, over
     if (far { line(pen, w, top(h, p), foot(h, p), hero + 184, least, at, tone) }) return
     lay(w, h, p); val n = ago.size; if (!taken) { if (n > 1) { line.through(p2, n); pen.line(line, 2.4f, tone) }; val e = n * 2 - 2; pen.dot(p2[e], p2[e + 1], mix(by(4f, 5f, 5f, 5f), 5.5f, p), tone, if (n > 1) 1f else comes(on(0f, 1f, 1f, 1f), p)) }
     val o = comes(on(0f, 0f, 0f, 1f), p); val side = mix(18f, 24f, p); val ay = mix(y - 36, hero + 184, p); pen.box(side, ay - 0.5f, w - 2 * side, 1f, 0f, Tone.AXIS, o)
-    pen.put(first, max(side, p2[0] - first.w / 2), p2[1] - 27, Tone.INK, o)
+    val fx = max(side, p2[0] - first.w / 2); pen.put(first, fx, Far.beside(p2, n, fx, fx + first.w), Tone.INK, o)
     val step = 1f / max(1, dates.size - 1); for (i in dates.indices) { val t = dates[i]; val last = i == dates.lastIndex; pen.put(t, clamp(mix(20 + i * step * (w - 40), (24 + day * (1.5f + i * step * span)) * w / screen, p) - t.w / 2, side, w - side - t.w), ay + 7, if (last) Tone.INK else Tone.INK2, o) }
   }
 }

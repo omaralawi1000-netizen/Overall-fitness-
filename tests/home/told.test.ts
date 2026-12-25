@@ -4,7 +4,7 @@ import { homeOf } from '../../src/home/home';
 import { firstOf, toldOf, WIDGETS, type BarsTold, type EmptyTold, type FoodTold, type NightTold, type TrendTold } from '../../src/home/told';
 import { readDay, type Lang } from '../../src/home/today';
 import { nightFromStages } from '../../src/health/sleep';
-import { at, DAYS, rec, TZ } from './log';
+import { at, DAYS, rec, TZ, weigh } from './log';
 
 const told = (name: string, lang: Lang = 'en', more: ReturnType<typeof rec>[] = []) => { const d = readDay([...DAYS[name].records, ...more], { ...DAYS[name], tz: TZ, lang }), h = homeOf(d); return { ...toldOf(h, d), home: h }; };
 const all = Object.keys(DAYS).flatMap((name) => (['en', 'da'] as const).map((lang) => [name, lang] as const));
@@ -47,7 +47,7 @@ describe('what the native home is told', () => {
     const lead = (name: string, key: string, lang: Lang = 'en') => { const l = told(name, lang).moments.find((m) => m.key === key)!.lead!; return [l.unit, l.sub]; };
     expect(lead('noon', 'lunch')).toEqual(['g protein left today', '38 of 150 g eaten, 1,780 kcal left']);
     expect(lead('noon', 'dinner', 'da')).toEqual(['g protein tilbage', 'Efter frokost, 38 af 150 g spist']);
-    expect(lead('wakes', 'lunch')).toEqual(['g protein left', 'After breakfast']); expect(lead('rest day, no last night', 'morning')).toEqual(['g protein', 'Nothing logged yet']);
+    expect(lead('wakes', 'lunch')).toEqual(['g protein left', 'After breakfast']); expect(lead('rest day, no last night', 'morning')).toEqual(['g protein left', 'Nothing logged yet']);
     expect(lead('protein done early', 'dinner', 'da')).toEqual(['kcal tilbage', '1.720 af 2.400 spist']);
   });
   it('shows a lift with its last times and what comes next', () => {
@@ -74,7 +74,7 @@ describe('what the native home is told', () => {
     const later = told('rest day, no last night', 'en', [rec('w1', 'healthDay', at(17, 22), { day: '2026-12-17', steps: 9000 })]).widgets.steps as BarsTold;
     expect([later.value, later.unit, later.days.at(-1)!.n]).toEqual(['9,000', 'yesterday', null]);
     const eaten = told('rest day, no last night').widgets.food as FoodTold;
-    expect([eaten.value, eaten.unit, eaten.sub, eaten.macros[0].n]).toEqual(['2,400', 'kcal', 'Nothing logged yet', '–']);
+    expect([eaten.value, eaten.unit, eaten.sub, eaten.macros[0].n]).toEqual(['2,400', 'kcal left', 'Nothing logged yet', '–']);
   });
   it('counts calories over the goal, and without a goal what was eaten', () => {
     const more = [rec('big', 'food', at(17, 11), { name: 'Cake', meal: 'snack', dataSource: 'custom', portion: { amount: 1, unit: 'g' }, grams: 1, estimated: false, nutrients: { kcal: 2000 } })];
@@ -92,6 +92,10 @@ describe('what the native home is told', () => {
   it('one weigh-in is a number, not a line', () => {
     expect(told('plan, no food or sleep').widgets.weight).toMatchObject({ value: '82', change: '', since: '', points: [[0, 82]] });
     expect((told('plan, no food or sleep').widgets.weight as TrendTold).weigh).toMatchObject({ was: [82], against: [] });
+  });
+  it('a new weigh-in stays in the stretch of time the widget showed before it', () => {
+    const w = (...more: ReturnType<typeof rec>[]) => { const d = readDay([weigh(-60, 83.3), weigh(-20, 82), weigh(2, 80.8), ...more], { now: at(17, 9), tz: TZ, lang: 'en' }); return toldOf(homeOf(d), d).widgets.weight as TrendTold; }, was = w(), now = w(weigh(17, 81));
+    expect([was.change, was.span]).toEqual(['2.5 kg down', 84]); expect([now.change, now.since, now.span]).toEqual(['2.3 kg down', was.since, 84]); expect(now.weigh!.against.at(-1)).toMatchObject({ i: 0, down: `Down % ${was.since}` });
   });
   it('gives the pop-up he scrolls in what it needs, in his language and only what there is to hold it up against', () => {
     const w = (lang?: Lang) => (told('noon', lang).widgets.weight as TrendTold), { weigh, points, value } = w();

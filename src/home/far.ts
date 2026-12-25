@@ -22,6 +22,8 @@ export interface FarTold {
   months?: [from: number, to: number, value: number, name: string, words: string, whole: string][];
   /** One day of the graph, when he points at it: how many days ago, its number, which day it is, and what stands after that when it isn't its stretch's `usual`. */
   said: [ago: number, words: string, name: string, sub?: string][];
+  /** The seven days of the first stretch end so many days ago (told.ts, backTo). */
+  back?: number;
   /** The unit of such a number. */
   one: string;
   /** Nights nobody measured that he can still put in: how many days ago, which (small.ts), and how it is said. */
@@ -34,10 +36,10 @@ const names = (d: Day) => ({ night: d.L('Night', 'Nat'), week: d.L('Week', 'Uge'
 const points = (s: Series): [number, number][] => s.map((x) => [x.ago, Math.round(x.v * 100) / 100]);
 
 /** One of something each day, as bars: 7 days, 30 days, twelve months. */
-function bars(d: Day, xs: Iterable<readonly [string, number]>, week: BarsTold['days'], night: boolean, word: (v: number) => string, w: { one: string; unit: string; days: (n: number) => string; before: string; day: (day: string) => string; best: (when: string, v: string) => string; bestMonth: (month: string, v: string) => string }): FarTold | undefined {
+function bars(d: Day, xs: Iterable<readonly [string, number]>, { days: week, back = 0 }: Pick<BarsTold, 'days' | 'back'>, night: boolean, word: (v: number) => string, w: { one: string; unit: string; days: (n: number) => string; before: string; day: (day: string) => string; best: (when: string, v: string) => string; bestMonth: (month: string, v: string) => string }): FarTold | undefined {
   const { L } = d, n = names(d), first = `${Number(d.key.slice(0, 4)) - (d.key.slice(5, 7) === '12' ? 0 : 1)}-${String((Number(d.key.slice(5, 7)) % 12) + 1).padStart(2, '0')}-01`, year = diffDays(d.key, first) + 1, s = seriesOf(d, xs, year);
   // today isn't over yet, so it is in the graph and not in what a day is on average
-  const over = (from: number, to: number) => s.filter((x) => x.ago >= Math.max(1, to) && x.ago < from), seven = week.map((x) => [x.day, x.words] as [string, string]), average = (xs_: Series) => (xs_.length ? { usual: L(`${word(mean(xs_.map((x) => x.v)))} on average`, `${word(mean(xs_.map((x) => x.v)))} i snit`) } : {}), spans: SpanTold[] = [night ? { name: n.night, days: 1 } : { name: n.week, days: 7, week: seven, ...average(over(8, 0)) }];
+  const over = (from: number, to: number) => s.filter((x) => x.ago >= Math.max(1, to) && x.ago < from), seven = week.map((x) => [x.day, x.words] as [string, string]), average = (xs_: Series) => (xs_.length ? { usual: L(`${word(mean(xs_.map((x) => x.v)))} on average`, `${word(mean(xs_.map((x) => x.v)))} i snit`) } : {}), spans: SpanTold[] = [night ? { name: n.night, days: 1 } : { name: n.week, days: 7, week: seven, ...average(back ? over(back + 7, back) : over(8, 0)) }];
   const about = (xs_: Series, before: Series) => {
     const v = mean(xs_.map((x) => x.v)), was = before.length >= 7 ? mean(before.map((x) => x.v)) : undefined, by = was === undefined ? 0 : v - was;
     if (was === undefined) return { mid: w.days(xs_.length), sub: L('counted', 'talt med') };
@@ -57,8 +59,8 @@ function bars(d: Day, xs: Iterable<readonly [string, number]>, week: BarsTold['d
   });
   const full = months.filter(([from, to, v]) => v && over(from + 1, to).length >= 10), last = spans.at(-1)!;
   if (last.days > 31 && full.length > 1) { const top = full.reduce((a, x) => (x[2] > a[2] ? x : a)); last.say = w.bestMonth(top[3], word(top[2])); }
-  return { spans: spans.map((x) => (x.days === 7 ? { ...x, week: seven } : x.days === 30 ? { ...x, dates: datesOf(d, x.days - 1) } : x)), points: points(s), one: w.one, ...(last.days > 31 ? { months } : {}),
-    said: s.filter((x) => x.ago < 30).map((x) => [x.ago, word(x.v), w.day(x.day)]) };
+  return { spans: spans.map((x) => (x.days === 7 ? { ...x, week: seven } : x.days === 30 ? { ...x, dates: datesOf(d, x.days - 1) } : x)), points: points(s), one: w.one, ...(back ? { back } : {}), ...(last.days > 31 ? { months } : {}),
+    said: s.filter((x) => x.ago < Math.max(30, back + 7)).map((x) => [x.ago, word(x.v), w.day(x.day)]) };
 }
 
 /** Something read now and then, as a line: a month, three, a year, after what it shows by itself. */
@@ -78,7 +80,7 @@ function line(d: Day, xs: Iterable<readonly [string, number]>, { span: own, date
 export function farOf(id: WidgetKey, told: Told['widgets'][WidgetKey], d: Day): FarTold | undefined {
   if ('none' in told) return undefined;
   const { L } = d, rows = () => live<HealthDay>(d.records, 'healthDay').filter((x) => x.day && x.day <= d.key).sort((a, b) => a.updatedAt - b.updatedAt), tied = (f: FarTold | undefined) => f && { ...f, spans: f.spans.map((x) => (x.say ? { ...x, say: tie(x.say) } : x)) };
-  if (id === 'steps') return tied(bars(d, new Map(rows().flatMap((x) => (x.steps && x.steps > 0 ? [[x.day!, x.steps] as const] : []))), (told as BarsTold).days, false, (v) => num(d, Math.round(v)), { one: L('steps', 'skridt'), day: (day) => cap(dayName(d, day)), unit: L('a day', 'om dagen'), days: (n) => L(`${n} day${n === 1 ? '' : 's'}`, `${n} dag${n === 1 ? '' : 'e'}`), before: L('30 days', '30 dage'), best: (when, v) => L(`Most ${when}: ${v}.`, `Flest ${when}: ${v}.`), bestMonth: (m, v) => L(`Most in ${m}: ${v} a day.`, `Flest i ${m.toLowerCase()}: ${v} om dagen.`) }));
+  if (id === 'steps') return tied(bars(d, new Map(rows().flatMap((x) => (x.steps && x.steps > 0 ? [[x.day!, x.steps] as const] : []))), told as BarsTold, false, (v) => num(d, Math.round(v)), { one: L('steps', 'skridt'), day: (day) => cap(dayName(d, day)), unit: L('a day', 'om dagen'), days: (n) => L(`${n} day${n === 1 ? '' : 's'}`, `${n} dag${n === 1 ? '' : 'e'}`), before: L('30 days', '30 dage'), best: (when, v) => L(`Most ${when}: ${v}.`, `Flest ${when}: ${v}.`), bestMonth: (m, v) => L(`Most in ${m}: ${v} a day.`, `Flest i ${m.toLowerCase()}: ${v} om dagen.`) }));
   if (id === 'sleep') {
     const f = tied(bars(d, knownNights(d.records, { today: d.key, now: d.now, tz: d.tz }, 372).nights.map((x) => [x.day, x.minutes] as const), weekNights(d), 'stages' in told, (v) => lengthOf(d, v), { one: '', day: (day) => (day === d.cal ? L('Last night', 'I nat') : L(`Night to ${dayName(d, day)}`, `Natten til ${dayName(d, day)}`)), unit: L('a night', 'pr. nat'), days: (n) => L(`${n} night${n === 1 ? '' : 's'}`, `${n} ${n === 1 ? 'nat' : 'nætter'}`), before: L('30 nights', '30 nætter'), best: (when, v) => L(`Longest ${when}: ${v}.`, `Længst ${when}: ${v}.`), bestMonth: (m, v) => L(`Longest in ${m}: ${v} a night.`, `Længst i ${m.toLowerCase()}: ${v} pr. nat.`) }));
     return f && { ...f, open: missedNights(d).map((x) => [diffDays(d.key, x.day), x.what, x.sub]) };

@@ -56,7 +56,7 @@ class SpanBar(private val screen: HomeScreen) : Piece() {
   fun set(of: List<String>, open: Boolean = false) { if (open) { screen.pick.fresh(); at = 0; on.at(0f); here.at(if (of.isEmpty()) 0f else 1f) } else { if (of == spans) return; if (at >= of.size) { at = 0; on.at(0f) }; here.to(if (of.isEmpty()) 0f else 1f) }; spans = of; again() }
   fun step() { val s = screen.widgets; val b = s.over; o = if (s.opened == null || spans.isEmpty()) 0f else clamp(here.v) * sm(f.bar - 12, f.bar + 6, b[1] + b[3]) * clamp(s.page.v * 3) * sm(0.35f, 1f, s.whole.v); day = sm(0.3f, 0.7f, screen.stage.day.v); x = 0f; y = f.bar; shows(day, on.v) }
   /** True when the finger was on it. */
-  fun tap(x: Float, y: Float): Boolean { if (o < 0.6f || y < f.bar || y > f.bar + 60 || x < 14 || x > f.w - 84) return false; val i = ((x - 19) / each).toInt().coerceIn(0, spans.size - 1); if (i != at) { at = i; screen.pick.clear(); on.to(i.toFloat()); again(); screen.stage.feel(5); if (screen.widgets.rolled > 1f) screen.widgets.roll.up() }; return true }
+  fun tap(x: Float, y: Float): Boolean { if (o < 0.6f || y < f.bar || y > f.bar + 60 || x < 14 || x > f.w - 84) return false; val i = ((x - 19) / each).toInt().coerceIn(0, spans.size - 1); if (i != at) { at = i; screen.about?.let(screen::farOf)?.go(i, on.v); screen.pick.clear(); on.to(i.toFloat()); again(); screen.stage.feel(5); if (screen.widgets.rolled > 1f) screen.widgets.roll.up() }; return true }
   fun coachAt(x: Float, y: Float) = o >= 0.6f && y >= f.bar && x > f.w - 80
   override fun draw(pen: Pen) {
     pen.day = day; pen.raised(14f, 0f, f.w - 98, 60f, 30f); pen.box(19 + on.v * each, 5f, each, 50f, 25f, Tone.THUMB)

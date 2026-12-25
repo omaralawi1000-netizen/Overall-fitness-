@@ -5,7 +5,7 @@ import { addDays } from '../../src/engine/time';
 import { farOf } from '../../src/home/far';
 import { homeOf } from '../../src/home/home';
 import { readDay } from '../../src/home/today';
-import { toldOf, type WidgetKey } from '../../src/home/told';
+import { toldOf, type BarsTold, type WidgetKey } from '../../src/home/told';
 import { at, rec, TZ, weigh } from './log';
 import { years } from './years';
 
@@ -26,7 +26,7 @@ describe('the longer stretches of a widget page', () => {
   it('gives a stretch only for as far back as something is known', () => {
     expect(names(far('steps', steps(same(0, 12, 8000))))).toEqual(['Week', 'Month']);
     expect(names(far('steps', steps(same(0, 45, 8000))))).toEqual(['Week', 'Month', 'Year']);
-    expect(names(far('weight', [weigh(17, 80), weigh(7, 81), weigh(-183, 84)]))).toEqual(['Month', 'Year']);
+    expect(names(far('weight', [weigh(17, 80), weigh(7, 81), weigh(1, 81.5), weigh(-183, 84)]))).toEqual(['Month', 'Year']);
   });
 
   it('leaves today out of a day on average, since it is not over', () => {
@@ -64,6 +64,13 @@ describe('the longer stretches of a widget page', () => {
   it('says a month in the year: its whole name and what a day in it was', () => {
     const m = far('steps', steps({ ...same(1, 16, 9000), ...same(17, 40, 8000) }))!.months!;
     expect(m.at(-1)!.slice(3)).toEqual(['Dec', '9,000', 'December']); expect(m.at(-2)!.slice(3)).toEqual(['Nov', '8,000', 'November']); expect(m[0].slice(3)).toEqual(['Jan', '', 'January']);
+  });
+
+  it('goes on from the newest week there is when nothing new has come for a while', () => {
+    const f = far('steps', steps({ ...same(12, 30, 9000), 14: 11000 }))!, t = (() => { const d = readDay(steps({ ...same(12, 30, 9000), 14: 11000 }), { now: NOW, tz: TZ, lang: 'en' }); return toldOf(homeOf(d), d).widgets.steps; })() as BarsTold;
+    expect([t.back, f.back, t.value, t.unit]).toEqual([12, 12, '9,000', '5 Dec']); expect(t.days.map((x) => x.words)).toEqual(['9,000', '9,000', '9,000', '9,000', '11,000', '9,000', '9,000']); expect(t.days.at(-1)!.day).toBe('Sat');
+    expect(f.spans[0].week!.map((x) => x[0])).toEqual(t.days.map((x) => x.day)); expect(JSON.stringify(t.page)).not.toMatch(/last 7 days|Days over/);
+    for (let ago = 12; ago < 19; ago++) expect(f.said.map((x) => x[0])).toContain(ago);
   });
 
   it('knows which nights he can still put in, as the small pop-up says them', () => {
