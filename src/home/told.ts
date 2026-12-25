@@ -15,7 +15,7 @@ import { loggedName } from '../food/library';
 import { average, foodByDay } from '../food/totals';
 import { goals } from '../progress/goals';
 import { liftRecords } from '../progress/lifts';
-import type { CardKey } from './cards';
+import { dayShort, type CardKey } from './cards';
 import type { HomeDay, Running } from './home';
 import { liftName, type Moment, type MomentKey, type Pill, type Press } from './moments';
 import { HEALTH_GOALS } from './numbers';
@@ -95,7 +95,7 @@ function week(d: Day, h: HomeDay): WeekTold | EmptyTold {
     .filter((x) => x.day <= d.key).sort((a, b) => (a.day === b.day ? b.at - a.at : a.day < b.day ? 1 : -1)).slice(0, 5);
   return { title: w.t, tile: planned >= done && planned ? L(`${done} of ${planned}`, `${done} af ${planned}`) : L(`${done} done`, `${done} klaret`), ...what,
     sub: L(`${lately} session${lately === 1 ? '' : 's'} in the last 7 days`, `${lately} pas de sidste 7 dage`), say: tie(w.say[0]),
-    days: w.rows.map((r) => ({ figure: r.fig, day: r.day, name: r.name, when: r.state === 'done' ? cap(dayName(d, r.on)) : when(r.on, r.right), about: r.long, state: r.state === 'next' ? '' : r.state, off: diffDays(r.on, d.key) })),
+    days: w.rows.map((r) => ({ figure: r.fig, day: dayShort(d, r.on), name: r.name, when: r.state === 'done' ? cap(dayName(d, r.on)) : when(r.on, r.right), about: r.long, state: r.state === 'next' ? '' : r.state, off: diffDays(r.on, d.key) })),
     ...pageOf(list(L('Coming up', 'På vej'), ahead.map((i) => ({ name: itemName(d, i), sub: cap(dayName(d, i.day)) + (i.time ? ` ${at(i.time)}` : ''), value: longs.get(itemName(d, i)) ?? '' }))),
       list(L('Done lately', 'Klaret for nylig'), past.map((x) => ({ name: x.name, sub: cap(dayName(d, x.day)), value: x.min ? lengthOf(d, x.min) : '' })))) };
 }

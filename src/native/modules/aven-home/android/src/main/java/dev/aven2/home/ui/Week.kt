@@ -30,7 +30,7 @@ class Week(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "week") {
       pen.put(if (low) short else u, m(18 + word.w * m(s, fit) + 5, spots.unit[0] - v.w * (1 - fit)), mix(y + 6, spots.unit[1], q), Tone.INK2, if (!low) sm(0.36f, 0.8f, p) else if (both) o * (1 - sm(0.05f, 0.25f, p)) else 0f, m(0.7f, 1f))
       pen.put(sub, spots.sub[0], spots.sub[1], Tone.INK2, sm(0.30f, 0.8f, p)); if (say != null) pen.put(say, spots.say[0], spots.say[1], Tone.INK, sm(0.34f, 0.84f, p))
     }
-    val n = max(3, days.size); val cw = (w - 20) / n; val cs = min(48f, h - 78); val gap = max(0f, h - 42 - cs - 24) / 3; val ns = if (h - 48 < 108) 2 else 3; val rq = (h - 48) / ns; val cq = min(38f, rq - 6); val rb = (h - 50) / n; val cb = min(44f, rb - 8); val from = min(max(0, days.size - ns), max(0, days.indexOfFirst { it.off == 0 })); val pw = (screen - 28) / n
+    val n = max(3, days.size); val cw = (w - 20) / n; val cs = min(48f, h - 78); val gap = max(0f, h - 42 - cs - 24) / 3; val ns = if (h - 48 < 132) 2 else 3; val rq = (h - 48) / ns; val cq = min(if (ns == 2) 42f else 38f, rq - 6); val rb = (h - 50) / n; val cb = min(44f, rb - 8); val from = min(max(0, days.size - ns), max(0, days.indexOfFirst { it.off == 0 })); val pw = (screen - 28) / n
     for ((i, d) in days.withIndex()) {
       val j = i - from; val here = if (j in 0 until ns) 1f else 0f; val mid = 10 + (i + 0.5f) * cw; val y1 = 42 + clamp(j.toFloat(), 0f, ns - 1f) * rq + (rq - cq) / 2; val y3 = 42 + i * rb + (rb - cb) / 2
       sign(pen, d, m(by(w - 48, 14f, mid - cs / 2, 16f), 14 + (i + 0.5f) * pw - 28), mix(by(11f, y1, 38 + gap, y3), hero + 12, q), m(by(34 / 46f, cq / 46, cs / 46, cb / 46), 56 / 46f), comes(on(if (i == first) 1f else 0f, here, 1f, 1f), p))

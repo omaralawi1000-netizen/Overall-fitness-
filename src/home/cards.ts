@@ -66,7 +66,7 @@ export function figureOf(d: Day, name: string, exercises: string[]): Figure {
   for (const p of ['push', 'pull', 'legs'] as const) if (share(p) >= 0.6) return p;
   return share('legs') === 0 ? 'upper' : 'full';
 }
-const dayShort = (d: Day, day: string) => (day === d.cal ? d.L('Today', 'I dag') : weekday(d, day).slice(0, 3));
+export const dayShort = (d: Day, day: string) => (day === d.cal ? d.L('Today', 'I dag') : weekday(d, day).slice(0, 3));
 const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(', ');
 
 /** The last thing done, today, and what comes: five in all, fewer when less is known. */
