@@ -60,7 +60,7 @@ const tie = (s: string) => s.replace(/(\d) (?=\p{L})/gu, `$1${NB}`).replace(/\b(
 /** A day where little fits: "yesterday", "Wed". */
 const shortly = (d: Day, day: string) => (diffDays(d.cal, day) < 2 ? dayName(d, day) : d.L(short(d, day), short(d, day).toLowerCase()));
 const weekOf = (d: Day) => [6, 5, 4, 3, 2, 1, 0].map((n) => addDays(d.key, -n));
-const short = (d: Day, day: string) => weekday(d, day).slice(0, 3);
+const short = (d: Day, day: string) => (Math.abs(diffDays(day, d.cal)) < 7 ? weekday(d, day).slice(0, 3) : shortDate(d, day));
 const list = (title: string, rows: (Row | false | undefined)[], aside?: string): PageCard[] => { const has = rows.filter((r): r is Row => !!r); return has.length ? [{ title, ...(aside ? { aside } : {}), rows: has }] : []; };
 const pageOf = (...cards: PageCard[][]) => { const page = cards.flat(); return page.length ? { page } : {}; };
 /** Five days under a graph of `span` days, today last. */

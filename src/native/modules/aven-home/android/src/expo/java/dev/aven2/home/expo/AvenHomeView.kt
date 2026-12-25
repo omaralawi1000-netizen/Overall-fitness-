@@ -20,7 +20,7 @@ class AvenHomeView(context: Context, appContext: AppContext) : ExpoView(context,
   init {
     home?.let { h ->
       h.onLand = { say("ready") }; h.onFail = { fail(it) }; h.onTap = { say("tap", "what" to it) }; h.onKeep = { kept.list = it }; h.onTip = { kept.knows = true }; h.onTrip = { place, after -> kept.place = place; if (after != null) kept.flown = after }
-      h.onStands = { say("stands", "at" to it.at, "dark" to it.dark, "layer" to it.layer) }; addView(h)
+      h.onStands = { say("stands", "at" to it.at, "dark" to it.dark, "layer" to it.layer) }; h.open(kept.place); addView(h)
     }
   }
   private fun say(type: String, vararg more: Pair<String, Any?>) = onSay(mapOf("type" to type, *more))

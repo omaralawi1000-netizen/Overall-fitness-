@@ -12,7 +12,7 @@ Draws exactly what the phone would, with the same code: the land through OpenGL,
 
 Also in `PICTURES_OPTS`: `-Dclock` (what each pass of the land costs here; only good for comparing), `-Dwhole` (the land drawn also where glass hides it), `-Dbare` (the land alone, as `<name>.land.png`).
 
-Steps: `at=place:sun:azimuth:hour`, `up=n` (the list, n rests up), `list=v`, `day=n`, `open=id`, `page=v` (0 to 1, stopped halfway), `close`, `wait=ms`, `shot=name`.
+Steps: `at=place:sun:azimuth:hour`, `up=n` (the list, n rests up), `list=v`, `day=n`, `open=id`, `page=v` (0 to 1, stopped halfway), `close`, `fly=place` (off to another place; it lasts 3.4 s, so `wait=1700` is half way), `wait=ms`, `shot=name`.
 
 ## On a phone: `app/`
 An app of its own ("Home try", `dev.aven2.homelab`), so it can't touch Aven or its data. Three ways to draw the same Home:

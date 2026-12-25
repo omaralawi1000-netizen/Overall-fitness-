@@ -42,7 +42,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Everything Home is made from, read once and kept: may be made ahead of time, away from the screen's thread. */
-class HomeParts(context: Context, picture: (String) -> InputStream) {
+class HomeParts(context: Context, internal val picture: (String) -> InputStream) {
   private val assets = context.applicationContext.assets; private fun text(n: String) = assets.open(n).use { it.readBytes().decodeToString() }
   internal val look = Look(text("look/look.json")); internal val places = LandLook(text("land/land.vert"), text("land/land.frag"), text("land/places.json")); internal val shapes = text("look/shapes.json"); internal val glass = text("glass/glass.agsl"); internal val digits = text("look/digits.json")
   internal val kit = PhoneKit(look, shapes, assets); internal val type = PhoneType(assets); internal val pictures: PicSource = PhonePictures(picture); internal val kept = File(context.applicationContext.codeCacheDir, "aven-home"); internal val worker = Executors.newFixedThreadPool(4)
@@ -61,7 +61,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   @Volatile private var behind: Behind? = null
   internal val land = LandThread(parts.places, parts.pictures, parts.type, parts.kept, parts.worker, !glassInLand, object : LandThread.Told {
     override fun behind(b: Behind) { behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation() } }
-    override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); post { onLand() } } }
+    override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); post { opening?.leave(); opening = null; onLand() } } }
     override fun picture(begun: Long, done: Long, chip: Long) { watcher?.picture(begun, done, chip) }
     override fun next(place: Int, ready: Boolean) { post { screen.next(place, ready); asked = -2; if (!ready) prepare(); wake() } }
     override fun failed(e: Throwable) { post { onFail(e) } }
@@ -102,6 +102,9 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   }
 
   // ---------- what it shows ----------
+  private var opening: Opening? = null
+  /** The place he was at last (its two letters): a still of it stands here until the land is lit. */
+  fun open(at: String?) { if (landed == 0L && opening == null) opening = Opening(context, parts.places.places.let { p -> p.find { it.prefix == at } ?: p[0] }, parts.worker, parts.picture).also { addView(it, 1) } }
   /** data: docs/native-app.md, "What Home is told". */
   fun set(json: String) { data = json; fit() }
   fun insets(top: Int, bottom: Int) { if (top == topInset && bottom == bottomInset) return; topInset = top; bottomInset = bottom; frame = null; fit() }

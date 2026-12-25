@@ -38,7 +38,7 @@ class Flight(val from: Place, val to: Place, /** Nothing moves: the land dissolv
     var n = 0; val at = ph / DZ; val k0 = floor(at); val fr = at - k0
     for (i in 0 until ROWS) {
       val z = (i + 0.62f - fr) * DZ; if (z < 0.5f) continue
-      val up = (1 - sm(zc * 0.76f, zc * 1.12f, z)) * (1 - sm(zo - 1.2f, zo + 1.2f, z)); val al = up * sm(0.5f, 0.85f, z) * (1 - sm(7.4f, 9f, z)); if (al < 0.004f) continue
+      val up = (1 - sm(zc * 0.76f, zc * 1.12f, z)) * (1 - sm(zo - 1.2f, zo + 1.2f, z)); val al = up * sm(0.5f, 0.85f, z) * (1 - sm(7.4f, 9f, z)) * sm(0f, 0.05f, q); if (al < 0.004f) continue
       val r = k0 + i; val s = HS / z * (0.4f + 0.6f * up); val wide = 5.3333f * HS / z; val far = sm(0.5f, 8f, z); val a = n++ * 4
       rowA[a] = hz + HC / z; rowA[a + 1] = s; rowA[a + 2] = floor(rnd(r + 3.1f) * 4); rowA[a + 3] = rnd(r); rowB[a] = (if (rnd(r + 7.7f) < 0.5f) -1 else 1) / wide; rowB[a + 1] = log2(2048 / (wide * h)) + 0.9f * (1 - sm(0.6f, 1.3f, z)); rowB[a + 2] = al; rowB[a + 3] = 0.86f * far * (2 - far)
     }

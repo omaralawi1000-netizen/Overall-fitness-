@@ -136,6 +136,29 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
 **Not in it yet:** the weather (above) and where he is (sun and sky are Aarhus's), and the place moving back on a swipe up.
 `home/look.ts`, `Pane.tsx`, `frost.tsx` and `brief.ts` are left from the 6 Dec home: the Coach and the plain pages still use them.
 
+## The new Home, native (from 24 Dec 2026)
+Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly done... if you change the home screen's look later, that should be pretty easy." It is a yes to trying it in the test app, not to its look. His list of what he wants different comes when the whole sketch is drawn (25 Dec 03:35).
+
+**In the test app behind a switch:** You → Settings → "Try the new Home" (off at first; `src/native/home/NativePlaces.tsx`). Off, or if it can't start, the old Home is there.
+
+**How it is made:** `src/native/modules/aven-home/` (Kotlin).
+- `land/`: the place, the big number in it and the trip to the next place, drawn by the graphics chip on a thread of its own.
+- `stage/`: everything that moves, and where it is. Every movement is a spring that can be caught. Knows nothing of Android.
+- `ui/`: what stands on the glass: words, widgets, pages. A piece is drawn once and then only moved, until what it says changes.
+- `phone/`: Android itself: the surface, the finger, the glass (the phone's own drawing, Android 13 and up; older phones get it from the chip).
+- **The look is one file:** `android/src/main/assets/look/look.json`: colours by day and night, type, sizes, corners, how the glass is made, shadows, and how the main things spring. The places' numbers come from the sketch with `tools/native-app/home-lab/export-land.cjs`, the figures with `export-shapes.cjs`.
+
+**What it is told:** one piece of plain data, `Told` in `src/home/told.ts`, with every word and number ready to draw. It knows no records and no rules. The phone puts three things of its own in front: `list` (how he has set out his widgets), `place` and `flown` (which place he is at, and the workout that last took him on), `knows` (that he has pulled the days before out once). What it says back is what the old Home said (`Said` in `home/Places.tsx`).
+
+**Decided on 25 Dec, measured on the OnePlus: way B,** the land by the chip and the glass by the phone's own drawing. Under a finger 114 to 125 pictures a second (the sketch in a web view: about 60), opening 0.26 s, 137 MB, one picture a second when nobody touches it. Way C (all in one drawing) is only for phones before Android 13.
+- That phone gives 60 pictures a second to anything nobody touches, and 120 as soon as a finger is on it; asking for more doesn't help.
+- The land needs 13 ms for a picture when the chip is awake and about 39 when it has rested, so at the start of a movement it holds its last picture for a moment and the glass goes first.
+- Android calls Back only if the app says so: `android:enableOnBackInvokedCallback="false"`, or a page over Home closes the app.
+- A finger is read on one view that stands still, never on something that moves away from under it.
+
+**The trip to the next place** comes after a finished workout (once, up to 45 minutes after, only when nothing is open) or when he holds the bare land. A finger on the way makes it go twice as fast. The next place's pictures, about 100 MB on the chip, are fetched only when a trip is wanted.
+One thing is better than in the sketch: on the way out of the forest the number stays whole (there its lower half was cut off at the next horizon).
+
 ## How the app is put together (from 6 Dec)
 Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep correcting you", then "Don't do everything in one thread." So the app is built in parts, one thread each, and one thread (the assembler) puts them together and is the only one that installs on his phone.
 
