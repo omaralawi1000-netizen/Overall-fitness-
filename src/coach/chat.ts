@@ -399,14 +399,14 @@ export function coachChat(o: ChatOptions) {
   };
 
   /** The answers to tap under the newest message, when it is a question of the first talk: fixed words, in the language the question was asked in. */
-  const picks = (id: string): { topic: Topic; picks: string[]; many: boolean; start: boolean; lang: 'en' | 'da' } | undefined => {
+  const picks = (id: string): { topic: Topic; picks: string[]; many: boolean; /** the one that is right alone */ none?: string; start: boolean; lang: 'en' | 'da' } | undefined => {
     const m = msgs.at(-1), ask = m?.id === id && !inLine && !talk.guest ? m.a?.ask : undefined;
     if (!ask || ask === 'later' || ask === 'done') return;
     const x = toAsk(o.engine().allRecords(), talk.met), q = QUESTIONS[ask];
     const said = m!.a!.lang ?? o.lang(), more = ask === 'now' ? talk.met?.said?.now : undefined;
     // asked which days that sport is: the days to tap, or room to write when it isn't known which sport
     if (more !== undefined) { const known = !Object.values(QUESTIONS.now.picks!).flat().some((y) => more.includes(y)); return { topic: ask, picks: known ? QUESTIONS.days.picks![said] : [], many: known, start: !!x?.going, lang: said }; }
-    return { topic: ask, picks: q.picks?.[said] ?? [], many: !!q.many, start: !!x?.going, lang: said };
+    return { topic: ask, picks: q.picks?.[said] ?? [], many: !!q.many, ...(q.none ? { none: q.picks![said][0] } : {}), start: !!x?.going, lang: said };
   };
 
   /** the photo that came with this message, or with one of the last before it: never one of the owner's for a guest, or the other way round, and a private one only with its own message */
@@ -802,8 +802,9 @@ export function coachChat(o: ChatOptions) {
     get meeting() {
       if (!talk.met || talk.met.done || talk.guest) return false;
       const x = toAsk(o.engine().allRecords(), talk.met);
-      // "just start" still leaves the question or two their week needs
-      return !!x && (x.going || (!x.week && !!talk.met.open && !!msgs.at(-1)?.a?.ask));
+      // "just start" still leaves the question or two their week needs, the week itself and what comes first
+      const a = msgs.filter((m) => m.a).at(-1)?.a;
+      return !!x && (x.going || (!x.week && !!talk.met.open && !!a?.ask) || !!a?.talk || !!a?.first?.startsWith('start:'));
     },
 
     /**

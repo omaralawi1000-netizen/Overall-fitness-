@@ -272,6 +272,17 @@ it('"just start" is still the first talk while a question their week needs stand
   await p.say('Build muscle', 'Mik', 'Just start, ask me the rest another day');
   expect(p.chat.msgs.at(-1)!.text).toMatch(/Where will you train\?$/);
   expect(p.chat.meeting).toBe(true);
+  // and with the week waiting for its button
+  await p.say('In a gym');
+  expect(p.chat.msgs.at(-1)!.a?.talk?.week).toBeTruthy();
+  expect(p.chat.meeting).toBe(true);
+});
+it('"nothing" stands alone among answers of which several can be right: a tap sends it', async () => {
+  const p = await friend('da'), picks = () => p.chat.picks(p.chat.msgs.at(-1)!.id);
+  await p.say('Tabe fedt', 'Bo');
+  expect(picks()).toMatchObject({ topic: 'now', many: true, none: 'Ingenting lige nu' });
+  await p.say('Jeg dyrker en sport', 'tennis');
+  expect(picks()?.none).toBeUndefined();
 });
 it('"just start" ends on what comes first, in the language they write', async () => {
   const p = await friend('da');

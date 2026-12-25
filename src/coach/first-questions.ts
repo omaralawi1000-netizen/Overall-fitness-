@@ -9,6 +9,8 @@ interface Question {
   picks?: { en: string[]; da: string[] };
   /** more than one can be right */
   many?: true;
+  /** the first answer says there is nothing: it stands alone, so a tap sends it at once */
+  none?: true;
   /** nothing on the first day hangs on it: it comes on a day after, so the first talk stays about seven minutes */
   wait?: true;
 }
@@ -28,7 +30,7 @@ const WEEK = {
   now: {
     learn: 'what they train or play now, and on which days: a sport goes in the week with change_plan also, told yes the moment they say its day; the day of its match is one too. Somebody who follows a program keeps it: your very next question is to paste it here or send a photo of it (show none), then exactly that goes in with change_plan new and week, never one of yours, and the rest of this list is passed over',
     ask: { en: 'What do you do now, if anything, and on which days?', da: 'Hvad træner du nu, hvis noget, og hvilke dage?' },
-    picks: { en: ['Nothing right now', 'I lift weights', 'I play a sport', 'I run or cycle', 'I follow a program'], da: ['Ingenting lige nu', 'Jeg styrketræner', 'Jeg dyrker en sport', 'Jeg løber eller cykler', 'Jeg følger et program'] }, many: true,
+    picks: { en: ['Nothing right now', 'I lift weights', 'I play a sport', 'I run or cycle', 'I follow a program'], da: ['Ingenting lige nu', 'Jeg styrketræner', 'Jeg dyrker en sport', 'Jeg løber eller cykler', 'Jeg følger et program'] }, many: true, none: true,
   },
   days: {
     learn: 'which days they can train beside that',
@@ -52,7 +54,7 @@ const WEEK = {
   hurt: {
     learn: 'anything that hurts, and exercises they can not stand: they get others instead (remember)',
     ask: { en: 'Does anything hurt, or is there an exercise you can’t stand?', da: 'Gør noget ondt, eller er der en øvelse, du ikke kan fordrage?' },
-    picks: { en: ['No, nothing', 'My shoulder', 'My back', 'My knee'], da: ['Nej, intet', 'Min skulder', 'Min ryg', 'Mit knæ'] }, many: true,
+    picks: { en: ['No, nothing', 'My shoulder', 'My back', 'My knee'], da: ['Nej, intet', 'Min skulder', 'Min ryg', 'Mit knæ'] }, many: true, none: true,
   },
 } satisfies Record<string, Question>;
 
@@ -66,7 +68,7 @@ const THEIRS = {
   before: {
     learn: 'what made them stop before, or what usually gets in the way: change the week for it (fewer days, shorter, a day to spare) and say what you did',
     ask: { en: 'If you ever stopped training, what got in the way?', da: 'Hvis du er stoppet med at træne før, hvad kom så i vejen?' },
-    picks: { en: ['No time', 'I got bored', 'I saw no results', 'I forgot about it', 'I got hurt', 'I never stopped'], da: ['Ingen tid', 'Det blev kedeligt', 'Jeg så ingen resultater', 'Jeg glemte det', 'Jeg blev skadet', 'Jeg er aldrig stoppet'] }, many: true,
+    picks: { en: ['No time', 'I got bored', 'I saw no results', 'I forgot about it', 'I got hurt', 'I never stopped'], da: ['Ingen tid', 'Det blev kedeligt', 'Jeg så ingen resultater', 'Jeg glemte det', 'Jeg blev skadet', 'Jeg er aldrig stoppet'] },
   },
   count: {
     learn: 'whether they want to log food: all of it, only protein (nothing to set; their weight is then enough for the next one), or not at all. Not at all: do_in_app quiet food',

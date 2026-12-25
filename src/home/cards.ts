@@ -11,7 +11,7 @@ import { sleepingHeart } from '../health/heart';
 import { live } from '../health/sleep';
 import { stepsNow } from '../health/steps';
 import { average, foodByDay } from '../food/totals';
-import { goals } from '../progress/goals';
+import { goalWeight } from '../progress/goals';
 import type { Practice, Workout } from '../progress/read';
 import { HEALTH_GOALS } from './numbers';
 import type { Press } from './moments';
@@ -136,7 +136,7 @@ function sleep(d: Day): Card {
 
 function weight(d: Day): Card {
   const { L } = d, days = [...d.t.weights.keys()].filter((x) => x <= d.key && diffDays(d.key, x) < 28).sort(), kg = (x: string) => d.t.weights.get(x)!.kg, base = { t: L('Weight', 'Vægt'), fig: 'line' as const };
-  const goal = goals(d.t).find((g) => g.kind === 'weight' && g.target !== undefined && g.pace !== 'done' && g.pace !== 'dropped'), target = goal?.target ?? d.settings?.body?.goalWeightKg;
+  const target = goalWeight(d.t)?.kg;
   const goalRow: [string, string][] = target ? [[L('Your goal', 'Dit mål'), `${kilos(d, target)} ${d.unit}`]] : [];
   if (!days.length) {
     const older = [...d.t.weights.keys()].filter((x) => x <= d.key).sort().at(-1);

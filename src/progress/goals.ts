@@ -4,7 +4,7 @@
  * week. Pure functions: a view of how it's going, and the change to save as one action with Undo.
  */
 import type { ActionInput } from '../engine/engine';
-import type { GoalPlan, MemoryCard } from '../engine/model';
+import type { GoalPlan, MemoryCard, Settings } from '../engine/model';
 import type { NewRecord } from '../engine/plan';
 import { judgeWeightGoal, nearestWeighIn, weightTrend } from '../engine/bodyweight';
 import { epley } from '../engine/training';
@@ -210,6 +210,24 @@ export function goalView(t: Training, card: MemoryCard, asOf = t.today): GoalVie
   return { ...rest, pace: g.status };
 }
 export const goals = (t: Training, asOf = t.today) => goalCards(t, { asOf }).map((c) => goalView(t, c, asOf));
+
+/**
+ * The one goal weight every page shows: the goal on the Goals page. The number that came along from old Aven's settings
+ * counts only until there has been a weight goal here: one reached or let go never brings the old number back.
+ */
+export function goalWeight(t: Training): { kg: number; card?: MemoryCard } | undefined {
+  const card = goalCards(t).find((c) => c.goal?.metric === 'weight' && c.goal.target !== undefined);
+  if (card) return { kg: card.goal!.target!, card };
+  const old = t.records.find((r): r is Settings => r.kind === 'settings' && !r.deleted)?.body?.goalWeightKg;
+  return old !== undefined && !goalCards(t, { all: true }).some((c) => c.goal?.metric === 'weight') ? { kg: old } : undefined;
+}
+
+/** "Cut to 80 kg" with its number changed to 79 says 79 too: a goal's own words never name another number than the goal. */
+export function newNumber(text: string, was: string, now: string): string {
+  const old = was.trim(), next = now.trim();
+  if (!old || !next || old === next) return text;
+  return text.replace(new RegExp(`(?<![\\d.,])${old.replace('.', '[.,]')}(?!\\d|[.,]\\d)`, 'u'), next);
+}
 
 // ── saving ───────────────────────────────────────────────
 

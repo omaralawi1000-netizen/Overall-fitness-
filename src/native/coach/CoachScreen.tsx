@@ -232,7 +232,11 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     // the line itself says that it waits, or that it got no answer
     if (r.ok) { born.current.add(r.msg.id); if (r.msg.a?.did.length) haptic.tap(); } else if (r.later) void catchUp(s);
     // the next question has answers to tap, or a week to look at: the keyboard gives them the room
-    if (met && r.ok && (r.msg.a?.offer || r.msg.a?.talk || chat.picks(r.msg.id)?.picks.length)) Keyboard.dismiss();
+    if (met && r.ok && (r.msg.a?.offer || r.msg.a?.talk || chat.picks(r.msg.id)?.picks.length)) {
+      // the last answers to tap ended half under the field: the talk had come to its end while the keyboard still stood there
+      if (Keyboard.isVisible()) { const gone = Keyboard.addListener('keyboardDidHide', () => { gone.remove(); toEnd(); }); }
+      Keyboard.dismiss();
+    }
     bump(); end();
   }
   /** One line for the Coach, typed or spoken. */
@@ -331,6 +335,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   // the Coach's own hello to someone new: the way to bring in old data stays under it
   const empty = !msgs.length || (msgs.length === 1 && msgs[0].a?.first === 'hello'), greeted = empty && !!msgs.length;
   const meeting = !s.demo && chat.meeting;
+  // while they get to know each other the words around the talk are in the language they write in
+  const tongue = (meeting && msgs.filter((m) => m.a).at(-1)?.a?.lang) || s.lang();
   const asks = msgs.length ? chat.picks(msgs.at(-1)!.id) : undefined;
   const noData = !s.demo && !engine.all('session').length && !engine.all('food').length && kept.get<string>(SKIPPED_DATA, '') !== 'no';
   // a wait whose line isn't in sight (Think deeper, a private line after closing the Coach) stands last
@@ -357,7 +363,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
             </Press>
             <View style={{ flex: 1 }}>
               <Text style={[st.title, { color: ink.ink }]}>{t('title')}</Text>
-              <Text numberOfLines={1} style={[st.meta, { color: ink.soft }]}>{s.demo ? t('demo') : meeting ? t('meeting') : counts}</Text>
+              <Text numberOfLines={1} style={[st.meta, { color: ink.soft }]}>{s.demo ? t('demo') : meeting ? CHAT_WORDS[tongue].meeting : counts}</Text>
             </View>
             <Press on="fixed" label={t('settings')} onPress={() => setSettings(true)} style={[st.round, { backgroundColor: ink.track }]}>
               <Icon name="dots" color={ink.ink} />
@@ -395,7 +401,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
                   )}
                   {/* a tap in the field while it listens: he goes on by hand, with the words so far */}
                   <TextInput
-                    value={draft} onChangeText={setDraft} onFocus={mic.cancel} multiline placeholder={hears ? (mic.state === 'on' ? t('listening') : '…') : meeting && asks && !shot ? CHAT_WORDS[asks.lang][asks.picks.length ? 'phPick' : 'phType'] : t(shot ? 'photoAsk' : 'ph')} placeholderTextColor={ink.soft}
+                    value={draft} onChangeText={setDraft} onFocus={mic.cancel} multiline placeholder={hears ? (mic.state === 'on' ? t('listening') : '…') : meeting && asks && !shot ? CHAT_WORDS[asks.lang][asks.picks.length ? 'phPick' : 'phType'] : shot ? t('photoAsk') : CHAT_WORDS[tongue].ph} placeholderTextColor={ink.soft}
                     style={[st.input, { color: ink.ink }]} accessibilityLabel={t('ph')}
                   />
                   {/* one button: it speaks while the field is empty, and sends once there is something to send */}
@@ -542,13 +548,15 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
         <View key={d.actionId} style={st.did}>
           <View style={[st.tick, { backgroundColor: d.undone ? ink.track : DONE }]}><Icon name="check" color={d.undone ? ink.soft : '#FFFFFF'} size={14} /></View>
           <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{cap(d.label)}</Text>
-          {d.undone && <Text style={[st.small, { color: ink.soft }]}>{t('undone')}</Text>}
-          {beside && !d.undone && !d.gone && <Pill label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />}
+          {d.undone && <Text style={[st.small, { color: ink.soft }]}>{w.undone}</Text>}
+          {beside && !d.undone && !d.gone && <Pill label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />}
         </View>
       ));
   // the phone's own fixed words in the first talk are nothing to rate; without a button the row is not there, so it takes no room
   const rated = !a.transient && !(a.model === 'on-device' && (a.ask || a.talk || a.first));
   const tools = rated || canThinkDeeper || canMore || moreOn || (!!a.offer && !a.offer.applied) || !!a.open || (!beside && undoable.length > 0) || a.did.some((d) => d.swap && !d.undone && !d.gone);
+  // the card's own buttons are in the language of its words
+  const w = CHAT_WORDS[a.lang ?? s.lang()];
   // each source under the number the text names it by
   const safeWeb = (a.web?.src ?? []).flatMap((w) => {
     const url = publicLink(w.url);
@@ -590,9 +598,9 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
         </Rise>
       )}
       {tools && <Rise on={rise} delay={after + 60} style={st.tools}>
-        {!beside && undoable.map((d) => <Pill key={d.actionId} label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
+        {!beside && undoable.map((d) => <Pill key={d.actionId} label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
         {a.did.map((d) => d.swap && !d.undone && !d.gone && <Pill key={`${d.actionId}~`} label={t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked')} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
-        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? CHAT_WORDS[a.lang ?? s.lang()].putIn : offerLabel(a.offer.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
+        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : offerLabel(a.offer.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
         {a.open && <Pill solid={!!a.talk?.end || a.first === 'start:go'} label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}
         {canThinkDeeper && (
           <Pill solid={a.fellBack} label={t('thinkDeeper')} ink={ink} onPress={() => on.thinkDeeper(m)} />
@@ -621,7 +629,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
 function Picks({ q, ink, fill, onSay }: { q: NonNullable<ReturnType<Session['chat']['picks']>>; ink: Ink; fill: Fill; onSay: (x: string) => void }) {
   // in the language of the question, which is the one they write in
   const [on, setOn] = useState<string[]>([]), w = CHAT_WORDS[q.lang];
-  const tap = (x: string) => (q.many ? setOn((was) => (was.includes(x) ? was.filter((y) => y !== x) : [...was, x])) : onSay(x));
+  const tap = (x: string) => (q.many && x !== q.none ? setOn((was) => (was.includes(x) ? was.filter((y) => y !== x) : [...was, x])) : onSay(x));
   return (
     <Rise style={{ gap: 12 }}>
       {q.picks.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{q.picks.map((x) => <Pill key={x} label={x} solid={on.includes(x)} ink={ink} fill={fill} onPress={() => tap(x)} />)}</View>}

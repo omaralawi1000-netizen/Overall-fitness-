@@ -1301,7 +1301,7 @@ function friends() {
     ['Cirka en halv time', /Hvor vil du træne\?$/],
     ['Hjemme med vægte', /Hvor længe har du styrketrænet\?$/],
     ['Aldrig', /Gør noget ondt/],
-    ['Min ryg', /^Her er din første uge/],
+    [['Min ryg'], /^Her er din første uge/],
     ['Læg den ind', /^Så er din uge på plads\./],
     ['Ingen påmindelse', /hvad kom så i vejen\?$/],
     ['Det blev kedeligt', /hvad du spiser\?$/],

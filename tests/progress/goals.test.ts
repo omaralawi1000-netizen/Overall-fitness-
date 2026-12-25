@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildFacts } from '../../src/coach/facts';
 import type { Engine } from '../../src/engine/engine';
 import type { MemoryCard } from '../../src/engine/model';
-import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, goalView, removeGoal, type GoalInput } from '../../src/progress/goals';
+import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, goalView, goalWeight, newNumber, removeGoal, type GoalInput } from '../../src/progress/goals';
 import { readTraining } from '../../src/progress/read';
 import { clock, fresh, TZ as ENGINE_TZ } from '../engine/helpers';
 import { at, Log, plus, TZ } from './log';
@@ -81,6 +81,28 @@ describe('a lift goal', () => {
     expect(heavy).toMatchObject({ unit: 'reps', load: 20, target: 5 });
     expect(heavy.now).toBeCloseTo(2.8, 0); // 80 kg × 11 is about as hard as 100 kg × 3
     expect(view(l, save(l, { text: '2 min plank', kind: 'lift', exerciseId: 'plank', target: 120 }, MON))).toMatchObject({ unit: 'sec', now: 85, target: 120, start: 60 });
+  });
+});
+
+describe('one goal weight', () => {
+  const old = (l: Log) => l.put({ id: 'settings', kind: 'settings', language: 'da', dayStartHour: 0, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: {}, body: { goalWeightKg: 82 } } as never);
+  it('is the goal itself; the number from old Aven only stands in until there has been one', () => {
+    const l = new Log('2026-11-02');
+    expect(goalWeight(l.read())).toBeUndefined();
+    old(l);
+    expect(goalWeight(l.read())).toEqual({ kg: 82 });
+    const c = save(l, { text: 'Cut to 80 kg', kind: 'weight', target: 80 }, MON);
+    expect(goalWeight(l.read())).toMatchObject({ kg: 80, card: { id: c.id } });
+    // reached: the old 82 stays gone
+    c.goal!.status = 'done'; c.goal!.endedOn = '2026-11-01';
+    expect(goalWeight(l.read())).toBeUndefined();
+  });
+  it('its words follow a new number, and no other number in them', () => {
+    expect(newNumber('Cut to 80 kg by 1/8', '80', '79.5')).toBe('Cut to 79.5 kg by 1/8');
+    expect(newNumber('Ned på 82,5 kg', '82.5', '80')).toBe('Ned på 80 kg');
+    expect(newNumber('From 180 to 80.5', '80', '79')).toBe('From 180 to 80.5');
+    expect(newNumber('Leaner by summer', '80', '79')).toBe('Leaner by summer');
+    expect(newNumber('Bench press 100 kg × 5', '× 5', '× 8')).toBe('Bench press 100 kg × 8');
   });
 });
 
