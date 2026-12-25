@@ -130,8 +130,9 @@ export function Dial({ dial, value, unitLabel, onChange, ink, accent }: {
 
   return (
     <View>
-      <View style={styles.numberRow}>
-        <AText editable={false} caretHidden underlineColorAndroid="transparent" pointerEvents="none" style={[styles.number, { color: ink.ink }]} animatedProps={number} />
+      {/* the number is a text field: untouchable, or it stops the gestures around it (Num in parts.tsx) */}
+      <View style={styles.numberRow} pointerEvents="none">
+        <AText editable={false} caretHidden underlineColorAndroid="transparent" style={[styles.number, { color: ink.ink }]} animatedProps={number} />
         <Text style={[styles.unit, { color: ink.soft }]}>{unitLabel}</Text>
       </View>
       <GestureDetector gesture={pan}>

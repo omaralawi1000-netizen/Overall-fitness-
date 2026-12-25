@@ -20,6 +20,9 @@ Facts and taste learned the hard way (Oct 2026). Not old CSS rules: the new desi
 39. Screens behind the live workout never redraw on each tick of a timer; only the timer's own text changes (old `hooks.ts`, Omar 2 Nov).
 43. `localeCompare`, `toLocaleString` and `new RegExp` per record are free on a PC and slow on Android, where JavaScript asks Java: Home took 3.7 seconds with years of data (24 Dec). Use `byText`/`byName`
     (`src/engine/util.ts`), build a pattern once, and count calls in a test (`tests/home/years.test.ts`), since a PC's time shows nothing. Try every page with years of made-up data, not a week.
+44. A finger only meets a view where it is drawn at that moment. A swipe on the sliding view itself is lost while that view is away: put the gesture on a plain View that stands still and slide what is inside it
+    (Food's second quick swipe, two wrong repairs before the cause was proven on the OnePlus, 25 Dec).
+45. An Android text field takes the whole touch from every gesture around it, and `pointerEvents` on the field itself does nothing. A number drawn with one sits in a View with `pointerEvents="none"` (25 Dec; a repo test checks it).
 
 ## Voice, mic and speech
 11. Bluetooth earbuds drop the mic into call mode and wreck audio: prefer the phone's own mic.

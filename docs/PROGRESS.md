@@ -211,8 +211,12 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
   - **`b342dfa1` on GitHub's phone** (run 51663982532): everything green, 10, 10, 26 and 33 of 33.
   - **What the OnePlus found in it, fixed (step 42):** the second of two quick swipes on Food's row of days was lost: it caught the new week still coming in from the side, a whole width away, and the row went by where it
     lay, not by what the finger did. Now the finger's own way decides (`flicked` in `src/motion/physics.ts`), on the row and on the day page, and a page caught on its way out and swiped on goes one day further. The Thursday test has the two swipes.
-    Its first run on GitHub's slow phone (`25d201e5`, run 51675572142, 32 of 34) still moved one week. Reading the code, the likely cause: the row's own slide ended before the new week was drawn, and the second swipe then counted from the old one.
-    Now the page keeps the day it is on its way to until that day is drawn, and every swipe counts from there. The other red one, "no freeze", was the test: after the restart it opened Aven 40 s in, with Android still starting (load 33).
+    Two repairs (`25d201e5`, `ed3f8f8f`) didn't help, because both were for a finger that never arrived. **The cause, proven on the OnePlus 25 Dec:** the swipe sat on the row that slides, and Android only gives a touch to what is drawn
+    under it. The row on its way off the screen isn't there for about 0.3 s: a finger put down 105 to 200 ms after the lift and held still until the row was back gave one week, 4 of 4; put down after 430 ms two weeks, 4 of 4. The day page had the
+    same. Now the swipe sits on a view that stands still, on the row, the day page and the pages that slide in (`ui/Stack.tsx`), where the page underneath also takes the next swipe or the back button at once. Not on a phone yet.
+    **A swipe or tap that started on one of Food's rolling numbers did nothing** (0 of 15): the number is drawn with Android's text field, which takes the touch from everything around it. A tap on a meal's "374 kcal" was lost the same way. Now no
+    touch reaches it, in Food, the amount sheet and its dial, the only places that draw numbers so. The Thursday test swipes and taps on the numbers themselves.
+    The other red one, "no freeze", was the test: after the restart it opened Aven 40 s in, with Android still starting (load 33).
     It took the load's mean of the last minute for quiet. It now waits at least 100 s.
     After one set of pull-ups at +20 kg × 6 the next workout asked for +12.5 kg × 8: not from the rep range, but because a workout with under half its sets done was always looked past. Now a first set heavier and stronger than asked
     counts, and when a cut-short one is looked past the app says so (`docs/progress-numbers.md`). Pull-ups with weight read "6 reps, +20 kg" in every place in the app; the lock screen still says "20 kg × 6", since the phone's own part doesn't

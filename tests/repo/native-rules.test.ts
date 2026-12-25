@@ -17,6 +17,17 @@ describe('the phone app', () => {
     expect(bad).toEqual([]);
   });
 
+  // Android's text field asks everything around it to let go of the touch, and has no pointerEvents: a swipe or a tap that
+  // started on one of Food's rolling numbers did nothing (OnePlus, 25 Dec). The View around it can say no
+  it('never asks a text field itself to let touches through', () => {
+    const bad = files('src/native').filter((f) => {
+      const code = readFileSync(f, 'utf8');
+      const names = ['TextInput', ...[...code.matchAll(/const (\w+) = Animated\.createAnimatedComponent\(TextInput\)/g)].map((m) => m[1])];
+      return new RegExp(`<(${names.join('|')})\\b[^<]*pointerEvents=`).test(code);
+    });
+    expect(bad, 'put pointerEvents="none" on the View around it').toEqual([]);
+  });
+
   // the build copies only some folders of src/ next to the app, and Metro sees only the ones it is told about. A folder
   // missing from one of the lists passes every check here and fails the real build (22 Dec: src/progress and src/health)
   it('has every shared folder it imports in all four lists of them', () => {

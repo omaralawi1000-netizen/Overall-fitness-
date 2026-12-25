@@ -894,11 +894,12 @@ Opening and looks (all changed after the round of 23 Dec):
    slides in at once, its content before the slide has ended or right after, and Home as quick as the others. a) Stay on Home over a new minute: nothing stutters, a tap in that second answers. b) Tap a row twice
    quickly: one page. c) Swipe back while a page is still filling in: it goes, nothing is left behind. d) No flicker and no dropped frames in the slide when the content comes, by day and by night (the old way it slid in ready made: compare a short page such as Goals). e) Start an empty workout: the card says "Add your first
    exercise". Throw it away: the Coach's top line has the same count as All workouts. f) Strength: "Looks at the last 8 weeks." under the summary.
-42. What the try of 41 found (24 Dec, made-up data). a) Food: two quick swipes to the right on the row of days, with 0, 0.1 and 0.25 s between them: two weeks back. Two to the left: home again, never past today. b) The same on the
+42. What the try of 41 found (24 Dec, made-up data). a) Food: two quick swipes to the right on the row of days, with 0, 0.1, 0.2 and 0.3 s between them: two weeks back. Two to the left: home again, never past today. b) The same on the
    page under it: two quick swipes, two days. A page caught with a finger on its way out and let go: it goes on; swiped back: it stays. c) Pull-ups with +10 kg × 12 on every set, finish; then one set at +20 kg × 6 of three, finish:
    the next workout asks for +20 kg × 7. One weak set instead: it keeps +12.5 kg × 8 and says "Last time was cut short, so this follows the time before". d) The pull-up list: "6, +20" in the last column, "6 reps, +20 kg" everywhere else in the
    app (the lock screen still says "20 kg × 6"). e) Two empty workouts with different lifts: no "Last time" at the end of the second. With the same lifts: it is there. f) You: "Your data" and the line after "Save a backup" say the same number.
-   g) Tap a row and swipe back at once: at worst the new page stays; the page under it never goes instead.
+   g) Tap a row and swipe back at once: the new page goes, the page under it stays. With two pages open, two quick swipes back: both go. h) Food: a swipe that starts on the big calorie number, and one on the grams of
+   protein, carbs or fat, changes the day; a tap on a meal's number opens its menu; a page or a sheet pulled with the finger on a number moves.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

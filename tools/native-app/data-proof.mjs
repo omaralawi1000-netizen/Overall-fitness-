@@ -739,6 +739,26 @@ function thursday() {
     return { ok: there && !!find(THURSDAY, 10), detail: { there, ms, now: words().slice(0, 12) } };
   });
 
+  // the rolling numbers are text fields, and Android's text field took every touch that began on one (OnePlus, 25 Dec)
+  step('a swipe that starts on the big number changes the day, and a tap on a meal\'s number opens its menu', () => {
+    const number = (re) => (all) => all.find((x) => x.field && re.test(x.text));
+    const big = scrollTo('the big number', number(/^374$/));
+    if (!big) return { ok: false, detail: words().slice(0, 25) };
+    const at = (share) => Math.round(big.x + (screenW - big.x - 40) * share);
+    sh([['DOWN', 0], ['MOVE', 0.1], ['MOVE', 0.3], ['MOVE', 0.6], ['MOVE', 1], ['UP', 1]].map(([kind, s]) => `input motionevent ${kind} ${at(s)} ${big.y}`).join('; '));
+    const day = !!find('Back to today', 10);
+    picture('2-swiped-from-the-number');
+    if (day) tap('Back to today');
+    find(THURSDAY, 10);
+    tap('the breakfast\'s number', { scroll: true, by: number(/^(≥ )?374 kcal$/) });
+    const menu = !!find('Save as a meal to log again', 10);
+    picture('2-meal-menu-from-its-number');
+    if (menu) sh(`input tap ${screenW >> 1} ${Math.round(screenH * 0.12)}`); // beside the menu closes it
+    sleep(1200);
+    const away = !pick(nodes(), 'Save as a meal to log again');
+    return { ok: day && menu && away, detail: { day, menu, away } };
+  });
+
   // 3. the workout, one rest spent with the phone locked
   setClock(`${THURSDAY}T17:00:00+01:00`);
   /** "3/9" as the workout says it. */
