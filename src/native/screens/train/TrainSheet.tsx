@@ -71,7 +71,12 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
     // caught on its way up and never dragged: it goes on up instead of standing half open
     onFinalize: () => { 'worklet'; if (!dragged.value && shown.value && y.value !== 0) y.value = withSpring(0, M.sheet); },
   });
-  const tap = useTapGesture({ onActivate: () => { 'worklet'; scheduleOnRN(close); } });
+  // a finger that came down before the sheet was up was meant for what is coming up under it: it closes nothing
+  const up = useSharedValue(false);
+  const tap = useTapGesture({
+    onBegin: () => { 'worklet'; up.value = y.value < 24; },
+    onActivate: () => { 'worklet'; if (up.value) scheduleOnRN(close); },
+  });
 
   const room = useAnimatedStyle(() => ({ opacity: h.value ? Math.max(0, 1 - y.value / (h.value + 40)) : 0 }));
   const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value + lift.value }] }));

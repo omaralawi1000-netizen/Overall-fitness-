@@ -25,6 +25,7 @@ import { dataCounts, greeting, offerLabel, openLabel } from '../../coach/words';
 import { memoryPeriod } from '../../engine/derived';
 import { dayKeyAt, deviceTz } from '../../engine/time';
 import { Glass, GlassBackdrop } from '../ui/Glass';
+import { UNDER_SHEET, useShadeTap } from '../ui/ModalSheet';
 import { Press } from '../ui/Press';
 import { Pane } from '../home/Pane';
 import { F, INK, WALLPAPERS, type Ink } from '../home/look';
@@ -373,12 +374,12 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
                 canMore={chat.canMore(m.id)} canThinkDeeper={chat.canThinkDeeper(m.id)} moreOn={moreOn === m.id}
                 why={why === m.id} on={on} />)}
 
-        {asks && !wait && !err && !needKey && !(greeted && back) && <Picks key={msgs.at(-1)!.id} q={asks} ink={ink} t={t} onSay={(x) => void talkTo(x)} />}
+        {asks && !wait && !err && !needKey && !(greeted && back) && <Picks key={msgs.at(-1)!.id} q={asks} ink={ink} fill={fill} t={t} onSay={(x) => void talkTo(x)} />}
 
         {/* somebody new meets the first question and nothing else: no key, no file. Their data is one tap away for who has it */}
         {greeted && noData && !wait && !needKey && (back
           ? <DataCard s={s} ink={ink} fill={fill} say={say} onDone={() => { setBack(false); bump(); toEnd(); }} />
-          : <View style={{ flexDirection: 'row' }}><Pill label={t('usedBefore')} ink={ink} onPress={() => { setBack(true); toEnd(); }} /></View>)}
+          : <View style={{ flexDirection: 'row' }}><Pill label={t('usedBefore')} ink={ink} fill={fill} onPress={() => { setBack(true); toEnd(); }} /></View>)}
         {empty && !greeted && ready && !needKey && (!s.hasKey()
           ? <KeyCard s={s} ink={ink} fill={fill} onSaved={(then) => { say(t('keySet')); bump(); if (then) void talkTo(then); }} />
           : noData
@@ -521,15 +522,15 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
 }
 
 /** The answers to a question of the first talk, to tap instead of type: one at once, or several and then Send. */
-function Picks({ q, ink, t, onSay }: { q: NonNullable<ReturnType<Session['chat']['picks']>>; ink: Ink; t: T; onSay: (x: string) => void }) {
+function Picks({ q, ink, fill, t, onSay }: { q: NonNullable<ReturnType<Session['chat']['picks']>>; ink: Ink; fill: Fill; t: T; onSay: (x: string) => void }) {
   const [on, setOn] = useState<string[]>([]);
   const tap = (x: string) => (q.many ? setOn((was) => (was.includes(x) ? was.filter((y) => y !== x) : [...was, x])) : onSay(x));
   return (
     <Rise style={{ gap: 12 }}>
-      {q.picks.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{q.picks.map((x) => <Pill key={x} label={x} solid={on.includes(x)} ink={ink} onPress={() => tap(x)} />)}</View>}
+      {q.picks.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{q.picks.map((x) => <Pill key={x} label={x} solid={on.includes(x)} ink={ink} fill={fill} onPress={() => tap(x)} />)}</View>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {on.length > 0 ? <Pill solid label={t('send')} ink={ink} onPress={() => onSay(q.picks.filter((x) => on.includes(x)).join(', '))} /> : <Pill label={t('skipIt')} ink={ink} onPress={() => onSay(t('skipIt'))} />}
-        {q.start && !on.length && <Pill label={t('justStart')} ink={ink} onPress={() => onSay(t('justStart'))} />}
+        {on.length > 0 ? <Pill solid label={t('send')} ink={ink} onPress={() => onSay(q.picks.filter((x) => on.includes(x)).join(', '))} /> : <Pill label={t('skipIt')} ink={ink} fill={fill} onPress={() => onSay(t('skipIt'))} />}
+        {q.start && !on.length && <Pill label={t('justStart')} ink={ink} fill={fill} onPress={() => onSay(t('justStart'))} />}
       </View>
     </Rise>
   );
@@ -633,7 +634,9 @@ function Settings({ s, ink, fill, onClose, onKey, onMemory, onNew, say }: {
   const closeRef = useRef(() => {});
   closeRef.current = () => { y.value = withSpring(1, { ...springs.sheet, overshootClamping: true }, (done) => { 'worklet'; if (done) scheduleOnRN(onClose); }); };
   const close = () => closeRef.current();
-  useEffect(() => { y.value = withSpring(0, springs.sheet); }, [y]);
+  const shadeTap = useShadeTap(() => y.value < 0.05, close);
+  // the message field's keyboard would lie over it
+  useEffect(() => { Keyboard.dismiss(); y.value = withSpring(0, springs.sheet); }, [y]);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeRef.current(); return true; });
     return () => sub.remove();
@@ -663,16 +666,16 @@ function Settings({ s, ink, fill, onClose, onKey, onMemory, onNew, say }: {
   return (
     <View style={StyleSheet.absoluteFill}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,8,20,0.32)' }, scrim]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('close')} />
+        <Pressable style={StyleSheet.absoluteFill} {...shadeTap} accessibilityLabel={t('close')} />
       </Animated.View>
-      <Animated.View onLayout={(e) => { far.value = e.nativeEvent.layout.height + insets.bottom + 24; }} style={[{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 12 }, panel]}>
+      <Animated.View onLayout={(e) => { far.value = e.nativeEvent.layout.height + insets.bottom + 24; }} style={[{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + UNDER_SHEET }, panel]}>
         {/* Frosted fill surface (no extra live blur layer) to stay within the 120 Hz two-blur GPU budget */}
-        <View style={[st.card, fill, { borderRadius: 32, padding: 22, gap: 18 }]}>
+        <View style={[st.card, fill, { borderRadius: 30, padding: 22, gap: 18 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={[st.h, { color: ink.ink, flex: 1 }]}>{t('settings')}</Text>
             <Press label={t('close')} onPress={close} style={[st.round, { backgroundColor: ink.track }]}><Icon name="close" color={ink.ink} /></Press>
           </View>
-          <Row ink={ink} h={t('memoryH')} v={t('memoryS', { n: noteCount, c: checkInCount })}>
+          <Row ink={ink} h={t('memoryH')} v={t('memoryS', { n: t(noteCount === 1 ? 'note1' : 'noteN', { n: noteCount }), c: t(checkInCount === 1 ? 'open1' : 'openN', { n: checkInCount }) })}>
             <Pill label={t('view')} ink={ink} onPress={onMemory} />
           </Row>
           <Row ink={ink} h={t('keyH')} v={s.hasKey() ? t('keySet') : t('keyNone')}><Pill label={t(s.hasKey() ? 'change' : 'add')} ink={ink} onPress={onKey} /></Row>
@@ -705,9 +708,10 @@ function Row({ ink, h, v, children }: { ink: Ink; h: string; v?: string; childre
   );
 }
 
-function Pill({ label, ink, onPress, solid, wide }: { label: string; ink: Ink; onPress: () => void; solid?: boolean; wide?: boolean }) {
+/** `fill`: one that stands on the wallpaper itself, not on a card. Low on the screen the wallpaper is dark, and so were its words. */
+function Pill({ label, ink, fill, onPress, solid, wide }: { label: string; ink: Ink; fill?: Fill; onPress: () => void; solid?: boolean; wide?: boolean }) {
   return (
-    <Press label={label} onPress={onPress} style={[st.pill, { backgroundColor: solid ? ink.button : ink.track }, wide && { alignSelf: 'stretch' }]}>
+    <Press label={label} onPress={onPress} style={[st.pill, { backgroundColor: solid ? ink.button : fill?.backgroundColor ?? ink.track }, wide && { alignSelf: 'stretch' }]}>
       <Text numberOfLines={2} style={[st.label, { color: solid ? ink.buttonInk : ink.ink, textAlign: 'center' }]}>{label}</Text>
     </Press>
   );

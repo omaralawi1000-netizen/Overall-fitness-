@@ -3,9 +3,9 @@
 // rubber-bands when pulled up past its top, and on release springs on at the finger's speed to wherever the flick would
 // land, open or gone. The shade behind it is tied to where it is, so it lifts with the finger. A tap on the shade, the
 // close button or Android's back close it the same way. It rides above the keyboard; a `tall` sheet fills the height
-// at once and stays put, so the keyboard covers its lower part. All on the UI thread.
+// at once and stays put, so the keyboard covers its lower part. It takes the keyboard with it when it goes. All on the UI thread.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, interpolate, Extrapolation, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
@@ -19,8 +19,21 @@ import { Icon } from './Icon';
 import { Press } from './Press';
 import { SIZE, TYPE, useLook } from './theme';
 
+/** How far over the phone's bottom edge the Coach's sheets stand: with their rounder corners this just covers the message field
+ *  behind them (its lower edge is at 10), which stuck out under them as a grey line. */
+export const UNDER_SHEET = 8;
+
 interface Ctl { y: SharedValue<number>; h: SharedValue<number>; closing: SharedValue<boolean>; close: (velocity?: number) => void }
 const SheetCtl = createContext<Ctl | null>(null);
+
+/**
+ * A tap on the shade closes what is over it, but not when the finger came down before that was up: it was meant for what
+ * was coming up there, and closed it (OnePlus, 25 Dec). `up` is asked as the finger lands.
+ */
+export function useShadeTap(up: () => boolean, close: () => void) {
+  const early = useRef(false);
+  return { onPressIn: () => { early.current = !up(); }, onPress: () => { if (early.current) early.current = false; else close(); } };
+}
 
 /** The open sheet. One that opens another in its place goes down while the new one comes up, instead of blinking away. */
 export function SheetHost() {
@@ -47,6 +60,11 @@ function Host({ id, render, tall, replaced, onGone }: { id: number; render: (clo
   const closing = useSharedValue(false);
   const [going, setGoing] = useState(false);
   const kb = useReanimatedKeyboardAnimation();
+  // its keyboard goes down with it; it stood alone for half a second after Add food had gone. When another sheet takes its
+  // place, that one may just have asked for the keyboard
+  const swapped = useRef(replaced);
+  swapped.current = replaced;
+  const leave = () => { setGoing(true); if (!swapped.current) Keyboard.dismiss(); };
 
   const ctl = useMemo<Ctl>(() => ({
     y, h, closing,
@@ -54,7 +72,7 @@ function Host({ id, render, tall, replaced, onGone }: { id: number; render: (clo
       'worklet';
       if (closing.value) return;
       closing.value = true;
-      scheduleOnRN(setGoing, true);
+      scheduleOnRN(leave);
       y.value = withSpring(h.value + 40, { ...springs.sheet, velocity, overshootClamping: true }, (done) => { if (done) scheduleOnRN(onGone, id); });
     },
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -66,14 +84,15 @@ function Host({ id, render, tall, replaced, onGone }: { id: number; render: (clo
   useEffect(() => { if (replaced) ctl.close(0); }, [replaced, ctl]);
 
   const shade = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, Math.max(1, h.value)], [1, 0], Extrapolation.CLAMP) }));
-  // keyboard height is negative while it is open
-  const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value + (tall ? 0 : kb.height.value) }] }));
+  // keyboard height is negative while it is open; the room for the phone's bottom edge isn't needed then
+  const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value + (tall ? 0 : Math.min(0, kb.height.value + kb.progress.value * insets.bottom)) }] }));
   const close = () => ctl.close(0);
+  const shadeTap = useShadeTap(() => y.value < 24, close);
   return (
     <SheetCtl.Provider value={ctl}>
       <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         <Animated.View pointerEvents={replaced ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, { backgroundColor: look.scrim }, shade]}>
-          <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={close} />
+          <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} {...shadeTap} />
         </Animated.View>
         {/* going down it takes what still lands on it and does nothing with it: a second tap on Log is not a second food */}
         <Animated.View pointerEvents={going ? 'box-only' : 'auto'}

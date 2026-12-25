@@ -109,16 +109,19 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
             <Press on="fixed" label={t(lang, 'skip')} onPress={meant(onSkip)} style={[s.round, s.wide]}><Text style={s.roundText}>{t(lang, 'skip')}</Text></Press>
           </Animated.View>
         ) : face === 'set' && card && row ? (
-          <Animated.View key="set" entering={FadeIn.duration(200)} style={s.pillRow}>
-            <View style={s.dots}>
-              {card.rows.map((r) => (
-                <View key={r.set.id} style={[s.dot, r.set.type === 'warmup' && s.dotWarm,
-                  r.set.done ? { backgroundColor: green ? '#FFFFFF' : C.go, borderColor: 'transparent' } : r.set.id === row.set.id ? { borderColor: green ? '#FFFFFF' : C.go } : { borderColor: green ? 'rgba(255,255,255,0.45)' : C.faint }]} />
-              ))}
-            </View>
-            <Text style={[s.pillText, { color: onPill }]} numberOfLines={1}>{t(lang, 'logSet')}</Text>
-            <Press on="fixed" label={t(lang, 'logSet')} onPress={meant(() => onTick(row.set))} style={[s.tick, { backgroundColor: green ? '#FFFFFF' : C.go }]}>
-              <Icon name="check" color={green ? C.goDeep : C.goInk} size={30} />
+          // the whole bar logs it, not only the tick: the words looked like the button and did nothing (OnePlus, 25 Dec)
+          <Animated.View key="set" entering={FadeIn.duration(200)}>
+            <Press on="fixed" label={t(lang, 'logSet')} onPress={meant(() => onTick(row.set))} style={[s.pillRow, s.wholePill]}>
+              <View style={s.dots}>
+                {card.rows.map((r) => (
+                  <View key={r.set.id} style={[s.dot, r.set.type === 'warmup' && s.dotWarm,
+                    r.set.done ? { backgroundColor: green ? '#FFFFFF' : C.go, borderColor: 'transparent' } : r.set.id === row.set.id ? { borderColor: green ? '#FFFFFF' : C.go } : { borderColor: green ? 'rgba(255,255,255,0.45)' : C.faint }]} />
+                ))}
+              </View>
+              <Text style={[s.pillText, { color: onPill }]} numberOfLines={1}>{t(lang, 'logSet')}</Text>
+              <View style={[s.tick, { backgroundColor: green ? '#FFFFFF' : C.go }]}>
+                <Icon name="check" color={green ? C.goDeep : C.goInk} size={30} />
+              </View>
             </Press>
           </Animated.View>
         ) : face === 'paused' ? (
@@ -151,6 +154,7 @@ const s = StyleSheet.create({
   pill: { height: 84, borderRadius: R.pill, overflow: 'hidden', justifyContent: 'center' },
   band: { backgroundColor: 'rgba(255,255,255,0.16)', transformOrigin: 'left center' },
   pillRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 24, paddingRight: 12, gap: 12 },
+  wholePill: { height: 84 },
   pillTap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   pillText: { flex: 1, fontFamily: F.semibold, fontSize: 17, textAlign: 'center' },
   // a word alone on the pill sits in its middle (flex: 1 above stretched it to the top in a column; emulator, 6 Dec)

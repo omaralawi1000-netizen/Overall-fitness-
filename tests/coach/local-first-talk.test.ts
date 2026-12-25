@@ -271,7 +271,7 @@ it('somebody who comes back brings their data in first: the hello makes room, an
   p.chat.returning()(false);
   expect(p.chat.msgs.map((m) => m.text)).toEqual([hello]);
   const came = p.chat.returning(); expect(p.chat.msgs).toEqual([]);
-  await p.e.commit({ type: 'setup', label: 'setup', ops: [{ op: 'create', record: { id: 'f1', kind: 'food', day: TODAY, meal: 'lunch', name: 'Oats', amount: 60, unit: 'g', kcal: 220, at: 1 } as unknown as NewRecord }] });
+  await p.e.commit({ type: 'setup', label: 'setup', ops: [{ op: 'create', record: { id: 'f1', kind: 'food', day: TODAY, at: Date.parse(`${TODAY}T12:00:00+01:00`), tz: TZ, meal: 'lunch', name: 'Oats', dataSource: 'custom', portion: { amount: 60, unit: 'g' }, grams: 60, estimated: false, nutrients: { kcal: 220, protein: 8 } } as unknown as NewRecord }] });
   came(true);
   expect(p.chat.msgs.map((m) => m.text)).toEqual(['Welcome back. I have your 1 day of food, so we go on where you left off.']);
   expect(p.chat.meeting).toBe(false);

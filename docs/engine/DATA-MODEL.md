@@ -287,6 +287,17 @@ everyday step reads are counted and must not grow with history.
 - **Known limit of a merge**: a record changed on both phones is taken whole from the phone that changed it last, so the other
   phone's change to it is lost. For one that came from old Aven the preview says so; for one made in this app it can't tell. One phone is the owner.
 
+### A backup after the first talk (25 Dec 2026; `mergeOld.ts` `onlyTalk`, `madeWay`)
+Somebody with a backup can talk with the Coach first. Then the talk's week, calories and goal are minutes old and would beat
+the file's by date. So as long as this phone has **only talked** the file wins, for an Aven 2 backup and an old Aven file alike:
+- *Only talked:* no workout or food here, and no water, weigh-in or activity logged by hand (one told to the Coach, or read from the watch, doesn't count).
+- *What makes way:* the week and every setting that only `coach.*` actions ever wrote, where the file has one of its own. With the
+  week go its workouts; with a goal in the file, the talk's goal; with calories or protein, "leave food alone" and the day the Coach would look at them again.
+- *What stays:* all of it where the file says nothing, notes, a weigh-in, and whatever the person changed by hand since.
+- *The conversation* (`src/coach/history.ts` `talkIn`, `talkBack`): the file's comes in, the first talk goes to the old chats and its questions
+  are not asked again. Undo brings the talk back, unless they have written in the other one since.
+The preview names what goes. All of it is in the one action of the restore, so one Undo takes it back.
+
 ## 8. Import from old Aven
 - **Sources**: old Aven's backup file, or the one-tap copy, which reads old Aven's saved data (`aven.v1`) on the same site.
   Both only read; nothing is ever written to an `aven…` key or database.

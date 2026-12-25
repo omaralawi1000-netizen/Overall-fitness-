@@ -11,7 +11,7 @@ import { SCHEMA, type Action, type Activity, type AnyRecord, type Kind, type Pla
 import { BOOK, checkRecord, uses, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
-import { activityKey, asOldSaid, blankPlan, comparedTo, deletedBy, importWrote, knownFrom, latest, noted, planned, restoreSettings, sameContent, settingsBase, settingsLog, WEEKDAY } from './mergeOld';
+import { activityKey, asOldSaid, blankPlan, comparedTo, deletedBy, importWrote, knownFrom, latest, madeWay, noted, onlyTalk, planned, restoreSettings, sameContent, settingsBase, settingsLog, WEEKDAY, type Talk } from './mergeOld';
 import { dayMoves } from './settings';
 import { dateWords, dayKeyAt } from './time';
 import { nameList } from './import-words';
@@ -157,6 +157,8 @@ export interface Preview {
   both: AnyRecord[];
   /** the week they had here goes for the one in the file */
   week: boolean;
+  /** what the Coach's first talk made here and what comes in makes way for (mergeOld.ts `madeWay`) */
+  way: AnyRecord[];
   /** everything the restore writes, also what was deleted in the file and never was here */
   writes: number;
   /** deleted on this phone but live in the file: merge keeps them deleted */
@@ -185,7 +187,7 @@ const same = (a: AnyRecord, b: AnyRecord) => { const plain = (r: AnyRecord) => O
 
 interface One { op?: Op; took: string[]; kept: string[]; /** settings: the keys the file's phone gave, and the ones both had the same */ from?: string[]; agreed?: string[] }
 /** Both sides of a restore: the records and the whole log of this phone, and the file's. */
-interface Sides { here: Map<string, AnyRecord>; mine: Action[]; file: Action[]; types: Map<string, string>; fileTypes: Map<string, string>; /** each Undo and what it undid */ undid: Map<string, string>; fileUndid: Map<string, string>; /** what old Aven had said on each */ old: { mine: Known; file: Known } }
+interface Sides { here: Map<string, AnyRecord>; mine: Action[]; file: Action[]; types: Map<string, string>; fileTypes: Map<string, string>; /** each Undo and what it undid */ undid: Map<string, string>; fileUndid: Map<string, string>; /** what old Aven had said on each */ old: { mine: Known; file: Known }; /** only the first talk was here */ talk?: Talk }
 /** `copied`: was the last thing written in a record, its day aside, an import? */
 type Known = ReturnType<typeof knownFrom> & { copied: Map<string, boolean> };
 function knownOn(actions: Action[]): Known {
@@ -203,7 +205,7 @@ function knownOn(actions: Action[]): Known {
 }
 const typesOf = (actions: Action[]) => new Map(actions.map((a) => [a.id, a.type]));
 const undidIn = (actions: Action[]) => new Map(actions.flatMap((a) => (a.undoes ? [[a.id, a.undoes] as const] : [])));
-const sides = (b: BackupFile, stored: AnyRecord[], actions: Action[]): Sides => ({ here: new Map(stored.map((r) => [r.id, r])), mine: actions, file: b.actions, types: typesOf(actions), fileTypes: typesOf(b.actions), undid: undidIn(actions), fileUndid: undidIn(b.actions), old: { mine: knownOn(actions), file: knownOn(b.actions) } });
+const sides = (b: BackupFile, stored: AnyRecord[], actions: Action[]): Sides => ({ here: new Map(stored.map((r) => [r.id, r])), mine: actions, file: b.actions, types: typesOf(actions), fileTypes: typesOf(b.actions), undid: undidIn(actions), fileUndid: undidIn(b.actions), old: { mine: knownOn(actions), file: knownOn(b.actions) }, talk: onlyTalk(stored, actions) });
 
 /** The day of a part of a workout is only ever the workout's: no change of its own. */
 const onDay = <T extends object>(r: AnyRecord, x: T): T => (r.kind === 'slot' || r.kind === 'set' ? { ...x, day: r.day } : x);
@@ -254,29 +256,29 @@ function restoreOne(r: AnyRecord, s: Sides): One | undefined {
   if (r.deleted) return deletedBy(r, s.fileTypes) === 'person' ? undefined : nothing;
   if (cur.deleted) return deletedBy(cur, s.types) === 'person' ? undefined : { op: { op: 'put', record: r, when: 'always' }, ...nothing };
   if (r.kind === 'settings') {
-    const x = restoreSettings(cur as Settings, r, { mine: { ...settingsLog(s.mine), saved: s.old.mine.saved }, file: { ...settingsLog(s.file), saved: s.old.file.saved } }, { records: s.here });
+    const x = restoreSettings(cur as Settings, r, { mine: { ...settingsLog(s.mine), saved: s.old.mine.saved }, file: { ...settingsLog(s.file), saved: s.old.file.saved } }, { records: s.here }, s.talk?.settings);
     return { ...(Object.keys(x.set).length ? { op: { op: 'update', id: cur.id, set: x.set } } : {}), took: x.took, kept: x.kept, from: x.from, agreed: x.agreed };
   }
   if (blankPlan(r, s.file)) return nothing;
-  if (blankPlan(cur as Plan, s.mine)) return { op: { op: 'put', record: r, when: 'always' }, ...nothing };
+  if (s.talk?.week || blankPlan(cur as Plan, s.mine)) return { op: { op: 'put', record: r, when: 'always' }, ...nothing };
   return fileWins(r, cur, s) || sameContent('plan', r, cur) ? undefined : { took: [], kept: ['your week, as you have it here, not the one in the backup'] };
 }
 
 /** A restore's operations as they will land on this phone: what is written, what it kept though the file had it
  * otherwise, and parts of workouts from the file that have no place here. */
-interface Plans { ops: Op[]; one: Map<string, One>; after: Map<string, AnyRecord>; kept: AnyRecord[]; gone: AnyRecord[]; /** the week, where it named a routine deleted here */ notes: string[]; /** exercises deleted here that what comes in needs */ back: AnyRecord[]; /** changed on both phones: the later one counts */ both: AnyRecord[] }
+interface Plans { ops: Op[]; one: Map<string, One>; after: Map<string, AnyRecord>; kept: AnyRecord[]; gone: AnyRecord[]; /** the week, where it named a routine deleted here */ notes: string[]; /** exercises deleted here that what comes in needs */ back: AnyRecord[]; /** changed on both phones: the later one counts */ both: AnyRecord[]; /** made by the first talk, and gone for what comes in */ way: AnyRecord[]; /** its week too */ over: boolean }
 
 /** `actions`: this phone's whole log (`allActions`), so settings picked long ago still count as picked. */
 export function previewRestore(e: Engine, file: BackupFile, actions: Action[]): Preview {
   const b = aligned(file, e.allRecords());
-  const p: Preview = { settings: { took: [], kept: [] }, found: countKinds(b.records), summary: summarise(countKinds(b.records)), newHere: 0, same: 0, newerInFile: 0, removed: [], back: [], both: [], week: false, writes: 0, newerOnPhone: 0, deletedOnPhone: 0, onlyOnPhone: 0, exportedAt: b.exportedAt };
-  const stored = e.allRecords(), { ops, one, after, kept, gone, notes, back, both } = mergePlans(b, stored, actions, e.moment());
+  const p: Preview = { settings: { took: [], kept: [] }, found: countKinds(b.records), summary: summarise(countKinds(b.records)), newHere: 0, same: 0, newerInFile: 0, removed: [], back: [], both: [], week: false, way: [], writes: 0, newerOnPhone: 0, deletedOnPhone: 0, onlyOnPhone: 0, exportedAt: b.exportedAt };
+  const stored = e.allRecords(), { ops, one, after, kept, gone, notes, back, both, way, over } = mergePlans(b, stored, actions, e.moment());
   const inFile = new Set(b.records.map((r) => r.id)), held = new Set(kept.map((r) => r.id)), written = new Set(ops.map((x) => (x.op === 'put' ? x.record.id : (x as { id: string }).id)));
-  p.writes = ops.length; p.back = back; p.both = both;
-  p.week = written.has('plan') && !one.get('plan')?.op && !!e.get('plan') && !e.get('plan')!.deleted && !after.get('plan')?.deleted;
+  p.writes = ops.length; p.back = back; p.both = both; p.way = way.filter((r) => r.kind !== 'coachItem');
+  p.week = written.has('plan') && (over || !one.get('plan')?.op) && !!e.get('plan') && !e.get('plan')!.deleted && !after.get('plan')?.deleted;
   for (const id of written) {
     const cur = e.get(id), goes = !!after.get(id)?.deleted;
-    if (goes) { if (cur && !cur.deleted) p.removed.push(cur); } else if (cur && !cur.deleted) p.newerInFile++; else p.newHere++;
+    if (goes) { if (cur && !cur.deleted && !way.includes(cur)) p.removed.push(cur); } else if (cur && !cur.deleted) p.newerInFile++; else p.newHere++;
   }
   for (const x of one.values()) { p.settings.took.push(...x.took); p.settings.kept.push(...x.kept); }
   if (kept.length) p.settings.kept.push(`${nameList(kept, after)}, because of what you did with it on this phone`);
@@ -390,6 +392,10 @@ function mergePlans(file0: BackupFile, stored: AnyRecord[], actions: Action[], a
     if (changed && cur && !cur.deleted && sameContent('plan', cur, p as Plan)) { ops.delete('plan'); after.set('plan', cur); }
     else if (changed) { ops.set('plan', { ...week, record: p as Plan }); after.set('plan', p as Plan); }
   }
+  // the week the first talk made has made way: so do its workouts, and what else the file says better
+  const over = !!s.talk?.week && ops.has('plan') && isLive('plan'), settings = after.get('settings'), goals = settings?.kind === 'settings' && one.get('settings')?.from?.some((k) => k === 'targets.kcal' || k === 'targets.protein') ? settings.targets : undefined;
+  const way = s.talk ? madeWay(s.talk, after, { week: over, food: !!(goals?.kcal ?? goals?.protein), today, comes: (id) => file.has(id) }) : [];
+  for (const r of way) { ops.set(r.id, { op: 'delete', id: r.id, ifExists: true }); after.set(r.id, { ...r, deleted: { at: at.now, by: '' } }); }
   // one that comes in goes on the day its workout has here
   for (const [id, op] of [...ops]) {
     const x = part(after.get(id)), was = x && file.get(x.sessionId)?.day, is = x && after.get(x.sessionId)?.day;
@@ -413,7 +419,7 @@ function mergePlans(file0: BackupFile, stored: AnyRecord[], actions: Action[], a
   // and a part that comes in goes with its workout there
   const newDay = new Map(moves.flatMap((m) => (m.op === 'update' && typeof m.set.day === 'string' ? [[m.id, m.set.day] as const] : [])));
   for (const [id, op] of ops) { const x = op.op === 'put' ? part(op.record) : undefined, day = x && newDay.get(x.sessionId); if (x && !x.deleted && day) ops.set(id, { op: 'put', record: { ...x, day }, when: 'always' }); }
-  return { ops: [...ops.values(), ...along, ...moves], one, after, kept, gone, notes, back, both };
+  return { ops: [...ops.values(), ...along, ...moves], one, after, kept, gone, notes, back, both, way, over };
 }
 
 /**

@@ -7,6 +7,7 @@
 import type { Engine, Result } from './engine';
 import type { Action } from './model';
 import { nameList } from './import-words';
+import { onlyTalk } from './mergeOld';
 import { parseBackup, previewRestore, restore, type BackupFile } from './backup';
 import { dryRun, mapOld, readOldBackup, runImport, type Report } from './importOld';
 import { momentWords } from './time';
@@ -24,7 +25,7 @@ export type BackupPlan =
   | { ok: true; kind: 'aven2'; lines: string[]; writes: number; backup: BackupFile; journal?: { lines: JournalLine[]; after: Record<string, number>; tz: string } }
   | { ok: false; lines: string[] };
 
-export async function readBackupFile(e: Engine, text: string, o: { now: number; tz: string }): Promise<BackupPlan> {
+export async function readBackupFile(e: Engine, text: string, o: { now: number; tz: string; /** the Coach's conversation here is only its first questions, or none */ firstTalk?: boolean }): Promise<BackupPlan> {
   const old = readOldBackup(text);
   if (old.ok) {
     const r = await dryRun(e, mapOld(old.data, { now: o.now, tz: o.tz, asOf: old.asOf, photos: old.photos, chat: old.chat }), { revive: true });
@@ -42,7 +43,7 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
     const detail = p.problem === 'oldAven' ? old.detail : p.detail;
     return { ok: false, lines: [`${detail} Nothing was changed.`] };
   }
-  const v = previewRestore(e, p.backup, await e.allActions());
+  const actions = await e.allActions(), v = previewRestore(e, p.backup, actions), first = o.firstTalk && !!onlyTalk(e.allRecords(), actions);
   const { writes } = v;
   // a recovery file: the live workout's lines its history didn't hold yet, recorded once the file is in
   const raw = p.backup.extras?.journal;
@@ -53,13 +54,14 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
     ok: true, kind: 'aven2', writes: writes + journal.length, backup: p.backup,
     lines: [
       `An Aven 2 backup from ${madeAt(v.exportedAt, o)} with ${v.summary}.`,
-      `Will add ${v.newHere}, update ${v.newerInFile} to what the file has and remove ${v.removed.length}. The same: ${v.same}. Kept as on this phone: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
+      `Will add ${v.newHere}, update ${v.newerInFile} to what the file has and remove ${v.removed.length + v.way.length}. The same: ${v.same}. Kept as on this phone: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
       ...(v.removed.length ? [`Deleted in the backup, so it goes here too: ${nameList(v.removed, new Map(e.allRecords().map((r) => [r.id, r])))}.`] : []),
       ...(v.back.length ? [`Deleted here, but back because something that comes in uses it: ${nameList(v.back, new Map())}.`] : []),
       ...(v.both.length ? [`Changed on both phones, so the later change counts: ${nameList(v.both, new Map(e.allRecords().map((r) => [r.id, r])))}.`] : []),
+      ...(v.way.length ? [`The Coach made these here, and they go for what the backup has: ${nameList(v.way, new Map(e.allRecords().map((r) => [r.id, r])))}.`] : []),
       ...(v.week ? ['Your week: the one in the backup comes in for the one you have here.'] : []),
       ...v.settings.took.map((t) => `Your settings: ${t}`), ...v.settings.kept.map((t) => `Kept yours: ${t}`),
-      ...(p.backup.extras?.coach && Object.keys(p.backup.extras.coach).length ? ['It also holds the Coach conversation, which comes back only if this phone has none yet.'] : []),
+      ...(p.backup.extras?.coach && Object.keys(p.backup.extras.coach).length ? [first ? 'It also holds your Coach conversation, which comes back too.' : 'It also holds the Coach conversation, which comes back only if this phone has none yet.'] : []),
       ...(journal.length ? [`It also holds ${journal.length} step${journal.length === 1 ? '' : 's'} of a workout not yet in history; they go in after the file.`] : []),
       ...(read.length > known.length ? [`${read.length - known.length} workout step${read.length - known.length === 1 ? '' : 's'} in the file need a newer Aven 2 and stay out.`] : []),
     ],
