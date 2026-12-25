@@ -1,5 +1,14 @@
 # Progress
 
+## Session: Home from the sketch, in the real app (25 Dec 2026, night and morning; branch `claude/project-thread-9cfas7`, on top of the test app's branch)
+Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly done." A yes to trying it, not to its look; his list comes when the whole sketch is drawn. How it works: `docs/native-app.md`, "The new Home, native".
+- **In the test app behind a switch,** You → Settings → "Try the new Home". Off at first; off again brings the old Home back.
+- **In it, on his own data:** the 13 places with the number in the land, the five moments, the days before, all six widgets in every size, moved, resized, stacked, added and removed by hand, their pages (small or whole), week, month and year on four of them, the number's own page, the trip to the next place, the light coming round to now, and the small pop-up where he scrolls to his weight.
+- **Its look is one file** (`look.json`), so his list can be worked through without touching how it moves.
+- **Measured on the OnePlus with a made-up day:** 114 to 125 pictures a second under a finger, there after 0.26 s, at rest one picture a second. Not measured there yet: how the first pictures of a movement feel now, week/month/year, the weight pop-up, and all of it with real data.
+- **Not in it yet:** the pop-up for the alarm, the sketch's own Undo and its short list behind the plus (the app's own are used), picking a single bar on a page, "Log" on the pill opening the new pop-up, words read aloud for the blind.
+- **Next:** the OnePlus, side by side with the sketch; then his list.
+
 ## Session: the Coach's first talk, all of it (25 Dec 2026, night; branch `claude/project-thread-ee3iaq`, into the test app's branch)
 Omar: "maybe 7 minutes... The coach should ask all the important questions, like all of them, so they can help them better, and the coach can know them even better and personalize." How it works: `docs/coach/IN-APP.md`, "The first talk". The look is the design session's; the answers to tap are plain pills for now.
 - **17 questions, each because its answer changes something:** eight for the first week, seven that make it theirs, two on later days. With answers to tap in both languages, "Skip this one" and "Just start". What isn't asked comes one a day.

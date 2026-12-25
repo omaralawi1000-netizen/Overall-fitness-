@@ -36,7 +36,7 @@ class WeighPiece(private val screen: HomeScreen) : Piece() {
     fun m(a: Float, b: Float) = mix(a, b, c)
     fun late(a: Float, b: Float) = sm(a, b, c)
     val rise = (1 - late(0.42f, 0.95f)) * 14; val full = screen.stage.frame.w - 2 * Weigh.SIDE
-    val cap = 0.71f * SIZE; val y0 = g.middle; val typed = g.typed; val own = typed ?: told.say(g.near); val s0 = t.size / SIZE; val foot = pen.foot("wheel"); val unit = t.unit; val nx = mix(full - 18 - unit.w - 6 - room / 2, full / 2 - (unit.w + 6) / 2, k); val wide = wide(own.ifEmpty { "0" })
+    val cap = 0.71f * SIZE; val y0 = g.middle; val typed = g.typed; val own = typed ?: told.say(g.near); val s0 = t.size / SIZE; val foot = pen.foot("wheel"); val unit = kit.words(t.unit.text, "unitStrong"); val nx = mix(full - 18 - unit.w - 6 - room / 2, full / 2 - (unit.w + 6) / 2, k); val wide = wide(own.ifEmpty { "0" })
     // where the number is now: the wheel and the line hang on it, so all of it is one movement
     val zN = m(t.size, SIZE) / SIZE; val xN = m(t.x, nx - wide / 2); val yN = m(t.base, y0 + cap / 2) - cap * zN / 2; val cN = xN + wide * zN / 2; val kx = m(t.unitX, nx + if (typed != null && c > 0.99f) g.wide.v else right(typed))
     weeks(pen, t, c, k, full, xN, kx + unit.w * m(0.7f, 1f), yN, cap * zN, m(t.x, full - 18 - unit.w - 6 - room) - 24, m(t.base - cap * s0 / 2, Weigh.MIDDLE))
@@ -57,7 +57,7 @@ class WeighPiece(private val screen: HomeScreen) : Piece() {
       else pen.put(kit.words(text, "wheel"), cN - wi * z * zN / 2, yN - up * zN + cap * z * zN / 2 - foot * z * zN, Tone.INK, o * late(0.45f, 0.95f) * (1 - sm(0f, 0.45f, k)), z * zN)
     }
     if (typed != null && typed.isNotEmpty()) number(typed, m(t.x, nx - wide / 2) + g.shake.v, m(t.base, y0 + cap / 2), m(t.size, SIZE), 1f)
-    pen.put(unit, kx + g.shake.v, m(t.unitBase, y0 + cap / 2) - pen.foot("unit") * m(0.7f, 1f), Tone.INK2, 1f, m(0.7f, 1f))
+    val ub = m(t.unitBase, y0 + cap / 2) - pen.foot("unit") * m(0.7f, 1f); val a1 = sm(0f, 0.35f, c); pen.put(t.unit, kx + g.shake.v, ub, Tone.INK2, 1 - a1, m(0.7f, 1f)); pen.put(unit, kx + g.shake.v, ub, Tone.INK, a1, m(0.7f, 1f))   // beside the large number it is as strong as the number
     if (typed != null && g.pad.t > 0f && blink) pen.box(nx + (if (typed.isEmpty()) 0f else wide / 2) + 4, y0 - 22, 2.5f, 44f, 1.25f, Tone.INK, sm(0.6f, 1f, k) * late(0.9f, 1f))
     // what he sees while he scrolls: how it stands beside a week and four weeks ago
     val o = late(0.66f, 0.98f) * (1 - sm(0f, 0.4f, k)); val y1 = h - Weigh.FOOT - (if (told.against.size > 1) 55 else 42) + rise
