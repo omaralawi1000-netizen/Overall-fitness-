@@ -13,6 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 private fun JSONArray.words() = List(length()) { getString(it) }
@@ -94,11 +95,12 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
       val n = stage.number; val near = stage.track.near; val m = t.moments[near].moment; if (v.about == near || v.about < 0 || v.about == stage.former || up(v.about) < 0.06f) { if (v.step("$near|${m.unit}|${m.label}", near, true, dt) { Unit(kit.words(m.unit, "sign"), m.label.split('\n').map { kit.words(it, "label") }) }) again() }
       val u = v.now ?: return; val i = if (v.about == stage.former) near else v.about; val k = n.size; val top = n.foot - f.cap * k; above = n.above(); val num = n.x(i); val end = num + n.width(i) * k; val calm = stage.place.stand.ink; val lt = calm == "lt" && stage.place.stand.lab == 0f && stage.flight.let { it == null || it.gone < 0.94f || it.from.skyless && it.q < it.half }
       white = lt || !stage.bright; strong = lt && stage.bright; val d = side(i) * f.w * 0.06f
-      x = mix(end + 13, max(18f, end - u.all), sm(0.15f, 0.70f, above)) + d + stage.track.shift.v; y = top - 1 - 40 * sm(0f, 0.5f, above) - 30 * kotlin.math.sin(Math.PI.toFloat() * above) + n.hide.v * 40 + v.off
+      x = mix(end + 13, max(18f, end - u.all), sm(0.15f, 0.70f, above)) + d + stage.track.shift.v; val on = top - 1 - 40 * sm(0f, 0.5f, above); val foot = say.v.now?.let { f.top + 53 - stage.up + it.style.line * it.lines.size } ?: 0f
+      y = max(on - 30 * kotlin.math.sin(Math.PI.toFloat() * above), min(on, foot)) + n.hide.v * 40 + v.off   // over the number in a bow, but not up into the sentence
       o = v.seen * up(i) * stage.words.v * stage.said * widgets.free(top - 2, 52f, end + 80 * (1 - above)) * (1 - sm(16f, 84f, stage.up)); shows(above, if (white) 1f else 0f, if (strong) 1f else 0f)
     }
     override fun draw(pen: Pen) {
-      val u = v.now ?: return; pen.day = if (white) 0f else 1f; val h = if (strong) 9f else 14f; pen.put(u.sign, 0f, 0f, Tone.PLACE, halo = h); val a = sm(0.15f, 0.70f, above); val b = sm(0.45f, 1f, above); var at = u.sign.w + 8
+      val u = v.now ?: return; pen.day = if (white) 0f else 1f; val h = if (strong) 9f else 14f; pen.put(u.sign, 0f, 0f, Tone.PLACE, halo = h); val a = sm(0.15f, 0.70f, above); val b = sm(0.38f, 0.88f, above); var at = u.sign.w + 8
       u.lines.forEachIndexed { i, w -> pen.put(w, mix(0f, at, a), mix(17f + 17 * (i + 1), 9.5f, b), Tone.PLACE2, halo = h); at += w.w + 4 }
     }
   }
