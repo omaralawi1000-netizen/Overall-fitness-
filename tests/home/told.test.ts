@@ -1,0 +1,72 @@
+/** What the native home is told (src/home/told.ts), on the days of tests/home/log.ts. */
+import { describe, expect, it } from 'vitest';
+import { homeOf } from '../../src/home/home';
+import { firstOf, toldOf, WIDGETS, type BarsTold, type EmptyTold, type FoodTold, type NightTold, type TrendTold } from '../../src/home/told';
+import { readDay, type Lang } from '../../src/home/today';
+import { nightFromStages } from '../../src/health/sleep';
+import { at, DAYS, rec, TZ } from './log';
+
+const told = (name: string, lang: Lang = 'en', more: ReturnType<typeof rec>[] = []) => { const d = readDay([...DAYS[name].records, ...more], { ...DAYS[name], tz: TZ, lang }), h = homeOf(d); return { ...toldOf(h, d), home: h }; };
+const all = Object.keys(DAYS).flatMap((name) => (['en', 'da'] as const).map((lang) => [name, lang] as const));
+const page = (w: { page?: unknown[] }) => (w.page ?? []) as { title?: string; rows?: { name: string; sub?: string; value: string }[]; tiles?: { title: string; value: string; sub: string }[] }[];
+/** The night with its stages, as a watch tells it: 22:52 to 06:32 with a quarter of an hour awake. */
+const watched = rec('s17', 'sleep', at(17, 6, 32), { source: 'health', start: at(16, 22, 52), end: at(17, 6, 32), ...nightFromStages(([['light', 68], ['deep', 90], ['awake', 15], ['rem', 90], ['light', 197]] as const).map(([stage, min]) => ({ stage, min, at: 0 }))) });
+
+describe('what the native home is told', () => {
+  it('is whole on every day it knows, in both languages', () => {
+    for (const [name, lang] of all) {
+      const t = told(name, lang), text = JSON.stringify(t);
+      expect(text.match(/undefined|NaN|Infinity|"-\d|\d:-/)?.[0], name).toBeUndefined();
+      expect(t.moments[t.now], name).toBeDefined();
+      for (const m of t.moments) expect(m.say.length && m.label !== undefined && (m.line || t.running), `${name} ${m.key}`).toBeTruthy();
+      for (const id of WIDGETS) {
+        const w = t.widgets[id]; expect(w.title && w.tile, `${name} ${id}`).toBeTruthy();
+        expect('none' in w && !!w.none, `${name} ${id}: empty is told as empty, with where to begin`).toBe(!!firstOf(t.home, id));
+        for (const p of page(w as { page?: unknown[] })) { expect(p.rows ? p.rows.length : p.tiles?.length, `${name} ${id}`).toBeGreaterThan(0); for (const r of p.rows ?? []) expect(r.name.trim(), `${name} ${id}`).toBeTruthy(); }
+      }
+      for (const id of ['weight', 'heart'] as const) { const w = t.widgets[id]; if ('points' in w) { expect(w.points.length).toBeGreaterThan(0); for (const [ago] of w.points) expect(ago >= 0 && ago < w.span, `${name} ${id} ${ago} of ${w.span}`).toBe(true); expect(w.dates).toHaveLength(5); } }
+      for (const id of ['steps', 'sleep'] as const) { const w = t.widgets[id]; if ('days' in w) { expect(w.days).toHaveLength(7); for (const x of w.days) expect(!!x.words, `${name} ${id}`).toBe(x.n !== null); } }
+    }
+  });
+  it('is the ordinary Thursday', () => {
+    const { widgets: w } = told('noon'), food = w.food as FoodTold, steps = w.steps as BarsTold, weight = w.weight as TrendTold;
+    expect(w.week).toMatchObject({ tile: '2 of 4', value: 'Pull', short: 'today', sub: '3 sessions in the last 7 days' });
+    expect(food).toMatchObject({ value: '1,780', unit: 'kcal left', next: 'Chicken and rice', sub: '620 of 2,400 eaten' });
+    expect(food.macros.map((m) => `${m.n} ${m.of}`)).toEqual(['38 of 150 g', '– g', '– g']);
+    expect(food.meals.map((m) => `${m.name} ${m.eaten}`)).toEqual(['Skyr and oats true', 'Chicken and rice false', 'Beef and potatoes false']);
+    expect([steps.value, steps.unit, steps.unitMore, steps.usual]).toEqual(['7,000', 'so far', 'today', '8,920 a day']);
+    expect([weight.value, weight.change, weight.since, weight.first]).toEqual(['81.9', '1.3 kg down', 'in 4 weeks', '83.3']);
+    expect(told('noon', 'da').widgets.week).toMatchObject({ tile: '2 af 4', unit: 'i dag', sub: '3 pas de sidste 7 dage' });
+  });
+  it('has the night by its stages when the watch told them, and the week of nights when not', () => {
+    const night = told('wakes', 'en', [watched]).widgets.sleep as NightTold;
+    expect([night.value, night.from, night.until]).toEqual(['7 h 25', '22:52', '06:32']);
+    expect(night.kinds).toEqual([['REM', '1 h 30'], ['Light', '4 h 25'], ['Deep', '1 h 30']]);
+    expect(night.stages.map(([k]) => k)).toEqual([1, 3, 0, 2, 1]);
+    const bars = told('wakes').widgets.sleep as BarsTold;
+    expect([bars.value, bars.unit, bars.usual, bars.than, bars.days.at(-1)!.words]).toEqual(['7 h 40', 'last night', '55 min more', 'than usual', '7:40']);
+    expect(page(bars)[0].tiles!.map((x) => `${x.title} ${x.value}, ${x.sub}`)).toEqual(['Fell asleep 22:52, usually 23:45', 'Woke up 06:32, usually 06:30']);
+  });
+  it('never turns what nobody knows into a zero', () => {
+    const none = told('nothing at all').widgets; for (const id of WIDGETS) expect((none[id] as EmptyTold).none).toBeTruthy();
+    const missed = told('rest day, no last night').widgets.sleep as BarsTold;
+    expect([missed.tile, missed.value, missed.unit]).toEqual(['No night', '6 h 45', 'Wed']);
+    expect(missed.days.slice(-2).map((x) => x.n)).toEqual([null, null]);
+    const later = told('rest day, no last night', 'en', [rec('w1', 'healthDay', at(17, 22), { day: '2026-12-17', steps: 9000 })]).widgets.steps as BarsTold;
+    expect([later.value, later.unit, later.days.at(-1)!.n]).toEqual(['9,000', 'yesterday', null]);
+    const eaten = told('rest day, no last night').widgets.food as FoodTold;
+    expect([eaten.value, eaten.unit, eaten.sub, eaten.macros[0].n]).toEqual(['2,400', 'kcal', 'Nothing logged yet', '–']);
+  });
+  it('counts calories over the goal, and without a goal what was eaten', () => {
+    const more = [rec('big', 'food', at(17, 11), { name: 'Cake', meal: 'snack', dataSource: 'custom', portion: { amount: 1, unit: 'g' }, grams: 1, estimated: false, nutrients: { kcal: 2000 } })];
+    expect(told('noon', 'en', more).widgets.food).toMatchObject({ tile: '220 over', value: '220', unit: 'kcal over' });
+    expect(told('no goals').widgets.food).toMatchObject({ value: '620', unit: 'kcal', unitMore: 'so far', much: 0 });
+  });
+  it('gives a workout under way its own words for the pill', () => {
+    expect(told('training').running).toMatchObject({ name: 'Pull', sets: '1 of 4 sets', go: 'Open', rest: 'Rest', paused: 'Paused' });
+    expect(told('training', 'da').running).toMatchObject({ go: 'Åbn', rest: 'Pause' });
+  });
+  it('one weigh-in is a number, not a line', () => {
+    expect(told('plan, no food or sleep').widgets.weight).toMatchObject({ value: '82', change: '', since: '', points: [[0, 82]] });
+  });
+});

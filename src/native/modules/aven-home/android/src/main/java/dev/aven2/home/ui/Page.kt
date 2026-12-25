@@ -16,8 +16,8 @@ class Page(private val kit: Kit, cards: JSONArray, private val w: Float) {
   init {
     var y = 20f; fun JSONObject.w(k: String, type: String) = optString(k).takeIf { it.isNotEmpty() }?.let { kit.words(it, type) }
     for (i in 0 until cards.length()) { val c = cards.getJSONObject(i); val t = c.optJSONArray("tiles")
-      val k = if (t != null) Card.Two(y, List(t.length()) { j -> t.getJSONObject(j).let { Tile(kit.icon(it.getString("icon")), Tone.valueOf(it.getString("tone").uppercase()), it.w("title", "head3")!!, it.w("value", "tile")!!, it.w("unit", "tileUnit")!!, it.w("sub", "small")!!) } })
-      else c.getJSONArray("rows").let { a -> Card.Rows(y, 16 + 22 + 8 + a.length() * ROW + 16, c.w("title", "head2")!!, c.w("aside", "small"), List(a.length()) { j -> a.getJSONObject(j).let { Row(it.w("name", "row")!!, it.w("sub", "small"), it.w("value", "row")!!) } }) }
+      val k = if (t != null) Card.Two(y, List(t.length()) { j -> t.getJSONObject(j).let { Tile(kit.icon(it.getString("icon")), Tone.valueOf(it.getString("tone").uppercase()), kit.words(it.getString("title"), "head3"), kit.words(it.getString("value"), "tile"), kit.words(it.getString("unit"), "tileUnit"), kit.words(it.getString("sub"), "small")) } })
+      else c.getJSONArray("rows").let { a -> Card.Rows(y, 16 + 22 + 8 + a.length() * ROW + 16, c.w("title", "head2")!!, c.w("aside", "small"), List(a.length()) { j -> a.getJSONObject(j).let { val v = kit.words(it.getString("value"), "row"); val room = w - 2 * side - 32 - v.w - 12; Row(kit.cut(it.getString("name"), "row", room), it.w("sub", "small"), v) } }) }
       all.add(k); y += k.h + gap }
     h = y
   }

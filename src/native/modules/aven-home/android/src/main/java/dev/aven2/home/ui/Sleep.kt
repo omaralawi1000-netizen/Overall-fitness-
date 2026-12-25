@@ -7,11 +7,11 @@ import kotlin.math.max
 import kotlin.math.min
 import org.json.JSONObject
 
-/** Last night: when he was in which sleep. By day the length is the big number on the land, so the widget says how it compares; in the evening it has both. */
+/** Last night: when he was in which sleep (REM on top, then light, then deep); awake is a gap. By day the length is the big number on the land, so the widget says how it compares; in the evening it has both. */
 class Sleep(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "moon") {
   override val tone = Tone.SLEEP; override val graph = 194f
-  override val v = kit.words(o.getString("value"), "number"); private val pre = kit.words(o.getString("pre"), "sub"); private val more = kit.words(o.getString("more"), "mid"); private val than = kit.words(o.getString("than"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
-  private val from = kit.words(o.getString("from"), "small"); private val to = kit.words("to", "small"); private val until = kit.words(o.getString("until"), "small")
+  override val v = kit.words(o.getString("value"), "number"); private val pre = kit.words(o.getString("pre"), "sub"); private val more = kit.words(o.getString("more"), "mid"); private val than = kit.words(o.getString("than"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", minOf(330f, kit.screen - 48)) }
+  private val from = kit.words(o.getString("from"), "small"); private val to = kit.words(o.getString("to"), "small"); private val until = kit.words(o.getString("until"), "small")
   private val kinds = o.getJSONArray("kinds").let { a -> Array(3) { kit.words(a.getJSONArray(it).getString(0), "mini") } }; private val long = o.getJSONArray("kinds").let { a -> Array(3) { kit.words(a.getJSONArray(it).getString(1), "miniBold") } }
   private val stage = o.getJSONArray("stages").let { a -> IntArray(a.length()) { a.getJSONArray(it).getInt(0) } }; private val mins = o.getJSONArray("stages").let { a -> FloatArray(a.length()) { a.getJSONArray(it).getDouble(1).toFloat() } }; private val slept = mins.sum()
 
@@ -29,8 +29,8 @@ class Sleep(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "moon") {
       pen.put(from, if (up) right - until.w - to.w - from.w - 8 else x0, y, Tone.INK2, t, c); pen.put(to, right - until.w - to.w - 4, 15f, Tone.INK2, if (up) t else 0f); pen.put(until, if (up) right - until.w else x1 - until.w * c, y, Tone.INK2, t, c)
     }
     val gap = mix(by(0.4f, 0.5f, 0.6f, 0.6f), 0.6f, p); val round = mix(by(3.2f, 6f, 8f, 10f), 11f, p); fun row(i: Int) = gy + (if (stage[i] == 2) 0 else if (stage[i] == 1) 1 else 2) * rh + rh / 2
-    var x = x0; for (i in 1 until stage.size) { x += mins[i - 1] * u; val a = row(i - 1); val b = row(i); pen.box(x - 0.75f, min(a, b), 1.5f, max(a, b) - min(a, b), 0.75f, Tone.LINK) }
-    x = x0; for (i in stage.indices) { val bw = max(1.6f, mins[i] * u - 2 * gap); pen.box(x + gap, row(i) - bh / 2, bw, bh, min(bh / 2, min(round, bw / 2)), if (stage[i] == 2) Tone.REM else if (stage[i] == 1) Tone.LIGHT else Tone.DEEP); x += mins[i] * u }
+    var x = x0; for (i in 1 until stage.size) { x += mins[i - 1] * u; if (stage[i] == 0 || stage[i - 1] == 0) continue; val a = row(i - 1); val b = row(i); pen.box(x - 0.75f, min(a, b), 1.5f, max(a, b) - min(a, b), 0.75f, Tone.LINK) }
+    x = x0; for (i in stage.indices) { val bw = max(1.6f, mins[i] * u - 2 * gap); if (stage[i] > 0) pen.box(x + gap, row(i) - bh / 2, bw, bh, min(bh / 2, min(round, bw / 2)), if (stage[i] == 2) Tone.REM else if (stage[i] == 1) Tone.LIGHT else Tone.DEEP); x += mins[i] * u }
     val lab = comes(on(0f, 0f, 1f, 1f), p); val side = mix(18f, 24f, p); for (i in 0..2) { val y = gy + i * rh + rh / 2 - 9; pen.put(kinds[i], side, y, Tone.INK2, lab); pen.put(long[i], w - side - long[i].w, y, Tone.INK, lab) }
     saying(pen, say, h, p)
   }

@@ -4,6 +4,9 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const www = process.argv[2], out = path.join(__dirname, '../../../src/native/modules/aven-home/android/src/main/assets/look/shapes.json');
 const box = { document: { querySelectorAll: () => [] } }; vm.createContext(box);
 vm.runInContext(`${fs.readFileSync(path.join(www, 'icons.js'), 'utf8')}\n${fs.readFileSync(path.join(www, 'figs.js'), 'utf8')}\nthis.out = { icon: ICONS, figure: HPF.f }`, box);
+// the sketch's made-up week has only some of the training figures; the rest are the app's own, by the same hand
+const own = vm.runInContext(`(() => { ${fs.readFileSync(path.join(__dirname, '../../../src/native/home/page/figs.js'), 'utf8')}\nreturn FIGS; })()`, box);
+for (const [k, v] of Object.entries(own)) box.out.figure[k] ??= v.replace(/'/g, '"');
 const n = (v) => String(+(+v).toFixed(3));
 function parts(svg) {
   const list = [], around = [{}];

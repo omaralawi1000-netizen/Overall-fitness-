@@ -42,7 +42,7 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: S
   fun lift() = home.lift(fx, fy, t)
 
   fun set(place: String, hour: Double, w: Int, h: Int, d: Float) {
-    val o = org.json.JSONObject(data); o.put("place", place); val now = if (hour < 10) 0 else if (hour < 14) 1 else if (hour < 17.5) 2 else if (hour < 21.5) 3 else 4; o.put("now", now); o.getJSONArray("moments").getJSONObject(now).put("hour", hour)
+    val o = org.json.JSONObject(data); o.put("place", place); val now = if (o.has("key")) o.getInt("now") else if (hour < 10) 0 else if (hour < 14) 1 else if (hour < 17.5) 2 else if (hour < 21.5) 3 else 4; o.put("now", now); if (!o.has("key")) o.getJSONArray("moments").getJSONObject(now).put("hour", hour)   // a real day (key) knows its own
     wall = o.getDouble("base") + hour * 3600e3; home.set(Frame(w / d, h / d, d), o.toString())
   }
   fun run(ms: Int) { repeat(ms / 8) { t += 8.0; wall += 8.0; home.tick(t, wall) } }

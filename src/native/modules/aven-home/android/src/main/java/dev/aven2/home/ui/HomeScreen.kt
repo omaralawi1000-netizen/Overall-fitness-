@@ -103,7 +103,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
 
   /** data: see docs/native-app.md, "What Home is told". */
   fun set(frame: Frame, data: String) {
-    if (data == had && frame === hadFrame) return; val turned = frame !== hadFrame; had = data; hadFrame = frame; val o = JSONObject(data); val t = Told(o); val w = o.getJSONObject("widgets"); val order = o.getJSONArray("all").let { a -> List(a.length()) { a.getString(it) } }.filter { w.has(it) }
+    if (data == had && frame === hadFrame) return; val turned = frame !== hadFrame; had = data; hadFrame = frame; kit.screen = frame.w; val o = JSONObject(data); val t = Told(o); val w = o.getJSONObject("widgets"); val order = o.getJSONArray("all").let { a -> List(a.length()) { a.getString(it) } }.filter { w.has(it) }
     val place = places.places.find { it.prefix == o.getString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon)); words.set(t); coach = t.tabs[4]
     val had = faces.keys.toList(); val new = order.mapNotNull { k -> face(k, w.getJSONObject(k))?.let { k to it } }.toMap(); faces.keys.retainAll(new.keys); for ((k, f) in new) { f.stand(frame.top); faces.getOrPut(k) { FacePiece(k, f, this) }.face = f }; val other = faces.keys.toList() != had
     pages.keys.retainAll(new.keys); for (k in new.keys) { val q = w.getJSONObject(k).optJSONArray("page"); if (q == null) pages.remove(k) else Page(kit, q, frame.w).let { g -> pages.getOrPut(k) { PagePiece(k, { faces.getValue(k).face }, g, this) }.page = g } }
@@ -114,7 +114,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** Nothing of his is open or in his hand: the list may become another one. */
   private val calm get() = !cells.editing && cells.act == null && widgets.opened == null && mine == NONE && cells.tray.v == 0f
   private fun settle() { val l = JSONArray(due ?: return); due = null; if (!cells.editing && widgets.opened == null) load(l); stage.set(rests = widgets.set(stage.frame)) }
-  private fun face(id: String, o: JSONObject): Face? = if (o.has("none")) (when (id) { "week" -> "week" to Tone.DONE; "sleep" -> "moon" to Tone.SLEEP; "weight" -> "scale" to Tone.BODY; "food" -> "food" to Tone.FOOD; "steps" -> "steps" to Tone.STEPS; "heart" -> "heart" to Tone.HEART; else -> null })?.let { (sign, tone) -> Empty(kit, o, sign, tone, stage.frame.w).also { it.tile = o.optString("tile") } } else when (id) { "week" -> Week(kit, o); "sleep" -> Sleep(kit, o); "weight" -> Trend(kit, o, "scale", Tone.BODY, true); "heart" -> Trend(kit, o, "heart", Tone.HEART, false); "food" -> Food(kit, o); "steps" -> Steps(kit, o); else -> null }?.also { it.tile = o.optString("tile") }
+  private fun face(id: String, o: JSONObject): Face? = if (o.has("none")) (when (id) { "week" -> "week" to Tone.DONE; "sleep" -> "moon" to Tone.SLEEP; "weight" -> "scale" to Tone.BODY; "food" -> "food" to Tone.FOOD; "steps" -> "steps" to Tone.STEPS; "heart" -> "heart" to Tone.HEART; else -> null })?.let { (sign, tone) -> Empty(kit, o, sign, tone).also { it.tile = o.optString("tile") } } else when (id) { "week" -> Week(kit, o); "sleep" -> if (o.has("stages")) Sleep(kit, o) else Bars(kit, o, "moon", Tone.SLEEP, Tone.SLEEP_OLD); "weight" -> Trend(kit, o, "scale", Tone.BODY, true); "heart" -> Trend(kit, o, "heart", Tone.HEART, false); "food" -> Food(kit, o); "steps" -> Bars(kit, o, "steps", Tone.STEPS, Tone.STEPS_OLD); else -> null }?.also { it.tile = o.optString("tile") }
 
   // ---------- one picture ----------
   private var sum = 0f; private var quiet = 0
@@ -127,7 +127,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
     val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now; if (due != null && calm) settle(); next?.let { if (widgets.opened == null) { next = null; if (it in cells.all) open(it) } }
-    stage.tick(now, wall); waited(now); atEdge(now); widgets.step(dt, now); words.step(dt); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); for (p in pages.values) p.step(); close.step(); span.step(); words.under = span.o; rest()
+    stage.tick(now, wall); waited(now); atEdge(now); widgets.step(dt, now); words.step(dt, wall); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); for (p in pages.values) p.step(); close.step(); span.step(); words.under = span.o; rest()
   }
   private val used = HashSet<String>()
   /** Every face goes to the widget it stands on; of a stack that is being turned two are seen. */
@@ -195,7 +195,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
       LIST -> { val still = stage.lift(x, y, t, ok); if (!still || !tap) return null
         if (cells.editing) { if (c == null) leave(t) else if (low) cells.takeAway(c) else { stage.feel(5); cells.chosen = c }; return null }
         if (caught) return null; if (c != null) { if (faces[c.id]?.face is Empty) { stage.feel(5); return "first:${c.id}" }; open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
-        if (stage.list.v < 0.1f && y > f.pillY && y < f.foot) { if (x > f.w - 112) return "go"; stage.rest(1) } }
+        if (stage.list.v < 0.1f && y > f.pillY && y < f.foot) { if (x > f.w - 112 && words.goes) return "go"; stage.rest(1) } }
     }
     return null
   }

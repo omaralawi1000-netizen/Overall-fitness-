@@ -94,7 +94,7 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   // ---------- one picture ----------
   private fun part(x: Float, k: Int, n: Int): Float { val s = if (n > 1) 0.30f else 0f; return clamp(x * (1 + s) - s * k / max(1, n - 1)) }
   private fun fill(s: Slot, layer: Int, i: Int, k0: Int, x: Float, rise: Boolean, x0: Float?, extra: ((Int) -> Float)? = null, gone: Float = 0f) {   // x: 0 standing, 1 gone behind the land; rise: its first digits are the first up
-    val t = texts[layer]; if (t == null) { s.on = false; return }; val n = t.g.size; val hv = hide.v; val left = x0 ?: ((k0 - track.pos.v) * track.side + track.shift.v)
+    val t = texts[layer]; if (t == null || t.text.isEmpty()) { s.on = false; return }; val n = t.g.size; val hv = hide.v; val left = x0 ?: ((k0 - track.pos.v) * track.side + track.shift.v)
     s.on = true; s.text = t; s.layer = layer; s.k = size; s.skyX = left + 24; s.x = left + x(i)
     s.al = 1 - small * (1 - (1 - sm(0.05f, 0.8f, x)) * (1 - sm(0f, 0.5f, hv)) * (1 - sm(0f, 0.6f, gone)))
     for (q in 0 until min(8, n)) { val c = extra?.invoke(q) ?: 0f

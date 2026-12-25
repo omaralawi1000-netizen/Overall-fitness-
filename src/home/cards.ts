@@ -16,7 +16,7 @@ import type { Practice, Workout } from '../progress/read';
 import { HEALTH_GOALS } from './numbers';
 import type { Press } from './moments';
 import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, NUMBERS, onDay, planOn, routineLine, sessionsOf, shortDate, span, sportWord, weekCount, weekday, type Day } from './today';
-import { usualPractice } from './usual';
+import { usualMinutes, usualPractice } from './usual';
 
 /** The training figures (src/native/home/page/figs.js). */
 export type Figure = 'push' | 'pull' | 'legs' | 'upper' | 'full' | 'rest' | 'run' | 'bike' | 'wrestle' | 'row' | 'move';
@@ -27,6 +27,8 @@ export interface WeekRow {
   state: 'done' | 'now' | 'next';
   /** in the open list: the day and what it is, and at the right a time */
   sub: string; right: string;
+  /** the day it is on, and how long it took or usually takes ('' when nobody knows) */
+  on: string; long: string;
 }
 export interface Week { t: string; say: string[]; rows: WeekRow[]; /** instead of the rows, when there are none, and where a tap on it goes then */ none: string; go?: Press }
 
@@ -70,11 +72,12 @@ const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(',
 /** The last thing done, today, and what comes: five in all, fewer when less is known. */
 export function week(d: Day): Week {
   const { L } = d, t = L('Your week', 'Din uge');
-  type Row = Omit<WeekRow, 'day'> & { on: string; time?: string };
-  const lifted = (w: Workout, state: Row['state'] = 'done'): Row => ({ on: w.day, fig: figureOf(d, w.name, w.lifts.map((l) => l.exerciseId)), name: w.name.trim() || L('Workout', 'Træning'), state, sub: join(cap(dayName(d, w.day)), w.minutes.value ? lengthOf(d, w.minutes.value) : undefined), right: '' });
-  const practised = (p: Practice): Row => ({ on: p.day, fig: SPORT[p.type] ?? 'move', name: p.name ?? sportWord(d, p.type), state: 'done', sub: join(cap(dayName(d, p.day)), p.minutes.value ? lengthOf(d, p.minutes.value) : undefined), right: '' });
+  type Row = Omit<WeekRow, 'day'> & { time?: string };
+  const long = (min?: number | null) => (min ? lengthOf(d, min) : '');
+  const lifted = (w: Workout, state: Row['state'] = 'done'): Row => ({ on: w.day, fig: figureOf(d, w.name, w.lifts.map((l) => l.exerciseId)), name: w.name.trim() || L('Workout', 'Træning'), state, sub: join(cap(dayName(d, w.day)), long(w.minutes.value)), right: '', long: long(w.minutes.value) });
+  const practised = (p: Practice): Row => ({ on: p.day, fig: SPORT[p.type] ?? 'move', name: p.name ?? sportWord(d, p.type), state: 'done', sub: join(cap(dayName(d, p.day)), long(p.minutes.value)), right: '', long: long(p.minutes.value) });
   const planned = (i: PlannedItem, state: Row['state']): Row => ({ on: i.day, fig: i.routine ? figureOf(d, i.routine.name, i.routine.items.map((x) => x.exerciseId)) : SPORT[i.sport!] ?? 'move', name: itemName(d, i), state,
-    sub: join(cap(dayName(d, i.day)), i.routine ? routineLine(d, i.routine) : usualFor(d, i)), right: i.time ?? '', ...(i.time ? { time: i.time } : {}) });
+    sub: join(cap(dayName(d, i.day)), i.routine ? routineLine(d, i.routine) : usualFor(d, i)), right: i.time ?? '', long: long(i.routine ? usualMinutes(d.t, i.routine.id) : usualPractice(d.t, i.sport!)), ...(i.time ? { time: i.time } : {}) });
 
   const from = addDays(d.key, -14), recent = (day: string) => day >= from && day < d.key;
   const before: Row[] = [...d.t.workouts.filter((w) => recent(w.day)).map((w) => ({ at: w.at, row: lifted(w) })), ...d.t.practices.filter((p) => recent(p.day) && p.sport && !p.partOf).map((p) => ({ at: p.startAt ?? 0, row: practised(p) }))]
@@ -82,12 +85,12 @@ export function week(d: Day): Week {
   const mine = sessionsOf(d), first = mine.find((s) => !s.done);
   const today: Row[] = mine.map((s) => (s.workout ? lifted(s.workout) : s.practice ? practised(s.practice) : planned(s.item!, s === first ? 'now' : 'next')));
   const plan = planOn(d, d.key), any = d.plan.some((p) => p.items.length);
-  if (!today.length && (plan.pause || plan.free === 'rest' || plan.items.length) && any) today.push({ on: d.key, fig: 'rest', name: plan.pause ? L('A break', 'Pause') : L('Rest day', 'Hviledag'), state: 'now', sub: cap(dayName(d, d.key)), right: '' });
+  if (!today.length && (plan.pause || plan.free === 'rest' || plan.items.length) && any) today.push({ on: d.key, fig: 'rest', name: plan.pause ? L('A break', 'Pause') : L('Rest day', 'Hviledag'), state: 'now', sub: cap(dayName(d, d.key)), right: '', long: '' });
   const ahead: Row[] = d.plan.filter((p) => p.day > d.key).flatMap((p) => p.items).filter((i) => i.state === 'planned').map((i) => planned(i, 'next'));
   // one that is done, then today, then what comes; with less ahead, more of what is done
   const room = 5 - Math.min(4, today.length), shown = ahead.slice(0, Math.max(0, room - (before.length ? 1 : 0)));
   const rows = [...before.slice(-Math.max(before.length ? 1 : 0, 5 - Math.min(5, today.length + shown.length))), ...today, ...shown].slice(0, 5);
-  const list = rows.map(({ on, time, ...r }, i) => ({ ...r, day: i && rows[i - 1].on === on ? time ?? '' : dayShort(d, on) }));
+  const list = rows.map(({ time, ...r }, i) => ({ ...r, day: i && rows[i - 1].on === r.on ? time ?? '' : dayShort(d, r.on) }));
 
   const count = weekCount(d), done = Number(count.n), of = d.plan.filter((p) => d.t.weekOf(p.day) === d.t.weekOf(d.key)).flatMap((p) => p.items).filter((i) => i.state !== 'off').length;
   const next = nextSession(d), then = next ? L(`${itemName(d, next)} ${onDay(d, next.day)}${next.time && dayName(d, next.day) === L('today', 'i dag') ? ` at ${next.time}` : ''}.`, `${itemName(d, next)} ${onDay(d, next.day)}.`) : '';

@@ -61,8 +61,8 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   /** A small graph beside the name: never over it. */
   protected fun besideName(wide: Float) = max(rest - wide, 42 + name.w * 15 / 28 + 10)
   /** The number and its unit, the same in every widget. */
-  protected fun pair(pen: Pen, v: Words, u: Words, h: Float, p: Float, gap: Float = 5f, two: Boolean = false, more: Words? = null) {
-    val s = 22 / v.style.size; val y = valueY(h, two); val q = fast(p); pen.put(v, mix(18f, spots.number[0], p), mix(y, spots.number[1], q), Tone.INK, 1f, mix(s, 1f, p))
+  protected fun pair(pen: Pen, v: Words, u: Words, h: Float, p: Float, gap: Float = 5f, two: Boolean = false, more: Words? = null, y: Float = valueY(h, two)) {
+    val s = 22 / v.style.size; val q = fast(p); pen.put(v, mix(18f, spots.number[0], p), mix(y, spots.number[1], q), Tone.INK, 1f, mix(s, 1f, p))
     val x = mix(18 + v.w * s + (if (u.text == "%") 3f else gap), spots.number[0] + v.w + 8, p); val uy = mix(y + 6, spots.unit[1], q); val us = mix(0.7f, 1f, p); pen.put(u, x, uy, Tone.INK2, 1f, us)
     if (more != null) { val all = kit.words("${u.text} ${more.text}", "unit").w; val fits = if (18 + v.w * s + gap + all * 0.7f <= (screen - 40) / 2 - 16) 1f else 0f; pen.put(more, x + (all - more.w) * us, uy, Tone.INK2, comes(on(fits, fits, 1f, 1f), p), us) }   // the rest of its words: not on a half-wide one where they would come too near its edge
   }

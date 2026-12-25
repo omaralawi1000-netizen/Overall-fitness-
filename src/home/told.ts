@@ -1,0 +1,213 @@
+/**
+ * What the native home is told (src/native/modules/aven-home): the day of src/home/home.ts, and every widget it can
+ * show with the page it opens into, as plain data with each word and number ready to draw. The home knows no records and
+ * no rules. Nothing here is made up: what nobody measured or logged is left out or said to be missing, never a zero.
+ */
+import type { HealthDay } from '../engine/model';
+import { targetsOn } from '../engine/target-days';
+import { addDays, diffDays, weekdayOf } from '../engine/time';
+import { weightTrend } from '../engine/bodyweight';
+import { sleepingHeart } from '../health/heart';
+import { live, type Night } from '../health/sleep';
+import { stepsNow } from '../health/steps';
+import { loggedName } from '../food/library';
+import { average, foodByDay } from '../food/totals';
+import { goals } from '../progress/goals';
+import type { CardKey } from './cards';
+import type { HomeDay, Running } from './home';
+import type { MomentKey, Pill, Press } from './moments';
+import { HEALTH_GOALS } from './numbers';
+import { slotName } from './say';
+import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, onDay, sessionsOf, shortDate, span, sportWord, weekday, type Day, type Lang } from './today';
+import { mealName, slotOf, type Slot } from './usual';
+
+export type WidgetKey = 'week' | 'sleep' | 'weight' | 'food' | 'steps' | 'heart';
+export const WIDGETS: WidgetKey[] = ['week', 'sleep', 'weight', 'food', 'steps', 'heart'];
+type Sign = 'run' | 'flash' | 'moon' | 'heart' | 'steps' | 'scale' | 'food' | 'goal' | 'bell' | 'week';
+type Colour = 'sleep' | 'heart' | 'steps' | 'fit' | 'body' | 'food' | 'done';
+export interface Row { name: string; sub?: string; value: string }
+/** What a page has under the widget that grew into it: two tiles beside each other, or a list. */
+export type PageCard = { tiles: { icon: Sign; tone: Colour; title: string; value: string; unit: string; sub: string }[] } | { title: string; aside?: string; rows: Row[] };
+interface Base { title: string; /** the one thing it says of itself where little fits */ tile: string; say?: string; page?: PageCard[] }
+/** Nothing to read in it yet: one sentence about how it gets there. */
+export interface EmptyTold { title: string; tile: string; none: string }
+/** Seven days, today last; null: nobody knows. `usual` and `than`: how it compares. */
+export interface BarsTold extends Base { value: string; unit: string; unitMore?: string; usual: string; than: string; days: { n: number | null; day: string; words: string }[] }
+/** Something read now and then: [days ago, value], over `span` days. `least`: the smallest difference that fills the graph. */
+export interface TrendTold extends Base { value: string; unit: string; change: string; since: string; first: string; dates: string[]; span: number; least: number; points: [number, number][] }
+export interface NightTold extends Base { value: string; pre: string; more: string; than: string; from: string; until: string; to: string; /** REM, light, deep */ kinds: [string, string][]; /** 0 awake, 1 light, 2 REM, 3 deep; minutes */ stages: [number, number][] }
+export interface FoodTold extends Base { value: string; unit: string; unitMore?: string; next: string; about: string; sub: string; much: number; macros: { name: string; n: string; of: string; much: number }[]; meals: { name: string; what: string; kcal: string; eaten: boolean }[] }
+export interface WeekTold extends Base { value: string; short: string; unit: string; sub: string; days: { figure: string; day: string; name: string; when: string; about: string; state: 'done' | 'now' | ''; off: number }[] }
+export interface MomentTold { key: MomentKey; hour: number; number: string; unit: string; label: string; say: string[]; line: string; more: string; go?: string; quiet?: true; later?: string; done?: true }
+export interface Told {
+  lang: Lang; key: string; date: string; base: number; now: number; moments: MomentTold[]; running?: Running & { go: string; rest: string; paused: string }; finished?: { id: string; at: number };
+  away: { now: string; in: string; ago: string; h: string; min: string }; tabs: string[]; all: WidgetKey[]; edit: Record<string, string | string[]>;
+  widgets: { week: WeekTold | EmptyTold; sleep: NightTold | BarsTold | EmptyTold; weight: TrendTold | EmptyTold; food: FoodTold | EmptyTold; steps: BarsTold | EmptyTold; heart: TrendTold | EmptyTold };
+}
+
+// ── small things all of them use ───────────────────────────
+
+const NB = '\u00a0';
+/** What belongs together stays on one line: "8 reps", "at 15:20", "i dag". */
+const tie = (s: string) => s.replace(/(\d) (?=\p{L})/gu, `$1${NB}`).replace(/\b(h|t|kl\.) (?=\d)/g, `$1${NB}`).replace(/\b([Ii]) (?=(?:dag|morgen|går|aften|nat)\b)/g, `$1${NB}`);
+/** A day where little fits: "yesterday", "Wed". */
+const shortly = (d: Day, day: string) => (diffDays(d.cal, day) < 2 ? dayName(d, day) : d.L(short(d, day), short(d, day).toLowerCase()));
+const weekOf = (d: Day) => [6, 5, 4, 3, 2, 1, 0].map((n) => addDays(d.key, -n));
+const short = (d: Day, day: string) => weekday(d, day).slice(0, 3);
+const list = (title: string, rows: (Row | false | undefined)[], aside?: string): PageCard[] => { const has = rows.filter((r): r is Row => !!r); return has.length ? [{ title, ...(aside ? { aside } : {}), rows: has }] : []; };
+const pageOf = (...cards: PageCard[][]) => { const page = cards.flat(); return page.length ? { page } : {}; };
+/** Five days under a graph of `span` days, today last. */
+const datesOf = (d: Day, long: number) => [4, 3, 2, 1, 0].map((i) => (i ? shortDate(d, addDays(d.key, -Math.round((long * i) / 4))) : cap(dayName(d, d.key))));
+
+// ── the week ───────────────────────────────────────────────
+
+function week(d: Day, h: HomeDay): WeekTold | EmptyTold {
+  const { L } = d, w = h.week;
+  if (w.go || !w.rows.length) return { title: w.t, tile: L('Pick a program', 'Vælg et program'), none: w.none };
+  const mine = sessionsOf(d), first = mine.find((s) => !s.done), next = first ? undefined : nextSession(d);
+  const mineWeek = d.t.weekOf(d.key), done = d.t.workouts.filter((x) => d.t.weekOf(x.day) === mineWeek).length + d.t.practices.filter((p) => p.sport && !p.partOf && d.t.weekOf(p.day) === mineWeek).length;
+  const planned = d.plan.filter((p) => d.t.weekOf(p.day) === mineWeek).flatMap((p) => p.items).filter((i) => i.state !== 'off').length;
+  const lately = d.t.workouts.filter((x) => diffDays(d.key, x.day) < 7 && x.day <= d.key).length + d.t.practices.filter((p) => p.sport && !p.partOf && diffDays(d.key, p.day) < 7 && p.day <= d.key).length;
+  const time = first?.timed && d.real < first.end ? clockAt(first.at) : undefined, at = (t: string) => L(`at ${t}`, `kl. ${t}`);
+  const what = first ? { value: first.name, short: time ?? L('today', 'i dag'), unit: time ? `${L('today', 'i dag')} ${at(time)}` : L('today', 'i dag') }
+    : next ? { value: itemName(d, next), short: diffDays(next.day, d.cal) > 1 ? L(short(d, next.day), short(d, next.day).toLowerCase()) : dayName(d, next.day), unit: `${onDay(d, next.day)}${next.time ? ` ${at(next.time)}` : ''}` }
+      : { value: num(d, done), short: L('done', 'klaret'), unit: L('done this week', 'klaret i denne uge') };
+  const when = (day: string, t: string) => (day === d.cal && t ? t : [cap(dayName(d, day)), t].filter(Boolean).join(' '));
+  const longs = new Map(w.rows.filter((r) => r.long).map((r) => [r.name, r.long]));
+  const ahead = d.plan.filter((p) => p.day > d.key).flatMap((p) => p.items).filter((i) => i.state === 'planned').slice(0, 6);
+  const past = [...d.t.workouts.map((x) => ({ day: x.day, at: x.at, name: x.name.trim() || L('Workout', 'Træning'), min: x.minutes.value })), ...d.t.practices.filter((p) => p.sport && !p.partOf).map((p) => ({ day: p.day, at: p.startAt ?? 0, name: p.name ?? sportWord(d, p.type), min: p.minutes.value }))]
+    .filter((x) => x.day <= d.key).sort((a, b) => (a.day === b.day ? b.at - a.at : a.day < b.day ? 1 : -1)).slice(0, 5);
+  return { title: w.t, tile: planned >= done && planned ? L(`${done} of ${planned}`, `${done} af ${planned}`) : L(`${done} done`, `${done} klaret`), ...what,
+    sub: L(`${lately} session${lately === 1 ? '' : 's'} in the last 7 days`, `${lately} pas de sidste 7 dage`), say: tie(w.say[0]),
+    days: w.rows.map((r) => ({ figure: r.fig, day: r.day, name: r.name, when: r.state === 'done' ? cap(dayName(d, r.on)) : when(r.on, r.right), about: r.long, state: r.state === 'next' ? '' : r.state, off: diffDays(r.on, d.key) })),
+    ...pageOf(list(L('Coming up', 'På vej'), ahead.map((i) => ({ name: itemName(d, i), sub: cap(dayName(d, i.day)) + (i.time ? ` ${at(i.time)}` : ''), value: longs.get(itemName(d, i)) ?? '' }))),
+      list(L('Done lately', 'Klaret for nylig'), past.map((x) => ({ name: x.name, sub: cap(dayName(d, x.day)), value: x.min ? lengthOf(d, x.min) : '' })))) };
+}
+
+// ── sleep ──────────────────────────────────────────────────
+
+const KIND = { awake: 0, light: 1, rem: 2, deep: 3 } as const;
+/** The night's stages in order; undefined when the source didn't tell them for (nearly) the whole night. */
+function stagesOf(n: Night): [number, number][] | undefined {
+  const all = n.stageList; if (!all?.length) return undefined;
+  const min = all.reduce((a, s) => a + s.min, 0), blind = all.reduce((a, s) => a + (s.stage === 'asleep' ? s.min : 0), 0);
+  if (blind > min * 0.1 || !all.some((s) => s.stage === 'deep' || s.stage === 'rem')) return undefined;
+  const out: [number, number][] = [];
+  for (const s of all) { const k = s.stage === 'asleep' ? 0 : KIND[s.stage], last = out.at(-1); if (last && (last[0] === k || s.min < 1)) last[1] += s.min; else out.push([k, s.min]); }
+  return out.map(([k, m]) => [k, Math.round(m * 10) / 10]);
+}
+function sleep(d: Day, h: HomeDay): NightTold | BarsTold | EmptyTold {
+  const { L } = d, card = h.cards.sleep, title = L('Sleep', 'Søvn');
+  if (card.go) return { title, tile: L('No nights yet', 'Ingen nætter endnu'), none: card.say[0] };
+  const ln = d.sleep.lastNight, n = ln.state === 'known' ? ln.night : undefined, normal = d.sleep.normal, by = new Map(d.nights.map((x) => [x.day, x.minutes])), off = n && normal ? n.minutes - normal.minutes : undefined, near = off !== undefined && Math.abs(off) < 15;
+  const timed = n && n.start !== undefined && n.end !== undefined && !n.napsInside ? { from: clockAt((d.hourOf(n.start) + 24) % 24), until: clockAt((d.hourOf(n.end) + 24) % 24) } : undefined;
+  const more = off === undefined ? '' : near ? L('Your usual', 'Som normalt') : `${lengthOf(d, Math.round(Math.abs(off) / 5) * 5)} ${off > 0 ? L('more', 'mere') : L('less', 'mindre')}`, than = off === undefined ? '' : near ? L('night', 'nat') : L('than usual', 'end normalt');
+  const usual = (m?: number) => (m === undefined ? '' : L(`usually ${clockAt(m / 60)}`, `normalt ${clockAt(m / 60)}`)), nights = d.nights.filter((x) => x.day < d.key).slice(0, 6);
+  const page = pageOf(timed ? [{ tiles: [{ icon: 'moon', tone: 'sleep', title: L('Fell asleep', 'Faldt i søvn'), value: timed.from, unit: '', sub: usual(normal?.bed) }, { icon: 'bell', tone: 'sleep', title: L('Woke up', 'Vågnede'), value: timed.until, unit: '', sub: usual(normal?.wake) }] }] : [],
+    list(L('The nights before', 'Nætterne før'), nights.map((x) => ({ name: cap(dayName(d, x.day)), value: lengthOf(d, x.minutes) })), normal && L(`usually ${lengthOf(d, normal.minutes)}`, `normalt ${lengthOf(d, normal.minutes)}`)));
+  const stages = n && timed && stagesOf(n), sum = (k: number) => lengthOf(d, stages!.reduce((a, [x, m]) => a + (x === k ? m : 0), 0));
+  if (n && timed && stages) return { title, tile: span(n.minutes), value: lengthOf(d, n.minutes), pre: L('You slept', 'Du sov'), more: more || lengthOf(d, n.minutes), than: than || L('last night', 'i nat'), say: tie(card.say[0]), ...timed, to: L('to', 'til'), kinds: [['REM', sum(2)], [L('Light', 'Let'), sum(1)], [L('Deep', 'Dyb'), sum(3)]], stages, ...page };
+  // a night without stages: the week's nights beside each other. Without last night: the newest one there is, by its own day
+  const newest = n ?? d.nights[0], value = lengthOf(d, newest.minutes);
+  return { title, tile: n ? span(n.minutes) : card.v, value, unit: n ? L('last night', 'i nat') : shortly(d, newest.day), usual: n ? more : '', than: n ? than : '', say: tie(card.say[0]), days: weekOf(d).map((x) => ({ n: by.get(x) ?? null, day: x === d.cal ? L('Today', 'I dag') : short(d, x), words: by.has(x) ? span(by.get(x)!) : '' })), ...page };
+}
+
+// ── weight ─────────────────────────────────────────────────
+
+function weight(d: Day, h: HomeDay): TrendTold | EmptyTold {
+  const { L } = d, card = h.cards.weight, title = L('Weight', 'Vægt'), u = d.unit;
+  const all = [...d.t.weights.keys()].filter((x) => x <= d.key).sort(), kg = (x: string) => d.t.weights.get(x)!.kg;
+  if (!all.length) return { title, tile: L('Add your first', 'Skriv din første'), none: card.say[0] };
+  // four weeks; further back only when there is nothing to draw a line between in them
+  const long = [28, 84, 365].find((n) => all.filter((x) => diffDays(d.key, x) < n).length > 1) ?? Math.max(28, Math.min(365, diffDays(d.key, all.at(-1)!) + 7));
+  const days = all.filter((x) => diffDays(d.key, x) < long), shown = days.length ? days : [all.at(-1)!], first = shown[0], now = shown.at(-1)!, by = kg(now) - kg(first), one = shown.length < 2, still = Math.abs(by) < 0.1;
+  const trend = weightTrend(d.t.weights, d.key), rate = trend?.kgPerWeek ?? 0, goal = goals(d.t).find((g) => g.kind === 'weight' && g.target !== undefined && g.pace !== 'done' && g.pace !== 'dropped')?.target ?? d.settings?.body?.goalWeightKg, ago = diffDays(d.key, first);
+  return { title, tile: `${kilos(d, kg(now))} ${u}`, value: kilos(d, kg(now)), unit: u, change: one ? '' : still ? L('Steady', 'Stabil') : L(`${kilos(d, Math.abs(by))} ${u} ${by < 0 ? 'down' : 'up'}`, `${kilos(d, Math.abs(by))} ${u} ${by < 0 ? 'ned' : 'op'}`),
+    since: one ? (now === d.key ? '' : onDay(d, now)) : ago >= 25 && ago < 28 ? L('in 4 weeks', 'på 4 uger') : L(`since ${shortDate(d, first)}`, `siden ${shortDate(d, first)}`), say: tie(card.say[0]), first: kilos(d, kg(first)), dates: datesOf(d, long), span: long, least: 0.4,
+    points: shown.map((x) => [diffDays(d.key, x), Math.round(kg(x) * 100) / 100]),
+    ...pageOf(list(L('Where it’s going', 'Hvor det går hen'), [trend && { name: L('Your pace', 'Dit tempo'), value: Math.abs(rate) < 0.1 ? L('Steady', 'Stabil') : L(`${kilos(d, Math.abs(rate))} ${u} ${rate < 0 ? 'down' : 'up'} a week`, `${kilos(d, Math.abs(rate))} ${u} ${rate < 0 ? 'ned' : 'op'} om ugen`) }, goal !== undefined && { name: L('Your goal', 'Dit mål'), value: `${kilos(d, goal)} ${u}` },
+      goal !== undefined && Math.abs(goal - kg(now)) >= 0.1 && { name: L('To go', 'Mangler'), value: `${kilos(d, Math.abs(goal - kg(now)))} ${u}` }]),
+      list(L('Weigh-ins', 'Vejninger'), all.slice(-6).reverse().map((x) => ({ name: cap(dayName(d, x)), value: `${kilos(d, kg(x))} ${u}` })))) };
+}
+
+// ── food ───────────────────────────────────────────────────
+
+function food(d: Day, h: HomeDay): FoodTold | EmptyTold {
+  const { L } = d, card = h.cards.food, title = L('Food', 'Mad');
+  if (card.go) return { title, tile: L('Nothing yet', 'Intet endnu'), none: L('Log what you eat and your day shows here.', 'Log, hvad du spiser, så står din dag her.') };
+  const by = foodByDay(d.records, d.dayStart, addDays(d.key, -7), d.key), sum = by.get(d.key), kcal = sum?.sum.kcal === undefined ? undefined : Math.round(sum.sum.kcal), least = !!sum?.missing.includes('kcal');
+  const aims = targetsOn(d.settings, d.key), goal = d.kcalGoal && Math.round(d.kcalGoal), left = goal ? goal - (kcal ?? 0) : 0, over = d.cal !== d.key, avg = average([1, 2, 3, 4, 5, 6, 7].flatMap((n) => by.get(addDays(d.key, -n)) ?? []), 'kcal');
+  const eaten = d.foods.filter((f) => f.day === d.key), mine = (s: Slot) => eaten.filter((f) => slotOf(f.food) === s).map((f) => f.food), SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+  const usualAt = (s: Slot) => ({ breakfast: 7.5, lunch: 12, dinner: 19, snack: 15 })[s], hour = (s: Slot) => { const m = mine(s); return m.length ? Math.min(...m.map((f) => d.hourOf(f.at))) : (d.mealTimes[s] ?? usualAt(s) * 60) / 60; };
+  const meals = SLOTS.filter((s) => s !== 'snack' || mine(s).length).map((s) => { const m = mine(s), u = d.meals[s], k = m.length && m.every((f) => f.nutrients.kcal !== undefined) ? Math.round(m.reduce((a, f) => a + f.nutrients.kcal!, 0)) : !m.length && !d.fed ? u?.kcal : undefined;
+    return { slot: s, at: hour(s), name: m.length ? mealName(m, d.lang) : u && !d.fed ? u.name[d.lang] : slotName(d, s), what: m.length || (u && !d.fed) ? slotName(d, s) : L('Not logged', 'Ikke logget'), kcal: k === undefined ? '' : num(d, k), eaten: m.length > 0, usual: !m.length && !!u && !d.fed }; }).sort((a, b) => a.at - b.at);
+  const next = over ? undefined : meals.find((m) => m.usual && m.at > d.real - 1.5), three = meals.slice(Math.max(0, Math.min(meals.length - 3, meals.findIndex((m) => !m.eaten) < 0 ? 9 : meals.findIndex((m) => !m.eaten) - 1)));
+  const macro = (name: string, k: 'protein' | 'carbs' | 'fat') => { const v = sum?.sum[k], aim = aims[k]; return { name, n: v === undefined ? '–' : num(d, Math.round(v)), of: aim ? L(`of ${num(d, Math.round(aim))} g`, `af ${num(d, Math.round(aim))} g`) : 'g', much: aim && v !== undefined ? Math.round((v / aim) * 1000) / 1000 : 0 }; };
+  const on = onDay(d, d.key), all = L('at least ', 'mindst '), ate = kcal === undefined ? L('Nothing logged yet', 'Intet logget endnu') : goal ? cap(L(`${least ? all : ''}${num(d, kcal)} of ${num(d, goal)} eaten`, `${least ? all : ''}${num(d, kcal)} af ${num(d, goal)} spist`)) : cap(L(`${least ? all : ''}${num(d, kcal)} eaten`, `${least ? all : ''}${num(d, kcal)} spist`));
+  const head = over ? { value: kcal === undefined ? L('Nothing', 'Intet') : num(d, kcal), unit: kcal === undefined ? L('logged', 'logget') : 'kcal', unitMore: on }
+    : goal ? (kcal === undefined ? { value: num(d, goal), unit: 'kcal', unitMore: L('for today', 'til i dag') } : left >= 0 ? { value: num(d, left), unit: L('kcal left', 'kcal igen') } : { value: num(d, -left), unit: L('kcal over', 'kcal over') })
+      : kcal !== undefined ? { value: num(d, kcal), unit: 'kcal', unitMore: L('so far', 'indtil nu') } : { value: L('Nothing', 'Intet'), unit: L('logged', 'logget'), unitMore: L('today', 'i dag') };
+  const foods = [...eaten].sort((a, b) => a.food.at - b.food.at).slice(-10);
+  return { title, tile: over || kcal === undefined ? (kcal === undefined ? L('Nothing yet', 'Intet endnu') : `${num(d, kcal)} kcal`) : goal ? `${num(d, Math.abs(left))} ${left >= 0 ? L('left', 'igen') : L('over', 'over')}` : `${num(d, kcal)} kcal`, ...head, next: next?.name ?? '', about: next ? L('next', 'næste') : '', sub: ate, say: tie(card.say[0]), much: goal && kcal !== undefined ? Math.round((kcal / goal) * 1000) / 1000 : 0,
+    macros: [macro('Protein', 'protein'), macro(L('Carbs', 'Kulhydrat'), 'carbs'), macro(L('Fat', 'Fedt'), 'fat')], meals: three.map(({ name, what, kcal: k, eaten: e }) => ({ name, what, kcal: k, eaten: e })),
+    ...pageOf(list(over ? cap(on) : L('Eaten today', 'Spist i dag'), foods.map((f) => ({ name: loggedName(f.food, d.lang), sub: slotName(d, slotOf(f.food)), value: f.food.nutrients.kcal === undefined ? '' : num(d, Math.round(f.food.nutrients.kcal)) })), foods.length ? 'kcal' : undefined),
+      list(L('The last 7 days', 'De sidste 7 dage'), [avg && { name: L('On average', 'I snit'), sub: L(`${avg.days} logged day${avg.days === 1 ? '' : 's'}`, `${avg.days} ${avg.days === 1 ? 'logget dag' : 'loggede dage'}`), value: num(d, avg.value) }, !!goal && { name: L('Your goal', 'Dit mål'), value: num(d, goal) }], 'kcal')) };
+}
+
+// ── steps ──────────────────────────────────────────────────
+
+function steps(d: Day, h: HomeDay): BarsTold | EmptyTold {
+  const { L } = d, card = h.cards.move, title = L('Steps', 'Skridt');
+  if (card.go) return { title, tile: L('No steps yet', 'Ingen skridt endnu'), none: card.say[0] };
+  const known = stepsNow(d.records, { today: d.key, now: d.now, tz: d.tz }), by = new Map(known.days.map((x) => [x.day, x.steps])), now = known.today, days = weekOf(d), before = days.slice(0, 6).flatMap((x) => by.get(x) ?? []), over = d.cal !== d.key;
+  const week = days.map((x) => ({ n: (x === d.key ? now : by.get(x)) ?? null, day: x === d.cal ? L('Today', 'I dag') : short(d, x) })), avg = before.length > 1 ? Math.round(mean(before)) : undefined, newest = known.days.at(-1);
+  const rows = live<HealthDay>(d.records, 'healthDay').filter((x) => x.day && x.day <= d.key), top = (xs: { day: string; steps: number }[]) => xs.reduce<{ day: string; steps: number } | undefined>((a, x) => (!a || x.steps > a.steps ? x : a), undefined);
+  const seven = days.flatMap((x) => { const n = x === d.key ? now : by.get(x); return n === undefined ? [] : [{ day: x, steps: n }]; }), best = top(seven), ever = top(rows.flatMap((x) => (x.steps ? [{ day: x.day!, steps: x.steps }] : [])));
+  const full = new Map(rows.filter((x) => days.slice(0, 6).includes(x.day!)).sort((a, b) => a.updatedAt - b.updatedAt).map((x) => [x.day!, x])), km = [...full.values()].flatMap((x) => (x.distanceM ? [x.distanceM] : [])), burnt = [...full.values()].flatMap((x) => (x.activeKcal ? [x.activeKcal] : []));
+  const miles = d.settings?.units.distance === 'mi', far = (m: number) => num(d, m / (miles ? 1609.34 : 1000), 1), a = L('a day this week', 'om dagen i ugen');
+  const weekdays = [1, 2, 3, 4, 5, 6, 0].flatMap((w) => { const xs = known.days.filter((x) => weekdayOf(x.day) === w); return xs.length > 2 ? [{ day: weekday(d, xs[0].day), steps: Math.round(mean(xs.map((x) => x.steps))) }] : []; });
+  const more = top(weekdays), less = weekdays.length === 7 ? weekdays.reduce((p, x) => (x.steps < p.steps ? x : p)) : undefined;
+  const head = now !== undefined ? { value: num(d, now), ...(over ? { unit: shortly(d, d.key) } : { unit: L('so far', 'indtil nu'), unitMore: L('today', 'i dag') }) } : { value: num(d, newest!.steps), unit: shortly(d, newest!.day) };
+  return { title, tile: num(d, now ?? newest!.steps), ...head, usual: avg === undefined ? '' : L(`${num(d, avg)} a day`, `${num(d, avg)} om dagen`), than: avg === undefined ? '' : L(`in the ${before.length} days before`, `de ${before.length} dage før`), say: tie(card.say[0]), days: week.map((x) => ({ ...x, words: x.n === null ? '' : num(d, x.n) })),
+    ...pageOf(km.length && burnt.length ? [{ tiles: [{ icon: 'run', tone: 'steps', title: L('Distance', 'Distance'), value: far(mean(km)), unit: miles ? 'mi' : 'km', sub: a }, { icon: 'flash', tone: 'fit', title: L('Burned', 'Forbrændt'), value: num(d, Math.round(mean(burnt))), unit: 'kcal', sub: a }] }] : [],
+      list(L('Best days', 'Bedste dage'), [best && best.day !== ever?.day && { name: L('Best of the last 7 days', 'Ugens bedste'), sub: cap(dayName(d, best.day)), value: num(d, best.steps) }, ever && { name: L('Best ever', 'Bedste nogensinde'), sub: cap(diffDays(d.key, ever.day) < 300 ? dayName(d, ever.day) : `${shortDate(d, ever.day)} ${ever.day.slice(0, 4)}`), value: num(d, ever.steps) },
+        { name: L(`Days over ${num(d, HEALTH_GOALS.steps)}`, `Dage over ${num(d, HEALTH_GOALS.steps)}`), value: L(`${seven.filter((x) => x.steps >= HEALTH_GOALS.steps).length} of ${seven.length}`, `${seven.filter((x) => x.steps >= HEALTH_GOALS.steps).length} af ${seven.length}`) }, !km.length || !burnt.length ? !!km.length && { name: L('Distance', 'Distance'), sub: a, value: `${far(mean(km))} ${miles ? 'mi' : 'km'}` } : undefined]),
+      less && more ? list(L('Your usual week', 'Din normale uge'), [{ name: L('Most', 'Mest'), sub: more.day, value: num(d, more.steps) }, { name: L('Least', 'Mindst'), sub: less.day, value: num(d, less.steps) }], L('last 8 weeks', 'sidste 8 uger')) : []) };
+}
+
+// ── heart ──────────────────────────────────────────────────
+
+/** His fitness where a watch measures it, else his pulse at rest, else his pulse asleep. */
+function heart(d: Day, h: HomeDay): TrendTold | EmptyTold {
+  const { L } = d, card = h.cards.heart, from = addDays(d.key, -84), rows = live<HealthDay>(d.records, 'healthDay').filter((x) => x.day && x.day > from && x.day <= d.key).sort((a, b) => (a.day === b.day ? a.updatedAt - b.updatedAt : a.day! < b.day! ? -1 : 1));
+  const of = (k: 'vo2max' | 'restHr') => [...new Map(rows.flatMap((x) => (x[k] ? [[x.day!, x[k]] as [string, number]] : [])))], fit = of('vo2max'), rest = of('restHr'), asleep = sleepingHeart(d.t).nights.filter((n) => n.day > from).map((n) => [n.day, n.bpm] as [string, number]);
+  const kind = fit.length ? 'fit' : rest.length ? 'rest' : 'asleep', all = kind === 'fit' ? fit : kind === 'rest' ? rest : asleep, title = kind === 'fit' ? L('Fitness', 'Kondition') : L('Heart', 'Puls');
+  if (!all.length) return { title: L('Heart', 'Puls'), tile: L('No data yet', 'Ingen data endnu'), none: L('Your heart and fitness show up here from your watch.', 'Din puls og kondition vises her fra dit ur.') };
+  // four weeks of a pulse say enough; fitness moves slowly
+  const long = kind !== 'fit' && all.filter(([x]) => diffDays(d.key, x) < 28).length > 5 ? 28 : Math.max(28, Math.min(84, Math.ceil((diffDays(d.key, all[0][0]) + 1) / 7) * 7)), shown = all.filter(([x]) => diffDays(d.key, x) < long), [start, was] = shown[0], [end, now] = shown.at(-1)!;
+  const mid = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)], earlier = shown.slice(0, -1).map(([, v]) => v), usual = earlier.length >= 7 ? Math.round(mid(earlier)) : undefined, digits = kind === 'fit' ? 1 : 0;
+  const by = kind === 'fit' ? now - was : usual === undefined ? 0 : Math.round(now) - usual, told = kind === 'fit' ? shown.length > 1 && diffDays(end, start) >= 14 : usual !== undefined, unit = kind === 'fit' ? L('fitness', 'i kondital') : kind === 'rest' ? L('bpm at rest', 'slag i hvile') : L('bpm asleep', 'slag i søvne');
+  const change = !told ? '' : Math.abs(by) < (kind === 'fit' ? 0.05 : 1) ? L('Steady', 'Stabil') : kind === 'fit' ? L(`${num(d, Math.abs(by), 1)} ${by > 0 ? 'up' : 'down'}`, `${num(d, Math.abs(by), 1)} ${by > 0 ? 'op' : 'ned'}`) : L(`${Math.abs(by)} ${by > 0 ? 'over' : 'under'}`, `${Math.abs(by)} ${by > 0 ? 'over' : 'under'}`);
+  const value = num(d, now, digits), bpm = L('bpm', 'slag'), pulse = kind === 'fit' ? (rest.length ? rest : asleep) : [], vals = shown.map(([, v]) => v), low = Math.min(...vals), high = Math.max(...vals), dayOf = (v: number) => shown.find((x) => x[1] === v)![0];
+  return { title, tile: kind === 'fit' ? value : `${value} ${bpm}`, value, unit, change, since: !told ? '' : kind === 'fit' ? L(`since ${shortDate(d, start)}`, `siden ${shortDate(d, start)}`) : L(`your usual ${usual}`, `dine normale ${usual}`), say: tie(card.say[0]), first: num(d, was, digits), dates: datesOf(d, long), span: long, least: kind === 'fit' ? 2 : 8,
+    points: shown.map(([x, v]) => [diffDays(d.key, x), v]),
+    ...pageOf(list(L(`In ${long / 7} weeks`, `På ${long / 7} uger`), [low !== high && { name: L('Highest', 'Højest'), sub: cap(dayName(d, dayOf(high))), value: num(d, high, digits) }, low !== high && { name: L('Lowest', 'Lavest'), sub: cap(dayName(d, dayOf(low))), value: num(d, low, digits) },
+      !!pulse.length && { name: rest.length ? L('Pulse at rest', 'Hvilepuls') : L('Pulse asleep', 'Puls i søvne'), sub: cap(dayName(d, pulse.at(-1)![0])), value: `${num(d, pulse.at(-1)![1])} ${bpm}` }])) };
+}
+
+// ── all of it ──────────────────────────────────────────────
+
+const pill = (p: Pill | null) => (p ? { line: p.t1, more: p.t2, ...(p.b ? { go: p.b.text, ...(p.b.quiet ? { quiet: true as const } : {}) } : {}), ...(p.right ? { later: p.right } : {}), ...(p.done && !p.b ? { done: true as const } : {}) } : { line: '', more: '' });
+export function toldOf(h: HomeDay, d: Day): Told {
+  const L = <T>(en: T, da: T): T => (h.lang === 'da' ? da : en);
+  return {
+    lang: h.lang, key: h.key, date: h.date, base: h.base, now: h.now, ...(h.running ? { running: { ...h.running, go: L('Open', 'Åbn'), rest: L('Rest', 'Pause'), paused: L('Paused', 'På pause') } } : {}), ...(h.finished ? { finished: h.finished } : {}),
+    moments: h.moments.map((m) => ({ key: m.key, hour: m.at, number: m.n, unit: m.u, label: m.l, say: m.say.map(tie), ...pill(m.pill) })),
+    away: L({ now: 'now', in: 'in %', ago: '% ago', h: 'h', min: 'min' }, { now: 'nu', in: 'om %', ago: 'for % siden', h: 't', min: 'min' }), tabs: L(['Home', 'Train', 'Food', 'Health', 'Coach'], ['Hjem', 'Træning', 'Mad', 'Sundhed', 'Coach']), all: WIDGETS,
+    edit: L<Told['edit']>({ sizes: ['Small', 'Square', 'Wide', 'Big'], move: 'Put it where you want it', wait: 'Hold here to stack them', stack: 'Let go to stack them', opens: 'opens as', pop: 'Pop-up', full: 'Full screen', fullShort: 'Full', hint: ['Hold and drag to move', 'Pull a corner to resize'], add: 'Add a widget', more: 'More widgets', done: 'Done' },
+      { sizes: ['Lille', 'Firkant', 'Bred', 'Stor'], move: 'Læg den, hvor du vil', wait: 'Hold her for at stable dem', stack: 'Slip for at stable dem', opens: 'åbner som', pop: 'Lille vindue', full: 'Hele skærmen', fullShort: 'Hele', hint: ['Hold og træk for at flytte', 'Træk i et hjørne for størrelsen'], add: 'Tilføj en widget', more: 'Flere widgets', done: 'Færdig' }),
+    widgets: { week: week(d, h), sleep: sleep(d, h), weight: weight(d, h), food: food(d, h), steps: steps(d, h), heart: heart(d, h) },
+  };
+}
+/** Where a tap on a widget with nothing in it goes: to where the first one is put in. */
+export const firstOf = (h: HomeDay, id: WidgetKey): Press | undefined => (id === 'week' ? h.week.go ?? (h.week.rows.length ? undefined : { act: 'open', tab: 'train' }) : h.cards[({ sleep: 'sleep', weight: 'weight', food: 'food', steps: 'move', heart: 'heart' } as Record<string, CardKey>)[id]].go);

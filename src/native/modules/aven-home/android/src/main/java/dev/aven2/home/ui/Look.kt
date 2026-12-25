@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 /** One way of setting words, in points: how large, how far apart its lines, how heavy, how far apart its letters (in parts of the size), and whether all its digits are equally wide, for numbers that run. */
 class TypeStyle(val size: Float, val line: Float, val weight: Int, val track: Float, val even: Boolean)
 
-enum class Tone { INK, INK2, MARK, AXIS, SOFT, LAND, LAND2, HALO, PLACE, PLACE2, BUTTON, BUTTON_INK, BUTTON_SOFT, CARD, RULE, ON_DONE, SLEEP, HEART, STEPS, FIT, BODY, FOOD, DONE, LIGHT, REM, DEEP, LINK, STEPS_OLD, FROST, THUMB, THUMB_INK, LIFT }
+enum class Tone { INK, INK2, MARK, AXIS, SOFT, LAND, LAND2, HALO, PLACE, PLACE2, BUTTON, BUTTON_INK, BUTTON_SOFT, CARD, RULE, ON_DONE, SLEEP, HEART, STEPS, FIT, BODY, FOOD, DONE, LIGHT, REM, DEEP, LINK, SLEEP_OLD, STEPS_OLD, FROST, THUMB, THUMB_INK, LIFT }
 
 /** Everything about how it looks that isn't drawn by the shaders: assets/look/look.json, read once. */
 class Look(json: String) {

@@ -51,6 +51,8 @@ abstract class Kit(val look: Look, shapes: String) {
   /** A line in the app's own letters. made: whatever the board needs to draw it. */
   protected abstract fun set(text: String, style: TypeStyle): Words.Line
   abstract fun shape(): Shape
+  /** How wide the phone is, in points. */
+  var screen = 412f
   private val all = JSONObject(shapes); private val drawn = HashMap<String, Drawing>(); private val said = HashMap<String, Words>()
 
   fun icon(name: String) = drawing("icon", name)
@@ -63,6 +65,11 @@ abstract class Kit(val look: Look, shapes: String) {
   fun words(text: String, type: String, wide: Float = 1e6f): Words {
     if (said.size > 600) said.clear()   // numbers that ran by under the finger
     return said.getOrPut("$type|${wide.toInt()}|$text") { val s = look.type(type); Words(text, s, text.split('\n').flatMap { t -> val one = set(t, s); if (one.w <= wide) listOf(one) else split(t, s, wide) }) }
+  }
+  /** One line that is never longer than this: a name people type themselves ends in "…" where it would run into something. */
+  fun cut(text: String, type: String, wide: Float): Words {
+    val all = words(text, type); if (all.w <= wide) return all
+    var a = 0; var b = text.length; while (a < b - 1) { val m = (a + b) / 2; if (words(text.take(m).trimEnd() + "…", type).w <= wide) a = m else b = m }; return words(text.take(a).trimEnd() + "…", type)
   }
   private fun split(t: String, s: TypeStyle, wide: Float): List<Words.Line> {
     val w = t.split(' '); fun fill(most: Float): List<String> { val out = ArrayList<String>(); var now = ""; for (x in w) { val n = if (now.isEmpty()) x else "$now $x"; if (now.isNotEmpty() && set(n, s).w > most) { out.add(now); now = x } else now = n }; out.add(now); return out }

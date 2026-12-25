@@ -7,12 +7,14 @@ import kotlin.math.max
 import kotlin.math.min
 import org.json.JSONObject
 
-/** Yesterday, today and what comes: five trainings, each with its own figure. */
+/** Yesterday, today and what comes: up to five trainings, each with its own figure. */
 class Week(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "week") {
   override val tone = Tone.DONE; override val graph = 109f
-  override val v = kit.words(o.getString("value"), "number"); private val short = kit.words(o.getString("short"), "unit"); private val u = kit.words(o.getString("unit"), "unit"); private val sub = kit.words(o.getString("sub"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
-  private class Day(val fig: Drawing, val day: Words, val name: Words, val at: Words, val about: Words, val state: String, val off: Int)
-  private val days = o.getJSONArray("days").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { Day(kit.figure(it.getString("figure")), kit.words(it.getString("day"), if (it.getInt("off") == 0) "tinyBold" else "tiny"), kit.words(it.getString("name"), "row"), kit.words(it.getString("when"), "tiny"), kit.words(it.getString("about"), "tiny"), it.getString("state"), it.getInt("off")) } } }
+  private val short = kit.words(o.getString("short"), "unit"); private val u = kit.words(o.getString("unit"), "unit"); private val half = (kit.screen - 40) / 2; private val shrunk = 22 / kit.look.type("number").size
+  override val v = kit.cut(o.getString("value"), "number", kit.screen - 56 - u.w); private val few = kit.cut(o.getString("value"), "number", (half - 36) / shrunk); private val both = few.w * shrunk + 5 + short.w * 0.7f <= half - 36
+  private val sub = kit.words(o.getString("sub"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", minOf(330f, kit.screen - 48)) }
+  private class Day(val fig: Drawing, val day: Words, val name: Words, val brief: Words, val at: Words, val about: Words, val state: String, val off: Int)
+  private val days = o.getJSONArray("days").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { Day(kit.figure(it.getString("figure")), kit.words(it.getString("day"), if (it.getInt("off") == 0) "tinyBold" else "tiny"), kit.cut(it.getString("name"), "row", kit.screen - 28 - 72 - 18 - 12 - kit.words(it.getString("about"), "tiny").w), kit.cut(it.getString("name"), "row", (half - 63 - 12) / 0.95f), kit.cut(it.getString("when"), "tiny", half - 63 - 8), kit.words(it.getString("about"), "tiny"), it.getString("state"), it.getInt("off")) } } }
 
   /** A training's round sign: filled when it is done, ringed when it is today's. s: its size against 46. */
   private fun sign(pen: Pen, d: Day, x: Float, y: Float, s: Float, o: Float) {
@@ -23,17 +25,17 @@ class Week(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "week") {
     val y = valueY(h); val q = fast(p); val first = max(0, days.indexOfFirst { it.state != "done" }); head(pen, p); val hero = spots.hero
     fun m(a: Float, b: Float) = mix(a, b, p)
     run {   // small: what comes next and when. Square: today and the next two. Wide: the five side by side. Big: the five under each other, with everything there is to say
-      val s = 22 / v.style.size; val o = comes(on(1f, 0f, 0f, 0f), p); pen.put(v, m(18f, spots.number[0]), mix(y, spots.number[1], q), Tone.INK, o, m(s, 1f)); val few = p < 0.3f && part[0] > 0.5f
-      pen.put(if (few) short else u, m(18 + v.w * m(s, 1f) + 5, spots.unit[0]), mix(y + 6, spots.unit[1], q), Tone.INK2, if (few) o * (1 - sm(0.05f, 0.25f, p)) else sm(0.36f, 0.8f, p), m(0.7f, 1f))
+      val s = 22 / v.style.size; val o = comes(on(1f, 0f, 0f, 0f), p); val low = p < 0.3f && part[0] > 0.5f; val word = if (low) few else v; pen.put(word, m(18f, spots.number[0]), mix(y, spots.number[1], q), Tone.INK, o, m(s, 1f))
+      pen.put(if (low) short else u, m(18 + word.w * m(s, 1f) + 5, spots.unit[0]), mix(y + 6, spots.unit[1], q), Tone.INK2, if (!low) sm(0.36f, 0.8f, p) else if (both) o * (1 - sm(0.05f, 0.25f, p)) else 0f, m(0.7f, 1f))
       pen.put(sub, spots.sub[0], spots.sub[1], Tone.INK2, sm(0.30f, 0.8f, p)); if (say != null) pen.put(say, spots.say[0], spots.say[1], Tone.INK, sm(0.34f, 0.84f, p))
     }
-    val cw = (w - 20) / 5; val cs = min(48f, h - 78); val gap = max(0f, h - 42 - cs - 24) / 3; val ns = if (h - 48 < 108) 2 else 3; val rq = (h - 48) / ns; val cq = min(38f, rq - 6); val rb = (h - 50) / 5; val cb = min(44f, rb - 8); val from = min(max(0, days.size - ns), max(0, days.indexOfFirst { it.off == 0 })); val pw = (screen - 28) / 5
+    val n = max(3, days.size); val cw = (w - 20) / n; val cs = min(48f, h - 78); val gap = max(0f, h - 42 - cs - 24) / 3; val ns = if (h - 48 < 108) 2 else 3; val rq = (h - 48) / ns; val cq = min(38f, rq - 6); val rb = (h - 50) / n; val cb = min(44f, rb - 8); val from = min(max(0, days.size - ns), max(0, days.indexOfFirst { it.off == 0 })); val pw = (screen - 28) / n
     for ((i, d) in days.withIndex()) {
       val j = i - from; val here = if (j in 0 until ns) 1f else 0f; val mid = 10 + (i + 0.5f) * cw; val y1 = 42 + clamp(j.toFloat(), 0f, ns - 1f) * rq + (rq - cq) / 2; val y3 = 42 + i * rb + (rb - cb) / 2
       sign(pen, d, m(by(w - 48, 14f, mid - cs / 2, 16f), 14 + (i + 0.5f) * pw - 28), mix(by(11f, y1, 38 + gap, y3), hero + 12, q), m(by(34 / 46f, cq / 46, cs / 46, cb / 46), 56 / 46f), comes(on(if (i == first) 1f else 0f, here, 1f, 1f), p))
       pen.put(d.day, m(mid, 14 + (i + 0.5f) * pw) - d.day.w / 2, mix(38 + gap + cs + 6 + gap * 0.4f, hero + 75, q), if (d.off == 0) Tone.INK else Tone.INK2, comes(on(0f, 0f, 1f, 0f), p))
       val lo = on(0f, here, 0f, 1f) * (1 - sm(0f, 0.2f, p)); val tx = by(0f, 14 + cq + 11, Float.NaN, 16 + cb + 12); val cy = by(0f, y1 + cq / 2, Float.NaN, y3 + cb / 2)
-      pen.put(d.name, tx, cy - 21, Tone.INK, lo, by(0.95f, 0.95f, 0.95f, 1f)); pen.put(d.at, tx, cy + 1, Tone.INK2, lo); pen.put(d.about, w - 18 - d.about.w, cy - 9, Tone.INK2, on(0f, 0f, 0f, 1f) * (1 - sm(0f, 0.2f, p)))
+      pen.put(if (part[1] > 0.5f) d.brief else d.name, tx, cy - 21, Tone.INK, lo, by(0.95f, 0.95f, 0.95f, 1f)); pen.put(d.at, tx, cy + 1, Tone.INK2, lo); pen.put(d.about, w - 18 - d.about.w, cy - 9, Tone.INK2, on(0f, 0f, 0f, 1f) * (1 - sm(0f, 0.2f, p)))
     }
   }
 }
