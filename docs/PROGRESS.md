@@ -216,6 +216,9 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     same. Now the swipe sits on a view that stands still, on the row, the day page and the pages that slide in (`ui/Stack.tsx`), where the page underneath also takes the next swipe or the back button at once. Not on a phone yet.
     **A swipe or tap that started on one of Food's rolling numbers did nothing** (0 of 15): the number is drawn with Android's text field, which takes the touch from everything around it. A tap on a meal's "374 kcal" was lost the same way. Now no
     touch reaches it, in Food, the amount sheet and its dial, the only places that draw numbers so. The Thursday test swipes and taps on the numbers themselves.
+    **`79b5ea19` on GitHub's phone** (run 51692242287): 10, 10, 26 and 34 of 35. Two quick swipes now go two weeks, a swipe from the big number changes the day, and a tap on "374 kcal" opens the menu. The red one is a fault that was there before:
+    the same tap also opened Add food. A meal's header listened for a hold only while the meal had food in it, and swapping that on one button left the old tap alive. So: open Food before breakfast, log it, look at yesterday and come back, tap
+    Breakfast, and two things opened. Now a button has a hold always or never (`ui/Press.tsx`), the only place that swapped one.
     The other red one, "no freeze", was the test: after the restart it opened Aven 40 s in, with Android still starting (load 33).
     It took the load's mean of the last minute for quiet. It now waits at least 100 s.
     After one set of pull-ups at +20 kg × 6 the next workout asked for +12.5 kg × 8: not from the rep range, but because a workout with under half its sets done was always looked past. Now a first set heavier and stronger than asked

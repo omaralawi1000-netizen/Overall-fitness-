@@ -23,6 +23,8 @@ Facts and taste learned the hard way (Oct 2026). Not old CSS rules: the new desi
 44. A finger only meets a view where it is drawn at that moment. A swipe on the sliding view itself is lost while that view is away: put the gesture on a plain View that stands still and slide what is inside it
     (Food's second quick swipe, two wrong repairs before the cause was proven on the OnePlus, 25 Dec).
 45. An Android text field takes the whole touch from every gesture around it, and `pointerEvents` on the field itself does nothing. A number drawn with one sits in a View with `pointerEvents="none"` (25 Dec; a repo test checks it).
+46. Never swap the gesture on a detector for another one: gesture-handler 3.3 with Reanimated leaves the first one listening, with the buttons' old words in it, so one tap did two things (25 Dec). Keep one gesture for a detector's whole
+    life and turn it on or off inside.
 
 ## Voice, mic and speech
 11. Bluetooth earbuds drop the mic into call mode and wreck audio: prefer the phone's own mic.

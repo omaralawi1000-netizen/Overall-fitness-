@@ -752,11 +752,13 @@ function thursday() {
     find(THURSDAY, 10);
     tap('the breakfast\'s number', { scroll: true, by: number(/^(≥ )?374 kcal$/) });
     const menu = !!find('Save as a meal to log again', 10);
+    // and nothing else: after a day away and back the same tap also opened Add food (this step's first run, 25 Dec)
+    const alone = !pick(nodes(), 'Usual');
     picture('2-meal-menu-from-its-number');
     if (menu) sh(`input tap ${screenW >> 1} ${Math.round(screenH * 0.12)}`); // beside the menu closes it
     sleep(1200);
     const away = !pick(nodes(), 'Save as a meal to log again');
-    return { ok: day && menu && away, detail: { day, menu, away } };
+    return { ok: day && menu && alone && away, detail: { day, menu, alone, away } };
   });
 
   // 3. the workout, one rest spent with the phone locked

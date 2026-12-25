@@ -370,7 +370,7 @@ function MealCard({ m, look, onAdd, onEdit, onRemove, onMenu }: { m: MealView; l
   return (
     <Animated.View layout={LinearTransition.springify().stiffness(springs.calm.stiffness).damping(springs.calm.damping)}>
       <Card pad={0}>
-        <Press label={`${m.name} options`} onPress={m.rows.length ? onMenu : onAdd} onLongPress={m.rows.length ? onMenu : undefined} style={styles.mealHead}>
+        <Press label={`${m.name} options`} onPress={m.rows.length ? onMenu : onAdd} onLongPress={m.rows.length ? onMenu : onAdd} style={styles.mealHead}>
           <Text style={[styles.mealName, { color: ink.ink }]}>{m.name}</Text>
           {m.kcal.value !== null ? <Num value={m.kcal.value} prefix={m.kcal.trust === 'atLeast' ? '≥ ' : ''} suffix=" kcal" style={[styles.mealKcal, { color: ink.soft }]} /> : null}
         </Press>
