@@ -16,6 +16,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -78,6 +79,7 @@ class LabActivity : Activity() {
         val n = r.url.path?.trimStart('/') ?: return null; if (r.url.host != "home.lab") return null
         return try { WebResourceResponse(KIND[n.substringAfterLast('.')] ?: "application/octet-stream", null, 200, "OK", mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "max-age=86400"), assets.open("www/$n")) } catch (e: FileNotFoundException) { WebResourceResponse("text/plain", null, 404, "none", emptyMap(), "".byteInputStream()) }
       }
+      override fun onRenderProcessGone(x: WebView, d: RenderProcessGoneDetail): Boolean { Log.i("HOMELAB", "$way gone: the phone's web view stopped (crashed: ${d.didCrash()})"); hand.post { way = ""; clear(); ask() }; return true }
     }
     v.addJavascriptInterface(object { @JavascriptInterface fun ready() { hand.post(there) } }, "lab"); room.addView(v, FrameLayout.LayoutParams(-1, -1)); v.loadUrl("https://home.lab/home.html?t=$hour")
     val look = object : Runnable { override fun run() { v.evaluateJavascript("!!window.__ready") { if (it == "true") there() else hand.postDelayed(this, 16) } } }; hand.postDelayed(look, 50)
