@@ -12,7 +12,9 @@ import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
+import android.os.Process
 import android.os.SystemClock
+import android.util.Log
 import android.view.Choreographer
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -67,14 +69,14 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   @Volatile private var behind: Behind? = null
   internal val land = LandThread(parts.places, parts.pictures, parts.type, parts.kept, parts.worker, !glassInLand, object : LandThread.Told {
     override fun behind(b: Behind) { if (behind == null) post { clear() }; behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation(); if (screen.panes.small.n > 0 || screen.panes.note.n > 0) g.small.postInvalidateOnAnimation() } }
-    override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); post { screen.stage.lit = true; opening?.leave(); opening = null; if (glassInLand) clear(); wake(); onLand() } } }
+    override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "first light ${(landed - made) / 1_000_000} ms after Home was made, ${SystemClock.uptimeMillis() - Process.getStartUptimeMillis()} ms after the app"); post { screen.stage.lit = true; opening?.leave(); opening = null; if (glassInLand) clear(); wake(); onLand() } } }
     override fun picture(begun: Long, done: Long, chip: Long) { watcher?.picture(begun, done, chip) }
     override fun ridge(place: Int, r: FloatArray) { post { screen.ridges[place] = r } }
     override fun next(turn: Int, how: Int) { post { if (turn == this@HomeView.turn) { screen.next(asked, how); prepare(); wake() } } }
     override fun failed(e: Throwable) { post { onFail(e) } }
   })
   /** For measuring. */
-  internal var watcher: LandThread.Told? = null; internal var landed = 0L
+  internal var watcher: LandThread.Told? = null; internal var landed = 0L; private val made = System.nanoTime(); internal var watched: Watched? = if (Log.isLoggable(TAG, Log.DEBUG)) Watched { Log.d(TAG, it.toString()) } else null
   val lit get() = landed > 0
   /** The place is lit for the first time. */
   var onLand: () -> Unit = {}
@@ -143,14 +145,15 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) { for (i in 0 until childCount) getChildAt(i).layout(0, 0, r - l, b - t) }
 
   // ---------- one picture after the other, for as long as something moves ----------
-  private val clock = Choreographer.getInstance(); private val soon = Runnable { wake(false) }; private var must = true; private var drawnAt = 0L; private var meant = 0L; private val timed = if (Build.VERSION.SDK_INT >= 33) Timed() else null
+  private val clock = Choreographer.getInstance(); private val soon = Runnable { wake(false) }; private var must = true; private var moved = false; private var drawnAt = 0L; private var meant = 0L; private val timed = if (Build.VERSION.SDK_INT >= 33) Timed() else null
   @RequiresApi(33) private inner class Timed : Choreographer.VsyncCallback { override fun onVsync(d: Choreographer.FrameData) { meant = d.preferredFrameTimeline.expectedPresentationTimeNanos } }
   /** must: something is new; otherwise it only looks whether anything is. */
   private fun wake(must: Boolean = true) { if (must) this.must = true; removeCallbacks(soon); if (ticking || !shown) return; ticking = true; next() }
   private fun next() { if (Build.VERSION.SDK_INT >= 33) clock.postVsyncCallback(timed!!); clock.postFrameCallback(this) }
   override fun doFrame(t: Long) {
-    if (!shown || width == 0 || data.isEmpty()) { ticking = false; return }   // (before the day is told it knows no place either)
+    if (!shown || width == 0 || data.isEmpty()) { ticking = false; watched?.still(); return }   // (before the day is told it knows no place either)
     val now = t / 1e6; screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); Standing(screen.stage.moment, screen.stage.wanted, screen.layer).let { if (it != stands) { stands = it; onStands(it) } }
+    if (screen.changed) watched?.picture(t) else { watched?.still(); if (moved) land.goOn() }; moved = screen.changed
     if (must || screen.changed || t - drawnAt > STILL) { must = false; drawnAt = t; show(); land.soft = screen.panes.soft; land.hand(meant) { o -> screen.tell(o, density, now, glassInLand) } }; prepare()   // a picture like the one before isn't drawn
     if (screen.resting) { ticking = false; postDelayed(soon, screen.beat(now)) } else next()   // at rest it only looks once a second whether the day has gone on
   }
@@ -190,7 +193,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   override fun onTouchEvent(e: MotionEvent): Boolean {
     val x = e.x / density; val y = e.y / density; val t = e.eventTime.toDouble()
     when (e.actionMasked) {
-      MotionEvent.ACTION_DOWN -> { if (until > 0L) hold(0); parent?.requestDisallowInterceptTouchEvent(true); screen.down(x, y, t) }
+      MotionEvent.ACTION_DOWN -> { watched?.down(System.nanoTime()); if (until > 0L) hold(0); parent?.requestDisallowInterceptTouchEvent(true); screen.down(x, y, t) }
       MotionEvent.ACTION_MOVE -> { for (i in 0 until e.historySize) screen.move(e.getHistoricalX(i) / density, e.getHistoricalY(i) / density, e.getHistoricalEventTime(i).toDouble()); screen.move(x, y, t) }
       MotionEvent.ACTION_UP -> screen.lift(x, y, t)?.let(onTap)
       MotionEvent.ACTION_CANCEL -> screen.lift(x, y, t, false)
@@ -199,7 +202,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   }
   fun back(): Boolean = screen.back().also { if (it) wake() }
 
-  private companion object { /** So long after another screen came over it is it covered; and so long away from the whole app, and it opens anew, in ms. */ const val COVERED = 600L; const val STAYS = 120_000L; /** So long do the bar and the pill wait for the land. */ const val BARE = 1500L; /** While nothing moves, a new picture this often is enough for the light, in ns. */ const val STILL = 30_000_000_000L }
+  private companion object { const val TAG = "aven-home"; /** So long after another screen came over it is it covered; and so long away from the whole app, and it opens anew, in ms. */ const val COVERED = 600L; const val STAYS = 120_000L; /** So long do the bar and the pill wait for the land. */ const val BARE = 1500L; /** While nothing moves, a new picture this often is enough for the light, in ns. */ const val STILL = 30_000_000_000L }
 
   // ---------- its views ----------
   /** melts: what lies on it dissolves where the bar, or the pill, begins. cuts: it can lie under something. */

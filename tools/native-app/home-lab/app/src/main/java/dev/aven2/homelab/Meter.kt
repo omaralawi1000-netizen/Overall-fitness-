@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.view.FrameMetrics
 import android.view.Window
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Counts what the phone really did, part by part of the walk: the screen's own pictures, and the land's where it has a thread of its own. */
@@ -16,10 +17,13 @@ class Meter(window: Window, private val budget: Double) {
     if (m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@synchronized; all.add(m.getMetric(FrameMetrics.TOTAL_DURATION) / 1e6)
     for ((k, v) in steps) took.getValue(k).add(m.getMetric(v) / 1e6); if (android.os.Build.VERSION.SDK_INT >= 31) chip.add(m.getMetric(FrameMetrics.GPU_DURATION) / 1e6); if (android.os.Build.VERSION.SDK_INT >= 26) seen.add(m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP)) } }, Handler(thread.looper)) }
   fun landPicture(begun: Long, done: Long, on: Long) = synchronized(this) { land.add(begun); landWork.add((done - begun) / 1e6); if (on > 0) landChip.add(on / 1e6) }
+  private val moves = ArrayList<FloatArray>()
+  /** One movement of Home's, as Home itself saw it: only these can stutter; between them the glass is drawn again whenever the land has moved, and longer waits are meant. */
+  fun moved(m: FloatArray) = synchronized(this) { moves.add(m); Unit }
   /** The part that ended is written down; from here on it's this one. */
   fun part(name: String): Unit = synchronized(this) {
-    val now = System.nanoTime(); if (part.isNotEmpty()) out.put(part, JSONObject().put("seconds", r((now - since) / 1e9)).put("screen", told(seen, all, chip)).put("land", told(land, landWork, landChip)).put("steps", JSONObject().also { o -> for ((k, l) in took) if (l.isNotEmpty()) o.put(k, "${r(at(l, 0.5))}/${r(at(l, 0.95))}") }))
-    for (l in listOf(all, chip, seen, land, landWork, landChip) + took.values) l.clear(); part = name; since = now
+    val now = System.nanoTime(); if (part.isNotEmpty()) out.put(part, JSONObject().put("seconds", r((now - since) / 1e9)).put("screen", told(seen, all, chip)).put("land", told(land, landWork, landChip)).put("moves", JSONArray(moves.map { m -> JSONArray(m.map { r(it.toDouble()) }) })).put("steps", JSONObject().also { o -> for ((k, l) in took) if (l.isNotEmpty()) o.put(k, "${r(at(l, 0.5))}/${r(at(l, 0.95))}") }))
+    moves.clear(); for (l in listOf(all, chip, seen, land, landWork, landChip) + took.values) l.clear(); part = name; since = now
   }
   fun put(name: String, v: Any) = synchronized(this) { out.put(name, v); Unit }
   fun result() = synchronized(this) { out.toString() }

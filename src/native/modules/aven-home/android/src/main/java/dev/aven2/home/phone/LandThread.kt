@@ -93,6 +93,8 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     } }
     awake = true; if (due || first) picture(at); if (hurry) land?.let(::ahead); tick()
   } }
+  /** The screen has come to rest: from its next picture on the land lives by itself. (Otherwise it waits first, in case the screen was only late.) */
+  fun goOn() = run { lastHand = 0L; awake = true; tick() }
   fun surface(s: Surface, width: Int, height: Int, points: Float, density: Float) = run {
     if (window == EGL14.EGL_NO_SURFACE || width != w || height != h) { drop(); window = EGL14.eglCreateWindowSurface(display, config, s, intArrayOf(EGL14.EGL_NONE), 0) }
     w = width; h = height; current(window); land?.size(w, h, points, density); if (glassBehind && Build.VERSION.SDK_INT >= 33) { if (frost?.w != w || frost?.h != h) { frost?.close(); frost = Frost(w, h) } }; awake = true; picture(0); tick()

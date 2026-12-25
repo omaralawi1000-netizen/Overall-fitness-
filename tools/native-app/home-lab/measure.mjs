@@ -48,7 +48,9 @@ for (const wanted of ways.split(',')) {
   if ('PT'.includes(way)) { const r = { run: n, way, ...JSON.parse(text) }; all.push(r); console.log(`${n} ${way}`, JSON.stringify(r, null, 1)); continue }
   const r = { run: n, tries, ...JSON.parse(text), memoryMB: memory ? Math.round(memory / 1024) : null, busy }
   all.push(r); console.log(`${n} ${wanted}  there after ${r.openMs} ms, ${r.memoryMB} MB`)
-  for (const p of ['rest', 'day', 'list', 'grow', 'far', 'weigh', 'still']) if (r[p]) console.log(`   ${p.padEnd(6)} screen ${line(r[p].screen)}${r[p].land.pictures ? `\n          land   ${line(r[p].land)}` : ''}${r[p].steps ? `\n          steps  ${JSON.stringify(r[p].steps).replace(/["{}]/g, '')}` : ''}`)
+  for (const p of ['rest', 'day', 'list', 'grow', 'far', 'weigh', 'still']) if (r[p]) console.log(`   ${p.padEnd(6)} screen ${line(r[p].screen)}${r[p].land.pictures ? `\n          land   ${line(r[p].land)}` : ''}${moves(r[p].moves)}${r[p].steps ? `\n          steps  ${JSON.stringify(r[p].steps).replace(/["{}]/g, '')}` : ''}`)
 }
 if (!film) writeFileSync(join(out, 'numbers.json'), JSON.stringify(all, null, 1))
+// Home's own movements: only these can stutter. Between them the glass is drawn again when the land has moved, about 30 a second, so the screen's worst gap says nothing there.
+function moves(m) { if (!m?.length) return ''; const w = m.reduce((a, b) => (b[2] > a[2] ? b : a)), f = m.map((x) => x[5]).filter((x) => x >= 0); return `\n          moves  ${m.length}, longest wait ${w[2]} ms at ${w[3]} of ${w[0]} ms, late ${m.reduce((a, x) => a + x[4], 0)} of ${m.reduce((a, x) => a + x[1], 0)} pictures${f.length ? `, first picture ${Math.max(...f)} ms after the finger at most` : ''}` }
 function line(o) { return o.pictures ? `${o.pictures} pictures, ${o.perSecond ?? '-'} a second, ${o.late ?? 0} late (${o.late2 ?? 0} badly), worst gap ${o.worstGap ?? '-'} ms, work ${o.work50}/${o.work95} ms, chip ${o.chip50 ?? '-'}/${o.chip95 ?? '-'} ms` : 'nothing drawn' }
