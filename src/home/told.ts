@@ -56,7 +56,7 @@ export interface Told {
 
 const NB = '\u00a0';
 /** What belongs together stays on one line: "8 reps", "at 15:20", "i dag". */
-const tie = (s: string) => s.replace(/(\d) (?=\p{L})/gu, `$1${NB}`).replace(/\b(h|t|kl\.) (?=\d)/g, `$1${NB}`).replace(/\b([Ii]) (?=(?:dag|morgen|går|aften|nat)\b)/g, `$1${NB}`);
+export const tie = (s: string) => s.replace(/(\d) (?=\p{L})/gu, `$1${NB}`).replace(/\b(h|t|kl\.) (?=\d)/g, `$1${NB}`).replace(/\b([Ii]) (?=(?:dag|morgen|går|aften|nat)\b)/g, `$1${NB}`);
 /** A day where little fits: "yesterday", "Wed". */
 const shortly = (d: Day, day: string) => (diffDays(d.cal, day) < 2 ? dayName(d, day) : d.L(short(d, day), short(d, day).toLowerCase()));
 const weekOf = (d: Day) => [6, 5, 4, 3, 2, 1, 0].map((n) => addDays(d.key, -n));
@@ -64,7 +64,7 @@ const short = (d: Day, day: string) => (Math.abs(diffDays(day, d.cal)) < 7 ? wee
 const list = (title: string, rows: (Row | false | undefined)[], aside?: string): PageCard[] => { const has = rows.filter((r): r is Row => !!r); return has.length ? [{ title, ...(aside ? { aside } : {}), rows: has }] : []; };
 const pageOf = (...cards: PageCard[][]) => { const page = cards.flat(); return page.length ? { page } : {}; };
 /** Five days under a graph of `span` days, today last. */
-const datesOf = (d: Day, long: number) => [4, 3, 2, 1, 0].map((i) => (i ? shortDate(d, addDays(d.key, -Math.round((long * i) / 4))) : cap(dayName(d, d.key))));
+export const datesOf = (d: Day, long: number) => [4, 3, 2, 1, 0].map((i) => (i ? shortDate(d, addDays(d.key, -Math.round((long * i) / 4))) : cap(dayName(d, d.key))));
 
 // ── the week ───────────────────────────────────────────────
 
@@ -103,10 +103,15 @@ function stagesOf(n: Night): [number, number][] | undefined {
   for (const s of all) { const k = s.stage === 'asleep' ? 0 : KIND[s.stage], last = out.at(-1); if (last && (last[0] === k || s.min < 1)) last[1] += s.min; else out.push([k, s.min]); }
   return out.map(([k, m]) => [k, Math.round(m * 10) / 10]);
 }
+/** The week's nights beside each other. */
+export function weekNights(d: Day): BarsTold['days'] {
+  const by = new Map(d.nights.map((x) => [x.day, x.minutes]));
+  return weekOf(d).map((x) => ({ n: by.get(x) ?? null, day: x === d.cal ? d.L('Today', 'I dag') : short(d, x), words: by.has(x) ? span(by.get(x)!) : '' }));
+}
 function sleep(d: Day, h: HomeDay): NightTold | BarsTold | EmptyTold {
   const { L } = d, card = h.cards.sleep, title = L('Sleep', 'Søvn');
   if (card.go) return { title, tile: L('No nights yet', 'Ingen nætter endnu'), none: card.say[0] };
-  const ln = d.sleep.lastNight, n = ln.state === 'known' ? ln.night : undefined, normal = d.sleep.normal, by = new Map(d.nights.map((x) => [x.day, x.minutes])), off = n && normal ? n.minutes - normal.minutes : undefined, near = off !== undefined && Math.abs(off) < 15;
+  const ln = d.sleep.lastNight, n = ln.state === 'known' ? ln.night : undefined, normal = d.sleep.normal, off = n && normal ? n.minutes - normal.minutes : undefined, near = off !== undefined && Math.abs(off) < 15;
   const timed = n && n.start !== undefined && n.end !== undefined && !n.napsInside ? { from: clockAt((d.hourOf(n.start) + 24) % 24), until: clockAt((d.hourOf(n.end) + 24) % 24) } : undefined;
   const more = off === undefined ? '' : near ? L('Your usual', 'Som normalt') : `${lengthOf(d, Math.round(Math.abs(off) / 5) * 5)} ${off > 0 ? L('more', 'mere') : L('less', 'mindre')}`, than = off === undefined ? '' : near ? L('night', 'nat') : L('than usual', 'end normalt');
   const usual = (m?: number) => (m === undefined ? '' : L(`usually ${clockAt(m / 60)}`, `normalt ${clockAt(m / 60)}`)), nights = d.nights.filter((x) => x.day < d.key).slice(0, 6);
@@ -116,7 +121,7 @@ function sleep(d: Day, h: HomeDay): NightTold | BarsTold | EmptyTold {
   if (n && timed && stages) return { title, tile: span(n.minutes), value: lengthOf(d, n.minutes), pre: L('You slept', 'Du sov'), more: more || lengthOf(d, n.minutes), than: than || L('last night', 'i nat'), say: tie(card.say[0]), ...timed, to: L('to', 'til'), kinds: [['REM', sum(2)], [L('Light', 'Let'), sum(1)], [L('Deep', 'Dyb'), sum(3)]], stages, ...page };
   // a night without stages: the week's nights beside each other. Without last night: the newest one there is, by its own day
   const newest = n ?? d.nights[0], value = lengthOf(d, newest.minutes);
-  return { title, tile: n ? span(n.minutes) : card.v, value, unit: n ? L('last night', 'i nat') : shortly(d, newest.day), usual: n ? more : '', than: n ? than : '', say: tie(card.say[0]), days: weekOf(d).map((x) => ({ n: by.get(x) ?? null, day: x === d.cal ? L('Today', 'I dag') : short(d, x), words: by.has(x) ? span(by.get(x)!) : '' })), ...page };
+  return { title, tile: n ? span(n.minutes) : card.v, value, unit: n ? L('last night', 'i nat') : shortly(d, newest.day), usual: n ? more : '', than: n ? than : '', say: tie(card.say[0]), days: weekNights(d), ...page };
 }
 
 // ── weight ─────────────────────────────────────────────────
@@ -230,7 +235,7 @@ export function toldOf(h: HomeDay, d: Day): Told {
     return { lead: long ? { unit: `g ${first.replace(/,$/, '')}`, sub: p.n !== '–' ? `${then}, ${ate}` : /^(After|Efter) /.test(then) ? then : f.sub } : { unit: all, sub: ate + rest } };
   };
   const opens = (m: Moment): WidgetKey | 'lift' | undefined => {
-    const id = !m.n ? undefined : m.opens === 'week' ? 'week' : m.opens ? lifted && ('lift' as const) : m.u === 'g' || m.u === 'kcal' ? 'food' : m.key !== 'morning' ? undefined : m.u === 'min' ? 'sleep' : m.u === d.unit ? 'weight' : undefined;
+    const id = !m.n ? undefined : m.opens === 'week' ? 'week' : m.opens ? lifted && ('lift' as const) : m.u === 'g' || m.u === 'kcal' ? 'food' : m.u === 'min' && (m.key === 'morning' || m.key === 'night') ? 'sleep' : m.key === 'morning' && m.u === d.unit ? 'weight' : undefined;
     return id && id !== 'lift' && 'none' in widgets[id] ? undefined : id;
   };
   return {

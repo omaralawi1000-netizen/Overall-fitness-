@@ -22,10 +22,14 @@ export type HomeSays =
   | { type: 'stands'; at: number; dark: boolean; layer: 'widgets' | 'page' | 'edit' | null }
   /** "you", "go", "coach", "tab1" to "tab3", "first:<widget>" (one with nothing in it yet), "add:<widget>" (its button for a new one) */
   | { type: 'tap'; what: string }
+  /** a widget's page opens, or the number's: which widget it is about */
+  | { type: 'open'; page: string }
   /** this phone can't draw it */
   | { type: 'fail'; why: string };
 export interface HomeViewRef {
   day(told: string): Promise<void>;
+  /** longer stretches of time for the page that is open (src/home/far.ts); '': it has none */
+  far(page: string, told: string): Promise<void>;
   insets(top: number, bottom: number): Promise<void>;
   pause(on: boolean): Promise<void>;
   hold(ms: number): Promise<void>;

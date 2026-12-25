@@ -11,7 +11,8 @@ import org.json.JSONObject
 class Week(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "week") {
   override val tone = Tone.DONE; override val graph = 109f
   private val short = kit.words(o.getString("short"), "unit"); private val u = kit.words(o.getString("unit"), "unit"); private val half = (kit.screen - 40) / 2; private val shrunk = 22 / kit.look.type("number").size
-  override val v = kit.cut(o.getString("value"), "number", kit.screen - 56 - u.w); private val few = kit.cut(o.getString("value"), "number", (half - 36) / shrunk); private val both = few.w * shrunk + 5 + short.w * 0.7f <= half - 36
+  private val room = kit.screen - 56 - u.w; override val v = kit.cut(o.getString("value"), "number", room / 0.74f); private val fit = min(1f, room / v.w)   // on its page a long name is set a little smaller, and only a very long one is cut
+  private val few = kit.cut(o.getString("value"), "number", (half - 36) / shrunk); private val both = few.w * shrunk + 5 + short.w * 0.7f <= half - 36
   private val sub = kit.words(o.getString("sub"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", minOf(330f, kit.screen - 48)) }
   private class Day(val fig: Drawing, val day: Words, val name: Words, val brief: Words, val at: Words, val whole: Words, val one: Words, val about: Words, val state: String, val off: Int)
   private val days = o.getJSONArray("days").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { Day(kit.figure(it.getString("figure")), kit.words(it.getString("day"), if (it.getInt("off") == 0) "tinyBold" else "tiny"), kit.cut(it.getString("name"), "row", kit.screen - 28 - 72 - 18 - 12 - kit.words(it.getString("about"), "tiny").w), kit.cut(it.getString("name"), "row", (half - 63 - 12) / 0.95f), kit.cut(it.getString("when"), "tiny", half - 63 - 8), kit.words(it.getString("when"), "tiny"), kit.cut(it.getString("name"), "row", kit.screen - 28 - 56 - 18 - 8 - 10 - kit.words(it.getString("when"), "tiny").w - kit.words(it.getString("about"), "tiny").w), kit.words(it.getString("about"), "tiny"), it.getString("state"), it.getInt("off")) } } }
@@ -25,8 +26,8 @@ class Week(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "week") {
     val y = valueY(h); val q = fast(p); val first = max(0, days.indexOfFirst { it.state != "done" }); head(pen, p); val hero = spots.hero
     fun m(a: Float, b: Float) = mix(a, b, p)
     said(pen) {   // small: what comes next and when. Square: today and the next two. Wide: the five side by side. Big: the five under each other, with everything there is to say
-      val s = 22 / v.style.size; val o = comes(on(1f, 0f, 0f, 0f), p); val low = p < 0.3f && part[0] > 0.5f; val word = if (low) few else v; pen.put(word, m(18f, spots.number[0]), mix(y, spots.number[1], q), Tone.INK, o, m(s, 1f))
-      pen.put(if (low) short else u, m(18 + word.w * m(s, 1f) + 5, spots.unit[0]), mix(y + 6, spots.unit[1], q), Tone.INK2, if (!low) sm(0.36f, 0.8f, p) else if (both) o * (1 - sm(0.05f, 0.25f, p)) else 0f, m(0.7f, 1f))
+      val s = 22 / v.style.size; val o = comes(on(1f, 0f, 0f, 0f), p); val low = p < 0.3f && part[0] > 0.5f; val word = if (low) few else v; pen.put(word, m(18f, spots.number[0]), mix(y, spots.number[1] + (1 - fit) * (v.style.line / 2 + 0.355f * v.style.size), q), Tone.INK, o, m(s, fit))
+      pen.put(if (low) short else u, m(18 + word.w * m(s, fit) + 5, spots.unit[0] - v.w * (1 - fit)), mix(y + 6, spots.unit[1], q), Tone.INK2, if (!low) sm(0.36f, 0.8f, p) else if (both) o * (1 - sm(0.05f, 0.25f, p)) else 0f, m(0.7f, 1f))
       pen.put(sub, spots.sub[0], spots.sub[1], Tone.INK2, sm(0.30f, 0.8f, p)); if (say != null) pen.put(say, spots.say[0], spots.say[1], Tone.INK, sm(0.34f, 0.84f, p))
     }
     val n = max(3, days.size); val cw = (w - 20) / n; val cs = min(48f, h - 78); val gap = max(0f, h - 42 - cs - 24) / 3; val ns = if (h - 48 < 108) 2 else 3; val rq = (h - 48) / ns; val cq = min(38f, rq - 6); val rb = (h - 50) / n; val cb = min(44f, rb - 8); val from = min(max(0, days.size - ns), max(0, days.indexOfFirst { it.off == 0 })); val pw = (screen - 28) / n

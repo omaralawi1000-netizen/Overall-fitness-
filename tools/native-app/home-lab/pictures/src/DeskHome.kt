@@ -34,7 +34,7 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: S
   private val kit = DeskKit(Look(File(assets, "look/look.json").readText()), File(assets, "look/shapes.json").readText(), File(assets, "fonts/geist.ttf")); val home = HomeScreen(kit, look, type, File(assets, "look/digits.json").readText()); private val pen = Pen(kit)
   private val glass: Map<String, RuntimeEffect>
   init { val (common, parts) = File(assets, "glass/glass.agsl").readText().split("//# ").let { it[0] to it.drop(1) }; glass = parts.associate { it.substringBefore(':') to RuntimeEffect.makeForShader(common + it.substringAfter('\n')) } }
-  private var t = 0.0; private var wall = 0.0; private var fx = 0f; private var fy = 0f; var kept = ""; init { home.onKeep = { kept = it } }
+  private var t = 0.0; private var wall = 0.0; private var fx = 0f; private var fy = 0f; var kept = ""; init { home.onKeep = { kept = it }; val far = org.json.JSONObject(data).optJSONObject("far"); home.onOpen = { id -> home.far(id, far?.optJSONObject(id)) } }
   /** A finger; it takes 160 ms to where it moves, as a real one does. */
   fun finger(how: String, x: Float, y: Float) {
     when (how) { "move" -> { val x0 = fx; val y0 = fy; for (i in 1..20) { run(8); fx = x0 + (x - x0) * i / 20; fy = y0 + (y - y0) * i / 20; home.move(fx, fy, t) } }; "tap" -> { home.down(x, y, t); fx = x; fy = y; run(64); println("tap: ${lift()}") }; else -> { fx = x; fy = y; home.down(x, y, t) } }

@@ -41,16 +41,18 @@ class Springs(private val look: Look, private val calm: Boolean = false) {
 
 /** Something longer than its place, rolled by a finger: it goes on by itself and gives a little at its end. now: how far it has come, in points. */
 class Roll {
-  var now = 0f; var most = 0f; var vel = 0f; private var going = false; private var back = false
+  var now = 0f; var most = 0f; var vel = 0f; private var going = false; private var back = false; private var top = false
   val still get() = !going
-  fun at(x: Float) { now = x; vel = 0f; going = false; back = false }
+  fun at(x: Float) { now = x; vel = 0f; going = false; back = false; top = false }
   /** Under the finger, x: where it would be without an end. */
-  fun hold(x: Float, tall: Float) { going = false; vel = 0f; now = if (x > most) most + (1 - 1 / ((x - most) * 0.55f / tall + 1)) * tall else max(0f, x) }
+  fun hold(x: Float, tall: Float) { going = false; top = false; vel = 0f; now = if (x > most) most + (1 - 1 / ((x - most) * 0.55f / tall + 1)) * tall else max(0f, x) }
   fun go(v: Float) { vel = v; going = true; back = false }
+  /** Back to its top by itself. */
+  fun up() { going = true; back = true; vel = 0f; top = true }
   fun step(dt: Float) {
     if (!going || dt <= 0f) return
     if (!back && now in 0f..most) { val f = exp(-SLOWS * dt); now += vel * (1 - f) / SLOWS; vel *= f; if (abs(vel) < 6f) { going = false; vel = 0f; return }; if (now in 0f..most) return }
-    back = true; val end = if (now > most) most else if (now < 0f) 0f else if (vel > 0) most else 0f; val w = (2 * PI).toFloat() / 0.42f; val n = max(1, ceil(dt / 0.004f).toInt()); val h = dt / n
+    back = true; val end = if (top) 0f else if (now > most) most else if (now < 0f) 0f else if (vel > 0) most else 0f; val w = (2 * PI).toFloat() / 0.42f; val n = max(1, ceil(dt / 0.004f).toInt()); val h = dt / n
     repeat(n) { vel += (-w * w * (now - end) - 2 * w * vel) * h; now += vel * h }; if (abs(now - end) < 0.2f && abs(vel) < 6f) at(end)
   }
   private companion object { const val SLOWS = 2.3f }   // as far as Android's own lists go with the same push

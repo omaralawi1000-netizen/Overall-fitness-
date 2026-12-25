@@ -353,7 +353,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     }
     if (s?.item?.sport) {
       const row = sessionRow(s), usual = usualPractice(d.t, s.item.sport);
-      if (s.timed && d.real < s.at) return { n: span(minutesTo(s.at, d.real)), u: 'min', l: L(`until\n${s.text}`, `til\n${s.text}`), pill: row,
+      if (s.timed && d.real < s.at) return { n: span(minutesTo(s.at, d.real)), u: 'min', l: L(`until\n${s.text}`, `til\n${s.text}`), opens: 'week', pill: row,
         say: beforePractice(d, s, clockAt(s.at), d.logsFood && !d.fed && !inSlot('dinner').length && spots[at('dinner')].at >= s.end ? clockAt(spots[at('dinner')].at) : undefined) };
       if (s.timed && d.real < s.end) return { ...(usual ? { n: num(d, Math.max(1, Math.round((s.end - d.real) * 60))), u: 'min', l: L('left,\nabout', 'tilbage,\ncirka') } : { ...weekNumber(d) }), say: [s.text === low(s.name) ? L(`You’re at ${s.text} now. Log it after.`, `Du er til ${s.text} nu. Log det bagefter.`) : L(`You’re on ${s.text} now. Log it after.`, `Du er på ${s.text} nu. Log den bagefter.`)], pill: row };
       return { ...weekNumber(d), say: [s.timed ? L(`How was ${s.text}?`, `Hvordan gik ${s.text}?`) : L(`${s.name} is on for today.`, `Der er ${s.text} i dag.`)], pill: row };

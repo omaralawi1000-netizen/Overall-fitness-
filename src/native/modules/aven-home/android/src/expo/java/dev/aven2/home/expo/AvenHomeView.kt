@@ -19,7 +19,7 @@ class AvenHomeView(context: Context, appContext: AppContext) : ExpoView(context,
 
   init {
     home?.let { h ->
-      h.onLand = { say("ready") }; h.onFail = { fail(it) }; h.onTap = { say("tap", "what" to it) }; h.onKeep = { kept.list = it }; h.onTip = { kept.knows = true }; h.onTrip = { place, after -> kept.place = place; if (after != null) kept.flown = after }
+      h.onLand = { say("ready") }; h.onFail = { fail(it) }; h.onTap = { say("tap", "what" to it) }; h.onKeep = { kept.list = it }; h.onTip = { kept.knows = true }; h.onOpen = { say("open", "page" to it) }; h.onTrip = { place, after -> kept.place = place; if (after != null) kept.flown = after }
       h.onStands = { say("stands", "at" to it.at, "dark" to it.dark, "layer" to it.layer) }; h.open(kept.place, kept.seen); addView(h)
     }
   }
@@ -30,6 +30,7 @@ class AvenHomeView(context: Context, appContext: AppContext) : ExpoView(context,
   private fun fail(e: Throwable) = say("fail", "why" to e.toString())
 
   fun day(told: String) { try { home?.set(kept.with(told)) } catch (e: Exception) { Log.e("aven-home", "can't read the day", e); fail(e) } }
+  fun far(page: String, told: String) { try { home?.far(page, told) } catch (e: Exception) { Log.e("aven-home", "can't read the longer stretches of $page", e) } }
   fun insets(top: Float, bottom: Float) { val d = resources.displayMetrics.density; home?.insets((top * d).roundToInt(), (bottom * d).roundToInt()) }
   fun end() { home?.end() }
 

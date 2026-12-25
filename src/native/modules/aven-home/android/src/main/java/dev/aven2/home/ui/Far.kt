@@ -1,0 +1,96 @@
+package dev.aven2.home.ui
+
+import dev.aven2.home.land.clamp
+import dev.aven2.home.land.mix
+import dev.aven2.home.land.sm
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Longer stretches of time on a widget's page (src/home/far.ts). The graph is one long strip and he steps back from it: the
+ * seven bars of a week grow small and are the last of the month, the month becomes one bar of the year. at: which stretch, and
+ * how far on the way to the next; 0 is the widget as it stands there by itself.
+ */
+class Far(private val kit: Kit, o: JSONObject) {
+  private class Span(val name: String, val days: Float, val value: Words?, val unit: Words?, val mid: Words?, val sub: Words?, val say: Words?, val first: Words?, val dates: List<Words>, val week: List<Pair<Words, Words>>)
+  private fun JSONObject.w(k: String, type: String, wide: Float = 0f) = optString(k).takeIf { it.isNotEmpty() }?.let { if (wide > 0f) kit.words(it, type, wide) else kit.words(it, type) }
+  private fun <T> JSONArray?.map(f: JSONArray.(Int) -> T) = this?.let { a -> List(a.length()) { a.f(it) } } ?: emptyList()
+  private fun bold(i: Int, of: Int) = if (i == of - 1) "miniBold" else "mini"
+  private val spans = o.getJSONArray("spans").map { i -> getJSONObject(i).let { s -> val d = s.optJSONArray("dates"); val k = s.optJSONArray("week"); Span(s.getString("name"), s.getDouble("days").toFloat(), s.w("value", "number"), s.w("unit", "unit"), s.w("mid", "mid"), s.w("sub", "sub"), s.w("say", "text", min(330f, kit.screen - 48)), s.w("first", "miniBold"),
+    d.map { j -> kit.words(getString(j), bold(j, length())) }, k.map { j -> getJSONArray(j).let { q -> kit.words(q.getString(0), bold(j, 7)) to kit.words(q.getString(1), bold(j, 7)) } }) } }
+  val names = spans.map { it.name }
+  /** Oldest first: how many days ago, and how much. */
+  val ago = o.getJSONArray("points").let { a -> FloatArray(a.length()) { a.getJSONArray(it).getDouble(0).toFloat() } }; val v = o.getJSONArray("points").let { a -> FloatArray(a.length()) { a.getJSONArray(it).getDouble(1).toFloat() } }
+  private class Month(val from: Float, val to: Float, val v: Float, val name: Words)
+  private val months = o.optJSONArray("months").map { i -> getJSONArray(i).let { Month(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), it.getDouble(2).toFloat(), kit.words(it.getString(3), bold(i, length()))) } }
+
+  /** The stretch he is coming from, and how far he is on the way to the next. */
+  private var i = 0; private var f = 0f; private val next get() = min(i + 1, spans.lastIndex)
+  private fun stand(at: Float) { i = clamp(at, 0f, spans.lastIndex.toFloat()).toInt(); f = clamp(at - i) }
+  private fun long(i: Int) = max(7f, spans[i].days)   // one night is the last of seven
+  /** So many days fit beside each other: every moment on the way the same share larger than the one before. */
+  private fun wide(a: Float, b: Float) = a * (b / a).pow(f)
+  /** How much there is of the words of stretch j: the old ones are gone before the new ones come. */
+  private fun here(j: Int, at: Float) = sm(0.55f, 1f, 1 - abs(at - j))
+
+  /** The number and what stands round it. */
+  fun words(pen: Pen, s: Spots, at: Float) {
+    for (j in 1..spans.lastIndex) { val o = here(j, at); if (o <= 0f) continue; val q = spans[j]; val y = 5 * (1 - o)
+      q.value?.let { v -> pen.put(v, s.number[0], s.number[1] + y, Tone.INK, o); q.unit?.let { pen.put(it, s.number[0] + v.w + 8, s.unit[1] + y, Tone.INK2, o) } }
+      q.mid?.let { m -> pen.put(m, s.sub[0], s.sub[1] + 1 + y, Tone.INK, o, 17 / 22f); q.sub?.let { pen.put(it, s.sub[0] + m.w * 17 / 22 + 5, s.sub[1] + y, Tone.INK2, o) } }
+      q.say?.let { pen.put(it, s.say[0], s.say[1] + y, Tone.INK, o) } }
+  }
+
+  // ---------- one of something a day: bars ----------
+  private val most = FloatArray(spans.size) { j -> if (yearly(j)) max(1f, months.maxOf { it.v }) else { var m = 1f; for (k in ago.indices) if (ago[k] < long(j)) m = max(m, v[k]); m } }
+  private fun yearly(j: Int) = months.isNotEmpty() && spans[j].days > 31
+  /** The first day of the year's strip still lies ahead: this month isn't over. */
+  private fun end(j: Int) = if (yearly(j)) months.last().to else 0f
+  private fun days(j: Int) = if (yearly(j)) months[0].from + 1 - end(j) else long(j)
+  private var plot = 0f; private var n = 7f; private var right = 0f
+  private fun lay(at: Float, w: Float) { stand(at); plot = w - 2 * SIDE; val a = days(i); val b = days(next); n = wide(a, b); right = mix(end(i), end(next), if (a == b) f else (n - a) / (b - a)) }
+  /** The middle of a day, so many days ago. */
+  private fun x(day: Float) = SIDE + plot - (day + 0.5f - right) / n * plot
+  private fun thick(slot: Float) = slot * mix(28f / (plot / 7), 0.64f, clamp((n - 7) / 23))
+  /** Where the bar of today stands, for the night that grows into it: its left, how wide, how high. */
+  fun last(at: Float, w: Float, room: Float): FloatArray { lay(at, w); val b = thick(plot / n); return floatArrayOf(x(0f) - b / 2, b, if (ago.isNotEmpty() && ago.last() == 0f) high(v.last(), room) else 0f) }
+  private fun high(v: Float, room: Float) = max(3f, v / mix(most[i], most[next], f) * room)
+  /** base: where the bars stand; room: how high the highest is; night: how much the one of today is still the night itself, free: where that begins; the others come up once it has gone past them. */
+  fun bars(pen: Pen, w: Float, base: Float, room: Float, at: Float, tone: Tone, old: Tone, night: Float = 0f, free: Float = Float.MAX_VALUE, grown: Float = 1f) {
+    lay(at, w); val to = if (yearly(next)) f else 0f; val year = if (yearly(i)) 1f else sm(0.30f, 0.85f, to); val day = if (yearly(i)) 0f else 1 - sm(0.35f, 0.90f, to); val slot = plot / n
+    pen.box(SIDE, base - 0.5f, plot, 1f, 0f, Tone.AXIS)
+    if (day > 0f) { val b = thick(slot); for (k in ago.indices) { val c = x(ago[k]); if (c < SIDE - slot / 2) continue; val today = ago[k] == 0f; val up = if (grown < 1f && !today) sm(-2f, slot - b, free - c - b / 2) * sm(0.05f, 0.45f, grown) else 1f; val h = high(v[k], room) * up; val o = day * sm(SIDE - slot / 2, SIDE + slot / 2, c + 0.01f) * up * if (today) 1 - night else 1f; pen.box(c - b / 2, base - h, b, h, min(9f, min(b, h) / 2), if (today) tone else old, o) } }
+    if (year > 0f) for ((k, m) in months.withIndex()) { if (m.v <= 0f) continue; val c = (x(m.from) + x(m.to)) / 2; val half = (m.from - m.to + 1) * slot * 0.32f; val left = max(SIDE, c - half); val b = min(SIDE + plot, c + half) - left; if (b <= 0.5f) continue; val h = high(m.v, room); pen.box(left, base - h, b, h, min(9f, b / 2), if (k == months.lastIndex) tone else old, year) }
+    for (j in spans.indices) { val o = here(j, at); if (o <= 0f) continue; val q = spans[j]
+      q.week.forEachIndexed { k, (name, much) -> val c = x(6f - k); pen.put(name, c - name.w / 2, base + 7, if (k == 6) Tone.INK else Tone.INK2, o); if (much.text.isNotEmpty()) pen.put(much, c - much.w / 2, base - high(v.getOrElse(ago.indexOfFirst { it == 6f - k }) { 0f }, room) - 21, if (k == 6) Tone.INK else Tone.INK2, o) }
+      if (yearly(j)) months.forEachIndexed { k, m -> pen.put(m.name, (x(m.from) + x(m.to)) / 2 - m.name.w / 2, base + 7, if (k == months.lastIndex) Tone.INK else Tone.INK2, o) } else dates(pen, q, q.days - 1, w, base, o) { x(it) } }
+  }
+  /** long: how many days ago the first of them is. */
+  private fun dates(pen: Pen, q: Span, long: Float, w: Float, base: Float, o: Float, x: (Float) -> Float) = q.dates.forEachIndexed { k, d -> val last = q.dates.lastIndex; pen.put(d, clamp(x(long * (last - k) / last) - d.w / 2, SIDE, w - SIDE - d.w), base + 7, if (k == last) Tone.INK else Tone.INK2, o) }
+
+  // ---------- something read now and then: a line ----------
+  /** The same without the ups and downs from day to day (Trend.kt). */
+  private val calm by lazy { calm(v) }; private val low = FloatArray(spans.size); private val top = FloatArray(spans.size); private val xy = FloatArray(ago.size * 2 + 2); private val curve = kit.shape()
+  init { for (j in spans.indices) { var a = Float.MAX_VALUE; var b = -Float.MAX_VALUE; for (k in ago.indices) if (ago[k] < spans[j].days) { a = min(a, v[k]); b = max(b, v[k]) }; low[j] = a; top[j] = b } }
+  /** y0, y1: between these the highest and the lowest stand; least: the smallest difference that fills them; base: the line under them. */
+  fun line(pen: Pen, w: Float, y0: Float, y1: Float, base: Float, least: Float, at: Float, tone: Tone) {
+    stand(at); val days = wide(spans[i].days + 2, spans[next].days + 2) - 2; val st = (w - 2 * SIDE) / (days + 2); fun x(d: Float) = SIDE + st * (days + 1.5f - d)
+    val mid = mix(low[i] + top[i], low[next] + top[next], f) / 2; val span = mix(max(least, top[i] - low[i]), max(least, top[next] - low[next]), f); var a = ago.indexOfFirst { it < days }; if (a < 0) a = ago.lastIndex
+    val count = ago.size - a; val each = if (count > 1) sm(5f, 13f, (x(ago.last()) - x(ago[a])) / (count - 1)) else 1f; fun y(k: Int) = y0 + (0.5f + (mid - mix(calm[k], v[k], each)) / span) * (y1 - y0)
+    var m = 0
+    // on the way the line runs on to the graph's edge; standing still it begins with the first one there is
+    val on = sm(0f, 0.12f, f) * (1 - sm(0.88f, 1f, f)); if (a > 0 && on > 0f) { val g = (ago[a - 1] - days) / max(1e-3f, ago[a - 1] - ago[a]); xy[0] = mix(x(ago[a]), x(days), on); xy[1] = mix(y(a), mix(y(a - 1), y(a), g), on); m = 1 }
+    for (k in a until ago.size) { xy[m * 2] = x(ago[k]); xy[m * 2 + 1] = y(k); m++ }
+    if (m > 1) { curve.through(xy, m); pen.line(curve, 2.4f, tone) }; pen.dot(xy[m * 2 - 2], xy[m * 2 - 1], 5.5f, tone); pen.box(SIDE, base - 0.5f, w - 2 * SIDE, 1f, 0f, Tone.AXIS)
+    for (j in spans.indices) { val o = here(j, at); if (o <= 0f) continue; val q = spans[j]; q.first?.let { pen.put(it, max(SIDE, xy[0] - it.w / 2), xy[1] - 27, Tone.INK, o) }; dates(pen, q, q.days, w, base, o) { x(it) } }
+  }
+  companion object {
+    private const val SIDE = 24f
+    /** A line without the ups and downs from day to day: what is left to see of it where there is no room for them. Its ends are the real ones. */
+    fun calm(v: FloatArray) = FloatArray(v.size) { i -> val r = minOf(4, i, v.size - 1 - i); var s = 0f; for (j in i - r..i + r) s += v[j]; s / (2 * r + 1) }
+  }
+}

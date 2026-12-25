@@ -24,10 +24,13 @@ class NumberPage(private val screen: HomeScreen, digits: String) {
   fun make(i: Int, told: JSONObject): Boolean {
     val m = told.getJSONArray("moments").getJSONObject(i); val id = m.optString("page"); if (id.isEmpty()) return false; val o = if (id == "lift") told.optJSONObject("lift") else told.getJSONObject("widgets").optJSONObject(id); if (o == null || o.has("none")) return false
     val lead = m.optJSONObject("lead"); val w = if (lead == null) o else JSONObject(o.toString()).apply { put("value", m.getString("number")); put("unit", lead.getString("unit")); put("sub", lead.getString("sub")); remove("unitMore") }
-    face = (if (id == "lift") Lift(kit, w) else screen.face(id, w) ?: return false).also { it.stand(stage.frame.top) }; page = o.optJSONArray("page")?.let { Page(kit, it, stage.frame.w) }; of = i; name = id; body.fresh(); aim(); return true
+    face = (if (id == "lift") Lift(kit, w) else screen.face(id, w) ?: return false).also { it.stand(stage.frame.top) }; page = o.optJSONArray("page")?.let { Page(kit, it, stage.frame.w) }; of = i; name = id; whole = id != "lift" && lead == null; face?.far = if (whole) screen.farOf(id) else null; body.fresh(); aim(); return true
   }
   /** What it is about. */
   var name = ""; private set
+  /** It is that widget's own page, with nothing on it that is only about the number: then it has the longer stretches of time too. */
+  var whole = false; private set
+  fun far(id: String, f: Far?) { if (on && whole && id == name) { face?.far = f; body.fresh() } }
   /** The day has been told again while it is open. */
   fun again(told: JSONObject) { if (on) make(of, told) }
   private fun aim() { val f = face ?: return; val t = f.figures; written = lib.of(kit, "number", t, f.spots.number[0], Pen.base(kit.look.type("number"), f.spots.number[1], stage.frame.density)); look() }
@@ -49,14 +52,14 @@ class NumberPage(private val screen: HomeScreen, digits: String) {
     private var day = 1f; private var graph = 0f; private var words = 0f; private var figure = 0f; private var push = 0f; private var sink = 0f
     internal fun fresh() = again()
     internal fun step() { if (!on) { o = 0f; return }; val q = q; day = sm(0.3f, 0.7f, stage.day.v); o = sm(0.14f, 0.60f, q); x = 0f; y = 26 * (1 - q) * (1 - q) - s.rolled; val late = sm(0.74f, 0.97f, q); graph = sm(0.36f, 0.80f, q); words = late; figure = if (same) sm(0.986f, 0.992f, q) else late
-      val way = if (same) 1 - wayOf(q) else 0f; push = if (way > 0f) way * (land.last().right - ends.last().right) else 0f; sink = if (way > 0f) way * (land[0].y - ends[0].y) else 0f; shows(day, graph, words, figure, push, sink) }
+      val way = if (same) 1 - wayOf(q) else 0f; push = if (way > 0f) way * (land.last().right - ends.last().right) else 0f; sink = if (way > 0f) way * (land[0].y - ends[0].y) else 0f; val at = if (whole) screen.span.v else 0f; face?.at = at; shows(day, graph, words, figure, push, sink, at) }
     override fun draw(pen: Pen) { val f = face ?: return; pen.day = day; f.lead(pen, stage.frame.w, graph, words, figure, push, sink); pen.into(0f, f.spots.h) { page?.draw(pen) } }
   }
   /** The digits on their way. */
   val digits = Flight()
   inner class Flight internal constructor() : Piece() {
     private val shape = kit.shape(); private var way = 0f; private var day = 1f; private var up = 0f
-    internal fun step() { val q = q; o = if (!on || !same) 0f else sm(0f, 0.01f, q) * (1 - sm(0.993f, 0.998f, q)); if (o <= 0f) return; way = wayOf(q); day = sm(0.3f, 0.7f, stage.day.v); x = 0f; y = 0f; up = s.rolled; shows(way, day, up, land[0].x, land[0].y) }
+    internal fun step() { val q = q; o = if (!on || !same) 0f else sm(0f, 0.01f, q) * (1 - sm(0.993f, 0.998f, q)) * (1 - sm(0f, 0.4f, screen.span.v)); if (o <= 0f) return; way = wayOf(q); day = sm(0.3f, 0.7f, stage.day.v); x = 0f; y = 0f; up = s.rolled; shows(way, day, up, land[0].x, land[0].y) }
     override fun draw(pen: Pen) { if (land.size != ends.size) return; lib.between(shape, land, if (up == 0f) ends else ends.map { Digits.Ink(it.ch, it.x, it.w, it.y - up, it.h) }, way); pen.day = day; pen.white(shape, 1 - sm(0.06f, 0.20f, way)) }
   }
 }

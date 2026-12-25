@@ -54,6 +54,13 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   /** The number itself. */
   protected fun counted(pen: Pen, draw: () -> Unit) = share(pen, figure, draw)
 
+  /** Longer stretches of time, once its page has asked for them; which one he is at (0: only this widget). */
+  var far: Far? = null; var at = 0f; private val stretch get() = if (at > 0.001f) far else null
+  /** What it says of its own stretch of time: it goes when he steps back to a longer one, and theirs come. */
+  protected fun own(pen: Pen, draw: () -> Unit) { val b = stretch ?: return draw(); val a = pen.all; pen.all = a * (1 - sm(0f, 0.45f, at)); if (pen.all > 0f) draw(); pen.all = a; said(pen) { b.words(pen, spots, at) } }
+  /** Its graph in the longer stretches; false: it is at its own. */
+  protected fun far(draw: Far.() -> Unit): Boolean { (stretch ?: return false).draw(); return true }
+
   /** One value for each size (NaN: that size has none). */
   protected fun by(a: Float, b: Float, c: Float, d: Float): Float {
     var s = 0f; var o = 0f; fun add(v: Float, r: Float) { if (r > 0 && !v.isNaN()) { s += v * r; o += r } }; add(a, part[0]); add(b, part[1]); add(c, part[2]); add(d, part[3])

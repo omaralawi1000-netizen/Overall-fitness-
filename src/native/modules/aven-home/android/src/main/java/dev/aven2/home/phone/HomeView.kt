@@ -44,6 +44,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import org.json.JSONObject
 
 /** Everything Home is made from, read once and kept: may be made ahead of time, away from the screen's thread. */
 class HomeParts(context: Context, internal val picture: (String) -> InputStream) {
@@ -120,6 +121,9 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private val clears = Runnable { screen.stage.speak(); clear() }
   /** data: docs/native-app.md, "What Home is told". */
   fun set(json: String) { data = json; fit() }
+  /** Longer stretches of time for the page that is open: docs/native-app.md; nothing: it has none. */
+  fun far(page: String, json: String) { screen.far(page, if (json.isEmpty()) null else JSONObject(json)); wake() }
+  var onOpen: (String) -> Unit by screen::onOpen
   fun insets(top: Int, bottom: Int) { if (top == topInset && bottom == bottomInset) return; topInset = top; bottomInset = bottom; frame = null; fit() }
   private var frame: Frame? = null
   private fun fit() {

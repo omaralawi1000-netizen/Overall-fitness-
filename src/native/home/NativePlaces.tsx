@@ -2,9 +2,11 @@
 // Home.tsx already knows from the page (Places.tsx), so either can stand there. Which one does is a switch in Settings.
 import { forwardRef, useCallback, useImperativeHandle, useRef, useSyncExternalStore, type ForwardRefExoticComponent, type RefAttributes } from 'react';
 import { StyleSheet, type NativeSyntheticEvent } from 'react-native';
+import { farOf } from '../../home/far';
 import type { HomeDay } from '../../home/home';
 import type { MomentKey, Press } from '../../home/moments';
-import { firstOf, toldOf, type WidgetKey } from '../../home/told';
+import type { Day } from '../../home/today';
+import { firstOf, toldOf, type Told, type WidgetKey } from '../../home/told';
 import { HomeView, isOn, turn, type HomeSays, type HomeViewRef } from '../modules/aven-home';
 import { SIZE } from '../ui/theme';
 import { Places, type PlacesHandle, type PlacesProps } from './Places';
@@ -15,15 +17,22 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
   const view = useRef<HomeViewRef>(null);
   // what a tap means depends on the day it was told and the moment it stands at
   const told = useRef<HomeDay>(undefined), at = useRef(0);
+  // its week, month and year are worked out when a page is opened, and again when the day changes while it is
+  const last = useRef<{ d: Day; w: Told['widgets'] }>(undefined), page = useRef<{ id: WidgetKey; sent: string }>(undefined);
+  const far = useCallback(() => {
+    const p = page.current, l = last.current; if (!p || !l) return;
+    const f = farOf(p.id, l.w[p.id], l.d), text = f ? JSON.stringify(f) : '';
+    if (text !== p.sent) { p.sent = text; void view.current?.far(p.id, text); }
+  }, []);
   const had = useRef<{ dark?: boolean; layer?: string | null }>({});
   useImperativeHandle(ref, () => ({
-    day: (h, d) => { told.current = h; void view.current?.day(JSON.stringify(toldOf(h, d))); },
+    day: (h, d) => { const t = toldOf(h, d); told.current = h; last.current = { d, w: t.widgets }; void view.current?.day(JSON.stringify(t)); far(); },
     // its bar stands 6 above what is told, the app's own bar SIZE.tabGap: the same place, so nothing jumps between two tabs
     insets: (e) => { void view.current?.insets(e.top, e.bottom + SIZE.tabGap - 6); },
     pause: (on) => { void view.current?.pause(on); },
     hold: (ms) => { void view.current?.hold(ms); },
     back: () => { void view.current?.back(); },
-  }), []);
+  }), [far]);
 
   const tapped = (what: string) => {
     const h = told.current, m = h?.moments[at.current];
@@ -44,7 +53,9 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
         if (e.dark !== had.current.dark) onSay({ type: 'ink', dark: e.dark });
         if (e.layer !== had.current.layer) onSay({ type: 'layer', layer: e.layer ?? null });
         had.current = e;
+        if (e.layer !== 'page') page.current = undefined;
         return;
+      case 'open': page.current = { id: e.page as WidgetKey, sent: '-' }; far(); return;
       case 'tap': tapped(e.what); return;
       case 'fail': console.warn(`the home can't be drawn here: ${e.why}`); onFail();
     }

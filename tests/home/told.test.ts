@@ -40,7 +40,7 @@ describe('what the native home is told', () => {
   });
   it('says what a tap on the number opens, only where there is a page about it', () => {
     const opens = (name: string, lang: Lang = 'en') => told(name, lang).moments.map((m) => m.page);
-    expect(opens('noon')).toEqual(['sleep', 'food', 'lift', 'food', undefined]); expect(opens('after practice')).toEqual(['weight', undefined, 'week', undefined, 'week']); expect(opens('nothing at all')).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(opens('noon')).toEqual(['sleep', 'food', 'lift', 'food', 'sleep']); expect(opens('plan, no food or sleep')[2]).toBe('week'); expect(opens('after practice')).toEqual(['weight', undefined, 'week', undefined, 'week']); expect(opens('nothing at all')).toEqual([undefined, undefined, undefined, undefined, undefined]);
     for (const [name, lang] of all) { const t = told(name, lang); for (const m of t.moments) if (m.page) { const w = m.page === 'lift' ? t.lift! : t.widgets[m.page]; expect(w && !('none' in w) && page(w as { page?: unknown[] }).length, `${name} ${m.key}`).toBeGreaterThan(0); expect(!!m.lead).toBe(m.page === 'food'); if (m.page === 'lift') expect(t.lift!.value).toBe(m.number); } }
   });
   it('says on the food page what the number is there, short enough for one line', () => {

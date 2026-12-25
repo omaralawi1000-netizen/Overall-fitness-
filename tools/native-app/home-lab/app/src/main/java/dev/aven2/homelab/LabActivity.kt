@@ -79,6 +79,7 @@ class LabActivity : Activity() {
   private fun native(glassInLand: Boolean, there: () -> Unit) {
     val parts = HomeParts(this) { assets.open("www/$it") }; val json = JSONObject(day); val h = HomeTry(this, parts, glassInLand, json.getLong("base") + (hour * 3600e3).toLong(), rises, { b, d, c -> meter?.landPicture(b, d, c) }, there); home = h
     room.addView(h.view, FrameLayout.LayoutParams(-1, -1)); h.view.set(day)
+    h.view.onOpen = { page -> h.view.far(page, json.getJSONObject("far").optJSONObject(page)?.toString() ?: "") }
   }
   @SuppressLint("SetJavaScriptEnabled")
   private fun sketch(there: () -> Unit) {
