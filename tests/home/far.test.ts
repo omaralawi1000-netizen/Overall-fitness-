@@ -58,7 +58,7 @@ describe('the longer stretches of a widget page', () => {
     expect(said[3]).toEqual(['11,500', 'Monday']); expect(said[1]).toEqual(['9,000', 'Yesterday']); expect(said[0]).toEqual(['200', 'Today']); expect(s.one).toBe('steps');
     expect(s.spans[0].usual).toBe('9,357 on average'); // the seven days before today, as on the widget
     const w = far('weight', [weigh(17, 80), weigh(16, 80.02), weigh(7, 81.2), weigh(-30, 79)], 'da')!;
-    expect(w.said.map((x) => x.slice(1))).toEqual([['79', '31. okt.', '1 kg mindre end nu'], ['81,2', '7. dec.', '1,2 kg mere end nu'], ['80', 'I går', 'det samme som nu'], ['80', 'I dag', 'den nyeste']]);
+    expect(w.said.map((x) => x.slice(1))).toEqual([['79,0', '31. okt.', '1 kg mindre end nu'], ['81,2', '7. dec.', '1,2 kg mere end nu'], ['80,0', 'I går', 'det samme som nu'], ['80,0', 'I dag', 'den nyeste']]);
   });
 
   it('says a month in the year: its whole name and what a day in it was', () => {

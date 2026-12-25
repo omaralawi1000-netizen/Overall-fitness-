@@ -90,7 +90,7 @@ describe('what the native home is told', () => {
     expect(asks).toEqual([['weighs in by hand', 'Weight', 'Log', 'weight']]);
   });
   it('one weigh-in is a number, not a line', () => {
-    expect(told('plan, no food or sleep').widgets.weight).toMatchObject({ value: '82', change: '', since: '', points: [[0, 82]] });
+    expect(told('plan, no food or sleep').widgets.weight).toMatchObject({ value: '82.0', change: '', since: '', points: [[0, 82]] });
     expect((told('plan, no food or sleep').widgets.weight as TrendTold).weigh).toMatchObject({ was: [82], against: [] });
   });
   it('a new weigh-in stays in the stretch of time the widget showed before it', () => {

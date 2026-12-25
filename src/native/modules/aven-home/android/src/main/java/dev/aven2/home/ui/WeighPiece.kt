@@ -46,8 +46,7 @@ class WeighPiece(private val screen: HomeScreen) : Piece() {
     plus.clear(); plus.move(cx - dx, cy - dy); plus.line(cx + dx, cy + dy); plus.move(cx + dy, cy - dx); plus.line(cx - dy, cy + dx); pen.line(plus, 1.575f, Tone.INK)
     // the wheel: the number in the middle, the others smaller and fainter the further they are from it
     fun number(text: String, x: Float, base: Float, size: Float, o: Float) {
-      val z = size / SIZE; val top = base - foot * z; val tail = if (!t.whole || !text.endsWith("${told.mark}0")) null else text.takeLast(2)
-      if (tail == null) return pen.put(kit.words(text, "wheel"), x, top, Tone.INK, o, z); val head = kit.words(text.dropLast(2), "wheel"); pen.put(head, x, top, Tone.INK, o, z); pen.put(kit.words(tail, "wheel"), x + head.w * z, top, Tone.INK, o * sm(0.5f, 0.9f, c), z)   // the widget says 82, the wheel 82.0: it comes once its unit has made room
+      val z = size / SIZE; pen.put(kit.words(text, "wheel"), x, base - foot * z, Tone.INK, o, z)
     }
     val near = g.near; val room = clamp((Weigh.HIGH - Weigh.HEAD - Weigh.FOOT) / 214, 0.8f, 1f) * mix(0.72f, 1f, late(0.4f, 1f))
     for (j in -3..3) {

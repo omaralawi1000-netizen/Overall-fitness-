@@ -21,7 +21,7 @@ import { liftName, type Moment, type MomentKey, type Pill, type Press } from './
 import { HEALTH_GOALS } from './numbers';
 import { slotName } from './say';
 import { smallOf, type SmallKey, type SmallTold } from './small';
-import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, onDay, sessionsOf, shortDate, span, sportWord, weekday, type Day, type Lang } from './today';
+import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, onDay, scales, sessionsOf, shortDate, span, sportWord, weekday, type Day, type Lang } from './today';
 import { mealName, slotOf, type Slot } from './usual';
 
 export type WidgetKey = 'week' | 'sleep' | 'weight' | 'food' | 'steps' | 'heart';
@@ -144,12 +144,12 @@ function weight(d: Day, h: HomeDay): TrendTold | EmptyTold {
   const long = all.some((x) => diffDays(d.key, x) < stretch) ? stretch : Math.max(28, Math.min(365, diffDays(d.key, all.at(-1)!) + 7));
   const days = all.filter((x) => diffDays(d.key, x) < long), shown = days.length ? days : [all.at(-1)!], first = shown[0], now = shown.at(-1)!, by = kg(now) - kg(first), one = shown.length < 2, still = Math.abs(by) < 0.1;
   const trend = weightTrend(d.t.weights, d.key), rate = trend?.kgPerWeek ?? 0, goal = goals(d.t).find((g) => g.kind === 'weight' && g.target !== undefined && g.pace !== 'done' && g.pace !== 'dropped')?.target ?? d.settings?.body?.goalWeightKg, ago = diffDays(d.key, first);
-  return { title, tile: `${kilos(d, kg(now))} ${u}`, value: kilos(d, kg(now)), unit: u, change: one ? '' : still ? L('Steady', 'Stabil') : L(`${kilos(d, Math.abs(by))} ${u} ${by < 0 ? 'down' : 'up'}`, `${kilos(d, Math.abs(by))} ${u} ${by < 0 ? 'ned' : 'op'}`),
-    since: one ? (now === d.key ? '' : onDay(d, now)) : ago >= 25 && ago < 28 ? L('in 4 weeks', 'på 4 uger') : L(`since ${shortDate(d, first)}`, `siden ${shortDate(d, first)}`), say: tie(card.say[0]), first: kilos(d, kg(first)), dates: datesOf(d, long), span: long, least: 0.4,
+  return { title, tile: `${scales(d, kg(now))} ${u}`, value: scales(d, kg(now)), unit: u, change: one ? '' : still ? L('Steady', 'Stabil') : L(`${kilos(d, Math.abs(by))} ${u} ${by < 0 ? 'down' : 'up'}`, `${kilos(d, Math.abs(by))} ${u} ${by < 0 ? 'ned' : 'op'}`),
+    since: one ? (now === d.key ? '' : onDay(d, now)) : ago >= 25 && ago < 28 ? L('in 4 weeks', 'på 4 uger') : L(`since ${shortDate(d, first)}`, `siden ${shortDate(d, first)}`), say: tie(card.say[0]), first: scales(d, kg(first)), dates: datesOf(d, long), span: long, least: 0.4,
     points: shown.map((x) => [diffDays(d.key, x), Math.round(kg(x) * 100) / 100]), weigh: weigh(d, shown, kg),
     ...pageOf(list(L('Where it’s going', 'Hvor det går hen'), [trend && { name: L('Your pace', 'Dit tempo'), value: Math.abs(rate) < 0.1 ? L('Steady', 'Stabil') : L(`${kilos(d, Math.abs(rate))} ${u} ${rate < 0 ? 'down' : 'up'} a week`, `${kilos(d, Math.abs(rate))} ${u} ${rate < 0 ? 'ned' : 'op'} om ugen`) }, goal !== undefined && { name: L('Your goal', 'Dit mål'), value: `${kilos(d, goal)} ${u}` },
       goal !== undefined && Math.abs(goal - kg(now)) >= 0.1 && { name: L('To go', 'Mangler'), value: `${kilos(d, Math.abs(goal - kg(now)))} ${u}` }]),
-      list(L('Weigh-ins', 'Vejninger'), all.slice(-6).reverse().map((x) => ({ name: cap(dayName(d, x)), value: `${kilos(d, kg(x))} ${u}` })))) };
+      list(L('Weigh-ins', 'Vejninger'), all.slice(-6).reverse().map((x) => ({ name: cap(dayName(d, x)), value: `${scales(d, kg(x))} ${u}` })))) };
 }
 
 /** Held up against a week ago, or the last time before today when there is none from then; and against where the line begins, when that is some weeks back. */

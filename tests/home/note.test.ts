@@ -22,7 +22,7 @@ describe('the line that says what was done', () => {
     expect(say(DAYS.pounds.records, DAYS.pounds.now, { act: 'weigh', value: 180.8 })![0]).toBe('180.8 lb logged');
   });
   it('says nothing more about a first weigh-in, and nothing at all about one that is not there', () => {
-    expect(say([settings(), weigh(17, 82)], now, { act: 'weigh', value: 82 })).toEqual(['82 kg logged', '', 'weight']);
+    expect(say([settings(), weigh(17, 82)], now, { act: 'weigh', value: 82 })).toEqual(['82.0 kg logged', '', 'weight']);
     expect(say(before, now, { act: 'weigh', value: 82 })).toBeUndefined();
   });
   it('says how long he slept, and which night', () => {

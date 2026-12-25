@@ -85,6 +85,8 @@ export const minutesTo = (h: number, from: number) => Math.ceil((h - from) * 60 
 export const lengthOf = (d: Day, min: number) => { const m = Math.round(min); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} ${d.L('h', 't')}${m % 60 ? ` ${pad(m % 60)}` : ''}`; };
 export const num = (d: Day, v: number, digits = 0) => fmtNum(v, d.lang, digits);
 export const kilos = (d: Day, kg: number) => num(d, kgToDisplay(kg, d.unit), 1);
+/** What the scales said, always to the tenth, as on the wheel it was put in with: 81.0. */
+export const scales = (d: Day, kg: number) => { const t = kilos(d, kg); return /\D\d$/.test(t) ? t : `${t}${d.L('.', ',')}0`; };
 export const shortDate = (d: Day, day: string) => `${Number(day.slice(8))}${d.L('', '.')} ${MON[d.lang][Number(day.slice(5, 7)) - 1]}`;
 /** "Thursday 17 December", "Torsdag 17. december" */
 export const longDate = (d: Day, day: string) => `${weekday(d, day)} ${Number(day.slice(8))}${d.L('', '.')} ${MONTH[d.lang][Number(day.slice(5, 7)) - 1]}`;

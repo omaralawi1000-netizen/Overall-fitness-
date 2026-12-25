@@ -25,9 +25,9 @@ class Trend(kit: Kit, o: JSONObject, sign: String, override val tone: Tone, over
   var taken = false
   private val p2 = FloatArray(ago.size * 2); private val line = kit.shape(); private val plus = kit.icon("plus"); private val mid = (kg.max() + kg.min()) / 2; private val wide = max(least, kg.max() - kg.min())
 
-  /** Where that stands on the widget: the number's left side, the line it stands on, its size; its unit; the points of its line and how large the dot at its end is (alone: is it there when there is no line); whole: its number is said without a decimal. */
+  /** Where that stands on the widget: the number's left side, the line it stands on, its size; its unit; the points of its line and how large the dot at its end is (alone: is it there when there is no line). */
   inner class Stand(val base: Float, val unitBase: Float, val dot: Float, val alone: Float) {
-    val x = 18f; val size = 22f; val unitX = 18 + v.w * 22 / v.style.size + 4; val unit = u; val whole = v.text.all { it.isDigit() }; val name = this@Trend.name; val sign = this@Trend.sign; val tone = this@Trend.tone; val low = this@Trend.low; val line = p2
+    val x = 18f; val size = 22f; val unitX = 18 + v.w * 22 / v.style.size + 4; val unit = u; val name = this@Trend.name; val sign = this@Trend.sign; val tone = this@Trend.tone; val low = this@Trend.low; val line = p2
     /** Which of its points is of that day; none: the nearest. */
     fun at(day: Float): Int { var j = 0; for (i in ago.indices) if (abs(ago[i] - day) <= abs(ago[j] - day)) j = i; return j }
   }

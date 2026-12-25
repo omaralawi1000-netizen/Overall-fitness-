@@ -4,7 +4,7 @@
  */
 import { routineList } from '../engine/training';
 import type { Press } from './moments';
-import { kilos, lengthOf, shortDate, sportWord, type Day } from './today';
+import { lengthOf, scales, shortDate, sportWord, type Day } from './today';
 import type { Told, WidgetKey } from './told';
 
 export interface NoteTold {
@@ -29,7 +29,7 @@ export function noteOf(p: Press, d: Day, w: Told['widgets']): Pick<NoteTold, 'ti
   const { L } = d, on = (day: string) => (day === d.cal || day === d.key ? undefined : shortDate(d, day));
   if (p.act === 'weigh') {
     const kg = d.t.weights.get(d.key)?.kg;
-    return kg === undefined ? undefined : { title: L(`${kilos(d, kg)} ${d.unit} logged`, `${kilos(d, kg)} ${d.unit} logget`), sub: against(w.weight, d), about: 'weight', done: true };
+    return kg === undefined ? undefined : { title: L(`${scales(d, kg)} ${d.unit} logged`, `${scales(d, kg)} ${d.unit} logget`), sub: against(w.weight, d), about: 'weight', done: true };
   }
   if (p.act === 'night') return { title: L(`${lengthOf(d, p.minutes)} asleep`, `${lengthOf(d, p.minutes)} søvn`), sub: p.day === d.cal ? L('Last night', 'I nat') : L(`Night before ${shortDate(d, p.day)}`, `Natten til ${shortDate(d, p.day)}`), about: 'sleep', done: true };
   if (p.act !== 'did') return undefined;

@@ -10,7 +10,7 @@ import { addDays, diffDays } from '../engine/time';
 import { knownNights, live } from '../health/sleep';
 import { missedNights } from './small';
 import { datesOf, tie, weekNights, type BarsTold, type Told, type TrendTold, type WidgetKey } from './told';
-import { cap, dayName, kilos, lengthOf, mean, monthName, num, onDay, shortDate, type Day } from './today';
+import { cap, dayName, kilos, lengthOf, mean, monthName, num, onDay, scales, shortDate, type Day } from './today';
 
 /** The first one is the widget as it already stands there: only its name and what stands at its graph. `mid` and `sub`: the bold word beside the number and the one under it. `week`: its seven days, each with its number. `usual`: what stands after the day he points at ("8,420 on average"). */
 export interface SpanTold { name: string; days: number; usual?: string; value?: string; unit?: string; mid?: string; sub?: string; say?: string; week?: [day: string, words: string][]; dates?: string[]; first?: string }
@@ -64,7 +64,7 @@ function bars(d: Day, xs: Iterable<readonly [string, number]>, { days: week, bac
 }
 
 /** Something read now and then, as a line: a month, three, a year, after what it shows by itself. */
-function line(d: Day, xs: Iterable<readonly [string, number]>, { span: own, dates, first }: TrendTold, word: (v: number) => string, about: (s: Series) => Pick<SpanTold, 'mid' | 'sub'>, unit: string): FarTold | undefined {
+function line(d: Day, xs: Iterable<readonly [string, number]>, { span: own, dates, first }: TrendTold, word: (v: number, apart?: boolean) => string, about: (s: Series) => Pick<SpanTold, 'mid' | 'sub'>, unit: string): FarTold | undefined {
   const { L } = d, n = names(d), s = seriesOf(d, xs, 365), spans: SpanTold[] = [{ name: own <= 31 ? n.month : own <= 91 ? n.quarter : n.year, days: own, dates, first }];
   for (const [name, days] of [[n.quarter, 91], [n.year, 365]] as const) {
     const last = spans.at(-1)!.days; if (days <= last || own > 31 && name === n.quarter || !s.some((x) => x.ago >= last && x.ago < days)) continue;
@@ -72,7 +72,7 @@ function line(d: Day, xs: Iterable<readonly [string, number]>, { span: own, date
     spans.push({ name, days, ...about(mine), dates: datesOf(d, days), first: word(mine[0].v), ...(low !== high ? { say: L(`Between ${low} and ${high} ${unit}.`, `Mellem ${low} og ${high} ${unit}.`) } : {}) });
   }
   if (s.length < 2) return undefined; const now = s.at(-1)!;
-  const beside = (x: Series[number]) => { const by = x.v - now.v; return x === now ? L('the newest', 'den nyeste') : word(x.v) === word(now.v) ? L('the same as now', 'det samme som nu') : `${word(Math.abs(by))}${unit ? ` ${unit}` : ''} ${by > 0 ? L('more than now', 'mere end nu') : L('less than now', 'mindre end nu')}`; };
+  const beside = (x: Series[number]) => { const by = x.v - now.v; return x === now ? L('the newest', 'den nyeste') : word(x.v) === word(now.v) ? L('the same as now', 'det samme som nu') : `${word(Math.abs(by), true)}${unit ? ` ${unit}` : ''} ${by > 0 ? L('more than now', 'mere end nu') : L('less than now', 'mindre end nu')}`; };
   return { spans, points: points(s), one: unit, said: s.map((x) => [x.ago, word(x.v), cap(dayName(d, x.day)), beside(x)]) };
 }
 
@@ -85,7 +85,7 @@ export function farOf(id: WidgetKey, told: Told['widgets'][WidgetKey], d: Day): 
     const f = tied(bars(d, knownNights(d.records, { today: d.key, now: d.now, tz: d.tz }, 372).nights.map((x) => [x.day, x.minutes] as const), weekNights(d), 'stages' in told, (v) => lengthOf(d, v), { one: '', day: (day) => (day === d.cal ? L('Last night', 'I nat') : L(`Night to ${dayName(d, day)}`, `Natten til ${dayName(d, day)}`)), unit: L('a night', 'pr. nat'), days: (n) => L(`${n} night${n === 1 ? '' : 's'}`, `${n} ${n === 1 ? 'nat' : 'nætter'}`), before: L('30 nights', '30 nætter'), best: (when, v) => L(`Longest ${when}: ${v}.`, `Længst ${when}: ${v}.`), bestMonth: (m, v) => L(`Longest in ${m}: ${v} a night.`, `Længst i ${m.toLowerCase()}: ${v} pr. nat.`) }));
     return f && { ...f, open: missedNights(d).map((x) => [diffDays(d.key, x.day), x.what, x.sub]) };
   }
-  if (id === 'weight') return line(d, [...d.t.weights].map(([day, x]) => [day, x.kg] as const), told as TrendTold, (v) => kilos(d, v), (s) => { const by = s.at(-1)!.v - s[0].v; return { ...(Math.abs(by) < 0.1 ? { mid: L('Steady', 'Stabil') } : { mid: `${kilos(d, Math.abs(by))} ${d.unit} ${by < 0 ? L('down', 'ned') : L('up', 'op')}` }), sub: L(`since ${shortDate(d, s[0].day)}`, `siden ${shortDate(d, s[0].day)}`) }; }, d.unit);
+  if (id === 'weight') return line(d, [...d.t.weights].map(([day, x]) => [day, x.kg] as const), told as TrendTold, (v, apart) => (apart ? kilos : scales)(d, v), (s) => { const by = s.at(-1)!.v - s[0].v; return { ...(Math.abs(by) < 0.1 ? { mid: L('Steady', 'Stabil') } : { mid: `${kilos(d, Math.abs(by))} ${d.unit} ${by < 0 ? L('down', 'ned') : L('up', 'op')}` }), sub: L(`since ${shortDate(d, s[0].day)}`, `siden ${shortDate(d, s[0].day)}`) }; }, d.unit);
   if (id !== 'heart') return undefined;
   const of = (k: 'vo2max' | 'restHr', back: number) => new Map(rows().flatMap((x) => (x[k] && x.day! > addDays(d.key, -back) ? [[x.day!, x[k]!] as const] : [])));
   // the same reading the widget shows (told.ts, heart)
