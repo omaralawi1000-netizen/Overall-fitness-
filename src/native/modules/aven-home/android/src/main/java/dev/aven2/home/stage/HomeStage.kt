@@ -178,6 +178,8 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
 
   /** A finger that hasn't moved yet: it may still be a tap. */
   val pressing get() = how == 0
+  /** How much there is of the big number, and of the words beside it: less while its own digits are on their way to a page. */
+  var shown = 1f; var said = 1f
   val moving get() = how != 0 || !springs.still || !light.lite.still || number.moving
   /** Rings on the water still run out, or the finger lies on the screen. */
   val alive get() = moving || rings.isNotEmpty() || touch.v > 0f
@@ -193,7 +195,7 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
 
   /** Everything the land needs for this picture. s: the surface's pixels for each point. */
   fun tell(o: LandInput, s: Float, now: Double) {
-    val seen = 1 - sm(16f, 84f, up); number.tell(o, s, seen, 1f, pull.v); before.tell(o, s, elev)
+    val seen = 1 - sm(16f, 84f, up); number.tell(o, s, seen, shown, pull.v); before.tell(o, s, elev)
     o.place = place.index; o.sceneMs = plan.base + light.hour * LightClock.HOUR; o.lat = plan.lat; o.lon = plan.lon; o.cloudSpeed = if (calm) 1f else 1 + 46 * clamp(rate / 5, -1f, 1f)
     o.moving = moving; o.glassOnly = overOnly; o.stirred = stirred.toLong(); o.awake = mix(24f, 8f, clamp(list.v)); val r = o.rings; r.fill(0f)
     rings.forEachIndexed { i, q -> val g = max(0.0, (now - q.t) / 1000).toFloat(); r[i * 4] = q.x * s; r[i * 4 + 1] = (frame.h - q.y) * s; r[i * 4 + 2] = g; r[i * 4 + 3] = q.a * sm(0f, 0.10f, g) * exp(-0.95f * g) * (1 - sm(3f, 4.2f, g)) }

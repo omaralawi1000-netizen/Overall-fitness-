@@ -59,7 +59,7 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
     if (w.rowOn > 0.004f) { w.rowAt(t4); put(list, t4[0], t4[1], t4[2], t4[3], 26f, w.rowOn, w.row.v, 1f) }
     for (c in w.shown) if (c !== w.openedIn && c !== w.lead) under(list, c, c.box, c.o, clamp(c.stack.v), 1f); listN = list.n; val b = w.over
     when (w.onTop) {
-      Widgets.PAGE -> { page = clamp(w.page.v); put(over, b[0], b[1], b[2], b[3], w.corner, 1f, (w.openedIn?.press?.v ?: 0f) * (1 - page), page, w.openedIn); thrown = sm(0f, 0.35f, page) * (1 - sm(0.7f, 1f, page) * w.whole.v) }
+      Widgets.PAGE -> { page = clamp(w.page.v); put(over, b[0], b[1], b[2], b[3], w.corner, if (w.fromNumber) sm(0.02f, 0.17f, page) else 1f, (w.openedIn?.press?.v ?: 0f) * (1 - page), page, w.openedIn); thrown = sm(0f, 0.35f, page) * (1 - sm(0.7f, 1f, page) * w.whole.v) }
       Widgets.TRAY -> { page = clamp(w.cells.tray.v); put(over, b[0], b[1], b[2], b[3], mix(if (w.fromRow) 26f else 24f, corner, page), 1f, 0f, 0f); thrown = sm(0f, 0.35f, page) }
     }
     val y = f.top + 36 - stage.up; if (y > -60) { val o = clamp(stage.words.v) * w.free(y, 48f); val y1 = o * (1 - sm(0f, 0.6f, e)); val a1 = if (w.onTop == Widgets.TRAY) 0f else o * sm(0.1f, 0.9f, e) * w.more; val z = 1.6f * max(w.you.v, add.v); if (max(y1, a1) > 0.004f) put(list, f.w - 62 + z, y + z, 48 - 2 * z, 48 - 2 * z, 24 - z, max(y1, a1), max(w.you.v, add.v), 0f) }

@@ -21,9 +21,9 @@ class Food(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "food") {
 
   override fun paint(pen: Pen, w: Float, h: Float, p: Float) {
     val z = snug; val v0 = valueY(h); val y = by(v0, h - 40 * z, v0, h - 40 * z); val hero = spots.hero; val q = fast(p); head(pen, p); fun m(a: Float, b: Float) = mix(a, b, p)
-    pair(pen, v, u, h, p, more = more, y = y)
+    said(pen) { pair(pen, v, u, h, p, more = more, y = y) }
     run { val s = 14 / 22f; val su = 14 / 17f; val o = on(0f, 0f, 1f, 1f) * (1 - sm(0f, 0.25f, p)); val x = w - 18 - about.w * su - 4 - next.w * s; pen.put(next, x, y + 5.5f, Tone.INK, o, s); pen.put(about, x + next.w * s + 4, y + 5, Tone.INK2, o, su) }
-    pen.put(sub, 24f, spots.sub[1], Tone.INK2, sm(0.24f, 0.74f, p)); if (say != null) pen.put(say, 24f, spots.say[1], Tone.INK, sm(0.34f, 0.84f, p))
+    said(pen) { pen.put(sub, 24f, spots.sub[1], Tone.INK2, sm(0.24f, 0.74f, p)); if (say != null) pen.put(say, 24f, spots.say[1], Tone.INK, sm(0.34f, 0.84f, p)) }
     fun track(t: Tone, much: Float, x: Float, yy: Float, ww: Float, hh: Float, o: Float) { pen.box(x, yy, ww, hh, hh / 2, Tone.MARK, o); if (much > 0.002f) pen.box(x, yy, max(hh, ww * clamp(much)), hh, hh / 2, t, o) }
     run { val x = besideName(78f); track(Tone.FOOD, much, x, 21f, rest - 18 - x, 8f, on(1f, 0f, 0f, 0f) * (1 - sm(0f, 0.2f, p))) }   // small: how much of the day's calories is eaten
     // square: the three under each other, on one line each where the phone is short. Wide and big: side by side, as on Food. The page keeps them so

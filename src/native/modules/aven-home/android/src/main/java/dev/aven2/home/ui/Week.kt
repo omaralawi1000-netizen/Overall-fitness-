@@ -24,7 +24,7 @@ class Week(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "week") {
   override fun paint(pen: Pen, w: Float, h: Float, p: Float) {
     val y = valueY(h); val q = fast(p); val first = max(0, days.indexOfFirst { it.state != "done" }); head(pen, p); val hero = spots.hero
     fun m(a: Float, b: Float) = mix(a, b, p)
-    run {   // small: what comes next and when. Square: today and the next two. Wide: the five side by side. Big: the five under each other, with everything there is to say
+    said(pen) {   // small: what comes next and when. Square: today and the next two. Wide: the five side by side. Big: the five under each other, with everything there is to say
       val s = 22 / v.style.size; val o = comes(on(1f, 0f, 0f, 0f), p); val low = p < 0.3f && part[0] > 0.5f; val word = if (low) few else v; pen.put(word, m(18f, spots.number[0]), mix(y, spots.number[1], q), Tone.INK, o, m(s, 1f))
       pen.put(if (low) short else u, m(18 + word.w * m(s, 1f) + 5, spots.unit[0]), mix(y + 6, spots.unit[1], q), Tone.INK2, if (!low) sm(0.36f, 0.8f, p) else if (both) o * (1 - sm(0.05f, 0.25f, p)) else 0f, m(0.7f, 1f))
       pen.put(sub, spots.sub[0], spots.sub[1], Tone.INK2, sm(0.30f, 0.8f, p)); if (say != null) pen.put(say, spots.say[0], spots.say[1], Tone.INK, sm(0.34f, 0.84f, p))

@@ -40,6 +40,16 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
     this.part = part; this.edit = edit; this.k = k; this.screen = screen; this.rest = rest; this.evening = evening; low = 4 * clamp((79 - h) / 12, 0f, 1.4f) * part[0]; paint(pen, w, h, p)
   }
   protected abstract fun paint(pen: Pen, w: Float, h: Float, p: Float)
+  /** As the page behind the big number, where the digits come flying: how much there is of its graph and name, of the words round its number, and of the number itself; push: how far the unit still is to the right of its place, with the digits; sink: how far the words under them still are below theirs. */
+  fun lead(pen: Pen, w: Float, graph: Float, words: Float, figure: Float, push: Float, sink: Float) {
+    whole = pen.all; this.words = words; this.figure = figure; this.push = push; this.sink = sink; pen.all = whole * graph; draw(pen, WHOLE, w, spots.h, 1f, 1f, w, w, 0f, 0f); pen.all = whole; whole = -1f; this.push = 0f; this.sink = 0f
+  }
+  private var whole = -1f; private var words = 1f; private var figure = 1f; private var push = 0f; private var sink = 0f
+  private fun share(pen: Pen, o: Float, draw: () -> Unit) { if (whole < 0f) return draw(); val a = pen.all; pen.all = whole * o; draw(); pen.all = a }
+  /** What stands round its number. */
+  protected fun said(pen: Pen, draw: () -> Unit) = share(pen, words, draw)
+  /** The number itself. */
+  protected fun counted(pen: Pen, draw: () -> Unit) = share(pen, figure, draw)
 
   /** One value for each size (NaN: that size has none). */
   protected fun by(a: Float, b: Float, c: Float, d: Float): Float {
@@ -66,20 +76,23 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   protected fun besideName(wide: Float) = max(rest - wide, 42 + name.w * 15 / 28 + 10)
   /** The number and its unit, the same in every widget. */
   protected fun pair(pen: Pen, v: Words, u: Words, h: Float, p: Float, gap: Float = 5f, two: Boolean = twice, more: Words? = null, y: Float = valueY(h, two)) {
-    val s = 22 / v.style.size; val q = fast(p); pen.put(v, mix(18f, spots.number[0], p), mix(y, spots.number[1], q), Tone.INK, 1f, mix(s, 1f, p))
-    val x = mix(18 + v.w * s + (if (u.text == "%") 3f else gap), spots.number[0] + v.w + 8, p); val uy = mix(y + 6, spots.unit[1], q); val us = mix(0.7f, 1f, p); pen.put(u, x, uy, Tone.INK2, 1f, us)
+    val s = 22 / v.style.size; val q = fast(p); counted(pen) { pen.put(v, mix(18f, spots.number[0], p), mix(y, spots.number[1], q), Tone.INK, 1f, mix(s, 1f, p)) }
+    val x = mix(18 + v.w * s + (if (u.text == "%") 3f else gap), spots.number[0] + v.w + 8, p) + push; val uy = mix(y + 6, spots.unit[1], q); val us = mix(0.7f, 1f, p); pen.put(u, x, uy, Tone.INK2, 1f, us)
     if (more != null) { val all = kit.words("${u.text} ${more.text}", "unit").w; val fits = if (18 + v.w * s + gap + all * 0.7f <= (screen - 40) / 2 - 16) 1f else 0f; pen.put(more, x + (all - more.w) * us, uy, Tone.INK2, comes(on(fits, fits, 1f, 1f), p), us) }   // the rest of its words: not on a half-wide one where they would come too near its edge
   }
   /** How it compares: under the number in the square, on the right of it where there is room. On the page the two stand under the number. */
   protected fun beside(pen: Pen, v: Words, u: Words, w: Float, h: Float, p: Float, two: Boolean = twice, unit: Float = on(0f, 0f, 1f, 1f)) {
-    val q = fast(p); val y = valueY(h, two); val s = by(14 / 22f, 16 / 22f, 14 / 22f, 14 / 22f); val su = 14 / 17f; val x0 = w - 18 - unit * (u.w * su + 4) - v.w * s; val x = by(18f, 18f, x0, x0); val y0 = by(y, secondY(h), y + 5.5f, y + 5.5f)
-    pen.put(v, mix(x, spots.sub[0], q), mix(y0, spots.sub[1] + 1, q), Tone.INK, comes(on(0f, 1f, 1f, 1f), p), mix(s, 17 / 22f, q))
-    pen.put(u, mix(x + v.w * s + 4, spots.sub[0] + v.w * 17 / 22 + 5, q), mix(y0 + 0.5f, spots.sub[1], q), Tone.INK2, comes(unit, p), mix(su, 1f, q))
+    val q = fast(p); val y = valueY(h, two); val s = by(14 / 22f, 16 / 22f, 14 / 22f, 14 / 22f); val su = 14 / 17f; val x0 = w - 18 - unit * (u.w * su + 4) - v.w * s; val x = by(18f, 18f, x0, x0); val y0 = by(y, secondY(h), y + 5.5f, y + 5.5f); val sub = spots.sub[1] + sink
+    pen.put(v, mix(x, spots.sub[0], q), mix(y0, sub + 1, q), Tone.INK, comes(on(0f, 1f, 1f, 1f), p), mix(s, 17 / 22f, q))
+    pen.put(u, mix(x + v.w * s + 4, spots.sub[0] + v.w * 17 / 22 + 5, q), mix(y0 + 0.5f, sub, q), Tone.INK2, comes(unit, p), mix(su, 1f, q))
   }
   /** The Coach's line: it goes at the pace of the line above it, so the two never cross. */
   protected fun saying(pen: Pen, say: Words?, h: Float, p: Float, big: Float = 1f) {
     if (say == null) return; val q = fast(p); val o = comes(on(0f, 0f, 0f, big), p); val v = valueY(h); val y = by(v + 40, v + 48, v + 36, sayY(h) - if (twice) 19 * snug * part[3] else 0f)
-    pen.put(say, mix(18f, spots.say[0], q), mix(y, spots.say[1], q) - (1 - o) * 6, Tone.INK, o, mix(0.75f, 1f, q))
+    pen.put(say, mix(18f, spots.say[0], q), mix(y, spots.say[1], q) - (1 - o) * 6 + sink, Tone.INK, o, mix(0.75f, 1f, q))
   }
   protected fun same(a: Float, b: Float) = abs(a - b) < 1e-3f
+  /** Its written number. */
+  val figures get() = v.text
+  private companion object { val WHOLE = floatArrayOf(0f, 0f, 1f, 0f) }
 }

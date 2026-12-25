@@ -19,6 +19,8 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   private val gap = look.size("gap"); private val side = look.size("side"); val cells = Cells(springs, gap, side, calm)
   /** The widget that is open, and the place in the list it grew out of. */
   var opened: String? = null; private set; var openedIn: Cell? = null; private set
+  /** It is the page of the big number, not of a widget; and do the number's own digits fly to it? */
+  var fromNumber = false; private set; var flies = false
   /** 0 the widget, 1 its page. */
   val page = springs.spring(0f, look.spring("open")[0])
   /** 1 a whole page, 0 a small pop-up. It is one and the same page: the pop-up is its top, in a smaller glass. */
@@ -101,9 +103,9 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   fun step(dt: Float, now: Double) {
     val go = cells.busy; if (go || moved) cells.tick(now); moved = go
     roll.step(dt); val up = stage.list.v > (if (parted) 0.54f else 0.64f); if (up != parted) { parted = up; stage.feel(5); val s = look.spring(if (up) "part" else "join"); part.damp = s[1]; part.to(if (up) 1f else 0f, s[0]) }
-    if (opened != null && page.t == 0f && page.still) { openedIn?.open = false; opened = null; openedIn = null }
+    if (opened != null && page.t == 0f && page.still) { openedIn?.open = false; opened = null; openedIn = null; fromNumber = false }
     if (openedIn != null && openedIn !in cells.all) openedIn = opened?.let { cells.cell(it) }
-    stage.number.hide.aim(if (opened != null && page.t > 0f && whole.t > 0.5f) 1f else 0f, if (page.t > 0f) 0.55f else 0.62f)   // a whole page takes the number's place: it sets behind the land, and rises again with the way back
+    stage.number.hide.aim(if (opened != null && !flies && page.t > 0f && whole.t > 0.5f) 1f else 0f, if (page.t > 0f) 0.55f else 0.62f)   // a whole page takes the number's place: it sets behind the land, and rises again with the way back
     val act = cells.act?.takeIf { (cells.mode != 0 || cells.lift.v > 0.01f) && it in cells.all }; val fl = cells.flying?.takeIf { it in cells.all }; lead = fl ?: act; shown.clear(); for (c in cells.all) if (c !== lead) shown.add(c); shown.addAll(cells.going); lead?.let { shown.add(it) }
     onTop = if (opened != null) PAGE else if (cells.tray.v > 0.002f) TRAY else if (lead != null) HELD else NOTHING; if (onTop == TRAY) tray(over)
     val glass = clamp(stage.glass.v) * stage.pillOn; val w01 = clamp(stage.list.v); val top = stage.listTop; val dm = lit
@@ -121,7 +123,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
     if (spare) rowOn = e * dm * (1 - sm(f.bar - 44, f.bar - 20, r4[1])) * (if (fromRow) 1 - sm(0f, 0.12f, tr) else if (onTop == TRAY && inside(r4[0] + 40, r4[1] + 26)) 0f else 1f) * if (cells.mode != 0) 0.45f else 1f
   }
   /** How much of a word may be seen here: what lies on top may have reached it, and behind a pop-up all of them step back. */
-  fun free(y: Float, h: Float = 26f, right: Float = 999f) = lit * if (onTop == NOTHING) 1f else 1 - sm(-6f, 20f, y + h - over[1]) * sm(-10f, 12f, right - over[0]) * sm(-2f, 26f, over[1] + over[3] - y)
+  fun free(y: Float, h: Float = 26f, right: Float = 999f) = lit * if (onTop == NOTHING) 1f else 1 - (if (fromNumber) sm(0f, 0.12f, page.v) else 1f) * sm(-6f, 20f, y + h - over[1]) * sm(-10f, 12f, right - over[0]) * sm(-2f, 26f, over[1] + over[3] - y)
 
   // ---------- opening and closing ----------
   fun at(x: Float, y: Float): Cell? = if (stage.list.v < 0.3f || y >= f.bar) null else cells.all.lastOrNull { it.o > 0.5f && x >= it.box[0] && x < it.box[0] + it.box[2] && y >= it.box[1] && y < it.box[1] + it.box[3] }
@@ -134,8 +136,10 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
     }
     val s = look.spring(if (whole.t < 0.5f) "openPop" else "open"); page.damp = s[1]; page.to(1f, s[0]); stage.feel(6)
   }
+  /** The page of the big number: always a whole one, out of the place where the number stands (home). */
+  fun openNumber(id: String) { if (opened != null) return; opened = id; openedIn = null; fromNumber = true; page.at(0f); roll.at(0f); whole.at(1f); val s = look.spring("open"); page.damp = s[1]; page.to(1f, s[0]); stage.feel(6) }
   /** Shut at once, while nobody looks: the widgets are in the pill again. */
-  fun shut() { openedIn?.open = false; opened = null; openedIn = null; held = false; dragging = false; rolling = false; rising = false; page.at(0f); whole.at(1f); roll.at(0f); parted = false; part.at(0f) }
+  fun shut() { openedIn?.open = false; opened = null; openedIn = null; fromNumber = false; held = false; dragging = false; rolling = false; rising = false; page.at(0f); whole.at(1f); roll.at(0f); parted = false; part.at(0f) }
   /** The same glass goes on to the whole page. */
   fun full(vel: Float = whole.vel) { if (!isPop) return; val s = look.spring("full"); whole.to(1f, s[0], vel); stage.feel(6) }
   fun close(vel: Float = page.vel) { if (opened == null) return; val s = look.spring(if (whole.v < 0.5f) "closePop" else "close"); page.damp = s[1]; page.to(0f, s[0], vel) }

@@ -38,6 +38,25 @@ describe('what the native home is told', () => {
     expect([weight.value, weight.change, weight.since, weight.first]).toEqual(['81.9', '1.3 kg down', 'in 4 weeks', '83.3']);
     expect(told('noon', 'da').widgets.week).toMatchObject({ tile: '2 af 4', unit: 'i dag', sub: '3 pas de sidste 7 dage' });
   });
+  it('says what a tap on the number opens, only where there is a page about it', () => {
+    const opens = (name: string, lang: Lang = 'en') => told(name, lang).moments.map((m) => m.page);
+    expect(opens('noon')).toEqual(['sleep', 'food', 'lift', 'food', undefined]); expect(opens('after practice')).toEqual(['weight', undefined, 'week', undefined, 'week']); expect(opens('nothing at all')).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    for (const [name, lang] of all) { const t = told(name, lang); for (const m of t.moments) if (m.page) { const w = m.page === 'lift' ? t.lift! : t.widgets[m.page]; expect(w && !('none' in w) && page(w as { page?: unknown[] }).length, `${name} ${m.key}`).toBeGreaterThan(0); expect(!!m.lead).toBe(m.page === 'food'); if (m.page === 'lift') expect(t.lift!.value).toBe(m.number); } }
+  });
+  it('says on the food page what the number is there, short enough for one line', () => {
+    const lead = (name: string, key: string, lang: Lang = 'en') => { const l = told(name, lang).moments.find((m) => m.key === key)!.lead!; return [l.unit, l.sub]; };
+    expect(lead('noon', 'lunch')).toEqual(['g protein left today', '38 of 150 g eaten, 1,780 kcal left']);
+    expect(lead('noon', 'dinner', 'da')).toEqual(['g protein tilbage', 'Efter frokost, 38 af 150 g spist']);
+    expect(lead('wakes', 'lunch')).toEqual(['g protein left', 'After breakfast']); expect(lead('rest day, no last night', 'morning')).toEqual(['g protein', 'Nothing logged yet']);
+    expect(lead('protein done early', 'dinner', 'da')).toEqual(['kcal tilbage', '1.720 af 2.400 spist']);
+  });
+  it('shows a lift with its last times and what comes next', () => {
+    const next = told('noon').lift!, done = told('just trained').lift!;
+    expect([next.title, next.value, next.unit, next.change, next.than, next.aim]).toEqual(['Row', '64.5', 'kg for 8 reps', '2.5 kg', 'more than last time', true]);
+    expect(next.tops.map((x) => `${x.n} ${x.day}`)).toEqual(['60 3 Dec', '62 10 Dec', '64.5 Next']);
+    expect([done.aim, done.tops.at(-1)!.day, page(done)[0].rows![0]]).toEqual([false, 'Today', { name: 'Heaviest set', sub: 'Today', value: '64.5 kg × 8' }]);
+    expect(told('nothing at all').lift).toBeUndefined();
+  });
   it('has the night by its stages when the watch told them, and the week of nights when not', () => {
     const night = told('wakes', 'en', [watched]).widgets.sleep as NightTold;
     expect([night.value, night.from, night.until]).toEqual(['7 h 25', '22:52', '06:32']);

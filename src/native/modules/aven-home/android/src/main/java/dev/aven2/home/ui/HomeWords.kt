@@ -73,7 +73,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   private val say = object : Piece() {
     val v = Voice<Words>(); private var dark = true
     fun step(t: Told, dt: Float) {
-      val m = t.moments[cur]; val what = if (stage.says && stage.ofBefore == cur) m.sayBefore else if (stage.tips && cur == t.now) m.tip else m.say; if (v.step("$version|$cur|${stage.wanted}|${what.firstOrNull()}", cur, may, dt) { val wide = minOf(318f, f.w - 68); val all = what.ifEmpty { m.say }.map { kit.words(it, "say", wide) }; all.firstOrNull { it.lines.size <= 2 } ?: all.last() }) { dark = stage.wanted; again() }
+      val m = t.moments[cur]; val what = if (stage.says && stage.ofBefore == cur) m.sayBefore else if (stage.tips && cur == t.now) m.tip else m.say; if (v.step("$version|$cur|${stage.wanted}|${what.firstOrNull()}", cur, may, dt) { val wide = minOf(318f, f.w - 96); val all = what.ifEmpty { m.say }.map { kit.words(it, "say", wide) }; all.firstOrNull { it.lines.size <= 2 } ?: all.last() }) { dark = stage.wanted; again() }
       val i = stage.words.v; x = 24f + v.way(side(v.about)); y = f.top + 55 - stage.up + (1 - i) * 8 + v.off; o = v.seen * i * high()
     }
     override fun draw(pen: Pen) { pen.day = if (dark) 1f else 0f; v.now?.let { pen.put(it, 0f, 0f, Tone.PLACE, halo = 14f) } }
@@ -90,7 +90,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
       val u = v.now ?: return; val i = v.about; val k = n.size; val top = n.foot - f.cap * k; above = n.above(); val num = n.x(i); val end = num + n.width(i) * k; val calm = stage.place.stand.ink; val lt = calm == "lt" && stage.place.stand.lab == 0f
       white = lt || !stage.bright; strong = lt && stage.bright; val d = side(i) * f.w * 0.06f
       x = mix(end + 13, max(18f, end - u.all), sm(0.15f, 0.70f, above)) + d + stage.track.shift.v; y = top - 1 - 40 * sm(0f, 0.5f, above) - 30 * kotlin.math.sin(Math.PI.toFloat() * above) + n.hide.v * 40 + v.off
-      o = v.seen * up(i) * stage.words.v * widgets.free(top - 2, 52f, end + 80 * (1 - above)) * (1 - sm(16f, 84f, stage.up)); shows(above, if (white) 1f else 0f, if (strong) 1f else 0f)
+      o = v.seen * up(i) * stage.words.v * stage.said * widgets.free(top - 2, 52f, end + 80 * (1 - above)) * (1 - sm(16f, 84f, stage.up)); shows(above, if (white) 1f else 0f, if (strong) 1f else 0f)
     }
     override fun draw(pen: Pen) {
       val u = v.now ?: return; pen.day = if (white) 0f else 1f; val h = if (strong) 9f else 14f; pen.put(u.sign, 0f, 0f, Tone.PLACE, halo = h); val a = sm(0.15f, 0.70f, above); val b = sm(0.45f, 1f, above); var at = u.sign.w + 8

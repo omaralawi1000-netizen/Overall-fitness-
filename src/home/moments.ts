@@ -58,6 +58,8 @@ export interface Moment {
   /** null while a workout runs: it has the pill then (`Running` in src/home/home.ts) */
   pill: Pill | null;
   past?: Past;
+  /** what a tap on the number opens, where its unit doesn't say it */
+  opens?: 'week' | { lift: string; kg: number; reps?: number };
 }
 
 // ── words ──────────────────────────────────────────────────
@@ -92,7 +94,7 @@ function aimOf(d: Day, r: Routine): Aim | undefined {
   return undefined;
 }
 /** What people say in the gym: a bench press is with a barbell unless it says otherwise. */
-const liftName = (d: Day, x: ExerciseInfo) => low(exerciseName(x, d.lang)).replace(/^barbell |^back (?=squat)| med stang$/, '');
+export const liftName = (d: Day, x: ExerciseInfo) => low(exerciseName(x, d.lang)).replace(/^barbell |^back (?=squat)| med stang$/, '');
 const liftLabel = (d: Day, x: ExerciseInfo, reps?: number) => { const l = lines(liftName(d, x)); return (reps ? [...l.slice(0, -1), `${l.at(-1)},`, `${reps} ${reps === 1 ? 'rep' : 'reps'}`] : l).join('\n'); };
 /** Why this weight, in one line. */
 function aimSay(d: Day, a: Aim): string[] {
@@ -324,7 +326,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       const min = Math.max(0, Math.floor(elapsedMs(open, d.now) / 60000)), up = open.state === 'paused' ? undefined : nextUp(d.records, open), spent = { n: num(d, min), u: 'min', l: L('so far', 'indtil nu') };
       if (open.state === 'paused') return { ...spent, say: [L('Paused. Pick it up when you’re ready.', 'På pause. Fortsæt, når du er klar.')], pill: null };
       if (!up) return { ...spent, say: [L('That was the last set. Finish when you’re ready.', 'Det var sidste sæt. Afslut, når du er klar.')], pill: null };
-      return { ...(up.kg !== undefined ? { n: kilos(d, up.kg), u: d.unit, l: liftLabel(d, up.x, up.reps) } : { n: num(d, up.reps), u: 'reps', l: liftLabel(d, up.x) }),
+      return { ...(up.kg !== undefined ? { n: kilos(d, up.kg), u: d.unit, l: liftLabel(d, up.x, up.reps), opens: { lift: up.x.id, kg: up.kg, reps: up.reps } } : { n: num(d, up.reps), u: 'reps', l: liftLabel(d, up.x) }),
         say: up.then ? [L(`Last set here. ${cap(liftName(d, up.then))} is next.`, `Sidste sæt her. ${cap(liftName(d, up.then))} er næste.`), L('Last set of this one.', 'Sidste sæt af den her.')] : [L(`Set ${up.set} of ${up.of} on this one.`, `Sæt ${up.set} af ${up.of} i den her.`)], pill: null };
     }
     const s = focus;
@@ -343,18 +345,18 @@ export function moments(d: Day): { list: Moment[]; now: number } {
         if (top && x) {
           const history = (d.t.byLift.get(x.id) ?? []).filter((e) => e.workout.id !== s.workout!.id && e.sets.some((q) => q.kg)).reverse().map((e) => ({ kg: Math.max(...e.sets.map((q) => q.kg ?? 0)), day: e.workout.day }));
           const past = aimPast(d, { x, kg: top.kg!, kind: 'hold', past: history });
-          return { n: kilos(d, top.kg!), u: d.unit, l: liftLabel(d, x, top.reps), say, pill, ...withPast(past) };
+          return { n: kilos(d, top.kg!), u: d.unit, l: liftLabel(d, x, top.reps), say, pill, opens: { lift: x.id, kg: top.kg!, reps: top.reps }, ...withPast(past) };
         }
-        return { ...(min ? { n: num(d, min), u: 'min', l: L('trained', 'trænet') } : { ...weekCount(d), u: '' }), say, pill };
+        return { ...(min ? { n: num(d, min), u: 'min', l: L('trained', 'trænet') } : { ...weekNumber(d) }), say, pill };
       }
-      return { ...(min ? min >= 60 ? { n: span(min), u: 'min', l: low(s.name) } : { n: num(d, min), u: 'min', l: low(s.name) } : { ...weekCount(d), u: '' }), say: s.practice ? afterPractice(d, s) : [L(`That’s ${s.text} done for today.`, `${s.name} er klaret for i dag.`)], pill };
+      return { ...(min ? min >= 60 ? { n: span(min), u: 'min', l: low(s.name) } : { n: num(d, min), u: 'min', l: low(s.name) } : { ...weekNumber(d) }), say: s.practice ? afterPractice(d, s) : [L(`That’s ${s.text} done for today.`, `${s.name} er klaret for i dag.`)], pill };
     }
     if (s?.item?.sport) {
       const row = sessionRow(s), usual = usualPractice(d.t, s.item.sport);
       if (s.timed && d.real < s.at) return { n: span(minutesTo(s.at, d.real)), u: 'min', l: L(`until\n${s.text}`, `til\n${s.text}`), pill: row,
         say: beforePractice(d, s, clockAt(s.at), d.logsFood && !d.fed && !inSlot('dinner').length && spots[at('dinner')].at >= s.end ? clockAt(spots[at('dinner')].at) : undefined) };
-      if (s.timed && d.real < s.end) return { ...(usual ? { n: num(d, Math.max(1, Math.round((s.end - d.real) * 60))), u: 'min', l: L('left,\nabout', 'tilbage,\ncirka') } : { ...weekCount(d), u: '' }), say: [s.text === low(s.name) ? L(`You’re at ${s.text} now. Log it after.`, `Du er til ${s.text} nu. Log det bagefter.`) : L(`You’re on ${s.text} now. Log it after.`, `Du er på ${s.text} nu. Log den bagefter.`)], pill: row };
-      return { ...weekCount(d), u: '', say: [s.timed ? L(`How was ${s.text}?`, `Hvordan gik ${s.text}?`) : L(`${s.name} is on for today.`, `Der er ${s.text} i dag.`)], pill: row };
+      if (s.timed && d.real < s.end) return { ...(usual ? { n: num(d, Math.max(1, Math.round((s.end - d.real) * 60))), u: 'min', l: L('left,\nabout', 'tilbage,\ncirka') } : { ...weekNumber(d) }), say: [s.text === low(s.name) ? L(`You’re at ${s.text} now. Log it after.`, `Du er til ${s.text} nu. Log det bagefter.`) : L(`You’re on ${s.text} now. Log it after.`, `Du er på ${s.text} nu. Log den bagefter.`)], pill: row };
+      return { ...weekNumber(d), say: [s.timed ? L(`How was ${s.text}?`, `Hvordan gik ${s.text}?`) : L(`${s.name} is on for today.`, `Der er ${s.text} i dag.`)], pill: row };
     }
     // lifting: today's, or on a day without a plan the one that comes next
     const next2 = nextSession(d);
@@ -365,13 +367,13 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     }
     if (plan.free === 'rest' || plan.items.length) {
       const said = plan.items.some((i) => i.state === 'off') ? L('You took today off.', 'Du holder fri i dag.') : L('A rest day.', 'Hviledag.');
-      if (!next2) return { ...weekCount(d), u: '', say: [said], pill: tomorrowRow() };
+      if (!next2) return { ...weekNumber(d), say: [said], pill: tomorrowRow() };
       const line = `${said} ${L(`${itemName(d, next2)} comes ${onDay(d, next2.day)}.`, `${itemName(d, next2)} kommer ${onDay(d, next2.day)}.`)}`;
-      return { ...(next2.routine ? aimed(d, next2.routine) : { ...weekCount(d), u: '' }), say: [line, said], pill: laterRow(next2) };
+      return { ...(next2.routine ? aimed(d, next2.routine) : { ...weekNumber(d) }), say: [line, said], pill: laterRow(next2) };
     }
     const list = routineList(d.records), r = list.filter((x) => d.t.workouts.some((w) => w.routineId === x.id)).at(-1) ?? list[0];
     if (r) return { ...aimed(d, r), pill: { t1: r.name, t2: routineLine(d, r), b: { act: 'start', routine: r.id, text: 'Start' } }, say: [L(`Nothing planned. ${r.name} would be next.`, `Intet planlagt. ${r.name} er den næste.`), L('Nothing planned today.', 'Intet planlagt i dag.')] };
-    return { ...(d.t.workouts.length ? { ...weekCount(d), u: '' } : { n: '', u: '', l: '' }), say: [L('Pick a program and it shows up here.', 'Vælg et program, så står det her.')], pill: { t1: L('Workout', 'Træning'), t2: L('Choose one or build your own', 'Vælg et eller byg dit eget'), b: { act: 'open', tab: 'train', text: L('Choose', 'Vælg') } } };
+    return { ...(d.t.workouts.length ? { ...weekNumber(d) } : { n: '', u: '', l: '' }), say: [L('Pick a program and it shows up here.', 'Vælg et program, så står det her.')], pill: { t1: L('Workout', 'Træning'), t2: L('Choose one or build your own', 'Vælg et eller byg dit eget'), b: { act: 'open', tab: 'train', text: L('Choose', 'Vælg') } } };
   };
 
   const night = (): Omit<Moment, 'at' | 'key'> => {
@@ -396,7 +398,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     }
     const say = [`${missed && k <= 0 ? L(`How was ${missed.text}? `, `Hvordan gik ${missed.text}? `) : ''}${what}`.trim() || L('Good night.', 'Godnat.')];
     if (d.goal && eaten.length) return { n: num(d, had), u: 'g', l: unsure ? L('protein\nat least', 'protein\nmindst') : d.fed || (['lunch', 'dinner'] as const).every((x) => inSlot(x).length) ? L('protein\ntoday', 'protein\ni dag') : L('protein\nlogged today', 'protein\nlogget i dag'), say, pill, ...withPast(proteinBefore(d, {})) };
-    return { ...(d.t.workouts.length || d.t.practices.length ? { ...weekCount(d), u: '' } : { n: '', u: '', l: '' }), say, pill };
+    return { ...(d.t.workouts.length || d.t.practices.length ? { ...weekNumber(d) } : { n: '', u: '', l: '' }), say, pill };
   };
 
   const tell: Record<MomentKey, () => Omit<Moment, 'at' | 'key'>> = { morning, lunch: () => mealMoment('lunch'), training, dinner: () => mealMoment('dinner'), night };
@@ -404,6 +406,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
 }
 
 const toSee = (d: Day, en: string, da: string) => ({ see: d.L(en, da), tip: [d.L(`Tap the number to see ${en}.`, `Tryk på tallet og se ${da}.`)] });
+const weekNumber = (d: Day) => ({ ...weekCount(d), u: '', opens: 'week' as const });
 const withPast = (past?: Past) => (past ? { past } : {});
 /** Never "this morning" or a weekday: at half past four nobody is sure which one that is. */
 const ringsWhen = (d: Day, at: number) => (at >= 36 ? (d.real >= 24 ? d.L('Rings later today', 'Ringer senere i dag') : d.L('Rings tomorrow', 'Ringer i morgen')) : d.L('Rings in the morning', d.real >= 24 ? 'Ringer her til morgen' : 'Ringer i morgen tidlig'));
@@ -413,9 +416,9 @@ function pauseSay(d: Day, p: NonNullable<DayPlan['pause']>): string {
   return `${head} ${back}`.trim();
 }
 /** The number, the reason and the way here for a routine that is next. */
-function aimed(d: Day, r: Routine): Pick<Moment, 'n' | 'u' | 'l' | 'say' | 'past'> {
+function aimed(d: Day, r: Routine): Pick<Moment, 'n' | 'u' | 'l' | 'say' | 'past' | 'opens'> {
   const a = aimOf(d, r);
-  if (a) return { n: kilos(d, a.kg), u: d.unit, l: liftLabel(d, a.x, a.reps), say: aimSay(d, a), ...withPast(aimPast(d, a)) };
+  if (a) return { n: kilos(d, a.kg), u: d.unit, l: liftLabel(d, a.x, a.reps), say: aimSay(d, a), opens: { lift: a.x.id, kg: a.kg, reps: a.reps }, ...withPast(aimPast(d, a)) };
   const n = r.items.length;
   return { ...(n ? { n: num(d, n), u: '', l: d.L(n === 1 ? 'exercise' : 'exercises', n === 1 ? 'øvelse' : 'øvelser') } : { n: '', u: '', l: '' }), say: [d.L('First time with this one. Find weights that fit.', 'Første gang med det her. Find vægte, der passer.')] };
 }
@@ -447,7 +450,7 @@ function proteinBefore(d: Day, o: { before?: Slot; after?: Slot; eaten?: true })
   return { list: rows.slice(0, 3).map((r) => ({ n: num(d, r.v), when: cap(dayName(d, r.day)) })), ...toSee(d, 'your other days', 'dine andre dage'),
     say: [rows.length < 3 ? d.L('The days before, as far as they’re logged.', 'Dagene før, så vidt de er logget.') : !slot ? d.L(`You hit it on ${met} of the last ${rows.length} logged days.`, `Du nåede det ${met} af de sidste ${rows.length} loggede dage.`)
       : o.eaten ? d.L(`Most days you’ve had about ${usual} g after ${name}.`, `De fleste dage har du fået ${usual} g efter ${name}.`)
-        : d.L(`You usually have about ${usual} g left ${o.before ? 'before' : 'after'} ${name}.`, `Du plejer at mangle omkring ${usual} g ${o.before ? 'før' : 'efter'} ${name}.`)] };
+        : d.L(`You usually have about ${usual} g left ${o.before ? 'before' : 'after'} ${name}.`, `Du plejer at mangle ca. ${usual} g ${o.before ? 'før' : 'efter'} ${name}.`)] };
 }
 function proteinDays(d: Day, o: { before?: Slot; after?: Slot; eaten?: true }): { day: string; v: number; met: boolean }[] {
   if (!d.goal) return [];

@@ -64,11 +64,13 @@ class SpanBar(private val screen: HomeScreen) : Piece() {
  * Home, whole, without a single view: what is on it, where everything is in this picture and what the finger does to it. The phone's
  * views and the pictures on a computer both draw exactly this.
  */
-class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: Boolean = false) {
+class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits: String, calm: Boolean = false) {
   val stage = HomeStage(places, type, calm); val widgets = Widgets(stage, kit.look, stage.springs, calm); private val cells = widgets.cells; val panes = Panes(stage, widgets, kit.look); val words = HomeWords(kit, stage, widgets); internal val tools = Tools(kit)
   /** What stands on each widget there is something to say for, out in the list or not. */
   val faces = LinkedHashMap<String, FacePiece>(); val pages = LinkedHashMap<String, PagePiece>()
-  val close = ClosePiece(this); val span = SpanBar(this); val editBar = EditBar(this); val addRow = AddRow(this); val plus = AddPlus(this); val tray = Tray(this); private var spans: Map<String, List<String>> = emptyMap(); private var coach = ""
+  val number = NumberPage(this, digits); val close = ClosePiece(this); val span = SpanBar(this); val editBar = EditBar(this); val addRow = AddRow(this); val plus = AddPlus(this); val tray = Tray(this); private var spans: Map<String, List<String>> = emptyMap(); private var coach = ""
+  /** What lies on the glass of the page that is open and is cut to its shape; and what stands over that. */
+  val onPage: List<Piece> get() = if (number.on) listOf(number.body) else listOfNotNull(pages[widgets.opened], faces[widgets.opened]); val overPage: List<Piece> get() = if (number.on) listOf(number.digits, close, span) else listOf(close, span)
   /** What lies on the bar's glass, and the widgets with the row under them. */
   val onBar = listOf<Piece>(words.bar, words.done, editBar)
   /** Goes up when there are other widgets than before. */
@@ -78,7 +80,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** The same on a page: at the bar, and, once it has been rolled, at the top (18 further down it is whole). */
   val pageEnd get() = if (span.o > 0f) mix(stage.frame.h + FADE, stage.frame.bar, sm(0f, 0.4f, span.o)) else 1e4f
   val pageTop get() = if (widgets.rolled > 0.5f) widgets.over[1] + stage.frame.top + 74 else -1e4f
-  private var had = ""; private var hadFrame: Frame? = null; private var last = 0.0
+  private var day = JSONObject(); private var had = ""; private var hadFrame: Frame? = null; private var last = 0.0
   fun titleOf(id: String) = faces[id]?.face?.title ?: ""
 
   // ---------- what it shows ----------
@@ -105,7 +107,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   fun set(frame: Frame, data: String) {
     if (data == had && frame === hadFrame) return; val turned = frame !== hadFrame; had = data; hadFrame = frame; kit.screen = frame.w; val o = JSONObject(data); val t = Told(o); val w = o.getJSONObject("widgets"); val order = o.getJSONArray("all").let { a -> List(a.length()) { a.getString(it) } }.filter { w.has(it) }
     val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon)); words.set(t); coach = t.tabs[4]; stage.knows = o.optBoolean("knows", true)
-    val had = faces.keys.toList(); val new = order.mapNotNull { k -> face(k, w.getJSONObject(k))?.let { k to it } }.toMap(); faces.keys.retainAll(new.keys); for ((k, f) in new) { f.stand(frame.top); faces.getOrPut(k) { FacePiece(k, f, this) }.face = f }; val other = faces.keys.toList() != had
+    val had = faces.keys.toList(); val new = order.mapNotNull { k -> face(k, w.getJSONObject(k))?.let { k to it } }.toMap(); faces.keys.retainAll(new.keys); for ((k, f) in new) { f.stand(frame.top); faces.getOrPut(k) { FacePiece(k, f, this) }.face = f }; val other = faces.keys.toList() != had; day = o; number.again(o)
     pages.keys.retainAll(new.keys); for (k in new.keys) { val q = w.getJSONObject(k).optJSONArray("page"); if (q == null) pages.remove(k) else Page(kit, q, frame.w).let { g -> pages.getOrPut(k) { PagePiece(k, { faces.getValue(k).face }, g, this) }.page = g } }
     spans = new.keys.associateWith { k -> w.getJSONObject(k).optJSONArray("spans")?.let { a -> List(a.length()) { i -> a.getString(i) } } ?: emptyList() }; EditWords(o.getJSONObject("edit")).let { editBar.words = it; addRow.words = it; tray.words = it; words.doneWord = it.done }; cells.every = new.keys.toList(); tray.fresh(); if (other) built++
     val list = (o.optJSONArray("list") ?: o.getJSONArray("first")).toString(); if (other || list != from) { from = list; due = list }; if (due != null && (calm || turned)) settle() else if (turned) stage.set(rests = widgets.set(frame))
@@ -114,20 +116,20 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** Nothing of his is open or in his hand: the list may become another one. */
   private val calm get() = !cells.editing && cells.act == null && widgets.opened == null && mine == NONE && cells.tray.v == 0f
   private fun settle() { val l = JSONArray(due ?: return); due = null; if (!cells.editing && widgets.opened == null) load(l); stage.set(rests = widgets.set(stage.frame)) }
-  private fun face(id: String, o: JSONObject): Face? = if (o.has("none")) (when (id) { "week" -> "week" to Tone.DONE; "sleep" -> "moon" to Tone.SLEEP; "weight" -> "scale" to Tone.BODY; "food" -> "food" to Tone.FOOD; "steps" -> "steps" to Tone.STEPS; "heart" -> "heart" to Tone.HEART; else -> null })?.let { (sign, tone) -> Empty(kit, o, sign, tone).also { it.tile = o.optString("tile") } } else when (id) { "week" -> Week(kit, o); "sleep" -> if (o.has("stages")) Sleep(kit, o) else Bars(kit, o, "moon", Tone.SLEEP, Tone.SLEEP_OLD); "weight" -> Trend(kit, o, "scale", Tone.BODY, true); "heart" -> Trend(kit, o, "heart", Tone.HEART, false); "food" -> Food(kit, o); "steps" -> Bars(kit, o, "steps", Tone.STEPS, Tone.STEPS_OLD); else -> null }?.also { it.tile = o.optString("tile") }
+  internal fun face(id: String, o: JSONObject): Face? = if (o.has("none")) (when (id) { "week" -> "week" to Tone.DONE; "sleep" -> "moon" to Tone.SLEEP; "weight" -> "scale" to Tone.BODY; "food" -> "food" to Tone.FOOD; "steps" -> "steps" to Tone.STEPS; "heart" -> "heart" to Tone.HEART; else -> null })?.let { (sign, tone) -> Empty(kit, o, sign, tone).also { it.tile = o.optString("tile") } } else when (id) { "week" -> Week(kit, o); "sleep" -> if (o.has("stages")) Sleep(kit, o) else Bars(kit, o, "moon", Tone.SLEEP, Tone.SLEEP_OLD); "weight" -> Trend(kit, o, "scale", Tone.BODY, true); "heart" -> Trend(kit, o, "heart", Tone.HEART, false); "food" -> Food(kit, o); "steps" -> Bars(kit, o, "steps", Tone.STEPS, Tone.STEPS_OLD); else -> null }?.also { it.tile = o.optString("tile") }
 
   // ---------- one picture ----------
   private var sum = 0f; private var quiet = 0
   /** Nothing on the screen has moved for a while: it needn't be asked for a new picture until something happens. */
   val resting get() = quiet > 20
   private fun rest() {
-    var s = 0f; var i = 1; fun add(q: Piece) { s += (q.x + 1.7f * q.y + 90 * q.o + 70 * q.size + 13 * q.mark) * i++ }; for (q in words.below) add(q); for (q in onBar) add(q); for (q in faces.values) add(q); for (q in pages.values) add(q); add(close); add(span); add(addRow); add(plus); add(tray)
+    var s = 0f; var i = 1; fun add(q: Piece) { s += (q.x + 1.7f * q.y + 90 * q.o + 70 * q.size + 13 * q.mark) * i++ }; for (q in words.below) add(q); for (q in onBar) add(q); for (q in faces.values) add(q); for (q in pages.values) add(q); add(number.body); add(number.digits); add(close); add(span); add(addRow); add(plus); add(tray)
     if (stage.alive || s != sum || mine != NONE) quiet = 0 else quiet++; sum = s
   }
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
     val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now; if (due != null && calm) settle(); next?.let { if (widgets.opened == null) { next = null; if (it in cells.all) open(it) } }
-    stage.tick(now, wall); waited(now); atEdge(now); widgets.step(dt, now); words.step(dt, wall); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); for (p in pages.values) p.step(); close.step(); span.step(); words.under = span.o; rest()
+    stage.tick(now, wall); waited(now); atEdge(now); number.step(); widgets.step(dt, now); number.body.step(); number.digits.step(); words.step(dt, wall); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); for (p in pages.values) p.step(); close.step(); span.step(); words.under = span.o; rest()
   }
   private val used = HashSet<String>()
   /** Every face goes to the widget it stands on; of a stack that is being turned two are seen. */
@@ -195,7 +197,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
       LIST -> { val still = stage.lift(x, y, t, ok); if (!still || !tap) return null
         if (stage.list.v < 0.02f) { if (stage.track.target != stage.plan.now && words.onDate(x, y)) { stage.feel(5); stage.go(stage.plan.now); return null }; val d = words.onDot(x, y); if (d >= 0) { stage.feel(5); stage.go(d); return null } }
         if (cells.editing) { if (c == null) leave(t) else if (low) cells.takeAway(c) else { stage.feel(5); cells.chosen = c }; return null }
-        if (caught) return null; if (c != null) { val g = faces[c.id]?.face; if (g is Empty) { stage.feel(5); return "first:${c.id}" }; if (g?.adds == true && x > c.box[0] + c.box[2] - 52 && y < c.box[1] + 52) { stage.feel(5); return "add:${c.id}" }; open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
+        if (caught) return null; if (c == null && stage.up < 10 && widgets.opened == null && stage.hitsNumber(x, y) && number.make(stage.track.near, day)) { span.set(emptyList(), coach); widgets.roll.most = number.more; widgets.openNumber(number.name); return null }; if (c != null) { val g = faces[c.id]?.face; if (g is Empty) { stage.feel(5); return "first:${c.id}" }; if (g?.adds == true && x > c.box[0] + c.box[2] - 52 && y < c.box[1] + 52) { stage.feel(5); return "add:${c.id}" }; open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
         if (stage.list.v < 0.1f && y > f.pillY && y < f.foot) { if (x > f.w - 112 && words.goes) return "go"; stage.rest(1) } }
     }
     return null

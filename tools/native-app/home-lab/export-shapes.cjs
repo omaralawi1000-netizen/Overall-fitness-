@@ -1,7 +1,7 @@
-// Takes the drawn icons and training figures out of the sketch for the native screens.   node export-shapes.cjs <the sketch's www folder>
+// Takes the drawn icons and training figures, and the digits that fly, out of the sketch for the native screens.   node export-shapes.cjs <the sketch's www folder>
 // Each becomes a list of [f filled | e filled with holes | s a line, how strong, its path]; circles and boxes become paths, so there is one kind of shape to draw.
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const www = process.argv[2], out = path.join(__dirname, '../../../src/native/modules/aven-home/android/src/main/assets/look/shapes.json');
+const www = process.argv[2], look = path.join(__dirname, '../../../src/native/modules/aven-home/android/src/main/assets/look'), out = path.join(look, 'shapes.json');
 const box = { document: { querySelectorAll: () => [] } }; vm.createContext(box);
 vm.runInContext(`${fs.readFileSync(path.join(www, 'icons.js'), 'utf8')}\n${fs.readFileSync(path.join(www, 'figs.js'), 'utf8')}\nthis.out = { icon: ICONS, figure: HPF.f }`, box);
 // the sketch's made-up week has only some of the training figures; the rest are the app's own, by the same hand
@@ -23,3 +23,6 @@ function parts(svg) {
 const attrs = (s) => Object.fromEntries([...s.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
 fs.writeFileSync(out, JSON.stringify(Object.fromEntries(Object.entries(box.out).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([i, s]) => [i, parts(s)]))]))));
 console.log(fs.statSync(out).size);
+// Every digit as four outlines with the same points (digits.js), where its ink lies in the words' font, and where that of a point and a comma does (measured in Geist, weight 600).
+const { cut, words: { dots, ...words } } = vm.runInContext(`(() => { ${fs.readFileSync(path.join(www, 'digits.js'), 'utf8').replace('return { put,', 'return { CUT, put,')}\nreturn { cut: DIGITS.CUT, words: DIGITS.WORDS }; })()`, box);
+fs.writeFileSync(path.join(look, 'digits.json'), JSON.stringify({ words: { ...words, '.': [0.0313, 0.1563], ',': [0.0313, 0.1563] }, cut: cut.map((c) => ({ ink: c.ink, on: c.on, ends: c.ends, at: c.at })) }));

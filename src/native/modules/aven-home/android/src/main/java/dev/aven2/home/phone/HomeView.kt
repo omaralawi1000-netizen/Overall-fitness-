@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 /** Everything Home is made from, read once and kept: may be made ahead of time, away from the screen's thread. */
 class HomeParts(context: Context, picture: (String) -> InputStream) {
   private val assets = context.applicationContext.assets; private fun text(n: String) = assets.open(n).use { it.readBytes().decodeToString() }
-  internal val look = Look(text("look/look.json")); internal val places = LandLook(text("land/land.vert"), text("land/land.frag"), text("land/places.json")); internal val shapes = text("look/shapes.json"); internal val glass = text("glass/glass.agsl")
+  internal val look = Look(text("look/look.json")); internal val places = LandLook(text("land/land.vert"), text("land/land.frag"), text("land/places.json")); internal val shapes = text("look/shapes.json"); internal val glass = text("glass/glass.agsl"); internal val digits = text("look/digits.json")
   internal val kit = PhoneKit(look, shapes, assets); internal val type = PhoneType(assets); internal val pictures: PicSource = PhonePictures(picture); internal val kept = File(context.applicationContext.codeCacheDir, "aven-home"); internal val worker = Executors.newFixedThreadPool(4)
 }
 
@@ -57,7 +57,7 @@ class HomeParts(context: Context, picture: (String) -> InputStream) {
  */
 @SuppressLint("ViewConstructor")
 class HomeView(context: Context, private val parts: HomeParts, private val glassInLand: Boolean = Build.VERSION.SDK_INT < 33) : ViewGroup(context), Choreographer.FrameCallback {
-  private val density = resources.displayMetrics.density; internal val screen = HomeScreen(parts.kit, parts.places, parts.type); private val board = PhoneBoard(); private val pen = Pen(parts.kit).also { it.board = board; it.density = density }
+  private val density = resources.displayMetrics.density; internal val screen = HomeScreen(parts.kit, parts.places, parts.type, parts.digits); private val board = PhoneBoard(); private val pen = Pen(parts.kit).also { it.board = board; it.density = density }
   @Volatile private var behind: Behind? = null
   internal val land = LandThread(parts.places, parts.pictures, parts.type, parts.kept, parts.worker, !glassInLand, object : LandThread.Told {
     override fun behind(b: Behind) { behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation() } }
@@ -194,16 +194,16 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   }
   /** What lies over the other widgets, cut to the shape of its glass: the one in his hand (hand), or the page with its rows, the pop-up, the panel. */
   private inner class Over(private val hand: Boolean) : ViewGroup(context) {
-    private val round = Path(); private val hem = PhoneBoard(); private val now = FloatArray(7); private val had = FloatArray(7); private var key: Any? = null; private var id: String? = null; private var flies = false; private var of = -1; private var inside = 0
+    private val round = Path(); private val hem = PhoneBoard(); private val now = FloatArray(7); private val had = FloatArray(7); private var key: Any? = null; private var id: String? = null; private var flies = false; private var of = -1; private var num = false; private var inside = 0
     init { clipChildren = false; setWillNotDraw(true) }
     override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) {}
     private fun fill() {
       removeAllViews(); val s = screen; val k = id; if (hand) { if (flies) addView(PieceView(s.tray)); k?.let { s.faces[it] }?.let { addView(PieceView(it)) }; inside = childCount; return }
-      if (key == Widgets.TRAY) addView(PieceView(s.tray)) else if (k != null) { s.pages[k]?.let { addView(PieceView(it)) }; s.faces[k]?.let { addView(PieceView(it)) } }; inside = childCount; if (k != null) { addView(PieceView(s.close)); addView(PieceView(s.span)) }
+      if (key == Widgets.TRAY) addView(PieceView(s.tray)) else if (k != null) for (q in s.onPage) addView(PieceView(q)); inside = childCount; if (k != null) for (q in s.overPage) addView(PieceView(q))
     }
     fun show() {
       val w = screen.widgets; val what: Any? = if (hand) w.lead else w.onTop.takeIf { it == Widgets.PAGE || it == Widgets.TRAY }; val who = if (what == null) null else if (hand) w.lead?.id else if (what == Widgets.PAGE) w.opened else null; val fl = hand && w.lead != null && w.lead === w.cells.flying
-      if (what != key || who != id || fl != flies || (what != null && of != screen.built)) { key = what; id = who; flies = fl; of = screen.built; fill(); invalidate() }; if (what == null) return
+      if (what != key || who != id || fl != flies || (what != null && (of != screen.built || num != screen.number.on))) { key = what; id = who; flies = fl; of = screen.built; num = screen.number.on; fill(); invalidate() }; if (what == null) return
       for (i in 0 until childCount) (getChildAt(i) as PieceView).show(); val b = w.over; b.copyInto(now); now[4] = if (what == Widgets.PAGE) w.corner else 30f; now[5] = screen.pageTop; now[6] = if (hand) screen.edge else screen.pageEnd
       if (!now.contentEquals(had)) { now.copyInto(had); round.rewind(); round.addRoundRect(b[0] * density, b[1] * density, (b[0] + b[2]) * density, (b[1] + b[3]) * density, now[4] * density, now[4] * density, Path.Direction.CW); invalidate() }
     }

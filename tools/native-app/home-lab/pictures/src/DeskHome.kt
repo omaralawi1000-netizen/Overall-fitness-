@@ -31,7 +31,7 @@ import kotlin.math.max
 
 /** Home whole, on a computer: the app's own stage, glass, words and widgets, laid over a picture of the land. */
 class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: String) {
-  private val kit = DeskKit(Look(File(assets, "look/look.json").readText()), File(assets, "look/shapes.json").readText(), File(assets, "fonts/geist.ttf")); val home = HomeScreen(kit, look, type); private val pen = Pen(kit)
+  private val kit = DeskKit(Look(File(assets, "look/look.json").readText()), File(assets, "look/shapes.json").readText(), File(assets, "fonts/geist.ttf")); val home = HomeScreen(kit, look, type, File(assets, "look/digits.json").readText()); private val pen = Pen(kit)
   private val glass: Map<String, RuntimeEffect>
   init { val (common, parts) = File(assets, "glass/glass.agsl").readText().split("//# ").let { it[0] to it.drop(1) }; glass = parts.associate { it.substringBefore(':') to RuntimeEffect.makeForShader(common + it.substringAfter('\n')) } }
   private var t = 0.0; private var wall = 0.0; private var fx = 0f; private var fy = 0f; var kept = ""; init { home.onKeep = { kept = it } }
@@ -61,7 +61,7 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: S
     lay("shade") { p.shade(it, sheet) }; if (p.liquid) lay("many") { p.many(it, sheet) }; for (i in p.list.n - 1 downTo (if (p.liquid) p.listN else 0)) one(p.list, i)
     for (q in home.words.below) put(q); hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { for (f in home.faces.values) if (f.cell == null || (f.cell !== open && f.cell !== lead)) put(f); put(home.addRow) }
     stands(p.hand); if (lead != null) { val face = { hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { home.faces[lead.id]?.let { put(it) } } }; if (lead === home.widgets.cells.flying) cut(30f) { put(home.tray); face() } else face() }; lay("bar") { p.bar(it, sheet) }; for (q in home.onBar) put(q); stands(p.over)
-    if (top == Widgets.PAGE) { cut(home.widgets.corner) { hem.melt(w.toFloat(), home.pageTop * d, (home.pageTop + 18) * d, home.pageEnd * d, (home.pageEnd + HomeScreen.FADE) * d) { home.pages[home.widgets.opened]?.let { put(it) }; home.faces[home.widgets.opened]?.let { put(it) } } }; put(home.close); put(home.span) } else if (top == Widgets.TRAY) cut(30f) { put(home.tray) }; put(home.plus)
+    if (top == Widgets.PAGE) { cut(home.widgets.corner) { hem.melt(w.toFloat(), home.pageTop * d, (home.pageTop + 18) * d, home.pageEnd * d, (home.pageEnd + HomeScreen.FADE) * d) { for (q in home.onPage) put(q) } }; for (q in home.overPage) put(q) } else if (top == Widgets.TRAY) cut(30f) { put(home.tray) }; put(home.plus)
     to.writeBytes(Image.makeFromBitmap(bm).encodeToData(EncodedImageFormat.PNG)!!.bytes)
   }
 }

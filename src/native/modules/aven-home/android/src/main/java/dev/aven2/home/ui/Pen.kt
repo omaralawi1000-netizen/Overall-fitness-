@@ -1,6 +1,7 @@
 package dev.aven2.home.ui
 
 import dev.aven2.home.land.clamp
+import dev.aven2.home.land.mix
 import kotlin.math.round
 
 /** The hand that draws a screen's words and lines: it knows how light the glass is and how much of everything there is just now. */
@@ -32,5 +33,15 @@ class Pen(val kit: Kit) {
     for (p in d.parts) if (p.line) board.stroke(p.shape, wide, ink(tone, o * p.o)) else board.fill(p.shape, ink(tone, o * p.o)); board.pop()
   }
   inline fun into(x: Float, y: Float, s: Float = 1f, draw: () -> Unit) { board.push(); board.move(x, y); if (s != 1f) board.scale(s); draw(); board.pop() }
-  private companion object { const val UP = 1.005f; const val DOWN = 0.295f }   // the letters' own height above and below the line they stand on
+  /** A shape on its way from the land's white into the page's ink; o: how much of it is still white. */
+  fun white(s: Shape, o: Float) {
+    val c = ink(Tone.INK)
+    fun m(k: Int, w: Float) = mix((c ushr k and 255).toFloat(), w, o).toInt() shl k
+    board.fill(s, m(24, 255 * all) or m(16, 255f) or m(8, 255f) or m(0, 255f))
+  }
+  companion object {
+    private const val UP = 1.005f; private const val DOWN = 0.295f   // the letters' own height above and below the line they stand on
+    /** The line the letters stand on, for words put at y. */
+    fun base(st: TypeStyle, y: Float, density: Float): Float { val up = round(UP * st.size * density) / density; return round(y * density) / density + (st.line - up - round(DOWN * st.size * density) / density) / 2 + up }
+  }   // the letters' own height above and below the line they stand on
 }

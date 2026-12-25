@@ -18,7 +18,7 @@ interface Type {
 
 /** One number: where each of its digits stands, measured once. In points; cap is how tall the digits are. */
 class NumText private constructor(val text: String, val cap: Float, val signs: List<Type.Sign>, val g: Array<Glyph>, val w: Float) {
-  class Glyph(val ch: Char, val x: Float, val w: Float, val left: Float, val right: Float) { var cut = 0f }
+  class Glyph(val ch: Char, val x: Float, val w: Float, val left: Float, val right: Float, /** Behind the point: small and raised. */ val small: Boolean = false) { var cut = 0f }
 
   companion object {
     private fun big(t: String) = t.replace(Regex("[.,](?=\\d{3}$)"), "")
@@ -39,7 +39,7 @@ class NumText private constructor(val text: String, val cap: Float, val signs: L
       val part = big(text).substring(whole(text).length)
       if (part.isNotEmpty()) {
         val s2 = size * 0.42f; x += cap * 0.035f
-        for (ch in part) { val w = type.width(Face.TALL_A, s2, ch); signs.add(Type.Sign(Face.TALL_A, s2, ch, x, cap * 0.50f, cap * 0.008f)); g.add(Glyph(ch, x, w + ls, x + type.inkLeft(Face.TALL_A, s2, ch), x + type.inkRight(Face.TALL_A, s2, ch))); x += w + ls }
+        for (ch in part) { val w = type.width(Face.TALL_A, s2, ch); signs.add(Type.Sign(Face.TALL_A, s2, ch, x, cap * 0.50f, cap * 0.008f)); g.add(Glyph(ch, x, w + ls, x + type.inkLeft(Face.TALL_A, s2, ch), x + type.inkRight(Face.TALL_A, s2, ch), true)); x += w + ls }
       }
       for (k in 0 until g.size - 1) g[k].cut = (g[k].right + g[k + 1].left) / 2
       return NumText(text, cap, signs, g.toTypedArray(), x - ls)

@@ -13,7 +13,7 @@ class HomeTry(context: Context, parts: HomeParts, glassInLand: Boolean, wall: Lo
   companion object {
     /** The middle of the steps' widget when the list has come up: the same place on every way of drawing Home. */
     fun spots(context: Context, day: String, w: Float, h: Float, density: Float): Pair<Float, Float> {
-      val p = HomeParts(context) { throw FileNotFoundException(it) }; val s = HomeScreen(p.kit, p.places, p.type); s.set(Frame(w, h, density, 0f, 0f), day); s.stage.rest(1); for (i in 0 until 400) s.tick(16.0 * i + 1, 1.79806680e12 + 12 * 3600e3)
+      val p = HomeParts(context) { throw FileNotFoundException(it) }; val s = HomeScreen(p.kit, p.places, p.type, p.digits); s.set(Frame(w, h, density, 0f, 0f), day); s.stage.rest(1); for (i in 0 until 400) s.tick(16.0 * i + 1, 1.79806680e12 + 12 * 3600e3)
       val b = s.widgets.cells.cell("steps")!!.box; return b[0] + b[2] / 2 to b[1] + b[3] / 2
     }
   }

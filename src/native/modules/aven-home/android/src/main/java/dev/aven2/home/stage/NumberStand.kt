@@ -1,6 +1,7 @@
 package dev.aven2.home.stage
 
 import dev.aven2.home.land.*
+import dev.aven2.home.ui.Digits
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
@@ -145,6 +146,12 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
     num[0] = if (v.on) v.layer.toFloat() else 0f; num[1] = if (v.on) v.al * strength * seen else 0f; num[2] = if (v.on) v.x * s else 0f; num[3] = y * s; if (!v.on) return
     val g = v.text!!.g; for (k in g.indices) { if (v.d[k] >= 1.5f || o.stripN >= 16) continue; val a = if (k > 0) g[k - 1].cut else 0f; val b = if (g[k].cut != 0f) g[k].cut else g[k].x + g[k].w + 20; val y1 = (y + v.d[k] * drop) * s; val q = o.stripN++ * 8; val t = o.strips
       t[q] = a * s; t[q + 1] = min(b * s, bw); t[q + 2] = (v.x + a * v.k) * s; t[q + 3] = y1; t[q + 4] = y1 + bh * v.k; t[q + 5] = v.layer.toFloat(); t[q + 6] = v.al * strength; t[q + 7] = v.k }
+  }
+
+  /** The ink of the digits that stand there now, and of the point between them. */
+  fun digits(): List<Digits.Ink> {
+    val t = texts[lay[track.near]]; val v = if (a.on && a.text === t) a else if (b.on && b.text === t) b else return emptyList(); val c = frame.cap * v.k; val y = foot + press.v * 3.5f
+    return t!!.g.filter { it.ch != ':' }.map { val w = (it.right - it.left) * v.k; Digits.Ink(it.ch, v.x + it.left * v.k, w, y - if (it.small) 0.58f * c else 0f, if (it.ch.isDigit()) 0.766f / 0.788f * c * (if (it.small) 0.42f else 1f) else w) }
   }
 
   companion object {
