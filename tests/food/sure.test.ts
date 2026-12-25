@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
+import { foodById } from '../../src/food/library';
 import { measure } from '../../src/food/log';
 import { foodAnywhere, readSurely } from '../../src/food/sure';
 
@@ -14,8 +15,15 @@ describe('food that is logged without a list to pick from', () => {
     if (grams) expect(p.grams).toBe(grams); else expect(p.grams).toBeGreaterThan(80);
   });
 
-  // raw or cooked, dry or made, which kind: each differs a lot in calories
-  it.each(['100 g chicken', '200 g laks', '100 g rice', '80 g havregrød', '1 pizza', '1 cola', '50 g ost', '1 protein bar', '200 g oksekød', '100 g pasta'])('has a doubt about %s', (text) => {
+  // nobody eats 200 g of dry rice: the raw one is a tap away (25 Dec, "it should happen very quickly")
+  it.each([['100 g chicken', 'ref:chicken-cooked'], ['200 g kyllingebryst', 'ref:chicken-cooked'], ['200 g laks', 'ref:salmon-cooked'], ['250 g rice', 'ref:rice-cooked'], ['200 g ris', 'ref:rice-cooked'], ['100 g pasta', 'ref:pasta-cooked'], ['200 g ground beef', 'ref:beef-mince-cooked'], ['200 g hakket oksekød', 'ref:beef-mince-cooked']])('%s was eaten cooked', (text, id) => {
+    expect(readSurely(`I ate ${text}`, [], NOW).picks).toMatchObject([{ food: { id } }]);
+  });
+  it.each(['100 g raw chicken', '75 g dry rice', '80 g tør pasta'])('%s stays raw', (text) => expect(read(text)[0].name ?? '').not.toMatch(/stegt|kogt/));
+  it('says so of a mince with other fat than ours', () => expect(read('200 g ground beef 20%')[0].name ?? '').not.toMatch(/10%/));
+
+  // dry or made, which kind: each differs a lot in calories
+  it.each(['80 g havregrød', '1 pizza', '1 cola', '50 g ost', '1 protein bar', '200 g oksekød', '100 g fish'])('has a doubt about %s', (text) => {
     expect(read(text)[0].problem).toBe('unsure');
   });
 
@@ -26,11 +34,10 @@ describe('food that is logged without a list to pick from', () => {
   it('"2 skyr" is not two decilitres', () => { expect(read('2 skyr')[0].problem).toBeDefined(); });
 
   it('what you log yourself settles which one a word means', () => {
-    const cooked = readSurely('I ate 200 g ris', [], NOW).picks[0].alternatives.find((f) => /kogt/iu.test(f.name))!;
-    expect(cooked).toBeDefined();
-    const log = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, kind: 'food', day: '2026-11-01', at: NOW - 86_400_000, meal: 'dinner', name: cooked.name, foodRef: cooked.id, grams: 200, nutrients: { kcal: 260 }, dataSource: 'reference', estimated: false })) as unknown as AnyRecord[];
-    expect(read('200 g ris', log(1))[0].problem).toBe('unsure');
-    expect(read('200 g ris', log(4))[0]).toMatchObject({ name: cooked.name, problem: undefined });
+    const raw = foodById('ref:rice-dry')!;
+    const log = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, kind: 'food', day: '2026-11-01', at: NOW - 86_400_000, meal: 'dinner', name: raw.name, foodRef: raw.id, grams: 75, portion: { amount: 75, unit: 'g' }, nutrients: { kcal: 270 }, dataSource: 'reference', estimated: false })) as unknown as AnyRecord[];
+    expect(read('75 g ris', log(1))[0].name).toBe('Ris, hvide, kogte');
+    expect(read('75 g ris', log(4))[0]).toMatchObject({ name: raw.name, problem: undefined });
   });
 
   it('asks when two of your own share a name and calories but not the protein', () => {

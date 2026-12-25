@@ -104,7 +104,7 @@ export const EVERYDAY: Everyday[] = [
   // drinks
   [1863, ['appelsinjuice', 'orange juice', 'juice'], [['1 glass ~200 ml', '1 glas ~200 ml', 208]]],
   [1889, ['sodavand', 'soda', 'cola', 'soft drink'], [['1 can 330 ml', '1 dåse 330 ml', 343], ['1 bottle 500 ml', '1 flaske 500 ml', 520]]],
-  [1890, ['light sodavand', 'cola zero', 'pepsi max', 'diet soda', 'zero'], [['1 can 330 ml', '1 dåse 330 ml', 330], ['1 bottle 500 ml', '1 flaske 500 ml', 500]]],
+  [1890, ['light sodavand', 'cola zero', 'coke zero', 'coca cola zero', 'diet coke', 'cola light', 'pepsi max', 'diet soda', 'zero'], [['1 can 330 ml', '1 dåse 330 ml', 330], ['1 bottle 500 ml', '1 flaske 500 ml', 500]]],
   [142, ['kaffe', 'coffee', 'sort kaffe', 'black coffee'], [['1 cup ~200 ml', '1 kop ~200 ml', 200]]],
   [115, ['te', 'tea'], [['1 cup ~200 ml', '1 kop ~200 ml', 200]]],
   [1905, ['øl', 'beer', 'pilsner', 'bajer', 'fadøl'], [['1 bottle 33 cl', '1 flaske 33 cl', 333], ['1 draught 40 cl', '1 fadøl 40 cl', 404]]],

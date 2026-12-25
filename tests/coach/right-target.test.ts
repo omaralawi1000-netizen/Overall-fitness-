@@ -86,7 +86,7 @@ describe('sets go where he said', () => {
   it('two sets in one message stay on the exercise he was on, also when it had one left', async () => {
     const { say, of, set } = await gym();
     await say('bench 80 for 8'); // the phone does that one itself
-    await say('80 for 8, then 7', set('', 80, 8), set('', 80, 7));
+    await say('80 for 8, then 7'); // and this one (quick-sets.ts)
     expect(of('bench-press')).toEqual([['working', 80, 8], ['working', 80, 8], ['working', 80, 7]]);
     expect(of('barbell-row')).toEqual([]);
     // said with its name, the next one without still goes there

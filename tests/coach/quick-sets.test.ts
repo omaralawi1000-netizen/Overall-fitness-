@@ -1,0 +1,96 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { newTalk, send } from '../../src/coach/send';
+import type { Engine } from '../../src/engine/engine';
+import type { WorkSet } from '../../src/engine/model';
+import { startSession } from '../../src/engine/workout';
+import { fresh, TZ } from '../engine/helpers';
+
+const engines: Engine[] = [];
+afterEach(() => engines.splice(0).forEach((e) => e.close()));
+
+/** bench 92.5 × 6 planned four times, the first one said and saved; then overhead press */
+async function gym(o: { first?: string; rest?: true } = {}) {
+  const { e, c } = await fresh(); engines.push(e);
+  const start = startSession({ id: 's', now: c.now(), day: '2026-11-02', name: 'Push', slots: [
+    { exerciseId: 'bench-press', restSec: 90, sets: [1, 2, 3, 4].map(() => ({ planned: { kg: 92.5, reps: 6 } })) },
+    { exerciseId: 'overhead-press', restSec: 90, sets: [1, 2].map(() => ({ planned: { kg: 50, reps: 8 } })) }] });
+  await e.commit({ type: 'start', label: 'Start', ops: start.ops });
+  const talk = newTalk();
+  let asked = 0;
+  const say = async (text: string, lang: 'en' | 'da' = 'en') => {
+    asked = 0;
+    const r = await send(e, talk, text, { now: c.now(), tz: TZ, lang, ask: async () => { asked++; return { error: 'the Coach', usd: 0, ms: 0 }; } });
+    c.tick(60_000);
+    return { coach: asked > 0, text: r.ok ? r.answer.shown.text : '', did: r.ok ? r.answer.shown.did : [] };
+  };
+  const done = () => (e.allRecords().filter((r) => r.kind === 'set') as WorkSet[]).filter((s) => s.done).sort((a, b) => a.order - b.order).map((s) => [s.done!.kg, s.done!.reps]);
+  if (o.first !== '') await say(o.first ?? '90 for 7');
+  if (o.rest) await e.commit({ type: 'r', label: 'r', source: 'system', ops: [{ op: 'update', id: 's', set: { rest: { startedAt: c.now(), endsAt: c.now() + 60_000, totalSec: 90 } } }] });
+  return { e, c, talk, say, done };
+}
+
+describe('the short things said between two sets', () => {
+  it.each([
+    // the set just done again
+    ['same again', [90, 7]], ['samme igen', [90, 7]], ['same', [90, 7]], ['and the same again', [90, 7]],
+    // its weight, other reps
+    ['same weight, 5 reps', [90, 5]], ['same weight for 5', [90, 5]], ['samme vægt, 5 gange', [90, 5]], ['same weight but only 5', [90, 5]],
+    // the weight the app shows for the next one
+    ['6 reps', [92.5, 6]], ['I got 5', [92.5, 5]], ['got 5', [92.5, 5]], ['only 4', [92.5, 4]], ['jeg fik 5', [92.5, 5]], ['done', [92.5, 6]],
+    // which number is the weight
+    ['92.5 x 6', [92.5, 6]], ['92.5x6', [92.5, 6]], ['6 x 95', [95, 6]], ['95 × 5', [95, 5]],
+  ])('%s', async (text, set) => {
+    const { say, done } = await gym();
+    const r = await say(text);
+    expect([r.coach, r.did.length], r.text).toEqual([false, 1]);
+    expect(done()).toEqual([[90, 7], set]);
+  });
+
+  it.each([
+    ['I did 3 sets of 92.5 for 6', [[92.5, 6], [92.5, 6], [92.5, 6]]], ['92.5 for 6, 6 and 5', [[92.5, 6], [92.5, 6], [92.5, 5]]], ['3 sæt af 90 kg 6 gange', [[90, 6], [90, 6], [90, 6]]],
+  ])('several at once: %s', async (text, sets) => {
+    const { say, done } = await gym({ first: '' });
+    expect((await say(text)).coach).toBe(false);
+    expect(done()).toEqual(sets);
+  });
+
+  it('"no, 5 reps" puts the one just saved right', async () => {
+    const { say, done } = await gym();
+    for (const [text, set] of [['no, 5 reps', [90, 5]], ['nej, 6 reps', [90, 6]], ['actually 92.5 for 6', [92.5, 6]]] as const) {
+      expect((await say(text)).coach, text).toBe(false);
+      expect(done(), text).toEqual([set]);
+    }
+  });
+
+  it('"last set was 90 for 8" is the set before this rest', async () => {
+    const { say, done } = await gym({ rest: true });
+    await say('last set was 90 for 8');
+    expect(done()).toEqual([[90, 8]]);
+  });
+
+  it('leaves to the Coach what it can not know', async () => {
+    const resting = await gym({ rest: true });
+    // in the rest "done" can be the whole workout
+    expect((await resting.say('done')).coach).toBe(true);
+    const { say, done, talk } = await gym();
+    for (const text of ['same as last week?', 'same exercise tomorrow', '3 sets of 20 for 6', 'got 60 minutes left', 'that was the same as before']) expect((await say(text)).coach, text).toBe(true);
+    talk.convo.push({ role: 'coach', text: 'How many reps do you think you have left?' });
+    await say('2');
+    expect(done()).toEqual([[90, 7]]);
+  });
+
+  it('knows what comes next, and that no rest is running', async () => {
+    const { say } = await gym();
+    expect(await say('next exercise')).toMatchObject({ coach: false, text: 'Next is Overhead Press: 50 kg × 8.' });
+    expect(await say('næste øvelse', 'da')).toMatchObject({ coach: false, text: expect.stringMatching(/^Næste er .*50 kg × 8/) });
+    expect(await say('skip rest')).toMatchObject({ coach: false, did: [] });
+  });
+
+  it('means nothing without a workout', async () => {
+    const { e, c } = await fresh(); engines.push(e);
+    for (const text of ['same again', '6 reps', 'done', 'next exercise']) {
+      const r = await send(e, newTalk(), text, { now: c.now(), tz: TZ, lang: 'en', ask: async () => ({ error: 'the Coach', usd: 0, ms: 0 }) });
+      expect(r.ok, text).toBe(false);
+    }
+  });
+});

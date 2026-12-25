@@ -5,7 +5,8 @@
  * For a public release the key would live on a small server instead (docs/coach/IN-APP.md).
  */
 import { readReply, type CoachRequest, type REPLY_SCHEMA } from './coach';
-import type { Effort } from './brains';
+import { QUICK_LOG_MODEL, type Effort } from './brains';
+import type { QuickAsk } from './quick-log';
 import { NOTHING_NEW } from './plan-words';
 import type { Ask, Asked } from './send';
 
@@ -161,6 +162,31 @@ function readAnswer(blocks: Json[], stop: string): { reply: NonNullable<Asked['r
   } catch { return { cause: `not readable (${stop}): ${text.slice(0, 200)}` }; }
 }
 
+const post = (key: () => string, o: { fetchFn?: typeof fetch; base?: string }, body: Json, signal: AbortSignal) => (o.fetchFn ?? fetch)(`${o.base ?? 'https://api.anthropic.com'}/v1/messages`, {
+  method: 'POST', signal,
+  headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+  body: JSON.stringify(body),
+});
+
+/** longer than this and the line goes to the Coach, who reads it the long way */
+const QUICK_MS = 4000;
+/** The silent food helper's call (quick-log.ts): one short question, no tools and no thinking, a few rows back. */
+export function claudeQuick(key: () => string, o: { fetchFn?: typeof fetch; base?: string } = {}): QuickAsk {
+  return async ({ system, user }, signal) => {
+    const t0 = performance.now(), ms = () => Math.round(performance.now() - t0), controller = new AbortController(), cancel = () => controller.abort();
+    signal?.addEventListener('abort', cancel, { once: true });
+    if (signal?.aborted) cancel();
+    const late = setTimeout(cancel, QUICK_MS);
+    try {
+      const res = await post(key, o, { model: QUICK_LOG_MODEL, max_tokens: 400, system, messages: [{ role: 'user', content: user }], thinking: { type: 'between_tools' }, output_config: { effort: 'low' } }, controller.signal);
+      if (!res.ok) return { usd: 0, ms: ms() };
+      const msg: Json = await res.json(), usd = msg.usage ? costOf(QUICK_LOG_MODEL, msg.usage) : 0;
+      const text = msg.stop_reason === 'end_turn' ? (msg.content ?? []).filter((b: Json) => b.type === 'text').map((b: Json) => b.text).join('').trim() : '';
+      return { ...(text ? { text } : {}), usd, ms: ms() };
+    } catch { return { ...(controller.signal.aborted ? {} : { offline: true as const }), usd: 0, ms: ms() }; } finally { clearTimeout(late); signal?.removeEventListener('abort', cancel); }
+  };
+}
+
 /** no new search after this long, and no new look: a look costs only the round, a search its own wait too */
 const SEARCH_MS = 12_000, LOOK_MS = 35_000;
 
@@ -199,11 +225,7 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
     for (let round = 0; round < rounds; round++) {
       let res: Response;
       try {
-        res = await (o.fetchFn ?? fetch)(`${o.base ?? 'https://api.anthropic.com'}/v1/messages`, {
-          method: 'POST', signal: controller.signal,
-          headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-          body: JSON.stringify({ ...body, stream: true }),
-        });
+        res = await post(key, o, { ...body, stream: true }, controller.signal);
       } catch { return { error: lost(), usd, ms: ms() }; }
       if (!res.ok) return { error: why(res.status, o.lang()), cause: `${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`, usd, ms: ms() };
       let blocks: Json[], usage: Json;

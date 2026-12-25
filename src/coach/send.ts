@@ -5,10 +5,11 @@
  *   the live checks with one retry (slips.ts) → actions run, checked and undoable (finishTurn).
  * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
  */
-import { dayInDoubt, localLog, localUndo, localYesNo, waterQuestion, weightQuestion, type OpenPick } from './local-log';
+import { dayInDoubt, localLog, localSleep, localUndo, localYesNo, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localInApp } from './local-in-app';
 import { localPlan } from './local-plan';
 import { localFeel } from './set-feel';
+import { fullSet } from './quick-sets';
 import { localSetReply, type SetContext } from './set-log';
 import { dismissibleCheckIns, retainedWithdrawalText, withdrawalReply } from './check-in';
 import type { Engine } from '../engine/engine';
@@ -17,7 +18,8 @@ import { addDays, dayKeyAt, deviceTz, diffDays, wallClock } from '../engine/time
 import { currentWorkouts, shortWorkoutMinutes, workoutFinish } from './short-workout';
 import { groundTargetStatements, mealDay, targetReading } from './command-scope';
 import { savedReceipt, writesDown, type Proposal } from './actions';
-import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
+import { brainFor, brainRules, COACH_BRAINS, BRAINS, QUICK_LOG_MODEL, type Brain, type Effort } from './brains';
+import { quickQuestion, quickReply, type QuickAsk } from './quick-log';
 import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { HURT, route, type Tier } from './route';
@@ -252,7 +254,12 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey };
-  return localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
+  const done = localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localSleep(c, text) ?? localLog(c, text);
+  if (done) return done;
+  // "same again": not when the Coach just asked something
+  const set = previous?.role === 'coach' && /\?/u.test(previous.text) ? undefined : fullSet(records, talk, text, now, today);
+  if (Array.isArray(set)) return { say: lang === 'da' ? 'Sættene er gemt.' : 'Sets saved.', actions: set };
+  return localSetReply(records, talk, set ?? text, now, lang === 'da');
 }
 
 export interface Answer {
@@ -277,10 +284,15 @@ export interface Answer {
   /** what the Coach read in their records for this answer (look-back.ts) */
   looked?: string;
 }
-export type Sent = { ok: true; answer: Answer } | { ok: false; error: string; usd: number };
+/** `later`: a food line with no internet, worth keeping until there is some */
+export type Sent = { ok: true; answer: Answer } | { ok: false; error: string; usd: number; later?: true };
 
 export interface SendOptions {
   ask: Ask;
+  /** the silent food helper (quick-log.ts), for a food line the phone can't read for sure; without one the Coach reads it */
+  quick?: QuickAsk;
+  /** the foods of such a line in his own words, for the screen to show at once */
+  onFoods?: (said: string[]) => void;
   now: number;
   tz: string;
   lang: 'en' | 'da';
@@ -395,8 +407,22 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const usedMemory = talk.memoryContext;
   const before = recentConvo(guest ? guestChats.get(talk) ?? [] : talk.convo);
   const lang = turnLanguage(text, o.lang, before);
-  const local = o.attachment || o.photo?.fresh || o.notice || o.forceTier ? undefined : localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey });
+  const plain = !(o.attachment || o.photo?.fresh || o.notice || o.forceTier);
+  let local = plain ? localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey }) : undefined;
   let usd = 0, ms = 0;
+
+  // ── food the phone can't read for sure: a silent helper's short question first, the Coach's whole rulebook only if it passes ──
+  const line = local || !plain || guest || withheld || o.outside || o.noKey || !o.quick ? undefined : { e, talk, now: o.now, tz: o.tz, lang, today: sheet.now.day, noKey: false };
+  const short = line && quickQuestion(line, text);
+  if (short) {
+    o.onFoods?.(short.said);
+    const a = await o.quick!(short, o.signal);
+    usd += a.usd; ms += a.ms;
+    if (o.signal?.aborted) return { ok: false, error: lang === 'da' ? 'Stoppet.' : 'Stopped.', usd };
+    if (a.offline) return { ok: false, later: true, error: lang === 'da' ? 'Ingen forbindelse. Den bliver logget, når der er net igen.' : 'No connection. It gets logged when you’re back online.', usd };
+    local = a.text ? quickReply(line, text, short, a.text) : undefined;
+  }
+  const helped = !!short && !!local;
 
   // ── their own records: the Coach judges whether FACTS are enough (look-back.ts) ──
   // never a guest, who has no claim on them, nor when the app speaks first: that is about today
@@ -595,7 +621,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const first1: Asked = local ? { reply: local, usd: 0, ms: 0 } : await o.ask(brain.model, req, effort, tools);
   usd += first1.usd; ms += first1.ms;
   if (o.signal?.aborted) return { ok: false, error: lang === 'da' ? 'Stoppet.' : 'Stopped.', usd };
-  if (!guest) { if (!local) await e.refresh(); refreshMemoryContext(talk, e, sheet.now.day); }
+  if (!guest) { if (!local || helped) await e.refresh(); refreshMemoryContext(talk, e, sheet.now.day); }
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
   if (!first1.reply) return { ok: false, error: first1.error ?? 'no reply', usd };
 
@@ -682,7 +708,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     if (guest && !withheld) guestChats.set(talk, [...convo, { role: 'coach' as const, text: shown.text }].slice(-12));
     if (!guest) { talk.pending = []; talk.lastDid = []; delete talk.lastActions; delete talk.askedAmount; delete talk.openPortion; }
     if (!guest && allowed.length) refreshMemoryContext(talk, e, sheet.now.day);
-    return { ok: true, answer: { transient: true, lang, ...(searched && !g.fellBack ? { web: { by: web!.by, queries: web!.queries, searches: web!.searches, leftOut: web!.leftOut, passages: web!.passages, sources: cite(shown) } } : {}), shown, tier, model: local ? 'on-device' : brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms } };
+    return { ok: true, answer: { transient: true, lang, ...(searched && !g.fellBack ? { web: { by: web!.by, queries: web!.queries, searches: web!.searches, leftOut: web!.leftOut, passages: web!.passages, sources: cite(shown) } } : {}), shown, tier, model: helped ? QUICK_LOG_MODEL : local ? 'on-device' : brain.model, sheet, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms } };
   }
   // An answer to the just-delivered question closes that experiment even if the provider returns only coaching prose.
   const answered = !talk.untrusted && sheet.checkIns?.filter((item) => item.asked && before.at(-1)?.role === 'coach' && item.question === before.at(-1)?.text && checkInReport(text, item.question, true));
@@ -746,7 +772,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     : !searched && cited.length ? { by: 'coach', queries: [], searches: 0, sources: cited, leftOut: [], passages: withDb(retained)! } : undefined;
   talk.repliedTo = o.requestId;
   refreshMemoryContext(talk, e, sheet.now.day);
-  return { ok: true, answer: { lang, shown, tier, model: local ? 'on-device' : brain.model, sheet, memoryContext: usedMemory, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms, ...(webOut ? { web: webOut } : {}), ...(dbNotes.length ? { foods: [...dbNotes] } : {}), ...(recordsRead() ? { looked: recordsRead() } : {}) } };
+  return { ok: true, answer: { lang, shown, tier, model: helped ? QUICK_LOG_MODEL : local ? 'on-device' : brain.model, sheet, memoryContext: usedMemory, slips: g.slips.map((s) => s.id), retried: g.retried, fellBack: g.fellBack, usd, ms, ...(webOut ? { web: webOut } : {}), ...(dbNotes.length ? { foods: [...dbNotes] } : {}), ...(recordsRead() ? { looked: recordsRead() } : {}) } };
 }
 
 /**

@@ -13,11 +13,12 @@ import { ACTIVITY_NAMES, activityWords, logActivity } from '../engine/logActivit
 import type { Activity } from '../engine/model';
 import { understand } from '../engine/parse';
 import { BOTTLE_ML, GLASS_ML } from '../engine/parse/body';
-import type { FoodRow, Quantity } from '../engine/parse/food';
+import { splitSegments, type FoodRow, type Quantity } from '../engine/parse/food';
 import { readSport } from '../engine/parse/sport';
 import { mergeDecimals, mergeNumberWords, tokens } from '../engine/parse/words';
 import { dayKeyAt, diffDays } from '../engine/time';
-import { pickOf, scale, measure } from '../food/log';
+import { differs, pickOf, scale, measure, type FoodPick } from '../food/log';
+import { usualAmounts, usualFoods } from '../food/recent';
 import { isNamed } from '../food/search';
 import { bareCount, foodAnywhere, isKindOf, readSurely, sameSize } from '../food/sure';
 import type { Food } from '../food/types';
@@ -45,7 +46,9 @@ export const dayText = (day: string, lang: Lang) => new Date(`${day}T12:00:00Z`)
 const NOT_A_REPORT = whole("not|never|no|n['’]t|\\p{L}+n['’]t|without|ikke|aldrig|intet|nej|uden at|if|hvis|want|wanna|wants|would|could|should|shall|will|i['’]ll|going to|gonna|need|needs|let['’]s|lad os|vil|ville|skal|skulle|kan|kunne|bør|burde|plan|planning|planlægger|planlagde|goal|target|mål|målet|maybe|perhaps|might|must|have to|has to|had to|got to|gotta|supposed to|try to|trying|skylder|nødt til|måske|vist|think|tror|synes|guess|gætter|tomorrow|i morgen|overmorgen|later|senere|usually|normally|often|always|plejer|normalt|ofte|altid|every|each|daily|hver|dagligt|per day|a day|pr\\.? dag|per dag|om dagen|om ugen|a week|remind|husk|instead|i stedet|or|eller|actually|faktisk|than|less|more|mere|mindre|almost|næsten|recipe|opskrift|friend|wife|husband|girlfriend|boyfriend|ven|veninde|kæreste|kone|mand|how|what|when|why|which|who|hvor|hvordan|hvad|hvornår|hvorfor|hvilken|hvem|(?:did|do|have|had|am|was|were) (?:i|we)");
 /** "har jeg løbet i dag" opens a question; "i dag har jeg løbet 5 km" is a report. */
 const ASKS = /^(?:har|løb|spiste|drak|fik|trænede|cyklede|gik|var|vejede|vejer)\s+(?:jeg|vi)(?!\p{L})/iu;
-const START = /^(?:(?:hey|hi|hej|ok|okay|alright|yo|så|so|nå|coach|aven|please|venligst|lige|just|and|og|also|også)(?=[\s,!])[\s,!]*)+/iu;
+/** What a mouth says while it thinks. "like" only before a number: "like 200 grams". */
+const FILLER = /(?<![\p{L}\p{N}])(?:u+m+|u+h+m*|e+r+m|hm+|ø+h+m*|altså|you know|like(?=\s+\d))(?![\p{L}\p{N}])[\s,.]*/giu;
+const START = /^(?:(?:hey|hi|hej|ok|okay|alright|yo|så|so|nå|coach|aven|please|venligst|lige|just|and|og|also|også|then|derefter)(?=[\s,!])[\s,!]*)+/iu;
 const ASK_TO = /^(?:can you|could you|will you|would you|kan du|vil du|gider du|kunne du)\s+(?:please\s+|lige\s+|venligst\s+)?/iu;
 const COMMAND = /^(?:logg?e?|add|track|record|register|registrere?|tilføje?|skrive?|note|notere?|notér|save|gemme?|put me down for|put)\s+(?:(?:down|ned|ind|in|at|that|på)\s+)*(?=\S)/iu;
 const END = /[\s,]*(?:please|plz|tak|thanks|thank you|cheers|exactly|præcis|(?:to|in|on) (?:my|the) (?:log|diary)|(?:til|i) (?:min )?(?:log|loggen|dagbog)|for me|for mig)\s*$/iu;
@@ -54,7 +57,9 @@ const END = /[\s,]*(?:please|plz|tak|thanks|thank you|cheers|exactly|præcis|(?:
 const WHERE = whole("on (?:the|my) way (?:home|here|back|to (?:school|work|class|the gym|practice|training))|på vej (?:hjem|herhen|(?:i|til|på) (?:skole|skolen|arbejde|træning|gymmet))|on the (?:bus|train)|i (?:bussen|toget|skolen|gymmet)|at (?:home|work|school|the gym)|in the gym|hjemme|derhjemme|på arbejde|before breakfast|før morgenmad|(?:before|after) (?:school|class|work|practice|training|the gym)|(?:før|efter) (?:skole|skolen|arbejde|træning|træningen)", 'giu');
 /** The same thing said in more ways than the readers know, made plain. Only words that mean exactly that. */
 const PLAINLY: [RegExp, string][] = [
-  [WHERE, ' '], [/(?<!\p{L})ét(?!\p{L})/giu, 'et'], [/(?<!\p{L})én(?!\p{L})/giu, 'en'], [whole('i går aftes', 'giu'), 'i aftes'], [whole('her til morgen', 'giu'), 'i morges'],
+  // "120 g pasta with 150 g chicken": two foods, each with its own amount
+  [/\s(?:with|med)\s(?=\d+(?:[.,]\d+)?\s?(?:g|gr|gram|grams|ml|cl|dl)\s)/giu, ', '],
+  [WHERE, ' '], [/(?:,\s*|\s*\()((?:un)?cooked|boiled|raw|dry|kogte?|ukogte?|stegte?|rå|råt|tørt?|tørre)(?:\)|(?=\s*(?:$|[,.]|(?:and|og|with|med)\s)))/giu, ' $1'], [/(?<!\p{L})ét(?!\p{L})/giu, 'et'], [/(?<!\p{L})én(?!\p{L})/giu, 'en'], [whole('i går aftes', 'giu'), 'i aftes'], [whole('her til morgen', 'giu'), 'i morges'],
   [whole('halvande[nt](?! times?(?!\\p{L}))', 'giu'), '1.5'], [whole('et par|a couple(?: of)?', 'giu'), 'ca 2'], [/(?<![\d.,])(\d{1,2})[.,](\d{3})(?=\s*(?:ml|g|gr|gram|grams|m|meters?|metres?)(?!\p{L}))/giu, '$1$2'],
   [whole('(?:a|1|one) (?:lit(?:re|er)|l) and a half(?: of)?', 'giu'), '1.5 l'], [whole('(?:a |en )?(?:quarter(?: of a)?|kvart) lit(?:re|er)(?: of)?', 'giu'), '250 ml'], [whole('trekvart liter', 'giu'), '750 ml'],
   [/^(?:i |jeg )?(?:just )?weighed (?:myself|in)(?: at)?(?!\p{L})/iu, 'weighed'], [/^(?:(?:my|today['’]s|min|dagens|morning) )*(?:weigh[- ]?in|vejning)(?: (?:was|is|var|er|at|på))?(?!\p{L})[\s:]*/iu, 'weight '],
@@ -64,7 +69,7 @@ const PLAINLY: [RegExp, string][] = [
 function report(text: string): { body: string; command: boolean } | undefined {
   // "fireoghalvfems komma fire" → 94.4: dictation doesn't always write the number itself
   let t = mergeDecimals(mergeNumberWords(text.normalize('NFKC').trim().split(/\s+/)).join(' '));
-  t = t.replace(START, '');
+  t = t.replace(FILLER, ' ').replace(/\s+(?=,)/gu, '').replace(/,(?:\s*,)+/gu, ',').replace(/^[\s,]+/u, '').replace(START, '');
   const polite = ASK_TO.exec(t);
   if (polite) t = t.slice(polite[0].length);
   const command = COMMAND.exec(t);
@@ -98,7 +103,8 @@ const ABOUT = whole('about|around|roughly|approximately|approx\\.?|ca\\.?|cirka|
 const MEAL: [RegExp, Meal][] = [['breakfast', 'breakfast|morgenmad|morgenmaden'], ['lunch', 'lunch|frokost|frokosten'], ['dinner', 'dinner|supper|aftensmad|aftensmaden'], ['snack', 'snack|a snack|mellemmåltid|et mellemmåltid']]
   .map(([meal, w]) => [new RegExp(`^(?:(?:for|til|to|as|som)\\s+)?(?:(?:my|min|mit|today['’]s|dagens)\\s+)?(?:${w})(?:\\s+(?:was|var))?\\s*[:,]?\\s+|\\s+(?:for|to|til|at|in|with|as|som|ved|i)\\s+(?:(?:my|min|mit|the)\\s+)?(?:${w})$`, 'iu'), meal as Meal]);
 /** "I ate", "I've just had", "har jeg spist", "I'm having": said so, it was eaten or drunk. */
-const EATEN = /^(?:(?:(?:i|jeg|i['’]ve|i['’]m)\s+)?(?:(?:have|har|just|lige|also|også|am)\s+)*(?:ate|eaten|had|having|eating|drinking|drank|drunk|spiste|spist|fik|fået|drak|drukket|indtog|taget)(?:\s+(?:jeg|just|lige|også))?|har\s+jeg\s+(?:lige\s+)?(?:spist|drukket|fået|taget))\s+/iu;
+const EATEN = /^(?:(?:(?:i|jeg|i['’]ve|i['’]m)\s+)?(?:(?:have|har|just|lige|also|også|am)\s+)*(?:ate|eaten|had|having|eating|drinking|drank|drunk|spiste|spist|fik|fået|drak|drukket|indtog|taget)(?:\s+(?:jeg|just|lige|også))?|har\s+jeg\s+(?:lige\s+)?(?:spist|drukket|fået|taget))[\s,]+/iu;
+export const eatenWords = (t: string) => EATEN.test(t);
 /** The meal a report opens with ("for breakfast I ate …"): it holds for what follows, until a clause says its own time. */
 const openingMeal = (t: string): Meal | undefined => (/^(?:this morning|i morges|her til morgen)(?!\p{L})/iu.test(t) ? 'breakfast' : MEAL.find(([re]) => /^\S/u.test(re.exec(t)?.[0] ?? ''))?.[1]);
 const OWN_TIME = whole('this afternoon|i eftermiddags?|i formiddags?|earlier today|tidligere i dag|just now|right now|lige nu|now|nu');
@@ -106,6 +112,21 @@ const WATER = /^(?:(?:tap|cold|still|sparkling|mineral|koldt|plain|almindeligt)\
 
 type Unclear = { ask: 'which' | 'grams'; row: FoodRow; foods: Food[] } | { ask: 'unknown'; row: FoodRow } | { ask: 'rest'; words: string[] } | { ask: 'kilos'; kg: number } | { ask: 'weight' } | { ask: 'range' };
 interface Part { acts: Act[]; unclear?: Unclear[]; day?: string; meal?: Meal; about?: true }
+
+/** A list where some foods come without an amount, and each of those is one they always have as much of. */
+function asUsual(what: string, records: AnyRecord[], now: number): (FoodPick & { usual?: true })[] | undefined {
+  const amounts = usualAmounts(records, now);
+  if (!amounts.size) return;
+  const foods = usualFoods(records, now).map((u) => u.food).filter((f) => amounts.has(f.id));
+  const picks = splitSegments(what.replace(/\s(?:with|med)\s/giu, ', ')).map((part): (FoodPick & { usual?: true }) | undefined => {
+    const own = readSurely(`I ate ${part}`, records, now);
+    if (own.picks.length) return own.unread.length || own.picks.length > 1 || own.picks[0].problem ? undefined : own.picks[0];
+    const query = part.replace(/^(?:some|noget|lidt|the|my|min|mit)\s+/iu, ''), named = foods.filter((f) => isKindOf(f, query)), food = named[0];
+    if (/\d/u.test(part) || !food || named.some((f) => differs(f, food))) return;
+    return { row: { raw: part, amount: 1, dim: 'count', query }, food, qty: amounts.get(food.id)!, estimated: true, alternatives: [], usual: true };
+  });
+  return picks.length && picks.every((p) => !!p) ? picks as FoodPick[] : undefined;
+}
 
 function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: boolean): Part | undefined {
   const sport = readSport(raw, c.lang);
@@ -148,8 +169,11 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
   if (water.kind === 'ask' && water.why === 'range') return { acts: [], ...dated, unclear: [{ ask: 'range' }] };
   const said = !!eaten || command || !!meal;
   let read = readSurely(`I ate ${what}`, records, c.now);
+  // "skyr and blueberries": as much as they always have of it
+  const usual = read.unread.length || !read.picks.length ? asUsual(what, records, c.now) : undefined;
+  if (usual) read = { ...read, picks: usual, unread: [] };
   // a bare "2 skateboards" or "a dog" was never said to be food; "en banan" says it by itself
-  if (!said && water.kind !== 'food' && (read.unread.length || read.picks.some((p) => !p.food))) return;
+  if (!said && !usual && water.kind !== 'food' && (read.unread.length || read.picks.some((p) => !p.food))) return;
   if (!read.picks.length && said && c.noKey) {
     // "I ate skyr": the food is clear and the amount is missing
     const some = readSurely(`I ate 1 ${what}`, records, c.now);
@@ -165,7 +189,7 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
       if (ml) acts.push({ how: 'do', name: 'log_water', ml: Math.round(ml), day }); else unclear.push({ ask: 'range' });
     } else if (p.problem === 'notFound') unclear.push({ ask: 'unknown', row: p.row });
     else if (p.problem || !p.food || !p.qty) unclear.push(p.problem === 'needsGrams' && p.food ? { ask: 'grams', row: p.row, foods: [p.food] } : { ask: 'which', row: p.row, foods: p.alternatives });
-    else items.push({ foodId: p.food.id, qty: p.qty, ...(p.estimated || roughly ? { estimated: true as const } : {}) });
+    else items.push({ foodId: p.food.id, qty: p.qty, ...('usual' in p ? { usual: true as const } : p.estimated || roughly ? { estimated: true as const } : {}) });
   }
   if (items.length) acts.push({ how: 'do', name: 'log_foods', items, ...(meal ? { meal } : {}), day });
   return { acts, ...dated, ...(meal ? { meal } : {}), ...(roughly ? { about: true as const } : {}), ...(unclear.length ? { unclear } : {}) };
@@ -270,7 +294,7 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
   const foods = listed.filter((f): f is Food => !!f);
   let food: Food | undefined, qty: Quantity | null | undefined, estimated = false;
   if (open.grams) {
-    const m = /^(?:(ca\.?|cirka|omkring|about|around)\s+)?(\d{1,4}(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml)?$/iu.exec(t);
+    const m = /^((?:(?:ca\.?|cirka|omkring|måske|vel|nok|vist|det var|jeg tror|about|around|roughly|probably|maybe|like|it was|i think|i['’]d say)[\s,]+)+)?(\d{1,4}(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml)?(?:[\s,]+(?:or so|i think|ish|tror jeg|cirka|ca))?$/iu.exec(t);
     if (!m) return;
     food = foods[0]; qty = { amount: Number(m[2].replace(',', '.')), unit: m[3]?.toLowerCase() === 'ml' ? 'ml' : 'g' }; estimated = !!m[1];
   } else {
@@ -290,7 +314,27 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
   const beside = open.actions.findIndex((a) => a.name === 'log_foods' && a.day === open.day && a.meal === open.meal);
   const actions = beside >= 0 ? open.actions.map((a, i) => (i === beside && a.name === 'log_foods' ? { ...a, items: [...a.items, item] } : a))
     : [...open.actions, { how: 'do' as const, name: 'log_foods' as const, items: [item], ...(open.meal ? { meal: open.meal } : {}), day: open.day }];
-  return settle(c, records, actions, open.said, open.day);
+  return checked(c, records, actions, open.said, open.day);
+}
+
+const HOURS = /^(?:(?:i|jeg|i['’]ve|we)\s+)?(?:(?:have|har|only|just|kun|lige)\s+)*(?:slept|sov|sovet|got|fik)\s+(?:(?:for|i|kun|only)\s+)?(\d{1,2}(?:[.,]\d{1,2})?)(\s+(?:and a half|og en halv))?\s*(?:h|hrs?|hours?|timers?|time)(?:\s*(?:and\s+|og\s+)?(\d{1,2})\s*(?:m|mins?|minutes?|minut(?:ter)?)?)?(\s+(?:of\s+)?(?:sleep|søvn))?(?:\s+(?:last night|tonight|i nat))?$/iu;
+const FROM_TO = /^(?:(?:i|jeg)\s+)?(?:(?:have|har)\s+)?(?:slept|sov|sovet)\s+(?:from|fra)\s+(?:kl\.?\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:pm|am)?\s+(?:to|til|till|until)\s+(?:kl\.?\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:am)?(?:\s+(?:last night|i nat))?$/iu;
+/** "I slept 7 hours", "sov fra 23:30 til 7": last night, on the day they woke up. */
+export function localSleep(c: LocalContext, text: string): ModelReply | undefined {
+  const previous = c.talk.convo.at(-1);
+  if (text.length > 80 || (previous?.role === 'coach' && /\?/u.test(previous.text))) return;
+  const t = mergeDecimals(mergeNumberWords(text.normalize('NFKC').trim().split(/\s+/)).join(' ')).replace(FILLER, ' ').replace(START, '').replace(/[.!\s]+$/u, '').replace(/\s+/gu, ' ');
+  const h = HOURS.exec(t), span = FROM_TO.exec(t);
+  let minutes = 0;
+  if (h && (h[4] || /slept|sov/iu.test(t))) minutes = Math.round(Number(h[1].replace(',', '.')) * 60) + (h[2] ? 30 : 0) + Number(h[3] ?? 0);
+  else if (span) {
+    const [from, to] = [Number(span[1]) * 60 + Number(span[2] ?? 0), Number(span[3]) * 60 + Number(span[4] ?? 0)];
+    // "11 to 7" is the evening: nobody sleeps 20 hours
+    minutes = (to - from + 2880) % 1440;
+    if (minutes > 840) minutes -= 720;
+  }
+  // a night, not a nap: the shorter and the longer ones are the Coach's to ask about
+  return minutes >= 180 && minutes <= 840 ? done(c, [{ how: 'do', name: 'log_sleep', minutes, day: c.today }]) : undefined;
 }
 
 /** A report of food, water, weight or sport → what to log, a question, or nothing (the Coach answers). */
@@ -347,17 +391,33 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
       // "94,4 kg" and nothing else: your weight when it is close to the last one and no workout is running
       const last = lastWeight(records, day), lifting = live(records, 'session').some((s) => s.state === 'active');
       if (parts.length > 1 || lifting || !last || Math.abs(last.kg - u.kg) > 3) return;
+      // two weeks at most, and a day's swing: nothing else it could be
+      if (Math.abs(last.kg - u.kg) <= 2 && diffDays(c.today, last.day) <= 14) return done(c, [{ how: 'do', name: 'log_weight', kg: u.kg, day }]);
       return say(c, `Is ${n(u.kg, c.lang)} kg your weight?`, `Er ${n(u.kg, c.lang)} kg din vægt?`, [{ how: 'offer', name: 'log_weight', kg: u.kg, day }]);
     }
     const open = parts.find((p) => p.unclear)!;
     return c.noKey ? askBack(c, { ...open, unclear }, acts, open.day ?? c.today, r.body) : undefined;
   }
-  return acts.length ? settle(c, records, acts, r.body, day) : undefined;
+  return acts.length ? checked(c, records, acts, r.body, day) : undefined;
+}
+
+const MORE = whole("another|again|one more|more|also|too|second|seconds|extra|en til|et til|igen|mere|også|ekstra");
+/** The very same food twice within minutes is a slow phone, or a mic and a thumb, more often than a second plate: asked. */
+function saidTwice(c: LocalContext, records: AnyRecord[], acts: Act[], said: string): ModelReply | undefined {
+  const food = acts.length === 1 && acts[0].name === 'log_foods' ? acts[0] : undefined;
+  if (!food || MORE.test(said)) return;
+  const near = live(records, 'food').filter((r) => c.now - r.at >= 0 && c.now - r.at <= 5 * 60_000 && dayOf(r, records) === (food.day ?? c.today));
+  const same = food.items.map((it) => near.find((r) => r.foodRef === it.foodId && r.portion.unit === it.qty.unit && r.portion.amount === it.qty.amount));
+  if (!same.every(Boolean)) return;
+  const min = Math.max(1, Math.round((c.now - Math.max(...same.map((r) => r!.at))) / 60_000));
+  return say(c, `You logged that ${min === 1 ? 'a minute' : `${min} minutes`} ago. Again?`, `Det loggede du for ${min === 1 ? 'et minut' : `${min} minutter`} siden. En gang til?`, [{ ...food, how: 'offer' }]);
 }
 
 /** The last look before anything is logged: numbers that look wrong, a day's total said again, a practice the watch has. */
-function settle(c: LocalContext, records: AnyRecord[], acts: Act[], said: string, day: string): ModelReply | undefined {
+export function checked(c: LocalContext, records: AnyRecord[], acts: Act[], said: string, day: string): ModelReply | undefined {
   const only = acts.length === 1 ? acts[0] : undefined;
+  const twice = saidTwice(c, records, acts, said);
+  if (twice) return twice;
   for (const a of acts) {
     const doubt = a.name === 'log_weight' ? weightQuestion(records, a.kg, a.day ?? c.today, c.lang) : a.name === 'log_water' ? waterQuestion(records, a.ml, a.day ?? c.today, said, c.lang) : undefined;
     if (doubt) return only ? doubt : undefined;
@@ -378,15 +438,17 @@ function settle(c: LocalContext, records: AnyRecord[], acts: Act[], said: string
 // ── yes, no and undo ─────────────────────────────────────
 
 const NO = /^\s*(?:no|nope|nej|niks)(?![\p{L}])[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
-const OURS: Proposal['name'][] = ['log_water', 'log_weight', 'log_activity', 'undo_last', 'move_session', 'move_planned', 'start_workout'];
+const OURS: Proposal['name'][] = ['log_foods', 'log_water', 'log_weight', 'log_activity', 'undo_last', 'move_session', 'move_planned', 'start_workout'];
 /** "yes" or "no" to the button under the last answer: that change, at once. When the answer asked more than that one thing, or
  * something else, the model reads it. "yeah" to a beginner's plan took the model 14.9 seconds (24 Dec). */
+/** "a normal one", to "About how many grams?" with a normal portion on the button */
+const NORMAL = /^(?:(?:just|like|about|a|an|en|et|the|bare|sådan|vel)\s+)*(?:normal|regular|average|standard|typical|usual|almindelig|gennemsnitlig)t?(?:\s+(?:one|size|sized|amount|portion|plate|serving|størrelse|tallerken|mængde))*[.!\s]*$/iu;
 export function localYesNo(c: LocalContext, text: string): ModelReply | undefined {
   const offer = c.talk.pending.length === 1 ? c.talk.pending[0] : undefined, last = c.talk.convo.at(-1);
   const asked = last?.role === 'coach' && (last.text.match(/\?/gu) ?? []).length === 1 && OFFERS.test(last.text);
   if (!offer || !(c.noKey || asked || OURS.includes(offer.proposal.name))) return;
   if (NO.test(text)) return say(c, 'Okay, I’ll leave it.', 'Okay, jeg lader det være.');
-  if (!accepts(text)) return;
+  if (!accepts(text) && !(c.talk.openPick?.grams && NORMAL.test(text))) return;
   return offer.proposal.name === 'change_plan' ? { ...say(c, 'Done.', 'Klaret.'), actions: [{ how: 'do', ...offer.proposal }] } : say(c, 'Okay.', 'Okay.', [{ how: 'do', ...offer.proposal }]);
 }
 
