@@ -173,6 +173,23 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 **The trip to the next place** comes after a finished workout (once, up to 45 minutes after, only when nothing is open) or when he holds the bare land. A finger on the way makes it go twice as fast. The next place's pictures, about 100 MB on the chip, are fetched only when a trip is wanted.
 One thing is better than in the sketch: on the way out of the forest the number stays whole (there its lower half was cut off at the next horizon).
 
+A held finger is answered at once, the next place is made ready at rest, and if its pictures aren't there yet the trip waits among the clouds; it never cuts.
+
+**What the OnePlus found in the first version, and the rules that came of it** (25 Dec):
+- **Nothing crosses anything, also on the way.** Where a widget changes size, two things that would meet take turns: the one that needs the room first, then the other. That is why `Week`, `WeighPiece`, `Trend` and `Sleep` each work out what is free.
+- **A small widget's line stands beside the number only when it has a button in the corner** (weight); without one it stands beside the name (heart).
+- **What the scales said is written to the tenth everywhere** (81.0, `scales` in `src/home/today.ts`), as on the wheel; how much it changed is not (1 kg).
+- **A stack shows how many it holds:** small dots along its foot, the front one dark. Not in the small one on a low phone, where its edges say it.
+- **A new moment of the day changes only what is another:** words and number, never the whole screen.
+- **The clock at the opening is the phone's own:** 10:14 until it is 10:15.
+- **Bars end with the newest day there is,** not with a row of gaps, and a month's days melt into the year's one bar.
+- **The land goes on by itself as soon as nothing moves.** It used to wait 60 ms after every movement: that was the "longest gap" the OnePlus measured, never the pop-up.
+- **The mountain's fine steps:** ours and the sketch's are the same picture at the same sharpness on a computer. The sketch in Chrome lowers its own sharpness when it is busy, which may be what hid them there. Not proven; a cut-out in full size of both is the way to tell.
+- **Holes beside uneven columns** are the person's own arrangement; the next widget that fits is already put there. The same in the sketch.
+- **The button says "Log" for a run and wrestling,** not "Start": Aven can't follow a run, so "Start" would promise what it doesn't do.
+
+**Watching it move.** In the test app: `adb shell setprop log.tag.aven-home DEBUG`, start the app again, then `adb logcat -s aven-home`. Each movement gives one line: how long it moved, how many pictures, the longest wait between two and when it came, how many waits of more than 25 ms, and how long after the finger the first picture came. What the land does by itself afterwards isn't counted. A finger that a program puts there (`adb shell input`) gets 60 pictures a second on the OnePlus, a real one 120, so a rate only counts with a real finger. `tools/native-app/home-lab/measure.mjs` reads the same from the app "Home try".
+
 **How it opens.** While the app starts, a still of his place stands there, in the light he last saw; the land takes over from it without a seam. Nothing of Home is drawn before the day is told, because only then is it known which place and which words. The glass comes in once something lies behind it, or after 1.5 s.
 - **The light comes round to now:** the first time he opens it in a day the light sets out from night, through sunrise, to the hour it is (3.4 s); later the same day it goes on from where he last looked (1 to 2 s). The number is there at once, so nothing waits for it, and a finger makes it hurry. Not when the phone's own animations are turned off.
 - **At rest nothing is drawn:** once a second Home looks whether the day has gone on, and draws only if something is another than before (or after 30 s, for the light).

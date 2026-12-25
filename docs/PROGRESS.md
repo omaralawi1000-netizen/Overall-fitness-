@@ -9,8 +9,11 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **After the first whole version (`52415701`, the one the OnePlus tries):** the small pop-ups for the alarm, a missed night and a workout; the sketch's one line with Undo; "Log" for his weight opens the small pop-up; a number that changes goes over softly; an open page follows what was just written down; the big number says "7 t 10" in Danish; the sketch's newest waterfall and forest.
 - **Better than the sketch:** beside the windmills and on the green mountain the words next to the number could not be read; there they now stand on one line above it.
 - **Also better:** on steps, sleep, weight and heart he can tap one day, or slide along them, and the big number is that day's; a night without a bar has a small plus to put it in.
-- **Not in it yet:** the small pop-ups' words read aloud for the blind.
-- **Next:** what the OnePlus finds; then his list.
+- **What the OnePlus found in `52415701` (24 things), all looked into:** nearly all fixed. The trip, the shade behind a short number, dark words on the green mountain, widgets under the phone's clock, the change from one moment to the next, the number behind the mountain, words crossing while a widget changes size or a stack is taken apart, weight written two ways. Left as they are, with the reason in `docs/native-app.md`: the mountain's fine steps, holes beside uneven columns, "Log" on a run.
+- **During a workout Home names the lift and the set** ("Lat pulldown, set 2 of 3."), with that weight as the big number; how many sets are done stands in the pill.
+- **Joined with the test app's `73a220ab`:** one goal weight and one "last time" everywhere.
+- **Not in it yet:** the small pop-ups', pages' and change mode's words read aloud for the blind.
+- **Next:** the OnePlus once more, beside the sketch and with a real finger; then his list.
 
 ## Session: the joined build tried on the OnePlus, and a backup after the first talk (25 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
 - **Tried on the OnePlus (`0625bb21`):** step 42 passes, a double tap counts once, and 1,422 records were saved, emptied and brought back all the same. What it found is fixed; steps in `docs/native-app.md`, 44: the words "Log set" did nothing, a tap where a sheet was rising closed it, Add food left its keyboard standing and slid in two ways at once, Weight filled the screen for one field, "1 notes", and under the Coach's sheets the message field stuck out.
