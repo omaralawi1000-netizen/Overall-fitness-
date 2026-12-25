@@ -91,7 +91,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private val words = Layer(); private val faces = Layer(true); private val front = Over(true); private val top = Layer(); private val page = Over(false); private val last = Layer(cuts = false); private val hole = Path(); private var holed = false; private var built = -1; private var data = ""; private var topInset = 0; private var bottomInset = 0; private var ticking = false; private var shown = false
 
   init {
-    clipChildren = false; setWillNotDraw(true)
+    clipChildren = false; setWillNotDraw(true); land.rim = parts.look.glass("blurRim")
     surface.holder.setFormat(PixelFormat.RGBX_8888); surface.holder.addCallback(object : SurfaceHolder.Callback {
       override fun surfaceCreated(h: SurfaceHolder) {}
       override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) { land.surface(h.surface, w, hh, w / density, density); wake() }

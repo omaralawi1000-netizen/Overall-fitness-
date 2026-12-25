@@ -150,7 +150,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     private val reader = ImageReader.newInstance(sheet.width, sheet.height, PixelFormat.RGBA_8888, 5, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
     private val to = EGL14.eglCreateWindowSurface(display, config, reader.surface, intArrayOf(EGL14.EGL_NONE), 0); private val used = ArrayDeque<Image>(); private val space = ColorSpace.get(ColorSpace.Named.SRGB)
     init { current(to); EGL14.eglSwapInterval(display, 0); reader.setOnImageAvailableListener({ take(it) }, Handler(hand.looper)) }
-    fun draw(l: Land) { if (!l.frostReady() || !current(to)) return; l.frost(sheet, 0, soft, RIM); EGL14.eglSwapBuffers(display, to); current(window) }
+    fun draw(l: Land) { if (!l.frostReady() || !current(to)) return; l.frost(sheet, 0, soft, rim); EGL14.eglSwapBuffers(display, to); current(window) }
     private fun take(r: ImageReader) {
       val i = try { r.acquireNextImage() } catch (e: IllegalStateException) { null } ?: return
       try { i.fence.use { f -> if (f.isValid) f.await(Duration.ofMillis(100)) } } catch (e: Exception) { }   // the chip has finished it before anyone draws from it
@@ -161,6 +161,8 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   }
   /** How soft the place behind the glass is, in points; the screen says it with every picture. */
   @Volatile var soft = 26f
+  /** And in the bright rim of the glass. */
+  @Volatile var rim = 5f
 
   /** The chip's own stopwatch, where it has one. */
   private class Watch(extensions: String) {
@@ -171,7 +173,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     private companion object { const val ELAPSED = 0x88BF }
   }
   private companion object {
-    const val RIM = 5f; const val PRIORITY = 0x3100; const val LOW = 0x3103   // (EGL_IMG_context_priority)
+    const val PRIORITY = 0x3100; const val LOW = 0x3103   // (EGL_IMG_context_priority)
     /** At least this long between two pictures of the land, in ns: sixty a second; and while all of it lies under a page, so that only a breath of it is seen. */
     const val PACE = 10_500_000L; const val SLOW = 23_000_000L
   }

@@ -1,6 +1,7 @@
 package dev.aven2.home.stage
 
 import dev.aven2.home.land.clamp
+import dev.aven2.home.ui.Look
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -28,9 +29,11 @@ class Spring internal constructor(v: Float, var resp: Float, var damp: Float) {
   }
 }
 
-class Springs {
+/** All the springs of Home. The ones that are told by name have their time and their swing in assets/look/look.json. calm: nothing swings. */
+class Springs(private val look: Look, private val calm: Boolean = false) {
   private val all = ArrayList<Spring>()
   fun spring(v: Float, resp: Float = 0.38f, damp: Float = 1f) = Spring(v, resp, damp).also { all.add(it) }
+  fun spring(v: Float, name: String) = look.spring(name).let { spring(v, it[0], if (calm) 1f else it[1]) }
   fun drop(s: Spring) { all.remove(s) }
   fun step(dt: Float) { for (i in all.indices) all[i].step(dt) }
   val still: Boolean get() { for (i in all.indices) if (!all[i].still) return false; return true }

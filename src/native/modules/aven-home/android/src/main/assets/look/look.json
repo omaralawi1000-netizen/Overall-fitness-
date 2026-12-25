@@ -1,5 +1,5 @@
 {
-  "note": "Home's look, in one place: change it here and everything drawn natively follows. colour: [by day, by night], #rrggbb or #rrggbbaa. type: [size, line, weight, tracking in parts of the size, 1 when all its digits are equally wide]. spring: [seconds, damping]. Lengths are points; size.tint is how much of its own colour a widget breathes into its glass.",
+  "note": "Home's look, in one place: change it here and everything drawn natively follows. colour: [by day, by night], #rrggbb or #rrggbbaa. type: [size, line, weight, tracking in parts of the size, 1 when all its digits are equally wide]. spring: [seconds, damping]. Lengths are points; size.tint is how much of its own colour a widget breathes into its glass; row, tray and under are the corners of the row that adds a widget, of the panel it opens, and of the two that look out from under a stack. glass: how soft the place behind it is, on Home and behind a page, how much less by day, and in the bright rim (points); how much of the place the dark one lets through and at most; how even the light one is; how strong the breath of sky; the shadow it throws (strength, how far down, how wide) in the list and lifted; how dark it gets under a pop-up.",
   "colour": {
     "ink": ["#0f1b38", "#f2f6ff"], "ink2": ["#0f1b38d6", "#f2f6ffdb"], "mark": ["#0f1b3842", "#ecf1ff61"], "axis": ["#0f1b3821", "#f2f6ff21"], "soft": ["#0f1b3817", "#ecf1ff21"],
     "land": ["#0f1b38", "#f6f8ff"], "land2": ["#0f1b38c2", "#f6f8ffe0"], "halo": ["#08102800", "#0810284d"], "place": ["#0f1b38", "#ffffff"], "place2": ["#0f1b38eb", "#fffffff2"],
@@ -13,6 +13,11 @@
     "row": [16, 22, 600, -0.008], "small": [14, 18, 500, 0], "tiny": [13, 18, 500, 0], "tinyBold": [13, 18, 600, 0], "mini": [12.5, 18, 500, 0], "miniBold": [12.5, 18, 600, 0],
     "date": [14, 34, 600, 0.002, 1], "dateMore": [14, 34, 500, 0.002, 1], "head2": [17, 22, 600, -0.012], "head3": [15, 20, 600, -0.006], "tile": [30, 36, 600, -0.026], "tileUnit": [17, 22, 500, 0], "say": [23, 28, 500, -0.018], "sign": [27, 27, 500, -0.020], "label": [14, 17, 500, 0], "pill": [16, 20, 600, -0.006], "pill2": [13.5, 17, 500, 0, 1], "later": [14, 18, 500, 0, 1], "go": [16, 50, 600, -0.006], "span": [15, 20, 500, 0], "spanOn": [15, 20, 600, 0], "toolSay": [13.5, 18, 500, -0.004], "choice": [14, 46, 600, -0.008], "tray": [14.5, 19, 600, -0.008], "add": [15.5, 20, 600, -0.010], "tab": [11, 13, 500, 0], "tabOn": [11, 13, 600, 0]
   },
-  "size": { "tint": 0, "side": 14, "gap": 12, "corner": 30, "pillCorner": 32, "bar": 60, "button": 48, "icon": 1.75, "iconSmall": 2.15 },
-  "spring": { "press": [0.16, 1], "pressOut": [0.34, 1], "open": [0.50, 1], "openPop": [0.42, 0.80], "full": [0.46, 1], "close": [0.44, 1], "closePop": [0.38, 1], "catch": [0.40, 1], "part": [0.34, 0.82], "join": [0.20, 1] }
+  "size": { "tint": 0, "side": 14, "gap": 12, "corner": 30, "pillCorner": 32, "bar": 60, "button": 48, "row": 26, "tray": 24, "under1": 24, "under2": 18, "icon": 1.75, "iconSmall": 2.15 },
+  "glass": { "blur": 26, "blurPage": 34, "blurLessByDay": 0.3, "blurRim": 5, "through": 0.25, "throughMost": 0.5, "even": 0.23, "sky": 0.07, "shadow": 0.13, "shadowDown": 7, "shadowWide": 22, "shadowLifted": 0.37, "shadowDownLifted": 14, "shadowWideLifted": 36, "dim": 0.30, "dimByDay": 0.14 },
+  "spring": {
+    "words": [0.60, 1], "glass": [0.55, 1], "light": [0.34, 1], "list": [0.42, 1], "listNear": [0.27, 1], "listFar": [0.34, 1], "pull": [0.34, 1], "day": [0.55, 1], "number": [0.62, 1], "loose": [0.42, 1],
+    "move": [0.40, 0.86], "lift": [0.30, 1], "stack": [0.34, 1], "slide": [0.38, 1], "there": [0.26, 1], "edit": [0.30, 1], "panel": [0.46, 1],
+    "press": [0.16, 1], "pressOut": [0.34, 1], "open": [0.50, 1], "openPop": [0.42, 0.80], "full": [0.46, 1], "close": [0.44, 1], "closePop": [0.38, 1], "catch": [0.40, 1], "part": [0.34, 0.82], "join": [0.20, 1]
+  }
 }

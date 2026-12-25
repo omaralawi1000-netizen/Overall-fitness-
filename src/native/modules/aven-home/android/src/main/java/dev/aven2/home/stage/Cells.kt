@@ -30,9 +30,9 @@ class Cell internal constructor(val keys: ArrayList<String>, size: Int, col: Int
 
   // place and size, each on a spring of its own, all alike, so the gaps between them never change on the way
   internal val ox = own(); internal val oy = own(); internal val ow = own(); internal val oh = own(); internal val four = arrayOf(ox, oy, ow, oh); internal var hand = 0
-  private fun own() = springs.spring(0f, 0.40f, if (calm) 1f else 0.86f)
+  private fun own() = springs.spring(0f, "move")
   /** Is it there; is it a stack; how far the front one is slid aside; how far it is pressed; is another one held over it. */
-  val there = springs.spring(1f, 0.26f); val stack = springs.spring(if (keys.size > 1) 1f else 0f, 0.34f); val slid = springs.spring(0f, 0.38f); val press = springs.spring(0f, 0.16f); val lit = springs.spring(0f, 0.24f)
+  val there = springs.spring(1f, "there"); val stack = springs.spring(if (keys.size > 1) 1f else 0f, "stack"); val slid = springs.spring(0f, "slide"); val press = springs.spring(0f, "press"); val lit = springs.spring(0f, 0.24f)
   internal val narrow = springs.spring(0f, 0.24f); internal val ghost = springs.spring(1f, 0.12f)
   /** Where its mark is: at its corner (0), or in along the rim, away from the screen's edge (1). */
   val mark = springs.spring(if (size >= WIDE) 1f else 0f, 0.34f)
@@ -68,7 +68,7 @@ class Cells(private val springs: Springs, private val gap: Float, private val ri
   /** All there are. */
   var every: List<String> = emptyList()
   /** The one in his hand; a finger that rests on one; he is changing them; the panel with the others; one on its way out of it. */
-  val lift = springs.spring(0f, 0.30f); val pre = springs.spring(0f, 0.34f); val edit = springs.spring(0f, 0.30f); val tray = springs.spring(0f, 0.46f); val fly = springs.spring(1f, 0.46f)
+  val lift = springs.spring(0f, "lift"); val pre = springs.spring(0f, 0.34f); val edit = springs.spring(0f, "edit"); val tray = springs.spring(0f, "panel"); val fly = springs.spring(1f, "panel")
   var act: Cell? = null; private set; var resting: Cell? = null; var chosen: Cell? = null; var flying: Cell? = null; private set; var editing = false; private set
   /** What he does with the one in his hand. */
   var mode = 0; private set

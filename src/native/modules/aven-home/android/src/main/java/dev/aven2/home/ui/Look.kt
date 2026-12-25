@@ -19,10 +19,12 @@ class Look(json: String) {
   private val tints = o.getJSONObject("tint").let { t -> t.keys().asSequence().associateWith { pair(t.getJSONArray(it)) } }
   private val types = o.getJSONObject("type").let { t -> t.keys().asSequence().associateWith { k -> t.getJSONArray(k).let { TypeStyle(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), it.getInt(2), it.getDouble(3).toFloat(), it.optInt(4) == 1) } } }
   private val springs = o.getJSONObject("spring").let { t -> t.keys().asSequence().associateWith { k -> t.getJSONArray(k).let { floatArrayOf(it.getDouble(0).toFloat(), it.getDouble(1).toFloat()) } } }
-  private val sizes = o.getJSONObject("size").let { t -> t.keys().asSequence().associateWith { t.getDouble(it).toFloat() } }
+  private fun numbers(of: String) = o.getJSONObject(of).let { t -> t.keys().asSequence().associateWith { t.getDouble(it).toFloat() } }
+  private val sizes = numbers("size"); private val glasses = numbers("glass")
 
   fun type(name: String) = types.getValue(name)
   fun size(name: String) = sizes.getValue(name)
+  fun glass(name: String) = glasses.getValue(name)
   /** How long it takes and how much it swings. */
   fun spring(name: String): FloatArray = springs.getValue(name)
   /** The colour a widget breathes into its glass, r g b. */

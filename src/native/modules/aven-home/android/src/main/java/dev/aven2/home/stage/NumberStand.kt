@@ -35,13 +35,13 @@ class Moment(val number: String, val unit: String, val label: String, /** The sa
 class NumberStand(private val look: LandLook, private val type: Type, springs: Springs, private val track: DayTrack) {
   class Slot { var on = false; var text: NumText? = null; var layer = 0; var k = 1f; var x = 0f; var skyX = 0f; var al = 0f; val d = FloatArray(8) }
   val a = Slot(); val b = Slot()
-  val hide = springs.spring(1f, 0.9f); val press = springs.spring(0f, 0.26f); private val change = springs.spring(0f, 0.62f)
+  val hide = springs.spring(1f, 0.9f); val press = springs.spring(0f, 0.26f); private val change = springs.spring(0f, "number")
   var frame = Frame(412f, 892f, 3f); private set
   var place = look.places[0]; private set
   /** While he is on his way to another place. The number is lifted off the line it stood on, carried, and set down on the next one. */
   var flight: Flight? = null
   /** Held, or on its way in a moment: it has come off its line. */
-  val loose = springs.spring(0f, 0.42f)
+  val loose = springs.spring(0f, "loose")
   private fun way(e: Float = 0.8f, s: Float = 0.2f, of: (Place) -> Float) = flight?.let { it.way(of(it.from), of(it.to), s, e) } ?: of(place)
   private fun line(): Float { val b = way(if (flight?.from?.skyless == true) 0.56f else 0.8f) { frame.y(it.stand.base) }; val q = flight?.q ?: 0f; val up = max(loose.v, sm(0f, 0.14f, q)) * (1 - sm(0.70f, 0.94f, q)); return if (up == 0f && flight == null) b else frame.px(b - 10 * up) }
   private var moments: List<Moment> = emptyList(); private val texts = arrayOfNulls<NumText>(6); private val lay = intArrayOf(0, 1, 2, 3, 4); private var spare = 5; private var changing = -1

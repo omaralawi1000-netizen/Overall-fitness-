@@ -1,6 +1,7 @@
 package dev.aven2.home.stage
 
 import dev.aven2.home.land.*
+import dev.aven2.home.ui.Look
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
@@ -16,13 +17,13 @@ class DayPlan(val base: Double, val now: Int, val hours: DoubleArray, val moment
  * is, where the number stands, how far everything is. The views and the land read it once for every picture.
  * It is the sketch's home.js, part for part.
  */
-class HomeStage(private val look: LandLook, type: Type, private val calm: Boolean = false) {
-  val springs = Springs(); val track = DayTrack(springs); val light = LightClock(springs); val number = NumberStand(look, type, springs, track)
-  val words = springs.spring(0f, 0.6f); val glass = springs.spring(0f, 0.55f)          // the words and the glass, coming in
-  val pull = springs.spring(0f, 0.34f); val before = PastStand(look, type, calm)       // the days before, drawn out of the ground
+class HomeStage(private val look: LandLook, private val style: Look, type: Type, private val calm: Boolean = false) {
+  val springs = Springs(style, calm); val track = DayTrack(springs); val light = LightClock(springs); val number = NumberStand(look, type, springs, track)
+  val words = springs.spring(0f, "words"); val glass = springs.spring(0f, "glass")        // the words and the glass, coming in
+  val pull = springs.spring(0f, "pull"); val before = PastStand(look, type, calm)       // the days before, drawn out of the ground
   private val pill = springs.spring(1f, 0.26f)                                         // the pill makes way for them
-  val list = springs.spring(0f, 0.42f); val lazy = springs.spring(0f, 0.27f); val trail = springs.spring(0f, 0.34f); val jog = springs.spring(0f, 0.44f)   // how far the widgets are up; two that come after it; what a change of the list moved, given back softly
-  val day = springs.spring(1f, 0.34f)                                                  // light glass with dark words (1), or dark with white (0)
+  val list = springs.spring(0f, "list"); val lazy = springs.spring(0f, "listNear"); val trail = springs.spring(0f, "listFar"); val jog = springs.spring(0f, 0.44f)   // how far the widgets are up; two that come after it; what a change of the list moved, given back softly
+  val day = springs.spring(1f, "light")                                                // light glass with dark words (1), or dark with white (0)
   private val top = springs.spring(0f, 0.44f)
   private val look3 = Array(6) { springs.spring(FIRST[it], 0.6f) }; private var looked = false   // the glass's own three numbers and the breath of sky in it, for this light
   val touch = springs.spring(0f, 0.18f); var touchX = 0f; var touchY = 0f
@@ -187,7 +188,7 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   private fun glassFor() {
     val r = place.light[if (light.hour % 24 < 12.2) 0 else 1]; val e = look.sunSteps; var i = 0; while (i < 7 && elev > e[i + 1]) i++; val q = clamp((elev - e[i]) / (e[i + 1] - e[i])); fun m(k: Int) = mix(r[i][k], r[i + 1][k], q)
     val hi = m(1); val lo = m(2); val l = 0.2126f * m(3) + 0.7152f * m(4) + 0.0722f * m(5); val k = min(2f, 0.9f / max(0.001f, max(m(3), max(m(4), m(5))) / l - 1))
-    for (j in 0..5) { val v = when (j) { 0 -> min(0.5f, 0.25f / hi); 1 -> lo; 2 -> min(1f, 0.23f / max(hi - lo, 0.05f)); else -> 0.07f * max(0f, 1 + (m(j) / l - 1) * k) }; val s = look3[j]; if (!looked) s.at(v) else if (abs(s.t - v) > 2e-3f) s.to(v) }; looked = true   // in steps too small to see, so it can come to rest
+    for (j in 0..5) { val v = when (j) { 0 -> min(style.glass("throughMost"), style.glass("through") / hi); 1 -> lo; 2 -> min(1f, style.glass("even") / max(hi - lo, 0.05f)); else -> style.glass("sky") * max(0f, 1 + (m(j) / l - 1) * k) }; val s = look3[j]; if (!looked) s.at(v) else if (abs(s.t - v) > 2e-3f) s.to(v) }; looked = true   // in steps too small to see, so it can come to rest
   }
   /** What the glass is made of now: through, darkest, keep, sky r g b. */
   fun glassLook(out: FloatArray) { for (i in 0..5) out[i] = look3[i].v }

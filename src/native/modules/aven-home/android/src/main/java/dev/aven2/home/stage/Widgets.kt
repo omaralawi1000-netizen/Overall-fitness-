@@ -22,15 +22,15 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   /** It is the page of the big number, not of a widget; and do the number's own digits fly to it? */
   var fromNumber = false; private set; var flies = false
   /** 0 the widget, 1 its page. */
-  val page = springs.spring(0f, look.spring("open")[0])
+  val page = springs.spring(0f, "open")
   /** 1 a whole page, 0 a small pop-up. It is one and the same page: the pop-up is its top, in a smaller glass. */
-  val whole = springs.spring(1f, look.spring("full")[0]); private val pop = FloatArray(4); private var popZ = 1f
+  val whole = springs.spring(1f, "full"); private val pop = FloatArray(4); private var popZ = 1f
   /** 0 the pill still holds them together, 1 each is a drop of its own. */
-  val part = springs.spring(0f, look.spring("part")[0], look.spring("part")[1]); private var parted = false
+  val part = springs.spring(0f, "part"); private var parted = false
   /** The round button at the top, pressed. */
-  val you = springs.spring(0f, 0.16f)
+  val you = springs.spring(0f, "press")
   /** While he changes them, the row under the last one that brings another: where it is under the first one's top edge. */
-  val foot = springs.spring(0f, 0.40f, if (calm) 1f else 0.86f); val row = springs.spring(0f, 0.16f)
+  val foot = springs.spring(0f, "move"); val row = springs.spring(0f, "press")
   /** Did the panel grow out of that row, or out of the round button? */
   var fromRow = false
   /** How much there is of that row, and of the round button: less when every widget is out. */

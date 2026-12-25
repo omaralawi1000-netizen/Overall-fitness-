@@ -11,6 +11,7 @@ import dev.aven2.home.stage.DayPlan
 import dev.aven2.home.stage.Frame
 import dev.aven2.home.stage.HomeStage
 import dev.aven2.home.stage.Moment
+import dev.aven2.home.ui.Look
 import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.ByteBuffer
@@ -50,11 +51,11 @@ private fun save(gl: Gl, fb: Int, w: Int, h: Int, to: File) {
 }
 
 /** The sketch's made-up day at this hour, on this app's own stage: what it tells the land. */
-private fun stand(look: LandLook, type: DeskType, place: Int, hour: Float, w: Int, h: Int, d: Float, list: Float, input: LandInput, told: JSONObject?) {
+private fun stand(look: LandLook, style: Look, type: DeskType, place: Int, hour: Float, w: Int, h: Int, d: Float, list: Float, input: LandInput, told: JSONObject?) {
   val now = if (hour < 10) 0 else if (hour < 14) 1 else if (hour < 17.5) 2 else if (hour < 21.5) 3 else 4; val base = 1798066800000.0   // Thursday 24 December, midnight in Denmark
   val m = listOf(Moment("7:40", "min", "slept"), Moment(if (now > 1) "92" else "112", "g", if (now > 1) "protein\neaten" else "protein\nleft today"), Moment("65", "kg", "rows,\n8 reps"), Moment(if (now > 3) "150" else "58", "g", if (now > 3) "protein,\ngoal met" else if (now < 3) "protein left\nafter lunch" else "protein\nleft today"), Moment(if (hour > 23) "7:00" else "7:30", "min", if (hour > 23) "until\n06:30" else "sleep\nplanned"))
   val hours = doubleArrayOf(6.5, 12.0, 15 + 1 / 3.0, 19.0, 23.0); hours[now] = hour.toDouble()
-  val s = HomeStage(look, type); val f = Frame(w / d, h / d, d); s.set(f, look.places[place], DayPlan(base, now, hours, m, 56.2f, 10.2f), floatArrayOf(0f, 300f, 560f))
+  val s = HomeStage(look, style, type); val f = Frame(w / d, h / d, d); s.set(f, look.places[place], DayPlan(base, now, hours, m, 56.2f, 10.2f), floatArrayOf(0f, 300f, 560f))
   if (list > 0) s.list.at(list); var t = 0.0; repeat(400) { t += 16.0; s.tick(t, base + hour * 3600e3) }; s.tell(input, d, t); println("  sun ${s.elev}, number ${s.number.foot} at ${s.number.size}, strips ${input.stripN}")
   told?.optJSONArray("strips")?.let { a -> for (i in 0 until a.length()) { val q = a.getJSONArray(i); for (j in 0 until q.length()) if (abs(q.getDouble(j) - input.strips[i * 8 + j]) > 0.35) println("  digit $i[$j]: ${input.strips[i * 8 + j]}, sketch ${q.getDouble(j)}") } }
 }
@@ -89,7 +90,7 @@ fun main(a: Array<String>) {
     land.still = Land.Still(i, q[1].toFloat(), q.getOrNull(2)?.toFloat() ?: 220f, moonEl = -10f, hour = q.getOrNull(3)?.toFloat() ?: 12f, aurora = 0f, season = 0)
     val all = File(System.getProperty("sketch", "-"), "${s.replace(':', '_')}.json").takeIf { it.exists() }?.let { JSONObject(it.readText()) }; val told = all?.getJSONObject("told"); val own = System.getProperty("stage") != null
     told?.keys()?.forEach { n -> input.set(n, told.getJSONArray(n).let { a -> FloatArray(a.length()) { a.getDouble(it).toFloat() } }) }
-    if (own) { stand(look, type, i, q.getOrNull(3)?.toFloat() ?: 12f, w, h, d, q.getOrNull(4)?.toFloat() ?: 0f, input, all); input.guard.fill(0f); input.guard[3] = 0.27f }
+    if (own) { stand(look, Look(File(dir.parentFile, "look/look.json").readText()), type, i, q.getOrNull(3)?.toFloat() ?: 12f, w, h, d, q.getOrNull(4)?.toFloat() ?: 0f, input, all); input.guard.fill(0f); input.guard[3] = 0.27f }
     val t0 = System.nanoTime(); var n = 0; do { land.frame(n * 16.0, input, fb) } while (land.shown != i && ++n < 50); check(land.shown == i) { "nothing drawn" }
     if (System.getProperty("clock") != null) { gl.spent.clear(); repeat(7) { land.frame((n + it) * 16.0, input, fb) }; gl.spent.forEach { (k, v) -> println("  %-24s %6.1f ms".format(k, v.sorted()[v.size / 2])) } }
     val name = s.replace(':', '_'); save(gl, fb, w, h, File(out, "$name.png")); println("$s ${(System.nanoTime() - t0) / 1000000} ms, error ${gl.getError()}"); told?.let { compare(land, it) }

@@ -17,7 +17,7 @@ import kotlin.math.sign
  */
 class DayTrack(springs: Springs, private val last: Int = 4) {
   class Hop(val c: Int, val i: Int, val dir: Int) { var l = -1; var lo = 0f }
-  val pos = springs.spring(0f, 0.55f); val shift = springs.spring(0f, 0.30f); val caught = springs.spring(1f, 0.24f)   // shift: what a number has to make up sideways when it turns round; caught: a number caught halfway, on its way out
+  val pos = springs.spring(0f, "day"); val shift = springs.spring(0f, 0.30f); val caught = springs.spring(1f, 0.24f)   // shift: what a number has to make up sideways when it turns round; caught: a number caught halfway, on its way out
   var hop: Hop? = null; private set
   var target = 0; private set
   var dragging = false

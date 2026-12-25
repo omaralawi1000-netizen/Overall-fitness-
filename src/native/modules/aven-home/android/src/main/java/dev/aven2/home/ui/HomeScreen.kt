@@ -65,7 +65,7 @@ class SpanBar(private val screen: HomeScreen) : Piece() {
  * views and the pictures on a computer both draw exactly this.
  */
 class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits: String, calm: Boolean = false) {
-  val stage = HomeStage(places, type, calm); val widgets = Widgets(stage, kit.look, stage.springs, calm); private val cells = widgets.cells; val panes = Panes(stage, widgets, kit.look); val words = HomeWords(kit, stage, widgets); internal val tools = Tools(kit)
+  val stage = HomeStage(places, kit.look, type, calm); val widgets = Widgets(stage, kit.look, stage.springs, calm); private val cells = widgets.cells; val panes = Panes(stage, widgets, kit.look); val words = HomeWords(kit, stage, widgets); internal val tools = Tools(kit)
   /** What stands on each widget there is something to say for, out in the list or not. */
   val faces = LinkedHashMap<String, FacePiece>(); val pages = LinkedHashMap<String, PagePiece>()
   val number = NumberPage(this, digits); val close = ClosePiece(this); val span = SpanBar(this); val editBar = EditBar(this); val addRow = AddRow(this); val plus = AddPlus(this); val tray = Tray(this); private var spans: Map<String, List<String>> = emptyMap(); private var coach = ""
