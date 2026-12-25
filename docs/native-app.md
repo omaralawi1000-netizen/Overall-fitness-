@@ -331,6 +331,8 @@ new id. Seen on stock Android only; OxygenOS and One UI have their own lock scre
 puts made-up nights, steps, a run, a gym session and a weigh-in into the phone's real Health Connect. Aven is connected with its own button and Android's own question, and must hold
 exactly those, once; then weight and food go out, another app copies the weigh-in, and a night is deleted. It says nothing about what Samsung Health hands over.
 
+**The first talk on GitHub's phone** (`data-proof.mjs <emulator> friends <test-build.apk>`, 25 Dec): three friends with no key and no data play the Coach's whole first talk, one of them in Danish and leaving half way, and a fourth brings an old backup in. After every answer the next question has to stand in sight, with the keyboard away when there is something to tap. A picture of each, in `friends-results`; look at them, they show what the checks can't.
+
 **One ordinary Thursday** (`data-proof.mjs <emulator> thursday <test-build.apk> <the same, one version up>`): one day of
 his, tapped and typed on the real screens, with made-up data and the phone's clock set to Thursday 3 December. Old Aven's
 file in through the phone's own file picker; breakfast and a corrected water typed to the Coach with Aven's internet taken away
@@ -913,6 +915,9 @@ Opening and looks (all changed after the round of 23 Dec):
    the Coach's gear and Memory. c) Add food comes straight up, not also in from the right; close it while the keyboard is up: both go down together. d) You, Weight, add one: a short sheet right over the keyboard, the number ready to type. Water, sleep and a goal in one or two fields the same.
    e) The Coach's gear says "1 note", Memory says "Goal"; no grey line under the sheets' lower corners, and the answers to tap can be read low on the screen. f) A backup brought in after the first talk (made-up data): talk until it has made a week and calories, then You, Your data, bring in a file with a week,
    calories and a conversation of its own. Before the tap it names what goes; after it the week, calories, protein and conversation are the file's, the talk's workouts are gone from Train, its notes and weigh-in are still there. Undo: the talk's week, calories and conversation are back.
+45. The first talk after its first try (25 Dec), on an empty app without a key. a) Home, "Talk": the first question is in sight, with answers to tap and no word about a key. b) Type an answer: the keyboard goes when the next one has answers to tap. c) "I play a sport": it asks which and when. d) At "How long can a workout take?" write
+   "wrestling is 18.30 to 20, otherwise an hour": an hour, and the wrestling isn't lost. e) "My shoulder is sore and my knee is not great": the week leaves out the presses and squats that load them and says so. f) One button, "Put it in"; the end is read from its top and leads Home. g) Close it half way: Home says "Go on where you stopped".
+   h) A new phone: "I've used Aven before", the file, "Welcome back".
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

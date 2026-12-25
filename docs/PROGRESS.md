@@ -5,6 +5,17 @@
 - **A backup brought in after the first talk wins over it.** Before, a talk of five minutes beat a year of data: its week, calories and conversation were the newest, so the file's stayed out. Now they make way as long as nobody has trained or logged anything on that phone. What the person changed by hand after the talk is theirs and stays. One Undo takes it all back, the conversation too. The rule: `docs/engine/DATA-MODEL.md`, "A backup after the first talk"; tests `tests/engine/backup-after-talk.test.ts`, played with the real first talk.
 - **Not on a phone yet.**
 
+## Session: the first talk after its first real try (25 Dec 2026, morning; branch `claude/project-thread-ee3iaq`)
+The OnePlus played it without a key: quick and mostly clear, but a friend would stumble in the first minute. Fixed, all of it on the phone itself, no paid call:
+- **It hears things whenever they are said.** A sport with its days, what hurts, days, how long, where, how long they have lifted and their weight count at any question (`src/coach/first-heard.ts`). Before, "wrestling is 18.30 to 20" was a workout of 18 minutes and the wrestling was lost.
+- **The week stands as days** with what is in each workout, why it is like that ("For your shoulder and your knee: goblet squat ... instead of ...") and one button, "Put it in" (`src/coach/first-week.ts`, drawn in `src/native/coach/TalkCard.tsx`). A sore shoulder now also takes the dumbbell presses out, and an exercise they hate stays out.
+- **"I play a sport" is followed by which and when.** One the app has no name for (floorball) can't stand in the week, but its days stay free.
+- **The end is the best of it:** the week, goal, food, what it looks after, the reminder, what comes first, and a button Home. "Just start" ends on what comes first too.
+- **A friend meets the question first:** no form for a key, no file. "I've used Aven before" stands under the first question and brings a backup in. The keyboard goes when there is something to tap. A question of theirs gets "I can only answer once I'm connected" instead of the key form.
+- **Names, goals and words:** "just call me jonas" is Jonas, "Wrestling Monday" is nobody's name, a long story becomes a short goal, a weight told is not asked again, "Name: – → jonas" is gone. Danish written in an English app stays Danish, also on the cards.
+- **Home** says seven minutes, and leads somebody back who left half way (`leftOff`), but never past a workout that waits.
+- **GitHub's phone plays the whole talk** as three friends and one who comes back, with a picture of every question (`data-proof.mjs ... friends`, `docs/native-app.md`).
+
 ## Session: the Coach's first talk, all of it (25 Dec 2026, night; branch `claude/project-thread-ee3iaq`, into the test app's branch)
 Omar: "maybe 7 minutes... The coach should ask all the important questions, like all of them, so they can help them better, and the coach can know them even better and personalize." How it works: `docs/coach/IN-APP.md`, "The first talk". The look is the design session's; the answers to tap are plain pills for now.
 - **17 questions, each because its answer changes something:** eight for the first week, seven that make it theirs, two on later days. With answers to tap in both languages, "Skip this one" and "Just start". What isn't asked comes one a day.
