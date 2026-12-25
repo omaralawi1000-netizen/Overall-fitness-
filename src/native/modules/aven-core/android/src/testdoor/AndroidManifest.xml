@@ -19,6 +19,13 @@
   <uses-permission android:name="android.permission.VIBRATE" />
   <!-- the home's evening sets the morning's alarm in the phone's own clock -->
   <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+  <!-- the Coach's mic: the phone's own speech recognition (Ear.kt), asked for at the first tap on it -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <queries>
+    <intent>
+      <action android:name="android.speech.RecognitionService" />
+    </intent>
+  </queries>
   <!-- the watch's numbers from Health Connect (Watch.kt), asked for in one question on the Watch page; weight and food go there too -->
   <uses-permission android:name="android.permission.health.READ_STEPS" />
   <uses-permission android:name="android.permission.health.READ_DISTANCE" />

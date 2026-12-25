@@ -1,6 +1,6 @@
 // The small things around a food line, as the screen sees them (chat.ts): his words at once, a second line while the first is
 // still being read, no internet, raw or cooked in one tap.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { coachChat, type Kept } from '../../src/coach/chat';
 import type { QuickAsk } from '../../src/coach/quick-log';
 import { unfinished } from '../../src/coach/quick-log';
@@ -72,6 +72,40 @@ it('a second line sent while the first is still being read: each answer stands u
   await one.answer;
   await s.chat.answer(two.text, undefined, { of: two.id });
   expect(s.chat.msgs.map((m) => (m.role === 'me' ? m.text : m.a!.did[0].label.replace(/ \(.*/u, '')))).toEqual([LINE, 'logged about 200 g Skyr, 0.2 % fat + 2 × Banana', '500 ml water', 'logged 500 ml water']);
+});
+
+describe('while the Coach is still thinking', () => {
+  async function thinking() {
+    const go: ((say: string) => void)[] = [], seen: string[][] = [];
+    const s = await setup({ ask: (_, q) => { seen.push(q.turns.map((c) => c.text)); return new Promise((r) => { go.push((x) => r({ reply: { say: x, actions: [] }, usd: 0.05, ms: 0 })); }); } });
+    const big = s.say('why am I so tired lately');
+    await vi.waitFor(() => expect(go).toHaveLength(1));
+    return { ...s, go, seen, big };
+  }
+  it('a plain log is saved at once, and the Coach’s answer still lands under its own question', async () => {
+    const s = await thinking();
+    expect(await s.say('500 ml water').answer).toMatchObject({ ok: true });
+    expect(await s.say('3 eggs').answer).toMatchObject({ ok: true });
+    expect([s.eaten().length, s.go.length]).toEqual([1, 1]);
+    s.go[0]('Sleep more.');
+    await s.big.answer;
+    expect(s.chat.msgs.map((m) => (m.role === 'me' ? m.text : m.a!.did[0] ? 'saved' : m.text))).toEqual(['why am I so tired lately', 'Sleep more.', '500 ml water', 'saved', '3 eggs', 'saved']);
+    // and the talk knows all of it
+    const next = s.say('how much protein was that');
+    await vi.waitFor(() => expect(s.go).toHaveLength(2)); s.go[1]('About 19 g.'); await next.answer;
+    expect(s.seen[1].join(' | ')).toMatch(/500 ml water.*3 eggs.*Sleep more\./u);
+  });
+  it('anything that leans on the talk waits for its turn', async () => {
+    const s = await thinking(), undo = s.say('undo that'), after = s.say('why');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(s.go).toHaveLength(1);
+    s.go[0]('Sleep more.');
+    await undo.answer;
+    await vi.waitFor(() => expect(s.go.length).toBeGreaterThan(1));
+    s.go.slice(1).forEach((f) => f('Because.'));
+    await after.answer;
+    expect(s.chat.busy).toBe(false);
+  });
 });
 
 it('the helper’s receipt has no More and no Think deeper', async () => {

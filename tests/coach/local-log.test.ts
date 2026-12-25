@@ -110,12 +110,12 @@ describe('plain logs the phone reads itself', () => {
     expect(of('food').map((f) => f.grams)).toEqual([200, 200, 150, 200]);
   });
 
-  it.each([['I slept 7 hours', 420], ['slept 7.5 hours', 450], ['got 6 hours of sleep last night', 360], ['jeg sov 8 timer i nat', 480], ['slept from 23:30 to 7', 450], ['sov fra 11 til 7', 480], ['I slept seven and a half hours', 450]])('sleep: %s', async (text, minutes) => {
+  it.each([['I slept 7 hours', 420], ['7 hours of sleep', 420], ['only 5 hours of sleep last night', 300], ['slept 7.5 hours', 450], ['got 6 hours of sleep last night', 360], ['jeg sov 8 timer i nat', 480], ['slept from 23:30 to 7', 450], ['sov fra 11 til 7', 480], ['I slept seven and a half hours', 450]])('sleep: %s', async (text, minutes) => {
     const { say, of } = await setup();
     expect((await say(text)).coach).toBe(false);
     expect(of('healthDay')).toMatchObject([{ day: TODAY, sleepMin: minutes }]);
   });
-  it.each(['I slept 1 hour', 'I should sleep 8 hours', 'I got 6 hours at work', 'did I sleep 7 hours?', 'slept badly, 5 hours maybe'])('not a night it is sure of: %s', async (text) => {
+  it.each(['I slept 1 hour', '7 hours', 'I need 8 hours of sleep', 'I should sleep 8 hours', 'I got 6 hours at work', 'did I sleep 7 hours?', 'slept badly, 5 hours maybe'])('not a night it is sure of: %s', async (text) => {
     const { say, of } = await setup();
     expect((await say(text)).coach).toBe(true);
     expect(of('healthDay')).toEqual([]);

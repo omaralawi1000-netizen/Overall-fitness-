@@ -225,6 +225,8 @@ export function localWorkoutReply(e: Engine, talk: Talk, text: string, now: numb
 }
 
 const LOGS = new Set(['log_foods', 'log_food', 'log_water', 'log_set', 'log_sets', 'log_weight', 'log_activity', 'log_sleep']);
+/** Something to save and nothing else: no question, no offer, nothing about what was said before. */
+export const onlyLogs = (r: ModelReply | undefined): boolean => !!r?.actions.length && !r.pick && r.actions.every((a) => a.how === 'do' && LOGS.has(a.name));
 
 /** The page uses this same read-only decision before asking for a provider key. */
 export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: { today?: string; tz?: string; noKey?: boolean } = {}): ModelReply | undefined {

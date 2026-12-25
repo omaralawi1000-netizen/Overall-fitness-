@@ -26,7 +26,7 @@ import { asGuest, privateTurn } from './privacy';
 import type { Tier } from './route';
 import { FOOD_HELPER } from './brains';
 import { quickQuestion, weighedRaw, type QuickAsk } from './quick-log';
-import { localCoachReply, more, newTalk, refreshMemoryContext, send, type Answer, type Ask, type Talk } from './send';
+import { localCoachReply, more, newTalk, onlyLogs, refreshMemoryContext, send, type Answer, type Ask, type Talk } from './send';
 import type { FoodLookup } from './food-lookup';
 import type { Passage, Searcher } from './search';
 import { byText } from '../engine/util';
@@ -147,6 +147,24 @@ export function coachChat(o: ChatOptions) {
   let last: { id: string; answer: Answer } | null = null;
   let busy = false;
   let activeAbort: AbortController | null = null;
+  /** One answer at a time: a line sent while another is being answered waits for its turn. */
+  let inLine = 0, before: Promise<void> = Promise.resolve();
+  const inTurn = async <R>(f: () => Promise<R>): Promise<R> => {
+    const ahead = before;
+    let done!: () => void;
+    before = new Promise((r) => { done = r; });
+    inLine++;
+    try { if (inLine > 1) await ahead; return await f(); } finally { inLine--; done(); }
+  };
+  /**
+   * "3 eggs" while the Coach is still thinking about his week: a plain log the phone reads by itself doesn't wait for that.
+   * It is answered beside the talk, with no memory of what was said before, and joins the talk once it is saved.
+   */
+  const beside = (text: string): Talk | undefined => {
+    if (!inLine || talk.guest || talk.untrusted || talk.met?.open || talk.askedAmount || talk.openPick) return;
+    const own: Talk = { ...newTalk(), memoryContext: talk.memoryContext, lastLoggedSet: talk.lastLoggedSet, windowSet: talk.windowSet };
+    return onlyLogs(localCoachReply(o.engine(), own, text, now(), turnLanguage(text, o.lang(), talk.convo), { today: todayKey(), tz: o.tz() })) ? own : undefined;
+  };
   /** a message whose Undo, Apply or More is on its way: a second tap waits for the first (a double tap must never apply twice) */
   const working = new Set<string>();
 
@@ -334,12 +352,13 @@ export function coachChat(o: ChatOptions) {
     text: string,
     onTier?: (tier: Tier, model: string) => void,
     opts: { forceTier?: Tier; requestId?: string; at?: number } & Live = {},
+    own?: Talk,
   ): Promise<Answered> => {
-    busy = true;
-    const controller = new AbortController();
-    activeAbort = controller;
-    const earlier = talk.convo.slice();
-    const offered = talk.pending.slice();
+    const controller = new AbortController(), main = talk;
+    if (!own) { busy = true; activeAbort = controller; }
+    const talking = own ?? talk;
+    const earlier = talking.convo.slice();
+    const offered = talking.pending.slice();
     const lang = o.lang();
     const pendingMe = opts.requestId
       ? msgs.find((x) => x.id === opts.requestId && x.role === 'me')
@@ -348,7 +367,7 @@ export function coachChat(o: ChatOptions) {
     let r: Awaited<ReturnType<typeof send>>, cause: string | undefined;
     try {
       const photo = await inFront(pendingMe?.id);
-      r = await send(o.engine(), talk, text, {
+      r = await send(o.engine(), talking, text, {
         ask: o.ask, now: said, tz: o.tz(), lang, onTier,
         ...(o.quick ? { quick: o.quick } : {}),
         ...(opts.onFoods ? { onFoods: opts.onFoods } : {}),
@@ -363,14 +382,14 @@ export function coachChat(o: ChatOptions) {
         talks: () => everything(o.kept, msgs.filter((m) => !m.transient && m.id !== requestId)),
       });
       // no connection in the first talk: the phone reads the answer and asks the next one itself
-      if (!r.ok && r.offline && !photo && localCoachReply(o.engine(), talk, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: true })?.met)
-        r = await send(o.engine(), talk, text, { ask: o.ask, now: now(), tz: o.tz(), lang, requestId, signal: controller.signal, noKey: true });
+      if (!r.ok && r.offline && !photo && localCoachReply(o.engine(), talking, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: true })?.met)
+        r = await send(o.engine(), talking, text, { ask: o.ask, now: now(), tz: o.tz(), lang, requestId, signal: controller.signal, noKey: true });
     } catch (x) {
       cause = String((x as Error)?.stack ?? x);
       r = { ok: false, error: lang === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 };
     } finally {
       if (activeAbort === controller) activeAbort = null;
-      busy = false;
+      if (!own) busy = false;
     }
     if (!r.ok) {
       // a food line with no internet stays, and is logged when there is some
@@ -381,6 +400,7 @@ export function coachChat(o: ChatOptions) {
       return { ok: false, error: r.error, ...(cause ? { cause } : {}) };
     }
     if (pendingMe) { delete pendingMe.waiting; delete pendingMe.later; }
+    if (own && main === talk) Object.assign(talk, { convo: [...talk.convo, ...own.convo.slice(-2)], lastLoggedSet: own.lastLoggedSet, windowSet: own.windowSet });
     const a = r.answer;
     spend(a.usd, 1);
     const m: Msg = {
@@ -423,8 +443,8 @@ export function coachChat(o: ChatOptions) {
 
   return {
     get msgs(): readonly Msg[] { return msgs; },
-    /** an answer is on its way: a new message waits, and the talk can't be cleared under it (Codex, PR #144) */
-    get busy() { return busy; },
+    /** an answer is on its way: a new message waits its turn, and the talk can't be cleared under it (Codex, PR #144) */
+    get busy() { return inLine > 0; },
     get guest() { return !!talk.guest; },
     picks,
     canMore: (id: string) => last?.id === id && !card(id)?.more && !card(id)?.transient && !receipt(id),
@@ -463,7 +483,8 @@ export function coachChat(o: ChatOptions) {
      * that changed: the one that loses its More button, and any whose Apply the person accepted in words.
      */
     answer(text: string, onTier?: (tier: Tier, model: string) => void, live: Live = {}): Promise<Answered> {
-      return runAnswer(text, onTier, { ...live, ...(live.of ? { requestId: live.of } : {}) });
+      const opts = { ...live, ...(live.of ? { requestId: live.of } : {}) }, own = live.of ? beside(text) : undefined;
+      return own ? runAnswer(text, onTier, opts, own) : inTurn(() => runAnswer(text, onTier, opts));
     },
 
     /** food lines waiting for internet */
@@ -472,8 +493,8 @@ export function coachChat(o: ChatOptions) {
     async catchUp(live: Live = {}): Promise<Answered[]> {
       const done: Answered[] = [];
       for (const m of msgs.filter((x) => x.later)) {
-        if (busy) break;
-        const r = await runAnswer(m.text, undefined, { ...live, requestId: m.id, at: m.at });
+        if (inLine) break;
+        const r = await inTurn(() => runAnswer(m.text, undefined, { ...live, requestId: m.id, at: m.at }));
         if (!r.ok && r.later) break;
         done.push(r);
       }
@@ -506,10 +527,10 @@ export function coachChat(o: ChatOptions) {
      * explicitly taps "Think deeper", never automatically.
      */
     async thinkDeeper(id: string, onTier?: (tier: Tier, model: string) => void): Promise<Answered> {
-      if (busy) return { ok: false, error: o.lang() === 'da' ? 'Vent på svaret først.' : 'Wait for the answer first.' };
+      if (inLine) return { ok: false, error: o.lang() === 'da' ? 'Vent på svaret først.' : 'Wait for the answer first.' };
       const c = card(id);
       if (!c || !c.said || c.transient) return { ok: false, error: '' };
-      return runAnswer(c.said, onTier, { forceTier: 'big', requestId: newId('deep') });
+      return inTurn(() => runAnswer(c.said, onTier, { forceTier: 'big', requestId: newId('deep') }));
     },
 
     /** Undo one change an answer made. True when it was taken back. */

@@ -19,6 +19,8 @@ const ICONS = {
   dots: [5, 12, 19].map((x) => `<circle cx="${x}" cy="12" r="1.8" fill="#000"/>`).join(''),
   // a photo for the Coach
   camera: line('M4.5 8.2h2.7l1.5-2.4h6.6l1.5 2.4h2.7A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V9.7a1.5 1.5 0 0 1 1.5-1.5ZM12 16.3a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z'),
+  // one thing said to the Coach
+  mic: line('M12 14.8a3.2 3.2 0 0 0 3.2-3.2V6.7a3.2 3.2 0 0 0-6.4 0v4.9a3.2 3.2 0 0 0 3.2 3.2ZM5.8 11.6a6.2 6.2 0 0 0 12.4 0M12 17.8v2.9'),
   // the app shell (ui/TabBar, ui/Screen)
   back: line('M15 5 8 12l7 7'),
   plus: line('M12 5v14M5 12h14'),

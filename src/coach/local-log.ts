@@ -318,9 +318,9 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
   return checked(c, records, actions, open.said, open.day);
 }
 
-const HOURS = /^(?:(?:i|jeg|i['’]ve|we)\s+)?(?:(?:have|har|only|just|kun|lige)\s+)*(?:slept|sov|sovet|got|fik)\s+(?:(?:for|i|kun|only)\s+)?(\d{1,2}(?:[.,]\d{1,2})?)(\s+(?:and a half|og en halv))?\s*(?:h|hrs?|hours?|timers?|time)(?:\s*(?:and\s+|og\s+)?(\d{1,2})\s*(?:m|mins?|minutes?|minut(?:ter)?)?)?(\s+(?:of\s+)?(?:sleep|søvn))?(?:\s+(?:last night|tonight|i nat))?$/iu;
+const HOURS = /^(?:(?:i|jeg|i['’]ve|we)\s+)?(?:(?:have|har|only|just|kun|lige)\s+)*(?:(?:slept|sov|sovet|got|fik)\s+(?:(?:for|i|kun|only)\s+)?)?(\d{1,2}(?:[.,]\d{1,2})?)(\s+(?:and a half|og en halv))?\s*(?:h|hrs?|hours?|timers?|time)(?:\s*(?:and\s+|og\s+)?(\d{1,2})\s*(?:m|mins?|minutes?|minut(?:ter)?)?)?(\s+(?:of\s+)?(?:sleep|søvn))?(?:\s+(?:last night|tonight|i nat))?$/iu;
 const FROM_TO = /^(?:(?:i|jeg)\s+)?(?:(?:have|har)\s+)?(?:slept|sov|sovet)\s+(?:from|fra)\s+(?:kl\.?\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:pm|am)?\s+(?:to|til|till|until)\s+(?:kl\.?\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:am)?(?:\s+(?:last night|i nat))?$/iu;
-/** "I slept 7 hours", "sov fra 23:30 til 7": last night, on the day they woke up. */
+/** "I slept 7 hours", "7 hours of sleep", "sov fra 23:30 til 7": last night, on the day they woke up. */
 export function localSleep(c: LocalContext, text: string): ModelReply | undefined {
   const previous = c.talk.convo.at(-1);
   if (text.length > 80 || (previous?.role === 'coach' && /\?/u.test(previous.text))) return;
