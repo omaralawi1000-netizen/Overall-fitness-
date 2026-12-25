@@ -2,45 +2,45 @@ package dev.aven2.home.ui
 
 import dev.aven2.home.land.LandInput
 import dev.aven2.home.land.LandLook
-import dev.aven2.home.land.Place
 import dev.aven2.home.land.Type
 import dev.aven2.home.land.clamp
 import dev.aven2.home.land.mix
 import dev.aven2.home.land.sm
 import dev.aven2.home.stage.Cell
+import dev.aven2.home.stage.Cells
 import dev.aven2.home.stage.DayPlan
 import dev.aven2.home.stage.Frame
 import dev.aven2.home.stage.HomeStage
 import dev.aven2.home.stage.Panes
+import dev.aven2.home.stage.Spot
+import dev.aven2.home.stage.Trace
 import dev.aven2.home.stage.Widgets
+import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sign
 
-/** What stands on one widget, on its way to its page and back. */
-class FacePiece(val cell: Cell, val face: Face, private val screen: HomeScreen) : Piece() {
-  private var p = 0f; private var w = 0f; private var h = 0f; private var day = 1f
-  fun step() {
-    val b = cell.box; val open = cell === screen.widgets.opened; p = if (open) clamp(screen.widgets.page.v) else 0f; w = b[2]; h = b[3]; day = sm(0.3f, 0.7f, screen.stage.day.v)
-    x = b[0]; y = b[1] - if (open) screen.widgets.rolled else 0f; o = if (open) 1f else cell.o * cell.said; shows(w, h, p, day)
-  }
-  override fun draw(pen: Pen) { pen.day = day; face.draw(pen, cell.size, w, cell.h, p, screen.widgets.k, screen.stage.frame.w, cell.w, 1 - day) }
-}
 /** The page's own rows: they hang on the widget's lower edge and grow as wide as it does. */
-class PagePiece(val cell: Cell, private val face: Face, val page: Page, private val screen: HomeScreen) : Piece() {
-  private var day = 1f
+class PagePiece(val id: String, private val face: () -> Face, page: Page, private val screen: HomeScreen) : Piece() {
+  private var day = 1f; var page = page; set(v) { field = v; again() }
   fun step() {
-    val open = cell === screen.widgets.opened; val p = if (open) clamp(screen.widgets.page.v) else 0f; if (p <= 0.002f) { o = 0f; return }; day = sm(0.3f, 0.7f, screen.stage.day.v)
-    val b = cell.box; size = clamp(b[2] / screen.stage.frame.w, 0.2f, 1f); x = b[0]; y = b[1] + mix(cell.h, face.spots.h, 1 - (1 - p).pow(1.5f)) - screen.widgets.rolled; o = sm(0.02f, 0.30f, p); shows(day)
+    val s = screen.widgets; val c = s.openedIn; val p = if (id == s.opened && c != null) clamp(s.page.v) else 0f; if (p <= 0.002f) { o = 0f; return }; day = sm(0.3f, 0.7f, screen.stage.day.v)
+    val b = s.over; val z = s.scale; size = z * clamp(b[2] / z / screen.stage.frame.w, 0.2f, 1f); x = b[0]; y = b[1] - s.lifted + z * (mix(c!!.high / z, face().spots.h, 1 - (1 - p).pow(1.5f)) - s.rolled); o = sm(0.02f, 0.30f, p); shows(day)
   }
   /** How much longer the page is than the room over its bar. */
-  val more get() = maxOf(0f, face.spots.h + page.h + 8 - screen.stage.frame.bar)
+  val more get() = max(0f, face().spots.h + page.h + 8 - screen.stage.frame.bar)
   override fun draw(pen: Pen) { pen.day = day; page.draw(pen) }
 }
 
-/** The way back from a page. */
+/** The way back from a page or a pop-up. */
 class ClosePiece(private val screen: HomeScreen) : Piece() {
   private var day = 1f
-  fun step() { val p = if (screen.widgets.opened != null) clamp(screen.widgets.page.v) else 0f; day = sm(0.3f, 0.7f, screen.stage.day.v); val f = screen.stage.frame; o = sm(0.45f, 0.80f, p); size = mix(0.8f, 1f, o); x = f.w - 62 + 24 * (1 - size); y = f.top + 36 + 24 * (1 - size); shows(day) }
+  fun step() { val s = screen.widgets; val p = if (s.opened != null) clamp(s.page.v) else 0f; day = sm(0.3f, 0.7f, screen.stage.day.v); val f = screen.stage.frame; val b = s.over; val u = s.whole.v; o = sm(0.45f, 0.80f, p); size = mix(0.8f, 1f, o); x = mix(b[0] + b[2] - 54, f.w - 62, u) + 24 * (1 - size); y = mix(b[1] + 6, f.top + 36, u) + 24 * (1 - size); shows(day) }
+  fun hit(px: Float, py: Float) = o > 0.3f && px > x - 8 && py > y - 8 && py < y + 58
   override fun draw(pen: Pen) { pen.day = day; pen.raised(0f, 0f, 48f, 48f, 24f); pen.icon(pen.kit.icon("x"), 14f, 14f, 20f, Tone.INK, 1f, 2f) }
 }
 /** A page's own bar: which stretch of time it shows, and the Coach. It comes when the page's edge has passed it. */
@@ -49,9 +49,10 @@ class SpanBar(private val screen: HomeScreen) : Piece() {
   /** Which one is shown. */
   var at = 0; private set
   fun set(of: List<String>, coach: String) { spans = of; this.coach = coach; at = 0; on.at(0f); again() }
-  fun step() { val open = screen.widgets.opened; o = if (open == null || spans.isEmpty()) 0f else sm(f.bar - 12, f.bar + 6, open.box[1] + open.box[3]) * clamp(screen.widgets.page.v * 3); day = sm(0.3f, 0.7f, screen.stage.day.v); x = 0f; y = f.bar; shows(day, on.v) }
+  fun step() { val s = screen.widgets; val b = s.over; o = if (s.opened == null || spans.isEmpty()) 0f else sm(f.bar - 12, f.bar + 6, b[1] + b[3]) * clamp(s.page.v * 3) * sm(0.35f, 1f, s.whole.v); day = sm(0.3f, 0.7f, screen.stage.day.v); x = 0f; y = f.bar; shows(day, on.v) }
   /** True when the finger was on it. */
   fun tap(x: Float, y: Float): Boolean { if (o < 0.6f || y < f.bar || y > f.bar + 60 || x < 14 || x > f.w - 84) return false; val i = ((x - 19) / each).toInt().coerceIn(0, spans.size - 1); if (i != at) { at = i; on.to(i.toFloat()); again(); screen.stage.feel(5) }; return true }
+  fun coachAt(x: Float, y: Float) = o >= 0.6f && y >= f.bar && x > f.w - 80
   override fun draw(pen: Pen) {
     pen.day = day; pen.raised(14f, 0f, f.w - 98, 60f, 30f); pen.box(19 + on.v * each, 5f, each, 50f, 25f, Tone.THUMB)
     spans.forEachIndexed { i, s -> val w = pen.kit.words(s, if (i == at) "spanOn" else "span"); pen.put(w, 19 + (i + 0.5f) * each - w.w / 2, 20f, if (i == at) Tone.THUMB_INK else Tone.INK2) }
@@ -64,66 +65,156 @@ class SpanBar(private val screen: HomeScreen) : Piece() {
  * views and the pictures on a computer both draw exactly this.
  */
 class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: Boolean = false) {
-  val stage = HomeStage(places, type, calm); val widgets = Widgets(stage, kit.look, stage.springs); val panes = Panes(stage, widgets, kit.look); val words = HomeWords(kit, stage, widgets)
-  var faces: List<FacePiece> = emptyList(); private set; var pages: List<PagePiece> = emptyList(); private set
-  val close = ClosePiece(this); val span = SpanBar(this); private var spans: Map<String, List<String>> = emptyMap(); private var coach = ""
+  val stage = HomeStage(places, type, calm); val widgets = Widgets(stage, kit.look, stage.springs, calm); private val cells = widgets.cells; val panes = Panes(stage, widgets, kit.look); val words = HomeWords(kit, stage, widgets); internal val tools = Tools(kit)
+  /** What stands on each widget there is something to say for, out in the list or not. */
+  val faces = LinkedHashMap<String, FacePiece>(); val pages = LinkedHashMap<String, PagePiece>()
+  val close = ClosePiece(this); val span = SpanBar(this); val editBar = EditBar(this); val addRow = AddRow(this); val plus = AddPlus(this); val tray = Tray(this); private var spans: Map<String, List<String>> = emptyMap(); private var coach = ""
+  /** What lies on the bar's glass, and the widgets with the row under them. */
+  val onBar = listOf<Piece>(words.bar, words.done, editBar)
   /** Goes up when there are other widgets than before. */
   var built = 0; private set
   /** Where the words on the widgets begin to dissolve: at the pill's foot while they come out of it, then at the bar. */
   val edge get() = stage.frame.let { mix(it.foot - 13, it.bar, sm(0.85f, 1f, stage.list.v)) }
   /** The same on a page: at the bar, and, once it has been rolled, at the top (18 further down it is whole). */
-  val pageEnd get() = widgets.over[1] + stage.frame.bar
+  val pageEnd get() = if (widgets.onTop == Widgets.PAGE && widgets.whole.v > 0.999f) widgets.over[1] + stage.frame.bar else 1e4f
   val pageTop get() = if (widgets.rolled > 0.5f) widgets.over[1] + stage.frame.top + 74 else -1e4f
   private var had = ""; private var hadFrame: Frame? = null; private var last = 0.0
+  fun titleOf(id: String) = faces[id]?.face?.title ?: ""
+
+  // ---------- what it shows ----------
+  /** One place in the list as it is kept: the widgets in it, how large, in which column. */
+  private class Kept(val k: List<String>, val size: Int, val col: Int)
+  private var kept: List<Kept> = emptyList(); private var given = ""; private var due: String? = null
+  /** He has changed his widgets: the list as it is now, to be kept and told again next time. */
+  var onKeep: (String) -> Unit = {}
+  init { cells.keep = { keep() } }
+  /** Widgets nothing is known for today aren't shown, but keep their place. */
+  private fun keep() {
+    cells.settle(); val out = cells.all.map { c -> Kept(c.keys.drop(c.at) + c.keys.take(c.at), c.size, c.col) }.toMutableList(); val all = out.flatMap { it.k }.toSet()
+    kept.forEachIndexed { i, o -> val lost = o.k.filter { it !in all && it !in faces }; if (lost.isEmpty()) return@forEachIndexed; val j = out.indexOfFirst { n -> n.k.any { it in o.k } }; if (j >= 0) out[j] = Kept(out[j].k + lost, out[j].size, out[j].col) else out.add(i.coerceAtMost(out.size), Kept(lost, o.size, o.col)) }
+    kept = out; given = text(); onKeep(given)
+  }
+  private fun text() = JSONArray(kept.map { c -> JSONObject().put("k", JSONArray(c.k)).put("s", c.size).put("c", c.col).put("p", JSONArray(c.k.filter { it in cells.pops })) }).toString()
+  private fun load(list: JSONArray) {
+    cells.pops.clear(); val seen = HashSet<String>(); fun JSONArray.words() = List(length()) { getString(it) }
+    kept = List(list.length()) { list.getJSONObject(it).let { c -> c.optJSONArray("p")?.let { p -> cells.pops.addAll(p.words()) }; Kept(c.getJSONArray("k").words().filter(seen::add), c.getInt("s").coerceIn(0, 3), c.optInt("c").coerceIn(0, 1)) } }.filter { it.k.isNotEmpty() }; given = text()
+    cells.load(kept.mapNotNull { c -> c.k.filter { it in faces }.takeIf { it.isNotEmpty() }?.let { Triple(it, c.size, c.col) } })
+  }
 
   /** data: see docs/native-app.md, "What Home is told". */
   fun set(frame: Frame, data: String) {
-    if (data == had && frame === hadFrame) return; had = data; hadFrame = frame; val o = JSONObject(data); val t = Told(o); val list = o.getJSONArray("list").let { a -> List(a.length()) { a.getJSONArray(it).let { c -> Triple(c.getString(0), c.getInt(1), c.getInt(2)) } } }
-    val place = places.places.find { it.prefix == o.getString("place") } ?: places.places[0]; val plan = DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon)
-    stage.set(frame, place, plan); val rests = widgets.set(frame, list); stage.set(rests = rests); words.set(t); val w = o.getJSONObject("widgets"); val made = widgets.cells.associateWith { face(it.id, w.getJSONObject(it.id)).also { f -> f.stand(frame.top) } }
-    faces = made.map { (c, f) -> FacePiece(c, f, this) }; pages = made.mapNotNull { (c, f) -> w.getJSONObject(c.id).optJSONArray("page")?.let { PagePiece(c, f, Page(kit, it, frame.w), this) } }; coach = t.tabs[4]; spans = widgets.cells.associate { c -> c.id to (w.getJSONObject(c.id).optJSONArray("spans")?.let { a -> List(a.length()) { i -> a.getString(i) } } ?: emptyList()) }; built++
+    if (data == had && frame === hadFrame) return; val turned = frame !== hadFrame; had = data; hadFrame = frame; val o = JSONObject(data); val t = Told(o); val w = o.getJSONObject("widgets"); val order = o.getJSONArray("all").let { a -> List(a.length()) { a.getString(it) } }.filter { w.has(it) }
+    val place = places.places.find { it.prefix == o.getString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon)); words.set(t); coach = t.tabs[4]
+    val had = faces.keys.toList(); val new = order.mapNotNull { k -> face(k, w.getJSONObject(k))?.let { k to it } }.toMap(); faces.keys.retainAll(new.keys); for ((k, f) in new) { f.stand(frame.top); faces.getOrPut(k) { FacePiece(k, f, this) }.face = f }; val other = faces.keys.toList() != had
+    pages.keys.retainAll(new.keys); for (k in new.keys) { val q = w.getJSONObject(k).optJSONArray("page"); if (q == null) pages.remove(k) else Page(kit, q, frame.w).let { g -> pages.getOrPut(k) { PagePiece(k, { faces.getValue(k).face }, g, this) }.page = g } }
+    spans = new.keys.associateWith { k -> w.getJSONObject(k).optJSONArray("spans")?.let { a -> List(a.length()) { i -> a.getString(i) } } ?: emptyList() }; EditWords(o.getJSONObject("edit")).let { editBar.words = it; addRow.words = it; tray.words = it; words.doneWord = it.done }; cells.every = new.keys.toList(); tray.fresh(); if (other) built++
+    val list = o.getJSONArray("list").toString(); if (other || list != from) { from = list; due = list }; if (due != null && (calm || turned)) settle() else if (turned) stage.set(rests = widgets.set(frame))
   }
-  private fun face(id: String, o: JSONObject): Face = when (id) { "week" -> Week(kit, o); "sleep" -> Sleep(kit, o); "weight" -> Weight(kit, o); "food" -> Food(kit, o); "steps" -> Steps(kit, o); else -> error("no widget called $id") }
+  private var from = ""
+  /** Nothing of his is open or in his hand: the list may become another one. */
+  private val calm get() = !cells.editing && cells.act == null && widgets.opened == null && mine == NONE && cells.tray.v == 0f
+  private fun settle() { val l = JSONArray(due ?: return); due = null; if (!cells.editing && widgets.opened == null) load(l); stage.set(rests = widgets.set(stage.frame)) }
+  private fun face(id: String, o: JSONObject): Face? = when (id) { "week" -> Week(kit, o); "sleep" -> Sleep(kit, o); "weight" -> Weight(kit, o); "food" -> Food(kit, o); "steps" -> Steps(kit, o); else -> null }?.also { it.tile = o.optString("tile") }
 
+  // ---------- one picture ----------
   private var sum = 0f; private var quiet = 0
   /** Nothing on the screen has moved for a while: it needn't be asked for a new picture until something happens. */
   val resting get() = quiet > 20
   private fun rest() {
-    var s = 0f; var i = 1; fun add(q: Piece) { s += (q.x + 1.7f * q.y + 90 * q.o + 70 * q.size + 13 * q.mark) * i++ }; for (q in words.below) add(q); add(words.top); for (q in faces) add(q); for (q in pages) add(q); add(close); add(span)
-    if (stage.alive || s != sum) quiet = 0 else quiet++; sum = s
+    var s = 0f; var i = 1; fun add(q: Piece) { s += (q.x + 1.7f * q.y + 90 * q.o + 70 * q.size + 13 * q.mark) * i++ }; for (q in words.below) add(q); for (q in onBar) add(q); for (q in faces.values) add(q); for (q in pages.values) add(q); add(close); add(span); add(addRow); add(plus); add(tray)
+    if (stage.alive || s != sum || mine != NONE) quiet = 0 else quiet++; sum = s
   }
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
-    val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now
-    stage.tick(now, wall); widgets.step(dt); words.step(dt); panes.step(coachPress = 0f); for (f in faces) f.step(); for (p in pages) p.step(); close.step(); span.step(); rest()
+    val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now; if (due != null && calm) settle(); next?.let { if (widgets.opened == null) { next = null; if (it in cells.all) open(it) } }
+    stage.tick(now, wall); waited(now); atEdge(now); widgets.step(dt, now); words.step(dt); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); for (p in pages.values) p.step(); close.step(); span.step(); rest()
   }
-  fun tell(o: LandInput, s: Float, now: Double, glass: Boolean) { stage.tell(o, s, now); if (glass) panes.tell(o) else { o.boxN[0] = 0f; o.boxN[1] = -1f; o.barA.fill(0f); o.pillM[1] = 0f; o.ground[2] = 0f } }
+  private val used = HashSet<String>()
+  /** Every face goes to the widget it stands on; of a stack that is being turned two are seen. */
+  private fun stand() {
+    used.clear(); widgets.lead?.let { stand(it) }; for (c in widgets.shown) if (c !== widgets.lead && c in cells.all) stand(c); for (c in cells.going) stand(c); for (q in faces.values) if (q.id !in used) q.gone()
+  }
+  private fun stand(c: Cell) {
+    val s = if (c === widgets.openedIn) 0f else c.slid.v; val turns = abs(s) > 0.3f && c.keys.size > 1; val own = c in cells.all; if (used.add(c.id)) faces[c.id]?.on(c, if (turns) s else 0f, own)
+    if (turns) { val k = c.turn(if (s < 0) 1 else -1); if (used.add(k)) faces[k]?.on(c, s + (if (s < 0) 1 else -1) * (c.box[2] + 12), false) }
+  }
+  fun tell(o: LandInput, s: Float, now: Double, glass: Boolean) { stage.tell(o, s, now); if (glass) panes.tell(o) else { o.boxN[0] = 0f; o.boxN[1] = -1f; o.barA.fill(0f); o.pillM[1] = 0f; o.ground[2] = 0f; o.dim[0] = 0f } }
 
   // ---------- the finger ----------
-  private var mine = 0; private var cell: Cell? = null; private var button = false
+  private var mine = NONE; private var cell: Cell? = null; private var minus = false; private var button = false; private var moved = false; private var caught = false; private var x0 = 0f; private var y0 = 0f; private var lx = 0f; private var ly = 0f; private var t0 = 0.0; private var s0 = 0f; private var x1 = 0f; private var tile = -1; private var next: Cell? = null
+  private val trace = Trace(); private val barDown = stage.springs.spring(0f, 0.14f); private val coachDown = stage.springs.spring(0f, 0.14f); private val quick = kit.look.spring("press")[0]; private val slow = kit.look.spring("pressOut")[0]
+  private fun grabs(c: Cell, mode: Int, x: Float, y: Float, t: Double, from: Float = Float.NaN) { out(); stage.leave(); cells.take(c, mode, x, y - stage.listTop, t, from); mine = GRAB; edgeT = t }
   fun down(x: Float, y: Float, t: Double) {
-    val f = stage.frame; button = false; cell = null
-    if (widgets.opened != null) { mine = PAGE; button = x > f.w - 68 && y > f.top + 28 && y < f.top + 92; widgets.down(x, y, t); return }
-    if (y > f.bar) { mine = NONE; return }
-    mine = LIST; button = x > f.w - 68 && y > f.top + 28 - stage.up && y < f.top + 92 - stage.up; if (button) { widgets.you.to(1f, 0.10f); mine = YOU; return }
-    cell = widgets.at(x, y); cell?.press?.to(1f, kit.look.spring("press")[0]); stage.down(x, y, t, cell != null || y > stage.listTop)
+    val f = stage.frame; val w = widgets; button = false; cell = null; minus = false; moved = false; caught = false; x0 = x; y0 = y; lx = x; ly = y; t0 = t; trace.start(x, y, t); next = null
+    if (w.opened != null && w.down(x, y, t)) { mine = PAGE; button = close.hit(x, y); return }
+    if (cells.tray.t > 0f) { mine = TRAY; button = x > f.w - 68 && y < f.top + 92; tile = tray.press(x, y); if (button) panes.add.to(1f, 0.14f); return }
+    if (y > f.bar) { mine = BAR; (if (x > f.w - 80) coachDown else barDown).to(1f, 0.14f); return }
+    val high = f.top + 28 - stage.up; if (x > f.w - 68 && y > high && y < high + 64) { mine = if (cells.editing) ADD else YOU; (if (mine == ADD) panes.add else w.you).to(1f, 0.14f); return }
+    if (cells.editing && addRow.hit(x, y)) { mine = ROW; w.row.to(1f, 0.14f) } else mine = LIST; if (cells.editing) w.cornerAt(x, y)?.let { stage.feel(6); grabs(it, Cells.SIZE, x, y, t); return }
+    val c = if (mine == LIST) w.at(x, y) else null; cell = c; caught = !stage.list.still && abs(stage.list.v - stage.list.t) > 0.04f; minus = c != null && cells.editing && faces[c.id]?.onMinus(x, y) == true; stage.down(x, y, t, c != null || y > stage.listTop)
+    if (c != null && !cells.editing) { c.press.to(1f, quick); if (!c.slid.still && c.keys.size > 1) { slides(c, x) } else { cells.resting = c; cells.pre.at(0f) } }   // a stack can be caught while it turns
   }
-  fun move(x: Float, y: Float, t: Double) { when (mine) { PAGE -> widgets.move(x, y, t); LIST -> { stage.move(x, y, t); if (!stage.pressing) out() } } }
-  private fun out() { cell?.press?.let { if (it.t != 0f) it.to(0f, kit.look.spring("pressOut")[0]) } }
-  /** What was tapped, for whoever has to do something about it: "you", "go", or nothing. */
+  private fun slides(c: Cell, x: Float) { mine = SLIDE; x1 = x; s0 = c.slid.v; out(); stage.leave(); c.slid.hold(s0); c.slid.t = 0f }
+  private fun slide(x: Float) {
+    val c = cell ?: return; val w = c.rest + 12; var v = s0 + x - x1; if (abs(v) > w) { val k = sign(v) * w; c.slid.v = v; c.slid.t = k; cells.turned(c); s0 -= k; v -= k; stage.feel(5) }; c.slid.hold(v); c.slid.t = 0f
+  }
+  fun move(x: Float, y: Float, t: Double) {
+    lx = x; ly = y; trace.add(x, y, t); if (mine == PAGE) return widgets.move(x, y, t); if (mine == GRAB) return grab(t); if (mine == SLIDE) return slide(x)
+    val dx = x - x0; val dy = y - y0; val c = cell
+    if (!moved && hypot(dx, dy) >= 7) { moved = true; out(); val across = abs(dy) < abs(dx) * 0.8f
+      if (mine == LIST && c != null && across) { if (cells.editing) { grabs(c, Cells.MOVE, x0, y0, t); return grab(t) }; if (c.keys.size > 1) { slides(c, x); return } } }
+    if (mine == LIST || mine == ROW) stage.move(x, y, t)
+  }
+  private fun grab(t: Double) { if (cells.mode == Cells.SIZE) cells.sizeTo(lx, ly - stage.listTop) else if (cells.mode == Cells.MOVE) cells.moveTo(lx, ly - stage.listTop, t) }
+  /** Nothing is pressed any more. */
+  private fun out() { cell?.press?.aim(0f, slow); if (cells.resting != null) cells.pre.to(0f, slow); for (s in arrayOf(panes.add, widgets.you, widgets.row, barDown, coachDown)) s.aim(0f, slow); tray.letGo() }
+  /** A finger that stays where it is: first the widget rises a little to it, then it is his to change. */
+  private fun waited(now: Double) {
+    val c = cell ?: return; if (mine != LIST || moved || minus || c !in cells.all || stage.list.v < 0.5f) return; val far = now - t0
+    if (cells.editing) { if (far > 150) { stage.feel(8); grabs(c, Cells.MOVE, lx, ly, now) }; return }
+    if (far > 170 && cells.pre.t == 0f) cells.pre.to(1f, 0.44f); if (far <= 450) return; val up = 0.30f * cells.pre.v; val corner = widgets.cornerAt(lx, ly) === c; edit(c, true); grabs(c, if (corner) Cells.SIZE else Cells.MOVE, lx, ly, now, up)
+  }
+  private var edgeT = 0.0
+  /** In his hand: near an end of the screen the list goes on by itself, and what he holds stays under the finger. */
+  private fun atEdge(now: Double) {
+    if (mine != GRAB || cells.mode == 0) return; val f = stage.frame; val l = stage.list; val dir = if (cells.over != null) 0 else if (ly > f.bar - 26) 1 else if (ly < f.top + 84) -1 else 0
+    if (dir == 0) edgeT = now else if (now - edgeT > 380 && l.still) { val to = (l.t.roundToInt() + dir).coerceIn(1, stage.last); if (to.toFloat() != l.t) l.to(to.toFloat(), 0.52f); edgeT = now + 260 }
+    if (!l.still || !stage.jog.still) grab(now)
+  }
+  /** What was tapped, for whoever has to do something about it: "you", "go", "coach", "tab2", or nothing. */
   fun lift(x: Float, y: Float, t: Double, ok: Boolean = true): String? {
-    val was = mine; mine = NONE; val c = cell; val b = button; cell = null
+    val was = mine; val c = cell; val b = button; val low = minus; val i = tile; out(); mine = NONE; cell = null; val f = stage.frame; val w = widgets; val tap = ok && !moved && t - t0 < 700
     when (was) {
-      PAGE -> { if (widgets.lift(x, y, t, ok)) { if (b) widgets.close() else span.tap(x, y) }; return null }
-      YOU -> { widgets.you.to(0f, 0.30f); return if (ok) "you" else null }
-      LIST -> { val tap = stage.lift(x, y, t, ok); c?.press?.to(0f, kit.look.spring("pressOut")[0]); if (!tap) return null
-        if (c != null) { open(c); return null }; val f = stage.frame; if (stage.list.v < 0.1f && y > f.pillY && y < f.foot && x > f.w - 112) return "go"; if (stage.list.v < 0.1f && y > f.pillY && y < f.foot) stage.rest(1) }
+      GRAB -> if (ok) cells.drop(trace.vx(t), trace.vy(t), t) else cells.drop(0f, 0f, t)
+      SLIDE -> c?.let { val s = it.slid; val d = it.rest + 12; val v = trace.vx(t); val to = if (ok && (abs(s.v) > d * 0.34f || (abs(v) > 260 && v * s.v > 0))) sign(s.v) * d else 0f; s.to(to, 0.38f, v); if (to != 0f) stage.feel(6) }
+      PAGE -> { if (!w.lift(x, y, t, ok)) return null; if (b) { stage.feel(6); w.close() } else if (w.page.v < 0.9f || w.page.t == 0f) return null else if (w.isPop) { if (w.inside(x, y)) w.full() else { stage.feel(5); w.close() } } else if (span.coachAt(x, y)) return "coach" else span.tap(x, y) }
+      TRAY -> if (tap) { if (i >= 0) pick(i) else if (b || !w.inside(x, y)) { stage.feel(5); cells.shutTray() } }
+      YOU -> return if (tap) "you" else null
+      ADD, ROW -> { if (was == ROW) stage.lift(x, y, t, ok); if (tap) { w.fromRow = was == ROW; cells.openTray() } }
+      BAR -> if (tap && y > f.bar - 6) return onBar(x, y, t)
+      LIST -> { val still = stage.lift(x, y, t, ok); if (!still || !tap) return null
+        if (cells.editing) { if (c == null) leave(t) else if (low) cells.takeAway(c) else { stage.feel(5); cells.chosen = c }; return null }
+        if (caught) return null; if (c != null) { open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
+        if (stage.list.v < 0.1f && y > f.pillY && y < f.foot) { if (x > f.w - 112) return "go"; stage.rest(1) } }
     }
     return null
   }
-  fun open(c: Cell) { if (widgets.opened == null) span.set(spans[c.id] ?: emptyList(), coach); widgets.open(c); widgets.roll.most = pages.find { it.cell === c }?.more ?: 0f }
-  /** The phone's Back: true when there was something of Home's to go back from. */
-  fun back(): Boolean { if (widgets.opened != null) { widgets.close(); return true }; if (stage.list.t > 0f) { stage.rest(0); return true }; return false }
+  private fun onBar(x: Float, y: Float, t: Double): String? {
+    val f = stage.frame; if (cells.editing) { if (x > f.w - 80) { stage.feel(8); leave(t) } else { val how = editBar.tap(x, y); val id = editBar.chosen; if (how > 0 && id != null) { if (how == 1) cells.pops.add(id) else cells.pops.remove(id); stage.feel(6); keep() } }; return null }
+    if (x > f.w - 80) return "coach"; val i = ((x - 19) / ((f.w - 108) / 4)).toInt().coerceIn(0, 3); stage.feel(5); if (i != words.tab) return "tab$i"; if (stage.list.t >= 1f) stage.rest(0) else stage.go(stage.plan.now); return null
+  }
+  private fun pick(i: Int) { val top = stage.listTop; val f = stage.frame; val o = widgets.over; val a = tray.spot(i); cells.add(tray.id(i), Spot(a.x, a.y - top, a.w, a.h), Spot(o[0], o[1] - top, o[2], o[3]), (f.top + 118 + f.foot) / 2 - top) }
+  /** He starts to change his widgets, and is done with it. */
+  fun edit(c: Cell?, byHand: Boolean) { if (cells.editing) return; for (q in cells.all) q.press.to(0f, 0.3f); cells.start(c, byHand); stage.least = 1; if (stage.list.t < 1f) stage.rest(1); widgets.relist() }
+  private fun leave(t: Double) { if (!cells.editing) return; if (mine == GRAB) mine = NONE; cells.end(t); stage.least = 0; widgets.relist() }
 
-  companion object { /** So far it takes words to dissolve. */ const val FADE = 13f; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3 }
+  fun open(c: Cell) {
+    if (widgets.opened != null) { if (widgets.page.t == 0f && c !== widgets.openedIn) { next = c; return } } else { span.set(spans[c.id] ?: emptyList(), coach); widgets.roll.most = pages[c.id]?.more ?: 0f }; widgets.open(c, faces.getValue(c.id).face.spots.h)
+  }
+  /** The phone's Back: true when there was something of Home's to go back from. */
+  fun back(): Boolean {
+    if (widgets.opened != null && widgets.page.t > 0f) widgets.close() else if (cells.tray.t > 0f) cells.shutTray() else if (cells.editing) leave(last) else if (stage.list.t > 0f) stage.rest(0) else return false; return true
+  }
+
+  companion object { /** So far it takes words to dissolve. */ const val FADE = 13f; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3; private const val BAR = 4; private const val TRAY = 5; private const val ADD = 6; private const val ROW = 7; private const val GRAB = 8; private const val SLIDE = 9 }
 }

@@ -9,23 +9,28 @@
   ],
   "away": { "now": "now", "in": "in %", "ago": "% ago", "h": "h", "min": "min" },
   "tabs": ["Home", "Train", "Food", "Health", "Coach"],
-  "list": [["week", 2, 0], ["sleep", 0, 0], ["weight", 0, 1], ["food", 1, 0], ["steps", 1, 1]],
+  "all": ["week", "sleep", "weight", "food", "steps"],
+  "list": [{ "k": ["week"], "s": 2, "c": 0, "p": [] }, { "k": ["sleep"], "s": 0, "c": 0, "p": [] }, { "k": ["weight"], "s": 0, "c": 1, "p": [] }, { "k": ["food"], "s": 1, "c": 0, "p": [] }, { "k": ["steps"], "s": 1, "c": 1, "p": [] }],
+  "edit": {
+    "sizes": ["Small", "Square", "Wide", "Big"], "move": "Put it where you want it", "wait": "Hold here to stack them", "stack": "Let go to stack them", "opens": "opens as", "pop": "Pop-up", "full": "Full screen", "fullShort": "Full",
+    "hint": ["Hold and drag to move", "Pull a corner to resize"], "add": "Add a widget", "more": "More widgets", "done": "Done"
+  },
   "widgets": {
-    "week": { "title": "Your week", "value": "Pull", "short": "15:20", "unit": "today at 15:20", "sub": "4 workouts in the last 7 days", "say": "Friday is free. Legs is on Saturday.", "days": [
+    "week": { "title": "Your week", "tile": "3 of 4", "value": "Pull", "short": "15:20", "unit": "today at 15:20", "sub": "4 workouts in the last 7 days", "say": "Friday is free. Legs is on Saturday.", "days": [
       { "figure": "wrestle", "day": "Wed", "name": "Wrestling", "when": "Yesterday", "about": "1 h 30", "state": "done", "off": -1 },
       { "figure": "pull", "day": "Today", "name": "Pull", "when": "15:20", "about": "55 min", "state": "now", "off": 0 },
       { "figure": "legs", "day": "Sat", "name": "Legs", "when": "Saturday 11:00", "about": "65 min", "state": "", "off": 2 },
       { "figure": "wrestle", "day": "Mon", "name": "Wrestling", "when": "Monday 18:30", "about": "1 h 30", "state": "", "off": 4 },
       { "figure": "push", "day": "Tue", "name": "Push", "when": "Tuesday 15:20", "about": "60 min", "state": "", "off": 5 } ] },
-    "sleep": { "title": "Sleep", "value": "7 h 40", "pre": "You slept", "more": "55 min more", "than": "than usual", "say": "Your longest night in a week.", "from": "22:40", "until": "06:32",
+    "sleep": { "title": "Sleep", "tile": "7:40", "value": "7 h 40", "pre": "You slept", "more": "55 min more", "than": "than usual", "say": "Your longest night in a week.", "from": "22:40", "until": "06:32",
       "kinds": [["Light", "4 h 32"], ["REM", "1 h 44"], ["Deep", "1 h 24"]],
       "stages": [[1, 14], [3, 30], [1, 22], [2, 10], [1, 38], [3, 28], [1, 26], [2, 20], [1, 44], [3, 18], [1, 32], [2, 30], [1, 36], [3, 8], [1, 40], [2, 44], [1, 20]] },
-    "weight": { "title": "Weight", "value": "81.9", "unit": "kg", "change": "1.6 kg down", "since": "in 4 weeks", "say": "A little slower than last month, and still on its way.", "first": "83.5", "dates": ["26 Nov", "3 Dec", "10 Dec", "17 Dec", "Today"],
+    "weight": { "title": "Weight", "tile": "81.9 kg", "value": "81.9", "unit": "kg", "change": "1.6 kg down", "since": "in 4 weeks", "say": "A little slower than last month, and still on its way.", "first": "83.5", "dates": ["26 Nov", "3 Dec", "10 Dec", "17 Dec", "Today"],
       "points": [[28, 83.5], [25, 83.45], [23, 83.3], [21, 83.2], [19, 83.15], [17, 83.1], [15, 82.9], [14, 82.8], [12, 82.8], [11, 82.75], [9, 82.6], [7, 82.4], [5, 82.3], [4, 82.3], [2, 82.1], [0, 81.9]] },
-    "food": { "title": "Food", "value": "1,947", "unit": "kcal left", "next": "Chicken and rice", "about": "next", "sub": "553 of 2,500 eaten", "say": "Plenty left for lunch and dinner.", "much": 0.221,
+    "food": { "title": "Food", "tile": "58 g left", "value": "1,947", "unit": "kcal left", "next": "Chicken and rice", "about": "next", "sub": "553 of 2,500 eaten", "say": "Plenty left for lunch and dinner.", "much": 0.221,
       "macros": [{ "name": "Protein", "n": "38", "of": "of 150 g", "much": 0.2533 }, { "name": "Carbs", "n": "67", "of": "of 290 g", "much": 0.231 }, { "name": "Fat", "n": "14", "of": "of 80 g", "much": 0.175 }],
       "meals": [{ "name": "Skyr and oats", "what": "Breakfast", "kcal": "553", "eaten": true }, { "name": "Chicken and rice", "what": "Lunch", "kcal": "582", "eaten": false }, { "name": "Beef and potatoes", "what": "Dinner", "kcal": "780", "eaten": false }] },
-    "steps": { "spans": ["Week", "Month", "Year"], "title": "Steps", "value": "6,240", "unit": "so far today", "usual": "9,104 a day", "than": "in the 7 days before", "say": "More than two thirds of a normal day already.",
+    "steps": { "spans": ["Week", "Month", "Year"], "title": "Steps", "tile": "6,240", "value": "6,240", "unit": "so far today", "usual": "9,104 a day", "than": "in the 7 days before", "say": "More than two thirds of a normal day already.",
       "days": [{ "n": 8120, "day": "Fri", "words": "8,120" }, { "n": 7460, "day": "Sat", "words": "7,460" }, { "n": 9810, "day": "Sun", "words": "9,810" }, { "n": 10900, "day": "Mon", "words": "10,900" }, { "n": 7230, "day": "Tue", "words": "7,230" }, { "n": 9120, "day": "Wed", "words": "9,120" }, { "n": 6240, "day": "Thu", "words": "6,240" }],
       "page": [
         { "tiles": [{ "icon": "run", "tone": "steps", "title": "Distance", "value": "6.7", "unit": "km", "sub": "a day, 47 in all" }, { "icon": "flash", "tone": "fit", "title": "Calories", "value": "531", "unit": "kcal", "sub": "a day, from moving" }] },

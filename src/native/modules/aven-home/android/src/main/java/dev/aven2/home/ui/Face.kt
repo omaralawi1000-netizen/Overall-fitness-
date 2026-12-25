@@ -17,21 +17,23 @@ class Spots(top: Float, graph: Float, wide: Float, say: Words?) {
  * What stands on a widget, for any size of its glass and for every moment on the way to its page (p: 0 the widget, 1 the page).
  * Nothing is swapped: each word and each bar has one place in every size, and travels between them.
  */
-abstract class Face(protected val kit: Kit, title: String, icon: String?) {
-  protected val name = kit.words(title, "title"); private val sign = icon?.let { kit.icon(it) }; protected abstract val tone: Tone
+abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
+  protected val name = kit.words(title, "title"); val sign = icon?.let { kit.icon(it) }; abstract val tone: Tone
   protected abstract val v: Words; protected abstract val say: Words?
   /** How high its graph is on the page. */
   protected abstract val graph: Float
   lateinit var spots: Spots; private set
+  /** The one thing it says of itself in the panel with the other widgets. */
+  var tile = ""
   /** top: what the phone keeps for its clock. */
   fun stand(top: Float) { spots = Spots(top, graph, v.w, say) }
-  /** How much of each of the four sizes it is just now; how wide it stands at rest; how large everything on this phone is; how far the evening is; the phone's width. */
-  protected val part = floatArrayOf(0f, 1f, 0f, 0f); protected var rest = 0f; protected var k = 1f; protected var evening = 0f; protected var screen = 412f
+  /** How much of each of the four sizes it is just now (between two of them everything is on its way from the one to the other); how wide it stands at rest; how large everything on this phone is; how far the evening is; the phone's width; is he changing them. */
+  protected var part = floatArrayOf(0f, 1f, 0f, 0f); private set; protected var edit = 0f; protected var rest = 0f; protected var k = 1f; protected var evening = 0f; protected var screen = 412f
   protected var low = 0f   // a small one on a short phone: everything moves up a little
 
   /** w: how wide its glass is just now; h: how high the widget is, also while the glass is already growing into the page: the page's own words go down with it. */
-  fun draw(pen: Pen, size: Int, w: Float, h: Float, p: Float, k: Float, screen: Float, rest: Float, evening: Float) {
-    for (i in 0..3) part[i] = if (i == size) 1f else 0f; this.k = k; this.screen = screen; this.rest = rest; this.evening = evening; low = 4 * clamp((79 - h) / 12, 0f, 1.4f) * part[0]; paint(pen, w, h, p)
+  fun draw(pen: Pen, part: FloatArray, w: Float, h: Float, p: Float, k: Float, screen: Float, rest: Float, evening: Float, edit: Float) {
+    this.part = part; this.edit = edit; this.k = k; this.screen = screen; this.rest = rest; this.evening = evening; low = 4 * clamp((79 - h) / 12, 0f, 1.4f) * part[0]; paint(pen, w, h, p)
   }
   protected abstract fun paint(pen: Pen, w: Float, h: Float, p: Float)
 
@@ -53,8 +55,8 @@ abstract class Face(protected val kit: Kit, title: String, icon: String?) {
   protected fun sayY(h: Float) = h - 35 * snug
 
   protected fun head(pen: Pen, p: Float) {
-    if (sign != null) pen.icon(sign, 17f, 15 - low, 18f, tone, goes(1f, p), pen.look.size("iconSmall"))
-    pen.put(name, mix(42f, spots.title[0], p), mix(14 - low, spots.title[1], p), Tone.INK, 1f, mix(15 / 28f, 1f, p))
+    if (sign != null) pen.icon(sign, 17f, 15 - low, 18f, tone, goes(1 - edit, p), pen.look.size("iconSmall"))
+    pen.put(name, mix(if (sign != null) 42f else 18 + 24 * edit, spots.title[0], p), mix(14 - low, spots.title[1], p), Tone.INK, 1f, mix(15 / 28f, 1f, p))
   }
   /** A small graph beside the name: never over it. */
   protected fun besideName(wide: Float) = max(rest - wide, 42 + name.w * 15 / 28 + 10)

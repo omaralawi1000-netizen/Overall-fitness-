@@ -14,7 +14,7 @@ class Weight(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "scale")
   private val p2 = FloatArray(ago.size * 2); private val line = kit.shape(); private val plus = kit.icon("plus"); private val hi = kg.max(); private val lo = kg.min()
 
   override fun paint(pen: Pen, w: Float, h: Float, p: Float) {
-    val z = snug; val hero = spots.hero; val y = valueY(h); val q = goes(1f, p, 0.4f); val s = 1 - 0.04f * low
+    val z = snug; val hero = spots.hero; val y = valueY(h); val q = goes(1 - edit, p, 0.4f); val s = 1 - 0.04f * low
     val cx = w - 28; val cy = 28 - 1.2f * low; pen.box(cx - 17 * s, cy - 17 * s, 34 * s, 34 * s, 17 * s, Tone.INK, 0.10f * q); pen.icon(plus, cx - 9 * s, cy - 9 * s, 18 * s, Tone.INK, q, 2.1f)
     head(pen, p); pair(pen, v, u, h, p, 4f); beside(pen, change, since, w, h, p); saying(pen, say, h, p)
     val st = (screen - 48) / 30; val y0 = mix(by(h - 39 * z + 1.5f * low, 52 * k, 50 * k, 76 * k), hero + 30, p); val y1 = mix(by(h - 22 * z, y - 16, y - 18, y - 54), hero + 160, p); val x0 = by(rest - 72, 20f, 20f, 20f); fun x(d: Float) = mix(x0 + (28 - d) / 28 * (w - 22 - x0), (24 + st * (29.5f - d)) * w / screen, p)

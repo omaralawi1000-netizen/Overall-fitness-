@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
@@ -22,7 +23,10 @@ import dev.aven2.home.land.LandInput
 import dev.aven2.home.land.LandLook
 import dev.aven2.home.land.PicSource
 import dev.aven2.home.stage.Frame
+import dev.aven2.home.stage.Heap
 import dev.aven2.home.stage.Panes
+import dev.aven2.home.stage.Widgets
+import dev.aven2.home.ui.FacePiece
 import dev.aven2.home.ui.HomeScreen
 import dev.aven2.home.ui.Look
 import dev.aven2.home.ui.Pen
@@ -34,6 +38,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Everything Home is made from, read once and kept: may be made ahead of time, away from the screen's thread. */
 class HomeParts(context: Context, picture: (String) -> InputStream) {
@@ -54,16 +59,18 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private val density = resources.displayMetrics.density; internal val screen = HomeScreen(parts.kit, parts.places, parts.type); private val board = PhoneBoard(); private val pen = Pen(parts.kit).also { it.board = board; it.density = density }
   @Volatile private var behind: Behind? = null
   internal val land = LandThread(parts.places, parts.pictures, parts.type, parts.kept, parts.worker, !glassInLand, object : LandThread.Told {
-    override fun behind(b: Behind) { behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.widgets.opened != null) g.over.postInvalidateOnAnimation() } }
+    override fun behind(b: Behind) { behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation() } }
     override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); post { onLand() } } }
     override fun picture(begun: Long, done: Long, chip: Long) { watcher?.picture(begun, done, chip) }
   })
   /** For measuring. */
   internal var watcher: LandThread.Told? = null; internal var landed = 0L; internal var onLand: () -> Unit = {}
-  /** What was tapped that somebody else has to do something about: "you", "go". */
+  /** What was tapped that somebody else has to do something about: "you", "go", "coach", "tab2". */
   var onTap: (String) -> Unit = {}
+  /** He has changed his widgets: the list to keep, and to be told again as "list". */
+  var onKeep: (String) -> Unit by screen::onKeep
   private val surface = SurfaceView(context); private val glass = if (!glassInLand && Build.VERSION.SDK_INT >= 33) Glass(parts.glass) else null
-  private val words = Layer(); private val faces = Layer(true); private val top = Layer(); private val page = Over(); private var built = -1; private var data = ""; private var topInset = 0; private var bottomInset = 0; private var ticking = false; private var shown = false
+  private val words = Layer(); private val faces = Layer(true); private val front = Over(true); private val top = Layer(); private val page = Over(false); private val last = Layer(cuts = false); private val hole = Path(); private var holed = false; private var built = -1; private var data = ""; private var topInset = 0; private var bottomInset = 0; private var ticking = false; private var shown = false
 
   init {
     clipChildren = false; setWillNotDraw(true)
@@ -72,8 +79,8 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
       override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) { land.surface(h.surface, w, hh, w / density, density); wake() }
       override fun surfaceDestroyed(h: SurfaceHolder) = land.gone()
     })
-    for (v in listOfNotNull(surface, glass?.under, words, faces, glass?.bar, top, glass?.over, page)) addView(v)
-    for (q in screen.words.below) words.addView(PieceView(q)); top.addView(PieceView(screen.words.top)); screen.stage.feel = { if (it > 0) performHapticFeedback(if (it > 5) HapticFeedbackConstants.VIRTUAL_KEY else HapticFeedbackConstants.CLOCK_TICK) }
+    for (v in listOfNotNull(surface, glass?.under, words, faces, glass?.front, front, glass?.bar, top, glass?.over, page, last)) addView(v)
+    for (q in screen.words.below) words.addView(PieceView(q)); for (q in screen.onBar) top.addView(PieceView(q)); last.addView(PieceView(screen.plus)); screen.stage.feel = { if (it > 0) performHapticFeedback(if (it > 5) HapticFeedbackConstants.VIRTUAL_KEY else HapticFeedbackConstants.CLOCK_TICK) }
   }
 
   // ---------- what it shows ----------
@@ -83,7 +90,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private var frame: Frame? = null
   private fun fit() {
     if (width == 0 || height == 0 || data.isEmpty()) return; val f = frame ?: Frame(width / density, height / density, density, max(0f, topInset / density - 23), bottomInset / density).also { frame = it }; screen.set(f, data)
-    if (built != screen.built) { built = screen.built; faces.removeAllViews(); for (q in screen.faces) faces.addView(PieceView(q)) }
+    if (built != screen.built) { built = screen.built; faces.removeAllViews(); for (q in screen.faces.values) faces.addView(PieceView(q)); faces.addView(PieceView(screen.addRow)) }
     wake()
   }
   override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { frame = null; fit() }
@@ -103,9 +110,14 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   /** For tries: another time of day than the real one, in ms ahead of it. */
   internal var clockOff = 0.0
   private fun show() {
-    for (i in 0 until words.childCount) (words.getChildAt(i) as PieceView).show(); for (i in 0 until top.childCount) (top.getChildAt(i) as PieceView).show(); val open = screen.widgets.opened
-    for (i in 0 until faces.childCount) { val v = faces.getChildAt(i) as PieceView; if ((screen.faces[i].cell === open)) v.hide() else v.show() }
-    faces.show(); page.show(); glass?.show()
+    val w = screen.widgets; if (glassInLand) cut(); words.show(); top.show(); last.show()
+    for (i in 0 until faces.childCount) { val v = faces.getChildAt(i) as PieceView; val c = (v.q as? FacePiece)?.cell; if (c != null && (c === w.openedIn || c === w.lead)) v.hide() else v.show() }
+    faces.melt(); front.show(); page.show(); glass?.show()
+  }
+  /** Where the land draws the glass itself, what lies on top has to take the words under it away. */
+  private fun cut() {
+    val p = screen.panes; val h = if (p.over.n > 0) p.over else if (p.hand.n > 0) p.hand else null; if (h == null && !holed) return; holed = h != null; hole.rewind()
+    if (h != null) { val b = h.box; val r = h.form[0]; hole.addRoundRect(b[0] - b[2], b[1] - b[3], b[0] + b[2], b[1] + b[3], r, r, Path.Direction.CW) }; words.invalidate(); faces.invalidate(); top.invalidate()
   }
   override fun onAttachedToWindow() { super.onAttachedToWindow(); seen() }
   override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); seen() }
@@ -129,39 +141,49 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   fun back(): Boolean = screen.back().also { if (it) wake() }
 
   // ---------- its views ----------
-  /** melts: what lies on it dissolves where the bar, or the pill, begins. */
-  private inner class Layer(private val melts: Boolean = false) : ViewGroup(context) {
+  /** melts: what lies on it dissolves where the bar, or the pill, begins. cuts: it can lie under something. */
+  private inner class Layer(private val melts: Boolean = false, private val cuts: Boolean = true) : ViewGroup(context) {
     private val hem = PhoneBoard(); private var had = 0f; init { clipChildren = false; setWillNotDraw(true) }
-    fun show() { if (screen.edge != had) { had = screen.edge; invalidate() } }
-    override fun dispatchDraw(c: Canvas) { if (!melts) { super.dispatchDraw(c); return }; val t = drawingTime; hem.c = c; hem.melt(width.toFloat(), 0f, -1f, had * density, (had + HomeScreen.FADE) * density) { for (i in 0 until childCount) getChildAt(i).let { if (it.visibility == VISIBLE) drawChild(c, it, t) } } }
+    fun show() { for (i in 0 until childCount) (getChildAt(i) as PieceView).show() }
+    fun melt() { if (screen.edge != had) { had = screen.edge; invalidate() } }
+    override fun dispatchDraw(c: Canvas) {
+      val t = drawingTime; val n = c.save(); if (holed && cuts) if (Build.VERSION.SDK_INT >= 26) c.clipOutPath(hole) else @Suppress("DEPRECATION") c.clipPath(hole, android.graphics.Region.Op.DIFFERENCE)
+      if (!melts) super.dispatchDraw(c) else { hem.c = c; hem.melt(width.toFloat(), 0f, -1f, had * density, (had + HomeScreen.FADE) * density) { for (i in 0 until childCount) getChildAt(i).let { if (it.visibility == VISIBLE) drawChild(c, it, t) } } }; c.restoreToCount(n)
+    }
     override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) { for (i in 0 until childCount) getChildAt(i).layout(0, 0, 1, 1) }
     override fun hasOverlappingRendering() = false
   }
   /** One piece: drawn when what it shows changes, otherwise only moved. */
   private inner class PieceView(val q: Piece) : View(context) {
-    private var mark = -1; init { pivotX = 0f; pivotY = 0f; visibility = INVISIBLE; layout(0, 0, 1, 1) }
+    private var mark = -1; private var from = Float.NaN; private var to = Float.NaN; private val seen = Rect(); init { pivotX = 0f; pivotY = 0f; visibility = INVISIBLE; layout(0, 0, 1, 1) }
     fun hide() { if (visibility == VISIBLE) visibility = INVISIBLE }
     fun show() {
       if (q.o <= 0.004f) { hide(); return }; if (visibility != VISIBLE) visibility = VISIBLE
       translationX = q.x * density; translationY = q.y * density; alpha = min(1f, q.o); scaleX = q.size; scaleY = q.size; if (mark != q.mark) { mark = q.mark; invalidate() }
+      if (q.from.compareTo(from) != 0 || q.to.compareTo(to) != 0) { from = q.from; to = q.to; clipBounds = if (from.isNaN()) null else seen.apply { set((from * density).roundToInt(), -4000, max(from, to).times(density).roundToInt(), 4000) } }   // one of a stack, on its way out at the side
     }
     override fun hasOverlappingRendering() = false
     override fun onDraw(c: Canvas) { board.c = c; c.save(); c.scale(density, density); pen.all = 1f; q.draw(pen); c.restore() }
   }
-  /** The widget that grows into its page, with the page's rows under it, cut to the shape of its glass. */
-  private inner class Over : ViewGroup(context) {
-    private val round = Path(); private val hem = PhoneBoard(); private var had = floatArrayOf(0f); private var cell: Any? = null
+  /** What lies over the other widgets, cut to the shape of its glass: the one in his hand (hand), or the page with its rows, the pop-up, the panel. */
+  private inner class Over(private val hand: Boolean) : ViewGroup(context) {
+    private val round = Path(); private val hem = PhoneBoard(); private val now = FloatArray(7); private val had = FloatArray(7); private var key: Any? = null; private var id: String? = null; private var flies = false; private var of = -1; private var inside = 0
     init { clipChildren = false; setWillNotDraw(true) }
     override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) {}
+    private fun fill() {
+      removeAllViews(); val s = screen; val k = id; if (hand) { if (flies) addView(PieceView(s.tray)); k?.let { s.faces[it] }?.let { addView(PieceView(it)) }; inside = childCount; return }
+      if (key == Widgets.TRAY) addView(PieceView(s.tray)) else if (k != null) { s.pages[k]?.let { addView(PieceView(it)) }; s.faces[k]?.let { addView(PieceView(it)) } }; inside = childCount; if (k != null) { addView(PieceView(s.close)); addView(PieceView(s.span)) }
+    }
     fun show() {
-      val o = screen.widgets.opened; if (o !== cell) { cell = o; removeAllViews(); if (o != null) { screen.pages.find { it.cell === o }?.let { addView(PieceView(it)) }; screen.faces.find { it.cell === o }?.let { addView(PieceView(it)) }; addView(PieceView(screen.close)); addView(PieceView(screen.span)) } }
-      if (o == null) return; for (i in 0 until childCount) (getChildAt(i) as PieceView).show(); val b = o.box; val r = screen.widgets.corner; val now = floatArrayOf(b[0], b[1], b[2], b[3], r, screen.pageTop)
-      if (!now.contentEquals(had)) { had = now; round.rewind(); round.addRoundRect(b[0] * density, b[1] * density, (b[0] + b[2]) * density, (b[1] + b[3]) * density, r * density, r * density, Path.Direction.CW); invalidate() }
+      val w = screen.widgets; val what: Any? = if (hand) w.lead else w.onTop.takeIf { it == Widgets.PAGE || it == Widgets.TRAY }; val who = if (what == null) null else if (hand) w.lead?.id else if (what == Widgets.PAGE) w.opened else null; val fl = hand && w.lead != null && w.lead === w.cells.flying
+      if (what != key || who != id || fl != flies || (what != null && of != screen.built)) { key = what; id = who; flies = fl; of = screen.built; fill(); invalidate() }; if (what == null) return
+      for (i in 0 until childCount) (getChildAt(i) as PieceView).show(); val b = w.over; b.copyInto(now); now[4] = if (what == Widgets.PAGE) w.corner else 30f; now[5] = screen.pageTop; now[6] = if (hand) screen.edge else screen.pageEnd
+      if (!now.contentEquals(had)) { now.copyInto(had); round.rewind(); round.addRoundRect(b[0] * density, b[1] * density, (b[0] + b[2]) * density, (b[1] + b[3]) * density, now[4] * density, now[4] * density, Path.Direction.CW); invalidate() }
     }
     override fun dispatchDraw(c: Canvas) {
-      if (childCount == 0) return; val t = drawingTime; fun put(from: Int, to: Int) { for (i in from until to) getChildAt(i).let { if (it.visibility == VISIBLE) drawChild(c, it, t) } }
-      val top = screen.pageTop; val end = screen.pageEnd; val n = c.save(); if (screen.widgets.page.v <= 0.9999f) c.clipPath(round)
-      hem.c = c; hem.melt(width.toFloat(), top * density, (top + 18) * density, end * density, (end + HomeScreen.FADE) * density) { put(0, childCount - 2) }; c.restoreToCount(n); put(childCount - 2, childCount)
+      if (childCount == 0) return; val t = drawingTime; fun put(from: Int, to: Int) { for (i in from until to) getChildAt(i).let { if (it.visibility == VISIBLE) drawChild(c, it, t) } }; 
+      fun low(from: Int) { hem.c = c; hem.melt(width.toFloat(), 0f, -1f, screen.edge * density, (screen.edge + HomeScreen.FADE) * density) { put(from, inside) } }; if (hand && !flies) return low(0)
+      val full = key == Widgets.PAGE && screen.widgets.page.v > 0.9999f && screen.widgets.whole.v > 0.9999f; val n = c.save(); if (!full) c.clipPath(round); if (hand) { put(0, 1); low(1) } else if (key != Widgets.PAGE) put(0, inside) else { hem.c = c; hem.melt(width.toFloat(), now[5] * density, (now[5] + 18) * density, now[6] * density, (now[6] + HomeScreen.FADE) * density) { put(0, inside) } }; c.restoreToCount(n); put(inside, childCount)
     }
   }
 
@@ -169,17 +191,22 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   @RequiresApi(33)
   private inner class Glass(code: String) {
     private val source = code.split("//# "); private fun made(n: String) = Pane(source.first { it.startsWith("$n:") }.substringAfter('\n'))
-    private val shade = made("shade"); private val many = made("many"); private val one = made("one"); private val barOf = made("bar"); private val overShade = made("shade"); private val p get() = screen.panes
-    val under = Sheet { c, b -> val f = screen.stage.frame; val s = density; val h = height.toFloat()
-      var y = min(screen.stage.listTop, f.pillY) * s; for (i in 0 until p.widgetsN) y = min(y, p.box[i * 4 + 1] - p.box[i * 4 + 3]); shade.draw(c, b, 0f, y - 40 * s, width.toFloat(), h) { t -> p.shade(t, b.sheet) }
-      if (p.n > p.widgetsN) { val i = p.n - 1; pane(p.box, i) { l, t, r, e -> shade.draw(c, b, l - 40 * s, t - 40 * s, r + 40 * s, min(e + 46 * s, y - 40 * s)) { k -> p.shade(k, b.sheet) } } }
-      if (p.liquid) many.draw(c, b, 0f, y - 14 * s, width.toFloat(), h) { t -> p.many(t, b.sheet) }
-      for (i in (if (p.liquid) p.widgetsN else 0) until p.n) pane(p.box, i) { l, t, r, e -> one.draw(c, b, l, t, r, e) { k -> p.one(i, k, b.sheet) } } }
+    private val shade = made("shade"); private val many = made("many"); private val one = made("one"); private val barOf = made("bar"); private val p get() = screen.panes; private val dark = Paint()
+    val under = Sheet { c, b -> val f = screen.stage.frame; val s = density; val h = height.toFloat(); val l = p.list; val n = p.listN; if (p.darker > 0.002f) { dark.color = (p.darker * 255).roundToInt() shl 24; c.drawRect(0f, 0f, width.toFloat(), h, dark) }
+      var y = min(screen.stage.listTop, f.pillY) * s; for (i in 0 until n) y = min(y, l.top(i)); shade.draw(c, b, 0f, y - 40 * s, width.toFloat(), h) { t -> p.shade(t, b.sheet) }
+      if (l.n > n) pane(l, n) { x, t, r, e -> shade.draw(c, b, x - 40 * s, t - 40 * s, r + 40 * s, min(e + 46 * s, y - 40 * s)) { k -> p.shade(k, b.sheet) } }
+      if (p.liquid) many.draw(c, b, 0f, y - 14 * s, width.toFloat(), h) { t -> p.many(t, b.sheet) }; for (i in l.n - 1 downTo (if (p.liquid) n else 0)) glass(c, b, l, i) }
+    val front = Sheet { c, b -> stands(c, b, p.hand) }
     val bar = Sheet { c, b -> val f = screen.stage.frame; barOf.draw(c, b, 0f, (f.bar - 8) * density, width.toFloat(), (f.bar + 68) * density) { t -> p.bar(t, b.sheet) } }
-    val over = Sheet { c, b -> if (p.over) { if (screen.widgets.page.v < 0.9999f) overShade.draw(c, b, 0f, 0f, width.toFloat(), height.toFloat()) { t -> p.overShade(t, b.sheet) }; pane(p.overBox, 0) { l, t, r, e -> one.draw(c, b, l, t, r, e) { k -> p.over(k, b.sheet) } } } }
-    private inline fun pane(b: FloatArray, i: Int, draw: (Float, Float, Float, Float) -> Unit) { val k = i * 4; draw(floor(b[k] - b[k + 2]) - 2, floor(b[k + 1] - b[k + 3]) - 2, ceil(b[k] + b[k + 2]) + 2, ceil(b[k + 1] + b[k + 3]) + 2) }
-    private var was = false
-    fun show() { under.invalidate(); bar.invalidate(); if (p.over || was) over.invalidate(); was = p.over }
+    val over = Sheet { c, b -> stands(c, b, p.over) }
+    /** What stands higher than the rest, with the shadow it throws round itself. */
+    private fun stands(c: Canvas, b: Behind, q: Heap) {
+      if (q.n == 0) return; val s = 90 * density; if (screen.widgets.page.v < 0.9999f || screen.widgets.whole.v < 0.9999f || q !== p.over) pane(q, 0) { l, t, r, e -> shade.draw(c, b, l - s, t - s, min(width.toFloat(), r + s), min(height.toFloat(), e + s)) { k -> p.shadeOf(q, k, b.sheet) } }; for (i in q.n - 1 downTo 0) glass(c, b, q, i)
+    }
+    private fun glass(c: Canvas, b: Behind, q: Heap, i: Int) { if (q.form[i * 4 + 1] > 0.004f) pane(q, i) { l, t, r, e -> one.draw(c, b, l, t, r, e) { k -> p.one(q, i, k, b.sheet) } } }
+    private inline fun pane(q: Heap, i: Int, draw: (Float, Float, Float, Float) -> Unit) { val b = q.box; val k = i * 4; draw(floor(b[k] - b[k + 2]) - 2, floor(b[k + 1] - b[k + 3]) - 2, ceil(b[k] + b[k + 2]) + 2, ceil(b[k + 1] + b[k + 3]) + 2) }
+    private var hadFront = false; private var hadOver = false
+    fun show() { under.invalidate(); bar.invalidate(); if (p.hand.n > 0 || hadFront) front.invalidate(); hadFront = p.hand.n > 0; if (p.over.n > 0 || hadOver) over.invalidate(); hadOver = p.over.n > 0 }
 
     /** One of its programs. */
     inner class Pane(code: String) {

@@ -7,6 +7,8 @@ import kotlin.math.pow
 abstract class Piece {
   /** Where it is, in points; how much of it there is; how large it is drawn. */
   var x = 0f; var y = 0f; var o = 0f; var size = 1f
+  /** Only this much of it is seen, from its own left side (none: NaN). */
+  var from = Float.NaN; var to = Float.NaN
   /** Goes up when what it shows has changed and it has to be drawn again. */
   var mark = 0; private set
   private var had = FloatArray(0)

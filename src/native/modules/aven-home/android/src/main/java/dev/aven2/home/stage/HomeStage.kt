@@ -32,6 +32,8 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   /** How far the list has gone up at each place it rests. */
   var rests = floatArrayOf(0f, 1f); private set
   val last get() = rests.size - 1
+  /** While he changes his widgets they don't go back into the pill. */
+  var least = 0
   var moment = 0; private set            // the moment the words are about
   var elev = 20f; private set; var bright = false; private set   // how high the sun is in the picture; is it light enough for dark words
   /** While the light turns, a line of it crosses the bar and the pill: from which side (1 from the right, -1 from the left). What stands on them takes its colour as the line goes by. */
@@ -70,6 +72,12 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
     return clamp((upOf(list.v) - rests[m - 1]) / max(1f, min(rests[m], t0 - line()) - rests[m - 1]), -1f, 1.2f)
   }
 
+  /** The list has got another shape: it stays where it is on the screen and glides to the nearest place where it rests. The number stays in the state it is in. */
+  fun relist(to: FloatArray) {
+    val at = listTop; val n = Math.round(clamp(list.t, 0f, last.toFloat())); val glides = !list.still; rests = to; val u = t0 - at; var m = 0; if (n > 0) { m = 1; for (i in 2..last) if (abs(rests[i] - u) < abs(rests[m] - u)) m = i }
+    if (glides) { list.v = clamp(wOf(u), 0f, last.toFloat()); list.t = m.toFloat() } else list.at(m.toFloat()); lazy.at(list.v); trail.at(list.v); jog.at(0f); val off = at - listTop; if (abs(off) > 0.05f) { jog.v = off; jog.to(0f, 0.44f) }; top.aim(topAt(), 0.44f)
+  }
+
   // ---------- the finger ----------
   private var how = 0; private var px = 0f; private var py = 0f; private var u0 = 0f; private var w0 = 0f; private var goal = -1f; private var rx = 0f; private var ry = 0f; private var rt = 0.0; private var onNumber = false
   private val trace = Trace()
@@ -88,7 +96,7 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
       calmDown(); if (abs(dy) >= abs(dx) * 0.8f || list.v > 0.5f) { how = LIST; u0 = upOf(clamp(list.v, 0f, last.toFloat())); py = y } else { how = DAY; track.take(x) }
     }
     if (how == DAY) { if (track.drag(x)) feel(5) }
-    else if (how == LIST) { var w = wOf(u0 - (y - py)); if (w > last) w = last + (w - last) * 0.7f; list.hold(w) }
+    else if (how == LIST) { var w = wOf(u0 - (y - py)); if (w > last) w = last + (w - last) * 0.7f; if (w < least) w = least + (w - least) * 0.35f; list.hold(w) }
   }
   private fun calmDown() { number.press.to(0f, 0.32f); touch.to(0f, 0.34f); onNumber = false }
   /** True when it was a tap. */
@@ -97,13 +105,15 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
     if (h == DAY) { stay = false; track.drop(trace.vx(t)); return false }
     if (h == LIST) {
       val v = trace.vy(t); val w = list.v; val from = if (goal >= 0) goal else Math.round(clamp(w0, 0f, last.toFloat())).toFloat(); val n = clamp(floor(clamp(if (v > 0) w - 1e-3f else w, 0f, last.toFloat())), 0f, last - 1f).toInt(); val room = rests[n + 1] - rests[n]; val far = w + (-v * 0.10f) / room
-      val to = clamp(if (v < -320) floor(w + 1e-3f) + 1 else if (v > 320) kotlin.math.ceil(w - 1e-3f) - 1 else if (far > from) from + floor(far - from + 0.72f) else from - floor(from - far + 0.72f), 0f, last.toFloat())
+      val to = clamp(if (v < -320) floor(w + 1e-3f) + 1 else if (v > 320) kotlin.math.ceil(w - 1e-3f) - 1 else if (far > from) from + floor(far - from + 0.72f) else from - floor(from - far + 0.72f), least.toFloat(), last.toFloat())
       list.to(to, if (to > w) 0.46f else 0.42f, -v / room); return false
     }
     if (goal >= 0) list.to(goal, 0.44f); return ok
   }
+  /** The finger has become something else's: whatever it had stopped goes on. */
+  fun leave() { calmDown(); rt = 0.0; how = 0; if (goal >= 0) { list.to(goal, 0.44f); goal = -1f } }
   fun go(i: Int) { track.go(i, 0.6f) }
-  fun rest(w: Int) { list.to(clamp(w.toFloat(), 0f, last.toFloat()), if (w > list.v) 0.46f else 0.42f) }
+  fun rest(w: Int) { list.to(clamp(w.toFloat(), least.toFloat(), last.toFloat()), if (w > list.v) 0.46f else 0.42f) }
   private fun ring(x: Float, y: Float, a: Float, t: Double) { if (rings.size >= 6) rings.removeFirst(); rings.addLast(Ring(x, y, if (calm) a * 0.35f else a, t)) }
 
   // ---------- one picture ----------

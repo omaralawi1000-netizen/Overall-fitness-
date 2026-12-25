@@ -12,6 +12,7 @@ uniform float4 uGlass;        // how much the dark glass lets through; the darke
 uniform float3 uAir;          // the light that lies in the glass: a little of the sky above
 uniform float4 uFinger;       // where the finger is, how much light, how far it reaches
 uniform float uEdge;          // the bar's top edge, under which a widget is gone
+uniform float uLeft;          // how much light is left when all this lies behind a pop-up
 uniform float uGrit;          // a grain so fine that no soft colour shows steps
 
 float lum(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
@@ -48,7 +49,7 @@ float3 glass(float2 s, float d, float2 n, float4 tint, float press, float round,
   g += (rim * (0.10 + 0.62 * hi) + near * 0.10 * hi) * rimK * mix(0.52, 0.85, day);
   return g;
 }
-half4 lay(float2 s, float3 g, float a) { g += (h12(s) - 0.5) * uGrit; return half4(half3(clamp(g, 0.0, 1.0) * a), half(a)); }
+half4 lay(float2 s, float3 g, float a) { g = clamp(g, 0.0, 1.0) * uLeft; g += (h12(s) - 0.5) * uGrit; return half4(half3(clamp(g, 0.0, 1.0) * a), half(a)); }
 
 //# one: a widget, a button, a page
 uniform float4 uBox;          // its middle, half its size
@@ -63,17 +64,17 @@ half4 main(float2 s) {
 }
 
 //# many: the widgets while they come out of the pill: one drop as long as it holds together, then each a drop of its own
-uniform float4 uB[12]; uniform float4 uM[12]; uniform float4 uT[12]; uniform float uN;   // as uBox, uIs, uTint
+uniform float4 uB[24]; uniform float4 uM[24]; uniform float4 uT[24]; uniform float uN;   // as uBox, uIs, uTint
 uniform float4 uPill, uPillM; // the pill: its middle and half its size; its corner, is there one, how far it has parted
 float2 drop(float2 s) {       // how far inside, and whose colour it has
   float b = 1e4, b0 = 1e4, at = 0.0, h = 1.0 - uPillM.z, k = max(26.0 * h * uPx, 0.01);
-  for (int i = 0; i < 12; i++) if (float(i) < uN && uM[i].y >= 0.002) { float e = sdR(s, uB[i], uM[i].x) + (1.0 - uM[i].y) * 7.0 * uPx; if (e < b0) { b0 = e; at = float(i); } b = sminG(b, e, k); }
+  for (int i = 0; i < 24; i++) { if (float(i) >= uN) break; if (uM[i].y < 0.002) continue; float e = sdR(s, uB[i], uM[i].x) + (1.0 - uM[i].y) * 7.0 * uPx; if (e < b0) { b0 = e; at = float(i); } b = sminG(b, e, k); }
   return float2(uPillM.y > 0.5 ? max(sdR(s, uPill, uPillM.x), b - 120.0 * h * h * h * uPx) : b0, at);
 }
 half4 main(float2 s) {
   float2 r = drop(s); float d = r.x; if (d > 0.5) return half4(0.0);
   float4 box = float4(0.0), m = float4(0.0), tint = float4(0.0);
-  for (int i = 0; i < 12; i++) if (float(i) == r.y) { box = uB[i]; m = uM[i]; tint = uT[i]; }
+  for (int i = 0; i < 24; i++) { if (float(i) != r.y) continue; box = uB[i]; m = uM[i]; tint = uT[i]; }
   float a = clamp(0.5 - d, 0.0, 1.0) * smoothstep(0.0, 1.0, m.y * under(s.y));
   float2 n = float2(0.0); if (d > -30.0 * uPx) { n = float2(drop(s + float2(1.0, 0.0)).x - drop(s - float2(1.0, 0.0)).x, drop(s + float2(0.0, 1.0)).x - drop(s - float2(0.0, 1.0)).x); n /= max(length(n), 1e-3); }
   float2 q = (s - box.xy) / box.zw * 0.5 + 0.5; float tk = tint.w * (1.0 - mix(0.62, 0.80, uDay) * smoothstep(0.0, 1.0, 0.45 * q.x + 0.62 * q.y));
@@ -84,14 +85,14 @@ half4 main(float2 s) {
 uniform float4 uBar, uCoach, uLens;   // the middle and half the size of the bar, of the Coach, of the lens on the chosen tab
 uniform float4 uBarR;         // their corners; how much of the lens there is
 uniform float4 uBarA;         // how much there is of each; how far each is pressed
-uniform float4 uB[12]; uniform float4 uM[12]; uniform float4 uT[12]; uniform float uN;
+uniform float4 uB[24]; uniform float4 uM[24]; uniform float4 uT[24]; uniform float uN;
 float bar(float2 s) { return sminG(sdR(s, uBar, uBarR.x) + (1.0 - uBarA.x) * 9.0 * uPx, sdR(s, uCoach, uBarR.y) + (1.0 - uBarA.y) * 9.0 * uPx, 13.0 * uPx); }
 half4 main(float2 s) {
   float d = bar(s); if (d > 0.5) return half4(0.0);
   float a = clamp(0.5 - d, 0.0, 1.0) * smoothstep(0.0, 1.0, max(uBarA.x, uBarA.y));
   float2 n = float2(0.0); if (d > -30.0 * uPx) { n = float2(bar(s + float2(1.0, 0.0)) - bar(s - float2(1.0, 0.0)), bar(s + float2(0.0, 1.0)) - bar(s - float2(0.0, 1.0))); n /= max(length(n), 1e-3); }
   float4 c = float4(0.0);     // the widgets on their way under the bar: their colour comes through its glass, soft, and is gone further down
-  for (int i = 0; i < 12; i++) if (float(i) < uN) { float k = smoothstep(15.0 * uPx, -15.0 * uPx, sdR(s, uB[i], uM[i].x)) * uM[i].y * uT[i].w; c += float4(uT[i].rgb * k, k); }
+  for (int i = 0; i < 24; i++) { if (float(i) >= uN) break; float k = smoothstep(15.0 * uPx, -15.0 * uPx, sdR(s, uB[i], uM[i].x)) * uM[i].y * uT[i].w; c += float4(uT[i].rgb * k, k); }
   c *= 1.0 - 0.8 * smoothstep(uEdge + 6.0 * uPx, uEdge + 62.0 * uPx, s.y);
   float day = dayAt(s.x); float4 tint = c.w > 0.002 ? float4(c.rgb / c.w, min(c.w, 1.0) * mix(0.80, 0.62, day)) : float4(0.0);
   float3 g = glass(s, d, n, tint, sdR(s, uCoach, uBarR.y) < sdR(s, uBar, uBarR.x) ? uBarA.w : uBarA.z, 0.0, 0.0);
@@ -106,12 +107,12 @@ half4 main(float2 s) {
 }
 
 //# shade: the shadow they all throw; none on the glass itself
-uniform float4 uB[12]; uniform float4 uM[12]; uniform float uN;   // here the last of uM says: 1 a widget in the list, 0 a button
+uniform float4 uB[24]; uniform float4 uM[24]; uniform float uN;   // here the last of uM says: 1 a widget in the list, 0 a button
 uniform float4 uPill, uPillM; uniform float4 uBar, uCoach, uBarR, uBarA;
 uniform float3 uThrow;        // how dark it is, how far down it falls, how wide it runs out
 float2 bed(float2 s) {
   float b = 1e4, b0 = 1e4, c = 1e4, on = 0.0, h = 1.0 - uPillM.z, k = max(26.0 * h * uPx, 0.01);
-  for (int i = 0; i < 12; i++) if (float(i) < uN && uM[i].y >= 0.002) { float e = sdR(s, uB[i], uM[i].x) + (1.0 - uM[i].y) * 7.0 * uPx; if (e < b0) { b0 = e; on = uM[i].y * mix(1.0, under(s.y), uM[i].w); } if (uM[i].w > 0.5) b = sminG(b, e, k); else c = min(c, e); }
+  for (int i = 0; i < 24; i++) { if (float(i) >= uN) break; if (uM[i].y < 0.002) continue; float e = sdR(s, uB[i], uM[i].x) + (1.0 - uM[i].y) * 7.0 * uPx; if (e < b0) { b0 = e; on = uM[i].y * mix(1.0, under(s.y), uM[i].w); } if (uM[i].w > 0.5) b = sminG(b, e, k); else c = min(c, e); }
   return float2(uPillM.y > 0.5 ? min(c, max(sdR(s, uPill, uPillM.x), b - 120.0 * h * h * h * uPx)) : b0, on);
 }
 float bar(float2 s) { return sminG(sdR(s, uBar, uBarR.x) + (1.0 - uBarA.x) * 9.0 * uPx, sdR(s, uCoach, uBarR.y) + (1.0 - uBarA.y) * 9.0 * uPx, 13.0 * uPx); }

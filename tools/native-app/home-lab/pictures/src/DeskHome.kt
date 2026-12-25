@@ -4,7 +4,9 @@ import dev.aven2.home.land.LandInput
 import dev.aven2.home.land.LandLook
 import dev.aven2.home.land.Sheet
 import dev.aven2.home.stage.Frame
+import dev.aven2.home.stage.Heap
 import dev.aven2.home.stage.Panes
+import dev.aven2.home.stage.Widgets
 import dev.aven2.home.ui.HomeScreen
 import dev.aven2.home.ui.Look
 import dev.aven2.home.ui.Pen
@@ -18,19 +20,26 @@ import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.Paint
+import org.jetbrains.skia.RRect
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Shader
 import java.io.File
+import kotlin.math.max
 
 /** Home whole, on a computer: the app's own stage, glass, words and widgets, laid over a picture of the land. */
 class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: String) {
   private val kit = DeskKit(Look(File(assets, "look/look.json").readText()), File(assets, "look/shapes.json").readText(), File(assets, "fonts/geist.ttf")); val home = HomeScreen(kit, look, type); private val pen = Pen(kit)
   private val glass: Map<String, RuntimeEffect>
   init { val (common, parts) = File(assets, "glass/glass.agsl").readText().split("//# ").let { it[0] to it.drop(1) }; glass = parts.associate { it.substringBefore(':') to RuntimeEffect.makeForShader(common + it.substringAfter('\n')) } }
-  private var t = 0.0; private var wall = 0.0
+  private var t = 0.0; private var wall = 0.0; private var fx = 0f; private var fy = 0f; var kept = ""; init { home.onKeep = { kept = it } }
+  /** A finger; it takes 160 ms to where it moves, as a real one does. */
+  fun finger(how: String, x: Float, y: Float) {
+    when (how) { "move" -> { val x0 = fx; val y0 = fy; for (i in 1..20) { run(8); fx = x0 + (x - x0) * i / 20; fy = y0 + (y - y0) * i / 20; home.move(fx, fy, t) } }; "tap" -> { home.down(x, y, t); fx = x; fy = y; run(64); println("tap: ${lift()}") }; else -> { fx = x; fy = y; home.down(x, y, t) } }
+  }
+  fun lift() = home.lift(fx, fy, t)
 
   fun set(place: String, hour: Double, w: Int, h: Int, d: Float) {
     val o = org.json.JSONObject(data); o.put("place", place); val now = if (hour < 10) 0 else if (hour < 14) 1 else if (hour < 17.5) 2 else if (hour < 21.5) 3 else 4; o.put("now", now); o.getJSONArray("moments").getJSONObject(now).put("hour", hour)
@@ -42,13 +51,17 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: S
   private fun image(rgba: ByteArray, w: Int, h: Int) = Image.makeRaster(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.OPAQUE), rgba, w * 4)
   /** land, behind: rows from the top, four bytes a pixel. */
   fun draw(land: ByteArray, w: Int, h: Int, behind: ByteArray, sheet: Sheet, d: Float, to: File) {
-    val bm = Bitmap().apply { allocPixels(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL)) }; val c = Canvas(bm); c.drawImage(image(land, w, h), 0f, 0f)
-    val under = image(behind, sheet.width, sheet.height).makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR); val all = Rect.makeWH(w.toFloat(), h.toFloat()); val p = home.panes
+    val bm = Bitmap().apply { allocPixels(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL)) }; val c = Canvas(bm); c.drawImage(image(land, w, h), 0f, 0f); val all = Rect.makeWH(w.toFloat(), h.toFloat()); val p = home.panes; if (p.darker > 0f) c.drawRect(all, Paint().apply { color = (p.darker * 255).toInt() shl 24 })
+    val under = image(behind, sheet.width, sheet.height).makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR); val top = home.widgets.onTop; val lead = home.widgets.lead; val open = home.widgets.openedIn; val hem = DeskBoard(c)
     fun lay(name: String, rect: Rect = all, tell: (Panes.Told) -> Unit) { val b = RuntimeShaderBuilder(glass.getValue(name)); tell { n, v -> b.uniform(n, v) }; b.child("behind", under); c.drawRect(rect, Paint().apply { shader = b.makeShader() }) }
-    fun put(q: Piece) { if (q.o <= 0.004f) return; c.save(); c.scale(d, d); pen.board = DeskBoard(c); pen.density = d; pen.all = q.o; pen.board.move(q.x, q.y); if (q.size != 1f) pen.board.scale(q.size); q.draw(pen); c.restore() }
-    lay("shade") { p.shade(it, sheet) }; if (p.liquid) lay("many") { p.many(it, sheet) }; for (i in (if (p.liquid) p.widgetsN else 0) until p.n) lay("one") { p.one(i, it, sheet) }
-    val open = home.widgets.opened; for (q in home.words.below) put(q); DeskBoard(c).melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { for (f in home.faces) if (f.cell !== open) put(f) }; lay("bar") { p.bar(it, sheet) }; put(home.words.top)
-    if (p.over) { lay("shade") { p.overShade(it, sheet) }; lay("one") { p.over(it, sheet) }; val b = p.overBox; c.save(); c.clipRRect(org.jetbrains.skia.RRect.makeXYWH(b[0] - b[2], b[1] - b[3], 2 * b[2], 2 * b[3], p.overForm[0]), true); DeskBoard(c).melt(w.toFloat(), home.pageTop * d, (home.pageTop + 18) * d, home.pageEnd * d, (home.pageEnd + HomeScreen.FADE) * d) { for (g in home.pages) put(g); for (f in home.faces) if (f.cell === open) put(f) }; c.restore(); put(home.close); put(home.span) }
+    fun one(q: Heap, i: Int) = lay("one") { p.one(q, i, it, sheet) }
+    fun stands(q: Heap) { if (q.n > 0) { lay("shade") { p.shadeOf(q, it, sheet) }; for (i in q.n - 1 downTo 0) one(q, i) } }
+    fun put(q: Piece) { if (q.o <= 0.004f) return; c.save(); c.scale(d, d); pen.board = DeskBoard(c); pen.density = d; pen.all = q.o; pen.board.move(q.x, q.y); if (!q.from.isNaN()) c.clipRect(Rect.makeLTRB(q.from, -2000f, max(q.from, q.to), 2000f)); if (q.size != 1f) pen.board.scale(q.size); q.draw(pen); c.restore() }
+    fun cut(r: Float, draw: () -> Unit) { val b = home.widgets.over; c.save(); c.clipRRect(RRect.makeXYWH(b[0] * d, b[1] * d, b[2] * d, b[3] * d, r * d), true); draw(); c.restore() }
+    lay("shade") { p.shade(it, sheet) }; if (p.liquid) lay("many") { p.many(it, sheet) }; for (i in p.list.n - 1 downTo (if (p.liquid) p.listN else 0)) one(p.list, i)
+    for (q in home.words.below) put(q); hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { for (f in home.faces.values) if (f.cell == null || (f.cell !== open && f.cell !== lead)) put(f); put(home.addRow) }
+    stands(p.hand); if (lead != null) { val face = { hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { home.faces[lead.id]?.let { put(it) } } }; if (lead === home.widgets.cells.flying) cut(30f) { put(home.tray); face() } else face() }; lay("bar") { p.bar(it, sheet) }; for (q in home.onBar) put(q); stands(p.over)
+    if (top == Widgets.PAGE) { cut(home.widgets.corner) { hem.melt(w.toFloat(), home.pageTop * d, (home.pageTop + 18) * d, home.pageEnd * d, (home.pageEnd + HomeScreen.FADE) * d) { home.pages[home.widgets.opened]?.let { put(it) }; home.faces[home.widgets.opened]?.let { put(it) } } }; put(home.close); put(home.span) } else if (top == Widgets.TRAY) cut(30f) { put(home.tray) }; put(home.plus)
     to.writeBytes(Image.makeFromBitmap(bm).encodeToData(EncodedImageFormat.PNG)!!.bytes)
   }
 }

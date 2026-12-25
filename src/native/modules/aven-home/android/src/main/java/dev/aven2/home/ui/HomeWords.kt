@@ -115,24 +115,30 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
     override fun draw(pen: Pen) { pen.day = day; pen.box(0f, 0f, 84f, 50f, 25f, if (quiet) Tone.BUTTON_SOFT else Tone.BUTTON); text?.let { pen.put(it, 42 - it.w / 2, 0f, if (quiet) Tone.INK else Tone.BUTTON_INK, lab) } }
   }
   private val you = object : Piece() {
-    fun step() { x = f.w - 62; y = f.top + 36 - stage.up; o = stage.words.v * widgets.free(y, 48f); shows(stage.dayAt(f.w - 38)) }
+    fun step() { x = f.w - 62; y = f.top + 36 - stage.up; o = stage.words.v * widgets.free(y, 48f) * (1 - sm(0f, 0.6f, widgets.cells.edit.v)); shows(stage.dayAt(f.w - 38)) }
     override fun draw(pen: Pen) { pen.day = stage.dayAt(f.w - 38); pen.icon(kit.icon("you"), 12f, 12f, 24f, Tone.INK, 1f, 1.9f) }
   }
-  private val bar = object : Piece() {
+  private val tabs = object : Piece() {
     private val days = FloatArray(6); private val icons = listOf("home", "train", "food", "heart", "coach")
     private fun mid(i: Int) = if (i == 4) f.w - 44 else 19 + (i + 0.5f) * (f.w - 108) / 4
-    fun step() { for (i in 0..4) days[i] = stage.dayAt(mid(i)); days[5] = tab.toFloat(); x = 0f; y = f.bar; o = clamp(stage.glass.v); shows(days[0], days[1], days[2], days[3], days[4], days[5]) }
+    fun step() { for (i in 0..4) days[i] = stage.dayAt(mid(i)); days[5] = tab.toFloat(); x = 0f; y = f.bar; o = clamp(stage.glass.v) * widgets.lit * (1 - sm(0f, 0.6f, widgets.cells.edit.v)); shows(days[0], days[1], days[2], days[3], days[4], days[5]) }
     override fun draw(pen: Pen) { val t = told ?: return; for (i in 0..4) { pen.day = days[i]; val on = i == tab; val m = mid(i); val c = if (on) Tone.INK else Tone.INK2; pen.icon(kit.icon(icons[i]), m - 11.5f, 10.5f, 23f, c, 1f, kit.look.size("icon")); val w = kit.words(t.tabs[i], if (on) "tabOn" else "tab"); pen.put(w, m - w.w / 2, 36.5f, c) } }
   }
+  var doneWord = ""
+  /** While he changes his widgets the Coach's button is the way out. */
+  private val out = object : Piece() {
+    private var day = 1f
+    fun step() { x = f.w - 74; y = f.bar; o = clamp(stage.glass.v) * widgets.lit * sm(0.35f, 1f, widgets.cells.edit.v); day = stage.dayAt(f.w - 44); shows(day) }
+    override fun draw(pen: Pen) { pen.day = day; pen.icon(kit.icon("check"), 18.5f, 10.5f, 23f, Tone.INK, 1f, 2.3f); val w = kit.words(doneWord, "tabOn"); pen.put(w, 30 - w.w / 2, 36.5f, Tone.INK) }
+  }
+  /** The five tabs, and the way out; they lie over the widgets. */
+  val bar: Piece get() = tabs; val done: Piece get() = out
   /** In the order they lie on each other. */
   val below = listOf<Piece>(date, say, unit, dots, pill, later, go, you)
-
-  /** What the bar says; it lies over the widgets. */
-  val top: Piece = bar
 
   fun set(t: Told) { told = t; version++ }
   fun step(dt: Float) {
     val t = told ?: return; cur = stage.moment; val fit = stage.ripe; lag = if (fit) 0f else lag + dt; may = stage.words.t > 0 && (fit || lag > 0.35f)
-    date.step(t, dt); say.step(t, dt); unit.step(t, dt); dots.step(t); pill.step(t, dt); later.step(t, dt); go.step(t, dt); you.step(); bar.step()
+    date.step(t, dt); say.step(t, dt); unit.step(t, dt); dots.step(t); pill.step(t, dt); later.step(t, dt); go.step(t, dt); you.step(); tabs.step(); out.step()
   }
 }
