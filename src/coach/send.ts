@@ -222,6 +222,8 @@ export function localWorkoutReply(e: Engine, talk: Talk, text: string, now: numb
   };
 }
 
+const LOGS = new Set(['log_foods', 'log_food', 'log_water', 'log_set', 'log_sets', 'log_weight', 'log_activity']);
+
 /** The page uses this same read-only decision before asking for a provider key. */
 export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: { today?: string; tz?: string; noKey?: boolean } = {}): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
@@ -257,10 +259,14 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey };
-  // food they ate, or an undo, in the middle of the first talk: done first, then its question stands there again
-  const met = talk.met, topic = c.noKey ? met?.open : undefined, meanwhile = topic && (localUndo(c, text) ?? (topic === 'eating' || topic === 'body' ? undefined : localLog(c, text)));
-  if (meanwhile && topic && meanwhile.actions.some((a) => ['log_foods', 'log_food', 'log_water', 'log_set', 'undo_last'].includes(a.name) && a.how === 'do')) return { ...meanwhile, say: `${meanwhile.say} ${QUESTIONS[topic].ask[lang === 'da' ? 'da' : 'en']}`, ask: topic, met };
-  return (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
+  // something to log, or an undo, in the middle of the first talk: done first, then its question stands there again, on the day it was asked
+  const met = talk.met, topic = met?.open, logged = localLog(c, text), logs = logged?.actions.some((a) => a.how === 'do' && LOGS.has(a.name));
+  // "I weigh 82 kg" to what they weigh, "wrestling 90 minutes" to what they train: that is the answer, for whoever asked
+  const answers = topic === 'eating' || topic === 'body' || (topic === 'now' && logged?.actions.some((a) => a.name === 'log_activity'));
+  const undone = topic ? localUndo(c, text) : undefined, meanwhile = topic && (undone?.actions.length ? undone : logs && !answers ? logged : undefined);
+  if (meanwhile && topic) return met!.later || met!.day !== today ? { ...meanwhile, met } : { ...meanwhile, say: `${meanwhile.say} ${QUESTIONS[topic].ask[lang === 'da' ? 'da' : 'en']}`, ask: topic, met };
+  if (answers && !c.noKey) return;
+  return (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? logged ?? localSetReply(records, talk, text, now, lang === 'da');
 }
 
 export interface Answer {

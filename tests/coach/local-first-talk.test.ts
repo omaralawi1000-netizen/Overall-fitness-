@@ -1,6 +1,7 @@
 // The first talk with no key or no connection (src/coach/local-first-talk.ts): the phone asks, reads the answers and makes the week.
 import { afterEach, expect, it } from 'vitest';
 import { cardText, coachChat, type Kept } from '../../src/coach/chat';
+import { localCoachReply, newTalk } from '../../src/coach/send';
 import type { Engine } from '../../src/engine/engine';
 import { addDays } from '../../src/engine/time';
 import { weekPlan } from '../../src/engine/week';
@@ -178,4 +179,24 @@ it('weights at home are no bar to hang from, and a "no" on a later day gets a pl
   await q.say('Build muscle', 'Jo', 'Just start, ask me the rest another day', 'In a gym'); await q.add(); await q.nextDay(); await q.say('Never');
   expect((await q.nextDay())?.a?.ask).toBe('hurt');
   expect(await q.say('No, nothing')).toMatchObject({ text: 'Good to know, thanks.' });
+});
+it('a weigh-in or a practice told in the middle is logged, never taken as their goal', async () => {
+  const p = await friend('en');
+  expect(await p.say('I weigh 81.9 kg')).toMatchObject({ ask: 'goal', text: 'What are you after?' });
+  expect(p.e.all('bodyweight').map((w) => w.kg)).toEqual([81.9]);
+  expect(p.chat.msgs.at(-1)?.a?.did.map((d) => d.label).join()).toContain('81.9');
+  expect(p.notes()).toEqual([]);
+  expect(await p.say('Lose fat', 'I ran 5 km today')).toMatchObject({ ask: 'name' });
+  expect(p.e.all('activity')).toHaveLength(1);
+  // the next day the question is not repeated under everything they log
+  await p.nextDay(); await p.say('Bo', 'Just start, ask me the rest another day', 'In a gym'); await p.add();
+  expect((await p.nextDay())?.a?.ask).toBe('level');
+  expect(await p.say('60 g oats')).toMatchObject({ ask: undefined, text: expect.not.stringContaining('?') });
+  expect(await p.say('Never')).toMatchObject({ text: expect.stringContaining('few sets') });
+});
+it('with the Coach there, their weight is its answer to work with, not only a weigh-in', async () => {
+  const c = clock(Date.parse(`${TODAY}T18:00:00+01:00`)), { e } = await fresh({ c }); open.push(e);
+  const reply = (topic: 'body' | 'count', text: string) => localCoachReply(e, { ...newTalk(), met: { asked: ['goal', topic], open: topic, day: TODAY } }, text, c.now(), 'en', { today: TODAY, tz: TZ });
+  expect(reply('body', 'I weigh 82 kg')).toBeUndefined();
+  expect(reply('count', '60 g oats')).toMatchObject({ ask: 'count', say: expect.stringContaining('keep track') });
 });
