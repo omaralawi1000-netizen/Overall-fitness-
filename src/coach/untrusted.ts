@@ -60,8 +60,10 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
 export const ADVICE = new RegExp(`${W0}(?:thinking (?:of|about)|considering|consider (?:skipping|moving)|overvejer|tænker på at|should (?:i|we)|shall (?:i|we)|would (?:i|it|that|this)|will (?:it|that|this)|is it|is that|do you think|what if|what about|how about|if i|worth it|good idea|skal (?:jeg|vi)|bør (?:jeg|vi)|burde (?:jeg|vi)|er det|vil det|ville det|synes du|tror du|hvad hvis|hvad med|hvis jeg)${W1}`, 'iu');
 /** the person's words say not to do something ("don't remember this", "ikke gem det") */
 export const saysNotTo = (text: string) => { NOT_ASKED.lastIndex = 0; return NOT_ASKED.test(told(text)); };
+/** "can't you just move it", "kan du ikke bare flytte det" asks for it */
+const polite = (text: string) => text.replace(/(?<!\p{L})(?:(?:kan|kunne|vil|ville) du ikke|(?:can|couldn|won|why don)['’]?t you)(?= (?:(?:bare|lige|godt|just) )*(?:flyt|ryk|skub|byt|sæt|læg|log|tilføj|skriv|move|push|shift|swap|put|add)\p{L}*(?!\p{L}))/giu, ' ');
 /** "I never logged yesterday's wrestling" tells what is missing, "don't put it on today" says which day it is: neither forbids the log */
-const told = (text: string) => text.replace(FORGOT, ' ').replace(/(?<!\p{L})(?:I|we|jeg|vi)(?:['’]ve| have| had| har| havde| fik)?(?: just| lige)? (?:never|not|didn['’]t|haven['’]t|ikke|aldrig)(?!\p{L})/giu, ' ')
+const told = (text: string) => polite(text).replace(FORGOT, ' ').replace(/(?<!\p{L})(?:I|we|jeg|vi)(?:['’]ve| have| had| har| havde| fik)?(?: just| lige)? (?:never|not|didn['’]t|haven['’]t|ikke|aldrig)(?!\p{L})/giu, ' ')
   .replace(/(?:don['’]t|do not|not|ikke) (?:put|log|count|skriv|sæt|læg)\p{L}* (?:it |that |den |det )?(?:on|under|for|til|på|i) (?:today|yesterday|i dag|i går|dag|går)(?!\p{L})/giu, ' ');
 /** A separate imperative can follow an advice request. Keep "should I drink and log it?" as one question. */
 function requestClauses(text: string): string[] {
@@ -145,7 +147,7 @@ const TOLD_TOO = /^(?:(?:and|but|because|og|men|fordi|for|så|so) )*(?:i|we|jeg|
  * was said, and how much, is the model's to read: this only stops a pure question, a what-if and a "don't log it".
  */
 export const tells = (name: Proposal['name'], text: string): boolean =>
-  (!saysNotTo(text) || name === 'delete_entry' || name === 'undo_last' || (name === 'log_food' ? words(LOGS) : ASK_FOR[name]).test(text.replace(NOT_ASKED, ' '))) && text.replace(NOT_ASKED, ' ').split(/(?<=[!?\n])\s*|(?<=\.)(?!\d)\s*/u).some((sentence) => {
+  (!saysNotTo(text) || name === 'delete_entry' || name === 'undo_last' || (name === 'log_food' ? words(LOGS) : ASK_FOR[name]).test(text.replace(NOT_ASKED, ' '))) && polite(text).replace(NOT_ASKED, ' ').split(/(?<=[!?\n])\s*|(?<=\.)(?!\d)\s*/u).some((sentence) => {
     const parts = sentence.split(/,(?!\d)\s*/u).filter((x) => /[\p{L}\d]/u.test(x));
     // "would two eggs, a banana and skyr be enough?" is one question; "how's my protein, I just had 3 eggs" also tells
     return !!parts.length && (!ASKING.test(parts[0]) || parts.slice(1).some((x) => TOLD_TOO.test(x)));
@@ -164,6 +166,8 @@ const NOT_SAVED = /(?<!\p{L})(?:not|nothing|never|isn['’]t|haven['’]t|hasn['
 const BY_ITSELF = words('watch|by itself|uret|ur|af sig selv'), ALREADY = words('already|allerede'), MEASURED = words('sle(?:ep|pt)|nights?|hours?|steps|søvn|sov|nat(?:ten)?|timers?|skridt');
 /** "your last logged bench", "5 logged sessions", "only two days were logged": what is there, not what it did now */
 const DESCRIBES = /(?<!\p{L})(?:your|the|last|latest|first|few|\d+|of|every|each|one|two|three|these|those|any|with|as|dine?|dit|de|den|det|sidste|seneste|første|\d+|af|hver|to|tre|med|som) (?:logged|saved|noted|recorded|loggede|gemte|noterede|registrerede)(?!\p{L})|(?<!\p{L})(?:\d+|no|none|nothing|ingen|intet) (?:\p{L}+ )?(?:logged|recorded|logget|registreret)(?= (?:this|last|in|on|since|so far|yet|denne|i|siden|endnu))|(?<!\p{L})(?:was|were|been|is|are|blev|var|er) (?:only |just |last |kun |sidst )?(?:logged|recorded|logget|registreret) (?:on|in|since|before|last|at|for|as|i|siden|før|sidste|som)(?!\p{L})/giu;
+/** the message is about whether things are saved ("is my stuff saved?", "du siger, det er gemt"): then the answer is about what stands, not about what it did now */
+export const aboutSaved = (text: string): boolean => /(?<!\p{L})(?:is|are|it['’]?s|was|were|not|nothing|er|var|blev|bliver|ikke|intet)(?: [\p{L}'’]+){0,4} (?:saved|gemt)(?!\p{L})/iu.test(text);
 /** the sentences of an answer that say something was written down now ("Protein bar logged.", "Den er gemt") */
 export const saysSaved = (say: string): string[] => sentencesOf(say).filter((x) => SAYS_SAVED.test(x.replace(DESCRIBES, ' ')) && !NOT_SAVED.test(x) && !/\?\s*$/u.test(x) && !BY_ITSELF.test(x) && !(ALREADY.test(x) && MEASURED.test(x)));
 /** A volunteered answer whose subject matches the outstanding question can close that one experiment. */

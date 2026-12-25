@@ -7,12 +7,13 @@
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
 import type { Photo } from './photo';
+import { MARKS, type Mark } from './first-questions';
+import type { Met } from './first-talk';
 import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { sameLift } from './own-log';
 import { recountFoods, recountToday } from './recount';
 import type { Page } from './app-guide';
-import { inApp } from './in-app';
 import { commandScope, planFits, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, FoodLog, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
@@ -22,14 +23,15 @@ import { buildFacts, renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { privateTurn } from './privacy';
-import { aboutFood, asksFor, tells, tellsPlan, saysSport, corrects, fence, gate, checkInReport, hintsAt, numbersIn, saysNotTo, saysSaved, type UntrustedSource } from './untrusted';
+import { saidSo } from './change-plan';
+import { aboutFood, asksFor, tells, tellsPlan, corrects, fence, gate, checkInReport, hintsAt, numbersIn, saysNotTo, saysSaved, aboutSaved, type UntrustedSource } from './untrusted';
+import { settingsIn } from '../engine/log';
 import { deepEqual, newId } from '../engine/util';
 import { budgetNote, weekBudget } from './week';
 import { invitesQuietTopics } from './check-in';
 import type { OpenPick } from './local-log';
 import { listLines, plainDates, sentencesOf } from './language';
 import { readSport } from '../engine/parse/sport';
-import { sportNamed } from '../engine/week-words';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
 export const CHARTS = ['weight-trend', 'kcal-days', 'protein-days', 'sessions-weeks', 'volume-weeks', 'sport-weeks', 'lift-progress'] as const;
@@ -165,6 +167,9 @@ export const REPLY_SCHEMA = {
   propertyOrdering: ['say', 'actions', 'show', 'sources'],
 };
 
+/** The same reply while they are getting to know each other: `show` can also name the question it asks (first-talk.ts). */
+export const FIRST_TALK_SCHEMA: typeof REPLY_SCHEMA = { ...REPLY_SCHEMA, properties: { ...REPLY_SCHEMA.properties, show: { type: 'string', enum: ['none', ...CHARTS, ...MARKS.map((m) => `ask-${m}`)], description: 'the name of the question this reply asks (ask-goal, ask-days…), ask-later when they want to start now, ask-done for the closing summary; otherwise none, or a chart that explains it better than words' } } };
+
 export interface CoachTurn {
   role: 'person' | 'coach';
   text: string;
@@ -236,7 +241,9 @@ export function moreRequest(sheet: FactSheet, convo: CoachTurn[], short: string,
 }
 
 export interface ModelReply {
-  say: string; actions: ({ how: 'do' | 'offer' } & Proposal)[]; show?: Chart; sources?: Guideline['id'][];
+  say: string; actions: ({ how: 'do' | 'offer' } & Proposal)[]; show?: Chart; /** the question of the first talk it asks */ ask?: Mark; sources?: Guideline['id'][];
+  /** how far the first talk is after this answer, when the phone gave it (local-first-talk.ts) */
+  met?: Met;
   /** a page the answer opens with a button (in-app.ts `open`), put in by the phone */
   open?: Page;
   /** "do" actions dropped as broken: the text may claim them, so they count as failed when shown (Codex, PR #81) */
@@ -272,10 +279,11 @@ export function readReply(raw: unknown): { reply: ModelReply; dropped: string[] 
     else actions.push({ how, ...p });
   }
   const show = CHARTS.includes(o.show as Chart) ? (o.show as Chart) : undefined;
-  if (o.show !== undefined && o.show !== 'none' && !show) dropped.push(`unknown chart ${String(o.show)}`);
+  const ask = MARKS.find((m) => o.show === `ask-${m}`);
+  if (o.show !== undefined && o.show !== 'none' && !show && !ask) dropped.push(`unknown chart ${String(o.show)}`);
   const ids = new Set<string>(KNOWLEDGE.map((g) => g.id));
   const sources = (Array.isArray(o.sources) ? o.sources : []).filter((x): x is Guideline['id'] => { const ok = typeof x === 'string' && ids.has(x); if (!ok) dropped.push(`unknown source ${String(x)}`); return ok; }).slice(0, 2);
-  return { reply: { say: o.say.trim(), actions, ...(show ? { show } : {}), ...(sources.length ? { sources: [...new Set(sources)] } : {}), ...(brokenDo.length ? { brokenDo } : {}) }, dropped };
+  return { reply: { say: o.say.trim(), actions, ...(show ? { show } : {}), ...(ask ? { ask } : {}), ...(sources.length ? { sources: [...new Set(sources)] } : {}), ...(brokenDo.length ? { brokenDo } : {}) }, dropped };
 }
 
 export interface Offer { id: string; label: string; proposal: Proposal; targetScope?: TargetScope; planScope?: PlanScope; foodRev?: number; memoryRev?: number; workoutScope?: WorkoutScope; checkInPermission?: string }
@@ -286,6 +294,8 @@ export interface Shown {
   /** Apply buttons, each checked against the current state; applied later through `apply` */
   offers: Offer[];
   show?: Chart;
+  /** the question of the first talk it asks */
+  ask?: Mark;
   /** a button to a page of the app */
   open?: Page;
   /** source chips: the knowledge-pack guidelines the answer relied on, each with its checked sources */
@@ -346,6 +356,10 @@ const TALLY = /(?<!\p{L})(?:total|left|remaining|leaves|leaving|still need|bring
 const DONE_WORDS = /(?<!\p{L})(?:moved|skipped|started|cancell?ed|dropped|cleared|shifted|rescheduled|changed|updated|removed|deleted|flyttet|rykket|sprunget|droppet|aflyst|startet|ændret|rettet|slettet|fjernet|glemt|er i gang|is now|er nu)(?!\p{L})/iu;
 const withoutDone = (say: string): string =>
   say.split(/\n+/).map((line) => sentencesOf(line).filter((x) => /\?\s*$/u.test(x) || !(DONE_WORDS.test(x) && !/(?<!\p{L})(?:not|nothing|never|haven['’]t|hasn['’]t|isn['’]t|ikke|intet|if|once|when|hvis|når)(?!\p{L})/iu.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
+/** "It's in your plan, and you can undo it", under a button nobody has tapped yet */
+const PUT_IN = /(?<!\p{L})(?:(?:er|is) (?:nu |now )?(?:sat ind|lagt ind|in your plan)|du kan fortryde|you can undo)(?!\p{L})/iu;
+const withoutPutIn = (say: string): string =>
+  say.split(/\n/).map((line) => sentencesOf(line).filter((x) => !PUT_IN.test(x)).join(' ').trim()).join('\n').trim();
 const withoutTally = (say: string): string =>
   say.split(/\n+/).map((line) => sentencesOf(line).filter((x) => !(TALLY.test(x) && /\d/u.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
 
@@ -674,7 +688,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     // "set protein to 180", then "hmm 175"
     const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
     const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
-    const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? proposal.steps.every((x) => inApp(x.change)) || tellsPlan('change_plan', ctx.personText) || (proposal.steps.every((x) => x.change === 'also' && !!sportNamed(x.to || x.routine)) && saysSport(ctx.personText)) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
+    const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? saidSo(proposal.steps, ctx.personText) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
     const checked = agreed || amountAnswer || local || (trusted && !recipe) ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
@@ -724,7 +738,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   if (failed.length && failed.every((f) => f.name === 'remember' && !expiredMemoryQuestion(f.reason, ctx.lang)) && !asksFor('remember', ctx.personText) && withoutClaims(reply.say, did.map((d) => d.name))) { failed.length = 0; dropped = unasked = true; }
   // some changes may have gone through before one failed: then say so, never "nothing was changed" (Codex, PR #81)
   // a "do" that became an Apply button: the text must not say it already happened (Codex, PR #81)
-  let text = reply.say;
+  let text = offers.length && did.every((d) => d.name === 'remember') ? withoutPutIn(reply.say) : reply.say;
   const completed = did.map((d) => d.name);
   const da = ctx.lang === 'da';
   const sentences = sentencesOf(text);
@@ -732,10 +746,10 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // "Protein bar logged." with an empty list of actions: it was asked once more already (slips.ts), and nothing was saved
   // "is it a good idea to swap this? I already press a lot" tells nothing to save, so "your bench is logged at 95" stays (tour, 24 Dec)
   const toldFood = tells('log_food', ctx.personText) && (!ctx.personText.includes('?') || /\d|(?<!\p{L})(?:had|ate|eaten|drank|spiste|spist|drak|drukket|fik|fået)(?!\p{L})/iu.test(ctx.personText));
-  const empty = !reply.actions.length && !did.length && !ctx.lastDid?.length && toldFood ? saysSaved(text) : [];
+  const empty = !reply.actions.length && !did.length && !ctx.lastDid?.length && toldFood && reply.ask !== 'done' && !aboutSaved(ctx.personText) && !asksFor('remember', ctx.personText) ? saysSaved(text) : [];
   if (failed.length) text = couldNot(failed, did.length > 0, ctx.lang);
-  else if (empty.length) text = [...sentences.filter((x) => !empty.includes(x)), sentences.some((x) => /\?\s*$/u.test(x)) ? '' : da ? 'Jeg har ikke gemt noget af det. Sig det igen, så gør jeg det.' : "I haven't saved any of that. Say it once more and I will."].filter(Boolean).join(' ');
-  else if (waiting || unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
+  else if (empty.length) text = [text.split('\n').map((line) => sentencesOf(line).filter((x) => !empty.includes(x)).join(' ')).join('\n').trim(), sentences.some((x) => /\?\s*$/u.test(x)) ? '' : da ? 'Jeg har ikke gemt noget af det. Sig det igen, så gør jeg det.' : "I haven't saved any of that. Say it once more and I will."].filter(Boolean).join(' ');
+  else if (waiting || !aboutSaved(ctx.personText) && unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
       sentences.some((part) => /\b(?:now|lige nu)\b/iu.test(part) && unbackedClaims(part, completed).length) ||
       CLAIMS.some(([re, kinds]) => re.test(text) && kinds.some((kind) => asksFor(kind, ctx.personText))))) {
     // Keep useful coaching sentences when the model also claims an unverified write.
@@ -757,7 +771,9 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   }
   // Only the stored receipt may name the changed amount, food or session. Preserve independent coaching advice.
   if (did.length && !failed.length) text = withoutClaims(text, []);
-  if (!failed.length) text = groundTargetStatements(text, ctx.sheet.person.targets, did.map(d => d.proposal), ctx.personText, ctx.lang);
+  // targets worked out this turn count as they stand now
+  const targets = did.length ? Object.entries(settingsIn(e.allRecords())?.targets ?? {}).flatMap(([k, value]) => (typeof value === 'number' ? [{ id: `target.${k}`, value }] : [])) : ctx.sheet.person.targets;
+  if (!failed.length) text = groundTargetStatements(text, targets, did.map(d => d.proposal), ctx.personText, ctx.lang);
   if (did.length && !failed.length) {
     const guesses = reply.actions.flatMap((a) => (a.how === 'do' && a.name === 'log_food' ? [a] : [])), foods = did.flatMap((d) => (d.proposal.name === 'log_food' ? [d.proposal] : []));
     if (guesses.length === foods.length) text = recountFoods(text, foods.map((now, i) => ({ was: guesses[i], now })), ctx.lang);
@@ -768,5 +784,5 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // a workout that just began is one tap away
   const opened = reply.open ?? (did.some((d) => d.name === 'start_workout' || (d.proposal.name === 'change_plan' && d.proposal.steps.some((s) => s.change === 'start'))) ? 'workout' : undefined);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
-  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(opened ? { open: opened } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
+  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(reply.ask && !failed.length && (reply.ask === 'later' || reply.ask === 'done' || text.includes('?')) ? { ask: reply.ask } : {}), ...(opened ? { open: opened } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
 }

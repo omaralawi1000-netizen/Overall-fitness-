@@ -18,8 +18,8 @@ export const SPORT_WORDS: Record<ActivityType, Words> = {
 /** The sport inside a sentence: "run", "football", "MMA". */
 export const sportText = (t: ActivityType, lang: keyof Words) => { const w = SPORT_WORDS[t][lang]; return /[A-ZÆØÅ].*[A-ZÆØÅ]/u.test(w) ? w : w.toLowerCase(); };
 
-const ALSO: Partial<Record<ActivityType, string[]>> = { wrestling: ['wrestle', 'brydetræning', 'bryde'], run: ['running', 'løbetur', 'løbe'], walk: ['walking'], cycle: ['bike', 'biking', 'cykeltur', 'cykle'], swim: ['swimming', 'svømme'], hike: ['hiking'],
-  football: ['soccer'], basketball: ['basket'], volleyball: ['volley'], padel: ['paddel'], bjj: ['(?:brazilian )?jiu[- ]?jitsu'], climbing: ['bouldering'], dance: ['dancing', 'dansetræning'] };
+const ALSO: Partial<Record<ActivityType, string[]>> = { wrestling: ['wrestle', 'brydetræning', 'bryde', 'bryder(?! (?:mig|sig|dig))'], run: ['running', 'løbetur', 'løbe', 'løber'], walk: ['walking'], cycle: ['bike', 'biking', 'cycle', 'cykeltur', 'cykle', 'cykler'], swim: ['swimming', 'svømme', 'svømmer'], hike: ['hiking'],
+  football: ['soccer'], basketball: ['basket'], volleyball: ['volley'], padel: ['paddel'], bjj: ['(?:brazilian )?jiu[- ]?jitsu'], climbing: ['bouldering', 'climb', 'klatrer'], dance: ['dancing', 'dansetræning', 'danser'] };
 /** The sport a message names, in English or Danish. */
 export const sportNamed = (text: string): ActivityType | undefined => (Object.keys(SPORT_WORDS) as ActivityType[]).find((t) => t !== 'other' &&
   [SPORT_WORDS[t].en, SPORT_WORDS[t].da, ...(ALSO[t] ?? [])].some((w) => new RegExp(`(?<!\\p{L})${w}(?:en|et)?(?!\\p{L})`, 'iu').test(text)));
@@ -46,7 +46,7 @@ export function dayWord(day: string, today: string, l: L): string {
   return Math.abs(n) < 7 ? name : `${name} ${Number(day.slice(8))}${l === 'da' ? '.' : ''} ${MONTH[l][Number(day.slice(5, 7)) - 1]}`;
 }
 const onDay = (day: string, today: string, l: L) => { const w = dayWord(day, today, l); return l === 'en' && diffDays(day, today) !== 0 && diffDays(day, today) !== 1 ? `on ${w}` : w; };
-const onDays = (wds: number[], l: L) => (l === 'en' ? `on ${list(wds.map((wd) => `${DAY.en[wd]}s`), l)}` : `om ${list(wds.map((wd) => `${DAY.da[wd]}en`), l)}`);
+export const onDays = (wds: number[], l: L) => (l === 'en' ? `on ${list(wds.map((wd) => `${DAY.en[wd]}s`), l)}` : `om ${list(wds.map((wd) => `${DAY.da[wd]}en`), l)}`);
 
 const nameOf = (i: PlannedItem) => (l: L) => (i.routine ? i.routine.name : sportText(i.sport!, l));
 const planOf = (records: AnyRecord[]) => records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
@@ -69,8 +69,9 @@ function repeating(records: AnyRecord[]): Map<string, { name: Name; wds: number[
 /** The whole week as it repeats: "Push on Tuesdays, wrestling on Mondays and Wednesdays at 18:30". */
 export function wholeWeek(records: AnyRecord[]): Words {
   const days = [...repeating(records)], times = planOf(records)?.sportTimes ?? {};
-  const at = (id: string, wds: number[], l: L) => { const t = new Set(wds.map((wd) => times[wd]?.[id as ActivityType])), [one] = t; return t.size === 1 && one ? ` ${l === 'en' ? 'at' : 'kl.'} ${one}` : ''; };
-  return days.length ? both((l) => upper(list(days.map(([id, x]) => `${x.name(l)} ${onDays(x.wds, l)}${at(id, x.wds, l)}`), l))) : { en: 'The week is empty', da: 'Ugen er tom' };
+  // a match on a day of its own has another time than the practices: "on Tuesdays and Thursdays at 17:30 and on Sundays"
+  const when = (id: string, wds: number[], l: L) => { const by = new Map<string, number[]>(); for (const wd of wds) { const t = times[wd]?.[id as ActivityType] ?? ''; by.set(t, [...(by.get(t) ?? []), wd]); } return list([...by].map(([t, on]) => `${onDays(on, l)}${t ? ` ${l === 'en' ? 'at' : 'kl.'} ${t}` : ''}`), l); };
+  return days.length ? both((l) => upper(list(days.map(([id, x]) => `${x.name(l)} ${when(id, x.wds, l)}`), l))) : { en: 'The week is empty', da: 'Ugen er tom' };
 }
 
 /** Null when there is nothing to warn about (a new routine, a rename). */

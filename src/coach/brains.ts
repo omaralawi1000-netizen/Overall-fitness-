@@ -29,6 +29,8 @@ export type Provider = 'anthropic' | 'openai' | 'google';
 /** full: the 40-bullet rulebook (COACH_RULES); short: the 16-bullet one (LIGHT_RULES), the same acting, showing, safety,
  * untrusted-input and voice lines without the answer-style bullets */
 export type Rulebook = 'full' | 'short';
+/** the cause of an answer that failed because nothing got through */
+export const OFFLINE = 'offline';
 export type Effort = 'low' | 'medium' | 'high';
 
 /** One line this model gets after its rulebook, for a failure measured on it alone. */
