@@ -484,7 +484,9 @@ export function coachChat(o: ChatOptions) {
      */
     answer(text: string, onTier?: (tier: Tier, model: string) => void, live: Live = {}): Promise<Answered> {
       const opts = { ...live, ...(live.of ? { requestId: live.of } : {}) }, own = live.of ? beside(text) : undefined;
-      return own ? runAnswer(text, onTier, opts, own) : inTurn(() => runAnswer(text, onTier, opts));
+      if (!own) return inTurn(() => runAnswer(text, onTier, opts));
+      inLine++;
+      return runAnswer(text, onTier, opts, own).finally(() => { inLine--; });
     },
 
     /** food lines waiting for internet */
@@ -624,7 +626,7 @@ export function coachChat(o: ChatOptions) {
     async recoverPending(): Promise<Msg[]> {
       // an answer still running in this app (the Coach closed and opened again meanwhile) stores its own result: leave its
       // waiting mark alone, or a crash after its writes but before its answer would lose the receipt (Codex, 13 Dec)
-      if (talk.guest || busy) return [];
+      if (talk.guest || inLine) return [];
       const e = o.engine();
       const added: Msg[] = [];
       let changed = false;
@@ -698,7 +700,7 @@ export function coachChat(o: ChatOptions) {
 
     /** The kept talk was changed from outside (a backup came in): the open one is read again, else its next save would write over it. */
     reread(): void {
-      if (busy) return; // a message of his is kept already, so the backup left this talk alone
+      if (inLine) return; // a message of his is kept already, so the backup left this talk alone
       talk = o.kept.get<Talk>(CHAT_KEYS.talk, newTalk());
       msgs = [...o.kept.get<Msg[]>(CHAT_KEYS.msgs, []), ...msgs.filter((m) => m.transient)];
       last = null;
@@ -706,7 +708,7 @@ export function coachChat(o: ChatOptions) {
 
     /** A new conversation. False while an answer is on its way: it would land, and could act, in the new talk. */
     reset(): boolean {
-      if (busy) return false;
+      if (inLine) return false;
       if (!archive(o.kept, persistMsgs())) return false; // could not be kept first: nothing is cleared
       talk = { ...newTalk(), ...(talk.met ? { met: talk.met } : {}) }; msgs = []; last = null; keep();
       return true;

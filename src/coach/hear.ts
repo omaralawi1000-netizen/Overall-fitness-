@@ -22,8 +22,8 @@ export interface HearOptions {
   words: (text: string) => void;
   /** he is done: this goes to the Coach */
   line: (text: string) => void;
-  /** it ended without sending; the words heard stay in the field */
-  ended: (why: NotSent) => void;
+  /** it ended without sending; the words heard so far stay in the field */
+  ended: (why: NotSent, words: string) => void;
   state: (now: Hearing) => void;
   /** how long the phone may take over the last words once he tapped stop */
   patience?: number;
@@ -46,7 +46,7 @@ export function hearing(o: HearOptions) {
   const to = (x: Hearing) => { if (on !== x) { on = x; o.state(x); } };
   const all = () => joined(parts, now).trim();
   const over = () => { clearTimeout(timer); o.ear.cancel(); to('off'); };
-  const send = () => { const line = all().replace(/([^.])\.$/u, '$1'); over(); if (line) o.line(line); else o.ended('nothing'); };
+  const send = () => { const line = all().replace(/([^.])\.$/u, '$1'); over(); if (line) o.line(line); else o.ended('nothing', ''); };
   return {
     start() {
       if (on !== 'off') return;
@@ -63,7 +63,7 @@ export function hearing(o: HearOptions) {
       timer = setTimeout(send, o.patience ?? 2500);
     },
     /** Not wanted after all, or he goes on typing: nothing is sent. What to do with the words is the screen's. */
-    cancel: over,
+    cancel() { if (on !== 'off') over(); },
     heard({ what, text }: HeardNow) {
       if (on === 'off') return;
       const x = { what, text: asTyped(text) };
@@ -76,7 +76,7 @@ export function hearing(o: HearOptions) {
       } else if (x.what === 'failed') {
         if (stopping && all()) { send(); return; }
         const why: NotSent = x.text === 'nothing' ? (all() ? 'more' : 'nothing') : x.text === 'permission' || x.text === 'network' ? x.text : 'failed';
-        over(); o.ended(why);
+        over(); o.ended(why, all());
       }
     },
   };

@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Home } from './home/Home';
 import { CoachLayer } from './coach/CoachScreen';
+import { keepCatchingUp } from './coach/session';
 import { useAutoBackup } from './data/autoBackup';
 import { useLiveWorkout } from './data/liveWorkout';
 import { useTrainReminder } from './data/trainReminder';
@@ -44,6 +45,8 @@ export default function App() {
   useTrainReminder();
   // the watch's numbers in, weight and food out, once it is connected (src/native/data/watch.ts)
   useWatch();
+  // a food line said to the Coach without internet is logged once there is some (src/native/coach/session.ts)
+  useEffect(keepCatchingUp, []);
   // test builds only: the emulator rehearsals' backup steps (src/native/data/proofRunner.ts)
   useProofRunner();
   // You is a page pushed over whatever shows (the glyph at the home's top right), not a tab (DESIGN.md 7)
