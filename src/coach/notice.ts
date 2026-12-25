@@ -150,7 +150,7 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
 
   // ── new here, and the first talk stopped halfway ──
   const talk = toAsk(d.records, met), ask = nextQuestion(d.records, met, env.lang);
-  if (ask && !(quiet.has('food') && ['count', 'body', 'eating'].includes(ask.topic))) out.push({ id: `start:${ask.topic}`, text: `${talk?.going ? L('We got this far.', 'Vi nåede hertil.') : L('One more thing I’d like to know.', 'Der er én ting mere, jeg gerne vil vide.')} ${ask.text}`, ask: ask.topic });
+  if (ask) out.push({ id: `start:${ask.topic}`, text: `${talk?.going ? L('We got this far.', 'Vi nåede hertil.') : L('One more thing I’d like to know.', 'Der er én ting mere, jeg gerne vil vide.')} ${ask.text}`, ask: ask.topic });
   else if (talk && !talk.week && !ask && met?.said) add('start:week', L('Your first week isn’t in yet. Here it is, made from what you told me.', 'Din første uge er ikke lagt ind endnu. Her er den, lavet ud fra det, du har fortalt mig.'), firstWeek(d.records, met));
   else if (talk && !talk.week && !ask) add('start:week', L('Your first week isn’t made yet. Should I make it from what you’ve told me?', 'Din første uge er ikke lavet endnu. Skal jeg lave den ud fra det, du har fortalt mig?'));
 

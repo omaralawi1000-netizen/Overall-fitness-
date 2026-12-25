@@ -58,6 +58,7 @@ describe('the first talk', () => {
     await p.say('app', 'food_targets', 'keep', '82 kg, 181 cm, 22 years, male').save();
     expect(note()).not.toContain('- ask-body');
     expect(note({ asked: [], done: true })).toBe('');
+    expect(note()).not.toMatch(/- ask-(?:eating|watch)/u);
   });
   it('a question passed over is settled, a jump past the week leaves the week open', () => {
     const met = metAfter([], undefined, { ask: 'days', wrote: false }, TODAY)!;
@@ -77,6 +78,20 @@ describe('the first talk', () => {
     expect(firstTalkNote(p.all(), later, addDays(TODAY, 1))).toMatch(/^STILL TO LEARN[\s\S]*ask-name/u);
     expect(notices(p.all(), p.env(), () => true, [], later).find((n) => n.ask)).toMatchObject({ id: 'start:name', text: 'One more thing I’d like to know. What should I call you?' });
     expect(notices(p.all(), p.env(), () => true, [], { ...later, done: true }).find((n) => n.ask)).toBeUndefined();
+  });
+  it('what to do with an answer stands there when the answer comes, a follow-up and a later day included', async () => {
+    const p = await friend(), asked: Met = { asked: ['goal', 'name', 'now'], open: 'now' };
+    expect(firstTalkNote(p.all(), asked, TODAY)).toMatch(/was ask-now[\s\S]*paste it here/u);
+    expect(firstTalkNote(p.all(), metAfter([], asked, { wrote: false }, TODAY), TODAY)).toMatch(/was ask-now[\s\S]*never one of yours/u);
+    expect(firstTalkNote(p.all(), { asked: TOPICS, later: true, day: TODAY, open: 'watch' }, TODAY)).toMatch(/was ask-watch[\s\S]*open health/u);
+  });
+  it('summed up: what waits for a day of its own still comes, what was passed over never does, and no food means no food', async () => {
+    const p = await friend(), met = metAfter([], { asked: ['goal', 'name'] }, { ask: 'done', wrote: false }, TODAY)!;
+    expect(met).toMatchObject({ later: true });
+    expect(firstTalkNote(p.all(), met, addDays(TODAY, 1))).toMatch(/ask-eating/u);
+    await p.say('app', 'quiet', 'food', 'yes').save();
+    expect(firstTalkNote(p.all(), met, addDays(TODAY, 1))).toMatch(/ask-watch/u);
+    expect(firstTalkNote(p.all(), undefined, TODAY)).not.toMatch(/- ask-(?:count|body)/u);
   });
   it('a week made in a hurry leaves how long they have lifted and what hurts to ask, a normal one nothing', () => {
     const left = (met: Met) => TOPICS.filter((t) => forWeek(t) && !met.asked.includes(t));

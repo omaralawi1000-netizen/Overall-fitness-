@@ -9,6 +9,8 @@ interface Question {
   picks?: { en: string[]; da: string[] };
   /** more than one can be right */
   many?: true;
+  /** nothing on the first day hangs on it: it comes on a day after, so the first talk stays about seven minutes */
+  wait?: true;
 }
 const DAYS = { en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], da: ['Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag', 'Søndag'] };
 
@@ -38,12 +40,12 @@ const WEEK = {
     picks: { en: ['About half an hour', 'About 45 minutes', 'About an hour', 'As long as it takes'], da: ['Cirka en halv time', 'Cirka 45 minutter', 'Cirka en time', 'Så lang tid det tager'] },
   },
   place: {
-    learn: 'where, and what is there: it decides the exercises',
+    learn: 'where: it decides the exercises. At home with weights, which ones is a follow-up',
     ask: { en: 'Where will you train?', da: 'Hvor vil du træne?' },
     picks: { en: ['In a gym', 'At home with weights', 'At home without anything', 'Outside'], da: ['I et center', 'Hjemme med vægte', 'Hjemme uden noget', 'Udenfor'] },
   },
   level: {
-    learn: 'how long they have lifted, and if they do, what they lift now: it decides how many sets and how hard the exercises are. Put a weight they name on its exercise with do_in_app exercise_note once the week has it ("60 kg x 8 now")',
+    learn: 'how long they have lifted: it decides how many sets and how hard the exercises are. If they lift, what they lift now is a follow-up; put a weight they name on its exercise with do_in_app exercise_note once the week has it ("60 kg x 8 now")',
     ask: { en: 'How long have you lifted weights?', da: 'Hvor længe har du styrketrænet?' },
     picks: { en: ['Never', 'Less than a year', 'One to three years', 'More than three years'], da: ['Aldrig', 'Under et år', 'Et til tre år', 'Mere end tre år'] },
   },
@@ -67,17 +69,13 @@ const THEIRS = {
     picks: { en: ['No time', 'I got bored', 'I saw no results', 'I forgot about it', 'I got hurt', 'I never stopped'], da: ['Ingen tid', 'Det blev kedeligt', 'Jeg så ingen resultater', 'Jeg glemte det', 'Jeg blev skadet', 'Jeg er aldrig stoppet'] }, many: true,
   },
   count: {
-    learn: 'whether they want to log food: all of it, only protein (nothing to set; their weight is then enough for the next one), or not at all. Not at all: do_in_app quiet food, and leave out the questions about eating and body, unless their goal is weight',
+    learn: 'whether they want to log food: all of it, only protein (nothing to set; their weight is then enough for the next one), or not at all. Not at all: do_in_app quiet food',
     ask: { en: 'Do you want to keep track of what you eat?', da: 'Vil du holde øje med, hvad du spiser?' },
     picks: { en: ['Yes, everything', 'Only protein', 'No, not at all'], da: ['Ja, det hele', 'Kun protein', 'Nej, slet ikke'] },
   },
   body: {
     learn: 'their weight, height, age and sex, all in this one question: do_in_app food_targets at once, told yes, never set_target, and say what they get and that it is a start',
     ask: { en: 'To work out how much you should eat: what are your weight, height, age and sex?', da: 'Så jeg kan regne ud, hvor meget du skal spise: hvad er din vægt, højde, alder og dit køn?' },
-  },
-  eating: {
-    learn: 'what they eat on a normal day, and what they do not eat: food you suggest is built on that (remember)',
-    ask: { en: 'What do you eat on a normal day, and is there anything you don’t eat?', da: 'Hvad spiser du på en normal dag, og er der noget, du ikke spiser?' },
   },
   life: {
     learn: 'what their days are like, work, school, shifts, sleep: when training fits, and which day should be the light one (remember)',
@@ -89,15 +87,21 @@ const THEIRS = {
     ask: { en: 'How should I talk to you?', da: 'Hvordan skal jeg tale til dig?' },
     picks: { en: ['Straight, no wrapping', 'Friendly and patient', 'Push me hard', 'Only when I ask'], da: ['Direkte, uden omsvøb', 'Venligt og tålmodigt', 'Pres mig', 'Kun når jeg spørger'] },
   },
-  watch: {
-    learn: 'whether they wear a watch: then do_in_app open health, and say only what do_in_app how "watch" says about it',
-    ask: { en: 'Do you wear a watch that measures sleep and training?', da: 'Går du med et ur, der måler søvn og træning?' },
-    picks: { en: ['Yes', 'No'], da: ['Ja', 'Nej'] },
-  },
   dates: {
     learn: 'anything in the coming weeks that gets in the way or that they train for, a trip, exams, a match: a break in the plan, a date on the goal, or remember with its days; a month they name is the next one to come, with its year',
     ask: { en: 'Is anything coming up in the next weeks: a trip, exams, a match?', da: 'Sker der noget i de næste uger: en rejse, eksamen, en kamp?' },
     picks: { en: ['Nothing coming up'], da: ['Der sker ikke noget'] },
+  },
+  eating: {
+    learn: 'what they eat on a normal day, and what they do not eat: food you suggest is built on that (remember)',
+    ask: { en: 'What do you eat on a normal day, and is there anything you don’t eat?', da: 'Hvad spiser du på en normal dag, og er der noget, du ikke spiser?' },
+    wait: true,
+  },
+  watch: {
+    learn: 'whether they wear a watch: then do_in_app open health, and say only what do_in_app how "watch" says about it',
+    ask: { en: 'Do you wear a watch that measures sleep and training?', da: 'Går du med et ur, der måler søvn og træning?' },
+    picks: { en: ['Yes', 'No'], da: ['Ja', 'Nej'] },
+    wait: true,
   },
 } satisfies Record<string, Question>;
 

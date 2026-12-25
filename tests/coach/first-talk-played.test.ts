@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ModelReply } from '../../src/coach/coach';
+import { readReply, type ModelReply } from '../../src/coach/coach';
 import { newTalk, send, type Asked } from '../../src/coach/send';
 import type { NewRecord } from '../../src/engine/plan';
 import { saysNotTo } from '../../src/coach/untrusted';
@@ -88,4 +88,19 @@ describe('food', () => {
     expect(heard).toMatch(/^NOT POSSIBLE/u);
     expect(r.offers).toEqual([]);
   });
+});
+
+it('"I saved half the pizza" is about pizza: a log that never happened is still taken back', async () => {
+  const p = await meet('pizza', 'en');
+  expect((await p.say('I saved half the pizza, so I ate 2 slices', plain('I logged your 2 slices.'))).text).not.toMatch(/^I logged/u);
+});
+it('a break the person never asked for is told to be a button, and the words above a button never say it is in', async () => {
+  const p = await meet('break', 'da'); let heard = '';
+  const r = await p.say('Ja, det er jo jul lige om lidt, så jeg kommer nok ikke afsted i to uger.', (tools) => { heard = tools.plan!.run('change_plan', { change: 'break', routine: '', exercise: '', to: '2027-01-03', when: '2026-12-21', why: '', told: 'yes' }); return { say: 'Pausen er lagt ind, du kan fortryde. Det er helt fint at holde fri.', actions: [{ how: 'do', name: 'remember', text: 'Rejser i julen', topic: 'life', from: '', until: '' }] } as unknown as ModelReply; });
+  expect(heard).toMatch(/It becomes a button/u);
+  expect(r.offers).toHaveLength(1); expect(r.text).not.toMatch(/lagt ind/u);
+});
+it('a note without an end date is kept, whichever way the end is left out', () => {
+  const read = readReply({ say: 'Noted.', actions: [{ how: 'do', name: 'remember', text: 'Two kids', topic: 'life', from: '', replacesId: '', until: '' }], show: 'none', sources: [] });
+  expect(read).toMatchObject({ reply: { actions: [{ name: 'remember', text: 'Two kids' }] }, dropped: [] });
 });

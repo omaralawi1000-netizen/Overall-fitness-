@@ -2,7 +2,7 @@
 
 ## Session: the Coach's first talk, all of it (25 Dec 2026, night; branch `claude/project-thread-ee3iaq`, into the test app's branch)
 Omar: "maybe 7 minutes... The coach should ask all the important questions, like all of them, so they can help them better, and the coach can know them even better and personalize." How it works: `docs/coach/IN-APP.md`, "The first talk". The look is the design session's; the answers to tap are plain pills for now.
-- **17 questions, each because its answer changes something:** eight for the first week, nine that make it theirs. With answers to tap in both languages, "Skip this one" and "Just start". What isn't asked comes one a day.
+- **17 questions, each because its answer changes something:** eight for the first week, seven that make it theirs, two on later days. With answers to tap in both languages, "Skip this one" and "Just start". What isn't asked comes one a day.
 - **The talk goes on by itself** after the week is added. Before, it stood still there.
 - **"I don't want to count" is respected:** no targets and no word about food (`do_in_app` *quiet*, with Undo). "Only protein" needs their weight and nothing else.
 - **Played by four made-up people, with GPT in the Coach's place** (no Claude key in the cloud; then the OpenAI credit ran out). About 4.7 minutes for all of it in the longest one, 2 to 2.5 to the first week. What it found, fixed:
@@ -15,9 +15,12 @@ Omar: "maybe 7 minutes... The coach should ask all the important questions, like
   - *The app's own checks spoiled right answers.* "I haven't saved any of that" under a list of what is saved, four times to one person. A right offer to move a workout thrown away twice for not repeating the word "shift" (those word lists are gone). "I don't have a protein target here" while it was being set. "Kan du ikke bare flytte det" read as "don't move it".
   - *The Coach:* made a week for somebody with a program of his own; left the Sunday match out of the week; asked two things at once and guessed the days; offered to leave food alone to somebody who wants to count protein. Told better now, and "only protein" can't lead there any more.
   - The closing summary came in three of six talks. After the last button the phone now gives it by itself.
-- **Not checked:** those talks again with the real Coach after the fixes (web search on in one of them). On a phone.
+- **Tried again for free** (seven moments, a stand-in Claude that got the Coach's own instructions and tools and didn't know what was looked for; a hint, not proof, since the app's model is another): his program asked for and put in as written, the Sunday match in the week, one question at a time, names and the race right, no unasked goal buttons, a summary at the end. 8 of 10. It showed why the first round failed: what to do with an answer was gone from the instructions when the answer came.
+- **The same reader went through the change** in Codex's place (at its limit) and found nine faults, all fixed: without a key "had a kebab" became their name, changing days got the same question for ever, "I don't follow a program" counted as having one, "no, just protein" turned food off and "82" became an age; with a key the closing could say a break was in when it waited behind a button, and a note with an empty end date was dropped.
+- **Shorter:** what they eat on a normal day and the watch come on later days. That is 1 to 1.5 minutes less for those who talk a lot.
+- **Not checked:** two talks with the real Coach after the fixes, web search on. On a phone.
 - **With no key or no internet** the phone holds the same talk by itself: it asks, reads the answers, makes the week, sets the food and the reminder, and keeps the rest as notes for the Coach.
-- **Weakest point:** what the Coach itself got wrong is only told better, not proven better, until it is played again. And without the Coach a question of theirs gets no answer.
+- **Weakest point:** what the Coach itself got wrong is tried with a stand-in, not with the app's own model. Someone who talks a lot is still nearer nine minutes than seven. And without the Coach a question of theirs gets no answer.
 
 ## Session: the last of the old Coach, then its own advice (24 Dec 2026, morning; branch `claude/project-thread-84w706`)
 After the pieces below. The Coach's rule stays: first everything the old one could do.

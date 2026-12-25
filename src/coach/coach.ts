@@ -14,7 +14,6 @@ import { askLogDate, logDate } from './log-date';
 import { sameLift } from './own-log';
 import { recountFoods, recountToday } from './recount';
 import type { Page } from './app-guide';
-import { inApp } from './in-app';
 import { commandScope, planFits, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, FoodLog, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
@@ -24,7 +23,8 @@ import { buildFacts, renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { privateTurn } from './privacy';
-import { aboutFood, asksFor, tells, tellsPlan, saysSport, corrects, fence, gate, checkInReport, hintsAt, numbersIn, saysNotTo, saysSaved, aboutSaved, type UntrustedSource } from './untrusted';
+import { saidSo } from './change-plan';
+import { aboutFood, asksFor, tells, tellsPlan, corrects, fence, gate, checkInReport, hintsAt, numbersIn, saysNotTo, saysSaved, aboutSaved, type UntrustedSource } from './untrusted';
 import { settingsIn } from '../engine/log';
 import { deepEqual, newId } from '../engine/util';
 import { budgetNote, weekBudget } from './week';
@@ -32,7 +32,6 @@ import { invitesQuietTopics } from './check-in';
 import type { OpenPick } from './local-log';
 import { listLines, plainDates, sentencesOf } from './language';
 import { readSport } from '../engine/parse/sport';
-import { sportNamed } from '../engine/week-words';
 
 /** the charts the app can draw from the fact sheet; the model picks one by name, never writes chart code (rule 3) */
 export const CHARTS = ['weight-trend', 'kcal-days', 'protein-days', 'sessions-weeks', 'volume-weeks', 'sport-weeks', 'lift-progress'] as const;
@@ -689,7 +688,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     // "set protein to 180", then "hmm 175"
     const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
     const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
-    const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? proposal.steps.every((x) => inApp(x.change)) || tellsPlan('change_plan', ctx.personText) || (proposal.steps.every((x) => x.change === 'also' && !!sportNamed(x.to || x.routine)) && saysSport(ctx.personText)) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
+    const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? saidSo(proposal.steps, ctx.personText) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
     const checked = agreed || amountAnswer || local || (trusted && !recipe) ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
@@ -739,7 +738,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   if (failed.length && failed.every((f) => f.name === 'remember' && !expiredMemoryQuestion(f.reason, ctx.lang)) && !asksFor('remember', ctx.personText) && withoutClaims(reply.say, did.map((d) => d.name))) { failed.length = 0; dropped = unasked = true; }
   // some changes may have gone through before one failed: then say so, never "nothing was changed" (Codex, PR #81)
   // a "do" that became an Apply button: the text must not say it already happened (Codex, PR #81)
-  let text = offers.length && !did.length ? withoutPutIn(reply.say) : reply.say;
+  let text = offers.length && did.every((d) => d.name === 'remember') ? withoutPutIn(reply.say) : reply.say;
   const completed = did.map((d) => d.name);
   const da = ctx.lang === 'da';
   const sentences = sentencesOf(text);

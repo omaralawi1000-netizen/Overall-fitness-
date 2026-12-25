@@ -31,6 +31,7 @@ import { aboutSaved, checkInReport, exactMeasurement, fence, numbersIn, tells, t
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './change-plan';
+import { QUESTIONS } from './first-questions';
 import { firstTalkNote, metAfter, type Met } from './first-talk';
 import { localFirstTalk } from './local-first-talk';
 import { IN_APP_TOOL, inAppNote } from './in-app';
@@ -256,6 +257,9 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey };
+  // food they ate, or an undo, in the middle of the first talk: done first, then its question stands there again
+  const met = talk.met, topic = c.noKey ? met?.open : undefined, meanwhile = topic && (localUndo(c, text) ?? (topic === 'eating' || topic === 'body' ? undefined : localLog(c, text)));
+  if (meanwhile && topic && meanwhile.actions.some((a) => ['log_foods', 'log_food', 'log_water', 'log_set', 'undo_last'].includes(a.name) && a.how === 'do')) return { ...meanwhile, say: `${meanwhile.say} ${QUESTIONS[topic].ask[lang === 'da' ? 'da' : 'en']}`, ask: topic, met };
   return (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
 }
 

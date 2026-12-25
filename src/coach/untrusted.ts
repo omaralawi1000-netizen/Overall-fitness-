@@ -167,7 +167,7 @@ const BY_ITSELF = words('watch|by itself|uret|ur|af sig selv'), ALREADY = words(
 /** "your last logged bench", "5 logged sessions", "only two days were logged": what is there, not what it did now */
 const DESCRIBES = /(?<!\p{L})(?:your|the|last|latest|first|few|\d+|of|every|each|one|two|three|these|those|any|with|as|dine?|dit|de|den|det|sidste|seneste|første|\d+|af|hver|to|tre|med|som) (?:logged|saved|noted|recorded|loggede|gemte|noterede|registrerede)(?!\p{L})|(?<!\p{L})(?:\d+|no|none|nothing|ingen|intet) (?:\p{L}+ )?(?:logged|recorded|logget|registreret)(?= (?:this|last|in|on|since|so far|yet|denne|i|siden|endnu))|(?<!\p{L})(?:was|were|been|is|are|blev|var|er) (?:only |just |last |kun |sidst )?(?:logged|recorded|logget|registreret) (?:on|in|since|before|last|at|for|as|i|siden|før|sidste|som)(?!\p{L})/giu;
 /** the message is about whether things are saved ("is my stuff saved?", "du siger, det er gemt"): then the answer is about what stands, not about what it did now */
-export const aboutSaved = (text: string): boolean => /(?<!\p{L})(?:saved|gemt)(?!\p{L})/iu.test(text);
+export const aboutSaved = (text: string): boolean => /(?<!\p{L})(?:is|are|it['’]?s|was|were|not|nothing|er|var|blev|bliver|ikke|intet)(?: [\p{L}'’]+){0,4} (?:saved|gemt)(?!\p{L})/iu.test(text);
 /** the sentences of an answer that say something was written down now ("Protein bar logged.", "Den er gemt") */
 export const saysSaved = (say: string): string[] => sentencesOf(say).filter((x) => SAYS_SAVED.test(x.replace(DESCRIBES, ' ')) && !NOT_SAVED.test(x) && !/\?\s*$/u.test(x) && !BY_ITSELF.test(x) && !(ALREADY.test(x) && MEASURED.test(x)));
 /** A volunteered answer whose subject matches the outstanding question can close that one experiment. */

@@ -25,6 +25,7 @@ import { frozen, inApp, inAppStep, whichDay } from './in-app';
 import type { ToolSpec } from './look-back';
 import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, dayItems, itemsIn, listed, musclesIn, NOTHING_NEW, numbersOf, type PlanStep, RANGE, timeIn, titleOf, type Tried, unread, WD, weekdays, weightOf } from './plan-words';
 import { DAYS } from './training-facts';
+import { saysSport, tellsPlan } from './untrusted';
 import { trialOps } from './worked';
 
 export const CHANGE_PLAN_TOOL: ToolSpec = {
@@ -580,6 +581,9 @@ const ORDER = /^(?:(?:ok|okay|hey|hi|hej|coach|and|og|also|så|please)[\s,]+)*(?
 export interface PlanDesk { run: (input: unknown) => string; steps: () => PlanStep[]; told: () => boolean; left: () => boolean; /** the page the answer opens with a button (in-app.ts) */ page: () => Page | undefined }
 const ONLY_PROTEIN = /(?<!\p{L})(?:only|just|kun|bare)\s+protein(?!\p{L})/iu;
 
+/** They said it themselves, flat out: then it is saved at once. Everything else waits behind a button. */
+export const saidSo = (steps: PlanStep[], text: string): boolean => steps.every((x) => inApp(x.change)) || tellsPlan('change_plan', text) || (steps.every((x) => x.change === 'also' && !!sportNamed(x.to || x.routine)) && saysSport(text));
+
 export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false): PlanDesk {
   // a whole new plan takes the place of the week they have: they read it first, unless they said to set it up or just said yes to it
   const go = yes || GO.test(said), whole = (xs: PlanStep[]) => !go && xs.some((x) => x.change === 'new') && xs.some((x) => x.change === 'week');
@@ -613,7 +617,8 @@ export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false)
       steps = put({ ...s, ...('made' in one ? one.made : {}) });
       if (!/^(?:y|j)/iu.test(text(o.told)) && !(s.change === 'setting' && ORDER.test(said))) told = false;
       const look = next.ops.flatMap((x) => (s.why && x.op === 'create' && x.record.kind === 'coachItem' && x.record.trial ? [x.record.trial.look] : [])).at(-1);
-      return `READY: ${'label' in one ? one.label : next.label}.${'says' in one ? one.says ?? '' : ''}${mine ? '' : sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${look ? ` The app looks in ${diffDays(look, env.today) / 7} weeks if it worked: say in a few words that you will.` : ''}${told && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : told && !whole(steps) ? ` It is saved with your reply, and the app shows that line with an Undo, so don't say it is done. ${mine ? 'Answer in a sentence, with a figure from above when it helps.' : 'Say what it means for their training, in a sentence or two.'}` : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
+      const saves = told && (!said || saidSo(steps, said));
+      return `READY: ${'label' in one ? one.label : next.label}.${'says' in one ? one.says ?? '' : ''}${mine ? '' : sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${look ? ` The app looks in ${diffDays(look, env.today) / 7} weeks if it worked: say in a few words that you will.` : ''}${saves && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : saves && !whole(steps) ? ` It is saved with your reply, and the app shows that line with an Undo, so don't say it is done. ${mine ? 'Answer in a sentence, with a figure from above when it helps.' : 'Say what it means for their training, in a sentence or two.'}` : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
     },
   };
 }

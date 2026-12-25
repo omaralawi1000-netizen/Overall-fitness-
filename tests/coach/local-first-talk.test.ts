@@ -36,18 +36,24 @@ async function friend(lang: 'en' | 'da', cause?: 'offline' | '500') {
 it('all of it without a key: the week from their answers, food, reminder, and a summary of what they led to', async () => {
   const p = await friend('en');
   const which = await p.say('Lose fat', 'Mikkel', 'I play a sport');
-  expect(which).toMatchObject({ text: expect.stringContaining('on which days'), ask: undefined });
+  expect(which).toMatchObject({ text: expect.stringContaining('on which days'), ask: 'now' });
   const week = await p.say('football tuesday 19', 'Monday, Thursday', 'About 45 minutes', 'In a gym', 'Never', 'My knee');
   expect(week).toMatchObject({ offer: expect.stringMatching(/Goblet Squat 2x[\s\S]*Full body A on Mondays, football on Tuesdays at 19:00 and Full body B on Thursdays$/u) });
   expect((week as { offer: string }).offer).not.toMatch(/Back Squat|Lunge/u);
   expect((await p.add()).a?.ask).toBe('remind');
   expect(p.week()).toBe('Full body A football - Full body B - - -');
   expect(await p.say('In the evening, remind me', 'No time', 'Yes, everything', '88 kg')).toMatchObject({ text: expect.stringContaining('your height and age') });
-  expect(await p.say('180 cm, 24, male')).toMatchObject({ ask: 'eating' });
+  expect(await p.say('180 cm, 24, male')).toMatchObject({ ask: 'life' });
   expect(p.settings()).toMatchObject({ name: 'Mikkel', trainAt: '18:00', targets: { kcal: 2350, protein: 175 } });
-  expect(await p.say('oats, chicken, no fish', 'I sit most of the day', 'Friendly and patient', 'Yes')).toMatchObject({ ask: 'dates', open: 'health' });
+  expect(await p.say('I sit most of the day', 'Friendly and patient')).toMatchObject({ ask: 'dates' });
   const end = await p.say('exams in january') as { text: string };
   expect(end.text).toMatch(/Monday Full body A[\s\S]*2350 kcal and 175 g protein a day[\s\S]*18:00[\s\S]*Tap Start on Home/u);
+  // nothing on the first day hangs on these two: each on a day of its own, and then no more
+  expect((await p.nextDay())?.a?.ask).toBe('eating');
+  await p.say('oats, chicken, no fish');
+  expect((await p.nextDay())?.a?.ask).toBe('watch');
+  expect(await p.say('Yes')).toMatchObject({ ask: undefined, open: 'health' });
+  expect((await p.nextDay())?.a?.ask).toBeUndefined();
   // what the phone can't use itself is there for the Coach
   expect(p.notes()).toEqual(expect.arrayContaining(['Hurts, or can’t stand: My knee', 'Eats, and doesn’t eat: oats, chicken, no fish', 'Coming up: exams in january']));
 });
@@ -58,7 +64,7 @@ it('in Danish, at home with nothing: no pull-ups, no food, and quiet when they w
   expect(week.offer).not.toMatch(/Pull-up|Chin-up|roning|Elastik/u);
   await p.add();
   expect(await p.say('Ingen påmindelse', 'Jeg er aldrig stoppet', 'Nej, slet ikke')).toMatchObject({ ask: 'life' });
-  expect(await p.say('Jeg har skiftende vagter', 'Kun når jeg spørger', 'Nej', 'Der sker ikke noget')).toMatchObject({ text: expect.stringContaining('Mad: den lader jeg ligge.') });
+  expect(await p.say('Jeg har skiftende vagter', 'Kun når jeg spørger', 'Der sker ikke noget')).toMatchObject({ text: expect.stringContaining('Mad: den lader jeg ligge.') });
   expect(p.settings()).toMatchObject({ name: 'Birgitte', coachFirst: 'off' });
 });
 it('the connection is gone: the same talk goes on; "just start" asks only where, and the rest comes one a day', async () => {
@@ -82,7 +88,7 @@ it('a week left lying comes back with its button; a program of their own is neve
   expect(await q.say('No reminder', 'I never stopped', 'Only protein')).toMatchObject({ text: expect.stringContaining('What do you weigh?') });
   await q.say('82 kg');
   expect(q.settings()?.targets).toEqual({ protein: 150 });
-  expect(await q.nextDay()).toMatchObject({ a: { ask: 'eating' } });
+  expect(await q.nextDay()).toMatchObject({ a: { ask: 'life' } });
 });
 it('any other failure of the Coach is still a failure, and what is no answer stays for the Coach', async () => {
   expect(await (await friend('en', '500')).say('Lose fat')).toBe('no');
@@ -95,4 +101,38 @@ it('the match on Sunday is in the week too, at no made-up time', async () => {
   await p.say('Blive bedre til min sport', 'Amalie', 'Håndbold tirsdag og torsdag 17.30 og kamp om søndagen');
   expect(p.week()).toBe('- handball - handball - - handball');
   expect(p.e.all('plan')[0].sportTimes).toEqual({ 2: { handball: '17:30' }, 4: { handball: '17:30' } });
+});
+
+it('food eaten and an undo in the middle are done, and the question stands there again', async () => {
+  const p = await friend('en');
+  await p.say('Lose fat');
+  expect(await p.say('I had 2 eggs')).toMatchObject({ ask: 'name', text: expect.stringMatching(/What should I call you\?$/u) });
+  expect(p.e.all('food')).toHaveLength(1);
+  expect(await p.say('undo')).toMatchObject({ ask: 'name' });
+  expect(p.e.all('food').filter((f) => !f.deleted)).toHaveLength(0);
+  expect(p.settings()?.name).toBeUndefined();
+  expect(await p.say('Mikkel')).toMatchObject({ ask: 'now' });
+});
+it('days that change: a number is enough, and after one more try the phone picks two', async () => {
+  for (const [days, n] of [[['three times a week'], 3], [['every day'], 6], [['weekends'], 2], [['it varies, I work shifts', 'I want to see'], 2]] as const) {
+    const p = await friend('en');
+    await p.say('Build muscle', 'Ida', 'Nothing right now', ...days, 'About an hour', 'In a gym', 'Never', 'No, nothing'); await p.add();
+    expect([days, p.week().split(' ').length && weekPlan(p.e.allRecords(), addDays(TODAY, 4), addDays(TODAY, 4), 7).filter((d) => d.items.some((i) => i.routine)).length]).toEqual([days, n]);
+  }
+});
+it('"no" with something after it is an answer: no program, no squats, no counting but protein', async () => {
+  const p = await friend('en');
+  expect(await p.say('Get stronger', 'Bo', 'I lift weights but I don’t follow a program')).toMatchObject({ ask: 'days' });
+  const week = await p.say('Monday, Thursday', 'About an hour', 'In a gym', 'One to three years', 'no squats') as { offer: string };
+  expect(week.offer).toContain('on Mondays'); expect(week.offer).not.toContain('Back Squat');
+  expect(p.notes()).toContain('Hurts, or can’t stand: no squats');
+  await p.add();
+  expect(await p.say('No reminder', 'No time', 'No, just protein')).toMatchObject({ ask: 'body', text: expect.stringContaining('What do you weigh?') });
+  await p.say('67');
+  expect(p.settings()?.targets).toEqual({ protein: 120 });
+});
+it('a weight without kg, before the height, is the weight and never an age', async () => {
+  const p = await friend('en');
+  await p.say('Get stronger', 'Bo', 'I follow a program', 'No reminder', 'No time', 'Yes, everything', '82, 181 cm, 24, male');
+  expect(p.settings()?.body).toMatchObject({ heightCm: 181, birthYear: 2002, sex: 'male' });
 });

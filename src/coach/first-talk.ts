@@ -24,25 +24,33 @@ export const isEmpty = (records: AnyRecord[]) => live(records).every((r) => r.ki
 /** What the first talk has got to, kept with the talk. `asked` also holds what was passed over: it is never asked again. */
 export interface Met { asked: Topic[]; /** they wanted to start: the rest comes one a day */ later?: true; /** nothing left to ask, and it was summed up */ done?: true; /** the last day one was asked */ day?: string; /** the question standing open now */ open?: Topic; /** answers the phone took by itself, without the Coach (local-first-talk.ts) */ said?: Partial<Record<Topic, string>> }
 
+/** "I follow a program", and not "I lift, but without a program" */
+export const ownProgram = (said = ''): boolean => /program/iu.test(said) && !/(?<!\p{L})(?:no|not|without|any|never|ikke|intet|ingen|uden|noget)(?!\p{L})[^.,;]*program|n['’]t[^.,;]*program/iu.test(said);
+
 /** What is still to ask, first one first: neither asked nor in their records. `going`: the talk itself, else one now and then. Undefined for everyone who never had one. */
 export function toAsk(records: AnyRecord[], met?: Met): { left: Topic[]; going: boolean; week: boolean; sports: string[] } | undefined {
   const fresh = isNew(records);
   if (met?.done || (!fresh && !met)) return;
   const rs = live(records), plan = rs.find((r): r is Plan => r.kind === 'plan'), settings = rs.find((r): r is Settings => r.kind === 'settings');
   // workouts of their own without fixed days (shifts) are a plan too, and so is a program they follow and told the phone of
-  const week = (!!plan && (Object.values(plan.weekly).some(Boolean) || plan.rotation.order.length > 0)) || rs.some((r) => r.kind === 'routine' && !r.oneOff) || /program/iu.test(met?.said?.now ?? ''), sports = [...new Set(Object.values(plan?.activities ?? {}).flat())];
+  const week = (!!plan && (Object.values(plan.weekly).some(Boolean) || plan.rotation.order.length > 0)) || rs.some((r) => r.kind === 'routine' && !r.oneOff) || ownProgram(met?.said?.now), noFood = rs.some((r) => r.kind === 'coachItem' && r.quietTopic === 'food'), sports = [...new Set(Object.values(plan?.activities ?? {}).flat())];
   const known: Partial<Record<Topic, boolean>> = {
     goal: rs.some((r) => r.kind === 'memory' && r.topic === 'goal' && !r.validUntil), name: !!settings?.name, now: week || sports.length > 0, days: week, long: week, place: week,
-    remind: !!settings?.trainAt, body: !!(settings?.targets.kcal ?? settings?.targets.protein),
+    remind: !!settings?.trainAt, count: noFood, body: noFood || !!(settings?.targets.kcal ?? settings?.targets.protein), eating: noFood,
   };
-  return { left: TOPICS.filter((t) => !known[t] && !met?.asked.includes(t)), going: fresh && !met?.later, week, sports: sports.map((s) => sportText(s, 'en')) };
+  const going = fresh && !met?.later;
+  return { left: TOPICS.filter((t) => !known[t] && !met?.asked.includes(t) && !(going && QUESTIONS[t].wait)), going, week, sports: sports.map((s) => sportText(s, 'en')) };
 }
 
 /** What a mark says about how far the talk is. Asked in order, so what stands before the question is settled too: told in passing, or not worth asking this person. */
 function marked(records: AnyRecord[], met: Met | undefined, mark: Mark, day: string): Met {
   const was = met ?? { asked: [] };
   if (mark === 'later') return { ...was, later: true, day };
-  if (mark === 'done') return { ...was, done: true };
+  if (mark === 'done') {
+    // summed up: what waits for a day of its own still comes, what was passed over doesn't
+    const over = { ...was, asked: [...new Set([...was.asked, ...TOPICS.filter((t) => !QUESTIONS[t].wait)])], later: true as const, day };
+    return toAsk(records, over)?.left.length ? over : { ...was, done: true };
+  }
   const left = toAsk(records, was)?.left ?? [], settled = left.slice(0, left.indexOf(mark) + 1);
   // a jump to what makes it theirs never settles the week that isn't made
   return { ...was, asked: [...new Set([...was.asked, ...(forWeek(mark) ? settled : settled.filter((t) => !forWeek(t))), mark])], day, open: mark };
@@ -69,16 +77,19 @@ export function firstTalkNote(records: AnyRecord[], met: Met | undefined, today:
   if (!x) return '';
   const { left, going, week, sports } = x, tap = (t: Topic) => (t === 'days' ? ['the weekdays'] : QUESTIONS[t].picks?.en ?? []).join(' / ');
   const line = (t: Topic) => `- ask-${t}: ${QUESTIONS[t].learn}${t === 'now' && sports.length ? ` (saved: ${sports.join(', ')})` : ''}${tap(t) ? ` [${tap(t)}]` : ''}`;
-  if (!going) return left.length && met?.day !== today ? `STILL TO LEARN about them, from your first talk. If it fits, end your answer with this one question, with its name in "show"; if not, leave it for another day:\n${line(left[0])}` : '';
+  // what to do with an answer has to stand there when the answer comes, not only while the question is still to be asked
+  const last = met?.open ?? (going ? met?.asked.at(-1) : undefined), answering = last && `The last one you asked was ask-${last}, so a bare answer is about that. What it is for: ${QUESTIONS[last].learn}.`;
+  if (!going) return answering || (left.length && met?.day !== today ? `STILL TO LEARN about them, from your first talk. If it fits, end your answer with this one question, with its name in "show"; if not, leave it for another day:\n${line(left[0])}` : '');
   const first = left.filter(forWeek), then = left.filter((t) => !forWeek(t));
   return [
-    `FIRST TALK: they are new, and this is you getting to know them, about seven minutes if they have them. You lead, one short question a message, answerable in one sentence, never two at once; what they leave open you ask again by itself. Start with a few words on what their last answer changes for them, never praise for answering, then ask. Put the question's name in "show": the app draws the answers in [brackets] under it, so ask what those answer and don't list them. A follow-up on the same thing has "show" none, and one is enough. What is saved stands above, so a question needs no look, ideas or how first.`,
-    ...(met?.asked.length ? [`Asked already, and not again unless the answer left it open: ${met.asked.join(', ')}. The last one was ${met.asked.at(-1)}, so a bare answer is about that.`] : []),
+    `FIRST TALK: they are new, and this is you getting to know them, about seven minutes if they have them. You lead, one short question a message, answerable in one sentence, never two at once. Start with a few words on what their last answer changes for them, never praise for answering, then ask. Put the question's name in "show": the app draws the answers in [brackets] under it, so ask what those answer and don't list them. A follow-up on the same thing, or what they left open, is a message of its own with "show" none, and one is enough. What is saved stands above, so a question needs no look, ideas or how first.`,
+    ...(met?.asked.length ? [`Asked already, and not again unless the answer left it open: ${met.asked.join(', ')}. ${answering}`] : []),
     ...(!week && met?.said ? [`They told the app before you were there: ${Object.entries(met.said).flatMap(([t, said]) => (said ? [`${t}: ${said}`] : [])).join('; ')}.`] : []),
     'Ask in this order. Pass over what MEMORY or this talk already answers and what makes no sense for this person; what you pass over is not asked later.',
     ...(week ? [] : ['For their first week:', ...first.map(line),
       `- then make the week with change_plan (new for each workout, then week, on days they named), told no: it waits behind a button. Say in two lines what it is and which of their answers made it so, and end with whether it should go in; no other question. A program of their own is that week, as they wrote it. Never trained before: two or three times the same kind of full body, five exercises at most.`]),
     ...(week ? [...first.map(line)] : then.length ? ['Once the week is in, what makes it theirs:'] : []), ...then.map(line),
+    'Not today, each comes on a day of its own: what they eat on a normal day, and whether they wear a watch. Save it if they bring it up.',
     `- ask-done: when nothing above is left, always. No question: in at most six short lines what they told you led to, the week, the food, the reminder, how you will talk to them, only what is really saved (a program they haven't given you yet is not in: say so), and then what they do first and on which day.`,
     'Save each thing the moment you hear it, all of it when one message holds several: how they live, train, eat and want to be coached with remember, a new note for each subject.',
     `Follow their pace. Few words from them: few from you. A lot from them: take it all in, and pass over what it answered. "Just start", tired of questions or in a hurry: ${week ? 'say what comes first and when' : 'make the week now from what you know, and say in one line what you assumed'}, with "show" ask-later; the rest comes another day.${week ? '' : ' Only when you have no idea where they train, ask that first and nothing else (ask-place), and make the week on the answer.'}`,
