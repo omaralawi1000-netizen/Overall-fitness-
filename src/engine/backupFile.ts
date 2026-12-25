@@ -9,17 +9,14 @@ import type { Action } from './model';
 import { nameList } from './import-words';
 import { parseBackup, previewRestore, restore, type BackupFile } from './backup';
 import { dryRun, mapOld, readOldBackup, runImport, type Report } from './importOld';
-import { wallClock } from './time';
+import { momentWords } from './time';
 import { readLine, type JournalLine } from '../contracts/journal';
 import { notRecorded, recordJournal, type Recorded } from '../contracts/record';
 
-const two = (n: number) => String(n).padStart(2, '0');
-/** When a backup was made, on this phone's clock (the file keeps UTC), so it matches the times shown beside it. */
-function madeAt(iso: unknown, tz: string): string {
+/** When a backup was made, on this phone's clock (the file keeps UTC) and in the words the list of copies uses. */
+function madeAt(iso: unknown, o: { now: number; tz: string }): string {
   const ms = typeof iso === 'string' ? Date.parse(iso) : NaN;
-  if (!Number.isFinite(ms)) return 'an unknown time';
-  const w = wallClock(ms, tz);
-  return `${w.y}-${two(w.m)}-${two(w.d)} ${two(w.h)}:${two(w.min)}`;
+  return Number.isFinite(ms) ? momentWords(ms, o.now, o.tz) : 'an unknown time';
 }
 
 export type BackupPlan =
@@ -32,7 +29,7 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
   if (old.ok) {
     const r = await dryRun(e, mapOld(old.data, { now: o.now, tz: o.tz, asOf: old.asOf, photos: old.photos, chat: old.chat }), { revive: true });
     const lines = [
-      `An old Aven backup with ${r.summary}. Saved ${old.asOf ? madeAt(new Date(old.asOf).toISOString(), o.tz) : 'at an unknown time'}.`,
+      `An old Aven backup with ${r.summary}. Saved ${old.asOf ? momentWords(old.asOf, o.now, o.tz) : 'at an unknown time'}.`,
       `Will add ${r.toAdd}, change ${r.toUpdate} and remove ${r.toRemove}. Already up to date: ${r.already}. Deleted here before, stays deleted: ${r.deletedHere}.`,
       ...r.said,
     ];
@@ -55,7 +52,7 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
   return {
     ok: true, kind: 'aven2', writes: writes + journal.length, backup: p.backup,
     lines: [
-      `An Aven 2 backup from ${madeAt(v.exportedAt, o.tz)} with ${v.summary}.`,
+      `An Aven 2 backup from ${madeAt(v.exportedAt, o)} with ${v.summary}.`,
       `Will add ${v.newHere}, update ${v.newerInFile} to what the file has and remove ${v.removed.length}. The same: ${v.same}. Kept as on this phone: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
       ...(v.removed.length ? [`Deleted in the backup, so it goes here too: ${nameList(v.removed, new Map(e.allRecords().map((r) => [r.id, r])))}.`] : []),
       ...(v.back.length ? [`Deleted here, but back because something that comes in uses it: ${nameList(v.back, new Map())}.`] : []),

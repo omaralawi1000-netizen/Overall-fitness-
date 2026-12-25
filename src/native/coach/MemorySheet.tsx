@@ -8,7 +8,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MemoryCard } from '../../engine/model';
 import { memoryPeriod } from '../../engine/derived';
-import { dayKeyAt, deviceTz } from '../../engine/time';
+import { dateWords, dayKeyAt, deviceTz } from '../../engine/time';
 import { dismissibleCheckIns, recentCheckInOutcomes } from '../../coach/check-in';
 import { springs } from '../../motion/tokens';
 import { F, type Ink } from '../home/look';
@@ -155,7 +155,7 @@ export function MemorySheet({
               <View key={m.id} style={[st.item, { borderColor: ink.track }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={[st.tag, { color: ink.soft, borderColor: ink.track }]}>{m.topic}</Text>
-                  {!!m.validUntil && <Text style={[st.meta, { color: ink.soft }]}>{da ? `til ${m.validUntil}` : `until ${m.validUntil}`}</Text>}
+                  {!!m.validUntil && <Text style={[st.meta, { color: ink.soft }]}>{da ? 'til' : 'until'} {dateWords(m.validUntil, today, da ? 'da' : 'en')}</Text>}
                 </View>
                 {editingId === m.id ? (
                   <View style={{ gap: 8 }}>
@@ -215,7 +215,7 @@ export function MemorySheet({
                 </Text>
                 {outcomes.map((o, idx) => (
                   <View key={`${o.day}-${idx}`} style={[st.item, { borderColor: ink.track }]}>
-                    <Text style={[st.meta, { color: ink.soft }]}>{o.day} · {o.question}</Text>
+                    <Text style={[st.meta, { color: ink.soft }]}>{dateWords(o.day, today, da ? 'da' : 'en')} · {o.question}</Text>
                     <Text style={[st.body, { color: ink.ink }]}>{o.text}</Text>
                   </View>
                 ))}

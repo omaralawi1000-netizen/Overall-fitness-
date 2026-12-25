@@ -222,6 +222,8 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     counts, and when a cut-short one is looked past the app says so (`docs/progress-numbers.md`). Pull-ups with weight read "6 reps, +20 kg" in every place in the app; the lock screen still says "20 kg × 6", since the phone's own part doesn't
     know what kind of lift it is (for the new lock-screen card). The end of a workout is compared only with one of the same routine that shares a lift, or of the same name with at least half the lifts in common. A backup counts
     as "Your data" does, without the deleted ones (they still go along in the file). A page swiped away takes only itself off, never the one above or below.
+  - **Days in words:** "Brought in 2026-12-24 at 22:43" on You now reads "yesterday at 22:43", later "24 Dec at 22:43", with the year when it is another. The same in the list of copies, a backup's own lines, the note about a break and
+    what the Coach remembers (`dateWords`, `momentWords` in `src/engine/time.ts`).
   - **Left as it is:** the hour that runs in Home's corner for the first seconds of a day ("09:35" at 20:48) is the opening he liked: the light runs from the morning to now, and the hour with it. For the polish session.
   - **One rule for counting sets:** "9 sets" of a workout is every set ticked, warm-ups too, as on Train, in the workout and on the lock screen (`Workout.ticked`). Weeks, muscles and progress count working sets, and a screen that shows those says "working sets".
 

@@ -687,7 +687,7 @@ export function pause(records: AnyRecord[], o: { today: string; from: string; to
   const rest = d.p.pauses.flatMap((x) => ((x.to ?? last) < o.from || x.from > end ? [x] : [
     ...(x.from < o.from ? [{ ...x, to: addDays(o.from, -1) }] : []), ...(x.to && x.to > end ? [{ ...x, id: newId('pz'), from: addDays(end, 1) }] : [])]));
   d.p.pauses = [...rest, { id: newId('pz'), from: o.from, ...(o.to ? { to: o.to } : {}), ...(o.reason ? { reason: o.reason } : {}) }].sort((a, b) => (a.from < b.from ? -1 : 1));
-  return d.done('plan.pause', `Break from ${o.from}${o.to ? ` to ${o.to}` : ''}${o.reason ? ` (${o.reason})` : ''}`);
+  return d.done('plan.pause', `Break from ${dated(o.from)}${o.to ? ` to ${dated(o.to)}` : ''}${o.reason ? ` (${o.reason})` : ''}`);
 }
 
 /** Back from a break: the plan counts again from `day` (today). A break that had not started is taken away. */
