@@ -1,5 +1,20 @@
 # Progress
 
+## STOPPED HERE: two finds about his data, looked into, nothing built yet (25 Dec 2026, 14:40; branch `claude/project-thread-jh9bwa`)
+Omar asked to stop until his usage resets. Both finds from the OnePlus are **OPEN**; no app code was changed. Go on from here:
+- **1. Undo under a brought-in backup (You, Your data) takes everything back with one tap. OPEN.** The button is in `DataCard.tsx`
+  (and the Coach's page, `CoachScreen.tsx`); both call `takeFileBack` in `src/native/data/backups.ts`, which asks nothing and offers nothing afterwards. To build:
+  ask first with the count ("Take back 1,422 records?"), then "Put it back" (an Undo of the Undo is already a redo in `engine.ts` `writeUndo`; the Coach's
+  conversation must come back too, and `talkBack` in `src/coach/history.ts` forgets the file's one today). What was made after the backup must
+  never go with it: `heldBack` in `plan.ts` is there for that, still to be tested for new sets, foods, weigh-ins and changed records. Then look for other single taps that remove a lot.
+- **2. The history keeps every restore whole. OPEN, cause found.** Measured with 1,422 made-up records: 789 KB after the first restore, 1,086 after an Undo,
+  2,011 after the second restore, 3,067 after "put back". A record that comes back is written down whole twice (`before` and `after`, `planOps` in `plan.ts`), though only
+  `deleted` differs, and the same text already stands in the first restore. Plan: keep the actions as they are for all the logic, and pack them only where they are saved
+  (`engine.ts` reads and writes) and in the backup file (`backup.ts`): what an earlier action already holds is pointed to, and changes that are all alike are one line with a list of ids.
+  Pack only where unpacking gives exactly the same back. Old files and old data must open as before, and an older app must refuse the new file, not misread it.
+- **3. `70571594` on GitHub's phone: 130 of 134** (run 51782505146, the first talk's branch). The four red ones are in the friends' part: "Mik, in a hurry" stood on Home
+  instead of in the talk ("In a gym" was not on the screen). Not looked into: the app or the test. The same commit runs on this branch too (run 51783023890). `47d29806` was all green and is the one for the OnePlus.
+
 ## Session: the joined build tried on the OnePlus, and a backup after the first talk (25 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
 - **Tried on the OnePlus (`0625bb21`):** step 42 passes, a double tap counts once, and 1,422 records were saved, emptied and brought back all the same. What it found is fixed; steps in `docs/native-app.md`, 45: the words "Log set" did nothing, a tap where a sheet was rising closed it, Add food left its keyboard standing and slid in two ways at once, Weight filled the screen for one field, "1 notes", and under the Coach's sheets the message field stuck out.
 - **A backup brought in after the first talk wins over it.** Before, a talk of five minutes beat a year of data: its week, calories and conversation were the newest, so the file's stayed out. Now they make way as long as nobody has trained or logged anything on that phone. What the person changed by hand after the talk is theirs and stays. One Undo takes it all back, the conversation too. The rule: `docs/engine/DATA-MODEL.md`, "A backup after the first talk"; tests `tests/engine/backup-after-talk.test.ts`, played with the real first talk.
