@@ -177,6 +177,8 @@ const LIFT_ALIASES: Record<string, string> = {
   ohp: 'overhead press', 'military press': 'overhead press', 'shoulder press': 'overhead press', skulderpres: 'overhead press',
   row: 'barbell row', rows: 'barbell row', 'bent over row': 'barbell row', 'bent over rows': 'barbell row', roning: 'barbell row',
   curl: 'barbell curl', curls: 'barbell curl', 'bicep curl': 'barbell curl', 'bicep curls': 'barbell curl', 'biceps curl': 'barbell curl', 'biceps curls': 'barbell curl',
+  'dumbbell row': 'one arm dumbbell row', 'dumbbell rows': 'one arm dumbbell row', 'dumbbell squat': 'goblet squat', 'dumbbell squats': 'goblet squat', 'dumbbell lunge': 'walking lunge', 'dumbbell lunges': 'walking lunge', 'dumbbell rdl': 'romanian deadlift', 'dumbbell rdls': 'romanian deadlift', 'dumbbell deadlift': 'romanian deadlift', 'dumbbell deadlifts': 'romanian deadlift',
+  'baenkpres med handvaegte': 'dumbbell bench press', handvaegtsbaenkpres: 'dumbbell bench press', 'skulderpres med handvaegte': 'dumbbell shoulder press', 'knaeboj med handvaegte': 'goblet squat', 'roning med handvaegt': 'one arm dumbbell row', 'roning med handvaegte': 'one arm dumbbell row',
   'skull crusher': 'skullcrusher', 'skull crushers': 'skullcrusher', skullcrushers: 'skullcrusher',
   ran: 'run', running: 'run', jog: 'run', jogged: 'run', jogging: 'run', lob: 'run', walked: 'walk', gaatur: 'walk', 'went for a run': 'run',
   'push up': 'push-up', 'push ups': 'push-up', pushup: 'push-up', pushups: 'push-up', 'press ups': 'push-up', armbojning: 'push-up', armbojninger: 'push-up',
@@ -184,10 +186,14 @@ const LIFT_ALIASES: Record<string, string> = {
   dodloft: 'deadlift', 'dead lift': 'deadlift', deadlifts: 'deadlift',
 };
 const isBarbell = (e: CatalogExercise) => e.equipment[0] === 'barbell';
+/** "dumbbell Romanian deadlift": the gear is said, and the lift is one the catalog has for that gear too. Folded, as `tokens` gives them. */
+const GEAR_SAID: Record<string, string> = { barbell: 'barbell', stang: 'barbell', vaegtstang: 'barbell', dumbbell: 'dumbbell', handvaegt: 'dumbbell', handvaegte: 'dumbbell', kettlebell: 'kettlebell', cable: 'cable', kabel: 'cable', machine: 'machine', maskine: 'machine', smith: 'smith', band: 'band', elastik: 'band' };
 
 export interface ExerciseMatch { exercise: CatalogExercise; score: number }
 
 export function matchExercises(query: string, pool: CatalogExercise[] = CATALOG, limit = 5): ExerciseMatch[] {
+  // the short forms people write: "db bench"
+  query = query.replace(/\bdbs?\b/giu, 'dumbbell').replace(/\bbb\b/giu, 'barbell');
   const q = tokens(query);
   if (!q.length || !pool.length) return [];
   const foldedQuery = fold(query);
@@ -198,11 +204,14 @@ export function matchExercises(query: string, pool: CatalogExercise[] = CATALOG,
   const out: ExerciseMatch[] = [];
   for (const exercise of pool) {
     let best = foldedAlias && fold(exercise.name) === foldedAlias ? 0.86 : 0;
+    const bare = q.filter((t) => !(GEAR_SAID[t] && (exercise.equipment as string[]).includes(GEAR_SAID[t])));
     for (const n of [exercise.name, exercise.nameDa ?? '', ...(exercise.aka ?? [])]) {
       if (!n) continue;
       const nt = tokens(n);
       if (fold(n) === foldedQuery) best = Math.max(best, 1);
       else if (q.every((t) => nt.some((x) => same(x, t)))) best = Math.max(best, 0.85 - Math.min(0.3, (nt.length - q.length) * 0.05));
+      // the whole name beside its gear is that lift; a part of it ("dumbbell lunge": walking, reverse or lateral) is only close
+      else if (bare.length && bare.length < q.length && bare.every((t) => nt.some((x) => same(x, t)))) best = Math.max(best, bare.length === nt.length ? 0.6 : 0.5);
       else {
         const hit = q.filter((t) => nt.some((x) => x.startsWith(t) || t.startsWith(x))).length;
         if (hit) best = Math.max(best, (hit / q.length) * 0.55);

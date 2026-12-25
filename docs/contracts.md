@@ -17,7 +17,7 @@ through them, so they can never disagree.
 | Contract | What it is | Code | Runnable examples | Tests |
 |---|---|---|---|---|
 | The command list | Every named change to his data, who decides it, its parameters, its Undo | `src/contracts/commands.ts`, `src/contracts/run.ts` | `src/contracts/examples/commands.json` | `tests/contracts/commands.test.ts` |
-| The workout journal | The running workout's ordered list of what happened, and the core's saved state | `src/contracts/journal.ts` (formats and the core's rules), `src/contracts/record.ts` (the engine records lines into history) | `src/contracts/examples/journal-cases.json` | `tests/contracts/journal.test.ts`, `tests/contracts/record.test.ts` |
+| The workout journal | The running workout's ordered list of what happened, and the core's saved state | `src/contracts/journal.ts` (formats and the core's rules), `src/contracts/record.ts` (the engine records lines into history), `src/contracts/live.ts` (keeps the core in step with the open workout) | `src/contracts/examples/journal-cases.json` | `tests/contracts/journal.test.ts`, `record.test.ts`, `live.test.ts`, `core-traces.test.ts` |
 | The day snapshot | One small file about today, for the widget, the watch's idle screen and Coach notices | `src/contracts/snapshot.ts` | `src/contracts/examples/day-snapshot.json` | `tests/contracts/snapshot.test.ts` |
 
 Shared: `src/contracts/format.ts` (every file carries `kind` and a `format` number; a newer side reads older files,
@@ -32,15 +32,15 @@ requests in `commands.json`.
 
 - Every command has a name (`area.verb`, for example `set.done`, `water.log`), a plain description, an owner, its
   parameters with their ranges, how it is undone, and the surfaces allowed to send it.
-- **Two owners.** `core`: the live workout (Start, Done, change the next set, +30, Skip, Undo, edit, Finish, and the
-  rest timer's own two). The native core decides those. `engine`: everything else, decided by today's tested Coach
+- **Two owners.** `core`: the live workout (Start, Done, change the next set, +30, Skip, Pause, Resume, Undo, edit, Finish,
+  the hand-over `workout.adopt`, and the phone's own three). The native core decides those when they are tapped outside Aven. `engine`: everything else, decided by today's tested Coach
   pipeline (validate, check against the data as it is, apply as one Undo-able action, verify by reading back).
 - **One envelope for every request:** `requestId`, `command`, `params`, `source` (screen, lock, watch, coach, voice,
   system), `atWall`. Core commands also carry `workoutId`, `forRev` (the revision the button was drawn for) and
   `atMono` (time since the phone started).
 - **The request id is the button.** Each drawn button gets its own id. A retry or a double tap of the same button
   gets the first answer again, never a second change. For engine commands the request id is the action id.
-- All 15 of the Coach's actions are in the list (a new Coach action that is missing fails to compile in the test).
+- All of the Coach's actions are in the list (a new Coach action that is missing fails to compile in the test).
   Until each has its own implementation they run through the Coach's pipeline (`run.ts`).
 
 ## 2. The workout journal
@@ -55,9 +55,12 @@ requests in `commands.json`.
 - **The core's state** (`CoreState`) is the only thing the lock screen, the wrist and the workout screen draw a
   running workout from: the sets, the rest (both clocks, its alarm ticket, its phase), the revision, the line number.
 - **Rests.** Timed on the time-since-start clock; the wall clock is kept for after a restart. A rest that runs out is
-  `owed` (alert owed), then `settled` once Android was asked to sound, or once it was too late (more than 20 seconds
-  past the end) and it was left quiet. `repair()` says what to do on every way back in: re-arm, end a rest nobody
+  `owed` (alert owed), then `settled` once Android was asked to sound, or once it was too late and it was left quiet: more
+  than 20 seconds past the end when it is found by accident, three minutes when its own alarm (or the service Android
+  started again) came late. A rest handed over within 2 seconds of its end still rings: the app was a moment behind. `repair()` says what to do on every way back in: re-arm, end a rest nobody
   recorded, ask again, or stay quiet.
+  The reminders after a missed rest are not lines: they change nothing in the workout, so the core keeps them to itself
+  (`Core.remind`), tied to the revision; Finish on the last one is an ordinary `workout.finish` with `end: lastSet`.
 - **The engine's side** (`record.ts`): lines are recorded in order as one action each, with the id
   `journal:<workoutId>:<seq>`. That saved action is the "recorded" mark: the engine asks its own database which lines
   it already has, so nothing extra sits on the workout record and his own Undo of a recorded change still works.
@@ -71,6 +74,44 @@ The plan's worked examples (section 2.2's table) that belong to the core are cas
 delete-versus-wrist-Done race both ways, +30 on a rest whose alarm is about to fire, two Done taps, Undo then an old
 button, the wrist weight change then Done, Finish then anything. The engine-side ones (killed after Done but before
 history, a blocked line, a gap) are in `record.test.ts`.
+
+### Who saves what (format 2, 22 Dec 2026)
+The plan (2.2) made the core the only owner of a running workout, the app's screen included. **Built otherwise: history
+first.** A lost or doubled set is the worst thing that can happen, and this way there is never a tap waiting on a second program.
+
+- **Tapped in Aven:** saved in history first, as always (`src/engine/liveWorkout.ts`), with the engine's own Undo. Then the
+  core gets the whole open workout with `workout.adopt`: every set in order, what is done, the rest, whether it is paused.
+- **Tapped outside Aven** (lock screen, later the watch): the core decides and saves its line first. The app records the
+  lines into history as soon as it runs, and **always before it tells the core anything**.
+- So once the lines are in, history knows at least as much as the core, and handing it over whole can take nothing away. A
+  hand-over that got lost is made good by the next one. A tap in the very moment of a hand-over makes it `stale`: the line
+  is recorded and the workout handed over again.
+- **What the app can't read never stands in the way** (24 Dec): a state it can't read keeps only which workout it is and
+  where it stands (`readHeld`), enough to close it or hand it over anew. Logged sets are lines, not the state, so none is
+  lost. A line it can't read (a newer Aven's) is kept, and only its own workout waits for it.
+- **Never twice:** a set has one id, and a line fills in that set; it never adds one. Ticked on the lock screen and in Aven at
+  once is one set, with what was typed in Aven. A line read twice is recorded once (`lastRecorded`, `highestLine`).
+- **Taken out in Aven, done on the lock screen, in the same moment:** he did it, so the set and its exercise come back.
+- A core that was wiped, or a phone with a restored backup, starts from history: `afterSeq` keeps its line numbers going up.
+- **A line history can't take** (an older backup put back in the middle of a workout: the set isn't there) is kept in the core and
+  noted in the problem log. It holds back its own workout while that is the open one, never another. Nothing repairs it by itself.
+- **Swapped in Aven in the same moment as a Done on the lock screen:** the line says which exercise the set was done on
+  (`exerciseId`). If the slot holds another one by then, the set gets a slot of its own for the old exercise, just before the new one.
+  Ticked on the new exercise as well: he did both, so both are kept. The new exercise keeps the plan it got with the swap.
+- **Swapping, adding, deleting, reordering, −15 and ticking out of order** need no command of their own: they reach the core
+  as the list after the change. The lock screen itself can only do the next set, so its buttons stay simple.
+- **A set the phone cannot log by itself** (no weight known yet) has an empty plan; the lock screen says "Open Aven".
+
+What format 2 added: `workout.adopt`, `workout.pause`, `workout.resume`, `clock.moved`; `done` and `out` on a set, `paused`
+and `clock` on the state, `lang` and `unit`. Format 1 lines are still read. An older core leaves a format 2 file alone.
+
+**Clocks.** Each state keeps which start of the phone it belongs to and how far the wall clock was from the time since start.
+When either changed (a restart, or the clock set by hand; another time zone changes neither), `clock.moved` puts every time in the state
+right before anything else is decided. A restart keeps the rest's end by the wall clock; a clock set by hand keeps it by the
+time since start, so the rest is as long as it was.
+The line says which times the core had (`sets`, `paused`), because history may hold newer ones by then: a set he ticked in Aven
+after the clock was set is right already and is left alone. Until that line is in history, a hand-over is refused as stale
+(`clockSetAt`): its times would still be the old clock's.
 
 ## 3. The day snapshot
 
@@ -99,25 +140,19 @@ history, a blocked line, a gap) are in `record.test.ts`.
 
 ## Open points for checkpoint 2
 
-- **Phone restart** (native session): the time-since-start clock starts again, so `repair()` covers the same boot
-  only. The restart path is designed with S1b and E7.
-- **Where the core keeps its journal and answers** (native session): SQLite or files, the native side's choice; the
-  JSON shapes here are the contract. Lines and answers are cleared a week after their workout is closed and in history.
-- **The Coach logging a set by words during a running workout** (Coach thread): today `set.log` writes to the engine.
-  While the core owns the workout it must become `set.done`, `set.adjust` or `workout.edit` sent to the core.
-- **The engine working out an edit without saving** (plan 2.2): the core takes the whole resulting list; the helper
-  that works it out from today's training functions is not written yet.
-- **Supersets** (native session and Coach thread; they come back with the remake, stage 3). The format can hold them
-  without breaking old journals. The list is already set by set, in the order he does them, and every set names its
-  exercise (`slotId`), so a superset is just a list that alternates (A1, B1, A2, B2). History can already keep one:
-  each exercise stays one slot with its sets in order, and the slots share the engine's `supersetGroup`. The change,
-  when it lands: journal format 2 adds an optional `supersetGroup` on each set; the core then accepts a list that
-  alternates only between exercises with the same group (still refused otherwise); recording sets `supersetGroup` on
-  the slots and puts the slots in order of first appearance. Format 1 files stay valid as they are (they never
-  alternate) and are read by the new core unchanged; an old core meeting a format 2 file says "update Aven" instead of
-  misreading it (`readFormat`, already tested). Until then the core refuses a list that alternates.
-- **One rest per exercise** (native session): history keeps the rest on the exercise, not on each set, so the core
-  refuses a list where sets of one exercise have different rests. A longer rest after one hard set needs history to
+- **Phone restart: settled 22 Dec** by `clock.moved` (above).
+- **Where the core keeps its journal and answers: settled**, its own SQLite file in the `:core` process (`Store.kt`).
+  Lines and answers are cleared a week after their workout is closed and in history.
+- **The Coach logging a set by words during a running workout: settled 22 Dec.** It keeps writing to the engine; the
+  hand-over carries it to the lock screen like any other change in the app.
+- **The engine working out an edit without saving: not needed** with history first.
+- **Supersets: settled 24 Dec, without a new journal format.** The list handed over was already set by set in the order he
+  does them, so two exercises in turn are a list that goes back and forth (A1, B1, A2, B2), each set with its own rest: none
+  in the middle of a round. Only `workout.adopt` may bring such a list (`readSets(raw, handed)` in `journal.ts`, the same in
+  `Rules.kt`), because history has the pair itself (`supersetGroup` on the slots) and takes nothing about it back from the
+  core. `workout.edit` still refuses it. Old journals read as before.
+- **One rest per exercise** (native session): history keeps the rest on the exercise, not on each set, so outside a
+  hand-over the core refuses a list where sets of one exercise have different rests. A longer rest after one hard set needs history to
   keep a rest per set first.
 - **The Coach's notice door** (plan 3.4) shares the core's store but is not one of these three contracts.
 

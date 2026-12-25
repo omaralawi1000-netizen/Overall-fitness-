@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { newTalk, send } from '../../src/coach/send';
 import { check, apply, readProposal } from '../../src/coach/actions';
 import { localSetReply } from '../../src/coach/set-log';
-import { startSession } from '../../src/engine/workout';
+import { shownMs, startSession } from '../../src/engine/workout';
 import { fresh, TZ } from '../engine/helpers';
 import type { Engine } from '../../src/engine/engine';
 
@@ -26,14 +26,12 @@ async function setup() {
 
 describe('hands-free logging', () => {
   it('uses the set bound by the open workout and reads back the original kg, reps and time after undoing a correction', async () => {
-    const { e, c, talk, msg, one, two } = await setup();
+    const { e, c, talk, msg, two } = await setup();
     talk.windowSet = { id: two, rev: e.get(two)!.rev };
     const first = await msg('eighty kilos for eight', 'en', 'spoken');
     expect(first.did[0]?.label).toMatch(/set 2 · 80 kg × 8 reps/);
     const original = e.get<'set'>(two)!.done;
     expect(original).toMatchObject({ kg: 80, reps: 8, at: c.now() });
-    expect((await msg('80 kg 7 reps')).did).toEqual([]);
-    expect(e.get<'set'>(one)!.done).toBeUndefined();
     const corrected = await msg('Ret: otte gentagelser med 82,5 kilo', 'da');
     expect(corrected.did).toHaveLength(1);
     expect(e.get<'set'>(two)!.done).toEqual({ ...original, kg: 82.5 });
@@ -44,9 +42,25 @@ describe('hands-free logging', () => {
     expect(e.get<'set'>(two)!.done).toBeUndefined();
   });
 
+  it('told to the Coach hours later, the workout\'s clock goes on from where it stood', async () => {
+    const { e, c, options, msg, two } = await setup();
+    await msg('80 for 8');
+    c.tick(150 * 60_000); options.now = c.now();
+    expect((await msg('80 for 7')).did).toHaveLength(1);
+    expect(e.get<'set'>(two)!.done).toMatchObject({ reps: 7, at: c.now() });
+    expect(shownMs(e.allRecords(), e.get<'session'>('s')!, c.now() + 60_000)).toBe(60_000);
+  });
+
+  it('plain numbers are the next set of the exercise he is on, one after the other (23 Dec)', async () => {
+    const { e, msg, one, two } = await setup();
+    expect((await msg('80 for 8')).did[0]?.label).toContain('set 1');
+    expect((await msg('80 kg 7 reps')).did[0]?.label).toContain('set 2');
+    expect([e.get<'set'>(one)!.done?.reps, e.get<'set'>(two)!.done?.reps]).toEqual([8, 7]);
+  });
+
   it('locates an explicitly named ordinal, skips already completed rows, and rejects ambiguity and refusals', async () => {
     const { e, msg, one, two } = await setup();
-    for (const phrase of ['80 kg 8 reps', "Don't log this set: 80 kg 8 reps", 'Log set 2: 8 at 80 kg?', 'Log set 2: 8 at 80 no 85', 'Log set 2: 8 at 80 and book a lunch']) {
+    for (const phrase of ["Don't log this set: 80 kg 8 reps", 'Log set 2: 8 at 80 kg?', 'Log set 2: 8 at 80 no 85', 'Log set 2: 8 at 80 and book a lunch']) {
       expect((await msg(phrase)).did, phrase).toEqual([]);
     }
     const result = await msg('Bench Press set two: 8 reps at 80 kg');

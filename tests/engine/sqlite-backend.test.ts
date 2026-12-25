@@ -30,9 +30,17 @@ vi.mock('../../src/engine/store', async (orig) => {
 });
 
 await import('./engine.test');
+await import('./settings.test');
 await import('./workout.test');
 await import('./backup-import.test');
+await import('./reimport.test');
+await import('./reimport-edges.test');
 await import('./backup-file.test');
 await import('../app/store.test');
 await import('./history-reads.test');
+await import('./undo.test');
+await import('./log.test');
+await import('./log-workout.test');
+await import('./week.test');
+await import('./routines.test');
 await import('../contracts/record.test');

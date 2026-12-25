@@ -23,14 +23,18 @@ export interface Pushed { id: number; render: () => ReactNode }
  * at once and stays put when the keyboard opens (the keyboard covers its lower part), for a page that types and scrolls.
  */
 export interface SheetEntry { id: number; render: (close: () => void) => ReactNode; tall?: boolean }
-export interface Note { id: number; text: string; undo?: () => void; action?: string; sticky?: boolean; key?: string }
+export interface Note { id: number; text: string; undo?: () => void; action?: string; sticky?: boolean; ms?: number; key?: string }
 
-interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>>; mini: number }
-let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {}, mini: 0 };
+interface State { tab: Tab; stack: Pushed[]; sheet: SheetEntry | null; note: Note | null; dock: Partial<Record<Tab, number>>; mini: number; foot: number; cover: number }
+let state: State = { tab: 'home', stack: [], sheet: null, note: null, dock: {}, mini: 0, foot: 0, cover: 0 };
 let seq = 0;
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+/** Nothing lies over the screens and nothing is being said: the moment for a note that can wait. */
+export const calm = () => !state.sheet && !state.cover && !state.note;
+/** hears of every move, sheet and note */
+export const onNav = subscribe;
 export const useNav = () => useSyncExternalStore(subscribe, () => state);
 
 /** Show a tab. Screens pushed on the old tab go (a tab always opens at its own top). */
@@ -38,14 +42,23 @@ export function go(tab: Tab) {
   if (tab === state.tab && !state.stack.length) return;
   set({ tab, stack: [] });
 }
+/** Two taps this close are one: he tapped again because the phone was busy, and both arrive together. */
+export const SAME_TAP_MS = 350;
+let pushed = 0, sheetAt = 0;
 export function push(render: () => ReactNode): number {
+  const now = Date.now(), last = state.stack.at(-1);
+  if (last && now >= pushed && now - pushed < SAME_TAP_MS) return last.id;
+  pushed = now;
   const id = ++seq;
   set({ stack: [...state.stack, { id, render }] });
   return id;
 }
-/** Take the top screen off (after its slide-out has finished: ui/Stack calls this). */
-export function pop() { if (state.stack.length) set({ stack: state.stack.slice(0, -1) }); }
+/** Take a screen off after its slide-out has finished (ui/Stack calls this with its id): only that one, however late it comes. */
+export function pop(id = state.stack.at(-1)?.id) { if (state.stack.some((p) => p.id === id)) set({ stack: state.stack.filter((p) => p.id !== id) }); }
 export function openSheet(render: SheetEntry['render'], o: { tall?: boolean } = {}): number {
+  const now = Date.now();
+  if (state.sheet && now >= sheetAt && now - sheetAt < SAME_TAP_MS) return state.sheet.id;
+  sheetAt = now;
   const id = ++seq;
   set({ sheet: { id, render, tall: o.tall } });
   return id;
@@ -55,15 +68,18 @@ export function dropSheet(id?: number) { if (state.sheet && (id === undefined ||
 /**
  * A short note above the tab bar, with Undo when it is given (or another word for its button). A new one replaces the old,
  * except over a `sticky` one (a save that failed): an ordinary note waits until it has gone, so a later tap's note never
- * hides that something wasn't saved (Codex, 13 Dec). Only the newest waiting ordinary note is kept; a second failure
+ * hides that something wasn't saved (Codex, 13 Dec). `ms` is how long it stands; a sticky one with a button and no `ms`
+ * stays until he taps it or swipes it away. Only the newest waiting ordinary note is kept; a second failure
  * waits behind the first, and every failure shows before it. `key` names the action a note
  * is about, so `forgetNote` can take back its "Added…" when that very save fails.
  */
 let waiting: Note | null = null;
 /** failure notes behind the one shown: each one is kept, in order, so no Try again is lost (Codex, 13 Dec) */
 const failures: Note[] = [];
-export function toast(text: string, undo?: () => void, action = 'Undo', o: { sticky?: boolean; key?: string } = {}) {
-  const note = { id: ++seq, text, undo, action, sticky: !!o.sticky, key: o.key };
+export function toast(text: string, undo?: () => void, action = 'Undo', o: { sticky?: boolean; ms?: number; key?: string } = {}) {
+  const note = { id: ++seq, text, undo, action, sticky: !!o.sticky, ms: o.ms, key: o.key };
+  // the same failure again (he tapped twice), with nothing to tap on it: said once
+  if (note.sticky && !undo && [state.note, ...failures].some((x) => x?.sticky && !x.undo && x.text === text)) return;
   if (state.note?.sticky) {
     if (note.sticky) failures.push(note); else waiting = note;
     return;
@@ -90,21 +106,33 @@ export function dropToast(id: number) {
  * clear of it (ui/Screen.tsx useBottomRoom) and the note rises above it. 0 when it goes.
  */
 export function setMini(height: number) { if (state.mini !== height) set({ mini: height }); }
+/** What covers the tabs (the live workout, full) says how far up its own buttons reach, and the note stands above those. 0 when it goes. */
+export function setFoot(height: number) { if (state.foot !== height) set({ foot: height }); }
+/**
+ * A screen's own sheet (the workout's number pad, its menus) opened or closed. A note already showing waits out of the way
+ * until it has gone, as it does for `openSheet`: it would lie on the sheet's own buttons (ui/Toast.tsx).
+ */
+export function setCover(on: boolean) { if (on !== !!state.cover) set({ cover: on ? ++seq : 0 }); }
 export function setDock(tab: Tab, height: number) {
   if ((state.dock[tab] ?? 0) !== height) set({ dock: { ...state.dock, [tab]: height } });
 }
 
 /**
- * The Android back button, innermost first: the sheet, then a pushed screen, then back to the home tab. False when
+ * The Android back button, innermost first: the sheet, then a pushed screen, then back to the home tab, then what lies
+ * over the home's place (its widgets, an earlier day). False when
  * there is nothing left to go back from (Android then leaves the app). The Coach and a live workout handle their own.
  */
-export const back: { closeSheet: (() => void) | null; popTop: (() => void) | null } = { closeSheet: null, popTop: null };
+export const back: { closeSheet: (() => void) | null; popTop: (() => void) | null; /** what lies over the home's place */ home: (() => void) | null } = { closeSheet: null, popTop: null, home: null };
 export function goBack(): boolean {
   if (state.sheet) { (back.closeSheet ?? (() => dropSheet()))(); return true; }
   if (state.stack.length) { (back.popTop ?? pop)(); return true; }
   if (state.tab !== 'home') { go('home'); return true; }
+  if (back.home) { back.home(); return true; }
   return false;
 }
+
+/** The pushed screen that shows goes, whatever sheet is still open over it: what it was about has been deleted. */
+export const leaveScreen = () => { if (state.stack.length) (back.popTop ?? pop)(); };
 
 // ── What other parts do, by name ──────────────────────────────
 // The part that owns a job registers it (the workout screen registers startWorkout, the food screen openFood ...), so the

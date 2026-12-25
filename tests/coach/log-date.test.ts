@@ -15,6 +15,7 @@ describe('the date of a food, water or scale entry', () => {
       ['the day before yesterday', '2026-12-01'], ['i forgårs', '2026-12-01'], ['two days ago', '2026-12-01'],
       ['for tre dage siden', '2026-11-30'], ['2 December', '2026-12-02'], ['den 1. december', '2026-12-01'],
       ['November 30th, 2026', '2026-11-30'], ['2nd of December', '2026-12-02'], ['last Thursday', '2026-11-26'], ['1/2 cup of rice', today],
+      ['leftover lasagna from yesterday for lunch', today], ['rester fra i går, 300 g ris', today], ['leftovers yesterday', '2026-12-02'], ['300 g rice from yesterday', '2026-12-02'],
     ]) expect(mealDay(phrase, today), phrase).toBe(day);
     for (const phrase of ['in 2 days', 'om to dage', 'two days from today', 'next Monday', 'i morgen',
       'December 10', 'February 31, 2026', 'on 2/6', 'yesterday or today', 'last week', 'later today', 'in three weeks', 'in November', 'at Christmas']) expect(mealDay(phrase, today), phrase).toBeUndefined();

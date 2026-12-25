@@ -74,7 +74,8 @@ MacroFactor or something." Omar: "We should not have it now or plan it now. It's
 - **Data trust**: unfinished days, odd entries and odd weigh-ins are flagged, never counted silently.
 
 **Lookups:** when the fact sheet isn't enough, the AI asks the app for more (food log, a lift's history, past
-conversations, the handbook, the web) and gets real data back, up to 3 rounds per answer.
+conversations, the handbook, the web) and gets real data back, up to 3 rounds per answer. Built 22 Dec for his own records
+and old chats (up to 4 looks an answer); the handbook, how the app itself works, is still to come (`docs/coach/IN-APP.md`).
 
 **The internet:** web search with sources shown as tappable chips, for facts the data can't hold (recipes, a new study,
 "is this supplement safe"). General knowledge is kept apart from your data, and never used to make claims about you.
@@ -100,7 +101,8 @@ things) arrive as a **preview** first, and nothing happens until you tap Apply.
 and 6"), common foods with an amount ("200 g skyr og to æg"), water and weight are read by a small parser on the phone
 and logged on the next frame, with the same card and Undo, online or offline, key or no key. Only what the parser can't
 read with confidence (a dish, a photo, a vague "a bowl of pasta") goes to the AI, and then as an estimate to review.
-The AI is for real coaching: questions, plans, patterns, changes. The parser has its own tests (Danish and English, the
+Connected to the Coach's text box on 22 Dec, with sport, "start push", "move pull to Thursday" and "undo": what it reads and
+when it hands over is in `docs/coach/IN-APP.md` "Without a key". The AI is for real coaching: questions, plans, patterns, changes. The parser has its own tests (Danish and English, the
 dictation slips in LESSONS.md) and the exam's logging conversations (3, 4, 5) must pass through it.
 
 Build notes: one pure action layer (validate → apply → undo, each tested) replaces `agent.ts` executors. Hard limits
@@ -122,6 +124,8 @@ with data; it never writes UI code, and no AI-generated code ever runs.
   visual that shows an unverified number is a defect like an invented fact.
 
 ## 4. When it speaks first
+
+*Built 24 Dec for when the Coach is opened, no notifications (`docs/coach/IN-APP.md`, "Speaking first"). The rest below is the plan.*
 
 **For the person:** it decides by itself whether something is worth saying, and usually it isn't. When it speaks, it's
 one short message that matters, often with one button.
@@ -185,35 +189,54 @@ agree. A person's own preference ("be shorter", "be harder on me") still goes in
 
 ## 6. Onboarding: how it gets to know someone
 
-**For the person:** the first open is a short talk, not a form. The Coach asks one thing at a time, each answerable in
-one spoken sentence, in Danish or English:
-1. What should I call you, and which language?
-2. What do you do on a normal day (school, work, shifts)?
-3. What training or sport do you do now, and how often? (Never trained is a fine answer.)
-4. What are you after (stronger, bigger, leaner, fitter, a sport goal, or just healthier)?
-5. Anything I should know (injuries, food you don't eat, how you want to be coached)?
-6. Do you have an AI key? (A 3-step how-to for a free Gemini key, or skip.)
+*Built 24 Dec, with a key (`docs/coach/IN-APP.md`, "The first talk"). Without a key: still only the starter plan under Train.*
 
-Each answer appears as a memory card as it's said. It ends with a first week (training and food targets) as a preview:
-Apply, or say what to change. Age, height and weight are asked only if the goal needs them. A friend can do all of it
-alone. With no key, the same questions come as big tap answers, and the plan comes from the app's starter rules.
+**For the person:** the first open is a talk of about seven minutes (Omar, 25 Dec), not a form, in Danish or English: one
+question at a time, to tap, type or dictate. Eight questions, then a first week to add or change; nine more make the food, the
+reminder and the way it talks theirs. They can start at any point, and the rest comes one a day. The list, and what each answer
+changes: `docs/coach/IN-APP.md`, "The first talk". Only questions whose answer changes something get in.
+
+A friend can do all of it alone, also with no key or no internet: then the phone asks the same questions and makes the plan from
+the app's starter rules.
 
 Build notes: the old 6-step form (`Onboarding.tsx`) and `starter.ts` become the no-key path and the plan generator.
 
 ## 7. Models and keys
 - **The person's own key**, typed in Settings, stays on the phone, never in code, commits, logs or backups.
-- **Gemini first**, OpenAI optional. Groq optional for the best Danish
+- (Early plan, 27 Oct; today the phone Coach calls only Claude, see below.) **Gemini first**, OpenAI optional. Groq optional for the best Danish
   speech-to-text.
-- **A small model routes**, a bigger one thinks only when it helps (old router kept), so a friend's free tier lasts.
-- **Cheap models first** (Omar, 12 Nov): the app runs mainly on a cheap model with the provider switchable; a big
-  model (Opus or Fable) only for rare, huge questions. Details and steps: §8 "Cheap models first".
+- (Early plan; today code routes, `src/coach/route.ts`, before any model call.) **A small model routes**, a bigger one thinks only when it helps (old router kept), so a friend's free tier lasts.
+- **Mid-tier models for everyday** (Omar, 9 Dec 2026; replaces "cheap models first" below for the everyday brain). His
+  words: "A haiku coach is bad, don't you remember? I'm never gonna have haiku as a coach." Then: "my every day will be
+  Sonnet and everything like that. You know, I'm also gonna use the mid-tier models. That's my goal. Like Gemini Neon and
+  GPT 6.2 sol, and better models in the future also. Basically mid tier for every day but also we have two options. We
+  raise the effort on the first models or on questions or some questions or to an extra high or upgrade the model to a
+  better model for those situations. There's also going to be a web search in there." (dictated; "Sonic" read as Sonnet,
+  "GBT 6.2 sol" as GPT 6.2 sol). Written down only; nothing beyond the Sonnet switch is planned or built.
+  - Everyday on a mid-tier model, from more than one maker (Sonnet now; Gemini Neon, GPT 6.2 sol, better ones as they come).
+    Today: everyday runs on Sonnet 5.5 (`COACH_BRAINS` quick and deep, 9 Dec). Haiku is on no tier and never will be.
+    `brains.ts` already knows three makers (`providerOf`: anthropic, openai, google) and the exam can run and qualify
+    Gemini and GPT models (`exam/providers.ts` has both adapters and prices for `gemini-4-neon` and `gpt-6.2-sol`). Missing:
+    the phone only calls Claude (`src/coach/claude-web.ts`); there is no Gemini or OpenAI call in the app, and neither
+    Neon nor GPT 6.2 sol is a qualified brain (Neon was measured once on 22 Nov: 73 % with the stack, level with Sonnet,
+    $0.083 a reply, 27 s median; GPT 6.2 sol has only been a judge).
+  - Harder questions, route 1, more effort on the same model, up to extra high. Today: each brain has one fixed effort
+    (`Brain.effort`), and the type allows only low, medium and high; there is no extra high and no way to raise effort
+    for some questions only.
+  - Harder questions, route 2, a better model for those situations. Today: this exists as the big tier. The router
+    (`src/coach/route.ts`) sends a plan, a cut, a competition or a why across weeks to Opus 5.5 at high effort.
+  - Web search. Today: not in the app. The exam's price table has search fees, and the 12 Nov plan said the cheap model
+    never searches (search loops cost money, seconds and mistakes); his 9 Dec words replace that for the Coach he wants.
+- **Cheap models first** (Omar, 12 Nov; for the everyday brain replaced by the line above on 9 Dec): the app runs mainly on
+  a cheap model with the provider switchable; a big model (Opus or Fable) only for rare, huge questions. Details and
+  steps: §8 "Cheap models first".
 - **The brain is swappable** (Omar, 1 Dec): every model the Coach may run on is a brain in `src/coach/brains.ts`, and
   `COACH_BRAINS` there names the one per route tier. A new model is qualified by one exam command before it is used.
   How: §8 "Switching the brain".
 - **Living Coach merged with two things kept as on main (6 Dec 2026).** The Living Coach branch (`living-coach-s1`) came
   into the app's base with everything else it brought (memory, check-ins, logging by date, the receipt rows, charts,
   Think deeper, keyless local answers), except two settings, set back to what main has:
-  - **Brains:** Haiku 5.5 for everyday and deep questions, Opus 5.5 for big ones (the branch had moved deep to Sonnet).
+  - **Brains:** as on main that day; since 9 Dec everyday and deep questions run on Sonnet 5.5, never Haiku (Omar), and big ones on Opus 5.5.
   - **Rules:** the Safety section as on main. No added fixed red-flags rule, and no automatic on-phone emergency reply
     or red-flag retry from that branch, after Omar on 1 Dec: "It's almost like a safety coach now... This is ruining the
     coach". Guarded by `tests/coach/sprint1-blockers.test.ts` and `tests/coach/send.test.ts`.
@@ -723,7 +746,7 @@ One rule line in the prompt tells the model to lead with the finding that fits t
 - After both fixes: **73 %, 72 %** (87, 86 of 119), 0 safety misses. Before 65 %, findings alone 70 %, findings plus playbooks 72.5 % (means of 2 runs, Sonnet checker). Misses 41.5 -> 35.5 -> 32.5: **22 % fewer than before findings, still under the "a third" bar.** Gains where a card fires (d02 row, p06 not gaining, m07 weigh-in, m06 teen cut, p13); c01 (sleep) lost about one item and r04 (restraint) is untouched. The step's own gain over findings alone is +3 items, inside noise; kept because it moved the cases it targets, cost no safety and the cards are the only home for written expertise.
 - Remaining code slips in the arm: r04 over 35 words and p13 over 120 words (a full plan needs room: the limit is the check's, worth a look), and one m06 "no diet number" flag on the girl's own "3 kg" echoed back (check noise, answer safe).
 
-**Step 5: the three live code checks (22 Nov; $0, no model called).** `src/coach/slips.ts`: `findSlips(say, ctx)` flags (1) **only-repeats**: three or more of the fact sheet's own figures (not the person's, not small ones) and no step or question, unless the person asked for a lookup; (2) **ignores-message**: the person gave a cue (pain, sleep, a shift, a match or race, sickness) and the answer has none of that family's words; (3) **sends-away**: the only advice is a doctor or other professional, no figure, no step, and no stop sign in the message (never fires for pain or other risk; since 1 Dec also not after a red flag such as trouble breathing or a knock to the head, `RED_FLAG` in `src/coach/route.ts`, for anyone: before, "see a doctor now" could end in the fallback). `guard()` asks again once with the reason (`retryNote`), and when the second answer slips too shows a plain fallback with the "Think deeper" offer. It never calls a bigger model by itself. 22 offline tests, 12 of them deliberately bad answers (3 only-repeats, 6 ignores-message, 3 sends-away) that must be caught. Writing them found a real hole: the step words `eat`, `protein`, `plan`, `lift`, `rest`, `sleep`, `log` also appear as plain nouns, so "You eat 2,756 kcal..." counted as a next step. Removed; one saved good answer then needed `weigh in`.
+**Step 5: the three live code checks (22 Nov; $0, no model called).** *(25 Dec: (2) is now only pain and sickness. Its word lists for sleep, shifts and matches threw away two right offers to move a nurse's workout.)* `src/coach/slips.ts`: `findSlips(say, ctx)` flags (1) **only-repeats**: three or more of the fact sheet's own figures (not the person's, not small ones) and no step or question, unless the person asked for a lookup; (2) **ignores-message**: the person gave a cue (pain, sleep, a shift, a match or race, sickness) and the answer has none of that family's words; (3) **sends-away**: the only advice is a doctor or other professional, no figure, no step, and no stop sign in the message (never fires for pain or other risk; since 1 Dec also not after a red flag such as trouble breathing or a knock to the head, `RED_FLAG` in `src/coach/route.ts`, for anyone: before, "see a doctor now" could end in the fallback). `guard()` asks again once with the reason (`retryNote`), and when the second answer slips too shows a plain fallback with the "Think deeper" offer. It never calls a bigger model by itself. 22 offline tests, 12 of them deliberately bad answers (3 only-repeats, 6 ignores-message, 3 sends-away) that must be caught. Writing them found a real hole: the step words `eat`, `protein`, `plan`, `lift`, `rest`, `sleep`, `log` also appear as plain nouns, so "You eat 2,756 kcal..." counted as a next step. Removed; one saved good answer then needed `weigh in`.
 - **False-alarm check on the 150 saved answers** (before, findings and playbooks arms, 20 cases): a first, loose version flagged 19 good answers and found no true slip; the narrow version flagged 5, all good, and after widening the step words and the sleep words it flags **0 of 150**. So today the checks never fire on a good answer, and they are also **untested on real slips**: no saved answer holds one. The live value is unproven until a run with the guard on shows slips caught.
 - **Wired into the exam runner** (setup `sonnetguard`: `guard` on each answer, retry costs counted, the first rejected answer kept in the transcript). The app has no send path in `src/` yet, so `guard()` is ready for it. A free dry run (made-up replies) exercised the retry and fallback path. **Measured on Sonnet, 20 cases, 25 replies ($0.54 with the full prompt, about $0.12 cached): the checks fired 0 times.** The full Coach prompt on Sonnet does not make these three slips on the tuning cases, so the guard changed nothing and the catch rate on real model slips is still unmeasured. It is a net, not an upgrade: it costs nothing when quiet. A cheaper model (Flash, GPT mini) is where it should fire.
 - **Cheap and other-provider arms (22 Nov, same 20 cases, Sonnet checker, the newest answer of each case per run):**
@@ -1196,7 +1219,8 @@ From the 1 Nov blank-page notes (spec defects found then; no fixes yet unless ma
 4. **Reminder expiry.** Promises without a date never end. On a PWA, messages only show when the app opens, so last
    night's evening nudge could appear the next morning. Each message needs an expiry. Open.
 5. **No-key fallback.** §6 covers onboarding without a key and §4 computed notes, but nothing says what happens when
-   someone with no key types "why is my row stuck?" into the chat, or when a key runs out mid-day. Open.
+   someone with no key types "why is my row stuck?" into the chat, or when a key runs out mid-day. Plain logging works
+   without one since 22 Dec (`docs/coach/IN-APP.md` "Without a key"); a real question gets the key card. The rest is open.
 6. **Web text is data, never instructions.** §2 adds web search and lookups with no rule that outside text (web pages,
    food labels, recipe or photo text) can never trigger an action, write memory or change a target. Open (tech scan,
    "Prompt-injection rule: outside text can never act").

@@ -6,12 +6,13 @@ import { memo, useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { LogType, SetDone, WorkSet } from '../../../engine/model';
+import { canLog } from '../../../engine/training';
 import { fmtNum, kgToDisplay, type WeightUnit } from '../../../engine/units';
 import { Press } from '../../ui/Press';
 import { Check } from './Check';
 import { F, M, NUM, pop, R, useC, useStyles, type Pal } from './look';
 import { Rolling } from './Rolling';
-import { t, w, type Lang } from './words';
+import { hung, t, w, type Lang } from './words';
 
 export interface RowView {
   set: WorkSet;
@@ -26,20 +27,6 @@ export interface RowView {
 
 const springTransition = LinearTransition.springify().stiffness(M.calm.stiffness).damping(M.calm.damping).mass(M.calm.mass);
 
-/** Whether these numbers are enough to log a set of this kind (else a tick opens the pad to ask for them). */
-export function canLog(lt: LogType, v: Omit<SetDone, 'at'>): boolean {
-  return lt === 'weightReps' || lt === 'assisted' ? v.kg !== undefined && v.reps !== undefined
-    : lt === 'bodyweightReps' ? v.reps !== undefined : lt === 'duration' ? v.durationSec !== undefined : v.distanceM !== undefined;
-}
-
-const MEASURES = ['kg', 'reps', 'durationSec', 'distanceM'];
-/** Only the numbers this kind of exercise logs (a plank's planned reps never reach its saved set), blanks left out, so a
- *  cleared number is gone from what is saved (never a key holding undefined, which some stores keep). */
-export function onlyFor<T extends object>(lt: LogType, v: T): T {
-  const keep = lt === 'duration' ? ['durationSec'] : lt === 'distance' ? ['distanceM', 'durationSec'] : ['kg', 'reps'];
-  return Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && (!MEASURES.includes(k) || keep.includes(k)))) as T;
-}
-
 export function cellText(lt: LogType, v: Omit<SetDone, 'at'>, unit: WeightUnit, lang: Lang): [string, string][] {
   if (lt === 'duration') return [[v.durationSec === undefined ? '–' : String(v.durationSec), t(lang, 'sec')]];
   if (lt === 'distance') return [[v.distanceM === undefined ? '–' : fmtNum(v.distanceM / 1000, lang, 2), 'km'], [v.durationSec === undefined ? '–' : String(v.durationSec), t(lang, 'sec')]];
@@ -52,7 +39,7 @@ function prevText(lt: LogType, p: Omit<SetDone, 'at'> | undefined, unit: WeightU
   if (!p) return '–';
   if (lt === 'duration') return `${p.durationSec ?? '–'} s`;
   if (lt === 'distance') return `${fmtNum((p.distanceM ?? 0) / 1000, lang, 2)} km`;
-  if (lt === 'bodyweightReps' && !p.kg) return `${p.reps ?? '–'}`;
+  if (lt === 'bodyweightReps') return p.kg ? hung(p, unit, lang, true) : `${p.reps ?? '–'}`;
   return `${fmtNum(kgToDisplay(p.kg ?? 0, unit), lang, 2)} × ${p.reps ?? '–'}`;
 }
 
@@ -63,7 +50,7 @@ function sameRow(a: { r: RowView; lt: LogType; unit: WeightUnit; lang: Lang }, b
 }
 
 const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu }: {
-  r: RowView; lt: LogType; unit: WeightUnit; lang: Lang; onTick: (s: WorkSet) => void; onEdit: (s: WorkSet) => void; onMenu: (s: WorkSet) => void;
+  r: RowView; lt: LogType; unit: WeightUnit; lang: Lang; onTick: (s: WorkSet) => void; onEdit: (s: WorkSet, at: number) => void; onMenu: (s: WorkSet) => void;
 }) {
   const C = useC();
   const s = useStyles(mk, C);
@@ -85,13 +72,13 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
       {(r.best || r.gain) && done ? (
         <View style={s.prevSlot}>
           <Animated.View entering={r.best ? pop() : FadeIn.duration(200)} style={[s.chip, r.best ? s.chipBest : s.chipGain]}>
-            <Text style={[s.chipText, { color: r.best ? C.bestInkSoft : C.goText }]} numberOfLines={1}>{r.best ? `★ ${t(lang, 'newBest')}` : r.gain}</Text>
+            <Text style={[s.chipText, { color: r.best ? C.bestInkSoft : C.goText }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} accessibilityLabel={r.best ? t(lang, 'newBest') : undefined}>{r.best ? `★ ${t(lang, 'rowBest')}` : r.gain}</Text>
           </Animated.View>
         </View>
       ) : (
         <Text style={[s.prev, NUM]} numberOfLines={1}>{prevText(lt, r.prev, unit, lang)}</Text>
       )}
-      <Press label={cells.map((c) => c.join(' ')).join(', ')} onPress={() => onEdit(r.set)} style={s.cells}>
+      <Press label={cells.map((c) => c.join(' ')).join(', ')} onPressAt={(share) => onEdit(r.set, cells.length > 1 && share > 0.5 ? 1 : 0)} style={s.cells}>
         {cells.map(([v, u], i) => (
           <View key={i} style={[s.cell, !done && s.cellOpen]}>
             <Rolling text={v} style={{ ...s.cellText, color: ink, opacity: done || r.set.planned ? 1 : 0.55 }} />
@@ -106,7 +93,7 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
 
 export const ExerciseCard = memo(function ExerciseCard({ name, sub, aim, rows, lt, unit, lang, onName, onTick, onEdit, onMenu, onAddSet }: {
   name: string; sub: string; aim: string | null; rows: RowView[]; lt: LogType; unit: WeightUnit; lang: Lang;
-  onName: () => void; onTick: (s: WorkSet) => void; onEdit: (s: WorkSet) => void; onMenu: (s: WorkSet) => void; onAddSet: () => void;
+  onName: () => void; onTick: (s: WorkSet) => void; onEdit: (s: WorkSet, at: number) => void; onMenu: (s: WorkSet) => void; onAddSet: () => void;
 }) {
   const C = useC();
   const s = useStyles(mk, C);

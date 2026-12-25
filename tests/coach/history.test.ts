@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { archive, everything, mergeIn, past, pastForBackup, restorePast, type Kept, type Past } from '../../src/coach/history';
+import { archive, everything, mergeIn, past, pastForBackup, restorePast, withoutDeadUndo, type Kept, type Past } from '../../src/coach/history';
 import { CHAT_KEYS, coachChat } from '../../src/coach/chat';
 import type { Ask } from '../../src/coach/send';
 import { PAST_KEY } from '../../src/coach/history';
@@ -231,5 +231,17 @@ describe('the chat keeps old messages', () => {
   it('no history at all on an old install: nothing to carry', () => {
     const { k } = store();
     expect(pastForBackup(k, M)).toBeUndefined();
+  });
+
+  it('a talk from another phone keeps what it says it did, without an Undo that phone\'s change is needed for', async () => {
+    const did = (actionId: string) => ({ actionId, label: `Did ${actionId}` });
+    const msgs = [{ ...msg(0) }, { ...msg(1), a: { did: [did('gone'), did('here')], offer: { id: 'o' } } }, { ...msg(3), a: { did: [] } }];
+    const file = { [M]: JSON.stringify(msgs), 'a2:coach.talk': '{"x":1}' };
+    const out = await withoutDeadUndo(file, M, async (id) => id === 'here');
+    expect(JSON.parse(out[M])).toEqual([msgs[0], { ...msgs[1], a: { did: [{ ...did('gone'), gone: true }, did('here')], offer: { id: 'o' } } }, msgs[2]]);
+    expect(out['a2:coach.talk']).toBe('{"x":1}');
+    // nothing to change, or not a list: exactly as it came
+    expect(await withoutDeadUndo({ [M]: 'broken' }, M, async () => false)).toEqual({ [M]: 'broken' });
+    expect(await withoutDeadUndo({}, M, async () => false)).toEqual({});
   });
 });

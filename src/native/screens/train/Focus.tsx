@@ -5,6 +5,7 @@
 // next set. Every set at once is one tap away ("All exercises"), in the list. Why: of the workout screens Omar marked
 // on 6 Dec he refused every set table and loved one picture, a small frosted pill over a full-screen wallpaper
 // (docs/workout.md). Not approved.
+import { useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import type { ExerciseInfo } from '../../../engine/training';
@@ -13,17 +14,25 @@ import type { WeightUnit } from '../../../engine/units';
 import { exerciseName } from '../../../engine/training';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
+import { SAME_TAP_MS } from '../../nav';
 import { TYPE, useLook } from '../../ui/theme';
 import { cellText, type RowView } from './ExerciseCard';
 import { F, NUM, R, useC } from './look';
 import { useRest } from './RestBar';
 import { clock, t, type Lang } from './words';
 
+/** Where the first number ends and the second begins, as a share of the whole width: the line stands in the middle, its
+ *  digits big, the units small, so the wider number has more than half of it. */
+function split(two: [string, string][]): number {
+  const [a, b] = two.map(([v, u]) => v.length * 4 + u.length + 1);
+  return 0.5 + (0.5 * (a - b)) / (a + b + 5);
+}
+
 export interface FocusCard { slot: Slot; x: ExerciseInfo; rows: RowView[] }
 
 export function Focus({ session, cards, nextId, nextShort, done, total, lang, unit, onTick, onEdit, onAll, onAdd, onAdjust, onSkip, onResume }: {
   session: Session; cards: FocusCard[]; nextId: string | undefined; nextShort: string; done: number; total: number; lang: Lang; unit: WeightUnit;
-  onTick: (set: WorkSet) => void; onEdit: (set: WorkSet) => void; onAll: () => void; onAdd: () => void;
+  onTick: (set: WorkSet) => void; onEdit: (set: WorkSet, at: number) => void; onAll: () => void; onAdd: () => void;
   onAdjust: (sec: number) => void; onSkip: () => void; onResume: () => void;
 }) {
   const C = useC();
@@ -36,17 +45,23 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
   const ofKind = card && row ? card.rows.filter((r) => (r.set.type === 'warmup') === warm) : [];
   const place = row ? t(lang, warm ? 'warmOf' : 'setOf', { a: ofKind.indexOf(row) + 1, b: ofKind.length }) : '';
   const big = card && row ? cellText(card.x.logType, row.values, unit, lang) : null;
-  const last = row?.prev ? `${t(lang, 'last')} ${cellText(card!.x.logType, row.prev, unit, lang).map(([v, u]) => `${v} ${u}`).join(' × ')}` : '';
+  const last = row?.prev ? `${t(lang, 'last')} ${cellText(card!.x.logType, row.prev, unit, lang).map(([v, u]) => `${v} ${u}`).join(card!.x.logType === 'bodyweightReps' ? ', ' : ' × ')}` : '';
 
   // what the picture says now, and what the pill holds
   const face = paused ? 'paused' : resting ? 'rest' : cards.length === 0 ? 'empty' : !row ? 'done' : 'set';
   const green = resting || over;
 
-  const pill = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(goBg.value, [0, 1], [look.bar.fill, C.goDeep]) }));
+  const pill = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(goBg.value, [0, 1], [look.bar.clear, C.goDeep]) }));
   const band = useAnimatedStyle(() => ({ transform: [{ scaleX: frac.value }] }));
   const beat = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };
   const onPill = green ? '#FFFFFF' : look.ink.ink;
+
+  // Log, Skip and the rest take turns in one place: the second half of a double tap on Log skipped the rest that had just begun,
+  // and on Skip it logged the next set
+  const turn = `${face}:${row?.set.id ?? ''}`, turned = useRef({ turn, at: 0 });
+  if (turned.current.turn !== turn) turned.current = { turn, at: Date.now() };
+  const meant = (f: () => void) => () => { if (Date.now() - turned.current.at >= SAME_TAP_MS) f(); };
 
   return (
     <View style={s.room}>
@@ -60,7 +75,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
         ) : face === 'set' && card && row && big ? (
           <Animated.View key={row.set.id} entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={s.center}>
             <Text style={[s.kicker, soft]} numberOfLines={1}>{exerciseName(card.x, lang)}</Text>
-            <Press label={t(lang, 'editSet')} onPress={() => onEdit(row.set)} style={s.numTap}>
+            <Press on="fixed" label={t(lang, 'editSet')} onPressAt={(share) => onEdit(row.set, big.length > 1 && share > split(big) ? 1 : 0)} style={s.numTap}>
               <Text style={[s.huge, NUM, ink]} numberOfLines={1} adjustsFontSizeToFit>
                 {big.map(([v, u], i) => (
                   <Text key={i}>{i > 0 && <Text style={[s.times, soft]}>{'  ×  '}</Text>}{v}<Text style={[s.unit, soft]}> {u}</Text></Text>
@@ -78,7 +93,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
       </View>
 
       {total > 0 && (
-        <Press label={t(lang, 'allEx')} onPress={onAll} style={[s.all, { backgroundColor: look.card.fill }]}>
+        <Press on="fixed" label={t(lang, 'allEx')} onPress={onAll} style={[s.all, { backgroundColor: look.card.fill }]}>
           <Text style={[s.allText, ink]}>{t(lang, 'allEx')}</Text>
           <Text style={[s.allText, NUM, soft]}>{done}/{total}</Text>
         </Press>
@@ -89,29 +104,32 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
         {face === 'rest' ? (
           <Animated.View key="rest" entering={FadeIn.duration(200)} style={s.pillRow}>
             {[['−15', () => onAdjust(-15)], ['+15', () => onAdjust(15)]].map(([k, f]) => (
-              <Press key={k as string} label={k as string} onPress={f as () => void} style={s.round}><Text style={s.roundText}>{k as string}</Text></Press>
+              <Press on="fixed" key={k as string} label={k as string} onPress={meant(f as () => void)} style={s.round}><Text style={s.roundText}>{k as string}</Text></Press>
             ))}
-            <Press label={t(lang, 'skip')} onPress={onSkip} style={[s.round, s.wide]}><Text style={s.roundText}>{t(lang, 'skip')}</Text></Press>
+            <Press on="fixed" label={t(lang, 'skip')} onPress={meant(onSkip)} style={[s.round, s.wide]}><Text style={s.roundText}>{t(lang, 'skip')}</Text></Press>
           </Animated.View>
         ) : face === 'set' && card && row ? (
-          <Animated.View key="set" entering={FadeIn.duration(200)} style={s.pillRow}>
-            <View style={s.dots}>
-              {card.rows.map((r) => (
-                <View key={r.set.id} style={[s.dot, r.set.type === 'warmup' && s.dotWarm,
-                  r.set.done ? { backgroundColor: green ? '#FFFFFF' : C.go, borderColor: 'transparent' } : r.set.id === row.set.id ? { borderColor: green ? '#FFFFFF' : C.go } : { borderColor: green ? 'rgba(255,255,255,0.45)' : C.faint }]} />
-              ))}
-            </View>
-            <Text style={[s.pillText, { color: onPill }]} numberOfLines={1}>{t(lang, 'logSet')}</Text>
-            <Press label={t(lang, 'logSet')} onPress={() => onTick(row.set)} style={[s.tick, { backgroundColor: green ? '#FFFFFF' : C.go }]}>
-              <Icon name="check" color={green ? C.goDeep : C.goInk} size={30} />
+          // the whole bar logs it, not only the tick: the words looked like the button and did nothing (OnePlus, 25 Dec)
+          <Animated.View key="set" entering={FadeIn.duration(200)}>
+            <Press on="fixed" label={t(lang, 'logSet')} onPress={meant(() => onTick(row.set))} style={[s.pillRow, s.wholePill]}>
+              <View style={s.dots}>
+                {card.rows.map((r) => (
+                  <View key={r.set.id} style={[s.dot, r.set.type === 'warmup' && s.dotWarm,
+                    r.set.done ? { backgroundColor: green ? '#FFFFFF' : C.go, borderColor: 'transparent' } : r.set.id === row.set.id ? { borderColor: green ? '#FFFFFF' : C.go } : { borderColor: green ? 'rgba(255,255,255,0.45)' : C.faint }]} />
+                ))}
+              </View>
+              <Text style={[s.pillText, { color: onPill }]} numberOfLines={1}>{t(lang, 'logSet')}</Text>
+              <View style={[s.tick, { backgroundColor: green ? '#FFFFFF' : C.go }]}>
+                <Icon name="check" color={green ? C.goDeep : C.goInk} size={30} />
+              </View>
             </Press>
           </Animated.View>
         ) : face === 'paused' ? (
-          <Press label={t(lang, 'resumeIt')} onPress={onResume} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: onPill }]}>{t(lang, 'resumeIt')}</Text></Press>
+          <Press on="fixed" label={t(lang, 'resumeIt')} onPress={onResume} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: onPill }]}>{t(lang, 'resumeIt')}</Text></Press>
         ) : face === 'empty' ? (
-          <Press label={t(lang, 'addExercise')} onPress={onAdd} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: C.goText }]}>+ {t(lang, 'addExercise')}</Text></Press>
+          <Press on="fixed" label={t(lang, 'addExercise')} onPress={onAdd} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: C.goText }]}>+ {t(lang, 'addExercise')}</Text></Press>
         ) : (
-          <Press label={t(lang, 'allEx')} onPress={onAll} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: onPill }]}>{t(lang, 'allEx')}</Text></Press>
+          <Press on="fixed" label={t(lang, 'allEx')} onPress={onAll} style={s.pillTap}><Text style={[s.pillText, s.alone, { color: onPill }]}>{t(lang, 'allEx')}</Text></Press>
         )}
       </Animated.View>
     </View>
@@ -136,6 +154,7 @@ const s = StyleSheet.create({
   pill: { height: 84, borderRadius: R.pill, overflow: 'hidden', justifyContent: 'center' },
   band: { backgroundColor: 'rgba(255,255,255,0.16)', transformOrigin: 'left center' },
   pillRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 24, paddingRight: 12, gap: 12 },
+  wholePill: { height: 84 },
   pillTap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   pillText: { flex: 1, fontFamily: F.semibold, fontSize: 17, textAlign: 'center' },
   // a word alone on the pill sits in its middle (flex: 1 above stretched it to the top in a column; emulator, 6 Dec)

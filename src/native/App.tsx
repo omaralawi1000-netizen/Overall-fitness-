@@ -9,11 +9,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Home } from './home/Home';
-import { pictureTouch } from './home/Places';
 import { CoachLayer } from './coach/CoachScreen';
+import { keepCatchingUp } from './coach/session';
 import { useAutoBackup } from './data/autoBackup';
-import { useCoreRecord } from './data/coreRecord';
+import { useLiveWorkout } from './data/liveWorkout';
+import { useTrainReminder } from './data/trainReminder';
 import { useProofRunner } from './data/proofRunner';
+import { useWatch } from './data/watch';
 import { goBack, provide, push, useNav, type Tab } from './nav';
 import { Stack } from './ui/Stack';
 import { Tabs } from './ui/Tabs';
@@ -25,6 +27,7 @@ import { TrainScreen, WorkoutLayer } from './screens/train';
 import { FoodScreen } from './screens/food';
 import { HealthScreen } from './screens/health';
 import { YouScreen } from './screens/you';
+import { openWeight } from './screens/plain/Log';
 
 const SCREENS: Record<Tab, () => ReactNode> = {
   home: () => <Home />,
@@ -36,20 +39,24 @@ const SCREENS: Record<Tab, () => ReactNode> = {
 export default function App() {
   // a copy of the data once a day, a few seconds after the app opens (src/native/data/autoBackup.ts)
   useAutoBackup();
-  // the live workout's lines from the native core go into history on every open (src/native/data/coreRecord.ts)
-  useCoreRecord();
+  // the open workout on the lock screen: Done, +30, Skip, and a rest's end is heard (src/native/data/liveWorkout.ts)
+  useLiveWorkout();
+  // "Time to train", once a time is set (src/native/data/trainReminder.ts)
+  useTrainReminder();
+  // the watch's numbers in, weight and food out, once it is connected (src/native/data/watch.ts)
+  useWatch();
+  // a food line said to the Coach without internet is logged once there is some (src/native/coach/session.ts)
+  useEffect(keepCatchingUp, []);
   // test builds only: the emulator rehearsals' backup steps (src/native/data/proofRunner.ts)
   useProofRunner();
   // You is a page pushed over whatever shows (the glyph at the home's top right), not a tab (DESIGN.md 7)
-  useEffect(() => provide({ openYou: () => push(() => <YouScreen back />) }), []);
+  useEffect(() => provide({ openYou: () => push(() => <YouScreen back />), weighIn: () => void openWeight() }), []);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', goBack);
     return () => sub.remove();
   }, []);
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}
-      onTouchStart={() => pictureTouch('app', true)} onTouchCancel={() => pictureTouch('app', false)}
-      onTouchEnd={(e) => pictureTouch('app', e.nativeEvent.touches.length > 0)}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         {/* the app draws under the status and navigation bars (edge to edge); the keyboard follows that */}
         <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>

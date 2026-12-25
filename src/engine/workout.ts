@@ -7,7 +7,7 @@
  */
 import type { AnyRecord, Rest, Session, SessionState, SetDone, SetPlan, Slot, WorkSet } from './model';
 import type { NewRecord, Op } from './plan';
-import { dayKeyAt } from './time';
+import { addDays, dayKeyAt, MAX_DAY_START, wallClock } from './time';
 import { deepEqual, newId } from './util';
 
 const ev = (s: Session, type: Session['events'][number]['type'], at: number) => [...s.events, { type, at }];
@@ -29,9 +29,10 @@ export function startSession(o: { now: number; day: string; name: string; routin
 }
 
 /** A planned workout begins. */
-export function beginPlanned(s: Session, now: number): Op[] {
+export function beginPlanned(s: Session, now: number, day: string): Op[] {
   if (s.state !== 'planned') return [];
-  return [{ op: 'update', id: s.id, set: { state: 'active', startedAt: now, events: ev(s, 'start', now) } }];
+  // it now belongs to the day it is done (`plannedDay` keeps what was planned)
+  return [{ op: 'update', id: s.id, set: { state: 'active', day, startedAt: now, events: ev(s, 'start', now) } }];
 }
 
 export function pauseSession(s: Session, now: number): Op[] {
@@ -58,6 +59,82 @@ function end(s: Session, state: 'finished' | 'abandoned' | 'discarded', type: 'f
   return [{ op: 'update', id: s.id, set: { state, endedAt: now, pausedMs, pausedAt: null, rest: null, events: ev(s, type, now) } }];
 }
 export const finishSession = (s: Session, now: number) => end(s, 'finished', 'finish', now);
+
+/** How long a workout can go without a sign of him before it counts as forgotten. */
+export const FORGOTTEN_AFTER_MS = 2 * 3_600_000;
+const tickedAt = (records: AnyRecord[], id: string) =>
+  records.flatMap((r) => (r.kind === 'set' && !r.deleted && r.sessionId === id && r.done ? [r.done.at] : []));
+/** The last sign of him in a workout: it started, he ticked a set, paused or carried on. */
+export function lastSign(records: AnyRecord[], s: Session): number {
+  return Math.max(s.startedAt ?? s.at, ...s.events.map((e) => e.at), ...tickedAt(records, s.id));
+}
+/**
+ * The one rule for a workout left open: two hours without a sign of him. Home, the Coach and the lock screen all ask
+ * this. It never closes anything by itself; it says "offer to finish it" and where Finish ends it (`finishAtLastSet`).
+ */
+export function forgotten(records: AnyRecord[], s: Session, now: number): boolean {
+  return (s.state === 'active' || s.state === 'paused') && now - lastSign(records, s) >= FORGOTTEN_AFTER_MS;
+}
+/**
+ * Until when the phone's screen stays on by itself: while the workout runs and he is there, so it never goes dark in a
+ * set or a rest. Ten minutes without a sign of him, or after his rest, the phone's own time-out counts again. Null: a
+ * pause, or no workout.
+ */
+export function screenOnUntil(records: AnyRecord[], s: Session): number | null {
+  return s.state === 'active' ? Math.max(lastSign(records, s), s.rest?.endsAt ?? 0) + 600_000 : null;
+}
+/** The clock a workout shows: one left open stands where he left it, not at "14:20:09" the next afternoon. */
+export function shownMs(records: AnyRecord[], s: Session, now: number): number {
+  if (!forgotten(records, s, now)) return elapsedMs(s, now);
+  const at = lastSign(records, s);
+  return Math.max(0, at - (s.startedAt ?? s.at) - pausedUntil(s, at));
+}
+/**
+ * He carries on with a workout he had left open (a set ticked, a pause): the hours since the last sign of him become a
+ * pause, so its clock goes on from where it stood and its length holds only training. `session` is the workout as it is
+ * after `ops`, for the step that brought him back. Not left open: nothing to do.
+ */
+export function cameBack(records: AnyRecord[], s: Session, now: number): { session: Session; ops: Op[] } {
+  if (s.state !== 'active' || !forgotten(records, s, now)) return { session: s, ops: [] };
+  const at = lastSign(records, s);
+  const set = { pausedMs: s.pausedMs + now - at, events: [...s.events, { type: 'pause' as const, at }, { type: 'resume' as const, at: now }] };
+  return { session: { ...s, ...set }, ops: [{ op: 'update', id: s.id, set }] };
+}
+/** Paused time up to a moment inside the workout, from its events (one without them: what it counted). */
+export function pausedUntil(s: Session, t: number): number {
+  let ms = 0, since: number | undefined;
+  if (!s.events.some((e) => e.type === 'pause')) return s.pausedMs;
+  for (const e of s.events) {
+    if (e.type === 'pause') since ??= e.at;
+    else if (since !== undefined) { ms += Math.max(0, Math.min(e.at, t) - since); since = undefined; }
+  }
+  return ms + (since === undefined ? 0 : Math.max(0, t - since));
+}
+/** When a workout with this start and these pauses had been trained for so long, and the paused time inside it. A pause
+ *  he never came back from isn't one: he was done. */
+export function endAfter(s: Session, sec: number): { endedAt: number; pausedMs: number } {
+  let pausedMs = s.events.some((e) => e.type === 'pause') ? 0 : s.pausedMs;
+  const end = () => s.startedAt! + pausedMs + sec * 1000;
+  s.events.forEach((e, i) => {
+    const back = s.events[i + 1];
+    if (e.type === 'pause' && back?.type === 'resume' && e.at < end()) pausedMs += back.at - e.at;
+  });
+  return { endedAt: end(), pausedMs };
+}
+/** Where a workout really ended: its last ticked set; with none, the last sign of him. */
+export const lastSetAt = (records: AnyRecord[], s: Session) => {
+  // in a workout that is over, only the ticks inside it
+  const at = tickedAt(records, s.id).filter((t) => s.endedAt === undefined || (t <= s.endedAt && t >= (s.startedAt ?? 0)));
+  return at.length ? Math.max(s.startedAt ?? 0, ...at) : lastSign(records, s);
+};
+/** Finish a workout at its last ticked set instead of now, so a night on the kitchen table isn't training. */
+export function finishAtLastSet(records: AnyRecord[], s: Session): Op[] {
+  if (s.state !== 'active' && s.state !== 'paused') return [];
+  const at = lastSetAt(records, s);
+  return [{ op: 'update', id: s.id, set: { state: 'finished', endedAt: at, pausedMs: pausedUntil(s, at), pausedAt: null, rest: null,
+    events: [...s.events.filter((e) => e.at <= at), { type: 'finish', at }] } }];
+}
+
 /** Left unfinished: what was done stays as history. */
 export const abandonSession = (s: Session, now: number) => end(s, 'abandoned', 'abandon', now);
 /** Thrown away: hidden and never offered back; only Undo of this action brings it back. */
@@ -103,20 +180,30 @@ export function restLeftMs(rest: Rest | undefined, now: number): number | null {
   if (!rest) return null;
   return rest.pausedLeftMs !== undefined ? rest.pausedLeftMs : rest.endsAt - now;
 }
-/** −15 / +15: the end moves; it never goes before now. */
+/** −15 / +15: the end moves; it never goes before now. Longer once it is over: from now, as the lock screen's +30 does. */
 export function adjustRest(s: Session, deltaSec: number, now: number): Op[] {
   if (!s.rest) return [];
-  if (s.rest.pausedLeftMs !== undefined) return [{ op: 'update', id: s.id, set: { rest: { ...s.rest, pausedLeftMs: Math.max(0, s.rest.pausedLeftMs + deltaSec * 1000) } } }];
-  return [{ op: 'update', id: s.id, set: { rest: { ...s.rest, endsAt: Math.max(now, s.rest.endsAt + deltaSec * 1000), totalSec: Math.max(0, s.rest.totalSec + deltaSec) } } }];
+  const totalSec = Math.max(0, s.rest.totalSec + deltaSec);
+  if (s.rest.pausedLeftMs !== undefined) return [{ op: 'update', id: s.id, set: { rest: { ...s.rest, totalSec, pausedLeftMs: Math.max(0, s.rest.pausedLeftMs + deltaSec * 1000) } } }];
+  const from = deltaSec > 0 ? Math.max(now, s.rest.endsAt) : s.rest.endsAt;
+  return [{ op: 'update', id: s.id, set: { rest: { ...s.rest, totalSec, endsAt: Math.max(now, from + deltaSec * 1000) } } }];
 }
 export function skipRest(s: Session): Op[] { return s.rest ? [{ op: 'update', id: s.id, set: { rest: null } }] : []; }
 
-/** Workout time: elapsed minus paused (ported from old Aven's workout.ts `elapsedMs`). */
+/** Workout time: elapsed minus paused (ported from old Aven's workout.ts `elapsedMs`). One that is over and has no end
+ * time never runs on to now: it is as long as he said, 0 when he didn't (`trainedSec` tells "not known" from a number). */
 export function elapsedMs(s: Session, now: number): number {
-  if (s.startedAt === undefined) return 0;
+  const over = s.state === 'finished' || s.state === 'abandoned' || s.state === 'discarded';
+  if (s.startedAt === undefined || (over && s.endedAt === undefined)) return (s.durationSec ?? 0) * 1000;
   const end = s.endedAt ?? now;
   const paused = s.pausedMs + (s.pausedAt !== undefined && s.endedAt === undefined ? now - s.pausedAt : 0);
   return Math.max(0, end - s.startedAt - paused);
+}
+
+/** How long a workout that is over took, in seconds; undefined when that isn't known. */
+export function trainedSec(s: Session): number | undefined {
+  const sec = Math.round(elapsedMs(s, s.endedAt ?? s.at) / 1000);
+  return sec > 0 ? sec : undefined;
 }
 
 // ── drafts and updates ───────────────────────────────────
@@ -142,10 +229,61 @@ export function setsOf(records: AnyRecord[], sessionId: string): { slot: Slot; s
   });
 }
 
+/** A list of exercises cut into what is done together: those next to each other that share a superset, else one alone. */
+export function runs<T extends { supersetGroup?: string }>(list: T[]): T[][] {
+  const out: T[][] = [];
+  for (const x of list) { const run = out.at(-1); if (run && x.supersetGroup && run[0].supersetGroup === x.supersetGroup) run.push(x); else out.push([x]); }
+  return out;
+}
+
+/** The list's supersets with exercise `i` and the one after it done in turn (`on`), or not any more. One alone is in none. */
+export function paired(list: { supersetGroup?: string }[], i: number, on: boolean): (string | undefined)[] {
+  const together = runs(list).flatMap((run) => run.map((_, k) => k < run.length - 1));
+  together[i] = on;
+  const used = new Set<string>();
+  let group: string | undefined;
+  return list.map((x, k) => {
+    if (!together[k] && !together[k - 1]) return undefined;
+    if (!together[k - 1]) { group = x.supersetGroup && !used.has(x.supersetGroup) ? x.supersetGroup : newId('ss'); used.add(group); }
+    return group;
+  });
+}
+
+export interface Turn { slot: Slot; set: WorkSet; /** its place among its exercise's sets, from 0 */ index: number; /** another one of the round comes straight after it: no rest first */ straightOn: boolean }
+
+/**
+ * Every set in the order it is done. Exercises go one after the other; those in a superset take turns: each does its
+ * warm-ups, then a set of each, and the rest comes after the round. Within a round what is done already comes first, in
+ * the order it was done, so the other machine being free first changes nothing. The lock screen gets this same list
+ * (contracts/live.ts).
+ */
+export function turns(groups: { slot: Slot; sets: WorkSet[] }[]): Turn[] {
+  const turn = (slot: Slot, set: WorkSet, index: number): Turn => ({ slot, set, index, straightOn: false });
+  return runs(groups.map((g) => ({ ...g, supersetGroup: g.slot.supersetGroup }))).flatMap((run) => {
+    // one swapped in halfway goes on with the turns of the one before it
+    const lanes = new Map<string, Turn[]>();
+    for (const g of run) { const lane = lanes.get(g.slot.insteadOf ?? '') ?? []; lanes.set(g.slot.id, lane); lane.push(...g.sets.map((s, i) => turn(g.slot, s, i))); }
+    const each = [...new Set(lanes.values())];
+    if (each.length < 2) return each.flat();
+    const work = each.map((lane) => lane.filter((t) => t.set.type === 'working'));
+    const rounds = Array.from({ length: Math.max(...work.map((w) => w.length)) }, (_, n) => work.flatMap((w) => (w[n] ? [w[n]] : []))
+      .sort((a, b) => (a.set.done?.at ?? Infinity) - (b.set.done?.at ?? Infinity) || 0));
+    for (const round of rounds) round.forEach((t, k) => { t.straightOn = round.slice(k + 1).some(({ set }) => !set.done && !set.skipped && !set.trimmed); });
+    return [...each.flatMap((lane) => lane.filter((t) => t.set.type === 'warmup')), ...rounds.flat()];
+  });
+}
+
 /** The day a workout counts on: the day it started (before his day-start hour that is still the day before), on every
- * screen alike, so one that runs past midnight is done on the same day on Home and Train (Codex, 13 Dec). */
+ * screen alike, so one that runs past midnight is done on the same day on Home and Train (Codex, 13 Dec). Only for a
+ * start in the small hours does the day start matter, and there the day decided then stands: changing the setting later
+ * never moves an old workout. */
 export function sessionDay(s: Session, dayStart = 0): string {
-  return dayKeyAt(s.startedAt ?? s.endedAt ?? s.at, s.tz, dayStart);
+  // one that hasn't started belongs to the day it is for, one logged afterwards without a time has only its day
+  if (s.startedAt === undefined && s.day) return s.day;
+  const at = s.startedAt ?? s.endedAt ?? s.at;
+  const date = dayKeyAt(at, s.tz);
+  const kept = wallClock(at, s.tz).h < MAX_DAY_START && (s.day === date || s.day === addDays(date, -1));
+  return kept ? s.day! : dayKeyAt(at, s.tz, dayStart);
 }
 
 /** The number the workout screen shows on a set: working sets count 1, 2, 3 among the sets still shown for that
@@ -165,24 +303,24 @@ export function shortFinish(records: AnyRecord[], sessionId: string, minutes: nu
   if (!session || !Number.isSafeInteger(minutes) || minutes < 1) return null;
   const restMs = restEndsAt === undefined ? restLeftMs(session.rest, now) ?? 0 : restEndsAt - now;
   let spent = Math.max(0, restMs / 1000);
-  let previous: Slot | undefined;
+  let previous: Turn | undefined;
   const keep: { id: string; exerciseId: string }[] = [];
   const trimIds: string[] = [];
   const ops: Op[] = [];
-  for (const { slot, sets } of setsOf(records, sessionId)) {
-    for (const set of sets) {
-      if (set.done || set.skipped) continue;
-      const duration = Math.max(1, set.planned?.durationSec ?? 60);
-      const rest = previous ? Math.max(0, previous.restSec ?? 90) : 0;
-      const setup = previous && slot.id !== previous.id ? 60 : 0;
-      spent += rest + setup + duration;
-      if (spent <= minutes * 60) keep.push({ id: set.id, exerciseId: slot.exerciseId });
-      else {
-        trimIds.push(set.id);
-        ops.push({ op: 'update', id: set.id, set: { trimmed: true }, ifUnset: 'done' });
-      }
-      previous = slot;
+  for (const turn of turns(setsOf(records, sessionId))) {
+    const { slot, set } = turn;
+    if (set.done || set.skipped) continue;
+    const duration = Math.max(1, set.planned?.durationSec || 60);
+    const rest = previous && !previous.straightOn ? Math.max(0, previous.slot.restSec ?? 90) : 0;
+    const together = !!slot.supersetGroup && slot.supersetGroup === previous?.slot.supersetGroup;
+    const setup = previous && slot.id !== previous.slot.id && !together ? 60 : 0;
+    spent += rest + setup + duration;
+    if (spent <= minutes * 60) keep.push({ id: set.id, exerciseId: slot.exerciseId });
+    else {
+      trimIds.push(set.id);
+      ops.push({ op: 'update', id: set.id, set: { trimmed: true }, ifUnset: 'done' });
     }
+    previous = turn;
   }
   // Finishing the session is a separate choice. Never turn an open workout into an empty plan.
   return keep.length ? { keep, trimIds, ops } : { keep, trimIds: [], ops: [] };

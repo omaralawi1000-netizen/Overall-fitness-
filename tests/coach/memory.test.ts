@@ -159,7 +159,7 @@ describe('already-ended memory periods', () => {
   it('asks for a correct end date without creating a current note or trusting a provider’s historical flag', async () => {
     const f = await fresh();
     const result = await turn(f, newTalk(), 'Remember that I am travelling this week.', provider('I remembered that.', [{ ...suggested, historical: true }]).ask);
-    expect(result.ok && result.answer.shown.text).toContain('The end date 2026-11-01 has passed. What date');
+    expect(result.ok && result.answer.shown.text).toContain('That ended yesterday. What date');
     expect(result.ok && result.answer.shown.did).toEqual([]);
     expect(result.ok && result.answer.shown.offers).toEqual([]);
     expect(f.e.all('memory')).toEqual([]);
@@ -170,7 +170,7 @@ describe('already-ended memory periods', () => {
     const f = await fresh(), words = 'Remember that I was travelling from October 30 until November 1 as a historical note.';
     const reply = provider('Saved.', [{ ...suggested, from: '2026-10-30' }]);
     const result = await turn(f, newTalk(), words, reply.ask);
-    expect(result.ok && result.answer.shown.did[0]?.label).toContain('historical note (2026-10-30–2026-11-01)');
+    expect(result.ok && result.answer.shown.did[0]?.label).toContain('historical note (Friday 30 October–Sunday 1 November)');
     const facts = buildFacts(f.e.allRecords(), context(f));
     expect(facts.memory).toEqual([]);
     expect(facts.ended.map(m => m.text)).toContain('Travelling');

@@ -1,0 +1,7 @@
+A-search+json: HTTP 200, 13.6 s, $0.0702, searches 1, citations 0, advisor false
+B-search-plain-product: HTTP 200, 6.3 s, $0.0547, searches 1, citations 0, advisor false
+C-search-plain-research: HTTP 200, 11.2 s, $0.0922, searches 1, citations 0, advisor false
+D-sonnet-medium: HTTP 200, 4.4 s, $0.0035, searches 0, citations 0, advisor false
+E-opus-high: HTTP 200, 9.7 s, $0.0193, searches 0, citations 0, advisor false
+F-sonnet+opus-advisor: HTTP 200, 20.1 s, $0.0482, searches 0, citations 0, advisor true
+total $0.288; wrote probe-results.json

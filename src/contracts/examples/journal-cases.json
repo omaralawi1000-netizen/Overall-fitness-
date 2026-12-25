@@ -1,5 +1,5 @@
 {
-  "about": "DRAFT. The live workout's rules as cases (docs/contracts.md). Each case starts from 'start' accepted (revision 1, line 1). Each step's request is 'defaults' with the step's fields on top. 'expect' lists only what is checked: status, reason, rev (the core's revision after the step), seq (the line number), next (the next set's id, null when all are done), rest (null, or the fields given), logged (the numbers a set.done line logged), arm and cancel (alarm tickets on the line), finished. The TypeScript reference (src/contracts/journal.ts) and the Kotlin core must both pass every case.",
+  "about": "DRAFT. The live workout's rules as cases (docs/contracts.md). Each case starts from 'start' accepted (revision 1, line 1). Each step's request is 'defaults' with the step's fields on top. 'expect' lists only what is checked: status, reason, rev (the core's revision after the step), seq (the line number), next (the next set's id: the first open one after the set ticked last, else the first open one; null when none is left), rest (null, or the fields given), logged (the numbers a set.done line logged), arm and cancel (alarm tickets on the line), finished, paused, shift (how far a set clock moved the workout's times). The TypeScript reference (src/contracts/journal.ts) and the Kotlin core must both pass every case.",
   "defaults": { "workoutId": "w1", "source": "screen", "atWall": 1765040000000, "atMono": 5000000 },
   "start": {
     "requestId": "start", "command": "workout.start", "forRev": 0,
@@ -135,7 +135,7 @@
       "name": "Refused on the spot: not the next set, a number that is not sane, nothing to undo, no rest, another workout, a second start",
       "plan": "2.2",
       "steps": [
-        { "request": { "requestId": "r1", "command": "set.done", "forRev": 1, "params": { "setId": "s3" } }, "expect": { "status": "refused", "reason": "not_next", "rev": 1 } },
+        { "request": { "requestId": "r1", "command": "set.done", "forRev": 1, "source": "lock", "params": { "setId": "s3" } }, "expect": { "status": "refused", "reason": "not_next", "rev": 1 } },
         { "request": { "requestId": "r2", "command": "set.adjust", "forRev": 1, "params": { "setId": "s1", "kg": 5000 } }, "expect": { "status": "refused", "reason": "invalid", "rev": 1 } },
         { "request": { "requestId": "r3", "command": "undo.last", "forRev": 1, "params": {} }, "expect": { "status": "refused", "reason": "nothing_to_undo", "rev": 1 } },
         { "request": { "requestId": "r4", "command": "rest.add", "forRev": 1, "params": { "sec": 30 } }, "expect": { "status": "refused", "reason": "no_rest", "rev": 1 } },
@@ -164,6 +164,211 @@
         { "request": { "requestId": "b", "command": "set.done", "forRev": 2, "params": { "setId": "s2" } }, "expect": { "status": "accepted", "rev": 3 } },
         { "request": { "requestId": "c", "command": "set.done", "forRev": 3, "params": { "setId": "s3" } }, "expect": { "status": "accepted", "rev": 4, "cancel": "w1#3" } },
         { "request": { "requestId": "d", "command": "set.done", "forRev": 4, "params": { "setId": "s4" } }, "expect": { "status": "accepted", "rev": 5, "next": null, "rest": null, "arm": null, "cancel": "w1#4" } }
+      ]
+    },
+    {
+      "name": "On the screen any open set can be ticked, with its own numbers; the next one is then the one after it",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s2", "kg": 85, "reps": 5}}, "expect": {"status": "accepted", "rev": 2, "next": "s3", "logged": {"kg": 85, "reps": 5}, "rest": {"afterSetId": "s2", "phase": "running"}}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 2, "source": "lock", "params": {"setId": "s1"}}, "expect": {"status": "refused", "reason": "not_next", "rev": 2}},
+        {"request": {"requestId": "c", "command": "set.done", "forRev": 2, "source": "lock", "params": {"setId": "s3"}}, "expect": {"status": "accepted", "rev": 3, "next": "s4"}},
+        {"request": {"requestId": "d", "command": "set.done", "forRev": 3, "atWall": 1765040001000, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 4, "next": "s4"}},
+        {"request": {"requestId": "e", "command": "set.done", "forRev": 4, "atWall": 1765040002000, "source": "watch", "params": {"setId": "s4"}}, "expect": {"status": "accepted", "rev": 5, "next": null, "rest": null}}
+      ]
+    },
+    {
+      "name": "A set that is done already is never logged twice",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 2, "params": {"setId": "s1"}}, "expect": {"status": "refused", "reason": "no_change", "rev": 2, "next": "s2"}}
+      ]
+    },
+    {
+      "name": "−15 shortens the rest; with less than that left it ends now, through its own alarm",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2, "rest": {"endsAtMono": 5090000}}},
+        {"request": {"requestId": "m1", "command": "rest.add", "forRev": 2, "params": {"sec": -15}}, "expect": {"status": "accepted", "rev": 3, "arm": "w1#3", "cancel": "w1#2", "rest": {"endsAtMono": 5075000, "endsAtWall": 1765040075000, "totalSec": 75, "ticket": "w1#3"}}},
+        {"request": {"requestId": "m2", "command": "rest.add", "forRev": 3, "atMono": 5070000, "atWall": 1765040070000, "params": {"sec": -15}}, "expect": {"status": "accepted", "rev": 4, "arm": "w1#4", "cancel": "w1#3", "rest": {"endsAtMono": 5070000, "phase": "running"}}},
+        {"request": {"requestId": "al", "command": "rest.alarm", "forRev": 0, "atMono": 5070000, "atWall": 1765040070000, "source": "system", "params": {"ticket": "w1#4"}}, "expect": {"status": "accepted", "rev": 4, "rest": {"phase": "owed"}}},
+        {"request": {"requestId": "m3", "command": "rest.add", "forRev": 4, "atMono": 5071000, "params": {"sec": -15}}, "expect": {"status": "refused", "reason": "no_rest", "rev": 4}},
+        {"request": {"requestId": "m4", "command": "rest.add", "forRev": 4, "atMono": 5071000, "params": {"sec": 0}}, "expect": {"status": "refused", "reason": "no_change", "rev": 4}},
+        {"request": {"requestId": "p", "command": "rest.add", "forRev": 4, "atMono": 5073000, "atWall": 1765040073000, "params": {"sec": 30}}, "expect": {"status": "accepted", "rev": 5, "arm": "w1#5", "cancel": null, "rest": {"endsAtMono": 5103000, "phase": "running", "ticket": "w1#5"}}}
+      ]
+    },
+    {
+      "name": "Skip also puts away a rest that is over",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "al", "command": "rest.alarm", "forRev": 0, "atMono": 5090000, "source": "system", "params": {"ticket": "w1#2"}}, "expect": {"status": "accepted", "rest": {"phase": "owed"}}},
+        {"request": {"requestId": "sk", "command": "rest.skip", "forRev": 2, "atMono": 5095000, "params": {}}, "expect": {"status": "accepted", "rev": 3, "rest": null, "cancel": null}}
+      ]
+    },
+    {
+      "name": "Pause freezes the rest and silences its alarm; Resume gives back what was left with a new one",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "p", "command": "workout.pause", "forRev": 2, "atMono": 5030000, "atWall": 1765040030000, "params": {}}, "expect": {"status": "accepted", "rev": 3, "paused": true, "cancel": "w1#2", "arm": null, "rest": {"phase": "paused", "leftMs": 60000}}},
+        {"request": {"requestId": "p2", "command": "workout.pause", "forRev": 3, "params": {}}, "expect": {"status": "refused", "reason": "no_change", "rev": 3}},
+        {"request": {"requestId": "al", "command": "rest.alarm", "forRev": 0, "atMono": 5090000, "source": "system", "params": {"ticket": "w1#2"}}, "expect": {"status": "refused", "reason": "no_rest", "rev": 3}},
+        {"request": {"requestId": "plus", "command": "rest.add", "forRev": 3, "atMono": 5100000, "atWall": 1765040100000, "params": {"sec": 30}}, "expect": {"status": "accepted", "rev": 4, "arm": null, "cancel": null, "rest": {"phase": "paused", "leftMs": 90000}}},
+        {"request": {"requestId": "r", "command": "workout.resume", "forRev": 4, "atMono": 5600000, "atWall": 1765040600000, "params": {}}, "expect": {"status": "accepted", "rev": 5, "paused": false, "arm": "w1#5", "rest": {"phase": "running", "endsAtMono": 5690000, "endsAtWall": 1765040690000, "ticket": "w1#5"}}},
+        {"request": {"requestId": "r2", "command": "workout.resume", "forRev": 5, "params": {}}, "expect": {"status": "refused", "reason": "no_change", "rev": 5}}
+      ]
+    },
+    {
+      "name": "A set ticked while paused carries the workout on",
+      "plan": "docs/workout.md",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "p", "command": "workout.pause", "forRev": 2, "params": {}}, "expect": {"status": "accepted", "rev": 3, "paused": true}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 3, "source": "lock", "params": {"setId": "s2"}}, "expect": {"status": "accepted", "rev": 4, "paused": false, "rest": {"afterSetId": "s2", "phase": "running", "ticket": "w1#4"}, "cancel": null, "arm": "w1#4"}}
+      ]
+    },
+    {
+      "name": "A rest that was over when he paused stays over: Resume rings nothing",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "al", "command": "rest.alarm", "forRev": 0, "atMono": 5090000, "source": "system", "params": {"ticket": "w1#2"}}, "expect": {"status": "accepted"}},
+        {"request": {"requestId": "p", "command": "workout.pause", "forRev": 2, "atMono": 5091000, "params": {}}, "expect": {"status": "accepted", "rev": 3, "rest": {"phase": "paused", "leftMs": 0}}},
+        {"request": {"requestId": "r", "command": "workout.resume", "forRev": 3, "atMono": 5099000, "params": {}}, "expect": {"status": "accepted", "rev": 4, "arm": null, "rest": {"phase": "settled", "endsAtMono": 5099000}}}
+      ]
+    },
+    {
+      "name": "Unticking the set that started the rest (an edit) ends the rest; unticking another leaves it",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 2, "atWall": 1765040001000, "params": {"setId": "s2"}}, "expect": {"status": "accepted", "rev": 3}},
+        {"request": {"requestId": "u1", "command": "workout.edit", "forRev": 3, "params": {"sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "done": {"kg": 80, "reps": 8, "atWall": 1765040001000}, "restSec": 90}, {"id": "s3", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 10}, "restSec": 90}]}}, "expect": {"status": "accepted", "rev": 4, "next": "s3", "cancel": null}},
+        {"request": {"requestId": "u2", "command": "workout.edit", "forRev": 4, "params": {"sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}, {"id": "s3", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 10}, "restSec": 90}]}}, "expect": {"status": "accepted", "rev": 5, "next": "s1", "rest": null, "cancel": "w1#3"}}
+      ]
+    },
+    {
+      "name": "A set left out (skipped, or trimmed by a short finish) is passed over, and starts no rest before it",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "e", "command": "workout.edit", "forRev": 1, "params": {"sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "out": true, "restSec": 90}, {"id": "s3", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "out": true, "restSec": 90}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 10}, "restSec": 90, "out": true}]}}, "expect": {"status": "accepted", "rev": 2, "next": "s1"}},
+        {"request": {"requestId": "d", "command": "set.done", "forRev": 2, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 3, "next": null, "rest": null, "arm": null}},
+        {"request": {"requestId": "d2", "command": "set.done", "forRev": 3, "atWall": 1765040005000, "params": {"setId": "s3"}}, "expect": {"status": "accepted", "rev": 4, "next": null, "rest": null}},
+        {"request": {"requestId": "un", "command": "undo.last", "forRev": 4, "params": {}}, "expect": {"status": "accepted", "rev": 5, "next": null}}
+      ]
+    },
+    {
+      "name": "The clock is put right by an hour: rests keep their length, every time of the workout moves with it",
+      "plan": "contracts.md, clocks",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "c", "command": "clock.moved", "forRev": 0, "source": "system", "atMono": 5010000, "atWall": 1765036410000, "params": {}}, "expect": {"status": "accepted", "rev": 2, "seq": 3, "shift": -3600000, "arm": "w1#2", "rest": {"endsAtMono": 5090000, "endsAtWall": 1765036490000, "ticket": "w1#2"}}},
+        {"request": {"requestId": "c2", "command": "clock.moved", "forRev": 0, "source": "system", "atMono": 5011000, "atWall": 1765036411000, "params": {}}, "expect": {"status": "refused", "reason": "no_change", "rev": 2}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 2, "atMono": 5012000, "atWall": 1765036412000, "params": {"setId": "s2"}}, "expect": {"status": "accepted", "rev": 3, "next": "s3"}}
+      ]
+    },
+    {
+      "name": "The phone restarts during a rest: it is timed again from the ordinary clock",
+      "plan": "contracts.md, clocks",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "c", "command": "clock.moved", "forRev": 0, "source": "system", "boot": 8, "atMono": 40000, "atWall": 1765040060000, "params": {}}, "expect": {"status": "accepted", "rev": 2, "seq": 3, "shift": null, "arm": "w1#2", "rest": {"phase": "running", "endsAtMono": 70000, "endsAtWall": 1765040090000}}}
+      ]
+    },
+    {
+      "name": "The phone restarts and comes back long after the rest: it is over and stays quiet",
+      "plan": "contracts.md, clocks",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "c", "command": "clock.moved", "forRev": 0, "source": "system", "boot": 8, "atMono": 40000, "atWall": 1765040600000, "params": {}}, "expect": {"status": "accepted", "rev": 2, "arm": null, "cancel": "w1#2", "rest": {"phase": "settled"}}}
+      ]
+    },
+    {
+      "name": "The phone restarts with its clock set back a year: the rest is never longer than it was",
+      "plan": "contracts.md, clocks",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "c", "command": "clock.moved", "forRev": 0, "source": "system", "boot": 8, "atMono": 40000, "atWall": 1733504000000, "params": {}}, "expect": {"status": "accepted", "rev": 2, "arm": "w1#2", "rest": {"phase": "running", "endsAtMono": 130000, "endsAtWall": 1733504090000}}}
+      ]
+    },
+    {
+      "name": "Throwing the workout away lets go of it too",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "f", "command": "workout.finish", "forRev": 2, "params": {"how": "discarded"}}, "expect": {"status": "accepted", "rev": 3, "finished": true, "rest": null, "cancel": "w1#2"}}
+      ]
+    },
+    {
+      "name": "A finish taken back (or a workout open since before the update) is taken over as history has it; its numbers go on, never again",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "f", "command": "workout.finish", "forRev": 1, "params": {}}, "expect": {"status": "accepted", "rev": 2, "finished": true}},
+        {"request": {"requestId": "ad", "command": "workout.adopt", "forRev": 0, "params": {"title": "Push", "routineId": "r-push", "afterSeq": 7, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "done": {"kg": 60, "reps": 8, "atWall": 1765039940000}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 10}, "restSec": 90}], "rest": {"afterSetId": "s1", "totalSec": 90, "endsAtWall": 1765040030000}}}, "expect": {"status": "accepted", "rev": 8, "seq": 8, "finished": false, "next": "s2", "arm": "w1#8", "rest": {"phase": "running", "endsAtMono": 5030000, "ticket": "w1#8"}}},
+        {"request": {"requestId": "old", "command": "set.done", "forRev": 2, "source": "lock", "params": {"setId": "s2"}}, "expect": {"status": "refused", "reason": "stale", "rev": 8}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 8, "source": "lock", "params": {"setId": "s2"}}, "expect": {"status": "accepted", "rev": 9, "next": "s4"}}
+      ]
+    },
+    {
+      "name": "Two exercises in turn: handed over in the order they are done, Done goes back and forth and only the round starts a rest",
+      "plan": "contracts.md, supersets",
+      "steps": [
+        {"request": {"requestId": "bad", "command": "workout.adopt", "forRev": 1, "params": {"title": "Push", "afterSeq": 1, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 8}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}]}}, "expect": {"status": "refused", "reason": "bad_value", "rev": 1}},
+        {"request": {"requestId": "ad", "command": "workout.adopt", "forRev": 1, "params": {"title": "Push", "afterSeq": 1, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 8}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}, {"id": "s5", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 8}, "restSec": 90}]}}, "expect": {"status": "accepted", "rev": 2, "next": "s1", "rest": null}},
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 2, "source": "lock", "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 3, "next": "s4", "rest": null}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 3, "source": "lock", "params": {"setId": "s4"}}, "expect": {"status": "accepted", "rev": 4, "next": "s2", "arm": "w1#4", "rest": {"phase": "running", "totalSec": 90, "ticket": "w1#4"}}},
+        {"request": {"requestId": "ed", "command": "workout.edit", "forRev": 4, "params": {"sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 8}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "restSec": 0}, {"id": "s5", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 8}, "restSec": 90}]}}, "expect": {"status": "refused", "reason": "bad_value", "rev": 4}}
+      ]
+    },
+    {
+      "name": "Taking over again while it runs needs the revision it was made for, and replaces the rest's alarm",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "ad0", "command": "workout.adopt", "forRev": 1, "params": {"title": "Push", "routineId": "r-push", "afterSeq": 7, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "done": {"kg": 60, "reps": 8, "atWall": 1765039940000}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 10}, "restSec": 90}], "rest": {"afterSetId": "s1", "totalSec": 90, "endsAtWall": 1765040030000}}}, "expect": {"status": "refused", "reason": "stale", "rev": 2}},
+        {"request": {"requestId": "ad", "command": "workout.adopt", "forRev": 2, "params": {"title": "Push", "routineId": "r-push", "afterSeq": 0, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "done": {"kg": 60, "reps": 8, "atWall": 1765039940000}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 10}, "restSec": 90}], "rest": {"afterSetId": "s1", "totalSec": 90, "endsAtWall": 1765040000000, "leftMs": 45000}, "paused": true}}, "expect": {"status": "accepted", "rev": 3, "seq": 3, "paused": true, "cancel": "w1#2", "arm": null, "rest": {"phase": "paused", "leftMs": 45000}}},
+        {"request": {"requestId": "other", "command": "workout.adopt", "forRev": 3, "workoutId": "w9", "params": {"title": "Push", "routineId": "r-push", "afterSeq": 0, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "done": {"kg": 60, "reps": 8, "atWall": 1765039940000}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 10}, "restSec": 90}], "rest": {"afterSetId": "s1", "totalSec": 90, "endsAtWall": 1765040030000}}}, "expect": {"status": "refused", "reason": "already_running", "rev": 3}}
+      ]
+    },
+    {
+      "name": "A change made in the app during a rest leaves the rest alone: the same alarm, once, on time",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2, "arm": "w1#2"}},
+        {"request": {"requestId": "ad", "command": "workout.adopt", "forRev": 2, "atMono": 5010000, "atWall": 1765040010000, "params": {"title": "Push", "afterSeq": 0, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "done": {"kg": 60, "reps": 8, "atWall": 1765039940000}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 10}, "restSec": 90}], "rest": {"afterSetId": "s1", "totalSec": 90, "endsAtWall": 1765040090400}}}, "expect": {"status": "accepted", "rev": 3, "arm": null, "cancel": null, "rest": {"phase": "running", "ticket": "w1#2", "endsAtMono": 5090000, "endsAtWall": 1765040090000}}},
+        {"request": {"requestId": "t", "command": "rest.alarm", "source": "system", "forRev": 0, "atMono": 5090000, "atWall": 1765040090000, "params": {"ticket": "w1#2"}}, "expect": {"status": "accepted", "rest": {"phase": "owed"}}},
+        {"request": {"requestId": "ad2", "command": "workout.adopt", "forRev": 3, "atMono": 5090100, "atWall": 1765040090100, "params": {"title": "Push", "afterSeq": 0, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "done": {"kg": 60, "reps": 8, "atWall": 1765039940000}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 10}, "restSec": 90}], "rest": {"afterSetId": "s1", "totalSec": 90, "endsAtWall": 1765040090000}}}, "expect": {"status": "accepted", "rev": 5, "rest": {"phase": "owed", "ticket": "w1#2"}}},
+        {"request": {"requestId": "ad3", "command": "workout.adopt", "forRev": 5, "atMono": 5090200, "atWall": 1765040090200, "params": {"title": "Push", "afterSeq": 0, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "done": {"kg": 60, "reps": 8, "atWall": 1765039940000}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}, {"id": "s4", "slotId": "x1", "exerciseId": "cable-row", "exercise": "Cable row", "type": "working", "plan": {"kg": 70, "reps": 10}, "restSec": 90}], "rest": {"afterSetId": "s1", "totalSec": 120, "endsAtWall": 1765040120000}}}, "expect": {"status": "accepted", "rev": 6, "arm": "w1#6", "rest": {"phase": "running"}}}
+      ]
+    },
+    {
+      "name": "-15 in the app that ends the rest rings at once; -15 on a rest that is over stays quiet",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2, "arm": "w1#2"}},
+        {"request": {"requestId": "ad", "command": "workout.adopt", "forRev": 2, "atMono": 5080005, "atWall": 1765040080005, "params": {"title": "Push", "afterSeq": 0, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "done": {"kg": 60, "reps": 8, "atWall": 1765039940000}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}], "rest": {"afterSetId": "s1", "totalSec": 75, "endsAtWall": 1765040080000}}}, "expect": {"status": "accepted", "rev": 3, "arm": "w1#3", "cancel": "w1#2", "rest": {"phase": "running", "endsAtMono": 5080000, "ticket": "w1#3"}}},
+        {"request": {"requestId": "t", "command": "rest.alarm", "source": "system", "forRev": 0, "atMono": 5080010, "atWall": 1765040080010, "params": {"ticket": "w1#3"}}, "expect": {"status": "accepted", "rest": {"phase": "owed"}}},
+        {"request": {"requestId": "al", "command": "rest.alerted", "source": "system", "forRev": 0, "atMono": 5080020, "atWall": 1765040080020, "params": {"ticket": "w1#3", "how": "asked"}}, "expect": {"status": "accepted", "rest": {"phase": "settled"}}},
+        {"request": {"requestId": "ad2", "command": "workout.adopt", "forRev": 3, "atMono": 5082000, "atWall": 1765040082000, "params": {"title": "Push", "afterSeq": 0, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "done": {"kg": 60, "reps": 8, "atWall": 1765039940000}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}], "rest": {"afterSetId": "s1", "totalSec": 60, "endsAtWall": 1765040081999}}}, "expect": {"status": "accepted", "rev": 6, "arm": null, "cancel": null, "rest": {"phase": "settled", "ticket": "w1#6"}}}
+      ]
+    },
+    {
+      "name": "+30 on a rest that ran out before its alarm came gives the whole 30 seconds, from now",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2, "arm": "w1#2"}},
+        {"request": {"requestId": "p", "command": "rest.add", "forRev": 2, "atMono": 5100000, "atWall": 1765040100000, "params": {"sec": 30}}, "expect": {"status": "accepted", "rev": 3, "arm": "w1#3", "cancel": "w1#2", "rest": {"phase": "running", "endsAtMono": 5130000, "endsAtWall": 1765040130000}}}
+      ]
+    },
+    {
+      "name": "Resumed in the app with less than a second left: it still rings, though it reaches the core just after its end",
+      "plan": "contracts.md, format 2",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "p", "command": "workout.pause", "forRev": 2, "atMono": 5089200, "atWall": 1765040089200, "params": {}}, "expect": {"status": "accepted", "rev": 3, "rest": {"phase": "paused", "leftMs": 800}}},
+        {"request": {"requestId": "ad", "command": "workout.adopt", "forRev": 3, "atMono": 5201000, "atWall": 1765040201000, "params": {"title": "Push", "afterSeq": 0, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "done": {"kg": 60, "reps": 8, "atWall": 1765039940000}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}], "rest": {"afterSetId": "s1", "totalSec": 90, "endsAtWall": 1765040200800}}}, "expect": {"status": "accepted", "rev": 4, "arm": "w1#4", "rest": {"phase": "running"}}}
       ]
     }
   ]

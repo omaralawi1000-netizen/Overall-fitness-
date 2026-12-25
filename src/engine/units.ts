@@ -2,6 +2,8 @@
  * Units. Ported from old Aven's units.ts. Aven 2 stores every number in one fixed unit (kg, g, ml, kcal, s, m, cm); these
  * convert what someone typed or wants to see. `parseNum` reads "82,5" and "82.5" alike.
  */
+import type { AnyRecord } from './model';
+
 export const KG_PER_LB = 0.45359237;
 export const M_PER_MI = 1609.344;
 export const CM_PER_IN = 2.54;
@@ -33,7 +35,17 @@ export function parseNum(input: string | number | undefined | null): number | un
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** A number in a box of its own (a weight, a distance): both marks are the decimal mark, however many digits follow, so "0,125" km is
+ *  125 m. No thousands and no minus. Undefined for blanks and junk. */
+export function parseDecimal(text: string): number | undefined {
+  const x = text.trim().replace(',', '.');
+  return /^\d*\.?\d+$|^\d+\.$/.test(x) ? Number(x) : undefined;
+}
+
 const NUM_FMT = new Map<string, Intl.NumberFormat>();
+/** "1 record", "2 records". */
+export const countOf = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
 /** A number the way the language writes it, at most `max` decimals. */
 export function fmtNum(v: number, lang: 'en' | 'da', max = 1): string {
   if (!Number.isFinite(v)) return '–';
@@ -41,4 +53,16 @@ export function fmtNum(v: number, lang: 'en' | 'da', max = 1): string {
   let f = NUM_FMT.get(key);
   if (!f) { f = new Intl.NumberFormat(lang === 'da' ? 'da-DK' : 'en-GB', { maximumFractionDigits: max, useGrouping: Math.abs(v) >= 1000 }); NUM_FMT.set(key, f); }
   return f.format(v);
+}
+
+/** What somebody's data holds, in a breath: "29 workouts, 14 days of food and 57 weigh-ins". Empty when it holds none of them. */
+export function heldWords(records: readonly AnyRecord[], lang: 'en' | 'da'): string {
+  const live = records.filter((r) => !r.deleted), da = lang === 'da';
+  const n = (x: number, one: string, many: string) => (x ? [`${x} ${x === 1 ? one : many}`] : []);
+  const all = [
+    ...n(live.filter((r) => r.kind === 'session' && r.state === 'finished').length, da ? 'træning' : 'workout', da ? 'træninger' : 'workouts'),
+    ...n(new Set(live.flatMap((r) => (r.kind === 'food' ? [r.day] : []))).size, da ? 'dag med mad' : 'day of food', da ? 'dage med mad' : 'days of food'),
+    ...n(live.filter((r) => r.kind === 'bodyweight').length, da ? 'vejning' : 'weigh-in', da ? 'vejninger' : 'weigh-ins'),
+  ];
+  return [all.slice(0, -1).join(', '), ...all.slice(-1)].filter(Boolean).join(da ? ' og ' : ' and ');
 }

@@ -1,13 +1,14 @@
 // A page of the app: the blurred wallpaper of the hour behind it, a large title that shrinks into a bar at the top as
 // you scroll (tied to the scroll itself, so it moves exactly with the finger; no snapping), an optional back arrow, and
 // room at the bottom for the tab bar. Every tab and every pushed screen is one of these, so they all move alike.
-import type { ReactNode } from 'react';
+import { useCallback, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Image, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack, useNav } from '../nav';
 import { Icon } from './Icon';
 import { Press } from './Press';
+import { Moved, Reveal } from './scroll';
 import { SIZE, TYPE, useLook, type Look } from './theme';
 
 /** The page's background: the blurred wallpaper, still, with a wash so text reads. Opaque, so a pushed page covers. */
@@ -29,8 +30,10 @@ export function useBottomRoom() {
   return insets.bottom + SIZE.tabGap + SIZE.tabBar + 28 + mini;
 }
 
-export function Screen({ title, back, right, children, contentStyle, scrollY }: {
+export function Screen({ title, oneLine, back, right, children, contentStyle, scrollY }: {
   title: string;
+  /** for a title that changes while the page stands (Food's day): one line, drawn smaller when it must, always as high */
+  oneLine?: boolean;
   /** a pushed page: a back arrow at the top left (the swipe from the left edge works either way) */
   back?: boolean;
   /** a button at the top right (keep it to one) */
@@ -44,9 +47,17 @@ export function Screen({ title, back, right, children, contentStyle, scrollY }: 
   const insets = useSafeAreaInsets();
   const own = useSharedValue(0);
   const y = scrollY ?? own;
-  const onScroll = useAnimatedScrollHandler((e) => { y.value = e.contentOffset.y; });
+  const moved = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => { y.value = e.contentOffset.y; moved.value = Date.now(); });
   const room = useBottomRoom();
   const barH = insets.top + SIZE.topBar;
+  const { height, fontScale } = useWindowDimensions();
+  const page = useRef<Animated.ScrollView>(null);
+  const reveal = useCallback((what: RefObject<ComponentRef<typeof View> | null>) => what.current?.measureInWindow((_x, top, _w, h) => {
+    // only as far as needed, and never so far that its own top goes under the bar at the top
+    const under = Math.min(top + h - (height - room), top - barH - 4);
+    if (under > 0) page.current?.scrollTo({ y: y.value + under, animated: true });
+  }), [height, room, barH, y]);
   // the large title is gone by the time it has scrolled its own height; the bar's title and fill come in over the last part
   const large = useAnimatedStyle(() => {
     const p = interpolate(y.value, [0, 44], [0, 1], Extrapolation.CLAMP);
@@ -60,19 +71,23 @@ export function Screen({ title, back, right, children, contentStyle, scrollY }: 
   return (
     <View style={{ flex: 1 }}>
       <Backdrop look={look} />
-      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+      <Moved.Provider value={moved}>
+      <Reveal.Provider value={reveal}>
+      <Animated.ScrollView ref={page} onScroll={onScroll} scrollEventThrottle={1} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         contentContainerStyle={[{ paddingTop: barH + 4, paddingBottom: room, paddingHorizontal: SIZE.side, gap: 14 }, contentStyle]}>
-        <Animated.View style={[{ transformOrigin: 'left center', marginBottom: 6 }, large]}>
-          <Text accessibilityRole="header" style={[TYPE.largeTitle, { color: look.ink.ink }]}>{title}</Text>
+        <Animated.View style={[{ transformOrigin: 'left center', marginBottom: 6 }, oneLine && { height: TYPE.largeTitle.lineHeight * fontScale, justifyContent: 'center' }, large]}>
+          <Text accessibilityRole="header" {...(oneLine ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.5 } : {})} style={[TYPE.largeTitle, { color: look.ink.ink }]}>{title}</Text>
         </Animated.View>
         {children}
       </Animated.ScrollView>
+      </Reveal.Provider>
+      </Moved.Provider>
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: barH }}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: look.bar.fill, boxShadow: look.tone === 'light' ? '0px 1px 0px rgba(18,26,46,0.06)' : '0px 1px 0px rgba(255,255,255,0.06)' }, bar]} />
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: SIZE.topBar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
           <View style={{ width: 56 }}>
             {back && (
-              <Press label="Back" onPress={() => goBack()} style={styles.round}>
+              <Press on="fixed" label="Back" onPress={() => goBack()} style={styles.round}>
                 <Icon name="back" color={look.ink.ink} size={24} />
               </Press>
             )}

@@ -4,6 +4,9 @@
 # What goes out, always from main:
 #   - the app at /        built with Vite once package.json exists; until then the placeholder in site/
 #   - everything in site/ on top (Phase 0 test pages, such as the blur test at /blurtest/)
+#   - a preview of one open pull request at /preview/app/, so Omar can try a change on his phone before it goes live:
+#     the newest open PR with the label "preview" (none: no preview). The live site is always built from main, also when
+#     this runs from another branch. The preview shares the live page's address, so it reads his real Coach data and keys.
 # Run it by hand: Actions → "Deploy web app" → Run workflow.
 name: Deploy web app
 on:
@@ -12,6 +15,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  pull-requests: read
   pages: write
   id-token: write
 concurrency:
@@ -24,7 +28,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # the live site is main, whichever branch started the run
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         if: hashFiles('package.json') != ''
         with:
@@ -37,6 +44,23 @@ jobs:
           npx tsc --noEmit
           npx vitest run
           npm run build
+      - name: Build the preview (the newest open PR labelled "preview") at /preview/app/
+        # a broken preview never stops the live site
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # only a PR from this repository (a fork's code never runs next to the deploy token), fetched by its PR ref
+          pr=$(gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100" --jq '[.[] | select(.head.repo.full_name == "${{ github.repository }}") | select(any(.labels[]; .name == "preview"))] | sort_by(.updated_at) | last | .number // empty')
+          if [ -z "$pr" ]; then echo "No open PR labelled preview."; exit 0; fi
+          ref=$(gh api "repos/${{ github.repository }}/pulls/$pr" --jq .head.ref)
+          echo "Preview: PR #$pr ($ref)"
+          git fetch --depth=1 origin "refs/pull/$pr/head"
+          git worktree add ../preview FETCH_HEAD
+          cd ../preview
+          npm ci
+          npx vite build -c tools/vite.app.config.ts --outDir "$GITHUB_WORKSPACE/dist/preview/app" --emptyOutDir
+          echo "#$pr $ref" > "$GITHUB_WORKSPACE/dist/preview/branch.txt"
       - name: Check the test pages keep nothing on the phone
         # site/ shares an address with old Aven, so its pages must never touch browser storage.
         run: |

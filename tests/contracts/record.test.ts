@@ -4,7 +4,7 @@ import { Engine } from '../../src/engine/engine';
 import type { Session, Slot, WorkSet } from '../../src/engine/model';
 import { readLine, ReferenceCore, type CoreSet, type JournalLine } from '../../src/contracts/journal';
 import { exportBackup, restore } from '../../src/engine/backup';
-import { startSession } from '../../src/engine/workout';
+import { elapsedMs, startSession } from '../../src/engine/workout';
 import { lastRecorded, lineActionId, readUnrecorded, recordedBefore, recordJournal } from '../../src/contracts/record';
 import { clock, fresh, TZ } from '../engine/helpers';
 
@@ -49,6 +49,16 @@ describe('recording the journal into history', () => {
     expect(await lastRecorded(e, lines)).toBe(lines.length);
   });
 
+  it('Done or Pause on the lock screen after hours away: the hours are a pause, not training', async () => {
+    const t0 = file.defaults.atWall, MIN = 60_000, later = (min: number) => ({ atWall: t0 + min * MIN, atMono: file.defaults.atMono + min * MIN });
+    for (const [command, params] of [['set.done', { setId: 's2' }], ['workout.pause', {}]] as const) {
+      const e = await eng(), core = new ReferenceCore();
+      for (const s of [file.start, { requestId: '1', command: 'set.done', forRev: 1, params: { setId: 's1' }, ...later(6) }, { requestId: '2', command, forRev: 2, params, ...later(156) }]) expect(core.handle(req(s)).status).toBe('accepted');
+      await recordJournal(e, core.lines, { tz: TZ });
+      expect(elapsedMs(e.get<'session'>('w1') as Session, t0 + 156 * MIN) / MIN, command).toBe(6);
+    }
+  });
+
   it('reading the journal twice changes nothing', async () => {
     const e = await eng();
     const lines = workout();
@@ -88,18 +98,21 @@ describe('recording the journal into history', () => {
     expect(view(e)).toEqual(view(once));
   });
 
-  it('without the core mark, a later pass would stop at a gap that is not there (the stall of 10 Dec)', async () => {
+  it('a later pass, with only the lines after it, never stops at a gap that is not there (the stall of 10 Dec)', async () => {
     const e = await eng();
     const lines = workout();
     await recordJournal(e, lines.slice(0, 2), { tz: TZ });
-    expect((await recordJournal(e, lines.slice(2), { tz: TZ })).w1.parked).toBeDefined();
-    expect(await recordJournal(e, lines.slice(2), { tz: TZ, after: recordedBefore(lines.slice(2)) })).toEqual({ w1: { through: lines.length } });
+    expect(await recordJournal(e, lines.slice(2), { tz: TZ })).toEqual({ w1: { through: lines.length } });
+    const other = await eng(); // a phone whose history came from a backup: the note is not in it, the core's mark is
+    await recordJournal(other, lines.slice(0, 2), { tz: TZ });
+    await other.setMeta('core.recorded', {});
+    expect(await recordJournal(other, lines.slice(2), { tz: TZ, after: recordedBefore(lines.slice(2)) })).toEqual({ w1: { through: lines.length } });
   });
 
   it('a line this app cannot read stops its workout there: the line after it is neither recorded nor marked', () => {
     const lines = workout();
     const other = { ...lines[3], workoutId: 'w2', seq: 1 };
-    const newer = { ...lines[2], format: 2 };
+    const newer = { ...lines[2], format: 3 };
     expect(readUnrecorded([newer, lines[3], other], readLine)).toEqual({ lines: [other], unreadable: 1 });
     expect(readUnrecorded([lines[2], { broken: true }, other], readLine)).toEqual({ lines: [], unreadable: 1 });
     expect(readUnrecorded([{ workoutId: 'w1' }, lines[3], other], readLine)).toEqual({ lines: [other], unreadable: 1 });

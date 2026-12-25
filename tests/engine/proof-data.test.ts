@@ -2,7 +2,7 @@
  * Realistic made-up data for the phone rehearsals (Stage 0 checkpoint 2: E8a, E9a, E9c on an emulator). An invented
  * lifter's ten weeks in old Aven's backup format, brought into Aven 2 the way Omar's own data came in (readBackupFile,
  * bringIn), then saved out as an Aven 2 backup. The test checks the file comes back whole; with AVEN_WRITE_PROOF_DATA=1
- * it also writes both files to D:\aven2-build\proofs\data\ (never into git: proof inputs, not fixtures).
+ * it also writes both files to D:\aven2-build\proofs\data\, or data/ in AVEN_PROOF_DIR (never into git: proof inputs, not fixtures).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,7 +51,7 @@ describe('made-up data for the phone rehearsals', () => {
     const strip = (x: Record<string, unknown>) => { const { updatedAt: _u, ...rest } = x; return rest; };
     expect(again.records.map((x) => strip(x as unknown as Record<string, unknown>))).toEqual(out.records.map((x) => strip(x as unknown as Record<string, unknown>)));
     if (process.env.AVEN_WRITE_PROOF_DATA) {
-      const dir = join('D:', 'aven2-build', 'proofs', 'data');
+      const dir = join(process.env.AVEN_PROOF_DIR || join('D:', 'aven2-build', 'proofs'), 'data');
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, 'made-up-old-aven.json'), text);
       writeFileSync(join(dir, 'made-up-aven2.json'), JSON.stringify(out));

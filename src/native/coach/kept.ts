@@ -2,7 +2,7 @@
  * What the phone Coach keeps between opens. The talk, ratings and spend go in a small key-value store in the phone's
  * SQLite (the web page keeps the same keys in localStorage). The Claude key goes in the phone's secure storage
  * (Android Keystore), left out of Android's cloud backup by expo-secure-store's own rules, and is only ever sent to Claude
- * (docs/coach/IN-APP.md, "The key").
+ * (docs/coach/IN-APP.md, "The key"). The Brave Search key is kept the same way and is only ever sent to Brave.
  */
 import * as SecureStore from 'expo-secure-store';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
@@ -38,17 +38,18 @@ export const kept: Kept = {
 
 
 // Secure storage keys may only hold letters, digits, ".", "-" and "_".
-const KEY = 'a2.coach.key';
-let key: string | null = null;
-/** The Claude key, read once from secure storage; '' when there is none. */
-export async function loadKey(): Promise<string> {
-  if (key === null) {
-    try { key = (await SecureStore.getItemAsync(KEY)) ?? ''; } catch { key = ''; }
+const KEYS = { claude: 'a2.coach.key', brave: 'a2.coach.brave' } as const;
+type KeyName = keyof typeof KEYS;
+const keys: Partial<Record<KeyName, string>> = {};
+/** Both keys, read once from secure storage; '' when there is none. */
+export async function loadKeys(): Promise<void> {
+  for (const n of Object.keys(KEYS) as KeyName[]) {
+    if (keys[n] === undefined) try { keys[n] = (await SecureStore.getItemAsync(KEYS[n])) ?? ''; } catch { keys[n] = ''; }
   }
-  return key;
 }
-export const currentKey = () => key ?? '';
-export async function saveKey(k: string) {
-  await SecureStore.setItemAsync(KEY, k);
-  key = k;
+export const currentKey = () => keys.claude ?? '';
+export const currentBraveKey = () => keys.brave ?? '';
+export async function saveKey(k: string, name: KeyName = 'claude') {
+  await SecureStore.setItemAsync(KEYS[name], k);
+  keys[name] = k;
 }

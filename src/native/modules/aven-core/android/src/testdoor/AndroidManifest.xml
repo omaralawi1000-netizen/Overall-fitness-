@@ -10,18 +10,63 @@
   <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
   <!-- the PC build's automatic exact-alarm permission; a Play build asks for SCHEDULE_EXACT_ALARM instead -->
   <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+  <!-- the same on Android 12, which has only this one, given without asking -->
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <!-- Light: Android's guide asks for it, its first 16 doesn't check it yet -->
+  <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.VIBRATE" />
+  <!-- the home's evening sets the morning's alarm in the phone's own clock -->
+  <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+  <!-- the Coach's mic: the phone's own speech recognition (Ear.kt), asked for at the first tap on it -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <queries>
+    <intent>
+      <action android:name="android.speech.RecognitionService" />
+    </intent>
+  </queries>
+  <!-- the watch's numbers from Health Connect (Watch.kt), asked for in one question on the Watch page; weight and food go there too -->
+  <uses-permission android:name="android.permission.health.READ_STEPS" />
+  <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+  <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+  <uses-permission android:name="android.permission.health.READ_SLEEP" />
+  <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+  <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+  <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+  <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+  <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+  <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
+  <uses-permission android:name="android.permission.health.READ_RESPIRATORY_RATE" />
+  <uses-permission android:name="android.permission.health.READ_VO2_MAX" />
+  <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
+  <uses-permission android:name="android.permission.health.READ_LEAN_BODY_MASS" />
+  <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+  <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+  <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
+  <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
   <application>
+    <!-- the problem log in the app's process; it provides nothing and nothing outside can reach it -->
+    <provider android:name="dev.aven2.core.ProblemStart" android:authorities="${applicationId}.problems" android:exported="false" />
     <service android:name="dev.aven2.core.WorkoutService" android:process=":core" android:exported="false" android:foregroundServiceType="health" />
     <receiver android:name="dev.aven2.core.CoreReceiver" android:process=":core" android:exported="false" />
     <receiver android:name="dev.aven2.core.BootReceiver" android:process=":core" android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.BOOT_COMPLETED" />
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
       </intent-filter>
     </receiver>
+    <!-- the hourly note of the day's steps, and the page Android wants before an app may read health numbers -->
+    <service android:name="dev.aven2.core.WatchNotes" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+    <activity android:name="dev.aven2.core.WatchPrivacy" android:exported="false" android:label="Aven" android:theme="@android:style/Theme.DeviceDefault.DayNight" />
+    <activity-alias android:name="dev.aven2.core.WatchPermissionUsage" android:targetActivity="dev.aven2.core.WatchPrivacy" android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+      </intent-filter>
+    </activity-alias>
     <provider android:name="dev.aven2.core.CoreProvider" android:authorities="${applicationId}.core" android:process=":core" android:exported="false" />
     <!-- reachable from adb (`adb shell content call`), which holds DUMP; no app can hold it -->
     <!-- the watch proving step: the watch app's requests over the Wear Data Layer (same app id and key on the watch) -->

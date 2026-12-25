@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { addDays, dayKeyAt, diffDays, fmtDurationLong, isDayKey, startOfWeek } from '../../src/engine/time';
-import { displayToKg, kgToDisplay, parseNum } from '../../src/engine/units';
+import { dateWords, momentWords, addDays, dayKeyAt, diffDays, fmtDurationLong, isDayKey, startOfWeek, wallClock } from '../../src/engine/time';
+import { countOf, displayToKg, kgToDisplay, parseNum } from '../../src/engine/units';
 
 const CPH = 'Europe/Copenhagen';
 const at = (iso: string) => Date.parse(iso);
 
 describe('dates & units (ported from old Aven core.test.ts)', () => {
+  it('one is never many', () => {
+    expect([0, 1, 2].map((n) => countOf(n, 'record'))).toEqual(['0 records', '1 record', '2 records']);
+  });
   it('day start hour shifts late-night logging back a day', () => {
     const t = at('2026-05-12T02:30:00+02:00'); // 02:30 in Copenhagen
     expect(dayKeyAt(t, CPH, 0)).toBe('2026-05-12');
@@ -73,4 +76,28 @@ describe('time zones and the day boundary (new)', () => {
       return parseNum(s) === Number(`${a}.${String(b).padStart(2, '0')}`);
     }));
   });
+});
+
+describe('the wall clock', () => {
+  it('says what the system says, in every kind of zone, also around a clock change', () => {
+    const system = (ms: number, tz: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+    const two = (n: number) => String(n).padStart(2, '0');
+    for (const tz of ['Europe/Copenhagen', 'America/New_York', 'America/St_Johns', 'Asia/Kathmandu', 'Australia/Lord_Howe', 'Africa/Casablanca', 'Pacific/Apia', 'UTC']) {
+      const moments = [Date.UTC(2026, 2, 28), Date.UTC(2026, 9, 24), Date.UTC(2026, 3, 4), Date.UTC(2026, 10, 1), Date.UTC(2026, 1, 14), Date.UTC(2011, 11, 30)].flatMap((day) => Array.from({ length: 60 }, (_, i) => day + i * 47 * 60_000));
+      for (const ms of moments) {
+        const w = wallClock(ms, tz);
+        expect(`${two(w.d)}/${two(w.m)}/${w.y}, ${two(w.h)}:${two(w.min)}`, `${tz} ${new Date(ms).toISOString()}`).toBe(system(ms, tz));
+      }
+    }
+  });
+});
+
+it('says when something happened as a person would, never as 2026-12-24', () => {
+  const tz = 'Europe/Copenhagen', now = Date.parse('2026-12-25T00:20:00+01:00'), said = (iso: string) => momentWords(Date.parse(iso), now, tz);
+  expect(said('2026-12-25T00:20:00+01:00')).toBe('today at 00:20');
+  expect(said('2026-12-24T22:43:00+01:00')).toBe('yesterday at 22:43');
+  expect(said('2026-12-23T23:05:00Z')).toBe('yesterday at 00:05'); // the phone's own clock decides the day
+  expect(said('2026-12-03T09:05:00+01:00')).toBe('3 Dec at 09:05');
+  expect(said('2025-12-24T09:05:00+01:00')).toBe('24 Dec 2025 at 09:05');
+  expect(dateWords('2027-01-04', '2026-12-25', 'da')).toBe('4. jan. 2027');
 });

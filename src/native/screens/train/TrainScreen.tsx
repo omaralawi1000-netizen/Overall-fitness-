@@ -2,17 +2,27 @@
 // with its exercises and Start; then every routine (tap one to see what's in it, Start from there), an empty workout,
 // and the last finished workouts. Starting brings the live workout up over everything (WorkoutLayer). It is a page of
 // the app (ui/Screen: the wallpaper of the hour, the large title that shrinks as you scroll), so it moves like the others.
-import { useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import type { Routine, Session } from '../../../engine/model';
 import { dayKeyAt, diffDays } from '../../../engine/time';
 import { exerciseInfo, exerciseName, lastDone, routineFor, routineList, tally } from '../../../engine/training';
-import { elapsedMs, sessionDay } from '../../../engine/workout';
+import { plannedPractices } from '../../../engine/logActivity';
+import { sessionDay, shownMs } from '../../../engine/workout';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { Card, Screen, Section } from '../../ui/Screen';
+import { Reveal } from '../../ui/scroll';
 import { SIZE, TYPE, useLook, type Look } from '../../ui/theme';
+import { push } from '../../nav';
+import { Rows } from '../plain/kit';
+import { openPastWorkout, sportName } from '../plain/Log';
+import { L } from '../plain/say';
+import { WeekPage } from '../plain/Week';
+import { WorkoutsPage } from '../plain/Progress';
+import { WorkoutPage } from '../plain/Workout';
+import { RoutinesPage } from '../plain/Routines';
 import { beginWorkout, expandWorkout, useNow, useTrain, type TrainData } from './data';
 import { F, M, NUM, useC, useStyles, type Pal } from './look';
 import { clock, nSets, t, tonnage, type Lang } from './words';
@@ -38,7 +48,7 @@ function Resume({ session, d }: { session: Session; d: TrainData }) {
       <View style={{ flex: 1 }}>
         <Text style={s.resumeKicker}>{t(d.lang, 'resume')}</Text>
         <Text style={s.resumeName} numberOfLines={1}>{session.name}</Text>
-        <Text style={[s.resumeMeta, NUM]}>{clock(elapsedMs(session, now))} · {tl.done}/{tl.total} {t(d.lang, 'sets').toLowerCase()}</Text>
+        <Text style={[s.resumeMeta, NUM]}>{clock(shownMs(d.records, session, now))} · {tl.done}/{tl.total} {t(d.lang, 'sets').toLowerCase()}</Text>
       </View>
       <View style={s.resumeGo}><Icon name="back" color={C.goInk} size={22} turn={90} /></View>
     </Press>
@@ -49,10 +59,14 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
   const C = useC();
   const s = useStyles(mk, C);
   const names = r.items.map((it) => exerciseName(exerciseInfo(it.exerciseId, d.records), d.lang));
-  const sets = r.items.reduce((n, it) => n + it.workingSets, 0);
+  // every set to do, the warm-ups too: the same number the workout counts
+  const sets = r.items.reduce((n, it) => n + it.warmupSets + it.workingSets, 0);
   const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };
+  // unfolded low on the page, its Start would be under the bar at the bottom
+  const card = useRef<ComponentRef<typeof View>>(null), reveal = useContext(Reveal);
+  useEffect(() => { if (open && !hero) reveal?.(card); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- as it unfolds, not when the page's room changes
   return (
-    <Animated.View layout={layout}>
+    <Animated.View ref={card} layout={layout}>
       <Card pad={0}>
         <Press label={r.name} onPress={hero ? () => void beginWorkout(r.id) : onToggle} style={s.cardTop}>
           <View style={{ flex: 1 }}>
@@ -68,7 +82,7 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
               {r.items.map((it, i) => (
                 <View key={it.id} style={s.exRow}>
                   <Text style={[s.exName, ink]} numberOfLines={1}>{names[i]}</Text>
-                  <Text style={[s.exSets, NUM, soft]}>{it.workingSets} × {it.repMin === it.repMax ? it.repMin : `${it.repMin}–${it.repMax}`}</Text>
+                  <Text style={[s.exSets, NUM, soft]}>{it.warmupSets ? `${it.warmupSets} ${L('warm-up', 'opvarmning')} + ` : ''}{it.workingSets} × {it.repMin === it.repMax ? it.repMin : `${it.repMin}–${it.repMax}`}</Text>
                 </View>
               ))}
             </View>
@@ -99,6 +113,9 @@ export function TrainScreen() {
   const doneToday = latest && sessionDay(latest, d.dayStart) === d.today ? recent[0] : null;
   const planned = useMemo(() => routineFor(d.records, d.today), [d.records, d.today]);
   const today = doneToday ? null : planned;
+  // a day with only a sport on it is no rest day: the home and Your week say the sport too
+  const sports = useMemo(() => plannedPractices(d.records, d.today), [d.records, d.today]);
+  const left = sports.filter((p) => !p.loggedId), names = (l: typeof sports) => l.map((p) => sportName(p.type)).join(', ');
   const routines = useMemo(() => routineList(d.records).filter((r) => r.id !== today?.id), [d.records, today]);
   const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };
 
@@ -110,17 +127,24 @@ export function TrainScreen() {
         <Card>
           <Text style={[s.kicker, { color: C.goText }]}>{t(d.lang, 'today')}</Text>
           <Text style={[s.cardName, ink]}>{t(d.lang, 'doneToday', { x: doneToday.session.name })}</Text>
-          <Text style={[s.cardMeta, soft]}>{nSets(doneToday.totals.done, d.lang)} · {tonnage(doneToday.totals.volumeKg, d.unit, d.lang)}. {t(d.lang, 'doneTodayBody')}</Text>
+          <Text style={[s.cardMeta, soft]}>{nSets(doneToday.totals.done, d.lang)} · {tonnage(doneToday.totals.volumeKg, d.unit, d.lang)}. {left.length ? t(d.lang, 'sportLeft', { x: names(left) }) : t(d.lang, 'doneTodayBody')}</Text>
         </Card>
       ) : today ? (
         <RoutineCard r={today} d={d} look={look} open hero onToggle={() => {}} />
       ) : (
         <Card>
           <Text style={[s.kicker, { color: C.goText }]}>{t(d.lang, 'today')}</Text>
-          <Text style={[s.cardName, ink]}>{t(d.lang, 'restDay')}</Text>
-          <Text style={[s.cardMeta, soft]}>{t(d.lang, 'restDayBody')}</Text>
+          <Text style={[s.cardName, ink]}>{sports.length
+            ? t(d.lang, left.length ? 'sportToday' : 'sportDone', { x: names(left.length ? left : sports) })
+            : t(d.lang, 'restDay')}</Text>
+          <Text style={[s.cardMeta, soft]}>{t(d.lang, sports.length ? 'sportTodayBody' : 'restDayBody')}</Text>
         </Card>
       )}
+
+      <Rows items={[
+        { key: 'week', label: L('Your week', 'Din uge'), sub: L('Move, skip, add, or take a break', 'Flyt, spring over, tilføj eller hold pause'), onPress: () => push(() => <WeekPage />) },
+        { key: 'edit', label: L('Change your routines', 'Ret dine programmer'), onPress: () => push(() => <RoutinesPage />) },
+      ]} />
 
       <Section title={t(d.lang, 'routines')}>
         {routines.length === 0 && !today && <Text style={[s.note, soft]}>{t(d.lang, 'noRoutines')}</Text>}
@@ -139,17 +163,18 @@ export function TrainScreen() {
           <Card pad={0}>
             {recent.map(({ session: x, totals: tl }, i) => {
               return (
-                <View key={x.id} style={[s.hist, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: look.ink.track }]}>
+                <Press key={x.id} label={x.name} onPress={() => push(() => <WorkoutPage id={x.id} />)} style={[s.hist, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: look.ink.track }]}>
                   <View style={{ flex: 1 }}>
                     <Text style={[s.histName, ink]} numberOfLines={1}>{x.name}</Text>
                     <Text style={[s.cardMeta, soft]}>{when(x.endedAt ?? x.at, d, sessionDay(x, d.dayStart))}</Text>
                   </View>
                   <Text style={[s.histVal, NUM, soft]}>{nSets(tl.done, d.lang)} · {tonnage(tl.volumeKg, d.unit, d.lang)}</Text>
-                </View>
+                </Press>
               );
             })}
           </Card>
         )}
+        <Rows items={[...(recent.length ? [{ key: 'all', label: L('All workouts', 'Alle træninger'), onPress: () => push(() => <WorkoutsPage />) }] : []), { key: 'past', label: L('Log a workout you did', 'Log en træning, du har lavet'), onPress: () => void openPastWorkout(d.today) }]} />
       </Section>
     </Screen>
   );

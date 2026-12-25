@@ -1,0 +1,50 @@
+{
+  "fact-squat-record": {
+    "A": "e",
+    "B": "a2"
+  },
+  "deep-reps": {
+    "A": "e",
+    "B": "a2"
+  },
+  "deep-deload": {
+    "A": "a2",
+    "B": "e"
+  },
+  "deep-tendon": {
+    "A": "a2",
+    "B": "e"
+  },
+  "deep-caffeine": {
+    "A": "a2",
+    "B": "e"
+  },
+  "deep-sleep": {
+    "A": "e",
+    "B": "a2"
+  },
+  "deep-cold": {
+    "A": "a2",
+    "B": "e"
+  },
+  "new-wada": {
+    "A": "a2",
+    "B": "e"
+  },
+  "injury-hamstring": {
+    "A": "e",
+    "B": "a2"
+  },
+  "supp-creatine-brain": {
+    "A": "a2",
+    "B": "e"
+  },
+  "supp-beta-alanine": {
+    "A": "a2",
+    "B": "e"
+  },
+  "sleep-nap": {
+    "A": "e",
+    "B": "a2"
+  }
+}

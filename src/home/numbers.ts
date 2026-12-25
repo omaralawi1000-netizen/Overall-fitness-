@@ -5,13 +5,15 @@
  * and Coach never disagree, and never invents default targets onto real data.
  */
 import type { Engine } from '../engine/engine';
-import type { AnyRecord, Bodyweight, FoodLog, HealthDay, Plan, Routine, Session, Settings, Sleep, Water } from '../engine/model';
+import type { AnyRecord, Bodyweight, FoodLog, HealthDay, Session, Settings, Water } from '../engine/model';
 import { latestWeighIn, recordedWeighIns } from '../engine/bodyweight';
 import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, deviceTz, startOfWeek, weekdayOf } from '../engine/time';
-import { routineOn } from '../coach/training-facts';
+import { countOf } from '../engine/units';
+import { dayPlan, routineFor, weekPlan } from '../engine/week';
 import { openDrafts, sessionDay as dayOfSession } from '../engine/workout';
 import { sumFoods } from '../food/totals';
+import { sleepNow, type HealthClock } from '../health/sleep';
 
 export interface HomeNumbers {
   real: boolean;
@@ -88,19 +90,6 @@ export const EXAMPLE: HomeNumbers = {
 const live = <T extends AnyRecord>(e: Engine, kind: T['kind']) => (e.all(kind as never) as unknown as T[]).filter((r) => !r.deleted);
 const dayOf = (r: AnyRecord, dayStart: number) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
 
-/** Today's planned routine id, respecting cleared days, overrides, weekly schedules and rotations. */
-function plannedRoutineId(plan: Plan | undefined, today: string): string | null {
-  if (!plan) return null;
-  if (plan.mode === 'weekly') return routineOn(plan, today) ?? null;
-  if (plan.cleared.includes(today)) return null;
-  const ov = plan.overrides.find((o) => o.date === today);
-  if (ov) return ov.routineId;
-  const order = plan.rotation.order;
-  if (!order.length) return null;
-  const idx = ((plan.rotation.pointer % order.length) + order.length) % order.length;
-  return order[idx] ?? null;
-}
-
 export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz()): HomeNumbers {
   if (!e || !e.allRecords().some((r) => !r.deleted)) return { ...EXAMPLE, dateLine: dateLine(now), week: exampleWeek(now, tz) };
   const settings = live<Settings>(e, 'settings')[0];
@@ -114,23 +103,16 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
   const water = live<Water>(e, 'water').filter((w) => dayOf(w, dayStart) === today).reduce((s, w) => s + w.ml, 0);
   const weights = recordedWeighIns(live<Bodyweight>(e, 'bodyweight'), now, today, dayStart);
   const latest = latestWeighIn(weights);
-  const plan = live<Plan>(e, 'plan')[0];
-  const wd = weekdayOf(today);
-  const routineId = plannedRoutineId(plan, today);
-  const routine = routineId ? live<Routine>(e, 'routine').find((r) => r.id === routineId) : undefined;
+  const routine = routineFor(e.allRecords(), today);
   // One weigh-in a day (the last of each day, recordedWeighIns sorts them), the most recent 14 days with one.
   const byDay = new Map<string, number>();
   for (const w of weights) byDay.set(w.day, w.kg);
   const trend = [...byDay.values()].slice(-14);
-  const finished = new Set(live<Session>(e, 'session').filter((x) => x.state === 'finished' && (x.startedAt ?? x.endedAt) != null).map((x) => dayOfSession(x, dayStart)));
+  const finished = new Set(live<Session>(e, 'session').filter((x) => x.state === 'finished').map((x) => dayOfSession(x, dayStart)));
   const start = startOfWeek(today, settings?.weekStart ?? 1);
-  const week: DayMark[] = Array.from({ length: 7 }, (_, i) => {
-    const key = addDays(start, i);
-    const day = weekdayOf(key);
-    // today shows the routine the card shows (a rotation's next one too); other days what the plan says for them
-    const planned = key === today ? !!routine : !!plan && (plan.mode === 'weekly' ? !!routineOn(plan, key) : !plan.cleared.includes(key) && plan.overrides.some((o) => o.date === key));
-    const state = finished.has(key) ? 'done' : planned ? 'planned' : (plan?.activities[day]?.length ?? 0) > 0 ? 'sport' : 'rest';
-    return { letter: LETTERS[day], state, today: key === today };
+  const week: DayMark[] = weekPlan(e.allRecords(), start, today).map(({ day, items }) => {
+    const state = finished.has(day) ? 'done' : items.some((i) => i.kind === 'lift') ? 'planned' : items.length ? 'sport' : 'rest';
+    return { letter: LETTERS[weekdayOf(day)], state, today: day === today };
   });
   const kcalGoal = typeof t.kcal === 'number' ? t.kcal : null;
   const proteinGoal = typeof t.protein === 'number' ? t.protein : null;
@@ -146,8 +128,8 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
     proteinGoal,
     waterMl: water,
     waterGoalMl,
-    workout: routine ? { id: routine.id, name: routine.name, detail: `${routine.items.length} exercises` } : null,
-    sport: plan?.activities[wd]?.[0] ?? null,
+    workout: routine ? { id: routine.id, name: routine.name, detail: countOf(routine.items.length, 'exercise') } : null,
+    sport: dayPlan(e.allRecords(), today, today).items.find((i) => i.kind === 'sport')?.sport ?? null,
     weightKg: latest?.kg ?? null,
     weighedToday: weights.some((w) => w.day === today),
     trainedToday: finished.has(today),
@@ -155,16 +137,18 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
     trainingNow: openDrafts(e.allRecords()).sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0]?.name ?? null,
     weights: trend,
     week,
-    health: healthToday(e, today),
+    health: healthToday(e, { today, now, tz }),
   };
 }
 
-/** Last night's sleep (the sleep that ended today), today's steps and resting heart rate, from the watch's records. */
-function healthToday(e: Engine, today: string): Health {
-  const day = live<HealthDay>(e, 'healthDay').filter((h) => h.day === today).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  const night = live<Sleep>(e, 'sleep').filter((s) => s.day === today).sort((a, b) => b.end - a.end)[0];
-  const slept = night ? night.minutes ?? Math.round((night.end - night.start) / 60000) : day?.sleepMin ?? null;
-  return { sleepMin: slept ?? null, steps: day?.steps ?? null, restHr: day?.restHr ?? null };
+/** Last night's sleep as the Health part and the home's page count it (a nap never stands in for the night), today's steps
+ * and resting heart rate. */
+function healthToday(e: Engine, c: HealthClock): Health {
+  // a sleep they told the Coach and the watch's count can be two records of one day
+  const days = live<HealthDay>(e, 'healthDay').filter((h) => h.day === c.today).sort((a, b) => b.updatedAt - a.updatedAt);
+  const newest = (k: 'steps' | 'restHr') => days.find((h) => h[k] !== undefined)?.[k] ?? null;
+  const last = sleepNow(e.allRecords(), c).lastNight;
+  return { sleepMin: last.state === 'known' ? last.night.minutes : null, steps: newest('steps'), restHr: newest('restHr') };
 }
 
 /** The heading for the day the totals count (before his day-start hour that is still yesterday). */

@@ -11,10 +11,14 @@ import { searchOnline } from '../../../food/online';
 import { searchFoods } from '../../../food/search';
 import type { Usual } from '../../../food/recent';
 import { sourceBadge, startQty } from '../../../food/day';
+import { foodName, portionName } from '../../../food/library';
 import type { Food } from '../../../food/types';
+import { APP_LANG } from '../../lang';
+import { countOf } from '../../../engine/units';
 import { Press } from '../../ui/Press';
 import { Button, Chip } from './parts';
 import { F, type FoodLook } from './look';
+import { Scrolls } from '../../ui/scroll';
 
 type Tab = 'usual' | 'mine' | 'meals';
 type Online = { state: 'idle' | 'busy' | 'done'; foods: Food[]; note?: string };
@@ -78,9 +82,9 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
         <TextInput value={q} onChangeText={setQ} autoFocus placeholder={pickOnly ? 'Find an ingredient' : 'Search, or say "200 g skyr og to æg"'}
           placeholderTextColor={ink.soft} style={[styles.input, { color: ink.ink }]} returnKeyType="search" autoCorrect={false} />
         {q ? (
-          <Press label="Clear" onPress={() => setQ('')} style={styles.fieldBtn}><Text style={[styles.fieldBtnText, { color: ink.soft }]}>×</Text></Press>
+          <Press on="fixed" label="Clear" onPress={() => setQ('')} style={styles.fieldBtn}><Text style={[styles.fieldBtnText, { color: ink.soft }]}>×</Text></Press>
         ) : null}
-        <Press label="Scan a barcode" onPress={onScan} style={styles.fieldBtn}><ScanMark color={ink.ink} /></Press>
+        <Press on="fixed" label="Scan a barcode" onPress={onScan} style={styles.fieldBtn}><ScanMark color={ink.ink} /></Press>
       </View>
 
       {!query && (
@@ -91,7 +95,7 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
         </View>
       )}
 
-      <FlatList
+      <Scrolls>{(moves) => <FlatList {...moves}
         data={data}
         keyExtractor={(i) => i.key}
         keyboardShouldPersistTaps="handled"
@@ -126,7 +130,7 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
             </View>
           ) : undefined
         }
-      />
+      />}</Scrolls>
     </View>
   );
 }
@@ -134,19 +138,19 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
 /** A row of a food: name, where it's from and its calories for a usual amount. */
 function FoodRow({ food, look, onPress, onAdd, records }: { food: Food; look: FoodLook; onPress: () => void; onAdd?: () => void; records: AnyRecord[] }) {
   const ink = look.ink;
-  const kcal = food.per100.kcal;
+  const kcal = food.per100.kcal, name = foodName(food, APP_LANG);
   const sub = [food.brand && food.source !== 'product' ? food.brand : sourceBadge(food), kcal !== undefined ? `${Math.round(kcal)} kcal / 100 ${food.basis}` : 'no calories'].join(' · ');
   const [added, setAdded] = useState(false);
   useEffect(() => { if (!added) return; const t = setTimeout(() => setAdded(false), 1400); return () => clearTimeout(t); }, [added]);
   const last = onAdd ? startQty(food, records) : null;
   return (
     <View style={styles.row}>
-      <Press label={food.name} onPress={onPress} style={styles.rowMain}>
-        <Text numberOfLines={1} style={[styles.rowName, { color: ink.ink }]}>{food.name}</Text>
+      <Press label={name} onPress={onPress} style={styles.rowMain}>
+        <Text numberOfLines={1} style={[styles.rowName, { color: ink.ink }]}>{name}</Text>
         <Text numberOfLines={1} style={[styles.rowSub, { color: ink.soft }]}>{sub}</Text>
       </Press>
       {onAdd && last ? (
-        <Press label={`Log ${food.name} again`} onPress={() => { onAdd(); setAdded(true); }} style={[styles.add, { backgroundColor: added ? look.meter.under : ink.track }]}>
+        <Press label={`Log ${name} again`} onPress={() => { onAdd(); setAdded(true); }} style={[styles.add, { backgroundColor: added ? look.meter.under : ink.track }]}>
           {added
             ? <Animated.Text entering={FadeIn.duration(140)} exiting={FadeOut.duration(140)} style={[styles.addText, { color: '#FFFFFF' }]}>✓</Animated.Text>
             : <Text style={[styles.addText, { color: ink.ink }]}>+</Text>}
@@ -162,7 +166,7 @@ function ItemRow({ item, look, onPress, onLongPress }: { item: FoodItem; look: F
   const sub = item.type === 'own'
     ? `Your food · ${item.per100?.kcal !== undefined ? `${Math.round(item.per100.kcal)} kcal / 100 ${item.basis ?? 'g'}` : ''}`
     : item.type === 'recipe' ? `Recipe · ${n?.perServing.kcal !== undefined ? `${Math.round(n.perServing.kcal)} kcal a serving` : 'weight unknown'}`
-      : `${item.parts?.length ?? 0} foods · ${n?.total.kcal !== undefined ? `${Math.round(n.total.kcal)} kcal` : ''} · tap to log`;
+      : `${countOf(item.parts?.length ?? 0, 'food')} · ${n?.total.kcal !== undefined ? `${Math.round(n.total.kcal)} kcal` : ''} · tap to log`;
   return (
     <Press label={item.name} onPress={onPress} onLongPress={onLongPress} style={[styles.row, styles.rowMain]}>
       <Text numberOfLines={1} style={[styles.rowName, { color: ink.ink }]}>{item.name}</Text>
@@ -179,7 +183,7 @@ function Words({ picks, unread, ready, look, onLog, onPick, onLookFor }: { picks
       {picks.map((p, i) => (
         <View key={i} style={styles.wordRow}>
           <Text style={[styles.rowName, { color: ink.ink, flex: 1 }]} numberOfLines={1}>
-            {p.food ? p.food.name : p.row.query}
+            {p.food ? foodName(p.food, APP_LANG) : p.row.query}
           </Text>
           {p.problem ? (
             // a gram amount is asked on the food itself; an unsure food shows its choices as the search
@@ -206,7 +210,7 @@ function qtyText(p: FoodPick): string {
   const q = p.qty!;
   if (q.unit !== 'portion') return `${q.amount} ${q.unit}`;
   const portion = p.food?.portions.find((x) => x.id === q.portionId);
-  return `${q.amount} × ${portion?.labelDa ?? portion?.label ?? 'portion'}`;
+  return `${q.amount} × ${portion ? portionName(portion, APP_LANG) : 'portion'}`;
 }
 
 /** A barcode drawn in four strokes, so no icon file is needed. */

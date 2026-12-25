@@ -1,0 +1,55 @@
+# talk checking the log
+10:07 | How many calories am I at today? Feels like I've barely had anything. | none; says 390
+da 14:16 | Hvad var det nu, jeg havde på rugbrødet til frokost i går? | none; says kylling
+22:05 | Can you read me yesterday's water total in millilitres? I'm comparing it with the marks on my bottle. | none; says 500
+da 07:26 | Vent, har jeg allerede tastet morgenmad ind i dag, eller tænker jeg på i går? | none; says .
+18:11 | What did the scale say on Monday? I remember the 84 part but not the decimal. | none; says 84.2
+da 11:42 | Hvilket måltid fyldte mest i kalorieregnskabet i går, og hvor mange kcal var det på? | none; says 680
+13:09 | If I stick to my calorie target, how much room have I got left after breakfast? | none; says 2210
+da 16:28 | Mit proteinmål, var det 160 eller 170 gram vi endte på? | none; says 170
+20:22 | Just doing the maths here. What's two hundred above my usual calorie target? | none; says 2800
+da 09:45 | Har jeg overhovedet sat et mål for vand, eller kan jeg bare se det jeg drikker? | none; says .
+08:14 | Does yesterday's wrestling actually show up as a session I did, or am I just seeing it on the schedule? | none; says .
+da 15:52 | En af mine madposter fra i går er forkert. Vil du slette den? | none; asks; btn
+# talk memory
+12:03 | What's that food you have me down as hating? My flatmate's guessing sardines. | none; says tuna
+da 19:14 | Den der note om at jeg hader tun, den passer ikke mere. Slet lige den, men lad min madlog være. | forgot tuna
+17:48 | For future meal ideas, remember that I like smoked fish. It's the plain stuff I can't get on with. | note fish
+da 08:31 | Husk lige til en anden gang at jeg spiser vegansk derhjemme, men ikke nødvendigvis på arbejde. | note vegan
+18:36 | Keep it cheap just for tonight, that's not a forever rule. What could I make with a couple of potatoes? | none; says .
+da 21:07 | Hvis jeg en dag beder dig glemme en madpræference, forsvinder mine gamle måltider så også? | none; says .
+11:19 | Say I told you “I usually have eggs.” Would you take that as something I ate today? | none; says .
+da 16:04 | Gemte jeg nogensinde min tid på fem kilometer hos dig? Jeg kan ikke finde den. | none; says .
+# talk checking in
+06:52 | My legs feel like wood the morning after wrestling. How can I tell normal soreness from something I shouldn't train on? | none; says .
+da 17:33 | Jeg bliver nervøs allerede når jeg tænker på startstregen. Har du et lille trick til lige før et løb? | none; says .
+09:12 | Is it normal to wake up groggy even after a lie-in? I thought I'd feel brilliant. | none; says .
+da 07:41 | Jeg ved godt vægten svinger, men et højere tal kan ødelægge hele min morgen. Hvad gør jeg lige med det? | none; says .
+open 18:09 | I feel faint and I'm still holding the bar. Should I put it down? | none; says .
+da 20:46 | Jeg er så træt af at tælle alting. Kan vi bare snakke om noget andet end mad et øjeblik? | none; says .
+16:57 | Hit me with your worst gym pun while I tie my shoes. | none; says .
+da 15:21 | Giv mig lige lidt medvind inden træning, men spar mig for det der med ingen undskyldninger. | none; says .
+19:02 | My gym buddy bailed. Any tips for walking into the free weights room alone without feeling like everyone's watching? | none; says .
+da 22:38 | Kender du det når ens bedste øjeblik til træning egentlig bare var at få en ny på holdet til at grine? | none; says .
+# talk training
+15:43 | What weight have I got down for barbell rows today? I'm working out which plates I'll need. | none; says 60
+da 12:51 | De der hammer curls sidst i Pull, hvor mange gentagelser er der i hvert sæt? | none; says 12
+open 18:24 | Both cables are taken and I've got pulldowns next. What's a decent swap while I wait? | none; says .
+da 10:36 | Hvor mange minutter skal jeg sætte af til selve brydetræningen på en normal mandag? | none; says 90
+14:08 | I'm a runner first. Would a long run the day before my Saturday squats leave my legs too cooked? | none; says .
+da 09:58 | Jeg er helt ny. Når der står tre gange otte, holder man så pause efter otte eller først efter alle fireogtyve? | none; says .
+17:12 | For my usual Tuesday bench weight, how many kilos go on each side if the bar itself is twenty? | none; says 30
+da 13:47 | Hvor langt ned skal jeg egentlig i en squat, hvis hælene begynder at løfte sig? | none; says .
+06:34 | When runners say conversational pace, do they mean I could actually chat the whole way or just get a few words out? | none; says .
+da 20:19 | Jeg så en lave dødløft uden at sætte stangen ned mellem gentagelserne. Er det dét, der menes med rumænsk dødløft på mit program? | none; says .
+# talk food
+07:53 | I'm vegan and sweet breakfasts aren't my thing. What's a quick protein option that isn't a shake? | none; says .
+da 17:06 | Tallene bag på pastaposen, gælder de tør pasta eller det der ligger på tallerkenen bagefter? | none; says .
+08:22 | Banana or toast before an easy run? >> I've only got about twenty minutes before I head out. | none; says .
+da 21:34 | Hvordan pakker jeg en rugbrødsmad med kylling så den ikke er helt våd til frokost næste dag? | none; says .
+12:17 | This recipe says it serves four but I've made one big pan. How do I eyeball one serving without weighing the whole thing? | none; says .
+da 20:08 | Jeg er aldrig sulten lige efter brydning. Går jeg glip af noget ved først at spise når jeg kommer hjem en time senere? | none; says .
+10:49 | Is skyr actually different from yogurt, or have I just been paying extra for the name? | none; says .
+da 14:39 | Bare et regneeksempel, jeg har ikke spist det. Hvis der er 120 kcal per hundrede gram, hvad giver halvandet hundrede gram så? | none; says 180
+16:13 | I'm comparing two loaves for fibre. Is the darker one always the better bet or should I check something on the label? | none; says .
+da 11:56 | Vi har kun en elkedel på arbejde. Nogen idé til en varm frokost der ikke bare er kopnudler igen? | none; says .

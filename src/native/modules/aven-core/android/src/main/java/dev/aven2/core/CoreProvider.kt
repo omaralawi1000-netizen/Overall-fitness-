@@ -2,9 +2,11 @@ package dev.aven2.core
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -12,16 +14,43 @@ import org.json.JSONObject
  * (`ContentResolver.call`). Not exported, so only Aven itself can reach it. Answers carry JSON text under "json".
  */
 open class CoreProvider : ContentProvider() {
-  override fun onCreate() = true
+  override fun onCreate(): Boolean {
+    // whatever goes wrong with the log, the workout's process still starts
+    try { context?.let { ProblemLog.watch(it, "workout-core") } } catch (_: Throwable) { }
+    return true
+  }
 
-  override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+  override fun call(method: String, arg: String?, extras: Bundle?): Bundle? = try {
+    answer(method, arg)
+  } catch (t: Throwable) {
+    // the caller gets the failure as before; here it is only written down
+    context?.let { ProblemLog.note(it, t, "workout-core") }
+    throw t
+  }
+
+  private fun answer(method: String, arg: String?): Bundle? {
     val c = context!!
     val out: Any? = when (method) {
       "send" -> Core.handle(c, JSONObject(arg ?: "{}"))
       "state" -> Core.store(c).state()
       "unrecorded" -> Core.store(c).unrecorded()
       "lines" -> Core.store(c).lines(arg ?: "")
-      "recorded" -> JSONObject(arg ?: "{}").let { JSONObject().put("marked", Core.store(c).markRecorded(it.getString("workoutId"), it.getLong("through"))) }
+      // the app's three (src/contracts/live.ts, CorePort): look, tell and recorded
+      "look" -> {
+        synchronized(Core) { // never halfway through an alert going up
+          if (Ring.inFront(c)) Ring.clear(c) // back in Aven he sees for himself that the rest is over
+          Core.repair(c, arg ?: "app") // and draws the workout's own notification again
+        }
+        held(c)
+      }
+      "tell" -> Core.handle(c, JSONObject(arg ?: "{}")).let { held(c).put("answer", it) }
+      "recorded" -> JSONObject(arg ?: "{}").let {
+        val s = Core.store(c)
+        val marked = s.markRecorded(it.getString("workoutId"), it.getLong("through"))
+        s.tidy(s.state()?.takeIf { x -> x.getString("status") == "running" }?.getString("workoutId"), Core.wall())
+        JSONObject().put("marked", marked)
+      }
+      "remind" -> { Remind.set(c, JSONArray(arg ?: "[]")); null }
       "repair" -> { Core.repair(c, arg ?: "app"); Core.store(c).state() }
       "log" -> Core.store(c).logSince(arg?.toLongOrNull() ?: 0)
       "wake" -> {
@@ -32,6 +61,9 @@ open class CoreProvider : ContentProvider() {
     }
     return Bundle().apply { putString("json", out?.toString()) }
   }
+
+  /** What the core has: its workout, and the lines history hasn't been given yet. */
+  private fun held(c: Context) = Core.store(c).let { JSONObject().put("state", it.state() ?: JSONObject.NULL).put("lines", it.unrecorded()) }
 
   /** Methods only the test door adds. */
   protected open fun extra(method: String, arg: String?): Bundle? = null
@@ -50,7 +82,7 @@ open class CoreProvider : ContentProvider() {
 class TestDoor : CoreProvider() {
   override fun onCreate(): Boolean {
     Core.doorOpen = true
-    return true
+    return super.onCreate()
   }
 
   override fun extra(method: String, arg: String?): Bundle? {
@@ -62,10 +94,11 @@ class TestDoor : CoreProvider() {
       "autoNext" -> { Core.store(c).setMeta("autoNext", arg); JSONObject().put("autoNext", arg ?: JSONObject.NULL) }
       // the watch proving step: one watch message, exactly as the Data Layer listener hands it to the core
       "wrist" -> Wrist.handle(c, JSONObject(arg ?: "{}"))
-      // his phone slot: try the rest-over alert as {"sound":"notification"|"alarm","done":true|false} (see Surfaces.alert)
-      "alertTry" -> { Core.store(c).setMeta("alertTry", arg); JSONObject().put("alertTry", arg ?: JSONObject.NULL) }
       // tap a real button drawn at an earlier revision ("rev/action"), exactly as the notification would send it
       "tapDrawn" -> JSONObject().put("sent", Surfaces.drawn[arg]?.let { it.send(); true } ?: false)
+      // does this phone let Aven into its live bar
+      "live" -> JSONObject().put("live", Surfaces.live(c))
+      "still" -> { Surfaces.still = arg == "1"; WorkoutService.sync(c); JSONObject().put("still", Surfaces.still) }
       else -> return null
     }
     return Bundle().apply { putString("json", out?.toString()) }

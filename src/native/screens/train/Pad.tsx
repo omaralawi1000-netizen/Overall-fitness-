@@ -2,20 +2,14 @@
 // under it you drag sideways to step it (each step a detent you feel, and a flick carries on the way a scroll would),
 // − and + for one step, and digits to type it. Not done yet: "Log set" ticks it with these numbers, and closing the
 // pad keeps them as the plan for that set. Done: "Save" changes what was logged.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
-import type { LogType, SetDone } from '../../../engine/model';
-import { displayToKg, kgToDisplay, type WeightUnit } from '../../../engine/units';
-
-/** The pad's own text: a plain decimal with a point and no thousands grouping, so "1.005" km stays 1.005 km. */
-const plain = (n: number, dp: number) => String(Math.round(n * 10 ** dp) / 10 ** dp);
-const padNum = (text: string): number | undefined => {
-  const x = text.trim().replace(',', '.');
-  return /^\d*\.?\d+$|^\d+\.$/.test(x) ? Number(x) : undefined;
-};
+import type { LogType } from '../../../engine/model';
+import * as P from '../../../engine/pad';
+import type { WeightUnit } from '../../../engine/units';
 import { projection } from '../../../motion/physics';
 import { Press } from '../../ui/Press';
 import { haptic } from '../../ui/haptics';
@@ -25,16 +19,14 @@ import { Rolling } from './Rolling';
 import { TrainSheet } from './TrainSheet';
 import { t, type Lang } from './words';
 
-type Field = 'kg' | 'reps' | 'durationSec' | 'distanceM';
-export type Values = Omit<SetDone, 'at'>;
+export type Values = P.Values;
 
-const fieldsFor = (lt: LogType): Field[] => (lt === 'duration' ? ['durationSec'] : lt === 'distance' ? ['distanceM', 'durationSec'] : lt === 'bodyweightReps' ? ['reps', 'kg'] : ['kg', 'reps']);
 const STEP_PX = 16;
 /** the ruler reaches this far past each side, enough for a drag's wrap and the longest flick */
 const RULER_PAD = 25 * STEP_PX;
 const RULER_MARKS = 90;
 
-export interface PadTarget { title: string; sub: string; logType: LogType; values: Values; done: boolean }
+export interface PadTarget { title: string; sub: string; logType: LogType; values: Values; done: boolean; /** the number he tapped (0: the first) */ at?: number }
 
 export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
   target: PadTarget | null; lang: Lang; unit: WeightUnit;
@@ -49,87 +41,33 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
   const s = useStyles(mk, C);
   const [shown, setShown] = useState<PadTarget | null>(target);
   useEffect(() => { if (target) setShown(target); }, [target]);
-  const fields = useMemo(() => (shown ? fieldsFor(shown.logType) : []), [shown]);
-  const [field, setField] = useState<Field>('kg');
-  const [text, setText] = useState<Record<Field, string>>({ kg: '', reps: '', durationSec: '', distanceM: '' });
-  const fresh = useRef(true); // the first digit typed replaces the number
-  const dirty = useRef(false);
+  const [pad, setPad] = useState(() => P.open(target ?? { logType: 'weightReps', values: {} }, unit));
+  // the ruler's gesture and a flick's timers call back in here: they read the newest numbers through this, never stale ones
+  const live = useRef(pad);
+  const to = (next: P.PadState) => { live.current = next; setPad(next); };
+  const { field, fields, text } = pad;
 
-  useEffect(() => {
-    if (!target) return;
-    const v = target.values;
-    setText({
-      kg: v.kg === undefined ? '' : plain(kgToDisplay(v.kg, unit), 2),
-      reps: v.reps === undefined ? '' : String(v.reps),
-      durationSec: v.durationSec === undefined ? '' : String(v.durationSec),
-      distanceM: v.distanceM === undefined ? '' : plain(v.distanceM / 1000, 3),
-    });
-    setField(fieldsFor(target.logType)[0]);
-    fresh.current = true;
-    dirty.current = false;
-  }, [target, unit]);
-
-  const step = (f: Field) => (f === 'kg' ? (unit === 'lb' ? 5 : 2.5) : f === 'reps' ? 1 : f === 'durationSec' ? 5 : 0.1);
-  const values = (): Values => {
-    // a field this exercise has is always in the answer, cleared ones as undefined, so clearing the added weight on a
-    // pull-up really takes it away instead of the old number coming back
-    const out: Values = {};
-    const kg = padNum(text.kg), reps = padNum(text.reps), d = padNum(text.durationSec), km = padNum(text.distanceM);
-    if (fields.includes('kg')) out.kg = kg === undefined ? undefined : Math.round(displayToKg(kg, unit) * 1000) / 1000;
-    if (fields.includes('reps')) out.reps = reps === undefined ? undefined : Math.round(reps);
-    if (fields.includes('durationSec')) out.durationSec = d === undefined ? undefined : Math.round(d);
-    if (fields.includes('distanceM')) out.distanceM = km === undefined ? undefined : Math.round(km * 1000);
-    return out;
-  };
-  const nudge = (f: Field, by: number) => {
-    setText((x) => {
-      const cur = padNum(x[f]) ?? 0;
-      const st = step(f);
-      const next = Math.max(0, Math.round((cur + by * st) / st) * st);
-      return { ...x, [f]: plain(next, f === 'kg' ? 2 : f === 'distanceM' ? 3 : 0) };
-    });
-    fresh.current = false;
-    dirty.current = true;
-  };
-  const key = (k: string) => {
-    haptic.select();
-    dirty.current = true;
-    setText((x) => {
-      let cur = fresh.current ? '' : x[field];
-      fresh.current = false;
-      if (k === '⌫') cur = cur.slice(0, -1);
-      else if (k === '.') { if ((field === 'kg' || field === 'distanceM') && !cur.includes('.')) cur = (cur || '0') + '.'; }
-      else if (cur.replace('.', '').length < 5) cur = cur === '0' ? k : cur + k;
-      return { ...x, [field]: cur };
-    });
-  };
-
-  // drag sideways on the number to step it
-  // the gesture runs on the UI thread and calls back here: read the field and text through refs, never stale
-  const base = useRef(0);
-  const live = useRef({ field, text });
-  live.current = { field, text };
   // a flick's carry steps the number one mark at a time as the ruler glides, slowing like it (ease-out over the spring's
-  // time), instead of jumping; a new touch stops it where it is
+  // time), instead of jumping; whatever is touched next stops it where it is (engine/pad.ts)
   const carry = useRef<ReturnType<typeof setTimeout>[]>([]);
   const stopCarry = () => { carry.current.forEach(clearTimeout); carry.current = []; };
   useEffect(() => stopCarry, []);
-  const begin = () => { stopCarry(); base.current = padNum(live.current.text[live.current.field]) ?? 0; };
-  const scrubTo = (steps: number) => {
-    const f = live.current.field;
-    const st = step(f);
-    const next = Math.max(0, Math.round((base.current + steps * st) / st) * st);
-    setText((x) => ({ ...x, [f]: plain(next, f === 'kg' ? 2 : f === 'distanceM' ? 3 : 0) }));
-    fresh.current = false;
-    dirty.current = true;
-    haptic.select();
+  const touch = (next: (p: P.PadState) => P.PadState) => {
+    if (carry.current.length) { stopCarry(); cancelAnimation(rulerX); rulerX.value = withSpring(Math.round(rulerX.value / STEP_PX) * STEP_PX, M.quick); }
+    to(next(live.current));
   };
+  useEffect(() => { if (target) touch(() => P.open(target, unit)); }, [target, unit]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const key = (k: string) => { haptic.select(); touch((p) => P.type(p, k)); };
+  const begin = () => { stopCarry(); to(P.grab(live.current)); };
+  const scrubTo = (steps: number) => { to(P.dragTo(live.current, steps)); haptic.select(); };
   const carryOn = (from: number, extra: number) => {
     const n = Math.abs(extra), dir = Math.sign(extra), ms = 380;
-    for (let i = 1; i <= n; i++) {
-      const t = ms * (1 - Math.cbrt(1 - i / n)); // when an ease-out reaches step i of n
-      carry.current.push(setTimeout(() => scrubTo(from + dir * i), t));
-    }
+    to(P.flick(live.current));
+    carry.current = Array.from({ length: n }, (_, k) => {
+      const i = k + 1, t = ms * (1 - Math.cbrt(1 - i / n)); // when an ease-out reaches step i of n
+      return setTimeout(() => { to(P.glideTo(live.current, from + dir * i)); haptic.select(); if (i === n) carry.current = []; }, t);
+    });
   };
   const last = useSharedValue(0);
   const rulerStart = useSharedValue(0);
@@ -162,9 +100,11 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
 
   // typed with a point inside; shown with the language's decimal mark (62,5 in Danish), like the list
   const shownNum = (x: string) => (lang === 'da' ? x.replace('.', ',') : x);
-  const unitOf = (f: Field) => (f === 'kg' ? unit : f === 'reps' ? t(lang, 'reps') : f === 'durationSec' ? t(lang, 'sec') : t(lang, 'km'));
-  const labelOf = (f: Field) => (f === 'kg' && shown?.logType === 'assisted' ? (lang === 'da' ? 'hjælp' : 'assist') : unitOf(f));
-  const close = () => onClose(dirty.current ? values() : null);
+  const unitOf = (f: P.Field) => (f === 'kg' ? unit : f === 'reps' ? t(lang, 'reps') : f === 'durationSec' ? t(lang, 'sec') : t(lang, 'km'));
+  const labelOf = (f: P.Field) => (f === 'kg' && shown?.logType === 'assisted' ? (lang === 'da' ? 'hjælp' : 'assist') : unitOf(f));
+  /** the numbers as they stand, a glide stopped where it is */
+  const values = () => { stopCarry(); return P.values(live.current); };
+  const close = () => onClose(live.current.dirty ? values() : null);
   if (closeRef) closeRef.current = target ? close : null;
 
   return (
@@ -175,7 +115,7 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
           <Text style={s.sub}>{shown.sub}</Text>
           <View style={s.fields}>
             {fields.map((f) => (
-              <Press key={f} label={labelOf(f)} onPress={() => { setField(f); fresh.current = true; }} style={[s.field, f === field && s.fieldOn]}>
+              <Press on="fixed" key={f} label={labelOf(f)} onPress={() => touch((p) => P.pick(p, f))} style={[s.field, f === field && s.fieldOn]}>
                 <Text style={[s.fieldVal, NUM, f === field && { color: C.goText }]}>{shownNum(text[f]) || '–'}</Text>
                 <Text style={s.fieldUnit}>{labelOf(f)}</Text>
               </Press>
@@ -183,12 +123,12 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
           </View>
           <GestureDetector gesture={scrub}>
             <View style={s.scrub} accessibilityHint={lang === 'da' ? 'Træk til siden for at ændre' : 'Drag sideways to change'}>
-              <Press label="−" onPress={() => nudge(field, -1)} style={s.step}><Text style={s.stepText}>−</Text></Press>
+              <Press on="fixed" label="−" onPress={() => touch((p) => P.nudge(p, -1))} style={s.step}><Text style={s.stepText}>−</Text></Press>
               <Animated.View style={[s.big, lean]}>
                 <Rolling text={shownNum(text[field]) || '0'} style={s.bigText} />
                 <Text style={s.bigUnit}>{labelOf(field)}</Text>
               </Animated.View>
-              <Press label="+" onPress={() => nudge(field, 1)} style={s.step}><Text style={s.stepText}>+</Text></Press>
+              <Press on="fixed" label="+" onPress={() => touch((p) => P.nudge(p, 1))} style={s.step}><Text style={s.stepText}>+</Text></Press>
             </View>
           </GestureDetector>
           <View style={s.ruler}>
@@ -198,12 +138,12 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
           </View>
           <View style={s.keys}>
             {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map((k) => (
-              <Press key={k} label={k === '⌫' ? (lang === 'da' ? 'Slet' : 'Delete') : k} onPress={() => key(k)} style={s.key}>
+              <Press on="fixed" key={k} label={k === '⌫' ? (lang === 'da' ? 'Slet' : 'Delete') : k} onPress={() => key(k)} style={s.key}>
                 <Text style={[s.keyText, k === '.' && !(field === 'kg' || field === 'distanceM') && { opacity: 0.25 }]}>{k === '.' ? (lang === 'da' ? ',' : '.') : k}</Text>
               </Press>
             ))}
           </View>
-          <Press label={shown.done ? t(lang, 'save') : t(lang, 'set')} onPress={() => (shown.done ? onSave(values()) : onLog(values()))} style={s.primary}>
+          <Press on="fixed" label={shown.done ? t(lang, 'save') : t(lang, 'set')} onPress={() => (shown.done ? onSave(values()) : onLog(values()))} style={s.primary}>
             <Text style={s.primaryText}>{t(lang, shown.done ? 'save' : 'logSet')}</Text>
           </Press>
         </View>

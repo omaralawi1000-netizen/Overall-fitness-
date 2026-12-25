@@ -8,6 +8,8 @@ const ICONS = {
   send: require('../assets/icons/send.png'),
   close: require('../assets/icons/close.png'),
   dots: require('../assets/icons/dots.png'),
+  camera: require('../assets/icons/camera.png'),
+  mic: require('../assets/icons/mic.png'),
   back: require('../assets/icons/back.png'),
   plus: require('../assets/icons/plus.png'),
   home: require('../assets/icons/home.png'),

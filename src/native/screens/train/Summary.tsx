@@ -13,6 +13,7 @@ import { haptic } from '../../ui/haptics';
 import { TYPE } from '../../ui/theme';
 import { F, M, NUM, pop, R, useC, useStyles, type Pal } from './look';
 import { clock, nSets, t, tonnage, w, type Lang } from './words';
+import { Scrolls } from '../../ui/scroll';
 
 /** A number that counts up with an ease-out, after `delay`. It steps about 16 times a second, not every frame, so the
  *  JavaScript side stays free for the springs running at the same moment (the counting reads the same either way). */
@@ -30,10 +31,15 @@ function useCount(to: number, delay: number, ms = 900): number {
   return v;
 }
 
+type Rec = S['records'][number];
+/** The extra weight on a lift with your own body: ", +10 kg", or nothing. */
+const extra = (kg: number | undefined, unit: WeightUnit, lang: Lang) => (kg ? `, +${w(kg, unit, lang)} ${unit}` : '');
+
 /** An exercise's best set in its own measure: a run's distance and time, a hold's seconds, a lift's weight and reps. */
-function bestText(b: S['exercises'][number]['best'], unit: WeightUnit, lang: Lang): string {
+function bestText({ best: b, logType }: S['exercises'][number], unit: WeightUnit, lang: Lang): string {
   if (!b) return '';
   if (b.distanceM !== undefined) return [b.distanceM < 1000 ? `${Math.round(b.distanceM)} m` : `${fmtNum(b.distanceM / 1000, lang, 2)} km`, b.durationSec !== undefined ? `${b.durationSec} s` : ''].filter(Boolean).join(' · ');
+  if (b.reps && logType === 'bodyweightReps') return `${b.reps} ${t(lang, 'reps')}${extra(b.kg, unit, lang)}`;
   if (b.kg && b.reps) return `${w(b.kg, unit, lang)} ${unit} × ${b.reps}`;
   if (b.reps) return `${b.reps} ${t(lang, 'reps')}`;
   return b.durationSec !== undefined ? `${b.durationSec} s` : '';
@@ -51,29 +57,31 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
   useEffect(() => { if (sum.records.length) { const id = setTimeout(haptic.success, 900); return () => clearTimeout(id); } }, [sum.records.length]);
 
   const h = sum.headline;
+  /** a lift with your own body: its kilos are extra weight */
+  const own = (r: Rec) => sum.exercises.some((x) => x.exerciseId === r.exerciseId && x.logType === 'bodyweightReps');
   // inside a Danish sentence the exercise is a common noun: "Stærkeste bænkpres med stang nogensinde"
   const named = h.exerciseId ? nameOf(h.exerciseId) : '';
   const ex = lang === 'da' && named ? named.charAt(0).toLowerCase() + named.slice(1) : named;
   // a record gets a short headline; the sentence naming it goes under it, smaller, so the exercise name can't take over
   const recordLine = h.key === 'record'
-    ? t(lang, h.kind === 'kg' ? 'recordKg' : h.kind === 'e1rm' ? 'recordE1rm' : h.kind === 'reps' ? 'recordReps' : 'recordLong', { x: ex })
+    ? t(lang, h.kind === 'kg' ? 'recordKg' : h.kind === 'e1rm' ? 'recordE1rm' : h.kind === 'reps' ? (sum.records[0].atWeight ? 'recordAt' : 'recordReps') : 'recordLong', { x: ex, w: sum.records[0].kg ? `${own(sum.records[0]) ? '+' : ''}${w(sum.records[0].kg, unit, lang)} ${unit}` : '' })
     : null;
   const headline = h.key === 'record' ? (sum.records.length > 1 ? t(lang, 'bestHeadN', { n: sum.records.length }) : t(lang, 'bestHead1'))
     : h.key === 'biggest' ? t(lang, 'biggest', { x: name })
     : h.key === 'more' ? t(lang, 'more', { n: tonnage(h.moreKg ?? 0, unit, lang), x: name })
-    : h.n === 1 ? t(lang, 'nth1') : t(lang, 'nth', { n: h.n ?? 1 });
-  const recText = (r: S['records'][number]) => {
-    if (r.kind === 'e1rm') return `≈ ${w(Math.round(r.value), unit, lang)} ${unit}`; // an estimate: whole kilos
-    if (r.kind === 'kg') return `${w(r.value, unit, lang)} ${unit}`;
-    if (r.kind === 'reps') return `${r.value} ${t(lang, 'reps')}`;
-    if (r.kind === 'duration') return `${r.value} s`;
-    return `${fmtNum(r.value / 1000, lang, 2)} km`;
+    : h.first ? t(lang, 'nthFirst') : h.n === 1 ? t(lang, 'nth1') : t(lang, 'nth', { n: h.n ?? 1 });
+  /** a record in its own measure, and the one it beat: "85 kg", "+12.5 kg", "12 reps, +10 kg", "60 kg × 12" */
+  const recText = (r: Rec, v: number, kg: number | undefined) => {
+    if (r.kind === 'e1rm') return `${w(Math.round(v), unit, lang)} ${unit}`; // an estimate: whole kilos
+    if (r.kind === 'kg') return own(r) && !v ? t(lang, 'noExtra') : `${own(r) ? '+' : ''}${w(v, unit, lang)} ${unit}`;
+    if (r.kind === 'reps') return kg && !own(r) ? `${w(kg, unit, lang)} ${unit} × ${v}` : `${v} ${t(lang, 'reps')}${extra(kg, unit, lang)}`;
+    if (r.kind === 'duration') return `${v} s`;
+    return `${fmtNum(v / 1000, lang, 2)} km`;
   };
-  const was = (r: S['records'][number]) => (r.kind === 'e1rm' ? `${w(Math.round(r.previous), unit, lang)} ${unit}` : r.kind === 'kg' ? `${w(r.previous, unit, lang)} ${unit}` : r.kind === 'reps' ? String(r.previous) : r.kind === 'duration' ? `${r.previous} s` : `${fmtNum(r.previous / 1000, lang, 2)} km`);
 
   return (
     <View style={[s.room, { paddingTop: insets.top + 24 }]}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 120 }}>
+      <Scrolls>{(moves) => <ScrollView {...moves} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 120 }}>
         <Animated.Text entering={FadeIn.duration(300)} style={s.kicker}>{name}</Animated.Text>
         <Animated.Text entering={FadeInDown.springify().stiffness(M.calm.stiffness).damping(M.calm.damping).delay(80)} style={s.headline}>{headline}</Animated.Text>
         {!!recordLine && <Animated.Text entering={FadeIn.delay(160).duration(260)} style={s.subline}>{recordLine}</Animated.Text>}
@@ -100,8 +108,8 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
                   <Text style={s.bestStar}>★</Text>
                   <Text style={s.bestName} numberOfLines={1}>{nameOf(r.exerciseId)}</Text>
                 </View>
-                <Text style={[s.bestVal, NUM]} numberOfLines={1} adjustsFontSizeToFit>{recText(r)}</Text>
-                <Text style={s.bestWas}>{r.kind === 'e1rm' ? `${t(lang, 'est1rm')} · ` : ''}{t(lang, 'was', { x: was(r) })}</Text>
+                <Text style={[s.bestVal, NUM]} numberOfLines={1} adjustsFontSizeToFit>{r.kind === 'e1rm' ? '≈ ' : ''}{recText(r, r.value, r.kg)}</Text>
+                <Text style={s.bestWas}>{r.kind === 'e1rm' ? `${t(lang, 'est1rm')} · ` : ''}{t(lang, 'was', { x: recText(r, r.previous, r.previousKg) })}</Text>
               </Animated.View>
             ))}
           </>
@@ -111,13 +119,13 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
           <Animated.View key={`${x.exerciseId}${i}`} entering={FadeInDown.delay(500 + i * 60).duration(260)} style={s.ex}>
             <Text style={s.exName} numberOfLines={1}>{nameOf(x.exerciseId)}</Text>
             <Text style={[s.exVal, NUM]}>
-              {[nSets(x.sets, lang), bestText(x.best, unit, lang)].filter(Boolean).join('  ·  ')}
+              {[nSets(x.sets, lang), bestText(x, unit, lang)].filter(Boolean).join('  ·  ')}
             </Text>
           </Animated.View>
         ))}
-      </ScrollView>
+      </ScrollView>}</Scrolls>
       <View style={[s.foot, { paddingBottom: insets.bottom + 16 }]}>
-        <Press label={t(lang, 'close')} onPress={onClose} style={s.close}><Text style={s.closeText}>{t(lang, 'close')}</Text></Press>
+        <Press on="fixed" label={t(lang, 'close')} onPress={onClose} style={s.close}><Text style={s.closeText}>{t(lang, 'close')}</Text></Press>
       </View>
     </View>
   );

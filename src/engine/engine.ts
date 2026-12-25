@@ -11,8 +11,8 @@
  *
  * Plain-words rules: docs/engine/DATA-MODEL.md §4–6.
  */
-import { SCHEMA, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
-import { EngineError, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
+import { CHECKED, SCHEMA, WATCHED, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
+import { doneOnSwapped, EngineError, heldBack, neededSince, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
 import { deviceTz } from './time';
 import { newId } from './util';
 import { MIGRATIONS, migrateRecord } from './migrations';
@@ -41,6 +41,11 @@ export interface ActionInput {
    * or watch line reads this instead of all of history (docs/engine/DATA-MODEL.md, "Speed as the data grows").
    */
   opsFromWorkout?: { sessionId: string; ids?: string[]; ops: (stored: AnyRecord[]) => Op[] };
+  /**
+   * What `opsFrom` found out that belongs on the action itself, read after it ran (import and restore). `note`: worth
+   * keeping even when no record changes (then a `CHECKED` entry holds it, and the result is still `noop`).
+   */
+  mark?: () => Partial<Pick<Action, 'label' | 'saved' | 'addsOnly' | 'old' | 'auto' | 'picked' | 'dated'>> & { note?: boolean };
 }
 export type SaveState = 'pending' | 'saved' | 'failed';
 export interface Result {
@@ -64,6 +69,9 @@ export interface OpenOptions {
 }
 
 const NEWER = 'This data was saved by a newer Aven 2. Update the app first.';
+
+/** Not something the person did: a sync would push their own steps out of the history, and be what "undo that" takes back. */
+const shownInHistory = (a: Action) => a.type !== CHECKED && a.type !== WATCHED;
 
 /** Oldest first: by time, then by the order they were saved in (`seq`), then by id. */
 function inOrder(acts: Action[]): Action[] {
@@ -122,6 +130,9 @@ export class Engine {
 
   // ── reading ─────────────────────────────────────────────
 
+  /** The engine's own "now" and time zone (the phone's), for decisions that depend on what day it is. */
+  moment(): { now: number; tz: string } { return { now: this.now(), tz: this.tz() }; }
+
   get<K extends Kind = Kind>(id: string): RecordOf<K> | undefined { return this.records.get(id) as RecordOf<K> | undefined; }
   /** Live records of a kind (deleted ones left out unless asked for). */
   all<K extends Kind>(kind: K, includeDeleted = false): RecordOf<K>[] {
@@ -154,12 +165,20 @@ export class Engine {
    */
   async reload() {
     const [recs, acts, seq] = await this.db.tx(['records', 'actions', 'meta'], 'readonly', (t) =>
-      Promise.all([t.getAll('records'), t.recentActions(this.historySize), t.get('meta', 'actionSeq')]));
+      Promise.all([t.getAll('records'), this.recent(t), t.get('meta', 'actionSeq')]));
     this.records = new Map((recs as Rec[]).map((r) => [r.id, r]));
-    this.history = inOrder(acts as Action[]).reverse().slice(0, this.historySize);
+    this.history = inOrder(acts).reverse().slice(0, this.historySize);
     this.seen = typeof seq === 'number' ? seq : 0;
     // changes still being saved stay on screen (they were shown at the tap)
     for (const input of this.pendingInputs.values()) this.overlay(input);
+  }
+
+  /** The newest actions for the history list; the hidden ones among them don't take a place. */
+  private async recent(t: Tx): Promise<Action[]> {
+    for (let n = this.historySize; ; n *= 2) {
+      const acts = (await t.recentActions(n)) as Action[], shown = acts.filter(shownInHistory);
+      if (shown.length >= this.historySize || acts.length < n) return shown;
+    }
   }
 
   /**
@@ -241,13 +260,13 @@ export class Engine {
   }
 
   /**
-   * Says when a tap's save fails (a full phone), with a Try again that runs it once more under the same action id (so it
-   * can never land twice) and watches that try too. `tell` gets the Try again; nothing is said when it saved.
+   * Says when a tap's save fails, with a Try again that runs it once more under the same action id (so it
+   * can never land twice) and watches that try too. `tell` gets the Try again and what went wrong; nothing is said when it saved.
    * Try again works once per note, and only while nothing else has been saved or is waiting to be since the failure:
    * its changes were worked out from the data as it was then, so after a newer change (a Pause that failed, then the
    * workout finished) it would undo that change. Then it returns false and saves nothing (Codex, 13 Dec).
    */
-  watchSave(id: string, result: Promise<Result>, tell: (tryAgain: () => boolean) => void): void {
+  watchSave(id: string, result: Promise<Result>, tell: (tryAgain: () => boolean, error?: EngineError) => void): void {
     void result.then((r) => {
       if (r.status !== 'failed') return;
       const mark = this.changes;
@@ -259,14 +278,14 @@ export class Engine {
         const again = this.retry(id);
         if (again) this.watchSave(again.id, again.result, tell);
         return true;
-      });
+      }, r.error);
     }, () => undefined);
   }
 
   private async write(id: string, input: ActionInput): Promise<Result> {
     if (this.readOnly) return { status: 'failed', error: new EngineError('readOnly', NEWER) };
     const source = input.source ?? 'tap';
-    let outcome: { r: Result; written?: Rec[] };
+    let outcome: { r: Result; written?: Rec[]; quiet?: number };
     try {
       outcome = await this.db.tx(['records', 'actions', 'meta'], 'readwrite', async (t) => {
         await this.newerCheck(t);
@@ -294,16 +313,19 @@ export class Engine {
         }
         ops = revived;
         const planned = planOps(ops, cur as Map<string, never>, ctx);
-        if (!planned.changes.length) return { r: { status: 'noop' } };
+        const { note, ...mark } = input.mark?.() ?? {}, nothing = !planned.changes.length;
+        if (nothing && !note) return { r: { status: 'noop' } };
         const seq = await this.nextSeq(t);
-        const action: Action = { id, at: ctx.now, tz: ctx.tz, source, type: input.type, label: input.label, changes: planned.changes, seq };
+        const action: Action = { id, at: ctx.now, tz: ctx.tz, source, type: nothing ? CHECKED : input.type, label: input.label, changes: planned.changes, seq, ...mark };
+        if (nothing) { await Promise.all([t.put('actions', action), t.put('meta', seq, 'actionSeq')]); return { r: { status: 'noop' }, quiet: seq }; }
         const written = [...planned.next.values()] as unknown as Rec[];
         await Promise.all([...written.map((r) => t.put('records', r)), t.put('actions', action), t.put('meta', seq, 'actionSeq')]);
         return { r: { status: 'saved', action }, written };
       });
     } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
     if (outcome.r.status === 'saved') await this.afterWrite(outcome.r.action!, outcome.written!);
-    else if (outcome.r.status === 'duplicate') await this.reload();
+    else if (outcome.r.status === 'duplicate' || (outcome.quiet !== undefined && outcome.quiet !== this.seen + 1)) await this.reload();
+    else if (outcome.quiet !== undefined) this.seen = outcome.quiet;
     return outcome.r;
   }
 
@@ -331,7 +353,7 @@ export class Engine {
     const newer = new Map(touched.map((a) => [a.id, a]));
     // the same order and cut-off as reading them all (by time, then saving order): a clock set back puts a new action
     // below newer ones, and when the list is full it may fall off it (Codex, 14 Dec)
-    this.history = inOrder([action, ...this.history.filter((a) => a.id !== action.id).map((a) => newer.get(a.id) ?? a)]).reverse().slice(0, this.historySize);
+    this.history = inOrder([...(shownInHistory(action) ? [action] : []), ...this.history.filter((a) => a.id !== action.id).map((a) => newer.get(a.id) ?? a)]).reverse().slice(0, this.historySize);
     this.landedChange(action);
   }
 
@@ -368,8 +390,26 @@ export class Engine {
         const cur = new Map<string, Rec | undefined>();
         for (const ch of action.changes) cur.set(ch.id, (await t.get('records', ch.id)) as Rec | undefined);
         const ctx = this.ctx(id, source);
-        const planned = planUndo(action, cur as Map<string, never>, ctx, skip);
+        // an import or restore brings in whole workouts and what they use: something added to them since keeps them. The same
+        // when an Undo of one is taken back
+        let first: Action | undefined = action;
+        while (first?.undoes) first = (await t.get('actions', first.undoes)) as Action | undefined;
+        let hold: Set<string> | undefined;
+        if (first && /^(import|restore)\./.test(first.type)) {
+          const [all, log] = await Promise.all([t.getAll('records') as Promise<Rec[]>, t.getAll('actions') as Promise<Action[]>]);
+          const since = new Map<string, Set<string>>();
+          for (const a of log) if ((a.seq ?? -1) > (action.seq ?? -1)) for (const ch of a.changes) since.set(ch.id, new Set([...(since.get(ch.id) ?? []), ...Object.keys(ch.after)]));
+          hold = heldBack(action, new Map(all.map((r) => [r.id, r])) as Map<string, never>, ctx, since);
+        }
+        let planned = planUndo(action, cur as Map<string, never>, ctx, skip, hold);
         if (planned.conflicts.length && !skip) return { status: 'conflict', conflicts: planned.conflicts };
+        const kept = hold ? undefined : await this.keptBack(t, action, cur, ctx);
+        if (kept?.size) {
+          planned = planUndo(action, cur as Map<string, never>, ctx, true, kept);
+          // what he added keeps only what it is in; an Undo that can take nothing else back, a swap he trained on and a redo are refused whole
+          const whole = action.undoes || action.changes.some((ch) => kept.has(ch.id) && ch.before && !ch.before.deleted);
+          if (!skip && (whole || !planned.changes.length)) return { status: 'conflict', conflicts: planned.conflicts };
+        }
         if (!planned.changes.length) return { status: 'noop', conflicts: planned.conflicts };
         const seq = await this.nextSeq(t);
         const undoAction: Action = { id, at: ctx.now, tz: ctx.tz, source, type: 'undo', label: `Undo: ${action.label}`, undoes: target, changes: planned.changes, seq };
@@ -390,6 +430,32 @@ export class Engine {
     // nothing written here; another copy may have saved meanwhile (a duplicate): catch up if so
     else { await this.refresh(); this.emit(); }
     return out;
+  }
+
+  /** What this Undo has to leave because of something done since (`neededSince`, `doneOnSwapped`). Reads only what can need it. */
+  private async keptBack(t: Tx, action: Action, cur: Map<string, Rec | undefined>, ctx: Ctx): Promise<Set<string>> {
+    const made = action.changes.filter((ch) => (!ch.before || ch.before.deleted) && ['session', 'slot', 'exercise', 'routine'].includes(ch.kind));
+    const all = new Map([...cur].filter((x): x is [string, Rec] => !!x[1]));
+    if (made.some((ch) => ch.kind === 'exercise' || ch.kind === 'routine')) for (const r of (await t.getAll('records')) as Rec[]) all.set(r.id, r);
+    else for (const id of new Set(made.map((ch) => (ch.kind === 'session' ? ch.id : (cur.get(ch.id)?.sessionId as string | undefined))))) {
+      if (id) for (const r of (await t.workoutParts(id)) as Rec[]) all.set(r.id, r);
+    }
+    const kept = made.length ? neededSince(action, all.values() as never, ctx) : new Set<string>();
+    const swapped = action.changes.find((ch) => ch.kind === 'slot' && ch.before && !ch.before.deleted && ch.after.exerciseId !== undefined);
+    if (swapped) {
+      for (const r of (await t.workoutParts(cur.get(swapped.id)?.sessionId as string)) as Rec[]) all.set(r.id, r);
+      const slot = doneOnSwapped(action, all as Map<string, never>, await this.savedAfter(t, action));
+      if (slot) for (const ch of action.changes) if (ch.id === slot || cur.get(ch.id)?.slotId === slot) kept.add(ch.id);
+    }
+    return kept;
+  }
+
+  /** Every action saved after this one, by the saving order; the whole log only when a clock set back hides some of them. */
+  private async savedAfter(t: Tx, action: Action): Promise<Action[]> {
+    const last = await t.get('meta', 'actionSeq'), n = (typeof last === 'number' ? last : 0) - (action.seq ?? 0);
+    const after = (acts: unknown[]) => (acts as Action[]).filter((a) => a.id !== action.id && (a.seq ?? 0) > (action.seq ?? 0));
+    const near = after(await t.recentActions(n));
+    return near.length >= n ? near : after(await t.getAll('actions'));
   }
 
   // ── snapshots, migrations, wiping ───────────────────────

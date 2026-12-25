@@ -4,18 +4,22 @@ import { parseFood } from '../engine/parse/food';
 import { addDays, dayKeyAt, diffDays, isDayKey, startOfWeek, weekdayOf } from '../engine/time';
 import type { AnyRecord, FoodLog, Plan, Routine, Settings } from '../engine/model';
 import type { Proposal, TargetKey } from './actions';
+import { dayPlan } from '../engine/week';
+import { sportNamed } from '../engine/week-words';
 import { routineOn } from './training-facts';
-import { numbersIn, requestedMeasurements } from './untrusted';
+import { millilitres, numbersIn, requestedMeasurements } from './untrusted';
 
 export type ScopeDecision = 'allow' | 'preview' | 'mismatch' | 'recurring' | 'ambiguous-food' | 'recipe-mismatch' | 'unclear-portion';
 const mealNames = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['snack', 'mellemmåltid'] } as const;
 export function namedMeal(text: string) {
-  const tokens: string[] = norm(text).match(/[\p{L}]+/gu) ?? [];
+  // "300 ml since lunch" is a time, not the meal
+  const tokens: string[] = norm(text).replace(/(?<!\p{L})(?:since|after|before|until|siden|efter|før|inden|indtil) (?:my |min )?\p{L}+/gu, ' ').match(/[\p{L}]+/gu) ?? [];
   const found = (Object.keys(mealNames) as (keyof typeof mealNames)[]).filter(key => mealNames[key].some(word => tokens.includes(word)));
   return found.length === 1 ? found[0] : undefined;
 }
-const dates = /\b\d{4}-\d\d-\d\d\b|\b(?:yesterday|last night|today|tomorrow|i går|i aftes|i dag|i morgen|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/giu;
+const dates = /\b\d{4}-\d\d-\d\d\b|\b(?:yesterday|last night|today|tomorrow|i går|i aftes|i dag|i morgen|monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)(?:ens)?)\b/giu;
 const weekdays = ['sunday søndag', 'monday mandag', 'tuesday tirsdag', 'wednesday onsdag', 'thursday torsdag', 'friday fredag', 'saturday lørdag'];
+const NEXT_WEEKDAY = /\b(?:next|næste) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/iu;
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().trim();
 const recurring = /\b(?:from now on|every (?:week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|each week|every single|permanently|weekly routine|fremover|fra nu af|hver (?:uge|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)|permanent)\b/iu;
 
@@ -33,7 +37,7 @@ function absoluteOffsets(text: string, today: string): string {
 function mentionedDays(text: string, today: string, direction: 'future' | 'past', ordered = false): string[] {
   let anchor = today;
   return [...text.matchAll(dates)].map(([word]) => {
-    const w = norm(word);
+    const w = norm(word).replace(/dagens$/u, 'dag');
     if (/^\d{4}-/.test(w)) { anchor = w; return w; }
     if (/^(?:yesterday|last night|i går|i aftes)$/.test(w)) return addDays(today, -1);
     if (/^(?:tomorrow|i morgen)$/.test(w)) return anchor = addDays(today, 1);
@@ -44,6 +48,21 @@ function mentionedDays(text: string, today: string, direction: 'future' | 'past'
     anchor = addDays(base, distance);
     return anchor;
   });
+}
+
+/** "next Friday" said on a Wednesday is this week's to some and the week after to others. Said on a Friday, "next Tuesday" is
+ * one day to everyone: the coming one is already in the next week. */
+const nextUnclear = (text: string, today: string): boolean => {
+  const said = NEXT_WEEKDAY.exec(text)?.[0];
+  const day = said && mentionedDays(said.replace(/^\S+ /u, ''), today, 'future')[0];
+  return !!said && (!day || startOfWeek(day, 1) === startOfWeek(today, 1));
+};
+
+/** The coming days a sentence names, in the order said, and what is left without them. Nothing for an unclear "next Monday". */
+export function comingDays(text: string, today: string): { days: string[]; rest: string } | undefined {
+  if (nextUnclear(text, today)) return;
+  const absolute = absoluteOffsets(text, today);
+  return { days: mentionedDays(absolute, today, 'future', true), rest: absolute.replace(dates, ' ') };
 }
 
 /** Only an unambiguous date in the meal clause can move a food log off the current day. */
@@ -135,13 +154,20 @@ export function groundTargetStatements(text: string, facts: { id: string; value:
   return result.join(' ');
 }
 
+/** "just set it to 2600" right after the Coach spoke of one target: "it" is that one. */
+export function setsThat(p: Proposal, text: string, before = ''): boolean {
+  if (p.name !== 'set_target' || !/^(?:(?:ok(?:ay)?|yes|just|please|then|ja|bare|så)[\s,]+)*(?:set|make|change|sæt|sætte|ændr|lav) (?:it|that|den|det)(?: down| up| ned| op)? (?:to|til) [\d.,]+ ?(?:g|kcal|ml)?[.!]*$/iu.test(text.trim())) return false;
+  const keys = (Object.keys(targetWords) as TargetKey[]).filter((k) => targetWords[k].test(before));
+  return keys.length === 1 && keys[0] === p.key && numbersIn(text).includes(p.value);
+}
+
 function targetScope(p: Extract<Proposal, { name: 'set_target' }>, text: string): ScopeDecision {
   if (!targetCommand.test(text.trim())) return 'preview';
   const clauses = text.split(/\s+(?:and|og)\s+|[;.!?](?!\d)/iu);
   const own = clauses.filter((s) => targetWords[p.key].test(s));
   if (!own.length) return 'mismatch';
   const scoped = own.some((s) => {
-    const values = numbersIn(s);
+    const values = p.key === 'waterMl' && millilitres(s).length ? millilitres(s) : numbersIn(s);
     // In a "from A to B" request B is the proposed target.
     return values.at(-1) === p.value && (values.length === 1 || (values.length === 2 && /\b(?:from|fra)\s+\d/iu.test(s))) &&
       !/\b(?:by|med)\s+\d|\b(?:not|never|ikke|ikke ændre|keep|already|is|was|er|var|behold)\b|don['’]t/iu.test(s) &&
@@ -215,7 +241,7 @@ function foodScope(p: Extract<Proposal, { name: 'log_food' | 'fix_food' }>, text
       return Math.abs(entry.portion.amount * ratio - p.amount) < 0.00001 ? 'allow' : 'mismatch';
     }
   }
-  const body = text.replace(dates, '').replace(/^(?:.*?\b(?:log|record|add|track|ate|had|spiste|fik|registrer|tilføj)\s+|(?:no|actually|nej|faktisk)[, ]+)/iu, '')
+  const body = text.replace(dates, '').replace(/^(?:.*?\b(?:log|record|add|track|ate|had|drank|drak|spiste|fik|registrer|tilføj)\s+(?:jeg\s+)?|(?:no|actually|nej|faktisk)[, ]+)/iu, '')
     .replace(/\b(?:that |som )?(?:I|jeg) (?:just |lige )?(?:ate|spiste)\b/giu, '').replace(/\b(?:at|til|for) (?:lunch|dinner|breakfast|snack|frokost|aftensmad|morgenmad)\b/giu, '').replace(/[.!?]$/u, '').trim();
   const rows = parseFood(body).rows;
   const matches = rows.filter((row) => sameFood(row.query, name));
@@ -223,6 +249,9 @@ function foodScope(p: Extract<Proposal, { name: 'log_food' | 'fix_food' }>, text
   if (matches.length) return matches.some((row) => row.amount === p.amount && (row.dim === unit || row.dim === 'count' && (unit === 'piece' || unit === 'portion'))) ? 'allow' : 'mismatch';
   // The portion gate also recognizes a singular definite item or a half the speaker just ate.
   const words = foodWords(name);
+  // "log 150 g of it": the talk says which food, his words say how much
+  const it = p.name === 'log_food' ? /^(\d+(?:[.,]\d+)?)\s*(g|ml)\s+(?:of|af)\s+(?:it|that|this|den|det|dette)$/iu.exec(body.replace(/[,;]?\s*(?:and |og |with |med )?\d+(?:[.,]\d+)?\s*(?:kcal|calories|kalorier|g (?:of )?protein)(?!\p{L})/giu, '').trim()) : null;
+  if (it) return numbersIn(it[1])[0] === p.amount && it[2].toLowerCase() === unit ? 'allow' : 'mismatch';
   if (!words.length || !words.every((w) => foodWords(body).includes(w))) return 'mismatch';
   if (p.name === 'log_food' && p.unit === 'piece') {
     if (/\b(?:the half|halvdelen)\b/iu.test(text)) return p.amount === 0.5 ? 'allow' : 'mismatch';
@@ -245,6 +274,30 @@ const PLAIN = /^(?:move|skip|cancel|pause|drop|just|only|this|my|the|next|from|t
 /** The only words besides two days and a routine with which a skip may act on every session between those days. */
 const SPAN_ASK = /^(?:skip|cancel|pause|drop|aflys|spring|over|please|could|can|will|you|kan|vil|du|my|mine|min|mit|the|all|alle|from|fra|on|på|workouts?|sessions?|training|træning|træninger|pas|passet|passene|tak)$/u;
 
+/**
+ * Told to change the plan in his own words ("no training today, I'm sick", "springer ben over på lørdag"): the model read which session he
+ * means. It still has to touch a day he named, for a move every day he named has to belong to one of the changes, and a session he named is the one there.
+ */
+export function planFits(p: Extract<Proposal, { name: 'skip_sessions' | 'move_session' }>, all: Proposal[], text: string, today: string, records: AnyRecord[]): boolean {
+  const said = comingDays(text, today), plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
+  if (!said || !plan || p.from < today || diffDays(p.to, today) > 14) return false;
+  // each day on its own, not in order: "legs on Friday, I can't on Thursday"
+  const days = mentionedDays(absoluteOffsets(text, today), today, 'future');
+  const touched = all.flatMap((x) => (x.name === 'skip_sessions' || x.name === 'move_session' ? [x.from, x.to] : []));
+  // "skip Saturday, and don't push it to Sunday": Sunday is no change, and Saturday is said
+  const own = days.filter((d) => d === p.from || d === p.to);
+  if (days.length && (!own.length || !(days.every((d) => touched.includes(d)) || (p.name === 'skip_sessions' && days.includes(p.from))))) return false;
+  const there = routineOn(plan, p.from);
+  // a sport of that day ("skip wrestling next Tuesday"): the one he names, or the only thing there is
+  const sports = dayPlan(records, p.from, today).items.flatMap((i) => i.sport ?? []);
+  if (p.name === 'skip_sessions' && !there && sports.length) {
+    const said = sportNamed(text);
+    return said ? sports.includes(said) : !p.routine;
+  }
+  const named = records.filter((r): r is Routine => r.kind === 'routine' && !r.deleted && foodWords(r.name).length > 0 && new RegExp(`(?<![\\p{L}])${norm(r.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(text));
+  return !!there && (!named.length || all.length > 1 || named.some((r) => r.id === there));
+}
+
 function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_session' }>, text: string, today: string, records: AnyRecord[], correctionFrom?: string): ScopeDecision {
   if (recurring.test(text)) return 'recurring';
   const said = text;
@@ -261,13 +314,16 @@ function calendarScope(p: Extract<Proposal, { name: 'skip_sessions' | 'move_sess
   const mentioned = routines.filter((r) => foodWords(r.name).length && new RegExp(`(?<![\\p{L}])${norm(r.name).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?![\\p{L}])`, 'iu').test(text));
   const named = new Set(mentioned.map((r) => r.id));
   text = absoluteOffsets(text, today);
-  const days = mentionedDays(text, today, 'future', p.name === 'move_session');
+  // "legs on Friday instead of Thursday": the new day is said first
+  const swapped = p.name === 'move_session' && /(?:instead of|rather than|i stedet for|frem for)\s+(?:on |på |om )?\p{L}+[.!?]*\s*$/iu.test(text);
+  const days = mentionedDays(text, today, 'future', p.name === 'move_session' && !swapped);
+  if (swapped) days.reverse();
   if (days.some((d) => !isDayKey(d)) || !isDayKey(p.from) || !isDayKey(p.to) || p.from < today || diffDays(p.to, today) > 42) return 'mismatch';
   const leftover = mentioned.reduce((words, routine) => words.replaceAll(norm(routine.name), ' '), norm(text).replace(dates, ' '));
   const wordsOf = (t: string) => t.replace(/['’]s\b/gu, ' ').replace(/[^\p{L} ]/gu, ' ').split(/\s+/u).filter(Boolean);
   const unknown = wordsOf(leftover).some((word) => !PLAIN.test(word));
   if (p.name === 'move_session') {
-    if (/\b(?:next|næste) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\b/iu.test(text)) return 'preview';
+    if (NEXT_WEEKDAY.test(text)) return 'preview';
     if (days.length > 2 || !days.length) return 'preview';
     if (p.to !== days.at(-1)) return 'mismatch';
     if (days.length === 2 && p.from !== days[0]) return 'mismatch';
@@ -339,6 +395,9 @@ export function commandScope(p: Proposal, text: string, today: string, records: 
       return measures.some((measure) => (measure.name === 'log_water' && p.name === 'log_water' && measure.ml === p.ml) ||
         (measure.name === 'log_weight' && p.name === 'log_weight' && measure.kg === p.kg)) ? 'allow' : 'mismatch';
     }
+    // the only water or weigh-in today that this can mean, with an amount he said; anything else shows the button first
+    case 'fix_log': return p.amount !== undefined && (numbersIn(text).includes(p.amount) || millilitres(text).includes(p.amount)) &&
+      records.filter((r) => !r.deleted && r.kind === records.find((x) => x.id === p.entryId)?.kind && r.day === today).length === 1 ? 'allow' : 'preview';
     default: return 'allow';
   }
 }

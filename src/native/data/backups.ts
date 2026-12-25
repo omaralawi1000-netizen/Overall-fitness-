@@ -1,14 +1,22 @@
 /**
  * Backups on the phone: pick a file to bring in (old Aven or Aven 2; the engine decides which and shows what would come
  * over, src/engine/backupFile.ts), and save a backup out through Android's share sheet (Drive, Files, email...).
+ *
+ * One file at a time, in or back out, whichever page asked: `useBringing` says which, so no page offers an Undo (or another
+ * file) for the moment that takes, and what came of it is still told when the page was closed meanwhile.
  */
+import { useSyncExternalStore } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { SQLiteStorage } from 'expo-sqlite/kv-store';
+import { CHAT_KEYS } from '../../coach/chat';
+import { withoutDeadUndo } from '../../coach/history';
 import type { Engine } from '../../engine/engine';
 import { backupName, exportBackup } from '../../engine/backup';
-import { bringIn, readBackupFile, type BackupPlan } from '../../engine/backupFile';
-import { bringInCoach, phoneExtras } from './backupExtras';
+import { onlyTalk } from '../../engine/mergeOld';
+import { bringIn, lastBroughtIn, readBackupFile, undoBringIn, type BackupPlan } from '../../engine/backupFile';
+import { bringInCoach, onlyFirstTalk, phoneExtras, takeCoachBack } from './backupExtras';
 import { backUpNow } from './autoBackup';
 import { deviceTz } from '../../engine/time';
 
@@ -18,13 +26,13 @@ export async function pickBackup(e: Engine): Promise<BackupPlan | null> {
   if (r.canceled || !r.assets.length) return null;
   const file = new File(r.assets[0].uri);
   try {
-    return await readBackupFile(e, await file.text(), { now: Date.now(), tz: deviceTz() });
+    return await readFile(e, await file.text());
   } finally {
     try { file.delete(); } catch { /* the picker's copy; the system clears its cache anyway */ }
   }
 }
 
-/** Opens the share sheet with today's backup. Returns how many records went into it. */
+/** Opens the share sheet with today's backup. Returns how many records it holds. */
 export async function shareBackup(e: Engine): Promise<number> {
   const b = await exportBackup(e, new Date(), phoneExtras);
   const f = new File(Paths.cache, backupName());
@@ -32,15 +40,81 @@ export async function shareBackup(e: Engine): Promise<number> {
   f.create();
   await f.write(JSON.stringify(b));
   await Sharing.shareAsync(f.uri, { mimeType: 'application/json', dialogTitle: 'Save an Aven 2 backup' });
-  return b.records.length;
+  // the deleted ones go along too (another phone has to hear of them), but "Your data" counts what is there
+  return b.records.filter((r) => !r.deleted).length;
 }
 
-/** Write what the preview showed, then the Coach's conversation where this phone has none. `note` says what that did. */
+/** What the file says and would do here (`readBackupFile`), on this phone as it is now. */
+export const readFile = (e: Engine, text: string) => readBackupFile(e, text, { now: Date.now(), tz: deviceTz(), firstTalk: onlyFirstTalk() });
+
+/** Write what the preview showed, then the Coach's conversation where this phone has none, or only its first questions. `note` says what that did. */
 export async function bringInAll(e: Engine, plan: Extract<BackupPlan, { ok: true }>): Promise<{ r: Awaited<ReturnType<typeof bringIn>>; note?: string }> {
+  const first = onlyFirstTalk() && !!onlyTalk(e.allRecords(), await e.allActions()); // asked before the file's own workouts are in
   const r = await bringIn(e, plan);
-  const note = plan.kind === 'aven2' && (r.status === 'saved' || r.status === 'noop') ? bringInCoach(plan.backup.extras) : undefined;
+  const x = plan.kind === 'aven2' && (r.status === 'saved' || r.status === 'noop') ? plan.backup.extras : undefined;
+  const note = x && bringInCoach({ ...x, ...(x.coach ? { coach: await withoutDeadUndo(x.coach, CHAT_KEYS.msgs, async (id) => !!(await e.storedChange(id))) } : {}) }, { first, by: r.action?.id ?? '' });
   // a big import changes a lot at once: the automatic backup (when on) takes a fresh copy now, instead of keeping
   // only this morning's copy from before it until tomorrow (Codex, 13 Dec). Never throws; off stays off.
   if (r.status === 'saved') void backUpNow(true);
   return { r, note };
+}
+
+/** What came of the last file, and the change its Undo takes back. */
+export interface Told { lines: string[]; undo?: string }
+interface Bringing { busy: 'in' | 'back' | null; told: Told | null }
+let state: Bringing = { busy: null, told: null };
+const listeners = new Set<() => void>();
+const set = (next: Bringing) => { state = next; listeners.forEach((l) => l()); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+export const useBringing = () => useSyncExternalStore(subscribe, () => state);
+/** The page that told it has closed: the next one starts from what the data itself says. */
+export const forgetTold = () => { if (!state.busy && state.told) set({ busy: null, told: null }); };
+
+const kept = new SQLiteStorage('aven2-settings.db');
+/** When a file began to come in; it is gone again once that has ended, so it is there only if the phone ended Aven in between. */
+const BEGAN = 'a2:bringingIn';
+const wrong = (err: unknown): Told => ({ lines: [`Something went wrong: ${(err as Error)?.message ?? String(err)}. Nothing was changed.`] });
+
+/** One at a time: false when another is still under way. The page shows "Bringing it in…" before the work takes the phone. */
+async function oneAtATime(busy: 'in' | 'back', work: () => Promise<Told>): Promise<boolean> {
+  if (state.busy) return false;
+  set({ busy, told: null });
+  await new Promise((go) => { setTimeout(go, 60); });
+  set({ busy: null, told: await work().catch(wrong) });
+  return true;
+}
+
+/** The file the preview showed, in. `how` hears how it went (the Coach says it in its own words). */
+export const bringFileIn = (e: Engine, plan: Extract<BackupPlan, { ok: true }>, how?: (came: 'in' | 'nothing' | 'failed') => void) => oneAtATime('in', async () => {
+  try {
+    kept.setItemSync(BEGAN, String(Date.now()));
+    const { r, note } = await bringInAll(e, plan);
+    // what it really did (the preview said what it would do), then the Coach's note
+    const also = [...(r.said ?? []), ...(note ? [note] : [])];
+    how?.(r.status === 'saved' || r.steps ? 'in' : r.status === 'noop' ? 'nothing' : 'failed');
+    if (r.status === 'saved') return { lines: [`Brought in: ${r.action?.label ?? ''}`, ...also], undo: r.action!.id };
+    if (r.steps) return { lines: also };
+    return { lines: [r.status === 'noop' ? 'Nothing new to bring in.' : `Not saved (${r.error?.message ?? r.status}).`, ...also] };
+  } catch (err) { how?.('failed'); throw err; } finally { kept.removeItemSync(BEGAN); }
+});
+
+/** Takes back what it can and names what stayed because he changed it since; the plain undo would stop instead. */
+export const takeFileBack = (e: Engine, id: string) => oneAtATime('back', async () => {
+  const { r, lines } = await undoBringIn(e, id);
+  if (r.status !== 'failed') takeCoachBack(id);
+  return { lines, ...(r.status === 'failed' ? { undo: id } : {}) };
+});
+
+/**
+ * The phone ended Aven while a file was coming in: said once, by what is in the data now. A file goes in whole or not at
+ * all; only what follows it (a workout's waiting steps, the Coach's conversation) can be missing, and the same file again adds just that.
+ */
+export function tellIfCutShort(e: Engine): void {
+  if (state.busy) return;
+  const began = Number(kept.getItemSync(BEGAN));
+  if (!began) return;
+  kept.removeItemSync(BEGAN);
+  const came = lastBroughtIn(e.actions(), began);
+  if (!came) set({ busy: null, told: { lines: ['Aven was closed before your file was in. Nothing was changed. Pick it again.'] } });
+  else if (came.type !== 'import.oldAven') set({ busy: null, told: { lines: [`Brought in: ${came.label}`, 'Aven was closed just before it was done. Bring the same file in once more to be sure; nothing is added twice.'], undo: came.id } });
 }

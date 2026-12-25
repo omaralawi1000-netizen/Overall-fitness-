@@ -83,6 +83,17 @@ export function projection(velocity: number, rate = 0.998): number {
 }
 
 /**
+ * Did a sideways swipe over a row or page of `size` mean the next one? 1 to the right, -1 to the left, 0 it springs back. The
+ * finger's own way decides, with where its flick would have landed, and not where the page is: a finger that catches a new
+ * page still coming in from the left has it a whole width away, and no swipe to the right would ever get past that.
+ */
+export function flicked(moved: number, velocity: number, size: number): -1 | 0 | 1 {
+  'worklet';
+  const way = moved + projection(velocity);
+  return way > size * 0.33 ? 1 : way < -size * 0.33 ? -1 : 0;
+}
+
+/**
  * Apple's rubber band at an edge: pulled `distance` past the end of a view of `size` shows as this much.
  * About half the finger's distance at first, and never reaches `size`. 0.55 is the widely cited reverse-engineered
  * constant, not published by Apple. Works for negative distances too (pulling the other way).

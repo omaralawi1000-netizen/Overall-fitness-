@@ -12,6 +12,7 @@ import { backupName, countKinds, exportBackup, parseBackup, previewRestore, rest
 import { dryRun, mapOld, readOldBackup, readOldLocal, runImport, type Report } from '../engine/importOld';
 import { keepWhenUseful, usage } from '../engine/storage';
 import { understand, show } from '../engine/parse';
+import { byText } from '../engine/util';
 
 const $ = (id: string) => document.getElementById(id)!;
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -144,7 +145,7 @@ async function onRestoreFile(f: File) {
   const p = await parseBackup(await f.text());
   if (!p.ok) { $('restore').innerHTML = `<p class="bad">${esc(p.detail)} Nothing was changed.</p>`; return; }
   pendingRestore = p.backup;
-  const v = previewRestore(e, p.backup);
+  const v = previewRestore(e, p.backup, await e.allActions());
   $('restore').innerHTML = `<p>Found ${esc(v.summary)} (saved ${esc(v.exportedAt.slice(0, 16).replace('T', ' '))}).</p>
     <p class="muted">Compared with this phone: ${v.newHere} new, ${v.same} the same, ${v.newerInFile} newer in the file, ${v.newerOnPhone} newer on the phone, ${v.deletedOnPhone} deleted on the phone, ${v.onlyOnPhone} only on the phone.</p>
     <div class="row"><button data-r="merge">Merge (keep newer, keep deletes)</button><button data-r="replace">Replace (phone = file)</button><button data-r="cancel">Cancel</button></div>`;
@@ -161,24 +162,25 @@ async function onRestore(mode: 'merge' | 'replace' | 'cancel') {
 // ── import from old Aven ──────────────────────────────────
 
 let pendingImport: Report | null = null;
-async function showReport(data: unknown, photos = 0, chat = 0) {
-  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), photos, chat });
+async function showReport(data: unknown, o: { asOf?: number; local?: boolean; photos?: number; chat?: number }) {
+  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), ...o });
   const r = await dryRun(e, m, { revive: true });
   pendingImport = r;
   $('import').innerHTML = `<p><b>Dry run (nothing written yet).</b> Old Aven holds ${esc(r.summary)}.</p>
-    <p>Will add <b>${r.toAdd}</b>; already here ${r.already}; deleted here by you before (stays deleted) ${r.deletedHere}.</p>
+    <p>Will add <b>${r.toAdd}</b>, change <b>${r.toUpdate}</b> and remove <b>${r.toRemove}</b>; already up to date ${r.already}; deleted here by you before (stays deleted) ${r.deletedHere}.</p>
+    ${r.said.length ? `<ul>${r.said.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     ${r.skipped.length ? `<p>Not brought over:</p><ul>${r.skipped.map((s) => `<li>${s.count} × ${esc(s.what)}: <span class="muted">${esc(s.why)}</span></li>`).join('')}</ul>` : ''}
-    <div class="row">${r.toAdd ? '<button data-i="go">Import now (one Undo takes it back)</button>' : ''}<button data-i="cancel">Close</button></div>`;
+    <div class="row">${r.writes ? '<button data-i="go">Import now (one Undo takes it back)</button>' : ''}<button data-i="cancel">Close</button></div>`;
 }
 async function onImportLocal() {
   const data = readOldLocal();
   if (!data) { $('import').innerHTML = '<p class="bad">No old Aven data found on this phone in this browser.</p>'; return; }
-  await showReport(data);
+  await showReport(data, { local: true });
 }
 async function onImportFile(f: File) {
   const r = readOldBackup(await f.text());
   if (!r.ok) { $('import').innerHTML = `<p class="bad">${esc(r.detail)} Nothing was changed.</p>`; return; }
-  await showReport(r.data, r.photos, r.chat);
+  await showReport(r.data, r);
 }
 async function onImport(go: boolean) {
   const r = pendingImport;
@@ -202,7 +204,7 @@ async function status() {
 function renderSaved(): string {
   const live = e.allRecords().filter((r) => !r.deleted);
   if (!live.length) return '<p class="muted">Nothing saved yet.</p>';
-  const workouts = e.all('session').filter((s) => s.state !== 'discarded').sort((a, b) => (b.day ?? '').localeCompare(a.day ?? '')).slice(0, 5);
+  const workouts = e.all('session').filter((s) => s.state !== 'discarded').sort((a, b) => byText(b.day ?? '', a.day ?? '')).slice(0, 5);
   const foods = e.all('food').sort((a, b) => b.at - a.at).slice(0, 5);
   return `<p>${esc(summarise(countKinds(live)))}</p>
     ${workouts.length ? `<p><b>Latest workouts</b></p><ul>${workouts.map((s) => `<li>${esc(s.day)} · ${esc(s.name)} · ${setsOf(live, s.id).reduce((n, x) => n + x.sets.filter((t) => t.done).length, 0)} sets done</li>`).join('')}</ul>` : ''}

@@ -18,8 +18,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Aven reads food barcodes with the camera. Nothing is recorded.",
+          "cameraPermission": "Aven reads food barcodes and takes the photos you send the Coach. Nothing is recorded.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Aven reads food barcodes and takes the photos you send the Coach. Nothing is recorded.",
+          "microphonePermission": "Aven writes down what you say to the Coach. The sound is not kept."
         }
       ],
       [
@@ -35,6 +42,6 @@
         }
       ]
     ],
-    "backgroundColor": "#1E2A44"
+    "backgroundColor": "#0F1D45"
   }
 }

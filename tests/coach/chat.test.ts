@@ -132,6 +132,18 @@ describe('the conversation a screen draws', () => {
     expect(r.msg.a!.did).toHaveLength(1);
   });
 
+  it('after the app closed mid-answer, "no, 250 ml" is about the change that was saved last', async () => {
+    const s = await setup([]);
+    s.chat.mine('log 300 ml water');
+    await s.chat.answer('log 300 ml water');
+    const cut = s.chat.mine('log 500 ml water');
+    await s.f.e.commit({ id: `${cut.id}.action.0`, type: 'coach.log_water', label: 'logged 500 ml water', source: 'coach', ops: [{ op: 'create', record: { id: 'w500', kind: 'water', day: '2026-11-02', ml: 500 } as NewRecord }] });
+    expect(await s.chat.recoverPending()).toHaveLength(1);
+    s.chat.mine('no, 250 ml');
+    await s.chat.answer('no, 250 ml');
+    expect(s.f.e.all('water').map((w) => w.ml)).toEqual([300, 250]);
+  });
+
   it('Undo after you changed the same thing by hand keeps your change and says why (Codex, 13 Dec)', async () => {
     const s = await setup([say('Logged 500 ml.', [{ how: 'do', name: 'log_water', ml: 500 }])]);
     s.chat.mine('log 500 ml water');
@@ -147,8 +159,8 @@ describe('the conversation a screen draws', () => {
   it('Apply makes the offered change once, even on a double tap, and a later "yes" can\'t make it again', async () => {
     const water = { name: 'log_water' as const, ml: 500 };
     const s = await setup([say('Want me to log 500 ml?', [{ how: 'offer', ...water }]), say('Done.', [{ how: 'do', ...water }])]);
-    s.chat.mine('I drank a bottle of water');
-    const r = await s.chat.answer('I drank a bottle of water');
+    s.chat.mine('I drank my bottle on the way home');
+    const r = await s.chat.answer('I drank my bottle on the way home');
     if (!r.ok) throw new Error(r.error);
     expect(r.msg.a!.offer?.label).toBeTruthy();
     const [one, two] = await Promise.all([s.chat.apply(r.msg.id), s.chat.apply(r.msg.id)]);
@@ -162,8 +174,8 @@ describe('the conversation a screen draws', () => {
   it('a "yes" in words retires the Apply button it accepted, and the last answer loses its More', async () => {
     const water = { name: 'log_water' as const, ml: 500 };
     const s = await setup([say('Want me to log 500 ml?', [{ how: 'offer', ...water }]), say('Logged 500 ml.', [{ how: 'do', ...water }])]);
-    s.chat.mine('I drank a bottle of water');
-    const first = await s.chat.answer('I drank a bottle of water');
+    s.chat.mine('I drank my bottle on the way home');
+    const first = await s.chat.answer('I drank my bottle on the way home');
     if (!first.ok) throw new Error(first.error);
     s.chat.mine('yes');
     const r = await s.chat.answer('yes');
@@ -171,7 +183,7 @@ describe('the conversation a screen draws', () => {
     expect(r.redraw).toEqual([first.msg.id]);
     expect(first.msg.a!.offer!.applied).toBe(true);
     expect(s.chat.canMore(first.msg.id)).toBe(false);
-    expect(s.chat.canMore(r.msg.id)).toBe(true);
+    expect(s.chat.canMore(r.msg.id)).toBe(false); // the phone answered the yes itself, so there is nothing more to ask for
     expect(await s.chat.apply(first.msg.id)).toBe(false);
     expect(s.f.e.all('water')).toHaveLength(1);
   });
@@ -221,5 +233,8 @@ describe('the conversation a screen draws', () => {
     expect(greeting('en', 7, 'Omar Alawi')).toBe('Good morning, Omar');
     expect(greeting('da', 22)).toBe('God aften');
     expect(dataCounts(s.f.e, 'en')).toBe('No training or food data yet');
+    const workout = (id: string, state: string) => ({ id, state });
+    const e = { all: (kind: string) => (kind === 'session' ? [workout('a', 'finished'), workout('b', 'discarded'), workout('c', 'planned'), workout('d', 'active')] : []) } as unknown as typeof s.f.e;
+    expect(dataCounts(e, 'en'), 'only what was really done').toBe('1 workout · 0 foods logged');
   });
 });

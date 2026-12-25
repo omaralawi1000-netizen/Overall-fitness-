@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { exportBackup } from '../../src/engine/backup';
 import type { Engine } from '../../src/engine/engine';
-import { bringIn, readBackupFile } from '../../src/engine/backupFile';
+import { bringIn, inShort, lastBroughtIn, readBackupFile, undoBringIn } from '../../src/engine/backupFile';
 import { fresh, water, TZ } from './helpers';
 import { oldBackupText } from './fixtures/oldBackup';
 
@@ -18,6 +18,9 @@ describe('bring in any backup file (the phone app\'s one button)', () => {
     expect(plan.kind).toBe('oldAven');
     expect(plan.lines[0]).toMatch(/^An old Aven backup with .*workout/);
     expect(plan.writes).toBeGreaterThan(0);
+    // for the Coach: one sentence a person can read, with the details behind a button
+    expect(inShort(plan, { ...o, lang: 'en' })).toMatch(/^Your backup(?: from [^:]+)?: \d+ workouts?(?:, \d+ days? of food)?.*\. A few small things can’t come along\./);
+    expect(inShort(plan, { ...o, lang: 'da' })).toMatch(/^Din backup.* træning(?:er)?.*\. Lidt småting kan ikke komme med\./);
     expect(e.allRecords()).toHaveLength(0); // the preview wrote nothing
     const r = await bringIn(e, plan);
     expect(r.status).toBe('saved');
@@ -41,9 +44,30 @@ describe('bring in any backup file (the phone app\'s one button)', () => {
     expect(plan.kind).toBe('aven2');
     expect(plan.writes).toBe(2);
     // made at 11:00 UTC: shown on this phone's clock, as the automatic backup's list shows it
-    expect(plan.lines[0]).toMatch(/^An Aven 2 backup from 2026-11-02 12:00 with /);
+    expect(plan.lines[0]).toMatch(/^An Aven 2 backup from today at 12:00 with /);
     expect((await bringIn(e, plan)).status).toBe('saved');
     expect(e.all('water').map((w) => w.id).sort()).toEqual(['mine', 'w1', 'w2']);
+  });
+
+  it('what a page says when it opens: the newest file that is still in, never one taken back or one that never went in', async () => {
+    const e = await eng(), since = e.moment().now - 7 * 86_400_000, named = () => lastBroughtIn(e.actions(), since)?.id;
+    const bring = async (text: string) => { const p = await readBackupFile(e, text, o); if (!p.ok) throw new Error(p.lines.join(' ')); return bringIn(e, p); };
+    expect(named()).toBeUndefined();
+    const december = await bring(oldBackupText());
+    expect(named()).toBe(december.action!.id);
+    // the same file again changes nothing, so the first one is still the one to take back
+    await bring(oldBackupText());
+    expect(named()).toBe(december.action!.id);
+    const other = await eng();
+    await other.commit({ type: 'x', label: 'x', ops: [water('w1', 250)] });
+    const november = await bring(JSON.stringify(await exportBackup(other, new Date('2026-11-02T11:00:00Z'))));
+    await e.commit({ type: 'food.log', label: 'something since', ops: [water('later', 100)] });
+    expect(named()).toBe(november.action!.id);
+    await undoBringIn(e, november.action!.id);
+    expect(named()).toBe(december.action!.id);
+    await undoBringIn(e, december.action!.id);
+    expect(named()).toBeUndefined();
+    expect(e.all('water').map((w) => w.id)).toEqual(['later']);
   });
 
   it('refuses anything else in plain words, and changes nothing', async () => {

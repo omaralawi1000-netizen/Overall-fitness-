@@ -32,7 +32,9 @@ export type Param =
   | { t: 'one'; of: readonly string[] }
   | { t: 'bool' }
   /** a whole list of workout sets (journal.ts `CoreSet[]`), checked by journal.ts */
-  | { t: 'sets' };
+  | { t: 'sets' }
+  /** the rest a workout taken over is in (journal.ts `workout.adopt`) */
+  | { t: 'rest' };
 type P = Param & { optional?: true };
 
 export interface CommandSpec {
@@ -57,27 +59,37 @@ const PEOPLE: readonly Surface[] = ['screen', 'lock', 'watch', 'coach', 'voice']
 const ENGINE: readonly Surface[] = ['screen', 'coach', 'voice'];
 
 /** The sane-number limits the core checks itself (MASTER-PLAN.md §2.2: "is the number sane"). */
-export const LIMITS = { kg: n(0, 1000), reps: n(1, 500, true), durationSec: n(1, 86_400, true), distanceM: n(0, 1_000_000), restAddSec: n(1, 600, true) } as const;
+export const LIMITS = { kg: n(0, 1000), reps: n(1, 500, true), durationSec: n(1, 86_400, true), distanceM: n(0, 1_000_000), restAddSec: n(-600, 600, true) } as const;
+
+const NUMBERS: Record<string, P> = { kg: opt(LIMITS.kg), reps: opt(LIMITS.reps), durationSec: opt(LIMITS.durationSec), distanceM: opt(LIMITS.distanceM) };
+/** What the lock screen's words are written in. */
+const words: Record<string, P> = { lang: opt({ t: 'one', of: ['en', 'da'] }), unit: opt({ t: 'one', of: ['kg', 'lb'] }) };
 
 export const COMMANDS: readonly CommandSpec[] = [
   // ── the live workout: the native core decides (journal.ts) ──
   { name: 'workout.start', owner: 'core', undo: 'none', from: ['screen', 'coach', 'voice'], says: 'Start a workout: the engine prepares the id and the sets, the core takes it over.',
-    params: { title: { t: 'text', min: 1, max: 80 }, routineId: opt(id), sets: { t: 'sets' } } },
-  { name: 'set.done', owner: 'core', undo: 'undo.last', from: PEOPLE, says: 'Log the next set as planned (or as just changed) and start its rest.',
-    params: { setId: id } },
+    params: { title: { t: 'text', min: 1, max: 80 }, routineId: opt(id), sets: { t: 'sets' }, ...words } },
+  { name: 'workout.adopt', owner: 'core', undo: 'none', from: ['screen'], says: 'Take the open workout as history has it now: after every change made in the app, an Undo, an update or a restart.',
+    params: { title: { t: 'text', min: 1, max: 80 }, routineId: opt(id), sets: { t: 'sets' }, rest: opt({ t: 'rest' }), paused: opt({ t: 'bool' }), afterSeq: n(0, 1e9, true), ...words } },
+  { name: 'set.done', owner: 'core', undo: 'undo.last', from: PEOPLE, says: 'Log a set, with these numbers or as planned, and start its rest. The lock screen and the watch log only the next one.',
+    params: { setId: id, ...NUMBERS } },
   { name: 'set.adjust', owner: 'core', undo: 'undo.last', from: PEOPLE, says: 'Change the next set\'s weight, reps, time or distance before it is done.',
-    params: { setId: id, kg: opt(LIMITS.kg), reps: opt(LIMITS.reps), durationSec: opt(LIMITS.durationSec), distanceM: opt(LIMITS.distanceM) } },
-  { name: 'rest.add', owner: 'core', undo: 'none', from: PEOPLE, says: 'Make the running rest longer (+30).',
+    params: { setId: id, ...NUMBERS } },
+  { name: 'rest.add', owner: 'core', undo: 'none', from: PEOPLE, says: 'Make the rest longer (+30) or shorter (−15).',
     params: { sec: LIMITS.restAddSec } },
-  { name: 'rest.skip', owner: 'core', undo: 'none', from: PEOPLE, says: 'End the running rest now.', params: {} },
+  { name: 'rest.skip', owner: 'core', undo: 'none', from: PEOPLE, says: 'End the rest now.', params: {} },
+  { name: 'workout.pause', owner: 'core', undo: 'none', from: PEOPLE, says: 'Pause the workout; its rest stands still.', params: {} },
+  { name: 'workout.resume', owner: 'core', undo: 'none', from: PEOPLE, says: 'Carry on with a paused workout.', params: {} },
   { name: 'undo.last', owner: 'core', undo: 'none', from: PEOPLE, says: 'Undo the last set logged, change or edit of the running workout.', params: {} },
   { name: 'workout.edit', owner: 'core', undo: 'undo.last', from: ['screen', 'coach', 'voice'], says: 'Swap, add, delete or reorder sets: the engine works out the new list, the core commits it.',
     params: { sets: { t: 'sets' } } },
-  { name: 'workout.finish', owner: 'core', undo: 'none', from: PEOPLE, says: 'Finish the workout; the core lets go of it.', params: {} },
+  { name: 'workout.finish', owner: 'core', undo: 'none', from: PEOPLE, says: 'Finish the workout or throw it away; the core lets go of it.',
+    params: { how: opt({ t: 'one', of: ['finished', 'discarded', 'closed'] }), end: opt({ t: 'one', of: ['now', 'lastSet'] }) } },
   { name: 'rest.alarm', owner: 'core', undo: 'none', from: ['system'], says: 'An alarm or the service timer says a rest may be over.',
     params: { ticket: id } },
   { name: 'rest.alerted', owner: 'core', undo: 'none', from: ['system'], says: 'The rest-over alert was asked of Android, or left quiet because it is too late.',
     params: { ticket: id, how: { t: 'one', of: ['asked', 'quiet'] } } },
+  { name: 'clock.moved', owner: 'core', undo: 'none', from: ['system'], says: 'The phone\'s clock was set, or the phone restarted: the core puts its times right.', params: {} },
 
   // ── everything else: the engine decides (today's Coach actions) ──
   { name: 'target.set', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'set_target', says: 'Set a daily target (kcal, protein, carbs, fat, fibre, water).',
@@ -96,14 +108,35 @@ export const COMMANDS: readonly CommandSpec[] = [
   { name: 'water.log', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'log_water', says: 'Log water.', params: { ml: n(1, 6000), day: opt(day) } },
   { name: 'weight.log', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'log_weight', says: 'Log a weigh-in.', params: { kg: n(20, 400), day: opt(day) } },
   { name: 'plan.move', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'move_session', says: 'Move the session planned on one day to another, this week only.', params: { from: day, to: day } },
+  { name: 'plan.move_item', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'move_planned', says: 'Move one planned session or sport to another day, or let two days trade.',
+    params: { day, key: { t: 'text', max: 60 }, to: day, clash: opt({ t: 'one', of: ['swap'] }) } },
   { name: 'plan.skip', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'skip_sessions', says: 'Skip planned sessions between two days, all or one routine\'s.',
     params: { from: day, to: day, routine: opt({ t: 'text', max: 60 }) } },
+  // one step of a change in the Coach's words (change-plan.ts CHANGE_PLAN_TOOL says what each field holds)
+  { name: 'plan.change', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'change_plan', says: 'Change a routine or the week: swap, add, remove, new, day, move, break.',
+    params: { change: { t: 'text', min: 2, max: 20 }, routine: opt({ t: 'text', max: 60 }), exercise: opt({ t: 'text', max: 80 }), to: opt({ t: 'text', max: 600 }), when: opt({ t: 'text', max: 80 }) } },
   { name: 'food.log_estimate', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_food', says: 'Log a food he said he ate, from an estimate, shown as an estimate.',
     params: { food: { t: 'text', min: 2, max: 80 }, amount: n(0.1, 3000), unit: { t: 'one', of: ['g', 'ml', 'piece', 'portion'] }, kcal: n(0, 4000), protein: n(0, 250),
       meal: opt({ t: 'one', of: ['breakfast', 'lunch', 'dinner', 'snack'] }), day: opt(day), countWord: opt({ t: 'text', max: 40 }), recipeYield: opt(n(1, 100)) } },
+  // a sentence with several foods is one action, so one Undo, holding one of these for each
+  { name: 'food.log', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'log_foods', says: 'Log a food from the app\'s own list, with its real numbers.',
+    params: { foodId: id, amount: n(0.1, 3000), unit: { t: 'one', of: ['g', 'ml', 'portion'] }, portionId: opt(id), estimated: opt({ t: 'bool' }),
+      meal: opt({ t: 'one', of: ['breakfast', 'lunch', 'dinner', 'snack'] }), day: opt(day) } },
+  { name: 'activity.log', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'log_activity', says: 'Log wrestling, a run or another sport, with only what he said about it.',
+    params: { type: { t: 'text', min: 2, max: 20 }, title: opt({ t: 'text', max: 60 }), minutes: opt(n(1, 1440)), distanceM: opt(n(1, 1_000_000)), rounds: opt(n(1, 100, true)),
+      intensity: opt(n(1, 3, true)), day: opt(day) } },
+  { name: 'workout.start_routine', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'start_workout', says: 'Start one of his workouts now.', params: { routineId: id } },
+  { name: 'change.undo', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'undo_last', says: 'Take back an earlier change by its action id.', params: { actionId: id } },
   { name: 'food.fix', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'fix_food', says: 'Correct the amount of one of today\'s foods; code scales its numbers.', params: { foodId: id, amount: n(0.1, 3000) } },
+  { name: 'log.fix', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'fix_log', says: 'Correct the amount of a water log or a weigh-in.', params: { entryId: id, amount: n(1, 6000) } },
   { name: 'set.log', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_set', says: 'Log or correct a set by words, outside a workout the core is running.',
     params: { sessionId: id, setId: id, setRev: n(0, 1e9, true), reps: LIMITS.reps, kg: opt(LIMITS.kg), correct: opt({ t: 'bool' }) } },
+  { name: 'sets.log', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_sets', says: 'Log sets he says he did: into the workout that is open, else into that day\'s.',
+    params: { exercise: { t: 'text', max: 80 }, sets: n(1, 20, true), reps: LIMITS.reps, kg: LIMITS.kg, day } },
+  { name: 'sleep.log', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_sleep', says: 'Log how long he says he slept. It wins over what the watch measured.', params: { minutes: n(20, 1080), day } },
+  { name: 'measurement.log', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'log_measure', says: 'Log a body measurement.',
+    params: { part: { t: 'one', of: ['waist', 'chest', 'hips', 'arm', 'thigh', 'neck'] }, cm: n(10, 300), day } },
+  { name: 'entry.delete', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'delete_entry', says: 'Delete one food, water, weigh-in, measurement or practice.', params: { entryId: id } },
   { name: 'set.undo_log', owner: 'engine', undo: 'none', from: ['coach', 'voice'], coach: 'undo_set_log', says: 'Undo a set the Coach just logged by words.',
     params: { setId: id, setRev: n(0, 1e9, true), actionId: id } },
 ];
@@ -124,6 +157,8 @@ export interface CommandRequest {
   forRev?: number;
   /** core commands only: the phone's time-since-boot clock in ms (rests are timed on it) */
   atMono?: number;
+  /** core commands only, filled in by the core: which run of the phone this is (time-since-boot starts again with it) */
+  boot?: number;
 }
 
 /** The answer every surface gets. A second request with the same id gets the first answer again. */
@@ -140,7 +175,19 @@ function readParam(p: Param, v: unknown): string | undefined {
     case 'one': return typeof v === 'string' && p.of.includes(v) ? undefined : `one of ${p.of.join(', ')}`;
     case 'bool': return typeof v === 'boolean' ? undefined : 'true or false';
     case 'sets': return Array.isArray(v) ? undefined : 'a list of sets';
+    case 'rest': return readRest(v);
   }
+}
+
+function readRest(v: unknown): string | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return 'not a rest';
+  const o = v as Record<string, unknown>;
+  const unknown = Object.keys(o).find((k) => !['afterSetId', 'totalSec', 'endsAtWall', 'leftMs'].includes(k));
+  if (unknown) return `unknown field ${unknown}`;
+  const bad = readParam({ t: 'id' }, o.afterSetId) ?? readParam({ t: 'num', min: 0, max: 86_400 }, o.totalSec);
+  if (bad) return bad;
+  if (typeof o.endsAtWall !== 'number' || !Number.isFinite(o.endsAtWall)) return 'no end time';
+  return o.leftMs === undefined ? undefined : readParam({ t: 'num', min: 0, max: 86_400_000 }, o.leftMs);
 }
 
 /** Check a command's parameters against its spec: nothing missing, nothing unknown, every value in range. */
@@ -170,6 +217,7 @@ export function readRequest(raw: unknown): { ok: true; request: CommandRequest; 
     if (typeof o.workoutId !== 'string' || !o.workoutId) return { ok: false, error: 'no workout id' };
     if (typeof o.forRev !== 'number' || !Number.isSafeInteger(o.forRev) || o.forRev < 0) return { ok: false, error: 'no revision' };
     if (typeof o.atMono !== 'number' || !Number.isFinite(o.atMono) || o.atMono < 0) return { ok: false, error: 'no time-since-boot' };
+    if (o.boot !== undefined && (typeof o.boot !== 'number' || !Number.isFinite(o.boot))) return { ok: false, error: 'boot is not a number' };
   }
   const params = readParams(spec, o.params ?? {});
   if (!params.ok) return params;

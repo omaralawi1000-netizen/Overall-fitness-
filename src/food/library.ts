@@ -6,7 +6,7 @@
  *  3. old Aven's typed-in foods (approximate), for dishes and words the other two don't have.
  * Built once, on first use. Sources and licences: docs/food.md.
  */
-import type { Nutrients } from '../engine/model';
+import type { FoodLog, Nutrients } from '../engine/model';
 import type { Food } from './types';
 import { OFFICIAL } from './data/official-dk';
 import { PRODUCTS } from './data/off-dk';
@@ -126,6 +126,28 @@ export function allFoods(): Food[] {
   return all;
 }
 
+/** A food's name in the language on the screen. The official foods are kept under their Danish name. */
+export const foodName = (f: Pick<Food, 'name' | 'nameEn'>, lang: 'en' | 'da' = 'en') => (lang === 'en' && f.nameEn) || f.name;
+/** What a table of foods adds to a name, and nobody says: "Cheese, firm, 45 % fidm., all varieties" is "Cheese, firm". */
+const TABLE_WORDS = /^(?:average values|all (?:varieties|types)|alle typer|uspec\.?|(?:not )?enriched|(?:ikke )?beriget|industrially produced|industrifremstillet|no high fat seeds|uden (?:fedtrige frø|kerner)|konven.*|\d+(?:[.,]\d+)?\s*%? ?fidm\.?|\d+\+|imported|importeret|fast ?food)$/iu;
+/** The food in the few words of a receipt: its name and what tells it from its neighbours, as long as that stays short. Raw is said only of what is cooked first. */
+export function plainName(f: Food, lang: 'en' | 'da' = 'en'): string {
+  const [first, ...more] = foodName(f, lang).split(/,\s+/u), eaten = /frugt(?!-)|bær|nødder|æg/iu.test(f.group ?? '') || (f.state !== 'raw' && /^$|grønt|grøntsager/iu.test(f.group ?? ''));
+  const kept = more.filter((x) => !TABLE_WORDS.test(x) && !(/^(?:raw|rå|råt)$/iu.test(x) && eaten) && !(/^(?:eggs?|æg)$/iu.test(first) && /chicken|hens|høne|høns/iu.test(x)));
+  const two = [first, ...kept.slice(0, 2)].join(', ');
+  return two.length <= 34 ? two : [first, ...kept.slice(0, 1)].join(', ');
+}
+/** The same for a logged food, which is saved under the name the food had. */
+export const loggedName = (r: Pick<FoodLog, 'name' | 'foodRef'>, lang: 'en' | 'da' = 'en') => {
+  const f = r.foodRef ? foodById(r.foodRef) : undefined;
+  return f && f.name === r.name ? foodName(f, lang) : r.name;
+};
+export const portionName = (p: Pick<Food['portions'][number], 'label' | 'labelDa'>, lang: 'en' | 'da' = 'en') => (lang === 'en' ? p.label : p.labelDa ?? p.label);
+/** A logged amount's own words ("1 æg ~55 g"), which are saved in Danish, in the language on the screen. */
+export const loggedPortion = (r: Pick<FoodLog, 'portion'> & { foodRef?: string }, lang: 'en' | 'da' = 'en') => {
+  const p = r.foodRef ? foodById(r.foodRef)?.portions.find((x) => portionName(x, 'da') === r.portion.label) : undefined;
+  return p ? portionName(p, lang) : r.portion.label;
+};
 export function foodById(id: string): Food | undefined {
   byId ??= new Map(allFoods().map((f) => [f.id, f]));
   return byId.get(id);

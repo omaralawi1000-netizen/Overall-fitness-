@@ -8,13 +8,15 @@
  * These are cheap, readable rules, not a judge. They stay quiet when unsure: a wrong block costs the person a good answer,
  * a missed slip only costs the answer's polish. The exam measures both (docs/COACH.md).
  */
-import { LOOKUP, RISK } from './route';
-import { aboutFood, asksFor, numbersIn, saysNotTo } from './untrusted';
+import { INJURY_CUE, LOOKUP, RISK } from './route';
+import { aboutFood, asksFor, numbersIn, saysNotTo, saysSaved } from './untrusted';
 import type { ModelReply } from './coach';
+import { sentencesOf } from './language';
 import { overBudget, type WeekBudget } from './week';
 import { parseFood } from '../engine/parse/food';
+import { NUMBER_WORDS } from '../engine/parse/words';
 
-export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example' | 'over-day-limit' | 'invented-number';
+export type SlipId = 'only-repeats' | 'ignores-message' | 'sends-away' | 'quotes-withheld' | 'copies-example' | 'over-day-limit' | 'invented-number' | 'says-saved';
 export interface Slip { id: SlipId; reason: string }
 /**
  * A slip the check only measures and never asks again about. A copied card example: in the 1 Dec blind panel (Codex and Fable,
@@ -72,21 +74,21 @@ const wordsOf = (t: string) => t.trim().split(/\s+/).filter(Boolean);
  * 11 good answers of 150 and found no real slip.
  */
 const MUST_ANSWER: { cue: RegExp; answer: RegExp; what: string }[] = [
-  { what: 'the pain or injury', cue: W('pain\\w*|hurt(?:s|ing)?|sore|ache\\w*|injur\\w*|pop(?:ped)?|swollen|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|hævet'), answer: W('pain|hurt\\w*|sore|ache|injur\\w*|joint|knee|shoulder|elbow|wrist|back|hip|ankle|stop|doctor|physio\\w*|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|skulder\\p{L}*|læge\\w*|fysio\\w*|ryg') },
-  { what: 'the sleep they described', cue: W('slept|sleep\\w*|insomnia|søvn\\w*|sov'), answer: W('sleep\\w*|slept|rest\\w*|tired|nights?|overnight|natten over|wrecked|rough|recover\\w*|nap|søvn\\w*|træt\\w*|hvile\\w*|sov\\w*|restitution') },
-  { what: 'the shift or the schedule clash', cue: W('(?:late|night|early)\\s+shifts?|nights?\\s+(?:all\\s+)?week|shift\\s+work|vagt\\w*|skiftehold'), answer: W('shift\\w*|night\\w*|late|early|schedule|vagt\\w*|nat|sen|tidlig\\w*|skift\\w*') },
-  { what: 'the match, race or event they named', cue: W('match|game|race|kamp|løb|stævne|turnering|tournament|competition|konkurrence'), answer: W('match(?:es)?|games?|races?|kamp\\w*|løb\\w*|stævne|tournament|turnering|competition|konkurrence\\w*|taper|nedtrapning\\w*|event|weigh\\w*|vejning\\w*|hvornår|hour\\w*|eat|spis\\w*|meal|måltid\\w*|food|mad|carb\\w*|kulhydrat\\w*') },
+  { what: 'the pain or injury', cue: W(INJURY_CUE), answer: W('pain|hurt\\w*|sore|ache|injur\\w*|joint|knee|shoulder|elbow|wrist|back|hip|ankle|stop|doctor|physio\\w*|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|skulder\\p{L}*|læge\\w*|fysio\\w*|ryg') },
   { what: 'the sickness', cue: W('sick|ill|fever|cold|flu|syg\\w*|feber|forkølet'), answer: W('sick|ill|fever|cold|flu|feel(?:ing)? (?:well|better)|well again|symptom[- ]free|ease back|rask|symptomfri|rest\\w*|recover\\w*|syg\\w*|feber|forkølet|hvile\\w*') },
 ];
 
+const AVERAGE = /\b(?:averag(?:e[ds]?|ing)|avg|typically|usually|(?:a|per|each|every) day|daily|gennemsnit\p{L}*|snit|om dagen|pr\.? dag|dagligt?|hver dag|normalt)(?![\p{L}])/iu;
 const ENERGY_FIGURES = /(\d[\d.,]*)\s*(?:kcal|calories|cal|kalorier)(?![\p{L}])/giu;
 /** a number with a unit that is not energy ("1000 ml of water", "100 g protein"): never the food-log calorie figure */
 const OTHER_UNIT = /\d[\d.,]*\s*(?:ml|dl|l|liter\p{L}*|litre\p{L}*|g|gram\p{L}*|kg|kilo(?!(?:cal|kal))\p{L}*|km|m|cm|min\p{L}*|sek\p{L}*|sec\p{L}*|reps?|sets?|sæt|%|steps|skridt|lbs?)(?![\p{L}])/giu;
 /** a number a finding says never to say: the figure itself, or a calorie figure within a tenth of it ("about 860 kcal") */
-function quotesWithheld(text: string, withheld: number[]): boolean {
+export function quotesWithheld(text: string, withheld: number[], looked: number[] = []): boolean {
   if (!withheld.length) return false;
-  if (numbersIn(text.replace(OTHER_UNIT, ' ')).some((n) => withheld.includes(n))) return true;
-  return [...text.matchAll(ENERGY_FIGURES)].some((m) => numbersIn(m[1]).some((n) => withheld.some((w) => Math.abs(n - w) <= w / 10)));
+  // the calories of a day they asked about, read from the log, are that day's; said as an average they stay withheld (look-back.ts)
+  const quotes = (part: string, n: number, near: boolean) => withheld.some((w) => (near ? Math.abs(n - w) <= w / 10 : n === w)) && (AVERAGE.test(part) || !looked.includes(n));
+  return sentencesOf(text, true).some((part) => numbersIn(part.replace(OTHER_UNIT, ' ')).some((n) => quotes(part, n, false))
+    || [...part.matchAll(ENERGY_FIGURES)].some((m) => numbersIn(m[1]).some((n) => quotes(part, n, true))));
 }
 
 export interface SlipContext {
@@ -96,6 +98,14 @@ export interface SlipContext {
   sheetNumbers: number[];
   /** numbers the person themselves stated in earlier turns of this conversation */
   convoNumbers?: number[];
+  /** the figures the Coach read in their records for this answer, and the calories among them (look-back.ts) */
+  looked?: { numbers: number[]; kcal: number[] };
+  /** the figures of what the answer does ("a twenty and a ten on each side" is saved as 80 kg): said in words too, they are no invention */
+  acts?: number[];
+  /** the person told something and the answer changes nothing: then it can't say it was saved */
+  unsaved?: boolean;
+  /** the answer's figures were already checked against the sources it read (search.ts `unsupportedNumbers`) */
+  sourced?: boolean;
   week?: WeekBudget;
   /** the example replies of the playbook cards that were in this request's prompt (`cardsFor`) */
   examples?: string[];
@@ -137,6 +147,29 @@ export function inventedPersonalNumbers(text: string, allowed: number[]): number
   return bad;
 }
 
+const MEASURED = /(\d[\d.,]*)\s*(kg|lbs?|kcal|g|ml|km|min\p{L}*|hours?|timer?|h|%|bpm|reps?|gentagelser?|steps|skridt)?(?![\p{L}])/giu;
+/**
+ * What is left of `bad` after what the Coach read in the records: a figure from there, rounded as people say it (1847 as
+ * "about 1,850"), or the difference between two known ones of the same kind that the answer itself names ("2,100 kcal against
+ * 1,850, so 250 more").
+ */
+function withoutLooked(text: string, bad: number[], looked: number[], sheet: number[]): number[] {
+  if (!looked.length || !bad.length) return bad;
+  const read = (n: number) => looked.some((a) => Math.abs(a - n) <= (n >= 500 && n % 5 === 0 ? a / 100 : 0.15));
+  const said = [...text.matchAll(MEASURED)].flatMap((m) => numbersIn(m[1]).map((n) => ({ n, unit: m[2]?.toLowerCase() })));
+  const known = said.filter(({ n }) => read(n) || sheet.includes(n));
+  const same = (...units: (string | undefined)[]) => new Set(units.filter(Boolean)).size < 2;
+  return bad.filter((n) => !read(n) && !said.some((x) => x.n === n && known.some((a) => known.some((b) => a.n > b.n && Math.abs(a.n - b.n - n) <= 0.15 && same(x.unit, a.unit, b.unit)))));
+}
+
+const inventedIn = (text: string, ctx: SlipContext): number[] => (ctx.sourced ? []
+  : withoutLooked(text, inventedPersonalNumbers(text, [...ctx.sheetNumbers, ...numbersIn(ctx.personText), ...(ctx.convoNumbers ?? []), ...(ctx.acts ?? [])]), ctx.looked?.numbers ?? [], ctx.sheetNumbers));
+/** The answer without the sentences that hold a made-up figure; undefined when nothing much is left of it. */
+function withoutInvented(say: string, ctx: SlipContext): string | undefined {
+  const text = say.split('\n').map((line) => sentencesOf(line).filter((x) => !inventedIn(x, ctx).length).join(' ')).join('\n').replace(/\n{3,}/gu, '\n\n').trim();
+  return text.length >= 12 && !findSlips(text, ctx).some((s) => !SOFT.has(s.id)) ? text : undefined;
+}
+
 export function findSlips(say: string, ctx: SlipContext): Slip[] {
   const text = say.trim();
   const person = ctx.personText.trim();
@@ -147,13 +180,14 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
     slips.push({ id: 'over-day-limit', reason: `the schedule does not fit their availability of ${ctx.week.days} total training days${dates}; count runs and sport too` });
   }
   // 0. a figure FACTS say never to say (the very low food-log average): in a notice too, where the person said nothing
-  if (quotesWithheld(text, ctx.withheld ?? [])) slips.push({ id: 'quotes-withheld', reason: 'it says the food-log figure that FACTS say never to quote' });
+  if (quotesWithheld(text, ctx.withheld ?? [], ctx.looked?.kcal)) slips.push({ id: 'quotes-withheld', reason: 'it says the food-log figure that FACTS say never to quote' });
   // 0b. an invented personal number (lift, weight, logged kcal, session count) that appears in neither FACTS nor the person's own words
-  const invented = inventedPersonalNumbers(text, [...ctx.sheetNumbers, ...numbersIn(person), ...(ctx.convoNumbers ?? [])]);
+  const invented = inventedIn(text, ctx);
   if (invented.length) {
     slips.push({ id: 'invented-number', reason: `it states personal numbers not in FACTS (${invented.join(', ')})` });
   }
   if (!person) return slips;
+  if (ctx.unsaved && saysSaved(text).length) slips.push({ id: 'says-saved', reason: 'it says something was saved, but its actions are empty, so nothing was: put everything the person told you into actions, or do not say it was saved' });
   const risky = RISK.test(person) || STOP_SIGN.test(person);
   const sheet = new Set(ctx.sheetNumbers.map((n) => Math.round(n * 10) / 10));
   const usedSheet = new Set(numbersIn(text).map((n) => Math.round(n * 10) / 10).filter((n) => sheet.has(n) && n > 1));
@@ -165,18 +199,18 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   // whose retries slipped again and showed the fallback (Omar, 1 Dec: safety rules "can ruin the whole coach experience")
   const own = new Set(numbersIn(person));
   const shown = [...usedSheet].filter((n) => !own.has(n) && (n >= 10 || !Number.isInteger(n)));
-  if (!LOOKUP.test(person) && !DAY_LOOKUP.test(person) && shown.length >= 3 && !step && wordsOf(text).length <= 40) {
+  if (!ctx.looked && !LOOKUP.test(person) && !DAY_LOOKUP.test(person) && shown.length >= 3 && !step && wordsOf(text).length <= 40) {
     slips.push({ id: 'only-repeats', reason: 'it only repeats numbers the person can already see, with no next step or question' });
   }
-  // 2. ignores what was said: a cue the person gave (pain, sleep, a shift, an event, sickness, quitting) and nothing of it in the answer
+  // 2. ignores what was said: pain or sickness, and the answer goes on as if nothing was said. Sleep, shifts and
+  // matches were checked by word list too until 25 Dec: that threw away two good offers to move a workout
   // Explicitly denied pain is not a request about pain. Other symptoms in the sentence remain visible.
   const reported = person.replace(/\b(?:no|without) (?:chest |joint |knee |shoulder )?pain\b|\bingen (?:brystsmerter|smerter)\b/giu, '');
   // These vocabulary checks cannot judge a personal health decision. In health turns retry only an
   // obviously generic dismissal or stock progression that overlooks the person's account.
   const genericProgression = /\b(?:keep going|next up is|carry on as planned|fortsæt som planlagt|næste gang er)\b/iu.test(text);
   const missed = MUST_ANSWER.find((m) =>
-    m.cue.test(reported) && !m.answer.test(text) &&
-    (m.what !== 'the pain or injury' && m.what !== 'the sickness' || genericProgression));
+    m.cue.test(reported) && !m.answer.test(text) && genericProgression);
   if (missed) slips.push({ id: 'ignores-message', reason: `it does not pick up ${missed.what} that the person just mentioned` });
   // 3. sends away: the only advice is to see someone else, with no figure and no step, and no stop sign in the message
   const ownAdvice = text.split(/(?<=[.!?])\s+/u).filter((part) => !REFERRAL.test(part)).join(' ');
@@ -199,7 +233,7 @@ export function retryNote(slips: Slip[]): string {
     ? ' Name no calorie figure for the food log: say it may be incomplete and ask, once and gently, whether it is everything they eat.'
     : '';
   const invented = slips.some((s) => s.id === 'invented-number')
-    ? ' Only state personal numbers that appear in FACTS or the person\'s own message; if FACTS has no record for it, say so plainly.'
+    ? ' Only state personal numbers that appear in FACTS or the person\'s own message; if FACTS has no record for it, look in their records when you can, or say so plainly.'
     : '';
   if (slips.every((s) => s.id === 'quotes-withheld')) return `${said} Keep everything else your last answer said.${withheld})`;
   return `${said} Use what the person just said, give the next step as a number or an action from FACTS, and answer before you point anyone elsewhere.${withheld}${invented})`;
@@ -230,9 +264,15 @@ export async function guard(say: string, ctx: SlipContext, lang: 'en' | 'da', ag
   const first = hard(found);
   const soft = found.filter((s) => SOFT.has(s.id));
   if (!first.length) return { say, slips: [], retried: false, fellBack: false, soft };
+  // a wrong figure beside something it does for them: that sentence goes, and nobody waits for a second answer (24 Dec: 35 s for one set)
+  const only = (slips: Slip[]) => slips.every((s) => s.id === 'invented-number');
+  const rest = ctx.acts?.length && only(first) ? withoutInvented(say, ctx) : undefined;
+  if (rest) return { say: rest, slips: first, retried: false, fellBack: false, soft };
   const second = await again(retryNote(first));
   const left = hard(findSlips(second, ctx));
   if (!left.length) return { say: second, slips: first, retried: true, fellBack: false, soft };
+  const kept = only(left) ? withoutInvented(second, ctx) : undefined;
+  if (kept) return { say: kept, slips: left, retried: true, fellBack: false, soft };
   return { say: fallback(lang), slips: left, retried: true, fellBack: true, soft };
 }
 
@@ -292,7 +332,17 @@ function specifiedPiece(text: string, a: Extract<ModelReply['actions'][number], 
     || new RegExp(`(?:den|det|min|mit)\\s+${noun}\\s*,?\\s*(?:som )?jeg (?:lige )?spiste(?![\\p{L}])`, 'iu').test(text);
 }
 
-export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false, askedFoods: string[] = [], answered = justAsked): { reply: ModelReply; asked: boolean; foods?: string[] } {
+/** a number anywhere in his words but the time: "my girlfriend made pancakes, I had 4", "um two hundred grams of uh cottage cheese" */
+const saysNumber = (text: string) => text.toLowerCase().replace(/(?:\bat|\bkl\.?|\baround|\bomkring)\s*\d+(?:[:.]\d\d)?|\d+(?:[:.]\d\d)?\s*(?:am|pm)\b/gu, ' ').split(/[^\p{L}\d]+/u)
+  .some((w) => /\d/u.test(w) || (NUMBER_WORDS[w] !== undefined && !['one', 'en', 'et', 'én', 'to', 'fire'].includes(w)));
+/** "i ate for boiled eggs": dictation writes the number as the word it sounds like */
+const SOUNDS: Record<number, string> = { 1: 'won', 2: 'to|too', 4: 'for|fore', 8: 'ate' };
+const soundsLike = (amount: number, food: string, text: string) => !!SOUNDS[amount] && new RegExp(`(?<!\\p{L})(?:${SOUNDS[amount]}) ${esc(food.split(' ')[0])}`, 'iu').test(text);
+
+/** "I guessed about 60 g with milk": a guess that is taken back is not told about */
+const GUESSED = /(?<!\p{L})(?:i(?:['’]ve| have)?(?: just)? (?:guessed|guesstimated|assumed|estimated|figured)|my guess|jeg (?:har )?(?:gættede|gættet|skønnede|skønnet|antog|regnede med|gik ud fra))(?!\p{L})/iu;
+
+export function askAmountFirst(reply: ModelReply, personText: string, justAsked: boolean, lang: 'en' | 'da', quantified = false, askedFoods: string[] = [], answered = justAsked, usual: string[] = []): { reply: ModelReply; asked: boolean; foods?: string[] } {
   const isGuess = (a: ModelReply['actions'][number]) => a.how === 'do' && a.name === 'log_food';
   const all = reply.actions.flatMap((a) => (isGuess(a) && a.name === 'log_food' ? [a.food] : []));
   // only a food report or a log request starts the question; a food the model logs on its own ("is pizza good after
@@ -303,23 +353,29 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
     // only a question about the food that was asked about goes; "How much pain during squats?" stays (Codex, PR #148)
     const names = askedFoods.flatMap((f) => f.toLowerCase().split(/[^\p{L}]+/u)).filter((w) => w.length >= 3 && !/^(with|med|and|og|the|for)$/u.test(w));
     const namesFood = (x: string) => names.some((w) => x.toLowerCase().includes(w));
-    const kept = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !(/\?\s*$/u.test(x) && (aboutFood(x) || namesFood(x)))).join(' ').trim();
+    const kept = sentencesOf(reply.say).filter((x) => !(/\?\s*$/u.test(x) && (aboutFood(x) || namesFood(x)))).join(' ').trim();
     if (kept && kept !== reply.say) reply = { ...reply, say: kept };
   }
   if (!all.length || answered || quantified || !asksFor('log_food', personText)) return { reply, asked: false };
-  // each food on its own: "had 2 eggs and pizza" logs the eggs and asks about the pizza (Codex, PR #147)
-  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && !givesAmount(personText, a.food, all.length === 1) && !specifiedPiece(personText, a);
+  // only where the guess could be far off and nothing else says how much: a coffee, "2 chicken thighs and some rice" or a
+  // food he always has the same amount of is logged as an estimate (23 Dec, Omar: "it uses logic. Instead of just being dumb")
+  const known = (food: string) => usual.some((u) => u.toLowerCase() === food.trim().toLowerCase());
+  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && all.length === 1 && a.kcal >= 150 && !known(a.food) && !saysNumber(personText) && !soundsLike(a.amount, a.food, personText) && !givesAmount(personText, a.food, all.length === 1) && !specifiedPiece(personText, a);
   const foods = reply.actions.flatMap((a) => (unsure(a) && a.name === 'log_food' ? [a.food] : []));
   if (!foods.length) return { reply, asked: false };
   const names = foods.map((f) => f.replace(/,?\s*(?:for |til )?(?:breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad)$/iu, ''));
-  const what = names.join(lang === 'da' ? ' og ' : ' and ');
+  // in the middle of a sentence it is "cereal", unless they wrote it with a capital themselves
+  const what = names.map((x) => (personText.includes(x) || /^\p{Lu}{2}/u.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1))).join(lang === 'da' ? ' og ' : ' and ');
   const ask = lang === 'da' ? `Hvor meget ${what} fik du cirka? Et gæt er fint, så logger jeg det.` : `Roughly how much ${what} did you have? A guess is fine, then I'll log it.`;
   // the rest of the answer stays (advice on a sore knee in the same message, say); only the sentences about the guessed
   // log go, since they claim a log and a figure that never happened (Codex, PR #147)
   // the amount is then the one question, and a bare "That's an estimate." about the log that didn't happen goes too (1 Dec:
   // "That's an estimate. Is that everything you've eaten today? Roughly how much pasta…" was two questions and a stray line)
-  const rest = reply.say.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.trim() && !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim())).join(' ').trim();
-  const say = rest ? `${rest}\n\n${ask}` : ask;
+  const rest = sentencesOf(reply.say).filter((x) => !LOGGED.test(x) && !/\?\s*$/u.test(x) && !/^(that'?s|it'?s|this is|det er) (just |only |a rough |bare |kun )?(an? )?(estimate|guess|skøn|et skøn|et gæt)\b/iu.test(x.trim()) && !GUESSED.test(x)).join(' ').trim();
+  // "had cereal" said nothing else, so whatever the rest is about, it was about the log that isn't there (24 Dec: "Logged a
+  // small bowl as a guess" over "Roughly how much Cereal did you have?")
+  const only = reply.actions.length === 1 && personText.trim().split(/\s+/u).length <= 3 && !/\?/u.test(personText);
+  const say = rest && !only ? `${rest}\n\n${ask}` : ask;
   return { reply: { ...reply, say, actions: reply.actions.filter((a) => !unsure(a)) }, asked: true, foods: names };
 }
 
@@ -337,7 +393,7 @@ function describedPortion(name: string) {
 }
 
 export function foodTurn(reply: ModelReply, text: string, lang: 'en' | 'da', day: string,
-  previous: OpenPortion | undefined, previousQuestion: string[], quantified: boolean) {
+  previous: OpenPortion | undefined, previousQuestion: string[], quantified: boolean, usual: string[] = []) {
   const open = previous?.day === day ? previous : undefined;
   const logs = reply.actions.filter((a) => a.how === 'do' && a.name === 'log_food');
   const log = logs.length === 1 && logs[0].name === 'log_food' ? logs[0] : undefined;
@@ -375,7 +431,7 @@ export function foodTurn(reply: ModelReply, text: string, lang: 'en' | 'da', day
         asked: false, answered: false, open };
     }
   }
-  const amount = askAmountFirst(reply, text, previousQuestion.length > 0, lang, quantified, previousQuestion, answered);
+  const amount = askAmountFirst(reply, text, previousQuestion.length > 0, lang, quantified, previousQuestion, answered, usual);
   let foods = amount.foods;
   if (!foods && !reply.actions.length && !declined && asksFor('log_food', text)) {
     // Sometimes the model asks before proposing a write. Keep only the food the person actually reported.
@@ -384,6 +440,10 @@ export function foodTurn(reply: ModelReply, text: string, lang: 'en' | 'da', day
   }
   return { ...amount, asked: !!foods?.length, answered, open: foods?.length ? { foods, day } : declined ? undefined : open };
 }
+
+/** a food log while the "how much?" of an earlier meal still stands: is it about that meal? Then it has to fit the question. */
+export const aboutOpen = (food: string, text: string, open: OpenPortion | undefined): boolean =>
+  !!open && (barePortion.test(text) || open.foods.some((f) => foodName(f) === foodName(food) || mealName(f) === mealName(describedPortion(food)?.query ?? food)));
 
 /** A failed/declined write leaves its ingredient open. Successful writes retire exactly their own pending items. */
 export function remainingPortion(open: OpenPortion | undefined, logged: string[]): OpenPortion | undefined {

@@ -34,11 +34,13 @@ export function Num({ value, style, decimals = 0, prefix = '', suffix = '' }: { 
   });
   if (value === null) return <Text style={style}>–</Text>;
   // the final text, unseen, gives the number its size in the row (each digit as an 8, the widest, so a number passing
-  // through on its way never runs into what's beside it); the rolling text is drawn over it
+  // through on its way never runs into what's beside it); the rolling text is drawn over it. No touch may reach it: a text
+  // field on Android stops every gesture around it the moment it is touched, a day's swipe and a tap on a meal too, and it
+  // has no pointerEvents of its own (OnePlus, 25 Dec)
   return (
-    <View>
+    <View pointerEvents="none">
       <Text style={[style, { opacity: 0 }]}>{prefix + numText(value, decimals).replace(/\d/g, '8') + suffix}</Text>
-      <AText editable={false} caretHidden underlineColorAndroid="transparent" pointerEvents="none" multiline={false}
+      <AText editable={false} caretHidden underlineColorAndroid="transparent" multiline={false}
         style={[style, styles.rolling]} animatedProps={props} />
     </View>
   );
@@ -71,27 +73,33 @@ export function SwipeRow({ onPress, onRemove, children, label, danger }: { onPre
   const { width } = useWindowDimensions();
   const x = useSharedValue(0);
   const start = useSharedValue(0);
+  const dragged = useSharedValue(false), gone = useSharedValue(false);
   const pan = usePanGesture({
     activeOffsetX: [-12, 12],
     failOffsetY: [-10, 10],
-    onBegin: () => { 'worklet'; cancelAnimation(x); },
-    onActivate: (e) => { 'worklet'; start.value = x.value - e.translationX; },
+    onBegin: () => { 'worklet'; dragged.value = false; if (!gone.value) cancelAnimation(x); },
+    onActivate: (e) => { 'worklet'; if (gone.value) return; dragged.value = true; start.value = x.value - e.translationX; },
     onUpdate: (e) => {
       'worklet';
+      if (gone.value) return;
       const raw = start.value + e.translationX;
       x.value = raw > 0 ? rubberBand(raw, width) : raw;
     },
     onDeactivate: (e) => {
       'worklet';
+      if (gone.value) return;
       const raw = start.value + e.translationX;
       // pulled the wrong way, the row moved slower than the finger: release at the row's own speed
       const v = raw > 0 ? e.velocityX * rubberBandSlope(raw, width) : e.velocityX;
       const landing = x.value + projection(v);
       if (landing < -width * 0.45) {
+        gone.value = true;
         x.value = withSpring(-width * 1.1, { ...springs.calm, velocity: Math.min(v, -800) });
         scheduleOnRN(onRemove);
       } else x.value = withSpring(0, { ...springs.calm, velocity: v });
     },
+    // touched on its way back and let go: it goes all the way back
+    onFinalize: () => { 'worklet'; if (!dragged.value && !gone.value && x.value !== 0) x.value = withSpring(0, springs.calm); },
   });
   const row = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   const under = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [-80, -16, 0], [1, 0.4, 0], 'clamp') }));

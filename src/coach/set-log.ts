@@ -3,14 +3,16 @@ import type { AnyRecord, Entered, SetDone } from '../engine/model';
 import { NUMBER_WORDS } from '../engine/parse/words';
 import { guardSet, understand } from '../engine/parse';
 import type { Op } from '../engine/plan';
-import { setsOf, shownNumber } from '../engine/workout';
+import { cameBack, setsOf, shownNumber } from '../engine/workout';
 import type { ModelReply } from './coach';
+import { currentSlot } from './own-log';
+import { findExercise } from './plan-words';
 import { currentWorkouts } from './short-workout';
 
 /** Local-only. The target and revision come from the athlete's workout, never from a model. */
 export interface SetLog {
   name: 'log_set'; sessionId: string; setId: string; setRev: number;
-  reps: number; kg?: number; entered?: Entered; correct?: true;
+  reps: number; kg?: number; entered?: Entered; /** how hard it was, 1 to 10 ("rpe 9") */ rpe?: number; correct?: true;
 }
 export interface SetUndo { name: 'undo_set_log'; setId: string; setRev: number; actionId: string }
 type Binding = { id: string; rev: number };
@@ -37,21 +39,32 @@ export function checkedSetLog(records: AnyRecord[], p: SetLog, now: number, da: 
   const done: SetDone = { ...set.done, reps: p.reps, at: set.done?.at ?? now };
   if (kg !== undefined) done.kg = kg;
   else delete done.kg;
+  if (p.rpe) done.rpe = p.rpe;
   if (p.entered) done.entered = p.entered;
   else delete done.entered;
   const name = (da && def.nameDa) || def.name;
   const weight = kg === undefined ? '' : kg.toLocaleString(da ? 'da-DK' : 'en-GB') + (def.logType === 'assisted' ? (da ? ' kg hjælp × ' : ' kg assistance × ') : ' kg × ');
   const label = `${name}, ${set.type === 'warmup' ? (da ? 'opvarmning' : 'warm-up') : da ? 'sæt' : 'set'} ${shownNumber(records, set)} · ${weight}${p.reps} ${da ? 'gentagelser' : 'reps'}`;
-  const ops: Op[] = [{ op: 'update', id: session.id, ifRev: session.rev, set: {} },
+  const ops: Op[] = [{ op: 'update', id: session.id, ifRev: session.rev, set: {} }, ...(set.done ? [] : cameBack(records, session, now).ops),
     { op: 'update', id: slot.id, ifRev: slot.rev, set: {} }, { op: 'update', id: set.id, ifRev: set.rev, set: { done } }];
   return { label, ops };
+}
+
+/** "92.5 for 6 rpe 9", "92.5 x 6 @9": how hard it was, said last */
+export const EFFORT = /[\s,]+(?:rpe\s*|@)(10|[5-9](?:[.,]5)?)$/iu;
+
+/** the exercise of the open workout a name means */
+export function liftIn(records: AnyRecord[], said: string, now: number): string | undefined {
+  const open = currentWorkouts(records, now).filter((s) => s.state === 'active');
+  const got = open.length === 1 ? findExercise(records, said, setsOf(records, open[0].id).map((g) => g.slot.exerciseId)) : undefined;
+  return got && 'id' in got ? got.id : undefined;
 }
 
 const key = (s: string) => s.toLocaleLowerCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export function localSetReply(records: AnyRecord[], context: SetContext, text: string, now: number, da: boolean): ModelReply | undefined {
   const say = (en: string, dk: string): ModelReply => ({ say: da ? dk : en, actions: [] });
-  const clean = text.trim();
+  const effort = EFFORT.exec(text.trim()), clean = text.trim().replace(EFFORT, '');
   if (/^(?:undo(?: (?:that|my last set|that set|the last set))?|fortryd(?: (?:det|sættet|det sidste sæt))?)[.!]?$/iu.test(clean) && context.lastLoggedSet) {
     if (context.lastDid?.length !== 1 || context.lastDid[0] !== 'log_set') {
       return say('Use Undo on the entry you want to reverse.', 'Brug Fortryd på den registrering, du vil ændre.');
@@ -70,27 +83,41 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   const number = match?.[3].toLowerCase() ?? '';
   const ordinal = NUMBER_WORDS[number] ?? Number(number);
   const selected = Number.isSafeInteger(ordinal) && ordinal > 0 && !(match?.[2].toLowerCase() === 'set' && number === 'to') ? match : null;
-  const phrase = selected?.[4] ?? words.replace(/^(?:(?:this|the|my|mit|dette)\s+)?(?:set|sæt)\s*[:,]\s*/iu, '');
+  // "sæt 30 gram mandler på" is food put on the log, not set number 30
+  if (selected && !selected[1] && /^(?:g|gram|gr|ml|cl|dl|l|liter|kg|kcal|stk|skiver?|slices?|grams?)(?!\p{L})/iu.test(selected[4])) return;
+  // "bench 95 for 8": the next set of that one, when it is in the open workout
+  const lead = selected || correct ? null : /^(?:(?:did|hit|got|tog|lavede)\s+)?(\p{L}[\p{L}' -]{2,40}?)\s*[,:]?\s+(\d.*)$/iu.exec(words);
+  const lift = lead && !explicit && !/^(?:set|sæt|for|with|at|med|på)$/iu.test(lead[1]) ? liftIn(records, lead[1], now) : undefined;
+  const phrase = selected?.[4] ?? (lift ? lead![2] : undefined) ?? words.replace(/^(?:(?:this|the|my|mit|dette)\s+)?(?:set|sæt)\s*[:,]\s*/iu, '');
   const ask = () => say('Which set? Give the exercise, set number and what you lifted.', 'Hvilket sæt? Skriv øvelsen, sætnummeret og det, du løftede.');
   if (/[?]/u.test(clean) || /[−-]\s*\d|;|\b(?:or|eller)\b/iu.test(phrase)) return explicit || selected ? ask() : undefined;
   const reading = understand(phrase, { workoutOpen: true });
   const named = !!(selected || explicit || (correct && reading.kind === 'command' && reading.cmd.kind === 'set'));
   if (reading.kind !== 'command' || reading.cmd.kind !== 'set') {
-    if (named || (reading.kind === 'ask' && ['which', 'correction'].includes(reading.why) && (context.windowSet || currentWorkouts(records, now).length))) return ask();
+    if (named) return ask();
     return;
   }
   const cmd = reading.cmd;
-  if (!named && (!context.windowSet || context.askedAmount) && (cmd.reps === undefined || cmd.kg === undefined)) return;
+  if (!named && !lift && (!context.windowSet || context.askedAmount) && (cmd.reps === undefined || cmd.kg === undefined)) return;
   const sessions = currentWorkouts(records, now).filter(s => s.state === 'active');
+  // paused: the Coach still writes the set down, the clock stays stopped
+  if (!sessions.length && !named && currentWorkouts(records, now).length) return;
   if (!sessions.length) return say('Start or resume your workout before logging a set.', 'Start eller genoptag dit pas, før du logger et sæt.');
-  const binding = selected ? undefined : correct ? context.lastLoggedSet : context.windowSet;
-  const rows = sessions.flatMap(session => setsOf(records, session.id).flatMap(({ slot, sets }) => {
+  // the set just logged is done: the next numbers are the next set, not that one again
+  const open = context.windowSet && records.some((r) => r.id === context.windowSet!.id && r.kind === 'set' && !r.done) ? context.windowSet : undefined;
+  const binding = selected || lift ? undefined : correct ? context.lastLoggedSet : open;
+  let rows = sessions.flatMap(session => setsOf(records, session.id).flatMap(({ slot, sets }) => {
     const def = exercise(records, slot.exerciseId);
     if (selected?.[1] && ![slot.exerciseId, def?.name, def?.nameDa, ...(def?.aka ?? [])].some(n => n && key(n) === key(selected[1]))) return [];
     return sets.filter(s => !s.skipped && (correct ? !!s.done : !s.done) &&
       (!selected || (s.type !== 'warmup' && shownNumber(records, s) === ordinal)) && (!binding || (s.id === binding.id && s.rev === binding.rev)));
   }));
-  if (rows.length !== 1 || (!binding && !selected && (sessions.length !== 1 || correct))) return ask();
+  // "60 for 8" in the middle of a workout: the next set of the exercise he is on
+  if (!binding && !selected && !correct && sessions.length === 1) {
+    const next = lift ? setsOf(records, sessions[0].id).find((g) => g.slot.exerciseId === lift && g.sets.some((s) => !s.done && !s.skipped && !s.trimmed)) : currentSlot(records, sessions[0].id);
+    rows = rows.filter((s) => s.slotId === next?.slot.id && (s.type !== 'warmup' || rows.every((r) => r.slotId !== next.slot.id || r.type === 'warmup'))).slice(0, 1);
+  }
+  if (rows.length !== 1 || (!binding && !selected && (sessions.length !== 1 || correct))) return named || correct ? ask() : undefined;
   const row = rows[0];
   const reps = cmd.reps ?? (correct ? row.done?.reps : undefined);
   const kg = cmd.kg ?? (correct ? row.done?.kg : undefined);
@@ -102,7 +129,7 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
     return say('Please check the weight and reps, then enter the set in the workout if those values are correct.', 'Tjek vægten og gentagelserne. Hvis tallene passer, kan du logge sættet i passet.');
   }
   const proposal: SetLog = { name: 'log_set', sessionId: row.sessionId, setId: row.id, setRev: row.rev,
-    reps, ...(kg === undefined ? {} : { kg }), ...(entered ? { entered } : {}), ...(correct ? { correct: true } : {}) };
+    reps, ...(kg === undefined ? {} : { kg }), ...(entered ? { entered } : {}), ...(effort ? { rpe: Number(effort[1].replace(',', '.')) } : {}), ...(correct ? { correct: true } : {}) };
   if (!checkedSetLog(records, proposal, now, da)) return say('Give the actual weight and reps for this set, or use its workout controls.', 'Angiv den faktiske vægt og gentagelserne, eller brug sættets felter i passet.');
   return { say: da ? 'Sættet er gemt.' : 'Set saved.', actions: [{ how: 'do', ...proposal }] };
 }

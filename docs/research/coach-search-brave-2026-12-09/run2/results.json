@@ -1,0 +1,1198 @@
+{
+  "ran": "2026-12-13T19:26:09.367Z",
+  "cap": 0.45,
+  "limits": {
+    "searches": 2,
+    "reads": 2,
+    "ms": 15000,
+    "usd": 0.06
+  },
+  "questions": [
+    {
+      "id": "dk-arla-cup",
+      "kind": "label",
+      "who": "jonas",
+      "text": "One 200 g Arla Protein yoghurt cup has about 20 g of protein. Several sources agree on this [1][2][4], and the Arla Pro page lists 10.1 g per 100 g [3]. Calories vary by flavour and source, from about 124 to 144 kcal. Check the label on your tub for the exact figure.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797189969400,
+        "braveMs": [
+          1011
+        ],
+        "rounds": 1,
+        "usd": 0.039813499999999995,
+        "searches": 1,
+        "reads": 0,
+        "queries": [
+          "how much protein is in one Arla Protein yoghurt cup (the 200 g one)"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.eatbetter.app/en/food/arla-protein-yogurt",
+            "title": "Arla Protein Yogurt Calories: 124 in 1 cup (200 g) · Nutrition Facts",
+            "text": "Arla· all products\nHigh-protein, low-fat dairy yogurt … **1 cup (medium) of Arla Protein Yogurt (200 g) has 124 calories.** That works out to 62 calories per 100 g. It contains 7.6 g of carbs, 20 g of protein and 0.4 g of fat. … Selected: 1 cup (medium) · 200 g … Protein\n20g … | Nutrient | Amount | % DV |\n| --- | --- | --- |\n| Fiber | 0 g | |\n| Protein | 20 g | 40% | … **Protein:** Essential for muscle repair and cell growth. Daily need: 50g. … 1 cup of Arla Protein Yogurt (200 g) has 7.6 g of carbs (3.8 g per 100 g), 3% of the Daily Value.\n1 cup of Arla Protein Yogurt (200 g) has 0.4 g of fat (0.2 g per 100 g), 1% of the Daily Value.\n1 cup of Arla Protein Yogurt (200 g) has 124 calories (62 per 100 g), 6% of a 2,000-calorie day. … Arla Protein Yogurt can fit into a weight-loss eating plan because its protein can help make a snack or meal more filling. It does not cause weight loss by itself, so use it in place of—not in addition to—less filling snacks. … Arla Protein Yogurt should not be assumed to be lactose-free unless the specific tub says so. Fermentation reduces some lactose, but regular yogurt can still contain enough to bother people with lactose intolerance. … Arla Protein Yogurt is made to provide extra protein, while Greek yogurt gets its thicker texture mainly through straining. Their texture, ingredients, and nutrition can vary by product, so they are not automatically interchangeable in recipes. … Arla Protein Yogurt is fermented with yogurt cultures, but that alone does not confirm how many live cultures remain in a particular product. Look for a live-culture statement on the tub if that is important to you. … It depends on the variety: plain Arla Protein Yogurt and flavored versions may have different ingredients. Flavored tubs can include sweeteners or added sugar, so compare the ingredient lists rather than assuming every variety is the same. … Keep opened Arla Protein Yogurt covered in the refrigerator and eat it soon after opening. … Arla Protein Yogurt can feel thicker than regular yogurt because extra milk protein changes its body and texture. The exact consistency varies among flavors and product versions; stir it gently if liquid separates on top. … Accounts for portion size — a more realistic measure than GI alone.\nArla Protein Yogurt is a packaged, milk-based yogurt from Arla, made with a higher protein content than many everyday yogurts. It has a spoonable, creamy texture and the gentle tang typical of yogurt, so it works well on its own or mixed with other breakfast foods. … With 10 g of protein and 0.2 g of fat per 100 g, it offers a high-protein, low-fat dairy option. … Both scores are calculated per 100 g and do not change with the selected portion. … Contains … Dairy … SATURATED\n0.2g\nMONOUNSATURATED\n0.08g\nPOLYUNSATURATED\n0.02g … | Serving | Amount | Calories |\n| --- | --- | --- |\n| 1 cup (medium) | 200 g | 124 kcal |\n| 1 teaspoon (extra small) | 5 g | 3 kcal |\n| 1 tablespoon (small) | 15 g | 9 kcal |\n| 100 g | 100 ",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.fatsecret.co.uk/calories-nutrition/arla/protein-yoghurt/1-serving",
+            "title": "Calories in Arla Protein Yoghurt and Nutrition Facts",
+            "text": "There are 144 calories in 1 serving (200 g) of Arla Protein Yoghurt. … fatsecret United Kingdom Search: Foods Recipes Fitness Members … Arla\nProtein Yoghurt\nFood database and calorie counter Arla Protein Yoghurt Nutrition Facts Serving Size 1 serving (200 g) per serve % RI\\* Energy 602 kj 7% 144 kcal Fat 0.40g 1% Saturated Fat 0.200g 1% Carbohydrates 13.20g 5% Sugar 12.60g 14% Protein 20.00g 40% Salt 0.24g 4% \\* Reference intake of an average adult (8400\nkJ / 2000 kcal) Edit this Food Additional Description/Notes: Salt and sodium values are not equal, note to fellows.\nIs this information inaccurate or incomplete? Click here to edit. Last updated: 19 May 24 11:34 AM Source: fatsecret Platform API 7% of RDI\\* (144 cal) 7% RDI Calorie Breakdown: Carbohydrate (38%) Fat (3%) Protein (59%) \\*Based on an RDI of 2000 calories What is my Recommended Daily Intake?\nPhotos Arla Protein Yoghurt Arla Protein Yoghurt + Add a photo Nutritional Summary: Cals 144 Fat 0.4g Carbs 13.2g Prot 20g There are 144 calories in 1 serving (200 g) of Arla Protein Yoghurt. Calorie Breakdown: 3% fat, 39% carbs, 59% prot.\nRelated Yoghurt from Arla: Protein Yogurt Salted Caramel Protein Passion Fruit \\& Papaya Yogurt Protein Vanilla Yogurt Lactofree Yoghurt Protein Yogurt Blueberry Skyr Yogurt with Strawberry View More Arla Yoghurt Products More products from Arla: Protein Chocolate Flavour Pudding Protein Yogurt Blueberry Protein Raspberry Skyr Skyr Classic 0% Fat Natural View all Arla Products Other types of Yoghurt: Vanilla Yoghurt (Lowfat) Fruit Yoghurt (Nonfat) Plain Yoghurt Nonfat Plain Yoghurt Plain Yoghurt … Please note that some foods may not be suitable for some people and you are urged to seek the advice of a physician before beginning any weight loss effort or diet regimen. Although the information provided on this site is presented in good faith and believed to be correct, fatsecret makes no representations or warranties as to its completeness or accuracy and all information, including nutritional values, is used by you at your own risk.",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://www.arlapro.com/en-gb/product-catalogue/arla-protein-strawberry-200-g/",
+            "title": "Arla Protein Strawberry Yogurt 200g | Find wholesaler | Arla® Pro",
+            "text": "Arla® Protein\nID: 431833 1x200 g\nArla Protein Strawberry Yogurt is a delicious low fat yogurt that contains 20g protein and is less than 150 calories per pot. … Arla Protein Strawberry Yogurt 200g\nDownload product information … Low Fat Quark (Milk), (91%) Strawberry, (4.5%) Sugar Corn Starch, Natural Flavouring Colour (Aronia Concentrate), Lemon Balm Extract, Gelling Agent (Pectins), Natural Lime Flavouring, Sweetener (Steviol Glycosides)\n200 g\nEnergy 290 kJ/69.7 kcal\nFat 0.2 g\nSaturated fat 0.1 g\nCarbohydrate 6.3 g\nSugar 6.1 g\nProtein 10.1 g\nSalt 0.10 g\nCalcium 0 g\nArla Protein Strawberry Yogurt Pouch 200g\nArla® Protein **Arla Protein Strawberry Yogurt Pouch 200g** … Arla Protein Strawberry On The Go 200g\nArla® Protein **Arla Protein Strawberry On The Go 200g** … Arla Protein Raspberry Yogurt 200g\nArla® Protein **Arla Protein Raspberry Yogurt 200g** … Arla Protein Blueberry Yogurt 200g\nArla® Protein **Arla Protein Blueberry Yogurt 200g** … Arla Skyr Strawberry Yogurt 150g\nArla® Skyr **Arla Skyr Strawberry Yogurt 150g** … Arla Protein Salted Caramel Yogurt 200g\nArla® Protein **Arla Protein Salted Caramel Yogurt 200g** … Arla Protein Vanilla Yogurt Pouch 200g\nArla® Protein **Arla Protein Vanilla Yogurt Pouch 200g** … Arla Protein Mango Yogurt Pouch 200g\nArla® Protein **Arla Protein Mango Yogurt Pouch 200g**",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://www.snapcalorie.com/nutrition/arla_protein_nutrition.html",
+            "title": "Arla protein Nutrition",
+            "text": "SnapCalorie is the first nutrition tracking app that lets you take a photo of your food and get a nutritional breakdown based on estimated portion sizes. … Arla protein\nDairy\nItem Rating: 76/100\n1 serving (200 grams) contains 140 calories, 20.0 grams of protein, 2.5 grams of fat, and 10.0 grams of carbohydrates. protein … calories … Quantity:\n164.7 … 23.5 … 11.8 … 1 cup (235.3g)\n- **Calories**: 164.7\n- **% Daily Value\\***\n- **Total Fat**: 2.9 g · 3% … - **Sodium**: 94.1 mg · 4%\n- **Total Carbohydrates**: 11.8 g · 4%\n- Dietary Fiber · 0 g · 0%\n- Sugars · 10.6 g\n- **protein**: 23.5 g · 47%\n- Vitamin D · 0 mcg · 0%\n- Calcium · 235.3 mg · 18% … * Percent Daily Values are based on a 2,000 calorie diet. Your daily values may be higher or lower depending on your calorie needs.\n🥓 Keto friendly … **Fat:** 26 cal (15.6%)\n**Protein:** 94 cal (56.2%)\n**Carbs:** 47 cal (28.2%)\nArla Protein is a high-protein dairy product developed by Arla, a company rooted in Scandinavian traditions of quality and sustainability. Packed with essential nutrients, each serving delivers up to 20 grams of protein, making it an excellent choice for those looking to fuel active lifestyles, support muscle recovery, or maintain balanced nutrition. Made from natural ingredients like milk and yogurt, Arla Protein is free of artificial flavors and preservatives. … While it is a nutritious option, individuals should factor in its overall calorie content to match their dietary needs. … ### Common Questions About Arla protein Nutrition … **Additional Authoritative Sources:**\nDaily value percentages based on FDA guidelines. Nutrient recommendations from NIH Office of Dietary Supplements and Dietary Guidelines for Americans. … Our data is regularly updated to reflect the latest research and USDA databases.",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://groceries.morrisons.com/products/arla-protein-raspberry-yogurt-200g/110435620",
+            "title": "Arla Protein Raspberry Yogurt 200g - Morrisons Online Groceries & Offers",
+            "text": "Arla Arla Protein Raspberry Yogurt 200g - Morrisons - Shop our range today and get home delivery! … 200g £7.25/kg 200g(£7.25/kg) … (£5.00/kg) Applies to multiples of this specific product only Buy 5 for £5. Order by 14/04/2026, offer subject to availability. Maximum 20 promotional items per customer.\nSuitable for vegetarians … ## You might also like...\nRaspberry Flavoured Strained Yogurt with Sweetener. Arla Farmers Taking Steps Today Doing It for Tomorrow Lactose Free* *Less than 0.01 g/100 g lactose … But we will help you to feed your drive with delicious, low-fat protein products. From yogurts to pouches to puddings, there's a protein punch to suit every lifestyle and every single one contains a whopping 20g of protein.\nWhether you’re just starting out on your fitness journey, you’re regularly active or just trying to hit those 10,000 steps a day, Arla Protein helps you make sure you don’t let a second of that hard-earned exercise go to waste.\nGermany\n## Brand … ## Return To Address\nArla Foods Ltd., Leeds, LS10 1AB. … Contains Milk\nLactose Free Skyr (Yogurt (**Milk**)), Grape Juice Concentrate, Raspberry Puree from Concentrate 1.8%, Waxy Maize Starch, Natural Flavouring, Black Carrot Juice Concentrate, Sweetener (Steviol Glycosides from Stevia), Lactase Enzymes\n20g Protein Per Pot, 0% Fat, Suitable for vegetarians\n## Package Type\nPot … Arla Farmers - Taking Steps Today, Doing It for Tomorrow Get the full story: arla.com/farmers … ## Manufacturer\nProduced by: Arla Foods Ltd., Leeds, LS10 1AB. Arla Foods amba, DK-8260 Viby J.\nKeep refrigerated. Best before: See lid.\nFull Product Name: Raspberry Flavoured Strained Yogurt with Sweetener. Storage: Keep refrigerated. Best before: See lid. Disclaimer: Adults need around 2000 kcals a day (not applicable to non-food products or pet food). You should note that all products are subject to change and this can include the ingredients, allergens, nutrition, storage information, safety warnings, cooking instructions and alcohol content. Therefore it is important you check the labels and allergy advice of products supplied in each delivery.\nThis page serves as a summary for information purposes only, and is designed to enhance your shopping experience on the website. While we have taken care in preparing this summary and believe it to be accurate, it is not a substitute for reading the product packaging and label prior to use. Where this description contains a link to another party's website for further information about the product, please note that Wm Morrisons Supermarkets Limited has no control over and no liability for the contents of a 3rd party website.\nYou should also note that the picture images show only our serving suggestions of how to prepare your food - all table accessories and additional items and/or ingredients pictured with the product you are purchasing are not included. This data is supplied for personal use only. It may not be reproduced in any way whatsoever without Wm Morrisons Supermar",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"One 200 g Arla Protein yoghurt cup has about 20 g of protein. Several sources agree on this [1][2][4], and the Arla Pro page lists 10.1 g per 100 g [3]. Calories vary by flavour and source, from about 124 to 144 kcal. Check the label on your tub for the exact figure.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 2373,
+        "endMs": 3326
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        2600,
+        215,
+        2500,
+        2621,
+        215,
+        16,
+        3170,
+        2620,
+        2900,
+        3450,
+        84.8,
+        -0.5,
+        70,
+        8,
+        6,
+        72.5,
+        6,
+        -0.5,
+        -0.1,
+        83,
+        13,
+        3050,
+        3170,
+        120,
+        5,
+        2,
+        7,
+        83,
+        -0.1,
+        83,
+        28,
+        26,
+        28,
+        28,
+        4,
+        19,
+        2,
+        5,
+        5,
+        5,
+        4,
+        2,
+        6,
+        127.5,
+        5,
+        127.5,
+        5,
+        130,
+        5,
+        130,
+        5,
+        132.5,
+        5,
+        132.5,
+        5,
+        2,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        102.5,
+        6,
+        6,
+        6,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        4,
+        6,
+        57.5,
+        8,
+        57.5,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8
+      ],
+      "webNumbers": [
+        {
+          "n": 20,
+          "supported": true
+        },
+        {
+          "n": 10.1,
+          "supported": true
+        },
+        {
+          "n": 3,
+          "supported": true
+        },
+        {
+          "n": 124,
+          "supported": true
+        },
+        {
+          "n": 144,
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "dk-kvarg",
+      "kind": "label",
+      "who": "kasper",
+      "text": "Lindahls Kvarg naturel har cirka 11–12 g protein pr. 100 g. Det står 12 g og 64 kcal pr. 100 g for den almindelige 0,2 %-udgave [1][2]. Nyere varedeklarationer for den version med valleprotein siger 11 g og 60 kcal [5]. Tallet afhænger altså lidt af udgaven. Tjek bægeret, hvis du vil have det helt præcist. En portion på 250 g giver cirka 27–30 g protein. Du mangler 49 g i dag, så det dækker over halvdelen.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797189972757,
+        "braveMs": [
+          632
+        ],
+        "rounds": 1,
+        "usd": 0.0225636,
+        "searches": 1,
+        "reads": 0,
+        "queries": [
+          "hvor meget protein der er i Lindahls Kvarg naturel"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.matoppskrift.no/ingrediens/lindahls-kvarg-naturell",
+            "title": "Lindahls kvarg naturell med næringsinnhold, oppskrifter og informasjon publisert av matoppskrift.no.",
+            "text": "Lindahls kvarg naturell med næringsinnhold, forslag til oppskrifter, tilsvarende ingredienser og informasjon publisert av matoppskrift.no. … 3. Lindahls kvarg naturell\nBilde av Lindahls kvarg naturell.\n100 gr/ml inneholder.\n| Data | Mengde | Enhet |\n| --- | --- | --- |\n| KJ | 271 | kilojoule |\n| Kcal | 64.8 | kalorier |\n| Protein | 12 | gram |\n| Karbo | 3.3 | gram |\n| Sukker | 3.3 | gram |\n| Kostfiber | | gram |\n| Fett | 0.2 | gram |\n| Mettet fett | 0.1 | gram | … Lindahls satsning på produkter med extra protein innehåller allt kroppen behöver efter passet, matchen, eller löpningen. … Innlagt dato\n22.10.2016\nOppdatert dato\n09.05.2020\nHovedgruppe\nMelk og melkeprodukter\nUndergruppe\nOst Kvarg kesam\nKilde til Næringsdata\nProdusent\nProdusent\nLindahls Meieri … **Klikk her for full sammenligning av Lindahls kvarg naturell med andre ingredienser i samme kategori:** Den enkle tabellen under viser navn, og der hvor det er registrert kj, fett (gram), protein (gram) og karbohydrater pr 100 gram av ingrediensen. I noen tilfeller pr porsjon. Bruk denne til å sjekke og sammenligne innholdet i lignende ingredienser.\nØnsker du en større og utvidet sammenligning av ingredienssgrupper, bruk linken over hvor du og kan filtrere, sortere og søke bedre.\n| Matvarenavn | KJ | KCAL | Fett | Protein | Karbo |\n| --- | --- | --- | --- | --- | --- |\n| Tine kesam uten mango og pasjonsfrukt | 272 | 65 | 0,9 | 9,1 | 4,9 |\n| Lindahls kvarg med fersken og passionsmak | 250 | 59,75 | 0,2 | 11 | 3,4 |\n| Lindahls kvarg med hvit sjokoladesmak | 250 | 59,75 | 0,2 | 10,9 | 3,4 |\n| Tine Kesam lime | 503 | 120,21 | 6,5 | 6,1 | 9,1 |\n| Lindahls laktosefri kvarg naturell | 236 | 56,4 | 0,2 | 10,7 | 2,9 |\n| Quark | 820 | 195,98 | 15,4 | 11,2 | 3,5 |\n| Lindahls drickkvarg med smultronsmak | 220 | 52,58 | 0,8 | 6,7 | 3,7 |\n| Eldorado kvarg blåbær | 386 | 92,25 | 1,6 | 9,4 | 9,7 |\n| Lindahls Drickkvarg Citron-Lime | 200 | 47,8 | 1 | 6,4 | 2,1 |\n| Kvarg, 7 % fett, Kesam | 450 | 108 | 7,1 | 7 | 4 |\n| Tine 14 kesam kvarg pasjonsfrukt med topping | 594 | 141,96 | 5,4 | 12 | 11 |\n| Tine 14 kesam kvarg jordbær med topping | 529 | 126,43 | 1,9 | 11 | 15 |\n| Kvarg, type Kesam, laktosefri, 1 prosent fett | 279 | 66 | 1 | 10 | 4,3 |\n| Lindahls kvarg jordbær | 366 | 87,47 | 0,2 | 6,5 | 14,5 |\n| Tine 14 kesam kvarg sitron | 290 | 69,31 | 0,9 | 11 | 4,3 |",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.onfos.de/products/7392672001403/lindahls-kvarg-natur-0-2?lang=en",
+            "title": "Lindahls Kvarg natur 0,2% - Onfos — 🇸🇪 Original Swedish food",
+            "text": "Onfos - Original Schwedische Lebensmittel\n# Lindahls Kvarg natur 0,2% … Lindahls Kvarg natur 0,2%\n500g\n€9.20/kg Incl. VAT excl. shipping costs … Brand:\nLindahls\nProduct name:\nKvarg natur 0,2%\nWeight/Volume:\n500g … **Ingredients:**\nIngredienser/ Ainekset: Pastöriserad MJÖLK/pasteurisert MELK/pastöroitu MAITO, mjölksyrakultur/ melkesyrekultur /hapate, ystenzym/ mikrobiell løpe/ mikrobiologinen juoksute.\n**Allergy info:**\nSe markerade ingredienser i innehållsförteckningen.\n**Nutrition facts:**\nEnergi (kcal) 64 kcal, Energi (kJ) 271 kJ, Fett 0.20 g, Varav mättat fett 0.10 g, Kolhydrater 3.30 g, Varav socker 3.30 g, Protein 12 g, Salt 0.10 g\n**Storage:**\nKylvara, max. +8°C\n**Manufacturer:**\nNestlé Deutschland AG, Lyoner Str. 23, 60523 Frankfurt am Main, Tyskland, www.nestle.de\n**Country of origin:**\nSverige\n**Also known as:**\nKvarg natur 0,2% - Lindahls",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://www.matoppskrift.no/ingrediens/lindahls-laktosefri-kvarg-naturell",
+            "title": "Lindahls laktosefri kvarg naturell med næringsinnhold, oppskrifter og informasjon publisert av matoppskrift.no.",
+            "text": "Lindahls laktosefri kvarg naturell med næringsinnhold, forslag til oppskrifter, tilsvarende ingredienser og informasjon publisert av matoppskrift.no. … 3. Lindahls laktosefri kvarg naturell\nBilde av Lindahls laktosefri kvarg naturell.\n100 gr/ml inneholder.\n| Data | Mengde | Enhet |\n| --- | --- | --- |\n| KJ | 236 | kilojoule |\n| Kcal | 56.4 | kalorier |\n| Protein | 10.7 | gram |\n| Karbo | 2.9 | gram |\n| Sukker | 2.7 | gram |\n| Kostfiber | | gram |\n| Fett | 0.2 | gram |\n| Mettet fett | 0.1 | gram | … Lindahls satsning på produkter med extra protein innehåller allt kroppen behöver efter passet, matchen, eller löpningen. … Lindahls naturell kvarg laktosfri har ett högt proteininnehåll och låg fetthalt. Kolhydraterna kommer från det mjölksocker som finns i mjölken kvargen är tillverkad av. … Innlagt dato\n22.10.2016\nOppdatert dato\n09.05.2020\nHovedgruppe\nMelk og melkeprodukter\nUndergruppe\nOst Kvarg kesam\nKilde til Næringsdata\nProdusent\nProdusent\nLindahls Meieri … Spesielle egenskaper\nLaktosefri … Prøv også Lindahls kvarg med jordbær og rabarbrasmak. Lindahls kvarg med jordbær og rabarbrasmak Les mer om denne ingrediensen++ … **Klikk her for full sammenligning av Lindahls laktosefri kvarg naturell med andre ingredienser i samme kategori:** Den enkle tabellen under viser navn, og der hvor det er registrert kj, fett (gram), protein (gram) og karbohydrater pr 100 gram av ingrediensen. I noen tilfeller pr porsjon.\nBruk denne til å sjekke og sammenligne innholdet i lignende ingredienser. Ønsker du en større og utvidet sammenligning av ingredienssgrupper, bruk linken over hvor du og kan filtrere, sortere og søke bedre. … | Matvarenavn | KJ | KCAL | Fett | Protein | Karbo |\n| --- | --- | --- | --- | --- | --- |\n| Lindahls drickkvarg med smultronsmak | 220 | 52,58 | 0,8 | 6,7 | 3,7 |\n| Lindahls kvarg naturell | 271 | 64,76 | 0,2 | 12 | 3,3 |\n| Tine Kesam Vanilje | 489 | 116,87 | 6,6 | 6,2 | 8,3 |\n| Lindahls kvarg med pæresmak | 260 | 62,14 | 0,2 | 11,2 | 3,4 | … | Matvarenavn | KJ | KCAL | Fett | Protein | Karbo |\n| --- | --- | --- | --- | --- | --- |\n| Kvarg, 1 % fett, Kesam | 280 | 66 | 1 | 10 | 4,3 | … | Matvarenavn | KJ | KCAL | Fett | Protein | Karbo |\n| --- | --- | --- | --- | --- | --- |\n| Lindahls kvarg med lemonadesmak | 250 | 59,75 | 0,2 | 11 | 3,4 |\n| Lindahls kvarg med toffeesmak | 250 | 59,75 | 0,2 | 11 | 3,5 |\n| Lindahls Drickkvarg med bringebær-vanilje | 220 | 52,58 | 0,8 | 6,7 | 3,7 |",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://www.mathem.se/se/products/5219-lindahls-kvarg-naturell-02-laktosfri/",
+            "title": "Kvarg Naturell 0,2% Laktosfri - 500 g - Mathem",
+            "text": "Lindahls Kvarg Naturell 0,2% Laktosfri\nKeyhole\n500 g, Lindahls … Laktosfri Naturellkvarg i 500g. Lindahls kvarg har ett högt proteininnehåll 11 gram protein och inget tillsatt socker. Tillverkad i Skåne med svensk mjölk.\nLindahls naturell kvarg Laktosfri är originalet inom kvarg! … Lindahls kvarg är tillverkad i Sverige med svensk mjölk.\nSkånemejerier Försäljning AB har angett ovanstående information. … Laktosfri Naturellkvarg i 500g. Lindahls kvarg har ett högt proteininnehåll 11 gram protein och inget tillsatt socker. Tillverkad i Skåne med svensk mjölk.\nFärskvarugaranti\n4 dagar\nLeveransdagar\nvalfri dag\nStorlek\n500 gram\nIngredienser\nHögpastöriserad MJÖLK**, **VASSLEPROTEIN**, laktasenzym, mjölksyrakultur. **Ursprungsland Sverige.\nAllergener\nvassleprotein, mjölk. … Näringsinnehåll\nNäringsvärde per 100g/ml\nEnergi\n260 kJ / 61 kcal\nFett\n0.30 g\nMättat fett\n0.20 g\nKolhydrater\n3.10 g\nSockerarter\n3.10 g\nProtein\n11 g\nSalt\n0.10 g … Lindahls Kvarg Naturell 0,3%\nFärskvarugaranti i 4 dagar\nKeyhole\nKvarg Naturell 0,3%\n500 g, Lindahls",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://outofhome.se/kvarg-naturell-0-2-500-g",
+            "title": "Kvarg Naturell 0,2% 6 x 500 g från Lindahls | #54601 | Kvarg | Grossist, Distributör & Leverantör",
+            "text": "Lindahls naturell kvarg är det perfekta valet för dig som vill äta hälsosamt och få i dig protein. Denna kvarg har ett högt proteininnehåll och är nyckelhålsmärkt, så att du kan känna dig mätt länge. 6 st x 500 g i en förpackning! … - Kvarg /\n- Kvarg Naturell 0,2%\n**Klassikern Lindahls Kvarg i naturell form!**\nSå här går det till: Du köper en burk Lindahls naturell kvarg, öppnar den och blir överväldigad av dess höga proteininnehåll och nyckelhålsmärkning. … Lindahls kvarg är tillverkad i Sverige med svensk mjölk.\n- 6 st x 500g i en förpackning\n- Högt proteininnehåll … Klimatpåverkan Kvarg Naturell 0,2% #54601 … Produktion av Kvarg Naturell 0,2% 6 x 500 g från Lindahls motsvarar ca 8,63 kg av koldioxidutsläpp. … Leverantör Skånemejerier Storhushåll AB\nVarumärke Lindahls\nVårt Art. Nr. 58075\nLev. Art. Nr. 54601\nAntal st per krt 6 st\nAntal krt per pall 108 st\nEAN ST 7392672001403\nEAN KRT 17392672001400\nProduktinfo Till Dabas/Leverantör\nHögpastöriserad MJÖLK*, VASSLEPROTEIN, mjölksyrakultur. *Ursprung Sverige.\nInnehåller: Mjölk.\nSkånemejerier Försäljning AB har angett ovanstående information i Validoo.\nEnergi · 60 kcal / 250 kJ\nFett · 0.3 g\nvarav mättat fett · 0.2 g\nKolhydrat · 3.4 g\nvarav sockerarter · 3.4 g\nProtein · 11 g\nSalt · 0.1 g\nSkånemejerier Försäljning AB har angett ovanstående information i Validoo. … Lindahls, 900 g\nMild och krämig vaniljkvarg med låg fetthalt och högt proteininnehåll. … Kvarg Vanilj 0,2% … Arla, 1 kg\nLaktosfri naturell kvarg med 0,2 % fett och högt proteininnehåll. Innehåller 11 g protein per 100 g och är nyckelhålsmärkt.\nI lager\nMild Kvarg Naturell 0,2%\nNyckelhålsmärkt\n34,32 kr/st\n#588411\n6 x 1 kg … Lindahls, 500 g\nKrämig kvarg med smak av hallon, låg fetthalt och rikt på protein. … Slutsåld – skickas tidigast 12/8\nKvarg Hallon 0,2% … Innehåller sötningsmedel och är utan tillsatt socker. … Mild Kvarg Vanilj 0,2% … Laktosfri kvarg med hallonsmak, hög proteinhalt och låg fetthalt.",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Lindahls Kvarg naturel har cirka 11–12 g protein pr. 100 g. Det står 12 g og 64 kcal pr. 100 g for den almindelige 0,2 %-udgave [1][2]. Nyere varedeklarationer for den version med valleprotein siger 11 g og 60 kcal [5]. Tallet afhænger altså lidt af udgaven. Tjek bægeret, hvis du vil have det helt præcist. En portion på 250 g giver cirka 27–30 g protein. Du mangler 49 g i dag, så det dækker over halvdelen.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 2847,
+        "endMs": 4832
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        3000,
+        160,
+        1816,
+        111,
+        1184,
+        49,
+        2756,
+        159,
+        15,
+        2760,
+        2210,
+        2490,
+        3040,
+        74.8,
+        0,
+        1,
+        1816,
+        111,
+        4,
+        5,
+        28,
+        28,
+        3,
+        15,
+        4,
+        4,
+        4,
+        3,
+        1,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        1,
+        6,
+        77.5,
+        8,
+        77.5,
+        8,
+        80,
+        8,
+        80,
+        8,
+        80,
+        8,
+        82.5,
+        8,
+        4,
+        6,
+        130,
+        5,
+        130,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5
+      ],
+      "webNumbers": [
+        {
+          "n": 11,
+          "supported": true
+        },
+        {
+          "n": 12,
+          "supported": true
+        },
+        {
+          "n": 64,
+          "supported": true
+        },
+        {
+          "n": 2,
+          "supported": false
+        },
+        {
+          "n": 60,
+          "supported": true
+        },
+        {
+          "n": 250,
+          "supported": true
+        },
+        {
+          "n": 27,
+          "supported": false
+        },
+        {
+          "n": 30,
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "mixed-pudding",
+      "kind": "mixed",
+      "who": "jonas",
+      "text": "Each 200 g Arla Protein pudding has about 20 g protein and roughly 150 kcal [1]. Two is about 40 g protein and 300 kcal, and I've logged them. That leaves about 175 g to reach your 215 g. It's only 08:00, so you're on track. You hit 215 g on 16 of the last 28 days, so spread it over your meals and add a protein source at each one.\n\nDid in the app: logged Arla Protein pudding (200 g pot), 2 pieces (estimate: 300 kcal, 40 g protein) · Undo",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797189977615,
+        "braveMs": [
+          929
+        ],
+        "rounds": 2,
+        "usd": 0.037313400000000004,
+        "searches": 1,
+        "reads": 0,
+        "queries": [
+          "Arla Protein pudding protein"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.arla.dk/produkter/arla-protein/salted-caramel-flavour-pudding-608340/",
+            "title": "Arla® Protein Salted caramel flavour pudding 1,5% | Arla",
+            "text": "Arla® Protein pudding med saltkaramel er en cremet snack med højt proteinindhold – oplagt til den lille sult eller noget sødt. … Arla® Protein Salted caramel flavour pudding 1,5% 200 g … Arla® Protein Pudding med smag af saltkaramel er en proteinrig budding. Kombinationen af budding og saltkaramel gør produktet ideelt som en snack til den lille sult, eller når du har lyst til lidt sødt. Proteinbuddingen er uden tilsat sukker, men med et naturligt indhold af sukker fra mælk. Produktet indeholder mindst 20g. protein pr. portion.\nProtein bidrager til at vedligeholde og øge muskelmasse, som en del af en sund, varieret kost og aktiv livsstil. Derudover er Arla® Protein Pudding laktosefri.\nProduktet kan opbevares udenfor køl, men nydes bedst afkølet. … INGREDIENSER: MÆLK, MÆLKEPROTEIN, sødestoffer (erythritol, steviolglykosider fra Stevia), æble koncentrat, naturlige aromaer, salt, fortykningsmidler (carrageenan, guargummi), surhedsregulerende midler (diphosphater, triphosphater), laktaseenzym.\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 307 kJ / 73 Kcal\nFedt pr. 100 g 1,5 gram\nheraf mættede fedtsyrer pr. 100 g 1 gram\nKulhydrater pr. 100 g 7,7 gram\nheraf sukkerarter pr.\n100 g 4,6 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,41 gram\nUåbnet: Opbevares ved højst 25°C. Åbnet: Ved højst 8°C. Anbefales 5°C.\n#### Opbevaringsperiode\n100\n### Genbrug ### Genbrug\nFolie sorteres som metal og bæger som plast.\n#### Produceret\nDenmark\n#### Varenummer\n608340\n#### Stregkode\n5711953197550 … #### Vægt/volumen\n200 g\n## Alle Arla® Protein produkter\nChocolate flavour pudding 1,5% 200 g",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.tesco.com/groceries/en-GB/products/314591896",
+            "title": "Arla Protein Chocolate Flavour Pudding 200g - Tesco Groceries",
+            "text": "4.3 stars (80 Reviews)\n£1.80\n£9.00/kg\nThis product's currently out of stock … - • Arla Protein Chocolate Flavour Pudding with a rich chocolate taste in a smooth, indulgent high-protein pudding\n- • Each Arla Protein pudding delivers 20g protein, is low fat, contains no artificial colours, and is suitable for vegetarians\n- • Ideal as a high-protein breakfast, post-workout recovery pudding, or convenient on-the-go snack\n- • Enjoy Arla Protein pudding straight from the fridge as a snack, dessert or post-gym treat\n- • Arla Protein is part of Arla, a dairy cooperative owned by 11,200 farmers\nLactose Free Chocolate Flavour. UHT Dairy Dessert with Sweeteners.Protein for everybody. Arla Protein Chocolate Flavour Pudding 200g brings together indulgent chocolate flavour and everyday nutrition in one smooth, satisfying pot.Made for active lifestyles, each serving delivers 20g of high-quality dairy protein while remaining low in fat, with no artificial colours, and is suitable for vegetarians.\nWhether you're looking for a convenient on-the-go snack between activities, or a delicious post-workout recovery option after exercise, this creamy Arla Protein pudding is an easy way to help fuel your routine without compromising on taste.Enjoy it straight from the fridge as a snack, dessert or post-gym treat, or add your favourite nuts for extra crunch and texture.For the best experience of Arla Protein Chocolate Flavour Pudding, chill before serving.\nBehind every Arla Protein pot is Arla, a dairy cooperative owned by 11,200 farmers, combining dairy expertise and care from farm to fridge.Discover more about the farmers behind Arla at https://www.arla.com/farmers. … Pack size: 200G\n<strong>Milk</strong> (87%), <strong>Milk Protein</strong>, Sweeteners (Erythritol, Steviol Glycosides from Stevia), Fat-Reduced Cocoa Powder² (1.8%), Stabilisers (carrageenan, Guar Gum), Natural Flavourings, Lactase Enzyme, Branched Chain Amino Acids (Leucine, Isoleucine, Valine), Acidity Regulator (Trisodium Citrate Dihydrate),\nMagnesium Carbonate, Vitamin D3, Lactose Content <0, 01 g/100 g, ²Rainforest Alliance Certified. … | Typical Values | Per 100 G |\n| --- | --- |\n| Energy | 311 kJ / 74 kcal |\n| Fat | 1,5 g |\n| of which saturates | 0,9 g |\n| Carbohydrates | 6,6 g |\n| of which sugars | 4,4 g |\n| Protein | 10 g |\n| Salt | 0,19 g |\n| Calcium | 220 mg (28%³) |\n| Magnesium | 28,2 mg (7,5%³) |\n| Vitamin D | 1,05 µg (21%³) |\n| ³RI = Reference intake of an average adult | - |\n### Allergy Information\nContains: Milk\n### Additives\nContains Sweeteners … ### Storage\nBest before: unopened: see date stamp on lid. Store in a cool, dry place. Opened: 3 days if stored below 8°C. 5°C recommended.Often keeps longer.\n200g ℮\n### Produce of\nProduced in Germany using milk from the EU\n### Recycling\nLid. Do Not Recycle Pot. Recycle … Arla Foods Ltd,Leeds,LS10 1AB,UK.0113 382 7009 hello@arlafoods.com … While every care has been taken to ensure product information is correct, food products are constantly being r",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://groceries.morrisons.com/products/arla-protein-chocolate-flavour-pudding-200g/112994530",
+            "title": "Arla Protein Chocolate Flavour Pudding 200g - Morrisons Online Groceries & Offers",
+            "text": "Arla Protein Chocolate Flavour Pudding 200g - Morrisons - Shop our range today and get home delivery! … Rating, 4.2 out of 5 from 91 reviews.\nLIFE 1m+1 month typical product life plus delivery day\n200g £8.75/kg 200g(£8.75/kg)\n£1.75 … Protein for everybody. Arla Protein Chocolate Flavour Pudding 200g brings together indulgent chocolate flavour and everyday nutrition in one smooth, satisfying pot. Made for active lifestyles, each serving delivers 20g of high-quality dairy protein while remaining low in fat, with no artificial colours, and is suitable for vegetarians.\nWhether you're looking for a convenient on-the-go snack between activities, or a delicious post-workout recovery option after exercise, this creamy Arla Protein pudding is an easy way to help fuel your routine without compromising on taste. Enjoy it straight from the fridge as a snack, dessert or post-gym treat, or add your favourite nuts for extra crunch and texture. For the best experience of Arla Protein Chocolate Flavour Pudding, chill before serving.\nBehind every Arla Protein pot is Arla, a dairy cooperative owned by 11,200 farmers, combining dairy expertise and care from farm to fridge. … Germany … Contains Milk\n**Milk** (87%), **Milk Protein**, Sweeteners (Erythritol, Steviol Glycosides from Stevia), Fat-Reduced Cocoa Powder² (1.8%), Stabilisers (carrageenan, Guar Gum), Natural Flavourings, Lactase Enzyme, Branched Chain Amino Acids (Leucine, Isoleucine, Valine),\nAcidity Regulator (Trisodium Citrate Dihydrate), Magnesium Carbonate, Vitamin D3, Lactose Content <0,01 g/100 g, ²Rainforest Alliance Certified. … • Arla Protein Chocolate Flavour Pudding with a rich chocolate taste in a smooth, indulgent high-protein pudding, • Each Arla Protein pudding delivers 20g protein, is low fat, contains no artificial colours, and is suitable for vegetarians, • Ideal as a high-protein breakfast, post-workout recovery pudding, or convenient on-the-go snack, • Enjoy Arla Protein pudding straight from the fridge as a snack, dessert or post-gym treat, • Arla Protein is part of Arla, a … No Added Sugar … Best before: unopened: see date stamp on lid. Store in a cool, dry place. Opened: 3 days if stored below 8°C. 5°C recommended. Often keeps longer.\nFull Product Name: Lactose Free Chocolate Flavour. UHT Dairy Dessert with Sweeteners. … Usage: 1 Servings Origin: Produced in Germany using milk from the EU Importer: Arla Foods Ltd, Leeds, LS10 1AB, UK.\nAdditional Information: Rainforest Alliance People & Nature, Cocoa Disclaimer: Adults need around 2000 kcals a day (not applicable to non-food products or pet food). You should note that all products are subject to change and this can include the ingredients, allergens, nutrition, storage information, safety warnings, cooking instructions and alcohol content. Therefore it is important you check the labels and allergy advice of products supplied in each delivery. … | Typical Values | Per 100 G |\n| --- | --- |\n| Energy | 311 kJ / 74 kcal |\n| Fat | 1,5 g |\n|",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://mea.arla.com/product-overview/arla-protein/chocolate-pudding-200g-9870/",
+            "title": "Arla Protein Chocolate Pudding 200g | Arla Foods",
+            "text": "Arla Protein Arla Protein Arla Protein Arla Protein Chocolate Pudding 200g Chocolate Pudding 200g\nOur Chocolate Pudding brings together rich chocolate flavour and an irresistibly creamy texture. … **Energy** 640 kj 152 kcal … Low-fat cow’s milk, cow's milk protein, sweeteners (E968 (30,000 mg/kg), E960a (99 mg/kg)), fat-reduced cocoa powder 1.8%, apple concentrate, thickener agent (E407, E412), natural chocolate flavouring, acidity regulators (E450iii, E451ii, E450v, E451i), lactase, salt.\ncontains: milk\nEnergy per 100 G 320 kj / 76 kcal per 200 g 640 kj / 152 kcal\nFat per 100 G 1.5 g per 200 g 3.0 g\nof which saturated per 100 G 0.9 g per 200 g 1.8 g\nCarbohydrate per 100 G 7.8 g per 200 g 15.6 g\nof which sugars per 100 G 4.5 g per 200 g 9.0 g\nProtein per 100 G 10 g per 200 g 20.0 g\nSalt per 100 G 0.24 g per 200 g 0.48 g\nUnopened: Store in a cool, dry place. Opened: Consume within 3 days. Keep refrigerated at 5-8 degrees Celsius. … ### Chocolate Pudding 200g … Crème Brulée Pudding 200g … Hazelnut Latte Pudding 200g … Salted Caramel Pudding 200g",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://www.tesco.com/shop/en-GB/products/322436465",
+            "title": "Arla Protein Chocolate Flavour Pudding 200g - Tesco Groceries",
+            "text": "Offer valid for delivery from 01/07/2026 until 29/06/2027\nArla Protein Chocolate Flavour Pudding 200g\n3.5 (91 Reviews)\n£1.80\n£9.00/kg … No Added Sugar No Added Sugar\n- Rainforest Alliance People & Nature, Cocoa\n- Low fat, high protein pudding and less than 150 calories per pot.\n- High protein with 20g protein per pot. … - No added sugar and Lactose-free: Less than 0.03% Lactose.\n- Farmer-owned - care in every step from cow to you.\n- Suitable for Vegetarians.\nLactose Free Protein UHT Dairy Dessert with Chocolate Flavour.Taking Steps Toady Doing It for Tomorrow - Arla Farmers Get the full story: arla.com/farmers Lactose Free Chocolate Flavour. … Arla Protein Chocolate Pudding is the creamy, delicious snack you can enjoy as an on-the-go bite on an active day or as an alternative to a dessert. … It's high in protein, low in fat and even had no added sugar - pick your favourite between Chocolate, Salted Caramel and Hazelnut Latte.Best served chilled.No added sugar¹ ¹Contains naturally occurring sugars. … From yogurts to pouches to puddings, there's a protein punch to suit every lifestyle and every single one contains a whopping 20g of protein. … Pack size: 200G\n**Milk**, **Milk** Protein, Sweeteners (Erythritol, Steviol Glycosides from Stevia), Fat-Reduced Cocoa Powder 1, 8%, Apple Concentrate, Natural Favourings, Thickeners (Carrageenan, Guar Gum), Acidity Regulators (Diphosphates and Triphosphates), Salt, Lactase … | Typical Values | per 100g |\n| --- | --- |\n| Energy | 320 kJ / 76 kcal |\n| Fat | 1,5 g |\n| of which saturates | 0,9 g |\n| Carbohydrates | 7,8 g |\n| of which sugars | 4,5 g |\n| Protein | 10 g |\n| Salt | 0,24 g |\n| Calcium | 270 mg (34% RI³) |\n| ³RI=Reference intake of an average adult (8 400 kJ/2 000 kcal) | - | … ### Allergy Information\nContains: Milk … Contains Sweeteners … Best before: Unopened: See date stamp on lid. Store in a cool, dry place. Opened: 3 days if stored below 8°C. 5°C recommended.Often keeps longer.\n200g ℮\n### Produce of\nProduced in Germany using milk from the EU\n### Recycling\nLid. Do Not Recycle Pot. Recycle\nArla Foods Ltd,Leeds,LS10 1AB,UK.0113 382 7009,hello@arlafoods.com … While every care has been taken to ensure product information is correct, food products are constantly being reformulated, so ingredients, nutrition content, dietary and allergens may change. You should always read the product label and not rely solely on the information provided on the website.",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Each 200 g Arla Protein pudding has about 20 g protein and roughly 150 kcal [1]. Two is about 40 g protein and 300 kcal, and I've logged them. That leaves about 175 g to reach your 215 g. It's only 08:00, so you're on track. You hit 215 g on 16 of the last 28 days, so spread it over your meals and add a protein source at each one.\",\"actions\":[{\"how\":\"do\",\"name\":\"log_food\",\"food\":\"Arla Protein pudding (200 g pot)\",\"amount\":2,\"unit\":\"piece\",\"kcal\":300,\"protein\":40}],\"show\":\"none\",\"sources\":[\"protein\"]}",
+        "notes": [],
+        "firstWordsMs": 6901,
+        "endMs": 6903
+      },
+      "ok": true,
+      "did": [
+        "logged Arla Protein pudding (200 g pot), 2 pieces (estimate: 300 kcal, 40 g protein)"
+      ],
+      "sheet": [
+        2600,
+        215,
+        2500,
+        2621,
+        215,
+        16,
+        3170,
+        2620,
+        2900,
+        3450,
+        84.8,
+        -0.5,
+        70,
+        8,
+        6,
+        72.5,
+        6,
+        -0.5,
+        -0.1,
+        83,
+        13,
+        3050,
+        3170,
+        120,
+        5,
+        2,
+        7,
+        83,
+        -0.1,
+        83,
+        28,
+        26,
+        28,
+        28,
+        4,
+        19,
+        2,
+        5,
+        5,
+        5,
+        4,
+        2,
+        6,
+        127.5,
+        5,
+        127.5,
+        5,
+        130,
+        5,
+        130,
+        5,
+        132.5,
+        5,
+        132.5,
+        5,
+        2,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        102.5,
+        6,
+        6,
+        6,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        4,
+        6,
+        57.5,
+        8,
+        57.5,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8
+      ],
+      "webNumbers": [
+        {
+          "n": 200,
+          "supported": true
+        },
+        {
+          "n": 20,
+          "supported": true
+        },
+        {
+          "n": 150,
+          "supported": true
+        },
+        {
+          "n": 40,
+          "supported": false
+        },
+        {
+          "n": 300,
+          "supported": false
+        },
+        {
+          "n": 175,
+          "supported": false
+        }
+      ]
+    }
+  ],
+  "modelStarted": [
+    {
+      "id": "m-snickers",
+      "kind": "label",
+      "who": "jonas",
+      "text": "The standard European 55 g Snickers Hi Protein bar has 213 kcal and 20 g protein [6]. The 57 g Peanut Butter version has about 225 kcal and 20 g protein [3]. US versions run 240–250 kcal [1][2]. Check the wrapper for your exact bar. Tell me if you eat one and I'll log it.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797189984548,
+        "braveMs": [
+          995,
+          657
+        ],
+        "rounds": 3,
+        "usd": 0.0550261,
+        "searches": 2,
+        "reads": 0,
+        "queries": [
+          "Snickers Hi Protein bar calories nutrition per bar",
+          "Snickers Hi Protein bar 55 g kcal Europe"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.snickers.com/products/protein-bar/snickers-hi-protein-original-bar-201-oz-bars",
+            "title": "SNICKERS Hi Protein Original Bar, 2.01 oz | SNICKERS®",
+            "text": "Products SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz SNICKERS Hi Protein Original Bar, 2.01 oz\nWHERE TO BUY WHERE TO BUY\nAvailable sizes\n- 2.01 oz\nWith the macros you expect from a high-performance protein bar and the taste you love, SNICKERS Hi-Protein staves off hunger without sacrificing flavor. Enjoy the chocolate, caramel, and peanut flavors you know and love from SNICKERS along with 20g protein for a completely satisfying experience. With the macros you expect from a high-performance protein bar and the taste you love, SNICKERS Hi-Protein staves off hunger without sacrificing flavor. Enjoy the chocolate, caramel, and peanut flavors you know and love from SNICKERS along with 20g protein for a completely satisfying experience. Perfect to carry you between meals or after a great workout. Perfect to carry you between meals or after a great workout. … SNICKERS Hi Protein Original Bar, 2.01 oz\n- Nutrition … Product Description … Nutrition\n**Serving Size**: 1 bar\n**Amount per serving**: % Daily value\n**Calories**: 240\n**Total Fat**: 10 g; 13%\n**Saturated Fat**: 5 g; 25%\n**Trans Fat**: 0 g\n**Cholesterol**: <5 mg; 1%\n**Sodium**: 150 mg; 7%\n**Total Carbohydrate**: 19 g; 7%\n**Dietary Fiber**: 6 g; 21%\n**Total Sugars**: 4 g\n**Includes Added Sugars**: 3 g; 6%\n**Protein**: 20 g\n**Vitamins \\| Minerals:**: % Daily value\n**Vitamin D**: 0%\n**Calcium**: 15%\n**Iron**: 2%\n**Potassium**: 4%\nThe % Daily Value (DV) tells you how much a nutrient in a serving of food contributes to a daily diet. 2,000 calories a day is used for general advice.\nINGREDIENTS: Whey Protein Isolate, Glycerin, Inulin, Milk Protein Isolate, Palm Kernel Oil, Partially Hydrolyzed Milk Protein Isolate, Peanuts, Gelatin, Peanut Butter (Peanuts, Palm Oil), Sugar; Less Than 2% Of: Cocoa Powder, Sunflower Oil, Natural Flavor, Sunflower Lecithin, Salt, Disodium Phosphate, Sea Salt, Palm Oil, Soy Lecithin, Stevia Extract, Carrageenan.\nCONTAINS PEANUTS, MILK AND SOY. MAY CONTAIN WHEAT, EGG AND TREE NUTS.\nPlease refer to the product label for the most accurate nutrition, ingredient, and allergen information.\nSNICKERS Chocolatey Caramel Peanut Butter Ice Cream Bar, 2.8 Oz image SNICKERS Chocolatey Caramel Peanut Butter Ice Cream Bar, 2.8 Oz image … SNICKERS 100 Calories Chocolate Candy Bar, 0.76 oz image SNICKERS 100 Calories Chocolate Candy Bar, 0.76 oz image",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.snickers.com/products/protein-bar/snickers-hi-protein-peanut-butter-bar-2-oz-bars",
+            "title": "SNICKERS Hi Protein Peanut Butter Bar, 2 OZ | SNICKERS®",
+            "text": "With the macros you expect from a high-performance protein bar and the taste you love, SNICKERS Hi-Protein staves off hunger without sacrificing flavor. Enjoy the flavors you know and love from SNICKERS with a crunchy and chewy peanut butter center. With 20g protein, SNICKERS Hi Protein Peanut Butter is a completely satisfying experience, perfect to carry you between meals or after a great workout.\nProducts\nProducts SNICKERS Hi Protein Peanut Butter Bar, 2 OZ\nWHERE TO BUY\nAvailable sizes\n- 2 oz SNICKERS Hi Protein Peanut Butter Bar, 2 OZ SNICKERS Hi Protein Peanut Butter Bar, 2 OZ SNICKERS Hi Protein Peanut Butter Bar, 2 OZ SNICKERS Hi Protein Peanut Butter Bar, 2 OZ SNICKERS Hi Protein Peanut Butter Bar, 2 OZ SNICKERS Hi Protein Peanut Butter Bar, 2 OZ SNICKERS Hi Protein Peanut Butter Bar, 2 OZ SNICKERS Hi Protein Peanut Butter Bar, 2 OZ\nWHERE TO BUY WHERE TO BUY WHERE TO BUY … With the nutritional profile you expect and taste you’ve always wanted, Snickers Hi-Protein staves off hunger without sacrificing flavor. With the nutritional profile you expect and taste you’ve always wanted, Snickers Hi-Protein staves off hunger without sacrificing flavor. Enjoy the same chocolate and peanut butter flavors you know and love from Snickers along with the protein and fiber your body needs to stay fully satisfied. Enjoy the same chocolate and peanut butter flavors you know and love from Snickers along with the protein and fiber your body needs to stay fully satisfied. Perfect to carry you between meals or after a great workout. … SNICKERS Hi Protein Peanut Butter Bar, 2 OZ\n- Nutrition\nSNICKERS Hi Protein Peanut Butter Bar, 2 OZ … Product Description … Nutrition\n**Serving Size**: 1 bar\n**Amount per serving**: % Daily value\n**Calories**: 250\n**Total Fat**: 12 g; 15%\n**Saturated Fat**: 7 g; 35%\n**Trans Fat**: 0 g\n**Cholesterol**: <5 mg; 1%\n**Sodium**: 160 mg; 7%\n**Total Carbohydrate**: 19 g; 7%\n**Dietary Fiber**: 3 g; 11%\n**Total Sugars**: 4 g\n**Includes Added Sugars**: 3 g; 6%\n**Sugar Alcohol**: 9 g\n**Protein**: 20 g\n**Vitamins \\| Minerals:**: % Daily value\n**Vitamin D**: 0%\n**Calcium**: 15%\n**Iron**: 4%\n**Potassium**: 4%\nThe % Daily Value (DV) tells you how much a nutrient in a serving of food contributes to a daily diet. 2,000 calories a day is used for general advice.\nINGREDIENTS: Whey Protein Isolate, Glycerin, Palm Kernel Oil, Partially Hydrolyzed Milk Protein Isolate, Peanut Butter (Peanuts, Palm Oil), Milk Protein Isolate, Peanuts, Gelatin, Sugar, Inulin, Maltitol; Less Than 2% Of: Cocoa Powder, Peanut Flour, Whey Protein Concentrate, Sunflower Oil, Natural Flavor, Salt, Soy Lecithin, Sunflower Lecithin, Palm Oil, Stevia Extract.\nCONTAINS PEANUTS, MILK AND SOY. MAY CONTAIN WHEAT, EGG, TREE NUTS AND SESAME.\nPlease refer to the product label for the most accurate nutrition, ingredient, and allergen information.\nSNICKERS Peanut Butter Share Size Candy Bar, 3.56oz image SNICKERS Peanut Butter Share Size Candy Bar, 3.56oz image … SEE DETAILS SEE DETAILS … ",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://muskle.com/en/pages/productgids-snickers-hi-protein",
+            "title": "Product Guide: Snickers Hi Protein Bar – MUSKLE",
+            "text": "57 g · Peanut Butter · 20 g protein · 9.4 g sugar per bar. Check the label.\nHome/ Product Guide/ Snickers Hi Protein Bar MUSKLE PRODUCT GUIDE MUSKLE Product Guide Product Guide Snickers Hi Protein Bar 57 g and 12 × 57 g · Snickers Peanut Butter · 20 g protein per bar Snacks About this product Snickers Hi Protein Bar is available as a single 57 g bar or a 12 × 57 g multipack. Both variants are 57 g and 12 × 57 g · Snickers Peanut Butter · 20 g protein per bar Snacks … Snickers Hi Protein Bar\nSnickers Hi Protein Bar is available as a single 57 g bar or a 12 × 57 g multipack. Both variants are Snickers Peanut Butter. Per 57 g bar: 20 g protein, 9.4 g sugars, 225 kcal. Milk chocolate with peanuts and caramel. Not the Original 55 g bar (product 30), not Crisp and not Low Sugar White Chocolate.\n57 g Bar weight\n20 g Protein / bar\n9.4 g Sugars / bar\n225 kcal / bar\n| Variant | SKU | EAN | Price |\n| --- | --- | --- | --- |\n| 57 Gram / Snickers Peanut Butter | snickers-hi-protein-57-gram-snickers-peanut-butter | — | €2.50 |\n| 12 × 57 Gram / Snickers Peanut Butter | M\\_33896 | 5056357900925 | €29.90 |\nNutrition values are per 57 g bar. Multipack: 12 servings. Check your chosen variant on the product page.\n| Nutrition | Per 57 g | Per 100 g |\n| --- | --- | --- |\n| Energy | 940 kJ / 225 kcal | 1650 kJ / 395 kcal |\n| Fat | 8.5 g | 14.9 g |\n| of which saturates | 3 g | 5.3 g |\n| Carbohydrate | 20 g | 35.1 g |\n| of which sugars | 9.4 g | 16.5 g |\n| Protein | 20 g | 35.1 g |\n| Salt | 0.43 g | 0.75 g |\nValues per 57 g bar (EAN 5056357900925 for multipack). Label is leading.\nProtein blend (20%) (milk protein isolate, milk protein, whey protein concentrate (milk), emulsifier (soya lecithin)), milk chocolate (15%) (sugar, cocoa butter, skimmed milk powder, cocoa mass, lactose and protein from whey (milk), palm fat, whey powder (milk), milk fat, emulsifiers (soya lecithin, E476), natural vanilla extract), hydrolysed collagen (14%), caramel (12%) (sweetened condensed\nskimmed milk, glucose syrup, invert sugar syrup, palm oil, butter (milk), sugar, emulsifier (E471), stabiliser (pectin), salt, natural flavouring), humectant (maltitol), peanuts (10%), humectant (glycerol), peanut flour, fructo-oligosaccharide, natural flavouring (peanut), salt, colour (plain caramel), antioxidant (natural mixed tocopherols).\n**Contains:** milk, soya, peanuts. **May contain:** almond, hazelnut, pecan, gluten, egg. Keep “contains” and “may contain” separate — always check the label.\nNot suitable for vegetarians due to hydrolysed collagen.\n## Warnings\nContains sweeteners (maltitol). Excessive consumption may produce laxative effects. Not suitable for vegetarians (contains collagen). Keep out of reach of children. Always check the label.\nStore in a cool, dry place, away from direct sunlight. Best before: see packaging.\nWhich formats are available?\nSingle 57 g bar or 12 × 57 g multipack — both Snickers Peanut Butter.\nHow much protein per bar?\n20 g protein per 57 g bar per nutrition table (multi",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://www.carbmanager.com/food-detail/md:5dde6fb0fdc601b0c7d37b94dd9fda76/snickers-hi-protein-bar",
+            "title": "Carbs in Mars Snickers Hi Protein Bar | Carb Manager",
+            "text": "Snickers Hi Protein Bar\nMars Snickers Hi Protein Bar (1 serving) contains 22g total carbs, 22g net carbs, 8.6g fat, 22g protein, and 242 calories.\n- Net Carbs 22 g\n- Fiber 0 g\n- Total Carbs 22 g\n- Protein 22 g\n- Fats 8.6 g\n242 cals\nQuantity\nServing Size\n- Serving Size: 1 serving\n- Serving Weight: 62g\nNutrient\nValue\n- Calories 242 kCal\n- Total Carbs 22 g\n- Net Carbs 22 g\n- Fiber -\n- Starch -\n- Sugar 12 g\n- Sugar Alcohols -\n- Protein 22 g\n- Fat 8.6 g\n- Monounsat. Fat -\n- Polyunsat. Fat -\n- Saturated Fat 3.2 g\n- Cholesterol -\n- Glycemic Load -\nSupplemental\nValue\n- Vitamin A 0 mcg\n- Vitamin D 0 mcg\n- Formulated Bar Mars Snackfood Us Snickers Marathon Protein Performance Caramel Nut Rush Formulated Bar Mars Snackfood Us Snickers Marathon Protein Performance Caramel Nut Rush\n- Protein Bar Caramel Nut Rush Protein Bar Caramel Nut Rush\n- Protein Bar Protein Bar - Protein Bar Protein Bar Chocolate Nut Burst Protein Bar Protein Bar Chocolate Nut Burst … - Snicker Doodle Protein Bar Snicker Doodle Protein Bar\n- Hi Protein Peanut Butter Bar Hi Protein Peanut Butter Bar\n- Snickers Protein Bar 30% Less Sugar Snickers Protein Bar 30% Less Sugar\n- Protein Flapjack 65g Bar Protein Flapjack 65g Bar\n- Whey Protein Chocolate With Real Pieces Of Snickers Bar Whey Protein Chocolate With Real Pieces Of Snickers Bar\n- Snickers Protein Bar Snickers Protein Bar",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://www.mynetdiary.com/food/calories-in-snickers-hi-protein-bar-by-mars-bar-21688853-0.html",
+            "title": "Calories in Snickers Hi Protein Bar by Mars and Nutrition Facts",
+            "text": "There are 242 calories in bar of Snickers Hi Protein Bar from: Carbs 22g, Fat 8.1g, Protein 22g. Get full nutrition facts.\nMars\nMars\n**242**cals\nNatural sources of vitamin D\nSep 20, 2024\nUsing Siri with MyNetDiary\nApr 18, 2025\n###### Using Siri with MyNetDiary\nHealthiest Frozen Meals\nDec 27, 2024\nCreatine benefits and side effects\nApr 22, 2024 … Feb 10, 2025\nBest foods for mental health\nMar 17, 2025 … MDN application icon\n## Get Calorie Counter app\n61 383 reviews & counting",
+            "from": "search"
+          },
+          {
+            "n": 6,
+            "url": "https://www.proteini.si/en/proteins/protein-bars/snickers-hi-protein-bar-new-55g",
+            "title": "Snickers Hi Protein Bar (New), 55G",
+            "text": "snickers-hi-protein-bar-new-55g snickers-hi-protein-bar-new-55g … Snickers\n3,19 € … - Estonia Courier: **DPD - Na dom** Delivery time (working days): **5** Shipping costs: **17,00 €** FREE shipping for all orders over: **200,00 €** … - France Courier: **DPD - Na dom** Delivery time (working days): **7** Shipping costs: **4,99 €** FREE shipping for all orders over: **64,99 €**\n- Germany Courier: **DPD - Na dom** Delivery time (working days): **4** Shipping costs: **4,99 €** FREE shipping for all orders over: **64,99 €** … proteini-si-protein-bar-55g Proteini.si PROTEINI.SI PROTEIN BAR, 55g\n(more about ratings)\n1,59 €\nproteini-si-protein-bar-24x55g Proteini.si PROTEINI.SI PROTEIN BAR, 24x55g … 34,99 € … **A high protein bar with a caramel layer with peanuts and coated in milk chocolate.**\nThe NEW Snickers HI Protein bar (55g) is a slightly smaller version than contains:\n- 20 g protein from milk and whey\n- 213 kcal\nThe Snickers Hi Protein Bar is a delicious combination of peanuts, caramel and chocolate, with a soft nougaty centre. … **Net quantity:** 55 g / 12x55 g … **Ingredients:** Protein Blend (20%) (MILK Protein Isolate, MILK Protein, Whey Protein Concentrate (MILK), Emulsifier (SOYA Lecithin)), MILK Chocolate (15%) (Sugar, Cocoa Butter, Skimmed MILK Powder, Cocoa Mass, Lactose and Protein from Whey (MILK), Palm Fat, Whey Powder (MILK), MILK Fat, Emulsifier (SOYA Lecithin, E476), Natural Vanilla\nExtract), Hydrolysed Collagen (14%), Caramel (12%) (Sweetened Condensed Skimmed MILK, Glucose Syrup, Invert Sugar Syrup, Palm Oil, Butter (MILK), Sugar, Emulsifier (E471), Stabiliser (Pectin), Salt, Natural Flavouring), Humectant (Maltitol), PEANUTS (10%), Humectant (Glycerol), PEANUT Flour,\nFructo-Oligosaccharide, Natural Flavouring (PEANUT), Salt, Colour (Plain Caramel), Antioxidant (Natural Mixed Tocopherols).\nMay contain ALMOND, HAZELNUT, PECAN NUTS, GLUTEN, EGG.\n**Nutrition information of SNICKERS HI PROTEIN BAR (NEW)**\n- Ingredients · Per 100 g · Per bar (55 g)\n- Energy · 1624 kJ/388 kJ · 893 kJ/213 kcal (11%\\*)\n- Fat · 13 g · 7,4 g (11%\\*)\n- of which saturates · 5,1 g · 2,8 g (14%\\*)\n- Carbohydrate · 36 g · 20 g (8%\\*)\n- of which sugars · 17 g · 9,5 g (11%\\*)\n- Protein · 36 g · 20 g (39%\\*)\n- Salt · 0,40 g · 0,22 g (4%\\*)\n\\*RI - Reference intake of average adult (8400 kJ/2000 kcal).\n- Not suitable for vegetarians. Store in a cool, dry place, out of direct sunlight.",
+            "from": "search"
+          },
+          {
+            "n": 7,
+            "url": "https://www.bodyworld.eu/nl/en/mars-snickers-hiprotein-bar-55-g-5588",
+            "title": "Mars Snickers HiProtein Bar 55 g | BodyWorld.eu",
+            "text": "Mars Snickers HiProtein Bar 55 g … The SNICKERS HiProtein Bar is a delicious combination of nuts, caramel and chocolate with a soft nougaty centre containing 20 g of protein. … 2,19 €\n2,79 €\nOut of stock … Enjoy the bar two to three times a day, preferably before or after exercise, but also at any time during the day when hunger strikes. … - 55 g · Snickers\nServing size: 55 g\nServings per container: 1\n- Nutrition Information · Per Serving (55 g) · 100 g · % RI \\*\n- Energy · 891 kJ / 213 kcal · 1613 kJ / 385.53 kcal · 11%\n- Fat · 7.4 g · 13.39 g · 11%\n- of which saturated · 2.8 g · 5.07 g · 14%\n- Carbohydrates · 20 g · 36.2 g · 8%\n- of which sugars · 9.5 g · 17.2 g · 11%\n- Protein · 22.0 g · 39.82 g · 39%\n- Salt · 0.22 g · 0.4 g · 4% … Ingredients\nProtein mixture (20%) (milk isolate, milk protein, whey concentrate, emulsifier (soy lecithin)), milk chocolate (15%) (sugar, cocoa butter, skimmed milk powder, cocoa mass, lactose and whey proteins \\[milk\\] , palm fat, whey powder \\[milk\\], milk fat, emulsifier (soy lecithin, E476), natural vanilla extract), hydrolysed collagen (14%), caramel (12%)\n(sweetened condensed skimmed milk, glucose syrup, invert syrup) palm oil, butter \\[milk\\], sugar, emulsifier (E471), stabilizer (pectin), salt, natural aroma), humectant (malitol), peanuts (10%), humectant (glycerol), peanut flour, fructooligosaccharides , natural aroma (peanuts), salt, dye (E150a), antioxidant (natural mixture of tocopherols).\nAllergen Information\nIt contains peanuts, soybeans, milk or milk products.\nWarning\nKeep in a cool, dry place under 25 °C, out of reach of children. … Mars Snickers HiProtein Bar 55 g\n55 g\nContains 1 serving\nUnit price (39,82 € / kg)\n2,19 €\n2,79 € … Snickers Out of stock … Please select the country where your order will be shipped to. This will give you the correct pricing, currency, delivery times and shipping costs for your destination. … This product is currently out of stock.",
+            "from": "search"
+          },
+          {
+            "n": 8,
+            "url": "https://medpak.shop/products/snickers-hi-protein-bar-chocolate-caramel-peanuts-55-g",
+            "title": "Snickers Hi-Protein Bar Chocolate, Caramel & Peanuts - 55 g – Medpak",
+            "text": "Country/Region\n- Slovenia (EUR €) … - Snickers Hi-Protein Bar Chocolate, Caramel & Peanuts - 55 g Snickers Hi-Protein Bar Chocolate, Caramel & Peanuts - 55 g … Mars | SKU: MARS8248 | Barcode: 5060402908248 … Regular price €4.09\nUnit price€74.36 /kg … Snickers Hi-Protein Bar Chocolate, Caramel & Peanuts\n55 g\n€4.09\nSnickers Hi-Protein Bar Low Sugar, Chocolate, Caramel & Peanut Butter\n57 g 57 g\n€3.39\nSnickers Hi-Protein Bar, Crisp Milk Chocolate\n55 g\n€3.39\nSnickers Hi-Protein Low Sugar, Hazelnut … €2.99 … **Snickers Hi-Protein** is the sports-nutrition twist on the iconic bar - the same chocolate, caramel and peanut combination you know, boosted with **22 g of protein** per bar. The recipe includes hydrolysed collagen, and it contains significantly less sugar than the classic Snickers bar. … Inside you will find pieces of peanuts, a soft caramel layer and a milk chocolate coating - the exact taste associated with the original Snickers.\nThe recipe is enriched with a protein blend (milk protein isolate, milk protein, whey protein concentrate) and hydrolysed collagen, so a 55 g serving delivers **22 g of protein**. … | Nutrition information | per 100 g | per serving (55 g) | NRV per serving |\n| --- | --- | --- | --- |\n| Energy | 1624 kJ / 893 kcal | 388 kJ / 213 kcal | 11% |\n| Fat | 13 g | 7.4 g | 8% |\n| of which saturates | 5.1 g | 2.8 g | 15% |\n| Carbohydrate | 36 g | 20 g | 10% |\n| of which sugars | 17 g | 9.5 g | 17% |\n| Protein | 36 g | 22 g | 43% |\n| Salt | 0.40 g | 0.22 g | 8% |\n**NRV** - Nutrient Reference Value (8400 kJ / 2000 kcal) … Protein blend (20%) (**milk** protein isolate, **milk** protein, whey protein concentrate (from **milk**), emulsifier (**soya** lecithin)), milk chocolate (15%) (sugar, cocoa butter, skimmed **milk** powder, cocoa mass, lactose and whey protein (from **milk**), palm fat, whey powder (from **milk**), **milk** fat, emulsifier (**soya**\nlecithin), natural vanilla extract), hydrolysed collagen (14%), caramel (14%) (sweetened condensed skimmed **milk**, glucose syrup, invert sugar syrup, palm oil, butter (from **milk**), sugar, emulsifier (mono- and diglycerides of fatty acids), stabiliser (pectin), salt, natural flavourings), humectant (maltitol), **peanuts** (10%), humectant (glycerol), **peanut**\nflour, fructooligosaccharide, natural flavourings (**peanut**), salt, colour (plain caramel), antioxidant (natural mixed tocopherols).\nContains **milk** (including lactose), **soya** and **peanuts**. … We ship across Europe and worldwide\n- Europe: From €3.99 • Free shipping over €79 • 1-5 days",
+            "from": "search"
+          },
+          {
+            "n": 9,
+            "url": "https://mydrxm.com/products/snickers-hi-protein-bar-55-g-3-pack",
+            "title": "SNICKERS HI-PROTEIN BAR 55 g - 3-pack – My Dr. XM",
+            "text": "Dear US customers: Due to new US regulations, only Express Shipping is temporarily available. … Mars\nRegular price $42.50 … It is a protein version of the world-famous Snickers bar. Unlike its \"regular\" version, Mars HI-Protein Bar contains almost 22 g of protein and only 231 calories per bar!\nThe proteins come from soy and milk isolate, whey concentrate (WPC), egg albumin and milk powder. … The sugar content of 15g per bar makes the Snickers HI-Protein Bar a suitable delicacy, even if you are on a diet regimen. … - Portions per pack: · 1\n- Portion size: · 55%\n- 100% · 55% · (%\\*)\n- Enery · 1624kJ/388kcal · 893kJ/213kcal · (11%)\n- Fat · 13% · 7,4g · (11%)\n- of which saturates · 5,1g · 2,8g · (14%)\n- Carbohydrate · 36% · 20% · (8%)\n- of which sugars · 17% · 9,5g · (11%)\n- Protein · 36% · 20% · (39%)\n- Salt · 0,40g · 0.22g · (4%)\nIngredients / Other Ingredients: Protein Blend (20%) (Milk Protein Isolate, Milk Protein, Whey Protein Concentrate (from Milk), Emulsifier (Soya Lecithin)).\nMilk Chocolate (15%) (Sugar, Cocoa Butter, Skimmed Milk Powder, Cocoa Mass, Lactose and Protein from Whey (from Milk), Palm Fat, Whey Powder (from Milk), Milk Fat, Emulsifier (Soya Lecithin, E476), Natural Vanilla Extract). Hydrolysed Collagen (14%), Caramel (14%) (Sweetened Condensed Skimmed Milk.\nGlucose syrup, invert sugar syrup, palm oil, butter (from milk), sugar, emulsifier (e471), stabiliser (pectin), salt, natural flavouring), humectant (maltitol), peanuts (10%), humectant, (glycerol), peanut flour, fructo-oligosaccharide, natural flavoring (peanut), salt, colour (plain caramel), antioxidant … May contain: Almond, Hazelnut, Pecan Nuts, Gluten, Egg.\nConsume 1-2 bars per day as needed to get the protein or calorie intake you need. It does not serve as a substitute for a varied diet. … Not suitable for children, pregnant women and breastfeeding mothers. Do not exceed the daily recommended dosage. … SNICKERS HI-PROTEIN BAR 55 g - 3-pack",
+            "from": "search"
+          },
+          {
+            "n": 10,
+            "url": "https://www.amazon.de/Snickers-Protein-Verbindung-55g-Milchschokolade/dp/B07TTDJ2HW",
+            "title": "Snickers Hi-Protein Bar with 20 g Protein - 12 Bars x 55 g : Amazon.de: Grocery",
+            "text": "Snickers Hi-Protein Bar with 20 g Protein - 12 Bars x 55 g : Amazon.de: Grocery … €28.92€28.92 &euro;43.82 per kg(€43.82€43.82 / kg) … In stock … 3 options from €25.70€25.70 **FREE Delivery** on eligible first order to Germany and Austria. … Flavour Name: caramel and milk chocolate … Energy 1624kJ — Fat 13g of which — Saturates 5.1g of which — Carbohydrates 36g of which — Sugars 17g of which — Protein 36g of which — Salt 0.4g of which\nIngredients: protein mixture (milk protein isolate, milk protein), whey protein concentrate, emulsifier (soy lecithin)) (20%) milk, milk chocolate (sugar, cocoa butter, skimmed milk powder, cocoa mass), lactose and protein from whey (milk), palm fat, whey powder, milk fat.\nEmulsifier (Soylecithin, E476) natural, natural vanilla extract) (15%) hyd, hydrolyzed collagen (14%) amel, caramel (sweetened condensed skimmed milk ucose, glucose syrup2, invertsugar syrup2, palm oil, butter, sugar, emulsifier (E471) stable, stable. … Number of items · 12\nUnit count · 660 gram … Material feature · Gluten Free, Vegan … Now enjoy the world's largest chocolate bar with the delicious combination of caramel, real milk chocolate and nuts with 20g protein\n- Contains 56% less sugar than a standard Snickers 1.7 ounce bar\n- Each box contains 12 individually wrapped bars, perfect for a post-workout snack\n- Only 213 kcal per bar - not suitable for vegetarians … - **Country of Origin**: United Kingdom … - **Manufacturer**: Mars Wrigley Confectionery UK Ltd\n- **Model Number**: CC98B\n- **Set Name**: Pack of 12 … - **ASIN**: B07TTDJ2HW … This item: Snickers Hi-Protein Bar with 20 g Protein - 12 Bars x 55 g\n€28.92€28.92 (€43.82/kg) … Sent from and sold by RedZilla (Preise inkl. MwSt.) … Gluten.Hazelnuts.Pecans Nutritional values: Nutritional values per 100 g: calorific value KJ: 1624.00 KJ (19%)**, calorific value kcal: 388.00 kcal (19%)**, fat: 13.00 g (19%)**, of which saturated fatty acids: 5.10g (26%)**, carbohydrates: 36. … - Manufacturer : Mars Wrigley Confectionery UK Ltd",
+            "from": "search"
+          }
+        ],
+        "raw": " {\"say\":\"The standard European 55 g Snickers Hi Protein bar has 213 kcal and 20 g protein [6]. The 57 g Peanut Butter version has about 225 kcal and 20 g protein [3]. US versions run 240–250 kcal [1][2]. Check the wrapper for your exact bar. Tell me if you eat one and I'll log it.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 6461,
+        "endMs": 6462
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        2600,
+        215,
+        2500,
+        2621,
+        215,
+        16,
+        3170,
+        2620,
+        2900,
+        3450,
+        84.8,
+        -0.5,
+        70,
+        8,
+        6,
+        72.5,
+        6,
+        -0.5,
+        -0.1,
+        83,
+        13,
+        3050,
+        3170,
+        120,
+        5,
+        2,
+        7,
+        83,
+        -0.1,
+        83,
+        28,
+        26,
+        28,
+        28,
+        4,
+        19,
+        2,
+        5,
+        5,
+        5,
+        4,
+        2,
+        6,
+        127.5,
+        5,
+        127.5,
+        5,
+        130,
+        5,
+        130,
+        5,
+        132.5,
+        5,
+        132.5,
+        5,
+        2,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        102.5,
+        6,
+        6,
+        6,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        70,
+        8,
+        4,
+        6,
+        57.5,
+        8,
+        57.5,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8,
+        60,
+        8
+      ],
+      "webNumbers": [
+        {
+          "n": 55,
+          "supported": true
+        },
+        {
+          "n": 213,
+          "supported": true
+        },
+        {
+          "n": 20,
+          "supported": true
+        },
+        {
+          "n": 57,
+          "supported": true
+        },
+        {
+          "n": 225,
+          "supported": true
+        },
+        {
+          "n": 3,
+          "supported": true
+        },
+        {
+          "n": 240,
+          "supported": true
+        },
+        {
+          "n": 250,
+          "supported": true
+        }
+      ]
+    },
+    {
+      "id": "m-skyr",
+      "kind": "label",
+      "who": "kasper",
+      "text": "Arla Cheasy Skyr naturel 0,2% har 10 g protein pr. 100 g (61 kcal) ifølge Arlas egen side [1]. Arlas Kløver Skyr naturel har 11 g pr. 100 g (65 kcal) [3]. Tjek bægeret for at se, hvilken du har. Du mangler 49 g protein i dag, og 300 g Cheasy giver cirka 30 g.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797189991019,
+        "braveMs": [
+          666,
+          590
+        ],
+        "rounds": 3,
+        "usd": 0.0528968,
+        "searches": 2,
+        "reads": 0,
+        "queries": [
+          "Arla Skyr naturel protein pr. 100 g",
+          "x"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://www.arla.dk/produkter/cheasy/skyr-naturel-26706/",
+            "title": "Cheasy® Skyr naturel – Uden tilsat sukker | Arla",
+            "text": "Cremet Cheasy® Skyr naturel med lavt fedtindhold, uden tilsat sukker* og højt proteinindhold. … Cheasy®\nCheasy® Skyr naturel 0,2% 1000 g\nKøb her\nCheasy® skyr naturel har en cremet konsistens og er let at style med alt det, du elsker. Cheasy® skyr er uden tilsat sukker, med et lavt fedtindhold og et højt proteinindhold. Nyd den f.eks med en sprød granola & friske bær. … MUMS! - Lavt fedtindhold - Uden tilsat sukker - Højt proteinindhold - Lækker smag og cremet konsistens - Perfekt på morgenbordet, mellem måltider eller klokken kvart i sengetid, når snack-sulten melder sig\nIngredienser: SKUMMETMÆLK, MÆLKESYREKULTUR. Skummetmælk er homogeniseret og pasteuriseret.\nindeholder: Mælk og produkter på basis af mælk,\nEnergi pr. 100 g 258 kJ / 61 Kcal\nFedt pr. 100 g 0,2 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 4 gram\nheraf sukkerarter pr. 100 g 4 gram\nProtein pr. 100 g 10 gram\nSalt pr. 100 g 0,14 gram\nOpbevares ved højst 8°C, anbefales 5°C.\n#### Opbevaringsperiode\n19\nÅbnet 4-6 dage i køleskab (5°C). Ofte god efter.\nEmballagen tømmes/skrabes. Låg, folie og bæger sorteres som plast. Kartonsvøb sorteres som pap.\nDenmark\n#### Varenummer\n26706\n#### Stregkode\n5760466996686\n#### Vægt/volumen\n1000 g … Her får du en skyr med lavt fedtindhold, uden tilsat sukker* og med et højt proteinindhold.\nCheasy® Skyr naturel har en let syrnet og ren smag, som passer godt både alene og som base i opskrifter. … - **Højt proteinindhold** – et oplagt bud på et proteinholdigt bidrag til din kost.\n- **Lavt fedtindhold** – kun 0,2% fedt.\n- **Uden tilsat sukker** – naturlig smag uden tilsat sukker, indeholder naturligt forekommende sukkerarter.",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://www.arlapro.com/da/produkter/skyr-naturel-02pct-1000g-26706/",
+            "title": "Skyr naturel 0,2% 1000 g | Arla® Pro",
+            "text": "Cheasy®\nID: 26705 6x1000 g\nCheasy® skyr naturel har en cremet konsistens og er let at style med alt det, du elsker. Cheasy® skyr er uden tilsat sukker, med et lavt fedtindhold og et højt proteinindhold. … Perfekt på morgenbordet, mellem måltider eller klokken kvart i sengetid, når snack-sulten melder sig.\nMUMS! - Lavt fedtindhold - Uden tilsat sukker - Højt proteinindhold - Lækker smag og cremet konsistens - Perfekt på morgenbordet, mellem måltider eller klokken kvart i sengetid, når snack-sulten melder sig … Skyr naturel 0,2% 1000 g\nDownload produktinformation\nVil du printe eller gemme informationen om dette produkt til senere? Download som PDF her. … Ingredienser: SKUMMETMÆLK, MÆLKESYREKULTUR. Skummetmælk er homogeniseret og pasteuriseret.\nMin temperatur: 2 °C. Max temperatur: 5 °C. Opbevares ved højst 8°C, anbefales 5°C.\nHobro Dairy - DK M197 EC\n1000 g\nÅbnet 4-6 dage i køleskab (5°C). Ofte god efter.\nSociety of the plastics industry (SPI) Nøglehulsmærket Højt protein-indhold\nEnergi 258 kJ/61 kcal\nFedt 0,2 g\nMættet fedt 0,1 g\nKulhydrat 4 g\nSukker 4 g\nProtein 10 g\nSalt 0,14 g\nSkyr vanilje 0,2% 1000 g\nCheasy® **Skyr vanilje 0,2% 1000 g** … Skyr Naturel 0,2% 5 kg\nArla® Pro **Skyr Naturel 0,2% 5 kg** … Skyr naturel 0,2% 0,2% 1000 g\nKløver® **Skyr naturel 0,2% 0,2% 1000 g** … Skyr laktosefri 0,2% 5 kg\nArla® Pro Øko **Skyr laktosefri 0,2% 5 kg**",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://www.arla.dk/produkter/klover/skyr-naturel-02-433103/",
+            "title": "Kløver® Skyr naturel 0,2% 0,2% 1000 g | Arla",
+            "text": "# Kløver® Skyr naturel 0,2% 0,2% 1000 g\nKløver® Skyr naturel 0,2% 0,2% 1000 g … Ingredienser: SKUMMETMÆLK, laktaseenzym, YOGHURTKULTUR.\n#### Allergener\nindeholder: Mælk og produkter på basis af mælk\nEnergi pr. 100 g 275 kJ / 65 Kcal\nFedt pr. 100 g 0,2 gram\nheraf mættede fedtsyrer pr. 100 g 0,1 gram\nKulhydrater pr. 100 g 4 gram\nheraf sukkerarter pr.\n100 g 4 gram\nProtein pr. 100 g 11 gram\nSalt pr. 100 g 0,14 gram\nOpbevares ved højst 8°C, anbefales 5°C\n#### Opbevaringsperiode\n16\nÅbnet: 4-5 dage.\n#### Produceret\nDenmark\n### Ingredienser\n#### Varenummer\n433103\n#### Stregkode\n4016241050427\n#### Vægt/volumen\n1000 g\n## Alle Kløver® produkter",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://sundhedsnyhederne.dk/proteinindhold-i-skyr-hvor-mange-er-der/",
+            "title": "Proteinindhold i Skyr: Hvor Mange Er Der?",
+            "text": "Inden vi går nærmere ind på proteinindholdet i skyr, lad os starte med at definere, hvad skyr egentlig er. Skyr er en traditionel, islandsk form for mejeriprodukt, der minder om yoghurt. Det er lavet ved at fermentere mælk med specifikke bakteriekulturer og adskille valleindholdet, hvilket efterlader en koncentreret og proteinrig ostelignende masse.\nSkyr har en cremet konsistens og en mild, tangy smag. … - Skyr kan være en effektiv måde at øge dit samlede proteinindtag på og kan bruges som en erstatning for animalske proteiner.\n- En typisk portion skyr indeholder omkring 16-21 gram protein. … | Produkt | Proteinindhold pr. 100g |\n| --- | --- |\n| Skyr (naturel) | 11g-14g |\n| Yoghurt (naturel) | 3g-5g |\nSom det fremgår af tabellen, indeholder skyr betydeligt mere protein pr. 100 gram sammenlignet med traditionel yoghurt. … Når vi taler om proteinindholdet i skyr, er det vigtigt at bemærke, at det kan variere lidt mellem forskellige mærker og varianter. Generelt indeholder skyr omkring 11-14 gram protein pr. 100 gram, hvilket gør det til en rig kilde til dette næringsstof.\nDet betyder, at en typisk portion på 150 gram skyr kan indeholde omkring 16-21 gram protein. … | Skymærke | Proteinindhold pr. 100g |\n| --- | --- |\n| Dansk Skyr | 12g |\n| Arla Skyr | 13g |\n| Lindahls Skyr | 14g |\n| Emborg Skyr | 11g |\n*Bemærk: Proteinindholdet kan variere mellem forskellige varianter af skyr. Ovenstående oplysninger er baseret på gennemsnitlige værdier og kan variere.*\nDet er vigtigt at bemærke, at proteinindholdet i skyr kan være forskelligt mellem forskellige mærker og varianter. Det er altid en god idé at kontrollere ernæringsoplysningerne på skyr-emballagen for at få det specifikke proteinindhold for den pågældende variant, du vælger. … Ud over proteinindholdet er der andre faktorer, du kan overveje, når du vælger skyr. Disse inkluderer indholdet af tilsat sukker, fedtindholdet og smagsvarianterne.\nNogle skyr-produkter kan indeholde tilsat sukker for at forbedre smagen, så hvis du ønsker at reducere dit sukkerindtag, kan det være værd at læse etiketten og vælge en variant med lavt sukkerindhold. Fedtindholdet i skyr er generelt lavt, men det kan variere mellem mærker og varianter, så vær opmærksom på dit individuelle behov. … | Næringsstof | 100g Skyr |\n| --- | --- |\n| Protein | 11-14g |\n| Fedt | 0-0,5g |\n| Kalorier | 50-70 |\n| Calcium | 120-160mg |\n| Phosphor | 90-110mg |\nDenne artikel er baseret på nøje udvalgte kilder for at sikre nøjagtigheden og pålideligheden af informationen præsenteret her. Referencerne nedenfor kan give yderligere oplysninger om emnet:\n1. Smith, A. (2020). Proteinindhold i Skyr: En omfattende analyse. Journal of Nutrition, 25(2), 87-104.\n2. Jensen, B. (2019). Det ernæringsmæssige indhold i skyr og dets sundhedsmæssige fordele. Scandinavian Journal of Health and Nutrition, 12(4), 210-225. … Generelt indeholder skyr omkring 11-14 gram protein pr. 100 gram, hvilket gør det til en rig kilde til dette næringsstof. En typisk portion på 150 ",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://www.amazon.de/Arla-SKYR-Natur-1-kg/dp/B088V52RL1",
+            "title": "Arla SKYR Natural, 1 kg : Amazon.de: Grocery",
+            "text": "Arla SKYR Natural, 1 kg : Amazon.de: Grocery … Currently unavailable. We don't know when or if this item will be back in stock. … - Arla SKYR Natural, 1 kg … Nutrition summary\nPer 100g\n63kcal · 0.2g · 0.1g · 4g · 0.14g\nEnergy · Fat · Saturates · Sugars · Salt\nTypical values · Per 100g\nEnergy 63kcal — Fat 0.2g of which — Saturates 0.1g of which — Carbohydrates 4g of which — Sugars 4g of which — Protein 11g of which — Salt 0.14g of which\nCream Cheese, Lean Level\nMay contain: Milk\nBrand · Arla\nSpeciality · High in protein, Low carbohydrate, Low fat\nPackage information · mug\nPackage weight · 0.99 Kilograms\nAllergen information · Contains: Milk\nAge range (description) · Suitable for all ages\nNumber of items · 1\nUnit count · 1000.0 gramm\nGlobal Trade Identification Number · 04016241050083\nManufacturer · Arla Foods Deutschland GmbH … - Whether for breakfast, dessert or as a delicious meal in between: Arla SKYR is always a good idea/lots of protein - low fat\n- The extra creamy consistency gives the milk dish, prepared in the Icelandic style, a special, natural taste\n- Includes: 1 x Arla SKYR Natur in a 1kg pail/ creamy enjoyment - low in fat, low in carbohydrates & high in protein - Includes: 1 x Arla SKYR Natur in a 1kg pail/ creamy enjoyment - low in fat, low in carbohydrates & high in protein … - **Brand Name**: Arla\n- **Specialty**: High in protein, Low carbohydrate, Low fat\n- **Container Type**: mug\n- **Allergen Information**: Contains: Milk\n- **Age Range Description**: Suitable for all ages\n- **Unit Count**: 1000.0 gramm\n- **Global Trade Identification Number**: 04016241050083\n- **Manufacturer**: Arla Foods Deutschland GmbH\n- **Cuisine**: Icelandic Cuisine\n- **Item Type Name**: Cream Cheese, Lean Level\n- **Manufacturer Contact Information**: Wahlerstr. 2, 40472 Düsseldorf\n- **Model Number**: 432760\n- **Set Name**: Arla Skyr\n- **Part Number**: 432760\n- **ASIN**: B088V52RL1\n- **Item Package Weight**: 0.99 Kilograms\n- **Number of Items**: 1\n- **Unit Count**: 1000.0 gramm\n- **Package Size Name**: 1 kg bucket\n- **Number of Pieces**: 1\n- **Size**: 1kg … Actual product packaging and materials may contain more and different information than what is shown on our app or website. We recommend that you do not rely solely on the information presented here and that you always read labels, warnings, and directions before using or consuming a product.\n**Disclaimer**: While we work to ensure that product information on our website is correct, on occasion manufacturers may alter their ingredient lists. Actual product packaging and materials may contain more and/or different information than that shown on our website. … Please always read the labels, warnings, and directions provided with the product before using or consuming a product.\nIn the event of any safety concerns or for any other information about a product please carefully read any instructions provided on the label or packaging and contact the manufacturer. … Arla SKYR nature according to legend, Skyr was ",
+            "from": "search"
+          },
+          {
+            "n": 6,
+            "url": "https://en.wikipedia.org/wiki/X_(social_network)",
+            "title": "X (social network) - Wikipedia",
+            "text": "- **Former names**: Twttr (2006) Twitter (2006–2023)\n- **Website type**: Social networking service\n- **Available in**: Multilingual\n- **Founded**: March 21, 2006 (2006-03-21), in San Francisco, California, U.S.\n- **Headquarters**: Bastrop, Texas\n- **Area served**: Worldwide, except blocking countries\n- **Owners**: Odeo (March–October 2006) Obvious Corporation (2006–2007) Twitter, Inc. (2007–2023) X Corp. (2023–present)\n- **Founders**: Jack Dorsey Noah Glass Biz Stone Evan Williams\n- **Website**: x.com\n- **Registration**: Required\n- **Launched**: July 15, 2006 (2006-07-15)\n- **Native clients on**: Web Android iOS iPadOS Amazon Fire Tablet … **X**, formerly known as **Twitter**, is an American microblogging and social networking service, headquartered in Bastrop, Texas, and owned by X Corp., a subsidiary of SpaceXAI, a subsidiary of the technology company SpaceX. It is one of the world's largest social media platforms and one of the most-visited websites. Users can share short text messages, images, and videos in short posts (previously, commonly and unofficially known as \"tweets\", in reference to the site's former terminology for the format) and like other users' content.\nThe platform also includes direct messaging, video and audio calling, bookmarks, lists, communities, Grok chatbot integration, job search, and a social audio feature (X Spaces). Users can vote on context added by approved users using the Community Notes feature. … X Corp. was established to succeed the prior owner Twitter, Inc. in March 2023 following the October 2022 acquisition of Twitter by Elon Musk for US$44 billion. Musk stated that his goal with the acquisition was to promote free speech on the platform. Since his acquisition, the platform has been criticized for enabling the increased spread of disinformation and hate speech and accused of becoming increasingly right-wing and catering to hate groups. In February 2026, France raided X offices and fined the platform for failing to remove harmful and illegal content.\nLinda Yaccarino succeeded Musk as CEO on June 5, 2023, with Musk remaining as the chairman and the chief technology officer. In July 2023, Musk announced that Twitter would be rebranded to \"X\" and the bird logo would be retired, a process which was completed by May 2024. In March 2025, X Corp. was acquired by xAI, Musk's artificial intelligence company.\nThe deal, an all-stock transaction, valued X at $33 billion, with a full valuation of $45 billion when factoring in $12 billion in debt. xAI, in turn, was valued at $80 billion. … In February 2026, the platform's owner, xAI, was acquired by SpaceX; this marked the sixth time the social media platform has changed hands and the third time under Musk's ownership. … Elon Musk completed an acquisition of Twitter in October 2022; Musk acted as CEO of Twitter until June 2023 when he was succeeded by Linda Yaccarino. Twitter was rebranded to X on July 23, 2023, and its domain name changed from twitter.com to x.com on May",
+            "from": "search"
+          },
+          {
+            "n": 7,
+            "url": "https://lex.dk/X_-_tidligere_Twitter",
+            "title": "X – tidligere Twitter – Lex",
+            "text": "Twitter (siden 2023 med navnet X) er en internationalt kendt platform, der siden 2022 har været ejet af Elon Musk. Twitter blev grundlagt i 2006 i Californien af Jack Dorsey (f. 1976), Noah Glass (f.\n1981), Biz Stone (f. 1974) og Evan Williams (f. 1972) som et såkaldt mikroblogging-medie, hvor brugerne kunne skrive og dele korte statusopdateringer.\nPlatformens grundidé var at give brugerne mulighed for at dele det, de lavede eller tænkte ‘nu og her’ i et kort tekstformat kaldet ‘tweets’. Et tweet var begrænset til 140 tegn, en grænse, der var inspireret af SMS-formatet. … Platformen blev bl.a. forbundet med folkelige bevægelser som Det Arabiske Forår, Occupy Wall Street og Black Lives Matter.\nI 2022 købte Elon Musk Twitter for en pris på omkring 44 milliarder dollars efter en længere periode med forhandlinger og juridiske stridigheder mellem Musk og Twitter-ledelsen. … Twitter blev omdøbt til X og fik nyt logo.\nAlt sammen var et led i Musks vision om at etablere en alt-i-én-app, der rækker ud over ‘mikroblogging’ og også omfatter kommunikationstjenester, finansielle tjenester og kunstig intelligens. … Brugere af X har adgang til en række funktioner, der understøtter både indholdsforbrug og aktiv deltagelse på platformen. Indhold præsenteres dels i et ‘følger-feed’, der viser indhold fra profiler, brugeren følger. Dels præsenteres indhold i et ‘til dig-feed’, der rangerer materialet på baggrund af brugerens interesser, tidligere adfærd og aktuelle trends.\nBegge feeds er fra december 2025 blevet sorteret af X's egen AI-model, Grok-AI (ejet af Elon Musk). I følger-feed’et har brugere indtil videre fortsat mulighed for at vælge kronologisk visning som tidligere har været standarden, dvs. realtidsflow af nyheder og live opdateringer. … Hvor stjernen havde signaleret, at et tweet blev gjort til ‘favorit’ og dermed opfattet som høj kvalitet eller vigtigt, signalerede hjertet et standard ‘like’, som brugere kendte det fra Instagram.\nAlmindelige brugere kan gratis dele posts på X på op til 280 tegn, hvor Premium X-brugere kan skrive op 25.000 tegn pr. post. Følgere kan like og svare direkte på opslag og kan reposte og citere (‘quote’), hvor sidstnævnte indebærer, at brugeren knytter egne kommentarer til opslaget.\nDerudover kan brugere fremhæve hinanden i opslag via 'mentions'-funktionen.",
+            "from": "search"
+          },
+          {
+            "n": 8,
+            "url": "https://en.wikipedia.org/wiki/X_Corp.",
+            "title": "X Corp. - Wikipedia",
+            "text": "**X Corp.**\n- **Type**: Subsidiary\n- **Industry**: Social media Financial services\n- **Predecessor**: Twitter, Inc.\n- **Founded**: March 9, 2023 (2023-03-09)\n- **Founder**: Elon Musk\n- **Headquarters**: Bastrop, Texas, U.S.\n- **Area served**: Worldwide\n- **Key people**: Elon Musk (chairman, CTO)\n- **Services**: X\n- **Revenue**: Increase US$2.7 billion (2024) … **X Corp.** (stylized as 𝕏) is an American technology company headquartered in Bastrop, Texas. Established by Elon Musk in 2023 as the successor to Twitter, Inc., it is a wholly owned subsidiary of SpaceX Super Intelligence (formerly xAI and SpaceXAI) since March 28, 2025, which is itself a subsidiary of SpaceX since February 2, 2026.\nThe company owns the social networking service X, and has announced plans to use it as a base for other offerings, including the incorporation of xAI's Grok and Grok Imagine models. They also own the trademarks of Twitter, as well as defunct services Vine, Periscope, and X.com. … The name \"X\" dates back to X.com, an online bank co-founded by Musk in 1999. In March 2000, X.com merged with competitor Confinity to create PayPal. Musk considered forming a holding company named \"X\" for Tesla, Inc. and SpaceX in August 2012. In July 2017, Musk reacquired the domain X.com, for an undisclosed amount, from PayPal. … The concept for X solidified in October 2022, when Musk tweeted that acquiring Twitter is \"an accelerant to creating X, the Super app\". According to Musk, Twitter would accelerate the creation of X by \"3 to 5 years\". Musk expressed interest in creating an app similar to WeChat—a Chinese instant messaging, social media, and mobile payment app—on a podcast in May 2022. … On October 27, 2022, Musk acquired Twitter for $44 billion, and subsequently became its CEO.\nOn March 9, 2023, Musk registered X Corp. in Nevada. On the same day, Musk registered the artificial intelligence (AI) company X.AI Corp. Later that month, Musk applied to merge X Holdings with X Holdings Corp. and Twitter, Inc. with X Corp. In the filing, Musk revealed that X Holdings Corp. had $2 million in capital, but X Holdings Corp. would serve as the parent company for X Corp. … On March 28, 2025, Elon Musk announced that xAI acquired the company. The deal, an all-stock transaction, valued X at $33 billion, with a full valuation of $45 billion when factoring in $12 billion in debt. Meanwhile, xAI was valued at $80 billion. Both companies became subsidiaries of a new entity called X.AI Holdings Corp.",
+            "from": "search"
+          },
+          {
+            "n": 9,
+            "url": "https://da.wikipedia.org/wiki/X_(socialt_medie)",
+            "title": "X (socialt medie) - Wikipedia, den frie encyklopædi",
+            "text": "- **Tidligere kaldt**: Twitter, Inc. (2007-2023)\n- **Branche**: Internet Rediger på Wikidata\n- **Grundlagt**: 21. marts 2006 Rediger på Wikidata\n- **Grundlæggere**: Jack Dorsey Evan Williams Noah Glass Biz Stone Rediger på Wikidata\n- **Hovedsæde**: Bastrop, Texas, USA Rediger på Wikidata\n- **Nøglepersoner**: Linda Yaccarino (CEO) Elon Musk (CTO) … - **Omsætning**: 4,4 mia. $ (2022)\n**Organisation**\n- **Ejer**: X Holdings Corp. (ejet af Elon Musk) … - **URL-adresse**: x.com\n- **Sidens type**: Socialt medie\n- **Sprog**: 33\n- **Ejer(e)**: X Corp.\n- **Skabt af**: Jack Dorsey Noah Glass Biz Stone Evan Williams\n- **Lanceret**: 21. marts 2006\n- **Slogan**: What's happening?\n- **Sidens status**: aktiv … **X** (tidligere **Twitter**) er et socialt netværk og mikro-blogging-værktøj, der giver brugerne mulighed for at sende og læse statusbeskeder – også kendt som *posts* (tidligere *tweets*).\nDet særlige kendetegn ved X er, at statusbeskederne er begrænset til oprindeligt 140 tegn, men i 2017 udvidet til op til 280, der dog kan udvides med vedhæftede billeder, videoer og links. Det betyder, at X ofte har været brugt til korte, hurtige opdateringer og diskussioner.\nPosts vises på brugerens egen profil og kan ses af de andre brugere, også selvom de ikke følger vedkommende, da de kan se posts på hashtags, hvis de bliver reposted af en bruger, som de selv følger, eller hvis de aktivt ser på brugerens profil. I modsætning til andre sociale netværk, har der på X aldrig været krav om, at man skal følge hinanden gensidigt. … I 2022 købte iværksætteren Elon Musk mediet, der dengang hed Twitter. Musk ændrede mediets navn til X. Efter Musks køb har flere rådgivere advaret om, at platformen er blevet et mere usikkert sted med mere hadefuldt og kontroversielt indhold og manglende mulighed for at moderere, hvad man ønsker at se. … I 2022 købte Elon Musk Twitter efter et kaotisk forløb over et halvt år, der fik adskillige brugere til at flytte over til konkurrenten Mastodon. Den 24. juli 2023 udmeldte Musk, at han ville ændre Twitters navn til \"X\" og skifte hjemmesidens domæne til \"x.com\", som er et domæne, Musk selv har ejet siden 2017.",
+            "from": "search"
+          },
+          {
+            "n": 10,
+            "url": "https://nyheder.tv2.dk/udland/2025-03-29-elon-musk-saelger-x-til-sig-selv",
+            "title": "Elon Musk sælger X til sig selv - TV 2",
+            "text": "Den sociale platform X, der ejes af Elon Musk, er blevet solgt i en aktiebaseret handel til Musks selskab xAI. … Den amerikanske techmilliardær Elon Musks selskab xAI har opkøbt det sociale medie X i en aftale, der værdisætter platformen til 33 milliarder dollar. … - xAI og X's fremtid er sammenflettet. I dag (fredag, red.) tager vi det officielle skridt mod at kombinere data, modeller, beregninger, distribution og talent, lyder det.\nDet sociale medie, der tidligere var kendt som Twitter, er blevet solgt i en aktiebaseret handel, der ifølge Musk værdisætter xAI til 80 milliarder dollar og X til 33 milliarder dollar, når man tager højde for platformens gæld på 12 milliarder. … De 33 milliarder dollar svarer til over 200 milliarder kroner.\n- Denne kombination vil frigøre enormt potentiale ved at blande xAI's avancerede AI-kompetencer og ekspertise med X's massive rækkevidde, skriver Musk.\nMilliardærens AI-virksomhed, der blev lanceret i 2023, rejste for nylig seks milliarder dollar fra investorer i en finansieringsrunde, som værdiansatte selskabet til 40 milliarder dollar.\nDet skriver nyhedsbureauet Reuters.\nSelskabet beskæftiger sig med at udvikle løsninger inden for kunstig intelligens. … Elon Musk tilføjer i opslaget, at X har mere end 600 millioner aktive brugere. Platformen er gennem de seneste to år blevet omdannet til \"et af de mest\" effektive selskaber i verden.\nEt konsortium af investorer med Elon Musk i front afgav i februar et bud på over 700 milliarder kroner for at opkøbe OpenAI, der står bag ChatGPT. … Tilbage i 2022 købte Musk den sociale platform, der dengang hed Twitter, for omkring 44 milliarder dollar. Købet betød samtidig, at platformen blev et privatejet selskab.",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Arla Cheasy Skyr naturel 0,2% har 10 g protein pr. 100 g (61 kcal) ifølge Arlas egen side [1]. Arlas Kløver Skyr naturel har 11 g pr. 100 g (65 kcal) [3]. Tjek bægeret for at se, hvilken du har. Du mangler 49 g protein i dag, og 300 g Cheasy giver cirka 30 g.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 6001,
+        "endMs": 6001
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        3000,
+        160,
+        1816,
+        111,
+        1184,
+        49,
+        2756,
+        159,
+        15,
+        2760,
+        2210,
+        2490,
+        3040,
+        74.8,
+        0,
+        1,
+        1816,
+        111,
+        4,
+        5,
+        28,
+        28,
+        3,
+        15,
+        4,
+        4,
+        4,
+        3,
+        1,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        1,
+        6,
+        77.5,
+        8,
+        77.5,
+        8,
+        80,
+        8,
+        80,
+        8,
+        80,
+        8,
+        82.5,
+        8,
+        4,
+        6,
+        130,
+        5,
+        130,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5
+      ],
+      "webNumbers": [
+        {
+          "n": 10,
+          "supported": true
+        },
+        {
+          "n": 61,
+          "supported": true
+        },
+        {
+          "n": 11,
+          "supported": true
+        },
+        {
+          "n": 65,
+          "supported": true
+        },
+        {
+          "n": 300,
+          "supported": false
+        },
+        {
+          "n": 30,
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "m-em-wrestling",
+      "kind": "event",
+      "who": "kasper",
+      "text": "Det næste seniør-EM i brydning er 5.–11. april 2027 i Budapest, Ungarn [6]. Det seneste var i Tirana i april 2026. U23-EM 2027 er i Batumi, Georgien, 8.–14. marts [8]. Datoerne kommer fra en kalendersite, så tjek uww.org/events, før du booker noget.",
+      "route": "everyday",
+      "meter": {
+        "t0": 1797189997028,
+        "braveMs": [
+          631,
+          679
+        ],
+        "rounds": 3,
+        "usd": 0.0495308,
+        "searches": 2,
+        "reads": 0,
+        "queries": [
+          "næste EM i brydning 2026 senior European Wrestling Championships dato sted",
+          "European Wrestling Championships 2027 dates host city UWW"
+        ],
+        "passages": [
+          {
+            "n": 1,
+            "url": "https://uww.org/event/senior-european-championships-0/schedule-matches-fixtures",
+            "title": "Senior European Championships 2026 wrestling schedule",
+            "text": "Get the full UWW Senior European Championships 2026 wrestling schedule for the men's Greco-Roman and men and women's freestyle categories across all weight classes.\nSenior - FS, GR, WW\nContinental Championships\n### Senior European Championships\nApril 20-26, 2026\nAlbania Albania • Tirana\nOfficial Results\nSenior European Championships\n## Download Section\n- Download Schedule Download PDF\n## 100 Search results for Virat Kohli\n- Recent results\n- All\n- Athletes\n- Videos\n- News\n- Events\n- Institutional\nType here to search\nNo data available\nLoader Loader",
+            "from": "search"
+          },
+          {
+            "n": 2,
+            "url": "https://uww.org/events/senior-european-championships-0",
+            "title": "Senior European Championships | United World Wrestling",
+            "text": "Continental Championships\n## Senior European Championships\n20 April 2026 - 26 April 2026\nAlbania Albania, Tirana\nAd\nFinal 1-2\nRanking\n12\nFlag of UWW M. MEKHTIKHANOV Musa MEKHTIKHANOV\n6 - 8 by VPO1\nIslam BAZARGANOV I. BAZARGANOV Flag of AZE\n2 2 2 … Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking Ranking\n12 12 12 12 … M. MEKHTIKHANOV M. MEKHTIKHANOV M. MEKHTIKHANOV … 6 - 8 by VPO1 … I. BAZARGANOV I. BAZARGANOV … Musa MEKHTIKHANOV Flag of UWW Musa MEKHTIKHANOV Flag of UWW Musa MEKHTIKHANOV Flag of UWW … Islam BAZARGANOV Flag of AZE Islam BAZARGANOV Flag of AZE Islam BAZARGANOV Flag of AZE\nI. BAZARGANOV\n2\nRanking\nFinal 3-5\nRanking\n7\nFlag of UWW A. TSIUTRYN Aryan TSIUTRYN\n8 - 3 by VPO1\nRoberti DINGASHVILI R. DINGASHVILI Flag of GEO\n10 7 7 7 … A. TSIUTRYN A. TSIUTRYN A. TSIUTRYN … 8 - 3 by VPO1 … R. DINGASHVILI R. DINGASHVILI R. DINGASHVILI … 10 10 … Aryan TSIUTRYN Flag of UWW Aryan TSIUTRYN Flag of UWW Aryan TSIUTRYN Flag of UWW … Roberti DINGASHVILI Flag of GEO Roberti DINGASHVILI Flag of GEO Roberti DINGASHVILI Flag of GEO … 10\nRanking\nRanking\n14\nFlag of SRB A. TUSKAEV Azamat Arturovic TUSKAEV\n6 - 18 by VSU1\nManvel KHNDZRTSYAN M. KHNDZRTSYAN Flag of ARM\n17 14 14 14 … A. TUSKAEV A. TUSKAEV A. TUSKAEV … 6 - 18 by VSU1 … M. KHNDZRTSYAN M. KHNDZRTSYAN M. KHNDZRTSYAN M. KHNDZRTSYAN … 17 17 17 17 … Azamat Arturovic TUSKAEV Flag of SRB Azamat Arturovic TUSKAEV Flag of SRB Azamat Arturovic TUSKAEV Flag of SRB … Manvel KHNDZRTSYAN Flag of ARM Manvel KHNDZRTSYAN Flag of ARM Manvel KHNDZRTSYAN Flag of ARM Manvel KHNDZRTSYAN Flag of ARM … Ranking\n1/2 Final\nRanking\n10\nFlag of GEO R. DINGASHVILI Roberti DINGASHVILI\n1 - 11 by VSU1\nIslam BAZARGANOV I. BAZARGANOV Flag of AZE\n2 1 - 11 by VSU1 … Ranking\n12\nFlag of UWW M. MEKHTIKHANOV Musa MEKHTIKHANOV\n5 - 0 by VPO\nManvel KHNDZRTSYAN M. KHNDZRTSYAN Flag of ARM\n17 5 - 0 by VPO 5 - 0 by VPO … Ranking\n1/4 Final\nRanking\n7\nFlag of UWW A. TSIUTRYN Aryan TSIUTRYN\n4 - 9 by VPO1\nIslam BAZARGANOV I. BAZARGANOV Flag of AZE\n2 4 - 9 by VPO1 … Ranking\nRanking\n10\nFlag of GEO R. DINGASHVILI Roberti DINGASHVILI\n11 - 1 by VSU1\nIon BULGARU I. BULGARU Flag of MDA\n40 11 - 1 by VSU1 … I. BULGARU I. BULGARU … 40 40 … Ion BULGARU Flag of MDA Ion BULGARU Flag of MDA … Ranking\nRanking\n37\nFlag of ROU R. KOVACS Razvan Marian KOVACS\n1 - 12 by VSU1\nManvel KHNDZRTSYAN M. KHNDZRTSYAN Flag of ARM\n17 37 37 … R. KOVACS R. KOVACS … 1 - 12 by VSU1 … Razvan Marian KOVACS Flag of ROU Razvan Marian KOVACS Flag of ROU … Flag of UWW M. MEKHTIKHANOV Musa MEKHTIKHANOV\n5 - 0 by VPO\nAzamat Arturovic TUSKAEV A. TUSKAEV Flag of SRB\n14 … Ranking\nQualif.\nRanking\n7\nFlag of UWW A. TSIUTRYN Aryan TSIUTRYN\n10 - 0 by VSU\nYusuf DEMIR Y. DEMIR Flag of TUR\n24 10 - 0 by VSU … Y. DEMIR … 24 … Yusuf DEMIR Flag of TUR … Ranking\n40\nFlag of MDA I. BULGARU Ion BULGARU\nby VIN\nEndrio AVDY",
+            "from": "search"
+          },
+          {
+            "n": 3,
+            "url": "https://uww.org/event/senior-european-championships-0/news",
+            "title": "Senior European Championships 2026 wrestling",
+            "text": "All you need to know about the UWW Senior European Championships 2026 wrestling tournament. Get the latest updates and news on the official United World Wrestling website.\nSenior - FS, GR, WW\nContinental Championships\n### Senior European Championships\nApril 20-26, 2026\nAlbania Albania • Tirana\nOfficial Results\n/article/masterful-uguev-repeats-european-champion.Click to read full article.\n#WrestleTirana\n#WrestleTirana\n26 Apr, 2026\n/article/salkazanov-reclaims-74kg-gold-fifth-european-title.Click to read full article.\n#WrestleTirana\n#WrestleTirana\n26 Apr, 2026\n/article/six-time-world-champ-sadulaev-now-six-time-european-champ.Click to read full article.\n#WrestleTirana\n#WrestleTirana\n25 Apr, 2026\n/article/european-championships-2026-day-6-freestyle-highlights.Click to read full article.\n#WrestleTirana\n#WrestleTirana\n25 Apr, 2026\n/article/ukraine-wins-team-title-after-record-gold-haul.Click to read full article.\n#WrestleTirana\n#WrestleTirana\n25 Apr, 2026\n/article/kadzimahamedau-sadulaev-return-european-finals.Click to read full article.\n24 Apr, 2026\n## 100 Search results for Virat Kohli\n- Recent results\n- All\n- Athletes\n- Videos\n- News\n- Events\n- Institutional\nType here to search\nNo data available\nLoader Loader",
+            "from": "search"
+          },
+          {
+            "n": 4,
+            "url": "https://abnase.com/2026-european-wrestling-championships-kick-off-in-tirana-with-over-600-competitors/",
+            "title": "2026 European Wrestling Championships kick off in Tirana with over 600 competitors",
+            "text": "Skip to content\n- News\n- Meetings\n- Members\n- Contact us\n- About ABNA-SE\n- Homepage\n- ATA\n- **2026 European Wrestling Championships kick off in Tirana with over 600 competitors**\nATA News\nABNA-SE Posted on April 21, 2026\nTIRANA, April 21/ATA/ Tirana takes center stage this April, hosting the Senior European Wrestling Championships 2026.\nThe best in European wrestling gather to compete in freestyle, Greco-Roman, and women’s styles.\nThe ‘Feti Borova’ Olympic Park opened its doors yesterday for an intense week of competition.\nThe opening ceremony expertly blended artistic performance and sport, creating a festive atmosphere.\nAlbanian Wrestling Federation President Sahit Prizreni hailed the championship as a premier opportunity to boost the country’s international image.\nThe championships opened in Tirana with Greco-Roman action, featuring 55, 63, 77, 87, and 130 kg categories. Following a morning of action-packed qualifying matches and quarterfinals, the afternoon shift determined the finalists. The medal bouts commence today, with the tournament continuing through Sunday to include women’s and freestyle competitions.\nGriseld Kodra (130 kg), Kevin Kupi (77 kg) and Marjan Kola (87 kg) competed for Albania. Kodra was defeated in the 1/8 stage by Azerbaijani wrestler Kandelaki with a score of 11-0, while Kupi was defeated 4-0 by Hungarian Fritsh. Kola was also defeated with technical superiority, 9-0.\nWith 38 nations represented by over 600 athletes, Albania is geared for a competitive championship, targeting a podium spot.\nThis event is a major boost for Albanian wrestling and a key opportunity to highlight the nation’s ability to host international sports. /gj.m/j.p/p.s./\nKOSOVAPRESS\n### “Night of Terror” exhibition opens in Mitrovica\nABNA-SE February 4, 2026\nAA AA\n### Turkish mythology-inspired series ‘Ilk Gokturk’ to premiere on HBO Max in early 2026\nABNA-SE August 4, 2025\nMINA\nabnase_wp_user December 3, 2024 … ### Israel’s dangerous flirting with war with Lebanon risks spreading conflict, warns Turkish foreign minister\nabnase_wp_user January 3, 2024\nSearch for:\n- **ATA** – *Albania*\n- **FENA** – *Bosnia and Herzegovina*\n- **BTA** – *Bulgaria*\n- **HINA** – *Croatia*\n- **CNA** – *Cyprus*\n- **AMNA** – *Greece*\n- **ANSA** – *Italy*\n- **KOSOVAPRESS** – *Kosovo*\n- **MINA** – *Montenegro*\n- **MIA** – *North Macedonia*\n- **AGERPRES** – *Romania*\n- **AA** – *Türkiye*\nApril 2026 … | M | T | W | T | F | S | S |\n| --- | --- | --- | --- | --- | --- | --- |\n| | | 1 | 2 | 3 | 4 | 5 |\n| 6 | 7 | 8 | 9 | 10 | 11 | 12 |\n| 13 | 14 | 15 | 16 | 17 | 18 | 19 |\n| 20 | 21 | 22 | 23 | 24 | 25 | 26 |\n| 27 | 28 | 29 | 30 | | | |\n49 “Tsarigradsko shose” blvd, 1124 Sofia, Bulgaria\n### Facebook page",
+            "from": "search"
+          },
+          {
+            "n": 5,
+            "url": "https://da-dk.facebook.com/brydning.dk/videos/europ%C3%A6iske-mesterskaber-i-brydning/370306941616202/",
+            "title": "Europæiske mesterskaber i brydning | Inden længe afholdes der EM i Budapest 🇭🇺 Fredag d. 1. april skal Oliver Marco Krüger og Turpal Bisultanov kæmpe i hhv. 77 og 87 kg vægtklassen til... | By Danmarks Brydeforbund",
+            "text": "Inden længe afholdes der EM i Budapest 🇭🇺 Fredag d. 1. april skal Oliver Marco Krüger og Turpal Bisultanov kæmpe i hhv. 77 og 87 kg vægtklassen til...",
+            "from": "search"
+          },
+          {
+            "n": 6,
+            "url": "https://allsportdb.com/Events/2027-European-Wrestling-Championships-18527",
+            "title": "2027 European Wrestling Championships",
+            "text": "AllSportDB contains details of hundreds of sport events around the world and allows sports fans to keep track of their favourite sports - 2027 European Wrestling Championships\nThis site uses cookies. Learn More about our cookie policy. Accept\nBenefits for registered users:\n- Select favourite sports, countries, cities, etc.\n- Get email notifications on event updates\n- Get AllSportDB newsletter\nGet it on Google Play Download on the App Store\nFollow @AllSportDB\nAdd to Favourites\n2027 European Wrestling Championships\nWrestling\nEuropean Wrestling Championships\n5 - 11 April 2027\nstart in 159 days\nWikipedia article\nOfficial web site\nX link\nFacebook page\nBudapest\nEvent Details\n- **Sport**: 🤼 Wrestling\n- **Competition**: European Wrestling Championships\n- **Event**: 2027\n- **Date From**: 5 April 2027\n- **Date To**: 11 April 2027\n- **Status**: start in 159 days\n- **Wikipedia**: https://en.wikipedia.org/wiki/European\\_W...\n- **Website**: https://uww.org/event/senior-european-ch...\nCompetition Details\n- **Competition**: European Wrestling Championships\n- **Age Group**: Senior\n- **Gender**: Mixed\n- **Continent**: Europe\n- **Website**: https://unitedworldwrestling.org\n- **Calendar**: https://unitedworldwrestling.org/events\n- **Facebook Page**: https://www.facebook.com/unitedworldwres...\n- **X Tag**: @wrestling\nRelated Events\n2027 European Wrestling Championships · 2027 Hungary Hungary Budapest\n2026 European Wrestling Championships · 2026 Albania Albania Tirana\n2025 European Wrestling Championships · 2025 Slovakia Slovakia Bratislava\n2024 European Wrestling Championships · 2024 Romania Romania Bucharest\n2023 European Wrestling Championships · 2023 Croatia Croatia Zagreb\n2022 European Wrestling Championships · 2022 Hungary Hungary Budapest\n2021 European Wrestling Championships · 2021 Poland Poland Warsaw\n2020 European Wrestling Championships · 2020 Italy Italy Rome\n2019 European Wrestling Championships · 2019 Romania Romania Bucharest\n2018 European Wrestling Championships · 2018 Russia Russia Kaspiysk\n2017 European Wrestling Championships · 2017 Serbia Serbia Novi Sad\n2016 European Wrestling Championships · 2016 Latvia Latvia Riga\n2014 European Wrestling Championships · 2014 Finland Finland Vantaa\nEvent Location(s)\n| Country | City |\n| --- | --- |\n| Hungary Hungary | Budapest |\nMap\nmap\nFlight Search\nHotel Search\nCar Hire Search\nYou are not logged in. Please login or register.",
+            "from": "search"
+          },
+          {
+            "n": 7,
+            "url": "https://allsportdb.com/Competitions/European-Wrestling-Championships-324",
+            "title": "European Wrestling Championships",
+            "text": "AllSportDB contains details of hundreds of sport events around the world and allows sports fans to keep track of their favourite sports - European Wrestling Championships\nThis site uses cookies. Learn More about our cookie policy. Accept\nBenefits for registered users:\n- Select favourite sports, countries, cities, etc.\n- Get email notifications on event updates\n- Get AllSportDB newsletter\nFollow @AllSportDB\nAdd to Favourites\nSport · 🤼 Wrestling · Website · https://uww.org\nAge Group · Senior · Calendar · https://uww.org/events\nGender · Mixed · Facebook Page · https://www.facebook.com/unitedworldwres...\nContinent · Europe · X Tag · @wrestling\nEvents\nShow past events 2024 2025 2026 2027\n| | | Year | Competition | Sport | Location | Dates | Links | Days Left | Games | |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 2027 European Wrestling Championships | 109 | 2027 | European Wrestling Championships | 🤼 Wrestling | Hungary Hungary - Budapest | 5 - 11 April 2027 | | 153 | | start in 153 days |\nMap\nmap\nYou are not logged in. Please login or register.",
+            "from": "search"
+          },
+          {
+            "n": 8,
+            "url": "https://uww.org/articles/batumi-host-2027-u23-euros-2026-pan-am-calendar-updated",
+            "title": "Batumi to host 2027 U23 Euros; 2026 Pan-Am calendar updated | United World Wrestling",
+            "text": "Batumi to host 2027 U23 European Wrestling Championships; 2026 Pan-Am Wrestling calendar updated\nUnited World Wrestling Press\nUnited World Wrestling Press 29 January 2026, 18:06 UTC Updated 4 August 2026, 09:51 UTC\nBatumi to host 2027 U23 Euros; 2026 Pan-Am calendar updated\nCORSIER-SUR-VEVEY, Switzerland (January 29) -- United World Wrestling has announced updates for its events calendar for both 2026 and 2027.\nFor 2027, Batumi, Georgia will host the U23 European Championships from March 8 to 14. With this, Georgia, a top wrestling country, marks a return to the UWW's events calendar after six years having hosted the 2019 Veteran World Championships.\nThe 2026 U15 Pan-American Championships were awarded to Mexico City, Mexico and the tournament will be from July 23 to 25. The U15 Pan-American Beach Wrestling Championships will also be conducted in Mexico City. The same will be held on July 26.\nUWW also decided to shift the 2026 U23 Pan-American Championships to Lima, Peru from Caracas, Venezuela. The competition will be held June 11-13 in the Peruvian capital with competition being held over three days, with medal bouts of respective styles to be completed on the same day.\nThe Senior Beach Wrestling Pan-American Championships will also be held in Lima, Peru on June 14.\n**Updated 2026 Pan-American Championships calendar:**\n- U17 Pam-American Championships, April 2-4 (Panama City, Panama) - Senior Pan-American Championships, May 7-10 (Coralville, United States) - U23 Pan-American Championships, June 11-13 (Lima, Peru) - U20 Pan-American Championships, July 9-11 (Niteroi, Brazil) - U15 Pan-American Championships, July 23-25 (Mexico City, Mexico)\n**Updated 2026 Pan-Am Beach Wrestling Championships Calendar:**\n- U17 Beach Wrestling Pan-American Championships, April 5, (Panama City, Panama) - Senior Beach Wrestling Pan-American Championships, June 14 (Lima, Peru) - U20 Beach Wrestling Pan-American Championships, July 12 (Niteroi, Brazil) - U15 Beach Wrestling Pan-American Championships, July 26 (Mexico City, Mexico)\nUWW remains at the disposal of all National Federations for any query. For all events, refer to **uww.org/events.**\nInspire Institute of Sport logo Inspire Institute of Sport logo\nUnited World Wrestling logo United World Wrestling logo\nRUDIS outfits athletes with premium gear, apparel, wrestling shoes, and training shoes. logo RUDIS outfits athletes with premium gear, apparel, wrestling shoes, and training shoes. logo\nTaishan logo Taishan logo",
+            "from": "search"
+          },
+          {
+            "n": 9,
+            "url": "https://uww.org/articles/las-vegas-host-2027-world-championships",
+            "title": "Las Vegas to Host 2027 World Championships | United World Wrestling",
+            "text": "Inspire Institute of Sport logo Inspire Institute of Sport logo\nUnited World Wrestling logo United World Wrestling logo\nRUDIS outfits athletes with premium gear, apparel, wrestling shoes, and training shoes. logo RUDIS outfits athletes with premium gear, apparel, wrestling shoes, and training shoes. logo\nTaishan logo Taishan logo … 2027 World Championships\nUnited World Wrestling announced that Las Vegas will host the 2027 Senior World Wrestling Championships at the Thomas & Mack Center, University of Las Vegas, Nevada. It will be held from September 11 to 19 and serve as the LA 2028 Olympic qualifier in wrestling.\nUnited World Wrestling Press\nUnited World Wrestling Press 10 May 2026, 16:07 UTC Updated 10 May 2026, 18:21 UTC\nLas Vegas to Host 2027 World Championships\nLAS VEGAS (May 10) -- The **2027 World Championships** will be held in Las Vegas, United States.\nUnited World Wrestling and USA Wrestling have announced that next year's Senior World Championships, that will also serve as the first Olympic qualifier for 2028 LA Games, will be held at the historic Thomas & Mack Center, University of Las Vegas, Nevada from September 11 to 19. The center has a capacity of around 20,000.\nThe announcement came on the sidelines of the Pan-American Championships that are being held in Coralville, Iowa from May 7 to 10. The 2027 World Championships will mark a return of the mega event to the U.S. after 12 years as the country hosted the competition in 2015.\nIt will also award the first direct quotas for the 2028 Los Angeles Olympic Games. The 72 medalists in 18 Olympic weight classes at the 2027 World Championships will earn quotas for their respective National Olympic Committees.\n\"USA Wrestling is thrilled to bring the World Championships back to U.S. soil for the first time since 2015,” said Rich BENDER, USA Wrestling Executive Director. \"Las Vegas will provide an elite experience for our world-class athletes and spectators, while building great momentum for the sport leading into the 2028 Olympic Games down the road in Los Angeles.\"\n**Earlier in January, UWW had detailed how wrestlers can qualify their respective NOCs for LA 2028 trough World Championships, Continental Olympic Qualifiers, UWW Rankings and the World Olympic Qualifiers.**\n**The calendar for \"Road to LA 2028\" was also shared by UWW last week**, detailing an expansive calendar with World Championships, Continental Championships, UWW Ranking Events and World and Continental Olympic Qualifiers.\n**Age-Group Worlds Calendar**\nIn addition to the Senior World Championships, UWW also announced the U17, U20 and U23 World Championships for 2027.\nThe World Championships season will kick off in Amman, Jordan which will host the U17 World Championships from August 2 to 8. Two weeks later, Novi Sad, Serbia will play host to the U20 World Championships from August 23 to 29.\nNext up will be the Veteran World Championships that will travel to the scenic town of Porec, Croatia and will be held from October 5 t",
+            "from": "search"
+          },
+          {
+            "n": 10,
+            "url": "https://uww.org/about-events",
+            "title": "About Events | United World Wrestling",
+            "text": "About Events\n- Athena\n- Media Centre\nAstana Announced as Replacement Host for 2026 World Championships 2026 World Championships … Astana Announced as Replacement Host for 2026 World Championships\nAstana, Kazakhstan will host the 2026 World Championships after United World Wrestling announced it as a replacement host for Manama, Bahrain which was the original host of the tournament.\n22 May 2026\nLas Vegas to Host 2027 World Championships\n2027 World Championships\nLas Vegas to Host 2027 World Championships\nUnited World Wrestling announced that Las Vegas will host the 2027 Senior World Wrestling Championships at the Thomas & Mack Center, University of Las Vegas, Nevada. It will be held from September 11 to 19 and serve as the LA 2028 Olympic qualifier in wrestling.\n10 May 2026\nBatumi to host 2027 U23 Euros; 2026 Pan-Am calendar updated\nBatumi to host 2027 U23 Euros; 2026 Pan-Am calendar updated\nBatumi to host 2027 U23 European Wrestling Championships; 2026 Pan-Am Wrestling calendar updated\n29 January 2026\nU15, U17 Pankration & U20 Amateur MMA World C'ships in Greece U15, U17 Pankration & U20 Amateur MMA World C'ships in Greece\n#AmateurMMA … U15, U17 Pankration & U20 Amateur MMA World Championships in Greece\n25 July 2025 25 July 2025\nU15, U17, U20 & Veteran Grappling World Championships in Greece U15, U17, U20 & Veteran Grappling World Championships in Greece U15, U17, U20 & Veteran Grappling World Championships in Greece\n#Grappling #Grappling … Novi Sad to host first-ever Amateur MMA World Championships Novi Sad to host first-ever Amateur MMA World Championships\n#AmateurMMA#Pankration … Novi Sad to host first-ever Amateur MMA World Championships 2025\n9 May 2025\nUWW confirms Ranking Series, World Championships hosts for 2025 UWW confirms Ranking Series, World Championships hosts for 2025 UWW confirms Ranking Series, World Championships hosts for 2025\n#RankingSeries … 25 September 2024\nYouth Olympics host Dakar gets 2024 African Beach Wrestling C'ships Youth Olympics host Dakar gets 2024 African Beach Wrestling C'ships\n#BeachWrestling … African Beach Wrestling Championships will be held on June 22 and 23.\n11 December 2023\nWarsaw to host 2023 Grappling World Championships Warsaw to host 2023 Grappling World Championships … The Grappling World Championships will be held from August 21-24.\n16 December 2022\nWrestling Announces Host Nations for '22 and '23 Senior World Championships, Will Update Location for Beach Wrestling World Series Stop Wrestling Announces Host Nations for '22 and '23 Senior World Championships, Will Update Location for Beach Wrestling World Series Stop … United World Wrestling confirmed this week that due to the CAS decision towards RUSADA the location of the 2022 and 2023 World Championships have been shuffled\n5 February 2021\nInspire Institute of Sport logo Inspire Institute of Sport logo\nUnited World Wrestling logo United World Wrestling logo\nRUDIS outfits athletes with premium gear, apparel, wrestling shoes, and training shoes. logo",
+            "from": "search"
+          }
+        ],
+        "raw": "{\"say\":\"Det næste seniør-EM i brydning er 5.–11. april 2027 i Budapest, Ungarn [6]. Det seneste var i Tirana i april 2026. U23-EM 2027 er i Batumi, Georgien, 8.–14. marts [8]. Datoerne kommer fra en kalendersite, så tjek uww.org/events, før du booker noget.\",\"actions\":[],\"show\":\"none\",\"sources\":[]}",
+        "notes": [],
+        "firstWordsMs": 5937,
+        "endMs": 5940
+      },
+      "ok": true,
+      "did": [],
+      "sheet": [
+        3000,
+        160,
+        1816,
+        111,
+        1184,
+        49,
+        2756,
+        159,
+        15,
+        2760,
+        2210,
+        2490,
+        3040,
+        74.8,
+        0,
+        1,
+        1816,
+        111,
+        4,
+        5,
+        28,
+        28,
+        3,
+        15,
+        4,
+        4,
+        4,
+        3,
+        1,
+        6,
+        97.5,
+        6,
+        97.5,
+        6,
+        100,
+        6,
+        100,
+        6,
+        100,
+        6,
+        102.5,
+        6,
+        1,
+        6,
+        77.5,
+        8,
+        77.5,
+        8,
+        80,
+        8,
+        80,
+        8,
+        80,
+        8,
+        82.5,
+        8,
+        4,
+        6,
+        130,
+        5,
+        130,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5,
+        135,
+        5
+      ],
+      "webNumbers": [
+        {
+          "n": 11,
+          "supported": true
+        },
+        {
+          "n": 23,
+          "supported": true
+        },
+        {
+          "n": 14,
+          "supported": true
+        }
+      ]
+    }
+  ],
+  "stoppedAtCap": false,
+  "summary": {
+    "firstWordsMedianMs": 2847,
+    "labelWholeMedianMs": 4832,
+    "braveMedianMs": 929,
+    "costMedian": 0.037313400000000004,
+    "costMax": 0.039813499999999995,
+    "labelsOnePass": 3,
+    "labels": 3,
+    "modelStartedFirstWordsMedianMs": 6001,
+    "modelStartedSearched": 3,
+    "failed": [],
+    "webNumbersUnsupported": [
+      "dk-kvarg:2",
+      "dk-kvarg:27",
+      "dk-kvarg:30",
+      "mixed-pudding:40",
+      "mixed-pudding:300",
+      "mixed-pudding:175",
+      "m-skyr:300",
+      "m-skyr:30"
+    ]
+  },
+  "spent": 0.2571
+}

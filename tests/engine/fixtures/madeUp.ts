@@ -24,7 +24,7 @@ export function madeUpOldAven(base: () => Record<string, unknown>) {
   const start: Record<string, number> = { 'bench-press': 70, 'overhead-press': 42.5, deadlift: 120, 'cable-row': 60, 'pull-up': 0, 'back-squat': 95, 'romanian-deadlift': 80, 'leg-press': 160, 'custom-1': 0 };
   d.routines = routines.map((x) => ({ id: x.id, name: x.name, createdAt: START - 20 * DAY, updatedAt: START - 10 * DAY,
     items: x.items.map(([exerciseId, workingSets, repMin, repMax, restSec], i) => ({ id: `${x.id}-i${i}`, exerciseId, warmupSets: i === 0 ? 1 : 0, workingSets, repMin, repMax, restSec })) }));
-  d.schedule = { mode: 'weekly', weekly: { 0: null, 1: 'r-push', 2: null, 3: 'r-pull', 4: null, 5: 'r-legs', 6: null }, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: { 2: ['wrestling'] } };
+  d.schedule = { mode: 'weekly', weekly: { 0: null, 1: 'r-push', 2: null, 3: 'r-pull', 4: null, 5: 'r-legs', 6: null }, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: { 2: ['wrestling'], 4: ['wrestling'] } };
   const sessions: unknown[] = [];
   const entries: unknown[] = [];
   const water: unknown[] = [];
@@ -48,8 +48,8 @@ export function madeUpOldAven(base: () => Record<string, unknown>) {
       const f = foods[Math.floor(r() * foods.length)];
       const g = Math.round(f[6] * (0.8 + r() * 0.5));
       const at = ms + ({ breakfast: 7.5, lunch: 12.5, dinner: 18.5, snacks: 15.5 } as Record<string, number>)[meal] * 3600_000;
-      entries.push({ id: `e${n++}`, date, mealId: meal, at, snap: { name: f[0], source: f[1], basis: 'g', per100: { kcal: f[2], protein: f[3], carbs: f[4], fat: f[5] }, portions: [] },
-        qty: { amount: g, unit: 'g' }, base: g, nutrients: { kcal: Math.round((f[2] * g) / 100), protein: Math.round((f[3] * g) / 10) / 10 } });
+      entries.push({ id: `me${n++}`, date, mealId: meal, at, snap: { name: f[0], source: f[1], basis: 'g', per100: { kcal: f[2], protein: f[3], carbs: f[4], fat: f[5] }, portions: [] },
+        qty: { amount: g, unit: 'g' }, base: g, nutrients: { kcal: Math.round((f[2] * g) / 100), protein: Math.round((f[3] * g) / 10) / 10, carbs: Math.round((f[4] * g) / 10) / 10, fat: Math.round((f[5] * g) / 10) / 10 } });
     }
     for (let w = 0; w < 3 + Math.floor(r() * 3); w++) water.push({ id: `w${n++}`, date, ml: 500, at: ms + (9 + w * 3) * 3600_000 });
     if (r() < 0.8) weights.push({ id: `bw${n++}`, date, kg: Math.round((84 - day * 0.04 + (r() - 0.5)) * 10) / 10, at: ms + 7 * 3600_000 });

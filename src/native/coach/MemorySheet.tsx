@@ -2,19 +2,25 @@
 // Coach remembers plus open check-ins and recent closed outcomes. Every edit or removal runs
 // through the engine's action log so it is Undo-able and immediately refreshes Coach context.
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { MemoryCard } from '../../engine/model';
+import type { MemoryCard, MemoryTopic } from '../../engine/model';
 import { memoryPeriod } from '../../engine/derived';
-import { dayKeyAt, deviceTz } from '../../engine/time';
+import { dateWords, dayKeyAt, deviceTz } from '../../engine/time';
 import { dismissibleCheckIns, recentCheckInOutcomes } from '../../coach/check-in';
 import { springs } from '../../motion/tokens';
 import { F, type Ink } from '../home/look';
+import { UNDER_SHEET, useShadeTap } from '../ui/ModalSheet';
 import { Press } from '../ui/Press';
 import { Icon } from './parts';
 import type { Session } from './session';
+import { Scrolls } from '../ui/scroll';
+
+const TOPIC: Record<MemoryTopic, [string, string]> = {
+  about: ['About you', 'Om dig'], goal: ['Goal', 'Mål'], promise: ['Promise', 'Aftale'], preference: ['Preference', 'Ønske'], health: ['Health', 'Helbred'], life: ['Life', 'Hverdag'],
+};
 
 type Fill = { backgroundColor: string; borderColor: string; borderTopColor: string };
 
@@ -35,18 +41,22 @@ export function MemorySheet({
   const y = useSharedValue(1);
   const closeRef = useRef(() => {});
   closeRef.current = () => {
-    y.value = withTiming(1, { duration: 220, easing: Easing.in(Easing.cubic) }, (done) => {
+    Keyboard.dismiss();
+    y.value = withSpring(1, { ...springs.sheet, overshootClamping: true }, (done) => {
       'worklet';
       if (done) scheduleOnRN(onClose);
     });
   };
   useEffect(() => { y.value = withSpring(0, springs.sheet); }, [y]);
+  const shadeTap = useShadeTap(() => y.value < 0.05, () => closeRef.current());
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeRef.current(); return true; });
     return () => sub.remove();
   }, []);
 
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: y.value * 560 }] }));
+  // its own height and the gap under it, measured: a long list began half in sight and blinked away at the end
+  const far = useSharedValue(height);
+  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: y.value * far.value }] }));
   const scrim = useAnimatedStyle(() => ({ opacity: 1 - y.value }));
 
   const now = Date.now();
@@ -124,24 +134,24 @@ export function MemorySheet({
   return (
     <View style={StyleSheet.absoluteFill}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,8,20,0.34)' }, scrim]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => closeRef.current()} accessibilityLabel={t('close')} />
+        <Pressable style={StyleSheet.absoluteFill} {...shadeTap} accessibilityLabel={t('close')} />
       </Animated.View>
-      <Animated.View style={[st.wrap, { bottom: insets.bottom + 12 }, panel]}>
+      <Animated.View onLayout={(e) => { far.value = e.nativeEvent.layout.height + insets.bottom + 24; }} style={[st.wrap, { bottom: insets.bottom + UNDER_SHEET }, panel]}>
         {/* a number, not a percentage: inside an auto-height parent a % max height is ignored and a long list ran off the screen */}
         <View style={[st.sheet, fill, { maxHeight: Math.round(height * 0.78) - insets.top }]}>
           <View style={st.header}>
             <Text style={[st.h, { color: ink.ink, flex: 1 }]}>{da ? 'Hukommelse og opfølgninger' : 'Memory & check-ins'}</Text>
             {lastUndo && (
-              <Press label={t('undo')} onPress={() => void undoLast()} style={[st.smallBtn, { backgroundColor: ink.button }]}>
+              <Press on="fixed" label={t('undo')} onPress={() => void undoLast()} style={[st.smallBtn, { backgroundColor: ink.button }]}>
                 <Text style={[st.smallBtnT, { color: ink.buttonInk }]}>{t('undo')}</Text>
               </Press>
             )}
-            <Press label={t('close')} onPress={() => closeRef.current()} style={[st.round, { backgroundColor: ink.track }]}>
+            <Press on="fixed" label={t('close')} onPress={() => closeRef.current()} style={[st.round, { backgroundColor: ink.track }]}>
               <Icon name="close" color={ink.ink} />
             </Press>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
+          <Scrolls>{(moves) => <ScrollView {...moves} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
             <Text style={[st.section, { color: ink.soft }]}>
               {da ? `Aktive noter (${notes.length})` : `Active notes (${notes.length})`}
             </Text>
@@ -153,8 +163,8 @@ export function MemorySheet({
             {notes.map((m) => (
               <View key={m.id} style={[st.item, { borderColor: ink.track }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Text style={[st.tag, { color: ink.soft, borderColor: ink.track }]}>{m.topic}</Text>
-                  {!!m.validUntil && <Text style={[st.meta, { color: ink.soft }]}>{da ? `til ${m.validUntil}` : `until ${m.validUntil}`}</Text>}
+                  <Text style={[st.tag, { color: ink.soft, borderColor: ink.track }]}>{TOPIC[m.topic][da ? 1 : 0]}</Text>
+                  {!!m.validUntil && <Text style={[st.meta, { color: ink.soft }]}>{da ? 'til' : 'until'} {dateWords(m.validUntil, today, da ? 'da' : 'en')}</Text>}
                 </View>
                 {editingId === m.id ? (
                   <View style={{ gap: 8 }}>
@@ -196,7 +206,7 @@ export function MemorySheet({
                   <View key={item.id} style={[st.item, { borderColor: ink.track }]}>
                     <Text style={[st.meta, { color: ink.soft }]}>
                       {da ? `Efter ${item.checkIn?.after === 'wrestling' ? 'brydning' : 'træning'}` : `After ${item.checkIn?.after === 'wrestling' ? 'wrestling' : 'workout'}`}
-                      {item.checkIn?.eventDay ? ` · ${item.checkIn.eventDay}` : ''}
+                      {item.checkIn?.eventDay ? ` · ${dateWords(item.checkIn.eventDay, today, da ? 'da' : 'en')}` : ''}
                     </Text>
                     <Text style={[st.body, { color: ink.ink }]}>{item.text}</Text>
                     <Press label={da ? 'Afslut' : 'Dismiss'} onPress={() => void dismissCheckIn(item.id, item.rev)} style={[st.smallBtn, { backgroundColor: ink.track, alignSelf: 'flex-start' }]}>
@@ -214,13 +224,13 @@ export function MemorySheet({
                 </Text>
                 {outcomes.map((o, idx) => (
                   <View key={`${o.day}-${idx}`} style={[st.item, { borderColor: ink.track }]}>
-                    <Text style={[st.meta, { color: ink.soft }]}>{o.day} · {o.question}</Text>
+                    <Text style={[st.meta, { color: ink.soft }]}>{dateWords(o.day, today, da ? 'da' : 'en')} · {o.question}</Text>
                     <Text style={[st.body, { color: ink.ink }]}>{o.text}</Text>
                   </View>
                 ))}
               </>
             )}
-          </ScrollView>
+          </ScrollView>}</Scrolls>
         </View>
       </Animated.View>
     </View>

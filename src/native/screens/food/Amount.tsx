@@ -4,11 +4,14 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Quantity } from '../../../food/log';
 import { dialFor, preview, sourceBadge, MEALS, mealName } from '../../../food/day';
+import { foodName, portionName } from '../../../food/library';
 import type { Food } from '../../../food/types';
+import { APP_LANG } from '../../lang';
 import { Press } from '../../ui/Press';
 import { Dial } from './Dial';
 import { Button, Chip, Num } from './parts';
 import { F, type FoodLook } from './look';
+import { Scrolls } from '../../ui/scroll';
 
 export type AmountMode = 'log' | 'edit' | 'pick';
 
@@ -24,7 +27,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
   const dial = useMemo(() => dialFor(qty), [qty.unit, qty.unit === 'portion' ? qty.portionId : '']); // eslint-disable-line react-hooks/exhaustive-deps
   const p = preview(food, qty);
   const portion = qty.unit === 'portion' ? food.portions.find((x) => x.id === qty.portionId) : undefined;
-  const unitLabel = portion ? shortPortion(portion.labelDa ?? portion.label) : qty.unit;
+  const unitLabel = portion ? shortPortion(portionName(portion, APP_LANG)) : qty.unit;
   const typical = food.source === 'approx' || food.estimated || (portion && !portion.verified);
 
   // switching units keeps the amount you had: 2 eggs (110 g) become 110 g, never 2 g
@@ -38,18 +41,19 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
   // the button stays at the bottom of the sheet; on a short screen the rest scrolls above it
   return (
     <View style={{ flex: 1 }}>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <Scrolls>{(moves) => <ScrollView {...moves} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={styles.badgeRow}>
         <Text style={[styles.badge, { color: ink.soft }]}>{sourceBadge(food)}{typical ? ' · typical values' : ''}</Text>
         {onEdit ? <Press label="Edit your food" onPress={() => onEdit(qty, meal)}><Text style={[styles.badge, styles.edit, { color: ink.ink }]}>Edit</Text></Press> : null}
       </View>
-      <Text style={[styles.name, { color: ink.ink }]}>{food.name}</Text>
-      {food.nameEn && food.nameEn !== food.name ? <Text style={[styles.en, { color: ink.soft }]}>{food.nameEn}</Text> : null}
+      <Text style={[styles.name, { color: ink.ink }]}>{foodName(food, APP_LANG)}</Text>
+      {/* its other name: the Danish one is what the pack in the shop says */}
+      {food.nameEn && food.nameEn !== food.name ? <Text style={[styles.en, { color: ink.soft }]}>{foodName(food, APP_LANG === 'en' ? 'da' : 'en')}</Text> : null}
 
       <View style={styles.chips}>
         <Chip label={food.basis === 'ml' ? 'ml' : 'grams'} on={qty.unit !== 'portion'} onPress={toBasis} ink={ink} />
         {food.portions.map((x) => (
-          <Chip key={x.id} label={shortPortion(x.labelDa ?? x.label)} on={qty.unit === 'portion' && qty.portionId === x.id}
+          <Chip key={x.id} label={shortPortion(portionName(x, APP_LANG))} on={qty.unit === 'portion' && qty.portionId === x.id}
             onPress={() => setQty({ amount: 1, unit: 'portion', portionId: x.id })} ink={ink} />
         ))}
       </View>
@@ -89,7 +93,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
         Per 100 {food.basis}: {food.per100.kcal !== undefined ? `${Math.round(food.per100.kcal)} kcal` : 'kcal unknown'}
         {food.per100.protein !== undefined ? ` · ${food.per100.protein} g protein` : ''}
       </Text>
-    </ScrollView>
+    </ScrollView>}</Scrolls>
     <View style={styles.foot}>
       <Button ink={ink} disabled={!p}
         label={mode === 'edit' ? 'Save' : mode === 'pick' ? 'Add to recipe' : `Log${p?.nutrients.kcal !== undefined ? ` · ${Math.round(p.nutrients.kcal)} kcal` : ''}`}

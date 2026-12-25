@@ -68,7 +68,7 @@ describe('backup and restore', () => {
     c.tick(1000);
     await e.commit({ type: 'x', label: 'x', ops: [{ op: 'update', id: 'a', set: { ml: 10 } }, { op: 'delete', id: 'b' }, { op: 'delete', id: 'c' }] });
     await e.commit({ type: 'x', label: 'x', ops: [water('d', 4)] });
-    const p = previewRestore(e, file);
+    const p = previewRestore(e, file, await e.allActions());
     expect(p).toMatchObject({ summary: '3 waters', newHere: 0, newerOnPhone: 1, deletedOnPhone: 2, onlyOnPhone: 1 });
     const r = await restore(e, file, 'merge');
     expect(r.status).toBe('noop'); // nothing in the file is newer than the phone
@@ -238,13 +238,14 @@ describe('import from old Aven', () => {
     expect((byId.get('old:food:e2') as { nutrients: Record<string, number> }).nutrients.protein).toBeUndefined(); // unknown stays unknown
     expect(byId.get('old:food:e3')).toMatchObject({ dataSource: 'quick' });
     expect(byId.get('old:activity:a1')).toMatchObject({ type: 'wrestling', rounds: 6, intensity: 3 });
-    expect(byId.get('old:activity:a2')).toMatchObject({ type: 'other', name: 'stairs' });
+    expect(byId.get('old:activity:a2')).toMatchObject({ type: 'stairs' });
     expect(byId.get('health:2026-10-30')).toMatchObject({ steps: 9120, restHr: 52, sleepMin: 410 });
     expect((byId.get('health:2026-10-31') as { steps?: number }).steps).toBeUndefined(); // a missing watch number is missing
     expect(byId.get('old:memory:mem1')).toMatchObject({ topic: 'health', validUntil: '2026-10-31', exerciseIds: ['bench-press'], origin: 'said' });
     expect(byId.get('old:memory:mem2')).toMatchObject({ topic: 'goal', goal: { metric: 'weight', target: 80 } });
     expect(byId.get('plan')).toMatchObject({ weekly: { 1: 'old:routine:r1' }, activities: { 2: ['wrestling'] } });
     expect(byId.get('settings')).toMatchObject({ language: 'da', dayStartHour: 4, restDefaultSec: 150, targets: { kcal: 2600, protein: 170, waterMl: 2500 } });
+    expect(byId.get('settings')).toMatchObject({ body: { birthYear: 2000, heightCm: 181, goalWeightKg: 82 } });
     const why = Object.fromEntries(m.skipped.map((s) => [s.what, s.count]));
     expect(why).toMatchObject({ 'workout still running in old Aven': 1, 'progress photos': 1, 'Coach chat messages': 1, 'damaged food': 1, 'remembered dictation choices': 1,
       'damaged own foods': 1, 'damaged saved meals': 1 });
@@ -587,7 +588,7 @@ describe('import from old Aven', () => {
     await b.e.commit({ type: 'x', label: 'x', ops: [water('w', 500)] });
     expect((await restore(b.e, file, 'replace')).status).toBe('saved');
     expect(b.e.get('w')!.createdAt).toBe(file.records.find((r) => r.id === 'w')!.createdAt);
-    expect(previewRestore(b.e, file)).toMatchObject({ same: 1, newerOnPhone: 0 });
+    expect(previewRestore(b.e, file, await b.e.allActions())).toMatchObject({ same: 1, newerOnPhone: 0 });
   });
 
   it('importing again after Undo brings it all back; what the person deleted stays deleted (found by Codex, 3 Dec)', async () => {
@@ -672,6 +673,29 @@ describe('import from old Aven', () => {
 });
 
 describe('fixes from the code review (2 Nov)', () => {
+  it('the wrong backup, Undo, then the right one: what is in both comes back, what he deleted himself does not (Codex, 24 Dec)', async () => {
+    const old = await eng();
+    await old.e.commit({ type: 'x', label: 'x', ops: [water('a', 100), water('b', 200), water('c', 300)] });
+    const wrong = await exportBackup(old.e);
+    await old.e.commit({ type: 'x', label: 'x', ops: [water('d', 400)] });
+    const right = await exportBackup(old.e);
+    const { e } = await eng();
+    // 'c' was here already and he deletes it himself
+    await e.commit({ type: 'x', label: 'x', ops: [water('c', 300)] });
+    await e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'c' }] });
+    const first = await restore(e, wrong, 'merge');
+    expect((await e.undo(first.action!.id)).status).toBe('saved');
+    expect(e.all('water')).toHaveLength(0);
+    expect(previewRestore(e, right, await e.allActions())).toMatchObject({ newHere: 3, newerInFile: 0, deletedOnPhone: 1 });
+    const again = await restore(e, right, 'merge');
+    expect(e.all('water').map((w) => w.id).sort()).toEqual(['a', 'b', 'd']);
+    // and that one can be taken back and brought in as often as he likes
+    expect((await e.undo(again.action!.id)).status).toBe('saved');
+    expect(e.all('water')).toHaveLength(0);
+    await restore(e, right, 'merge');
+    expect(e.all('water').map((w) => w.id).sort()).toEqual(['a', 'b', 'd']);
+  });
+
   it('a merge is decided against the database, so a delete in another tab after the preview still stays deleted', async () => {
     const { e, idb, name, c } = await eng();
     await e.commit({ type: 'x', label: 'x', ops: [water('a', 1)] });

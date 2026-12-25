@@ -14,7 +14,7 @@ import { parseFood, rowQuantity, type FoodRow, type Quantity } from '../engine/p
 import { dayKeyAt, wallClock } from '../engine/time';
 import { newId } from '../engine/util';
 import { repeatTapsOf } from '../engine/planned-meals';
-import { foodById } from './library';
+import { foodById, foodName, loggedName, loggedPortion } from './library';
 import { fatFits, saidFat, searchFoods, type SearchOptions } from './search';
 import type { Food } from './types';
 
@@ -56,6 +56,19 @@ export function scale(per100: Nutrients, basisAmount: number): Nutrients {
   return out;
 }
 
+/** The food as it was when this entry was logged. Your own food or recipe may have changed since, and what is logged keeps
+ * its numbers: then the entry's own are used. Otherwise the food's, which aren't rounded (Codex, 24 Dec). */
+export function asLogged(food: Food, rec: Pick<FoodLog, 'grams' | 'ml' | 'portion' | 'nutrients'>): Food {
+  const had = food.basis === 'g' ? rec.grams : rec.ml;
+  if (!had) return food;
+  const near = (a: number, b: number, slack: number) => Math.abs(a - b) <= Math.max(slack, b * 0.02);
+  const now = scale(food.per100, had), logged = Object.entries(rec.nutrients) as [NutrientKey, number][];
+  const same = logged.every(([k, v]) => near(now[k] ?? 0, v, k === 'kcal' || k === 'sodium' ? 1 : 0.5));
+  const each = rec.portion.unit === 'portion' ? had / rec.portion.amount : 0;
+  return { ...food, per100: same ? food.per100 : Object.fromEntries(logged.map(([k, v]) => [k, (v * 100) / had])),
+    portions: food.portions.map((p) => (each && (p.labelDa ?? p.label) === rec.portion.label && !near(p.amount, each, 0.1) ? { ...p, amount: each } : p)) };
+}
+
 /** The meal a food goes in when none is said, by the hour where you are (the Coach uses the same hours). */
 export function defaultMeal(at: number, tz: string): Meal {
   const h = wallClock(at, tz).h;
@@ -93,7 +106,7 @@ export function foodRecord(item: LogItem, w: When): { record: NewRecord } | { er
 }
 
 const fmt = (n: number) => String(Math.round(n * 10) / 10);
-const amountText = (p: Portion) => (p.unit === 'portion' ? `${fmt(p.amount)} × ${p.label ?? 'portion'}` : `${fmt(p.amount)} ${p.unit}`);
+const amountText = (r: Pick<FoodLog, 'portion' | 'foodRef'>) => (r.portion.unit === 'portion' ? `${fmt(r.portion.amount)} × ${loggedPortion(r) ?? 'portion'}` : `${fmt(r.portion.amount)} ${r.portion.unit}`);
 const listText = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
 
 /** One action that logs one or more foods together ("200 g skyr og to æg" is one Undo). */
@@ -105,13 +118,13 @@ export function logFoods(items: LogItem[], w: When): { action: ActionInput } | {
     const r = foodRecord(it, w);
     if ('error' in r) return r;
     ops.push({ op: 'create', record: r.record });
-    parts.push(`${amountText((r.record as FoodLog).portion)} ${it.food.name}`);
+    parts.push(`${amountText(r.record as FoodLog)} ${foodName(it.food)}`);
   }
   return { action: { type: 'food.log', label: `Logged ${listText(parts)}`, ...(w.source ? { source: w.source } : {}), ops } };
 }
 
 /** Change a logged food: its amount, its meal or its day, or swap it for another food. Numbers are worked out again
- * from the food when it's still in the library (or in `foods`: your own foods and recipes, items.ts `itemFoods`); otherwise
+ * from the food as it was logged (asLogged) when it's still in the library (or in `foods`: your own foods and recipes, items.ts `itemFoods`); otherwise
  * the logged numbers are scaled by the new amount, which is only safe for the same unit, never a different portion. */
 export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal?: string; day?: string; estimated?: boolean },
   o: { foods?: Food[] } = {}): { action: ActionInput } | { error: string } {
@@ -119,7 +132,8 @@ export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal
   const set: Record<string, unknown> = {};
   if (ch.meal && ch.meal !== rec.meal) set.meal = ch.meal;
   if (ch.day && ch.day !== rec.day) set.day = ch.day;
-  const food = ch.food ?? (rec.foodRef ? o.foods?.find((f) => f.id === rec.foodRef) ?? foodById(rec.foodRef) : undefined);
+  const known = ch.food ?? (rec.foodRef ? o.foods?.find((f) => f.id === rec.foodRef) ?? foodById(rec.foodRef) : undefined);
+  const food = known && known.id === rec.foodRef ? asLogged(known, rec) : known;
   if (ch.qty || ch.food) {
     const qty = ch.qty ?? (rec.portion.unit === 'g' || rec.portion.unit === 'ml' ? { amount: rec.portion.amount, unit: rec.portion.unit } : undefined);
     if (food && qty) {
@@ -138,7 +152,10 @@ export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal
     } else return { error: `can't change ${rec.name} to that amount` };
   }
   if (!Object.keys(set).length) return { error: 'nothing to change' };
-  const what = ch.food ? `${rec.name} → ${ch.food.name}` : ch.qty ? `${rec.name}: ${amountText(rec.portion)} → ${amountText(set.portion as Portion)}` : rec.name;
+  // the sheet passes the food along with a new amount when it had to rebuild it from the log: the same food is no swap
+  const was = loggedName(rec), swapped = ch.food && ch.food.id !== rec.foodRef && foodName(ch.food) !== was;
+  const from = amountText(rec), to = amountText({ ...rec, ...set } as FoodLog);
+  const what = swapped ? `${was} → ${foodName(ch.food!)}` : from !== to ? `${was}: ${from} → ${to}` : was;
   return { action: { type: 'food.change', label: `Changed ${what}`, ops: [{ op: 'update', id: rec.id, set }] } };
 }
 
@@ -146,7 +163,7 @@ export function changeFood(rec: FoodLog, ch: { qty?: Quantity; food?: Food; meal
 export function removeFoods(recs: FoodLog[]): ActionInput {
   // an old planned meal shown once also takes the repeat taps it stands for, so nothing older surfaces in its place
   const ids = [...new Set(recs.flatMap((r) => [r.id, ...repeatTapsOf(r)]))];
-  return { type: 'food.remove', label: `Removed ${listText(recs.map((r) => r.name))}`, ops: ids.map((id) => ({ op: 'delete', id }) as Op) };
+  return { type: 'food.remove', label: `Removed ${listText(recs.map((r) => loggedName(r)))}`, ops: ids.map((id) => ({ op: 'delete', id }) as Op) };
 }
 
 // ── From words ──────────────────────────────────────────────
@@ -156,7 +173,7 @@ const SURE = 0.75;
 /** Two different foods this close are a toss-up: asked, not picked. */
 const TIE = 0.02;
 /** Different enough to matter: calories per 100 more than 15 % apart (or unknown). Two packs of 8-12 % mince are not. */
-const differs = (a: Food, b: Food) => {
+export const differs = (a: Food, b: Food) => {
   const x = a.per100.kcal, y = b.per100.kcal;
   return x === undefined || y === undefined || Math.abs(x - y) > 0.15 * Math.max(x, y);
 };
@@ -186,6 +203,15 @@ export interface FoodPick {
 }
 export interface Reading { picks: FoodPick[]; unread: string[]; meal?: Meal }
 
+/** This row as this food: how much of it that is, or that it needs grams. */
+export function pickOf(row: FoodRow, food: Food, alternatives: Food[]): FoodPick {
+  const q = rowQuantity(row, food);
+  if (!q.qty) return { row, food, estimated: false, alternatives, problem: 'needsGrams' };
+  // millilitres of a drink with a known density: keep them as said, not as "1.5 glasses"
+  if (row.dim === 'ml' && food.density && food.basis === 'g') return { row, food, qty: { amount: row.amount, unit: 'ml' }, estimated: false, alternatives };
+  return { row, food, qty: q.qty, estimated: q.estimated, alternatives };
+}
+
 /** What was said or typed, read into foods and amounts. Nothing is logged here. */
 export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' | 'extra'> = {}): Reading {
   const u = understand(text);
@@ -206,11 +232,7 @@ export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' 
     const other = cookedOrRaw(row.query, best.food, hits.slice(1).map((h) => h.food));
     if (other) return { row, estimated: false, alternatives: [best.food, other, ...hits.slice(1).map((h) => h.food).filter((f) => f !== other)], problem: 'unsure' };
     if (best.score < SURE || tie || (fat !== undefined && fatFits(best.food.name, fat) === false)) return { row, estimated: false, alternatives: hits.map((h) => h.food), problem: 'unsure' };
-    const q = rowQuantity(row, best.food);
-    if (!q.qty) return { row, food: best.food, estimated: false, alternatives, problem: 'needsGrams' };
-    // millilitres of a drink with a known density: keep them as said, not as "1.5 glasses"
-    if (row.dim === 'ml' && best.food.density && best.food.basis === 'g') return { row, food: best.food, qty: { amount: row.amount, unit: 'ml' }, estimated: false, alternatives };
-    return { row, food: best.food, qty: q.qty, estimated: q.estimated, alternatives };
+    return pickOf(row, best.food, alternatives);
   });
   return { picks, unread: u.kind === 'ask' ? (u.unread ?? []) : [], ...(food.meal ? { meal: food.meal } : {}) };
 }

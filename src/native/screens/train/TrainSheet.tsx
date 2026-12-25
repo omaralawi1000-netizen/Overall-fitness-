@@ -7,16 +7,19 @@
 // The app's shared sheet (ui/, assembler) can replace this once it lands; it is kept self-contained for that.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { projection, rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { useLook } from '../../ui/theme';
 import { M, R, useC, useStyles, type Pal } from './look';
 
-export function TrainSheet({ visible, onClose, children, header, dragAll = true, maxShare = 0.9 }: {
+export function TrainSheet({ visible, onClose, children, header, dragAll = true, maxShare = 0.9, tall }: {
   visible: boolean; onClose: () => void; children: ReactNode; header?: ReactNode; dragAll?: boolean; maxShare?: number;
+  /** fills the height with its field at the top: it stays put and the keyboard covers its lower part. Any other rides above it */
+  tall?: boolean;
 }) {
   const C = useC();
   const s = useStyles(mk, C);
@@ -28,6 +31,9 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
   const y = useSharedValue(screenH);
   const start = useSharedValue(0);
   const shown = useSharedValue(false);
+  // 0 with the keyboard down, minus its height with it up; the sheet's own room for the phone's bottom edge isn't needed then
+  const kb = useReanimatedKeyboardAnimation();
+  const lift = useDerivedValue(() => (tall ? 0 : Math.min(0, kb.height.value + kb.progress.value * insets.bottom)));
 
   useEffect(() => {
     if (visible) {
@@ -46,8 +52,11 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const close = () => closeRef.current();
+  const dragged = useSharedValue(false);
   const settle = (v: number) => {
     'worklet';
+    // closed by its own button with the finger still on it: it goes, and comes off the screen
+    if (!shown.value) { y.value = withSpring(h.value + 40, { ...M.sheet, velocity: v }, (fin) => { if (fin) scheduleOnRN(setMounted, false); }); return; }
     const end = y.value + projection(v);
     if (end > h.value * 0.45) { y.value = withSpring(h.value + 40, { ...M.sheet, velocity: v }); scheduleOnRN(close); }
     else y.value = withSpring(0, { ...M.sheet, velocity: v });
@@ -55,21 +64,30 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
   const pan = usePanGesture({
     activeOffsetY: [-8, 8],
     failOffsetX: [-24, 24],
-    onBegin: () => { 'worklet'; cancelAnimation(y); },
-    onActivate: (e) => { 'worklet'; start.value = y.value - e.translationY; },
+    onBegin: () => { 'worklet'; dragged.value = false; if (shown.value) cancelAnimation(y); },
+    onActivate: (e) => { 'worklet'; dragged.value = true; start.value = y.value - e.translationY; },
     onUpdate: (e) => { 'worklet'; y.value = rubberClamp(start.value + e.translationY, 0, h.value + 40, h.value); },
     onDeactivate: (e) => { 'worklet'; settle(e.velocityY * rubberClampSlope(start.value + e.translationY, 0, h.value + 40, h.value)); },
+    // caught on its way up and never dragged: it goes on up instead of standing half open
+    onFinalize: () => { 'worklet'; if (!dragged.value && shown.value && y.value !== 0) y.value = withSpring(0, M.sheet); },
   });
-  const tap = useTapGesture({ onActivate: () => { 'worklet'; scheduleOnRN(close); } });
+  // a finger that came down before the sheet was up was meant for what is coming up under it: it closes nothing
+  const up = useSharedValue(false);
+  const tap = useTapGesture({
+    onBegin: () => { 'worklet'; up.value = y.value < 24; },
+    onActivate: () => { 'worklet'; if (up.value) scheduleOnRN(close); },
+  });
 
   const room = useAnimatedStyle(() => ({ opacity: h.value ? Math.max(0, 1 - y.value / (h.value + 40)) : 0 }));
-  const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value + lift.value }] }));
   // the picture stays where it is on the screen: the sheet's top is at screenH - h + y, so the picture moves the other way
-  const still = useAnimatedStyle(() => ({ transform: [{ translateY: -(screenH - h.value + y.value) }] }));
+  const still = useAnimatedStyle(() => ({ transform: [{ translateY: -(screenH - h.value + y.value + lift.value) }] }));
   if (!mounted) return null;
   const top = <View style={s.top}><View style={s.grab} />{header}</View>;
   const body = (
-    <Animated.View
+    // on its way out it takes what still lands on it and does nothing with it: a double tap on its Log was one more tap on
+    // whatever lay under it
+    <Animated.View pointerEvents={visible ? 'auto' : 'box-only'}
       style={[s.sheet, { maxHeight: screenH * maxShare, paddingBottom: insets.bottom + 12 }, move]}
       onLayout={(e) => {
         const hh = e.nativeEvent.layout.height;
@@ -90,8 +108,8 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
     </Animated.View>
   );
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
-      <GestureDetector gesture={tap}><Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }, room]} /></GestureDetector>
+    <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'box-none'}>
+      <GestureDetector gesture={tap}><Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }, room]} /></GestureDetector>
       <View style={s.bottom} pointerEvents="box-none">
         {dragAll ? <GestureDetector gesture={pan}>{body}</GestureDetector> : body}
       </View>

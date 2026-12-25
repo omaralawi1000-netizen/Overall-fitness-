@@ -37,94 +37,104 @@ Omar thought it holds something that can copy animations exactly, from Apple or 
 - **It can't be dropped into the app.** The two copies are web pages that use pictures lifted from the source videos (Apple's art can't ship, and the brief says never copy a screen). What carries over is the motion: everything those copies did (springs, a liquid shape with a neck that splits) can be done in the app with Reanimated and Skia at 120 Hz.
 - **So the plan for animations:** once the look is approved, each signature moment (ticking a set, the rest timer, a record, the Coach answering...) gets a reference clip from the library, its motion is measured and rebuilt on our own look, and the copy is checked frame by frame against the clip, then judged on the phone.
 
-## Home layout guesses (3 Dec, on his phone)
-**Verdict (3 Dec): all three rejected.** He wants it beautiful at first sight with little on the first screen, the information further down by scrolling, and a short text brief of the day (his words in `docs/taste-log.md`). Replaced the same day, twice. First a version where the next-thing card was the top of a pull-up glass sheet; Omar: "My vision is not this like not a pop-up thing." Now (his vision, taste log 3 Dec): one scrolling page. First view: a stand-in mountain wallpaper (morning, day or evening, drawn by `tools/native-app/stand-in-sky.py`, nothing to license, sky kept empty where the text sits), a short brief that follows the moment (`src/native/home/brief.ts`; rules for now, the Coach writes it later; tap it to flip through example moments) and the next thing to do as a glass card at the bottom. Scrolling brings the widgets up (food, workout, body) while the wallpaper sinks back (scales down, drifts slower than the page) and blurs. The blur is a fade to a pre-blurred copy of the picture, so the effect is only opacity and transform and costs nothing per frame. Two coordinator extras, each with a switch at the bottom of the page: the brief shrinks into a line on a glass bar at the top, and the scroll settles on either the calm view or the widgets. Found on the phone: inside the blur target an absolute-fill image draws at the picture's own size (about four times too big), so the wallpaper is sized from the screen. Still a guess until he reacts.
+## The home (23 Dec 2026)
+The page Omar approved on 23 Dec ("Yes, looks very good") on his own records. The look and the motion: `docs/DESIGN.md` 0.
+Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of DESIGN.md 9) is out of the code; git has them.
 
-**Second pass (3 Dec, after "It doesn't look great at all", taste log 3 Dec).** Same structure, new finish (`home/look.ts` holds the wallpapers, the type and both glass tones; `home/Pane.tsx` the glass pane; `home/Wallpaper.tsx` the picture and its push-back):
-- **The push-back you can see.** As the widgets arrive the wallpaper shrinks to 90 % into a card whose corners round off to 44 dp, drifts up 18 dp, darkens and fades to its blurred copy, over a darker, larger, blurred copy of itself. Values in `PUSH`.
-- **Real glass on every widget**: live blur of the wallpaper (ui/Glass), a light tint, a sheen from the top, a bright 1 px top edge and a wide soft drop shadow (RN's `boxShadow` and `backgroundImage`, drawn by Android). Light glass with dark ink on the morning and day pictures, dark glass with white ink on the evening one (`tone` per wallpaper).
-- **The brief is part of the picture**: it lives in the blur target, so glass sliding over it blurs it for real. A headline (Geist Light 38) and one or two sentences under it (`title` and `body` in `brief.ts`), on a soft wash so it reads over any photo.
-- **Motion tied to the finger**: each widget rises into place within 140 dp of scrolling into view (from 24 dp lower, 98.5 % size and faint), and the brief recedes and dissolves. Nothing repeats the brief at the top (cut 3 Dec: "the brief is already there"); only a short fade under the status bar. On open (650 ms) the picture settles from close up and the card and brief rise in quickly one after another; text swaps use the quick spring (0.22 s). Made snappier on 3 Dec after "animations are not snappy". On open the three widgets come in one after another (his Control Center clip), and the bars draw in as their widget rises (his "stats draw in" clip). The page always scrolls far enough for the widgets to settle just under the status bar, with even 14 dp gaps. With Places, the picture behind the widgets is only half blurred (fully blurred it went flat navy-grey on his phone and the glass read as grey boxes), the frost behind the glass is lighter (blur 16, was 25) and the dark glass tint is 0.28 (was 0.36). The fade under the clock blends into the colour at the top of the picture (light by day, dark by night) and the status bar follows the picture's tone; a navy fade sat as a dark band over the daytime sky on his phone (6 Dec). The scroll is the phone's own and keeps its fling speed; only when it comes to rest between the calm view and the widgets does it glide on (Apple no-bounce spring, 0.5 s) the way it was heading, and a touch stops the glide. Until 6 Dec it was forced onto two stops with fast deceleration, which he called "very stiff, and it snaps into place".
-- **Type**: Geist (light, regular, medium, semibold), embedded through expo-font, with tabular numbers.
-- **Stand-in wallpaper redrawn** at the phone's own size with depth (haze, mist in the valleys, lit crests, a soft sun). To use his own picture: swap the files in `WALLPAPERS`.
-- Built in its own folder (`D:\aven2-build\home`) so it never touches the main app thread's build.
+**Three parts, each knows one thing**
+- **What it says:** `src/home/home.ts` makes one plain object (`HomeDay`) from the records and the clock: five moments
+  (`moments.ts`), the week and the widgets (`cards.ts`), the open workout, the last one finished. `today.ts` reads the day,
+  `usual.ts` what they usually eat and when they train. Missing is said as missing, never as zero. Danish and English.
+- **What it looks like:** `src/native/home/page/`: the page, WebGL and all, in a WebView. It only draws a `HomeDay` and says
+  what was touched. The app calls `AVEN.day/insets/pause/hold/back`; the page posts `press`, `tab`, `coach`, `you`, `ink`,
+  `layer`, `at`. It draws its own bar, pill and open workout, because glass there is made from the place behind it.
+- **What a press does:** `src/native/home/Home.tsx`. Two presses write (a usual meal, back from a break: `src/home/press.ts`),
+  each one engine action, decided from the records at the press and never twice, with Undo in the pill for 10 s, as in every note. The rest open
+  something: the workout, a practice's own log, Food, a lift's history, the phone's clock (`data/phoneClock.ts`).
+- **The alarm is the phone's, not ours.** Set hands the time to the phone's own clock app, for the next time it is that
+  o'clock (so it isn't offered while that is still today). The pill says "Alarm set for 06:30" only once Android itself
+  names a new next alarm, whoever set it; if that never comes, it asks him to look. Then the button is Change, which opens
+  the clock's list. No Undo: Android has no sure way to take an alarm away again. **Not tried on a phone yet.**
 
-**Redesign (6 Dec, after "Just do it the way you think would be beautiful").** Same page and motion, new look on top of his wallpaper, built from his own picks (taste log 6 Dec). The look lives in `home/look.ts` for every screen to share; the widget pieces in `home/widgets.tsx`.
-- **Glass:** white frost by day (tint 44 %, so the field behind turns to light instead of a beige slab), ink-blue by night; a sheen from the top, a rim lit along the top edge with a faint hairline all round, and a deep soft shadow (26 dp down, 50 blur). One radius (28), one padding (18), one gap (12) for every widget (`SIZE`).
-- **Layout:** the next thing to do (a dot in its part's colour, the title, the detail and the one dark button on the page), then Food (kcal left as one big number, Protein and Eaten as two slim levels), then Training (today's workout or rest, and the week as seven marks: done, planned, sport, rest) beside Water, then Body (weight and its trend line). Each widget's action is a small round glass button at its top right. Room is kept at the bottom for the app's tab bar (`TAB_ROOM`, 86 dp above the phone's edge); the next card sits right above it.
-- **Type:** Geist ExtraLight (200, added to the app) for the big numbers only, Light for the brief's headline and the workout's name, Medium for labels; each widget's name is in its part's colour.
-- **Colour:** one colour per part of the day (food amber, protein coral, water blue, training green, body violet; `DATA`), only on its label and in its own data. His motion language: "colour lives in controls and follows their value, it doesn't flood the room".
-- **Data draws in as its widget arrives**, tied to the scroll: digits roll into place, the big ones first, and only the changed digits roll when a number changes (`Roll`); levels fill; the week's marks pop in one by one; the weight line draws itself and ends on a dot for today (Skia); the water rises to the day's share.
-- **The water widget is a glass of water** (Skia): a liquid with a lit surface that rises to the day's share (a thin film at none, never quite to the brim), moves slowly and sloshes when the page is scrolled, then calms. It animates only while the widgets are up. Text over the water turns white.
-- With no weigh-ins yet the Body widget says "Weigh in" over a faint dotted line where the trend will draw.
-- **On his phone, 15:32 to 15:36:** first "miles off", then, with Places switched on, "it's not miles off" (taste log 6 Dec). A base that needs real work, not a finished look. From here he picks between real versions on his phone.
-- **Places is on from the start** (his "Where's the places?"); the switch behind a held finger on the brief still turns it off.
-- **Swipe sideways on the calm view to move between his 13 places** (his "it's only one place"). The brief's small line says which place it is. A still of the place being left covers the change and fades once the new place is drawn, so it is a soft cross-fade, never a cut; the page itself is never faded. The place is kept for the next start. Finishing a workout will still fly to the next place.
-- **The glass follows what is behind it** (his field place turned the white glass a muddy beige on his phone, 6 Dec). Checked on the PC over all 13 places by day, dusk, dawn and night, with his own page rendered headless and the app's glass simulated on it: over light ground the glass is white over a picture with its colour brought back (`frost` in `look.ts`, a filter on the frost layer only), which reads as lit (first 56 % white with saturate 1.7; on the emulator at 16:38 the field still turned it beige, so it is now the tab bar's cool white at 76 % with saturate 1.5 and brighten 14 %: the next card went from 184, 172, 166 to 199, 198, 201 over the same field, screenshots in `docs/research/home-screens-2026-12-06/`); over dark ground it is smoked (a neutral dark at 40 %, saturate 1.35), which keeps the place's colour, where white went grey or mauve and the old ink-blue went lavender. The page measures how bright the ground behind the widgets is on a tiny copy of each still (lower 85 %) and the glass switches only past 0.34 / 0.40, so it never flickers. The brief keeps the page's own ink, since it sits on the sky.
-- **Contrast check, 6 Dec** (the skills review asked for text over bright places). Measured on the PC over the same 13 places × 4 times, every pixel a pane can sit on, WCAG ratios, 10 % worst / median. Before: grey text on white glass 3.9 / 4.5, the coloured labels 2.2–3.3 / 3.1–4.7, white text on smoked glass over half-lit dawn and dusk places 4.4 (grey 3.1). After: grey text darker (72 % on white glass, 80 % on smoked), the labels' deep colours darker, faint text 50 %, and smoked glass only over truly dark ground (below 0.34; white glass over the half-lit places kept dark text at 7.7 or better and also looked cleaner there than the smoke): white glass ink 8.7 / 12.3, grey 4.9 / 5.9, labels 3.6–4.0 / 5.1–5.8; smoked glass ink 8.4 / 12.2, grey 6.1 / 8.5, labels 4.1–5.4 / 6.0–7.8. The brief: its second line went from 72 % to 84 % of the ink and the wash behind it a little stronger (top 44 %, was 34 %); median of its body text 4.5 → about 6. Still weak: one place (the fourth, `p03`) has bright and dark detail right under the brief, where its body text measures 2.6–3.3 at the worst spots. Faint text (the "/ goal" after a level, the week letters) stays secondary, about 3 to 1.
-- **No button says "isn't built yet"** (review, 6 Dec). The water + and the next card's "Add water" log a glass (250 ml, the same record the Coach writes) with Undo in the note; the Health numbers are plain until the Health section exists. The round + buttons are 38 to the eye and 48 to the finger (the app's smallest touch; they were 34).
-- **A place for his watch's data** (his "this is going to sync all my data from my watch"): last night's sleep, today's steps and the resting heart rate, read from the data's `healthDay` and `sleep` records (`homeNumbers().health`), in rose, the colour of a heartbeat (`DATA.health`). The full home has a Health widget after Body; the clean card a Health row. Example numbers until the watch syncs; with real data and no watch it says to connect one. Its numbers are plain, not buttons, until the app has a Health section, which he wants (the shell's to add).
-- **Clean or full, to flip on his phone** (his "some information, but also I want to keep it clean"): the four widgets, or one card for the day (`home/Today.tsx`: kcal left, protein and water side by side over slim bars, then a row for today's training with the week and a row for his weight with its line). Hold a finger on the brief, then "Clean home". He picks; the other goes. The clean card is the default since the design review of 6 Dec (it scored 7 against the widgets' 5, and is closest to his marks on other apps' homes: a full picture, one small frosted piece, little text). The brief keeps every number with its unit on one line ("300 kcal" never leaves "kcal" alone).
-- The widgets start rising only where they come out from behind the tab bar, so nothing shows under the bar in the calm view (the Food number did on his phone). Example moments carry a day with something in it (a share of his own goals), so the widgets draw something; his weigh-ins are kept when there are any.
+**Rules that cost something to learn**
+- **Nothing may fade, clip, round or blur the WebView.** On the S26 (Vulkan) that kills the app's drawing; the emulator hides
+  it (3 Dec). It only moves on and off the screen, and it waits while something covers it (`pictureCover`).
+- **Whatever the chip does for the first time stops every picture** (0.4 to 0.9 s on the OnePlus for a new place). So it is
+  done while the place rests (`prep` in `page/places.js`), and a flight waits on the ground for it, never in the air.
+- **Fetch early, so that wait stays short.** The pictures of the place after next come in during the flight (`early`), and a
+  place's own pictures are unpacked three at a time (`lane`). While a finger rests on the place, or a flight is asked for, the
+  pictures go on the chip at once. The number lifts 10 px the moment the hold counts (`loosed`), so the wait never looks dead.
+- **One drawing program for all 13 places where the browser can't make programs in the background** (`ONE` in `page/places.js`;
+  the OnePlus can't). A program for each place stood the phone still for 0.3 to 0.7 s on every quick flight after the first. The
+  shared one is made once behind the still picture. So a new `#ifdef F_...` in the shader also needs something that switches it
+  off for the other places while it runs (a strength of 0, or `HAS(...)`), and it may read 16 pictures at most. After a change:
+  `node tools/native-app/home-programs.cjs <pictures>` draws every place both ways and names what differs. `?each` and `?one`
+  after the address choose by hand; `HOME.log()` in the console tells what a phone made, loaded and waited for.
+- **Something that follows the light must follow in steps** (0.002 is too small to see). The light never stands still, and one
+  spring that never rests keeps the whole page awake: nothing gets prepared, and the phone never slows down to save power.
+- **On the home the app's own bar is only names** (`ui/TabBar.tsx`): Android's screen reader finds the tabs there, and it comes
+  up over the page's bar when you leave. Same place, size and drawings on both: change `SIZE` in `ui/theme.ts` and `layout` in
+  `page/home.js` together, and the icons in `tools/native-app/icons.mjs` and `TABS`.
+- **A canvas has no words for a screen reader:** `home/Spoken.tsx` lays every word and button over it, unseen. If the page can't
+  run at all, the same part shows itself and works.
+- **The clock was slow.** Three years of records asked Android's calendar for every one of them; `wallClock` now asks once a
+  day (`src/engine/time.ts`). On the build computer a home on 14,900 records went from 0.52 s to 0.09 s.
+- **The pictures are not in git** (116, 45 MB, and 208 small stills, 8 MB): shared folder `aven2/home-app-pictures-2026-12-23/`.
+  Unpack them on the computer that builds and point `AVEN_PLACES_DIR` there. Without them the same words stand on a plain sky
+  (GitHub's emulator build).
+- **It never opens on nothing** (23 Dec). The moving place needs seconds on a cold start, so the page first stands on a still of
+  it in the light of the hour: the last picture it kept if that is under 40 minutes old, else the two nearest of nine heights of the
+  sun, laid over each other (`stand` in `places.js`). Date, sentence, pill and bar are on it at once, on glass made of the still
+  (`frost`, `wait` in `home.js`), and a tap counts from the first second; swipes wait for the place. It takes over after three quick
+  pictures in a row, so its first slow ones are never seen, and then the number rises. Without the stills (an older set) it
+  opens on the plain photo as before. **When a place's look changes, make its stills again:** `tools/native-app/home-stills.cjs`.
+  Left for another tab before it is ready, it puts no picture on the chip for 0.7 s, so the app's own movement has the phone to
+  itself, and then goes on behind it (`putUp`). `Home.tsx` gives up on the page only after 25 s. How long it takes on a phone is not known yet.
+- **A movement ends on the picture that stays.** A spring without bounce aims a hair past its end and stops when it gets there,
+  so the last pixel doesn't creep for half a second, and what it leaves stands on whole pixels of the phone (`HAIR`, `pixel`).
 
-**His Places wallpaper in the home (3 Dec, test).** Omar's live "Places" wallpaper (v10: 13 photo places with sky, weather, sun and moon drawn in WebGL2; made in another session, its hand-off is `HANDOFF-TO-APP.md` in his `Projects/Aven/Development/home-wallpaper/` folder) now runs behind the home, as its own page inside a WebView (`home/Places.tsx`). This is a measured test, not the final way: if it isn't smooth on his S26 or the glass can't blur it, its drawing gets rebuilt natively.
-- **Not in the repo.** The page and its 115 pictures (about 45 MB) are copied into the app at build time by `plugins/withPlaces.js`, from that folder (or `AVEN_PLACES_DIR`), the same file list as the live artifact. If the folder is missing, the app builds without it and the home keeps the stand-in. A new version from the wallpaper session (for example a redrawn place) comes in by rebuilding the app, nothing else; only if that session renames the page or its file list (`publish_files_v2.json`) does `withPlaces.js` need the new name.
-- **The page's own text, bar and buttons are hidden**; the app draws its own. Two things come back: "ready" once the picture is lit, and its ink (dark or light text, picked by the page from the real contrast under the text), which then sets the glass and brief tone.
-- **Push-back is the same** (the card shrinks, rounds, darkens). Its blur is one live full-screen blur over the page that fades in as you scroll, since a live picture has no pre-blurred copy.
-- A switch at the bottom turns it off (back to the stand-in), and a button flies to the next place, as finishing a workout will.
-- **First try crashed on his phone (3 Dec, 13:19).** The page sat inside the blur target, and on the S26 (Vulkan) a WebView drawn into a blur or a faded layer kills the app's render thread; the emulator draws with OpenGL and hid it. Now the page is drawn above the blur target and below the glass, and nothing above it is faded, clipped round or blurred: it only moves on and off the screen (`LiveWallpaper` in `home/Wallpaper.tsx`). The page posts a 540 px still of itself every 2 s; the glass blurs that still, and as you scroll the page fades into its blurred still and hands over (at 30 % of the push-back) to the sinking card, which is the same still. Seen on his phone: no crash.
-- **The page has no viewport tag** (the artifact host adds one), so in a WebView it laid out 980 px wide and showed its desktop phone frame; `Places.tsx` adds the tag and keeps the stage full-screen.
-- **Not wired yet:** the real "workout finished" event, his location (the page falls back to its default spot) and the weather call's permission. Unknowns to measure on the phone: frame rate inside a WebView, whether the widgets' glass blurs it, battery and heat.
+- **Every opening starts in full sharpness; a phone that can't keep up goes one small step softer, never at once and never for good.**
+  The page counts late pictures only while something moves. Two swipes with a fifth of 40 late, or one with half of them, and it
+  steps down by one once nothing slides; after half a minute of quiet it steps back up by one, and waits three times longer each
+  time that was too much. Nothing is remembered between openings: until 24 Dec one busy moment made the next opening soft
+  (`places.js`: `softer`, `sharper`). Never under two thirds of the screen's own pixels.
+- **The first swipe has nothing left to build.** Once, while nothing moves, the widgets are laid out unseen for three pictures
+  (`dry` in `wPaint`, home.js).
+- **What stands together has to agree** (Omar, 23 Dec: "see if it actually makes sense"): the night's time and "be asleep by",
+  the sentence and the widget under it, a planned meal and its moment. `tests/home/moments.test.ts` and `cards.test.ts` hold
+  the pairs that once didn't.
 
-Omar asked how to make the layout and organisation "fucking beautiful and like amazing" and handed the call over ("I don't know, what do you think?"), then said yes to trying arrangements: "Okay, it's better to start than never. Let's let's try it." So the app opens on three guesses he switches between with pills at the top (A, B, C, and Lab for the sheet, data check and backups). They decide arrangement only: what sits where, what is big, where the thumb lands. Grey boxes, no colour, type, icons or wallpaper; every screen says "not a design". Numbers are his own once a backup is brought in, otherwise example numbers shaped like his old app's day (and the screen says which). Code: `src/native/home/`.
+- **A night is blue, never gray** (23 Dec, nobody asked; Omar: "if you see something that can be better ... don't hesitate to fix it").
+  A warm town glow over a cool sky, or gold light laid over blue, meets in the middle as gray. So the Danish places have a
+  deeper sky and little glow (`NSKY`, `dome` in `places.js`). **But the land keeps its own colour under it:** a field turned all blue was
+  "too blue ... make it a balanced look" (Omar, 23 Dec). Barley, sand and leaves stay barley, sand and leaves, only darker, and
+  still water takes its colour from the sky. Check a new place at 04:30 before anything else.
+- **The glass has no colour of its own** (`glassFor` in `home.js`, `uWz`, `uWm`, `uGlassSky` in `index.html`). `LIT` holds how bright each place is
+  at nine heights of the sun, and that picks light or dark, for words and glass together, and how strong. A new place needs its row: `light.py`
+  in the shared folder `aven2/one-glass-2026-12-23/`. The glass's springs move only for steps of 0.002 (`near`): one that followed the light exactly never rested.
+- **`uTrain` is 0.5 when no train runs** (01 to 05), not 0: the bridge's water needs its own fix with or without a train.
+- **In the forest the number stands in the middle, a little behind the trees** (Omar, 23 Dec: "Why is it like not in the middle? Maybe
+  behind, a little behind the trees. Some of the numbers"). Number and unit are centred together between two near trunks, whose edges are
+  traced (`WOOD` in `home.js`); a trunk may take a sliver of the outer digit, never so much that it reads as another number. It stands
+  in the leaves: the photo's own leaves lie over its feet (`numFa`), with no drawn shadow ("Why is there a black thing under the numbers?",
+  23 Dec) and no mirror. A number wider than the gap gets up to 14% smaller so both ends show (`startOf` gives left edge and size). The place is framed for it (`zoom`, `pan`), stays day until the sun is nearly
+  down (`dayEl`), and one trunk had to be brought nearer in the depth picture (`trunk`). The unit is white there and on the
+  island, where dark land comes in behind it.
+- **Lists in a shader are vec4** (`uQ`, `uS`): the OnePlus reads a list of single floats wrong when the index changes per digit.
+- **A moment without a number** (a first day) has no digits: nothing is cleared in the sky for it.
+- **Proposed, not in the app:** the number makes way for the widgets, on the widgets' own value (1:1 with the finger, spring response
+  0.46 open, 0.40 close). Its foot rises from the first moment, so the air between never closes; the digits get shorter first, then the
+  whole number goes up and gets smaller, to the left edge at 24, 20 under the sentence, 84 tall. A soft lag (response 0.35) presses it a
+  little going up and stretches it a little coming down. The digits are drawn from outlines at every height, never squashed. The gradient
+  blur grows with the finger and stays off the number. Reduced motion: it fades out below and in above. Formulas and files: shared folder
+  `aven2/home-number-up-2026-12-23/README.md`; his words: `docs/taste-log.md`, 23 Dec 14:27 and 15:32.
+- **The sentences that come round every day take turns** (`src/home/say.ts`, `tests/home/say.test.ts`): never the same one two days
+  running, each counted from the records, and none that nags or repeats what the number says.
+- **The weather is in the page but off.** Looked at in four places: by day rain, snow, fog and cloud all turn the whole Home gray.
+  If it comes, it has to add to the light (snow falling through it), not take it away.
 
-What they are grounded in: the today-screen research (`aven2/design-bar-2026-11-01/research/B-today-screens.md` in the shared folder: a fixed hero of one to three numbers, one written "today" line under it, a Coach reachable from everywhere, and the gap nobody fills, one "do this now" item), the keepers (a quiet Coach: a dot and an Ask bar; calm hero screens with one big number), his liked screens (Oura's one thin number with a written line, Opal and WHOOP's single object) and old Aven's Today (kcal left, macros, quick adds, today's workout with a play button).
-
-- **A, one big number (7/10).** Calm: kcal left as the hero, the Coach line under it, protein and water small, today's workout and the Ask bar down by the thumb. Closest to what he liked (Oura). Weakness: food is the hero on a training day, and the workout sits low.
-- **B, the next thing first (7/10).** What to do now is the hero (today's workout, with the Coach's note inside it and a big Start), and the numbers shrink to one strip. The idea no big app does yet. Weakness: on a rest day the hero has little to say, so it needs a good empty state.
-- **C, thumb deck (6/10).** A glance at the top, then the four things he does most (food, water, workout, weigh-in) as big tiles in the thumb's half. Fastest one-handed. Weakness: tiles read as a control panel, the opposite of the calm screens he liked.
-
-My pick before he feels them: B's idea with A's calm, so the hero changes through the day (the workout before training, kcal left after). His phone decides.
-
-**Smoothness on his phone (3 Dec evening, adb gfxinfo, the same six scroll swipes each run):**
-- Places off: median frame 17-18 ms, about 12-21% late frames (120 Hz needs 8.3 ms).
-- Places on, page at its own scale (3): 31-34 ms median, about half the frames late. The WebView's drawing happens inside the app's own frames, so the page's full-screen WebGL at 60 fps is paid by the home's scroll.
-- Fixes: the page is paused while the widgets cover it (its animation frames wait in a queue; with the widgets up it draws nothing), and it draws at 2.5 pixels per point at most (19 ms median, the same as Places off). Watch for "soft".
-- The glass's live blur was the rest: 18 ms median and 20% late frames with it, 12 ms and 3% with the blur switched off (20:43). So the home's panes now show painted frost (`src/native/home/frost.tsx`): a blurred copy of the wallpaper, placed where the real one is behind each pane and moving with it. A switch (hold the brief) brings the live blur back to compare.
-
-**Today's number inside the place (6 Dec evening, technical prep for the new home; look not decided).** The leading home
-concept stands the day's number inside the Places picture, behind the skyline. Findings:
-- **A cut-out on top can't do it.** The page moves its picture every frame: a 2.5 % breathing zoom about the horizon
-  (about three minutes a cycle), a drift of up to 1.8 % across, and a march through the depth map that moves near things
-  more than far ones; then flights between places. A still land cut-out laid over the WebView slides off the skyline by
-  tens of pixels, and sending the page's motion to the app every frame would cost the bridge.
-- **So the page draws it.** `src/native/plugins/placesHome.js` (named `placesNumber.js` until 9 Dec) is a text patch that `withPlaces.js` applies when it
-  copies the page into the app (his wallpaper folder is never changed; if the page changes so the patch no longer fits,
-  the build copies it as it is and says so). The finishing pass draws the text at each pixel's own line of sight into
-  the picture (the same `iA` the land is drawn from), so it can't slip, whatever the drift, zoom, scroll or flight.
-  It shows only where the place's own sky mask says sky; places with no sky (the beech forest) use the depth map, the
-  text standing at a depth (`z`). It goes in before the weather, motes, mist, night floor and film grade, so those fall
-  on it. All 16 texture units are taken, so it borrows unit 11 (the night plate, which only the scene pass reads) for
-  that one draw and gives it back.
-- **The app's handle (9 Dec, for the home of DESIGN.md 9):** `await window.__num({ parts: [{ t: '64' }, { u: 'kg' }], label, px, left })`
-  or `window.__num(null)`. The number is left-aligned at `left` with its 15.5 px label and chevron above it, 168 px
-  (durations 150) in Geist ExtraLight, units at 17 % in Regular, top-aligned, its foot `sink` (18 %) behind a per-place
-  skyline table measured from the masks. It rises from behind the land on the calm spring and sinks when it leaves (a new
-  number waits for the old one to sink); changed digits roll. Its ink is read off the picture behind it once a second
-  (dark on a bright sky, white otherwise, with a margin so a cloud doesn't flip it) with a soft glow of the opposite
-  colour, and posted to the app (`numInk`), with where it stands on screen (`numRect`) so the app can lay a button over it.
-  `window.__frost(y)` blurs the place more and more from `y` (0 top, 1 bottom) down, from the scene's own mip levels, on
-  the same spring; `window.__scene({ place, hour })` picks the place and the hour; `window.__step(by)` moves one place.
-- **All 13 places checked** (headless, his page): day drifted fully left, dusk fully right, night; clean edges behind
-  hills, peaks, cliffs, glaciers and the city's towers (`docs/research/places-stills-2026-12-06/number-in-place-test-*`).
-  On the phone build it works in the app on the emulator too (`number-in-app-emulator.jpg`).
-- **Cost:** on the PC GPU at the phone's size (1080 × 2340), 2.0 ms a frame with and without, within noise, in four
-  places. The emulator can't judge smoothness (12 to 16 fps for the page with or without, its GPU is emulated); it
-  needs one gfxinfo run on his phone, like the 3 Dec measurements above. Expected cost there: one texture read over a
-  small rectangle, nothing else.
-- **Known limits:** the number covers anything drawn in the sky (clouds, stars, the barley field's wind turbines), and
-  the lakes don't mirror it (that would need it in the scene pass). The colour, size, weight and font are the design's
-  call; a plain white goes faint against a bright sunset sky.
+**Not in it yet:** the weather (above) and where he is (sun and sky are Aarhus's), and the place moving back on a swipe up.
+`home/look.ts`, `Pane.tsx`, `frost.tsx` and `brief.ts` are left from the 6 Dec home: the Coach and the plain pages still use them.
 
 ## How the app is put together (from 6 Dec)
 Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep correcting you", then "Don't do everything in one thread." So the app is built in parts, one thread each, and one thread (the assembler) puts them together and is the only one that installs on his phone.
@@ -146,12 +156,24 @@ Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep corre
 **The shell (6 Dec, assembler).** Every move between screens goes through `nav.ts`: `go(tab)`, `push(page)`, `openSheet(render)`, `toast(text, undo)`, and jobs other parts ask for by name (`startWorkout`, `openFood`, `weighIn`; a part registers the ones it does with `provide`). Android's back closes the sheet, then the top page, then goes to the home tab. Motion follows one rule Omar gave the same day ("when I swipe up, it's very stiff, and it snaps into place. I don't like that"): anything the finger moves follows the finger exactly, and on release a spring carries on at the finger's own speed to wherever the flick would land (iOS's projection, `motion/physics.ts`), never a snap, and a touch catches it mid-flight.
 - `ui/TabBar.tsx`: a floating bar (Home, Train, Food, You) with the Coach as a round button beside it. Tap a tab, or slide a finger along the bar: the highlight follows, each tab lights as it passes (a phone tick at each), and the release springs to the tab the flick lands on.
 - `ui/Tabs.tsx`: tabs stay alive once opened; the one coming in rises from 98.5 % and fades up on the calm spring. The home is never faded (its live wallpaper is a WebView, and a faded WebView crashed his S26 on 3 Dec): it lies underneath and is moved off the screen while covered.
-- `ui/Stack.tsx`: pushed pages slide in from the right on the push spring (about 0.42 s, no bounce); a swipe right from anywhere on the page takes it back, the page under it sliding out from a third to the left under a lifting shade.
+- `ui/Stack.tsx`: pushed pages slide in from the right on the push spring (about 0.42 s, no bounce); a swipe right from anywhere on the page takes it back, the page under it sliding out from a third to the left under a lifting shade. A page that has much to read slides in empty and fills in (`Soon`).
 - `ui/ModalSheet.tsx`: sheets from the bottom, sized to what they hold, dragged down by the grip or `SheetHeader`, rubber-banding upward, the shade tied to where the sheet is, riding above the keyboard.
 - `ui/Toast.tsx`: a note above the tab bar, with Undo when there is one; swipe it down to let it go.
 - `ui/Screen.tsx`: a page on the blurred wallpaper of the hour, with a large title that shrinks into the top bar as you scroll (tied to the scroll), `Card` and `Section`. Cards are tinted fills, not live blurs: the backdrop is already blurred and still, so live blur would cost frames for nothing (the home measured 18 ms frames with live glass, 12 ms without, 3 Dec).
 - `ui/theme.ts`: every colour, type size, radius and bar fill for pages outside the home; today it points at the home's first finish. `ui/Icon.tsx`: line icons drawn by `tools/native-app/icons.mjs`. `ui/haptics.ts`: the phone's ticks (expo-haptics).
 - Not yet: the tab bar is a frosted fill, not a live blur, because it also floats over the home's WebView, which must never sit inside a blur.
+
+## Plain pages (22 Dec 2026)
+`src/native/screens/plain/`: the parts that worked underneath but had no button, in today's plain style, so they can be
+tried before their design exists. **Not a design, and not approved by Omar as one.** Each later gets replaced by its own
+screen; the logic stays where it is (`src/engine/`, `src/progress/`, `src/health/`), and these files only call it.
+- Under You: Your log (log or fix anything by hand, any day), Goals, Weekly review, Strength (and one page per lift),
+  Settings, Send a report. In Train: Your week, Change your routines, an old workout (tap it under Recent), Log a workout
+  you did. In Health: Sleep and recovery, Watch. A planned sport on the home opens its log.
+- `kit.tsx`: rows, buttons, forms and menus. Every change goes through `save` there: one saved action, a note with Undo,
+  and the reason in words when it can't be done. `say.ts`: every word in both languages, and reading a typed date or time.
+- To swap one: replace the import where it is opened (`screens/you/index.tsx`, `train/TrainScreen.tsx`,
+  `health/index.tsx`, `App.tsx`) and delete the file. Nothing else knows about them.
 
 ## Stage 0, checkpoint 1: pinned versions, signed builds, the phone's build (6 Dec 2026)
 Omar approved Stage 0 of the master plan (`docs/MASTER-PLAN.md`, PR #163) on 6 Dec, 21:37. Checkpoint 1 is "ground":
@@ -202,6 +224,7 @@ supported), React Native 0.88's setup page (`reactnative.dev/docs/set-up-your-en
   `verify.yml` runs on every push to a branch other than main, `verify-native` also bundles the app's JavaScript for
   Android (`expo export`, no emulator), and a third job `verify-rules` runs the Kotlin rules tests on a plain JVM
   (`tools/native-ci`). Not covered by GitHub: the Android build itself, the emulator proofs and the phone.
+  The phone's own workout code (locked phone, alarms, reminders) can be tried in twenty seconds without an emulator: `tools/native-ci/phone/run.sh` (fetches Google's Android tools once; needs Java and Gradle).
 
 ### The one signed build: `tools/native-app/build-signed.bat`
 Double-click (or `node tools/native-app/build-signed.mjs`). It never installs on his phone; that stays `run.bat`'s job
@@ -250,6 +273,101 @@ Found on the way:
   the app's shared preferences, minus SecureStore (where the AI key is). The databases (`aven2.db`, the Coach's
   `aven2-coach.db`) and the in-app `backups/` folder are not in them. The phone read (below) confirmed it: Android is not backing up his
   workouts.
+
+### Android's own copy: how to try it without touching his data (worked out 24 Dec 2026, nothing built or run)
+The idea and why: `docs/INVENTORY.md`, 6. Read for it on 24 December: Google's pages on
+[the copy](https://developer.android.com/identity/data/autobackup) and [testing it](https://developer.android.com/identity/data/testingbackup).
+
+**What has to be built first** (small, one session):
+1. One file beside the seven daily copies, `android-copy/aven2.json`, written over each time a daily copy has passed its check (a new file
+   first, then renamed, so half a file is never picked up).
+2. Our own rules file instead of expo-secure-store's (`configureAndroidBackup: false`): the shared settings as today, never the
+   Coach's key, plus that one file; the same for moving to a new phone by cable.
+3. On an empty app with that file in it: "A copy from Tuesday, 214 workouts. Bring it in?", through the import that already exists
+   (`readBackupFile`, `bringIn`). **While that question is open the daily copy must not write over the file,** or the empty phone's copy
+   replaces the real one. This is the one way to lose everything, so it gets its test first.
+
+**Size:** 25 MB per app. Measured: a logged food is 1.1 kB in the file with its history, a glass of water 0.6 kB. A full day of his is
+then about 20 kB, so 7 to 8 MB a year (estimate). Unpacked it lasts about three years; packed it is a tenth. Pack it before that.
+
+**The try, in an app of its own:** id `dev.aven2.copytest` with a throwaway key, made-up data. `dev.aven2.app` and `dev.aven2.test` are never named
+in a command, and `bmgr wipe`, `bmgr init` and `backupnow --all` are never used: they reach other apps' copies.
+1. *On GitHub's test phone first,* where nothing can be harmed, with Android's own practice store (nothing leaves the phone):
+   `bmgr list transports` (write down the one with the star), `bmgr transport com.android.localtransport/.LocalTransport`,
+   `settings put secure backup_local_transport_parameters 'is_encrypted=true'`, `bmgr backupnow dev.aven2.copytest` (must say
+   `with result: Success`), uninstall that app, install the same file, open it.
+   Right when: it asks about the copy, and after Yes the counts are the same as before.
+2. *The same on the OnePlus.* Look first if `bmgr list transports` has the practice store; not every maker keeps it. Afterwards put the one with the star back
+   (`bmgr transport <name>`) and `settings delete secure backup_local_transport_parameters`, so the phone's own copies go on as before.
+3. *What else must hold:* signed with another key it brings nothing back and the app starts empty without an error. The Coach's key is not in
+   the file. A copy made in the middle of a workout: Android may stop the app for it, so the workout has to be there afterwards with every set.
+   (Today's builds already let Android do this, for the settings files; the try shows if it matters.) An empty app that is opened,
+   left alone a day and copied again still has the old file.
+4. *Google's real store, last:* the same with the starred one left on. It needs a Google account with backup on in the OnePlus, the made-up data goes to that
+   account, and Omar says yes to that first.
+
+**His own phone** only after the final app id and key (`docs/INVENTORY.md`, 3): Android gives a copy back only to the same id signed with the same key.
+
+### The build on GitHub (22 Dec 2026)
+`.github/workflows/phone-build.yml` (the file is Omar's yes, 22 Dec). On a push to any branch but main that changes the
+app, a GitHub machine builds that commit with the same script as the PC (`build-signed.mjs`, test profile, x86_64) and
+runs the start-up test on an Android 16 emulator (his OnePlus's version). It never touches main or the public site, and it is separate from
+`verify.yml`, so a red phone build doesn't hide a green `verify`.
+
+**The start-up test** (`data-proof.mjs <emulator> start <test-build.apk>`; it also runs on the PC): the app opens and
+draws its home; ten weeks of made-up data go in; then every record is compared after the app is stopped and opened,
+killed right after a save, updated over the top, and after the phone itself restarts; no crash or freeze on the way.
+"Draws its home" means its words can be seen in the picture: Android lists them while the opening screen still covers them.
+
+**Then S1a** (`core-proof.mjs`): Done tapped on the locked phone, with the app itself not running. Its first run here found
+a real crash: on the first Android 16 (36.0) the call that asks for a Live Update doesn't exist, and it took the workout's
+core down. Since 23 Dec it is asked for without that call ("The live bar", below).
+It also found that the workout wasn't on Android 16's lock screen at all: stock Android 16 hides every low-importance
+notification there unless the phone's owner turns "show silent notifications" on (Android's own code,
+`KeyguardNotificationVisibilityProvider`). The workout's channel is now normal importance with no sound and no buzz, under a
+new id. Seen on stock Android only; OxygenOS and One UI have their own lock screens.
+
+**The watch on GitHub's phone** (`data-proof.mjs <emulator> watch <test-build.apk> <fake-watch.apk>`, 24 Dec): a pretend watch app (`tools/native-app/fake-watch/`)
+puts made-up nights, steps, a run, a gym session and a weigh-in into the phone's real Health Connect. Aven is connected with its own button and Android's own question, and must hold
+exactly those, once; then weight and food go out, another app copies the weigh-in, and a night is deleted. It says nothing about what Samsung Health hands over.
+
+**The first talk on GitHub's phone** (`data-proof.mjs <emulator> friends <test-build.apk>`, 25 Dec): three friends with no key and no data play the Coach's whole first talk, one of them in Danish and leaving half way, and a fourth brings an old backup in. After every answer the next question has to stand in sight, with the keyboard away when there is something to tap. A picture of each, in `friends-results`; look at them, they show what the checks can't.
+
+**One ordinary Thursday** (`data-proof.mjs <emulator> thursday <test-build.apk> <the same, one version up>`): one day of
+his, tapped and typed on the real screens, with made-up data and the phone's clock set to Thursday 3 December. Old Aven's
+file in through the phone's own file picker; breakfast and a corrected water typed to the Coach with Aven's internet taken away
+(Android's own firewall, not flight mode, so real flight mode is only tried on the phone); the
+planned workout, with one rest spent on a locked phone; a newer version installed in the middle of it; dinner typed and
+the salmon corrected; the phone restarted. Then the whole of the app's data is read and compared: the old data unmoved,
+each food, set and glass there once with the right number, and the pages showing the same sums. At the end every plain
+page is opened once. A step that fails keeps a picture and the words that were on the screen, and the day goes on.
+
+**Use it on another branch:** merge `claude/project-thread-5ct3a3` into it (or cherry-pick), then push. The result shows
+on the commit as "phone-build". Pictures, the checks and the emulator's log are on the run's page for 7 days as
+`phone-build-results`; the app is not kept.
+
+**The repo is public, so anyone can read what a run prints or keeps.** No secrets are used, the signing key is made on
+the machine and thrown away with it, and the data is made up. Keep it that way: never add his data, his keys or his
+real signing key here. GitHub's standard machines are free and unlimited for public repos
+(docs.github.com, "GitHub-hosted runners", checked 22 Dec); larger ones are not.
+
+**Not covered:** smoothness, blur, touch, Samsung's and OnePlus's own rules, and the Places wallpaper (its pictures are not
+in the repo, so this build shows the stand-in sky). Expo's version check is skipped (`--as-built`): it compares with
+Expo's list of the day, which would turn an untouched branch red; the PC build still runs it.
+
+**When the emulator itself dies:** it did in five runs on 22 Dec, each time the moment the Coach opened. The emulator's
+`swiftshader` graphics can't draw live blur; on `swangle` the whole day held, so every step now uses `swangle`. Not the app,
+not flight mode, not memory. Android also can't list a screen that changes every second, so test builds can slow their clocks
+(`proof/slow-clocks`, and `still` for the lock screen's countdown). If one dies anyway (exit code 3), the Thursday starts again on a fresh one. The results keep each emulator's log
+(`emulator-*.log`), the phone's own log (`phone-*.log.gz`) and the time of every tap.
+
+**Why not Android 17, his S26's version:** its emulator images (37.0 and 37.2) crash their own screen system whenever the
+screen is read on a machine with no graphics card. Tried 22 Dec with every software setting (`swiftshader`, `swangle`,
+`lavapipe`); Android 16 held in the same trial. Android 17 stays with the PC's emulator and his phone.
+
+**Downloads:** Maven Central refused GitHub's shared machines ("429 Too Many Requests"; it had turned `verify-rules` red
+since 14 Dec). Both builds now use Google's copy of it (`tools/native-app/mirror.init.gradle`,
+`tools/native-ci/settings.gradle.kts`). The PC build is unchanged.
 
 ### The build on his phone (read 8 Dec 2026, 23:23, with Omar's yes)
 Omar said yes on 8 Dec (23:21, "Yes, take a look.") to a read-only look. Nothing was installed, opened, changed or
@@ -369,7 +487,8 @@ the emulator:
   recovery cut-off);
 - on a clean install it comes back: every record, the Coach conversation item by item (4 of 4 messages, ratings,
   spend), and the held step replayed into history after where history stood (set 2 done, nothing doubled);
-- the same file a second time changes nothing, and a conversation already on the phone is kept, never overwritten;
+- the same file a second time changes nothing, and a conversation already on the phone is kept, never overwritten
+  (since 25 Dec only the Coach's first questions make way: `docs/engine/DATA-MODEL.md`, "A backup after the first talk");
 - a half file and a whole-looking file with half its records are both refused with a plain reason, and change nothing.
 - *A save arriving mid-export* is proven by the engine tests (`tests/engine/backup-extras.test.ts`: the extras are
   read first, then the records, so a step saved in between is in both and recording it twice adds nothing), not on the
@@ -637,6 +756,248 @@ apps. I drive everything over Wi-Fi debugging; he never runs anything.
    and action), and S1a proved an old revision's button is refused. The wrist version is in the slot list.
 5. W0, W1, W3, W12, W13: listed above.
 
+## The problem log (22 Dec)
+
+So a crash leaves a trace. Rules in `src/engine/problemLog.ts` (tests `tests/engine/problem-log.test.ts`), the app's side
+in `src/native/data/problems.ts`, Android's in `ProblemLog.kt`, `ProblemRules.kt` (JVM tests) and `ProblemSetup.kt` of
+the core module.
+
+- **Caught:** errors no code handled, a screen that crashes, failed background tasks, Java crashes in the app's and the
+  workout core's process, and what Android says ended them (freeze, crash outside Java, no memory; Android 11+). Also the
+  quiet failures: opening the data, a save, the backup, recording the live workout.
+- **Never kept:** an error's message. Only the kind of error, a label from a fixed list, a code of a known shape, and
+  function, file and line. Everything is cleaned again when a report is made.
+- **Stays on the phone:** in the no-backup folder, at most 40 entries of 4 KB, a repeat only counts up.
+- **Send a report:** `prepareReport()` gives the text for him to read, `sendReport()` opens Android's share sheet with
+  that text. Nothing is sent by itself. No screen calls them yet: the button's place and look come with the design.
+  `forgetProblems()` empties the log.
+- **Not covered:** a failed Coach answer (shown on screen already), and the watch app. Not yet tried on a phone or
+  emulator.
+## The workout on the lock screen (22 Dec 2026, no phone used)
+The real workout now runs on the core proven in Stage 0, so Done, +30 and Skip work on the lock screen. How it behaves in every
+case: `docs/workout.md`, "When the phone is locked". Who saves what: `docs/contracts.md`. It replaces the first version of the
+rest alert, which only followed the screen. This is what the plan calls Stage 1; Omar has approved Stage 0 in writing, not
+Stage 1, so it is work on a branch until he says so.
+
+**Decided:** the `clock` kind of alarm is the default (the evening slot's evidence: `idle` came minutes late or never on the
+still, unplugged OnePlus). The rest-over sounds on the alarm volume, so a phone on vibrate is heard.
+
+| | State |
+|---|---|
+| The rules: TypeScript and Kotlin give the same answer | **Tested**: the hand-written cases and random runs (`core-traces.test.ts`, `RulesTest`); GitHub runs both |
+| The hand-over (`live.test.ts`) | **Tested**: 45 cases (two taps at once, a wiped core, a full phone, an update, a restart, an exercise swapped, the clock set) and 100 random workouts of taps on both sides, kills and restarts on every run, 9,000 once; no set lost, doubled or unticked by itself |
+| The Android side on a pretend Android (`CorePhoneTest`, Robolectric, 76 cases): `gradlew :aven-core:testDebugUnitTest` | **Tested** on the computer: two taps, kills, restart in a rest, the clock set, late alarms, forgotten workouts, notifications off |
+| The app with it, built whole and run on an Android emulator | **Passed, 17 of 17** on Android 16 (22 Dec, `4d7e166`, run 51076817984): Done, +30 and Skip tapped on the locked phone with Aven killed, each set in history once. The workout part of "One ordinary Thursday", from the real screen, passed too (22 Dec, `3d8f892`, run 51139446433) |
+| Any real phone or watch: waking on time, sound, buzz, music, Samsung's and OnePlus's own rules | **Not tested** for this code. The pieces under it are proven on both phones (the evening slot), this wiring is not |
+
+**On GitHub's emulator** (`phone-build.yml`, on every push): `core-proof.mjs <emulator> s1a` does it on the locked phone with Aven
+killed: Done, +30, Skip and Done again by tapping the notification's own buttons, an old button refused, then Aven opened:
+each set in history once. After that a Done with Aven only in the background reaches history without opening it. "One ordinary
+Thursday" spends one rest of the real screen's workout locked. By hand, on any emulator: `s1b` (kills, restart), `s1c`
+(killed at each step of saving), `w1` (the watch's path), `w2` (the alert and its Done).
+
+**The phone test, in order (OnePlus, about 30 minutes, when it is free; ask before the S26).** A separate test build, never
+Aven 2 itself; remove an older test build first (Android keeps its old buzz). `adb logcat -s AvenCore` shows each line the core
+saves. Start a workout of three exercises, one of them never done before, rest 60 s. After each step, look in Aven that every
+set is there **once, with the right numbers**: that is what fails the test at once, whatever else works.
+
+Buttons, on the locked phone:
+1. Install it plainly, without `-g`. First workout: Android's question appears. Say no: the note with "Turn on" shows and
+   leads to the setting. Turn them on. The workout shows on the lock screen with the next set's weight and reps.
+2. Lock. **Done**, twice as fast as you can: one set, its rest starts. The same on the card at "Rest over" (on 23 Dec 0.14 s apart logged two sets, because the card was
+   redrawn between them; now a Done within 8 s of the last one doesn't count). Tap on steadily for five seconds: still one set, and only that one buzzes. Then Skip and
+   Done at once: two sets. Without Skip, Done after ten seconds: the next set. **+30**: half a minute more. **Skip**: the rest is gone, silence.
+3. Swipe Aven away, lock, wait a minute. **Done** again. Open Aven: the set is there.
+4. Done on the lock screen, let the rest run out: tone and buzz at zero, within 1 s. **Done** on that alert logs the next set.
+5. Go on until the exercise never done before is next: "Open Aven" instead of Done.
+6. Two taps at once: Aven open beside the notification shade, tick the set and press Done in the shade together. One set.
+
+What Aven changes, seen on the lock screen each time:
+7. Tick two sets out of order; untick one; −15; swap the exercise; add one; delete a set; move one up. Then Undo.
+8. Pause, lock for 90 s: silence. **Resume** on the lock screen: it rings when the rest that was left is over.
+9. At "Rest over" there is one card with the next set and Done, not a folded pair (changed 23 Dec), swipe the card away and the workout's own card has Done again. **Locked: one card, with OnePlus's live switch on and off**, at 0, 2 and 5 min (on 23 Dec the live card stood beside "Still resting?", two Dones). Turn the screen on without unlocking: it stays, and at 0, 2 and 5 min it is above every card that came before it, half a minute later too (on 24 Dec "Rest over" sank under an older one). **Unlock, open another app, lock again: one card with the same words, Done in sight without unfolding, and nothing sounds or buzzes** (on 24 Dec it was folded without Done); unfolded, after 2 min with +2 min too, after 5 with Finish. **Done in sight, folded, the rest of the time too, live switch on and off** (new 24 Dec): locked before the first set ("Back Squat" and the set), in a rest ("Rest 01:45 · Back Squat", counting down every second), after Skip, and paused (Resume). Lock and unlock in a rest: the live bar comes back within a second or two, the card doesn't blink and there are never two. On the phone in another app at zero: a card comes down, the live bar says "Go"; lock it: one card. Unlock into Aven: the card goes.
+9b. Do nothing after a rest, phone in the pocket: buzz at 0, a longer one at 2 min ("Still resting?"), "Still training?" at 5 min, then silence for ten. Once more with another app open: each comes down over it. +2 min on the second; Finish on the third (Aven then shows the workout ended at its last set). Do one set at a normal pace: no reminder in the middle of it.
+
+The hard ones:
+10. Done, then at once `adb shell am kill <app id>` and `adb shell am crash <app id>`: the set is there, the rest rings.
+11. Active apps, Stop, in a rest: note what happens (Samsung and OnePlus differ), then open Aven: nothing lost, no late ring if over 20 s.
+12. A 5 min rest, restart the phone, unlock: workout and countdown are back, it rings on time. Done works before Aven is opened.
+13. In a rest, set the clock an hour ahead, then back to automatic: the rest is as long as it was.
+14. Install a newer test build over it in the middle of a workout: the workout is still open, on the lock screen too.
+15. Leave a workout alone for over two hours: gone from the lock screen, still open in Aven. Tick a set: it is back, and its clock goes on from where it stood (on 24 Dec it jumped from 5:27 to 2:33:52).
+16. Finish on the screen, and discard another: nothing left in the shade, no alarm icon (`adb shell dumpsys alarm | grep dev.aven2`).
+
+Sound and place:
+17. In Aven, screen on, through zero: the tone once, no banner. Another app open: a banner with the tone.
+18. Notifications off, one rest: a buzz only. Ringer on vibrate, then silent, then Do Not Disturb: as the table says.
+19. Music over headphones, then the speaker: it dips, the tone is heard, it comes back.
+20. Still on the table, unplugged, screen off, three rests of 3 min in a row: each within 1 s, and the screen lights each time for about
+    6 s, with the phone's own "wake the screen for a notification" off (it was off on the OnePlus, so it stayed dark three times up to 23 Dec). Then once
+    in a pocket, once face down and once in Do Not Disturb: dark, with tone and buzz as before. `adb logcat -s AvenCore` says why, after "screen:". If it
+    says "asked for, but the phone kept it dark", turn on Settings → Special app access → Turn screen on for the test app and note it: Android's guide
+    asks for that switch, the first Android 16 doesn't check it ([PowerManager](https://developer.android.com/reference/android/os/PowerManager#ACQUIRE_CAUSES_WAKEUP)).
+
+Opening and looks (all changed after the round of 23 Dec):
+21. The live bar, on a fresh install or with the app's data cleared: start a workout, allow notifications, log a set: in the rest the note about the second switch; "Turn on" opens the
+    right page. Switch on, start a rest, go to the phone's home screen: the capsule has the time left ("1:50", in steps of ten), opened it has the set. Screen off for
+    half a minute and on: the time is right at once. Rest over: "Go". No rest: "92.5×8".
+22. Open Aven from fully closed: dark blue at once, no white.
+23. A workout between sunrise and sunset, then one after dark: numbers and mountain belong to the same time of day.
+24. Pause, then tap the empty place left of Finish: nothing. The name itself opens "Name", with the box and Save above the keyboard; Save closes both.
+    Make the paused workout small: the bar says "Paused", with a grey dot and no rest standing still.
+25. Leave a workout open overnight. Home shows the day as usual with "Still open, 4 of 10 sets" and Open; no clock of 14 hours, no lunch in the evening.
+26. Scroll a list, set the phone's clock an hour back, tap things in lists: they work. Then the clock back to automatic.
+27. The Coach changes the plan (needs a key; made-up data). a) "Swap cable flies for pec deck": it says what it did, the routine has the pec deck, Undo brings the flies back. b) Start a workout and say
+   "the rack is taken": another exercise in this workout only, on the lock screen too, and the routine stays as it was. c) "Make me a 4 week plan": it is written out first, nothing is saved before the button;
+   after the tap the week on Home and in Train is the new one, and one Undo brings all of the old week back.
+28. What the whole-app reading fixed (24 Dec; made-up data, no key). a) Open Train, set the phone's date to tomorrow, come back: Train and Your week show tomorrow's day at once. b) Skyr and blueberries as breakfast
+   on five days: Home offers "Skyr and blueberries", Log puts both in, Undo takes both out. c) Pull-ups with 10 kg for 12: the next workout asks for 12.5 kg. d) Under You, Strength, a lift: Weight jump can be set and
+   emptied. e) Make an exercise, then Edit beside it in the list: the name changes; Delete takes it out of its routine, and Undo brings both back.
+29. Home's sharpness (24 Dec): close Aven fully and open it five times: the place is sharp at once, every time. The first swipe up after each opening is as even as the second. Then ten quick swipes up and
+   down: if the place got softer, half a minute of quiet makes it sharp again.
+30. What old Aven had, back again (24 Dec; made-up data, no key). a) With the phone's screen set to go dark after 30 seconds, start a workout and leave it on the table: it stays on through a rest and a minute more. Pause it, and it
+   goes dark as usual. b) Train, Change your routines, an exercise, "In turn with the next one": in the workout Done goes from the first to the second without a rest, then rests. The same with the phone locked: Done twice, one rest.
+   c) A finished workout, an exercise, "Write a note"; Train, All workouts: every month is there, and "bench" finds only the ones with bench in them. d) Change the calorie goal: today has the new one, yesterday still the old.
+31. The number pad and the end of a workout (24 Dec, Codex's list 4, 5 and 27; made-up data). a) Start a workout, tap the reps of the next set and type 6, leave the pad open and lock the phone. Press Done on the locked
+   screen, unlock, press "Log set": the set says 6, and the next one isn't ticked. b) On the pad, flick the weight sideways and tap the reps while the number still runs: the weight stops where it is, on a mark, and the reps don't move.
+   Again, and type 9 while it runs: the weight is 9. Again, and press "Log set" while it runs: what you saw last is what was saved. c) Do every set. After the last one nothing counts down and nothing buzzes, in the app or locked.
+   Then add a set: the rest that was left counts down again.
+32. The watch, on the S26 (the OnePlus has no watch, there it only shows that the page opens and asks). a) Health → Watch → Connect, Android's question once: "Allow all", Allow, then on the second page both switches (past data and background), Allow: "Last synced" gets a time, "Older days" ends at "All here".
+    b) Last night's hours, today's steps and the newest watch workout match Samsung Health. c) In the morning, before opening Samsung Health: is last night there? d) Weight and food: off in the test app; in the real app a weigh-in
+    typed in Aven shows in Samsung Health, once, and is still once in Aven an hour later. e) "I slept 6 hours" to the Coach: that is the night's length now. f) A wrestling practice typed and one on the watch: one line in Your log; "Not the same practice as the other one" in its menu splits them.
+33. The Coach's hands (needs a key; made-up data). a) Open the Coach: at most one thing is brought up; its button does what the words say, one Undo takes it back. b) "My usual breakfast" is logged at once. "Move lunch to yesterday" moves it. c) In a workout
+   say "90 for 7": the set is in, and the answer is about the next set of that lift. "That was 8, not 7" changes it. "That's it, I'm done" ends it at once. d) "Chest and triceps tomorrow": a button or done, and only tomorrow has it, not next week. e) "Where do I change
+   the rest timer?": a button opens Settings. f) The camera button: take a photo of a plate; the small picture stands over the field with a ✕; send it with "Add a word" left empty: the foods are logged with amounts, and the picture stands in the talk after closing Aven. g) On an empty Aven the Coach says
+   hello and asks one thing at a time; "I play football Tuesdays at 7" stands in Your week right after.
+34. The reminder to train (made-up data, no key). a) Type "remind me to train at" and a time three minutes ahead, on a day with a workout; allow notifications if asked; close Aven and lock the phone: the card comes on the minute and names the workout and its first set. b) Tap it: Aven opens. c) Again, but start the workout before the time: nothing comes.
+   d) Tomorrow morning it still comes by itself, Aven not opened since. e) "Don't remind me any more": Settings says Off.
+35. Did it work? (needs a key). a) "Swap bench press for incline dumbbell press for good, I'm stuck": the Coach does it and says it will look in about three weeks. b) "Is anything being tried right now?": it names that swap and how it stands. c) Undo under the swap: asked again, nothing is being tried.
+36. Two exercises in turn (24 Dec; made-up data, no key). a) On a phone that is stuck (an "in turn" workout from `859bbdc7` or older): put the build over the top, open Aven once, start any workout: its card is on the lock screen and the rest rings.
+   b) In a routine, "In turn with the next one" on the first exercise; start it, log a set, lock: the card names the other exercise, Done logs it, then comes the rest. Finish, start an ordinary workout, lock: its own card and its own rest.
+   c) "+ Add set" on pull-ups without weight and on plank adds a set each time. d) Train: unfold a routine whose card is just above the bar at the bottom: the page moves up until its Start is in sight.
+37. The small finds of 24 Dec (made-up data, no key). a) Settings, language Danish, change the calorie goal: the Undo line is in English. b) Train, All workouts: a back arrow; "Find"; the same number of sets as on Train.
+   c) Finish a short first workout: Home says its name once. d) In a workout tap the weight, close, tap the reps: the pad opens on the one tapped, big and in the list. e) Add exercise, type "zzz": it says nothing is called that.
+   f) Food: swipe the week's row to the right: a week earlier, the same weekday; to the left: back, never past today. Touch the page while it moves: the row comes back too. A tap on a day still works.
+   g) Undo stands ten seconds everywhere: on Home after Log, on Food, on Train, in Settings.
+   h) The usual dinner not logged, a workout just finished: on Home swipe back to dinner, Log: the page stays on dinner with its Undo in sight and its header is never "in 20 min"; Undo: still on dinner. The same on breakfast in the evening.
+   i) Remove a food, open the next one at once: nothing lies on Breakfast, Lunch, Dinner; close it: the Undo is back for ten seconds. In a workout, delete a set, tap a weight: nothing lies on the number pad.
+   j) A pull-up set with +12.5 kg that is a best: "★ Best" in full. Finish: "12 reps, +12.5 kg, was 11, +10 kg".
+   k) Your week: do another workout than today's, then Move today's to tomorrow; also "move legs to tomorrow" to the Coach. Your log, delete a workout: the page goes back by itself, with Undo.
+38. The reminder to train on the minute (24 Dec). a) Set one 3 minutes ahead, lock: within a second or two of the minute; the alarm sign shows until then. b) Set one 2 hours ahead: no alarm sign; the phone's alarm list (`adb shell dumpsys alarm`, `dev.aven2.core.TRAIN`)
+   has an ordinary one 75 minutes before it. Leave the phone locked and still: from about an hour before, the sign; the card on the minute. c) Restart the phone in between, and move the workout to tomorrow in between: the same, and no sign left behind.
+39. New bests, the row of days (24 Dec, made-up data). a) Pull-ups: one workout 5 kg × 8, the next 10 kg × 6: "★ Best" in the set, "+10 kg, was +5 kg" at the end, "A new best on pull-up: +10 kg" on Home, and
+   the Coach says it when it finishes the workout. b) An exercise never done before: no "Best" on its second set. c) Food, swipe the row of days: the title is "Thu 26 November" on one line and the row stays where it
+   is, also with the largest text. d) Two quick swipes right after each other: two weeks.
+40. Files in, the live bar's note, names (24 Dec, made-up data). a) You → bring in one file, then a second: from the tap on "Bring it in" until it is done the card says only "Bringing it in…", with no Undo, no
+   Cancel and no second file; "Taking it back…" the same way. b) Close the page while it says that and open it again: it still says so, then what came in. c) Close the page and open it later, also after a force
+   stop: "Brought in today at …" with its Undo, which takes back that file and no other. d) Force stop in the middle of a big file: the count is the old one or the whole new one, never between, and the card says which.
+   e) "Save a backup" no longer takes the Undo away. f) OnePlus, app data cleared, first workout: no note at the start; about two seconds into the first rest, with the number pad closed, "See your rest in every app";
+   it goes after ten seconds, sinks away for the number pad, and is not on the finish screen or Home. g) An empty workout, the very first: "Your first workout in Aven", and Home says "That’s your workout done."
+41. Speed with years in it (24 Dec, his own data already on the OnePlus). From the tap until the page is there: Home, Strength, Weekly review, All workouts, Food, Health, Sleep and recovery, the Coach. Goal: the page
+   slides in at once, its content before the slide has ended or right after, and Home as quick as the others. a) Stay on Home over a new minute: nothing stutters, a tap in that second answers. b) Tap a row twice
+   quickly: one page. c) Swipe back while a page is still filling in: it goes, nothing is left behind. d) No flicker and no dropped frames in the slide when the content comes, by day and by night (the old way it slid in ready made: compare a short page such as Goals). e) Start an empty workout: the card says "Add your first
+   exercise". Throw it away: the Coach's top line has the same count as All workouts. f) Strength: "Looks at the last 8 weeks." under the summary.
+42. What the try of 41 found (24 Dec, made-up data). a) Food: two quick swipes to the right on the row of days, with 0, 0.1, 0.2 and 0.3 s between them: two weeks back. Two to the left: home again, never past today. b) The same on the
+   page under it: two quick swipes, two days. A page caught with a finger on its way out and let go: it goes on; swiped back: it stays. c) Pull-ups with +10 kg × 12 on every set, finish; then one set at +20 kg × 6 of three, finish:
+   the next workout asks for +20 kg × 7. One weak set instead: it keeps +12.5 kg × 8 and says "Last time was cut short, so this follows the time before". d) The pull-up list: "6, +20" in the last column, "6 reps, +20 kg" everywhere else in the
+   app (the lock screen still says "20 kg × 6"). e) Two empty workouts with different lifts: no "Last time" at the end of the second. With the same lifts: it is there. f) You: "Your data" and the line after "Save a backup" say the same number.
+   g) Tap a row and swipe back at once: the new page goes, the page under it stays. With two pages open, two quick swipes back: both go. h) Food: a swipe that starts on the big calorie number, and one on the grams of
+   protein, carbs or fat, changes the day; a tap on a meal's number opens its menu; a page or a sheet pulled with the finger on a number moves. i) Food opened before breakfast, breakfast logged, yesterday and back: a tap on Breakfast opens only its menu; holding it does the same. j) You, Your data: every day reads "today", "yesterday" or "24 Dec", never 2026-12-24.
+   k) Food: swipe to yesterday and touch the page with a still finger as it leaves: it stops, and goes on to yesterday when the finger lifts. The same after a tap on a day further back, and after a week's swipe: it lands on that day.
+   l) A meal's menu open, then Back: the menu goes and Food stays; Back again: Home. With the menu open, tap Train and come back to Food: no menu. "Clear breakfast", then Undo: all of it is back. m) Touch a sheet (Add food) while it opens: it opens
+   all the way; while it closes: it closes. Tap Start and touch the workout as it comes up: it comes all the way up. n) A copy with one record says "1 record".
+   o) Tap "Log set" twice quickly: one set, and the rest runs. Tap Skip twice quickly: the rest goes, no set is logged. In Add food, tap Log twice quickly: one food. p) The day's log, "Log something", then a line in the menu: the menu goes down while
+   the form comes up, no blink. q) Coach, the gear, Memory with many notes: comes up from below the screen and goes all the way down. r) Throw a note down with the finger: it goes on down. s) Finish a workout, close the summary and touch it as it goes: it goes.
+43. The Coach's first talk (25 Dec), on an empty app without a key. a) Open the Coach: it asks what you are after, with answers to tap; type one instead: that works too. b) Say "wrestling monday and wednesday 18.30" when it asks about other
+   sports: both days stand in the week it makes, with the time. c) It ends the first part with a week behind a button; tap it: the week is in Train and the next question comes by itself. d) In the middle of it, "I weigh 82 kg": logged as a
+   weigh-in, and the question stands there again. e) "Skip this one" and "Just start" do what they say. f) Close Aven halfway and open it again: it goes on where it was. With a key it is the real Coach that asks; that has not been played since its last fixes.
+44. Logging fast (25 Dec), in the Coach. **Without a key:** a) "200 g skyr and 100 g blueberries": saved the moment it is sent, with one Undo. b) "500 ml water", and in an open workout "92.5 x 6", then "same again": the same. c) "200 g rice and": nothing is
+   saved, a small "And…?" stands there; add "150 g chicken" and send: one receipt with both. d) "200 g chicken": counted as cooked; tap "Weighed raw": the calories change, and tapping again changes them back. e) The mic: the first tap asks for the microphone, then say
+   "two hundred grams of skyr": the words stand in the field while you talk, and it sends itself. Tap the same button while you talk: it sends what it heard. Tap the cross on the left instead: nothing is sent. f) The same in Danish with Aven in Danish. **With a key:** g) "a bowl of
+   oatmeal with milk and a banana": the foods are named under your line at once, the receipt comes after about a second, with "about" on what you didn't say. h) Ask something big ("make me a plan for next week") and, while it thinks, type "300 ml water": saved at once, above the waiting
+   answer. i) Flight mode, "a big plate of lasagne": it says it logs this by itself; internet back on: it does, on the right day. j) "I didn't eat the rice", "should I eat pasta?": nothing is saved.
+   **Also (25 Dec, after the outside check), without a key:** k) "200 g rice", "500 ml water", then "no, 250 ml": the water changes, the rice doesn't. "undo": the water goes. l) In an open workout "Bench 95 x 8", "10 reps", "no, 8 reps", "3x8 90 kg", "warm up 60 for 10": each saved at once.
+   m) The mic: "five hundred grams of skyr", a breath, "and two hundred grams of blueberries": both are logged, the mic listens on for 3 seconds after each. Say nothing at all: it stops by itself after 10. Listen for a beep when it starts listening again, and how long a breath may last.
+   n) Danish without the phone's Danish pack: a line above the field says the sound may leave the phone; after the first time Android offers the pack once. o) Refuse the microphone twice: the line has a button to the phone's settings. **With a key:** p) Flight mode, a question, internet back on: "No answer yet. Try again" stays under it
+   until it is answered, also after the app was closed. q) At noon "I'm having 200 g chicken and rice for dinner": not saved as eaten. r) At six in the evening "I slept from 1 to 5": the night from the watch stays.
+45. What the try of 42 and 43 found (25 Dec). a) In a workout, tap the words "Log set": the set is logged, as with the round tick. b) Food, Add food, and tap at once where the sheet is coming up: it stays. With the sheet up, a tap beside it closes it. The same in Train's sheets,
+   the Coach's gear and Memory. c) Add food comes straight up, not also in from the right; close it while the keyboard is up: both go down together. d) You, Weight, add one: a short sheet right over the keyboard, the number ready to type. Water, sleep and a goal in one or two fields the same.
+   e) The Coach's gear says "1 note", Memory says "Goal"; no grey line under the sheets' lower corners, and the answers to tap can be read low on the screen. f) A backup brought in after the first talk (made-up data): talk until it has made a week and calories, then You, Your data, bring in a file with a week,
+   calories and a conversation of its own. Before the tap it names what goes; after it the week, calories, protein and conversation are the file's, the talk's workouts are gone from Train, its notes and weigh-in are still there. Undo: the talk's week, calories and conversation are back.
+   g) Home's line about a finished workout and its own summary name the same difference with last time (they compared with two different workouts of the same name). h) You, Settings, Goal weight is the one from Goals; a tap changes it there, and Home follows. No Language row until the app has Danish.
+46. The first talk after its first try (25 Dec), on an empty app without a key. a) Home, "Talk": the first question is in sight, with answers to tap and no word about a key. b) Type an answer: the keyboard goes when the next one has answers to tap. c) "I play a sport": it asks which and when. d) At "How long can a workout take?" write
+   "wrestling is 18.30 to 20, otherwise an hour": an hour, and the wrestling isn't lost. e) "My shoulder is sore and my knee is not great": the week leaves out the presses and squats that load them and says so. f) One button, "Put it in"; the end is read from its top and leads Home. g) Close it half way: Home says "Go on where you stopped".
+   h) A new phone: "I've used Aven before", the file, "Welcome back".
+
+### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
+The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):
+ongoing, a standard style, a title, no layout of our own, no colour, not a silent-most channel. So the workout's own card is
+standard while he is on the phone. The loud card and, since 24 Dec, the workout's own card on a locked phone have our layout, with Done in sight, and are never in a live bar
+(`docs/workout.md`, "Locked"). For the Now Bar on a locked Samsung that means: not there, also if Samsung ever lets Aven in; then it is a choice between the two.
+- **The OnePlus shows it since `7b03ad4`** (23 Dec, 20:01, with its own switch on): a black capsule at the top, which opens into a card with the buttons.
+  Before that it never did, though this page said so. Our fault: Aven asked only from Android
+  36.1 on, and that phone says 36.0. Android has the live bar from 36.0; only the *call* that asks for it came with 36.1. So Aven now writes the request
+  into the notification itself (`android.requestPromotedOngoing`), which can't crash. The very first 16.0 code doesn't know that request and wants a
+  coloured notification instead; then, and only then, Aven colours it (`Surfaces.promoted` asks the phone whether the card will do).
+- **On a OnePlus there is also a switch for each app**, off to begin with: Settings → Notifications & Quick Settings → Live Alerts → the app → "Show
+  Live Updates on Live Alerts" ([Android Authority](https://www.androidauthority.com/oxygenos-16-features-3607625/),
+  [MakeUseOf](https://www.makeuseof.com/i-found-4-oxygenos-features-so-useful-im-confused-why-oneplus-doesnt-show-them/)). With it off nothing shows,
+  and no app can tell: Android answers "allowed" either way and nothing in the phone's settings changes. So on a OnePlus Aven says it itself, in the first
+  rest with nothing open over the screen, for ten seconds, and once more in a later workout unless he tapped it; "Turn on" opens the page (`liveBarSoon`; the switch is the second row).
+- **What the OnePlus makes of our card:** closed it shows the title ("Back Squat") and no clock; opened it shows title, clock, the small label and the buttons,
+  but not the text with the set. So there the small label says both ("Rest · Set 1 · 92.5 kg × 8"), and the closed one gets Android's short text
+  (`android.shortCriticalText`): the time left while resting, "Go" when it is over, the next set otherwise ("92.5×8"). **Not seen on the phone yet:** whether it shows
+  that short text instead of the title. The time goes in steps of ten seconds, and only while the screen is on: drawn by the workout's own service, which is there
+  anyway, so nothing wakes the phone. Other phones draw the running clock there themselves and get no text during a rest.
+- **On a Samsung that isn't enough.** One UI 8 and 9 show a Live Update in the Now Bar and the status bar only for apps on Samsung's own list,
+  or for every app with **Developer options → Live notifications for all apps** on. Reported the same way by three other apps:
+  [Home Assistant](https://github.com/home-assistant/android/issues/6559) (S25 Ultra, One UI 8),
+  [AndroidAPS](https://github.com/nightscout/AndroidAPS/issues/5407) (S25 Ultra, One UI 9: Android says yes, Samsung shows nothing until the switch is on) and
+  [a tester on an S26 Ultra](https://appliance-autonotify.rhizomatics.org.uk/usage/mobile_platforms/) (One UI 8, tried both ways). An article of August says the list is gone; the reports say it isn't.
+- It explains 9 Dec: on his S26 the test card was accepted as a Live Update and was not in the Now Bar.
+- **To try, with his yes:** the switch on, one rest. For friends later: ask Samsung to put Aven on the list.
+- Android 17 has a style of its own for timers and workouts (`MetricStyle`). One tester left it out on Samsung; not used here.
+
+## The ordinary Thursday on the OnePlus (written 22 Dec 2026, mostly done the same evening)
+**Result, 22 Dec, `3d8f892`:** nothing lost, doubled or moved. Rows 3 (his voice), 5 (the locked phone) and 9 (restart) were not run; they
+come with the lock-screen steps, in one sitting with Omar. Smoothness, sound and buzz were not judged. What looked wrong was in the words
+and counts, fixed after it (`docs/PROGRESS.md`). Two steps below asked for things the app doesn't show and are corrected: old weigh-ins and
+water are under You → Your log, not on the home or the Food page.
+
+One day of his on a real phone, about 35 minutes. The same day passed by itself on GitHub's emulator (above; 22 Dec, `3d8f892`, 28 of 28); this is
+for what an emulator can't tell: the real keyboard, a really locked phone in a pocket, OnePlus's own rules, and how it feels.
+**Made-up data only, in the test app (`dev.aven2.test`), never in Aven 2 itself.** Only after the coordinator says the phone is
+free. It leaves the phone's clock alone, so "today" is the real day.
+
+**Get ready (on the PC, nothing on the phone yet)**
+1. Check out the newest commit of PR #200 whose "phone-build" is green. If Expo's version check stops the build (newer patch versions came out, 23 Dec), add `--as-built`:
+   the phone then gets exactly the packages GitHub tested. Newer packages come in their own change, with the whole day run again. Then `AVEN_WRITE_PROOF_DATA=1 npx vitest run tests/engine/proof-data.test.ts`: it
+   writes the made-up old-Aven file (`made-up-old-aven.json` in the proofs folder's `data`).
+2. `node tools/native-app/build-signed.mjs --profile test --abi arm64-v8a --and-newer`: two builds of the same app, the second
+   one version up. Keep both; the second is for step 6.
+3. If an older test app is on the phone, look that it holds nothing but made-up data, then remove it (Android keeps an old
+   app's alert settings). Install the first build plainly, without `-g`. Copy the made-up file to the phone's Downloads.
+
+**The day.** Write down for each step: right or wrong, what the screen said, and a picture of anything odd.
+
+| # | Do | It must show |
+|---|---|---|
+| 1 | You (top right) → Bring in a backup → the file → read the list → Bring it in | "Brought in: …", then old workouts under Recent in Train. The last weigh-in is on its own day in You → Your log (the home doesn't show weight) |
+| 2 | Flight mode on, Wi-Fi off. Coach button: type "60 g oats and 200 g skyr", then "500 ml water", then "no, 250 ml" | Each answered at once. The last says water went from 500 to 250. Food shows 374 kcal and 32 g protein; You → Your log shows water 250 ml (not on the Food page) |
+| 3 | Say the same breakfast with the keyboard's microphone, still in flight mode, then Undo | Whether the keyboard writes it without internet (not known yet), and Undo leaves the 374 as it was |
+| 4 | Flight mode off. Train → Push → Start. Say yes to notifications. Log three sets | "3/9" on the workout, a rest counting down after each |
+| 5 | Lock the phone right after a set. Turn the screen on without unlocking and tap Done there, then screen off, in a pocket, wait the rest out | **The running workout with its countdown shows on the lock screen** (stock Android 16 hid it until 22 Dec; fixed, but only seen on the emulator), and Done starts the next rest. A tone and a buzz at its end. Unlock: the same workout, one set more, none twice |
+| 6 | Install the second build over the first, in the middle of the workout. Open the app | "Open the workout" is there, with every set logged so far. No set twice |
+| 7 | Log the rest, hold to finish | The summary with 9 sets. Train says "Push done" |
+| 8 | Food → Add food → "300 g boiled potatoes and 180 g salmon" → Log all 2. Tap the salmon, drag 180 to 150, Save | Both on the list, the day's number drops when the salmon is saved, and the note says "180 g → 150 g" |
+| 9 | Restart the phone. Open the app | Home, Food, Train and You → Your log all say the same as before |
+| 10 | You → each row, Train → Your week and Change your routines, Health → Sleep and recovery | Each page opens. Change one thing on Your week, then Undo it |
+| 11 | You → Save a backup → Files | The file is kept: it is compared with the day on the PC |
+
+**It has passed when** every row is right and the file from step 11 holds each food, glass and set once, with the old data unmoved.
+**After it:** the test app may stay for the lock-screen tests; nothing of his was ever in it.
+**Not in this test:** his real data (that is moving day's own test, `docs/INVENTORY.md` item 3), looks, and the S26.
+
 ## Stages
 1. **Foundation (done 3 Dec, this branch).** The Expo app, the motion module with tests, `Press`, `Glass`, `Sheet`, `FrameMeter`, the placeholder screen, the double-click build.
 2. **Data and offline saving (in progress, 3 Dec).** Done so far:
@@ -726,94 +1087,3 @@ would. Every item is something you can see; the remake is done when none of them
 
 Not judged here: smoothness and blur (the emulator runs at 60 Hz and draws blur differently; those are judged on his
 phone).
-
-## The home of DESIGN.md 9, built as a feel test (9 Dec, emulator only)
-Built on the PC emulator from section 9, on the test Thursday (`src/home/thursday.ts`), not on his phone and with no look
-approved. `src/home/story.ts` decides what shows; one presenter (`src/home/present.ts`) owns the "shown once" hold and
-binds each button to one occurrence (`set:<workout>:<set id>`, `rest:<workout>:<after set id>`, the day's meal) with
-its own Undo.
-- **Files:** `src/native/home/Home.tsx` (the page: date, line, You, the number's tap area, the pill, the frost and the
-  glass), `feel.ts` (the demo world and its 10 moments), `Places.tsx` (the WebView and its calls), the number and frost
-  drawn inside his Places page by `src/native/plugins/placesHome.js`, `src/home/lines.ts` (a line that won't fit drops
-  its last sentence, never cuts one), the Health tab's first page (`screens/health/`, "Not synced yet" until real data).
-- **Driving it:** it opens on the moment nearest the clock; long-press the date for the next moment, long-press You for
-  Danish. Start, Done and Skip run the real presenter; the last Done flies to the next place of the journey.
-- **Checked on the emulator:** all 10 moments against the frames (line, number, pill, glass tone, frost, bar and Coach);
-  Log → "Logged · Undo" → the pill slides behind the bar; Start → Done ×4 with the rest timer and Skip → the flight →
-  "You made it to Beech forest." with 66 kg rising. Danish at font scale 1.3 fits everywhere; at 2.0 the caps hold.
-- **Text measured** in Playwright with Geist at 360, 384 and 412 dp, at 1.0 and 1.3, every line and pill text of the
-  story in both languages (102 texts): at 1.0 all fit; at 1.3 four lines broke into three rows and one Danish pill
-  detail ran out, fixed by the line fallback and the pill's own shrink (to 0.8).
-- **Frame time:** on the PC GPU (412×892 at 2.5×, d3d11) the number and frost add nothing measurable (1.65–2.65 ms a
-  frame with or without them). The emulator draws the WebGL page at 12–16 fps with or without the home, so its frame
-  times (median 46 ms) say nothing; the real number needs his S26.
-- **One design-judge round: 6/10.** Fixed from it: the number in the beech forest was torn where the trunks' depth
-  steps (it now reads the picture without the depth there); the ink is now chosen by measured contrast against the worst
-  part of the picture behind the number and label, leaving out the number's own strokes (it used to read the mean light,
-  including itself), with a stronger glow when even the better ink is weak, and a near halo for the small label.
-  Not taken: the judge's Danish rewording ("romaskinen" is a rowing machine, rows are "roning"); "5 h 50" keeps its
-  form (the story core's, as in the frames).
-- **Second pass (9 Dec, night), the gaps that needed no design decision:**
-  - The flight after a workout is now the 1.5 s melt of 9.4: the next place opens out of this one under the same sky
-    and light, with no climb, push or orbit (`window.__melt(1500)`, added by the patch; the page's own 4.5 s flight is
-    unchanged). The result rises once the melt has played out.
-  - 15:20 was lit as day because the Places page puts its sun over Utrecht unless told otherwise (sunset about 50 min
-    later than Copenhagen); not story.ts. The demo Thursday now passes Copenhagen (`WHERE` in `feel.ts`), so 14:40 is
-    low warm sun and 15:20 dusk, as in the frames. On his data this becomes his phone's place.
-  - The bar's labels follow the home's language (Hjem, Træning, Mad, Sundhed, Coach); the language the home and bar
-    show lives in `lang.ts` (`useShownLang`), still English until the app has its switch.
-  - Tapping the line opens the Coach with the whole line as its first message, in the Coach's voice, and it enters the
-    conversation the brain sees, so "why?" is answered against it (`lead` in `src/coach/chat.ts`, tested).
-  - Not built, on purpose: the meal sheet (a new sheet with three new commands, skipped / something else / not sure
-    how much, that touch the food data: a feature, not a gap) and his real data (an adapter from the engine to the
-    story's facts; it touches his data, so it gets its own careful step with Codex).
-- **Still wrong, honestly:** the number's legibility over mid-tone places (16:25 over the dusk city: navy 2.3, white
-  1.8 against the brightest/darkest 15 %; in the forest "rows" sits on a dark trunk) waits for the design rule being
-  written into DESIGN.md 9. Also: the number has no press feedback; the bar's glass switches tone without a crossfade;
-  no tab tick after a logged meal leaves; the number breathes with the place by about 2 dp, so it doesn't sit exactly
-  on the line's 24 dp edge; a Coach opened from the line with no key or data shows the line, and the key card only
-  once he sends. Day glass over the wheat and the night bar's visibility need his phone.
-- **Third pass (9 Dec, early morning): DESIGN.md 9.6 built, and the all-places sweep it asks for.**
-  - Built as written: solid navy `#0d1a2c` or white, chosen and veiled per 9.6.3 and 9.6.4, measured per digit and per
-    label word within 3 dp of the visible strokes, with the ink hidden (a second, offscreen draw of the same frame;
-    `numPasses` in the patch). The ink and veil are drawn after the page's weather and grade (drawn before it, white
-    came out grey in the forest mist). Hard cut on a switch; less veil eases away over 0.6 s. Read once a second when
-    still, four times a second while drifting; a read costs about 8-10 ms of the page's thread on the emulator, done
-    from a pixel buffer so the frame doesn't wait. The old glow and halo are gone.
-  - Fixes the first checks needed: the number fits the screen's width at font scale 1.3 ("kg" ran off); a decimal
-    point hidden by the land lifts the whole number until it shows (whole CSS px, at most 0.6 of the digits' share
-    behind the land; "62.5" must not read "625"); a short run is judged by its tile's median, so a single star behind a
-    stroke no longer counts as a lost stretch (it had made the night city navy with a big pale glow).
-  - The sun is Aarhus's (`WHERE` in `feel.ts`, 9.6.9), so 15:20 is low sun and 16:25 dusk.
-  - **The sweep** (PC, Playwright on the real page through the same patch): 13 places, every 10 min of 15 Dec and 15
-    Jun, the drift's two ends and middle, six values (102.5 kg, 102,5 kg, 10 h 45, 7 t 38, 169 g, 64 kg with their
-    longest labels) at font scale 1.0 and 1.3: 134,784 checks. After the run fix below: below the pass none, below the
-    aim 4 (beech forest), with any veil 18 %. The emulator (the real app, every hour, 22,464 checks) picks the same ink
-    as the PC in 95.7 % of matched checks, veils within 0.2 in 95 %, none below the aim. It does **not** reach 9.6.7's
-    zero defects. Three kinds, none fixable by placement alone:
-    1. *A small bright thing behind one glyph flipped the whole number to a heavily veiled navy.* The moon (December
-       evenings, about 16:30-21:00 in every place), a train's headlight (rail bridge, June midnight), and on the
-       emulator, which draws its stars bigger, even stars: white missed on one glyph and navy won with digits
-       0.16-0.24 and label 0.32-0.40, a big pale glow over a night sky that white reads at 7:1. Half of it came from
-       counting short runs in the ink choice, which 9.6.3 doesn't do (point 7 has the check flag them); now they are
-       only flagged (3,971 checks, 2.9 %), and the night barley field and city stay white with no veil on the emulator.
-       What is left is the moon or a light fully behind one small glyph (a label word, the decimal point), where white
-       fails even the pass: heavy-veil checks in December went from 4,130 to 2,148. A per-glyph veil (only the glyph in
-       front of the moon gets one) would answer it; that is a rule change.
-    2. *Twilight: the label passes through mid-grey sky.* Where the sky behind the label is near luminance 0.2, neither
-       solid ink reaches 4.5:1 (navy and white both give about 4.2), so the label needs a veil above 0.15 that shows as
-       a pale strip (barley field 07:50: label 0.26 navy; white would need a 0.40 dark glow on the digits and still
-       only pass). It is a property of the sky, not the place: a December twilight lasts over an hour each side, and
-       a June night in Aarhus never gets darker than nautical twilight, so the rail bridge and others show it all
-       night. Moving the number can only move when it happens. Splitting the ink (digits one, label the other) would
-       have cleared about a quarter of these frames with no veil; it breaks 9.6.3's one ink.
-    3. *Faroe cliffs: the cliff hides "kg".* The cliff rises above the number on the right and covers the last digit
-       and the unit of a five-character value at 168 dp in every frame (3,456 checks, the place's only defect). The
-       photo is barely wider than the screen, so the picture cannot be panned; the number would have to fit the room
-       left of the cliff (about 0.8 of the width, so about 135 dp, under 9.6's 150).
-    Label veil above 0.15 over smooth sky (kinds 1 and 2): 7,620 checks, 5.7 %. Also counted, not a rule defect: a
-    digits veil above 0.15 in 6.4 % of checks, two thirds of them in the beech forest
-    (the trunks), where it reads as a soft darkening around the strokes.
-  - These three need a decision on the rule (the coordinator asked that legibility answers not be invented here); the
-    frames and counts are what to decide from. Sweep tools are scratch, not in the repo; the patch's test API
-    (`__numCheck`, which also returns each ink's own fit) is what they call.

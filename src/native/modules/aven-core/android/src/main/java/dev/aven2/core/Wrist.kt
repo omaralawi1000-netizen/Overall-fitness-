@@ -27,9 +27,8 @@ object Wrist {
   /** What the watch shows: which workout, its revision (sent back with the next Done), the next set and the rest. */
   fun summary(state: JSONObject?): JSONObject? {
     state ?: return null
-    val sets = state.getJSONArray("sets")
-    val all = (0 until sets.length()).map { sets.getJSONObject(it) }
-    val next = all.firstOrNull { !it.has("done") }
+    val all = Rules.setsOf(state).filter { !it.has("out") }
+    val next = Rules.nextSet(all)
     val out = JSONObject().put("workoutId", state.getString("workoutId")).put("rev", state.getLong("rev"))
       .put("status", state.getString("status")).put("done", all.count { it.has("done") }).put("of", all.size)
     if (next != null) out.put("next", JSONObject().put("setId", next.getString("id")).put("exercise", next.optString("exercise")))

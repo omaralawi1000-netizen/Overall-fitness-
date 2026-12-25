@@ -3,7 +3,8 @@
  * emulator rehearsals (E8a, E8c, E9a, E9c in tools/native-app/data-proof.mjs) drive the app's real backup paths without
  * tapping through screens. A request file pushed into the app's own folder (proof/request.json) asks for one step: bring
  * a file in the way "Bring in a backup" does, save one out the way the share sheet's file is made, or change one field
- * of one record (E8c's recovery build writing). The answer goes to proof/result.json and the log.
+ * of one record (E8c's recovery build writing). The answer goes to proof/result.json and the log. While proof/slow-clocks
+ * is there, the clocks on screen move every 5 s: Android can't list a screen that changes every second.
  * Builds for Omar's phone are made without it, so this never runs there.
  */
 import { useEffect } from 'react';
@@ -15,11 +16,13 @@ import { deviceTz } from '../../engine/time';
 import { phoneExtras } from './backupExtras';
 import { bringInAll } from './backups';
 import { appEngine } from './db';
+import { clocks } from '../screens/train/data';
 
 let busy = false;
 
 async function step(): Promise<void> {
   const dir = new Directory(Paths.document, 'proof');
+  clocks.slow = new File(dir, 'slow-clocks').exists;
   const req = new File(dir, 'request.json');
   if (busy || !dir.exists || !req.exists) return;
   busy = true;

@@ -5,8 +5,13 @@ import { Text, View } from 'react-native';
 import type { Engine } from '../../../engine/engine';
 import { appEngine } from '../../data/db';
 import { homeNumbers } from '../../home/numbers';
+import { push } from '../../nav';
 import { Card, Screen } from '../../ui/Screen';
 import { TYPE, useLook } from '../../ui/theme';
+import { BodyPage } from '../plain/Body';
+import { Rows } from '../plain/kit';
+import { L } from '../plain/say';
+import { WatchPage } from '../plain/Watch';
 
 const hm = (min: number) => `${Math.floor(min / 60)} h ${Math.round(min % 60)} min`;
 
@@ -38,6 +43,8 @@ export function HealthScreen() {
           </View>
         ))}
       </Card>
+      <Rows items={[{ key: 'body', label: L('Sleep and recovery', 'Søvn og restitution'), onPress: () => push(() => <BodyPage />) },
+        { key: 'watch', label: L('Watch', 'Ur'), onPress: () => push(() => <WatchPage />) }]} />
     </Screen>
   );
 }

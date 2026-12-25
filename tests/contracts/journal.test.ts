@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { COMMANDS } from '../../src/contracts/commands';
-import { decide, LATE_ALERT_MS, readLine, readState, ReferenceCore, repair, type CoreState, type JournalLine } from '../../src/contracts/journal';
+import { decide, LATE_ALERT_MS, nextSet, readLine, readState, ReferenceCore, repair, type CoreState, type JournalLine } from '../../src/contracts/journal';
 
 interface Step { request: Record<string, unknown>; expect: Record<string, unknown> }
 interface Cases { defaults: Record<string, unknown>; start: Record<string, unknown>; cases: { name: string; plan: string; steps: Step[] }[] }
@@ -25,14 +25,16 @@ describe('the journal cases (src/contracts/examples/journal-cases.json)', () => 
         const answer = core.handle(req(step.request));
         const x = step.expect;
         const s = core.state!;
+        const line = core.lines.length > before ? core.lines[core.lines.length - 1] : undefined;
         expect(answer.status, at).toBe(x.status);
         if (x.reason !== undefined) expect(answer.status === 'refused' && answer.reason, at).toBe(x.reason);
         if (x.rev !== undefined) expect(s.rev, at).toBe(x.rev);
         if (x.seq !== undefined) expect(answer.status === 'accepted' && answer.seq, at).toBe(x.seq);
-        if (x.next !== undefined) expect(s.sets.find((t) => !t.done)?.id ?? null, at).toBe(x.next);
+        if (x.next !== undefined) expect(nextSet(s.sets)?.id ?? null, at).toBe(x.next);
         if (x.rest !== undefined) x.rest === null ? expect(s.rest, at).toBeNull() : expect(s.rest, at).toMatchObject(x.rest as object);
+        if (x.paused !== undefined) expect(!!s.paused, at).toBe(x.paused);
+        if (x.shift !== undefined) expect(line?.effect.shiftMs ?? null, at).toBe(x.shift);
         if (x.finished !== undefined) expect(s.status === 'finished', at).toBe(x.finished);
-        const line = core.lines.length > before ? core.lines[core.lines.length - 1] : undefined;
         if (x.logged !== undefined) expect(line?.effect.logged, at).toMatchObject(x.logged as object);
         if (x.arm !== undefined) expect(line?.effect.arm?.ticket ?? null, at).toBe(x.arm);
         if (x.cancel !== undefined) expect(line?.effect.cancel ?? null, at).toBe(x.cancel);
@@ -114,22 +116,25 @@ describe('the core', () => {
     const request = fc.oneof(
       fc.record({ command: fc.constant('set.done'), setId: fc.constantFrom(...ids) }),
       fc.record({ command: fc.constant('set.adjust'), setId: fc.constantFrom(...ids), kg: fc.integer({ min: -5, max: 300 }) }),
-      fc.record({ command: fc.constantFrom('rest.add', 'rest.skip', 'undo.last', 'workout.finish', 'rest.alarm', 'rest.alerted') }),
+      fc.record({ command: fc.constantFrom('rest.add', 'rest.less', 'rest.skip', 'undo.last', 'workout.pause', 'workout.resume', 'workout.edit', 'workout.finish', 'rest.alarm', 'rest.alerted', 'clock.moved') }),
     );
     fc.assert(fc.property(fc.array(fc.tuple(request, fc.integer({ min: 0, max: 3 }), fc.integer({ min: 0, max: 200_000 })), { maxLength: 40 }), (steps) => {
       const core = started();
       const armed = new Set<string>();
-      let mono = 5_000_000;
+      let mono = 5_000_000, wall = file.defaults.atWall as number, boot = 1;
       for (const [i, [s, lag, wait]] of steps.entries()) {
         mono += wait;
+        wall += wait;
+        if (s.command === 'clock.moved') { if (wait % 2) wall += 7_200_000 - wait * 50; else { boot++; mono = wait; } }
         const st = core.state!;
         const params: Record<string, unknown> =
           s.command === 'set.done' ? { setId: s.setId } : s.command === 'set.adjust' ? { setId: s.setId, kg: s.kg }
-          : s.command === 'rest.add' ? { sec: 30 } : s.command === 'rest.alarm' ? { ticket: st.rest?.ticket ?? 'none' }
+          : s.command === 'rest.add' ? { sec: 30 } : s.command === 'rest.less' ? { sec: -15 }
+          : s.command === 'workout.edit' ? { sets: st.sets.map((x, j) => (j === wait % 4 ? (({ done: _d, ...rest }) => rest)(x) : x)) } : s.command === 'rest.alarm' ? { ticket: st.rest?.ticket ?? 'none' }
           : s.command === 'rest.alerted' ? { ticket: st.rest?.ticket ?? 'none', how: 'asked' } : {};
-        const system = s.command === 'rest.alarm' || s.command === 'rest.alerted';
-        const revBefore = st.rev;
-        const a = core.handle(req({ requestId: `r${i}`, command: s.command, forRev: Math.max(0, st.rev - lag), source: system ? 'system' : 'screen', atMono: mono, params }));
+        const system = s.command === 'rest.alarm' || s.command === 'rest.alerted' || s.command === 'clock.moved';
+        const revBefore = st.rev, doneBefore = st.sets.filter((x) => x.done).length;
+        const a = core.handle(req({ requestId: `r${i}`, command: s.command === 'rest.less' ? 'rest.add' : s.command, forRev: Math.max(0, st.rev - lag), source: system ? 'system' : 'screen', atMono: mono, atWall: wall, boot, params }));
         expect(core.state!.rev).toBeGreaterThanOrEqual(revBefore);
         if (a.status === 'accepted') {
           const line = core.lines.at(-1)!;
@@ -138,6 +143,10 @@ describe('the core', () => {
           if (s.command === 'rest.alarm') armed.delete(params.ticket as string); // it fired
           if (system) expect(core.state!.rev).toBe(revBefore);
         }
+        // a set is only ever added by a Done, one at a time, and only taken away by an Undo or an edit
+        const doneNow = core.state!.sets.filter((x) => x.done).length;
+        if (a.status === 'accepted' && s.command === 'set.done') expect(doneNow).toBe(doneBefore + 1);
+        else if (a.status === 'refused' || !['undo.last', 'workout.edit'].includes(s.command)) expect(doneNow).toBe(doneBefore);
         // after each step: exactly the running rest's alarm is armed, or none
         const rest = core.state!.rest;
         expect([...armed]).toEqual(rest?.phase === 'running' ? [rest.ticket] : []);
@@ -180,7 +189,7 @@ describe('reading the formats', () => {
 
   it('a file from a newer Aven is left alone ("update Aven"), never misread; a stranger is invalid', () => {
     const core = started();
-    expect(readLine({ ...core.lines[0], format: 2 })).toEqual({ ok: false, why: 'tooNew', format: 2 });
+    expect(readLine({ ...core.lines[0], format: 3 })).toEqual({ ok: false, why: 'tooNew', format: 3 });
     expect(readState({ ...core.state, format: 9 })).toEqual({ ok: false, why: 'tooNew', format: 9 });
     expect(readLine({ ...core.lines[0], kind: 'aven.day' })).toMatchObject({ ok: false, why: 'invalid' });
     expect(readLine({ ...core.lines[0], command: 'water.log' })).toMatchObject({ ok: false, why: 'invalid' });

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readProposal, type Proposal } from '../../src/coach/actions';
 import type { Engine } from '../../src/engine/engine';
+import { searchFoods } from '../../src/food/search';
 import type { NewRecord } from '../../src/engine/plan';
 import { BY_NAME, COMMANDS, readRequest } from '../../src/contracts/commands';
 import { LOCAL_ONLY, runEngineCommand } from '../../src/contracts/run';
@@ -26,15 +27,16 @@ describe('the one list of commands', () => {
     // A new Coach action that is not in the list fails to compile here.
     const coach: Record<Proposal['name'], true> = { set_target: true, remember: true, forget: true, shorten_workout: true, check_in: true,
       close_check_in: true, quiet_check_ins: true, log_water: true, log_weight: true, move_session: true, skip_sessions: true, log_food: true,
-      fix_food: true, log_set: true, undo_set_log: true };
+      fix_food: true, fix_log: true, log_set: true, undo_set_log: true, log_foods: true, log_activity: true, start_workout: true, move_planned: true, change_plan: true, undo_last: true,
+      log_sets: true, log_sleep: true, log_measure: true, delete_entry: true };
     const mapped = COMMANDS.flatMap((c) => (c.coach ? [c.coach] : []));
     expect([...mapped].sort()).toEqual(Object.keys(coach).sort());
   });
 
   it('the live-workout commands are the core\'s alone (every one has a case in journal-cases.json, checked there)', () => {
     for (const c of COMMANDS.filter((x) => x.owner === 'core')) expect(c.coach, c.name).toBeUndefined();
-    expect(COMMANDS.filter((x) => x.owner === 'core').map((c) => c.name)).toEqual(['workout.start', 'set.done', 'set.adjust', 'rest.add', 'rest.skip',
-      'undo.last', 'workout.edit', 'workout.finish', 'rest.alarm', 'rest.alerted']);
+    expect(COMMANDS.filter((x) => x.owner === 'core').map((c) => c.name)).toEqual(['workout.start', 'workout.adopt', 'set.done', 'set.adjust', 'rest.add', 'rest.skip',
+      'workout.pause', 'workout.resume', 'undo.last', 'workout.edit', 'workout.finish', 'rest.alarm', 'rest.alerted', 'clock.moved']);
   });
 
   it('only the system can say a rest is over', () => {
@@ -88,6 +90,21 @@ describe('running an engine command', () => {
     expect(await runEngineCommand(e, r, { now: at, tz: TZ })).toMatchObject({ status: 'accepted' });
     expect(e.get<'set'>('s')!.done).toMatchObject({ kg: 80, reps: 8 });
     expect(e.actions().find((x) => x.id === 'say-1')?.source).toBe('voice');
+  });
+
+  it('logs a food, a practice and an undo from their own parameters', async () => {
+    const { e } = await fresh({ c: clock(at) });
+    open.push(e);
+    const run = (requestId: string, command: string, params: object) => runEngineCommand(e, { requestId, command, source: 'screen', atWall: at, params }, { now: at, tz: TZ });
+    const foodId = searchFoods('skyr')[0].food.id;
+    expect(await run('f-1', 'food.log', { foodId, amount: 200, unit: 'g', meal: 'lunch' })).toMatchObject({ status: 'accepted' });
+    expect(e.all('food')).toMatchObject([{ grams: 200, meal: 'lunch', source: 'tap' }]);
+    expect(await run('a-1', 'activity.log', { type: 'run', minutes: 28, distanceM: 5000 })).toMatchObject({ status: 'accepted' });
+    expect(e.all('activity')).toMatchObject([{ type: 'run', distanceM: 5000, durationSec: 1680 }]);
+    expect(await run('a-2', 'activity.log', { type: 'chess', minutes: 28 })).toMatchObject({ status: 'refused' });
+    expect(await run('u-1', 'change.undo', { actionId: 'f-1' })).toMatchObject({ status: 'accepted' });
+    expect(e.all('food')).toEqual([]);
+    expect(await run('u-2', 'change.undo', { actionId: 'nope' })).toMatchObject({ status: 'refused' });
   });
 
   it('every engine command reaches an implementation: the AI\'s reader or the local list, never "unknown action"', () => {

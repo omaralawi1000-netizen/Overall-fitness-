@@ -3,33 +3,46 @@
 // bar and slide: the highlight follows the finger, each tab lights up as the highlight passes over it (a tick of the
 // phone at each), and on release it springs on at the finger's speed to the tab the flick lands on. A tab changed from
 // anywhere else (the home's buttons, the Coach) moves the highlight on the same spring. All on the UI thread.
-import { useEffect } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
-import Animated, { cancelAnimation, Extrapolation, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
+//
+// On the home the page draws the bar itself, in its own live glass and in this very place (home/Places.tsx): there this
+// one is only its names, for Android's screen reader, and lets every touch through. Leaving the home it comes up over it.
+import { useEffect, useRef } from 'react';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Animated, { cancelAnimation, Easing, Extrapolation, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { pictureTouch } from '../home/Places';
+import { usePageDraws } from '../home/Places';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nearestSnap, rubberClamp } from '../../motion/physics';
 import { springs } from '../../motion/tokens';
 import { go, openCoach, TAB_NAMES, TABS, useNav, type Tab } from '../nav';
-import { useShownLang } from '../lang';
+import { useShownLang } from '../shownLang';
 import { haptic } from './haptics';
 import { Icon, type IconName } from './Icon';
 import { Press } from './Press';
 import { SIZE, TYPE, useBarLook } from './theme';
 
-const INSET = 6;
-/** The bar ends this far from the screen's right edge; the Coach's circle sits in the gap (DESIGN.md 7: 88). */
+const INSET = 5;
+/** Between the bar and the Coach's circle. */
 const COACH_GAP = 10;
+/** Coming up over the home's own bar, and going away again under it. */
+const SHOW = { duration: 110, easing: Easing.out(Easing.quad) }, HIDE = { duration: 160, easing: Easing.out(Easing.quad) };
 
 export function TabBar() {
-  const look = useBarLook();
+  const now = useBarLook();
   const names = TAB_NAMES[useShownLang()];
-  const { tab } = useNav();
+  const { tab, stack } = useNav();
+  const pageDraws = usePageDraws(), away = pageDraws && tab === 'home' && !stack.length;
+  // on its way out it keeps the glass it had
+  const kept = useRef(now);
+  if (!away) kept.current = now;
+  const look = away ? kept.current : now;
+  const k = useSharedValue(away ? 0 : 1);
+  useEffect(() => { k.value = withTiming(away ? 0 : 1, away ? HIDE : SHOW); }, [away, k]);
+  const drawn = useAnimatedStyle(() => ({ opacity: k.value }));
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const barW = width - SIZE.side * 2 - SIZE.tabBar - COACH_GAP;
+  const barW = width - SIZE.barSide * 2 - SIZE.tabBar - COACH_GAP;
   const tabW = (barW - INSET * 2) / TABS.length;
   const stops = TABS.map((_, i) => i * tabW);
   const index = TABS.indexOf(tab);
@@ -51,8 +64,7 @@ export function TabBar() {
   const pan = usePanGesture({
     activeOffsetX: [-8, 8],
     failOffsetY: [-24, 24],
-    // the home's picture holds still while the highlight is dragged (a gesture here may cancel the app's own touch)
-    onBegin: () => { 'worklet'; cancelAnimation(x); scheduleOnRN(pictureTouch, 'tabs', true); },
+    onBegin: () => { 'worklet'; cancelAnimation(x); },
     onActivate: (e) => { 'worklet'; dragging.value = true; start.value = x.value - e.translationX; },
     onUpdate: (e) => { 'worklet'; x.value = rubberClamp(start.value + e.translationX, 0, stops[stops.length - 1], tabW); },
     onDeactivate: (e) => {
@@ -61,11 +73,12 @@ export function TabBar() {
       x.value = withSpring(to, { ...springs.calm, velocity: e.velocityX });
       scheduleOnRN(go, TABS[Math.round(to / tabW)]);
     },
-    onFinalize: () => { 'worklet'; dragging.value = false; scheduleOnRN(pictureTouch, 'tabs', false); },
+    // a tap that stopped the highlight on its way sends it on: tapping the tab it was going to changes nothing else
+    onFinalize: () => { 'worklet'; if (!dragging.value && x.value !== index * tabW) x.value = withSpring(index * tabW, springs.calm); dragging.value = false; },
   });
 
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
-  // over the home: the glass of DESIGN.md 3 on the place's own frost; elsewhere the page's bar glass
+  // over the home when its page can't draw: the glass of DESIGN.md 3; elsewhere the page's bar glass
   const g = look.home;
   const fill = g ? g.bar : look.bar.fill;
   const edge = g ? `${g.shadow}, ${g.edge}` : `${look.bar.shadow}, ${look.bar.edge}`;
@@ -73,37 +86,40 @@ export function TabBar() {
   const off = g ? g.soft : look.ink.soft;
   const H = SIZE.tabBar, IN = H - INSET * 2;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: SIZE.side, right: SIZE.side, bottom: insets.bottom + SIZE.tabGap, flexDirection: 'row', gap: COACH_GAP }}>
+    <View pointerEvents={away ? 'none' : 'box-none'} style={{ position: 'absolute', left: SIZE.barSide, right: SIZE.barSide, bottom: insets.bottom + SIZE.tabGap, flexDirection: 'row', gap: COACH_GAP }}>
       <GestureDetector gesture={pan}>
-        <View style={{ width: barW, height: H, borderRadius: H / 2, backgroundColor: fill, boxShadow: edge, paddingHorizontal: INSET, paddingVertical: INSET, flexDirection: 'row' }}>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: INSET, top: INSET, width: tabW, height: IN, borderRadius: IN / 2, backgroundColor: g ? g.on : look.bar.active }, pill]} />
+        <View style={{ width: barW, height: H, paddingHorizontal: INSET, paddingVertical: INSET, flexDirection: 'row' }}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: H / 2, backgroundColor: fill, boxShadow: edge }, drawn]}>
+            <Animated.View style={[{ position: 'absolute', left: INSET, top: INSET, width: tabW, height: IN, borderRadius: IN / 2, backgroundColor: g ? g.on : look.bar.active }, pill]} />
+          </Animated.View>
           {TABS.map((t, i) => (
-            <Item key={t} tab={t} name={names[t]} i={i} tabW={tabW} x={x} on={on} off={off} />
+            <Item key={t} tab={t} name={names[t]} i={i} tabW={tabW} x={x} on={on} off={off} drawn={drawn} />
           ))}
         </View>
       </GestureDetector>
-      <Press label="Talk to the Coach" onPress={() => openCoach()}
-        style={{ width: H, height: H, borderRadius: H / 2, backgroundColor: fill, boxShadow: edge, alignItems: 'center', justifyContent: 'center', gap: 1 }}>
-        <Icon name="coach" color={on} size={22} />
-        <Text maxFontSizeMultiplier={1.2} style={[TYPE.tab, { color: on }]}>{names.coach}</Text>
+      <Press on="fixed" label="Talk to the Coach" onPress={() => openCoach()} style={{ width: H, height: H }}>
+        <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: H / 2, backgroundColor: fill, boxShadow: edge, alignItems: 'center', justifyContent: 'center', gap: 3 }, drawn]}>
+          <Icon name="coach" color={on} size={23} />
+          <Text maxFontSizeMultiplier={1.2} style={[TYPE.tab, { color: on }]}>{names.coach}</Text>
+        </Animated.View>
       </Press>
     </View>
   );
 }
 
 /** One tab. Its lit icon and name fade in as the highlight comes over it, so a slide lights each tab in turn. */
-function Item({ tab, name, i, tabW, x, on, off }: { tab: Tab; name: string; i: number; tabW: number; x: SharedValue<number>; on: string; off: string }) {
+function Item({ tab, name, i, tabW, x, on, off, drawn }: { tab: Tab; name: string; i: number; tabW: number; x: SharedValue<number>; on: string; off: string; drawn: ReturnType<typeof useAnimatedStyle> }) {
   const lit = useAnimatedStyle(() => ({ opacity: interpolate(Math.abs(x.value - i * tabW), [0, tabW], [1, 0], Extrapolation.CLAMP) }));
   const grow = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(Math.abs(x.value - i * tabW), [0, tabW], [1.06, 1], Extrapolation.CLAMP) }] }));
   const face = (color: string) => (
-    <View style={{ alignItems: 'center', gap: 2 }}>
-      <Icon name={tab as IconName} color={color} size={22} />
+    <View style={{ alignItems: 'center', gap: 3 }}>
+      <Icon name={tab as IconName} color={color} size={23} />
       <Text maxFontSizeMultiplier={1.2} style={[TYPE.tab, { color }]}>{name}</Text>
     </View>
   );
   return (
-    <Press label={name} onPress={() => { haptic.select(); go(tab); }} style={{ width: tabW, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={grow}>
+    <Press on="fixed" label={name} onPress={() => { haptic.select(); go(tab); }} style={{ width: tabW, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={[grow, drawn]}>
         {face(off)}
         <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, lit]}>{face(on)}</Animated.View>
       </Animated.View>

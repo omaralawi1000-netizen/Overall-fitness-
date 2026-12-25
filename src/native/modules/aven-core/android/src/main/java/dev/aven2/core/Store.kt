@@ -34,13 +34,22 @@ class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 
     else writableDatabase.insertWithOnConflict("meta", null, ContentValues().apply { put("k", k); put("v", v) }, SQLiteDatabase.CONFLICT_REPLACE)
   }
 
-  fun state(): JSONObject? = meta("state")?.let { JSONObject(it) }
+  /** The saved workout. One in an older format (a test build's), or without what every workout has, is let go: its lines are
+   *  kept, history has what mattered, and hands it over again. So a broken one never stands in the way of the next. */
+  fun state(): JSONObject? = meta("state")?.let { runCatching { JSONObject(it) }.getOrNull() }?.takeIf { s ->
+    s.optInt("format") >= Rules.JOURNAL_FORMAT && s.opt("workoutId") is String && s.opt("status") is String && s.opt("rev") is Number && s.opt("seq") is Number &&
+      s.opt("sets") is JSONArray && s.opt("undo") is JSONArray && s.opt("clock") is JSONObject
+  }
+
+  /** The last line this workout has here (0: none), so its numbers are never used twice. */
+  fun lastSeq(workoutId: String): Long =
+    readableDatabase.rawQuery("SELECT MAX(seq) FROM lines WHERE workout_id=?", arrayOf(workoutId)).use { if (it.moveToFirst()) it.getLong(0) else 0 }
 
   fun answer(requestId: String): JSONObject? =
     readableDatabase.rawQuery("SELECT answer FROM answers WHERE request_id=?", arrayOf(requestId)).use { if (it.moveToFirst()) JSONObject(it.getString(0)) else null }
 
-  /** One step: the answer, and for an accepted request its line and the new state. */
-  fun save(requestId: String?, answer: JSONObject, line: JSONObject?, state: JSONObject?, atWall: Long) {
+  /** One step: the answer, and for an accepted request its line, the new state and the last sign of him. */
+  fun save(requestId: String?, answer: JSONObject, line: JSONObject?, state: JSONObject?, atWall: Long, touched: Long? = null) {
     val db = writableDatabase
     db.beginTransaction()
     try {
@@ -49,6 +58,7 @@ class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 
           put("workout_id", line.getString("workoutId")); put("seq", line.getLong("seq")); put("line", line.toString())
         })
         db.insertWithOnConflict("meta", null, ContentValues().apply { put("k", "state"); put("v", state.toString()) }, SQLiteDatabase.CONFLICT_REPLACE)
+        if (touched != null) setMeta("touched", touched.toString())
       }
       if (!requestId.isNullOrEmpty()) db.insertOrThrow("answers", null, ContentValues().apply {
         put("request_id", requestId); put("answer", answer.toString()); put("at_wall", atWall)
@@ -61,8 +71,9 @@ class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 
 
   /** The lines the engine has not yet said are in history, in order. */
   fun unrecorded(): JSONArray = JSONArray().also { out ->
-    readableDatabase.rawQuery("SELECT line FROM lines WHERE recorded=0 ORDER BY workout_id, seq", null).use { c ->
-      while (c.moveToNext()) out.put(JSONObject(c.getString(0)))
+    readableDatabase.rawQuery("SELECT line, workout_id, seq FROM lines WHERE recorded=0 ORDER BY workout_id, seq", null).use { c ->
+      // whatever is wrong with a line, it says whose it is, so only its own workout waits for it
+      while (c.moveToNext()) out.put((runCatching { JSONObject(c.getString(0)) }.getOrNull() ?: JSONObject().put("seq", c.getLong(2))).put("workoutId", c.getString(1)))
     }
   }
 
@@ -76,6 +87,18 @@ class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 
   fun markRecorded(workoutId: String, through: Long): Int {
     val v = ContentValues().apply { put("recorded", 1) }
     return writableDatabase.update("lines", v, "workout_id=? AND seq<=? AND recorded=0", arrayOf(workoutId, through.toString()))
+  }
+
+  /**
+   * Let go of what nobody needs any more: a workout that is over and wholly in history (all but its last line, which keeps
+   * its numbering), old answers, and the older part of the log.
+   */
+  fun tidy(running: String?, now: Long) {
+    val db = writableDatabase
+    db.execSQL("DELETE FROM lines WHERE workout_id<>? AND workout_id NOT IN (SELECT workout_id FROM lines WHERE recorded=0) " +
+      "AND seq<(SELECT MAX(seq) FROM lines l WHERE l.workout_id=lines.workout_id)", arrayOf(running ?: ""))
+    db.delete("answers", "at_wall<?", arrayOf((now - 7 * 86_400_000L).toString()))
+    db.execSQL("DELETE FROM log WHERE id<=(SELECT MAX(id) FROM log)-5000")
   }
 
   fun log(atWall: Long, atMono: Long, what: String) {

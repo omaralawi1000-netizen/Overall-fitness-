@@ -5,9 +5,11 @@
  */
 import { CHAT_KEYS, type Msg } from '../../coach/chat';
 import { FEEDBACK_KEY } from '../../coach/feedback';
-import { PAST_KEY, pastForBackup, restorePast } from '../../coach/history';
+import { PAST_KEY, pastForBackup, restorePast, talkBack, talkIn } from '../../coach/history';
+import { newTalk, type Talk } from '../../coach/send';
 import type { Extras, ExtrasSource } from '../../engine/backup';
 import { kept } from '../coach/kept';
+import { talkCameIn } from '../coach/session';
 import * as core from '../modules/aven-core';
 
 const COACH_KEYS = [...Object.values(CHAT_KEYS), FEEDBACK_KEY];
@@ -24,16 +26,24 @@ export function phoneExtras(): ExtrasSource {
   return { coach, journal: core.unrecorded().lines };
 }
 
+/** Is the conversation here no more than the Coach's first questions (or none at all)? */
+export const onlyFirstTalk = (): boolean => !kept.get<Msg[]>(CHAT_KEYS.msgs, []).length || !!kept.get<Talk | null>(CHAT_KEYS.talk, null)?.met;
+
 /**
- * The Coach's store from a file, brought in only where this phone has no conversation yet (a new install, a moved
- * phone): a conversation already here is never overwritten. Returns a line saying what happened, or nothing.
+ * The Coach's store from a file, brought in where this phone has no conversation yet (a new install, a moved phone), or
+ * only the first talk (`first`): a conversation of their own is never overwritten. `by`: the change its Undo takes back.
+ * Returns a line saying what happened, or nothing.
  */
-export function bringInCoach(x: Extras | undefined): string | undefined {
+export function bringInCoach(x: Extras | undefined, o: { first: boolean; by: string }): string | undefined {
   if (!x?.coach || !Object.keys(x.coach).length) return undefined;
-  const had = kept.get<Msg[]>(CHAT_KEYS.msgs, []).length > 0;
-  if (!had) for (const [k, v] of Object.entries(x.coach)) if (COACH_KEYS.includes(k)) kept.put(k, JSON.parse(v));
+  const none = { [CHAT_KEYS.talk]: newTalk(), [CHAT_KEYS.msgs]: [], [CHAT_KEYS.noticed]: { told: {}, cold: {} } };
+  const had = talkIn(kept, x.coach, { all: COACH_KEYS, msgs: CHAT_KEYS.msgs, talk: CHAT_KEYS.talk, none }, { ...o, at: Date.now() }) === 'mineKept';
+  if (!had) talkCameIn();
   // older chats always join, by id: a restore never deletes or doubles one (after the line above, so the screen's own are skipped)
   const added = restorePast(kept, x.coach[PAST_KEY], CHAT_KEYS.msgs);
   const more = added === null ? ' The older chats in the file could not be saved (the phone is full); run the restore again once there is room.' : added ? ` ${added} older chat messages were added back.` : '';
   return (had ? 'The Coach conversation on this phone was kept; the one in the file was not brought in.' : 'The Coach conversation came back.') + more;
 }
+
+/** The file taken back: so is the Coach's conversation that came with it. */
+export function takeCoachBack(by: string): void { if (talkBack(kept, by, CHAT_KEYS.msgs)) talkCameIn(); }
