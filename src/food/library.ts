@@ -128,6 +128,15 @@ export function allFoods(): Food[] {
 
 /** A food's name in the language on the screen. The official foods are kept under their Danish name. */
 export const foodName = (f: Pick<Food, 'name' | 'nameEn'>, lang: 'en' | 'da' = 'en') => (lang === 'en' && f.nameEn) || f.name;
+/** What a table of foods adds to a name, and nobody says: "Cheese, firm, 45 % fidm., all varieties" is "Cheese, firm". */
+const TABLE_WORDS = /^(?:average values|all (?:varieties|types)|alle typer|uspec\.?|(?:not )?enriched|(?:ikke )?beriget|industrially produced|industrifremstillet|no high fat seeds|uden (?:fedtrige frø|kerner)|konven.*|\d+(?:[.,]\d+)?\s*%? ?fidm\.?|\d+\+|imported|importeret|fast ?food)$/iu;
+/** The food in the few words of a receipt: its name and what tells it from its neighbours, as long as that stays short. Raw is said only of what is cooked first. */
+export function plainName(f: Food, lang: 'en' | 'da' = 'en'): string {
+  const [first, ...more] = foodName(f, lang).split(/,\s+/u), eaten = /frugt(?!-)|bær|nødder|æg/iu.test(f.group ?? '') || (f.state !== 'raw' && /^$|grønt|grøntsager/iu.test(f.group ?? ''));
+  const kept = more.filter((x) => !TABLE_WORDS.test(x) && !(/^(?:raw|rå|råt)$/iu.test(x) && eaten) && !(/^(?:eggs?|æg)$/iu.test(first) && /chicken|hens|høne|høns/iu.test(x)));
+  const two = [first, ...kept.slice(0, 2)].join(', ');
+  return two.length <= 34 ? two : [first, ...kept.slice(0, 1)].join(', ');
+}
 /** The same for a logged food, which is saved under the name the food had. */
 export const loggedName = (r: Pick<FoodLog, 'name' | 'foodRef'>, lang: 'en' | 'da' = 'en') => {
   const f = r.foodRef ? foodById(r.foodRef) : undefined;

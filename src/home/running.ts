@@ -5,8 +5,7 @@ import { setsOf } from '../engine/workout';
 
 export interface NextUp { setId: string; x: ExerciseInfo; kg?: number; reps: number; set: number; of: number; /** on the last set of a lift: the lift that comes after it */ then?: ExerciseInfo }
 /** Only a set with reps to show: a timed or distance set, and a lift whose weight nobody knows yet, are left to Train. */
-export function nextUp(records: AnyRecord[], w: Session): NextUp | undefined {
-  const n = nextSet(records, w.id);
+export function nextUp(records: AnyRecord[], w: Session, n: Pick<NonNullable<ReturnType<typeof nextSet>>, 'slot' | 'set'> | null = nextSet(records, w.id)): NextUp | undefined {
   if (!n) return undefined;
   const x = exerciseInfo(n.slot.exerciseId, records);
   if (x.logType === 'duration' || x.logType === 'distance') return undefined;

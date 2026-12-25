@@ -229,6 +229,10 @@ has passed its whole test yet; 2 and 10 are the closest.
   the Coach is scored before and after, on half of them unseen.
 - **Since 23 Dec it understands him in his own words** (`docs/coach/IN-APP.md` "In his own words"): food, water, weight, sport, sets, sleep and
   measurements, several at once, misheard words included, logged at once with Undo. 445 hidden test sentences: 88% right (30% before, on a sample).
+- **Since 25 Dec a log doesn't wait for the Coach** (PR #224, `docs/coach/IN-APP.md` "Logging fast"): the phone saves what it can read, also while the Coach
+  is still thinking; other food goes to a small silent helper that only picks from the app's food list; a mic button uses the phone's own hearing. An outside
+  check found eleven faults (undo and "no, 300 g" on the wrong entry, lines lost without a word, plans saved as eaten, a nap over the night), all fixed. Still to
+  come: the helper with his real key, and the mic with his voice.
 - **Better this time.** Say it wrong, say it right, and the log is right. "No, two" means what he just logged, and the answer
   shows what changed ("Dinner: 3 eggs → 2") with Undo. It asks only when it isn't clear which entry he means.
 - **Done when** the joined Coach scores at least as high in the exam as the live one, the wrong answers above come out right
@@ -362,7 +366,7 @@ has passed its whole test yet; 2 and 10 are the closest.
          an exercise of his own; the weight jump of a lift; a chart of volume and of time on the mat; a promise ("log every day this week") that is counted and closed.
       5. ✓ but for the backup and the habit of swapping back; it speaks when the Coach is opened, not on Home. *By itself, without being asked:* the old one put a note on Today for: a missed or open workout, heavy legs next to wrestling, a stuck lift, a muscle with little work, protein low for days, a goal off its pace or reached, no weigh-in, an old injury
          ("still true?"), a backup. It learned from what he kept moving or swapping back (twice = a habit). It asked for a goal when there was none. One daily reminder for training (✓ 24 Dec, better than the old one: only on days with something planned, and it says what is first).
-      6. *Voice, not built:* it listened, read aloud and had a full voice screen. Here the keyboard's microphone does the first part; Claude doesn't turn speech into text, so more needs a pick (and the Coach's look).
+      6. *Voice, partly:* it listened, read aloud and had a full voice screen. ✓ Listening: a mic button with the phone's own hearing (25 Dec, PR #224). Reading aloud and the voice screen belong to the live voice, tried on the PC first.
       Left out on purpose: colours, backgrounds and cards on Today (the new app has none), favourite foods (what he eats often comes first by itself), calories trimmed after a heavy day (his word, 2 Dec: later).
     - **Exercise swaps (Omar, 22 Dec):** "many exercises are actually good for a swap right now... it's like training the same thing", and "I can
       just ask it, is it a good idea to swap this for this, and what should I swap it for?" So: the Coach spots exercises in the week that

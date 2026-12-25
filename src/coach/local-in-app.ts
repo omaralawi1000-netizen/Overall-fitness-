@@ -21,6 +21,7 @@ import type { Slot } from '../home/usual';
 import { nextReminder } from './in-app';
 import { loggedAlready, usualOf } from './in-app-food';
 import { dayInDoubt, say, type LocalContext } from './local-log';
+import { currentSlot } from './own-log';
 import type { PlanStep } from './plan-words';
 
 const phrase = (body: string) => new RegExp(`^(?:(?:ok|okay|alright|hey|coach|så|and|og|yeah|yep|please)[\\s,]+)*(?:${body})(?:[\\s,]+(?:now|nu|today|for today|i dag|for i dag|please|tak|thanks|coach))*[\\s.!]*$`, 'iu');
@@ -28,10 +29,11 @@ const MEAL = '(breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad|mellemm�
 const OVER = "(?:i[’' ]?m|i am|we[’' ]?re|jeg er|er jeg|er) (?:all )?(?:done|finished|færdig)(?: (?:training|working out|with (?:the |my )?(?:workout|training)|med (?:træningen|at træne|passet)))?";
 const THATS = "that[’' ]?s (?:it|all)|thats? (?:it|all)|det var det";
 const FINISH = phrase(`(?:${THATS})[\\s,]+(?:${OVER})|${OVER}|(?:finish|end|afslut|stop) (?:my |the |min )?(?:workout|session|training|træning|træningen|passet)|(?:workout|træningen er|træning) (?:done|finished|færdig|slut)`);
-const USUAL = phrase(`(?:(?:i )?(?:had|ate|got|having|log|add)|(?:jeg )?(?:fik|spiste|har spist)|log)?\\s*(?:my |the |min |mit |det |den )?(?:usual|normal|sædvanlige?|normale)(?: (?:for|til))? ${MEAL}|(?:the usual|det sædvanlige) (?:for|til) ${MEAL}`);
-const AGAIN = phrase(`(?:(?:i )?(?:had|ate|log)|(?:jeg )?(?:fik|spiste)|log)?\\s*(?:the |my |den )?(?:same|samme) ${MEAL} (?:as|som) (?:yesterday|i går)|(?:the same|same|det samme) (?:for|til) ${MEAL} (?:as|som) (?:yesterday|i går)`);
+const USUAL = phrase(`(?:(?:i )?(?:had|ate|got|having|log|add)|(?:jeg )?(?:fik|spiste|har (?:lige )?(?:spist|fået))|log)?\\s*(?:my |the |min |mit |det |den )?(?:usual|normal|sædvanlige?|normale)(?: (?:for|til))? ${MEAL}|(?:the usual|det sædvanlige) (?:for|til) ${MEAL}`);
+const AGAIN = phrase(`(?:(?:i )?(?:had|ate|log)|(?:jeg )?(?:fik|spiste|har (?:lige )?(?:spist|fået))|log)?\\s*(?:the |my |den )?(?:same|samme) ${MEAL} (?:as|som) (?:yesterday|i går)|(?:the same|same|det samme) (?:for|til) ${MEAL} (?:as|som) (?:yesterday|i går)|(?:the same|same|det samme) (?:as|som) (?:yesterday|i går) (?:for|til) ${MEAL}`);
 const EATEN = phrase("(?:that[’' ]?s|that is|det var|det er) (?:all|alt|everything)(?: the food)?(?: (?:that )?(?:i|jeg)(?:[’']?(?:ve|ll)| have| had| har)? ?(?:ate|eaten|eating|eat|had|spiste|spist|spiser))|(?:i[’' ]?m|i am|jeg er) (?:done|finished|færdig) (?:eating|with food|med at spise)|(?:close|luk) (?:the day|dagen)");
 const REST = phrase('skip (?:the |my )?rest|(?:spring|skip) pausen(?: over)?');
+const NEXT = phrase("(?:what[’' ]?s |hvad er )?(?:the |my |den )?(?:next|næste) (?:exercise|one|lift|øvelse)(?: up)?[?]?");
 // "at 5" alone could be the morning: the Coach reads that one
 const TIME = '(?:at |(?:kl\\.?|klokken) ?)?(\\d{1,2}[:.][0-5]\\d(?: ?[ap]m)?|\\d{1,2} ?[ap]m|1[2-9]|2[0-3])', TO_TRAIN = '(?:to |about |om at |om |på at )(?:train|training|work ?out|lift|go to the gym|træne|træning|styrketræne)';
 const REMIND = phrase(`(?:(?:can|could|will) you |(?:kan|vil) du )?(?:remind me|mind mig|mind(?:e)? mig)(?: ${TIME})? ${TO_TRAIN}(?: ${TIME})?[?]?`);
@@ -65,7 +67,13 @@ export function localInApp(c: LocalContext, text: string): ModelReply | undefine
       ];
     });
   }
-  if (open?.rest && REST.test(text)) return act(step('rest', '', 'skip'), () => ['Next set, go.', 'Næste sæt, kom så.']);
+  if (open && REST.test(text)) return open.rest ? act(step('rest', '', 'skip'), () => ['Next set, go.', 'Næste sæt, kom så.']) : say(c, 'No rest is running. Go when you’re ready.', 'Der kører ingen pause. Gå i gang, når du er klar.');
+  if (open && NEXT.test(text)) {
+    const groups = setsOf(records, open.id), left = (g: (typeof groups)[number]) => g.sets.some((s) => !s.done && !s.skipped && !s.trimmed), at = currentSlot(records, open.id)?.slot.id;
+    const then = groups.slice(groups.findIndex((g) => g.slot.id === at) + 1).find(left), name = (l: 'en' | 'da') => exerciseName(exerciseInfo(then!.slot.exerciseId, records), l), p = then?.sets.find((s) => !s.done && s.type === 'working')?.planned;
+    const how = p?.reps ? `: ${p.kg ? `${fmtNum(p.kg, c.lang, 2)} kg × ` : ''}${p.reps}` : '';
+    return then ? say(c, `Next is ${name('en')}${how}.`, `Næste er ${name('da')}${how}.`) : say(c, 'This is the last one.', 'Det her er den sidste.');
+  }
   const remind = REMIND.exec(text), one = /\b(?:today|now|i dag|nu)\b/iu.test(text);
   if (remind && !one && !(remind[1] && remind[2])) return act(step('setting', 'trainAt', remind[1] ?? remind[2] ?? 'on'), (then) => {
     const first = nextReminder(then, env), line = (l: 'en' | 'da') => (first ? `${dayWord(first.at.slice(0, 10), c.today, l)}, ${first.title}` : '');

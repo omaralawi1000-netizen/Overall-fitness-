@@ -118,6 +118,12 @@ export const COACH_BRAINS: Record<Tier, string> = {
   big: 'claude-opus-5-5',
 };
 
+/** The silent food helper (quick-log.ts): not a brain, it never says a word to anybody. The one model that answers without
+ * thinking first, which is what makes it quick. */
+/** how an answer of the helper's is marked, next to 'on-device' and the brains' own names */
+export const FOOD_HELPER = 'food-helper';
+export const QUICK_LOG_MODEL = 'claude-sonnet-5-5';
+
 export function brain(model: string, list: Brain[] = BRAINS): Brain {
   const b = list.find((x) => x.model === model);
   if (!b) throw new Error(`${model} is not a qualified brain: run the qualification first (src/coach/brains.ts)`);

@@ -1,7 +1,7 @@
 # Progress
 
 ## Session: the joined build tried on the OnePlus, and a backup after the first talk (25 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
-- **Tried on the OnePlus (`0625bb21`):** step 42 passes, a double tap counts once, and 1,422 records were saved, emptied and brought back all the same. What it found is fixed; steps in `docs/native-app.md`, 44: the words "Log set" did nothing, a tap where a sheet was rising closed it, Add food left its keyboard standing and slid in two ways at once, Weight filled the screen for one field, "1 notes", and under the Coach's sheets the message field stuck out.
+- **Tried on the OnePlus (`0625bb21`):** step 42 passes, a double tap counts once, and 1,422 records were saved, emptied and brought back all the same. What it found is fixed; steps in `docs/native-app.md`, 45: the words "Log set" did nothing, a tap where a sheet was rising closed it, Add food left its keyboard standing and slid in two ways at once, Weight filled the screen for one field, "1 notes", and under the Coach's sheets the message field stuck out.
 - **A backup brought in after the first talk wins over it.** Before, a talk of five minutes beat a year of data: its week, calories and conversation were the newest, so the file's stayed out. Now they make way as long as nobody has trained or logged anything on that phone. What the person changed by hand after the talk is theirs and stays. One Undo takes it all back, the conversation too. The rule: `docs/engine/DATA-MODEL.md`, "A backup after the first talk"; tests `tests/engine/backup-after-talk.test.ts`, played with the real first talk.
 - **Not on a phone yet.**
 
@@ -14,7 +14,23 @@ The OnePlus played it without a key: quick and mostly clear, but a friend would 
 - **A friend meets the question first:** no form for a key, no file. "I've used Aven before" stands under the first question and brings a backup in. The keyboard goes when there is something to tap. A question of theirs gets "I can only answer once I'm connected" instead of the key form.
 - **Names, goals and words:** "just call me jonas" is Jonas, "Wrestling Monday" is nobody's name, a long story becomes a short goal, a weight told is not asked again, "Name: – → jonas" is gone. Danish written in an English app stays Danish, also on the cards.
 - **Home** says seven minutes, and leads somebody back who left half way (`leftOff`), but never past a workout that waits.
+- **With quick logging (PR #224) in it:** something logged in the middle of the talk stands above the question, never under it.
 - **GitHub's phone plays the whole talk** as three friends and one who comes back, with a picture of every question (`data-proof.mjs ... friends`, `docs/native-app.md`).
+
+## Session: logging is instant, typed or said (25 Dec 2026, night; branch `claude/project-thread-dlw35v`, PR #224 into the test app's branch)
+Omar: "when I just, type in some food and like log some food through voice and everything so it understands, it should happen very quickly." How it works: `docs/coach/IN-APP.md`, "Logging fast". The look is the whole-app polish's; the new parts are plain.
+- **Three steps, the shortest that reads it for sure:** the phone alone, then a small silent food helper (Sonnet, never Haiku), then the Coach. The helper only points at foods in the app's own list and says how much; every calorie comes from the app.
+- **A log no longer waits behind a question.** While the Coach thinks about a plan, "300 ml water" is saved at once.
+- **A mic button** with the phone's own free hearing, told the names of his foods and lifts. The live voice stays apart.
+- **Small things:** foods named under his line after 0.15 s, "about" on what he didn't say, raw or cooked in one tap, his usual amount, "200 g rice and…" waits, no internet means it is logged by itself later, on the right day.
+- **An outside check (Neon and the PC's Claude) found eleven faults, all fixed and played again** (45 plays): "undo" and "no, 300 g" hit the wrong entry when lines finished out of order; lines were lost without a word; "I'm having 200 g chicken for dinner" at noon was saved as eaten;
+  "About how many grams of lasagne?" never closed and took "8" from a workout; a nap replaced the watch's night. Also: a breath sent half the line, the mic had no time limit, and nobody said that the sound may leave the phone without the Danish pack.
+- **140 new lines, written without seeing the code:** of 110 logs the phone alone takes 55 (27 before this), the helper 50, the Coach 5 (83 before); of 30 that are no log none is saved. On first sight, before the last small fixes, that was 45, 52 and 13.
+- **60 lines by somebody who had never seen the app, earlier:** 27 of 36 messy food lines fast and right, 8 left to the Coach, 1 on the wrong day (leftovers from yesterday); none of the 12 lines that are no log was saved. What they led to: 22 everyday foods the list didn't have (kofta, lentil soup, labneh, biryani, carbonara, bearnaise...),
+  Danish words for fries and sandwiches, leftovers count today, and sets and nights skip the food helper.
+- **The price in our docs was wrong:** a message to the Coach on its own costs about 5 cents, not 0.2 to 0.3; that holds only within five minutes of the last one. The helper costs about 0.3 cents a line.
+- **No paid call was made.** The helper's rows came from a Claude standing in. Its real speed (guess: 1 to 1.5 s) and the mic with his voice are not measured.
+- **Next:** he tries step 44 in `docs/native-app.md` with his key. If the helper is slow or misreads, `quick-log.ts` is the only place to change.
 
 ## Session: the Coach's first talk, all of it (25 Dec 2026, night; branch `claude/project-thread-ee3iaq`, into the test app's branch)
 Omar: "maybe 7 minutes... The coach should ask all the important questions, like all of them, so they can help them better, and the coach can know them even better and personalize." How it works: `docs/coach/IN-APP.md`, "The first talk". The look is the design session's; the answers to tap are plain pills for now.

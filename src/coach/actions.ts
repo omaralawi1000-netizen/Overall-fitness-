@@ -17,7 +17,7 @@ import { activityWords, fixActivity, logActivity, type ActivityDetails } from '.
 import type { Activity, ActivityType, AnyRecord, Bodyweight, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, QuietCheckInTopic, Routine, Settings, Source, Water } from '../engine/model';
 import { itemFoods } from '../food/items';
 import { asLogged, foodRecord, measure, scale, type Quantity } from '../food/log';
-import { foodById, foodName, loggedName } from '../food/library';
+import { foodById, loggedName, plainName } from '../food/library';
 import { fatFits, saidFat, searchFoods } from '../food/search';
 import { logOnlyFoods, usualFoods } from '../food/recent';
 import { foodAnywhere, saidCooked } from '../food/sure';
@@ -54,7 +54,7 @@ const TOPICS: readonly MemoryTopic[] = ['about', 'goal', 'promise', 'preference'
 export type LocalProposal =
   | SetLog | SetUndo
   /** foods from the app's own list, by id, with the amount as said */
-  | { name: 'log_foods'; items: { foodId: string; qty: Quantity; estimated?: true }[]; meal?: Meal; day?: string }
+  | { name: 'log_foods'; items: { foodId: string; qty: Quantity; estimated?: true; /** no amount said: how much of it they always have */ usual?: true }[]; meal?: Meal; day?: string }
   /** `day` only when it was named; `title` is the name of a sport without a type of its own */
   | { name: 'log_activity'; type: ActivityType; title?: string; minutes?: number; /** true: nobody said how long, so the minutes are what theirs usually take. false: a match, which is never as long as a practice */ usual?: boolean; distance?: { value: number; unit: 'km' | 'mi' }; rounds?: number; intensity?: 1 | 2 | 3; start?: { h: number; min: number }; day?: string }
   /** an offer carries the workout as it was and the day it was made: a tap on it later starts nothing else */
@@ -344,16 +344,17 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       let kcal = 0, protein: number | undefined = 0;
       for (const it of p.items) {
         const food = foodAnywhere(it.foodId, o.records, o.now);
-        const made = food && foodRecord({ food, qty: it.qty, meal: boundMeal ?? 'other', estimated: it.estimated }, { at: o.now, tz: o.tz });
+        const made = food && foodRecord({ food, qty: it.qty, meal: boundMeal ?? 'other', estimated: it.estimated || it.usual }, { at: o.now, tz: o.tz });
         if (!made || 'error' in made) return { ok: false, reason: 'that food is not in the list' };
         const record = { ...made.record, day: foodDay } as NewRecord & FoodLog;
         // a day's calories with a hole in them would read as true
         if (record.nutrients.kcal === undefined) return { ok: false, reason: 'that food has no calories' };
         ops.push({ op: 'create', record });
         kcal += record.nutrients.kcal; protein = protein === undefined || record.nutrients.protein === undefined ? undefined : protein + record.nutrients.protein;
-        const name = foodName(food, da ? 'da' : 'en'), about = da ? 'ca. ' : 'about ';
+        const size = food.basis === 'ml' ? record.ml : record.grams, unit = food.basis;
+        const name = plainName(food, da ? 'da' : 'en') + (it.usual ? (da ? ' (som du plejer)' : ' (your usual)') : ''), about = da ? 'ca. ' : 'about ';
         parts.push(record.portion.unit === 'portion'
-          ? `${fmt(record.portion.amount)} × ${name} (${about}${fmt(record.grams ?? record.ml ?? 0)} ${record.grams !== undefined ? 'g' : 'ml'})`
+          ? `${fmt(record.portion.amount)} × ${name} (${about}${fmt(Math.round(size ?? 0))} ${unit})`
           : `${it.estimated ? about : ''}${fmt(record.portion.amount)} ${record.portion.unit} ${name}`);
       }
       if (!ops.length) return { ok: false, reason: 'no food to log' };

@@ -66,6 +66,9 @@ function corrected(text: string): { body: string; strong: boolean; not?: string 
   return { body, strong, ...(not ? { not } : {}) };
 }
 
+/** The line puts something right that was said before: only who saw that can read it. */
+export const takesBack = (text: string): boolean => !!corrected(text);
+
 const UNIT: [RegExp, 'g' | 'ml' | 'count', number][] = [
   [/^(?:kg|kilos?)$/iu, 'g', 1000], [/^(?:g|gr|grams?)$/iu, 'g', 1],
   [/^(?:ml|millilit(?:er|re)s?)$/iu, 'ml', 1], [/^cl$/iu, 'ml', 10], [/^(?:dl|decilit(?:er|re)s?)$/iu, 'ml', 100], [/^(?:l|lit(?:er|re)s?)$/iu, 'ml', 1000],

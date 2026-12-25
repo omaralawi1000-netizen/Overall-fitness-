@@ -4,21 +4,22 @@
  * and the food must be the one people mean by them. What you log yourself settles the rest. Anything else is asked about.
  */
 import type { AnyRecord } from '../engine/model';
+import { cookedOf } from './cooked';
 import { itemFoods } from './items';
 import { foodById } from './library';
 import { differs, measure, pickOf, readFood, type FoodPick, type Reading } from './log';
 import type { FoodRow } from '../engine/parse/food';
 import { boostFromLog, logOnlyFoods, usualFoods } from './recent';
-import { isNamed, notTurned } from './search';
+import { fatFits, isNamed, notTurned, saidFat } from './search';
 import type { Food } from './types';
 
 /** Words that are one food in the library and as often another at the table: porridge or dry oats, crisps or chips, any
- * pizza. A plain "chicken" or "rice" is not here: `uncooked` catches those. */
-const TWO_FOODS = /^(?:oatmeal|havregrød|porridge|grød|chips|pizza|burger|kebab|durum|shawarma|sushi|sandwich|toast|kage|cake|suppe|soup|salat|salad|juice|ost|cheese|vin|wine|sodavand|soda|cola|energidrik|energy drink|protein ?bar|protein ?shake|monster|red bull|brød|bread|bønner|beans|pølse|sausage|fløde|cream|nuts|nødder|sovs|sauce|kylling i karry)$/iu;
+ * pizza, any part of the ox. A plain "chicken" or "rice" is not here: those were cooked (`asEaten`). */
+const TWO_FOODS = /^(?:oatmeal|havregrød|porridge|grød|chips|pizza|burger|kebab|durum|shawarma|sushi|sandwich|toast|kage|cake|suppe|soup|salat|salad|juice|ost|cheese|vin|wine|sodavand|soda|cola|energidrik|energy drink|protein ?bar|protein ?shake|monster|red bull|brød|bread|bønner|beans|pølse|sausage|fløde|cream|nuts|nødder|sovs|sauce|kylling i karry|beef|oksekød|pork|svinekød|fish|fisk|meat|kød)$/iu;
 /** Fruit, vegetables, nuts, eggs and seeds are eaten raw; raw meat, fish, rice, pasta and lentils are cooked first. */
 const COOKED_FIRST = /fisk|kød|and og gås|kylling|kalkun|fuglevildt|skaldyr|bløddyr|indmad|korn og gryn|pastaprodukter|tørrede bælgplanter/iu;
 const RAW = /(?:^|[\s,])(?:rå|råt|raw|tørrede?|dry|uncooked)(?=$|[\s,])/iu;
-const SAYS_RAW = /(?:^|\s)(?:rå|råt|raw|tør|tørre|tørret|dry|uncooked|ukogte?)(?=$|\s)/iu;
+const SAYS_RAW = /(?<!\p{L})(?:rå|råt|raw|tør|tørre|tørret|dry|uncooked|ukogte?)(?!\p{L})/iu;
 /** the numbers of the raw thing, said without "raw": nobody eats 200 g of dry rice */
 export const saidCooked = (f: Food, said: string) => uncooked(f) && !SAYS_RAW.test(said);
 const uncooked = (f: Food) => RAW.test(f.name) && (f.group ? COOKED_FIRST.test(f.group) : f.state === 'raw');
@@ -60,6 +61,13 @@ export function sameSize(row: FoodRow, a: Food, b: Food): boolean {
 /** Two foods of your own can share a name and the calories and still not be the same food. */
 const otherProtein = (a: Food, b: Food) => Math.abs((a.per100.protein ?? 0) - (b.per100.protein ?? 0)) > 5;
 
+/** "200 g rice" without "raw" is rice on a plate, when all that is in doubt is raw or cooked. */
+function asEaten(said: string, best: Food[]): Food | undefined {
+  if (SAYS_RAW.test(said) || TWO_FOODS.test(said.trim()) || !best.every((f) => uncooked(f) || f.state === 'cooked')) return;
+  const cooked = best.filter(uncooked).map((f) => cookedOf(f.id)).find(Boolean), fat = saidFat(said);
+  return cooked && (fat === undefined || fatFits(cooked.name, fat) !== false) ? cooked : undefined;
+}
+
 function surely(p: FoodPick, times: Map<string, number>): FoodPick {
   if (p.problem === 'notFound') return p;
   const said = p.row.query;
@@ -68,6 +76,8 @@ function surely(p: FoodPick, times: Map<string, number>): FoodPick {
   const ranked = all.filter((f) => notTurned(said, f)).filter((f) => isNamed(f, said) || ((times.get(f.id) ?? 0) >= USUAL && isKindOf(f, said))).map((f) => ({ f, r: rank(f, said, times) }));
   const top = Math.min(9, ...ranked.map((x) => x.r));
   const best = ranked.filter((x) => x.r === top).map((x) => x.f);
+  const eaten = top && top < 9 ? asEaten(said, best) : undefined;
+  if (eaten) return pickOf(p.row, eaten, all.filter((f) => f.id !== eaten.id));
   const food = best[0];
   if (!food || top === 9 || best.some((f) => differs(f, food) || otherProtein(f, food) || !sameSize(p.row, f, food))) return ask();
   if (top && (TWO_FOODS.test(said.trim()) || (uncooked(food) && !SAYS_RAW.test(said)) || (/\smed\s/iu.test(food.name) && !/\s(?:med|with)\s/iu.test(said)))) return ask();
