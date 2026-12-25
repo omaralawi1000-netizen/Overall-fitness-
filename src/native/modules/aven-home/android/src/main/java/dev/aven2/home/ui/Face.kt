@@ -19,6 +19,8 @@ class Spots(top: Float, graph: Float, wide: Float, say: Words?) {
  */
 abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   protected val name = kit.words(title, "title"); val sign = icon?.let { kit.icon(it) }; abstract val tone: Tone
+  /** It has a button of its own that puts in a new one. */
+  open val adds = false
   protected abstract val v: Words; protected abstract val say: Words?
   /** How high its graph is on the page. */
   protected abstract val graph: Float

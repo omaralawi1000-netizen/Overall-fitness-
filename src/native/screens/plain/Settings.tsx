@@ -3,6 +3,7 @@
 import { changeSetting, readSetting, SETTING_KEYS, SETTINGS, undoSetting, type SettingKey, type SettingValue } from '../../../engine/settings';
 import { usualTrainAt } from '../../../engine/reminder';
 import { appEngine } from '../../data/db';
+import { useNewHome } from '../../home/NativePlaces';
 import { toast } from '../../nav';
 import { Screen } from '../../ui/Screen';
 import { useTrain } from '../train/data';
@@ -19,7 +20,7 @@ const UNIT: Partial<Record<SettingKey, string>> = { dayStartHour: ':00', restSec
 const shown = (k: SettingKey, v: SettingValue) => { const x = kept(k, v); return x === '' ? (k === 'trainAt' ? WORD.off : L('Not set', 'Ikke sat')) : `${WORD[x] ?? x}${UNIT[k] ?? ''}`; };
 
 export function SettingsPage() {
-  const d = useTrain();
+  const d = useTrain(), [newHome, turnNewHome] = useNewHome();
   const open = (k: SettingKey) => {
     // no reminder yet: the time that fits them is filled in, so one tap sets it
     const list = choices(k), was = kept(k, readSetting(d.records, k)) || (k === 'trainAt' ? usualTrainAt(d.records) : '');
@@ -37,6 +38,8 @@ export function SettingsPage() {
   return (
     <Screen title={L('Settings', 'Indstillinger')} back>
       <Rows items={SETTING_KEYS.map((k) => ({ key: k, label: name(k), value: shown(k, readSetting(d.records, k)), onPress: () => open(k) }))} />
+      <Rows items={[{ key: 'newHome', label: L('Try the new Home', 'Prøv det nye Hjem'), value: newHome ? WORD.on : WORD.off, onPress: () => turnNewHome(!newHome) }]} />
+      <Note>{L('It is still being built. Turn it off to get the Home you know back; nothing you have logged is touched.', 'Det er stadig ved at blive bygget. Slå det fra for at få det Hjem, du kender, tilbage; intet, du har logget, bliver rørt.')}</Note>
       <Note>{L('The app is in English for now, whatever the language says here.', 'Appen er på engelsk indtil videre, uanset sproget her.')}</Note>
     </Screen>
   );

@@ -11,6 +11,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { AndroidWebViewProps } from 'react-native-webview/lib/WebViewTypes';
 import type { HomeDay } from '../../home/home';
 import type { MomentKey, Press } from '../../home/moments';
+import type { Day } from '../../home/today';
 
 // WebView's own props type joins the iOS, Android and Windows props, and under React Native 0.88's types that join
 // collapses to `never` (14.0.1). This app is Android only, so it is typed with the Android props alone.
@@ -35,7 +36,8 @@ export type Said =
   | { type: 'haptic'; ms: number };
 
 export interface PlacesHandle {
-  day: (d: HomeDay) => void;
+  /** what it says of his day, and the day itself, for whoever shows more of it */
+  day: (h: HomeDay, d: Day) => void;
   /** the status bar's and the navigation bar's room, in dp */
   insets: (e: { top: number; bottom: number }) => void;
   /** Something of the app is over it, or the app is away: its clock stands still, nothing is drawn, and it opens calm. */
@@ -46,7 +48,8 @@ export interface PlacesHandle {
   back: () => void;
 }
 
-export const Places = forwardRef<PlacesHandle, { onSay: (m: Said) => void; onFail: () => void }>(function Places({ onSay, onFail }, ref) {
+export interface PlacesProps { onSay: (m: Said) => void; onFail: () => void }
+export const Places = forwardRef<PlacesHandle, PlacesProps>(function Places({ onSay, onFail }, ref) {
   const web = useRef<WebView>(null);
   // the phone may end the page's process to free memory, and an update of Android's WebView does too: it starts again
   const [life, setLife] = useState(0);

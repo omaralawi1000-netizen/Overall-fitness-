@@ -1,0 +1,63 @@
+// The new home, drawn by the phone itself (src/native/modules/aven-home; docs/native-app.md, "The new home"), in the shape
+// Home.tsx already knows from the page (Places.tsx), so either can stand there. Which one does is a switch in Settings.
+import { forwardRef, useCallback, useImperativeHandle, useRef, useSyncExternalStore, type ForwardRefExoticComponent, type RefAttributes } from 'react';
+import { StyleSheet, type NativeSyntheticEvent } from 'react-native';
+import type { HomeDay } from '../../home/home';
+import type { MomentKey, Press } from '../../home/moments';
+import { firstOf, toldOf, type WidgetKey } from '../../home/told';
+import { HomeView, isOn, turn, type HomeSays, type HomeViewRef } from '../modules/aven-home';
+import { SIZE } from '../ui/theme';
+import { Places, type PlacesHandle, type PlacesProps } from './Places';
+
+const TABS = { tab1: 'train', tab2: 'food', tab3: 'health' } as const;
+
+const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces({ onSay, onFail }, ref) {
+  const view = useRef<HomeViewRef>(null);
+  // what a tap means depends on the day it was told and the moment it stands at
+  const told = useRef<HomeDay>(undefined), at = useRef(0);
+  const had = useRef<{ dark?: boolean; layer?: string | null }>({});
+  useImperativeHandle(ref, () => ({
+    day: (h, d) => { told.current = h; void view.current?.day(JSON.stringify(toldOf(h, d))); },
+    // its bar stands 6 above what is told, the app's own bar SIZE.tabGap: the same place, so nothing jumps between two tabs
+    insets: (e) => { void view.current?.insets(e.top, e.bottom + SIZE.tabGap - 6); },
+    pause: (on) => { void view.current?.pause(on); },
+    hold: (ms) => { void view.current?.hold(ms); },
+    back: () => { void view.current?.back(); },
+  }), []);
+
+  const tapped = (what: string) => {
+    const h = told.current, m = h?.moments[at.current];
+    if (what === 'you' || what === 'coach') { onSay({ type: what }); return; }
+    if (what in TABS) { onSay({ type: 'tab', tab: TABS[what as keyof typeof TABS] }); return; }
+    if (!h || !m) return;
+    const press = (p: Press | undefined, key: MomentKey) => { if (p) onSay({ type: 'press', press: p, at: key }); };
+    if (what === 'go') { press(h.running && at.current === h.now ? { act: 'workout' } : m.pill?.b, m.key); return; }
+    const [how, id] = what.split(':') as [string, WidgetKey];
+    press(how === 'add' ? { act: 'weigh' } : firstOf(h, id), m.key);
+  };
+  const say = ({ nativeEvent: e }: NativeSyntheticEvent<HomeSays>) => {
+    switch (e.type) {
+      case 'hello': had.current = {}; at.current = 0; onSay({ type: 'hello' }); return;
+      case 'ready': onSay({ type: 'ready' }); return;
+      case 'stands':
+        if (e.at !== at.current) { at.current = e.at; onSay({ type: 'at', i: e.at }); }
+        if (e.dark !== had.current.dark) onSay({ type: 'ink', dark: e.dark });
+        if (e.layer !== had.current.layer) onSay({ type: 'layer', layer: e.layer ?? null });
+        had.current = e;
+        return;
+      case 'tap': tapped(e.what); return;
+      case 'fail': console.warn(`the home can't be drawn here: ${e.why}`); onFail();
+    }
+  };
+  // the app says what stands here itself (Spoken.tsx)
+  return <HomeView ref={view} onSay={say} style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" />;
+});
+
+const seen = new Set<() => void>();
+const subscribe = (l: () => void) => { seen.add(l); return () => { seen.delete(l); }; };
+/** Whether the new home is the one that shows on this phone, and the switch for it. */
+export function useNewHome(): [boolean, (on: boolean) => void] {
+  const set = useCallback((on: boolean) => { turn(on); seen.forEach((l) => l()); }, []);
+  return [useSyncExternalStore(subscribe, isOn), set];
+}
+export const homeFor = (isNew: boolean): ForwardRefExoticComponent<PlacesProps & RefAttributes<PlacesHandle>> => (isNew ? NativePlaces : Places);

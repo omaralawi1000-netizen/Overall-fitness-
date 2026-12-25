@@ -134,6 +134,8 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
     }
     val s = look.spring(if (whole.t < 0.5f) "openPop" else "open"); page.damp = s[1]; page.to(1f, s[0]); stage.feel(6)
   }
+  /** Shut at once, while nobody looks: the widgets are in the pill again. */
+  fun shut() { openedIn?.open = false; opened = null; openedIn = null; held = false; dragging = false; rolling = false; rising = false; page.at(0f); whole.at(1f); roll.at(0f); parted = false; part.at(0f) }
   /** The same glass goes on to the whole page. */
   fun full(vel: Float = whole.vel) { if (!isPop) return; val s = look.spring("full"); whole.to(1f, s[0], vel); stage.feel(6) }
   fun close(vel: Float = page.vel) { if (opened == null) return; val s = look.spring(if (whole.v < 0.5f) "closePop" else "close"); page.damp = s[1]; page.to(0f, s[0], vel) }

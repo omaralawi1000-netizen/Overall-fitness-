@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
+import android.os.SystemClock
 import android.view.Choreographer
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -62,13 +63,23 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     override fun behind(b: Behind) { behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation() } }
     override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); post { onLand() } } }
     override fun picture(begun: Long, done: Long, chip: Long) { watcher?.picture(begun, done, chip) }
+    override fun failed(e: Throwable) { post { onFail(e) } }
   })
   /** For measuring. */
-  internal var watcher: LandThread.Told? = null; internal var landed = 0L; internal var onLand: () -> Unit = {}
+  internal var watcher: LandThread.Told? = null; internal var landed = 0L
+  /** The place is lit for the first time. */
+  var onLand: () -> Unit = {}
   /** What was tapped that somebody else has to do something about: "you", "go", "coach", "tab2". */
   var onTap: (String) -> Unit = {}
   /** He has changed his widgets: the list to keep, and to be told again as "list". */
   var onKeep: (String) -> Unit by screen::onKeep
+  /** at: the moment its words are about; dark: they are dark, on a bright place; layer: what stands open over the land (HomeScreen.layer). */
+  data class Standing(val at: Int, val dark: Boolean, val layer: String?)
+  /** What stands on it has changed for those around it. */
+  var onStands: (Standing) -> Unit = {}
+  /** This phone can't draw it. */
+  var onFail: (Throwable) -> Unit = {}
+  private var stands: Standing? = null
   private val surface = SurfaceView(context); private val glass = if (!glassInLand && Build.VERSION.SDK_INT >= 33) Glass(parts.glass) else null
   private val words = Layer(); private val faces = Layer(true); private val front = Over(true); private val top = Layer(); private val page = Over(false); private val last = Layer(cuts = false); private val hole = Path(); private var holed = false; private var built = -1; private var data = ""; private var topInset = 0; private var bottomInset = 0; private var ticking = false; private var shown = false
 
@@ -98,14 +109,14 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) { for (i in 0 until childCount) getChildAt(i).layout(0, 0, r - l, b - t) }
 
   // ---------- one picture after the other, for as long as something moves ----------
-  private val clock = Choreographer.getInstance(); private val once = Runnable { wake() }; private var meant = 0L; private val timed = if (Build.VERSION.SDK_INT >= 33) Timed() else null
+  private val clock = Choreographer.getInstance(); private val soon = Runnable { wake() }; private var meant = 0L; private val timed = if (Build.VERSION.SDK_INT >= 33) Timed() else null
   @RequiresApi(33) private inner class Timed : Choreographer.VsyncCallback { override fun onVsync(d: Choreographer.FrameData) { meant = d.preferredFrameTimeline.expectedPresentationTimeNanos } }
-  private fun wake() { removeCallbacks(once); if (ticking || !shown) return; ticking = true; next() }
+  private fun wake() { removeCallbacks(soon); if (ticking || !shown) return; ticking = true; next() }
   private fun next() { if (Build.VERSION.SDK_INT >= 33) clock.postVsyncCallback(timed!!); clock.postFrameCallback(this) }
   override fun doFrame(t: Long) {
     if (!shown || width == 0) { ticking = false; return }
-    val now = t / 1e6; screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); show(); land.soft = screen.panes.soft; land.hand(meant) { o -> screen.tell(o, density, now, glassInLand) }
-    if (screen.resting) { ticking = false; postDelayed(once, 1000) } else next()   // at rest it only looks once a second whether the day has gone on
+    val now = t / 1e6; screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); show(); land.soft = screen.panes.soft; Standing(screen.stage.moment, screen.stage.wanted, screen.layer).let { if (it != stands) { stands = it; onStands(it) } }; land.hand(meant) { o -> screen.tell(o, density, now, glassInLand) }
+    if (screen.resting) { ticking = false; postDelayed(soon, 1000) } else next()   // at rest it only looks once a second whether the day has gone on
   }
   /** For tries: another time of day than the real one, in ms ahead of it. */
   internal var clockOff = 0.0
@@ -120,9 +131,21 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     if (h != null) { val b = h.box; val r = h.form[0]; hole.addRoundRect(b[0] - b[2], b[1] - b[3], b[0] + b[2], b[1] + b[3], r, r, Path.Direction.CW) }; words.invalidate(); faces.invalidate(); top.invalidate()
   }
   override fun onAttachedToWindow() { super.onAttachedToWindow(); seen() }
-  override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); seen() }
-  override fun onDetachedFromWindow() { super.onDetachedFromWindow(); shown = false; removeCallbacks(once); land.shown(false) }
-  private fun seen() { val s = isAttachedToWindow && windowVisibility == VISIBLE; if (s == shown) return; shown = s; land.shown(s); if (s) wake() else removeCallbacks(once) }
+  override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); val now = SystemClock.elapsedRealtime(); if (v != VISIBLE) { if (left == 0L) left = now } else { if (left > 0 && now - left > STAYS) screen.fresh(); left = 0 }; seen() }
+  override fun onDetachedFromWindow() { super.onDetachedFromWindow(); shown = false; removeCallbacks(soon); land.shown(false) }
+  private fun seen() { val s = isAttachedToWindow && windowVisibility == VISIBLE && !paused && SystemClock.uptimeMillis() >= until; if (s == shown) return; shown = s; land.shown(s); if (s) wake() else removeCallbacks(soon) }
+
+  // ---------- when it has to stand still ----------
+  private var paused = false; private var until = 0L; private var left = 0L; private val goOn = Runnable { seen() }; private val putAway = Runnable { if (paused && windowVisibility == VISIBLE) { screen.fresh(); once() } }
+  /** Another screen of the app lies over it: nothing is drawn. Once it is covered it is put away, so it opens at now and at rest. */
+  fun pause(on: Boolean) { if (on == paused) return; paused = on; removeCallbacks(putAway); if (on) postDelayed(putAway, COVERED); seen() }
+  /** One picture, then still for so many ms: something of the app moves over it and needs the whole phone. A finger on it ends that. */
+  fun hold(ms: Int) { removeCallbacks(goOn); until = if (ms <= 0) 0L else SystemClock.uptimeMillis() + ms; if (ms > 0) { if (!paused) once(); postDelayed(goOn, ms.toLong()) }; seen() }
+  /** One picture as it is now, while it stands still. */
+  private fun once() {
+    if (width == 0 || !isAttachedToWindow || windowVisibility != VISIBLE) return; val now = SystemClock.uptimeMillis().toDouble(); screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); show(); land.soft = screen.panes.soft
+    land.shown(true); land.hand(0) { o -> screen.tell(o, density, now, glassInLand) }; land.shown(shown)
+  }
   /** Never used again. */
   fun end() = land.end()
 
@@ -131,7 +154,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   override fun onTouchEvent(e: MotionEvent): Boolean {
     val x = e.x / density; val y = e.y / density; val t = e.eventTime.toDouble()
     when (e.actionMasked) {
-      MotionEvent.ACTION_DOWN -> { parent?.requestDisallowInterceptTouchEvent(true); screen.down(x, y, t) }
+      MotionEvent.ACTION_DOWN -> { if (until > 0L) hold(0); parent?.requestDisallowInterceptTouchEvent(true); screen.down(x, y, t) }
       MotionEvent.ACTION_MOVE -> { for (i in 0 until e.historySize) screen.move(e.getHistoricalX(i) / density, e.getHistoricalY(i) / density, e.getHistoricalEventTime(i).toDouble()); screen.move(x, y, t) }
       MotionEvent.ACTION_UP -> screen.lift(x, y, t)?.let(onTap)
       MotionEvent.ACTION_CANCEL -> screen.lift(x, y, t, false)
@@ -139,6 +162,8 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     wake(); return true
   }
   fun back(): Boolean = screen.back().also { if (it) wake() }
+
+  private companion object { /** So long after another screen came over it is it covered; and so long away from the whole app, and it opens anew, in ms. */ const val COVERED = 600L; const val STAYS = 120_000L }
 
   // ---------- its views ----------
   /** melts: what lies on it dissolves where the bar, or the pill, begins. cuts: it can lie under something. */

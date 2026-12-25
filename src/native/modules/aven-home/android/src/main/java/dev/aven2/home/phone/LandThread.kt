@@ -53,6 +53,8 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     fun behind(b: Behind); fun drawn(first: Boolean) {}
     /** For measuring: when a picture was begun, handed in, and (when the chip can say) how long the chip worked on it, all in ns. */
     fun picture(begun: Long, done: Long, chip: Long) {}
+    /** This phone can't draw it; nothing more will come. */
+    fun failed(e: Throwable) {}
   }
   private val thread = HandlerThread("aven-land", Process.THREAD_PRIORITY_DISPLAY).apply { start() }; private val on = Handler(thread.looper)
   private val waiting = LandInput(); private val input = LandInput(); private var fresh = false; private var asked = false; private var meant = 0L   // (these three under the lock of waiting)
@@ -63,7 +65,11 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   @Volatile var measure = false
   private var watch: Watch? = null
 
-  init { on.post { clock = Choreographer.getInstance(); begin() } }
+  init { run { clock = Choreographer.getInstance(); begin() } }
+  private var over = false
+  /** On the land's own thread. What it can't do on this phone ends the land, never the app. */
+  private fun run(what: () -> Unit) = on.post { safely(what) }
+  private inline fun safely(what: () -> Unit) { if (!over) try { what() } catch (e: Exception) { over = true; Log.e("aven-land", "can't draw it", e); try { drop() } catch (_: Exception) { }; told.failed(e) } }
 
   // ---------- from the screen ----------
   /** This is how it looks in this picture. at: when it will be seen (System.nanoTime), 0 when nobody can say. */
@@ -71,22 +77,22 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     synchronized(waiting) { tell(waiting); fresh = true; meant = at; if (asked) return; asked = true }
     on.post(drawHanded)
   }
-  private val drawHanded = Runnable {   // on a phone that shows 120 a second the screen moves at 120 and the land under it at 60
+  private val drawHanded = Runnable { safely {   // on a phone that shows 120 a second the screen moves at 120 and the land under it at 60
     val at: Long; var due: Boolean; val now = System.nanoTime(); synchronized(waiting) { asked = false; at = meant; due = if (at > 0 && lastAt > 0) at - lastAt > (if (waiting.hidden) SLOW else PACE) else now - last > PACE; if (!Tries.paced) due = true }
     lastHand = now; awake = true; if (due || first) picture(at); tick()
-  }
-  fun surface(s: Surface, width: Int, height: Int, points: Float, density: Float) = on.post {
+  } }
+  fun surface(s: Surface, width: Int, height: Int, points: Float, density: Float) = run {
     if (window == EGL14.EGL_NO_SURFACE || width != w || height != h) { drop(); window = EGL14.eglCreateWindowSurface(display, config, s, intArrayOf(EGL14.EGL_NONE), 0) }
     w = width; h = height; current(window); land?.size(w, h, points, density); if (glassBehind && Build.VERSION.SDK_INT >= 33) { if (frost?.w != w || frost?.h != h) { frost?.close(); frost = Frost(w, h) } }; awake = true; picture(0); tick()
   }
   /** Returns when the land has let go of the surface. */
   fun gone() { val d = CountDownLatch(1); if (on.post { drop(); d.countDown() }) d.await(1, TimeUnit.SECONDS) }
   /** Off the screen: nothing is drawn. */
-  fun shown(yes: Boolean) { if (thread.isAlive) on.post { shown = yes; if (yes) { awake = true; tick() } } }
+  fun shown(yes: Boolean) { if (thread.isAlive) run { shown = yes; if (yes) { awake = true; tick() } else land?.let { l -> if (stale && l.drew && window != EGL14.EGL_NO_SURFACE && Build.VERSION.SDK_INT >= 33 && current(window)) { frost?.draw(l); stale = false } } } }   // (what the glass shows is as new as the land when it stops)
   /** Ahead of time, while nothing moves: the next place. */
-  fun prepare(place: Int) = on.post { if (current(idle)) land?.prepare(place) }
-  fun still(s: Land.Still?) = on.post { land?.still = s; awake = true; tick() }
-  fun end() { on.post { clock.removeFrameCallback(beat); drop(); frost?.close(); EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(display, idle); EGL14.eglDestroyContext(display, context); thread.quitSafely() } }
+  fun prepare(place: Int) = run { if (current(idle)) land?.prepare(place) }
+  fun still(s: Land.Still?) = run { land?.still = s; awake = true; tick() }
+  fun end() { on.post { over = true; clock.removeFrameCallback(beat); if (context == EGL14.EGL_NO_CONTEXT) { thread.quitSafely(); return@post }; drop(); frost?.close(); EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(display, idle); EGL14.eglDestroyContext(display, context); thread.quitSafely() } }
 
   // ---------- on the land's thread ----------
   private fun begin() {
@@ -100,8 +106,9 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   private fun current(s: EGLSurface) = EGL14.eglMakeCurrent(display, s, s, context)
   private fun drop() { if (window != EGL14.EGL_NO_SURFACE) { current(idle); EGL14.eglDestroySurface(display, window); window = EGL14.EGL_NO_SURFACE } }
   private fun tick() { if (!ticking && shown && awake && window != EGL14.EGL_NO_SURFACE) { ticking = true; clock.postFrameCallback(beat) } }
-  private val beat = Choreographer.FrameCallback { t ->
-    ticking = false; val l = land
+  private val beat = Choreographer.FrameCallback { t -> ticking = false; safely { beat(t) } }
+  private fun beat(t: Long) {
+    val l = land
     if (l != null && t - lastHand > (if (fresh) 14_000_000 else 60_000_000)) {   // nobody hands anything over: what it was told last, then its own life, sixty a second
       if (!l.drew || t - last > (if (l.hid && !fresh) SLOW else 13_500_000)) picture(0); if (l.drew && l.resting && !stale) awake = false
     }

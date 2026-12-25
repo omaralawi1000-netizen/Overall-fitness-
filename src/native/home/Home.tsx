@@ -5,10 +5,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { homeDay, type HomeDay } from '../../home/home';
+import { homeOf, type HomeDay } from '../../home/home';
 import type { MomentKey } from '../../home/moments';
 import { pressed, UNDO_MS, withUndo, writes, type Pressed as Kept } from '../../home/press';
-import type { Clock } from '../../home/today';
+import { readDay, type Clock } from '../../home/today';
 import { dayKeyAt } from '../../engine/time';
 import { sayIfNotSaved } from '../data/db';
 import { nextAlarm, setAlarm, showAlarms } from '../data/phoneClock';
@@ -19,7 +19,8 @@ import { useShownLang } from '../shownLang';
 import { haptic } from '../ui/haptics';
 import { setHomeGlass, type Tone } from '../ui/theme';
 import { WALLPAPERS } from './look';
-import { Places, setPageDraws, usePictureCovered, usePictureTouched, type PageLayer, type PlacesHandle, type Said } from './Places';
+import { homeFor, useNewHome } from './NativePlaces';
+import { setPageDraws, usePictureCovered, usePictureTouched, type PageLayer, type PlacesHandle, type Said } from './Places';
 import { PILL, Spoken, type Pressed } from './Spoken';
 
 /** After something of the app has moved off it, the page holds still this long, so that movement gets the whole phone. */
@@ -43,6 +44,7 @@ export function Home() {
   const covered = usePictureCovered(), touched = usePictureTouched();
   const onHome = tab === 'home' && !stack.length, inSight = onHome && !covered, seen = inSight && awake;
 
+  const [isNew] = useNewHome(), Page = homeFor(isNew);
   const page = useRef<PlacesHandle>(null);
   const [up, setUp] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -58,9 +60,9 @@ export function Home() {
   const clock = (): Clock => ({ now: Date.now(), tz: data.tz, lang, alarm: nextAlarm() });
   const send = () => {
     if (!data.e) return;
-    const c = clock(), next = withUndo(homeDay(data.e.allRecords(), c), undo.current, c.now);
+    const c = clock(), d = readDay(data.e.allRecords(), c), next = withUndo(homeOf(d), undo.current, c.now);
     setDay(next);
-    page.current?.day(next);
+    page.current?.day(next, d);
   };
   const latest = useRef(send);
   latest.current = send;
@@ -194,7 +196,7 @@ export function Home() {
       {onHome && <StatusBar style={tone === 'light' ? 'dark' : 'light'} />}
       {failed
         ? <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />
-        : <Places ref={page} onSay={onSay} onFail={fail} />}
+        : <Page ref={page} onSay={onSay} onFail={fail} />}
       <Spoken day={day} at={failed ? day?.now ?? 0 : at} layer={failed ? null : layer} plain={failed} tone={tone} onPress={press} onYou={openYou} />
     </View>
   );

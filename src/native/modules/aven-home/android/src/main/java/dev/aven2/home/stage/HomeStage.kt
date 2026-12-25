@@ -116,6 +116,12 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   fun rest(w: Int) { list.to(clamp(w.toFloat(), least.toFloat(), last.toFloat()), if (w > list.v) 0.46f else 0.42f) }
   private fun ring(x: Float, y: Float, a: Float, t: Double) { if (rings.size >= 6) rings.removeFirst(); rings.addLast(Ring(x, y, if (calm) a * 0.35f else a, t)) }
 
+  /** He has been somewhere else: it opens at now and at rest, at once. */
+  fun fresh() {
+    if (!started) return; how = 0; goal = -1f; rt = 0.0; onNumber = false; least = 0; stay = false; stirred = 0.0; rings.clear(); for (s in arrayOf(list, lazy, trail, jog, touch, pull, number.press, number.hide)) s.at(0f); for (s in arrayOf(words, glass)) s.at(1f)
+    track.dragging = false; track.at(plan.now); moment = plan.now; light.lite.at(light.warp(plan.hours[plan.now])); opened = false; looked = false; top.at(topAt())
+  }
+
   // ---------- one picture ----------
   private fun light(h: Double): Boolean = sunAt(h) >= place.inkFrom
   // when the evening comes while Home is open, words and glass turn together, and never under a finger or while something moves

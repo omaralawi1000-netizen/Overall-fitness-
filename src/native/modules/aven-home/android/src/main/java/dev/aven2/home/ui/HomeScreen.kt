@@ -104,11 +104,11 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** data: see docs/native-app.md, "What Home is told". */
   fun set(frame: Frame, data: String) {
     if (data == had && frame === hadFrame) return; val turned = frame !== hadFrame; had = data; hadFrame = frame; kit.screen = frame.w; val o = JSONObject(data); val t = Told(o); val w = o.getJSONObject("widgets"); val order = o.getJSONArray("all").let { a -> List(a.length()) { a.getString(it) } }.filter { w.has(it) }
-    val place = places.places.find { it.prefix == o.getString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon)); words.set(t); coach = t.tabs[4]
+    val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon)); words.set(t); coach = t.tabs[4]
     val had = faces.keys.toList(); val new = order.mapNotNull { k -> face(k, w.getJSONObject(k))?.let { k to it } }.toMap(); faces.keys.retainAll(new.keys); for ((k, f) in new) { f.stand(frame.top); faces.getOrPut(k) { FacePiece(k, f, this) }.face = f }; val other = faces.keys.toList() != had
     pages.keys.retainAll(new.keys); for (k in new.keys) { val q = w.getJSONObject(k).optJSONArray("page"); if (q == null) pages.remove(k) else Page(kit, q, frame.w).let { g -> pages.getOrPut(k) { PagePiece(k, { faces.getValue(k).face }, g, this) }.page = g } }
     spans = new.keys.associateWith { k -> w.getJSONObject(k).optJSONArray("spans")?.let { a -> List(a.length()) { i -> a.getString(i) } } ?: emptyList() }; EditWords(o.getJSONObject("edit")).let { editBar.words = it; addRow.words = it; tray.words = it; words.doneWord = it.done }; cells.every = new.keys.toList(); tray.fresh(); if (other) built++
-    val list = o.getJSONArray("list").toString(); if (other || list != from) { from = list; due = list }; if (due != null && (calm || turned)) settle() else if (turned) stage.set(rests = widgets.set(frame))
+    val list = (o.optJSONArray("list") ?: o.getJSONArray("first")).toString(); if (other || list != from) { from = list; due = list }; if (due != null && (calm || turned)) settle() else if (turned) stage.set(rests = widgets.set(frame))
   }
   private var from = ""
   /** Nothing of his is open or in his hand: the list may become another one. */
@@ -181,7 +181,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
     if (dir == 0) edgeT = now else if (now - edgeT > 380 && l.still) { val to = (l.t.roundToInt() + dir).coerceIn(1, stage.last); if (to.toFloat() != l.t) l.to(to.toFloat(), 0.52f); edgeT = now + 260 }
     if (!l.still || !stage.jog.still) grab(now)
   }
-  /** What was tapped, for whoever has to do something about it: "you", "go", "coach", "tab2", "first:weight" (a widget with nothing in it yet), or nothing. */
+  /** What was tapped, for whoever has to do something about it: "you", "go", "coach", "tab2", "first:weight" (a widget with nothing in it yet), "add:weight" (its button for a new one), or nothing. */
   fun lift(x: Float, y: Float, t: Double, ok: Boolean = true): String? {
     val was = mine; val c = cell; val b = button; val low = minus; val i = tile; out(); mine = NONE; cell = null; val f = stage.frame; val w = widgets; val tap = ok && !moved && t - t0 < 700
     when (was) {
@@ -194,7 +194,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
       BAR -> if (tap && y > f.bar - 6) return onBar(x, y, t)
       LIST -> { val still = stage.lift(x, y, t, ok); if (!still || !tap) return null
         if (cells.editing) { if (c == null) leave(t) else if (low) cells.takeAway(c) else { stage.feel(5); cells.chosen = c }; return null }
-        if (caught) return null; if (c != null) { if (faces[c.id]?.face is Empty) { stage.feel(5); return "first:${c.id}" }; open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
+        if (caught) return null; if (c != null) { val g = faces[c.id]?.face; if (g is Empty) { stage.feel(5); return "first:${c.id}" }; if (g?.adds == true && x > c.box[0] + c.box[2] - 52 && y < c.box[1] + 52) { stage.feel(5); return "add:${c.id}" }; open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
         if (stage.list.v < 0.1f && y > f.pillY && y < f.foot) { if (x > f.w - 112 && words.goes) return "go"; stage.rest(1) } }
     }
     return null
@@ -214,6 +214,13 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** The phone's Back: true when there was something of Home's to go back from. */
   fun back(): Boolean {
     if (widgets.opened != null && widgets.page.t > 0f) widgets.close() else if (cells.tray.t > 0f) cells.shutTray() else if (cells.editing) leave(last) else if (stage.list.t > 0f) stage.rest(0) else return false; return true
+  }
+
+  /** What stands open over the land, and closes first when he goes back: a page (or a pop-up), his changing the widgets, the widgets. */
+  val layer get() = if (widgets.opened != null && widgets.page.t > 0f) "page" else if (cells.editing || cells.tray.t > 0f) "edit" else if (stage.list.t > 0.5f) "widgets" else null
+  /** He has been somewhere else: everything is put away at once, and it opens at now. */
+  fun fresh() {
+    if (had.isEmpty()) return; if (mine != NONE) lift(lx, ly, last, false); if (cells.editing) leave(last); next = null; widgets.shut(); for (s in arrayOf(barDown, coachDown, panes.add, widgets.you, widgets.row)) s.at(0f); load(JSONArray(due ?: given)); due = null; val r = widgets.set(stage.frame); stage.fresh(); stage.set(rests = r)
   }
 
   companion object { /** So far it takes words to dissolve. */ const val FADE = 13f; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3; private const val BAR = 4; private const val TRAY = 5; private const val ADD = 6; private const val ROW = 7; private const val GRAB = 8; private const val SLIDE = 9 }

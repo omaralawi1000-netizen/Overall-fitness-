@@ -39,9 +39,13 @@ export interface NightTold extends Base { value: string; pre: string; more: stri
 export interface FoodTold extends Base { value: string; unit: string; unitMore?: string; next: string; about: string; sub: string; much: number; macros: { name: string; n: string; of: string; much: number }[]; meals: { name: string; what: string; kcal: string; eaten: boolean }[] }
 export interface WeekTold extends Base { value: string; short: string; unit: string; sub: string; days: { figure: string; day: string; name: string; when: string; about: string; state: 'done' | 'now' | ''; off: number }[] }
 export interface MomentTold { key: MomentKey; hour: number; number: string; unit: string; label: string; say: string[]; line: string; more: string; go?: string; quiet?: true; later?: string; done?: true }
+/** How the widgets stand until he moves them. k: which, on top of each other; s: 0 small, 1 square, 2 wide, 3 big; c: the column; p: which of them open as a pop-up. */
+const FIRST: Told['first'] = [{ k: ['week'], s: 2, c: 0, p: [] }, { k: ['sleep'], s: 0, c: 0, p: [] }, { k: ['weight'], s: 0, c: 1, p: [] }, { k: ['food'], s: 1, c: 0, p: [] }, { k: ['steps'], s: 1, c: 1, p: [] }];
+/** Where the sun he sees goes up and down: Aarhus, as the home has always had it. Nobody asks the phone where he is. */
+const HERE = { lat: 56.2, lon: 10.2 };
 export interface Told {
   lang: Lang; key: string; date: string; base: number; now: number; moments: MomentTold[]; running?: Running & { go: string; rest: string; paused: string }; finished?: { id: string; at: number };
-  away: { now: string; in: string; ago: string; h: string; min: string }; tabs: string[]; all: WidgetKey[]; edit: Record<string, string | string[]>;
+  away: { now: string; in: string; ago: string; h: string; min: string }; tabs: string[]; all: WidgetKey[]; first: { k: WidgetKey[]; s: 0 | 1 | 2 | 3; c: 0 | 1; p: WidgetKey[] }[]; lat: number; lon: number; edit: Record<string, string | string[]>;
   widgets: { week: WeekTold | EmptyTold; sleep: NightTold | BarsTold | EmptyTold; weight: TrendTold | EmptyTold; food: FoodTold | EmptyTold; steps: BarsTold | EmptyTold; heart: TrendTold | EmptyTold };
 }
 
@@ -203,7 +207,7 @@ export function toldOf(h: HomeDay, d: Day): Told {
   return {
     lang: h.lang, key: h.key, date: h.date, base: h.base, now: h.now, ...(h.running ? { running: { ...h.running, go: L('Open', 'Åbn'), rest: L('Rest', 'Pause'), paused: L('Paused', 'På pause') } } : {}), ...(h.finished ? { finished: h.finished } : {}),
     moments: h.moments.map((m) => ({ key: m.key, hour: m.at, number: m.n, unit: m.u, label: m.l, say: m.say.map(tie), ...pill(m.pill) })),
-    away: L({ now: 'now', in: 'in %', ago: '% ago', h: 'h', min: 'min' }, { now: 'nu', in: 'om %', ago: 'for % siden', h: 't', min: 'min' }), tabs: L(['Home', 'Train', 'Food', 'Health', 'Coach'], ['Hjem', 'Træning', 'Mad', 'Sundhed', 'Coach']), all: WIDGETS,
+    away: L({ now: 'now', in: 'in %', ago: '% ago', h: 'h', min: 'min' }, { now: 'nu', in: 'om %', ago: 'for % siden', h: 't', min: 'min' }), tabs: L(['Home', 'Train', 'Food', 'Health', 'Coach'], ['Hjem', 'Træning', 'Mad', 'Sundhed', 'Coach']), all: WIDGETS, first: FIRST, ...HERE,
     edit: L<Told['edit']>({ sizes: ['Small', 'Square', 'Wide', 'Big'], move: 'Put it where you want it', wait: 'Hold here to stack them', stack: 'Let go to stack them', opens: 'opens as', pop: 'Pop-up', full: 'Full screen', fullShort: 'Full', hint: ['Hold and drag to move', 'Pull a corner to resize'], add: 'Add a widget', more: 'More widgets', done: 'Done' },
       { sizes: ['Lille', 'Firkant', 'Bred', 'Stor'], move: 'Læg den, hvor du vil', wait: 'Hold her for at stable dem', stack: 'Slip for at stable dem', opens: 'åbner som', pop: 'Lille vindue', full: 'Hele skærmen', fullShort: 'Hele', hint: ['Hold og træk for at flytte', 'Træk i et hjørne for størrelsen'], add: 'Tilføj en widget', more: 'Flere widgets', done: 'Færdig' }),
     widgets: { week: week(d, h), sleep: sleep(d, h), weight: weight(d, h), food: food(d, h), steps: steps(d, h), heart: heart(d, h) },

@@ -9,7 +9,7 @@ import org.json.JSONObject
  * Something that is read now and then, over some weeks (span, in days): his weight, his fitness, his pulse asleep. The
  * line goes through the days that have a reading, one reading is a dot; adds: it has a button to put in a new one.
  */
-class Trend(kit: Kit, o: JSONObject, sign: String, override val tone: Tone, private val adds: Boolean) : Face(kit, o.getString("title"), sign) {
+class Trend(kit: Kit, o: JSONObject, sign: String, override val tone: Tone, override val adds: Boolean) : Face(kit, o.getString("title"), sign) {
   override val graph = 220f; private val span = o.optDouble("span", 28.0).toFloat(); private val least = o.optDouble("least", 0.4).toFloat()
   override val v = kit.words(o.getString("value"), "number"); private val u = kit.words(o.getString("unit"), "unit"); private val change = kit.words(o.getString("change"), "mid"); private val since = kit.words(o.getString("since"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", minOf(330f, kit.screen - 48)) }
   private val first = kit.words(o.getString("first"), "miniBold"); private val dates = o.getJSONArray("dates").let { a -> Array(a.length()) { kit.words(a.getString(it), if (it == a.length() - 1) "miniBold" else "mini") } }
