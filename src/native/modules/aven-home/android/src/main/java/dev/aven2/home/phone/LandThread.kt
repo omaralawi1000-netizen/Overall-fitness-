@@ -55,6 +55,8 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     fun behind(b: Behind); fun drawn(first: Boolean) {}
     /** How far the next place is (prepare, asked the turn-th time): 0 not yet, 1 he can set out for it, 2 it stands ready to its last picture, -1 it can't be had. */
     fun next(turn: Int, how: Int) {}
+    /** Where that place's land begins against the sky (Land.onRidge). */
+    fun ridge(place: Int, r: FloatArray) {}
     /** For measuring: when a picture was begun, handed in, and (when the chip can say) how long the chip worked on it, all in ns. */
     fun picture(begun: Long, done: Long, chip: Long) {}
     /** This phone can't draw it; nothing more will come. */
@@ -118,7 +120,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     check(EGL14.eglChooseConfig(display, ask, 0, c, 0, 1, v, 0) && v[0] > 0) { "no way to draw" }; config = c[0]!!
     context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, (if (Tries.yields && "EGL_IMG_context_priority" in EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS)) intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, PRIORITY, LOW, EGL14.EGL_NONE) else intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE)), 0); check(context != EGL14.EGL_NO_CONTEXT) { "no drawing: ${EGL14.eglGetError()}" }
     idle = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0); current(idle)
-    val g = GlesGl(); gl = g; land = Land(g, look, pictures, type, ProgramStore(kept, g.getString(Gl.RENDERER) + g.getString(Gl.VERSION), look.vs + look.fs, worker), worker); watch = Watch(g.getString(Gl.EXTENSIONS))
+    val g = GlesGl(); gl = g; land = Land(g, look, pictures, type, ProgramStore(kept, g.getString(Gl.RENDERER) + g.getString(Gl.VERSION), look.vs + look.fs, worker), worker).also { it.onRidge = told::ridge }; watch = Watch(g.getString(Gl.EXTENSIONS))
   }
   private fun current(s: EGLSurface) = EGL14.eglMakeCurrent(display, s, s, context)
   private fun drop() { if (window != EGL14.EGL_NO_SURFACE) { current(idle); EGL14.eglDestroySurface(display, window); window = EGL14.EGL_NO_SURFACE } }

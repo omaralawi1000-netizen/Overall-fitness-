@@ -47,7 +47,7 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   private fun way(e: Float = 0.8f, s: Float = 0.2f, of: (Place) -> Float) = flight?.let { it.way(of(it.from), of(it.to), s, e) } ?: of(place)
   private fun line(): Float { val b = way(if (flight?.from?.skyless == true) 0.56f else 0.8f) { frame.y(it.stand.base) }; val q = flight?.q ?: 0f; val up = max(loose.v, sm(0f, 0.14f, q)) * (1 - sm(0.70f, 0.94f, q)); return if (up == 0f && flight == null) b else frame.px(b - 10 * up) }
   private var moments: List<Moment> = emptyList(); private val texts = arrayOfNulls<NumText>(6); private val lay = intArrayOf(0, 1, 2, 3, 4); private var spare = 5; private var changing = -1
-  private val labels = FloatArray(6) { 90f }; private var hidUp = false
+  private val labels = FloatArray(6) { 90f }; private var labelWas = 90f; private var hidUp = false
   private val gap = FloatArray(2)   // the open place between the forest's trunks, on this screen
   /** 0: big, where it stands; 1: small, under the sentence. */
   var small = 0f; private set
@@ -62,13 +62,18 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
     this.frame = frame; this.place = place; this.hour = hour; track.span = frame.span; track.side = frame.w * 0.06f
     if (redo) { changing = -1; change.at(0f); for (i in moments.indices) texts[lay[i]] = make(moments[i].number) }
     if (redo) woods()
-    for (i in moments.indices) { val m = moments[i]; labels[i] = max(wide(m.unit, 27f), m.label.split('\n').maxOf { wide(it, 14f) }); if (!redo && this.moments.getOrNull(i)?.number != m.number) renumber(i, m.number) }
+    for (i in moments.indices) { val m = moments[i]; val wide = labels[i]; labels[i] = max(wide(m.unit, 27f), m.label.split('\n').maxOf { wide(it, 14f) }); if (!redo && this.moments.getOrNull(i)?.number != m.number) { renumber(i, m.number); if (changing == i && change.v == 0f) labelWas = wide } }
     this.moments = moments
   }
   private var hour = 'h'
   private fun make(n: String) = NumText.of(type, n, frame.cap, place.stand.thin, hour)
   private fun wide(s: String, size: Float): Float { var w = 0f; for (c in s) w += type.width(Face.TEXT, size, c); return w }
 
+  /** Moment i is told where moment k was, and the number that stands there now goes over into the new one's own. */
+  fun stays(k: Int, i: Int) {
+    endChange(); if (k !in moments.indices || i !in moments.indices) return; val t = lay[i]; lay[i] = lay[k]; lay[k] = t; labels[i] = labels[k]
+    val a = moments[k]; val b = moments[i]; moments = moments.toMutableList().also { it[i] = Moment(a.number, b.unit, b.label, b.before); it[k] = Moment(b.number, a.unit, a.label, a.before) }
+  }
   /** The digits that differ set behind the land, their replacements rise; asked back midway, they turn round. */
   private fun renumber(i: Int, want: String) {
     if (changing == i) { if (texts[lay[i]]!!.text == want) { change.to(0f); return }; if (texts[spare]?.text == want) { change.to(1f); return } }
@@ -83,7 +88,8 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
     fun f(t: NumText?) = if (t == null || t.g.isEmpty()) (if (end) 200f else 0f) else if (end) t.g.last().right else t.g[0].left
     val v = f(texts[lay[i]]); return if (changing == i) mix(v, f(texts[spare]), sm(0.2f, 0.8f, change.v)) else v
   }
-  fun width(i: Int): Float { val v = texts[lay[i]]?.w ?: 200f; return if (changing == i) mix(v, texts[spare]?.w ?: v, sm(0.2f, 0.8f, change.v)) else v }
+  /** As far as its last digit is drawn, and a breath: what stands beside it stands as near to a 1 as to a 2. */
+  fun width(i: Int) = ink(i, true) + 0.012f * frame.cap
   private fun woods() {
     val p = look.places.find { it.stand.wood } ?: return; val f = frame; val a = (f.w / f.h) / LAND_ASPECT; val y0 = f.y(p.stand.base)
     fun x(v: Float) = ((0.5f + (v + p.panX - 0.5f) * p.zoom - 0.5f) / min(1f, a) + 0.5f) * f.w
@@ -98,7 +104,7 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   fun above(v: Float = small) = (1 - sm(0.1f, 0.9f, v)) * way(0.75f, 0.3f) { it.stand.lab }
   fun x(i: Int, k: Float = size, v: Float = small): Float {
     val l = ink(i, false); val r = ink(i, true); val f = frame; val wood = way { if (it.stand.wood) 1f else 0f }
-    return max(20 - l * k, min((mix(f.w, gap[0] + gap[1], wood * (1 - v)) - (l + r) * k) / 2 + way { mix(it.stand.dx, it.stand.dxs, v) } * f.w, mix(0.96f, 0.92f, sm(-4f, 2f, elev)) * f.w - mix(labels[i] + 13, 0f, above(v)) - width(i) * k))   // by day the sun keeps its place beside the words
+    return max(20 - l * k, min((mix(f.w, gap[0] + gap[1], wood * (1 - v)) - (l + r) * k) / 2 + way { mix(it.stand.dx, it.stand.dxs, v) } * f.w, mix(0.96f, 0.92f, sm(-4f, 2f, elev)) * f.w - mix((if (changing == i) mix(labelWas, labels[i], sm(0.2f, 0.8f, change.v)) else labels[i]) + 13, 0f, above(v)) - width(i) * k))   // by day the sun keeps its place beside the words
   }
   private var elev = 0f
 
@@ -106,7 +112,7 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   private fun part(x: Float, k: Int, n: Int): Float { val s = if (n > 1) 0.30f else 0f; return clamp(x * (1 + s) - s * k / max(1, n - 1)) }
   private fun fill(s: Slot, layer: Int, i: Int, k0: Int, x: Float, rise: Boolean, x0: Float?, extra: ((Int) -> Float)? = null, gone: Float = 0f) {   // x: 0 standing, 1 gone behind the land; rise: its first digits are the first up
     val t = texts[layer]; if (t == null || t.text.isEmpty()) { s.on = false; return }; val n = t.g.size; val hv = hide.v; val left = x0 ?: ((k0 - track.pos.v) * track.side + track.shift.v)
-    s.on = true; s.text = t; s.layer = layer; s.k = size; s.skyX = left + 24; s.x = left + x(i)
+    s.on = true; s.text = t; s.layer = layer; s.k = size; s.skyX = left + x(i, fit(i), 0f); s.x = left + x(i)
     s.al = 1 - small * (1 - (1 - sm(0.05f, 0.8f, x)) * (1 - sm(0f, 0.5f, hv)) * (1 - sm(0f, 0.6f, gone)))
     for (q in 0 until min(8, n)) { val c = extra?.invoke(q) ?: 0f
       s.d[q] = if (c > 2 && small < 0.5f) 9f else mix(max(max(part(x, if (rise) n - 1 - q else q, n), part(hv, if (hidUp) n - 1 - q else q, n)), min(c, 1f)), 0.13f * sm(0f, 1f, max(x, hv)), small) }

@@ -87,8 +87,11 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   fun early(i: Int) { if (!drew) want(i) }
   private fun want(i: Int) {
     if (here[i] != null || coming[i]) return; coming[i] = true
-    load.place(look.places[i], { name, put -> skies[name]?.let(put) ?: load.load("sky_$name.jpg", PictureLoader.Kind.SKY, null, { put(null) }) { skies[name] = it; put(it) } }, { coming[i] = false; lost = i }) { here[i] = it; coming[i] = false; if (drew && flight == null && i != home && !(all && i == next)) tidy() }   // (nobody waits for it any more)
+    load.place(look.places[i], { name, put -> skies[name]?.let(put) ?: load.load("sky_$name.jpg", PictureLoader.Kind.SKY, null, { put(null) }) { skies[name] = it; put(it) } }, { coming[i] = false; lost = i }) { here[i] = it; coming[i] = false; it.mask.ridge?.let { r -> onRidge(i, r) }; if (drew && flight == null && i != home && !(all && i == next)) tidy() }   // (nobody waits for it any more)
   }
+  /** Where a place's land begins against the sky, as soon as its pictures are there (PictureLoader.RIDGE columns, from the top, 0 to 1). */
+  var onRidge: (Int, FloatArray) -> Unit = { _, _ -> }
+
   // ---------- the trip to the next place ----------
   private var home = -1; private var next = -1; private var all = false; private var nextReady = false; private var lost = -1; private var banks = 0; private var banksAsked = false; private var flight: Flight? = null; private var flew = false; private val sunA = FloatArray(2); private val sunB = FloatArray(2)
   /**

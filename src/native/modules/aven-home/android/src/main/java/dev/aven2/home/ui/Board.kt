@@ -24,6 +24,8 @@ interface Board {
    * Around the views it is in pixels, wide pixels across; draw is called once for each part. even: at the same pace all the way.
    */
   fun melt(wide: Float, a0: Float, a1: Float, b0: Float, b1: Float, even: Boolean = false, draw: () -> Unit)
+  /** What is drawn, all of it inside this box, but not where this shape lies. */
+  fun without(s: Shape, x: Float, y: Float, w: Float, h: Float, draw: () -> Unit)
   /** One thing goes over into another inside this box, q of the way: what both of them show doesn't change. */
   fun turn(x: Float, y: Float, w: Float, h: Float, q: Float, old: () -> Unit, new: () -> Unit)
 }

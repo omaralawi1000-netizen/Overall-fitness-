@@ -12,7 +12,7 @@ class Pic(val w: Int, val h: Int, val rgba: ByteBuffer, val free: () -> Unit = {
 /** Where the pictures of the places are. Called away from the drawing. */
 fun interface PicSource { fun open(name: String): Pic }
 
-class Tex(val id: Int, val w: Int, val h: Int, val skyline: FloatArray? = null)
+class Tex(val id: Int, val w: Int, val h: Int, val skyline: FloatArray? = null, /** The same, finely: its very edge (RIDGE columns). */ val ridge: FloatArray? = null)
 
 /** The pictures of one place, on the chip. */
 class PlaceTex(val place: Place) {
@@ -24,14 +24,14 @@ class PlaceTex(val place: Place) {
 /** Brings the pictures in: unpacked on another thread, laid on the chip a strip at a time, so loading the next place is never felt. */
 class PictureLoader(private val gl: Gl, private val src: PicSource, private val worker: Executor) {
   enum class Kind { PHOTO, MASK, AXIS, NEAREST, LINEAR, SKY }
-  private class Job(val name: String, val kind: Kind, val pic: Pic, val done: (Tex) -> Unit, val low: FloatArray?, val fix: ((Pic) -> Unit)?) { var tex = 0; var y = 0 }
+  private class Job(val name: String, val kind: Kind, val pic: Pic, val done: (Tex) -> Unit, val low: FloatArray?, val edge: FloatArray?, val fix: ((Pic) -> Unit)?) { var tex = 0; var y = 0 }
   private val arrived = ConcurrentLinkedQueue<() -> Unit>(); private val queue = ArrayDeque<Job>()
   val idle get() = queue.isEmpty() && arrived.isEmpty()
 
   fun load(name: String, kind: Kind, fix: ((Pic) -> Unit)? = null, failed: () -> Unit = {}, done: (Tex) -> Unit) = worker.execute {
     try {
-      val p = src.open(name).let { if (kind == Kind.AXIS) Noise.under(it) else it }; fix?.invoke(p); val low = if (kind == Kind.MASK) skyline(p) else null
-      arrived.add { queue.addLast(Job(name, kind, p, done, low, fix)) }
+      val p = src.open(name).let { if (kind == Kind.AXIS) Noise.under(it) else it }; fix?.invoke(p); val low = if (kind == Kind.MASK) skyline(p) else null; val edge = if (kind == Kind.MASK) ridge(p) else null
+      arrived.add { queue.addLast(Job(name, kind, p, done, low, edge, fix)) }
     } catch (e: Exception) { arrived.add(failed) }
   }
 
@@ -51,7 +51,7 @@ class PictureLoader(private val gl: Gl, private val src: PicSource, private val 
         gl.texSubImage2D(Gl.TEX2D, 0, j.y, w, n, Gl.RGBA, Gl.UNSIGNED_BYTE, j.pic.rgba); j.y += n; room -= n * w * 4
         if (mip || j.y < h) continue
       } else if (mip) { gl.generateMipmap(Gl.TEX2D); room -= w * h }
-      queue.removeFirst(); j.pic.free(); j.done(Tex(j.tex, w, h, j.low))
+      queue.removeFirst(); j.pic.free(); j.done(Tex(j.tex, w, h, j.low, j.edge))
     }
   }
 
@@ -91,6 +91,12 @@ class PictureLoader(private val gl: Gl, private val src: PicSource, private val 
         while (y < h) { var s = 0; for (v in 0 until 32 step 4) for (u in 0 until 32 step 4) s += b.get((min(p.h - 1, y * 32 + v) * p.w + min(p.w - 1, x * 32 + u)) * 4).toInt() and 255; if (s < 128 * 64) break; y++ }
         out[x] = y.toFloat() / h }
       return out
+    }
+    const val RIDGE = 360
+    /** The first point of land from the top in each of so many columns, 0 to 1. */
+    private fun ridge(p: Pic) = FloatArray(RIDGE) { i ->
+      val x = (((i + 0.5f) / RIDGE) * p.w).toInt(); fun sky(y: Int) = (p.rgba.get((y * p.w + x) * 4).toInt() and 255) >= 128
+      var y = 0; while (y < p.h && sky(y)) y += 8; y = min(y, p.h - 1); while (y > 0 && !sky(y - 1)) y--; y.toFloat() / p.h
     }
     /** A near trunk whose upper half the depth picture put far away, so the mist lay over it like a pale patch. */
     private fun trunk(p: Pic, t: FloatArray) {

@@ -173,6 +173,9 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   /** Its page opens: whoever tells the day tells what it has of a longer time. */
   var onOpen: (String) -> Unit = {}
 
+  /** Where the land of a place begins against the sky (Land.onRidge): what flies to the number's place goes down behind it. */
+  val ridges = HashMap<Int, FloatArray>()
+
   // ---------- to the next place: after a workout, or when he holds the land ----------
   /** He goes there as soon as the way stands ready. after: the workout it is for, or nothing. */
   private class Wish(val after: String?, val from: Double); private var wish: Wish? = null; /** The place he can set out for, and the one that stands ready to its last picture (their numbers). */ private var way = -1; private var ready = -1

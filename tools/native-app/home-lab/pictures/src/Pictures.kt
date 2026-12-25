@@ -73,6 +73,7 @@ fun main(a: Array<String>) {
   val input = LandInput().apply { sceneMs = 1798113600000.0 }
   System.getProperty("home")?.let { f ->   // Home whole: place:sun:azimuth:hour, then what is done one after the other: up=2, day=3, open=steps, close, wait=120 (ms); each "shot=name" is a picture
     val assets = dir.parentFile; var home: DeskHome? = null; var sky = false   // sky: the sun and the moon stand where they really do
+    land.onRidge = { i, r -> home?.home?.ridges?.put(i, r) }
     for (s in a.drop(5)) { val k = s.substringBefore('='); val v = s.substringAfter('=', "")
       if (k == "at") { val q = v.split(':'); home = DeskHome(look, type, assets, File(f).readText()); home.set(q[0], q[3].toDouble(), w, h, d); home.run(4000); land.still = Land.Still(look.places.indexOfFirst { it.prefix == q[0] }, q[1].toFloat(), q[2].toFloat(), moonEl = -10f, hour = q[3].toFloat(), aurora = 0f, season = 0); continue }
       if (k == "since") { val q = v.split(':'); home = DeskHome(look, type, assets, File(f).readText()); home.home.stage.seen = home.midnight + q[2].toDouble() * 3600e3; home.set(q[0], q[1].toDouble(), w, h, d); home.run(8); sky = true; continue }   // since=place:hour:hour he last looked (-24: another day): it has just been opened, its light sets out from then

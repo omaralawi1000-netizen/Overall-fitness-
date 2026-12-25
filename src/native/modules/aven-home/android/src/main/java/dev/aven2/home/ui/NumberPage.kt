@@ -1,5 +1,6 @@
 package dev.aven2.home.ui
 
+import dev.aven2.home.land.LAND_ASPECT
 import dev.aven2.home.land.clamp
 import dev.aven2.home.land.mix
 import dev.aven2.home.land.sm
@@ -67,8 +68,16 @@ class NumberPage(private val screen: HomeScreen, digits: String) {
   /** The digits on their way. */
   val digits = Flight()
   inner class Flight internal constructor() : Piece() {
-    private val shape = kit.shape(); private var way = 0f; private var day = 1f; private var up = 0f
-    internal fun step() { val q = q; o = if (!on || !same) 0f else sm(0f, 0.01f, q) * (1 - sm(0.993f, 0.998f, q)) * (1 - sm(0f, 0.4f, screen.span.v)) * (1 - sm(0f, 0.4f, screen.pick.v)); if (o <= 0f) return; way = wayOf(q); day = sm(0.3f, 0.7f, stage.day.v); x = 0f; y = 0f; up = s.rolled; shows(way, day, up, land[0].x, land[0].y) }
-    override fun draw(pen: Pen) { if (land.size != ends.size) return; lib.between(shape, land, if (up == 0f) ends else ends.map { Digits.Ink(it.ch, it.x, it.w, it.y - up, it.h) }, way); pen.day = day; pen.white(shape, 1 - sm(0.06f, 0.20f, way)) }
+    private val shape = kit.shape(); private val ground = kit.shape(); private var sunk = 1f; private var way = 0f; private var day = 1f; private var up = 0f
+    internal fun step() { val q = q; o = if (!on || !same) 0f else sm(0f, 0.01f, q) * (1 - sm(0.993f, 0.998f, q)) * (1 - sm(0f, 0.4f, screen.span.v)) * (1 - sm(0f, 0.4f, screen.pick.v)); if (o <= 0f) return; way = wayOf(q); day = sm(0.3f, 0.7f, stage.day.v); x = 0f; y = 0f; up = s.rolled; sunk = if (stage.place.stand.front) 1f else sm(0f, 0.34f, way); shows(way, day, up, land[0].x, land[0].y) }
+    override fun draw(pen: Pen) { if (land.size != ends.size) return; lib.between(shape, land, if (up == 0f) ends else ends.map { Digits.Ink(it.ch, it.x, it.w, it.y - up, it.h) }, way); pen.day = day; val white = 1 - sm(0.06f, 0.20f, way)
+      val r = screen.ridges[stage.place.index]; if (sunk >= 1f || r == null) return pen.white(shape, white); lay(r, sunk * stage.frame.cap * 0.9f); val f = stage.frame; pen.board.without(ground, 0f, land.minOf { it.y - it.h } - 20, f.w, f.cap * 2.2f) { pen.white(shape, white) }
+    }
+    /** The land in front of the number, from its edge against the sky on down. It sinks away as the digits come out from behind it, and rises before them on their way back. */
+    private fun lay(r: FloatArray, down: Float) {
+      val f = stage.frame; val p = stage.place; val a = (f.w / f.h) / LAND_ASPECT; ground.clear(); ground.move(-9f, f.h * 2)
+      for (i in r.indices) { val u = (i + 0.5f) / r.size; val x = ((u + p.panX - 0.5f) * p.zoom / minOf(1f, a) + 0.5f) * f.w; if (x < -8 || x > f.w + 8) continue; ground.line(x, f.y((r[i] + p.panY - p.hz) * p.zoom + p.hz) + down) }
+      ground.line(f.w + 9, f.h * 2); ground.close()
+    }
   }
 }

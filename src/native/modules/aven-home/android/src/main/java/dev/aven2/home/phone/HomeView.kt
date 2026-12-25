@@ -69,6 +69,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     override fun behind(b: Behind) { if (behind == null) post { clear() }; behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation(); if (screen.panes.small.n > 0 || screen.panes.note.n > 0) g.small.postInvalidateOnAnimation() } }
     override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); post { screen.stage.lit = true; opening?.leave(); opening = null; if (glassInLand) clear(); wake(); onLand() } } }
     override fun picture(begun: Long, done: Long, chip: Long) { watcher?.picture(begun, done, chip) }
+    override fun ridge(place: Int, r: FloatArray) { post { screen.ridges[place] = r } }
     override fun next(turn: Int, how: Int) { post { if (turn == this@HomeView.turn) { screen.next(asked, how); prepare(); wake() } } }
     override fun failed(e: Throwable) { post { onFail(e) } }
   })

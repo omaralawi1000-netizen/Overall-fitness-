@@ -122,6 +122,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
       if (out) { val s = 0.12f * (1 - clamp(c.there.v)); b[0] += b[2] * s / 2; b[1] += b[3] * s / 2; b[2] *= 1 - s; b[3] *= 1 - s }
       val y = b[1]; for (i in 0..3) b[i] = f.px(b[i]); c.high = b[3]; c.rest = b[2]; var a = glass * dm * seen(c) * clamp(c.there.v) * cells.seen(c); c.under?.let { a *= clamp(hypot(it.ox.v, it.oy.v) / 60) }
       if (y + b[3] < f.top + 110 && cells.mode == 0) a *= sm(f.top + 52, f.top + 118, y + b[3]); if (y > f.bar + 24) a = 0f
+      if (cells.edit.v > 0f && c !== lead) a *= mix(1f, sm(f.top - 44, f.top - 2, y) * (1 - sm(f.bar - 26, f.bar - 6, y)), clamp(cells.edit.v))   // (they are all there now, but none runs up under the phone's clock, or looks out between the pill and Done)
       val far = clamp((y - top) / 420); c.o = a; c.said = (if (c === fl) sm(0.12f, 0.6f, cells.fly.v) else 1f) * if (w01 >= 1) 1f else sm(0.09f + 0.30f * far, 0.40f + 0.42f * far, w01)
       if (c === lead) { b.copyInto(over); if (c === fl) { val q = clamp(cells.fly.v); val s = cells.from; over[0] = f.px(mix(s.x, b[0], q)); over[1] = f.px(mix(s.y + top, b[1], q)); over[2] = f.px(mix(s.w, b[2], q)); over[3] = f.px(mix(s.h, b[3], q)) } }   // its glass comes out of the whole panel, its words out of their tile
     }

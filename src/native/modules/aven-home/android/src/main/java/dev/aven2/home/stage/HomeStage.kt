@@ -57,12 +57,19 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   /** Is there anything behind the glass yet? It comes in when there is. */
   var clear = true; set(v) { if (v && !field && started) glass.to(1f, 0.42f); field = v }
   fun set(frame: Frame = this.frame, place: Place = this.place, plan: DayPlan = this.plan, rests: FloatArray = this.rests) {
-    val was = this.plan; this.frame = frame; if (flight == null) this.place = place; this.plan = plan; this.rests = rests; ground(); light.day(plan.base, plan.lat, plan.lon) { Sky.sun(it, plan.lat.toDouble(), plan.lon.toDouble(), sun).el }
+    val was = this.plan; val here = started && was.now != plan.now && !track.dragging && track.hop == null && track.target == was.now && track.pos.still; if (here) stays(was, plan)
+    this.frame = frame; if (flight == null) this.place = place; this.plan = plan; this.rests = rests; ground(); light.day(plan.base, plan.lat, plan.lon) { Sky.sun(it, plan.lat.toDouble(), plan.lon.toDouble(), sun).el }
     if (!started && plan.moments.isNotEmpty()) { started = true; track.at(plan.now); moment = plan.now; light.lite.at(light.warp(plan.hours[plan.now])); elev = sunAt(light.hour); bright = elev >= place.inkFrom; day.at(if (bright) 1f else 0f); top.at(topAt()); round = if (calm || seen < 0) null else Round.of(plan.base, plan.hours[plan.now], seen)?.also { light.lite.at(light.warp(it.from)); elev = sunAt(light.hour); bright = elev >= place.inkFrom; day.at(if (bright) 1f else 0f); opened = true }
       number.hide.to(0f, if (round?.first == true) 1f else 0.75f); if (round?.first != true) words.to(1f, 0.45f); if (clear) glass.to(1f, 0.42f) }
     else if (was.now != plan.now && !track.dragging && track.target == was.now) track.go(plan.now, 0.8f)
+    if (here && was.base != plan.base) light.lite.at(light.warp(was.hours[was.now] - (plan.base - was.base) / LightClock.HOUR))   // another day's clock, the same light
     if (!list.still || list.v > last) list.at(clamp(list.v, 0f, last.toFloat())); top.to(topAt())
   }
+
+  /** The moment that was now until a moment ago, while its words may still be going: they stand where now stands. */
+  var former = -1; private set
+  /** Breakfast has become lunch while he stands at now: the land and its light stay as they are, the number changes where it stands, the words fade over. */
+  private fun stays(was: DayPlan, plan: DayPlan) { shutBefore(); number.stays(was.now, plan.now); track.at(plan.now); moment = plan.now; former = was.now }
 
   // ---------- the light comes round to now ----------
   /**
@@ -192,7 +199,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
     if (!started) return; val dt = if (time < 0) 0f else clamp(((now - time) / 1000).toFloat(), 0f, 0.05f); time = now; plan.hours[plan.now] = (wall - plan.base) / LightClock.HOUR
-    if (!track.dragging && !stay && track.target != plan.now && now - stirred > 20000) track.go(plan.now, 0.8f)
+    if (former >= 0 && (track.dragging || !track.pos.still)) former = -1; if (!track.dragging && !stay && track.target != plan.now && now - stirred > 20000) track.go(plan.now, 0.8f)
     lazy.aim(list.v); trail.aim(list.v); springs.step(dt); track.settle(); trip(dt, now); before(now)
     light.bias(Triple(place.prefix, plan.now, plan.base), plan.hours) { light(it) }
     val g = light.at(track.pos.v, track, plan.hours); val l = light.lite

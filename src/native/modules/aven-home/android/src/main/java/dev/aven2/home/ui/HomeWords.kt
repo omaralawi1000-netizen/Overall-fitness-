@@ -57,7 +57,8 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   fun onDot(x: Float, y: Float) = if (dots.o < 0.5f || y < f.pillY - 38 || y > f.pillY - 2 || abs(x - f.w / 2) > 64) -1 else ((x - f.w / 2 + 60) / 24).toInt().coerceIn(0, 4)
   /** What this place is like: does the ground above the pill stay dark by day? */
   private val darkGround get() = stage.place.darkGround
-  private fun side(about: Int) = stage.track.slot(about).let { if (it == DayTrack.FAR) 0f else clamp(it - stage.track.pos.v, -1f, 1f) }
+  private fun slot(about: Int) = stage.track.slot(if (about == stage.former) stage.plan.now else about)
+  private fun side(about: Int) = slot(about).let { if (it == DayTrack.FAR) 0f else clamp(it - stage.track.pos.v, -1f, 1f) }
 
   private class Line(val main: Words, val rest: Words?)
   /** The date; while the light is at another hour, that hour. */
@@ -88,10 +89,10 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   /** What the number counts: beside it, or on one line above it where a cliff leaves no calm place. */
   private val unit = object : Piece() {
     val v = Voice<Unit>(); private var above = 0f; private var white = false; private var strong = false
-    private fun up(i: Int): Float { val s = stage.track.slot(i); return (1 - sm(0.05f, 0.45f, stage.number.hide.v)) * (if (s == DayTrack.FAR) 0f else 1 - sm(0.14f, 0.62f, abs(s - stage.track.pos.v) / stage.track.down)) }
+    private fun up(i: Int): Float { val s = slot(i); return (1 - sm(0.05f, 0.45f, stage.number.hide.v)) * (if (s == DayTrack.FAR) 0f else 1 - sm(0.14f, 0.62f, abs(s - stage.track.pos.v) / stage.track.down)) }
     fun step(t: Told, dt: Float) {
-      val n = stage.number; val near = stage.track.near; val m = t.moments[near].moment; if (v.about == near || v.about < 0 || up(v.about) < 0.06f) { if (v.step("$near|${m.unit}|${m.label}", near, true, dt) { Unit(kit.words(m.unit, "sign"), m.label.split('\n').map { kit.words(it, "label") }) }) again() }
-      val u = v.now ?: return; val i = v.about; val k = n.size; val top = n.foot - f.cap * k; above = n.above(); val num = n.x(i); val end = num + n.width(i) * k; val calm = stage.place.stand.ink; val lt = calm == "lt" && stage.place.stand.lab == 0f && stage.flight.let { it == null || it.gone < 0.94f || it.from.skyless && it.q < it.half }
+      val n = stage.number; val near = stage.track.near; val m = t.moments[near].moment; if (v.about == near || v.about < 0 || v.about == stage.former || up(v.about) < 0.06f) { if (v.step("$near|${m.unit}|${m.label}", near, true, dt) { Unit(kit.words(m.unit, "sign"), m.label.split('\n').map { kit.words(it, "label") }) }) again() }
+      val u = v.now ?: return; val i = if (v.about == stage.former) near else v.about; val k = n.size; val top = n.foot - f.cap * k; above = n.above(); val num = n.x(i); val end = num + n.width(i) * k; val calm = stage.place.stand.ink; val lt = calm == "lt" && stage.place.stand.lab == 0f && stage.flight.let { it == null || it.gone < 0.94f || it.from.skyless && it.q < it.half }
       white = lt || !stage.bright; strong = lt && stage.bright; val d = side(i) * f.w * 0.06f
       x = mix(end + 13, max(18f, end - u.all), sm(0.15f, 0.70f, above)) + d + stage.track.shift.v; y = top - 1 - 40 * sm(0f, 0.5f, above) - 30 * kotlin.math.sin(Math.PI.toFloat() * above) + n.hide.v * 40 + v.off
       o = v.seen * up(i) * stage.words.v * stage.said * widgets.free(top - 2, 52f, end + 80 * (1 - above)) * (1 - sm(16f, 84f, stage.up)); shows(above, if (white) 1f else 0f, if (strong) 1f else 0f)
@@ -114,8 +115,8 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   /** The five moments of the day. */
   private val dots = object : Piece() {
     private val c = FloatArray(5); private var white = false
-    fun step(t: Told) {
-      for (i in c.indices) { val s = stage.track.slot(i); c[i] = if (s == DayTrack.FAR) 0f else clamp(1 - abs(s - stage.track.pos.v)) }; white = !stage.bright || darkGround
+    fun step(t: Told, dt: Float) {
+      for (i in c.indices) { val s = stage.track.slot(i); val to = if (s == DayTrack.FAR) 0f else clamp(1 - abs(s - stage.track.pos.v)); c[i] = if (stage.former < 0 || abs(to - c[i]) < 0.004f) to else c[i] + (to - c[i]) * (1 - kotlin.math.exp(-dt / 0.09f)) }; white = !stage.bright || darkGround
       x = f.w / 2 - 60; y = f.pillY - 31 - max(f.pillY - stage.listTop, 0f); o = stage.words.v * (1 - (stage.flight?.near ?: 0f)) * widgets.free(f.pillY - 31, 36f, 340f) * (1 - sm(0.02f, 0.10f, stage.list.v)) * (1 - sm(0f, 0.08f, stage.pull.v)); shows(c[0], c[1], c[2], c[3], c[4], if (white) 1f else 0f, t.now.toFloat())
     }
     override fun draw(pen: Pen) { pen.day = if (white) 0f else 1f; for (i in c.indices) { val w = 6 + 12 * c[i]; pen.box(24f * i + 12 - w / 2, 15f, w, 6f, 3f, Tone.PLACE, mix(if (i <= (told?.now ?: 0)) 0.72f else 0.50f, 1f, c[i])) } }
@@ -179,6 +180,6 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   /** wall: the real time. */
   fun step(dt: Float, wall: Double) {
     val t = told ?: return; cur = stage.moment; val fit = stage.ripe; lag = if (fit) 0f else lag + dt; may = stage.words.t > 0 && (fit || lag > 0.35f)
-    date.step(t, dt); say.step(t, dt); unit.step(t, dt); for (d in daysOf) d.step(); dots.step(t); pill.step(t, dt, wall); later.step(t, dt); go.step(t, dt); you.step(); tabs.step(); out.step()
+    date.step(t, dt); say.step(t, dt); unit.step(t, dt); for (d in daysOf) d.step(); dots.step(t, dt); pill.step(t, dt, wall); later.step(t, dt); go.step(t, dt); you.step(); tabs.step(); out.step()
   }
 }

@@ -80,6 +80,8 @@ internal class PhoneBoard : Board {
   override fun melt(wide: Float, a0: Float, a1: Float, b0: Float, b1: Float, even: Boolean, draw: () -> Unit) {
     val top = a1 > 0; c.save(); c.clipRect(0f, if (top) a1 else -FAR, wide, b0); draw(); c.restore(); strip(foot, wide, b0, b1, even, draw); if (top) strip(head, wide, a1, a0, even, draw)
   }
+  private val takes = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
+  override fun without(s: Shape, x: Float, y: Float, w: Float, h: Float, draw: () -> Unit) { val n = c.saveLayer(x, y, x + w, y + h, null); draw(); c.drawPath((s as PhoneKit.Drawn).path, takes); c.restoreToCount(n) }
   private val adds = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }; private val part = Paint()
   override fun turn(x: Float, y: Float, w: Float, h: Float, q: Float, old: () -> Unit, new: () -> Unit) {
     val n = c.saveLayer(x, y, x + w, y + h, null); part.alpha = ((1 - q) * 255).roundToInt(); c.saveLayer(x, y, x + w, y + h, part); old(); c.restore(); adds.alpha = 255 - part.alpha; c.saveLayer(x, y, x + w, y + h, adds); new(); c.restoreToCount(n)
