@@ -73,7 +73,8 @@ internal class PhoneBoard : Board {
   private val cast = Paint(Paint.ANTI_ALIAS_FLAG)
   override fun shade(x: Float, y: Float, w: Float, h: Float, r: Float, down: Float, blur: Float, argb: Int) {
     if (Build.VERSION.SDK_INT < 28) return   // older ones can't draw it on the chip
-    c.save(); round.rewind(); round.addRoundRect(x, y, x + w, y + h, r, r, Path.Direction.CW); c.clipOutPath(round); cast.setShadowLayer(wide(blur), 0f, down, argb); c.drawRoundRect(x, y, x + w, y + h, r, r, cast); c.restore()
+    // as faint as its shadow: a black one shows through where the soft edge is cut, a thin grey rim
+    c.save(); round.rewind(); round.addRoundRect(x, y, x + w, y + h, r, r, Path.Direction.CW); c.clipOutPath(round); cast.color = argb; cast.setShadowLayer(wide(blur), 0f, down, argb); c.drawRoundRect(x, y, x + w, y + h, r, r, cast); c.restore()
   }
   /** Android counts a shadow's width its own way; this is the one that looks as wide as in the sketch. */
   private fun wide(blur: Float) = ((blur / 2 - 0.5f) / 0.57735f).coerceAtLeast(0.1f)
@@ -92,7 +93,7 @@ internal class PhoneBoard : Board {
   private fun strip(s: Strip, wide: Float, a: Float, b: Float, even: Boolean, draw: () -> Unit) {
     val y0 = min(a, b); val y1 = max(a, b); val n = c.save(); c.clipRect(0f, y0, wide, y1); c.saveLayer(0f, y0, wide, y1, null); draw()
     if (a != s.a || b != s.b) { s.a = a; s.b = b; s.p.shader = LinearGradient(0f, a, 0f, b, intArrayOf(-1, if (even) 0x80ffffff.toInt() else 0x4dffffff, 0x00ffffff), floatArrayOf(0f, if (even) 0.5f else 6 / 13f, 1f), Shader.TileMode.CLAMP) }
-    c.drawRect(0f, y0, wide, y1, s.p); c.restoreToCount(n)
+    c.drawRect(-2f, y0 - 2, wide + 2, y1 + 2, s.p); c.restoreToCount(n)   // past the edges: a row it only half covers would stay whole
   }
   private companion object { const val FAR = 1e4f }
 }
