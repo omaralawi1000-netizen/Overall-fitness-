@@ -56,7 +56,7 @@ describe('a food line the phone can’t read for sure', () => {
     expect(weights(s.eaten()).sort((a, b) => a - b)).toEqual([...amounts].sort((a, b) => a - b));
     if (meal) expect(s.eaten().every((f) => f.meal === meal)).toBe(true);
     expect(s.coached()).toBe(0);
-    expect(r.ok && r.answer.model).toBe('claude-sonnet-5-5');
+    expect(r.ok && r.answer.model).toBe('food-helper');
     expect(s.foods).toHaveLength(1);
   });
 

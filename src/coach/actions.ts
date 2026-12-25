@@ -232,7 +232,7 @@ export function readProposal(raw: unknown): Proposal | { error: string } {
       if (!text) return { error: 'memory text must be 2–200 characters' };
       if (!TOPICS.includes(o.topic as MemoryTopic)) return { error: `unknown topic ${String(o.topic)}` };
       if (o.from !== undefined && o.from !== '' && !isDayKey(o.from)) return { error: 'from must be YYYY-MM-DD or empty' };
-      if (o.until !== undefined && !isDayKey(o.until)) return { error: 'until must be YYYY-MM-DD' };
+      if (o.until !== undefined && o.until !== '' && !isDayKey(o.until)) return { error: 'until must be YYYY-MM-DD' };
       if (o.replacesId !== undefined && typeof o.replacesId !== 'string') return { error: 'invalid memory id' };
       return { name: 'remember', text, topic: o.topic as MemoryTopic, ...(isDayKey(o.from) ? { from: o.from } : {}), ...(o.until ? { until: o.until as string } : {}), ...(o.replacesId ? { replacesId: o.replacesId } : {}) };
     }

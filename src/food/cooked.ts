@@ -17,5 +17,5 @@ const PAIRS: [string, string, ...string[]][] = [
 /** What this raw food is once it's cooked. */
 export const cookedOf = (id: string): Food | undefined => { const p = PAIRS.find(([, ...raw]) => raw.includes(id)); return p && foodById(p[0]); };
 
-/** The same food the other way round, for one tap on a logged one: cooked for raw, raw for cooked. */
-export const otherWay = (id: string): Food | undefined => cookedOf(id) ?? foodById(PAIRS.find(([cooked]) => cooked === id)?.[1] ?? '');
+/** What this food on the plate was before it was cooked, for one tap on a logged one. Eggs are counted, not weighed. */
+export const rawOf = (id: string): Food | undefined => (id === 'ref:egg-boiled' ? undefined : foodById(PAIRS.find(([cooked]) => cooked === id)?.[1] ?? ''));

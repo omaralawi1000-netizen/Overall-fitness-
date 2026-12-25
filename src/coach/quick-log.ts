@@ -6,7 +6,7 @@
  * How and why: docs/coach/IN-APP.md "Logging fast".
  */
 import { rowQuantity, splitSegments, type FoodRow, type Quantity } from '../engine/parse/food';
-import { cookedOf } from '../food/cooked';
+import { cookedOf, rawOf } from '../food/cooked';
 import { foodName, plainName } from '../food/library';
 import { measure, scale } from '../food/log';
 import { boostFromLog, logOnlyFoods, usualAmounts, usualFoods } from '../food/recent';
@@ -172,4 +172,20 @@ function howMuch(c: LocalContext, food: Food, item: Item, meal: Meal | undefined
     ...say(c, `About how many grams of ${name}? A normal portion is around ${normal} ${food.basis}.`, `Cirka hvor mange gram (${name})? En normal portion er omkring ${normal} ${food.basis}.`, [{ how: 'offer', name: 'log_foods', items: [item], ...(meal ? { meal } : {}), day }]),
     pick: { actions: [], row, foods: [food.id], grams: true, ...(meal ? { meal } : {}), day, said: text },
   };
+}
+
+// ── small things around a food line ──────────────────────
+
+/** a word that calls for another one; or an amount that follows one, with no food behind it ("skyr and 100 g") */
+const MORE_COMES = /(?:^|\s)(?:and|og|plus|with|med|or|eller|a|an|en|et|some|the|of|about|ca\.?|cirka)$|[,&+]$|(?:…|\.{3})$/iu;
+const NO_FOOD_YET = /(?:\s(?:and|og|plus|with|med)|,)\s+(?:\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|ml|dl|cl)|\d+|one|two|three|to|tre)$/iu;
+/** "200 g skyr and": there is more to come, so the line waits for it. */
+export const unfinished = (text: string): boolean => { const t = text.trim(); return MORE_COMES.test(t) || NO_FOOD_YET.test(t); };
+
+const SAID_COOKED = /(?<!\p{L})(?:cooked|boiled|fried|grilled|roasted|baked|steamed|kogt|kogte|stegt|stegte|bagt|bagte|grillet|dampet)(?!\p{L})/iu;
+/** The same foods weighed before they were cooked: only what was weighed, and not when the line says how. */
+export function weighedRaw(p: Proposal, text: string): Proposal | undefined {
+  if (p.name !== 'log_foods' || SAID_COOKED.test(text)) return;
+  const items = p.items.map((i) => { const raw = i.qty.unit === 'g' && !i.usual && !i.estimated ? rawOf(i.foodId) : undefined; return raw ? { ...i, foodId: raw.id } : i; });
+  return items.some((x, i) => x !== p.items[i]) ? { ...p, items } : undefined;
 }

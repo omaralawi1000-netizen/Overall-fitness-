@@ -336,6 +336,18 @@ function standsOut(raw, [x1, y1, x2, y2]) {
   }
   return hi - lo > 60;
 }
+/** The widest dark button between two heights of the screen (shares of it), looked up in the picture: for what is gone before
+ *  Android has listed the screen. By day only: at night the buttons are light. */
+function darkButton(top, bottom) {
+  const raw = spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap'], { maxBuffer: 64 << 20 }).stdout, w = raw.readUInt32LE(0), h = raw.readUInt32LE(4);
+  let best = null;
+  for (let y = Math.round(h * top); y < h * bottom; y += 4) for (let x = 0, run = 0; x < w; x++) {
+    const i = 16 + (y * w + x) * 4;
+    run = raw[i] < 80 && raw[i + 1] < 80 && raw[i + 2] < 100 ? run + 1 : 0;
+    if (run > Math.max(80, best?.run ?? 0)) best = { run, x: x - (run >> 1), y };
+  }
+  return best;
+}
 /** The app's words that can really be seen, and a picture of it kept with the results. Android lists the words before they
  *  are drawn (behind the opening screen), so each one is looked up in the picture; waits up to 30 s for the first. */
 function look(name) {
@@ -793,12 +805,20 @@ function thursday() {
     if (!menu || !closed || !food) return { ok: false, detail: { menu, closed, food } };
     open();
     tap('Clear breakfast');
-    // the note stands ten seconds, and one look at the screen can take five here: press first, take the picture after
-    const seen = nodes(), undo = pick(seen, 'Undo'), cleared = !number(seen);
+    // The note stands ten seconds, and listing what is on the screen can take that long here, so its button is found in the
+    // picture: standing still in two in a row (it rises first), no wider than a button
+    const t0 = Date.now();
+    let undo = null;
+    for (let i = 0, was = null; i < 6 && !undo; i++) {
+      const at = darkButton(0.7, 0.83);
+      if (at && was && at.run < screenW * 0.4 && Math.abs(at.y - was.y) <= 4 && Math.abs(at.x - was.x) <= 4) undo = at;
+      was = at;
+    }
     if (undo) sh(`input tap ${undo.x} ${undo.y}`);
+    const ms = Date.now() - t0;
     picture('2-breakfast-back');
     const back = !!find(/^(≥ )?374 kcal$/, 10);
-    return { ok: !!undo && cleared && back, detail: { menu, closed, food, undo: !!undo, cleared, back } };
+    return { ok: !!undo && back, detail: { menu, closed, food, undo, ms, back } };
   });
 
   // 3. the workout, one rest spent with the phone locked
