@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.log2
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -20,8 +21,19 @@ class Flight(val from: Place, val to: Place, /** Nothing moves: the land dissolv
   val half = if (from.skyless) 0.39f else if (to.skyless) 0.56f else 0.5f
   private val rowA = FloatArray(4 * ROWS); private val rowB = FloatArray(4 * ROWS); private var z0 = 1f; private val c = FloatArray(13)
 
-  fun at(q: Float) {
-    this.q = clamp(q); x = if (from.skyless) sm(0.28f, 0.50f, q) else if (to.skyless) sm(0.44f, 0.68f, q) else sm(0.38f, 0.58f, q)
+  /** The next place stands ready. Until then he stays among the clouds, which go on passing under him; back: it can't be had, and he comes back to where he was. */
+  var there = true; var back = false
+  /** So far it goes without the next place. */
+  val stays = if (from.skyless) 0.27f else 0.37f
+  /** So much further the clouds have come while he waited there. */
+  var more = 0f; private set; private var v = 1f
+
+  /** dt seconds on; rush: 1 is twice as fast. */
+  fun go(dt: Float, rush: Float) {
+    v = if (back) max(-1f, v - dt / 0.4f) else min(if (there) 1f else clamp((stays - q) / 0.10f), v + dt / 0.5f); at(q + v * dt / LASTS * (1 + rush), more + (1 - v) * dt * PASSES)
+  }
+  fun at(q: Float, more: Float = 0f) {
+    this.q = clamp(q); this.more = more; x = if (from.skyless) sm(0.28f, 0.50f, q) else if (to.skyless) sm(0.44f, 0.68f, q) else sm(0.38f, 0.58f, q)
     gone = if (x > 0) 1 - (if (to.skyless) sm(0.60f, 0.84f, q) else sm(0.50f, 0.73f, q)) else sm(0.24f, 0.38f, q); near = if (calm) 0f else sm(0.12f, 0.30f, q) * (1 - sm(0.78f, 0.94f, q))
   }
   /** Something that is a in the one place and b in the other. */
@@ -30,7 +42,7 @@ class Flight(val from: Place, val to: Place, /** Nothing moves: the land dissolv
   /** foot: the line the number stands on now, as a part of the screen's height; sunA, sunB: where the sun or the moon stands in the two places, how much it lights. False: without clouds. */
   fun tell(u: Uniforms, look: LandLook, w: Int, h: Int, foot: Float, el: Float, sunA: FloatArray, sunB: FloatArray): Boolean {
     val tall = max(1f, w.toFloat() / h / LAND_ASPECT); val hA = (from.hz - 0.5f) * tall + 0.5f; val hB = (to.hz - 0.5f) * tall + 0.5f; u.f("uVe", gone, 0f, 0f, 0f); if (calm) { u.f("uFlP", foot, 1f, gone, hA); return false }
-    val e = q * q * q * (q * (q * 6 - 15) + 10); val go = mix(e, q, 0.25f); val ph = 6.5f * go; val yo = 0.74f * sm(0.54f, 0.93f, q); val zo = if (yo < 0.001f) 99f else HC / yo   // it gathers way and comes to rest
+    val e = q * q * q * (q * (q * 6 - 15) + 10); val go = mix(e, q, 0.25f); val ph = 6.5f * go + more; val yo = 0.74f * sm(0.54f, 0.93f, q); val zo = if (yo < 0.001f) 99f else HC / yo   // it gathers way and comes to rest
     val tow = sm(0.20f, 0.42f, q) * (1 - sm(0.60f, 0.80f, q)); val air = 0.85f * sm(0.14f, 0.36f, q) * (1 - sm(0.60f, 0.82f, q))
     val zA = 1 + 0.10f * go; if (x == 0f) z0 = zA; if (x > 0) u.f("uCam", 1 - 0.05f * (1 - go), -0.06f * (1 - go)) else u.f("uCam", zA, 0.10f * go); u.f("uFlP", foot, zA / z0, gone, hA)
     val sea = foot + 0.05f; val hz = if (q < 0.5f) mix(hA, sea, sm(0.08f, 0.36f, q)) else mix(sea, hB, sm(0.62f, 0.92f, q))   // the sea of clouds lies just under the number
@@ -53,6 +65,8 @@ class Flight(val from: Place, val to: Place, /** Nothing moves: the land dissolv
   companion object {
     /** So long it lasts, in seconds, when nobody hurries it. */
     const val LASTS = 3.4f
+    /** How fast the clouds pass among them, in rows a second. */
+    private const val PASSES = 2.8f
     private const val HC = 0.56f; private const val HS = 0.27f; private const val DZ = 0.42f; private const val ROWS = 22; private val COLOURS = arrayOf("uCl", "uCs", "uCh", "uCg")
     /** The land as it is when nobody travels. */
     fun none(u: Uniforms) { u.f("uCam", 1f, 0f); u.i("uFlN", 0); u.f("uTw", 0f, 0f, 1f, 0f); u.f("uFlP", 0f, 1f, 0f, 0.5f); u.f("uVe", 0f, 0f, 0f, 0f); u.f("uSn", 0f, 0f, 0f, 0f) }

@@ -53,8 +53,8 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   interface Told {
     /** On the land's own threads. */
     fun behind(b: Behind); fun drawn(first: Boolean) {}
-    /** The next place stands ready to its last picture (prepare), or can't be had. */
-    fun next(place: Int, ready: Boolean) {}
+    /** How far the next place is (prepare, asked the turn-th time): 0 not yet, 1 he can set out for it, 2 it stands ready to its last picture, -1 it can't be had. */
+    fun next(turn: Int, how: Int) {}
     /** For measuring: when a picture was begun, handed in, and (when the chip can say) how long the chip worked on it, all in ns. */
     fun picture(begun: Long, done: Long, chip: Long) {}
     /** This phone can't draw it; nothing more will come. */
@@ -86,10 +86,10 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     if (now - max(last, lastHand) > 120_000_000) began = now; lastHand = now
     land?.let { l -> synchronized(waiting) {   // nothing of the land itself has changed
       l.holds = waiting.glassOnly && now - began < Tries.hold * 1_000_000L; val same = !first && whole && !stale && !l.waits && waiting.same(input)
-      if (same && !waiting.moving && l.resting && abs(waiting.sceneMs - input.sceneMs) < 30_000) { fresh = false; return@safely }   // at rest: once in half a minute is enough for the light
+      if (same && !waiting.moving && l.resting && (done || !hurry) && abs(waiting.sceneMs - input.sceneMs) < 30_000) { fresh = false; return@safely }   // at rest: once in half a minute is enough for the light
       if (same && l.holds) due = false
     } }
-    awake = true; if (due || first) picture(at); tick()
+    awake = true; if (due || first) picture(at); if (hurry) land?.let(::ahead); tick()
   } }
   fun surface(s: Surface, width: Int, height: Int, points: Float, density: Float) = run {
     if (window == EGL14.EGL_NO_SURFACE || width != w || height != h) { drop(); window = EGL14.eglCreateWindowSurface(display, config, s, intArrayOf(EGL14.EGL_NONE), 0) }
@@ -101,12 +101,12 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   fun shown(yes: Boolean) { if (thread.isAlive) run { shown = yes; if (yes) { awake = true; tick() } else land?.let { l -> if (stale && l.drew && window != EGL14.EGL_NO_SURFACE && Build.VERSION.SDK_INT >= 33 && current(window)) { frost?.draw(l); stale = false } } } }   // (what the glass shows is as new as the land when it stops)
   /** Before anything is known of the day: the place he is at. */
   fun early(place: Int) = run { land?.early(place) }
-  /** Ahead of time, while nothing moves: the next place. */
-  fun prepare(place: Int, hurry: Boolean) = run { if (place != next) { next = place; done = false }; this.hurry = hurry; awake = true; tick() }
-  private var next = -1; private var hurry = false; private var done = true
+  /** Ahead of time, while nothing moves: the way to the next place, or all of it; hurry: he is waiting for it, so also under his finger and on the way. */
+  fun prepare(turn: Int, place: Int, all: Boolean, hurry: Boolean) = run { if (turn != this.turn) { this.turn = turn; next = place; this.all = all; said = 0; done = false }; this.hurry = hurry; awake = true; tick() }
+  private var turn = 0; private var next = -1; private var all = false; private var hurry = false; private var said = 0; private var done = true
   private fun ahead(l: Land) {
-    if (done || !l.drew || (!hurry && synchronized(waiting) { waiting.moving })) return; val r = l.prepare(next, hurry); if (r == 0 && next >= 0) return
-    done = true; if (next >= 0) told.next(next, r > 0)
+    if (done || !l.drew) return; val (moves, flies) = synchronized(waiting) { waiting.moving to (waiting.flyTo >= 0) }; if (moves && !hurry) return
+    val r = l.prepare(next, all, if (!hurry) 1_100_000 else if (flies) 2_500_000 else 6_000_000); if (r != said) { said = r; told.next(turn, r) }; done = r < 0 || r == (if (all) 2 else 1)
   }
   fun still(s: Land.Still?) = run { land?.still = s; awake = true; tick() }
   fun end() { on.post { over = true; clock.removeFrameCallback(beat); if (context == EGL14.EGL_NO_CONTEXT) { thread.quitSafely(); return@post }; drop(); frost?.close(); EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(display, idle); EGL14.eglDestroyContext(display, context); thread.quitSafely() } }

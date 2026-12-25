@@ -87,36 +87,37 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   fun early(i: Int) { if (!drew) want(i) }
   private fun want(i: Int) {
     if (here[i] != null || coming[i]) return; coming[i] = true
-    load.place(look.places[i], { name, put -> skies[name]?.let(put) ?: load.load("sky_$name.jpg", PictureLoader.Kind.SKY, null, { put(null) }) { skies[name] = it; put(it) } }, { coming[i] = false; lost = i }) { here[i] = it; coming[i] = false }
+    load.place(look.places[i], { name, put -> skies[name]?.let(put) ?: load.load("sky_$name.jpg", PictureLoader.Kind.SKY, null, { put(null) }) { skies[name] = it; put(it) } }, { coming[i] = false; lost = i }) { here[i] = it; coming[i] = false; if (drew && flight == null && i != home && !(all && i == next)) tidy() }   // (nobody waits for it any more)
   }
   // ---------- the trip to the next place ----------
-  private var next = -1; private var nextReady = false; private var lost = -1; private var banks = 0; private var banksAsked = false; private var flight: Flight? = null; private var flew = false; private val sunA = FloatArray(2); private val sunB = FloatArray(2)
+  private var home = -1; private var next = -1; private var all = false; private var nextReady = false; private var lost = -1; private var banks = 0; private var banksAsked = false; private var flight: Flight? = null; private var flew = false; private val sunA = FloatArray(2); private val sunB = FloatArray(2)
   /**
-   * Ahead of time, one small step at a time and only while nothing moves: the clouds and the pictures and the program of the place he goes
-   * to next, and that place drawn once, unseen, so that on the way nothing has to be made any more. hurry: he is waiting for it.
-   * 1: it stands ready to its last picture; 0: not yet; -1: it can't be had. i below 0: none is wanted, what was made is let go.
+   * Ahead of time, one small step at a time (room: how many bytes it may carry): the way to the place he goes to next, which is the clouds
+   * and the program that draws it; and when all of it is wanted its pictures too, and the place drawn once, unseen, so that on the way
+   * nothing has to be made any more. 0: not yet; 1: he can set out, the place itself follows; 2: it stands ready to its last picture;
+   * -1: it can't be had. What was made for another place is let go.
    */
-  fun prepare(i: Int, hurry: Boolean): Int {
-    if (i != next) { next = i; nextReady = false; lost = -1; if (drew && flight == null) forget(shown, i) }; if (i < 0 || nextReady) return if (nextReady) 1 else 0; if (!drew) return 0
-    want(i); clouds(); load.step(if (hurry) 6_000_000 else 1_100_000); val t = here[i]; if (t == null || banks == 0) return if (lost >= 0) -1 else 0
-    val pr = program(t.place, t.codeClouds); if (!pr.ready(parallel)) return 0
-    val s = scene(t.place); place(t); smaller(s); u.i("uNumL", 6); val past = pastUnit(t.place); u.i("uPstT", past); gl.activeTexture(past); gl.bindTexture(Gl.TEX_ARRAY, noPast); inside(t, pr, s); nextReady = true; return 1
+  fun prepare(i: Int, all: Boolean, room: Int): Int {
+    if (i != next || all != this.all) { next = i; this.all = all; nextReady = false; lost = -1; if (drew && flight == null) tidy() }; if (!drew) return 0; if (nextReady) return 2
+    if (all) want(i); clouds(); load.step(room); if (lost >= 0) return -1; if (banks == 0 || !program(look.places[i], here[i]?.codeClouds == true).ready(parallel)) return 0; val t = here[i]; if (!all || t == null) return 1
+    if (flight != null) Flight.none(u); val s = scene(t.place); place(t); smaller(s); u.i("uNumL", 6); val past = pastUnit(t.place); u.i("uPstT", past); gl.activeTexture(past); gl.bindTexture(Gl.TEX_ARRAY, noPast); inside(t, program(t.place, t.codeClouds), s); nextReady = true; return 2
   }
   /** The clouds: four long strips, cut out of the places' own skies. */
   private fun clouds() {
     if (banksAsked) return; banksAsked = true
-    load.strips("banks.jpg", 384, { lost = look.places.size }) { banks = it }
+    load.strips("banks.jpg", 384, { lost = look.places.size; banksAsked = false }) { banks = it }
   }
   /** Where the sun stands on the screen in this place, or at night the moon, and how much it lights. */
-  private fun lamp(t: PlaceTex, out: FloatArray) {
-    val p = t.place; val sp = places!!; val el = sun.el; val day = sm(-9f, -5f, el); val x: Float
+  private fun lamp(p: Place, aspect: Float, out: FloatArray) {
+    val sp = places!!; val el = sun.el; val day = sm(-9f, -5f, el); val x: Float
     if (day > 0.5f) { x = sp.sunX(0.5f + p.lit * max(0.2f, abs(sun.az - 180)) / 110, el, p); out[1] = 2 * day - 1 } else { x = sp.moonX(0.5f + p.lit * abs(moon.az - 180) / 110, sp.moonY(p.hz - (p.hz - 0.335f) * tanh(max(moon.el, -3f) / 14), p), p); out[1] = (1 - 2 * day) * sm(-1.5f, 5f, moon.el) * moon.frac }
-    out[0] = 0.5f + (x + p.panX - 0.5f) * p.zoom * max(1f, t.aspect * h / w)
+    out[0] = 0.5f + (x + p.panX - 0.5f) * p.zoom * max(1f, aspect * h / w)
   }
-  private fun forget(keep: Int, next: Int) {
-    for (i in here.indices) { val t = here[i] ?: continue; if (i == keep || i == next) continue; for (x in listOfNotNull(t.dawn, t.day, t.dusk, t.depth, t.mask, t.axis, t.grad, t.night, t.nplate)) gl.deleteTexture(x.id); here[i] = null }
-    scenes.filter { it.place.index != keep && it.place.index != next }.forEach(::free)
-    val used = listOfNotNull(here.getOrNull(keep), here.getOrNull(next)).map { it.place.sky }.toSet() + look.places[keep].sky + look.places.getOrNull(next)?.sky
+  /** The pictures of every place are let go but the one that is seen, the one he is at and, when it is wanted, the next. */
+  private fun tidy() {
+    val keep = setOf(shown, home, if (all) next else -1)
+    for (i in here.indices) { val t = here[i] ?: continue; if (i in keep) continue; for (x in listOfNotNull(t.dawn, t.day, t.dusk, t.depth, t.mask, t.axis, t.grad, t.night, t.nplate)) gl.deleteTexture(x.id); here[i] = null }
+    scenes.filter { it.place.index !in keep }.forEach(::free); val used = keep.mapNotNull { look.places.getOrNull(it)?.sky }
     skies.entries.removeAll { (n, t) -> (n !in used).also { gone -> if (gone) gl.deleteTexture(t.id) } }
   }
 
@@ -140,18 +141,17 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   /** One picture into the surface that is current. now: milliseconds. False: the place isn't there yet, nothing was drawn. */
   fun frame(now: Double, input: LandInput, target: Int = 0): Boolean {
     load.step(if (!drew || still != null) 1_000_000_000 else if (input.moving) 0 else 1_100_000)
-    val at = still?.place ?: input.place; want(at); val from = here[at] ?: here.firstNotNullOfOrNull { it } ?: return false
-    val to = if (input.flyTo >= 0 && banks != 0) here[input.flyTo] else null
-    if (to == null) flight = null else { if (flight?.let { it.from === from.place && it.to === to.place } != true) flight = Flight(from.place, to.place, input.calm); flight!!.at(input.flyQ) }
+    val at = still?.place ?: input.place; home = at; want(at); val from = here[at] ?: here.firstNotNullOfOrNull { it } ?: return false
+    val off = if (banks != 0) look.places.getOrNull(input.flyTo) else null; val to = off?.let { here[it.index] }
+    if (off == null) flight = null else { if (flight?.let { it.from === from.place && it.to === off } != true) flight = Flight(from.place, off, input.calm); flight!!.let { it.at(if (to == null) min(input.flyQ, it.stays) else input.flyQ, input.flyMore) } }
     val f = flight; val old = if (f != null && f.x > 0) scenes.find { it.place === from.place && it.n > 0 } else null; val t = if (old != null) to!! else from   // from here on the next place is drawn, and the old one is its last picture
     val pr = program(t.place, t.codeClouds); if (!finish.ready(parallel) || !pr.ready(parallel)) return false
     val dt = clamp(((now - lastNow) / 1000).toFloat(), 0f, 0.1f); lastNow = now; input.tell(u)
     live(dt, now, input); light(dt, input); place(t)
-    if (f != null) { flew = true; lamp(from, sunA); lamp(to!!, sunB); if (f.tell(u, look, w, h, input.mir[0] / h, sun.el, sunA, sunB)) { gl.activeTexture(5); gl.bindTexture(Gl.TEX_ARRAY, banks) } } else if (flew) { flew = false; Flight.none(u); rest = now }
+    if (f != null) { flew = true; lamp(from.place, from.aspect, sunA); lamp(f.to, to?.aspect ?: LAND_ASPECT, sunB); if (f.tell(u, look, w, h, input.mir[0] / h, sun.el, sunA, sunB)) { gl.activeTexture(5); gl.bindTexture(Gl.TEX_ARRAY, banks) } } else if (flew) { flew = false; Flight.none(u); rest = now }
     draw(t, pr, input, target, f, old)
-    if (!drew) { drew = true; forget(at, -1) }
-    shown = t.place.index
-    if (rest > 0 && now - rest > 1200 && !input.moving) { rest = 0.0; if (next == shown) { next = -1; nextReady = false }; forget(shown, next) }   // arrived: the place he came from is let go
+    shown = t.place.index; if (!drew) { drew = true; tidy() }
+    if (rest > 0 && now - rest > 1200 && !input.moving) { rest = 0.0; if (next == shown) { next = -1; all = false; nextReady = false }; tidy() }   // arrived: the place he came from is let go
     return true
   }
 

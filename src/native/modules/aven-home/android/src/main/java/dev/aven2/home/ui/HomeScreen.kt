@@ -174,23 +174,28 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   var onOpen: (String) -> Unit = {}
 
   // ---------- to the next place: after a workout, or when he holds the land ----------
-  /** He goes there as soon as it stands ready. after: the workout it is for, or nothing. */
-  private class Wish(val after: String?, val from: Double); private var wish: Wish? = null; private var ready = -1
+  /** He goes there as soon as the way stands ready. after: the workout it is for, or nothing. */
+  private class Wish(val after: String?, val from: Double); private var wish: Wish? = null; /** The place he can set out for, and the one that stands ready to its last picture (their numbers). */ private var way = -1; private var ready = -1
   /** The workout he has just done, until he has been taken to the next place for it. */
   private var done: String? = null; private var doneAt = 0.0
   /** He is off to another place: which, and after which workout. */
   var onTrip: (String, String?) -> Unit = { _, _ -> }
-  /** The place that has to be made ready (its number, -1: none); and is he waiting for it? */
-  val ahead get() = stage.flight?.to?.index ?: if (wish != null || done != null) nextPlace else -1; val hurry get() = wish != null
+  /** The place that has to be made ready (its number); all of it, because he is about to go there, or only the way; and is he waiting for it? */
+  val ahead get() = stage.flight?.to?.index ?: nextPlace; val sets get() = stage.flight != null || wish != null || done != null || leans(250); val hurry get() = wish != null || stage.flight?.there == false || leans(250)
   private val nextPlace get() = (stage.place.index + 1) % places.places.size
-  /** That place stands ready to its last picture, or can't be had. */
-  fun next(place: Int, there: Boolean) { if (there) ready = place else { wish = null; done = null; stage.number.loose.to(0f) } }
+  /** How far that place is: 0 not yet, 1 he can set out for it, 2 it stands ready to its last picture, -1 it can't be had. */
+  fun next(place: Int, how: Int) {
+    way = if (how > 0) place else -1; ready = if (how == 2) place else -1; stage.flight?.let { if (how == 2) it.there = true else if (how < 0 && !it.there) it.back = true }
+    if (how < 0) { done = null; if (wish != null) { wish = null; stage.number.loose.to(0f) } }
+  }
   private fun ask(after: String?, now: Double) { wish = Wish(after, now); stage.number.loose.to(1f) }
+  /** Which workout the trip he is on is for; and whether anybody knows of it yet: only when he is sure to get there. */
+  private var after: String? = null; private var said = true
   private fun trip(now: Double, wall: Double) {
-    if (stage.flight != null) return; if (done != null && wall - doneAt > FRESH) done = null
+    stage.flight?.let { if (it.there && !said) { said = true; if (done == after) done = null; onTrip(it.to.prefix, after) }; return }; if (done != null && wall - doneAt > FRESH) done = null
     val quiet = (mine == NONE || mine == HELD) && widgets.opened == null && !widgets.weigh.up && !widgets.small.up && !cells.editing && cells.tray.v == 0f && stage.list.t == 0f && stage.list.v < 0.01f && stage.pull.v < 0.01f && stage.words.v > 0.99f; val w = wish
     if (w != null && !quiet) { wish = null; stage.number.loose.to(0f) } else if (w == null && quiet && done != null) ask(done, now)
-    else if (w != null && ready == nextPlace && now - w.from > (if (w.after != null) 700 else 200)) { val to = places.places[ready]; ready = -1; wish = null; done = null; stage.fly(to); onTrip(to.prefix, w.after) }
+    else if (w != null && way == nextPlace && now - w.from > (if (w.after != null) 700 else 200)) { wish = null; done = null; after = w.after; said = false; stage.fly(places.places[way], ready == way) }
   }
 
   private var from = ""
@@ -257,9 +262,11 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   private fun grab(t: Double) { if (cells.mode == Cells.SIZE) cells.sizeTo(lx, ly - stage.listTop) else if (cells.mode == Cells.MOVE) cells.moveTo(lx, ly - stage.listTop, t) }
   /** Nothing is pressed any more. */
   private fun out() { cell?.press?.aim(0f, slow); if (cells.resting != null) cells.pre.to(0f, slow); for (s in arrayOf(panes.add, widgets.you, widgets.row, barDown, coachDown)) s.aim(0f, slow); tray.letGo() }
+  /** For so many ms a finger has been resting on the land. */
+  private fun leans(ms: Int) = cell == null && mine == LIST && !moved && !cells.editing && last - t0 > ms && y0 < stage.frame.pillY - 38 && stage.pressing && stage.list.v < 0.01f && stage.ofBefore < 0 && widgets.opened == null
   /** A finger that stays where it is: first the widget rises a little to it, then it is his to change. */
   private fun waited(now: Double) {
-    if (cell == null && mine == LIST && !moved && !cells.editing && now - t0 > 520 && y0 < stage.frame.pillY - 38 && stage.pressing && stage.list.v < 0.01f && stage.ofBefore < 0 && widgets.opened == null) { stage.feel(16); stage.leave(); mine = HELD; if (wish == null) ask(null, now); return }   // held, the land takes him on
+    if (leans(520)) { stage.feel(16); stage.leave(); mine = HELD; if (wish == null) ask(null, now); return }   // held, the land takes him on
     val c = cell ?: return; if (mine != LIST || moved || minus || c !in cells.all || stage.list.v < 0.5f) return; val far = now - t0
     if (cells.editing) { if (far > 150) { stage.feel(8); grabs(c, Cells.MOVE, lx, ly, now) }; return }
     if (far > 170 && cells.pre.t == 0f) cells.pre.to(1f, 0.44f); if (far <= 450) return; val up = 0.30f * cells.pre.v; val corner = widgets.cornerAt(lx, ly) === c; edit(c, true); grabs(c, if (corner) Cells.SIZE else Cells.MOVE, lx, ly, now, up)

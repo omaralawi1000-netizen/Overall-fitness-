@@ -69,7 +69,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     override fun behind(b: Behind) { if (behind == null) post { clear() }; behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation(); if (screen.panes.small.n > 0 || screen.panes.note.n > 0) g.small.postInvalidateOnAnimation() } }
     override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); post { screen.stage.lit = true; opening?.leave(); opening = null; if (glassInLand) clear(); wake(); onLand() } } }
     override fun picture(begun: Long, done: Long, chip: Long) { watcher?.picture(begun, done, chip) }
-    override fun next(place: Int, ready: Boolean) { post { screen.next(place, ready); asked = -2; if (!ready) prepare(); wake() } }
+    override fun next(turn: Int, how: Int) { post { if (turn == this@HomeView.turn) { screen.next(asked, how); prepare(); wake() } } }
     override fun failed(e: Throwable) { post { onFail(e) } }
   })
   /** For measuring. */
@@ -87,8 +87,11 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   data class Standing(val at: Int, val dark: Boolean, val layer: String?)
   /** He is off to another place (its two letters), after this workout or none: to be told again as "place" and "flown". */
   var onTrip: (String, String?) -> Unit by screen::onTrip
-  private var asked = -1; private var hurried = false
-  private fun prepare() { val a = screen.ahead; val h = screen.hurry; if (a != asked || h != hurried) { asked = a; hurried = h; land.prepare(a, h) } }
+  private var turn = 0; private var asked = -1; private var whole = false; private var hurried = false
+  private fun prepare() {
+    val a = screen.ahead; val w = screen.sets; val h = screen.hurry; if (a == asked && w == whole && h == hurried) return
+    if (a != asked || w != whole) { turn++; screen.next(a, 0) }; asked = a; whole = w; hurried = h; land.prepare(turn, a, w, h)   // (what an earlier question is answered with counts no longer)
+  }
   /** What stands on it has changed for those around it. */
   var onStands: (Standing) -> Unit = {}
   /** This phone can't draw it. */

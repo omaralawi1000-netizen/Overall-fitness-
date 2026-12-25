@@ -100,15 +100,15 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   private var hurried = false; private var rush = 0f; private var down = false
   /** The place the number and the days before stand in: the next one as soon as there is anything of it. */
   private fun ground() { val p = flight?.let { if (it.x > 0) it.to else it.from } ?: place; number.set(frame, p, plan.moments, plan.hour); before.set(frame, p, plan.moments, plan.hour, ofBefore) }
-  /** The next place stands ready: the land goes, the number stays. */
-  fun fly(to: Place) { shutBefore(); if (track.target != plan.now) track.go(plan.now); flight = Flight(place, to, calm).also { it.at(0f); number.flight = it }; hurried = false; rush = 0f; down = false }
+  /** The land goes, the number stays. there: the next place stands ready to its last picture already. */
+  fun fly(to: Place, there: Boolean) { shutBefore(); if (track.target != plan.now) track.go(plan.now); flight = Flight(place, to, calm).also { it.there = there; it.at(0f); number.flight = it }; hurried = false; rush = 0f; down = false }
   fun hurry() { hurried = true }
   private fun trip(dt: Float, now: Double) {
-    val f = flight ?: return; val had = f.x > 0; if (hurried) rush = min(1f, rush + dt / 0.25f); f.at(f.q + dt / Flight.LASTS * (1 + rush)); if (f.q > f.half) place = f.to; if (f.x > 0 && !had) ground()
+    val f = flight ?: return; val had = f.x > 0; if (hurried) rush = min(1f, rush + dt / 0.25f); f.go(dt, rush); if (f.back && f.q <= 0f) { flight = null; number.flight = null; number.loose.to(0f); return }; if (f.q > f.half) place = f.to; if (f.x > 0 && !had) ground()
     if (f.q > 0.93f && !down) { down = true; feel(10); if (!calm && f.to.dry == 0f) ring(frame.w / 2, frame.y(f.to.hz) + 0.035f * frame.h, 1.5f, now) }   // set down: felt, and on water a ring goes out from under it
     if (f.q >= 1) arrive()
   }
-  private fun arrive() { val f = flight ?: return; flight = null; number.flight = null; number.loose.at(0f); place = f.to; ground() }
+  private fun arrive() { val f = flight ?: return; flight = null; number.flight = null; number.loose.at(0f); if (f.there) place = f.to; ground() }
 
   // ---------- the list of widgets ----------
   private val t0 get() = frame.pillY
@@ -249,7 +249,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   /** Everything the land needs for this picture. s: the surface's pixels for each point. */
   fun tell(o: LandInput, s: Float, now: Double) {
     val seen = 1 - sm(16f, 84f, up); number.tell(o, s, seen, shown, pull.v); before.tell(o, s, elev)
-    o.place = (flight?.from ?: place).index; o.flyTo = flight?.to?.index ?: -1; o.flyQ = flight?.q ?: 0f; o.calm = calm; o.sceneMs = plan.base + light.hour * LightClock.HOUR; o.lat = plan.lat; o.lon = plan.lon; o.cloudSpeed = if (calm) 1f else 1 + 46 * clamp(rate / 5, -1f, 1f)
+    o.place = (flight?.from ?: place).index; o.flyTo = flight?.to?.index ?: -1; o.flyQ = flight?.q ?: 0f; o.flyMore = flight?.more ?: 0f; o.calm = calm; o.sceneMs = plan.base + light.hour * LightClock.HOUR; o.lat = plan.lat; o.lon = plan.lon; o.cloudSpeed = if (calm) 1f else 1 + 46 * clamp(rate / 5, -1f, 1f)
     o.moving = moving; o.glassOnly = overOnly; o.stirred = stirred.toLong(); o.awake = mix(24f, 8f, clamp(list.v)); val r = o.rings; r.fill(0f)
     rings.forEachIndexed { i, q -> val g = max(0.0, (now - q.t) / 1000).toFloat(); r[i * 4] = q.x * s; r[i * 4 + 1] = (frame.h - q.y) * s; r[i * 4 + 2] = g; r[i * 4 + 3] = q.a * sm(0f, 0.10f, g) * exp(-0.95f * g) * (1 - sm(3f, 4.2f, g)) }
     guard.copyInto(o.guard)
