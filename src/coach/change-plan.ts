@@ -578,6 +578,8 @@ function betterOf(steps: PlanStep[], s: PlanStep): number {
 const ORDER = /^(?:(?:ok|okay|hey|hi|hej|coach|and|og|also|så|please)[\s,]+)*(?:(?:can|could|will|would) you |(?:kan|vil|gider) du (?:ikke )?(?:lige )?)?(?:please )?(?:remind|mind|minde|set|sæt|sætte|change|ændre?|make|gør|gøre|turn|slå|switch|skifte?|stop|drop|use|brug|bruge|put)(?!\p{L})/iu;
 /** What a turn holds while the model works with its hands: the steps of both tools, as one change. */
 export interface PlanDesk { run: (input: unknown) => string; steps: () => PlanStep[]; told: () => boolean; left: () => boolean; /** the page the answer opens with a button (in-app.ts) */ page: () => Page | undefined }
+const ONLY_PROTEIN = /(?<!\p{L})(?:only|just|kun|bare)\s+protein(?!\p{L})/iu;
+
 export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false): PlanDesk {
   // a whole new plan takes the place of the week they have: they read it first, unless they said to set it up or just said yes to it
   const go = yes || GO.test(said), whole = (xs: PlanStep[]) => !go && xs.some((x) => x.change === 'new') && xs.some((x) => x.change === 'week');
@@ -597,6 +599,7 @@ export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false)
         if (page === 'workout' && !openDrafts(records).length) { page = undefined; return 'NOT POSSIBLE: no workout is open. do_in_app start begins one.'; }
         return page ? `READY: a button to ${page} stands under your reply. Say in a sentence what is there.` : `NOT POSSIBLE: no page is called "${thing || s.to}".`;
       }
+      if (change === 'quiet' && ONLY_PROTEIN.test(said)) return 'NOT POSSIBLE: they do want to count protein. Nothing needs setting for that.';
       const doubt = mine && whichDay(s, env);
       if (doubt) return `NOT POSSIBLE yet: ${doubt}.`;
       s = mine ? frozen(s, env.today) : { ...s, when: dated(s.when || (FROM_NOW.has(s.change) ? 'today' : ''), env.today), ...(['move', 'swap_days', 'break'].includes(s.change) && !EVERY.test(s.when) ? { to: dated(s.to, env.today) } : {}) };

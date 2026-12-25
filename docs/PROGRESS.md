@@ -11,9 +11,13 @@ Omar: "maybe 7 minutes... The coach should ask all the important questions, like
   - After "just start" how long they have lifted and what hurts were never asked. Not knowing where they train, it guessed; now that is the one thing it asks first.
   - A protein target waited behind a button and was lost when the talk went on.
 - **The Coach said Aven doesn't read the watch yet.** It does since PR #214; corrected.
-- **Not checked:** the real Coach (Claude) with the new reply format, which needs one paid run on the PC: `exam/brains/first-talk.test.ts`, about $3 to $5. The other four people (one talks a lot, one brings a program, one plays handball, one runs). On a phone.
+- **Then eight people met the real Coach** (Claude, on the PC, $4.67; `aven2/first-talk-2026-12-25/first.txt`): 294 requests, none refused. Day one took 5.4 minutes for three of them, 8 to 10 for the talkers, 1.4 for "just start". What was wrong, fixed:
+  - *The app's own checks spoiled right answers.* "I haven't saved any of that" under a list of what is saved, four times to one person. A right offer to move a workout thrown away twice for not repeating the word "shift" (those word lists are gone). "I don't have a protein target here" while it was being set. "Kan du ikke bare flytte det" read as "don't move it".
+  - *The Coach:* made a week for somebody with a program of his own; left the Sunday match out of the week; asked two things at once and guessed the days; offered to leave food alone to somebody who wants to count protein. Told better now, and "only protein" can't lead there any more.
+  - The closing summary came in three of six talks. After the last button the phone now gives it by itself.
+- **Not checked:** those talks again with the real Coach after the fixes (web search on in one of them). On a phone.
 - **With no key or no internet** the phone holds the same talk by itself: it asks, reads the answers, makes the week, sets the food and the reminder, and keeps the rest as notes for the Coach.
-- **Weakest point:** the real Coach hasn't played it yet, and without the Coach a question of theirs gets no answer.
+- **Weakest point:** what the Coach itself got wrong is only told better, not proven better, until it is played again. And without the Coach a question of theirs gets no answer.
 
 ## Session: the last of the old Coach, then its own advice (24 Dec 2026, morning; branch `claude/project-thread-84w706`)
 After the pieces below. The Coach's rule stays: first everything the old one could do.

@@ -24,7 +24,8 @@ import { buildFacts, renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { privateTurn } from './privacy';
-import { aboutFood, asksFor, tells, tellsPlan, saysSport, corrects, fence, gate, checkInReport, hintsAt, numbersIn, saysNotTo, saysSaved, type UntrustedSource } from './untrusted';
+import { aboutFood, asksFor, tells, tellsPlan, saysSport, corrects, fence, gate, checkInReport, hintsAt, numbersIn, saysNotTo, saysSaved, aboutSaved, type UntrustedSource } from './untrusted';
+import { settingsIn } from '../engine/log';
 import { deepEqual, newId } from '../engine/util';
 import { budgetNote, weekBudget } from './week';
 import { invitesQuietTopics } from './check-in';
@@ -356,6 +357,10 @@ const TALLY = /(?<!\p{L})(?:total|left|remaining|leaves|leaving|still need|bring
 const DONE_WORDS = /(?<!\p{L})(?:moved|skipped|started|cancell?ed|dropped|cleared|shifted|rescheduled|changed|updated|removed|deleted|flyttet|rykket|sprunget|droppet|aflyst|startet|ændret|rettet|slettet|fjernet|glemt|er i gang|is now|er nu)(?!\p{L})/iu;
 const withoutDone = (say: string): string =>
   say.split(/\n+/).map((line) => sentencesOf(line).filter((x) => /\?\s*$/u.test(x) || !(DONE_WORDS.test(x) && !/(?<!\p{L})(?:not|nothing|never|haven['’]t|hasn['’]t|isn['’]t|ikke|intet|if|once|when|hvis|når)(?!\p{L})/iu.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
+/** "It's in your plan, and you can undo it", under a button nobody has tapped yet */
+const PUT_IN = /(?<!\p{L})(?:(?:er|is) (?:nu |now )?(?:sat ind|lagt ind|in your plan)|du kan fortryde|you can undo)(?!\p{L})/iu;
+const withoutPutIn = (say: string): string =>
+  say.split(/\n/).map((line) => sentencesOf(line).filter((x) => !PUT_IN.test(x)).join(' ').trim()).join('\n').trim();
 const withoutTally = (say: string): string =>
   say.split(/\n+/).map((line) => sentencesOf(line).filter((x) => !(TALLY.test(x) && /\d/u.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
 
@@ -734,7 +739,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   if (failed.length && failed.every((f) => f.name === 'remember' && !expiredMemoryQuestion(f.reason, ctx.lang)) && !asksFor('remember', ctx.personText) && withoutClaims(reply.say, did.map((d) => d.name))) { failed.length = 0; dropped = unasked = true; }
   // some changes may have gone through before one failed: then say so, never "nothing was changed" (Codex, PR #81)
   // a "do" that became an Apply button: the text must not say it already happened (Codex, PR #81)
-  let text = reply.say;
+  let text = offers.length && !did.length ? withoutPutIn(reply.say) : reply.say;
   const completed = did.map((d) => d.name);
   const da = ctx.lang === 'da';
   const sentences = sentencesOf(text);
@@ -742,10 +747,10 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // "Protein bar logged." with an empty list of actions: it was asked once more already (slips.ts), and nothing was saved
   // "is it a good idea to swap this? I already press a lot" tells nothing to save, so "your bench is logged at 95" stays (tour, 24 Dec)
   const toldFood = tells('log_food', ctx.personText) && (!ctx.personText.includes('?') || /\d|(?<!\p{L})(?:had|ate|eaten|drank|spiste|spist|drak|drukket|fik|fået)(?!\p{L})/iu.test(ctx.personText));
-  const empty = !reply.actions.length && !did.length && !ctx.lastDid?.length && toldFood ? saysSaved(text) : [];
+  const empty = !reply.actions.length && !did.length && !ctx.lastDid?.length && toldFood && reply.ask !== 'done' && !aboutSaved(ctx.personText) && !asksFor('remember', ctx.personText) ? saysSaved(text) : [];
   if (failed.length) text = couldNot(failed, did.length > 0, ctx.lang);
-  else if (empty.length) text = [...sentences.filter((x) => !empty.includes(x)), sentences.some((x) => /\?\s*$/u.test(x)) ? '' : da ? 'Jeg har ikke gemt noget af det. Sig det igen, så gør jeg det.' : "I haven't saved any of that. Say it once more and I will."].filter(Boolean).join(' ');
-  else if (waiting || unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
+  else if (empty.length) text = [text.split('\n').map((line) => sentencesOf(line).filter((x) => !empty.includes(x)).join(' ')).join('\n').trim(), sentences.some((x) => /\?\s*$/u.test(x)) ? '' : da ? 'Jeg har ikke gemt noget af det. Sig det igen, så gør jeg det.' : "I haven't saved any of that. Say it once more and I will."].filter(Boolean).join(' ');
+  else if (waiting || !aboutSaved(ctx.personText) && unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
       sentences.some((part) => /\b(?:now|lige nu)\b/iu.test(part) && unbackedClaims(part, completed).length) ||
       CLAIMS.some(([re, kinds]) => re.test(text) && kinds.some((kind) => asksFor(kind, ctx.personText))))) {
     // Keep useful coaching sentences when the model also claims an unverified write.
@@ -767,7 +772,9 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   }
   // Only the stored receipt may name the changed amount, food or session. Preserve independent coaching advice.
   if (did.length && !failed.length) text = withoutClaims(text, []);
-  if (!failed.length) text = groundTargetStatements(text, ctx.sheet.person.targets, did.map(d => d.proposal), ctx.personText, ctx.lang);
+  // targets worked out this turn count as they stand now
+  const targets = did.length ? Object.entries(settingsIn(e.allRecords())?.targets ?? {}).flatMap(([k, value]) => (typeof value === 'number' ? [{ id: `target.${k}`, value }] : [])) : ctx.sheet.person.targets;
+  if (!failed.length) text = groundTargetStatements(text, targets, did.map(d => d.proposal), ctx.personText, ctx.lang);
   if (did.length && !failed.length) {
     const guesses = reply.actions.flatMap((a) => (a.how === 'do' && a.name === 'log_food' ? [a] : [])), foods = did.flatMap((d) => (d.proposal.name === 'log_food' ? [d.proposal] : []));
     if (guesses.length === foods.length) text = recountFoods(text, foods.map((now, i) => ({ was: guesses[i], now })), ctx.lang);

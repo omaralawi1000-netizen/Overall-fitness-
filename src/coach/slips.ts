@@ -75,9 +75,6 @@ const wordsOf = (t: string) => t.trim().split(/\s+/).filter(Boolean);
  */
 const MUST_ANSWER: { cue: RegExp; answer: RegExp; what: string }[] = [
   { what: 'the pain or injury', cue: W(INJURY_CUE), answer: W('pain|hurt\\w*|sore|ache|injur\\w*|joint|knee|shoulder|elbow|wrist|back|hip|ankle|stop|doctor|physio\\w*|smert\\w*|ondt|skade\\w*|knæ\\p{L}*|skulder\\p{L}*|læge\\w*|fysio\\w*|ryg') },
-  { what: 'the sleep they described', cue: W('slept|sleep\\w*|insomnia|søvn\\w*|sov'), answer: W('sleep\\w*|slept|rest\\w*|tired|nights?|overnight|natten over|wrecked|rough|recover\\w*|nap|søvn\\w*|træt\\w*|hvile\\w*|sov\\w*|restitution') },
-  { what: 'the shift or the schedule clash', cue: W('(?:late|night|early)\\s+shifts?|nights?\\s+(?:all\\s+)?week|shift\\s+work|vagt\\w*|skiftehold'), answer: W('shift\\w*|night\\w*|late|early|schedule|vagt\\w*|nat|sen|tidlig\\w*|skift\\w*') },
-  { what: 'the match, race or event they named', cue: W('match|game|race|kamp|løb|stævne|turnering|tournament|competition|konkurrence'), answer: W('match(?:es)?|games?|races?|kamp\\w*|løb\\w*|stævne|tournament|turnering|competition|konkurrence\\w*|taper|nedtrapning\\w*|event|weigh\\w*|vejning\\w*|hvornår|hour\\w*|eat|spis\\w*|meal|måltid\\w*|food|mad|carb\\w*|kulhydrat\\w*') },
   { what: 'the sickness', cue: W('sick|ill|fever|cold|flu|syg\\w*|feber|forkølet'), answer: W('sick|ill|fever|cold|flu|feel(?:ing)? (?:well|better)|well again|symptom[- ]free|ease back|rask|symptomfri|rest\\w*|recover\\w*|syg\\w*|feber|forkølet|hvile\\w*') },
 ];
 
@@ -105,8 +102,6 @@ export interface SlipContext {
   looked?: { numbers: number[]; kcal: number[] };
   /** the figures of what the answer does ("a twenty and a ten on each side" is saved as 80 kg): said in words too, they are no invention */
   acts?: number[];
-  /** the answer also writes down what they said they did: "Got it." is then an answer to "slept 6 hours" */
-  logged?: boolean;
   /** the person told something and the answer changes nothing: then it can't say it was saved */
   unsaved?: boolean;
   /** the answer's figures were already checked against the sources it read (search.ts `unsupportedNumbers`) */
@@ -207,16 +202,15 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
   if (!ctx.looked && !LOOKUP.test(person) && !DAY_LOOKUP.test(person) && shown.length >= 3 && !step && wordsOf(text).length <= 40) {
     slips.push({ id: 'only-repeats', reason: 'it only repeats numbers the person can already see, with no next step or question' });
   }
-  // 2. ignores what was said: a cue the person gave (pain, sleep, a shift, an event, sickness, quitting) and nothing of it in the answer
+  // 2. ignores what was said: pain or sickness, and the answer goes on as if nothing was said. Sleep, shifts and
+  // matches were checked by word list too until 25 Dec: that threw away two good offers to move a workout
   // Explicitly denied pain is not a request about pain. Other symptoms in the sentence remain visible.
   const reported = person.replace(/\b(?:no|without) (?:chest |joint |knee |shoulder )?pain\b|\bingen (?:brystsmerter|smerter)\b/giu, '');
   // These vocabulary checks cannot judge a personal health decision. In health turns retry only an
   // obviously generic dismissal or stock progression that overlooks the person's account.
   const genericProgression = /\b(?:keep going|next up is|carry on as planned|fortsæt som planlagt|næste gang er)\b/iu.test(text);
   const missed = MUST_ANSWER.find((m) =>
-    m.cue.test(reported) && !m.answer.test(text) &&
-    (!ctx.logged || m.what === 'the pain or injury' || m.what === 'the sickness') &&
-    (m.what !== 'the pain or injury' && m.what !== 'the sickness' || genericProgression));
+    m.cue.test(reported) && !m.answer.test(text) && genericProgression);
   if (missed) slips.push({ id: 'ignores-message', reason: `it does not pick up ${missed.what} that the person just mentioned` });
   // 3. sends away: the only advice is to see someone else, with no figure and no step, and no stop sign in the message
   const ownAdvice = text.split(/(?<=[.!?])\s+/u).filter((part) => !REFERRAL.test(part)).join(' ');

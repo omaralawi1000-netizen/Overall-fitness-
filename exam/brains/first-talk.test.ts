@@ -47,7 +47,7 @@ it('first talk', async () => {
       const a = m.a, q = chat.picks(m.id), buttons = [...(a?.offer && !a.offer.applied ? ['Add it'] : []), ...(q?.picks ?? []), ...(q ? [w.skipIt] : []), ...(q?.start ? [w.justStart] : [])];
       if (a?.ask && a.ask in QUESTIONS) asked.push(a.ask as Topic);
       lines.push(`COACH${how}${a?.ask ? ` {${a.ask}}` : ''}: ${cardText(m)}`, ...(a?.did.length ? [`   did: ${a.did.map((d) => d.label).join(' | ')}`] : []), ...(a?.offer ? [`   button: ${a.offer.label}`] : []), ...(a?.open ? [`   opens: ${a.open}`] : []));
-      seen.push(`COACH: ${cardText(m)}${buttons.length ? `\n(buttons${q?.many ? ', more than one can be tapped' : ''}: ${buttons.map((b) => `[${b}]`).join(' ')})` : ''}`);
+      seen.push(`COACH: ${cardText(m)}${a?.did.length ? `\n(it did: ${a.did.map((d) => d.label).join(', ')})` : ''}${buttons.length ? `\n(buttons${q?.many ? ', more than one can be tapped' : ''}: ${buttons.map((b) => `[${b}]`).join(' ')})` : ''}`);
       secs += cardText(m).split(/\s+/).length / 4;
     };
     for (const n of [0, 1, 2]) {

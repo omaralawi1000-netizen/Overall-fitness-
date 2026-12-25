@@ -20,7 +20,7 @@ import { timeIn, type Env, type PlanStep } from './plan-words';
 import { CHAT_WORDS } from './words';
 
 const is = (words: string) => new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, 'iu');
-const DAY_WORDS = ['sun(?:day)?s?|søn(?:dag)?e?', 'mon(?:day)?s?|man(?:dag)?e?', 'tue(?:s|sday)?s?|tir(?:sdag)?e?', 'wed(?:nesday)?s?|ons(?:dag)?e?', 'thu(?:rs|rsday)?s?|tor(?:sdag)?e?', 'fri(?:day)?s?|fre(?:dag)?e?', 'sat(?:urday)?s?|lør(?:dag)?e?'].map(is);
+const DAY_WORDS = ['sun(?:day)?s?|søn(?:dag(?:en?|ene)?)?', 'mon(?:day)?s?|man(?:dag(?:en?|ene)?)?', 'tue(?:s|sday)?s?|tir(?:sdag(?:en?|ene)?)?', 'wed(?:nesday)?s?|ons(?:dag(?:en?|ene)?)?', 'thu(?:rs|rsday)?s?|tor(?:sdag(?:en?|ene)?)?', 'fri(?:day)?s?|fre(?:dag(?:en?|ene)?)?', 'sat(?:urday)?s?|lør(?:dag(?:en?|ene)?)?'].map(is);
 const weekdays = (text: string) => DAY_WORDS.flatMap((re, d) => (re.test(text) ? [d] : []));
 const NO = /^\W*(?:no|nope|none|nothing|never|nah|nej|ingen(?:ting)?|intet|aldrig|der sker ikke noget)(?!\p{L})/iu;
 /** "at 19", "kl. 18.30", "7 pm" */
@@ -30,6 +30,8 @@ const clock = (text: string) => { const m = /(?<!\p{L})(?:at|kl\.?|around|ved)\s
 const sportsIn = (text: string) => text.split(/[,;.\n](?!\d)|(?<!\p{L})(?:and|og)(?!\p{L})/u).reduce<{ sport: string; days: number[]; time?: string }[]>((out, part) => {
   const sport = part.split(/\s+/u).map((w) => sportIn(w.replace(/[^\p{L}]/gu, ''))).find(Boolean), days = weekdays(part), bare = /(?<![\d:.])([6-9]|1\d|2[0-2])(?![\d:.]|\s*(?:min|km|h))/u.exec(part)?.[1], time = clock(part) ?? (bare && days.length ? `${bare.padStart(2, '0')}:00` : undefined);
   if (sport) out.push({ sport, days, ...(time ? { time } : {}) });
+  // the match is on a day and at a time of its own
+  else if (out.length && days.length && is('match(?:es)?|games?|kamp(?:e|en)?').test(part)) out.push({ sport: out.at(-1)!.sport, days, ...(time ? { time } : {}) });
   else if (out.length) { const last = out.at(-1)!; last.days.push(...days); if (time) last.time ??= time; }
   return out;
 }, []);
@@ -56,7 +58,7 @@ export function firstWeek(records: AnyRecord[], met: Met | undefined): PlanStep[
 }
 
 /** The last words of the first talk: what their answers led to, from what is saved, and what comes first. */
-function summary(records: AnyRecord[], env: Env): string {
+export function summary(records: AnyRecord[], env: Env): string {
   const da = env.lang === 'da', s = settingsIn(records), { kcal, protein } = s?.targets ?? {}, days = weekPlan(records, env.today, env.today, 7), first = days.find((d) => d.items.some((i) => i.routine));
   const quiet = records.some((r) => r.kind === 'coachItem' && !r.deleted && r.quietTopic === 'food'), list = days.flatMap((d) => d.items.map((i) => `${dayWord(d.day, env.today, env.lang)} ${i.routine?.name ?? sportText(i.sport!, env.lang)}`));
   return [

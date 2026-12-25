@@ -90,3 +90,9 @@ it('any other failure of the Coach is still a failure, and what is no answer sta
   await p.say('Lose fat');
   expect(p.chat.canAnswerLocally('what is a superset?')).toBe(false);
 });
+it('the match on Sunday is in the week too, at no made-up time', async () => {
+  const p = await friend('da');
+  await p.say('Blive bedre til min sport', 'Amalie', 'Håndbold tirsdag og torsdag 17.30 og kamp om søndagen');
+  expect(p.week()).toBe('- handball - handball - - handball');
+  expect(p.e.all('plan')[0].sportTimes).toEqual({ 2: { handball: '17:30' }, 4: { handball: '17:30' } });
+});

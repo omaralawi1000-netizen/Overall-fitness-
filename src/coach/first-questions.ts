@@ -15,16 +15,16 @@ const DAYS = { en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Sat
 /** What the first week is built from. */
 const WEEK = {
   goal: {
-    learn: 'what they are after, and a number or a date if they have one (do_in_app goal; without a number a goal in words). It decides the plan and the food',
+    learn: 'what they are after, and a number or a date if they have one (do_in_app goal; without a number a goal in words, never a number of your own). It decides the plan and the food',
     ask: { en: 'What are you after?', da: 'Hvad vil du gerne opnå?' },
     picks: { en: ['Build muscle', 'Get stronger', 'Lose fat', 'Get fitter', 'Get better at my sport', 'Just feel better'], da: ['Få mere muskel', 'Blive stærkere', 'Tabe fedt', 'Komme i form', 'Blive bedre til min sport', 'Bare have det bedre'] }, many: true,
   },
   name: {
-    learn: 'what to call them (do_in_app setting name)',
+    learn: 'what to call them (do_in_app setting name, not remember)',
     ask: { en: 'What should I call you?', da: 'Hvad skal jeg kalde dig?' },
   },
   now: {
-    learn: 'what they train or play now, and on which days: a sport goes in the week with change_plan also, told yes the moment they say its day. A program they follow can be pasted or sent as a photo and becomes their routines',
+    learn: 'what they train or play now, and on which days: a sport goes in the week with change_plan also, told yes the moment they say its day; the day of its match is one too. Somebody who follows a program keeps it: your very next question is to paste it here or send a photo of it (show none), then exactly that goes in with change_plan new and week, never one of yours, and the rest of this list is passed over',
     ask: { en: 'What do you do now, if anything, and on which days?', da: 'Hvad træner du nu, hvis noget, og hvilke dage?' },
     picks: { en: ['Nothing right now', 'I lift weights', 'I play a sport', 'I run or cycle', 'I follow a program'], da: ['Ingenting lige nu', 'Jeg styrketræner', 'Jeg dyrker en sport', 'Jeg løber eller cykler', 'Jeg følger et program'] }, many: true,
   },
@@ -67,7 +67,7 @@ const THEIRS = {
     picks: { en: ['No time', 'I got bored', 'I saw no results', 'I forgot about it', 'I got hurt', 'I never stopped'], da: ['Ingen tid', 'Det blev kedeligt', 'Jeg så ingen resultater', 'Jeg glemte det', 'Jeg blev skadet', 'Jeg er aldrig stoppet'] }, many: true,
   },
   count: {
-    learn: 'whether they want to log food: all of it, only protein (their weight is then enough for the next one), or not at all. Not at all: do_in_app quiet food, and leave out the questions about eating and body, unless their goal is weight',
+    learn: 'whether they want to log food: all of it, only protein (nothing to set; their weight is then enough for the next one), or not at all. Not at all: do_in_app quiet food, and leave out the questions about eating and body, unless their goal is weight',
     ask: { en: 'Do you want to keep track of what you eat?', da: 'Vil du holde øje med, hvad du spiser?' },
     picks: { en: ['Yes, everything', 'Only protein', 'No, not at all'], da: ['Ja, det hele', 'Kun protein', 'Nej, slet ikke'] },
   },
@@ -95,7 +95,7 @@ const THEIRS = {
     picks: { en: ['Yes', 'No'], da: ['Ja', 'Nej'] },
   },
   dates: {
-    learn: 'anything in the coming weeks that gets in the way or that they train for, a trip, exams, a match: a break in the plan, a date on the goal, or remember with its days',
+    learn: 'anything in the coming weeks that gets in the way or that they train for, a trip, exams, a match: a break in the plan, a date on the goal, or remember with its days; a month they name is the next one to come, with its year',
     ask: { en: 'Is anything coming up in the next weeks: a trip, exams, a match?', da: 'Sker der noget i de næste uger: en rejse, eksamen, en kamp?' },
     picks: { en: ['Nothing coming up'], da: ['Der sker ikke noget'] },
   },

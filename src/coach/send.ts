@@ -27,7 +27,7 @@ import { plainDates, sentencesOf, turnLanguage, type CoachLanguage } from './lan
 import { understand } from '../engine/parse';
 import { correctionReply, justLogged, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
-import { checkInReport, exactMeasurement, fence, numbersIn, tells, type UntrustedSource } from './untrusted';
+import { aboutSaved, checkInReport, exactMeasurement, fence, numbersIn, tells, type UntrustedSource } from './untrusted';
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './change-plan';
@@ -638,12 +638,11 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     reply = check(reply, ev1);
   }
   // what they said they did stays logged, whatever is wrong with the words around it
-  const told = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && writesDown(a));
   const keep = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && (writesDown(a) || a.name === 'move_session' || a.name === 'skip_sessions'));
   let retryFailed: string | undefined;
   /** the figures of what an answer does: "a twenty and a ten on each side" is saved as 80 kg, and a prepared goal has its own step */
   const acts = (r: ModelReply) => numbersIn(JSON.stringify([r.actions, desk?.steps() ?? []]));
-  const ctx = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')), acts: acts(reply), ...(ev1 || o.photo ? { sourced: true } : {}), logged: told(reply).length > 0, unsaved: !reply.actions.length && !desk?.steps().length && !reply.brokenDo?.length && !accepts(text) && !untrusted && tells('log_food', text) };
+  const ctx = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')), acts: acts(reply), ...(ev1 || o.photo ? { sourced: true } : {}), unsaved: !reply.actions.length && !desk?.steps().length && !reply.brokenDo?.length && !accepts(text) && !untrusted && reply.ask !== 'done' && !aboutSaved(text) && tells('log_food', text) };
   let retryReply: ModelReply | undefined;
   // the retry is the same request with the reason on its last turn, so the playbook cards stay (as in the exam); a turn that
   // searched keeps its passages and doesn't search again, but may still look in their records. An answer checked against its sources isn't asked where its figures

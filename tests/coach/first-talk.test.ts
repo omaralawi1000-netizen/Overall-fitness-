@@ -117,6 +117,34 @@ describe('the first talk', () => {
     await answer('ok', { say: 'See you Monday.', actions: [] });
     expect(schema).toBe(REPLY_SCHEMA);
   });
+  it('a button that came with a question leaves the question standing; the last button ends on what it all became', async () => {
+    const p = await friend(), map = new Map<string, unknown>(); let next: Ask;
+    const kept: Kept = { get: <T,>(k: string, d: T) => (map.has(k) ? JSON.parse(map.get(k) as string) as T : d), put: (k, v) => { map.set(k, JSON.stringify(v)); return true; } };
+    const chat = coachChat({ engine: () => p.e, kept, ask: (...x) => next(...x), lang: () => 'en', tz: () => TZ, now: p.c.now });
+    const answer = async (text: string, reply: ModelReply, input: Record<string, string>) => {
+      next = async (_m, _r, _e, turn) => { expect(turn!.plan!.run('change_plan', { routine: '', exercise: '', to: '', when: '', why: '', told: 'no', ...input })).toContain('READY'); return { reply, usd: 0, ms: 0 }; };
+      p.c.set(p.c.now() + 20_000); chat.mine(text); const r = await chat.answer(text); if (!r.ok) throw new Error(r.cause ?? r.error); return r.msg;
+    };
+    await p.say('plan', 'new', 'Full body', 'goblet squat 3x8-12, push-up 3x8-12').save();
+    await p.say('plan', 'week', '', 'monday Full body, thursday Full body').save();
+    await chat.checkInOnOpen();
+    const more = await answer('Get stronger', { say: 'I can give you a third day. Is anything coming up in the next weeks?', actions: [], ask: 'dates' }, { change: 'week', to: 'monday Full body, thursday Full body, saturday Full body' });
+    expect(more.a?.offer).toBeDefined();
+    expect(await chat.apply(more.id)).toBe(true);
+    expect(chat.msgs.at(-1)!.id).toBe(more.id);
+    expect(chat.picks(more.id)?.topic).toBe('dates');
+    const pause = await answer('exams the first two weeks of january', { say: 'Then nothing is planned from 1 to 14 January. Should it go in?', actions: [] }, { change: 'break', when: '2027-01-01', to: '2027-01-14' });
+    expect(await chat.apply(pause.id)).toBe(true);
+    expect(chat.msgs.at(-1)).toMatchObject({ a: { ask: 'done' }, text: expect.stringMatching(/Here is what it became:\nYour week: [\s\S]*Tap Start on Home/u) });
+  });
+  it('a program of theirs goes in as they paste it, and a match day beside the practices', async () => {
+    const p = await friend();
+    for (const [name, to] of [['Push', 'bench press 4x6, overhead press 3x8, lateral raise 3x15'], ['Pull', 'barbell row 4x8, lat pulldown 3x10, curl 3x12'], ['Legs', 'squat 4x6, romanian deadlift 3x8, leg curl 3x12']]) await p.say('plan', 'new', name, to).save();
+    expect(p.say('plan', 'week', '', 'monday Push, wednesday Pull, friday Legs').says).toMatch(/READY/u);
+    expect(p.all().flatMap((r) => (r.kind === 'routine' ? [r.items.map((i) => `${i.workingSets}x${i.repMin}`).join(' ')] : []))).toEqual(['4x6 3x8 3x15', '4x8 3x10 3x12', '4x6 3x8 3x12']);
+    await p.say('plan', 'also', '', 'handball', 'every tuesday and thursday 17:30').save();
+    expect(p.say('plan', 'also', '', 'handball', 'every sunday').says).toMatch(/READY[\s\S]*Sun \d\d-\d\d handball/u);
+  });
   it('a subject they don’t want is left alone, with Undo', async () => {
     const p = await friend(), r = p.say('app', 'quiet', 'food');
     expect(r.says).toContain('READY');

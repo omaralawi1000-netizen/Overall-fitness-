@@ -12,6 +12,7 @@ import { planStamp, planSteps } from './change-plan';
 import { leftAlone, notices, pickNotice, type Noticed } from './notice';
 import { type Mark, QUESTIONS, type Topic } from './first-questions';
 import { metAfter, nextQuestion, toAsk } from './first-talk';
+import { summary } from './local-first-talk';
 import type { PlanStep } from './plan-words';
 import type { Page } from './app-guide';
 import { PHOTO_MESSAGES, type Photo } from './photo';
@@ -239,7 +240,7 @@ export function coachChat(o: ChatOptions) {
     });
 
   /** Words of the Coach's that need no AI: into the talk like an answer. */
-  const says = (text: string, first: string, ask?: Topic, offer?: Offer): Msg => {
+  const says = (text: string, first: string, ask?: Mark, offer?: Offer): Msg => {
     const m: Msg = { id: newId('c'), role: 'co', text, at: now(), a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did: [], ...(offer ? { offer } : {}), ...(ask ? { ask } : {}), slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang: o.lang(), first } };
     last = null;
     if (ask || talk.met) talk.met = metAfter(o.engine().allRecords(), talk.met, { ...(ask ? { ask } : {}), wrote: false }, todayKey());
@@ -248,10 +249,13 @@ export function coachChat(o: ChatOptions) {
     keep();
     return m;
   };
-  /** Their first week was tapped in: the talk goes on by itself, else it would stand still there. */
+  /** Their first week was tapped in: the talk goes on by itself, else it would stand still there. After the last question it ends on what it all became. */
   const goOn = () => {
+    if (talk.met?.open) return; // its question came with the button and still stands there
     const records = o.engine().allRecords(), lang = o.lang(), x = toAsk(records, talk.met), q = x?.going && x.week && nextQuestion(records, talk.met, lang);
     if (q) says(`${lang === 'da' ? 'Så er din uge lagt ind.' : 'Your week is in.'} ${q.text}`, `start:${q.topic}`, q.topic);
+    // the button was the last of it
+    else if (x?.going && x.week && !x.left.length) says(summary(records, { today: todayKey(), now: now(), tz: o.tz(), lang }), 'start:done', 'done');
   };
 
   const noticed = () => o.kept.get<Noticed>(CHAT_KEYS.noticed, { told: {}, cold: {} });

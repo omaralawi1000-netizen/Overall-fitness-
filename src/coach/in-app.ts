@@ -237,6 +237,7 @@ function goalStep(records: AnyRecord[], thing: string, to: string, when: string,
   }
   // their own words stay while they still hold: a text with an old number in it gives way to the new line
   const text = thing && (!card || fold(thing) !== fold(card.text)) && card !== meant ? thing : card && !/\d/u.test(card.text) ? card.text : line || thing;
+  if (card && i.kind === 'words' && !by && text && fold(text) === fold(card.text)) return { why: `that is their goal already: ${card.text}` };
   const input: GoalInput = { ...i, text: text[0].toUpperCase() + text.slice(1), ...(by ?? card?.goal?.by ? { by: by ?? card!.goal!.by } : {}) }, wrong = text ? goalProblem(tr, input) : 'text';
   if (wrong) return { why: { text: 'thing needs the goal in their words', target: 'the number to reach is missing or can not be right', reps: 'say for how many reps', exercise: 'say which exercise', date: 'the date has to be after today' }[wrong] };
   const label = `${t('Goal', 'Mål')}: ${input.text}${line && fold(line) !== fold(input.text) ? ` (${line})` : ''}${input.by ? ` ${t('by', 'inden')} ${dateIs(input.by, env)}` : ''}`;

@@ -66,7 +66,7 @@ certain goes to the Coach, and what he tells the Coach he did is written down at
   ("might", "should I") or his words name other days (`tellsPlan`).
 - **Telling is not forbidding:** "I never put yesterday's wrestling in" and "don't put it on today" used to read as "don't log it", and "I don't
   remember if my target is 160" as a private message that keeps nothing. Now only a real "don't log this" or "don't remember this" does that.
-- **"Saved" with nothing saved:** when the answer says so and changes nothing, the model is asked once more (`says-saved` in `slips.ts`); if it
+- **"Saved" with nothing saved:** when the answer says so and changes nothing, the model is asked once more (`says-saved` in `slips.ts`; not when they ask whether things are saved, nor in the summary of the first talk); if it
   still saves nothing, he is told that plainly. A second answer never loses what the first one was going to save, and while a
   button waits the text has no sentence that says it is done.
 - **Misheard words:** the prompt says he dictates. "500 grams of skewer with blueberries" is skyr, and it is logged without asking.
