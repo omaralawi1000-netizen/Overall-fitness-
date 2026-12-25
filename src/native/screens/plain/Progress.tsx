@@ -111,7 +111,7 @@ function amount(g: GoalView, v: number | undefined, unit: 'kg' | 'lb', far: Dist
 }
 function goalRow(g: GoalView, unit: 'kg' | 'lb', far: DistanceUnit): RowItem {
   const at = amount(g, g.now, unit, far), target = amount(g, g.target, unit, far);
-  return { key: g.id, label: g.text, sub: [target ? `${at ?? L('now unknown', 'nu ukendt')} → ${target}` : '', paceLine(g, lang), g.by ? `${L('by', 'senest')} ${dateText(g.by)}` : ''].filter(Boolean).join(' · '), value: g.percent !== undefined ? `${Math.round(g.percent)} %` : undefined };
+  return { key: g.id, label: g.text, sub: [target ? `${at ?? L('now unknown', 'nu ukendt')} → ${target}` : '', paceLine(g, lang).replace(/\.$/, ''), g.by ? `${L('by', 'senest')} ${dateText(g.by)}` : ''].filter(Boolean).join(' · '), value: g.percent !== undefined ? `${Math.round(g.percent)} %` : undefined };
 }
 /** The sheet to make or change a goal of one kind. */
 function openGoal(t: Training, unit: 'kg' | 'lb', kind: GoalInput['kind'], card?: MemoryCard, exerciseId = card?.exerciseIds?.[0]) {
