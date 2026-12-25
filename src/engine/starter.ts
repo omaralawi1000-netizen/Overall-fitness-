@@ -23,6 +23,10 @@ export interface StarterAnswers {
   sports?: { weekday: number; sport: ActivityType; time?: string }[];
   /** about how long a workout may take */
   minutes?: number;
+  /** what hurts: nothing that loads it hard is picked */
+  hurts?: (keyof typeof LOADS)[];
+  /** nothing there at all, not even a bar to hang from or a band */
+  bare?: boolean;
 }
 export interface Starter {
   routines: { name: string; items: RoutineItem[]; minutes: number }[];
@@ -43,6 +47,13 @@ function usable(id: string, access: Access): boolean {
   return main.some((q) => HAS[access].includes(q));
 }
 
+/** The lifts that ask most of a joint that hurts. */
+const LOADS = {
+  shoulder: ['overhead-press', 'bench-press', 'dip', 'pike-push-up', 'decline-push-up', 'incline-db-press'],
+  back: ['deadlift', 'romanian-deadlift', 'barbell-row', 'back-squat', 'front-squat', 'kb-swing', 'russian-twist'],
+  knee: ['back-squat', 'front-squat', 'hack-squat', 'bulgarian-split-squat', 'walking-lunge', 'reverse-lunge', 'step-up'],
+};
+const NEEDS_BAR = ['pull-up', 'chin-up', 'inverted-row', 'dip', 'hanging-leg-raise', 'band-pull-apart', 'nordic-curl', 'back-extension'];
 /** What each place in a workout can be filled with, best first. */
 const PLACES = {
   squat: ['back-squat', 'goblet-squat', 'leg-press', 'bulgarian-split-squat', 'bodyweight-squat'],
@@ -127,12 +138,12 @@ export function pickDays(n: number, sports: StarterAnswers['sports'] = []): numb
 export function buildStarter(a: StarterAnswers): Starter {
   const exp = a.experience ?? 'some', access = a.access ?? 'fullGym', sports = a.sports ?? [];
   const days = (typeof a.days === 'number' ? pickDays(Math.min(6, Math.max(1, Math.round(a.days))), sports) : [...new Set(a.days)].filter((d) => d >= 0 && d <= 6)).sort((x, y) => monday(x) - monday(y));
-  const n = numbers(a.goal, exp);
+  const n = numbers(a.goal, exp), no = new Set([...(a.hurts ?? []).flatMap((x) => LOADS[x]), ...(a.bare ? NEEDS_BAR : [])]);
   const used = templates(days.length);
   const routines = used.map((t) => {
     const taken = new Set<string>();
     const fill = (place: Place, big: boolean): RoutineItem[] => {
-      const id = (PLACES[place] as string[]).find((x) => !taken.has(x) && usable(x, access));
+      const id = (PLACES[place] as string[]).find((x) => !taken.has(x) && !no.has(x) && usable(x, access));
       if (!id) return [];
       taken.add(id);
       const x = CATALOG_BY_ID.get(id)!;

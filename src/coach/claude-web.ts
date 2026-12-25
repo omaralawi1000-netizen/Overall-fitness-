@@ -5,7 +5,7 @@
  * For a public release the key would live on a small server instead (docs/coach/IN-APP.md).
  */
 import { readReply, type CoachRequest, type REPLY_SCHEMA } from './coach';
-import type { Effort } from './brains';
+import { OFFLINE, type Effort } from './brains';
 import { NOTHING_NEW } from './plan-words';
 import type { Ask, Asked } from './send';
 
@@ -204,7 +204,7 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
           headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
           body: JSON.stringify({ ...body, stream: true }),
         });
-      } catch { return { error: lost(), usd, ms: ms() }; }
+      } catch { return { error: lost(), ...(controller.signal.aborted || round ? {} : { cause: OFFLINE }), usd, ms: ms() }; }
       if (!res.ok) return { error: why(res.status, o.lang()), cause: `${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`, usd, ms: ms() };
       let blocks: Json[], usage: Json;
       // the body can still fail after the headers came (a dropped connection): an error to retry, never a hang (Codex, PR #144)

@@ -17,8 +17,8 @@ import { addDays, dayKeyAt, deviceTz, diffDays, wallClock } from '../engine/time
 import { currentWorkouts, shortWorkoutMinutes, workoutFinish } from './short-workout';
 import { groundTargetStatements, mealDay, targetReading } from './command-scope';
 import { savedReceipt, writesDown, type Proposal } from './actions';
-import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
-import { accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
+import { OFFLINE, brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
+import { FIRST_TALK_SCHEMA, accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { HURT, route, type Tier } from './route';
 import { weekBudget } from './week';
@@ -27,11 +27,13 @@ import { plainDates, sentencesOf, turnLanguage, type CoachLanguage } from './lan
 import { understand } from '../engine/parse';
 import { correctionReply, justLogged, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
-import { checkInReport, exactMeasurement, fence, numbersIn, tells, type UntrustedSource } from './untrusted';
+import { aboutSaved, checkInReport, exactMeasurement, fence, numbersIn, tells, type UntrustedSource } from './untrusted';
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './change-plan';
-import { firstTalkNote } from './first-talk';
+import { QUESTIONS } from './first-questions';
+import { firstTalkNote, metAfter, type Met } from './first-talk';
+import { localFirstTalk } from './local-first-talk';
 import { IN_APP_TOOL, inAppNote } from './in-app';
 import { dated, LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
 import type { Past } from './history';
@@ -110,6 +112,8 @@ export interface Talk extends SetContext {
   sources?: Passage[];
   /** text from the web is in the talk: what the Coach proposes stays gated from here, while what the phone reads in the person's own words (a set, a glass of water, a correction) still works */
   webRead?: boolean;
+  /** how far getting to know them has come (first-talk.ts); a new conversation keeps it */
+  met?: Met;
 }
 export const newTalk = (): Talk => ({ convo: [], history: [], pending: [], lastDid: [], untrusted: false });
 
@@ -122,7 +126,8 @@ export function memoryContext(e: Engine, day: string): string | undefined {
     .filter((m) => changedNote(m, day))
     .map((m) => JSON.stringify([m.id, m.stamp ?? m.rev, !!(m.validUntil && m.validUntil < day)])).sort();
   for (const item of e.all('coachItem', true)) {
-    if (item.quietTopic || (item.checkIn && (item.deleted || (item.stage === 'dismissed' && !item.checkIn.outcome)))) {
+    // (version 0: a choice made while setting up, with nothing in the talk to forget)
+    if ((item.quietTopic && item.quietVersion !== 0) || (item.checkIn && (item.deleted || (item.stage === 'dismissed' && !item.checkIn.outcome)))) {
       versions.push(JSON.stringify([item.id, item.stamp ?? item.rev, !!item.deleted]));
     }
   }
@@ -144,9 +149,9 @@ export function refreshMemoryContext(talk: Talk, e: Engine, day: string): boolea
   const recent = reports.filter((r) => diffDays(day, r.day) >= 0 && diffDays(day, r.day) <= 7 && changed.length > 0 &&
     changed.every((m) => !m.deleted && (!m.validUntil || m.validUntil >= day) &&
       ![m.text, ...(m.was ?? []).map((w) => w.text)].some((text) => trainingKind(text) === r.activity)));
-  const guest = talk.guest;
+  const { guest, met } = talk;
   for (const key of Object.keys(talk)) Reflect.deleteProperty(talk, key);
-  Object.assign(talk, newTalk(), { memoryContext: current, ...(guest ? { guest } : {}), ...(recent.length ? { trainingReports: recent } : {}) });
+  Object.assign(talk, newTalk(), { memoryContext: current, ...(guest ? { guest } : {}), ...(met ? { met } : {}), ...(recent.length ? { trainingReports: recent } : {}) });
   return true;
 }
 
@@ -168,9 +173,9 @@ function trainingReport(text: string, today: string) {
 export function clearLegacyPrivateContext(talk: Talk): boolean {
   if (!hasLegacyPrivateTurn(talk.convo)) return false;
   const guest = talk.convo.reduce((last, turn) => turn.role === 'person' ? asGuest(turn.text, last) : last, !!talk.guest);
-  const scope = talk.memoryContext;
+  const { memoryContext: scope, met } = talk;
   for (const key of Object.keys(talk)) Reflect.deleteProperty(talk, key);
-  Object.assign(talk, newTalk(), { memoryContext: scope, ...(guest ? { guest: true } : {}) });
+  Object.assign(talk, newTalk(), { memoryContext: scope, ...(guest ? { guest: true } : {}), ...(met ? { met } : {}) });
   return true;
 }
 
@@ -217,6 +222,8 @@ export function localWorkoutReply(e: Engine, talk: Talk, text: string, now: numb
   };
 }
 
+const LOGS = new Set(['log_foods', 'log_food', 'log_water', 'log_set', 'log_sets', 'log_weight', 'log_activity']);
+
 /** The page uses this same read-only decision before asking for a provider key. */
 export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: { today?: string; tz?: string; noKey?: boolean } = {}): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
@@ -252,7 +259,14 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey };
-  return localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
+  // something to log, or an undo, in the middle of the first talk: done first, then its question stands there again, on the day it was asked
+  const met = talk.met, topic = met?.open, logged = localLog(c, text), logs = logged?.actions.some((a) => a.how === 'do' && LOGS.has(a.name));
+  // "I weigh 82 kg" to what they weigh, "wrestling 90 minutes" to what they train: that is the answer, for whoever asked
+  const answers = topic === 'eating' || topic === 'body' || (topic === 'now' && logged?.actions.some((a) => a.name === 'log_activity'));
+  const undone = topic ? localUndo(c, text) : undefined, meanwhile = topic && (undone?.actions.length ? undone : logs && !answers ? logged : undefined);
+  if (meanwhile && topic) return met!.later || met!.day !== today ? { ...meanwhile, met } : { ...meanwhile, say: `${meanwhile.say} ${QUESTIONS[topic].ask[lang === 'da' ? 'da' : 'en']}`, ask: topic, met };
+  if (answers && !c.noKey) return;
+  return (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? logged ?? localSetReply(records, talk, text, now, lang === 'da');
 }
 
 export interface Answer {
@@ -277,7 +291,7 @@ export interface Answer {
   /** what the Coach read in their records for this answer (look-back.ts) */
   looked?: string;
 }
-export type Sent = { ok: true; answer: Answer } | { ok: false; error: string; usd: number };
+export type Sent = { ok: true; answer: Answer } | { ok: false; error: string; usd: number; /** nothing got through: no connection */ offline?: true };
 
 export interface SendOptions {
   ask: Ask;
@@ -420,7 +434,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     },
   };
   const planEnv = { today: sheet.now.day, now: o.now, tz: o.tz, lang };
-  const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), planText = look ? [firstTalkNote(requestRecords), planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv), trialNote(requestRecords, planEnv)].filter(Boolean).join('\n\n') : '';
+  const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), firstNote = look ? firstTalkNote(requestRecords, talk.met, sheet.now.day) : '', planText = look ? [firstNote, planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv), trialNote(requestRecords, planEnv)].filter(Boolean).join('\n\n') : '';
   const plan: TurnTools['plan'] = desk && { tools: [CHANGE_PLAN_TOOL, IN_APP_TOOL], note: planText, left: desk.left, run: (tool, input) => { const says = still(() => desk.run(input)); plans.push(`${tool} ${JSON.stringify(input)}: ${says}`); return says; } };
   /** what the tool prepared, as an action like any other: at once when they told it to, else behind the button */
   const withPlan = (reply: ModelReply): ModelReply => {
@@ -550,7 +564,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   let convo: CoachTurn[] = [...before, personTurn(outside && { source: outside.source, text: outside.text })];
   const opts = { voice: o.voice, rules: brainRules(brain), leanCards: brain.cards === 'lean' };
   const request = () => {
-    const req = coachRequest(sheet, convo, opts);
+    const req = { ...coachRequest(sheet, convo, opts), ...(firstNote ? { schema: FIRST_TALK_SCHEMA } : {}) };
     if (guest) req.system += '\nThis person is borrowing another person’s account. Give general coaching using only what the guest says. Do not claim access to their records or propose app changes.';
     if (withheld) req.system += '\nThe athlete asked to keep this turn out of history. Use it for this answer only. Do not propose saving their details.';
     if (!guest && talk.trainingReports?.length) {
@@ -597,7 +611,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (o.signal?.aborted) return { ok: false, error: lang === 'da' ? 'Stoppet.' : 'Stopped.', usd };
   if (!guest) { if (!local) await e.refresh(); refreshMemoryContext(talk, e, sheet.now.day); }
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
-  if (!first1.reply) return { ok: false, error: first1.error ?? 'no reply', usd };
+  if (!first1.reply) return { ok: false, error: first1.error ?? 'no reply', usd, ...(first1.cause === OFFLINE ? { offline: true as const } : {}) };
 
   // what the Coach found on its own joins the turn as outside text, so a retry and the next messages see the same passages
   const searched = !!web?.passages.length;
@@ -634,12 +648,11 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     reply = check(reply, ev1);
   }
   // what they said they did stays logged, whatever is wrong with the words around it
-  const told = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && writesDown(a));
   const keep = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && (writesDown(a) || a.name === 'move_session' || a.name === 'skip_sessions'));
   let retryFailed: string | undefined;
   /** the figures of what an answer does: "a twenty and a ten on each side" is saved as 80 kg, and a prepared goal has its own step */
   const acts = (r: ModelReply) => numbersIn(JSON.stringify([r.actions, desk?.steps() ?? []]));
-  const ctx = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')), acts: acts(reply), ...(ev1 || o.photo ? { sourced: true } : {}), logged: told(reply).length > 0, unsaved: !reply.actions.length && !desk?.steps().length && !reply.brokenDo?.length && !accepts(text) && !untrusted && tells('log_food', text) };
+  const ctx = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')), acts: acts(reply), ...(ev1 || o.photo ? { sourced: true } : {}), unsaved: !reply.actions.length && !desk?.steps().length && !reply.brokenDo?.length && !accepts(text) && !untrusted && reply.ask !== 'done' && !aboutSaved(text) && tells('log_food', text) };
   let retryReply: ModelReply | undefined;
   // the retry is the same request with the reason on its last turn, so the playbook cards stay (as in the exam); a turn that
   // searched keeps its passages and doesn't search again, but may still look in their records. An answer checked against its sources isn't asked where its figures
@@ -710,8 +723,15 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // the food database's figures stay with his turn, whichever step found them
   const retainedConvo: CoachTurn[] = [...talk.convo, local ? { ...kept, text: retainedWithdrawalText(text) } : kept];
   talk.convo = recentConvo([...retainedConvo, { role: 'coach', text: shown.offers.length ? `${shown.text}\n\n(Apply button shown: ${shown.offers.map((x) => x.label).join('; ')})` : shown.text }]);
-  talk.history = [...talk.history, tier].slice(-24);
+  // the week was one message of the first talk: the questions after it are everyday ones again
+  talk.history = shown.ask ? [] : [...talk.history, tier].slice(-24);
   talk.webRead = talk.webRead || (untrusted && !talk.untrusted) || undefined;
+  if (talk.met) { talk.met = { ...talk.met }; delete talk.met.open; }
+  if (local?.met) talk.met = local.met;
+  else if (firstNote) {
+    const wrote = [...shown.did, ...shown.offers].some(({ proposal: p }) => p.name === 'change_plan' && p.steps.some((s) => s.change === 'new' || s.change === 'week'));
+    talk.met = metAfter(e.allRecords(), talk.met, { ...(shown.ask && !g.fellBack ? { ask: shown.ask } : {}), wrote }, sheet.now.day);
+  }
   talk.pending = shown.offers;
   talk.lastDid = shown.did.map((d) => d.name);
   talk.lastActions = shown.did.map((d) => d.actionId);

@@ -1,5 +1,30 @@
 # Progress
 
+## Session: the Coach's first talk, all of it (25 Dec 2026, night; branch `claude/project-thread-ee3iaq`, into the test app's branch)
+Omar: "maybe 7 minutes... The coach should ask all the important questions, like all of them, so they can help them better, and the coach can know them even better and personalize." How it works: `docs/coach/IN-APP.md`, "The first talk". The look is the design session's; the answers to tap are plain pills for now.
+- **17 questions, each because its answer changes something:** eight for the first week, seven that make it theirs, two on later days. With answers to tap in both languages, "Skip this one" and "Just start". What isn't asked comes one a day.
+- **The talk goes on by itself** after the week is added. Before, it stood still there.
+- **"I don't want to count" is respected:** no targets and no word about food (`do_in_app` *quiet*, with Undo). "Only protein" needs their weight and nothing else.
+- **Played by four made-up people, with GPT in the Coach's place** (no Claude key in the cloud; then the OpenAI credit ran out). About 4.7 minutes for all of it in the longest one, 2 to 2.5 to the first week. What it found, fixed:
+  - "Lose fat" was looked up as a food called Lose. The answer came from the web, so nothing they said afterwards was saved. The same happened to anyone who wrote "I want to lose fat".
+  - A home workout without fixed days counted as no week, so it asked every day whether to make one.
+  - After "just start" how long they have lifted and what hurts were never asked. Not knowing where they train, it guessed; now that is the one thing it asks first.
+  - A protein target waited behind a button and was lost when the talk went on.
+- **The Coach said Aven doesn't read the watch yet.** It does since PR #214; corrected.
+- **Then eight people met the real Coach** (Claude, on the PC, $4.67; `aven2/first-talk-2026-12-25/first.txt`): 294 requests, none refused. Day one took 5.4 minutes for three of them, 8 to 10 for the talkers, 1.4 for "just start". What was wrong, fixed:
+  - *The app's own checks spoiled right answers.* "I haven't saved any of that" under a list of what is saved, four times to one person. A right offer to move a workout thrown away twice for not repeating the word "shift" (those word lists are gone). "I don't have a protein target here" while it was being set. "Kan du ikke bare flytte det" read as "don't move it".
+  - *The Coach:* made a week for somebody with a program of his own; left the Sunday match out of the week; asked two things at once and guessed the days; offered to leave food alone to somebody who wants to count protein. Told better now, and "only protein" can't lead there any more.
+  - The closing summary came in three of six talks. After the last button the phone now gives it by itself.
+- **Tried again for free** (seven moments, a stand-in Claude that got the Coach's own instructions and tools and didn't know what was looked for; a hint, not proof, since the app's model is another): his program asked for and put in as written, the Sunday match in the week, one question at a time, names and the race right, no unasked goal buttons, a summary at the end. 8 of 10. It showed why the first round failed: what to do with an answer was gone from the instructions when the answer came.
+- **The same reader went through the change** in Codex's place (at its limit) and found nine faults, all fixed: without a key "had a kebab" became their name, changing days got the same question for ever, "I don't follow a program" counted as having one, "no, just protein" turned food off and "82" became an age; with a key the closing could say a break was in when it waited behind a button, and a note with an empty end date was dropped.
+- **Shorter:** what they eat on a normal day and the watch come on later days. That is 1 to 1.5 minutes less for those who talk a lot.
+- **Without a key, all eight people once more, in their own words** (free). Fixed: running, wrestling, swimming and cycling never got into the week (only sports like football did); a long answer to "what should I call you?" stopped the talk; "not sure" became a name; "no" on a later day was answered with "I haven't saved any of that"; "I don't think I want a reminder" was asked for a time; days they had just named were asked for again; "actually not wednesday" and "deadlifts hurt my back" said in passing were not heard; "a year, maybe a bit more" counted as very experienced; pull-ups for somebody with only dumbbells at home; "every day" gave a beginner six workouts; a long answer was cut off after 200 letters; Danish workouts had English names.
+- **GitHub's phone found one more:** "I weigh 81.9 kg" to the first question was saved as the goal, not as a weigh-in. A weigh-in or a practice told in the middle is logged now, like food, and then the question stands there again; on later days it isn't repeated under everything they log. With the real Coach there, "I weigh 82 kg" to what they weigh goes to the Coach, which works out their food from it.
+- **Practice at 17:30 and a match on Sunday** now stand like that in the receipt; the time was left out when the days differ.
+- **No paid test before Omar's yes to it** (25 Dec: "you used my fucking GPT credits on my API... I meant to use the CLI"). The last one, two talks with the real Coach after the fixes (`CASES=program,sport`), waits for that. Not on a phone yet.
+- **With no key or no internet** the phone holds the same talk by itself: it asks, reads the answers, makes the week, sets the food and the reminder, and keeps the rest as notes for the Coach.
+- **Weakest point:** what the Coach itself got wrong is tried with a stand-in, not with the app's own model. Someone who talks a lot is still nearer nine minutes than seven. And without the Coach a question of theirs gets no answer.
+
 ## Session: the last of the old Coach, then its own advice (24 Dec 2026, morning; branch `claude/project-thread-84w706`)
 After the pieces below. The Coach's rule stays: first everything the old one could do.
 - **A reminder to train:** "remind me to train at 17:30", also without internet, or in Settings. It comes only on days with something planned and names the first set. The old one came every day and never said which. How: `docs/coach/IN-APP.md`, "The reminder to train".
@@ -237,6 +262,10 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     - **The Coach, its settings and its memory** close on the same spring as every other sheet; they started slowly and sped up, the only ones that did. A long memory list was half in sight when it opened and blinked away at the end.
     - **A note thrown down** goes on down; it turned round and came up while it faded.
     - The workout's summary touched while it closes goes on closing (from `6eb33ab9` it would have come back up).
+    **`175758db` on GitHub's phone** (run 51718726990): 10, 10, 26 and 35 of 37. The still finger is proven (the page stopped at 917 of 1080 and went on, twice), and so is the double tap on "Log set". Still red: the cleared breakfast after
+      "Undo", and the later count that misses it. Clearing and taking back the same breakfast works in a test of the app's own logic (`tests/coach/local-log.test.ts`), so it is either the note gone before the slow machine pressed it, or the
+      button itself. The step now finds the button in the picture, presses within a second or two and writes down how long it took: if it is red again, it is the app.
+    **The Coach's first talk is in this app** (PR #223 at `42029064`; its own story at the top of this file). What to try: step 43 in `docs/native-app.md`.
     The other red one, "no freeze", was the test: after the restart it opened Aven 40 s in, with Android still starting (load 33).
     It took the load's mean of the last minute for quiet. It now waits at least 100 s.
     After one set of pull-ups at +20 kg × 6 the next workout asked for +12.5 kg × 8: not from the rep range, but because a workout with under half its sets done was always looked past. Now a first set heavier and stronger than asked

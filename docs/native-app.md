@@ -936,6 +936,9 @@ Opening and looks (all changed after the round of 23 Dec):
    all the way; while it closes: it closes. Tap Start and touch the workout as it comes up: it comes all the way up. n) A copy with one record says "1 record".
    o) Tap "Log set" twice quickly: one set, and the rest runs. Tap Skip twice quickly: the rest goes, no set is logged. In Add food, tap Log twice quickly: one food. p) The day's log, "Log something", then a line in the menu: the menu goes down while
    the form comes up, no blink. q) Coach, the gear, Memory with many notes: comes up from below the screen and goes all the way down. r) Throw a note down with the finger: it goes on down. s) Finish a workout, close the summary and touch it as it goes: it goes.
+43. The Coach's first talk (25 Dec), on an empty app without a key. a) Open the Coach: it asks what you are after, with answers to tap; type one instead: that works too. b) Say "wrestling monday and wednesday 18.30" when it asks about other
+   sports: both days stand in the week it makes, with the time. c) It ends the first part with a week behind a button; tap it: the week is in Train and the next question comes by itself. d) In the middle of it, "I weigh 82 kg": logged as a
+   weigh-in, and the question stands there again. e) "Skip this one" and "Just start" do what they say. f) Close Aven halfway and open it again: it goes on where it was. With a key it is the real Coach that asks; that has not been played since its last fixes.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):
