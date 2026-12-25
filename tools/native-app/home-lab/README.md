@@ -29,6 +29,6 @@ Two more, for finding out what costs the time:
 
       node tools/native-app/home-lab/measure.mjs <adb serial> <apk> <folder> P,T,B,B:yields=0+half=0
 
-What stands after a way switches off one of the things that make room for the finger (`Tries` in `phone/LandThread.kt`): `yields` the land lets the screen go first, `paced` the land at most 60 a second, `holes` nothing drawn where glass hides it, `half` the land's inside every other picture while only glass moves; `frozen=1` stops the land altogether.
+What stands after a way switches off one of the things that make room for the finger (`Tries` in `phone/LandThread.kt`): `yields` the land lets the screen go first, `paced` the land at most 60 a second, `holes` nothing drawn where glass hides it, `half` the land's inside every other picture while only glass moves, `hold` for how long the land holds its last picture when a movement starts (in ms, 200); `frozen=1` stops the land altogether.
 
-`measure.mjs` installs it, lets a finger of its own walk through the day, the list and the steps' page (with catches halfway), and writes down pictures a second, late ones, the chip's time, memory, and what the screen really showed. About a minute and a half for each way; nobody touches the phone meanwhile. By hand: open "Home try" and pick a way.
+`measure.mjs` installs it, lets a finger of its own walk through the day, the list and the steps' page (with catches halfway, then its month and year), and writes down pictures a second, late ones, the chip's time, memory, and what the screen really showed. About a minute and a half for each way; nobody touches the phone meanwhile. By hand: open "Home try" and pick a way.

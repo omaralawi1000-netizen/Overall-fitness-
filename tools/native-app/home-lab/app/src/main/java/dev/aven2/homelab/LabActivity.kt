@@ -110,6 +110,10 @@ class LabActivity : Activity() {
       then(180) { f.go(listOf(Finger.At(0f, w * .5f, h * .45f), Finger.At(300f, w * .5f, h * .30f)), 60f) {} }   // caught while it is still on its way
       then(1300) { f.go(listOf(Finger.At(0f, w * .5f, h * .22f), Finger.At(200f, w * .5f, h * .70f))) {} }
     }
+    // the steps' page once more: a month, a year, and back again
+    then(1500) { f.go(listOf(Finger.At(0f, sx, sy), Finger.At(60f, sx, sy))) {} }; then(1600) { m.part("far") }
+    for (i in listOf(1, 2, 1, 0, 2, 0)) then(700) { val x = 19 + (w - 108) / 3 * (i + 0.5f); val y = h - 46; f.go(listOf(Finger.At(0f, x, y), Finger.At(60f, x, y))) {} }
+    then(1200) { f.go(listOf(Finger.At(0f, w * .5f, h * .22f), Finger.At(200f, w * .5f, h * .70f))) {} }
     then(1500) { m.part("still") }; then(8000) { m.part("end"); tell(m.result()) }
     var at = 0L; for ((wait, s) in steps) { at += wait; hand.postDelayed(s, at) }
   }
