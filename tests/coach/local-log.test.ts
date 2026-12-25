@@ -94,7 +94,7 @@ describe('plain logs the phone reads itself', () => {
 
   it('"et par æg" is two, as an estimate', async () => {
     const { say, of, c } = await setup();
-    await say('jeg spiste et par æg', 'da'); c.tick(3600_000); await say('a couple of eggs'); await say('halvandet æg', 'da');
+    await say('jeg spiste et par æg', 'da'); c.tick(3600_000); await say('a couple of eggs'); c.tick(3600_000); await say('halvandet æg', 'da');
     expect(of('food').map((f) => [f.portion.amount, f.estimated])).toEqual([[2, true], [2, true], [1.5, true]]);
   });
 
@@ -106,8 +106,19 @@ describe('plain logs the phone reads itself', () => {
     expect(again.offers).toHaveLength(1);
     await say('yes');
     expect(of('food')).toHaveLength(2);
-    await say('200 g skyr more'); await say('150 g skyr'); c.tick(10 * 60_000); await say('200 g skyr');
-    expect(of('food').map((f) => f.grams)).toEqual([200, 200, 150, 200]);
+    await say('200 g skyr more'); c.tick(6 * 60_000); await say('200 g skyr');
+    expect(of('food').map((f) => f.grams)).toEqual([200, 200, 200, 200]);
+  });
+  it.each([['200 g rice', '300 g rice', 'You logged 200 g rice a minute ago. Change it to 300 g?', 300], ['3 eggs', 'I had 4 eggs', 'You logged 3 eggs a minute ago. Change it to 4?', 220]])('another amount for the same plate is asked about: %s, then %s', async (one, two, question, grams) => {
+    const { say, of, c } = await setup();
+    await say(one);
+    const again = await say(two);
+    expect(again).toMatchObject({ did: [], coach: false, text: expect.stringContaining(question) });
+    await say('yes');
+    expect(of('food').map((f) => Math.round(f.grams!))).toEqual([grams]);
+    // said as more, or a while later, it is another plate
+    await say(`${two.replace('I had ', '')} more`); c.tick(11 * 60_000); await say(two);
+    expect(of('food')).toHaveLength(3);
   });
 
   it.each([['I slept 7 hours', 420], ['7 hours of sleep', 420], ['only 5 hours of sleep last night', 300], ['slept 7.5 hours', 450], ['got 6 hours of sleep last night', 360], ['jeg sov 8 timer i nat', 480], ['slept from 23:30 to 7', 450], ['sov fra 11 til 7', 480], ['I slept seven and a half hours', 450]])('sleep: %s', async (text, minutes) => {
@@ -328,7 +339,7 @@ describe('undo in words', () => {
 
   it('goes by the meal and the day that were said, not only the kind', async () => {
     const { say, of } = await setup();
-    await say('2 eggs for breakfast'); await say('200 g skyr for dinner');
+    await say('2 eggs for breakfast'); await say('log 200 g skyr for dinner');
     expect((await say('undo breakfast')).did).toHaveLength(1);
     expect(of('food').map((f) => f.meal)).toEqual(['dinner']);
     await say('500 ml water yesterday'); await say('250 ml water');

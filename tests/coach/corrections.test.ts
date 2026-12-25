@@ -332,7 +332,7 @@ describe('found by the outside review of 22 December', () => {
     expect(c.foods()).toHaveLength(1);
     expect(c.foods()[0]).toMatch(/^250 ml milk/);
   });
-  it('"one more" after two foods shows a button; "one more egg" does not', async () => {
+  it('"one more" after two foods shows a button; naming the eggs does not', async () => {
     const c = await chat();
     await c.tell('I ate 3 eggs and 2 bananas');
     const [egg] = c.f.e.all('food');
@@ -340,7 +340,7 @@ describe('found by the outside review of 22 December', () => {
     expect([c.f.e.all('food').map((x) => x.portion.amount), r?.offers.length]).toEqual([[3, 2], 1]);
     const d = await chat();
     await d.tell('I ate 3 eggs and 2 bananas');
-    await d.tell('one more egg', say('Okay.', [{ how: 'do', name: 'fix_food', foodId: d.f.e.all('food')[0].id, amount: 4 }]));
+    await d.tell('make the eggs one more', say('Okay.', [{ how: 'do', name: 'fix_food', foodId: d.f.e.all('food')[0].id, amount: 4 }]));
     expect(d.f.e.all('food').map((x) => x.portion.amount)).toEqual([4, 2]);
   });
   it('"1,000 g" and "1.500 ml" are a thousand and more, never 1', async () => {

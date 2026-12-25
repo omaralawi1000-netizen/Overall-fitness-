@@ -19,7 +19,7 @@ const TWO_FOODS = /^(?:oatmeal|havregrød|porridge|grød|chips|pizza|burger|keba
 /** Fruit, vegetables, nuts, eggs and seeds are eaten raw; raw meat, fish, rice, pasta and lentils are cooked first. */
 const COOKED_FIRST = /fisk|kød|and og gås|kylling|kalkun|fuglevildt|skaldyr|bløddyr|indmad|korn og gryn|pastaprodukter|tørrede bælgplanter/iu;
 const RAW = /(?:^|[\s,])(?:rå|råt|raw|tørrede?|dry|uncooked)(?=$|[\s,])/iu;
-const SAYS_RAW = /(?:^|\s)(?:rå|råt|raw|tør|tørre|tørret|dry|uncooked|ukogte?)(?=$|\s)/iu;
+const SAYS_RAW = /(?<!\p{L})(?:rå|råt|raw|tør|tørre|tørret|dry|uncooked|ukogte?)(?!\p{L})/iu;
 /** the numbers of the raw thing, said without "raw": nobody eats 200 g of dry rice */
 export const saidCooked = (f: Food, said: string) => uncooked(f) && !SAYS_RAW.test(said);
 const uncooked = (f: Food) => RAW.test(f.name) && (f.group ? COOKED_FIRST.test(f.group) : f.state === 'raw');

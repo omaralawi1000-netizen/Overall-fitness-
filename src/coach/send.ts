@@ -5,7 +5,7 @@
  *   the live checks with one retry (slips.ts) → actions run, checked and undoable (finishTurn).
  * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
  */
-import { dayInDoubt, localLog, localSleep, localUndo, localYesNo, waterQuestion, weightQuestion, type OpenPick } from './local-log';
+import { dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localInApp } from './local-in-app';
 import { localPlan } from './local-plan';
 import { localFeel } from './set-feel';
@@ -227,9 +227,12 @@ export function localWorkoutReply(e: Engine, talk: Talk, text: string, now: numb
 const LOGS = new Set(['log_foods', 'log_food', 'log_water', 'log_set', 'log_sets', 'log_weight', 'log_activity', 'log_sleep']);
 /** Something to save and nothing else: no question, no offer, nothing about what was said before. */
 export const onlyLogs = (r: ModelReply | undefined): boolean => !!r?.actions.length && !r.pick && r.actions.every((a) => a.how === 'do' && LOGS.has(a.name));
+const RIGHTS = new Set(['undo_last', 'undo_set_log', 'fix_food', 'fix_log']);
+/** "undo" or "no, 300 g", and nothing else. */
+export const setsRight = (r: ModelReply | undefined): boolean => !!r?.actions.length && r.actions.every((a) => a.how === 'do' && RIGHTS.has(a.name));
 
 /** The page uses this same read-only decision before asking for a provider key. */
-export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: { today?: string; tz?: string; noKey?: boolean } = {}): ModelReply | undefined {
+export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: { today?: string; tz?: string; noKey?: boolean; saidAt?: ReadonlyMap<string, number> } = {}): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
   const tz = o.tz ?? deviceTz(), today = o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0);
   if (privateTurn(text)) return talk.untrusted ? undefined : withdrawalReply(e.allRecords(), text, now);
@@ -262,7 +265,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
-  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey };
+  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
   // something to log, or an undo, in the middle of the first talk: done first, then its question stands there again, on the day it was asked
   const met = talk.met, topic = met?.open, logged = localSleep(c, text) ?? localLog(c, text), logs = logged?.actions.some((a) => a.how === 'do' && LOGS.has(a.name));
   // "I weigh 82 kg" to what they weigh, "wrestling 90 minutes" to what they train: that is the answer, for whoever asked
@@ -273,7 +276,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const done = (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? logged;
   if (done) return done;
   // "same again": not when the Coach just asked something
-  const set = previous?.role === 'coach' && /\?/u.test(previous.text) ? undefined : fullSet(records, talk, text, now, today);
+  const set = mayAnswer(talk, text) ? undefined : fullSet(records, talk, text, now, today);
   if (Array.isArray(set)) return { say: lang === 'da' ? 'Sættene er gemt.' : 'Sets saved.', actions: set };
   return localSetReply(records, talk, set ?? text, now, lang === 'da');
 }
@@ -300,12 +303,18 @@ export interface Answer {
   /** what the Coach read in their records for this answer (look-back.ts) */
   looked?: string;
 }
-export type Sent = { ok: true; answer: Answer } | { ok: false; error: string; usd: number; /** nothing got through: no connection */ offline?: true; /** a food line, worth keeping until there is one */ later?: true };
+export type Sent = { ok: true; answer: Answer } | { ok: false; error: string; usd: number; /** nothing got through: no connection */ offline?: true; /** a food line, worth keeping until it can be read */ later?: true; /** `quickOnly`: the helper left it to the Coach */ passed?: true };
 
 export interface SendOptions {
   ask: Ask;
   /** the silent food helper (quick-log.ts), for a food line the phone can't read for sure; without one the Coach reads it */
   quick?: QuickAsk;
+  /** the phone and the helper only: what they leave to the Coach waits for its turn in the talk (chat.ts) */
+  quickOnly?: true;
+  /** "undo" about a line that isn't logged yet: there is nothing to take back, it just isn't logged */
+  dropped?: true;
+  /** when he said the line that made a change: "undo" goes by that, not by which answer came in last */
+  saidAt?: ReadonlyMap<string, number>;
   /** the foods of such a line in his own words, for the screen to show at once */
   onFoods?: (said: string[]) => void;
   now: number;
@@ -423,11 +432,12 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const before = recentConvo(guest ? guestChats.get(talk) ?? [] : talk.convo);
   const lang = turnLanguage(text, o.lang, before);
   const plain = !(o.attachment || o.photo?.fresh || o.notice || o.forceTier);
-  let local = plain ? localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey }) : undefined;
+  let local = o.dropped ? { say: lang === 'da' ? 'Okay, den springer jeg over.' : 'Okay, I’ll leave that one out.', actions: [] }
+    : plain ? localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey, ...(o.saidAt ? { saidAt: o.saidAt } : {}) }) : undefined;
   let usd = 0, ms = 0;
 
   // ── food the phone can't read for sure: a silent helper's short question first, the Coach's whole rulebook only if it passes ──
-  const line = local || !plain || guest || talk.met?.open || withheld || o.outside || o.noKey || !o.quick ? undefined : { e, talk, now: o.now, tz: o.tz, lang, today: sheet.now.day, noKey: false };
+  const line = local || !plain || guest || talk.untrusted || talk.met?.open || withheld || o.outside || o.noKey || !o.quick ? undefined : { e, talk, now: o.now, tz: o.tz, lang, today: sheet.now.day, noKey: false };
   const short = line && quickQuestion(line, text);
   if (short) {
     o.onFoods?.(short.said);
@@ -437,7 +447,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     if (a.offline) return { ok: false, later: true, error: lang === 'da' ? 'Ingen forbindelse. Den bliver logget, når der er net igen.' : 'No connection. It gets logged when you’re back online.', usd };
     local = a.text ? quickReply(line, text, short, a.text) : undefined;
   }
+  if (o.quickOnly && !local) return { ok: false, passed: true, error: '', usd };
   const helped = !!short && !!local;
+  // the helper had no time and then the Coach had none: it is still a food line, and it waits like one
+  const waits = short ? { later: true as const } : {};
 
   // ── their own records: the Coach judges whether FACTS are enough (look-back.ts) ──
   // never a guest, who has no claim on them, nor when the app speaks first: that is about today
@@ -638,7 +651,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (o.signal?.aborted) return { ok: false, error: lang === 'da' ? 'Stoppet.' : 'Stopped.', usd };
   if (!guest) { if (!local || helped) await e.refresh(); refreshMemoryContext(talk, e, sheet.now.day); }
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
-  if (!first1.reply) return { ok: false, error: first1.error ?? 'no reply', usd, ...(first1.cause === OFFLINE ? { offline: true as const } : {}) };
+  if (!first1.reply) return { ok: false, error: first1.error ?? 'no reply', usd, ...waits, ...(first1.cause === OFFLINE ? { offline: true as const } : {}) };
 
   // what the Coach found on its own joins the turn as outside text, so a retry and the next messages see the same passages
   const searched = !!web?.passages.length;

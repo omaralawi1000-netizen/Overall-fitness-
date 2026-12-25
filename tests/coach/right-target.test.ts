@@ -124,8 +124,8 @@ describe('numbers', () => {
   });
 
   it('1 g heard and 100 g meant is 100 g of skyr, not a hundred times a rounded calorie', async () => {
-    const { say, foods } = await phone();
-    await say('100 g skyr');
+    const { say, foods, c } = await phone();
+    await say('100 g skyr'); c.tick(3_600_000);
     const right = foods()[0].nutrients.kcal;
     await say('1 g skyr');
     const one = foods().find((f) => f.grams === 1)!;

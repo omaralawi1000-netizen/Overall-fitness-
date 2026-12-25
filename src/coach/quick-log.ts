@@ -16,8 +16,9 @@ import { foodAnywhere, readSurely, saidCooked } from '../food/sure';
 import type { Food } from '../food/types';
 import type { Meal, Proposal } from './actions';
 import type { ModelReply } from './coach';
+import { takesBack } from './corrections';
 import { logDate } from './log-date';
-import { checked, dayInDoubt, eatenWords, say, type LocalContext } from './local-log';
+import { askedLast, checked, dayInDoubt, eatenWords, mealToCome, say, type LocalContext } from './local-log';
 import { tells } from './untrusted';
 
 /** One short question to a model: what it wrote, or nothing when it failed (`offline`: it never got there). */
@@ -27,6 +28,8 @@ export interface QuickQuestion { system: string; user: string; /** the ids behin
 export const QUICK_RULES = `You read one line that a person typed or said to their own food diary, in English or Danish, often through speech to text. You turn it into rows for the diary. You never talk to the person.
 
 Write NO, and nothing else, unless the whole line is food or drink this person has had, is having now, or asks to log. So NO for a question, a wish, a plan, a habit, shopping, cooking for later, food that was not eaten, food of somebody else, a change to something logged before, and a line that also tells or asks something that is not food or drink. Where, when or how it was eaten, and whether it was good, is part of the food.
+
+Sometimes the question their coach asked just before stands above the line. A line that answers it with what this person had is food as always. A line that may be answering what they want, like, plan or have at home is NO.
 
 Otherwise write one row for each food, and nothing else:
 number|amount|unit|total|meal
@@ -52,7 +55,6 @@ const words = (list: string, flags = 'iu') => new RegExp(`${W0}(?:${list})${W1}`
 
 /** Plainly not a report: the Coach's at once, without the detour. What slips through gets a NO from the helper. */
 const COACHS = words("want|wanna|would|should|shall|will|i['’]ll|going to|gonna|need|might|usually|normally|remind|bought|buy|if|didn['’]t|don['’]t|haven['’]t|not eaten|plan|planning|tomorrow|later|recipe|goal|target|sets|reps|rpe|slept|sleep|sæt|sov|sovet|instead|delete|remove|change|undo|vil|ville|skal|skulle|måske skal|plejer|normalt|husk|købt|købte|køb|hvis|ikke|i morgen|senere|opskrift|mål|i stedet|slet|fjern|ret(?!\\s+(?:stor|lille|små|mange|meget|god|let|fuld))|fortryd");
-const FIRST_NO = /^\s*(?:no|nope|nej|niks|actually|faktisk|it was|that was|det var|make it)(?!\p{L})/iu;
 /** What stands between two foods: a comma, "and", an amount. */
 const NUMBER = "\\d+(?:[.,]\\d+)?(?!\\s*%)|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|hundred|half|quarter|to|tre|fire|fem|seks|syv|otte|ni|ti|elleve|tolv|hundrede|halv|halvt|halve|et par|a couple(?: of)?";
 const UNIT = "g|gr|gram|grams|kg|kilo|ml|cl|dl|l|lit(?:er|re)s?|(?:big |large |small |stort? |stor |store |lille |små )?(?:slices?|skiver?|pieces?|stk|stykker?|glass(?:es)?|glas|cans?|dåser?|bottles?|flasker?|cups?|kopper|kop|scoops?|bowls?|skåle?|skål|plates?|tallerken(?:er)?|portions?|portioner|servings?|handfuls?|håndfulde?|(?:table|tea)spoons?|tbsp|tsp|(?:spise|te)skeer?|spsk|tsk)";
@@ -79,10 +81,8 @@ const line = (f: Food, i: number, usual: Quantity | undefined) => {
 /** The short question for a line, or nothing when it isn't one for the helper. */
 export function quickQuestion(c: LocalContext, text: string): QuickQuestion | undefined {
   const t = text.trim();
-  if (!t || t.length > 300 || t.includes('?') || COACHS.test(t) || FIRST_NO.test(t) || !tells('log_food', t)) return;
-  const last = c.talk.convo.at(-1);
-  // an answer to the Coach's own question is the Coach's to read
-  if (c.talk.openPortion || c.talk.askedAmount || (last?.role === 'coach' && /\?/u.test(last.text) && !eatenWords(t))) return;
+  if (!t || t.length > 300 || t.includes('?') || COACHS.test(t) || takesBack(t) || mealToCome(c, t) || !tells('log_food', t)) return;
+  if (c.talk.openPortion || c.talk.askedAmount) return;
   if (!logDate(t, c.today).day || dayInDoubt(c, t)) return;
   const records = c.e.allRecords(), usual = usualFoods(records, c.now), boost = boostFromLog(usual), own = itemFoods(records);
   const extra = [...own, ...logOnlyFoods(usual).filter((f) => !own.some((x) => x.id === f.id))];
@@ -101,7 +101,9 @@ export function quickQuestion(c: LocalContext, text: string): QuickQuestion | un
   const cooked = (f: Food) => { const plate = cookedOf(f.id); return plate ? [f, plate] : [f]; };
   const foods = [...new Map([...found.flat().flatMap((h) => cooked(h.food)), ...usual.slice(0, LIST.usual).map((u) => u.food)].map((f) => [f.id, f])).values()].slice(0, LIST.all);
   const amounts = usualAmounts(records, c.now);
-  return { system: QUICK_RULES, user: `List:\n1 Water\n${foods.map((f, i) => line(f, i + 2, amounts.get(f.id))).join('\n')}\n\nLine: ${t.replace(/\s+/gu, ' ')}`, foods: foods.map((f) => f.id), said: runs.filter((_, i) => found[i]?.length) };
+  // an answer to the Coach's own question can look just like a log: the helper sees what was asked
+  const asked = c.talk.openPick ? '' : askedLast(c.talk).replace(/\s+/gu, ' ').slice(-300);
+  return { system: QUICK_RULES, user: `List:\n1 Water\n${foods.map((f, i) => line(f, i + 2, amounts.get(f.id))).join('\n')}\n\n${asked ? `Their coach had just asked: ${asked}\n` : ''}Line: ${t.replace(/\s+/gu, ' ')}`, foods: foods.map((f) => f.id), said: runs.filter((_, i) => found[i]?.length) };
 }
 
 // ── its rows, into the app's own log ─────────────────────
@@ -170,7 +172,7 @@ function howMuch(c: LocalContext, food: Food, item: Item, meal: Meal | undefined
   const row: FoodRow = { raw: text, amount: 1, dim: 'count', query: food.name };
   return {
     ...say(c, `About how many grams of ${name}? A normal portion is around ${normal} ${food.basis}.`, `Cirka hvor mange gram (${name})? En normal portion er omkring ${normal} ${food.basis}.`, [{ how: 'offer', name: 'log_foods', items: [item], ...(meal ? { meal } : {}), day }]),
-    pick: { actions: [], row, foods: [food.id], grams: true, ...(meal ? { meal } : {}), day, said: text },
+    pick: { actions: [], row, foods: [food.id], grams: true, normal, ...(meal ? { meal } : {}), day, said: text },
   };
 }
 
@@ -178,9 +180,11 @@ function howMuch(c: LocalContext, food: Food, item: Item, meal: Meal | undefined
 
 /** a word that calls for another one; or an amount that follows one, with no food behind it ("skyr and 100 g") */
 const MORE_COMES = /(?:^|\s)(?:and|og|plus|with|med|or|eller|a|an|en|et|some|the|of|about|ca\.?|cirka)$|[,&+]$|(?:…|\.{3})$/iu;
-const NO_FOOD_YET = /(?:\s(?:and|og|plus|with|med)|,)\s+(?:\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|ml|dl|cl)|\d+|one|two|three|to|tre)$/iu;
+const NO_FOOD_YET = /\s(?:and|og|plus|with|med)\s+(?:\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|ml|dl|cl)|\d+|one|two|three|to|tre)$/iu;
+/** "200 g skyr, 100 g" is the same; "no, 300 g" and "90 for 8, 8, 7" are whole */
+const NEXT_AMOUNT = /\d\s*(?:g|gr|gram|grams|ml|dl|cl|x)?\s+\p{L}{3,}[^,]*,\s+\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|ml|dl|cl)?$/iu;
 /** "200 g skyr and": there is more to come, so the line waits for it. */
-export const unfinished = (text: string): boolean => { const t = text.trim(); return MORE_COMES.test(t) || NO_FOOD_YET.test(t); };
+export const unfinished = (text: string): boolean => { const t = text.trim(); return MORE_COMES.test(t) || NO_FOOD_YET.test(t) || (NEXT_AMOUNT.test(t) && !/\d\s+(?:for|reps?|gange)\s/iu.test(t)); };
 
 const SAID_COOKED = /(?<!\p{L})(?:cooked|boiled|fried|grilled|roasted|baked|steamed|kogt|kogte|stegt|stegte|bagt|bagte|grillet|dampet)(?!\p{L})/iu;
 /** The same foods weighed before they were cooked: only what was weighed, and not when the line says how. */

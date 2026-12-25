@@ -25,8 +25,9 @@ import { turnLanguage } from './language';
 import { asGuest, privateTurn } from './privacy';
 import type { Tier } from './route';
 import { FOOD_HELPER } from './brains';
+import { undoesLine } from './local-log';
 import { quickQuestion, weighedRaw, type QuickAsk } from './quick-log';
-import { localCoachReply, more, newTalk, onlyLogs, refreshMemoryContext, send, type Answer, type Ask, type Talk } from './send';
+import { localCoachReply, more, newTalk, onlyLogs, refreshMemoryContext, send, setsRight, type Answer, type Ask, type Talk } from './send';
 import type { FoodLookup } from './food-lookup';
 import type { Passage, Searcher } from './search';
 import { byText } from '../engine/util';
@@ -78,8 +79,10 @@ export interface Msg {
   /** somebody else wrote it on this phone (privacy.ts, `asGuest`) */
   guest?: true;
   waiting?: { offerId?: string; private?: true };
-  /** a food line said without internet: logged by itself once there is some (`catchUp`) */
+  /** a food line that couldn't be read yet (no internet, Claude busy): logged by itself as soon as it can be (`catchUp`) */
   later?: true;
+  /** it got no answer: why, for as long as it stands there with Try again */
+  failed?: string;
   /** where the photo they sent with it is kept on the phone */
   photo?: string;
 }
@@ -139,31 +142,70 @@ export interface Live {
 export type Answered = { ok: true; msg: Msg; redraw: string[] } | { ok: false; error: string; cause?: string; /** kept, and logged once there is internet */ later?: true };
 export type Applied = { ok: true } | { ok: false; reason: string };
 
+/** What the talk knows about the newest thing he said: what "undo", "no, 300 g", "yes" and "350" are about. */
+const NEWEST = ['pending', 'lastDid', 'lastActions', 'askedAmount', 'openPortion', 'openPick', 'lastLoggedSet', 'windowSet', 'lastMove'] as const;
+type Newest = Pick<Talk, (typeof NEWEST)[number]>;
+const newestOf = (t: Talk) => Object.fromEntries(NEWEST.map((k) => [k, t[k]])) as Newest;
+
 export function coachChat(o: ChatOptions) {
   const now = o.now ?? Date.now;
   let talk = o.kept.get<Talk>(CHAT_KEYS.talk, newTalk());
   let msgs = o.kept.get<Msg[]>(CHAT_KEYS.msgs, []);
   /** the newest answer as built, with its fact sheet: More needs it, so More is offered only under the newest answer this session */
   let last: { id: string; answer: Answer } | null = null;
-  let busy = false;
   let activeAbort: AbortController | null = null;
   /** One answer at a time: a line sent while another is being answered waits for its turn. */
-  let inLine = 0, before: Promise<void> = Promise.resolve();
+  let inLine = 0, before: Promise<void> = Promise.resolve(), sides: Promise<unknown> = before;
   const inTurn = async <R>(f: () => Promise<R>): Promise<R> => {
     const ahead = before;
     let done!: () => void;
     before = new Promise((r) => { done = r; });
     inLine++;
-    try { if (inLine > 1) await ahead; return await f(); } finally { inLine--; done(); }
+    try { if (inLine > 1) await ahead; return await f(); } finally { inLine--; settle(); done(); }
   };
   /**
-   * "3 eggs" while the Coach is still thinking about his week: a plain log the phone reads by itself doesn't wait for that.
-   * It is answered beside the talk, with no memory of what was said before, and joins the talk once it is saved.
+   * The talk goes by the order he said things in, not by the order the answers came in. A line answered beside a slower one
+   * before it leaves what it did here, until that older one is done; then the talk goes on from the newer line.
    */
-  const beside = (text: string): Talk | undefined => {
-    if (!inLine || talk.guest || talk.untrusted || talk.met?.open || talk.askedAmount || talk.openPick) return;
-    const own: Talk = { ...newTalk(), memoryContext: talk.memoryContext, lastLoggedSet: talk.lastLoggedSet, windowSet: talk.windowSet };
-    return onlyLogs(localCoachReply(o.engine(), own, text, now(), turnLanguage(text, o.lang(), talk.convo), { today: todayKey(), tz: o.tz() })) ? own : undefined;
+  let beyond: { of: string; newest: Newest; convo: CoachTurn[] } | undefined;
+  const placeOf = (id: string) => msgs.findIndex((x) => x.id === id);
+  function settle(next?: Msg) {
+    if (!beyond || (inLine > 0 && !(next && msgs.indexOf(next) > placeOf(beyond.of)))) return;
+    Object.assign(talk, beyond.newest);
+    beyond = undefined;
+    keep();
+  }
+  /** his line just before this one */
+  const lineBefore = (m: Msg) => msgs.slice(0, msgs.indexOf(m)).reverse().find((x) => x.role === 'me');
+  const waits = (m: Msg) => !!(m.waiting || m.later || m.failed);
+  /** When he said the line that made each change: the order "undo" goes by. A button counts from its tap, so it isn't here. */
+  const saidAt = () => new Map(msgs.flatMap((m, i) => { const line = msgs[i - 1]; return line?.role === 'me' ? (m.a?.did ?? []).filter((d) => d.actionId !== m.a!.offer?.id).map((d) => [d.actionId, line.at] as const) : []; }));
+  /** the lines the helper is reading right now, beside the talk */
+  const reading = new Map<string, Promise<unknown>>();
+  /**
+   * "3 eggs" while the Coach is still thinking about his week: a line to log doesn't wait for that. It is answered beside
+   * the talk, with no memory of what was said before, and joins the talk once it is saved. So do "undo" and "no, 300 g"
+   * right after such a line, which are about that one. `helper`: the silent helper reads it, and a NO sends it to the Coach.
+   */
+  const beside = (m: Msg): { own: Talk; helper?: true } | undefined => {
+    if (!inLine || talk.guest || talk.untrusted || talk.met?.open || talk.askedAmount) return;
+    const at = beyond && lineBefore(m)?.id === beyond.of ? beyond : undefined;
+    const own: Talk = { ...newTalk(), memoryContext: talk.memoryContext, lastLoggedSet: talk.lastLoggedSet, windowSet: talk.windowSet, ...(at ? { ...at.newest, convo: at.convo } : {}) };
+    const lang = turnLanguage(m.text, o.lang(), talk.convo), local = localCoachReply(o.engine(), own, m.text, now(), lang, { today: todayKey(), tz: o.tz(), saidAt: saidAt() });
+    if (local) return onlyLogs(local) || (at && setsRight(local)) ? { own } : undefined;
+    return o.quick && !m.photo && !asGuest(m.text, talk.guest) && quickQuestion({ e: o.engine(), talk: own, now: now(), tz: o.tz(), lang, today: todayKey(), noKey: false }, m.text) ? { own, helper: true } : undefined;
+  };
+  /** An older line read on its own: with nothing of the talk since, only what the Coach had just asked when he said it. */
+  const alone = (m: Msg): Talk => {
+    const q = msgs[msgs.indexOf(m) - 1];
+    return { ...newTalk(), memoryContext: talk.memoryContext, convo: q && q.role !== 'me' ? [{ role: 'coach', text: q.text }] : [] };
+  };
+  /** Said on its own this is something to log, or it came with a photo: it never ends without a word, and it belongs to the moment he said it. */
+  const toLog = (m: Msg): boolean => {
+    if (m.photo) return true;
+    if (m.transient) return false;
+    const e = o.engine(), own = newTalk(), lang = turnLanguage(m.text, o.lang(), talk.convo), today = dayAt(m.at);
+    return onlyLogs(localCoachReply(e, own, m.text, m.at, lang, { today, tz: o.tz() })) || !!quickQuestion({ e, talk: own, now: m.at, tz: o.tz(), lang, today, noKey: false }, m.text);
   };
   /** a message whose Undo, Apply or More is on its way: a second tap waits for the first (a double tap must never apply twice) */
   const working = new Set<string>();
@@ -175,7 +217,7 @@ export function coachChat(o: ChatOptions) {
     if (cut > 0 && archive(o.kept, msgs.slice(0, cut).filter((m) => !m.transient))) { o.onPrune?.(msgs.slice(0, cut).map((m) => m.id)); msgs = msgs.slice(cut); }
     // the pages and food entries behind an answer (for a thumbs-down) stay on the 20 newest messages only: storage stays small
     msgs.slice(0, -20).forEach((m) => { if (m.a?.web?.p) delete m.a.web.p; if (m.a?.fd) delete m.a.fd; if (m.a?.lk) delete m.a.lk; });
-    o.kept.put(CHAT_KEYS.talk, talk);
+    o.kept.put(CHAT_KEYS.talk, beyond ? { ...talk, ...beyond.newest } : talk);
     o.kept.put(CHAT_KEYS.msgs, persistMsgs());
   };
   const card = (id: string) => msgs.find((x) => x.id === id)?.a;
@@ -204,10 +246,8 @@ export function coachChat(o: ChatOptions) {
     try { return await f(); } finally { working.delete(id); }
   };
 
-  const todayKey = () => {
-    const e = o.engine();
-    return dayKeyAt(now(), o.tz(), e.all('settings')[0]?.dayStartHour ?? 0);
-  };
+  const dayAt = (at: number) => dayKeyAt(at, o.tz(), o.engine().all('settings')[0]?.dayStartHour ?? 0);
+  const todayKey = () => dayAt(now());
 
   /** An earlier change was taken back (or brought back) by another line: its own line shows it. Returns the messages it is on. */
   const markUndone = (actionId: string, undone: boolean): string[] => msgs.flatMap((m) => {
@@ -272,12 +312,19 @@ export function coachChat(o: ChatOptions) {
       return { ok: true as const };
     });
 
+  /** The Coach says something by itself: "yes", "8" and "undo" are about that from now on. */
+  const speaks = (text: string, offer?: Offer) => {
+    last = null;
+    talk.lastDid = [];
+    for (const k of ['lastActions', 'askedAmount', 'openPortion', 'openPick'] as const) delete talk[k];
+    talk.pending = offer ? [offer] : [];
+    talk.convo = [...talk.convo, { role: 'coach' as const, text }].slice(-24);
+  };
   /** Words of the Coach's that need no AI: into the talk like an answer. */
   const says = (text: string, first: string, ask?: Mark, offer?: Offer): Msg => {
     const m: Msg = { id: newId('c'), role: 'co', text, at: now(), a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did: [], ...(offer ? { offer } : {}), ...(ask ? { ask } : {}), slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang: o.lang(), first } };
-    last = null;
     if (ask || talk.met) talk.met = metAfter(o.engine().allRecords(), talk.met, { ...(ask ? { ask } : {}), wrote: false }, todayKey());
-    talk.convo = [...talk.convo, { role: 'coach' as const, text }].slice(-24);
+    speaks(text, offer);
     msgs.push(m);
     keep();
     return m;
@@ -293,7 +340,7 @@ export function coachChat(o: ChatOptions) {
 
   const noticed = () => o.kept.get<Noticed>(CHAT_KEYS.noticed, { told: {}, cold: {} });
   /** What the Coach brought up on an earlier day and nobody answered goes, so the talk never fills up with its questions. */
-  const unanswered = () => { const was = noticed(), tail = msgs.at(-1); return !busy && tail?.a?.first && tail.id === was.msg && was.day !== todayKey() && !tail.a.offer?.applied ? tail : undefined; };
+  const unanswered = () => { const was = noticed(), tail = msgs.at(-1); return !inLine && tail?.a?.first && tail.id === was.msg && was.day !== todayKey() && !tail.a.offer?.applied ? tail : undefined; };
   const dropUnanswered = () => {
     const was = noticed(), tail = unanswered();
     if (!tail) return;
@@ -307,7 +354,7 @@ export function coachChat(o: ChatOptions) {
   /** The Coach's own first words of the day, with a button when the app can do it. Not in a workout, not in a talk that is going on. */
   const speakFirst = (): Msg | null => {
     const e = o.engine(), today = todayKey(), tail = msgs.at(-1), was = noticed();
-    if (talk.guest || busy || tail?.waiting || was.day === today || e.all('settings')[0]?.coachFirst === 'off') return null;
+    if (talk.guest || inLine || tail?.waiting || was.day === today || e.all('settings')[0]?.coachFirst === 'off') return null;
     // a question of an answer from a moment ago is still on the table, a button of it a while longer
     if (tail && now() - tail.at < (talk.pending.length || talk.askedAmount ? 6 : 0.5) * 3_600_000) return null;
     const lang = o.lang(), env = { today, now: now(), tz: o.tz(), lang };
@@ -327,8 +374,6 @@ export function coachChat(o: ChatOptions) {
     const ops = notice.steps && made(notice.steps), offer = ops && { id: newId(), label: ops.label, proposal: { name: 'change_plan' as const, steps: notice.steps!, stamp: planStamp(records, ops.ops) } };
     refreshMemoryContext(talk, e, today);
     if (met) talk.met = met;
-    talk.lastDid = []; delete talk.lastActions; delete talk.askedAmount; delete talk.openPortion;
-    talk.pending = offer ? [offer] : [];
     const m = says(notice.text, notice.id, notice.ask, offer);
     o.kept.put(CHAT_KEYS.noticed, { ...kept, msg: m.id });
     return m;
@@ -336,7 +381,7 @@ export function coachChat(o: ChatOptions) {
 
   /** The answers to tap under the newest message, when it is a question of the first talk: fixed words, in the language the question was asked in. */
   const picks = (id: string): { topic: Topic; picks: string[]; many: boolean; start: boolean } | undefined => {
-    const m = msgs.at(-1), ask = m?.id === id && !busy && !talk.guest ? m.a?.ask : undefined;
+    const m = msgs.at(-1), ask = m?.id === id && !inLine && !talk.guest ? m.a?.ask : undefined;
     if (!ask || ask === 'later' || ask === 'done') return;
     const x = toAsk(o.engine().allRecords(), talk.met), q = QUESTIONS[ask];
     return { topic: ask, picks: q.picks?.[m!.a!.lang ?? o.lang()] ?? [], many: !!q.many, start: !!x?.going };
@@ -351,25 +396,35 @@ export function coachChat(o: ChatOptions) {
   const runAnswer = async (
     text: string,
     onTier?: (tier: Tier, model: string) => void,
-    opts: { forceTier?: Tier; requestId?: string; at?: number } & Live = {},
+    opts: { forceTier?: Tier; requestId?: string; quick?: 'only' | 'done' } & Live = {},
     own?: Talk,
-  ): Promise<Answered> => {
-    const controller = new AbortController(), main = talk;
-    if (!own) { busy = true; activeAbort = controller; }
-    const talking = own ?? talk;
-    const earlier = talking.convo.slice();
-    const offered = talking.pending.slice();
-    const lang = o.lang();
+  ): Promise<Answered | { ok: false; passed: true; error: '' }> => {
+    const controller = new AbortController();
+    if (!own) activeAbort = controller;
     const pendingMe = opts.requestId
       ? msgs.find((x) => x.id === opts.requestId && x.role === 'me')
       : [...msgs].reverse().find((x) => x.role === 'me' && x.waiting);
-    const requestId = opts.requestId ?? pendingMe?.id ?? newId('req'), said = opts.at ?? now();
+    const talking = own ?? talk;
+    if (!own && pendingMe) settle(pendingMe);
+    // his line before this one isn't logged yet: "undo" is about that one, and "no, 300 g" about nothing before it
+    const before = !own && pendingMe ? lineBefore(pendingMe) : undefined, open = before && (before.later || (before.failed && toLog(before))) ? before : undefined;
+    if (open) { talk.lastDid = []; delete talk.lastActions; }
+    const dropped = open && undoesLine(text, open.text) ? open : undefined;
+    const earlier = talking.convo.slice();
+    const offered = talking.pending.slice();
+    const lang = o.lang();
+    const requestId = opts.requestId ?? pendingMe?.id ?? newId('req');
+    // a line to log belongs to the moment he said it, also when it is read hours later or tried again the next day
+    const said = pendingMe && now() - pendingMe.at > 60_000 && toLog(pendingMe) ? pendingMe.at : now();
+    // tried again: on its way like a new one, so the app closing in the middle finds what it saved (`recoverPending`)
+    if (pendingMe && (pendingMe.later || pendingMe.failed)) { pendingMe.waiting ??= {}; delete pendingMe.failed; keep(); }
     let r: Awaited<ReturnType<typeof send>>, cause: string | undefined;
     try {
       const photo = await inFront(pendingMe?.id);
       r = await send(o.engine(), talking, text, {
         ask: o.ask, now: said, tz: o.tz(), lang, onTier,
-        ...(o.quick ? { quick: o.quick } : {}),
+        ...(o.quick && opts.quick !== 'done' ? { quick: o.quick } : {}), ...(opts.quick === 'only' ? { quickOnly: true as const } : {}),
+        ...(dropped ? { dropped: true as const } : {}), saidAt: saidAt(),
         ...(opts.onFoods ? { onFoods: opts.onFoods } : {}),
         requestId, signal: controller.signal,
         ...(o.hasKey && !o.hasKey() ? { noKey: true } : {}),
@@ -389,18 +444,33 @@ export function coachChat(o: ChatOptions) {
       r = { ok: false, error: lang === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 };
     } finally {
       if (activeAbort === controller) activeAbort = null;
-      if (!own) busy = false;
     }
     if (!r.ok) {
-      // a food line with no internet stays, and is logged when there is some
-      const later = !!pendingMe && (r.later || (!!pendingMe.later && !!r.offline));
-      if (pendingMe?.waiting || pendingMe?.later) { delete pendingMe.waiting; if (later) pendingMe.later = true; else delete pendingMe.later; keep(); }
       spend(r.usd, 0);
+      if (r.passed) return { ok: false, passed: true, error: '' };
+      const stopped = controller.signal.aborted;
+      // nothing he said is lost without a word: a food line waits for a better moment, any other stands there with Try again
+      const later = !!pendingMe && !stopped && !!(r.later || (pendingMe.later && !(r.usd > 0 && !r.offline)));
+      if (pendingMe) {
+        delete pendingMe.waiting; delete pendingMe.later; delete pendingMe.failed;
+        if (later) pendingMe.later = true; else pendingMe.failed = r.error;
+        keep();
+      }
       if (later) return { ok: false, error: r.error, later: true };
       return { ok: false, error: r.error, ...(cause ? { cause } : {}) };
     }
-    if (pendingMe) { delete pendingMe.waiting; delete pendingMe.later; }
-    if (own && main === talk) Object.assign(talk, { convo: [...talk.convo, ...own.convo.slice(-2)], lastLoggedSet: own.lastLoggedSet, windowSet: own.windowSet });
+    if (pendingMe) { delete pendingMe.waiting; delete pendingMe.later; delete pendingMe.failed; }
+    if (dropped) { delete dropped.later; delete dropped.failed; }
+    if (own) {
+      const at = pendingMe ? msgs.indexOf(pendingMe) : -1, since = msgs.slice(at + 1).filter((x) => x.role === 'me');
+      // an older line that comes back as a question moves down with it: he sees it there, and his next words answer it
+      const asks = !!pendingMe && since.length > 0 && !r.answer.shown.did.length;
+      if (asks) { msgs.splice(at, 1); msgs.push(pendingMe!); }
+      talk.convo = [...talk.convo, ...own.convo.slice(-2)];
+      talk.repliedTo = own.repliedTo;
+      // the newest thing he said, or something older that was only now read: that never becomes "the last thing"
+      if (pendingMe && (asks || since.every(waits))) beyond = { of: pendingMe.id, newest: newestOf(own), convo: own.convo.slice(-2) };
+    }
     const a = r.answer;
     spend(a.usd, 1);
     const m: Msg = {
@@ -441,6 +511,76 @@ export function coachChat(o: ChatOptions) {
     return { ok: true, msg: m, redraw: [...redraw].filter((id) => id !== m.id) };
   };
 
+  /** what an app that was closed in the middle left behind; the Coach opening and the app starting ask for it at the same moment */
+  let recovering: Promise<Msg[]> | undefined;
+  const recover = async (): Promise<Msg[]> => {
+    // an answer still running in this app (the Coach closed and opened again meanwhile) stores its own result: leave its
+    // waiting mark alone, or a crash after its writes but before its answer would lose the receipt (Codex, 13 Dec)
+    if (talk.guest || inLine) return [];
+    const e = o.engine();
+    const added: Msg[] = [];
+    let changed = false;
+    const lang = o.lang();
+    const da = lang === 'da';
+    // 1. Interrupted message whose engine writes already committed (the whole action log is read only then)
+    for (const interrupted of msgs.filter((m) => m.role === 'me' && m.waiting)) {
+      const offerId = interrupted.waiting!.offerId;
+      const matches = (await e.allActions()).filter((a) => a.source === 'coach' && (a.id.startsWith(`${interrupted.id}.action.`) || (offerId && a.id === offerId)));
+      const did: Card['did'] = [];
+      for (const a of matches) {
+        const verified = await savedReceipt(e, a.id);
+        if (verified && 'did' in verified && !msgs.some((row) => row.a?.did.some((d) => d.actionId === verified.did.actionId))) {
+          did.push({ actionId: verified.did.actionId, label: verified.did.label });
+        }
+      }
+      delete interrupted.waiting;
+      changed = true;
+      if (did.length) {
+        delete interrupted.later;
+        const rec: Msg = {
+          id: `verified.${did[0].actionId}`, role: 'co', at: now(),
+          text: da ? 'Her er din gemte kvittering.' : 'Here is your saved receipt.',
+          a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did, slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang },
+        };
+        msgs.splice(msgs.indexOf(interrupted) + 1, 0, rec);
+        added.push(rec);
+        // "no, 250 ml" is about this change now, not the one before it
+        if (talk.repliedTo !== interrupted.id && msgs.slice(msgs.indexOf(interrupted) + 1).every((x) => x.role !== 'me' || waits(x))) {
+          talk.convo = [...talk.convo, { role: 'person', text: interrupted.text }, { role: 'coach', text: did.map((d) => d.label).join('; ') }];
+          talk.pending = [];
+          talk.lastDid = matches.filter((a) => did.some((d) => d.actionId === a.id)).map((a) => a.type.replace(/^coach\./u, '') as Proposal['name']);
+          talk.lastActions = did.map((d) => d.actionId);
+          delete talk.askedAmount;
+        }
+      // the app closed before it had its answer: a food line is read as soon as it can be, anything else stands there with Try again
+      } else if (!interrupted.later && !interrupted.transient) {
+        const own = alone(interrupted);
+        if (o.quick && !interrupted.photo && quickQuestion({ e, talk: own, now: interrupted.at, tz: o.tz(), lang, today: dayAt(interrupted.at), noKey: false }, interrupted.text)) interrupted.later = true;
+        else interrupted.failed = da ? 'Appen lukkede, før jeg nåede at svare.' : 'The app closed before I could answer.';
+      }
+    }
+    // 2. Offer whose Apply committed to DB right before the screen closed
+    for (const m of msgs) {
+      const offer = m.a?.offer;
+      if (!offer || offer.applied) continue;
+      const verified = await savedReceipt(e, offer.id);
+      if (verified && 'did' in verified) {
+        offer.applied = true;
+        if (!m.a!.did.some((d) => d.actionId === verified.did.actionId)) {
+          m.a!.did.push({ actionId: verified.did.actionId, label: verified.did.label });
+        }
+        if (talk.pending.some((x) => x.id === offer.id)) {
+          talk.pending = [];
+          talk.lastDid = [offer.proposal.name];
+          talk.lastActions = [offer.id];
+        }
+        changed = true;
+      }
+    }
+    if (changed) keep();
+    return added;
+  };
+
   return {
     get msgs(): readonly Msg[] { return msgs; },
     /** an answer is on its way: a new message waits its turn, and the talk can't be cleared under it (Codex, PR #144) */
@@ -458,7 +598,7 @@ export function coachChat(o: ChatOptions) {
     canAnswerLocally(text: string): boolean {
       const e = o.engine();
       const lang = turnLanguage(text, o.lang(), talk.convo);
-      return !!localCoachReply(e, talk, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: !!o.hasKey && !o.hasKey() });
+      return !!localCoachReply(e, talk, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: !!o.hasKey && !o.hasKey(), saidAt: saidAt() });
     },
 
     /** Cancel an in-flight model call. */
@@ -483,27 +623,40 @@ export function coachChat(o: ChatOptions) {
      * that changed: the one that loses its More button, and any whose Apply the person accepted in words.
      */
     answer(text: string, onTier?: (tier: Tier, model: string) => void, live: Live = {}): Promise<Answered> {
-      const opts = { ...live, ...(live.of ? { requestId: live.of } : {}) }, own = live.of ? beside(text) : undefined;
-      if (!own) return inTurn(() => runAnswer(text, onTier, opts));
+      const opts = { ...live, ...(live.of ? { requestId: live.of } : {}) }, m = live.of ? msgs.find((x) => x.id === live.of) : undefined;
+      const inOrder = (own?: Talk, quick?: 'done') => inTurn(async () => {
+        // "undo" right after a line the helper still reads is about that line
+        await reading.get((m && lineBefore(m)?.id) ?? '');
+        return (await runAnswer(text, onTier, { ...opts, ...(quick ? { quick } : {}) }, own)) as Answered;
+      });
+      // Try again on an older line: the talk has gone on since, so it is read on its own
+      if (m?.failed && msgs.slice(msgs.indexOf(m) + 1).some((x) => x.role === 'me') && toLog(m)) return inOrder(alone(m));
+      const side = m && !m.failed && !m.later ? beside(m) : undefined;
+      if (!side) return inOrder();
       inLine++;
-      return runAnswer(text, onTier, opts, own).finally(() => { inLine--; });
+      const run = () => runAnswer(text, onTier, { ...opts, ...(side.helper ? { quick: 'only' as const } : {}) }, side.own).finally(() => { inLine--; settle(); });
+      // the phone's own go one after the other: the same line twice in a moment is seen, and asked about
+      const p = side.helper ? run() : sides.then(run, run);
+      if (side.helper) { reading.set(m!.id, p); void p.finally(() => reading.delete(m!.id)); } else sides = p;
+      return p.then((r) => ('passed' in r ? inOrder(undefined, 'done') : r));
     },
 
-    /** food lines waiting for internet */
+    /** food lines waiting to be read */
     get later(): number { return msgs.filter((m) => m.later).length; },
-    /** Logs the food lines said without internet, on the day and time they were said. Stops at the first that still can't get through. */
+    /** Logs the food lines that waited, on the day and time they were said. Stops at the first that still can't get through. */
     async catchUp(live: Live = {}): Promise<Answered[]> {
       const done: Answered[] = [];
       for (const m of msgs.filter((x) => x.later)) {
         if (inLine) break;
-        const r = await inTurn(() => runAnswer(m.text, undefined, { ...live, requestId: m.id, at: m.at }));
+        const r = await inTurn(async () => (m.later ? (await runAnswer(m.text, undefined, { ...live, requestId: m.id }, alone(m))) as Answered : undefined));
+        if (!r) continue; // he took it back meanwhile
         if (!r.ok && r.later) break;
         done.push(r);
       }
       return done;
     },
 
-    /** The weights of a logged line meant raw instead of cooked, or back: the old entry goes and the new one takes its place, time and Undo. */
+    /** The weights of a logged line meant raw instead of cooked, or back: the new entry takes the old one's place, time and Undo. */
     swap: (id: string, actionId: string): Promise<'swapped' | 'changed' | 'failed' | 'none'> =>
       once(`${id}:undo:${actionId}`, 'none' as const, async () => {
         const m = msgs.find((x) => x.id === id), d = m?.a?.did.find((x) => x.actionId === actionId), s = d?.swap;
@@ -511,10 +664,11 @@ export function coachChat(o: ChatOptions) {
         const e = o.engine(), env = { now: s.at, tz: o.tz(), lang: m!.a!.lang ?? o.lang() };
         const c = check(s.p, 'command', { records: e.allRecords(), ...env });
         if (!c.ok) return 'failed' as const;
-        const gone = await e.undo(actionId, { source: 'coach' });
-        if (gone.status !== 'saved') return gone.status === 'conflict' ? 'changed' as const : 'failed' as const;
+        // the new one first: whatever goes wrong halfway, what he ate stays in the log
         const r = await apply(e, c, newId('swap'), env);
-        if (!('did' in r)) { d.undone = true; keep(); return 'failed' as const; }
+        if (!('did' in r)) return 'failed' as const;
+        const gone = await e.undo(actionId, { source: 'coach' });
+        if (gone.status !== 'saved') { await e.undo(r.did.actionId, { source: 'coach' }); return gone.status === 'conflict' ? 'changed' as const : 'failed' as const; }
         const i = talk.lastActions?.indexOf(actionId) ?? -1;
         if (i >= 0) talk.lastActions![i] = r.did.actionId;
         Object.assign(d, { actionId: r.did.actionId, label: r.did.label, swap: { ...s, to: s.to === 'raw' ? 'cooked' : 'raw', p: s.back, back: s.p } });
@@ -569,7 +723,7 @@ export function coachChat(o: ChatOptions) {
     /** Opening an idle talk: a check-in they agreed to comes first; else the one thing worth bringing up today (notice.ts). Returns the added message, or null. */
     async checkInOnOpen(): Promise<Msg | null> {
       dropUnanswered();
-      const idle = () => !talk.guest && !busy && !msgs.at(-1)?.waiting && !talk.pending.length && !talk.askedAmount;
+      const idle = () => !talk.guest && !inLine && !msgs.at(-1)?.waiting && !talk.pending.length && !talk.askedAmount;
       if (!idle()) return speakFirst();
       const e = o.engine();
       let added: Msg | null = null;
@@ -578,10 +732,7 @@ export function coachChat(o: ChatOptions) {
         if (msgs.some((m) => m.id === item.id)) return true;
         refreshMemoryContext(talk, e, todayKey());
         const question: Msg = { id: item.id, role: 'checkIn', text: item.text, at: now() };
-        last = null;
-        talk.lastDid = [];
-        delete talk.lastActions;
-        talk.convo = [...talk.convo, { role: 'coach' as const, text: item.text }].slice(-24);
+        speaks(item.text);
         msgs.push(question);
         keep();
         added = question;
@@ -597,14 +748,11 @@ export function coachChat(o: ChatOptions) {
      */
     lead(text: string): Msg | null {
       const t = text.trim();
-      if (!t || talk.guest || busy) return null;
+      if (!t || talk.guest || inLine) return null;
       const tail = msgs.at(-1);
       if (tail?.role === 'lead' && tail.text === t) return null;
       const m: Msg = { id: newId('lead'), role: 'lead', text: t, at: now() };
-      last = null;
-      talk.lastDid = [];
-        delete talk.lastActions;
-      talk.convo = [...talk.convo, { role: 'coach' as const, text: t }].slice(-24);
+      speaks(t);
       msgs.push(m);
       keep();
       return m;
@@ -623,69 +771,9 @@ export function coachChat(o: ChatOptions) {
     },
 
     /** Recover any action receipts committed just before an app crash or close, so receipts appear with Undo and offers can't double-apply. */
-    async recoverPending(): Promise<Msg[]> {
-      // an answer still running in this app (the Coach closed and opened again meanwhile) stores its own result: leave its
-      // waiting mark alone, or a crash after its writes but before its answer would lose the receipt (Codex, 13 Dec)
-      if (talk.guest || inLine) return [];
-      const e = o.engine();
-      const added: Msg[] = [];
-      let changed = false;
-      const lang = o.lang();
-      const da = lang === 'da';
-      // 1. Interrupted message whose engine writes already committed (the whole action log is read only then)
-      for (const interrupted of msgs.filter((m) => m.role === 'me' && m.waiting)) {
-        const offerId = interrupted.waiting!.offerId;
-        const matches = (await e.allActions()).filter((a) => a.source === 'coach' && (a.id.startsWith(`${interrupted.id}.action.`) || (offerId && a.id === offerId)));
-        const did: Card['did'] = [];
-        for (const a of matches) {
-          const verified = await savedReceipt(e, a.id);
-          if (verified && 'did' in verified && !msgs.some((row) => row.a?.did.some((d) => d.actionId === verified.did.actionId))) {
-            did.push({ actionId: verified.did.actionId, label: verified.did.label });
-          }
-        }
-        delete interrupted.waiting;
-        changed = true;
-        if (did.length) {
-          const rec: Msg = {
-            id: `verified.${did[0].actionId}`, role: 'co', at: now(),
-            text: da ? 'Her er din gemte kvittering.' : 'Here is your saved receipt.',
-            a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did, slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang },
-          };
-          msgs.splice(msgs.indexOf(interrupted) + 1, 0, rec);
-          added.push(rec);
-          // "no, 250 ml" is about this change now, not the one before it
-          if (talk.repliedTo !== interrupted.id) {
-            talk.convo = [...talk.convo, { role: 'person', text: interrupted.text }, { role: 'coach', text: did.map((d) => d.label).join('; ') }];
-            talk.pending = [];
-            talk.lastDid = matches.filter((a) => did.some((d) => d.actionId === a.id)).map((a) => a.type.replace(/^coach\./u, '') as Proposal['name']);
-            talk.lastActions = did.map((d) => d.actionId);
-            delete talk.askedAmount;
-          }
-        // a food line the app closed on before it was read is still a food line
-        } else if (o.quick && !interrupted.photo && !interrupted.transient && quickQuestion({ e, talk, now: interrupted.at, tz: o.tz(), lang, today: dayKeyAt(interrupted.at, o.tz(), e.all('settings')[0]?.dayStartHour ?? 0), noKey: false }, interrupted.text)) interrupted.later = true;
-      }
-      // 2. Offer whose Apply committed to DB right before the screen closed
-      for (const m of msgs) {
-        const offer = m.a?.offer;
-        if (!offer || offer.applied) continue;
-        const verified = await savedReceipt(e, offer.id);
-        if (verified && 'did' in verified) {
-          offer.applied = true;
-          if (!m.a!.did.some((d) => d.actionId === verified.did.actionId)) {
-            m.a!.did.push({ actionId: verified.did.actionId, label: verified.did.label });
-          }
-          if (talk.pending.some((x) => x.id === offer.id)) {
-            talk.pending = [];
-            talk.lastDid = [offer.proposal.name];
-            talk.lastActions = [offer.id];
-          }
-          changed = true;
-        }
-      }
-      if (changed) keep();
-      return added;
+    recoverPending(): Promise<Msg[]> {
+      return (recovering ??= recover().finally(() => { recovering = undefined; }));
     },
-
     /** A thumb on an answer, with the whole turn kept for the exam (feedback.ts). A second rating replaces the first. */
     rate(id: string, thumb: 'up' | 'down', note?: string) {
       const m = msgs.find((x) => x.id === id);
@@ -709,8 +797,10 @@ export function coachChat(o: ChatOptions) {
     /** A new conversation. False while an answer is on its way: it would land, and could act, in the new talk. */
     reset(): boolean {
       if (inLine) return false;
-      if (!archive(o.kept, persistMsgs())) return false; // could not be kept first: nothing is cleared
-      talk = { ...newTalk(), ...(talk.met ? { met: talk.met } : {}) }; msgs = []; last = null; keep();
+      // a food line that still waits to be logged goes along, else it would be put away unread
+      const still = msgs.filter((m) => m.later);
+      if (!archive(o.kept, persistMsgs().filter((m) => !m.later))) return false; // could not be kept first: nothing is cleared
+      talk = { ...newTalk(), ...(talk.met ? { met: talk.met } : {}) }; msgs = still; last = null; keep();
       return true;
     },
 

@@ -93,9 +93,9 @@ describe('a food line the phone can’t read for sure', () => {
 });
 
 describe('one big food with no amount', () => {
-  const lasagne = helper('Lasagne|?||350|dinner');
+  const evening = async () => { const s = await setup(helper('Lasagne|?||350|dinner')); s.c.tick(8 * 3_600_000); return s; };
   it.each(['yes', 'a normal one', 'just a normal portion', 'en normal portion'])('asks once, with a normal portion on a button; “%s” takes it', async (yes) => {
-    const s = await setup(lasagne), r = await s.say('lasagne for dinner');
+    const s = await evening(), r = await s.say('lasagne for dinner');
     expect(s.eaten()).toHaveLength(0);
     expect(r.ok && r.answer.shown).toMatchObject({ text: 'About how many grams of lasagne? A normal portion is around 350 g.', offers: [{ proposal: { name: 'log_foods' } }] });
     await s.say(yes);
@@ -103,7 +103,7 @@ describe('one big food with no amount', () => {
     expect(s.coached()).toBe(0);
   });
   it.each(['450', '450 g', 'like 450 grams', 'I think around 450 g', 'cirka 450 gram tror jeg'])('and an answer in grams: %s', async (answer) => {
-    const s = await setup(lasagne);
+    const s = await evening();
     await s.say('lasagne for dinner'); await s.say(answer);
     expect(weights(s.eaten())).toEqual([450]);
     expect(s.coached()).toBe(0);
@@ -131,7 +131,9 @@ describe('what the Coach still gets', () => {
     const seen: string[] = [], s = await setup(helper('NO', seen));
     s.talk.convo.push({ role: 'coach', text: 'What do you usually eat before training?' });
     await s.say('rice and chicken mostly');
-    expect([seen.length, s.coached()]).toEqual([0, 1]);
+    // the helper sees what was asked, and says NO
+    expect([seen.length, s.coached(), s.eaten().length]).toEqual([1, 1, 0]);
+    expect(seen[0]).toContain('Their coach had just asked: What do you usually eat before training?\nLine: rice and chicken mostly');
   });
 });
 
