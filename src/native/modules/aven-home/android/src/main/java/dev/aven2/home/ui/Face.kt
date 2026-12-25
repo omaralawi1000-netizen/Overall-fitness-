@@ -57,6 +57,8 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
 
   /** Longer stretches of time, once its page has asked for them; which one he is at (0: only this widget). */
   var far: Far? = null; var at = 0f; private val stretch get() = if (at > 0.001f || picked > 0.001f) far else null
+  /** While he changes them the mark of a corner lies at the left of a widget on the right side: the words down there make room for it. */
+  var aside = 0f
   /** How much of its words has made way for one day of it that he points at (Pick.kt). */
   var picked = 0f; private val mine get() = (1 - sm(0f, 0.45f, at)) * (1 - sm(0f, 0.40f, picked))
   /** What it says of its own stretch of time: it goes when he steps back to a longer one, and theirs come. */
@@ -91,13 +93,13 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   protected fun besideName(wide: Float) = max(rest - wide, 42 + name.w * 15 / 28 + 10)
   /** The number and its unit, the same in every widget. */
   protected fun pair(pen: Pen, v: Words, u: Words, h: Float, p: Float, gap: Float = 5f, two: Boolean = twice, more: Words? = null, y: Float = valueY(h, two)) {
-    val s = 22 / v.style.size; val q = fast(p); counted(pen) { pen.put(v, mix(18f, spots.number[0], p), mix(y, spots.number[1], q), Tone.INK, 1f, mix(s, 1f, p)) }
-    val x = mix(18 + v.w * s + (if (u.text == "%") 3f else gap), spots.number[0] + v.w + 8, p) + push; val uy = mix(y + 6, spots.unit[1], q); val us = mix(0.7f, 1f, p); pen.put(u, x, uy, Tone.INK2, 1f, us)
+    val s = 22 / v.style.size; val q = fast(p); counted(pen) { pen.put(v, mix(18f + aside, spots.number[0], p), mix(y, spots.number[1], q), Tone.INK, 1f, mix(s, 1f, p)) }
+    val x = mix(18 + aside + v.w * s + (if (u.text == "%") 3f else gap), spots.number[0] + v.w + 8, p) + push; val uy = mix(y + 6, spots.unit[1], q); val us = mix(0.7f, 1f, p); pen.put(u, x, uy, Tone.INK2, 1f, us)
     if (more != null) { val all = kit.words("${u.text} ${more.text}", "unit").w; val fits = if (18 + v.w * s + gap + all * 0.7f <= (screen - 40) / 2 - 16) 1f else 0f; pen.put(more, x + (all - more.w) * us, uy, Tone.INK2, comes(on(fits, fits, 1f, 1f), p), us) }   // the rest of its words: not on a half-wide one where they would come too near its edge
   }
   /** How it compares: under the number in the square, on the right of it where there is room. On the page the two stand under the number. */
   protected fun beside(pen: Pen, v: Words, u: Words, w: Float, h: Float, p: Float, two: Boolean = twice, unit: Float = on(0f, 0f, 1f, 1f)) {
-    val q = fast(p); val y = valueY(h, two); val s = by(14 / 22f, 16 / 22f, 14 / 22f, 14 / 22f); val su = 14 / 17f; val x0 = w - 18 - unit * (u.w * su + 4) - v.w * s; val x = by(18f, 18f, x0, x0); val y0 = by(y, secondY(h), y + 5.5f, y + 5.5f); val sub = spots.sub[1] + sink
+    val q = fast(p); val y = valueY(h, two); val s = by(14 / 22f, 16 / 22f, 14 / 22f, 14 / 22f); val su = 14 / 17f; val x0 = w - 18 - unit * (u.w * su + 4) - v.w * s; val x = by(18f + aside, 18f + aside, x0, x0); val y0 = by(y, secondY(h), y + 5.5f, y + 5.5f); val sub = spots.sub[1] + sink
     pen.put(v, mix(x, spots.sub[0], q), mix(y0, sub + 1, q), Tone.INK, comes(on(0f, 1f, 1f, 1f), p), mix(s, 17 / 22f, q))
     pen.put(u, mix(x + v.w * s + 4, spots.sub[0] + v.w * 17 / 22 + 5, q), mix(y0 + 0.5f, sub, q), Tone.INK2, comes(unit, p), mix(su, 1f, q))
   }

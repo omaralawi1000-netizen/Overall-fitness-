@@ -22,12 +22,12 @@ class Sleep(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "moon") {
     // he steps back to the week: the night grows small and becomes the last of its bars
     if (far { val t = clamp(at); val room = graph - 56; val b = last(at, w, room); there = 1 - sm(0.55f, 0.95f, t); x0 = mix(x0, b[0], t); x1 = mix(x1, b[0] + b[1], t); gy = mix(gy, hero + graph - 36 - b[2], t); rh = mix(rh, b[2] / 3, t); bh = mix(bh, b[2] / 3, t); bars(pen, w, hero + graph - 36, room, at, tone, Tone.SLEEP_OLD, 1f, there, x0, t) } && there <= 0f) { own(pen) {}; return }
     val whole = pen.all; val u = (x1 - x0) / slept
-    own(pen) { counted(pen) { pen.put(v, mix(18f, spots.number[0], p), mix(y0 - 30 * (1 - e), spots.number[1], p), Tone.INK, mix(sm(0.16f, 0.52f, p), 1f, e1), mix(s, 1f, p)) }
-    val q = fast(p); val nx = 18 + v.w * s + 6; val pw = pre.w * 14 / 17 + 3.5f; val ax = mix(18f, by(18f, 18f, nx + pw, nx + pw), e); val ay = mix(y0, by(y0, low, y0 + 6.5f, y0 + 6.5f), e); val fits = by(min(1f, (w - 34 - 16 * edit) / more.w), 1f, 1f, 1f); val size = mix(fits, by(16 / 22f, 16 / 22f, 14 / 22f, 14 / 22f), e)   // (in the small one it keeps clear of the edge, and of the mark at the corner while he changes his widgets)
+    own(pen) { counted(pen) { pen.put(v, mix(18f + aside, spots.number[0], p), mix(y0 - 30 * (1 - e), spots.number[1], p), Tone.INK, mix(sm(0.16f, 0.52f, p), 1f, e1), mix(s, 1f, p)) }
+    val q = fast(p); val nx = 18 + aside + v.w * s + 6; val pw = pre.w * 14 / 17 + 3.5f; val ax = mix(18f + aside, by(18f + aside, 18f + aside, nx + pw, nx + pw), e); val ay = mix(y0, by(y0, low, y0 + 6.5f, y0 + 6.5f), e); val fits = by(min(1f, (w - 34 - aside - 16 * edit) / more.w), min(1f, (w - 32 - aside) / more.w), 1f, 1f); val size = mix(fits, by(16 / 22f, 16 / 22f, 14 / 22f, 14 / 22f), e)   // (in the small one it keeps clear of the edge, and of the mark at the corner while he changes his widgets)
     said(pen) {
       pen.put(pre, nx + (24 - nx) * q, mix(y0 + 6.5f, spots.sub[1], q), Tone.INK2, sm(0.6f, 1f, e) * goes(on(0f, 0f, 1f, 1f), p, 0.25f), 14 / 17f)
       pen.put(more, mix(ax, spots.sub[0], q), mix(ay, spots.sub[1] + 1, q), Tone.INK, comes(mix(1f, on(0f, 1f, 1f, 1f), sm(0.2f, 0.7f, e)), p), mix(size, 17 / 22f, q))
-      val tx = ax + more.w * size + 4.5f; val ty = ay + mix(6.5f, -0.8f, e); pen.put(than, mix(by(tx, 18f, tx, tx), spots.sub[0] + more.w * 17 / 22 + 5, q), mix(by(ty, low, ty, ty), spots.sub[1], q), Tone.INK2, comes(mix(on(0f, 1f, 1f, 1f), on(0f, 0f, 1f, 1f), sm(0.2f, 0.6f, e)), p), mix(14 / 17f, 1f, p))
+      val tx = ax + more.w * size + 4.5f; val ty = ay + mix(6.5f, -0.8f, e); pen.put(than, mix(by(tx, 18f + aside, tx, tx), spots.sub[0] + more.w * 17 / 22 + 5, q), mix(by(ty, low, ty, ty), spots.sub[1], q), Tone.INK2, comes(mix(on(0f, 1f, 1f, 1f), on(0f, 0f, 1f, 1f), sm(0.2f, 0.6f, e)), p), mix(14 / 17f, 1f, p))
       saying(pen, say, h, p)
     } }
     pen.all = whole * (1 - sm(0f, 0.45f, at))

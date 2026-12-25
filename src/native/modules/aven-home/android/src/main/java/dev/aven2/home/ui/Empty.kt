@@ -8,7 +8,7 @@ class Empty(kit: Kit, o: JSONObject, sign: String, override val tone: Tone) : Fa
 
   override fun paint(pen: Pen, w: Float, h: Float, p: Float) {
     head(pen, p); fun at(q: Words) = h - 14 - q.h * SMALLER + low
-    pen.put(few, 18f, at(few), Tone.INK2, on(1f, 0f, 0f, 0f), SMALLER); pen.put(half, 18f, at(half), Tone.INK2, on(0f, 1f, 0f, 0f), SMALLER); pen.put(whole, 18f, at(whole), Tone.INK2, on(0f, 0f, 1f, 1f), SMALLER)
+    pen.put(few, 18f + aside, at(few), Tone.INK2, on(1f, 0f, 0f, 0f), SMALLER); pen.put(half, 18f + aside, at(half), Tone.INK2, on(0f, 1f, 0f, 0f), SMALLER); pen.put(whole, 18f, at(whole), Tone.INK2, on(0f, 0f, 1f, 1f), SMALLER)
   }
   private companion object { const val SMALLER = 0.72f }
 }

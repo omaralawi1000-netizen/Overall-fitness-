@@ -12,7 +12,7 @@
   "all": ["week", "sleep", "weight", "food", "steps", "heart"],
   "list": [{ "k": ["week"], "s": 2, "c": 0, "p": [] }, { "k": ["sleep"], "s": 0, "c": 0, "p": [] }, { "k": ["weight"], "s": 0, "c": 1, "p": [] }, { "k": ["food"], "s": 1, "c": 0, "p": [] }, { "k": ["steps"], "s": 1, "c": 1, "p": [] }],
   "edit": {
-    "sizes": ["Small", "Square", "Wide", "Big"], "move": "Put it where you want it", "wait": "Hold here to stack them", "stack": "Let go to stack them", "opens": "opens as", "pop": "Pop-up", "full": "Full screen", "fullShort": "Full",
+    "sizes": ["Small", "Square", "Wide", "Big"], "move": "Put it where you want it", "stack": "Let go to stack them", "opens": "opens as", "pop": "Pop-up", "full": "Full screen", "fullShort": "Full",
     "hint": ["Hold and drag to move", "Pull a corner to resize"], "add": "Add a widget", "more": "More widgets", "done": "Done"
   },
   "far": {

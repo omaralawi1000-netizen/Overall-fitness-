@@ -18,7 +18,7 @@ import kotlin.math.sin
 /** What is said while he changes his widgets. */
 class EditWords(o: JSONObject) {
   val sizes = o.getJSONArray("sizes").let { a -> List(a.length()) { a.getString(it) } }
-  val move: String = o.getString("move"); val wait: String = o.getString("wait"); val stack: String = o.getString("stack"); val opens: String = o.getString("opens"); val pop: String = o.getString("pop"); val full: String = o.getString("full"); val fullShort: String = o.getString("fullShort")
+  val move: String = o.getString("move"); val stack: String = o.getString("stack"); val opens: String = o.getString("opens"); val pop: String = o.getString("pop"); val full: String = o.getString("full"); val fullShort: String = o.getString("fullShort")
   val hint = o.getJSONArray("hint").let { it.getString(0) to it.getString(1) }; val add: String = o.getString("add"); val more: String = o.getString("more"); val done: String = o.getString("done")
 }
 
@@ -45,7 +45,7 @@ class EditBar(private val screen: HomeScreen) : Piece() {
   val chosen get() = screen.widgets.cells.let { c -> c.chosen?.takeIf { it in c.all && c.mode == 0 }?.id }
   fun step(dt: Float) {
     val t = words ?: return; val c = screen.widgets.cells; val f = screen.stage.frame; o = clamp(screen.stage.glass.v) * screen.widgets.lit * sm(0.35f, 1f, c.edit.v); if (!c.editing && c.edit.v <= 0f) return; val k = chosen; day = sm(0.3f, 0.7f, screen.stage.day.v); x = 14f; y = f.bar; wide = if (f.w <= 400) 142f else 186f
-    val on = c.over; val a = when { c.mode == Cells.MOVE -> if (on == null) t.move else if (c.armed) t.stack else t.wait; c.mode == Cells.SIZE -> t.sizes[c.act?.size ?: 0]; k != null -> screen.titleOf(k); else -> t.hint.first }; val b = if (c.mode != 0) null else if (k != null) t.opens else t.hint.second
+    val on = c.over; val a = when { c.mode == Cells.MOVE -> if (on != null && c.armed) t.stack else t.move; c.mode == Cells.SIZE -> t.sizes[c.act?.size ?: 0]; k != null -> screen.titleOf(k); else -> t.hint.first }; val b = if (c.mode != 0) null else if (k != null) t.opens else t.hint.second
     if (v.step(a, 0, true, dt) { Said(kit.words(a, "head3"), b?.let { kit.words(it, "toolSay") }) }) again(); if (k != null) { val to = if (k in c.pops) 0f else 1f; if (choice.v < 0.02f) pops.at(to) else pops.aim(to) }; choice.aim(if (k != null && !v.going) 1f else 0f); shows(v.seen, pops.v, choice.v, day, wide)
   }
   /** 1: as a pop-up, 2: as a whole page, 0: neither was tapped. */
@@ -106,22 +106,23 @@ class FacePiece(val id: String, face: Face, private val screen: HomeScreen) : Pi
   fun tell(v: Face, soft: Boolean) { turn.to(v, soft && o > 0.01f && cell !== screen.widgets.weigh.cell); again() }
   /** The place in the list it stands on now. */
   var cell: Cell? = null; private set
-  private var p = 0f; private var w = 0f; private var h = 0f; private var day = 1f; private var rest = 0f; private var edit = 0f; private var minus = 0f; private var grip = 0f; private var at = 0f; private var long = 34f; private var left = false; private val part = FloatArray(4)
+  private var p = 0f; private var w = 0f; private var h = 0f; private var day = 1f; private var rest = 0f; private var edit = 0f; private var own = 1f; private var minus = 0f; private var grip = 0f; private var at = 0f; private var long = 34f; private var left = false; private val part = FloatArray(4)
   fun gone() { o = 0f; cell = null }
   fun fresh() = again()
   /** Where what the small pop-up takes along stands on his weight's widget. */
   fun weight(pen: Pen) = (face as? Trend)?.stand(pen, part, w, h, screen.widgets.k, screen.stage.frame.w, rest)
   /** dx: how far it is slid aside in its stack; tools: may it show the minus and the corner. */
   fun on(c: Cell, dx: Float, tools: Boolean) {
-    cell = c; val s = screen.widgets; val e = clamp(s.cells.edit.v); val open = c === s.openedIn; val b = c.box; p = if (open) clamp(s.page.v) else 0f; size = if (open) s.scale else 1f; w = b[2] / size; h = c.high / size; rest = c.rest; day = sm(0.3f, 0.7f, screen.stage.day.v); edit = e; c.part.copyInto(part); face.at = if (open) screen.span.v else 0f; face.picked = if (open) screen.pick.v else 0f; val gone = c === s.weigh.cell; (face as? Trend)?.taken = gone
+    cell = c; val s = screen.widgets; val e = clamp(s.cells.edit.v); val open = c === s.openedIn; val b = c.box; p = if (open) clamp(s.page.v) else 0f; size = if (open) s.scale else 1f; w = b[2] / size; h = c.high / size; rest = c.rest; day = sm(0.3f, 0.7f, screen.stage.day.v); edit = e * (1 - sm(0.05f, 0.40f, s.cells.tray.v));   // behind the panel with the others the minus makes way for the widget's own sign again
+    c.part.copyInto(part); face.at = if (open) screen.span.v else 0f; face.picked = if (open) screen.pick.v else 0f; val gone = c === s.weigh.cell; (face as? Trend)?.taken = gone
     x = b[0] + dx; y = b[1] - if (open) s.rolled * size + s.lifted else 0f; o = if (open) clamp(screen.stage.glass.v) else c.o * c.said; if (dx != 0f) { from = max(0f, -dx); to = b[2] - max(0f, dx) } else { from = Float.NaN; to = Float.NaN }
     val k = s.cells; minus = 0f; grip = 0f; if (tools && e > 0f && !open) { if (k.all.size > 1 || c.keys.size > 1) minus = e * (if (k.mode != 0) 0.35f else 1f) * (1 - sm(0f, 0.3f, k.tray.v)); grip = e * if (k.mode == Cells.MOVE) 0.25f else 1f; at = clamp(c.mark.v); long = if (k.act === c && k.mode == Cells.SIZE) 40f else 34f; left = k.cornerLeft(c) }
-    shows(w, h, p, day, rest, edit, minus, grip, at, long, face.at, if (open) screen.pick.shown else 0f, if (left) 1f else 0f, if (gone) 1f else 0f, turn.step(), part[0], part[1], part[2], part[3])
+    face.aside = if (left && grip > 0f) 9 * edit * (part[0] + part[1]) else 0f; own = sm(0.28f, 0.90f, c.fresh.v); shows(w, h, p, day, rest, edit, minus, grip, at, long, face.at, if (open) screen.pick.shown else 0f, if (left) 1f else 0f, if (gone) 1f else 0f, own, turn.step(), part[0], part[1], part[2], part[3])
   }
   /** Is the finger on its minus? */
   fun onMinus(px: Float, py: Float) = minus > 0.6f && px - x < 48 && py - y < 46
   override fun draw(pen: Pen) {
-    pen.day = day; turn.draw(pen, w, h + if (p > 0f) face.spots.h else 0f) { it.draw(pen, part, w, h, p, screen.widgets.k, screen.stage.frame.w, rest, 1 - day, edit) }
+    pen.day = day; val all = pen.all; pen.all = all * own; turn.draw(pen, w, h + if (p > 0f) face.spots.h else 0f) { it.draw(pen, part, w, h, p, screen.widgets.k, screen.stage.frame.w, rest, 1 - day, edit) }; pen.all = all
     if (minus > 0f) screen.tools.minus(pen, minus, edit, screen.widgets.lowOf(h) * part[SMALL]); if (grip > 0f) screen.tools.grip(pen, w, h, left, at, long, grip)
   }
 }

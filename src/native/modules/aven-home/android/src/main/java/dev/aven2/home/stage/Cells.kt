@@ -33,10 +33,11 @@ class Cell internal constructor(val keys: ArrayList<String>, size: Int, col: Int
   private fun own() = springs.spring(0f, "move")
   /** Is it there; is it a stack; how far the front one is slid aside; how far it is pressed; is another one held over it. */
   val there = springs.spring(1f, "there"); val stack = springs.spring(if (keys.size > 1) 1f else 0f, "stack"); val slid = springs.spring(0f, "slide"); val press = springs.spring(0f, "press"); val lit = springs.spring(0f, 0.24f)
-  internal val narrow = springs.spring(0f, 0.24f); internal val ghost = springs.spring(1f, 0.12f)
+  /** The one in front has just come there because the one before it was taken away: its words come when the other's have gone. */
+  val fresh = springs.spring(1f, 0.34f); internal val narrow = springs.spring(0f, 0.24f); internal val ghost = springs.spring(1f, 0.12f)
   /** Where its mark is: at its corner (0), or in along the rim, away from the screen's edge (1). */
   val mark = springs.spring(if (size >= WIDE) 1f else 0f, 0.34f)
-  internal fun forget() { for (s in four) springs.drop(s); for (s in arrayOf(there, stack, slid, press, lit, narrow, ghost, mark)) springs.drop(s) }
+  internal fun forget() { for (s in four) springs.drop(s); for (s in arrayOf(there, stack, slid, press, lit, fresh, narrow, ghost, mark)) springs.drop(s) }
 
   /** Where it belongs with the sizes they all have just now; where it is; and its left side and width before a neighbour made it narrow. */
   internal val home = Spot(); val now = Spot(14f, 0f, 100f, 100f); internal var fullX = 14f; internal var fullW = 100f
@@ -295,7 +296,7 @@ class Cells(private val springs: Springs, private val gap: Float, private val ri
   /** Back into the panel: it draws itself together and is gone, the others close the gap. Of a stack only the front one goes. */
   fun takeAway(c: Cell) {
     if (chosen === c) chosen = null
-    if (c.keys.size > 1) { val q = Cell(arrayListOf(c.id), c.size, c.col, springs, calm); q.now.set(c.now); one(q.size, q.part); q.there.to(0f, 0.24f); q.alone = true; going.add(0, q); c.keys.removeAt(c.at); c.at %= c.keys.size; if (c.keys.size < 2) { c.stack.damp = 1f; c.stack.to(0f, 0.30f) }; feel(10); keep(); return }
+    if (c.keys.size > 1) { val q = Cell(arrayListOf(c.id), c.size, c.col, springs, calm); q.now.set(c.now); one(q.size, q.part); q.there.to(0f, 0.24f); q.alone = true; going.add(0, q); c.keys.removeAt(c.at); c.at %= c.keys.size; c.fresh.at(0f).to(1f, 0.34f); if (c.keys.size < 2) { c.stack.damp = 1f; c.stack.to(0f, 0.30f) }; feel(10); keep(); return }
     if (all.size < 2) return; c.there.to(0f, 0.24f); going.add(c); reflow(0.42f) { closeUp(c) }; feel(10); keep(); landed(null)
   }
   fun openTray() { left = unused(); if (left.isEmpty()) return; chosen = null; tray.damp = 1f; tray.to(1f, 0.46f); feel(8) }
@@ -311,7 +312,7 @@ class Cells(private val springs: Springs, private val gap: Float, private val ri
   fun turned(c: Cell) { if (abs(c.slid.t) < 1) return; val d = if (c.slid.t > 0) -1 else 1; c.at = (c.at + d + c.keys.size) % c.keys.size; c.slid.v -= c.slid.t; c.slid.t = 0f; c.slid.still = c.slid.v == 0f && c.slid.vel == 0f; keep() }
 
   /** Does anything of all this move? */
-  val busy: Boolean get() { if (!lift.still || !tray.still || !fly.still || !edit.still || !pre.still || mode != 0 || going.isNotEmpty() || tray.t > 0) return true; for (c in all) if (c.four.any { !it.still } || !c.slid.still || !c.narrow.still || !c.ghost.still || !c.mark.still || !c.there.still || !c.stack.still || c.out != 0) return true; return false }
+  val busy: Boolean get() { if (!lift.still || !tray.still || !fly.still || !edit.still || !pre.still || mode != 0 || going.isNotEmpty() || tray.t > 0) return true; for (c in all) if (c.four.any { !it.still } || !c.slid.still || !c.narrow.still || !c.ghost.still || !c.mark.still || !c.there.still || !c.fresh.still || !c.stack.still || c.out != 0) return true; return false }
   /** After the springs. */
   fun tick(t: Double) {
     time = t; if (mode == MOVE) { wait(t); carry() }; places(); giveRoom(t)
