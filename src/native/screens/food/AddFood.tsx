@@ -85,7 +85,8 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
   const shut = useRef(false);
   const onClose = useCallback(() => { shut.current = true; close(); }, [close]);
   const [stack, setStack] = useState<Page[]>([first]);
-  const dirSV = useSharedValue(1);
+  // 0 for the first page: it comes up with the sheet and doesn't slide in from the side as well
+  const dirSV = useSharedValue(0);
   const setDir = (d: 1 | -1) => { dirSV.value = d; };
   const [recipe, setRecipe] = useState<RecipeDraft>(emptyRecipe);
   const ctx = useSearchContext(records);

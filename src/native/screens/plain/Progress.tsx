@@ -200,7 +200,7 @@ export function ReviewPage() {
         <Rows items={[
           { key: 'f', label: L('Days with food logged', 'Dage med mad logget'), sub: `${r.food.daysComplete} ${L('marked as everything', 'markeret som alt')}`, value: `${r.food.daysLogged} ${L('of', 'af')} 7` },
           ...(r.food.kcal ? [{ key: 'kcal', label: L('kcal a day', 'kcal om dagen'), sub: r.food.kcal.basis === 'complete' ? L('whole days only', 'kun hele dage') : L('from what is logged', 'ud fra det loggede'), value: n0(r.food.kcal.value) }] : []),
-          ...(r.food.protein ? [{ key: 'prot', label: L('Protein a day', 'Protein om dagen'), sub: r.food.proteinGoal ? `${L('goal', 'mål')} ${r.food.proteinGoal} g` : undefined, value: `${n0(r.food.protein.value)} g` }] : []),
+          ...(r.food.protein ? [{ key: 'prot', label: L('Protein a day', 'Protein om dagen'), sub: r.food.proteinGoal ? `${L('Goal', 'Mål')} ${r.food.proteinGoal} g` : undefined, value: `${n0(r.food.protein.value)} g` }] : []),
           { key: 'kg', label: L('Body weight', 'Kropsvægt'), sub: r.weight ? L('trend of the last 4 weeks', 'udvikling over 4 uger') : L('It takes 6 weigh-ins over 2 weeks.', 'Det kræver 6 vejninger over 2 uger.'), value: r.weight ? `${r.weight.kgPerWeek > 0 ? '+' : ''}${loadText(r.weight.kgPerWeek, d.unit)} ${L('a week', 'om ugen')}` : L('Not known', 'Ukendt') },
         ]} />
       </Section>

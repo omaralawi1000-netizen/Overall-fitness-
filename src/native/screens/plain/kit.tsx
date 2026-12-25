@@ -3,7 +3,7 @@
 // hold no logic and no look of their own, so each page can be thrown away the day its real screen goes in
 // (docs/native-app.md, "Plain pages").
 import { useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Dimensions, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewProps } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import type { ActionInput } from '../../../engine/engine';
 import type { LogCtx } from '../../../engine/log';
@@ -136,18 +136,24 @@ export type FieldSpec = { key: string; label: string; hint?: string; value?: str
   | { kind: 'choice'; options: [string, string][]; /** choosing the chosen one again takes it away */ optional?: boolean }
   | { kind: 'day'; today: string; min?: string; max?: string });
 
+/** A number or two and the day: the sheet is as tall as they are, and opens with the keyboard on the first (Weight filled the
+ *  whole screen for one field; OnePlus, 25 Dec). Anything to choose from, more of them, or a phone with no room for it all over the keyboard, takes the height. */
+const isShort = ({ fields, more = [], note }: { fields: FieldSpec[]; more?: unknown[]; note?: string }) => fields.length <= 3 && more.length <= 1 && fields.every((f) => f.kind !== 'choice') && fields.some((f) => f.kind !== 'day')
+  && 150 + fields.length * 84 + more.length * 56 + (note ? 60 : 0) < Dimensions.get('window').height - 360;
+
 /** A form in a sheet. Everything is text until it is saved; `save` gives back why not, or null. */
 export function openForm(o: {
   title: string; note?: string; fields: FieldSpec[]; button?: string;
   save: (v: Values) => Promise<string | null> | string | null;
   more?: { label: string; danger?: boolean; onPress: () => Promise<string | null> | string | null }[];
 }) {
-  openSheet((close) => <Form {...o} close={close} />, { tall: true });
+  openSheet((close) => <Form {...o} close={close} />, { tall: !isShort(o) });
 }
 function Form({ title, note, fields, button, save: onSave, more, close }: Parameters<typeof openForm>[0] & { close: () => void }) {
   const look = useLook(), ink = look.ink;
   const [v, setV] = useState<Values>(() => Object.fromEntries(fields.map((f) => [f.key, f.value ?? (f.kind === 'day' ? f.today : '')])));
   const [why, setWhy] = useState('');
+  const short = isShort({ fields, more, note }), first = short ? fields.find((f) => f.kind !== 'day')?.key : undefined;
   // from the tap until it is known not to be saved: a second tap, also one while the sheet slides away, never saves twice
   const busy = useRef(false);
   const set = (k: string) => (s: string) => setV((x) => ({ ...x, [k]: s }));
@@ -159,9 +165,9 @@ function Form({ title, note, fields, button, save: onSave, more, close }: Parame
     if (no) { setWhy(no); busy.current = false; } else close();
   };
   return (
-    <View style={{ flex: 1 }}>
+    <View style={short ? { flexShrink: 1 } : { flex: 1 }}>
       <SheetHeader title={title} onClose={close} />
-      <Scrolls>{(moves) => <KeyboardAwareScrollView {...moves} bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
+      <Scrolls>{(moves) => <Fields {...moves} short={short}>
         {note ? <Note>{note}</Note> : null}
         {fields.map((f) => (
           <View key={f.key} style={{ gap: 6 }}>
@@ -170,7 +176,7 @@ function Form({ title, note, fields, button, save: onSave, more, close }: Parame
               : f.kind === 'day' ? <Stepper text={dayText(v[f.key], f.today)}
                 onBack={!f.min || v[f.key] > f.min ? () => set(f.key)(addDays(v[f.key], -1)) : undefined}
                 onNext={!f.max || v[f.key] < f.max ? () => set(f.key)(addDays(v[f.key], 1)) : undefined} />
-              : <TextInput accessibilityLabel={f.label} value={v[f.key]} onChangeText={set(f.key)} placeholder={f.hint ?? (f.kind === 'time' ? '17:30' : undefined)} placeholderTextColor={ink.soft}
+              : <TextInput autoFocus={f.key === first} selectTextOnFocus={f.kind === 'number'} accessibilityLabel={f.label} value={v[f.key]} onChangeText={set(f.key)} placeholder={f.hint ?? (f.kind === 'time' ? '17:30' : undefined)} placeholderTextColor={ink.soft}
                 keyboardType={f.kind === 'number' ? 'decimal-pad' : 'default'} style={[styles.input, { color: ink.ink, backgroundColor: ink.track }]} />}
           </View>
         ))}
@@ -181,9 +187,15 @@ function Form({ title, note, fields, button, save: onSave, more, close }: Parame
             <Text style={[TYPE.title, { color: m.danger ? look.danger : ink.ink }]}>{m.label}</Text>
           </Press>
         ))}
-      </KeyboardAwareScrollView>}</Scrolls>
+      </Fields>}</Scrolls>
     </View>
   );
+}
+/** A short sheet rides above the keyboard whole; in a tall one the field that is typed in scrolls clear of it. */
+function Fields({ short, ...moves }: ScrollViewProps & { short: boolean }) {
+  return short
+    ? <ScrollView {...moves} keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={[styles.form, { paddingBottom: 20 }]} />
+    : <KeyboardAwareScrollView {...moves} bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form} />;
 }
 /** A list of things to do in a sheet: a tap does it and closes, or opens the next sheet in its place. */
 export function openMenu(o: { title: string; note?: string; items: (Omit<RowItem, 'key'> & { /** opens another sheet itself */ stays?: boolean })[] }) {
