@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Engine } from '../../src/engine/engine';
-import { dayLog, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logSleep, logWater, logWeight, practicesOf, removeEntry, samePractice, type LogCtx, type Logged } from '../../src/engine/log';
+import { dayLog, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logSleep, logWater, logWeight, onTheScales, practicesOf, removeEntry, samePractice, type LogCtx, type Logged } from '../../src/engine/log';
 import { activityWords, addToActivity, fixActivity, logActivity, logPractice, plannedPractices } from '../../src/engine/logActivity';
 import { logWorkout } from '../../src/engine/logWorkout';
 import { dayPlan, move, setSportTime } from '../../src/engine/week';
@@ -105,6 +105,24 @@ describe('weight', () => {
     expect(e.all('bodyweight')).toHaveLength(1);
     await save(e, logWater(ctx(e, NOW), { ml: 250 })); await save(e, logWater(ctx(e, NOW), { ml: 250 }));
     expect(e.all('water')).toHaveLength(2);
+  });
+  it('on the scales now: a number set again within the hour puts the slip right, later it is a weigh-in of its own', async () => {
+    const { e } = await at(), all = () => e.all('bodyweight').map((w) => w.kg), min = 60_000;
+    const slip = await save(e, onTheScales(ctx(e, NOW), { value: 75 }));
+    const right = await save(e, onTheScales(ctx(e, NOW + 2 * min), { value: 82 }));
+    expect([right.id, all()]).toEqual([slip.id, [82]]);
+    await e.undo(right.undo); expect(all()).toEqual([75]);
+    expect(onTheScales(ctx(e, NOW + 3 * min), { value: 75 })).toMatchObject({ ok: false, why: 'same' });
+    await save(e, onTheScales(ctx(e, NOW + 90 * min), { value: 82.4 })); expect(all()).toEqual([75, 82.4]);
+  });
+  it('a number from the real scales, or from another day, is never written over', async () => {
+    const { e } = await at(), min = 60_000;
+    await e.commit({ type: 't', label: 't', ops: [{ op: 'create', record: { id: 'watch:1', kind: 'bodyweight', at: NOW - 5 * min, tz: TZ, day: '2026-12-21', kg: 82, hcId: '1' } as never }] });
+    await save(e, onTheScales(ctx(e, NOW), { value: 81.5 }));
+    expect(e.all('bodyweight').map((w) => w.kg)).toEqual([82, 81.5]);
+    const late = await at(), night = Date.parse('2026-12-21T23:50:00+01:00');
+    await save(late.e, onTheScales(ctx(late.e, night), { value: 82 })); await save(late.e, onTheScales(ctx(late.e, night + 20 * min), { value: 81.6 }));
+    expect(late.e.all('bodyweight').map((w) => w.day)).toEqual(['2026-12-21', '2026-12-22']);
   });
   it('fixes the number and the day, with Undo back to exactly what it was', async () => {
     const { e } = await at();

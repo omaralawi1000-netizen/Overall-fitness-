@@ -100,12 +100,12 @@ class Tray(private val screen: HomeScreen) : Piece() {
   }
 }
 
-/** How many lie in one stack and which of them is in front, along the foot of its glass: it stands still while they slide by. */
+/** How many lie in one stack and which of them is in front, along the foot of its glass: it stands still while they slide by. A small one has no room for it; there the edges under it say so. */
 class Dots(private val screen: HomeScreen) : Piece() {
   private var day = 1f; private var many = 0; private var at = 0f
   fun on(c: Cell?) {
     val s = screen.widgets; val e = if (c == null) 1f else clamp(s.cells.edit.v); if (c == null || e >= 1f || c === s.openedIn || c === s.weigh.cell) { o = 0f; return }
-    many = c.keys.size; at = c.at - c.slid.v / (c.rest + 12); day = sm(0.3f, 0.7f, screen.stage.day.v); x = c.box[0] + (c.rest - many * STEP) / 2; y = c.box[1] + c.high - 10; o = c.o * c.said * clamp(c.stack.v) * (1 - e) * (1 - clamp(s.lowOf(c.high)) * c.part[SMALL]); shows(many.toFloat(), at, day)
+    many = c.keys.size; at = c.at - c.slid.v / (c.rest + 12); day = sm(0.3f, 0.7f, screen.stage.day.v); x = c.box[0] + (c.rest - many * STEP) / 2; y = c.box[1] + c.high - 10; o = c.o * c.said * clamp(c.stack.v) * (1 - e) * (1 - c.part[SMALL]); shows(many.toFloat(), at, day)
   }
   override fun draw(pen: Pen) { pen.day = day; for (i in 0 until many) { val d = abs(((i - at) % many + many * 1.5f) % many - many / 2f); pen.dot((i + 0.5f) * STEP, 4f, 2f, Tone.INK, mix(0.85f, 0.28f, clamp(d))) } }
   companion object { private const val STEP = 8f; const val MOST = 3 }

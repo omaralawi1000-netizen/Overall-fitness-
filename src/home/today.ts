@@ -52,6 +52,8 @@ export interface Day extends Clock {
 }
 
 export const HOUR = 3_600_000;
+/** Weighed more than once today: the home says the newest, as the Coach does. (A day gone by keeps its first, the one a trend goes by.) */
+const newestToday = (t: Training): Training => (t.weight?.day === t.today ? { ...t, weights: new Map(t.weights).set(t.today, t.weight) } : t);
 export function readDay(all: AnyRecord[], c: Clock): Day {
   const records = all.filter((r) => !r.deleted), { now, tz, lang } = c;
   const settings = records.find((r): r is Settings => r.kind === 'settings');
@@ -62,7 +64,7 @@ export function readDay(all: AnyRecord[], c: Clock): Day {
   const goal = settings?.targets.protein, kcalGoal = settings?.targets.kcal;
   return {
     ...c, records, settings, dayStart, key, cal, hourOf, foods, meals, mealTimes: times,
-    unit: settings?.units.weight ?? 'kg', real: hourOf(now) + ((now / 1000) % 60) / 3600, t: readTraining(records, { now, tz }),
+    unit: settings?.units.weight ?? 'kg', real: hourOf(now) + ((now / 1000) % 60) / 3600, t: newestToday(readTraining(records, { now, tz })),
     L: (en, da) => (lang === 'da' ? da : en),
     sleep: sleepNow(records, clock), nights: [...knownNights(records, clock, 28).nights].sort((a, b) => (a.day < b.day ? 1 : -1)),
     logsFood: foods.some((f) => f.day > since && f.day <= key),

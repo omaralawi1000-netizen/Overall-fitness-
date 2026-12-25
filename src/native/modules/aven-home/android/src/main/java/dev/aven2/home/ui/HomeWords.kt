@@ -97,7 +97,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
       white = lt || !stage.bright; strong = lt && stage.bright; val d = side(i) * f.w * 0.06f
       x = mix(end + 13, max(18f, end - u.all), sm(0.15f, 0.70f, above)) + d + stage.track.shift.v; val on = top - 1 - 40 * sm(0f, 0.5f, above); val foot = say.v.now?.let { f.top + 53 - stage.up + it.style.line * it.lines.size } ?: 0f
       y = max(on - 30 * kotlin.math.sin(Math.PI.toFloat() * above), min(on, foot)) + n.hide.v * 40 + v.off   // over the number in a bow, but not up into the sentence
-      o = v.seen * up(i) * stage.words.v * stage.said * widgets.free(top - 2, 52f, end + 80 * (1 - above)) * (1 - sm(16f, 84f, stage.up)); shows(above, if (white) 1f else 0f, if (strong) 1f else 0f)
+      o = (if (stage.lit) 1f else 0f) * v.seen * up(i) * stage.words.v * stage.said * widgets.free(top - 2, 52f, end + 80 * (1 - above)) * (1 - sm(16f, 84f, stage.up)); shows(above, if (white) 1f else 0f, if (strong) 1f else 0f)
     }
     override fun draw(pen: Pen) {
       val u = v.now ?: return; pen.day = if (white) 0f else 1f; val h = if (strong) 9f else 14f; pen.put(u.sign, 0f, 0f, Tone.PLACE, halo = h); val a = sm(0.15f, 0.70f, above); val b = sm(0.38f, 0.88f, above); var at = u.sign.w + 8

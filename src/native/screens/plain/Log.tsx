@@ -2,7 +2,7 @@
 // fix or take away, and a button for each thing that can be logged by hand, today or on a day before
 // (docs/engine/LOGGING.md).
 import { useState } from 'react';
-import { dayLog, BODY_PARTS, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logSleep, logWater, logWeight, practicesOf, removeEntry, samePractice, settingsIn, tellApart, type BodyPart } from '../../../engine/log';
+import { dayLog, BODY_PARTS, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logSleep, logWater, logWeight, onTheScales, practicesOf, removeEntry, samePractice, settingsIn, tellApart, type BodyPart } from '../../../engine/log';
 import { ACTIVITY_NAMES, fixActivity, logActivity, logPractice, plannedPractices, type ActivityDetails } from '../../../engine/logActivity';
 import { draftWorkout, logWorkout } from '../../../engine/logWorkout';
 import { kindOf } from '../../../engine/parse/sport';
@@ -57,7 +57,7 @@ export async function openWeight(day?: string, had?: Bodyweight) {
   });
 }
 /** Today's weight, scrolled to on Home (in his own unit): saved at once; the note with Undo comes when the pop-up is back in its widget. */
-export const weighed = (value: number, note?: Say) => saveOrSay((c) => logWeight(c, { value }), 600, note);
+export const weighed = (value: number, note?: Say) => saveOrSay((c) => onTheScales(c, { value }), 600, note);
 /** A night nobody measured, from the page about his sleep on Home: in minutes, on the day he got up. */
 export const sleptFor = (day: string, minutes: number, note?: Say) => saveOrSay((c) => logSleep(c, { minutes, day }), 300, note);
 /** Something he did without the app, from the page about his week on Home (src/home/small.ts): "r:" a routine, whose sets he can write afterwards, "p:" a practice that stands in his plan, "s:" another sport. */

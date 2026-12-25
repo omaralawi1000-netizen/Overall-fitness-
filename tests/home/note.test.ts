@@ -21,6 +21,18 @@ describe('the line that says what was done', () => {
     expect(say(light, now, { act: 'weigh', value: 81.4 }, 'da')).toEqual(['81,4 kg logget', '0,9 ned på en uge', 'weight']);
     expect(say(DAYS.pounds.records, DAYS.pounds.now, { act: 'weigh', value: 180.8 })![0]).toBe('180.8 lb logged');
   });
+  it('says the number he has just set, also when he has weighed already today', () => {
+    const again = { ...weigh(17, 81.1), id: 'again', at: now - 60_000 };
+    expect(say([...light, again], now, { act: 'weigh', value: 81.1 })).toEqual(['81.1 kg logged', 'Down 1.2 this week', 'weight']);
+  });
+  it('says so when a number is too far off to count', () => {
+    const odd = { ...weigh(17, 91), id: 'odd', at: now - 60_000 };
+    expect(say([...before, odd], now, { act: 'weigh', value: 91 })).toEqual(['91.0 kg logged', 'Far from the others, not counted yet', 'weight']);
+  });
+  it('before the home has come to the new day it says which day it counts for', () => {
+    const late = Date.parse('2026-12-18T04:30:00+01:00'), r = { ...weigh(18, 81.1), id: 'late', at: late - 1000, day: '2026-12-18' };
+    expect(say([...light, r], late, { act: 'weigh', value: 81.1 })).toEqual(['81.1 kg logged', 'Counts for Friday', 'weight']);
+  });
   it('says nothing more about a first weigh-in, and nothing at all about one that is not there', () => {
     expect(say([settings(), weigh(17, 82)], now, { act: 'weigh', value: 82 })).toEqual(['82.0 kg logged', '', 'weight']);
     expect(say(before, now, { act: 'weigh', value: 82 })).toBeUndefined();

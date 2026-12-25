@@ -179,7 +179,7 @@ A held finger is answered at once, the next place is made ready at rest, and if 
 - **Nothing crosses anything, also on the way.** Where a widget changes size, two things that would meet take turns: the one that needs the room first, then the other. That is why `Week`, `WeighPiece`, `Trend` and `Sleep` each work out what is free.
 - **A small widget's line stands beside the number only when it has a button in the corner** (weight); without one it stands beside the name (heart).
 - **What the scales said is written to the tenth everywhere** (81.0, `scales` in `src/home/today.ts`), as on the wheel; how much it changed is not (1 kg).
-- **A stack shows how many it holds:** small dots along its foot, the front one dark. Not in the small one on a low phone, where its edges say it.
+- **A stack shows how many it holds:** small dots along its foot, the front one dark. Not on a small one, which has no room; there the edges under it say it.
 - **A new moment of the day changes only what is another:** words and number, never the whole screen.
 - **The clock at the opening is the phone's own:** 10:14 until it is 10:15.
 - **Bars end with the newest day there is,** not with a row of gaps, and a month's days melt into the year's one bar.

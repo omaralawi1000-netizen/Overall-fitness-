@@ -156,7 +156,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   private fun newest(o: JSONObject) {
     val g = o.optJSONObject("weigh"); if (just < 0 || g == null) return; val was = g.getJSONArray("was"); val points = o.getJSONArray("points"); val n = was.length() - 1; val day = points.getJSONArray(n); val now = just / 10.0; val at = if (day.getDouble(0) == 0.0) n else n + 1
     if (at == n && (was.getDouble(n) * 10).roundToInt() == just) { just = -1; return }; points.put(at, JSONArray(listOf(0.0, now * day.getDouble(1) / was.getDouble(n)))); was.put(at, now)
-    val say = if (just % 10 == 0) "${just / 10}" else "${just / 10}${g.getString("mark")}${just % 10}"; o.put("value", say).put("tile", "$say ${o.getString("unit")}")
+    val say = "${just / 10}${g.getString("mark")}${just % 10}"; o.put("value", say).put("tile", "$say ${o.getString("unit")}")
   }
   private fun again() { val d = had; had = ""; set(stage.frame, d) }
   /** Today's own number once more is nothing new. */

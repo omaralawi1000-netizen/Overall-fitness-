@@ -121,6 +121,20 @@ export function fixWeight(c: LogCtx, id: string, o: { value?: number; unit?: Wei
   return change(id, 'weight.fix', label, Object.keys(set).length ? [{ op: 'update', id, set, ifRev: rec.rev }] : []);
 }
 
+const SLIP_MS = 3_600_000;
+/**
+ * The number set on Home's wheel, for now. Set again within the hour, the one before it was a slip and is put right: left
+ * standing, it would be that day's weight in every trend from tomorrow. Later the same day it is a weigh-in of its own. What the
+ * real scales sent, and another day's, is never written over.
+ */
+export function onTheScales(c: LogCtx, o: { value: number; unit?: WeightUnit }): Logged {
+  const dayStart = dayStartOf(c), today = dayKeyAt(c.now, c.tz, dayStart);
+  const own = c.records.filter((r): r is Bodyweight => r.kind === 'bodyweight' && !r.deleted && !r.dateOnly && !r.hcId &&
+    r.at <= c.now && c.now - r.at < SLIP_MS && dayOfRecord(r, dayStart) === today);
+  const slip = own.length ? own.reduce((a, b) => (b.at >= a.at ? b : a)) : undefined;
+  return slip ? fixWeight(c, slip.id, o) : logWeight(c, o);
+}
+
 // ── water ────────────────────────────────────────────────
 
 const goodMl = (ml: number) => within(ml, 10, 5000);
