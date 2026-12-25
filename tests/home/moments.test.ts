@@ -24,7 +24,7 @@ describe('the moment that is on', () => {
     ['just trained', 'training: 64.5 kg row, 8 reps | That’s your best yet. Pull took 52 min. | Beef and potatoes, 58 g protein 19:00'],
     ['evening', 'dinner: 58 g protein left today | This dinner gets you to your protein goal. | Beef and potatoes, 58 g protein [Log]'],
     ['late, all done', 'night: 7:10 min until 06:30 | A rest day tomorrow. Time to sleep. | Alarm set for 06:30, Rings in the morning [Change]'],
-    ['nothing at all', 'lunch:  | Tell the Coach what you train and eat. | Start here, It takes a minute [Talk]'],
+    ['nothing at all', 'lunch:  | Your Coach would like to get to know you. | Start here, About seven minutes [Talk]'],
     ['only a plan', 'morning: 150 g protein to reach today | Today is Pull. | Pull, 3 exercises [Start]'],
     ['at practice', 'training: 70 min left, about | You’re at wrestling now. Log it after. | Wrestling, Until about 20:00 [Log]'],
     ['after practice', 'night: 1 of 4 done this week | How was wrestling? Pull tomorrow. | Wrestling, 18:30, usually 1 h 30 [Log]'],
@@ -206,5 +206,16 @@ describe('a workout under way', () => {
   it('is told once it is over', () => {
     expect(read('just trained').finished).toEqual({ id: 'w17-15', at: at(17, 15, 52) });
     expect(read('noon').finished).toBeUndefined();
+  });
+});
+
+describe('somebody new who left the Coach half way', () => {
+  const said = (talk: 'questions' | 'week' | 'rest', name = 'no plan') => { const d = homeDay(DAYS[name].records, { ...DAYS[name], tz: TZ, lang: 'en', talk }), m = d.moments[d.now]; return `${m.say[0]} | ${m.pill?.t1} [${m.pill?.b?.text}]`; };
+  it('is led back to it, but never past a workout that waits or runs', () => {
+    expect(said('questions')).toBe('A few more answers and your first week is here. | Go on where you stopped [Talk]');
+    expect(said('week')).toBe('Your first week is ready to look at. | Your first week [Look]');
+    expect(said('rest')).toContain('A few questions left [Talk]');
+    expect(said('rest', 'before training')).toContain('Pull [Start]');
+    expect(said('week', 'training')).toContain('Set 2 of 3');
   });
 });

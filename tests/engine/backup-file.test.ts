@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { exportBackup } from '../../src/engine/backup';
 import type { Engine } from '../../src/engine/engine';
-import { bringIn, lastBroughtIn, readBackupFile, undoBringIn } from '../../src/engine/backupFile';
+import { bringIn, inShort, lastBroughtIn, readBackupFile, undoBringIn } from '../../src/engine/backupFile';
 import { fresh, water, TZ } from './helpers';
 import { oldBackupText } from './fixtures/oldBackup';
 
@@ -18,6 +18,9 @@ describe('bring in any backup file (the phone app\'s one button)', () => {
     expect(plan.kind).toBe('oldAven');
     expect(plan.lines[0]).toMatch(/^An old Aven backup with .*workout/);
     expect(plan.writes).toBeGreaterThan(0);
+    // for the Coach: one sentence a person can read, with the details behind a button
+    expect(inShort(plan, { ...o, lang: 'en' })).toMatch(/^Your backup(?: from [^:]+)?: \d+ workouts?(?:, \d+ days? of food)?.*\. A few small things can’t come along\./);
+    expect(inShort(plan, { ...o, lang: 'da' })).toMatch(/^Din backup.* træning(?:er)?.*\. Lidt småting kan ikke komme med\./);
     expect(e.allRecords()).toHaveLength(0); // the preview wrote nothing
     const r = await bringIn(e, plan);
     expect(r.status).toBe('saved');

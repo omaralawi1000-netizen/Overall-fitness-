@@ -233,8 +233,16 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   };
   // the very first open, at whatever hour it is
   const nothingYet = !d.records.some((r) => r.kind !== 'settings');
-  const welcome: Omit<Moment, 'at' | 'key'> = { n: '', u: '', l: '', say: [L('Tell the Coach what you train and eat.', 'Fortæl Coach, hvad du træner og spiser.')],
-    pill: { t1: L('Start here', 'Start her'), t2: L('It takes a minute', 'Det tager et minut'), b: { act: 'coach', text: L('Talk', 'Tal') } } };
+  const welcome: Omit<Moment, 'at' | 'key'> = { n: '', u: '', l: '', say: [L('Your Coach would like to get to know you.', 'Din Coach vil gerne lære dig at kende.')],
+    pill: { t1: L('Start here', 'Start her'), t2: L('About seven minutes', 'Cirka syv minutter'), b: { act: 'coach', text: L('Talk', 'Tal') } } };
+  /** Somebody new who left the first talk half way finds their way back to it: a week not made yet comes before anything else, the last questions only when no training waits. */
+  const goBack = (m: Omit<Moment, 'at' | 'key'>): Omit<Moment, 'at' | 'key'> => {
+    if (!d.talk || running || unended) return m;
+    if (d.talk === 'rest') return waiting ? m : { ...m, pill: { t1: L('A few questions left', 'Et par spørgsmål endnu'), t2: L('Your Coach, a few minutes', 'Din Coach, et par minutter'), b: { act: 'coach', text: L('Talk', 'Tal') } } };
+    const ready = d.talk === 'week';
+    return { n: '', u: '', l: '', say: [ready ? L('Your first week is ready to look at.', 'Din første uge er klar til at se på.') : L('A few more answers and your first week is here.', 'Et par svar mere, så er din første uge her.')],
+      pill: { t1: ready ? L('Your first week', 'Din første uge') : L('Go on where you stopped', 'Fortsæt, hvor du slap'), t2: ready ? L('Put it in with one tap', 'Læg den ind med ét tryk') : L('A few minutes', 'Et par minutter'), b: { act: 'coach', text: ready ? L('Look', 'Se') : L('Talk', 'Tal') } } };
+  };
 
   // the training today in a few words, for the other moments
   const main = running ?? waiting, sick = plan.pause;
@@ -410,7 +418,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   };
 
   const tell: Record<MomentKey, () => Omit<Moment, 'at' | 'key'>> = { morning, lunch: () => mealMoment('lunch'), training, dinner: () => mealMoment('dinner'), night };
-  return { now, list: spots.map((s, i) => { const m = nothingYet && i === now ? welcome : tell[s.key](); if (unended && i === now) m.pill = unendedRow(unended); return { key: s.key, at: s.at, ...m, say: [...new Set(m.say.map((x) => x.trim()).filter(Boolean))] }; }) };
+  return { now, list: spots.map((s, i) => { const m = nothingYet && i === now ? welcome : i === now ? goBack(tell[s.key]()) : tell[s.key](); if (unended && i === now) m.pill = unendedRow(unended); return { key: s.key, at: s.at, ...m, say: [...new Set(m.say.map((x) => x.trim()).filter(Boolean))] }; }) };
 }
 
 const toSee = (d: Day, en: string, da: string) => ({ see: d.L(en, da), tip: [d.L(`Tap the number to see ${en}.`, `Tryk på tallet og se ${da}.`)] });

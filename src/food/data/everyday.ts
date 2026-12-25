@@ -45,7 +45,7 @@ export const EVERYDAY: Everyday[] = [
   [305, ['pasta', 'spaghetti', 'penne'], [['1 serving dry ~100 g', '1 portion tør ~100 g', 100]]],
   [1296, ['kogt pasta', 'cooked pasta'], [['1 plate ~250 g', '1 tallerken ~250 g', 250]]],
   [801, ['kartofler', 'kartoffel', 'potato', 'potatoes', 'kogte kartofler', 'boiled potatoes'], [['1 potato ~80 g', '1 kartoffel ~80 g', 80]]],
-  [1209, ['pommes frites', 'fries', 'chips', 'french fries'], [['1 small portion ~100 g', '1 lille portion ~100 g', 100], ['1 large portion ~170 g', '1 stor portion ~170 g', 170]]],
+  [1209, ['pommes frites', 'pomfritter', 'pomfrit', 'pommes', 'fritter', 'fries', 'chips', 'french fries'], [['1 small portion ~100 g', '1 lille portion ~100 g', 100], ['1 large portion ~170 g', '1 stor portion ~170 g', 170]]],
   // meat and fish
   // DTU's raw breast is with skin (148 kcal); the plain fillet people buy is old Aven's typed-in one
   ['ref:chicken-raw', ['kyllingebryst', 'chicken breast', 'kylling bryst', 'kyllingefilet', 'chicken fillet'], [['1 fillet ~150 g', '1 filet ~150 g', 150]]],
@@ -104,7 +104,7 @@ export const EVERYDAY: Everyday[] = [
   // drinks
   [1863, ['appelsinjuice', 'orange juice', 'juice'], [['1 glass ~200 ml', '1 glas ~200 ml', 208]]],
   [1889, ['sodavand', 'soda', 'cola', 'soft drink'], [['1 can 330 ml', '1 dåse 330 ml', 343], ['1 bottle 500 ml', '1 flaske 500 ml', 520]]],
-  [1890, ['light sodavand', 'cola zero', 'pepsi max', 'diet soda', 'zero'], [['1 can 330 ml', '1 dåse 330 ml', 330], ['1 bottle 500 ml', '1 flaske 500 ml', 500]]],
+  [1890, ['light sodavand', 'cola zero', 'coke zero', 'coca cola zero', 'diet coke', 'cola light', 'pepsi max', 'diet soda', 'zero'], [['1 can 330 ml', '1 dåse 330 ml', 330], ['1 bottle 500 ml', '1 flaske 500 ml', 500]]],
   [142, ['kaffe', 'coffee', 'sort kaffe', 'black coffee'], [['1 cup ~200 ml', '1 kop ~200 ml', 200]]],
   [115, ['te', 'tea'], [['1 cup ~200 ml', '1 kop ~200 ml', 200]]],
   [1905, ['øl', 'beer', 'pilsner', 'bajer', 'fadøl'], [['1 bottle 33 cl', '1 flaske 33 cl', 333], ['1 draught 40 cl', '1 fadøl 40 cl', 404]]],

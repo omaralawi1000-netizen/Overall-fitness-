@@ -125,7 +125,7 @@ describe('how a set felt, between two sets', () => {
       const a = await app(), r = await a.tell(text), got = a.e.all('settings')[0].trainAt;
       expect(a.said, text).toEqual([]);
       if (at) expect(got, text).toBe(at); else expect(got).toMatch(/^1\d:[0-5]\d$/);
-      expect(r.text).toMatch(/^(?:Only on days with something planned\. The first one|Kun de dage, du har noget planlagt\. Den første): (?:today|tomorrow|\p{L}+day|i dag), \p{Lu}/u); expect(r.did[0].label).toMatch(new RegExp(`(?:off|fra) → ${got}$`, 'u'));
+      expect(r.text).toMatch(/^(?:Only on days with something planned\. The first one|Kun de dage, du har noget planlagt\. Den første): (?:today|tomorrow|\p{L}+day|i dag), \p{Lu}/u); expect(r.did[0].label).toMatch(new RegExp(`: ${got}$`, 'u'));
       await a.tell("don't remind me any more"); expect(a.said).toEqual([]); expect(a.e.all('settings')[0].trainAt).toBeUndefined();
     }
     // which five o'clock, only today, or something else than training: the Coach reads those

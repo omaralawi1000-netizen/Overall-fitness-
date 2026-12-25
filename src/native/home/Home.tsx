@@ -4,11 +4,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CHAT_KEYS } from '../../coach/chat';
+import { leftOff, type Met } from '../../coach/first-talk';
 import { homeOf, type HomeDay } from '../../home/home';
 import type { MomentKey } from '../../home/moments';
 import { pressed, UNDO_MS, withUndo, writes, type Pressed as Kept } from '../../home/press';
 import { clockAt, readDay, type Clock } from '../../home/today';
 import { dayKeyAt } from '../../engine/time';
+import { kept } from '../coach/kept';
 import { sayIfNotSaved } from '../data/db';
 import { nextAlarm, setAlarm, showAlarms } from '../data/phoneClock';
 import { note as stands } from '../../motion/tokens';
@@ -70,7 +73,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   // ── the day goes over ─────────────────────────────────
   /** the alarm he has just asked for, until the phone says it has it */
   const asked = useRef<number>(undefined);
-  const clock = (): Clock => ({ now: Date.now(), tz: data.tz, lang, alarm: nextAlarm(), asked: asked.current });
+  const clock = (): Clock => ({ now: Date.now(), tz: data.tz, lang, alarm: nextAlarm(), asked: asked.current, talk: data.e ? leftOff(data.e.allRecords(), kept.get<{ met?: Met }>(CHAT_KEYS.talk, {}).met, dayKeyAt(Date.now(), data.tz, data.e.get<'settings'>('settings')?.dayStartHour ?? 0)) : undefined });
   const send = () => {
     if (!data.e) return;
     const c = clock(), d = readDay(data.e.allRecords(), c), next = withUndo(homeOf(d), undo.current, c.now);

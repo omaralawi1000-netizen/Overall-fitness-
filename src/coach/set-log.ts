@@ -12,7 +12,7 @@ import { currentWorkouts } from './short-workout';
 /** Local-only. The target and revision come from the athlete's workout, never from a model. */
 export interface SetLog {
   name: 'log_set'; sessionId: string; setId: string; setRev: number;
-  reps: number; kg?: number; entered?: Entered; correct?: true;
+  reps: number; kg?: number; entered?: Entered; /** how hard it was, 1 to 10 ("rpe 9") */ rpe?: number; correct?: true;
 }
 export interface SetUndo { name: 'undo_set_log'; setId: string; setRev: number; actionId: string }
 type Binding = { id: string; rev: number };
@@ -39,6 +39,7 @@ export function checkedSetLog(records: AnyRecord[], p: SetLog, now: number, da: 
   const done: SetDone = { ...set.done, reps: p.reps, at: set.done?.at ?? now };
   if (kg !== undefined) done.kg = kg;
   else delete done.kg;
+  if (p.rpe) done.rpe = p.rpe;
   if (p.entered) done.entered = p.entered;
   else delete done.entered;
   const name = (da && def.nameDa) || def.name;
@@ -49,8 +50,11 @@ export function checkedSetLog(records: AnyRecord[], p: SetLog, now: number, da: 
   return { label, ops };
 }
 
+/** "92.5 for 6 rpe 9", "92.5 x 6 @9": how hard it was, said last */
+export const EFFORT = /[\s,]+(?:rpe\s*|@)(10|[5-9](?:[.,]5)?)$/iu;
+
 /** the exercise of the open workout a name means */
-function liftIn(records: AnyRecord[], said: string, now: number): string | undefined {
+export function liftIn(records: AnyRecord[], said: string, now: number): string | undefined {
   const open = currentWorkouts(records, now).filter((s) => s.state === 'active');
   const got = open.length === 1 ? findExercise(records, said, setsOf(records, open[0].id).map((g) => g.slot.exerciseId)) : undefined;
   return got && 'id' in got ? got.id : undefined;
@@ -60,7 +64,7 @@ const key = (s: string) => s.toLocaleLowerCase().replace(/[-_]/g, ' ').replace(/
 
 export function localSetReply(records: AnyRecord[], context: SetContext, text: string, now: number, da: boolean): ModelReply | undefined {
   const say = (en: string, dk: string): ModelReply => ({ say: da ? dk : en, actions: [] });
-  const clean = text.trim();
+  const effort = EFFORT.exec(text.trim()), clean = text.trim().replace(EFFORT, '');
   if (/^(?:undo(?: (?:that|my last set|that set|the last set))?|fortryd(?: (?:det|sættet|det sidste sæt))?)[.!]?$/iu.test(clean) && context.lastLoggedSet) {
     if (context.lastDid?.length !== 1 || context.lastDid[0] !== 'log_set') {
       return say('Use Undo on the entry you want to reverse.', 'Brug Fortryd på den registrering, du vil ændre.');
@@ -94,7 +98,7 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
     return;
   }
   const cmd = reading.cmd;
-  if (!named && (!context.windowSet || context.askedAmount) && (cmd.reps === undefined || cmd.kg === undefined)) return;
+  if (!named && !lift && (!context.windowSet || context.askedAmount) && (cmd.reps === undefined || cmd.kg === undefined)) return;
   const sessions = currentWorkouts(records, now).filter(s => s.state === 'active');
   // paused: the Coach still writes the set down, the clock stays stopped
   if (!sessions.length && !named && currentWorkouts(records, now).length) return;
@@ -125,7 +129,7 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
     return say('Please check the weight and reps, then enter the set in the workout if those values are correct.', 'Tjek vægten og gentagelserne. Hvis tallene passer, kan du logge sættet i passet.');
   }
   const proposal: SetLog = { name: 'log_set', sessionId: row.sessionId, setId: row.id, setRev: row.rev,
-    reps, ...(kg === undefined ? {} : { kg }), ...(entered ? { entered } : {}), ...(correct ? { correct: true } : {}) };
+    reps, ...(kg === undefined ? {} : { kg }), ...(entered ? { entered } : {}), ...(effort ? { rpe: Number(effort[1].replace(',', '.')) } : {}), ...(correct ? { correct: true } : {}) };
   if (!checkedSetLog(records, proposal, now, da)) return say('Give the actual weight and reps for this set, or use its workout controls.', 'Angiv den faktiske vægt og gentagelserne, eller brug sættets felter i passet.');
   return { say: da ? 'Sættet er gemt.' : 'Set saved.', actions: [{ how: 'do', ...proposal }] };
 }

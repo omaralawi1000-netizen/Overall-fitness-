@@ -130,7 +130,7 @@ const FOOD_WORDS: string[][] = [
   ['potato', 'kartoffel', 'kartofler'], ['sweet potato', 'sod kartoffel', 'sode kartofler'], ['chicken', 'kylling'],
   ['rice', 'ris'], ['oats', 'havregryn'], ['oatmeal', 'havregrod'], ['porridge', 'grod'], ['milk', 'maelk'],
   ['egg', 'aeg'], ['cheese', 'ost'], ['cottage cheese', 'hytteost'], ['cream cheese', 'flodeost'], ['bread', 'brod'],
-  ['rye bread', 'rugbrod'], ['wholegrain', 'fuldkorn'], ['beef', 'oksekod'], ['minced beef', 'hakket oksekod', 'oksefars'],
+  ['rye bread', 'rugbrod'], ['wholegrain', 'fuldkorn'], ['beef', 'oksekod'], ['minced beef', 'hakket oksekod', 'oksefars', 'ground beef'],
   ['pork', 'svinekod', 'grisekod'], ['salmon', 'laks'], ['tuna', 'tun'], ['cod', 'torsk'], ['shrimp', 'rejer', 'reje'], ['banana', 'banan'],
   ['apple', 'aeble'], ['orange', 'appelsin'], ['pear', 'paere'], ['strawberry', 'jordbaer'], ['blueberry', 'blabaer'],
   ['raspberry', 'hindbaer'], ['grape', 'vindrue'], ['carrot', 'gulerod'], ['cucumber', 'agurk'], ['tomato', 'tomat'],

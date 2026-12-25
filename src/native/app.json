@@ -26,7 +26,7 @@
         "expo-image-picker",
         {
           "cameraPermission": "Aven reads food barcodes and takes the photos you send the Coach. Nothing is recorded.",
-          "microphonePermission": false
+          "microphonePermission": "Aven writes down what you say to the Coach. The sound is not kept."
         }
       ],
       [

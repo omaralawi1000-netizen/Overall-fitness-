@@ -39,7 +39,7 @@ async function talked() {
   await chat.apply([...chat.msgs].reverse().find((m) => m.a?.offer)!.id);
   for (const t of ['18:00', 'No time', 'Yes, everything', '88 kg, 180 cm, 24, male']) await say(t);
   c.tick(60_000);
-  expect(week(e)).toBe('Full body A football - Full body B - - -');
+  expect(week(e)).toBe('Full body B football - Full body A - - -');
   expect(settings(e)).toMatchObject({ name: 'Mikkel', targets: { kcal: 2350, protein: 175 } });
   return { e, c, kept, map, chat };
 }
@@ -103,7 +103,7 @@ describe('a backup brought in after the first talk', () => {
   it('a file without a week or goals of its own leaves the ones from the talk', async () => {
     const { e } = await talked();
     await bring(e, await file(await had({ week: false, goals: false })));
-    expect(week(e)).toBe('Full body A football - Full body B - - -');
+    expect(week(e)).toBe('Full body B football - Full body A - - -');
     expect(names(e)).toEqual(['Full body A', 'Full body B', 'Legs']);
     expect(settings(e)).toMatchObject({ name: 'Mikkel', targets: { kcal: 2350, protein: 175 } });
   });
@@ -114,7 +114,7 @@ describe('a backup brought in after the first talk', () => {
     c.tick(1000);
     expect((await changeSetting(e, 'kcal', 2500)).ok).toBe(true);
     const { lines } = await bring(e, await file(await had()));
-    expect(week(e)).toMatch(/^Full body A football - Full body B Full body/);
+    expect(week(e)).toMatch(/^Full body B football - Full body A Full body/);
     expect(settings(e).targets).toMatchObject({ kcal: 2500, protein: 160 });
     expect(names(e)).toEqual(['Full body A', 'Full body B', 'Legs']);
     expect(lines).toMatch(/Kept yours: your week/);
@@ -126,7 +126,7 @@ describe('a backup brought in after the first talk', () => {
     await e.commit({ type: 'water.add', label: 'x', source: 'tap', ops: [water('mine', 250, TODAY)] });
     expect(onlyTalk(e.allRecords(), await e.allActions())).toBeUndefined();
     await bring(e, await file(await had()));
-    expect(week(e)).toBe('Full body A football - Full body B - - -');
+    expect(week(e)).toBe('Full body B football - Full body A - - -');
     expect(settings(e).targets).toMatchObject({ kcal: 2350, protein: 175 });
   });
 

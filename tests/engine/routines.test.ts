@@ -435,6 +435,17 @@ describe('the starter plan', () => {
     const name = (wd: number) => s.routines[s.weekly[wd]!].name;
     expect([1, 3, 5, 6, 0].filter((wd) => name(wd) === 'Legs').some((wd) => wd === 1 || wd === 3)).toBe(false);
   });
+  it('whatever day they start, the first workout is the first one, and the legs stay where a sport wants them', () => {
+    const legs = (s: ReturnType<typeof buildStarter>) => [0, 1, 2, 3, 4, 5, 6].filter((d) => s.weekly[d] !== null && /Lower|Legs/u.test(s.routines[s.weekly[d]!].name));
+    for (const sports of [[], [{ weekday: 2, sport: 'wrestling' as const }, { weekday: 6, sport: 'football' as const }]]) for (let days = 1; days <= 6; days++) for (let from = 0; from < 7; from++) {
+      const a = { goal: 'muscle' as const, days, sports }, s = buildStarter({ ...a, from }), was = buildStarter(a);
+      const coming = [0, 1, 2, 3, 4, 5, 6].map((d) => s.weekly[(from + d) % 7]).flatMap((n) => (n === null ? [] : [s.routines[n].name]));
+      if (days <= 3) expect(coming).toEqual(['Full body A', 'Full body B', 'Full body C'].slice(0, days));
+      if (days === 4) expect(coming[0]).toMatch(/ A$/u);
+      if (days > 4) expect(s.weekly).toEqual(was.weekly);
+      expect(legs(s)).toEqual(legs(was));
+    }
+  });
   it('saved as one action, beside what is there, with one Undo', async () => {
     const g = await gym();
     const starter = buildStarter({ goal: 'strength', days: [1, 2, 3, 4, 5], sports: [{ weekday: 6, sport: 'run', time: '09:00' }] });

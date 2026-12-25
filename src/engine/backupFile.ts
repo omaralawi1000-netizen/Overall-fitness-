@@ -10,7 +10,8 @@ import { nameList } from './import-words';
 import { onlyTalk } from './mergeOld';
 import { parseBackup, previewRestore, restore, type BackupFile } from './backup';
 import { dryRun, mapOld, readOldBackup, runImport, type Report } from './importOld';
-import { momentWords } from './time';
+import { dateWords, dayKeyAt, momentWords } from './time';
+import { heldWords } from './units';
 import { readLine, type JournalLine } from '../contracts/journal';
 import { notRecorded, recordJournal, type Recorded } from '../contracts/record';
 
@@ -21,7 +22,7 @@ function madeAt(iso: unknown, o: { now: number; tz: string }): string {
 }
 
 export type BackupPlan =
-  | { ok: true; kind: 'oldAven'; lines: string[]; writes: number; report: Report }
+  | { ok: true; kind: 'oldAven'; lines: string[]; writes: number; report: Report; /** when it was saved, if the file says */ at?: number }
   | { ok: true; kind: 'aven2'; lines: string[]; writes: number; backup: BackupFile; journal?: { lines: JournalLine[]; after: Record<string, number>; tz: string } }
   | { ok: false; lines: string[] };
 
@@ -35,7 +36,7 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
       ...r.said,
     ];
     for (const s of r.skipped) lines.push(`Not brought over: ${s.count} × ${s.what}. ${s.why}`);
-    return { ok: true, kind: 'oldAven', lines, writes: r.writes, report: r };
+    return { ok: true, kind: 'oldAven', lines, writes: r.writes, report: r, ...(old.asOf ? { at: old.asOf } : {}) };
   }
   const p = await parseBackup(text);
   if (!p.ok) {
@@ -67,6 +68,13 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
     ],
     ...(journal.length && raw ? { journal: { lines: known, after: { ...raw.after }, tz: o.tz } } : {}),
   };
+}
+
+/** The same for the Coach, in a breath: what they get back. The lines above are the details. */
+export function inShort(p: Extract<BackupPlan, { ok: true }>, o: { now: number; tz: string; lang: 'en' | 'da' }): string {
+  const old = p.kind === 'oldAven', da = o.lang === 'da', at = old ? p.at : Date.parse(p.backup.exportedAt), held = heldWords(old ? p.report.mapped.records : p.backup.records, o.lang);
+  const from = at && Number.isFinite(at) ? `${da ? ' fra' : ' from'} ${dateWords(dayKeyAt(at, o.tz), dayKeyAt(o.now, o.tz), o.lang)}` : '', left = old && p.report.skipped.length > 0;
+  return `${da ? 'Din backup' : 'Your backup'}${from}${held ? `: ${held}.` : '.'}${left ? (da ? ' Lidt småting kan ikke komme med. Det ligger stadig i din gamle Aven.' : ' A few small things can’t come along. They are still in your old Aven.') : ''}`;
 }
 
 /**

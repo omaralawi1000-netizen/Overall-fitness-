@@ -7,6 +7,7 @@
 import type { AnyRecord, Plan, Settings } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { defaultSettings, TARGET_RANGE } from '../engine/settings';
+import { diffDays } from '../engine/time';
 import { fmtNum } from '../engine/units';
 import { newId } from '../engine/util';
 import { sportText } from '../engine/week-words';
@@ -42,6 +43,15 @@ export function toAsk(records: AnyRecord[], met?: Met): { left: Topic[]; going: 
   return { left: TOPICS.filter((t) => !known[t] && !met?.asked.includes(t) && !(going && QUESTIONS[t].wait)), going, week, sports: sports.map((s) => sportText(s, 'en')) };
 }
 
+/** Where somebody new left the talk, for Home to invite them back: before their week was made, with the week waiting behind its button, or with questions left that make it theirs. */
+export function leftOff(records: AnyRecord[], met: Met | undefined, today: string): 'questions' | 'week' | 'rest' | undefined {
+  const x = toAsk(records, met), told = met && (met.asked.length > 1 || Object.keys(met.said ?? {}).length > 0), ago = met?.day ? diffDays(today, met.day) : 0;
+  if (!x || !told || !isNew(records)) return;
+  // not for ever: somebody who only wants to log food is left alone after a week
+  if (!x.week) return ago > 6 ? undefined : met.later || !x.left.some(forWeek) ? 'week' : 'questions';
+  return x.going && x.left.length && ago <= 2 ? 'rest' : undefined;
+}
+
 /** What a mark says about how far the talk is. Asked in order, so what stands before the question is settled too: told in passing, or not worth asking this person. */
 function marked(records: AnyRecord[], met: Met | undefined, mark: Mark, day: string): Met {
   const was = met ?? { asked: [] };
@@ -65,10 +75,21 @@ export function metAfter(records: AnyRecord[], met: Met | undefined, reply: { as
   return next;
 }
 
+/** The body they told in the talk or have in the log already: asked for what is missing, never for their weight again. */
+export const knowsWeight = (records: AnyRecord[], met: Met | undefined) => /\d\s*(?:kg|kilo|lb|pund)/iu.test(met?.said?.body ?? '') || live(records).some((r) => r.kind === 'bodyweight');
+/** A question in its fixed words, without what they have told already. */
+export function askText(topic: Topic, records: AnyRecord[], met: Met | undefined, lang: 'en' | 'da'): string {
+  const L = (en: string, da: string) => (lang === 'da' ? da : en), known = topic === 'body' && knowsWeight(records, met);
+  if (topic === 'body' && /protein/iu.test(met?.said?.count ?? '')) return L('What do you weigh? Then I can work out your protein.', 'Hvad vejer du? Så kan jeg regne dit protein ud.');
+  if (topic === 'days' && live(records).some((r) => r.kind === 'plan' && Object.values(r.activities).some((x) => x?.length))) return L('Which other days can you train?', 'Hvilke andre dage kan du træne?');
+  if (topic === 'hurt' && met?.said?.hurt) return L('Anything else that hurts, or an exercise you can’t stand?', 'Er der andet, der gør ondt, eller en øvelse, du ikke kan fordrage?');
+  return known ? L('Your weight I have. How tall are you, how old, and are you a man or a woman? Then I can work out how much you should eat.', 'Din vægt har jeg. Hvor høj er du, hvor gammel, og er du mand eller kvinde? Så kan jeg regne ud, hvor meget du skal spise.') : QUESTIONS[topic].ask[lang];
+}
+
 /** The next question in fixed words, for the app to ask by itself. */
 export function nextQuestion(records: AnyRecord[], met: Met | undefined, lang: 'en' | 'da'): { topic: Topic; text: string } | undefined {
   const x = toAsk(records, met), topic = x?.left.find((t) => x.week || forWeek(t));
-  return topic && { topic, text: QUESTIONS[topic].ask[lang] };
+  return topic && { topic, text: askText(topic, records, met, lang) };
 }
 
 /** For the prompt: what is still to learn and what it is for, in the order a coach asks. */

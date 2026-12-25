@@ -3,6 +3,7 @@
  * (or logged from old Aven) can be found again offline, because its numbers are in the log.
  */
 import type { AnyRecord, FoodLog } from '../engine/model';
+import type { Quantity } from '../engine/parse/food';
 import { itemFoods } from './items';
 import { foodById } from './library';
 import type { Food } from './types';
@@ -70,4 +71,24 @@ export function habits(records: AnyRecord[], now: number, limit = 20): Habit[] {
     return { name: mid.name, amount: mid.portion.amount, unit, times: rs.length, ...(n >= rs.length * 0.6 && meal !== 'other' ? { meal } : {}),
       ...(mid.nutrients.kcal !== undefined ? { kcal: Math.round(mid.nutrients.kcal) } : {}), ...(mid.nutrients.protein !== undefined ? { protein: Math.round(mid.nutrients.protein) } : {}) };
   });
+}
+
+/** How often a food is logged before its amount is known, and how close most of them must be. */
+const TIMES = 3, STEADY = 0.6, CLOSE = 0.2;
+/** Your usual amount of each food, by its id: said without one ("skyr and blueberries"), it is this much. Only a steady
+ * one: a food that is 50 g one day and 400 g the next has no usual amount. */
+export function usualAmounts(records: AnyRecord[], now: number): Map<string, Quantity> {
+  const by = new Map<string, FoodLog[]>(), own = new Map(itemFoods(records).map((f) => [f.id, f])), out = new Map<string, Quantity>();
+  for (const r of records) if (r.kind === 'food' && !r.deleted && r.foodRef && r.portion.amount > 0 && now - r.at < 120 * 86_400_000) by.set(r.foodRef, [...(by.get(r.foodRef) ?? []), r]);
+  for (const [id, all] of by) {
+    if (all.length < TIMES) continue;
+    const unit = (r: FoodLog) => (r.portion.unit === 'portion' ? `portion ${r.portion.label ?? ''}` : r.portion.unit);
+    const [mostly] = most(all.map(unit)), same = all.filter((r) => unit(r) === mostly).sort((a, b) => a.portion.amount - b.portion.amount);
+    const mid = same[Math.floor((same.length - 1) / 2)].portion;
+    if (same.filter((r) => Math.abs(r.portion.amount - mid.amount) <= CLOSE * mid.amount).length < Math.max(TIMES, STEADY * all.length)) continue;
+    if (mid.unit === 'g' || mid.unit === 'ml') { out.set(id, { amount: mid.amount, unit: mid.unit }); continue; }
+    const portion = (own.get(id) ?? foodById(id))?.portions.find((p) => (p.labelDa ?? p.label) === mid.label);
+    if (portion) out.set(id, { amount: mid.amount, unit: 'portion', portionId: portion.id });
+  }
+  return out;
 }

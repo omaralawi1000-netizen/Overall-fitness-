@@ -1,4 +1,4 @@
-import { mergeNumberWords, NUMBER_WORDS } from '../engine/parse/words';
+import { longhand, mergeNumberWords, NUMBER_WORDS } from '../engine/parse/words';
 import { addDays, isDayKey, weekdayOf } from '../engine/time';
 
 const months = [
@@ -25,6 +25,8 @@ const unknown = re([
   '\\d{1,4}/\\d{1,2}/\\d{2,4}|(?:on|for|den|fra|på) \\d{1,2}/\\d{1,2}|\\d{1,2}/\\d{1,2}(?=\\s*[.!?]?$)',
   '\\d{1,2}[.-]\\d{1,2}[.-]\\d{2,4}|\\d{4}-\\d{1,2}-\\d{1,2}|on the \\d+(?:st|nd|rd|th)?|den \\d{1,2}\\.',
 ].join('|'));
+/** "leftovers from yesterday": when it was made, not when it was eaten */
+const LEFTOVERS = re('leftovers?|rester(?:ne)?|resten af'), MADE = re('from (?:yesterday|last night)|fra i (?:går|aftes)');
 const marker = '\u0001';
 
 export interface LogDate { day?: string; explicit: boolean; withoutDate: string }
@@ -34,7 +36,8 @@ export function logDate(text: string, today: string): LogDate {
   const values: (string | undefined)[] = [];
   const take = (day?: string) => { values.push(day); return marker; };
   // "i mandags" is the Monday that has been
-  let rest = text.normalize('NFKC').replaceAll(marker, ' ').replace(re('i (mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)s'), 'sidste $1');
+  let rest = longhand(text.normalize('NFKC')).replaceAll(marker, ' ').replace(re('i (mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)s'), 'sidste $1');
+  if (rest.search(LEFTOVERS) >= 0) rest = rest.replace(MADE, ' ');
   rest = rest.replace(offset, (_, past: string, future: string, fromNow: string) => {
     const words = mergeNumberWords((past ?? future ?? fromNow).toLowerCase().split(/[ -]+/u), true);
     const days = NUMBER_WORDS[words[0]] ?? Number(words[0]);

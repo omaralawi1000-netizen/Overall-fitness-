@@ -4,8 +4,9 @@
  */
 import type { Engine } from '../../engine/engine';
 import { deviceTz } from '../../engine/time';
-import { coachChat, type CoachChat } from '../../coach/chat';
-import { claudeAsk } from '../../coach/claude-web';
+import { AppState } from 'react-native';
+import { CHAT_KEYS, coachChat, type CoachChat, type Msg } from '../../coach/chat';
+import { claudeAsk, claudeQuick } from '../../coach/claude-web';
 import { CHAT_WORDS, fill } from '../../coach/words';
 import { demoAsk } from '../../coach/selfCheck';
 import type { Kept } from '../../coach/chat';
@@ -19,9 +20,9 @@ import { APP_LANG, type Lang } from '../lang';
 /** Words only the phone needs; the rest are the web page's (CHAT_WORDS). */
 const PHONE = {
   en: {
-    back: 'Back', close: 'Close',
-    dataT: 'Bring in your Aven data', dataP: "The Coach reads your workouts, food, weight and notes. Pick old Aven's backup file (in Downloads, aven-backup-….json).",
-    choose: 'Choose the file', skip: 'Not now', bringIt: 'Bring it in', bringing: 'Bringing it in…', cancel: 'Cancel',
+    back: 'Back', usedBefore: 'I’ve used Aven before', close: 'Close',
+    dataT: 'Welcome back', dataP: 'Pick your backup file, usually in Downloads (its name begins with aven). Then your workouts, food, weight and notes are here, and I read them too.',
+    choose: 'Choose the file', skip: 'Not now', bringIt: 'Bring it in', bringing: 'Bringing it in…', cancel: 'Cancel', details: 'Details',
     brought: 'Your Aven data is in.', nothingNew: 'Nothing new to bring in.', importFailed: "Your Aven data couldn't be brought in. Nothing changed.",
     keyFail: "The key couldn't be saved on this phone. Try again.", add: 'Add',
     sure: 'Tap again to clear this conversation', from: 'Based on',
@@ -34,11 +35,15 @@ const PHONE = {
     webSources: 'Web sources',
     photo: 'Photo', shoot: 'Take a photo', choosePhoto: 'Choose a photo', photoOff: 'Take the photo away', photoAsk: 'Add a word, or just send it',
     noCamera: "Aven may not use the camera. You can allow it in your phone's settings.", photoFailed: "That photo couldn't be opened. Try again.",
+    mic: 'Speak', micOff: 'Stop listening', listening: 'Listening…', noMic: 'Aven needs the microphone for this. Tap it again to allow it.', micBlocked: 'The microphone is off for Aven.', openSettings: 'Open settings',
+    hearAway: 'Heard over the internet: the sound may leave your phone.',
+    heardNothing: "I didn't hear anything.", hearNet: 'Your phone needs internet to hear you right now. You can type it.', hearFailed: "Your phone couldn't hear that. Try again, or type it.",
+    moreComes: 'And…? Finish it, or send it like this.', loggedLater: 'Not logged yet. I keep trying.', noAnswer: 'No answer yet. Try again', weighedRaw: 'Weighed raw', weighedCooked: 'Weighed cooked',
   },
   da: {
-    back: 'Tilbage', close: 'Luk',
-    dataT: 'Hent dine Aven-data', dataP: 'Coachen læser dine træninger, mad, vægt og noter. Vælg gamle Avens backupfil (under Overførsler, aven-backup-….json).',
-    choose: 'Vælg filen', skip: 'Ikke nu', bringIt: 'Hent det ind', bringing: 'Henter det ind…', cancel: 'Annullér',
+    back: 'Tilbage', usedBefore: 'Jeg har brugt Aven før', close: 'Luk',
+    dataT: 'Velkommen tilbage', dataP: 'Vælg din backupfil, som regel under Overførsler (navnet begynder med aven). Så er dine træninger, mad, vægt og noter her, og jeg læser dem også.',
+    choose: 'Vælg filen', skip: 'Ikke nu', bringIt: 'Hent det ind', bringing: 'Henter det ind…', cancel: 'Annullér', details: 'Detaljer',
     brought: 'Dine Aven-data er hentet.', nothingNew: 'Intet nyt at hente.', importFailed: 'Dine Aven-data kunne ikke hentes ind. Intet er ændret.',
     keyFail: 'Nøglen kunne ikke gemmes på telefonen. Prøv igen.', add: 'Tilføj',
     sure: 'Tryk igen for at rydde samtalen', from: 'Bygger på',
@@ -51,6 +56,10 @@ const PHONE = {
     webSources: 'Webkilder',
     photo: 'Foto', shoot: 'Tag et billede', choosePhoto: 'Vælg et billede', photoOff: 'Fjern billedet', photoAsk: 'Skriv et ord, eller bare send',
     noCamera: 'Aven må ikke bruge kameraet. Du kan give lov i telefonens indstillinger.', photoFailed: 'Billedet kunne ikke åbnes. Prøv igen.',
+    mic: 'Tal', micOff: 'Stop med at lytte', listening: 'Lytter…', noMic: 'Aven skal bruge mikrofonen til det. Tryk igen for at give lov.', micBlocked: 'Mikrofonen er slået fra for Aven.', openSettings: 'Åbn indstillinger',
+    hearAway: 'Hørt over internettet: lyden kan forlade telefonen.',
+    heardNothing: 'Jeg hørte ikke noget.', hearNet: 'Telefonen skal bruge internet for at høre dig lige nu. Du kan skrive det.', hearFailed: 'Telefonen hørte det ikke. Prøv igen, eller skriv det.',
+    moreComes: 'Og…? Gør den færdig, eller send den sådan her.', loggedLater: 'Ikke logget endnu. Jeg bliver ved med at prøve.', noAnswer: 'Intet svar endnu. Prøv igen', weighedRaw: 'Vejet rå', weighedCooked: 'Vejet tilberedt',
   },
 };
 const T = { en: { ...CHAT_WORDS.en, ...PHONE.en }, da: { ...CHAT_WORDS.da, ...PHONE.da } };
@@ -81,6 +90,7 @@ export function coachSession(demo = false): Promise<Session> {
     const chat = coachChat({ engine: () => engine, hasKey, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz, readPhoto,
       // the app reaches Brave directly (the web page needs the relay); the preview never leaves the phone
       ...(demo ? {} : {
+        quick: claudeQuick(currentKey),
         search: { searcher: braveSearch({ base: 'https://api.search.brave.com', key: currentBraveKey }), on: () => !!currentBraveKey() },
         foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../food/for-coach')).lookupFoods(name, f),
       }) });
@@ -97,3 +107,28 @@ export function coachSession(demo = false): Promise<Session> {
 }
 /** a backup brought the Coach's talk in: a Coach that is open already goes on with it */
 export const talkCameIn = () => { void making.real?.then((s) => s.chat.reread(), () => {}); };
+
+// ── food lines that couldn't be read yet ─────────────────────
+/** the talk is drawn again when a line that waited has its answer */
+const caught = new Set<() => void>();
+export const onCaughtUp = (f: () => void) => { caught.add(f); return () => { caught.delete(f); }; };
+/** seconds between tries while the app is open; coming back to the app tries at once */
+const TRIES = [5, 15, 30, 60, 300];
+let tried = 0, next: ReturnType<typeof setTimeout> | undefined, trying = false;
+/** Logs the lines that wait for internet now, and goes on trying until none is left. */
+export async function catchUp(s: Session): Promise<void> {
+  clearTimeout(next);
+  if (trying || !s.chat.later) return;
+  trying = true;
+  try { if ((await s.chat.catchUp()).length) { tried = 0; caught.forEach((f) => f()); } } finally { trying = false; }
+  if (s.chat.later) next = setTimeout(() => void catchUp(s), 1000 * TRIES[Math.min(tried++, TRIES.length - 1)]);
+}
+/** From the app's start (App.tsx): a line that waited is logged also when the Coach isn't opened again. */
+export function keepCatchingUp(): () => void {
+  const go = () => {
+    if (!kept.get<Msg[]>(CHAT_KEYS.msgs, []).some((m) => m.later || m.waiting)) return;
+    void coachSession().then(async (s) => { if (s.chat.busy) return; await s.chat.recoverPending(); tried = 0; await catchUp(s); caught.forEach((f) => f()); }, () => {});
+  };
+  const first = setTimeout(go, 3000), back = AppState.addEventListener('change', (a) => { if (a === 'active') go(); });
+  return () => { clearTimeout(first); back.remove(); };
+}
