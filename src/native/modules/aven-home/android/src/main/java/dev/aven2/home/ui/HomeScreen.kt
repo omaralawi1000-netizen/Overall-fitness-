@@ -76,7 +76,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** Where the words on the widgets begin to dissolve: at the pill's foot while they come out of it, then at the bar. */
   val edge get() = stage.frame.let { mix(it.foot - 13, it.bar, sm(0.85f, 1f, stage.list.v)) }
   /** The same on a page: at the bar, and, once it has been rolled, at the top (18 further down it is whole). */
-  val pageEnd get() = if (widgets.onTop == Widgets.PAGE && widgets.whole.v > 0.999f) widgets.over[1] + stage.frame.bar else 1e4f
+  val pageEnd get() = if (span.o > 0f) mix(stage.frame.h + FADE, stage.frame.bar, span.o) else 1e4f
   val pageTop get() = if (widgets.rolled > 0.5f) widgets.over[1] + stage.frame.top + 74 else -1e4f
   private var had = ""; private var hadFrame: Frame? = null; private var last = 0.0
   fun titleOf(id: String) = faces[id]?.face?.title ?: ""
@@ -127,7 +127,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
     val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now; if (due != null && calm) settle(); next?.let { if (widgets.opened == null) { next = null; if (it in cells.all) open(it) } }
-    stage.tick(now, wall); waited(now); atEdge(now); widgets.step(dt, now); words.step(dt); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); for (p in pages.values) p.step(); close.step(); span.step(); rest()
+    stage.tick(now, wall); waited(now); atEdge(now); widgets.step(dt, now); words.step(dt); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); for (p in pages.values) p.step(); close.step(); span.step(); words.under = span.o; rest()
   }
   private val used = HashSet<String>()
   /** Every face goes to the widget it stands on; of a stack that is being turned two are seen. */
@@ -138,7 +138,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
     val s = if (c === widgets.openedIn) 0f else c.slid.v; val turns = abs(s) > 0.3f && c.keys.size > 1; val own = c in cells.all; if (used.add(c.id)) faces[c.id]?.on(c, if (turns) s else 0f, own)
     if (turns) { val k = c.turn(if (s < 0) 1 else -1); if (used.add(k)) faces[k]?.on(c, s + (if (s < 0) 1 else -1) * (c.box[2] + 12), false) }
   }
-  fun tell(o: LandInput, s: Float, now: Double, glass: Boolean) { stage.tell(o, s, now); if (glass) panes.tell(o) else { o.boxN[0] = 0f; o.boxN[1] = -1f; o.barA.fill(0f); o.pillM[1] = 0f; o.ground[2] = 0f; o.dim[0] = 0f } }
+  fun tell(o: LandInput, s: Float, now: Double, glass: Boolean) { stage.tell(o, s, now); if (glass) { panes.tell(o); o.holeN = 0; o.hidden = false } else { panes.hides(o); o.boxN[0] = 0f; o.boxN[1] = -1f; o.barA.fill(0f); o.pillM[1] = 0f; o.ground[2] = 0f; o.dim[0] = 0f } }
 
   // ---------- the finger ----------
   private var mine = NONE; private var cell: Cell? = null; private var minus = false; private var button = false; private var moved = false; private var caught = false; private var x0 = 0f; private var y0 = 0f; private var lx = 0f; private var ly = 0f; private var t0 = 0.0; private var s0 = 0f; private var x1 = 0f; private var tile = -1; private var next: Cell? = null

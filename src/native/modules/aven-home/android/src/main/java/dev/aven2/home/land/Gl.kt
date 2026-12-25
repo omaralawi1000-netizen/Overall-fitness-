@@ -51,6 +51,9 @@ interface Gl {
   /** What these attachments held is not needed any more: on a phone's chip it saves loading them back. */
   fun discard(n: Int, screen: Boolean)
   fun viewport(x: Int, y: Int, w: Int, h: Int)
+  /** Only this part of the picture may be drawn on, from its lower left; without numbers: all of it again. */
+  fun only(x: Int, y: Int, w: Int, h: Int)
+  fun all()
   fun clear(r: Float, g: Float, b: Float, a: Float)
   fun genVertexArray(): Int
   fun bindVertexArray(v: Int)

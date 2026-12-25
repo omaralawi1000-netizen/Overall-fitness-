@@ -22,6 +22,16 @@ land = swap(land, ', bar = false;\n  if (nearG) {\n', ', bar = false;\n#ifdef FR
 land = swap(land, '\n  float nA = numL(sN, 0.0);\n', '\n#ifdef FROST\n  float nA = 0.0;\n#else\n  float nA = numL(sN, 0.0);\n#endif\n');
 land = swap(land, ' * (3.0 / 255.0);', ' * GRIT;'); land = swap(land, '\nvoid main() {\n', '\n#ifdef FROST\n#define GRIT (0.5 / 255.0)\n#else\n#define GRIT (3.0 / 255.0)\n#endif\nvoid main() {\n');
 
+// Clouds, waves and mist are made of soft noise, asked for dozens of times a pixel. The sketch works out each of its corners; the app lays
+// them ready (land/Noise.kt), under the one row of the axis picture so no further picture is needed, and takes four with one look. The same noise, cheaper.
+const NOISE = 'float vn(vec2 x) { vec2 i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f); vec4 c = texelFetch(uAX, (ivec2(i) & 255) + ivec2(0, 1), 0); vec2 m = mix(c.xz, c.yw, f.x); return mix(m.x, m.y, f.y); }';
+land = swap(land, land.match(/float vn\(vec2 x\) \{[^}]*\}/)[0], NOISE);
+if (land.split('texture(uAX,').length !== 4 || land.split(', 0.5))').length < 4) throw new Error('the sketch reads its axis another way now');
+land = land.replace(/(texture\(uAX, vec2\([^;]*?), 0\.5\)\)/g, '$1, 0.5 / 257.0))');
+
+// the land that answers the Coach's voice: only where VOICE is asked for. Elsewhere it is a plain nought, so the chip leaves all of it out
+land = swap(land, 'uniform vec4 uVk;', '\n#ifdef VOICE\nuniform vec4 uVk;\n#else\nconst vec4 uVk = vec4(0.0);\n#endif\n');
+
 const places = read('places.js'), home = read('home.js'), shared = read('shared.js');
 const T = run(`${between(places, 'const DEF = {', '// the 30 brightest stars')}
   ${between(places, 'const BRIGHT = ', '// the night\'s view')}

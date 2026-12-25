@@ -23,14 +23,14 @@ class PlaceTex(val place: Place) {
 
 /** Brings the pictures in: unpacked on another thread, laid on the chip a strip at a time, so loading the next place is never felt. */
 class PictureLoader(private val gl: Gl, private val src: PicSource, private val worker: Executor) {
-  enum class Kind { PHOTO, MASK, NEAREST, LINEAR, SKY }
+  enum class Kind { PHOTO, MASK, AXIS, NEAREST, LINEAR, SKY }
   private class Job(val name: String, val kind: Kind, val pic: Pic, val done: (Tex) -> Unit, val low: FloatArray?, val fix: ((Pic) -> Unit)?) { var tex = 0; var y = 0 }
   private val arrived = ConcurrentLinkedQueue<() -> Unit>(); private val queue = ArrayDeque<Job>()
   val idle get() = queue.isEmpty() && arrived.isEmpty()
 
   fun load(name: String, kind: Kind, fix: ((Pic) -> Unit)? = null, failed: () -> Unit = {}, done: (Tex) -> Unit) = worker.execute {
     try {
-      val p = src.open(name); fix?.invoke(p); val low = if (kind == Kind.MASK) skyline(p) else null
+      val p = src.open(name).let { if (kind == Kind.AXIS) Noise.under(it) else it }; fix?.invoke(p); val low = if (kind == Kind.MASK) skyline(p) else null
       arrived.add { queue.addLast(Job(name, kind, p, done, low, fix)) }
     } catch (e: Exception) { arrived.add(failed) }
   }
@@ -39,11 +39,11 @@ class PictureLoader(private val gl: Gl, private val src: PicSource, private val 
   fun step(room0: Int) {
     var room = room0; while (true) (arrived.poll() ?: break)()
     while (queue.isNotEmpty() && room > 0) {
-      val j = queue.first(); val w = j.pic.w; val h = j.pic.h; val mip = j.kind != Kind.NEAREST && j.kind != Kind.LINEAR
+      val j = queue.first(); val w = j.pic.w; val h = j.pic.h; val near = j.kind == Kind.NEAREST || j.kind == Kind.AXIS; val mip = !near && j.kind != Kind.LINEAR
       gl.activeTexture(15)   // a spare unit; every draw binds its own first
       if (j.tex == 0) {
         j.tex = gl.genTexture(); gl.bindTexture(Gl.TEX2D, j.tex); gl.texStorage2D(Gl.TEX2D, if (mip) levels(w, h) else 1, Gl.RGBA8, w, h)
-        params(Gl.TEX2D, if (mip) Gl.LINEAR_MIPMAP_LINEAR else if (j.kind == Kind.NEAREST) Gl.NEAREST else Gl.LINEAR, if (j.kind == Kind.NEAREST) Gl.NEAREST else Gl.LINEAR,
+        params(Gl.TEX2D, if (mip) Gl.LINEAR_MIPMAP_LINEAR else if (near) Gl.NEAREST else Gl.LINEAR, if (near) Gl.NEAREST else Gl.LINEAR,
           if (j.kind == Kind.SKY) Gl.REPEAT else if (j.kind == Kind.PHOTO) Gl.MIRROR else Gl.CLAMP, if (j.kind == Kind.PHOTO) Gl.MIRROR else Gl.CLAMP)
       } else gl.bindTexture(Gl.TEX2D, j.tex)
       if (j.y < h) {
@@ -62,7 +62,7 @@ class PictureLoader(private val gl: Gl, private val src: PicSource, private val 
     part("dawn.jpg", Kind.PHOTO) { t.dawn = it }; part("day.jpg", Kind.PHOTO) { t.day = it }; part("dusk.jpg", Kind.PHOTO) { t.dusk = it }
     part("depth.jpg", Kind.PHOTO, p.trunk?.let { { pic: Pic -> trunk(pic, it) } }) { t.depth = it }
     part("mask.png", Kind.MASK, p.solid?.let { { pic: Pic -> solid(pic, it) } }) { t.mask = it }
-    part("axis.png", Kind.NEAREST) { t.axis = it }; part("skygrad.png", Kind.LINEAR) { t.grad = it }; part("night.png", Kind.LINEAR) { t.night = it }
+    part("axis.png", Kind.AXIS) { t.axis = it }; part("skygrad.png", Kind.LINEAR) { t.grad = it }; part("night.png", Kind.LINEAR) { t.night = it }
     if (p.nightPlate) part("nightplate.jpg", Kind.PHOTO) { t.nplate = it }
     if (p.sky.isNotEmpty()) sky(p.sky) { t.sky = it; got() }   // no sky: the clouds in code stand in
   }

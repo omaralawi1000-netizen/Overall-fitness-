@@ -97,6 +97,24 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
   }
   fun bar(t: Told, sheet: Sheet) { light(t, sheet, dim); heap(t, list, listN, true); t.set("uBar", bar); t.set("uCoach", coach); t.set("uLens", lens); t.set("uBarR", barR); t.set("uBarA", barA) }
 
+  // ---------- for the land, when the views draw the glass ----------
+  private val was = FloatArray(4 * LandInput.HOLES); private val edge = FloatArray(4)
+  /**
+   * Where the glass hides the land, so the land needn't be finished there. Always kept inside the glass, and further inside the faster
+   * that edge moves: the land's picture may be on the screen a moment after the glass's.
+   */
+  fun hides(o: LandInput) {
+    o.holeN = 0; o.hidden = false; var n = 0; val w = stage.frame.w * s; val h = stage.frame.h * s; val e = edge
+    fun put(p: Heap, i: Int, inList: Boolean) {
+      val k = i * 4; val b = p.box; val r = p.form[k]; if (n == LandInput.HOLES || p.form[k + 1] < 0.999f) return; e[0] = b[k] - b[k + 2]; e[1] = b[k + 1] - b[k + 3]; e[2] = b[k] + b[k + 2]; e[3] = b[k + 1] + b[k + 3]
+      if (inList) { e[3] = min(e[3], stage.frame.bar * s); if (liquid) { val c = 0.3f * pillM[0]; e[0] = max(e[0], pill[0] - pill[2] + c); e[1] = max(e[1], pill[1] - pill[3] + c); e[2] = min(e[2], pill[0] + pill[2] - c); e[3] = min(e[3], pill[1] + pill[3] - c) } }
+      val q = n++ * 4; val t = o.holeN * 4; val to = o.holes
+      for (j in 0..3) { val d = abs(e[j] - was[q + j]); was[q + j] = e[j]; val far = if (r < 1f && d < 0.01f && (if (j < 2) e[j] <= 0f else e[j] >= if (j == 2) w else h)) 0f else 0.3f * r + 10 * s + 4 * d; to[t + j] = if (j < 2) max(0f, e[j] + far) else min(if (j == 2) w else h, e[j] - far) }
+      if (to[t + 2] - to[t] < 24 * s || to[t + 3] - to[t + 1] < 24 * s) return; o.holeN++; if (to[t] <= 0f && to[t + 1] <= 0f && to[t + 2] >= w && to[t + 3] >= h) o.hidden = true
+    }
+    for (i in 0 until listN) put(list, i, true); for (i in 0 until hand.n) put(hand, i, false); for (i in 0 until over.n) put(over, i, false)
+  }
+
   // ---------- for the land, when it draws the glass itself ----------
   fun tell(o: LandInput) {
     stage.glassLook(made); val f = stage.frame; var k = 0; val held = over.n == 0 && hand.n > 0; val room = Heap.MOST - over.n - hand.n

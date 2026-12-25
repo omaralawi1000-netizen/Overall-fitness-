@@ -60,7 +60,7 @@ private fun stand(look: LandLook, type: DeskType, place: Int, hour: Float, w: In
 }
 
 /** pictures <the sketch's www folder> <where to put them> <width> <height> <pixels a point> <place:sun[:azimuth[:hour[:how far the widgets are up]]]> ...
- *  With -Dstage the number stands where this app's own stage puts it; without, everything the screen says is taken from the sketch. */
+ *  -Dwhole: the land is finished under the glass too; -Dbare: the land by itself beside it. With -Dstage the number stands where this app's own stage puts it; without, everything the screen says is taken from the sketch. */
 fun main(a: Array<String>) {
   val (www, out) = a; val w = a[2].toInt(); val h = a[3].toInt(); val d = a[4].toFloat(); val dir = File(System.getProperty("land")); val gl = DeskGl()
   println(gl.getString(Gl.RENDERER)); File(out).mkdirs()
@@ -78,7 +78,7 @@ fun main(a: Array<String>) {
         "down", "move", "tap" -> { val q = if (v.contains(',')) v.split(',').map { it.toFloat() } else hs.widgets.cells.cell(v)!!.box.let { listOf(it[0] + it[2] / 2, it[1] + it[3] / 2) }; x.finger(k, q[0], q[1]) }; "lift" -> println("lift: ${x.lift()}")   // a real finger: down=steps or down=x,y, then move=x,y, then lift
         "corner" -> { val c = hs.widgets.cells.cell(v)!!; val b = c.box; x.finger("down", if (hs.widgets.cells.cornerLeft(c)) b[0] + 9 else b[0] + b[2] - (if (c.size >= 2) 58 else 9), b[1] + b[3] - 8) }; "edit" -> hs.edit(null, false); "pop" -> { if (v.isNotEmpty()) hs.widgets.cells.pops.add(v) }; "keep" -> println(x.kept)
         "list" -> { hs.stage.list.at(v.toFloat()); x.run(8) }; "page" -> { hs.widgets.page.at(v.toFloat()); x.run(8) }; "roll" -> { hs.widgets.roll.at(v.toFloat()); x.run(8) }
-        "shot" -> { val i = look.places.indexOfFirst { it.prefix == where }; x.tell(input, d, false); if (System.getProperty("same") != null) { input.guard.fill(0f); input.guard[3] = 0.27f }; var n = 0; do { land.frame(n * 16.0, input, fb) } while (land.shown != i && ++n < 50); val bare = read(gl, fb, w, h); land.frost(sheet, sheetFb, hs.panes.soft, 5f)
+        "shot" -> { val i = look.places.indexOfFirst { it.prefix == where }; repeat(2) { x.tell(input, d, false) }; if (System.getProperty("whole") != null) { input.holeN = 0; input.hidden = false }; if (System.getProperty("same") != null) { input.guard.fill(0f); input.guard[3] = 0.27f }; var n = 0; do { land.frame(n * 16.0, input, fb) } while (land.shown != i && ++n < 50); val bare = read(gl, fb, w, h); System.getProperty("bare")?.let { save(gl, fb, w, h, File(out, "$v.land.png")) }; land.frost(sheet, sheetFb, hs.panes.soft, 5f)
           x.draw(bare, w, h, read(gl, sheetFb, sheet.width, sheet.height), sheet, d, File(out, "$v.png")); println("$v ${hs.widgets.cells.all.map { "${it.keys} ${it.box.toList()}" }}") }
         else -> error("what is $k") } }
     return
@@ -90,6 +90,7 @@ fun main(a: Array<String>) {
     told?.keys()?.forEach { n -> input.set(n, told.getJSONArray(n).let { a -> FloatArray(a.length()) { a.getDouble(it).toFloat() } }) }
     if (own) { stand(look, type, i, q.getOrNull(3)?.toFloat() ?: 12f, w, h, d, q.getOrNull(4)?.toFloat() ?: 0f, input, all); input.guard.fill(0f); input.guard[3] = 0.27f }
     val t0 = System.nanoTime(); var n = 0; do { land.frame(n * 16.0, input, fb) } while (land.shown != i && ++n < 50); check(land.shown == i) { "nothing drawn" }
+    if (System.getProperty("clock") != null) { gl.spent.clear(); repeat(7) { land.frame((n + it) * 16.0, input, fb) }; gl.spent.forEach { (k, v) -> println("  %-24s %6.1f ms".format(k, v.sorted()[v.size / 2])) } }
     val name = s.replace(':', '_'); save(gl, fb, w, h, File(out, "$name.png")); println("$s ${(System.nanoTime() - t0) / 1000000} ms, error ${gl.getError()}"); told?.let { compare(land, it) }
     if (System.getProperty("frost") != null) {   // for glass.py: the land without its glass, and what lies behind that glass
       input.boxN[0] = 0f; input.boxN[1] = -1f; input.barA.fill(0f); input.pillM[1] = 0f; land.frame(n * 16.0, input, fb); save(gl, fb, w, h, File(out, "$name.land.png"))

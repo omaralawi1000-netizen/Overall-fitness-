@@ -10,6 +10,8 @@ Draws exactly what the phone would, with the same code: the land through OpenGL,
     EGL_PLATFORM=surfaceless PICTURES_OPTS="-Dhome=…/day.json -Dland=…/assets/land -Dfonts=…/assets/fonts" \
       pictures/build/install/pictures/bin/pictures <www> <folder> <width> <height> <density> at=al:0:0:12 up=2 shot=list open=steps shot=page
 
+Also in `PICTURES_OPTS`: `-Dclock` (what each pass of the land costs here; only good for comparing), `-Dwhole` (the land drawn also where glass hides it), `-Dbare` (the land alone, as `<name>.land.png`).
+
 Steps: `at=place:sun:azimuth:hour`, `up=n` (the list, n rests up), `list=v`, `day=n`, `open=id`, `page=v` (0 to 1, stopped halfway), `close`, `wait=ms`, `shot=name`.
 
 ## On a phone: `app/`
@@ -20,5 +22,13 @@ An app of its own ("Home try", `dev.aven2.homelab`), so it can't touch Aven or i
 
       ANDROID_HOME=… gradle -p tools/native-app/home-lab -Pplaces=<www> :app:assembleRelease
       node tools/native-app/home-lab/measure.mjs <adb serial> <apk> <folder for the results>
+
+Two more, for finding out what costs the time:
+- **P** how many pictures a second the phone gives an app at all, asked for in seven ways, untouched and with a finger on it
+- **T** what each pass of the land costs the chip, whole and with one part left out at a time (`bench.json`: the words in the shader and what stands there instead; `vn` as the sketch has it is "S oldnoise")
+
+      node tools/native-app/home-lab/measure.mjs <adb serial> <apk> <folder> P,T,B,B:yields=0+half=0
+
+What stands after a way switches off one of the things that make room for the finger (`Tries` in `phone/LandThread.kt`): `yields` the land lets the screen go first, `paced` the land at most 60 a second, `holes` nothing drawn where glass hides it, `half` the land's inside every other picture while only glass moves; `frozen=1` stops the land altogether.
 
 `measure.mjs` installs it, lets a finger of its own walk through the day, the list and the steps' page (with catches halfway), and writes down pictures a second, late ones, the chip's time, memory, and what the screen really showed. About a minute and a half for each way; nobody touches the phone meanwhile. By hand: open "Home try" and pick a way.

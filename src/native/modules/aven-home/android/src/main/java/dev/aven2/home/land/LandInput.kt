@@ -34,7 +34,10 @@ class LandInput {
   var cloudSpeed = 1f       // more than 1 while the day runs by under the finger
   var moving = false        // something of the screen's moves: the land keeps the screen's pace
   var glassOnly = false     // only the glass moves: the place behind may be drawn every other time
+  val holes = FloatArray(4 * HOLES); var holeN = 0   // where glass hides the land (left, top, right, bottom in the screen's pixels): it isn't finished there
+  var hidden = false        // all of it lies under glass
   var stirred = 0L          // when he last touched it (ms on the land's clock)
+  var awake = 24f           // how long the land lives on after that, in seconds
   var detail = 1f
 
   init { numBox[0] = 1f; numBox[1] = 1f; skyW.fill(1f); numFy[0] = 1e6f; mir[0] = 1f; light[1] = 1f; ground[1] = 1f; glass[0] = 26f; glass[3] = 26f; barR.fill(1f); boxN[1] = -1f; boxN[2] = 1e6f; boxN[3] = -1e6f; barBox[1] = 1e6f; barBox[5] = 1e6f; barBox[9] = 1e6f; barBox[13] = 1e6f; ground[0] = 1e6f; numW.fill(1f) }
@@ -43,9 +46,10 @@ class LandInput {
     for (i in all.indices) System.arraycopy(o.all[i].v, 0, all[i].v, 0, all[i].v.size)
     System.arraycopy(o.strips, 0, strips, 0, strips.size); stripN = o.stripN; stripCut = o.stripCut
     for (i in layers.indices) layers[i] = o.layers[i]
-    past = o.past; place = o.place; sceneMs = o.sceneMs; lat = o.lat; lon = o.lon; cloudSpeed = o.cloudSpeed; moving = o.moving; glassOnly = o.glassOnly; stirred = o.stirred; detail = o.detail
+    past = o.past; place = o.place; sceneMs = o.sceneMs; lat = o.lat; lon = o.lon; cloudSpeed = o.cloudSpeed; moving = o.moving; awake = o.awake; glassOnly = o.glassOnly; System.arraycopy(o.holes, 0, holes, 0, holes.size); holeN = o.holeN; hidden = o.hidden; stirred = o.stirred; detail = o.detail
   }
   /** By the name the shaders know it by (for pictures that repeat the sketch's). */
   internal fun set(name: String, x: FloatArray) { all.find { it.name == name }?.let { System.arraycopy(x, 0, it.v, 0, minOf(x.size, it.v.size)) } }
   internal fun tell(u: Uniforms) { for (i in all.indices) u.fv(all[i].name, all[i].comps, all[i].v) }
+  companion object { const val HOLES = 26 }
 }

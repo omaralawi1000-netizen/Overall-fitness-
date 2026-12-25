@@ -115,16 +115,18 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
     override fun draw(pen: Pen) { pen.day = day; pen.box(0f, 0f, 84f, 50f, 25f, if (quiet) Tone.BUTTON_SOFT else Tone.BUTTON); text?.let { pen.put(it, 42 - it.w / 2, 0f, if (quiet) Tone.INK else Tone.BUTTON_INK, lab) } }
   }
   private val you = object : Piece() {
-    fun step() { x = f.w - 62; y = f.top + 36 - stage.up; o = stage.words.v * widgets.free(y, 48f) * (1 - sm(0f, 0.6f, widgets.cells.edit.v)); shows(stage.dayAt(f.w - 38)) }
+    fun step() { x = f.w - 62; y = f.top + 36 - stage.up; o = stage.words.v * widgets.free(y, 48f) * (1 - sm(0f, 0.6f, widgets.cells.edit.v)) * (1 - sm(0.22f, 0.45f, if (widgets.opened != null) widgets.page.v else 0f) * widgets.whole.v); shows(stage.dayAt(f.w - 38)) }
     override fun draw(pen: Pen) { pen.day = stage.dayAt(f.w - 38); pen.icon(kit.icon("you"), 12f, 12f, 24f, Tone.INK, 1f, 1.9f) }
   }
   private val tabs = object : Piece() {
     private val days = FloatArray(6); private val icons = listOf("home", "train", "food", "heart", "coach")
     private fun mid(i: Int) = if (i == 4) f.w - 44 else 19 + (i + 0.5f) * (f.w - 108) / 4
-    fun step() { for (i in 0..4) days[i] = stage.dayAt(mid(i)); days[5] = tab.toFloat(); x = 0f; y = f.bar; o = clamp(stage.glass.v) * widgets.lit * (1 - sm(0f, 0.6f, widgets.cells.edit.v)); shows(days[0], days[1], days[2], days[3], days[4], days[5]) }
+    fun step() { for (i in 0..4) days[i] = stage.dayAt(mid(i)); days[5] = tab.toFloat(); x = 0f; y = f.bar; o = clamp(stage.glass.v) * widgets.lit * (1 - sm(0f, 0.6f, widgets.cells.edit.v)) * (1 - sm(0.05f, 0.55f, under)); shows(days[0], days[1], days[2], days[3], days[4], days[5]) }
     override fun draw(pen: Pen) { val t = told ?: return; for (i in 0..4) { pen.day = days[i]; val on = i == tab; val m = mid(i); val c = if (on) Tone.INK else Tone.INK2; pen.icon(kit.icon(icons[i]), m - 11.5f, 10.5f, 23f, c, 1f, kit.look.size("icon")); val w = kit.words(t.tabs[i], if (on) "tabOn" else "tab"); pen.put(w, m - w.w / 2, 36.5f, c) } }
   }
   var doneWord = ""
+  /** How far a page's own bar has come over them. */
+  var under = 0f
   /** While he changes his widgets the Coach's button is the way out. */
   private val out = object : Piece() {
     private var day = 1f

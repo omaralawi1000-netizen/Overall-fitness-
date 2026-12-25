@@ -74,8 +74,7 @@ uniform float uSk, uSkL;
 float gOcc = 0.0;
 vec3 gM = vec3(0.0);
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float vn(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
+float vn(vec2 x) { vec2 i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f); vec4 c = texelFetch(uAX, (ivec2(i) & 255) + ivec2(0, 1), 0); vec2 m = mix(c.xz, c.yw, f.x); return mix(m.x, m.y, f.y); }
 uniform vec4 uFlP;
 uniform vec4 uVe;
 uniform vec4 uSn;
@@ -1068,7 +1067,7 @@ float swPh = wp.y * 2.6 + (fbm3(wp * vec2(0.08, 0.3)) - 0.5) * 5.0 + uTime * (0.
 float swA = uSwell * (0.6 + 0.9 * uWind + 0.6 * uStorm) * smoothstep(0.0, 0.06, dy);
 swA *= 1.0 - smoothstep(0.10, 0.35, 1.3 * uSk / (dy * dy * gPx.y));
 n.y += cos(swPh) * swA * 0.9;
-vec4 ax = texture(uAX, vec2(p.x, 0.5));
+vec4 ax = texture(uAX, vec2(p.x, 0.5 / 257.0));
 float axB = (ax.r * 255.0 * 256.0 + ax.g * 255.0) / 65535.0;
 float calm = uStarMir * (1.0 - smoothstep(0.20, 0.45, uWind));
 float bl = smoothstep(0.03, 0.32, dy) * (1.0 - 0.6 * uMirror);
@@ -1079,7 +1078,7 @@ float tx = 1.0 / float(textureSize(uAX, 0).x);
 float sA = 0.0, aA = 0.0, hA = 0.0, sO = 0.0, aO = 0.0, hO = 0.0;
 for (int k = -2; k <= 2; k++) {
 float wk = k == 0 ? 1.0 : (abs(k) == 1 ? 0.8 : 0.45);
-vec4 q = k == 0 ? ax : texture(uAX, vec2(p.x + float(2 * k) * tx, 0.5));
+vec4 q = k == 0 ? ax : texture(uAX, vec2(p.x + float(2 * k) * tx, 0.5 / 257.0));
 float a = axDec(q);
 if (abs(a - axB) < 0.004) { sA += wk; aA += wk * a; hA += wk * q.b; }
 else { sO += wk; aO += wk * a; hO += wk * q.b; }
@@ -1413,7 +1412,7 @@ p.x += (sw - 0.15) * ampS;
 #endif
 #ifdef F_ICE
 {
-vec4 aq = texture(uAX, vec2(p.x, 0.5));
+vec4 aq = texture(uAX, vec2(p.x, 0.5 / 257.0));
 float aB = axDec(aq), hB = max(aq.b * 0.25, 0.004);
 float bm = textureLod(uAM, p, 1.0).b;
 if (bm > 0.01 && p.y < aB && p.y > aB - hB - 0.01) {
@@ -1711,7 +1710,7 @@ float dd = length((f - c) * cell) / r;
 float a = soft > 0.5 ? (1.0 - smoothstep(0.55, 1.0, dd)) * 0.45 : exp(-dd * dd * 1.6);
 return a * mix(1.0, 3.2 * pow(0.5 + 0.5 * sin(uTime * (1.7 + 2.6 * h2) + 40.0 * h3), 18.0), tw);
 }
-vec3 motes(vec3 col, vec2 fc, vec2 iA, float dA) {
+vec3 motes(vec3 col, vec2 fc, vec2 iA, float dA, float more) {
 vec2 su = fc / uRes;
 float band = smoothstep(0.20, 0.28, su.y) * (1.0 - smoothstep(0.62, 0.71, su.y));
 float lit = uLight * (1.0 - uNS) * (1.0 - 0.75 * cover()) * (1.0 - uRain) * (1.0 - uSnow) * (1.0 - 0.7 * uFog);
@@ -1733,7 +1732,7 @@ float m = moteLayer(s - sh, cell, (kind > 2.5 ? 0.45 : 1.0) * sc, v * sc, fi > 1
 float vis = 1.0 - smoothstep(dl - 0.04, dl + 0.04, dA);
 a += m * vis * (fi > 1.5 ? 0.7 : 1.0);
 }
-return col + lc * a * uMote.y * band * lit;
+return col + lc * a * uMote.y * band * lit * more;
 }
 float wingD(vec2 q, vec2 a, vec2 b, float ra, float rb) {
 vec2 pa = q - a, ba = b - a;
@@ -1964,6 +1963,45 @@ c = mix(c, ink * mix(0.88, 1.0, smoothstep(0.0, 0.45, up / h)), a * B.y);
 return c;
 }
 #endif
+#ifdef POST
+uniform vec4 uVo[24];
+#ifdef VOICE
+uniform vec4 uVk;
+#else
+const vec4 uVk = vec4(0.0);
+#endif
+uniform vec4 uVr;
+vec2 gVd = vec2(0.0); float gVs = 0.0, gVl = 0.0, gVa = 0.0;
+vec2 saidAt(float age) { float f = max(age * 20.0 - uVk.y, 0.0); if (f > 45.9) return vec2(0.0); int i = int(f), j = i + 1; vec4 a = uVo[i >> 1], b = uVo[j >> 1]; return mix((i & 1) == 0 ? a.xy : a.zw, (j & 1) == 0 ? b.xy : b.zw, smoothstep(0.0, 1.0, fract(f))); }
+void voices(vec2 su, vec2 p, vec3 m, float dA) {
+float ky = coverUV(vec2(0.0), uImgAspect, uHz, gZoom * uPZ.x).y - coverUV(vec2(0.0, uRes.y), uImgAspect, uHz, gZoom * uPZ.x).y, w = (p.y - uHz) / ky, x = su.x - 0.5;
+float wet = m.g * smoothstep(-0.0005, 0.0015, w), dry = (1.0 - wet) * (1.0 - m.r), T = uTime;
+float zw = 1.0 / (max(w, 0.0) + 0.10), zl = uGrain + uForest + uSpill > 0.0 ? zw : mix(9.0, 1.4, smoothstep(0.05, 0.95, dA)), z = mix(zl, zw, wet), gx = x * z * 0.9;
+vec2 g1 = vec2(gx, z - 1.25), g2 = vec2(gx - uVk.z * 7.4, z - 8.2), g3 = vec2(gx - uVr.x * 0.9 * uVr.y, z - uVr.y);
+float q = (vn(p * vec2(9.0, 16.0)) - 0.5) * (uSand > 0.0 ? 0.16 : uSpill > 0.0 ? 0.5 : 1.4) * (1.0 - wet), D1 = length(g1) + q, D2 = length(g2) + q, D3 = length(g3);
+float A = saidAt(D1 / 8.0).x * exp(-max(D1, 0.0) * 0.10), B = saidAt(D2 / 8.0).y * exp(-max(D2, 0.0) * 0.05), x3 = (D3 - uVr.z * 6.5) / (0.35 + uVr.z * 0.5), E = uVr.w * exp(-x3 * x3);
+if (wet > 0.002) {
+float ph = 28.56, see = smoothstep(0.0016, 0.0075, 0.22 / (zw * zw)), s1 = cos(D1 * ph - T * 19.0) * A, s2 = cos(D2 * ph - T * 19.0) * B, s3 = cos(D3 * ph * 0.8 - T * 15.0) * E;
+vec2 dir = normalize(g1) * s1 - normalize(g2) * vec2(-1.0, 1.0) * s2 + s3 * vec2(0.4, 1.0); float s = (s1 + s2 + s3) * see;
+gVs = s * wet * (1.0 + 0.9 * uSwell); gVd += vec2(dir.x * 0.007 * see, s * 0.014) * wet;
+}
+float a = A + B + E; gVa = a;
+if (dry > 0.002) {
+float soft = smoothstep(0.15, 0.85, vn(vec2(gx * 1.7 + z * 0.9 + T * 0.25, z * 1.9 - gx * 0.8 - T * 0.5)) * 0.65 + vn(vec2(gx * 4.1 - z * 2.3, z * 4.7 + gx * 1.9 + T * 0.4)) * 0.35), lt = a * (0.08 + 0.36 * soft);
+if (uGrain > 0.0) {
+lt = a * (0.12 + 0.58 * soft) * smoothstep(0.0, 0.05, w); gVd += a * vec2(0.0036 * (soft - 0.25), -0.0022 * soft) * smoothstep(0.02, 0.5, w);
+}
+if (uForest > 0.0) lt = a * mix(0.16, 0.08 + 0.62 * soft * soft, smoothstep(-0.02, 0.06, w));
+if (uSand > 0.0) {
+float rp = cos(D1 * 21.0 - T * 11.0) * A + cos(D2 * 21.0 - T * 11.0) * B + cos(D3 * 16.0 - T * 11.0) * E; lt = a * 0.05 * soft + rp * 0.11 * (0.45 + 0.55 * soft); gVd.y += rp * 0.0012;
+}
+if (uSpill > 0.0) {
+float rp = sin(D1 * 5.2 - T * 5.0) * A + sin(D2 * 5.2 - T * 5.0) * B + sin(D3 * 5.0 - T * 5.0) * E, fl = smoothstep(0.0, 0.10, w); gVd.y += rp * 0.0060 * fl; lt = (rp - a * 0.8) * 0.22 * fl;
+}
+gVl += lt * dry;
+}
+}
+#endif
 vec3 filmGrade(vec3 c, vec2 p) {
 if (uGrade.x + uGrade.y + uGrade.z < 0.001) return c;
 #ifdef POST
@@ -2034,7 +2072,7 @@ gM = textureLod(uAM, iA, max(lF, 0.0)).rgb; vec3 mN = gM;
 if (uGaps > 0.5) { mN.r = mN.b; mN.b = 0.0; gM = mN; }
 if (uVe.x > 0.003 && uSkyful > 0.5) { float l = lostIn(vec2(suS.x, 1.0 - suS.y), iA, textureLod(uAD, iA, 0.5).r); gM = mix(gM, vec3(1.0, 0.0, 0.0), l); mN = mix(mN, vec3(1.0, 0.0, 0.0), l); }
 if (uSkyful < 0.5) mN.r *= 1.0 - uFlP.z;
-float dA = uFog > 0.002 || uMote.x > 0.5 || uPulseT > 0.0 ? textureLod(uAD, iA, 0.5).r : 0.5;
+float dA = uFog > 0.002 || uMote.x > 0.5 || uPulseT > 0.0 || uVk.x > 0.002 ? textureLod(uAD, iA, 0.5).r : 0.5;
 vec2 sG = vec2(fc.x, uRes.y - fc.y); float gAl = 0.0, gCv = 0.0;
 bool nearG = sG.y > uHn.z - 34.0 * uGx.y || sG.y < uHn.w + 34.0 * uGx.y, bar = false;
 #ifdef FROST
@@ -2048,12 +2086,21 @@ if (uHn.y > -0.5) { int o = int(uHn.y); float e = sdR(sG, uHb[o], uHm[o].x); if 
 }
 bool covered = gD < -1.5 && gAl > 0.9999;
 float landK = covered ? 0.0 : clamp(1.0 - mN.r - mN.g, 0.0, 1.0) * uDet * (1.0 - uMelt) * step(uSk, 0.97) * (1.0 - smoothstep(0.02, 0.30, mN.b) * step(0.001, uSpill + uFalls + uSand)) * (1.0 - smoothstep(0.0, 0.2, uFrostA));
-vec4 sc = vec4(0.0); if (!covered) sc = crisp(suS, 0.55 * (1.0 - landK));
+if (uVk.x > 0.002) {
+voices(suS, iA, mN, uSand > 0.0 ? textureLod(uAD, iA, 4.5).r : dA);
+if (uSteam > 0.0) { vec2 v = (iA - uSpot) * vec2(uImgAspect, 1.0); float up = clamp(-v.y / 0.30, 0.0, 1.0), col_ = exp(-pow(v.x / (0.035 + 0.10 * up), 2.0)) * smoothstep(-0.02, 0.03, -v.y) * (1.0 - smoothstep(0.7, 1.0, up)); vec2 br = saidAt(up * 0.7) * vec2(0.8, 1.0); float a = (br.x + br.y) * col_; gVd.x -= v.x * a * 0.60; gVd.y += a * 0.012; gVl += a * 0.85 * (1.0 - smoothstep(0.25, 0.62, up)) * (1.0 - uNL * 0.4); }
+gVd *= uVk.x; gVs *= uVk.x; gVl *= uVk.x; gVa *= uVk.x;
+}
+vec4 sc = vec4(0.0); if (!covered) sc = crisp(suS + gVd, 0.55 * (1.0 - landK));
 if (uMelt > 0.001) sc = mix(sc, textureLod(uPrev, (suS - vec2(0.5, 1.0 - uFlP.w)) / uFlP.y + vec2(0.5, 1.0 - uFlP.w), 0.0), smoothstep(0.0, 1.0, uMelt * 1.5 - 0.5 * vn(vec2(suS.x * 2.6 + 9.0, suS.y * 5.0 + uSn.z))));
 vec3 col = sc.rgb;
 if (landK > 0.02) {
 float wd = 1.0 - (1.0 - uMixT) * (1.0 - max(uTwi, uNL)), lS = max(lF - uSkL, 0.0), lH = max(lF, 0.0);
 if (lS - lH > 0.02) col *= mix(vec3(1.0), clamp((landPic(iA, lH, wd) + 0.03) / (landPic(iA, lS, wd) + 0.03), 0.55, 1.8), landK);
+}
+if (gVs != 0.0 || gVl != 0.0) {
+vec3 air = textureLod(uScene, vec2(suS.x, 1.0 - uHz + 0.035), 5.0 + uSkL).rgb; float p0 = max(0.0, gVs), hot = smoothstep(0.30, 0.62, lum(col)) * uNL * uNPOn * (1.0 - mN.r);
+col *= 1.0 + gVs * 0.13 + gVl * (1.0 + 0.8 * uNL) * (gVl > 0.0 ? vec3(1.0 - 0.6 * lum(col)) : vec3(1.25, 1.0, 0.55)) + gVa * 1.1 * hot; col += air * (p0 * gVs * 0.26 + max(gVl, 0.0) * 0.10);
 }
 if (uVe.y > 0.003) {
 float n = vn(vec2(suS.x * 2.3 + 3.0, suS.y * 6.0 + uSn.z)), up = uFlP.x - 1.0 + suS.y;
@@ -2099,7 +2146,7 @@ col += clamp((col - 0.25 * nb) * USM * smoothstep(500.0, 1000.0, uRes.x) * (1.0 
 float breathe2 = breathe;
 if (uEv.x > 1.5 && uEv.x < 2.5) col = iceDrop(col, fc, iA, uEv.y, uEv.zw);
 col = weather(col, fc, iA, dA);
-if (uMote.x > 0.5) col = motes(col, fc, iA, dA);
+if (uMote.x > 0.5) col = motes(col, fc, iA, dA, 1.0 + 3.5 * min(gVa, 1.0));
 if (uEv.x > 0.5 && (uEv.x < 1.5 || uEv.x > 2.5)) col = uEv.x < 1.5 ? birds(col, iA, uEv.y, uEv.zw) : uEv.x < 3.5 ? ferry(col, iA, uEv.y, uEv.zw) : meteor(col, iA, uEv.y, uEv.zw);
 col = mix(col, colG, 0.75 * gIn);
 vec2 uv = fc / uRes;

@@ -60,6 +60,8 @@ class GlesGl : Gl {
   override fun drawBuffers(n: Int) = G.glDrawBuffers(n, att[n], 0)
   override fun discard(n: Int, screen: Boolean) = G.glInvalidateFramebuffer(G.GL_FRAMEBUFFER, n, if (screen) back else att[n], 0)
   override fun viewport(x: Int, y: Int, w: Int, h: Int) = G.glViewport(x, y, w, h)
+  override fun only(x: Int, y: Int, w: Int, h: Int) { G.glEnable(G.GL_SCISSOR_TEST); G.glScissor(x, y, w, h) }
+  override fun all() = G.glDisable(G.GL_SCISSOR_TEST)
   override fun clear(r: Float, g: Float, b: Float, a: Float) { G.glClearColor(r, g, b, a); G.glClear(G.GL_COLOR_BUFFER_BIT) }
   override fun genVertexArray(): Int { G.glGenVertexArrays(1, i1, 0); return i1[0] }
   override fun bindVertexArray(v: Int) = G.glBindVertexArray(v)

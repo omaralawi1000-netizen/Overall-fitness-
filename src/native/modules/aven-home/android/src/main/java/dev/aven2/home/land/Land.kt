@@ -52,6 +52,9 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   private val tilt = FloatArray(6); var tiltX = Float.NaN; var tiltY = 0f   // how the phone is held, degrees
   private val v3 = FloatArray(3)
 
+  /** The last picture showed the place once more as it was, so it cost little; hid: all of it lay under glass, and only what shines through that glass was made. */
+  var again = false; private set
+  var hid = false; private set
   /** The first whole picture has been drawn. */
   var drew = false; private set
   /** The place in the last picture: the one before, for as long as the new one's pictures are on their way. */
@@ -117,9 +120,9 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     return true
   }
 
-  /** The land lives for a while after a touch, then it slows to a stop: 24 s awake, 9 s to come to rest. */
+  /** The land lives for a while after a touch, then it slows to a stop: 24 s awake and 9 s to come to rest, less where little of it is seen. */
   private fun live(dt: Float, now: Double, input: LandInput) {
-    val since = now - input.stirred; val goal = if (input.moving) 1f else 1 - sm(24000f, 33000f, since.toFloat())
+    val since = now - input.stirred; val goal = if (input.moving) 1f else 1 - sm(1000 * input.awake, 1375 * input.awake, since.toFloat())
     pace += clamp(goal - pace, -dt / 0.6f, dt / 0.9f); clock += dt * pace
     if (!tiltX.isNaN()) { val v = tilt; if (v[5] == 0f) { v[2] = tiltX; v[3] = tiltY; v[5] = 1f }
       val a = 1 - exp(-dt / 8); val b = 1 - exp(-dt / 0.3f); v[2] += (tiltX - v[2]) * a; v[3] += (tiltY - v[3]) * a
@@ -204,7 +207,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     val pastUnit = if (p.nightPlate) 13 else 11; val past = input.past.isNotEmpty() && number.past(input.past, pastUnit); if (!past) { u.f("uPsq", 0f, 0f, 0f, 0f); gl.activeTexture(pastUnit); gl.bindTexture(Gl.TEX_ARRAY, noPast) }
     number.draw(u, input, w, px); gl.bindVertexArray(0)
     u.f("uRes", s.w.toFloat(), s.h.toFloat()); u.f("uNumLo", -kl); bind(6, "uNumL", number.tex); u.i("uPstT", pastUnit); gl.viewport(0, 0, s.w, s.h)
-    val again = still == null && s.n > 1 && input.glassOnly && sceneTurn; sceneTurn = !again   // its last picture once more, under glass that has moved on
+    again = still == null && s.n > 1 && input.glassOnly && sceneTurn; sceneTurn = !again   // its last picture once more, under glass that has moved on
     repeat(if (again) 0 else if (s.n == 0 || still != null) 2 else 1) {   // twice the first time, so its water mirrors this very picture
       bind(14, "uMirT", s.b[s.i].t); gl.bindFramebuffer(Gl.FRAMEBUFFER, s.b[1 - s.i].fb); gl.discard(if (s.pos != 0) 2 else 1, false)
       pr.use(u, k); gl.drawTriangles(3); s.i = 1 - s.i; s.n++
@@ -212,12 +215,13 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     }
     u.f("uRes", w.toFloat(), h.toFloat()); u.f("uNumLo", 0f); gl.viewport(0, 0, w, h)
     if (past) number.past(input.past, 13) else { gl.activeTexture(13); gl.bindTexture(Gl.TEX_ARRAY, noPast) }; u.i("uPstT", 13)   // (unit 11 is the city's night photo here)
-    bind(6, "uO", orbit); bind(4, "uScene", s.b[s.i].t); bind(9, "uNumL", number.tex); bind(12, "uPos", if (s.pos != 0) s.pos else orbit); u.f("uPosOn", if (s.pos != 0) 1f else 0f); u.f("uPs", s.w.toFloat(), s.h.toFloat())
+    bind(6, "uO", orbit); bind(4, "uScene", s.b[s.i].t); bind(10, "uAX", t.axis.id); bind(9, "uNumL", number.tex); bind(12, "uPos", if (s.pos != 0) s.pos else orbit); u.f("uPosOn", if (s.pos != 0) 1f else 0f); u.f("uPs", s.w.toFloat(), s.h.toFloat())
     u.f("uSkyful", if (p.skyless) 0f else 1f); u.f("uGaps", if (p.gaps) 1f else 0f); u.f("uDet", input.detail); u.f("uMelt", 0f); bind(14, "uPrev", orbit)
-    gl.bindFramebuffer(Gl.FRAMEBUFFER, target); gl.discard(1, target == 0); finish.use(u, 1f); gl.drawTriangles(3)
-    last = s
+    last = s; hid = input.hidden; if (hid) return
+    gl.bindFramebuffer(Gl.FRAMEBUFFER, target); gl.discard(1, target == 0); if (input.holeN == 0 || !under.ready(false)) { finish.use(u, 1f); gl.drawTriangles(3); return }
+    holes.set(input, w, h); under.use(u, 1f); holes.each { x, y, a, b -> gl.only(x, h - y - b, a, b); gl.drawTriangles(3) }; finish.use(u, 1f); holes.around { x, y, a, b -> gl.only(x, h - y - b, a, b); gl.drawTriangles(3) }; gl.all()
   }
-  private var last: Scene? = null
+  private var last: Scene? = null; private val holes = Holes(); private val under by lazy { Program(gl, "under", look.vs, Holes.UNDER, store) }
 
   /** What lies behind the screen's own glass, as it was just drawn: the same picture once more, small and soft, for the views to lay under
    *  their glass. radius: how soft, in points, the middle of the glass and its rim look. */

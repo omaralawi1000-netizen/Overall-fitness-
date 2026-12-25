@@ -9,13 +9,13 @@ import org.json.JSONObject
 /** The steps of today and the six days before. */
 class Steps(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "steps") {
   override val tone = Tone.STEPS; override val graph = 220f
-  override val v = kit.words(o.getString("value"), "number"); private val u = kit.words(o.getString("unit"), "unit"); private val usual = kit.words(o.getString("usual"), "mid"); private val than = kit.words(o.getString("than"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
+  override val v = kit.words(o.getString("value"), "number"); private val u = kit.words(o.getString("unit"), "unit"); private val more = o.optString("unitMore").takeIf { it.isNotEmpty() }?.let { kit.words(it, "unit") }; private val usual = kit.words(o.getString("usual"), "mid"); private val than = kit.words(o.getString("than"), "sub"); override val say = o.optString("say").takeIf { it.isNotEmpty() }?.let { kit.words(it, "text", 330f) }
   private val days = o.getJSONArray("days").let { a -> FloatArray(a.length()) { a.getJSONObject(it).getDouble("n").toFloat() } }; private val most = max(1f, days.max())
   private val day = o.getJSONArray("days").let { a -> Array(a.length()) { kit.words(a.getJSONObject(it).getString("day"), if (it == a.length() - 1) "miniBold" else "mini") } }
   private val n = o.getJSONArray("days").let { a -> Array(a.length()) { kit.words(a.getJSONObject(it).getString("words"), if (it == a.length() - 1) "miniBold" else "mini") } }
 
   override fun paint(pen: Pen, w: Float, h: Float, p: Float) {
-    val y = valueY(h); head(pen, p); pair(pen, v, u, h, p); beside(pen, usual, than, w, h, p, unit = 0f); saying(pen, say, h, p)
+    val y = valueY(h); head(pen, p); pair(pen, v, u, h, p, more = more); beside(pen, usual, than, w, h, p, unit = 0f); saying(pen, say, h, p)
     val side = mix(18f, 24f, p); val st = (w - 2 * side) / 7; val on = on(0f, 1f, 1f, 1f); val lab = comes(on(0f, 0f, 0f, 1f), p)
     val base = mix(by(y - 10, y - 12, y - 12, y - 34), spots.hero + 184, p); val top = mix(by(h * 0.5f, 46 * k, 46 * k, 70 * k), spots.hero + 26, p); val bw = mix(by(14f, 15f, 30f, 30f), 28f, p); val round = mix(by(5f, 6f, 9f, 9f), 9f, p)
     pen.box(side, base - 0.5f, w - 2 * side, 1f, 0f, Tone.AXIS, lab)

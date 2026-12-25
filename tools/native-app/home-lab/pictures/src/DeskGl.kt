@@ -22,6 +22,10 @@ class DeskGl : Gl {
     check(eglMakeCurrent(d, s, s, c)) { "no context ${Integer.toHexString(eglGetError())}" }
     GLES.create(); GLES.createCapabilities()
   }
+  /** How long each pass took here, by its size (-Dclock). Only good for comparing one way of drawing with another: a graphics chip counts differently. */
+  val spent = java.util.TreeMap<String, ArrayList<Double>>(); private val timed = System.getProperty("clock") != null; private var size = ""
+  private fun began(): Long { if (!timed) return 0; G.glFinish(); return System.nanoTime() }
+  private fun ended(what: String, t: Long) { if (timed) { G.glFinish(); spent.getOrPut(what) { ArrayList() }.add((System.nanoTime() - t) / 1e6) } }
   override fun getString(name: Int) = G.glGetString(name) ?: ""
   override fun getError() = G.glGetError()
   override fun createShader(type: Int) = G.glCreateShader(type)
@@ -53,7 +57,7 @@ class DeskGl : Gl {
   override fun texStorage3D(target: Int, levels: Int, format: Int, w: Int, h: Int, d: Int) = G.glTexStorage3D(target, levels, format, w, h, d)
   override fun texSubImage2D(target: Int, x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, data: Buffer) = G.glTexSubImage2D(target, 0, x, y, w, h, format, type, data as ByteBuffer)
   override fun texSubImage3D(target: Int, x: Int, y: Int, z: Int, w: Int, h: Int, d: Int, format: Int, type: Int, data: Buffer) = G.glTexSubImage3D(target, 0, x, y, z, w, h, d, format, type, data as ByteBuffer)
-  override fun generateMipmap(target: Int) = G.glGenerateMipmap(target)
+  override fun generateMipmap(target: Int) { val t = began(); G.glGenerateMipmap(target); ended("$size smaller ones", t) }
   override fun pixelStorei(name: Int, v: Int) = G.glPixelStorei(name, v)
   override fun genFramebuffer() = G.glGenFramebuffers()
   override fun deleteFramebuffer(f: Int) = G.glDeleteFramebuffers(f)
@@ -62,7 +66,9 @@ class DeskGl : Gl {
   override fun checkFramebuffer() = G.glCheckFramebufferStatus(G.GL_FRAMEBUFFER)
   override fun drawBuffers(n: Int) = G.glDrawBuffers(IntArray(n) { G.GL_COLOR_ATTACHMENT0 + it })
   override fun discard(n: Int, screen: Boolean) = Unit
-  override fun viewport(x: Int, y: Int, w: Int, h: Int) = G.glViewport(x, y, w, h)
+  override fun viewport(x: Int, y: Int, w: Int, h: Int) { size = "${w}x$h"; G.glViewport(x, y, w, h) }
+  override fun only(x: Int, y: Int, w: Int, h: Int) { G.glEnable(G.GL_SCISSOR_TEST); G.glScissor(x, y, w, h) }
+  override fun all() = G.glDisable(G.GL_SCISSOR_TEST)
   override fun clear(r: Float, g: Float, b: Float, a: Float) { G.glClearColor(r, g, b, a); G.glClear(G.GL_COLOR_BUFFER_BIT) }
   override fun genVertexArray() = G.glGenVertexArrays()
   override fun bindVertexArray(v: Int) = G.glBindVertexArray(v)
@@ -70,7 +76,7 @@ class DeskGl : Gl {
   override fun bindBuffer(target: Int, b: Int) = G.glBindBuffer(target, b)
   override fun bufferData(target: Int, size: Int, data: Buffer, usage: Int) = G.glBufferData(target, data as ByteBuffer, usage)
   override fun vertexFloats(index: Int, size: Int, stride: Int, offset: Int) { G.glEnableVertexAttribArray(index); G.glVertexAttribPointer(index, size, G.GL_FLOAT, false, stride, offset.toLong()) }
-  override fun drawTriangles(count: Int) = G.glDrawArrays(G.GL_TRIANGLES, 0, count)
+  override fun drawTriangles(count: Int) { val t = began(); G.glDrawArrays(G.GL_TRIANGLES, 0, count); ended(size, t) }
   override fun drawIndexed(count: Int) = G.glDrawElements(G.GL_TRIANGLES, count, G.GL_UNSIGNED_SHORT, 0L)
   override fun blendMax(on: Boolean) { if (on) { G.glEnable(G.GL_BLEND); G.glBlendEquation(G.GL_MAX) } else { G.glDisable(G.GL_BLEND); G.glBlendEquation(G.GL_FUNC_ADD) } }
   override fun fence() = G.glFenceSync(G.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)

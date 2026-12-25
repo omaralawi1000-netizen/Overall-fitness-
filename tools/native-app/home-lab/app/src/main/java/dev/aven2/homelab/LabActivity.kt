@@ -26,8 +26,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import dev.aven2.home.phone.HomeParts
 import dev.aven2.home.phone.HomeTry
+import dev.aven2.home.phone.Tries
 import org.json.JSONObject
-import java.io.File
 import java.io.FileNotFoundException
 
 /**
@@ -36,7 +36,9 @@ import java.io.FileNotFoundException
  *   B  the land drawn by the chip on a thread of its own, the glass by the phone's own drawing over it
  *   C  the land with the glass in the same drawing
  * Opened by hand it asks which. From a computer: am start -n dev.aven2.homelab/.LabActivity --es way B --ez walk true --ef hour 12
- * walk: a finger of its own goes through everything and the numbers go to files/home-lab-<way>.json and to the log (HOMELAB).
+ *   P  how many pictures a second the phone lets an app draw at all; T  what each part of the land costs its chip
+ * tries: yields=0,paced=0,holes=0,half=0,frozen=1 (Tries in LandThread.kt), to see what each of them gives.
+ * walk: a finger of its own goes through everything and the numbers go to the log (HOMELAB).
  */
 class LabActivity : Activity() {
   private val hand = Handler(Looper.getMainLooper()); private val density get() = resources.displayMetrics.density; private lateinit var room: FrameLayout; private var web: WebView? = null; private var home: HomeTry? = null; private var meter: Meter? = null; private var begun = 0L; private var way = ""; private var hour = 12f
@@ -44,7 +46,12 @@ class LabActivity : Activity() {
 
   override fun onCreate(saved: Bundle?) { super.onCreate(saved); bare(); room = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }; setContentView(room); take(intent) }
   override fun onNewIntent(i: Intent) { super.onNewIntent(i); take(i) }
-  private fun take(i: Intent) { clear(); hour = i.getFloatExtra("hour", 12f); i.getStringExtra("way")?.let { start(it, i.getBooleanExtra("walk", false)) } ?: ask() }
+  private fun take(i: Intent) { clear(); hour = i.getFloatExtra("hour", 12f); tries(i.getStringExtra("tries") ?: ""); i.getStringExtra("way")?.let { start(it, i.getBooleanExtra("walk", false)) } ?: ask() }
+  private fun tries(s: String) {
+    fun of(n: String, other: Boolean) = s.split(',').find { it.startsWith("$n=") }?.endsWith("1") ?: other
+    Tries.yields = of("yields", true); Tries.paced = of("paced", true); Tries.holes = of("holes", true); Tries.half = of("half", true); Tries.frozen = of("frozen", false)
+  }
+  private fun tell(t: String) { t.chunked(3500).forEach { Log.i("HOMELAB", "RESULT $it") }; Log.i("HOMELAB", "DONE $way") }
   private fun clear() { hand.removeCallbacksAndMessages(null); room.removeAllViews(); home?.end(); home = null; web?.destroy(); web = null }
 
   /** The whole screen without the phone's clock, at its fastest. Its line at the bottom stays: without it Android puts a note of its own over the first opening. */
@@ -62,7 +69,9 @@ class LabActivity : Activity() {
 
   // ---------- the three ways ----------
   private fun start(w: String, walk: Boolean) {
-    way = w; room.removeAllViews(); begun = SystemClock.elapsedRealtimeNanos(); val rate = if (Build.VERSION.SDK_INT >= 30) display?.refreshRate ?: 60f else 60f
+    way = w; if (w == "P") return Probe(this, room) { tell(it) }.go()
+    if (w == "T") { hand.postDelayed({ Bench(this, room.width, room.height, density) { t -> if (t.startsWith("RESULTS ")) hand.post { tell(t.substring(8)) } else Log.i("HOMELAB", t) }.go(day) }, 600); return }
+    room.removeAllViews(); begun = SystemClock.elapsedRealtimeNanos(); val rate = if (Build.VERSION.SDK_INT >= 30) display?.refreshRate ?: 60f else 60f
     if (walk && meter == null) meter = Meter(window, 1000.0 / rate); meter?.put("way", w); meter?.put("phone", "${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${resources.displayMetrics.widthPixels}x${resources.displayMetrics.heightPixels} at $density, $rate Hz"); meter?.part("open")
     val there = { val ms = (SystemClock.elapsedRealtimeNanos() - begun) / 1e6; Log.i("HOMELAB", "$w there after ${ms.toInt()} ms"); meter?.put("openMs", ms.toInt()); if (walk) hand.postDelayed({ walk() }, 4000) }
     if (w == "A") sketch(there) else native(w == "C", there)
@@ -100,7 +109,7 @@ class LabActivity : Activity() {
       then(180) { f.go(listOf(Finger.At(0f, w * .5f, h * .45f), Finger.At(300f, w * .5f, h * .30f)), 60f) {} }   // caught while it is still on its way
       then(1300) { f.go(listOf(Finger.At(0f, w * .5f, h * .22f), Finger.At(200f, w * .5f, h * .70f))) {} }
     }
-    then(1500) { m.part("still") }; then(8000) { m.part("end"); val r = m.result(); File(getExternalFilesDir(null) ?: filesDir, "home-lab-$way.json").writeText(r); r.chunked(3500).forEach { Log.i("HOMELAB", "RESULT $it") }; Log.i("HOMELAB", "DONE $way") }
+    then(1500) { m.part("still") }; then(8000) { m.part("end"); tell(m.result()) }
     var at = 0L; for ((wait, s) in steps) { at += wait; hand.postDelayed(s, at) }
   }
 

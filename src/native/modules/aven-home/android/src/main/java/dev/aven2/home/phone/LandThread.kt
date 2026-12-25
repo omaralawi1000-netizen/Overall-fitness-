@@ -37,6 +37,9 @@ import java.util.concurrent.TimeUnit
 /** What lies behind the views' glass, as the land last drew it: a small picture that never leaves the graphics chip. */
 class Behind(val picture: Bitmap, val sheet: Sheet)
 
+/** For measuring on a phone, one at a time: does the chip put the land aside when the screen wants to draw (yields); sixty a second at most (paced); no work under glass (holes) and half of it while only the glass moves (half); not at all once it has been drawn (frozen). */
+object Tries { @Volatile var yields = true; @Volatile var paced = true; @Volatile var holes = true; @Volatile var half = true; @Volatile var frozen = false }
+
 /**
  * Draws the land on a thread of its own, so nothing the screen does can hold it up, and it can never hold up a finger.
  *
@@ -55,7 +58,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   private val waiting = LandInput(); private val input = LandInput(); private var fresh = false; private var asked = false; private var meant = 0L   // (these three under the lock of waiting)
   private lateinit var display: EGLDisplay; private lateinit var config: EGLConfig; private var context: EGLContext = EGL14.EGL_NO_CONTEXT; private var idle: EGLSurface = EGL14.EGL_NO_SURFACE; private var window: EGLSurface = EGL14.EGL_NO_SURFACE
   private var w = 0; private var h = 0; private var gl: Gl? = null; private var land: Land? = null; private var frost: Frost? = null; private lateinit var clock: Choreographer; private var ticking = false
-  private var lastHand = 0L; private var last = 0L; private var turn = 0; private var first = true; private var shown = true; private var awake = true
+  private var lastHand = 0L; private var last = 0L; private var lastAt = 0L; private var stale = false; private var first = true; private var shown = true; private var awake = true
   /** Measure how long the chip needs for a picture. */
   @Volatile var measure = false
   private var watch: Watch? = null
@@ -68,7 +71,10 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     synchronized(waiting) { tell(waiting); fresh = true; meant = at; if (asked) return; asked = true }
     on.post(drawHanded)
   }
-  private val drawHanded = Runnable { val at: Long; synchronized(waiting) { asked = false; at = meant }; lastHand = System.nanoTime(); awake = true; picture(at); tick() }
+  private val drawHanded = Runnable {   // on a phone that shows 120 a second the screen moves at 120 and the land under it at 60
+    val at: Long; var due: Boolean; val now = System.nanoTime(); synchronized(waiting) { asked = false; at = meant; due = if (at > 0 && lastAt > 0) at - lastAt > (if (waiting.hidden) SLOW else PACE) else now - last > PACE; if (!Tries.paced) due = true }
+    lastHand = now; awake = true; if (due || first) picture(at); tick()
+  }
   fun surface(s: Surface, width: Int, height: Int, points: Float, density: Float) = on.post {
     if (window == EGL14.EGL_NO_SURFACE || width != w || height != h) { drop(); window = EGL14.eglCreateWindowSurface(display, config, s, intArrayOf(EGL14.EGL_NONE), 0) }
     w = width; h = height; current(window); land?.size(w, h, points, density); if (glassBehind && Build.VERSION.SDK_INT >= 33) { if (frost?.w != w || frost?.h != h) { frost?.close(); frost = Frost(w, h) } }; awake = true; picture(0); tick()
@@ -87,7 +93,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY); val v = IntArray(2); check(EGL14.eglInitialize(display, v, 0, v, 1)) { "no EGL" }
     val c = arrayOfNulls<EGLConfig>(1); val ask = intArrayOf(EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT, EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_NONE)
     check(EGL14.eglChooseConfig(display, ask, 0, c, 0, 1, v, 0) && v[0] > 0) { "no way to draw" }; config = c[0]!!
-    context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0); check(context != EGL14.EGL_NO_CONTEXT) { "no drawing: ${EGL14.eglGetError()}" }
+    context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, (if (Tries.yields && "EGL_IMG_context_priority" in EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS)) intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, PRIORITY, LOW, EGL14.EGL_NONE) else intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE)), 0); check(context != EGL14.EGL_NO_CONTEXT) { "no drawing: ${EGL14.eglGetError()}" }
     idle = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0); current(idle)
     val g = GlesGl(); gl = g; land = Land(g, look, pictures, type, ProgramStore(kept, g.getString(Gl.RENDERER) + g.getString(Gl.VERSION), look.vs + look.fs, worker), worker); watch = Watch(g.getString(Gl.EXTENSIONS))
   }
@@ -96,22 +102,20 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   private fun tick() { if (!ticking && shown && awake && window != EGL14.EGL_NO_SURFACE) { ticking = true; clock.postFrameCallback(beat) } }
   private val beat = Choreographer.FrameCallback { t ->
     ticking = false; val l = land
-    if (l != null && t - lastHand > 60_000_000) {   // nobody hands anything over: the land's own life, sixty a second
-      if (!l.drew || t - last > 13_500_000) picture(0); if (l.drew && l.resting && frostDone()) awake = false
+    if (l != null && t - lastHand > (if (fresh) 14_000_000 else 60_000_000)) {   // nobody hands anything over: what it was told last, then its own life, sixty a second
+      if (!l.drew || t - last > (if (l.hid && !fresh) SLOW else 13_500_000)) picture(0); if (l.drew && l.resting && !stale) awake = false
     }
     tick()
   }
-  private fun frostDone() = !glassBehind || turn == 0 || Build.VERSION.SDK_INT < 33
   private fun picture(at: Long) {
     val l = land ?: return; if (window == EGL14.EGL_NO_SURFACE || !shown) return; val begun = System.nanoTime()
-    synchronized(waiting) { if (!fresh && first) return; if (fresh) { input.copyFrom(waiting); fresh = false } }
+    synchronized(waiting) { if (!fresh && first) return; if (fresh) { input.copyFrom(waiting); fresh = false } }; if (!Tries.holes) { input.holeN = 0; input.hidden = false }; if (!Tries.half) input.glassOnly = false; if (Tries.frozen && !first && !stale) return
     if (!current(window)) { lost(); return }
     val time = watch?.takeIf { measure }?.begin() ?: false
     if (!l.frame(begun / 1e6, input)) { if (time) watch?.end(); return }   // its pictures or its programs aren't there yet: again in the next beat
     if (time) watch?.end()
-    if (at > begun) EGLExt.eglPresentationTimeANDROID(display, window, at)
-    if (!EGL14.eglSwapBuffers(display, window)) { lost(); return }
-    last = begun; turn = (turn + 1) % 2; if (turn == 0 && Build.VERSION.SDK_INT >= 33) frost?.draw(l)
+    if (!l.hid) { if (at > begun) EGLExt.eglPresentationTimeANDROID(display, window, at); if (!EGL14.eglSwapBuffers(display, window)) { lost(); return } }
+    last = begun; lastAt = at; val f = frost; if (f != null && Build.VERSION.SDK_INT >= 33) { if (l.again || (stale && !input.glassOnly)) { f.draw(l); stale = false } else stale = true }   // every second time, and best when the picture itself cost little
     if (first) { first = false; told.drawn(true) } else told.drawn(false)
     if (measure) told.picture(begun, System.nanoTime(), watch?.read() ?: 0L)
   }
@@ -144,5 +148,9 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     fun read(): Long { var out = 0L; while (n > 0) { val k = q[(i - n + 2 * q.size) % q.size]; android.opengl.GLES30.glGetQueryObjectuiv(k, android.opengl.GLES30.GL_QUERY_RESULT_AVAILABLE, r, 0); if (r[0] == 0) break; android.opengl.GLES30.glGetQueryObjectuiv(k, android.opengl.GLES30.GL_QUERY_RESULT, r, 0); out = r[0].toLong() and 0xffffffffL; n-- }; return out }
     private companion object { const val ELAPSED = 0x88BF }
   }
-  private companion object { const val RIM = 5f }
+  private companion object {
+    const val RIM = 5f; const val PRIORITY = 0x3100; const val LOW = 0x3103   // (EGL_IMG_context_priority)
+    /** At least this long between two pictures of the land, in ns: sixty a second; and while all of it lies under a page, so that only a breath of it is seen. */
+    const val PACE = 10_500_000L; const val SLOW = 23_000_000L
+  }
 }

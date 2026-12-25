@@ -156,8 +156,8 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   val moving get() = how != 0 || !springs.still || !light.lite.still || number.moving
   /** Rings on the water still run out, or the finger lies on the screen. */
   val alive get() = moving || rings.isNotEmpty() || touch.v > 0f
-  /** Only the list moves: the place behind may be drawn every other time. */
-  val listOnly get() = how == LIST || !list.still || !lazy.still || !trail.still
+  /** Only what lies over the place moves, the place and its number stand: it may be drawn every other time. */
+  val overOnly get() = how == LIST || !list.still || !lazy.still || !trail.still || (moving && how != DAY && track.pos.still && track.hop == null && light.lite.still && pull.still && !number.moving && rings.isEmpty())
 
   // the top of the picture held just far enough that the words read: under dark ones its shadows are lifted, under white ones its highlights are held and it darkens a little
   private val guard = floatArrayOf(0f, 0f, 0f, 0.27f)
@@ -170,7 +170,7 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   fun tell(o: LandInput, s: Float, now: Double) {
     val seen = 1 - sm(16f, 84f, up); number.tell(o, s, seen, 1f, pull.v)
     o.place = place.index; o.sceneMs = plan.base + light.hour * LightClock.HOUR; o.lat = plan.lat; o.lon = plan.lon; o.cloudSpeed = if (calm) 1f else 1 + 46 * clamp(rate / 5, -1f, 1f)
-    o.moving = moving; o.glassOnly = listOnly; o.stirred = stirred.toLong(); val r = o.rings; r.fill(0f)
+    o.moving = moving; o.glassOnly = overOnly; o.stirred = stirred.toLong(); o.awake = mix(24f, 8f, clamp(list.v)); val r = o.rings; r.fill(0f)
     rings.forEachIndexed { i, q -> val g = max(0.0, (now - q.t) / 1000).toFloat(); r[i * 4] = q.x * s; r[i * 4 + 1] = (frame.h - q.y) * s; r[i * 4 + 2] = g; r[i * 4 + 3] = q.a * sm(0f, 0.10f, g) * exp(-0.95f * g) * (1 - sm(3f, 4.2f, g)) }
     guard.copyInto(o.guard)
   }
