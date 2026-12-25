@@ -65,7 +65,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   @Volatile private var behind: Behind? = null
   internal val land = LandThread(parts.places, parts.pictures, parts.type, parts.kept, parts.worker, !glassInLand, object : LandThread.Told {
     override fun behind(b: Behind) { if (behind == null) post { clear() }; behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation() } }
-    override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); post { opening?.leave(); opening = null; if (glassInLand) clear(); onLand() } } }
+    override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); post { screen.stage.lit = true; opening?.leave(); opening = null; if (glassInLand) clear(); wake(); onLand() } } }
     override fun picture(begun: Long, done: Long, chip: Long) { watcher?.picture(begun, done, chip) }
     override fun next(place: Int, ready: Boolean) { post { screen.next(place, ready); asked = -2; if (!ready) prepare(); wake() } }
     override fun failed(e: Throwable) { post { onFail(e) } }
@@ -96,7 +96,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private val words = Layer(); private val faces = Layer(true); private val front = Over(true); private val top = Layer(); private val page = Over(false); private val last = Layer(cuts = false); private val hole = Path(); private var holed = false; private var built = -1; private var data = ""; private var topInset = 0; private var bottomInset = 0; private var ticking = false; private var shown = false; private var waits = false
 
   init {
-    clipChildren = false; setWillNotDraw(true); land.rim = parts.look.glass("blurRim"); screen.stage.clear = false
+    clipChildren = false; setWillNotDraw(true); land.rim = parts.look.glass("blurRim"); screen.stage.clear = false; screen.stage.lit = false
     surface.holder.setFormat(PixelFormat.RGBX_8888); surface.holder.addCallback(object : SurfaceHolder.Callback {
       override fun surfaceCreated(h: SurfaceHolder) {}
       override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) { land.surface(h.surface, w, hh, w / density, density); wake() }
@@ -117,7 +117,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   }
   /** Something lies behind the glass now, so it comes in; and without that too, after a while, because the bar is under it. */
   private fun clear() { removeCallbacks(clears); screen.stage.clear = true; wake() }
-  private val clears = Runnable { clear() }
+  private val clears = Runnable { screen.stage.speak(); clear() }
   /** data: docs/native-app.md, "What Home is told". */
   fun set(json: String) { data = json; fit() }
   fun insets(top: Int, bottom: Int) { if (top == topInset && bottom == bottomInset) return; topInset = top; bottomInset = bottom; frame = null; fit() }

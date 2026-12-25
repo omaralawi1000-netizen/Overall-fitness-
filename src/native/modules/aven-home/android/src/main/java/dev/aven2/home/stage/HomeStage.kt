@@ -80,15 +80,19 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   }
   /** When he last looked at Home, in ms; 0: never; below that the light stands at now from the start. */
   var seen = -1.0
+  /** The land is lit: before that its light doesn't set out, or it would be on its way behind the still that stands there. */
+  var lit = true
+  /** The words come, if they are waiting for the light. */
+  fun speak() { if (words.t == 0f) words.to(1f, 0.45f) }
   private var round: Round? = null; private var hastens = false
   /** The hour the light is at stands where the date does, while it runs. */
   val rounds get() = round.let { it != null && it.u < 0.935f }
   private fun round(dt: Float) {
-    val r = round ?: return; val l = light.lite; val was = l.v; r.u = min(1f, r.u + dt / r.lasts); l.at(mix(light.warp(r.from), light.warp(plan.hours[plan.now]), r.way)); l.still = false; if (dt > 0) l.vel = (l.v - was) / dt
-    if (words.t == 0f && (r.u > 0.5f || (r.u > 0.25f && bright == nowBright()))) words.to(1f, 0.45f); if (r.u >= 1f) { l.vel = 0f; round = null }
+    val r = round ?: return; if (!lit) return; val l = light.lite; val was = l.v; r.u = min(1f, r.u + dt / r.lasts); l.at(mix(light.warp(r.from), light.warp(plan.hours[plan.now]), r.way)); l.still = false; if (dt > 0) l.vel = (l.v - was) / dt
+    if (r.u > 0.5f || (r.u > 0.25f && bright == nowBright())) speak(); if (r.u >= 1f) { l.vel = 0f; round = null }
   }
   /** A finger is never made to wait: the light hurries on at the speed it has. */
-  private fun hasten() { if (round == null) return; round = null; hastens = true; if (words.t == 0f) words.to(1f, 0.40f) }
+  private fun hasten() { if (round == null || !lit) return; round = null; hastens = true; if (words.t == 0f) words.to(1f, 0.40f) }
 
   // ---------- to the next place ----------
   /** While he is on his way. A finger on the land makes it go twice as fast. */

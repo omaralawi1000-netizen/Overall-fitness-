@@ -43,9 +43,9 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
   /** As the page behind the big number, where the digits come flying: how much there is of its graph and name, of the words round its number, and of the number itself; push: how far the unit still is to the right of its place, with the digits; sink: how far the words under them still are below theirs. */
   fun lead(pen: Pen, w: Float, graph: Float, words: Float, figure: Float, push: Float, sink: Float) {
     whole = pen.all; this.words = words; this.figure = figure; this.push = push; this.sink = sink; pen.all = whole * graph; draw(pen, WHOLE, w, spots.h, 1f, 1f, w, w, 0f, 0f); pen.all = whole
-    if (figure < words) for ((q, x) in letters) pen.put(q, spots.number[0] + x, spots.number[1], Tone.INK, words); whole = -1f; this.push = 0f; this.sink = 0f
+    if (figure < words) for ((q, x) in letters) pen.put(q, spots.number[0] + x + push * (x + q.w) / v.w, spots.number[1], Tone.INK, words); whole = -1f; this.push = 0f; this.sink = 0f
   }
-  /** The letters in its number (7 h 40): they don't fly with the digits, they come with the words. */
+  /** The letters in its number (7 h 40): they don't fly with the digits, they come with the words, as far to the right as the digits before them still are. */
   private val letters by lazy { figures.indices.filter { figures[it].isLetter() }.map { i -> kit.words(figures[i].toString(), "number").let { it to kit.words(figures.take(i + 1), "number").w - it.w } } }
   private var whole = -1f; private var words = 1f; private var figure = 1f; private var push = 0f; private var sink = 0f
   private fun share(pen: Pen, o: Float, draw: () -> Unit) { if (whole < 0f) return draw(); val a = pen.all; pen.all = whole * o; draw(); pen.all = a }

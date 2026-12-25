@@ -20,7 +20,7 @@ class Sleep(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "moon") {
     val g0 = by(13f, 44 * k, 40 * k + (1 - k) * 22, 44 * k + 4); val rh = mix(by(mix(8f, 11f, clamp((h - 78) / 20)), (y0 - g0 - 12) / 3, 25.5f * k - (1 - k) * 10, (y0 - g0 - 12) / 3), 50f, p); val gy = mix(g0, hero + 6, p); val bh = mix(by(6.5f, 15 * k, 17 * k, 24 * k), 30f, p)
     val x0 = mix(by(besideName(84f), 18f, 68f, 68f), 82f, p); val x1 = w - mix(by(18f, 18f, 74f, 74f), 88f, p); val u = (x1 - x0) / slept
     counted(pen) { pen.put(v, mix(18f, spots.number[0], p), mix(y0 - 30 * (1 - e), spots.number[1], p), Tone.INK, mix(sm(0.16f, 0.52f, p), 1f, e1), mix(s, 1f, p)) }
-    val q = fast(p); val nx = 18 + v.w * s + 6; val pw = pre.w * 14 / 17 + 3.5f; val ax = mix(18f, by(18f, 18f, nx + pw, nx + pw), e); val ay = mix(y0, by(y0, low, y0 + 6.5f, y0 + 6.5f), e); val size = mix(1f, by(16 / 22f, 16 / 22f, 14 / 22f, 14 / 22f), e)
+    val q = fast(p); val nx = 18 + v.w * s + 6; val pw = pre.w * 14 / 17 + 3.5f; val ax = mix(18f, by(18f, 18f, nx + pw, nx + pw), e); val ay = mix(y0, by(y0, low, y0 + 6.5f, y0 + 6.5f), e); val fits = by(min(1f, (w - 34 - 16 * edit) / more.w), 1f, 1f, 1f); val size = mix(fits, by(16 / 22f, 16 / 22f, 14 / 22f, 14 / 22f), e)   // (in the small one it keeps clear of the edge, and of the mark at the corner while he changes his widgets)
     said(pen) {
       pen.put(pre, nx + (24 - nx) * q, mix(y0 + 6.5f, spots.sub[1], q), Tone.INK2, sm(0.6f, 1f, e) * goes(on(0f, 0f, 1f, 1f), p, 0.25f), 14 / 17f)
       pen.put(more, mix(ax, spots.sub[0], q), mix(ay, spots.sub[1] + 1, q), Tone.INK, comes(mix(1f, on(0f, 1f, 1f, 1f), sm(0.2f, 0.7f, e)), p), mix(size, 17 / 22f, q))
