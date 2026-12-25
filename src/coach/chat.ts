@@ -242,7 +242,7 @@ export function coachChat(o: ChatOptions) {
   const says = (text: string, first: string, ask?: Topic, offer?: Offer): Msg => {
     const m: Msg = { id: newId('c'), role: 'co', text, at: now(), a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did: [], ...(offer ? { offer } : {}), ...(ask ? { ask } : {}), slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang: o.lang(), first } };
     last = null;
-    if (ask) talk.met = metAfter(o.engine().allRecords(), talk.met, { ask, wrote: false }, todayKey());
+    if (ask || talk.met) talk.met = metAfter(o.engine().allRecords(), talk.met, { ...(ask ? { ask } : {}), wrote: false }, todayKey());
     talk.convo = [...talk.convo, { role: 'coach' as const, text }].slice(-24);
     msgs.push(m);
     keep();
@@ -263,8 +263,6 @@ export function coachChat(o: ChatOptions) {
     msgs = msgs.slice(0, -1);
     if (talk.convo.at(-1)?.text === tail.text) talk.convo = talk.convo.slice(0, -1);
     talk.pending = [];
-    // a question of the first talk nobody answered is still a question
-    if (talk.met && tail.a?.ask) talk.met = { ...talk.met, asked: talk.met.asked.filter((t) => t !== tail.a!.ask) };
     keep();
     o.kept.put(CHAT_KEYS.noticed, leftAlone(was, todayKey()));
     o.onPrune?.([tail.id]);
@@ -280,7 +278,9 @@ export function coachChat(o: ChatOptions) {
     const made = (steps: PlanStep[]) => { const x = planSteps(records, steps, env); return 'ops' in x ? x : undefined; };
     // without the AI a question of its own would lead nowhere: only what the phone can do or say by itself
     const dayOf = (at: number) => dayKeyAt(at, env.tz, e.all('settings')[0]?.dayStartHour ?? 0), said = msgs.slice(-40).flatMap((m) => (m.role === 'me' ? [{ day: dayOf(m.at), text: m.text }] : []));
-    const all = notices(records, env, (steps) => !!made(steps), said, talk.met).filter((n) => (!o.hasKey || o.hasKey() || n.steps || !n.text.includes('?'))
+    // a question of the first talk nobody answered is still a question
+    const standing = talk.met?.open, met = standing ? { ...talk.met!, asked: talk.met!.asked.filter((t) => t !== standing) } : talk.met;
+    const all = notices(records, env, (steps) => !!made(steps), said, met).filter((n) => (!o.hasKey || o.hasKey() || n.steps || n.ask || !n.text.includes('?'))
       // their first week still waits behind its button
       && !(n.id === 'start:week' && talk.pending.length));
     const { kept, notice } = pickNotice(all, was, today);
@@ -289,6 +289,7 @@ export function coachChat(o: ChatOptions) {
     if (notice.trial) { const { id, set } = notice.trial; records = records.map((r) => (r.id === id && r.kind === 'coachItem' ? { ...r, trial: set } : r)); void e.commit({ id: newId(), type: 'coach.trial', label: 'Looked at whether it worked', source: 'system', ops: [{ op: 'update', id, set: { trial: set } }] }); }
     const ops = notice.steps && made(notice.steps), offer = ops && { id: newId(), label: ops.label, proposal: { name: 'change_plan' as const, steps: notice.steps!, stamp: planStamp(records, ops.ops) } };
     refreshMemoryContext(talk, e, today);
+    if (met) talk.met = met;
     talk.lastDid = []; delete talk.lastActions; delete talk.askedAmount; delete talk.openPortion;
     talk.pending = offer ? [offer] : [];
     const m = says(notice.text, notice.id, notice.ask, offer);
@@ -340,6 +341,9 @@ export function coachChat(o: ChatOptions) {
         // everything the two of them ever said, for "what did you say about creatine?"; not this message, nor private ones
         talks: () => everything(o.kept, msgs.filter((m) => !m.transient && m.id !== requestId)),
       });
+      // no connection in the first talk: the phone reads the answer and asks the next one itself
+      if (!r.ok && r.offline && !photo && localCoachReply(o.engine(), talk, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: true })?.met)
+        r = await send(o.engine(), talk, text, { ask: o.ask, now: now(), tz: o.tz(), lang, requestId, signal: controller.signal, noKey: true });
     } catch (x) {
       cause = String((x as Error)?.stack ?? x);
       r = { ok: false, error: lang === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 };

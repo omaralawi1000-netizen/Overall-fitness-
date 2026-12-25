@@ -387,6 +387,7 @@ Someone new is met with a hello and one question. After that one short question 
 - **After the tap on "Add it"** the app asks the next question by itself, without the AI. Before, the talk stood still there.
 - **No food tracking** is a real choice: no targets, and the Coach doesn't bring food up (`do_in_app` *quiet*, also for weight, sleep and missed workouts, any day, with Undo).
 - A program they follow can be pasted or photographed instead of a week being made.
+- **Without a key or a connection** (`local-first-talk.ts`): the same questions in fixed words, and the phone reads the answers. The week comes from the app's starter rules, around their sports, without the lifts that load what hurts and without a bar for somebody who has nothing. Food, reminder and "leave food alone" are set at once. What it can't use itself (what they eat, their days, how to talk to them) is a note, so the Coach has it from its first real answer. A program of their own is left to them. What it lacks beside the real Coach: no follow-up questions, and no answer to a question of theirs.
 - **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week, less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
 
 ## Not in it yet

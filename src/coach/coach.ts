@@ -8,6 +8,7 @@
  */
 import type { Photo } from './photo';
 import { MARKS, type Mark } from './first-questions';
+import type { Met } from './first-talk';
 import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { sameLift } from './own-log';
@@ -241,6 +242,8 @@ export function moreRequest(sheet: FactSheet, convo: CoachTurn[], short: string,
 
 export interface ModelReply {
   say: string; actions: ({ how: 'do' | 'offer' } & Proposal)[]; show?: Chart; /** the question of the first talk it asks */ ask?: Mark; sources?: Guideline['id'][];
+  /** how far the first talk is after this answer, when the phone gave it (local-first-talk.ts) */
+  met?: Met;
   /** a page the answer opens with a button (in-app.ts `open`), put in by the phone */
   open?: Page;
   /** "do" actions dropped as broken: the text may claim them, so they count as failed when shown (Codex, PR #81) */

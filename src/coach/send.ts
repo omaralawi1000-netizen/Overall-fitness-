@@ -17,7 +17,7 @@ import { addDays, dayKeyAt, deviceTz, diffDays, wallClock } from '../engine/time
 import { currentWorkouts, shortWorkoutMinutes, workoutFinish } from './short-workout';
 import { groundTargetStatements, mealDay, targetReading } from './command-scope';
 import { savedReceipt, writesDown, type Proposal } from './actions';
-import { brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
+import { OFFLINE, brainFor, brainRules, COACH_BRAINS, BRAINS, type Brain, type Effort } from './brains';
 import { FIRST_TALK_SCHEMA, accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { HURT, route, type Tier } from './route';
@@ -32,6 +32,7 @@ import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './change-plan';
 import { firstTalkNote, metAfter, type Met } from './first-talk';
+import { localFirstTalk } from './local-first-talk';
 import { IN_APP_TOOL, inAppNote } from './in-app';
 import { dated, LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
 import type { Past } from './history';
@@ -255,7 +256,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey };
-  return localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
+  return (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? localLog(c, text) ?? localSetReply(records, talk, text, now, lang === 'da');
 }
 
 export interface Answer {
@@ -280,7 +281,7 @@ export interface Answer {
   /** what the Coach read in their records for this answer (look-back.ts) */
   looked?: string;
 }
-export type Sent = { ok: true; answer: Answer } | { ok: false; error: string; usd: number };
+export type Sent = { ok: true; answer: Answer } | { ok: false; error: string; usd: number; /** nothing got through: no connection */ offline?: true };
 
 export interface SendOptions {
   ask: Ask;
@@ -600,7 +601,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (o.signal?.aborted) return { ok: false, error: lang === 'da' ? 'Stoppet.' : 'Stopped.', usd };
   if (!guest) { if (!local) await e.refresh(); refreshMemoryContext(talk, e, sheet.now.day); }
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
-  if (!first1.reply) return { ok: false, error: first1.error ?? 'no reply', usd };
+  if (!first1.reply) return { ok: false, error: first1.error ?? 'no reply', usd, ...(first1.cause === OFFLINE ? { offline: true as const } : {}) };
 
   // what the Coach found on its own joins the turn as outside text, so a retry and the next messages see the same passages
   const searched = !!web?.passages.length;
@@ -716,7 +717,9 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // the week was one message of the first talk: the questions after it are everyday ones again
   talk.history = shown.ask ? [] : [...talk.history, tier].slice(-24);
   talk.webRead = talk.webRead || (untrusted && !talk.untrusted) || undefined;
-  if (firstNote) {
+  if (talk.met) { talk.met = { ...talk.met }; delete talk.met.open; }
+  if (local?.met) talk.met = local.met;
+  else if (firstNote) {
     const wrote = [...shown.did, ...shown.offers].some(({ proposal: p }) => p.name === 'change_plan' && p.steps.some((s) => s.change === 'new' || s.change === 'week'));
     talk.met = metAfter(e.allRecords(), talk.met, { ...(shown.ask && !g.fellBack ? { ask: shown.ask } : {}), wrote }, sheet.now.day);
   }

@@ -357,7 +357,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
                 canMore={chat.canMore(m.id)} canThinkDeeper={chat.canThinkDeeper(m.id)} moreOn={moreOn === m.id}
                 why={why === m.id} on={on} />)}
 
-        {asks && !wait && !err && !needKey && s.hasKey() && <Picks key={msgs.at(-1)!.id} q={asks} ink={ink} t={t} onSay={(x) => void talkTo(x)} />}
+        {asks && !wait && !err && !needKey && <Picks key={msgs.at(-1)!.id} q={asks} ink={ink} t={t} onSay={(x) => void talkTo(x)} />}
 
         {empty && !needKey && (!s.hasKey()
           ? <KeyCard s={s} ink={ink} fill={fill} onSaved={(then) => { say(t('keySet')); bump(); if (then) void talkTo(then); }} />

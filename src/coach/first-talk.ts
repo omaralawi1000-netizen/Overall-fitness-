@@ -22,15 +22,15 @@ const isNew = (records: AnyRecord[]) => live(records).filter((r) => (r.kind === 
 export const isEmpty = (records: AnyRecord[]) => live(records).every((r) => r.kind === 'settings');
 
 /** What the first talk has got to, kept with the talk. `asked` also holds what was passed over: it is never asked again. */
-export interface Met { asked: Topic[]; /** they wanted to start: the rest comes one a day */ later?: true; /** nothing left to ask, and it was summed up */ done?: true; /** the last day one was asked */ day?: string }
+export interface Met { asked: Topic[]; /** they wanted to start: the rest comes one a day */ later?: true; /** nothing left to ask, and it was summed up */ done?: true; /** the last day one was asked */ day?: string; /** the question standing open now */ open?: Topic; /** answers the phone took by itself, without the Coach (local-first-talk.ts) */ said?: Partial<Record<Topic, string>> }
 
 /** What is still to ask, first one first: neither asked nor in their records. `going`: the talk itself, else one now and then. Undefined for everyone who never had one. */
 export function toAsk(records: AnyRecord[], met?: Met): { left: Topic[]; going: boolean; week: boolean; sports: string[] } | undefined {
   const fresh = isNew(records);
   if (met?.done || (!fresh && !met)) return;
   const rs = live(records), plan = rs.find((r): r is Plan => r.kind === 'plan'), settings = rs.find((r): r is Settings => r.kind === 'settings');
-  // workouts of their own without fixed days (shifts) are a plan too
-  const week = (!!plan && (Object.values(plan.weekly).some(Boolean) || plan.rotation.order.length > 0)) || rs.some((r) => r.kind === 'routine' && !r.oneOff), sports = [...new Set(Object.values(plan?.activities ?? {}).flat())];
+  // workouts of their own without fixed days (shifts) are a plan too, and so is a program they follow and told the phone of
+  const week = (!!plan && (Object.values(plan.weekly).some(Boolean) || plan.rotation.order.length > 0)) || rs.some((r) => r.kind === 'routine' && !r.oneOff) || /program/iu.test(met?.said?.now ?? ''), sports = [...new Set(Object.values(plan?.activities ?? {}).flat())];
   const known: Partial<Record<Topic, boolean>> = {
     goal: rs.some((r) => r.kind === 'memory' && r.topic === 'goal' && !r.validUntil), name: !!settings?.name, now: week || sports.length > 0, days: week, long: week, place: week,
     remind: !!settings?.trainAt, body: !!(settings?.targets.kcal ?? settings?.targets.protein),
@@ -45,14 +45,16 @@ function marked(records: AnyRecord[], met: Met | undefined, mark: Mark, day: str
   if (mark === 'done') return { ...was, done: true };
   const left = toAsk(records, was)?.left ?? [], settled = left.slice(0, left.indexOf(mark) + 1);
   // a jump to what makes it theirs never settles the week that isn't made
-  return { ...was, asked: [...new Set([...was.asked, ...(forWeek(mark) ? settled : settled.filter((t) => !forWeek(t))), mark])], day };
+  return { ...was, asked: [...new Set([...was.asked, ...(forWeek(mark) ? settled : settled.filter((t) => !forWeek(t))), mark])], day, open: mark };
 }
 
 /** After an answer of the Coach's: what it asked counts as asked, and a week it wrote as the end of the questions for one; made in a hurry, how long they have lifted and what hurts are still worth asking. */
 export function metAfter(records: AnyRecord[], met: Met | undefined, reply: { ask?: Mark; wrote: boolean }, day: string): Met | undefined {
   const hurry = met?.later || reply.ask === 'later', over = TOPICS.filter((t) => forWeek(t) && !(hurry && (t === 'level' || t === 'hurt')));
   const now = reply.wrote ? { ...met, asked: [...new Set([...(met?.asked ?? []), ...over])] } : met;
-  return reply.ask ? marked(records, now, reply.ask, day) : now;
+  const next = reply.ask ? marked(records, now, reply.ask, day) : now && { ...now };
+  if (next && (!reply.ask || reply.ask === 'later' || reply.ask === 'done')) delete next.open;
+  return next;
 }
 
 /** The next question in fixed words, for the app to ask by itself. */
@@ -72,6 +74,7 @@ export function firstTalkNote(records: AnyRecord[], met: Met | undefined, today:
   return [
     `FIRST TALK: they are new, and this is you getting to know them, about seven minutes if they have them. You lead, one short question a message, answerable in one sentence. Start with a few words on what their last answer changes for them, never praise for answering, then ask. Put the question's name in "show": the app draws the answers in [brackets] under it, so ask what those answer and don't list them. A follow-up on the same thing has "show" none, and one is enough.`,
     ...(met?.asked.length ? [`Asked already, and not again: ${met.asked.join(', ')}. The last one was ${met.asked.at(-1)}, so a bare answer is about that.`] : []),
+    ...(!week && met?.said ? [`They told the app before you were there: ${Object.entries(met.said).flatMap(([t, said]) => (said ? [`${t}: ${said}`] : [])).join('; ')}.`] : []),
     'Ask in this order. Pass over what MEMORY or this talk already answers and what makes no sense for this person; what you pass over is not asked later.',
     ...(week ? [] : ['For their first week:', ...first.map(line),
       `- then make the week with change_plan (new for each workout, then week), told no: it waits behind a button. Say in two lines what it is and which of their answers made it so, and end with whether it should go in; no other question. Never trained before: two or three times the same kind of full body, five exercises at most.`]),

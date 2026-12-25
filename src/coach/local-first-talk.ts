@@ -1,0 +1,157 @@
+/**
+ * The first talk without the AI (docs/coach/IN-APP.md "The first talk"): no key yet, or no connection. The same questions in
+ * their fixed words; the phone reads the taps and simple answers, makes the week from the app's own starter rules, and keeps
+ * what it can't use itself as a note, so the Coach has it from its first real answer.
+ */
+import { settingsIn } from '../engine/log';
+import type { ActivityType, AnyRecord, Plan } from '../engine/model';
+import { sportIn } from '../engine/parse/sport';
+import { buildStarter, type Access, type StarterAnswers } from '../engine/starter';
+import { WEEKDAY } from '../engine/mergeOld';
+import { exerciseInfo, exerciseName } from '../engine/training';
+import { after, weekPlan } from '../engine/week';
+import { dayWord, sportText } from '../engine/week-words';
+import { planStamp, planSteps } from './change-plan';
+import type { ModelReply } from './coach';
+import { forWeek, QUESTIONS, TOPICS, type Topic } from './first-questions';
+import { metAfter, toAsk, type Met } from './first-talk';
+import type { LocalContext } from './local-log';
+import { timeIn, type Env, type PlanStep } from './plan-words';
+import { CHAT_WORDS } from './words';
+
+const is = (words: string) => new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, 'iu');
+const DAY_WORDS = ['sun(?:day)?s?|søn(?:dag)?e?', 'mon(?:day)?s?|man(?:dag)?e?', 'tue(?:s|sday)?s?|tir(?:sdag)?e?', 'wed(?:nesday)?s?|ons(?:dag)?e?', 'thu(?:rs|rsday)?s?|tor(?:sdag)?e?', 'fri(?:day)?s?|fre(?:dag)?e?', 'sat(?:urday)?s?|lør(?:dag)?e?'].map(is);
+const weekdays = (text: string) => DAY_WORDS.flatMap((re, d) => (re.test(text) ? [d] : []));
+const NO = /^\W*(?:no|nope|none|nothing|never|nah|nej|ingen(?:ting)?|intet|aldrig|der sker ikke noget)(?!\p{L})/iu;
+/** "at 19", "kl. 18.30", "7 pm" */
+const clock = (text: string) => { const m = /(?<!\p{L})(?:at|kl\.?|around|ved)\s*(\d{1,2})(?![\d:.]\d)\s*(pm)?|(?<!\d)(\d{1,2})\s*(am|pm)(?!\p{L})/iu.exec(text), h = m && Number(m[1] ?? m[3]) + (/pm/iu.test(m[2] ?? m[4] ?? '') && Number(m[1] ?? m[3]) < 12 ? 12 : 0); return timeIn(text) ?? (h && h < 24 ? `${String(h).padStart(2, '0')}:00` : undefined); };
+
+/** The sports in "football tuesdays at 19 and swimming on friday", each with its days. */
+const sportsIn = (text: string) => text.split(/[,;.\n](?!\d)|(?<!\p{L})(?:and|og)(?!\p{L})/u).reduce<{ sport: string; days: number[]; time?: string }[]>((out, part) => {
+  const sport = part.split(/\s+/u).map((w) => sportIn(w.replace(/[^\p{L}]/gu, ''))).find(Boolean), days = weekdays(part), bare = /(?<![\d:.])([6-9]|1\d|2[0-2])(?![\d:.]|\s*(?:min|km|h))/u.exec(part)?.[1], time = clock(part) ?? (bare && days.length ? `${bare.padStart(2, '0')}:00` : undefined);
+  if (sport) out.push({ sport, days, ...(time ? { time } : {}) });
+  else if (out.length) { const last = out.at(-1)!; last.days.push(...days); if (time) last.time ??= time; }
+  return out;
+}, []);
+
+function answersFrom(records: AnyRecord[], said: Met['said'] = {}): StarterAnswers {
+  const goal = records.flatMap((r) => (r.kind === 'memory' && !r.deleted && r.topic === 'goal' ? [r.text] : [])).join(' '), long = said.long ?? '', level = said.level ?? '', place = said.place ?? '', hurt = said.hurt ?? '';
+  const plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted), sports = Object.entries(plan?.activities ?? {}).flatMap(([d, list]) => (list as ActivityType[]).map((sport) => ({ weekday: Number(d), sport })));
+  const minutes = /half|halv/iu.test(long) ? 30 : Number(/(\d{2,3})/u.exec(long)?.[1]) || (is('hour|time').test(long) ? 60 : undefined), days = weekdays(said.days ?? ''), years = Number(/(\d+)/u.exec(level)?.[1] ?? NaN);
+  const access: Access = is('gym|center|centeret|fitness\\p{L}*').test(place) ? 'fullGym' : is('barbell|vægtstang|stang').test(place) ? 'barbellHome' : /without|uden|outside|nothing|intet/iu.test(place) ? 'bodyweight' : is('weights?|vægte|dumbbells?|håndvægte?|kettlebells?').test(place) ? 'homeDumbbells' : /home|hjemme/iu.test(place) ? 'bodyweight' : 'fullGym';
+  const hurts = ([['shoulder', 'shoulders?|skulder|skuldre\\p{L}*'], ['back', 'back|ryg\\p{L}*|lænd\\p{L}*'], ['knee', 'knees?|knæ\\p{L}*']] as const).flatMap(([k, re]) => (is(re).test(hurt) ? [k] : []));
+  return {
+    goal: /musc|musk|bigger|større/iu.test(goal) ? 'muscle' : /strong|stærk/iu.test(goal) ? 'strength' : /fat|fedt|lose|tabe/iu.test(goal) ? 'fatloss' : 'general',
+    days: days.length ? days : 2, access, sports, hurts, bare: access === 'bodyweight', ...(minutes ? { minutes } : {}),
+    experience: !level || /never|aldrig|less|under|month|måned/iu.test(level) || years < 1 ? 'new' : /more|mere/iu.test(level) || years > 3 ? 'experienced' : 'some',
+  };
+}
+
+/** Their first week from what they told the phone, as the Coach would prepare it. */
+export function firstWeek(records: AnyRecord[], met: Met | undefined): PlanStep[] {
+  const s = buildStarter(answersFrom(records, met?.said)), step = (change: string, routine: string, to: string): PlanStep => ({ change, routine, exercise: '', to, when: '' });
+  const items = (r: (typeof s.routines)[number]) => r.items.map((i) => `${exerciseName(exerciseInfo(i.exerciseId, records), 'en')} ${i.targetDurationSec ? `${i.workingSets}x${i.targetDurationSec}s` : `${i.workingSets}x${i.repMin}-${i.repMax}`} rest ${i.restSec}`).join(', ');
+  const used = s.routines.map((r, i) => ({ r, days: Object.entries(s.weekly).flatMap(([d, n]) => (n === i ? [Number(d)] : [])) })).filter((x) => x.days.length);
+  return [...used.map(({ r }) => step('new', r.name, items(r))), step('week', '', used.flatMap(({ r, days }) => days.map((d) => `${WEEKDAY[d].toLowerCase()} ${r.name}`)).join(', '))];
+}
+
+/** The last words of the first talk: what their answers led to, from what is saved, and what comes first. */
+function summary(records: AnyRecord[], env: Env): string {
+  const da = env.lang === 'da', s = settingsIn(records), { kcal, protein } = s?.targets ?? {}, days = weekPlan(records, env.today, env.today, 7), first = days.find((d) => d.items.some((i) => i.routine));
+  const quiet = records.some((r) => r.kind === 'coachItem' && !r.deleted && r.quietTopic === 'food'), list = days.flatMap((d) => d.items.map((i) => `${dayWord(d.day, env.today, env.lang)} ${i.routine?.name ?? sportText(i.sport!, env.lang)}`));
+  return [
+    da ? 'Det var det hele. Her er, hvad det blev til:' : 'That was all of it. Here is what it became:',
+    ...(list.length ? [`${da ? 'Din uge' : 'Your week'}: ${list.join(', ')}.`] : []),
+    ...(kcal || protein ? [`${da ? 'Mad' : 'Food'}: ${[kcal ? `${kcal} kcal` : '', protein ? `${protein} g protein` : ''].filter(Boolean).join(da ? ' og ' : ' and ')} ${da ? 'om dagen' : 'a day'}.`] : quiet ? [da ? 'Mad: den lader jeg ligge.' : 'Food: I leave it alone.'] : []),
+    ...(s?.trainAt ? [`${da ? 'Påmindelse' : 'Reminder'}: ${s.trainAt}${da ? ' de dage, du træner' : ' on the days you train'}.`] : []),
+    ...(first ? [da ? `Først: ${first.items.find((i) => i.routine)!.routine!.name}, ${dayWord(first.day, env.today, 'da')}. Tryk Start på forsiden.` : `First: ${first.items.find((i) => i.routine)!.routine!.name}, ${dayWord(first.day, env.today, 'en')}. Tap Start on Home.`] : []),
+  ].join('\n');
+}
+
+const wordsOf = (key: 'skipIt' | 'justStart') => [CHAT_WORDS.en[key], CHAT_WORDS.da[key]];
+type Act = ModelReply['actions'][number];
+
+/** The phone's answer to the question of the first talk that stands open; nothing when none does, or when the Coach heard the earlier answers and the phone didn't. */
+export function localFirstTalk(c: LocalContext, text: string): ModelReply | undefined {
+  const met = c.talk.met, topic = met?.open, records = c.e.allRecords(), x = toAsk(records, met), said = text.trim();
+  if (!met || !topic || !x || !said || said.includes('?')) return;
+  const L = (en: string, da: string) => (c.lang === 'da' ? da : en), env: Env = { today: c.today, now: c.now, tz: c.tz, lang: c.lang };
+  if (!x.week && met.asked.some((t) => t !== topic && ['days', 'long', 'place', 'level', 'hurt'].includes(t) && met.said?.[t] === undefined) && !met.later) return;
+  const skip = wordsOf('skipIt').includes(said), start = wordsOf('justStart').includes(said), none = skip || start;
+  const steps: PlanStep[] = [], notes: Act[] = [], step = (change: string, thing = '', to = '', when = '') => { const s = { change, routine: '', exercise: thing, to, when }; if ('ops' in planSteps(records, [...steps, s], env)) { steps.push(s); return true; } return false; };
+  const note = (kind: 'about' | 'preference' | 'health' | 'life', en: string, da: string) => { notes.push({ how: 'do', name: 'remember', topic: kind, text: `${L(en, da)}: ${said}`.slice(0, 200) }); };
+  const picked = (i: number) => QUESTIONS[topic].picks?.en[i] === said || QUESTIONS[topic].picks?.da[i] === said;
+  const reply = (say: string, next: Met, ask?: Topic, offer?: PlanStep[]): ModelReply => {
+    const all = offer ?? steps, made = all.length ? planSteps(records, all, env) : undefined;
+    return { say, actions: [...(made && 'ops' in made ? [{ how: offer ? 'offer' as const : 'do' as const, name: 'change_plan' as const, steps: all, stamp: planStamp(records, made.ops) }] : []), ...notes], met: next, ...(ask ? { ask } : {}) };
+  };
+  /** the same question once more, for what is still missing */
+  const again = (say: string): ModelReply => reply(say, met);
+  let effect = '', open: ModelReply['open'];
+
+  if (!none) switch (topic) {
+    case 'goal': step('goal', said); effect = L('That decides the plan, and the food.', 'Det bestemmer planen, og maden.'); break;
+    case 'name': {
+      const name = said.replace(/^(?:hi|hey|hej)[\s,]+/iu, '').replace(/^(?:my name is|my name'?s|i[’']?m|i am|it[’']?s|call me|jeg hedder|mit navn er|jeg er|kald mig|det er)\s+/iu, '').replace(/[.!]+$/u, '');
+      if (name.split(/\s+/u).length > 3 || !/^[\p{L}\s.'’-]+$/u.test(name)) return;
+      step('setting', 'name', name); effect = L(`Hi ${name}.`, `Hej ${name}.`); break;
+    }
+    case 'now': {
+      if (picked(2) || picked(3)) return again(L('Which one, and on which days? “Football tuesday at 19” is enough.', 'Hvilken, og hvilke dage? “Fodbold tirsdag kl. 19” er nok.'));
+      const put = sportsIn(said).filter((s) => s.days.length && s.days.every((d) => step('also', '', s.sport, `every ${WEEKDAY[d].toLowerCase()}${s.time ? ` ${s.time}` : ''}`)));
+      if (!NO.test(said) && !put.length) note('about', 'Trains now', 'Træner nu');
+      effect = put.length ? L('That is in your week now, and the workouts are placed around it.', 'Det står i din uge nu, og træningen bliver lagt uden om.') : /program/iu.test(said) ? L('You can type it in under Train, Routines. The Coach can read it from a photo once it is connected.', 'Du kan skrive det ind under Træn, Programmer. Coachen kan læse det fra et billede, når den er forbundet.') : ''; break;
+    }
+    case 'days': if (!weekdays(said).length) return again(L('Which weekdays? “Monday and Thursday” is enough.', 'Hvilke ugedage? “Mandag og torsdag” er nok.')); break;
+    case 'long': effect = L('Then I only put in what fits in that.', 'Så lægger jeg kun ind, hvad der er plads til.'); break;
+    case 'place': effect = L('Then you only get exercises you can do there.', 'Så får du kun øvelser, du kan lave der.'); break;
+    case 'level': if (!picked(0)) note('about', 'Has lifted', 'Har styrketrænet'); effect = picked(0) ? L('Then we start with few sets, so you can learn the lifts.', 'Så starter vi med få sæt, så du kan lære øvelserne.') : L('That sets how much you start with.', 'Det bestemmer, hvor meget du starter med.'); break;
+    case 'hurt': if (!NO.test(said)) { note('health', 'Hurts, or can’t stand', 'Gør ondt, eller kan ikke fordrage'); effect = x.week ? L('An exercise that bothers it can be swapped where you see it, in the workout or under Train.', 'En øvelse, der generer det, kan byttes dér, hvor du ser den, i træningen eller under Træn.') : ''; } break;
+    case 'remind': {
+      if (NO.test(said) || picked(3)) break;
+      const time = clock(said) ?? (is('mornings?|morgen\\p{L}*').test(said) ? '07:00' : is('afternoons?|eftermiddag\\p{L}*').test(said) ? '16:00' : is('evenings?|aften\\p{L}*').test(said) ? '18:00' : undefined);
+      if (!time) return again(L('What time? “17:30” is enough.', 'Hvad tid? “17:30” er nok.'));
+      if (step('setting', 'trainAt', time)) effect = L(`The phone reminds you at ${time} on the days you train.`, `Telefonen minder dig om det kl. ${time} de dage, du træner.`); break;
+    }
+    case 'before': if (!picked(5)) { note('about', 'Stopped training before', 'Stoppede med at træne før'); effect = L('Good to know. A shorter week you keep to beats a full one you don’t.', 'Godt at vide. En kort uge, du holder, er bedre end en fuld, du ikke gør.'); } break;
+    case 'count': if (NO.test(said)) { step('quiet', 'food', 'yes'); effect = L('Then I leave food alone.', 'Så lader jeg maden ligge.'); } break;
+    case 'body': {
+      const aim = `${answersFrom(records).goal === 'fatloss' ? 'lose' : answersFrom(records).goal === 'muscle' ? 'gain' : 'keep'}${/protein/iu.test(met.said?.count ?? '') ? ', only protein' : ''}`,
+        // "180 cm, 24, male": the number with nothing after it is their age
+        told = [met.said?.body, said].filter(Boolean).join(', ').replace(/(?<![\d.,])([1-9]\d)(?=\s*(?:,|;|$|\p{L}*male|mand|kvinde))(?!\s*(?:kg|cm))/iu, '$1 years');
+      if (!step('food_targets', aim, told)) {
+        const made = planSteps(records, [{ change: 'food_targets', routine: '', exercise: aim, to: told, when: '' }], env), missing = 'why' in made ? /needs their ([a-z, ]+):/u.exec(made.why)?.[1].split(', ') : undefined;
+        if (!missing) break;
+        if (met.said?.body) { effect = L('I’ll leave how much for now. You can set it in Settings.', 'Så lader jeg det ligge for nu. Du kan sætte det i Indstillinger.'); break; }
+        const da: Record<string, string> = { weight: 'vægt', height: 'højde', age: 'alder' };
+        return { ...again(L(`I still need your ${missing.join(' and ')}, like “82 kg, 181 cm, 22 years”.`, `Jeg mangler din ${missing.map((m) => da[m]).join(' og ')}, f.eks. “82 kg, 181 cm, 22 år”.`)), met: { ...met, said: { ...met.said, body: said } } };
+      }
+      effect = L('That is a start. Your own log makes it more exact in a few weeks.', 'Det er en start. Din egen log gør det mere præcist om et par uger.'); break;
+    }
+    case 'eating': note('preference', 'Eats, and doesn’t eat', 'Spiser, og spiser ikke'); break;
+    case 'life': note('life', 'Their days', 'Hverdagen'); break;
+    case 'coached': if (picked(3)) { step('setting', 'coachFirst', 'off'); effect = L('Then I only speak when you do.', 'Så siger jeg kun noget, når du gør.'); } else note('preference', 'How to talk to them', 'Sådan skal der tales til dem'); break;
+    case 'watch': if (!NO.test(said)) { open = 'health'; effect = L('Under Health, Watch you connect it with one tap. Then sleep, steps and workouts come in by themselves.', 'Under Helbred, Ur forbinder du det med ét tryk. Så kommer søvn, skridt og træning ind af sig selv.'); } break;
+    case 'dates': if (!NO.test(said) && !picked(0)) { note('life', 'Coming up', 'Kommer snart'); effect = L('Noted. Under Train you can plan a break for it.', 'Noteret. Under Træn kan du lægge en pause ind til det.'); } break;
+  }
+  const heard: Met = { ...met, asked: [...new Set([...met.asked, topic])], said: { ...met.said, ...(start ? {} : { [topic]: skip ? '' : said }) }, ...(start ? { later: true as const, day: c.today } : {}) };
+  delete heard.open;
+  // what follows from how they want to eat
+  const noFood = /^\W*(?:no|nej)/iu.test(heard.said?.count ?? '') || records.some((r) => r.kind === 'coachItem' && !r.deleted && r.quietTopic === 'food'), own = /program/iu.test(heard.said?.now ?? '');
+  if (noFood) heard.asked = [...new Set([...heard.asked, 'body' as const, 'eating' as const])];
+  if (own) heard.asked = [...new Set([...heard.asked, ...TOPICS.filter(forWeek)])];
+  const then = (line: string, ask: Topic): ModelReply => ({ ...reply([line, ask === 'body' && /protein/iu.test(heard.said?.count ?? '') ? L('What do you weigh? Then I can work out your protein.', 'Hvad vejer du? Så kan jeg regne dit protein ud.') : QUESTIONS[ask].ask[c.lang]].filter(Boolean).join(' '), metAfter(records, heard, { ask, wrote: false }, c.today)!, ask), ...(open ? { open } : {}) });
+  const left = toAsk(records, heard)?.left.filter((t) => !heard.asked.includes(t)) ?? [], next = left[0];
+  // where they train decides every exercise: the one thing worth asking first when they want to start
+  if (start && !x.week && !own && !heard.said?.place) return then(L('One thing first, then your week is here.', 'Én ting først, så er din uge her.'), 'place');
+  if (!x.week && !own && (heard.later || !next || !forWeek(next))) {
+    const week = firstWeek(records, heard), guessed = !weekdays(heard.said?.days ?? '').length;
+    return reply([effect, L('Here is your first week, made from what you told me.', 'Her er din første uge, lavet ud fra det, du har fortalt mig.'), guessed ? L('The days are my guess; you can move them under Train.', 'Dagene er mit gæt; du kan flytte dem under Træn.') : '', L('Tap the button to put it in.', 'Tryk på knappen for at lægge den ind.')].filter(Boolean).join(' '), metAfter(records, heard, { wrote: true, ...(heard.later ? { ask: 'later' as const } : {}) }, c.today)!, undefined, [...steps, ...week]);
+  }
+  if (heard.later || !next) {
+    // the summary counts what this answer saved too
+    const made = steps.length ? planSteps(records, steps, env) : undefined, saved = made && 'ops' in made ? after(records, made, c.today) : records;
+    return { ...reply(heard.later ? effect || L('Thanks, noted.', 'Tak, det er noteret.') : [effect, summary(saved, env)].filter(Boolean).join('\n\n'), heard.later ? heard : { ...heard, done: true }), ...(open ? { open } : {}) };
+  }
+  return then(effect, next);
+}

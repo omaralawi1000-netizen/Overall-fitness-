@@ -12,7 +12,8 @@ Omar: "maybe 7 minutes... The coach should ask all the important questions, like
   - A protein target waited behind a button and was lost when the talk went on.
 - **The Coach said Aven doesn't read the watch yet.** It does since PR #214; corrected.
 - **Not checked:** the real Coach (Claude) with the new reply format, which needs one paid run on the PC: `exam/brains/first-talk.test.ts`, about $3 to $5. The other four people (one talks a lot, one brings a program, one plays handball, one runs). On a phone.
-- **Weakest point:** with no key or no internet a new person still gets no first talk.
+- **With no key or no internet** the phone holds the same talk by itself: it asks, reads the answers, makes the week, sets the food and the reminder, and keeps the rest as notes for the Coach.
+- **Weakest point:** the real Coach hasn't played it yet, and without the Coach a question of theirs gets no answer.
 
 ## Session: the last of the old Coach, then its own advice (24 Dec 2026, morning; branch `claude/project-thread-84w706`)
 After the pieces below. The Coach's rule stays: first everything the old one could do.

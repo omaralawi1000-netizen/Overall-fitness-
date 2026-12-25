@@ -196,7 +196,7 @@ question at a time, to tap, type or dictate. Eight questions, then a first week 
 reminder and the way it talks theirs. They can start at any point, and the rest comes one a day. The list, and what each answer
 changes: `docs/coach/IN-APP.md`, "The first talk". Only questions whose answer changes something get in.
 
-A friend can do all of it alone. Still missing: with no key or no internet, the same questions as tap answers and the plan from
+A friend can do all of it alone, also with no key or no internet: then the phone asks the same questions and makes the plan from
 the app's starter rules.
 
 Build notes: the old 6-step form (`Onboarding.tsx`) and `starter.ts` become the no-key path and the plan generator.
