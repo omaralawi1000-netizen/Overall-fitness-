@@ -27,12 +27,12 @@ for (const way of ways.split(',')) {
   let log = ''
   for (let i = 0; i < 150; i++) {
     await wait(1000)
-    if (film) { log = sh('logcat -d -s HOMELAB:I AndroidRuntime:E'); if (/DONE|FATAL/.test(log)) break; continue }
+    if (film) { log = sh('logcat -d -s HOMELAB:I AndroidRuntime:E'); if (/DONE|FATAL|gone:/.test(log)) break; continue }
     const g = sh('cat /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage /sys/class/kgsl/kgsl-3d0/gpuclk 2>/dev/null || true').trim().split(/\s+/)
     if (g.length > 2) busy.push([i, +g[0], Math.round(+g[2] / 1e6)])
     if (i === 3 || i === 20) writeFileSync(join(out, `${n}-${way}-${i}s.png`), execFileSync(ADB, ['-s', serial, 'exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }))
     log = sh('logcat -d -s HOMELAB:I AndroidRuntime:E')
-    if (/DONE|FATAL/.test(log)) break
+    if (/DONE|FATAL|gone:/.test(log)) break
   }
   if (camera) { sh('pkill -INT screenrecord || true'); await wait(3000); adb('pull', '/sdcard/home-lab.mp4', join(out, `${n}-${way}.mp4`)); sh(`rm /sdcard/home-lab.mp4; am force-stop ${APP}`); console.log(`${n} ${way} filmed`); continue }
   const text = [...log.matchAll(/HOMELAB *: RESULT (.*)/g)].map((m) => m[1].trimEnd()).join('')
