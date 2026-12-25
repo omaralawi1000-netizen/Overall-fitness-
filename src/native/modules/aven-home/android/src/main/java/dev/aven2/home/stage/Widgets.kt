@@ -45,9 +45,9 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   /** In the order they lie on each other, the ones on their way out last. */
   val shown = ArrayList<Cell>()
 
-  init { cells.feel = { stage.feel(it) }; cells.landed = { relist() } }
-  /** The list has another shape now, and nobody holds it. */
-  fun relist() { if (cells.mode == 0) stage.relist(rests()) }
+  init { cells.feel = { stage.feel(it) }; cells.landed = { relist(it) } }
+  /** The list has another shape now, and nobody holds it. of: the widget that has to be whole in sight where it comes to rest. */
+  fun relist(of: Cell? = null) { if (cells.mode == 0) { val to = rests(); stage.relist(to, of?.whole) } }
 
   /** Everyone's place for this phone; gives back how far up the list rests. */
   fun set(frame: Frame): FloatArray {

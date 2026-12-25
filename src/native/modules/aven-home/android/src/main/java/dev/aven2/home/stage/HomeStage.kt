@@ -77,9 +77,9 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
     return clamp((upOf(list.v) - rests[m - 1]) / max(1f, min(rests[m], t0 - line()) - rests[m - 1]), -1f, 1.2f)
   }
 
-  /** The list has got another shape: it stays where it is on the screen and glides to the nearest place where it rests. The number stays in the state it is in. */
-  fun relist(to: FloatArray) {
-    val at = listTop; val n = Math.round(clamp(list.t, 0f, last.toFloat())); val glides = !list.still; rests = to; val u = t0 - at; var m = 0; if (n > 0) { m = 1; for (i in 2..last) if (abs(rests[i] - u) < abs(rests[m] - u)) m = i }
+  /** The list has got another shape: it stays where it is on the screen and glides to the nearest place where it rests, of those that show the widget he just changed whole (there). The number stays in the state it is in. */
+  fun relist(to: FloatArray, there: BooleanArray? = null) {
+    val at = listTop; val n = Math.round(clamp(list.t, 0f, last.toFloat())); val glides = !list.still; rests = to; val u = t0 - at; var m = 0; if (n > 0) { var best = Float.NaN; for (i in 1..last) { val d = abs(rests[i] - u) + if (there != null && !there.getOrElse(i) { false }) 1e5f else 0f; if (best.isNaN() || d < best) { best = d; m = i } } }
     if (glides) { list.v = clamp(wOf(u), 0f, last.toFloat()); list.t = m.toFloat() } else list.at(m.toFloat()); lazy.at(list.v); trail.at(list.v); jog.at(0f); val off = at - listTop; if (abs(off) > 0.05f) { jog.v = off; jog.to(0f, 0.44f) }; top.aim(topAt(), 0.44f)
   }
 

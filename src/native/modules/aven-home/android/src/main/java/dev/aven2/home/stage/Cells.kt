@@ -79,8 +79,10 @@ class Cells(private val springs: Springs, private val gap: Float, private val ri
   /** The panel, and the tile in it, that the flying one came from. */
   val from = Spot(); val tile = Spot()
   private var solid: Cell? = null; private var plan = Plan(emptyList(), 0f); private var time = 0.0; private var began = 0.0
-  /** Something for the hand; the list has settled into another shape; there is something to keep. */
-  var feel: (Int) -> Unit = {}; var landed: () -> Unit = {}; var keep: () -> Unit = {}
+  /** Something for the hand; there is something to keep. */
+  var feel: (Int) -> Unit = {}; var keep: () -> Unit = {}
+  /** The list is another one now, and this is the widget he had in his hand. */
+  var landed: (Cell?) -> Unit = {}
 
   val wide = FloatArray(4); val tall = FloatArray(4); private var w = 412f; private var half = 186f; private var full = 384f
   private class Plan(val out: List<Pair<Cell, Int>>, val h: Float) { fun col(c: Cell) = out.first { it.first === c }.second }
@@ -282,7 +284,7 @@ class Cells(private val springs: Springs, private val gap: Float, private val ri
     if (m == MOVE && o != null && armed) {
       o.lit.to(0f, 0.4f); going.add(o); o.under = c; reflow { all.remove(c); all[all.indexOf(o)] = c; c.size = o.size; c.col = o.col; val k = c.keys.drop(c.at) + c.keys.take(c.at) + o.keys.drop(o.at) + o.keys.take(o.at); c.keys.clear(); c.keys.addAll(k); c.at = 0 }; c.stack.damp = soft; c.stack.to(1f, 0.44f); c.mark.to(if (c.size >= WIDE) 1f else 0f); feel(14)
     } else { o?.lit?.to(0f); if (calm) for (s in c.four) s.at(0f) else reflow(if (m == SIZE) 0.36f else 0.40f) {}; feel(if (m == SIZE) 6 else 8) }
-    armed = false; if (!calm) { if (m == MOVE) { c.ox.vel = clamp(vx, -FAST, FAST); c.oy.vel = clamp(vy, -FAST, FAST) }; for (s in c.four) { s.still = false; if (m == SIZE) s.damp = 0.80f } }; lift.to(0f, 0.36f); lift.damp = 1f; keep(); landed()
+    armed = false; if (!calm) { if (m == MOVE) { c.ox.vel = clamp(vx, -FAST, FAST); c.oy.vel = clamp(vy, -FAST, FAST) }; for (s in c.four) { s.still = false; if (m == SIZE) s.damp = 0.80f } }; lift.to(0f, 0.36f); lift.damp = 1f; keep(); landed(c)
   }
   /** The way to close the gap that moves the others the least. */
   private fun closeUp(c: Cell) {
@@ -294,7 +296,7 @@ class Cells(private val springs: Springs, private val gap: Float, private val ri
   fun takeAway(c: Cell) {
     if (chosen === c) chosen = null
     if (c.keys.size > 1) { val q = Cell(arrayListOf(c.id), c.size, c.col, springs, calm); q.now.set(c.now); one(q.size, q.part); q.there.to(0f, 0.24f); q.alone = true; going.add(0, q); c.keys.removeAt(c.at); c.at %= c.keys.size; if (c.keys.size < 2) { c.stack.damp = 1f; c.stack.to(0f, 0.30f) }; feel(10); keep(); return }
-    if (all.size < 2) return; c.there.to(0f, 0.24f); going.add(c); reflow(0.42f) { closeUp(c) }; feel(10); keep(); landed()
+    if (all.size < 2) return; c.there.to(0f, 0.24f); going.add(c); reflow(0.42f) { closeUp(c) }; feel(10); keep(); landed(null)
   }
   fun openTray() { left = unused(); if (left.isEmpty()) return; chosen = null; tray.damp = 1f; tray.to(1f, 0.46f); feel(8) }
   fun shutTray() { if (tray.t != 0f) tray.to(0f, 0.38f) }
@@ -302,7 +304,7 @@ class Cells(private val springs: Springs, private val gap: Float, private val ri
   fun add(k: String, from: Spot, sheet: Spot, midY: Float) {
     val n = Cell(arrayListOf(k), SQUARE, 0, springs, calm); var bestD = Float.NaN; var best: List<Cell> = all; for (i in 0..all.size) { val l = ArrayList(all); l.add(i, n); where(pack(l), true) { o, _, y, _, h, _, _ -> if (o === n) { val d = abs(y + h / 2 - midY); if (bestD.isNaN() || d < bestD - 1) { bestD = d; best = l } } } }
     this.from.set(sheet); tile.set(from); val to = ArrayList(best); reflow(0.46f) { all.clear(); all.addAll(to) }; n.ow.v = from.w - wide[n.size]; n.oh.v = from.h - tall[n.size]; n.from = floatArrayOf(1f, 0f, 0f, 0f); n.len = abs(n.ow.v) + abs(n.oh.v); n.dirW = sign(n.ow.v); n.dirH = sign(n.oh.v); val b = spots(plan, false).getValue(n); n.ox.v = from.x - b.x; n.oy.v = from.y - b.y
-    for (s in n.four) { s.t = 0f; s.resp = 0.46f; s.damp = 1f; s.still = false; if (calm) s.at(0f) }; flying = n; chosen = n; fly.at(0f); fly.to(1f, 0.46f); tray.at(0f); places(); feel(12); keep(); landed()
+    for (s in n.four) { s.t = 0f; s.resp = 0.46f; s.damp = 1f; s.still = false; if (calm) s.at(0f) }; flying = n; chosen = n; fly.at(0f); fly.to(1f, 0.46f); tray.at(0f); places(); feel(12); keep(); landed(n)
   }
 
   // ---------- a stack: what lies under the front one comes round as he slides it ----------
