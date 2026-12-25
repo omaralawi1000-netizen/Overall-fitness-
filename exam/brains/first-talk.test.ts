@@ -1,6 +1,7 @@
 // The first talk (docs/coach/IN-APP.md), played by very different made-up people: an AI plays the person, the real Coach
 // answers in an empty app, then they come back on the next two days. Not scored: read it. The end of each talk says what was
 // asked, what is saved now, about how many minutes it took and what it cost.
+// It costs money: only after Omar has said yes to that run (25 Dec).
 //   AVEN_ANTHROPIC_KEY=… CAP_USD=5 OUT=first.txt npx vitest run --config exam/vitest.config.ts exam/brains/first-talk.test.ts   (CASES=short,talker: only those)
 import { it } from 'vitest';
 import { writeFileSync } from 'node:fs';

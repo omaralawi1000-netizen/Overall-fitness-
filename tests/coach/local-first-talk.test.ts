@@ -99,6 +99,7 @@ it('any other failure of the Coach is still a failure, and what is no answer sta
 it('the match on Sunday is in the week too, at no made-up time', async () => {
   const p = await friend('da');
   await p.say('Blive bedre til min sport', 'Amalie', 'Håndbold tirsdag og torsdag 17.30 og kamp om søndagen');
+  expect(p.chat.msgs.at(-1)?.a?.did.map((d) => d.label).join()).toContain('Håndbold om tirsdagen og torsdagen kl. 17:30 og om søndagen');
   expect(p.week()).toBe('- handball - handball - - handball');
   expect(p.e.all('plan')[0].sportTimes).toEqual({ 2: { handball: '17:30' }, 4: { handball: '17:30' } });
 });
@@ -114,7 +115,7 @@ it('food eaten and an undo in the middle are done, and the question stands there
   expect(await p.say('Mikkel')).toMatchObject({ ask: 'now' });
 });
 it('days that change: a number is enough, and after one more try the phone picks two', async () => {
-  for (const [days, n] of [[['three times a week'], 3], [['every day'], 6], [['weekends'], 2], [['it varies, I work shifts', 'I want to see'], 2]] as const) {
+  for (const [days, n] of [[['three times a week'], 3], [['every day'], 3], [['any day but friday'], 3], [['weekends'], 2], [['it varies, I work shifts', 'I want to see'], 2]] as const) {
     const p = await friend('en');
     await p.say('Build muscle', 'Ida', 'Nothing right now', ...days, 'About an hour', 'In a gym', 'Never', 'No, nothing'); await p.add();
     expect([days, p.week().split(' ').length && weekPlan(p.e.allRecords(), addDays(TODAY, 4), addDays(TODAY, 4), 7).filter((d) => d.items.some((i) => i.routine)).length]).toEqual([days, n]);
@@ -135,4 +136,46 @@ it('a weight without kg, before the height, is the weight and never an age', asy
   const p = await friend('en');
   await p.say('Get stronger', 'Bo', 'I follow a program', 'No reminder', 'No time', 'Yes, everything', '82, 181 cm, 24, male');
   expect(p.settings()?.body).toMatchObject({ heightCm: 181, birthYear: 2002, sex: 'male' });
+});
+it('every sport they name goes in the week, and its days are not taken for lifting', async () => {
+  for (const [said, week] of [
+    ['I run Tuesday, Thursday and a long run on Sunday', '- run - run - - run'], ['Wrestling monday and wednesday 18.30', 'wrestling - wrestling - - - -'],
+    ['Jeg svømmer om fredagen', '- - - - swim - -'], ['Jeg cykler tirsdag, styrke onsdag', '- cycle - - - - -'],
+  ] as const) { const p = await friend('en'); await p.say('Get fitter', 'Bo', said); expect([said, p.week()]).toEqual([said, week]); }
+  const p = await friend('en');
+  expect(await p.say('Get fitter', 'Bo', 'Nothing right now', 'football tuesdays')).toMatchObject({ ask: 'days', text: expect.stringContaining('in your week now') });
+  expect(await p.say('monday')).toMatchObject({ ask: 'long' });
+});
+it('somebody who lifts on days they named is not asked for them again, and a day taken back is out', async () => {
+  const p = await friend('en');
+  expect(await p.say('Build muscle', 'Ali', 'I lift weights, monday wednesday friday')).toMatchObject({ ask: 'long', text: expect.stringContaining('on Mondays, Wednesdays and Fridays') });
+  expect(await p.say('About an hour', 'in a gym. actually not wednesday, I have class then', 'about 2 years', 'No, nothing')).toMatchObject({ offer: expect.stringMatching(/on Mondays and [^;]* on Fridays$/u) });
+});
+it('a long answer never stops the talk: the name comes first in it, and the rest is kept', async () => {
+  const p = await friend('da');
+  await p.say('Blive stærkere');
+  expect(await p.say('Sofie, men du kan bare sige Sofie. Jeg er 31 og har kun mandag og fredag morgen, før børnene vågner.')).toMatchObject({ ask: 'now', text: expect.stringContaining('Hej Sofie.') });
+  expect(p.notes().join(' ')).toContain('før børnene vågner');
+  const week = await p.say('Ingenting lige nu', 'mandag og fredag', 'Cirka en time', 'I et center', 'Et års tid, måske lidt mere. Jeg lavede dødløft, men det fik jeg ondt i lænden af.', 'Nej, intet') as { offer: string };
+  expect(week.offer).toMatch(/Hele kroppen A[\s\S]*om mandagen/u); expect(week.offer).not.toMatch(/ Dødløft|Squat med stang/u);
+  await p.add();
+  expect(await p.say('Det skifter, så jeg tror ikke jeg vil have en påmindelse')).toMatchObject({ ask: 'before' });
+  await p.say('Ingen tid', 'Ja, det hele'); await p.say('Jeg vejer 67 kilo og er 170 høj, jeg er 31, kvinde');
+  expect(p.settings()?.body).toMatchObject({ heightCm: 170, birthYear: 1995, sex: 'female' });
+});
+it('"not sure" is nobody’s name, and a sentence that is no name gets the question once more', async () => {
+  const p = await friend('en');
+  await p.say('Lose fat');
+  expect(await p.say('I would rather tell you that some other time')).toMatchObject({ ask: 'name' });
+  expect(await p.say('not sure')).toMatchObject({ ask: 'now' });
+  expect(p.settings()?.name).toBeUndefined();
+});
+it('weights at home are no bar to hang from, and a "no" on a later day gets a plain answer', async () => {
+  const p = await friend('en');
+  const week = await p.say('Build muscle', 'Bo', 'Nothing right now', 'Monday, Thursday', 'About an hour', 'At home with weights', 'Never', 'No, nothing') as { offer: string };
+  expect(week.offer).not.toMatch(/Pull-up|Chin-up/u);
+  const q = await friend('en');
+  await q.say('Build muscle', 'Jo', 'Just start, ask me the rest another day', 'In a gym'); await q.add(); await q.nextDay(); await q.say('Never');
+  expect((await q.nextDay())?.a?.ask).toBe('hurt');
+  expect(await q.say('No, nothing')).toMatchObject({ text: 'Good to know, thanks.' });
 });

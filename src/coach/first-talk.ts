@@ -102,7 +102,7 @@ export function foodTargets(records: AnyRecord[], aim: string, said: string, env
   const da = env.lang === 'da', rs = live(records), settings = rs.find((r): r is Settings => r.kind === 'settings'), text = `${said} ${aim}`.toLowerCase();
   const n = (re: RegExp) => { const m = re.exec(text)?.[1]; return m ? Number(m.replace(',', '.')) : undefined; };
   const lb = n(/(\d{2,3}(?:[.,]\d)?)\s*(?:lbs?|pounds?|pund)(?!\p{L})/u), told = n(/(\d{2,3}(?:[.,]\d)?)\s*(?:kg|kilos?)(?!\p{L})/u) ?? (lb ? Math.round(lb * 4.5359237) / 10 : undefined);
-  const metres = n(/(?<!\d)([12][.,]\d{2})(?!\d)/u), cm = n(/(?<!\d)(1\d{2}|2[0-3]\d)\s*(?:cm|centimet)/u) ?? (metres ? Math.round(metres * 100) : undefined) ?? settings?.body?.heightCm;
+  const metres = n(/(?<!\d)([12][.,]\d{2})(?!\d)/u), cm = n(/(?<!\d)(1\d{2}|2[0-3]\d)\s*(?:cm|centimet|høj|tall)/u) ?? (metres ? Math.round(metres * 100) : undefined) ?? settings?.body?.heightCm;
   const year = Number(env.today.slice(0, 4)), age = n(/(?<!\d)(\d{2})\s*(?:years?|yrs?|yo|y\/o|år)(?!\p{L})/u), born = n(/(?:born|født)\D{0,8}((?:19|20)\d{2})/u) ?? (age ? year - age : undefined) ?? settings?.body?.birthYear;
   const sex = /(?<!\p{L})(?:female|woman|girl|kvinde|pige)(?!\p{L})/u.test(text) ? 'female' as const : /(?<!\p{L})(?:male|man|boy|guy|mand|dreng|fyr)(?!\p{L})/u.test(text) ? 'male' as const : settings?.body?.sex;
   const last = rs.flatMap((r) => (r.kind === 'bodyweight' ? [r] : [])).sort((a, b) => ((a.day ?? '') < (b.day ?? '') || (a.day === b.day && a.at < b.at) ? -1 : 1)).at(-1), kg = told ?? last?.kg;
