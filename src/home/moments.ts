@@ -331,8 +331,10 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       const min = Math.max(0, Math.floor(elapsedMs(open, d.now) / 60000)), up = open.state === 'paused' ? undefined : nextUp(d.records, open), spent = { n: num(d, min), u: 'min', l: L('so far', 'indtil nu') };
       if (open.state === 'paused') return { ...spent, say: [L('Paused. Pick it up when you’re ready.', 'På pause. Fortsæt, når du er klar.')], pill: null };
       if (!up) return { ...spent, say: [L('That was the last set. Finish when you’re ready.', 'Det var sidste sæt. Afslut, når du er klar.')], pill: null };
+      const name = cap(liftName(d, up.x)), then = up.then && cap(liftName(d, up.then));
       return { ...(up.kg !== undefined ? { n: kilos(d, up.kg), u: d.unit, l: liftLabel(d, up.x, up.reps), opens: { lift: up.x.id, kg: up.kg, reps: up.reps } } : { n: num(d, up.reps), u: 'reps', l: liftLabel(d, up.x) }),
-        say: up.then ? [L(`Last set here. ${cap(liftName(d, up.then))} is next.`, `Sidste sæt her. ${cap(liftName(d, up.then))} er næste.`), L('Last set of this one.', 'Sidste sæt af den her.')] : [L(`Set ${up.set} of ${up.of} on this one.`, `Sæt ${up.set} af ${up.of} i den her.`)], pill: null };
+        // which set he is on; how many of them all are done stands in the pill
+        say: up.then ? [L(`${name}, last set. ${then} is next.`, `${name}, sidste sæt. ${then} er næste.`), L(`Last set here. ${then} is next.`, `Sidste sæt her. ${then} er næste.`), L('Last set of this one.', 'Sidste sæt af den her.')] : [L(`${name}, set ${up.set} of ${up.of}.`, `${name}, sæt ${up.set} af ${up.of}.`), L(`Set ${up.set} of ${up.of} on this one.`, `Sæt ${up.set} af ${up.of} i den her.`)], pill: null };
     }
     const s = focus;
     if (s?.done) {
