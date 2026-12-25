@@ -135,7 +135,9 @@ export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       const value = SETTINGS[key].parse(key === 'trainAt' && /^(?:on|yes|usual|til|ja)$/iu.test(to) ? usualTrainAt(records) : /^(?:none|empty|off|ingen|tom)$/iu.test(to) && key !== 'coachFirst' ? '' : to), was = readSetting(records, key);
       if (value === undefined) return { why: `${key} takes ${SETTINGS[key].values}` };
       if (value === was) return { why: `it is ${shown(key, value, false)} already` };
-      const ops = settingOps(records, key, value, { now: env.now, tz: env.tz, source: 'coach' }), label = `${SETTINGS[key].label[da ? 1 : 0]}: ${shown(key, was, da)} → ${shown(key, value, da)}`;
+      const ops = settingOps(records, key, value, { now: env.now, tz: env.tz, source: 'coach' }), name = SETTINGS[key].label[da ? 1 : 0];
+      // nothing stood there before: only what stands there now
+      const label = was === undefined || was === '' || (key === 'trainAt' && !was) ? `${name}: ${shown(key, value, da)}` : `${name}: ${shown(key, was, da)} → ${shown(key, value, da)}`;
       if (key !== 'trainAt' || !value) return { ops, label };
       const first = nextReminder(after(records, { ops }, env.today), env);
       return { ops, label, says: first ? ` The first one comes ${dayWord(first.at.slice(0, 10), env.today, 'en')} at ${first.at.slice(11)}: ${first.title}.` : ' Nothing is planned in the coming two weeks, so none will come until something is: say so.' };

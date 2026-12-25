@@ -13,7 +13,7 @@ import { knownNights, sleepNow, type Night, type SleepNow } from '../health/slee
 import { eatenFoods, usualMeals, usualMinutes, usualPractice, usualStart, type Slot, type UsualMeal } from './usual';
 
 export type Lang = 'en' | 'da';
-export interface Clock { now: number; tz: string; lang: Lang; /** the phone's next alarm (ms), when Android tells */ alarm?: number }
+export interface Clock { now: number; tz: string; lang: Lang; /** the phone's next alarm (ms), when Android tells */ alarm?: number; /** where somebody new left the Coach's first talk (coach/first-talk.ts `leftOff`) */ talk?: 'questions' | 'week' | 'rest' }
 
 // ── the day and its clock ──────────────────────────────────
 

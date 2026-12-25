@@ -122,7 +122,7 @@ describe('the first talk', () => {
     expect(week.a?.offer).toBeDefined();
     expect(await chat.apply(week.id)).toBe(true);
     const on = chat.msgs.at(-1)!;
-    expect(on.text).toBe('Your week is in. What time do you usually train? I can have the phone remind you.');
+    expect(on.text).toBe('Your week is set. Now the things that make it yours. What time do you usually train? I can have the phone remind you.');
     expect(chat.picks(on.id)?.topic).toBe('remind');
     // a new conversation doesn't start over
     chat.reset();
@@ -150,7 +150,7 @@ describe('the first talk', () => {
     expect(chat.picks(more.id)?.topic).toBe('dates');
     const pause = await answer('exams the first two weeks of january', { say: 'Then nothing is planned from 1 to 14 January. Should it go in?', actions: [] }, { change: 'break', when: '2027-01-01', to: '2027-01-14' });
     expect(await chat.apply(pause.id)).toBe(true);
-    expect(chat.msgs.at(-1)).toMatchObject({ a: { ask: 'done' }, text: expect.stringMatching(/Here is what it became:\nYour week: [\s\S]*Tap Start on Home/u) });
+    expect(chat.msgs.at(-1)).toMatchObject({ a: { ask: 'done' }, text: expect.stringMatching(/That was the last question[\s\S]*Monday: Full body[\s\S]*Tap Start on Home/u) });
   });
   it('a program of theirs goes in as they paste it, and a match day beside the practices', async () => {
     const p = await friend();

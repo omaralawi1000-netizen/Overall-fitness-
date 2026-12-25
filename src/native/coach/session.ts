@@ -19,8 +19,8 @@ import { APP_LANG, type Lang } from '../lang';
 /** Words only the phone needs; the rest are the web page's (CHAT_WORDS). */
 const PHONE = {
   en: {
-    back: 'Back', close: 'Close',
-    dataT: 'Bring in your Aven data', dataP: "The Coach reads your workouts, food, weight and notes. Pick old Aven's backup file (in Downloads, aven-backup-….json).",
+    back: 'Back', usedBefore: 'I’ve used Aven before', close: 'Close',
+    dataT: 'Welcome back', dataP: 'Pick your backup file, usually in Downloads (its name begins with aven). Then your workouts, food, weight and notes are here, and I read them too.',
     choose: 'Choose the file', skip: 'Not now', bringIt: 'Bring it in', bringing: 'Bringing it in…', cancel: 'Cancel',
     brought: 'Your Aven data is in.', nothingNew: 'Nothing new to bring in.', importFailed: "Your Aven data couldn't be brought in. Nothing changed.",
     keyFail: "The key couldn't be saved on this phone. Try again.", add: 'Add',
@@ -36,8 +36,8 @@ const PHONE = {
     noCamera: "Aven may not use the camera. You can allow it in your phone's settings.", photoFailed: "That photo couldn't be opened. Try again.",
   },
   da: {
-    back: 'Tilbage', close: 'Luk',
-    dataT: 'Hent dine Aven-data', dataP: 'Coachen læser dine træninger, mad, vægt og noter. Vælg gamle Avens backupfil (under Overførsler, aven-backup-….json).',
+    back: 'Tilbage', usedBefore: 'Jeg har brugt Aven før', close: 'Luk',
+    dataT: 'Velkommen tilbage', dataP: 'Vælg din backupfil, som regel under Overførsler (navnet begynder med aven). Så er dine træninger, mad, vægt og noter her, og jeg læser dem også.',
     choose: 'Vælg filen', skip: 'Ikke nu', bringIt: 'Hent det ind', bringing: 'Henter det ind…', cancel: 'Annullér',
     brought: 'Dine Aven-data er hentet.', nothingNew: 'Intet nyt at hente.', importFailed: 'Dine Aven-data kunne ikke hentes ind. Intet er ændret.',
     keyFail: 'Nøglen kunne ikke gemmes på telefonen. Prøv igen.', add: 'Tilføj',

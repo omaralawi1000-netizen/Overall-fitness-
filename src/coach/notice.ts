@@ -26,7 +26,7 @@ import { week } from '../progress/week';
 import { quietCheckInTopics } from './check-in';
 import type { Topic } from './first-questions';
 import { isEmpty, type Met, nextQuestion, toAsk } from './first-talk';
-import { firstWeek } from './local-first-talk';
+import { firstWeek } from './first-week';
 import { fold, type Env, type PlanStep } from './plan-words';
 import { fellWords, onTheWayDown, trials, trying, verdicts } from './worked';
 import { byText } from '../engine/util';

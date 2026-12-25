@@ -5,11 +5,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { CHAT_KEYS } from '../../coach/chat';
+import { leftOff, type Met } from '../../coach/first-talk';
 import { homeDay, type HomeDay } from '../../home/home';
 import type { MomentKey } from '../../home/moments';
 import { pressed, UNDO_MS, withUndo, writes, type Pressed as Kept } from '../../home/press';
 import type { Clock } from '../../home/today';
 import { dayKeyAt } from '../../engine/time';
+import { kept } from '../coach/kept';
 import { sayIfNotSaved } from '../data/db';
 import { nextAlarm, setAlarm, showAlarms } from '../data/phoneClock';
 import { back, go, openCoach, openFood, openYou, setDock, toast, useNav, weighIn } from '../nav';
@@ -55,7 +58,7 @@ export function Home() {
   useEffect(() => () => clearTimeout(alarmLook.current), []);
 
   // ── the day goes over ─────────────────────────────────
-  const clock = (): Clock => ({ now: Date.now(), tz: data.tz, lang, alarm: nextAlarm() });
+  const clock = (): Clock => ({ now: Date.now(), tz: data.tz, lang, alarm: nextAlarm(), talk: data.e && leftOff(data.e.allRecords(), kept.get<{ met?: Met }>(CHAT_KEYS.talk, {}).met, dayKeyAt(Date.now(), data.tz, data.e.get<'settings'>('settings')?.dayStartHour ?? 0)) });
   const send = () => {
     if (!data.e) return;
     const c = clock(), next = withUndo(homeDay(data.e.allRecords(), c), undo.current, c.now);

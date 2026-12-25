@@ -407,7 +407,7 @@ describe('settings, exercises and pages', () => {
   });
   it('a reminder to train: at their time, at the usual one when they name none, and off again', async () => {
     const p = await person(), r = await make(p, [st('setting', 'trainAt', '19:30')]);
-    expect(r.label).toBe('Reminder to train: off → 19:30');
+    expect(r.label).toBe('Reminder to train: 19:30');
     expect(r.says[0]).toContain('The first one comes today at 19:30: Push.');
     expect(inAppNote(p.all(), p.env())).toContain('The reminder to train comes at 19:30');
     await make(p, [st('setting', 'reminder to train', 'off')]); expect(p.settings().trainAt).toBeUndefined();

@@ -21,10 +21,14 @@ export interface StarterAnswers {
   access?: Access;
   /** sports they already do, by weekday */
   sports?: { weekday: number; sport: ActivityType; time?: string }[];
+  /** weekdays taken by something the app has no name for (floorball) */
+  busy?: number[];
   /** about how long a workout may take */
   minutes?: number;
   /** what hurts: nothing that loads it hard is picked */
   hurts?: (keyof typeof LOADS)[];
+  /** exercises they can't stand, or that hurt */
+  avoid?: string[];
   /** nothing there at all, not even a bar to hang from or a band */
   bare?: boolean;
 }
@@ -49,7 +53,7 @@ function usable(id: string, access: Access): boolean {
 
 /** The lifts that ask most of a joint that hurts. */
 const LOADS = {
-  shoulder: ['overhead-press', 'bench-press', 'dip', 'pike-push-up', 'decline-push-up', 'incline-db-press'],
+  shoulder: ['overhead-press', 'db-shoulder-press', 'bench-press', 'db-bench-press', 'close-grip-bench', 'dip', 'pike-push-up', 'decline-push-up', 'incline-db-press'],
   back: ['deadlift', 'romanian-deadlift', 'barbell-row', 'back-squat', 'front-squat', 'kb-swing', 'russian-twist'],
   knee: ['back-squat', 'front-squat', 'hack-squat', 'bulgarian-split-squat', 'walking-lunge', 'reverse-lunge', 'step-up'],
 };
@@ -119,9 +123,9 @@ function legCost(days: number[], used: Template[], sore: Set<number>): [shift: n
 }
 
 /** `n` lifting days spread over the week, off the sport days when there is room. */
-export function pickDays(n: number, sports: StarterAnswers['sports'] = []): number[] {
+export function pickDays(n: number, sports: StarterAnswers['sports'] = [], taken: number[] = []): number[] {
   const sore = legSports(sports), used = templates(n);
-  const busy = new Set(sports.filter((s) => s.sport !== 'walk' && s.sport !== 'mobility').map((s) => s.weekday));
+  const busy = new Set([...taken, ...sports.filter((s) => s.sport !== 'walk' && s.sport !== 'mobility').map((s) => s.weekday)]);
   let best: number[] = [], low = Infinity;
   // every choice of days, Monday first: the fewest shared days, then the fewest in a row; after that a free Sunday counts as much as two leg days off the day before a sport that needs them, a free Saturday as one; then the earliest in the week
   for (let mask = 1; mask < 128; mask++) {
@@ -137,8 +141,8 @@ export function pickDays(n: number, sports: StarterAnswers['sports'] = []): numb
 /** The first week, to look at before anything is saved. */
 export function buildStarter(a: StarterAnswers): Starter {
   const exp = a.experience ?? 'some', access = a.access ?? 'fullGym', sports = a.sports ?? [];
-  const days = (typeof a.days === 'number' ? pickDays(Math.min(6, Math.max(1, Math.round(a.days))), sports) : [...new Set(a.days)].filter((d) => d >= 0 && d <= 6)).sort((x, y) => monday(x) - monday(y));
-  const n = numbers(a.goal, exp), no = new Set([...(a.hurts ?? []).flatMap((x) => LOADS[x]), ...(a.bare ? NEEDS_BAR : [])]);
+  const days = (typeof a.days === 'number' ? pickDays(Math.min(6, Math.max(1, Math.round(a.days))), sports, a.busy) : [...new Set(a.days)].filter((d) => d >= 0 && d <= 6)).sort((x, y) => monday(x) - monday(y));
+  const n = numbers(a.goal, exp), no = new Set([...(a.hurts ?? []).flatMap((x) => LOADS[x]), ...(a.avoid ?? []), ...(a.bare ? NEEDS_BAR : [])]);
   const used = templates(days.length);
   const routines = used.map((t) => {
     const taken = new Set<string>();

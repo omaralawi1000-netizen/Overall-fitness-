@@ -6,7 +6,7 @@
 // the talk; glass only on the bar and the message field (two live blurs, the budget the phone holds at 120 Hz); answer
 // cards as soft frosted fills; Geist. A first finish for Omar to feel, not an approved design.
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, Image, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Image, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +37,7 @@ import { lostPhoto, newPhoto, tidyPhotos } from './photo';
 import { coachSession, type Session } from './session';
 import { kept, saveKey } from './kept';
 import { ChartCard } from './ChartCard';
+import { TalkRows } from './TalkCard';
 import { MemorySheet } from './MemorySheet';
 import { Dots, Icon, Rise } from './parts';
 import { Scrolls } from '../ui/scroll';
@@ -138,6 +139,9 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const sheet = { ...fill, backgroundColor: WALLPAPERS[sky].tone === 'light' ? 'rgb(243,246,251)' : 'rgb(30,23,70)' };
   const insets = useSafeAreaInsets();
   const [, bump] = useReducer((x: number) => x + 1, 0);
+  /** the hello or a check-in had its chance to come: until then an empty talk is only not ready, so nothing else flashes by */
+  const [ready, setReady] = useState(chat.msgs.length > 0);
+  const [back, setBack] = useState(false);
   const [counts, setCounts] = useState(() => dataCounts(engine, s.lang()));
   const [draft, setDraft] = useState('');
   const { wait, err } = useLive(chat);
@@ -167,6 +171,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
       const led = line ? chat.lead(line) : null;
       const checkIn = led ? null : await chat.checkInOnOpen();
       if (!active) return;
+      setReady(true);
       if (recovered.length || checkIn || led) {
         if (checkIn) born.current.add(checkIn.id);
         if (led) born.current.add(led.id);
@@ -182,12 +187,19 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     void lostPhoto().then((x) => { if (x) setShot(x); }).catch(() => {});
   }, [chat, s]);
   const say = (text: string) => setToast((x) => ({ text, n: (x?.n ?? 0) + 1 }));
-  const toEnd = () => requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
+  /** the week and the end of the first talk are read from their top when they are taller than the room */
+  const tall = useRef<{ id: string; y: number; h: number } | null>(null), room = useRef(0);
+  const down = (animated: boolean) => {
+    const x = tall.current;
+    if (x && x.id === chat.msgs.at(-1)?.id && x.h > room.current) list.current?.scrollTo({ y: x.y, animated }); else list.current?.scrollToEnd({ animated });
+  };
+  const toEnd = () => requestAnimationFrame(() => down(true));
 
   async function talkTo(text: string, again = false, photo?: string) {
     if (chat.busy) return;
     // Local commands (set logs, short finish, water/weight, red-flag safety) run immediately with no API key.
     if (!s.hasKey() && (photo || !chat.canAnswerLocally(text))) { setNeedKey({ then: text, photo }); toEnd(); return; }
+    const met = chat.meeting;
     setNeedKey(null); // he went on to something that needs no key: its answer comes last, never above a card he can't see past
     setErr(null);
     if (!again) born.current.add(chat.mine(text, photo).id);
@@ -199,6 +211,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     setWait(null);
     if (!r.ok) { setErr({ text: r.error, again: text }); toEnd(); return; }
     born.current.add(r.msg.id);
+    // the next question has answers to tap, or a week to look at: the keyboard gives them the room
+    if (met && (r.msg.a?.offer || r.msg.a?.talk || chat.picks(r.msg.id)?.picks.length)) Keyboard.dismiss();
     bump(); toEnd();
   }
   const send = () => {
@@ -272,6 +286,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const msgs = chat.visibleMsgs();
   // the Coach's own hello to someone new: the way to bring in old data stays under it
   const empty = !msgs.length || (msgs.length === 1 && msgs[0].a?.first === 'hello'), greeted = empty && !!msgs.length;
+  const meeting = !s.demo && chat.meeting;
   const asks = msgs.length ? chat.picks(msgs.at(-1)!.id) : undefined;
   const noData = !s.demo && !engine.all('session').length && !engine.all('food').length && kept.get<string>(SKIPPED_DATA, '') !== 'no';
   // the glass header runs under the status bar like the home's, so the talk never shows sharp behind the clock
@@ -288,7 +303,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
             </Press>
             <View style={{ flex: 1 }}>
               <Text style={[st.title, { color: ink.ink }]}>{t('title')}</Text>
-              <Text numberOfLines={1} style={[st.meta, { color: ink.soft }]}>{s.demo ? t('demo') : counts}</Text>
+              <Text numberOfLines={1} style={[st.meta, { color: ink.soft }]}>{s.demo ? t('demo') : meeting ? t('meeting') : counts}</Text>
             </View>
             <Press on="fixed" label={t('settings')} onPress={() => setSettings(true)} style={[st.round, { backgroundColor: ink.track }]}>
               <Icon name="dots" color={ink.ink} />
@@ -317,7 +332,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
                     </Press>
                   )}
                   <TextInput
-                    value={draft} onChangeText={setDraft} multiline placeholder={t(shot ? 'photoAsk' : 'ph')} placeholderTextColor={ink.soft}
+                    value={draft} onChangeText={setDraft} multiline placeholder={t(shot ? 'photoAsk' : meeting && asks ? (asks.picks.length ? 'phPick' : 'phType') : 'ph')} placeholderTextColor={ink.soft}
                     style={[st.input, { color: ink.ink }]} accessibilityLabel={t('ph')}
                   />
                   <Press on="fixed" label={t('send')} onPress={send} style={[st.sendB, { backgroundColor: ink.button, opacity: (draft.trim() || shot) && !wait && !taking ? 1 : 0.35 }]}>
@@ -346,24 +361,29 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
         keyboardLiftBehavior="always"
         keyboardShouldPersistTaps="handled"
         onEndVisible={(v) => { atEnd.current = v; }}
-        onContentSizeChange={() => { if (atEnd.current) list.current?.scrollToEnd({ animated: born.current.size > 0 }); }}
+        onContentSizeChange={() => { if (atEnd.current) down(born.current.size > 0); }}
+        onLayout={(e) => { room.current = e.nativeEvent.layout.height - headH - composerH; }}
         contentContainerStyle={{ paddingTop: headH + 14, paddingBottom: composerH + 18, paddingHorizontal: 12, gap: 12 }}
       >
         {msgs.map((m) => m.role === 'me'
           ? <Mine key={m.id} m={m} ink={ink} rise={born.current.has(m.id)} />
           : m.role === 'checkIn' || m.role === 'lead'
             ? <CheckInCard key={m.id} m={m} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)} />
-            : <Answer key={m.id} m={m} s={s} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)}
+            : <Answer key={m.id} m={m} s={s} onTall={m.a?.talk && ((y, h) => { tall.current = { id: m.id, y: y - headH - 14, h }; })} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)}
                 canMore={chat.canMore(m.id)} canThinkDeeper={chat.canThinkDeeper(m.id)} moreOn={moreOn === m.id}
                 why={why === m.id} on={on} />)}
 
-        {asks && !wait && !err && !needKey && <Picks key={msgs.at(-1)!.id} q={asks} ink={ink} t={t} onSay={(x) => void talkTo(x)} />}
+        {asks && !wait && !err && !needKey && !(greeted && back) && <Picks key={msgs.at(-1)!.id} q={asks} ink={ink} t={t} onSay={(x) => void talkTo(x)} />}
 
-        {empty && !needKey && (!s.hasKey()
+        {/* somebody new meets the first question and nothing else: no key, no file. Their data is one tap away for who has it */}
+        {greeted && noData && !wait && !needKey && (back
+          ? <DataCard s={s} ink={ink} fill={fill} say={say} onDone={() => { setBack(false); bump(); toEnd(); }} />
+          : <View style={{ flexDirection: 'row' }}><Pill label={t('usedBefore')} ink={ink} onPress={() => { setBack(true); toEnd(); }} /></View>)}
+        {empty && !greeted && ready && !needKey && (!s.hasKey()
           ? <KeyCard s={s} ink={ink} fill={fill} onSaved={(then) => { say(t('keySet')); bump(); if (then) void talkTo(then); }} />
           : noData
-            ? <DataCard s={s} ink={ink} fill={fill} say={say} onDone={bump} />
-            : !greeted && <Hello s={s} ink={ink} fill={fill} onStart={(x) => void talkTo(x)} />)}
+            ? <DataCard s={s} ink={ink} fill={fill} say={say} onDone={() => { kept.put(SKIPPED_DATA, 'no'); bump(); }} />
+            : <Hello s={s} ink={ink} fill={fill} onStart={(x) => void talkTo(x)} />)}
         {needKey && <KeyCard s={s} ink={ink} fill={fill} then={needKey.then} onSaved={(then) => { const { photo } = needKey; setNeedKey(null); say(t('keySet')); sentHeld(then, photo); if (then) void talkTo(then, false, photo); }} />}
         {wait && (
           <Rise style={[st.card, fill, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
@@ -416,8 +436,8 @@ function Mine({ m, ink, rise }: { m: Msg; ink: Ink; rise: boolean }) {
   );
 }
 
-function Answer({ m, s, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why, on }: {
-  m: Msg; s: Session; ink: Ink; fill: Fill; t: T; rise: boolean; canMore: boolean; canThinkDeeper: boolean; moreOn: boolean; why: boolean; on: On;
+function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why, on }: {
+  m: Msg; s: Session; /** where it lies in the talk, for one that is read from its top */ onTall?: (y: number, h: number) => void; ink: Ink; fill: Fill; t: T; rise: boolean; canMore: boolean; canThinkDeeper: boolean; moreOn: boolean; why: boolean; on: On;
 }) {
   const a = m.a!;
   // a new answer arrives paragraph by paragraph; the rows and buttons come in after its last line
@@ -425,28 +445,32 @@ function Answer({ m, s, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why
   const parts = cardText(m).split(/\n{2,}/).filter((p) => p.trim());
   const step = (i: number) => Math.min(i, 10) * 90;
   const after = step(parts.length);
+  // what they just said themselves needs no line; several changes each have their own Undo beside them
+  const did = a.did.filter((d) => !d.quiet), undoable = did.filter((d) => !d.undone && !d.gone), beside = undoable.length > 1;
   // each source under the number the text names it by
   const safeWeb = (a.web?.src ?? []).flatMap((w) => {
     const url = publicLink(w.url);
     return url ? [{ url, title: `${w.n} ${siteOf(url)}` }] : [];
   });
   return (
-    <View style={[st.card, fill, { gap: 10 }]}>
+    <View onLayout={onTall && ((e) => onTall(e.nativeEvent.layout.y, e.nativeEvent.layout.height))} style={[st.card, fill, { gap: 10 }]}>
       {parts.map((p, i) => (
         <Rise key={i} on={rise} delay={step(i)}><Text selectable style={[st.body, { color: ink.ink }]}>{p}</Text></Rise>
       ))}
+      {a.talk && <Rise on={rise} delay={after}><TalkRows card={a.talk} ink={ink} /></Rise>}
       {!!a.show && (
         <Rise on={rise} delay={after}>
           <ChartCard kind={a.show} engine={s.engine} lang={a.lang ?? s.lang()} question={a.said} ink={ink} />
         </Rise>
       )}
-      {(a.did.length > 0 || !!a.sources?.length || safeWeb.length > 0 || !!a.more) && (
+      {(did.length > 0 || !!a.sources?.length || safeWeb.length > 0 || !!a.more) && (
         <Rise on={rise} delay={after} style={{ gap: 8 }}>
-          {a.did.map((d) => (
+          {did.map((d) => (
             <View key={d.actionId} style={st.did}>
               <View style={[st.tick, { backgroundColor: d.undone ? ink.track : DONE }]}><Icon name="check" color={d.undone ? ink.soft : '#FFFFFF'} size={14} /></View>
               <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{cap(d.label)}</Text>
               {d.undone && <Text style={[st.small, { color: ink.soft }]}>{t('undone')}</Text>}
+              {beside && !d.undone && !d.gone && <Pill label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />}
             </View>
           ))}
           {/* where the answer's facts come from: quiet outlined tags after a caption, so they never read as buttons */}
@@ -470,9 +494,9 @@ function Answer({ m, s, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why
         </Rise>
       )}
       <Rise on={rise} delay={after + 60} style={st.tools}>
-        {a.did.filter((d) => !d.undone && !d.gone).map((d) => <Pill key={d.actionId} label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
-        {a.offer && !a.offer.applied && <Pill solid label={offerLabel(a.offer.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
-        {a.open && <Pill label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}
+        {!beside && undoable.map((d) => <Pill key={d.actionId} label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
+        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? t('putIn') : offerLabel(a.offer.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
+        {a.open && <Pill solid={!!a.talk?.end || a.first === 'start:go'} label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}
         {canThinkDeeper && (
           <Pill solid={a.fellBack} label={t('thinkDeeper')} ink={ink} onPress={() => on.thinkDeeper(m)} />
         )}
@@ -481,7 +505,7 @@ function Answer({ m, s, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why
           : <Pill label={t('more')} ink={ink} onPress={() => on.more(m)} />)}
         {/* the chosen thumb sits in a filled circle and the other fades back: it reads at a glance, not by colour alone.
             Pushed right as a pair, also when the buttons before them wrap onto a second line */}
-        {!a.transient && (
+        {!a.transient && !(a.model === 'on-device' && (a.ask || a.talk)) && (
           <View style={{ flexDirection: 'row', marginLeft: 'auto' }}>
             {(['up', 'down'] as const).map((th) => (
               <Press key={th} label={t(th === 'up' ? 'good' : 'bad')} onPress={() => on.thumb(m, th)} style={[st.thumb, a.thumb === th && { backgroundColor: ink.track }]}>
@@ -578,8 +602,10 @@ function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: F
   const go = async () => {
     if (!plan) return;
     setPlan(null); setLines([]);
-    await bringFileIn(engine, plan, (came) => say(t(came === 'in' ? 'brought' : came === 'nothing' ? 'nothingNew' : 'importFailed')));
-    onDone();
+    // the Coach's hello makes room for the talk in the file, and comes back when nothing came in
+    const back = s.chat.returning(); let ok = false;
+    await bringFileIn(engine, plan, (came) => { ok = came === 'in'; say(t(ok ? 'brought' : came === 'nothing' ? 'nothingNew' : 'importFailed')); });
+    back(ok); onDone();
   };
   return (
     <Rise style={[st.card, fill, { gap: 12 }]}>
@@ -589,7 +615,7 @@ function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: F
         ? <Text style={[st.body, { color: ink.ink }]}>{t('bringing')}</Text>
         : plan
         ? <View style={st.tools}><Pill solid label={t('bringIt')} ink={ink} onPress={() => void go()} /><Pill label={t('cancel')} ink={ink} onPress={() => { setPlan(null); setLines([]); }} /></View>
-        : <View style={st.tools}><Pill solid label={t('choose')} ink={ink} onPress={() => void pick()} /><Pill label={t('skip')} ink={ink} onPress={() => { kept.put(SKIPPED_DATA, 'no'); onDone(); }} /></View>}
+        : <View style={st.tools}><Pill solid label={t('choose')} ink={ink} onPress={() => void pick()} /><Pill label={t('skip')} ink={ink} onPress={onDone} /></View>}
       {lines.map((l, i) => <Text key={i} style={[st.small, { color: ink.soft }]}>{l}</Text>)}
     </Rise>
   );

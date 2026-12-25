@@ -6,13 +6,14 @@
  */
 import type { Engine } from '../engine/engine';
 import { dayKeyAt } from '../engine/time';
+import { after } from '../engine/week';
 import { newId } from '../engine/util';
 import { apply, check, savedReceipt, type Proposal } from './actions';
 import { planStamp, planSteps } from './change-plan';
 import { leftAlone, notices, pickNotice, type Noticed } from './notice';
 import { type Mark, QUESTIONS, type Topic } from './first-questions';
-import { metAfter, nextQuestion, toAsk } from './first-talk';
-import { summary } from './local-first-talk';
+import { isEmpty, metAfter, nextQuestion, toAsk } from './first-talk';
+import { became, closing, plain, type TalkCard, weekDays, whyThis } from './first-week';
 import type { PlanStep } from './plan-words';
 import type { Page } from './app-guide';
 import { PHOTO_MESSAGES, type Photo } from './photo';
@@ -41,11 +42,13 @@ export const COACH_SEARCHES_A_DAY = 10;
 export interface Card {
   tier: Answer['tier']; model: string; said: string; earlier: CoachTurn[]; facts: string;
   /** `undoes`: this line took back that earlier change ("undo" in words), so its own Undo brings it back */
-  did: { actionId: string; label: string; undone?: boolean; fresh?: boolean; undoes?: string; /** made on another phone (a restored talk): nothing to undo here */ gone?: true }[];
+  did: { actionId: string; label: string; undone?: boolean; fresh?: boolean; undoes?: string; /** made on another phone (a restored talk): nothing to undo here */ gone?: true; /** the answer to a question of the first talk, kept: they just said it, so no line about it ("undo" still takes it back) */ quiet?: true }[];
   offer?: Offer & { applied?: boolean };
   show?: Chart;
   /** the question of the first talk it asks: the screen draws its answers to tap (`picks`) */
   ask?: Mark;
+  /** a week, or all the first talk led to, drawn as rows; the text holds the same in words */
+  talk?: TalkCard;
   /** a button to a page of the app */
   open?: Page;
   sources?: string[];
@@ -82,6 +85,7 @@ export interface Msg {
  * has changed yet" line once its Apply was tapped, and with each [n] tight on the word before it ("100 g[1].").
  */
 export function cardText(m: Msg): string {
+  if (m.a?.talk?.lead) return m.a.talk.lead;
   const text = m.a?.did.length ? m.text.replace(/(?:^|\n\n)(?:Did in the app|Gjort i appen): [^\n]*$/, '') : m.text;
   return tightCites(m.a?.offer?.applied ? withoutOfferLine(text) : text);
 }
@@ -223,7 +227,7 @@ export function coachChat(o: ChatOptions) {
         : { failed: c.reason };
       if (!('did' in r)) return { ok: false as const, reason: r.failed };
       a.offer.applied = true;
-      a.did.push({ actionId: r.did.actionId, label: r.did.label, fresh: true, ...undoes(a.offer.proposal) });
+      a.did.push({ actionId: r.did.actionId, label: a.talk?.week ? (lang === 'da' ? 'Ugen er lagt ind' : 'The week is in') : r.did.label, fresh: true, ...undoes(a.offer.proposal) });
       if ('actionId' in a.offer.proposal) markUndone(a.offer.proposal.actionId, true);
       // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
       const newest = talk.pending.some((x) => x.id === a.offer!.id);
@@ -235,13 +239,13 @@ export function coachChat(o: ChatOptions) {
       tapped(`The person tapped Apply${which}.`, `Personen trykkede Anvend${which}.`);
       refreshMemoryContext(talk, e, todayKey());
       keep();
-      if (newest && a.offer.proposal.name === 'change_plan') goOn();
+      if (newest && a.offer.proposal.name === 'change_plan') goOn(!!a.talk?.week);
       return { ok: true as const };
     });
 
   /** Words of the Coach's that need no AI: into the talk like an answer. */
-  const says = (text: string, first: string, ask?: Mark, offer?: Offer): Msg => {
-    const m: Msg = { id: newId('c'), role: 'co', text, at: now(), a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did: [], ...(offer ? { offer } : {}), ...(ask ? { ask } : {}), slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang: o.lang(), first } };
+  const says = (text: string, first: string, ask?: Mark, offer?: Offer, drawn?: TalkCard): Msg => {
+    const m: Msg = { id: newId('c'), role: 'co', text, at: now(), a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did: [], ...(offer ? { offer } : {}), ...(ask ? { ask } : {}), ...(drawn ? { talk: drawn } : {}), ...(ask === 'done' || first === 'start:go' ? { open: 'home' as const } : {}), slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang: o.lang(), first } };
     last = null;
     if (ask || talk.met) talk.met = metAfter(o.engine().allRecords(), talk.met, { ...(ask ? { ask } : {}), wrote: false }, todayKey());
     talk.convo = [...talk.convo, { role: 'coach' as const, text }].slice(-24);
@@ -250,12 +254,16 @@ export function coachChat(o: ChatOptions) {
     return m;
   };
   /** Their first week was tapped in: the talk goes on by itself, else it would stand still there. After the last question it ends on what it all became. */
-  const goOn = () => {
+  const goOn = (week: boolean) => {
     if (talk.met?.open) return; // its question came with the button and still stands there
-    const records = o.engine().allRecords(), lang = o.lang(), x = toAsk(records, talk.met), q = x?.going && x.week && nextQuestion(records, talk.met, lang);
-    if (q) says(`${lang === 'da' ? 'Så er din uge lagt ind.' : 'Your week is in.'} ${q.text}`, `start:${q.topic}`, q.topic);
-    // the button was the last of it
-    else if (x?.going && x.week && !x.left.length) says(summary(records, { today: todayKey(), now: now(), tz: o.tz(), lang }), 'start:done', 'done');
+    const records = o.engine().allRecords(), lang = o.lang(), x = toAsk(records, talk.met), q = x?.going && x.week && nextQuestion(records, talk.met, lang), da = lang === 'da';
+    if (q) says(`${da ? 'Så er din uge på plads. Nu det, der gør den til din.' : 'Your week is set. Now the things that make it yours.'} ${q.text}`, `start:${q.topic}`, q.topic);
+    // the button was the last of it, or they only wanted to start: what they have now, and what comes first
+    else if (x?.week && (x.going ? !x.left.length : week && talk.met?.later && talk.met.day === todayKey())) {
+      const all = became(records, talk.met, { today: todayKey(), now: now(), tz: o.tz(), lang });
+      if (x.going) { const lead = closing(records, lang); says(`${lead}\n\n${plain(all)}`, 'start:done', 'done', undefined, { ...all, lead }); }
+      else says(`${da ? 'Så er du i gang.' : 'You’re set.'} ${all.end}${x.left.length ? (da ? ' Resten spørger jeg om lidt ad gangen.' : ' The rest I ask a little at a time.') : ''}`, 'start:go');
+    }
   };
 
   const noticed = () => o.kept.get<Noticed>(CHAT_KEYS.noticed, { told: {}, cold: {} });
@@ -291,14 +299,21 @@ export function coachChat(o: ChatOptions) {
     if (!notice) { o.kept.put(CHAT_KEYS.noticed, kept); return null; }
     // said now, so kept now: a button under it counts from there
     if (notice.trial) { const { id, set } = notice.trial; records = records.map((r) => (r.id === id && r.kind === 'coachItem' ? { ...r, trial: set } : r)); void e.commit({ id: newId(), type: 'coach.trial', label: 'Looked at whether it worked', source: 'system', ops: [{ op: 'update', id, set: { trial: set } }] }); }
+    const week = notice.id === 'start:week' && notice.steps ? weekOf(notice.steps) : undefined;
     const ops = notice.steps && made(notice.steps), offer = ops && { id: newId(), label: ops.label, proposal: { name: 'change_plan' as const, steps: notice.steps!, stamp: planStamp(records, ops.ops) } };
     refreshMemoryContext(talk, e, today);
     if (met) talk.met = met;
     talk.lastDid = []; delete talk.lastActions; delete talk.askedAmount; delete talk.openPortion;
     talk.pending = offer ? [offer] : [];
-    const m = says(notice.text, notice.id, notice.ask, offer);
+    const m = says(notice.text, notice.id, notice.ask, offer, week && offer && { lead: notice.text, week, why: whyThis(records, talk.met, lang) });
     o.kept.put(CHAT_KEYS.noticed, { ...kept, msg: m.id });
     return m;
+  };
+
+  /** The week a change would leave them with, for its card; undefined when the change makes no whole week. */
+  const weekOf = (steps: PlanStep[]) => {
+    const records = o.engine().allRecords(), env = { today: todayKey(), now: now(), tz: o.tz(), lang: o.lang() }, x = steps.some((s) => s.change === 'week') && steps.some((s) => s.change === 'new') ? planSteps(records, steps, env) : undefined;
+    return x && 'ops' in x ? weekDays(after(records, x, env.today), env.lang) : undefined;
   };
 
   /** The answers to tap under the newest message, when it is a question of the first talk: fixed words, in the language the question was asked in. */
@@ -306,7 +321,10 @@ export function coachChat(o: ChatOptions) {
     const m = msgs.at(-1), ask = m?.id === id && !busy && !talk.guest ? m.a?.ask : undefined;
     if (!ask || ask === 'later' || ask === 'done') return;
     const x = toAsk(o.engine().allRecords(), talk.met), q = QUESTIONS[ask];
-    return { topic: ask, picks: q.picks?.[m!.a!.lang ?? o.lang()] ?? [], many: !!q.many, start: !!x?.going };
+    const said = m!.a!.lang ?? o.lang(), more = ask === 'now' ? talk.met?.said?.now : undefined;
+    // asked which days that sport is: the days to tap, or room to write when it isn't known which sport
+    if (more !== undefined) { const known = !Object.values(QUESTIONS.now.picks!).flat().some((y) => more.includes(y)); return { topic: ask, picks: known ? QUESTIONS.days.picks![said] : [], many: known, start: !!x?.going }; }
+    return { topic: ask, picks: q.picks?.[said] ?? [], many: !!q.many, start: !!x?.going };
   };
 
   /** the photo that came with this message, or with one of the last before it: never one of the owner's for a guest, or the other way round, and a private one only with its own message */
@@ -323,7 +341,7 @@ export function coachChat(o: ChatOptions) {
     busy = true;
     const controller = new AbortController();
     activeAbort = controller;
-    const earlier = talk.convo.slice();
+    const earlier = talk.convo.slice(), meeting = !!talk.met?.open;
     const offered = talk.pending.slice();
     const lang = o.lang();
     const pendingMe = opts.requestId
@@ -363,13 +381,20 @@ export function coachChat(o: ChatOptions) {
     if (pendingMe?.waiting) delete pendingMe.waiting;
     const a = r.answer;
     spend(a.usd, 1);
+    // the first week as days, and the end of the first talk as what it all became
+    const own = a.model === 'on-device', first = a.shown.offers[0]?.proposal, week = first?.name === 'change_plan' ? weekOf(first.steps) : undefined, lead = own ? a.shown.text.split('\n\n')[0] : undefined, records = o.engine().allRecords();
+    const drawn: TalkCard | undefined = week ? { ...(lead ? { lead, why: whyThis(records, talk.met, lang) } : {}), week } : own && a.shown.ask === 'done' ? { lead, ...became(records, talk.met, { today: todayKey(), now: now(), tz: o.tz(), lang }) } : undefined;
+    const kept = (p: Proposal) => p.name === 'remember' || (p.name === 'change_plan' && p.steps.every((s) => s.change === 'goal' || s.change === 'quiet' || (s.change === 'setting' && s.exercise !== 'trainAt')));
     const m: Msg = {
       id: opts.id ?? newId('c'), role: 'co', text: a.shown.text, at: now(),
       ...(a.transient ? { transient: true as const } : {}),
       a: {
         tier: a.tier, model: a.model, said: a.transient ? retainedWithdrawalText(text) : text,
         earlier: a.transient ? [] : earlier, facts: a.transient ? '' : renderFacts(a.sheet),
-        did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label, ...undoes(d.proposal) })),
+        did: a.shown.did.map((d) => ({ actionId: d.actionId, label: d.label, ...undoes(d.proposal), ...(own && meeting && kept(d.proposal) ? { quiet: true as const } : {}) })),
+        ...(drawn ? { talk: drawn } : {}),
+        // the end of it leads to where it begins
+        ...(drawn?.end && !a.shown.open ? { open: drawn.week ? 'home' as const : 'routines' as const } : {}),
         ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
         ...(a.shown.show ? { show: a.shown.show } : {}),
         ...(a.shown.ask ? { ask: a.shown.ask } : {}),
@@ -528,6 +553,30 @@ export function coachChat(o: ChatOptions) {
       msgs.push(m);
       keep();
       return m;
+    },
+
+    /** The Coach is still getting to know them: only then the screen says so, and nothing about a key. */
+    get meeting() { return !!talk.met && !talk.met.done && !talk.guest && !!toAsk(o.engine().allRecords(), talk.met)?.going; },
+
+    /**
+     * Someone who has used Aven before brings their backup in at the hello: the hello goes first, so the talk in the file finds
+     * room. Call the result once the file is in (true) or not (false: the hello stands there again).
+     */
+    returning(): (came: boolean) => void {
+      const was = { talk, msgs };
+      if (!busy && msgs.length === 1 && msgs[0].a?.first === 'hello') { talk = newTalk(); msgs = []; last = null; keep(); }
+      return (came) => {
+        if (!came) { if (!msgs.length) { ({ talk, msgs } = was); keep(); } return; }
+        // the talk in the file came in where this one made room
+        if (!msgs.length) { talk = o.kept.get<Talk>(CHAT_KEYS.talk, newTalk()); msgs = o.kept.get<Msg[]>(CHAT_KEYS.msgs, []); }
+        const records = o.engine().allRecords(), da = o.lang() === 'da';
+        if (msgs.length || isEmpty(records)) return;
+        // what their data doesn't tell comes one a day, like for everyone who is no longer new
+        talk.met = { asked: [], later: true, day: todayKey() };
+        const s = o.engine().all('session').filter((x) => x.state === 'finished').length, f = new Set(o.engine().all('food').map((x) => x.day)).size, name = o.engine().all('settings')[0]?.name;
+        const has = [...(s ? [da ? `${s} ${s === 1 ? 'træning' : 'træninger'}` : `${s} ${s === 1 ? 'workout' : 'workouts'}`] : []), ...(f ? [da ? `${f} ${f === 1 ? 'dag' : 'dage'} med mad` : `${f} ${f === 1 ? 'day' : 'days'} of food`] : [])].join(da ? ' og ' : ' and ');
+        says(da ? `Velkommen tilbage${name ? `, ${name}` : ''}. ${has ? `Jeg har dine ${has}, så vi går videre, hvor du slap.` : 'Dine data er her, så vi går videre, hvor du slap.'}` : `Welcome back${name ? `, ${name}` : ''}. ${has ? `I have your ${has}, so we go on where you left off.` : 'Your data is here, so we go on where you left off.'}`, 'back');
+      };
     },
 
     /** Drop any check-in bubble whose permission was revoked or whose source memory expired/changed. */

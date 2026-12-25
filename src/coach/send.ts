@@ -31,8 +31,7 @@ import { aboutSaved, checkInReport, exactMeasurement, fence, numbersIn, tells, t
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './change-plan';
-import { QUESTIONS } from './first-questions';
-import { firstTalkNote, metAfter, type Met } from './first-talk';
+import { askText, firstTalkNote, metAfter, type Met } from './first-talk';
 import { localFirstTalk } from './local-first-talk';
 import { IN_APP_TOOL, inAppNote } from './in-app';
 import { dated, LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
@@ -264,9 +263,11 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   // "I weigh 82 kg" to what they weigh, "wrestling 90 minutes" to what they train: that is the answer, for whoever asked
   const answers = topic === 'eating' || topic === 'body' || (topic === 'now' && logged?.actions.some((a) => a.name === 'log_activity'));
   const undone = topic ? localUndo(c, text) : undefined, meanwhile = topic && (undone?.actions.length ? undone : logs && !answers ? logged : undefined);
-  if (meanwhile && topic) return met!.later || met!.day !== today ? { ...meanwhile, met } : { ...meanwhile, say: `${meanwhile.say} ${QUESTIONS[topic].ask[lang === 'da' ? 'da' : 'en']}`, ask: topic, met };
+  if (meanwhile && topic) return met!.later || met!.day !== today ? { ...meanwhile, met } : { ...meanwhile, say: `${meanwhile.say} ${askText(topic, records, topic === 'body' ? undefined : met, lang === 'da' ? 'da' : 'en')}`, ask: topic, met };
   if (answers && !c.noKey) return;
-  return (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? logged ?? localSetReply(records, talk, text, now, lang === 'da');
+  return (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? logged ?? localSetReply(records, talk, text, now, lang === 'da')
+    // a question of theirs in the first talk, and nobody there to answer it: said plainly, never a form for a key
+    ?? (c.noKey && topic && met.day === today ? { say: `${lang === 'da' ? 'Det kan jeg først svare på, når jeg er på nettet.' : 'That one I can only answer once I’m connected.'} ${askText(topic, records, met, lang === 'da' ? 'da' : 'en')}`, actions: [], ask: topic, met } : undefined);
 }
 
 export interface Answer {
