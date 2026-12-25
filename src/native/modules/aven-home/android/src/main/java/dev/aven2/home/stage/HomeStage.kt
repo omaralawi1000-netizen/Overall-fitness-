@@ -156,7 +156,8 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
     stirred = t; trace.add(x, y, t); val dx = x - px; val dy = y - py; touchX = x; touchY = y
     if (rt != 0.0 && list.v < 0.5f && hypot(x - rx, (y - ry) * 1.6f) > 44 && t - rt > 85) { ring(x, y, 0.55f, t); rx = x; ry = y; rt = t }   // a finger drawn through the water leaves a wake
     if (how == 0 && hypot(dx, dy) >= 7) {
-      calmDown(); if (abs(dy) >= abs(dx) * 0.8f || list.v > 0.5f) { if (list.v < 0.03f && track.hop == null && (pull.v > 0.01f || (dy > 0 && before.has(track.near)))) { how = PULL; p0 = pull.v; py = y; if (ofBefore < 0) { ofBefore = track.near; before.stand(ofBefore); before.ready = true; learnt() }; return }; how = LIST; u0 = upOf(clamp(list.v, 0f, last.toFloat())); py = y } else { how = DAY; shutBefore(); track.take(x) }
+      val at = 7 / hypot(dx, dy); val sx = px + dx * at; val sy = py + dy * at   // it follows from where he set off: a quick flick on a slow phone is only a move or two
+      calmDown(); if (abs(dy) >= abs(dx) * 0.8f || list.v > 0.5f) { if (list.v < 0.03f && track.hop == null && (pull.v > 0.01f || (dy > 0 && before.has(track.near)))) { how = PULL; p0 = pull.v; py = sy; if (ofBefore < 0) { ofBefore = track.near; before.stand(ofBefore); before.ready = true; learnt() }; return }; how = LIST; u0 = upOf(clamp(list.v, 0f, last.toFloat())); py = sy } else { how = DAY; shutBefore(); track.take(sx) }
     }
     if (how == DAY) { if (track.drag(x)) feel(5) }
     else if (how == PULL) { var v = max(0f, p0 + (y - py) / PULLS); if (v > 1) v = 1 + 0.10f * (1 - exp(1 - v)); if (v >= 0.995f && pull.v < 0.995f) feel(12); pull.hold(v) }

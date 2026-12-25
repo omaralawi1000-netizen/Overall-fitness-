@@ -259,7 +259,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
     lx = x; ly = y; trace.add(x, y, t); if (mine == SMALL) return widgets.small.move(x, y, t); if (mine == NOTE) return widgets.note.move(x, y, t); if (mine == WEIGH) return widgets.weigh.move(x, y, t); if (mine == PAGE) { if (graph && !along && !widgets.busy && hypot(x - x0, y - y0) >= 7 && abs(y - y0) < abs(x - x0) * 0.8f) along = true; if (!along) return widgets.move(x, y, t); val q = if (number.on) number.body.x else faces[about]?.x ?: return; point((x - q) / (if (number.on) 1f else widgets.scale), false); return }; if (mine == GRAB) return grab(t); if (mine == SLIDE) return slide(x)
     val dx = x - x0; val dy = y - y0; val c = cell
     if (!moved && hypot(dx, dy) >= 7) { moved = true; out(); val across = abs(dy) < abs(dx) * 0.8f
-      if (mine == LIST && c != null && across) { if (cells.editing) { grabs(c, Cells.MOVE, x0, y0, t); return grab(t) }; if (c.keys.size > 1) { slides(c, x); return } } }
+      if (mine == LIST && c != null && across) { if (cells.editing) { grabs(c, Cells.MOVE, x0, y0, t); return grab(t) }; if (c.keys.size > 1) { slides(c, x0 + 7 * sign(dx)); slide(x); return } } }
     if (mine == LIST || mine == ROW) stage.move(x, y, t)
   }
   private fun grab(t: Double) { if (cells.mode == Cells.SIZE) cells.sizeTo(lx, ly - stage.listTop) else if (cells.mode == Cells.MOVE) cells.moveTo(lx, ly - stage.listTop, t) }

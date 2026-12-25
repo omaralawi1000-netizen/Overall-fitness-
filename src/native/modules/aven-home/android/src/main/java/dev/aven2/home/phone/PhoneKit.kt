@@ -88,9 +88,9 @@ internal class PhoneBoard : Board {
   }
   private class Strip { val p = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }; var a = Float.NaN; var b = Float.NaN }
   private val foot = Strip(); private val head = Strip()
-  /** Whole at a, gone at b. */
+  /** Whole at a, gone at b. Cut like the rest beside it: a layer alone is rounded outwards, and the row of pixels they meet in would be drawn twice, a bright line. */
   private fun strip(s: Strip, wide: Float, a: Float, b: Float, even: Boolean, draw: () -> Unit) {
-    val y0 = min(a, b); val y1 = max(a, b); val n = c.saveLayer(0f, y0, wide, y1, null); draw()
+    val y0 = min(a, b); val y1 = max(a, b); val n = c.save(); c.clipRect(0f, y0, wide, y1); c.saveLayer(0f, y0, wide, y1, null); draw()
     if (a != s.a || b != s.b) { s.a = a; s.b = b; s.p.shader = LinearGradient(0f, a, 0f, b, intArrayOf(-1, if (even) 0x80ffffff.toInt() else 0x4dffffff, 0x00ffffff), floatArrayOf(0f, if (even) 0.5f else 6 / 13f, 1f), Shader.TileMode.CLAMP) }
     c.drawRect(0f, y0, wide, y1, s.p); c.restoreToCount(n)
   }
