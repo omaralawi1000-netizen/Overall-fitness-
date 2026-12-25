@@ -227,6 +227,9 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     - **Back with a meal's menu open went to Home** and left the menu open on Food, where the next touch could hit "Clear breakfast". Back now closes the menu, leaving Food closes it too, and a menu on its way out answers no tap.
       Every other menu and pop-up was looked through: they close on Back; the Coach over an open workout now closes before the workout does. "Clear" is one step with one Undo, 10 s on the screen. Both are in the Thursday test.
     - "1 record", "1 food", "1 exercise". A swipe back with no pause at all after a tap still finds no page to take hold of, and leaves it open; left as it is.
+    **`6eb33ab9` on GitHub's phone** (run 51709427037): 10, 10, 26 and 34 of 37. Back closes the menu there. The three red ones come from the two new steps: "Undo" was pressed after its ten seconds, because the step looked twice and took a
+      picture first, so the breakfast stayed away and a later count missed it; and the swipe before the still finger was too short to be one, so it says nothing about the repair. Both steps are put right; the still finger now proves by the
+      number's place that it stopped the page.
   - **How it moves, gone through on Omar's word** (25 Dec: "if they notice something off, just fix it... make it much better with the animations"; the old screens' look stays). Read in the code, not on a phone yet:
     - **A hurried double tap does one thing.** On "Log set" the second half landed on Skip, which stands in the same place, and the rest was gone; on Skip it logged the next set. On a row's tick it logged the set and took it back. On Log in
       Add food it could log the food twice, on "Copy to today" copy it twice, and on "Add food" the sheet blinked and began again. Sheets and pop-ups on their way out now take a tap and do nothing with it.
