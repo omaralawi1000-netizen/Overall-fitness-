@@ -49,6 +49,9 @@ describe('a food line the phone can’t read for sure', () => {
     ['2 dl skyr with a tablespoon of honey', 'Skyr, 0.2|200|ml|210|\nHoney /|1|tbsp|21|', [208, 21]],
     ['80 gram havregryn med mælk', 'Oats, rolled|80|g|80|\nMilk, partly|?||200|', [80, 200]],
     ['jeg fik to boller med ost og et æg til morgenmad', 'Rolls, wheat|2|piece|120|breakfast\nCheese, firm|?||40|breakfast\nEgg, hard|1|piece|50|breakfast', [120, 40, 50], 'breakfast'],
+    ['my mom made kofta, ate 5 of them with bulgur and a bit of yoghurt sauce', 'Kofta, grilled|5|piece|250|\nBulgur, cooked|?||180|\nYoghurt dressing|?||30|', [250, 180, 30]],
+    ['øhm en kyllingesandwich og en lille portion pomfritter', 'Chicken salad sandwich|1|piece|180|\nFrench fries|?||100|', [200, 100]],
+    ['frikadeller 3 stk med kartoffelsalat, ret stor portion', 'Meatballs|3|piece|210|\nPotato salad|?||300|', [210, 300]],
     ['to stykker rugbrød med leverpostej', 'Rye bread, soft|2|slice|90|\nLiver p|?||40|', [90, 40]],
   ])('%s', async (line, rows, amounts, meal) => {
     const s = await setup(helper(rows)), r = await s.say(line);

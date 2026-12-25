@@ -45,7 +45,7 @@ export const EVERYDAY: Everyday[] = [
   [305, ['pasta', 'spaghetti', 'penne'], [['1 serving dry ~100 g', '1 portion tør ~100 g', 100]]],
   [1296, ['kogt pasta', 'cooked pasta'], [['1 plate ~250 g', '1 tallerken ~250 g', 250]]],
   [801, ['kartofler', 'kartoffel', 'potato', 'potatoes', 'kogte kartofler', 'boiled potatoes'], [['1 potato ~80 g', '1 kartoffel ~80 g', 80]]],
-  [1209, ['pommes frites', 'fries', 'chips', 'french fries'], [['1 small portion ~100 g', '1 lille portion ~100 g', 100], ['1 large portion ~170 g', '1 stor portion ~170 g', 170]]],
+  [1209, ['pommes frites', 'pomfritter', 'pomfrit', 'pommes', 'fritter', 'fries', 'chips', 'french fries'], [['1 small portion ~100 g', '1 lille portion ~100 g', 100], ['1 large portion ~170 g', '1 stor portion ~170 g', 170]]],
   // meat and fish
   // DTU's raw breast is with skin (148 kcal); the plain fillet people buy is old Aven's typed-in one
   ['ref:chicken-raw', ['kyllingebryst', 'chicken breast', 'kylling bryst', 'kyllingefilet', 'chicken fillet'], [['1 fillet ~150 g', '1 filet ~150 g', 150]]],
