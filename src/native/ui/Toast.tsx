@@ -32,11 +32,11 @@ function Note({ id, text, undo, action, ms, waits, under, above }: { id: number;
   const gone = () => dropToast(id);
   const leave = () => {
     'worklet';
-    p.value = withTiming(0, { duration: 200, easing: Easing.in(Easing.quad) }, (done) => { if (done) scheduleOnRN(gone); });
+    p.value = withTiming(0, { duration: 200, easing: Easing.out(Easing.quad) }, (done) => { if (done) scheduleOnRN(gone); });
   };
   useEffect(() => {
     if (!under) p.value = withSpring(1, springs.quick);
-    else if (undo) p.value = withTiming(0, { duration: 200, easing: Easing.in(Easing.quad) });
+    else if (undo) p.value = withTiming(0, { duration: 200, easing: Easing.out(Easing.quad) });
     else leave();
   }, [under]); // eslint-disable-line react-hooks/exhaustive-deps
   // the Coach covers it: a save that failed waits, and its time starts when he can see it (Codex, 13 Dec)
@@ -49,7 +49,12 @@ function Note({ id, text, undo, action, ms, waits, under, above }: { id: number;
   const pan = usePanGesture({
     activeOffsetY: 6,
     onUpdate: (e) => { 'worklet'; drag.value = Math.max(0, e.translationY); },
-    onDeactivate: (e) => { 'worklet'; if (drag.value > 24 || e.velocityY > 400) leave(); drag.value = withSpring(0, { ...springs.quick, velocity: e.velocityY }); },
+    onDeactivate: (e) => {
+      'worklet';
+      // thrown away it goes on down the way it was thrown; let go early it comes back up
+      if (drag.value > 24 || e.velocityY > 400) { leave(); drag.value = withSpring(drag.value + 40, { ...springs.calm, velocity: e.velocityY }); }
+      else drag.value = withSpring(0, { ...springs.quick, velocity: e.velocityY });
+    },
   });
   const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * 18 + drag.value }, { scale: 0.96 + 0.04 * p.value }] }));
   return (

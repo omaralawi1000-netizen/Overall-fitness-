@@ -80,7 +80,9 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
   if (!mounted) return null;
   const top = <View style={s.top}><View style={s.grab} />{header}</View>;
   const body = (
-    <Animated.View
+    // on its way out it takes what still lands on it and does nothing with it: a double tap on its Log was one more tap on
+    // whatever lay under it
+    <Animated.View pointerEvents={visible ? 'auto' : 'box-only'}
       style={[s.sheet, { maxHeight: screenH * maxShare, paddingBottom: insets.bottom + 12 }, move]}
       onLayout={(e) => {
         const hh = e.nativeEvent.layout.height;
@@ -101,8 +103,8 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
     </Animated.View>
   );
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
-      <GestureDetector gesture={tap}><Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }, room]} /></GestureDetector>
+    <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'box-none'}>
+      <GestureDetector gesture={tap}><Animated.View pointerEvents={visible ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }, room]} /></GestureDetector>
       <View style={s.bottom} pointerEvents="box-none">
         {dragAll ? <GestureDetector gesture={pan}>{body}</GestureDetector> : body}
       </View>

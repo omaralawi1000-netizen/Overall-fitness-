@@ -43,8 +43,8 @@ export function go(tab: Tab) {
   set({ tab, stack: [] });
 }
 /** Two taps this close are one: he tapped again because the phone was busy, and both arrive together. */
-const SAME_TAP_MS = 350;
-let pushed = 0;
+export const SAME_TAP_MS = 350;
+let pushed = 0, sheetAt = 0;
 export function push(render: () => ReactNode): number {
   const now = Date.now(), last = state.stack.at(-1);
   if (last && now >= pushed && now - pushed < SAME_TAP_MS) return last.id;
@@ -56,6 +56,9 @@ export function push(render: () => ReactNode): number {
 /** Take a screen off after its slide-out has finished (ui/Stack calls this with its id): only that one, however late it comes. */
 export function pop(id = state.stack.at(-1)?.id) { if (state.stack.some((p) => p.id === id)) set({ stack: state.stack.filter((p) => p.id !== id) }); }
 export function openSheet(render: SheetEntry['render'], o: { tall?: boolean } = {}): number {
+  const now = Date.now();
+  if (state.sheet && now >= sheetAt && now - sheetAt < SAME_TAP_MS) return state.sheet.id;
+  sheetAt = now;
   const id = ++seq;
   set({ sheet: { id, render, tall: o.tall } });
   return id;

@@ -33,7 +33,7 @@ import { Press } from '../../ui/Press';
 import { INK, WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
 import { DATA, SIZE, useBarLook, useLook, type Ink } from '../../ui/theme';
-import { provide, setCover, setFoot, setMini, toast, useNav } from '../../nav';
+import { provide, SAME_TAP_MS, setCover, setFoot, setMini, toast, useNav } from '../../nav';
 import { bringInSets, setsWaiting } from '../../data/liveWorkout';
 import { act, atTap, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { ExerciseCard, type RowView } from './ExerciseCard';
@@ -312,7 +312,12 @@ export function WorkoutLayer() {
     if ('best' in r && r.best) { setBests((b) => new Set(b).add(set.id)); setTimeout(haptic.success, 180); }
     act(r);
   };
+  // a hurried double tap on a row's tick logged the set and took it back again
+  const ticked = useRef({ id: '', at: 0 });
   const tick = (set: WorkSet) => {
+    const again = ticked.current.id === set.id && Date.now() - ticked.current.at < SAME_TAP_MS;
+    ticked.current = { id: set.id, at: Date.now() };
+    if (again) return;
     if (!set.done) { logSet(set); return; }
     notBest(set.id);
     act(undoneSet(atTap(), set.id));
@@ -362,10 +367,10 @@ export function WorkoutLayer() {
     const records = d.e?.allRecords() ?? d.records;
     const over = records.find((r) => r.id === sid) as Session;
     setFinished({ id: sid, name: session.name, sum: summarize(records, sid, elapsedMs(over, Date.now())) });
-    setExpanded(true);
-    y.value = withSpring(0, M.layer);
+    to('full');
   };
   const closeSummary = () => {
+    aim.value = gone;
     y.value = withSpring(gone, M.layer, (fin) => { if (fin) scheduleOnRN(setFinished, null); });
   };
 

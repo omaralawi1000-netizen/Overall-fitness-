@@ -429,7 +429,9 @@ function MealMenu({ m, look, today, onClose, onSave, onCopyToday, onClear }: {
   useEffect(() => { k.value = withSpring(1, springs.calm); }, [k]);
   // once it is closing nothing in it answers: "Clear" sits where the next tap lands
   const [closing, setClosing] = useState(false);
-  const close = () => { setClosing(true); k.value = withSpring(0, { ...springs.quick, overshootClamping: true }, (done) => { if (done) scheduleOnRN(onClose); }); };
+  const shut = useRef(false);
+  const once = (f: () => void) => () => { if (!shut.current) f(); };
+  const close = () => { shut.current = true; setClosing(true); k.value = withSpring(0, { ...springs.quick, overshootClamping: true }, (done) => { if (done) scheduleOnRN(onClose); }); };
   const closeRef = useRef(close);
   closeRef.current = close;
   // Android's Back closes the menu, not the page under it (registered after the app's own, so it is asked first)
@@ -454,13 +456,13 @@ function MealMenu({ m, look, today, onClose, onSave, onCopyToday, onClear }: {
             <View style={{ padding: 10 }}>
               <TextInput value={name} onChangeText={setName} autoFocus selectTextOnFocus style={[styles.menuInput, { color: ink.ink, borderColor: ink.track }]} />
               {error ? <Text style={{ color: look.danger, fontFamily: F.regular, marginTop: 6 }}>{error}</Text> : null}
-              <Button ink={ink} label="Save meal" style={{ marginTop: 10, height: 48 }} onPress={() => { const e = onSave(name); if (e) setError(e); else close(); }} />
+              <Button ink={ink} label="Save meal" style={{ marginTop: 10, height: 48 }} onPress={once(() => { const e = onSave(name); if (e) setError(e); else close(); })} />
             </View>
           ) : (
             <>
               <MenuItem label="Save as a meal to log again" ink={ink} onPress={() => setNaming(true)} />
-              {!today && <MenuItem label="Copy to today" ink={ink} onPress={() => { onCopyToday(); close(); }} />}
-              <MenuItem label={`Clear ${m.name.toLowerCase()}`} ink={{ ...ink, ink: look.danger }} onPress={() => { onClear(); close(); }} />
+              {!today && <MenuItem label="Copy to today" ink={ink} onPress={once(() => { onCopyToday(); close(); })} />}
+              <MenuItem label={`Clear ${m.name.toLowerCase()}`} ink={{ ...ink, ink: look.danger }} onPress={once(() => { onClear(); close(); })} />
             </>
           )}
         </View>

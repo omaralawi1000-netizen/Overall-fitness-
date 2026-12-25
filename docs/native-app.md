@@ -903,6 +903,8 @@ Opening and looks (all changed after the round of 23 Dec):
    k) Food: swipe to yesterday and touch the page with a still finger as it leaves: it stops, and goes on to yesterday when the finger lifts. The same after a tap on a day further back, and after a week's swipe: it lands on that day.
    l) A meal's menu open, then Back: the menu goes and Food stays; Back again: Home. With the menu open, tap Train and come back to Food: no menu. "Clear breakfast", then Undo: all of it is back. m) Touch a sheet (Add food) while it opens: it opens
    all the way; while it closes: it closes. Tap Start and touch the workout as it comes up: it comes all the way up. n) A copy with one record says "1 record".
+   o) Tap "Log set" twice quickly: one set, and the rest runs. Tap Skip twice quickly: the rest goes, no set is logged. In Add food, tap Log twice quickly: one food. p) The day's log, "Log something", then a line in the menu: the menu goes down while
+   the form comes up, no blink. q) Coach, the gear, Memory with many notes: comes up from below the screen and goes all the way down. r) Throw a note down with the finger: it goes on down. s) Finish a workout, close the summary and touch it as it goes: it goes.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

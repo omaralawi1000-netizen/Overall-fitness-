@@ -815,10 +815,16 @@ function thursday() {
     toTabs('Train');
     if (!find('Push', 10)) throw new Error(`Push is not today's workout: ${words().join(' | ')}`);
     tap('Start');
-    logSet(); logSet();
+    // a hurried double tap on Log is one set, and the rest that begins under the finger isn't skipped
+    const log = find('Log set', 60);
+    if (!log) return { ok: false, detail: words().slice(0, 25) };
+    sh(`input tap ${log.x} ${log.y}; input tap ${log.x} ${log.y}`);
+    sleep(1200);
+    const one = count(), resting = !!pick(nodes(), 'Skip');
+    logSet();
     const n = count();
     picture('3-workout');
-    return { ok: n?.[0] === 2 && n?.[1] === 9, detail: { sets: n } };
+    return { ok: one?.[0] === 1 && n?.[0] === 2 && n?.[1] === 9, detail: { one, resting, sets: n } };
   });
   step('with the phone locked, the rest shows on the lock screen, Done there logs a set, the next rest\'s end is told with Done in sight, and the workout is where he left it', () => {
     logSet();
