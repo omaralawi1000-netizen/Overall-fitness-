@@ -266,6 +266,8 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
       "Undo", and the later count that misses it. Clearing and taking back the same breakfast works in a test of the app's own logic (`tests/coach/local-log.test.ts`), so it is either the note gone before the slow machine pressed it, or the
       button itself. The step now finds the button in the picture, presses within a second or two and writes down how long it took: if it is red again, it is the app.
     **The Coach's first talk is in this app** (PR #223 at `42029064`; its own story at the top of this file). What to try: step 43 in `docs/native-app.md`.
+    **`0625bb21`, both together, is all green on GitHub's phone** (run 51733344160): 10, 10, 26 and 37 of 37. Pressed 5.7 s after it was cleared, Undo brings the breakfast back and the later count is right: the two red ones were the test
+      pressing too late, not the app. Next: the OnePlus, steps 42 (k to s) and 43.
     The other red one, "no freeze", was the test: after the restart it opened Aven 40 s in, with Android still starting (load 33).
     It took the load's mean of the last minute for quiet. It now waits at least 100 s.
     After one set of pull-ups at +20 kg × 6 the next workout asked for +12.5 kg × 8: not from the rep range, but because a workout with under half its sets done was always looked past. Now a first set heavier and stronger than asked
