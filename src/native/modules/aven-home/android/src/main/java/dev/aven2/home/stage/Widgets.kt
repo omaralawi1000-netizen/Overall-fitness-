@@ -73,12 +73,13 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
     cells.glass(c, out); val slow = clamp(c.home.y / 170, 0f, 4f); val last = stage.last.toFloat(); val late = (stage.upOf(clamp(stage.list.v, 0f, last)) - stage.upOf(clamp(stage.trail.v, 0f, last))) * 0.10f * slow * (1 - clamp(cells.edit.v)); out[1] += stage.listTop + clamp(late, -14f, 14f)
   }
   /** Where the open one stands in the list. */
-  val home = FloatArray(4); private var moved = false
+  val home = FloatArray(4); private var moved = false; var popRight = 0f; private set; var popTop = 0f; private set
   private fun wider(p: Float) = 1 - (1 - clamp(p)).pow(2.2f)
   /** First as wide as it will be, then on up and down: its neighbours are covered from the side, those above and below from their edge. */
-  private fun grow(p: Float) {
+  private fun grow(p: Float) {   // popRight, popTop: where its top right corner would be as a pop-up; the way out travels from there to the corner of the screen
     val u = whole.v; val x = mix(pop[0], 0f, u); val y = mix(pop[1], 0f, u); val w = mix(pop[2], f.w, u); val h = mix(pop[3], f.h, u); val swing = if (p > 1 && u < 0.5f) 9 * (p - 1) / 0.06f else 0f; val q = wider(p); val s = clamp(p)
     over[0] = f.px(mix(home[0], x, q)); over[1] = f.px(mix(home[1], y, s) - swing); over[2] = f.px(mix(home[2], w, q)); over[3] = f.px(mix(home[3], h, s))
+    popRight = mix(home[0] + home[2], pop[0] + pop[2], q); popTop = mix(home[1], pop[1], s) - swing
   }
   /** How large the page's things are, and how much of its empty top the pop-up leaves out. */
   val scale get() = mix(1f, mix(popZ, 1f, whole.v), clamp(page.v)); val lifted get() = 26 * popZ * (1 - whole.v) * clamp(page.v)

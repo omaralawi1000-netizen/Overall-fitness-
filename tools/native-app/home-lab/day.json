@@ -9,7 +9,7 @@
   ],
   "away": { "now": "now", "in": "in %", "ago": "% ago", "h": "h", "min": "min" },
   "tabs": ["Home", "Train", "Food", "Health", "Coach"],
-  "all": ["week", "sleep", "weight", "food", "steps"],
+  "all": ["week", "sleep", "weight", "food", "steps", "heart"],
   "list": [{ "k": ["week"], "s": 2, "c": 0, "p": [] }, { "k": ["sleep"], "s": 0, "c": 0, "p": [] }, { "k": ["weight"], "s": 0, "c": 1, "p": [] }, { "k": ["food"], "s": 1, "c": 0, "p": [] }, { "k": ["steps"], "s": 1, "c": 1, "p": [] }],
   "edit": {
     "sizes": ["Small", "Square", "Wide", "Big"], "move": "Put it where you want it", "wait": "Hold here to stack them", "stack": "Let go to stack them", "opens": "opens as", "pop": "Pop-up", "full": "Full screen", "fullShort": "Full",
@@ -30,6 +30,8 @@
     "food": { "title": "Food", "tile": "58 g left", "value": "1,947", "unit": "kcal left", "next": "Chicken and rice", "about": "next", "sub": "553 of 2,500 eaten", "say": "Plenty left for lunch and dinner.", "much": 0.221,
       "macros": [{ "name": "Protein", "n": "38", "of": "of 150 g", "much": 0.2533 }, { "name": "Carbs", "n": "67", "of": "of 290 g", "much": 0.231 }, { "name": "Fat", "n": "14", "of": "of 80 g", "much": 0.175 }],
       "meals": [{ "name": "Skyr and oats", "what": "Breakfast", "kcal": "553", "eaten": true }, { "name": "Chicken and rice", "what": "Lunch", "kcal": "582", "eaten": false }, { "name": "Beef and potatoes", "what": "Dinner", "kcal": "780", "eaten": false }] },
+    "heart": { "title": "Heart", "tile": "57 bpm", "value": "57", "unit": "bpm asleep", "change": "5 over", "since": "your usual 52", "say": "Usual after wrestling.", "first": "53", "span": 28, "least": 6, "dates": ["26 Nov", "3 Dec", "10 Dec", "17 Dec", "Today"],
+      "points": [[28, 53], [27, 52], [25, 56], [24, 54], [22, 52], [20, 57], [18, 53], [17, 52], [15, 51], [13, 56], [11, 53], [10, 52], [8, 51], [6, 56], [4, 52], [3, 51], [1, 52], [0, 57]] },
     "steps": { "spans": ["Week", "Month", "Year"], "title": "Steps", "tile": "6,240", "value": "6,240", "unit": "so far", "unitMore": "today", "usual": "9,104 a day", "than": "in the 7 days before", "say": "More than two thirds of a normal day already.",
       "days": [{ "n": 8120, "day": "Fri", "words": "8,120" }, { "n": 7460, "day": "Sat", "words": "7,460" }, { "n": 9810, "day": "Sun", "words": "9,810" }, { "n": 10900, "day": "Mon", "words": "10,900" }, { "n": 7230, "day": "Tue", "words": "7,230" }, { "n": 9120, "day": "Wed", "words": "9,120" }, { "n": 6240, "day": "Thu", "words": "6,240" }],
       "page": [

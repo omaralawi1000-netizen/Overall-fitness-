@@ -39,7 +39,7 @@ class PagePiece(val id: String, private val face: () -> Face, page: Page, privat
 /** The way back from a page or a pop-up. */
 class ClosePiece(private val screen: HomeScreen) : Piece() {
   private var day = 1f
-  fun step() { val s = screen.widgets; val p = if (s.opened != null) clamp(s.page.v) else 0f; day = sm(0.3f, 0.7f, screen.stage.day.v); val f = screen.stage.frame; val b = s.over; val u = s.whole.v; o = sm(0.45f, 0.80f, p); size = mix(0.8f, 1f, o); x = mix(b[0] + b[2] - 54, f.w - 62, u) + 24 * (1 - size); y = mix(b[1] + 6, f.top + 36, u) + 24 * (1 - size); shows(day) }
+  fun step() { val s = screen.widgets; val p = if (s.opened != null) clamp(s.page.v) else 0f; day = sm(0.3f, 0.7f, screen.stage.day.v); val f = screen.stage.frame; val u = s.whole.v; o = sm(0.45f, 0.80f, p); size = mix(0.8f, 1f, o); x = mix(s.popRight - 54, f.w - 62, u) + 24 * (1 - size); y = mix(s.popTop + 6, f.top + 36, u) + 24 * (1 - size); shows(day) }
   fun hit(px: Float, py: Float) = o > 0.3f && px > x - 8 && py > y - 8 && py < y + 58
   override fun draw(pen: Pen) { pen.day = day; pen.raised(0f, 0f, 48f, 48f, 24f); pen.icon(pen.kit.icon("x"), 14f, 14f, 20f, Tone.INK, 1f, 2f) }
 }
@@ -76,7 +76,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** Where the words on the widgets begin to dissolve: at the pill's foot while they come out of it, then at the bar. */
   val edge get() = stage.frame.let { mix(it.foot - 13, it.bar, sm(0.85f, 1f, stage.list.v)) }
   /** The same on a page: at the bar, and, once it has been rolled, at the top (18 further down it is whole). */
-  val pageEnd get() = if (span.o > 0f) mix(stage.frame.h + FADE, stage.frame.bar, span.o) else 1e4f
+  val pageEnd get() = if (span.o > 0f) mix(stage.frame.h + FADE, stage.frame.bar, sm(0f, 0.4f, span.o)) else 1e4f
   val pageTop get() = if (widgets.rolled > 0.5f) widgets.over[1] + stage.frame.top + 74 else -1e4f
   private var had = ""; private var hadFrame: Frame? = null; private var last = 0.0
   fun titleOf(id: String) = faces[id]?.face?.title ?: ""
@@ -114,7 +114,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
   /** Nothing of his is open or in his hand: the list may become another one. */
   private val calm get() = !cells.editing && cells.act == null && widgets.opened == null && mine == NONE && cells.tray.v == 0f
   private fun settle() { val l = JSONArray(due ?: return); due = null; if (!cells.editing && widgets.opened == null) load(l); stage.set(rests = widgets.set(stage.frame)) }
-  private fun face(id: String, o: JSONObject): Face? = when (id) { "week" -> Week(kit, o); "sleep" -> Sleep(kit, o); "weight" -> Weight(kit, o); "food" -> Food(kit, o); "steps" -> Steps(kit, o); else -> null }?.also { it.tile = o.optString("tile") }
+  private fun face(id: String, o: JSONObject): Face? = if (o.has("none")) (when (id) { "week" -> "week" to Tone.DONE; "sleep" -> "moon" to Tone.SLEEP; "weight" -> "scale" to Tone.BODY; "food" -> "food" to Tone.FOOD; "steps" -> "steps" to Tone.STEPS; "heart" -> "heart" to Tone.HEART; else -> null })?.let { (sign, tone) -> Empty(kit, o, sign, tone, stage.frame.w).also { it.tile = o.optString("tile") } } else when (id) { "week" -> Week(kit, o); "sleep" -> Sleep(kit, o); "weight" -> Trend(kit, o, "scale", Tone.BODY, true); "heart" -> Trend(kit, o, "heart", Tone.HEART, false); "food" -> Food(kit, o); "steps" -> Steps(kit, o); else -> null }?.also { it.tile = o.optString("tile") }
 
   // ---------- one picture ----------
   private var sum = 0f; private var quiet = 0
@@ -181,7 +181,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
     if (dir == 0) edgeT = now else if (now - edgeT > 380 && l.still) { val to = (l.t.roundToInt() + dir).coerceIn(1, stage.last); if (to.toFloat() != l.t) l.to(to.toFloat(), 0.52f); edgeT = now + 260 }
     if (!l.still || !stage.jog.still) grab(now)
   }
-  /** What was tapped, for whoever has to do something about it: "you", "go", "coach", "tab2", or nothing. */
+  /** What was tapped, for whoever has to do something about it: "you", "go", "coach", "tab2", "first:weight" (a widget with nothing in it yet), or nothing. */
   fun lift(x: Float, y: Float, t: Double, ok: Boolean = true): String? {
     val was = mine; val c = cell; val b = button; val low = minus; val i = tile; out(); mine = NONE; cell = null; val f = stage.frame; val w = widgets; val tap = ok && !moved && t - t0 < 700
     when (was) {
@@ -194,7 +194,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, calm: B
       BAR -> if (tap && y > f.bar - 6) return onBar(x, y, t)
       LIST -> { val still = stage.lift(x, y, t, ok); if (!still || !tap) return null
         if (cells.editing) { if (c == null) leave(t) else if (low) cells.takeAway(c) else { stage.feel(5); cells.chosen = c }; return null }
-        if (caught) return null; if (c != null) { open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
+        if (caught) return null; if (c != null) { if (faces[c.id]?.face is Empty) { stage.feel(5); return "first:${c.id}" }; open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
         if (stage.list.v < 0.1f && y > f.pillY && y < f.foot) { if (x > f.w - 112) return "go"; stage.rest(1) } }
     }
     return null
