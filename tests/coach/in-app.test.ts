@@ -404,6 +404,7 @@ describe('settings, exercises and pages', () => {
     await make(p, [st('setting', 'default rest', '150')]); expect(p.settings().restDefaultSec).toBe(150);
     expect(said(p, st('setting', 'wallpaper', 'blue'))).toContain('there is no setting called "wallpaper"');
     expect(said(p, st('setting', 'goalWeightKg', '80'))).toContain('use goal');
+    expect(said(p, st('setting', 'language', 'da'))).toContain('no language switch');
   });
   it('a reminder to train: at their time, at the usual one when they name none, and off again', async () => {
     const p = await person(), r = await make(p, [st('setting', 'trainAt', '19:30')]);

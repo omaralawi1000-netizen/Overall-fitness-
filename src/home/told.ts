@@ -13,7 +13,7 @@ import { live, type Night } from '../health/sleep';
 import { stepsNow } from '../health/steps';
 import { loggedName } from '../food/library';
 import { average, foodByDay } from '../food/totals';
-import { goals } from '../progress/goals';
+import { goalWeight } from '../progress/goals';
 import { liftRecords } from '../progress/lifts';
 import { dayShort, type CardKey } from './cards';
 import type { HomeDay, Running } from './home';
@@ -143,7 +143,7 @@ function weight(d: Day, h: HomeDay): TrendTold | EmptyTold {
   const before = (n: number) => all.filter((x) => x !== d.key && diffDays(d.key, x) < n).length, stretch = [28, 84, 365].find((n) => before(n) > 1 || before(n) === before(365))!;
   const long = all.some((x) => diffDays(d.key, x) < stretch) ? stretch : Math.max(28, Math.min(365, diffDays(d.key, all.at(-1)!) + 7));
   const days = all.filter((x) => diffDays(d.key, x) < long), shown = days.length ? days : [all.at(-1)!], first = shown[0], now = shown.at(-1)!, by = kg(now) - kg(first), one = shown.length < 2, still = Math.abs(by) < 0.1;
-  const trend = weightTrend(d.t.weights, d.key), rate = trend?.kgPerWeek ?? 0, goal = goals(d.t).find((g) => g.kind === 'weight' && g.target !== undefined && g.pace !== 'done' && g.pace !== 'dropped')?.target ?? d.settings?.body?.goalWeightKg, ago = diffDays(d.key, first);
+  const trend = weightTrend(d.t.weights, d.key), rate = trend?.kgPerWeek ?? 0, goal = goalWeight(d.t)?.kg, ago = diffDays(d.key, first);
   return { title, tile: `${scales(d, kg(now))} ${u}`, value: scales(d, kg(now)), unit: u, change: one ? '' : still ? L('Steady', 'Stabil') : L(`${kilos(d, Math.abs(by))} ${u} ${by < 0 ? 'down' : 'up'}`, `${kilos(d, Math.abs(by))} ${u} ${by < 0 ? 'ned' : 'op'}`),
     since: one ? (now === d.key ? '' : onDay(d, now)) : ago >= 25 && ago < 28 ? L('in 4 weeks', 'på 4 uger') : L(`since ${shortDate(d, first)}`, `siden ${shortDate(d, first)}`), say: tie(card.say[0]), first: scales(d, kg(first)), dates: datesOf(d, long), span: long, least: 0.4,
     points: shown.map((x) => [diffDays(d.key, x), Math.round(kg(x) * 100) / 100]), weigh: weigh(d, shown, kg),

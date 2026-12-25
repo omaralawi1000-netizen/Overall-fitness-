@@ -305,6 +305,39 @@ describe('next time, and the best thing about a workout', () => {
     expect(nextTarget(l.read(), 'bench-press')).toMatchObject({ kind: 'add-weight', sets: [{ kg: 82.5, reps: 4 }, {}, {}] });
   });
 
+  it('"more than last time" on Home is the finish screen’s last time: the same kind of workout, not one that only shares its name', () => {
+    const l = new Log('2026-12-20');
+    const push = { 'bench-press': [[80, 8], [80, 8]], 'overhead-press': [[50, 8], [50, 8]] } as const;
+    l.workout('2026-12-01', { 'bench-press': [[85, 8], [85, 8]], 'overhead-press': [[55, 8], [55, 8]] }, { name: 'Workout' });
+    // another empty "Workout" in between, with one other lift: 160 kg says nothing about the next one
+    l.workout('2026-12-08', { 'barbell-curl': [[20, 8]] }, { name: 'Workout' });
+    const less = l.workout('2026-12-15', { ...push } as never, { name: 'Workout' });
+    const more = l.workout('2026-12-17', { 'bench-press': [[80, 8], [80, 8], [80, 8]], 'overhead-press': [[50, 8], [50, 8]] }, { name: 'Workout' });
+    const t = l.read(), sum = (id: string) => summarize(l.records, id, 0);
+    expect(sum(less)).toMatchObject({ volumeKg: 2080, vsLast: { volumeKg: 2240 } });
+    expect(standout(t, less)).toBeNull();
+    expect(sum(more).headline).toEqual({ key: 'more', moreKg: 640 });
+    expect(standout(t, more)).toEqual({ kind: 'moreKilos', kilos: 640 });
+  });
+
+  it('whatever was logged, Home never names other kilos than the finish screen', () => {
+    let seed = 7; const rnd = (n: number) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+    let said = 0;
+    for (let run = 0; run < 60; run++) {
+      const l = new Log('2026-12-20'), ids: string[] = [], names = ['bench-press', 'overhead-press', 'barbell-curl', 'squat'];
+      for (let i = 0; i < 12; i++) {
+        const lifts = Object.fromEntries(names.filter(() => rnd(2)).map((x) => [x, rnd(9) ? Array.from({ length: 1 + rnd(4) }, () => [60 - 5 * rnd(3), 5 + rnd(3)] as [number, number]) : 'blank' as const]));
+        ids.push(l.workout(plus('2026-11-20', 2 * i), lifts, rnd(2) ? { name: 'Workout' } : { name: 'Push', routineId: 'r-push' }));
+      }
+      const t = l.read();
+      for (const id of ids) {
+        const x = standout(t, id), sum = summarize(l.records, id, 0);
+        if (x?.kind === 'moreKilos') { said++; expect(sum.volumeKg - sum.vsLast!.volumeKg).toBe(x.kilos); }
+      }
+    }
+    expect(said).toBeGreaterThan(30);
+  });
+
   it('a record first, then a comeback, then more kilos, then more reps, else nothing', () => {
     const l = new Log('2026-12-20');
     const first = l.workout('2026-10-06', { 'bench-press': [[80, 8], [80, 8]], 'pull-up': [{ reps: 10 }] });

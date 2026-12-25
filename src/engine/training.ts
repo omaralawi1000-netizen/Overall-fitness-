@@ -650,6 +650,16 @@ function liftsDone(records: AnyRecord[], sessions: Set<string>): Map<string, Set
 }
 
 /**
+ * May two workouts with the same routine or name be compared as a whole? The same routine: with a lift in common. Only the
+ * same name (every empty workout is a "Workout"): at least half of the lifts, since kilos of other lifts say nothing. One
+ * rule for the finish screen and for every page that says "more than last time".
+ */
+export function alikeLifts(then: ReadonlySet<string>, now: ReadonlySet<string>, sameRoutine: boolean): boolean {
+  const both = [...then].filter((x) => now.has(x)).length;
+  return both > 0 && (sameRoutine || both * 2 >= Math.max(then.size, now.size));
+}
+
+/**
  * Bests, totals and the one headline of a finished (or finishing) workout. A best needs an earlier one to beat: the
  * first time an exercise is done sets a starting point. The headline: a record first, else the biggest workout of this
  * routine, else more than last time, else the how-many-th workout this month.
@@ -688,10 +698,8 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
 
   const prior = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished' && r.id !== sessionId && earlier(r));
   const key = (s: Session) => (session.routineId ? s.routineId === session.routineId : s.name.trim().toLowerCase() === session.name.trim().toLowerCase());
-  // the same routine, with a lift in common. Without one, only the name is the same (every empty workout is a "Workout"), so
-  // at least half of the lifts have to be: kilos of other lifts say nothing about today
   const named = prior.filter(key), liftsOf = liftsDone(records, new Set([sessionId, ...named.map((s) => s.id)])), today = liftsOf.get(sessionId) ?? new Set<string>();
-  const alike = (s: Session) => { const then = liftsOf.get(s.id) ?? new Set<string>(), both = [...then].filter((x) => today.has(x)).length; return both > 0 && (!!session.routineId || both * 2 >= Math.max(then.size, today.size)); };
+  const alike = (s: Session) => alikeLifts(liftsOf.get(s.id) ?? new Set(), today, !!session.routineId);
   const like = named.filter(alike).sort((a, b) => endOf(b) - endOf(a));
   // kilos can be compared only when both are known in full: a lift logged without its sets or weights isn't 0 kg
   const whole = (id: string) => { const all = setsOf(records, id); return all.length > 0 && all.every((g) => g.sets.length > 0 && (exerciseInfo(g.slot.exerciseId, records).logType !== 'weightReps' || g.sets.every((s) => !s.done || (s.done.kg !== undefined && s.done.reps !== undefined)))); };

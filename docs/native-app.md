@@ -956,6 +956,7 @@ Opening and looks (all changed after the round of 23 Dec):
    the Coach's gear and Memory. c) Add food comes straight up, not also in from the right; close it while the keyboard is up: both go down together. d) You, Weight, add one: a short sheet right over the keyboard, the number ready to type. Water, sleep and a goal in one or two fields the same.
    e) The Coach's gear says "1 note", Memory says "Goal"; no grey line under the sheets' lower corners, and the answers to tap can be read low on the screen. f) A backup brought in after the first talk (made-up data): talk until it has made a week and calories, then You, Your data, bring in a file with a week,
    calories and a conversation of its own. Before the tap it names what goes; after it the week, calories, protein and conversation are the file's, the talk's workouts are gone from Train, its notes and weigh-in are still there. Undo: the talk's week, calories and conversation are back.
+   g) Home's line about a finished workout and its own summary name the same difference with last time (they compared with two different workouts of the same name). h) You, Settings, Goal weight is the one from Goals; a tap changes it there, and Home follows. No Language row until the app has Danish.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

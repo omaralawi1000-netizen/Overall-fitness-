@@ -6,7 +6,7 @@ import { setWeightStep } from '../../../engine/settings';
 import { addDays } from '../../../engine/time';
 import { exerciseName, type ExerciseInfo } from '../../../engine/training';
 import { displayToKg, displayToM, fmtNum, kgToDisplay, mToDisplay, parseDecimal, type DistanceUnit } from '../../../engine/units';
-import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, removeGoal, type GoalInput, type GoalView } from '../../../progress/goals';
+import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalWeight, newNumber, goals, removeGoal, type GoalInput, type GoalView } from '../../../progress/goals';
 import { liftRecords, liftSessions, liftStatus, nextTarget, strength, type LiftTrend, type RecordKind } from '../../../progress/lifts';
 import { muscleSets, readTraining, type Count, type Muscle, type Training } from '../../../progress/read';
 import { pickFocus, review, reviewDue, type Outcome } from '../../../progress/review';
@@ -111,11 +111,11 @@ function amount(g: GoalView, v: number | undefined, unit: 'kg' | 'lb', far: Dist
 }
 function goalRow(g: GoalView, unit: 'kg' | 'lb', far: DistanceUnit): RowItem {
   const at = amount(g, g.now, unit, far), target = amount(g, g.target, unit, far);
-  return { key: g.id, label: g.text, sub: [target ? `${at ?? L('now unknown', 'nu ukendt')} → ${target}` : '', paceLine(g, lang), g.by ? `${L('by', 'senest')} ${dateText(g.by)}` : ''].filter(Boolean).join(' · '), value: g.percent !== undefined ? `${Math.round(g.percent)} %` : undefined };
+  return { key: g.id, label: g.text, sub: [target ? `${at ?? L('now unknown', 'nu ukendt')} → ${target}` : '', paceLine(g, lang).replace(/\.$/, ''), g.by ? `${L('by', 'senest')} ${dateText(g.by)}` : ''].filter(Boolean).join(' · '), value: g.percent !== undefined ? `${Math.round(g.percent)} %` : undefined };
 }
 /** The sheet to make or change a goal of one kind. */
-function openGoal(t: Training, unit: 'kg' | 'lb', kind: GoalInput['kind'], card?: MemoryCard, exerciseId = card?.exerciseIds?.[0]) {
-  const x = exerciseId ? t.info(exerciseId) : undefined, g = card?.goal, type = x?.logType, far = distanceUnit(t.records);
+function openGoal(t: Training, unit: 'kg' | 'lb', kind: GoalInput['kind'], card?: MemoryCard, exerciseId = card?.exerciseIds?.[0], start?: number) {
+  const x = exerciseId ? t.info(exerciseId) : undefined, g = card?.goal ?? (start !== undefined ? { target: start, reps: undefined, weekly: undefined, by: undefined } : undefined), type = x?.logType, far = distanceUnit(t.records);
   const loaded = kind === 'weight' || type === 'weightReps' || type === 'bodyweightReps' || type === 'assisted', byReps = kind === 'lift' && loaded;
   const shown = g?.target === undefined ? '' : String(Math.round((loaded ? kgToDisplay(g.target, unit) : type === 'duration' ? g.target / 60 : type === 'distance' ? mToDisplay(g.target, far) : g.target) * 100) / 100);
   const label = kind === 'weekly' ? L('Times a week', 'Gange om ugen') : type === 'duration' ? L('Minutes', 'Minutter') : type === 'distance' ? far : type === 'assisted' ? L(`Help, ${unit}`, `Hjælp, ${unit}`) : unit;
@@ -133,7 +133,7 @@ function openGoal(t: Training, unit: 'kg' | 'lb', kind: GoalInput['kind'], card?
       const target = raw === undefined ? undefined : loaded ? displayToKg(raw, unit) : type === 'duration' ? raw * 60 : type === 'distance' ? displayToM(raw, far) : raw;
       const words = kind === 'words' ? '' : kind === 'weight' ? `${L('Weigh', 'Veje')} ${v.target} ${unit}` : kind === 'weekly' ? `${v.target} ${L('times a week', 'gange om ugen')}`
         : `${exerciseName(x!, lang)}${raw !== undefined ? ` ${v.target} ${type === 'duration' ? 'min' : type === 'distance' ? far : unit}` : ''}${reps !== undefined ? ` × ${v.reps}` : ''}`;
-      const input: GoalInput = { text: v.text.trim() || words, kind, ...(target !== undefined ? { target } : {}), ...(reps !== undefined ? { reps } : {}), ...(kind === 'lift' ? { exerciseId } : {}), ...(kind === 'weekly' ? { weekly: v.weekly as 'any' } : {}), ...(by ? { by } : {}) };
+      const input: GoalInput = { text: (card && v.text.trim() === card.text ? newNumber(newNumber(card.text, shown, v.target ?? ''), g?.reps ? `× ${g.reps}` : '', v.reps?.trim() ? `× ${v.reps.trim()}` : '') : v.text.trim()) || words, kind, ...(target !== undefined ? { target } : {}), ...(reps !== undefined ? { reps } : {}), ...(kind === 'lift' ? { exerciseId } : {}), ...(kind === 'weekly' ? { weekly: v.weekly as 'any' } : {}), ...(by ? { by } : {}) };
       const wrong = goalProblem(t, input);
       if (wrong) return whyText(wrong);
       return save((c) => {
@@ -143,6 +143,11 @@ function openGoal(t: Training, unit: 'kg' | 'lb', kind: GoalInput['kind'], card?
       });
     },
   });
+}
+/** There is one goal weight: the goal that is there is changed, and the number from old Aven only fills in the first one. */
+export function openGoalWeight(t: Training, unit: 'kg' | 'lb') {
+  const was = goalWeight(t);
+  openGoal(t, unit, 'weight', was?.card, undefined, was?.kg);
 }
 export function GoalsPage() {
   const { d, t } = useTraining(), open = goals(t), cards = goalCards(t, { all: true });
@@ -158,7 +163,7 @@ export function GoalsPage() {
       <Button label={L('A new goal', 'Et nyt mål')} onPress={() => openMenu({ title: L('A goal for', 'Et mål for'), items: [
         { label: L('A lift', 'Et løft'), stays: true, // an exercise made a moment ago is only in the records as they are now
           onPress: () => pickExercise(d.records, (id) => void now().then((c) => openGoal(training(c), d.unit, 'lift', undefined, id))) },
-        { label: L('Body weight', 'Kropsvægt'), stays: true, onPress: () => openGoal(t, d.unit, 'weight') },
+        { label: L('Body weight', 'Kropsvægt'), stays: true, onPress: () => openGoalWeight(t, d.unit) },
         { label: L('How often you train', 'Hvor tit du træner'), stays: true, onPress: () => openGoal(t, d.unit, 'weekly') },
         { label: L('Something else', 'Noget andet'), stays: true, onPress: () => openGoal(t, d.unit, 'words') },
       ] })} />
