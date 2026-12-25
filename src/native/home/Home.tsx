@@ -98,9 +98,9 @@ export function Home() {
   // a page that never lights gives way to a still picture with the same words; the next time he comes home it may try again
   useEffect(() => {
     if (up || failed || !seen) return;
-    const t = setTimeout(() => setFailed(true), LIT_MS);
+    const t = setTimeout(() => setFailed(true), isNew && process.env.EXPO_PUBLIC_AVEN_PROOF === '1' ? 10 * 60_000 : LIT_MS);   // a pretend phone without a graphics chip takes minutes over the new one
     return () => clearTimeout(t);
-  }, [up, failed, seen]);
+  }, [up, failed, seen, isNew]);
   const fail = useCallback(() => { setFailed(true); setUp(false); setLayer(null); setAt((i) => i); }, []);
   useEffect(() => { if (failed && !onHome) setFailed(false); }, [failed, onHome]);
   useEffect(() => { setPageDraws(!failed); }, [failed]);

@@ -53,6 +53,8 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   interface Told {
     /** On the land's own threads. */
     fun behind(b: Behind); fun drawn(first: Boolean) {}
+    /** The next place stands ready to its last picture (prepare), or can't be had. */
+    fun next(place: Int, ready: Boolean) {}
     /** For measuring: when a picture was begun, handed in, and (when the chip can say) how long the chip worked on it, all in ns. */
     fun picture(begun: Long, done: Long, chip: Long) {}
     /** This phone can't draw it; nothing more will come. */
@@ -98,7 +100,12 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   /** Off the screen: nothing is drawn. */
   fun shown(yes: Boolean) { if (thread.isAlive) run { shown = yes; if (yes) { awake = true; tick() } else land?.let { l -> if (stale && l.drew && window != EGL14.EGL_NO_SURFACE && Build.VERSION.SDK_INT >= 33 && current(window)) { frost?.draw(l); stale = false } } } }   // (what the glass shows is as new as the land when it stops)
   /** Ahead of time, while nothing moves: the next place. */
-  fun prepare(place: Int) = run { if (current(idle)) land?.prepare(place) }
+  fun prepare(place: Int, hurry: Boolean) = run { if (place != next) { next = place; done = false }; this.hurry = hurry; awake = true; tick() }
+  private var next = -1; private var hurry = false; private var done = true
+  private fun ahead(l: Land) {
+    if (done || !l.drew || (!hurry && synchronized(waiting) { waiting.moving })) return; val r = l.prepare(next, hurry); if (r == 0 && next >= 0) return
+    done = true; if (next >= 0) told.next(next, r > 0)
+  }
   fun still(s: Land.Still?) = run { land?.still = s; awake = true; tick() }
   fun end() { on.post { over = true; clock.removeFrameCallback(beat); if (context == EGL14.EGL_NO_CONTEXT) { thread.quitSafely(); return@post }; drop(); frost?.close(); EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(display, idle); EGL14.eglDestroyContext(display, context); thread.quitSafely() } }
 
@@ -118,7 +125,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   private fun beat(t: Long) {
     val l = land
     if (l != null && t - lastHand > (if (fresh) 14_000_000 else 60_000_000)) {   // nobody hands anything over: what it was told last, then its own life, sixty a second
-      if (!l.drew || t - last > (if (l.hid && !fresh) SLOW else 13_500_000)) { l.holds = false; picture(0) }; if (l.drew && l.resting && !stale && !l.waits) { if (!whole) picture(0, true); awake = false }   // (the last one also under the glass, so that a movement can begin over it as it is)
+      if (!l.drew || t - last > (if (l.hid && !fresh) SLOW else 13_500_000)) { l.holds = false; picture(0) }; ahead(l); if (l.drew && l.resting && !stale && !l.waits && done) { if (!whole) picture(0, true); awake = false }   // (the last one also under the glass, so that a movement can begin over it as it is)
     }
     tick()
   }

@@ -37,7 +37,7 @@ class PictureLoader(private val gl: Gl, private val src: PicSource, private val 
 
   /** room: how many bytes this frame may carry. */
   fun step(room0: Int) {
-    var room = room0; while (true) (arrived.poll() ?: break)()
+    var room = room0; if (room > 0) later?.let { later = null; it() }; while (true) (arrived.poll() ?: break)()
     while (queue.isNotEmpty() && room > 0) {
       val j = queue.first(); val w = j.pic.w; val h = j.pic.h; val near = j.kind == Kind.NEAREST || j.kind == Kind.AXIS; val mip = !near && j.kind != Kind.LINEAR
       gl.activeTexture(15)   // a spare unit; every draw binds its own first
@@ -54,6 +54,19 @@ class PictureLoader(private val gl: Gl, private val src: PicSource, private val 
       queue.removeFirst(); j.pic.free(); j.done(Tex(j.tex, w, h, j.low))
     }
   }
+
+  /** One picture of several strips below each other, each a layer, of which two channels count. Unpacked elsewhere, laid down a strip at a time. */
+  fun strips(name: String, high: Int, failed: () -> Unit, done: (Int) -> Unit) = worker.execute {
+    try {
+      val p = src.open(name); val n = p.h / high; val two = ByteBuffer.allocateDirect(p.w * p.h * 2); for (i in 0 until p.w * p.h) { two.put(p.rgba.get(i * 4)); two.put(p.rgba.get(i * 4 + 1)) }; val w = p.w; p.free(); var id = 0
+      fun lay(k: Int) {
+        gl.activeTexture(15); if (k == 0) { id = gl.genTexture(); gl.bindTexture(Gl.TEX_ARRAY, id); gl.texStorage3D(Gl.TEX_ARRAY, levels(w, high) - 2, Gl.RG8, w, high, n); params(Gl.TEX_ARRAY, Gl.LINEAR_MIPMAP_LINEAR, Gl.LINEAR, Gl.REPEAT, Gl.CLAMP) } else gl.bindTexture(Gl.TEX_ARRAY, id)
+        if (k == n) { gl.generateMipmap(Gl.TEX_ARRAY); done(id); return }; two.position(k * w * high * 2); gl.texSubImage3D(Gl.TEX_ARRAY, 0, 0, k, w, high, 1, Gl.RG, Gl.UNSIGNED_BYTE, two); later = { lay(k + 1) }
+      }
+      arrived.add { lay(0) }
+    } catch (e: Exception) { arrived.add(failed) }
+  }
+  private var later: (() -> Unit)? = null
 
   fun place(p: Place, sky: (String, (Tex?) -> Unit) -> Unit, failed: () -> Unit, done: (PlaceTex) -> Unit) {
     val t = PlaceTex(p); var left = 8 + (if (p.nightPlate) 1 else 0) + (if (p.sky.isNotEmpty()) 1 else 0); var lost = false

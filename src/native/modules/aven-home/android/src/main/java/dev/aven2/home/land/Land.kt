@@ -28,7 +28,7 @@ import kotlin.math.tanh
  */
 class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val type: Type, private val store: Program.Store?, worker: Executor, private val zone: TimeZone = TimeZone.getDefault()) {
   /** Test pictures: an hour, a sun or a weather that is asked for instead of the real one, and a clock that stands. */
-  class Still(val place: Int, val sunEl: Float, val sunAz: Float = 180f, val moonEl: Float? = null, val moonAz: Float = 180f, val moonInc: Float = 0f, val lst: Float = 0f, val time: Float = 60f, val weather: String = "Clear", val aurora: Float? = null, val hour: Float? = null, val season: Int? = null)
+  class Still(var place: Int, val sunEl: Float, val sunAz: Float = 180f, val moonEl: Float? = null, val moonAz: Float = 180f, val moonInc: Float = 0f, val lst: Float = 0f, val time: Float = 60f, val weather: String = "Clear", val aurora: Float? = null, val hour: Float? = null, val season: Int? = null)
 
   private class Buf(val t: Int, val fb: Int)
   private class Scene(val place: Place, val w: Int, val h: Int, val b: Array<Buf>, val pos: Int, val half: Boolean) { var i = 0; var n = 0 }
@@ -50,7 +50,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   private var clock = 0f; private var lastNow = 0.0; private var pace = 1f; private var windX = 0f; private var windY = 0f; private var driftFrom = -1f
   private var flashAt = -99f; private var nextBolt = 0f; private var places: SkyPlace? = null; private var sceneTurn = false
   private val tilt = FloatArray(6); var tiltX = Float.NaN; var tiltY = 0f   // how the phone is held, degrees
-  private val v3 = FloatArray(3)
+  private val v3 = FloatArray(3); private var lat = 56.2f
 
   /** The last picture showed the place once more as it was, so it cost little; hid: all of it lay under glass, and only what shines through that glass was made. */
   var again = false; private set
@@ -72,7 +72,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     noPast = gl.genTexture(); gl.bindTexture(Gl.TEX_ARRAY, noPast); gl.texStorage3D(Gl.TEX_ARRAY, 1, Gl.R8, 4, 4, 1); load.params(Gl.TEX_ARRAY, Gl.NEAREST, Gl.NEAREST, Gl.CLAMP, Gl.CLAMP)
     gl.pixelStorei(Gl.UNPACK_ALIGNMENT, 4)
     u.i("uZero", 0); u.f("uOAspect", 1f); u.f("uOHz", 0.45f); u.f("uFly", 0f); u.f("uNight", 0f); u.f("uWho", 0f); u.fv("uBS", 4, bs); u.fv("uBSC", 4, bsc)
-    u.f("uCam", 1f, 0f); u.i("uFlN", 0); u.f("uTw", 0f, 0f, 1f, 0f); u.f("uFlP", 0f, 1f, 0f, 0.5f); u.f("uVe", 0f, 0f, 0f, 0f); u.f("uSn", 0f, 0f, 0f, 0f); u.i("uBk", 5)
+    Flight.none(u); u.i("uBk", 5)
     u.f("uFree", 0f, 0f, 0f, 0f); u.f("uInkE", -1e5f, 1f); u.f("uAirN", 0f); u.f("uNumS", 1f); u.f("uNear", 0f, 0f); u.f("uPuff", 0f); u.f("uHk", 1f, 1f, 1f, 1f); u.f("uHq", 1f, 1f, 1f, 1f)
     u.fv("uTk2", 4, FloatArray(8)); u.fv("uTrk", 4, look.wood.flatMap { it.toList() }.toFloatArray())
     load.load("sky_overcast.jpg", PictureLoader.Kind.SKY) { overcast = it }; load.load("sky_mw_eq.jpg", PictureLoader.Kind.LINEAR) { milky = it }
@@ -85,29 +85,52 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   private fun program(p: Place, code: Boolean): Program { val f = p.features(true, code); val key = f.joinToString(" "); return programs.getOrPut(key) { Program(gl, key, look.vs, look.source(f), store) } }
   private fun want(i: Int) {
     if (here[i] != null || coming[i]) return; coming[i] = true
-    load.place(look.places[i], { name, put -> skies[name]?.let(put) ?: load.load("sky_$name.jpg", PictureLoader.Kind.SKY, null, { put(null) }) { skies[name] = it; put(it) } }, { coming[i] = false }) { here[i] = it; coming[i] = false }
+    load.place(look.places[i], { name, put -> skies[name]?.let(put) ?: load.load("sky_$name.jpg", PictureLoader.Kind.SKY, null, { put(null) }) { skies[name] = it; put(it) } }, { coming[i] = false; lost = i }) { here[i] = it; coming[i] = false }
   }
-  /** Ahead of time, when nothing moves: the pictures and the program of the place he goes to next. */
-  fun prepare(i: Int): Boolean { want(i); val t = here[i] ?: return false; return program(t.place, t.codeClouds).ready(parallel) }
+  // ---------- the trip to the next place ----------
+  private var next = -1; private var nextReady = false; private var lost = -1; private var banks = 0; private var banksAsked = false; private var flight: Flight? = null; private var flew = false; private val sunA = FloatArray(2); private val sunB = FloatArray(2)
+  /**
+   * Ahead of time, one small step at a time and only while nothing moves: the clouds and the pictures and the program of the place he goes
+   * to next, and that place drawn once, unseen, so that on the way nothing has to be made any more. hurry: he is waiting for it.
+   * 1: it stands ready to its last picture; 0: not yet; -1: it can't be had. i below 0: none is wanted, what was made is let go.
+   */
+  fun prepare(i: Int, hurry: Boolean): Int {
+    if (i != next) { next = i; nextReady = false; lost = -1; if (drew && flight == null) forget(shown, i) }; if (i < 0 || nextReady) return if (nextReady) 1 else 0; if (!drew) return 0
+    want(i); clouds(); load.step(if (hurry) 6_000_000 else 1_100_000); val t = here[i]; if (t == null || banks == 0) return if (lost >= 0) -1 else 0
+    val pr = program(t.place, t.codeClouds); if (!pr.ready(parallel)) return 0
+    val s = scene(t.place); place(t); smaller(s); u.i("uNumL", 6); val past = pastUnit(t.place); u.i("uPstT", past); gl.activeTexture(past); gl.bindTexture(Gl.TEX_ARRAY, noPast); inside(t, pr, s); nextReady = true; return 1
+  }
+  /** The clouds: four long strips, cut out of the places' own skies. */
+  private fun clouds() {
+    if (banksAsked) return; banksAsked = true
+    load.strips("banks.jpg", 384, { lost = look.places.size }) { banks = it }
+  }
+  /** Where the sun stands on the screen in this place, or at night the moon, and how much it lights. */
+  private fun lamp(t: PlaceTex, out: FloatArray) {
+    val p = t.place; val sp = places!!; val el = sun.el; val day = sm(-9f, -5f, el); val x: Float
+    if (day > 0.5f) { x = sp.sunX(0.5f + p.lit * max(0.2f, abs(sun.az - 180)) / 110, el, p); out[1] = 2 * day - 1 } else { x = sp.moonX(0.5f + p.lit * abs(moon.az - 180) / 110, sp.moonY(p.hz - (p.hz - 0.335f) * tanh(max(moon.el, -3f) / 14), p), p); out[1] = (1 - 2 * day) * sm(-1.5f, 5f, moon.el) * moon.frac }
+    out[0] = 0.5f + (x + p.panX - 0.5f) * p.zoom * max(1f, t.aspect * h / w)
+  }
   private fun forget(keep: Int, next: Int) {
     for (i in here.indices) { val t = here[i] ?: continue; if (i == keep || i == next) continue; for (x in listOfNotNull(t.dawn, t.day, t.dusk, t.depth, t.mask, t.axis, t.grad, t.night, t.nplate)) gl.deleteTexture(x.id); here[i] = null }
+    scenes.filter { it.place.index != keep && it.place.index != next }.forEach(::free)
     val used = listOfNotNull(here.getOrNull(keep), here.getOrNull(next)).map { it.place.sky }.toSet() + look.places[keep].sky + look.places.getOrNull(next)?.sky
     skies.entries.removeAll { (n, t) -> (n !in used).also { gone -> if (gone) gl.deleteTexture(t.id) } }
   }
 
+  private fun free(s: Scene) { for (b in s.b) { gl.deleteTexture(b.t); gl.deleteFramebuffer(b.fb) }; if (s.pos != 0) gl.deleteTexture(s.pos); scenes.remove(s) }
   private fun scene(p: Place): Scene {
     val k = min(1f, (if (density > 3.2f) 2.25f else 2f) / max(0.1f, w / wide)); val sw = max(1, (w * k).roundToInt()); val sh = max(1, (h * k).roundToInt())
     scenes.find { it.place === p && it.w == sw && it.h == sh }?.let { return it }
-    fun free(s: Scene) { for (b in s.b) { gl.deleteTexture(b.t); gl.deleteFramebuffer(b.fb) }; if (s.pos != 0) gl.deleteTexture(s.pos) }
-    scenes.removeAll { (it.place === p).also { o -> if (o) free(it) } }; if (scenes.size >= 2) free(scenes.removeAt(0))
+    scenes.filter { it.place === p }.forEach(::free); if (scenes.size >= 2) free(scenes[0])
     gl.activeTexture(14); val pos = if (half) gl.genTexture().also { gl.bindTexture(Gl.TEX2D, it); gl.texStorage2D(Gl.TEX2D, 1, Gl.RG16F, sw, sh); load.params(Gl.TEX2D, Gl.LINEAR, Gl.LINEAR, Gl.CLAMP, Gl.CLAMP) } else 0
     var fine = true
     val b = Array(2) { val t = gl.genTexture(); gl.bindTexture(Gl.TEX2D, t); gl.texStorage2D(Gl.TEX2D, PictureLoader.levels(sw, sh), if (half) Gl.RGBA16F else Gl.RGBA8, sw, sh); load.params(Gl.TEX2D, Gl.LINEAR_MIPMAP_LINEAR, Gl.LINEAR, Gl.CLAMP, Gl.CLAMP)
       val f = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, f); gl.framebufferTexture2D(Gl.COLOR0, t); if (pos != 0) { gl.framebufferTexture2D(Gl.COLOR0 + 1, pos); gl.drawBuffers(2) }
       if (it == 0) fine = gl.checkFramebuffer() == Gl.COMPLETE; Buf(t, f) }
-    gl.bindFramebuffer(Gl.FRAMEBUFFER, 0); val s = Scene(p, sw, sh, b, pos, half)
+    gl.bindFramebuffer(Gl.FRAMEBUFFER, 0); val s = Scene(p, sw, sh, b, pos, half); scenes.add(s)
     if (!fine && half) { free(s); half = false; return scene(p) }   // a chip that can't draw into the finer kind gets the plain one
-    scenes.add(s); return s
+    return s
   }
   private fun bind(unit: Int, name: String, t: Int) { gl.activeTexture(unit); gl.bindTexture(Gl.TEX2D, t); u.i(name, unit) }
   private fun lerpSteps(x: Float, xs: FloatArray, ys: FloatArray): Float { for (i in 0 until xs.size - 1) if (x >= xs[i] && x <= xs[i + 1]) return ys[i] + (ys[i + 1] - ys[i]) * (x - xs[i]) / (xs[i + 1] - xs[i]); return 1f }
@@ -115,12 +138,18 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   /** One picture into the surface that is current. now: milliseconds. False: the place isn't there yet, nothing was drawn. */
   fun frame(now: Double, input: LandInput, target: Int = 0): Boolean {
     load.step(if (!drew || still != null) 1_000_000_000 else if (input.moving) 0 else 1_100_000)
-    val at = still?.place ?: input.place; want(at); val t = here[at] ?: here.firstNotNullOfOrNull { it } ?: return false
+    val at = still?.place ?: input.place; want(at); val from = here[at] ?: here.firstNotNullOfOrNull { it } ?: return false
+    val to = if (input.flyTo >= 0 && banks != 0) here[input.flyTo] else null
+    if (to == null) flight = null else { if (flight?.let { it.from === from.place && it.to === to.place } != true) flight = Flight(from.place, to.place, input.calm); flight!!.at(input.flyQ) }
+    val f = flight; val old = if (f != null && f.x > 0) scenes.find { it.place === from.place && it.n > 0 } else null; val t = if (old != null) to!! else from   // from here on the next place is drawn, and the old one is its last picture
     val pr = program(t.place, t.codeClouds); if (!finish.ready(parallel) || !pr.ready(parallel)) return false
     val dt = clamp(((now - lastNow) / 1000).toFloat(), 0f, 0.1f); lastNow = now; input.tell(u)
-    live(dt, now, input); light(dt, input); place(t, input); draw(t, pr, input, target)
+    live(dt, now, input); light(dt, input); place(t)
+    if (f != null) { flew = true; lamp(from, sunA); lamp(to!!, sunB); if (f.tell(u, look, w, h, input.mir[0] / h, sun.el, sunA, sunB)) { gl.activeTexture(5); gl.bindTexture(Gl.TEX_ARRAY, banks) } } else if (flew) { flew = false; Flight.none(u); rest = now }
+    draw(t, pr, input, target, f, old)
     if (!drew) { drew = true; forget(at, -1) }
     shown = t.place.index
+    if (rest > 0 && now - rest > 1200 && !input.moving) { rest = 0.0; if (next == shown) { next = -1; nextReady = false }; forget(shown, next) }   // arrived: the place he came from is let go
     return true
   }
 
@@ -137,6 +166,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   private var twi = 0f; private var nl = 0f; private var ns = 0f; private var tDay = 0f; private var hour = 12f; private var moonRaw = 0f; private var dx = 0f; private var dy = 0f; private var ms = 0.0
   /** Where the sun and the moon stand, how dark it is, what the weather does. */
   private fun light(dt: Float, input: LandInput) {
+    lat = input.lat
     val s = still; ms = input.sceneMs; val time = s?.time ?: clock
     if (s != null) { sun.el = s.sunEl; sun.az = s.sunAz } else Sky.sun(ms, input.lat.toDouble(), input.lon.toDouble(), sun)
     if (s?.moonEl != null) { moon.el = s.moonEl; moon.az = s.moonAz; moon.inc = s.moonInc; moon.lst = s.lst } else Sky.moon(ms, input.lat.toDouble(), input.lon.toDouble(), moon)
@@ -167,7 +197,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   }
 
   /** Everything that belongs to one place. */
-  private fun place(t: PlaceTex, input: LandInput) {
+  private fun place(t: PlaceTex) {
     val p = t.place; val el = sun.el; val c = weather; val s = still; val sp = places!!
     u.f("uMixT", p.dayEl?.let { sm(it[0], it[1], el) } ?: tDay)   // (under the trees it stays day until the sun is nearly down)
     bind(0, "uA0", t.dawn.id); bind(1, "uA1", t.day.id); bind(2, "uAD", t.depth.id); bind(7, "uA2", t.dusk.id); bind(3, "uAM", t.mask.id); bind(4, "uAX", t.axis.id); bind(5, "uAG", t.grad.id); bind(6, "uO", orbit)
@@ -187,8 +217,8 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     val tier = s?.aurora ?: Sky.aurora(p, ms); val dark = sm(-10f, -15f, el) * (1 - sm(0.5f, 0.85f, c.cloud)) * (1 - c.fog) * (1 - 0.6f * moonRaw)
     val a0 = if (tier >= 2) 1f else if (tier >= 1) 0.40f else if (tier > 0) 0.30f else 0f; val a1 = if (tier >= 2) 1f else if (tier >= 1) 0.55f else if (tier > 0) 0.35f else 1f
     val key = (p.index.toLong() shl 40) or floor((ms - 12 * 3600e3) / 86400000).toLong(); val north = tier > 0 && p.aur >= 1
-    val view = if (north || s != null) Sky.nightView(p, input.lat, moon.lst, hour, north, t.aspect, t.mask.skyline) else night?.takeIf { it.key == key }?.v ?: Sky.nightView(p, input.lat, moon.lst, hour, false, t.aspect, t.mask.skyline).also { night = NightView(key, it) }
-    val r = (PI / 180).toFloat(); val la = (p.lat ?: input.lat) * r; val ls = moon.lst * r; val va = view * r
+    val view = if (north || s != null) Sky.nightView(p, lat, moon.lst, hour, north, t.aspect, t.mask.skyline) else night?.takeIf { it.key == key }?.v ?: Sky.nightView(p, lat, moon.lst, hour, false, t.aspect, t.mask.skyline).also { night = NightView(key, it) }
+    val r = (PI / 180).toFloat(); val la = (p.lat ?: lat) * r; val ls = moon.lst * r; val va = view * r
     u.f("uSkyA", sin(la), cos(la), sin(ls), cos(ls)); u.f("uSkyB", sin(va), cos(va), 0.5f * t.aspect / tan((PI / 6).toFloat()), 0f)
     u.f("uAur", if (aurora != null) a0 * dark * sm(-0.2f, 0.6f, cos(va)) else 0f, a1, if (tier >= 2) 1f else 0f, p.auLift)
     u.f("uTrain", p.train * (if (hour >= 1 && hour < 5) 0.5f else 1f)); u.f("uSpill", p.spill); u.f("uForest", p.forest); u.f("uStreak", p.streak)
@@ -204,23 +234,29 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     bind(9, "uSkyO", o?.id ?: sky?.id ?: orbit); u.f("uOvcOn", if (o != null) 1f else 0f); u.f("uOvcAsp", if (o != null) o.w.toFloat() / o.h else 1.5f); u.f("uSkyU", windX * 0.17f + p.skyOff)
   }
 
-  private fun draw(t: PlaceTex, pr: Program, input: LandInput, target: Int) {
-    val p = t.place; val s = scene(p); val k = s.w.toFloat() / w; val kl = log2(k); val px = w / wide
-    u.f("uDith8", if (s.half) 0f else 1f); u.f("uSk", k); u.f("uSkL", kl); u.f("uNLFade", 1f); u.f("uInkS", if (input.frost[0] > 0) 1f else 0f)
+  private var rest = 0.0
+  /** The earlier numbers' pictures lie where this place has room for them. */
+  private fun pastUnit(p: Place) = if (p.nightPlate) 13 else 11
+  /** From here on this many pixels are drawn: those of the place's own picture. */
+  private fun smaller(s: Scene) { val kl = log2(s.w.toFloat() / w); u.f("uDith8", if (s.half) 0f else 1f); u.f("uSk", s.w.toFloat() / w); u.f("uSkL", kl); u.f("uRes", s.w.toFloat(), s.h.toFloat()); u.f("uNumLo", -kl) }
+  /** The place itself, into its next picture. The one before stays, for its water to mirror. */
+  private fun inside(t: PlaceTex, pr: Program, s: Scene) {
+    val k = s.w.toFloat() / w; gl.viewport(0, 0, s.w, s.h); bind(14, "uMirT", s.b[s.i].t); gl.bindFramebuffer(Gl.FRAMEBUFFER, s.b[1 - s.i].fb); gl.discard(if (s.pos != 0) 2 else 1, false)
+    pr.use(u, k); gl.drawTriangles(3); s.i = 1 - s.i; s.n++
+    gl.activeTexture(14); gl.bindTexture(Gl.TEX2D, s.b[s.i].t); gl.generateMipmap(Gl.TEX2D)
+  }
+  private fun draw(t: PlaceTex, pr: Program, input: LandInput, target: Int, f: Flight?, old: Scene?) {
+    val p = t.place; val s = scene(p); val px = w / wide; smaller(s); u.f("uNLFade", 1f); u.f("uInkS", if (input.frost[0] > 0) 1f else 0f)
     number.pictures(u, input, wide, density, px)
-    val pastUnit = if (p.nightPlate) 13 else 11; val past = input.past.isNotEmpty() && number.past(input.past, pastUnit); waits = input.past.isNotEmpty() && !past; if (!past) { u.f("uPsq", 0f, 0f, 0f, 0f); gl.activeTexture(pastUnit); gl.bindTexture(Gl.TEX_ARRAY, noPast) }
+    val pastUnit = pastUnit(p); val past = input.past.isNotEmpty() && number.past(input.past, pastUnit); waits = input.past.isNotEmpty() && !past; if (!past) { u.f("uPsq", 0f, 0f, 0f, 0f); gl.activeTexture(pastUnit); gl.bindTexture(Gl.TEX_ARRAY, noPast) }
     number.draw(u, input, w, px); gl.bindVertexArray(0)
-    u.f("uRes", s.w.toFloat(), s.h.toFloat()); u.f("uNumLo", -kl); bind(6, "uNumL", number.tex); u.i("uPstT", pastUnit); gl.viewport(0, 0, s.w, s.h)
-    again = still == null && s.n > 1 && input.glassOnly && (holds || sceneTurn); sceneTurn = !again   // its last picture once more, under glass that has moved on
-    repeat(if (again) 0 else if (s.n == 0 || still != null) 2 else 1) {   // twice the first time, so its water mirrors this very picture
-      bind(14, "uMirT", s.b[s.i].t); gl.bindFramebuffer(Gl.FRAMEBUFFER, s.b[1 - s.i].fb); gl.discard(if (s.pos != 0) 2 else 1, false)
-      pr.use(u, k); gl.drawTriangles(3); s.i = 1 - s.i; s.n++
-      gl.activeTexture(14); gl.bindTexture(Gl.TEX2D, s.b[s.i].t); gl.generateMipmap(Gl.TEX2D)
-    }
+    bind(6, "uNumL", number.tex); u.i("uPstT", pastUnit)
+    again = still == null && f == null && s.n > 1 && input.glassOnly && (holds || sceneTurn); sceneTurn = !again   // its last picture once more, under glass that has moved on
+    repeat(if (again) 0 else if (s.n == 0 || still != null) 2 else 1) { inside(t, pr, s) }   // twice the first time, so its water mirrors this very picture
     u.f("uRes", w.toFloat(), h.toFloat()); u.f("uNumLo", 0f); gl.viewport(0, 0, w, h)
     if (past) number.past(input.past, 13) else { gl.activeTexture(13); gl.bindTexture(Gl.TEX_ARRAY, noPast) }; u.i("uPstT", 13)   // (unit 11 is the city's night photo here)
     bind(6, "uO", orbit); bind(4, "uScene", s.b[s.i].t); bind(10, "uAX", t.axis.id); bind(9, "uNumL", number.tex); bind(12, "uPos", if (s.pos != 0) s.pos else orbit); u.f("uPosOn", if (s.pos != 0) 1f else 0f); u.f("uPs", s.w.toFloat(), s.h.toFloat())
-    u.f("uSkyful", if (p.skyless) 0f else 1f); u.f("uGaps", if (p.gaps) 1f else 0f); u.f("uDet", input.detail); u.f("uMelt", 0f); bind(14, "uPrev", orbit)
+    u.f("uSkyful", if (p.skyless) 0f else 1f); u.f("uGaps", if (p.gaps) 1f else 0f); u.f("uDet", input.detail); u.f("uMelt", if (old != null) 1 - f!!.x else 0f); bind(14, "uPrev", old?.let { it.b[it.i].t } ?: orbit)
     last = s; hid = input.hidden; if (hid) return
     gl.bindFramebuffer(Gl.FRAMEBUFFER, target); gl.discard(1, target == 0); if (input.holeN == 0 || !under.ready(false)) { finish.use(u, 1f); gl.drawTriangles(3); return }
     holes.set(input, w, h); under.use(u, 1f); holes.each { x, y, a, b -> gl.only(x, h - y - b, a, b); gl.drawTriangles(3) }; finish.use(u, 1f); holes.around { x, y, a, b -> gl.only(x, h - y - b, a, b); gl.drawTriangles(3) }; gl.all()

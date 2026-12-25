@@ -30,8 +30,12 @@ class LandInput {
   /** The numbers' pictures, one a layer; a changed one is drawn again. */
   val layers = arrayOfNulls<NumText>(6); var past: List<NumText> = emptyList()
 
-  var place = 0; var sceneMs = 0.0; var lat = 56.2f; var lon = 10.2f
+  var place = 0
+  /** On the way to another place: which, and how far (0 to 1). */
+  var flyTo = -1; var flyQ = 0f
+  var sceneMs = 0.0; var lat = 56.2f; var lon = 10.2f
   var cloudSpeed = 1f       // more than 1 while the day runs by under the finger
+  var calm = false          // he wants no movement on his phone
   var moving = false        // something of the screen's moves: the land keeps the screen's pace
   var glassOnly = false     // only the glass moves: the place behind may be drawn every other time
   val holes = FloatArray(4 * HOLES); var holeN = 0   // where glass hides the land (left, top, right, bottom in the screen's pixels): it isn't finished there
@@ -46,11 +50,11 @@ class LandInput {
     for (i in all.indices) System.arraycopy(o.all[i].v, 0, all[i].v, 0, all[i].v.size)
     System.arraycopy(o.strips, 0, strips, 0, strips.size); stripN = o.stripN; stripCut = o.stripCut
     for (i in layers.indices) layers[i] = o.layers[i]
-    past = o.past; place = o.place; sceneMs = o.sceneMs; lat = o.lat; lon = o.lon; cloudSpeed = o.cloudSpeed; moving = o.moving; awake = o.awake; glassOnly = o.glassOnly; System.arraycopy(o.holes, 0, holes, 0, holes.size); holeN = o.holeN; hidden = o.hidden; stirred = o.stirred; detail = o.detail
+    past = o.past; place = o.place; flyTo = o.flyTo; flyQ = o.flyQ; sceneMs = o.sceneMs; lat = o.lat; lon = o.lon; cloudSpeed = o.cloudSpeed; calm = o.calm; moving = o.moving; awake = o.awake; glassOnly = o.glassOnly; System.arraycopy(o.holes, 0, holes, 0, holes.size); holeN = o.holeN; hidden = o.hidden; stirred = o.stirred; detail = o.detail
   }
   /** Would the land look the same with this one? (Not asked: the time of day, and where glass lies over it.) */
   fun same(o: LandInput): Boolean {
-    if (place != o.place || stripN != o.stripN || stripCut != o.stripCut || detail != o.detail || lat != o.lat || lon != o.lon || past !== o.past) return false
+    if (place != o.place || flyTo != o.flyTo || flyQ != o.flyQ || stripN != o.stripN || stripCut != o.stripCut || detail != o.detail || lat != o.lat || lon != o.lon || past !== o.past) return false
     for (i in 0 until stripN * 8) if (strips[i] != o.strips[i]) return false; for (i in layers.indices) if (layers[i] !== o.layers[i]) return false
     for (i in all.indices) if (!all[i].v.contentEquals(o.all[i].v)) return false; return true
   }

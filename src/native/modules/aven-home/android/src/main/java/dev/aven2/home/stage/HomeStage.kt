@@ -53,11 +53,27 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   private fun sunAt(h: Double) = Sky.sun(plan.base + h * LightClock.HOUR, plan.lat.toDouble(), plan.lon.toDouble(), sun).el
 
   fun set(frame: Frame = this.frame, place: Place = this.place, plan: DayPlan = this.plan, rests: FloatArray = this.rests) {
-    val was = this.plan; this.frame = frame; this.place = place; this.plan = plan; this.rests = rests; number.set(frame, place, plan.moments); before.set(frame, place, plan.moments, ofBefore); light.day(plan.base, plan.lat, plan.lon) { Sky.sun(it, plan.lat.toDouble(), plan.lon.toDouble(), sun).el }
+    val was = this.plan; this.frame = frame; if (flight == null) this.place = place; this.plan = plan; this.rests = rests; ground(); light.day(plan.base, plan.lat, plan.lon) { Sky.sun(it, plan.lat.toDouble(), plan.lon.toDouble(), sun).el }
     if (!started && plan.moments.isNotEmpty()) { started = true; track.at(plan.now); moment = plan.now; light.lite.at(light.warp(plan.hours[plan.now])); elev = sunAt(light.hour); bright = elev >= place.inkFrom; day.at(if (bright) 1f else 0f); top.at(topAt()); number.hide.to(0f, 0.75f); words.to(1f, 0.45f); glass.to(1f, 0.42f) }
     else if (was.now != plan.now && !track.dragging && track.target == was.now) track.go(plan.now, 0.8f)
     if (!list.still || list.v > last) list.at(clamp(list.v, 0f, last.toFloat())); top.to(topAt())
   }
+
+  // ---------- to the next place ----------
+  /** While he is on his way. A finger on the land makes it go twice as fast. */
+  var flight: Flight? = null; private set
+  private var hurried = false; private var rush = 0f; private var down = false
+  /** The place the number and the days before stand in: the next one as soon as there is anything of it. */
+  private fun ground() { val p = flight?.let { if (it.x > 0) it.to else it.from } ?: place; number.set(frame, p, plan.moments); before.set(frame, p, plan.moments, ofBefore) }
+  /** The next place stands ready: the land goes, the number stays. */
+  fun fly(to: Place) { shutBefore(); if (track.target != plan.now) track.go(plan.now); flight = Flight(place, to, calm).also { it.at(0f); number.flight = it }; hurried = false; rush = 0f; down = false }
+  fun hurry() { hurried = true }
+  private fun trip(dt: Float, now: Double) {
+    val f = flight ?: return; val had = f.x > 0; if (hurried) rush = min(1f, rush + dt / 0.25f); f.at(f.q + dt / Flight.LASTS * (1 + rush)); if (f.q > f.half) place = f.to; if (f.x > 0 && !had) ground()
+    if (f.q > 0.93f && !down) { down = true; feel(10); if (!calm && f.to.dry == 0f) ring(frame.w / 2, frame.y(f.to.hz) + 0.035f * frame.h, 1.5f, now) }   // set down: felt, and on water a ring goes out from under it
+    if (f.q >= 1) arrive()
+  }
+  private fun arrive() { val f = flight ?: return; flight = null; number.flight = null; number.loose.at(0f); place = f.to; ground() }
 
   // ---------- the list of widgets ----------
   private val t0 get() = frame.pillY
@@ -128,7 +144,7 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
 
   /** He has been somewhere else: it opens at now and at rest, at once. */
   fun fresh() {
-    if (!started) return; how = 0; goal = -1f; rt = 0.0; onNumber = false; least = 0; stay = false; stirred = 0.0; rings.clear(); ofBefore = -1; says = false; tips = false; there = 0.0; for (s in arrayOf(list, lazy, trail, jog, touch, pull, number.press, number.hide)) s.at(0f); for (s in arrayOf(words, glass, pill)) s.at(1f)
+    if (!started) return; arrive(); number.loose.at(0f); how = 0; goal = -1f; rt = 0.0; onNumber = false; least = 0; stay = false; stirred = 0.0; rings.clear(); ofBefore = -1; says = false; tips = false; there = 0.0; for (s in arrayOf(list, lazy, trail, jog, touch, pull, number.press, number.hide)) s.at(0f); for (s in arrayOf(words, glass, pill)) s.at(1f)
     track.dragging = false; track.at(plan.now); moment = plan.now; light.lite.at(light.warp(plan.hours[plan.now])); opened = false; looked = false; top.at(topAt())
   }
 
@@ -142,7 +158,7 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   fun tick(now: Double, wall: Double) {
     if (!started) return; val dt = if (time < 0) 0f else clamp(((now - time) / 1000).toFloat(), 0f, 0.05f); time = now; plan.hours[plan.now] = (wall - plan.base) / LightClock.HOUR
     if (!track.dragging && !stay && track.target != plan.now && now - stirred > 20000) track.go(plan.now, 0.8f)
-    lazy.aim(list.v); trail.aim(list.v); springs.step(dt); track.settle(); before(now)
+    lazy.aim(list.v); trail.aim(list.v); springs.step(dt); track.settle(); trip(dt, now); before(now)
     light.bias(Triple(place.prefix, plan.now, plan.base), plan.hours) { light(it) }
     val g = light.at(track.pos.v, track, plan.hours); val l = light.lite
     if (l.still && abs(g - l.v) < 0.01f) l.at(g) else { l.t = g; l.still = false; l.resp = if (track.dragging) 0.16f else if (track.hop != null) 0.5f else 0.42f; l.cap = if (track.dragging) 10f else if (track.hop != null) 8f else 6f; l.step(dt) }
@@ -180,11 +196,11 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   val pressing get() = how == 0
   /** How much there is of the big number, and of the words beside it: less while its own digits are on their way to a page. */
   var shown = 1f; var said = 1f
-  val moving get() = how != 0 || !springs.still || !light.lite.still || number.moving
+  val moving get() = how != 0 || flight != null || !springs.still || !light.lite.still || number.moving
   /** Rings on the water still run out, or the finger lies on the screen. */
   val alive get() = moving || rings.isNotEmpty() || touch.v > 0f
   /** Only what lies over the place moves, the place and its number stand: it may be drawn every other time. */
-  val overOnly get() = how == LIST || !list.still || !lazy.still || !trail.still || (moving && how != DAY && track.pos.still && track.hop == null && light.lite.still && pull.still && !number.moving && rings.isEmpty())
+  val overOnly get() = flight == null && (how == LIST || !list.still || !lazy.still || !trail.still || (moving && how != DAY && track.pos.still && track.hop == null && light.lite.still && pull.still && !number.moving && rings.isEmpty()))
 
   // the top of the picture held just far enough that the words read: under dark ones its shadows are lifted, under white ones its highlights are held and it darkens a little
   private val guard = floatArrayOf(0f, 0f, 0f, 0.27f)
@@ -196,7 +212,7 @@ class HomeStage(private val look: LandLook, type: Type, private val calm: Boolea
   /** Everything the land needs for this picture. s: the surface's pixels for each point. */
   fun tell(o: LandInput, s: Float, now: Double) {
     val seen = 1 - sm(16f, 84f, up); number.tell(o, s, seen, shown, pull.v); before.tell(o, s, elev)
-    o.place = place.index; o.sceneMs = plan.base + light.hour * LightClock.HOUR; o.lat = plan.lat; o.lon = plan.lon; o.cloudSpeed = if (calm) 1f else 1 + 46 * clamp(rate / 5, -1f, 1f)
+    o.place = (flight?.from ?: place).index; o.flyTo = flight?.to?.index ?: -1; o.flyQ = flight?.q ?: 0f; o.calm = calm; o.sceneMs = plan.base + light.hour * LightClock.HOUR; o.lat = plan.lat; o.lon = plan.lon; o.cloudSpeed = if (calm) 1f else 1 + 46 * clamp(rate / 5, -1f, 1f)
     o.moving = moving; o.glassOnly = overOnly; o.stirred = stirred.toLong(); o.awake = mix(24f, 8f, clamp(list.v)); val r = o.rings; r.fill(0f)
     rings.forEachIndexed { i, q -> val g = max(0.0, (now - q.t) / 1000).toFloat(); r[i * 4] = q.x * s; r[i * 4 + 1] = (frame.h - q.y) * s; r[i * 4 + 2] = g; r[i * 4 + 3] = q.a * sm(0f, 0.10f, g) * exp(-0.95f * g) * (1 - sm(3f, 4.2f, g)) }
     guard.copyInto(o.guard)

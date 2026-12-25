@@ -106,12 +106,33 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   /** data: see docs/native-app.md, "What Home is told". */
   fun set(frame: Frame, data: String) {
     if (data == had && frame === hadFrame) return; val turned = frame !== hadFrame; had = data; hadFrame = frame; kit.screen = frame.w; val o = JSONObject(data); val t = Told(o); val w = o.getJSONObject("widgets"); val order = o.getJSONArray("all").let { a -> List(a.length()) { a.getString(it) } }.filter { w.has(it) }
-    val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon)); words.set(t); coach = t.tabs[4]; stage.knows = o.optBoolean("knows", true)
+    val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon)); words.set(t); coach = t.tabs[4]; done = o.optJSONObject("finished")?.let { q -> doneAt = q.getDouble("at"); q.getString("id").takeIf { it != o.optString("flown") } }; stage.knows = o.optBoolean("knows", true)
     val had = faces.keys.toList(); val new = order.mapNotNull { k -> face(k, w.getJSONObject(k))?.let { k to it } }.toMap(); faces.keys.retainAll(new.keys); for ((k, f) in new) { f.stand(frame.top); faces.getOrPut(k) { FacePiece(k, f, this) }.face = f }; val other = faces.keys.toList() != had; day = o; number.again(o)
     pages.keys.retainAll(new.keys); for (k in new.keys) { val q = w.getJSONObject(k).optJSONArray("page"); if (q == null) pages.remove(k) else Page(kit, q, frame.w).let { g -> pages.getOrPut(k) { PagePiece(k, { faces.getValue(k).face }, g, this) }.page = g } }
     spans = new.keys.associateWith { k -> w.getJSONObject(k).optJSONArray("spans")?.let { a -> List(a.length()) { i -> a.getString(i) } } ?: emptyList() }; EditWords(o.getJSONObject("edit")).let { editBar.words = it; addRow.words = it; tray.words = it; words.doneWord = it.done }; cells.every = new.keys.toList(); tray.fresh(); if (other) built++
     val list = (o.optJSONArray("list") ?: o.getJSONArray("first")).toString(); if (other || list != from) { from = list; due = list }; if (due != null && (calm || turned)) settle() else if (turned) stage.set(rests = widgets.set(frame))
   }
+
+  // ---------- to the next place: after a workout, or when he holds the land ----------
+  /** He goes there as soon as it stands ready. after: the workout it is for, or nothing. */
+  private class Wish(val after: String?, val from: Double); private var wish: Wish? = null; private var ready = -1
+  /** The workout he has just done, until he has been taken to the next place for it. */
+  private var done: String? = null; private var doneAt = 0.0
+  /** He is off to another place: which, and after which workout. */
+  var onTrip: (String, String?) -> Unit = { _, _ -> }
+  /** The place that has to be made ready (its number, -1: none); and is he waiting for it? */
+  val ahead get() = stage.flight?.to?.index ?: if (wish != null || done != null) nextPlace else -1; val hurry get() = wish != null
+  private val nextPlace get() = (stage.place.index + 1) % places.places.size
+  /** That place stands ready to its last picture, or can't be had. */
+  fun next(place: Int, there: Boolean) { if (there) ready = place else { wish = null; done = null; stage.number.loose.to(0f) } }
+  private fun ask(after: String?, now: Double) { wish = Wish(after, now); stage.number.loose.to(1f) }
+  private fun trip(now: Double, wall: Double) {
+    if (stage.flight != null) return; if (done != null && wall - doneAt > FRESH) done = null
+    val quiet = (mine == NONE || mine == HELD) && widgets.opened == null && !cells.editing && cells.tray.v == 0f && stage.list.t == 0f && stage.list.v < 0.01f && stage.pull.v < 0.01f && stage.words.v > 0.99f; val w = wish
+    if (w != null && !quiet) { wish = null; stage.number.loose.to(0f) } else if (w == null && quiet && done != null) ask(done, now)
+    else if (w != null && ready == nextPlace && now - w.from > (if (w.after != null) 700 else 200)) { val to = places.places[ready]; ready = -1; wish = null; done = null; stage.fly(to); onTrip(to.prefix, w.after) }
+  }
+
   private var from = ""
   /** Nothing of his is open or in his hand: the list may become another one. */
   private val calm get() = !cells.editing && cells.act == null && widgets.opened == null && mine == NONE && cells.tray.v == 0f
@@ -129,7 +150,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
     val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now; if (due != null && calm) settle(); next?.let { if (widgets.opened == null) { next = null; if (it in cells.all) open(it) } }
-    stage.tick(now, wall); waited(now); atEdge(now); number.step(); widgets.step(dt, now); number.body.step(); number.digits.step(); words.step(dt, wall); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); for (p in pages.values) p.step(); close.step(); span.step(); words.under = span.o; rest()
+    stage.tick(now, wall); trip(now, wall); waited(now); atEdge(now); number.step(); widgets.step(dt, now); number.body.step(); number.digits.step(); words.step(dt, wall); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); for (p in pages.values) p.step(); close.step(); span.step(); words.under = span.o; rest()
   }
   private val used = HashSet<String>()
   /** Every face goes to the widget it stands on; of a stack that is being turned two are seen. */
@@ -152,6 +173,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
     if (cells.tray.t > 0f) { mine = TRAY; button = x > f.w - 68 && y < f.top + 92; tile = tray.press(x, y); if (button) panes.add.to(1f, 0.14f); return }
     if (y > f.bar) { mine = BAR; (if (x > f.w - 80) coachDown else barDown).to(1f, 0.14f); return }
     val high = f.top + 28 - stage.up; if (x > f.w - 68 && y > high && y < high + 64) { mine = if (cells.editing) ADD else YOU; (if (mine == ADD) panes.add else w.you).to(1f, 0.14f); return }
+    if (stage.flight != null) { stage.hurry(); mine = TRIP; button = y > f.pillY && y < f.foot && x > f.w - 112 && words.goes; return }
     if (cells.editing && addRow.hit(x, y)) { mine = ROW; w.row.to(1f, 0.14f) } else mine = LIST; if (cells.editing) w.cornerAt(x, y)?.let { stage.feel(6); grabs(it, Cells.SIZE, x, y, t); return }
     val c = if (mine == LIST) w.at(x, y) else null; cell = c; caught = !stage.list.still && abs(stage.list.v - stage.list.t) > 0.04f; minus = c != null && cells.editing && faces[c.id]?.onMinus(x, y) == true; stage.down(x, y, t, c != null || y > stage.listTop)
     if (c != null && !cells.editing) { c.press.to(1f, quick); if (!c.slid.still && c.keys.size > 1) { slides(c, x) } else { cells.resting = c; cells.pre.at(0f) } }   // a stack can be caught while it turns
@@ -172,6 +194,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   private fun out() { cell?.press?.aim(0f, slow); if (cells.resting != null) cells.pre.to(0f, slow); for (s in arrayOf(panes.add, widgets.you, widgets.row, barDown, coachDown)) s.aim(0f, slow); tray.letGo() }
   /** A finger that stays where it is: first the widget rises a little to it, then it is his to change. */
   private fun waited(now: Double) {
+    if (cell == null && mine == LIST && !moved && !cells.editing && now - t0 > 520 && y0 < stage.frame.pillY - 38 && stage.pressing && stage.list.v < 0.01f && stage.ofBefore < 0 && widgets.opened == null) { stage.feel(16); stage.leave(); mine = HELD; if (wish == null) ask(null, now); return }   // held, the land takes him on
     val c = cell ?: return; if (mine != LIST || moved || minus || c !in cells.all || stage.list.v < 0.5f) return; val far = now - t0
     if (cells.editing) { if (far > 150) { stage.feel(8); grabs(c, Cells.MOVE, lx, ly, now) }; return }
     if (far > 170 && cells.pre.t == 0f) cells.pre.to(1f, 0.44f); if (far <= 450) return; val up = 0.30f * cells.pre.v; val corner = widgets.cornerAt(lx, ly) === c; edit(c, true); grabs(c, if (corner) Cells.SIZE else Cells.MOVE, lx, ly, now, up)
@@ -194,6 +217,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
       YOU -> { if (tap) stage.shutBefore(); return if (tap) "you" else null }
       ADD, ROW -> { if (was == ROW) stage.lift(x, y, t, ok); if (tap) { w.fromRow = was == ROW; cells.openTray() } }
       BAR -> if (tap && y > f.bar - 6) return onBar(x, y, t)
+      TRIP -> if (tap && b) return "go"
       LIST -> { val still = stage.lift(x, y, t, ok); if (!still || !tap) return null
         if (stage.list.v < 0.02f) { if (stage.track.target != stage.plan.now && words.onDate(x, y)) { stage.feel(5); stage.go(stage.plan.now); return null }; val d = words.onDot(x, y); if (d >= 0) { stage.feel(5); stage.go(d); return null } }
         if (cells.editing) { if (c == null) leave(t) else if (low) cells.takeAway(c) else { stage.feel(5); cells.chosen = c }; return null }
@@ -223,8 +247,8 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   val layer get() = if (widgets.opened != null && widgets.page.t > 0f) "page" else if (cells.editing || cells.tray.t > 0f) "edit" else if (stage.list.t > 0.5f) "widgets" else if (stage.ofBefore >= 0) "past" else null
   /** He has been somewhere else: everything is put away at once, and it opens at now. */
   fun fresh() {
-    if (had.isEmpty()) return; if (mine != NONE) lift(lx, ly, last, false); if (cells.editing) leave(last); next = null; widgets.shut(); for (s in arrayOf(barDown, coachDown, panes.add, widgets.you, widgets.row)) s.at(0f); load(JSONArray(due ?: given)); due = null; val r = widgets.set(stage.frame); stage.fresh(); stage.set(rests = r)
+    if (had.isEmpty()) return; if (mine != NONE) lift(lx, ly, last, false); if (cells.editing) leave(last); next = null; wish = null; widgets.shut(); for (s in arrayOf(barDown, coachDown, panes.add, widgets.you, widgets.row)) s.at(0f); load(JSONArray(due ?: given)); due = null; val r = widgets.set(stage.frame); stage.fresh(); stage.set(rests = r)
   }
 
-  companion object { /** So far it takes words to dissolve. */ const val FADE = 13f; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3; private const val BAR = 4; private const val TRAY = 5; private const val ADD = 6; private const val ROW = 7; private const val GRAB = 8; private const val SLIDE = 9 }
+  companion object { /** So far it takes words to dissolve. */ const val FADE = 13f; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3; private const val BAR = 4; private const val TRAY = 5; private const val ADD = 6; private const val ROW = 7; private const val GRAB = 8; private const val SLIDE = 9; private const val TRIP = 10; private const val HELD = 11; /** So long after a workout it still takes him on, in ms. */ private const val FRESH = 45 * 60_000.0 }
 }

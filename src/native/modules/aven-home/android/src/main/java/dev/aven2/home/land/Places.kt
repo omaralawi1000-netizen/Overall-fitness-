@@ -72,6 +72,8 @@ class LandLook(vert: String, frag: String, places: String) {
   /** kind, how long it lasts, the shortest and longest wait (seconds) */
   val moments: Map<String, FloatArray> = j.getJSONObject("moments").let { m -> m.keys().asSequence().associateWith { m.getJSONArray(it).floats() } }
   val wood: Array<FloatArray> = j.getJSONArray("wood").let { a -> Array(a.length()) { a.getJSONArray(it).floats() } }
+  /** The clouds' colours on the way to the next place, by the height of the sun: that height; their lit tops, their shade, the air at the horizon, the glow of the sun or the moon (r g b each); how strong it glows. */
+  val clouds = j.getJSONArray("clouds").let { a -> Array(a.length()) { k -> a.getJSONArray(k).let { b -> floatArrayOf(b.getDouble(0).toFloat()) + (1..4).flatMap { b.getJSONArray(it).floats().toList() } + b.getDouble(5).toFloat() } } }
   val inkLight = j.getJSONArray("inkLight").floats(); val inkDark = j.getJSONArray("inkDark").floats(); val sunSteps = j.getJSONArray("sunSteps").floats()
   /** The program's text with what it is for written at its top. */
   fun source(defs: List<String>): String { val i = fs.indexOf('\n'); return fs.substring(0, i + 1) + "#define NL(n) (n)\n" + defs.joinToString("") { "#define $it\n" } + fs.substring(i + 1) }

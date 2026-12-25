@@ -38,6 +38,12 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   val hide = springs.spring(1f, 0.9f); val press = springs.spring(0f, 0.26f); private val change = springs.spring(0f, 0.62f)
   var frame = Frame(412f, 892f, 3f); private set
   var place = look.places[0]; private set
+  /** While he is on his way to another place. The number is lifted off the line it stood on, carried, and set down on the next one. */
+  var flight: Flight? = null
+  /** Held, or on its way in a moment: it has come off its line. */
+  val loose = springs.spring(0f, 0.42f)
+  private fun way(e: Float = 0.8f, s: Float = 0.2f, of: (Place) -> Float) = flight?.let { it.way(of(it.from), of(it.to), s, e) } ?: of(place)
+  private fun line(): Float { val b = way(if (flight?.from?.skyless == true) 0.56f else 0.8f) { frame.y(it.stand.base) }; val q = flight?.q ?: 0f; val up = max(loose.v, sm(0f, 0.14f, q)) * (1 - sm(0.70f, 0.94f, q)); return if (up == 0f && flight == null) b else frame.px(b - 10 * up) }
   private var moments: List<Moment> = emptyList(); private val texts = arrayOfNulls<NumText>(6); private val lay = intArrayOf(0, 1, 2, 3, 4); private var spare = 5; private var changing = -1
   private val labels = FloatArray(6) { 90f }; private var hidUp = false
   private val gap = FloatArray(2)   // the open place between the forest's trunks, on this screen
@@ -50,10 +56,10 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   private var drop = 0f
 
   fun set(frame: Frame, place: Place, moments: List<Moment>) {
-    val redo = frame !== this.frame || place.stand.thin != this.place.stand.thin || texts[0] == null; val moved = redo || place !== this.place
+    val redo = frame !== this.frame || place.stand.thin != this.place.stand.thin || texts[0] == null
     this.frame = frame; this.place = place; track.span = frame.span; track.side = frame.w * 0.06f
     if (redo) { changing = -1; change.at(0f); for (i in moments.indices) texts[lay[i]] = make(moments[i].number) }
-    if (moved) woods()
+    if (redo) woods()
     for (i in moments.indices) { val m = moments[i]; labels[i] = max(wide(m.unit, 27f), m.label.split('\n').maxOf { wide(it, 14f) }); if (!redo && this.moments.getOrNull(i)?.number != m.number) renumber(i, m.number) }
     this.moments = moments
   }
@@ -76,19 +82,20 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   }
   fun width(i: Int): Float { val v = texts[lay[i]]?.w ?: 200f; return if (changing == i) mix(v, texts[spare]?.w ?: v, sm(0.2f, 0.8f, change.v)) else v }
   private fun woods() {
-    val p = place; if (!p.stand.wood) return; val f = frame; val a = (f.w / f.h) / LAND_ASPECT; val y0 = f.y(p.stand.base)
+    val p = look.places.find { it.stand.wood } ?: return; val f = frame; val a = (f.w / f.h) / LAND_ASPECT; val y0 = f.y(p.stand.base)
     fun x(v: Float) = ((0.5f + (v + p.panX - 0.5f) * p.zoom - 0.5f) / min(1f, a) + 0.5f) * f.w
     for (j in 0..1) { var best = if (j == 0) -1e9f else 1e9f; val c = look.wood[j]
       for (h in floatArrayOf(0f, 0.5f, 0.95f)) { val v = ((y0 - f.cap * h) / f.h - 0.5f) / max(1f, a) + 0.5f; val t = (v - p.hz) / p.zoom + p.hz - p.panY - 0.5f; val e = x(c[0] + c[1] * t + c[2] * t * t + c[3] * t * t * t); best = if (j == 0) max(best, e) else min(best, e) }
       gap[j] = if (j == 0) best else best - 1 }
   }
   /** A long number, 1,947, is a little smaller, so it stays in the middle with its words beside it; so is one wider than the gap between the trunks. */
-  private fun fit(i: Int): Float { val s = place.stand; val w = ink(i, true) - ink(i, false); val most = if (s.wood) gap[1] - gap[0] - 4 else 0.56f * frame.w; return min(1f, min(max(most / w, if (s.wood) 0.70f else 0f), (frame.y(s.base) - frame.head - 14) / frame.cap)) }
+  private fun fit(i: Int) = way { fit(i, it.stand) }
+  private fun fit(i: Int, s: Place.Stand): Float { val w = ink(i, true) - ink(i, false); val most = if (s.wood) gap[1] - gap[0] - 4 else 0.56f * frame.w; return min(1f, min(max(most / w, if (s.wood) 0.70f else 0f), (frame.y(s.base) - frame.head - 14) / frame.cap)) }
   /** 1: its words stand on one line above it, where a cliff leaves no calm place beside it. */
-  fun above(v: Float = small) = (1 - sm(0.1f, 0.9f, v)) * place.stand.lab
+  fun above(v: Float = small) = (1 - sm(0.1f, 0.9f, v)) * way(0.75f, 0.3f) { it.stand.lab }
   fun x(i: Int, k: Float = size, v: Float = small): Float {
-    val s = place.stand; val l = ink(i, false); val r = ink(i, true); val f = frame; val wood = if (s.wood) 1f else 0f
-    return max(20 - l * k, min((mix(f.w, gap[0] + gap[1], wood * (1 - v)) - (l + r) * k) / 2 + mix(s.dx, s.dxs, v) * f.w, mix(0.96f, 0.92f, sm(-4f, 2f, elev)) * f.w - mix(labels[i] + 13, 0f, above(v)) - width(i) * k))   // by day the sun keeps its place beside the words
+    val l = ink(i, false); val r = ink(i, true); val f = frame; val wood = way { if (it.stand.wood) 1f else 0f }
+    return max(20 - l * k, min((mix(f.w, gap[0] + gap[1], wood * (1 - v)) - (l + r) * k) / 2 + way { mix(it.stand.dx, it.stand.dxs, v) } * f.w, mix(0.96f, 0.92f, sm(-4f, 2f, elev)) * f.w - mix(labels[i] + 13, 0f, above(v)) - width(i) * k))   // by day the sun keeps its place beside the words
   }
   private var elev = 0f
 
@@ -104,7 +111,7 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   /** elev: how high the sun is; up: how far the title and the words have gone up with the list; carry: how far a widget has pushed it (0 big, 1 small). */
   fun step(elev: Float, up: Float, carry: Float) {
     this.elev = elev; if (changing >= 0 && (change.still || abs(track.slot(changing) - track.pos.v) >= 0.5f)) endChange()
-    val f = frame; val s = place.stand; val c = f.cap; val base = f.y(s.base); val low = if (s.front) base else f.y(s.low); drop = low - base + c * 1.03f; rest = base
+    val f = frame; val s = place.stand; val c = f.cap; val base = line(); drop = (if (s.front) 0f else f.y(s.low) - f.y(s.base)) + c * 1.03f; rest = base
     val near = track.near; val v = if (carry < 0.003f) 0f else ease(carry); small = if (v < 0.003f) 0f else v
     size = mix(fit(near), SMALL, small); foot = (if (small == 0f) base else mix(base, f.head + HANG + c * SMALL, small)) - up
     if (hide.v > 0.99f) hidUp = hide.t == 0f else if (hide.v < 0.0002f) hidUp = false
@@ -134,7 +141,8 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
     tell(o, a, o.skyA, o.numA, s, y, y0, seen, strength, bw, bh); tell(o, b, o.skyB, o.numB, s, y, y0, seen, strength, bw, bh)
     val lift = 1 - sm(0f, 0.04f * f.h, rest - foot); fun t4(v: FloatArray, a: Float, b: Float, c: Float, d: Float) { v[0] = a; v[1] = b; v[2] = c; v[3] = d }
     t4(o.skyW, if (a.on) a.text!!.w * s else 1f, if (b.on) b.text!!.w * s else 1f, bh, rest * s); o.mir[0] = rest * s; o.mir[1] = lift; o.mir[2] = sm(0.35f, 1f, small)
-    t4(o.numF, if (st.front) 1f else 0f, (foot + 0.2f * c * sm(0.5f, 1f, small)) * s, st.soft * (1 - sm(0f, 0.35f, small)) * f.h * s, st.mir * (1 - 0.9f * sm(0f, 0.6f, pull))); o.numFy[0] = if (st.behind > 0) f.y(st.behind) * s else 1e6f
+    val low = flight?.let { it.x > 0 && foot > f.y(it.to.hz) } == true   // carried up from below where the next place's land begins: until it is past it, that land isn't in front of it
+    t4(o.numF, if (st.front || low) 1f else 0f, (foot + 0.2f * c * sm(0.5f, 1f, small)) * s, (if (st.soft == 0f) 0f else flight?.let { mix(min(0.012f, st.soft), st.soft, 1 - it.gone) } ?: st.soft) * (1 - sm(0f, 0.35f, small)) * f.h * s, st.mir * (1 - 0.9f * sm(0f, 0.6f, pull))); o.numFy[0] = if (st.behind > 0) f.y(st.behind) * s else 1e6f
     o.numW[0] = if (a.on) a.text!!.w * s * size else 1f; o.numW[1] = if (b.on) b.text!!.w * s * size else 1f; o.numW[2] = (if (place.prefix == "sf") mix(f.pillY - 78, 0.50f * f.h, sm(0f, 0.6f, pull)) else if (st.mir > 0) -1f else 0f) * s   // only the salt flat has open sky in its water; elsewhere just scraps of the number would show
     val gold = sm(-3f, 1f, elev) * (1 - sm(4f, 9f, elev)); val nt = sm(0f, -7f, elev)
     for (j in 0..2) o.numInk[j] = mix(mix(1f, GOLD[j], gold), NIGHT[j], nt)

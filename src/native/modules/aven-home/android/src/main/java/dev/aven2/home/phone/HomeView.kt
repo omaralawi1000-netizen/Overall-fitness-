@@ -63,6 +63,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     override fun behind(b: Behind) { behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation() } }
     override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); post { onLand() } } }
     override fun picture(begun: Long, done: Long, chip: Long) { watcher?.picture(begun, done, chip) }
+    override fun next(place: Int, ready: Boolean) { post { screen.next(place, ready); asked = -2; if (!ready) prepare(); wake() } }
     override fun failed(e: Throwable) { post { onFail(e) } }
   })
   /** For measuring. */
@@ -77,6 +78,10 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   var onTip: () -> Unit get() = screen.stage.onTip; set(f) { screen.stage.onTip = f }
   /** at: the moment its words are about; dark: they are dark, on a bright place; layer: what stands open over the land (HomeScreen.layer). */
   data class Standing(val at: Int, val dark: Boolean, val layer: String?)
+  /** He is off to another place (its two letters), after this workout or none: to be told again as "place" and "flown". */
+  var onTrip: (String, String?) -> Unit by screen::onTrip
+  private var asked = -1; private var hurried = false
+  private fun prepare() { val a = screen.ahead; val h = screen.hurry; if (a != asked || h != hurried) { asked = a; hurried = h; land.prepare(a, h) } }
   /** What stands on it has changed for those around it. */
   var onStands: (Standing) -> Unit = {}
   /** This phone can't draw it. */
@@ -104,7 +109,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private fun fit() {
     if (width == 0 || height == 0 || data.isEmpty()) return; val f = frame ?: Frame(width / density, height / density, density, max(0f, topInset / density - 23), bottomInset / density).also { frame = it }; screen.set(f, data)
     if (built != screen.built) { built = screen.built; faces.removeAllViews(); for (q in screen.faces.values) faces.addView(PieceView(q)); faces.addView(PieceView(screen.addRow)) }
-    wake()
+    prepare(); wake()
   }
   override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { frame = null; fit() }
   override fun onMeasure(ws: Int, hs: Int) { setMeasuredDimension(MeasureSpec.getSize(ws), MeasureSpec.getSize(hs)); for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)) }
@@ -117,7 +122,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private fun next() { if (Build.VERSION.SDK_INT >= 33) clock.postVsyncCallback(timed!!); clock.postFrameCallback(this) }
   override fun doFrame(t: Long) {
     if (!shown || width == 0) { ticking = false; return }
-    val now = t / 1e6; screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); show(); land.soft = screen.panes.soft; Standing(screen.stage.moment, screen.stage.wanted, screen.layer).let { if (it != stands) { stands = it; onStands(it) } }; land.hand(meant) { o -> screen.tell(o, density, now, glassInLand) }
+    val now = t / 1e6; screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); show(); land.soft = screen.panes.soft; Standing(screen.stage.moment, screen.stage.wanted, screen.layer).let { if (it != stands) { stands = it; onStands(it) } }; land.hand(meant) { o -> screen.tell(o, density, now, glassInLand) }; prepare()
     if (screen.resting) { ticking = false; postDelayed(soon, 1000) } else next()   // at rest it only looks once a second whether the day has gone on
   }
   /** For tries: another time of day than the real one, in ms ahead of it. */
