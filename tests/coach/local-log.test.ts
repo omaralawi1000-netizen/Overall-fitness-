@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { coachChat, type Kept } from '../../src/coach/chat';
 import { readProposal } from '../../src/coach/actions';
 import { newTalk, send } from '../../src/coach/send';
+import { removeFoods } from '../../src/food/log';
 import type { Engine } from '../../src/engine/engine';
 import type { AnyRecord, FoodLog } from '../../src/engine/model';
 import type { Op } from '../../src/engine/plan';
@@ -42,6 +43,18 @@ describe('plain logs the phone reads itself', () => {
     expect(r.did).toHaveLength(1);
     expect(of('food')).toMatchObject([{ day: TODAY, grams, dataSource: 'reference', estimated: false }]);
     expect(r.labels[0]).toMatch(/kcal/);
+  });
+
+  it('a breakfast told to the Coach, cleared on Food, comes back whole with Undo', async () => {
+    const { e, say, of } = await setup({ noKey: true });
+    await say('60 g oats and 200 g skyr');
+    const before = of('food');
+    expect(before).toHaveLength(2);
+    const { id, result } = e.run(removeFoods(before));
+    expect((await result).status).toBe('saved');
+    expect(of('food')).toHaveLength(0);
+    expect((await e.undo(id)).status).toBe('saved');
+    expect(of('food').map((f) => [f.id, f.nutrients.kcal]).sort()).toEqual(before.map((f) => [f.id, f.nutrients.kcal]).sort());
   });
 
   it.each([

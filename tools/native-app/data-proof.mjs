@@ -805,9 +805,15 @@ function thursday() {
     if (!menu || !closed || !food) return { ok: false, detail: { menu, closed, food } };
     open();
     tap('Clear breakfast');
-    // The note stands ten seconds, and a list of what is on the screen can take longer than that here (both first runs pressed
-    // when it had gone), so its button is found in the picture instead
-    const t0 = Date.now(), undo = darkButton(0.7, 0.83);
+    // The note stands ten seconds, and listing what is on the screen can take that long here, so its button is found in the
+    // picture: standing still in two in a row (it rises first), no wider than a button
+    const t0 = Date.now();
+    let undo = null;
+    for (let i = 0, was = null; i < 6 && !undo; i++) {
+      const at = darkButton(0.7, 0.83);
+      if (at && was && at.run < screenW * 0.4 && Math.abs(at.y - was.y) <= 4 && Math.abs(at.x - was.x) <= 4) undo = at;
+      was = at;
+    }
     if (undo) sh(`input tap ${undo.x} ${undo.y}`);
     const ms = Date.now() - t0;
     picture('2-breakfast-back');

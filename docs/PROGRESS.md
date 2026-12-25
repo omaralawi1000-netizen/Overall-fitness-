@@ -262,6 +262,10 @@ His words are in `docs/taste-log.md` (22:37). **Pictures only, nothing in the ap
     - **The Coach, its settings and its memory** close on the same spring as every other sheet; they started slowly and sped up, the only ones that did. A long memory list was half in sight when it opened and blinked away at the end.
     - **A note thrown down** goes on down; it turned round and came up while it faded.
     - The workout's summary touched while it closes goes on closing (from `6eb33ab9` it would have come back up).
+    **`175758db` on GitHub's phone** (run 51718726990): 10, 10, 26 and 35 of 37. The still finger is proven (the page stopped at 917 of 1080 and went on, twice), and so is the double tap on "Log set". Still red: the cleared breakfast after
+      "Undo", and the later count that misses it. Clearing and taking back the same breakfast works in a test of the app's own logic (`tests/coach/local-log.test.ts`), so it is either the note gone before the slow machine pressed it, or the
+      button itself. The step now finds the button in the picture, presses within a second or two and writes down how long it took: if it is red again, it is the app.
+    **The Coach's first talk is in this app** (PR #223 at `42029064`; its own story at the top of this file). What to try: step 43 in `docs/native-app.md`.
     The other red one, "no freeze", was the test: after the restart it opened Aven 40 s in, with Android still starting (load 33).
     It took the load's mean of the last minute for quiet. It now waits at least 100 s.
     After one set of pull-ups at +20 kg × 6 the next workout asked for +12.5 kg × 8: not from the rep range, but because a workout with under half its sets done was always looked past. Now a first set heavier and stronger than asked
