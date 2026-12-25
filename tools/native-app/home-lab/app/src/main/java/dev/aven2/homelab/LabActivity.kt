@@ -117,7 +117,7 @@ class LabActivity : Activity() {
     // his weight: the plus, the wheel both ways, the keys, and pulled back into its widget
     then(1500) { m.part("weigh"); f.go(listOf(Finger.At(0f, px, py), Finger.At(60f, px, py))) {} }
     val wx = w * .72f; val wy = h - 250; then(1100) { f.go(listOf(Finger.At(0f, wx, wy + 40), Finger.At(180f, wx, wy - 90))) {} }; then(1600) { f.go(listOf(Finger.At(0f, wx, wy - 60), Finger.At(900f, wx, wy + 60), Finger.At(1500f, wx, wy - 40))) {} }
-    then(2300) { f.go(listOf(Finger.At(0f, wx, wy), Finger.At(60f, wx, wy))) {} }; then(1000) { f.go(listOf(Finger.At(0f, w * .4f, h - 455), Finger.At(260f, w * .4f, h - 150))) {} }
+    then(2300) { f.go(listOf(Finger.At(0f, wx, h - 280), Finger.At(60f, wx, h - 280))) {} }; then(1000) { f.go(listOf(Finger.At(0f, w * .4f, h - 455), Finger.At(260f, w * .4f, h - 150))) {} }
     then(1500) { m.part("still") }; then(8000) { m.part("end"); tell(m.result()) }
     var at = 0L; for ((wait, s) in steps) { at += wait; hand.postDelayed(s, at) }
   }

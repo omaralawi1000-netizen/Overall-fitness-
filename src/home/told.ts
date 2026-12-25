@@ -148,7 +148,7 @@ function weight(d: Day, h: HomeDay): TrendTold | EmptyTold {
 /** Held up against a week ago, or the last time before today when there is none from then; and against where the line begins, when that is some weeks back. */
 function weigh(d: Day, shown: string[], kg: (day: string) => number): WeighTold {
   const { L } = d, own = (x: number) => Math.round(kgToDisplay(x, d.unit) * 10) / 10, ago = shown.map((x) => diffDays(d.key, x)), since = (i: number) => shortDate(d, shown[i]);
-  const week = ago.reduce((a, n, i) => (n >= 5 && n <= 10 && (a < 0 || Math.abs(n - 7) <= Math.abs(ago[a] - 7)) ? i : a), -1), before = ago.findLastIndex((n) => n > 0), near = week < 0 ? before : week;
+  const week = ago.reduce((a, n, i) => (n >= 5 && n <= 10 && (a < 0 || Math.abs(n - 7) <= Math.abs(ago[a] - 7)) ? i : a), -1), before = ago.reduce((a, n, i) => (n > 0 ? i : a), -1), near = week < 0 ? before : week;
   const said = (i: number, now: string, then: string) => ({ i, down: L(`Down % ${now}`, `% ned ${now}`), up: L(`Up % ${now}`, `% op ${now}`), same: L(`Same as ${then}`, `Samme som ${then}`) });
   return { least: Math.ceil(kgToDisplay(30, d.unit) * 10) / 10, most: Math.floor(kgToDisplay(300, d.unit) * 10) / 10, mark: L('.', ','), was: shown.map((x) => own(kg(x))), against: [
     ...(near < 0 ? [] : [near === week ? said(near, L('this week', 'på en uge'), L('last week', 'for en uge siden')) : said(near, L(`since ${since(near)}`, `siden ${since(near)}`), since(near))]),

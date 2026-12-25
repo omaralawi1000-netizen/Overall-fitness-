@@ -178,7 +178,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   }
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
-    val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now; if (due != null && calm) settle(); if (just >= 0 && now - justAt > 6000) { just = -1; again() }; next?.let { if (widgets.opened == null && !widgets.weigh.up) { next = null; if (it in cells.all) open(it) } }
+    val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now; if (due != null && calm) settle(); if (just >= 0 && now - justAt > 10000) { just = -1; again() }; next?.let { if (widgets.opened == null && !widgets.weigh.up) { next = null; if (it in cells.all) open(it) } }
     stage.tick(now, wall); trip(now, wall); waited(now); atEdge(now); number.step(); widgets.step(dt, now); number.body.step(); number.digits.step(); words.step(dt, wall); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); weigh.step(now); for (p in pages.values) p.step(); close.step(); span.step(); words.under = span.o; rest()
   }
   private val used = HashSet<String>()
