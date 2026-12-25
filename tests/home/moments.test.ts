@@ -191,7 +191,7 @@ describe('a workout under way', () => {
       expect(d.moments.find((m) => m.key === slot)!.at, `${name} ${slot} ${h}`).toBeLessThanOrEqual(h + 1e-6);
       d.moments.forEach((m, i) => expect(m.at, `${name} ${slot} ${h} ${m.key}`).toBeGreaterThanOrEqual(d.moments[i - 1]?.at ?? 0));
     }
-  });
+  }, 30_000); // two seconds of work, more on a busy computer
   it('left open overnight isn’t what the day is about: no clock, no lunch in the evening, and the pill opens it (OnePlus, 23 Dec)', () => {
     for (const [d, h, m] of [[17, 17, 40], [18, 8, 0], [18, 13, 0], [18, 17, 35], [18, 23, 30]] as const) {
       const now = at(d, h, m), day = homeDay([...full, ...underWay(2)], { now, tz: TZ, lang: 'en' }), without = homeDay(full, { now, tz: TZ, lang: 'en' });

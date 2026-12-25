@@ -28,14 +28,15 @@ class SmallPiece(private val screen: HomeScreen) : Piece() {
     return SmallTold(o.getString("what"), o.getString("title"), o.getString("sub"), o.getString("ok"), all(c) { i -> c!!.getJSONObject(i).let { SmallTold.Chip(it.getString("id"), it.getString("name"), it.getInt("at")) } }, o.optInt("pick"),
       all(a) { i -> a.getJSONObject(i).let { m -> val r = m.getJSONArray("rows"); WheelTold(m.getString("name"), m.getInt("least"), m.getInt("step"), all(r) { r.getString(it) }, m.getInt("at"), m.optBoolean("turns")) } }, all(s) { i -> s!!.getJSONArray(i).let { it.getString(0) to it.getString(1) } })
   }
-  /** What there is to pick stands in one row, or in two that are about equally long; a name that is too long for that ends in "…". */
+  /** What there is to pick stands in as few rows as it fits in, all about equally long; a name that is too long for half a row, or for the whole of its own, ends in "…". */
   fun lay(t: SmallTold): SmallLay {
     var top = 68f; val out = ArrayList<FloatArray>()
     if (t.chips.isNotEmpty()) {
       val n = t.chips.size; fun long(k: IntRange) = k.sumOf { (names[it].w + 2 * PAD).toDouble() }.toFloat() + GAP * (k.count() - 1)
       names = t.chips.map { kit.words(it.name, "chip") }; if (long(0 until n) > room) names = t.chips.map { kit.cut(it.name, "chip", (room - GAP) / 2 - 2 * PAD) }
-      val at = if (long(0 until n) <= room) n else (1 until n).filter { long(0 until it) <= room && long(it until n) <= room }.minByOrNull { abs(long(0 until it) - long(it until n)) } ?: n
-      for (k in listOf(0 until at, at until n)) { if (k.isEmpty()) continue; val even = (room - GAP * (k.count() - 1)) / k.count(); val same = k.all { names[it].w + 2 * PAD <= even }; val more = (room - long(k)) / k.count(); var x = SIDE; for (i in k) { val b = if (same) even else names[i].w + 2 * PAD + more; out.add(floatArrayOf(x, top, b, 44f)); x += b + GAP }; top += 44 + GAP }
+      /** From this one on in so many rows, the longest of them as short as it can be; null: that doesn't fit. */
+      fun rows(i: Int, r: Int): List<IntRange>? = if (r == 1) listOf(i until n).takeIf { long(i until n) <= room } else (i + 1..n - r + 1).filter { long(i until it) <= room }.mapNotNull { j -> rows(j, r - 1)?.let { listOf(i until j) + it } }.minByOrNull { all -> all.maxOf { long(it) } }
+      for (k in (1..n).firstNotNullOf { rows(0, it) }) { if (k.count() == 1) names = names.mapIndexed { i, w -> if (i == k.first) kit.cut(t.chips[i].name, "chip", room - 2 * PAD) else w }; val even = (room - GAP * (k.count() - 1)) / k.count(); val same = k.all { names[it].w + 2 * PAD <= even }; val more = (room - long(k)) / k.count(); var x = SIDE; for (i in k) { val b = if (same) even else names[i].w + 2 * PAD + more; out.add(floatArrayOf(x, top, b, 44f)); x += b + GAP }; top += 44 + GAP }
       top += 4
     }
     return SmallLay(out, top, top + Small.WHEELS + (if (t.sums.isEmpty()) 0f else 30f) + 70)
