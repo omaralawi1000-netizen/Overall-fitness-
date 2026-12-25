@@ -98,7 +98,7 @@ it('any other failure of the Coach is still a failure, and what is no answer sta
   const p = await friend('en');
   await p.say('Lose fat');
   // nobody there to answer it: said plainly, and the question stands there again
-  expect(await p.say('what is a superset?')).toMatchObject({ ask: 'name', text: expect.stringMatching(/once I’m connected\. What should I call you\?$/u) });
+  for (const q of ['what is a superset?', 'what is a superset']) expect(await p.say(q)).toMatchObject({ ask: 'name', text: expect.stringMatching(/once I’m connected\. What should I call you\?$/u) });
 });
 it('the match on Sunday is in the week too, at no made-up time', async () => {
   const p = await friend('da');
@@ -283,4 +283,10 @@ it('left half way, Home knows where: before the week, with the week waiting, wit
   await p.say('Jonas', 'Nothing right now', 'Tuesday, Friday', 'an hour', 'In a gym', 'Never', 'No, nothing'); expect(at()).toBe('week');
   await p.add(); expect([at(), at(3)]).toEqual(['rest', undefined]);
   await p.say('skip', 'skip', 'No', 'skip', 'skip', 'skip'); expect(at()).toBeUndefined();
+});
+it('Danish written in an English app stays Danish: the week, the button and what comes after it', async () => {
+  const p = await friend('en');
+  const week = await p.say('tabe fedt og sove bedre', 'sofie, og jeg er 31', 'jeg spiller badminton', 'Mandag, Torsdag', 'to gange om ugen', 'Cirka en halv time', 'Hjemme med vægte', 'Aldrig', 'Min ryg');
+  expect(week).toMatchObject({ card: { week: [{ day: 'Mandag' }, { day: 'Tirsdag' }, { day: 'Torsdag' }, { day: 'Fredag' }] } });
+  const next = await p.add(); expect(next.text).toMatch(/^Så er din uge på plads/u); expect(p.chat.picks(next.id)).toMatchObject({ lang: 'da' });
 });

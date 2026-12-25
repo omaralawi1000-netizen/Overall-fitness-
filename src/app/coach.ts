@@ -143,7 +143,9 @@ function drawCo(m: Msg, anim = true) {
   const did = a.did.map((d) => `<div class="did${d.undone ? ' undone' : ''}${d.fresh ? ' new' : ''}"><i>${ICON.check}</i><span>${esc(d.label)}</span></div>`).join('');
   const src = (a.sources ?? []).map((s) => `<span class="src">${esc(s)}</span>`).join('')
     + (a.web?.src ?? []).filter((s) => publicLink(s.url)).map((s) => `<a class="src web" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><b>${s.n}</b>${esc(siteOf(s.url))}</a>`).join('');
-  el.innerHTML = `<div class="card"><div class="txt">${isFresh ? words2(cardText(m)) : cites(esc(cardText(m)))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
+  // this page draws no rows: a week, and the end of the first talk, stand in the words
+  const said = a.talk ? m.text : cardText(m);
+  el.innerHTML = `<div class="card"><div class="txt">${isFresh ? words2(said) : cites(esc(said))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
     <div class="tools">
       ${a.did.filter((d) => !d.undone).map((d) => `<button class="tbtn" data-undo="${esc(d.actionId)}">${t('undo')}</button>`).join('')}
       ${a.offer && !a.offer.applied ? `<button class="tbtn solid" data-apply>${esc(offerLabel(a.offer.label, a.lang ?? LANG))}</button>` : ''}

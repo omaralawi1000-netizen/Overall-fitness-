@@ -21,7 +21,7 @@ import { photoText, saidWith } from '../../coach/photo';
 import { dismissibleCheckIns } from '../../coach/check-in';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
 import { looksLikeBraveKey, publicLink, siteOf } from '../../coach/search';
-import { dataCounts, greeting, offerLabel, openLabel } from '../../coach/words';
+import { CHAT_WORDS, dataCounts, greeting, offerLabel, openLabel } from '../../coach/words';
 import { memoryPeriod } from '../../engine/derived';
 import { dayKeyAt, deviceTz } from '../../engine/time';
 import { Glass, GlassBackdrop } from '../ui/Glass';
@@ -333,7 +333,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
                     </Press>
                   )}
                   <TextInput
-                    value={draft} onChangeText={setDraft} multiline placeholder={t(shot ? 'photoAsk' : meeting && asks ? (asks.picks.length ? 'phPick' : 'phType') : 'ph')} placeholderTextColor={ink.soft}
+                    value={draft} onChangeText={setDraft} multiline placeholder={meeting && asks && !shot ? CHAT_WORDS[asks.lang][asks.picks.length ? 'phPick' : 'phType'] : t(shot ? 'photoAsk' : 'ph')} placeholderTextColor={ink.soft}
                     style={[st.input, { color: ink.ink }]} accessibilityLabel={t('ph')}
                   />
                   <Press on="fixed" label={t('send')} onPress={send} style={[st.sendB, { backgroundColor: ink.button, opacity: (draft.trim() || shot) && !wait && !taking ? 1 : 0.35 }]}>
@@ -374,7 +374,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
                 canMore={chat.canMore(m.id)} canThinkDeeper={chat.canThinkDeeper(m.id)} moreOn={moreOn === m.id}
                 why={why === m.id} on={on} />)}
 
-        {asks && !wait && !err && !needKey && !(greeted && back) && <Picks key={msgs.at(-1)!.id} q={asks} ink={ink} fill={fill} t={t} onSay={(x) => void talkTo(x)} />}
+        {asks && !wait && !err && !needKey && !(greeted && back) && <Picks key={msgs.at(-1)!.id} q={asks} ink={ink} fill={fill} onSay={(x) => void talkTo(x)} />}
 
         {/* somebody new meets the first question and nothing else: no key, no file. Their data is one tap away for who has it */}
         {greeted && noData && !wait && !needKey && (back
@@ -496,7 +496,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
       )}
       <Rise on={rise} delay={after + 60} style={st.tools}>
         {!beside && undoable.map((d) => <Pill key={d.actionId} label={t('undo')} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
-        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? t('putIn') : offerLabel(a.offer.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
+        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? CHAT_WORDS[a.lang ?? s.lang()].putIn : offerLabel(a.offer.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
         {a.open && <Pill solid={!!a.talk?.end || a.first === 'start:go'} label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}
         {canThinkDeeper && (
           <Pill solid={a.fellBack} label={t('thinkDeeper')} ink={ink} onPress={() => on.thinkDeeper(m)} />
@@ -522,15 +522,16 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
 }
 
 /** The answers to a question of the first talk, to tap instead of type: one at once, or several and then Send. */
-function Picks({ q, ink, fill, t, onSay }: { q: NonNullable<ReturnType<Session['chat']['picks']>>; ink: Ink; fill: Fill; t: T; onSay: (x: string) => void }) {
-  const [on, setOn] = useState<string[]>([]);
+function Picks({ q, ink, fill, onSay }: { q: NonNullable<ReturnType<Session['chat']['picks']>>; ink: Ink; fill: Fill; onSay: (x: string) => void }) {
+  // in the language of the question, which is the one they write in
+  const [on, setOn] = useState<string[]>([]), w = CHAT_WORDS[q.lang];
   const tap = (x: string) => (q.many ? setOn((was) => (was.includes(x) ? was.filter((y) => y !== x) : [...was, x])) : onSay(x));
   return (
     <Rise style={{ gap: 12 }}>
       {q.picks.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{q.picks.map((x) => <Pill key={x} label={x} solid={on.includes(x)} ink={ink} fill={fill} onPress={() => tap(x)} />)}</View>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {on.length > 0 ? <Pill solid label={t('send')} ink={ink} onPress={() => onSay(q.picks.filter((x) => on.includes(x)).join(', '))} /> : <Pill label={t('skipIt')} ink={ink} fill={fill} onPress={() => onSay(t('skipIt'))} />}
-        {q.start && !on.length && <Pill label={t('justStart')} ink={ink} fill={fill} onPress={() => onSay(t('justStart'))} />}
+        {on.length > 0 ? <Pill solid label={w.send} ink={ink} onPress={() => onSay(q.picks.filter((x) => on.includes(x)).join(', '))} /> : <Pill label={w.skipIt} ink={ink} fill={fill} onPress={() => onSay(w.skipIt)} />}
+        {q.start && !on.length && <Pill label={w.justStart} ink={ink} fill={fill} onPress={() => onSay(w.justStart)} />}
       </View>
     </Rise>
   );

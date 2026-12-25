@@ -118,6 +118,21 @@ jobs:
           bash "$RUNNER_TEMP/boot.sh" swangle
       - name: Start-up test
         run: node tools/native-app/data-proof.mjs emulator-5554 start "$RUNNER_TEMP/aven-test.apk"
+      # somebody new, with no key: every question of the Coach's first talk on the screen, with a picture of each
+      - name: The Coach's first talk, as three friends
+        if: success() || failure()
+        run: node tools/native-app/data-proof.mjs emulator-5554 friends "$RUNNER_TEMP/aven-test.apk"
+      - name: Keep the pictures of the first talk
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friends-results
+          path: |
+            ${{ runner.temp }}/aven-proofs/data-proof-friends-*/results.json
+            ${{ runner.temp }}/aven-proofs/data-proof-friends-*/log.txt
+            ${{ runner.temp }}/aven-proofs/data-proof-friends-*/*.png
+          retention-days: 7
+          if-no-files-found: ignore
       # a pretend watch app writes made-up numbers into the phone's real Health Connect (tools/native-app/fake-watch/)
       - name: The watch's numbers in, weight and food out
         if: success() || failure()

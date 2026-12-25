@@ -217,7 +217,7 @@ export function coachChat(o: ChatOptions) {
       const a = card(id);
       if (!a?.offer || a.offer.applied) return { ok: false as const, reason: '' };
       const e = o.engine();
-      const lang = o.lang();
+      const lang = tongue();
       const c = check(a.offer.proposal, 'command', {
         records: e.allRecords(), now: now(), tz: o.tz(), lang,
         workoutDeadline: a.offer.workoutScope?.deadlineAt,
@@ -243,9 +243,11 @@ export function coachChat(o: ChatOptions) {
       return { ok: true as const };
     });
 
+  /** While the Coach gets to know them it goes on in the language they write, also where the app speaks first or a button was tapped. */
+  const tongue = () => (talk.met && !talk.met.done && !talk.guest ? turnLanguage('', o.lang(), talk.convo) : o.lang());
   /** Words of the Coach's that need no AI: into the talk like an answer. */
   const says = (text: string, first: string, ask?: Mark, offer?: Offer, drawn?: TalkCard): Msg => {
-    const m: Msg = { id: newId('c'), role: 'co', text, at: now(), a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did: [], ...(offer ? { offer } : {}), ...(ask ? { ask } : {}), ...(drawn ? { talk: drawn } : {}), ...(ask === 'done' || first === 'start:go' ? { open: 'home' as const } : {}), slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang: o.lang(), first } };
+    const m: Msg = { id: newId('c'), role: 'co', text, at: now(), a: { tier: 'quick', model: 'on-device', said: '', earlier: [], facts: '', did: [], ...(offer ? { offer } : {}), ...(ask ? { ask } : {}), ...(drawn ? { talk: drawn } : {}), ...(ask === 'done' || first === 'start:go' ? { open: 'home' as const } : {}), slips: [], retried: false, fellBack: false, usd: 0, ms: 0, lang: tongue(), first } };
     last = null;
     if (ask || talk.met) talk.met = metAfter(o.engine().allRecords(), talk.met, { ...(ask ? { ask } : {}), wrote: false }, todayKey());
     talk.convo = [...talk.convo, { role: 'coach' as const, text }].slice(-24);
@@ -256,7 +258,7 @@ export function coachChat(o: ChatOptions) {
   /** Their first week was tapped in: the talk goes on by itself, else it would stand still there. After the last question it ends on what it all became. */
   const goOn = (week: boolean) => {
     if (talk.met?.open) return; // its question came with the button and still stands there
-    const records = o.engine().allRecords(), lang = o.lang(), x = toAsk(records, talk.met), q = x?.going && x.week && nextQuestion(records, talk.met, lang), da = lang === 'da';
+    const records = o.engine().allRecords(), lang = tongue(), x = toAsk(records, talk.met), q = x?.going && x.week && nextQuestion(records, talk.met, lang), da = lang === 'da';
     if (q) says(`${da ? 'Så er din uge på plads. Nu det, der gør den til din.' : 'Your week is set. Now the things that make it yours.'} ${q.text}`, `start:${q.topic}`, q.topic);
     // the button was the last of it, or they only wanted to start: what they have now, and what comes first
     else if (x?.week && (x.going ? !x.left.length : week && talk.met?.later && talk.met.day === todayKey())) {
@@ -285,7 +287,7 @@ export function coachChat(o: ChatOptions) {
     if (talk.guest || busy || tail?.waiting || was.day === today || e.all('settings')[0]?.coachFirst === 'off') return null;
     // a question of an answer from a moment ago is still on the table, a button of it a while longer
     if (tail && now() - tail.at < (talk.pending.length || talk.askedAmount ? 6 : 0.5) * 3_600_000) return null;
-    const lang = o.lang(), env = { today, now: now(), tz: o.tz(), lang };
+    const lang = tongue(), env = { today, now: now(), tz: o.tz(), lang };
     let records = e.allRecords();
     const made = (steps: PlanStep[]) => { const x = planSteps(records, steps, env); return 'ops' in x ? x : undefined; };
     // without the AI a question of its own would lead nowhere: only what the phone can do or say by itself
@@ -312,19 +314,19 @@ export function coachChat(o: ChatOptions) {
 
   /** The week a change would leave them with, for its card; undefined when the change makes no whole week. */
   const weekOf = (steps: PlanStep[]) => {
-    const records = o.engine().allRecords(), env = { today: todayKey(), now: now(), tz: o.tz(), lang: o.lang() }, x = steps.some((s) => s.change === 'week') && steps.some((s) => s.change === 'new') ? planSteps(records, steps, env) : undefined;
+    const records = o.engine().allRecords(), env = { today: todayKey(), now: now(), tz: o.tz(), lang: tongue() }, x = steps.some((s) => s.change === 'week') && steps.some((s) => s.change === 'new') ? planSteps(records, steps, env) : undefined;
     return x && 'ops' in x ? weekDays(after(records, x, env.today), env.lang) : undefined;
   };
 
   /** The answers to tap under the newest message, when it is a question of the first talk: fixed words, in the language the question was asked in. */
-  const picks = (id: string): { topic: Topic; picks: string[]; many: boolean; start: boolean } | undefined => {
+  const picks = (id: string): { topic: Topic; picks: string[]; many: boolean; start: boolean; lang: 'en' | 'da' } | undefined => {
     const m = msgs.at(-1), ask = m?.id === id && !busy && !talk.guest ? m.a?.ask : undefined;
     if (!ask || ask === 'later' || ask === 'done') return;
     const x = toAsk(o.engine().allRecords(), talk.met), q = QUESTIONS[ask];
     const said = m!.a!.lang ?? o.lang(), more = ask === 'now' ? talk.met?.said?.now : undefined;
     // asked which days that sport is: the days to tap, or room to write when it isn't known which sport
-    if (more !== undefined) { const known = !Object.values(QUESTIONS.now.picks!).flat().some((y) => more.includes(y)); return { topic: ask, picks: known ? QUESTIONS.days.picks![said] : [], many: known, start: !!x?.going }; }
-    return { topic: ask, picks: q.picks?.[said] ?? [], many: !!q.many, start: !!x?.going };
+    if (more !== undefined) { const known = !Object.values(QUESTIONS.now.picks!).flat().some((y) => more.includes(y)); return { topic: ask, picks: known ? QUESTIONS.days.picks![said] : [], many: known, start: !!x?.going, lang: said }; }
+    return { topic: ask, picks: q.picks?.[said] ?? [], many: !!q.many, start: !!x?.going, lang: said };
   };
 
   /** the photo that came with this message, or with one of the last before it: never one of the owner's for a guest, or the other way round, and a private one only with its own message */
@@ -343,7 +345,7 @@ export function coachChat(o: ChatOptions) {
     activeAbort = controller;
     const earlier = talk.convo.slice(), meeting = !!talk.met?.open;
     const offered = talk.pending.slice();
-    const lang = o.lang();
+    const lang = tongue();
     const pendingMe = opts.requestId
       ? msgs.find((x) => x.id === opts.requestId && x.role === 'me')
       : [...msgs].reverse().find((x) => x.role === 'me' && x.waiting);

@@ -7,6 +7,9 @@
 //                                                     (one ordinary day, tapped through the real screens; GitHub runs it)
 //   node tools/native-app/data-proof.mjs emulator-5590 watch <test-build.apk> <fake-watch.apk>
 //                                                     (Health Connect in and out, with a pretend watch; GitHub runs it)
+//   node tools/native-app/data-proof.mjs emulator-5590 friends <test-build.apk>
+//                                                     (the Coach's first talk from the first tap to the last, as three friends
+//                                                     with no key, a picture of every question; GitHub runs it)
 // Needs an emulator with root (adb root) and a test build (it has the proof runner, src/native/data/proofRunner.ts).
 // Emulators only: it uninstalls and reinstalls the apps. Inputs: D:\aven2-build\proofs\data\ (made by
 // tests/engine/proof-data.test.ts with AVEN_WRITE_PROOF_DATA=1; E8a's phone-build folder with the phone build's own
@@ -1178,10 +1181,146 @@ function watch() {
   adb('uninstall', FAKE);
 }
 
-const gates = { e9a, e9c, e8a, e8c, start, thursday, watch };
+// ---- friends: the Coach's first talk, as somebody new has it --------------------------------------------------------
+// docs/coach/IN-APP.md, "The first talk". No key and no data. After every answer the next question has to stand on the
+// screen, above the keyboard, with a picture to look at: tidy tests of the logic never showed what a friend sees.
+const keyboardUp = () => /mInputShown=true/.test(sh('dumpsys input_method'));
+const sendTop = (all) => all.filter((x) => x.desc === 'Send').sort((a, b) => a.y - b.y)[0];
+const sendLow = (all) => all.filter((x) => x.desc === 'Send').sort((a, b) => b.y - a.y)[0];
+
+function friends() {
+  phoneReady();
+  [screenW, screenH] = (sh('wm size').match(/(\d+)x(\d+)/) ?? [0, 1080, 2400]).slice(1).map(Number);
+  adb('logcat', '-b', 'all', '-c');
+  setClock(`${THURSDAY}T17:00:00+01:00`);
+  const bad = [];
+  let who = '', shots = 0;
+  const shot = (what) => picture(`${who}-${String(++shots).padStart(2, '0')}-${what.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}`);
+  const begin = (name) => { who = name; shots = 0; cleanInstall(); find('Talk to the Coach', 90); sleep(3000); shot('home'); };
+  /** What stands there now: the next question in sight, no form for a key, and the keyboard away when there is something to tap. */
+  const sees = (next, { taps = true, sec = 25 } = {}) => {
+    let hit = null;
+    for (const until = Date.now() + sec * 1000; !hit && Date.now() < until;) { hit = nodes().filter((x) => hits(next, x.text)).at(-1) ?? null; if (!hit) sleep(400); }
+    sleep(1200); // it has come to rest
+    shot(String(next).slice(1, 40));
+    if (!hit) throw new Error(`"${next}" never came. It shows: ${words().slice(0, 40).join(' | ')}`);
+    const all = nodes(), at = all.filter((x) => hits(next, x.text)).at(-1), up = keyboardUp();
+    const wrong = [...(!at || at.y < 250 || at.y > screenH * (up ? 0.6 : 0.88) ? [`the question is out of sight (at ${at?.y} of ${screenH}, keyboard ${up ? 'up' : 'away'})`] : []),
+      ...(taps && up ? ['the keyboard hides the answers to tap'] : []), ...(all.some((x) => /Claude key|sk-ant/i.test(`${x.text} ${x.desc}`)) ? ['a form for a key'] : [])];
+    if (wrong.length) throw new Error(wrong.join('; '));
+    return at.text;
+  };
+  const says = (t, next, o) => { const f = nodes().filter((x) => x.field).at(-1); if (!f) throw new Error('no field to write in'); sh(`input tap ${f.x} ${f.y}`); sleep(1200); type(t); tap('Send', { by: sendLow }); return sees(next, o); };
+  const taps = (t, next, o) => { for (const x of [t].flat()) tap(x); if (Array.isArray(t)) tap('Send', { by: sendTop }); return sees(next, o); };
+  /** One friend's answers in order: a word to tap, [several], or { type }. The first fault doesn't end the talk. */
+  const talk = (name, rows) => { for (const [answer, next, o] of rows) step(`${who}, ${name}: ${JSON.stringify(answer?.type ?? answer)}`, () => { if (!answer) return sees(next, o); return answer.type ? says(answer.type, next, o) : taps(answer, next, o); }); };
+
+  begin('jonas');
+  step('jonas, from Home: "Talk" leads to the first question and nothing else', () => { if (find('Talk', 15)) tap('Talk'); else tap('Talk to the Coach'); return sees(/What are you after\?$/); });
+  talk('the way to his week', [
+    [{ type: 'I want to get stronger and lose a bit of fat' }, /What should I call you\?$/, { taps: false }],
+    [{ type: 'just call me jonas' }, /^Hi Jonas\. What do you do now/],
+    ['I play a sport', /^Which sport, and on which days/, { taps: false }],
+    [{ type: 'Wrestling monday and wednesday 18.30' }, /Which other days can you train\?$/],
+    [['Tuesday', 'Friday'], /How long can a workout take\?$/],
+    [{ type: 'wrestling is 18.30 to 20, otherwise an hour' }, /60 minutes\. Where will you train\?$/],
+    ['In a gym', /How long have you lifted weights\?$/],
+    ['One to three years', /Does anything hurt/],
+    [{ type: 'My shoulder is sore and my knee is not great' }, /^Here is your first week/],
+  ]);
+  step('jonas: the week has his days, says why, and has one button', () => {
+    const top = words(); scrollTo('Put it in'); sleep(800); shot('week-and-its-button');
+    const all = [...new Set([...top, ...words()])], has = (re) => all.some((x) => re.test(x));
+    return { ok: has(/^Monday$/) && has(/^Wrestling/) && has(/^For your shoulder and your knee/) && !has(/^Apply/) && nodes().filter((x) => x.desc === 'Put it in').length === 1, detail: all.slice(0, 40) };
+  });
+  talk('what makes it his', [
+    ['Put it in', /^Your week is set\..*What time do you usually train/],
+    [{ type: '17:30'.replace(':', '.') }, /what got in the way\?$/],
+    ['No time', /keep track of what you eat\?$/],
+    ['Yes, everything', /what are your weight, height, age and sex\?$/, { taps: false }],
+    [{ type: '82 kg, 181, 22, male' }, /What are your days like\?$/],
+    [{ type: 'I study and sleep badly before exams' }, /How should I talk to you\?$/],
+    ['Straight, no wrapping', /Is anything coming up/],
+    ['Nothing coming up', /^That was the last question, Jonas/],
+  ]);
+  step('jonas: the end shows what it all became, and leads Home', () => {
+    const top = words(); scrollTo('Open Home'); sleep(800); shot('end-and-its-button');
+    const all = [...new Set([...top, ...words()])], has = (re) => all.some((x) => re.test(x));
+    tap('Open Home'); sleep(2500); shot('home-after');
+    return { ok: has(/^Goal$/) && has(/kcal and \d+ g protein a day/) && has(/^Your shoulder and your knee$/) && has(/^17:30 on the days/) && has(/^First up: Full body/), detail: all.slice(0, 50) };
+  });
+  bad.push(...crashes());
+
+  begin('sofie');
+  tap('Talk to the Coach');
+  talk('in Danish, half the way', [
+    [null, /What are you after\?$/],
+    [{ type: 'tabe fedt og sove bedre' }, /Hvad skal jeg kalde dig\?$/, { taps: false }],
+    [{ type: 'sofie, og jeg er 31' }, /^Hej Sofie\. Hvad træner du nu/],
+    [{ type: 'jeg spiller badminton' }, /^Badminton, godt\./],
+    [['Mandag', 'Torsdag'], /Hvilke andre dage kan du træne\?$/],
+    [{ type: 'to gange om ugen' }, /Hvor lang tid må en træning tage\?$/],
+  ]);
+  step('sofie leaves half way, and Home leads back to the question that stands open', () => {
+    tap('Close', { by: pickTop }); sleep(2500); shot('home-half-way');
+    const there = !!find('Go on where you stopped', 10) || words().some((x) => /where you stopped/.test(x));
+    if (find('Talk', 5)) tap('Talk'); else tap('Talk to the Coach');
+    sees(/Hvor lang tid må en træning tage\?$/);
+    return { ok: there, detail: there || words().slice(0, 30) };
+  });
+  talk('in Danish, the rest of it', [
+    ['Cirka en halv time', /Hvor vil du træne\?$/],
+    ['Hjemme med vægte', /Hvor længe har du styrketrænet\?$/],
+    ['Aldrig', /Gør noget ondt/],
+    ['Min ryg', /^Her er din første uge/],
+    ['Læg den ind', /^Så er din uge på plads\./],
+    ['Ingen påmindelse', /hvad kom så i vejen\?$/],
+    ['Det blev kedeligt', /hvad du spiser\?$/],
+    ['Kun protein', /Hvad vejer du\?/, { taps: false }],
+    [{ type: '68' }, /Hvordan ser dine dage ud\?$/],
+    ['Spring den over', /Hvordan skal jeg tale til dig\?$/],
+    ['Venligt og tålmodigt', /Sker der noget/],
+    ['Der sker ikke noget', /^Det var det hele, Sofie/],
+  ]);
+  bad.push(...crashes());
+
+  begin('mik');
+  tap('Talk to the Coach');
+  talk('in a hurry, after a long story', [
+    [null, /What are you after\?$/],
+    [{ type: 'I am 90 kg and want to lose 10 kg before summer, I stopped playing football because of my knee and now I sit at a desk all day' }, /What should I call you\?$/, { taps: false }],
+    [{ type: 'Mikkel, but everyone calls me mik' }, /^Hi Mik\. What do you do now/],
+    [{ type: 'what is a superset' }, /What do you do now/],
+    ['Just start, ask me the rest another day', /Where will you train\?$/],
+    ['In a gym', /Here is your first week/],
+    ['Put it in', /^You.re set\. First up:/],
+  ]);
+  step('mik: the week he took is the one on Home', () => { tap('Open Home'); sleep(2500); shot('home-after'); return { ok: words().some((x) => /Full body/.test(x)), detail: words().slice(0, 30) }; });
+  bad.push(...crashes());
+
+  // somebody who has used Aven before, on a new phone
+  const NAME = 'aven-backup-2026-11-30.json';
+  begin('back');
+  adb('push', join(DATA, 'made-up-old-aven.json'), `/sdcard/Download/${NAME}`);
+  sh('content call --uri content://media --method scan_volume --arg external_primary');
+  step('back: their old data is one tap from the hello, and the Coach goes on from there', () => {
+    tap('Talk to the Coach'); sees(/What are you after\?$/);
+    tap('I’ve used Aven before'); sleep(1500); shot('used-before');
+    tap('Choose the file');
+    if (!find(NAME, 12)) { tap(/Show roots/); tap('Downloads'); }
+    tap(NAME);
+    if (!find('Bring it in', 60)) throw new Error('nothing to bring in'); shot('what-comes-in');
+    tap('Bring it in');
+    return sees(/^Welcome back/, { taps: false, sec: 90 });
+  });
+  bad.push(...crashes());
+  check('friends: no crash and no freeze', !bad.length && !!appPid(), bad);
+}
+
+const gates = { e9a, e9c, e8a, e8c, start, thursday, watch, friends };
 if (!gates[gate]) { console.error(`No gate ${gate}.`); process.exit(1); }
-try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); if ((gate === 'thursday' || gate === 'watch') && !gone) phoneThere(); }
-if (!gone && ['start', 'thursday', 'watch'].includes(gate)) writeFileSync(join(RUN, 'log.txt'), adb('logcat', '-d', '-t', '5000')); // no phone of his here: an emptied emulator
+try { gates[gate](); } catch (err) { check(`${gate}: ran to the end`, false, String(err)); if (['thursday', 'watch', 'friends'].includes(gate) && !gone) phoneThere(); }
+if (!gone && ['start', 'thursday', 'watch', 'friends'].includes(gate)) writeFileSync(join(RUN, 'log.txt'), adb('logcat', '-d', '-t', '5000')); // no phone of his here: an emptied emulator
 writeFileSync(join(RUN, 'results.json'), JSON.stringify({ serial, gate, apk, at: new Date().toISOString(), results }, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length} of ${results.length} checks passed. Files: ${RUN}`);
 process.exit(gone ? 3 : results.every((r) => r.ok) ? 0 : 1); // 3: the emulator died, which says nothing about the app

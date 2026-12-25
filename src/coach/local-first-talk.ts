@@ -25,6 +25,8 @@ const listed = (days: number[], lang: 'en' | 'da') => days.map((d) => (lang === 
 type Act = ModelReply['actions'][number];
 /** a question to the Coach, not an answer with a question mark after it ("monday?") */
 const ASKS = /^\P{L}*(?:what|why|how|when|where|which|who|can|could|do|does|is|are|should|will|would|hvad|hvorfor|hvordan|hvornår|hvor|hvilke[nt]?|hvem|kan|kunne|skal|er|må|vil|gør)(?!\p{L})/iu;
+/** the same without the question mark, for words no answer begins with */
+const WONDERS = /^\P{L}*(?:what (?:is|are|does|do|should|about)|how (?:do|does|much|should|can)|why (?:is|are|do|does|should)|hvad (?:er|betyder|gør|skal)|hvordan (?:gør|skal|kan)|hvorfor (?:er|skal|gør))(?!\p{L})/iu;
 /** what they did once is no plan for the week */
 const ONCE = /used to|(?<!\p{L})(?:stopped|quit|back then|plejede|stoppede|dengang|førhen)(?!\p{L})/iu;
 
@@ -34,7 +36,7 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
   if (!met || !topic || !x || !said) return;
   const L = (en: string, da: string) => (c.lang === 'da' ? da : en), env: Env = { today: c.today, now: c.now, tz: c.tz, lang: c.lang };
   if (!x.week && met.asked.some((t) => t !== topic && ['days', 'long', 'place', 'level', 'hurt'].includes(t) && met.said?.[t] === undefined) && !met.later) return;
-  if (said.includes('?') && ASKS.test(said)) return;
+  if ((said.includes('?') && ASKS.test(said)) || WONDERS.test(said)) return;
   const skip = SKIPS.test(said), start = STARTS.test(said), none = skip || start;
   const steps: PlanStep[] = [], notes: Act[] = [], step = (change: string, thing = '', to = '', when = '') => { const s = { change, routine: '', exercise: thing, to, when }; if ('ops' in planSteps(records, [...steps, s], env)) { steps.push(s); return true; } return false; };
   const note = (kind: 'about' | 'preference' | 'health' | 'life', en: string, da: string, what = said) => {
