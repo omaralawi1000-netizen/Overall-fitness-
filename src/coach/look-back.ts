@@ -26,7 +26,7 @@ import { knownNights, live, type Night } from '../health/sleep';
 import { liftRecords, liftSessions, recordsBetween, type LiftSession, type RecordBroken } from '../progress/lifts';
 import { addUp, count as counted, muscleSets, readTraining, type Count, type DoneSet, type Practice, type Training, type Workout } from '../progress/read';
 import { bestText, setWords } from '../progress/words';
-import { kgToDisplay } from '../engine/units';
+import { countOf, kgToDisplay } from '../engine/units';
 import type { Past } from './history';
 import { DAYS } from './training-facts';
 import { numbersIn } from './untrusted';
@@ -83,7 +83,6 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /** the weekday is given, never worked out by the model (facts.ts) */
 export const dated = (day: string) => `${DAYS[weekdayOf(day)]} ${day}`;
 const one = (s: string, max = 90) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
-const plural = (n: number, s: string) => `${n} ${s}${n === 1 ? '' : 's'}`;
 const mean = (ns: number[]) => ns.reduce((a, b) => a + b, 0) / ns.length;
 const hm = (min: number) => `${Math.floor(r0(min) / 60)} h ${String(r0(min) % 60).padStart(2, '0')} min`;
 const clock = (ms: number, tz: string) => { const w = wallClock(ms, tz); return `${String(w.h).padStart(2, '0')}:${String(w.min).padStart(2, '0')}`; };
@@ -168,9 +167,9 @@ function food(records: AnyRecord[], r: Range, words: string, env: LookEnv, daySt
     const found = days.flatMap((d) => d.foods.filter((f) => hit(`${f.name} ${f.brand ?? ''} ${f.meal} ${DA_MEAL[f.meal] ?? ''}`)).map((f) => ({ day: d.day, f })));
     if (found.length) {
       const on = [...new Set(found.map((x) => x.day))];
-      const line = (label: string, ds: string[]) => `${label}: on ${plural(ds.length, 'day')}`;
+      const line = (label: string, ds: string[]) => `${label}: on ${countOf(ds.length, 'day')}`;
       return {
-        head: [`FOOD matching "${one(words, 40)}", ${span(k)}: logged ${found.length === 1 ? 'once' : `${found.length} times`} on ${plural(on.length, 'day')}, of ${plural(days.filter((d) => d.entries).length, 'day')} with any food logged. First ${dated(on[0])}, last ${dated(on.at(-1)!)}.`, ...starts(r, first)],
+        head: [`FOOD matching "${one(words, 40)}", ${span(k)}: logged ${found.length === 1 ? 'once' : `${found.length} times`} on ${countOf(on.length, 'day')}, of ${countOf(days.filter((d) => d.entries).length, 'day')} with any food logged. First ${dated(on[0])}, last ${dated(on.at(-1)!)}.`, ...starts(r, first)],
         views: [on.map((day) => `${dated(day)}: ${found.filter((x) => x.day === day).map((x) => `${x.f.meal}: ${entry(found.length)(x.f)}`).join('; ')}`), on.map(dated), ...grouped(on, weekStart, line)],
       };
     }
@@ -188,7 +187,7 @@ function food(records: AnyRecord[], r: Range, words: string, env: LookEnv, daySt
     for (const [key, unit] of MACROS) {
       const a = average(past, key);
       if (!a) continue;
-      const basis = `${a.basis === 'complete' ? plural(a.days, 'complete day') : `only what was logged, ${plural(a.days, 'day')}`}${a.estimatedDays ? `, ${a.estimatedDays} with estimates` : ''}`;
+      const basis = `${a.basis === 'complete' ? countOf(a.days, 'complete day') : `only what was logged, ${countOf(a.days, 'day')}`}${a.estimatedDays ? `, ${a.estimatedDays} with estimates` : ''}`;
       const value = key === 'kcal' && a.basis === 'logged' && hidden(a.value) ? 'calories withheld: the log looks incomplete, so never quote a figure' : `${r0(a.value)} ${unit}`;
       by.set(basis, [...(by.get(basis) ?? []), value]);
     }
@@ -201,12 +200,12 @@ function food(records: AnyRecord[], r: Range, words: string, env: LookEnv, daySt
   const drank = [...water.keys()].filter(inside).sort();
   const head = [
     ...(words ? [`No food entry matches "${one(words, 40)}" here (names are as logged). What is logged:`] : []),
-    `FOOD, ${span(k)}: food logged on ${logged.length} of ${plural(lengthOf(k), 'day')}${complete.length ? `, ${complete.length} marked complete` : ''}.${logged.length || complete.length ? '' : ' What they ate is unknown, not zero.'}`,
+    `FOOD, ${span(k)}: food logged on ${logged.length} of ${countOf(lengthOf(k), 'day')}${complete.length ? `, ${complete.length} marked complete` : ''}.${logged.length || complete.length ? '' : ' What they ate is unknown, not zero.'}`,
     ...starts(r, first),
     ...(logged.length > 1 ? [`Average a day: ${avg(logged)}.`] : []),
     ...(often.length ? [`Logged most often, with the last amount: ${often.map((x) => `${x.length} times ${item(x.at(-1)!)}`).join('; ')}.`] : []),
     ...(logged.length > 1 ? blankDays(k, (d) => !!all.get(d)?.entries || !!all.get(d)?.complete, 'No food logged') : []),
-    ...(drank.length ? [`Water logged on ${plural(drank.length, 'day')}, ${r0(mean(drank.map((d) => water.get(d)!)))} ml on those days on average.`] : []),
+    ...(drank.length ? [`Water logged on ${countOf(drank.length, 'day')}, ${r0(mean(drank.map((d) => water.get(d)!)))} ml on those days on average.`] : []),
   ];
   const total = (d: DayFood) => (d.entries ? MACROS.flatMap(([key, unit]) => (d.sum[key] === undefined ? [] : [`${d.missing.includes(key) ? 'at least ' : ''}${r0(d.sum[key]!)} ${unit}`])).join(', ') || 'no numbers' : 'no food entries, though they marked the day complete');
   const wet = (day: string) => (water.has(day) ? `; water ${water.get(day)} ml` : '');
@@ -215,7 +214,7 @@ function food(records: AnyRecord[], r: Range, words: string, env: LookEnv, daySt
   return { head, views: [
     days.map((d) => [dayLine(d), ...d.meals.map((m) => `  ${m.meal}: ${d.foods.filter((f) => f.meal === m.meal).map(entry(days.length === 1 ? 0 : 99)).join('; ')}`)].join('\n')),
     days.map(dayLine),
-    ...grouped(days.map((d) => d.day), weekStart, (label, ds) => { const g = ds.map((d) => byDay.get(d)!).filter((d) => d.entries); return `${label}: food logged on ${plural(g.length, 'day')}, average ${avg(g)}`; }),
+    ...grouped(days.map((d) => d.day), weekStart, (label, ds) => { const g = ds.map((d) => byDay.get(d)!).filter((d) => d.entries); return `${label}: food logged on ${countOf(g.length, 'day')}, average ${avg(g)}`; }),
   ] };
 }
 
@@ -237,7 +236,7 @@ function training(records: AnyRecord[], t: Training, r: Range, words: string, en
   const done = live<WorkSet>(records, 'set').filter((x) => x.done);
   const unfinished = (at: Range) => [...byId.values()].flatMap((x) => {
     const sets = x.kind === 'session' && x.state === 'active' && x.day && within(at)(x.day) ? done.filter((y) => y.sessionId === x.id).length : 0;
-    return sets ? [`Not finished, so not counted: ${one((x as Session).name)} on ${dated(x.day!)}, ${plural(sets, 'set')} logged.`] : [];
+    return sets ? [`Not finished, so not counted: ${one((x as Session).name)} on ${dated(x.day!)}, ${countOf(sets, 'set')} logged.`] : [];
   });
   if (!k) return { head: [`TRAINING, ${span(r)}: nothing ${unfinished(r).length ? 'finished' : 'logged'}${first ? ` (the training log starts on ${dated(first)})` : ' yet'}. Whether they trained is unknown.`, ...unfinished(r)], views: [] };
   const inside = within(k);
@@ -283,7 +282,7 @@ function training(records: AnyRecord[], t: Training, r: Range, words: string, en
   const part = (from: string) => { const to = addDays(from, 6); return from >= k.from && to > k.to && k.to === r.today ? ' (this week so far)' : from < k.from || to > k.to ? ` (only ${from < k.from ? dated(k.from) : dated(from)} to ${to > k.to ? dated(k.to) : dated(to)})` : ''; };
   const count = (label: string, ds: string[], from?: string) => {
     const ws = workouts.filter((w) => ds.includes(w.day)), ps = sports.filter((p) => ds.includes(p.day));
-    return `${label}${from ? part(from) : ''}: ${[ws.length || !ps.length ? plural(ws.length, 'workout') : '', lifted(ws), ps.length ? `sport or cardio: ${bySport(ps).join(', ')}` : ''].filter(Boolean).join(', ')}`;
+    return `${label}${from ? part(from) : ''}: ${[ws.length || !ps.length ? countOf(ws.length, 'workout') : '', lifted(ws), ps.length ? `sport or cardio: ${bySport(ps).join(', ')}` : ''].filter(Boolean).join(', ')}`;
   };
   const weekly = grouped(days, t.weekStart, count), several = new Set(days.map((d) => t.weekOf(d))).size > 1 ? ['Week by week:', ...weekly[0], 'Day by day:'] : [];
   const fullWeeks = [...new Set(days.map((d) => t.weekOf(d)))].filter((w) => !part(w));
@@ -291,11 +290,11 @@ function training(records: AnyRecord[], t: Training, r: Range, words: string, en
   const ofWeek = <T extends { day: string }>(xs: T[], from: string) => xs.filter((x) => t.weekOf(x.day) === from);
   const head = [
     ...head0,
-    !days.length ? `TRAINING, ${span(k)}: nothing logged. Whether they trained is unknown, not missed.` : `TRAINING, ${span(k)}: ${plural(workouts.length, 'workout')} and ${sports.length} sport or cardio logged, on ${days.length} of ${plural(lengthOf(k), 'day')}.${filtered ? ' Only what matches is counted here; other training may be logged.' : days.length < lengthOf(k) ? ' On the other days nothing is logged: unknown, not missed.' : ''}`,
+    !days.length ? `TRAINING, ${span(k)}: nothing logged. Whether they trained is unknown, not missed.` : `TRAINING, ${span(k)}: ${countOf(workouts.length, 'workout')} and ${sports.length} sport or cardio logged, on ${days.length} of ${countOf(lengthOf(k), 'day')}.${filtered ? ' Only what matches is counted here; other training may be logged.' : days.length < lengthOf(k) ? ' On the other days nothing is logged: unknown, not missed.' : ''}`,
     ...open,
     ...starts(r, first),
     ...(workouts.length > 1 && muscles.length ? [`Working sets in all by muscle (a helping muscle counts half): ${muscles.join(', ')}.`] : []),
-    ...(lifted(workouts) ? [`In all ${lifted(workouts)} (weight times reps, warm-ups too)${workouts.some((w) => w.unloadedSets) ? `, and ${plural(workouts.reduce((n, w) => n + w.unloadedSets, 0), 'set')} with no weight to count` : ''}.`, ...usual('Lifted', say.unit, (w) => { const c = addUp(ofWeek(workouts, w).map((x) => x.kilos)); return { ...c, value: c.value && kgToDisplay(c.value, say.unit) }; })] : []),
+    ...(lifted(workouts) ? [`In all ${lifted(workouts)} (weight times reps, warm-ups too)${workouts.some((w) => w.unloadedSets) ? `, and ${countOf(workouts.reduce((n, w) => n + w.unloadedSets, 0), 'set')} with no weight to count` : ''}.`, ...usual('Lifted', say.unit, (w) => { const c = addUp(ofWeek(workouts, w).map((x) => x.kilos)); return { ...c, value: c.value && kgToDisplay(c.value, say.unit) }; })] : []),
     ...(sports.length > 1 ? [`Sport and cardio in all: ${bySport(sports).join(', ')}.`, ...usual('Sport and cardio', 'min', (w) => addUp(ofWeek(sports, w).map((p) => p.minutes)))] : []),
     ...(best.size ? [`New bests: ${[...best.values()].slice(-8).map((x) => `${nameOf(x.exerciseId)} ${bestText(t, x, say)} (${x.kind === 'e1rm' ? 'their strongest set so far' : `before: ${bestText(t, x, say, 'previous')}`}) on ${x.day}`).join('; ')}.`] : []),
   ];
@@ -331,7 +330,7 @@ function liftPart(t: Training, id: string, r: Range, name: string, unit: 'kg' | 
   const at = (x: LiftSession) => `${dated(x.day)} ${x.best ? set(x.best) : 'numbers not known'}`;
   const records = liftRecords(t, id);
   const rec = records.map((x) => (x.kind === 'e1rm' ? `best estimated one-rep max ${x.value} kg, from ${set(x.set)} on ${x.day}` : `${{ heaviest: 'heaviest', reps: 'most reps', time: 'longest', distance: 'furthest', leastHelp: 'least help' }[x.kind]} ${set(x.set)} on ${x.day}`));
-  const ever = `Of all time: ${rec.join('; ') || 'no numbers written'} (${plural(all.length, 'workout')}, ${all[0].day} to ${all.at(-1)!.day}).`;
+  const ever = `Of all time: ${rec.join('; ') || 'no numbers written'} (${countOf(all.length, 'workout')}, ${all[0].day} to ${all.at(-1)!.day}).`;
   if (!mine.length) {
     const before = all.filter((x) => x.day < r.from).at(-1), after = all.find((x) => x.day > r.to);
     return { days: [], all: [], tops: [], best: () => '', head: `${name}: not logged in this stretch.${before ? ` Last time before it: ${at(before)}.` : ''}${after ? ` Next time after it: ${at(after)}.` : ''} ${ever}` };
@@ -339,11 +338,11 @@ function liftPart(t: Training, id: string, r: Range, name: string, unit: 'kg' | 
   const heaviest = (xs: LiftSession[]) => xs.flatMap((x) => x.sets.map((s) => ({ s, x }))).filter(({ s }) => s.kg && s.reps !== 0).sort((a, b) => b.s.kg! - a.s.kg! || (b.s.reps ?? 0) - (a.s.reps ?? 0))[0];
   const helped = t.info(id).logType === 'assisted';
   const h = helped ? undefined : heaviest(mine), top = mine.reduce((a, b) => (b.score > a.score ? b : a)), a = mine[0], z = mine.at(-1)!;
-  const moved = (xs: LiftSession[]) => { const kg = helped ? 0 : xs.reduce((n, x) => n + x.sets.reduce((m, y) => m + (y.kg ?? 0) * (y.reps ?? 0), 0), 0); return ` ${plural(xs.reduce((n, x) => n + x.sets.length, 0), 'working set')}${kg ? `, ${r0(kgToDisplay(kg, unit))} ${unit} lifted in them in all` : ''}.`; };
+  const moved = (xs: LiftSession[]) => { const kg = helped ? 0 : xs.reduce((n, x) => n + x.sets.reduce((m, y) => m + (y.kg ?? 0) * (y.reps ?? 0), 0), 0); return ` ${countOf(xs.reduce((n, x) => n + x.sets.length, 0), 'working set')}${kg ? `, ${r0(kgToDisplay(kg, unit))} ${unit} lifted in them in all` : ''}.`; };
   const change = !helped && mine.length > 1 && a.best?.kg && z.best?.kg ? ` From first to last the best set went ${z.best.kg === a.best.kg ? `from ${a.best.reps ?? '?'} to ${z.best.reps ?? '?'} reps at the same weight` : `${z.best.kg > a.best.kg ? 'up' : 'down'} ${r1(Math.abs(z.best.kg - a.best.kg))} kg`}.` : '';
   return {
     days: mine.map((x) => x.day),
-    head: `${name}: ${plural(mine.length, 'workout')} in this stretch.${h ? ` Heaviest ${set(h.s)} on ${dated(h.x.day)}.` : ''}${top.best && top.best !== h?.s ? ` Best set ${at(top)}.` : ''}${mine.length > 1 ? ` First: ${at(a)}; last: ${at(z)}.${change}` : ''}${moved(mine)} ${ever}`,
+    head: `${name}: ${countOf(mine.length, 'workout')} in this stretch.${h ? ` Heaviest ${set(h.s)} on ${dated(h.x.day)}.` : ''}${top.best && top.best !== h?.s ? ` Best set ${at(top)}.` : ''}${mine.length > 1 ? ` First: ${at(a)}; last: ${at(z)}.${change}` : ''}${moved(mine)} ${ever}`,
     all: mine.map((x) => `${name}, ${dated(x.day)}: ${x.sets.map(set).join(', ')}${x.e1rm ? ` (estimated one-rep max ${x.e1rm} kg)` : ''}`),
     tops: mine.map((x) => `${name}, ${at(x)}`),
     best: (ds: string[]) => { const xs = mine.filter((x) => ds.includes(x.day)); return xs.length ? `${name} best ${at(xs.reduce((p, q) => (q.score > p.score ? q : p)))}.${moved(xs)}` : ''; },
@@ -371,12 +370,12 @@ function body(records: AnyRecord[], r: Range, now: number, dayStart: number, wee
   const cm = measured.filter((x) => within(k)(x.day));
   return {
     head: [
-      `BODY WEIGHT, ${span(k)}: ${plural(days.length, 'day')} with a weigh-in.${days.length > 1 ? ` First ${kg(days[0])} kg (${dated(days[0])}), last ${kg(days.at(-1)!)} kg (${dated(days.at(-1)!)}), change ${change > 0 ? '+' : ''}${change} kg. Average ${r1(mean(values))} kg, lowest ${kg(low)} kg on ${low}, highest ${kg(high)} kg on ${high}.` : ` ${kg(days[0])} kg on ${dated(days[0])}.`}`,
+      `BODY WEIGHT, ${span(k)}: ${countOf(days.length, 'day')} with a weigh-in.${days.length > 1 ? ` First ${kg(days[0])} kg (${dated(days[0])}), last ${kg(days.at(-1)!)} kg (${dated(days.at(-1)!)}), change ${change > 0 ? '+' : ''}${change} kg. Average ${r1(mean(values))} kg, lowest ${kg(low)} kg on ${low}, highest ${kg(high)} kg on ${high}.` : ` ${kg(days[0])} kg on ${dated(days[0])}.`}`,
       ...starts(r, first),
       ...(strange.length ? [`Left out as odd: ${strange.map((w) => `${w.kg} kg on ${dayOf(w)}`).join(', ')}.`] : []),
       ...(cm.length ? [`Measurements: ${cm.slice(-20).map((x) => `${x.m.part} ${r1(x.m.cm)} cm on ${x.day}`).join(', ')}.`] : []),
     ],
-    views: days.length < 2 ? [] : [days.map((d) => `${dated(d)}: ${kg(d)} kg`), ...grouped(days, weekStart, (label, ds) => `${label}: average ${r1(mean(ds.map(kg)))} kg (${plural(ds.length, 'weigh-in')})`)],
+    views: days.length < 2 ? [] : [days.map((d) => `${dated(d)}: ${kg(d)} kg`), ...grouped(days, weekStart, (label, ds) => `${label}: average ${r1(mean(ds.map(kg)))} kg (${countOf(ds.length, 'weigh-in')})`)],
   };
 }
 
@@ -408,17 +407,17 @@ function health(records: AnyRecord[], r: Range, env: LookEnv, weekStart: 0 | 1):
   // a night with only its times is at most that long: it stays out of an average of measured ones, and never is the longest
   const sleepOf = (all: Night[]) => {
     const measured = all.filter((n) => !n.fromTimes), x = measured.length ? measured : all;
-    return x.length ? [`sleep ${measured.length ? '' : 'at most '}${hm(mean(x.map((n) => n.minutes)))} (${plural(x.length, measured.length ? 'measured night' : 'night')})`] : [];
+    return x.length ? [`sleep ${measured.length ? '' : 'at most '}${hm(mean(x.map((n) => n.minutes)))} (${countOf(x.length, measured.length ? 'measured night' : 'night')})`] : [];
   };
   const avg = (ds: string[]) => [
     ...sleepOf(ds.flatMap((d) => slept.get(d) ?? [])),
-    ...WATCH.flatMap(([key, say]) => { const x = ds.filter((d) => d !== r.today).flatMap((d) => watch.get(d)?.[key] ?? []); return x.length ? [`${say(mean(x))} (${plural(x.length, 'day')})`] : []; }),
+    ...WATCH.flatMap(([key, say]) => { const x = ds.filter((d) => d !== r.today).flatMap((d) => watch.get(d)?.[key] ?? []); return x.length ? [`${say(mean(x))} (${countOf(x.length, 'day')})`] : []; }),
   ].join(', ');
   const mine = days.flatMap((d) => slept.get(d) ?? []);
   const sorted = mine.filter((n) => !n.fromTimes).sort((a, b) => a.minutes - b.minutes);
   return {
     head: [
-      `SLEEP AND WATCH, ${span(k)}: ${plural(mine.length, 'night')} known of ${lengthOf(k)}; a night belongs to the day they woke up.${mine.length < lengthOf(k) ? ' The rest are unknown, not short.' : ''}`,
+      `SLEEP AND WATCH, ${span(k)}: ${countOf(mine.length, 'night')} known of ${lengthOf(k)}; a night belongs to the day they woke up.${mine.length < lengthOf(k) ? ' The rest are unknown, not short.' : ''}`,
       ...starts(r, oldest),
       ...(days.length > 1 ? [`Average: ${avg(days)}.`] : []),
       ...(sorted.length > 2 ? [`Shortest measured night ${hm(sorted[0].minutes)} (${dated(sorted[0].day)}), longest ${hm(sorted.at(-1)!.minutes)} (${dated(sorted.at(-1)!.day)}).`] : []),

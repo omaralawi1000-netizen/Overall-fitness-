@@ -752,11 +752,53 @@ function thursday() {
     find(THURSDAY, 10);
     tap('the breakfast\'s number', { scroll: true, by: number(/^(≥ )?374 kcal$/) });
     const menu = !!find('Save as a meal to log again', 10);
+    // and nothing else: after a day away and back the same tap also opened Add food (this step's first run, 25 Dec)
+    const alone = !pick(nodes(), 'Usual');
     picture('2-meal-menu-from-its-number');
     if (menu) sh(`input tap ${screenW >> 1} ${Math.round(screenH * 0.12)}`); // beside the menu closes it
     sleep(1200);
     const away = !pick(nodes(), 'Save as a meal to log again');
-    return { ok: day && menu && away, detail: { day, menu, away } };
+    return { ok: day && menu && alone && away, detail: { day, menu, alone, away } };
+  });
+
+  // on the OnePlus a finger that only touched the page on its way out brought today back, 9 of 9 (25 Dec). `caught`: with the
+  // finger lying there the number stood off its place, so this try really stopped the page; the others came too early or too
+  // late and say nothing. The lift and the next touch are started side by side, since one after the other takes 0.2 s here.
+  step('a still finger on a page on its way to yesterday lets it go on', () => {
+    const number = (all) => all.find((x) => x.field && /^374$/.test(x.text)), big = scrollTo('the big number', number);
+    if (!big) return { ok: false, detail: words().slice(0, 25) };
+    const at = (kind, share) => `input motionevent ${kind} ${Math.round(big.x + (screenW - big.x - 40) * share)} ${big.y}`, tries = [];
+    for (const wait of [0.1, 0.15, 0.2, 0.06, 0.25, 0.3]) {
+      sh([at('DOWN', 0), ...[0.1, 0.3, 0.6, 1].map((s) => at('MOVE', s)), `${at('UP', 1)} & sleep ${wait}`, at('DOWN', 0.6), 'wait'].join('; '));
+      let x = null;
+      try { x = number(nodes())?.x ?? null; } finally { sh(at('UP', 0.6)); }
+      const on = !!find('Back to today', 10);
+      tries.push({ wait, caught: x !== null && Math.abs(x - big.x) > 40, x, on });
+      if (on) { tap('Back to today'); find(THURSDAY, 10); sleep(800); }
+      if (tries.filter((t) => t.caught).length === 2) break;
+    }
+    picture('2-still-finger');
+    return { ok: tries.some((t) => t.on) && tries.every((t) => t.on || !t.caught), detail: { from: big.x, tries } };
+  });
+
+  // Back went to Home with the menu still open on Food, and the next touch there hit "Clear breakfast" (OnePlus, 25 Dec)
+  step('Back closes a meal\'s menu and stays on Food, and a cleared breakfast comes back with Undo', () => {
+    const number = (all) => all.find((x) => x.field && /^(≥ )?374 kcal$/.test(x.text)), SAVE = 'Save as a meal to log again';
+    const open = () => { tap('the breakfast\'s number', { scroll: true, by: number }); return !!find(SAVE, 10); };
+    const menu = open();
+    if (menu) sh('input keyevent KEYCODE_BACK');
+    sleep(1200);
+    const after = nodes(), closed = !pick(after, SAVE), food = !!pick(after, 'Scan a barcode');
+    picture('2-back-from-the-menu');
+    if (!menu || !closed || !food) return { ok: false, detail: { menu, closed, food } };
+    open();
+    tap('Clear breakfast');
+    // the note stands ten seconds, and one look at the screen can take five here: press first, take the picture after
+    const seen = nodes(), undo = pick(seen, 'Undo'), cleared = !number(seen);
+    if (undo) sh(`input tap ${undo.x} ${undo.y}`);
+    picture('2-breakfast-back');
+    const back = !!find(/^(≥ )?374 kcal$/, 10);
+    return { ok: !!undo && cleared && back, detail: { menu, closed, food, undo: !!undo, cleared, back } };
   });
 
   // 3. the workout, one rest spent with the phone locked
@@ -774,10 +816,16 @@ function thursday() {
     toTabs('Train');
     if (!find('Push', 10)) throw new Error(`Push is not today's workout: ${words().join(' | ')}`);
     tap('Start');
-    logSet(); logSet();
+    // a hurried double tap on Log is one set, and the rest that begins under the finger isn't skipped
+    const log = find('Log set', 60);
+    if (!log) return { ok: false, detail: words().slice(0, 25) };
+    sh(`input tap ${log.x} ${log.y}; input tap ${log.x} ${log.y}`);
+    sleep(1200);
+    const one = count(), resting = !!pick(nodes(), 'Skip');
+    logSet();
     const n = count();
     picture('3-workout');
-    return { ok: n?.[0] === 2 && n?.[1] === 9, detail: { sets: n } };
+    return { ok: one?.[0] === 1 && n?.[0] === 2 && n?.[1] === 9, detail: { one, resting, sets: n } };
   });
   step('with the phone locked, the rest shows on the lock screen, Done there logs a set, the next rest\'s end is told with Done in sight, and the workout is where he left it', () => {
     logSet();

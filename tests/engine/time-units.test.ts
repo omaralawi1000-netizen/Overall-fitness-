@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { dateWords, momentWords, addDays, dayKeyAt, diffDays, fmtDurationLong, isDayKey, startOfWeek, wallClock } from '../../src/engine/time';
-import { displayToKg, kgToDisplay, parseNum } from '../../src/engine/units';
+import { countOf, displayToKg, kgToDisplay, parseNum } from '../../src/engine/units';
 
 const CPH = 'Europe/Copenhagen';
 const at = (iso: string) => Date.parse(iso);
 
 describe('dates & units (ported from old Aven core.test.ts)', () => {
+  it('one is never many', () => {
+    expect([0, 1, 2].map((n) => countOf(n, 'record'))).toEqual(['0 records', '1 record', '2 records']);
+  });
   it('day start hour shifts late-night logging back a day', () => {
     const t = at('2026-05-12T02:30:00+02:00'); // 02:30 in Copenhagen
     expect(dayKeyAt(t, CPH, 0)).toBe('2026-05-12');

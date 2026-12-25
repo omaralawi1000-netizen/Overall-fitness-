@@ -5,6 +5,7 @@
 // next set. Every set at once is one tap away ("All exercises"), in the list. Why: of the workout screens Omar marked
 // on 6 Dec he refused every set table and loved one picture, a small frosted pill over a full-screen wallpaper
 // (docs/workout.md). Not approved.
+import { useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import type { ExerciseInfo } from '../../../engine/training';
@@ -13,6 +14,7 @@ import type { WeightUnit } from '../../../engine/units';
 import { exerciseName } from '../../../engine/training';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
+import { SAME_TAP_MS } from '../../nav';
 import { TYPE, useLook } from '../../ui/theme';
 import { cellText, type RowView } from './ExerciseCard';
 import { F, NUM, R, useC } from './look';
@@ -55,6 +57,12 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
   const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };
   const onPill = green ? '#FFFFFF' : look.ink.ink;
 
+  // Log, Skip and the rest take turns in one place: the second half of a double tap on Log skipped the rest that had just begun,
+  // and on Skip it logged the next set
+  const turn = `${face}:${row?.set.id ?? ''}`, turned = useRef({ turn, at: 0 });
+  if (turned.current.turn !== turn) turned.current = { turn, at: Date.now() };
+  const meant = (f: () => void) => () => { if (Date.now() - turned.current.at >= SAME_TAP_MS) f(); };
+
   return (
     <View style={s.room}>
       <View style={s.stage}>
@@ -96,9 +104,9 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
         {face === 'rest' ? (
           <Animated.View key="rest" entering={FadeIn.duration(200)} style={s.pillRow}>
             {[['−15', () => onAdjust(-15)], ['+15', () => onAdjust(15)]].map(([k, f]) => (
-              <Press on="fixed" key={k as string} label={k as string} onPress={f as () => void} style={s.round}><Text style={s.roundText}>{k as string}</Text></Press>
+              <Press on="fixed" key={k as string} label={k as string} onPress={meant(f as () => void)} style={s.round}><Text style={s.roundText}>{k as string}</Text></Press>
             ))}
-            <Press on="fixed" label={t(lang, 'skip')} onPress={onSkip} style={[s.round, s.wide]}><Text style={s.roundText}>{t(lang, 'skip')}</Text></Press>
+            <Press on="fixed" label={t(lang, 'skip')} onPress={meant(onSkip)} style={[s.round, s.wide]}><Text style={s.roundText}>{t(lang, 'skip')}</Text></Press>
           </Animated.View>
         ) : face === 'set' && card && row ? (
           <Animated.View key="set" entering={FadeIn.duration(200)} style={s.pillRow}>
@@ -109,7 +117,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
               ))}
             </View>
             <Text style={[s.pillText, { color: onPill }]} numberOfLines={1}>{t(lang, 'logSet')}</Text>
-            <Press on="fixed" label={t(lang, 'logSet')} onPress={() => onTick(row.set)} style={[s.tick, { backgroundColor: green ? '#FFFFFF' : C.go }]}>
+            <Press on="fixed" label={t(lang, 'logSet')} onPress={meant(() => onTick(row.set))} style={[s.tick, { backgroundColor: green ? '#FFFFFF' : C.go }]}>
               <Icon name="check" color={green ? C.goDeep : C.goInk} size={30} />
             </Press>
           </Animated.View>

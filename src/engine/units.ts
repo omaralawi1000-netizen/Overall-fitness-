@@ -41,6 +41,9 @@ export function parseDecimal(text: string): number | undefined {
 }
 
 const NUM_FMT = new Map<string, Intl.NumberFormat>();
+/** "1 record", "2 records". */
+export const countOf = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
 /** A number the way the language writes it, at most `max` decimals. */
 export function fmtNum(v: number, lang: 'en' | 'da', max = 1): string {
   if (!Number.isFinite(v)) return '–';

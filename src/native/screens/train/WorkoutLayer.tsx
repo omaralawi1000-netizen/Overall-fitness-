@@ -33,11 +33,12 @@ import { Press } from '../../ui/Press';
 import { INK, WALLPAPERS } from '../../home/look';
 import { Backdrop } from '../../ui/Screen';
 import { DATA, SIZE, useBarLook, useLook, type Ink } from '../../ui/theme';
-import { provide, setCover, setFoot, setMini, toast, useNav } from '../../nav';
+import { provide, SAME_TAP_MS, setCover, setFoot, setMini, toast, useNav } from '../../nav';
 import { bringInSets, setsWaiting } from '../../data/liveWorkout';
 import { act, atTap, beginWorkout, onLayer, useNow, useTrain } from './data';
 import { ExerciseCard, type RowView } from './ExerciseCard';
 import { haptic } from '../../ui/haptics';
+import { coachOpen } from '../../coach/open';
 import { useScreenOn } from '../../ui/keepAwake';
 import { HoldButton } from './HoldButton';
 import { Focus } from './Focus';
@@ -128,6 +129,8 @@ export function WorkoutLayer() {
   /** 0: Focus on the sharp picture, 1: the list (or the summary) on the blurred one */
   const listK = useSharedValue(0);
   const start = useSharedValue(0);
+  /** where the sheet rests or is on its way to */
+  const aim = useSharedValue(gone), dragged = useSharedValue(false);
   const [expanded, setExpanded] = useState(false);
   // open full, the workout covers the home: its picture underneath stops
   useEffect(() => { pictureCover('workout', expanded); return () => pictureCover('workout', false); }, [expanded]);
@@ -136,9 +139,10 @@ export function WorkoutLayer() {
   // no velocity given: a spring already running keeps its own speed
   const to = useCallback((target: 'full' | 'small' | 'gone', velocity?: number) => {
     const v = target === 'full' ? 0 : target === 'small' ? smallRef.current : gone;
+    aim.value = v;
     y.value = withSpring(v, velocity === undefined ? M.layer : { ...M.layer, velocity });
     setExpanded(target === 'full');
-  }, [y, gone]);
+  }, [y, aim, gone]);
   // a workout already open when the app starts is offered as the small bar, never opened or ended for you
   // (a workout just started asks to come up before the sheet has mounted; that wish is kept until it has)
   const shownOnce = useRef(false);
@@ -156,16 +160,18 @@ export function WorkoutLayer() {
     activeOffsetY: [-6, 6],
     failOffsetX: [-30, 30],
     // a moving sheet is caught where it is, the moment the finger lands
-    onBegin: () => { 'worklet'; cancelAnimation(y); scheduleOnRN(pictureTouch, true); },
+    onBegin: () => { 'worklet'; dragged.value = false; cancelAnimation(y); scheduleOnRN(pictureTouch, true); },
     // (the home's picture holds still while the sheet is dragged over it)
-    onFinalize: () => { 'worklet'; scheduleOnRN(pictureTouch, false); },
-    onActivate: (e) => { 'worklet'; start.value = y.value - e.translationY; },
+    // caught and never dragged: it goes on to where it was going, never left standing halfway
+    onFinalize: () => { 'worklet'; scheduleOnRN(pictureTouch, false); if (!dragged.value && y.value !== aim.value) y.value = withSpring(aim.value, M.layer); },
+    onActivate: (e) => { 'worklet'; dragged.value = true; start.value = y.value - e.translationY; },
     onUpdate: (e) => { 'worklet'; y.value = rubberClamp(start.value + e.translationY, 0, small, H); },
     onDeactivate: (e) => {
       'worklet';
       const end = nearestSnap(y.value, e.velocityY, [0, small]);
       // past an edge the sheet moved slower than the finger (the rubber band): it starts at its own speed, not the finger's
       const v = e.velocityY * rubberClampSlope(start.value + e.translationY, 0, small, H);
+      aim.value = end;
       y.value = withSpring(end, { ...M.layer, velocity: v });
       scheduleOnRN(landed, end);
     },
@@ -222,7 +228,7 @@ export function WorkoutLayer() {
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!visible) return false;
+      if (!visible || coachOpen()) return false; // the Coach lies over it and closes first
       if (pad) { if (padCloseRef.current) padCloseRef.current(); else setPad(null); return true; }
       if (picker) { setPicker(null); return true; }
       if (exMenu) { setExMenu(null); return true; }
@@ -306,7 +312,12 @@ export function WorkoutLayer() {
     if ('best' in r && r.best) { setBests((b) => new Set(b).add(set.id)); setTimeout(haptic.success, 180); }
     act(r);
   };
+  // a hurried double tap on a row's tick logged the set and took it back again
+  const ticked = useRef({ id: '', at: 0 });
   const tick = (set: WorkSet) => {
+    const again = ticked.current.id === set.id && Date.now() - ticked.current.at < SAME_TAP_MS;
+    ticked.current = { id: set.id, at: Date.now() };
+    if (again) return;
     if (!set.done) { logSet(set); return; }
     notBest(set.id);
     act(undoneSet(atTap(), set.id));
@@ -356,10 +367,10 @@ export function WorkoutLayer() {
     const records = d.e?.allRecords() ?? d.records;
     const over = records.find((r) => r.id === sid) as Session;
     setFinished({ id: sid, name: session.name, sum: summarize(records, sid, elapsedMs(over, Date.now())) });
-    setExpanded(true);
-    y.value = withSpring(0, M.layer);
+    to('full');
   };
   const closeSummary = () => {
+    aim.value = gone;
     y.value = withSpring(gone, M.layer, (fin) => { if (fin) scheduleOnRN(setFinished, null); });
   };
 

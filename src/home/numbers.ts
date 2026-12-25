@@ -9,6 +9,7 @@ import type { AnyRecord, Bodyweight, FoodLog, HealthDay, Session, Settings, Wate
 import { latestWeighIn, recordedWeighIns } from '../engine/bodyweight';
 import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, deviceTz, startOfWeek, weekdayOf } from '../engine/time';
+import { countOf } from '../engine/units';
 import { dayPlan, routineFor, weekPlan } from '../engine/week';
 import { openDrafts, sessionDay as dayOfSession } from '../engine/workout';
 import { sumFoods } from '../food/totals';
@@ -127,7 +128,7 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
     proteinGoal,
     waterMl: water,
     waterGoalMl,
-    workout: routine ? { id: routine.id, name: routine.name, detail: `${routine.items.length} exercises` } : null,
+    workout: routine ? { id: routine.id, name: routine.name, detail: countOf(routine.items.length, 'exercise') } : null,
     sport: dayPlan(e.allRecords(), today, today).items.find((i) => i.kind === 'sport')?.sport ?? null,
     weightKg: latest?.kg ?? null,
     weighedToday: weights.some((w) => w.day === today),

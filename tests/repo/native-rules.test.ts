@@ -28,6 +28,12 @@ describe('the phone app', () => {
     expect(bad, 'put pointerEvents="none" on the View around it').toEqual([]);
   });
 
+  // Press settles at its first drawing whether it listens for a hold; one that came later would never be heard
+  it('gives a button a hold always or never', () => {
+    const bad = files('src/native').filter((f) => /onLongPress=\{[^}]*(\bundefined\b|&&)/.test(readFileSync(f, 'utf8')));
+    expect(bad).toEqual([]);
+  });
+
   // the build copies only some folders of src/ next to the app, and Metro sees only the ones it is told about. A folder
   // missing from one of the lists passes every check here and fails the real build (22 Dec: src/progress and src/health)
   it('has every shared folder it imports in all four lists of them', () => {

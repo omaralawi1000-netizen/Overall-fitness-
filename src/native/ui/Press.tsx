@@ -5,7 +5,7 @@
 //
 // A tap is a finger that comes down and goes up in the same place. Nothing else says so for us: gesture-handler's taps go
 // on while a page scrolls under them, so without a limit a scroll that began on a button pressed it (OnePlus, 23 Dec).
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { GestureDetector, useExclusiveGestures, useLongPressGesture, useTapGesture } from 'react-native-gesture-handler';
@@ -24,6 +24,7 @@ const SLIP = {
 };
 
 export function Press({ onPress, onPressAt, onLongPress, style, children, label, on = 'page' }: {
+  /** always or never on one button, not only at times (below) */
   onLongPress?: () => void; style?: StyleProp<ViewStyle>; children: ReactNode; label: string;
   /** what it sits on; left out, it is as careful as on a scrolling page */
   on?: keyof typeof SLIP;
@@ -68,7 +69,11 @@ export function Press({ onPress, onPressAt, onLongPress, style, children, label,
     },
   });
   const both = useExclusiveGestures(hold, tap);
-  const gesture = onLongPress ? both : tap; // buttons without a hold keep the plain tap
+  // Buttons without a hold keep the plain tap. Which of the two is settled once: a detector whose gesture is swapped for another
+  // one keeps the old one listening as well (gesture-handler 3.3 with Reanimated), so after a day away and back a tap on
+  // Breakfast opened its menu and Add food at once (GitHub's phone, 25 Dec)
+  const [holds] = useState(!!onLongPress);
+  const gesture = holds ? both : tap;
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <GestureDetector gesture={gesture}>

@@ -1,6 +1,6 @@
 // Adding food, in the app's sheet (nav.openSheet): search → amount → logged, with the scanner, your own food and a
 // recipe as further pages. Pages slide in from the right and back on the sheet's spring; the sheet follows the finger.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Linking, StyleSheet, Text, View } from 'react-native';
 import Animated, { useSharedValue, withSpring, type EntryAnimationsValues, type ExitAnimationsValues } from 'react-native-reanimated';
 import type { AnyRecord, FoodItem, FoodLog } from '../../../engine/model';
@@ -81,7 +81,9 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
   const ink = look.ink;
   const { engine, records } = useFoodData();
   const onUndoable = said;
-  const onClose = close;
+  // once it is closing nothing more is logged: two quick taps on Log are one food
+  const shut = useRef(false);
+  const onClose = useCallback(() => { shut.current = true; close(); }, [close]);
   const [stack, setStack] = useState<Page[]>([first]);
   const dirSV = useSharedValue(1);
   const setDir = (d: 1 | -1) => { dirSV.value = d; };
@@ -111,7 +113,7 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
   }, [stack.length, back]);
 
   const done = (ok: boolean) => { if (ok) onClose(); else setError(lastError); };
-  const log = (items: LogItem[]) => done(run(engine, logFoods(items, when()), onUndoable));
+  const log = (items: LogItem[]) => shut.current || done(run(engine, logFoods(items, when()), onUndoable));
 
   // Pages slide like pushed screens. The direction is read when each slide starts (a shared value set before the
   // stack changes), because a page that leaves keeps the exit it was given when it last rendered.
@@ -148,7 +150,7 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
               if (!run(engine, logFoods([{ food: f, qty: startQty(f, records), meal }], when()), onUndoable)) setError(lastError);
             }}
             onLogWords={(items) => log(items.map((i) => ({ ...i, meal: i.meal ?? meal })))}
-            onLogMeal={(m) => done(run(engine, logMeal(m, { ...when(), meal }), onUndoable))}
+            onLogMeal={(m) => shut.current || done(run(engine, logMeal(m, { ...when(), meal }), onUndoable))}
             onScan={() => push({ kind: 'scan', pick })}
             onNewFood={(name) => push({ kind: 'own', pick, ...(name ? { name } : {}) })}
             onNewRecipe={() => push({ kind: 'recipe' })}
