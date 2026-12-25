@@ -37,14 +37,20 @@ function useAwake() {
   return on;
 }
 
+/** The old Home or the new one; turning the other on starts it afresh, with nothing left of what the first had lit or open. */
 export function Home() {
+  const [isNew] = useNewHome();
+  return <HomeOf key={isNew ? 'new' : 'old'} isNew={isNew} />;
+}
+
+function HomeOf({ isNew }: { isNew: boolean }) {
   const lang = useShownLang(), data = useTrain(), insets = useSafeAreaInsets(), awake = useAwake();
   const { width, height } = useWindowDimensions();
   const { tab, stack, sheet } = useNav();
   const covered = usePictureCovered(), touched = usePictureTouched();
   const onHome = tab === 'home' && !stack.length, inSight = onHome && !covered, seen = inSight && awake;
 
-  const [isNew] = useNewHome(), Page = homeFor(isNew);
+  const Page = homeFor(isNew);
   const page = useRef<PlacesHandle>(null);
   const [up, setUp] = useState(false);
   const [failed, setFailed] = useState(false);
