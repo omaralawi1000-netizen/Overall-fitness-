@@ -51,7 +51,7 @@ const words = (list: string, flags = 'iu') => new RegExp(`${W0}(?:${list})${W1}`
 // ── is it worth a short question first ───────────────────
 
 /** Plainly not a report: the Coach's at once, without the detour. What slips through gets a NO from the helper. */
-const COACHS = words("want|wanna|would|should|shall|will|i['’]ll|going to|gonna|need|might|usually|normally|remind|bought|buy|if|didn['’]t|don['’]t|haven['’]t|not eaten|plan|planning|tomorrow|later|recipe|goal|target|instead|delete|remove|change|undo|vil|ville|skal|skulle|måske skal|plejer|normalt|husk|købt|købte|køb|hvis|ikke|i morgen|senere|opskrift|mål|i stedet|slet|fjern|ret(?!\\s+(?:stor|lille|små|mange|meget|god|let|fuld))|fortryd");
+const COACHS = words("want|wanna|would|should|shall|will|i['’]ll|going to|gonna|need|might|usually|normally|remind|bought|buy|if|didn['’]t|don['’]t|haven['’]t|not eaten|plan|planning|tomorrow|later|recipe|goal|target|sets|reps|rpe|slept|sleep|sæt|sov|sovet|instead|delete|remove|change|undo|vil|ville|skal|skulle|måske skal|plejer|normalt|husk|købt|købte|køb|hvis|ikke|i morgen|senere|opskrift|mål|i stedet|slet|fjern|ret(?!\\s+(?:stor|lille|små|mange|meget|god|let|fuld))|fortryd");
 const FIRST_NO = /^\s*(?:no|nope|nej|niks|actually|faktisk|it was|that was|det var|make it)(?!\p{L})/iu;
 /** What stands between two foods: a comma, "and", an amount. */
 const NUMBER = "\\d+(?:[.,]\\d+)?(?!\\s*%)|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|hundred|half|quarter|to|tre|fire|fem|seks|syv|otte|ni|ti|elleve|tolv|hundrede|halv|halvt|halve|et par|a couple(?: of)?";

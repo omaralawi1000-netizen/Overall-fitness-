@@ -908,6 +908,11 @@ Opening and looks (all changed after the round of 23 Dec):
 43. The Coach's first talk (25 Dec), on an empty app without a key. a) Open the Coach: it asks what you are after, with answers to tap; type one instead: that works too. b) Say "wrestling monday and wednesday 18.30" when it asks about other
    sports: both days stand in the week it makes, with the time. c) It ends the first part with a week behind a button; tap it: the week is in Train and the next question comes by itself. d) In the middle of it, "I weigh 82 kg": logged as a
    weigh-in, and the question stands there again. e) "Skip this one" and "Just start" do what they say. f) Close Aven halfway and open it again: it goes on where it was. With a key it is the real Coach that asks; that has not been played since its last fixes.
+44. Logging fast (25 Dec), in the Coach. **Without a key:** a) "200 g skyr and 100 g blueberries": saved the moment it is sent, with one Undo. b) "500 ml water", and in an open workout "92.5 x 6", then "same again": the same. c) "200 g rice and": nothing is
+   saved, a small "And…?" stands there; add "150 g chicken" and send: one receipt with both. d) "200 g chicken": counted as cooked; tap "Weighed raw": the calories change, and tapping again changes them back. e) The mic: the first tap asks for the microphone, then say
+   "two hundred grams of skyr": the words stand in the field while you talk, and it sends itself. Tap the same button while you talk: it sends what it heard. Tap the cross on the left instead: nothing is sent. f) The same in Danish with Aven in Danish. **With a key:** g) "a bowl of
+   oatmeal with milk and a banana": the foods are named under your line at once, the receipt comes after about a second, with "about" on what you didn't say. h) Ask something big ("make me a plan for next week") and, while it thinks, type "300 ml water": saved at once, above the waiting
+   answer. i) Flight mode, "a big plate of lasagne": it says it logs this by itself; internet back on: it does, on the right day. j) "I didn't eat the rice", "should I eat pasta?": nothing is saved.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

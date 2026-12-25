@@ -55,6 +55,35 @@ key or no key, in Danish or English, with the same receipt and Undo as any other
 - **Only the phone's own** are `log_foods`, `log_set` and `move_planned`. Since 23 Dec the model may log a practice, start a
   workout and undo too (next section).
 
+## Logging fast (built 25 Dec, branch `claude/project-thread-dlw35v`, PR #224; test app only until Omar's yes)
+Omar, 25 Dec: "when I just, type in some food and like log some food through voice and everything so it understands, it should happen very quickly." A log goes the shortest way that reads it for sure:
+
+1. **The phone** (`local-log.ts`, `quick-sets.ts`): food with amounts, water, weight, sport, "7 hours of sleep", and in an open workout "same again", "6 reps", "92.5 x 6". No internet, no AI, 18 ms on a PC.
+2. **The food helper** (`quick-log.ts`): food said in any other words. One short question to Sonnet without thinking: the line, and up to 45 foods from the app's own list that its words match. It answers with rows only (which food, how much, which meal) or NO.
+   **Every figure comes from the food list, never from the helper.** Rows that don't fit the list or the line are dropped and the Coach reads the line instead, so it is slower then, not wrong.
+3. **The Coach**, with everything else: questions, plans, corrections, "I didn't eat it", a food the list doesn't have.
+
+- **The Coach thinking stops nothing.** A plain log the phone can read is saved while the Coach still works on an earlier question (`beside` in `chat.ts`). Every other line waits its turn and is never lost.
+- **What it shows:** after 0.15 s the foods it heard, by name, under his own line; then one receipt with one Undo. "About" stands in front of an amount he didn't say. No amount said: his usual one (after three times), else a normal portion.
+  Only a single food over about 150 kcal is asked about, with a normal portion on a button.
+- **Raw or cooked:** the weight on the plate counts as cooked, and one tap ("Weighed raw") changes it.
+- **"200 g rice and…"** waits for the rest instead of saving half a sentence.
+- **No internet:** what the phone can't read is kept, says so, and is logged by itself later on the day it was said (`catchUp` in `session.ts`).
+- **Leftovers from yesterday** are eaten today.
+- **The mic** (`Ear.kt`, `ear.ts`, `hear.ts`): the phone's own free hearing, on the phone itself where it can, in the app's language, told the names of his usual foods and lifts. One tap, say it, and it sends itself; the words then go exactly the way typed ones do.
+  No sound is kept or sent by Aven. The live voice (Talk) is another thing and stays apart (`TALK-AND-TYPE.md` on the voice branch).
+- **The live web page** (`src/app/coach.ts`) has neither the helper nor the mic.
+
+**How good, and what that rests on (25 Dec).** 60 lines written by somebody who had never seen the app, half of them messy food in English and Danish, for a new user without any history:
+
+| | Before the fixes they led to |
+|---|---|
+| 36 food lines | 27 logged fast and right, 1 on the wrong day, 8 left to the Coach (slower, not wrong) |
+| 12 that are no log | 0 saved |
+
+The wrong day and seven of the eight are fixed (missing foods like kofta, lentil soup and "pomfritter"), so those 60 lines are no longer fresh. *Measured:* the phone's reading, and what the app does with the rows. *A stand-in:* a Claude helper wrote the rows from the exact question, since no paid call was allowed.
+*Guesses until he tries it with his key:* 1 to 1.5 s for the helper (the Coach took 4.6 s in the middle and up to 23 s, measured), 0.2 to 0.5 s for the phone's hearing, and how well that hears Danish food names in English.
+
 ## In his own words
 Omar, 23 Dec: "I wanted to like understand me natively ... it uses logic. Instead of just being dumb." What the phone can't read for
 certain goes to the Coach, and what he tells the Coach he did is written down at once, everything in the message, each thing with its Undo.
@@ -88,8 +117,7 @@ certain goes to the Coach, and what he tells the Coach he did is written down at
   Coach, on two small samples that only partly overlap: 1 of 15 before, 14 of 14 after.
 - **Outside review:** GPT Astra read the change twice, 28 findings, 25 fixed with tests. Left: a second, separate workout on the same day joins the first; nothing marks a food as eaten by weight before or after
   cooking unless he says it.
-- **His voice:** today that is the microphone on the phone's keyboard, and the words arrive as text. The app's own speech input still needs a pick
-  (`docs/INVENTORY.md` item 16); whatever it is, handing it his usual foods and lifts as expected words is what stops "skyr" becoming "skewer".
+- **His voice:** the app has a mic since 25 Dec ("Logging fast"); it is handed his usual foods and lifts as expected words, which is what stops "skyr" becoming "skewer". The keyboard's own microphone works too.
 
 ## Corrections
 "500 ml water", then "no, 250 ml" changes that entry; it never adds a second one (22 Dec; both Coaches added before). Food,
@@ -129,7 +157,8 @@ water, weigh-ins and practices, Danish and English, one Undo each. Code: `src/co
   and score on them at once.
 
 ## Cost
-Everyday answers run on Sonnet since 9 Dec (never Haiku: Omar), about $0.002 to $0.003 each; big questions on Opus.
+Everyday answers run on Sonnet since 9 Dec (never Haiku: Omar); big questions on Opus. **A message on its own costs about $0.05** (25 Dec, by the price list: the Coach's long instructions are read from the start);
+the $0.002 to $0.003 that stood here holds only for a message within five minutes of the last. The food helper costs about $0.003 a line, what the phone reads itself nothing.
 Measured 1 Dec, before that, on a made-up person (`p05`): an everyday answer on Haiku about $0.0002 and 1–2 s; a "big" question (a plan)
 on Fable at high effort $0.11 and 28 s (the qualification measured $0.063 and 12 s on average). Settings shows the month's
 spend.
@@ -393,7 +422,7 @@ Someone new is met with a hello and one question. After that one short question 
 - **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week, less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
 
 ## Not in it yet
-Voice, the "Think deeper" button, Gemini or OpenAI
+The live voice (Talk), Gemini or OpenAI
 brains in the browser, and syncing what the Coach changes back to old Aven. Known small gap: a change's label ("protein target
 185 → 190 g") follows the data's language, so it is Danish on an English page when the two differ (fix lives in the shared
 check code, `src/coach/actions.ts`).

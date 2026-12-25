@@ -1,5 +1,17 @@
 # Progress
 
+## Session: logging is instant, typed or said (25 Dec 2026, night; branch `claude/project-thread-dlw35v`, PR #224 into the test app's branch)
+Omar: "when I just, type in some food and like log some food through voice and everything so it understands, it should happen very quickly." How it works: `docs/coach/IN-APP.md`, "Logging fast". The look is the whole-app polish's; the new parts are plain.
+- **Three steps, the shortest that reads it for sure:** the phone alone, then a small silent food helper (Sonnet, never Haiku), then the Coach. The helper only points at foods in the app's own list and says how much; every calorie comes from the app.
+- **A log no longer waits behind a question.** While the Coach thinks about a plan, "300 ml water" is saved at once.
+- **A mic button** with the phone's own free hearing, told the names of his foods and lifts. The live voice stays apart.
+- **Small things:** foods named under his line after 0.15 s, "about" on what he didn't say, raw or cooked in one tap, his usual amount, "200 g rice and…" waits, no internet means it is logged by itself later, on the right day.
+- **60 lines by somebody who had never seen the app:** 27 of 36 messy food lines fast and right, 8 left to the Coach, 1 on the wrong day (leftovers from yesterday); none of the 12 lines that are no log was saved. What they led to: 22 everyday foods the list didn't have (kofta, lentil soup, labneh, biryani, carbonara, bearnaise...),
+  Danish words for fries and sandwiches, leftovers count today, and sets and nights skip the food helper.
+- **The price in our docs was wrong:** a message to the Coach on its own costs about 5 cents, not 0.2 to 0.3; that holds only within five minutes of the last one. The helper costs about 0.3 cents a line.
+- **No paid call was made.** The helper's rows came from a Claude standing in. Its real speed (guess: 1 to 1.5 s) and the mic with his voice are not measured.
+- **Next:** he tries step 44 in `docs/native-app.md` with his key. If the helper is slow or misreads, `quick-log.ts` is the only place to change.
+
 ## Session: the Coach's first talk, all of it (25 Dec 2026, night; branch `claude/project-thread-ee3iaq`, into the test app's branch)
 Omar: "maybe 7 minutes... The coach should ask all the important questions, like all of them, so they can help them better, and the coach can know them even better and personalize." How it works: `docs/coach/IN-APP.md`, "The first talk". The look is the design session's; the answers to tap are plain pills for now.
 - **17 questions, each because its answer changes something:** eight for the first week, seven that make it theirs, two on later days. With answers to tap in both languages, "Skip this one" and "Just start". What isn't asked comes one a day.

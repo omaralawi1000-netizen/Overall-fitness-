@@ -114,6 +114,7 @@ describe('what the Coach still gets', () => {
   it.each([
     'I love pizza', 'cheese makes me bloated', 'put skyr on the shopping list', 'eggs or skyr for breakfast?', 'should I eat rice or pasta', 'I want pizza tonight', 'the skyr had gone bad', 'my mom made lasagne',
     'remind me to buy eggs and skyr', 'I usually eat 200 g chicken and rice', 'I didn’t eat the pizza', 'how much protein is in 200 g chicken?', 'my knee hurts after the squats',
+    'squat 3 sets of 5 at 120, last one was like rpe 9', 'sov fra halv tolv til kvart i syv',
   ])('without asking the helper first: %s', async (line) => {
     const seen: string[] = [], s = await setup(helper('NO', seen));
     await s.say(line);
