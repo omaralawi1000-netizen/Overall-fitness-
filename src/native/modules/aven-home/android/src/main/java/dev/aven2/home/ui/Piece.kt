@@ -22,7 +22,9 @@ class Voice<T : Any> {
   var now: T? = null; private set
   /** The moment of the day it is about, and whether it says something new about the same one. */
   var about = -1; private set; private var moved = false
-  private var key: Any? = null; private var a = 0f; private var side = 1; private var wait = 0f
+  /** What it is saying now. */
+  var key: Any? = null; private set
+  private var a = 0f; private var side = 1; private var wait = 0f
   /** True when it has just taken new words. may: they may come now. */
   fun step(key: Any, about: Int, may: Boolean, dt: Float, wait: Float = 0f, make: () -> T): Boolean {
     if (this.key != key) {

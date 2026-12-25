@@ -35,18 +35,18 @@ import java.io.FileNotFoundException
  *   A  the sketch itself, in a web view
  *   B  the land drawn by the chip on a thread of its own, the glass by the phone's own drawing over it
  *   C  the land with the glass in the same drawing
- * Opened by hand it asks which. From a computer: am start -n dev.aven2.homelab/.LabActivity --es way B --ez walk true --ef hour 12
+ * Opened by hand it asks which. From a computer: am start -n dev.aven2.homelab/.LabActivity --es way B --ez walk true --ez rises true --ef hour 12
  *   P  how many pictures a second the phone lets an app draw at all; T  what each part of the land costs its chip
  * tries: yields=0,paced=0,holes=0,half=0,frozen=1,hold=0 (Tries in LandThread.kt), to see what each of them gives.
  * walk: a finger of its own goes through everything and the numbers go to the log (HOMELAB).
  */
 class LabActivity : Activity() {
-  private val hand = Handler(Looper.getMainLooper()); private val density get() = resources.displayMetrics.density; private lateinit var room: FrameLayout; private var web: WebView? = null; private var home: HomeTry? = null; private var meter: Meter? = null; private var begun = 0L; private var way = ""; private var hour = 12f
+  private val hand = Handler(Looper.getMainLooper()); private val density get() = resources.displayMetrics.density; private lateinit var room: FrameLayout; private var web: WebView? = null; private var rises = false; private var home: HomeTry? = null; private var meter: Meter? = null; private var begun = 0L; private var way = ""; private var hour = 12f
   private val day by lazy { assets.open("day.json").use { it.readBytes().decodeToString() } }
 
   override fun onCreate(saved: Bundle?) { super.onCreate(saved); bare(); room = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }; setContentView(room); take(intent) }
   override fun onNewIntent(i: Intent) { super.onNewIntent(i); take(i) }
-  private fun take(i: Intent) { clear(); hour = i.getFloatExtra("hour", 12f); tries(i.getStringExtra("tries") ?: ""); i.getStringExtra("way")?.let { start(it, i.getBooleanExtra("walk", false)) } ?: ask() }
+  private fun take(i: Intent) { clear(); hour = i.getFloatExtra("hour", 12f); rises = i.getBooleanExtra("rises", false); tries(i.getStringExtra("tries") ?: ""); i.getStringExtra("way")?.let { start(it, i.getBooleanExtra("walk", false)) } ?: ask() }
   private fun tries(s: String) {
     fun of(n: String, other: Boolean) = s.split(',').find { it.startsWith("$n=") }?.endsWith("1") ?: other
     Tries.yields = of("yields", true); Tries.paced = of("paced", true); Tries.holes = of("holes", true); Tries.half = of("half", true); Tries.frozen = of("frozen", false); Tries.hold = s.split(',').find { it.startsWith("hold=") }?.drop(5)?.toIntOrNull() ?: 200
@@ -64,7 +64,7 @@ class LabActivity : Activity() {
   private fun ask() {
     val l = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }; fun line(t: String, tap: () -> Unit) = l.addView(TextView(this).apply { text = t; textSize = 20f; setTextColor(Color.WHITE); setPadding(60, 50, 60, 50); setOnClickListener { tap() } })
     for ((w, t) in listOf("A" to "A  the sketch", "B" to "B  native, glass by the phone", "C" to "C  native, glass by the land")) { line(t) { start(w, false) } }
-    line("B at sunset") { hour = 16f; start("B", false) }; line("B at night") { hour = 22f; start("B", false) }; room.addView(l, FrameLayout.LayoutParams(-1, -1))
+    line("B at sunset") { hour = 16f; start("B", false) }; line("B at night") { hour = 22f; start("B", false) }; line("B, opened for the first time today") { rises = true; start("B", false) }; room.addView(l, FrameLayout.LayoutParams(-1, -1))
   }
 
   // ---------- the three ways ----------
@@ -77,7 +77,7 @@ class LabActivity : Activity() {
     if (w == "A") sketch(there) else native(w == "C", there)
   }
   private fun native(glassInLand: Boolean, there: () -> Unit) {
-    val parts = HomeParts(this) { assets.open("www/$it") }; val json = JSONObject(day); val h = HomeTry(this, parts, glassInLand, json.getLong("base") + (hour * 3600e3).toLong(), { b, d, c -> meter?.landPicture(b, d, c) }, there); home = h
+    val parts = HomeParts(this) { assets.open("www/$it") }; val json = JSONObject(day); val h = HomeTry(this, parts, glassInLand, json.getLong("base") + (hour * 3600e3).toLong(), rises, { b, d, c -> meter?.landPicture(b, d, c) }, there); home = h
     room.addView(h.view, FrameLayout.LayoutParams(-1, -1)); h.view.set(day)
   }
   @SuppressLint("SetJavaScriptEnabled")

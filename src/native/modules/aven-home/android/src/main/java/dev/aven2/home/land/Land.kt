@@ -83,6 +83,8 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   fun size(pxW: Int, pxH: Int, points: Float, d: Float) { w = pxW; h = pxH; wide = points; density = d; places = SkyPlace(points, pxH / (pxW / points)) }
 
   private fun program(p: Place, code: Boolean): Program { val f = p.features(true, code); val key = f.joinToString(" "); return programs.getOrPut(key) { Program(gl, key, look.vs, look.source(f), store) } }
+  /** This place first: its pictures are read while the app is still finding his day. */
+  fun early(i: Int) { if (!drew) want(i) }
   private fun want(i: Int) {
     if (here[i] != null || coming[i]) return; coming[i] = true
     load.place(look.places[i], { name, put -> skies[name]?.let(put) ?: load.load("sky_$name.jpg", PictureLoader.Kind.SKY, null, { put(null) }) { skies[name] = it; put(it) } }, { coming[i] = false; lost = i }) { here[i] = it; coming[i] = false }

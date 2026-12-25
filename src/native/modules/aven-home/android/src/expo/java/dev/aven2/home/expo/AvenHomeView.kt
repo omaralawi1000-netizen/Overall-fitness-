@@ -20,9 +20,12 @@ class AvenHomeView(context: Context, appContext: AppContext) : ExpoView(context,
   init {
     home?.let { h ->
       h.onLand = { say("ready") }; h.onFail = { fail(it) }; h.onTap = { say("tap", "what" to it) }; h.onKeep = { kept.list = it }; h.onTip = { kept.knows = true }; h.onTrip = { place, after -> kept.place = place; if (after != null) kept.flown = after }
-      h.onStands = { say("stands", "at" to it.at, "dark" to it.dark, "layer" to it.layer) }; h.open(kept.place); addView(h)
+      h.onStands = { say("stands", "at" to it.at, "dark" to it.dark, "layer" to it.layer) }; h.open(kept.place, kept.seen); addView(h)
     }
   }
+  // he has looked at it: known when he leaves, and after a while, should the app be ended while it still stands
+  private val saw = Runnable { kept.seen = System.currentTimeMillis() }
+  override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); removeCallbacks(saw); if (v == VISIBLE) postDelayed(saw, 4000) else if (home?.lit == true) saw.run() }
   private fun say(type: String, vararg more: Pair<String, Any?>) = onSay(mapOf("type" to type, *more))
   private fun fail(e: Throwable) = say("fail", "why" to e.toString())
 

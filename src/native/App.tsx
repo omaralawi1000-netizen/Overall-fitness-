@@ -4,7 +4,6 @@
 // together"). The look of every page outside the home comes from ui/theme.ts.
 import { useEffect, type ReactNode } from 'react';
 import { BackHandler } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -21,6 +20,7 @@ import { Tabs } from './ui/Tabs';
 import { TabBar } from './ui/TabBar';
 import { SheetHost } from './ui/ModalSheet';
 import { Toast } from './ui/Toast';
+import { SystemBars } from './ui/SystemBars';
 import { useLook } from './ui/theme';
 import { TrainScreen, WorkoutLayer } from './screens/train';
 import { FoodScreen } from './screens/food';
@@ -71,10 +71,10 @@ export default function App() {
   );
 }
 
-/** The status bar's ink follows the page: the home sets its own; every other page follows the look of the hour. */
+/** The ink of the phone's bars follows the page: the home sets its own; every other page follows the look of the hour. */
 function Bars() {
   const { tab, stack } = useNav();
   const look = useLook();
   if (tab === 'home' && !stack.length) return null;
-  return <StatusBar style={look.tone === 'dark' ? 'light' : 'dark'} />;
+  return <SystemBars ink={look.tone === 'dark' ? 'light' : 'dark'} />;
 }

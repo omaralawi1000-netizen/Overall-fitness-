@@ -143,6 +143,8 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   private var sum = 0f; private var quiet = 0
   /** Nothing on the screen has moved for a while: it needn't be asked for a new picture until something happens. */
   val resting get() = quiet > 20
+  /** Something on it is another than in the picture before: it has to be drawn. */
+  val changed get() = quiet == 0
   private fun rest() {
     var s = 0f; var i = 1; fun add(q: Piece) { s += (q.x + 1.7f * q.y + 90 * q.o + 70 * q.size + 13 * q.mark) * i++ }; for (q in words.below) add(q); for (q in onBar) add(q); for (q in faces.values) add(q); for (q in pages.values) add(q); add(number.body); add(number.digits); add(close); add(span); add(addRow); add(plus); add(tray)
     if (stage.alive || s != sum || mine != NONE) quiet = 0 else quiet++; sum = s

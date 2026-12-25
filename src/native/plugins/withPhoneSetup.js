@@ -16,6 +16,11 @@ module.exports = function withPhoneSetup(config) {
       { $: { name: 'android:windowBackground' }, _: '@color/activityBackground' },
       { $: { name: 'android:windowSplashScreenBackground', 'tools:targetApi': '31' }, _: '@color/activityBackground' },
     ];
+    // Three buttons at the bottom instead of the swipe: Android lays a white strip under them unless told not to, and they are dark.
+    c.modResults.resources.style.find((x) => x.$.name === 'AppTheme').item.push(
+      { $: { name: 'android:enforceNavigationBarContrast', 'tools:targetApi': '29' }, _: 'false' },
+      { $: { name: 'android:windowLightNavigationBar', 'tools:targetApi': '27' }, _: 'false' },
+    );
     c.modResults.resources.$ = { ...c.modResults.resources.$, 'xmlns:tools': 'http://schemas.android.com/tools' };
     return c;
   });

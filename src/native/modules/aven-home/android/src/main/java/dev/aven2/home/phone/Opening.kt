@@ -21,11 +21,11 @@ import kotlin.math.max
  * time ever that takes a moment longer, because the phone has to learn the land's programs. It gives way softly, and is gone for good.
  */
 @SuppressLint("ViewConstructor")
-internal class Opening(context: Context, place: Place, worker: Executor, open: (String) -> InputStream) : View(context) {
+internal class Opening(context: Context, place: Place, at: Double, worker: Executor, open: (String) -> InputStream) : View(context) {
   private var stills: List<Pair<Bitmap, Float>> = emptyList(); private val paint = Paint(Paint.FILTER_BITMAP_FLAG); private val to = Matrix(); private var done = false
 
   init {
-    val sun = Sky.sun(System.currentTimeMillis().toDouble(), 56.2, 10.2); val half = if (sun.az < 180) "a" else "p"; val b = SUNS.indexOfFirst { it >= sun.el }.let { if (it < 0) SUNS.lastIndex else it }; val a = max(0, b - 1)
+    val sun = Sky.sun(at, 56.2, 10.2); val half = if (sun.az < 180) "a" else "p"; val b = SUNS.indexOfFirst { it >= sun.el }.let { if (it < 0) SUNS.lastIndex else it }; val a = max(0, b - 1)
     val t = if (a == b) 1f else clamp((sun.el - SUNS[a]) / (SUNS[b] - SUNS[a])); fun name(i: Int) = "${place.prefix}_s_${if (i == 0) "n" else if (i == SUNS.lastIndex) "d" else "$half$i"}.webp"
     worker.execute {
       try {

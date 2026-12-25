@@ -6,10 +6,12 @@ import { requireNativeModule, requireNativeView } from 'expo';
 import type { ComponentType, Ref } from 'react';
 import type { NativeSyntheticEvent, ViewProps } from 'react-native';
 
-const native = requireNativeModule<{ isOn(): boolean; turn(on: boolean): void }>('AvenHome');
+const native = requireNativeModule<{ isOn(): boolean; turn(on: boolean): void; buttons(dark: boolean): void }>('AvenHome');
 /** Whether this phone shows the new home or the one before it: a switch in Settings, kept here so the first picture is the right one. */
 export const isOn = (): boolean => native.isOn();
 export const turn = (on: boolean): void => native.turn(on);
+/** The ink of the phone's own three buttons, for whoever has them. */
+export const buttons = (dark: boolean): void => native.buttons(dark);
 
 export type HomeSays =
   /** it stands: it needs the screen's edges and the day */

@@ -14,6 +14,8 @@ class HomeKept(context: Context) {
   var place get() = kept.getString("place", null); set(v) = kept.edit().putString("place", v).apply()
   /** The workout that has last taken him to the next place. */
   var flown get() = kept.getString("flown", null); set(v) = kept.edit().putString("flown", v).apply()
+  /** When he last looked at Home, in ms; 0: never. */
+  var seen get() = kept.getLong("seen", 0L); set(v) = kept.edit().putLong("seen", v).apply()
   /** He knows that the days before can be pulled up. */
   var knows get() = kept.getBoolean("knows", false); set(v) = kept.edit().putBoolean("knows", v).apply()
 

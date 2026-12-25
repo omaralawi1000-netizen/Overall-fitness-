@@ -4,7 +4,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import { homeOf, type HomeDay } from '../../home/home';
 import type { MomentKey } from '../../home/moments';
 import { pressed, UNDO_MS, withUndo, writes, type Pressed as Kept } from '../../home/press';
@@ -17,6 +16,7 @@ import { openPractice } from '../screens/plain/Log';
 import { beginWorkout, expandWorkout, useTrain } from '../screens/train/data';
 import { useShownLang } from '../shownLang';
 import { haptic } from '../ui/haptics';
+import { SystemBars } from '../ui/SystemBars';
 import { setHomeGlass, type Tone } from '../ui/theme';
 import { WALLPAPERS } from './look';
 import { homeFor, useNewHome } from './NativePlaces';
@@ -193,7 +193,7 @@ export function Home() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0f1d45' }}>
-      {onHome && <StatusBar style={tone === 'light' ? 'dark' : 'light'} />}
+      {onHome && <SystemBars ink={tone === 'light' ? 'dark' : 'light'} />}
       {failed
         ? <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />
         : <Page ref={page} onSay={onSay} onFail={fail} />}

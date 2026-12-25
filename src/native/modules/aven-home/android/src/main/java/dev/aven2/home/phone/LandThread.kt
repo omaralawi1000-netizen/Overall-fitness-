@@ -99,6 +99,8 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   fun gone() { val d = CountDownLatch(1); if (on.post { drop(); d.countDown() }) d.await(1, TimeUnit.SECONDS) }
   /** Off the screen: nothing is drawn. */
   fun shown(yes: Boolean) { if (thread.isAlive) run { shown = yes; if (yes) { awake = true; tick() } else land?.let { l -> if (stale && l.drew && window != EGL14.EGL_NO_SURFACE && Build.VERSION.SDK_INT >= 33 && current(window)) { frost?.draw(l); stale = false } } } }   // (what the glass shows is as new as the land when it stops)
+  /** Before anything is known of the day: the place he is at. */
+  fun early(place: Int) = run { land?.early(place) }
   /** Ahead of time, while nothing moves: the next place. */
   fun prepare(place: Int, hurry: Boolean) = run { if (place != next) { next = place; done = false }; this.hurry = hurry; awake = true; tick() }
   private var next = -1; private var hurry = false; private var done = true

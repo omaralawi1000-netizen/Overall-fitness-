@@ -159,6 +159,12 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 **The trip to the next place** comes after a finished workout (once, up to 45 minutes after, only when nothing is open) or when he holds the bare land. A finger on the way makes it go twice as fast. The next place's pictures, about 100 MB on the chip, are fetched only when a trip is wanted.
 One thing is better than in the sketch: on the way out of the forest the number stays whole (there its lower half was cut off at the next horizon).
 
+**How it opens.** While the app starts, a still of his place stands there, in the light he last saw; the land takes over from it without a seam. Nothing of Home is drawn before the day is told, because only then is it known which place and which words. The glass comes in once something lies behind it, or after 1.5 s.
+- **The light comes round to now:** the first time he opens it in a day the light sets out from night, through sunrise, to the hour it is (3.4 s); later the same day it goes on from where he last looked (1 to 2 s). The number is there at once, so nothing waits for it, and a finger makes it hurry. Not when the phone's own animations are turned off.
+- **At rest nothing is drawn:** once a second Home looks whether the day has gone on, and draws only if something is another than before (or after 30 s, for the light).
+- `src/native/ui/SystemBars.tsx` colours the clock at the top and the phone's three buttons at the bottom together, and takes away the white strip Android lays under those.
+- **Weight and heart** are drawn as a calm line where there is no room for every day (a small widget), and as every weigh-in where there is.
+
 ## How the app is put together (from 6 Dec)
 Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep correcting you", then "Don't do everything in one thread." So the app is built in parts, one thread each, and one thread (the assembler) puts them together and is the only one that installs on his phone.
 

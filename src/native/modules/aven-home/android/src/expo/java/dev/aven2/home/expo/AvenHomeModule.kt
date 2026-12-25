@@ -1,6 +1,8 @@
 package dev.aven2.home.expo
 
 import android.content.Context
+import android.os.Build
+import android.view.WindowInsetsController
 import dev.aven2.home.phone.HomeKept
 import dev.aven2.home.phone.HomeParts
 import expo.modules.kotlin.modules.Module
@@ -14,6 +16,8 @@ class AvenHomeModule : Module() {
     OnCreate { appContext.reactContext?.let { if (HomeKept(it).on) ahead(it) } }
     Function("isOn") { appContext.reactContext?.let { HomeKept(it).on } ?: false }
     Function("turn") { on: Boolean -> appContext.reactContext?.let { HomeKept(it).on = on; if (on) ahead(it) } }
+    /** The ink of the three buttons some have at the bottom of the phone, on nothing: Android puts a white strip under them otherwise. */
+    Function("buttons") { dark: Boolean -> appContext.currentActivity?.let { a -> a.runOnUiThread { if (Build.VERSION.SDK_INT >= 30) { a.window.isNavigationBarContrastEnforced = false; val k = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS; a.window.insetsController?.setSystemBarsAppearance(if (dark) k else 0, k) } } } }
     View(AvenHomeView::class) {
       Events("onSay")
       AsyncFunction("day") { v: AvenHomeView, told: String -> v.day(told) }

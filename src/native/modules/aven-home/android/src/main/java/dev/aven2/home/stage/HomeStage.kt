@@ -8,6 +8,7 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /** Today as Home shows it: the midnight it began with (ms), which moment is now, and the hour, words and number of each of the five. */
 class DayPlan(val base: Double, val now: Int, val hours: DoubleArray, val moments: List<Moment>, val lat: Float, val lon: Float)
@@ -53,12 +54,41 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
 
   private fun sunAt(h: Double) = Sky.sun(plan.base + h * LightClock.HOUR, plan.lat.toDouble(), plan.lon.toDouble(), sun).el
 
+  /** Is there anything behind the glass yet? It comes in when there is. */
+  var clear = true; set(v) { if (v && !field && started) glass.to(1f, 0.42f); field = v }
   fun set(frame: Frame = this.frame, place: Place = this.place, plan: DayPlan = this.plan, rests: FloatArray = this.rests) {
     val was = this.plan; this.frame = frame; if (flight == null) this.place = place; this.plan = plan; this.rests = rests; ground(); light.day(plan.base, plan.lat, plan.lon) { Sky.sun(it, plan.lat.toDouble(), plan.lon.toDouble(), sun).el }
-    if (!started && plan.moments.isNotEmpty()) { started = true; track.at(plan.now); moment = plan.now; light.lite.at(light.warp(plan.hours[plan.now])); elev = sunAt(light.hour); bright = elev >= place.inkFrom; day.at(if (bright) 1f else 0f); top.at(topAt()); number.hide.to(0f, 0.75f); words.to(1f, 0.45f); glass.to(1f, 0.42f) }
+    if (!started && plan.moments.isNotEmpty()) { started = true; track.at(plan.now); moment = plan.now; light.lite.at(light.warp(plan.hours[plan.now])); elev = sunAt(light.hour); bright = elev >= place.inkFrom; day.at(if (bright) 1f else 0f); top.at(topAt()); round = if (calm || seen < 0) null else Round.of(plan.base, plan.hours[plan.now], seen)?.also { light.lite.at(light.warp(it.from)); elev = sunAt(light.hour); bright = elev >= place.inkFrom; day.at(if (bright) 1f else 0f); opened = true }
+      number.hide.to(0f, if (round?.first == true) 1f else 0.75f); if (round?.first != true) words.to(1f, 0.45f); if (clear) glass.to(1f, 0.42f) }
     else if (was.now != plan.now && !track.dragging && track.target == was.now) track.go(plan.now, 0.8f)
     if (!list.still || list.v > last) list.at(clamp(list.v, 0f, last.toFloat())); top.to(topAt())
   }
+
+  // ---------- the light comes round to now ----------
+  /**
+   * The light sets out from an earlier hour and runs to now, in so many seconds: from the hour he last looked, or, the first time in a
+   * day, from before the day began. Then the big number is up at once and the words follow when the light has come round to them.
+   */
+  class Round private constructor(val from: Double, val lasts: Float, val first: Boolean) {
+    internal var u = 0f
+    /** A soft start and a long soft landing. */
+    internal val way: Float get() { val x = u * u * (3 - 2 * u); return mix(x, 1 - (1 - u).pow(2.4f), 0.55f + 0.45f * u) }
+    companion object {
+      /** real: the hour it is now, on the day that begins at base (ms); seen: when he last looked (ms, 0 for never). Null: it was just now. */
+      fun of(base: Double, real: Double, seen: Double): Round? { val h = (seen - base) / LightClock.HOUR; val gone = real - h; return if (h < 0) Round(if (real < 11) real - 9 else 5.0, 3.4f, true) else if (gone > 0.4) Round(h, clamp(0.9f + 0.13f * gone.toFloat(), 1f, 2f), false) else null }
+    }
+  }
+  /** When he last looked at Home, in ms; 0: never; below that the light stands at now from the start. */
+  var seen = -1.0
+  private var round: Round? = null; private var hastens = false
+  /** The hour the light is at stands where the date does, while it runs. */
+  val rounds get() = round.let { it != null && it.u < 0.935f }
+  private fun round(dt: Float) {
+    val r = round ?: return; val l = light.lite; val was = l.v; r.u = min(1f, r.u + dt / r.lasts); l.at(mix(light.warp(r.from), light.warp(plan.hours[plan.now]), r.way)); l.still = false; if (dt > 0) l.vel = (l.v - was) / dt
+    if (words.t == 0f && (r.u > 0.5f || (r.u > 0.25f && bright == nowBright()))) words.to(1f, 0.45f); if (r.u >= 1f) { l.vel = 0f; round = null }
+  }
+  /** A finger is never made to wait: the light hurries on at the speed it has. */
+  private fun hasten() { if (round == null) return; round = null; hastens = true; if (words.t == 0f) words.to(1f, 0.40f) }
 
   // ---------- to the next place ----------
   /** While he is on his way. A finger on the land makes it go twice as fast. */
@@ -107,7 +137,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   var feel: (Int) -> Unit = {}
   fun hitsNumber(x: Float, y: Float): Boolean { val i = track.near; val k = number.size; val left = number.x(i); return y > number.foot - frame.cap * k - 8 && y < number.foot + 6 && x > left - 14 && x < left + number.width(i) * k + 13 }
   fun down(x: Float, y: Float, t: Double, onGlass: Boolean) {
-    stirred = t; how = 0; px = x; py = y; trace.start(x, y, t); goal = if (!list.still) list.t else -1f; w0 = list.v; if (!list.still) list.hold(list.v)   // caught on the way
+    stirred = t; how = 0; px = x; py = y; hasten(); trace.start(x, y, t); goal = if (!list.still) list.t else -1f; w0 = list.v; if (!list.still) list.hold(list.v)   // caught on the way
     touchX = x; touchY = y; if (onGlass) touch.to(1f, 0.10f)
     if (list.v < 0.5f && !onGlass) { ring(x, y, 1f, t); rx = x; ry = y; rt = t; onNumber = hitsNumber(x, y); if (onNumber) number.press.to(1f, 0.12f); if (ofBefore >= 0 && !pull.still) pull.hold(pull.v); if (track.pos.vel != 0f && abs(track.pos.v - track.pos.t) > 0.03f) { shutBefore(); track.take(x); how = DAY } }
   }
@@ -145,7 +175,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
 
   /** He has been somewhere else: it opens at now and at rest, at once. */
   fun fresh() {
-    if (!started) return; arrive(); number.loose.at(0f); how = 0; goal = -1f; rt = 0.0; onNumber = false; least = 0; stay = false; stirred = 0.0; rings.clear(); ofBefore = -1; says = false; tips = false; there = 0.0; for (s in arrayOf(list, lazy, trail, jog, touch, pull, number.press, number.hide)) s.at(0f); for (s in arrayOf(words, glass, pill)) s.at(1f)
+    if (!started) return; arrive(); round = null; number.loose.at(0f); how = 0; goal = -1f; rt = 0.0; onNumber = false; least = 0; stay = false; stirred = 0.0; rings.clear(); ofBefore = -1; says = false; tips = false; there = 0.0; for (s in arrayOf(list, lazy, trail, jog, touch, pull, number.press, number.hide)) s.at(0f); for (s in arrayOf(words, pill)) s.at(1f); if (clear) glass.at(1f)
     track.dragging = false; track.at(plan.now); moment = plan.now; light.lite.at(light.warp(plan.hours[plan.now])); opened = false; looked = false; top.at(topAt())
   }
 
@@ -162,12 +192,12 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
     lazy.aim(list.v); trail.aim(list.v); springs.step(dt); track.settle(); trip(dt, now); before(now)
     light.bias(Triple(place.prefix, plan.now, plan.base), plan.hours) { light(it) }
     val g = light.at(track.pos.v, track, plan.hours); val l = light.lite
-    if (l.still && abs(g - l.v) < 0.01f) l.at(g) else { l.t = g; l.still = false; l.resp = if (track.dragging) 0.16f else if (track.hop != null) 0.5f else 0.42f; l.cap = if (track.dragging) 10f else if (track.hop != null) 8f else 6f; l.step(dt) }
+    if (round != null) round(dt) else if (l.still && abs(g - l.v) < 0.01f) l.at(g) else { l.t = g; l.still = false; l.resp = if (track.dragging) 0.16f else if (track.hop != null || hastens) 0.5f else 0.42f; l.cap = if (track.dragging || hastens) 10f else if (track.hop != null) 8f else 6f; l.step(dt) }; if (l.still) hastens = false
     val h = light.hour; rate = if (dt > 0 && !lastHour.isNaN()) ((h - lastHour) / dt).toFloat() else 0f; lastHour = h; elev = sunAt(h); val th = place.inkFrom
     if (track.dragging) { if (abs(track.pos.v - track.slot(moment)) > 0.54f) moment = track.near } else moment = track.target   // under the finger the words belong to the nearest moment; let go, and they belong to the one it is on its way to
     if (l.still || !opened) bright = if (moment == plan.now) nowBright() else elev >= th else if (if (bright) elev < th - 0.25f else elev > th + 0.25f) bright = !bright
     val want = brightAt(moment); if (!opened) { day.at(if (want) 1f else 0f); opened = true } else if (want != (day.t > 0.5f) && (if (want) elev > th - 1 else elev < th + 1)) turn(want, if (track.target == plan.now && track.hop == null && track.pos.still) 1.1f else 0.34f)   // slower when it is the evening itself that comes
-    wanted = want; if (day.still) litBy = moment
+    wanted = if (round != null) bright else want; if (day.still) litBy = moment
     glassFor(); guardStep(dt); number.step(elev, up, carry()); while (rings.isNotEmpty() && now - rings.first().t > 4200) rings.removeFirst()
   }
   private fun before(now: Double) {
