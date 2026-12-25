@@ -39,6 +39,8 @@ class Pen(val kit: Kit) {
     fun m(k: Int, w: Float) = mix((c ushr k and 255).toFloat(), w, o).toInt() shl k
     board.fill(s, m(24, 255 * all) or m(16, 255f) or m(8, 255f) or m(0, 255f))
   }
+  /** So far under the top of these words is the line their letters stand on. */
+  fun foot(type: String) = base(look.type(type), 0f, density)
   companion object {
     private const val UP = 1.005f; private const val DOWN = 0.295f   // the letters' own height above and below the line they stand on
     /** The line the letters stand on, for words put at y. */

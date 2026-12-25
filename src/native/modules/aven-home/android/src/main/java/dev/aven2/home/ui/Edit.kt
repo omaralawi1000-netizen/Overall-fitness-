@@ -107,12 +107,14 @@ class FacePiece(val id: String, face: Face, private val screen: HomeScreen) : Pi
   private var p = 0f; private var w = 0f; private var h = 0f; private var day = 1f; private var rest = 0f; private var edit = 0f; private var minus = 0f; private var grip = 0f; private var at = 0f; private var long = 34f; private var left = false; private val part = FloatArray(4)
   fun gone() { o = 0f; cell = null }
   fun fresh() = again()
+  /** Where what the small pop-up takes along stands on his weight's widget. */
+  fun weight(pen: Pen) = (face as? Trend)?.stand(pen, part, w, h, screen.widgets.k, screen.stage.frame.w, rest)
   /** dx: how far it is slid aside in its stack; tools: may it show the minus and the corner. */
   fun on(c: Cell, dx: Float, tools: Boolean) {
-    cell = c; val s = screen.widgets; val e = clamp(s.cells.edit.v); val open = c === s.openedIn; val b = c.box; p = if (open) clamp(s.page.v) else 0f; size = if (open) s.scale else 1f; w = b[2] / size; h = c.high / size; rest = c.rest; day = sm(0.3f, 0.7f, screen.stage.day.v); edit = e; c.part.copyInto(part); face.at = if (open) screen.span.v else 0f
+    cell = c; val s = screen.widgets; val e = clamp(s.cells.edit.v); val open = c === s.openedIn; val b = c.box; p = if (open) clamp(s.page.v) else 0f; size = if (open) s.scale else 1f; w = b[2] / size; h = c.high / size; rest = c.rest; day = sm(0.3f, 0.7f, screen.stage.day.v); edit = e; c.part.copyInto(part); face.at = if (open) screen.span.v else 0f; val gone = c === s.weigh.cell; (face as? Trend)?.taken = gone
     x = b[0] + dx; y = b[1] - if (open) s.rolled * size + s.lifted else 0f; o = if (open) clamp(screen.stage.glass.v) else c.o * c.said; if (dx != 0f) { from = max(0f, -dx); to = b[2] - max(0f, dx) } else { from = Float.NaN; to = Float.NaN }
     val k = s.cells; minus = 0f; grip = 0f; if (tools && e > 0f && !open) { if (k.all.size > 1 || c.keys.size > 1) minus = e * (if (k.mode != 0) 0.35f else 1f) * (1 - sm(0f, 0.3f, k.tray.v)); grip = e * if (k.mode == Cells.MOVE) 0.25f else 1f; at = clamp(c.mark.v); long = if (k.act === c && k.mode == Cells.SIZE) 40f else 34f; left = k.cornerLeft(c) }
-    shows(w, h, p, day, rest, edit, minus, grip, at, long, face.at, if (left) 1f else 0f, part[0], part[1], part[2], part[3])
+    shows(w, h, p, day, rest, edit, minus, grip, at, long, face.at, if (left) 1f else 0f, if (gone) 1f else 0f, part[0], part[1], part[2], part[3])
   }
   /** Is the finger on its minus? */
   fun onMinus(px: Float, py: Float) = minus > 0.6f && px - x < 48 && py - y < 46

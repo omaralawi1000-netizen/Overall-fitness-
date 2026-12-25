@@ -53,16 +53,16 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: S
   /** land, behind: rows from the top, four bytes a pixel. */
   fun draw(land: ByteArray, w: Int, h: Int, behind: ByteArray, sheet: Sheet, d: Float, to: File) {
     val bm = Bitmap().apply { allocPixels(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL)) }; val c = Canvas(bm); c.drawImage(image(land, w, h), 0f, 0f); val all = Rect.makeWH(w.toFloat(), h.toFloat()); val p = home.panes; if (p.darker > 0f) c.drawRect(all, Paint().apply { color = (p.darker * 255).toInt() shl 24 })
-    val under = image(behind, sheet.width, sheet.height).makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR); val top = home.widgets.onTop; val lead = home.widgets.lead; val open = home.widgets.openedIn; val hem = DeskBoard(c)
+    val under = image(behind, sheet.width, sheet.height).makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR); val top = home.widgets.onTop; val lead = home.widgets.lead; val open = home.widgets.openedIn; val hem = DeskBoard(c); val weighs = home.widgets.weigh.cell?.let { home.faces[it.id] }
     fun lay(name: String, rect: Rect = all, tell: (Panes.Told) -> Unit) { val b = RuntimeShaderBuilder(glass.getValue(name)); tell { n, v -> b.uniform(n, v) }; b.child("behind", under); c.drawRect(rect, Paint().apply { shader = b.makeShader() }) }
     fun one(q: Heap, i: Int) = lay("one") { p.one(q, i, it, sheet) }
     fun stands(q: Heap) { if (q.n > 0) { lay("shade") { p.shadeOf(q, it, sheet) }; for (i in q.n - 1 downTo 0) one(q, i) } }
     fun put(q: Piece) { if (q.o <= 0.004f) return; c.save(); c.scale(d, d); pen.board = DeskBoard(c); pen.density = d; pen.all = q.o; pen.board.move(q.x, q.y); if (!q.from.isNaN()) c.clipRect(Rect.makeLTRB(q.from, -2000f, max(q.from, q.to), 2000f)); if (q.size != 1f) pen.board.scale(q.size); q.draw(pen); c.restore() }
     fun cut(r: Float, draw: () -> Unit) { val b = home.widgets.over; c.save(); c.clipRRect(RRect.makeXYWH(b[0] * d, b[1] * d, b[2] * d, b[3] * d, r * d), true); draw(); c.restore() }
     lay("shade") { p.shade(it, sheet) }; if (p.liquid) lay("many") { p.many(it, sheet) }; for (i in p.list.n - 1 downTo (if (p.liquid) p.listN else 0)) one(p.list, i)
-    for (q in home.words.below) put(q); hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { for (f in home.faces.values) if (f.cell == null || (f.cell !== open && f.cell !== lead)) put(f); put(home.addRow) }
+    for (q in home.words.below) put(q); hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { for (f in home.faces.values) if (f.cell == null || (f.cell !== open && f.cell !== lead && f !== weighs)) put(f); put(home.addRow) }
     stands(p.hand); if (lead != null) { val face = { hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { home.faces[lead.id]?.let { put(it) } } }; if (lead === home.widgets.cells.flying) cut(30f) { put(home.tray); face() } else face() }; lay("bar") { p.bar(it, sheet) }; for (q in home.onBar) put(q); stands(p.over)
-    if (top == Widgets.PAGE) { cut(home.widgets.corner) { hem.melt(w.toFloat(), home.pageTop * d, (home.pageTop + 18) * d, home.pageEnd * d, (home.pageEnd + HomeScreen.FADE) * d) { for (q in home.onPage) put(q) } }; for (q in home.overPage) put(q) } else if (top == Widgets.TRAY) cut(30f) { put(home.tray) }; put(home.plus)
+    if (top == Widgets.PAGE) { cut(home.widgets.corner) { hem.melt(w.toFloat(), home.pageTop * d, (home.pageTop + 18) * d, home.pageEnd * d, (home.pageEnd + HomeScreen.FADE) * d) { for (q in home.onPage) put(q) } }; for (q in home.overPage) put(q) } else if (top == Widgets.TRAY) cut(30f) { put(home.tray) } else if (top == Widgets.WEIGH) { weighs?.let { put(it) }; put(home.weigh) }; put(home.plus)
     to.writeBytes(Image.makeFromBitmap(bm).encodeToData(EncodedImageFormat.PNG)!!.bytes)
   }
 }

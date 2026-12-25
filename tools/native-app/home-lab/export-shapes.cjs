@@ -7,6 +7,8 @@ vm.runInContext(`${fs.readFileSync(path.join(www, 'icons.js'), 'utf8')}\n${fs.re
 // the sketch's made-up week has only some of the training figures; the rest are the app's own, by the same hand
 const own = vm.runInContext(`(() => { ${fs.readFileSync(path.join(__dirname, '../../../src/native/home/page/figs.js'), 'utf8')}\nreturn FIGS; })()`, box);
 for (const [k, v] of Object.entries(own)) box.out.figure[k] ??= v.replace(/'/g, '"');
+// the key that takes a digit back is drawn in the sketch's weight pop-up itself (shared.js)
+box.out.icon.erase = '<path fill="none" stroke="currentColor" d="M9.2 5.5h9.3A1.5 1.5 0 0 1 20 7v10a1.5 1.5 0 0 1-1.5 1.5H9.2L3.5 12zM11.5 9.7l4.6 4.6M16.1 9.7l-4.6 4.6"/>';
 const n = (v) => String(+(+v).toFixed(3));
 function parts(svg) {
   const list = [], around = [{}];

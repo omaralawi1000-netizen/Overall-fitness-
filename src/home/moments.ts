@@ -33,7 +33,8 @@ export type Press =
   | { act: 'workout' }
   /** the sheet that logs a practice (`occurrenceId`) */
   | { act: 'sport'; id: string }
-  | { act: 'weigh' }
+  /** today's weight: the one he has just scrolled to, in his unit, or the sheet that asks for it */
+  | { act: 'weigh'; value?: number }
   | { act: 'open'; tab: 'train' | 'food' | 'health' }
   /** set the phone's alarm, and once one is set: the phone's clock, where it can be changed or turned off */
   | { act: 'alarm'; h: number; min: number }

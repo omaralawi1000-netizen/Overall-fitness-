@@ -42,7 +42,7 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
     const press = (p: Press | undefined, key: MomentKey) => { if (p) onSay({ type: 'press', press: p, at: key }); };
     if (what === 'go') { press(h.running && at.current === h.now ? { act: 'workout' } : m.pill?.b, m.key); return; }
     const [how, id] = what.split(':') as [string, WidgetKey];
-    press(how === 'add' ? { act: 'weigh' } : firstOf(h, id), m.key);
+    press(how === 'weigh' ? { act: 'weigh', value: Number(id) } : how === 'add' ? { act: 'weigh' } : firstOf(h, id), m.key);
   };
   const say = ({ nativeEvent: e }: NativeSyntheticEvent<HomeSays>) => {
     switch (e.type) {

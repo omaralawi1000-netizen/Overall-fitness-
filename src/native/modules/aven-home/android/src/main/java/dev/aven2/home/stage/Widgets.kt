@@ -40,7 +40,9 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   private val f get() = stage.frame
   /** How far the page has been rolled, and how much of that is still to be seen while it goes back into its widget. */
   val roll = Roll(); val rolled get() = if (page.t > 0f || roll.now < 0f) roll.now else roll.now * clamp(page.v * 1.25f - 0.22f)
-  /** What lies over everything else: the page, the panel with the other widgets, or the one in his hand. */
+  /** The small pop-up where he scrolls to his weight, out of the widget with his weight. */
+  val weigh = Weigh(stage, look, springs, calm)
+  /** What lies over everything else: the page, that pop-up, the panel with the other widgets, or the one in his hand. */
   val over = FloatArray(4); var onTop = NOTHING; private set
   /** The one in his hand, or on its way out of the panel. */
   var lead: Cell? = null; private set
@@ -89,7 +91,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   val corner get() = look.size("corner") * (1 - sm(0.80f, 1f, page.v) * sm(0.55f, 1f, whole.v))
   val isPop get() = opened != null && page.t > 0 && whole.t < 0.5f
   /** Everything else steps back a little behind a pop-up or the panel. */
-  val dim get() = max(if (opened != null) clamp(page.v) * (1 - whole.v) else 0f, 0.7f * clamp(cells.tray.v)); val lit get() = 1 - dim * mix(0.46f, 0.34f, stage.day.v)
+  val dim get() = max(if (opened != null) clamp(page.v) * (1 - whole.v) else clamp(weigh.p.v), 0.7f * clamp(cells.tray.v)); val lit get() = 1 - dim * mix(0.46f, 0.34f, stage.day.v)
   /** How much of those below it a stack shows; less where it is low. */
   private fun peek(c: Cell) = c.stack.v * mix(12f, 7f, clamp(lowOf(c.now.h)) * c.part[SMALL])
   fun lowOf(h: Float) = clamp((79 - h) / 12, 0f, 1.4f)
@@ -102,16 +104,17 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
 
   fun step(dt: Float, now: Double) {
     val go = cells.busy; if (go || moved) cells.tick(now); moved = go
-    roll.step(dt); val up = stage.list.v > (if (parted) 0.54f else 0.64f); if (up != parted) { parted = up; stage.feel(5); val s = look.spring(if (up) "part" else "join"); part.damp = s[1]; part.to(if (up) 1f else 0f, s[0]) }
+    roll.step(dt); weigh.step(dt, now); val up = stage.list.v > (if (parted) 0.54f else 0.64f); if (up != parted) { parted = up; stage.feel(5); val s = look.spring(if (up) "part" else "join"); part.damp = s[1]; part.to(if (up) 1f else 0f, s[0]) }
     if (opened != null && page.t == 0f && page.still) { openedIn?.open = false; opened = null; openedIn = null; fromNumber = false }
     if (openedIn != null && openedIn !in cells.all) openedIn = opened?.let { cells.cell(it) }
     stage.number.hide.aim(if (opened != null && !flies && page.t > 0f && whole.t > 0.5f) 1f else 0f, if (page.t > 0f) 0.55f else 0.62f)   // a whole page takes the number's place: it sets behind the land, and rises again with the way back
     val act = cells.act?.takeIf { (cells.mode != 0 || cells.lift.v > 0.01f) && it in cells.all }; val fl = cells.flying?.takeIf { it in cells.all }; lead = fl ?: act; shown.clear(); for (c in cells.all) if (c !== lead) shown.add(c); shown.addAll(cells.going); lead?.let { shown.add(it) }
-    onTop = if (opened != null) PAGE else if (cells.tray.v > 0.002f) TRAY else if (lead != null) HELD else NOTHING; if (onTop == TRAY) tray(over)
+    onTop = if (opened != null) PAGE else if (weigh.up) WEIGH else if (cells.tray.v > 0.002f) TRAY else if (lead != null) HELD else NOTHING; if (onTop == TRAY) tray(over)
     val glass = clamp(stage.glass.v) * stage.pillOn; val w01 = clamp(stage.list.v); val top = stage.listTop; val dm = lit
     for (c in shown) {
       place(c, c.box); val b = c.box; c.peek = peek(c); b[3] -= c.peek; val out = c !in cells.all
       if (c === openedIn) { b.copyInto(home); c.high = b[3]; c.rest = b[2]; grow(page.v); over.copyInto(b); c.o = glass; c.said = 1f; continue }
+      if (c === weigh.cell) { for (i in 0..3) b[i] = f.px(b[i]); c.high = b[3]; c.rest = b[2]; weigh.place(b); weigh.box.copyInto(over); c.o = glass; c.said = 1 - sm(0f, 0.13f, weigh.p.v); continue }
       if (out) { val s = 0.12f * (1 - clamp(c.there.v)); b[0] += b[2] * s / 2; b[1] += b[3] * s / 2; b[2] *= 1 - s; b[3] *= 1 - s }
       val y = b[1]; for (i in 0..3) b[i] = f.px(b[i]); c.high = b[3]; c.rest = b[2]; var a = glass * dm * seen(c) * clamp(c.there.v) * cells.seen(c); c.under?.let { a *= clamp(hypot(it.ox.v, it.oy.v) / 60) }
       if (y + b[3] < f.top + 110 && cells.mode == 0) a *= sm(f.top + 52, f.top + 118, y + b[3]); if (y > f.bar + 24) a = 0f
@@ -139,7 +142,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   /** The page of the big number: always a whole one, out of the place where the number stands (home). */
   fun openNumber(id: String) { if (opened != null) return; opened = id; openedIn = null; fromNumber = true; page.at(0f); roll.at(0f); whole.at(1f); val s = look.spring("open"); page.damp = s[1]; page.to(1f, s[0]); stage.feel(6) }
   /** Shut at once, while nobody looks: the widgets are in the pill again. */
-  fun shut() { openedIn?.open = false; opened = null; openedIn = null; fromNumber = false; held = false; dragging = false; rolling = false; rising = false; page.at(0f); whole.at(1f); roll.at(0f); parted = false; part.at(0f) }
+  fun shut() { openedIn?.open = false; opened = null; openedIn = null; fromNumber = false; held = false; dragging = false; rolling = false; rising = false; weigh.shut(); page.at(0f); whole.at(1f); roll.at(0f); parted = false; part.at(0f) }
   /** The same glass goes on to the whole page. */
   fun full(vel: Float = whole.vel) { if (!isPop) return; val s = look.spring("full"); whole.to(1f, s[0], vel); stage.feel(6) }
   fun close(vel: Float = page.vel) { if (opened == null) return; val s = look.spring(if (whole.v < 0.5f) "closePop" else "close"); page.damp = s[1]; page.to(0f, s[0], vel) }
@@ -173,5 +176,5 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   }
   val holding get() = dragging || rising
 
-  companion object { /** How high the row is that brings another widget. */ const val ROW = 52f; const val NOTHING = 0; const val PAGE = 1; const val TRAY = 2; const val HELD = 3 }
+  companion object { /** How high the row is that brings another widget. */ const val ROW = 52f; const val NOTHING = 0; const val PAGE = 1; const val TRAY = 2; const val HELD = 3; const val WEIGH = 4 }
 }

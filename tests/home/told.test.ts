@@ -87,5 +87,12 @@ describe('what the native home is told', () => {
   });
   it('one weigh-in is a number, not a line', () => {
     expect(told('plan, no food or sleep').widgets.weight).toMatchObject({ value: '82', change: '', since: '', points: [[0, 82]] });
+    expect((told('plan, no food or sleep').widgets.weight as TrendTold).weigh).toMatchObject({ was: [82], against: [] });
+  });
+  it('gives the pop-up he scrolls in what it needs, in his language and only what there is to hold it up against', () => {
+    const w = (lang?: Lang) => (told('noon', lang).widgets.weight as TrendTold), { weigh, points, value } = w();
+    expect(weigh).toMatchObject({ least: 30, most: 300, mark: '.', against: [{ down: 'Down % this week', same: 'Same as last week' }, { i: 0, up: 'Up % in four weeks' }] });
+    expect(weigh!.was).toHaveLength(points.length); expect(String(weigh!.was.at(-1))).toBe(value); expect(Math.abs(points[weigh!.against[0].i][0] - 7)).toBeLessThanOrEqual(3);
+    expect(w('da').weigh).toMatchObject({ mark: ',', against: [{ down: '% ned på en uge' }, { same: 'Samme som for fire uger siden' }] });
   });
 });

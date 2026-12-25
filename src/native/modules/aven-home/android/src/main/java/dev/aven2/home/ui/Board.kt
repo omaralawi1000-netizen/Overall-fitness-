@@ -2,6 +2,8 @@ package dev.aven2.home.ui
 
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.max
+import kotlin.math.min
 
 /** What everything of Home is drawn on: the phone's canvas, or a picture on a computer. All in points. */
 interface Board {
@@ -28,12 +30,15 @@ interface Board {
 abstract class Shape {
   abstract fun clear(holes: Boolean = false); abstract fun move(x: Float, y: Float); abstract fun line(x: Float, y: Float)
   abstract fun cubic(ax: Float, ay: Float, bx: Float, by: Float, x: Float, y: Float); abstract fun close()
-  /** A soft line through these points (x, y, x, y ...). */
-  fun through(p: FloatArray, n: Int) {
+  /** A soft line through these points (x, y, x, y ...). calm: on its last stretch it goes no higher and no lower than its ends. */
+  fun through(p: FloatArray, n: Int, calm: Boolean = false) {
     clear(); move(p[0], p[1])
     fun x(k: Int) = p[k.coerceIn(0, n - 1) * 2]
     fun y(k: Int) = p[k.coerceIn(0, n - 1) * 2 + 1]
-    for (i in 0 until n - 1) cubic(x(i) + (x(i + 1) - x(i - 1)) / 6, y(i) + (y(i + 1) - y(i - 1)) / 6, x(i + 1) - (x(i + 2) - x(i)) / 6, y(i + 1) - (y(i + 2) - y(i)) / 6, x(i + 1), y(i + 1))
+    for (i in 0 until n - 1) {
+      val a = min(y(i), y(i + 1)); val b = max(y(i), y(i + 1)); fun held(v: Float) = if (calm && i == n - 2) v.coerceIn(a, b) else v
+      cubic(x(i) + (x(i + 1) - x(i - 1)) / 6, held(y(i) + (y(i + 1) - y(i - 1)) / 6), x(i + 1) - (x(i + 2) - x(i)) / 6, held(y(i + 1) - (y(i + 2) - y(i)) / 6), x(i + 1), y(i + 1))
+    }
   }
 }
 

@@ -7,6 +7,7 @@ import type { HealthDay } from '../engine/model';
 import { targetsOn } from '../engine/target-days';
 import { addDays, diffDays, weekdayOf } from '../engine/time';
 import { weightTrend } from '../engine/bodyweight';
+import { kgToDisplay } from '../engine/units';
 import { sleepingHeart } from '../health/heart';
 import { live, type Night } from '../health/sleep';
 import { stepsNow } from '../health/steps';
@@ -35,7 +36,9 @@ export interface EmptyTold { title: string; tile: string; none: string }
 /** Seven days, today last; null: nobody knows. `usual` and `than`: how it compares. */
 export interface BarsTold extends Base { value: string; unit: string; unitMore?: string; usual: string; than: string; days: { n: number | null; day: string; words: string }[] }
 /** Something read now and then: [days ago, value], over `span` days. `least`: the smallest difference that fills the graph. */
-export interface TrendTold extends Base { value: string; unit: string; change: string; since: string; first: string; dates: string[]; span: number; least: number; points: [number, number][] }
+export interface TrendTold extends Base { value: string; unit: string; change: string; since: string; first: string; dates: string[]; span: number; least: number; points: [number, number][]; weigh?: WeighTold }
+/** For the small pop-up where he scrolls to what he weighs now, all in his own unit: how far it goes, the decimal mark, what each of the points was. against: which of them it is held up against while he scrolls, and how that is said (%: by how much). */
+export interface WeighTold { least: number; most: number; mark: string; was: number[]; against: { i: number; down: string; up: string; same: string }[] }
 export interface NightTold extends Base { value: string; pre: string; more: string; than: string; from: string; until: string; to: string; /** REM, light, deep */ kinds: [string, string][]; /** 0 awake, 1 light, 2 REM, 3 deep; minutes */ stages: [number, number][] }
 export interface FoodTold extends Base { value: string; unit: string; unitMore?: string; next: string; about: string; sub: string; much: number; macros: { name: string; n: string; of: string; much: number }[]; meals: { name: string; what: string; kcal: string; eaten: boolean }[] }
 export interface WeekTold extends Base { value: string; short: string; unit: string; sub: string; days: { figure: string; day: string; name: string; when: string; about: string; state: 'done' | 'now' | ''; off: number }[] }
@@ -136,10 +139,20 @@ function weight(d: Day, h: HomeDay): TrendTold | EmptyTold {
   const trend = weightTrend(d.t.weights, d.key), rate = trend?.kgPerWeek ?? 0, goal = goals(d.t).find((g) => g.kind === 'weight' && g.target !== undefined && g.pace !== 'done' && g.pace !== 'dropped')?.target ?? d.settings?.body?.goalWeightKg, ago = diffDays(d.key, first);
   return { title, tile: `${kilos(d, kg(now))} ${u}`, value: kilos(d, kg(now)), unit: u, change: one ? '' : still ? L('Steady', 'Stabil') : L(`${kilos(d, Math.abs(by))} ${u} ${by < 0 ? 'down' : 'up'}`, `${kilos(d, Math.abs(by))} ${u} ${by < 0 ? 'ned' : 'op'}`),
     since: one ? (now === d.key ? '' : onDay(d, now)) : ago >= 25 && ago < 28 ? L('in 4 weeks', 'på 4 uger') : L(`since ${shortDate(d, first)}`, `siden ${shortDate(d, first)}`), say: tie(card.say[0]), first: kilos(d, kg(first)), dates: datesOf(d, long), span: long, least: 0.4,
-    points: shown.map((x) => [diffDays(d.key, x), Math.round(kg(x) * 100) / 100]),
+    points: shown.map((x) => [diffDays(d.key, x), Math.round(kg(x) * 100) / 100]), weigh: weigh(d, shown, kg),
     ...pageOf(list(L('Where it’s going', 'Hvor det går hen'), [trend && { name: L('Your pace', 'Dit tempo'), value: Math.abs(rate) < 0.1 ? L('Steady', 'Stabil') : L(`${kilos(d, Math.abs(rate))} ${u} ${rate < 0 ? 'down' : 'up'} a week`, `${kilos(d, Math.abs(rate))} ${u} ${rate < 0 ? 'ned' : 'op'} om ugen`) }, goal !== undefined && { name: L('Your goal', 'Dit mål'), value: `${kilos(d, goal)} ${u}` },
       goal !== undefined && Math.abs(goal - kg(now)) >= 0.1 && { name: L('To go', 'Mangler'), value: `${kilos(d, Math.abs(goal - kg(now)))} ${u}` }]),
       list(L('Weigh-ins', 'Vejninger'), all.slice(-6).reverse().map((x) => ({ name: cap(dayName(d, x)), value: `${kilos(d, kg(x))} ${u}` })))) };
+}
+
+/** Held up against a week ago, or the last time before today when there is none from then; and against where the line begins, when that is some weeks back. */
+function weigh(d: Day, shown: string[], kg: (day: string) => number): WeighTold {
+  const { L } = d, own = (x: number) => Math.round(kgToDisplay(x, d.unit) * 10) / 10, ago = shown.map((x) => diffDays(d.key, x)), since = (i: number) => shortDate(d, shown[i]);
+  const week = ago.reduce((a, n, i) => (n >= 5 && n <= 10 && (a < 0 || Math.abs(n - 7) <= Math.abs(ago[a] - 7)) ? i : a), -1), before = ago.findLastIndex((n) => n > 0), near = week < 0 ? before : week;
+  const said = (i: number, now: string, then: string) => ({ i, down: L(`Down % ${now}`, `% ned ${now}`), up: L(`Up % ${now}`, `% op ${now}`), same: L(`Same as ${then}`, `Samme som ${then}`) });
+  return { least: Math.ceil(kgToDisplay(30, d.unit) * 10) / 10, most: Math.floor(kgToDisplay(300, d.unit) * 10) / 10, mark: L('.', ','), was: shown.map((x) => own(kg(x))), against: [
+    ...(near < 0 ? [] : [near === week ? said(near, L('this week', 'på en uge'), L('last week', 'for en uge siden')) : said(near, L(`since ${since(near)}`, `siden ${since(near)}`), since(near))]),
+    ...(near > 0 && ago[0] >= 18 ? [ago[0] >= 25 && ago[0] < 28 ? said(0, L('in four weeks', 'på fire uger'), L('four weeks ago', 'for fire uger siden')) : said(0, L(`since ${since(0)}`, `siden ${since(0)}`), since(0))] : [])] };
 }
 
 // ── food ───────────────────────────────────────────────────

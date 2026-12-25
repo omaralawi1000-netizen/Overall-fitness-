@@ -12,7 +12,7 @@ Draws exactly what the phone would, with the same code: the land through OpenGL,
 
 Also in `PICTURES_OPTS`: `-Dclock` (what each pass of the land costs here; only good for comparing), `-Dwhole` (the land drawn also where glass hides it), `-Dbare` (the land alone, as `<name>.land.png`).
 
-Steps: `at=place:sun:azimuth:hour`, `up=n` (the list, n rests up), `list=v`, `day=n`, `open=id`, `page=v` (0 to 1, stopped halfway), `span=v` (its week, month and year: 1.5 is half way from the second to the third; the day file says them under `far`), `close`, `fly=place` (off to another place; it lasts 3.4 s, so `wait=1700` is half way), `since=place:hour:hour he last looked` (just opened, its light sets out from then; -24 is another day), `wait=ms`, `shot=name`.
+Steps: `at=place:sun:azimuth:hour`, `up=n` (the list, n rests up), `list=v`, `day=n`, `open=id`, `page=v` (0 to 1, stopped halfway), `span=v` (its week, month and year: 1.5 is half way from the second to the third; the day file says them under `far`), `close`, `plus=id` (the plus on a widget: the weight's opens its small pop-up), `weigh=v` (that pop-up stopped halfway), `fly=place` (off to another place; it lasts 3.4 s, so `wait=1700` is half way), `since=place:hour:hour he last looked` (just opened, its light sets out from then; -24 is another day), `wait=ms`, `shot=name`.
 
 ## On a phone: `app/`
 An app of its own ("Home try", `dev.aven2.homelab`), so it can't touch Aven or its data. Three ways to draw the same Home:
@@ -31,4 +31,4 @@ Two more, for finding out what costs the time:
 
 What stands after a way switches off one of the things that make room for the finger (`Tries` in `phone/LandThread.kt`): `yields` the land lets the screen go first, `paced` the land at most 60 a second, `holes` nothing drawn where glass hides it, `half` the land's inside every other picture while only glass moves, `hold` for how long the land holds its last picture when a movement starts (in ms, 200); `frozen=1` stops the land altogether.
 
-`measure.mjs` installs it, lets a finger of its own walk through the day, the list and the steps' page (with catches halfway, then its month and year), and writes down pictures a second, late ones, the chip's time, memory, and what the screen really showed. About a minute and a half for each way; nobody touches the phone meanwhile. By hand: open "Home try" and pick a way.
+`measure.mjs` installs it, lets a finger of its own walk through the day, the list and the steps' page (with catches halfway, then its month and year) and the small pop-up for his weight, and writes down pictures a second, late ones, the chip's time, memory, and what the screen really showed. About a minute and a half for each way; nobody touches the phone meanwhile. By hand: open "Home try" and pick a way.

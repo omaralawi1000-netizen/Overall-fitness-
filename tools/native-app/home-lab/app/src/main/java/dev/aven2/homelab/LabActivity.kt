@@ -98,7 +98,7 @@ class LabActivity : Activity() {
   // ---------- the walk ----------
   private fun walk() {
     val spots = HomeTry.spots(this, day, room.width / density, room.height / density, density); val w = room.width / density; val h = room.height / density; val f = Finger(room, density); val m = meter!!
-    val up = listOf(Finger.At(0f, w * .5f, h * .80f), Finger.At(170f, w * .5f, h * .50f)); val down = listOf(Finger.At(0f, w * .5f, h * .30f), Finger.At(170f, w * .5f, h * .62f)); val (sx, sy) = spots
+    val up = listOf(Finger.At(0f, w * .5f, h * .80f), Finger.At(170f, w * .5f, h * .50f)); val down = listOf(Finger.At(0f, w * .5f, h * .30f), Finger.At(170f, w * .5f, h * .62f)); val (sx, sy, px, py) = spots
     val steps = ArrayList<Pair<Long, () -> Unit>>(); fun then(wait: Long, s: () -> Unit) { steps.add(wait to s) }
     then(0) { m.part("rest") }; then(5000) { m.part("day"); f.go(listOf(Finger.At(0f, w * .75f, h * .30f), Finger.At(700f, w * .25f, h * .30f), Finger.At(1500f, w * .85f, h * .31f), Finger.At(2300f, w * .45f, h * .30f)), 250f) {} }
     then(5200) { m.part("list"); f.go(up) {} }; then(1700) { f.go(down) {} }; then(1700) { f.go(up) {} }; then(1700) { f.go(listOf(Finger.At(0f, w * .5f, h * .75f), Finger.At(900f, w * .5f, h * .45f), Finger.At(1800f, w * .5f, h * .78f), Finger.At(2500f, w * .5f, h * .48f)), 200f) {} }
@@ -114,6 +114,10 @@ class LabActivity : Activity() {
     then(1500) { f.go(listOf(Finger.At(0f, sx, sy), Finger.At(60f, sx, sy))) {} }; then(1600) { m.part("far") }
     for (i in listOf(1, 2, 1, 0, 2, 0)) then(700) { val x = 19 + (w - 108) / 3 * (i + 0.5f); val y = h - 46; f.go(listOf(Finger.At(0f, x, y), Finger.At(60f, x, y))) {} }
     then(1200) { f.go(listOf(Finger.At(0f, w * .5f, h * .22f), Finger.At(200f, w * .5f, h * .70f))) {} }
+    // his weight: the plus, the wheel both ways, the keys, and pulled back into its widget
+    then(1500) { m.part("weigh"); f.go(listOf(Finger.At(0f, px, py), Finger.At(60f, px, py))) {} }
+    val wx = w * .72f; val wy = h - 250; then(1100) { f.go(listOf(Finger.At(0f, wx, wy + 40), Finger.At(180f, wx, wy - 90))) {} }; then(1600) { f.go(listOf(Finger.At(0f, wx, wy - 60), Finger.At(900f, wx, wy + 60), Finger.At(1500f, wx, wy - 40))) {} }
+    then(2300) { f.go(listOf(Finger.At(0f, wx, wy), Finger.At(60f, wx, wy))) {} }; then(1000) { f.go(listOf(Finger.At(0f, w * .4f, h - 455), Finger.At(260f, w * .4f, h - 150))) {} }
     then(1500) { m.part("still") }; then(8000) { m.part("end"); tell(m.result()) }
     var at = 0L; for ((wait, s) in steps) { at += wait; hand.postDelayed(s, at) }
   }

@@ -53,13 +53,15 @@ class Panes(private val stage: HomeStage, private val widgets: Widgets, private 
     val f = stage.frame; s = f.density; val glass = clamp(stage.glass.v); val corner = look.size("corner"); val up = stage.list.v; val side = look.size("side"); val w = widgets; val e = clamp(w.cells.edit.v); list.n = 0; hand.n = 0; over.n = 0; page = 0f; thrown = 0f; raised = if (w.lead == null) 0f else if (w.lead === w.cells.flying) 1 - sm(0.6f, 1f, w.cells.fly.v) else 0.6f * clamp(w.cells.lift.v); dim = w.dim * mix(look.glass("dim"), look.glass("dimByDay"), stage.day.v)
     for (c in w.shown) {
       if (c === w.openedIn) { val p = clamp(w.page.v); under(list, c, w.home, glass * (1 - sm(0f, 0.12f, p)), clamp(c.stack.v) * (1 - sm(0f, 0.12f, p)), 1f) }
+      else if (c === w.weigh.cell) { val q = 1 - sm(0f, 0.12f, w.weigh.p.v); under(list, c, c.box, glass * q, clamp(c.stack.v) * q, 1f) }
       else if (c === w.lead) { val b = if (c === w.cells.flying) w.over else c.box; put(hand, b[0], b[1], b[2], b[3], corner, c.o, lit(c), 1f, c); if (c !== w.cells.flying) under(hand, c, b, c.o, clamp(c.stack.v), 1f) }
       else if (c.o > 0.004f) put(list, c.box[0], c.box[1], c.box[2], c.box[3], corner, c.o, lit(c), 1f, c)
     }
     if (w.rowOn > 0.004f) { w.rowAt(t4); put(list, t4[0], t4[1], t4[2], t4[3], look.size("row"), w.rowOn, w.row.v, 1f) }
-    for (c in w.shown) if (c !== w.openedIn && c !== w.lead) under(list, c, c.box, c.o, clamp(c.stack.v), 1f); listN = list.n; val b = w.over
+    for (c in w.shown) if (c !== w.openedIn && c !== w.lead && c !== w.weigh.cell) under(list, c, c.box, c.o, clamp(c.stack.v), 1f); listN = list.n; val b = w.over
     when (w.onTop) {
       Widgets.PAGE -> { page = clamp(w.page.v); put(over, b[0], b[1], b[2], b[3], w.corner, if (w.fromNumber) sm(0.02f, 0.17f, page) else 1f, (w.openedIn?.press?.v ?: 0f) * (1 - page), page, w.openedIn); thrown = sm(0f, 0.35f, page) * (1 - sm(0.7f, 1f, page) * w.whole.v) }
+      Widgets.WEIGH -> { page = clamp(w.weigh.p.v); put(over, b[0], b[1], b[2], b[3], corner, 1f, (w.weigh.cell?.press?.v ?: 0f) * (1 - page), 0f, w.weigh.cell); thrown = sm(0f, 0.35f, page) }
       Widgets.TRAY -> { page = clamp(w.cells.tray.v); put(over, b[0], b[1], b[2], b[3], mix(look.size(if (w.fromRow) "row" else "tray"), corner, page), 1f, 0f, 0f); thrown = sm(0f, 0.35f, page) }
     }
     val y = f.top + 36 - stage.up; if (y > -60) { val o = clamp(stage.words.v) * w.free(y, 48f); val y1 = o * (1 - sm(0f, 0.6f, e)); val a1 = if (w.onTop == Widgets.TRAY) 0f else o * sm(0.1f, 0.9f, e) * w.more; val z = 1.6f * max(w.you.v, add.v); if (max(y1, a1) > 0.004f) put(list, f.w - 62 + z, y + z, 48 - 2 * z, 48 - 2 * z, 24 - z, max(y1, a1), max(w.you.v, add.v), 0f) }

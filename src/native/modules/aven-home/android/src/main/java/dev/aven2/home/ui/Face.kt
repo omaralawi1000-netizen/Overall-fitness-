@@ -37,8 +37,9 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
 
   /** w: how wide its glass is just now; h: how high the widget is, also while the glass is already growing into the page: the page's own words go down with it. */
   fun draw(pen: Pen, part: FloatArray, w: Float, h: Float, p: Float, k: Float, screen: Float, rest: Float, evening: Float, edit: Float) {
-    this.part = part; this.edit = edit; this.k = k; this.screen = screen; this.rest = rest; this.evening = evening; low = 4 * clamp((79 - h) / 12, 0f, 1.4f) * part[0]; paint(pen, w, h, p)
+    sized(part, h, k, screen, rest, evening, edit); paint(pen, w, h, p)
   }
+  protected fun sized(part: FloatArray, h: Float, k: Float, screen: Float, rest: Float, evening: Float, edit: Float) { this.part = part; this.edit = edit; this.k = k; this.screen = screen; this.rest = rest; this.evening = evening; low = 4 * clamp((79 - h) / 12, 0f, 1.4f) * part[0] }
   protected abstract fun paint(pen: Pen, w: Float, h: Float, p: Float)
   /** As the page behind the big number, where the digits come flying: how much there is of its graph and name, of the words round its number, and of the number itself; push: how far the unit still is to the right of its place, with the digits; sink: how far the words under them still are below theirs. */
   fun lead(pen: Pen, w: Float, graph: Float, words: Float, figure: Float, push: Float, sink: Float) {

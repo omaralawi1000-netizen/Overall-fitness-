@@ -146,7 +146,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
         });
         return;
       case 'sport': void openPractice(p.id); return;
-      case 'weigh': weighIn(); return;
+      case 'weigh': weighIn(p.value); return;
       case 'open': go(p.tab); return;
       case 'coach': openCoach(); return;
       case 'undo': takeBack(p.id); return;

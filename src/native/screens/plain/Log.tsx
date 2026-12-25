@@ -16,7 +16,7 @@ import { push } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
 import { useTrain } from '../train/data';
 import { nSets, tonnage } from '../train/words';
-import { Button, Note, now, openForm, openMenu, Rows, save, Stepper, type FieldSpec } from './kit';
+import { Button, Note, now, openForm, openMenu, Rows, save, saveOrSay, Stepper, type FieldSpec } from './kit';
 import { cap, clockText, dayText, L, lang, lengthText, readClock, whyText } from './say';
 import { WorkoutPage } from './Workout';
 
@@ -56,6 +56,8 @@ export async function openWeight(day?: string, had?: Bodyweight) {
     more: had ? [remove(had.id)] : undefined,
   });
 }
+/** Today's weight, scrolled to on Home (in his own unit): saved at once; the note with Undo comes when the pop-up is back in its widget. */
+export const weighed = (value: number) => saveOrSay((c) => logWeight(c, { value }), 450);
 const remove = (id: string) => ({ label: L('Remove', 'Fjern'), danger: true, onPress: () => save((c) => removeEntry(c, id)) });
 
 async function openWater(day: string, today: string, had?: Water) {

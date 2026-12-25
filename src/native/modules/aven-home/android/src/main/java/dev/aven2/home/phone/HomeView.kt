@@ -145,13 +145,13 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     if (!shown || width == 0 || data.isEmpty()) { ticking = false; return }   // (before the day is told it knows no place either)
     val now = t / 1e6; screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); Standing(screen.stage.moment, screen.stage.wanted, screen.layer).let { if (it != stands) { stands = it; onStands(it) } }
     if (must || screen.changed || t - drawnAt > STILL) { must = false; drawnAt = t; show(); land.soft = screen.panes.soft; land.hand(meant) { o -> screen.tell(o, density, now, glassInLand) } }; prepare()   // a picture like the one before isn't drawn
-    if (screen.resting) { ticking = false; postDelayed(soon, 1000) } else next()   // at rest it only looks once a second whether the day has gone on
+    if (screen.resting) { ticking = false; postDelayed(soon, screen.beat(now)) } else next()   // at rest it only looks once a second whether the day has gone on
   }
   /** For tries: another time of day than the real one, in ms ahead of it. */
   internal var clockOff = 0.0
   private fun show() {
     val w = screen.widgets; if (glassInLand) cut(); words.show(); top.show(); last.show()
-    for (i in 0 until faces.childCount) { val v = faces.getChildAt(i) as PieceView; val c = (v.q as? FacePiece)?.cell; if (c != null && (c === w.openedIn || c === w.lead)) v.hide() else v.show() }
+    for (i in 0 until faces.childCount) { val v = faces.getChildAt(i) as PieceView; val c = (v.q as? FacePiece)?.cell; if (c != null && (c === w.openedIn || c === w.lead || c === w.weigh.cell)) v.hide() else v.show() }
     faces.melt(); front.show(); page.show(); glass?.show()
   }
   /** Where the land draws the glass itself, what lies on top has to take the words under it away. */
@@ -226,10 +226,10 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) {}
     private fun fill() {
       removeAllViews(); val s = screen; val k = id; if (hand) { if (flies) addView(PieceView(s.tray)); k?.let { s.faces[it] }?.let { addView(PieceView(it)) }; inside = childCount; return }
-      if (key == Widgets.TRAY) addView(PieceView(s.tray)) else if (k != null) for (q in s.onPage) addView(PieceView(q)); inside = childCount; if (k != null) for (q in s.overPage) addView(PieceView(q))
+      if (key == Widgets.TRAY) addView(PieceView(s.tray)) else if (key == Widgets.WEIGH) { s.widgets.weigh.cell?.let { s.faces[it.id] }?.let { addView(PieceView(it)) }; addView(PieceView(s.weigh)) } else if (k != null) for (q in s.onPage) addView(PieceView(q)); inside = childCount; if (k != null) for (q in s.overPage) addView(PieceView(q))
     }
     fun show() {
-      val w = screen.widgets; val what: Any? = if (hand) w.lead else w.onTop.takeIf { it == Widgets.PAGE || it == Widgets.TRAY }; val who = if (what == null) null else if (hand) w.lead?.id else if (what == Widgets.PAGE) w.opened else null; val fl = hand && w.lead != null && w.lead === w.cells.flying
+      val w = screen.widgets; val what: Any? = if (hand) w.lead else w.onTop.takeIf { it == Widgets.PAGE || it == Widgets.TRAY || it == Widgets.WEIGH }; val who = if (what == null) null else if (hand) w.lead?.id else if (what == Widgets.PAGE) w.opened else null; val fl = hand && w.lead != null && w.lead === w.cells.flying
       if (what != key || who != id || fl != flies || (what != null && (of != screen.built || num != screen.number.on))) { key = what; id = who; flies = fl; of = screen.built; num = screen.number.on; fill(); invalidate() }; if (what == null) return
       for (i in 0 until childCount) (getChildAt(i) as PieceView).show(); val b = w.over; b.copyInto(now); now[4] = if (what == Widgets.PAGE) w.corner else 30f; now[5] = screen.pageTop; now[6] = if (hand) screen.edge else screen.pageEnd
       if (!now.contentEquals(had)) { now.copyInto(had); round.rewind(); round.addRoundRect(b[0] * density, b[1] * density, (b[0] + b[2]) * density, (b[1] + b[3]) * density, now[4] * density, now[4] * density, Path.Direction.CW); invalidate() }
