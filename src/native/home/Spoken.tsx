@@ -20,8 +20,8 @@ export const PILL = { height: 64, above: 12 };
 const YOU = { en: 'You and settings', da: 'Dig og indstillinger' };
 const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-export function Spoken({ day, at, layer, plain, tone, onPress, onYou }: {
-  day: HomeDay | null; at: number; layer: PageLayer; plain: boolean; tone: Tone; onPress: (p: Pressed, at: MomentKey) => void; onYou: () => void;
+export function Spoken({ day, at, layer, plain, tone, line, onPress, onYou }: {
+  day: HomeDay | null; at: number; layer: PageLayer; plain: boolean; tone: Tone; /** what was just done, said over the bar */ line: { id: string; text: string; button?: string } | null; onPress: (p: Pressed, at: MomentKey) => void; onYou: () => void;
 }) {
   const insets = useSafeAreaInsets(), { width: W, height: H } = useWindowDimensions();
   const g = HOME_GLASS[tone], lang = day?.lang ?? 'en', m = day?.moments[at], live = day?.running;
@@ -36,8 +36,14 @@ export function Spoken({ day, at, layer, plain, tone, onPress, onYou }: {
     : <View key={key} accessible accessibilityRole="button" accessibilityLabel={label} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={act} collapsable={false} pointerEvents="none" style={style} />);
   const you = button('you', YOU[lang], { ...box(W - 62, insets.top + 13, 48, 48), alignItems: 'center', justifyContent: 'center' }, onYou, <Icon name="you" color={g.ink} size={25} />);
   if (!day || !m) return you;
+  const done = line && (
+    <>
+      <View key={line.id} accessible accessibilityLabel={line.text} accessibilityLiveRegion="polite" collapsable={false} pointerEvents="none" style={box(28, pillY + 12, W - 140, 40)} />
+      {line.button && button('undo', line.button, box(W - 106, pillY + 8, 84, 48), () => onPress({ act: 'undo', id: line.id }, m.key), null)}
+    </>
+  );
   // the widgets lie over the moment, and are read instead of it
-  if (layer && layer !== 'past') return <>{[flat(`${day.week.t}. ${day.week.say[0] ?? day.week.none}`), ...Object.values(day.cards).map((c) => flat(`${c.t}. ${c.v} ${c.s}`))].map((x, i) => say(`w${i}`, x, box(14, top + 60 + i * 56, W - 28, 52)))}</>;
+  if (layer && layer !== 'past') return <>{done}{[flat(`${day.week.t}. ${day.week.say[0] ?? day.week.none}`), ...Object.values(day.cards).map((c) => flat(`${c.t}. ${c.v} ${c.s}`))].map((x, i) => say(`w${i}`, x, box(14, top + 60 + i * 56, W - 28, 52)))}</>;
   const pill = m.pill, b = pill?.b;
   return (
     <>
@@ -45,9 +51,9 @@ export function Spoken({ day, at, layer, plain, tone, onPress, onYou }: {
       {say('say', m.say[0] ?? '', box(24, top + 35, W - 86, 58), s.say)}
       {say('num', flat(`${m.n} ${m.u} ${m.l}`), box(24, insets.top + 140, W - 48, H * 0.26), s.num)}
       {you}
-      {live && at === day.now ? <Live day={day} style={{ ...box(14, pillY, W - 28, PILL.height), justifyContent: 'center' }} plain={plain} ink={g.ink} onPress={() => onPress({ act: 'workout' }, m.key)} />
+      {done ? done : live && at === day.now ? <Live day={day} style={{ ...box(14, pillY, W - 28, PILL.height), justifyContent: 'center' }} plain={plain} ink={g.ink} onPress={() => onPress({ act: 'workout' }, m.key)} />
         : pill && say('pill', flat(`${pill.t1}. ${pill.t2}${pill.right ? `. ${pill.right}` : ''}`), box(28, pillY + 12, W - 140, 40))}
-      {!live && b && button('go', b.text, { ...box(W - 105, pillY + 7, 84, 50), borderRadius: 25, backgroundColor: plain ? g.button : undefined, alignItems: 'center', justifyContent: 'center' }, () => onPress(b, m.key), <Text style={[s.text, { color: g.buttonInk }]}>{b.text}</Text>)}
+      {!done && !live && b && button('go', b.text, { ...box(W - 105, pillY + 7, 84, 50), borderRadius: 25, backgroundColor: plain ? g.button : undefined, alignItems: 'center', justifyContent: 'center' }, () => onPress(b, m.key), <Text style={[s.text, { color: g.buttonInk }]}>{b.text}</Text>)}
     </>
   );
 }

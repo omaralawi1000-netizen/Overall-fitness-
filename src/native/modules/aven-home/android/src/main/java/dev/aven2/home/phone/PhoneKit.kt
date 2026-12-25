@@ -20,6 +20,7 @@ import dev.aven2.home.ui.TypeStyle
 import dev.aven2.home.ui.Words
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Home's words and lines as the phone draws them. */
 internal class PhoneKit(look: Look, shapes: String, private val assets: AssetManager) : Kit(look, shapes) {
@@ -78,6 +79,10 @@ internal class PhoneBoard : Board {
   private fun wide(blur: Float) = ((blur / 2 - 0.5f) / 0.57735f).coerceAtLeast(0.1f)
   override fun melt(wide: Float, a0: Float, a1: Float, b0: Float, b1: Float, even: Boolean, draw: () -> Unit) {
     val top = a1 > 0; c.save(); c.clipRect(0f, if (top) a1 else -FAR, wide, b0); draw(); c.restore(); strip(foot, wide, b0, b1, even, draw); if (top) strip(head, wide, a1, a0, even, draw)
+  }
+  private val adds = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }; private val part = Paint()
+  override fun turn(x: Float, y: Float, w: Float, h: Float, q: Float, old: () -> Unit, new: () -> Unit) {
+    val n = c.saveLayer(x, y, x + w, y + h, null); part.alpha = ((1 - q) * 255).roundToInt(); c.saveLayer(x, y, x + w, y + h, part); old(); c.restore(); adds.alpha = 255 - part.alpha; c.saveLayer(x, y, x + w, y + h, adds); new(); c.restoreToCount(n)
   }
   private class Strip { val p = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }; var a = Float.NaN; var b = Float.NaN }
   private val foot = Strip(); private val head = Strip()

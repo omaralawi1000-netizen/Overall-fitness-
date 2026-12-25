@@ -20,7 +20,7 @@ export type HomeSays =
   | { type: 'ready' }
   /** the moment its words are about, whether they are dark, and what lies open over the place */
   | { type: 'stands'; at: number; dark: boolean; layer: 'widgets' | 'page' | 'edit' | null }
-  /** "you", "go", "coach", "tab1" to "tab3", "first:<widget>" (one with nothing in it yet), "add:<widget>" (its button for a new one) */
+  /** "you", "go", "coach", "tab1" to "tab3", "first:<widget>" (one with nothing in it yet), "add:<widget>" (its button for a new one), "undo:<id>" (the button on the line that says what was done), "heard:<id>" (he has sent that line away), and what he chose in a small pop-up (src/home/small.ts) */
   | { type: 'tap'; what: string }
   /** a widget's page opens, or the number's: which widget it is about */
   | { type: 'open'; page: string }
@@ -30,6 +30,8 @@ export interface HomeViewRef {
   day(told: string): Promise<void>;
   /** longer stretches of time for the page that is open (src/home/far.ts); '': it has none */
   far(page: string, told: string): Promise<void>;
+  /** what was just done, in one line over the bar (src/home/note.ts); '': that line goes */
+  note(told: string): Promise<void>;
   insets(top: number, bottom: number): Promise<void>;
   pause(on: boolean): Promise<void>;
   hold(ms: number): Promise<void>;

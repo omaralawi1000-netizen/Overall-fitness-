@@ -31,6 +31,7 @@ class AvenHomeView(context: Context, appContext: AppContext) : ExpoView(context,
 
   fun day(told: String) { try { home?.set(kept.with(told)) } catch (e: Exception) { Log.e("aven-home", "can't read the day", e); fail(e) } }
   fun far(page: String, told: String) { try { home?.far(page, told) } catch (e: Exception) { Log.e("aven-home", "can't read the longer stretches of $page", e) } }
+  fun note(told: String) { try { home?.note(told) } catch (e: Exception) { Log.e("aven-home", "can't read what was done", e) } }
   fun insets(top: Float, bottom: Float) { val d = resources.displayMetrics.density; home?.insets((top * d).roundToInt(), (bottom * d).roundToInt()) }
   fun end() { home?.end() }
 

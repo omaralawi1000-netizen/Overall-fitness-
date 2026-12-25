@@ -1,6 +1,7 @@
 package dev.aven2.home.ui
 
 import dev.aven2.home.land.clamp
+import dev.aven2.home.stage.Springs
 import kotlin.math.pow
 
 /** One thing on the screen that moves as a whole; on the phone it has a view of its own, so moving it costs nothing. */
@@ -38,4 +39,16 @@ class Voice<T : Any> {
   val off get() = if (moved) 0f else if (side > 0) 6 * (1 - a).pow(3) else -4 * (1 - a)
   /** Sideways with the finger, while the day goes by. */
   fun way(k: Float) = clamp(k, -1f, 1f) * 16
+}
+
+/** Something that is told anew while he looks at it: the old goes over into the new. */
+class Turn<T : Any>(springs: Springs, now: T) {
+  var now = now; private set
+  private var was: T? = null; private val over = springs.spring(1f, 0.34f)
+  /** soft: he sees it; otherwise it is there at once. */
+  fun to(v: T, soft: Boolean) { was = if (soft) now else null; now = v; over.at(if (soft) 0f else 1f); if (soft) over.to(1f) }
+  /** How far it has come; a new picture for each step of it. */
+  fun step(): Float { if (over.still) was = null; return over.v }
+  /** w, h: so large is what is drawn. */
+  fun draw(pen: Pen, w: Float, h: Float, one: (T) -> Unit) { val old = was ?: return one(now); pen.board.turn(-1f, -1f, w + 2, h + 2, clamp(over.v), { one(old) }, { one(now) }) }
 }

@@ -57,15 +57,16 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   var size = 1f; private set
   private var drop = 0f
 
-  fun set(frame: Frame, place: Place, moments: List<Moment>) {
-    val redo = frame !== this.frame || place.stand.thin != this.place.stand.thin || texts[0] == null
-    this.frame = frame; this.place = place; track.span = frame.span; track.side = frame.w * 0.06f
+  fun set(frame: Frame, place: Place, moments: List<Moment>, hour: Char) {
+    val redo = frame !== this.frame || place.stand.thin != this.place.stand.thin || hour != this.hour || texts[0] == null
+    this.frame = frame; this.place = place; this.hour = hour; track.span = frame.span; track.side = frame.w * 0.06f
     if (redo) { changing = -1; change.at(0f); for (i in moments.indices) texts[lay[i]] = make(moments[i].number) }
     if (redo) woods()
     for (i in moments.indices) { val m = moments[i]; labels[i] = max(wide(m.unit, 27f), m.label.split('\n').maxOf { wide(it, 14f) }); if (!redo && this.moments.getOrNull(i)?.number != m.number) renumber(i, m.number) }
     this.moments = moments
   }
-  private fun make(n: String) = NumText.of(type, n, frame.cap, place.stand.thin)
+  private var hour = 'h'
+  private fun make(n: String) = NumText.of(type, n, frame.cap, place.stand.thin, hour)
   private fun wide(s: String, size: Float): Float { var w = 0f; for (c in s) w += type.width(Face.TEXT, size, c); return w }
 
   /** The digits that differ set behind the land, their replacements rise; asked back midway, they turn round. */

@@ -11,8 +11,10 @@ import { clockAt, readDay, type Clock } from '../../home/today';
 import { dayKeyAt } from '../../engine/time';
 import { sayIfNotSaved } from '../data/db';
 import { nextAlarm, setAlarm, showAlarms } from '../data/phoneClock';
+import { note as stands } from '../../motion/tokens';
 import { back, go, openCoach, openFood, openYou, setDock, toast, useNav, weighIn } from '../nav';
-import { didIt, openPractice, sleptFor } from '../screens/plain/Log';
+import type { Say } from '../screens/plain/kit';
+import { didIt, openPractice, sleptFor, weighed } from '../screens/plain/Log';
 import { beginWorkout, expandWorkout, useTrain } from '../screens/train/data';
 import { useShownLang } from '../shownLang';
 import { haptic } from '../ui/haptics';
@@ -29,6 +31,9 @@ const HOLD_MS = 600;
 const LIT_MS = 25_000;
 /** when to look, after Set, whether the phone has the alarm */
 const ALARM_LOOKS = [400, 700, 1000, 1800];
+
+/** What the line over the new home's bar says, and what the button on it does. */
+interface Line { id: string; text: string; button?: string; act?: () => void; until: number }
 
 /** The app is in front. */
 function useAwake() {
@@ -121,11 +126,45 @@ function HomeOf({ isNew }: { isNew: boolean }) {
     if (!e) return;
     void e.undo(id).then((r) => {
       if (undo.current?.id === id) undo.current = undefined;
-      if (r.status === 'failed' || r.status === 'conflict') toast(say('Couldn’t undo that.', 'Det kunne ikke fortrydes.'));
+      if (r.status === 'failed' || r.status === 'conflict') tell(say('Couldn’t undo that.', 'Det kunne ikke fortrydes.'));
       latest.current();
     });
   };
-  const noClock = () => toast(say('Couldn’t reach the phone’s clock.', 'Kunne ikke få fat i telefonens ur.'));
+  // ── what was done, in one line of the home's own ──────
+  // (the new home has a place for it over its bar; on the old one, and as soon as he is somewhere else, it is the app's note)
+  const [line, setLine] = useState<Line | null>(null);
+  const here = useRef(false);
+  const clear = inSight && !sheet;   // nothing of the app lies over it
+  here.current = isNew && clear && up && !failed;
+  const put = (l: Omit<Line, 'until'>, ms: number, what: { press: Pressed } | { title: string; sub?: string; done?: true }) => {
+    setLine({ ...l, until: Date.now() + ms });
+    page.current?.note?.({ id: l.id, button: l.button, ms, ...what });
+  };
+  /** Something he wrote down in a small pop-up. */
+  const wrote = (p: Pressed): Say => (id, text, act) => {
+    const button = say('Undo', 'Fortryd');
+    if (!here.current) { toast(text, act, button, { key: id }); return; }
+    latest.current();   // the widget has it before the line says so
+    put({ id, text, button, act }, stands.buttonMs, { press: p });
+  };
+  const tell = (title: string, { sub, act, button, done }: { sub?: string; act?: () => void; button?: string; done?: true } = {}) => {
+    const text = sub ? `${title}. ${sub}` : title, ms = act ? stands.buttonMs : stands.plainMs;
+    if (here.current) put({ id: `say.${Date.now()}`, text, button, act }, ms, { title, sub, done }); else toast(text, act, button);
+  };
+  useEffect(() => {
+    if (!line) return;
+    const t = setTimeout(() => setLine(null), line.until - Date.now());
+    return () => clearTimeout(t);
+  }, [line]);
+  // he goes somewhere else while it still stands: its button comes along
+  useEffect(() => {
+    if (clear || !line) return;
+    setLine(null); page.current?.note?.(null);
+    const left = line.until - Date.now();
+    if (line.act && left > 500) toast(line.text, line.act, line.button, { key: line.id, ms: left });
+  }, [clear]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const noClock = () => tell(say('Couldn’t reach the phone’s clock.', 'Kunne ikke få fat i telefonens ur.'));
   /** The pill says "set" when the phone itself says so, never because it was asked to. Clock apps take a moment. */
   const confirmAlarm = (before: number | undefined, look = 0) => {
     alarmLook.current = setTimeout(() => {
@@ -134,9 +173,9 @@ function HomeOf({ isNew }: { isNew: boolean }) {
       if (there || last) asked.current = undefined;
       const pill = latest.current()?.moments.at(-1)?.pill;
       // the night's pill says it itself, unless it has something else to say first
-      if (there) { if (pill?.b?.act !== 'clock') { const t = new Date(now), at = clockAt(t.getHours() + t.getMinutes() / 60); toast(say(`Alarm set for ${at}`, `Alarm sat til ${at}`)); } return; }
+      if (there) { if (pill?.b?.act !== 'clock') { const t = new Date(now), at = clockAt(t.getHours() + t.getMinutes() / 60); tell(say(`Alarm set for ${at}`, `Alarm sat til ${at}`), { done: true }); } return; }
       if (!last) confirmAlarm(before, look + 1);
-      else toast(say('Check that the alarm is in your clock.', 'Tjek, at alarmen står i dit ur.'), () => { if (!showAlarms()) noClock(); }, say('Open', 'Åbn'));
+      else tell(say('Check your alarm', 'Tjek din alarm'), { sub: say('Is it in your clock?', 'Står den i dit ur?'), act: () => { if (!showAlarms()) noClock(); }, button: say('Open', 'Åbn') });
     }, ALARM_LOOKS[look]);
   };
   const press = (p: Pressed, key: MomentKey) => {
@@ -151,10 +190,10 @@ function HomeOf({ isNew }: { isNew: boolean }) {
         });
         return;
       case 'sport': void openPractice(p.id); return;
-      case 'weigh': weighIn(p.value); return;
+      case 'weigh': if (p.value === undefined) weighIn(); else weighed(p.value, wrote(p)); return;
       case 'open': go(p.tab); return;
       case 'coach': openCoach(); return;
-      case 'undo': takeBack(p.id); return;
+      case 'undo': if (line?.id === p.id) { setLine(null); line.act?.(); } else takeBack(p.id); return;
       case 'alarm':
         if (alarmLook.current) return; // a second tap while the clock is at it would make a second alarm
         { const before = nextAlarm();
@@ -163,8 +202,8 @@ function HomeOf({ isNew }: { isNew: boolean }) {
           asked.current = rings.getTime(); send(); confirmAlarm(before); }
         return;
       case 'clock': if (!showAlarms()) noClock(); return;
-      case 'night': sleptFor(p.day, p.minutes); return;
-      case 'did': didIt(p.id, p.day, p.minutes); return;
+      case 'night': sleptFor(p.day, p.minutes, wrote(p)); return;
+      case 'did': didIt(p.id, p.day, p.minutes, wrote(p)); return;
       case 'food': openFood(p.slot, p.day === dayKeyAt(now, data.tz, data.dayStart) ? undefined : p.day); return;
       case 'log': case 'resume': {
         const w = writes(p, e.allRecords(), clock());
@@ -191,6 +230,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
       case 'tab': go(m.tab); return;
       case 'coach': openCoach(); return;
       case 'you': openYou(); return;
+      case 'heard': setLine(null); return;
       case 'haptic': if (m.ms >= 12) haptic.tap(); else haptic.select();
     }
   };
@@ -213,7 +253,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
       {failed
         ? <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />
         : <Page ref={page} onSay={onSay} onFail={fail} />}
-      <Spoken day={day} at={failed ? day?.now ?? 0 : at} layer={failed ? null : layer} plain={failed} tone={tone} onPress={press} onYou={openYou} />
+      <Spoken day={day} at={failed ? day?.now ?? 0 : at} layer={failed ? null : layer} plain={failed} tone={tone} line={line} onPress={press} onYou={openYou} />
     </View>
   );
 }

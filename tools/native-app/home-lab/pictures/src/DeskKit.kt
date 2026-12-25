@@ -65,5 +65,8 @@ class DeskBoard(private val c: Canvas) : Board {
     val r = Rect.makeLTRB(0f, minOf(a, b), wide, maxOf(a, b)); c.save(); c.clipRect(r); c.saveLayer(r, null); draw()
     c.drawRect(r, Paint().apply { blendMode = BlendMode.DST_IN; shader = Shader.makeLinearGradient(0f, a, 0f, b, Gradient(Gradient.Colors(arrayOf(Color4f(-1), Color4f(if (even) 0x80ffffff.toInt() else 0x4dffffff), Color4f(0xffffff)), floatArrayOf(0f, if (even) 0.5f else 6 / 13f, 1f), FilterTileMode.CLAMP))) }); c.restore(); c.restore()
   }
+  override fun turn(x: Float, y: Float, w: Float, h: Float, q: Float, old: () -> Unit, new: () -> Unit) {
+    val r = Rect.makeXYWH(x, y, w, h); c.saveLayer(r, null); c.saveLayer(r, Paint().apply { alpha = ((1 - q) * 255).toInt() }); old(); c.restore(); c.saveLayer(r, Paint().apply { alpha = 255 - ((1 - q) * 255).toInt(); blendMode = BlendMode.PLUS }); new(); c.restore(); c.restore()
+  }
   private companion object { const val FAR = 1e4f }
 }

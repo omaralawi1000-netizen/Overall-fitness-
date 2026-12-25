@@ -7,6 +7,7 @@ import type { HomeDay } from '../../home/home';
 import type { MomentKey, Press } from '../../home/moments';
 import type { Day } from '../../home/today';
 import { pressOf } from '../../home/small';
+import { noteOf } from '../../home/note';
 import { firstOf, toldOf, type Told, type WidgetKey } from '../../home/told';
 import { HomeView, isOn, turn, type HomeSays, type HomeViewRef } from '../modules/aven-home';
 import { SIZE } from '../ui/theme';
@@ -33,15 +34,21 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
     pause: (on) => { void view.current?.pause(on); },
     hold: (ms) => { void view.current?.hold(ms); },
     back: () => { void view.current?.back(); },
+    note: (n) => {
+      const l = last.current, { press: p, ...rest } = n && 'press' in n ? n : { press: undefined, ...n }, said = p && l && noteOf(p, l.d, l.w);
+      void view.current?.note(n && (said || !p) ? JSON.stringify({ ...rest, ...said }) : '');
+    },
   }), [far]);
 
   const tapped = (what: string) => {
     const h = told.current, m = h?.moments[at.current];
     if (what === 'you' || what === 'coach') { onSay({ type: what }); return; }
+    if (what.startsWith('heard:')) { onSay({ type: 'heard' }); return; }
     if (what in TABS) { onSay({ type: 'tab', tab: TABS[what as keyof typeof TABS] }); return; }
     if (!h || !m) return;
     const press = (p: Press | undefined, key: MomentKey) => { if (p) onSay({ type: 'press', press: p, at: key }); };
     if (what === 'go') { press(h.running && at.current === h.now ? { act: 'workout' } : m.pill?.b, m.key); return; }
+    if (what.startsWith('undo:')) { press({ act: 'undo', id: what.slice(5) }, m.key); return; }
     const chosen = pressOf(what); if (chosen) { press(chosen, m.key); return; }
     const [how, id] = what.split(':') as [string, WidgetKey];
     press(how === 'weigh' ? { act: 'weigh', value: Number(id) } : how === 'add' ? { act: 'weigh' } : firstOf(h, id), m.key);

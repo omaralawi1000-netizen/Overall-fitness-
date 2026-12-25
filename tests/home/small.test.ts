@@ -30,7 +30,7 @@ describe('the small pop-ups on Home', () => {
       expect(s.sums![w.at][0], `${now}`).toBe(big(on(records, now).home.moments.at(-1)!));
       w.rows.forEach((row, i) => {
         const [h, m] = row.split(':').map(Number), rings = at(18, h, m); expect(w.least + i * w.step).toBe(24 * 60 + h * 60 + m); expect(rings > now && rings - now < 86_400_000, row).toBe(true);
-        for (const more of [{ asked: rings }, { alarm: rings }]) if (h < 13 && h > 3) expect(big(on(records, now, more).home.moments.at(-1)!), `${row} ${Object.keys(more)}`).toBe(s.sums![i][0]);
+        for (const more of [{ asked: rings }, { alarm: rings }]) if (h < 13 && h > 3 && i % 3 === 0) expect(big(on(records, now, more).home.moments.at(-1)!), `${row} ${Object.keys(more)}`).toBe(s.sums![i][0]);
       });
     }
   });

@@ -45,7 +45,7 @@ export interface FoodTold extends Base { value: string; unit: string; unitMore?:
 export interface WeekTold extends Base { value: string; short: string; unit: string; sub: string; days: { figure: string; day: string; name: string; when: string; about: string; state: 'done' | 'now' | ''; off: number }[] }
 /** One lift, for the page behind a training number: the heaviest set of each of the last times, oldest first; `aim`: the last one is still to come. */
 export interface LiftTold extends Base { value: string; unit: string; change: string; than: string; tops: { kg: number; n: string; day: string }[]; aim: boolean }
-export interface MomentTold { key: MomentKey; hour: number; number: string; unit: string; label: string; /** what a tap on the number opens */ page?: WidgetKey | 'lift'; /** on the food page: what this number is there */ lead?: { unit: string; sub: string }; say: string[]; line: string; more: string; go?: string; quiet?: true; later?: string; done?: true; /** The same number on the days before, nearest first: [it, which day]; what is said of them, and that they are there. */ past?: { list: [string, string][]; say: string[]; tip: string[] } }
+export interface MomentTold { key: MomentKey; hour: number; number: string; unit: string; label: string; /** what a tap on the number opens */ page?: WidgetKey | 'lift'; /** on the food page: what this number is there */ lead?: { unit: string; sub: string }; say: string[]; line: string; more: string; go?: string; quiet?: true; /** its button opens that widget's own small pop-up, when that widget is out */ sets?: WidgetKey; later?: string; done?: true; /** The same number on the days before, nearest first: [it, which day]; what is said of them, and that they are there. */ past?: { list: [string, string][]; say: string[]; tip: string[] } }
 /** How the widgets stand until he moves them. k: which, on top of each other; s: 0 small, 1 square, 2 wide, 3 big; c: the column; p: which of them open as a pop-up. */
 const FIRST: Told['first'] = [{ k: ['week'], s: 2, c: 0, p: [] }, { k: ['sleep'], s: 0, c: 0, p: [] }, { k: ['weight'], s: 0, c: 1, p: [] }, { k: ['food'], s: 1, c: 0, p: [] }, { k: ['steps'], s: 1, c: 1, p: [] }];
 /** Where the sun he sees goes up and down: Aarhus, as the home has always had it. Nobody asks the phone where he is. */
@@ -238,7 +238,7 @@ function lift(d: Day, m: Moment, running: boolean): LiftTold | undefined {
 
 // ── all of it ──────────────────────────────────────────────
 
-const pill = (p: Pill | null) => (p ? { line: p.t1, more: p.t2, ...(p.b ? { go: p.b.text, ...(p.b.quiet ? { quiet: true as const } : {}) } : {}), ...(p.right ? { later: p.right } : {}), ...(p.done && !p.b ? { done: true as const } : {}) } : { line: '', more: '' });
+const pill = (p: Pill | null) => (p ? { line: p.t1, more: p.t2, ...(p.b ? { go: p.b.text, ...(p.b.quiet ? { quiet: true as const } : {}), ...(p.b.act === 'weigh' ? { sets: 'weight' as const } : {}) } : {}), ...(p.right ? { later: p.right } : {}), ...(p.done && !p.b ? { done: true as const } : {}) } : { line: '', more: '' });
 export function toldOf(h: HomeDay, d: Day): Told {
   const L = <T>(en: T, da: T): T => (h.lang === 'da' ? da : en), widgets = { week: week(d, h), sleep: sleep(d, h), weight: weight(d, h), food: food(d, h), steps: steps(d, h), heart: heart(d, h) };
   const lifted = h.moments.map((m) => lift(d, m, !!h.running)).find((x) => x);

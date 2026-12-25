@@ -16,7 +16,7 @@ import { push } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
 import { useTrain } from '../train/data';
 import { nSets, tonnage } from '../train/words';
-import { Button, Note, now, openForm, openMenu, Rows, save, saveOrSay, Stepper, type FieldSpec } from './kit';
+import { Button, Note, now, openForm, openMenu, Rows, save, saveOrSay, Stepper, type FieldSpec, type Say } from './kit';
 import { cap, clockText, dayText, L, lang, lengthText, readClock, whyText } from './say';
 import { WorkoutPage } from './Workout';
 
@@ -57,16 +57,16 @@ export async function openWeight(day?: string, had?: Bodyweight) {
   });
 }
 /** Today's weight, scrolled to on Home (in his own unit): saved at once; the note with Undo comes when the pop-up is back in its widget. */
-export const weighed = (value: number) => saveOrSay((c) => logWeight(c, { value }), 450);
+export const weighed = (value: number, note?: Say) => saveOrSay((c) => logWeight(c, { value }), 600, note);
 /** A night nobody measured, from the page about his sleep on Home: in minutes, on the day he got up. */
-export const sleptFor = (day: string, minutes: number) => saveOrSay((c) => logSleep(c, { minutes, day }), 450);
+export const sleptFor = (day: string, minutes: number, note?: Say) => saveOrSay((c) => logSleep(c, { minutes, day }), 300, note);
 /** Something he did without the app, from the page about his week on Home (src/home/small.ts): "r:" a routine, whose sets he can write afterwards, "p:" a practice that stands in his plan, "s:" another sport. */
-export const didIt = (what: string, day: string, minutes: number) => saveOrSay((c) => {
+export const didIt = (what: string, day: string, minutes: number, note?: Say) => saveOrSay((c) => {
   const id = what.slice(2), when = day === c.today ? {} : { when: { day } };
   if (what.startsWith('p:')) return logPractice(c, id, { minutes });
   if (what.startsWith('s:')) return logActivity(c, { type: id as ActivityType, minutes, ...when });
   return logWorkout(c, { routineId: id, minutes, ...when, exercises: draftWorkout(c.records, { routineId: id, day }).exercises.map((x) => ({ exerciseId: x.exerciseId, sets: [] })) });
-}, 450);
+}, 300, note);
 const remove = (id: string) => ({ label: L('Remove', 'Fjern'), danger: true, onPress: () => save((c) => removeEntry(c, id)) });
 
 async function openWater(day: string, today: string, had?: Water) {

@@ -85,6 +85,10 @@ describe('what the native home is told', () => {
     expect(told('training').running).toMatchObject({ name: 'Pull', sets: '1 of 4 sets', go: 'Open', rest: 'Rest', paused: 'Paused' });
     expect(told('training', 'da').running).toMatchObject({ go: 'Åbn', rest: 'Pause' });
   });
+  it('only the pill that asks for his weight opens its small pop-up', () => {
+    const asks = Object.keys(DAYS).flatMap((name) => told(name).moments.filter((m) => m.sets).map((m) => [name, m.line, m.go, m.sets]));
+    expect(asks).toEqual([['weighs in by hand', 'Weight', 'Log', 'weight']]);
+  });
   it('one weigh-in is a number, not a line', () => {
     expect(told('plan, no food or sleep').widgets.weight).toMatchObject({ value: '82', change: '', since: '', points: [[0, 82]] });
     expect((told('plan, no food or sleep').widgets.weight as TrendTold).weigh).toMatchObject({ was: [82], against: [] });

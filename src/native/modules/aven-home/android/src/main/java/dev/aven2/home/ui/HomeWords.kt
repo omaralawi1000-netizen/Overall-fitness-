@@ -19,9 +19,9 @@ private fun JSONArray.words() = List(length()) { getString(it) }
 
 /** What Home says today: ready words, so the screen only has to set them. See docs/native-app.md, "What Home is told". */
 class Told(o: JSONObject) {
-  class One(val hour: Double, val moment: Moment, val say: List<String>, /** What is said of the days before, and that they are there to be pulled up. */ val sayBefore: List<String>, val tip: List<String>, val line: String, val more: String, val go: String?, val quiet: Boolean, val later: String?, val done: Boolean)
+  class One(val hour: Double, val moment: Moment, val say: List<String>, /** What is said of the days before, and that they are there to be pulled up. */ val sayBefore: List<String>, val tip: List<String>, val line: String, val more: String, val go: String?, val quiet: Boolean, val later: String?, val done: Boolean, /** The widget whose small pop-up its button opens; empty: whoever told it has to do something about it. */ val sets: String = "")
   val date: String = o.getString("date"); val now = o.getInt("now"); val base = o.getDouble("base"); val lat = o.getDouble("lat").toFloat(); val lon = o.getDouble("lon").toFloat()
-  val moments = o.getJSONArray("moments").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { m -> val p = m.optJSONObject("past"); One(m.getDouble("hour"), Moment(m.getString("number"), m.getString("unit"), m.getString("label"), p?.getJSONArray("list")?.let { a -> List(a.length()) { k -> a.getJSONArray(k).let { b -> Before(b.getString(0), b.getString(1)) } } } ?: emptyList()), m.optJSONArray("say")?.words() ?: listOf(m.getString("say")), p?.getJSONArray("say")?.words() ?: emptyList(), p?.getJSONArray("tip")?.words() ?: emptyList(), m.getString("line"), m.getString("more"), m.optString("go").ifEmpty { null }, m.optBoolean("quiet"), m.optString("later").ifEmpty { null }, m.optBoolean("done")) } } }
+  val moments = o.getJSONArray("moments").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { m -> val p = m.optJSONObject("past"); One(m.getDouble("hour"), Moment(m.getString("number"), m.getString("unit"), m.getString("label"), p?.getJSONArray("list")?.let { a -> List(a.length()) { k -> a.getJSONArray(k).let { b -> Before(b.getString(0), b.getString(1)) } } } ?: emptyList()), m.optJSONArray("say")?.words() ?: listOf(m.getString("say")), p?.getJSONArray("say")?.words() ?: emptyList(), p?.getJSONArray("tip")?.words() ?: emptyList(), m.getString("line"), m.getString("more"), m.optString("go").ifEmpty { null }, m.optBoolean("quiet"), m.optString("later").ifEmpty { null }, m.optBoolean("done"), m.optString("sets")) } } }
   /** A workout that is under way takes now's pill: its name, how long it lasts or what is left of the rest, and how far he is. */
   class Run(val name: String, val sets: String, private val from: Double, private val stands: Boolean, private val restEnds: Double, private val go: String, private val rest: String, private val paused: String) {
     fun one(m: One) = One(m.hour, m.moment, m.say, m.sayBefore, m.tip, name, "", go, true, null, false)
@@ -34,6 +34,8 @@ class Told(o: JSONObject) {
   fun pill(i: Int) = if (i == now && under != null) under else moments[i]
   val tabs = o.getJSONArray("tabs").let { a -> List(a.length()) { a.getString(it) } }
   private val away = o.getJSONObject("away")
+  /** The letter behind the hours. */
+  val hour = away.getString("h")[0]
   /** "in 3 h 15", "20 min ago", "now". */
   fun away(hours: Double): String {
     if (abs(hours) < 0.08) return away.getString("now"); val h = abs(hours); val m = max(5, (h * (if (h < 1) 12 else 4)).roundToInt() * (if (h < 1) 5 else 15)); val t = if (m < 60) "$m ${away.getString("min")}" else "${m / 60} ${away.getString("h")}" + if (m % 60 > 0) " ${m % 60}" else ""
@@ -48,6 +50,8 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   var tab = 0
   /** There is a button on the pill to press. */
   val goes get() = goOn.t > 0f
+  /** Which widget that button is about, when a small pop-up of its own does what it says. */
+  val sets get() = told?.pill(cur)?.sets ?: ""
   /** Is the finger on the date, or on one of the dots (which)? */
   fun onDate(x: Float, y: Float) = x < 24 + (date.now?.main?.w ?: 60f) + 14 && y > f.top + 12 && y < f.top + 56
   fun onDot(x: Float, y: Float) = if (dots.o < 0.5f || y < f.pillY - 38 || y > f.pillY - 2 || abs(x - f.w / 2) > 64) -1 else ((x - f.w / 2 + 60) / 24).toInt().coerceIn(0, 4)

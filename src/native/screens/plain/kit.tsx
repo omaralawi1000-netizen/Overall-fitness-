@@ -24,6 +24,8 @@ import { Scrolls } from '../../ui/scroll';
 
 // ── saving ───────────────────────────────────────────────
 
+/** Says that something is saved, and how it is taken back. */
+export type Say = (id: string, text: string, undo: () => void) => void;
 type Answer = { ok: false; why: string } | { ok: true; action: ActionInput } | { ok: true; type: string; label: string; ops: Op[] };
 /** The records at the tap, for the engine's by-hand functions. */
 export async function now(): Promise<LogCtx & { today: string }> {
@@ -33,9 +35,10 @@ export async function now(): Promise<LogCtx & { today: string }> {
 /**
  * One change: worked out from the records as they are at the tap, saved as one action, with Undo in the app's note.
  * Gives back why not, as a sentence for the sheet, or null once it really is saved: a sheet whose save fails stays open
- * with what was typed in it (GPT, 22 Dec). after: the note waits so long, in ms, for something that still closes.
+ * with what was typed in it (GPT, 22 Dec). after: the note waits so long, in ms, for something that still closes;
+ * note: a screen that says it in a place of its own.
  */
-export async function save(make: (c: LogCtx & { today: string }) => Answer | ActionInput, after = 0): Promise<string | null> {
+export async function save(make: (c: LogCtx & { today: string }) => Answer | ActionInput, after = 0, note: Say = (id, text, undo) => toast(text, undo, L('Undo', 'Fortryd'), { key: id })): Promise<string | null> {
   const e = await appEngine(), r = make(await now());
   if ('ok' in r && !r.ok) return whyText(r.why);
   const a: ActionInput = !('ok' in r) ? r : 'action' in r ? r.action : { type: r.type, label: r.label, ops: r.ops };
@@ -44,16 +47,16 @@ export async function save(make: (c: LogCtx & { today: string }) => Answer | Act
   if (done?.status === 'failed') noteProblem('saving', done.error);
   if (!done || done.status === 'failed') return notSaved(lang, done?.error);
   if (done.status === 'conflict') return L('It changed while you had it open. Close this and open it again.', 'Den blev ændret imens. Luk, og åbn den igen.');
-  const say = () => toast(a.label, () => takeBack(e, id), L('Undo', 'Fortryd'), { key: id });
+  const say = () => note(id, a.label, () => takeBack(e, id));
   if (done.status === 'saved') { if (after) setTimeout(say, after); else say(); }
   return null;
 }
 /** The same from a button on a page: what can't be done is said in the note. A second tap waits for the first to be saved. */
 let saving = false;
-export function saveOrSay(make: Parameters<typeof save>[0], after = 0) {
+export function saveOrSay(make: Parameters<typeof save>[0], after?: number, note?: Say) {
   if (saving) return;
   saving = true;
-  save(make, after).then((why) => { if (why) toast(why); }, (err: unknown) => { noteProblem('saving', err); toast(whyText('')); }).finally(() => { saving = false; });
+  save(make, after, note).then((why) => { if (why) toast(why); }, (err: unknown) => { noteProblem('saving', err); toast(whyText('')); }).finally(() => { saving = false; });
 }
 
 // ── pieces of a page ─────────────────────────────────────

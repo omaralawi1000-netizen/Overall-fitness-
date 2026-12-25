@@ -30,9 +30,9 @@ class PastStand(private val look: LandLook, private val type: Type, private val 
   fun has(i: Int) = i in moments.indices && moments[i].before.isNotEmpty()
 
   /** One picture for each number that differs, for all the moments, so going from one to another draws none. */
-  fun set(frame: Frame, place: Place, moments: List<Moment>, of: Int) {
-    val c = (150 * min(frame.density, 3f)).roundToInt().toFloat(); val all = moments.flatMap { it.before }.map { it.number }.distinct(); val key = all.joinToString("|")
-    this.moments = moments; this.frame = frame; this.place = place; if (key != words || c != cap || place.stand.thin != thin) { words = key; cap = c; thin = place.stand.thin; texts = all.map { NumText.past(type, it, c, thin) } }
+  fun set(frame: Frame, place: Place, moments: List<Moment>, hour: Char, of: Int) {
+    val c = (150 * min(frame.density, 3f)).roundToInt().toFloat(); val all = moments.flatMap { it.before }.map { it.number }.distinct(); val key = all.joinToString("|") + hour
+    this.moments = moments; this.frame = frame; this.place = place; if (key != words || c != cap || place.stand.thin != thin) { words = key; cap = c; thin = place.stand.thin; texts = all.map { NumText.past(type, it, c, thin, hour) } }
     if (of >= 0) stand(of)
   }
   /** Those of this moment take their places: all three fit, or they stand a little closer. */

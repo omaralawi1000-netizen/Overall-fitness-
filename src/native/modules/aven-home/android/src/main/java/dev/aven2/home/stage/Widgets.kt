@@ -44,6 +44,8 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   val weigh = Weigh(stage, look, springs, calm)
   /** The small pop-up for one thing he sets or writes down, over whatever is open. */
   val small = Small(stage, look, springs, calm)
+  /** The line that says what was done, with Undo, over all of that. */
+  val note = Note(stage, look, springs)
   /** What lies over everything else: the page, that pop-up, the panel with the other widgets, or the one in his hand. */
   val over = FloatArray(4); var onTop = NOTHING; private set
   /** The one in his hand, or on its way out of the panel. */
@@ -144,7 +146,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   /** The page of the big number: always a whole one, out of the place where the number stands (home). */
   fun openNumber(id: String) { if (opened != null) return; opened = id; openedIn = null; fromNumber = true; page.at(0f); roll.at(0f); whole.at(1f); val s = look.spring("open"); page.damp = s[1]; page.to(1f, s[0]); stage.feel(6) }
   /** Shut at once, while nobody looks: the widgets are in the pill again. */
-  fun shut() { openedIn?.open = false; opened = null; openedIn = null; fromNumber = false; held = false; dragging = false; rolling = false; rising = false; weigh.shut(); small.shut(); page.at(0f); whole.at(1f); roll.at(0f); parted = false; part.at(0f) }
+  fun shut() { openedIn?.open = false; opened = null; openedIn = null; fromNumber = false; held = false; dragging = false; rolling = false; rising = false; weigh.shut(); small.shut(); note.shut(); page.at(0f); whole.at(1f); roll.at(0f); parted = false; part.at(0f) }
   /** The same glass goes on to the whole page. */
   fun full(vel: Float = whole.vel) { if (!isPop) return; val s = look.spring("full"); whole.to(1f, s[0], vel); stage.feel(6) }
   fun close(vel: Float = page.vel) { if (opened == null) return; val s = look.spring(if (whole.v < 0.5f) "closePop" else "close"); page.damp = s[1]; page.to(0f, s[0], vel) }

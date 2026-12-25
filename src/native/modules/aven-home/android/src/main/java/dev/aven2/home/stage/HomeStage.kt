@@ -11,7 +11,7 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /** Today as Home shows it: the midnight it began with (ms), which moment is now, and the hour, words and number of each of the five. */
-class DayPlan(val base: Double, val now: Int, val hours: DoubleArray, val moments: List<Moment>, val lat: Float, val lon: Float)
+class DayPlan(val base: Double, val now: Int, val hours: DoubleArray, val moments: List<Moment>, val lat: Float, val lon: Float, /** the letter behind the hours of a number, in his own language */ val hour: Char = 'h')
 
 /**
  * Home's whole movement, without a single view: what the finger does to the day and to the list of widgets, where the light
@@ -99,7 +99,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   var flight: Flight? = null; private set
   private var hurried = false; private var rush = 0f; private var down = false
   /** The place the number and the days before stand in: the next one as soon as there is anything of it. */
-  private fun ground() { val p = flight?.let { if (it.x > 0) it.to else it.from } ?: place; number.set(frame, p, plan.moments); before.set(frame, p, plan.moments, ofBefore) }
+  private fun ground() { val p = flight?.let { if (it.x > 0) it.to else it.from } ?: place; number.set(frame, p, plan.moments, plan.hour); before.set(frame, p, plan.moments, plan.hour, ofBefore) }
   /** The next place stands ready: the land goes, the number stays. */
   fun fly(to: Place) { shutBefore(); if (track.target != plan.now) track.go(plan.now); flight = Flight(place, to, calm).also { it.at(0f); number.flight = it }; hurried = false; rush = 0f; down = false }
   fun hurry() { hurried = true }

@@ -143,8 +143,8 @@ export interface Jobs {
   startWorkout: (routineId?: string) => void;
   /** open food logging, into a meal when one is given */
   openFood: (meal?: string, day?: string) => void;
-  /** log today's weight: this one, or the sheet that asks for it */
-  weighIn: (value?: number) => void;
+  /** the sheet that asks for today's weight */
+  weighIn: () => void;
   /** open You (profile, goals, units, backup, settings) on top of the tab that shows */
   openYou: () => void;
 }
@@ -163,6 +163,6 @@ export const openFood = (meal?: string, day?: string) => {
   if (jobs.openFood) jobs.openFood(meal, day); else pendingFood = [meal, day];
 };
 export const openYou = () => jobs.openYou?.();
-export const weighIn = (value?: number) => { if (jobs.weighIn) jobs.weighIn(value); else openYou(); };
+export const weighIn = () => { if (jobs.weighIn) jobs.weighIn(); else openYou(); };
 /** The Coach over everything; `line` (the home's line he tapped) opens the talk in the Coach's words. */
 export const openCoach = (line?: unknown) => coach(false, typeof line === 'string' ? line : undefined);

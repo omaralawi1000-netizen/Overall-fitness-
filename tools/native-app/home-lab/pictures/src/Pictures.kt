@@ -11,6 +11,7 @@ import dev.aven2.home.stage.DayPlan
 import dev.aven2.home.stage.Frame
 import dev.aven2.home.stage.HomeStage
 import dev.aven2.home.stage.Moment
+import dev.aven2.home.stage.NoteTold
 import dev.aven2.home.ui.Look
 import java.awt.image.BufferedImage
 import java.io.File
@@ -79,6 +80,7 @@ fun main(a: Array<String>) {
       when (k) { "up" -> { hs.stage.rest(v.toInt()); x.run(3000) }; "day" -> { hs.stage.go(v.toInt()); x.run(3000) }; "open" -> { hs.open(hs.widgets.cells.cell(v)!!) }; "close" -> hs.widgets.close(); "wait" -> x.run(v.toInt())
         "down", "move", "tap" -> { val q = if (v.contains(',')) v.split(',').map { it.toFloat() } else hs.widgets.cells.cell(v)!!.box.let { listOf(it[0] + it[2] / 2, it[1] + it[3] / 2) }; x.finger(k, q[0], q[1]) }; "lift" -> println("lift: ${x.lift()}"); "plus" -> { val b = hs.widgets.cells.cell(v)!!.box; x.finger("down", b[0] + b[2] - 28, b[1] + 28); println("plus: ${x.lift()}") }; "small" -> { hs.widgets.small.p.at(v.toFloat()); x.run(8) }; "weigh" -> { hs.widgets.weigh.p.at(v.toFloat()); x.run(8) }   // a real finger: down=steps or down=x,y, then move=x,y, then lift
         "corner" -> { val c = hs.widgets.cells.cell(v)!!; val b = c.box; x.finger("down", if (hs.widgets.cells.cornerLeft(c)) b[0] + 9 else b[0] + b[2] - (if (c.size >= 2) 58 else 9), b[1] + b[3] - 8) }; "edit" -> hs.edit(null, false); "pop" -> { if (v.isNotEmpty()) hs.widgets.cells.pops.add(v) }; "keep" -> println(x.kept)
+        "note" -> { val q = v.split('|'); x.note(NoteTold("n", q[0], q.getOrElse(1) { "" }, q.getOrElse(2) { "" }, q.getOrElse(3) { "" }, q.getOrElse(4) { "" }.isEmpty(), 10000.0)) }; "told" -> x.told(File(v).readText())   // what was done: note=title|under it|button|widget|- (nothing was done); told: the day once more, as another file has it
         "list" -> { hs.stage.list.at(v.toFloat()); x.run(8) }; "page" -> { hs.widgets.page.at(v.toFloat()); x.run(8) }; "span" -> { hs.span.on.at(v.toFloat()); x.run(8) }; "roll" -> { hs.widgets.roll.at(v.toFloat()); x.run(8) }
         "fly" -> { val i = look.places.indexOfFirst { it.prefix == v }; repeat(3) { x.tell(input, d, false); land.frame(it * 16.0, input, fb) }; var n = 0; while (land.prepare(i, true) == 0 && ++n < 200) Unit; check(land.prepare(i, true) == 1) { "$v can't be had" }; hs.stage.fly(look.places[i]) }   // off to another place: then wait=1700 is half way
         "shot" -> { repeat(2) { x.tell(input, d, false) }; val i = input.place; if (sky) { val m = home!!.midnight + hs.stage.light.hour * 3600e3; val s = Sky.sun(m, 56.2, 10.2); land.still = Land.Still(i, s.el, s.az, moonEl = -10f, hour = (hs.stage.light.hour + 24).toFloat() % 24, aurora = 0f, season = 0) }; land.still!!.place = i; if (System.getProperty("whole") != null) { input.holeN = 0; input.hidden = false }; if (System.getProperty("same") != null) { input.guard.fill(0f); input.guard[3] = 0.27f }; var n = 0; do { land.frame(n * 16.0, input, fb) } while ((hs.stage.flight == null && land.shown != i || land.waits) && ++n < 50); val bare = read(gl, fb, w, h); System.getProperty("bare")?.let { save(gl, fb, w, h, File(out, "$v.land.png")) }; land.frost(sheet, sheetFb, hs.panes.soft, 5f)

@@ -22,6 +22,7 @@ class AvenHomeModule : Module() {
       Events("onSay")
       AsyncFunction("day") { v: AvenHomeView, told: String -> v.day(told) }
       AsyncFunction("far") { v: AvenHomeView, page: String, told: String -> v.far(page, told) }
+      AsyncFunction("note") { v: AvenHomeView, told: String -> v.note(told) }
       AsyncFunction("insets") { v: AvenHomeView, top: Float, bottom: Float -> v.insets(top, bottom) }
       AsyncFunction("pause") { v: AvenHomeView, on: Boolean -> v.home?.pause(on) }
       AsyncFunction("hold") { v: AvenHomeView, ms: Int -> v.home?.hold(ms) }

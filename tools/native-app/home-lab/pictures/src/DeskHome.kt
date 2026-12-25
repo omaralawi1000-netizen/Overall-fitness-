@@ -5,6 +5,7 @@ import dev.aven2.home.land.LandLook
 import dev.aven2.home.land.Sheet
 import dev.aven2.home.stage.Frame
 import dev.aven2.home.stage.Heap
+import dev.aven2.home.stage.NoteTold
 import dev.aven2.home.stage.Panes
 import dev.aven2.home.stage.Widgets
 import dev.aven2.home.ui.HomeScreen
@@ -30,7 +31,7 @@ import java.io.File
 import kotlin.math.max
 
 /** Home whole, on a computer: the app's own stage, glass, words and widgets, laid over a picture of the land. */
-class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: String) {
+class DeskHome(look: LandLook, type: DeskType, assets: File, private var data: String) {
   private val kit = DeskKit(Look(File(assets, "look/look.json").readText()), File(assets, "look/shapes.json").readText(), File(assets, "fonts/geist.ttf")); val home = HomeScreen(kit, look, type, File(assets, "look/digits.json").readText()); private val pen = Pen(kit)
   private val glass: Map<String, RuntimeEffect>
   init { val (common, parts) = File(assets, "glass/glass.agsl").readText().split("//# ").let { it[0] to it.drop(1) }; glass = parts.associate { it.substringBefore(':') to RuntimeEffect.makeForShader(common + it.substringAfter('\n')) } }
@@ -40,12 +41,16 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: S
     when (how) { "move" -> { val x0 = fx; val y0 = fy; for (i in 1..20) { run(8); fx = x0 + (x - x0) * i / 20; fy = y0 + (y - y0) * i / 20; home.move(fx, fy, t) } }; "tap" -> { home.down(x, y, t); fx = x; fy = y; run(64); println("tap: ${lift()}") }; else -> { fx = x; fy = y; home.down(x, y, t) } }
   }
   fun lift() = home.lift(fx, fy, t)
+  fun note(q: NoteTold) = home.note(q, t)
 
   val midnight get() = org.json.JSONObject(data).getDouble("base")
   fun set(place: String, hour: Double, w: Int, h: Int, d: Float) {
     val o = org.json.JSONObject(data); o.put("place", place); val now = if (o.has("key")) o.getInt("now") else if (hour < 10) 0 else if (hour < 14) 1 else if (hour < 17.5) 2 else if (hour < 21.5) 3 else 4; o.put("now", now); if (!o.has("key")) o.getJSONArray("moments").getJSONObject(now).put("hour", hour)   // a real day (key) knows its own
-    wall = o.getDouble("base") + hour * 3600e3; home.set(Frame(w / d, h / d, d), o.toString())
+    wall = o.getDouble("base") + hour * 3600e3; frame = Frame(w / d, h / d, d); home.set(frame!!, o.toString())
   }
+  private var frame: Frame? = null
+  /** The day once more, with something new in it. */
+  fun told(json: String) { val place = home.stage.place.prefix; data = json; home.set(frame!!, org.json.JSONObject(json).put("place", place).toString()) }
   fun run(ms: Int) { repeat(ms / 8) { t += 8.0; wall += 8.0; home.tick(t, wall) } }
   fun tell(o: LandInput, d: Float, glass: Boolean) = home.tell(o, d, t, glass)
 
@@ -63,7 +68,7 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private val data: S
     for (q in home.words.below) put(q); hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { for (f in home.faces.values) if (f.cell == null || (f.cell !== open && f.cell !== lead && f !== weighs)) put(f); put(home.addRow) }
     stands(p.hand); if (lead != null) { val face = { hem.melt(w.toFloat(), 0f, -1f, home.edge * d, (home.edge + HomeScreen.FADE) * d) { home.faces[lead.id]?.let { put(it) } } }; if (lead === home.widgets.cells.flying) cut(30f) { put(home.tray); face() } else face() }; lay("bar") { p.bar(it, sheet) }; for (q in home.onBar) put(q); stands(p.over)
     if (top == Widgets.PAGE) { cut(home.widgets.corner) { hem.melt(w.toFloat(), home.pageTop * d, (home.pageTop + 18) * d, home.pageEnd * d, (home.pageEnd + HomeScreen.FADE) * d) { for (q in home.onPage) put(q) } }; for (q in home.overPage) put(q) } else if (top == Widgets.TRAY) cut(30f) { put(home.tray) } else if (top == Widgets.WEIGH) { weighs?.let { put(it) }; put(home.weigh) }; put(home.plus)
-    if (p.small.n > 0) { val a = p.smallDark; if (a > 0f) c.drawRect(all, Paint().apply { color = (a * 255).toInt() shl 24 }); stands(p.small) }; put(home.small); put(home.small.digits)
+    stands(p.note); put(home.note); if (p.small.n > 0) { val a = p.smallDark; if (a > 0f) c.drawRect(all, Paint().apply { color = (a * 255).toInt() shl 24 }); stands(p.small) }; put(home.small); put(home.small.digits)
     to.writeBytes(Image.makeFromBitmap(bm).encodeToData(EncodedImageFormat.PNG)!!.bytes)
   }
 }

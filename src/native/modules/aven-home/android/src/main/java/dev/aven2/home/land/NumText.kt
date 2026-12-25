@@ -2,7 +2,7 @@ package dev.aven2.home.land
 
 import java.nio.ByteBuffer
 
-/** The four cuts of letters the land needs: three widths for the tall digits, and the app's own for the small h in 7h40. */
+/** The four cuts of letters the land needs: three widths for the tall digits, and the app's own for the small letter in 7h40. */
 enum class Face { TALL_A, TALL_B, TALL_C, TEXT }
 
 /** Something that knows the fonts: how wide a sign is, where its ink begins and ends, and how to draw a row of them, white on black. */
@@ -25,13 +25,14 @@ class NumText private constructor(val text: String, val cap: Float, val signs: L
     private fun whole(t: String) = big(t).split('.', ',')[0]
     fun face(t: String, thin: Int): Face { val n = t.count { it.isDigit() }; return Face.entries[minOf(2, (if (':' in t || n > 3) 2 else if (n > 2) 1 else 0) + if (n > 2) thin else 0)] }
 
-    fun of(type: Type, text: String, cap: Float, thin: Int): NumText {
+    /** hour: the letter behind the hours, in his own language. */
+    fun of(type: Type, text: String, cap: Float, thin: Int, hour: Char): NumText {
       val size = cap / 0.788f; val f = face(big(text), thin); val ls = size * 0.012f; var x = 0f
       val signs = ArrayList<Type.Sign>(); val g = ArrayList<Glyph>()
       for (ch in whole(text)) {
-        if (ch == ':') {   // hours and minutes: a small raised h between them, so it can't be read as a clock
-          val hs = minOf(27f, cap * 0.14f); val gap = cap * 0.045f; val w = type.width(Face.TEXT, hs, 'h') + gap * 3.9f
-          signs.add(Type.Sign(Face.TEXT, hs, 'h', x + gap * 0.1f, cap * 0.08f + hs * 0.78f)); g.add(Glyph(ch, x, w, x + gap * 0.1f, x + w - gap * 2)); x += w; continue
+        if (ch == ':') {   // hours and minutes: a small raised letter between them, so it can't be read as a clock
+          val hs = minOf(27f, cap * 0.14f); val gap = cap * 0.045f; val w = type.width(Face.TEXT, hs, hour) + gap * 3.9f
+          signs.add(Type.Sign(Face.TEXT, hs, hour, x + gap * 0.1f, cap * 0.08f + hs * 0.78f)); g.add(Glyph(ch, x, w, x + gap * 0.1f, x + w - gap * 2)); x += w; continue
         }
         val w = type.width(f, size, ch); signs.add(Type.Sign(f, size, ch, x, cap * 1.08f))
         g.add(Glyph(ch, x, w + ls, x + type.inkLeft(f, size, ch), x + type.inkRight(f, size, ch))); x += w + ls
@@ -47,10 +48,10 @@ class NumText private constructor(val text: String, val cap: Float, val signs: L
 
     const val PAST_W = 1.86f; const val PAST_H = 1.2f
     /** A number from an earlier day, small. Its w is how wide it is in cap heights. */
-    fun past(type: Type, text: String, cap: Float, thin: Int): NumText {
+    fun past(type: Type, text: String, cap: Float, thin: Int, hour: Char): NumText {
       val size = cap / 0.788f; val f = face(text, thin); var x = 0.22f * cap; val signs = ArrayList<Type.Sign>()
       for (ch in text) when (ch) {
-        ':' -> { val hs = cap * 0.27f; val gap = cap * 0.05f; signs.add(Type.Sign(Face.TEXT, hs, 'h', x + gap * 0.3f, cap * 0.10f + hs * 0.78f)); x += type.width(Face.TEXT, hs, 'h') + gap * 2.2f }
+        ':' -> { val hs = cap * 0.27f; val gap = cap * 0.05f; signs.add(Type.Sign(Face.TEXT, hs, hour, x + gap * 0.3f, cap * 0.10f + hs * 0.78f)); x += type.width(Face.TEXT, hs, hour) + gap * 2.2f }
         '.', ',' -> { signs.add(Type.Sign(f, 0f, ch, x + cap * 0.055f, cap * 1.055f, 0f, cap * 0.045f)); x += cap * 0.13f }   // the font's own point is gone at this size
         else -> { signs.add(Type.Sign(f, size, ch, x, cap * 1.10f)); x += type.width(f, size, ch) + size * 0.012f }
       }

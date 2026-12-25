@@ -33,7 +33,9 @@ export type Said =
   | { type: 'press'; press: Press; at: MomentKey }
   | { type: 'tab'; tab: 'train' | 'food' | 'health' }
   | { type: 'coach' } | { type: 'you' }
-  | { type: 'haptic'; ms: number };
+  | { type: 'haptic'; ms: number }
+  /** he has sent the line away that says what was done */
+  | { type: 'heard' };
 
 export interface PlacesHandle {
   /** what it says of his day, and the day itself, for whoever shows more of it */
@@ -46,7 +48,11 @@ export interface PlacesHandle {
   hold: (ms: number) => void;
   /** Android's Back: closes what lies over the place. */
   back: () => void;
+  /** What was just done, in one line of its own over the bar: something he wrote down in a small pop-up, or a sentence. Only the new home has one. */
+  note?: (n: Note | null) => void;
 }
+/** id and button: a press on it comes back as `undo` with that id; ms: how long it stays. */
+export type Note = { id: string; button?: string; ms: number } & ({ press: Press } | { title: string; sub?: string; done?: true });
 
 export interface PlacesProps { onSay: (m: Said) => void; onFail: () => void }
 export const Places = forwardRef<PlacesHandle, PlacesProps>(function Places({ onSay, onFail }, ref) {
