@@ -485,7 +485,8 @@ the emulator:
   recovery cut-off);
 - on a clean install it comes back: every record, the Coach conversation item by item (4 of 4 messages, ratings,
   spend), and the held step replayed into history after where history stood (set 2 done, nothing doubled);
-- the same file a second time changes nothing, and a conversation already on the phone is kept, never overwritten;
+- the same file a second time changes nothing, and a conversation already on the phone is kept, never overwritten
+  (since 25 Dec only the Coach's first questions make way: `docs/engine/DATA-MODEL.md`, "A backup after the first talk");
 - a half file and a whole-looking file with half its records are both refused with a plain reason, and change nothing.
 - *A save arriving mid-export* is proven by the engine tests (`tests/engine/backup-extras.test.ts`: the extras are
   read first, then the records, so a step saved in between is in both and recording it twice adds nothing), not on the
@@ -908,6 +909,10 @@ Opening and looks (all changed after the round of 23 Dec):
 43. The Coach's first talk (25 Dec), on an empty app without a key. a) Open the Coach: it asks what you are after, with answers to tap; type one instead: that works too. b) Say "wrestling monday and wednesday 18.30" when it asks about other
    sports: both days stand in the week it makes, with the time. c) It ends the first part with a week behind a button; tap it: the week is in Train and the next question comes by itself. d) In the middle of it, "I weigh 82 kg": logged as a
    weigh-in, and the question stands there again. e) "Skip this one" and "Just start" do what they say. f) Close Aven halfway and open it again: it goes on where it was. With a key it is the real Coach that asks; that has not been played since its last fixes.
+44. What the try of 42 and 43 found (25 Dec). a) In a workout, tap the words "Log set": the set is logged, as with the round tick. b) Food, Add food, and tap at once where the sheet is coming up: it stays. With the sheet up, a tap beside it closes it. The same in Train's sheets,
+   the Coach's gear and Memory. c) Add food comes straight up, not also in from the right; close it while the keyboard is up: both go down together. d) You, Weight, add one: a short sheet right over the keyboard, the number ready to type. Water, sleep and a goal in one or two fields the same.
+   e) The Coach's gear says "1 note", Memory says "Goal"; no grey line under the sheets' lower corners, and the answers to tap can be read low on the screen. f) A backup brought in after the first talk (made-up data): talk until it has made a week and calories, then You, Your data, bring in a file with a week,
+   calories and a conversation of its own. Before the tap it names what goes; after it the week, calories, protein and conversation are the file's, the talk's workouts are gone from Train, its notes and weigh-in are still there. Undo: the talk's week, calories and conversation are back.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

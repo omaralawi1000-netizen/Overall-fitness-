@@ -241,6 +241,8 @@ export interface MergeContext {
   gone: (routineId: string) => boolean;
   /** settings the person picked here, by flat key ("targets.kcal"), and when */
   chosen: Map<string, number>;
+  /** of those, the ones only the first talk set: old Aven's come in for them (`onlyTalk`) */
+  talk?: Set<string>;
   /** the phone's own day, and when old Aven's file was made (week.ts `importedWeek`) */
   today: string;
   asOf: number;
@@ -334,20 +336,22 @@ const settingKept = (k: string, mine: unknown, other: unknown, who: string, c: N
  * (`settings.start`, the Coach's first target), so having a value doesn't mean they chose it.
  */
 /** One phone's settings: when each was picked, when it last changed, and when old Aven was last read there. */
-type SettingsOn = ReturnType<typeof settingsLog> & { saved?: SavedAt };
-export function settingsLog(actions: Action[]): { chosen: Map<string, number>; dated: Map<string, number> } {
-  const chosen = new Map<string, number>(), dated = new Map<string, number>(), byId = new Map(actions.map((a) => [a.id, a]));
+type SettingsOn = Pick<ReturnType<typeof settingsLog>, 'chosen' | 'dated'> & { saved?: SavedAt };
+/** `coach`: of the ones picked, those only the Coach ever wrote. */
+export function settingsLog(actions: Action[]): { chosen: Map<string, number>; dated: Map<string, number>; coach: Set<string> } {
+  const coach = new Set<string>(), chosen = new Map<string, number>(), dated = new Map<string, number>(), byId = new Map(actions.map((a) => [a.id, a]));
   /** an Undo may have had to leave the settings as they were */
   const undone = (a: Action) => !!a.undoneBy && (byId.get(a.undoneBy)?.changes.some((ch) => ch.kind === 'settings') ?? true);
   for (const a of asSaved(actions)) {
     if (undone(a) || a.type === 'undo' || a.type === 'settings.start') continue;
     const restored = a.type.startsWith('restore.');
-    if (a.type === 'restore.replace') { chosen.clear(); dated.clear(); }
+    if (a.type === 'restore.replace') { chosen.clear(); dated.clear(); coach.clear(); }
     for (const ch of a.changes) {
       if (ch.kind !== 'settings' || ch.after.deleted) continue;
       const was = flat(ch.before ?? defaultSettings()), is = flat(ch.after);
       for (const k of new Set([...Object.keys(is), ...(ch.before ? Object.keys(was) : [])])) {
         if (deepEqual(was[k], is[k])) continue;
+        if (byCoach(a) && (!dated.has(k) || coach.has(k))) coach.add(k); else coach.delete(k);
         if (restored) { chosen.delete(k); dated.delete(k); }
         else if (a.type === 'import.oldAven') dated.set(k, Math.min(a.at, a.saved?.to ?? a.at));
         else { chosen.set(k, a.at); dated.set(k, a.at); }
@@ -357,7 +361,7 @@ export function settingsLog(actions: Action[]): { chosen: Map<string, number>; d
     if (restored || a.type === CHECKED) for (const [k, at] of Object.entries(a.dated ?? {})) dated.set(k, at);
     if (restored || a.type === CHECKED) for (const [k, at] of Object.entries(a.picked ?? {})) { chosen.set(k, at); if (!(k in (a.dated ?? {}))) dated.set(k, at); }
   }
-  return { chosen, dated };
+  return { chosen, dated, coach };
 }
 
 /** The names of the settings that aren't the same in the two. */
@@ -370,7 +374,8 @@ function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, 
   const b = lost ? Object.fromEntries(Object.keys({ ...m, ...o }).map((k) => [k, NaN])) : flat(base ?? defaultSettings()), set: Fields = {}, out: Merged = { set, took: [], kept: [], clash: false };
   for (const k of new Set([...Object.keys(b), ...Object.keys(o)])) {
     let s = side(b[k], m[k], o[k]);
-    if (!base && s !== 'same' && c.chosen.has(k)) s = 'clash';
+    if (c.talk?.has(k)) { if (s === 'clash') s = 'old'; }
+    else if (!base && s !== 'same' && c.chosen.has(k)) s = 'clash';
     if (s === 'old') { set[k] = o[k]; out.took.push(settingTook(k, m[k], o[k], c)); }
     if (s === 'clash') { out.clash = true; out.kept.push(settingKept(k, m[k], o[k], 'old Aven', c)); }
   }
@@ -380,13 +385,14 @@ function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, 
 /**
  * Settings from a backup onto a phone that has its own (backup.ts). A setting only one side really set wins; one both
  * set goes to the later change of that very setting. So a new phone's untouched settings never beat the ones in the file, nor the other way round.
+ * Nor do the ones only the first talk set here (`talk`, from `onlyTalk`).
  */
-export function restoreSettings(mine: Settings, file: Settings, on: { mine: SettingsOn; file: SettingsOn }, c: Named): Merged & { from: string[]; agreed: string[] } {
+export function restoreSettings(mine: Settings, file: Settings, on: { mine: SettingsOn; file: SettingsOn }, c: Named, talk?: Set<string>): Merged & { from: string[]; agreed: string[] } {
   const d = flat(defaultSettings()), m = flat(mine), f = flat(file), agreed: string[] = [], set: Fields = {}, out: Merged = { set, took: [], kept: [], clash: false };
   // one that was cleared is in neither, but has a date
   for (const k of new Set([...Object.keys(m), ...Object.keys(f), ...on.mine.dated.keys(), ...on.file.dated.keys()])) {
     if (deepEqual(m[k], f[k])) { agreed.push(k); continue; }
-    const [x, y] = [on.mine.dated.get(k), on.file.dated.get(k)], here = x !== undefined || !deepEqual(m[k], d[k]), there = y !== undefined || !deepEqual(f[k], d[k]);
+    const [x, y] = [on.mine.dated.get(k), on.file.dated.get(k)], here = !talk?.has(k) && (x !== undefined || !deepEqual(m[k], d[k])), there = y !== undefined || !deepEqual(f[k], d[k]);
     const later = x === undefined && y === undefined ? file.updatedAt > mine.updatedAt : (y ?? 0) > (x ?? 0);
     // both only have what old Aven said, which can be nothing: the later read counts
     const read = !on.mine.chosen.has(k) && !on.file.chosen.has(k) && on.mine.saved && on.file.saved ? comparedTo(on.file.saved, on.mine.saved) : 'unsure';
@@ -419,17 +425,45 @@ export const dayName = (day: string) => `${Number(day.slice(8))} ${MONTH[Number(
 type Week = Pick<Plan, 'mode' | 'weekly' | 'rotation' | 'overrides' | 'cleared' | 'activities'>;
 const EMPTY: Week = { mode: 'weekly', weekly: { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: {} };
 
+const bare = (x: object) => {
+  const w = { ...EMPTY, ...content('plan', x) };
+  if (!w.rotation.order.length) { const { since: _s, ...r } = w.rotation; w.rotation = r; } // whose turn it is, of nobody
+  return deepEqual(Object.fromEntries(Object.entries(w).filter(([k, v]) => k in EMPTY || !Array.isArray(v) || v.length)), EMPTY);
+};
 /**
  * A week nobody ever set: as it starts out, and nothing in the log (the whole one) says it was ever different. A week the
  * person emptied is their choice, not this.
  */
 export function blankPlan(p: Plan, actions: Action[]): boolean {
-  const bare = (x: object) => {
-    const w = { ...EMPTY, ...content('plan', x) };
-    if (!w.rotation.order.length) { const { since: _s, ...r } = w.rotation; w.rotation = r; } // whose turn it is, of nobody
-    return deepEqual(Object.fromEntries(Object.entries(w).filter(([k, v]) => k in EMPTY || !Array.isArray(v) || v.length)), EMPTY);
-  };
   return bare(p) && actions.every((a) => !!a.undoneBy || a.type === 'undo' || a.changes.every((ch) => ch.id !== p.id || bare(ch.after)));
+}
+
+// ── what only the first talk made ─────────────────────────
+
+const byCoach = (a: Action) => a.type.startsWith('coach.');
+/** What the Coach made on a phone nobody has trained or logged on yet, and nobody has changed by hand since. */
+export interface Talk { week: boolean; settings: Set<string>; made: AnyRecord[] }
+/**
+ * Someone with a backup who talked with the Coach first has a week, goals and calories here that are minutes old: what
+ * they come back with wins over those (25 Dec). Not once there is a workout or a food here, or anything they logged
+ * themselves: then it is a phone in use, and the usual rules count.
+ */
+export function onlyTalk(stored: AnyRecord[], actions: Action[]): Talk | undefined {
+  const used = (r: AnyRecord) => r.kind === 'session' || r.kind === 'food' || ((r.kind === 'water' || r.kind === 'bodyweight' || r.kind === 'activity') && (r.source === 'tap' || r.source === 'voice'));
+  if (stored.some((r) => !r.deleted && used(r))) return undefined;
+  const coach = new Set<string>(), other = new Set<string>();
+  for (const a of actions) if (!a.undoneBy && a.type !== 'undo') for (const ch of a.changes) if (byCoach(a)) coach.add(ch.id); else if (ch.kind !== 'plan' || !bare(ch.after)) other.add(ch.id);
+  const made = stored.filter((r) => !r.deleted && coach.has(r.id) && !other.has(r.id));
+  return { week: made.some((r) => r.kind === 'plan'), settings: settingsLog(actions).coach, made };
+}
+/**
+ * What goes with it: the workouts of the week that made way (`week`), the goal when they come with one, "leave food alone"
+ * when they come with calories or protein, and the day the Coach would look at either again. The rest the talk made stays: notes and a weigh-in are true either way.
+ */
+export function madeWay(talk: Talk, after: Map<string, AnyRecord>, o: { week: boolean; food: boolean; today: string; comes: (id: string) => boolean }): AnyRecord[] {
+  const goal = (r: AnyRecord) => r.kind === 'memory' && !r.deleted && r.topic === 'goal' && !r.validUntil, theirs = [...after.values()].some((r) => goal(r) && o.comes(r.id)), plan = after.get('plan');
+  const item = (r: AnyRecord) => r.kind === 'coachItem' && (r.quietTopic === 'food' || r.trial?.change === 'targets' ? o.food : !!r.trial?.routineId && o.week);
+  return talk.made.filter((r) => !o.comes(r.id) && ((r.kind === 'routine' && o.week && !(plan?.kind === 'plan' && planned(plan, r.id, o.today))) || (goal(r) && theirs) || item(r)));
 }
 
 /** Does the plan still need this routine: a coming day, the repeating week, the rotation? (Weeks gone by don't hold it, like deleting one here.) */
@@ -437,6 +471,13 @@ export const planned = (p: Plan, id: string, today: string) => Object.values(p.w
   || p.overrides.some((x) => x.routineId === id && x.date >= today) || !!p.extras?.some((x) => x.routineId === id && x.date >= today);
 
 const nameOfRoutine = (id: string | null | undefined, c: Pick<MergeContext, 'records'>) => { const r = id ? c.records.get(id) : undefined; return !id ? 'free' : r?.kind === 'routine' ? r.name : 'a routine'; };
+
+/** Old Aven's week whole, for the one only the first talk made. */
+export function weekFor(mine: Plan, old: Plan, c: MergeContext): Merged {
+  const { rotation: r } = old, order = r.order.filter((id) => !c.gone(id)), own = Object.fromEntries(Object.keys(content('plan', mine)).map((k) => [k, null]));
+  return { set: { ...own, ...content('plan', old), weekly: Object.fromEntries(Object.entries(old.weekly).map(([d, id]) => [d, id && !c.gone(id) ? id : null])),
+    rotation: { ...r, order, pointer: order.length ? r.pointer % order.length : 0 }, overrides: old.overrides.filter((x) => !c.gone(x.routineId)) }, took: ['Your week: the one from old Aven, for the one the Coach made here'], kept: [], clash: false };
+}
 
 function mergePlan(base: Partial<Plan> | undefined, mine: Plan, old: Plan, c: MergeContext): Merged {
   const b: Week = { ...EMPTY, ...base }, out: Merged = { set: {}, took: [], kept: [], clash: false };

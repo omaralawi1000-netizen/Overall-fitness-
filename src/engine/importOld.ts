@@ -19,7 +19,7 @@ import { addDays, dayKeyAt, isDayKey, wallClock } from './time';
 import { deepEqual, newId } from './util';
 import { summarise, countKinds, keepGone } from './backup';
 import { capped, nameList, nameRecord, partList } from './import-words';
-import { ACT, activityKey, asOldSaid, blankPlan, comparedTo, dayName, deletedBy, knownFrom, mergeOld, newestIn, noted, planned, sameContent, settingsApart, settingsLog, sportOf, type Fields, type MergeContext, type SavedAt } from './mergeOld';
+import { ACT, activityKey, asOldSaid, blankPlan, comparedTo, dayName, deletedBy, knownFrom, madeWay, mergeOld, newestIn, noted, onlyTalk, planned, sameContent, settingsApart, settingsLog, sportOf, weekFor, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
 import { exerciseInfo } from './training';
 
@@ -585,8 +585,8 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
   const bringBack = (ids: string[]) => { for (const id of ids) { const r = theirs.get(id); if (r?.kind === 'exercise' && here.has(id) && !live(id) && !adding.has(id)) { back.push(r); added.push(r); adding.add(id); } } };
   bringBack(added.flatMap(uses));
 
-  const names = new Map([...here, ...theirs]);
-  const c: MergeContext = { records: names, gone: (id) => byPerson(id) && !adding.has(id), chosen: settingsLog(actions).chosen, today: '', asOf: m.saved.from };
+  const names = new Map([...here, ...theirs]), talk = addOnly ? undefined : onlyTalk(stored, actions);
+  const c: MergeContext = { ...(talk ? { talk: talk.settings } : {}), records: names, gone: (id) => byPerson(id) && !adding.has(id), chosen: settingsLog(actions).chosen, today: '', asOf: m.saved.from };
   // today, by the day start that counts once this is in
   const hour = (r: AnyRecord | undefined) => (r?.kind === 'settings' && !r.deleted ? r.dayStartHour : 0), mineNow = live('settings'), theirsNow = theirs.get('settings');
   const comes = mineNow && theirsNow && !addOnly && !m.doubt.has('settings') ? mergeOld(known.base(mineNow), mineNow, theirsNow, c).set.dayStartHour : undefined;
@@ -623,7 +623,7 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
       }
       remember(r); continue;
     }
-    const x = mergeOld(known.base(mine), mine, r, c), not = wrong(mine, x.set);
+    const x = talk?.week && mine.kind === 'plan' && r.kind === 'plan' && !blankPlan(r, []) ? weekFor(mine, r, c) : mergeOld(known.base(mine), mine, r, c), not = wrong(mine, x.set);
     if (not) { delete x.set[not]; x.clash = true; }
     // a set they added goes with its workout to another day
     if (mine.kind === 'session' && typeof x.set.day === 'string') for (const p of partsHere.get(mine.id) ?? []) if (p.day === mine.day && !inFile(p.id)) follow.set(p.id, x.set.day);
@@ -701,6 +701,10 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     for (const r of maybeUsed) if (r.kind === 'exercise') { if (untouched(r) && !after.has(r.id)) drop(r); else keep(r, false); }
   }
 
+  // the week the first talk made has made way: so do its workouts, and what else is said better by what comes in
+  const wrote = (id: string) => updates.find((u) => u.r.id === id)?.set, goals = wrote('settings')?.targets as Settings['targets'] | undefined;
+  const way = talk ? madeWay(talk, now, { week: !!wrote('plan'), food: !!(goals?.kcal ?? goals?.protein), today: c.today, comes: inFile }) : [];
+
   // a new day start moves tonight's own records with it, the same way changing it by hand does (settings.ts); what is in the
   // file already has its day from old Aven
   const from = hour(mineNow), to = hour(now.get('settings')), along = [...follow].filter(([id]) => !removed.has(id)).map(([id, day]): Op => ({ op: 'update', id, set: { day } }));
@@ -721,12 +725,13 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     ...(back.length ? [`Deleted here, but back because a workout or routine that comes in uses it: ${listed(back)}`] : []),
     ...capped(took, 12).map((t) => `Changed: ${t}`), ...(changed.length ? [`Changed: ${nameList(changed, names, details)}`] : []),
     ...(removed.size ? [`Deleted in old Aven, so it goes here too: ${[...(less.length < removed.size ? [listed([...removed.values()].filter((r) => !less.includes(r)))] : []), ...partList(less, names, 'from')].join(', ')}`] : []),
+    ...(way.length ? [`The Coach made these here, and they go for what comes in: ${listed(way.filter((r) => r.kind !== 'coachItem'))}`] : []),
     ...capped(kept, 8).map((t) => `Kept yours: ${t}`), ...(clashed.length ? [`Kept yours: ${listed(clashed)}`] : []),
     ...(stay.length ? [`You deleted it here, so it stays deleted: ${listed(stay)}`] : []),
     ...(moved.length ? [`Moved to ${dayName(dayKeyAt(o.now, o.tz, to))} with the new day start: ${listed(moved)}`] : []),
     ...many.map((t) => `Gone from old Aven but kept here, because it is a lot at once: ${t}`),
   ];
-  const parts = [...fresh, ...(updates.length + moves.length ? [`${updates.length + moves.length} changed`] : []), ...(removed.size ? [`${removed.size} removed`] : [])];
+  const parts = [...fresh, ...(updates.length + moves.length ? [`${updates.length + moves.length} changed`] : []), ...(removed.size + way.length ? [`${removed.size + way.length} removed`] : [])];
   // when nothing here changes it is only worth an entry if it says something new: another word from old Aven, or, asked for
   // by the person, a later date (once a day for the one that runs by itself)
   const later = known.saved === undefined ? Infinity : m.saved.to - known.saved.to;
@@ -736,9 +741,9 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     ops: [
       ...added.map((record): Op => (here.has(record.id) ? { op: 'put', record, when: 'always', revive: true } : { op: 'put', record, when: 'absent' })),
       ...updates.map(({ r, set }): Op => ({ op: 'update', id: r.id, set })), ...moves,
-      ...[...removed.keys()].map((id): Op => ({ op: 'delete', id })),
+      ...[...removed.keys(), ...way.map((r) => r.id)].map((id): Op => ({ op: 'delete', id })),
     ],
-    added, toAdd: added.length, toUpdate: updates.length + moves.length, toRemove: removed.size, already, deletedHere, said, summary: parts.join(', '), found: countKinds(incoming),
+    added, toAdd: added.length, toUpdate: updates.length + moves.length, toRemove: removed.size + way.length, already, deletedHere, said, summary: parts.join(', '), found: countKinds(incoming),
   };
 }
 
