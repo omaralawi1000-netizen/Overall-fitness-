@@ -81,7 +81,7 @@ change once sets are done (60 seconds would become 60 kilos). It can't be delete
 `buildStarter` takes a goal, days (which, or how many), experience, equipment, sports and minutes, and gives routines and a
 week to look at. `saveStarter` saves it as one action beside the routines already there. No AI: 1 to 3 days full body, 4
 upper and lower, 5 or 6 push, pull, legs. Days picked for them stay off sport days, and leg days off the day before
-wrestling or running where the week allows and it doesn't cost a free Sunday. It is a conventional place to begin, ported from old Aven, not a tailored plan.
+wrestling or running where the week allows and it doesn't cost a free Sunday. Up to 4 days, the first workout they come to is an A, whatever day they start (`from`). It is a conventional place to begin, ported from old Aven, not a tailored plan.
 
 ## Sports
 - `ActivityType` holds the ones with a type of their own (wrestling, run, ...) and `NamedSport` 17 more: football, handball, basketball, volleyball, badminton, tennis, padel, boxing, mma, bjj, judo, climbing, dance, gymnastics, crossfit, yoga, pilates.

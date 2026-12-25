@@ -31,6 +31,8 @@ export interface StarterAnswers {
   avoid?: string[];
   /** nothing there at all, not even a bar to hang from or a band */
   bare?: boolean;
+  /** the weekday it is now: the first workout from here is the first routine, not whatever midweek has */
+  from?: number;
 }
 export interface Starter {
   routines: { name: string; items: RoutineItem[]; minutes: number }[];
@@ -166,7 +168,13 @@ export function buildStarter(a: StarterAnswers): Starter {
   });
 
   // the routines go round in their order
-  const [shift] = legCost(days, used, legSports(sports));
+  let [shift] = legCost(days, used, legSports(sports));
+  // and begin with the first one they come to: by a whole A and B (or nothing but full body) at a time, so the legs stay where they were
+  const ahead = (d: number) => (d - (a.from ?? 1) + 7) % 7, first = days.reduce((at, d, i) => (ahead(d) < ahead(days[at]) ? i : at), 0);
+  if (a.from !== undefined && days.length === used.length) {
+    const same = used.map((_, s) => s).filter((s) => used.every((t, i) => t.legs === used[(i + s) % used.length].legs));
+    shift = same.map((s) => (shift + s) % used.length).sort((x, y) => (first + x) % used.length - (first + y) % used.length)[0];
+  }
   const weekly: Starter['weekly'] = { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null };
   days.forEach((d, i) => { weekly[d] = (i + shift) % used.length; });
   return { routines, weekly, sports };

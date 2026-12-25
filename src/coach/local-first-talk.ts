@@ -193,7 +193,7 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
   // where they train decides every exercise: the one thing worth asking first when they want to start
   if (start && !x.week && !own && !now.said?.place) return then(L('One thing first, then your week is here.', 'Én ting først, så er din uge her.'), 'place');
   if (!x.week && !own && (now.later || !next || !forWeek(next))) {
-    const week = firstWeek(saved, now, c.lang), all = [...steps, ...week], look = planSteps(records, all, env), days = 'ops' in look ? weekDays(after(records, look, c.today), c.lang, true) : undefined;
+    const week = firstWeek(saved, now, c.lang, c.today), all = [...steps, ...week], look = planSteps(records, all, env), days = 'ops' in look ? weekDays(after(records, look, c.today), c.lang, true) : undefined;
     return reply([[effect, L('Here is your first week, made from what you told me.', 'Her er din første uge, lavet ud fra det, du har fortalt mig.')].filter(Boolean).join(' '), plain({ week: days, why: whyThis(saved, now, c.lang) })].join('\n\n'), metAfter(records, now, { wrote: true, ...(now.later ? { ask: 'later' as const } : {}) }, c.today)!, undefined, all);
   }
   if (now.later || !next) {

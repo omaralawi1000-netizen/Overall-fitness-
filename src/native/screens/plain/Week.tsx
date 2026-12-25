@@ -178,9 +178,9 @@ function openStarter() {
     ],
     save: async (v) => {
       // the sports he already has keep their days: the plan lifts around them
-      const plan = (await now()).records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
+      const { records, today } = await now(), plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
       const sports = Object.entries(plan?.activities ?? {}).flatMap(([wd, xs]) => xs.map((sport) => ({ weekday: Number(wd), sport, ...(plan?.sportTimes?.[Number(wd)]?.[sport] ? { time: plan.sportTimes[Number(wd)][sport] } : {}) })));
-      openStarterLook(buildStarter({ goal: v.goal as Goal, days: Number(v.days), experience: v.level as 'new', access: v.access as Access, minutes: Number(v.minutes), sports }));
+      openStarterLook(buildStarter({ goal: v.goal as Goal, days: Number(v.days), experience: v.level as 'new', access: v.access as Access, minutes: Number(v.minutes), sports, from: weekdayOf(today) }));
       return null;
     },
   });

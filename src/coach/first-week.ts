@@ -8,6 +8,7 @@ import type { ActivityType, AnyRecord, Plan, Routine } from '../engine/model';
 import { minutesOf } from '../engine/routines';
 import { buildStarter, type StarterAnswers } from '../engine/starter';
 import { WEEKDAY } from '../engine/mergeOld';
+import { weekdayOf } from '../engine/time';
 import { exerciseInfo, exerciseName } from '../engine/training';
 import { weekPlan } from '../engine/week';
 import { dayWord, SPORT_WORDS } from '../engine/week-words';
@@ -46,8 +47,8 @@ function answersFrom(records: AnyRecord[], said: Met['said'] = {}): StarterAnswe
 }
 
 /** Their first week from what they told the phone, as the Coach would prepare it. */
-export function firstWeek(records: AnyRecord[], met: Met | undefined, lang: Lang): PlanStep[] {
-  const made = buildStarter(answersFrom(records, met?.said)), step = (change: string, routine: string, to: string): PlanStep => ({ change, routine, exercise: '', to, when: '' });
+export function firstWeek(records: AnyRecord[], met: Met | undefined, lang: Lang, today: string): PlanStep[] {
+  const made = buildStarter({ ...answersFrom(records, met?.said), from: weekdayOf(today) }), step = (change: string, routine: string, to: string): PlanStep => ({ change, routine, exercise: '', to, when: '' });
   const named = (name: string) => { const own = made.routines.length === 1 ? name.replace(/ A$/u, '') : name; return lang === 'da' ? own.replace('Full body', 'Hele kroppen').replace('Upper', 'Overkrop').replace('Lower', 'Underkrop').replace('Legs', 'Ben') : own; };
   const s = { ...made, routines: made.routines.map((r) => ({ ...r, name: named(r.name) })) };
   const items = (r: (typeof s.routines)[number]) => r.items.map((i) => `${exerciseName(exerciseInfo(i.exerciseId, records), 'en')} ${i.targetDurationSec ? `${i.workingSets}x${i.targetDurationSec}s` : `${i.workingSets}x${i.repMin}-${i.repMax}`} rest ${i.restSec}`).join(', ');

@@ -41,16 +41,16 @@ it('all of it without a key: the week from their answers, food, reminder, and a 
   const which = await p.say('Lose fat', 'Mikkel', 'I play a sport');
   expect(which).toMatchObject({ text: expect.stringContaining('on which days'), ask: 'now' });
   const week = await p.say('football tuesday 19', 'Monday, Thursday', 'About 45 minutes', 'In a gym', 'Never', 'My knee');
-  expect(week).toMatchObject({ offer: expect.stringMatching(/Goblet Squat 2x[\s\S]*Full body A on Mondays, football on Tuesdays at 19:00 and Full body B on Thursdays$/u) });
+  expect(week).toMatchObject({ offer: expect.stringMatching(/Goblet Squat 2x[\s\S]*Full body B on Mondays, football on Tuesdays at 19:00 and Full body A on Thursdays$/u) });
   expect((week as { offer: string }).offer).not.toMatch(/Back Squat|Lunge/u);
   expect((await p.add()).a?.ask).toBe('remind');
-  expect(p.week()).toBe('Full body A football - Full body B - - -');
+  expect(p.week()).toBe('Full body B football - Full body A - - -');
   expect(await p.say('In the evening, remind me', 'No time', 'Yes, everything', '88 kg')).toMatchObject({ text: expect.stringContaining('your height and age') });
   expect(await p.say('180 cm, 24, male')).toMatchObject({ ask: 'life' });
   expect(p.settings()).toMatchObject({ name: 'Mikkel', trainAt: '18:00', targets: { kcal: 2350, protein: 175 } });
   expect(await p.say('I sit most of the day', 'Friendly and patient')).toMatchObject({ ask: 'dates' });
   const end = await p.say('exams in january') as { full: string };
-  expect(end.full).toMatch(/That was the last question, Mikkel\.[\s\S]*Monday: Full body A[\s\S]*2350 kcal and 175 g protein a day[\s\S]*18:00[\s\S]*First up: Full body [AB]/u);
+  expect(end.full).toMatch(/That was the last question, Mikkel\.[\s\S]*Monday: Full body B[\s\S]*2350 kcal and 175 g protein a day[\s\S]*18:00[\s\S]*First up: Full body A, today/u);
   // nothing on the first day hangs on these two: each on a day of its own, and then no more
   expect((await p.nextDay())?.a?.ask).toBe('eating');
   await p.say('oats, chicken, no fish');
@@ -212,7 +212,7 @@ it('sport, pain and hours told at any question are heard; a clock time is no len
   const week = await p.say('In a gym', 'One to three years', 'My shoulder is sore and my knee is not great');
   expect((week as { offer: string }).offer).not.toMatch(/Barbell Bench Press|Overhead Press|Shoulder Press|Back Squat|Lunge/u);
   const card = (week as { card: { week: { day: string; items: { name: string; more?: string }[] }[]; why: string[] } }).card;
-  expect(card.week.map((d) => `${d.day} ${d.items.map((i) => i.name).join()}`)).toEqual(['Monday Wrestling', 'Tuesday Full body A', 'Wednesday Wrestling', 'Friday Full body B']);
+  expect(card.week.map((d) => `${d.day} ${d.items.map((i) => i.name).join()}`)).toEqual(['Monday Wrestling', 'Tuesday Full body B', 'Wednesday Wrestling', 'Friday Full body A']);
   expect(card.why[0]).toMatch(/^For your shoulder and your knee: .* instead of .*bench press/u);
   // only the sport, and the question of the length still stands
   const q = await friend('da');
