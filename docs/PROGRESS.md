@@ -25,6 +25,8 @@ What the OnePlus found when it played the first talk to its end on `682fbfb9`; o
 - **The first week opens at its top**, and "Your week" on the first week with a plan in it (`firstWeek`).
 - **"Put it back" left one record too many** (the Coach's trial of the calories): undoing an undo restores a record written whole, and only one that hadn't been there at all was taken away again (`planUndo`). The text before a backup comes in counts and names everything that goes, in a few short lines.
 - **The key card said "Then the Coach answers: “”"**, without the question (GitHub's phone, a real fault in `682fbfb9`). A repo test now keeps words from being put in after `t()` has emptied their place.
+- **A warm-up he went past** kept being asked for ("deadlift 120 x 5" was set 1, then "Deadlift, warm-up first"). Now an open warm-up behind a done working set reads as skipped, worked out and never saved, so Undo brings it back (`passOver` in `src/engine/workout.ts`; the lock screen gets the same).
+- **The clock set during a pause** (found by the test with a hundred random workouts): carrying on before the phone's part was read made the rest an hour too long and the workout an hour too short (`shifted` in `src/contracts/record.ts`). 12,000 random workouts agree now.
 Decided by Claude: the language of a backup isn't mentioned, since the app has no switch for it.
 
 ## Session: what the OnePlus found in logging fast (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
