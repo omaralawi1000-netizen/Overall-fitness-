@@ -123,11 +123,13 @@ function aimPast(d: Day, a: Aim, done?: string): Past | undefined {
 /** `been`: it has happened, so it keeps its own time. */
 interface Spot { key: MomentKey; at: number; end: number; been?: boolean }
 /** When each moment is, and which one is now: `now` is the last whose turn has come. */
-function timetable(d: Day, focus?: Session): { spots: Spot[]; now: number } {
+function timetable(d: Day, focus?: Session, running = false): { spots: Spot[]; now: number } {
   const logged = (s: Slot) => { const at = d.foods.filter((f) => f.day === d.key && slotOf(f.food) === s).map((f) => d.hourOf(f.food.at)); return at.length ? Math.min(...at) : undefined; };
   const meal = (s: Slot, or: number, a: number, b: number) => { const u = d.meals[s]?.at ?? d.mealTimes[s]; return logged(s) ?? (u === undefined ? or : clamp(u / 60, a, b)); };
   const eaten = (s: Slot) => (logged(s) ?? Infinity) <= d.real; // a meal logged ahead of its time is still to come
-  const mid: Spot[] = [{ key: 'lunch', at: meal('lunch', 12, 10, 15), end: 0, been: eaten('lunch') }, { key: 'dinner', at: meal('dinner', 19, 16.5, 22), end: 0, been: eaten('dinner') }, { key: 'training', at: focus?.at ?? 15.33, end: focus?.end ?? 0, been: focus?.done }];
+  // something eaten in the middle of a workout is over before the workout is (27 Dec: it took the workout's place, and Home had no way back to it)
+  const within = (['lunch', 'dinner'] as const).map((s) => logged(s) ?? -1).filter((x) => !!focus && x > focus.at && x <= Math.min(focus.end, d.real));
+  const mid: Spot[] = [{ key: 'lunch', at: meal('lunch', 12, 10, 15), end: 0, been: eaten('lunch') }, { key: 'dinner', at: meal('dinner', 19, 16.5, 22), end: 0, been: eaten('dinner') }, { key: 'training', at: focus ? Math.max(focus.at, ...within.map((x) => x + 0.01)) : 15.33, end: focus?.end ?? 0, been: focus?.done }];
   for (const s of mid) s.end = Math.max(s.end, s.at + (s.key === 'training' ? 0 : 0.4));
   // a planned meal in the middle of the training comes after it
   for (const s of mid.slice(0, 2)) if (focus && logged(s.key as Slot) === undefined && s.at > focus.at - 1 && s.at < focus.end + 0.25) { s.at = focus.end + 0.5; s.end = s.at + 0.4; }
@@ -143,6 +145,7 @@ function timetable(d: Day, focus?: Session): { spots: Spot[]; now: number } {
   const shift = (s: Spot, to: number) => { s.end += to - s.at; s.at = to; };
   for (let i = 1; i < 5; i++) { const from = spots[i - 1].at + (spots[i].been ? 0 : 0.5); if (spots[i].at < from) shift(spots[i], from); }
   for (let i = 3; i > 0; i--) { const s = spots[i], to = Math.min(s.at, s.been ? Math.max(d.real, spots[0].at) : s.at, spots[i + 1].at); if (to < s.at) shift(s, to); }
+  if (running) return { spots, now: spots.findIndex((s) => s.key === 'training') };
   let now = 0;
   for (let i = 1; i < 5; i++) {
     const s = spots[i], p = spots[i - 1], lead = s.key === 'training' ? Math.max(1, s.at - p.at - 2) : s.key === 'lunch' ? 2 : s.key === 'dinner' ? 1.5 : 1.25;
@@ -173,7 +176,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   const running: Session | undefined = open && { name: open.name.trim() || L('Workout', 'Træning'), text: open.name, at: Math.min(d.real, d.hourOf(open.startedAt ?? open.at)), end: d.real + 0.5, timed: true, done: false };
   const over = (s: Session) => !s.done && !!s.item?.sport && d.real >= s.end;
   const focus = running ?? today.filter((s) => s.done && d.real - s.end < 0.75).at(-1) ?? today.find((s) => !s.done && !over(s)) ?? today.find((s) => !s.done) ?? today.filter((s) => s.done).at(-1);
-  const { spots, now } = timetable(d, focus);
+  const { spots, now } = timetable(d, focus, !!running);
   const at = (key: MomentKey) => spots.findIndex((s) => s.key === key), rel = (key: MomentKey) => Math.sign(at(key) - now);
 
   // food today

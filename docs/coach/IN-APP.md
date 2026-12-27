@@ -52,6 +52,9 @@ key or no key, in Danish or English, with the same receipt and Undo as any other
   Something changed since is left alone. "yes" and "no" to the phone's own questions need no AI either.
 - **With no key** it asks the short question that settles it (which chicken, how many grams) instead of showing the key card.
   Anything that needs thinking still gets the card, which says what works without a key.
+- **In a workout** (`quick-sets.ts`, `set-log.ts`, 27 Dec): "same again" is the last set done in the whole workout, never the next exercise's; when that one has no sets left it is named and asked. A warm-up goes to the lift just done. A weight far from the last one, or on an exercise counted in reps, is a question with one button, never a refusal.
+- **Cancel, finish and "same again" never end in the key card.** A workout with nothing ticked is thrown away at once, with Undo; with sets done it asks. The card itself holds the words it couldn't answer and the field is empty again.
+- **The food you usually eat** wins over the app's own when its numbers are nearly the same and its name has every word said ("skyr" is your "Skyr natural").
 - **Only the phone's own** are `log_foods`, `log_set` and `move_planned`. Since 23 Dec the model may log a practice, start a
   workout and undo too (next section).
 

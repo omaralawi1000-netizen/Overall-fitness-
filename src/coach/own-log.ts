@@ -99,6 +99,9 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
   const id = said ? slots.find((x) => x === said) ?? exerciseFor(c.records, said, open) : open && currentSlot(c.records, open.id)?.slot.exerciseId;
   if (!id) return { why: 'no such exercise' };
   const info = exerciseInfo(id, c.records);
+  // no exercise was named, and this one never had a weight: "60 for 10" is another lift's
+  if (!said && p.kg > 0 && info.logType === 'bodyweightReps' && !c.records.some((r) => r.kind === 'set' && !r.deleted && (r.done?.kg || r.planned?.kg) && c.records.some((x) => x.id === r.slotId && x.kind === 'slot' && x.exerciseId === id)))
+    return { why: `${exerciseName(info, 'en')} is next and has no weight: say which exercise the ${p.kg} kg was` };
   const one = { type, ...(p.kg > 0 ? { kg: p.kg, unit: 'kg' as const } : {}), reps: p.reps };
   const label = `${exerciseName(info, lang)}, ${type === 'warmup' ? (da ? 'opvarmning ' : 'warm-up ') : ''}${p.sets > 1 ? `${p.sets} ${da ? 'sæt' : 'sets'} · ` : ''}${p.kg > 0 ? `${fmtNum(p.kg, lang, 2)} kg × ` : ''}${p.reps}${p.kg > 0 ? '' : ' reps'}`;
   if (fix) {
@@ -117,7 +120,10 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
     const ops: Op[] = left.map((s): Op => ({ op: 'update', id: s.id, ifRev: s.rev, set: { done } }));
     if (!group) ops.push({ op: 'create', record: { ...base, id: slotId, kind: 'slot', exerciseId: id, order: setsOf(c.records, open.id).length } as NewRecord });
     const order = Math.max(-1, ...(group?.sets.map((s) => s.order) ?? [])) + 1;
-    for (let i = left.length; i < p.sets; i++) ops.push({ op: 'create', record: { ...base, id: `t${newId()}`, kind: 'set', slotId, order: order + i, type, done } as NewRecord });
+    // a warm-up stands before the sets it warms up for: last in the list, the workout went on to the next exercise after it
+    const first = type === 'warmup' ? group?.sets.find((s) => !s.done && !s.skipped && !s.trimmed && s.type === 'working')?.order : undefined, more = p.sets - left.length;
+    const under = first === undefined ? 0 : Math.max(first - 1, ...group!.sets.map((s) => s.order).filter((x) => x < first));
+    for (let i = 0; i < more; i++) ops.push({ op: 'create', record: { ...base, id: `t${newId()}`, kind: 'set', slotId, order: first === undefined ? order + left.length + i : under + ((first - under) * (i + 1)) / (more + 1), type, done } as NewRecord });
     return { label, ops: [...ops, { op: 'update', id: open.id, ifRev: open.rev, set: {} }, ...cameBack(c.records, open, c.now).ops] };
   }
   const rows = Array.from({ length: p.sets }, () => one);

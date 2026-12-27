@@ -6,11 +6,11 @@
  * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
  */
 import { dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, waterQuestion, weightQuestion, type OpenPick } from './local-log';
-import { localInApp } from './local-in-app';
+import { localAgain, localCancel, localInApp } from './local-in-app';
 import { localPlan } from './local-plan';
 import { localFeel } from './set-feel';
 import { fullSet } from './quick-sets';
-import { localSetReply, type SetContext } from './set-log';
+import { localSetReply, unclearSet, type SetContext } from './set-log';
 import { dismissibleCheckIns, retainedWithdrawalText, withdrawalReply } from './check-in';
 import type { Engine } from '../engine/engine';
 import type { MemoryCard } from '../engine/model';
@@ -272,12 +272,14 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const undone = topic ? localUndo(c, text) : undefined, meanwhile = topic && (undone?.actions.length ? undone : logs && !answers ? logged : undefined);
   if (meanwhile && topic) return met!.later || met!.day !== today ? { ...meanwhile, met } : { ...meanwhile, say: `${meanwhile.say} ${askText(topic, records, topic === 'body' ? undefined : met, lang === 'da' ? 'da' : 'en')}`, ask: topic, met };
   if (answers && !c.noKey) return;
-  const done = (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? logged;
+  const done = (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localCancel(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? logged;
   if (done) return done;
-  // "same again": not when the Coach just asked something
-  const set = mayAnswer(talk, text) ? undefined : fullSet(records, talk, text, now, today);
-  if (Array.isArray(set)) return { say: lang === 'da' ? 'Sættene er gemt.' : 'Sets saved.', actions: set };
-  return localSetReply(records, talk, set ?? text, now, lang === 'da')
+  // "same again": not when the Coach just asked something. The phone's own question is answered here too
+  const set = !c.noKey && mayAnswer(talk, text) ? undefined : fullSet(records, talk, text, now, today, { da: lang === 'da', noKey: c.noKey });
+  if (set && 'say' in set) return set;
+  return localSetReply(records, talk, set?.text ?? text, now, lang === 'da', set?.lift)
+    ?? localAgain(c, text)
+    ?? (c.noKey ? unclearSet(records, text, now, lang === 'da') : undefined)
     // a question of theirs in the first talk, and nobody there to answer it: said plainly, never a form for a key
     ?? (c.noKey && topic && met.day === today ? { say: `${lang === 'da' ? 'Det kan jeg først svare på, når jeg er på nettet.' : 'That one I can only answer once I’m connected.'} ${askText(topic, records, met, lang === 'da' ? 'da' : 'en')}`, actions: [], ask: topic, met } : undefined);
 }

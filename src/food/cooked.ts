@@ -2,6 +2,7 @@
  * Foods that weigh one thing raw and another on the plate. Said without "raw", they were eaten cooked: nobody eats 200 g
  * of dry rice. The other one is a tap away, and what you log yourself wins after three times (sure.ts).
  */
+import { tokens } from '../engine/parse/words';
 import { foodById } from './library';
 import type { Food } from './types';
 
@@ -19,3 +20,16 @@ export const cookedOf = (id: string): Food | undefined => { const p = PAIRS.find
 
 /** What this food on the plate was before it was cooked, for one tap on a logged one. Eggs are counted, not weighed. */
 export const rawOf = (id: string): Food | undefined => (id === 'ref:egg-boiled' ? undefined : foodById(PAIRS.find(([cooked]) => cooked === id)?.[1] ?? ''));
+
+/** So close in numbers that it makes no difference which of the two is logged: "Skyr natural" and "Skyr, 0.2 % fat". */
+export function alike(a: Food, b: Food): boolean {
+  const kcal = [a.per100.kcal, b.per100.kcal];
+  if (a.basis !== b.basis || kcal[0] === undefined || kcal[1] === undefined || Math.abs(kcal[0] - kcal[1]) > Math.max(8, 0.12 * kcal[1])) return false;
+  return (['protein', 'carbs', 'fat'] as const).every((k) => a.per100[k] !== undefined && b.per100[k] !== undefined && Math.abs(a.per100[k]! - b.per100[k]!) <= 3);
+}
+const allWords = (f: Food) => tokens([f.name, f.nameEn, ...(f.words ?? [])].join(' ')).filter((w) => w.length > 2);
+/** The same for a food of their own ("Rice, cooked" from old Aven): what the cooked one it is as good as was before. */
+export function rawLike(food: Food): Food | undefined {
+  const own = allWords(food), at = PAIRS.find(([id]) => { const f = foodById(id); return f && alike(food, f) && allWords(f).some((w) => own.includes(w)); });
+  return rawOf(food.id) ?? (at && !/(?<!\p{L})(?:raw|dry|rå|råt|tør)(?!\p{L})/iu.test(food.name) ? rawOf(at[0]) : undefined);
+}

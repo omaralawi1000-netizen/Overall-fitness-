@@ -132,14 +132,15 @@ export function Stepper({ text, onBack, onNext }: { text: string; onBack?: () =>
 
 type Values = Record<string, string>;
 export type FieldSpec = { key: string; label: string; hint?: string; value?: string } & (
-  | { kind: 'number' | 'text' | 'time' }
+  | { kind: 'number' | 'text' | 'time'; /** stands beside the field before it: hours and minutes are one line */ beside?: boolean }
   | { kind: 'choice'; options: [string, string][]; /** choosing the chosen one again takes it away */ optional?: boolean }
   | { kind: 'day'; today: string; min?: string; max?: string });
 
 /** A number or two and the day: the sheet is as tall as they are, and opens with the keyboard on the first (Weight filled the
  *  whole screen for one field; OnePlus, 25 Dec). Anything to choose from, more of them, or a phone with no room for it all over the keyboard, takes the height. */
-const isShort = ({ fields, more = [], note }: { fields: FieldSpec[]; more?: unknown[]; note?: string }) => fields.length <= 3 && more.length <= 1 && fields.every((f) => f.kind !== 'choice') && fields.some((f) => f.kind !== 'day')
-  && 150 + fields.length * 84 + more.length * 56 + (note ? 60 : 0) < Dimensions.get('window').height - 360;
+const inLines = (fields: FieldSpec[]) => fields.reduce<FieldSpec[][]>((all, f) => { if ('beside' in f && f.beside && all.length) all.at(-1)!.push(f); else all.push([f]); return all; }, []);
+const isShort = ({ fields, more = [], note }: { fields: FieldSpec[]; more?: unknown[]; note?: string }) => inLines(fields).length <= 3 && more.length <= 1 && fields.every((f) => f.kind !== 'choice') && fields.some((f) => f.kind !== 'day')
+  && 150 + inLines(fields).length * 84 + more.length * 56 + (note ? 60 : 0) < Dimensions.get('window').height - 360;
 
 /** A form in a sheet. Everything is text until it is saved; `save` gives back why not, or null. */
 export function openForm(o: {
@@ -169,8 +170,8 @@ function Form({ title, note, fields, button, save: onSave, more, close }: Parame
       <SheetHeader title={title} onClose={close} />
       <Scrolls>{(moves) => <Fields {...moves} short={short}>
         {note ? <Note>{note}</Note> : null}
-        {fields.map((f) => (
-          <View key={f.key} style={{ gap: 6 }}>
+        {inLines(fields).map((line) => <View key={line[0].key} style={{ flexDirection: 'row', gap: 12 }}>{line.map((f) => (
+          <View key={f.key} style={{ flex: 1, gap: 6 }}>
             <Text style={[TYPE.label, { color: ink.soft }]}>{f.label}</Text>
             {f.kind === 'choice' ? <Chips options={f.options} value={v[f.key]} onChange={(x) => set(f.key)(f.optional && x === v[f.key] ? '' : x)} />
               : f.kind === 'day' ? <Stepper text={dayText(v[f.key], f.today)}
@@ -179,7 +180,7 @@ function Form({ title, note, fields, button, save: onSave, more, close }: Parame
               : <TextInput autoFocus={f.key === first} selectTextOnFocus={f.kind === 'number'} accessibilityLabel={f.label} value={v[f.key]} onChangeText={set(f.key)} placeholder={f.hint ?? (f.kind === 'time' ? '17:30' : undefined)} placeholderTextColor={ink.soft}
                 keyboardType={f.kind === 'number' ? 'decimal-pad' : 'default'} style={[styles.input, { color: ink.ink, backgroundColor: ink.track }]} />}
           </View>
-        ))}
+        ))}</View>)}
         {why ? <Text accessibilityLiveRegion="polite" style={[TYPE.body, { color: look.danger }]}>{why}</Text> : null}
         <Button label={button ?? L('Save', 'Gem')} onPress={() => void act(() => onSave(v))} />
         {more?.map((m) => (

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildFacts } from '../../src/coach/facts';
 import type { Engine } from '../../src/engine/engine';
 import type { MemoryCard } from '../../src/engine/model';
-import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, goalView, goalWeight, newNumber, removeGoal, type GoalInput } from '../../src/progress/goals';
+import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, goalView, goalWeight, newDay, newNumber, removeGoal, type GoalInput } from '../../src/progress/goals';
 import { readTraining } from '../../src/progress/read';
 import { clock, fresh, TZ as ENGINE_TZ } from '../engine/helpers';
 import { at, Log, plus, TZ } from './log';
@@ -231,5 +231,17 @@ describe('saving goals', () => {
     expect(goalProblem(t, bench({ exerciseId: 'pull-up', target: undefined, reps: undefined }))).toBe('reps');
     expect(goalProblem(t, { text: 'x', kind: 'weekly', target: 2.5 })).toBe('target');
     expect(goalProblem(t, { text: 'Feel better', kind: 'words' })).toBeNull();
+  });
+  it('its words follow a new date too (OnePlus, 27 Dec: "by Christmas" stood there with 31 January)', () => {
+    const on = (text: string, now?: string) => newDay(text, '2026-12-24', now, '2026-11-02');
+    expect(on('Cut to 79 kg by Christmas', '2027-01-31')).toBe('Cut to 79 kg by 31 Jan 2027');
+    expect(on('Cut to 80.5 kg before the end of December', '2026-12-20')).toBe('Cut to 80.5 kg by 20 Dec');
+    expect(on('Bench 100 kg by 1/8 2027, then deadlift', '2026-12-20')).toBe('Bench 100 kg by 20 Dec, then deadlift');
+    expect(on('Ned til 80 kg inden jul', '2027-01-31')).toBe('Ned til 80 kg inden 31. jan. 2027');
+    // no date any more, no day in the words
+    expect(on('Cut to 80 kg by Christmas')).toBe('Cut to 80 kg');
+    // the same date, words without a day, and numbers that only look like one stay
+    expect(newDay('Leaner by summer', '2026-12-24', '2026-12-24', '2026-11-02')).toBe('Leaner by summer');
+    for (const x of ['Stronger', 'Ned til 80.5 kg', 'Ned til 80 kg', 'Better by marathon day', 'Up by 5 kg']) expect(on(x, '2027-01-31')).toBe(x);
   });
 });

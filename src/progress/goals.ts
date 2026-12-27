@@ -8,7 +8,7 @@ import type { GoalPlan, MemoryCard, Settings } from '../engine/model';
 import type { NewRecord } from '../engine/plan';
 import { judgeWeightGoal, nearestWeighIn, weightTrend } from '../engine/bodyweight';
 import { epley } from '../engine/training';
-import { addDays, diffDays } from '../engine/time';
+import { addDays, dateWords, diffDays } from '../engine/time';
 import { newId } from '../engine/util';
 import { liftSessions, liftStatus } from './lifts';
 import { planned } from './planned';
@@ -227,6 +227,20 @@ export function newNumber(text: string, was: string, now: string): string {
   const old = was.trim(), next = now.trim();
   if (!old || !next || old === next) return text;
   return text.replace(new RegExp(`(?<![\\d.,])${old.replace('.', '[.,]')}(?!\\d|[.,]\\d)`, 'u'), next);
+}
+
+const MONTH = '(?:jan(?:uary?|uar)?|feb(?:ruary?|ruar)?|mar(?:ch|ts)?|apr(?:il)?|may|maj|june?|juni|july?|juli|aug(?:ust)?|sept?(?:ember)?|o[ck]t(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+/** A day as people say it in a goal: "Christmas", "the end of May", "24 Dec", "1/8", "next summer", "nytår" */
+const SAID_DAY = `(?:(?:the )?(?:end|start|middle) of |(?:slutningen|starten|midten|udgangen) af )?(?:(?:the|next|this|næste|denne) )?(?:\\d{1,2}(?:st|nd|rd|th|\\.)?(?: of)? ${MONTH}|${MONTH}(?: \\d{1,2}(?:st|nd|rd|th)?(?![\\d.,]))?|\\d{1,2}[/.]\\d{1,2}(?:[/.]\\d{2,4})?(?![\\d.,]| ?(?:kg|lb|km|x|×|%))|christmas(?: eve| day)?|xmas|new year(?:['’]s)?(?: eve| day)?|easter|spring|summer|autumn|fall|winter|month|year|jul(?:en|eaften|eferien)?|nytår(?:saften)?|påske(?:n)?|forår(?:et)?|sommer(?:en|ferien)?|efterår(?:et)?|vinter(?:en)?|måned(?:en)?|år(?:et)?)(?:,? 20\\d\\d)?`;
+const BY_DAY = new RegExp(`(\\s*,?\\s+)(by|before|until|til|inden|før|senest)\\s+${SAID_DAY}(?![\\p{L}\\d])`, 'iu');
+/** "Cut to 80 kg by Christmas" with its date moved to 31 January says 31 Jan too, and says no day once it has none. */
+export function newDay(text: string, was: string | undefined, now: string | undefined, today: string): string {
+  if (was === now) return text;
+  return text.replace(BY_DAY, (_all, gap: string, by: string) => {
+    if (!now) return '';
+    const da = /^(?:til|inden|før|senest)$/iu.test(by);
+    return `${gap}${da ? 'inden' : 'by'} ${dateWords(now, today, da ? 'da' : 'en')}`;
+  }).trim();
 }
 
 // ── saving ───────────────────────────────────────────────

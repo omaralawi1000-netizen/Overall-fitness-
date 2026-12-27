@@ -3,6 +3,8 @@ import type { AnyRecord, Entered, SetDone } from '../engine/model';
 import { NUMBER_WORDS } from '../engine/parse/words';
 import { guardSet, understand } from '../engine/parse';
 import type { Op } from '../engine/plan';
+import { exerciseInfo, exerciseName } from '../engine/training';
+import { fmtNum } from '../engine/units';
 import { cameBack, setsOf, shownNumber } from '../engine/workout';
 import type { ModelReply } from './coach';
 import { currentSlot } from './own-log';
@@ -60,9 +62,25 @@ export function liftIn(records: AnyRecord[], said: string, now: number): string 
   return got && 'id' in got ? got.id : undefined;
 }
 
+/** "92.5 kg × 6", "8 reps" */
+export const inWords = (d: Pick<SetDone, 'kg' | 'reps' | 'entered'>, lang: 'en' | 'da') => {
+  const weight = d.entered ? `${fmtNum(d.entered.value, lang, 1)} lb` : d.kg ? `${fmtNum(d.kg, lang, 2)} kg` : '';
+  return weight ? `${weight} × ${d.reps}` : `${d.reps} reps`;
+};
+/** A number that is far from what he lifts is asked about with what it is compared with, and never refused: a new best is
+ * the worst moment for that (OnePlus, 27 Dec: "Bench 95 x 8"). */
+export function setDoubt(said: Pick<SetDone, 'kg' | 'reps' | 'entered'>, last: { kg?: number }, name: string, lang: 'en' | 'da', sets = 1): string {
+  const da = lang === 'da', what = `${sets > 1 ? `${sets} ${da ? 'sæt' : 'sets'} ` : ''}${inWords(said, lang)}`;
+  if (said.kg && last.kg && Math.abs(said.kg - last.kg) > 0.01) {
+    const kg = (x: number) => fmtNum(x, lang, 2), more = said.kg > last.kg;
+    return da ? `${kg(said.kg)} kg er meget ${more ? 'mere' : 'mindre'} end dine sidste ${kg(last.kg)} i ${name}. Skal jeg logge ${what}?` : `${kg(said.kg)} kg is a lot ${more ? 'more' : 'less'} than your last ${kg(last.kg)} on ${name}. Shall I log ${what}?`;
+  }
+  return da ? `${said.reps} gentagelser er mange i ${name}. Skal jeg logge ${what}?` : `${said.reps} reps is a lot for ${name}. Shall I log ${what}?`;
+}
+
 const key = (s: string) => s.toLocaleLowerCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
 
-export function localSetReply(records: AnyRecord[], context: SetContext, text: string, now: number, da: boolean): ModelReply | undefined {
+export function localSetReply(records: AnyRecord[], context: SetContext, text: string, now: number, da: boolean, forLift?: string): ModelReply | undefined {
   const say = (en: string, dk: string): ModelReply => ({ say: da ? dk : en, actions: [] });
   const effort = EFFORT.exec(text.trim()), clean = text.trim().replace(EFFORT, '');
   if (/^(?:undo(?: (?:that|my last set|that set|the last set))?|fortryd(?: (?:det|sættet|det sidste sæt))?)[.!]?$/iu.test(clean) && context.lastLoggedSet) {
@@ -87,8 +105,8 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   if (selected && !selected[1] && /^(?:g|gram|gr|ml|cl|dl|l|liter|kg|kcal|stk|skiver?|slices?|grams?)(?!\p{L})/iu.test(selected[4])) return;
   // "bench 95 for 8": the next set of that one, when it is in the open workout
   const lead = selected || correct ? null : /^(?:(?:did|hit|got|tog|lavede)\s+)?(\p{L}[\p{L}' -]{2,40}?)\s*[,:]?\s+(\d.*)$/iu.exec(words);
-  const lift = lead && !explicit && !/^(?:set|sæt|for|with|at|med|på)$/iu.test(lead[1]) ? liftIn(records, lead[1], now) : undefined;
-  const phrase = selected?.[4] ?? (lift ? lead![2] : undefined) ?? words.replace(/^(?:(?:this|the|my|mit|dette)\s+)?(?:set|sæt)\s*[:,]\s*/iu, '');
+  const lift = forLift ?? (lead && !explicit && !/^(?:set|sæt|for|with|at|med|på)$/iu.test(lead[1]) ? liftIn(records, lead[1], now) : undefined);
+  const phrase = selected?.[4] ?? (lift && !forLift ? lead![2] : undefined) ?? words.replace(/^(?:(?:this|the|my|mit|dette)\s+)?(?:set|sæt)\s*[:,]\s*/iu, '');
   const ask = () => say('Which set? Give the exercise, set number and what you lifted.', 'Hvilket sæt? Skriv øvelsen, sætnummeret og det, du løftede.');
   if (/[?]/u.test(clean) || /[−-]\s*\d|;|\b(?:or|eller)\b/iu.test(phrase)) return explicit || selected ? ask() : undefined;
   const reading = understand(phrase, { workoutOpen: true });
@@ -125,11 +143,25 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   if (correct && context.lastLoggedSet?.id === row.id && context.lastLoggedSet.rev !== row.rev) {
     return say('That set changed. Check it in the workout before correcting it.', 'Sættet er ændret. Tjek det i passet, før du retter det.');
   }
-  if (reps === undefined || !Number.isSafeInteger(reps) || guardSet(cmd, row.done ?? row.planned ?? {})) {
-    return say('Please check the weight and reps, then enter the set in the workout if those values are correct.', 'Tjek vægten og gentagelserne. Hvis tallene passer, kan du logge sættet i passet.');
-  }
+  if (!reps || !Number.isSafeInteger(reps)) return say('How many reps was it? Say it like “92.5 for 6”.', 'Hvor mange gentagelser blev det? Sig det f.eks. som “92,5 for 6”.');
   const proposal: SetLog = { name: 'log_set', sessionId: row.sessionId, setId: row.id, setRev: row.rev,
     reps, ...(kg === undefined ? {} : { kg }), ...(entered ? { entered } : {}), ...(effort ? { rpe: Number(effort[1].replace(',', '.')) } : {}), ...(correct ? { correct: true } : {}) };
   if (!checkedSetLog(records, proposal, now, da)) return say('Give the actual weight and reps for this set, or use its workout controls.', 'Angiv den faktiske vægt og gentagelserne, eller brug sættets felter i passet.');
+  // far from the plan and from what he did a moment ago: asked with a button, and a digit too many ("925") is read as the slip it is
+  const mine = sessions.flatMap((s) => setsOf(records, s.id)).find((g) => g.slot.id === row.slotId)?.sets ?? [], before = mine.filter((s) => s.done && s.type === row.type && s.id !== row.id).sort((a, b) => b.done!.at - a.done!.at || b.order - a.order)[0]?.done;
+  const known = [row.done, before, row.planned].filter((x) => x?.kg || x?.reps), odd = known.length ? known.map((x) => guardSet(cmd, x!)) : [guardSet(cmd, {})];
+  if (odd.every(Boolean)) {
+    const lang = da ? 'da' : 'en', def = exercise(records, records.flatMap((r) => (r.kind === 'slot' && r.id === row.slotId ? [r.exerciseId] : []))[0]), name = def ? exerciseName(exerciseInfo(def.id, records), lang) : '';
+    const last = { kg: known.find((x) => x?.kg)?.kg }, slip = kg && last.kg ? [kg / 10, kg * 10].find((x) => Math.abs(x - last.kg!) <= 0.25 * last.kg!) : undefined;
+    const meant: SetLog = slip ? { ...proposal, kg: Math.round(slip * 100) / 100 } : proposal;
+    if (slip) delete meant.entered;
+    return { say: slip ? (da ? `Mente du ${inWords(meant, 'da')}? Dine sidste i ${name} var ${fmtNum(last.kg!, 'da', 2)} kg.` : `Did you mean ${inWords(meant, 'en')}? Your last on ${name} was ${fmtNum(last.kg!, 'en', 2)} kg.`) : setDoubt({ ...proposal, at: now } as SetDone, odd.some((x) => x?.kg) ? last : {}, name, lang), actions: [{ how: 'offer', ...meant }] };
+  }
   return { say: da ? 'Sættet er gemt.' : 'Set saved.', actions: [{ how: 'do', ...proposal }] };
+}
+
+/** Numbers said in a workout that the phone can't place, and no Coach to ask: one plain question, never a form for a key. */
+export function unclearSet(records: AnyRecord[], text: string, now: number, da: boolean): ModelReply | undefined {
+  if (text.length > 60 || /\?/u.test(text) || !/^\D{0,30}\d[\d.,]*\s*(?:kg|kilos?|lbs?)?\s*(?:x|×|\*|for|sets?|sæt|gange|times|,|og|and)\s*(?:(?:of|af|at)\s*)?\d/iu.test(text) || !currentWorkouts(records, now).some((s) => s.state === 'active')) return;
+  return { say: da ? 'Hvilket tal er vægten? Sig det f.eks. som “20 kg for 5”, og sig øvelsen med, hvis det ikke er den næste.' : 'Which number is the weight? Say it like “20 kg for 5”, with the exercise if it isn’t the next one.', actions: [] };
 }

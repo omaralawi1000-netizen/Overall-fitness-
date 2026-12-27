@@ -1,5 +1,13 @@
 # Progress
 
+## Session: what the OnePlus found in logging fast (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
+Fifteen finds from steps 44 and 45, all fixed without a key in mind; on a phone: step 48 in `docs/native-app.md`. How it answers now: `docs/coach/IN-APP.md`, "Without a key".
+- **Home hid a running workout** as soon as a food was logged in it (`src/home/moments.ts`, which the new Home shares).
+- **A pair of exercises** went wrong in two ways: "same again" logged on the other one, and "3x8" on one jumped past its partner. The order is now: what is done, by time, then everything open in turns.
+- **Food from old Aven and the same food logged again were two foods** to the app, so it never became "usual" and could be saved twice without a word. They are one now (`src/food/recent.ts`).
+- **A goal's words follow its new date** ("by Christmas" stayed with 31 January), also when the Coach moves it.
+- **Undo after a correction** brings the number before it back, and a second one takes the log away. Kept so: it undoes the last thing said.
+
 ## Session: the Coach closed the app at every opening (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
 - **Fixed.** On the OnePlus (`47d29806`) the app closed whenever the Coach's talk held something undone; an answer with two changes would have done the same.
   A merge had put the drawing of the receipts above the line that sets their words (`w`), and TypeScript doesn't see that inside a `map`.

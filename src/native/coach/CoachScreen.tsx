@@ -244,9 +244,12 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const sendLine = (v: string) => {
     if ((!v && !shot) || taking) return;
     const text = shot ? photoText(v, s.lang()) : v, photo = shot ?? undefined;
-    // no key yet and not a quick on-phone command: the words stay in the field under the key card, and go once the
-    // key is saved (they vanished without a sign before: OnePlus test pass, 13 Dec)
-    if (!s.hasKey() && (photo || !chat.canAnswerLocally(v))) { setDraft(v); setNeedKey({ then: text, photo }); toEnd(); return; }
+    // no key yet and not a quick on-phone command: the key card holds the words and sends them once the key is saved (they
+    // vanished without a sign before: OnePlus test pass, 13 Dec). They leave the field, or the next line is typed onto them
+    // (27 Dec); only beside a photo, which waits in the field too, do they stay
+    if (!s.hasKey() && (photo || !chat.canAnswerLocally(v))) { setDraft(photo ? v : ''); setHeld(null); setNeedKey({ then: text, photo }); toEnd(); return; }
+    // said something else that needs no key: the card has had its say
+    if (!s.hasKey()) setNeedKey(null);
     setDraft(''); setHeld(null); setShot(null); setPicking(false); void talkTo(text, photo);
   };
   const send = () => {
@@ -291,7 +294,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const on = {
     undo: async (m: Msg, actionId: string) => {
       const r = await chat.undoDetailed(m.id, actionId);
-      if (r !== 'none') say(t(r === 'undone' ? 'undone' : r === 'changed' ? 'undoChanged' : 'undoFailed'));
+      // the line it stood on says so by itself
+      if (r === 'undone') haptic.tap(); else if (r !== 'none') say(t(r === 'changed' ? 'undoChanged' : 'undoFailed'));
       bump();
     },
     swap: async (m: Msg, actionId: string) => {
@@ -544,8 +548,8 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   const parts = cardText(m).split(/\n{2,}/).filter((p) => p.trim());
   const step = (i: number) => Math.min(i, 10) * 90;
   const after = step(parts.length);
-  // what they just said themselves needs no line; several changes each have their own Undo beside them
-  const did = a.did.filter((d) => !d.quiet), undoable = did.filter((d) => !d.undone && !d.gone), beside = undoable.length > 1;
+  // what they just said themselves needs no line; several changes each have their own Undo beside them, and it stays there when another is taken back
+  const did = a.did.filter((d) => !d.quiet), undoable = did.filter((d) => !d.undone && !d.gone), beside = did.filter((d) => !d.gone).length > 1;
   // what was logged stands above a question of the first talk: the question is last, right over its answers to tap
   const asks = !!a.ask && a.ask !== 'done' && a.ask !== 'later';
   const receipts = did.map((d) => (
@@ -602,7 +606,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
       {tools && <Rise on={rise} delay={after + 60} style={st.tools}>
         {!beside && undoable.map((d) => <Pill key={d.actionId} label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
         {a.did.map((d) => d.swap && !d.undone && !d.gone && <Pill key={`${d.actionId}~`} label={t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked')} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
-        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : offerLabel(a.offer.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
+        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : offerLabel(a.offer.label, a.lang ?? s.lang(), a.offer.proposal.name)} ink={ink} onPress={() => on.apply(m)} />}
         {a.open && <Pill solid={!!a.talk?.end || a.first === 'start:go'} label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}
         {canThinkDeeper && (
           <Pill solid={a.fellBack} label={t('thinkDeeper')} ink={ink} onPress={() => on.thinkDeeper(m)} />
@@ -671,6 +675,7 @@ function KeyCard({ s, ink, fill, then, onSaved }: { s: Session; ink: Ink; fill: 
   const { t } = s;
   const [k, setK] = useState('');
   const [bad, setBad] = useState('');
+  const waits = then && saidWith(then);
   const save = async () => {
     const v = k.trim();
     // the same field takes the Brave Search key that turns web search on (they start with BSA)
@@ -684,6 +689,7 @@ function KeyCard({ s, ink, fill, then, onSaved }: { s: Session; ink: Ink; fill: 
     <Rise style={[st.card, fill, { gap: 12 }]}>
       <Text style={[st.h, { color: ink.ink }]}>{t('keyT')}</Text>
       <Text style={[st.body, { color: ink.ink }]}>{t('keyP')}</Text>
+      {!!waits && <Text numberOfLines={3} style={[st.small, { color: ink.soft }]}>{t('keyThen').replace('{x}', () => waits)}</Text>}
       <TextInput value={k} onChangeText={(x) => { setK(x); setBad(''); }} secureTextEntry autoCapitalize="none" autoCorrect={false} spellCheck={false}
         placeholder={t('keyIn')} placeholderTextColor={ink.soft} accessibilityLabel={t('keyH')} onSubmitEditing={() => void save()}
         style={[st.field, { color: ink.ink, backgroundColor: ink.track }]} />

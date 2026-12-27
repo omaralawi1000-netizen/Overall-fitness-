@@ -218,6 +218,8 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
   if (!read.picks.length) return;
   meal ??= read.meal;
   const acts: Act[] = [], items: Extract<Proposal, { name: 'log_foods' }>['items'] = [], unclear: Unclear[] = [];
+  // in the order it was said: "200 g skyr and 500 ml water" is answered skyr first
+  let foodsAt = 0;
   if (read.unread.length) unclear.push({ ask: 'rest', words: read.unread });
   for (const p of read.picks) {
     if (WATER.test(p.row.query)) {
@@ -225,9 +227,9 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
       if (ml) acts.push({ how: 'do', name: 'log_water', ml: Math.round(ml), day }); else unclear.push({ ask: 'range' });
     } else if (p.problem === 'notFound') unclear.push({ ask: 'unknown', row: p.row });
     else if (p.problem || !p.food || !p.qty) unclear.push(p.problem === 'needsGrams' && p.food ? { ask: 'grams', row: p.row, foods: [p.food] } : { ask: 'which', row: p.row, foods: p.alternatives });
-    else items.push({ foodId: p.food.id, qty: p.qty, ...('usual' in p ? { usual: true as const } : p.estimated || roughly ? { estimated: true as const } : {}) });
+    else foodsAt = items.length ? foodsAt : acts.length, items.push({ foodId: p.food.id, qty: p.qty, ...('usual' in p ? { usual: true as const } : p.estimated || roughly ? { estimated: true as const } : {}) });
   }
-  if (items.length) acts.push({ how: 'do', name: 'log_foods', items, ...(meal ? { meal } : {}), day });
+  if (items.length) acts.splice(foodsAt, 0, { how: 'do', name: 'log_foods', items, ...(meal ? { meal } : {}), day });
   return { acts, ...dated, ...(meal ? { meal } : {}), ...(roughly ? { about: true as const } : {}), ...(unclear.length ? { unclear } : {}) };
 }
 
@@ -502,7 +504,7 @@ export function checked(c: LocalContext, records: AnyRecord[], acts: Act[], said
 // ── yes, no and undo ─────────────────────────────────────
 
 const NO = /^\s*(?:no|nope|nej|niks)(?![\p{L}])[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
-const OURS: Proposal['name'][] = ['log_foods', 'log_water', 'log_weight', 'log_activity', 'undo_last', 'fix_food', 'move_session', 'move_planned', 'start_workout'];
+const OURS: Proposal['name'][] = ['log_foods', 'log_water', 'log_weight', 'log_activity', 'undo_last', 'fix_food', 'move_session', 'move_planned', 'start_workout', 'log_set', 'log_sets'];
 /** "yes" or "no" to the button under the last answer: that change, at once. When the answer asked more than that one thing, or
  * something else, the model reads it. "yeah" to a beginner's plan took the model 14.9 seconds (24 Dec). */
 /** "a normal one", to "About how many grams?" with a normal portion on the button */

@@ -4,12 +4,13 @@
  * and the food must be the one people mean by them. What you log yourself settles the rest. Anything else is asked about.
  */
 import type { AnyRecord } from '../engine/model';
-import { cookedOf } from './cooked';
+import { alike, cookedOf } from './cooked';
 import { itemFoods } from './items';
 import { foodById } from './library';
 import { differs, measure, pickOf, readFood, type FoodPick, type Reading } from './log';
 import type { FoodRow } from '../engine/parse/food';
-import { boostFromLog, logOnlyFoods, usualFoods } from './recent';
+import { tokens } from '../engine/parse/words';
+import { boostFromLog, logOnlyFoods, type Usual, usualFoods } from './recent';
 import { fatFits, isNamed, notTurned, saidFat } from './search';
 import type { Food } from './types';
 
@@ -85,12 +86,21 @@ function surely(p: FoodPick, times: Map<string, number>): FoodPick {
   return bareCount(pick, food) ? { row: p.row, food, estimated: false, alternatives: pick.alternatives, problem: 'needsGrams' } : pick;
 }
 
+/** Their own word for the same thing: whoever logs "Skyr natural" every day gets that one for "skyr", not the app's own skyr
+ * beside it. Only when the numbers are as good as the same, so it is never another food. */
+function asTheirs(p: FoodPick, usual: Usual[]): FoodPick {
+  const { food } = p, said = tokens(p.row.query);
+  if (!food || p.problem || p.row.dim === 'count' || !said.length || usual.some((u) => u.food.id === food.id && u.times >= USUAL)) return p;
+  const own = usual.find((u) => u.times >= USUAL && alike(u.food, food) && said.every((w) => tokens(u.food.name).includes(w)));
+  return own ? pickOf(p.row, own.food, [food, ...p.alternatives]) : p;
+}
+
 /** What was said, with a food only where there is no real doubt which one. */
 export function readSurely(text: string, records: AnyRecord[], now: number): Reading {
   const usual = usualFoods(records, now);
   const r = readFood(text, { boost: boostFromLog(usual), extra: foodsBeside(records, now) });
   const times = new Map(usual.map((u) => [u.food.id, u.times]));
-  return { ...r, picks: r.picks.map((p) => surely(p, times)) };
+  return { ...r, picks: r.picks.map((p) => asTheirs(surely(p, times), usual)) };
 }
 
 /** A food by its id, wherever it comes from. */

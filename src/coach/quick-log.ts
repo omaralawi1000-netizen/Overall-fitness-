@@ -7,12 +7,13 @@
  */
 import { rowQuantity, splitSegments, type FoodRow, type Quantity } from '../engine/parse/food';
 import { longhand } from '../engine/parse/words';
-import { cookedOf, rawOf } from '../food/cooked';
+import { cookedOf, rawLike } from '../food/cooked';
 import { foodName, plainName } from '../food/library';
 import { measure, scale } from '../food/log';
 import { boostFromLog, logOnlyFoods, usualAmounts, usualFoods } from '../food/recent';
 import { itemFoods } from '../food/items';
 import { searchFoods } from '../food/search';
+import type { AnyRecord } from '../engine/model';
 import { foodAnywhere, readSurely, saidCooked } from '../food/sure';
 import type { Food } from '../food/types';
 import type { Meal, Proposal } from './actions';
@@ -188,9 +189,10 @@ const NEXT_AMOUNT = /\d\s*(?:g|gr|gram|grams|ml|dl|cl|x)?\s+\p{L}{3,}[^,]*,\s+\d
 export const unfinished = (text: string): boolean => { const t = text.trim(); return MORE_COMES.test(t) || NO_FOOD_YET.test(t) || (NEXT_AMOUNT.test(t) && !/\d\s+(?:for|reps?|gange)\s/iu.test(t)); };
 
 const SAID_COOKED = /(?<!\p{L})(?:cooked|boiled|fried|grilled|roasted|baked|steamed|kogt|kogte|stegt|stegte|bagt|bagte|grillet|dampet)(?!\p{L})/iu;
-/** The same foods weighed before they were cooked: only what was weighed, and not when the line says how. */
-export function weighedRaw(p: Proposal, text: string): Proposal | undefined {
+/** The same foods weighed before they were cooked: only what was weighed, and not when the line says how. All of them, so rice
+ * from old Aven doesn't stay cooked beside chicken that turned raw. */
+export function weighedRaw(p: Proposal, text: string, records: AnyRecord[], now: number): Proposal | undefined {
   if (p.name !== 'log_foods' || SAID_COOKED.test(text)) return;
-  const items = p.items.map((i) => { const raw = i.qty.unit === 'g' && !i.usual && !i.estimated ? rawOf(i.foodId) : undefined; return raw ? { ...i, foodId: raw.id } : i; });
+  const items = p.items.map((i) => { const food = i.qty.unit === 'g' && !i.usual && !i.estimated ? foodAnywhere(i.foodId, records, now) : undefined, raw = food && rawLike(food); return raw ? { ...i, foodId: raw.id } : i; });
   return items.some((x, i) => x !== p.items[i]) ? { ...p, items } : undefined;
 }
