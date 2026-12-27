@@ -3,13 +3,13 @@
  * their fixed words; the phone reads the taps and simple answers (first-heard.ts), makes the week from the app's own starter
  * rules (first-week.ts), and keeps what it can't use itself as a note, so the Coach has it from its first real answer.
  */
-import type { ActivityType } from '../engine/model';
+import type { ActivityType, Plan } from '../engine/model';
 import { WEEKDAY } from '../engine/mergeOld';
 import { after } from '../engine/week';
 import { onDays, sportNamed, sportText } from '../engine/week-words';
 import { planStamp, planSteps } from './change-plan';
 import type { ModelReply } from './coach';
-import { clock, daysOf, goalIn, is, levelTold, LIFTS, minutesIn, nameIn, NO, onlyNo, onlyYes, otherDays, painsIn, placeIn, saysAim, SKIPS, sportSaid, sportsIn, UNSURE, weekdays, weightIn } from './first-heard';
+import { clock, daysOf, goalIn, goalMeans, is, levelTold, LIFTS, minutesIn, nameIn, NO, onlyNo, onlyYes, otherDays, painsIn, placeIn, saysAim, SKIPS, sportSaid, sportsIn, UNSURE, untilIn, weekdays, weightIn } from './first-heard';
 import { forWeek, type Mark, QUESTIONS, TOPICS, type Topic } from './first-questions';
 import { askText, knowsWeight, metAfter, ownProgram, toAsk, type Met } from './first-talk';
 import { became, closing, firstWeek, foodAim, plain, weekDays, whyThis } from './first-week';
@@ -63,8 +63,20 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
   // ── whatever they were asked: a sport with its days, what hurts, their days, how long, where, how long they have lifted, their weight ──
   // "tuesday at 19", when the question was which days they play
   const sport = topic === 'now' && !sportNamed(said) && weekdays(said).length ? sportNamed(met.said?.now ?? '') : undefined, words = sport ? `${sportText(sport, 'en')} ${said}${clock(said) ? '' : ` ${clock(met.said?.now ?? '') ?? ''}`}`.trim() : said;
-  const named = none || byTap || ONCE.test(said) || ['before', 'dates', 'eating'].includes(topic) ? [] : sportsIn(words).filter((s) => s.days.length), put = named.filter((s) => s.days.map((d) => step('also', '', sportText(s.sport as ActivityType, 'en'), `every ${WEEKDAY[d].toLowerCase()}${s.time ? ` ${s.time}` : ''} both`)).some(Boolean));
-  const sports = [...new Set(named.map((s) => sportSaid(s.sport as ActivityType, c.lang)))].join(L(' and ', ' og ')), sportIn = sports && L(`${up(sports)} ${sports.includes(' and ') ? 'are' : 'is'} in your week.`, `${up(sports)} står i din uge.`);
+  const hours: { sport: ActivityType; at: string; until?: string }[] = [], plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
+  const named = none || byTap || ONCE.test(said) || ['before', 'dates', 'eating'].includes(topic) ? [] : sportsIn(words).flatMap((s) => {
+    if (s.days.length) return [s];
+    // "wrestling is 18.30 to 20", said of one that stands in the week: its hours, on the days it has
+    const has = Object.entries(plan?.activities ?? {}).flatMap(([d, all]) => (all.includes(s.sport as ActivityType) ? [Number(d)] : []));
+    if (!s.time || !has.length) return [];
+    const part = said.split(/[,;\n]|\.(?!\d)/u).find((y) => sportNamed(y) === s.sport) ?? '', until = untilIn(part);
+    hours.push({ sport: s.sport as ActivityType, at: s.time, ...(until ? { until } : {}) });
+    return [{ ...s, days: has }];
+  }), put = named.filter((s) => s.days.map((d) => step('also', '', sportText(s.sport as ActivityType, 'en'), `every ${WEEKDAY[d].toLowerCase()}${s.time ? ` ${s.time}` : ''} both`)).some(Boolean));
+  const timed = hours.map((h) => L(`${up(sportSaid(h.sport, 'en'))} is ${h.at}${h.until ? ` to ${h.until}` : ''}, and I plan around that.`, `${up(sportSaid(h.sport, 'da'))} er ${h.at}${h.until ? ` til ${h.until}` : ''}, og det planlægger jeg uden om.`)).join(' ');
+  const sports = [...new Set(named.filter((s) => !hours.some((h) => h.sport === s.sport)).map((s) => sportSaid(s.sport as ActivityType, c.lang)))].join(L(' and ', ' og ')), sportIn = [sports && L(`${up(sports)} ${sports.includes(' and ') ? 'are' : 'is'} in your week.`, `${up(sports)} står i din uge.`), timed].filter(Boolean).join(' ');
+  // the week holds when a sport starts; when it ends is kept for the Coach
+  for (const h of hours) note('about', `${up(sportText(h.sport, 'en'))}, hours`, `${up(sportText(h.sport, 'da'))}, tid`, `${h.at}${h.until ? `–${h.until}` : ''}`);
   let heard = named.length > 0;
   if (!none && !byTap) {
     const hurts = topic === 'hurt' ? [] : painsIn(said);
@@ -97,7 +109,7 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
       if (UNSURE.test(said) || onlyNo(said)) { effect = L('That’s fine, we start with a bit of everything. Tell me when you know.', 'Det er helt fint, vi starter med lidt af det hele. Sig til, når du ved det.'); break; }
       // the second try told of something else as well: the talk goes on without a goal
       if (!saysAim(said) && !byTap && (heard || weekdays(said).length)) break;
-      step('goal', goalIn(said, c.lang)); effect = L('Your goal decides the plan and the food.', 'Dit mål bestemmer planen og maden.'); break;
+      step('goal', goalIn(said, c.lang)); effect = L(...goalMeans(said, picked)); break;
     case 'name': {
       if (UNSURE.test(said) || onlyNo(said)) break;
       const name = nameIn(said);
@@ -178,7 +190,7 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
     case 'dates': if (!onlyNo(said) && !picked(0)) { note('life', 'Coming up', 'Kommer snart'); effect = AWAY.test(said) ? L('Under Train you can plan a break for it.', 'Under Træn kan du lægge en pause ind til det.') : L('Good to know, I’ll keep it in mind.', 'Godt at vide, det husker jeg.'); } break;
   }
   // what else a long answer held is there for the Coach
-  if (!none && !byTap && said.length > 60 && !notes.some((n) => 'text' in n && !/^(?:Hurts|Gør ondt): /u.test(n.text))) note('about', 'Also said', 'Sagde også');
+  if (!none && !byTap && said.length > 60 && !notes.some((n) => 'text' in n && !/^(?:Hurts|Gør ondt|.{1,30}, (?:hours|tid)): /u.test(n.text))) note('about', 'Also said', 'Sagde også');
   effect = [...lines, effect].filter(Boolean).join(' ');
   const now: Met = { ...met, asked: [...new Set([...met.asked, ...settled, topic])], said: { ...told, ...(start ? {} : { [topic]: skip ? met.said?.[topic] ?? '' : topic === 'now' && !first ? told.now! : topic === 'body' ? [met.said?.body, said].filter(Boolean).join(', ') : topic === 'hurt' ? [met.said?.hurt, said].filter(Boolean).join('. ') : said }) }, ...(start ? { later: true as const, day: c.today } : {}) };
   delete now.open;

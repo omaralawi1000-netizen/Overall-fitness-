@@ -6,6 +6,9 @@ Fifteen finds from steps 44 and 45, all fixed without a key in mind; on a phone:
 - **A pair of exercises** went wrong in two ways: "same again" logged on the other one, and "3x8" on one jumped past its partner. The order is now: what is done, by time, then everything open in turns.
 - **Food from old Aven and the same food logged again were two foods** to the app, so it never became "usual" and could be saved twice without a word. They are one now (`src/food/recent.ts`).
 - **A goal's words follow its new date** ("by Christmas" stayed with 31 January), also when the Coach moves it.
+- **Second round, same evening** (step 49): after a typed answer the next question of the first talk ended up behind the message field. The app acted when the keyboard *started* to go; the list then put itself back where it was.
+  GitHub's phone had caught it on `3c63da02` too (a tap on "Just start" landed in the field), and now checks for it by name. Also: nothing jumps while choosing, ways out no longer look like answers, days a sport has aren't offered, its hours are kept.
+- **Reps alone** ("8 reps", "12, 12, 10") on a lift without a weight ask for the weight; "12 pull ups" no longer takes last time's belt. **Home's best** is the lift that had it, not the heaviest of the day.
 - **Undo after a correction** brings the number before it back, and a second one takes the log away. Kept so: it undoes the last thing said.
 
 ## Session: the Coach closed the app at every opening (27 Dec 2026; branch `claude/project-thread-jh9bwa`)

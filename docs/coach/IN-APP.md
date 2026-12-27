@@ -426,7 +426,7 @@ Someone new is met with a hello and one question. After that one short question 
 - **What makes it theirs (7):** time of day and a reminder, what made them stop before, whether they want to track food at all, body (calories and protein), what their days are like, how to be talked to, what is coming up.
 - **On a day of their own (2):** what they eat on a normal day, and the watch. Nothing on the first day hangs on them, and they were the first thing that made a talk longer than seven minutes (`wait` in the list).
 - **It says what an answer led to** before it asks the next, every saved thing has its line with Undo, and it ends with a short summary and what they do first.
-- **Answers to tap** (`chat.picks`): fixed words in both languages, several where several can be right, always "Skip this one", and "Just start" as long as the talk runs. Typing or dictating always works too.
+- **Answers to tap** (`chat.picks`): fixed words in both languages, several where several can be right (then it says so, and Send stands there from the start), without the days a sport has already. "Skip this one" is always there, and "Just start" as long as the talk runs, both as words, so they don't look like answers. Nothing moves while somebody chooses. Typing or dictating always works too: the keyboard goes first, then the next question rises.
 - **Their pace.** Somebody who tells a lot is not asked what they said already. "Just start" makes the week at once from what is known, and says what it assumed.
 - **The rest later:** one question a day at most, when the Coach is opened or at the end of an answer. Two left without an answer and it is quiet for a month.
 - **What to do with an answer** stands in the prompt when the answer comes (`firstTalkNote`), also after a follow-up. Until 25 Dec it went away as soon as the question was asked, so the Coach never read "ask them to paste their program" when it mattered.
@@ -439,7 +439,7 @@ Someone new is met with a hello and one question. After that one short question 
 - **The week and the end are cards** (`first-week.ts`, `TalkCard`): made from what is saved, so a card never shows something that isn't. The words of the message hold the same for a screen that draws none.
 - **Somebody who comes back** taps "I've used Aven before" under the first question. The hello makes room for the conversation in the file (`chat.returning`).
 - **Left half way,** Home leads back to it (`leftOff`): up to a week without a week in, two days once it is.
-- **Sports.** Sports go in the week with their days and times, days for lifting they named already are not asked again, and a day or a pain mentioned in passing counts. A long answer is kept whole, in a few notes.
+- **Sports.** Sports go in the week with their days and times, days for lifting they named already are not asked again, and a day or a pain mentioned in passing counts. Hours told later ("wrestling is 18.30 to 20") go on the days it has; the week holds when it starts, a note until when. A long answer is kept whole, in a few notes.
 - **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week, less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
 
 ## Not in it yet

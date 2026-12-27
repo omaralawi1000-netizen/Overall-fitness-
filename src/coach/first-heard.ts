@@ -32,6 +32,9 @@ export const sportSaid = (t: ActivityType, lang: 'en' | 'da') => (lang === 'en' 
 /** "at 19", "kl. 18.30", "7 pm" */
 export const clock = (text: string) => { const m = /(?<!\p{L})(?:at|kl\.?|around|ved)\s*(\d{1,2})(?![\d:.]\d)\s*(pm)?|(?<!\d)(\d{1,2})\s*(am|pm)(?!\p{L})/iu.exec(text), h = m && Number(m[1] ?? m[3]) + (/pm/iu.test(m[2] ?? m[4] ?? '') && Number(m[1] ?? m[3]) < 12 ? 12 : 0); return timeIn(text) ?? (h && h < 24 ? `${String(h).padStart(2, '0')}:00` : undefined); };
 
+/** When it ends: "18.30 to 20" is until 20:00. */
+export const untilIn = (text: string) => { const m = /\d\s*(?:to|until|till?|-|–)\s*(\d{1,2})(?:[.:](\d{2}))?(?![\d:.]\d|\d|\s*(?:min|kg|hours?|timer?))/iu.exec(text); return m && Number(m[1]) < 24 ? `${m[1].padStart(2, '0')}:${m[2] ?? '00'}` : undefined; };
+
 /** The sports in "football tuesdays at 19 and swimming on friday", each with its days. */
 export const sportsIn = (text: string) => text.split(/[,;.\n](?!\d)|(?<!\p{L})(?:and|og)(?!\p{L})/u).reduce<{ sport: string; days: number[]; time?: string }[]>((out, part) => {
   const sport = sportNamed(part), days = weekdays(part), bare = /(?<![\d:.])([6-9]|1\d|2[0-2])(?![\d:.]|\s*(?:min|km|h))/u.exec(part)?.[1], time = clock(part) ?? (bare && days.length ? `${bare.padStart(2, '0')}:00` : undefined);
@@ -122,6 +125,18 @@ export function nameIn(said: string): string | undefined {
 
 const AIMS = [/musc|musk|bigger|større|mass/iu, /strong|stærk|strength|styrke/iu, /fat(?!i)|fedt|lose|losing|weight|tabe|slank|lean|vægttab/iu, /fit(?!n)|shape|cardio|stamina|form|kondi/iu, /my sport|better at|faster|quicker|explosive|min sport|bedre til|hurtigere/iu, /feel|energy|bare have det|energi/iu];
 export const saysAim = (text: string) => AIMS.some((re) => re.test(text));
+/** What a goal means for the plan and the food, so the first answer is about theirs; `is`: which of the taps it was. */
+export function goalMeans(said: string, is: (i: number) => boolean): [string, string] {
+  // "I don't want to lose weight": no guessing which half they meant
+  const no = /(?<!\p{L})(?:not|don['’]?t|without|ikke|uden)(?!\p{L})/iu.test(said), want = (i: number, re = AIMS[i]) => is(i) || (!no && re.test(said));
+  const muscle = want(0), strong = want(1, /strong|stærk|strength|styrke|(?:lift|løfte?) (?:more|heavier|mere|tungere)/iu);
+  if (want(2, /fat(?!i)|fedt|lose|losing|tabe|slank|lean|vægttab/iu)) return muscle || strong ? ['The food takes the fat off, and the lifting makes you stronger while it does.', 'Maden tager fedtet, og styrketræningen gør dig stærkere imens.'] : ['Losing fat is mostly the food. Lifting makes sure you keep the muscle.', 'Fedttab er mest maden. Styrketræning sørger for, at du beholder musklerne.'];
+  if (muscle) return ['That takes hard sets and enough food.', 'Det kræver hårde sæt og mad nok.'];
+  if (strong) return ['Then we build on the big lifts and add weight over time.', 'Så bygger vi på de store løft og lægger vægt på hen ad vejen.'];
+  if (want(4)) return ['Then the lifting fits around your sport, not the other way round.', 'Så passer styrketræningen ind omkring din sport, ikke omvendt.'];
+  if (want(3) || want(5)) return ['Then the best plan is a week you can keep.', 'Så er den bedste plan en uge, du kan holde.'];
+  return ['Good. That decides the plan and the food.', 'Godt. Det bestemmer planen og maden.'];
+}
 /** What they are after, short enough to be read back to them: a long story becomes the wish in it. */
 export function goalIn(said: string, lang: 'en' | 'da'): string {
   const small = (x: string) => x.replace(/^(?:well|so|okay|ok|hmm|altså|jo)[,\s]+/iu, '').replace(/^(?:(?:i(?:['’]d| would)? )?(?:really |just )?(?:want|wanna|like|need|hope)(?: to)?|my goal is(?: to)?|to|(?:jeg )?(?:vil|kunne|skal)(?: godt| gerne| bare)*|mit mål er(?: at)?|at)\s+/iu, '').replace(/[\s.!,]+$/u, '');

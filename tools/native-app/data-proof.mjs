@@ -646,7 +646,7 @@ function thursday() {
   const coachSays = (t, answer) => {
     tap(/^Ask your Coach/);
     type(t);
-    tap('Send');
+    tap('Send', { by: sendLow });
     const a = find(answer, 25);
     if (!a) throw new Error(`no answer like ${answer} to "${t}". It shows: ${words().slice(0, 40).join(' | ')}`);
     return a.text || a.desc;
@@ -686,7 +686,7 @@ function thursday() {
     tap(/taken on|^(photo|image)\b.*\d/i, { sec: 60 }); // Android's own picker
     if (!find('Take the photo away', 30)) throw new Error(`the photo did not come back. It shows: ${words().slice(0, 40).join(' | ')}`);
     picture('2-photo-chosen');
-    tap('Send');
+    tap('Send', { by: sendLow });
     const key = !!find('Add your Claude key'), stays = !!pick(nodes(), 'Take the photo away');
     tap('Take the photo away');
     return { ok: key && stays && !pick(nodes(), 'Take the photo away'), detail: { key, stays } };
@@ -1167,7 +1167,7 @@ function watch() {
   step('a weigh-in and a meal logged in Aven are in Health Connect, once', () => {
     toTabs('Home');
     tap('Talk to the Coach');
-    for (const [t, answer] of [['I weigh 81.9 kg', /^(?!I weigh).*81\.9/i], ['60 g oats', /logged 60 g Oats/i]]) { tap(/^Ask your Coach/); type(t); tap('Send'); if (!find(answer, 25)) throw new Error(`no answer to "${t}"`); }
+    for (const [t, answer] of [['I weigh 81.9 kg', /^(?!I weigh).*81\.9/i], ['60 g oats', /logged 60 g Oats/i]]) { tap(/^Ask your Coach/); type(t); tap('Send', { by: sendLow }); if (!find(answer, 25)) throw new Error(`no answer to "${t}"`); }
     toWatch();
     tap(/^Send my weight and food/, { scroll: true });
     sleep(4000);
@@ -1200,13 +1200,13 @@ function watch() {
     tap('Talk to the Coach');
     tap(/^Ask your Coach/);
     type('150 g chicken breast and');
-    tap('Send');
+    tap('Send', { by: sendLow });
     const waits = !!find(/^And…\?/, 10) && !pick(nodes(), /^logged 150 g/i);
     picture('4-more-comes');
     sh('input keyevent KEYCODE_MOVE_END');
     sh(`input keyevent ${'KEYCODE_DEL '.repeat(4)}`);
     sleep(1000);
-    tap('Send');
+    tap('Send', { by: sendLow });
     const cooked = find(/^logged 150 g chicken/i, 25)?.text;
     tap('Weighed raw');
     const back = !!find('Weighed cooked', 15), raw = pick(nodes(), /^logged 150 g chicken/i)?.text;
@@ -1219,10 +1219,11 @@ function watch() {
     tap('Talk to the Coach');
     tap(/^Ask your Coach/);
     type('200 g skyr and 500 ml water');
-    tap('Send');
+    tap('Send', { by: sendLow });
     find(/^logged 500 ml water/i, 25);
     const each = new Set(nodes().filter((n) => n.desc === 'Undo').map((n) => n.y)).size;
-    tap('Undo');
+    // the newest one: an older one can lie under the top bar, where a tap does nothing
+    tap('Undo', { by: pickTop });
     const undone = !!find('Undone', 15);
     picture('4-one-of-two-undone');
     sh(`am force-stop ${PKG}`);
@@ -1252,8 +1253,9 @@ function watch() {
 // docs/coach/IN-APP.md, "The first talk". No key and no data. After every answer the next question has to stand on the
 // screen, above the keyboard, with a picture to look at: tidy tests of the logic never showed what a friend sees.
 const keyboardUp = () => /mInputShown=true/.test(sh('dumpsys input_method'));
-const sendTop = (all) => all.filter((x) => x.desc === 'Send').sort((a, b) => a.y - b.y)[0];
-const sendLow = (all) => all.filter((x) => x.desc === 'Send').sort((a, b) => b.y - a.y)[0];
+/** Two buttons say Send in the first talk: the wide one under the answers to tap, and the round one at the right end of the field. */
+const sendTop = (all) => all.filter((x) => x.desc === 'Send').sort((a, b) => a.x - b.x)[0];
+const sendLow = (all) => all.filter((x) => x.desc === 'Send').sort((a, b) => b.x - a.x)[0];
 
 function friends() {
   phoneReady();
@@ -1272,7 +1274,9 @@ function friends() {
     shot(String(next).slice(1, 40));
     if (!hit) throw new Error(`"${next}" never came. It shows: ${words().slice(0, 40).join(' | ')}`);
     const all = nodes(), at = all.filter((x) => hits(next, x.text)).at(-1), up = keyboardUp();
-    const wrong = [...(!at || at.y < 250 || at.y > screenH * (up ? 0.6 : 0.88) ? [`the question is out of sight (at ${at?.y} of ${screenH}, keyboard ${up ? 'up' : 'away'})`] : []),
+    // the ways out stand last: one of them behind the message field is a tap that opens the keyboard instead (3c63da02, and the OnePlus)
+    const field = all.filter((x) => x.field).at(-1), last = all.filter((x) => /^(?:Skip this one|Just start|Spring den over|Bare gå i gang)/.test(x.desc || x.text)).sort((a, b) => a.y - b.y).at(-1);
+    const wrong = [...(taps && field && last && last.y > field.y - 80 ? [`"${last.desc || last.text}" is behind the message field (at ${last.y}, the field at ${field.y})`] : []), ...(!at || at.y < 250 || at.y > screenH * (up ? 0.6 : 0.88) ? [`the question is out of sight (at ${at?.y} of ${screenH}, keyboard ${up ? 'up' : 'away'})`] : []),
       ...(taps && up ? ['the keyboard hides the answers to tap'] : []), ...(all.some((x) => /Claude key|sk-ant/i.test(`${x.text} ${x.desc}`)) ? ['a form for a key'] : [])];
     if (wrong.length) throw new Error(wrong.join('; '));
     return at.text;
@@ -1358,7 +1362,7 @@ function friends() {
     [{ type: 'I am 90 kg and want to lose 10 kg before summer, I stopped playing football because of my knee and now I sit at a desk all day' }, /What should I call you\?$/, { taps: false }],
     [{ type: 'Mikkel, but everyone calls me mik' }, /^Hi Mik\. What do you do now/],
     [{ type: 'what is a superset' }, /What do you do now/],
-    ['Just start, ask me the rest another day', /Where will you train\?$/],
+    ['Just start, the rest later', /Where will you train\?$/],
     ['In a gym', /Here is your first week/],
     ['Put it in', /^You.re set\. First up:/],
   ]);

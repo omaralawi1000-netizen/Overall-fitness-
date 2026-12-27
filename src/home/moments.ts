@@ -342,14 +342,19 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       const pill = k < 0 ? sessionRow(s) : next(at('training')), min = s.workout?.minutes.value ?? s.practice?.minutes.value ?? undefined;
       if (s.workout) {
         const star = standout(d.t, s.workout.id), rec = star?.kind === 'record' ? star.record : undefined, extra = rec?.kind === 'kg' && d.t.info(rec.exerciseId).logType === 'bodyweightReps', lift = rec?.kind === 'kg' && !extra ? rec.exerciseId : undefined;
-        const entry = s.workout.lifts.find((l) => l.exerciseId === lift) ?? s.workout.lifts.find((l) => l.sets.some((q) => q.kg) && d.t.info(l.exerciseId).logType === 'weightReps');
-        const top = entry && [...entry.sets].filter((q) => q.kg).sort((a, b) => b.kg! - a.kg! || (b.reps ?? 0) - (a.reps ?? 0))[0], x = entry && d.t.info(entry.exerciseId);
+        // the number is the lift the words are about: "A new best today" stood over another one's (OnePlus, 27 Dec)
+        const entry = s.workout.lifts.find((l) => l.exerciseId === rec?.exerciseId && d.t.info(l.exerciseId).logType === 'weightReps' && l.sets.some((q) => q.kg)) ?? s.workout.lifts.find((l) => l.sets.some((q) => q.kg) && d.t.info(l.exerciseId).logType === 'weightReps');
+        const heaviest = entry && [...entry.sets].filter((q) => q.kg).sort((a, b) => b.kg! - a.kg! || (b.reps ?? 0) - (a.reps ?? 0))[0], x = entry && d.t.info(entry.exerciseId);
+        // more reps at a lighter weight can be the best of the day: then that set
+        const top = rec && rec.kind !== 'kg' && rec.kg && rec.exerciseId === x?.id ? { kg: rec.kg, reps: rec.kind === 'reps' ? rec.value : rec.reps } : heaviest;
+        const count = rec?.kind === 'reps' && d.t.info(rec.exerciseId).logType !== 'weightReps' ? `: ${num(d, rec.value)} reps` : '';
         const called = nameless(s.name) ? cap(s.text) : s.name, best = rec?.previous ? kilos(d, rec.previous) : '';
         const head = lift ? turn(d.t.workouts.length, [L('That’s your best yet.', 'Det er din bedste til dato.'), ...(best ? [L(`Your best yet, up from ${best}.`, `Din bedste til dato, op fra ${best}.`)] : [])]) : extra ? L(`A new best on ${liftName(d, d.t.info(rec!.exerciseId))}: +${kilos(d, rec!.value)} ${d.unit}.`, `Ny rekord i ${liftName(d, d.t.info(rec!.exerciseId))}: +${kilos(d, rec!.value)} ${d.unit}.`) : star?.kind === 'moreKilos' ? L(`${kilos(d, star.kilos)} ${d.unit} more than last time.`, `${kilos(d, star.kilos)} ${d.unit} mere end sidst.`) : star?.kind === 'back' ? L('Good to have you back.', 'Godt at have dig tilbage.')
-          : star?.kind === 'moreReps' ? L('More reps than last time.', 'Flere gentagelser end sidst.') : star?.kind === 'record' ? L('A new best today.', 'En ny rekord i dag.') : L(`That’s ${s.text} done.`, `${called} er klaret.`);
+          : star?.kind === 'moreReps' ? L('More reps than last time.', 'Flere gentagelser end sidst.') : rec ? L(`A new best on ${liftName(d, d.t.info(rec.exerciseId))}${count}.`, `Ny rekord i ${liftName(d, d.t.info(rec.exerciseId))}${count}.`) : L(`That’s ${s.text} done.`, `${called} er klaret.`);
         // the name once: the head may have said it already
         const named = head.includes(s.text) || head.includes(called), took = min ? named ? L(` It took ${lengthOf(d, min)}.`, ` Det tog ${lengthOf(d, min)}.`) : L(` ${called} took ${lengthOf(d, min)}.`, ` ${called} tog ${lengthOf(d, min)}.`) : '';
         const say = [head + took, head];
+        if (rec && count) return { n: num(d, rec.value), u: 'reps', l: liftLabel(d, d.t.info(rec.exerciseId)), say, pill };
         if (top && x) {
           const history = (d.t.byLift.get(x.id) ?? []).filter((e) => e.workout.id !== s.workout!.id && e.sets.some((q) => q.kg)).reverse().map((e) => ({ kg: Math.max(...e.sets.map((q) => q.kg ?? 0)), day: e.workout.day }));
           const past = aimPast(d, { x, kg: top.kg!, kind: 'hold', past: history });

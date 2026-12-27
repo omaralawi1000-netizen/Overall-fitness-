@@ -103,7 +103,7 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
   if (!said && p.kg > 0 && info.logType === 'bodyweightReps' && !c.records.some((r) => r.kind === 'set' && !r.deleted && (r.done?.kg || r.planned?.kg) && c.records.some((x) => x.id === r.slotId && x.kind === 'slot' && x.exerciseId === id)))
     return { why: `${exerciseName(info, 'en')} is next and has no weight: say which exercise the ${p.kg} kg was` };
   const one = { type, ...(p.kg > 0 ? { kg: p.kg, unit: 'kg' as const } : {}), reps: p.reps };
-  const label = `${exerciseName(info, lang)}, ${type === 'warmup' ? (da ? 'opvarmning ' : 'warm-up ') : ''}${p.sets > 1 ? `${p.sets} ${da ? 'sæt' : 'sets'} · ` : ''}${p.kg > 0 ? `${fmtNum(p.kg, lang, 2)} kg × ` : ''}${p.reps}${p.kg > 0 ? '' : ' reps'}`;
+  const label = `${exerciseName(info, lang)}, ${type === 'warmup' ? (da ? 'opvarmning ' : 'warm-up ') : ''}${p.sets > 1 ? `${p.sets} ${da ? 'sæt' : 'sets'} · ` : ''}${p.kg > 0 ? `${info.logType === 'bodyweightReps' ? '+' : ''}${fmtNum(p.kg, lang, 2)} kg × ` : ''}${p.reps}${p.kg > 0 ? '' : ' reps'}`;
   if (fix) {
     const session = open ?? finishedOn(c.records, p.day, dayStart);
     const done = session ? setsOf(c.records, session.id).filter((g) => g.slot.exerciseId === id).flatMap((g) => g.sets).filter((s) => s.done && (type === 'working' || s.type === 'warmup')).sort((a, b) => a.done!.at - b.done!.at || a.order - b.order).slice(-p.sets) : [];

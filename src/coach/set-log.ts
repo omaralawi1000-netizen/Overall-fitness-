@@ -45,7 +45,7 @@ export function checkedSetLog(records: AnyRecord[], p: SetLog, now: number, da: 
   if (p.entered) done.entered = p.entered;
   else delete done.entered;
   const name = (da && def.nameDa) || def.name;
-  const weight = kg === undefined ? '' : kg.toLocaleString(da ? 'da-DK' : 'en-GB') + (def.logType === 'assisted' ? (da ? ' kg hjælp × ' : ' kg assistance × ') : ' kg × ');
+  const weight = kg === undefined ? '' : (def.logType === 'bodyweightReps' ? '+' : '') + kg.toLocaleString(da ? 'da-DK' : 'en-GB') + (def.logType === 'assisted' ? (da ? ' kg hjælp × ' : ' kg assistance × ') : ' kg × ');
   const label = `${name}, ${set.type === 'warmup' ? (da ? 'opvarmning' : 'warm-up') : da ? 'sæt' : 'set'} ${shownNumber(records, set)} · ${weight}${p.reps} ${da ? 'gentagelser' : 'reps'}`;
   const ops: Op[] = [{ op: 'update', id: session.id, ifRev: session.rev, set: {} }, ...(set.done ? [] : cameBack(records, session, now).ops),
     { op: 'update', id: slot.id, ifRev: slot.rev, set: {} }, { op: 'update', id: set.id, ifRev: set.rev, set: { done } }];
@@ -62,15 +62,15 @@ export function liftIn(records: AnyRecord[], said: string, now: number): string 
   return got && 'id' in got ? got.id : undefined;
 }
 
-/** "92.5 kg × 6", "8 reps" */
-export const inWords = (d: Pick<SetDone, 'kg' | 'reps' | 'entered'>, lang: 'en' | 'da') => {
+/** "92.5 kg × 6", "8 reps"; `plus`: on top of their own weight, "+25 kg × 6" */
+export const inWords = (d: Pick<SetDone, 'kg' | 'reps' | 'entered'>, lang: 'en' | 'da', plus = false) => {
   const weight = d.entered ? `${fmtNum(d.entered.value, lang, 1)} lb` : d.kg ? `${fmtNum(d.kg, lang, 2)} kg` : '';
-  return weight ? `${weight} × ${d.reps}` : `${d.reps} reps`;
+  return weight ? `${plus ? '+' : ''}${weight} × ${d.reps}` : `${d.reps} reps`;
 };
 /** A number that is far from what he lifts is asked about with what it is compared with, and never refused: a new best is
  * the worst moment for that (OnePlus, 27 Dec: "Bench 95 x 8"). */
-export function setDoubt(said: Pick<SetDone, 'kg' | 'reps' | 'entered'>, last: { kg?: number }, name: string, lang: 'en' | 'da', sets = 1): string {
-  const da = lang === 'da', what = `${sets > 1 ? `${sets} ${da ? 'sæt' : 'sets'} ` : ''}${inWords(said, lang)}`;
+export function setDoubt(said: Pick<SetDone, 'kg' | 'reps' | 'entered'>, last: { kg?: number }, name: string, lang: 'en' | 'da', sets = 1, plus = false): string {
+  const da = lang === 'da', what = `${sets > 1 ? `${sets} ${da ? 'sæt' : 'sets'} ` : ''}${inWords(said, lang, plus)}`;
   if (said.kg && last.kg && Math.abs(said.kg - last.kg) > 0.01) {
     const kg = (x: number) => fmtNum(x, lang, 2), more = said.kg > last.kg;
     return da ? `${kg(said.kg)} kg er meget ${more ? 'mere' : 'mindre'} end dine sidste ${kg(last.kg)} i ${name}. Skal jeg logge ${what}?` : `${kg(said.kg)} kg is a lot ${more ? 'more' : 'less'} than your last ${kg(last.kg)} on ${name}. Shall I log ${what}?`;
@@ -151,11 +151,11 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   const mine = sessions.flatMap((s) => setsOf(records, s.id)).find((g) => g.slot.id === row.slotId)?.sets ?? [], before = mine.filter((s) => s.done && s.type === row.type && s.id !== row.id).sort((a, b) => b.done!.at - a.done!.at || b.order - a.order)[0]?.done;
   const known = [row.done, before, row.planned].filter((x) => x?.kg || x?.reps), odd = known.length ? known.map((x) => guardSet(cmd, x!)) : [guardSet(cmd, {})];
   if (odd.every(Boolean)) {
-    const lang = da ? 'da' : 'en', def = exercise(records, records.flatMap((r) => (r.kind === 'slot' && r.id === row.slotId ? [r.exerciseId] : []))[0]), name = def ? exerciseName(exerciseInfo(def.id, records), lang) : '';
+    const lang = da ? 'da' : 'en', def = exercise(records, records.flatMap((r) => (r.kind === 'slot' && r.id === row.slotId ? [r.exerciseId] : []))[0]), name = def ? exerciseName(exerciseInfo(def.id, records), lang) : '', plus = def?.logType === 'bodyweightReps';
     const last = { kg: known.find((x) => x?.kg)?.kg }, slip = kg && last.kg ? [kg / 10, kg * 10].find((x) => Math.abs(x - last.kg!) <= 0.25 * last.kg!) : undefined;
     const meant: SetLog = slip ? { ...proposal, kg: Math.round(slip * 100) / 100 } : proposal;
     if (slip) delete meant.entered;
-    return { say: slip ? (da ? `Mente du ${inWords(meant, 'da')}? Dine sidste i ${name} var ${fmtNum(last.kg!, 'da', 2)} kg.` : `Did you mean ${inWords(meant, 'en')}? Your last on ${name} was ${fmtNum(last.kg!, 'en', 2)} kg.`) : setDoubt({ ...proposal, at: now } as SetDone, odd.some((x) => x?.kg) ? last : {}, name, lang), actions: [{ how: 'offer', ...meant }] };
+    return { say: slip ? (da ? `Mente du ${inWords(meant, 'da', plus)}? Dine sidste i ${name} var ${fmtNum(last.kg!, 'da', 2)} kg.` : `Did you mean ${inWords(meant, 'en', plus)}? Your last on ${name} was ${fmtNum(last.kg!, 'en', 2)} kg.`) : setDoubt({ ...proposal, at: now } as SetDone, odd.some((x) => x?.kg) ? last : {}, name, lang, 1, plus), actions: [{ how: 'offer', ...meant }] };
   }
   return { say: da ? 'Sættet er gemt.' : 'Set saved.', actions: [{ how: 'do', ...proposal }] };
 }

@@ -19,6 +19,8 @@ export type Pressed = Action;
 export const PILL = { height: 64, above: 12 };
 const YOU = { en: 'You and settings', da: 'Dig og indstillinger' };
 const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** The week's widget is its figures, and what is read is the same: "17 done this week" was said of a picture with two (OnePlus, 27 Dec). */
+const weekSaid = ({ week, lang }: HomeDay) => week.rows.map((r) => `${r.day && `${r.day}: `}${r.name}${r.state === 'done' ? (lang === 'da' ? ', klaret' : ', done') : ''}`).join('. ') || week.none;
 
 export function Spoken({ day, at, layer, plain, tone, onPress, onYou }: {
   day: HomeDay | null; at: number; layer: PageLayer; plain: boolean; tone: Tone; onPress: (p: Pressed, at: MomentKey) => void; onYou: () => void;
@@ -37,7 +39,7 @@ export function Spoken({ day, at, layer, plain, tone, onPress, onYou }: {
   const you = button('you', YOU[lang], { ...box(W - 62, insets.top + 13, 48, 48), alignItems: 'center', justifyContent: 'center' }, onYou, <Icon name="you" color={g.ink} size={25} />);
   if (!day || !m) return you;
   // the widgets lie over the moment, and are read instead of it
-  if (layer && layer !== 'past') return <>{[flat(`${day.week.t}. ${day.week.say[0] ?? day.week.none}`), ...Object.values(day.cards).map((c) => flat(`${c.t}. ${c.v} ${c.s}`))].map((x, i) => say(`w${i}`, x, box(14, top + 60 + i * 56, W - 28, 52)))}</>;
+  if (layer && layer !== 'past') return <>{[flat(`${day.week.t}. ${weekSaid(day)}`), ...Object.values(day.cards).map((c) => flat(`${c.t}. ${c.v} ${c.s}`))].map((x, i) => say(`w${i}`, x, box(14, top + 60 + i * 56, W - 28, 52)))}</>;
   const pill = m.pill, b = pill?.b;
   return (
     <>

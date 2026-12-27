@@ -64,20 +64,25 @@ export function fullSet(records: AnyRecord[], context: SetContext, text: string,
   const row = (id: string, sets: number, reps: number, kg = 0) => ({ name: 'log_sets' as const, exercise: id, sets, reps, kg, day: today });
   /** the heaviest working set a lift has had, today or last time or in the plan: a warm-up lies under it */
   const top = (g: Group) => Math.max(0, ...g.sets.filter((s) => s.type === 'working').flatMap((s) => [s.planned?.kg ?? 0, s.done?.kg ?? 0]), ...lastTime(records, g.slot.exerciseId, open[0].id, blockOf(records, g.slot)).map((s) => s.kg ?? 0));
+  const bodily = (g: Group) => exerciseInfo(g.slot.exerciseId, records).logType === 'bodyweightReps';
   /** nothing left of that lift: one more is asked about, by its name and with what comes next */
   const extra = (g: Group, d: Pick<SetDone, 'kg' | 'reps' | 'entered'>): ModelReply => {
     const after = groups.find((x) => x.slot.id === slot?.slot.id && x.slot.id !== g.slot.id && left(x)), name = nameOf(g.slot.exerciseId);
-    return reply(`Every ${name} set is done${after ? `, next is ${nameOf(after.slot.exerciseId)}` : ''}. Shall I log one more ${name}, ${inWords(d, 'en')}?`,
-      `Alle sæt i ${name} er taget${after ? `, næste er ${nameOf(after.slot.exerciseId)}` : ''}. Skal jeg logge et mere i ${name}, ${inWords(d, 'da')}?`, [{ how: 'offer', ...row(g.slot.exerciseId, 1, d.reps!, d.kg) }]);
+    return reply(`Every ${name} set is done${after ? `, next is ${nameOf(after.slot.exerciseId)}` : ''}. Shall I log one more ${name}, ${inWords(d, 'en', bodily(g))}?`,
+      `Alle sæt i ${name} er taget${after ? `, næste er ${nameOf(after.slot.exerciseId)}` : ''}. Skal jeg logge et mere i ${name}, ${inWords(d, 'da', bodily(g))}?`, [{ how: 'offer', ...row(g.slot.exerciseId, 1, d.reps!, d.kg) }]);
   };
   const again = (d: Pick<SetDone, 'kg' | 'reps' | 'entered'>) => (!just ? undefined : left(just.g) ? one(d, just.g.slot.exerciseId) : d.reps ? extra(just.g, d) : undefined);
+  /** reps alone, on a lift nobody knows a weight for yet (OnePlus, 27 Dec: "8 reps" on a new exercise): the weight is all that is missing */
+  const noWeight = (reps: string): ModelReply | undefined => (!noKey || !slot || !left(slot) || !['weightReps', 'assisted'].includes(exerciseInfo(slot.slot.exerciseId, records).logType) ? undefined
+    : reply(`What weight was that on ${nameOf(slot.slot.exerciseId)}? Say it with the reps, like “20 kg for ${reps}”.`, `Hvilken vægt var det i ${nameOf(slot.slot.exerciseId)}? Sig den med gentagelserne, f.eks. “20 kg for ${reps}”.`));
   /** each number of reps, and how many sets of it */
   const several = (reps: [reps: number, sets: number][], kg = up?.kg): ModelReply | undefined => {
-    if (!slot || effort || (kg === undefined && !free)) return;
+    if (!slot || effort) return;
+    if (kg === undefined && !free) return noWeight(reps.flatMap(([n, sets]) => Array<number>(sets).fill(n)).join(', '));
     const id = slot.slot.exerciseId, acts = reps.map(([n, sets]) => row(id, sets, n, kg));
     if (kg === undefined || near(kg) || (!planned.length && !free)) return reply('Sets saved.', 'Sættene er gemt.', acts.map((a) => ({ how: 'do', ...a })));
     // far from what he lifts: the Coach finds out what it was, and without one it's asked here
-    return noKey && acts.length === 1 ? reply(setDoubt({ kg, reps: reps[0][0] }, last ?? { kg: planned[0] }, nameOf(id), 'en', reps[0][1]), setDoubt({ kg, reps: reps[0][0] }, last ?? { kg: planned[0] }, nameOf(id), 'da', reps[0][1]), [{ how: 'offer', ...acts[0] }]) : undefined;
+    return noKey && acts.length === 1 ? reply(setDoubt({ kg, reps: reps[0][0] }, last ?? { kg: planned[0] }, nameOf(id), 'en', reps[0][1], free), setDoubt({ kg, reps: reps[0][0] }, last ?? { kg: planned[0] }, nameOf(id), 'da', reps[0][1], free), [{ how: 'offer', ...acts[0] }]) : undefined;
   };
   /** a warm-up is for the lift he is at, or was just at: one with weight on it, and more than this */
   const warmUp = (reps: number, kg: number): ModelReply => {
@@ -107,8 +112,15 @@ export function fullSet(records: AnyRecord[], context: SetContext, text: string,
   // every set of it is done, and he did one more: with its name that is clear, without it's asked
   if (slot && !effort && cmd.kg !== undefined && !left(slot) && !slot.sets.some((s) => !s.done && !s.skipped && !s.trimmed)) return lift ? several([[cmd.reps, 1]], cmd.kg) : near(cmd.kg) ? extra(slot, cmd) : undefined;
   // a weight on something done without any is more likely another lift
-  if (free && !lift && !said.includes('+') && cmd.kg !== undefined && slot && !top(slot)) return reply(`${nameOf(slot.slot.exerciseId)} is next, and that one has no weight. Shall I log it with ${inWords(cmd, 'en')}? For another exercise, say its name too.`, `${nameOf(slot.slot.exerciseId)} er den næste, og den er uden vægt. Skal jeg logge den med ${inWords(cmd, 'da')}? Var det en anden øvelse, så sig navnet med.`, [{ how: 'offer', ...row(slot.slot.exerciseId, 1, cmd.reps, cmd.kg) }]);
+  if (free && !lift && !said.includes('+') && cmd.kg !== undefined && slot && !top(slot)) return reply(`${nameOf(slot.slot.exerciseId)} is next, and that one has no weight. Shall I log it with ${inWords(cmd, 'en', true)}? For another exercise, say its name too.`, `${nameOf(slot.slot.exerciseId)} er den næste, og den er uden vægt. Skal jeg logge den med ${inWords(cmd, 'da', true)}? Var det en anden øvelse, så sig navnet med.`, [{ how: 'offer', ...row(slot.slot.exerciseId, 1, cmd.reps, cmd.kg) }]);
   if (cmd.kg === undefined && slot && last && !effort && cmd.reps <= 50 && !slot.sets.some((s) => !s.done && !s.skipped && !s.trimmed)) return lift ? several([[cmd.reps, 1]], last.kg) : extra(slot, { ...last, reps: cmd.reps });
-  if (cmd.kg === undefined) return up && (up.kg !== undefined || free) && cmd.reps <= 50 ? one({ ...up, reps: cmd.reps }) : undefined;
+  if (cmd.kg === undefined) {
+    if (cmd.reps > 50) return;
+    // "12 pull ups", by its name: with the belt only when it is on today, and for about as many as it was meant for
+    const belt = free && lift ? last ?? set?.planned : undefined;
+    if (free && lift && up?.kg && !(belt?.kg && cmd.reps <= (belt.reps ?? 0) + 2)) return { text: `${words({ reps: cmd.reps })}${effort}`, lift };
+    if (up?.kg === 0) return several([[cmd.reps, 1]]);
+    return up && (up.kg !== undefined || free) ? one({ ...up, reps: cmd.reps }) : noWeight(String(cmd.reps));
+  }
   return one(cmd);
 }

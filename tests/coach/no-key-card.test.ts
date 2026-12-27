@@ -12,6 +12,16 @@ const engines: Engine[] = [];
 afterEach(() => engines.splice(0).forEach((e) => e.close()));
 
 const planned = (n: number, p: { kg?: number; reps: number }) => Array.from({ length: n }, () => ({ planned: p }));
+/** a workout of these, under way */
+const gym = async (slots: Parameters<typeof startSession>[0]['slots'], before?: typeof slots, lang?: 'da') => {
+  const p = await phone({ gym: false, ...(lang ? { lang } : {}) });
+  if (before) {
+    const { ops } = startSession({ id: 'old', now: p.c.now() - 7 * 86_400_000, day: '2026-10-26', name: 'Before', slots: before }), at = p.c.now() - 7 * 86_400_000 + 3_600_000;
+    await p.e.commit({ type: 'old', label: 'Before', ops: ops.map((o) => (o.op !== 'create' ? o : o.record.kind === 'set' ? { ...o, record: { ...o.record, done: { ...o.record.planned, at } } } : o.record.kind === 'session' ? { ...o, record: { ...o.record, state: 'finished', endedAt: at } } : o)) as Op[] });
+  }
+  await p.e.commit({ type: 'start', label: 'Start', ops: startSession({ id: 's', now: p.c.now(), day: '2026-11-02', name: 'Today', slots }).ops });
+  return p;
+};
 async function phone(o: { gym?: false; seed?: Op[]; lang?: 'en' | 'da' } = {}) {
   const { e, c } = await fresh(); engines.push(e);
   await e.commit({ type: 'seed', label: 'Seed', source: 'system', ops: [{ op: 'create', record: { id: 'neck', kind: 'exercise', name: 'Neck bridge', muscles: ['core'], equipment: ['bodyweight'], movement: 'core', logType: 'bodyweightReps', instructions: [] } } as unknown as Op, ...(o.seed ?? [])] });
@@ -32,7 +42,7 @@ async function phone(o: { gym?: false; seed?: Op[]; lang?: 'en' | 'da' } = {}) {
   const sets = () => (e.allRecords().filter((r) => r.kind === 'set' && !r.deleted) as WorkSet[]).filter((s) => s.done).sort((a, b) => a.done!.at - b.done!.at)
     .map((s) => { const slot = e.get<'slot'>(s.slotId)!; return `${slot.exerciseId}${s.type === 'warmup' ? ' warm-up' : ''} ${s.done!.kg ?? '-'}x${s.done!.reps}`; });
   const foods = () => (e.allRecords().filter((r) => r.kind === 'food' && !r.deleted) as FoodLog[]).map((f) => `${f.name} ${f.grams}`);
-  return { e, say, all, sets, foods };
+  return { c, e, say, all, sets, foods };
 }
 
 describe('sets, in a pair of exercises', () => {
@@ -150,5 +160,45 @@ describe('their own food first', () => {
     const at = (r: { did: string[] }) => r.did.map((x) => (/water/u.test(x) ? 'water' : 'food'));
     expect(at(await p.say('200 g skyr and 500 ml water'))).toEqual(['food', 'water']);
     expect(at(await p.say('300 ml water and 100 g blueberries'))).toEqual(['water', 'food']);
+  });
+});
+
+describe('sets, what the phone fills in by itself', () => {
+  const lift = (exerciseId: string, sets: ReturnType<typeof planned>) => ({ exerciseId, restSec: 90, sets });
+  it('reps alone on a lift without a known weight: the weight is asked for, one set or three', async () => {
+    const p = await gym([lift('leg-press', planned(3, { reps: 12 }))]);
+    for (const x of ['8 reps', '8', 'leg press 8 reps']) expect((await p.say(x)).said).toBe('What weight was that on Leg Press? Say it with the reps, like “20 kg for 8”.');
+    expect((await p.say('12, 12, 10')).said).toBe('What weight was that on Leg Press? Say it with the reps, like “20 kg for 12, 12, 10”.');
+    expect(p.sets()).toEqual([]);
+    await p.say('65 kg for 12, 12, 10');
+    expect(p.sets()).toEqual(['leg-press 65x12', 'leg-press 65x12', 'leg-press 65x10']);
+    // known now: from here the reps are enough
+    const q = await gym([lift('leg-press', planned(3, { kg: 65, reps: 12 }))]);
+    await q.all('8 reps', 'leg press 9 reps');
+    expect(q.sets()).toEqual(['leg-press 65x8', 'leg-press 65x9']);
+    // stands there at nothing: one set and three are saved the same way
+    const r = await gym([lift('leg-press', planned(4, { kg: 0, reps: 12 }))]);
+    await r.all('8 reps', '12, 12, 10');
+    expect(r.sets().map((x) => x.split(' ')[1])).toEqual(['-x8', '-x12', '-x12', '-x10']);
+  });
+  it('"12 pull ups" has no belt from last time in it; the belt on today stays on, and a receipt has its plus', async () => {
+    const belt = [lift('pull-up', planned(3, { kg: 25, reps: 6 }))], open = [lift('pull-up', planned(3, { reps: 8 }))];
+    const p = await gym(open, belt);
+    expect((await p.say('12 pull ups')).did.join()).toMatch(/set 1 · 12 reps$/u);
+    expect(p.sets().at(-1)).toBe('pull-up -x12');
+    const q = await gym(belt);
+    expect((await q.say('6 pull ups')).did.join()).toMatch(/\+25 kg × 6 reps$/u);
+    expect((await q.say('12 pull ups')).did.join()).toMatch(/ 12 reps$/u);
+    expect((await q.say('pull ups 2 sets of 25 kg for 5')).did.join()).toContain('+25 kg × 5');
+  });
+  it('"same again" straight after the last set of a lift, without a pair: one more is asked about', async () => {
+    const p = await gym([lift('deadlift', planned(1, { kg: 117.5, reps: 5 })), lift('leg-press', planned(3, { kg: 65, reps: 12 }))]);
+    await p.say('120 x 5');
+    const r = await p.say('same again');
+    expect([r.said, r.offers.length]).toEqual([expect.stringMatching(/^Every .*Deadlift set is done, next is Leg Press\. Shall I log one more .*Deadlift, 120 kg × 5\?$/u), 1]);
+    // the very last set of the workout too
+    const q = await gym([lift('deadlift', planned(1, { kg: 117.5, reps: 5 }))]);
+    await q.say('120 x 5');
+    expect((await q.say('same again')).said).toMatch(/^Every .*Deadlift set is done\. Shall I log one more/u);
   });
 });
