@@ -54,7 +54,7 @@ export function Spoken({ day, at, layer, plain, tone, line, read, onAct, onPress
   })}</>;
   // the widgets lie over the moment, and are read instead of it
   if (layer && layer !== 'past') return <>{done}{[flat(`${day.week.t}. ${day.week.say[0] ?? day.week.none}`), ...Object.values(day.cards).map((c) => flat(`${c.t}. ${c.v} ${c.s}`))].map((x, i) => say(`w${i}`, x, box(14, top + 60 + i * 56, W - 28, 52)))}</>;
-  const pill = m.pill, b = pill?.b, number = flat(`${m.n} ${m.u} ${m.l}`), under = pill && flat(`${pill.t1}. ${pill.t2}${pill.right ? `. ${pill.right}` : ''}`), pillAt = box(28, pillY + 12, W - 140, 40);
+  const pill = m.pill, b = pill?.b, number = flat(`${m.n.replace(/^(\d+):0?(\d+)$/, (_, h: string, min: string) => `${h} ${lang === 'da' ? 't' : 'h'} ${min}`)} ${m.u} ${m.l}`), under = pill && flat(`${pill.t1}. ${pill.t2}${pill.right ? `. ${pill.right}` : ''}`), pillAt = box(28, pillY + 12, W - 140, 40);
   return (
     <>
       {say('date', day.date, box(24, top, W - 100, 34), s.small)}

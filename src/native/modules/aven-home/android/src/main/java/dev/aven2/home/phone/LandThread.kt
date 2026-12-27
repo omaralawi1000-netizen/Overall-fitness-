@@ -66,7 +66,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   private val waiting = LandInput(); private val input = LandInput(); private var fresh = false; private var asked = false; private var meant = 0L   // (these three under the lock of waiting)
   private lateinit var display: EGLDisplay; private lateinit var config: EGLConfig; private var context: EGLContext = EGL14.EGL_NO_CONTEXT; private var idle: EGLSurface = EGL14.EGL_NO_SURFACE; private var window: EGLSurface = EGL14.EGL_NO_SURFACE
   private var w = 0; private var h = 0; private var gl: Gl? = null; private var land: Land? = null; private var frost: Frost? = null; private lateinit var clock: Choreographer; private var ticking = false
-  private var lastHand = 0L; private var last = 0L; private var lastAt = 0L; private var stale = false; private var began = 0L; private var whole = false; private var first = true; private var shown = true; private var awake = true
+  private var lastHand = 0L; private var last = 0L; private var lastAt = 0L; private var stale = false; private var began = 0L; private var whole = false; private var first = true; private var shown = true; private var awake = true; /** nothing has been drawn on this surface yet. */ private var bare = true
   /** Measure how long the chip needs for a picture. */
   @Volatile var measure = false
   private var watch: Watch? = null
@@ -96,9 +96,11 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   /** The screen has come to rest: from its next picture on the land lives by itself. (Otherwise it waits first, in case the screen was only late.) */
   fun goOn() = run { lastHand = 0L; awake = true; tick() }
   fun surface(s: Surface, width: Int, height: Int, points: Float, density: Float) = run {
-    if (window == EGL14.EGL_NO_SURFACE || width != w || height != h) { drop(); window = EGL14.eglCreateWindowSurface(display, config, s, intArrayOf(EGL14.EGL_NONE), 0) }
+    if (window == EGL14.EGL_NO_SURFACE || width != w || height != h) { drop(); window = EGL14.eglCreateWindowSurface(display, config, s, intArrayOf(EGL14.EGL_NONE), 0); bare = true }
     w = width; h = height; current(window); land?.size(w, h, points, density); if (glassBehind && Build.VERSION.SDK_INT >= 33) { if (frost?.w != w || frost?.h != h) { frost?.close(); frost = Frost(w, h) } }; awake = true; picture(0); tick()
   }
+  /** Coming back from another app the phone waits with showing Home until the place stands on it, or it would be black for a moment. (At the very first start a still stands there.) */
+  fun fill(drawn: Runnable) { if (!on.post { try { safely { if (bare && !first) { land?.holds = true; picture(0, all = true, unseen = true) } } } finally { drawn.run() } }) drawn.run() }
   /** Returns when the land has let go of the surface. */
   fun gone() { val d = CountDownLatch(1); if (on.post { drop(); d.countDown() }) d.await(1, TimeUnit.SECONDS) }
   /** Off the screen: nothing is drawn. */
@@ -145,7 +147,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     val time = watch?.takeIf { measure }?.begin() ?: false
     if (!l.frame(begun / 1e6, input)) { if (time) watch?.end(); return }   // its pictures or its programs aren't there yet: again in the next beat
     if (time) watch?.end()
-    if (!l.hid) { if (at > begun) EGLExt.eglPresentationTimeANDROID(display, window, at); if (!EGL14.eglSwapBuffers(display, window)) { lost(); return } }
+    if (!l.hid) { if (at > begun) EGLExt.eglPresentationTimeANDROID(display, window, at); if (!EGL14.eglSwapBuffers(display, window)) { lost(); return }; bare = false }
     last = begun; lastAt = at; whole = !l.hid && input.holeN == 0; val f = frost; if (!all && f != null && Build.VERSION.SDK_INT >= 33) { if (l.again || (stale && !input.glassOnly)) { f.draw(l); stale = false } else stale = true }   // every second time, and best when the picture itself cost little
     if (first) { first = false; told.drawn(true) } else told.drawn(false)
     if (measure) told.picture(begun, System.nanoTime(), watch?.read() ?: 0L)

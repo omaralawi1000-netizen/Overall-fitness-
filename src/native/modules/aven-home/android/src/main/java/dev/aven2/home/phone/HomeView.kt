@@ -110,10 +110,13 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
 
   init {
     clipChildren = false; setWillNotDraw(true); land.rim = parts.look.glass("blurRim"); screen.stage.clear = false; screen.stage.lit = false
-    surface.holder.setFormat(PixelFormat.RGBX_8888); surface.holder.addCallback(object : SurfaceHolder.Callback {
+    surface.holder.setFormat(PixelFormat.RGBX_8888); if (Build.VERSION.SDK_INT >= 34) surface.setSurfaceLifecycle(SurfaceView.SURFACE_LIFECYCLE_FOLLOWS_ATTACHMENT)   // (what was drawn last stays while he is in another app)
+    surface.holder.addCallback(object : SurfaceHolder.Callback2 {
       override fun surfaceCreated(h: SurfaceHolder) {}
       override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) { land.surface(h.surface, w, hh, w / density, density); wake() }
       override fun surfaceDestroyed(h: SurfaceHolder) = land.gone()
+      override fun surfaceRedrawNeeded(h: SurfaceHolder) {}
+      override fun surfaceRedrawNeededAsync(h: SurfaceHolder, drawn: Runnable) = land.fill(drawn)
     })
     for (v in listOfNotNull(surface, glass?.under, words, faces, glass?.front, front, glass?.bar, top, glass?.over, page, last, glass?.small, small)) addView(v)
     for (q in screen.words.below) words.addView(PieceView(q)); for (q in screen.onBar) top.addView(PieceView(q)); last.addView(PieceView(screen.plus)); small.addView(PieceView(screen.note)); small.addView(PieceView(screen.small)); small.addView(PieceView(screen.small.digits)); screen.stage.feel = { if (it > 0) performHapticFeedback(if (it > 5) HapticFeedbackConstants.VIRTUAL_KEY else HapticFeedbackConstants.CLOCK_TICK) }

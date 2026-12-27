@@ -99,13 +99,16 @@ export function TrainScreen() {
   // a day with only a sport on it is no rest day: the home and Your week say the sport too
   const sports = useMemo(() => plannedPractices(d.records, d.today), [d.records, d.today]);
   const left = sports.filter((p) => !p.loggedId), names = (l: typeof sports) => l.map((p) => sportName(p.type)).join(', ');
+  // the card leaves once the workout lies over all of this, not while it is still on its way up
+  const open = !!d.open, [away, setAway] = useState(open);
+  useEffect(() => { const wait = setTimeout(() => setAway(open), open ? 700 : 0); return () => clearTimeout(wait); }, [open]);
   const routines = useMemo(() => routineList(d.records).filter((r) => r.id !== today?.id), [d.records, today]);
   const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };
 
   return (
     <Screen title={t(d.lang, 'train')}>
       {/* a workout that is under way stands in its pill over the bar, as on every screen */}
-      {d.open ? null : doneToday ? (
+      {open && away ? null : doneToday ? (
         <Card>
           <Text style={[s.kicker, { color: C.goText }]}>{t(d.lang, 'today')}</Text>
           <Text style={[s.cardName, ink]}>{t(d.lang, 'doneToday', { x: doneToday.session.name })}</Text>
@@ -133,7 +136,7 @@ export function TrainScreen() {
         {routines.map((r) => (
           <RoutineCard key={r.id} r={r} d={d} look={look} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} />
         ))}
-        {!d.open && (
+        {!(open && away) && (
           <Press label={t(d.lang, 'startEmpty')} onPress={() => void beginWorkout()} style={s.empty}>
             <Text style={s.emptyText}>+ {t(d.lang, 'startEmpty')}</Text>
           </Press>

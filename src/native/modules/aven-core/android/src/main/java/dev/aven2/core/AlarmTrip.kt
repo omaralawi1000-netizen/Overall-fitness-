@@ -11,14 +11,15 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.AlarmClock
 import android.view.WindowManager
+import java.util.Calendar
 
 /**
  * To the phone's clock and back, for one alarm. Some clocks (OnePlus) open their own page although they are asked not to, and leave him there. This page
  * can't be seen or touched: it asks the clock, waits until the phone has the alarm, and brings the app back to where he was. An alarm that doesn't show
- * within a few seconds leaves him where he is: the clock may be asking him something.
+ * within a while leaves him where he is: the clock may be asking him something. Was it there already (the same time every day), the clock gets a moment.
  */
 class AlarmTrip : Activity() {
-  private val hand = Handler(Looper.getMainLooper()); private var before: Long? = null; private var began = 0L; private var answered = 0L; private var stopped = false; private var going = false
+  private val hand = Handler(Looper.getMainLooper()); private var before: Long? = null; private var began = 0L; private var answered = 0L; private var stopped = false; private var left = 0L; private var going = false
 
   override fun onCreate(saved: Bundle?) {
     super.onCreate(saved); window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); if (saved != null) return end()
@@ -27,18 +28,19 @@ class AlarmTrip : Activity() {
     hand.postDelayed(::look, LOOK)
   }
   override fun onStart() { super.onStart(); stopped = false }
-  override fun onStop() { super.onStop(); stopped = true }
+  override fun onStop() { super.onStop(); stopped = true; left = SystemClock.uptimeMillis() }
   override fun onResume() { super.onResume(); if (going) end() }
   override fun onDestroy() { super.onDestroy(); hand.removeCallbacksAndMessages(null) }
   @Deprecated("the plain way, for one question") override fun onActivityResult(q: Int, r: Int, data: Intent?) { answered = SystemClock.uptimeMillis() }
 
   private fun look() {
     val now = SystemClock.uptimeMillis(); val at = next(this)
-    if (at != null && at != before) return home()
+    if (at != null && (at != before || asked(at) && stopped && now - left > MOMENT)) return home()
     // it has answered without a page of its own, and the alarm isn't the next to ring: Home says what it knows
     if (!stopped && answered > 0 && now - answered > ANSWERED) return end()
-    if (now - began > MOST) return end(); hand.postDelayed(::look, LOOK)
+    if (now - (if (stopped) left else began) > MOST) return end(); hand.postDelayed(::look, LOOK)
   }
+  private fun asked(at: Long) = Calendar.getInstance().apply { timeInMillis = at }.let { it.get(Calendar.HOUR_OF_DAY) == intent.getIntExtra("h", 0) && it.get(Calendar.MINUTE) == intent.getIntExtra("m", 0) }
   private fun home() {
     finishActivity(ASK); if (!stopped) return end(); going = true
     try { getSystemService(ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.let { t -> if (android.os.Build.VERSION.SDK_INT >= 29) t.taskId else @Suppress("DEPRECATION") t.id } == taskId }?.moveToFront() } catch (_: RuntimeException) {}
@@ -48,7 +50,7 @@ class AlarmTrip : Activity() {
   @Suppress("DEPRECATION") private fun noMove() = overridePendingTransition(0, 0)
 
   companion object {
-    private const val ASK = 1; private const val LOOK = 80L; /** ms after its answer, and after the question. */ private const val ANSWERED = 700L; private const val MOST = 8000L
+    private const val ASK = 1; private const val LOOK = 80L; /** ms after its answer, and after the question. */ private const val ANSWERED = 700L; private const val MOMENT = 1000L; private const val MOST = 12000L
     fun asking(h: Int, m: Int) = Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, m).putExtra(AlarmClock.EXTRA_SKIP_UI, true)
     /** When the phone's clock rings next. A rest that runs is an alarm of this app's own (Alarms.kt, `clock`) and is never the morning's. */
     fun next(c: Context): Long? = c.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.takeIf { it.showIntent?.creatorPackage != c.packageName }?.triggerTime
