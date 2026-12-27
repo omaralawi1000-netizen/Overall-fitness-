@@ -33,7 +33,7 @@ export interface HomeViewRef {
   /** what was just done, in one line over the bar (src/home/note.ts); '': that line goes */
   note(told: string): Promise<void>;
   insets(top: number, bottom: number): Promise<void>;
-  pause(on: boolean): Promise<void>;
+  pause(on: boolean, covered: boolean): Promise<void>;
   hold(ms: number): Promise<void>;
   back(): Promise<void>;
 }

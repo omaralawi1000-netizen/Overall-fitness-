@@ -31,7 +31,7 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
     day: (h, d) => { const t = toldOf(h, d); told.current = h; last.current = { d, w: t.widgets }; void view.current?.day(JSON.stringify(t)); far(); },
     // its bar stands 6 above what is told, the app's own bar SIZE.tabGap: the same place, so nothing jumps between two tabs
     insets: (e) => { void view.current?.insets(e.top, e.bottom + SIZE.tabGap - 6); },
-    pause: (on) => { void view.current?.pause(on); },
+    pause: (on, covered) => { void view.current?.pause(on, covered); },
     hold: (ms) => { void view.current?.hold(ms); },
     back: () => { void view.current?.back(); },
     note: (n) => {

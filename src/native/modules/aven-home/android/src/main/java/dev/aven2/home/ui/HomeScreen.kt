@@ -324,10 +324,15 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
 
   /** What stands open over the land, and closes first when he goes back: a page (or a pop-up), his changing the widgets or his weight, the widgets. */
   val layer get() = if (widgets.opened != null && widgets.page.t > 0f) "page" else if (cells.editing || cells.tray.t > 0f || widgets.weigh.on || widgets.small.on) "edit" else if (stage.list.t > 0.5f) "widgets" else if (stage.ofBefore >= 0) "past" else null
+  /** Told something new while nobody could see it: it stands there at once when he is back, instead of the old words going first. A trip to another place he does see. */
+  fun catchUp(now: Double, wall: Double) {
+    if (had.isEmpty() || wish != null || stage.flight != null || !stage.calmed) return; val d = done; done = null; val f = stage.feel; stage.feel = {}
+    for (i in CAUGHT_UP downTo 1) tick(now - i * 50, wall - i * 50); stage.feel = f; done = d
+  }
   /** He has been somewhere else: everything is put away at once, and it opens at now. */
   fun fresh() {
     if (had.isEmpty()) return; if (mine != NONE) lift(lx, ly, last, false); if (cells.editing) leave(last); next = null; wish = null; weighs = false; widgets.shut(); for (s in arrayOf(barDown, coachDown, panes.add, widgets.you, widgets.row)) s.at(0f); load(JSONArray(due ?: given)); due = null; val r = widgets.set(stage.frame); stage.fresh(); stage.set(rests = r)
   }
 
-  companion object { /** So far it takes words to dissolve. */ const val FADE = 13f; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3; private const val BAR = 4; private const val TRAY = 5; private const val ADD = 6; private const val ROW = 7; private const val GRAB = 8; private const val SLIDE = 9; private const val TRIP = 10; private const val HELD = 11; private const val WEIGH = 12; private const val SMALL = 13; private const val NOTE = 14; private const val CAUGHT = 15; /** So long after a workout it still takes him on, in ms. */ private const val FRESH = 45 * 60_000.0 }
+  companion object { /** So far it takes words to dissolve. */ const val FADE = 13f; /** So many twentieths of a second is everything done changing after. */ private const val CAUGHT_UP = 30; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3; private const val BAR = 4; private const val TRAY = 5; private const val ADD = 6; private const val ROW = 7; private const val GRAB = 8; private const val SLIDE = 9; private const val TRIP = 10; private const val HELD = 11; private const val WEIGH = 12; private const val SMALL = 13; private const val NOTE = 14; private const val CAUGHT = 15; /** So long after a workout it still takes him on, in ms. */ private const val FRESH = 45 * 60_000.0 }
 }

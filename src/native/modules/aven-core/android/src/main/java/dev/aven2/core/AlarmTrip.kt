@@ -1,0 +1,56 @@
+package dev.aven2.core
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.AlarmClock
+import android.view.WindowManager
+
+/**
+ * To the phone's clock and back, for one alarm. Some clocks (OnePlus) open their own page although they are asked not to, and leave him there. This page
+ * can't be seen or touched: it asks the clock, waits until the phone has the alarm, and brings the app back to where he was. An alarm that doesn't show
+ * within a few seconds leaves him where he is: the clock may be asking him something.
+ */
+class AlarmTrip : Activity() {
+  private val hand = Handler(Looper.getMainLooper()); private var before: Long? = null; private var began = 0L; private var answered = 0L; private var stopped = false; private var going = false
+
+  override fun onCreate(saved: Bundle?) {
+    super.onCreate(saved); window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); if (saved != null) return end()
+    before = next(this); began = SystemClock.uptimeMillis()
+    try { startActivityForResult(asking(intent.getIntExtra("h", 0), intent.getIntExtra("m", 0)), ASK); noMove() } catch (_: RuntimeException) { return end() }
+    hand.postDelayed(::look, LOOK)
+  }
+  override fun onStart() { super.onStart(); stopped = false }
+  override fun onStop() { super.onStop(); stopped = true }
+  override fun onResume() { super.onResume(); if (going) end() }
+  override fun onDestroy() { super.onDestroy(); hand.removeCallbacksAndMessages(null) }
+  @Deprecated("the plain way, for one question") override fun onActivityResult(q: Int, r: Int, data: Intent?) { answered = SystemClock.uptimeMillis() }
+
+  private fun look() {
+    val now = SystemClock.uptimeMillis(); val at = next(this)
+    if (at != null && at != before) return home()
+    // it has answered without a page of its own, and the alarm isn't the next to ring: Home says what it knows
+    if (!stopped && answered > 0 && now - answered > ANSWERED) return end()
+    if (now - began > MOST) return end(); hand.postDelayed(::look, LOOK)
+  }
+  private fun home() {
+    finishActivity(ASK); if (!stopped) return end(); going = true
+    try { getSystemService(ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.let { t -> if (android.os.Build.VERSION.SDK_INT >= 29) t.taskId else @Suppress("DEPRECATION") t.id } == taskId }?.moveToFront() } catch (_: RuntimeException) {}
+    hand.postDelayed(::end, MOST)
+  }
+  private fun end() { finish(); noMove() }
+  @Suppress("DEPRECATION") private fun noMove() = overridePendingTransition(0, 0)
+
+  companion object {
+    private const val ASK = 1; private const val LOOK = 80L; /** ms after its answer, and after the question. */ private const val ANSWERED = 700L; private const val MOST = 8000L
+    fun asking(h: Int, m: Int) = Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, m).putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+    /** When the phone's clock rings next. A rest that runs is an alarm of this app's own (Alarms.kt, `clock`) and is never the morning's. */
+    fun next(c: Context): Long? = c.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.takeIf { it.showIntent?.creatorPackage != c.packageName }?.triggerTime
+  }
+}

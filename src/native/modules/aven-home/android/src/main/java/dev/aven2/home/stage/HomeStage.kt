@@ -91,7 +91,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   var lit = true
   /** The words come, if they are waiting for the light. */
   fun speak() { if (words.t == 0f) words.to(1f, 0.45f) }
-  private var round: Round? = null; private var hastens = false
+  private var round: Round? = null; private var hastens = false; val calmed get() = round == null
   /** The hour the light is at stands where the date does, while it runs. */
   val rounds get() = round.let { it != null && it.u < 0.935f }
   private fun round(dt: Float) {

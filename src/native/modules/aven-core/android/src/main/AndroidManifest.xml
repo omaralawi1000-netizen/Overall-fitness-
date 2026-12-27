@@ -25,6 +25,9 @@
     <intent>
       <action android:name="android.speech.RecognitionService" />
     </intent>
+    <intent>
+      <action android:name="android.intent.action.SET_ALARM" />
+    </intent>
   </queries>
   <!-- the watch's numbers from Health Connect (Watch.kt), asked for in one question on the Watch page; weight and food go there too -->
   <uses-permission android:name="android.permission.health.READ_STEPS" />
@@ -60,6 +63,8 @@
     </receiver>
     <!-- the hourly note of the day's steps, and the page Android wants before an app may read health numbers -->
     <service android:name="dev.aven2.core.WatchNotes" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+    <!-- to the phone's clock and back, for the alarm Home sets; nothing of it is seen -->
+    <activity android:name="dev.aven2.core.AlarmTrip" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     <activity android:name="dev.aven2.core.WatchPrivacy" android:exported="false" android:label="Aven" android:theme="@android:style/Theme.DeviceDefault.DayNight" />
     <activity-alias android:name="dev.aven2.core.WatchPermissionUsage" android:targetActivity="dev.aven2.core.WatchPrivacy" android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
       <intent-filter>

@@ -43,7 +43,8 @@ export interface PlacesHandle {
   /** the status bar's and the navigation bar's room, in dp */
   insets: (e: { top: number; bottom: number }) => void;
   /** Something of the app is over it, or the app is away: its clock stands still, nothing is drawn, and it opens calm. */
-  pause: (on: boolean) => void;
+  /** covered: another screen of the app lies over it, so it opens anew; else he is out of the app and comes back to where he was */
+  pause: (on: boolean, covered: boolean) => void;
   /** One picture, then still for `ms`: something of the app moves over it and needs the phone for that. */
   hold: (ms: number) => void;
   /** Android's Back: closes what lies over the place. */

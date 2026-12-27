@@ -30,6 +30,8 @@ import { PILL, Spoken, type Pressed } from './Spoken';
 
 /** After something of the app has moved off it, the page holds still this long, so that movement gets the whole phone. */
 const HOLD_MS = 600;
+/** So long after a workout began or ended out of its sight does Home take it in. */
+const AFTER_MS = 900;
 /** A page that has not lit its place after this long in sight is not going to. (Until then it stands on a still of it, with its words and buttons.) */
 const LIT_MS = 25_000;
 /** when to look, after Set, whether the phone has the alarm */
@@ -93,12 +95,21 @@ function HomeOf({ isNew }: { isNew: boolean }) {
     return () => clearTimeout(t);
   }, [seen, data, lang]);
 
+  // a workout begun or over while something of the app lies on it: the picture under that is right before it is uncovered, once that has stopped moving
+  const openId = data.open?.id, toldOpen = useRef(openId);
+  useEffect(() => {
+    if (inSight) { toldOpen.current = openId; return; }
+    if (!awake || !data.e || toldOpen.current === openId) return;
+    const t = setTimeout(() => { toldOpen.current = openId; latest.current(); }, AFTER_MS);
+    return () => clearTimeout(t);
+  }, [openId, inSight, awake, !data.e]);
+
   // ── out of sight, it stands still ─────────────────────
   // (after the day above, so it opens on now and never on what it was)
   const wasInSight = useRef(inSight);
   useEffect(() => {
     const p = page.current;
-    p?.pause(!seen);
+    p?.pause(!seen, !inSight);
     // back from under another screen of the app, which is still moving away
     if (seen && !wasInSight.current) p?.hold(HOLD_MS);
     wasInSight.current = inSight;
@@ -224,7 +235,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   const onSay = (m: Said) => {
     switch (m.type) {
       // (also when the phone ended it and it starts again: nothing is lit or open then)
-      case 'hello': setUp(false); setLayer(null); page.current?.insets(edges); if (seen) send(); else page.current?.pause(true); return;
+      case 'hello': setUp(false); setLayer(null); page.current?.insets(edges); if (seen) send(); else page.current?.pause(true, !inSight); return;
       case 'ready': setUp(true); return;
       case 'ink': setDark(m.dark); return;
       case 'at': setAt(m.i); return;

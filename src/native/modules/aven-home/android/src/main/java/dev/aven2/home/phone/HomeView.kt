@@ -127,7 +127,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private fun clear() { removeCallbacks(clears); screen.stage.clear = true; wake() }
   private val clears = Runnable { screen.stage.speak(); clear() }
   /** data: docs/native-app.md, "What Home is told". */
-  fun set(json: String) { data = json; fit() }
+  fun set(json: String) { data = json; fit(); if (covered) { news = true; if (landed != 0L) { screen.catchUp(SystemClock.uptimeMillis().toDouble(), System.currentTimeMillis().toDouble() + clockOff); once() } } }
   /** Longer stretches of time for the page that is open: docs/native-app.md; nothing: it has none. */
   fun far(page: String, json: String) { screen.far(page, if (json.isEmpty()) null else JSONObject(json)); wake() }
   var onOpen: (String) -> Unit by screen::onOpen
@@ -176,8 +176,12 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
 
   // ---------- when it has to stand still ----------
   private var paused = false; private var until = 0L; private var left = 0L; private val goOn = Runnable { seen() }; private val putAway = Runnable { if (paused && windowVisibility == VISIBLE) { screen.fresh(); once() } }
-  /** Another screen of the app lies over it: nothing is drawn. Once it is covered it is put away, so it opens at now and at rest. */
-  fun pause(on: Boolean) { if (on == paused) return; paused = on; removeCallbacks(putAway); if (on) postDelayed(putAway, COVERED); seen() }
+  /** Another screen of the app lies over it: nothing is drawn. Once it is covered it is put away, so it opens at now and at rest. covers: false when he is out of the app, and comes back to where he was. */
+  fun pause(on: Boolean, covers: Boolean = true) {
+    if (on == paused && (!on || covers == covered)) return; if (!on) { if (covered && news) screen.catchUp(SystemClock.uptimeMillis().toDouble(), System.currentTimeMillis().toDouble() + clockOff) else screen.stage.stays(true, SystemClock.uptimeMillis().toDouble()) }
+    paused = on; covered = on && covers; news = false; removeCallbacks(putAway); if (covered) postDelayed(putAway, COVERED); seen()
+  }
+  private var covered = false; /** The day was told while it lay covered. */ private var news = false
   /** One picture, then still for so many ms: something of the app moves over it and needs the whole phone. A finger on it ends that. */
   fun hold(ms: Int) { removeCallbacks(goOn); until = if (ms <= 0) 0L else SystemClock.uptimeMillis() + ms; if (ms > 0) { if (!paused) once(); postDelayed(goOn, ms.toLong()) }; seen() }
   /** One picture as it is now, while it stands still. */
