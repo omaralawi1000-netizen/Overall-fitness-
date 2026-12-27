@@ -15,12 +15,12 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
-## Session: the whole app drawn as one, paused half way through its last round (24 to 25 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+## Session: the whole app drawn as one (24 to 27 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 Every main screen is drawn in one sketch (a web page, not the app): Home, Health, workout with rest, Coach, Food, Train, You; plus the first open, a new person's screens, the icon and the start picture. Omar has not judged them yet: he goes through the whole app once, when it is finished.
-- Files, sources, tools, and exactly where it stopped with the next steps: shared folder `aven2/whole-app-2026-12-24/README.md` (top) and `make/src-25-stop.tgz`.
-- On his link: test 3b. Packed, not tested on the OnePlus: test 4. Only in the sources: one set of text sizes, a tap right after closing a page is no longer lost (Home and Health not tried yet).
+- Files, sources, tools: shared folder `aven2/whole-app-2026-12-24/README.md` (top) and `make/src-27-test5.tgz`.
+- On his link: test 4 (passed on the OnePlus). Packed for the OnePlus, 27 Dec: test 5 = the finds of test 4, every page and pop-up side by side, one whole workout with real taps, every visible button tried for its press.
 - Rules learned: the day lasts until he has slept (04:00); one page has one look; a page is scaled with the box it grows out of; a screen comes to rest when nobody touches it; a new version goes to the OnePlus before the link; that phone allows 256 numbers in one picture program (ours stays at 210).
-- Next, when Omar says go on: finish the round over every page and pop-up, press feel and the first and last moment of each movement, one whole workout with real taps, test 5 to the OnePlus, then his walk through the app.
+- Next: the OnePlus's verdict on test 5, the link after that, then his walk through the app. Known and left: `test-5/README.md`.
 
 ## Session: polish step 1, the shared parts and the weight pop-up (24 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 - Omar, 24 Dec 16:15: "if I have to like weigh the scale, you know, type my kilos. It's just, scrolling and it's beautiful. Like a little pop-up", and "should we just start and I will, correct you if you do anything or maybe polish it even more." The one list for the whole polish is `docs/POLISH.md` (branch `claude/project-thread-bifair`, PR #216); this is its step 1.
