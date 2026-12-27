@@ -4,7 +4,7 @@ import { homeOf } from '../../src/home/home';
 import { firstOf, toldOf, WIDGETS, type BarsTold, type EmptyTold, type FoodTold, type NightTold, type TrendTold } from '../../src/home/told';
 import { readDay, type Lang } from '../../src/home/today';
 import { nightFromStages } from '../../src/health/sleep';
-import { at, DAYS, rec, TZ, weigh } from './log';
+import { at, DAYS, full, night, rec, TZ, weigh, workout } from './log';
 
 const told = (name: string, lang: Lang = 'en', more: ReturnType<typeof rec>[] = []) => { const d = readDay([...DAYS[name].records, ...more], { ...DAYS[name], tz: TZ, lang }), h = homeOf(d); return { ...toldOf(h, d), home: h }; };
 const all = Object.keys(DAYS).flatMap((name) => (['en', 'da'] as const).map((lang) => [name, lang] as const));
@@ -103,5 +103,27 @@ describe('what the native home is told', () => {
     expect(weigh).toMatchObject({ least: 30, most: 300, mark: '.', against: [{ down: 'Down %\nthis week', same: 'Same as last week' }, { i: 0, up: 'Up %\nin four weeks' }] });
     expect(weigh!.was).toHaveLength(points.length); expect(String(weigh!.was.at(-1))).toBe(value); expect(Math.abs(points[weigh!.against[0].i][0] - 7)).toBeLessThanOrEqual(3);
     expect(w('da').weigh).toMatchObject({ mark: ',', against: [{ down: '% ned\npå en uge' }, { same: 'Samme som for fire uger siden' }] });
+  });
+  it('a night never says two things: near the usual is one limit everywhere, and longer than usual but the shortest of the week is said as both', () => {
+    const w = (min: number, week: number) => { const t = (n: number): [number, number] => { const x = 24 * 60 - 15 + n; return [Math.floor((x % 1440) / 60), x % 60]; };
+      const d = readDay([...full.filter((r) => r.kind !== 'sleep' || +r.id.slice(1) < 11), ...[11, 12, 13, 14, 15, 16].map((k) => night(k, [23, 45], t(week))), night(17, [23, 45], t(min))], { now: at(17, 9), tz: TZ, lang: 'en' }), h = homeOf(d); return [h.cards.sleep.s, h.cards.sleep.say[0], h.moments[0].say[0]].join(' | '); };
+    for (const min of [386, 390, 406, 420, 424, 426, 440]) { const text = w(min, 405), usual = /Your usual night/.test(text); expect(/normal night|as usual|About as much/i.test(text), text).toBe(usual); }
+    expect(w(450, 470)).toContain('More than usual, but your shortest in a week.');
+  });
+  it('the week’s page lists every one its number counts', () => {
+    const many = Array.from({ length: 9 }, (_, i) => workout(17, 5 + i, 'Pull', 'r-pull', { 'barbell-row': [60, 8] }, 9)).flat(), t = told('nothing at all', 'en', many).widgets.week as unknown as { value?: string; page: { title?: string; rows?: unknown[] }[] };
+    expect(t.page.find((p) => p.title === 'Done lately')!.rows!.length).toBeGreaterThanOrEqual(9);
+  });
+  it('the words of a pill that sets the alarm open its wheel', () => {
+    const asks = Object.keys(DAYS).flatMap((name) => { const t = told(name); return t.moments.filter((m) => m.asks).map((m) => [m.go, !!t.small.alarm]); });
+    expect(asks.length).toBeGreaterThan(0); expect(asks.every(([go, wheel]) => go === 'Set' && wheel)).toBe(true);
+  });
+  it('no hint takes the place of what a workout just finished says', () => {
+    const tip = (h: number, m = 0) => { const d = readDay(DAYS['late, all done'].records, { now: at(17, h, m), tz: TZ, lang: 'en' }), t = toldOf(homeOf(d), d); return t.moments.find((x) => x.key === 'training')!.past?.tip.length; };
+    expect([tip(16), tip(17)]).toEqual([0, 1]);
+  });
+  it('with only old weigh-ins it says so, and never that there is no line yet', () => {
+    const w = (...days: number[]) => { const d = readDay(days.map((x, i) => weigh(x, 82 + i * 0.1)), { now: at(17, 9), tz: TZ, lang: 'en' }); return (toldOf(homeOf(d), d).widgets.weight as TrendTold).say!.replace(/\u00a0/g, ' '); }, old = Array.from({ length: 14 }, (_, i) => -20 - i * 2);
+    expect(w(...old)).toBe('No weigh-ins in the last four weeks.'); expect(w(...old, 16)).toBe('Too few weigh-ins lately to see your pace.'); expect(w(16)).toContain('Weigh in again');
   });
 });

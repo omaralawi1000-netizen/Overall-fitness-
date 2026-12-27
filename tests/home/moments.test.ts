@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { homeDay } from '../../src/home/home';
 import { clockAt, type Lang } from '../../src/home/today';
-import { at, DAYS, food, full, night, practice, TZ, underWay, workout } from './log';
+import { at, DAYS, food, full, night, practice, rec, TZ, underWay, workout } from './log';
 
 const read = (name: string, lang: Lang = 'en') => homeDay(DAYS[name].records, { ...DAYS[name], tz: TZ, lang });
 /** The moment that is on, in one line: number, label | sentence | what the pill offers. */
@@ -237,5 +237,11 @@ describe('somebody new who left the Coach half way', () => {
     expect(said('rest')).toContain('A few questions left [Talk]');
     expect(said('rest', 'before training')).toContain('Pull [Start]');
     expect(said('week', 'training')).toContain('set 2 of 3');
+  });
+
+  it('name the lift that is next when two are done in turn, and call a set the last only when none of that lift is left', () => {
+    const inTurn = (done: string[]) => { const m = homeDay([...full, ...underWay(0)].map((r) => (r.kind === 'slot' && r.id.startsWith('l') ? { ...r, supersetGroup: 'A' } : r)).concat([1, 2].map((i) => rec(`c${i}`, 'set', at(17, 15), { sessionId: 'live', slotId: 'l1', order: i, type: 'working', planned: { kg: 30, reps: 8 } })))
+      .map((r) => (done.includes(r.id) ? { ...r, done: { at: at(17, 15, 20), kg: 30, reps: 8 } } as typeof r : r)), { now: at(17, 15, 30), tz: TZ, lang: 'en' }); return m.moments[m.now].say[0]; };
+    expect([inTurn([]), inTurn(['l.0']), inTurn(['l.0', 'l.3', 'l.1', 'c1']), inTurn(['l.0', 'l.3', 'l.1', 'c1', 'l.2'])]).toEqual(['Row, set 1 of 3. Curl is next.', 'Curl, set 1 of 3. Row is next.', 'Row, last set. Curl is next.', 'Curl, set 3 of 3.']);
   });
 });

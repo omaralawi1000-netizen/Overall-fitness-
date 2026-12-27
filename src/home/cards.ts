@@ -16,6 +16,7 @@ import type { Practice, Workout } from '../progress/read';
 import { HEALTH_GOALS } from './numbers';
 import type { Press } from './moments';
 import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, NUMBERS, onDay, planOn, routineLine, sessionsOf, shortDate, span, sportWord, weekCount, weekday, type Day } from './today';
+import { NEAR_NIGHT } from './say';
 import { usualMinutes, usualPractice } from './usual';
 
 /** The training figures (src/native/home/page/figs.js). */
@@ -131,11 +132,13 @@ function sleep(d: Day): Card {
   const n = ln.night, by = normal ? n.minutes - normal.minutes : 0, start = n.start !== undefined && !n.napsInside ? d.hourOf(n.start) + 24 : undefined, end = n.end !== undefined && !n.napsInside ? d.hourOf(n.end) : undefined;
   const late2 = start !== undefined && bed !== undefined ? Math.round(start * 60 - bed) : 0, woke = end !== undefined && normal?.wake !== undefined ? Math.round(end * 60 - normal.wake) : 0;
   const mins = (m: number) => lengthOf(d, Math.round(m / 5) * 5);
-  const say = !normal ? (start !== undefined && end !== undefined ? L(`You slept from ${clockAt(start)} to ${clockAt(end)}.`, `Du sov fra ${clockAt(start)} til ${clockAt(end)}.`) : L('A few more nights and you’ll see your usual.', 'Et par nætter mere, så kan du se dit normale.'))
-    : by >= 20 && late2 <= -20 ? L(`You fell asleep ${mins(-late2)} earlier than usual.`, `Du sov ${mins(-late2)} tidligere end normalt.`) : by <= -20 && late2 >= 20 ? L(`You fell asleep ${mins(late2)} later than usual.`, `Du sov ${mins(late2)} senere end normalt.`)
-      : by >= 20 && woke >= 20 ? L(`You slept in ${mins(woke)} longer than usual.`, `Du sov ${mins(woke)} længere om morgenen.`) : by <= -20 && woke <= -20 ? L(`You were up ${mins(-woke)} earlier than usual.`, `Du var oppe ${mins(-woke)} tidligere end normalt.`)
-        : Math.abs(by) < 20 ? L('A normal night for you.', 'En normal nat for dig.') : by > 0 ? L('A longer night than usual.', 'En længere nat end normalt.') : L('A shorter night than usual.', 'En kortere nat end normalt.');
-  return { ...base, v: lengthOf(d, n.minutes), s: !normal ? L('last night', 'i nat') : Math.abs(by) < 15 ? L('Your usual night', 'Som normalt') : L(`${lengthOf(d, Math.round(Math.abs(by) / 5) * 5)} ${by > 0 ? 'more' : 'less'} than usual`, `${lengthOf(d, Math.round(Math.abs(by) / 5) * 5)} ${by > 0 ? 'mere' : 'mindre'} end normalt`), say: [say],
+  // more than usual, and still the shortest of the week (or the other way round): the sentence says both, or the bars would seem to say it isn't so
+  const week = min.flatMap((m) => (m === null ? [] : [m])), least = week.length >= 5 && week.filter((m) => m <= n.minutes).length === 1, most = week.length >= 5 && week.filter((m) => m >= n.minutes).length === 1;
+  const say = normal && by >= NEAR_NIGHT && least ? L('More than usual, but your shortest in a week.', 'Mere end normalt, men din korteste i en uge.') : normal && by <= -NEAR_NIGHT && most ? L('Less than usual, but your longest in a week.', 'Mindre end normalt, men din længste i en uge.') : !normal ? (start !== undefined && end !== undefined ? L(`You slept from ${clockAt(start)} to ${clockAt(end)}.`, `Du sov fra ${clockAt(start)} til ${clockAt(end)}.`) : L('A few more nights and you’ll see your usual.', 'Et par nætter mere, så kan du se dit normale.'))
+    : by >= NEAR_NIGHT && late2 <= -20 ? L(`You fell asleep ${mins(-late2)} earlier than usual.`, `Du sov ${mins(-late2)} tidligere end normalt.`) : by <= -NEAR_NIGHT && late2 >= 20 ? L(`You fell asleep ${mins(late2)} later than usual.`, `Du sov ${mins(late2)} senere end normalt.`)
+      : by >= NEAR_NIGHT && woke >= 20 ? L(`You slept in ${mins(woke)} longer than usual.`, `Du sov ${mins(woke)} længere om morgenen.`) : by <= -NEAR_NIGHT && woke <= -20 ? L(`You were up ${mins(-woke)} earlier than usual.`, `Du var oppe ${mins(-woke)} tidligere end normalt.`)
+        : Math.abs(by) < NEAR_NIGHT ? L('A normal night for you.', 'En normal nat for dig.') : by > 0 ? L('A longer night than usual.', 'En længere nat end normalt.') : L('A shorter night than usual.', 'En kortere nat end normalt.');
+  return { ...base, v: lengthOf(d, n.minutes), s: !normal ? L('last night', 'i nat') : Math.abs(by) < NEAR_NIGHT ? L('Your usual night', 'Som normalt') : L(`${lengthOf(d, Math.round(Math.abs(by) / 5) * 5)} ${by > 0 ? 'more' : 'less'} than usual`, `${lengthOf(d, Math.round(Math.abs(by) / 5) * 5)} ${by > 0 ? 'mere' : 'mindre'} end normalt`), say: [say],
     rows: [...(start !== undefined ? [[L('Fell asleep', 'Faldt i søvn'), clockAt(start)] as [string, string]] : []), ...(end !== undefined ? [[L('Woke up', 'Vågnede'), clockAt(end)] as [string, string]] : []), ...usual] };
 }
 
@@ -145,12 +148,12 @@ function weight(d: Day): Card {
   const goalRow: [string, string][] = target ? [[L('Your goal', 'Dit mål'), `${kilos(d, target)} ${d.unit}`]] : [];
   if (!days.length) {
     const older = [...d.t.weights.keys()].filter((x) => x <= d.key).sort().at(-1);
-    return { ...base, ...(older ? {} : { go: { act: 'weigh' } }), v: older ? `${kilos(d, kg(older))} ${d.unit}` : L('No weight', 'Ingen vægt'), s: older ? cap(onDay(d, older)) : L('Add your first', 'Skriv din første'), d: [], x: [], top: [''], foot: ['', ''], say: [L('Weigh in now and then and your line shows here.', 'Vej dig en gang imellem, så står din kurve her.')], rows: goalRow };
+    return { ...base, ...(older ? {} : { go: { act: 'weigh' } }), v: older ? `${kilos(d, kg(older))} ${d.unit}` : L('No weight', 'Ingen vægt'), s: older ? cap(onDay(d, older)) : L('Add your first', 'Skriv din første'), d: [], x: [], top: [''], foot: ['', ''], say: [older ? L('No weigh-ins in the last four weeks.', 'Ingen vejninger de sidste fire uger.') : L('Weigh in now and then and your line shows here.', 'Vej dig en gang imellem, så står din kurve her.')], rows: goalRow };
   }
   const now = days.at(-1)!, trend = weightTrend(d.t.weights, d.key), rate = trend?.kgPerWeek ?? 0, change = kilos(d, Math.abs(rate)), still = Math.abs(rate) < 0.1, u = d.unit;
   const toGoal = target === undefined ? 0 : target - kg(now), share = Math.abs(rate) / kg(now), arrived = target !== undefined && Math.abs(toGoal) < 0.3, weeks = rate ? toGoal / rate : 0;
   const pace = !trend || target === undefined || arrived ? '' : still ? L('Your weight is standing still.', 'Din vægt står stille.') : toGoal * rate < 0 ? L('That’s away from your goal.', 'Det er væk fra dit mål.') : share > 0.01 ? L('That’s quick.', 'Det går hurtigt.') : share >= 0.002 ? L('That’s a good pace.', 'Det er et godt tempo.') : L('Slow, but the right way.', 'Langsomt, men den rigtige vej.');
-  const fact = !trend ? (days.length < 2 ? L('Weigh in again and you’ll see where it’s going.', 'Vej dig igen, så ser du, hvor det går hen.') : days.length >= 6 ? L('Two weeks of weigh-ins and you’ll see your pace.', 'To uger med vejninger, så ser du dit tempo.')
+  const fact = !trend ? (days.length < 2 && d.t.weights.size < 12 ? L('Weigh in again and you’ll see where it’s going.', 'Vej dig igen, så ser du, hvor det går hen.') : days.length >= 6 ? L('Two weeks of weigh-ins and you’ll see your pace.', 'To uger med vejninger, så ser du dit tempo.')
       : d.t.weights.size >= 12 ? L('Too few weigh-ins lately to see your pace.', 'For få vejninger på det sidste til at se dit tempo.') : L('A few more weigh-ins and you’ll see your pace.', 'Et par vejninger mere, så ser du dit tempo.'))
     : still ? (pace ? '' : L('Your weight is holding steady.', 'Din vægt holder sig stabil.')) : rate < 0 ? L(`You’re losing ${change} ${u} a week.`, `Du taber ${change} ${u} om ugen.`) : L(`You’re gaining ${change} ${u} a week.`, `Du tager ${change} ${u} på om ugen.`);
   const first = days[0], ago = diffDays(d.key, first), eta = Math.round(weeks);

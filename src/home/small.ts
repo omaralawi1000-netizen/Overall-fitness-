@@ -45,10 +45,10 @@ function alarm(d: Day, h: HomeDay): SmallTold | undefined {
   };
 }
 
-/** The nights of the last two weeks that nobody measured, since the first one there is, the newest first: which it is (`what`), and how it is said. */
+/** The nights of the last two weeks that nobody measured, since the first one there is (without any: last night's), the newest first: which it is (`what`), and how it is said. */
 export function missedNights(d: Day): { day: string; what: string; sub: string }[] {
-  const first = d.nights.at(-1)?.day, has = new Set(d.nights.map((x) => x.day)); if (first === undefined) return [];
-  return Array.from({ length: 14 }, (_, i) => addDays(d.key, -i)).filter((x) => x > first && !has.has(x)).map((day) => {
+  const first = d.nights.at(-1)?.day, has = new Set(d.nights.map((x) => x.day));
+  return Array.from({ length: first === undefined ? 1 : 14 }, (_, i) => addDays(d.key, -i)).filter((x) => (first === undefined || x > first) && !has.has(x)).map((day) => {
     const date = `${weekday(d, day)} ${shortDate(d, day)}`; return { day, what: `night:${day}`, sub: day === d.cal ? d.L('Last night', 'I nat') : d.L(`Night before ${date}`, `Natten til ${date.toLowerCase()}`) };
   });
 }

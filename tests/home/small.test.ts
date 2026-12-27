@@ -50,7 +50,7 @@ describe('the small pop-ups on Home', () => {
     const s = day('rest day, no last night').night!;
     expect(s).toMatchObject({ what: 'night:2026-12-18', sub: 'Last night' }); expect(s.wheels.map((w) => w.rows[w.at])).toEqual(['23:45', '06:30']);
     expect([s.sums![27], s.sums![0], s.sums![95]]).toEqual([['6 h 45', ' asleep'], ['', ''], ['', '']]);
-    expect(day('noon').night).toBeUndefined(); expect(day('nothing at all').night).toBeUndefined();
+    expect(day('noon').night).toBeUndefined(); expect(day('nothing at all').night, 'without a watch the first one can be typed').toMatchObject({ what: 'night:2026-12-17', sub: 'Last night' });
     const gap = DAYS.noon.records.filter((r) => r.id !== 's15'); expect([on(gap, at(17, 12)).night!.sub, on(gap, at(17, 12), { lang: 'da' }).night!.sub]).toEqual(['Night before Tuesday 15 Dec', 'Natten til tirsdag 15. dec.']);
     const young = DAYS.noon.records.filter((r) => r.kind !== 'sleep' || ['s16', 's17'].includes(r.id)); expect(on(young, at(17, 12)).night).toBeUndefined();
   });

@@ -109,9 +109,9 @@ export function beforePractice(d: Day, s: Session, start: string, dinner: string
   return more.length ? [`${head} ${turn(before.length, more)}`, head] : [head];
 }
 
-/** A night like most. "A normal night" is also what the sleep widget says, within the same 20 minutes. */
-export const usualNight = (d: Day, by: number) => turn(dayNumber(d), [d.L('About as much as you usually sleep.', 'Omtrent som du plejer at sove.'), d.L('You slept as usual.', 'Du sov, som du plejer.'),
-  ...(Math.abs(by) < 20 ? [d.L('A normal night for you.', 'En normal nat for dig.')] : [])]);
+/** So many minutes from the usual and it is a night like most, wherever that is said: "a normal night" once stood over "20 min more than usual" (OnePlus, 27 Dec). */
+export const NEAR_NIGHT = 20;
+export const usualNight = (d: Day) => turn(dayNumber(d), [d.L('About as much as you usually sleep.', 'Omtrent som du plejer at sove.'), d.L('You slept as usual.', 'Du sov, som du plejer.'), d.L('A normal night for you.', 'En normal nat for dig.')]);
 
 /** Food was logged on a day without a full record, by someone who doesn't log every meal: what is there, not what is missing. */
 export const gaveYou = (d: Day, s: Slot, g: number) => d.L(`${slotName(d, s)} gave you ${num(d, g)} g of protein.`, `${theMeal(d, s)} gav dig ${num(d, g)} g protein.`);

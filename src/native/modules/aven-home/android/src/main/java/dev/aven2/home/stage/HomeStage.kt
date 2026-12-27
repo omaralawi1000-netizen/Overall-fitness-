@@ -46,7 +46,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   /** Whose days before are out, or coming (-1: nobody's); and does the sentence speak of them? */
   var ofBefore = -1; private set; var says = false; private set
   /** Said once, ever, in the place of the sentence, when he has looked for a while: that there are days to pull up. */
-  var tips = false; private set; var knows = true; var onTip: () -> Unit = {}; private var tipAt = 0.0; private var there = 0.0; private var lands = false; private val broke = BooleanArray(PastStand.MOST); private var brokeAt = 0.0
+  var tips = false; private set; var knows = true; /** There is such a sentence now. */ var hints = true; var onTip: () -> Unit = {}; private var tipAt = 0.0; private var there = 0.0; private var lands = false; private val broke = BooleanArray(PastStand.MOST); private var brokeAt = 0.0
   val ripe get() = wanted == (day.t > 0.5f)
   private var time = -1.0; private var started = false; private var opened = false; private var lastHour = Double.NaN; private var rate = 0f; private var stay = false; var stirred = 0.0; private set
   private val sun = Sky.Sun(); private var keptOn = false; private var keptPlace: Place? = null
@@ -217,7 +217,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
     pill.aim(if (if (how == PULL) p > 0.04f else pull.t > 0.5f || p > 0.16f) 0f else 1f, if (p > 0.2f && pull.t > 0f) 0.10f else 0.28f)
     for (k in broke.indices) { val s = before.spots[k]; if (s.up > 0.02f) { if (!broke[k] && now - brokeAt > 60) { broke[k] = true; brokeAt = now; if (place.dry == 0f && !calm) ring(s.x, s.y, RINGS[k], now) } } else if (s.up <= 0.001f) broke[k] = false }   // where one breaks the water it sends a ring
     if (there == 0.0 && words.v > 0.99f) { there = now; tipAt = 0.0 }; if (there > 0 && !before.ready && now - there > 700 && !moving) before.ready = true
-    if (tips) { if (now > tipAt + 7000 || list.v > 0.01f || out) tips = false } else if (!knows && there > 0 && !out && how == 0 && list.v < 0.01f && track.target == plan.now && before.has(plan.now) && now - max(there, stirred) > 6000) { tipAt = now; learnt(); tips = true }
+    if (tips) { if (now > tipAt + 7000 || list.v > 0.01f || out) tips = false } else if (!knows && hints && there > 0 && !out && how == 0 && list.v < 0.01f && track.target == plan.now && before.has(plan.now) && now - max(there, stirred) > 6000) { tipAt = now; learnt(); tips = true }
   }
   /** How much of the pill there is. */
   val pillOn get() = mix(pill.v, 1f, sm(0f, 0.1f, list.v))

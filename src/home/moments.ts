@@ -15,7 +15,7 @@ import { elapsedMs, forgotten, openDrafts } from '../engine/workout';
 import { loggedName } from '../food/library';
 import { standout } from '../progress/lifts';
 import { nextUp } from './running';
-import { activityOf, afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, lunchThenDinner, proteinMet, slotName, turn, usualNight } from './say';
+import { activityOf, afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, lunchThenDinner, NEAR_NIGHT, proteinMet, slotName, turn, usualNight } from './say';
 import { cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, minutesTo, nameless, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
 import { slotOf, steadySlots, usualPractice, type Slot } from './usual';
 
@@ -268,8 +268,8 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     const past = nightsBefore(d, false);
     if (ln.state === 'known') {
       const m = ln.night.minutes, by = normal ? m - normal.minutes : 0, from = ln.night.start, to = ln.night.end;
-      const say = normal && Math.abs(by) >= 30 ? [by > 0 ? L(`You slept ${by5(d, by)} longer than usual.`, `Du sov ${by5(d, by)} længere end normalt.`) : L(`You slept ${by5(d, -by)} less than usual.`, `Du sov ${by5(d, -by)} mindre end normalt.`)]
-        : normal ? [`${usualNight(d, by)} ${todaySay}`, usualNight(d, by)]
+      const say = normal && Math.abs(by) >= NEAR_NIGHT ? [by > 0 ? L(`You slept ${by5(d, by)} longer than usual.`, `Du sov ${by5(d, by)} længere end normalt.`) : L(`You slept ${by5(d, -by)} less than usual.`, `Du sov ${by5(d, -by)} mindre end normalt.`)]
+        : normal ? [`${usualNight(d)} ${todaySay}`, usualNight(d)]
           : from !== undefined && to !== undefined && !ln.night.napsInside ? [L(`You slept from ${clockAt(d.hourOf(from) + 24)} to ${clockAt(d.hourOf(to))}.`, `Du sov fra ${clockAt(d.hourOf(from) + 24)} til ${clockAt(d.hourOf(to))}.`)] : [todaySay || L('Good morning.', 'Godmorgen.')];
       return { n: span(m), u: 'min', l: ln.night.fromTimes ? L('in bed,\nabout', 'i sengen,\ncirka') : L('slept', 'søvn'), say, pill, ...(past ? { past } : {}) };
     }
@@ -352,7 +352,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       const name = cap(liftName(d, up.x)), then = up.then && cap(liftName(d, up.then));
       return { ...(up.kg !== undefined ? { n: kilos(d, up.kg), u: d.unit, l: liftLabel(d, up.x, up.reps), opens: { lift: up.x.id, kg: up.kg, reps: up.reps } } : { n: num(d, up.reps), u: 'reps', l: liftLabel(d, up.x) }),
         // which set he is on; how many of them all are done stands in the pill
-        say: up.warm ? [up.of > 1 ? L(`${name}, warm-up ${up.set} of ${up.of}.`, `${name}, opvarmning ${up.set} af ${up.of}.`) : L(`${name}, warm-up first.`, `${name}, først opvarmning.`), L('Warm-up first.', 'Først opvarmning.')] : up.then ? [L(`${name}, last set. ${then} is next.`, `${name}, sidste sæt. ${then} er næste.`), L(`Last set here. ${then} is next.`, `Sidste sæt her. ${then} er næste.`), L('Last set of this one.', 'Sidste sæt af den her.')] : [L(`${name}, set ${up.set} of ${up.of}.`, `${name}, sæt ${up.set} af ${up.of}.`), L(`Set ${up.set} of ${up.of} on this one.`, `Sæt ${up.set} af ${up.of} i den her.`)], pill: null };
+        say: up.warm ? [up.of > 1 ? L(`${name}, warm-up ${up.set} of ${up.of}.`, `${name}, opvarmning ${up.set} af ${up.of}.`) : L(`${name}, warm-up first.`, `${name}, først opvarmning.`), L('Warm-up first.', 'Først opvarmning.')] : up.then && !up.last ? [L(`${name}, set ${up.set} of ${up.of}. ${then} is next.`, `${name}, sæt ${up.set} af ${up.of}. ${then} er næste.`), L(`Set ${up.set} of ${up.of}. ${then} is next.`, `Sæt ${up.set} af ${up.of}. ${then} er næste.`), L(`${then} is next.`, `${then} er næste.`)] : up.then ? [L(`${name}, last set. ${then} is next.`, `${name}, sidste sæt. ${then} er næste.`), L(`Last set here. ${then} is next.`, `Sidste sæt her. ${then} er næste.`), L('Last set of this one.', 'Sidste sæt af den her.')] : [L(`${name}, set ${up.set} of ${up.of}.`, `${name}, sæt ${up.set} af ${up.of}.`), L(`Set ${up.set} of ${up.of} on this one.`, `Sæt ${up.set} af ${up.of} i den her.`)], pill: null };
     }
     const s = focus;
     if (s?.done) {

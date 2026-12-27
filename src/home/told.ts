@@ -19,7 +19,7 @@ import { dayShort, type CardKey } from './cards';
 import type { HomeDay, Running } from './home';
 import { liftName, type Moment, type MomentKey, type Pill, type Press } from './moments';
 import { HEALTH_GOALS } from './numbers';
-import { slotName } from './say';
+import { NEAR_NIGHT, slotName } from './say';
 import { smallOf, type SmallKey, type SmallTold } from './small';
 import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, onDay, scales, sessionsOf, shortDate, span, sportWord, weekday, type Day, type Lang } from './today';
 import { mealName, slotOf, type Slot } from './usual';
@@ -45,7 +45,7 @@ export interface FoodTold extends Base { value: string; unit: string; unitMore?:
 export interface WeekTold extends Base { value: string; short: string; unit: string; sub: string; days: { figure: string; day: string; name: string; when: string; /** where the whole weekday has no room */ brief?: string; about: string; state: 'done' | 'now' | ''; off: number }[] }
 /** One lift, for the page behind a training number: the heaviest set of each of the last times, oldest first; `aim`: the last one is still to come. */
 export interface LiftTold extends Base { value: string; unit: string; change: string; than: string; tops: { kg: number; n: string; day: string }[]; aim: boolean }
-export interface MomentTold { key: MomentKey; hour: number; number: string; unit: string; label: string; /** what a tap on the number opens */ page?: WidgetKey | 'lift'; /** on the food page: what this number is there */ lead?: { unit: string; sub: string }; say: string[]; line: string; more: string; go?: string; quiet?: true; /** its button opens that widget's own small pop-up, when that widget is out; or the small one about the sport it names */ sets?: WidgetKey | 'sport'; later?: string; done?: true; /** The same number on the days before, nearest first: [it, which day]; what is said of them, and that they are there. */ past?: { list: [string, string][]; say: string[]; tip: string[] } }
+export interface MomentTold { key: MomentKey; hour: number; number: string; unit: string; label: string; /** what a tap on the number opens */ page?: WidgetKey | 'lift'; /** on the food page: what this number is there */ lead?: { unit: string; sub: string }; say: string[]; line: string; more: string; go?: string; quiet?: true; /** its button opens that widget's own small pop-up, when that widget is out; or the small one about the sport it names */ sets?: WidgetKey | 'sport'; /** a tap on the pill's words opens this small one: another hour than the one its button sets */ asks?: 'alarm'; later?: string; done?: true; /** The same number on the days before, nearest first: [it, which day]; what is said of them, and that they are there (nothing while the sentence itself is worth more). */ past?: { list: [string, string][]; say: string[]; tip: string[] } }
 /** How the widgets stand until he moves them. k: which, on top of each other; s: 0 small, 1 square, 2 wide, 3 big; c: the column; p: which of them open as a pop-up. */
 const FIRST: Told['first'] = [{ k: ['week'], s: 2, c: 0, p: [] }, { k: ['sleep'], s: 0, c: 0, p: [] }, { k: ['weight'], s: 0, c: 1, p: [] }, { k: ['food'], s: 1, c: 0, p: [] }, { k: ['steps'], s: 1, c: 1, p: [] }];
 /** Where the sun he sees goes up and down: Aarhus, as the home has always had it. Nobody asks the phone where he is. */
@@ -92,7 +92,7 @@ function week(d: Day, h: HomeDay): WeekTold | EmptyTold {
   const longs = new Map(w.rows.filter((r) => r.long).map((r) => [r.name, r.long]));
   const ahead = d.plan.filter((p) => p.day > d.key).flatMap((p) => p.items).filter((i) => i.state === 'planned').slice(0, 6);
   const past = [...d.t.workouts.map((x) => ({ day: x.day, at: x.at, name: x.name.trim() || L('Workout', 'Træning'), min: x.minutes.value })), ...d.t.practices.filter((p) => p.sport && !p.partOf).map((p) => ({ day: p.day, at: p.startAt ?? 0, name: p.name ?? sportWord(d, p.type), min: p.minutes.value }))]
-    .filter((x) => x.day <= d.key).sort((a, b) => (a.day === b.day ? b.at - a.at : a.day < b.day ? 1 : -1)).slice(0, 5);
+    .filter((x) => x.day <= d.key).sort((a, b) => (a.day === b.day ? b.at - a.at : a.day < b.day ? 1 : -1)).slice(0, Math.max(5, done));   // every one the number counts
   return { title: w.t, tile: planned >= done && planned ? L(`${done} of ${planned}`, `${done} af ${planned}`) : L(`${done} done`, `${done} klaret`), ...what,
     sub: L(`${lately} session${lately === 1 ? '' : 's'} in the last 7 days`, `${lately} pas de sidste 7 dage`), say: tie(w.say[0]),
     days: w.rows.map((r) => ({ figure: r.fig, day: dayShort(d, r.on), name: r.name, when: r.state === 'done' ? cap(dayName(d, r.on)) : when(r.on, r.right), ...(r.state !== 'done' && r.right && r.on !== d.cal ? { brief: `${dayShort(d, r.on)} ${r.right}` } : {}), about: r.long, state: r.state === 'next' ? '' : r.state, off: diffDays(r.on, d.key) })),
@@ -119,8 +119,8 @@ export function weekNights(d: Day): Pick<BarsTold, 'days' | 'back'> {
 }
 function sleep(d: Day, h: HomeDay): NightTold | BarsTold | EmptyTold {
   const { L } = d, card = h.cards.sleep, title = L('Sleep', 'Søvn');
-  if (card.go) return { title, tile: L('No nights yet', 'Ingen nætter endnu'), none: card.say[0] };
-  const ln = d.sleep.lastNight, n = ln.state === 'known' ? ln.night : undefined, normal = d.sleep.normal, off = n && normal ? n.minutes - normal.minutes : undefined, near = off !== undefined && Math.abs(off) < 15;
+  if (card.go) return { title, tile: L('No nights yet', 'Ingen nætter endnu'), none: L('Sleep with your watch on, or tap to add last night.', 'Sov med uret på, eller tryk og skriv nattens søvn.') };
+  const ln = d.sleep.lastNight, n = ln.state === 'known' ? ln.night : undefined, normal = d.sleep.normal, off = n && normal ? n.minutes - normal.minutes : undefined, near = off !== undefined && Math.abs(off) < NEAR_NIGHT;
   const timed = n && n.start !== undefined && n.end !== undefined && !n.napsInside ? { from: clockAt((d.hourOf(n.start) + 24) % 24), until: clockAt((d.hourOf(n.end) + 24) % 24) } : undefined;
   const more = off === undefined ? '' : near ? L('Your usual', 'Som normalt') : `${lengthOf(d, Math.round(Math.abs(off) / 5) * 5)} ${off > 0 ? L('more', 'mere') : L('less', 'mindre')}`, than = off === undefined ? '' : near ? L('night', 'nat') : L('than usual', 'end normalt');
   const usual = (m?: number) => (m === undefined ? '' : L(`usually ${clockAt(m / 60)}`, `normalt ${clockAt(m / 60)}`)), nights = d.nights.filter((x) => x.day < d.key).slice(0, 6);
@@ -243,7 +243,7 @@ function lift(d: Day, m: Moment, running: boolean): LiftTold | undefined {
 
 // ── all of it ──────────────────────────────────────────────
 
-const pill = (p: Pill | null) => (p ? { line: p.t1, more: p.t2, ...(p.b ? { go: p.b.text, ...(p.b.quiet ? { quiet: true as const } : {}), ...(p.b.act === 'weigh' ? { sets: 'weight' as const } : p.b.act === 'sport' ? { sets: 'sport' as const } : {}) } : {}), ...(p.right ? { later: p.right } : {}), ...(p.done && !p.b ? { done: true as const } : {}) } : { line: '', more: '' });
+const pill = (p: Pill | null) => (p ? { line: p.t1, more: p.t2, ...(p.b ? { go: p.b.text, ...(p.b.quiet ? { quiet: true as const } : {}), ...(p.b.act === 'weigh' ? { sets: 'weight' as const } : p.b.act === 'sport' ? { sets: 'sport' as const } : p.b.act === 'alarm' ? { asks: 'alarm' as const } : {}) } : {}), ...(p.right ? { later: p.right } : {}), ...(p.done && !p.b ? { done: true as const } : {}) } : { line: '', more: '' });
 export function toldOf(h: HomeDay, d: Day): Told {
   const L = <T>(en: T, da: T): T => (h.lang === 'da' ? da : en), widgets = { week: week(d, h), sleep: sleep(d, h), weight: weight(d, h), food: food(d, h), steps: steps(d, h), heart: heart(d, h) };
   const lifted = h.moments.map((m) => lift(d, m, !!h.running)).find((x) => x);
@@ -258,9 +258,11 @@ export function toldOf(h: HomeDay, d: Day): Told {
     const id = !m.n ? undefined : m.opens === 'week' ? 'week' : m.opens ? lifted && ('lift' as const) : m.u === 'g' || m.u === 'kcal' ? 'food' : m.u === 'min' && (m.key === 'morning' || m.key === 'night') ? 'sleep' : m.key === 'morning' && m.u === d.unit ? 'weight' : undefined;
     return id && id !== 'lift' && 'none' in widgets[id] ? undefined : id;
   };
+  // what a workout just finished says, a new best too, is never swapped for a hint within the hour
+  const proud = (m: Moment) => m.key === 'training' && !!h.finished && d.now - h.finished.at < 3_600_000;
   return {
     lang: h.lang, key: h.key, date: h.date, base: h.base, now: h.now, ...(h.running ? { running: { ...h.running, go: L('Open', 'Åbn'), rest: L('Rest', 'Pause'), paused: L('Paused', 'På pause') } } : {}), ...(h.finished ? { finished: h.finished } : {}),
-    moments: h.moments.map((m) => ({ key: m.key, hour: m.at, number: m.n, unit: m.u, label: m.l, ...(opens(m) ? { page: opens(m), ...lead(m) } : {}), say: m.say.map(tie), ...pill(m.pill), ...(m.past ? { past: { list: m.past.list.map((x) => [x.n, x.when] as [string, string]), say: m.past.say.map(tie), tip: [L(`Pull down to see ${m.past.see}.`, `Træk ned og se ${m.past.see}.`)] } } : {}) })),
+    moments: h.moments.map((m) => ({ key: m.key, hour: m.at, number: m.n, unit: m.u, label: m.l, ...(opens(m) ? { page: opens(m), ...lead(m) } : {}), say: m.say.map(tie), ...pill(m.pill), ...(m.past ? { past: { list: m.past.list.map((x) => [x.n, x.when] as [string, string]), say: m.past.say.map(tie), tip: proud(m) ? [] : [L(`Pull down to see ${m.past.see}.`, `Træk ned og se ${m.past.see}.`)] } } : {}) })),
     away: L({ now: 'now', in: 'in %', ago: '% ago', h: 'h', min: 'min' }, { now: 'nu', in: 'om %', ago: 'for % siden', h: 't', min: 'min' }), tabs: L(['Home', 'Train', 'Food', 'Health', 'Coach'], ['Hjem', 'Træning', 'Mad', 'Sundhed', 'Coach']), all: WIDGETS, first: FIRST, ...HERE,
     edit: L<Told['edit']>({ sizes: ['Small', 'Square', 'Wide', 'Big'], move: 'Put it where you want it', stack: 'Let go to stack them', opens: 'opens as', pop: 'Pop-up', full: 'Full screen', fullShort: 'Full', hint: ['Hold and drag to move', 'Pull a corner to resize'], add: 'Add a widget', more: 'More widgets', done: 'Done' },
       { sizes: ['Lille', 'Firkant', 'Bred', 'Stor'], move: 'Læg den, hvor du vil', stack: 'Slip for at stable dem', opens: 'åbner som', pop: 'Lille vindue', full: 'Hele skærmen', fullShort: 'Hele', hint: ['Hold og træk for at flytte', 'Træk i et hjørne for størrelsen'], add: 'Tilføj en widget', more: 'Flere widgets', done: 'Færdig' }),

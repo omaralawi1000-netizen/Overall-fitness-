@@ -69,14 +69,14 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   @Volatile private var behind: Behind? = null
   internal val land = LandThread(parts.places, parts.pictures, parts.type, parts.kept, parts.worker, !glassInLand, object : LandThread.Told {
     override fun behind(b: Behind) { if (behind == null) post { clear() }; behind = b; glass?.let { g -> g.under.postInvalidateOnAnimation(); g.bar.postInvalidateOnAnimation(); if (screen.panes.hand.n > 0) g.front.postInvalidateOnAnimation(); if (screen.panes.over.n > 0) g.over.postInvalidateOnAnimation(); if (screen.panes.small.n > 0 || screen.panes.note.n > 0) g.small.postInvalidateOnAnimation() } }
-    override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "first light ${(landed - made) / 1_000_000} ms after Home was made, ${SystemClock.uptimeMillis() - Process.getStartUptimeMillis()} ms after the app"); post { screen.stage.lit = true; opening?.leave(); opening = null; if (glassInLand) clear(); wake(); onLand() } } }
+    override fun drawn(first: Boolean) { if (first) { landed = System.nanoTime(); if (Log.isLoggable(TAG, Log.DEBUG)) Log.i(TAG, "first light ${(landed - made) / 1_000_000} ms after Home was made, ${SystemClock.uptimeMillis() - Process.getStartUptimeMillis()} ms after the app"); post { screen.stage.lit = true; opening?.leave(); opening = null; if (glassInLand) clear(); wake(); onLand() } } }
     override fun picture(begun: Long, done: Long, chip: Long) { watcher?.picture(begun, done, chip) }
     override fun ridge(place: Int, r: FloatArray) { post { screen.ridges[place] = r } }
     override fun next(turn: Int, how: Int) { post { if (turn == this@HomeView.turn) { screen.next(asked, how); prepare(); wake() } } }
     override fun failed(e: Throwable) { post { onFail(e) } }
   })
   /** For measuring. */
-  internal var watcher: LandThread.Told? = null; internal var landed = 0L; private val made = System.nanoTime(); internal var watched: Watched? = if (Log.isLoggable(TAG, Log.DEBUG)) Watched { Log.d(TAG, it.toString()) } else null
+  internal var watcher: LandThread.Told? = null; internal var landed = 0L; private val made = System.nanoTime(); internal var watched: Watched? = if (Log.isLoggable(TAG, Log.DEBUG)) Watched { Log.i(TAG, it.toString()) } else null
   val lit get() = landed > 0
   /** The place is lit for the first time. */
   var onLand: () -> Unit = {}
@@ -135,7 +135,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private fun clear() { removeCallbacks(clears); screen.stage.clear = true; wake() }
   private val clears = Runnable { screen.stage.speak(); clear() }
   /** data: docs/native-app.md, "What Home is told". */
-  fun set(json: String) { val from = System.nanoTime(); data = json; fit(); watched?.worked(System.nanoTime() - from); if (covered) { news = true; if (landed != 0L) { screen.catchUp(SystemClock.uptimeMillis().toDouble(), System.currentTimeMillis().toDouble() + clockOff); once() } } }
+  fun set(json: String) { val from = System.nanoTime(); data = json; val was = screen.at; fit(); watched?.worked(System.nanoTime() - from); if (covered) { news = true; if (was != screen.at && since > 0L) anew() else if (landed != 0L) { screen.catchUp(SystemClock.uptimeMillis().toDouble(), System.currentTimeMillis().toDouble() + clockOff); once() } } }
   /** Longer stretches of time for the page that is open: docs/native-app.md; nothing: it has none. */
   fun far(page: String, json: String) { screen.far(page, if (json.isEmpty()) null else JSONObject(json)); wake() }
   var onOpen: (String) -> Unit by screen::onOpen
@@ -184,11 +184,14 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private fun seen() { val s = isAttachedToWindow && windowVisibility == VISIBLE && !paused && SystemClock.uptimeMillis() >= until; if (s == shown) return; shown = s; land.shown(s); if (s) wake() else removeCallbacks(soon) }
 
   // ---------- when it has to stand still ----------
-  private var paused = false; private var until = 0L; private var left = 0L; private val goOn = Runnable { seen() }; private val putAway = Runnable { if (paused && windowVisibility == VISIBLE) { screen.fresh(); once() } }
-  /** Another screen of the app lies over it: nothing is drawn. Once it is covered it is put away, so it opens at now and at rest. covers: false when he is out of the app, and comes back to where he was. */
+  private var paused = false; private var until = 0L; private var left = 0L; private val goOn = Runnable { seen() }; private val putAway = Runnable { if (covered && windowVisibility == VISIBLE) anew() }
+  private var since = 0L
+  /** It opens at now and at rest the next time he sees it. */
+  private fun anew() { since = 0L; removeCallbacks(putAway); screen.fresh(); once() }
+  /** Another screen of the app lies over it: nothing is drawn. Back within COVERED he finds it as he left it; after that, or when a workout began or ended meanwhile, it opens at now and at rest. covers: false when he is out of the app, and comes back to where he was. */
   fun pause(on: Boolean, covers: Boolean = true) {
-    if (on == paused && (!on || covers == covered)) return; if (!on) { if (covered && news) screen.catchUp(SystemClock.uptimeMillis().toDouble(), System.currentTimeMillis().toDouble() + clockOff) else screen.stage.stays(true, SystemClock.uptimeMillis().toDouble()) }
-    paused = on; covered = on && covers; news = false; removeCallbacks(putAway); if (covered) postDelayed(putAway, COVERED); seen()
+    if (on == paused && (!on || covers == covered)) return; if (!on) { if (covered && since > 0L && SystemClock.elapsedRealtime() - since > COVERED) anew(); if (covered && news) screen.catchUp(SystemClock.uptimeMillis().toDouble(), System.currentTimeMillis().toDouble() + clockOff) else screen.stage.stays(true, SystemClock.uptimeMillis().toDouble()) }
+    paused = on; covered = on && covers; news = false; since = if (covered) SystemClock.elapsedRealtime() else 0L; removeCallbacks(putAway); if (covered) postDelayed(putAway, COVERED); seen()
   }
   private var covered = false; /** The day was told while it lay covered. */ private var news = false
   /** One picture, then still for so many ms: something of the app moves over it and needs the whole phone. A finger on it ends that. */
@@ -215,7 +218,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   }
   fun back(): Boolean = screen.back().also { if (it) wake() }
 
-  private companion object { const val TAG = "aven-home"; /** So long after another screen came over it is it covered; and so long away from the whole app, and it opens anew, in ms. */ const val COVERED = 600L; const val STAYS = 120_000L; /** So long do the bar and the pill wait for the land. */ const val BARE = 1500L; /** While nothing moves, a new picture this often is enough for the light, in ns. */ const val STILL = 30_000_000_000L }
+  private companion object { const val TAG = "aven-home"; /** So long under another screen of the app, as long as an untouched Home waits before it goes back to now; and so long away from the whole app, and it opens anew, in ms. */ const val COVERED = 20_000L; const val STAYS = 120_000L; /** So long do the bar and the pill wait for the land. */ const val BARE = 1500L; /** While nothing moves, a new picture this often is enough for the light, in ns. */ const val STILL = 30_000_000_000L }
 
   // ---------- its views ----------
   /** melts: what lies on it dissolves where the bar, or the pill, begins. cuts: it can lie under something. */

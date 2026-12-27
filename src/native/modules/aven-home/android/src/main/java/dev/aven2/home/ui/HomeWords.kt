@@ -20,9 +20,9 @@ private fun JSONArray.words() = List(length()) { getString(it) }
 
 /** What Home says today: ready words, so the screen only has to set them. See docs/native-app.md, "What Home is told". */
 class Told(o: JSONObject) {
-  class One(val hour: Double, val moment: Moment, val say: List<String>, /** What is said of the days before, and that they are there to be pulled up. */ val sayBefore: List<String>, val tip: List<String>, val line: String, val more: String, val go: String?, val quiet: Boolean, val later: String?, val done: Boolean, /** The widget whose small pop-up its button opens, or that pop-up's own name; empty: whoever told it has to do something about it. */ val sets: String = "")
+  class One(val hour: Double, val moment: Moment, val say: List<String>, /** What is said of the days before, and that they are there to be pulled up. */ val sayBefore: List<String>, val tip: List<String>, val line: String, val more: String, val go: String?, val quiet: Boolean, val later: String?, val done: Boolean, /** The widget whose small pop-up its button opens, or that pop-up's own name; empty: whoever told it has to do something about it. */ val sets: String = "", /** The small pop-up a tap on its words opens. */ val asks: String = "")
   val date: String = o.getString("date"); val now = o.getInt("now"); val base = o.getDouble("base"); val lat = o.getDouble("lat").toFloat(); val lon = o.getDouble("lon").toFloat()
-  val moments = o.getJSONArray("moments").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { m -> val p = m.optJSONObject("past"); One(m.getDouble("hour"), Moment(m.getString("number"), m.getString("unit"), m.getString("label"), p?.getJSONArray("list")?.let { a -> List(a.length()) { k -> a.getJSONArray(k).let { b -> Before(b.getString(0), b.getString(1)) } } } ?: emptyList()), m.optJSONArray("say")?.words() ?: listOf(m.getString("say")), p?.getJSONArray("say")?.words() ?: emptyList(), p?.getJSONArray("tip")?.words() ?: emptyList(), m.getString("line"), m.getString("more"), m.optString("go").ifEmpty { null }, m.optBoolean("quiet"), m.optString("later").ifEmpty { null }, m.optBoolean("done"), m.optString("sets")) } } }
+  val moments = o.getJSONArray("moments").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { m -> val p = m.optJSONObject("past"); One(m.getDouble("hour"), Moment(m.getString("number"), m.getString("unit"), m.getString("label"), p?.getJSONArray("list")?.let { a -> List(a.length()) { k -> a.getJSONArray(k).let { b -> Before(b.getString(0), b.getString(1)) } } } ?: emptyList()), m.optJSONArray("say")?.words() ?: listOf(m.getString("say")), p?.getJSONArray("say")?.words() ?: emptyList(), p?.getJSONArray("tip")?.words() ?: emptyList(), m.getString("line"), m.getString("more"), m.optString("go").ifEmpty { null }, m.optBoolean("quiet"), m.optString("later").ifEmpty { null }, m.optBoolean("done"), m.optString("sets"), m.optString("asks")) } } }
   /** A workout that is under way takes now's pill: its name, how long it lasts or what is left of the rest, and how far he is. */
   class Run(val name: String, val sets: String, private val from: Double, private val stands: Boolean, private val restEnds: Double, val go: String, private val rest: String, private val paused: String) {
     fun one(m: One) = One(m.hour, m.moment, m.say, m.sayBefore, m.tip, name, "", go, true, null, false)
@@ -56,6 +56,8 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   private var settles = 0f
   /** Which widget that button is about, or which of the small pop-ups (src/home/small.ts), when one of those does what it says. */
   val sets get() = told?.pill(cur)?.sets ?: ""
+  /** Which one its words open. */
+  val asks get() = told?.pill(cur)?.asks ?: ""
   /** Is the finger on the date, or on one of the dots (which)? */
   fun onDate(x: Float, y: Float) = x < 24 + (date.now?.main?.w ?: 60f) + 14 && y > f.top + 12 && y < f.top + 56
   fun onDot(x: Float, y: Float) = if (dots.o < 0.5f || y < f.pillY - 38 || y > f.pillY - 2 || abs(x - f.w / 2) > 64) -1 else ((x - f.w / 2 + 60) / 24).toInt().coerceIn(0, 4)

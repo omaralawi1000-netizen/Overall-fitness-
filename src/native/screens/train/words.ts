@@ -103,6 +103,7 @@ const W = {
   best: ['New best', 'Ny rekord'],
   allEx: ['All exercises', 'Alle øvelser'],
   setOf: ['Set {a} of {b}', 'Sæt {a} af {b}'],
+  inTurn: ['In turn with {x}', 'På skift med {x}'], // two lifts done back and forth: else "next" looks wrong
   warmOf: ['Warm-up {a} of {b}', 'Opvarmning {a} af {b}'],
   logSet: ['Log set', 'Gem sæt'],
   untick: ['Untick set', 'Fortryd sæt'],

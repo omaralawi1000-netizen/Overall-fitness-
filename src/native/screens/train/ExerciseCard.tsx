@@ -91,8 +91,8 @@ const SetRow = memo(function SetRow({ r, lt, unit, lang, onTick, onEdit, onMenu 
   );
 }, sameRow);
 
-export const ExerciseCard = memo(function ExerciseCard({ name, sub, aim, rows, lt, unit, lang, onName, onTick, onEdit, onMenu, onAddSet }: {
-  name: string; sub: string; aim: string | null; rows: RowView[]; lt: LogType; unit: WeightUnit; lang: Lang;
+export const ExerciseCard = memo(function ExerciseCard({ name, turn, sub, aim, rows, lt, unit, lang, onName, onTick, onEdit, onMenu, onAddSet }: {
+  name: string; /** what it is done in turn with */ turn: string; sub: string; aim: string | null; rows: RowView[]; lt: LogType; unit: WeightUnit; lang: Lang;
   onName: () => void; onTick: (s: WorkSet) => void; onEdit: (s: WorkSet, at: number) => void; onMenu: (s: WorkSet) => void; onAddSet: () => void;
 }) {
   const C = useC();
@@ -104,6 +104,7 @@ export const ExerciseCard = memo(function ExerciseCard({ name, sub, aim, rows, l
       <Press label={name} onPress={onName} style={s.head}>
         <View style={{ flex: 1 }}>
           <Text style={[s.name, all && { color: C.soft }]} numberOfLines={2}>{name}</Text>
+          {!!turn && <Text style={[s.sub, { fontFamily: F.medium, color: C.ink }]} numberOfLines={1}>{turn}</Text>}
           {!!sub && <Text style={s.sub} numberOfLines={1}>{sub}</Text>}
         </View>
         <View style={[s.count, all && { backgroundColor: C.go }]}>

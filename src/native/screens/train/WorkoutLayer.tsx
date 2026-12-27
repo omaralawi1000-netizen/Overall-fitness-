@@ -26,7 +26,7 @@ import {
   type ExerciseInfo, type Summary as Sum,
 } from '../../../engine/training';
 import { fmtNum, kgToDisplay } from '../../../engine/units';
-import { elapsedMs, restLeftMs, screenOnUntil, setsOf, shownMs } from '../../../engine/workout';
+import { elapsedMs, restLeftMs, runs, screenOnUntil, setsOf, shownMs } from '../../../engine/workout';
 import { nearestSnap, rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
@@ -251,6 +251,7 @@ export function WorkoutLayer() {
     const groups = setsOf(d.records, session.id);
     const next = nextSet(d.records, session.id);
     const history = performancesByExercise(d.records, groups.map((g) => g.slot.exerciseId), session.id);
+    const together = runs(groups.map((g) => ({ slot: g.slot, supersetGroup: g.slot.supersetGroup })));
     const cards = groups.map((g) => {
       const x = exerciseInfo(g.slot.exerciseId, d.records);
       const past = pastOf(history.get(g.slot.exerciseId) ?? [], blockOf(d.records, g.slot));
@@ -266,7 +267,10 @@ export function WorkoutLayer() {
       const sug = suggest(x, past, { min: firstWork?.planned?.repMin ?? 8, max: firstWork?.planned?.repMax ?? 12 }, session.startedAt);
       const aim = g.sets.some((s) => s.done) ? null : aimText(x, sug, firstWork?.planned, prevSets[0]?.kg, lang, unit);
       const sub = prevSets.length ? `${t(lang, 'lastTime')}: ${prevSets.map((p) => (p.kg && x.logType === 'bodyweightReps' ? hung(p, unit, lang, true) : p.kg ? `${w(p.kg, unit, lang)}×${p.reps ?? '–'}` : `${p.reps ?? p.durationSec ?? '–'}`)).join('  ')}` : x.muscles.slice(0, 3).map((m) => muscleName(m, lang)).join(' · ');
-      return { slot: g.slot, x, rows, aim, sub, sets: g.sets, prevSets };
+      // what it is done in turn with, so the set that comes next makes sense
+      const mates = (together.find((run) => run.some((k) => k.slot.id === g.slot.id)) ?? []).filter((k) => k.slot.id !== g.slot.id && k.slot.exerciseId !== g.slot.exerciseId).map((k) => exerciseName(exerciseInfo(k.slot.exerciseId, d.records), lang));
+      const turn = mates.length ? t(lang, 'inTurn', { x: mates.join(lang === 'da' ? ' og ' : ' and ') }) : '';
+      return { slot: g.slot, x, rows, aim, sub, turn, sets: g.sets, prevSets };
     });
     const tl = tally(d.records, session.id);
     let nextText: string | null = null, nextShort = '', nextSub = '';
@@ -448,7 +452,7 @@ export function WorkoutLayer() {
                     {view.cards.map((c) => (
                       <View key={c.slot.id} onLayout={(e) => cardY.current.set(c.slot.id, e.nativeEvent.layout.y)}>
                         <ExerciseCard
-                          name={name(c.x)} sub={c.sub} aim={c.aim} rows={c.rows} lt={c.x.logType} unit={unit} lang={lang}
+                          name={name(c.x)} turn={c.turn} sub={c.sub} aim={c.aim} rows={c.rows} lt={c.x.logType} unit={unit} lang={lang}
                           onName={() => setExMenu(c.slot)} onTick={onTick} onEdit={onEdit} onMenu={onMenu}
                           onAddSet={() => act(moreSets(atTap(), c.slot.id))}
                         />
