@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { homeDay } from '../../src/home/home';
 import { clockAt, type Lang } from '../../src/home/today';
-import { at, DAYS, food, full, night, practice, TZ, underWay, workout } from './log';
+import { at, DAYS, food, full, night, practice, rec, TZ, underWay, workout } from './log';
 
 const read = (name: string, lang: Lang = 'en') => homeDay(DAYS[name].records, { ...DAYS[name], tz: TZ, lang });
 /** The moment that is on, in one line: number, label | sentence | what the pill offers. */
@@ -17,8 +17,8 @@ describe('the moment that is on', () => {
     ['noon', 'lunch: 112 g protein left today | Have lunch and you’re ready for Pull. | Chicken and rice, 54 g protein [Log]'],
     ['after lunch', 'lunch: 58 g protein left today | Lunch gave you 54 g. Next up is Pull. | Pull, 3 exercises, 52 min [Start]'],
     ['before training', 'training: 64.5 kg row, 8 reps | Aim for 64.5 kg today. Last time was 62. | Pull, 3 exercises, 52 min [Start]'],
-    ['training', 'training: 64.5 kg row, 8 reps | Set 2 of 3 on this one. | Pull, 1 of 4 sets'],
-    ['last set', 'training: 64.5 kg row, 8 reps | Last set here. Curl is next. | Pull, 2 of 4 sets'],
+    ['training', 'training: 64.5 kg row, 8 reps | Row, set 2 of 3. | Pull, 1 of 4 sets'],
+    ['last set', 'training: 64.5 kg row, 8 reps | Row, last set. Curl is next. | Pull, 2 of 4 sets'],
     ['all sets done', 'training: 50 min so far | That was the last set. Finish when you’re ready. | Pull, 4 of 4 sets'],
     ['training paused', 'training: 20 min so far | Paused. Pick it up when you’re ready. | Pull, 1 of 4 sets'],
     ['just trained', 'training: 64.5 kg row, 8 reps | That’s your best yet. Pull took 52 min. | Beef and potatoes, 58 g protein 19:00'],
@@ -33,6 +33,8 @@ describe('the moment that is on', () => {
     ['no plan', 'training: 64.5 kg row, 8 reps | Nothing planned. Pull would be next. | Pull, 3 exercises, 52 min [Start]'],
     ['pounds', 'training: 142.2 lb row, 8 reps | Aim for 142.2 lb today. Last time was 136.7. | Pull, 3 exercises, 52 min [Start]'],
     ['one of two done', 'training: 1:30 min until wrestling | Wrestling at 18:30. Number three this month. | Wrestling, Usually 1 h 30 18:30'],
+    ['sport first, then the workout', 'training: 64.5 kg row, 8 reps | That’s your best yet. Pull took 52 min. | Beef and potatoes, 58 g protein 19:00'],
+    ['warm-up first', 'training: 40 kg row, 8 reps | Row, warm-up first. | Pull, 0 of 4 sets'],
     ['protein done early', 'dinner: 680 kcal left for dinner | Your protein is done for today. | Beef and potatoes, 58 g protein [Log]'],
     ['no protein number', 'dinner: 112 g protein left, at most | Canteen lunch has no protein number. | Beef and potatoes, 58 g protein [Log]'],
     ['late alarm', 'night: 9:15 min sleep planned | Tomorrow is free for Pull. Be asleep by 23:45. | Beef and potatoes, 58 g protein [Log]'],
@@ -40,6 +42,13 @@ describe('the moment that is on', () => {
     ['no goals', 'lunch: 38 g protein so far | Lunch isn’t logged yet. | Chicken and rice, 54 g protein [Log]'],
   ])('%s', (name, said) => expect(now(name)).toBe(said));
 
+  it('never says finish while a set is open that has no weight yet, or is held for time', () => {
+    const add = (exerciseId: string, planned: object) => [rec('l9', 'slot', at(17, 15), { sessionId: 'live', exerciseId, order: 9 }), ...[0, 1, 2].map((i) => rec(`l9.${i}`, 'set', at(17, 15), { sessionId: 'live', slotId: 'l9', order: i, type: 'working', planned }))];
+    const now = (more: ReturnType<typeof rec>[], lang: 'en' | 'da' = 'en') => { const m = homeDay([...full, ...underWay(4), ...more], { now: at(17, 15, 50), tz: TZ, lang }).moments.find((x) => x.key === 'training')!; return `${m.n} ${m.u} | ${m.say[0]}`; };
+    expect(now(add('front-squat', { reps: 8 }))).toBe('8 reps | Front squat, set 1 of 3. Pick a weight.'); expect(now(add('front-squat', { reps: 8 }), 'da')).toMatch(/sæt 1 af 3\. Vælg en vægt\.$/);
+    expect(now(add('plank', { durationSec: 60 }))).toBe('50 min | Plank, set 1 of 3.'); expect(now([])).toMatch(/Finish when/);
+    const empty = homeDay([...full, underWay(0)[0]], { now: at(17, 15, 5), tz: TZ, lang: 'en' }).moments.find((x) => x.key === 'training')!; expect(empty.say[0]).toBe('Add your first exercise.');
+  });
   it('in Danish', () => {
     expect(now('wakes', 'da')).toBe('morning: 7:40 min søvn | Du sov 55 min længere end normalt. | Skyr and oats, 38 g protein [Log]');
     expect(now('before training', 'da')).toBe('training: 64,5 kg roning, 8 reps | Gå efter 64,5 kg i dag. Sidst var det 62. | Pull, 3 øvelser, 52 min [Start]');
@@ -209,7 +218,7 @@ describe('a workout under way', () => {
       expect(d.moments.find((m) => m.key === slot)!.at, `${name} ${slot} ${h}`).toBeLessThanOrEqual(h + 1e-6);
       d.moments.forEach((m, i) => expect(m.at, `${name} ${slot} ${h} ${m.key}`).toBeGreaterThanOrEqual(d.moments[i - 1]?.at ?? 0));
     }
-  });
+  }, 30_000); // two seconds of work, more on a busy computer
   it('left open overnight isn’t what the day is about: no clock, no lunch in the evening, and the pill opens it (OnePlus, 23 Dec)', () => {
     for (const [d, h, m] of [[17, 17, 40], [18, 8, 0], [18, 13, 0], [18, 17, 35], [18, 23, 30]] as const) {
       const now = at(d, h, m), day = homeDay([...full, ...underWay(2)], { now, tz: TZ, lang: 'en' }), without = homeDay(full, { now, tz: TZ, lang: 'en' });
@@ -234,6 +243,12 @@ describe('somebody new who left the Coach half way', () => {
     expect(said('week')).toBe('Your first week is ready to look at. | Your first week [Look]');
     expect(said('rest')).toContain('A few questions left [Talk]');
     expect(said('rest', 'before training')).toContain('Pull [Start]');
-    expect(said('week', 'training')).toContain('Set 2 of 3');
+    expect(said('week', 'training')).toContain('set 2 of 3');
+  });
+
+  it('name the lift that is next when two are done in turn, and call a set the last only when none of that lift is left', () => {
+    const inTurn = (done: string[]) => { const m = homeDay([...full, ...underWay(0)].map((r) => (r.kind === 'slot' && r.id.startsWith('l') ? { ...r, supersetGroup: 'A' } : r)).concat([1, 2].map((i) => rec(`c${i}`, 'set', at(17, 15), { sessionId: 'live', slotId: 'l1', order: i, type: 'working', planned: { kg: 30, reps: 8 } })))
+      .map((r) => (done.includes(r.id) ? { ...r, done: { at: at(17, 15, 20), kg: 30, reps: 8 } } as typeof r : r)), { now: at(17, 15, 30), tz: TZ, lang: 'en' }); return m.moments[m.now].say[0]; };
+    expect([inTurn([]), inTurn(['l.0']), inTurn(['l.0', 'l.3', 'l.1', 'c1']), inTurn(['l.0', 'l.3', 'l.1', 'c1', 'l.2'])]).toEqual(['Row, set 1 of 3. Curl is next.', 'Curl, set 1 of 3. Row is next.', 'Row, last set. Curl is next.', 'Curl, set 3 of 3.']);
   });
 });

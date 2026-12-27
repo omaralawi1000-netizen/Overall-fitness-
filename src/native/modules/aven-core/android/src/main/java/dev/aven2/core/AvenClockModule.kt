@@ -1,6 +1,5 @@
 package dev.aven2.core
 
-import android.app.AlarmManager
 import android.content.Intent
 import android.provider.AlarmClock
 import expo.modules.kotlin.modules.Module
@@ -14,15 +13,13 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class AvenClockModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("AvenClock")
-    /** ms since 1970, or null. A rest that runs is an alarm of this app's own (Alarms.kt, `clock`) and is never the morning's. */
-    Function("nextAlarm") {
-      val c = appContext.reactContext
-      c?.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.takeIf { it.showIntent?.creatorPackage != c.packageName }?.triggerTime?.toDouble()
-    }
+    /** ms since 1970, or null. */
+    Function("nextAlarm") { appContext.reactContext?.let(AlarmTrip::next)?.toDouble() }
     Function("setAlarm") { hour: Int, minute: Int ->
-      val intent = Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, hour).putExtra(AlarmClock.EXTRA_MINUTES, minute)
-        .putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      open(intent)
+      val a = appContext.currentActivity; val ask = AlarmTrip.asking(hour, minute)
+      if (a == null) open(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      else if (ask.resolveActivity(a.packageManager) == null) false
+      else try { a.startActivity(Intent(a, AlarmTrip::class.java).putExtra("h", hour).putExtra("m", minute).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)); true } catch (_: RuntimeException) { false }
     }
     Function("showAlarms") { open(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
   }

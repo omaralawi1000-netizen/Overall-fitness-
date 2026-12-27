@@ -25,8 +25,8 @@ import { SIZE, TYPE, useBarLook } from './theme';
 const INSET = 5;
 /** Between the bar and the Coach's circle. */
 const COACH_GAP = 10;
-/** Coming up over the home's own bar, and going away again under it. */
-const SHOW = { duration: 110, easing: Easing.out(Easing.quad) }, HIDE = { duration: 160, easing: Easing.out(Easing.quad) };
+/** Coming up over the home's own bar, and going away again under it: slowly enough that the one's colour goes over into the other's. */
+const SHOW = { duration: 240, easing: Easing.out(Easing.quad) }, HIDE = { duration: 160, easing: Easing.out(Easing.quad) };
 
 export function TabBar() {
   const now = useBarLook();

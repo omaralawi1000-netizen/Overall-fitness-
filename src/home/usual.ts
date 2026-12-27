@@ -90,9 +90,11 @@ export function usualStart(t: Training): number | undefined {
   const xs = t.workouts.filter((w) => w.timed).slice(-8).map((w) => minuteOf(w.at, t.tz));
   return xs.length >= 3 ? middle(xs) : undefined;
 }
-/** How long this workout usually takes: the middle of its last five. */
+/** One written down afterwards or left at once says nothing about how long it takes: ten minutes and a minute and a half a set are the least. */
+const real = (w: Training['workouts'][number]) => w.minutes.value !== null && w.minutes.value >= Math.max(10, 1.5 * (w.ticked.value ?? 0));
+/** How long this workout usually takes: the middle of its last five real ones. */
 export function usualMinutes(t: Training, routineId: string): number | undefined {
-  const xs = t.workouts.filter((w) => w.routineId === routineId && w.minutes.value !== null).slice(-5).map((w) => w.minutes.value!);
+  const xs = t.workouts.filter((w) => w.routineId === routineId && real(w)).slice(-5).map((w) => w.minutes.value!);
   return xs.length ? Math.round(middle(xs)) : undefined;
 }
 /** When a sport of theirs usually starts, in minutes after midnight, read like `usualStart`. */

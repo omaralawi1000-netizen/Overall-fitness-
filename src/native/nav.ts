@@ -143,7 +143,7 @@ export interface Jobs {
   startWorkout: (routineId?: string) => void;
   /** open food logging, into a meal when one is given */
   openFood: (meal?: string, day?: string) => void;
-  /** log today's weight */
+  /** the sheet that asks for today's weight */
   weighIn: () => void;
   /** open You (profile, goals, units, backup, settings) on top of the tab that shows */
   openYou: () => void;

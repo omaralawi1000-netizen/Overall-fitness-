@@ -34,8 +34,9 @@ function running(d: Day): Running | undefined {
     ...(s.state === 'paused' ? { stands: spent } : {}), ...(rest !== null && rest > 0 ? { restEnds: d.now + rest } : {}) };
 }
 
-export function homeDay(records: AnyRecord[], clock: Clock): HomeDay {
-  const d = readDay(records, clock), m = moments(d), open = running(d);
+export const homeDay = (records: AnyRecord[], clock: Clock): HomeDay => homeOf(readDay(records, clock));
+export function homeOf(d: Day): HomeDay {
+  const m = moments(d), open = running(d);
   const last = d.records.flatMap((r) => (r.kind === 'session' && r.state === 'finished' && r.endedAt !== undefined && r.endedAt <= d.now && dayKeyAt(r.endedAt, d.tz) >= d.key ? [{ id: r.id, at: r.endedAt }] : [])).sort((a, b) => b.at - a.at)[0];
   return { lang: d.lang, key: d.key, date: longDate(d, d.cal), base: d.now - d.real * HOUR, moments: m.list, now: m.now, week: week(d), cards: cards(d), ...(open ? { running: open } : {}), ...(last ? { finished: last } : {}) };
 }

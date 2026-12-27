@@ -4,12 +4,13 @@ import { useMemo } from 'react';
 import { changeSetting, readSetting, SETTING_KEYS, SETTINGS, undoSetting, type SettingKey, type SettingValue } from '../../../engine/settings';
 import { usualTrainAt } from '../../../engine/reminder';
 import { appEngine } from '../../data/db';
+import { useNewHome } from '../../home/NativePlaces';
 import { toast } from '../../nav';
 import { Screen } from '../../ui/Screen';
 import { goalWeight } from '../../../progress/goals';
 import { readTraining } from '../../../progress/read';
 import { useTrain } from '../train/data';
-import { openForm, Rows } from './kit';
+import { Note, openForm, Rows } from './kit';
 import { openGoalWeight } from './Progress';
 import { L, lang, loadText } from './say';
 
@@ -26,7 +27,7 @@ const shown = (k: SettingKey, v: SettingValue) => { const x = kept(k, v); return
 const KEYS = SETTING_KEYS.filter((k) => k !== 'language');
 
 export function SettingsPage() {
-  const d = useTrain(), t = useMemo(() => readTraining(d.records, { now: Date.now(), tz: d.tz }), [d]), goal = goalWeight(t);
+  const d = useTrain(), [newHome, turnNewHome] = useNewHome(), t = useMemo(() => readTraining(d.records, { now: Date.now(), tz: d.tz }), [d]), goal = goalWeight(t);
   const open = (k: SettingKey) => {
     // no reminder yet: the time that fits them is filled in, so one tap sets it
     const list = choices(k), was = kept(k, readSetting(d.records, k)) || (k === 'trainAt' ? usualTrainAt(d.records) : '');
@@ -46,6 +47,8 @@ export function SettingsPage() {
       {/* the goal weight lives with the goals: here is the same one, and a tap changes it there */}
       <Rows items={KEYS.map((k) => (k === 'goalWeightKg' ? { key: k, label: name(k), value: goal ? loadText(goal.kg, d.unit) : L('Not set', 'Ikke sat'), onPress: () => openGoalWeight(t, d.unit) }
         : { key: k, label: name(k), value: shown(k, readSetting(d.records, k)), onPress: () => open(k) }))} />
+      <Rows items={[{ key: 'newHome', label: L('Try the new Home', 'Prøv det nye Hjem'), value: newHome ? WORD.on : WORD.off, onPress: () => turnNewHome(!newHome) }]} />
+      <Note>{L('It is still being built. Turn it off to get the Home you know back; nothing you have logged is touched.', 'Det er stadig ved at blive bygget. Slå det fra for at få det Hjem, du kender, tilbage; intet, du har logget, bliver rørt.')}</Note>
     </Screen>
   );
 }

@@ -74,7 +74,7 @@ export function afterDinner(d: Day, left: number, usualLeft: number | undefined)
   return [turn(dayNumber(d), [small, ...(usualLeft !== undefined && left <= usualLeft - 8 ? [L(`${that} Closer than most days.`, `${that} Tættere på end de fleste dage.`)] : left <= d.goal! * 0.12 ? [L(`${that} Almost there on protein.`, `${that} Du er næsten i mål med protein.`)] : [])]), small];
 }
 
-const activityOf = (d: Day, p: Practice) => { const r = d.records.find((x) => x.id === p.ids[0]); return r?.kind === 'activity' ? r : undefined; };
+export const activityOf = (d: Day, p: Practice) => { const r = d.records.find((x) => x.id === p.ids[0]); return r?.kind === 'activity' ? r : undefined; };
 const farOf = (d: Day, m: number) => (d.settings?.units.distance === 'mi' ? `${num(d, m / 1609.34, 1)} mi` : `${num(d, m / 1000, 1)} km`);
 /** How many of this sport in the month of that day, up to and with it. */
 const nth = (d: Day, type: string, before: Practice[]) => before.filter((p) => p.type === type && p.day.slice(0, 7) === d.key.slice(0, 7)).length + 1;
@@ -109,9 +109,9 @@ export function beforePractice(d: Day, s: Session, start: string, dinner: string
   return more.length ? [`${head} ${turn(before.length, more)}`, head] : [head];
 }
 
-/** A night like most. "A normal night" is also what the sleep widget says, within the same 20 minutes. */
-export const usualNight = (d: Day, by: number) => turn(dayNumber(d), [d.L('About as much as you usually sleep.', 'Omtrent som du plejer at sove.'), d.L('You slept as usual.', 'Du sov, som du plejer.'),
-  ...(Math.abs(by) < 20 ? [d.L('A normal night for you.', 'En normal nat for dig.')] : [])]);
+/** So many minutes from the usual and it is a night like most, wherever that is said: "a normal night" once stood over "20 min more than usual" (OnePlus, 27 Dec). */
+export const NEAR_NIGHT = 20;
+export const usualNight = (d: Day) => turn(dayNumber(d), [d.L('About as much as you usually sleep.', 'Omtrent som du plejer at sove.'), d.L('You slept as usual.', 'Du sov, som du plejer.'), d.L('A normal night for you.', 'En normal nat for dig.')]);
 
 /** Food was logged on a day without a full record, by someone who doesn't log every meal: what is there, not what is missing. */
 export const gaveYou = (d: Day, s: Slot, g: number) => d.L(`${slotName(d, s)} gave you ${num(d, g)} g of protein.`, `${theMeal(d, s)} gav dig ${num(d, g)} g protein.`);

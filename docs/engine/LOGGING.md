@@ -36,7 +36,7 @@ if (r.ok) engine.run(r.action); else show(r.why); // r.field says which box
 ## What there is
 | | log | fix | remove |
 |---|---|---|---|
-| weight | `logWeight` | `fixWeight` | `removeEntry` |
+| weight | `logWeight`; from Home's wheel `onTheScales`: a number set again within the hour puts the one before it right (one of his own, the same day) | `fixWeight` | `removeEntry` |
 | water | `logWater` | `fixWater` | `removeEntry` |
 | measurements, several at once | `logMeasurements` | `fixMeasurement` | `removeEntry` |
 | a night, in hours | `logSleep` | `logSleep` again | `logSleep` with `null` |

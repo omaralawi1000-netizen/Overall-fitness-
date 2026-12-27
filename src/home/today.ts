@@ -13,7 +13,7 @@ import { knownNights, sleepNow, type Night, type SleepNow } from '../health/slee
 import { eatenFoods, usualMeals, usualMinutes, usualPractice, usualStart, type Slot, type UsualMeal } from './usual';
 
 export type Lang = 'en' | 'da';
-export interface Clock { now: number; tz: string; lang: Lang; /** the phone's next alarm (ms), when Android tells */ alarm?: number; /** where somebody new left the Coach's first talk (coach/first-talk.ts `leftOff`) */ talk?: 'questions' | 'week' | 'rest' }
+export interface Clock { now: number; tz: string; lang: Lang; /** the phone's next alarm (ms), when Android tells */ alarm?: number; /** the alarm he has just asked for (ms), until the phone says it has it */ asked?: number; /** where somebody new left the Coach's first talk (coach/first-talk.ts `leftOff`) */ talk?: 'questions' | 'week' | 'rest' }
 
 // ── the day and its clock ──────────────────────────────────
 
@@ -52,6 +52,8 @@ export interface Day extends Clock {
 }
 
 export const HOUR = 3_600_000;
+/** Weighed more than once today: the home says the newest, as the Coach does. (A day gone by keeps its first, the one a trend goes by.) */
+const newestToday = (t: Training): Training => (t.weight?.day === t.today ? { ...t, weights: new Map(t.weights).set(t.today, t.weight) } : t);
 export function readDay(all: AnyRecord[], c: Clock): Day {
   const records = all.filter((r) => !r.deleted), { now, tz, lang } = c;
   const settings = records.find((r): r is Settings => r.kind === 'settings');
@@ -62,7 +64,7 @@ export function readDay(all: AnyRecord[], c: Clock): Day {
   const goal = settings?.targets.protein, kcalGoal = settings?.targets.kcal;
   return {
     ...c, records, settings, dayStart, key, cal, hourOf, foods, meals, mealTimes: times,
-    unit: settings?.units.weight ?? 'kg', real: hourOf(now) + ((now / 1000) % 60) / 3600, t: readTraining(records, { now, tz }),
+    unit: settings?.units.weight ?? 'kg', real: hourOf(now) + ((now / 1000) % 60) / 3600, t: newestToday(readTraining(records, { now, tz })),
     L: (en, da) => (lang === 'da' ? da : en),
     sleep: sleepNow(records, clock), nights: [...knownNights(records, clock, 28).nights].sort((a, b) => (a.day < b.day ? 1 : -1)),
     logsFood: foods.some((f) => f.day > since && f.day <= key),
@@ -85,9 +87,13 @@ export const minutesTo = (h: number, from: number) => Math.ceil((h - from) * 60 
 export const lengthOf = (d: Day, min: number) => { const m = Math.round(min); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} ${d.L('h', 't')}${m % 60 ? ` ${pad(m % 60)}` : ''}`; };
 export const num = (d: Day, v: number, digits = 0) => fmtNum(v, d.lang, digits);
 export const kilos = (d: Day, kg: number) => num(d, kgToDisplay(kg, d.unit), 1);
+/** What the scales said, always to the tenth, as on the wheel it was put in with: 81.0. */
+export const scales = (d: Day, kg: number) => { const t = kilos(d, kg); return /\D\d$/.test(t) ? t : `${t}${d.L('.', ',')}0`; };
 export const shortDate = (d: Day, day: string) => `${Number(day.slice(8))}${d.L('', '.')} ${MON[d.lang][Number(day.slice(5, 7)) - 1]}`;
 /** "Thursday 17 December", "Torsdag 17. december" */
 export const longDate = (d: Day, day: string) => `${weekday(d, day)} ${Number(day.slice(8))}${d.L('', '.')} ${MONTH[d.lang][Number(day.slice(5, 7)) - 1]}`;
+/** The whole name, to stand first: "December" */
+export const monthName = (d: Day, day: string) => cap(MONTH[d.lang][Number(day.slice(5, 7)) - 1]);
 export const weekday = (d: Day, day: string) => cap(WD[d.lang][weekdayOf(day)]);
 /** "today", "tomorrow", "yesterday", else the weekday, and the date from a week away. */
 export function dayName(d: Day, day: string): string {

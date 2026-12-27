@@ -136,6 +136,107 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
 **Not in it yet:** the weather (above) and where he is (sun and sky are Aarhus's), and the place moving back on a swipe up.
 `home/look.ts`, `Pane.tsx`, `frost.tsx` and `brief.ts` are left from the 6 Dec home: the Coach and the plain pages still use them.
 
+## The new Home, native (from 24 Dec 2026)
+Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly done... if you change the home screen's look later, that should be pretty easy." It is a yes to trying it in the test app, not to its look. His list of what he wants different comes when the whole sketch is drawn (25 Dec 03:35).
+
+**In the test app behind a switch:** You → Settings → "Try the new Home" (off at first; `src/native/home/NativePlaces.tsx`). Off, or if it can't start, the old Home is there.
+
+**How it is made:** `src/native/modules/aven-home/` (Kotlin).
+- `land/`: the place, the big number in it and the trip to the next place, drawn by the graphics chip on a thread of its own.
+- `stage/`: everything that moves, and where it is. Every movement is a spring that can be caught. Knows nothing of Android.
+- `ui/`: what stands on the glass: words, widgets, pages. A piece is drawn once and then only moved, until what it says changes.
+- `phone/`: Android itself: the surface, the finger, the glass (the phone's own drawing, Android 13 and up; older phones get it from the chip).
+- **The look is one file:** `android/src/main/assets/look/look.json`: colours by day and night, type, sizes, corners, how the glass is made, shadows, and how the main things spring. The places' numbers come from the sketch with `tools/native-app/home-lab/export-land.cjs`, the figures with `export-shapes.cjs`.
+
+**What it is told:** one piece of plain data, `Told` in `src/home/told.ts`, with every word and number ready to draw. It knows no records and no rules. The phone puts three things of its own in front: `list` (how he has set out his widgets), `place` and `flown` (which place he is at, and the workout that last took him on), `knows` (that he has pulled the days before out once). What it says back is what the old Home said (`Said` in `home/Places.tsx`).
+
+**Week, month and year on a page** (steps, sleep, weight, heart; only as far back as something is known): worked out in `src/home/far.ts`, and only when a page is opened, because a year of nights takes a moment and most days nobody asks. Home says which page (`open`), and gets the stretches back (`far`); they are worked out again if the day changes while the page is open. Drawn by `ui/Far.kt` as one long strip he steps back from: the week's seven bars grow small and are the last of the month, the month becomes one bar of the year, a night becomes the last bar of its week. Today isn't counted in what a day is on average, since it isn't over.
+
+**One day on a page** (`ui/Pick.kt`; not in the sketch): a tap on a bar, or a finger slid along the days, and the page's big number becomes that day's, with which day it was and the average, or how far from now. The rest of the bars step back; on a line the dot goes there. The same day again, or a tap beside the bars, brings the page back as it was. In a year of months it is the month. A night without a bar has a small plus, and a tap there opens the small pop-up for that very night. The words come with the stretches (`said`, `usual`, `open` in `FarTold`), so a page with only one stretch gets one too.
+
+**A page that is open when something is written down** goes over to the new day without closing. Opened from the big number, it stays the page it was, also when the number behind it is now about something else.
+
+**The small pop-up for his weight** (`stage/Weigh.kt`, `ui/WeighPiece.kt`; the sketch's, part for part): the plus on the weight widget makes the widget itself grow over the lower part of the screen, its number becomes the middle of a wheel, a tap on it brings keys, and Done or a pull puts it back. Home says `weigh` with the number in his own unit; the app saves it as any weigh-in and its note with Undo comes once the pop-up is closed. The widget shows the new number at once; if the app doesn't confirm it within 10 seconds it goes back to what is really saved. The wheel's limits, his last weigh-ins and "Down 0.4 this week" are told as `weigh` in the weight widget. "Log" on the pill brings the widgets up until the weight widget is whole and opens the same pop-up there; without a weight widget it opens the app's own sheet (`sets` on the moment says which pill it is).
+
+**Three more small pop-ups** (`stage/Small.kt`, `ui/SmallPiece.kt`; words and limits in `src/home/small.ts`, told as `small`): the alarm, out of the night's own number, with how much sleep each hour leaves; a night nobody measured, from the plus on the sleep page; a workout done without the app, from the plus on the week page. Each is there only when it makes sense: no alarm when the phone has one, no night from before his first one, no chips without a routine or a sport. What he chose comes back in minutes (`pressOf`).
+
+**What was just done is said in one line over the bar** (`stage/Note.kt`, `ui/NotePiece.kt`; words in `src/home/note.ts`; the sketch's one Undo): a tick that opens into "81.4 kg logged, down 0.9 this week" with Undo, ten seconds as everywhere in the app. It keeps off the widget it is about, a pull down lets it go, and a second one takes the first one's place. A tick means it is so; "Check your alarm" has none. Only what Home itself does is said there; as soon as he is somewhere else, or a sheet opens over Home, it is handed to the app's own note with the time it has left. A widget that is told something new goes over to it softly, and one that is told the same isn't touched.
+
+**A phone may allow a program as few as 224 numbers** (a single one counts as four). The sketch's last pass had 257 on 25 Dec and did not start on the OnePlus. Ours has 219: at most 20 panes of glass (`LandInput.PANES`), and the gym's own things left out by `export-land.cjs`. If a phone refuses the land all the same, Home gives way to a still picture with the same words.
+
+**Decided on 25 Dec, measured on the OnePlus: way B,** the land by the chip and the glass by the phone's own drawing. Under a finger 114 to 125 pictures a second (the sketch in a web view: about 60), opening 0.26 s, 137 MB, one picture a second when nobody touches it. Way C (all in one drawing) is only for phones before Android 13.
+- That phone gives 60 pictures a second to anything nobody touches, and 120 as soon as a finger is on it; asking for more doesn't help.
+- The land needs 13 ms for a picture when the chip is awake and about 39 when it has rested, so at the start of a movement it holds its last picture for a moment and the glass goes first.
+- Android calls Back only if the app says so: `android:enableOnBackInvokedCallback="false"`, or a page over Home closes the app.
+- A finger is read on one view that stands still, never on something that moves away from under it.
+
+**The trip to the next place** comes after a finished workout (once, up to 45 minutes after, only when nothing is open) or when he holds the bare land. A finger on the way makes it go twice as fast. The next place's pictures, about 100 MB on the chip, are fetched only when a trip is wanted.
+One thing is better than in the sketch: on the way out of the forest the number stays whole (there its lower half was cut off at the next horizon).
+
+A held finger is answered at once, the next place is made ready at rest, and if its pictures aren't there yet the trip waits among the clouds; it never cuts.
+
+**What the OnePlus found in the first version, and the rules that came of it** (25 Dec):
+- **Nothing crosses anything, also on the way.** Where a widget changes size, two things that would meet take turns: the one that needs the room first, then the other. That is why `Week`, `WeighPiece`, `Trend` and `Sleep` each work out what is free.
+- **A small widget's line stands beside the number only when it has a button in the corner** (weight); without one it stands beside the name (heart).
+- **What the scales said is written to the tenth everywhere** (81.0, `scales` in `src/home/today.ts`), as on the wheel; how much it changed is not (1 kg).
+- **A stack shows how many it holds:** small dots along its foot, the front one dark. Not on a small one, which has no room; there the edges under it say it.
+- **A new moment of the day changes only what is another:** words and number, never the whole screen.
+- **The clock at the opening is the phone's own:** 10:14 until it is 10:15.
+- **Bars end with the newest day there is,** not with a row of gaps, and a month's days melt into the year's one bar.
+- **Weighed more than once in a day, Home says the newest,** as the Coach does; a day gone by keeps its first, the one the trend goes by. A number set again on the wheel within the hour puts the one before it right (`onTheScales`), or tomorrow's trend would run on the slip. One too far from the others is kept and says so.
+- **Two pieces that meet are both cut** (`strip` in `phone/PhoneKit.kt`): a layer alone is rounded outwards to whole pixels, so where a page fades one row was drawn twice, a bright line. What takes away (the fade itself) reaches past the cut, or its last row is only half covered and stays whole. And a shape that is there only for its shadow has the shadow's own faint colour: a black one shows as a thin grey rim where its soft edge is cut out (`shade`).
+- **A movement counts from where the finger set off,** not from the first move that was long enough: on a busy phone a quick flick is only a move or two.
+- **The land goes on by itself as soon as nothing moves.** It used to wait 60 ms after every movement: that was the "longest gap" the OnePlus measured, never the pop-up.
+- **The mountain's fine steps:** ours and the sketch's are the same picture at the same sharpness on a computer. The sketch in Chrome lowers its own sharpness when it is busy, which may be what hid them there. Not proven; a cut-out in full size of both is the way to tell.
+- **Holes beside uneven columns** are the person's own arrangement; the next widget that fits is already put there. The same in the sketch.
+- **The button says "Log" for a run and wrestling,** not "Start": Aven can't follow a run, so "Start" would promise what it doesn't do.
+
+**Watching it move.** In the test app: `adb shell setprop log.tag.aven-home DEBUG`, start the app again, then `adb logcat -s aven-home`. Each movement gives one line: how long it moved, how many pictures, the longest wait between two and when it came, how many waits of more than 25 ms, and how long after the finger the first picture came. What the land does by itself afterwards isn't counted. A finger that a program puts there (`adb shell input`) gets 60 pictures a second on the OnePlus, a real one 120, so a rate only counts with a real finger. `tools/native-app/home-lab/measure.mjs` reads the same from the app "Home try".
+
+**How it opens.** While the app starts, a still of his place stands there, in the light he last saw; the land takes over from it without a seam. Nothing of Home is drawn before the day is told, because only then is it known which place and which words. The glass comes in once something lies behind it, or after 1.5 s.
+- **The light comes round to now:** the first time he opens it in a day the light sets out from night, through sunrise, to the hour it is (3.4 s); later the same day it goes on from where he last looked (1 to 2 s). The number is there at once, so nothing waits for it, and a finger makes it hurry. Not when the phone's own animations are turned off.
+- **At rest nothing is drawn:** once a second Home looks whether the day has gone on, and draws only if something is another than before (or after 30 s, for the light).
+- `src/native/ui/SystemBars.tsx` colours the clock at the top and the phone's three buttons at the bottom together, and takes away the white strip Android lays under those.
+- **Weight and heart** are drawn as a calm line where there is no room for every day (a small widget), and as every weigh-in where there is.
+
+**What the OnePlus found in the second version (8.5 of 10), and the rules that came of it** (27 Dec):
+- **While something is open, Home's moment stands still** (`HomeStage.stays`): a page read in the evening stays the evening's, and he comes back to it. A button that has only just appeared doesn't answer yet (`HomeWords.sure`), and a finger that comes down just as Home goes back to now turns it round.
+- **The alarm has to go through the phone's own clock app.** Some clocks (OnePlus) open their own page although they are asked not to; `AlarmTrip.kt` in `aven-core` brings him back to the same moment, also when that alarm was there already. Tried with a made-up clock app that does what OnePlus's does.
+- **Never black on the way back:** the land keeps its last picture while he is in another app (Android 14 and up), and the phone shows Home only when the place stands on it (`LandThread.fill`).
+- **The page under an opening workout stands still** until it is covered (`TrainScreen`, `away`).
+- **A night typed by hand keeps when he fell asleep and got up,** not only its length. Taking it away leaves no empty day behind.
+- **"That's ... done for today" names what was finished last.** A set that is a warm-up is called that. In the summary warm-ups count, as everywhere in the app (`docs/progress-numbers.md`).
+- **What is told while something lies over Home stands there at once when it is uncovered;** nothing fades over then.
+- **What the wheel comes to stands above it** in every small pop-up, and each has a cross.
+- **"Log" on a planned sport opens a small pop-up with one wheel, how long.** The longer form is still on the Log page.
+- **The workout pulled down is one rounded pill over the bar, on every screen** (`WorkoutLayer.tsx`). Train has no card about it any more. On Home, with the widgets up, the line over the bar carries it, with the rest counting down.
+- **What a workout usually takes** is learned only from real ones: at least ten minutes, and a minute and a half for each set.
+- **Read aloud** (`ui/Read.kt`, `src/native/home/Spoken.tsx`): Home tells each thing on it with its words and its place when it has come to rest; what is chosen comes back as a finger on that same place. Wheels go up and down a line at a time, the big number to the next moment of the day.
+- **A spring ends within a hundredth of what it moves** (`Spring.step`). One that moves hundreds of points could stop just short of its end, for ever "moving": Home then drew sixty pictures a second with nobody there. In a trial with 200 of them 91 never ended.
+- **The land stands still where nobody sees it** (under a whole page, behind another screen) and is drawn once more whole there, so that on the way back the glass has the chip for itself for the first 200 ms. Expected to take away the 40 ms waits; to be measured on the OnePlus. The log line also says how much of a wait was Home's own work.
+
+**After the round of 27 Dec on the third version.** That report was about the OLD Home, the coordinator confirmed (its "Swap" button and "Swipe up for your week" are only in the old page, and it always goes back to now). The sentences are shared, so those finds held:
+- **Is it the new one?** The switch is off after a fresh install. `adb shell dumpsys activity dev.aven2.test | grep -c AvenHomeView` gives 1 or more when the new Home stands there. Check this first in every try.
+- **A short visit to another tab keeps the moment.** Back within 20 seconds (`HomeView.COVERED`, as long as an untouched Home waits) he finds Home as he left it; after that, or when a workout began or ended or another moment became now meanwhile, it opens at now.
+- **"Near the usual" is one limit everywhere,** 20 minutes (`say.ts`, `NEAR_NIGHT`). A night that is longer than usual and still the shortest of the week is said as both.
+- **A number that counts shows what it counts:** the week's page lists every one of "19 done this week".
+- **Two lifts done in turn** are named so in the workout ("In turn with Overhead press"), and Home names the one that is next after every set. "Last set" is said only when none of that lift is left.
+- **A record never reads "114 kg, was 114 kg":** when whole kilos hide the gain, the estimate has one decimal.
+- **No hint in the hour after a workout** (`told.ts`, `proud`; `HomeStage.hints`): a new best is never swapped for "Pull down to see...".
+- **`asks: 'alarm'` on a moment:** a tap on the pill's words opens the small wheel for another alarm time, just as a tap on the night's number does. The button still sets the time that stands there.
+- **Without any nights** a tap on the empty Sleep widget opens the pop-up for last night. **With only old weigh-ins** Weight says so instead of asking him to begin.
+
+With the switch on the new Home got 9.1 of 10. What that look found, and the rules that came of it:
+- **A goal weight has a side he comes from** (`cards.ts`, `weightGoal`): a cut that went past its number is reached, never "1 kg to go". A number without a start (the old settings) takes the side he was last on. Back over it again, there is something to go once more.
+- **"Finish when you're ready" only when no set is open** (`running.ts`, `nextBare`): a lift that never had a weight says "Front squat, set 1 of 3. Pick a weight." with its reps as the number, a timed set which one it is, and an empty workout asks for the first exercise.
+- **The best month is named only when its bar is the tallest one there.** A month with under ten nights isn't named, and then no other month is either: the sentence keeps to the best night.
+- **"Usually 7 h 12 asleep":** time awake isn't in it, so it is less than from the usual bedtime to the usual time up.
+- **No number twice on the week's page:** when this week and the last seven days are the same number, the sentence says only what comes next. A day's name stands at its first session only.
+- **A number from an earlier day is paler** (`old` in `BarsTold`), and with nothing new for a week no bar is lit.
+- **Month to Year:** what is left of a month is cut to round corners while its days grow into one bar (`Far.kt`, `cut`).
+- **The bar at the bottom** goes over from Home's own to the app's in 240 ms (`TabBar.tsx`, `SHOW`); 110 looked like a jump from blue to black.
+- **Back to now after 20 seconds, but the evening's now is the night:** from about an hour and a quarter before the time to go to bed (earlier with an early alarm). After setting the alarm in the evening Home rightly stays there. While he reads his widgets it waits two minutes.
+
 ## How the app is put together (from 6 Dec)
 Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep correcting you", then "Don't do everything in one thread." So the app is built in parts, one thread each, and one thread (the assembler) puts them together and is the only one that installs on his phone.
 
@@ -360,6 +461,8 @@ Expo's list of the day, which would turn an untouched branch red; the PC build s
 not flight mode, not memory. Android also can't list a screen that changes every second, so test builds can slow their clocks
 (`proof/slow-clocks`, and `still` for the lock screen's countdown). If one dies anyway (exit code 3), the Thursday starts again on a fresh one. The results keep each emulator's log
 (`emulator-*.log`), the phone's own log (`phone-*.log.gz`) and the time of every tap.
+
+Without `slow-clocks` a very slow pretend phone (no graphics chip) seems to lose every ticked set: the workout's clock redraws five times a second, and that goes before the saving, which then takes minutes (27 Dec). Nothing is lost, and on a real phone it takes no time.
 
 **Why not Android 17, his S26's version:** its emulator images (37.0 and 37.2) crash their own screen system whenever the
 screen is read on a machine with no graphics card. Tried 22 Dec with every software setting (`swiftshader`, `swangle`,

@@ -7,7 +7,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Summary as S } from '../../../engine/training';
-import { fmtNum, type WeightUnit } from '../../../engine/units';
+import { fmtNum, kgToDisplay, type WeightUnit } from '../../../engine/units';
 import { Press } from '../../ui/Press';
 import { haptic } from '../../ui/haptics';
 import { TYPE } from '../../ui/theme';
@@ -72,7 +72,8 @@ export function Summary({ name, sum, nameOf, lang, unit, onClose }: {
     : h.first ? t(lang, 'nthFirst') : h.n === 1 ? t(lang, 'nth1') : t(lang, 'nth', { n: h.n ?? 1 });
   /** a record in its own measure, and the one it beat: "85 kg", "+12.5 kg", "12 reps, +10 kg", "60 kg × 12" */
   const recText = (r: Rec, v: number, kg: number | undefined) => {
-    if (r.kind === 'e1rm') return `${w(Math.round(v), unit, lang)} ${unit}`; // an estimate: whole kilos
+    // an estimate: whole kilos, unless that hides what was gained ("114 kg, was 114 kg", OnePlus, 27 Dec)
+    if (r.kind === 'e1rm') { const as = (x: number) => kgToDisplay(x, unit), whole = Math.round(as(r.value)) !== Math.round(as(r.previous)); return `${fmtNum(as(v), lang, whole ? 0 : 1)} ${unit}`; }
     if (r.kind === 'kg') return own(r) && !v ? t(lang, 'noExtra') : `${own(r) ? '+' : ''}${w(v, unit, lang)} ${unit}`;
     if (r.kind === 'reps') return kg && !own(r) ? `${w(kg, unit, lang)} ${unit} × ${v}` : `${v} ${t(lang, 'reps')}${extra(kg, unit, lang)}`;
     if (r.kind === 'duration') return `${v} s`;

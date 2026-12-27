@@ -23,7 +23,6 @@ const W = {
   noRoutines: ['No routines yet. Start an empty workout and add exercises as you go.', 'Ingen rutiner endnu. Start en tom træning og tilføj øvelser undervejs.'],
   history: ['Recent', 'Seneste'],
   noHistory: ['Your finished workouts show up here.', 'Dine færdige træninger vises her.'],
-  resume: ['Back to your workout', 'Tilbage til træningen'],
   exercises: ['exercises', 'øvelser'],
   exercise1: ['exercise', 'øvelse'],
   never: ['Not done yet', 'Ikke lavet endnu'],
@@ -104,6 +103,7 @@ const W = {
   best: ['New best', 'Ny rekord'],
   allEx: ['All exercises', 'Alle øvelser'],
   setOf: ['Set {a} of {b}', 'Sæt {a} af {b}'],
+  inTurn: ['In turn with {x}', 'På skift med {x}'], // two lifts done back and forth: else "next" looks wrong
   warmOf: ['Warm-up {a} of {b}', 'Opvarmning {a} af {b}'],
   logSet: ['Log set', 'Gem sæt'],
   untick: ['Untick set', 'Fortryd sæt'],

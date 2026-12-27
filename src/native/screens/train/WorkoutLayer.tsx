@@ -1,8 +1,8 @@
 // The live workout, drawn over the whole app while a workout is open. It is one sheet: pulled down by its top it
 // follows the finger and, let go, springs (at the finger's speed, no bounce) to where the flick would land: full screen,
-// or small, where its own top becomes the bar above the tab bar with the name, clock and rest. Tap or pull that bar up
-// to come back. Nothing is swapped in or out on the way: the same sheet moves, its header and bar cross-fade with it.
-// On the home the pill is that small bar (its page draws it, in its own glass): there the sheet comes up out of the pill.
+// or folded away into a pill above the tab bar with the name, clock and rest. Tap or pull the pill up to come back: the
+// sheet comes up out of it, under the finger. On the home the page draws that pill itself, in its own glass and in the
+// very same place.
 //
 // Inside, two views of the same workout: Focus (the default: the next set or the rest, big on the day's picture, with
 // one glass pill) and the list (each exercise as a card of sets, ExerciseCard, with the rest bar at the bottom); then
@@ -26,7 +26,7 @@ import {
   type ExerciseInfo, type Summary as Sum,
 } from '../../../engine/training';
 import { fmtNum, kgToDisplay } from '../../../engine/units';
-import { elapsedMs, restLeftMs, screenOnUntil, setsOf, shownMs } from '../../../engine/workout';
+import { elapsedMs, restLeftMs, runs, screenOnUntil, setsOf, shownMs } from '../../../engine/workout';
 import { nearestSnap, rubberClamp, rubberClampSlope } from '../../../motion/physics';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
@@ -52,6 +52,8 @@ import { hung, nextLine, clock, t, w, type Lang } from './words';
 import { Scrolls } from '../../ui/scroll';
 
 const MINI = 64;
+/** Folded away it is a pill, in the size and place of the one on the Home. */
+const PILL_SIDE = 14, PILL_GAP = 12;
 
 /** A callback that keeps one identity across renders but always runs the latest code, so the set rows (memoised by
  *  value) don't redraw on every change elsewhere in the workout. */
@@ -116,14 +118,14 @@ export function WorkoutLayer() {
   const session = useMemo(() => { const s = d.open; return s?.rest && !restNow(d.records, s) ? { ...s, rest: undefined } : s; }, [d.open, d.records]);
   const visible = !!session || !!finished;
   // while a workout is open its small bar rests on the tab bar on every tab: pages keep clear of it (nav.setMini)
-  useEffect(() => { setMini(session ? MINI : 0); return () => setMini(0); }, [!!session]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setMini(session ? MINI + PILL_GAP : 0); return () => setMini(0); }, [!!session]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useScreenOn(session ? screenOnUntil(d.records, session) : null);
 
   // ── the sheet's position ───────────────────────────
   // Small, the sheet rests on the floating tab bar (its whole height from the screen's bottom edge).
   const bottomInset = insets.bottom + SIZE.tabGap + SIZE.tabBar;
-  const small = H - MINI - bottomInset;
+  const small = H - MINI - PILL_GAP - bottomInset;
   const gone = H + 24;
   const y = useSharedValue(gone);
   /** 0: Focus on the sharp picture, 1: the list (or the summary) on the blurred one */
@@ -156,7 +158,7 @@ export function WorkoutLayer() {
   useEffect(() => onLayer(() => { if (shownOnce.current) to('full'); else wantFull.current = true; }), [to]);
 
   const landed = (end: number) => setExpanded(end === 0);
-  const pan = usePanGesture({
+  const grip: Parameters<typeof usePanGesture>[0] = {
     activeOffsetY: [-6, 6],
     failOffsetX: [-30, 30],
     // a moving sheet is caught where it is, the moment the finger lands
@@ -175,7 +177,9 @@ export function WorkoutLayer() {
       y.value = withSpring(end, { ...M.layer, velocity: v });
       scheduleOnRN(landed, end);
     },
-  });
+  };
+  // the sheet's header and the pill are pulled the same way
+  const pan = usePanGesture(grip), pillPan = usePanGesture(grip);
   // Small, the sheet must stop at the tab bar's top edge. Its clipping frame rises by the tab bar's height as the sheet
   // comes down (and the sheet moves the same amount the other way), so the cut-off line travels with transforms only.
   const lift = (v: number) => { 'worklet'; return bottomInset * interpolate(v, [0, small], [0, 1], Extrapolation.CLAMP); };
@@ -184,19 +188,19 @@ export function WorkoutLayer() {
   const inPill = usePageDraws() && tab === 'home' && !stack.length;
   const pill = useSharedValue(inPill ? 1 : 0);
   useEffect(() => { pill.value = withTiming(inPill ? 1 : 0, { duration: inPill ? 160 : 110 }); }, [inPill, pill]);
+  /** 1 when it is folded away, 0 from a good quarter of the way up; the summary leaves whole */
+  const done = !!finished;
+  const folded = (v: number) => { 'worklet'; return interpolate(v, [small * 0.72, small], [0, 1], Extrapolation.CLAMP); };
   const sheet = useAnimatedStyle(() => ({
-    opacity: 1 - pill.value * interpolate(y.value, [small * 0.72, small], [0, 1], Extrapolation.CLAMP),
+    opacity: done ? 1 : 1 - folded(y.value),
     transform: [{ translateY: y.value + lift(y.value) }],
     borderRadius: interpolate(y.value, [0, 60], [0, R.sheet], Extrapolation.CLAMP),
-  }));
-  // the workout and the small bar cross-fade on one value over the middle of the way, so the sheet is never empty and
-  // the workout is already there while the sheet is still moving up
-  const k = (v: number) => { 'worklet'; return interpolate(v, [small * 0.25, small * 0.75], [0, 1], Extrapolation.CLAMP); };
-  const fullOnly = useAnimatedStyle(() => ({ opacity: 1 - k(y.value) }));
-  const miniOnly = useAnimatedStyle(() => ({ opacity: k(y.value) }));
+  }), [done, small]);
+  // the pill comes as the sheet goes, on one value, and moves with it; on the home the page draws its own
+  const miniOnly = useAnimatedStyle(() => ({ opacity: (1 - pill.value) * folded(y.value), transform: [{ translateY: y.value - small }] }), [small]);
   const room = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [0, small], [1, 0], Extrapolation.CLAMP) }));
-  // the header's glass: clear over the picture in Focus, there in the list; small, the sheet's own glass is the bar
-  const topGlass = useAnimatedStyle(() => ({ opacity: listK.value * (1 - k(y.value)) }));
+  // the header's glass: clear over the picture in Focus, there in the list
+  const topGlass = useAnimatedStyle(() => ({ opacity: listK.value }));
 
   // ── sheets inside ───────────────────────────────────
   const [pad, setPad] = useState<{ target: PadTarget; set: WorkSet; slot: Slot } | null>(null);
@@ -223,7 +227,6 @@ export function WorkoutLayer() {
   const sharp = useAnimatedStyle(() => ({ opacity: 1 - listK.value }));
   // the day's picture goes only in the last stretch before the sheet is small, so the body never turns see-through over
   // the page below while it is still tall; the summary keeps it all the way off the screen
-  const done = !!finished;
   const picture = useAnimatedStyle(() => ({ opacity: done ? 1 : interpolate(y.value, [small * 0.85, small], [1, 0], Extrapolation.CLAMP) }), [done, small]);
 
   useEffect(() => {
@@ -248,6 +251,7 @@ export function WorkoutLayer() {
     const groups = setsOf(d.records, session.id);
     const next = nextSet(d.records, session.id);
     const history = performancesByExercise(d.records, groups.map((g) => g.slot.exerciseId), session.id);
+    const together = runs(groups.map((g) => ({ slot: g.slot, supersetGroup: g.slot.supersetGroup })));
     const cards = groups.map((g) => {
       const x = exerciseInfo(g.slot.exerciseId, d.records);
       const past = pastOf(history.get(g.slot.exerciseId) ?? [], blockOf(d.records, g.slot));
@@ -263,7 +267,10 @@ export function WorkoutLayer() {
       const sug = suggest(x, past, { min: firstWork?.planned?.repMin ?? 8, max: firstWork?.planned?.repMax ?? 12 }, session.startedAt);
       const aim = g.sets.some((s) => s.done) ? null : aimText(x, sug, firstWork?.planned, prevSets[0]?.kg, lang, unit);
       const sub = prevSets.length ? `${t(lang, 'lastTime')}: ${prevSets.map((p) => (p.kg && x.logType === 'bodyweightReps' ? hung(p, unit, lang, true) : p.kg ? `${w(p.kg, unit, lang)}×${p.reps ?? '–'}` : `${p.reps ?? p.durationSec ?? '–'}`)).join('  ')}` : x.muscles.slice(0, 3).map((m) => muscleName(m, lang)).join(' · ');
-      return { slot: g.slot, x, rows, aim, sub, sets: g.sets, prevSets };
+      // what it is done in turn with, so the set that comes next makes sense
+      const mates = (together.find((run) => run.some((k) => k.slot.id === g.slot.id)) ?? []).filter((k) => k.slot.id !== g.slot.id && k.slot.exerciseId !== g.slot.exerciseId).map((k) => exerciseName(exerciseInfo(k.slot.exerciseId, d.records), lang));
+      const turn = mates.length ? t(lang, 'inTurn', { x: mates.join(lang === 'da' ? ' og ' : ' and ') }) : '';
+      return { slot: g.slot, x, rows, aim, sub, turn, sets: g.sets, prevSets };
     });
     const tl = tally(d.records, session.id);
     let nextText: string | null = null, nextShort = '', nextSub = '';
@@ -403,18 +410,7 @@ export function WorkoutLayer() {
             <GestureDetector gesture={pan}>
               <View style={[s.top, { paddingTop: insets.top }]} onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>
                 <Animated.View style={[StyleSheet.absoluteFill, s.topGlass, topGlass]} pointerEvents="none" />
-                {/* small: this strip is the bar above the tab bar */}
-                <Animated.View style={[s.mini, miniOnly]} pointerEvents={expanded ? 'none' : 'auto'}>
-                  <Press on="fixed" label={t(lang, 'open')} onPress={() => to('full')} style={s.miniTap}>
-                    <View style={[s.miniDot, session.state === 'paused' && { backgroundColor: bar.ink.soft }]} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[s.miniName, { color: bar.ink.ink }]} numberOfLines={1}>{session.name}</Text>
-                      <Clock session={session} records={d.records} style={[s.miniClock, { color: bar.ink.soft }]} />
-                    </View>
-                    <MiniRest session={session} lang={lang} ink={bar.ink} />
-                  </Press>
-                </Animated.View>
-                <Animated.View style={fullOnly} pointerEvents={expanded ? 'auto' : 'none'}>
+                <View pointerEvents={expanded ? 'auto' : 'none'}>
                   <View style={s.grab} />
                   <View style={s.headRow}>
                     <Press on="fixed" label={t(lang, 'minimise')} onPress={() => to('small')} style={s.iconBtn}><Icon name="back" color={C.ink} size={24} turn={270} /></Press>
@@ -433,10 +429,10 @@ export function WorkoutLayer() {
                     <HoldButton text={t(lang, 'finish')} label={t(lang, 'holdFinish')} tone="quiet" onDone={finish} onTap={() => toast(t(lang, 'finishHint'))} />
                   </View>
                   <Animated.View style={[s.track, topGlass]}><Animated.View style={[s.trackFill, { transform: [{ scaleX: view.tl.total ? view.tl.done / view.tl.total : 0 }] }]} /></Animated.View>
-                </Animated.View>
+                </View>
               </View>
             </GestureDetector>
-            <Animated.View style={[{ flex: 1 }, fullOnly]}>
+            <View style={{ flex: 1 }}>
               {mode === 'focus' ? (
                 <Animated.View key="focus" entering={FadeIn.duration(280)} exiting={FadeOut.duration(200)} style={{ flex: 1, paddingBottom: insets.bottom + 16 }}>
                   <Focus
@@ -456,7 +452,7 @@ export function WorkoutLayer() {
                     {view.cards.map((c) => (
                       <View key={c.slot.id} onLayout={(e) => cardY.current.set(c.slot.id, e.nativeEvent.layout.y)}>
                         <ExerciseCard
-                          name={name(c.x)} sub={c.sub} aim={c.aim} rows={c.rows} lt={c.x.logType} unit={unit} lang={lang}
+                          name={name(c.x)} turn={c.turn} sub={c.sub} aim={c.aim} rows={c.rows} lt={c.x.logType} unit={unit} lang={lang}
                           onName={() => setExMenu(c.slot)} onTick={onTick} onEdit={onEdit} onMenu={onMenu}
                           onAddSet={() => act(moreSets(atTap(), c.slot.id))}
                         />
@@ -479,7 +475,7 @@ export function WorkoutLayer() {
                   </View>}
                 </Animated.View>
               )}
-            </Animated.View>
+            </View>
 
             <Pad target={pad?.target ?? null} lang={lang} unit={unit} onClose={padClose} onSave={padSave} onLog={padLog} closeRef={padCloseRef} />
             <Picker
@@ -531,6 +527,21 @@ export function WorkoutLayer() {
         ) : null}
       </Animated.View>
       </Animated.View>
+      {session && !finished && (
+        <GestureDetector gesture={pillPan}>
+          <Animated.View pointerEvents={inPill || expanded ? 'none' : 'auto'} importantForAccessibility={inPill || expanded ? 'no-hide-descendants' : 'auto'}
+            style={[s.mini, { top: small, backgroundColor: bar.bar.fill, boxShadow: `${bar.bar.edge}, ${bar.bar.shadow}` }, miniOnly]}>
+            <Press on="fixed" label={t(lang, 'open')} onPress={() => to('full')} style={s.miniTap}>
+              <View style={[s.miniDot, session.state === 'paused' && { backgroundColor: bar.ink.soft }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={[s.miniName, { color: bar.ink.ink }]} numberOfLines={1}>{session.name}</Text>
+                <Clock session={session} records={d.records} style={[s.miniClock, { color: bar.ink.soft }]} />
+              </View>
+              <MiniRest session={session} lang={lang} ink={bar.ink} />
+            </Press>
+          </Animated.View>
+        </GestureDetector>
+      )}
     </View>
   );
 }
@@ -539,8 +550,8 @@ const mk = (C: Pal) => StyleSheet.create({
   sheet: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
   top: {},
   topGlass: { backgroundColor: C.bgTop, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
-  mini: { position: 'absolute', left: 0, right: 0, top: 0, height: MINI },
-  miniTap: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 12 },
+  mini: { position: 'absolute', left: PILL_SIDE, right: PILL_SIDE, height: MINI, borderRadius: MINI / 2 },
+  miniTap: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22, gap: 12 },
   miniDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.go },
   miniName: { fontFamily: F.semibold, fontSize: 15 },
   miniClock: { fontFamily: F.regular, fontSize: 13 },

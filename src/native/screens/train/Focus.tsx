@@ -28,7 +28,7 @@ function split(two: [string, string][]): number {
   return 0.5 + (0.5 * (a - b)) / (a + b + 5);
 }
 
-export interface FocusCard { slot: Slot; x: ExerciseInfo; rows: RowView[] }
+export interface FocusCard { slot: Slot; x: ExerciseInfo; rows: RowView[]; /** what it is done in turn with */ turn: string }
 
 export function Focus({ session, cards, nextId, nextShort, done, total, lang, unit, onTick, onEdit, onAll, onAdd, onAdjust, onSkip, onResume }: {
   session: Session; cards: FocusCard[]; nextId: string | undefined; nextShort: string; done: number; total: number; lang: Lang; unit: WeightUnit;
@@ -83,6 +83,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
               </Text>
             </Press>
             <Text style={[s.sub, soft]} numberOfLines={1}>{[place, last].filter(Boolean).join('  ·  ')}</Text>
+            {!!card.turn && <Text style={[s.sub, soft, { marginTop: 2 }]} numberOfLines={1}>{card.turn}</Text>}
           </Animated.View>
         ) : (
           <Animated.View key={face} entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={s.center}>

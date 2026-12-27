@@ -1,0 +1,16 @@
+plugins { id 'org.jetbrains.kotlin.jvm'; id 'application' }
+kotlin { jvmToolchain(21) }
+sourceSets.main.kotlin {
+  srcDirs = ["src", "${rootProject.module}/src/main/java/dev/aven2/home/land", "${rootProject.module}/src/main/java/dev/aven2/home/stage", "${rootProject.module}/src/main/java/dev/aven2/home/ui"]
+  exclude '**/GlesGl.kt', '**/LandThread.kt', '**/PhoneType.kt'
+}
+dependencies {
+  implementation 'org.json:json:20250517'
+  implementation 'org.jetbrains.skiko:skiko-awt:0.158.0'   // Skia, which draws everything on Android too: the glass and the words
+  runtimeOnly 'org.jetbrains.skiko:skiko-awt-runtime-linux-x64:0.158.0'
+  for (m in ['lwjgl', 'lwjgl-opengles', 'lwjgl-egl']) implementation "org.lwjgl:$m:3.3.6"
+  runtimeOnly 'org.lwjgl:lwjgl:3.3.6:natives-linux'
+  runtimeOnly 'org.lwjgl:lwjgl-opengles:3.3.6:natives-linux'
+}
+application { mainClass = 'dev.aven2.home.lab.PicturesKt' }
+run { systemProperty 'land', "${rootProject.module}/src/main/assets/land"; systemProperty 'fonts', "${rootProject.module}/src/main/assets/fonts" }

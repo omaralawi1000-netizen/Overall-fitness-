@@ -1,0 +1,19 @@
+// The home, drawn by the phone itself (docs/native-app.md, "The new home"). A local Expo module: Expo's autolinking finds it
+// in src/native/modules. src/main is Home and knows nothing of React Native, so the try-out app (tools/native-app/home-lab)
+// builds it too; src/expo is the little that joins it to this app.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.aven2'
+version = '0.1.0'
+
+android {
+  namespace "dev.aven2.home"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+  sourceSets.main.java.srcDirs += 'src/expo/java'
+}
