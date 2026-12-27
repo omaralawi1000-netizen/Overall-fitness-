@@ -1195,6 +1195,26 @@ function watch() {
     picture('4-weighed-raw');
     return { ok: waits && back && !!cooked && !!raw && raw !== cooked, detail: { waits, cooked, raw } };
   });
+  // each change its own Undo, and one of them undone: the Coach closed the app at every opening after that (OnePlus, 27 Dec)
+  step('two things in one line have an Undo each, and the Coach still opens with one of them undone', () => {
+    toTabs('Home');
+    tap('Talk to the Coach');
+    tap(/^Ask your Coach/);
+    type('200 g skyr and 500 ml water');
+    tap('Send');
+    find(/^logged 500 ml water/i, 25);
+    const each = new Set(nodes().filter((n) => n.desc === 'Undo').map((n) => n.y)).size;
+    tap('Undo');
+    const undone = !!find('Undone', 15);
+    picture('4-one-of-two-undone');
+    sh(`am force-stop ${PKG}`);
+    openApp();
+    find('Talk to the Coach', 90);
+    tap('Talk to the Coach');
+    const again = !!find('Undone', 25), stays = !!pick(nodes(), 'Undo');
+    picture('4-opened-with-one-undone');
+    return { ok: each >= 2 && undone && again && stays && !crashes().length, detail: { each, undone, again, stays } };
+  });
   step('the mic is by the message field and listens (this phone hears nothing, so only the pictures count)', () => {
     if (!find('Speak', 5)) return { ok: true, detail: 'this test phone has no speech recognition' };
     tap('Speak');

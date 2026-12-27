@@ -84,16 +84,17 @@ export function forgetProblems(): void {
 
 /**
  * Around the whole app: React hands a screen's crash past the handler below, so it is noted here and thrown on, and
- * the app then does what it did before. It draws nothing of its own.
+ * the app then does what it did before. It draws nothing of its own, except around a part that can be left out: with
+ * `instead`, only that part is drawn differently and the app goes on.
  */
-export class ProblemWatch extends Component<{ children?: ReactNode }, { failed?: { error: unknown } }> {
+export class ProblemWatch extends Component<{ children?: ReactNode; instead?: ReactNode }, { failed?: { error: unknown } }> {
   state: { failed?: { error: unknown } } = {};
   static getDerivedStateFromError(error: unknown) {
     log.note('render', 'screen', error, true);
     return { failed: { error } };
   }
   render() {
-    if (this.state.failed) throw this.state.failed.error;
+    if (this.state.failed) { if (this.props.instead === undefined) throw this.state.failed.error; return this.props.instead; }
     return this.props.children;
   }
 }
