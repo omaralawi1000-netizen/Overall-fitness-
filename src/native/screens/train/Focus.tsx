@@ -93,7 +93,8 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
         )}
       </View>
 
-      {total > 0 && (
+      {/* when every set is done the bar itself says it */}
+      {total > 0 && face !== 'done' && (
         <Press on="fixed" label={t(lang, 'allEx')} onPress={onAll} style={[s.all, { backgroundColor: look.card.fill }]}>
           <Text style={[s.allText, ink]}>{t(lang, 'allEx')}</Text>
           <Text style={[s.allText, NUM, soft]}>{done}/{total}</Text>

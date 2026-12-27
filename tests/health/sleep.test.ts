@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { trainingFacts } from '../../src/coach/training-facts';
 import type { AnyRecord } from '../../src/engine/model';
 import { addDays, dayKeyAt } from '../../src/engine/time';
-import { nightFromStages, sleepNow } from '../../src/health/sleep';
+import { nightFromStages, nightOn, sleepNow } from '../../src/health/sleep';
 import { TODAY, TZ, at, before, clock, healthDay, night } from './made';
 
 const now = (records: AnyRecord[], time = '12:00') => sleepNow(records, clock(time));
@@ -428,5 +428,15 @@ describe('what the person says about their sleep', () => {
   it('is what the Coach reads as well', () => {
     const rs = [measured, said({ sleepMin: 360, sleepSaid: true })];
     expect(trainingFacts(rs, { today: TODAY, dayStart: 0, now: at(TODAY, '12:00'), tz: TZ } as never).latestSleep).toMatchObject({ day: TODAY, hours: 6 });
+  });
+});
+
+describe('one day in Your log', () => {
+  const on = (records: AnyRecord[], day: string) => nightOn(records, day, clock('12:00'));
+  it('shows the night of the day he looks at, long ago too, and nothing for a day without one', () => {
+    const all = [night('2026-11-20', '23:40', '07:10'), night(TODAY, '23:00', '07:00')];
+    expect(on(all, '2026-11-20')).toMatchObject({ day: '2026-11-20', minutes: 450 });
+    expect(on(all, TODAY)).toMatchObject({ day: TODAY, minutes: 480 });
+    expect(on(all, '2026-11-21')).toBeUndefined();
   });
 });

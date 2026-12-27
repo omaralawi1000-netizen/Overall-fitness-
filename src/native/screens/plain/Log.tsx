@@ -1,19 +1,24 @@
-// Plain: a day as it was logged (sport, weigh-ins, water, body measurements and workouts), with everything on it open to
+// Plain: a day as it was logged (food, sleep, sport, weigh-ins, water, body measurements and workouts), with everything on it open to
 // fix or take away, and a button for each thing that can be logged by hand, today or on a day before
 // (docs/engine/LOGGING.md).
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { dayLog, BODY_PARTS, fixMeasurement, fixWater, fixWeight, glasses, logMeasurements, logSleep, logWater, logWeight, onTheScales, practicesOf, removeEntry, samePractice, settingsIn, tellApart, type BodyPart } from '../../../engine/log';
 import { ACTIVITY_NAMES, fixActivity, logActivity, logPractice, plannedPractices, type ActivityDetails } from '../../../engine/logActivity';
 import { draftWorkout, logWorkout } from '../../../engine/logWorkout';
 import { kindOf } from '../../../engine/parse/sport';
 import type { Activity, ActivityType, AnyRecord, Bodyweight, HealthDay, Measurement, Routine, Water } from '../../../engine/model';
-import { addDays, wallClock } from '../../../engine/time';
+import { addDays, deviceTz, wallClock } from '../../../engine/time';
 import { routineList, tally } from '../../../engine/training';
 import { cmToDisplay, fmtNum, kgToDisplay, parseDecimal, parseNum } from '../../../engine/units';
 import type { When } from '../../../engine/when';
 import { trainedSec } from '../../../engine/workout';
+import { amountLabel, dayView } from '../../../food/day';
+import { loggedName } from '../../../food/library';
+import { defaultMeal } from '../../../food/log';
+import { nightOn, type Night } from '../../../health/sleep';
 import { push } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
+import { openAddFood, openLoggedFood } from '../food/AddFood';
 import { useTrain } from '../train/data';
 import { nSets, tonnage } from '../train/words';
 import { Button, Note, now, openForm, openMenu, Rows, save, saveOrSay, Stepper, type FieldSpec, type Say } from './kit';
@@ -78,14 +83,18 @@ async function openWater(day: string, today: string, had?: Water) {
   });
 }
 /** A night in hours and minutes, on the day they got up: from a day, or from Sleep and recovery. */
-export function openSleep(day: string, today: string, had?: HealthDay) {
-  const was = had?.sleepMin;
+export function openSleep(day: string, today: string, had?: HealthDay, /** what the watch says of this night, or that it isn't sure */ seen?: Night | 'unsure') {
+  const was = had?.sleepMin ?? (seen && seen !== 'unsure' ? seen.minutes - (seen.napMin ?? 0) : undefined), one = !!had || !!seen;
   openForm({
-    title: L('Sleep', 'Søvn'), note: L('How long you slept, on the day you got up.', 'Hvor længe du sov, på den dag du stod op.'),
+    title: L('Sleep', 'Søvn'), note: !had && seen ? L('Measured, not written by you. What you write here counts instead.', 'Målt, ikke skrevet af dig. Det, du skriver her, tæller i stedet.') : L('How long you slept, on the day you got up.', 'Hvor længe du sov, på den dag du stod op.'),
     fields: [{ key: 'h', label: L('Hours', 'Timer'), kind: 'number', value: was === undefined ? '' : String(Math.floor(was / 60)) }, { key: 'm', label: L('Minutes', 'Minutter'), kind: 'number', beside: true, value: was === undefined ? '' : String(was % 60) },
       // a night is one number on its day: another day is another night
-      ...(had ? [] : [dayField(day, today)])],
-    save: (v) => save((c) => logSleep(c, { minutes: (num(v.h) ?? 0) * 60 + (num(v.m) ?? 0), day: had?.day ?? v.day })),
+      ...(one ? [] : [dayField(day, today)])],
+    save: (v) => {
+      const minutes = (num(v.h) ?? 0) * 60 + (num(v.m) ?? 0);
+      // looked at and left as it was measured: the watch's own night stays, with its times and stages
+      return !had && seen && minutes === was ? null : save((c) => logSleep(c, { minutes, day: one ? day : v.day }));
+    },
     more: had ? [{ label: L('Remove', 'Fjern'), danger: true, onPress: () => save((c) => logSleep(c, { minutes: null, day: had.day })) }] : undefined,
   });
 }
@@ -204,23 +213,35 @@ export async function openPastWorkout(day: string, planned?: Routine) {
 
 // ── the day ──────────────────────────────────────────────
 
+const MEALS_DA: Record<string, string> = { breakfast: 'Morgenmad', lunch: 'Frokost', dinner: 'Aftensmad', snack: 'Snacks' };
+const mealLabel = (m: { meal: string; name: string }) => L(m.name, MEALS_DA[m.meal] ?? m.name);
+/** A measured night's own line: from when to when, and a nap when there was one. */
+function nightText(n: Night | 'unsure'): string {
+  if (n === 'unsure') return L('The watch isn’t sure how long', 'Uret er ikke sikkert på hvor længe');
+  return [n.start !== undefined && n.end !== undefined && !n.napsInside ? L(`${clockAt(n.start, n.tz)} to ${clockAt(n.end, n.tz)}`, `${clockAt(n.start, n.tz)} til ${clockAt(n.end, n.tz)}`) : '',
+    n.napMin ? L(`with a nap of ${lengthText(n.napMin)}`, `med en lur på ${lengthText(n.napMin)}`) : ''].filter(Boolean).join(' · ');
+}
+
 export const openDay = (day?: string) => { push(() => <DayPage first={day} />); };
 
 export function DayPage({ first }: { first?: string }) {
   const d = useTrain();
   const [day, setDay] = useState(first ?? d.today);
   const log = dayLog(d.records, day), twins = new Set(practicesOf(log.activities).filter((g) => g.length > 1).flat().map((a) => a.id)), units = settingsIn(d.records)?.units;
+  const night = useMemo(() => (log.slept ? undefined : nightOn(d.records, day, { now: Date.now(), tz: deviceTz() })), [d.records, day, !log.slept]);
+  const eaten = useMemo(() => dayView(d.records, day), [d.records, day]), foods = eaten.meals.flatMap((m) => m.rows.map((r) => ({ ...r, meal: m })));
   const open = plannedPractices(d.records, day).filter((p) => !p.loggedId);
   const water = log.water.reduce((s, w) => s + w.ml, 0);
-  const anything = log.workouts.length + log.activities.length + log.weighIns.length + log.water.length + log.measurements.length + (log.slept ? 1 : 0);
+  const anything = log.workouts.length + log.activities.length + log.weighIns.length + log.water.length + log.measurements.length + (log.slept || night ? 1 : 0) + foods.length;
   return (
     <Screen title={L('Your log', 'Din log')} small={dayText(day, d.today)} back>
       <Stepper text={dayText(day, d.today)} onBack={() => setDay(addDays(day, -1))} onNext={day < d.today ? () => setDay(addDays(day, 1)) : undefined} />
       {day <= d.today && <Button label={L('Log something', 'Log noget')} onPress={() => openMenu({ title: dayText(day, d.today), items: [
         { label: L('Weight', 'Vægt'), stays: true, onPress: () => void openWeight(day) },
+        { label: L('Food', 'Mad'), stays: true, onPress: () => openAddFood({ meal: defaultMeal(Date.now(), deviceTz()), day: day === d.today ? undefined : day }) },
         { label: L('Water', 'Vand'), stays: true, onPress: () => openWater(day, d.today) },
         { label: L('Sport', 'Sport'), stays: true, onPress: () => void openSport(day) },
-        { label: L('Sleep', 'Søvn'), stays: true, onPress: () => openSleep(day, d.today, log.slept) },
+        { label: L('Sleep', 'Søvn'), stays: true, onPress: () => openSleep(day, d.today, log.slept, night) },
         { label: L('A workout you did', 'En træning, du har lavet'), stays: true, onPress: () => void openPastWorkout(day) },
         { label: L('Body measurements', 'Kropsmål'), stays: true, onPress: () => void openMeasure(day, d.today) },
       ] })} />}
@@ -245,12 +266,19 @@ export function DayPage({ first }: { first?: string }) {
             onPress: () => void openSport(day, a) }))} />
         </Section>
       )}
-      {(log.slept || log.weighIns.length + log.water.length + log.measurements.length > 0) && (
+      {foods.length > 0 && (
+        <Section title={L('Food', 'Mad')}>
+          <Rows items={foods.map((f) => ({ key: f.id, label: loggedName(f.rec, lang), sub: `${mealLabel(f.meal)} · ${amountLabel(f.rec, lang)}`, value: f.kcal === null ? undefined : `${fmtNum(f.kcal, lang, 0)} kcal`, onPress: () => openLoggedFood(f.rec, day, d.records) }))} />
+          {foods.length > 1 && eaten.kcal.value !== null && <Note>{L(`${eaten.kcal.trust === 'atLeast' ? 'At least ' : ''}${fmtNum(eaten.kcal.value, lang, 0)} kcal logged`, `${eaten.kcal.trust === 'atLeast' ? 'Mindst ' : ''}${fmtNum(eaten.kcal.value, lang, 0)} kcal logget`)}</Note>}
+        </Section>
+      )}
+      {(log.slept || night || log.weighIns.length + log.water.length + log.measurements.length > 0) && (
         <Section title={L('Body', 'Krop')}>
           <Rows items={[
             ...log.weighIns.map((w) => ({ key: w.id, label: L('Weight', 'Vægt'), sub: log.weighIns.length > 1 && !w.dateOnly ? clockAt(w.at, w.tz) : undefined, value: `${fmtNum(kgToDisplay(w.kg, d.unit), lang)} ${d.unit}`, onPress: () => void openWeight(day, w) })),
             ...log.water.map((w) => ({ key: w.id, label: L('Water', 'Vand'), value: `${fmtNum(w.ml, lang)} ml`, onPress: () => openWater(day, d.today, w) })),
-            ...(log.slept ? [{ key: 'slept', label: L('Sleep', 'Søvn'), value: lengthText(log.slept.sleepMin!), onPress: () => openSleep(day, d.today, log.slept) }] : []),
+            ...(log.slept ? [{ key: 'slept', label: L('Sleep', 'Søvn'), value: lengthText(log.slept.sleepMin!), onPress: () => openSleep(day, d.today, log.slept) }]
+              : night ? [{ key: 'night', label: L('Sleep', 'Søvn'), sub: nightText(night), value: night === 'unsure' ? L('Write it down', 'Skriv den ned') : lengthText(night.minutes), onPress: () => openSleep(day, d.today, undefined, night) }] : []),
             ...log.measurements.map((m) => ({ key: m.id, label: cap(BODY_PARTS[m.part][lang]), value: `${fmtNum(cmToDisplay(m.cm, units?.length ?? 'cm'), lang)} ${units?.length ?? 'cm'}`, onPress: () => void openMeasure(day, d.today, m) })),
           ]} />
           {log.water.length > 1 && <Note>{L(`${fmtNum(water, lang)} ml of water logged`, `${fmtNum(water, lang)} ml vand logget`)}</Note>}

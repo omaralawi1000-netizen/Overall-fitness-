@@ -192,6 +192,9 @@ const WORDS: Partial<Record<Kind, [string, string]>> = {
   measurement: ['measurement', 'measurements'], sleep: ['night', 'nights'], exercise: ['custom exercise', 'custom exercises'],
   foodItem: ['saved food', 'saved foods'], dayNote: ['day note', 'day notes'],
 };
+/** What a file or an import holds, in words. A workout is one that was finished, like on every screen: one started and thrown away is none
+ * (OnePlus, 27 Dec: 51 in the Coach's welcome, 64 on You, for the same file). */
+export const holds = (records: AnyRecord[]): string => summarise(countKinds(records.filter((r) => r.kind !== 'session' || r.state === 'finished')));
 export function summarise(counts: Partial<Record<Kind, number>>): string {
   const order: Kind[] = ['session', 'set', 'food', 'water', 'bodyweight', 'activity', 'routine', 'exercise', 'foodItem', 'memory', 'measurement', 'dayNote', 'healthDay', 'sleep'];
   const parts = order.filter((k) => counts[k]).map((k) => `${counts[k]!.toLocaleString('en-GB')} ${WORDS[k]![counts[k] === 1 ? 0 : 1]}`);
@@ -287,7 +290,7 @@ interface Plans { ops: Op[]; one: Map<string, One>; after: Map<string, AnyRecord
 /** `actions`: this phone's whole log (`allActions`), so settings picked long ago still count as picked. */
 export function previewRestore(e: Engine, file: BackupFile, actions: Action[]): Preview {
   const b = aligned(file, e.allRecords());
-  const p: Preview = { settings: { took: [], kept: [] }, found: countKinds(b.records), summary: summarise(countKinds(b.records)), newHere: 0, same: 0, newerInFile: 0, removed: [], back: [], both: [], week: false, way: [], writes: 0, newerOnPhone: 0, deletedOnPhone: 0, onlyOnPhone: 0, exportedAt: b.exportedAt };
+  const p: Preview = { settings: { took: [], kept: [] }, found: countKinds(b.records), summary: holds(b.records), newHere: 0, same: 0, newerInFile: 0, removed: [], back: [], both: [], week: false, way: [], writes: 0, newerOnPhone: 0, deletedOnPhone: 0, onlyOnPhone: 0, exportedAt: b.exportedAt };
   const stored = e.allRecords(), { ops, one, after, kept, gone, notes, back, both, way, over } = mergePlans(b, stored, actions, e.moment());
   const inFile = new Set(b.records.map((r) => r.id)), held = new Set(kept.map((r) => r.id)), written = new Set(ops.map((x) => (x.op === 'put' ? x.record.id : (x as { id: string }).id)));
   p.writes = ops.length; p.back = back; p.both = both; p.way = way;
@@ -474,7 +477,7 @@ export async function restore(e: Engine, b: BackupFile, mode: 'merge' | 'replace
   const at = Date.parse(b.exportedAt), { now, tz } = e.moment(), day = Number.isFinite(at) ? dateWords(dayKeyAt(at, tz), dayKeyAt(now, tz)) : 'an unknown day';
   try { await keepGone(e, b.watchGone); await e.snapshot(`before restoring a backup from ${day} (${mode})`); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
   let extra: ReturnType<typeof carried> | undefined;
-  return e.commit({ id: actionId, type: `restore.${mode}`, label: `Backup from ${day}${mode === 'merge' ? '' : ', in place of everything here'}: ${summarise(countKinds(b.records))}`, source: 'import', ops: [], deleteOthers: mode === 'replace',
+  return e.commit({ id: actionId, type: `restore.${mode}`, label: `Backup from ${day}${mode === 'merge' ? '' : ', in place of everything here'}: ${holds(b.records)}`, source: 'import', ops: [], deleteOthers: mode === 'replace',
     opsFrom: (stored, actions) => { const ops = restoreOps(b, mode, stored, actions, e.moment()); extra = carried(b, mode, stored, actions, ops); return ops; }, mark: () => extra! });
 }
 

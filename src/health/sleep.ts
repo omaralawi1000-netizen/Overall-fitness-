@@ -370,6 +370,12 @@ export function knownNights(records: AnyRecord[], c: HealthClock, back = NORMAL_
   return { today, nights: nightsIn(days, '', today), unsure: [...days].filter(([, n]) => n.state === 'partial' || n.state === 'conflict').map(([d]) => d) };
 }
 
+/** One day's night, known or not certain (only a piece of it, or two lengths); nothing when nobody wrote or measured one. */
+export function nightOn(records: AnyRecord[], day: string, c: Pick<HealthClock, 'now' | 'tz'>): Night | 'unsure' | undefined {
+  const { nights, unsure } = knownNights(records, { ...c, today: day });
+  return nights.find((n) => n.day === day) ?? (unsure.includes(day) ? 'unsure' : undefined);
+}
+
 export function sleepNow(records: AnyRecord[], c: HealthClock, needMin = SLEEP_NEED_MIN): SleepNow {
   const { today, days } = sleepDays(records, c, NORMAL_DAYS);
   const weekFrom = addDays(today, -6);

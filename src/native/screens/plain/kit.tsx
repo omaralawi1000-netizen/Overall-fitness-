@@ -141,9 +141,10 @@ export type FieldSpec = { key: string; label: string; hint?: string; value?: str
   | { kind: 'day'; today: string; min?: string; max?: string });
 
 /** A number or two and the day: the sheet is as tall as they are, and opens with the keyboard on the first (Weight filled the
- *  whole screen for one field; OnePlus, 25 Dec). Anything to choose from, more of them, or a phone with no room for it all over the keyboard, takes the height. */
+ *  whole screen for one field; OnePlus, 25 Dec). A long list to choose from, more of them, or a phone with no room for it all over the keyboard, takes the height. */
 const inLines = (fields: FieldSpec[]) => fields.reduce<FieldSpec[][]>((all, f) => { if ('beside' in f && f.beside && all.length) all.at(-1)!.push(f); else all.push([f]); return all; }, []);
-const isShort = ({ fields, more = [], note }: { fields: FieldSpec[]; more?: unknown[]; note?: string }) => inLines(fields).length <= 3 && more.length <= 1 && fields.every((f) => f.kind !== 'choice') && fields.some((f) => f.kind !== 'day')
+const typed = (f: FieldSpec) => f.kind !== 'day' && f.kind !== 'choice';
+const isShort = ({ fields, more = [], note }: { fields: FieldSpec[]; more?: unknown[]; note?: string }) => inLines(fields).length <= 3 && more.length <= 2 && fields.every((f) => f.kind !== 'choice' || f.options.length <= 3) && fields.some(typed)
   && 150 + inLines(fields).length * 84 + more.length * 56 + (note ? 60 : 0) < Dimensions.get('window').height - 360;
 
 /** A form in a sheet. Everything is text until it is saved; `save` gives back why not, or null. */
@@ -158,7 +159,7 @@ function Form({ title, note, fields, button, save: onSave, more, close }: Parame
   const look = useLook(), ink = look.ink;
   const [v, setV] = useState<Values>(() => Object.fromEntries(fields.map((f) => [f.key, f.value ?? (f.kind === 'day' ? f.today : '')])));
   const [why, setWhy] = useState('');
-  const short = isShort({ fields, more, note }), first = short ? fields.find((f) => f.kind !== 'day')?.key : undefined;
+  const short = isShort({ fields, more, note }), first = short ? fields.find(typed)?.key : undefined;
   // from the tap until it is known not to be saved: a second tap, also one while the sheet slides away, never saves twice
   const busy = useRef(false);
   const set = (k: string) => (s: string) => setV((x) => ({ ...x, [k]: s }));

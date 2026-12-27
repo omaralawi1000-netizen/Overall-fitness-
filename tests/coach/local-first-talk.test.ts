@@ -399,3 +399,8 @@ it('the hello is short, and the first answer is about what they are after', asyn
   ]) expect(await (await friend('en')).say(said)).toMatchObject({ ask: 'name', text: expect.stringContaining(back) });
   expect(await (await friend('da')).say('Tabe fedt, Blive stærkere')).toMatchObject({ text: expect.stringContaining('Maden tager fedtet') });
 });
+
+it('a sport told beside the goal is heard, on no days yet too (OnePlus, 27 Dec)', async () => {
+  expect(await (await friend('en')).say('I want to build muscle, I also wrestle')).toMatchObject({ ask: 'name', text: expect.stringContaining('That takes hard sets and enough food. Wrestling counts as training too, so the workouts go around it.') });
+  expect(await (await friend('en')).say('Get better at wrestling')).not.toMatchObject({ text: expect.stringContaining('counts as training') });
+});

@@ -3,8 +3,9 @@
 // replaces it in place. Swipe it down to let it go early. A sheet that opens after it (Change a food, the number pad) has
 // its own buttons there, so the note sinks away: a plain one is over, one with Undo comes back when the sheet has closed.
 import { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -56,9 +57,13 @@ function Note({ id, text, undo, action, ms, waits, under, above }: { id: number;
       else drag.value = withSpring(0, { ...springs.quick, velocity: e.velocityY });
     },
   });
+  // the keyboard stands over the place where the note rests: "Logged…, Undo" lay behind Add food's until it went down (OnePlus, 27 Dec)
+  const kb = useReanimatedKeyboardAnimation();
+  const rest = insets.bottom + above;
+  const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: Math.min(0, kb.height.value + (rest - 12) * kb.progress.value) }] }));
   const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * 18 + drag.value }, { scale: 0.96 + 0.04 * p.value }] }));
   return (
-    <View pointerEvents={under ? 'none' : 'box-none'} importantForAccessibility={under ? 'no-hide-descendants' : 'auto'} style={{ position: 'absolute', left: SIZE.side, right: SIZE.side, bottom: insets.bottom + above, alignItems: 'center' }}>
+    <Animated.View pointerEvents={under ? 'none' : 'box-none'} importantForAccessibility={under ? 'no-hide-descendants' : 'auto'} style={[{ position: 'absolute', left: SIZE.side, right: SIZE.side, bottom: rest, alignItems: 'center' }, lifted]}>
       <GestureDetector gesture={pan}>
         <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: SIZE.touch, paddingLeft: 20, paddingRight: undo ? 6 : 20, borderRadius: SIZE.touch / 2, backgroundColor: look.bar.fill, boxShadow: `${look.bar.shadow}, ${look.bar.edge}` }, style]}>
           <Text numberOfLines={2} style={[TYPE.label, { color: look.ink.ink, flexShrink: 1, paddingVertical: 12 }]}>{text}</Text>
@@ -69,6 +74,6 @@ function Note({ id, text, undo, action, ms, waits, under, above }: { id: number;
           )}
         </Animated.View>
       </GestureDetector>
-    </View>
+    </Animated.View>
   );
 }

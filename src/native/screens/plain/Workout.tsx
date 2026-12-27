@@ -3,10 +3,10 @@
 import { useRef } from 'react';
 import { addExerciseTo, addSetTo, correctExercise, deleteWorkout, fixSet, fixWorkout, markNotDone, removeExerciseFrom, removeSet, type SetInput } from '../../../engine/logWorkout';
 import { noteExercise } from '../../../engine/liveWorkout';
-import type { Routine, Session, Slot, WorkSet } from '../../../engine/model';
+import type { Routine, Session, SetDone, Slot, WorkSet } from '../../../engine/model';
 import { editRoutine, routineFromWorkout, workoutChanges, type WorkoutChange } from '../../../engine/routines';
 import { wallClock } from '../../../engine/time';
-import { exerciseInfo, exerciseName, tally, type ExerciseInfo } from '../../../engine/training';
+import { countable, exerciseInfo, exerciseName, lastTime, tally, type ExerciseInfo } from '../../../engine/training';
 import { displayToM, kgToDisplay, mToDisplay, parseDecimal, type DistanceUnit, type WeightUnit } from '../../../engine/units';
 import { sessionDay, setsOf, trainedSec } from '../../../engine/workout';
 import { leaveScreen } from '../../nav';
@@ -21,13 +21,13 @@ const num = (s: string) => (s.trim() ? parseDecimal(s) ?? NaN : null);
 const str = (n: number | undefined, dp = 2) => (n === undefined ? '' : String(Math.round(n * 10 ** dp) / 10 ** dp));
 
 /** The boxes a set of this exercise has, filled with what it says now. */
-function setFields(x: ExerciseInfo, unit: WeightUnit, far: DistanceUnit, set?: WorkSet): FieldSpec[] {
-  const d = set?.done, kg: FieldSpec = { key: 'kg', label: x.logType === 'assisted' ? L(`Help, ${unit}`, `Hjælp, ${unit}`) : x.logType === 'bodyweightReps' ? L(`Extra weight, ${unit}`, `Ekstra vægt, ${unit}`) : unit, kind: 'number', value: d?.kg === undefined ? '' : str(kgToDisplay(d.kg, unit)) };
+function setFields(x: ExerciseInfo, unit: WeightUnit, far: DistanceUnit, set?: WorkSet, /** a new one begins with these */ like?: SetDone): FieldSpec[] {
+  const d = set ? set.done : like, kg: FieldSpec = { key: 'kg', label: x.logType === 'assisted' ? L(`Help, ${unit}`, `Hjælp, ${unit}`) : x.logType === 'bodyweightReps' ? L(`Extra weight, ${unit}`, `Ekstra vægt, ${unit}`) : unit, kind: 'number', value: d?.kg === undefined ? '' : str(kgToDisplay(d.kg, unit)) };
   return [
     ...(x.logType === 'duration' || x.logType === 'distance' ? [
       { key: 'min', label: L('Minutes', 'Minutter'), kind: 'number', value: d?.durationSec === undefined ? '' : str(d.durationSec / 60) } as FieldSpec,
-      ...(x.logType === 'distance' ? [{ key: 'far', label: far, kind: 'number', value: d?.distanceM === undefined ? '' : str(mToDisplay(d.distanceM, far), 3) } as FieldSpec] : []),
-    ] : [kg, { key: 'reps', label: L('Reps', 'Gentagelser'), kind: 'number', value: str(d?.reps) } as FieldSpec]),
+      ...(x.logType === 'distance' ? [{ key: 'far', label: far, kind: 'number', beside: true, value: d?.distanceM === undefined ? '' : str(mToDisplay(d.distanceM, far), 3) } as FieldSpec] : []),
+    ] : [kg, { key: 'reps', label: L('Reps', 'Gentagelser'), kind: 'number', beside: true, value: str(d?.reps) } as FieldSpec]),
     { key: 'type', label: L('Kind', 'Slags'), kind: 'choice', value: set?.type ?? 'working', options: [['working', L('Working set', 'Arbejdssæt')], ['warmup', L('Warm-up', 'Opvarmning')]] },
   ];
 }
@@ -81,10 +81,12 @@ export function WorkoutPage({ id }: { id: string }) {
     save: (v) => (v.name.trim() ? save((c) => routineFromWorkout(c.records, { sessionId: id, name: v.name })) : whyText('noName')) });
 
   const editSet = (x: ExerciseInfo, slot: Slot, set?: WorkSet) => {
-    const fields = setFields(x, d.unit, far, set);
+    // a new one starts from the last set of it: here, or the last time it was done
+    const own = setsOf(d.records, id).find((g) => g.slot.id === slot.id)?.sets.filter(countable).at(-1)?.done;
+    const fields = setFields(x, d.unit, far, set, set ? undefined : own ?? lastTime(d.records, x.id, id).at(-1)), empty = set ? fields : setFields(x, d.unit, far);
     openForm({
       title: exerciseName(x, d.lang), fields, button: set ? L('Save', 'Gem') : L('Add the set', 'Tilføj sættet'),
-      save: (v) => save((c) => (set ? fixSet(c, set.id, read(v, fields, d.unit, far)) : addSetTo(c, slot.id, read(v, fields, d.unit, far)))),
+      save: (v) => save((c) => (set ? fixSet(c, set.id, read(v, fields, d.unit, far)) : addSetTo(c, slot.id, read(v, empty, d.unit, far)))),
       more: set ? [
         ...(set.done ? [{ label: L('It wasn’t done', 'Det blev ikke lavet'), onPress: () => save((c) => markNotDone(c, set.id)) }] : []),
         { label: L('Remove the set', 'Fjern sættet'), danger: true, onPress: () => save((c) => removeSet(c, set.id)) },

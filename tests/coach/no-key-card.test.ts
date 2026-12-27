@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { newTalk, send } from '../../src/coach/send';
-import { offerLabel, spaced } from '../../src/coach/words';
+import { offerLabel, thousands } from '../../src/coach/words';
 import type { Engine } from '../../src/engine/engine';
 import type { FoodLog, WorkSet } from '../../src/engine/model';
 import type { Op } from '../../src/engine/plan';
@@ -154,6 +154,22 @@ describe('nothing said about today ends in a key card', () => {
     expect(p.foods()).toEqual(['Skyr, 0.2 % fedt 200', 'Skyr, 0.2 % fedt 200']);
     expect((await p.all('500 ml water', 'same again')).said).toBe('Shall I log another 500 ml of water?');
   });
+  it('in a workout it is about what came last: the water, or the set after it', async () => {
+    const p = await phone();
+    await p.say('80 x 6');
+    const r = await p.all('500 ml water', 'same again');
+    expect([r.said, p.sets().length]).toEqual(['Shall I log another 500 ml of water? If you mean the set, say “same set”.', 1]);
+    await p.say('same set');
+    expect(p.sets()).toEqual(['bench-press 80x6', 'bench-press 80x6']);
+    await p.say('same again');
+    expect(p.sets()).toHaveLength(3);
+  });
+  it('said to "Again?" it is a yes', async () => {
+    const p = await phone({ gym: false });
+    expect((await p.all('200 g skyr', '200 g skyr')).said).toMatch(/Again\?$/);
+    await p.say('same again');
+    expect(p.foods()).toHaveLength(2);
+  });
   it('in Danish too', async () => {
     const p = await phone({ lang: 'da' });
     await p.all('80 x 6', 'samme igen', 'samme igen');
@@ -239,10 +255,10 @@ describe('sets, what the phone fills in by itself', () => {
 });
 
 it('calories read the same in the talk as on Food, and nothing else is touched', () => {
-  const S = '\u2009';
-  expect(spaced('Daily targets: 3150 kcal and 150 g protein')).toBe(`Daily targets: 3${S}150 kcal and 150 g protein`);
-  expect(spaced('about 2,400 kcal, or 2200-2400 kcal')).toBe(`about 2${S}400 kcal, or 2${S}200-2${S}400 kcal`);
-  for (const t of ['850 kcal', '1500 ml water', 'in 2026', '12.5 kg', '5 × 120 kcal']) expect(spaced(t)).toBe(t);
+  expect(thousands('Daily targets: 3150 kcal and 150 g protein', 'en')).toBe('Daily targets: 3,150 kcal and 150 g protein');
+  expect(thousands('about 2,400 kcal, or 2200-2400 kcal', 'en')).toBe('about 2,400 kcal, or 2,200-2,400 kcal');
+  expect(thousands('2400 kcal', 'da')).toBe('2.400 kcal');
+  for (const t of ['850 kcal', '1500 ml water', 'in 2026', '12.5 kg', '5 × 120 kcal']) expect(thousands(t, 'en')).toBe(t);
 });
 
 describe('said in their own way, on a phone without a key (the OnePlus, 27 Dec)', () => {

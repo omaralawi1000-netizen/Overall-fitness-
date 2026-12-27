@@ -58,7 +58,7 @@ export function fmtNum(v: number, lang: 'en' | 'da', max = 1): string {
 /** What somebody's data holds, in a breath: "29 workouts, 14 days of food and 57 weigh-ins". Empty when it holds none of them. */
 export function heldWords(records: readonly AnyRecord[], lang: 'en' | 'da'): string {
   const live = records.filter((r) => !r.deleted), da = lang === 'da';
-  const n = (x: number, one: string, many: string) => (x ? [`${x} ${x === 1 ? one : many}`] : []);
+  const n = (x: number, one: string, many: string) => (x ? [`${fmtNum(x, lang, 0)} ${x === 1 ? one : many}`] : []);
   const all = [
     ...n(live.filter((r) => r.kind === 'session' && r.state === 'finished').length, da ? 'træning' : 'workout', da ? 'træninger' : 'workouts'),
     ...n(new Set(live.flatMap((r) => (r.kind === 'food' ? [r.day] : []))).size, da ? 'dag med mad' : 'day of food', da ? 'dage med mad' : 'days of food'),

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildFacts } from '../../src/coach/facts';
 import type { Engine } from '../../src/engine/engine';
 import type { MemoryCard } from '../../src/engine/model';
-import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, goalView, goalWeight, newDay, newNumber, removeGoal, type GoalInput } from '../../src/progress/goals';
+import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goals, goalView, goalWeight, newDay, newNumber, removeGoal, withItsDay, type GoalInput } from '../../src/progress/goals';
 import { readTraining } from '../../src/progress/read';
 import { clock, fresh, TZ as ENGINE_TZ } from '../engine/helpers';
 import { at, Log, plus, TZ } from './log';
@@ -233,6 +233,10 @@ describe('saving goals', () => {
     expect(goalProblem(t, { text: 'Feel better', kind: 'words' })).toBeNull();
   });
   it('its words follow a new date too (OnePlus, 27 Dec: "by Christmas" stood there with 31 January)', () => {
+    // the page says the date once, with its year when that is another one (OnePlus, 27 Dec: "by 25 Dec" for one in 2027, twice)
+    const shown = (text: string, by?: string) => withItsDay(text, by, '2026-12-27');
+    expect([shown('Bench 100 kg by 25 Dec', '2027-12-25'), shown('Bænk 100 kg inden 1. marts', '2027-03-01'), shown('Bench 100 kg by Christmas', '2027-12-25'), shown('Bench 100 kg', '2027-12-25'), shown('Bench 100 kg')])
+      .toEqual(['Bench 100 kg by 25 Dec 2027', 'Bænk 100 kg inden 1. mar. 2027', undefined, undefined, undefined]);
     const on = (text: string, now?: string) => newDay(text, '2026-12-24', now, '2026-11-02');
     expect(on('Cut to 79 kg by Christmas', '2027-01-31')).toBe('Cut to 79 kg by 31 Jan 2027');
     expect(on('Cut to 80.5 kg before the end of December', '2026-12-20')).toBe('Cut to 80.5 kg by 20 Dec');

@@ -80,6 +80,13 @@ export const notifications = {
     return (await PermissionsAndroid.request(NOTIFY)) === PermissionsAndroid.RESULTS.GRANTED;
   },
 };
+/** A reminder that was there already (from a backup, or notifications were turned off since): Android's bare question would come out of
+ *  nowhere (OnePlus, 27 Dec), so Aven says what it is about, once each time it starts, and asks when he taps. */
+export async function reminderNeedsNotify(): Promise<void> {
+  if (asked.has('reminderOff') || AppState.currentState !== 'active' || !calm() || coachOpen() || await notifications.may().catch(() => true)) return;
+  asked.add('reminderOff');
+  toast(t(APP_LANG, 'reminderOff'), () => void notifications.ask().then((yes) => { if (!yes) void Linking.openSettings(); }, () => {}), t(APP_LANG, 'turnOn'));
+}
 const askOnce = async (e: Engine) => { if (openWorkout(e.allRecords()) && await mayNotify('alertsOff')) liveBarSoon(e); };
 
 const LIVE_BAR = 'a2:liveBarTold';

@@ -109,7 +109,10 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
       if (UNSURE.test(said) || onlyNo(said)) { effect = L('That’s fine, we start with a bit of everything. Tell me when you know.', 'Det er helt fint, vi starter med lidt af det hele. Sig til, når du ved det.'); break; }
       // the second try told of something else as well: the talk goes on without a goal
       if (!saysAim(said) && !byTap && (heard || weekdays(said).length)) break;
-      step('goal', goalIn(said, c.lang)); effect = L(...goalMeans(said, picked)); break;
+      step('goal', goalIn(said, c.lang)); effect = L(...goalMeans(said, picked));
+      // a sport told beside the goal, on no days yet: it is heard, and nothing in the plan forgets it
+      if (!byTap && !sports && sportNamed(said) && !/around your sport/u.test(goalMeans(said, picked)[0])) { const it = sportSaid(sportNamed(said)!, c.lang); effect = `${effect} ${L(`${up(it)} counts as training too, so the workouts go around it.`, `${up(it)} tæller også som træning, så styrketræningen bliver lagt uden om.`)}`; }
+      break;
     case 'name': {
       if (UNSURE.test(said) || onlyNo(said)) break;
       const name = nameIn(said);

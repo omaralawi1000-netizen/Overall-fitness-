@@ -184,3 +184,18 @@ describe('a line that isn’t finished', () => {
   it.each(['200 g skyr and', '200 g skyr og', 'skyr with', '200 g skyr,', 'I had 200 g of', 'two eggs and a', 'skyr and 100 g', 'rugbrød med', '200 g skyr and…'])('waits: %s', (t) => expect(unfinished(t)).toBe(true));
   it.each(['200 g skyr', 'skyr 200 g', 'I weigh 82', '92.5 x 6', '6 reps', '80 kg for 8', 'skyr and bananas', 'wrestling 90 min', 'jeg vejer 82 kg', 'what can I eat?', 'rice 200', '3 æg', 'skyr, banan 120 g'])('goes: %s', (t) => expect(unfinished(t)).toBe(false));
 });
+
+describe('"Again?"', () => {
+  it('has nothing left to ask once the first one was taken back, by tap or in words', async () => {
+    for (const how of ['tap', 'words']) {
+      const s = await setup(), first = await s.say('200 g skyr').answer;
+      await s.say('200 g skyr').answer;
+      const asked = s.chat.msgs.at(-1)!;
+      expect(asked.a?.offer).toMatchObject({ proposal: { name: 'log_foods' } });
+      expect(asked.a?.offer?.applied).toBeUndefined();
+      if (!first.ok) throw new Error('not logged');
+      if (how === 'tap') await s.chat.undoDetailed(first.msg.id, first.msg.a!.did[0].actionId); else await s.say('undo').answer;
+      expect([s.eaten().length, s.chat.msgs.find((x) => x.id === asked.id)!.a!.offer!.applied]).toEqual([0, true]);
+    }
+  });
+});

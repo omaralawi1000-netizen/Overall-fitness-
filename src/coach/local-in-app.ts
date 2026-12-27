@@ -22,7 +22,7 @@ import type { ModelReply } from './coach';
 import type { Slot } from '../home/usual';
 import { nextReminder } from './in-app';
 import { loggedAlready, usualOf } from './in-app-food';
-import { dayInDoubt, say, type LocalContext } from './local-log';
+import { dayInDoubt, localYesNo, say, type LocalContext } from './local-log';
 import { currentSlot } from './own-log';
 import type { PlanStep } from './plan-words';
 
@@ -65,8 +65,21 @@ function throwAway(c: LocalContext, id: string, name: string, ask = false): Mode
     : say(c, `Nothing is ticked in ${name}. Shall I throw the workout away?`, `Der er ikke krydset noget af i ${name}. Skal jeg smide træningen væk?`, [{ how: 'offer', ...act }]);
 }
 
+/** "Same again" while the phone's own "Again?" stands there is a yes to it, and right after a food or a glass of water in the
+ *  middle of a workout it is about that: before quick-sets.ts reads it as the next set. */
+export function localSame(c: LocalContext, text: string): ModelReply | undefined {
+  if (!SAME.test(text)) return;
+  const offer = c.talk.pending.length === 1 ? c.talk.pending[0].proposal.name : undefined;
+  if (offer === 'log_foods' || offer === 'log_water') return localYesNo(c, 'yes');
+  const records = c.e.allRecords(), open = openDrafts(records)[0], last = c.e.actions().find((a) => a.id === c.talk.lastActions?.at(-1) && !a.undoneBy);
+  // a set ticked on the screen since: that is the last thing
+  if (!open || !last || setsOf(records, open.id).some((g) => g.sets.some((s) => s.done && s.done.at > last.at))) return;
+  const again = localAgain(c, text, [' If you mean the set, say “same set”.', ' Mener du sættet, så sig “samme sæt”.']);
+  return again?.actions.length ? again : undefined;
+}
+
 /** "Same again" after a food or a drink: asked with the thing itself on the button, since it is as often about something else. */
-export function localAgain(c: LocalContext, text: string): ModelReply | undefined {
+export function localAgain(c: LocalContext, text: string, set?: [string, string]): ModelReply | undefined {
   if (!SAME.test(text)) return;
   const records = c.e.allRecords(), actions = c.e.actions().filter((a) => c.talk.lastActions?.includes(a.id) && !a.undoneBy);
   const made = actions.flatMap((a) => a.changes.filter((x) => !x.before).flatMap((x) => records.find((r) => r.id === x.id && !r.deleted) ?? []));
@@ -76,8 +89,8 @@ export function localAgain(c: LocalContext, text: string): ModelReply | undefine
     const qty: Quantity | undefined = unit === 'g' || unit === 'ml' ? { amount, unit } : portion ? { amount, unit: 'portion', portionId: portion.id } : r.grams ? { amount: r.grams, unit: 'g' } : undefined;
     return food && qty ? [{ foodId: food.id, qty, ...(r.estimated ? { estimated: true as const } : {}) }] : [];
   });
-  if (items.length && items.length === foods.length) return say(c, 'Shall I log the same food once more?', 'Skal jeg logge den samme mad en gang til?', [{ how: 'offer', name: 'log_foods', items, day: c.today }]);
-  if (water) return say(c, `Shall I log another ${fmtNum(water, 'en')} ml of water?`, `Skal jeg logge ${fmtNum(water, 'da')} ml vand mere?`, [{ how: 'offer', name: 'log_water', ml: water, day: c.today }]);
+  if (items.length && items.length === foods.length) return say(c, `Shall I log the same food once more?${set?.[0] ?? ''}`, `Skal jeg logge den samme mad en gang til?${set?.[1] ?? ''}`, [{ how: 'offer', name: 'log_foods', items, day: c.today }]);
+  if (water) return say(c, `Shall I log another ${fmtNum(water, 'en')} ml of water?${set?.[0] ?? ''}`, `Skal jeg logge ${fmtNum(water, 'da')} ml vand mere?${set?.[1] ?? ''}`, [{ how: 'offer', name: 'log_water', ml: water, day: c.today }]);
   return c.noKey ? say(c, 'The same as what? Say it with the numbers, like “92.5 for 6” or “200 g skyr”.', 'Det samme som hvad? Sig det med tallene, f.eks. “92,5 for 6” eller “200 g skyr”.') : undefined;
 }
 

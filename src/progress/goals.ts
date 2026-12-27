@@ -242,6 +242,12 @@ export function newDay(text: string, was: string | undefined, now: string | unde
     return `${gap}${da ? 'inden' : 'by'} ${dateWords(now, today, da ? 'da' : 'en')}`;
   }).trim();
 }
+/** A goal whose own words hold its date in numbers ("Bench 100 kg by 25 Dec"): those words with the date as it is saved, its
+ *  year too when that is another one, so a page needn't say it a second time. Undefined for "by Christmas", or no date at all. */
+export function withItsDay(text: string, by: string | undefined, today: string): string | undefined {
+  const said = by && BY_DAY.exec(text)?.[0];
+  return said && /\d/u.test(said) ? newDay(text, undefined, by, today) : undefined;
+}
 
 // ── saving ───────────────────────────────────────────────
 

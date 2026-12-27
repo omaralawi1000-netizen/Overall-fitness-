@@ -6,7 +6,7 @@ import Animated, { useSharedValue, withSpring, type EntryAnimationsValues, type 
 import type { AnyRecord, FoodItem, FoodLog } from '../../../engine/model';
 import { addOwnFood, addRecipe, changeItem, itemFood, itemFoods, logMeal, removeItem, savedItems } from '../../../food/items';
 import { changeFood, logFoods, removeFoods, type LogItem, type Quantity } from '../../../food/log';
-import { foodById } from '../../../food/library';
+import { foodById, loggedName } from '../../../food/library';
 import { preview, settingsOf, startQty, todayKey } from '../../../food/day';
 import type { Food } from '../../../food/types';
 import { springs } from '../../../motion/tokens';
@@ -39,7 +39,7 @@ const TITLES: Record<Page['kind'], string> = {
 /** A logged food back as the food it came from, to change its amount on the dial. `rebuilt` when it was worked out
  *  from the log itself (gone from the library, or changed since so the logged amount no longer fits it, like an own
  *  food switched from grams to millilitres): changeFood is then handed that food. */
-export function foodOfLog(rec: FoodLog, records: AnyRecord[]): { food: Food; rebuilt: boolean } | null {
+function foodOfLog(rec: FoodLog, records: AnyRecord[]): { food: Food; rebuilt: boolean } | null {
   if (rec.foodRef) {
     const own = savedItems(records).find((i) => i.id === rec.foodRef);
     const f = own ? itemFood(own) : foodById(rec.foodRef);
@@ -71,6 +71,13 @@ const MEAL_HOUR: Record<string, number> = { breakfast: 8, lunch: 12, snack: 15, 
 export function openAddFood(o: { meal: string; day?: string; first?: Page }) {
   // tall: the whole height at once, and it stays put when the keyboard opens (the keyboard covers its lower part)
   openSheet((close) => <AddFood first={o.first ?? { kind: 'search' }} meal={o.meal} day={o.day} close={close} />, { tall: true });
+}
+
+/** Open a logged food to change it, from Food or from a day in Your log. */
+export function openLoggedFood(rec: FoodLog, day: string, records: AnyRecord[]) {
+  const found = foodOfLog(rec, records);
+  if (found) openAddFood({ meal: rec.meal, day, first: { kind: 'edit', rec, ...found } });
+  else said(`${loggedName(rec)} can't be changed here: it was logged without grams`);
 }
 
 /** A change was made: say it, with Undo when there is one (the app's note above the tab bar). */

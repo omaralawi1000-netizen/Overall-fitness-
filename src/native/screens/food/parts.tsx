@@ -18,7 +18,7 @@ function numText(v: number, decimals: number): string {
   const f = 10 ** decimals;
   const r = Math.round(v * f) / f;
   const [i, d] = Math.abs(r).toFixed(decimals).split('.');
-  const grouped = i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const grouped = i.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return (r < 0 ? '−' : '') + grouped + (d ? `.${d}` : '');
 }
 /**

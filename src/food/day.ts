@@ -10,6 +10,7 @@ import type { AnyRecord, DayNote, FoodLog, NutrientKey, Nutrients, Settings } fr
 import type { NewRecord } from '../engine/plan';
 import { targetsOn } from '../engine/target-days';
 import { addDays, dayKeyAt, startOfWeek, wallClock, weekdayOf } from '../engine/time';
+import { fmtNum } from '../engine/units';
 import { momentOn } from '../engine/when';
 import { newId } from '../engine/util';
 import { foodByDay, nutrientState, type DayFood } from './totals';
@@ -90,11 +91,11 @@ function dayLine(d: Pick<DayFood, 'status' | 'estimated'>, kcal: Figure): string
   return `Day complete${est}`;
 }
 
-/** The number to show: "1 840", "≥ 1 840" for a floor, "–" when unknown. Thin space as thousands mark. */
+/** The number to show: "1,840" like everywhere in the app, "≥ 1,840" for a floor, "–" when unknown. */
 export function figureText(f: Figure, round = 0): string {
   if (f.value === null) return '–';
   const v = round ? Math.round(f.value * 10 ** round) / 10 ** round : Math.round(f.value);
-  const [whole, part] = String(v).split('.'), s = whole.replace(/\B(?=(\d{3})+$)/g, ' ') + (part ? `.${part}` : '');
+  const s = fmtNum(v, 'en', round);
   return f.trust === 'atLeast' ? `≥ ${s}` : s;
 }
 

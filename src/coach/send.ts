@@ -6,7 +6,7 @@
  * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
  */
 import { dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, waterQuestion, weightQuestion, type OpenPick } from './local-log';
-import { localAgain, localCancel, localInApp } from './local-in-app';
+import { localAgain, localCancel, localInApp, localSame } from './local-in-app';
 import { localPlan } from './local-plan';
 import { localFeel } from './set-feel';
 import { fullSet } from './quick-sets';
@@ -274,7 +274,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const undone = topic ? localUndo(c, text) : undefined, meanwhile = topic && (undone?.actions.length ? undone : logs && !answers ? logged : undefined);
   if (meanwhile && topic) return met!.later || met!.day !== today ? { ...meanwhile, met } : { ...meanwhile, say: `${meanwhile.say} ${askText(topic, records, topic === 'body' ? undefined : met, lang === 'da' ? 'da' : 'en')}`, ask: topic, met };
   if (answers && !c.noKey) return;
-  const done = (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localCancel(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? logged;
+  const done = (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localSame(c, text) ?? localCancel(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? logged;
   if (done) return done;
   // "same again": not when the Coach just asked something. The phone's own question is answered here too
   const set = !c.noKey && mayAnswer(talk, text) ? undefined : fullSet(records, talk, text, now, today, { da: lang === 'da', noKey: c.noKey });

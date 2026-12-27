@@ -51,7 +51,7 @@ export function DataCard() {
   const pick = () => { if (e) choose(() => pickBackup(e)); };
   // a saved automatic copy goes through the same steps as a file picked by hand: what would change first, then "Bring it in"
   const fromCopy = (c: Copy) => { if (e) choose(async () => readFile(e, await readCopy(c))); };
-  const save = () => { if (e && !busy) { const n = clear(); shareBackup(e).then((made) => { if (n === choice.current) setLines([`Backup made with ${countOf(made, 'record')}. Pick where to keep it (Drive or Files is best).`]); }, (err) => { if (n === choice.current) fail(err); }); } };
+  const save = () => { if (e && !busy) { const n = clear(); shareBackup(e).then((made) => { if (n === choice.current) setLines([`Backup made with ${countOf(made, 'record')}.`]); }, (err) => { if (n === choice.current) fail(err); }); } };
 
   // the last file brought in and its Undo: they stay until another is brought in, whatever is looked at meanwhile. Opened
   // again, the page says it from the data itself, so it is true however the last one ended; taken back elsewhere, it goes

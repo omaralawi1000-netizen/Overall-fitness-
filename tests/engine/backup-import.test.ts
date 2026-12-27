@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { backupName, exportBackup, parseBackup, previewRestore, restore } from '../../src/engine/backup';
+import { backupName, exportBackup, holds, parseBackup, previewRestore, restore } from '../../src/engine/backup';
 import type { Engine } from '../../src/engine/engine';
 import { dryRun, mapOld, readOldBackup, readOldLocal, runImport } from '../../src/engine/importOld';
 import { setsOf } from '../../src/engine/workout';
@@ -21,6 +21,14 @@ describe('backup and restore', () => {
     const [b] = await Promise.all([exportBackup(e), e.commit({ type: 'x', label: 'x', ops: [water('w2', 500)] })]);
     const touched = new Set(b.actions.flatMap((a) => a.changes.map((c) => c.id)));
     expect(new Set(b.records.map((r) => r.id))).toEqual(touched);
+  });
+
+  it('counts the workouts that were finished, like every screen: one started and thrown away is none', async () => {
+    const { e, c } = await eng();
+    for (const [id, state] of [['a', 'finished'], ['b', 'discarded'], ['c', 'finished']] as const)
+      await e.commit({ type: 'x', label: 'x', ops: [{ op: 'create', record: { id, kind: 'session', name: 'Push', state, tz: TZ, at: c.now(), pausedMs: 0, events: [], startedAt: c.now(), ...(state === 'finished' ? { endedAt: c.now() } : {}) } as unknown as NewRecord }] });
+    expect(holds(e.allRecords())).toBe('2 workouts');
+    expect(previewRestore(e, await exportBackup(e), [])).toMatchObject({ summary: '2 workouts' });
   });
 
   it('restore and import on data from a newer Aven 2 write nothing, not even a last-known-good copy (found by Codex, 3 Dec)', async () => {

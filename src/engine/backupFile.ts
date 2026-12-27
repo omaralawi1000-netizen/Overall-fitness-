@@ -119,7 +119,7 @@ export async function askTakeBack(e: Engine, actionId: string): Promise<{ title:
   return {
     title: goes ? `Take back ${countOf(goes, 'record')}?` : `Take back ${countOf(next.length, 'change')}?`,
     lines: [
-      goes ? 'They came in with this backup and leave this phone. Everything you logged yourself stays.' : 'Everything you logged yourself stays.',
+      goes ? `${goes === 1 ? 'It came in with this backup and leaves' : 'They came in with this backup and leave'} this phone. Everything you logged yourself stays.` : 'Everything you logged yourself stays.',
       ...(as || back ? [`${[...(as ? [`${countOf(as, 'record')} ${as === 1 ? 'goes' : 'go'} back to what ${as === 1 ? 'it was' : 'they were'}`] : []), ...(back ? [`${countOf(back, 'record')} the backup took away ${back === 1 ? 'comes' : 'come'} back`] : [])].join(', and ')}.`.replace(/^./, (x) => x.toUpperCase())] : []),
       ...(stay ? [`These stay, because you changed or used them since: ${stay}.`] : []),
     ],

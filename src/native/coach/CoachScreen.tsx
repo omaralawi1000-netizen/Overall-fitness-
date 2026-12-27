@@ -10,11 +10,12 @@ import { BackHandler, Image, Keyboard, Linking, Pressable, StyleSheet, Text, Tex
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardChatScrollView, KeyboardController, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardChatScrollView, KeyboardController, KeyboardEvents, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { springs } from '../../motion/tokens';
 import { type BackupPlan, inShort } from '../../engine/backupFile';
+import { heldWords } from '../../engine/units';
 import { cardText, type Msg } from '../../coach/chat';
 import { looksLikeClaudeKey } from '../../coach/claude-web';
 import { photoText, saidWith } from '../../coach/photo';
@@ -22,7 +23,7 @@ import { dismissibleCheckIns } from '../../coach/check-in';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
 import { unfinished } from '../../coach/quick-log';
 import { looksLikeBraveKey, publicLink, siteOf } from '../../coach/search';
-import { CHAT_WORDS, dataCounts, greeting, offerLabel, openLabel, spaced } from '../../coach/words';
+import { CHAT_WORDS, dataCounts, fill as fillIn, greeting, offerLabel, openLabel, thousands } from '../../coach/words';
 import { memoryPeriod } from '../../engine/derived';
 import { dayKeyAt, deviceTz } from '../../engine/time';
 import { Glass, GlassBackdrop } from '../ui/Glass';
@@ -32,6 +33,7 @@ import { Pane } from '../home/Pane';
 import { F, INK, WALLPAPERS, type Ink } from '../home/look';
 import { useLook } from '../ui/theme';
 import { bringFileIn, pickBackup, useBringing } from '../data/backups';
+import { notifications } from '../data/liveWorkout';
 import { ProblemWatch } from '../data/problems';
 import { pictureCover } from '../home/Places';
 import { closeCoach, takeLead, useCoachOpen } from './open';
@@ -152,6 +154,9 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   /** the hello or a check-in had its chance to come: until then an empty talk is only not ready, so nothing else flashes by */
   const [ready, setReady] = useState(chat.msgs.length > 0);
   const [back, setBack] = useState(false);
+  /** their old data is coming in, or just did: only that card stands here, until they go Home or say something. The talk in the file
+   *  used to come up under it, half way down, with the form for a key flashing by (OnePlus, 27 Dec) */
+  const [moving, setMoving] = useState(false);
   const [counts, setCounts] = useState(() => dataCounts(engine, s.lang()));
   const [draft, setDraft] = useState('');
   const going = useTurns(chat);
@@ -208,6 +213,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   /** such a card just came and is on its way into sight: where it lies is known only once it is drawn, and until then the talk
    *  stands still. Going to the end first left the first week on its last days (OnePlus, 27 Dec) */
   const aim = useRef<string | null>(chat.msgs.at(-1)?.a?.talk ? chat.msgs.at(-1)!.id : null), settled = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** he said or tapped something and hasn't scrolled since: the end of the talk is where he looks */
+  const waits = useRef(false);
   const down = (animated: boolean) => {
     const last = chat.msgs.at(-1)?.id, x = tall.current?.id === last ? tall.current : null;
     if (!x && aim.current && aim.current === last) return;
@@ -216,19 +223,22 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   // what comes next belongs in sight, wherever the talk stood: the content grows a moment after this
   const toEnd = () => {
     const x = chat.msgs.at(-1);
-    atEnd.current = true; aim.current = x?.a?.talk ? x.id : null;
+    atEnd.current = true; waits.current = true; aim.current = x?.a?.talk ? x.id : null;
     requestAnimationFrame(() => down(true));
     settle();
   };
   /** a last look when everything has its place; from then on it is his to scroll */
-  const settle = () => { clearTimeout(settled.current); if (aim.current) settled.current = setTimeout(() => { if (!aim.current) return; aim.current = null; down(true); }, 500); };
+  const settle = () => { clearTimeout(settled.current); if (aim.current || waits.current) settled.current = setTimeout(() => { if (!aim.current && !waits.current) return; aim.current = null; down(true); }, 500); };
   useEffect(() => { settle(); return () => clearTimeout(settled.current); }, []);
+  // on a slow phone the keyboard is gone later than everything else, and until then it held the last answers behind the field (27 Dec)
+  useEffect(() => { const x = KeyboardEvents.addListener('keyboardDidHide', () => { if (waits.current) requestAnimationFrame(() => down(true)); }); return () => x.remove(); }, []);
 
   /** `of`: a line of his that stands there already and is tried again */
   async function talkTo(text: string, photo?: string, of?: string) {
     // Local commands (set logs, short finish, water/weight, red-flag safety) run immediately with no API key.
-    if (!s.hasKey() && (photo || !chat.canAnswerLocally(text))) { setNeedKey({ then: text, photo }); toEnd(); return; }
+    if (!s.hasKey() && (photo || !chat.canAnswerLocally(text))) { setMoving(false); setNeedKey({ then: text, photo }); toEnd(); return; }
     const met = chat.meeting;
+    setMoving(false);
     setNeedKey(null); // he went on to something that needs no key: its answer comes last, never above a card he can't see past
     clearErrors();
     const id = of ?? chat.mine(text, photo).id;
@@ -245,7 +255,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     // The next question has answers to tap, or a week to look at: the keyboard gives them the room, and only then do they rise.
     // While it slides away it holds the talk where it stood, so a question that was there already ended up behind the field, 3 of
     // 3 times (OnePlus, 27 Dec). `dismiss` is done when the keyboard is really gone; React Native's own event says so when it starts to go
-    if (met && r.ok && KeyboardController.isVisible() && (r.msg.a?.offer || r.msg.a?.talk || chat.picks(r.msg.id)?.picks.length)) {
+    // Not in sight is not gone: Android's own question about notifications hid it, and it came back over the answers when that closed
+    if (met && r.ok && (r.msg.a?.offer || r.msg.a?.talk || chat.picks(r.msg.id)?.picks.length)) {
       setTurn(chat, id, { came: r.msg.id });
       await Promise.race([KeyboardController.dismiss(), new Promise((done) => setTimeout(done, 700))]);
     }
@@ -261,7 +272,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     // no key yet and not a quick on-phone command: the key card holds the words and sends them once the key is saved (they
     // vanished without a sign before: OnePlus test pass, 13 Dec). They leave the field, or the next line is typed onto them
     // (27 Dec); only beside a photo, which waits in the field too, do they stay
-    if (!s.hasKey() && (photo || !chat.canAnswerLocally(v))) { setDraft(photo ? v : ''); setHeld(null); setNeedKey({ then: text, photo }); toEnd(); return; }
+    if (!s.hasKey() && (photo || !chat.canAnswerLocally(v))) { setDraft(photo ? v : ''); setHeld(null); setMoving(false); setNeedKey({ then: text, photo }); toEnd(); return; }
     // said something else that needs no key: the card has had its say
     if (!s.hasKey()) setNeedKey(null);
     setDraft(''); setHeld(null); setShot(null); setPicking(false); void talkTo(text, photo);
@@ -351,7 +362,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   };
 
   const coming = new Set([...going.values()].flatMap((x) => x.came ?? []));
-  const msgs = chat.visibleMsgs().filter((m) => !coming.has(m.id));
+  const msgs = moving ? [] : chat.visibleMsgs().filter((m) => !coming.has(m.id));
   // the Coach's own hello to someone new: the way to bring in old data stays under it
   const empty = !msgs.length || (msgs.length === 1 && msgs[0].a?.first === 'hello'), greeted = empty && !!msgs.length;
   const meeting = !s.demo && chat.meeting;
@@ -361,6 +372,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const tongue = (meeting && msgs.filter((m) => m.a).at(-1)?.a?.lang) || s.lang();
   const asks = msgs.length ? chat.picks(msgs.at(-1)!.id) : undefined;
   const noData = !s.demo && !engine.all('session').length && !engine.all('food').length && kept.get<string>(SKIPPED_DATA, '') !== 'no';
+  // without a hello (a key is there, or the talk was cleared) the way to bring data in is the first thing here
+  const dataCard = moving || (noData && !going.size && !needKey && (greeted ? back : empty && ready && s.hasKey()));
   // a wait whose line isn't in sight (Think deeper, a private line after closing the Coach) stands last
   const first = [...going].find(([, x]) => !x.err)?.[0], loose = [...going].filter(([id]) => !msgs.some((m) => m.id === id));
   const lastMine = msgs.filter((m) => m.role === 'me').at(-1);
@@ -455,7 +468,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
         offset={insets.bottom}
         keyboardLiftBehavior="always"
         keyboardShouldPersistTaps="handled"
-        onScrollBeginDrag={() => { aim.current = null; }}
+        onScrollBeginDrag={() => { aim.current = null; waits.current = false; }}
         onEndVisible={(v) => { atEnd.current = v; }}
         onContentSizeChange={() => { if (atEnd.current) down(born.current.size > 0); }}
         onLayout={(e) => { room.current = e.nativeEvent.layout.height - headH - composerH; }}
@@ -477,14 +490,12 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
         {asks && !going.size && !needKey && !(greeted && back) && <Picks key={msgs.at(-1)!.id} q={asks} ink={ink} fill={fill} onSay={(x) => void talkTo(x)} />}
 
         {/* somebody new meets the first question and nothing else: no key, no file. Their data is one tap away for who has it */}
-        {greeted && noData && !going.size && !needKey && (back
-          ? <DataCard s={s} ink={ink} fill={fill} say={say} onDone={() => { setBack(false); bump(); toEnd(); }} />
-          : <View style={[st.ways, { marginTop: -12 }]}><Way label={t('usedBefore')} ink={ink} onPress={() => { setBack(true); toEnd(); }} /></View>)}
-        {empty && !greeted && ready && !needKey && (!s.hasKey()
+        {greeted && noData && !going.size && !needKey && !back && <View style={[st.ways, { marginTop: -12 }]}><Way label={t('usedBefore')} ink={ink} onPress={() => { setBack(true); toEnd(); }} /></View>}
+        {dataCard && <DataCard s={s} ink={ink} fill={fill} say={say} onMoving={(on) => { setMoving(on); bump(); }}
+          onSkip={() => { if (!greeted) kept.put(SKIPPED_DATA, 'no'); setBack(false); bump(); toEnd(); }} />}
+        {empty && !greeted && ready && !needKey && !dataCard && (!s.hasKey()
           ? <KeyCard s={s} ink={ink} fill={fill} onSaved={(then) => { say(t('keySet')); bump(); if (then) void talkTo(then); }} />
-          : noData
-            ? <DataCard s={s} ink={ink} fill={fill} say={say} onDone={() => { kept.put(SKIPPED_DATA, 'no'); bump(); }} />
-            : <Hello s={s} ink={ink} fill={fill} onStart={(x) => void talkTo(x)} />)}
+          : <Hello s={s} ink={ink} fill={fill} onStart={(x) => void talkTo(x)} />)}
         {needKey && <KeyCard s={s} ink={ink} fill={fill} then={needKey.then} onSaved={(then) => { const { photo } = needKey; setNeedKey(null); say(t('keySet')); sentHeld(then, photo); if (then) void talkTo(then, photo); }} />}
         {loose.map(under)}
       </KeyboardChatScrollView>}</Scrolls>
@@ -564,24 +575,24 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   const w = CHAT_WORDS[a.lang ?? s.lang()];
   // a new answer arrives paragraph by paragraph; the rows and buttons come in after its last line
   // an on-device log's text is only its receipt: then the rows below are the whole answer
-  const parts = spaced(cardText(m)).split(/\n{2,}/).filter((p) => p.trim());
+  const parts = thousands(cardText(m), a.lang ?? s.lang()).split(/\n{2,}/).filter((p) => p.trim());
   const step = (i: number) => Math.min(i, 10) * 90;
   const after = step(parts.length);
   // what they just said themselves needs no line; several changes each have their own Undo beside them, and it stays there when another is taken back
-  const did = a.did.filter((d) => !d.quiet), undoable = did.filter((d) => !d.undone && !d.gone), beside = did.filter((d) => !d.gone).length > 1;
+  const did = a.did.filter((d) => !d.quiet), beside = did.filter((d) => !d.gone).length > 1;
   // what was logged stands above a question of the first talk: the question is last, right over its answers to tap
   const asks = !!a.ask && a.ask !== 'done' && a.ask !== 'later';
   const receipts = did.map((d) => (
         <View key={d.actionId} style={st.did}>
           <View style={[st.tick, { backgroundColor: d.undone ? ink.track : DONE }]}><Icon name="check" color={d.undone ? ink.soft : '#FFFFFF'} size={14} /></View>
-          <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{cap(spaced(d.label))}</Text>
-          {d.undone && <Text style={[st.small, { color: ink.soft }]}>{w.undone}</Text>}
+          <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{cap(thousands(d.label, a.lang ?? s.lang()))}</Text>
+          {beside && d.undone && <Undone label={w.undone} ink={ink} />}
           {beside && !d.undone && !d.gone && <Pill label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />}
         </View>
       ));
   // the phone's own fixed words in the first talk are nothing to rate; without a button the row is not there, so it takes no room
   const rated = !a.transient && !(a.model === 'on-device' && (a.ask || a.talk || a.first));
-  const tools = rated || canThinkDeeper || canMore || moreOn || (!!a.offer && !a.offer.applied) || !!a.open || (!beside && undoable.length > 0) || a.did.some((d) => d.swap && !d.undone && !d.gone);
+  const tools = rated || canThinkDeeper || canMore || moreOn || (!!a.offer && !a.offer.applied) || !!a.open || (!beside && did.some((d) => !d.gone)) || a.did.some((d) => d.swap && !d.gone);
   // each source under the number the text names it by
   const safeWeb = (a.web?.src ?? []).flatMap((w) => {
     const url = publicLink(w.url);
@@ -593,7 +604,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
       {parts.map((p, i) => (
         <Rise key={i} on={rise} delay={step(i)}><Text selectable style={[st.body, { color: ink.ink }]}>{p}</Text></Rise>
       ))}
-      {a.talk && <Rise on={rise} delay={after}><TalkRows card={a.talk} ink={ink} /></Rise>}
+      {a.talk && <Rise on={rise} delay={after}><TalkRows card={a.talk} ink={ink} lang={a.lang ?? s.lang()} /></Rise>}
       {!!a.show && (
         <Rise on={rise} delay={after}>
           <ChartCard kind={a.show} engine={s.engine} lang={a.lang ?? s.lang()} question={a.said} ink={ink} />
@@ -623,9 +634,10 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
         </Rise>
       )}
       {tools && <Rise on={rise} delay={after + 60} style={st.tools}>
-        {!beside && undoable.map((d) => <Pill key={d.actionId} label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
-        {a.did.map((d) => d.swap && !d.undone && !d.gone && <Pill key={`${d.actionId}~`} label={((w) => (d.swap!.only ? `${d.swap!.only}: ${w.toLowerCase()}` : w))(t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked'))} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
-        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : offerLabel(spaced(a.offer.label), a.lang ?? s.lang(), a.offer.proposal.name)} ink={ink} onPress={() => on.apply(m)} />}
+        {/* taken back, the word stands where the button was and nothing else moves: the row went away and the whole talk jumped (OnePlus, 27 Dec) */}
+        {!beside && did.filter((d) => !d.gone).map((d) => d.undone ? <Undone key={d.actionId} label={w.undone} ink={ink} /> : <Pill key={d.actionId} label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
+        {a.did.map((d) => d.swap && !d.gone && <Pill key={`${d.actionId}~`} off={d.undone} label={((w) => (d.swap!.only ? `${d.swap!.only}: ${w.toLowerCase()}` : w))(t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked'))} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
+        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : offerLabel(thousands(a.offer.label, a.lang ?? s.lang()), a.lang ?? s.lang(), a.offer.proposal.name)} ink={ink} onPress={() => on.apply(m)} />}
         {a.open && <Pill solid={!!a.talk?.end || a.first === 'start:go'} label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}
         {canThinkDeeper && (
           <Pill solid={a.fellBack} label={t('thinkDeeper')} ink={ink} onPress={() => on.thinkDeeper(m)} />
@@ -734,12 +746,13 @@ function KeyCard({ s, ink, fill, then, onSaved }: { s: Session; ink: Ink; fill: 
   );
 }
 
-/** No training or food yet: bring old Aven's backup file in, the same steps as the Lab's "Bring in a backup". */
-function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: Fill; say: (x: string) => void; onDone: () => void }) {
+/** No training or food yet: bring old Aven's backup file in, the same steps as the Lab's "Bring in a backup". Once it is in, the card says so and leads Home. */
+function DataCard({ s, ink, fill, say, onSkip, onMoving }: { s: Session; ink: Ink; fill: Fill; say: (x: string) => void; onSkip: () => void; onMoving: (on: boolean) => void }) {
   const { t, engine } = s;
   const [plan, setPlan] = useState<Extract<BackupPlan, { ok: true }> | null>(null);
   const [lines, setLines] = useState<string[]>([]), [all, setAll] = useState(false);
   const { busy } = useBringing();
+  const [came, setCame] = useState<{ held: string; /** a reminder that can't come, for the reason to ask for notifications */ at?: string } | null>(null);
   const pick = async () => {
     try {
       const p = await pickBackup(engine);
@@ -750,12 +763,26 @@ function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: F
   };
   const go = async () => {
     if (!plan) return;
-    setPlan(null); setLines([]);
+    setPlan(null); setLines([]); onMoving(true);
     // the Coach's hello makes room for the talk in the file, and comes back when nothing came in
     const back = s.chat.returning(); let ok = false;
-    await bringFileIn(engine, plan, (came) => { ok = came === 'in'; say(t(ok ? 'brought' : came === 'nothing' ? 'nothingNew' : 'importFailed')); });
-    back(ok); onDone();
+    await bringFileIn(engine, plan, (how) => { ok = how === 'in'; if (!ok) say(t(how === 'nothing' ? 'nothingNew' : 'importFailed')); });
+    back(ok);
+    if (!ok) { onMoving(false); return; }
+    const at = engine.all('settings')[0]?.trainAt, silent = !!at && !(await notifications.may().catch(() => true));
+    setCame({ held: heldWords(engine.allRecords(), s.lang()), ...(silent ? { at } : {}) });
   };
+  if (came) return (
+    <Rise style={[st.card, fill, { gap: 12 }]}>
+      <Text style={[st.h, { color: ink.ink }]}>{t('brought')}</Text>
+      <Text style={[st.body, { color: ink.ink }]}>{`${came.held ? `${came.held}. ` : ''}${t('broughtNext')}`}</Text>
+      {!!came.at && <Text style={[st.small, { color: ink.soft }]}>{fillIn(t('broughtRemind'), { at: came.at })}</Text>}
+      <View style={st.tools}>
+        <Pill solid label={openLabel('home', s.lang())} ink={ink} onPress={() => openPage('home')} />
+        {!!came.at && <Pill label={t('broughtOn')} ink={ink} onPress={() => void notifications.ask().then((yes) => { if (yes) setCame({ held: came.held }); else void Linking.openSettings(); }).catch(() => {})} />}
+      </View>
+    </Rise>
+  );
   return (
     <Rise style={[st.card, fill, { gap: 12 }]}>
       <Text style={[st.h, { color: ink.ink }]}>{t('dataT')}</Text>
@@ -765,7 +792,7 @@ function DataCard({ s, ink, fill, say, onDone }: { s: Session; ink: Ink; fill: F
         ? <Text style={[st.body, { color: ink.ink }]}>{t('bringing')}</Text>
         : plan
         ? <View style={st.tools}><Pill solid label={t('bringIt')} ink={ink} onPress={() => void go()} /><Pill label={t('cancel')} ink={ink} onPress={() => { setPlan(null); setLines([]); }} />{!all && <Pill label={t('details')} ink={ink} onPress={() => setAll(true)} />}</View>
-        : <View style={st.tools}><Pill solid label={t('choose')} ink={ink} onPress={() => void pick()} /><Pill label={t('skip')} ink={ink} onPress={onDone} /></View>}
+        : <View style={st.tools}><Pill solid label={t('choose')} ink={ink} onPress={() => void pick()} /><Pill label={t('skip')} ink={ink} onPress={onSkip} /></View>}
       {(all || !plan) && lines.map((l, i) => <Text key={i} style={[st.small, { color: ink.soft }]}>{l}</Text>)}
     </Rise>
   );
@@ -858,11 +885,14 @@ function Row({ ink, h, v, children }: { ink: Ink; h: string; v?: string; childre
 }
 
 /** `fill`: one that stands on the wallpaper itself, not on a card. Low on the screen the wallpaper is dark, and so were its words. */
-function Pill({ label, ink, fill, onPress, solid, wide }: { label: string; ink: Ink; fill?: Fill; onPress: () => void; solid?: boolean; wide?: boolean }) {
+/** Where an Undo button was, as tall as it. */
+const Undone = ({ label, ink }: { label: string; ink: Ink }) => <View style={[st.pill, { paddingHorizontal: 8 }]}><Text style={[st.label, { color: ink.soft }]}>{label}</Text></View>;
+
+function Pill({ label, ink, fill, onPress, solid, wide, off }: { label: string; ink: Ink; fill?: Fill; onPress: () => void; solid?: boolean; wide?: boolean; /** pale, and does nothing */ off?: boolean }) {
+  const word = <Text numberOfLines={2} style={[st.label, { color: solid ? ink.buttonInk : ink.ink, textAlign: 'center' }]}>{label}</Text>;
+  if (off) return <View style={[st.pill, { backgroundColor: ink.track, opacity: 0.35 }]}>{word}</View>;
   return (
-    <Press label={label} onPress={onPress} style={[st.pill, { backgroundColor: solid ? ink.button : fill?.backgroundColor ?? ink.track }, wide && { alignSelf: 'stretch' }]}>
-      <Text numberOfLines={2} style={[st.label, { color: solid ? ink.buttonInk : ink.ink, textAlign: 'center' }]}>{label}</Text>
-    </Press>
+    <Press label={label} onPress={onPress} style={[st.pill, { backgroundColor: solid ? ink.button : fill?.backgroundColor ?? ink.track }, wide && { alignSelf: 'stretch' }]}>{word}</Press>
   );
 }
 

@@ -266,6 +266,18 @@ export function coachChat(o: ChatOptions) {
     if (undone) d.undone = true; else delete d.undone;
     return [m.id];
   });
+  /** What an "Again?" asks about was taken back: the question has nothing left to ask, so its button goes. Returns the messages it was on. */
+  const nothingAgain = (actionId: string): string[] => {
+    const e = o.engine(), made = e.actions().find((x) => x.id === actionId)?.changes.filter((x) => !x.before).map((x) => e.allRecords().find((r) => r.id === x.id)) ?? [];
+    const foods = new Set(made.flatMap((r) => (r?.kind === 'food' && r.foodRef ? [r.foodRef] : []))), water = made.some((r) => r?.kind === 'water');
+    return msgs.flatMap((m) => {
+      const f = m.a?.offer, p = f?.proposal;
+      if (!f || f.applied || !(p?.name === 'log_foods' ? p.items.length > 0 && p.items.every((x) => foods.has(x.foodId)) : p?.name === 'log_water' && water)) return [];
+      f.applied = true;
+      talk.pending = talk.pending.filter((x) => x.id !== f.id);
+      return [m.id];
+    });
+  };
   const undoes = (p: Proposal) => (p.name === 'undo_last' || p.name === 'undo_set_log' ? { undoes: p.actionId } : {});
 
   /** a tap on a card, told to the Coach: it reads the talk, not the screen */
@@ -284,6 +296,7 @@ export function coachChat(o: ChatOptions) {
       if (r.status === 'conflict') return 'changed' as const;
       if (r.status !== 'saved') return 'failed' as const;
       d.undone = true;
+      nothingAgain(actionId);
       if (d.undoes) markUndone(d.undoes, false);
       tapped(`The person tapped Undo: ${d.label}.`, `Personen trykkede Fortryd: ${d.label}.`);
       refreshMemoryContext(talk, o.engine(), todayKey());
@@ -572,7 +585,7 @@ export function coachChat(o: ChatOptions) {
     if (last) redraw.add(last.id); // its More button goes
     last = a.transient ? null : { id: m.id, answer: a };
     if (a.transient && pendingMe) pendingMe.transient = true;
-    for (const d of m.a!.did) if (d.undoes) for (const id of markUndone(d.undoes, true)) redraw.add(id);
+    for (const d of m.a!.did) if (d.undoes) for (const id of [...markUndone(d.undoes, true), ...nothingAgain(d.undoes)]) redraw.add(id);
     // under the message it answers, also when he has sent another one meanwhile
     const mine = pendingMe ? msgs.indexOf(pendingMe) : -1;
     if (mine >= 0) msgs.splice(mine + 1, 0, m); else msgs.push(m);
