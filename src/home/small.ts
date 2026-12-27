@@ -1,7 +1,7 @@
 /**
  * The small pop-ups of the native home (src/native/modules/aven-home, ui/SmallPiece.kt): one thing he sets or writes down
  * himself, in one little glass. The alarm, out of the night's own number; a night nobody measured, from the page about his
- * sleep; something he did without the app, from the page about his week. Every line of every wheel and what it comes to is
+ * sleep; something he did without the app, from the page about his week, or the planned sport on the pill. Every line of every wheel and what it comes to is
  * written here, so the home knows no rules; what he chose comes back in minutes (`pressOf`).
  */
 import { addDays } from '../engine/time';
@@ -10,7 +10,7 @@ import { routineList } from '../engine/training';
 import { occurrenceId } from '../engine/week';
 import type { HomeDay } from './home';
 import { asleepBy, nightOf, type Press } from './moments';
-import { cap, clamp, clockAt, dayName, lengthOf, minutesTo, sessionsOf, shortDate, sportWord, weekday, type Day } from './today';
+import { cap, clamp, clockAt, dayName, itemName, lengthOf, minutesTo, sessionsOf, shortDate, sportWord, weekday, type Day } from './today';
 import { usualMinutes, usualPractice } from './usual';
 
 /** least: the minutes of its first line; step: from one line to the next; at: the line it stands on. */
@@ -25,7 +25,7 @@ export interface SmallTold {
   /** What it comes to: the strong part and the rest. For one wheel by its line; for two by how many lines the second is ahead of the first. Empty: that can't be. */
   sums?: [string, string][];
 }
-export type SmallKey = 'alarm' | 'night' | 'did';
+export type SmallKey = 'alarm' | 'night' | 'did' | 'sport';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const FIVE = 1 / 12, QUARTERS = Array.from({ length: 96 }, (_, i) => i * 15);
@@ -64,10 +64,13 @@ function night(d: Day): SmallTold | undefined {
   };
 }
 
+const LEAST = 10, STEP = 5, LONG = 35;
+/** From ten minutes to three hours, on what it usually takes: an hour when nobody knows. */
+const howLong = (d: Day, min = 60): WheelTold => ({ name: d.L('How long', 'Hvor længe'), least: LEAST, step: STEP, rows: Array.from({ length: LONG }, (_, i) => lengthOf(d, LEAST + i * STEP)), at: clamp(Math.round((min - LEAST) / STEP), 0, LONG - 1) });
+
 /** What he does most: his routines and his sports, today's own first. */
 function did(d: Day): SmallTold | undefined {
-  const L = d.L, plans = sessionsOf(d).filter((s) => !s.done && s.item).map((s) => s.item!), LEAST = 10, STEP = 5, rows = Array.from({ length: 35 }, (_, i) => lengthOf(d, LEAST + i * STEP));
-  const line = (min: number | undefined) => clamp(Math.round(((min ?? 60) - LEAST) / STEP), 0, rows.length - 1);
+  const L = d.L, plans = sessionsOf(d).filter((s) => !s.done && s.item).map((s) => s.item!), line = (min: number | undefined) => howLong(d, min).at;
   const routines = routineList(d.records).filter((r) => r.name.trim()).sort((a, b) => Number(plans.some((p) => p.routine?.id === b.id)) - Number(plans.some((p) => p.routine?.id === a.id))).map((r) => ({ id: `r:${r.id}`, name: r.name.trim(), at: line(usualMinutes(d.t, r.id)) }));
   const often = new Map<ActivityType, number>(); for (const p of d.t.practices) if (p.sport && !p.partOf && p.type !== 'other' && p.day > addDays(d.key, -56)) often.set(p.type, (often.get(p.type) ?? 0) + 1);
   for (const p of plans) if (p.sport) often.set(p.sport, 1000);
@@ -76,18 +79,26 @@ function did(d: Day): SmallTold | undefined {
   const chips = [...routines.slice(0, Math.max(3, 5 - sports.length)), ...sports.slice(0, Math.max(2, 5 - routines.length))];
   if (!chips.length) return undefined;
   const own = chips.findIndex((c) => plans.some((p) => c.id === (p.routine ? `r:${p.routine.id}` : `p:${occurrenceId(p)}`))), pick = Math.max(0, own);
-  return { what: `did:${d.key}`, title: L('Workout', 'Træning'), sub: cap(dayName(d, d.key)), ok: L('Save', 'Gem'), chips, pick, wheels: [{ name: L('How long', 'Hvor længe'), least: LEAST, step: STEP, rows, at: chips[pick].at }] };
+  return { what: `did:${d.key}`, title: L('Workout', 'Træning'), sub: cap(dayName(d, d.key)), ok: L('Save', 'Gem'), chips, pick, wheels: [{ ...howLong(d), at: chips[pick].at }] };
+}
+
+/** The planned sport the pill asks about: only how long it was. */
+function sport(d: Day, h: HomeDay): SmallTold | undefined {
+  const L = d.L, asks = h.moments.flatMap((m) => (m.pill?.b?.act === 'sport' ? [m.pill.b.id] : []))[0], item = asks ? sessionsOf(d).find((s) => s.item?.sport && occurrenceId(s.item) === asks)?.item : undefined;
+  if (!item) return undefined;
+  return { what: `sport:${item.day}:${asks}`, title: itemName(d, item), sub: cap(dayName(d, item.day)), ok: L('Save', 'Gem'), wheels: [howLong(d, usualPractice(d.t, item.sport!))] };
 }
 
 export function smallOf(d: Day, h: HomeDay): Partial<Record<SmallKey, SmallTold>> {
-  const all = { alarm: alarm(d, h), night: night(d), did: did(d) };
+  const all = { alarm: alarm(d, h), night: night(d), did: did(d), sport: sport(d, h) };
   return Object.fromEntries(Object.entries(all).filter(([, v]) => v));
 }
 
-/** What he chose, as the home says it: "alarm:390", "night:2026-12-16:1410:405", "did:2026-12-17:60:r:<id>". */
+/** What he chose, as the home says it: "alarm:390", "night:2026-12-16:1410:405", "did:2026-12-17:60:r:<id>", "sport:2026-12-17:<which one in his plan>:60". */
 export function pressOf(what: string): Press | undefined {
   const [how, day = '', a = '', ...rest] = what.split(':');
   if (how === 'alarm') { const m = Number(day) % 1440; return { act: 'alarm', h: Math.floor(m / 60), min: m % 60 }; }
   if (how === 'night') { const from = { asleep: Number(a) % 1440, up: Number(rest[0]) % 1440 }; return { act: 'night', day, minutes: (from.up - from.asleep + 1440) % 1440, from }; }
+  if (how === 'sport') { const all = [a, ...rest], minutes = Number(all.pop()); return { act: 'did', id: `p:${all.join(':')}`, day, minutes }; }
   return how === 'did' ? { act: 'did', id: rest.join(':'), day, minutes: Number(a) } : undefined;
 }

@@ -111,7 +111,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   /** data: see docs/native-app.md, "What Home is told". */
   fun set(frame: Frame, data: String) {
     if (data == had && frame === hadFrame) return; val turned = frame !== hadFrame; had = data; hadFrame = frame; kit.screen = frame.w; val o = JSONObject(data); val t = Told(o); val w = o.getJSONObject("widgets"); w.optJSONObject("weight")?.let(::newest); val order = o.getJSONArray("all").let { a -> List(a.length()) { a.getString(it) } }.filter { w.has(it) }
-    val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon, t.hour)); words.set(t, turned); coach = t.tabs[4]; done = o.optJSONObject("finished")?.let { q -> doneAt = q.getDouble("at"); q.getString("id").takeIf { it != o.optString("flown") } }; stage.knows = o.optBoolean("knows", true)
+    val place = places.places.find { it.prefix == o.optString("place") } ?: places.places[0]; stage.set(frame, place, DayPlan(t.base, t.now, DoubleArray(5) { t.moments[it].hour }, t.moments.map { it.moment }, t.lat, t.lon, t.hour)); words.set(t, turned); run = t.run; if (widgets.live != (run != null)) { widgets.live = run != null; if (!turned) widgets.relist() }; coach = t.tabs[4]; done = o.optJSONObject("finished")?.let { q -> doneAt = q.getDouble("at"); q.getString("id").takeIf { it != o.optString("flown") } }; stage.knows = o.optBoolean("knows", true)
     val had = faces.keys.toList(); val new = LinkedHashMap<String, Face>(); val same = HashSet<String>()
     for (k in order) { val s = w.getJSONObject(k).toString(); if (!turned && k in faces && saidOf[k] == s) { new[k] = faces.getValue(k).face; same.add(k) } else face(k, w.getJSONObject(k))?.let { new[k] = it; saidOf[k] = s } }   // what says the same as before stays as it is
     faces.keys.retainAll(new.keys); for ((k, f) in new) { if (k in same) continue; f.stand(frame.top); f.far = fars[k]; faces.getOrPut(k) { FacePiece(k, f, this) }.tell(f, !turned) }; val other = faces.keys.toList() != had; day = o; number.again(o)
@@ -146,7 +146,16 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   private fun write() { when (val k = writes) { null -> {}; "weight" -> if (toScale()) widgets.close(); else -> small(k, writing.box) } }
 
   // ---------- what was done, said in one line ----------
-  fun note(t: NoteTold?, now: Double) { if (t == null) widgets.note.hide() else widgets.note.say(t, now, about(t.about)) }
+  private var run: Told.Run? = null
+  /** How long his workout lasts, or what is left of the rest, and how far he is. */
+  internal val running get() = run?.more(clock)
+  private var clock = 0.0
+  /** Up among his widgets the pill is gone: the workout that is under way goes on in the line over the bar, with its rest. What was just done comes first there. */
+  private fun live(now: Double) {
+    val r = run; val w = widgets; val n = w.note; val to = r != null && stage.list.t >= 1f && w.opened == null && !w.weigh.up && !w.small.up && !cells.editing && cells.tray.t == 0f
+    if (to && (!n.on || (n.told!!.live && n.told!!.title != r!!.name))) n.say(NoteTold(NoteTold.LIVE, r!!.name, r.more(clock), r.go, "", false, FOR_EVER), now, null) else if (!to && n.on && n.told!!.live) n.hide()
+  }
+  fun note(t: NoteTold?, now: Double) { if (t == null) { if (widgets.note.told?.live != true) widgets.note.hide() } else widgets.note.say(t, now, about(t.about)) }
   /** Where the widget with that on it stands, when he can see it. */
   private fun about(id: String) = if (widgets.opened != null || stage.list.t < 1f) null else cells.all.find { it.id == id && it.o > 0.5f }?.box
 
@@ -223,7 +232,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   fun tick(now: Double, wall: Double) {
     val dt = if (last == 0.0) 0f else clamp(((now - last) / 1000).toFloat(), 0f, 0.05f); last = now; if (due != null && calm) settle(); if (just >= 0 && now - justAt > 10000) { just = -1; again() }; next?.let { if (widgets.opened == null && !widgets.weigh.up) { next = null; if (it in cells.all) open(it) } }
     if (weighs && widgets.page.t == 0f && widgets.page.v < 0.02f && stage.list.t >= 1f && abs(stage.list.v - stage.list.t) < 0.1f) { weighs = false; if (widgets.opened != null) widgets.page.at(0f); widgets.step(0f, now); scale?.let { c -> (faces.getValue(c.id).face as Trend).weigh?.let { widgets.weigh.open(c, it) } } }
-    stage.stays(widgets.opened != null || widgets.weigh.up || widgets.small.up || cells.editing || cells.tray.v > 0f, now); stage.tick(now, wall); trip(now, wall); waited(now); atEdge(now); number.step(); small.digits.make(); widgets.step(dt, now); number.body.step(); number.digits.step(); words.step(dt, wall); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); weigh.step(now); for (p in pages.values) p.step(); close.step(); writing.step(); span.step(); small.step(); small.digits.step(); if (widgets.weigh.on || widgets.small.on || cells.editing) widgets.note.hide(); widgets.note.step(now, stage.list.still, widgets.note.told?.let { about(it.about) }); note.step(dt); words.under = span.o; rest()
+    stage.stays(widgets.opened != null || widgets.weigh.up || widgets.small.up || cells.editing || cells.tray.v > 0f, now); stage.tick(now, wall); trip(now, wall); waited(now); atEdge(now); number.step(); small.digits.make(); widgets.step(dt, now); number.body.step(); number.digits.step(); words.step(dt, wall); editBar.step(dt); addRow.step(); plus.step(); tray.step(); panes.step(barPress = barDown.v, coachPress = coachDown.v); stand(); weigh.step(now); for (p in pages.values) p.step(); close.step(); writing.step(); span.step(); small.step(); small.digits.step(); if (widgets.weigh.on || widgets.small.on || cells.editing) widgets.note.hide(); clock = wall; live(now); widgets.note.step(now, stage.list.still, widgets.note.told?.let { about(it.about) }); note.step(dt); words.under = span.o; rest()
   }
   private val used = HashSet<String>()
   /** Every face goes to the widget it stands on; of a stack that is being turned two are seen. */
@@ -300,7 +309,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
         if (stage.list.v < 0.02f) { if (stage.track.target != stage.plan.now && words.onDate(x, y)) { stage.feel(5); stage.go(stage.plan.now); return null }; val d = words.onDot(x, y); if (d >= 0) { stage.feel(5); stage.go(d); return null } }
         if (cells.editing) { if (c == null) leave(t) else if (low) cells.takeAway(c) else { stage.feel(5); cells.chosen = c }; return null }
         if (caught) return null; if (c == null && stage.up < 10 && widgets.opened == null && !widgets.weigh.up && stage.hitsNumber(x, y) && (if (stage.track.near == SmallPiece.NIGHT && small("alarm", FloatArray(4).also { Digits.round(stage.number.digits(), it) }, true)) return null else true) && number.make(stage.track.near, day)) { widgets.roll.most = number.more; widgets.openNumber(number.name); span.set(fars[about]?.names ?: emptyList(), true); about?.let(onOpen); return null }; if (c != null) { val g = faces[c.id]?.face; if (g is Empty) { stage.feel(5); return "first:${c.id}" }; if (g?.adds == true && x > c.box[0] + c.box[2] - 52 && y < c.box[1] + 52) { (g as? Trend)?.weigh?.let { widgets.weigh.open(c, it); return null }; stage.feel(5); return "add:${c.id}" }; open(c); return null }; if (stage.list.v > 0.5f) { stage.feel(5); stage.rest(0); return null }
-        if (stage.list.v < 0.1f && y > f.pillY && y < f.foot) { if (x > f.w - 112 && words.goes) return if (!sure || !words.sure) null else if (words.sets == "weight" && toScale()) null else "go"; stage.rest(1) } }
+        if (stage.list.v < 0.1f && y > f.pillY && y < f.foot) { if (x > f.w - 112 && words.goes) return if (!sure || !words.sure) null else if (words.sets == "weight" && toScale()) null else if (words.sets != "weight" && small(words.sets, floatArrayOf(f.w - 105, f.pillY + 7, 84f, 50f))) null else "go"; stage.rest(1) } }
     }
     return null
   }
@@ -334,5 +343,5 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
     if (had.isEmpty()) return; if (mine != NONE) lift(lx, ly, last, false); if (cells.editing) leave(last); next = null; wish = null; weighs = false; widgets.shut(); for (s in arrayOf(barDown, coachDown, panes.add, widgets.you, widgets.row)) s.at(0f); load(JSONArray(due ?: given)); due = null; val r = widgets.set(stage.frame); stage.fresh(); stage.set(rests = r)
   }
 
-  companion object { /** So far it takes words to dissolve. */ const val FADE = 13f; /** So many twentieths of a second is everything done changing after. */ private const val CAUGHT_UP = 30; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3; private const val BAR = 4; private const val TRAY = 5; private const val ADD = 6; private const val ROW = 7; private const val GRAB = 8; private const val SLIDE = 9; private const val TRIP = 10; private const val HELD = 11; private const val WEIGH = 12; private const val SMALL = 13; private const val NOTE = 14; private const val CAUGHT = 15; /** So long after a workout it still takes him on, in ms. */ private const val FRESH = 45 * 60_000.0 }
+  companion object { private const val FOR_EVER = 1e12; /** So far it takes words to dissolve. */ const val FADE = 13f; /** So many twentieths of a second is everything done changing after. */ private const val CAUGHT_UP = 30; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3; private const val BAR = 4; private const val TRAY = 5; private const val ADD = 6; private const val ROW = 7; private const val GRAB = 8; private const val SLIDE = 9; private const val TRIP = 10; private const val HELD = 11; private const val WEIGH = 12; private const val SMALL = 13; private const val NOTE = 14; private const val CAUGHT = 15; /** So long after a workout it still takes him on, in ms. */ private const val FRESH = 45 * 60_000.0 }
 }

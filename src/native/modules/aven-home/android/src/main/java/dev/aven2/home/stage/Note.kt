@@ -9,7 +9,11 @@ import kotlin.math.hypot
 import kotlin.math.max
 
 /** What the line says (src/home/note.ts): the word on its button and what comes back with a press on it (both empty: it only says something); the widget it is about; done: it is so now, which its tick says; how long it stays, in ms. */
-class NoteTold(val id: String, val title: String, val sub: String, val button: String, val about: String, val done: Boolean, val ms: Double)
+class NoteTold(val id: String, val title: String, val sub: String, val button: String, val about: String, val done: Boolean, val ms: Double) {
+  /** The workout that is under way: it stays as long as that and the widgets do, and all of it is its button. */
+  val live get() = id == LIVE
+  companion object { const val LIVE = "live" }
+}
 
 /**
  * The one line over the bar that says what was just done, with Undo. It begins as its tick and opens into the line, so it is glass from
@@ -30,7 +34,7 @@ class Note(private val stage: HomeStage, private val look: Look, springs: Spring
 
   /** clear: the widget it is about, where that stands on the screen: the line keeps off it. */
   fun say(t: NoteTold, now: Double, clear: FloatArray?) {
-    val new = told == null; told = t; since = now; until = now + t.ms; if (new) { drop.at(0f); high.at(place(clear)) } else drop.to(0f, 0.40f); p.to(1f, look.spring("note")[0]); stage.feel(5)
+    val new = told == null; told = t; since = now; until = now + t.ms; if (new) { drop.at(0f); high.at(place(clear)) } else drop.to(0f, 0.40f); p.to(1f, look.spring("note")[0]); if (!t.live) stage.feel(5)
   }
   private fun place(clear: FloatArray?): Float { val y = f.foot - HIGH; return if (clear != null && clear[1] + clear[3] > y - 4 && clear[1] < y + HIGH) max(f.top + 96, clear[1] - 12 - HIGH) else y }
   fun hide() { if (!on) return; press.aim(0f); p.to(0f, look.spring("noteOut")[0]) }
@@ -46,7 +50,7 @@ class Note(private val stage: HomeStage, private val look: Look, springs: Spring
   // ---------- the finger ----------
   private val trace = Trace(); private var held = false; private var pulled = false; private var button = false; private var x0 = 0f; private var y0 = 0f; private var from = 0f
   private fun inside(x: Float, y: Float) = x >= box[0] - 4 && x < box[0] + box[2] + 4 && y >= box[1] - 4 && y < box[1] + box[3] + 4
-  private fun onButton(x: Float, y: Float) = told?.button?.isNotEmpty() == true && inside(x, y) && x > box[0] + box[2] - BUTTON - 16
+  private fun onButton(x: Float, y: Float) = told?.button?.isNotEmpty() == true && inside(x, y) && (told!!.live || x > box[0] + box[2] - BUTTON - 16)
   /** True when this finger is its. */
   fun down(x: Float, y: Float, t: Double): Boolean {
     if (!on || !inside(x, y)) return false; held = true; pulled = false; x0 = x; y0 = y; from = drop.v; trace.start(x, y, t); button = p.v > 0.7f && onButton(x, y); if (button) press.to(1f); return true
@@ -55,11 +59,11 @@ class Note(private val stage: HomeStage, private val look: Look, springs: Spring
     trace.add(x, y, t); if (!pulled) { if (hypot(x - x0, y - y0) < 7) return; pulled = true; button = false; press.aim(0f); y0 = y }
     val d = from + y - y0; drop.hold(if (d > 0) d else -14 * (1 - exp(d / 40)))
   }
-  /** "undo:…" when he has taken it back, "heard:…" when he has sent the line away. */
+  /** "undo:…" when he has taken it back, "heard:…" when he has sent the line away, "live" to go back to his workout. */
   fun lift(x: Float, y: Float, t: Double, ok: Boolean): String? {
     held = false; press.aim(0f); val h = told ?: return null; val v = trace.vy(t)
-    if (pulled) { pulled = false; if (ok && (v > 400 || (v > -200 && drop.v > 24))) { drop.to(drop.v + 40, 0.34f, clamp(v, 0f, 2400f)); hide(); return "heard:${h.id}" }; drop.to(0f, 0.40f, if (ok) clamp(v, -2000f, 2000f) else 0f); return null }
-    if (!ok || !button || !onButton(x, y) || t - since < 420 || !on) return null; stage.feel(8); hide(); return "undo:${h.id}"
+    if (pulled) { pulled = false; if (ok && !h.live && (v > 400 || (v > -200 && drop.v > 24))) { drop.to(drop.v + 40, 0.34f, clamp(v, 0f, 2400f)); hide(); return "heard:${h.id}" }; drop.to(0f, 0.40f, if (ok) clamp(v, -2000f, 2000f) else 0f); return null }
+    if (!ok || !button || !onButton(x, y) || t - since < 420 || !on) return null; stage.feel(8); if (h.live) return NoteTold.LIVE; hide(); return "undo:${h.id}"
   }
 
   companion object { /** How high the line is, how far from the screen's sides, and how wide its button. */ const val HIGH = 64f; const val SIDE = 14f; const val BUTTON = 84f }

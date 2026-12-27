@@ -66,6 +66,11 @@ describe('the small pop-ups on Home', () => {
     expect(logPractice({ records, now, tz: TZ }, c.id.slice(2), { minutes: 90 }).ok).toBe(true);
   });
 
+  it('ask only how long the sport on the pill was, on what it usually takes', () => {
+    const { records, now } = DAYS['at practice'], s = on(records, now).sport!, w = s.wheels[0], did = pressOf(`${s.what}:${w.least + w.at * w.step}`)!;
+    expect([s.title, s.sub, s.chips, w.rows[w.at]]).toEqual(['Wrestling', 'Today', undefined, '1 h 30']); expect(did).toMatchObject({ act: 'did', id: expect.stringMatching(/^p:activity:2026-12-16:wrestling/), day: '2026-12-16', minutes: 90 });
+    expect(logPractice({ records, now, tz: TZ }, (did as { id: string }).id.slice(2), { minutes: 90 }).ok).toBe(true); expect(day('noon').sport).toBeUndefined();
+  });
   it('come back as what he chose', () => {
     expect(pressOf('alarm:1830')).toEqual({ act: 'alarm', h: 6, min: 30 }); expect(pressOf('night:2026-12-16:1410:405')).toEqual({ act: 'night', day: '2026-12-16', minutes: 435, from: { asleep: 1410, up: 405 } });
     expect(pressOf('did:2026-12-17:60:p:activity:2026-12-17:wrestling')).toEqual({ act: 'did', id: 'p:activity:2026-12-17:wrestling', day: '2026-12-17', minutes: 60 }); expect(pressOf('weigh:81.6')).toBeUndefined();

@@ -214,7 +214,7 @@ export function DayPage({ first }: { first?: string }) {
   const water = log.water.reduce((s, w) => s + w.ml, 0);
   const anything = log.workouts.length + log.activities.length + log.weighIns.length + log.water.length + log.measurements.length + (log.slept ? 1 : 0);
   return (
-    <Screen title={L('Your log', 'Din log')} back>
+    <Screen title={L('Your log', 'Din log')} small={dayText(day, d.today)} back>
       <Stepper text={dayText(day, d.today)} onBack={() => setDay(addDays(day, -1))} onNext={day < d.today ? () => setDay(addDays(day, 1)) : undefined} />
       {day <= d.today && <Button label={L('Log something', 'Log noget')} onPress={() => openMenu({ title: dayText(day, d.today), items: [
         { label: L('Weight', 'Vægt'), stays: true, onPress: () => void openWeight(day) },
@@ -248,7 +248,7 @@ export function DayPage({ first }: { first?: string }) {
       {(log.slept || log.weighIns.length + log.water.length + log.measurements.length > 0) && (
         <Section title={L('Body', 'Krop')}>
           <Rows items={[
-            ...log.weighIns.map((w) => ({ key: w.id, label: L('Weight', 'Vægt'), value: `${fmtNum(kgToDisplay(w.kg, d.unit), lang)} ${d.unit}`, onPress: () => void openWeight(day, w) })),
+            ...log.weighIns.map((w) => ({ key: w.id, label: L('Weight', 'Vægt'), sub: log.weighIns.length > 1 && !w.dateOnly ? clockAt(w.at, w.tz) : undefined, value: `${fmtNum(kgToDisplay(w.kg, d.unit), lang)} ${d.unit}`, onPress: () => void openWeight(day, w) })),
             ...log.water.map((w) => ({ key: w.id, label: L('Water', 'Vand'), value: `${fmtNum(w.ml, lang)} ml`, onPress: () => openWater(day, d.today, w) })),
             ...(log.slept ? [{ key: 'slept', label: L('Sleep', 'Søvn'), value: lengthText(log.slept.sleepMin!), onPress: () => openSleep(day, d.today, log.slept) }] : []),
             ...log.measurements.map((m) => ({ key: m.id, label: cap(BODY_PARTS[m.part][lang]), value: `${fmtNum(cmToDisplay(m.cm, units?.length ?? 'cm'), lang)} ${units?.length ?? 'cm'}`, onPress: () => void openMeasure(day, d.today, m) })),

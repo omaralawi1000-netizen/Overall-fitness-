@@ -23,7 +23,6 @@ const W = {
   noRoutines: ['No routines yet. Start an empty workout and add exercises as you go.', 'Ingen rutiner endnu. Start en tom træning og tilføj øvelser undervejs.'],
   history: ['Recent', 'Seneste'],
   noHistory: ['Your finished workouts show up here.', 'Dine færdige træninger vises her.'],
-  resume: ['Back to your workout', 'Tilbage til træningen'],
   exercises: ['exercises', 'øvelser'],
   exercise1: ['exercise', 'øvelse'],
   never: ['Not done yet', 'Ikke lavet endnu'],

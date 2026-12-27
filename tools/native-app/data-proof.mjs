@@ -895,7 +895,7 @@ function thursday() {
     const up = adb('install', '-r', phoneApk);
     openApp();
     const after = v();
-    const back = find(/^(Open the workout|Back to your workout)$/, 30);
+    const back = find(/^Open the workout$/, 30);
     if (back) { sh(`input tap ${back.x} ${back.y}`); sleep(2000); }
     const n = count();
     picture('4-after-the-update');

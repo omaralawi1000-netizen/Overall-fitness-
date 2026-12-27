@@ -87,9 +87,11 @@ export function week(d: Day): Week {
   const plan = planOn(d, d.key), any = d.plan.some((p) => p.items.length);
   if (!today.length && (plan.pause || plan.free === 'rest' || plan.items.length) && any) today.push({ on: d.key, fig: 'rest', name: plan.pause ? L('A break', 'Pause') : L('Rest day', 'Hviledag'), state: 'now', sub: cap(dayName(d, d.key)), right: '', long: '' });
   const ahead: Row[] = d.plan.filter((p) => p.day > d.key).flatMap((p) => p.items).filter((i) => i.state === 'planned').map((i) => planned(i, 'next'));
+  // a day with much in it never pushes off what comes: the first things done today make room for it
+  if (ahead.length && today.length > 4) today.splice(0, Math.min(today.length - 4, today.filter((r) => r.state === 'done').length));
   // one that is done, then today, then what comes; with less ahead, more of what is done
-  const room = 5 - Math.min(4, today.length), shown = ahead.slice(0, Math.max(0, room - (before.length ? 1 : 0)));
-  const rows = [...before.slice(-Math.max(before.length ? 1 : 0, 5 - Math.min(5, today.length + shown.length))), ...today, ...shown].slice(0, 5);
+  const last = before.length && today.length < 4 ? 1 : 0, shown = ahead.slice(0, Math.max(0, 5 - today.length - last)), more = Math.max(last, 5 - today.length - shown.length);
+  const rows = [...(more > 0 ? before.slice(-more) : []), ...today, ...shown].slice(0, 5);
   const list = rows.map(({ time, ...r }, i) => ({ ...r, day: i && rows[i - 1].on === r.on ? time ?? '' : dayShort(d, r.on) }));
 
   const count = weekCount(d), done = Number(count.n), of = d.plan.filter((p) => d.t.weekOf(p.day) === d.t.weekOf(d.key)).flatMap((p) => p.items).filter((i) => i.state !== 'off').length;
@@ -148,7 +150,8 @@ function weight(d: Day): Card {
   const now = days.at(-1)!, trend = weightTrend(d.t.weights, d.key), rate = trend?.kgPerWeek ?? 0, change = kilos(d, Math.abs(rate)), still = Math.abs(rate) < 0.1, u = d.unit;
   const toGoal = target === undefined ? 0 : target - kg(now), share = Math.abs(rate) / kg(now), arrived = target !== undefined && Math.abs(toGoal) < 0.3, weeks = rate ? toGoal / rate : 0;
   const pace = !trend || target === undefined || arrived ? '' : still ? L('Your weight is standing still.', 'Din vægt står stille.') : toGoal * rate < 0 ? L('That’s away from your goal.', 'Det er væk fra dit mål.') : share > 0.01 ? L('That’s quick.', 'Det går hurtigt.') : share >= 0.002 ? L('That’s a good pace.', 'Det er et godt tempo.') : L('Slow, but the right way.', 'Langsomt, men den rigtige vej.');
-  const fact = !trend ? (days.length < 2 ? L('Weigh in again and you’ll see where it’s going.', 'Vej dig igen, så ser du, hvor det går hen.') : L('A few more weigh-ins and you’ll see your pace.', 'Et par vejninger mere, så ser du dit tempo.'))
+  const fact = !trend ? (days.length < 2 ? L('Weigh in again and you’ll see where it’s going.', 'Vej dig igen, så ser du, hvor det går hen.') : days.length >= 6 ? L('Two weeks of weigh-ins and you’ll see your pace.', 'To uger med vejninger, så ser du dit tempo.')
+      : d.t.weights.size >= 12 ? L('Too few weigh-ins lately to see your pace.', 'For få vejninger på det sidste til at se dit tempo.') : L('A few more weigh-ins and you’ll see your pace.', 'Et par vejninger mere, så ser du dit tempo.'))
     : still ? (pace ? '' : L('Your weight is holding steady.', 'Din vægt holder sig stabil.')) : rate < 0 ? L(`You’re losing ${change} ${u} a week.`, `Du taber ${change} ${u} om ugen.`) : L(`You’re gaining ${change} ${u} a week.`, `Du tager ${change} ${u} på om ugen.`);
   const first = days[0], ago = diffDays(d.key, first), eta = Math.round(weeks);
   return { ...base, v: `${kilos(d, kg(now))} ${u}`, s: arrived ? L('You’re at your goal', 'Du er ved dit mål') : trend ? (still ? L('Steady', 'Stabil') : L(`${rate < 0 ? 'Down' : 'Up'} ${change} a week`, `${change} ${rate < 0 ? 'ned' : 'op'} om ugen`)) : now === d.key ? L('today', 'i dag') : onDay(d, now),
@@ -172,11 +175,11 @@ function food(d: Day): Card {
 }
 
 function move(d: Day): Card {
-  const { L } = d, all = stepsNow(d.records, { today: d.key, now: d.now, tz: d.tz }), by = new Map(all.days.map((x) => [x.day, x.steps])), goal = HEALTH_GOALS.steps, now = all.today ?? null, on = weekday(d, d.key);
+  const { L } = d, all = stepsNow(d.records, { today: d.key, now: d.now, tz: d.tz }), newest = all.days.filter((x) => x.day < d.key).sort((a, b) => (a.day < b.day ? -1 : 1)).at(-1), by = new Map(all.days.map((x) => [x.day, x.steps])), goal = HEALTH_GOALS.steps, now = all.today ?? null, on = weekday(d, d.key);
   const steps = last7(d).map((x) => (x === d.key ? now : by.get(x) ?? null)), known = steps.slice(0, 6).filter((x): x is number => x !== null), left = now === null ? 0 : goal - now, walk = Math.max(5, Math.round(left / 110 / 5) * 5);
   const metres = live<HealthDay>(d.records, 'healthDay').filter((h) => h.day === d.key && h.distanceM).sort((a, b) => b.updatedAt - a.updatedAt)[0]?.distanceM, miles = d.settings?.units.distance === 'mi';
   const base = { t: L('Steps', 'Skridt'), fig: 'bars' as const, d: steps, foot: letters(d), top: steps.map((x) => (x === null ? '' : num(d, x))) };
-  const say = now === null ? (known.length ? L('Today’s steps aren’t in from your watch yet.', 'Dagens skridt er ikke kommet fra uret endnu.') : L('Steps from your watch show up here.', 'Skridt fra dit ur vises her.'))
+  const say = now === null ? (known.length ? L('Today’s steps aren’t in from your watch yet.', 'Dagens skridt er ikke kommet fra uret endnu.') : newest ? L(`No steps from your watch since ${dayName(d, newest.day)}.`, `Ingen skridt fra dit ur siden ${dayName(d, newest.day)}.`) : L('Steps from your watch show up here.', 'Skridt fra dit ur vises her.'))
     : late(d) ? (left > 0 ? L(`${on} ended ${num(d, left)} steps under your goal.`, `${on} endte ${num(d, left)} skridt under målet.`) : L(`You reached your goal on ${on}.`, `Du nåede dit mål ${onDay(d, d.key)}.`))
       : left <= 0 ? L('You’ve reached your goal today.', 'Du har nået dit mål i dag.')
         // nobody is sent for a walk at bedtime

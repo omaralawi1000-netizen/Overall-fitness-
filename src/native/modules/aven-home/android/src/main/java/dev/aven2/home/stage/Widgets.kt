@@ -61,13 +61,15 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   fun set(frame: Frame): FloatArray {
     k = clamp((frame.foot - 150 - 3 * gap) / 633, 0.72f, 1.05f); val t = 202 * k; val s = (t - gap) / 2; val w = 168 * k; cells.size(frame.w, floatArrayOf(s, t, w, w + gap + s)); val r = rests(frame); foot.at(foot.t); return r
   }
+  /** A workout is under way: its line stands over the bar while the list is up, so the list keeps that much higher. */
+  var live = false
   /** How far the list goes up at each place it rests: the pill, the first ones low over the land, up under the small number, and on from there; always whole widgets, the lowest one's edge just over the bar. */
   fun rests(f: Frame = this.f): FloatArray {
-    val at = cells.atRest(); val ends = at.values.map { it.y + it.h }.sorted(); val end = ends.lastOrNull() ?: 0f; fun fit(most: Float) = ends.lastOrNull { it <= most + 1 } ?: ends.firstOrNull() ?: 64f
-    val b = arrayListOf(fit(f.foot - (f.y(0.548f) + 12))); val high = fit(f.foot - (f.head + NumberStand.HANG + f.cap * NumberStand.SMALL + 4)); if (high > b[0] + 1) b.add(high)
-    while (b.last() < end - 1) { val was = b.last(); val y0 = at.values.filter { it.y + it.h > was + 1 }.minOf { it.y }; val to = fit(y0 + f.foot - f.top - 44); b.add(if (to > was + 1) to else ends.first { it > was + 1 }) }
+    val low = f.foot - if (live) Note.HIGH + gap else 0f; val at = cells.atRest(); val ends = at.values.map { it.y + it.h }.sorted(); val end = ends.lastOrNull() ?: 0f; fun fit(most: Float) = ends.lastOrNull { it <= most + 1 } ?: ends.firstOrNull() ?: 64f
+    val b = arrayListOf(fit(low - (f.y(0.548f) + 12))); val high = fit(low - (f.head + NumberStand.HANG + f.cap * NumberStand.SMALL + 4)); if (high > b[0] + 1) b.add(high)
+    while (b.last() < end - 1) { val was = b.last(); val y0 = at.values.filter { it.y + it.h > was + 1 }.minOf { it.y }; val to = fit(y0 + low - f.top - 44); b.add(if (to > was + 1) to else ends.first { it > was + 1 }) }
     foot.to(end + gap); if (cells.editing && cells.unused().isNotEmpty() && end + gap + ROW > b.last() + 1) b.add(end + gap + ROW)   // while he changes them: one short step on, to the row that brings another
-    for ((c, r) in at) c.whole = BooleanArray(b.size + 1) { val n = max(0, it - 1); r.y + r.h <= b[n] + 1 && (n < 1 || f.foot - b[n] + r.y > f.top + 30) }
+    for ((c, r) in at) c.whole = BooleanArray(b.size + 1) { val n = max(0, it - 1); r.y + r.h <= b[n] + 1 && (n < 1 || low - b[n] + r.y > f.top + 30) }
     return FloatArray(b.size + 1) { if (it == 0) 0f else b[it - 1] - 64 }.also { if (it[1] < 40) it[1] = 40f }
   }
 

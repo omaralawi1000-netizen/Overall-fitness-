@@ -20,11 +20,11 @@ private fun JSONArray.words() = List(length()) { getString(it) }
 
 /** What Home says today: ready words, so the screen only has to set them. See docs/native-app.md, "What Home is told". */
 class Told(o: JSONObject) {
-  class One(val hour: Double, val moment: Moment, val say: List<String>, /** What is said of the days before, and that they are there to be pulled up. */ val sayBefore: List<String>, val tip: List<String>, val line: String, val more: String, val go: String?, val quiet: Boolean, val later: String?, val done: Boolean, /** The widget whose small pop-up its button opens; empty: whoever told it has to do something about it. */ val sets: String = "")
+  class One(val hour: Double, val moment: Moment, val say: List<String>, /** What is said of the days before, and that they are there to be pulled up. */ val sayBefore: List<String>, val tip: List<String>, val line: String, val more: String, val go: String?, val quiet: Boolean, val later: String?, val done: Boolean, /** The widget whose small pop-up its button opens, or that pop-up's own name; empty: whoever told it has to do something about it. */ val sets: String = "")
   val date: String = o.getString("date"); val now = o.getInt("now"); val base = o.getDouble("base"); val lat = o.getDouble("lat").toFloat(); val lon = o.getDouble("lon").toFloat()
   val moments = o.getJSONArray("moments").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { m -> val p = m.optJSONObject("past"); One(m.getDouble("hour"), Moment(m.getString("number"), m.getString("unit"), m.getString("label"), p?.getJSONArray("list")?.let { a -> List(a.length()) { k -> a.getJSONArray(k).let { b -> Before(b.getString(0), b.getString(1)) } } } ?: emptyList()), m.optJSONArray("say")?.words() ?: listOf(m.getString("say")), p?.getJSONArray("say")?.words() ?: emptyList(), p?.getJSONArray("tip")?.words() ?: emptyList(), m.getString("line"), m.getString("more"), m.optString("go").ifEmpty { null }, m.optBoolean("quiet"), m.optString("later").ifEmpty { null }, m.optBoolean("done"), m.optString("sets")) } } }
   /** A workout that is under way takes now's pill: its name, how long it lasts or what is left of the rest, and how far he is. */
-  class Run(val name: String, val sets: String, private val from: Double, private val stands: Boolean, private val restEnds: Double, private val go: String, private val rest: String, private val paused: String) {
+  class Run(val name: String, val sets: String, private val from: Double, private val stands: Boolean, private val restEnds: Double, val go: String, private val rest: String, private val paused: String) {
     fun one(m: One) = One(m.hour, m.moment, m.say, m.sayBefore, m.tip, name, "", go, true, null, false)
     fun more(wall: Double): String { val left = restEnds - wall; return (if (stands) paused else if (left > 0) "$rest ${clock(left + 999)}" else clock(wall - from)) + if (sets.isEmpty()) "" else ", $sets" }
     private fun clock(ms: Double): String { val s = max(0, (ms / 1000).toInt()); return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
@@ -54,7 +54,7 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   /** It has stood there long enough to be the one he means: words that have just changed under his finger start nothing. */
   val sure get() = settles <= 0f
   private var settles = 0f
-  /** Which widget that button is about, when a small pop-up of its own does what it says. */
+  /** Which widget that button is about, or which of the small pop-ups (src/home/small.ts), when one of those does what it says. */
   val sets get() = told?.pill(cur)?.sets ?: ""
   /** Is the finger on the date, or on one of the dots (which)? */
   fun onDate(x: Float, y: Float) = x < 24 + (date.now?.main?.w ?: 60f) + 14 && y > f.top + 12 && y < f.top + 56

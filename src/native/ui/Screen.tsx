@@ -30,8 +30,10 @@ export function useBottomRoom() {
   return insets.bottom + SIZE.tabGap + SIZE.tabBar + 28 + mini;
 }
 
-export function Screen({ title, oneLine, back, right, children, contentStyle, scrollY }: {
+export function Screen({ title, small: brief, oneLine, back, right, children, contentStyle, scrollY }: {
   title: string;
+  /** what the bar says once the large title has scrolled away, when that is something else */
+  small?: string;
   /** for a title that changes while the page stands (Food's day): one line, drawn smaller when it must, always as high */
   oneLine?: boolean;
   /** a pushed page: a back arrow at the top left (the swipe from the left edge works either way) */
@@ -92,7 +94,7 @@ export function Screen({ title, oneLine, back, right, children, contentStyle, sc
               </Press>
             )}
           </View>
-          <Animated.Text numberOfLines={1} style={[TYPE.title, { flex: 1, textAlign: 'center', color: look.ink.ink }, small]}>{title}</Animated.Text>
+          <Animated.Text numberOfLines={1} style={[TYPE.title, { flex: 1, textAlign: 'center', color: look.ink.ink }, small]}>{brief ?? title}</Animated.Text>
           <View style={{ width: 56, alignItems: 'flex-end' }}>{right}</View>
         </View>
       </View>

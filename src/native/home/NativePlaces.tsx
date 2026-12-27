@@ -48,6 +48,7 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
     if (!h || !m) return;
     const press = (p: Press | undefined, key: MomentKey) => { if (p) onSay({ type: 'press', press: p, at: key }); };
     if (what === 'go') { press(h.running && at.current === h.now ? { act: 'workout' } : m.pill?.b, m.key); return; }
+    if (what === 'live') { press({ act: 'workout' }, m.key); return; }
     if (what.startsWith('undo:')) { press({ act: 'undo', id: what.slice(5) }, m.key); return; }
     const chosen = pressOf(what); if (chosen) { press(chosen, m.key); return; }
     const [how, id] = what.split(':') as [string, WidgetKey];

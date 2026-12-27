@@ -1,4 +1,4 @@
-// The Train tab: what to do now, at the top. An open workout first (one tap back into it); else today's planned routine
+// The Train tab: what to do now, at the top: today's planned routine (an open workout stands in its pill over the bar)
 // with its exercises and Start; then every routine (tap one to see what's in it, Start from there), an empty workout,
 // and the last finished workouts. Starting brings the live workout up over everything (WorkoutLayer). It is a page of
 // the app (ui/Screen: the wallpaper of the hour, the large title that shrinks as you scroll), so it moves like the others.
@@ -9,7 +9,7 @@ import type { Routine, Session } from '../../../engine/model';
 import { dayKeyAt, diffDays } from '../../../engine/time';
 import { exerciseInfo, exerciseName, lastDone, routineFor, routineList, tally } from '../../../engine/training';
 import { plannedPractices } from '../../../engine/logActivity';
-import { sessionDay, shownMs } from '../../../engine/workout';
+import { sessionDay } from '../../../engine/workout';
 import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { Card, Screen, Section } from '../../ui/Screen';
@@ -23,9 +23,9 @@ import { WeekPage } from '../plain/Week';
 import { WorkoutsPage } from '../plain/Progress';
 import { WorkoutPage } from '../plain/Workout';
 import { RoutinesPage } from '../plain/Routines';
-import { beginWorkout, expandWorkout, useNow, useTrain, type TrainData } from './data';
+import { beginWorkout, useTrain, type TrainData } from './data';
 import { F, M, NUM, useC, useStyles, type Pal } from './look';
-import { clock, nSets, t, tonnage, type Lang } from './words';
+import { nSets, t, tonnage, type Lang } from './words';
 
 const layout = LinearTransition.springify().stiffness(M.calm.stiffness).damping(M.calm.damping);
 
@@ -37,23 +37,6 @@ function when(at: number | undefined, d: TrainData, day?: string): string {
 /** A finished workout's day as Home counts it: the day it started, in its own time zone, after the day-start hour. */
 const lastWhen = (x: Session | undefined, d: TrainData) => when(x ? x.startedAt ?? x.endedAt ?? x.at : undefined, d, x && sessionDay(x, d.dayStart));
 const count = (n: number, lang: Lang) => `${n} ${t(lang, n === 1 ? 'exercise1' : 'exercises')}`;
-
-function Resume({ session, d }: { session: Session; d: TrainData }) {
-  const C = useC();
-  const s = useStyles(mk, C);
-  const now = useNow(1000);
-  const tl = useMemo(() => tally(d.records, session.id), [d.records, session.id]);
-  return (
-    <Press label={t(d.lang, 'resume')} onPress={expandWorkout} style={s.resume}>
-      <View style={{ flex: 1 }}>
-        <Text style={s.resumeKicker}>{t(d.lang, 'resume')}</Text>
-        <Text style={s.resumeName} numberOfLines={1}>{session.name}</Text>
-        <Text style={[s.resumeMeta, NUM]}>{clock(shownMs(d.records, session, now))} · {tl.done}/{tl.total} {t(d.lang, 'sets').toLowerCase()}</Text>
-      </View>
-      <View style={s.resumeGo}><Icon name="back" color={C.goInk} size={22} turn={90} /></View>
-    </Press>
-  );
-}
 
 function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: TrainData; look: Look; open: boolean; onToggle: () => void; hero?: boolean }) {
   const C = useC();
@@ -121,9 +104,8 @@ export function TrainScreen() {
 
   return (
     <Screen title={t(d.lang, 'train')}>
-      {d.open ? (
-        <Resume session={d.open} d={d} />
-      ) : doneToday ? (
+      {/* a workout that is under way stands in its pill over the bar, as on every screen */}
+      {d.open ? null : doneToday ? (
         <Card>
           <Text style={[s.kicker, { color: C.goText }]}>{t(d.lang, 'today')}</Text>
           <Text style={[s.cardName, ink]}>{t(d.lang, 'doneToday', { x: doneToday.session.name })}</Text>
@@ -195,11 +177,6 @@ const mk = (C: Pal) => StyleSheet.create({
   startText: { fontFamily: F.semibold, fontSize: 17, color: C.goInk },
   empty: { height: 56, borderRadius: SIZE.card, borderWidth: 1.5, borderColor: C.goEdge, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   emptyText: { fontFamily: F.semibold, fontSize: 16, color: C.goText },
-  resume: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.bar, borderRadius: SIZE.card, padding: 20, gap: 14, boxShadow: C.barShadow },
-  resumeKicker: { fontFamily: F.medium, fontSize: 12, color: C.barSoft, textTransform: 'uppercase', letterSpacing: 0.8 },
-  resumeName: { fontFamily: F.semibold, fontSize: 22, color: C.barInk, marginTop: 4, letterSpacing: -0.4 },
-  resumeMeta: { fontFamily: F.regular, fontSize: 14, color: C.barSoft, marginTop: 3 },
-  resumeGo: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.go, alignItems: 'center', justifyContent: 'center' },
   hist: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 20, gap: 12 },
   histName: { fontFamily: F.medium, fontSize: 15 },
   histVal: { fontFamily: F.regular, fontSize: 14 },

@@ -85,9 +85,10 @@ describe('what the native home is told', () => {
     expect(told('training').running).toMatchObject({ name: 'Pull', sets: '1 of 4 sets', go: 'Open', rest: 'Rest', paused: 'Paused' });
     expect(told('training', 'da').running).toMatchObject({ go: 'Åbn', rest: 'Pause' });
   });
-  it('only the pill that asks for his weight opens its small pop-up', () => {
+  it('a pill that asks for his weight or how long a sport was opens the small pop-up for it', () => {
     const asks = Object.keys(DAYS).flatMap((name) => told(name).moments.filter((m) => m.sets).map((m) => [name, m.line, m.go, m.sets]));
-    expect(asks).toEqual([['weighs in by hand', 'Weight', 'Log', 'weight']]);
+    expect(asks).toEqual(expect.arrayContaining([['weighs in by hand', 'Weight', 'Log', 'weight'], ['at practice', 'Wrestling', 'Log', 'sport']])); expect(asks.every((a) => a[2] === 'Log' && a[3] === (a[1] === 'Weight' ? 'weight' : 'sport'))).toBe(true);
+    for (const name of new Set(asks.filter((a) => a[3] === 'sport').map((a) => a[0]!))) expect(told(name).small.sport).toMatchObject({ title: 'Wrestling', ok: 'Save' });
   });
   it('one weigh-in is a number, not a line', () => {
     expect(told('plan, no food or sleep').widgets.weight).toMatchObject({ value: '82.0', change: '', since: '', points: [[0, 82]] });
@@ -95,7 +96,7 @@ describe('what the native home is told', () => {
   });
   it('a new weigh-in stays in the stretch of time the widget showed before it', () => {
     const w = (...more: ReturnType<typeof rec>[]) => { const d = readDay([weigh(-60, 83.3), weigh(-20, 82), weigh(2, 80.8), ...more], { now: at(17, 9), tz: TZ, lang: 'en' }); return toldOf(homeOf(d), d).widgets.weight as TrendTold; }, was = w(), now = w(weigh(17, 81));
-    expect([was.change, was.span]).toEqual(['2.5 kg down', 84]); expect([now.change, now.since, now.span]).toEqual(['2.3 kg down', was.since, 84]); expect(now.weigh!.against.at(-1)).toMatchObject({ i: 0, down: `Down % ${was.since}` });
+    expect([was.change, was.span]).toEqual(['2.5 kg down', 84]); expect([now.change, now.since, now.span]).toEqual(['2.3 kg down', was.since, 84]); expect(now.weigh!.against.at(-1)).toMatchObject({ i: 0, down: `Down %\n${was.since}` });
   });
   it('gives the pop-up he scrolls in what it needs, in his language and only what there is to hold it up against', () => {
     const w = (lang?: Lang) => (told('noon', lang).widgets.weight as TrendTold), { weigh, points, value } = w();
