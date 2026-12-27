@@ -82,7 +82,7 @@ export function openSleep(day: string, today: string, had?: HealthDay) {
   const was = had?.sleepMin;
   openForm({
     title: L('Sleep', 'Søvn'), note: L('How long you slept, on the day you got up.', 'Hvor længe du sov, på den dag du stod op.'),
-    fields: [{ key: 'h', label: L('Hours', 'Timer'), kind: 'number', value: was === undefined ? '' : String(Math.floor(was / 60)) }, { key: 'm', label: L('Minutes', 'Minutter'), kind: 'number', value: was === undefined ? '' : String(was % 60) },
+    fields: [{ key: 'h', label: L('Hours', 'Timer'), kind: 'number', value: was === undefined ? '' : String(Math.floor(was / 60)) }, { key: 'm', label: L('Minutes', 'Minutter'), kind: 'number', beside: true, value: was === undefined ? '' : String(was % 60) },
       // a night is one number on its day: another day is another night
       ...(had ? [] : [dayField(day, today)])],
     save: (v) => save((c) => logSleep(c, { minutes: (num(v.h) ?? 0) * 60 + (num(v.m) ?? 0), day: had?.day ?? v.day })),

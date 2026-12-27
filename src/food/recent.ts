@@ -19,7 +19,7 @@ function asFood(r: FoodLog, own: Map<string, Food>): Food | undefined {
   const amount = r.grams ?? r.ml;
   if (!amount || !(amount > 0)) return undefined;
   const per100 = Object.fromEntries(Object.entries(r.nutrients).map(([k, v]) => [k, Math.round(((v as number) * 100 / amount) * 10) / 10]));
-  const f: Food = { id: r.foodRef ?? `log:${r.name}`, name: r.name, source: r.dataSource === 'off' ? 'product' : 'own', basis: r.grams !== undefined ? 'g' : 'ml', per100, portions: [] };
+  const f: Food = { id: refOf(r), name: r.name, source: r.dataSource === 'off' ? 'product' : 'own', basis: r.grams !== undefined ? 'g' : 'ml', per100, portions: [] };
   if (r.brand) f.brand = r.brand;
   // numbers worked out from an estimate stay an estimate when you log it again
   if (r.estimated || r.dataSource === 'estimate') f.estimated = true;
@@ -27,13 +27,18 @@ function asFood(r: FoodLog, own: Map<string, Food>): Food | undefined {
   return f;
 }
 
+/** What a logged food is called by: its id, else its name. Food from old Aven has only a name, and logged again it gets that
+ * name as its id, so both are the one food ("Rice, cooked" stood there twice, and was a stranger from the second time on). */
+const refOf = (r: FoodLog) => r.foodRef ?? `log:${r.name}`;
+const keyOf = (r: FoodLog) => { const id = refOf(r); return id.startsWith('log:') ? id.toLowerCase() : id; };
+
 /** The foods you've logged, most used lately first (a log counts less the older it is: half after 30 days). */
 export function usualFoods(records: AnyRecord[], now: number, limit = 200): Usual[] {
   const by = new Map<string, { food: Food; times: number; lastAt: number; weight: number }>();
   const own = new Map(itemFoods(records).map((f) => [f.id, f]));
   for (const r of records) {
     if (r.kind !== 'food' || r.deleted) continue;
-    const key = r.foodRef ?? `name:${r.name.toLowerCase()}`;
+    const key = keyOf(r);
     const u = by.get(key);
     const w = 0.5 ** (Math.max(0, now - r.at) / (30 * 86_400_000));
     if (u) { u.times++; u.weight += w; u.lastAt = Math.max(u.lastAt, r.at); continue; }
@@ -79,8 +84,9 @@ const TIMES = 3, STEADY = 0.6, CLOSE = 0.2;
  * one: a food that is 50 g one day and 400 g the next has no usual amount. */
 export function usualAmounts(records: AnyRecord[], now: number): Map<string, Quantity> {
   const by = new Map<string, FoodLog[]>(), own = new Map(itemFoods(records).map((f) => [f.id, f])), out = new Map<string, Quantity>();
-  for (const r of records) if (r.kind === 'food' && !r.deleted && r.foodRef && r.portion.amount > 0 && now - r.at < 120 * 86_400_000) by.set(r.foodRef, [...(by.get(r.foodRef) ?? []), r]);
-  for (const [id, all] of by) {
+  for (const r of records) if (r.kind === 'food' && !r.deleted && r.portion.amount > 0 && now - r.at < 120 * 86_400_000) by.set(keyOf(r), [...(by.get(keyOf(r)) ?? []), r]);
+  for (const all of by.values()) {
+    const id = refOf(all[0]);
     if (all.length < TIMES) continue;
     const unit = (r: FoodLog) => (r.portion.unit === 'portion' ? `portion ${r.portion.label ?? ''}` : r.portion.unit);
     const [mostly] = most(all.map(unit)), same = all.filter((r) => unit(r) === mostly).sort((a, b) => a.portion.amount - b.portion.amount);

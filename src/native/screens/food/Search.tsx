@@ -79,7 +79,7 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
   return (
     <View style={{ flex: 1 }}>
       <View style={[styles.field, { backgroundColor: ink.track }]}>
-        <TextInput value={q} onChangeText={setQ} autoFocus placeholder={pickOnly ? 'Find an ingredient' : 'Search, or say "200 g skyr og to æg"'}
+        <TextInput value={q} onChangeText={setQ} autoFocus placeholder={pickOnly ? 'Find an ingredient' : 'Search, or say "200 g skyr"'}
           placeholderTextColor={ink.soft} style={[styles.input, { color: ink.ink }]} returnKeyType="search" autoCorrect={false} />
         {q ? (
           <Press on="fixed" label="Clear" onPress={() => setQ('')} style={styles.fieldBtn}><Text style={[styles.fieldBtnText, { color: ink.soft }]}>×</Text></Press>

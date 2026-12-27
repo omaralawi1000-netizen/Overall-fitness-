@@ -13,10 +13,10 @@ import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { CHAT_KEYS } from '../../coach/chat';
 import { withoutDeadUndo } from '../../coach/history';
 import type { Engine } from '../../engine/engine';
-import { backupName, exportBackup } from '../../engine/backup';
+import { backupName, backupText, exportBackup } from '../../engine/backup';
 import { onlyTalk } from '../../engine/mergeOld';
-import { bringIn, lastBroughtIn, readBackupFile, undoBringIn, type BackupPlan } from '../../engine/backupFile';
-import { bringInCoach, onlyFirstTalk, phoneExtras, takeCoachBack } from './backupExtras';
+import { bringIn, lastBroughtIn, putBackIn, readBackupFile, undoBringIn, type BackupPlan } from '../../engine/backupFile';
+import { bringInCoach, onlyFirstTalk, phoneExtras, putCoachBack, takeCoachBack } from './backupExtras';
 import { backUpNow } from './autoBackup';
 import { deviceTz } from '../../engine/time';
 
@@ -38,7 +38,7 @@ export async function shareBackup(e: Engine): Promise<number> {
   const f = new File(Paths.cache, backupName());
   if (f.exists) f.delete();
   f.create();
-  await f.write(JSON.stringify(b));
+  await f.write(backupText(b));
   await Sharing.shareAsync(f.uri, { mimeType: 'application/json', dialogTitle: 'Save an Aven 2 backup' });
   // the deleted ones go along too (another phone has to hear of them), but "Your data" counts what is there
   return b.records.filter((r) => !r.deleted).length;
@@ -59,9 +59,9 @@ export async function bringInAll(e: Engine, plan: Extract<BackupPlan, { ok: true
   return { r, note };
 }
 
-/** What came of the last file, and the change its Undo takes back. */
-export interface Told { lines: string[]; undo?: string }
-interface Bringing { busy: 'in' | 'back' | null; told: Told | null }
+/** What came of the last file, and the change its Undo takes back. After that Undo, `again` is the one that puts it back. */
+export interface Told { lines: string[]; undo?: string; again?: { undo: string; file: string } }
+interface Bringing { busy: 'in' | 'back' | 'again' | null; told: Told | null }
 let state: Bringing = { busy: null, told: null };
 const listeners = new Set<() => void>();
 const set = (next: Bringing) => { state = next; listeners.forEach((l) => l()); };
@@ -76,7 +76,7 @@ const BEGAN = 'a2:bringingIn';
 const wrong = (err: unknown): Told => ({ lines: [`Something went wrong: ${(err as Error)?.message ?? String(err)}. Nothing was changed.`] });
 
 /** One at a time: false when another is still under way. The page shows "Bringing it in…" before the work takes the phone. */
-async function oneAtATime(busy: 'in' | 'back', work: () => Promise<Told>): Promise<boolean> {
+async function oneAtATime(busy: 'in' | 'back' | 'again', work: () => Promise<Told>): Promise<boolean> {
   if (state.busy) return false;
   set({ busy, told: null });
   await new Promise((go) => { setTimeout(go, 60); });
@@ -102,7 +102,14 @@ export const bringFileIn = (e: Engine, plan: Extract<BackupPlan, { ok: true }>, 
 export const takeFileBack = (e: Engine, id: string) => oneAtATime('back', async () => {
   const { r, lines } = await undoBringIn(e, id);
   if (r.status !== 'failed') takeCoachBack(id);
-  return { lines, ...(r.status === 'failed' ? { undo: id } : {}) };
+  return { lines, ...(r.status === 'failed' ? { undo: id } : r.status === 'saved' ? { again: { undo: r.action!.id, file: id } } : {}) };
+});
+
+/** And in again, just as it was: a file taken back by mistake is one tap away, not a file to look for. */
+export const putFileBack = (e: Engine, x: { undo: string; file: string }) => oneAtATime('again', async () => {
+  const { r, lines } = await putBackIn(e, x.undo);
+  if (r.status !== 'failed') putCoachBack(x.file);
+  return { lines, ...(r.status === 'failed' ? { again: x } : { undo: x.file }) };
 });
 
 /**

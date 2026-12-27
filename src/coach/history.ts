@@ -129,7 +129,7 @@ export function restorePast(k: Kept, text: string | undefined, msgsKey: string):
 
 /** What this phone's talk was before a file's came in, for the Undo of that file. */
 const BEFORE = 'a2:coach.before';
-interface Before { by: string; at: number; store: Record<string, unknown> }
+interface Before { by: string; at: number; store: Record<string, unknown>; /** the file was taken back: `store` is the talk from it, for putting it back */ back?: true }
 /** The parts of the Coach's store that are the talk itself, and what they are on a phone without one. The rest (ratings, spend) is only filled in where there is none. */
 export interface TalkKeys { all: readonly string[]; msgs: string; talk: string; none: Record<string, unknown> }
 
@@ -150,12 +150,16 @@ export function talkIn(k: Kept, coach: Record<string, string>, keys: TalkKeys, o
   }
   return 'in';
 }
-/** The Undo of that file: the talk from before is back, unless they have written in the one that came in since. True when it is. */
-export function talkBack(k: Kept, by: string, msgsKey: string): boolean {
+/**
+ * The Undo of that file (`to` 'before'): the talk from before is back; and the file put back in (`to` 'file'): its talk is
+ * again. Not when they have written in the one that is there now since it came. True when they changed places.
+ */
+export function talkBack(k: Kept, by: string, msgsKey: string, to: 'before' | 'file', at: number): boolean {
   const was = k.get<Before | null>(BEFORE, null);
-  if (was?.by !== by || k.get<Live[]>(msgsKey, []).some((m) => m.role === 'me' && m.at > was.at)) return false;
+  if (was?.by !== by || !!was.back !== (to === 'file') || k.get<Live[]>(msgsKey, []).some((m) => m.role === 'me' && m.at > was.at)) return false;
+  const now = Object.fromEntries(Object.keys(was.store).map((p) => [p, k.get<unknown>(p, null)]));
   for (const [p, v] of Object.entries(was.store)) k.put(p, v);
-  k.put(BEFORE, null);
+  k.put(BEFORE, { by, at, store: now, ...(to === 'before' ? { back: true } : {}) } satisfies Before);
   return true;
 }
 

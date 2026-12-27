@@ -80,7 +80,7 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   const free = (day: string) => { const p = dayPlan(d.records, day, today); return !p.pause && !p.items.some((i) => i.routine); };
 
   // ── never opened before ──
-  if (isEmpty(d.records) && !met) return [{ id: 'hello', ask: 'goal', text: L('Hi, I’m your coach. I’ll ask you a few things first, so your week, your food and the way I talk fit you. It takes about seven minutes, less if you just want to start. What are you after?', 'Hej, jeg er din coach. Først spørger jeg dig om nogle ting, så din uge, din mad og måden jeg taler på passer til dig. Det tager omkring syv minutter, mindre hvis du bare vil i gang. Hvad vil du gerne opnå?') }];
+  if (isEmpty(d.records) && !met) return [{ id: 'hello', ask: 'goal', text: L('Hi, I’m your coach. A few questions first, so the plan fits you. What are you after?', 'Hej, jeg er din coach. Først et par spørgsmål, så planen passer til dig. Hvad vil du gerne opnå?') }];
 
   // ── a workout nobody finished ──
   const open = openDrafts(d.records)[0];

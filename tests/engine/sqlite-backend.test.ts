@@ -36,6 +36,7 @@ await import('./backup-import.test');
 await import('./reimport.test');
 await import('./reimport-edges.test');
 await import('./backup-file.test');
+await import('./take-back.test');
 await import('../app/store.test');
 await import('./history-reads.test');
 await import('./undo.test');

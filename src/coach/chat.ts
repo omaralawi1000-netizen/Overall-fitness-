@@ -6,6 +6,7 @@
  */
 import type { Engine } from '../engine/engine';
 import { dayKeyAt } from '../engine/time';
+import type { Plan } from '../engine/model';
 import { heldWords } from '../engine/units';
 import { after } from '../engine/week';
 import { newId } from '../engine/util';
@@ -406,6 +407,9 @@ export function coachChat(o: ChatOptions) {
     const said = m!.a!.lang ?? o.lang(), more = ask === 'now' ? talk.met?.said?.now : undefined;
     // asked which days that sport is: the days to tap, or room to write when it isn't known which sport
     if (more !== undefined) { const known = !Object.values(QUESTIONS.now.picks!).flat().some((y) => more.includes(y)); return { topic: ask, picks: known ? QUESTIONS.days.picks![said] : [], many: known, start: !!x?.going, lang: said }; }
+    // "which other days": a day that a sport has already is no answer (OnePlus, 27 Dec), unless the sports have them all
+    const has = ask === 'days' ? o.engine().allRecords().find((r): r is Plan => r.kind === 'plan' && !r.deleted)?.activities : undefined, open = has && q.picks![said].filter((_, i) => !has[(i + 1) % 7]?.length);
+    if (open?.length) return { topic: ask, picks: open, many: !!q.many, start: !!x?.going, lang: said };
     return { topic: ask, picks: q.picks?.[said] ?? [], many: !!q.many, ...(q.none ? { none: q.picks![said][0] } : {}), start: !!x?.going, lang: said };
   };
 
@@ -505,7 +509,7 @@ export function coachChat(o: ChatOptions) {
       a: {
         tier: a.tier, model: a.model, said: a.transient ? retainedWithdrawalText(text) : text,
         earlier: a.transient ? [] : earlier, facts: a.transient ? '' : renderFacts(a.sheet),
-        did: a.shown.did.map((d) => { const raw = weighedRaw(d.proposal, text); return { actionId: d.actionId, label: d.label, ...undoes(d.proposal), ...(raw ? { swap: { to: 'raw' as const, p: raw, back: d.proposal, at: said } } : {}), ...(phone && meeting && kept(d.proposal) ? { quiet: true as const } : {}) }; }),
+        did: a.shown.did.map((d) => { const raw = weighedRaw(d.proposal, text, records, now()); return { actionId: d.actionId, label: d.label, ...undoes(d.proposal), ...(raw ? { swap: { to: 'raw' as const, p: raw, back: d.proposal, at: said } } : {}), ...(phone && meeting && kept(d.proposal) ? { quiet: true as const } : {}) }; }),
         ...(drawn ? { talk: drawn } : {}),
         // the end of it leads to where it begins
         ...(drawn?.end && !a.shown.open ? { open: drawn.week ? 'home' as const : 'routines' as const } : {}),

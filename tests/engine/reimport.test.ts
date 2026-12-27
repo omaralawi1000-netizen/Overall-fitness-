@@ -570,7 +570,8 @@ describe('random histories in both apps', () => {
           expect(r.status).toBe(p.writes ? 'saved' : 'noop');
           expect((await bring(e, file(w), at())).r.status).toBe('noop');
           if (s.do === 'importAndUndo' && r.action) {
-            expect((await undoBringIn(e, r.action.id)).lines).toEqual(['Taken back.']);
+            const back = await undoBringIn(e, r.action.id);
+            expect(back.lines).toEqual([`Taken back: ${back.r.action!.changes.length} record${back.r.action!.changes.length === 1 ? '' : 's'}.`]);
             expect(contents(e.allRecords())).toEqual(all);
           } else base = { ...w };
         } else if (s.do === 'olderFile') {

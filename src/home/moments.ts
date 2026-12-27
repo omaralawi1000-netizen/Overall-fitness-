@@ -130,11 +130,13 @@ function aimPast(d: Day, a: Aim, done?: string): Past | undefined {
 /** `been`: it has happened, so it keeps its own time. */
 interface Spot { key: MomentKey; at: number; end: number; been?: boolean }
 /** When each moment is, and which one is now: `now` is the last whose turn has come. */
-function timetable(d: Day, focus?: Session): { spots: Spot[]; now: number } {
+function timetable(d: Day, focus?: Session, running = false): { spots: Spot[]; now: number } {
   const logged = (s: Slot) => { const at = d.foods.filter((f) => f.day === d.key && slotOf(f.food) === s).map((f) => d.hourOf(f.food.at)); return at.length ? Math.min(...at) : undefined; };
   const meal = (s: Slot, or: number, a: number, b: number) => { const u = d.meals[s]?.at ?? d.mealTimes[s]; return logged(s) ?? (u === undefined ? or : clamp(u / 60, a, b)); };
   const eaten = (s: Slot) => (logged(s) ?? Infinity) <= d.real; // a meal logged ahead of its time is still to come
-  const mid: Spot[] = [{ key: 'lunch', at: meal('lunch', 12, 10, 15), end: 0, been: eaten('lunch') }, { key: 'dinner', at: meal('dinner', 19, 16.5, 22), end: 0, been: eaten('dinner') }, { key: 'training', at: focus?.at ?? 15.33, end: focus?.end ?? 0, been: focus?.done }];
+  // something eaten in the middle of a workout is over before the workout is (27 Dec: it took the workout's place, and Home had no way back to it)
+  const within = (['lunch', 'dinner'] as const).map((s) => logged(s) ?? -1).filter((x) => !!focus && x > focus.at && x <= Math.min(focus.end, d.real));
+  const mid: Spot[] = [{ key: 'lunch', at: meal('lunch', 12, 10, 15), end: 0, been: eaten('lunch') }, { key: 'dinner', at: meal('dinner', 19, 16.5, 22), end: 0, been: eaten('dinner') }, { key: 'training', at: focus ? Math.max(focus.at, ...within.map((x) => x + 0.01)) : 15.33, end: focus?.end ?? 0, been: focus?.done }];
   for (const s of mid) s.end = Math.max(s.end, s.at + (s.key === 'training' ? 0 : 0.4));
   // a planned meal in the middle of the training comes after it
   for (const s of mid.slice(0, 2)) if (focus && logged(s.key as Slot) === undefined && s.at > focus.at - 1 && s.at < focus.end + 0.25) { s.at = focus.end + 0.5; s.end = s.at + 0.4; }
@@ -150,6 +152,7 @@ function timetable(d: Day, focus?: Session): { spots: Spot[]; now: number } {
   const shift = (s: Spot, to: number) => { s.end += to - s.at; s.at = to; };
   for (let i = 1; i < 5; i++) { const from = spots[i - 1].at + (spots[i].been ? 0 : 0.5); if (spots[i].at < from) shift(spots[i], from); }
   for (let i = 3; i > 0; i--) { const s = spots[i], to = Math.min(s.at, s.been ? Math.max(d.real, spots[0].at) : s.at, spots[i + 1].at); if (to < s.at) shift(s, to); }
+  if (running) return { spots, now: spots.findIndex((s) => s.key === 'training') };
   let now = 0;
   for (let i = 1; i < 5; i++) {
     const s = spots[i], p = spots[i - 1], lead = s.key === 'training' ? Math.max(1, s.at - p.at - 2) : s.key === 'lunch' ? 2 : s.key === 'dinner' ? 1.5 : 1.25;
@@ -188,7 +191,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   const over = (s: Session) => !s.done && !!s.item?.sport && d.real >= s.end;
   const done = today.filter((s) => s.done).sort((a, b) => endedAt(d, a) - endedAt(d, b));
   const focus = running ?? done.filter((s) => d.real - s.end < 0.75).at(-1) ?? today.find((s) => !s.done && !over(s)) ?? today.find((s) => !s.done) ?? done.at(-1);
-  const { spots, now } = timetable(d, focus);
+  const { spots, now } = timetable(d, focus, !!running);
   const at = (key: MomentKey) => spots.findIndex((s) => s.key === key), rel = (key: MomentKey) => Math.sign(at(key) - now);
 
   // food today
@@ -356,14 +359,19 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       const pill = k < 0 ? sessionRow(s) : next(at('training')), min = s.workout?.minutes.value ?? s.practice?.minutes.value ?? undefined;
       if (s.workout) {
         const star = standout(d.t, s.workout.id), rec = star?.kind === 'record' ? star.record : undefined, extra = rec?.kind === 'kg' && d.t.info(rec.exerciseId).logType === 'bodyweightReps', lift = rec?.kind === 'kg' && !extra ? rec.exerciseId : undefined;
-        const entry = s.workout.lifts.find((l) => l.exerciseId === lift) ?? s.workout.lifts.find((l) => l.sets.some((q) => q.kg) && d.t.info(l.exerciseId).logType === 'weightReps');
-        const top = entry && [...entry.sets].filter((q) => q.kg).sort((a, b) => b.kg! - a.kg! || (b.reps ?? 0) - (a.reps ?? 0))[0], x = entry && d.t.info(entry.exerciseId);
+        // the number is the lift the words are about: "A new best today" stood over another one's (OnePlus, 27 Dec)
+        const entry = s.workout.lifts.find((l) => l.exerciseId === rec?.exerciseId && d.t.info(l.exerciseId).logType === 'weightReps' && l.sets.some((q) => q.kg)) ?? s.workout.lifts.find((l) => l.sets.some((q) => q.kg) && d.t.info(l.exerciseId).logType === 'weightReps');
+        const heaviest = entry && [...entry.sets].filter((q) => q.kg).sort((a, b) => b.kg! - a.kg! || (b.reps ?? 0) - (a.reps ?? 0))[0], x = entry && d.t.info(entry.exerciseId);
+        // more reps at a lighter weight can be the best of the day: then that set
+        const top = rec && rec.kind !== 'kg' && rec.kg && rec.exerciseId === x?.id ? { kg: rec.kg, reps: rec.kind === 'reps' ? rec.value : rec.reps } : heaviest;
+        const count = rec?.kind === 'reps' && d.t.info(rec.exerciseId).logType !== 'weightReps' ? `: ${num(d, rec.value)} reps` : '';
         const called = nameless(s.name) ? cap(s.text) : s.name, best = rec?.previous ? kilos(d, rec.previous) : '';
         const head = lift ? turn(d.t.workouts.length, [L('That’s your best yet.', 'Det er din bedste til dato.'), ...(best ? [L(`Your best yet, up from ${best}.`, `Din bedste til dato, op fra ${best}.`)] : [])]) : extra ? L(`A new best on ${liftName(d, d.t.info(rec!.exerciseId))}: +${kilos(d, rec!.value)} ${d.unit}.`, `Ny rekord i ${liftName(d, d.t.info(rec!.exerciseId))}: +${kilos(d, rec!.value)} ${d.unit}.`) : star?.kind === 'moreKilos' ? L(`${kilos(d, star.kilos)} ${d.unit} more than last time.`, `${kilos(d, star.kilos)} ${d.unit} mere end sidst.`) : star?.kind === 'back' ? L('Good to have you back.', 'Godt at have dig tilbage.')
-          : star?.kind === 'moreReps' ? L('More reps than last time.', 'Flere gentagelser end sidst.') : star?.kind === 'record' ? L('A new best today.', 'En ny rekord i dag.') : L(`That’s ${s.text} done.`, `${called} er klaret.`);
+          : star?.kind === 'moreReps' ? L('More reps than last time.', 'Flere gentagelser end sidst.') : rec ? L(`A new best on ${liftName(d, d.t.info(rec.exerciseId))}${count}.`, `Ny rekord i ${liftName(d, d.t.info(rec.exerciseId))}${count}.`) : L(`That’s ${s.text} done.`, `${called} er klaret.`);
         // the name once: the head may have said it already
         const named = head.includes(s.text) || head.includes(called), took = min ? named ? L(` It took ${lengthOf(d, min)}.`, ` Det tog ${lengthOf(d, min)}.`) : L(` ${called} took ${lengthOf(d, min)}.`, ` ${called} tog ${lengthOf(d, min)}.`) : '';
         const say = [head + took, head];
+        if (rec && count) return { n: num(d, rec.value), u: 'reps', l: liftLabel(d, d.t.info(rec.exerciseId)), say, pill };
         if (top && x) {
           const history = (d.t.byLift.get(x.id) ?? []).filter((e) => e.workout.id !== s.workout!.id && e.sets.some((q) => q.kg)).reverse().map((e) => ({ kg: Math.max(...e.sets.map((q) => q.kg ?? 0)), day: e.workout.day }));
           const past = aimPast(d, { x, kg: top.kg!, kind: 'hold', past: history });

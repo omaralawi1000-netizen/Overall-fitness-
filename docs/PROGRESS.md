@@ -2,7 +2,7 @@
 
 ## Session: Home from the sketch, in the real app (25 Dec 2026, night and morning; branch `claude/project-thread-9cfas7`, on top of the test app's branch)
 Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly done." A yes to trying it, not to its look; his list comes when the whole sketch is drawn. How it works: `docs/native-app.md`, "The new Home, native".
-- **THIRD VERSION, 27 Dec.** Everything from the OnePlus's second round (8.5 of 10; `aven2/home-native-2026-12-25/ROUND-TWO.md` in the shared folder) is worked through; the rules that came of it stand in `docs/native-app.md`, "What the OnePlus found in the second version". Joined with the test app's `494c90c8`. Left as it is: warm-ups count in the summary (the app's own rule), and the salt flat's bright shoreline at night, which comes with the sketch's place.
+- **THIRD VERSION, 27 Dec.** Everything from the OnePlus's second round (8.5 of 10; `aven2/home-native-2026-12-25/ROUND-TWO.md` in the shared folder) is worked through; the rules that came of it stand in `docs/native-app.md`, "What the OnePlus found in the second version". Joined with the test app's `682fbfb9`. Left as it is: warm-ups count in the summary (the app's own rule), and the salt flat's bright shoreline at night, which comes with the sketch's place.
 - **In the test app behind a switch,** You → Settings → "Try the new Home". Off at first; off again brings the old Home back.
 - **In it, on his own data:** the 13 places with the number in the land, the five moments, the days before, all six widgets in every size, moved, resized, stacked, added and removed by hand, their pages (small or whole), week, month and year on four of them, the number's own page, the trip to the next place, the light coming round to now, and the small pop-up where he scrolls to his weight.
 - **Its look is one file** (`look.json`), so his list can be worked through without touching how it moves.
@@ -16,6 +16,17 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **Joined with the test app's `73a220ab`:** one goal weight and one "last time" everywhere.
 - **Next:** the OnePlus once more, beside the sketch and with a real finger; then his list.
 
+## Session: what the OnePlus found in logging fast (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
+Fifteen finds from steps 44 and 45, all fixed without a key in mind; on a phone: step 48 in `docs/native-app.md`. How it answers now: `docs/coach/IN-APP.md`, "Without a key".
+- **Home hid a running workout** as soon as a food was logged in it (`src/home/moments.ts`, which the new Home shares).
+- **A pair of exercises** went wrong in two ways: "same again" logged on the other one, and "3x8" on one jumped past its partner. The order is now: what is done, by time, then everything open in turns.
+- **Food from old Aven and the same food logged again were two foods** to the app, so it never became "usual" and could be saved twice without a word. They are one now (`src/food/recent.ts`).
+- **A goal's words follow its new date** ("by Christmas" stayed with 31 January), also when the Coach moves it.
+- **Second round, same evening** (step 49): after a typed answer the next question of the first talk ended up behind the message field. The app acted when the keyboard *started* to go; the list then put itself back where it was.
+  GitHub's phone had caught it on `3c63da02` too (a tap on "Just start" landed in the field), and now checks for it by name. Also: nothing jumps while choosing, ways out no longer look like answers, days a sport has aren't offered, its hours are kept.
+- **Reps alone** ("8 reps", "12, 12, 10") on a lift without a weight ask for the weight; "12 pull ups" no longer takes last time's belt. **Home's best** is the lift that had it, not the heaviest of the day.
+- **Undo after a correction** brings the number before it back, and a second one takes the log away. Kept so: it undoes the last thing said.
+
 ## Session: the Coach closed the app at every opening (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
 - **Fixed.** On the OnePlus (`47d29806`) the app closed whenever the Coach's talk held something undone; an answer with two changes would have done the same.
   A merge had put the drawing of the receipts above the line that sets their words (`w`), and TypeScript doesn't see that inside a `map`.
@@ -23,19 +34,15 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
   now logs two things in one line, undoes one, ends Aven and opens the Coach again.
 - **One answer that can't be drawn no longer closes the app** (`ProblemWatch` with `instead`): it stands there as its words, and the problem log keeps what went wrong.
 
-## Two finds about his data, looked into, not built yet (25 Dec 2026, 14:40; branch `claude/project-thread-jh9bwa`)
-Both finds from the OnePlus are **OPEN**:
-- **1. Undo under a brought-in backup (You, Your data) takes everything back with one tap. OPEN.** The button is in `DataCard.tsx`
-  (and the Coach's page, `CoachScreen.tsx`); both call `takeFileBack` in `src/native/data/backups.ts`, which asks nothing and offers nothing afterwards. To build:
-  ask first with the count ("Take back 1,422 records?"), then "Put it back" (an Undo of the Undo is already a redo in `engine.ts` `writeUndo`; the Coach's
-  conversation must come back too, and `talkBack` in `src/coach/history.ts` forgets the file's one today). What was made after the backup must
-  never go with it: `heldBack` in `plan.ts` is there for that, still to be tested for new sets, foods, weigh-ins and changed records. Then look for other single taps that remove a lot.
-- **2. The history keeps every restore whole. OPEN, cause found.** Measured with 1,422 made-up records: 789 KB after the first restore, 1,086 after an Undo,
-  2,011 after the second restore, 3,067 after "put back". A record that comes back is written down whole twice (`before` and `after`, `planOps` in `plan.ts`), though only
-  `deleted` differs, and the same text already stands in the first restore. Plan: keep the actions as they are for all the logic, and pack them only where they are saved
-  (`engine.ts` reads and writes) and in the backup file (`backup.ts`): what an earlier action already holds is pointed to, and changes that are all alike are one line with a list of ids.
-  Pack only where unpacking gives exactly the same back. Old files and old data must open as before, and an older app must refuse the new file, not misread it.
-- `70571594` is all green on GitHub's phone (134 of 134, run 51783023890); the four red ones on the first talk's branch were a passing fault of that run.
+## Session: Undo of a backup asks first, and the history stays small (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
+Both finds from the OnePlus are done, tried with made-up data only; on a phone: step 47 in `docs/native-app.md`. How it works: `docs/engine/DATA-MODEL.md`, §4 and §7.
+- **Undo under a brought-in backup** took 1,422 records away with one stray tap. It now asks with the count and says what stays, and "Put it back" stands there afterwards, for a week.
+  What was logged or changed since never goes with it: tested with a set in a workout from the file, a food, a weigh-in, a water and a corrected food (`tests/engine/take-back.test.ts`).
+  A second Undo after "Put it back" used to leave nearly everything standing, since the app took its own putting back for something the person had done; fixed.
+- **The history no longer keeps whole copies.** Five rounds of in and out with 1,422 records: 1.0 MB, was 2.9. The random test found that a cleared field and another cleared field
+  looked alike to it, which would have mixed two of them up; fixed before anything was saved with it.
+- **Other single taps that remove a lot:** none found. Deleting a workout, routine, exercise, food or goal has Undo in its note, throwing a workout away is a hold, "New chat" asks.
+- `70571594` was all green on GitHub's phone (134 of 134, run 51783023890).
 
 ## Session: the joined build tried on the OnePlus, and a backup after the first talk (25 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
 - **Tried on the OnePlus (`0625bb21`):** step 42 passes, a double tap counts once, and 1,422 records were saved, emptied and brought back all the same. What it found is fixed; steps in `docs/native-app.md`, 45: the words "Log set" did nothing, a tap where a sheet was rising closed it, Add food left its keyboard standing and slid in two ways at once, Weight filled the screen for one field, "1 notes", and under the Coach's sheets the message field stuck out.

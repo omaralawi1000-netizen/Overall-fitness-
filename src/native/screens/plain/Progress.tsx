@@ -6,7 +6,7 @@ import { setWeightStep } from '../../../engine/settings';
 import { addDays } from '../../../engine/time';
 import { exerciseName, type ExerciseInfo } from '../../../engine/training';
 import { displayToKg, displayToM, fmtNum, kgToDisplay, mToDisplay, parseDecimal, type DistanceUnit } from '../../../engine/units';
-import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalWeight, newNumber, goals, removeGoal, type GoalInput, type GoalView } from '../../../progress/goals';
+import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalWeight, newDay, newNumber, goals, removeGoal, type GoalInput, type GoalView } from '../../../progress/goals';
 import { liftRecords, liftSessions, liftStatus, nextTarget, strength, type LiftTrend, type RecordKind } from '../../../progress/lifts';
 import { muscleSets, readTraining, type Count, type Muscle, type Training } from '../../../progress/read';
 import { pickFocus, review, reviewDue, type Outcome } from '../../../progress/review';
@@ -133,7 +133,9 @@ function openGoal(t: Training, unit: 'kg' | 'lb', kind: GoalInput['kind'], card?
       const target = raw === undefined ? undefined : loaded ? displayToKg(raw, unit) : type === 'duration' ? raw * 60 : type === 'distance' ? displayToM(raw, far) : raw;
       const words = kind === 'words' ? '' : kind === 'weight' ? `${L('Weigh', 'Veje')} ${v.target} ${unit}` : kind === 'weekly' ? `${v.target} ${L('times a week', 'gange om ugen')}`
         : `${exerciseName(x!, lang)}${raw !== undefined ? ` ${v.target} ${type === 'duration' ? 'min' : type === 'distance' ? far : unit}` : ''}${reps !== undefined ? ` × ${v.reps}` : ''}`;
-      const input: GoalInput = { text: (card && v.text.trim() === card.text ? newNumber(newNumber(card.text, shown, v.target ?? ''), g?.reps ? `× ${g.reps}` : '', v.reps?.trim() ? `× ${v.reps.trim()}` : '') : v.text.trim()) || words, kind, ...(target !== undefined ? { target } : {}), ...(reps !== undefined ? { reps } : {}), ...(kind === 'lift' ? { exerciseId } : {}), ...(kind === 'weekly' ? { weekly: v.weekly as 'any' } : {}), ...(by ? { by } : {}) };
+      // their own words follow a new number and a new date, unless they rewrote them themselves
+      const followed = card && v.text.trim() === card.text ? newDay(newNumber(newNumber(card.text, shown, v.target ?? ''), g?.reps ? `× ${g.reps}` : '', v.reps?.trim() ? `× ${v.reps.trim()}` : ''), g?.by, by, t.today) : v.text.trim();
+      const input: GoalInput = { text: followed || words, kind, ...(target !== undefined ? { target } : {}), ...(reps !== undefined ? { reps } : {}), ...(kind === 'lift' ? { exerciseId } : {}), ...(kind === 'weekly' ? { weekly: v.weekly as 'any' } : {}), ...(by ? { by } : {}) };
       const wrong = goalProblem(t, input);
       if (wrong) return whyText(wrong);
       return save((c) => {

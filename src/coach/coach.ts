@@ -493,6 +493,8 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
   return da ? `Jeg kunne ikke ${what}, så intet er ændret.${why}` : `I couldn't ${what}, so nothing was changed.${why}`;
 }
 
+/** a receipt's own few words, which the lines under it say better */
+const SAID_BELOW = /^(?:Logged|Sets? saved|Warm-up saved|Undone|Set entry undone|Cancelled|Okay|Done|Logget|Sæt(?:tet|tene) er gemt|Opvarmningen er gemt|Fortrudt|Sættet er fortrudt|Annulleret|Klaret)\.$/u;
 /** the one question in an answer offers something: "Want me to put it in your plan?" */
 export const OFFERS = /(?:(?:want me to|shall i|should i|do you want|would you like|is it ok if i|skal (?:jeg|den|det|de)|vil du have|må jeg)(?!\p{L})|(?<![\p{L}'’] ?)want (?!to\b|the (?:details|why)\b))[^?]*\?/iu;
 /** the app's own line under an answer whose change waits on the Apply button; once the person taps it the line is no
@@ -781,6 +783,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   if (did.length && !failed.length) text = recountToday(text, ctx.sheet, buildFacts(e.allRecords(), { now: ctx.now, tz: ctx.tz }), ctx.lang, guessedToday(reply.actions, ctx.sheet.now.day));
   text = plainDates(listLines(text), ctx.sheet.now.day, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
+  // the phone's own "Sets saved." over a line that says what was saved: the line is enough
+  if (local && did.length && !failed.length && SAID_BELOW.test(text)) text = '';
   // a workout that just began is one tap away
   const opened = reply.open ?? (did.some((d) => d.name === 'start_workout' || (d.proposal.name === 'change_plan' && d.proposal.steps.some((s) => s.change === 'start'))) ? 'workout' : undefined);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));

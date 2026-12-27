@@ -19,7 +19,7 @@ import { after } from '../engine/week';
 import { dayWord } from '../engine/week-words';
 import { forgotten, openDrafts, sessionDay } from '../engine/workout';
 import { savedItems } from '../food/items';
-import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalView, type GoalInput } from '../progress/goals';
+import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalView, newDay, type GoalInput } from '../progress/goals';
 import { readTraining } from '../progress/read';
 import { PAGES } from './app-guide';
 import { goalStands } from './facts';
@@ -235,11 +235,11 @@ function goalStep(records: AnyRecord[], thing: string, to: string, when: string,
   // "wrestling, 3 a week" is a goal of its own beside "Win a wrestling tournament": a number goes on a goal it is mostly about
   const card = (meant && (i.kind === 'words' || shared(meant) * 2 >= words(meant.text).length) ? meant : undefined) ?? cards.find((c) => c.goal && c.goal.target !== undefined && (i.kind === 'weight' ? c.goal.metric === 'weight' : i.kind === 'lift' ? c.goal.metric === 'lift' && c.exerciseIds?.[0] === i.exerciseId : i.kind === 'weekly' && c.goal.weekly === i.weekly));
   if (card && i.kind === 'words' && by && card.goal?.target !== undefined) {
-    const g = { ...card.goal, by }; line = card.text;
-    return standing([{ op: 'update', id: card.id, ifRev: card.rev, set: { goal: g, lastSeen: env.now } }], card.id, `${t('Goal', 'Mål')}: ${line} ${t('by', 'inden')} ${dateIs(by, env)}`);
+    const g = { ...card.goal, by }; line = newDay(card.text, card.goal.by, by, env.today);
+    return standing([{ op: 'update', id: card.id, ifRev: card.rev, set: { goal: g, lastSeen: env.now, ...(line !== card.text ? { text: line, was: [{ text: card.text, at: env.now }, ...(card.was ?? [])] } : {}) } }], card.id, `${t('Goal', 'Mål')}: ${line}${line === card.text ? ` ${t('by', 'inden')} ${dateIs(by, env)}` : ''}`);
   }
   // their own words stay while they still hold: a text with an old number in it gives way to the new line
-  const text = thing && (!card || fold(thing) !== fold(card.text)) && card !== meant ? thing : card && !/\d/u.test(card.text) ? card.text : line || thing;
+  const text = thing && (!card || fold(thing) !== fold(card.text)) && card !== meant ? thing : card && !/\d/u.test(card.text) ? (by ? newDay(card.text, card.goal?.by, by, env.today) : card.text) : line || thing;
   if (card && i.kind === 'words' && !by && text && fold(text) === fold(card.text)) return { why: `that is their goal already: ${card.text}` };
   const input: GoalInput = { ...i, text: text[0].toUpperCase() + text.slice(1), ...(by ?? card?.goal?.by ? { by: by ?? card!.goal!.by } : {}) }, wrong = text ? goalProblem(tr, input) : 'text';
   if (wrong) return { why: { text: 'thing needs the goal in their words', target: 'the number to reach is missing or can not be right', reps: 'say for how many reps', exercise: 'say which exercise', date: 'the date has to be after today' }[wrong] };

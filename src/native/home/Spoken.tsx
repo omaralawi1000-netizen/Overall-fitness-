@@ -21,6 +21,8 @@ export const PILL = { height: 64, above: 12 };
 const WORDS = { close: { en: 'Close', da: 'Luk' }, add: { en: 'Add', da: 'Tilføj' }, remove: { en: 'Remove', da: 'Fjern' }, erase: { en: 'Delete', da: 'Slet' }, more: { en: 'Opens its page', da: 'Åbner siden' }, up: { en: 'Shows your widgets', da: 'Viser dine widgets' } };
 const YOU = { en: 'You and settings', da: 'Dig og indstillinger' };
 const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** The week's widget is its figures, and what is read is the same: "17 done this week" was said of a picture with two (OnePlus, 27 Dec). */
+const weekSaid = ({ week, lang }: HomeDay) => week.rows.map((r) => `${r.day && `${r.day}: `}${r.name}${r.state === 'done' ? (lang === 'da' ? ', klaret' : ', done') : ''}`).join('. ') || week.none;
 
 export function Spoken({ day, at, layer, plain, tone, line, read, onAct, onPress, onYou }: {
   day: HomeDay | null; at: number; layer: PageLayer; plain: boolean; tone: Tone; /** what was just done, said over the bar */ line: { id: string; text: string; button?: string } | null;
@@ -53,7 +55,7 @@ export function Spoken({ day, at, layer, plain, tone, line, read, onAct, onPress
       accessibilityActions={text ? [] : wheel ? [{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }] : [{ name: 'activate' }]} onAccessibilityAction={act(r)} collapsable={false} pointerEvents="none" style={box(r.at[0], y, r.at[2], r.at[3])} />;
   })}</>;
   // the widgets lie over the moment, and are read instead of it
-  if (layer && layer !== 'past') return <>{done}{[flat(`${day.week.t}. ${day.week.say[0] ?? day.week.none}`), ...Object.values(day.cards).map((c) => flat(`${c.t}. ${c.v} ${c.s}`))].map((x, i) => say(`w${i}`, x, box(14, top + 60 + i * 56, W - 28, 52)))}</>;
+  if (layer && layer !== 'past') return <>{done}{[flat(`${day.week.t}. ${weekSaid(day)}`), ...Object.values(day.cards).map((c) => flat(`${c.t}. ${c.v} ${c.s}`))].map((x, i) => say(`w${i}`, x, box(14, top + 60 + i * 56, W - 28, 52)))}</>;
   const pill = m.pill, b = pill?.b, number = flat(`${m.n.replace(/^(\d+):0?(\d+)$/, (_, h: string, min: string) => `${h} ${lang === 'da' ? 't' : 'h'} ${min}`)} ${m.u} ${m.l}`), under = pill && flat(`${pill.t1}. ${pill.t2}${pill.right ? `. ${pill.right}` : ''}`), pillAt = box(28, pillY + 12, W - 140, 40);
   return (
     <>

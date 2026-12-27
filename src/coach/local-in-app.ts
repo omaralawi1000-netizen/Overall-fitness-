@@ -5,12 +5,14 @@
  */
 import { settingsIn } from '../engine/log';
 import type { FoodLog } from '../engine/model';
+import type { Quantity } from '../engine/parse/food';
 import { addDays } from '../engine/time';
 import { exerciseInfo, exerciseName } from '../engine/training';
 import { fmtNum } from '../engine/units';
 import { after } from '../engine/week';
 import { dayWord } from '../engine/week-words';
 import { openDrafts, setsOf } from '../engine/workout';
+import { foodAnywhere } from '../food/sure';
 import { dayFood } from '../food/totals';
 import { recordsBetween } from '../progress/lifts';
 import { readTraining } from '../progress/read';
@@ -29,6 +31,9 @@ const MEAL = '(breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad|mellemm�
 const OVER = "(?:i[’' ]?m|i am|we[’' ]?re|jeg er|er jeg|er) (?:all )?(?:done|finished|færdig)(?: (?:training|working out|with (?:the |my )?(?:workout|training)|med (?:træningen|at træne|passet)))?";
 const THATS = "that[’' ]?s (?:it|all)|thats? (?:it|all)|det var det";
 const FINISH = phrase(`(?:${THATS})[\\s,]+(?:${OVER})|${OVER}|(?:finish|end|afslut|stop) (?:my |the |min )?(?:workout|session|training|træning|træningen|passet)|(?:workout|træningen er|træning) (?:done|finished|færdig|slut)`);
+const CANCEL = phrase("(?:(?:i )?(?:want to|wanna|need to)|(?:jeg vil(?: gerne)?)|let[’' ]?s|lad os)?\\s*(?:cancel|discard|scrap|throw away|delete|annull?er|aflys|slet|drop|smid)e? (?:the |my |this |min |mit |den her |det her )?(?:whole |hele )?(?:workout|session|training|træning|træningen|pas|passet)(?: (?:away|væk|ud))?");
+/** The same thing once more, after a food or a glass of water. After a set it is quick-sets.ts that reads it. */
+const SAME = phrase("(?:the |det )?(?:same|samme)(?: (?:thing|one|ting))?(?: (?:again|igen))?|again|igen|(?:one more|another) (?:of (?:that|those|the same)|time)|(?:en|én) (?:til|gang til)");
 const USUAL = phrase(`(?:(?:i )?(?:had|ate|got|having|log|add)|(?:jeg )?(?:fik|spiste|har (?:lige )?(?:spist|fået))|log)?\\s*(?:my |the |min |mit |det |den )?(?:usual|normal|sædvanlige?|normale)(?: (?:for|til))? ${MEAL}|(?:the usual|det sædvanlige) (?:for|til) ${MEAL}`);
 const AGAIN = phrase(`(?:(?:i )?(?:had|ate|log)|(?:jeg )?(?:fik|spiste|har (?:lige )?(?:spist|fået))|log)?\\s*(?:the |my |den )?(?:same|samme) ${MEAL} (?:as|som) (?:yesterday|i går)|(?:the same|same|det samme) (?:for|til) ${MEAL} (?:as|som) (?:yesterday|i går)|(?:the same|same|det samme) (?:as|som) (?:yesterday|i går) (?:for|til) ${MEAL}`);
 const EATEN = phrase("(?:that[’' ]?s|that is|det var|det er) (?:all|alt|everything)(?: the food)?(?: (?:that )?(?:i|jeg)(?:[’']?(?:ve|ll)| have| had| har)? ?(?:ate|eaten|eating|eat|had|spiste|spist|spiser))|(?:i[’' ]?m|i am|jeg er) (?:done|finished|færdig) (?:eating|with food|med at spise)|(?:close|luk) (?:the day|dagen)");
@@ -41,6 +46,40 @@ const NO_REMIND = phrase('(?:stop reminding me|(?:please )?(?:don[’\']?t|do no
 
 const EN: Record<string, string> = { morgenmad: 'breakfast', frokost: 'lunch', aftensmad: 'dinner', mellemmåltid: 'snack' };
 const mealIn = (m: RegExpExecArray | null) => { const w = m?.slice(1).find(Boolean)?.toLowerCase(); return w && (EN[w] ?? w); };
+
+/** "Cancel the workout": at once when nothing is ticked, asked first when sets would go with it. Never without an Undo. */
+export function localCancel(c: LocalContext, text: string): ModelReply | undefined {
+  if (text.length > 80 || !CANCEL.test(text)) return;
+  const records = c.e.allRecords(), open = openDrafts(records)[0];
+  if (!open) return c.noKey ? say(c, 'No workout is running.', 'Der er ingen træning i gang.') : undefined;
+  return throwAway(c, open.id, open.name);
+}
+function throwAway(c: LocalContext, id: string, name: string, ask = false): ModelReply | undefined {
+  const records = c.e.allRecords(), done = setsOf(records, id).flatMap((g) => g.sets).filter((s) => s.done).length;
+  const steps: PlanStep[] = [{ change: 'discard', routine: '', exercise: '', to: '', when: c.today }], made = planSteps(records, steps, { today: c.today, now: c.now, tz: c.tz, lang: c.lang });
+  if (!('ops' in made)) return;
+  const act = { name: 'change_plan' as const, steps, stamp: planStamp(records, made.ops) };
+  if (!done && !ask) return say(c, 'Cancelled.', 'Annulleret.', [{ how: 'do', ...act }]);
+  return done ? say(c, `${done === 1 ? '1 set is' : `${done} sets are`} done in ${name}. Shall I throw ${done === 1 ? 'it' : 'them'} away with the workout? To keep ${done === 1 ? 'it' : 'them'}, say “finish the workout”.`,
+    `${done} sæt er taget i ${name}. Skal jeg smide ${done === 1 ? 'det' : 'dem'} væk sammen med træningen? Vil du beholde ${done === 1 ? 'det' : 'dem'}, så sig “afslut træningen”.`, [{ how: 'offer', ...act }])
+    : say(c, `Nothing is ticked in ${name}. Shall I throw the workout away?`, `Der er ikke krydset noget af i ${name}. Skal jeg smide træningen væk?`, [{ how: 'offer', ...act }]);
+}
+
+/** "Same again" after a food or a drink: asked with the thing itself on the button, since it is as often about something else. */
+export function localAgain(c: LocalContext, text: string): ModelReply | undefined {
+  if (!SAME.test(text)) return;
+  const records = c.e.allRecords(), actions = c.e.actions().filter((a) => c.talk.lastActions?.includes(a.id) && !a.undoneBy);
+  const made = actions.flatMap((a) => a.changes.filter((x) => !x.before).flatMap((x) => records.find((r) => r.id === x.id && !r.deleted) ?? []));
+  const foods = made.filter((r): r is FoodLog => r.kind === 'food'), water = made.flatMap((r) => (r.kind === 'water' ? [r.ml] : []))[0];
+  const items = foods.flatMap((r) => {
+    const { unit, amount, label } = r.portion, food = r.foodRef ? foodAnywhere(r.foodRef, records, c.now) : undefined, portion = food?.portions.find((p) => (p.labelDa ?? p.label) === label);
+    const qty: Quantity | undefined = unit === 'g' || unit === 'ml' ? { amount, unit } : portion ? { amount, unit: 'portion', portionId: portion.id } : r.grams ? { amount: r.grams, unit: 'g' } : undefined;
+    return food && qty ? [{ foodId: food.id, qty, ...(r.estimated ? { estimated: true as const } : {}) }] : [];
+  });
+  if (items.length && items.length === foods.length) return say(c, 'Shall I log the same food once more?', 'Skal jeg logge den samme mad en gang til?', [{ how: 'offer', name: 'log_foods', items, day: c.today }]);
+  if (water) return say(c, `Shall I log another ${fmtNum(water, 'en')} ml of water?`, `Skal jeg logge ${fmtNum(water, 'da')} ml vand mere?`, [{ how: 'offer', name: 'log_water', ml: water, day: c.today }]);
+  return c.noKey ? say(c, 'The same as what? Say it with the numbers, like “92.5 for 6” or “200 g skyr”.', 'Det samme som hvad? Sig det med tallene, f.eks. “92,5 for 6” eller “200 g skyr”.') : undefined;
+}
 
 export function localInApp(c: LocalContext, text: string): ModelReply | undefined {
   if (text.length > 80 || dayInDoubt(c, text)) return;
@@ -57,7 +96,7 @@ export function localInApp(c: LocalContext, text: string): ModelReply | undefine
   if (open && FINISH.test(text)) {
     const sets = setsOf(records, open.id).flatMap((g) => g.sets.filter((x) => x.type === 'working' && !x.skipped)), ticked = sets.filter((x) => x.done).length;
     // nothing ticked is no workout to be proud of: the Coach asks what happened
-    if (!ticked) return;
+    if (!ticked) return c.noKey ? throwAway(c, open.id, open.name, true) : undefined;
     return act(step('finish'), (then) => {
       const t = readTraining(then, { now: c.now, tz: c.tz }), best = recordsBetween(t, c.today, c.today).filter((x) => x.workoutId === open.id).slice(0, 2), unit = settingsIn(records)?.units.weight ?? 'kg';
       const line = (da: boolean) => best.map((x) => `${exerciseName(exerciseInfo(x.exerciseId, records), da ? 'da' : 'en')} ${bestText(t, x, { lang: da ? 'da' : 'en', unit })}`).join(da ? ' og ' : ' and '), g = left();

@@ -253,8 +253,9 @@ export interface Turn { slot: Slot; set: WorkSet; /** its place among its exerci
 
 /**
  * Every set in the order it is done. Exercises go one after the other; those in a superset take turns: each does its
- * warm-ups, then a set of each, and the rest comes after the round. Within a round what is done already comes first, in
- * the order it was done, so the other machine being free first changes nothing. The lock screen gets this same list
+ * warm-ups, then a set of each, and the rest comes after the round. What is done already comes first, in the order it was
+ * done, so the other machine being free first changes nothing, and with three sets of one logged at once the open ones of the
+ * other are what comes next, all of them (27 Dec: only the last one was, then it went on to the next exercise). The lock screen gets this same list
  * (contracts/live.ts).
  */
 export function turns(groups: { slot: Slot; sets: WorkSet[] }[]): Turn[] {
@@ -269,7 +270,7 @@ export function turns(groups: { slot: Slot; sets: WorkSet[] }[]): Turn[] {
     const rounds = Array.from({ length: Math.max(...work.map((w) => w.length)) }, (_, n) => work.flatMap((w) => (w[n] ? [w[n]] : []))
       .sort((a, b) => (a.set.done?.at ?? Infinity) - (b.set.done?.at ?? Infinity) || 0));
     for (const round of rounds) round.forEach((t, k) => { t.straightOn = round.slice(k + 1).some(({ set }) => !set.done && !set.skipped && !set.trimmed); });
-    return [...each.flatMap((lane) => lane.filter((t) => t.set.type === 'warmup')), ...rounds.flat()];
+    return [...each.flatMap((lane) => lane.filter((t) => t.set.type === 'warmup')), ...rounds.flat().filter((t) => t.set.done).sort((a, b) => a.set.done!.at - b.set.done!.at), ...rounds.flat().filter((t) => !t.set.done)];
   });
 }
 

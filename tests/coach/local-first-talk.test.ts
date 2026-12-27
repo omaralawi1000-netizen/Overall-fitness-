@@ -72,7 +72,7 @@ it('in Danish, at home with nothing: no pull-ups, no food, and quiet when they w
 });
 it('the connection is gone: the same talk goes on; "just start" asks only where, and the rest comes one a day', async () => {
   const p = await friend('en', 'offline');
-  expect(await p.say('Build muscle', 'Jonas', 'Just start, ask me the rest another day')).toMatchObject({ ask: 'place' });
+  expect(await p.say('Build muscle', 'Jonas', 'Just start, the rest later')).toMatchObject({ ask: 'place' });
   expect(await p.say('In a gym')).toMatchObject({ full: expect.stringContaining('The days are my guess'), offer: expect.stringContaining('Bench Press') });
   await p.add();
   expect((await p.nextDay())?.a?.ask).toBe('level');
@@ -179,7 +179,7 @@ it('weights at home are no bar to hang from, and a "no" on a later day gets a pl
   const week = await p.say('Build muscle', 'Bo', 'Nothing right now', 'Monday, Thursday', 'About an hour', 'At home with weights', 'Never', 'No, nothing') as { offer: string };
   expect(week.offer).not.toMatch(/Pull-up|Chin-up/u);
   const q = await friend('en');
-  await q.say('Build muscle', 'Jo', 'Just start, ask me the rest another day', 'In a gym'); await q.add(); await q.nextDay(); await q.say('Never');
+  await q.say('Build muscle', 'Jo', 'Just start, the rest later', 'In a gym'); await q.add(); await q.nextDay(); await q.say('Never');
   expect((await q.nextDay())?.a?.ask).toBe('hurt');
   expect(await q.say('No, nothing')).toMatchObject({ text: 'Good to know, thanks.' });
 });
@@ -192,7 +192,7 @@ it('a weigh-in or a practice told in the middle is logged, never taken as their 
   expect(await p.say('Lose fat', 'I ran 5 km today')).toMatchObject({ ask: 'name' });
   expect(p.e.all('activity')).toHaveLength(1);
   // the next day the question is not repeated under everything they log
-  await p.nextDay(); await p.say('Bo', 'Just start, ask me the rest another day', 'In a gym'); await p.add();
+  await p.nextDay(); await p.say('Bo', 'Just start, the rest later', 'In a gym'); await p.add();
   expect((await p.nextDay())?.a?.ask).toBe('level');
   expect(await p.say('60 g oats')).toMatchObject({ ask: undefined, text: expect.not.stringContaining('?') });
   expect(await p.say('Never')).toMatchObject({ text: expect.stringContaining('few sets') });
@@ -269,7 +269,7 @@ it('a sport told with its hour but not its days is asked for its days once, and 
 });
 it('"just start" is still the first talk while a question their week needs stands open', async () => {
   const p = await friend('en');
-  await p.say('Build muscle', 'Mik', 'Just start, ask me the rest another day');
+  await p.say('Build muscle', 'Mik', 'Just start, the rest later');
   expect(p.chat.msgs.at(-1)!.text).toMatch(/Where will you train\?$/);
   expect(p.chat.meeting).toBe(true);
   // and with the week waiting for its button
@@ -331,4 +331,41 @@ it('"30 min max" is not Danish, "I don\'t know" is no goal, and "yes" to what th
 it('running and swimming are said as things you do', async () => {
   const p = await friend('en');
   expect(await p.say('get fit', 'Lea', 'I run monday and wednesday, swim sunday')).toMatchObject({ text: expect.stringContaining('Running and swimming are in your week.') });
+});
+// ── the second try on the OnePlus (27 Dec) ──
+it('the hours of a sport that stands in the week are kept, read back, and until when is there for the Coach', async () => {
+  const p = await friend('en');
+  await p.say('Get stronger', 'Jonas', 'wrestling tuesday and thursday', 'Monday, Friday');
+  expect(await p.say('Wrestling is 18.30 to 20, otherwise an hour')).toMatchObject({ ask: 'place', text: 'Wrestling is 18:30 to 20:00, and I plan around that. Then each workout fits in 60 minutes. Where will you train?' });
+  expect(p.e.all('plan')[0].sportTimes).toEqual({ 2: { wrestling: '18:30' }, 4: { wrestling: '18:30' } });
+  expect(p.notes()).toContain('Wrestling, hours: 18:30–20:00');
+  // said again, or alone: nothing to change, and the question of the length still stands
+  const q = await friend('da');
+  await q.say('Tabe fedt', 'Sofie', 'brydning tirsdag kl. 18.30', 'mandag');
+  expect(await q.say('Brydning er 18.30 til 20')).toMatchObject({ ask: 'long', text: 'Brydning er 18:30 til 20:00, og det planlægger jeg uden om. Hvor lang tid må en træning tage?' });
+  expect(q.notes()).toContain('Brydning, tid: 18:30–20:00');
+  // one that isn't in the week gets no hours out of nowhere
+  const r = await friend('en');
+  await r.say('Get stronger', 'Jo', 'Nothing right now', 'Monday');
+  expect(await r.say('football is 18.30 to 20, otherwise an hour')).toMatchObject({ text: 'Then each workout fits in 60 minutes. Where will you train?' });
+});
+it('"which other days" leaves out the days a sport has; asked which days the sport is, all seven stand there', async () => {
+  const p = await friend('en'), picks = () => p.chat.picks(p.chat.msgs.at(-1)!.id)!;
+  await p.say('Get stronger', 'Jonas', 'I play a sport', 'wrestling');
+  expect(picks().picks).toHaveLength(7);
+  await p.say('Tuesday, Thursday at 18:30');
+  expect(picks()).toMatchObject({ topic: 'days', many: true, picks: ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'] });
+  const q = await friend('da');
+  await q.say('Tabe fedt', 'Bo', 'fodbold hver dag');
+  const x = q.chat.picks(q.chat.msgs.at(-1)!.id)!;
+  if (x.topic === 'days') expect(x.picks.length).toBeGreaterThan(0);
+});
+it('the hello is short, and the first answer is about what they are after', async () => {
+  const p = await friend('en');
+  expect(p.chat.msgs[0].text).toBe('Hi, I’m your coach. A few questions first, so the plan fits you. What are you after?');
+  for (const [said, back] of [
+    ['Lose fat', 'Losing fat is mostly the food.'], ['Build muscle, Get stronger', 'That takes hard sets'], ['stronger, bigger, leaner', 'The food takes the fat off'],
+    ['I want to lift more weight', 'Then we build on the big lifts'], ['Get better at my sport', 'around your sport'], ['Just feel better', 'a week you can keep'], ['get strong, I don’t want to lose weight', 'Good. That decides'],
+  ]) expect(await (await friend('en')).say(said)).toMatchObject({ ask: 'name', text: expect.stringContaining(back) });
+  expect(await (await friend('da')).say('Tabe fedt, Blive stærkere')).toMatchObject({ text: expect.stringContaining('Maden tager fedtet') });
 });

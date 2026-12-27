@@ -208,6 +208,15 @@ was changed since (undo the setting first, or delete the entry).
   **saved** only after the database confirms the transaction, and becomes **failed** (kept, with Retry) if the write
   fails, for example a full disk. "Saved" is never shown early.
 
+- **The same is never written down twice** (27 Dec 2026, `packed.ts`). A record that comes back was saved whole, before and
+  after, though only `deleted` differed: with 1,422 records each restore added about 0.8 MB to the history for ever. Now an
+  action points at the earlier one that already says it (`as`), and changes next to each other that are alike are one line with a
+  list of ids. Only what the engine saves and the backup file look like that; every read gives back the very actions, so Undo and
+  imports work on what they always did. In, Undo, in, Undo, back: 0.8 to 1.0 MB instead of 2.9. A history from before stays as it is.
+- **Undo of a whole file asks first** (`backupFile.ts` `askTakeBack`, "Take back 1,422 records?"), with what goes back to how it was and
+  what stays. Afterwards "Put it back" is one tap (`putBackIn`), for a week, until another file comes in. What was logged or changed since
+  stays both ways, and so does what it needs. The Coach's conversation goes and comes along (`talkBack`).
+
 ## 5. Timers
 - The rest timer stores `endsAt` (a clock time), not "seconds left". What the screen shows is always `endsAt − now`, so
   a reload, a locked phone or a slow frame resumes at the right number and the first frame never jumps.
@@ -274,6 +283,9 @@ everyday step reads are counted and must not grow with history.
 - **Backup file** (`a2-backup`): `{ app: 'a2-backup', format: 1, schema, exportedAt, counts, records, actions, checksum }`.
   The checksum is SHA-256 over the content, so a damaged or cut-off file is caught before anything is touched. Records
   and actions are read in one transaction, so a save landing meanwhile is either wholly in the file or not at all.
+- **A file with a packed history** (§4) says `schema: 2`, though its records are schema 1: an app from before 27 Dec 2026 then says "made by a
+  newer Aven 2" instead of misreading it. A file with nothing to pack still says 1 and reads everywhere. The checksum is of the
+  unpacked content. **The next real schema is 3.** Known limit: a web page of an older version left open beside a newer one can't show the packed changes in its history.
 - **Restore** reads the file and shows a preview first ("found 214 workouts, 1,302 foods; 12 newer than on this phone"),
   then offers **merge** (same id: what a person changed beats what an import only copied, however late that import was; something changed on both phones since it was imported goes to the later change, whole, and the preview names it; of two copies the later read of old Aven counts; otherwise the newer `updatedAt` wins; listed; something deleted on the phone stays deleted) or
   **replace** (the phone becomes the backup). Either one is a single action with Undo, after a last-known-good copy. A

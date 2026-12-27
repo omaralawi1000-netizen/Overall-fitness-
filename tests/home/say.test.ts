@@ -95,6 +95,17 @@ describe('training', () => {
     const pull = (lang?: 'da') => said([...base, ...workout(8, 9, 'Pull', undefined, { 'pull-up': [0, 10] }), ...workout(15, 9, 'Pull', undefined, { 'pull-up': [5, 8] }, 7)], at(15, 10), 'training', lang);
     expect([pull(), pull('da')]).toEqual(['A new best on pull-up: +5 kg. Pull took 7 min.', 'Ny rekord i pull-up: +5 kg. Pull tog 7 min.']);
   });
+  it('a best on one lift never stands over the number of another (OnePlus, 27 Dec)', () => {
+    const pull = (was: Record<string, [number, number]>, now: Record<string, [number, number]>, lang: Lang = 'en') => {
+      const m = homeDay([...base, ...workout(8, 9, 'Pull', undefined, was), ...workout(15, 9, 'Pull', undefined, now, 7)], { now: at(15, 10), tz: TZ, lang }).moments.find((x) => x.key === 'training')!;
+      return `${m.n} ${m.u} ${m.l.replace(/\n/gu, ' ')} | ${m.say[0]}`;
+    };
+    const was: Record<string, [number, number]> = { 'deadlift': [120, 5], 'pull-up': [0, 10] };
+    expect(pull(was, { 'deadlift': [120, 5], 'pull-up': [0, 12] })).toBe('12 reps pull-up | A new best on pull-up: 12 reps. Pull took 7 min.');
+    expect(pull(was, { 'deadlift': [120, 5], 'pull-up': [0, 12] }, 'da')).toMatch(/^12 reps .* \| Ny rekord i .*: 12 reps\. Pull tog 7 min\.$/u);
+    // the same weight for more, on the second lift: that lift, and that set
+    expect(pull({ 'deadlift': [120, 5], 'barbell-row': [60, 8] }, { 'deadlift': [120, 5], 'barbell-row': [60, 10] })).toMatch(/^60 kg .*row, 10 reps \| A new best on .*row\. Pull took 7 min\.$/u);
+  });
   it('a best also says what it beat, now and then', () => {
     const lift = (n: number) => said([...base, ...Array.from({ length: n }, (_, i) => workout(3 + i, 9, 'Pull', 'r-pull', { 'barbell-row': [60 + i * 2, 8] })).flat()], at(2 + n, 11), 'training');
     expect([3, 4].map(lift)).toEqual(expect.arrayContaining([expect.stringMatching(/^Your best yet, up from 6\d\. Pull took 52 min\.$/), 'That’s your best yet. Pull took 52 min.']));

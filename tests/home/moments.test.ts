@@ -49,6 +49,24 @@ describe('the moment that is on', () => {
   });
 });
 
+describe('something eaten in the middle of a workout', () => {
+  const day = (records: ReturnType<typeof underWay>, h: number, m: number) => homeDay([...full, ...records], { now: at(17, h, m), tz: TZ, lang: 'en' });
+  // the OnePlus, 27 Dec: 200 g skyr logged between two sets, and Home said "Push, Tomorrow, 3 exercises" with no way back to the workout
+  it('never hides the workout that runs, whatever was logged and whenever', () => {
+    for (const meal of ['breakfast', 'lunch', 'dinner', 'snack']) for (const [h, m] of [[15, 2], [15, 20], [15, 29], [12, 0], [19, 0]]) for (const now of [30, 45, 59]) {
+      const d = day([...underWay(2), food(17, h, m, meal, 'Skyr', 20)], 15, now), on = d.moments[d.now];
+      expect(`${meal} ${h}:${m} at 15:${now}: ${on.key} ${on.pill} ${d.running?.name}`).toBe(`${meal} ${h}:${m} at 15:${now}: training null Pull`);
+      d.moments.reduce((a, x) => { expect(x.at).toBeGreaterThanOrEqual(a); return x.at; }, 0);
+    }
+  });
+  it('the workout just finished is still what the day is about', () => {
+    const d = day([...workout(17, 15, 'Pull', 'r-pull', { 'barbell-row': [64.5, 8] }), food(17, 15, 20, 'dinner', 'Skyr', 20)], 16, 0);
+    expect(d.moments[d.now].key).toBe('training');
+    const later = day([...workout(17, 15, 'Pull', 'r-pull', { 'barbell-row': [64.5, 8] }), food(17, 16, 0, 'dinner', 'Skyr', 20)], 16, 10);
+    expect(later.moments[later.now].key).toBe('dinner');
+  });
+});
+
 describe('every day it knows', () => {
   it.each(Object.keys(DAYS))('%s: five moments in order, each with something to say', (name) => {
     for (const lang of ['en', 'da'] as const) {

@@ -114,6 +114,14 @@ it('the helper’s receipt has no More and no Think deeper', async () => {
   expect([r.msg.a!.model, s.chat.canMore(r.msg.id), s.chat.canThinkDeeper(r.msg.id)]).toEqual(['food-helper', false, false]);
 });
 
+it('one line says what was done: no "Sets saved." or "Undone." above it', async () => {
+  const s = await setup();
+  await s.say('200 g skyr').answer;
+  const r = await s.say('undo').answer;
+  if (!r.ok) throw new Error(r.error);
+  expect([r.msg.text.startsWith('Did in the app: undid: '), r.msg.a!.did.length]).toEqual([true, 1]);
+});
+
 describe('weighed raw or cooked, in one tap', () => {
   it('takes the other weight’s figures, keeps the time, and goes back again', async () => {
     const s = await setup(), said = s.c.now(), r = await s.say('250 g rice and 200 g chicken breast').answer;
@@ -132,6 +140,17 @@ describe('weighed raw or cooked, in one tap', () => {
     // and one Undo still takes it all away
     expect(await s.chat.undo(id, did().actionId)).toBe(true);
     expect(s.eaten()).toHaveLength(0);
+  });
+  it('changes every food in the line, also one from old Aven (OnePlus, 27 Dec: only the chicken did)', async () => {
+    const s = await setup();
+    await s.e.commit({ type: 'seed', label: 'Seed', source: 'system', ops: [1, 2, 3, 4].map((i) => ({ op: 'create', record: { id: `f${i}`, kind: 'food', day: `2026-10-${20 + i}`, at: s.c.now() - i * 86_400_000, tz: TZ, name: 'Rice, cooked', grams: 200,
+      portion: { amount: 200, unit: 'g' }, meal: 'dinner', nutrients: { kcal: 260, protein: 5, carbs: 56, fat: 0.6 }, dataSource: 'user', estimated: false } })) as never });
+    const r = await s.say('200 g rice and 150 g chicken').answer;
+    if (!r.ok) throw new Error(r.error);
+    await s.chat.swap(r.msg.id, r.msg.a!.did[0].actionId);
+    const now = s.eaten().filter((x) => x.day === '2026-11-02');
+    expect(now).toHaveLength(2);
+    for (const x of now) expect(x.name).toMatch(/raw|rå|dry|tør|ukogt/iu);
   });
   it.each(['250 g cooked rice', '250 g dry rice', '200 g skyr', '3 eggs'])('is not offered for: %s', async (line) => {
     const s = await setup(), r = await s.say(line).answer;

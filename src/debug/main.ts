@@ -8,7 +8,7 @@ import type { Session } from '../engine/model';
 import { CATALOG } from '../engine/data/exercises';
 import { dayKeyAt, deviceTz, fmtClock, fmtDurationLong } from '../engine/time';
 import { abandonSession, addSet, adjustRest, discardSession, elapsedMs, finishSession, openDrafts, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, startSession, tickSet, untickSet, updateAllowed } from '../engine/workout';
-import { backupName, countKinds, exportBackup, parseBackup, previewRestore, restore, summarise, type BackupFile } from '../engine/backup';
+import { backupText, backupName, countKinds, exportBackup, parseBackup, previewRestore, restore, summarise, type BackupFile } from '../engine/backup';
 import { dryRun, mapOld, readOldBackup, readOldLocal, runImport, type Report } from '../engine/importOld';
 import { keepWhenUseful, usage } from '../engine/storage';
 import { understand, show } from '../engine/parse';
@@ -135,7 +135,7 @@ async function onUndo(id: string, skip = false) {
 let pendingRestore: BackupFile | null = null;
 async function onExport() {
   const b = await exportBackup(e);
-  const url = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([backupText(b)], { type: 'application/json' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: backupName() });
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);

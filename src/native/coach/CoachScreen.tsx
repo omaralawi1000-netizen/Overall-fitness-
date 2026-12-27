@@ -10,7 +10,7 @@ import { BackHandler, Image, Keyboard, Linking, Pressable, StyleSheet, Text, Tex
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardChatScrollView, KeyboardController, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { springs } from '../../motion/tokens';
@@ -119,7 +119,7 @@ function Backdrop({ sky, children, glass }: { sky: keyof typeof WALLPAPERS; chil
  * A line that failed says so itself (`Msg.failed`), so it also stands there after the app was closed; `err` is only for Think deeper.
  */
 type Wait = 'quick' | 'big' | 'still';
-interface Turn { wait?: Wait; foods?: string[]; err?: string; text: string; photo?: string }
+interface Turn { wait?: Wait; foods?: string[]; err?: string; text: string; photo?: string; /** the answer is there and only waits for the keyboard to go */ came?: string }
 /** Think deeper has no line of its own: its wait stands last, kept under this and the answer it goes deeper on. */
 const DEEPER = 'deeper:';
 const turns = new WeakMap<object, Map<string, Turn>>();
@@ -209,7 +209,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     const x = tall.current;
     if (x && x.id === chat.msgs.at(-1)?.id && x.h > room.current) list.current?.scrollTo({ y: x.y, animated }); else list.current?.scrollToEnd({ animated });
   };
-  const toEnd = () => requestAnimationFrame(() => down(true));
+  // what comes next belongs in sight, wherever the talk stood: the content grows a moment after this
+  const toEnd = () => { atEnd.current = true; requestAnimationFrame(() => down(true)); };
 
   /** `of`: a line of his that stands there already and is tried again */
   async function talkTo(text: string, photo?: string, of?: string) {
@@ -229,24 +230,28 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
       if (tier === 'big') { setTurn(chat, id, { wait: 'big' }); still = setTimeout(() => setTurn(chat, id, { wait: 'still' }), 15_000); }
     }, { of: id, onFoods: (foods) => setTurn(chat, id, { foods }) });
     clearTimeout(still);
+    // The next question has answers to tap, or a week to look at: the keyboard gives them the room, and only then do they rise.
+    // While it slides away it holds the talk where it stood, so a question that was there already ended up behind the field, 3 of
+    // 3 times (OnePlus, 27 Dec). `dismiss` is done when the keyboard is really gone; React Native's own event says so when it starts to go
+    if (met && r.ok && KeyboardController.isVisible() && (r.msg.a?.offer || r.msg.a?.talk || chat.picks(r.msg.id)?.picks.length)) {
+      setTurn(chat, id, { came: r.msg.id });
+      await Promise.race([KeyboardController.dismiss(), new Promise((done) => setTimeout(done, 700))]);
+    }
     setTurn(chat, id, null);
     // the line itself says that it waits, or that it got no answer
     if (r.ok) { born.current.add(r.msg.id); if (r.msg.a?.did.length) haptic.tap(); } else if (r.later) void catchUp(s);
-    // the next question has answers to tap, or a week to look at: the keyboard gives them the room
-    if (met && r.ok && (r.msg.a?.offer || r.msg.a?.talk || chat.picks(r.msg.id)?.picks.length)) {
-      // the last answers to tap ended half under the field: the talk had come to its end while the keyboard still stood there
-      if (Keyboard.isVisible()) { const gone = Keyboard.addListener('keyboardDidHide', () => { gone.remove(); toEnd(); }); }
-      Keyboard.dismiss();
-    }
     bump(); end();
   }
   /** One line for the Coach, typed or spoken. */
   const sendLine = (v: string) => {
     if ((!v && !shot) || taking) return;
     const text = shot ? photoText(v, s.lang()) : v, photo = shot ?? undefined;
-    // no key yet and not a quick on-phone command: the words stay in the field under the key card, and go once the
-    // key is saved (they vanished without a sign before: OnePlus test pass, 13 Dec)
-    if (!s.hasKey() && (photo || !chat.canAnswerLocally(v))) { setDraft(v); setNeedKey({ then: text, photo }); toEnd(); return; }
+    // no key yet and not a quick on-phone command: the key card holds the words and sends them once the key is saved (they
+    // vanished without a sign before: OnePlus test pass, 13 Dec). They leave the field, or the next line is typed onto them
+    // (27 Dec); only beside a photo, which waits in the field too, do they stay
+    if (!s.hasKey() && (photo || !chat.canAnswerLocally(v))) { setDraft(photo ? v : ''); setHeld(null); setNeedKey({ then: text, photo }); toEnd(); return; }
+    // said something else that needs no key: the card has had its say
+    if (!s.hasKey()) setNeedKey(null);
     setDraft(''); setHeld(null); setShot(null); setPicking(false); void talkTo(text, photo);
   };
   const send = () => {
@@ -291,7 +296,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const on = {
     undo: async (m: Msg, actionId: string) => {
       const r = await chat.undoDetailed(m.id, actionId);
-      if (r !== 'none') say(t(r === 'undone' ? 'undone' : r === 'changed' ? 'undoChanged' : 'undoFailed'));
+      // the line it stood on says so by itself
+      if (r === 'undone') haptic.tap(); else if (r !== 'none') say(t(r === 'changed' ? 'undoChanged' : 'undoFailed'));
       bump();
     },
     swap: async (m: Msg, actionId: string) => {
@@ -332,7 +338,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     why: (m: Msg, note: string) => { chat.rate(m.id, 'down', note.trim() || undefined); setWhy(null); say(t('thanks')); },
   };
 
-  const msgs = chat.visibleMsgs();
+  const coming = new Set([...going.values()].flatMap((x) => x.came ?? []));
+  const msgs = chat.visibleMsgs().filter((m) => !coming.has(m.id));
   // the Coach's own hello to someone new: the way to bring in old data stays under it
   const empty = !msgs.length || (msgs.length === 1 && msgs[0].a?.first === 'hello'), greeted = empty && !!msgs.length;
   const meeting = !s.demo && chat.meeting;
@@ -457,7 +464,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
         {/* somebody new meets the first question and nothing else: no key, no file. Their data is one tap away for who has it */}
         {greeted && noData && !going.size && !needKey && (back
           ? <DataCard s={s} ink={ink} fill={fill} say={say} onDone={() => { setBack(false); bump(); toEnd(); }} />
-          : <View style={{ flexDirection: 'row' }}><Pill label={t('usedBefore')} ink={ink} fill={fill} onPress={() => { setBack(true); toEnd(); }} /></View>)}
+          : <View style={[st.ways, { marginTop: -12 }]}><Way label={t('usedBefore')} ink={ink} onPress={() => { setBack(true); toEnd(); }} /></View>)}
         {empty && !greeted && ready && !needKey && (!s.hasKey()
           ? <KeyCard s={s} ink={ink} fill={fill} onSaved={(then) => { say(t('keySet')); bump(); if (then) void talkTo(then); }} />
           : noData
@@ -476,7 +483,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
  */
 function Waiting({ turn, canStop, ink, fill, t, onStop }: { turn: Turn; canStop: boolean; ink: Ink; fill: Fill; t: T; onStop: () => void }) {
   const [since, setSince] = useState(0);
-  useEffect(() => { const a = setTimeout(() => setSince(1), 150), b = setTimeout(() => setSince(2), 3000); return () => { clearTimeout(a); clearTimeout(b); }; }, []);
+  const came = !!turn.came;
+  useEffect(() => { if (came) return; const a = setTimeout(() => setSince(1), 150), b = setTimeout(() => setSince(2), 3000); return () => { clearTimeout(a); clearTimeout(b); }; }, [came]);
   if (!since) return null;
   const said = turn.wait === 'big' ? t('bigWait') : turn.wait === 'still' ? t('stillWait') : turn.foods?.length ? cap(turn.foods.join(', ')) : '';
   return (
@@ -544,8 +552,8 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   const parts = cardText(m).split(/\n{2,}/).filter((p) => p.trim());
   const step = (i: number) => Math.min(i, 10) * 90;
   const after = step(parts.length);
-  // what they just said themselves needs no line; several changes each have their own Undo beside them
-  const did = a.did.filter((d) => !d.quiet), undoable = did.filter((d) => !d.undone && !d.gone), beside = undoable.length > 1;
+  // what they just said themselves needs no line; several changes each have their own Undo beside them, and it stays there when another is taken back
+  const did = a.did.filter((d) => !d.quiet), undoable = did.filter((d) => !d.undone && !d.gone), beside = did.filter((d) => !d.gone).length > 1;
   // what was logged stands above a question of the first talk: the question is last, right over its answers to tap
   const asks = !!a.ask && a.ask !== 'done' && a.ask !== 'later';
   const receipts = did.map((d) => (
@@ -602,7 +610,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
       {tools && <Rise on={rise} delay={after + 60} style={st.tools}>
         {!beside && undoable.map((d) => <Pill key={d.actionId} label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
         {a.did.map((d) => d.swap && !d.undone && !d.gone && <Pill key={`${d.actionId}~`} label={t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked')} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
-        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : offerLabel(a.offer.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
+        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : offerLabel(a.offer.label, a.lang ?? s.lang(), a.offer.proposal.name)} ink={ink} onPress={() => on.apply(m)} />}
         {a.open && <Pill solid={!!a.talk?.end || a.first === 'start:go'} label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}
         {canThinkDeeper && (
           <Pill solid={a.fellBack} label={t('thinkDeeper')} ink={ink} onPress={() => on.thinkDeeper(m)} />
@@ -632,15 +640,31 @@ function Picks({ q, ink, fill, onSay }: { q: NonNullable<ReturnType<Session['cha
   // in the language of the question, which is the one they write in
   const [on, setOn] = useState<string[]>([]), w = CHAT_WORDS[q.lang];
   const tap = (x: string) => (q.many && x !== q.none ? setOn((was) => (was.includes(x) ? was.filter((y) => y !== x) : [...was, x])) : onSay(x));
+  const several = q.many && q.picks.length > 0;
+  // nothing comes or goes while they choose: Send stands there from the start, pale until there is something to send, and the
+  // ways out are words, not one more answer (OnePlus, 27 Dec: nine equal pills, and the page jumped at every choice)
   return (
     <Rise style={{ gap: 12 }}>
+      {several && <Text style={[st.small, { color: ink.ink, marginLeft: 4 }]}>{w.several}</Text>}
       {q.picks.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{q.picks.map((x) => <Pill key={x} label={x} solid={on.includes(x)} ink={ink} fill={fill} onPress={() => tap(x)} />)}</View>}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {on.length > 0 ? <Pill solid label={w.send} ink={ink} onPress={() => onSay(q.picks.filter((x) => on.includes(x)).join(', '))} /> : <Pill label={w.skipIt} ink={ink} fill={fill} onPress={() => onSay(w.skipIt)} />}
-        {q.start && !on.length && <Pill label={w.justStart} ink={ink} fill={fill} onPress={() => onSay(w.justStart)} />}
+      {several && (
+        <Press label={w.send} onPress={() => { if (on.length) onSay(q.picks.filter((x) => on.includes(x)).join(', ')); }}
+          style={[st.pill, st.sendAll, { backgroundColor: on.length ? ink.button : ink.track }]}>
+          <Text style={[st.label, { color: on.length ? ink.buttonInk : ink.soft }]}>{w.send}</Text>
+          <Icon name="send" color={on.length ? ink.buttonInk : ink.soft} size={18} />
+        </Press>
+      )}
+      <View style={st.ways}>
+        <Way label={w.skipIt} ink={ink} onPress={() => onSay(w.skipIt)} />
+        {q.start && <Way label={w.justStart} ink={ink} onPress={() => onSay(w.justStart)} />}
       </View>
     </Rise>
   );
+}
+
+/** A way past a question: words to tap, so it never reads as one of the answers. */
+function Way({ label, ink, onPress }: { label: string; ink: Ink; onPress: () => void }) {
+  return <Press label={label} onPress={onPress} style={st.way}><Text style={[st.label, { color: ink.ink }]}>{label}</Text></Press>;
 }
 
 function Why({ ink, t, onSave }: { ink: Ink; t: T; onSave: (note: string) => void }) {
@@ -671,6 +695,7 @@ function KeyCard({ s, ink, fill, then, onSaved }: { s: Session; ink: Ink; fill: 
   const { t } = s;
   const [k, setK] = useState('');
   const [bad, setBad] = useState('');
+  const waits = then && saidWith(then);
   const save = async () => {
     const v = k.trim();
     // the same field takes the Brave Search key that turns web search on (they start with BSA)
@@ -684,6 +709,7 @@ function KeyCard({ s, ink, fill, then, onSaved }: { s: Session; ink: Ink; fill: 
     <Rise style={[st.card, fill, { gap: 12 }]}>
       <Text style={[st.h, { color: ink.ink }]}>{t('keyT')}</Text>
       <Text style={[st.body, { color: ink.ink }]}>{t('keyP')}</Text>
+      {!!waits && <Text numberOfLines={3} style={[st.small, { color: ink.soft }]}>{t('keyThen').replace('{x}', () => waits)}</Text>}
       <TextInput value={k} onChangeText={(x) => { setK(x); setBad(''); }} secureTextEntry autoCapitalize="none" autoCorrect={false} spellCheck={false}
         placeholder={t('keyIn')} placeholderTextColor={ink.soft} accessibilityLabel={t('keyH')} onSubmitEditing={() => void save()}
         style={[st.field, { color: ink.ink, backgroundColor: ink.track }]} />
@@ -865,6 +891,10 @@ const st = StyleSheet.create({
   chip: { fontFamily: F.medium, fontSize: 12, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 8 },
   tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  /** as wide as the answers together, with the arrow of the field's own button: it can't be taken for one of them */
+  sendAll: { flexDirection: 'row', gap: 8, borderRadius: 22 },
+  ways: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
+  way: { minHeight: 44, paddingHorizontal: 4, justifyContent: 'center' },
   pill: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   field: { minHeight: 46, borderRadius: 16, paddingHorizontal: 14, fontFamily: F.regular, fontSize: 16 },

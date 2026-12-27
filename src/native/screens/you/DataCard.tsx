@@ -4,9 +4,9 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { TYPE, useLook } from '../../ui/theme';
 import type { Engine } from '../../../engine/engine';
-import { lastBroughtIn, type BackupPlan } from '../../../engine/backupFile';
+import { askTakeBack, lastBroughtIn, lastTakenBack, type BackupPlan } from '../../../engine/backupFile';
 import { appEngine } from '../../data/db';
-import { bringFileIn, forgetTold, pickBackup, readFile, shareBackup, takeFileBack, tellIfCutShort, useBringing, type Told } from '../../data/backups';
+import { bringFileIn, forgetTold, pickBackup, putFileBack, readFile, shareBackup, takeFileBack, tellIfCutShort, useBringing, type Told } from '../../data/backups';
 import { pickBackupFolder, readCopy, setAutoBackup, useAutoBackupState, type Copy } from '../../data/autoBackup';
 import { folderLabel } from '../../../engine/autoBackup';
 import { deviceTz, momentWords } from '../../../engine/time';
@@ -24,10 +24,12 @@ export function DataCard() {
   /** about the file being looked at, or the backup just saved; never about the one brought in */
   const [lines, setLines] = useState<string[]>([]);
   const { busy, told } = useBringing();
+  /** the question before a file is taken back: how much goes, and what stays. One tap took back a year (OnePlus, 25 Dec) */
+  const [ask, setAsk] = useState<{ id: string; title: string; lines: string[] } | null>(null);
   // a new choice drops the old preview at once, and only the latest choice may show one (Codex, 3 Dec: a slow second
   // choice left the first one's "Bring it in" on screen, and it brought in the first file)
   const choice = useRef(0);
-  const clear = () => { setPlan(null); setLines([]); return ++choice.current; };
+  const clear = () => { setPlan(null); setLines([]); setAsk(null); return ++choice.current; };
   const choose = (load: () => Promise<BackupPlan | null>) => {
     if (busy) return;
     const n = clear();
@@ -54,15 +56,23 @@ export function DataCard() {
   // the last file brought in and its Undo: they stay until another is brought in, whatever is looked at meanwhile. Opened
   // again, the page says it from the data itself, so it is true however the last one ended; taken back elsewhere, it goes
   const inStill = (id: string) => !e?.actions().find((a) => a.id === id)?.undoneBy;
-  const was = e && !told ? lastBroughtIn(e.actions(), Date.now() - NAMED_MS) : undefined;
-  const last: Told | null = told ? (told.undo && !inStill(told.undo) ? null : told) : was ? { lines: [`Brought in ${dayAndTime(was.at)}: ${was.label}`], undo: was.id } : null;
+  const from = Date.now() - NAMED_MS, was = e && !told ? lastBroughtIn(e.actions(), from) : undefined, gone = e && !told ? lastTakenBack(e.actions(), from) : undefined;
+  const last: Told | null = told ? ((told.undo && !inStill(told.undo)) || (told.again && !inStill(told.again.undo)) ? null : told)
+    : gone ? { lines: [`Taken back ${dayAndTime(gone.undo.at)}: ${gone.file.label}`], again: { undo: gone.undo.id, file: gone.file.id } }
+    : was ? { lines: [`Brought in ${dayAndTime(was.at)}: ${was.label}`], undo: was.id } : null;
+  // it is asked with what is true now; when there is nothing left to take back, the answer says so
+  const askFirst = (id: string) => {
+    if (!e || busy) return;
+    const n = clear();
+    askTakeBack(e, id).then((q) => { if (n !== choice.current) return; if (q) setAsk({ id, ...q }); else void takeFileBack(e, id); }, (err) => { if (n === choice.current) fail(err); });
+  };
 
   return (
     <View style={{ gap: 10 }}>
       <Text style={styles.h}>Your data</Text>
       <Text style={styles.small}>{e ? `${countOf(e.allRecords().filter((r) => !r.deleted).length, 'record')} on this phone` : 'Opening…'}</Text>
       {busy ? (
-        <View accessible accessibilityLiveRegion="polite" style={[styles.button, styles.quiet, styles.wide]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>{busy === 'in' ? 'Bringing it in…' : 'Taking it back…'}</Text></View>
+        <View accessible accessibilityLiveRegion="polite" style={[styles.button, styles.quiet, styles.wide]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>{busy === 'in' ? 'Bringing it in…' : busy === 'back' ? 'Taking it back…' : 'Putting it back…'}</Text></View>
       ) : (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Press label="Bring in a backup" onPress={pick} style={styles.button}><Text style={styles.buttonText}>Bring in a backup</Text></Press>
@@ -78,9 +88,21 @@ export function DataCard() {
       )}
       {!busy && lines.map((l, i) => <Text key={i} style={styles.small}>{l}</Text>)}
       {/* never beside another file's preview: Undo must be about the lines it stands with */}
-      {last && !plan && !busy && (
+      {/* the question stands where Undo was and its buttons under it, so a second tap in the same place answers nothing */}
+      {ask && !plan && !busy && (
         <>
-          {!!last.undo && <Press label="Undo" onPress={() => { if (e) void takeFileBack(e, last.undo!); }} style={[styles.button, styles.quiet, styles.wide]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Undo</Text></Press>}
+          <Text accessibilityLiveRegion="polite" style={styles.h}>{ask.title}</Text>
+          {ask.lines.map((l, i) => <Text key={i} style={styles.small}>{l}</Text>)}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Press label="Keep it" onPress={clear} style={styles.button}><Text style={styles.buttonText}>Keep it</Text></Press>
+            <Press label="Take it back" onPress={() => { clear(); if (e) void takeFileBack(e, ask.id); }} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Take it back</Text></Press>
+          </View>
+        </>
+      )}
+      {last && !ask && !plan && !busy && (
+        <>
+          {!!last.undo && <Press label="Undo" onPress={() => askFirst(last.undo!)} style={[styles.button, styles.quiet, styles.wide]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Undo</Text></Press>}
+          {!!last.again && <Press label="Put it back" onPress={() => { if (e) void putFileBack(e, last.again!); }} style={[styles.button, styles.quiet, styles.wide]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Put it back</Text></Press>}
           {last.lines.map((l, i) => <Text key={i} style={styles.small}>{l}</Text>)}
         </>
       )}

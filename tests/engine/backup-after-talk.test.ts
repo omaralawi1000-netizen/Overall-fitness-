@@ -157,10 +157,18 @@ describe('the Coach\'s conversation from a file', () => {
     expect(texts(kept)).toEqual(['How was my week?']);
     expect(kept.get<Talk>(CHAT_KEYS.talk, newTalk()).met).toMatchObject({ done: true });
     expect(past(kept).map((m) => m.text)).toEqual(expect.arrayContaining(['Lose fat']));
-    expect(talkBack(kept, 'another', CHAT_KEYS.msgs)).toBe(false);
-    expect(talkBack(kept, 'r1', CHAT_KEYS.msgs)).toBe(true);
+    expect(talkBack(kept, 'another', CHAT_KEYS.msgs, 'before', now)).toBe(false);
+    const inTalk = kept.get<Talk>(CHAT_KEYS.talk, newTalk());
+    expect(talkBack(kept, 'r1', CHAT_KEYS.msgs, 'file', now)).toBe(false);
+    expect(talkBack(kept, 'r1', CHAT_KEYS.msgs, 'before', now + 1)).toBe(true);
     expect(texts(kept)).toEqual(was);
     expect(kept.get<Talk>(CHAT_KEYS.talk, newTalk())).toEqual(talk);
+    // the file put back in, and taken back once more: its talk goes along each time
+    expect(talkBack(kept, 'r1', CHAT_KEYS.msgs, 'before', now + 2)).toBe(false);
+    expect(talkBack(kept, 'r1', CHAT_KEYS.msgs, 'file', now + 2)).toBe(true);
+    expect([texts(kept), kept.get<Talk>(CHAT_KEYS.talk, newTalk())]).toEqual([['How was my week?'], inTalk]);
+    expect(talkBack(kept, 'r1', CHAT_KEYS.msgs, 'before', now + 3)).toBe(true);
+    expect(texts(kept)).toEqual(was);
   });
 
   it('never over a talk of their own; and what they wrote in it since keeps it in, Undo or not', () => {
@@ -171,7 +179,7 @@ describe('the Coach\'s conversation from a file', () => {
     const empty = store().kept;
     expect(talkIn(empty, theirs, keys, { first: true, by: 'r1', at: 10 })).toBe('in');
     empty.put(CHAT_KEYS.msgs, [...empty.get<Msg[]>(CHAT_KEYS.msgs, []), { id: 'y', role: 'me', text: 'And today?', at: 20 }]);
-    expect(talkBack(empty, 'r1', CHAT_KEYS.msgs)).toBe(false);
+    expect(talkBack(empty, 'r1', CHAT_KEYS.msgs, 'before', 30)).toBe(false);
     expect(texts(empty)).toEqual(['How was my week?', 'And today?']);
   });
 });
