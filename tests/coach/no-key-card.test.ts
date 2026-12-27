@@ -172,6 +172,10 @@ describe('their own food first', () => {
     expect(r.did[0]).toContain('Skyr natural');
     const once = await phone({ gym: false, seed: [eaten(1, 'Skyr natural', 126, 22, 8)] });
     expect((await once.say('200 g skyr')).did[0]).toContain('Skyr, 0.2 % fat');
+    // the app's own skyr, logged three times by the Coach before, doesn't stand in the way of the one they eat most
+    const both = await phone({ gym: false, seed: [1, 2, 3, 4, 5].map((i) => eaten(i, 'Skyr natural', 126, 22, 8)) });
+    for (const x of ['100 g skyr 0.2 %', '110 g skyr 0.2 %', '120 g skyr 0.2 %']) { await both.say(x); both.c.tick(3_600_000); }
+    expect((await both.say('200 g skyr')).did[0]).toContain('Skyr natural');
     // another food that only shares the word is never it: twice the calories
     const other = await phone({ gym: false, seed: [1, 2, 3, 4].map((i) => eaten(i, 'Skyr vanilla', 260, 18, 40)) });
     expect((await other.say('200 g skyr')).did[0]).toContain('Skyr, 0.2 % fat');

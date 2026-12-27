@@ -29,7 +29,8 @@ import { asGuest, privateTurn } from './privacy';
 import type { Tier } from './route';
 import { FOOD_HELPER } from './brains';
 import { undoesLine } from './local-log';
-import { quickQuestion, weighedRaw, type QuickAsk } from './quick-log';
+import { onlyRaw, quickQuestion, weighedRaw, type QuickAsk } from './quick-log';
+import { weighedAs } from './unread';
 import { localCoachReply, more, newTalk, onlyLogs, refreshMemoryContext, send, setsRight, type Answer, type Ask, type Talk } from './send';
 import type { FoodLookup } from './food-lookup';
 import type { Passage, Searcher } from './search';
@@ -44,7 +45,7 @@ export const CHAT_KEYS = { talk: 'a2:coach.talk', msgs: 'a2:coach.msgs', spend: 
 export const COACH_SEARCHES_A_DAY = 10;
 
 /** The same foods weighed the other way round, one tap away: what to log instead, what it was, and when it was eaten. */
-export interface Swap { to: 'raw' | 'cooked'; p: Proposal; back: Proposal; at: number }
+export interface Swap { to: 'raw' | 'cooked'; p: Proposal; back: Proposal; at: number; /** the foods it is about, when it isn't all of them */ only?: string }
 
 /** An answer as kept on screen and between opens: what it said, did and offered, and what a thumbs-down case needs. */
 export interface Card {
@@ -426,6 +427,28 @@ export function coachChat(o: ChatOptions) {
     return photo && { ...photo, fresh: !msgs.slice(msgs.indexOf(m) + 1, of ? msgs.indexOf(cur!) + 1 : undefined).some((x) => x.role === 'co') };
   };
 
+  /** The weights of a logged line meant raw instead of cooked, or back: the new entry takes the old one's place, time and Undo. */
+  const swap = (id: string, actionId: string): Promise<'swapped' | 'changed' | 'failed' | 'none'> =>
+    once(`${id}:undo:${actionId}`, 'none' as const, async () => {
+      const m = msgs.find((x) => x.id === id), d = m?.a?.did.find((x) => x.actionId === actionId), s = d?.swap;
+      if (!d || !s || d.undone || d.gone) return 'none' as const;
+      const e = o.engine(), env = { now: s.at, tz: o.tz(), lang: m!.a!.lang ?? o.lang() };
+      const c = check(s.p, 'command', { records: e.allRecords(), ...env });
+      if (!c.ok) return 'failed' as const;
+      // the new one first: whatever goes wrong halfway, what he ate stays in the log
+      const r = await apply(e, c, newId('swap'), env);
+      if (!('did' in r)) return 'failed' as const;
+      const gone = await e.undo(actionId, { source: 'coach' });
+      if (gone.status !== 'saved') { await e.undo(r.did.actionId, { source: 'coach' }); return gone.status === 'conflict' ? 'changed' as const : 'failed' as const; }
+      const i = talk.lastActions?.indexOf(actionId) ?? -1;
+      if (i >= 0) talk.lastActions![i] = r.did.actionId;
+      Object.assign(d, { actionId: r.did.actionId, label: r.did.label, swap: { ...s, to: s.to === 'raw' ? 'cooked' : 'raw', p: s.back, back: s.p } });
+      tapped(`The person tapped that it was weighed ${s.to}. Now: ${d.label}.`, `Personen trykkede, at det blev vejet ${s.to === 'raw' ? 'råt' : 'tilberedt'}. Nu: ${d.label}.`);
+      refreshMemoryContext(talk, e, todayKey());
+      keep();
+      return 'swapped' as const;
+    });
+
   const runAnswer = async (
     text: string,
     onTier?: (tier: Tier, model: string) => void,
@@ -439,6 +462,15 @@ export function coachChat(o: ChatOptions) {
       : [...msgs].reverse().find((x) => x.role === 'me' && x.waiting);
     const talking = own ?? talk;
     if (!own && pendingMe) settle(pendingMe);
+    // "weighed raw", typed under foods that have that button: the same as the tap, for all of them
+    const to = own || pendingMe?.photo ? undefined : weighedAs(text), over = to && msgs.filter((x) => x.role === 'co' && x.a?.first !== 'swap').at(-1), swaps = over && over.a?.did.find((d) => d.swap?.to === to && !d.undone && !d.gone);
+    if (over && swaps && (await swap(over.id, swaps.actionId)) === 'swapped') {
+      if (activeAbort === controller) activeAbort = null;
+      if (pendingMe) { delete pendingMe.waiting; delete pendingMe.later; delete pendingMe.failed; }
+      talk.convo.push({ role: 'person', text });
+      const what = swaps.label.replace(/^(?:logged|loggede)\s+/iu, '');
+      return { ok: true, msg: says(tongue() === 'da' ? `Rettet: ${what}` : `Changed: ${what}`, 'swap'), redraw: [over.id] };
+    }
     // his line before this one isn't logged yet: "undo" is about that one, and "no, 300 g" about nothing before it
     const before = !own && pendingMe ? lineBefore(pendingMe) : undefined, open = before && (before.later || (before.failed && toLog(before))) ? before : undefined;
     if (open) { talk.lastDid = []; delete talk.lastActions; }
@@ -519,7 +551,7 @@ export function coachChat(o: ChatOptions) {
       a: {
         tier: a.tier, model: a.model, said: a.transient ? retainedWithdrawalText(text) : text,
         earlier: a.transient ? [] : earlier, facts: a.transient ? '' : renderFacts(a.sheet),
-        did: a.shown.did.map((d) => { const raw = weighedRaw(d.proposal, text, records, now()); return { actionId: d.actionId, label: muted && setsTime(d.proposal) ? `${d.label}, ${lang === 'da' ? 'når notifikationer er slået til' : 'once notifications are on'}` : d.label, ...undoes(d.proposal), ...(raw ? { swap: { to: 'raw' as const, p: raw, back: d.proposal, at: said } } : {}), ...(phone && meeting && kept(d.proposal) ? { quiet: true as const } : {}) }; }),
+        did: a.shown.did.map((d) => { const raw = weighedRaw(d.proposal, text, records, now()); return { actionId: d.actionId, label: muted && setsTime(d.proposal) ? `${d.label}, ${lang === 'da' ? 'når notifikationer er slået til' : 'once notifications are on'}` : d.label, ...undoes(d.proposal), ...(raw ? { swap: { to: 'raw' as const, p: raw, back: d.proposal, at: said, ...((only) => (only ? { only } : {}))(onlyRaw(d.proposal, raw, records, now(), lang)) } } : {}), ...(phone && meeting && kept(d.proposal) ? { quiet: true as const } : {}) }; }),
         ...(drawn ? { talk: drawn } : {}),
         // the end of it leads to where it begins
         ...(drawn?.end && !a.shown.open ? { open: drawn.week ? 'home' as const : 'routines' as const } : {}),
@@ -710,27 +742,7 @@ export function coachChat(o: ChatOptions) {
       return done;
     },
 
-    /** The weights of a logged line meant raw instead of cooked, or back: the new entry takes the old one's place, time and Undo. */
-    swap: (id: string, actionId: string): Promise<'swapped' | 'changed' | 'failed' | 'none'> =>
-      once(`${id}:undo:${actionId}`, 'none' as const, async () => {
-        const m = msgs.find((x) => x.id === id), d = m?.a?.did.find((x) => x.actionId === actionId), s = d?.swap;
-        if (!d || !s || d.undone || d.gone) return 'none' as const;
-        const e = o.engine(), env = { now: s.at, tz: o.tz(), lang: m!.a!.lang ?? o.lang() };
-        const c = check(s.p, 'command', { records: e.allRecords(), ...env });
-        if (!c.ok) return 'failed' as const;
-        // the new one first: whatever goes wrong halfway, what he ate stays in the log
-        const r = await apply(e, c, newId('swap'), env);
-        if (!('did' in r)) return 'failed' as const;
-        const gone = await e.undo(actionId, { source: 'coach' });
-        if (gone.status !== 'saved') { await e.undo(r.did.actionId, { source: 'coach' }); return gone.status === 'conflict' ? 'changed' as const : 'failed' as const; }
-        const i = talk.lastActions?.indexOf(actionId) ?? -1;
-        if (i >= 0) talk.lastActions![i] = r.did.actionId;
-        Object.assign(d, { actionId: r.did.actionId, label: r.did.label, swap: { ...s, to: s.to === 'raw' ? 'cooked' : 'raw', p: s.back, back: s.p } });
-        tapped(`The person tapped that it was weighed ${s.to}. Now: ${d.label}.`, `Personen trykkede, at det blev vejet ${s.to === 'raw' ? 'råt' : 'tilberedt'}. Nu: ${d.label}.`);
-        refreshMemoryContext(talk, e, todayKey());
-        keep();
-        return 'swapped' as const;
-      }),
+    swap,
 
     /**
      * Re-run the question behind an earlier answer on the `big` tier (Opus high effort). Only ever runs when the person

@@ -28,8 +28,16 @@ export function alike(a: Food, b: Food): boolean {
   return (['protein', 'carbs', 'fat'] as const).every((k) => a.per100[k] !== undefined && b.per100[k] !== undefined && Math.abs(a.per100[k]! - b.per100[k]!) <= 3);
 }
 const allWords = (f: Food) => tokens([f.name, f.nameEn, ...(f.words ?? [])].join(' ')).filter((w) => w.length > 2);
-/** The same for a food of their own ("Rice, cooked" from old Aven): what the cooked one it is as good as was before. */
+/** The same for a food of their own ("Rice, cooked" from old Aven): what the cooked one it is as good as was before. Their numbers may
+ * be a good way off the app's (rice takes more or less water), as long as they are nearer to the cooked one than to the raw one. */
 export function rawLike(food: Food): Food | undefined {
-  const own = allWords(food), at = PAIRS.find(([id]) => { const f = foodById(id); return f && alike(food, f) && allWords(f).some((w) => own.includes(w)); });
-  return rawOf(food.id) ?? (at && !/(?<!\p{L})(?:raw|dry|rå|råt|tør)(?!\p{L})/iu.test(food.name) ? rawOf(at[0]) : undefined);
+  const own = allWords(food), kcal = food.per100.kcal;
+  if (rawOf(food.id)) return rawOf(food.id);
+  if (!kcal || /(?<!\p{L})(?:raw|dry|uncooked|rå|råt|tør|tørre)(?!\p{L})/iu.test(food.name)) return;
+  const near = PAIRS.flatMap(([id, other]) => {
+    const f = foodById(id), raw = foodById(other), shared = f ? allWords(f).filter((w) => own.includes(w)).length : 0, k = f?.per100.kcal, r = raw?.per100.kcal;
+    if (!f || !k || !r || !shared || f.basis !== food.basis || Math.abs(kcal - k) > 0.3 * k || Math.abs(kcal - k) > Math.abs(kcal - r)) return [];
+    return (['protein', 'carbs', 'fat'] as const).every((m) => food.per100[m] === undefined || Math.abs(food.per100[m]! - (f.per100[m] ?? 0)) <= 9) ? [{ id, shared, off: Math.abs(kcal - k) }] : [];
+  }).sort((a, b) => b.shared - a.shared || a.off - b.off)[0];
+  return near && rawOf(near.id);
 }

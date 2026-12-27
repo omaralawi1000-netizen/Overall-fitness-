@@ -624,7 +624,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
       )}
       {tools && <Rise on={rise} delay={after + 60} style={st.tools}>
         {!beside && undoable.map((d) => <Pill key={d.actionId} label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
-        {a.did.map((d) => d.swap && !d.undone && !d.gone && <Pill key={`${d.actionId}~`} label={t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked')} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
+        {a.did.map((d) => d.swap && !d.undone && !d.gone && <Pill key={`${d.actionId}~`} label={((w) => (d.swap!.only ? `${d.swap!.only}: ${w.toLowerCase()}` : w))(t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked'))} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
         {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : offerLabel(spaced(a.offer.label), a.lang ?? s.lang(), a.offer.proposal.name)} ink={ink} onPress={() => on.apply(m)} />}
         {a.open && <Pill solid={!!a.talk?.end || a.first === 'start:go'} label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}
         {canThinkDeeper && (

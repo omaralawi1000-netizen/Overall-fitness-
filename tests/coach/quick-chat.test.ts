@@ -152,6 +152,27 @@ describe('weighed raw or cooked, in one tap', () => {
     expect(now).toHaveLength(2);
     for (const x of now) expect(x.name).toMatch(/raw|rå|dry|tør|ukogt/iu);
   });
+  it('takes their own rice along when its numbers are a good way off, and "weighed raw" typed does the same as the tap', async () => {
+    const s = await setup();
+    await s.e.commit({ type: 'seed', label: 'Seed', source: 'system', ops: [1, 2, 3, 4].map((i) => ({ op: 'create', record: { id: `f${i}`, kind: 'food', day: `2026-10-${20 + i}`, at: s.c.now() - i * 86_400_000, tz: TZ, name: 'Jasmine rice', grams: 200,
+      portion: { amount: 200, unit: 'g' }, meal: 'dinner', nutrients: { kcal: 310, protein: 6, carbs: 68, fat: 0.6 }, dataSource: 'user', estimated: false } })) as never });
+    const r = await s.say('200 g jasmine rice and 150 g chicken').answer;
+    if (!r.ok) throw new Error(r.error);
+    expect(r.msg.a!.did[0].swap).toMatchObject({ to: 'raw' });
+    expect(r.msg.a!.did[0].swap!.only).toBeUndefined();
+    const x = await s.say('weighed raw').answer;
+    expect(x.ok && x.msg.text).toMatch(/^Changed: 200 g .*(?:raw|dry).* \+ 150 g .*raw/iu);
+    const now = s.eaten().filter((f) => f.day === '2026-11-02');
+    expect(now).toHaveLength(2);
+    expect(s.coached()).toBe(0);
+    // and back
+    await s.say('it was cooked').answer;
+    expect(s.eaten().filter((f) => f.day === '2026-11-02').some((f) => /raw|rå|dry|tør|ukogt/iu.test(f.name))).toBe(false);
+  });
+  it('says which food it changes when it isn’t all of them', async () => {
+    const s = await setup(), r = await s.say('200 g skyr and 200 g chicken breast').answer;
+    expect(r.ok && r.msg.a!.did[0].swap?.only).toMatch(/^Chicken breast$/u);
+  });
   it.each(['250 g cooked rice', '250 g dry rice', '200 g skyr', '3 eggs'])('is not offered for: %s', async (line) => {
     const s = await setup(), r = await s.say(line).answer;
     expect(r.ok && r.msg.a!.did).toHaveLength(1);

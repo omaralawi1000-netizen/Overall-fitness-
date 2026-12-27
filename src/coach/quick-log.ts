@@ -196,3 +196,9 @@ export function weighedRaw(p: Proposal, text: string, records: AnyRecord[], now:
   const items = p.items.map((i) => { const food = i.qty.unit === 'g' && !i.usual && !i.estimated ? foodAnywhere(i.foodId, records, now) : undefined, raw = food && rawLike(food); return raw ? { ...i, foodId: raw.id } : i; });
   return items.some((x, i) => x !== p.items[i]) ? { ...p, items } : undefined;
 }
+/** Which of them that is, when it isn't all: "Chicken breast", so nobody thinks the rice changed with it. */
+export function onlyRaw(p: Proposal, raw: Proposal, records: AnyRecord[], now: number, lang: 'en' | 'da'): string | undefined {
+  if (p.name !== 'log_foods' || raw.name !== 'log_foods') return;
+  const changed = p.items.filter((i, at) => i.foodId !== raw.items[at]?.foodId).flatMap((i) => foodAnywhere(i.foodId, records, now) ?? []);
+  return changed.length < p.items.length ? changed.map((f) => plainName(f, lang).split(',')[0]).join(lang === 'da' ? ' og ' : ' and ') : undefined;
+}
