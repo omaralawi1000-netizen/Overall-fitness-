@@ -20,7 +20,8 @@ Every main screen is drawn in one sketch (a web page, not the app): Home, Health
 - Files, sources, tools: shared folder `aven2/whole-app-2026-12-24/README.md` (top) and `make/src-27-test5.tgz`.
 - On his link: test 4 (passed on the OnePlus). Packed for the OnePlus, 27 Dec: test 5 = the finds of test 4, every page and pop-up side by side, one whole workout with real taps, every visible button tried for its press.
 - Rules learned: the day lasts until he has slept (04:00); one page has one look; a page is scaled with the box it grows out of; a screen comes to rest when nobody touches it; a new version goes to the OnePlus before the link; that phone allows 256 numbers in one picture program (ours stays at 210).
-- Next: the OnePlus's verdict on test 5, the link after that, then his walk through the app. Known and left: `test-5/README.md`.
+- Test 6 = ten small files over test 5: "Ask the Coach" in Food's numbers, the man whole above the finish card on low phones, a ball beside the shoes on a football day, no cut wind turbines in Settings.
+- Next: the OnePlus's verdict on test 5 (and 6), the link after that, then his walk through the app. Known and left: `test-5/README.md`.
 
 ## Session: polish step 1, the shared parts and the weight pop-up (24 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 - Omar, 24 Dec 16:15: "if I have to like weigh the scale, you know, type my kilos. It's just, scrolling and it's beautiful. Like a little pop-up", and "should we just start and I will, correct you if you do anything or maybe polish it even more." The one list for the whole polish is `docs/POLISH.md` (branch `claude/project-thread-bifair`, PR #216); this is its step 1.
