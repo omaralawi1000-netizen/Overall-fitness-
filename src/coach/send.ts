@@ -10,7 +10,9 @@ import { localAgain, localCancel, localInApp } from './local-in-app';
 import { localPlan } from './local-plan';
 import { localFeel } from './set-feel';
 import { fullSet } from './quick-sets';
-import { localSetReply, unclearSet, type SetContext } from './set-log';
+import { looseSet } from './set-words';
+import { unreadLine } from './unread';
+import { localSetReply, type SetContext } from './set-log';
 import { dismissibleCheckIns, retainedWithdrawalText, withdrawalReply } from './check-in';
 import type { Engine } from '../engine/engine';
 import type { MemoryCard } from '../engine/model';
@@ -277,9 +279,13 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   // "same again": not when the Coach just asked something. The phone's own question is answered here too
   const set = !c.noKey && mayAnswer(talk, text) ? undefined : fullSet(records, talk, text, now, today, { da: lang === 'da', noKey: c.noKey });
   if (set && 'say' in set) return set;
-  return localSetReply(records, talk, set?.text ?? text, now, lang === 'da', set?.lift)
+  const saved = localSetReply(records, talk, set?.text ?? text, now, lang === 'da', set?.lift);
+  if (saved?.actions.length) return saved;
+  // said in another way: all of it clear is saved, and one thing missing is asked for when nobody else is there to do it
+  const told = c.noKey ? looseSet(c, text) : mayAnswer(talk, text) ? undefined : looseSet(c, text, { sure: true });
+  return (told?.actions.length ? told : undefined) ?? (c.noKey ? localAgain(c, text) : undefined) ?? told ?? saved
     ?? localAgain(c, text)
-    ?? (c.noKey ? unclearSet(records, text, now, lang === 'da') : undefined)
+    ?? (c.noKey && !topic ? unreadLine(c, text) : undefined)
     // a question of theirs in the first talk, and nobody there to answer it: said plainly, never a form for a key
     ?? (c.noKey && topic && met.day === today ? { say: `${lang === 'da' ? 'Det kan jeg først svare på, når jeg er på nettet.' : 'That one I can only answer once I’m connected.'} ${askText(topic, records, met, lang === 'da' ? 'da' : 'en')}`, actions: [], ask: topic, met } : undefined);
 }

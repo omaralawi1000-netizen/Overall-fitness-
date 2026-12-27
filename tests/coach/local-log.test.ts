@@ -471,7 +471,9 @@ describe('without a key', () => {
     expect((await say('10000 ml water')).text).toMatch(/looks wrong/);
     expect((await say('I weigh about 94')).text).toMatch(/exact number/);
     // a real question still needs the Coach
-    for (const q of ['how is my training going?', 'I had a bad day', '30 g protein', 'why am I tired']) expect((await say(q)).coach, q).toBe(true);
+    for (const q of ['how is my training going?', 'I had a bad day', 'why am I tired']) expect((await say(q)).coach, q).toBe(true);
+    // about food, with the food missing: asked for (OnePlus, 27 Dec)
+    expect((await say('30 g protein')).text).toMatch(/^What food was it\?/);
   });
 });
 

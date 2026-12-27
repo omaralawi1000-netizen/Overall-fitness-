@@ -171,7 +171,7 @@ export function parseWorkoutText(text: string): { rows: WorkoutRow[]; unread: st
 const LIFT_ALIASES: Record<string, string> = {
   bench: 'barbell bench press', 'bench press': 'barbell bench press', baenkpres: 'barbell bench press', baenk: 'barbell bench press', 'flat bench': 'barbell bench press',
   rdl: 'romanian deadlift', rdls: 'romanian deadlift', 'romanian deadlifts': 'romanian deadlift', 'rumaensk dodloft': 'romanian deadlift',
-  'pull up': 'pull-up', 'pull ups': 'pull-up', pullup: 'pull-up', pullups: 'pull-up', 'pull-ups': 'pull-up', pullop: 'pull-up', pullops: 'pull-up',
+  'pull up': 'pull-up', 'pull ups': 'pull-up', pullup: 'pull-up', pullups: 'pull-up', 'pull-ups': 'pull-up', pullop: 'pull-up', pullops: 'pull-up', kropshaevning: 'pull-up', kropshaevninger: 'pull-up',
   'chin up': 'chin-up', 'chin ups': 'chin-up', chinup: 'chin-up', chinups: 'chin-up', 'chin-ups': 'chin-up',
   squat: 'back squat', squats: 'back squat', 'barbell squat': 'back squat', knaeboj: 'back squat',
   ohp: 'overhead press', 'military press': 'overhead press', 'shoulder press': 'overhead press', skulderpres: 'overhead press',
@@ -181,7 +181,7 @@ const LIFT_ALIASES: Record<string, string> = {
   'baenkpres med handvaegte': 'dumbbell bench press', handvaegtsbaenkpres: 'dumbbell bench press', 'skulderpres med handvaegte': 'dumbbell shoulder press', 'knaeboj med handvaegte': 'goblet squat', 'roning med handvaegt': 'one arm dumbbell row', 'roning med handvaegte': 'one arm dumbbell row',
   'skull crusher': 'skullcrusher', 'skull crushers': 'skullcrusher', skullcrushers: 'skullcrusher',
   ran: 'run', running: 'run', jog: 'run', jogged: 'run', jogging: 'run', lob: 'run', walked: 'walk', gaatur: 'walk', 'went for a run': 'run',
-  'push up': 'push-up', 'push ups': 'push-up', pushup: 'push-up', pushups: 'push-up', 'press ups': 'push-up', armbojning: 'push-up', armbojninger: 'push-up',
+  'push up': 'push-up', 'push ups': 'push-up', pushup: 'push-up', pushups: 'push-up', 'press ups': 'push-up', armbojning: 'push-up', armbojninger: 'push-up', armstraekning: 'push-up', armstraekninger: 'push-up',
   cycled: 'cycling', biked: 'cycling', cycling: 'cycling', 'bike ride': 'cycling', rowed: 'rowing machine', rowing: 'rowing machine',
   dodloft: 'deadlift', 'dead lift': 'deadlift', deadlifts: 'deadlift',
 };
@@ -213,7 +213,7 @@ export function matchExercises(query: string, pool: CatalogExercise[] = CATALOG,
       // the whole name beside its gear is that lift; a part of it ("dumbbell lunge": walking, reverse or lateral) is only close
       else if (bare.length && bare.length < q.length && bare.every((t) => nt.some((x) => same(x, t)))) best = Math.max(best, bare.length === nt.length ? 0.6 : 0.5);
       else {
-        const hit = q.filter((t) => nt.some((x) => x.startsWith(t) || t.startsWith(x))).length;
+        const hit = q.filter((t) => nt.some((x) => x.startsWith(t) || (x.length > 2 && t.startsWith(x)))).length;
         if (hit) best = Math.max(best, (hit / q.length) * 0.55);
       }
     }

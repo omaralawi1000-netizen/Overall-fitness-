@@ -54,6 +54,8 @@ export function readBodyweight(text: string): BodyRead<BodyweightRead> {
   const m = s.match(new RegExp(`^${WEIGHT_CUE} (\\d+(?:\\.\\d+)?) ?(kg|kilos?|kilograms?|lbs?|pounds?)?$`));
   if (!m) return null;
   const v = Number(m[1]);
+  // "bodyweight 7" is seven reps without a belt
+  if (v < 30 && !m[2] && /^body ?weight \d/.test(s)) return null;
   const lb = !!m[2] && /^(lb|pound)/.test(m[2]);
   const kg = Math.round((lb ? displayToKg(v, 'lb') : v) * 100) / 100;
   if (!(kg >= 30 && kg <= 300)) return { ask: 'range', value: v, unit: lb ? 'lb' : 'kg' };

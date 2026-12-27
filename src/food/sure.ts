@@ -4,7 +4,7 @@
  * and the food must be the one people mean by them. What you log yourself settles the rest. Anything else is asked about.
  */
 import type { AnyRecord } from '../engine/model';
-import { alike, cookedOf } from './cooked';
+import { alike, cookedOf, rawLike } from './cooked';
 import { itemFoods } from './items';
 import { foodById } from './library';
 import { differs, measure, pickOf, readFood, type FoodPick, type Reading } from './log';
@@ -83,6 +83,8 @@ function surely(p: FoodPick, times: Map<string, number>): FoodPick {
   if (!food || top === 9 || best.some((f) => differs(f, food) || otherProtein(f, food) || !sameSize(p.row, f, food))) return ask();
   if (top && (TWO_FOODS.test(said.trim()) || (uncooked(food) && !SAYS_RAW.test(said)) || (/\smed\s/iu.test(food.name) && !/\s(?:med|with)\s/iu.test(said)))) return ask();
   const pick = pickOf(p.row, food, all.filter((f) => f !== food));
+  // "200 skyr" is grams: nobody eats two hundred of them
+  if (bareCount(pick, food) && p.row.amount >= 30) return pickOf({ ...p.row, dim: 'g' }, food, pick.alternatives);
   return bareCount(pick, food) ? { row: p.row, food, estimated: false, alternatives: pick.alternatives, problem: 'needsGrams' } : pick;
 }
 
@@ -90,9 +92,19 @@ function surely(p: FoodPick, times: Map<string, number>): FoodPick {
  * beside it. Only when the numbers are as good as the same, so it is never another food. */
 function asTheirs(p: FoodPick, usual: Usual[]): FoodPick {
   const { food } = p, said = tokens(p.row.query);
-  if (!food || p.problem || p.row.dim === 'count' || !said.length || usual.some((u) => u.food.id === food.id && u.times >= USUAL)) return p;
-  const own = usual.find((u) => u.times >= USUAL && alike(u.food, food) && said.every((w) => tokens(u.food.name).includes(w)));
-  return own ? pickOf(p.row, own.food, [food, ...p.alternatives]) : p;
+  if (!food || p.problem || p.row.dim === 'count' || !said.length) return p;
+  // the one they use most lately, twice is enough: the app's own skyr, logged a few times by the Coach, stood in the way of the one
+  // that is first under Usual (OnePlus, 27 Dec)
+  const own = usual.find((u) => u.food.id === food.id ? u.times >= USUAL : u.times > 1 && alike(u.food, food) && said.every((w) => tokens(u.food.name).includes(w)));
+  return own && own.food.id !== food.id ? pickOf(p.row, own.food, [food, ...p.alternatives]) : p;
+}
+
+/** "200 g chicken raw": the plain chicken, as it was before it was cooked. */
+function asRaw(p: FoodPick, sure: (p: FoodPick) => FoodPick): FoodPick | undefined {
+  const plain = p.row.query.replace(/[\s,]*(?<!\p{L})(?:raw|uncooked|dry|rå|råt|ukogte?|tørre|tør)(?!\p{L})[\s,]*/iu, ' ').trim();
+  if (!plain || plain === p.row.query) return;
+  const { food, problem } = sure({ ...p, row: { ...p.row, query: plain }, alternatives: readFood(`I ate 100 g ${plain}`).picks.flatMap((x) => [...(x.food ? [x.food] : []), ...x.alternatives]) }), raw = food && !problem ? rawLike(food) : undefined;
+  return raw && pickOf(p.row, raw, p.alternatives.filter((f) => f.id !== raw.id));
 }
 
 /** What was said, with a food only where there is no real doubt which one. */
@@ -100,7 +112,8 @@ export function readSurely(text: string, records: AnyRecord[], now: number): Rea
   const usual = usualFoods(records, now);
   const r = readFood(text, { boost: boostFromLog(usual), extra: foodsBeside(records, now) });
   const times = new Map(usual.map((u) => [u.food.id, u.times]));
-  return { ...r, picks: r.picks.map((p) => asTheirs(surely(p, times), usual)) };
+  const sure = (p: FoodPick) => asTheirs(surely(p, times), usual);
+  return { ...r, picks: r.picks.map((p) => sure(p)).map((p) => (p.problem === 'unsure' ? asRaw(p, sure) ?? p : p)) };
 }
 
 /** A food by its id, wherever it comes from. */

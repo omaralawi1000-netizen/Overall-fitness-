@@ -150,18 +150,14 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   // far from the plan and from what he did a moment ago: asked with a button, and a digit too many ("925") is read as the slip it is
   const mine = sessions.flatMap((s) => setsOf(records, s.id)).find((g) => g.slot.id === row.slotId)?.sets ?? [], before = mine.filter((s) => s.done && s.type === row.type && s.id !== row.id).sort((a, b) => b.done!.at - a.done!.at || b.order - a.order)[0]?.done;
   const known = [row.done, before, row.planned].filter((x) => x?.kg || x?.reps), odd = known.length ? known.map((x) => guardSet(cmd, x!)) : [guardSet(cmd, {})];
-  if (odd.every(Boolean)) {
+  // a leap from the set before, and past the plan too: 105 after 80, where 92.5 was meant (OnePlus, 27 Dec)
+  const leap = !!kg && !!before?.kg && kg > 1.25 * before.kg && kg - before.kg > 10 && kg > 1.1 * (row.planned?.kg ?? 0);
+  if (leap || odd.every(Boolean)) {
     const lang = da ? 'da' : 'en', def = exercise(records, records.flatMap((r) => (r.kind === 'slot' && r.id === row.slotId ? [r.exerciseId] : []))[0]), name = def ? exerciseName(exerciseInfo(def.id, records), lang) : '', plus = def?.logType === 'bodyweightReps';
     const last = { kg: known.find((x) => x?.kg)?.kg }, slip = kg && last.kg ? [kg / 10, kg * 10].find((x) => Math.abs(x - last.kg!) <= 0.25 * last.kg!) : undefined;
     const meant: SetLog = slip ? { ...proposal, kg: Math.round(slip * 100) / 100 } : proposal;
     if (slip) delete meant.entered;
-    return { say: slip ? (da ? `Mente du ${inWords(meant, 'da', plus)}? Dine sidste i ${name} var ${fmtNum(last.kg!, 'da', 2)} kg.` : `Did you mean ${inWords(meant, 'en', plus)}? Your last on ${name} was ${fmtNum(last.kg!, 'en', 2)} kg.`) : setDoubt({ ...proposal, at: now } as SetDone, odd.some((x) => x?.kg) ? last : {}, name, lang, 1, plus), actions: [{ how: 'offer', ...meant }] };
+    return { say: slip ? (da ? `Mente du ${inWords(meant, 'da', plus)}? Dine sidste i ${name} var ${fmtNum(last.kg!, 'da', 2)} kg.` : `Did you mean ${inWords(meant, 'en', plus)}? Your last on ${name} was ${fmtNum(last.kg!, 'en', 2)} kg.`) : setDoubt({ ...proposal, at: now } as SetDone, leap || odd.some((x) => x?.kg) ? last : {}, name, lang, 1, plus), actions: [{ how: 'offer', ...meant }] };
   }
   return { say: da ? 'Sættet er gemt.' : 'Set saved.', actions: [{ how: 'do', ...proposal }] };
-}
-
-/** Numbers said in a workout that the phone can't place, and no Coach to ask: one plain question, never a form for a key. */
-export function unclearSet(records: AnyRecord[], text: string, now: number, da: boolean): ModelReply | undefined {
-  if (text.length > 60 || /\?/u.test(text) || !/^\D{0,30}\d[\d.,]*\s*(?:kg|kilos?|lbs?)?\s*(?:x|×|\*|for|sets?|sæt|gange|times|,|og|and)\s*(?:(?:of|af|at)\s*)?\d/iu.test(text) || !currentWorkouts(records, now).some((s) => s.state === 'active')) return;
-  return { say: da ? 'Hvilket tal er vægten? Sig det f.eks. som “20 kg for 5”, og sig øvelsen med, hvis det ikke er den næste.' : 'Which number is the weight? Say it like “20 kg for 5”, with the exercise if it isn’t the next one.', actions: [] };
 }
