@@ -1044,16 +1044,18 @@ const RULER_GAP = Number(readFileSync(new URL('../../src/native/screens/food/Dia
 
 /** The plain pages (docs/native-app.md, "Plain pages"): each opens on its own name and draws what it is for, with a picture. */
 function pages() {
-  const open = (name, tab, way, title, sees) => step(`the page "${name}" opens`, () => {
+  const open = (name, tab, way, title, sees, /** further down than the screen shows */ below = []) => step(`the page "${name}" opens`, () => {
     toTabs(tab);
     for (const w of way) typeof w === 'function' ? w() : tap(w, { scroll: true, by: pickTop });
     const has = [title, ...sees].map((w) => [String(w), !!find(w, 12)]);
     picture(`page-${name.toLowerCase().replaceAll(' ', '-')}`);
+    const back = !!pick(nodes(), 'Back');
+    for (const w of below) has.push([String(w), !!scrollTo(w)]);
     const missing = has.filter(([, there]) => !there).map(([w]) => w);
-    return { ok: !missing.length && !!pick(nodes(), 'Back'), detail: missing.length ? { missing, seen: words().slice(0, 40) } : has.length };
+    return { ok: !missing.length && back, detail: missing.length ? { missing, seen: words().slice(0, 40) } : has.length };
   });
   const you = 'You and settings';
-  open('Your log', 'Home', [you, /^Your log/], 'Your log', ['Log something', /^Today, 3 Dec/, 'Workouts', 'Push', '250 ml']);
+  open('Your log', 'Home', [you, /^Your log/], 'Your log', ['Log something', /^Today, 3 Dec/, 'Workouts', 'Push'], ['250 ml']); // the day's foods stand above its water
   open('Goals', 'Home', [you, /^Goals/], 'Goals', ['A new goal']);
   open('Weekly review', 'Home', [you, /^Weekly review/], 'Weekly review', ['Training', 'Workouts', 'Lifted']);
   open('Strength', 'Home', [you, /^Strength/], 'Strength', [/bench press/i]);
