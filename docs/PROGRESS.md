@@ -16,8 +16,15 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **Joined with the test app's `73a220ab`:** one goal weight and one "last time" everywhere.
 - **Next:** the OnePlus once more, beside the sketch and with a real finger; then his list.
 
-## STOPPED HERE: two finds about his data, looked into, nothing built yet (25 Dec 2026, 14:40; branch `claude/project-thread-jh9bwa`)
-Omar asked to stop until his usage resets. Both finds from the OnePlus are **OPEN**; no app code was changed. Go on from here:
+## Session: the Coach closed the app at every opening (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
+- **Fixed.** On the OnePlus (`47d29806`) the app closed whenever the Coach's talk held something undone; an answer with two changes would have done the same.
+  A merge had put the drawing of the receipts above the line that sets their words (`w`), and TypeScript doesn't see that inside a `map`.
+- **It can't come back:** `tests/repo/used-too-early.test.ts` finds every name read before it has its value, in the whole app (only these two were there). GitHub's phone
+  now logs two things in one line, undoes one, ends Aven and opens the Coach again.
+- **One answer that can't be drawn no longer closes the app** (`ProblemWatch` with `instead`): it stands there as its words, and the problem log keeps what went wrong.
+
+## Two finds about his data, looked into, not built yet (25 Dec 2026, 14:40; branch `claude/project-thread-jh9bwa`)
+Both finds from the OnePlus are **OPEN**:
 - **1. Undo under a brought-in backup (You, Your data) takes everything back with one tap. OPEN.** The button is in `DataCard.tsx`
   (and the Coach's page, `CoachScreen.tsx`); both call `takeFileBack` in `src/native/data/backups.ts`, which asks nothing and offers nothing afterwards. To build:
   ask first with the count ("Take back 1,422 records?"), then "Put it back" (an Undo of the Undo is already a redo in `engine.ts` `writeUndo`; the Coach's
@@ -28,8 +35,7 @@ Omar asked to stop until his usage resets. Both finds from the OnePlus are **OPE
   `deleted` differs, and the same text already stands in the first restore. Plan: keep the actions as they are for all the logic, and pack them only where they are saved
   (`engine.ts` reads and writes) and in the backup file (`backup.ts`): what an earlier action already holds is pointed to, and changes that are all alike are one line with a list of ids.
   Pack only where unpacking gives exactly the same back. Old files and old data must open as before, and an older app must refuse the new file, not misread it.
-- **3. `70571594` on GitHub's phone: 130 of 134** (run 51782505146, the first talk's branch). The four red ones are in the friends' part: "Mik, in a hurry" stood on Home
-  instead of in the talk ("In a gym" was not on the screen). Not looked into: the app or the test. The same commit runs on this branch too (run 51783023890). `47d29806` was all green and is the one for the OnePlus.
+- `70571594` is all green on GitHub's phone (134 of 134, run 51783023890); the four red ones on the first talk's branch were a passing fault of that run.
 
 ## Session: the joined build tried on the OnePlus, and a backup after the first talk (25 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
 - **Tried on the OnePlus (`0625bb21`):** step 42 passes, a double tap counts once, and 1,422 records were saved, emptied and brought back all the same. What it found is fixed; steps in `docs/native-app.md`, 45: the words "Log set" did nothing, a tap where a sheet was rising closed it, Add food left its keyboard standing and slid in two ways at once, Weight filled the screen for one field, "1 notes", and under the Coach's sheets the message field stuck out.

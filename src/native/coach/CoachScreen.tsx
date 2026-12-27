@@ -32,6 +32,7 @@ import { Pane } from '../home/Pane';
 import { F, INK, WALLPAPERS, type Ink } from '../home/look';
 import { useLook } from '../ui/theme';
 import { bringFileIn, pickBackup, useBringing } from '../data/backups';
+import { ProblemWatch } from '../data/problems';
 import { pictureCover } from '../home/Places';
 import { closeCoach, takeLead, useCoachOpen } from './open';
 import { openPage } from './pages';
@@ -442,9 +443,10 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
           ? <Mine m={m} ink={ink} t={t} rise={born.current.has(m.id)} />
           : m.role === 'checkIn' || m.role === 'lead'
             ? <CheckInCard m={m} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)} />
-            : <Answer m={m} s={s} onTall={m.a?.talk && ((y, h) => { tall.current = { id: m.id, y: y - headH - 14, h }; })} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)}
+            // an answer that can't be drawn is its words alone: the talk is kept, so it would close the app at every opening
+            : <ProblemWatch instead={<View style={[st.card, fill]}><Text selectable style={[st.body, { color: ink.ink }]}>{cardText(m)}</Text></View>}><Answer m={m} s={s} onTall={m.a?.talk && ((y, h) => { tall.current = { id: m.id, y: y - headH - 14, h }; })} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)}
                 canMore={chat.canMore(m.id)} canThinkDeeper={chat.canThinkDeeper(m.id)} moreOn={moreOn === m.id}
-                why={why === m.id} on={on} />}
+                why={why === m.id} on={on} /></ProblemWatch>}
           {going.has(m.id) ? under([m.id, going.get(m.id)!]) : !m.failed ? null : m === lastMine
             ? <Failed text={m.failed} ink={ink} fill={fill} t={t} onRetry={() => void talkTo(m.text, m.photo, m.id)} />
             : <Press label={t('noAnswer')} onPress={() => void talkTo(m.text, m.photo, m.id)} style={st.later}><Text style={[st.small, { color: ink.soft }]}>{t('noAnswer')}</Text></Press>}
@@ -535,6 +537,8 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   m: Msg; s: Session; /** where it lies in the talk, for one that is read from its top */ onTall?: (y: number, h: number) => void; ink: Ink; fill: Fill; t: T; rise: boolean; canMore: boolean; canThinkDeeper: boolean; moreOn: boolean; why: boolean; on: On;
 }) {
   const a = m.a!;
+  // the card's own buttons are in the language of its words
+  const w = CHAT_WORDS[a.lang ?? s.lang()];
   // a new answer arrives paragraph by paragraph; the rows and buttons come in after its last line
   // an on-device log's text is only its receipt: then the rows below are the whole answer
   const parts = cardText(m).split(/\n{2,}/).filter((p) => p.trim());
@@ -555,8 +559,6 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   // the phone's own fixed words in the first talk are nothing to rate; without a button the row is not there, so it takes no room
   const rated = !a.transient && !(a.model === 'on-device' && (a.ask || a.talk || a.first));
   const tools = rated || canThinkDeeper || canMore || moreOn || (!!a.offer && !a.offer.applied) || !!a.open || (!beside && undoable.length > 0) || a.did.some((d) => d.swap && !d.undone && !d.gone);
-  // the card's own buttons are in the language of its words
-  const w = CHAT_WORDS[a.lang ?? s.lang()];
   // each source under the number the text names it by
   const safeWeb = (a.web?.src ?? []).flatMap((w) => {
     const url = publicLink(w.url);
