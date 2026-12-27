@@ -13,7 +13,7 @@
  * added leave the count the same, so older days still fall out after a week.
  */
 import type { Engine } from './engine';
-import { exportBackup, parseBackup, type ExtrasSource } from './backup';
+import { backupText, exportBackup, parseBackup, type ExtrasSource } from './backup';
 import { dayKeyAt } from './time';
 import { sha256 } from './util';
 
@@ -275,7 +275,7 @@ export function autoBackup(d: AutoBackupDeps) {
       const b = await exportBackup(e, now, d.extras);
       const live = b.records.filter((r) => !r.deleted).length;
       if (!live) return;
-      const text = JSON.stringify(b);
+      const text = backupText(b);
       // read back the way a restore would: a copy that wouldn't come back in is still kept, but never pushes out a good one
       const bad = (await parseBackup(text)).ok ? undefined : (true as const);
       const { on, folder, insideDay } = get();

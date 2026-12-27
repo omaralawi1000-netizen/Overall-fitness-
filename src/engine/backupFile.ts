@@ -5,13 +5,13 @@
  * deliberate choice. Used by the phone app (src/native/data/backups.ts).
  */
 import type { Engine, Result } from './engine';
-import type { Action } from './model';
+import type { Action, AnyRecord } from './model';
 import { nameList } from './import-words';
 import { onlyTalk } from './mergeOld';
 import { parseBackup, previewRestore, restore, type BackupFile } from './backup';
 import { dryRun, mapOld, readOldBackup, runImport, type Report } from './importOld';
 import { dateWords, dayKeyAt, momentWords } from './time';
-import { heldWords } from './units';
+import { countOf, heldWords } from './units';
 import { readLine, type JournalLine } from '../contracts/journal';
 import { notRecorded, recordJournal, type Recorded } from '../contracts/record';
 
@@ -96,7 +96,39 @@ export async function bringIn(e: Engine, plan: Extract<BackupPlan, { ok: true }>
  * because the phone ended the app. An import that ran by itself is not theirs to be told about.
  */
 export const lastBroughtIn = (actions: readonly Action[], since: number): Action | undefined =>
-  actions.find((a) => (a.type === 'import.oldAven' || a.type.startsWith('restore.')) && !a.auto && !a.undoneBy && a.changes.length > 0 && a.at >= since);
+  actions.find((a) => aFile(a) && !a.undoneBy && a.at >= since);
+const aFile = (a: Action) => (a.type === 'import.oldAven' || a.type.startsWith('restore.')) && !a.auto && a.changes.length > 0;
+
+/**
+ * The last Undo of one of those files, while it can still be put back: nothing else was brought in since,
+ * and it wasn't put back already. `file`: the change it took back.
+ */
+export function lastTakenBack(actions: readonly Action[], since: number): { file: Action; undo: Action } | undefined {
+  if (!actions.find(aFile)?.undoneBy) return undefined;
+  const files = new Map(actions.filter(aFile).map((a) => [a.id, a])), undo = actions.find((a) => a.type === 'undo' && !a.undoneBy && files.has(a.undoes!));
+  return undo && undo.at >= since ? { file: files.get(undo.undoes!)!, undo } : undefined;
+}
+
+/** What taking a file back would do now, asked before it: `title` is the question, `lines` what goes and what stays. */
+export async function askTakeBack(e: Engine, actionId: string): Promise<{ title: string; lines: string[] } | undefined> {
+  const look = await e.lookAtUndo(actionId);
+  if (!look?.planned.changes.length) return undefined;
+  const records = new Map(e.allRecords().map((x) => [x.id, x])), live = (id: string) => { const r = records.get(id); return !!r && !r.deleted; };
+  const next = [...look.planned.next.values()], goes = next.filter((r) => r.deleted && live(r.id)).length, back = next.filter((r) => !r.deleted && !live(r.id)).length, as = next.length - goes - back;
+  const stay = stays(look.conflicts, records);
+  return {
+    title: goes ? `Take back ${countOf(goes, 'record')}?` : `Take back ${countOf(next.length, 'change')}?`,
+    lines: [
+      goes ? 'They came in with this backup and leave this phone. Everything you logged yourself stays.' : 'Everything you logged yourself stays.',
+      ...(as || back ? [`${[...(as ? [`${countOf(as, 'record')} ${as === 1 ? 'goes' : 'go'} back to what ${as === 1 ? 'it was' : 'they were'}`] : []), ...(back ? [`${countOf(back, 'record')} the backup took away ${back === 1 ? 'comes' : 'come'} back`] : [])].join(', and ')}.`.replace(/^./, (x) => x.toUpperCase())] : []),
+      ...(stay ? [`These stay, because you changed or used them since: ${stay}.`] : []),
+    ],
+  };
+}
+const stays = (conflicts: readonly { id: string }[] | undefined, records: Map<string, AnyRecord>) => {
+  const left = [...new Set((conflicts ?? []).map((c) => c.id))].flatMap((id) => { const x = records.get(id); return x && !x.deleted ? [x] : []; });
+  return left.length ? nameList(left, records) : '';
+};
 
 /**
  * Take an import or a restore back, as far as it can go without losing anything made since: what the person changed, and
@@ -106,7 +138,15 @@ export const lastBroughtIn = (actions: readonly Action[], since: number): Action
 export async function undoBringIn(e: Engine, actionId: string): Promise<{ r: Result; lines: string[] }> {
   const r = await e.undo(actionId, { skipConflicts: true });
   if (r.status === 'failed') return { r, lines: [r.error!.message] };
-  const records = new Map(e.allRecords().map((x) => [x.id, x]));
-  const stayed = [...new Set((r.conflicts ?? []).map((c) => c.id))].flatMap((id) => { const x = records.get(id); return x && !x.deleted ? [x] : []; });
-  return { r, lines: [r.status === 'saved' ? 'Taken back.' : 'There was nothing to take back.', ...(stayed.length ? [`These stayed, because you changed or used them since: ${nameList(stayed, records)}.`] : [])] };
+  const stayed = stays(r.conflicts, new Map(e.allRecords().map((x) => [x.id, x])));
+  return { r, lines: [r.status === 'saved' ? `Taken back: ${took(r)}.` : 'There was nothing to take back.', ...(stayed ? [`These stayed, because you changed or used them since: ${stayed}.`] : [])] };
+}
+const took = (r: Result) => countOf(r.action!.changes.length, 'record');
+
+/** A file that was taken back, in again just as it was: what the person changed meanwhile stays, and the lines name it. */
+export async function putBackIn(e: Engine, undoId: string): Promise<{ r: Result; lines: string[] }> {
+  const r = await e.undo(undoId, { skipConflicts: true });
+  if (r.status === 'failed') return { r, lines: [r.error!.message] };
+  const stayed = stays(r.conflicts, new Map(e.allRecords().map((x) => [x.id, x])));
+  return { r, lines: [r.status === 'saved' ? `Put back: ${took(r)}.` : 'There was nothing to put back.', ...(stayed ? [`These are as you left them: ${stayed}.`] : [])] };
 }

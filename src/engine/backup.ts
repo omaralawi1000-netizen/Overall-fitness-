@@ -11,6 +11,7 @@ import { SCHEMA, type Action, type Activity, type AnyRecord, type Kind, type Pla
 import { BOOK, checkRecord, uses, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
+import { isPacked, packAll, unpack, type Saved } from './packed';
 import { activityKey, asOldSaid, blankPlan, comparedTo, deletedBy, importWrote, knownFrom, latest, madeWay, noted, onlyTalk, planned, restoreSettings, sameContent, settingsBase, settingsLog, WEEKDAY, type Talk } from './mergeOld';
 import { dayMoves } from './settings';
 import { dateWords, dayKeyAt } from './time';
@@ -90,6 +91,17 @@ export async function exportBackup(e: Engine, now = new Date(), extras?: () => E
   return { ...b, extras: { ...x, checksum: await extrasSum(x) } };
 }
 
+/**
+ * The schema a file says when its history is packed (packed.ts): its records are schema 1, but an app from before 27 Dec 2026
+ * can't read the history, and says "made by a newer Aven 2" instead of misreading it. The next SCHEMA is 3.
+ */
+const PACKED = 2;
+/** A backup as the text of its file, with nothing in the history said twice. One that has nothing to pack reads in every version. */
+export function backupText(b: BackupFile): string {
+  const actions = packAll(b.actions);
+  return JSON.stringify(actions.some(isPacked) ? { ...b, schema: PACKED, actions } : b);
+}
+
 /** The file name a backup is saved under. */
 export const backupName = (now = new Date()) => `aven2-backup-${now.toISOString().slice(0, 10)}.json`;
 
@@ -100,13 +112,17 @@ export type Parsed = { ok: true; backup: BackupFile } | { ok: false; problem: Pa
 export async function parseBackup(text: string): Promise<Parsed> {
   let j: unknown;
   try { j = JSON.parse(text); } catch { return { ok: false, problem: 'notJson', detail: 'The file is damaged or cut off (it is not complete JSON).' }; }
-  const o = j as Omit<Partial<BackupFile>, 'app'> & { app?: string; data?: unknown };
+  let o = j as Omit<Partial<BackupFile>, 'app'> & { app?: string; data?: unknown };
   if (o?.app === 'aven' && o.data) return { ok: false, problem: 'oldAven', detail: 'This is an old Aven backup. Use "Import from old Aven" instead.' };
   if (o?.app !== 'a2-backup' || o.format !== 1 || !Array.isArray(o.records) || !Array.isArray(o.actions) || typeof o.schema !== 'number' || typeof o.checksum !== 'string') {
     return { ok: false, problem: 'notBackup', detail: 'This is not an Aven 2 backup.' };
   }
   if (o.watchGone !== undefined && !(Array.isArray(o.watchGone) && o.watchGone.every((x) => typeof x === 'string'))) return { ok: false, problem: 'records', detail: 'The list of deleted watch workouts in the file is broken.' };
-  if (o.schema > SCHEMA) return { ok: false, problem: 'newer', detail: 'This backup was made by a newer Aven 2. Update the app first.' };
+  if (o.schema === PACKED) {
+    // the checksum is of what the file says, not of how it is packed
+    try { o = { ...o, schema: SCHEMA, actions: unpack(o.actions as Saved[]) }; } catch { return { ok: false, problem: 'records', detail: 'The history in the file is broken.' }; }
+  }
+  if (o.schema! > SCHEMA) return { ok: false, problem: 'newer', detail: 'This backup was made by a newer Aven 2. Update the app first.' };
   if ((await checksumOf(o as BackupFile)) !== o.checksum) return { ok: false, problem: 'checksum', detail: 'The file was changed or damaged after it was saved (its checksum doesn\'t match).' };
   if (o.extras !== undefined) {
     const x = o.extras as Partial<Extras> | null;
@@ -116,13 +132,13 @@ export async function parseBackup(text: string): Promise<Parsed> {
     if (!shaped || (await extrasSum(x as Extras)) !== x.checksum) return { ok: false, problem: 'checksum', detail: 'The Coach\'s part of the file was changed or damaged after it was saved (its checksum doesn\'t match).' };
   }
   const seen = new Set<string>();
-  for (const r of o.records) {
+  for (const r of o.records!) {
     const bad = checkRecord(r);
     if (bad) return { ok: false, problem: 'records', detail: `A record in the file is broken: ${bad}.` };
     if (seen.has(r.id)) return { ok: false, problem: 'records', detail: `The record ${r.id} is in the file twice.` };
     seen.add(r.id);
   }
-  if (!o.actions.every(readable)) return { ok: false, problem: 'records', detail: 'The history in the file is broken.' };
+  if (!o.actions!.every(readable)) return { ok: false, problem: 'records', detail: 'The history in the file is broken.' };
   const b = o as BackupFile;
   // an older backup: its records are brought up to this version, the same way the phone's own data is
   if (b.schema < SCHEMA) return { ok: true, backup: { ...b, schema: SCHEMA, records: b.records.map((r) => migrateRecord(r as unknown as Record<string, unknown>, b.schema)) as unknown as AnyRecord[] } };

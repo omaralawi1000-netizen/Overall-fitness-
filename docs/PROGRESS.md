@@ -7,19 +7,15 @@
   now logs two things in one line, undoes one, ends Aven and opens the Coach again.
 - **One answer that can't be drawn no longer closes the app** (`ProblemWatch` with `instead`): it stands there as its words, and the problem log keeps what went wrong.
 
-## Two finds about his data, looked into, not built yet (25 Dec 2026, 14:40; branch `claude/project-thread-jh9bwa`)
-Both finds from the OnePlus are **OPEN**:
-- **1. Undo under a brought-in backup (You, Your data) takes everything back with one tap. OPEN.** The button is in `DataCard.tsx`
-  (and the Coach's page, `CoachScreen.tsx`); both call `takeFileBack` in `src/native/data/backups.ts`, which asks nothing and offers nothing afterwards. To build:
-  ask first with the count ("Take back 1,422 records?"), then "Put it back" (an Undo of the Undo is already a redo in `engine.ts` `writeUndo`; the Coach's
-  conversation must come back too, and `talkBack` in `src/coach/history.ts` forgets the file's one today). What was made after the backup must
-  never go with it: `heldBack` in `plan.ts` is there for that, still to be tested for new sets, foods, weigh-ins and changed records. Then look for other single taps that remove a lot.
-- **2. The history keeps every restore whole. OPEN, cause found.** Measured with 1,422 made-up records: 789 KB after the first restore, 1,086 after an Undo,
-  2,011 after the second restore, 3,067 after "put back". A record that comes back is written down whole twice (`before` and `after`, `planOps` in `plan.ts`), though only
-  `deleted` differs, and the same text already stands in the first restore. Plan: keep the actions as they are for all the logic, and pack them only where they are saved
-  (`engine.ts` reads and writes) and in the backup file (`backup.ts`): what an earlier action already holds is pointed to, and changes that are all alike are one line with a list of ids.
-  Pack only where unpacking gives exactly the same back. Old files and old data must open as before, and an older app must refuse the new file, not misread it.
-- `70571594` is all green on GitHub's phone (134 of 134, run 51783023890); the four red ones on the first talk's branch were a passing fault of that run.
+## Session: Undo of a backup asks first, and the history stays small (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
+Both finds from the OnePlus are done, tried with made-up data only; on a phone: step 47 in `docs/native-app.md`. How it works: `docs/engine/DATA-MODEL.md`, §4 and §7.
+- **Undo under a brought-in backup** took 1,422 records away with one stray tap. It now asks with the count and says what stays, and "Put it back" stands there afterwards, for a week.
+  What was logged or changed since never goes with it: tested with a set in a workout from the file, a food, a weigh-in, a water and a corrected food (`tests/engine/take-back.test.ts`).
+  A second Undo after "Put it back" used to leave nearly everything standing, since the app took its own putting back for something the person had done; fixed.
+- **The history no longer keeps whole copies.** Five rounds of in and out with 1,422 records: 1.0 MB, was 2.9. The random test found that a cleared field and another cleared field
+  looked alike to it, which would have mixed two of them up; fixed before anything was saved with it.
+- **Other single taps that remove a lot:** none found. Deleting a workout, routine, exercise, food or goal has Undo in its note, throwing a workout away is a hold, "New chat" asks.
+- `70571594` was all green on GitHub's phone (134 of 134, run 51783023890).
 
 ## Session: the joined build tried on the OnePlus, and a backup after the first talk (25 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
 - **Tried on the OnePlus (`0625bb21`):** step 42 passes, a double tap counts once, and 1,422 records were saved, emptied and brought back all the same. What it found is fixed; steps in `docs/native-app.md`, 45: the words "Log set" did nothing, a tap where a sheet was rising closed it, Add food left its keyboard standing and slid in two ways at once, Weight filled the screen for one field, "1 notes", and under the Coach's sheets the message field stuck out.

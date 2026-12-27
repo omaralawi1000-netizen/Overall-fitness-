@@ -601,6 +601,24 @@ function thursday() {
     picture('1-old-data-in');
     return { ok: !!said, detail: said?.text || words() };
   });
+  // a stray tap on this Undo took 1,422 records away (OnePlus, 25 Dec). What stands there afterwards is checked by every step below
+  step('Undo of that file asks first with the count, "Keep it" changes nothing, and what is taken back is put back in one tap', () => {
+    const count = (re, sec) => { const n = find(re, sec), m = re.exec(n?.text || n?.desc || ''); if (!m) throw new Error(`no line like ${re}. It shows: ${words().slice(0, 40).join(' | ')}`); return m[1]; };
+    const here = () => count(/^([\d,]+) records? on this phone$/, 15), before = here();
+    tap('Undo', { scroll: true });
+    const asked = count(/^Take back ([\d,]+) records\?$/, 30);
+    picture('1b-undo-asks');
+    tap('Keep it');
+    const kept = here();
+    tap('Undo', { scroll: true });
+    count(/^Take back ([\d,]+) records\?$/, 30);
+    tap('Take it back');
+    const gone = count(/^Taken back: ([\d,]+) records?\.$/, 60), left = here();
+    picture('1c-taken-back');
+    tap('Put it back', { scroll: true });
+    const back = count(/^Put back: ([\d,]+) records?\.$/, 60), after = here();
+    return { ok: kept === before && gone === asked && back === asked && after === before && left !== before, detail: { before, asked, kept, gone, left, back, after } };
+  });
   let old = dayFile('old-data');
   const byHand = live(old, 'session').length > 0;
   if (!byHand) { push(join(RUN, NAME), NAME); ask('in', NAME); old = dayFile('old-data'); } // the rest of the day can still be tried

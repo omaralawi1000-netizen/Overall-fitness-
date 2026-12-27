@@ -12,11 +12,12 @@
  * Plain-words rules: docs/engine/DATA-MODEL.md §4–6.
  */
 import { CHECKED, SCHEMA, WATCHED, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
-import { doneOnSwapped, EngineError, heldBack, neededSince, planOps, planUndo, type Conflict, type Ctx, type Op } from './plan';
+import { doneOnSwapped, EngineError, heldBack, neededSince, planOps, planUndo, type Conflict, type Ctx, type Op, type Planned } from './plan';
 import { deviceTz } from './time';
 import { newId } from './util';
 import { MIGRATIONS, migrateRecord } from './migrations';
 import { idbStore, type Store, type Tx } from './store';
+import { needs, pack, unpack, type Saved } from './packed';
 
 export const DB_NAME = 'a2.data';
 const CHANNEL = 'a2.data';
@@ -55,6 +56,8 @@ export interface Result {
   conflicts?: Conflict[];
   error?: EngineError;
 }
+/** What an Undo would do, asked before it: the change itself, what would change, and what it has to leave. */
+export interface UndoLook { action: Action; planned: Planned; conflicts: Conflict[] }
 export interface Snapshot { id: string; seq: number; at: number; reason: string; schema: number; records: AnyRecord[] }
 
 export interface OpenOptions {
@@ -71,12 +74,25 @@ export interface OpenOptions {
 const NEWER = 'This data was saved by a newer Aven 2. Update the app first.';
 
 /** Not something the person did: a sync would push their own steps out of the history, and be what "undo that" takes back. */
-const shownInHistory = (a: Action) => a.type !== CHECKED && a.type !== WATCHED;
+const shownInHistory = (a: Pick<Action, 'type'>) => a.type !== CHECKED && a.type !== WATCHED;
 
 /** Oldest first: by time, then by the order they were saved in (`seq`), then by id. */
 function inOrder(acts: Action[]): Action[] {
   return acts.sort((a, b) => a.at - b.at || (a.seq ?? -1) - (b.seq ?? -1) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
+
+// The history is saved without saying the same twice (packed.ts); these three are how the engine reads it.
+const savedAction = (t: Tx, id: string) => t.get('actions', id) as Promise<Saved | undefined>;
+/** Saved actions as they were, with the ones they point at read along. */
+async function readable(t: Tx, saved: Saved[]): Promise<Action[]> {
+  const here = new Set(saved.map((a) => a.id)), far = [...new Set(saved.flatMap(needs))].filter((id) => !here.has(id));
+  return unpack(saved, far.length ? (await Promise.all(far.map((id) => savedAction(t, id)))).filter((a) => !!a) : []);
+}
+async function readAction(t: Tx, id: string): Promise<Action | undefined> {
+  const a = await savedAction(t, id);
+  return a && (await readable(t, [a]))[0];
+}
+const savedLog = (t: Tx) => t.getAll('actions') as Promise<Saved[]>;
 
 export function asEngineError(e: unknown): EngineError {
   if (e instanceof EngineError) return e;
@@ -176,8 +192,8 @@ export class Engine {
   /** The newest actions for the history list; the hidden ones among them don't take a place. */
   private async recent(t: Tx): Promise<Action[]> {
     for (let n = this.historySize; ; n *= 2) {
-      const acts = (await t.recentActions(n)) as Action[], shown = acts.filter(shownInHistory);
-      if (shown.length >= this.historySize || acts.length < n) return shown;
+      const acts = (await t.recentActions(n)) as Saved[], shown = acts.filter(shownInHistory);
+      if (shown.length >= this.historySize || acts.length < n) return readable(t, shown);
     }
   }
 
@@ -291,7 +307,8 @@ export class Engine {
         await this.newerCheck(t);
         if (await t.get('actions', id)) return { r: { status: 'duplicate' } };
         const ctx = this.ctx(id, source);
-        let ops = input.opsFrom ? input.opsFrom((await t.getAll('records')) as AnyRecord[], (await t.getAll('actions')) as Action[])
+        const log = input.opsFrom && await savedLog(t);
+        let ops = input.opsFrom ? input.opsFrom((await t.getAll('records')) as AnyRecord[], unpack(log!))
           : input.opsFromWorkout ? input.opsFromWorkout.ops(await this.workoutRecords(t, input.opsFromWorkout))
           : input.ops;
         const ids = ops.map((op) => (op.op === 'create' || op.op === 'put' ? (op.record as { id: string }).id : op.id));
@@ -308,7 +325,7 @@ export class Engine {
         for (const op of ops) {
           const was = op.op === 'put' && op.revive ? cur.get(op.record.id) : undefined;
           const by = (was?.deleted as { by?: string } | undefined)?.by;
-          const undone = by ? ((await t.get('actions', by)) as Action | undefined)?.type === 'undo' : false;
+          const undone = by ? (await savedAction(t, by))?.type === 'undo' : false;
           revived.push(undone && op.op === 'put' ? { ...op, when: 'always' } : op);
         }
         ops = revived;
@@ -319,7 +336,7 @@ export class Engine {
         const action: Action = { id, at: ctx.now, tz: ctx.tz, source, type: nothing ? CHECKED : input.type, label: input.label, changes: planned.changes, seq, ...mark };
         if (nothing) { await Promise.all([t.put('actions', action), t.put('meta', seq, 'actionSeq')]); return { r: { status: 'noop' }, quiet: seq }; }
         const written = [...planned.next.values()] as unknown as Rec[];
-        await Promise.all([...written.map((r) => t.put('records', r)), t.put('actions', action), t.put('meta', seq, 'actionSeq')]);
+        await Promise.all([...written.map((r) => t.put('records', r)), t.put('actions', log ? pack(action, log) : action), t.put('meta', seq, 'actionSeq')]);
         return { r: { status: 'saved', action }, written };
       });
     } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
@@ -385,43 +402,25 @@ export class Engine {
       result = await this.db.tx(['records', 'actions', 'meta'], 'readwrite', async (t): Promise<Result & { written?: Rec[]; touched?: Action[] }> => {
         await this.newerCheck(t);
         if (await t.get('actions', id)) return { status: 'duplicate' };
-        const action = (await t.get('actions', target)) as Action | undefined;
-        if (!action) throw new EngineError('notFound', 'There is no such change to undo.');
-        const cur = new Map<string, Rec | undefined>();
-        for (const ch of action.changes) cur.set(ch.id, (await t.get('records', ch.id)) as Rec | undefined);
-        const ctx = this.ctx(id, source);
-        // an import or restore brings in whole workouts and what they use: something added to them since keeps them. The same
-        // when an Undo of one is taken back
-        let first: Action | undefined = action;
-        while (first?.undoes) first = (await t.get('actions', first.undoes)) as Action | undefined;
-        let hold: Set<string> | undefined;
-        if (first && /^(import|restore)\./.test(first.type)) {
-          const [all, log] = await Promise.all([t.getAll('records') as Promise<Rec[]>, t.getAll('actions') as Promise<Action[]>]);
-          const since = new Map<string, Set<string>>();
-          for (const a of log) if ((a.seq ?? -1) > (action.seq ?? -1)) for (const ch of a.changes) since.set(ch.id, new Set([...(since.get(ch.id) ?? []), ...Object.keys(ch.after)]));
-          hold = heldBack(action, new Map(all.map((r) => [r.id, r])) as Map<string, never>, ctx, since);
-        }
-        let planned = planUndo(action, cur as Map<string, never>, ctx, skip, hold);
-        if (planned.conflicts.length && !skip) return { status: 'conflict', conflicts: planned.conflicts };
-        const kept = hold ? undefined : await this.keptBack(t, action, cur, ctx);
-        if (kept?.size) {
-          planned = planUndo(action, cur as Map<string, never>, ctx, true, kept);
-          // what he added keeps only what it is in; an Undo that can take nothing else back, a swap he trained on and a redo are refused whole
-          const whole = action.undoes || action.changes.some((ch) => kept.has(ch.id) && ch.before && !ch.before.deleted);
-          if (!skip && (whole || !planned.changes.length)) return { status: 'conflict', conflicts: planned.conflicts };
-        }
-        if (!planned.changes.length) return { status: 'noop', conflicts: planned.conflicts };
+        const ctx = this.ctx(id, source), { action, planned, conflicts, log, refused } = await this.undoPlan(t, ctx, target, skip);
+        if (refused) return { status: 'conflict', conflicts };
+        if (!planned.changes.length) return { status: 'noop', conflicts };
         const seq = await this.nextSeq(t);
         const undoAction: Action = { id, at: ctx.now, tz: ctx.tz, source, type: 'undo', label: `Undo: ${action.label}`, undoes: target, changes: planned.changes, seq };
         const written = [...planned.next.values()] as unknown as Rec[];
         const touched: Action[] = [{ ...action, undoneBy: id }];
-        await Promise.all([...written.map((r) => t.put('records', r)), t.put('actions', undoAction), t.put('actions', touched[0]), t.put('meta', seq, 'actionSeq')]);
+        await Promise.all([...written.map((r) => t.put('records', r)), t.put('actions', log ? pack(undoAction, log) : undoAction),
+          t.put('actions', { ...(await savedAction(t, target))!, undoneBy: id }), t.put('meta', seq, 'actionSeq')]);
         // undoing an Undo is a redo: the original change is live again, so it can be undone from its own entry
         if (action.undoes) {
-          const orig = (await t.get('actions', action.undoes)) as Action | undefined;
-          if (orig) { const { undoneBy: _gone, ...rest } = orig; await t.put('actions', rest); touched.push(rest); }
+          const orig = await savedAction(t, action.undoes), full = orig && await readAction(t, orig.id);
+          if (orig && full) {
+            const { undoneBy: _gone, ...rest } = orig, { undoneBy: _too, ...whole } = full;
+            await t.put('actions', rest);
+            touched.push(whole);
+          }
         }
-        return { status: 'saved', action: undoAction, conflicts: planned.conflicts, written, touched };
+        return { status: 'saved', action: undoAction, conflicts, written, touched };
       });
     } catch (e) { return { status: 'failed', error: asEngineError(e) }; }
     const { written, touched, ...out } = result;
@@ -430,6 +429,47 @@ export class Engine {
     // nothing written here; another copy may have saved meanwhile (a duplicate): catch up if so
     else { await this.refresh(); this.emit(); }
     return out;
+  }
+
+  /** What `undo(actionId, { skipConflicts: true })` would do now, for a question asked before it. Nothing is written. */
+  async lookAtUndo(actionId: string): Promise<UndoLook | undefined> {
+    return this.db.tx(['records', 'actions', 'meta'], 'readonly', async (t) => {
+      const a = await savedAction(t, actionId);
+      return !a || a.undoneBy ? undefined : this.undoPlan(t, this.ctx('look', 'tap'), actionId, true);
+    });
+  }
+
+  /** What the Undo of `target` changes and has to leave. `refused`: it stops there and changes nothing. */
+  private async undoPlan(t: Tx, ctx: Ctx, target: string, skip: boolean): Promise<UndoLook & { log?: Saved[]; refused: boolean }> {
+    const action = await readAction(t, target);
+    if (!action) throw new EngineError('notFound', 'There is no such change to undo.');
+    const cur = new Map<string, Rec | undefined>();
+    for (const ch of action.changes) cur.set(ch.id, (await t.get('records', ch.id)) as Rec | undefined);
+    // an import or restore brings in whole workouts and what they use: something added to them since keeps them. The same
+    // when an Undo of one is taken back
+    let first: Action | undefined = action;
+    while (first?.undoes) first = await readAction(t, first.undoes);
+    let hold: Set<string> | undefined, saved: Saved[] | undefined;
+    if (first && /^(import|restore)\./.test(first.type)) {
+      const all = await t.getAll('records') as Rec[], log = unpack(saved = await savedLog(t));
+      const since = new Map<string, Set<string>>();
+      // taking it back and putting it back are its own steps, nothing the person did since
+      const own = new Set([first.id]);
+      for (const a of [...log].sort((x, y) => (x.seq ?? -1) - (y.seq ?? -1))) if (a.undoes && own.has(a.undoes)) own.add(a.id);
+      for (const a of log) if (!own.has(a.id) && (a.seq ?? -1) > (action.seq ?? -1)) for (const ch of a.changes) since.set(ch.id, new Set([...(since.get(ch.id) ?? []), ...Object.keys(ch.after)]));
+      hold = heldBack(action, new Map(all.map((r) => [r.id, r])) as Map<string, never>, ctx, since);
+    }
+    let planned = planUndo(action, cur as Map<string, never>, ctx, skip, hold);
+    const said = (refused: boolean) => ({ action, planned, conflicts: planned.conflicts, refused, ...(saved ? { log: saved } : {}) });
+    if (planned.conflicts.length && !skip) return said(true);
+    const kept = hold ? undefined : await this.keptBack(t, action, cur, ctx);
+    if (kept?.size) {
+      planned = planUndo(action, cur as Map<string, never>, ctx, true, kept);
+      // what he added keeps only what it is in; an Undo that can take nothing else back, a swap he trained on and a redo are refused whole
+      const whole = action.undoes || action.changes.some((ch) => kept.has(ch.id) && ch.before && !ch.before.deleted);
+      if (!skip && (whole || !planned.changes.length)) return said(true);
+    }
+    return said(false);
   }
 
   /** What this Undo has to leave because of something done since (`neededSince`, `doneOnSwapped`). Reads only what can need it. */
@@ -453,9 +493,9 @@ export class Engine {
   /** Every action saved after this one, by the saving order; the whole log only when a clock set back hides some of them. */
   private async savedAfter(t: Tx, action: Action): Promise<Action[]> {
     const last = await t.get('meta', 'actionSeq'), n = (typeof last === 'number' ? last : 0) - (action.seq ?? 0);
-    const after = (acts: unknown[]) => (acts as Action[]).filter((a) => a.id !== action.id && (a.seq ?? 0) > (action.seq ?? 0));
-    const near = after(await t.recentActions(n));
-    return near.length >= n ? near : after(await t.getAll('actions'));
+    const after = async (acts: unknown[]) => (await readable(t, acts as Saved[])).filter((a) => a.id !== action.id && (a.seq ?? 0) > (action.seq ?? 0));
+    const near = await after(await t.recentActions(n));
+    return near.length >= n ? near : after(await savedLog(t));
   }
 
   // ── snapshots, migrations, wiping ───────────────────────
@@ -505,7 +545,7 @@ export class Engine {
    */
   async stored(): Promise<{ records: AnyRecord[]; actions: Action[] }> {
     const [records, actions] = await this.db.tx(['records', 'actions'], 'readonly', (t) => Promise.all([t.getAll('records'), t.getAll('actions')]));
-    return { records: records as AnyRecord[], actions: inOrder(actions as Action[]) };
+    return { records: records as AnyRecord[], actions: inOrder([...unpack(actions as Saved[])]) };
   }
   /** Every record as the database has it (only saved changes). */
   async storedRecords(): Promise<AnyRecord[]> {
@@ -514,14 +554,14 @@ export class Engine {
   /** Read an action and the current versions of the records it touched from one committed snapshot. */
   async storedChange(id: string): Promise<{ action: Action; records: (AnyRecord | undefined)[] } | undefined> {
     return this.db.tx(['actions', 'records'], 'readonly', async (t) => {
-      const action = (await t.get('actions', id)) as Action | undefined;
+      const action = await readAction(t, id);
       if (!action) return undefined;
       const records = await Promise.all(action.changes.map((change) => t.get('records', change.id) as Promise<AnyRecord | undefined>));
       return { action, records };
     });
   }
   /** Every action ever written, oldest first (for backups). */
-  async allActions(): Promise<Action[]> { return inOrder((await this.db.tx(['actions'], 'readonly', (t) => t.getAll('actions'))) as Action[]); }
+  async allActions(): Promise<Action[]> { return inOrder([...unpack(await this.db.tx(['actions'], 'readonly', savedLog))]); }
 
   async meta<T>(key: string): Promise<T | undefined> { return (await this.db.tx(['meta'], 'readonly', (t) => t.get('meta', key))) as T | undefined; }
   async setMeta(key: string, value: unknown) {

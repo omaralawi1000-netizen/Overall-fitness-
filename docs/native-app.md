@@ -928,6 +928,9 @@ Opening and looks (all changed after the round of 23 Dec):
 46. The first talk after its first try (25 Dec), on an empty app without a key. a) Home, "Talk": the first question is in sight, with answers to tap and no word about a key. b) Type an answer: the keyboard goes when the next one has answers to tap. c) "I play a sport": it asks which and when. d) At "How long can a workout take?" write
    "wrestling is 18.30 to 20, otherwise an hour": an hour, and the wrestling isn't lost. e) "My shoulder is sore and my knee is not great": the week leaves out the presses and squats that load them and says so. f) One button, "Put it in"; the end is read from its top and leads Home. g) Close it half way: Home says "Go on where you stopped".
    h) A new phone: "I've used Aven before", the file, "Welcome back".
+47. Undo of a backup asks first (27 Dec), with made-up data. a) You, Your data, bring in a file, then Undo: "Take back 1,422 records?" with what goes and what stays; nothing has happened yet, and a second quick tap where Undo stood does nothing. b) "Keep it": all still there. c) Undo again, "Take it back": the count drops, and "Put it back" stands there.
+   d) Leave the page, close Aven, come back: "Put it back" is still there. Tap it: the same count as before, and the Coach's conversation is the file's again. e) Bring a file in, log a water, a weigh-in and a set in one of its workouts, change one of its foods, then Undo and take it back: those four stay, with that workout. "Put it back": everything is there, those four as you left them.
+   f) Save a backup before and after two rounds of that: the file grows by a little, not by a megabyte.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

@@ -46,4 +46,6 @@ export function bringInCoach(x: Extras | undefined, o: { first: boolean; by: str
 }
 
 /** The file taken back: so is the Coach's conversation that came with it. */
-export function takeCoachBack(by: string): void { if (talkBack(kept, by, CHAT_KEYS.msgs)) talkCameIn(); }
+export function takeCoachBack(by: string): void { if (talkBack(kept, by, CHAT_KEYS.msgs, 'before', Date.now())) talkCameIn(); }
+/** The file put back in, and its conversation with it. */
+export function putCoachBack(by: string): void { if (talkBack(kept, by, CHAT_KEYS.msgs, 'file', Date.now())) talkCameIn(); }

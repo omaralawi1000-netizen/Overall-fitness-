@@ -10,7 +10,7 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
-import { exportBackup } from '../../engine/backup';
+import { backupText, exportBackup } from '../../engine/backup';
 import { readBackupFile } from '../../engine/backupFile';
 import { deviceTz } from '../../engine/time';
 import { phoneExtras } from './backupExtras';
@@ -47,7 +47,7 @@ async function step(): Promise<void> {
       const f = new File(dir, r.file);
       if (f.exists) f.delete();
       f.create();
-      await f.write(JSON.stringify(b));
+      await f.write(backupText(b));
       out = { ok: true, records: b.records.length, counts: b.counts, coachKeys: Object.keys(b.extras?.coach ?? {}), journalLines: b.extras?.journal?.lines.length ?? 0 };
     }
   } catch (err) {
