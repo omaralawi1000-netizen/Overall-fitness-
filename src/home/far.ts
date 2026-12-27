@@ -58,7 +58,8 @@ function bars(d: Day, xs: Iterable<readonly [string, number]>, { days: week, bac
     const from = diffDays(d.key, start), to = diffDays(d.key, end), mine = over(from + 1, to); return [from, to, mine.length ? Math.round(mean(mine.map((x) => x.v))) : 0, cap(shortDate(d, start).split(' ')[1].replace('.', '')), mine.length ? word(mean(mine.map((x) => x.v))) : '', monthName(d, start)] as [number, number, number, string, string, string];
   });
   const full = months.filter(([from, to, v]) => v && over(from + 1, to).length >= 10), last = spans.at(-1)!;
-  if (last.days > 31 && full.length > 1) { const top = full.reduce((a, x) => (x[2] > a[2] ? x : a)); last.say = w.bestMonth(top[3], word(top[2])); }
+  // a month with only a few days in it isn't named the best, and neither is another one then: its bar would stand there higher
+  if (last.days > 31 && full.length > 1) { const top = months.reduce((a, x) => (x[2] > a[2] ? x : a)); if (full.includes(top)) last.say = w.bestMonth(top[3], word(top[2])); }
   return { spans: spans.map((x) => (x.days === 7 ? { ...x, week: seven } : x.days === 30 ? { ...x, dates: datesOf(d, x.days - 1) } : x)), points: points(s), one: w.one, ...(back ? { back } : {}), ...(last.days > 31 ? { months } : {}),
     said: s.filter((x) => x.ago < Math.max(30, back + 7)).map((x) => [x.ago, word(x.v), w.day(x.day)]) };
 }

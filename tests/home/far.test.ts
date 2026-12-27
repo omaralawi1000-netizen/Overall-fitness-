@@ -73,6 +73,11 @@ describe('the longer stretches of a widget page', () => {
     for (let ago = 12; ago < 19; ago++) expect(f.said.map((x) => x[0])).toContain(ago);
   });
 
+  it('names the best month only when its bar is the tallest', () => {
+    const say = (of: Record<number, number>) => far('steps', steps(of))!.spans.at(-1)!.say!.replace(/\u00a0/g, ' ');
+    expect(say({ ...same(1, 60, 8000), ...same(61, 75, 9500) })).toMatch(/^Most in Oct: /); expect(say({ ...same(20, 60, 8000), ...same(61, 75, 9500), ...same(1, 3, 20000) })).toMatch(/^Most on Monday: 20,000/);
+  });
+
   it('knows which nights he can still put in, as the small pop-up says them', () => {
     const all = years(), gone = all.filter((r) => !(r.kind === 'sleep' && ['2026-12-15', '2026-12-12'].includes(new Date((r as { end?: number }).end ?? 0).toISOString().slice(0, 10)))), open = far('sleep', gone)!.open!, days = open.map((x) => x[1].slice(6));
     expect(days).toEqual(expect.arrayContaining(['2026-12-15', '2026-12-12'])); for (const [ago, what, sub] of open) { expect(what).toBe(`night:${addDays('2026-12-17', -ago)}`); expect(sub).toMatch(/^(Night before|Last night)/); }

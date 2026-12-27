@@ -18,3 +18,9 @@ export function nextUp(records: AnyRecord[], w: Session, n: Pick<NonNullable<Ret
   if (v.reps === undefined || ((x.logType === 'weightReps' || x.logType === 'assisted') && v.kg === undefined)) return undefined;
   return { setId: n.set.id, x, ...(v.kg !== undefined ? { kg: v.kg } : {}), reps: v.reps, set: before.length + 1, of: kin.length, ...(warm ? { warm } : {}), ...(after ? { then: exerciseInfo(after.slot.exerciseId, records) } : {}), ...(all.filter(open).length === 1 ? { last: true } : {}) };
 }
+/** The next set when nextUp can't tell its numbers: a lift that never had a weight (its reps, when they are planned), a timed or a distance set. */
+export function nextBare(records: AnyRecord[], w: Session): { x: ExerciseInfo; set: number; of: number; warm: boolean; reps?: number; /** it waits for him to choose a weight */ weightless: boolean } | undefined {
+  const n = nextSet(records, w.id); if (!n) return undefined;
+  const x = exerciseInfo(n.slot.exerciseId, records), kin = (setsOf(records, w.id).find((g) => g.slot.id === n.slot.id)?.sets ?? []).filter((s) => s.type === n.set.type), v = valuesFor(n.set, undefined), weightless = (x.logType === 'weightReps' || x.logType === 'assisted') && v.kg === undefined;
+  return { x, set: kin.findIndex((s) => s.id === n.set.id) + 1, of: kin.length, warm: n.set.type === 'warmup', weightless, ...(weightless && v.reps !== undefined ? { reps: v.reps } : {}) };
+}

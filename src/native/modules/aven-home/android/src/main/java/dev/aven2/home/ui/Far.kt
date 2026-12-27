@@ -81,11 +81,13 @@ class Far(private val kit: Kit, o: JSONObject, private val pick: Pick) {
   // ---------- one of something a day: bars ----------
   private val back = o.optDouble("back", 0.0).toFloat()   // nothing new for a week or longer: the first stretch ends so many days ago
   private val most = FloatArray(spans.size) { j -> if (yearly(j)) max(1f, months.maxOf { it.v }) else { var m = 1f; for (k in ago.indices) if (ago[k] < long(j) + end(j)) m = max(m, v[k]); m } }
+  /** The longest day of each month. */
+  private val peak = FloatArray(months.size) { m -> var p = months[m].v; for (k in ago.indices) if (ago[k] <= months[m].from && ago[k] >= months[m].to) p = max(p, v[k]); p }
   private fun yearly(j: Int) = months.isNotEmpty() && spans[j].days > 31
   /** Where a stretch ends, in days ago: the last day of the year's strip still lies ahead, because this month isn't over. */
   private fun end(j: Int) = if (yearly(j)) months.last().to else if (j == 0) back else 0f
-  /** The day that is lit when he points at none: the newest one of the first stretch. */
-  private fun newest(d: Int) = d == back.toInt()
+  /** The day that is lit when he points at none: today, and none when there is nothing from it. */
+  private fun newest(d: Int) = d == 0
   private fun days(j: Int) = if (yearly(j)) months[0].from + 1 - end(j) else long(j)
   private var plot = 0f; private var n = 7f; private var right = 0f
   private fun lay(at: Float, w: Float) { stand(at); plot = w - 2 * SIDE; val a = days(i); val b = days(next); n = wide(a, b); right = mix(end(i), end(next), if (a == b) f else (n - a) / (b - a)) }
@@ -98,13 +100,16 @@ class Far(private val kit: Kit, o: JSONObject, private val pick: Pick) {
   /** base: where the bars stand; room: how high the highest is; gaps: how much there is of the marks for days nobody knows; night: how much the one of today is still the night itself, free: where that begins; the others come up once it has gone past them. On the way to the year the days of a month draw together until they are its one bar, each month by itself with room beside it. */
   fun bars(pen: Pen, w: Float, base: Float, room: Float, at: Float, tone: Tone, old: Tone, gaps: Float = 1f, night: Float = 0f, free: Float = Float.MAX_VALUE, grown: Float = 1f) {
     lay(at, w); val slot = plot / n; pen.box(SIDE, base - 0.5f, plot, 1f, 0f, Tone.AXIS); val year = if (yearly(i)) 1f else if (yearly(next)) f else 0f; fun edge(c: Float) = sm(SIDE - slot / 2, SIDE + slot / 2, c + 0.01f)
-    if (year < ONE) { val melt = sm(0.04f, ONE, year); val thin = thick(slot); val b = mix(thin, slot * MONTHS, melt); val beyond = if (melt > 0f) slot * 12 else 0f; var k = ago.lastIndex; var m = months.lastIndex
+    if (year < ONE) { val melt = sm(0.04f, ONE, year); val thin = thick(slot); val b = mix(thin, slot * MONTHS, melt); val beyond = if (melt > 0f) slot * 12 else 0f; var k = ago.lastIndex; var m = months.lastIndex; var cut = -1; val soft = sm(0.4f, 0.9f, melt)
       for (d in floor(right).toInt()..ceil(right + n).toInt()) { val raw = x(d.toFloat()); if (raw < SIDE - slot / 2 - beyond) break; while (m > 0 && months[m].from < d) m--; val own = months.getOrNull(m)?.takeIf { melt > 0f }; val c = own?.let { val mid = (x(it.from) + x(it.to)) / 2; mid + (raw - mid) * mix(1f, MONTHS, melt) } ?: raw; if (c < SIDE - slot / 2 || c > SIDE + plot) continue; while (k >= 0 && ago[k] < d) k--; val has = k >= 0 && ago[k] == d.toFloat(); if (!has && melt <= 0f) { if (d >= 0) gap(pen, d, c, base, gaps * edge(c) * (if (d == 0) 1 - night else 1f) * grown, slot > 30); continue }
         val today = d == 0; val up = if (grown < 1f && !today) sm(-2f, slot - thin, free - c - thin / 2) * sm(0.05f, 0.45f, grown) else 1f; val whole = own; val h = mix(if (has) high(v[k], room) * up else 0f, whole?.v?.let { if (it > 0f) high(it, room) else 0f } ?: 0f, melt); if (h <= 0f) continue
-        bar(pen, c - b / 2, base - h, b, h, min(9f, min(b, h) / 2) * (1 - melt), tone, old, mix(pick.lit(d, newest(d)), if (whole == null) 0f else pick.lit(Pick.MONTH + m, m == months.lastIndex), melt), edge(c) * up * if (today) 1 - night else 1f) } }
-    else { val open = sm(ONE, 1f, year); for ((k, m) in months.withIndex()) { if (m.v <= 0f) continue; val c = (x(m.from) + x(m.to)) / 2; val half = (m.from - m.to + 1) * slot * MONTHS / 2; val left = max(SIDE, c - half); val b = min(SIDE + plot, c + half) - left; if (b <= 0.5f) continue; val h = high(m.v, room); bar(pen, left, base - h, b, h, min(9f, b / 2) * sm(0f, 0.6f, open), tone, old, pick.lit(Pick.MONTH + k, k == months.lastIndex), 1f) } }
+        // nearly one: what is left of a month gets the round corners its one bar has
+        if (whole != null && soft > 0f && cut != m) { if (cut >= 0) pen.board.pop(); cut = m; val mid = (x(whole.from) + x(whole.to)) / 2; val half = (whole.from - whole.to + 1) * slot * mix(1f, MONTHS, melt) / 2; val l = max(SIDE, mid - half); val r = min(SIDE + plot, mid + half); val top = mix(high(peak[m], room), high(whole.v, room), melt); pen.board.push(); pen.board.clip(l, base - top, max(0.1f, r - l), top, min(9f, (r - l) / 2) * soft) }
+        bar(pen, c - b / 2, base - h, b, h, min(9f, min(b, h) / 2) * (1 - melt), tone, old, mix(pick.lit(d, newest(d)), if (whole == null) 0f else pick.lit(Pick.MONTH + m, m == months.lastIndex), melt), edge(c) * up * if (today) 1 - night else 1f) }
+      if (cut >= 0) pen.board.pop() }
+    else { for ((k, m) in months.withIndex()) { if (m.v <= 0f) continue; val c = (x(m.from) + x(m.to)) / 2; val half = (m.from - m.to + 1) * slot * MONTHS / 2; val left = max(SIDE, c - half); val b = min(SIDE + plot, c + half) - left; if (b <= 0.5f) continue; val h = high(m.v, room); bar(pen, left, base - h, b, h, min(9f, b / 2), tone, old, pick.lit(Pick.MONTH + k, k == months.lastIndex), 1f) } }
     for (j in spans.indices) { val o = here(j, at); if (o <= 0f) continue; val q = spans[j]   // the words under and over them go before they would touch, and at the edge
-      q.week.forEachIndexed { k, (name, much) -> val day = 6 - k + back.toInt(); val c = x(day.toFloat()); val lit = pick.lit(day, k == 6); val e = o * out(c - name.w / 2); ink(pen, name, c - name.w / 2, base + 7, lit, e * sm(30f, 41f, slot)); if (much.text.isNotEmpty()) ink(pen, much, c - much.w / 2, base - high(v.getOrElse(ago.indexOfFirst { it == day.toFloat() }) { 0f }, room) - 21, lit, e * sm(37f, 43f, slot)) }
+      q.week.forEachIndexed { k, (name, much) -> val day = 6 - k + back.toInt(); val c = x(day.toFloat()); val lit = pick.lit(day, newest(day)); val e = o * out(c - name.w / 2); ink(pen, name, c - name.w / 2, base + 7, lit, e * sm(30f, 41f, slot)); if (much.text.isNotEmpty()) ink(pen, much, c - much.w / 2, base - high(v.getOrElse(ago.indexOfFirst { it == day.toFloat() }) { 0f }, room) - 21, lit, e * sm(37f, 43f, slot)) }
       if (yearly(j)) months.forEachIndexed { k, m -> if ((months.lastIndex - k) % 2 == 0) { val c = (x(m.from) + x(m.to)) / 2 - m.name.w / 2; ink(pen, m.name, c, base + 7, pick.lit(Pick.MONTH + k, k == months.lastIndex), o * out(c)) } } else dates(pen, q, q.days - 1, w, base, o) { x(it) } }
   }
   private fun out(left: Float) = sm(SIDE - 24, SIDE - 2, left)

@@ -11,7 +11,7 @@ import { sleepingHeart } from '../health/heart';
 import { live } from '../health/sleep';
 import { stepsNow } from '../health/steps';
 import { average, foodByDay } from '../food/totals';
-import { goalWeight } from '../progress/goals';
+import { goalView, goalWeight } from '../progress/goals';
 import type { Practice, Workout } from '../progress/read';
 import { HEALTH_GOALS } from './numbers';
 import type { Press } from './moments';
@@ -31,7 +31,7 @@ export interface WeekRow {
   /** the day it is on, and how long it took or usually takes ('' when nobody knows) */
   on: string; long: string;
 }
-export interface Week { t: string; say: string[]; rows: WeekRow[]; /** instead of the rows, when there are none, and where a tap on it goes then */ none: string; go?: Press }
+export interface Week { t: string; say: string[]; /** what comes next, when the first of `say` begins with how much is done: for a page that has that number already */ then?: string; rows: WeekRow[]; /** instead of the rows, when there are none, and where a tap on it goes then */ none: string; go?: Press }
 
 export type CardKey = 'sleep' | 'weight' | 'food' | 'move' | 'heart';
 export const CARDS: CardKey[] = ['sleep', 'weight', 'food', 'move', 'heart'];
@@ -104,7 +104,7 @@ export function week(d: Day): Week {
   const head = plan.pause ? L('Your plan waits until you’re back.', 'Din plan venter, til du er tilbage.') : open ? open
     : of >= done && of ? L(`${words(done)} of ${words(of).toLowerCase()} done this week.`, `${words(done)} af ${words(of).toLowerCase()} klaret i denne uge.`) : done ? L(`${words(done)} done this week.`, `${words(done)} klaret i denne uge.`) : '';
   const say = [`${head} ${then}`.trim(), head || then].filter(Boolean);
-  return { t, rows: list, say: say.length ? [...new Set(say)] : [L('Your workouts and sports show up here.', 'Dine træninger og sportsdage vises her.')], none: L('Pick a program and your week shows here', 'Vælg et program, så står din uge her'), ...(list.length ? {} : { go: { act: 'open', tab: 'train' } }) };
+  return { t, rows: list, ...(!plan.pause && !open && done ? { then } : {}), say: say.length ? [...new Set(say)] : [L('Your workouts and sports show up here.', 'Dine træninger og sportsdage vises her.')], none: L('Pick a program and your week shows here', 'Vælg et program, så står din uge her'), ...(list.length ? {} : { go: { act: 'open', tab: 'train' } }) };
 }
 const usualFor = (d: Day, i: PlannedItem) => { const min = usualPractice(d.t, i.sport!); return min ? lengthOf(d, min) : undefined; };
 
@@ -142,23 +142,32 @@ function sleep(d: Day): Card {
     rows: [...(start !== undefined ? [[L('Fell asleep', 'Faldt i søvn'), clockAt(start)] as [string, string]] : []), ...(end !== undefined ? [[L('Woke up', 'Vågnede'), clockAt(end)] as [string, string]] : []), ...usual] };
 }
 
+/** The goal weight, and whether he has got there: from the side he came from, so a cut that went past its number is reached and never "1 kg to go". */
+export function weightGoal(d: Day): { kg: number; reached: boolean } | undefined {
+  const goal = goalWeight(d.t), days = [...d.t.weights.keys()].filter((x) => x <= d.key).sort(), at = days.length ? d.t.weights.get(days.at(-1)!)!.kg : undefined; if (!goal) return undefined;
+  if (at === undefined || Math.abs(at - goal.kg) < 0.05) return { kg: goal.kg, reached: at !== undefined };
+  const view = goal.card && goalView(d.t, goal.card, d.key), start = view?.start;
+  // a number without a start (old Aven's setting): the last time he was on the other side of it is where he came from
+  const from = goal.card ? start : days.map((x) => d.t.weights.get(x)!.kg).reverse().find((kg) => (kg - goal.kg) * (at - goal.kg) < 0);
+  return { kg: goal.kg, reached: from !== undefined && (from - goal.kg) * (at - goal.kg) < 0 };
+}
 function weight(d: Day): Card {
   const { L } = d, days = [...d.t.weights.keys()].filter((x) => x <= d.key && diffDays(d.key, x) < 28).sort(), kg = (x: string) => d.t.weights.get(x)!.kg, base = { t: L('Weight', 'Vægt'), fig: 'line' as const };
-  const target = goalWeight(d.t)?.kg;
+  const goal = weightGoal(d), target = goal?.kg, reached = !!goal?.reached;
   const goalRow: [string, string][] = target ? [[L('Your goal', 'Dit mål'), `${kilos(d, target)} ${d.unit}`]] : [];
   if (!days.length) {
     const older = [...d.t.weights.keys()].filter((x) => x <= d.key).sort().at(-1);
     return { ...base, ...(older ? {} : { go: { act: 'weigh' } }), v: older ? `${kilos(d, kg(older))} ${d.unit}` : L('No weight', 'Ingen vægt'), s: older ? cap(onDay(d, older)) : L('Add your first', 'Skriv din første'), d: [], x: [], top: [''], foot: ['', ''], say: [older ? L('No weigh-ins in the last four weeks.', 'Ingen vejninger de sidste fire uger.') : L('Weigh in now and then and your line shows here.', 'Vej dig en gang imellem, så står din kurve her.')], rows: goalRow };
   }
   const now = days.at(-1)!, trend = weightTrend(d.t.weights, d.key), rate = trend?.kgPerWeek ?? 0, change = kilos(d, Math.abs(rate)), still = Math.abs(rate) < 0.1, u = d.unit;
-  const toGoal = target === undefined ? 0 : target - kg(now), share = Math.abs(rate) / kg(now), arrived = target !== undefined && Math.abs(toGoal) < 0.3, weeks = rate ? toGoal / rate : 0;
+  const toGoal = target === undefined ? 0 : target - kg(now), share = Math.abs(rate) / kg(now), arrived = reached || (target !== undefined && Math.abs(toGoal) < 0.3), weeks = rate ? toGoal / rate : 0;
   const pace = !trend || target === undefined || arrived ? '' : still ? L('Your weight is standing still.', 'Din vægt står stille.') : toGoal * rate < 0 ? L('That’s away from your goal.', 'Det er væk fra dit mål.') : share > 0.01 ? L('That’s quick.', 'Det går hurtigt.') : share >= 0.002 ? L('That’s a good pace.', 'Det er et godt tempo.') : L('Slow, but the right way.', 'Langsomt, men den rigtige vej.');
   const fact = !trend ? (days.length < 2 && d.t.weights.size < 12 ? L('Weigh in again and you’ll see where it’s going.', 'Vej dig igen, så ser du, hvor det går hen.') : days.length >= 6 ? L('Two weeks of weigh-ins and you’ll see your pace.', 'To uger med vejninger, så ser du dit tempo.')
       : d.t.weights.size >= 12 ? L('Too few weigh-ins lately to see your pace.', 'For få vejninger på det sidste til at se dit tempo.') : L('A few more weigh-ins and you’ll see your pace.', 'Et par vejninger mere, så ser du dit tempo.'))
     : still ? (pace ? '' : L('Your weight is holding steady.', 'Din vægt holder sig stabil.')) : rate < 0 ? L(`You’re losing ${change} ${u} a week.`, `Du taber ${change} ${u} om ugen.`) : L(`You’re gaining ${change} ${u} a week.`, `Du tager ${change} ${u} på om ugen.`);
   const first = days[0], ago = diffDays(d.key, first), eta = Math.round(weeks);
-  return { ...base, v: `${kilos(d, kg(now))} ${u}`, s: arrived ? L('You’re at your goal', 'Du er ved dit mål') : trend ? (still ? L('Steady', 'Stabil') : L(`${rate < 0 ? 'Down' : 'Up'} ${change} a week`, `${change} ${rate < 0 ? 'ned' : 'op'} om ugen`)) : now === d.key ? L('today', 'i dag') : onDay(d, now),
-    d: days.map(kg), x: line(days), top: [kilos(d, kg(first))], foot: days.length > 1 ? [cap(ago < 7 ? dayName(d, first) : shortDate(d, first)), cap(dayName(d, now))] : ['', ''], say: [`${fact} ${pace}`.trim(), fact || pace],
+  return { ...base, v: `${kilos(d, kg(now))} ${u}`, s: reached ? L('Goal reached', 'Mål nået') : arrived ? L('You’re at your goal', 'Du er ved dit mål') : trend ? (still ? L('Steady', 'Stabil') : L(`${rate < 0 ? 'Down' : 'Up'} ${change} a week`, `${change} ${rate < 0 ? 'ned' : 'op'} om ugen`)) : now === d.key ? L('today', 'i dag') : onDay(d, now),
+    d: days.map(kg), x: line(days), top: [kilos(d, kg(first))], foot: days.length > 1 ? [cap(ago < 7 ? dayName(d, first) : shortDate(d, first)), cap(dayName(d, now))] : ['', ''], say: reached ? [L(`You’ve reached your goal of ${kilos(d, target!)} ${u}.`, `Du har nået dit mål på ${kilos(d, target!)} ${u}.`)] : [`${fact} ${pace}`.trim(), fact || pace],
     rows: [...(days.length > 1 ? [[ago >= 25 ? L('Four weeks ago', 'For fire uger siden') : cap(onDay(d, first)), `${kilos(d, kg(first))} ${u}`] as [string, string]] : []), ...goalRow, ...(weeks > 0 && weeks <= 52 && !still && !arrived && trend ? [[L('At this pace', 'I det her tempo'), eta < 1 ? L('under a week', 'under en uge') : L(`about ${eta} week${eta === 1 ? '' : 's'}`, `ca. ${eta} uge${eta === 1 ? '' : 'r'}`)] as [string, string]] : [[L('Weigh-ins, four weeks', 'Vejninger, fire uger'), num(d, days.length)] as [string, string]])] };
 }
 

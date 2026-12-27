@@ -14,7 +14,7 @@ import { occurrenceId, type DayPlan, type PlannedItem } from '../engine/week';
 import { elapsedMs, forgotten, openDrafts } from '../engine/workout';
 import { loggedName } from '../food/library';
 import { standout } from '../progress/lifts';
-import { nextUp } from './running';
+import { nextBare, nextUp } from './running';
 import { activityOf, afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, lunchThenDinner, NEAR_NIGHT, proteinMet, slotName, turn, usualNight } from './say';
 import { cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, minutesTo, nameless, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
 import { slotOf, steadySlots, usualPractice, type Slot } from './usual';
@@ -348,6 +348,12 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     if (open) {
       const min = Math.max(0, Math.floor(elapsedMs(open, d.now) / 60000)), up = open.state === 'paused' ? undefined : nextUp(d.records, open), spent = { n: num(d, min), u: 'min', l: L('so far', 'indtil nu') };
       if (open.state === 'paused') return { ...spent, say: [L('Paused. Pick it up when you’re ready.', 'På pause. Fortsæt, når du er klar.')], pill: null };
+      const bare = up ? undefined : nextBare(d.records, open);
+      if (bare) {
+        const who = cap(liftName(d, bare.x)), which = bare.warm ? L(`warm-up ${bare.set} of ${bare.of}`, `opvarmning ${bare.set} af ${bare.of}`) : L(`set ${bare.set} of ${bare.of}`, `sæt ${bare.set} af ${bare.of}`), pick = bare.weightless ? L(' Pick a weight.', ' Vælg en vægt.') : '';
+        return { ...(bare.reps !== undefined ? { n: num(d, bare.reps), u: bare.reps === 1 ? 'rep' : 'reps', l: liftLabel(d, bare.x) } : spent), say: [`${who}, ${which}.${pick}`, `${cap(which)}.${pick}`], pill: null };
+      }
+      if (!up && !tally(d.records, open.id).total) return { ...spent, say: [L('Add your first exercise.', 'Tilføj din første øvelse.')], pill: null };
       if (!up) return { ...spent, say: [L('That was the last set. Finish when you’re ready.', 'Det var sidste sæt. Afslut, når du er klar.')], pill: null };
       const name = cap(liftName(d, up.x)), then = up.then && cap(liftName(d, up.then));
       return { ...(up.kg !== undefined ? { n: kilos(d, up.kg), u: d.unit, l: liftLabel(d, up.x, up.reps), opens: { lift: up.x.id, kg: up.kg, reps: up.reps } } : { n: num(d, up.reps), u: 'reps', l: liftLabel(d, up.x) }),

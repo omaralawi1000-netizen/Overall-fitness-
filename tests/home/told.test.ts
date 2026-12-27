@@ -1,10 +1,10 @@
 /** What the native home is told (src/home/told.ts), on the days of tests/home/log.ts. */
 import { describe, expect, it } from 'vitest';
 import { homeOf } from '../../src/home/home';
-import { firstOf, toldOf, WIDGETS, type BarsTold, type EmptyTold, type FoodTold, type NightTold, type TrendTold } from '../../src/home/told';
-import { readDay, type Lang } from '../../src/home/today';
+import { firstOf, toldOf, WIDGETS, type BarsTold, type EmptyTold, type FoodTold, type NightTold, type TrendTold, type WeekTold } from '../../src/home/told';
+import { NUMBERS, readDay, type Lang } from '../../src/home/today';
 import { nightFromStages } from '../../src/health/sleep';
-import { at, DAYS, full, night, rec, TZ, weigh, workout } from './log';
+import { at, DAYS, full, night, rec, settings, TZ, weigh, workout } from './log';
 
 const told = (name: string, lang: Lang = 'en', more: ReturnType<typeof rec>[] = []) => { const d = readDay([...DAYS[name].records, ...more], { ...DAYS[name], tz: TZ, lang }), h = homeOf(d); return { ...toldOf(h, d), home: h }; };
 const all = Object.keys(DAYS).flatMap((name) => (['en', 'da'] as const).map((lang) => [name, lang] as const));
@@ -97,6 +97,26 @@ describe('what the native home is told', () => {
   it('a new weigh-in stays in the stretch of time the widget showed before it', () => {
     const w = (...more: ReturnType<typeof rec>[]) => { const d = readDay([weigh(-60, 83.3), weigh(-20, 82), weigh(2, 80.8), ...more], { now: at(17, 9), tz: TZ, lang: 'en' }); return toldOf(homeOf(d), d).widgets.weight as TrendTold; }, was = w(), now = w(weigh(17, 81));
     expect([was.change, was.span]).toEqual(['2.5 kg down', 84]); expect([now.change, now.since, now.span]).toEqual(['2.3 kg down', was.since, 84]); expect(now.weigh!.against.at(-1)).toMatchObject({ i: 0, down: `Down %\n${was.since}` });
+  });
+  it('counts a goal weight he went past as reached, from the side he came from', () => {
+    const w = (kgs: number[], ...more: ReturnType<typeof rec>[]) => { const d = readDay([...kgs.map((kg, i) => weigh(17 - (kgs.length - 1 - i) * 3, kg)), ...more], { now: at(17, 9), tz: TZ, lang: 'en' }), t = toldOf(homeOf(d), d).widgets.weight as TrendTold; return { say: t.say, rows: page(t)[0].rows!.filter((r) => r.name !== 'Your pace').map((r) => [r.name, r.sub, r.value].filter(Boolean).join(' ')) }; };
+    const old = settings({ body: { goalWeightKg: 79 } }), goal = (start: number, target: number) => rec('goal', 'memory', at(1, 9), { text: `${target} kg`, topic: 'goal', scope: 'standing', validFrom: '2026-12-01', lastSeen: at(1, 9), origin: 'said', goal: { metric: 'weight', target, startDate: '2026-12-01', start } });
+    const cut = [83, 81.5, 80, 78.6, 78];
+    for (const more of [goal(83, 79), old]) expect(w(cut, more)).toMatchObject({ rows: ['Your goal Reached 79 kg'], say: expect.stringMatching(/reached your goal/) });
+    expect(w([83, 82, 81, 80.5, 80], goal(83, 79)).rows).toEqual(['Your goal 79 kg', 'To go 1 kg']);
+    expect(w([76, 76.5, 77, 77.5, 78], goal(76, 79)).rows).toEqual(['Your goal 79 kg', 'To go 1 kg']); expect(w([76, 77, 78, 79, 80], goal(76, 79)).rows).toEqual(['Your goal Reached 79 kg']);
+    // gone back up again: there is something to go once more
+    expect(w([83, 80, 78.8, 80, 81], goal(83, 79)).rows).toEqual(['Your goal 79 kg', 'To go 2 kg']);
+  });
+  it('says no number twice on the week, and which day it is once', () => {
+    const w = told('two a day', 'en', [...workout(17, 7, 'Push', 'r-push', { 'bench-press': [80, 8] }), ...workout(17, 9, 'Legs', undefined, { 'back-squat': [100, 5] })]).widgets.week as WeekTold, whens = w.days.map((x) => x.when);
+    expect(whens.filter((x) => /Today/.test(x))).toHaveLength(1); expect(w.days.filter((x) => x.day === 'Today')).toHaveLength(1);
+    for (const [name, lang] of all) { const t = told(name, lang).widgets.week; if (!('days' in t)) continue; const n = /^\d+/.exec(t.sub)?.[0]; if (n && / 7 /.test(t.sub)) { const m = /(\S+) (?:done this week|klaret i denne uge)/.exec(t.say ?? ''); if (m) expect(NUMBERS[lang].indexOf(m[1]), `${name} ${lang}`).not.toBe(Number(n)); } }
+    const sunday = readDay([...full], { now: at(20, 21, 45), tz: TZ, lang: 'en' }), s = toldOf(homeOf(sunday), sunday).widgets.week as WeekTold; expect(`${s.sub} | ${s.say}`).toBe('2 of 4 done this week | Wrestling tomorrow.');
+  });
+  it('sets a number from an earlier day paler', () => {
+    const old = (name: string, id: 'steps' | 'sleep') => (told(name).widgets[id] as BarsTold).old; expect(old('noon', 'steps')).toBeUndefined(); expect(old('noon', 'sleep')).toBeUndefined();
+    const d = readDay([rec('h', 'healthDay', at(2, 13), { day: '2026-12-02', steps: 7332 })], { now: at(17, 9), tz: TZ, lang: 'en' }); expect(toldOf(homeOf(d), d).widgets.steps).toMatchObject({ value: '7,332', old: true });
   });
   it('gives the pop-up he scrolls in what it needs, in his language and only what there is to hold it up against', () => {
     const w = (lang?: Lang) => (told('noon', lang).widgets.weight as TrendTold), { weigh, points, value } = w();

@@ -215,6 +215,28 @@ A held finger is answered at once, the next place is made ready at rest, and if 
 - **A spring ends within a hundredth of what it moves** (`Spring.step`). One that moves hundreds of points could stop just short of its end, for ever "moving": Home then drew sixty pictures a second with nobody there. In a trial with 200 of them 91 never ended.
 - **The land stands still where nobody sees it** (under a whole page, behind another screen) and is drawn once more whole there, so that on the way back the glass has the chip for itself for the first 200 ms. Expected to take away the 40 ms waits; to be measured on the OnePlus. The log line also says how much of a wait was Home's own work.
 
+**After the round of 27 Dec on the third version.** That report was about the OLD Home, the coordinator confirmed (its "Swap" button and "Swipe up for your week" are only in the old page, and it always goes back to now). The sentences are shared, so those finds held:
+- **Is it the new one?** The switch is off after a fresh install. `adb shell dumpsys activity dev.aven2.test | grep -c AvenHomeView` gives 1 or more when the new Home stands there. Check this first in every try.
+- **A short visit to another tab keeps the moment.** Back within 20 seconds (`HomeView.COVERED`, as long as an untouched Home waits) he finds Home as he left it; after that, or when a workout began or ended or another moment became now meanwhile, it opens at now.
+- **"Near the usual" is one limit everywhere,** 20 minutes (`say.ts`, `NEAR_NIGHT`). A night that is longer than usual and still the shortest of the week is said as both.
+- **A number that counts shows what it counts:** the week's page lists every one of "19 done this week".
+- **Two lifts done in turn** are named so in the workout ("In turn with Overhead press"), and Home names the one that is next after every set. "Last set" is said only when none of that lift is left.
+- **A record never reads "114 kg, was 114 kg":** when whole kilos hide the gain, the estimate has one decimal.
+- **No hint in the hour after a workout** (`told.ts`, `proud`; `HomeStage.hints`): a new best is never swapped for "Pull down to see...".
+- **`asks: 'alarm'` on a moment:** a tap on the pill's words opens the small wheel for another alarm time, just as a tap on the night's number does. The button still sets the time that stands there.
+- **Without any nights** a tap on the empty Sleep widget opens the pop-up for last night. **With only old weigh-ins** Weight says so instead of asking him to begin.
+
+With the switch on the new Home got 9.1 of 10. What that look found, and the rules that came of it:
+- **A goal weight has a side he comes from** (`cards.ts`, `weightGoal`): a cut that went past its number is reached, never "1 kg to go". A number without a start (the old settings) takes the side he was last on. Back over it again, there is something to go once more.
+- **"Finish when you're ready" only when no set is open** (`running.ts`, `nextBare`): a lift that never had a weight says "Front squat, set 1 of 3. Pick a weight." with its reps as the number, a timed set which one it is, and an empty workout asks for the first exercise.
+- **The best month is named only when its bar is the tallest one there.** A month with under ten nights isn't named, and then no other month is either: the sentence keeps to the best night.
+- **"Usually 7 h 12 asleep":** time awake isn't in it, so it is less than from the usual bedtime to the usual time up.
+- **No number twice on the week's page:** when this week and the last seven days are the same number, the sentence says only what comes next. A day's name stands at its first session only.
+- **A number from an earlier day is paler** (`old` in `BarsTold`), and with nothing new for a week no bar is lit.
+- **Month to Year:** what is left of a month is cut to round corners while its days grow into one bar (`Far.kt`, `cut`).
+- **The bar at the bottom** goes over from Home's own to the app's in 240 ms (`TabBar.tsx`, `SHOW`); 110 looked like a jump from blue to black.
+- **Back to now after 20 seconds, but the evening's now is the night:** from about an hour and a quarter before the time to go to bed (earlier with an early alarm). After setting the alarm in the evening Home rightly stays there. While he reads his widgets it waits two minutes.
+
 ## How the app is put together (from 6 Dec)
 Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep correcting you", then "Don't do everything in one thread." So the app is built in parts, one thread each, and one thread (the assembler) puts them together and is the only one that installs on his phone.
 

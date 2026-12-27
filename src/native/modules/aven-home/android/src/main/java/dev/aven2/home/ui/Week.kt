@@ -41,7 +41,7 @@ class Week(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), "week") {
       pen.put(d.day, m(mid, 14 + (i + 0.5f) * pw) - d.day.w / 2, mix(38 + gap + cs + 6 + gap * 0.4f, hero + 75, q), if (d.off == 0) Tone.INK else Tone.INK2, comes(on(0f, 0f, 1f, 0f), p))
       val lo = rows * on(0f, here, 0f, 1f) * (1 - sm(0f, 0.2f, p)); val tx = this.by(Float.NaN, 14 + cq + 11, Float.NaN, 16 + cb + 12); val cy = this.by(Float.NaN, y1 + cq / 2, Float.NaN, y3 + cb / 2)
       val line = part[3] * (1 - sm(36f, 42f, rb)); val word = if (part[1] > 0.5f) d.brief else if (line > 0.5f) d.one else d.name   // the big one on a short phone: when stands beside what, as the meals do in Food
-      pen.put(word, tx, cy - 21 + 9.5f * line, Tone.INK, lo, by(0.95f, 0.95f, 0.95f, 1f)); pen.put(if (part[1] > 0.5f) d.at else d.whole, tx + (word.w + 8) * line, cy + 1 - 9.5f * line, Tone.INK2, lo); pen.put(d.about, w - 18 - d.about.w, cy - 9, Tone.INK2, on(0f, 0f, 0f, 1f) * (1 - sm(0f, 0.2f, p)))
+      pen.put(word, tx, cy - 21 + 9.5f * (if ((if (part[1] > 0.5f) d.at else d.whole).text.isEmpty()) 1f else line), Tone.INK, lo, by(0.95f, 0.95f, 0.95f, 1f)); if ((if (part[1] > 0.5f) d.at else d.whole).text.isNotEmpty()) pen.put(if (part[1] > 0.5f) d.at else d.whole, tx + (word.w + 8) * line, cy + 1 - 9.5f * line, Tone.INK2, lo); pen.put(d.about, w - 18 - d.about.w, cy - 9, Tone.INK2, on(0f, 0f, 0f, 1f) * (1 - sm(0f, 0.2f, p)))
     }
   }
 }
