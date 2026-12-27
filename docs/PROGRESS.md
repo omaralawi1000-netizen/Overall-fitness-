@@ -2,7 +2,7 @@
 
 ## Session: Home from the sketch, in the real app (25 Dec 2026, night and morning; branch `claude/project-thread-9cfas7`, on top of the test app's branch)
 Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly done." A yes to trying it, not to its look; his list comes when the whole sketch is drawn. How it works: `docs/native-app.md`, "The new Home, native".
-- **PAUSED, 25 Dec 14:40, on Omar's word (his usage limit); go on only when he says so.** The OnePlus gave the second version (`7af54cd9`) 8.5 of 10 beside the sketch. None of its new finds is fixed yet; the list with the causes found so far is `aven2/home-native-2026-12-25/ROUND-TWO.md` in the shared folder. The branch is joined with the test app's `70571594`, unfinished: one test is red (`tests/home/moments.test.ts`, somebody new who left the Coach half way). Start there, and don't install this commit.
+- **THIRD VERSION, 27 Dec.** Everything from the OnePlus's second round (8.5 of 10; `aven2/home-native-2026-12-25/ROUND-TWO.md` in the shared folder) is worked through; the rules that came of it stand in `docs/native-app.md`, "What the OnePlus found in the second version". Joined with the test app's `494c90c8`. Left as it is: warm-ups count in the summary (the app's own rule), and the salt flat's bright shoreline at night, which comes with the sketch's place.
 - **In the test app behind a switch,** You → Settings → "Try the new Home". Off at first; off again brings the old Home back.
 - **In it, on his own data:** the 13 places with the number in the land, the five moments, the days before, all six widgets in every size, moved, resized, stacked, added and removed by hand, their pages (small or whole), week, month and year on four of them, the number's own page, the trip to the next place, the light coming round to now, and the small pop-up where he scrolls to his weight.
 - **Its look is one file** (`look.json`), so his list can be worked through without touching how it moves.
@@ -14,7 +14,6 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **During a workout Home names the lift and the set** ("Lat pulldown, set 2 of 3."), with that weight as the big number; how many sets are done stands in the pill.
 - **Tried all through on a pretend phone** (the whole app): weight and Undo, also with a page open or another tab in between, the days on a page, back, "Log" for a sport and a meal, evening turning to night while it is open, the alarm wheel into the phone's own clock. Found and fixed there: a second weight on the same day was saved but Home kept the first; a bright line where a page fades; a very quick flick that didn't count.
 - **Joined with the test app's `73a220ab`:** one goal weight and one "last time" everywhere.
-- **Not in it yet:** the small pop-ups', pages' and change mode's words read aloud for the blind.
 - **Next:** the OnePlus once more, beside the sketch and with a real finger; then his list.
 
 ## STOPPED HERE: two finds about his data, looked into, nothing built yet (25 Dec 2026, 14:40; branch `claude/project-thread-jh9bwa`)

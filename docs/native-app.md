@@ -199,6 +199,20 @@ A held finger is answered at once, the next place is made ready at rest, and if 
 - `src/native/ui/SystemBars.tsx` colours the clock at the top and the phone's three buttons at the bottom together, and takes away the white strip Android lays under those.
 - **Weight and heart** are drawn as a calm line where there is no room for every day (a small widget), and as every weigh-in where there is.
 
+**What the OnePlus found in the second version (8.5 of 10), and the rules that came of it** (27 Dec):
+- **While something is open, Home's moment stands still** (`HomeStage.stays`): a page read in the evening stays the evening's, and he comes back to it. A button that has only just appeared doesn't answer yet (`HomeWords.sure`), and a finger that comes down just as Home goes back to now turns it round.
+- **The alarm has to go through the phone's own clock app.** Some clocks (OnePlus) open their own page although they are asked not to; `AlarmTrip.kt` in `aven-core` brings him back to the same moment.
+- **A night typed by hand keeps when he fell asleep and got up,** not only its length. Taking it away leaves no empty day behind.
+- **"That's ... done for today" names what was finished last.** A set that is a warm-up is called that. In the summary warm-ups count, as everywhere in the app (`docs/progress-numbers.md`).
+- **What is told while something lies over Home stands there at once when it is uncovered;** nothing fades over then.
+- **What the wheel comes to stands above it** in every small pop-up, and each has a cross.
+- **"Log" on a planned sport opens a small pop-up with one wheel, how long.** The longer form is still on the Log page.
+- **The workout pulled down is one rounded pill over the bar, on every screen** (`WorkoutLayer.tsx`). Train has no card about it any more. On Home, with the widgets up, the line over the bar carries it, with the rest counting down.
+- **What a workout usually takes** is learned only from real ones: at least ten minutes, and a minute and a half for each set.
+- **Read aloud** (`ui/Read.kt`, `src/native/home/Spoken.tsx`): Home tells each thing on it with its words and its place when it has come to rest; what is chosen comes back as a finger on that same place. Wheels go up and down a line at a time, the big number to the next moment of the day.
+- **A spring ends within a hundredth of what it moves** (`Spring.step`). One that moves hundreds of points could stop just short of its end, for ever "moving": Home then drew sixty pictures a second with nobody there. In a trial with 200 of them 91 never ended.
+- **The land stands still where nobody sees it** (under a whole page, behind another screen) and is drawn once more whole there, so that on the way back the glass has the chip for itself for the first 200 ms. Expected to take away the 40 ms waits; to be measured on the OnePlus. The log line also says how much of a wait was Home's own work.
+
 ## How the app is put together (from 6 Dec)
 Omar, 6 Dec: "Can't you just build the whole app? ... I don't want to keep correcting you", then "Don't do everything in one thread." So the app is built in parts, one thread each, and one thread (the assembler) puts them together and is the only one that installs on his phone.
 
