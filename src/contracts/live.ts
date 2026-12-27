@@ -14,7 +14,7 @@ import type { Engine } from '../engine/engine';
 import type { AnyRecord, Session, SetDone, Settings, Slot, WorkSet } from '../engine/model';
 import { blockOf, canLog, countable, exerciseInfo, exerciseName, onlyFor, pastOf, performancesByExercise, shownSets } from '../engine/training';
 import { newId } from '../engine/util';
-import { forgotten, openDrafts, turns } from '../engine/workout';
+import { forgotten, openDrafts, passOver, turns } from '../engine/workout';
 import { LIMITS, type CommandRequest } from './commands';
 import { nextSet, readLine, readState, SAME_REST_MS, type CoreAnswer, type CoreSet, type CoreState, type JournalLine, type Numbers } from './journal';
 import { highestLine, readUnrecorded, recordedBefore, recordJournal } from './record';
@@ -84,7 +84,7 @@ export function handover(records: AnyRecord[], session: Session, lang: 'en' | 'd
     const restSec = Math.min(3600, Math.max(0, Math.round(slot.restSec ?? settings?.restDefaultSec ?? 120)));
     return [slot.id, { x, mine, shown, restSec }] as const;
   }));
-  const sets = turns(slots.map((slot) => ({ slot, sets: per.get(slot.id)!.mine }))).map(({ slot, set: s, straightOn }): CoreSet => {
+  const sets = turns(slots.map((slot) => ({ slot, sets: passOver(per.get(slot.id)!.mine) }))).map(({ slot, set: s, straightOn }): CoreSet => {
     const { x, shown, restSec } = per.get(slot.id)!, values = onlyFor(x.logType, shown.get(s.id) ?? {});
     return { id: s.id, slotId: slot.id, exerciseId: slot.exerciseId, exercise: exerciseName(x, lang) || slot.exerciseId, type: s.type, restSec: straightOn ? 0 : restSec,
       // not enough to log: then the lock screen asks him to open Aven, as a tick on the screen opens the pad

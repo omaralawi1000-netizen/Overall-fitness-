@@ -4,7 +4,10 @@ import { offerLabel, spaced } from '../../src/coach/words';
 import type { Engine } from '../../src/engine/engine';
 import type { FoodLog, WorkSet } from '../../src/engine/model';
 import type { Op } from '../../src/engine/plan';
+import { handover } from '../../src/contracts/live';
+import { nextSet, tally } from '../../src/engine/training';
 import { startSession } from '../../src/engine/workout';
+import { nextUp } from '../../src/home/running';
 import { fresh, TZ } from '../engine/helpers';
 
 // The OnePlus, 27 Dec 2026: a workout with a pair of exercises, talked through on a phone without a key
@@ -57,6 +60,34 @@ describe('sets, in a pair of exercises', () => {
     await p.say('yes');
     expect(p.sets().at(-1)).toBe('bench-press 80x6');
     expect(p.sets()).toHaveLength(4);
+  });
+  it('a warm-up he went past is not asked for any more, wherever the workout goes on (OnePlus, 27 Dec)', async () => {
+    const warm = [{ type: 'warmup' as const, planned: { kg: 60, reps: 8 } }], next = (p: { e: Engine }) => { const n = nextSet(p.e.allRecords(), 's'); return n && `${n.slot.exerciseId} ${n.set.type}`; };
+    for (const together of [undefined, 'A']) {
+      const p = await gym([{ exerciseId: 'deadlift', supersetGroup: together, sets: [...warm, ...planned(2, { kg: 120, reps: 5 })] }, { exerciseId: 'bench-press', supersetGroup: together, sets: planned(1, { kg: 80, reps: 8 }) }]);
+      expect(next(p)).toBe('deadlift warmup');
+      await p.say('deadlift 120 x 5');
+      expect(p.sets()).toEqual(['deadlift 120x5']);
+      expect(next(p)).toBe(together ? 'bench-press working' : 'deadlift working');
+      const up = nextUp(p.e.allRecords(), p.e.get<'session'>('s')!);
+      expect(up && [up.kg, up.set, up.of]).toEqual(together ? [80, 1, 1] : [120, 2, 2]);
+      expect(tally(p.e.allRecords(), 's').total).toBe(3);
+      await p.all('deadlift 120 x 5', 'bench 80 x 8');
+      // all of it is done: the workout is over, not back at the warm-up. The lock screen says the same
+      expect(next(p)).toBeNull();
+      expect(handover(p.e.allRecords(), p.e.get<'session'>('s')!, 'en').params.sets.filter((s) => !s.done).map((s) => [s.type, s.out])).toEqual([['warmup', true]]);
+      // told afterwards after all, it goes on the one that stood open
+      await p.say('deadlift warm up 60 for 8');
+      expect(p.sets().at(-1)).toBe('deadlift warm-up 60x8');
+      expect(p.e.allRecords().filter((r) => r.kind === 'set' && !r.deleted)).toHaveLength(4);
+    }
+  });
+  it('with that set undone the warm-up is asked for again', async () => {
+    const p = await gym([{ exerciseId: 'deadlift', sets: [{ type: 'warmup', planned: { kg: 60, reps: 8 } }, ...planned(1, { kg: 120, reps: 5 })] }]);
+    await p.say('deadlift 120 x 5');
+    expect(nextSet(p.e.allRecords(), 's')).toBeNull();
+    await p.say('undo');
+    expect(nextSet(p.e.allRecords(), 's')?.set.type).toBe('warmup');
   });
   it('"3x8 80 kg" on Bench leaves Overhead Press next, not what comes after the pair', async () => {
     const p = await phone();

@@ -114,10 +114,11 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
   if (open) {
     const group = setsOf(c.records, open.id).filter((g) => g.slot.exerciseId === id).sort((a, b) => Number(b.sets.some((s) => !s.done)) - Number(a.sets.some((s) => !s.done)))[0];
     const done = { ...(p.kg > 0 ? { kg: p.kg } : {}), reps: p.reps, at: c.now };
-    const left = group?.sets.filter((s) => !s.done && !s.skipped && !s.trimmed && (s.type === 'warmup') === (type === 'warmup')).slice(0, p.sets) ?? [];
+    // a warm-up told after the first set still fills the one that stood open
+    const left = group?.sets.filter((s) => !s.done && !s.trimmed && (type === 'warmup' ? s.type === 'warmup' : s.type === 'working' && !s.skipped)).slice(0, p.sets) ?? [];
     const base = { at: c.now, tz: c.tz, day: sessionDay(open, dayStart), sessionId: open.id };
     const slotId = group?.slot.id ?? `x${newId()}`;
-    const ops: Op[] = left.map((s): Op => ({ op: 'update', id: s.id, ifRev: s.rev, set: { done } }));
+    const ops: Op[] = left.map((s): Op => ({ op: 'update', id: s.id, ifRev: s.rev, set: { done, ...(s.skipped ? { skipped: null } : {}) } }));
     if (!group) ops.push({ op: 'create', record: { ...base, id: slotId, kind: 'slot', exerciseId: id, order: setsOf(c.records, open.id).length } as NewRecord });
     const order = Math.max(-1, ...(group?.sets.map((s) => s.order) ?? [])) + 1;
     // a warm-up stands before the sets it warms up for: last in the list, the workout went on to the next exercise after it

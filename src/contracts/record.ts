@@ -311,13 +311,17 @@ function shifted(session: Session, records: AnyRecord[], line: JournalLine, dayS
   const events = session.events.map((e, i) => (i < old ? { ...e, at: e.at + ms } : e));
   const mine = records.filter((r): r is Slot | WorkSet => (r.kind === 'slot' || r.kind === 'set') && r.sessionId === session.id && !r.deleted);
   const pausedNow = session.events.slice(old).some((e) => e.at === session.pausedAt);
+  // carried on in the app since: that gave the rest its end anew, by the new clock, and counted a pause from the old one into
+  // the new (27 Dec: with the clock an hour on, the rest was an hour too long and the workout an hour too short)
+  const resumedNow = session.events.slice(old).some((e) => e.type === 'resume'), from = session.events[old - 1], to = session.events[old];
+  const pausedMs = from?.type === 'pause' && to?.type === 'resume' ? session.pausedMs - Math.max(0, to.at - from.at) + Math.max(0, to.at - from.at - ms) : session.pausedMs;
   const pausedAt = session.pausedAt === undefined || pausedNow ? session.pausedAt : session.pausedAt + ms;
   const r = session.rest, after = r && mine.find((x) => x.id === r.afterSetId);
   const rest = r && (after?.kind === 'set' && after.done ? setBefore(after) : ms < 0 || r.startedAt <= line.atWall - ms)
-    ? { ...r, startedAt: r.startedAt + ms, endsAt: r.endsAt + ms, ...(pausedNow && r.pausedLeftMs !== undefined ? { pausedLeftMs: Math.max(0, r.endsAt + ms - pausedAt!) } : {}) } : r;
+    ? { ...r, startedAt: r.startedAt + ms, ...(resumedNow ? {} : { endsAt: r.endsAt + ms, ...(pausedNow && r.pausedLeftMs !== undefined ? { pausedLeftMs: Math.max(0, r.endsAt + ms - pausedAt!) } : {}) }) } : r;
   const day = start !== undefined && session.day === dayKeyAt(start, session.tz, dayStartHour) ? dayKeyAt(start + ms, session.tz, dayStartHour) : session.day;
   return [
-    { op: 'update', id: session.id, set: { at: session.at + ms, events, ...(start !== undefined ? { startedAt: start + ms } : {}), ...(pausedAt !== undefined ? { pausedAt } : {}), ...(rest ? { rest } : {}), ...(day !== session.day ? { day } : {}) } },
+    { op: 'update', id: session.id, set: { at: session.at + ms, events, ...(start !== undefined ? { startedAt: start + ms } : {}), ...(pausedAt !== undefined ? { pausedAt } : {}), pausedMs, ...(rest ? { rest } : {}), ...(day !== session.day ? { day } : {}) } },
     ...mine.flatMap((x): Op[] => {
       const set = { ...(day !== session.day ? { day } : {}), ...(x.kind === 'set' && x.done && setBefore(x) ? { done: { ...x.done, at: x.done.at + ms } } : {}) };
       return Object.keys(set).length ? [{ op: 'update', id: x.id, set }] : [];

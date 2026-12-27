@@ -113,7 +113,7 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
           <Animated.View key="set" entering={FadeIn.duration(200)}>
             <Press on="fixed" label={t(lang, 'logSet')} onPress={meant(() => onTick(row.set))} style={[s.pillRow, s.wholePill]}>
               <View style={s.dots}>
-                {card.rows.map((r) => (
+                {card.rows.filter((r) => r.set.done || !r.set.skipped).map((r) => (
                   <View key={r.set.id} style={[s.dot, r.set.type === 'warmup' && s.dotWarm,
                     r.set.done ? { backgroundColor: green ? '#FFFFFF' : C.go, borderColor: 'transparent' } : r.set.id === row.set.id ? { borderColor: green ? '#FFFFFF' : C.go } : { borderColor: green ? 'rgba(255,255,255,0.45)' : C.faint }]} />
                 ))}

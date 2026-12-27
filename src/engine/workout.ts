@@ -218,6 +218,14 @@ export function updateAllowed(o: { records: AnyRecord[]; savesPending: boolean }
   return !o.savesPending && openDrafts(o.records).length === 0;
 }
 
+/** One exercise's sets in order. A warm-up still open behind a working set that is done is passed over: it reads as skipped, so
+ *  nothing asks for it any more (OnePlus, 27 Dec: "deadlift 120 x 5" was set 1, and Home and the workout still wanted the
+ *  warm-up at 60). Nothing is saved for it: with that set undone it is asked for again, and a tick still logs it. */
+export function passOver(sets: WorkSet[]): WorkSet[] {
+  const begun = sets.reduce((at, s, i) => (s.type === 'working' && s.done ? i : at), -1);
+  return sets.map((s, i) => (i < begun && s.type === 'warmup' && !s.done && !s.skipped ? { ...s, skipped: true } : s));
+}
+
 /** The visible workout in order. A shorter plan hides pending targets, while completed sets always survive. */
 export function setsOf(records: AnyRecord[], sessionId: string): { slot: Slot; sets: WorkSet[] }[] {
   const slots = records.filter((r): r is Slot => r.kind === 'slot' && r.sessionId === sessionId && !r.deleted).sort((a, b) => a.order - b.order);
@@ -225,7 +233,7 @@ export function setsOf(records: AnyRecord[], sessionId: string): { slot: Slot; s
   return slots.flatMap((slot) => {
     const all = sets.filter((set) => set.slotId === slot.id);
     const visible = all.filter((set) => !set.trimmed || set.done).sort((a, b) => a.order - b.order);
-    return all.length && !visible.length ? [] : [{ slot, sets: visible }];
+    return all.length && !visible.length ? [] : [{ slot, sets: passOver(visible) }];
   });
 }
 

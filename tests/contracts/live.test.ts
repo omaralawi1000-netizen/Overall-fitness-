@@ -6,7 +6,7 @@ import { doneSet } from '../../src/engine/liveWorkout';
 import type { Session, WorkSet } from '../../src/engine/model';
 import type { Op } from '../../src/engine/plan';
 import { nextSet, removeExercise, swapExercise } from '../../src/engine/training';
-import { addSet, adjustRest, discardSession, finishSession, pauseSession, resumeSession, setsOf, skipRest, skipSet, startSession, tickSet, untickSet } from '../../src/engine/workout';
+import { elapsedMs, addSet, adjustRest, discardSession, finishSession, pauseSession, resumeSession, setsOf, skipRest, skipSet, startSession, tickSet, untickSet } from '../../src/engine/workout';
 import { clock, diskFull, fresh, TZ } from '../engine/helpers';
 
 const open: Engine[] = [];
@@ -766,6 +766,26 @@ describe('the open workout on the phone\'s own part', () => {
     expect(c.now() - app.s.startedAt!).toBe(30_000);
   });
 
+  it.each([3_600_000, -3_600_000])('the clock is set %i ms in a pause and he carries on in the app before that is read: the rest and the workout keep their length', async (jump) => {
+    const { c, phone, app } = await both();
+    await app.tick('w1a1', { kg: 40, reps: 10 });
+    c.tick(30_000);
+    await app.do(pauseSession(app.s, c.now()));
+    c.tick(10_000);
+    phone.bootWall += jump; c.tick(jump);
+    await app.do(resumeSession(app.s, c.now()));
+    app.agree();
+    expect(app.s.rest!.endsAt - c.now()).toBe(90_000);
+    expect(elapsedMs(app.s, c.now())).toBe(30_000);
+    // and paused once more, still before it's read
+    c.tick(5000);
+    phone.bootWall += jump; c.tick(jump);
+    await app.do([...pauseSession(app.s, c.now())]);
+    app.agree();
+    expect(app.s.rest!.pausedLeftMs).toBe(85_000);
+    expect(elapsedMs(app.s, c.now())).toBe(35_000);
+  });
+
   it('the phone restarts in a rest: it goes on with what is left, and the next Done is recorded', async () => {
     const { c, phone, app } = await both();
     phone.lockDone();
@@ -830,7 +850,9 @@ describe('the open workout on the phone\'s own part', () => {
       await app.restart(); app.faults = [];
       await app.live.sync(true);
       app.agree();
-      expect(doneIds(app).sort(), `workout ${w}`).toEqual([...did.keys()].sort());
+      // one ticked here on the exercise he had just swapped to, and there on the one before it, is two sets: he did both
+      const twins = doneIds(app).filter((id) => { const twin = /^(.+)\.l\d+$/.exec(id)?.[1]; return !!twin && exercise(id) !== exercise(twin) && did.get(twin)?.some((d) => d.exercise === exercise(id) && Math.abs(d.mono + phone.bootWall - app.set(id).done!.at) < 100); });
+      expect(doneIds(app).filter((id) => !twins.includes(id)).sort(), `workout ${w}`).toEqual([...did.keys()].sort());
       for (const [id, d] of did) {
         const at = app.set(id).done!.at - phone.bootWall, of = exercise(id);
         expect(d.some((x) => x.exercise === of && Math.abs(x.mono - at) < 100), `workout ${w}, ${id}: ${of} at ${at}, not ${JSON.stringify(d)}`).toBe(true);

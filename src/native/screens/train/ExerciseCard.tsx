@@ -98,7 +98,8 @@ export const ExerciseCard = memo(function ExerciseCard({ name, sub, aim, rows, l
   const C = useC();
   const s = useStyles(mk, C);
   const doneN = rows.filter((r) => r.set.done).length;
-  const all = rows.length > 0 && doneN === rows.length;
+  // a warm-up he went past isn't waited for
+  const of = rows.filter((r) => r.set.done || !r.set.skipped).length, all = of > 0 && doneN === of;
   return (
     <Animated.View layout={springTransition} entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)} style={s.card}>
       <Press label={name} onPress={onName} style={s.head}>
@@ -107,7 +108,7 @@ export const ExerciseCard = memo(function ExerciseCard({ name, sub, aim, rows, l
           {!!sub && <Text style={s.sub} numberOfLines={1}>{sub}</Text>}
         </View>
         <View style={[s.count, all && { backgroundColor: C.go }]}>
-          <Text style={[s.countText, NUM, all && { color: C.goInk }]}>{doneN}/{rows.length}</Text>
+          <Text style={[s.countText, NUM, all && { color: C.goInk }]}>{doneN}/{of}</Text>
         </View>
       </Press>
       {!!aim && <Text style={s.aim}>{aim}</Text>}
