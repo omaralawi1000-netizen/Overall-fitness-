@@ -1,13 +1,13 @@
 # The big polish: the one list for the design
 
-Written 24 December 2026, 05:00, last changed 22:55. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
+Written 24 December 2026, 05:00, last changed 27 December, 21:07. For the session that polishes the whole app at once. It needs no memory of the chats: everything Omar has said about the look is here, or one link away.
 
 - **This list is about how the app looks, moves and feels.** What it can do is in `INVENTORY.md`, also the only one of its kind. Nothing is written in both.
 - **The session has started** (section 1). No screen here is a yes to the live app. Omar said yes to looks, on pictures and pages.
 - **Who said it matters.** Text in "quotation marks" with a time is Omar's (he dictates, so expect misheard words; times are Danish). Everything marked *Claude* is a pick or a reading, and can be wrong.
 - **One thread edits this list:** "List everything the polish needs". The session tells it what is finished and what he adds, the same day, and it goes under its screen. What he says about one screen stays with that screen ("You send it to the other fucking threads. Don't do that.", 22 Dec 20:26).
 
-`[ ]` still to do. `[~]` made or drawn, but he has not said yes. `[x]` done and he said yes.
+`[ ]` still to do, or not found in the sketch. `[~]` made or drawn, but he has not said yes. `[x]` done and he said yes. **Silence is not a yes.**
 
 ## 1. When it starts, and in what order
 
@@ -17,7 +17,7 @@ Written 24 December 2026, 05:00, last changed 22:55. For the session that polish
 
 **Keep working, and show him a whole finished screen at a time.** 24 Dec 17:17, on step 1: "What the heck? Did you spend all the time only on the pop-up? There's so much to do. You have to keep working. It's fine, but this is just a little thing. You still have everything, like how the pop-ups are going to work and what needs full screen and all the watch data and everything like that. You get what I mean on the health. I'm just there's so much to do with the polish. I don't want you to forget." So the session goes on through this list without waiting for him after each piece. What he answers on the way is written here the same day. The live app still needs its own yes.
 
-The open questions below are asked when their screen comes up. The short version of this list is in the shared folder, `aven2/polish-list/GO-THROUGH.md`.
+The open questions below are asked when he goes through the app. The short version of this list is in the shared folder, `aven2/polish-list/GO-THROUGH.md`.
 
 **Everything in one session.** 24 Dec 04:54: "We do that in the session. In the all-in-one polish session. So one session has it all, I think." And: "you need to use logic yourself". So what already has a look is decided there with logic, without asking him again first. **That he said to decide it is not the same as him saying it looks good:** he still sees every screen before it goes live.
 
@@ -27,21 +27,43 @@ The open questions below are asked when their screen comes up. The short version
 
 **Food, Health and the voice go together with the Coach.** 24 Dec 15:54: "the food and the health and the voice. We're gonna polish that. So it can be with the coach." How talking works is in section 11 once; what is special for a screen stands under that screen.
 
-### The order (*Claude's*)
-One whole screen after the other, without waiting for him in between. It is the whole app, not only Health: "What about the full polish of the app and the other screens and everything like that?" (24 Dec 17:18)
-All of it grows on one link, `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG` (private, not in the app), files in `aven2/whole-app-2026-12-24/` (README first). "Made" means made there, not a yes from him.
-1. **Made:** the shared parts on Home and Health, with the pop-up for his weight (section 2, "Step 1").
-2. **Made:** how things open, and on Health the widgets he shapes himself (section 2, "Buttons and pop-ups" and "Widgets").
-3. **Made:** all of Health, with its full pages and the watch's data (6). Talking there comes with the Coach.
-4. **Now:** Home: the same widgets, the forest's number first, then the number everywhere (3).
-5. The workout with its ending, the rest and the lock screen card (7, 8).
-6. The Coach talking, first in the gym and in one place, then on Health (11).
-7. Food, with talking in it (5).
-8. Train: the rooms and the figures (4).
-9. You, goals, the weekly review, settings (9).
-10. The first open and the small pages (10).
-11. The app icon and the start picture, so they fit the rest (10).
-12. Every screen side by side, as one app (12).
+### Where it stands, 27 December
+**Every main screen is drawn, in one moving sketch on one link:** `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG` (private, a web page, not the app). Home, Health, the workout with its rest, the Coach, Food, Train, You, the first open, what a new person sees, the icon and the start picture. The link is version `1798399507-a8f4` since 27 Dec 20:20: tests 5, 6 and 7. The OnePlus tester gave it 9 of 10. **Omar has not judged any of it.** Files: `aven2/whole-app-2026-12-24/README.md` first, then the README of each `test-` folder.
+
+Test 8, six small finds, is packed beside it. It waits for the OnePlus and the coordinator, because the link must not change while he goes through it.
+
+**He is saving his remarks.** 25 Dec 03:35: "there's like many flaws still, but I've been waiting until you've done with everything so we can list everything and redo it." 03:36: "I will not tell you everything about home because then you will get lost... when you finish, and we go through everything, we will just build it directly into the real app."
+
+The order from here, agreed with him 25 Dec:
+1. [~] Every screen in the sketch.
+2. [ ] **Next:** he goes through the whole app once, on his phone.
+3. [ ] What he says goes into this list, screen by screen, and is redone.
+4. [ ] Then it is built into the real app. The app is not a web page, so every screen is built again there. Home is being rebuilt in the test app already (his yes to trying it, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly done"). That is not a yes to how Home looks.
+
+**The little details count.** 25 Dec 04:20: "Focus on the little details also". *The coordinator's* reading: spacing, corners, text sizes, how a press feels, the first and last moment of every movement.
+
+### Not in the sketch yet
+Looked for in the source of test 8, 27 Dec. Each stands under its screen too.
+- [ ] A photo to the Coach. Only Food has a camera.
+- [ ] A curve or a comparison in the Coach's answer.
+- [ ] A notification on the phone that asks how wrestling was. Health asks inside the app.
+- [ ] The lock screen card. It still waits for his answer (section 8).
+- [ ] Wrestling exercises in the workout, and a swimming figure.
+- [ ] Danish. Only the first talk has Danish words, and they are switched off. Food, Train and You are not checked for longer words.
+- [ ] The tilt is still there: the places lean about 1 % with the phone. He chose no tilt on 1 Dec (section 3).
+- [ ] A talk that closes by itself does so after 20 seconds, the plan says two minutes (section 11).
+- [ ] An evening moment on Home (law 1). None was found.
+- [ ] The credits for pictures and figures, in Settings.
+
+### Known and left, for the last check
+- [ ] Health: the page's text shows through behind Week, Month and Year for a moment while it opens; Recovery's bodies look flat by day; the workout figures are small in the wide widget; four small widgets in one stack are tight on 360 x 708. On Health he said, 24 Dec 19:24: "So the animations and the look isn't fully polished yet."
+- [ ] Train: the walk, start and sport rooms share the same training shoes. Only football has its ball.
+- [ ] The Coach's answers and the photo in Food are played examples, and a new person's Coach has no voice. Fine for a sketch.
+- [ ] Smoothness is only judged on the OnePlus, not on his own phone.
+- [ ] For the real app: the A on the start screen must stand exactly where the icon's A stands (whole-app README).
+
+### Rules the sketch follows (*Claude's*, not judged)
+The bar, buttons and words have the same size on every phone. One made-up day on every screen. All screens turn light and dark at the same moment. Between screens the land and the bar stand still. Gold only for a record. A screen comes to rest when nobody touches it. The day lasts until 04:00. A new version goes to the OnePlus before the link.
 
 The session does not invent new screens: designing and polishing at the same time is how the whole-app version of 23 December got too big and forgot things (*Claude's* pushback, told to him).
 
@@ -105,7 +127,7 @@ He asked for "something universal. Something with the animations and how it shri
 Sent to him 24 Dec 17:14: `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG`. His answer, 17:17: "It's fine, but this is just a little thing." The session reads that as the weight pop-up. The glass is settled since 17:21. **About the buttons, the corners and the Undo he said nothing, and nothing is in the app.** Files and traps: `aven2/polish-step1-2026-12-24/README.md`. The lines marked "Step 1" below are on it. The other screens take the parts from there.
 
 *Claude's* picks on it, not his: a small + in the Weight widget on both screens and the + at the top of Health open the weight pop-up; one step is 0.1 kg; Undo sits above the navigation bar and can't be pressed for the first 0.6 seconds; Home's top button moved down to Health's height; softer widget edges on Home; by day the glass eases off before it turns white; tabs switch with a short cross-fade.
-- [ ] Blur, smoothness and touch on a phone. It has not been on one.
+- [~] Blur, smoothness and touch: on the OnePlus. Not on his own phone.
 
 ### Glass
 **Settled.** 24 Dec 17:21: "Bro, we already have the blur settled. It has a look and a sketch on it." So design no new glass and don't ask about it again. The recipe is version 3 (the session's and the coordinator's reading of which one he means), shared folder `aven2/one-glass-2026-12-23/`. It has no colour of its own, and there is a light and a dark one for the whole screen.
@@ -141,14 +163,14 @@ Sent to him 24 Dec 17:14: `https://claude.ai/artifact/Ao184hUUXKfCziWcuNFXBG`. H
 - [ ] **Floating widgets you swipe up**, on Train and Food too, as on Health (23 Dec 22:24). Not a full-width sheet: "It's not widgets anymore." (22:19)
 
 ### The same facts on every screen
-- [ ] **One number for one thing.** Being fixed with Home: 6,240 steps at midday, 9,640 in the evening and 55 minutes, on every screen. The liked pages were made apart and didn't agree (found 24 Dec): Home says 6,240 steps, Health 1,240 by day and 9,640 in the evening; Home's morning line says "an hour longer" where the widgets say 55 minutes. When the screens come together they read the same made-up day.
+- [~] **One number for one thing.** The sketch has one made-up day on all screens: 6,240 steps at midday, 9,640 in the evening and 55 minutes, on every screen. The liked pages were made apart and didn't agree (found 24 Dec): Home says 6,240 steps, Health 1,240 by day and 9,640 in the evening; Home's morning line says "an hour longer" where the widgets say 55 minutes. In the real app all screens must read the same data.
 
 ### Widgets he shapes himself, on Home and on Health
 **The thing that keeps being forgotten.** 24 Dec 17:18: "there's many styles for the widgets. You have to keep in mind, I can edit. You are keep forgetting." 17:22: "what about the customization and the widgets and everything like that? We already have a sketch on it, and you already made them for the health screen and everything like that to be customizable."
 - [~] **Every size:** small, square, wide, big, and stacks (23 Dec 14:32). Each looks good on its own and shows more when it is bigger, never the same thing larger.
 - [~] **Resized by hand,** "with insane animation still... it still needs to expand in a very good way in every size" (23 Dec 17:26). Also move, stack, add and remove.
 - [~] **It opens well from every size,** and he chooses how. 24 Dec 17:22: "when I have a small widget, it can still animate very good into a pop-up or full screen or something like that if I set it to that, so it animates everything." While editing, each widget gets a switch: pop-up or full screen. It starts on full screen (the switch and the start are *Claude's*).
-- [ ] The same editing on both screens, with the same movements. Health has all of the above since 24 Dec 18:55 (no word from him yet), Home is next. *Claude's* picks there: which widget opens as what, and "Add a widget" at the end of the list while editing.
+- [~] The same editing on both screens, with the same movements. Health has all of the above since 24 Dec 18:55, Home since 21:00 (no word from him on either). *Claude's* picks there: which widget opens as what, and "Add a widget" at the end of the list while editing.
 
 **Start from the sketches, not from zero:** Home, `aven2/home-widgets-resize-2026-12-23/` (README first, its big number follows an old rule) and `https://claude.ai/artifact/R7cHL8MCZFsHKwGTj96YEB`; Health, `DRAW[id]` draws every widget in any size (`aven2/health-moving-2026-12-23/README.md`, "For the resizing"). Never leave his liked links changed: work on copies.
 
@@ -176,16 +198,18 @@ He said yes to them for the whole app: "They look good. But if you can maybe mak
 
 ## 3. Home
 
-**The look is settled, except the big number. All work on Home waits for the session** (24 Dec 15:42). "The big number is not how I want it, but let's just settle it. That's a little polish we can do in the big polish one." (24 Dec 03:41). Not a yes to the live app.
+**The look is settled, except the big number. All work on Home waited for the session** (24 Dec 15:42), which has started. "The big number is not how I want it, but let's just settle it. That's a little polish we can do in the big polish one." (24 Dec 03:41). Not a yes to the live app.
 
 **The look:** `https://claude.ai/artifact/R2zwJKwNNSYrMZpeXKBXma` ("Yes, looks very good.", 23 Dec 00:56). The first one he loved: `https://claude.ai/artifact/RJukdxnd4ptUntokHuyULk` ("Holy shit, that's fucking amazing.", 22 Dec 00:56).
 **Start from:** `aven2/home-back-2026-12-24/HANDOVER.md`. Pictures the app needs: `aven2/home-app-pictures-2026-12-23/home-pictures.zip`.
 **The scenes are finished.** Add nothing to them: "You fucking ruined the scenes... You just needed to make the numbers a little smaller." (24 Dec 00:31)
 
-### The big number: stopped until the session
-His newest words, 24 Dec 15:42, on the forest picture: "Why did you remove this from the ground? It was good before. And we need to stop polishing this for now. We need to have it in the full polish session." So draw nothing more on Home before that.
+### The big number: made in the sketch, not judged
+**On the link since 24 Dec 21:00:** big in every place, with every digit and the small words readable in all 13. At the cliffs and the lighthouse the words stand above the number. What follows is how it got there; his eye decides.
 
-- [ ] **First thing on Home: put the forest's number back on the ground.** In the forest he liked, the picture was framed closer, so the number's feet stood in the leaves. That framing got lost on the design page and now the number hangs in the mist. The test app still has the good one. Bring that framing back, don't look for a new spot. How: handover, section 2, "Still weak", first line. The good picture: `aven2/home-number-up-2026-12-23/place-goes-up-forest.jpg`, on the left.
+His newest words, 24 Dec 15:42, on the forest picture: "Why did you remove this from the ground? It was good before. And we need to stop polishing this for now. We need to have it in the full polish session." The session has started since, so that stop is over.
+
+- [ ] **The forest's number back on the ground.** Show him this one first: nobody has written down that it was checked against the picture he liked. In the forest he liked, the picture was framed closer, so the number's feet stood in the leaves. That framing got lost on the design page and now the number hangs in the mist. The test app still has the good one. Bring that framing back, don't look for a new spot. How: handover, section 2, "Still weak", first line. The good picture: `aven2/home-number-up-2026-12-23/place-goes-up-forest.jpg`, on the left.
 
 What he asked for, 24 Dec 03:56: "Maybe we should bring it back like before. Like, it was behind the scenes, it was beautiful... It has to look embedded in with all the ones... Maybe it shouldn't go small if nothing touches it anyway. But if anything touches it, it can just shift up... What do you suggest?"
 
@@ -193,7 +217,7 @@ The rule that was drawn from it (told back to him, **he has not said yes**; it i
 - [~] Pictures of all 13 places are ready (`aven2/home-embedded-2026-12-24/pictures/`, `for-omar-1.jpg` to `-3.jpg`). He has only commented on the forest, so nothing on the others counts as a yes.
 - [ ] Still weak: the desert, where the dune hides the foot of a last 2, and 62.5 on the salt flat, where the mountain hides part of the 6. The cliffs are fixed.
 - [~] The widgets begin a little lower, so the number can stay in 11 of 13 places. The final still pictures are drawn that way (*Claude's* decision, he was not asked). At the bridge and the forest it goes small either way.
-- [ ] Only then the movement. Nothing of this has moved, or been on a phone.
+- [~] The movement: it moves in the sketch and has been on the OnePlus.
 
 **Eleven earlier versions are out.** All of them, with his words, are in section 2 of the handover and in `aven2/home-back-2026-12-24/pictures/every-number-he-has-seen.jpg`. Look at that sheet before drawing a twelfth.
 
@@ -202,8 +226,8 @@ The rule that was drawn from it (told back to him, **he has not said yes**; it i
 - [ ] The Coach's words at the top left stay short: "Don't do with the coach words a little longer." (23 Dec 22:32)
 - [ ] Drops frames at the bridge and the waterfall (57 to 62 a second).
 - [ ] The waterfall's words, and small words on a moving sky, are hard to read.
-- [ ] A tap on the big number opens Food (planned, not built).
-- [ ] Logging his weight from here opens the small pop-up where you scroll the kilos (section 2).
+- [~] A tap on the big number opens Food (planned, not built).
+- [~] Logging his weight from here opens the small pop-up where you scroll the kilos (section 2).
 - [ ] Try it on his own phone. It has only run on the OnePlus.
 - [ ] **No tilt.** His pick of 1 Dec, when he chose what "alive" means (`concepts.md`, top). The places in the test app still lean about 1 % when the phone tilts. *Claude's* suggestion: off, nothing else in the scenes changes. The water in Food that moves when you tilt is another thing, he wants that later.
 - [ ] **Opening the app in the morning** is one of his signature moments and has no movement of its own yet. *Claude's* suggestion: the light that already rises there, nothing added to the scenes.
@@ -230,22 +254,22 @@ His words, 24 Dec 04:54: "I mean, they look fine, but they can also be polished 
 **Start from:** `aven2/train-food-pick-2026-12-24/HANDOVER.md`.
 
 ### To draw
-- [ ] **The five rooms, better.** The gym changes with the day (24 Dec 01:20), "a lot more polished" (01:22). **No people in them:** he asked about it there (01:22), Claude advised against it, and the rooms he settled at 02:57 are empty. The man's shadow belongs to the workout alone.
+- [~] **The five rooms, better.** The gym changes with the day (24 Dec 01:20), "a lot more polished" (01:22). **No people in them:** he asked about it there (01:22), Claude advised against it, and the rooms he settled at 02:57 are empty. The man's shadow belongs to the workout alone.
 - [ ] The light of each room for legs, pull, wrestling and rest.
-- [ ] A day that has passed, another week, and the Adjust pop-up.
+- [~] A day that has passed, another week, and the Adjust pop-up.
 - [ ] "Your own exercise" in the test app: Save is cut off at the bottom, and in Edit both Save and Delete are out of sight until you scroll (OnePlus, 24 Dec). They must always be in sight.
 - [ ] Weight jump, Note and Find a workout open by the shared rule, with the keyboard up at once (section 2).
 - [ ] What you see when you pull up: "make sure you can still pull up for more information" (23 Dec 04:27).
-- [ ] An opened exercise and an opened workout. An exercise opens with its figure moving, how to do it, and how far he has come: "when I tap the name or the exercise, it has the moving figure and all the information" (3 Nov 10:28). He liked that a workout "expands seamlessly" (22 Dec 20:42).
-- [ ] From Start into the workout: a "unique animation to seamlessly animate" (23 Dec 15:57). It goes from this room to the picked floor.
-- [ ] A button for all workouts, with search, under the last few. The logic is built.
+- [~] An opened exercise and an opened workout. An exercise opens with its figure moving, how to do it, and how far he has come: "when I tap the name or the exercise, it has the moving figure and all the information" (3 Nov 10:28). He liked that a workout "expands seamlessly" (22 Dec 20:42).
+- [~] From Start into the workout: a "unique animation to seamlessly animate" (23 Dec 15:57). It goes from this room to the picked floor.
+- [~] A button for all workouts, with search, under the last few. The logic is built.
 
 ### To move and fix
 - [ ] The way in from Home stays exactly as it is.
-- [ ] The gym changes as you swipe or tap to another day.
+- [~] The gym changes as you swipe or tap to another day.
 - [ ] What the word PUSH does on a swipe up: the shared rule (section 2).
-- [ ] **Talking here:** "Move pull to Friday" moves the word and the day in the week row, as in the picked sketch, and the room changes to that day (*Claude's*).
-- [ ] Start under the thumb. "Do legs today" swaps the day.
+- [~] **Talking here:** "Move pull to Friday" moves the word and the day in the week row, as in the picked sketch, and the room changes to that day (*Claude's*).
+- [~] Start under the thumb. "Do legs today" swaps the day.
 - [ ] Glass: live blur of the real room and no colour (23 Dec 01:00, 04:27). By day it is still a touch warm.
 - [ ] Faults: the mat is hidden on a small phone, the tab bar blinks, the panel hops 1 px, the "8" shifts, the first tap stutters.
 - [ ] Bring back: the step back from the live window, the daylight on the floor, the room blurred live, the panel that pulls up and scrolls, the week row, "Legs 10 of 14".
@@ -261,17 +285,17 @@ His words, 24 Dec 04:54: "I mean, they look fine, but they can also be polished 
 **Start from:** the same handover as Train.
 
 ### His wishes
-- [ ] On a swipe up the calories shrink up beside "Today", as sleep does on Health (24 Dec 02:55).
-- [ ] **Three ways to log, all in sight:** tap the usual meal, say it, take a photo (24 Dec 03:00).
+- [~] On a swipe up the calories shrink up beside "Today", as sleep does on Health (24 Dec 02:55).
+- [~] **Three ways to log, all in sight:** tap the usual meal, say it, take a photo (24 Dec 03:00).
 - [ ] **A way to show every food that isn't a bowl.** He loves the bowls, "But we can't do that for every food, can we?... maybe we can find another way we can do something that looks like amazing and not like too hard" (22 Dec 15:06). About 50 more food pictures are missing.
 - [ ] The bowls themselves can be better (23 Dec 02:08).
 - [ ] The protein bar "could look a little better" (22 Dec 15:15).
 - [ ] The meals: "breakfast, lunch, snacks. Can it look better overall?" (23 Dec 01:10)
 - [~] Log his own dinner; the time of day picks the meal (23 Dec 01:27), also when he says it (04:25).
 - [~] Camera and barcode as small pop-ups that grow out of their own icon: "It's not a full screen." (23 Dec 01:10). Profile and calendar the same way.
-- [ ] Kcal target and Note: small pop-ups with the keyboard up at once (section 2). While a workout runs, only one strip at the bottom, not four bars (section 7).
+- [~] Kcal target and Note: small pop-ups with the keyboard up at once (section 2). While a workout runs, only one strip at the bottom, not four bars (section 7).
 - [~] Scrolled down it should fill the screen, not half (23 Dec 05:43). The settled picture does.
-- [ ] The water, "maybe better" (22 Dec 20:17). The settled picture has a card with a wave and "+ 250 ml" instead of the old strip. Other sizes of glass still need a place. Later, not now: water that moves when you tilt the phone ("Not my main focus right now, but we can always add this.", 2 Nov).
+- [~] The water, "maybe better" (22 Dec 20:17). The settled picture has a card with a wave and "+ 250 ml" instead of the old strip. Other sizes of glass still need a place. Later, not now: water that moves when you tilt the phone ("Not my main focus right now, but we can always add this.", 2 Nov).
 - [ ] No empty space at the top of an opened meal (22 Dec 20:17).
 - [ ] Widgets need polish "when they settle and expand" (23 Dec 01:10).
 
@@ -280,12 +304,12 @@ His words: "I want to log food by voice. That's like a main thing I want to do."
 - [ ] **How he starts:** the microphone in Add food, always in sight (drawn). The round Coach button is on the same screen, so there are two ways in. *Claude's* answer: both open the same Coach with the same look. The microphone listens for food at once: tap, say it, it is logged. That is one sentence and never opens a live talk (the working version in section 11, "Voice and chat"). Never a second kind of voice box.
 - [ ] **What moves while it listens and answers:** open. Only what it must not be is said: "there's obviously no water there, and you try to duplicate it with water on the floor" (24 Dec 15:50, section 11). *Claude's* suggestion, told to him: the light and the shadows, maybe steam.
 - [ ] **How the food lands:** open, he hasn't said. *Claude's* suggestion: the bowl comes up with what he said, slides into its meal, and the calories count down in the same movement. A food without a photo is an empty plate with a fork, never a wrong picture.
-- [ ] **Fix and Undo:** amounts he said are logged at once and can be changed right after, in the same line that has Undo. An estimate says that it is one.
+- [~] **Fix and Undo:** amounts he said are logged at once and can be changed right after, in the same line that has Undo. An estimate says that it is one.
 - [ ] **It asks instead of guessing:** when little is logged, "Be smart about it or just ask me." (2 Dec 09:07). How such a question looks on Food: open.
 
 ### To draw
-- [ ] The empty morning, and the evening after dinner.
-- [ ] Typing to search, just calories, eating out, my meals, notes, move or copy a meal, copy a whole day, another day.
+- [~] The empty morning, and the evening after dinner.
+- [~] Typing to search, just calories, eating out, my meals, notes, move or copy a meal, copy a whole day, another day.
 
 ### To fix
 - [ ] The breakfast card is empty on its right side. The night cards are bluish.
@@ -339,6 +363,8 @@ He asked for it again 24 Dec 17:17: "all the watch data and everything like that
 
 ## 7. The workout
 
+**On the link since 24 Dec 23:15,** as one whole Pull workout of 18 sets: it grows out of Start, wheels for kilos and reps, the rest comes out of Done, hold to finish, an ending, and pulled down it is a small strip in the big button's place. No word from him.
+
 **The look is picked: the floor.** "Let's just settle with the floor workout. You get what I mean? The one I liked before, where the shadow, because there you can animate it so it's any machine, but we can make it a lot better and polish it." (24 Dec 15:50). Not a yes to the live app.
 
 **Which floor** (the coordinator's reading; he was shown the picture and said "we can always polish the floor", 24 Dec 16:13): the one where a man's shadow does the exercise in the window light and the real weight lies in his hands. `https://claude.ai/artifact/QPFvgMHTk8xxhews7eRgrS`. It is not the floor without the man on the page with all four (`https://claude.ai/artifact/56fPmT3AT3FmQdQbmLBEMG`).
@@ -350,30 +376,30 @@ He asked for it again 24 Dec 17:17: "all the watch data and everything like that
 - [ ] Two small fixes that are found but not put in: the leg press man's back and head, and the pull-up man's hips (last part of the man's README).
 - [ ] The rest has five buttons, too many (Hick, section 2): −15, Fix set 1, +15, Skip rest, Coach.
 - [ ] The strip on the other screens while a workout runs is not on this page. It needs "something exceptional" (23 Dec 14:11). He liked the pop-up of `https://claude.ai/artifact/2EqY3pWsaBgZYmQJXvG25V` (15:50), not its look.
-- [ ] **That strip must not pile up.** In the test app up to four bars lie on top of each other on Food and cover nearly half the screen, and the workout bar has another width than the rest (OnePlus, 24 Dec). *Claude's* pick, still to be drawn: one strip in the place of the big button, as wide as the bar below, with nothing else stacked on it. It counts for every screen.
-- [ ] Try it on a phone. It has never run on one, and a machine costs more than a barbell.
+- [~] **That strip must not pile up.** In the test app up to four bars lie on top of each other on Food and cover nearly half the screen, and the workout bar has another width than the rest (OnePlus, 24 Dec). *Claude's* pick, drawn: one strip in the place of the big button, as wide as the bar below, with nothing else stacked on it. It counts for every screen.
+- [~] It has run on the OnePlus, all 18 sets. Not on his own phone.
 - [ ] Worth taking over from the page with all four, *Claude's* ideas: today against last week, plates per side when you tap the kilos, a heavier set that moves slower and buzzes deeper, a rest you can read from two metres.
 
 ### What it must do (his words, on any workout look)
 - [ ] **Feel like a gym.** Home's places in the workout: "That doesn't feel like a gym" (24 Dec 04:46). But part of the app, and "a workout screen" (23 Dec 02:00).
 - [ ] Work cheaply for every machine and still look amazing (24 Dec 01:07).
-- [ ] The next set always in sight: "I need to know my next set" (23 Dec 21:56). But only that one, "not the next three sets" (22 Dec 23:59).
+- [~] The next set always in sight: "I need to know my next set" (23 Dec 21:56). But only that one, "not the next three sets" (22 Dec 23:59).
 - [ ] The set starts at what the Coach asks for, often one more rep than last time. If he can't, one tap on last time's number, then Done (23 Dec 23:54).
 - [ ] Everything you press sits low, under the thumb: "Doesn't really make sense all the way up there" (23 Dec 19:00). Rare things go behind a pop-up, a note too (22 Dec 20:14, 23 Dec 22:02).
-- [ ] He can type the weight himself, change exercise, and start from Home (22 Dec 21:21, 23 Dec 16:38).
-- [ ] A smart Swap with the best choice first (23 Dec 22:08).
+- [~] He can type the weight himself, change exercise, and start from Home (22 Dec 21:21, 23 Dec 16:38).
+- [~] A smart Swap with the best choice first (23 Dec 22:08).
 - [ ] A rest screen that is "much better... Like wow." (22 Dec 21:21)
 - [ ] "very rewarding every time I hit a new rep and every time I hit a new weight... Make it feel alive" (23 Dec 23:56).
 - [~] Weight and reps beside each other, and you can scroll them (24 Dec 01:05). It is on the page.
 - [~] The bar moves, and "slams" when the rest is over (24 Dec 01:09). It is on the page.
-- [ ] Dead hangs with a timer, and wrestling exercises (22 Dec 23:20).
+- [~] Dead hangs with a timer, and wrestling exercises (22 Dec 23:20).
 - [ ] The way in from Train: section 4.
-- [ ] **A record gets its own moment** (one of his signature moments). His wish of 2 and 3 Nov, on older looks: "my medal flip that catches the light". Gold only here, no confetti. A record is a new best: more weight, or more reps at the same weight (*Claude's*).
-- [ ] **An ending** (law 1). It has none. From the same time, about the ending and not about a look: "no '0 records' in big type and no 'Not done today' blame list; make it an earned summary with 'Next time' targets and a kind way to reschedule what was skipped" (3 Nov 09:18). A note on the whole workout belongs on it.
-- [ ] Finishing is held, not tapped, so it can't happen by accident (an idea he approved 2 Nov, `keepers.md`).
+- [~] **A record gets its own moment** (one of his signature moments). His wish of 2 and 3 Nov, on older looks: "my medal flip that catches the light". Gold only here, no confetti. A record is a new best: more weight, or more reps at the same weight (*Claude's*).
+- [~] **An ending** (law 1). The sketch has one: what he did, a record in gold, and next time's targets. From the same time, about the ending and not about a look: "no '0 records' in big type and no 'Not done today' blame list; make it an earned summary with 'Next time' targets and a kind way to reschedule what was skipped" (3 Nov 09:18). A note on the whole workout belongs on it.
+- [~] Finishing is held, not tapped, so it can't happen by accident (an idea he approved 2 Nov, `keepers.md`).
 - [ ] The Coach's line changes between sets (3 Nov 09:18).
 - [ ] It must be readable where the phone lies: "it can be pocket, floor, and hand" (23 Dec 15:57), and the thin numbers "at arm's length at 20% brightness" (3 Nov 09:18).
-- [ ] Buttons that are missing, the logic is built: "That was fewer" right after Done; two exercises in turn; a note on an exercise, with last time's note. The last two behind the three dots, where he expects them (2 Nov 17:27).
+- [~] Three small buttons, in the sketch since 24 Dec (the first one says "Fix set 2"): "That was fewer" right after Done; two exercises in turn; a note on an exercise, with last time's note. The last two behind the three dots, where he expects them (2 Nov 17:27).
 - [ ] **Beautiful before realistic:** "make sure. It's actually beautiful, not just, it doesn't have to be realistic." And practical (3 Dec, on early sketches).
 - [ ] **Changing exercise:** one real thing turns straight into the next, with no odd shape between. On an early sketch: "very bad because it turns into an egg first" (3 Dec 16:00).
 - [ ] The motion he praised most: `https://claude.ai/artifact/UFmVRL41nkMxgDAtSVZZ8B`, untouched copy in `aven2/workout-floor-LIKED-2026-12-23/`.
@@ -383,7 +409,7 @@ He asked for it again 24 Dec 17:17: "all the watch data and everything like that
 - [ ] **On the picked floor, not on Train's room.** The sketch he loved shows a set with the bench and the mountain behind it. The floor is newer. It already has window light, so that light can move with the voice, as long as the man's shadow stays readable (*Claude's*).
 - [ ] What the sketch does and he loved as a whole: "Got nine." puts a big 9 in the place, says "Nine!", logs the set with Undo, then says the next weight. Coming from the same Coach button beside Log.
 - [ ] In a loud gym: two big buttons to pick from when it is unsure (*Claude's* rule on that page). It must never guess a set. A set said wrong is fixed without losing it (2 Nov 20:19).
-- [ ] A machine is taken: one line, typed or said, and the swap comes up with a button (from the working version in section 11).
+- [~] A machine is taken: one line, typed or said, and the swap comes up with a button (from the working version in section 11).
 
 **Not picked:** the gym wall, the statue and the steps. He had praised all three (24 Dec 03:09), so keep their files: `aven2/workout-three-fresh-2026-12-24/`, `aven2/workout-four-moving-2026-12-24/`.
 
@@ -400,29 +426,31 @@ He asked for it again 24 Dec 17:17: "all the watch data and everything like that
 ### The rest timer
 - [ ] "make sure the rest timer has an amazing animation... in the now bar, the notification" (23 Dec 22:15). Its page is not shown to him. Redraw it on the picked floor, and make it work for a machine too, not only a barbell.
 - Keep (*Claude's*, `aven2/rest-alive-2026-12-23/README.md`): our own screen over the lock for the last 3 seconds, 3-2-1 felt as buzzes, the set in one glance.
-- [ ] **One word for one act.** The lock screen card says "Done", his own word. The picked floor says "Log set 1 of 4", the rest page "Start set 3" and "Log set 3". *Claude's* pick: "Done" everywhere, with the set beside it.
-- [ ] The rest starts out of the button he pressed (approved idea, 2 Nov, `keepers.md`), and the next set is in sight the whole time (section 7).
+- [~] **One word for one act.** The lock screen card says "Done", his own word. The picked floor says "Log set 1 of 4", the rest page "Start set 3" and "Log set 3". *Claude's* pick: "Done" everywhere, with the set beside it.
+- [~] The rest starts out of the button he pressed (approved idea, 2 Nov, `keepers.md`), and the next set is in sight the whole time (section 7).
 - [ ] **A reminder to log wrestling, as a notification on the phone,** after practice when he hasn't said how it was. It asks in the same three words as Health: Easy, Normal, Hard. Not made yet (section 6).
 
 ## 9. You, goals, the weekly review and settings
 
+**On the link since 25 Dec,** in the new glass: the week, three goals he can change, add, remove and undo, the weekly review, Settings, the watch and what the Coach remembers.
+
 **No answer on the look. The session decides with logic** (24 Dec 04:54, section 1). Pictures sent 22 Dec 17:45: `aven2/you-day-2026-12-22/`. Shared parts: `aven2/you-normal-2026-12-22/`. The first moving sketch (`https://claude.ai/artifact/BRNn5sEaVF7Q9ThFcCtiQy`) was among those he found "too minimal and too unique" (22 Dec 14:05), so its layout is out.
-- [ ] Give them the new glass. They are older than it.
-- [ ] Draw changing a goal, and the long settings list. The credits that pictures and figures need belong in it.
+- [~] Give them the new glass. They are older than it.
+- [ ] The credits that pictures and figures need belong in the settings list. The list itself and changing a goal are drawn.
 - [ ] The figures belong in the week here too (22 Dec 20:10).
 - [ ] The weekly review opens like something (law 1).
 
-## 10. Not designed yet
+## 10. First open and small pages (drawn, not judged)
 
-**The first open, and what still needs a look:**
-- [ ] **The first time you open the app.** "I think that should also look very good and very alive" (24 Dec 04:54). It follows the Coach's look: a rough one is the third moment of "the place answers" on the Coach's page (section 11). He picked that idea but said nothing about the first open itself. The Coach asks: goal, sports and program are "something the coach should ask you when you start using the app, or the first thing when you open the app" (22 Dec 23:10). A real talk: "it asks me all the questions it needs, like absolutely everything" (24 Dec 00:00), the basics too (height, weight, male or female, 00:01), later also by live voice. Proposed 24 Dec: two big buttons, Talk or Type, the same questions and the same plan at the end; no answer yet. His friends will see this first.
-- [ ] **The app icon and the picture while it starts.** Needs a look, last: after the workout and the Coach, so they fit those. Easy to forget: nobody has drawn them and he has not been asked.
+**The first open and the icon:**
+- [~] **The first time you open the app.** "I think that should also look very good and very alive" (24 Dec 04:54). It follows the Coach's look: a rough one is the third moment of "the place answers" on the Coach's page (section 11). He picked that idea but said nothing about the first open itself. The Coach asks: goal, sports and program are "something the coach should ask you when you start using the app, or the first thing when you open the app" (22 Dec 23:10). A real talk: "it asks me all the questions it needs, like absolutely everything" (24 Dec 00:00), the basics too (height, weight, male or female, 00:01), later also by live voice. Proposed 24 Dec: two big buttons, Talk or Type, the same questions and the same plan at the end; no answer yet. His friends will see this first.
+- [~] **The app icon and the picture while it starts.** Drawn 25 Dec: a white A in the sky that sinks behind the land when the day's number rises, and an icon with the same A. *Claude's*, he has not been asked.
 
 **The small pages, simple, made in the session** in the look of the screen they open from:
 - [ ] Moving a workout to another day, and the week plan or calendar. In the test app the sheet for moving a workout is two thirds empty, and its buttons are at the top, far from the thumb (OnePlus, 24 Dec). By the opening rule it is a small pop-up (section 2), so no taller than what is in it, with its buttons low.
 - [ ] The pop-ups for logging.
 - Typing in food is in section 5, changing a goal in section 9.
-- [ ] Empty pages: no internet, no data yet, a friend's first day.
+- [~] Empty pages: no internet, no data yet, a friend's first day.
 
 What works already but has no button in the design now stands under its own screen. The full list, with how to call each: "Buttons to place" in `INVENTORY.md` on branch `claude/project-thread-jh9bwa`.
 
@@ -446,10 +474,10 @@ He asked: "When should we ever use the live voice compared to the normal?" (24 D
 - [ ] Holding the Coach button on any screen says one thing at once. A shortcut, never the only way.
 
 **What that needs drawn.** The picked sketch only shows the talk out loud:
-- [ ] **The place that answers when nobody speaks.** What moves when he types and reads? This is the way he will meet it most. *Claude's* suggestion: the same place and the same big number or word, only calmer.
+- [~] **The place that answers when nobody speaks.** What moves when he types and reads? This is the way he will meet it most. *Claude's* suggestion: the same place and the same big number or word, only calmer.
 - [ ] **The chat itself:** writing with the keyboard up, the words of both, scrolling back. Text he can read on all 13 places, by day and by night.
 - [ ] **From voice to chat and back without losing the thread:** one conversation, what was said stands there as text, an answer that was cut off is finished in text. One movement, not a new page.
-- [ ] **Reading a plan:** a whole week or a new program stands on the screen, also when he asked out loud, with one button to say yes. It has to be a plan you can read, not a long message.
+- [~] **Reading a plan:** a whole week or a new program stands on the screen, also when he asked out loud, with one button to say yes. It has to be a plan you can read, not a long message.
 - [ ] **Longer answers:** short first, the rest one tap away.
 - [ ] **Photos:** sending a meal, a label, a machine or a program, and what comes back. The built Coach can read all four (`INVENTORY.md`), the picked look doesn't show it.
 - [ ] **The microphone and Talk must look clearly different at a glance** (the coordinator's setup, told to him, he has not tried it), so nobody starts a live talk when they only wanted to log food. To solve in the drawing: Talk is planned as the biggest button, but the microphone is the one he needs most. *Claude's* suggestion: the microphone sits in the typing bar, Talk stands apart with its word on it.
@@ -464,7 +492,7 @@ He loved it as a whole, so what it shows is the start. He has not spoken about i
 - [ ] **While it looks something up:** he wants it to "take a look, and think and search and everything like that while you talk to them" (24 Dec 05:00). Law 3 says you see at once that it works. Not drawn.
 - [ ] **While it answers:** its words at the top, the big number or word rises in the place, and he can cut in ("No, Friday."). Shown.
 - [ ] **What it did:** one line with a tick, what changed, and Undo. Shown. It must be the shared Undo (section 2).
-- [ ] **Big changes come as a preview first,** a new week plan, new goals or something deleted, with one button to say yes (`COACH.md` 3). Not drawn.
+- [~] **Big changes come as a preview first,** a new week plan, new goals or something deleted, with one button to say yes (`COACH.md` 3). Not drawn.
 - [ ] **It shows, not only tells:** a curve or a comparison in the answer when that explains better (his ask, 1 Nov 12:16). Not drawn in this look.
 - [ ] **How it speaks first:** small questions and suggestions that come up around the app (23 Dec 04:33), answered with a tap. How often: "That's dynamic. The coach knows that." (6 Dec 20:37). Only its lines of text have a proposal, the look is open.
 - [ ] **When it doesn't hear you, has no internet or no key:** simple logging still works then, but no picture shows it.
@@ -476,7 +504,7 @@ He loved it as a whole, so what it shows is the start. He has not spoken about i
 - [ ] **No water where there is none.** "We can make it a lot better for the gym and the other places. If I'm in food, we can make it a little better because there's obviously no water there, and you try to duplicate it with water on the floor... we have to also polish that. But we can do that in the polish section" (24 Dec 15:50). *Claude's* suggestion, told to him: each place answers with what is really there. In the gym the window light and the dust, at the food the light, the shadows and maybe steam.
 - [ ] That answer has to exist for all 13 places and for every screen, by day and by night. Not all of the 13 have water.
 - [ ] Gold is only for records (section 2), so not for the Coach's light.
-- [ ] Try it on a phone, with a real microphone and in a loud room.
+- [ ] Try it with a real microphone and in a loud room. The look has been on the OnePlus, the voice there is played.
 - [~] Its words through the day, where they fit (23 Dec 05:08, 14:36): lines for every screen are proposed, no yes. "the messages need to mean something, not just something": a motivational quote, a useful fact, something about his health. "you need to at least give it a 9. Keep going." (05:27). They are plain text, they don't have to be part of the scene (24 Dec 03:56).
 - [ ] Which live voice it uses is not decided (Gemini Live or GPT's, he asked 24 Dec 04:56). That is about what it can do, not its look.
 
