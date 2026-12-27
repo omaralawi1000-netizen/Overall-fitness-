@@ -39,7 +39,7 @@ function alarm(d: Day, h: HomeDay): SmallTold | undefined {
   if (n < 2 || ring < least - 1e-6 || ring > most + 1e-6) return undefined;
   const hours = Array.from({ length: n }, (_, i) => Math.round((least + i * FIVE) * 60) / 60), now = h.moments[h.now].key === 'night';
   return {
-    what: 'alarm', title: L('Alarm', 'Alarm'), sub: L(`${weekday(d, addDays(d.key, 1))} morning`, `${weekday(d, addDays(d.key, 1))} morgen`), ok: L('Save', 'Gem'),
+    what: 'alarm', title: L('Alarm', 'Alarm'), sub: L(`${weekday(d, addDays(d.key, 1))} morning`, `${weekday(d, addDays(d.key, 1))} morgen`), ok: L('Set', 'Sæt'),
     wheels: [{ name: L('Wake up', 'Stå op'), least: Math.round(least * 60), step: 5, rows: hours.map((x) => clockAt(x)), at: Math.round((ring - least) * 12) }],
     sums: hours.map((x) => { const by = asleepBy(d, x), late = now && d.real > by, m = minutesTo(x, late ? d.real : by); return [`${Math.floor(m / 60)} ${L('h', 't')} ${pad(m % 60)}`, late ? L(' of sleep if you sleep now', ' søvn, hvis du sover nu') : L(` of sleep from ${clockAt(by)}`, ` søvn fra kl. ${clockAt(by)}`)]; }),
   };

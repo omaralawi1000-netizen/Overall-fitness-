@@ -99,8 +99,8 @@ describe('what the native home is told', () => {
   });
   it('gives the pop-up he scrolls in what it needs, in his language and only what there is to hold it up against', () => {
     const w = (lang?: Lang) => (told('noon', lang).widgets.weight as TrendTold), { weigh, points, value } = w();
-    expect(weigh).toMatchObject({ least: 30, most: 300, mark: '.', against: [{ down: 'Down % this week', same: 'Same as last week' }, { i: 0, up: 'Up % in four weeks' }] });
+    expect(weigh).toMatchObject({ least: 30, most: 300, mark: '.', against: [{ down: 'Down %\nthis week', same: 'Same as last week' }, { i: 0, up: 'Up %\nin four weeks' }] });
     expect(weigh!.was).toHaveLength(points.length); expect(String(weigh!.was.at(-1))).toBe(value); expect(Math.abs(points[weigh!.against[0].i][0] - 7)).toBeLessThanOrEqual(3);
-    expect(w('da').weigh).toMatchObject({ mark: ',', against: [{ down: '% ned på en uge' }, { same: 'Samme som for fire uger siden' }] });
+    expect(w('da').weigh).toMatchObject({ mark: ',', against: [{ down: '% ned\npå en uge' }, { same: 'Samme som for fire uger siden' }] });
   });
 });

@@ -23,7 +23,7 @@ export interface NoteTold {
 function against(w: Told['widgets']['weight'], d: Day): string {
   const g = 'none' in w ? undefined : w.weigh, a = g?.against[0]; if (!g || !a) return '';
   const by = g.was.at(-1)! - g.was[a.i]!, n = Math.abs(Math.round(by * 10) / 10);
-  return n === 0 ? a.same : (by < 0 ? a.down : a.up).replace('%', n.toFixed(1).replace('.', d.L('.', ',')));
+  return n === 0 ? a.same : (by < 0 ? a.down : a.up).replace('\n', ' ').replace('%', n.toFixed(1).replace('.', d.L('.', ',')));
 }
 
 /** What he has just written down in a small pop-up on the home: what it is, and what it means or which day it was. */

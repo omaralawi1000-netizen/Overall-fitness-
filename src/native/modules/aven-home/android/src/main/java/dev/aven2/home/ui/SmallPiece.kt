@@ -13,9 +13,9 @@ import kotlin.math.min
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** What stands on a small pop-up (stage/Small.kt): its name, what there is to pick from, one or two wheels, what they come to, and Save. */
+/** What stands on a small pop-up (stage/Small.kt): its name and a way out, what there is to pick from, what it comes to, one or two wheels, and Save. */
 class SmallPiece(private val screen: HomeScreen) : Piece() {
-  private val kit = screen.kit; private val g = screen.widgets.small; private val stage get() = screen.stage; private var day = 1f; private var w = 0f; private var h = 0f; private var names: List<Words> = emptyList(); private val wide = kit.look.size("small"); private val room = wide - 2 * SIDE
+  private val kit = screen.kit; private val g = screen.widgets.small; private val stage get() = screen.stage; private var day = 1f; private var w = 0f; private var h = 0f; private val cross = kit.shape(); private var names: List<Words> = emptyList(); private val wide = kit.look.size("small"); private val room = wide - 2 * SIDE
   /** The land draws the glass and something lies between: it brings a ground of its own. */
   var solid = false
   /** Its number is the land's own and is still on its way. */
@@ -39,22 +39,25 @@ class SmallPiece(private val screen: HomeScreen) : Piece() {
       for (k in (1..n).firstNotNullOf { rows(0, it) }) { if (k.count() == 1) names = names.mapIndexed { i, w -> if (i == k.first) kit.cut(t.chips[i].name, "chip", room - 2 * PAD) else w }; val even = (room - GAP * (k.count() - 1)) / k.count(); val same = k.all { names[it].w + 2 * PAD <= even }; val more = (room - long(k)) / k.count(); var x = SIDE; for (i in k) { val b = if (same) even else names[i].w + 2 * PAD + more; out.add(floatArrayOf(x, top, b, 44f)); x += b + GAP }; top += 44 + GAP }
       top += 4
     }
-    return SmallLay(out, top, top + Small.WHEELS + (if (t.sums.isEmpty()) 0f else 30f) + 70)
+    val wheels = top + if (t.sums.isEmpty()) 0f else 34f; return SmallLay(out, top, wheels, wheels + Small.WHEELS + 70)   // what it comes to stands over the wheel: the night's digits fly there, and never through its lines
   }
 
   // ---------- one picture ----------
   fun step() {
     if (!g.up) { o = 0f; return }; val b = g.box; x = b[0]; y = b[1]; w = b[2]; h = b[3]; o = clamp(stage.glass.v) * g.seen; day = sm(0.3f, 0.7f, stage.day.v); flies = digits.same && g.p.v < 0.997f
-    shows(day, w, h, g.p.v, g.go.v, g.shake.v, g.chose.v, g.pick.toFloat(), g.reels[0].pos, g.reels[1].pos, if (solid) 1f else 0f, if (g.fine) 1f else 0f, if (flies) 1f else 0f, (g.sum?.second ?: "").hashCode().toFloat())
+    shows(day, w, h, g.p.v, g.go.v, g.cross.v, g.shake.v, g.chose.v, g.pick.toFloat(), g.reels[0].pos, g.reels[1].pos, if (solid) 1f else 0f, if (g.fine) 1f else 0f, if (flies) 1f else 0f, (g.sum?.second ?: "").hashCode().toFloat())
   }
   override fun draw(pen: Pen) {
     val t = g.told ?: return; val all = pen.all; pen.day = day; pen.board.push(); if (solid) pen.box(0f, 0f, w, h, g.corner, Tone.GROUND); pen.board.clip(0f, 0f, max(1f, w), max(1f, h), max(0.1f, g.corner)); pen.all = all * g.said; val mid = wide / 2
-    pen.put(kit.words(t.title, "head2"), 18f, 15f); pen.put(kit.words(t.sub, "small"), 18f, 40f, Tone.INK2)
+    val head = if (digits.same) sm(0.62f, 0.96f, g.p.v) else 1f; pen.put(kit.cut(t.title, "head2", wide - 76), 18f, 15f, Tone.INK, head); pen.put(kit.cut(t.sub, "small", wide - 76), 18f, 40f, Tone.INK2, head)   // the night's digits come down past it first
+    val cx = wide - 32; pen.box(cx - 17, 15f, 34f, 34f, 17f, Tone.INK, 0.10f + 0.12f * g.cross.v); cross.clear(); cross.move(cx - ARM, 32 - ARM); cross.line(cx + ARM, 32 + ARM); cross.move(cx + ARM, 32 - ARM); cross.line(cx - ARM, 32 + ARM); pen.line(cross, 1.575f, Tone.INK)
     g.lay.chips.forEachIndexed { i, c -> val on = if (i == g.pick) g.chose.v else if (i == g.before) 1 - g.chose.v else 0f; pen.box(c[0], c[1], c[2], c[3], 22f, Tone.SOFT, 1 - on); pen.box(c[0], c[1], c[2], c[3], 22f, Tone.BUTTON, on); val n = names[i]; val nx = c[0] + (c[2] - n.w) / 2; pen.put(n, nx, c[1], Tone.INK, 1 - on); pen.put(n, nx, c[1], Tone.BUTTON_INK, on) }
     val y0 = g.lay.wheels; val sh = g.shake.v; pen.box(SIDE, y0 + 65, room, 40f, 20f, Tone.SOFT); val each = room / t.wheels.size
     pen.into(sh, 0f) { pen.board.melt(wide, y0 + 18, y0 + 18 + FADE, y0 + 152 - FADE, y0 + 152, true) { t.wheels.forEachIndexed { i, q -> wheel(pen, q, g.reels[i].pos, SIDE + (i + 0.5f) * each, y0 + Small.MIDDLE) } } }
     t.wheels.forEachIndexed { i, q -> val n = kit.words(q.name, "wheelName"); pen.put(n, SIDE + (i + 0.5f) * each - n.w / 2, y0, Tone.INK2) }
-    val y1 = y0 + Small.WHEELS + 6; g.sum?.let { (a, b) -> if (a.isNotEmpty()) { val m = kit.words(a, "sumBold"); val r = kit.words(b, "sum"); val x = mid - (m.w + r.w) / 2 + sh; if (!flies) pen.put(m, x, y1); pen.put(r, x + m.w, y1, Tone.INK2, if (digits.same) sm(0.80f, 0.98f, g.p.v) else 1f) } }
+    val y1 = g.lay.sum; g.sum?.let { (a, b) -> if (a.isNotEmpty()) { val m = kit.words(a, "sumBold"); val r = kit.words(b, "sum"); val x = mid - (m.w + r.w) / 2 + sh; val late = if (digits.same) sm(0.90f, 1f, g.p.v) else 1f; pen.put(r, x + m.w, y1, Tone.INK2, late)
+      // while its digits are on their way only the letters between them stand there
+      if (!flies) pen.put(m, x, y1) else LETTERS.findAll(a).drop(if (digits.carries) 1 else 0).forEach { val n = kit.words(it.value, "sumBold"); pen.put(n, x + kit.words(a.take(it.range.last + 1), "sumBold").w - n.w, y1, Tone.INK, late) } } }
     val z = 1 - 0.035f * g.go.v; pen.into(SIDE + room * (1 - z) / 2, g.lay.high - 62 + 25 * (1 - z), z) { pen.box(0f, 0f, room, 50f, 25f, Tone.BUTTON, if (g.fine) 1f else 0.4f); val n = kit.words(t.ok, "save"); pen.put(n, (room - n.w) / 2, 0f, Tone.BUTTON_INK) }
     pen.all = all; pen.board.pop()
   }
@@ -67,19 +70,22 @@ class SmallPiece(private val screen: HomeScreen) : Piece() {
   /** The digits on their way, over the glass. */
   val digits = Flight()
   inner class Flight internal constructor() : Piece() {
-    private val shape = kit.shape(); private var way = 0f; private var day = 1f; private var land: List<Digits.Ink> = emptyList(); private var ends: List<Digits.Ink> = emptyList(); private var told: Pair<String, String>? = null; private var gx = 0f; private var gy = 0f
+    private val shape = kit.shape(); private var way = 0f; private var day = 1f; private var land: List<Digits.Ink> = emptyList(); private var ends: List<Digits.Ink> = emptyList(); private var told: Pair<String, String>? = null; private var gx = 0f; private var gy = 0f; private var hour: FloatArray? = null; private val hourTo = FloatArray(2); private var letter = ""
     /** The same number of digits at both ends. */
     var same = false; private set
+    /** The small letter behind the hours goes along. */
+    val carries get() = hour != null && letter.isNotEmpty()
     /** Before everything else takes its step: the land's own number makes way. */
     internal fun make() {
-      if (!g.up || !g.faint) { o = 0f; same = false; told = null; return }; val now = if (stage.track.near == NIGHT) stage.number.digits().filter { !it.mark } else emptyList(); if (now.isNotEmpty()) { land = now; Digits.round(land, g.from) }
-      val s = g.sum; if (s !== told || gx != g.goal[0] || gy != g.goal[1]) { told = s; gx = g.goal[0]; gy = g.goal[1]; ends = if (s == null) emptyList() else { val m = kit.words(s.first, "sumBold"); val r = kit.words(s.second, "sum"); screen.number.lib.of(kit, "sumBold", s.first, gx + wide / 2 - (m.w + r.w) / 2, gy + Pen.base(m.style, g.lay.wheels + Small.WHEELS + 6, stage.frame.density)) } }
-      same = land.isNotEmpty() && land.size == ends.size; val q = g.p.v; stage.shown = if (same) 1 - sm(0.01f, 0.02f, q) else 1 - sm(0f, 0.30f, q); stage.said = 1 - sm(0f, 0.10f, q)
+      if (!g.up || !g.faint) { o = 0f; same = false; told = null; return }; val now = if (stage.track.near == NIGHT) stage.number.digits().filter { !it.mark } else emptyList(); if (now.isNotEmpty()) { land = now; hour = stage.number.letter(); Digits.round(land, g.from) }
+      val s = g.sum; if (s !== told || gx != g.goal[0] || gy != g.goal[1]) { told = s; gx = g.goal[0]; gy = g.goal[1]; ends = if (s == null) emptyList() else { val m = kit.words(s.first, "sumBold"); val r = kit.words(s.second, "sum"); val x = gx + wide / 2 - (m.w + r.w) / 2; LETTERS.find(s.first).let { l -> letter = l?.value ?: ""; if (l != null) { hourTo[0] = x + kit.words(s.first.take(l.range.last + 1), "sumBold").w - kit.words(letter, "sumBold").w; hourTo[1] = gy + g.lay.sum } }; screen.number.lib.of(kit, "sumBold", s.first, x, gy + Pen.base(m.style, g.lay.sum, stage.frame.density)) } }
+      same = land.isNotEmpty() && land.size == ends.size; val q = g.p.v; stage.shown = if (same) 1 - sm(0.01f, 0.02f, q) else 1 - sm(0f, 0.30f, q); stage.said = 1 - sm(0f, 0.30f, q)
     }
     internal fun step() { val q = g.p.v; o = if (!g.up || !same || q >= 0.997f) 0f else sm(0f, 0.01f, q); if (o <= 0f) return; way = clamp((q - 0.02f) / 0.965f); day = sm(0.3f, 0.7f, stage.day.v); shows(way, day, land[0].x, land[0].y, land[0].h, ends[0].x, ends.hashCode().toFloat()) }
-    override fun draw(pen: Pen) { if (land.size != ends.size) return; screen.number.lib.between(shape, land, ends, way); pen.day = day; pen.white(shape, 1 - sm(0.06f, 0.20f, way)) }
+    override fun draw(pen: Pen) { if (land.size != ends.size) return; screen.number.lib.between(shape, land, ends, way); pen.day = day; pen.white(shape, 1 - sm(0.06f, 0.20f, way))
+      val l = hour; if (l != null && letter.isNotEmpty()) { val z = mix(l[2] / pen.look.type("sumBold").size, 1f, way); pen.put(kit.words(letter, "sumBold"), mix(l[0], hourTo[0], way), mix(l[1], hourTo[1] + pen.foot("sumBold"), way) - pen.foot("sumBold") * z, Tone.INK, 1f, z) } }
   }
-  companion object { private const val SIDE = 12f; private const val PAD = 12f; private const val GAP = 6f; private const val FADE = 45f; /** The moment of the day whose number is the night to come. */ const val NIGHT = 4 }
+  companion object { private val LETTERS = Regex("\\p{L}+"); /** Half as wide as the cross. */ private const val ARM = 5.25f; private const val SIDE = 12f; private const val PAD = 12f; private const val GAP = 6f; private const val FADE = 45f; /** The moment of the day whose number is the night to come. */ const val NIGHT = 4 }
 }
 
 /** The plus on a page, beside the way back: something of what it is about that he can write down himself. */

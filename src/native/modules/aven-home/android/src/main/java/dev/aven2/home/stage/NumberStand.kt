@@ -165,6 +165,11 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
       t[q] = a * s; t[q + 1] = min(b * s, bw); t[q + 2] = (v.x + a * v.k) * s; t[q + 3] = y1; t[q + 4] = y1 + bh * v.k; t[q + 5] = v.layer.toFloat(); t[q + 6] = v.al * strength * seen; t[q + 7] = v.k }
   }
 
+  /** The small letter behind the hours: its left side, the line it stands on, its size; nothing when it isn't hours. */
+  fun letter(): FloatArray? {
+    val t = texts[lay[track.near]] ?: return null; val v = if (a.on && a.text === t) a else if (b.on && b.text === t) b else return null; val i = t.g.indexOfFirst { it.ch == ':' }; if (i < 0) return null; val s = t.signs[i]
+    return floatArrayOf(v.x + s.x * v.k, foot + press.v * 3.5f - (t.cap * 1.08f - s.y) * v.k, s.size * v.k)
+  }
   /** The ink of the digits that stand there now, and of the point between them. */
   fun digits(): List<Digits.Ink> {
     val t = texts[lay[track.near]]; val v = if (a.on && a.text === t) a else if (b.on && b.text === t) b else return emptyList(); val c = frame.cap * v.k; val y = foot + press.v * 3.5f

@@ -38,7 +38,7 @@ export interface EmptyTold { title: string; tile: string; none: string }
 export interface BarsTold extends Base { value: string; unit: string; unitMore?: string; usual: string; than: string; days: { n: number | null; day: string; words: string }[]; back?: number }
 /** Something read now and then: [days ago, value], over `span` days. `least`: the smallest difference that fills the graph. */
 export interface TrendTold extends Base { value: string; unit: string; change: string; since: string; first: string; dates: string[]; span: number; least: number; points: [number, number][]; weigh?: WeighTold }
-/** For the small pop-up where he scrolls to what he weighs now, all in his own unit: how far it goes, the decimal mark, what each of the points was. against: which of them it is held up against while he scrolls, and how that is said (%: by how much). */
+/** For the small pop-up where he scrolls to what he weighs now, all in his own unit: how far it goes, the decimal mark, what each of the points was. against: which of them it is held up against while he scrolls, and how that is said (%: by how much; a new line where it may break). */
 export interface WeighTold { least: number; most: number; mark: string; was: number[]; against: { i: number; down: string; up: string; same: string }[] }
 export interface NightTold extends Base { value: string; pre: string; more: string; than: string; from: string; until: string; to: string; /** REM, light, deep */ kinds: [string, string][]; /** 0 awake, 1 light, 2 REM, 3 deep; minutes */ stages: [number, number][] }
 export interface FoodTold extends Base { value: string; unit: string; unitMore?: string; next: string; about: string; sub: string; much: number; macros: { name: string; n: string; of: string; much: number }[]; meals: { name: string; what: string; kcal: string; eaten: boolean }[] }
@@ -156,7 +156,7 @@ function weight(d: Day, h: HomeDay): TrendTold | EmptyTold {
 function weigh(d: Day, shown: string[], kg: (day: string) => number): WeighTold {
   const { L } = d, own = (x: number) => Math.round(kgToDisplay(x, d.unit) * 10) / 10, ago = shown.map((x) => diffDays(d.key, x)), since = (i: number) => shortDate(d, shown[i]);
   const week = ago.reduce((a, n, i) => (n >= 5 && n <= 10 && (a < 0 || Math.abs(n - 7) <= Math.abs(ago[a] - 7)) ? i : a), -1), before = ago.reduce((a, n, i) => (n > 0 ? i : a), -1), near = week < 0 ? before : week;
-  const said = (i: number, now: string, then: string) => ({ i, down: L(`Down % ${now}`, `% ned ${now}`), up: L(`Up % ${now}`, `% op ${now}`), same: L(`Same as ${then}`, `Samme som ${then}`) });
+  const said = (i: number, now: string, then: string) => ({ i, down: L(`Down %\n${now}`, `% ned\n${now}`), up: L(`Up %\n${now}`, `% op\n${now}`), same: L(`Same as ${then}`, `Samme som ${then}`) });
   return { least: Math.ceil(kgToDisplay(30, d.unit) * 10) / 10, most: Math.floor(kgToDisplay(300, d.unit) * 10) / 10, mark: L('.', ','), was: shown.map((x) => own(kg(x))), against: [
     ...(near < 0 ? [] : [near === week ? said(near, L('this week', 'på en uge'), L('last week', 'for en uge siden')) : said(near, L(`since ${since(near)}`, `siden ${since(near)}`), since(near))]),
     ...(near > 0 && ago[0] >= 18 ? [ago[0] >= 25 && ago[0] < 28 ? said(0, L('in four weeks', 'på fire uger'), L('four weeks ago', 'for fire uger siden')) : said(0, L(`since ${since(0)}`, `siden ${since(0)}`), since(0))] : [])] };
