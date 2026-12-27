@@ -98,14 +98,14 @@ function HomeOf({ isNew }: { isNew: boolean }) {
     return () => clearTimeout(t);
   }, [seen, data, lang]);
 
-  // a workout begun or over while something of the app lies on it: the picture under that is right before it is uncovered, once that has stopped moving
-  const openId = data.open?.id, toldOpen = useRef(openId);
+  // a workout begun or over, a set done, a meal logged while something of the app lies on it: the picture under that is right before it is uncovered, once that has stopped moving
+  const told = useRef(data);
   useEffect(() => {
-    if (inSight) { toldOpen.current = openId; return; }
-    if (!awake || !data.e || toldOpen.current === openId) return;
-    const t = setTimeout(() => { toldOpen.current = openId; latest.current(); }, AFTER_MS);
+    if (inSight) { told.current = data; return; }
+    if (!awake || told.current === data) return;
+    const t = setTimeout(() => { told.current = data; latest.current(); }, AFTER_MS);
     return () => clearTimeout(t);
-  }, [openId, inSight, awake, !data.e]);
+  }, [data, inSight, awake]);
 
   // ── out of sight, it stands still ─────────────────────
   // (after the day above, so it opens on now and never on what it was)

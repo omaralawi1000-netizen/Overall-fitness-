@@ -201,7 +201,9 @@ A held finger is answered at once, the next place is made ready at rest, and if 
 
 **What the OnePlus found in the second version (8.5 of 10), and the rules that came of it** (27 Dec):
 - **While something is open, Home's moment stands still** (`HomeStage.stays`): a page read in the evening stays the evening's, and he comes back to it. A button that has only just appeared doesn't answer yet (`HomeWords.sure`), and a finger that comes down just as Home goes back to now turns it round.
-- **The alarm has to go through the phone's own clock app.** Some clocks (OnePlus) open their own page although they are asked not to; `AlarmTrip.kt` in `aven-core` brings him back to the same moment.
+- **The alarm has to go through the phone's own clock app.** Some clocks (OnePlus) open their own page although they are asked not to; `AlarmTrip.kt` in `aven-core` brings him back to the same moment, also when that alarm was there already. Tried with a made-up clock app that does what OnePlus's does.
+- **Never black on the way back:** the land keeps its last picture while he is in another app (Android 14 and up), and the phone shows Home only when the place stands on it (`LandThread.fill`).
+- **The page under an opening workout stands still** until it is covered (`TrainScreen`, `away`).
 - **A night typed by hand keeps when he fell asleep and got up,** not only its length. Taking it away leaves no empty day behind.
 - **"That's ... done for today" names what was finished last.** A set that is a warm-up is called that. In the summary warm-ups count, as everywhere in the app (`docs/progress-numbers.md`).
 - **What is told while something lies over Home stands there at once when it is uncovered;** nothing fades over then.
