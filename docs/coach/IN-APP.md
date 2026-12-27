@@ -441,7 +441,7 @@ Someone new is met with a hello and one question. After that one short question 
 - **Somebody who comes back** taps "I've used Aven before" under the first question. The hello makes room for the conversation in the file (`chat.returning`).
 - **Left half way,** Home leads back to it (`leftOff`): up to a week without a week in, two days once it is.
 - **Sports.** Sports go in the week with their days and times, days for lifting they named already are not asked again, and a day or a pain mentioned in passing counts. Hours told later ("wrestling is 18.30 to 20") go on the days it has; the week holds when it starts, a note until when. A long answer is kept whole, in a few notes.
-- **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week, less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
+- **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week (0.1 less when they sit most of the day, 0.15 more on their feet), less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
 
 ## Not in it yet
 The live voice (Talk), Gemini or OpenAI
