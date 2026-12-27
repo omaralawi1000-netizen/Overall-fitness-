@@ -167,7 +167,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   /** True when it was a tap. */
   fun lift(x: Float, y: Float, t: Double, ok: Boolean = true): Boolean {
     stirred = t; calmDown(); rt = 0.0; val h = how; how = 0
-    if (h == DAY) { stay = false; track.drop(trace.vx(t)); return false }
+    if (h == DAY) { track.drop(trace.vx(t)); return false }
     if (h == PULL) { val v = trace.vy(t) / PULLS; if (pull.v + v * 0.14f > 0.62f) { lands = pull.v < 0.995f; pull.to(1f, 0.50f, clamp(v, 0f, 6f)) } else shutBefore(0.34f, clamp(v, -6f, 0f)); return false }
     if (h == LIST) {
       val v = trace.vy(t); val w = list.v; val from = if (goal >= 0) goal else Math.round(clamp(w0, 0f, last.toFloat())).toFloat(); val n = clamp(floor(clamp(if (v > 0) w - 1e-3f else w, 0f, last.toFloat())), 0f, last - 1f).toInt(); val room = rests[n + 1] - rests[n]; val far = w + (-v * 0.10f) / room
@@ -187,7 +187,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
 
   /** He has been somewhere else: it opens at now and at rest, at once. */
   fun fresh() {
-    if (!started) return; arrive(); round = null; number.loose.at(0f); how = 0; goal = -1f; rt = 0.0; onNumber = false; least = 0; stay = false; stirred = 0.0; rings.clear(); ofBefore = -1; says = false; tips = false; there = 0.0; for (s in arrayOf(list, lazy, trail, jog, touch, pull, number.press, number.hide)) s.at(0f); for (s in arrayOf(words, pill)) s.at(1f); if (clear) glass.at(1f)
+    if (!started) return; arrive(); round = null; number.loose.at(0f); how = 0; goal = -1f; rt = 0.0; onNumber = false; least = 0; stay = false; stirred = 0.0; wentFrom = -1; rings.clear(); ofBefore = -1; says = false; tips = false; there = 0.0; for (s in arrayOf(list, lazy, trail, jog, touch, pull, number.press, number.hide)) s.at(0f); for (s in arrayOf(words, pill)) s.at(1f); if (clear) glass.at(1f)
     track.dragging = false; track.at(plan.now); moment = plan.now; light.lite.at(light.warp(plan.hours[plan.now])); opened = false; looked = false; top.at(topAt())
   }
 
@@ -200,7 +200,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   /** now: ms on the screen's clock; wall: the real time. */
   fun tick(now: Double, wall: Double) {
     if (!started) return; val dt = if (time < 0) 0f else clamp(((now - time) / 1000).toFloat(), 0f, 0.05f); time = now; plan.hours[plan.now] = (wall - plan.base) / LightClock.HOUR
-    if (former >= 0 && (track.dragging || !track.pos.still)) former = -1; if (!track.dragging && !stay && track.target != plan.now && now - stirred > 20000) track.go(plan.now, 0.8f)
+    if (former >= 0 && (track.dragging || !track.pos.still)) former = -1; if (!track.dragging && !stay && track.target != plan.now && now - stirred > (if (list.t > 0.5f) READS else WAITS)) { wentFrom = track.target; wentAt = now; track.go(plan.now, 0.8f) }
     lazy.aim(list.v); trail.aim(list.v); springs.step(dt); track.settle(); trip(dt, now); before(now)
     light.bias(Triple(place.prefix, plan.now, plan.base), plan.hours) { light(it) }
     val g = light.at(track.pos.v, track, plan.hours); val l = light.lite
@@ -213,7 +213,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
     glassFor(); guardStep(dt); number.unseen = shown <= 0.001f; number.step(elev, up, carry()); while (rings.isNotEmpty() && now - rings.first().t > 4200) rings.removeFirst()
   }
   private fun before(now: Double) {
-    val p = pull.v; val out = ofBefore >= 0; before.step(p); if (out) says = p > (if (says) 0.18f else 0.30f); if (lands && p > 0.85f) { lands = false; feel(12) }; if (out && how != PULL && now - stirred > 20000) shutBefore(0.5f)
+    val p = pull.v; val out = ofBefore >= 0; before.step(p); if (out) says = p > (if (says) 0.18f else 0.30f); if (lands && p > 0.85f) { lands = false; feel(12) }; if (out && how != PULL && now - stirred > WAITS) shutBefore(0.5f)
     pill.aim(if (if (how == PULL) p > 0.04f else pull.t > 0.5f || p > 0.16f) 0f else 1f, if (p > 0.2f && pull.t > 0f) 0.10f else 0.28f)
     for (k in broke.indices) { val s = before.spots[k]; if (s.up > 0.02f) { if (!broke[k] && now - brokeAt > 60) { broke[k] = true; brokeAt = now; if (place.dry == 0f && !calm) ring(s.x, s.y, RINGS[k], now) } } else if (s.up <= 0.001f) broke[k] = false }   // where one breaks the water it sends a ring
     if (there == 0.0 && words.v > 0.99f) { there = now; tipAt = 0.0 }; if (there > 0 && !before.ready && now - there > 700 && !moving) before.ready = true
@@ -235,7 +235,11 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   /** What the glass is made of now: through, darkest, keep, sky r g b. */
   fun glassLook(out: FloatArray) { for (i in 0..5) out[i] = look3[i].v }
 
-  /** Something small is open over the day he looks at: it doesn't go back to now meanwhile. */
+  /** It went back to now by itself: from which moment, and when. */
+  private var wentFrom = -1; private var wentAt = 0.0
+  /** A finger comes down on the pill just as it goes back: he meant what stood there, so it turns round. True when it did. */
+  fun turnsRound(now: Double): Boolean { val i = wentFrom; if (i < 0 || track.target != plan.now || now - wentAt > CATCH) return false; wentFrom = -1; stirred = now; track.go(i, 0.4f); return true }
+  /** Something is open over the day he looks at (a page, a pop-up, his changing the widgets): it doesn't go back to now meanwhile. */
   fun stays(on: Boolean, now: Double) { if (stay && !on) stirred = now; stay = on }
   /** A finger that hasn't moved yet: it may still be a tap. */
   val pressing get() = how == 0
@@ -263,6 +267,6 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
     guard.copyInto(o.guard)
   }
 
-  companion object { const val BAND = 44f; private const val DAY = 1; private const val LIST = 2; private const val PULL = 3; /** So far a finger pulls them all the way out. */ private const val PULLS = 104f; private val RINGS = floatArrayOf(1.1f, 0.8f, 0.6f); private val FIRST = floatArrayOf(0.5f, 0.2f, 0.4f, 0.05f, 0.05f, 0.05f)
+  companion object { const val BAND = 44f; /** Untouched for so long, in ms, it goes back to now; longer while he reads what is on his widgets. And so long can that still be caught. */ private const val WAITS = 20000; private const val READS = 120000; private const val CATCH = 900; private const val DAY = 1; private const val LIST = 2; private const val PULL = 3; /** So far a finger pulls them all the way out. */ private const val PULLS = 104f; private val RINGS = floatArrayOf(1.1f, 0.8f, 0.6f); private val FIRST = floatArrayOf(0.5f, 0.2f, 0.4f, 0.05f, 0.05f, 0.05f)
     private val DARK_INK = floatArrayOf(0.6f, 0f, 0f); private val LIGHT_INK = floatArrayOf(0f, 0.55f, 0.16f) }
 }

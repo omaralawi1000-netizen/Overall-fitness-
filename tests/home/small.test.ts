@@ -67,7 +67,7 @@ describe('the small pop-ups on Home', () => {
   });
 
   it('come back as what he chose', () => {
-    expect(pressOf('alarm:1830')).toEqual({ act: 'alarm', h: 6, min: 30 }); expect(pressOf('night:2026-12-16:1410:405')).toEqual({ act: 'night', day: '2026-12-16', minutes: 435 });
+    expect(pressOf('alarm:1830')).toEqual({ act: 'alarm', h: 6, min: 30 }); expect(pressOf('night:2026-12-16:1410:405')).toEqual({ act: 'night', day: '2026-12-16', minutes: 435, from: { asleep: 1410, up: 405 } });
     expect(pressOf('did:2026-12-17:60:p:activity:2026-12-17:wrestling')).toEqual({ act: 'did', id: 'p:activity:2026-12-17:wrestling', day: '2026-12-17', minutes: 60 }); expect(pressOf('weigh:81.6')).toBeUndefined();
   });
 });

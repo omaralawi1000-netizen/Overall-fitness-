@@ -58,8 +58,8 @@ export async function openWeight(day?: string, had?: Bodyweight) {
 }
 /** Today's weight, scrolled to on Home (in his own unit): saved at once; the note with Undo comes when the pop-up is back in its widget. */
 export const weighed = (value: number, note?: Say) => saveOrSay((c) => onTheScales(c, { value }), 600, note);
-/** A night nobody measured, from the page about his sleep on Home: in minutes, on the day he got up. */
-export const sleptFor = (day: string, minutes: number, note?: Say) => saveOrSay((c) => logSleep(c, { minutes, day }), 300, note);
+/** A night nobody measured, from the page about his sleep on Home: in minutes, on the day he got up, and between which hours. */
+export const sleptFor = (day: string, minutes: number, from: { asleep: number; up: number }, note?: Say) => saveOrSay((c) => logSleep(c, { minutes, day, from }), 300, note);
 /** Something he did without the app, from the page about his week on Home (src/home/small.ts): "r:" a routine, whose sets he can write afterwards, "p:" a practice that stands in his plan, "s:" another sport. */
 export const didIt = (what: string, day: string, minutes: number, note?: Say) => saveOrSay((c) => {
   const id = what.slice(2), when = day === c.today ? {} : { when: { day } };

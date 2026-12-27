@@ -33,6 +33,8 @@ describe('the moment that is on', () => {
     ['no plan', 'training: 64.5 kg row, 8 reps | Nothing planned. Pull would be next. | Pull, 3 exercises, 52 min [Start]'],
     ['pounds', 'training: 142.2 lb row, 8 reps | Aim for 142.2 lb today. Last time was 136.7. | Pull, 3 exercises, 52 min [Start]'],
     ['one of two done', 'training: 1:30 min until wrestling | Wrestling at 18:30. Number three this month. | Wrestling, Usually 1 h 30 18:30'],
+    ['sport first, then the workout', 'training: 64.5 kg row, 8 reps | That’s your best yet. Pull took 52 min. | Beef and potatoes, 58 g protein 19:00'],
+    ['warm-up first', 'training: 40 kg row, 8 reps | Row, warm-up first. | Pull, 0 of 4 sets'],
     ['protein done early', 'dinner: 680 kcal left for dinner | Your protein is done for today. | Beef and potatoes, 58 g protein [Log]'],
     ['no protein number', 'dinner: 112 g protein left, at most | Canteen lunch has no protein number. | Beef and potatoes, 58 g protein [Log]'],
     ['late alarm', 'night: 9:15 min sleep planned | Tomorrow is free for Pull. Be asleep by 23:45. | Beef and potatoes, 58 g protein [Log]'],

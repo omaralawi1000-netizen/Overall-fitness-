@@ -51,6 +51,9 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   var tab = 0
   /** There is a button on the pill to press. */
   val goes get() = goOn.t > 0f
+  /** It has stood there long enough to be the one he means: words that have just changed under his finger start nothing. */
+  val sure get() = settles <= 0f
+  private var settles = 0f
   /** Which widget that button is about, when a small pop-up of its own does what it says. */
   val sets get() = told?.pill(cur)?.sets ?: ""
   /** Is the finger on the date, or on one of the dots (which)? */
@@ -178,10 +181,12 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   val below = listOf<Piece>(date, say, unit) + daysOf + listOf(dots, pill, later, go, you)
 
   /** The same words again stand still; turned: there is another width to set them in. */
-  fun set(t: Told, turned: Boolean) { told = t; if (turned) version++ }
+  fun set(t: Told, turned: Boolean) { val was = told?.pill(cur); val new = t.pill(stage.moment); if (was != null && (was.go != new.go || was.line != new.line)) settles = SETTLES; told = t; if (turned) version++ }
+  /** So long, in seconds, do new words stand before their button counts. */
+  private val SETTLES = 0.5f
   /** wall: the real time. */
   fun step(dt: Float, wall: Double) {
-    val t = told ?: return; cur = stage.moment; val fit = stage.ripe; lag = if (fit) 0f else lag + dt; may = stage.words.t > 0 && (fit || lag > 0.35f)
+    val t = told ?: return; cur = stage.moment; settles = max(0f, settles - dt); val fit = stage.ripe; lag = if (fit) 0f else lag + dt; may = stage.words.t > 0 && (fit || lag > 0.35f)
     date.step(t, dt); say.step(t, dt); unit.step(t, dt); for (d in daysOf) d.step(); dots.step(t, dt); pill.step(t, dt, wall); later.step(t, dt); go.step(t, dt); you.step(); tabs.step(); out.step()
   }
 }

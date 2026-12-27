@@ -74,7 +74,7 @@ export function afterDinner(d: Day, left: number, usualLeft: number | undefined)
   return [turn(dayNumber(d), [small, ...(usualLeft !== undefined && left <= usualLeft - 8 ? [L(`${that} Closer than most days.`, `${that} Tættere på end de fleste dage.`)] : left <= d.goal! * 0.12 ? [L(`${that} Almost there on protein.`, `${that} Du er næsten i mål med protein.`)] : [])]), small];
 }
 
-const activityOf = (d: Day, p: Practice) => { const r = d.records.find((x) => x.id === p.ids[0]); return r?.kind === 'activity' ? r : undefined; };
+export const activityOf = (d: Day, p: Practice) => { const r = d.records.find((x) => x.id === p.ids[0]); return r?.kind === 'activity' ? r : undefined; };
 const farOf = (d: Day, m: number) => (d.settings?.units.distance === 'mi' ? `${num(d, m / 1609.34, 1)} mi` : `${num(d, m / 1000, 1)} km`);
 /** How many of this sport in the month of that day, up to and with it. */
 const nth = (d: Day, type: string, before: Practice[]) => before.filter((p) => p.type === type && p.day.slice(0, 7) === d.key.slice(0, 7)).length + 1;

@@ -38,8 +38,8 @@ describe('the line that says what was done', () => {
     expect(say(before, now, { act: 'weigh', value: 82 })).toBeUndefined();
   });
   it('says how long he slept, and which night', () => {
-    expect(say(noon.records, now, { act: 'night', day: '2026-12-17', minutes: 425 })).toEqual(['7 h 05 asleep', 'Last night', 'sleep']);
-    expect(say(noon.records, now, { act: 'night', day: '2026-12-15', minutes: 480 }, 'da')).toEqual(['8 t søvn', 'Natten til 15. dec.', 'sleep']);
+    expect(say(noon.records, now, { act: 'night', day: '2026-12-17', minutes: 425, from: { asleep: 1430, up: 415 } })).toEqual(['7 h 05 asleep', 'Last night', 'sleep']);
+    expect(say(noon.records, now, { act: 'night', day: '2026-12-15', minutes: 480, from: { asleep: 1380, up: 420 } }, 'da')).toEqual(['8 t søvn', 'Natten til 15. dec.', 'sleep']);
   });
   it('says what he trained and for how long, whichever way it was picked', () => {
     const did = (id: string, day = '2026-12-17', lang: Lang = 'en') => say(noon.records, now, { act: 'did', id, day, minutes: 90 }, lang);

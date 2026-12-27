@@ -87,6 +87,9 @@ export const DAYS: Record<string, { records: AnyRecord[]; now: number; alarm?: n
   'missed Pull and dinner': { records: [...full, last], now: at(17, 21) },
   'two a day': { records: [...full.filter(noPlan), both], now: at(17, 12, 30) },
   'one of two done': { records: [...full.filter(noPlan), both, ...pulled], now: at(17, 17) },
+  // the sport was written down in the morning without its hours, the workout ended a moment ago
+  'sport first, then the workout': { records: [...full.filter(noPlan), both, rec('p17', 'activity', at(17, 10), { type: 'wrestling', day: day(17), dateOnly: true }), ...pulled], now: at(17, 15, 55) },
+  'warm-up first': { records: [...thursday, breakfast, lunch, ...underWay(0).map((r) => (r.kind === 'set' && r.id === 'l.0' ? { ...r, type: 'warmup', planned: { kg: 40, reps: 8 } } as AnyRecord : r))], now: at(17, 15, 2) },
   'trained at seven': { records: [...full, last, breakfast, ...workout(17, 7, 'Pull', 'r-pull', { 'barbell-row': [64.5, 8] })], now: at(17, 11) },
   'protein done early': { records: [...full, last, breakfast, food(17, 12, 0, 'lunch', 'Huge lunch', 115, 1100)], now: at(17, 18) },
   'no protein number': { records: [...full, last, breakfast, food(17, 12, 0, 'lunch', 'Canteen lunch', undefined, 700)], now: at(17, 18) },

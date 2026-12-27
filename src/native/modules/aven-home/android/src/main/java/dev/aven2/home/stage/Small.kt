@@ -68,7 +68,7 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
 
   fun step(dt: Float, now: Double) {
     if (told == null) return; for (i in told!!.wheels.indices) { reels[i].step(dt); val n = reels[i].near; if (n != ticks[i]) { ticks[i] = n; if (on && now - felt > 28) { felt = now; stage.feel(5) } } }
-    if (!on && p.v <= 0.0005f) return shut(); stage.stays(on, now); place()
+    if (!on && p.v <= 0.0005f) return shut(); place()
   }
   private fun place() {
     // out of something at the right it stays on that side; it never hangs below the bar

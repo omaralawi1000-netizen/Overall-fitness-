@@ -467,6 +467,24 @@ describe('a night written down by hand', () => {
     await e.commit({ type: 'seed', label: 'seed', ops: [{ op: 'create', record: { id: 's1', kind: 'sleep', start: ms('2026-12-20T23:00:00+01:00'), end: ms('2026-12-21T03:40:00+01:00'), minutes: 275, source: 'watch' } as unknown as NewRecord }] });
     expect(logSleep(ctx(e, early), { minutes: 240 })).toMatchObject({ action: { ops: [{ record: { day: '2026-12-21' } }] } });
   });
+  it('keeps between which hours it was, the evening before too', async () => {
+    const { e } = await at();
+    await save(e, logSleep(ctx(e, NOW), { minutes: 435, from: { asleep: 1410, up: 405 } }));
+    expect(night(e)[0]).toMatchObject({ sleepMin: 435, sleepStart: ms('2026-12-20T23:30:00+01:00'), sleepEnd: ms('2026-12-21T06:45:00+01:00') });
+    await save(e, logSleep(ctx(e, NOW), { minutes: 380, from: { asleep: 25, up: 405 } }));
+    expect(night(e)[0]).toMatchObject({ sleepMin: 380, sleepStart: ms('2026-12-21T00:25:00+01:00') });
+  });
+  it('taken away again leaves no empty day behind, and leaves alone what else the day knows', async () => {
+    const { e } = await at(), one = { minutes: 435, from: { asleep: 1410, up: 405 } };
+    await save(e, logSleep(ctx(e, NOW), one));
+    await save(e, logSleep(ctx(e, NOW), { minutes: null }));
+    expect(night(e)).toEqual([]);
+    await save(e, logSleep(ctx(e, NOW), { minutes: 20, napMin: 20 }));
+    await save(e, logSleep(ctx(e, NOW), one));
+    await save(e, logSleep(ctx(e, NOW), { minutes: null }));
+    expect(night(e)).toMatchObject([{ napOwnMin: 20 }]);
+    for (const k of ['sleepMin', 'sleepSaid', 'sleepStart', 'sleepEnd']) expect(night(e)[0]).not.toHaveProperty(k);
+  });
   it('can be written down again after an Undo', async () => {
     const { e } = await at();
     const { undo } = await save(e, logSleep(ctx(e, NOW), { minutes: 450 }));

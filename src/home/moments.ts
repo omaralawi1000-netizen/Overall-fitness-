@@ -15,7 +15,7 @@ import { elapsedMs, forgotten, openDrafts } from '../engine/workout';
 import { loggedName } from '../food/library';
 import { standout } from '../progress/lifts';
 import { nextUp } from './running';
-import { afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, lunchThenDinner, proteinMet, slotName, turn, usualNight } from './say';
+import { activityOf, afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, lunchThenDinner, proteinMet, slotName, turn, usualNight } from './say';
 import { cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, minutesTo, nameless, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
 import { slotOf, steadySlots, usualPractice, type Slot } from './usual';
 
@@ -40,7 +40,7 @@ export type Press =
   | { act: 'alarm'; h: number; min: number }
   | { act: 'clock' }
   /** a night nobody measured, on the day they got up; and something they did that day without the app: a routine or a sport (small.ts) */
-  | { act: 'night'; day: string; minutes: number }
+  | { act: 'night'; day: string; minutes: number; /** when, in minutes after midnight */ from: { asleep: number; up: number } }
   | { act: 'did'; id: string; day: string; minutes: number }
   /** back from a break */
   | { act: 'resume' }
@@ -169,6 +169,12 @@ export function nightOf(d: Day): { bed: number; alarm?: number; asked?: number; 
   return { bed: bedOf(d), alarm, asked, ring, by: ring === undefined ? undefined : asleepBy(d, ring) };
 }
 
+/** When it was over, for which of them is the last: one that says so itself; a sport whose hours nobody knows was at its latest when it was written down. */
+const endedAt = (d: Day, s: Session) => {
+  if (s.workout || s.practice?.startAt !== undefined) return s.end;
+  const a = s.practice && activityOf(d, s.practice); return Math.min(s.end, a ? d.hourOf(a.createdAt) : s.end);
+};
+
 // ── the five moments ───────────────────────────────────────
 
 export function moments(d: Day): { list: Moment[]; now: number } {
@@ -180,7 +186,8 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   // the training the day is about: the one running, the one just finished, the next one, one that has passed, the last one done
   const running: Session | undefined = open && { name: open.name.trim() || L('Workout', 'Træning'), text: open.name, at: Math.min(d.real, d.hourOf(open.startedAt ?? open.at)), end: d.real + 0.5, timed: true, done: false };
   const over = (s: Session) => !s.done && !!s.item?.sport && d.real >= s.end;
-  const focus = running ?? today.filter((s) => s.done && d.real - s.end < 0.75).at(-1) ?? today.find((s) => !s.done && !over(s)) ?? today.find((s) => !s.done) ?? today.filter((s) => s.done).at(-1);
+  const done = today.filter((s) => s.done).sort((a, b) => endedAt(d, a) - endedAt(d, b));
+  const focus = running ?? done.filter((s) => d.real - s.end < 0.75).at(-1) ?? today.find((s) => !s.done && !over(s)) ?? today.find((s) => !s.done) ?? done.at(-1);
   const { spots, now } = timetable(d, focus);
   const at = (key: MomentKey) => spots.findIndex((s) => s.key === key), rel = (key: MomentKey) => Math.sign(at(key) - now);
 
@@ -342,7 +349,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       const name = cap(liftName(d, up.x)), then = up.then && cap(liftName(d, up.then));
       return { ...(up.kg !== undefined ? { n: kilos(d, up.kg), u: d.unit, l: liftLabel(d, up.x, up.reps), opens: { lift: up.x.id, kg: up.kg, reps: up.reps } } : { n: num(d, up.reps), u: 'reps', l: liftLabel(d, up.x) }),
         // which set he is on; how many of them all are done stands in the pill
-        say: up.then ? [L(`${name}, last set. ${then} is next.`, `${name}, sidste sæt. ${then} er næste.`), L(`Last set here. ${then} is next.`, `Sidste sæt her. ${then} er næste.`), L('Last set of this one.', 'Sidste sæt af den her.')] : [L(`${name}, set ${up.set} of ${up.of}.`, `${name}, sæt ${up.set} af ${up.of}.`), L(`Set ${up.set} of ${up.of} on this one.`, `Sæt ${up.set} af ${up.of} i den her.`)], pill: null };
+        say: up.warm ? [up.of > 1 ? L(`${name}, warm-up ${up.set} of ${up.of}.`, `${name}, opvarmning ${up.set} af ${up.of}.`) : L(`${name}, warm-up first.`, `${name}, først opvarmning.`), L('Warm-up first.', 'Først opvarmning.')] : up.then ? [L(`${name}, last set. ${then} is next.`, `${name}, sidste sæt. ${then} er næste.`), L(`Last set here. ${then} is next.`, `Sidste sæt her. ${then} er næste.`), L('Last set of this one.', 'Sidste sæt af den her.')] : [L(`${name}, set ${up.set} of ${up.of}.`, `${name}, sæt ${up.set} af ${up.of}.`), L(`Set ${up.set} of ${up.of} on this one.`, `Sæt ${up.set} af ${up.of} i den her.`)], pill: null };
     }
     const s = focus;
     if (s?.done) {

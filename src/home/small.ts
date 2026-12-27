@@ -88,6 +88,6 @@ export function smallOf(d: Day, h: HomeDay): Partial<Record<SmallKey, SmallTold>
 export function pressOf(what: string): Press | undefined {
   const [how, day = '', a = '', ...rest] = what.split(':');
   if (how === 'alarm') { const m = Number(day) % 1440; return { act: 'alarm', h: Math.floor(m / 60), min: m % 60 }; }
-  if (how === 'night') return { act: 'night', day, minutes: (Number(rest[0]) - Number(a) + 1440) % 1440 };
+  if (how === 'night') { const from = { asleep: Number(a) % 1440, up: Number(rest[0]) % 1440 }; return { act: 'night', day, minutes: (from.up - from.asleep + 1440) % 1440, from }; }
   return how === 'did' ? { act: 'did', id: rest.join(':'), day, minutes: Number(a) } : undefined;
 }

@@ -205,7 +205,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
           asked.current = rings.getTime(); send(); confirmAlarm(before); }
         return;
       case 'clock': if (!showAlarms()) noClock(); return;
-      case 'night': sleptFor(p.day, p.minutes, wrote(p)); return;
+      case 'night': sleptFor(p.day, p.minutes, p.from, wrote(p)); return;
       case 'did': didIt(p.id, p.day, p.minutes, wrote(p)); return;
       case 'food': openFood(p.slot, p.day === dayKeyAt(now, data.tz, data.dayStart) ? undefined : p.day); return;
       case 'log': case 'resume': {

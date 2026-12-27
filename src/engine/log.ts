@@ -10,10 +10,10 @@ import type { ActionInput } from './engine';
 import type { Activity, AnyRecord, Bodyweight, HealthDay, Measurement, Session, Settings, Water } from './model';
 import { sportIn } from './parse/sport';
 import type { NewRecord, Op } from './plan';
-import { dayKeyAt, wallClock } from './time';
+import { addDays, dayKeyAt, wallClock } from './time';
 import { cmToDisplay, displayToCm, displayToKg, fmtNum, kgToDisplay, type LengthUnit, type WeightUnit } from './units';
 import { deepEqual, newId } from './util';
-import { placeOn, resolveWhen, type Clock, type Moment, type When, type WhenProblem } from './when';
+import { momentOn, placeOn, resolveWhen, type Clock, type Moment, type When, type WhenProblem } from './when';
 import { sessionDay } from './workout';
 import { knownNights } from '../health/sleep';
 
@@ -219,6 +219,8 @@ export function fixMeasurement(c: LogCtx, id: string, o: { value?: number; unit?
 const goodNight = (min: number) => within(min, 10, 18 * 60);
 /** "7 h 30 min" */
 export const sleepWords = (c: LogCtx, min: number) => `${Math.floor(min / 60)} ${words(c)('h', 't')}${min % 60 ? ` ${min % 60} min` : ''}`;
+/** What every record has, whatever it says. */
+const ENVELOPE: ReadonlySet<string> = new Set(['id', 'kind', 'v', 'at', 'tz', 'day', 'dateOnly', 'source', 'createdAt', 'updatedAt', 'rev', 'stamp', 'legacyImport', 'deleted', 'builtFrom']);
 /**
  * How long somebody slept, in their own words, on the day they got up: one number a day, beside what the watch has, and it
  * always wins (src/health/sleep.ts). `null` takes it away again. `napMin`: how many of the minutes were a nap. A nap goes
@@ -226,17 +228,23 @@ export const sleepWords = (c: LogCtx, min: number) => `${Math.floor(min / 60)} $
  * The day is the calendar's, as for every night: up at 03:45 with a day start of four is this morning. Without a day it is
  * that morning once its night is there, else the day the app is on.
  */
-export function logSleep(c: LogCtx, o: { minutes: number | null; day?: string; napMin?: number }): Logged {
+export function logSleep(c: LogCtx, o: { minutes: number | null; day?: string; napMin?: number; /** when they fell asleep and got up, in minutes after midnight */ from?: { asleep: number; up: number } }): Logged {
   if (o.minutes !== null && !goodNight(o.minutes)) return no('badNumber', 'minutes');
   const day = o.day ?? knownNights(c.records, { today: dayKeyAt(c.now, c.tz, dayStartOf(c)), now: c.now, tz: c.tz }).today;
   const m = resolveWhen({ day }, { now: c.now, tz: c.tz, dayStart: 0 });
   if ('why' in m) return no(m.why);
   const rec = c.records.filter((r): r is HealthDay => r.kind === 'healthDay' && !r.deleted && r.day === m.day).sort((a, b) => a.updatedAt - b.updatedAt).at(-1), t = words(c);
   if (o.minutes === null) {
-    return rec?.sleepSaid ? change(rec.id, 'sleep.delete', t('Deleted the sleep', 'Slettede søvnen'), [{ op: 'update', id: rec.id, ifRev: rec.rev, set: { sleepMin: null, sleepSaid: null } }]) : no('missing');
+    if (!rec?.sleepSaid) return no('missing');
+    // a day that held nothing but this night goes with it; its times mean nothing without it
+    const only = Object.keys(rec).every((k) => ENVELOPE.has(k) || k === 'sleepMin' || k === 'sleepSaid' || k === 'sleepStart' || k === 'sleepEnd');
+    return change(rec.id, 'sleep.delete', t('Deleted the sleep', 'Slettede søvnen'), [only ? { op: 'delete', id: rec.id, ifRev: rec.rev }
+      : { op: 'update', id: rec.id, ifRev: rec.rev, set: { sleepMin: null, sleepSaid: null, ...(rec.sleepStart !== undefined ? { sleepStart: null } : {}), ...(rec.sleepEnd !== undefined ? { sleepEnd: null } : {}) } }]);
   }
   const minutes = Math.round(o.minutes), nap = Math.round(o.napMin ?? 0), night = minutes - nap, label = `${t('Slept', 'Sov')} ${sleepWords(c, minutes)}`;
-  const told = { ...(night > 0 ? { sleepMin: night, sleepSaid: true as const } : {}), ...(nap ? { napOwnMin: nap + (night > 0 ? 0 : rec?.napOwnMin ?? 0) } : {}) };
+  const at = (min: number, day: string) => momentOn(day, { h: Math.floor(min / 60), min: min % 60 }, c.tz), f = o.from;
+  const times = f ? { sleepStart: at(f.asleep, f.asleep > f.up ? addDays(m.day, -1) : m.day), sleepEnd: at(f.up, m.day) } : {};
+  const told = { ...(night > 0 ? { sleepMin: night, sleepSaid: true as const, ...times } : {}), ...(nap ? { napOwnMin: nap + (night > 0 ? 0 : rec?.napOwnMin ?? 0) } : {}) };
   if (!rec) {
     // the day's own record, the watch's numbers go in it too; one an Undo took back keeps its id to itself
     const own = `health:${m.day}`, id = c.records.some((r) => r.id === own) ? `hd${newId()}` : own;
