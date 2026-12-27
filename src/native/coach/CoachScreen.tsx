@@ -22,7 +22,7 @@ import { dismissibleCheckIns } from '../../coach/check-in';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
 import { unfinished } from '../../coach/quick-log';
 import { looksLikeBraveKey, publicLink, siteOf } from '../../coach/search';
-import { CHAT_WORDS, dataCounts, greeting, offerLabel, openLabel } from '../../coach/words';
+import { CHAT_WORDS, dataCounts, greeting, offerLabel, openLabel, spaced } from '../../coach/words';
 import { memoryPeriod } from '../../engine/derived';
 import { dayKeyAt, deviceTz } from '../../engine/time';
 import { Glass, GlassBackdrop } from '../ui/Glass';
@@ -205,12 +205,24 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const say = (text: string) => setToast((x) => ({ text, n: (x?.n ?? 0) + 1 }));
   /** the week and the end of the first talk are read from their top when they are taller than the room */
   const tall = useRef<{ id: string; y: number; h: number } | null>(null), room = useRef(0);
+  /** such a card just came and is on its way into sight: where it lies is known only once it is drawn, and until then the talk
+   *  stands still. Going to the end first left the first week on its last days (OnePlus, 27 Dec) */
+  const aim = useRef<string | null>(chat.msgs.at(-1)?.a?.talk ? chat.msgs.at(-1)!.id : null), settled = useRef<ReturnType<typeof setTimeout>>(undefined);
   const down = (animated: boolean) => {
-    const x = tall.current;
-    if (x && x.id === chat.msgs.at(-1)?.id && x.h > room.current) list.current?.scrollTo({ y: x.y, animated }); else list.current?.scrollToEnd({ animated });
+    const last = chat.msgs.at(-1)?.id, x = tall.current?.id === last ? tall.current : null;
+    if (!x && aim.current && aim.current === last) return;
+    if (x && x.h > room.current) list.current?.scrollTo({ y: x.y, animated }); else list.current?.scrollToEnd({ animated });
   };
   // what comes next belongs in sight, wherever the talk stood: the content grows a moment after this
-  const toEnd = () => { atEnd.current = true; requestAnimationFrame(() => down(true)); };
+  const toEnd = () => {
+    const x = chat.msgs.at(-1);
+    atEnd.current = true; aim.current = x?.a?.talk ? x.id : null;
+    requestAnimationFrame(() => down(true));
+    settle();
+  };
+  /** a last look when everything has its place; from then on it is his to scroll */
+  const settle = () => { clearTimeout(settled.current); if (aim.current) settled.current = setTimeout(() => { if (!aim.current) return; aim.current = null; down(true); }, 500); };
+  useEffect(() => { settle(); return () => clearTimeout(settled.current); }, []);
 
   /** `of`: a line of his that stands there already and is tried again */
   async function talkTo(text: string, photo?: string, of?: string) {
@@ -343,6 +355,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   // the Coach's own hello to someone new: the way to bring in old data stays under it
   const empty = !msgs.length || (msgs.length === 1 && msgs[0].a?.first === 'hello'), greeted = empty && !!msgs.length;
   const meeting = !s.demo && chat.meeting;
+  // the talk that ended has said its last word: the line under the name goes back to what the Coach can read
+  const lastWord = msgs.at(-1)?.a, over = lastWord?.ask === 'done' || lastWord?.first === 'start:go';
   // while they get to know each other the words around the talk are in the language they write in
   const tongue = (meeting && msgs.filter((m) => m.a).at(-1)?.a?.lang) || s.lang();
   const asks = msgs.length ? chat.picks(msgs.at(-1)!.id) : undefined;
@@ -371,7 +385,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
             </Press>
             <View style={{ flex: 1 }}>
               <Text style={[st.title, { color: ink.ink }]}>{t('title')}</Text>
-              <Text numberOfLines={1} style={[st.meta, { color: ink.soft }]}>{s.demo ? t('demo') : meeting ? CHAT_WORDS[tongue].meeting : counts}</Text>
+              <Text numberOfLines={1} style={[st.meta, { color: ink.soft }]}>{s.demo ? t('demo') : meeting && !over ? CHAT_WORDS[tongue].meeting : counts}</Text>
             </View>
             <Press on="fixed" label={t('settings')} onPress={() => setSettings(true)} style={[st.round, { backgroundColor: ink.track }]}>
               <Icon name="dots" color={ink.ink} />
@@ -441,6 +455,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
         offset={insets.bottom}
         keyboardLiftBehavior="always"
         keyboardShouldPersistTaps="handled"
+        onScrollBeginDrag={() => { aim.current = null; }}
         onEndVisible={(v) => { atEnd.current = v; }}
         onContentSizeChange={() => { if (atEnd.current) down(born.current.size > 0); }}
         onLayout={(e) => { room.current = e.nativeEvent.layout.height - headH - composerH; }}
@@ -451,7 +466,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
           : m.role === 'checkIn' || m.role === 'lead'
             ? <CheckInCard m={m} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)} />
             // an answer that can't be drawn is its words alone: the talk is kept, so it would close the app at every opening
-            : <ProblemWatch instead={<View style={[st.card, fill]}><Text selectable style={[st.body, { color: ink.ink }]}>{cardText(m)}</Text></View>}><Answer m={m} s={s} onTall={m.a?.talk && ((y, h) => { tall.current = { id: m.id, y: y - headH - 14, h }; })} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)}
+            : <ProblemWatch instead={<View style={[st.card, fill]}><Text selectable style={[st.body, { color: ink.ink }]}>{cardText(m)}</Text></View>}><Answer m={m} s={s} onTall={m.a?.talk && ((y, h) => { tall.current = { id: m.id, y: y - headH - 14, h }; if (aim.current === m.id) requestAnimationFrame(() => { if (aim.current === m.id) down(born.current.has(m.id)); }); })} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)}
                 canMore={chat.canMore(m.id)} canThinkDeeper={chat.canThinkDeeper(m.id)} moreOn={moreOn === m.id}
                 why={why === m.id} on={on} /></ProblemWatch>}
           {going.has(m.id) ? under([m.id, going.get(m.id)!]) : !m.failed ? null : m === lastMine
@@ -549,7 +564,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   const w = CHAT_WORDS[a.lang ?? s.lang()];
   // a new answer arrives paragraph by paragraph; the rows and buttons come in after its last line
   // an on-device log's text is only its receipt: then the rows below are the whole answer
-  const parts = cardText(m).split(/\n{2,}/).filter((p) => p.trim());
+  const parts = spaced(cardText(m)).split(/\n{2,}/).filter((p) => p.trim());
   const step = (i: number) => Math.min(i, 10) * 90;
   const after = step(parts.length);
   // what they just said themselves needs no line; several changes each have their own Undo beside them, and it stays there when another is taken back
@@ -559,7 +574,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   const receipts = did.map((d) => (
         <View key={d.actionId} style={st.did}>
           <View style={[st.tick, { backgroundColor: d.undone ? ink.track : DONE }]}><Icon name="check" color={d.undone ? ink.soft : '#FFFFFF'} size={14} /></View>
-          <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{cap(d.label)}</Text>
+          <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{cap(spaced(d.label))}</Text>
           {d.undone && <Text style={[st.small, { color: ink.soft }]}>{w.undone}</Text>}
           {beside && !d.undone && !d.gone && <Pill label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />}
         </View>
@@ -610,7 +625,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
       {tools && <Rise on={rise} delay={after + 60} style={st.tools}>
         {!beside && undoable.map((d) => <Pill key={d.actionId} label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
         {a.did.map((d) => d.swap && !d.undone && !d.gone && <Pill key={`${d.actionId}~`} label={t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked')} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
-        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : offerLabel(a.offer.label, a.lang ?? s.lang(), a.offer.proposal.name)} ink={ink} onPress={() => on.apply(m)} />}
+        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : offerLabel(spaced(a.offer.label), a.lang ?? s.lang(), a.offer.proposal.name)} ink={ink} onPress={() => on.apply(m)} />}
         {a.open && <Pill solid={!!a.talk?.end || a.first === 'start:go'} label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}
         {canThinkDeeper && (
           <Pill solid={a.fellBack} label={t('thinkDeeper')} ink={ink} onPress={() => on.thinkDeeper(m)} />

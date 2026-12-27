@@ -5,7 +5,7 @@ import type { ActivityType, AnyRecord, Plan } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { finishSession, startSession } from '../../src/engine/workout';
 import {
-  addExtra, caughtUp, after, didNotTrain, type DayPlan, doInstead, type Edit, importedWeek, move, nextInRotation, notLogged, pause, type PlannedItem, type Refused, resume, routineFor, setDay, setRotation, setSport, setSportTime, setWeek, skip, swapDays, dayPlan, weekPlan, whichOne,
+  addExtra, caughtUp, after, didNotTrain, type DayPlan, doInstead, type Edit, firstWeek, importedWeek, move, nextInRotation, notLogged, pause, type PlannedItem, type Refused, resume, routineFor, setDay, setRotation, setSport, setSportTime, setWeek, skip, swapDays, dayPlan, weekPlan, whichOne,
 } from '../../src/engine/week';
 import { deleteRoutine, editRoutine } from '../../src/engine/routines';
 import { addDays } from '../../src/engine/time';
@@ -1057,3 +1057,18 @@ it('any run of changes keeps every session, skip and one-day change once, previe
     w.e.close();
   }), { numRuns: Number(process.env.RUNS ?? 60) });
 }, 60_000);
+
+it('"Your week" opens on the first week with a plan in it, and on this one whenever it has something to say', async () => {
+  // made on a Sunday, it starts tomorrow: this week would be seven days of nothing (OnePlus, 27 Dec)
+  const a = await week(SUN, false), all = () => a.e.allRecords();
+  expect(firstWeek(all(), SUN)).toBe(MON);
+  const made = setWeek(all(), { today: SUN, weekly: { 1: 'push', 5: 'legs' } });
+  if (!('ops' in made)) throw new Error('no week');
+  expect((await a.e.commit({ type: 'week.change', label: 'x', source: 'tap', ops: made.ops })).status).toBe('saved');
+  expect([firstWeek(all(), SUN), firstWeek(all(), MON2)]).toEqual([MON2, MON2]);
+  // trained this week without a plan: that is what they come to see
+  await a.e.commit({ type: 'x', label: 'x', ops: [{ op: 'create', record: { id: 'w', kind: 'session', day: SAT, name: 'Push', routineId: 'push', state: 'finished', startedAt: Date.parse(`${SAT}T10:00:00+01:00`), endedAt: Date.parse(`${SAT}T11:00:00+01:00`), pausedMs: 0, events: [] } as unknown as NewRecord }] });
+  expect(firstWeek(all(), SUN)).toBe(MON);
+  // a plan that has been there a while, on any day of the week
+  const b = await week(SUN); for (const d of [MON, WED, SUN]) expect(firstWeek(b.e.allRecords(), d)).toBe(MON);
+});

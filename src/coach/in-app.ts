@@ -141,7 +141,7 @@ export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       const label = was === null || was === undefined || was === '' ? `${name}: ${shown(key, value, da)}` : `${name}: ${shown(key, was, da)} → ${shown(key, value, da)}`;
       if (key !== 'trainAt' || !value) return { ops, label };
       const first = nextReminder(after(records, { ops }, env.today), env);
-      return { ops, label, says: first ? ` The first one comes ${dayWord(first.at.slice(0, 10), env.today, 'en')} at ${first.at.slice(11)}: ${first.title}.` : ' Nothing is planned in the coming two weeks, so none will come until something is: say so.' };
+      return { ops, label, says: env.mute ? ' But this phone does not let Aven send notifications yet, so no reminder can come until they turn them on in the phone\'s settings: say so.' : first ? ` The first one comes ${dayWord(first.at.slice(0, 10), env.today, 'en')} at ${first.at.slice(11)}: ${first.title}.` : ' Nothing is planned in the coming two weeks, so none will come until something is: say so.' };
     }
     case 'quiet': {
       const topic = QUIET.find((x) => thing.toLowerCase().includes(x)), on = !/^(?:no|off|end|nej|fra)$/iu.test(to), old = topic && records.find((r) => r.kind === 'coachItem' && r.id === quietId(topic));

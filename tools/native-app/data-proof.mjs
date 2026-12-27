@@ -70,12 +70,13 @@ function ask(action, file, extra = {}) {
   writeFileSync(join(RUN, `no-answer-${file || action}.png`), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
   throw new Error(`no answer to ${action} ${file}. Aven: ${appPid() || 'not running'}. In front: ${sh('dumpsys activity activities | grep -m1 -i resumed')}. Held against it: ${crashes().join(' | ') || 'nothing'}`);
 }
-function cleanInstall(file = apk) {
+/** `ask`: Android hasn't been asked about notifications yet, as on a phone Aven is new on. */
+function cleanInstall(file = apk, { ask = false } = {}) {
   if (!file || !existsSync(file)) throw new Error(`No build at ${file}.`);
   adb('uninstall', PKG);
   const r = adb('install', file);
   if (!/Success/.test(r)) throw new Error(`install: ${r}`);
-  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+  if (!ask) sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
   sh('wm dismiss-keyguard');
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
   sleep(5000);
@@ -1265,7 +1266,7 @@ function friends() {
   const bad = [];
   let who = '', shots = 0;
   const shot = (what) => picture(`${who}-${String(++shots).padStart(2, '0')}-${what.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}`);
-  const begin = (name) => { who = name; shots = 0; cleanInstall(); find('Talk to the Coach', 90); sleep(3000); shot('home'); };
+  const begin = (name, o) => { who = name; shots = 0; cleanInstall(apk, o); find('Talk to the Coach', 90); sleep(3000); shot('home'); };
   /** What stands there now: the next question in sight, no form for a key, and the keyboard away when there is something to tap. */
   const sees = (next, { taps = true, sec = 25 } = {}) => {
     let hit = null;
@@ -1281,12 +1282,13 @@ function friends() {
     if (wrong.length) throw new Error(wrong.join('; '));
     return at.text;
   };
-  const says = (t, next, o) => { const f = nodes().filter((x) => x.field).at(-1); if (!f) throw new Error('no field to write in'); sh(`input tap ${f.x} ${f.y}`); sleep(1200); type(t); tap('Send', { by: sendLow }); return sees(next, o); };
+  const writes = (t) => { const f = nodes().filter((x) => x.field).at(-1); if (!f) throw new Error('no field to write in'); sh(`input tap ${f.x} ${f.y}`); sleep(1200); type(t); tap('Send', { by: sendLow }); };
+  const says = (t, next, o) => { writes(t); return sees(next, o); };
   const taps = (t, next, o) => { for (const x of [t].flat()) tap(x); if (Array.isArray(t)) tap('Send', { by: sendTop }); return sees(next, o); };
   /** One friend's answers in order: a word to tap, [several], or { type }. The first fault doesn't end the talk. */
   const talk = (name, rows) => { for (const [answer, next, o] of rows) step(`${who}, ${name}: ${JSON.stringify(answer?.type ?? answer)}`, () => { if (!answer) return sees(next, o); return answer.type ? says(answer.type, next, o) : taps(answer, next, o); }); };
 
-  begin('jonas');
+  begin('jonas', { ask: true });
   step('jonas, from Home: "Talk" leads to the first question and nothing else', () => { if (find('Talk', 15)) tap('Talk'); else tap('Talk to the Coach'); return sees(/What are you after\?$/); });
   talk('the way to his week', [
     [{ type: 'I want to get stronger and lose a bit of fat' }, /What should I call you\?$/, { taps: false }],
@@ -1300,25 +1302,35 @@ function friends() {
     [{ type: 'My shoulder is sore and my knee is not great' }, /^Here is your first week/],
   ]);
   step('jonas: the week has his days, says why, and has one button', () => {
-    const top = words(); scrollTo('Put it in'); sleep(800); shot('week-and-its-button');
+    const top = words(), head = nodes().find((x) => /^Here is your first week/.test(x.text)), monday = nodes().find((x) => x.text === 'Monday');
+    if (!head || head.y < 250 || !monday || monday.y < head.y) throw new Error(`the week doesn't open at its top (its first line at ${head?.y}, Monday at ${monday?.y})`);
+    scrollTo('Put it in'); sleep(800); shot('week-and-its-button');
     const all = [...new Set([...top, ...words()])], has = (re) => all.some((x) => re.test(x));
     return { ok: has(/^Monday$/) && has(/^Wrestling/) && has(/^For your shoulder and your knee/) && !has(/^Apply/) && nodes().filter((x) => x.desc === 'Put it in').length === 1, detail: all.slice(0, 40) };
   });
   talk('what makes it his', [
     ['Put it in', /^Your week is set\..*What time do you usually train/],
-    [{ type: '17:30'.replace(':', '.') }, /what got in the way\?$/],
+  ]);
+  step('jonas says no to notifications: Android asks before the answer, and the answer promises nothing', () => {
+    writes('17.30');
+    if (!find(/^Don.t allow$/, 20)) throw new Error(`Android never asked. It shows: ${words().slice(0, 20).join(' | ')}`);
+    shot('android-asks'); tap(/^Don.t allow$/);
+    const said = sees(/what got in the way\?$/);
+    return { ok: /doesn.t let Aven send notifications/.test(said) && !/The phone reminds you/.test(said), detail: said };
+  });
+  talk('what makes it his, the rest', [
     ['No time', /keep track of what you eat\?$/],
-    ['Yes, everything', /what are your weight, height, age and sex\?$/, { taps: false }],
-    [{ type: '82 kg, 181, 22, male' }, /What are your days like\?$/],
-    [{ type: 'I study and sleep badly before exams' }, /How should I talk to you\?$/],
+    ['Yes, everything', /What are your days like\?$/],
+    [{ type: 'I study and sleep badly before exams' }, /your food has to fit that\..*what are your weight, height, age and sex\?/, { taps: false }],
+    [{ type: '82 kg, 181, 22, male' }, /How should I talk to you\?$/],
     ['Straight, no wrapping', /Is anything coming up/],
-    ['Nothing coming up', /^That was the last question, Jonas/],
+    [{ type: 'yes, I have a match on 16 January' }, /That was the last question, Jonas/],
   ]);
   step('jonas: the end shows what it all became, and leads Home', () => {
     const top = words(); scrollTo('Open Home'); sleep(800); shot('end-and-its-button');
     const all = [...new Set([...top, ...words()])], has = (re) => all.some((x) => re.test(x));
     tap('Open Home'); sleep(2500); shot('home-after');
-    return { ok: has(/^Goal$/) && has(/kcal and \d+ g protein a day/) && has(/^Your shoulder and your knee$/) && has(/^17:30 on the days/) && has(/^First up: Full body/), detail: all.slice(0, 50) };
+    return { ok: has(/^Goal$/) && has(/kcal and \d+ g protein a day/) && has(/^Your shoulder and your knee$/) && has(/^17:30, once you let Aven send notifications$/) && has(/^A match on 16 January$/) && !has(/^Getting to know you$/) && has(/^First up: Full body/), detail: all.slice(0, 50) };
   });
   bad.push(...crashes());
 
@@ -1347,9 +1359,9 @@ function friends() {
     ['Læg den ind', /^Så er din uge på plads\./],
     ['Ingen påmindelse', /hvad kom så i vejen\?$/],
     ['Det blev kedeligt', /hvad du spiser\?$/],
-    ['Kun protein', /Hvad vejer du\?/, { taps: false }],
-    [{ type: '68' }, /Hvordan ser dine dage ud\?$/],
-    ['Spring den over', /Hvordan skal jeg tale til dig\?$/],
+    ['Kun protein', /Hvordan ser dine dage ud\?$/],
+    ['Spring den over', /Hvad vejer du\?/, { taps: false }],
+    [{ type: '68' }, /Hvordan skal jeg tale til dig\?$/],
     ['Venligt og tålmodigt', /Sker der noget/],
     ['Der sker ikke noget', /^Det var det hele, Sofie/],
   ]);

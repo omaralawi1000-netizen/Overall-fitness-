@@ -231,7 +231,7 @@ const RIGHTS = new Set(['undo_last', 'undo_set_log', 'fix_food', 'fix_log']);
 export const setsRight = (r: ModelReply | undefined): boolean => !!r?.actions.length && r.actions.every((a) => a.how === 'do' && RIGHTS.has(a.name));
 
 /** The page uses this same read-only decision before asking for a provider key. */
-export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: { today?: string; tz?: string; noKey?: boolean; saidAt?: ReadonlyMap<string, number> } = {}): ModelReply | undefined {
+export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: { today?: string; tz?: string; noKey?: boolean; mute?: boolean; saidAt?: ReadonlyMap<string, number> } = {}): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
   const tz = o.tz ?? deviceTz(), today = o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0);
   if (privateTurn(text)) return talk.untrusted ? undefined : withdrawalReply(e.allRecords(), text, now);
@@ -264,7 +264,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
-  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
+  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
   // something to log, or an undo, in the middle of the first talk: done first, then its question stands there again, on the day it was asked
   const met = talk.met, topic = met?.open, logged = localSleep(c, text) ?? localLog(c, text), logs = logged?.actions.some((a) => a.how === 'do' && LOGS.has(a.name));
   // "I weigh 82 kg" to what they weigh, "wrestling 90 minutes" to what they train: that is the answer, for whoever asked
@@ -331,6 +331,8 @@ export interface SendOptions {
   requestId?: string;
   /** no key: the phone asks back itself where a short question settles it (local-log.ts) */
   noKey?: boolean;
+  /** this phone doesn't let Aven send notifications (yet), so no reminder can come */
+  mute?: boolean;
   signal?: AbortSignal;
   /** which model per tier and the qualified list: brains.ts by default; tests pass their own */
   brains?: Record<Tier, string>;
@@ -436,7 +438,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const lang = turnLanguage(text, o.lang, before);
   const plain = !(o.attachment || o.photo?.fresh || o.notice || o.forceTier);
   let local = o.dropped ? { say: lang === 'da' ? 'Okay, den springer jeg over.' : 'Okay, I’ll leave that one out.', actions: [] }
-    : plain ? localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey, ...(o.saidAt ? { saidAt: o.saidAt } : {}) }) : undefined;
+    : plain ? localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey, mute: o.mute, ...(o.saidAt ? { saidAt: o.saidAt } : {}) }) : undefined;
   let usd = 0, ms = 0;
 
   // ── food the phone can't read for sure: a silent helper's short question first, the Coach's whole rulebook only if it passes ──
@@ -476,7 +478,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
       return found;
     },
   };
-  const planEnv = { today: sheet.now.day, now: o.now, tz: o.tz, lang };
+  const planEnv = { today: sheet.now.day, now: o.now, tz: o.tz, lang, ...(o.mute ? { mute: true } : {}) };
   const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), firstNote = look ? firstTalkNote(requestRecords, talk.met, sheet.now.day) : '', planText = look ? [firstNote, planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv), trialNote(requestRecords, planEnv)].filter(Boolean).join('\n\n') : '';
   const plan: TurnTools['plan'] = desk && { tools: [CHANGE_PLAN_TOOL, IN_APP_TOOL], note: planText, left: desk.left, run: (tool, input) => { const says = still(() => desk.run(input)); plans.push(`${tool} ${JSON.stringify(input)}: ${says}`); return says; } };
   /** what the tool prepared, as an action like any other: at once when they told it to, else behind the button */

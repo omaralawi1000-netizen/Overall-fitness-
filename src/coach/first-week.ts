@@ -12,7 +12,8 @@ import { weekdayOf } from '../engine/time';
 import { exerciseInfo, exerciseName } from '../engine/training';
 import { weekPlan } from '../engine/week';
 import { dayWord, SPORT_WORDS } from '../engine/week-words';
-import { ANY_DAY, daysOf, daysOff, experienceIn, minutesIn, otherDays, painsIn, placeIn, sportSaid, unwanted } from './first-heard';
+import { ANY_DAY, daysOf, daysOff, experienceIn, minutesIn, onlyNo, otherDays, painsIn, placeIn, sportSaid, UNSURE, unwanted } from './first-heard';
+import { QUESTIONS } from './first-questions';
 import type { Met } from './first-talk';
 import type { Env, PlanStep } from './plan-words';
 
@@ -96,11 +97,17 @@ export function closing(records: AnyRecord[], lang: Lang): string {
   return `${da ? 'Det var det hele' : 'That was the last question'}${name ? `, ${name}` : ''}. ${da ? 'Se her, hvad du har fået ud af det.' : 'Look what you made in a few minutes.'}`;
 }
 
+/** "yes, I have a match on 16 January" → "A match on 16 January"; nothing when nothing is. */
+function comingUp(said = ''): string | undefined {
+  if (onlyNo(said) || UNSURE.test(said) || Object.values(QUESTIONS.dates.picks!).flat().includes(said)) return;
+  return up(said.trim().replace(/^(?:(?:yes|yeah|yep|ja|jo)(?!\p{L})[\s,.!]*)?(?:(?:i(?:['’]ve| have)(?: got)?|there(?:['’]s| is)|jeg har|der er)\s+)?/iu, '').replace(/[.\s]+$/u, '')) || undefined;
+}
+
 /** All of it, at the end: what their answers led to, from what is saved, and what comes first. */
 export function became(records: AnyRecord[], met: Met | undefined, env: Env): TalkCard {
   const { lang } = env, L = (en: string, da: string) => (lang === 'da' ? da : en), s = settingsIn(records), { kcal, protein } = s?.targets ?? {}, week = weekDays(records, lang, true), said = met?.said ?? {};
   const next = weekPlan(records, env.today, env.today, 7).find((d) => d.items.some((i) => i.routine)), first = next?.items.find((i) => i.routine)?.routine, today = next?.day === env.today;
-  const quiet = records.some((r) => r.kind === 'coachItem' && !r.deleted && r.quietTopic === 'food'), goal = goalWords(records), pains = painsIn(said.hurt ?? '', true), talk = said.coached;
+  const quiet = records.some((r) => r.kind === 'coachItem' && !r.deleted && r.quietTopic === 'food'), soon = comingUp(said.dates), goal = goalWords(records), pains = painsIn(said.hurt ?? '', true), talk = said.coached;
   const row = (en: string, da: string, v: string | undefined) => (v ? [{ k: L(en, da), v }] : []), when = next && dayWord(next.day, env.today, lang);
   return {
     ...(week ? { week } : {}),
@@ -108,7 +115,8 @@ export function became(records: AnyRecord[], met: Met | undefined, env: Env): Ta
       ...row('Goal', 'Mål', goal.join(', ')),
       ...row('Food', 'Mad', kcal || protein ? `${[kcal ? `${kcal} kcal` : '', protein ? `${protein} g protein` : ''].filter(Boolean).join(L(' and ', ' og '))} ${L('a day', 'om dagen')}` : quiet ? L('Left alone, as you asked', 'Den lader jeg ligge, som du bad om') : undefined),
       ...row('I look after', 'Jeg passer på', pains.length ? up(list(pains.map((p) => (lang === 'da' ? p.da : p.en)), lang)) : undefined),
-      ...row('Reminder', 'Påmindelse', s?.trainAt ? L(`${s.trainAt} on the days you train`, `${s.trainAt} de dage, du træner`) : undefined),
+      ...row('Reminder', 'Påmindelse', s?.trainAt ? env.mute ? L(`${s.trainAt}, once you let Aven send notifications`, `${s.trainAt}, når du lader Aven sende notifikationer`) : L(`${s.trainAt} on the days you train`, `${s.trainAt} de dage, du træner`) : undefined),
+      ...row('Coming up', 'Kommer snart', soon),
       ...row('How I talk', 'Sådan taler jeg', talk && !/^\W*(?:only when|kun når)/iu.test(talk) ? talk : undefined),
     ],
     end: first && when ? (today ? L(`First up: ${first.name}, today. About ${minutesOf(first)} minutes. Tap Start on Home.`, `Først: ${first.name}, i dag. Cirka ${minutesOf(first)} minutter. Tryk Start på Hjem.`)

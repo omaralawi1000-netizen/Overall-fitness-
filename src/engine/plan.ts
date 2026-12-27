@@ -311,7 +311,8 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
     const mine: Conflict[] = [];
     // The Coach's note of what a change was for, looked at since, never stands in the way of taking the change back.
     if (ch.kind === 'coachItem' && ch.after.trial) {
-      if (cur && !cur.deleted && !ch.before) ops.push({ op: 'delete', id: ch.id });
+      // it wasn't there before, or was put away then: a backup put back takes it away again (OnePlus, 27 Dec: one record too many)
+      if (cur && !cur.deleted && (!ch.before || ch.before.deleted)) ops.push({ op: 'delete', id: ch.id });
       else if (cur && !cur.deleted && deepEqual(cur.trial, ch.after.trial)) ops.push({ op: 'update', id: ch.id, set: { trial: ch.before!.trial } });
       continue;
     }

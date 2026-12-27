@@ -11,6 +11,7 @@ import { CHAT_WORDS, fill } from '../../coach/words';
 import { demoAsk } from '../../coach/selfCheck';
 import type { Kept } from '../../coach/chat';
 import { appEngine } from '../data/db';
+import { notifications } from '../data/liveWorkout';
 import { throwaway } from '../data/selfTest';
 import { braveSearch } from '../../coach/search';
 import { readPhoto } from './photo';
@@ -90,7 +91,7 @@ export function coachSession(demo = false): Promise<Session> {
     const chat = coachChat({ engine: () => engine, hasKey, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz, readPhoto,
       // the app reaches Brave directly (the web page needs the relay); the preview never leaves the phone
       ...(demo ? {} : {
-        quick: claudeQuick(currentKey),
+        quick: claudeQuick(currentKey), notify: notifications,
         search: { searcher: braveSearch({ base: 'https://api.search.brave.com', key: currentBraveKey }), on: () => !!currentBraveKey() },
         foods: async (name: string, f?: { offlineOnly?: boolean }) => (await import('../../food/for-coach')).lookupFoods(name, f),
       }) });
