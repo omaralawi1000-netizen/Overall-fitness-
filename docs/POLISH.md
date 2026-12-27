@@ -91,7 +91,7 @@ Not a question for now: which live voice the Coach gets. He decides that after h
 Omar sent them 24 Dec 04:42 and said: "This is also for the whole app. Which should we implement?" (04:43), then "Yes, just save those for the big polish session." (04:44). How to use each one is *Claude's* reading.
 
 **Three to build:**
-- [ ] **Peak-end: endings that feel good.** No screen has one yet. Start here, with the workout: the last set and the end of the workout, with what you beat. Then an evening moment on Home, and the weekly review opening like something.
+- [ ] **Peak-end: endings that feel good.** The workout has an ending in the sketch (section 7), not judged. Left: an evening moment on Home, and checking that the weekly review opens like something.
 - [ ] **Goal-gradient: always show how close you are.** "30 g protein left, that's one skyr." The same for the last set, the week's workouts and the goal weight. The Coach may speak up when you are almost there.
 - [ ] **Doherty: everything answers at once,** under 0.4 seconds. A log lands the same moment, also without internet. The Coach shows at once that it is working. Done reacts under the finger.
 
