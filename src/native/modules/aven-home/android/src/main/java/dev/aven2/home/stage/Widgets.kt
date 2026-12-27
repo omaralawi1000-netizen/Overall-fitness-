@@ -70,7 +70,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
     while (b.last() < end - 1) { val was = b.last(); val y0 = at.values.filter { it.y + it.h > was + 1 }.minOf { it.y }; val to = fit(y0 + low - f.top - 44); b.add(if (to > was + 1) to else ends.first { it > was + 1 }) }
     foot.to(end + gap); if (cells.editing && cells.unused().isNotEmpty() && end + gap + ROW > b.last() + 1) b.add(end + gap + ROW)   // while he changes them: one short step on, to the row that brings another
     for ((c, r) in at) c.whole = BooleanArray(b.size + 1) { val n = max(0, it - 1); r.y + r.h <= b[n] + 1 && (n < 1 || low - b[n] + r.y > f.top + 30) }
-    return FloatArray(b.size + 1) { if (it == 0) 0f else b[it - 1] - 64 }.also { if (it[1] < 40) it[1] = 40f }
+    return FloatArray(b.size + 1) { if (it == 0) 0f else b[it - 1] - 64 + f.foot - low }.also { if (it[1] < 40) it[1] = 40f }
   }
 
   // ---------- one picture ----------
