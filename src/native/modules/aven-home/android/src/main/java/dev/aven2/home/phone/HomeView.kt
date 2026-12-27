@@ -132,7 +132,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private fun clear() { removeCallbacks(clears); screen.stage.clear = true; wake() }
   private val clears = Runnable { screen.stage.speak(); clear() }
   /** data: docs/native-app.md, "What Home is told". */
-  fun set(json: String) { data = json; fit(); if (covered) { news = true; if (landed != 0L) { screen.catchUp(SystemClock.uptimeMillis().toDouble(), System.currentTimeMillis().toDouble() + clockOff); once() } } }
+  fun set(json: String) { val from = System.nanoTime(); data = json; fit(); watched?.worked(System.nanoTime() - from); if (covered) { news = true; if (landed != 0L) { screen.catchUp(SystemClock.uptimeMillis().toDouble(), System.currentTimeMillis().toDouble() + clockOff); once() } } }
   /** Longer stretches of time for the page that is open: docs/native-app.md; nothing: it has none. */
   fun far(page: String, json: String) { screen.far(page, if (json.isEmpty()) null else JSONObject(json)); wake() }
   var onOpen: (String) -> Unit by screen::onOpen
@@ -157,10 +157,10 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private fun next() { if (Build.VERSION.SDK_INT >= 33) clock.postVsyncCallback(timed!!); clock.postFrameCallback(this) }
   override fun doFrame(t: Long) {
     if (!shown || width == 0 || data.isEmpty()) { ticking = false; watched?.still(); return }   // (before the day is told it knows no place either)
-    val now = t / 1e6; screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); Standing(screen.stage.moment, screen.stage.wanted, screen.layer).let { if (it != stands) { stands = it; onStands(it) } }
+    val from = if (watched == null) 0L else System.nanoTime(); val now = t / 1e6; screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); Standing(screen.stage.moment, screen.stage.wanted, screen.layer).let { if (it != stands) { stands = it; onStands(it) } }
     if (screen.settled) { screen.read.goOn(now)?.let(onTap); screen.read.text().let { if (it != read) { read = it; onRead(it) } } }
     if (screen.changed) watched?.picture(t) else { watched?.still(); if (moved) land.goOn() }; moved = screen.changed
-    if (must || screen.changed || t - drawnAt > STILL) { must = false; drawnAt = t; show(); land.soft = screen.panes.soft; land.hand(meant) { o -> screen.tell(o, density, now, glassInLand) } }; prepare()   // a picture like the one before isn't drawn
+    if (must || screen.changed || t - drawnAt > STILL) { must = false; drawnAt = t; show(); land.soft = screen.panes.soft; land.hand(meant) { o -> screen.tell(o, density, now, glassInLand) } }; prepare(); watched?.worked(System.nanoTime() - from)   // a picture like the one before isn't drawn
     if (screen.resting) { ticking = false; postDelayed(soon, screen.beat(now)) } else next()   // at rest it only looks once a second whether the day has gone on
   }
   /** For tries: another time of day than the real one, in ms ahead of it. */

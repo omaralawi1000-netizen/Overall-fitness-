@@ -158,15 +158,17 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     return true
   }
 
-  /** The land lives for a while after a touch, then it slows to a stop: 24 s awake and 9 s to come to rest, less where little of it is seen. */
+  /** The land lives for a while after a touch, then it slows to a stop: 24 s awake and 9 s to come to rest, less where little of it is seen, and at once under a page that covers it. */
   private fun live(dt: Float, now: Double, input: LandInput) {
-    val since = now - input.stirred; val goal = if (holds) 0f else if (input.moving) 1f else 1 - sm(1000 * input.awake, 1375 * input.awake, since.toFloat())
+    val since = now - input.stirred; val goal = if (holds || input.hidden) 0f else if (input.moving) 1f else 1 - sm(1000 * input.awake, 1375 * input.awake, since.toFloat())
     pace += clamp(goal - pace, -dt / 0.6f, dt / 0.9f); clock += dt * pace
     if (!tiltX.isNaN()) { val v = tilt; if (v[5] == 0f) { v[2] = tiltX; v[3] = tiltY; v[5] = 1f }
       val a = 1 - exp(-dt / 8); val b = 1 - exp(-dt / 0.3f); v[2] += (tiltX - v[2]) * a; v[3] += (tiltY - v[3]) * a
       v[0] += (0.016f * tanh((tiltX - v[2]) / 25) - v[0]) * b; v[1] += (0.005f * tanh((tiltY - v[3]) / 25) - v[1]) * b }
   }
   val resting get() = pace == 0f
+  /** Nobody sees it: it stands, and wakes softly. */
+  fun rest() { pace = 0f }
 
   private var twi = 0f; private var nl = 0f; private var ns = 0f; private var tDay = 0f; private var hour = 12f; private var moonRaw = 0f; private var dx = 0f; private var dy = 0f; private var ms = 0.0
   /** Where the sun and the moon stand, how dark it is, what the weather does. */

@@ -26,7 +26,7 @@ class Spring internal constructor(v: Float, var resp: Float, var damp: Float) {
     if (still || dt <= 0f) return
     val w = (2 * PI).toFloat() / resp; val n = max(1, ceil(dt / 0.004f).toInt()); val h = dt / n
     repeat(n) { vel += (-w * w * (v - t) - 2 * damp * w * vel) * h; if (cap > 0f) vel = clamp(vel, -cap, cap); v += vel * h }
-    if (abs(v - t) < 4e-4f && abs(vel) < 4e-3f) at(t)
+    val near = 1 + 0.01f * abs(t); if (abs(v - t) < 4e-4f * near && abs(vel) < 4e-3f * near) at(t)   // a number in the hundreds has no finer steps than that: it would stop just short of its end and never be still
   }
 }
 
