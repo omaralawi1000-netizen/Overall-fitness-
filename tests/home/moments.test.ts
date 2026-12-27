@@ -216,6 +216,6 @@ describe('somebody new who left the Coach half way', () => {
     expect(said('week')).toBe('Your first week is ready to look at. | Your first week [Look]');
     expect(said('rest')).toContain('A few questions left [Talk]');
     expect(said('rest', 'before training')).toContain('Pull [Start]');
-    expect(said('week', 'training')).toContain('Set 2 of 3');
+    expect(said('week', 'training')).toContain('set 2 of 3');
   });
 });
