@@ -55,6 +55,11 @@ class Weigh(private val stage: HomeStage, private val look: Look, springs: Sprin
   /** The same for its words: always one that can be read. */
   val said get() = if (typed == null) near else if (fine) value else start
 
+  /** How it stands beside one of the weights before; a new line where it may break. */
+  fun beside(e: WeighTold.Against): String { val t = told!!; val by = ((said / 10f - t.was[e.i]) * 10).roundToInt(); return if (by == 0) e.same else (if (by < 0) e.down else e.up).replace("%", t.say(abs(by))) }
+  /** So many lines further, without a finger. */
+  fun turn(by: Int) { if (on && pad.t == 0f) reel.roll(reel.aim + by.toFloat(), 0f, 11f) }
+
   // ---------- where it is ----------
   val high get() = mix(HIGH, TALL, pad.v); private val top get() = f.foot - high
   /** The middle of the wheel, under its upper edge. */

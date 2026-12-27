@@ -2,7 +2,7 @@
 // emulator's rehearsals can read it, so its words and buttons are repeated here, over the same places, with nothing to see.
 // A tap goes through to the page. When the page can't run (`plain`) the same words are drawn, and the buttons work here.
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions, type AccessibilityActionEvent, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { HomeDay, Running } from '../../home/home';
 import type { MomentKey, Press as Action } from '../../home/moments';
@@ -12,16 +12,19 @@ import { Icon } from '../ui/Icon';
 import { Press } from '../ui/Press';
 import { HOME_GLASS, SIZE, type Tone } from '../ui/theme';
 import { F } from './look';
+import type { Read } from '../modules/aven-home';
 import type { PageLayer } from './Places';
 
 export type Pressed = Action;
 /** The pill: 64 high, 12 above the bar. */
 export const PILL = { height: 64, above: 12 };
+const WORDS = { close: { en: 'Close', da: 'Luk' }, add: { en: 'Add', da: 'Tilføj' }, remove: { en: 'Remove', da: 'Fjern' }, erase: { en: 'Delete', da: 'Slet' }, more: { en: 'Opens its page', da: 'Åbner siden' }, up: { en: 'Shows your widgets', da: 'Viser dine widgets' } };
 const YOU = { en: 'You and settings', da: 'Dig og indstillinger' };
 const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-export function Spoken({ day, at, layer, plain, tone, line, onPress, onYou }: {
-  day: HomeDay | null; at: number; layer: PageLayer; plain: boolean; tone: Tone; /** what was just done, said over the bar */ line: { id: string; text: string; button?: string } | null; onPress: (p: Pressed, at: MomentKey) => void; onYou: () => void;
+export function Spoken({ day, at, layer, plain, tone, line, read, onAct, onPress, onYou }: {
+  day: HomeDay | null; at: number; layer: PageLayer; plain: boolean; tone: Tone; /** what was just done, said over the bar */ line: { id: string; text: string; button?: string } | null;
+  /** what the new home says of itself (modules/aven-home): the old one has nothing to say */ read?: Read[]; onAct: (id: string, by: number) => void; onPress: (p: Pressed, at: MomentKey) => void; onYou: () => void;
 }) {
   const insets = useSafeAreaInsets(), { width: W, height: H } = useWindowDimensions();
   const g = HOME_GLASS[tone], lang = day?.lang ?? 'en', m = day?.moments[at], live = day?.running;
@@ -42,17 +45,27 @@ export function Spoken({ day, at, layer, plain, tone, line, onPress, onYou }: {
       {line.button && button('undo', line.button, box(W - 106, pillY + 8, 84, 48), () => onPress({ act: 'undo', id: line.id }, m.key), null)}
     </>
   );
+  // the new home says itself what lies over the moment: each thing in its own place, chosen by a finger of its own
+  const act = (r: Read) => ({ nativeEvent: { actionName: a } }: AccessibilityActionEvent) => onAct(r.id, a === 'increment' ? 1 : a === 'decrement' ? -1 : 0);
+  if (read && layer && layer !== 'past') return <>{layer === 'widgets' && done}{read.map((r, i) => {
+    const word = r.kind in WORDS ? WORDS[r.kind as keyof typeof WORDS][lang] : '', wheel = r.kind === 'wheel', text = r.kind === 'text', y = Math.min(Math.max(r.at[1], insets.top), H - 48);
+    return <View key={r.id} accessible accessibilityLabel={flat(`${word} ${r.say}`)} accessibilityRole={text ? 'text' : wheel ? 'adjustable' : 'button'} accessibilityValue={wheel ? { text: r.now } : undefined} accessibilityState={r.on ? { selected: true } : undefined} accessibilityLiveRegion={i === 0 && text ? 'polite' : 'none'}
+      accessibilityActions={text ? [] : wheel ? [{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }] : [{ name: 'activate' }]} onAccessibilityAction={act(r)} collapsable={false} pointerEvents="none" style={box(r.at[0], y, r.at[2], r.at[3])} />;
+  })}</>;
   // the widgets lie over the moment, and are read instead of it
   if (layer && layer !== 'past') return <>{done}{[flat(`${day.week.t}. ${day.week.say[0] ?? day.week.none}`), ...Object.values(day.cards).map((c) => flat(`${c.t}. ${c.v} ${c.s}`))].map((x, i) => say(`w${i}`, x, box(14, top + 60 + i * 56, W - 28, 52)))}</>;
-  const pill = m.pill, b = pill?.b;
+  const pill = m.pill, b = pill?.b, number = flat(`${m.n} ${m.u} ${m.l}`), under = pill && flat(`${pill.t1}. ${pill.t2}${pill.right ? `. ${pill.right}` : ''}`), pillAt = box(28, pillY + 12, W - 140, 40);
   return (
     <>
       {say('date', day.date, box(24, top, W - 100, 34), s.small)}
       {say('say', m.say[0] ?? '', box(24, top + 35, W - 86, 58), s.say)}
-      {say('num', flat(`${m.n} ${m.u} ${m.l}`), box(24, insets.top + 140, W - 48, H * 0.26), s.num)}
+      {read && !plain
+        ? <View key="num" accessible accessibilityRole="adjustable" accessibilityLabel={number} accessibilityHint={read.some((r) => r.id === 'number') ? WORDS.more[lang] : undefined} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]} collapsable={false} pointerEvents="none" style={box(24, insets.top + 140, W - 48, H * 0.26)}
+            onAccessibilityAction={({ nativeEvent: { actionName: a } }) => onAct(a === 'increment' ? 'later' : a === 'decrement' ? 'sooner' : 'number', 0)} />
+        : say('num', number, box(24, insets.top + 140, W - 48, H * 0.26), s.num)}
       {you}
       {done ? done : live && at === day.now ? <Live day={day} style={{ ...box(14, pillY, W - 28, PILL.height), justifyContent: 'center' }} plain={plain} ink={g.ink} onPress={() => onPress({ act: 'workout' }, m.key)} />
-        : pill && say('pill', flat(`${pill.t1}. ${pill.t2}${pill.right ? `. ${pill.right}` : ''}`), box(28, pillY + 12, W - 140, 40))}
+        : under && (read && !plain ? <View key="pill" accessible accessibilityRole="button" accessibilityLabel={under} accessibilityHint={WORDS.up[lang]} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => onAct('up', 0)} collapsable={false} pointerEvents="none" style={pillAt} /> : say('pill', under, pillAt))}
       {!done && !live && b && button('go', b.text, { ...box(W - 105, pillY + 7, 84, 50), borderRadius: 25, backgroundColor: plain ? g.button : undefined, alignItems: 'center', justifyContent: 'center' }, () => onPress(b, m.key), <Text style={[s.text, { color: g.buttonInk }]}>{b.text}</Text>)}
     </>
   );

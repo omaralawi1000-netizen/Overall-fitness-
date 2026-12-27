@@ -12,6 +12,7 @@ import type { AndroidWebViewProps } from 'react-native-webview/lib/WebViewTypes'
 import type { HomeDay } from '../../home/home';
 import type { MomentKey, Press } from '../../home/moments';
 import type { Day } from '../../home/today';
+import type { Read } from '../modules/aven-home';
 
 // WebView's own props type joins the iOS, Android and Windows props, and under React Native 0.88's types that join
 // collapses to `never` (14.0.1). This app is Android only, so it is typed with the Android props alone.
@@ -34,6 +35,8 @@ export type Said =
   | { type: 'tab'; tab: 'train' | 'food' | 'health' }
   | { type: 'coach' } | { type: 'you' }
   | { type: 'haptic'; ms: number }
+  /** what there is to hear and to choose on it; only the new home says so */
+  | { type: 'read'; all: Read[] }
   /** he has sent the line away that says what was done */
   | { type: 'heard' };
 
@@ -51,6 +54,8 @@ export interface PlacesHandle {
   back: () => void;
   /** What was just done, in one line of its own over the bar: something he wrote down in a small pop-up, or a sentence. Only the new home has one. */
   note?: (n: Note | null) => void;
+  /** One of the things it told to read was chosen, without a finger on it. */
+  act?: (id: string, by: number) => void;
 }
 /** id and button: a press on it comes back as `undo` with that id; ms: how long it stays. */
 export type Note = { id: string; button?: string; ms: number } & ({ press: Press } | { title: string; sub?: string; done?: true });

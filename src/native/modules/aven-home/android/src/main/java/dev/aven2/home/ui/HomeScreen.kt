@@ -48,7 +48,7 @@ class ClosePiece(private val screen: HomeScreen) : Piece() {
 }
 /** A page's own bar: which stretch of time it shows, and the Coach. It comes when the page's edge has passed it. */
 class SpanBar(private val screen: HomeScreen) : Piece() {
-  private var day = 1f; private var spans: List<String> = emptyList(); val on = screen.stage.springs.spring(0f, 0.42f); private val here = screen.stage.springs.spring(0f, 0.30f); private val f get() = screen.stage.frame; private val each get() = (f.w - 108) / spans.size
+  private var day = 1f; private var spans: List<String> = emptyList(); val names get() = if (o > 0.6f) spans else emptyList(); val on = screen.stage.springs.spring(0f, 0.42f); private val here = screen.stage.springs.spring(0f, 0.30f); private val f get() = screen.stage.frame; private val each get() = (f.w - 108) / spans.size
   /** Which one is shown; and where the page is between two of them. On its way back into the widget it is the widget's own again. */
   var at = 0; private set
   val v get() = if (spans.isEmpty()) 0f else on.v * sm(0.55f, 1f, clamp(screen.widgets.page.v))
@@ -73,7 +73,9 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   val stage = HomeStage(places, kit.look, type, calm); val widgets = Widgets(stage, kit.look, stage.springs, calm); private val cells = widgets.cells; val panes = Panes(stage, widgets, kit.look); val words = HomeWords(kit, stage, widgets); internal val tools = Tools(kit)
   /** What stands on each widget there is something to say for, out in the list or not. */
   val faces = LinkedHashMap<String, FacePiece>(); val dots = List(Dots.MOST) { Dots(this) }; val pages = LinkedHashMap<String, PagePiece>()
-  val number = NumberPage(this, digits); val close = ClosePiece(this); val pick = Pick(this); val span = SpanBar(this); val editBar = EditBar(this); val addRow = AddRow(this); val plus = AddPlus(this); val tray = Tray(this); val writing = PagePlus(this); val weigh = WeighPiece(this); val small = SmallPiece(this); val note = NotePiece(this); internal var coach = ""; private set; private val fars = HashMap<String, Far>()
+  val number = NumberPage(this, digits); val close = ClosePiece(this); val pick = Pick(this); val span = SpanBar(this); val editBar = EditBar(this); val addRow = AddRow(this); val plus = AddPlus(this); val tray = Tray(this); val writing = PagePlus(this); val weigh = WeighPiece(this); val small = SmallPiece(this); val note = NotePiece(this); internal var coach = ""; private set; private val fars = HashMap<String, Far>(); private val farTold = HashMap<String, JSONObject>()
+  /** The same for somebody who can't see it. */
+  val read = Read(this)
   /** What lies on the glass of the page that is open and is cut to its shape; and what stands over that. */
   val onPage: List<Piece> get() = if (number.on) listOf(number.body) else listOfNotNull(pages[widgets.opened], faces[widgets.opened]); val overPage: List<Piece> get() = if (number.on) listOf(number.digits, close, writing, span) else listOf(close, writing, span)
   /** What lies on the bar's glass, and the widgets with the row under them. */
@@ -85,7 +87,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   /** The same on a page: at the bar, and, once it has been rolled, at the top (18 further down it is whole). */
   val pageEnd get() = if (span.o > 0f) mix(stage.frame.h + FADE, stage.frame.bar, sm(0f, 0.4f, span.o)) else 1e4f
   val pageTop get() = if (widgets.rolled > 0.5f) widgets.over[1] + stage.frame.top + 74 else -1e4f
-  private val saidOf = HashMap<String, String>(); private var day = JSONObject(); private var had = ""; private var hadFrame: Frame? = null; private var last = 0.0
+  private val saidOf = HashMap<String, String>(); internal var day = JSONObject(); private set; private var had = ""; private var hadFrame: Frame? = null; private var last = 0.0
   fun titleOf(id: String) = faces[id]?.face?.title ?: ""
 
   // ---------- what it shows ----------
@@ -173,10 +175,10 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
 
   /** Longer stretches of time for the page that is open (docs/native-app.md, "What Home is told"); nothing: it has none. */
   fun far(id: String, o: JSONObject?) {
-    val f = o?.let { Far(kit, it, pick) }; f?.ago?.lastOrNull()?.let(pick::ends); if (f == null) fars.remove(id) else fars[id] = f
+    val f = o?.let { Far(kit, it, pick) }; f?.ago?.lastOrNull()?.let(pick::ends); if (f == null) { fars.remove(id); farTold.remove(id) } else { fars[id] = f; farTold[id] = o }
     faces[id]?.let { it.face.far = f; it.fresh() }; number.far(id, f); if (id == about) span.set(f?.names ?: emptyList())
   }
-  internal fun farOf(id: String) = fars[id]
+  internal fun farOf(id: String) = fars[id]; internal fun toldFar(id: String) = farTold[id]
   /** The widget the open page is about. */
   val about get() = if (widgets.opened == null) null else if (number.on) number.name.takeIf { number.whole } else widgets.opened
   /** Its page opens: whoever tells the day tells what it has of a longer time. */
@@ -222,6 +224,8 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   val resting get() = quiet > if (widgets.weigh.types) 2 else 20
   /** At rest: so long, in ms, until it has to look again whether something is new. */
   fun beat(now: Double) = min(if (widgets.weigh.types) (WeighPiece.BLINK - now % WeighPiece.BLINK).toLong() + 1 else 1000L, widgets.note.left(now).toLong() + 1)
+  /** It has just come to stand still: now what is read aloud is known. */
+  val settled get() = quiet == 3
   /** Something on it is another than in the picture before: it has to be drawn. */
   val changed get() = quiet == 0
   private fun rest() {

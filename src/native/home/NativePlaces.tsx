@@ -9,7 +9,7 @@ import type { Day } from '../../home/today';
 import { pressOf } from '../../home/small';
 import { noteOf } from '../../home/note';
 import { firstOf, toldOf, type Told, type WidgetKey } from '../../home/told';
-import { HomeView, isOn, turn, type HomeSays, type HomeViewRef } from '../modules/aven-home';
+import { HomeView, isOn, turn, type HomeSays, type HomeViewRef, type Read } from '../modules/aven-home';
 import { SIZE } from '../ui/theme';
 import { Places, type PlacesHandle, type PlacesProps } from './Places';
 
@@ -34,6 +34,7 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
     pause: (on, covered) => { void view.current?.pause(on, covered); },
     hold: (ms) => { void view.current?.hold(ms); },
     back: () => { void view.current?.back(); },
+    act: (id, by) => { void view.current?.act(id, by); },
     note: (n) => {
       const l = last.current, { press: p, ...rest } = n && 'press' in n ? n : { press: undefined, ...n }, said = p && l && noteOf(p, l.d, l.w);
       void view.current?.note(n && (said || !p) ? JSON.stringify({ ...rest, ...said }) : '');
@@ -66,6 +67,7 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
         if (e.layer !== 'page') page.current = undefined;
         return;
       case 'open': page.current = { id: e.page as WidgetKey, sent: '-' }; far(); return;
+      case 'read': onSay({ type: 'read', all: JSON.parse(e.all) as Read[] }); return;
       case 'tap': tapped(e.what); return;
       case 'fail': console.warn(`the home can't be drawn here: ${e.why}`); onFail();
     }

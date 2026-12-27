@@ -95,6 +95,11 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
     val a = screen.ahead; val w = screen.sets; val h = screen.hurry; if (a == asked && w == whole && h == hurried) return
     if (a != asked || w != whole) { turn++; screen.next(a, 0) }; asked = a; whole = w; hurried = h; land.prepare(turn, a, w, h)   // (what an earlier question is answered with counts no longer)
   }
+  /** What there is to hear and to choose on it, for the screen reader (ui/Read.kt): said when it has come to rest, and only when it is another. */
+  var onRead: (String) -> Unit = {}
+  private var read = ""
+  /** One of those was chosen; by: a wheel goes so many lines further. */
+  fun act(id: String, by: Int) { if (until > 0L) hold(0); screen.read.act(id, by, SystemClock.uptimeMillis().toDouble())?.let(onTap); wake() }
   /** What stands on it has changed for those around it. */
   var onStands: (Standing) -> Unit = {}
   /** This phone can't draw it. */
@@ -153,6 +158,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   override fun doFrame(t: Long) {
     if (!shown || width == 0 || data.isEmpty()) { ticking = false; watched?.still(); return }   // (before the day is told it knows no place either)
     val now = t / 1e6; screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); Standing(screen.stage.moment, screen.stage.wanted, screen.layer).let { if (it != stands) { stands = it; onStands(it) } }
+    if (screen.settled) { screen.read.goOn(now)?.let(onTap); screen.read.text().let { if (it != read) { read = it; onRead(it) } } }
     if (screen.changed) watched?.picture(t) else { watched?.still(); if (moved) land.goOn() }; moved = screen.changed
     if (must || screen.changed || t - drawnAt > STILL) { must = false; drawnAt = t; show(); land.soft = screen.panes.soft; land.hand(meant) { o -> screen.tell(o, density, now, glassInLand) } }; prepare()   // a picture like the one before isn't drawn
     if (screen.resting) { ticking = false; postDelayed(soon, screen.beat(now)) } else next()   // at rest it only looks once a second whether the day has gone on

@@ -40,6 +40,7 @@ class DeskHome(look: LandLook, type: DeskType, assets: File, private var data: S
   fun finger(how: String, x: Float, y: Float) {
     when (how) { "move" -> { val x0 = fx; val y0 = fy; for (i in 1..20) { run(8); fx = x0 + (x - x0) * i / 20; fy = y0 + (y - y0) * i / 20; home.move(fx, fy, t) } }; "tap" -> { home.down(x, y, t); fx = x; fy = y; run(64); println("tap: ${lift()}") }; else -> { fx = x; fy = y; home.down(x, y, t) } }
   }
+  fun act(id: String, by: Int) = home.read.act(id, by, t).also { run(1200) } ?: home.read.goOn(t).also { run(1200) }
   fun lift() = home.lift(fx, fy, t)
   fun note(q: NoteTold) = home.note(q, t)
 

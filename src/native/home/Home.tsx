@@ -24,6 +24,7 @@ import { haptic } from '../ui/haptics';
 import { SystemBars } from '../ui/SystemBars';
 import { setHomeGlass, type Tone } from '../ui/theme';
 import { WALLPAPERS } from './look';
+import type { Read } from '../modules/aven-home';
 import { homeFor, useNewHome } from './NativePlaces';
 import { setPageDraws, usePictureCovered, usePictureTouched, type PageLayer, type PlacesHandle, type Said } from './Places';
 import { PILL, Spoken, type Pressed } from './Spoken';
@@ -66,6 +67,8 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   const [failed, setFailed] = useState(false);
   const [dark, setDark] = useState<boolean | null>(null);
   const [layer, setLayer] = useState<PageLayer>(null);
+  const [read, setRead] = useState<Read[]>();
+  const act = useCallback((id: string, by: number) => page.current?.act?.(id, by), []);
   const [day, setDay] = useState<HomeDay | null>(null);
   const [at, setAt] = useState(0);
   const undo = useRef<Kept | undefined>(undefined);
@@ -235,11 +238,12 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   const onSay = (m: Said) => {
     switch (m.type) {
       // (also when the phone ended it and it starts again: nothing is lit or open then)
-      case 'hello': setUp(false); setLayer(null); page.current?.insets(edges); if (seen) send(); else page.current?.pause(true, !inSight); return;
+      case 'hello': setUp(false); setLayer(null); setRead(undefined); page.current?.insets(edges); if (seen) send(); else page.current?.pause(true, !inSight); return;
       case 'ready': setUp(true); return;
       case 'ink': setDark(m.dark); return;
       case 'at': setAt(m.i); return;
       case 'layer': setLayer(m.layer); return;
+      case 'read': setRead(m.all); return;
       case 'press': press(m.press, m.at); return;
       case 'tab': go(m.tab); return;
       case 'coach': openCoach(); return;
@@ -267,7 +271,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
       {failed
         ? <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />
         : <Page ref={page} onSay={onSay} onFail={fail} />}
-      <Spoken day={day} at={failed ? day?.now ?? 0 : at} layer={failed ? null : layer} plain={failed} tone={tone} line={line} onPress={press} onYou={openYou} />
+      <Spoken day={day} at={failed ? day?.now ?? 0 : at} layer={failed ? null : layer} plain={failed} tone={tone} line={line} read={failed ? undefined : read} onAct={act} onPress={press} onYou={openYou} />
     </View>
   );
 }

@@ -13,6 +13,9 @@ export const turn = (on: boolean): void => native.turn(on);
 /** The ink of the phone's own three buttons, for whoever has them. */
 export const buttons = (dark: boolean): void => native.buttons(dark);
 
+/** One thing on the home for the screen reader (ui/Read.kt), in points. kind: words, a button, a wheel (`now` is where it stands), or a button the app has the word for. */
+export interface Read { id: string; kind: 'text' | 'button' | 'wheel' | 'close' | 'add' | 'remove' | 'erase' | 'number'; say: string; now: string; on: boolean; at: [x: number, y: number, w: number, h: number] }
+
 export type HomeSays =
   /** it stands: it needs the screen's edges and the day */
   | { type: 'hello' }
@@ -24,6 +27,8 @@ export type HomeSays =
   | { type: 'tap'; what: string }
   /** a widget's page opens, or the number's: which widget it is about */
   | { type: 'open'; page: string }
+  /** what there is to hear and to choose on it, once it stands still: a list of Read, written out */
+  | { type: 'read'; all: string }
   /** this phone can't draw it */
   | { type: 'fail'; why: string };
 export interface HomeViewRef {
@@ -36,5 +41,7 @@ export interface HomeViewRef {
   pause(on: boolean, covered: boolean): Promise<void>;
   hold(ms: number): Promise<void>;
   back(): Promise<void>;
+  /** One of the things it told to read was chosen (Read.id), or "up" (his widgets), "sooner", "later" (another moment of the day); by: so many lines further, for a wheel, else 0. */
+  act(id: string, by: number): Promise<void>;
 }
 export const HomeView: ComponentType<ViewProps & { ref?: Ref<HomeViewRef>; onSay: (e: NativeSyntheticEvent<HomeSays>) => void }> = requireNativeView('AvenHome');

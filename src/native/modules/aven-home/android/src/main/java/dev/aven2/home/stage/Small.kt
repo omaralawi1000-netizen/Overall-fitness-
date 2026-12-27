@@ -51,6 +51,9 @@ class Small(private val stage: HomeStage, private val look: Look, springs: Sprin
   /** Something of it moves that isn't a spring. */
   val rolls get() = up && (reels[0].rolls || reels[1].rolls)
 
+  /** One of its wheels so many lines further, without a finger. */
+  fun turn(i: Int, by: Int) { if (!on || i !in told!!.wheels.indices) return; turned = true; reels[i].roll(reels[i].aim + by.toFloat(), 0f, 12f) }
+
   // ---------- opening and closing ----------
   /** o: what it grows out of. */
   fun open(t: SmallTold, l: SmallLay, o: FloatArray, faint: Boolean) {

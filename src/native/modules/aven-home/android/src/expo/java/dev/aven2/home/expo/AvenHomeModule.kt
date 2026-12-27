@@ -26,6 +26,7 @@ class AvenHomeModule : Module() {
       AsyncFunction("insets") { v: AvenHomeView, top: Float, bottom: Float -> v.insets(top, bottom) }
       AsyncFunction("pause") { v: AvenHomeView, on: Boolean, covered: Boolean -> v.home?.pause(on, covered) }
       AsyncFunction("hold") { v: AvenHomeView, ms: Int -> v.home?.hold(ms) }
+      AsyncFunction("act") { v: AvenHomeView, id: String, by: Int -> v.act(id, by) }
       AsyncFunction("back") { v: AvenHomeView -> v.home?.back() }
       OnViewDestroys { v: AvenHomeView -> v.end() }
     }

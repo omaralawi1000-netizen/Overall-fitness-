@@ -61,9 +61,9 @@ class WeighPiece(private val screen: HomeScreen) : Piece() {
     if (typed != null && g.pad.t > 0f && blink) pen.box(nx + (if (typed.isEmpty()) 0f else wide / 2) + 4, y0 - 22, 2.5f, 44f, 1.25f, Tone.INK, sm(0.6f, 1f, k) * late(0.9f, 1f))
     // what he sees while he scrolls: how it stands beside a week and four weeks ago
     val o = late(0.66f, 0.98f) * (1 - sm(0f, 0.4f, k))
-    val left = nx - 0.27f * this.room - 32; fun said(e: WeighTold.Against): String { val by = ((g.said / 10f - told.was[e.i]) * 10).roundToInt(); return if (by == 0) e.same else (if (by < 0) e.down else e.up).replace("%", told.say(abs(by))) }
+    val left = nx - 0.27f * this.room - 32
     // beside the wheel there is room for so much: what is longer breaks after the amount, and is then all there is to say
-    val one = told.against.map { said(it).replace('\n', ' ') }.mapIndexed { i, s -> kit.words(s, if (i == 0) "head2" else "small") }; val said = if (one.isEmpty() || one[0].w <= left) one.filter { it.w <= left } else said(told.against[0]).split('\n').let { p -> if (p.size > 1) p.mapIndexed { i, s -> kit.words(s, if (i == 0) "head2" else "small") } else listOf(kit.words(p[0], "small")) }
+    val one = told.against.map { g.beside(it).replace('\n', ' ') }.mapIndexed { i, s -> kit.words(s, if (i == 0) "head2" else "small") }; val said = if (one.isEmpty() || one[0].w <= left) one.filter { it.w <= left } else g.beside(told.against[0]).split('\n').let { p -> if (p.size > 1) p.mapIndexed { i, s -> kit.words(s, if (i == 0) "head2" else "small") } else listOf(kit.words(p[0], "small")) }
     val y1 = h - Weigh.FOOT - (if (said.size > 1) 55 else 42) + rise; val free = cN - 0.27f * wide * zN - 18 - (said.maxOfOrNull { it.w } ?: 0f); val so = o * max(sm(0f, 12f, free), sm(0.985f, 1f, c)); said.forEachIndexed { i, n -> pen.put(n, 18f, y1 + 22 * i, if (i == 0) Tone.INK else Tone.INK2, so) }   // not before the wheel has left it room
     // the keys, and the one button
     val ko = sm(0.35f, 0.95f, k) * late(0.86f, 1f); if (ko > 0f) { val kw = (full - 2 * Weigh.SIDE - 16) / 3; for (i in 0..11) { val x = Weigh.SIDE + i % 3 * (kw + 8); val y = Weigh.KEYS + i / 3 * Weigh.KEY_H + (1 - k) * 18; if (i == g.key) pen.box(x, y, kw, 50f, 20f, Tone.SOFT, ko)
