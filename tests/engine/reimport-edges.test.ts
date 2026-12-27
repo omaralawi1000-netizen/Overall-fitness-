@@ -488,7 +488,7 @@ describe('things old Aven has that didn\'t come over right before', () => {
     await edit(e, 'settings', { weightSteps: { ...settings(e).weightSteps, 'bench-press': 2 } });
     const { said, r } = await bring(e, steps({ 'bench-press': 1, 'custom-1': 2.5, dips: 5 }), DAY2);
     expect(settings(e).weightSteps).toEqual({ 'bench-press': 2, 'old:exercise:custom-1': 2.5, dips: 5 });
-    expect(said).toMatch(/Weight step for Neck bridge: 5 → 2.5 kg/);
+    expect(said).toMatch(/Weight step for Neck bridge 2.5 kg \(was 5\)/);
     expect(said).toMatch(/Kept yours: Weight step for .*bench press 2 kg \(old Aven says 1 kg\)/i);
     await undoBringIn(e, r.action!.id);
     expect(settings(e).weightSteps).toEqual({ 'bench-press': 2, 'old:exercise:custom-1': 5 });
@@ -1049,7 +1049,7 @@ describe('two phones side by side (the third outside review)', () => {
     await edit(b, 'old:food:e1', { grams: 250 }); tick();
     await drop(a, 'old:food:e1'); await make(a, { id: 'z', kind: 'water', ml: 1, day: '2026-11-02' }); await drop(a, 'z');
     const shown = await readBackupFile(b, JSON.stringify(await exportBackup(a)), { now: b.moment().now, tz: TZ });
-    expect(shown.lines.join('\n')).toMatch(/Will add 0, update 0 .*and remove 1\./);
+    expect(shown.lines.join('\n')).toMatch(/^Takes away 1\.$/m);
     expect(shown.lines.join('\n')).toMatch(/Deleted in the backup, so it goes here too: Skyr natural \(30 Oct\)/);
     expect(shown.ok && shown.writes).toBe(2);
   });
@@ -1321,7 +1321,7 @@ describe('two phones side by side (the third outside review)', () => {
     expect(push(b).items.map((i) => i.exerciseId)).toContain('old:exercise:custom-1');
     expect(b.get('old:exercise:custom-1')!.deleted).toBeUndefined();
     expect(said).toMatch(/Deleted here, but back.*Neck bridge/);
-    expect(said).toMatch(/stays deleted: 0\./); expect(said).not.toMatch(/You deleted it here/);
+    expect(said).not.toMatch(/deleted here stays? deleted/); expect(said).not.toMatch(/You deleted it here/);
   });
 
   it('what he kept against old Aven\'s delete isn\'t replaced by the other phone\'s copy', async () => {

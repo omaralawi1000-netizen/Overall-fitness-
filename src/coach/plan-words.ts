@@ -20,7 +20,7 @@ export const NOTHING_NEW = 'NOTHING NEW';
 /** One call of a tool, as the model wrote it. Replayed from these on the records of the moment it is saved. */
 export interface PlanStep { change: string; routine: string; exercise: string; to: string; when: string; /** what it should do, and why: looked back at weeks later (worked.ts) */ why?: string }
 export type Lang = 'en' | 'da';
-export interface Env { today: string; now: number; tz: string; lang: Lang }
+export interface Env { today: string; now: number; tz: string; lang: Lang; /** this phone doesn't let Aven send notifications (yet): no reminder can come */ mute?: boolean }
 /** `made`: what the step chose by itself (a stand-in, which Push), written into it so a later replay chooses the same.
  *  `says`: more for the model to know, never shown. */
 export type Tried = { ops: Op[]; label: string; made?: Partial<PlanStep>; says?: string } | { why: string };

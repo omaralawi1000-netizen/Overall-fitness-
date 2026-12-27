@@ -58,7 +58,7 @@ export interface Card {
   /** a week, or all the first talk led to, drawn as rows; the text holds the same in words */
   talk?: TalkCard;
   /** a button to a page of the app */
-  open?: Page;
+  open?: Page | 'phone';
   sources?: string[];
   /** what the answer looked up: the queries, the sources it named by their number in the text, and what it read (for a thumbs-down) */
   web?: { q: string[]; src: { n: number; url: string }[]; p?: Passage[]; lo?: number[] };
@@ -129,6 +129,8 @@ export interface ChatOptions {
   hasKey?: () => boolean;
   /** a photo of theirs, read from where the screen put it; undefined when it is gone */
   readPhoto?: (where: string) => Promise<Photo | undefined>;
+  /** the phone's notifications, for a reminder: may Aven send them now, and Android's own question. Left out: nothing is known, and nothing is said about it. */
+  notify?: { may: () => Promise<boolean>; ask: () => Promise<boolean> };
   /** messages dropped from the kept talk (the oldest past 80), so the screen drops them too and no button points at one (Codex, PR #144) */
   onPrune?: (ids: string[]) => void;
 }
@@ -315,7 +317,7 @@ export function coachChat(o: ChatOptions) {
       tapped(`The person tapped Apply${which}.`, `Personen trykkede Anvend${which}.`);
       refreshMemoryContext(talk, e, todayKey());
       keep();
-      if (newest && a.offer.proposal.name === 'change_plan') goOn(!!a.talk?.week);
+      if (newest && a.offer.proposal.name === 'change_plan') { await hears(); goOn(!!a.talk?.week); }
       return { ok: true as const };
     });
 
@@ -338,6 +340,11 @@ export function coachChat(o: ChatOptions) {
     keep();
     return m;
   };
+  /** Aven may not send notifications (looked at for every answer): a reminder is kept, and what is said about it is true (OnePlus, 27 Dec: "The phone reminds you at 18:00", right after "Don't allow") */
+  let muted = false;
+  const hears = async (ask = false) => { muted = !!o.notify && !(await (ask ? o.notify.ask() : o.notify.may()).catch(() => true)); };
+  const setsTime = (p: Proposal) => p.name === 'change_plan' && p.steps.some((s) => s.change === 'setting' && s.exercise === 'trainAt' && !!s.to);
+
   /** Their first week was tapped in: the talk goes on by itself, else it would stand still there. After the last question it ends on what it all became. */
   const goOn = (week: boolean) => {
     if (talk.met?.open) return; // its question came with the button and still stands there
@@ -345,7 +352,7 @@ export function coachChat(o: ChatOptions) {
     if (q) says(`${da ? 'Så er din uge på plads. Nu det, der gør den til din.' : 'Your week is set. Now the things that make it yours.'} ${q.text}`, `start:${q.topic}`, q.topic);
     // the button was the last of it, or they only wanted to start: what they have now, and what comes first
     else if (x?.week && (x.going ? !x.left.length : week && talk.met?.later && talk.met.day === todayKey())) {
-      const all = became(records, talk.met, { today: todayKey(), now: now(), tz: o.tz(), lang });
+      const all = became(records, talk.met, { today: todayKey(), now: now(), tz: o.tz(), lang, mute: muted });
       if (x.going) { const lead = closing(records, lang); says(`${lead}\n\n${plain(all)}`, 'start:done', 'done', undefined, { ...all, lead }); }
       else says(`${da ? 'Så er du i gang.' : 'You’re set.'} ${all.end}${x.left.length ? (da ? ' Resten spørger jeg om lidt ad gangen.' : ' The rest I ask a little at a time.') : ''}`, 'start:go');
     }
@@ -447,13 +454,16 @@ export function coachChat(o: ChatOptions) {
     let r: Awaited<ReturnType<typeof send>>, cause: string | undefined;
     try {
       const photo = await inFront(pendingMe?.id);
+      await hears();
+      // Android's own question comes before the answer, so the answer knows how it went
+      if (muted && localCoachReply(o.engine(), talking, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: true })?.actions.some(setsTime)) await hears(true);
       r = await send(o.engine(), talking, text, {
         ask: (...x) => { opts.out?.(); return o.ask(...x); }, now: said, tz: o.tz(), lang, onTier,
         ...(o.quick && opts.quick !== 'done' ? { quick: (...x) => { opts.out?.(); return o.quick!(...x); } } : {}), ...(opts.quick === 'only' ? { quickOnly: true as const } : {}),
         ...(dropped ? { dropped: true as const } : {}), saidAt: saidAt(),
         ...(opts.onFoods ? { onFoods: opts.onFoods } : {}),
         requestId, signal: controller.signal,
-        ...(o.hasKey && !o.hasKey() ? { noKey: true } : {}),
+        ...(o.hasKey && !o.hasKey() ? { noKey: true } : {}), ...(muted ? { mute: true } : {}),
         ...(opts.forceTier ? { forceTier: opts.forceTier } : {}),
         ...(opts.onSay ? { onSay: opts.onSay } : {}),
         ...(o.search?.on() ? { search: { searcher: o.search.searcher, coachLeft: () => Math.max(0, COACH_SEARCHES_A_DAY - searches().coachToday), onSearch: (q: string, by: 'person' | 'coach') => { countSearch(by === 'coach'); opts.onSearch?.(q); } } } : {}),
@@ -464,7 +474,7 @@ export function coachChat(o: ChatOptions) {
       });
       // no connection in the first talk: the phone reads the answer and asks the next one itself
       if (!r.ok && r.offline && !photo && localCoachReply(o.engine(), talking, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: true })?.met)
-        r = await send(o.engine(), talking, text, { ask: o.ask, now: now(), tz: o.tz(), lang, requestId, signal: controller.signal, noKey: true });
+        r = await send(o.engine(), talking, text, { ask: o.ask, now: now(), tz: o.tz(), lang, requestId, signal: controller.signal, noKey: true, mute: muted });
     } catch (x) {
       cause = String((x as Error)?.stack ?? x);
       r = { ok: false, error: lang === 'da' ? 'Noget gik galt. Prøv igen.' : 'Something went wrong. Try again.', usd: 0 };
@@ -501,7 +511,7 @@ export function coachChat(o: ChatOptions) {
     spend(a.usd, 1);
     // the first week as days, and the end of the first talk as what it all became
     const phone = a.model === 'on-device', first = a.shown.offers[0]?.proposal, week = first?.name === 'change_plan' ? weekOf(first.steps) : undefined, lead = phone ? a.shown.text.split('\n\n')[0] : undefined, records = o.engine().allRecords();
-    const drawn: TalkCard | undefined = week ? { ...(lead ? { lead, why: whyThis(records, talk.met, lang) } : {}), week } : phone && a.shown.ask === 'done' ? { lead, ...became(records, talk.met, { today: todayKey(), now: now(), tz: o.tz(), lang }) } : undefined;
+    const drawn: TalkCard | undefined = week ? { ...(lead ? { lead, why: whyThis(records, talk.met, lang) } : {}), week } : phone && a.shown.ask === 'done' ? { lead, ...became(records, talk.met, { today: todayKey(), now: now(), tz: o.tz(), lang, mute: muted }) } : undefined;
     const kept = (p: Proposal) => p.name === 'remember' || (p.name === 'change_plan' && p.steps.every((s) => s.change === 'goal' || s.change === 'quiet' || (s.change === 'setting' && s.exercise !== 'trainAt')));
     const m: Msg = {
       id: opts.id ?? newId('c'), role: 'co', text: a.shown.text, at: now(),
@@ -509,14 +519,14 @@ export function coachChat(o: ChatOptions) {
       a: {
         tier: a.tier, model: a.model, said: a.transient ? retainedWithdrawalText(text) : text,
         earlier: a.transient ? [] : earlier, facts: a.transient ? '' : renderFacts(a.sheet),
-        did: a.shown.did.map((d) => { const raw = weighedRaw(d.proposal, text, records, now()); return { actionId: d.actionId, label: d.label, ...undoes(d.proposal), ...(raw ? { swap: { to: 'raw' as const, p: raw, back: d.proposal, at: said } } : {}), ...(phone && meeting && kept(d.proposal) ? { quiet: true as const } : {}) }; }),
+        did: a.shown.did.map((d) => { const raw = weighedRaw(d.proposal, text, records, now()); return { actionId: d.actionId, label: muted && setsTime(d.proposal) ? `${d.label}, ${lang === 'da' ? 'når notifikationer er slået til' : 'once notifications are on'}` : d.label, ...undoes(d.proposal), ...(raw ? { swap: { to: 'raw' as const, p: raw, back: d.proposal, at: said } } : {}), ...(phone && meeting && kept(d.proposal) ? { quiet: true as const } : {}) }; }),
         ...(drawn ? { talk: drawn } : {}),
         // the end of it leads to where it begins
         ...(drawn?.end && !a.shown.open ? { open: drawn.week ? 'home' as const : 'routines' as const } : {}),
         ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
         ...(a.shown.show ? { show: a.shown.show } : {}),
         ...(a.shown.ask ? { ask: a.shown.ask } : {}),
-        ...(a.shown.open ? { open: a.shown.open } : {}),
+        ...(a.shown.open ? { open: a.shown.open } : muted && !meeting && a.shown.did.some((d) => setsTime(d.proposal)) ? { open: 'phone' as const } : {}),
         ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
         ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })), ...(a.transient ? {} : { p: a.web.passages }), ...(a.web.leftOut.length ? { lo: a.web.leftOut } : {}) } } : {}),
         ...(a.foods?.length && !a.transient ? { fd: a.foods } : {}),

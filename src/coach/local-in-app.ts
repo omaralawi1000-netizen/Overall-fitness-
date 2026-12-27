@@ -42,7 +42,7 @@ const NEXT = phrase("(?:what[’' ]?s |hvad er )?(?:the |my |den )?(?:next|næst
 // "at 5" alone could be the morning: the Coach reads that one
 const TIME = '(?:at |(?:kl\\.?|klokken) ?)?(\\d{1,2}[:.][0-5]\\d(?: ?[ap]m)?|\\d{1,2} ?[ap]m|1[2-9]|2[0-3])', TO_TRAIN = '(?:to |about |om at |om |på at )(?:train|training|work ?out|lift|go to the gym|træne|træning|styrketræne)';
 const REMIND = phrase(`(?:(?:can|could|will) you |(?:kan|vil) du )?(?:remind me|mind mig|mind(?:e)? mig)(?: ${TIME})? ${TO_TRAIN}(?: ${TIME})?[?]?`);
-const NO_REMIND = phrase('(?:stop reminding me|(?:please )?(?:don[’\']?t|do not) remind me(?: any ?more)?|stop med at minde mig|mind mig ikke(?: mere)?)(?: (?:to |about |om at |om |på )(?:train|training|work ?out|træne|træning))?(?: any ?more| mere)?');
+const NO_REMIND = phrase('(?:no (?:more )?reminders?|ingen (?:flere )?påmindelser?|stop reminding me|(?:please )?(?:don[’\']?t|do not) remind me(?: any ?more)?|stop med at minde mig|mind mig ikke(?: mere)?)(?: (?:to |about |om at |om |på )(?:train|training|work ?out|træne|træning))?(?: any ?more| mere)?');
 
 const EN: Record<string, string> = { morgenmad: 'breakfast', frokost: 'lunch', aftensmad: 'dinner', mellemmåltid: 'snack' };
 const mealIn = (m: RegExpExecArray | null) => { const w = m?.slice(1).find(Boolean)?.toLowerCase(); return w && (EN[w] ?? w); };
@@ -116,6 +116,7 @@ export function localInApp(c: LocalContext, text: string): ModelReply | undefine
   const remind = REMIND.exec(text), one = /\b(?:today|now|i dag|nu)\b/iu.test(text);
   if (remind && !one && !(remind[1] && remind[2])) return act(step('setting', 'trainAt', remind[1] ?? remind[2] ?? 'on'), (then) => {
     const first = nextReminder(then, env), line = (l: 'en' | 'da') => (first ? `${dayWord(first.at.slice(0, 10), c.today, l)}, ${first.title}` : '');
+    if (first && c.mute) return ['Your phone doesn’t let Aven send notifications yet, so none can come until you turn them on. After that it comes on days with something planned.', 'Din telefon lader ikke Aven sende notifikationer endnu, så der kan først komme en, når du slår dem til. Derefter kommer den de dage, du har noget planlagt.'];
     return first ? [`Only on days with something planned. The first one: ${line('en')}.`, `Kun de dage, du har noget planlagt. Den første: ${line('da')}.`]
       : ['It comes on days with something planned, and nothing is yet. Shall we make your week?', 'Den kommer de dage, du har noget planlagt, og det er der ikke endnu. Skal vi lægge din uge?'];
   });

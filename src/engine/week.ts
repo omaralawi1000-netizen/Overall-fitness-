@@ -311,6 +311,18 @@ export function weekPlan(records: AnyRecord[], from: string, today: string, n = 
 export const weekOf = (records: AnyRecord[], day: string) => startOfWeek(day, look(records).weekStart);
 
 /**
+ * The week "Your week" opens on: this one, unless all of it lies before the plan begins. Made on a Sunday, the plan starts
+ * tomorrow, and the page showed seven days of "No plan yet" (OnePlus, 27 Dec).
+ */
+export function firstWeek(records: AnyRecord[], today: string): string {
+  const from = weekOf(records, today), days = weekPlan(records, from, today);
+  // the days before the plan have none, and today may be its first, a rest day
+  if (!days.some((d) => d.state === 'none') || days.some((d) => d.items.length || d.unplanned.length || (d.state !== 'none' && d.state !== 'rest'))) return from;
+  const next = weekPlan(records, addDays(from, 7), today, 28).findIndex((d) => d.items.length);
+  return next < 0 ? from : addDays(from, 7 * (1 + Math.floor(next / 7)));
+}
+
+/**
  * Planned sessions of the last `days` days with nothing logged, newest first: unknown, not missed. One done on another day
  * without being moved (Monday's Pull on Tuesday, or Friday's on Thursday: three days beside it, or later that week) is not
  * among them.

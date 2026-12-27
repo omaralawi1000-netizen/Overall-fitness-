@@ -70,12 +70,13 @@ function ask(action, file, extra = {}) {
   writeFileSync(join(RUN, `no-answer-${file || action}.png`), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
   throw new Error(`no answer to ${action} ${file}. Aven: ${appPid() || 'not running'}. In front: ${sh('dumpsys activity activities | grep -m1 -i resumed')}. Held against it: ${crashes().join(' | ') || 'nothing'}`);
 }
-function cleanInstall(file = apk) {
+/** `ask`: Android hasn't been asked about notifications yet, as on a phone Aven is new on. */
+function cleanInstall(file = apk, { ask = false } = {}) {
   if (!file || !existsSync(file)) throw new Error(`No build at ${file}.`);
   adb('uninstall', PKG);
   const r = adb('install', file);
   if (!/Success/.test(r)) throw new Error(`install: ${r}`);
-  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+  if (!ask) sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
   sh('wm dismiss-keyguard');
   sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`);
   sleep(5000);
@@ -658,11 +659,8 @@ function thursday() {
     const said = [coachSays('60 g oats and 200 g skyr', /logged 60 g Oats/i), coachSays('500 ml water', /logged 500 ml water/i)];
     // a question that needs a key asks for one; the next thing that needs none is answered under the talk, with that card gone
     coachSays('how was my week', 'Add your Claude key');
-    // the question waits in the field until there is a key: he wipes it and writes something else
-    tap(/^how was my week$/i);
-    sh('input keyevent KEYCODE_MOVE_END');
-    sh(`input keyevent ${'KEYCODE_DEL '.repeat(20)}`);
-    sleep(1000);
+    // the card holds the question until there is a key, and the field is free for the next line
+    if (!find(/^Then the Coach answers: “how was my week”$/i, 10)) throw new Error(`the card doesn't hold the question. It shows: ${words().slice(0, 12).join(' | ')}`);
     said.push(coachSays('no, 250 ml', /changed water 500 . 250 ml/i));
     const card = !!pick(nodes(), 'Add your Claude key');
     picture('2-breakfast-without-internet');
@@ -670,7 +668,7 @@ function thursday() {
   });
   step('the Food page counts the breakfast', () => {
     toTabs('Food');
-    const seen = find(/^(≥ )?374( kcal)?$/, 20);
+    const seen = find(/^(≥ )?360( kcal)?$/, 20);
     picture('2-food-page');
     return { ok: !!seen, detail: words().slice(0, 25) };
   });
@@ -775,7 +773,7 @@ function thursday() {
   // the rolling numbers are text fields, and Android's text field took every touch that began on one (OnePlus, 25 Dec)
   step('a swipe that starts on the big number changes the day, and a tap on a meal\'s number opens its menu', () => {
     const number = (re) => (all) => all.find((x) => x.field && re.test(x.text));
-    const big = scrollTo('the big number', number(/^374$/));
+    const big = scrollTo('the big number', number(/^360$/));
     if (!big) return { ok: false, detail: words().slice(0, 25) };
     const at = (share) => Math.round(big.x + (screenW - big.x - 40) * share);
     sh([['DOWN', 0], ['MOVE', 0.1], ['MOVE', 0.3], ['MOVE', 0.6], ['MOVE', 1], ['UP', 1]].map(([kind, s]) => `input motionevent ${kind} ${at(s)} ${big.y}`).join('; '));
@@ -783,7 +781,7 @@ function thursday() {
     picture('2-swiped-from-the-number');
     if (day) tap('Back to today');
     find(THURSDAY, 10);
-    tap('the breakfast\'s number', { scroll: true, by: number(/^(≥ )?374 kcal$/) });
+    tap('the breakfast\'s number', { scroll: true, by: number(/^(≥ )?360 kcal$/) });
     const menu = !!find('Save as a meal to log again', 10);
     // and nothing else: after a day away and back the same tap also opened Add food (this step's first run, 25 Dec)
     const alone = !pick(nodes(), 'Usual');
@@ -798,7 +796,7 @@ function thursday() {
   // finger lying there the number stood off its place, so this try really stopped the page; the others came too early or too
   // late and say nothing. The lift and the next touch are started side by side, since one after the other takes 0.2 s here.
   step('a still finger on a page on its way to yesterday lets it go on', () => {
-    const number = (all) => all.find((x) => x.field && /^374$/.test(x.text)), big = scrollTo('the big number', number);
+    const number = (all) => all.find((x) => x.field && /^360$/.test(x.text)), big = scrollTo('the big number', number);
     if (!big) return { ok: false, detail: words().slice(0, 25) };
     const at = (kind, share) => `input motionevent ${kind} ${Math.round(big.x + (screenW - big.x - 40) * share)} ${big.y}`, tries = [];
     for (const wait of [0.1, 0.15, 0.2, 0.06, 0.25, 0.3]) {
@@ -816,7 +814,7 @@ function thursday() {
 
   // Back went to Home with the menu still open on Food, and the next touch there hit "Clear breakfast" (OnePlus, 25 Dec)
   step('Back closes a meal\'s menu and stays on Food, and a cleared breakfast comes back with Undo', () => {
-    const number = (all) => all.find((x) => x.field && /^(≥ )?374 kcal$/.test(x.text)), SAVE = 'Save as a meal to log again';
+    const number = (all) => all.find((x) => x.field && /^(≥ )?360 kcal$/.test(x.text)), SAVE = 'Save as a meal to log again';
     const open = () => { tap('the breakfast\'s number', { scroll: true, by: number }); return !!find(SAVE, 10); };
     const menu = open();
     if (menu) sh('input keyevent KEYCODE_BACK');
@@ -838,7 +836,7 @@ function thursday() {
     if (undo) sh(`input tap ${undo.x} ${undo.y}`);
     const ms = Date.now() - t0;
     picture('2-breakfast-back');
-    const back = !!find(/^(≥ )?374 kcal$/, 10);
+    const back = !!find(/^(≥ )?360 kcal$/, 10);
     return { ok: !!undo && back, detail: { menu, closed, food, undo, ms, back } };
   });
 
@@ -1265,7 +1263,7 @@ function friends() {
   const bad = [];
   let who = '', shots = 0;
   const shot = (what) => picture(`${who}-${String(++shots).padStart(2, '0')}-${what.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}`);
-  const begin = (name) => { who = name; shots = 0; cleanInstall(); find('Talk to the Coach', 90); sleep(3000); shot('home'); };
+  const begin = (name, o) => { who = name; shots = 0; cleanInstall(apk, o); find('Talk to the Coach', 90); sleep(3000); shot('home'); };
   /** What stands there now: the next question in sight, no form for a key, and the keyboard away when there is something to tap. */
   const sees = (next, { taps = true, sec = 25 } = {}) => {
     let hit = null;
@@ -1281,12 +1279,13 @@ function friends() {
     if (wrong.length) throw new Error(wrong.join('; '));
     return at.text;
   };
-  const says = (t, next, o) => { const f = nodes().filter((x) => x.field).at(-1); if (!f) throw new Error('no field to write in'); sh(`input tap ${f.x} ${f.y}`); sleep(1200); type(t); tap('Send', { by: sendLow }); return sees(next, o); };
+  const writes = (t) => { const f = nodes().filter((x) => x.field).at(-1); if (!f) throw new Error('no field to write in'); sh(`input tap ${f.x} ${f.y}`); sleep(1200); type(t); tap('Send', { by: sendLow }); };
+  const says = (t, next, o) => { writes(t); return sees(next, o); };
   const taps = (t, next, o) => { for (const x of [t].flat()) tap(x); if (Array.isArray(t)) tap('Send', { by: sendTop }); return sees(next, o); };
   /** One friend's answers in order: a word to tap, [several], or { type }. The first fault doesn't end the talk. */
   const talk = (name, rows) => { for (const [answer, next, o] of rows) step(`${who}, ${name}: ${JSON.stringify(answer?.type ?? answer)}`, () => { if (!answer) return sees(next, o); return answer.type ? says(answer.type, next, o) : taps(answer, next, o); }); };
 
-  begin('jonas');
+  begin('jonas', { ask: true });
   step('jonas, from Home: "Talk" leads to the first question and nothing else', () => { if (find('Talk', 15)) tap('Talk'); else tap('Talk to the Coach'); return sees(/What are you after\?$/); });
   talk('the way to his week', [
     [{ type: 'I want to get stronger and lose a bit of fat' }, /What should I call you\?$/, { taps: false }],
@@ -1300,25 +1299,35 @@ function friends() {
     [{ type: 'My shoulder is sore and my knee is not great' }, /^Here is your first week/],
   ]);
   step('jonas: the week has his days, says why, and has one button', () => {
-    const top = words(); scrollTo('Put it in'); sleep(800); shot('week-and-its-button');
+    const top = words(), head = nodes().find((x) => /^Here is your first week/.test(x.text)), monday = nodes().find((x) => x.text === 'Monday');
+    if (!head || head.y < 250 || !monday || monday.y < head.y) throw new Error(`the week doesn't open at its top (its first line at ${head?.y}, Monday at ${monday?.y})`);
+    scrollTo('Put it in'); sleep(800); shot('week-and-its-button');
     const all = [...new Set([...top, ...words()])], has = (re) => all.some((x) => re.test(x));
     return { ok: has(/^Monday$/) && has(/^Wrestling/) && has(/^For your shoulder and your knee/) && !has(/^Apply/) && nodes().filter((x) => x.desc === 'Put it in').length === 1, detail: all.slice(0, 40) };
   });
   talk('what makes it his', [
     ['Put it in', /^Your week is set\..*What time do you usually train/],
-    [{ type: '17:30'.replace(':', '.') }, /what got in the way\?$/],
+  ]);
+  step('jonas says no to notifications: Android asks before the answer, and the answer promises nothing', () => {
+    writes('17.30');
+    if (!find(/^Don.t allow$/, 20)) throw new Error(`Android never asked. It shows: ${words().slice(0, 20).join(' | ')}`);
+    shot('android-asks'); tap(/^Don.t allow$/);
+    const said = sees(/what got in the way\?$/);
+    return { ok: /doesn.t let Aven send notifications/.test(said) && !/The phone reminds you/.test(said), detail: said };
+  });
+  talk('what makes it his, the rest', [
     ['No time', /keep track of what you eat\?$/],
-    ['Yes, everything', /what are your weight, height, age and sex\?$/, { taps: false }],
-    [{ type: '82 kg, 181, 22, male' }, /What are your days like\?$/],
-    [{ type: 'I study and sleep badly before exams' }, /How should I talk to you\?$/],
+    ['Yes, everything', /What are your days like\?$/],
+    [{ type: 'I study and sleep badly before exams' }, /your food has to fit that\..*what are your weight, height, age and sex\?/, { taps: false }],
+    [{ type: '82 kg, 181, 22, male' }, /How should I talk to you\?$/],
     ['Straight, no wrapping', /Is anything coming up/],
-    ['Nothing coming up', /^That was the last question, Jonas/],
+    [{ type: 'yes, I have a match on 16 January' }, /That was the last question, Jonas/],
   ]);
   step('jonas: the end shows what it all became, and leads Home', () => {
     const top = words(); scrollTo('Open Home'); sleep(800); shot('end-and-its-button');
     const all = [...new Set([...top, ...words()])], has = (re) => all.some((x) => re.test(x));
     tap('Open Home'); sleep(2500); shot('home-after');
-    return { ok: has(/^Goal$/) && has(/kcal and \d+ g protein a day/) && has(/^Your shoulder and your knee$/) && has(/^17:30 on the days/) && has(/^First up: Full body/), detail: all.slice(0, 50) };
+    return { ok: has(/^Goal$/) && has(/kcal and \d+ g protein a day/) && has(/^Your shoulder and your knee$/) && has(/^17:30, once you let Aven send notifications$/) && has(/^A match on 16 January$/) && !has(/^Getting to know you$/) && has(/^First up: Full body/), detail: all.slice(0, 50) };
   });
   bad.push(...crashes());
 
@@ -1347,9 +1356,9 @@ function friends() {
     ['Læg den ind', /^Så er din uge på plads\./],
     ['Ingen påmindelse', /hvad kom så i vejen\?$/],
     ['Det blev kedeligt', /hvad du spiser\?$/],
-    ['Kun protein', /Hvad vejer du\?/, { taps: false }],
-    [{ type: '68' }, /Hvordan ser dine dage ud\?$/],
-    ['Spring den over', /Hvordan skal jeg tale til dig\?$/],
+    ['Kun protein', /Hvordan ser dine dage ud\?$/],
+    ['Spring den over', /Hvad vejer du\?/, { taps: false }],
+    [{ type: '68' }, /Hvordan skal jeg tale til dig\?$/],
     ['Venligt og tålmodigt', /Sker der noget/],
     ['Der sker ikke noget', /^Det var det hele, Sofie/],
   ]);

@@ -13,6 +13,7 @@ import { newId } from '../engine/util';
 import { sportText } from '../engine/week-words';
 import { weekPlan } from '../engine/week';
 import { buildFacts } from './facts';
+import { dayKind } from './first-heard';
 import { forWeek, QUESTIONS, TOPICS, type Mark, type Topic } from './first-questions';
 import type { Env, Tried } from './plan-words';
 
@@ -83,7 +84,7 @@ export function askText(topic: Topic, records: AnyRecord[], met: Met | undefined
   if (topic === 'body' && /protein/iu.test(met?.said?.count ?? '')) return L('What do you weigh? Then I can work out your protein.', 'Hvad vejer du? Så kan jeg regne dit protein ud.');
   if (topic === 'days' && live(records).some((r) => r.kind === 'plan' && Object.values(r.activities).some((x) => x?.length))) return L('Which other days can you train?', 'Hvilke andre dage kan du træne?');
   if (topic === 'hurt' && met?.said?.hurt) return L('Anything else that hurts, or an exercise you can’t stand?', 'Er der andet, der gør ondt, eller en øvelse, du ikke kan fordrage?');
-  return known ? L('Your weight I have. How tall are you, how old, and are you a man or a woman? Then I can work out how much you should eat.', 'Din vægt har jeg. Hvor høj er du, hvor gammel, og er du mand eller kvinde? Så kan jeg regne ud, hvor meget du skal spise.') : QUESTIONS[topic].ask[lang];
+  return known ? L('Your weight I have. How tall are you, how old, and are you a man or a woman? Like “181 cm, 22 years, male”. Then I can work out how much you should eat.', 'Din vægt har jeg. Hvor høj er du, hvor gammel, og er du mand eller kvinde? For eksempel “181 cm, 22 år, mand”. Så kan jeg regne ud, hvor meget du skal spise.') : QUESTIONS[topic].ask[lang];
 }
 
 /** The next question in fixed words, for the app to ask by itself. */
@@ -132,7 +133,9 @@ export function foodTargets(records: AnyRecord[], aim: string, said: string, env
   const own = buildFacts(records, { now: env.now, tz: env.tz }).food28.facts.find((f) => f.id === 'food28.maintenanceKcal')?.value;
   const only = /(?:only|just|kun|bare)\s+protein/u.test(text), missing = [...(kg ? [] : ['weight']), ...(cm || own || only ? [] : ['height']), ...(born || own || only ? [] : ['age'])];
   if (missing.length) return { why: `it needs their ${missing.join(', ')}: ask for ${missing.length === 1 ? 'that' : 'those'} in one question, then call again with the answer in to` };
-  const week = weekPlan(records, env.today, env.today, 7).filter((d) => d.items.some((i) => i.routine || i.sport)).length, times = week >= 6 ? 1.7 : week >= 4 ? 1.6 : week >= 2 ? 1.5 : 1.4;
+  const week = weekPlan(records, env.today, env.today, 7).filter((d) => d.items.some((i) => i.routine || i.sport)).length, day = dayKind(text) ?? rs.flatMap((r) => (r.kind === 'memory' && r.topic === 'life' && !r.validUntil && !/^(?:coming up|kommer snart)/iu.test(r.text) ? [r.text] : [])).reverse().map(dayKind).find(Boolean),
+    // what they do all day moves it as much as a workout or two a week
+    times = (week >= 6 ? 1.7 : week >= 4 ? 1.6 : week >= 2 ? 1.5 : 1.4) + (day === 'sits' ? -0.1 : day === 'stands' ? 0.15 : 0);
   const rest = own || only ? 0 : 10 * kg! + 6.25 * cm! - 5 * (year - born!) + (sex === 'male' ? 5 : sex === 'female' ? -161 : -78), hold = typeof own === 'number' ? own : rest * times;
   const was = settings?.targets;
   const [lo, hi] = TARGET_RANGE.kcal, kcal = only ? was?.kcal : Math.min(hi, Math.max(lo, Math.round((hold + (way === 'lose' ? -Math.min(500, hold * 0.17) : way === 'gain' ? Math.min(300, hold * 0.1) : 0)) / 50) * 50));
@@ -148,5 +151,5 @@ export function foodTargets(records: AnyRecord[], aim: string, said: string, env
   ops.push(...weighed);
   const pace = way === 'lose' ? ', less to lose fat' : way === 'gain' ? ', more to gain' : '';
   return { ops, label: da ? `Dagens mål: ${sum(true)}` : only ? `Daily target: ${sum(false)}` : `Daily targets: ${sum(false)}`,
-    says: ` ${only ? 'Worked out from their weight, and the calories stay as they are' : own ? `From their own log: about ${own} kcal holds their weight` : `An estimate from their body and ${week} training ${week === 1 ? 'day' : 'days'} a week: about ${Math.round(hold / 50) * 50} kcal holds their weight`}${pace}. ${only ? '' : 'Say it is a start: after two or three weeks of logged food and a few weigh-ins it is worked out from their own numbers.'}${told && last?.kg !== told ? ` Their weight, ${told} kg, is logged with it.` : ''}` };
+    says: ` ${only ? 'Worked out from their weight, and the calories stay as they are' : own ? `From their own log: about ${own} kcal holds their weight` : `An estimate from their body and ${week} training ${week === 1 ? 'day' : 'days'} a week${day === 'sits' ? ', sitting most of the day' : day === 'stands' ? ', on their feet all day' : ''}: about ${Math.round(hold / 50) * 50} kcal holds their weight`}${pace}. ${only ? '' : 'Say it is a start: after two or three weeks of logged food and a few weigh-ins it is worked out from their own numbers.'}${told && last?.kg !== told ? ` Their weight, ${told} kg, is logged with it.` : ''}` };
 }

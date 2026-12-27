@@ -152,3 +152,11 @@ export function goalIn(said: string, lang: 'en' | 'da'): string {
 }
 /** Their weight, in the middle of anything: "I'm 82 kg and want to lose fat". */
 export const weightIn = (text: string) => /(?:weigh|vejer|i['’]?m|i am|jeg er)\D{0,20}(\d{2,3}(?:[.,]\d)?)\s*(?:kg|kilos?)(?!\p{L})/iu.exec(text)?.[1].replace(',', '.');
+
+/** What they do all day, as far as it counts in the food: "I sit at a desk", "on my feet all day". */
+export function dayKind(said: string): 'sits' | 'stands' | undefined {
+  const not = "(?<!(?:not|n['’]t|never|hardly|ikke|aldrig|sjældent)\\s)(?<!\\p{L})";
+  const sits = new RegExp(`${not}(?:sit(?:s|ting)?|sidder|desk|office|kontor(?:et|arbejde|job)?|student|study(?:ing)?|studerer|studerende)(?!\\p{L})`, 'iu').test(said);
+  const stands = new RegExp(`${not}(?:on (?:my|their|your) feet|på benene|stand(?:s|ing)? (?:up )?(?:all|most|a lot)|står (?:op )?(?:hele|det meste|meget)|warehouse|lager(?:et|arbejde)?|construction|byggeplads(?:en)?|walk(?:s|ing)? (?:all|most|a lot)|går (?:hele|det meste|meget))(?!\\p{L})`, 'iu').test(said);
+  return sits === stands ? undefined : sits ? 'sits' : 'stands';
+}

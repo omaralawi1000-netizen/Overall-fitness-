@@ -21,6 +21,7 @@ export function nameRecord(r: AnyRecord, records: ReadonlyMap<string, AnyRecord>
     case 'healthDay': return on('watch day');
     case 'plan': return 'your week';
     case 'settings': return 'your settings';
+    case 'coachItem': return r.quietTopic ? `leaving ${{ food: 'food', weight: 'weight', sleep: 'sleep', consistency: 'missed workouts' }[r.quietTopic]} alone` : r.trial ? `the Coach’s next look at ${r.trial.change === 'targets' ? 'your calories' : 'your week'}` : 'a question of the Coach’s';
     default: return on('a note');
   }
 }
@@ -34,6 +35,18 @@ export function nameList(rs: AnyRecord[], records: ReadonlyMap<string, AnyRecord
   for (const r of rs) { const top = r.kind === 'slot' || r.kind === 'set' ? records.get(r.sessionId) ?? r : r; tops.set(top.id, top); }
   const all = [...tops.values()], first = all.slice(0, all.length > 6 ? 5 : 6), rest = all.slice(first.length);
   return `${first.map((r) => nameRecord(r, records) + (more?.has(r.id) ? ` ${more.get(r.id)}` : '')).join(', ')}${rest.length ? ` and ${summarise(countKinds(rest, false))}` : ''}`;
+}
+
+/** What the first talk made and what goes for a file: every one is named or counted, the Coach's own too, so the number before the tap is the number that goes (OnePlus, 27 Dec). */
+export const wayList = (rs: AnyRecord[], records: ReadonlyMap<string, AnyRecord>): string =>
+  [nameList(rs.filter((r) => r.kind !== 'coachItem'), records), ...rs.filter((r) => r.kind === 'coachItem').map((r) => nameRecord(r, records))].filter(Boolean).join(', ');
+
+/** What a file does here, in one sentence and without its noughts; then what it leaves alone. */
+export function countLines(n: { add: number; change: number; away: number; same: number; kept?: number; gone: number }): string[] {
+  const N = (x: number) => x.toLocaleString('en-GB'), does = [n.add && `adds ${N(n.add)}`, n.change && `changes ${N(n.change)}`, n.away && `takes away ${N(n.away)}`].filter(Boolean) as string[];
+  const rest = [n.same && `${N(n.same)} ${n.same === 1 ? 'is' : 'are'} here already`, n.kept && `${N(n.kept)} ${n.kept === 1 ? 'stays as you have it' : 'stay as you have them'}`, n.gone && `${N(n.gone)} you deleted here ${n.gone === 1 ? 'stays' : 'stay'} deleted`].filter(Boolean) as string[];
+  const up = (t: string) => `${t[0].toUpperCase()}${t.slice(1)}.`, and = (l: string[]) => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
+  return [does.length ? up(and(does)) : 'Nothing in it is new here.', ...(rest.length ? [up(rest.join(', '))] : [])];
 }
 
 /** Sets and exercises of workouts that are there without them: "1 exercise and 3 sets in Push (30 Oct)". */

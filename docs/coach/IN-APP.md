@@ -423,7 +423,8 @@ A change made for a reason is looked at again weeks later, and the Coach says wh
 Omar, 25 Dec: "maybe 7 minutes... The coach should ask all the important questions, like all of them, so they can help them better, and the coach can know them even better and personalize."
 Someone new is met with a hello and one question. After that one short question a message, up to 17, and **every question is there because its answer changes something** (`first-questions.ts` is the list, with what each is for):
 - **For the first week (8):** goal, name, what they do now and when, days, how long, place, experience, what hurts. Then the week, behind a button.
-- **What makes it theirs (7):** time of day and a reminder, what made them stop before, whether they want to track food at all, body (calories and protein), what their days are like, how to be talked to, what is coming up.
+- **What makes it theirs (7):** time of day and a reminder, what made them stop before, whether they want to track food at all, what their days are like (sitting or on their feet all day counts in the calories, so it comes first), body (calories and protein), how to be talked to, what is coming up.
+- **A reminder is only promised when it can come:** the Coach looks whether Aven may send notifications, has Android ask before it answers, and after a no says that the time is kept but nothing comes until they turn them on.
 - **On a day of their own (2):** what they eat on a normal day, and the watch. Nothing on the first day hangs on them, and they were the first thing that made a talk longer than seven minutes (`wait` in the list).
 - **It says what an answer led to** before it asks the next, every saved thing has its line with Undo, and it ends with a short summary and what they do first.
 - **Answers to tap** (`chat.picks`): fixed words in both languages, several where several can be right (then it says so, and Send stands there from the start), without the days a sport has already. "Skip this one" is always there, and "Just start" as long as the talk runs, both as words, so they don't look like answers. Nothing moves while somebody chooses. Typing or dictating always works too: the keyboard goes first, then the next question rises.
@@ -440,7 +441,7 @@ Someone new is met with a hello and one question. After that one short question 
 - **Somebody who comes back** taps "I've used Aven before" under the first question. The hello makes room for the conversation in the file (`chat.returning`).
 - **Left half way,** Home leads back to it (`leftOff`): up to a week without a week in, two days once it is.
 - **Sports.** Sports go in the week with their days and times, days for lifting they named already are not asked again, and a day or a pain mentioned in passing counts. Hours told later ("wrestling is 18.30 to 20") go on the days it has; the week holds when it starts, a note until when. A long answer is kept whole, in a few notes.
-- **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week, less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
+- **First calories and protein** (`food_targets`): Mifflin-St Jeor times 1.4 to 1.7 by the training days in the week (0.1 less when they sit most of the day, 0.15 more on their feet), less 17 % (500 at most) to lose, 10 % more (300 at most) to gain; protein 1.8 g per kg, 2 when losing. From their own log instead, once it can tell. The answer says it is a start.
 
 ## Not in it yet
 The live voice (Talk), Gemini or OpenAI

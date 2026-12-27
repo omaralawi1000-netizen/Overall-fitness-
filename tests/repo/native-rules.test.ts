@@ -28,6 +28,12 @@ describe('the phone app', () => {
     expect(bad, 'put pointerEvents="none" on the View around it').toEqual([]);
   });
 
+  // t() empties the places it gets no words for, so a replace afterwards finds nothing: the key card said “” (27 Dec)
+  it('gives a sentence its words inside t(), never afterwards', () => {
+    const bad = files('src/native').filter((f) => /\bt\([^()]*\)\.replace\(\s*['"`/]\\?\{/.test(readFileSync(f, 'utf8')));
+    expect(bad).toEqual([]);
+  });
+
   // Press settles at its first drawing whether it listens for a hold; one that came later would never be heard
   it('gives a button a hold always or never', () => {
     const bad = files('src/native').filter((f) => /onLongPress=\{[^}]*(\bundefined\b|&&)/.test(readFileSync(f, 'utf8')));

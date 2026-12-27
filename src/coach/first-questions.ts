@@ -75,14 +75,14 @@ const THEIRS = {
     ask: { en: 'Do you want to keep track of what you eat?', da: 'Vil du holde øje med, hvad du spiser?' },
     picks: { en: ['Yes, everything', 'Only protein', 'No, not at all'], da: ['Ja, det hele', 'Kun protein', 'Nej, slet ikke'] },
   },
-  body: {
-    learn: 'their weight, height, age and sex, all in this one question: do_in_app food_targets at once, told yes, never set_target, and say what they get and that it is a start',
-    ask: { en: 'To work out how much you should eat: what are your weight, height, age and sex?', da: 'Så jeg kan regne ud, hvor meget du skal spise: hvad er din vægt, højde, alder og dit køn?' },
-  },
   life: {
-    learn: 'what their days are like, work, school, shifts, sleep: when training fits, and which day should be the light one (remember)',
+    learn: 'what their days are like, work, school, shifts, sleep: when training fits, and which day should be the light one (remember). It comes before the food, because sitting all day or being on their feet counts in it',
     ask: { en: 'What are your days like?', da: 'Hvordan ser dine dage ud?' },
     picks: { en: ['I sit most of the day', 'I’m on my feet all day', 'I work shifts', 'No two days are the same'], da: ['Jeg sidder det meste af dagen', 'Jeg er på benene hele dagen', 'Jeg har skiftende vagter', 'Ingen dage er ens'] }, many: true,
+  },
+  body: {
+    learn: 'their weight, height, age and sex, all in this one question: do_in_app food_targets at once, told yes, never set_target, and say what they get and that it is a start',
+    ask: { en: 'To work out how much you should eat: what are your weight, height, age and sex? Like “82 kg, 181 cm, 22 years, male”.', da: 'Så jeg kan regne ud, hvor meget du skal spise: hvad er din vægt, højde, alder og dit køn? For eksempel “82 kg, 181 cm, 22 år, mand”.' },
   },
   coached: {
     learn: 'how they want to be coached (remember it as a preference and talk that way from now on; to be left alone is do_in_app setting coachFirst off)',

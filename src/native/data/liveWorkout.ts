@@ -64,12 +64,22 @@ const asked = new Set<string>();
  *  set. Android itself stops asking after two refusals. Without a yes a short note says what is missing (`off`), at most
  *  once each time Aven starts. */
 export async function mayNotify(off: 'alertsOff' | 'reminderOff'): Promise<boolean> {
-  if (asked.has(off) || AppState.currentState !== 'active' || Platform.OS !== 'android' || Platform.Version < 33) return false;
+  if (asked.has(off) || AppState.currentState !== 'active' || !hasQuestion) return false;
   asked.add(off);
-  const answer = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS).catch(() => null);
+  const answer = await PermissionsAndroid.request(NOTIFY).catch(() => null);
   if (answer && answer !== PermissionsAndroid.RESULTS.GRANTED) toast(t(APP_LANG, off), () => void Linking.openSettings(), t(APP_LANG, 'turnOn'));
   return answer === PermissionsAndroid.RESULTS.GRANTED;
 }
+const NOTIFY = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS, hasQuestion = Platform.OS === 'android' && Platform.Version >= 33;
+/** The same question for the Coach, which says itself how it went (coach/chat.ts `notify`): it counts as the reminder's, so Android isn't asked twice. */
+export const notifications = {
+  may: async () => !hasQuestion || await PermissionsAndroid.check(NOTIFY),
+  ask: async () => {
+    if (!hasQuestion) return true;
+    asked.add('reminderOff');
+    return (await PermissionsAndroid.request(NOTIFY)) === PermissionsAndroid.RESULTS.GRANTED;
+  },
+};
 const askOnce = async (e: Engine) => { if (openWorkout(e.allRecords()) && await mayNotify('alertsOff')) liveBarSoon(e); };
 
 const LIVE_BAR = 'a2:liveBarTold';

@@ -6,7 +6,7 @@ import { ACTIVITY_NAMES } from '../../../engine/logActivity';
 import { buildStarter, saveStarter, type Access, type Goal, type Starter } from '../../../engine/starter';
 import { addDays, weekdayOf } from '../../../engine/time';
 import { routineList } from '../../../engine/training';
-import { addExtra, didNotTrain, move, nextInRotation, occurrenceId, pause, pauseOn, resume, setDay, setRotation, setSport, setSportTime, setWeek, skip, weekOf, weekPlan, type Clash, type DayPlan, type PlannedItem, type Scope } from '../../../engine/week';
+import { addExtra, didNotTrain, firstWeek, move, nextInRotation, occurrenceId, pause, pauseOn, resume, setDay, setRotation, setSport, setSportTime, setWeek, skip, weekOf, weekPlan, type Clash, type DayPlan, type PlannedItem, type Scope } from '../../../engine/week';
 import { push, toast } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
 import { expandWorkout, useTrain, type TrainData } from '../train/data';
@@ -99,14 +99,14 @@ function openDaySheet(d: TrainData, p: DayPlan) {
 export function WeekPage() {
   const d = useTrain();
   const thisWeek = weekOf(d.records, d.today);
-  const [from, setFrom] = useState(thisWeek);
+  const [from, setFrom] = useState(() => firstWeek(d.records, d.today));
   const days = weekPlan(d.records, from, d.today);
   const plan = d.records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
   const turn = plan?.mode === 'rotation' ? inTurn(d) : [];
   const off = pauseOn(plan?.pauses, d.today) ?? plan?.pauses?.find((x) => x.from > d.today);
   return (
     <Screen title={L('Your week', 'Din uge')} back>
-      <Stepper text={from === thisWeek ? L('This week', 'Denne uge') : `${dateText(from)} – ${dateText(addDays(from, 6))}`} onBack={() => setFrom(addDays(from, -7))} onNext={() => setFrom(addDays(from, 7))} />
+      <Stepper text={from === thisWeek ? L('This week', 'Denne uge') : from === addDays(thisWeek, 7) ? L('Next week', 'Næste uge') : `${dateText(from)} – ${dateText(addDays(from, 6))}`} onBack={() => setFrom(addDays(from, -7))} onNext={() => setFrom(addDays(from, 7))} />
       {days.map((p) => (
         <Section key={p.day} title={dayText(p.day, d.today)}>
           <Rows items={[

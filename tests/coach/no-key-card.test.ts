@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { newTalk, send } from '../../src/coach/send';
-import { offerLabel } from '../../src/coach/words';
+import { offerLabel, spaced } from '../../src/coach/words';
 import type { Engine } from '../../src/engine/engine';
 import type { FoodLog, WorkSet } from '../../src/engine/model';
 import type { Op } from '../../src/engine/plan';
@@ -201,4 +201,11 @@ describe('sets, what the phone fills in by itself', () => {
     await q.say('120 x 5');
     expect((await q.say('same again')).said).toMatch(/^Every .*Deadlift set is done\. Shall I log one more/u);
   });
+});
+
+it('calories read the same in the talk as on Food, and nothing else is touched', () => {
+  const S = '\u2009';
+  expect(spaced('Daily targets: 3150 kcal and 150 g protein')).toBe(`Daily targets: 3${S}150 kcal and 150 g protein`);
+  expect(spaced('about 2,400 kcal, or 2200-2400 kcal')).toBe(`about 2${S}400 kcal, or 2${S}200-2${S}400 kcal`);
+  for (const t of ['850 kcal', '1500 ml water', 'in 2026', '12.5 kg', '5 × 120 kcal']) expect(spaced(t)).toBe(t);
 });

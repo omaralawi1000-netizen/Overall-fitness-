@@ -36,7 +36,7 @@ type Lang = 'en' | 'da';
 export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; /** a normal portion, in the food's own unit */ normal?: number; meal?: Meal; day: string; said: string; about?: true }
 interface TalkSoFar extends SetContext { pending: Offer[]; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastActions?: string[]; met?: Met }
 export interface LocalContext {
-  e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean;
+  e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean; /** this phone doesn't let Aven send notifications (yet) */ mute?: boolean;
   /** when he said the line that made a change: "undo" goes by that, not by which answer came in last */
   saidAt?: ReadonlyMap<string, number>;
 }

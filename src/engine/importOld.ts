@@ -18,7 +18,7 @@ import { checkRecord, uses, type Op } from './plan';
 import { addDays, dayKeyAt, isDayKey, wallClock } from './time';
 import { deepEqual, newId } from './util';
 import { summarise, countKinds, keepGone } from './backup';
-import { capped, nameList, nameRecord, partList } from './import-words';
+import { capped, nameList, nameRecord, partList, wayList } from './import-words';
 import { ACT, activityKey, asOldSaid, blankPlan, comparedTo, dayName, deletedBy, knownFrom, madeWay, mergeOld, newestIn, noted, onlyTalk, planned, sameContent, settingsApart, settingsLog, sportOf, weekFor, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
 import { exerciseInfo } from './training';
@@ -723,9 +723,9 @@ function decide(stored: AnyRecord[], actions: Action[], m: Mapped, o: { revive: 
     ...(apart.length ? [`Different in old Aven now, but kept as it is here: ${capped(apart, 8).join(', ')}.`] : []),
     ...(fresh.length ? [`New: ${fresh.join(', ')}.`] : []),
     ...(back.length ? [`Deleted here, but back because a workout or routine that comes in uses it: ${listed(back)}`] : []),
-    ...capped(took, 12).map((t) => `Changed: ${t}`), ...(changed.length ? [`Changed: ${nameList(changed, names, details)}`] : []),
+    ...(took.length ? [`Changed: ${capped(took, 12).join('; ')}`] : []), ...(changed.length ? [`Changed: ${nameList(changed, names, details)}`] : []),
     ...(removed.size ? [`Deleted in old Aven, so it goes here too: ${[...(less.length < removed.size ? [listed([...removed.values()].filter((r) => !less.includes(r)))] : []), ...partList(less, names, 'from')].join(', ')}`] : []),
-    ...(way.length ? [`The Coach made these here, and they go for what comes in: ${listed(way.filter((r) => r.kind !== 'coachItem'))}`] : []),
+    ...(way.length ? [`The Coach made these here, and they go for what comes in: ${wayList(way, names)}`] : []),
     ...capped(kept, 8).map((t) => `Kept yours: ${t}`), ...(clashed.length ? [`Kept yours: ${listed(clashed)}`] : []),
     ...(stay.length ? [`You deleted it here, so it stays deleted: ${listed(stay)}`] : []),
     ...(moved.length ? [`Moved to ${dayName(dayKeyAt(o.now, o.tz, to))} with the new day start: ${listed(moved)}`] : []),

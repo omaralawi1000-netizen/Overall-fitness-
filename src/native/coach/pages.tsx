@@ -1,4 +1,5 @@
 /** Where a button under the Coach's answer goes (src/coach/app-guide.ts PAGES): the talk slides away and the page is there. */
+import { Linking } from 'react-native';
 import type { Page } from '../../coach/app-guide';
 import { go, openFood, openYou, push } from '../nav';
 import { BodyPage } from '../screens/plain/Body';
@@ -16,7 +17,8 @@ const OPEN: Record<Page, () => void> = {
   strength: () => push(() => <StrengthPage />), settings: () => push(() => <SettingsPage />), sleep: () => push(() => <BodyPage />),
 };
 
-export function openPage(page: Page) {
+export function openPage(page: Page | 'phone') {
+  if (page === 'phone') return void Linking.openSettings();
   closeCoach();
   OPEN[page]();
 }

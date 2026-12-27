@@ -59,8 +59,11 @@ export function offerLabel(label: string, lang: 'en' | 'da', name?: string): str
   return found ? label.replace(found[0], found[1]) : `${CHAT_WORDS[lang].apply}: ${label}`;
 }
 
-/** The button to a page of the app (in-app.ts `open`). */
-export const openLabel = (page: Page, lang: 'en' | 'da') => `${lang === 'da' ? 'Åbn' : 'Open'} ${PAGES[page][lang === 'da' ? 1 : 0]}`;
+/** The number a screen shows in the Coach's words: "3150 kcal" reads as on Food, "3\u2009150 kcal" (it said both: OnePlus, 27 Dec). */
+export const spaced = (text: string) => text.replace(/\d[\d.,]*(?:\s?(?:-|–|to|til)\s?\d[\d.,]*)?(?=\s?kcal)/giu, (all) => all.replace(/(?<![\d.,])(\d{1,3})[.,]?(\d{3})(?![\d.,]*\d)/gu, '$1\u2009$2'));
+
+/** The button to a page of the app (in-app.ts `open`), or to the phone's own settings. */
+export const openLabel = (page: Page | 'phone', lang: 'en' | 'da') => page === 'phone' ? (lang === 'da' ? 'Åbn telefonens indstillinger' : 'Open the phone’s settings') : `${lang === 'da' ? 'Åbn' : 'Open'} ${PAGES[page][lang === 'da' ? 1 : 0]}`;
 
 /** The greeting: the time of day, and the first name in the data if there is one. */
 export function greeting(lang: 'en' | 'da', hour: number, fullName?: string) {

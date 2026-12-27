@@ -43,8 +43,8 @@ describe('a later file from old Aven brings the phone up to date', () => {
     expect(e.get('old:bodyweight:bw1')).toMatchObject({ kg: 81.9 });
     expect(p.writes).toBe(8); // 1 new routine, 7 changed
     expect(said).toMatch(/New: 1 routine/);
-    expect(said).toMatch(/kcal target: 2600 → 2400/i);
-    expect(said).toMatch(/protein target: 170 g → not set/i);
+    expect(said).toMatch(/kcal target 2400 kcal \(was 2600\)/i);
+    expect(said).toMatch(/protein target not set \(was 170 g\)/i);
     expect(said).toMatch(/Friday: free → Pull/);
     expect(said).toMatch(/Push: Barbell bench press|Push: Bench press/i);
     expect(said).toMatch(/3 → 5 sets/);
@@ -447,7 +447,7 @@ describe('a backup restored onto a new phone', () => {
     await b.e.commit({ type: 'x', label: 'x', ops: [{ op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: { 0: null, 1: 'mine', 2: null, 3: null, 4: null, 5: null, 6: null }, rotation: { order: [], pointer: 0, perWeek: 3 }, overrides: [], cleared: [], activities: {} } as NewRecord }] });
     const p = await readBackupFile(b.e, JSON.stringify(file), { now: b.e.moment().now, tz: TZ });
     if (!p.ok) throw new Error('no plan');
-    expect(p.lines.join('\n')).toMatch(/Your settings: Kcal target: not set → 2600 kcal/);
+    expect(p.lines.join('\n')).toMatch(/Your settings: .*kcal target 2600 kcal[,.]/);
     expect(p.lines.join('\n')).toMatch(/Kept yours: your week/);
     await bringIn(b.e, p);
     expect(plan(b.e).weekly[1]).toBe('mine');

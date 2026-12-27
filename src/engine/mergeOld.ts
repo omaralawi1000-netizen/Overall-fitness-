@@ -325,9 +325,14 @@ const keyOf = (flatKey: string) => KEY[flatKey] ?? ((split(flatKey)[1] || flatKe
 const isStep = (k: string) => k.startsWith('weightSteps.');
 const settingLabel = (k: string, c: Named) => (isStep(k) ? `Weight step for ${exerciseInfo(split(k)[1], c.records).name}` : Object.hasOwn(SETTINGS, keyOf(k)) ? SETTINGS[keyOf(k)].label[0] : k);
 const settingWord = (k: string, v: unknown) => (v === undefined || v === null ? 'not set' : isStep(k) ? `${num(v)} kg` : Object.hasOwn(SETTINGS, keyOf(k)) ? shown(keyOf(k), v as SettingValue, false) : JSON.stringify(v));
-/** "2600 → 2400 kcal": the unit once when both have it */
+/** "5 → 2.5 kg": the unit once when both have it */
 const arrow = (a: string, b: string) => { const u = / \D+$/.exec(a)?.[0]; return u && b.endsWith(u) ? `${a.slice(0, -u.length)} → ${b}` : `${a} → ${b}`; };
-const settingTook = (k: string, from: unknown, to: unknown, c: Named) => `${settingLabel(k, c)}: ${arrow(settingWord(k, from), settingWord(k, to))}`;
+/** "Kcal target 2400 kcal (was 2600)": the unit once when both have it */
+function settingTook(k: string, from: unknown, to: unknown, c: Named): string[] {
+  if (k === 'language') return []; // the app has no switch for it: nothing they could see or change
+  const was = settingWord(k, from), is = settingWord(k, to), u = / \D+$/.exec(was)?.[0];
+  return [`${settingLabel(k, c)} ${is}${from === undefined || from === null ? '' : ` (was ${u && is.endsWith(u) ? was.slice(0, -u.length) : was})`}`];
+}
 const settingKept = (k: string, mine: unknown, other: unknown, who: string, c: Named) => `${settingLabel(k, c)} ${settingWord(k, mine)} (${who} says ${settingWord(k, other)})`;
 
 /**
@@ -376,7 +381,7 @@ function mergeSettings(base: Fields | undefined, mine: Settings, old: Settings, 
     let s = side(b[k], m[k], o[k]);
     if (c.talk?.has(k)) { if (s === 'clash') s = 'old'; }
     else if (!base && s !== 'same' && c.chosen.has(k)) s = 'clash';
-    if (s === 'old') { set[k] = o[k]; out.took.push(settingTook(k, m[k], o[k], c)); }
+    if (s === 'old') { set[k] = o[k]; out.took.push(...settingTook(k, m[k], o[k], c)); }
     if (s === 'clash') { out.clash = true; out.kept.push(settingKept(k, m[k], o[k], 'old Aven', c)); }
   }
   return { ...out, set: written(mine, old, set) };
@@ -397,7 +402,7 @@ export function restoreSettings(mine: Settings, file: Settings, on: { mine: Sett
     // both only have what old Aven said, which can be nothing: the later read counts
     const read = !on.mine.chosen.has(k) && !on.file.chosen.has(k) && on.mine.saved && on.file.saved ? comparedTo(on.file.saved, on.mine.saved) : 'unsure';
     if (read === 'older') continue;
-    if (read === 'newer' || (there && (!here || later))) { set[k] = f[k]; out.took.push(settingTook(k, m[k], f[k], c)); }
+    if (read === 'newer' || (there && (!here || later))) { set[k] = f[k]; out.took.push(...settingTook(k, m[k], f[k], c)); }
     else if (there) out.kept.push(settingKept(k, m[k], f[k], 'the backup', c));
   }
   return { ...out, set: written(mine, file, set), from: Object.keys(set), agreed };

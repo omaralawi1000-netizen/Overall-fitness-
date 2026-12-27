@@ -7,7 +7,7 @@ import { CHAT_KEYS, coachChat, type Kept, type Msg } from '../../src/coach/chat'
 import { past, talkBack, talkIn, type TalkKeys } from '../../src/coach/history';
 import { newTalk, type Talk } from '../../src/coach/send';
 import { exportBackup } from '../../src/engine/backup';
-import { bringIn, readBackupFile } from '../../src/engine/backupFile';
+import { bringIn, putBackIn, readBackupFile } from '../../src/engine/backupFile';
 import type { Engine } from '../../src/engine/engine';
 import { onlyTalk } from '../../src/engine/mergeOld';
 import type { AnyRecord, Plan } from '../../src/engine/model';
@@ -37,7 +37,7 @@ async function talked() {
   const say = async (t: string) => { c.tick(20_000); chat.mine(t); await chat.answer(t); };
   for (const t of ['Lose fat', 'Mikkel', 'Football tuesday at 19', 'Monday, Thursday', 'About 45 minutes', 'In a gym', 'Never', 'My knee']) await say(t);
   await chat.apply([...chat.msgs].reverse().find((m) => m.a?.offer)!.id);
-  for (const t of ['18:00', 'No time', 'Yes, everything', '88 kg, 180 cm, 24, male']) await say(t);
+  for (const t of ['18:00', 'No time', 'Yes, everything', 'No two days are the same', '88 kg, 180 cm, 24, male']) await say(t);
   c.tick(60_000);
   expect(week(e)).toBe('Full body B football - Full body A - - -');
   expect(settings(e)).toMatchObject({ name: 'Mikkel', targets: { kcal: 2350, protein: 175 } });
@@ -82,10 +82,19 @@ describe('a backup brought in after the first talk', () => {
     expect(live(e).filter((x) => x.kind === 'bodyweight')).toHaveLength(1);
     expect(lines).toMatch(/Your week: the one in the backup comes in/);
     expect(lines).toMatch(/The Coach made these here, and they go for what the backup has: .*Full body A.*Full body B/);
-    expect(lines).toMatch(/Kcal target: 2350 → 2800 kcal/);
+    expect(lines).toMatch(/^Your settings: kcal target 2800 kcal \(was 2350\), protein target 160 g \(was 175\), name Mikkel B \(was Mikkel\)\.$/m);
     expect(lines).not.toMatch(/Deleted in the backup|Kept yours/);
-    expect((await e.undo(r.action!.id)).status).toBe('saved');
+    // what it says before the tap is what goes, the Coach's own notes too, and each is named; no arrow, no switch the app doesn't have
+    expect(lines).toMatch(/^Adds 3, changes 2 and takes away 4\.$/m);
+    expect(lines).toMatch(/Full body B, the Coach’s next look at your calories\.$/m);
+    expect(lines).not.toMatch(/→|Language/);
+    const here = plain(e), undo = await e.undo(r.action!.id);
+    expect(undo.status).toBe('saved');
     expect(plain(e)).toEqual(before);
+    // put back: as it was right after the file came in, not one record more (OnePlus, 27 Dec: 1,474 for 1,473)
+    expect((await putBackIn(e, undo.action!.id)).r.status).toBe('saved');
+    expect(plain(e)).toEqual(here);
+    expect(before.length + 3 - 4).toBe(here.length);
   });
 
   it('the same file twice changes nothing more; the wrong file, Undo and then the right one works the same', async () => {

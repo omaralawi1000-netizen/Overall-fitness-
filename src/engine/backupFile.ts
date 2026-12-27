@@ -6,7 +6,7 @@
  */
 import type { Engine, Result } from './engine';
 import type { Action, AnyRecord } from './model';
-import { nameList } from './import-words';
+import { capped, countLines, nameList, wayList } from './import-words';
 import { onlyTalk } from './mergeOld';
 import { parseBackup, previewRestore, restore, type BackupFile } from './backup';
 import { dryRun, mapOld, readOldBackup, runImport, type Report } from './importOld';
@@ -32,7 +32,7 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
     const r = await dryRun(e, mapOld(old.data, { now: o.now, tz: o.tz, asOf: old.asOf, photos: old.photos, chat: old.chat }), { revive: true });
     const lines = [
       `An old Aven backup with ${r.summary}. Saved ${old.asOf ? momentWords(old.asOf, o.now, o.tz) : 'at an unknown time'}.`,
-      `Will add ${r.toAdd}, change ${r.toUpdate} and remove ${r.toRemove}. Already up to date: ${r.already}. Deleted here before, stays deleted: ${r.deletedHere}.`,
+      ...countLines({ add: r.toAdd, change: r.toUpdate, away: r.toRemove, same: r.already, gone: r.deletedHere }),
       ...r.said,
     ];
     for (const s of r.skipped) lines.push(`Not brought over: ${s.count} × ${s.what}. ${s.why}`);
@@ -55,13 +55,13 @@ export async function readBackupFile(e: Engine, text: string, o: { now: number; 
     ok: true, kind: 'aven2', writes: writes + journal.length, backup: p.backup,
     lines: [
       `An Aven 2 backup from ${madeAt(v.exportedAt, o)} with ${v.summary}.`,
-      `Will add ${v.newHere}, update ${v.newerInFile} to what the file has and remove ${v.removed.length + v.way.length}. The same: ${v.same}. Kept as on this phone: ${v.newerOnPhone}. Deleted on this phone, stays deleted: ${v.deletedOnPhone}.`,
+      ...countLines({ add: v.newHere, change: v.newerInFile, away: v.removed.length + v.way.length, same: v.same, kept: v.newerOnPhone, gone: v.deletedOnPhone }),
       ...(v.removed.length ? [`Deleted in the backup, so it goes here too: ${nameList(v.removed, new Map(e.allRecords().map((r) => [r.id, r])))}.`] : []),
       ...(v.back.length ? [`Deleted here, but back because something that comes in uses it: ${nameList(v.back, new Map())}.`] : []),
       ...(v.both.length ? [`Changed on both phones, so the later change counts: ${nameList(v.both, new Map(e.allRecords().map((r) => [r.id, r])))}.`] : []),
-      ...(v.way.length ? [`The Coach made these here, and they go for what the backup has: ${nameList(v.way, new Map(e.allRecords().map((r) => [r.id, r])))}.`] : []),
+      ...(v.way.length ? [`The Coach made these here, and they go for what the backup has: ${wayList(v.way, new Map(e.allRecords().map((r) => [r.id, r])))}.`] : []),
       ...(v.week ? ['Your week: the one in the backup comes in for the one you have here.'] : []),
-      ...v.settings.took.map((t) => `Your settings: ${t}`), ...v.settings.kept.map((t) => `Kept yours: ${t}`),
+      ...(v.settings.took.length ? [`Your settings: ${capped(v.settings.took, 8).join(', ').replace(/(?<=^|, )\p{Lu}(?=\p{Ll})/gu, (x) => x.toLowerCase())}.`] : []), ...v.settings.kept.map((t) => `Kept yours: ${t}`),
       ...(p.backup.extras?.coach && Object.keys(p.backup.extras.coach).length ? [first ? 'It also holds your Coach conversation, which comes back too.' : 'It also holds the Coach conversation, which comes back only if this phone has none yet.'] : []),
       ...(journal.length ? [`It also holds ${journal.length} step${journal.length === 1 ? '' : 's'} of a workout not yet in history; they go in after the file.`] : []),
       ...(read.length > known.length ? [`${read.length - known.length} workout step${read.length - known.length === 1 ? '' : 's'} in the file need a newer Aven 2 and stay out.`] : []),

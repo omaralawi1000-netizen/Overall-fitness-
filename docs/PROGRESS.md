@@ -16,6 +16,16 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **Joined with the test app's `73a220ab`:** one goal weight and one "last time" everywhere.
 - **Next:** the OnePlus once more, beside the sketch and with a real finger; then his list.
 
+## Session: the first talk, third round (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
+What the OnePlus found when it played the first talk to its end on `682fbfb9`; on a phone: step 50 in `docs/native-app.md`.
+- **No promise the phone can't keep:** with notifications refused it still said "The phone reminds you at 18:00". The Coach now looks before every answer, has Android ask *before* it answers about a reminder, and says what is true (`notify` in `src/coach/chat.ts`).
+- **What they do all day counts in the food:** asked before their weight now. Sitting takes 0.1 off the activity factor, on their feet adds 0.15 (`foodTargets`).
+- **The last page has what is coming up**; "No time" after four days or more talks about those; the notes read as their own; calories look as on Food.
+- **The first week opens at its top**, and "Your week" on the first week with a plan in it (`firstWeek`).
+- **"Put it back" left one record too many** (the Coach's trial of the calories): undoing an undo restores a record written whole, and only one that hadn't been there at all was taken away again (`planUndo`). The text before a backup comes in counts and names everything that goes, in a few short lines.
+- **The key card said "Then the Coach answers: “”"**, without the question (GitHub's phone, a real fault in `682fbfb9`). A repo test now keeps words from being put in after `t()` has emptied their place.
+Decided by Claude: the language of a backup isn't mentioned, since the app has no switch for it.
+
 ## Session: what the OnePlus found in logging fast (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
 Fifteen finds from steps 44 and 45, all fixed without a key in mind; on a phone: step 48 in `docs/native-app.md`. How it answers now: `docs/coach/IN-APP.md`, "Without a key".
 - **Home hid a running workout** as soon as a food was logged in it (`src/home/moments.ts`, which the new Home shares).
