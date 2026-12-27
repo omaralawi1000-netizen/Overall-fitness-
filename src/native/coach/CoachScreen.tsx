@@ -724,7 +724,7 @@ function KeyCard({ s, ink, fill, then, onSaved }: { s: Session; ink: Ink; fill: 
     <Rise style={[st.card, fill, { gap: 12 }]}>
       <Text style={[st.h, { color: ink.ink }]}>{t('keyT')}</Text>
       <Text style={[st.body, { color: ink.ink }]}>{t('keyP')}</Text>
-      {!!waits && <Text numberOfLines={3} style={[st.small, { color: ink.soft }]}>{t('keyThen').replace('{x}', () => waits)}</Text>}
+      {!!waits && <Text numberOfLines={3} style={[st.small, { color: ink.soft }]}>{t('keyThen', { x: waits })}</Text>}
       <TextInput value={k} onChangeText={(x) => { setK(x); setBad(''); }} secureTextEntry autoCapitalize="none" autoCorrect={false} spellCheck={false}
         placeholder={t('keyIn')} placeholderTextColor={ink.soft} accessibilityLabel={t('keyH')} onSubmitEditing={() => void save()}
         style={[st.field, { color: ink.ink, backgroundColor: ink.track }]} />

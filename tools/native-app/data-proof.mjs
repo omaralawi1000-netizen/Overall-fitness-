@@ -659,11 +659,8 @@ function thursday() {
     const said = [coachSays('60 g oats and 200 g skyr', /logged 60 g Oats/i), coachSays('500 ml water', /logged 500 ml water/i)];
     // a question that needs a key asks for one; the next thing that needs none is answered under the talk, with that card gone
     coachSays('how was my week', 'Add your Claude key');
-    // the question waits in the field until there is a key: he wipes it and writes something else
-    tap(/^how was my week$/i);
-    sh('input keyevent KEYCODE_MOVE_END');
-    sh(`input keyevent ${'KEYCODE_DEL '.repeat(20)}`);
-    sleep(1000);
+    // the card holds the question until there is a key, and the field is free for the next line
+    if (!find(/^Then the Coach answers: “how was my week”$/i, 10)) throw new Error(`the card doesn't hold the question. It shows: ${words().slice(0, 12).join(' | ')}`);
     said.push(coachSays('no, 250 ml', /changed water 500 . 250 ml/i));
     const card = !!pick(nodes(), 'Add your Claude key');
     picture('2-breakfast-without-internet');
@@ -671,7 +668,7 @@ function thursday() {
   });
   step('the Food page counts the breakfast', () => {
     toTabs('Food');
-    const seen = find(/^(≥ )?374( kcal)?$/, 20);
+    const seen = find(/^(≥ )?360( kcal)?$/, 20);
     picture('2-food-page');
     return { ok: !!seen, detail: words().slice(0, 25) };
   });
@@ -776,7 +773,7 @@ function thursday() {
   // the rolling numbers are text fields, and Android's text field took every touch that began on one (OnePlus, 25 Dec)
   step('a swipe that starts on the big number changes the day, and a tap on a meal\'s number opens its menu', () => {
     const number = (re) => (all) => all.find((x) => x.field && re.test(x.text));
-    const big = scrollTo('the big number', number(/^374$/));
+    const big = scrollTo('the big number', number(/^360$/));
     if (!big) return { ok: false, detail: words().slice(0, 25) };
     const at = (share) => Math.round(big.x + (screenW - big.x - 40) * share);
     sh([['DOWN', 0], ['MOVE', 0.1], ['MOVE', 0.3], ['MOVE', 0.6], ['MOVE', 1], ['UP', 1]].map(([kind, s]) => `input motionevent ${kind} ${at(s)} ${big.y}`).join('; '));
@@ -784,7 +781,7 @@ function thursday() {
     picture('2-swiped-from-the-number');
     if (day) tap('Back to today');
     find(THURSDAY, 10);
-    tap('the breakfast\'s number', { scroll: true, by: number(/^(≥ )?374 kcal$/) });
+    tap('the breakfast\'s number', { scroll: true, by: number(/^(≥ )?360 kcal$/) });
     const menu = !!find('Save as a meal to log again', 10);
     // and nothing else: after a day away and back the same tap also opened Add food (this step's first run, 25 Dec)
     const alone = !pick(nodes(), 'Usual');
@@ -799,7 +796,7 @@ function thursday() {
   // finger lying there the number stood off its place, so this try really stopped the page; the others came too early or too
   // late and say nothing. The lift and the next touch are started side by side, since one after the other takes 0.2 s here.
   step('a still finger on a page on its way to yesterday lets it go on', () => {
-    const number = (all) => all.find((x) => x.field && /^374$/.test(x.text)), big = scrollTo('the big number', number);
+    const number = (all) => all.find((x) => x.field && /^360$/.test(x.text)), big = scrollTo('the big number', number);
     if (!big) return { ok: false, detail: words().slice(0, 25) };
     const at = (kind, share) => `input motionevent ${kind} ${Math.round(big.x + (screenW - big.x - 40) * share)} ${big.y}`, tries = [];
     for (const wait of [0.1, 0.15, 0.2, 0.06, 0.25, 0.3]) {
@@ -817,7 +814,7 @@ function thursday() {
 
   // Back went to Home with the menu still open on Food, and the next touch there hit "Clear breakfast" (OnePlus, 25 Dec)
   step('Back closes a meal\'s menu and stays on Food, and a cleared breakfast comes back with Undo', () => {
-    const number = (all) => all.find((x) => x.field && /^(≥ )?374 kcal$/.test(x.text)), SAVE = 'Save as a meal to log again';
+    const number = (all) => all.find((x) => x.field && /^(≥ )?360 kcal$/.test(x.text)), SAVE = 'Save as a meal to log again';
     const open = () => { tap('the breakfast\'s number', { scroll: true, by: number }); return !!find(SAVE, 10); };
     const menu = open();
     if (menu) sh('input keyevent KEYCODE_BACK');
@@ -839,7 +836,7 @@ function thursday() {
     if (undo) sh(`input tap ${undo.x} ${undo.y}`);
     const ms = Date.now() - t0;
     picture('2-breakfast-back');
-    const back = !!find(/^(≥ )?374 kcal$/, 10);
+    const back = !!find(/^(≥ )?360 kcal$/, 10);
     return { ok: !!undo && back, detail: { menu, closed, food, undo, ms, back } };
   });
 

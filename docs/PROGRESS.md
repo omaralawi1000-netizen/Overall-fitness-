@@ -7,6 +7,7 @@ What the OnePlus found when it played the first talk to its end on `682fbfb9`; o
 - **The last page has what is coming up**; "No time" after four days or more talks about those; the notes read as their own; calories look as on Food.
 - **The first week opens at its top**, and "Your week" on the first week with a plan in it (`firstWeek`).
 - **"Put it back" left one record too many** (the Coach's trial of the calories): undoing an undo restores a record written whole, and only one that hadn't been there at all was taken away again (`planUndo`). The text before a backup comes in counts and names everything that goes, in a few short lines.
+- **The key card said "Then the Coach answers: “”"**, without the question (GitHub's phone, a real fault in `682fbfb9`). A repo test now keeps words from being put in after `t()` has emptied their place.
 Decided by Claude: the language of a backup isn't mentioned, since the app has no switch for it.
 
 ## Session: what the OnePlus found in logging fast (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
