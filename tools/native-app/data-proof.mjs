@@ -1397,7 +1397,10 @@ function friends() {
     const at = nodes().find((x) => x.desc === 'Bring it in');
     if (!go || !at || at.y < 300 || at.y > screenH * 0.88) throw new Error(`"Bring it in" is out of sight (at ${at?.y} of ${screenH})`);
     tap('Bring it in');
-    return sees(/^Welcome back/, { taps: false, sec: 90 });
+    // the last card says it is in, with what it holds, and leads Home: no key to ask for, and nothing left to choose
+    const said = sees(/^Your Aven data is in/, { taps: false, sec: 90 });
+    tap('Open Home'); sleep(2500); shot('home-with-his-data');
+    return { ok: !!pick(nodes(), 'Talk to the Coach') && !pick(nodes(), 'Bring it in'), detail: said };
   });
   bad.push(...crashes());
   check('friends: no crash and no freeze', !bad.length && !!appPid(), bad);

@@ -275,9 +275,12 @@ function stillTalking() {
   writeFileSync(join(OUT, 'core-proof-still-training.png'), spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap -p'], { maxBuffer: 64 << 20 }).stdout);
   // a look at the phone for something else, and locked again: what he has seen leaves a lock screen, the workout may not
   sh('wm dismiss-keyguard');
-  for (let i = 0; i < 10 && notification(2); i++) sleep(1000); // Android says he unlocked it when it gets round to it: after 2.5 s here (23 Dec)
+  // Android says he unlocked it when it gets round to it: after 2.5 s here (23 Dec). The reminder goes first and the workout's own card is
+  // drawn after it, by its service: more than half a second later on a slow phone (27 Dec)
+  let own = null;
+  for (let i = 0; i < 15 && (notification(2) || (own = notification())?.channel !== 'aven.workout.2'); i++) sleep(1000);
   sleep(500);
-  const own = notification();
+  own = notification();
   check('S1a', 'still talking: unlocked, the reminder gives way to the workout\'s own card with the same buttons', !notification(2) && own?.lockScreen && own.channel === 'aven.workout.2' && own.actions.join() === 'Done,+2 min,Finish', own);
   sh('input keyevent KEYCODE_SLEEP');
   sleep(1500);

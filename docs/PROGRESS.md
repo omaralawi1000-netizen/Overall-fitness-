@@ -17,6 +17,15 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **Joined with the test app's `73a220ab`:** one goal weight and one "last time" everywhere.
 - **Next:** the OnePlus once more, beside the sketch and with a real finger; then his list.
 
+## Session: the last round before the next build (27 Dec 2026, evening; branch `claude/project-thread-jh9bwa`)
+The OnePlus's whole report on steps 46 to 49: first talk 8.5, logging by writing 7.5, taking a backup back 9.5. On a phone: step 52 in `docs/native-app.md`.
+- **Ordinary logging no longer ends in the key card:** the phone reads sets and foods in people's own words, in both languages, and asks one short question when something is missing (`docs/coach/IN-APP.md`, "Without a key").
+- **One count of workouts:** finished, with at least one set (`holds` in `src/engine/backup.ts`, `heldWords` in `units.ts`). **One way to write thousands:** "1,302", in Danish "1.302" (`thousands` in `src/coach/words.ts`).
+- **Coming from old Aven** ends on a calm card with what came in and "Open Home", instead of the next question.
+- **Your log's day** has its night and its foods; a measured night can be opened and closed without becoming a typed one (`nightOn` in `src/health/sleep.ts`). A new set starts from the last one.
+- **GitHub's phone on `4ec866d8`:** the start (10), the watch (13) and the Thursday (38) all green, the first talks 47 of 49, the lock screen 25 of 26. Two real faults: the last answer behind the message field on a slow phone, and the keyboard coming back over the answers after Android's own question. The Coach now looks once more when the keyboard is really gone. The third was the test looking half a second too early.
+Decided by Claude: a workout without a set counts nowhere; "same again" in a workout after a drink asks instead of guessing.
+
 ## Session: the first talk, third round (27 Dec 2026; branch `claude/project-thread-jh9bwa`)
 What the OnePlus found when it played the first talk to its end on `682fbfb9`; on a phone: step 50 in `docs/native-app.md`.
 - **No promise the phone can't keep:** with notifications refused it still said "The phone reminds you at 18:00". The Coach now looks before every answer, has Android ask *before* it answers about a reminder, and says what is true (`notify` in `src/coach/chat.ts`).
