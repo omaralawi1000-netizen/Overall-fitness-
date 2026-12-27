@@ -23,7 +23,7 @@ import { dismissibleCheckIns } from '../../coach/check-in';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
 import { unfinished } from '../../coach/quick-log';
 import { looksLikeBraveKey, publicLink, siteOf } from '../../coach/search';
-import { CHAT_WORDS, dataCounts, fill as fillIn, greeting, offerLabel, openLabel, thousands } from '../../coach/words';
+import { CHAT_WORDS, dataCounts, greeting, offerLabel, openLabel, thousands } from '../../coach/words';
 import { memoryPeriod } from '../../engine/derived';
 import { dayKeyAt, deviceTz } from '../../engine/time';
 import { Glass, GlassBackdrop } from '../ui/Glass';
@@ -776,7 +776,7 @@ function DataCard({ s, ink, fill, say, onSkip, onMoving }: { s: Session; ink: In
     <Rise style={[st.card, fill, { gap: 12 }]}>
       <Text style={[st.h, { color: ink.ink }]}>{t('brought')}</Text>
       <Text style={[st.body, { color: ink.ink }]}>{`${came.held ? `${came.held}. ` : ''}${t('broughtNext')}`}</Text>
-      {!!came.at && <Text style={[st.small, { color: ink.soft }]}>{fillIn(t('broughtRemind'), { at: came.at })}</Text>}
+      {!!came.at && <Text style={[st.small, { color: ink.soft }]}>{t('broughtRemind', { at: came.at })}</Text>}
       <View style={st.tools}>
         <Pill solid label={openLabel('home', s.lang())} ink={ink} onPress={() => openPage('home')} />
         {!!came.at && <Pill label={t('broughtOn')} ink={ink} onPress={() => void notifications.ask().then((yes) => { if (yes) setCame({ held: came.held }); else void Linking.openSettings(); }).catch(() => {})} />}

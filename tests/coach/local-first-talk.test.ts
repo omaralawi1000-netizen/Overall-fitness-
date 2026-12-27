@@ -13,8 +13,8 @@ import { clock, fresh, TZ } from '../engine/helpers';
 const TODAY = '2026-12-17', open: Engine[] = [];
 afterEach(() => { open.splice(0).forEach((e) => e.close()); });
 
-async function friend(lang: 'en' | 'da', cause?: 'offline' | '500', notify?: ChatOptions['notify']) {
-  const c = clock(Date.parse(`${TODAY}T18:00:00+01:00`)), { e } = await fresh({ c }), map = new Map<string, string>(); open.push(e);
+async function friend(lang: 'en' | 'da', cause?: 'offline' | '500', notify?: ChatOptions['notify'], from = Date.parse(`${TODAY}T18:00:00+01:00`)) {
+  const c = clock(from), { e } = await fresh({ c }), map = new Map<string, string>(); open.push(e);
   const kept: Kept = { get: <T,>(k: string, d: T) => (map.has(k) ? JSON.parse(map.get(k)!) as T : d), put: (k, v) => { map.set(k, JSON.stringify(v)); } };
   const chat = coachChat({ engine: () => e, kept, ask: async () => ({ error: 'no', ...(cause ? { cause } : {}), usd: 0, ms: 0 }), lang: () => lang, tz: () => TZ, now: c.now, hasKey: () => !!cause, ...(notify ? { notify } : {}) });
   const hello = await chat.checkInOnOpen();
@@ -403,4 +403,22 @@ it('the hello is short, and the first answer is about what they are after', asyn
 it('a sport told beside the goal is heard, on no days yet too (OnePlus, 27 Dec)', async () => {
   expect(await (await friend('en')).say('I want to build muscle, I also wrestle')).toMatchObject({ ask: 'name', text: expect.stringContaining('That takes hard sets and enough food. Wrestling counts as training too, so the workouts go around it.') });
   expect(await (await friend('en')).say('Get better at wrestling')).not.toMatchObject({ text: expect.stringContaining('counts as training') });
+});
+it('a match told beside something else is not asked about again, and stands on the last page once', async () => {
+  const p = await friend('en');
+  await p.say('Build muscle, I also wrestle', 'Jonas', 'Wrestling monday and wednesday 18.30', 'Tuesday, Friday', 'an hour', 'In a gym', 'One to three years', 'My left shoulder, and I have a match on 16 January'); await p.add();
+  const end = await p.say('17:30', 'No time', 'Yes, everything', 'I study', '82 kg, 181, 22, male', 'Friendly and patient') as { ask: string; card: { rows: { k: string; v: string }[] } };
+  expect(end.ask).toBe('done');
+  const row = (k: string) => end.card.rows.filter((r) => r.k === k).map((r) => r.v);
+  expect([row('Goal'), row('Coming up'), row('I look after')]).toEqual([['Build muscle'], ['A match on 16 January'], ['Your shoulder']]);
+  expect(p.chat.msgs.filter((m) => m.a?.ask === 'dates')).toEqual([]);
+});
+it('the last page offers today’s workout only while Home does', async () => {
+  // a Sunday evening with Sunday in the week: at 23:25 Home no longer says Start, and the page doesn’t either
+  for (const [h, says] of [[18, /today/u], [23, /tomorrow|Monday/u]] as const) {
+    const p = await friend('en', undefined, undefined, Date.parse(`2026-12-20T${h}:10:00+01:00`));
+    await p.say('Get stronger', 'Jonas', 'Nothing right now', 'Sunday, Monday, Thursday', 'an hour', 'In a gym', 'Never', 'No, nothing'); await p.add();
+    const end = await p.say('17:30', 'No time', 'No', 'I study', 'Friendly and patient', 'Nothing coming up') as { card: { end: string } };
+    expect(end.card.end, String(h)).toMatch(says); if (h === 23) expect(end.card.end).not.toMatch(/today|Tap Start/u);
+  }
 });

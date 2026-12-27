@@ -72,8 +72,9 @@ Every home before it (3 Dec's three guesses, 6 Dec's widgets, 9 Dec's story of D
   after the address choose by hand; `HOME.log()` in the console tells what a phone made, loaded and waited for.
 - **Something that follows the light must follow in steps** (0.002 is too small to see). The light never stands still, and one
   spring that never rests keeps the whole page awake: nothing gets prepared, and the phone never slows down to save power.
-- **On the home the app's own bar is only names** (`ui/TabBar.tsx`): Android's screen reader finds the tabs there, and it comes
-  up over the page's bar when you leave. Same place, size and drawings on both: change `SIZE` in `ui/theme.ts` and `layout` in
+- **On the home the app's own bar is only names** (`ui/TabBar.tsx`): Android's screen reader finds the tabs there, and it stands
+  where the page's bar was when you leave. Over a page that slides in on Home (You) it is drawn only where that page already
+  lies (`pageEdge` in `ui/Stack.tsx`), so the two bars are never seen through each other. Same place, size and drawings on both: change `SIZE` in `ui/theme.ts` and `layout` in
   `page/home.js` together, and the icons in `tools/native-app/icons.mjs` and `TABS`.
 - **A canvas has no words for a screen reader:** `home/Spoken.tsx` lays every word and button over it, unseen. If the page can't
   run at all, the same part shows itself and works.
@@ -234,7 +235,7 @@ With the switch on the new Home got 9.1 of 10. What that look found, and the rul
 - **No number twice on the week's page:** when this week and the last seven days are the same number, the sentence says only what comes next. A day's name stands at its first session only.
 - **A number from an earlier day is paler** (`old` in `BarsTold`), and with nothing new for a week no bar is lit.
 - **Month to Year:** what is left of a month is cut to round corners while its days grow into one bar (`Far.kt`, `cut`).
-- **The bar at the bottom** goes over from Home's own to the app's in 240 ms (`TabBar.tsx`, `SHOW`); 110 looked like a jump from blue to black.
+- **The bar at the bottom** goes over from Home's own to the app's in 240 ms on another tab (`TabBar.tsx`, `SHOW`); 110 looked like a jump from blue to black. Over a page pushed on Home it doesn't fade: the page brings it along.
 - **Back to now after 20 seconds, but the evening's now is the night:** from about an hour and a quarter before the time to go to bed (earlier with an early alarm). After setting the alarm in the evening Home rightly stays there. While he reads his widgets it waits two minutes.
 
 ## How the app is put together (from 6 Dec)
@@ -1048,6 +1049,9 @@ Opening and looks (all changed after the round of 23 Dec):
    d) "I've used Aven before", the file: "Your Aven data is in", what it holds in one sentence, Open Home. With a reminder in the file and notifications off it says so, with a button. e) The number of workouts is the same there, in Your data, All workouts and the backup's text: finished ones with at least one set. f) "1,302" everywhere in English, "1.302" in Danish.
    g) Your log, a day, a workout, Add a set: a short sheet, the keyboard up, the last set's weight and reps in it. h) The same day shows its night (Save without a change saves nothing; what the watch measured stays) and its foods; a tap on a food opens it. i) In a workout, "500 ml water", then "same again": it asks whether you mean the water; "same set" is the set. j) Undo a food that "Again?" asks about: the question goes. k) Undo in the Coach: "Undone" stands where the button was, nothing jumps.
    l) Add food with the keyboard up: "Logged…, Undo" lies above the keyboard for its ten seconds, and the usual foods don't change places. m) The last set done: one "All exercises". n) A goal has its date once, with the year. o) "I want to build muscle, I also wrestle": the answer says the wrestling counts. p) On a slow phone, and after Android's own question about notifications, the answers to tap stand above the message field with the keyboard away.
+53. The last finds before Omar's own walk through the app (27 Dec, night), without a key. a) In a workout: "potatoes", then "200", is 200 g of potatoes; "one more at 80" is the exercise you just did; "3 sets of bench at 75 kilos, 8 8 and 7" and "failed at 7 with 85" go with one Send. b) "only got 5 hours of sleep", "two slices of rye bread with ham", "a latte and a cinnamon bun", "1 burrito", "small bag of peanuts", "pasta with tomato sauce": logged, or one short question with a button that logs a normal portion. A food the app doesn't know is named. c) "200 g skyr" on the phone with the made-up data is "Skyr natural".
+   d) Your data, Undo of a backup: "Keep it" and "Take it back" slide into sight above the bar, and the question, the answer and "Put it back" say the same number. A backup with a reminder in it names its time. e) The first talk after nine in the evening on a training day: the last page and Home name the same next workout. "I have a match on 16 January" told beside something else isn't asked about again. "Goal" is only the goal. f) A lunch logged at 23:15: no "Dinner covers the rest". "set 1 of 3" never breaks over two lines.
+   g) Train: a plank says "2 × 40 s", or "2 sets" when no time is set, never "2 × 1". h) Your week, opened on a Sunday when the plan starts next week or on a day in the middle of its first week: no empty "No plan yet" days on top. i) Home to You and back, slowly by hand too: the two bars are never seen through each other.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

@@ -5,9 +5,11 @@
  */
 import type { AnyRecord } from '../engine/model';
 import { SPORT_WORDS } from '../engine/week-words';
+import { mergeDecimals, mergeNumberWords } from '../engine/parse/words';
 import { fmtNum } from '../engine/units';
 import type { ModelReply } from './coach';
 import { localLog, say, type LocalContext } from './local-log';
+import { heldFood } from './food-line';
 import { bodyPart } from './own-log';
 
 const W0 = '(?<![\\p{L}\\p{N}])', W1 = '(?![\\p{L}\\p{N}])';
@@ -21,25 +23,38 @@ const HOW_WEIGHED = all('(?:(?:it|they|that|i|det|den|de|jeg) )?(?:(?:was|were|i
 export const weighedAs = (text: string): 'raw' | 'cooked' | undefined => { const m = HOW_WEIGHED.exec(text.normalize('NFKC').trim()); return m ? (/raw|dry|uncooked|rå|tør/iu.test(m[1]) ? 'raw' : 'cooked') : undefined; };
 const YES = all('yes|yep|yeah|sure|ja|jo|do it|go ahead|gør det'), NO = all('no|nope|nah|nej'), THANKS = all('(?:many )?thanks?(?: you)?(?: (?:so much|a lot))?|thx|tak(?: skal du have)?|mange tak|cheers|great|nice|cool|perfect|fedt|super|perfekt');
 const SPORT = (Object.keys(SPORT_WORDS) as (keyof typeof SPORT_WORDS)[]).filter((k) => k !== 'other').flatMap((k) => [SPORT_WORDS[k].en, SPORT_WORDS[k].da]).join('|');
-const TRAINED = new RegExp(`^(?:(?:i|jeg|just|lige|did|had|went|was|at|to|for|a|the|har|var|til|en|et|my|min) )*(${SPORT}|wrestled|ran|jogged|cycled|biked|swam|rowed|walked|boxed|climbed|practice|sparring|cardio|brød|brydning|brydet|løb|løbet|cyklede|svømmede|roede|gik|gåtur|sport)(?: (?:practice|training|træning|session|class))?(?: (?:today|this (?:morning|afternoon|evening)|tonight|just now|i dag|i morges|i aften|lige))?(?:[\\s,]+(?:for )?(\\d{1,3}))?[.!\\s]*$`, 'iu');
+const TRAINED = new RegExp(`^(?:(?:i|jeg|just|lige|did|had|went|was|at|to|for|a|the|har|var|til|en|et|my|min) )*(${SPORT}|wrestled|ran|jogged|cycled|biked|swam|rowed|walked|boxed|climbed|practice|sparring|cardio|brød|brydning|brydet|løb|løbet|cyklede|svømmede|roede|gik|gåtur|sport)(?: (?:practice|training|træning|session|class))?(?: (?:today|this (?:morning|afternoon|evening)|tonight|just now|i dag|i morges|i aften|lige))?(?: (?:with|med) (?:my |the |min |mit |a |en )?\\p{L}+(?: \\p{L}+)?)?(?:[\\s,]+(?:for )?(\\d{1,3}))?[.!\\s]*$`, 'iu');
 const ATE = has("ate|eaten|eating|drank|drunk|drinking|breakfast|lunch|dinner|snack|meal|food|spiste|spist|drak|drukket|morgenmad|frokost|aftensmad|mellemmåltid|mad|måltid|cheat|takeaway|take ?away|mcdonald['’]?s|mcd|burger king|kfc|sunset|restaurant|buffet|leftovers|rester");
 const CREATINE = has('creatine|kreatin|vitamins?|vitaminer?|supplements?|kosttilskud|omega ?3|fish oil|magnesium|zinc|pills?|piller?');
 
 const newestWeight = (records: AnyRecord[]) => records.flatMap((r) => (r.kind === 'bodyweight' && !r.deleted ? [r] : [])).sort((a, b) => b.at - a.at)[0];
 const EXAMPLE: [string, string] = ['“200 g skyr”, “bench 80 for 8” or “I weigh 82.5 kg”', '“200 g skyr”, “bænk 80 for 8” eller “jeg vejer 82,5 kg”'];
 
+const ABOUT = '(?:(?:about|around|roughly|maybe|only|just|like|for|ca\\.?|cirka|omkring|måske|kun|it was|det var|i got|i had|i slept|jeg fik|jeg sov|slept|sov|got|fik)\\s+)*';
+const MINUTES = new RegExp(`^${ABOUT}(\\d{1,3})(?:\\s*(?:min|mins|minutes|minutter))?$`, 'iu'), HOURS = new RegExp(`^${ABOUT}(\\d(?:\\d)?(?:[.,]\\d+)?)(?:\\s*(and a half|og en halv|½))?\\s*(?:h|t|hrs?|hours?|timer?|timers)?(?:\\s*(?:and|og)?\\s*(?:(\\d{1,2})\\s*(?:m|min|mins|minutes|minutter)?|(a half|en halv)))?(?:\\s+(?:of )?(?:sleep|søvn))?$`, 'iu');
+const WET = /^(?:(?:about|around|ca\.?|cirka|omkring|just|kun)\s+)*((?:\d+(?:[.,]\d+)?\s*(?:ml|cl|dl|l|liters?|litres?|liter)|(?:\d+|an?|one|two|three|et|en|to|tre) (?:big |small |large |stort? |store |lille |små )?(?:glass(?:es)?|bottles?|cups?|glas|flasker?|kopper?|krus)))$/iu;
+/**
+ * A short answer to a question the phone asked itself, read before anything else can take the number for a set or a weight:
+ * minutes of a practice, hours of sleep, how much water (OnePlus, 27 Dec: "an answer must go to the question asked last").
+ */
+export function localAnswer(c: LocalContext, text: string): ModelReply | undefined {
+  const before = c.talk.convo.at(-1), said = c.talk.convo.at(-2), asked = (words: string) => before?.role === 'coach' && new RegExp(`(?:^|\\s)(?:${words})`, 'u').test(before.text);
+  const t = mergeDecimals(mergeNumberWords(text.normalize('NFKC').trim().replace(/[.!\s]+$/u, '').split(/\s+/u)).join(' '));
+  // the number to "How long was it?" goes with the sport it was about
+  const long = asked('How long was it|Hvor længe varede det') && said?.role === 'person' ? MINUTES.exec(t) : null;
+  if (long) return localLog(c, `${said!.text.replace(/[.!\s]+$/u, '').replace(/\s\d+$/u, '').replace(/\s(?:with|med)\s.*$/iu, '')} ${long[1]} minutes`);
+  const wet = asked('How much water|Hvor meget vand') ? WET.exec(t) : null;
+  if (wet) return localLog(c, `${wet[1]} ${c.lang === 'da' ? 'vand' : 'water'}`);
+  const slept = asked('How many hours was it|Hvor mange timer blev det') ? HOURS.exec(t.replace(/^(\d{1,2}):(\d{2})$/u, '$1 h $2')) : null;
+  if (!slept) return;
+  const minutes = Math.round(Number(slept[1].replace(',', '.')) * 60) + (slept[2] || slept[4] ? 30 : 0) + Number(slept[3] ?? 0);
+  return minutes >= 60 && minutes <= 960 ? say(c, 'Logged.', 'Logget.', [{ how: 'do', name: 'log_sleep', minutes, day: c.today }]) : say(c, 'How many hours was it? Say it like “slept 7 hours”.', 'Hvor mange timer blev det? Sig det f.eks. som “sov 7 timer”.');
+}
+
 export function unreadLine(c: LocalContext, text: string): ModelReply | undefined {
   const t = text.normalize('NFKC').trim().replace(/\s+/gu, ' ');
   if (!t || t.length > 200) return;
-  const records = c.e.allRecords(), n = (v: number) => fmtNum(v, c.lang, 1), before = c.talk.convo.at(-1), said = c.talk.convo.at(-2);
-  // the number to "How long was it?" goes with the sport it was about
-  const long = /^(?:(?:about|around|for|ca\.?|cirka|omkring|it was|det var)\s+)*(\d{1,3})(?:\s*(?:min|mins|minutes|minutter))?[.!]*$/iu.exec(t);
-  if (long && before?.role === 'coach' && /(?:^|\s)(?:How long was it|Hvor længe varede det)/u.test(before.text) && said?.role === 'person') {
-    const whole = localLog(c, `${said.text.replace(/[.!\s]+$/u, '').replace(/\s\d+$/u, '')} ${long[1]} minutes`);
-    if (whole) return whole;
-  }
-  const amount = /^(?:(?:about|around|ca\.?|cirka|omkring|just|kun)\s+)*((?:\d+(?:[.,]\d+)?\s*(?:ml|cl|dl|l|liters?|litres?|liter)|(?:\d+|a|one|two|three|et|en|to|tre) (?:big |small |stort |lille )?(?:glass(?:es)?|bottles?|cups?|glas|flasker?|kopper?|krus)))[.!]*$/iu.exec(t);
-  if (amount && before?.role === 'coach' && /(?:^|\s)(?:How much water|Hvor meget vand)/u.test(before.text)) { const whole = localLog(c, `${amount[1]} ${c.lang === 'da' ? 'vand' : 'water'}`); if (whole) return whole; }
+  const records = c.e.allRecords(), n = (v: number) => fmtNum(v, c.lang, 1);
   const weight = /^(?:(?:i['’]?m|i am|jeg er|weight|weigh|weighing|vægt|vejer)\s+)?(?:at\s+)?(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg|kilos?)?(?:\s+(?:today|now|this morning|i dag|nu|i morges))?[.!]*$/iu.exec(t), scale = newestWeight(records);
   if (weight) {
     const kg = Number(weight[1].replace(',', '.')), says = /[a-zæøå]{2}/iu.test(t.replace(/kg|kilos?/iu, ''));
@@ -71,5 +86,8 @@ export function unreadLine(c: LocalContext, text: string): ModelReply | undefine
   if (CREATINE.test(t)) return say(c, 'I only keep what has an amount. Say it like “5 g creatine”.', 'Jeg gemmer kun det, der har en mængde. Sig det f.eks. som “5 g kreatin”.');
   if (ATE.test(t) && t.split(' ').length <= 12) return say(c, 'What was in it? Say each food with how much, like “200 g chicken and 150 g rice”.', 'Hvad var der i? Sig hver ting med hvor meget, f.eks. “200 g kylling og 150 g ris”.');
   if (/\d/u.test(t) && t.split(' ').length <= 8) return say(c, `I can’t tell what that number is. Say it like ${EXAMPLE[0]}.`, `Jeg kan ikke se, hvad tallet er. Sig det f.eks. som ${EXAMPLE[1]}.`);
+  // food by the sound of it, and none the app knows: said plainly, with what to do
+  const unknown = heldFood(t);
+  if (unknown && t.split(' ').length <= 10) return say(c, `I can’t find “${unknown}” in the app’s food list, so nothing is logged. Say what is closest to it, with how much, like “40 g peanuts”.`, `Jeg kan ikke finde “${unknown}” i appens madliste, så der er ikke logget noget. Sig det, der ligner mest, og hvor meget, f.eks. “40 g peanuts”.`);
   return undefined;
 }

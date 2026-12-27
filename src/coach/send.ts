@@ -10,8 +10,8 @@ import { localAgain, localCancel, localInApp, localSame } from './local-in-app';
 import { localPlan } from './local-plan';
 import { localFeel } from './set-feel';
 import { fullSet } from './quick-sets';
-import { looseSet } from './set-words';
-import { unreadLine } from './unread';
+import { answersSet, looseSet } from './set-words';
+import { localAnswer, unreadLine } from './unread';
 import { localSetReply, type SetContext } from './set-log';
 import { dismissibleCheckIns, retainedWithdrawalText, withdrawalReply } from './check-in';
 import type { Engine } from '../engine/engine';
@@ -267,6 +267,8 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
+  const plain = c.noKey ? localAnswer(c, text) : undefined;
+  if (plain) return plain;
   // something to log, or an undo, in the middle of the first talk: done first, then its question stands there again, on the day it was asked
   const met = talk.met, topic = met?.open, logged = localSleep(c, text) ?? localLog(c, text), logs = logged?.actions.some((a) => a.how === 'do' && LOGS.has(a.name));
   // "I weigh 82 kg" to what they weigh, "wrestling 90 minutes" to what they train: that is the answer, for whoever asked
@@ -276,6 +278,8 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   if (answers && !c.noKey) return;
   const done = (c.noKey ? localFirstTalk(c, text) : undefined) ?? localYesNo(c, text) ?? localSame(c, text) ?? localCancel(c, text) ?? localUndo(c, text) ?? localFeel(c, text) ?? localInApp(c, text) ?? localPlan(c, text) ?? logged;
   if (done) return done;
+  const answer = c.noKey ? answersSet(c, text) : undefined;
+  if (answer) return answer;
   // "same again": not when the Coach just asked something. The phone's own question is answered here too
   const set = !c.noKey && mayAnswer(talk, text) ? undefined : fullSet(records, talk, text, now, today, { da: lang === 'da', noKey: c.noKey });
   if (set && 'say' in set) return set;

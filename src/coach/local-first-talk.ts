@@ -9,7 +9,7 @@ import { after } from '../engine/week';
 import { onDays, sportNamed, sportText } from '../engine/week-words';
 import { planStamp, planSteps } from './change-plan';
 import type { ModelReply } from './coach';
-import { clock, dayKind, daysOf, goalIn, goalMeans, is, levelTold, LIFTS, minutesIn, nameIn, NO, onlyNo, onlyYes, otherDays, painsIn, placeIn, saysAim, SKIPS, sportSaid, sportsIn, UNSURE, untilIn, weekdays, weightIn } from './first-heard';
+import { comesIn, clock, dayKind, daysOf, goalIn, goalMeans, is, levelTold, LIFTS, minutesIn, nameIn, NO, onlyNo, onlyYes, otherDays, painsIn, placeIn, saysAim, SKIPS, sportSaid, sportsIn, UNSURE, untilIn, weekdays, weightIn } from './first-heard';
 import { forWeek, type Mark, QUESTIONS, TOPICS, type Topic } from './first-questions';
 import { askText, knowsWeight, metAfter, ownProgram, toAsk, type Met } from './first-talk';
 import { became, closing, firstWeek, foodAim, plain, weekDays, whyThis } from './first-week';
@@ -89,6 +89,9 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
     }
     const kg = topic === 'body' ? undefined : weightIn(said);
     if (kg && !told.body) { told.body = `${kg} kg`; heard = true; }
+    // the match told beside something else: it was asked about all the same (OnePlus, 27 Dec)
+    const soon = topic === 'dates' ? undefined : comesIn(said);
+    if (soon && !told.dates && !met.asked.includes('dates')) { told.dates = soon; settled.push('dates'); heard = true; note('life', 'Coming up', 'Kommer snart', soon); }
     if (!x.week) {
       const days = topic === 'days' || topic === 'now' || topic === 'hurt' ? undefined : said.split(/[.!?;\n]/u).filter((y) => LIFTS.test(y) || /(?<!\p{L})(?:train|free|have time|træne|fri|har tid)(?!\p{L})/iu.test(y)).map(daysOf).find(Array.isArray);
       if (days && !told.days) { told.days = days.map((d) => WEEKDAY[d].toLowerCase()).join(', '); settled.push('days'); heard = true; }

@@ -17,6 +17,16 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **Joined with the test app's `73a220ab`:** one goal weight and one "last time" everywhere.
 - **Next:** the OnePlus once more, beside the sketch and with a real finger; then his list.
 
+## Session: the finds in `0e9c5c35`, before Omar's own walk (27 Dec 2026, night; branch `claude/project-thread-jh9bwa`)
+The OnePlus on `0e9c5c35`: Home 9.3, first talk 9.2, logging by writing 8.2, a backup 9.3. On a phone: step 53 in `docs/native-app.md`.
+- **Everyday lines are taken apart piece by piece** when no key is there (`src/coach/food-line.ts`): what is clear counts, the rest is one short question with what a normal portion weighs and a button that takes it. About 100 lines tried in both languages; the best of them are tests (`tests/coach/no-key-card.test.ts`).
+- **An answer belongs to the question asked last,** also in a workout, unless it can't be that (8 grams of potatoes is a set of 8).
+- **The usual food** is the one of that kind logged most of all, over everything they ever logged, not only lately (`asTheirs` in `src/food/sure.ts`).
+- **One rule for "still today":** `waitsToday` in `src/home/today.ts`, for Home and the first talk's last page. A workout nobody started waits until 21:30; from then on it is the next one.
+- **A backup's question and answer count from one place** (`whatMoves` in `src/engine/backupFile.ts`).
+- A sentence with a place for a word is always given that word (a test in `tests/repo/native-rules.test.ts`): "Your reminder to train at  came along" had lost its time.
+Left on purpose: chat like "a bad day" still needs the real Coach, so it shows the card for a key.
+
 ## Session: the last round before the next build (27 Dec 2026, evening; branch `claude/project-thread-jh9bwa`)
 The OnePlus's whole report on steps 46 to 49: first talk 8.5, logging by writing 7.5, taking a backup back 9.5. On a phone: step 52 in `docs/native-app.md`.
 - **Ordinary logging no longer ends in the key card:** the phone reads sets and foods in people's own words, in both languages, and asks one short question when something is missing (`docs/coach/IN-APP.md`, "Without a key").

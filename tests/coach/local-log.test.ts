@@ -440,11 +440,14 @@ describe('without a key', () => {
     expect(r.did).toEqual([]);
   });
 
-  it('shows no numbered list it could not take an answer to', async () => {
+  it('two foods that can each be several things are asked about one after the other', async () => {
     const { say, of } = await setup({ noKey: true });
-    expect((await say('100 g beef and 100 g cheese')).text).toMatch(/one food at a time/);
-    expect((await say('1')).did).toEqual([]);
+    expect((await say('100 g beef and 100 g cheese')).text).toMatch(/^Which “beef” was it\?/);
+    const next = await say('1');
+    expect(next.text).toMatch(/^Which “cheese” was it\?/);
     expect(of('food')).toEqual([]);
+    await say('1');
+    expect(of('food').map((f) => f.grams)).toEqual([100, 100]);
   });
 
   it('an answer the day after keeps the meal and the “about”', async () => {

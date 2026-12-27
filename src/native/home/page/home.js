@@ -64,7 +64,7 @@ const HOME = (() => {
   const CK = '<div class="ck"><svg viewBox="0 0 24 24"><path d="M5 12.800l4.600 4.600L19.200 7.400"/></svg></div>';
   // of a sentence there are longer and shorter ones: the first that fits in two lines. Two sentences get a line each when they can
   const fits = new Map(), fitE = $('fit');
-  const tie = s => s.replace(/(\d) (?=(?:h|t|min|g|kg|lb|kcal|km|reps?|hours?|timer?|minut(?:es?|ter)|days?|dage?|sets?|sæt|exercises|øvelser|steps|skridt)\b)/g, '$1\u00a0').replace(/\b(h|t|kl\.) (?=\d)/g, '$1\u00a0').replace(/\b([Ii]) (?=(?:dag|morgen|går|aften|nat)\b)/g, '$1\u00a0');   // what belongs together stays on one line
+  const tie = s => s.replace(/(\d) (?=(?:h|t|min|g|kg|lb|kcal|km|reps?|hours?|timer?|minut(?:es?|ter)|days?|dage?|sets?|sæt|exercises|øvelser|steps|skridt|of|af)\b)/g, '$1\u00a0').replace(/\b(h|t|kl\.|set|sæt|warm-up|opvarmning|of|af) (?=\d)/g, '$1\u00a0').replace(/\b([Ii]) (?=(?:dag|morgen|går|aften|nat)\b)/g, '$1\u00a0');   // what belongs together stays on one line
   function fit(list) {
     if (!list.length) return ''; list = list.map(tie); const k = list.join('|'); let s = fits.get(k); if (s !== undefined) return s;
     const lines = x => { fitE.textContent = x; return Math.round(fitE.offsetHeight / parseFloat(getComputedStyle(fitE).lineHeight)); };

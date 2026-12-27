@@ -93,9 +93,9 @@ function surely(p: FoodPick, times: Map<string, number>): FoodPick {
 function asTheirs(p: FoodPick, usual: Usual[]): FoodPick {
   const { food } = p, said = tokens(p.row.query);
   if (!food || p.problem || p.row.dim === 'count' || !said.length) return p;
-  // the one they use most lately, twice is enough: the app's own skyr, logged a few times by the Coach, stood in the way of the one
-  // that is first under Usual (OnePlus, 27 Dec)
-  const own = usual.find((u) => u.food.id === food.id ? u.times >= USUAL : u.times > 1 && alike(u.food, food) && said.every((w) => tokens(u.food.name).includes(w)));
+  // the one logged most times of all, twice is enough. Not the one used most lately: nine of the app's own skyr, logged by the Coach in
+  // two days, won over thirty-six of theirs (OnePlus, 27 Dec, twice)
+  const own = usual.filter((u) => (u.food.id === food.id ? u.times >= USUAL : u.times > 1 && alike(u.food, food) && said.every((w) => tokens(u.food.name).includes(w)))).sort((a, b) => b.times - a.times)[0];
   return own && own.food.id !== food.id ? pickOf(p.row, own.food, [food, ...p.alternatives]) : p;
 }
 

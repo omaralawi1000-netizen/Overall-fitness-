@@ -26,7 +26,7 @@ const BAR = 20;
 export interface Told {
   name: string; kg?: number; unit?: 'lb'; /** kilos on one side of the bar */ side?: number; bar?: true; /** without a belt or any weight */ own?: true;
   /** more or less than the last set */ by?: number; same?: true; sets?: number; reps: number[]; /** "60 x 8": which is the weight is found out later */ pairs: [number, number, boolean][];
-  /** numbers with nothing beside them */ bare: number[]; rpe?: number; warm?: true; /** seconds, minutes or metres */ long?: true;
+  /** numbers with nothing beside them */ bare: number[]; rpe?: number; warm?: true; /** seconds, minutes or metres */ long?: true; /** "one more at 80": the exercise he just did */ more?: true;
 }
 
 const W0 = '(?<![\\p{L}\\p{N}])', W1 = '(?![\\p{L}\\p{N}])', N = '(\\d+(?:\\.\\d+)?)', KG = '(kg|kgs|kilo|kilos|kilogram|kilograms|lb|lbs|pounds?)', X = '(?:x|×|\\*|by|\\/|times|gange|for|a|á)';
@@ -34,12 +34,14 @@ const re = (body: string) => new RegExp(W0 + body + W1, 'iu');
 /** a plan, a wish, another day or somebody else: not a set that was done just now */
 const NOT_NOW = re("(?:should|could|would|will|want|wanna|can|going to|gonna|plan|goal|target|next (?:time|week)|tomorrow|yesterday|last (?:week|time|night|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|skal|kan|vil|ville|næste gang|i morgen|i går|sidste gang|sidste uge|mål|not|never|ikke|aldrig|if|hvis|why|how|what|when|which|hvad|hvordan|hvorfor|hvornår|hvilken|or|eller|minus|\\p{L}+n['’]t)");
 /** grams and calories are never a set */
-const FOOD = /\d\s*(?:g|gr|gram|grams|ml|cl|dl|l|liter|litres?|kcal|calories|kalorier|steps?|skridt|hours?|timer?|cm|%)(?![\p{L}\p{N}])|(?<!\p{L})(?:steps|skridt)\s*\d/iu;
+const FOOD = /\d\s*(?:g|gr|gram|grams|ml|cl|dl|l|liter|litres?|kcal|calories|kalorier|steps?|skridt|hours?|timer?|cm|%)(?![\p{L}\p{N}])|(?<!\p{L})(?:steps|skridt)\s*\d|(?<!\p{L})(?:water|vand|glass(?:es)?|glas|bottles?|flasker?|cups?|kopper?|slices?|skiver?|handfuls?|håndfuld)(?!\p{L})/iu;
 const LONG = /\d+(?:\.\d+)?\s*(?:s|sec|secs|seconds?|sek|sekunder|min|mins|minutes?|minutter|minut|m|meters?|metres?|km)(?![\p{L}\p{N}])/giu;
 /** words around a set that change nothing about it */
-const SMALL = new RegExp(`${W0}(?:i|jeg|we|vi|just|lige|now|nu|ok|okay|so|så|and|og|then|med|with|at|on|på|of|af|for|the|a|an|en|et|my|min|mit|this|that|it|its|det|den|der|was|is|were|var|er|did|do|done|got|get|hit|made|managed|had|have|ve|took|went|lavede|klarede|tog|fik|har|færdig|finished|completed|add|added|log|logged|record|put|down|in|to|up|til|only|kun|about|around|roughly|maybe|like|ca|cirka|omkring|think|tror|guess|each|total|exactly|almost|again|today|i dag|time|times|gange|round|kilos?|kg|kgs|weight|weights|weighted|vægt|belt|bælte|bæltet|plates?|bar|stang|reps?|rep|gentagelser|sets?|sæt|sættet|clean|good|nice|easy|heavy|hard|tough|light|let|nemt|tungt?|hårdt?|felt|føltes|very|pretty|quite|really|too|ret|meget|failure|fail|failed|dropped|drop|from|yeah|yes|ja|lol|please|exercise|øvelse|another|more|one|to)${W1}`, 'giu');
+const SMALL = new RegExp(`${W0}(?:i|jeg|we|vi|just|lige|now|nu|ok|okay|so|så|and|og|then|med|with|at|on|på|of|af|for|the|a|an|en|et|my|min|mit|this|that|it|its|det|den|der|was|is|were|var|er|did|do|done|got|get|hit|made|managed|had|have|ve|took|went|lavede|klarede|tog|fik|har|færdig|finished|completed|add|added|log|logged|record|put|down|in|to|up|til|only|kun|about|around|roughly|maybe|like|ca|cirka|omkring|think|tror|guess|each|total|exactly|almost|again|today|i dag|time|times|gange|round|kilos?|kg|kgs|weight|weights|weighted|vægt|belt|bælte|bæltet|plates?|bar|stang|reps?|rep|gentagelser|sets?|sæt|sættet|clean|good|nice|easy|heavy|hard|tough|light|let|nemt|tungt?|hårdt?|felt|føltes|very|pretty|quite|really|too|ret|meget|failure|fail|failed|dropped|drop|from|yeah|yes|ja|lol|please|exercise|øvelse|another|more|mere|one|ones|to)${W1}`, 'giu');
 /** the lift inside the verb */
 const DID: [RegExp, string][] = [[re('(?:benched|benching|bænkede)'), 'bench'], [re('(?:squatted|squatting|squattede)'), 'squat'], [re('(?:deadlifted|deadlifting|dødløftede)'), 'deadlift'], [re('(?:curled|curling)'), 'curl'], [re('(?:rowed|rowing)'), 'row'], [re('(?:pressed|pressing|pressede)'), 'press'], [re('(?:dipped)'), 'dips']];
+/** "one more at 80", "et til med 80": another set of what was just done, and not one more rep */
+const MORE_OF_IT = /^(?:(?:and|og|ok|okay|then|så|yeah|ja|did|got|tog|i did|jeg tog)[\s,]+)*(?:one more|1 more|another|et til|en til|1 til|endnu (?:et|en|1)|(?:et|en|1) mere|(?:et|1) sæt (?:til|mere))(?: (?:one|set|sæt))?(?=[\s,]+(?:at|with|on|for|of|med|på|@|\d))(?!\s+(?:of|for) \p{L})/iu;
 const NTH = re('(?:(?:(?:the |my |mit |det )?(first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|første|andet|tredje|fjerde|femte) (?:set|sæt))|(?:set|sæt) (?:number |no\\.? |nr\\.? |nummer )?(\\d)(?=\\s*[:,-]?\\s*\\d))');
 
 /** A line about sets taken apart, or nothing when it is a question, a plan or about another day. */
@@ -56,6 +58,9 @@ export function setTold(text: string): (Told & { nth?: number }) | undefined {
   take(re('(?:failed|failure|stopped|stoppede|gav op) (?:at|on|after|efter|ved|på) (?:rep )?(\\d{1,2})'), (m) => { told.reps = [Number(m[1])]; });
   const unit = (u?: string) => { if (u && /^(?:lb|pound)/iu.test(u)) told.unit = 'lb'; };
   let bad = false;
+  take(MORE_OF_IT, () => { told.more = true; });
+  // "with 85, 6 reps": the first is the weight, never another set of 85
+  take(re(`(?:at|with|med|på|@)\\s*${N}\\s*,?\\s+(\\d{1,2})\\s*(?:reps?|gentagelser)`), (m) => { told.kg = Number(m[1]); told.reps = [Number(m[2])]; });
   if (/(?:warm(?:ed|ing)?[\s-]?up|opvarmning)/iu.test(t)) { told.warm = true; t = t.replace(/(?:warm(?:ed|ing)?[\s-]?ups?|opvarmning)/giu, ' '); }
   take(re(`(?:with |og |and |med )?(\\d)(?: reps?)? (?:left )?(?:in the tank|in reserve|i tanken|left)`), (m) => { told.rpe = 10 - Number(m[1]); }) || take(re('rir (\\d)'), (m) => { told.rpe = 10 - Number(m[1]); }) || take(re('rpe (\\d+(?:\\.5)?)'), (m) => { told.rpe = Number(m[1]); });
   const order = ['first', 'second', 'third', 'fourth', 'fifth'], number = (w: string) => { const at = [order, ['1st', '2nd', '3rd', '4th', '5th'], ['første', 'andet', 'tredje', 'fjerde', 'femte']].map((x) => x.indexOf(w)).find((i) => i >= 0); return at === undefined ? undefined : at + 1; };
@@ -80,6 +85,8 @@ export function setTold(text: string): (Told & { nth?: number }) | undefined {
   if (weights.length > 1 || (weights.length && (told.kg !== undefined || told.pairs.length))) bad = true; else if (weights.length) told.kg = weights[0];
   if (!told.reps.length) take(re('((?:\\d{1,3}\\s*(?:,|and|og|then|så|&)*\\s*)+)(?:reps?|gentagelser|gange)'), (m) => { told.reps = m[1].match(/\d+/gu)!.map(Number); });
   if (told.kg === undefined && !told.pairs.length) take(new RegExp(`(?:@|\\+|(?<!\\p{L})(?:at|with|med|på|plus))\\s*${N}${W1}`, 'iu'), (m) => { told.kg = Number(m[1]); });
+  // "3 sets at 75, 8 8 and 7": with the sets or the weight known, three numbers in a row are the reps
+  if (!told.reps.length && !told.pairs.length && (told.sets !== undefined || told.kg !== undefined)) take(re('\\d{1,2}(?:(?:\\s*(?:,|and|og|then|så|&)+\\s*|\\s+)\\d{1,2})+'), (m) => { const list = m[0].match(/\d+/gu)!.map(Number); if (list.length < 3 && told.sets === undefined) return false; told.reps = list; });
   if (!told.reps.length && !told.pairs.length) take(re('\\d{1,3}(?:\\s*(?:,|and|og|then|så|&)+\\s*\\d{1,3})+'), (m) => { told.reps = m[0].match(/\d+/gu)!.map(Number); }) || take(re('(?:for|at)\\s+(\\d{1,3})'), (m) => { told.reps = [Number(m[1])]; });
   while (take(re(N), (m) => { told.bare.push(Number(m[1])); }));
   if (bad || /\d/u.test(t)) return;
@@ -106,11 +113,13 @@ function together(c: LocalContext, text: string): (Told & { nth?: number; answer
   if (!now) return;
   const out = { ...before, answers: true as const };
   if (asked === 'lift') return now.name && !now.pairs.length && !now.reps.length ? { ...out, name: now.name, ...(now.kg !== undefined ? { kg: now.kg } : {}) } : now;
-  // a whole set of another lift is no answer
-  if (now.pairs.length || (now.name && before.name && now.name !== before.name)) return now;
+  // a whole set of another lift is no answer, and nor is a line about something that is no lift
+  if (now.pairs.length || (now.name && (before.name ? now.name !== before.name : !named(c.e.allRecords(), now.name, currentWorkouts(c.e.allRecords(), c.now)[0]?.id, c.now)))) return now;
   if (asked === 'weight') {
     const kg = now.kg ?? (now.bare.length === 1 && !now.reps.length ? now.bare[0] : undefined);
     if (kg === undefined && now.side === undefined && !now.bar && !now.own) return now;
+    // the reps once more, not a weight that happens to be the same number
+    if (now.kg === undefined && kg !== undefined && kg === before.reps[0]) return now;
     return { ...out, reps: now.reps.length ? now.reps : before.reps.length ? before.reps : before.bare, bare: [], ...(kg !== undefined ? { kg } : {}), ...(now.side !== undefined ? { side: now.side } : {}), ...(now.bar ? { bar: true as const } : {}), ...(now.own ? { own: true as const } : {}), ...(now.unit ? { unit: now.unit } : {}) };
   }
   // "How many reps, and with how much?", "80": that is the weight, and the reps are still to come
@@ -124,6 +133,10 @@ const GYM = re("(?:sets?|sæt|reps?|gentagelser|gym|workout|training|trained|lif
 const ANOTHER = /^(?:and |og |yes,? |ja,? )?(?:another|one more|et til|en til|et mere)(?: (?:one|set|sæt|of (?:those|the same)))?[.!\s]*$/iu, ONE_REP = /^(?:(?:and|got|did|fik) )*(?:one|1|en|én) (?:more rep|rep more|gentagelse mere|mere gentagelse|ekstra gentagelse|extra rep)(?: (?:this time|denne gang))?[.!\s]*$/iu;
 const TAKE_BACK = /^(?:delete|remove|take away|scrap|slet|fjern) (?:that|this|the|my|it|det|mit)?\s*(?:last |latest |sidste )?(?:set|one|sæt)[.!\s]*$/iu;
 
+/** The last word to a question about a set, before anybody else reads it: "8" to "How many reps was that on Bench?" is that bench
+ * set, also when another exercise is next (OnePlus, 27 Dec: an answer goes to the question asked last). */
+export const answersSet = (c: LocalContext, text: string): ModelReply | undefined => (together(c, text)?.answers ? looseSet(c, text) : undefined);
+
 /** A set in any words: saved when all of it is clear, asked about when one thing is missing. Nothing when it isn't about sets.
  * `sure`: only what can be saved, no questions (a Coach is there to ask them). */
 export function looseSet(c: LocalContext, text: string, { sure }: { sure?: boolean } = {}): ModelReply | undefined {
@@ -132,14 +145,18 @@ export function looseSet(c: LocalContext, text: string, { sure }: { sure?: boole
   const lastDone = last?.kind === 'set' ? last.done : undefined;
   if (running && TAKE_BACK.test(text) && lastDone) return localSetReply(records, c.talk, 'undo', c.now, da);
   if (running && ANOTHER.test(text) && lastDone) { const r = fullSet(records, c.talk, 'same again', c.now, c.today, { da, noKey: c.noKey }); return r && ('say' in r ? r : localSetReply(records, c.talk, r.text, c.now, da, r.lift)); }
+  // "got 7 on the last one, 85 kilos", with nothing logged a moment ago: the set he just did
+  if (!lastDone) text = text.replace(/(?<!\p{L})(?:on|in|for|på|i) (?:the |my |den |det |mit )?(?:last|sidste)(?: (?:one|set|sæt))?(?!\p{L})/iu, ' ').replace(/\s+(?=,)|^\s+/gu, '');
   // about a set that is logged already, and quick-sets.ts could not tell which: never a new one
-  if (/^(?:no|nej|nope|sorry|undskyld|actually|faktisk)(?!\p{L})|(?<!\p{L})(?:(?:on|in|for|på|i) (?:that|this|the last|den|det|sidste)(?: (?:one|set|sæt|der))?)[.!\s]*$/iu.test(text) && /\d/u.test(text)) return sure || !open || FOOD.test(text) ? undefined
+  if (/^(?:no|nej|nope|sorry|undskyld|actually|faktisk)(?!\p{L})|(?<!\p{L})(?:(?:on|in|for|på|i) (?:that|this|the last|my last|den|det|sidste|den sidste|det sidste)(?: (?:one|set|sæt|der))?)(?:[.!\s]*$|,)/iu.test(text) && /\d/u.test(text)) return sure || !open || FOOD.test(text) ? undefined
     : say(c, 'Which set is that? Tap it in the workout to change it, or say it with its numbers, like “80 kg for 8”.', 'Hvilket sæt er det? Tryk på det i træningen for at rette det, eller sig det med tallene, f.eks. “80 kg for 8”.');
   if (/^(?:(?:the|my|and|og|den|mit) )?(?:next|næste|skip|spring)\s/iu.test(text)) return sure ? undefined : gymWords(c, text, !!open);
   const told = ONE_REP.test(text) ? undefined : together(c, text);
   if (!told && !(ONE_REP.test(text) && lastDone)) return sure ? undefined : gymWords(c, text, !!open);
   const at = open && currentSlot(records, open.id), known = told?.name ? named(records, told.name, open?.id, c.now) : undefined;
-  const lift = known ?? (told?.name ? undefined : (last?.kind === 'set' && ONE_REP.test(text) ? slotLift(records, last.slotId) : at?.slot.exerciseId));
+  // the set done last, by a tap as well as by a word: "one more" is about that one, also when its sets are all done and another is next
+  const newest = told?.more && open ? setsOf(records, open.id).flatMap((g) => g.sets).filter((s) => s.done).sort((a, b) => b.done!.at - a.done!.at)[0] : undefined;
+  const lift = known ?? (told?.name ? undefined : (last?.kind === 'set' && ONE_REP.test(text) ? slotLift(records, last.slotId) : newest ? slotLift(records, newest.slotId) : at?.slot.exerciseId));
   const x = lift ? exerciseInfo(lift, records) : undefined, here = !!lift && !!open && setsOf(records, open.id).some((g) => g.slot.exerciseId === lift);
   // "wrestling 90" is a practice
   if (told?.name && sportNamed(told.name) && !told.pairs.length && !told.sets && told.kg === undefined) return;
@@ -175,14 +192,18 @@ export function looseSet(c: LocalContext, text: string, { sure }: { sure?: boole
     const read = t.pairs.map(which);
     if (read.some((r) => !r) || (t.sets && read.length > 1)) return sure ? undefined : unsure(c, t, x);
     sets = (read as { kg: number; reps: number }[]).flatMap((r) => Array<typeof r>(t.sets ?? 1).fill(r));
-    // "60 for 8, 7, 6"
+    // "60 for 8, 7, 6", and "3 sets at 60 for 8, 8 and 7": then each of them is one
+    if (t.sets && (reps.length || t.bare.length)) sets = [sets[0]];
     if (reps.length || t.bare.length) sets.push(...[...reps, ...t.bare].map((r) => ({ kg: sets!.at(-1)!.kg, reps: r })));
+    if (t.sets && sets.length !== t.sets) return sure || !x ? undefined : eachSet(c, t.sets);
   } else {
     for (const b of t.bare) {
       if (kg === undefined && (reps.length || near(b) || (b > 30 && !free) || !Number.isInteger(b)) && t.bare.length <= 2) kg = b;
       else if (!reps.length && Number.isInteger(b)) reps = [b];
       else return sure ? undefined : unsure(c, t, x);
     }
+    // "3 sets, 8 and 7": one of them wasn't said
+    if (t.sets && reps.length > 1 && reps.length !== t.sets) return sure || !x ? undefined : eachSet(c, t.sets);
     if (reps.length && kg !== undefined) sets = reps.flatMap((r) => Array<{ kg: number; reps: number }>(t.sets && reps.length === 1 ? t.sets : 1).fill({ kg: kg!, reps: r }));
   }
   if (!sets && reps.length && kg === undefined && (free || (plan?.kg ?? done?.kg) !== undefined) && lift) {
@@ -213,7 +234,7 @@ export function looseSet(c: LocalContext, text: string, { sure }: { sure?: boole
       const number = t.nth === undefined ? undefined : mine.filter((s) => s.type === 'working' && !s.skipped)[t.nth - 1];
       // set 1 is done already: these numbers are for that one, and which is meant is asked
       if (number?.done) return sure ? undefined : say(c, `Set ${t.nth} is logged already. To change it, say “no, ${inWords({ kg: first.kg || undefined, reps: first.reps }, 'en')}” right after it, or tap it in the workout.`, `Sæt ${t.nth} er allerede logget. Vil du rette det, så sig “nej, ${inWords({ kg: first.kg || undefined, reps: first.reps }, 'da')}” lige efter, eller tryk på det i træningen.`);
-      if (running && n === 1 && first.kg && !t.warm) { const r = again(`${t.unit === 'lb' ? `${Math.round(first.kg / 0.45359237)} lb` : `${first.kg} kg`} for ${first.reps}`); if (r) return r; }
+      if (running && n === 1 && first.kg && !t.warm && !(t.more && !plan)) { const r = again(`${t.unit === 'lb' ? `${Math.round(first.kg / 0.45359237)} lb` : `${first.kg} kg`} for ${first.reps}`); if (r) return r; }
       if (list.every((s) => !s.kg || !about.length || near(s.kg) || t.warm)) return say(c, n === 1 ? 'Set saved.' : 'Sets saved.', n === 1 ? 'Sættet er gemt.' : 'Sættene er gemt.', joined.map((a) => ({ how: 'do' as const, ...a })));
       if (sure || !same) return sure ? undefined : unsure(c, t, x);
       return say(c, setDoubt(first, done ?? { kg: about[0] }, name, 'en', n, free), setDoubt(first, done ?? { kg: about[0] }, name, 'da', n, free), [{ how: 'offer', ...joined[0] }]);
@@ -233,6 +254,7 @@ function named(records: AnyRecord[], said: string, open: string | undefined, now
 }
 /** "2 dogs" is no set; "12 dragon flags" is, in a workout. A weight or sets with it make it one anywhere. */
 const gymLike = (t: Told, open: boolean) => open || t.sets !== undefined || t.pairs.length > 0 || (t.kg !== undefined && t.reps.length > 0);
+const eachSet = (c: LocalContext, n: number): ModelReply => say(c, `How many reps was it in each of the ${n} sets? Say them in a row, like “8, 8, 7”.`, `Hvor mange gentagelser blev det i hvert af de ${n} sæt? Sig dem efter hinanden, f.eks. “8, 8, 7”.`);
 const unsure = (c: LocalContext, t: Told, x?: ExerciseInfo): ModelReply => {
   const name = x && t.name ? exerciseName(x, c.lang).toLowerCase() : '';
   return say(c, `Which number is the weight? Say it like “${name ? `${name} ` : ''}20 kg for 5”${name ? '' : ', with the exercise if it isn’t the next one'}.`, `Hvilket tal er vægten? Sig det f.eks. som “${name ? `${name} ` : ''}20 kg for 5”${name ? '' : ', og sig øvelsen med, hvis det ikke er den næste'}.`);

@@ -185,8 +185,10 @@ const MORE_COMES = /(?:^|\s)(?:and|og|plus|with|med|or|eller|a|an|en|et|some|the
 const NO_FOOD_YET = /\s(?:and|og|plus|with|med)\s+(?:\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|ml|dl|cl)|\d+|one|two|three|to|tre)$/iu;
 /** "200 g skyr, 100 g" is the same; "no, 300 g" and "90 for 8, 8, 7" are whole */
 const NEXT_AMOUNT = /\d\s*(?:g|gr|gram|grams|ml|dl|cl|x)?\s+\p{L}{3,}[^,]*,\s+\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|ml|dl|cl)?$/iu;
+/** a set, which is whole with a bare number at its end: "failed at 7 with 85", "3 sets of bench at 75 kilos, 8 8 and 7", "8, 8 and 7" */
+const A_SET = /(?<!\p{L})(?:kg|kgs|kilos?|reps?|sets?|sæt|gentagelser|gange|failed|fail|gav op|bench|squats?|deadlifts?|press|rows?|curls?|dips|pull[- ]?ups?|chin[- ]?ups?|push[- ]?ups?|bænk|bænkpres|dødløft|warm[- ]?up|opvarmning)(?!\p{L})|\d\s*(?:for|x|×)\s*\d|^[\d\s.,]+(?:and|og|with|med|at)\s+\d+(?:[.,]\d+)?$/iu;
 /** "200 g skyr and": there is more to come, so the line waits for it. */
-export const unfinished = (text: string): boolean => { const t = text.trim(); return MORE_COMES.test(t) || NO_FOOD_YET.test(t) || (NEXT_AMOUNT.test(t) && !/\d\s+(?:for|reps?|gange)\s/iu.test(t)); };
+export const unfinished = (text: string): boolean => { const t = text.trim(); return MORE_COMES.test(t) || (!A_SET.test(t) && (NO_FOOD_YET.test(t) || (NEXT_AMOUNT.test(t) && !/\d\s+(?:for|reps?|gange)\s/iu.test(t)))); };
 
 const SAID_COOKED = /(?<!\p{L})(?:cooked|boiled|fried|grilled|roasted|baked|steamed|kogt|kogte|stegt|stegte|bagt|bagte|grillet|dampet)(?!\p{L})/iu;
 /** The same foods weighed before they were cooked: only what was weighed, and not when the line says how. All of them, so rice

@@ -6,7 +6,7 @@ import { ACTIVITY_NAMES } from '../../../engine/logActivity';
 import { buildStarter, saveStarter, type Access, type Goal, type Starter } from '../../../engine/starter';
 import { addDays, weekdayOf } from '../../../engine/time';
 import { routineList } from '../../../engine/training';
-import { addExtra, didNotTrain, firstWeek, move, nextInRotation, occurrenceId, pause, pauseOn, resume, setDay, setRotation, setSport, setSportTime, setWeek, skip, weekOf, weekPlan, type Clash, type DayPlan, type PlannedItem, type Scope } from '../../../engine/week';
+import { addExtra, didNotTrain, firstWeek, fromThePlan, move, nextInRotation, occurrenceId, pause, pauseOn, resume, setDay, setRotation, setSport, setSportTime, setWeek, skip, weekOf, weekPlan, type Clash, type DayPlan, type PlannedItem, type Scope } from '../../../engine/week';
 import { push, toast } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
 import { expandWorkout, useTrain, type TrainData } from '../train/data';
@@ -107,7 +107,7 @@ export function WeekPage() {
   return (
     <Screen title={L('Your week', 'Din uge')} back>
       <Stepper text={from === thisWeek ? L('This week', 'Denne uge') : from === addDays(thisWeek, 7) ? L('Next week', 'Næste uge') : `${dateText(from)} – ${dateText(addDays(from, 6))}`} onBack={() => setFrom(addDays(from, -7))} onNext={() => setFrom(addDays(from, 7))} />
-      {days.map((p) => (
+      {fromThePlan(days, d.today).map((p) => (
         <Section key={p.day} title={dayText(p.day, d.today)}>
           <Rows items={[
             ...p.items.map((i) => ({ key: i.key, label: nameOf(i), sub: [i.time, i.from === 'moved' ? L(`moved from ${dateText(i.originDay ?? p.day)}`, `flyttet fra ${dateText(i.originDay ?? p.day)}`) : '', i.onlyToday ? L('changed for this day', 'ændret for denne dag') : ''].filter(Boolean).join(' · ') || undefined, value: ITEM[i.state], onPress: () => openItem(d, i) })),

@@ -5,7 +5,9 @@
 // anywhere else (the home's buttons, the Coach) moves the highlight on the same spring. All on the UI thread.
 //
 // On the home the page draws the bar itself, in its own live glass and in this very place (home/Places.tsx): there this
-// one is only its names, for Android's screen reader, and lets every touch through. Leaving the home it comes up over it.
+// one is only its names, for Android's screen reader, and lets every touch through. Another tab brings it up over the home's; a
+// page pushed over the home brings it along, as far as the page has come, because the home's bar slides away with the home and
+// two bars' names would lie over each other.
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, Easing, Extrapolation, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -20,6 +22,7 @@ import { useShownLang } from '../shownLang';
 import { haptic } from './haptics';
 import { Icon, type IconName } from './Icon';
 import { Press } from './Press';
+import { FAR, pageEdge } from './Stack';
 import { SIZE, TYPE, useBarLook } from './theme';
 
 const INSET = 5;
@@ -38,7 +41,14 @@ export function TabBar() {
   if (!away) kept.current = now;
   const look = away ? kept.current : now;
   const k = useSharedValue(away ? 0 : 1);
-  useEffect(() => { k.value = withTiming(away ? 0 : 1, away ? HIDE : SHOW); }, [away, k]);
+  // over a page pushed on the home it is simply there, and the page's edge uncovers it; when the page has gone it is covered already
+  const pushed = pageDraws && tab === 'home' && stack.length > 0, was = useRef(pushed);
+  useEffect(() => {
+    if (pushed) k.value = 1; else if (away && was.current) k.value = 0; else k.value = withTiming(away ? 0 : 1, away ? HIDE : SHOW);
+    if (away) pageEdge.value = FAR;   // for the next one, wherever the last page lay
+    was.current = pushed;
+  }, [away, pushed, k]);
+  const from = useAnimatedStyle(() => ({ transform: [{ translateX: pushed ? pageEdge.value : 0 }] })), stays = useAnimatedStyle(() => ({ transform: [{ translateX: pushed ? -pageEdge.value : 0 }] }));
   const drawn = useAnimatedStyle(() => ({ opacity: k.value }));
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -86,7 +96,8 @@ export function TabBar() {
   const off = g ? g.soft : look.ink.soft;
   const H = SIZE.tabBar, IN = H - INSET * 2;
   return (
-    <View pointerEvents={away ? 'none' : 'box-none'} style={{ position: 'absolute', left: SIZE.barSide, right: SIZE.barSide, bottom: insets.bottom + SIZE.tabGap, flexDirection: 'row', gap: COACH_GAP }}>
+    <Animated.View pointerEvents={away ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, from]}>
+    <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: SIZE.barSide, right: SIZE.barSide, bottom: insets.bottom + SIZE.tabGap, flexDirection: 'row', gap: COACH_GAP }, stays]}>
       <GestureDetector gesture={pan}>
         <View style={{ width: barW, height: H, paddingHorizontal: INSET, paddingVertical: INSET, flexDirection: 'row' }}>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: H / 2, backgroundColor: fill, boxShadow: edge }, drawn]}>
@@ -103,7 +114,8 @@ export function TabBar() {
           <Text maxFontSizeMultiplier={1.2} style={[TYPE.tab, { color: on }]}>{names.coach}</Text>
         </Animated.View>
       </Press>
-    </View>
+    </Animated.View>
+    </Animated.View>
   );
 }
 

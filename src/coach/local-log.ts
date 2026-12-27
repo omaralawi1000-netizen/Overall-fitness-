@@ -13,7 +13,7 @@ import { ACTIVITY_NAMES, activityWords, logActivity } from '../engine/logActivit
 import type { Activity } from '../engine/model';
 import { understand } from '../engine/parse';
 import { BOTTLE_ML, GLASS_ML } from '../engine/parse/body';
-import { splitSegments, type FoodRow, type Quantity } from '../engine/parse/food';
+import { parseFood, splitSegments, type FoodRow, type Quantity } from '../engine/parse/food';
 import { readSport } from '../engine/parse/sport';
 import { longhand, mergeDecimals, mergeNumberWords, tokens } from '../engine/parse/words';
 import { dayKeyAt, diffDays, wallClock } from '../engine/time';
@@ -29,11 +29,12 @@ import type { Met } from './first-talk';
 import { logDate } from './log-date';
 import { bodyReading } from './untrusted';
 import type { SetContext } from './set-log';
+import { foodPieces, kindsOf, named1, oneOf, onePortion, onTop, type Unclear } from './food-line';
 
 type Act = ModelReply['actions'][number];
 type Lang = 'en' | 'da';
 /** A food question the phone asked itself: what the answer completes. */
-export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; /** a normal portion, in the food's own unit */ normal?: number; meal?: Meal; day: string; said: string; about?: true }
+export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; /** a normal portion, in the food's own unit */ normal?: number; meal?: Meal; day: string; said: string; about?: true; /** the questions still to come about the same line */ rest?: { ask: 'which' | 'grams'; row: FoodRow; foods: string[] }[] }
 interface TalkSoFar extends SetContext { pending: Offer[]; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastActions?: string[]; met?: Met }
 export interface LocalContext {
   e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean; /** this phone doesn't let Aven send notifications (yet) */ mute?: boolean;
@@ -73,6 +74,9 @@ const PLAINLY: [RegExp, string][] = [
   // "one more banana", "en banan mere": one banana, on top of what is there (`MORE` keeps it from being asked about)
   [/(?<=^|\s)(?:(?:another|endnu (?:en|et)|one more|en til|et til)(?=\s+\p{L})|(?:another|endnu|yet another)(?=\s+\d))/giu, '1'], [/(?<=^|\s)1(?=\s+\d)/gu, ''],
   [/(?<=(?:^|\s)(?:\d+(?:[.,]\d+)?|en|et|a|an|one|two|three|to|tre)\s+)(?:more|mere)\s+(?=\p{L})/giu, ''], [/(?<=(?:\d|(?:^|\s)(?:en|et|a|an|one|to|two|tre|three))\s.*\p{L})\s+(?:more|mere|til)$/giu, ''],
+  [whole('(?:an? |1 |one )?pint(?: of)?', 'giu'), '500 ml'], [whole('(?:2|two) pints(?: of)?', 'giu'), '1000 ml'],
+  // "sushi, 8 pieces"
+  [/^(\p{L}[\p{L} -]*?),?\s+(\d+) (pieces|slices|stykker|skiver)$/iu, '$2 $3 $1'],
   // "10 minutes ago" is now, for a food diary
   [whole('(?:for )?(?:\\d{1,2}|five|ten|fem|ti|a few|et par) (?:min|mins|minutes?|minut|minutter) (?:ago|siden)', 'giu'), ' '],
   [/(?<=(?:whey|protein|pulver|powder|shake)) (?:with|in|and|med|i|og) (?:water|vand)$/iu, ''], [/(?<!\p{L})tin(?= of )/giu, 'can'], [WHERE, ' '], [/(?<!\p{L})(?:weighed|weight|vejet)(?: (?:it|them|det|dem))? (?=(?:un)?cooked|raw|dry|rå|råt|kogt|tørt?)/giu, ''], [/(?:,\s*|\s*\()((?:un)?cooked|boiled|raw|dry|kogte?|ukogte?|stegte?|rå|råt|tørt?|tørre)(?:\)|(?=\s*(?:$|[,.]|(?:and|og|with|med)\s)))/giu, ' $1'], [/(?<!\p{L})ét(?!\p{L})/giu, 'et'], [/(?<!\p{L})én(?!\p{L})/giu, 'en'], [whole('i går aftes', 'giu'), 'i aftes'], [whole('her til morgen', 'giu'), 'i morges'],
@@ -147,7 +151,6 @@ export function mayAnswer(talk: Pick<TalkSoFar, 'convo'>, text: string): boolean
   return !!asked && (OPEN_QUESTION.test(asked) || tokens(text).some((w) => own.has(w) && (/\d/u.test(w) || w.length > 3)));
 }
 
-type Unclear = { ask: 'which' | 'grams'; row: FoodRow; foods: Food[]; close?: true } | { ask: 'unknown'; row: FoodRow } | { ask: 'rest'; words: string[] } | { ask: 'kilos'; kg: number } | { ask: 'weight' } | { ask: 'range' };
 interface Part { acts: Act[]; unclear?: Unclear[]; day?: string; meal?: Meal; about?: true }
 
 /** A list where some foods come without an amount, and each of those is one they always have as much of. */
@@ -163,19 +166,6 @@ function asUsual(what: string, records: AnyRecord[], now: number): (FoodPick & {
     return { row: { raw: part, amount: 1, dim: 'count', query }, food, qty: amounts.get(food.id)!, estimated: true, alternatives: [], usual: true };
   });
   return picks.length && picks.every((p) => !!p) ? picks as FoodPick[] : undefined;
-}
-
-/** A food said without an amount: its name, all of it, and which one it is or can be. */
-function named1(said: string, records: AnyRecord[], now: number, loose?: true): Unclear | undefined {
-  const query = said.replace(/^(?:some|noget|lidt|the|my|min|mit|big|small|large|stor|lille|(?:a |en |et )?(?:big |small |large |stor |lille )?(?:bowl|plate|skål|tallerken)(?: (?:of|med))?)\s+/iu, '');
-  if (!query || /\d/u.test(query)) return;
-  const { picks, unread } = readSurely(`I ate 1 ${query}`, records, now), p = picks[0];
-  if (unread.length || picks.length !== 1 || p.problem === 'notFound') return;
-  if (p.food && isKindOf(p.food, p.row.query)) return { ask: 'grams', row: p.row, foods: [p.food] };
-  if (p.alternatives.some((f) => isKindOf(f, p.row.query))) return { ask: 'which', row: p.row, foods: p.alternatives };
-  // "monster energy", "tuna can": every word stands in the name, only not as the whole of it
-  const own = tokens(p.row.query), foods = loose && own.length > 1 ? p.alternatives.filter((f) => { const has = tokens(`${f.name} ${f.nameEn ?? ''} ${f.brand ?? ''}`); return own.every((w) => has.some((x) => x.startsWith(w))); }) : [];
-  return foods.length ? { ask: 'which', row: p.row, foods, close: true } : undefined;
 }
 
 function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: boolean): Part | undefined {
@@ -213,7 +203,7 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
   if (bare) return { acts: [], ...dated, unclear: [{ ask: 'kilos', kg: Number(bare[1].replace(',', '.')) }] };
 
   const eaten = EATEN.exec(t);
-  const what = amountFirst(eaten ? t.slice(eaten[0].length) : t);
+  const first = amountFirst(eaten ? t.slice(eaten[0].length) : t), what = c.noKey ? oneOf(first) : first;
   const water = understand(what);
   if (water.kind === 'water') return { ...dated, acts: [{ how: 'do', name: 'log_water', ml: Math.round(water.ml), day }] };
   if (water.kind === 'ask' && water.why === 'range') return { acts: [], ...dated, unclear: [{ ask: 'range' }] };
@@ -236,8 +226,15 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
     const left = read.unread.flatMap((x) => (named1(x, records, c.now, c.bare) ? [x] : x.split(/\s(?:with|med|and|og|plus)\s|\s*[,&+]\s*/iu))).filter((x) => { const f = named1(x.trim(), records, c.now, c.bare); if (f) missing.push(f); return !f; });
     read = { ...read, unread: left };
   }
+  // "two slices of rye bread with ham", "a small bag of peanuts": piece by piece, when it couldn't be placed in one go
+  if (c.noKey && !usual && (read.unread.length || missing.length || read.picks.some((p) => p.problem || (p.food && onTop(p.food, p.row.query))))) {
+    const pieces = foodPieces(what, records, c.now), clear = !pieces.missing.length && !pieces.unread.length;
+    // as it was read first, unless that left something out, or in pieces there is nothing to ask
+    const placed = !read.unread.length && !/(?<!\p{L})toast(?!\p{L})/iu.test(what) && read.picks.every((p) => (p.food ? !onTop(p.food, p.row.query) : p.problem === 'unsure' && kindsOf(p.alternatives, p.row.query).length > 0));
+    if (pieces.picks.length + pieces.missing.length && (clear || pieces.picks.length > read.picks.filter((p) => p.food && !p.problem).length || (!placed && (said || !pieces.unread.length)))) { read = { ...read, picks: pieces.picks, unread: pieces.unread }; missing.splice(0, missing.length, ...pieces.missing); }
+  }
   // nobody said it was eaten: then all of it has to be food
-  if (c.bare && !eaten && !meal && !command && (read.unread.length || !(missing.length || read.picks.some((p) => p.food || p.alternatives.some((f) => isKindOf(f, p.row.query)))))) return;
+  if (c.bare && !eaten && !meal && !command && ((read.unread.length && !read.picks.some((p) => p.food && (p.row.dim !== 'count' || p.row.countWord))) || !(missing.length || read.picks.some((p) => p.food || p.alternatives.some((f) => isKindOf(f, p.row.query)))))) return;
   if (!read.picks.length && !missing.length) return;
   meal ??= read.meal;
   const acts: Act[] = [], items: Extract<Proposal, { name: 'log_foods' }>['items'] = [], unclear: Unclear[] = [];
@@ -319,75 +316,132 @@ const practiceDay = (c: LocalContext, a: Extract<Act, { name: 'log_activity' }>)
   const made = logActivity({ records: c.e.allRecords(), now: c.now, tz: c.tz, lang: c.lang }, activityInput(a)), op = made.ok ? made.action.ops?.[0] : undefined;
   return op?.op === 'create' ? { day: (op.record as unknown as Activity).day } : {};
 };
+type FoodAsk = Extract<Unclear, { foods: Food[] }>;
+/** With what is known already, and one more food on it: beside what was said for the same meal, else a meal of its own. */
+const withFood = (open: Pick<OpenPick, 'actions' | 'meal' | 'day'>, item: Extract<Proposal, { name: 'log_foods' }>['items'][number]): Act[] => {
+  const beside = open.actions.findIndex((a) => a.name === 'log_foods' && a.day === open.day && a.meal === open.meal);
+  return beside >= 0 ? open.actions.map((a, i) => (i === beside && a.name === 'log_foods' ? { ...a, items: [...a.items, item] } : a))
+    : [...open.actions, { how: 'do', name: 'log_foods', items: [item], ...(open.meal ? { meal: open.meal } : {}), day: open.day }];
+};
+/** One question at a time, the first of them now and the others kept for after. What the app has no food for is said, never dropped. */
+/** two with the same numbers are no choice */
+const sameFoods = (u: Extract<FoodAsk, { foods: Food[] }>): Food[] => u.foods.filter((f, i, all) => all.findIndex((g) => g.per100.kcal === f.per100.kcal && g.per100.protein === f.per100.protein && sameSize(u.row, f, g)) === i).slice(0, 3);
+
+function askFood(c: LocalContext, open: FoodAsk[], lost: string[], so: Omit<OpenPick, 'row' | 'foods' | 'grams' | 'normal' | 'rest'>): ModelReply {
+  const da = c.lang === 'da', names = lost.map((x) => `“${x}”`).join(da ? ' og ' : ' and '), kcal = (f: Food) => (f.per100.kcal === undefined ? '' : ` (${n(f.per100.kcal, c.lang, 0)} kcal ${da ? 'pr.' : 'per'} 100 ${f.basis})`);
+  if (!open.length) {
+    // the rest of the line is as clear as ever
+    const only = so.actions.length === 1 ? so.actions[0] : undefined;
+    return only ? say(c, `I can’t find ${names} in the app’s food list. Shall I log the rest?`, `Jeg kan ikke finde ${names} i appens madliste. Skal jeg logge resten?`, [{ ...only, how: 'offer' }])
+      : say(c, `I can’t find ${names} in the app’s food list, so nothing is logged. Say what was in it, each with how much, like “2 eggs and 200 g skyr”.`, `Jeg kan ikke finde ${names} i appens madliste, så der er ikke logget noget. Sig, hvad der var i det, og hvor meget, f.eks. “2 æg og 200 g skyr”.`);
+  }
+  const [u, ...others] = open, first = lost.length ? (da ? `${names} er ikke i appens madliste, så det er ikke med. ` : `${names} isn’t in the app’s food list, so it’s left out. `) : '';
+  const rest = others.map((x) => ({ ask: x.ask, row: x.row, foods: x.foods.map((f) => f.id) })), one = onePortion(u.foods[0], c.lang);
+  const pick = (foods: Food[], grams?: true): Pick<ModelReply, 'pick'> => ({ pick: { ...so, row: u.row, foods: foods.map((f) => f.id), ...(grams ? { grams, ...(one ? { normal: one.amount } : {}) } : {}), ...(rest.length ? { rest } : {}) } });
+  /** all that is missing, each as one normal portion, on a button */
+  const foods1 = u.ask === 'which' && sameFoods(u).length === 1;
+  const normal = (now?: Parameters<typeof withFood>[1]): Act[] => {
+    const items = open.map((x, i) => { const f = x.foods[0], p = onePortion(f, 'en'); return !i && now ? now : (x.ask === 'grams' || (!i && foods1)) && p ? { foodId: f.id, qty: { amount: 1, unit: 'portion' as const, portionId: p.id }, estimated: true as const } : undefined; });
+    const all = items.every((x) => !!x) ? items.reduce((a, x) => withFood({ ...so, actions: a }, x!), so.actions) : [];
+    return all.length === 1 ? [{ ...all[0], how: 'offer' }] : [];
+  };
+  const grams = (f: Food, intro = ''): ModelReply => {
+    const unit = f.basis === 'ml' ? 'ml' : da ? 'gram' : 'grams', size = one ? `${one.words} ` : '', word = u.row.query.replace(/^(?:some|any|my|the|noget|nogle|lidt|min|mit) /iu, '').toLowerCase();
+    return { ...say(c, `${first}${intro}About how many ${unit}${intro ? '' : ` of ${word}`} was it? ${size}Nothing is logged yet.`, `${first}${intro}Cirka hvor mange ${unit}${intro ? '' : ` ${word}`} var det? ${size}Der er ikke logget noget endnu.`, normal()), ...pick([f], true) };
+  };
+  if (u.ask === 'grams') {
+    if (!first && others.length && others.every((x) => x.ask === 'grams')) {
+      const like = open.slice(0, 2).map((x, i) => `${i ? 150 : 200} g ${x.row.query}`);
+      return { ...say(c, `How much of each? Say it with the amounts, like “${like.join(' and ')}”.`, `Hvor meget af hver? Sig det med mængderne, f.eks. “${like.join(' og ')}”.`, normal()), ...pick(u.foods, true) };
+    }
+    return grams(u.foods[0]);
+  }
+  const foods = sameFoods(u);
+  if (foods.length === 1) {
+    const [f] = foods, p = pickOf(u.row, f, []), has = da ? `Appen har kun “${plainName(f, 'da')}”${kcal(f)}. ` : `The app only has “${plainName(f, 'en')}”${kcal(f)}. `;
+    if (!p.qty || bareCount(p, f)) return grams(f, has);
+    return { ...say(c, `${first}${has}Shall I log that one?`, `${first}${has}Skal jeg logge den?`, normal({ foodId: f.id, qty: p.qty, ...(p.estimated || so.about ? { estimated: true as const } : {}) })), ...pick(foods) };
+  }
+  const list = foods.map((f, i) => `${i + 1}. ${plainName(f, c.lang)}${kcal(f)}`).join('\n');
+  return { ...say(c, `${first}Which “${u.row.query}” was it? Nothing is logged yet.\n${list}`, `${first}Hvilken “${u.row.query}” var det? Der er ikke logget noget endnu.\n${list}`), ...pick(foods) };
+}
 /** Without a key: the one short question that settles it, or what to say instead. Nothing is logged meanwhile. */
 function askBack(c: LocalContext, part: Part, acts: Act[], day: string, said = ''): ModelReply | undefined {
   const u = part.unclear![0];
-  const alone = part.unclear!.length === 1;
   // the answer can come tomorrow: it keeps the meal and the day it would have had now
   const now = day === c.today ? mealAt(c.now, c.tz, c.e.allRecords()) : undefined, meal = part.meal ?? now;
   const actions = acts.map((a) => (a.name === 'log_foods' && !a.meal && a.day === c.today && now ? { ...a, meal: now } : a.name === 'log_activity' ? { ...a, ...practiceDay(c, a) } : a));
-  const pick = (row: FoodRow, foods: Food[], grams?: true): Pick<ModelReply, 'pick'> => ({ pick: { actions, row, foods: foods.map((f) => f.id), ...(grams ? { grams, ...(foods[0].portions[0] ? { normal: foods[0].portions[0].amount } : {}) } : {}), ...(meal ? { meal } : {}), day, said, ...(part.about ? { about: true as const } : {}) } });
-  // "I had a bad day" is not a food nobody knows
-  if (u.ask === 'which' && u.row.dim === 'count' && !u.close && !u.foods.some((f) => isKindOf(f, u.row.query))) return;
-  if (u.ask === 'unknown' && u.row.dim === 'count') return;
-  // "30 g protein" is a number out of a day, not a food
-  if ((u.ask === 'which' || u.ask === 'unknown') && NUTRIENT.test(u.row.query.trim())) return;
-  if (!alone && part.unclear!.every((x) => x.ask === 'grams')) {
-    const names = part.unclear!.map((x) => (x as { row: FoodRow }).row.query), like = names.slice(0, 2).map((x, i) => `${i ? 150 : 200} g ${x}`);
-    return say(c, `How much of each? Say it with the amounts, like “${like.join(' and ')}”.`, `Hvor meget af hver? Sig det med mængderne, f.eks. “${like.join(' og ')}”.`);
+  const open: FoodAsk[] = [], lost: string[] = [];
+  for (const x of part.unclear!) {
+    if (x.ask === 'rest') lost.push(...x.words);
+    else if (x.ask === 'unknown') lost.push(x.row.query);
+    else if (x.ask === 'grams') open.push(x);
+    else if (x.ask === 'which') { const kinds = kindsOf(x.foods, x.row.query); if (kinds.length) open.push({ ...x, foods: kinds }); else lost.push(x.row.query); }
   }
-  if (!alone && (u.ask === 'which' || u.ask === 'grams')) return say(c, 'More than one of those needs a question, so nothing is logged yet. Say one food at a time.', 'Jeg er i tvivl om mere end én af dem, så der er ikke logget noget endnu. Sig én ting ad gangen.');
-  if (u.ask === 'which') {
-    // two with the same numbers are no choice
-    const foods = u.foods.filter((f, i, all) => all.findIndex((g) => g.per100.kcal === f.per100.kcal && g.per100.protein === f.per100.protein && sameSize(u.row, f, g)) === i).slice(0, 3);
-    const list = foods.map((f, i) => `${i + 1}. ${plainName(f, c.lang)}${f.per100.kcal === undefined ? '' : ` (${n(f.per100.kcal, c.lang, 0)} kcal ${c.lang === 'da' ? 'pr.' : 'per'} 100 ${f.basis})`}`).join('\n');
-    return { ...say(c, `Which “${u.row.query}” was it? Nothing is logged yet.\n${list}`, `Hvilken “${u.row.query}” var det? Der er ikke logget noget endnu.\n${list}`), ...pick(u.row, foods) };
-  }
-  if (u.ask === 'grams') return { ...say(c, `About how many ${u.foods[0].basis === 'ml' ? 'ml' : 'grams'} was the ${plainName(u.foods[0], 'en')}? Nothing is logged yet.`, `Cirka hvor mange ${u.foods[0].basis === 'ml' ? 'ml' : 'gram'} var det (${plainName(u.foods[0], 'da')})? Der er ikke logget noget endnu.`), ...pick(u.row, u.foods, true) };
-  if (u.ask === 'unknown') return say(c, `I can’t find “${u.row.query}” in the app’s food list, so nothing is logged. With a Claude key, the Coach can estimate it.`, `Jeg kan ikke finde “${u.row.query}” i appens madliste, så der er ikke logget noget. Med en Claude-nøgle kan Coachen skønne det.`);
-  if (u.ask === 'rest') return say(c, `I couldn’t read “${u.words.join('”, “')}”, so nothing is logged. Say each food with how much, like “2 eggs and 200 g skyr”.`, `Jeg kunne ikke læse “${u.words.join('”, “')}”, så der er ikke logget noget. Sig hver ting med hvor meget, f.eks. “2 æg og 200 g skyr”.`);
+  // "30 g protein" is a number out of a day, not a food; "I had a bad day" is none that nobody knows
+  if ((u.ask === 'which' || u.ask === 'unknown') && (NUTRIENT.test(u.row.query.trim()) || (!open.length && !acts.length && u.row.dim === 'count'))) return;
+  if (open.length || lost.length) return askFood(c, open, lost, { actions, ...(meal ? { meal } : {}), day, said, ...(part.about ? { about: true as const } : {}) });
   if (u.ask === 'weight') return say(c, 'Say the exact number on the scale, like “I weigh 82.5 kg”. Nothing is logged yet.', 'Sig det præcise tal på vægten, f.eks. “jeg vejer 82,5 kg”. Der er ikke logget noget endnu.');
   return say(c, 'That number looks wrong, so nothing is logged. Say it again with the unit, like “500 ml water” or “I weigh 82.5 kg”.', 'Det tal ser forkert ud, så der er ikke logget noget. Sig det igen med enhed, f.eks. “500 ml vand” eller “jeg vejer 82,5 kg”.');
 }
 
+const ROUGH = /^(?:(?:ca\.?|cirka|omkring|måske|vel|nok|vist|det var|jeg tror|about|around|roughly|probably|maybe|like|it was|i think|i['’]d say|only|just|kun|bare)[\s,]+)+/iu, OR_SO = /[\s,]+(?:or so|i think|ish|tror jeg|cirka|ca)$/iu;
+/** "200", "150 g", "2 slices", "a normal one": how much of that food, or nothing when it isn't an amount of it. */
+function amountOf(text: string, f: Food, normal: number | undefined, lifting: boolean): { qty: Quantity; estimated?: true } | undefined {
+  const t = text.trim().replace(OR_SO, ''), plain = t.replace(ROUGH, ''), about = plain !== text.trim() ? { estimated: true as const } : {}, one = onePortion(f, 'en');
+  if (NORMAL.test(plain) && one) return { qty: { amount: 1, unit: 'portion', portionId: one.id }, estimated: true };
+  const m = /^(\d{1,4}(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml)?$/iu.exec(plain), v = m ? Number(m[1].replace(',', '.')) : 0;
+  if (m && (m[2] || (normal ? v >= normal / 8 && v <= normal * 5 : v >= 15 && v <= 1500))) return { qty: { amount: v, unit: m[2]?.toLowerCase() === 'ml' ? 'ml' : m[2] ? 'g' : f.basis }, ...about };
+  // "2" of something that comes in slices: two of them. Between two sets a small number is reps
+  if (m ? !Number.isInteger(v) || !one || v > (lifting ? 3 : 12) : !/^(?:\d|half|an?|one|two|three|four|five|six|en|et|to|tre|fire|fem|seks|halv)(?!\p{L})/iu.test(plain)) return;
+  const row = m ? undefined : parseFood(`${plain} of x1`).rows[0] ?? parseFood(`${plain} skyr`).rows[0], p = m ? undefined : row && pickOf({ ...row, query: f.nameEn ?? f.name }, f, []);
+  if (m) return { qty: { amount: v, unit: 'portion', portionId: one!.id }, estimated: true };
+  return p?.qty && !bareCount(p, f) ? { qty: p.qty, estimated: true } : undefined;
+}
 function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelReply | undefined {
   const open = c.talk.openPick;
   if (!open) return;
   if (text.includes('?')) return;
   const t = text.trim().replace(/[.!\s]+$/u, '');
+  if (c.noKey && NO.test(text)) return say(c, 'Okay, then nothing is logged.', 'Okay, så er der ikke logget noget.');
   // by its place in the list it showed, also when one of them is gone since
-  const listed = open.foods.map((id) => foodAnywhere(id, records, c.now));
-  const foods = listed.filter((f): f is Food => !!f);
-  let food: Food | undefined, qty: Quantity | null | undefined, estimated = false;
+  const listed = open.foods.map((id) => foodAnywhere(id, records, c.now)), rest = (open.rest ?? []).flatMap((x): FoodAsk[] => { const foods = x.foods.flatMap((id) => foodAnywhere(id, records, c.now) ?? []); return foods.length ? [{ ask: x.ask, row: x.row, foods }] : []; });
+  const foods = listed.filter((f): f is Food => !!f), { row: _row, foods: _foods, grams: _grams, normal: _normal, rest: _rest, ...so } = open;
+  const items: Parameters<typeof withFood>[1][] = [], finish = (all: typeof items) => {
+    const actions = all.reduce((a, item) => withFood({ ...so, actions: a }, item), open.actions);
+    return rest.length ? askFood(c, rest, [], { ...so, actions }) : checked(c, records, actions, open.said, open.day);
+  };
   if (open.grams) {
-    const m = /^((?:(?:ca\.?|cirka|omkring|måske|vel|nok|vist|det var|jeg tror|about|around|roughly|probably|maybe|like|it was|i think|i['’]d say)[\s,]+)+)?(\d{1,4}(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml)?(?:[\s,]+(?:or so|i think|ish|tror jeg|cirka|ca))?$/iu.exec(t);
-    if (!m) return;
-    // a bare number is grams when it can be: "8" is no plate of lasagne, and between two sets a number is reps or kilos
-    const g = Number(m[2].replace(',', '.'));
-    if (!m[3] && (live(records, 'session').some((x) => x.state === 'active') || (open.normal && (g < open.normal / 10 || g > open.normal * 5)))) return;
-    food = foods[0]; qty = { amount: g, unit: m[3]?.toLowerCase() === 'ml' ? 'ml' : 'g' }; estimated = !!m[1];
+    const lifting = live(records, 'session').some((x) => x.state === 'active');
+    // "200 and 150" to "How much of each?": in the order they were said
+    const said = rest.length ? t.split(/\s*(?:,(?!\d)|;|\s(?:and|og)\s)\s*/iu).filter(Boolean) : [t], of = [foods[0], ...rest.map((x) => x.foods[0])].slice(0, said.length);
+    if (!foods[0] || said.length > rest.length + 1 || rest.slice(0, said.length - 1).some((x) => x.ask !== 'grams')) return;
+    for (const [i, f] of of.entries()) {
+      const got = amountOf(said[i], f, i ? onePortion(f, 'en')?.amount : open.normal, lifting);
+      if (got) { items.push({ foodId: f.id, ...got }); continue; }
+      // "8" to how many grams of lasagne: asked again, unless it can be a set
+      if (!i && !lifting && c.noKey && /^\d+(?:[.,]\d+)?$/u.test(t)) return { ...say(c, `${t} ${f.basis} can’t be right for ${plainName(f, 'en')}. How many ${f.basis === 'ml' ? 'ml' : 'grams'} was it, about?`, `${t} ${f.basis} kan ikke passe (${plainName(f, 'da')}). Cirka hvor mange ${f.basis === 'ml' ? 'ml' : 'gram'} var det?`), pick: open };
+      return;
+    }
+    rest.splice(0, items.length - 1);
   } else {
     const place = /^(?:(?:the|den|nr\.?|nummer|number)\s+)?(?:(1|first|første|one)|(2|second|anden|two)|(3|third|tredje|three))(?:\s+one)?$/iu.exec(t);
     const words = tokens(t.replace(/^(?:the|den|det|it was|det var)\s+/iu, ''));
-    const fits = place ? [listed[place[1] ? 0 : place[2] ? 1 : 2]].filter((f): f is Food => !!f)
+    // "300 g" to "The app only has this one. Shall I log it?"
+    const much = foods.length === 1 ? amountOf(t, foods[0], onePortion(foods[0], 'en')?.amount, false) : undefined;
+    if (much) return finish([{ foodId: foods[0].id, ...much }]);
+    const fit = foods.length === 1 && accepts(text) ? foods : place ? [listed[place[1] ? 0 : place[2] ? 1 : 2]].filter((f): f is Food => !!f)
       : words.length ? foods.filter((f) => { const own = tokens([f.name, f.nameEn, f.brand, ...(f.words ?? [])].join(' ')); return isNamed(f, t) || words.every((w) => own.includes(w)); }) : [];
-    if (fits.length !== 1) return;
-    food = fits[0];
-    const p = pickOf(open.row, food, []);
-    if (!p.qty || bareCount(p, food)) return askBack(c, { acts: [], unclear: [{ ask: 'grams', row: open.row, foods: [food] }], ...(open.meal ? { meal: open.meal } : {}) }, open.actions, open.day, open.said);
-    qty = p.qty; estimated = p.estimated || !!open.about;
+    if (fit.length !== 1) return;
+    const p = pickOf(open.row, fit[0], []);
+    if (!p.qty || bareCount(p, fit[0])) return askFood(c, [{ ask: 'grams', row: open.row, foods: fit }, ...rest], [], so);
+    items.push({ foodId: fit[0].id, qty: p.qty, ...(p.estimated || open.about ? { estimated: true as const } : {}) });
   }
-  if (!food || !qty) return;
-  const item = { foodId: food.id, qty, ...(estimated ? { estimated: true as const } : {}) };
-  // beside what was said for the same meal, else a meal of its own
-  const beside = open.actions.findIndex((a) => a.name === 'log_foods' && a.day === open.day && a.meal === open.meal);
-  const actions = beside >= 0 ? open.actions.map((a, i) => (i === beside && a.name === 'log_foods' ? { ...a, items: [...a.items, item] } : a))
-    : [...open.actions, { how: 'do' as const, name: 'log_foods' as const, items: [item], ...(open.meal ? { meal: open.meal } : {}), day: open.day }];
-  return checked(c, records, actions, open.said, open.day);
+  return finish(items);
 }
 
-const SLEPT = "(?:(?:i|jeg|i['’]ve|we)\\s+)?(?:(?:have|har|only|just|kun|lige)\\s+)*", HOW_WELL = "(?:\\s+(?:(?:really|so|pretty|very|rigtig|virkelig|meget)\\s+)?(?:bad|badly|terribl[ey]|awful|well|good|great|okay|ok|fine|dårligt|elendigt|godt|fint))?";
-const HOURS = new RegExp(`^${SLEPT}(?:(slept|sov|sovet|got|fik)${HOW_WELL}[\\s,]+(?:(?:for|i|kun|only|about|around|omkring|cirka|ca\\.?)\\s+)*)?(\\d{1,2}(?:[.,]\\d{1,2})?)(\\s+(?:and a half|og en halv))?\\s*(?:h|hrs?|hours?|timers?|time)(?:\\s*(?:and\\s+|og\\s+)?(\\d{1,2})\\s*(?:m|mins?|minutes?|minut(?:ter)?)?)?(\\s+(?:of\\s+)?(?:sleep|søvn))?$`, 'iu');
+const SLEPT = "(?:(?:i|jeg|i['’]ve|we)\\s+)?(?:(?:have|har|only|just|kun|lige|maybe|måske|vist)\\s+)*", HOW_WELL = "(?:\\s+(?:(?:really|so|pretty|very|rigtig|virkelig|meget)\\s+)?(?:bad|badly|terribl[ey]|awful|well|good|great|okay|ok|fine|dårligt|elendigt|godt|fint))?";
+const HOURS = new RegExp(`^${SLEPT}(?:(slept|sov|sovet|got|fik|fået|had|havde)${HOW_WELL}[\\s,]+(?:(?:for|i|kun|only|just|about|around|like|maybe|måske|omkring|cirka|ca\\.?)\\s+)*)?(\\d{1,2}(?:[.,]\\d{1,2})?)(\\s+(?:and a half|og en halv))?\\s*(?:h|hrs?|hours?|timers?|time)(?:\\s*(?:and\\s+|og\\s+)?(\\d{1,2})\\s*(?:m|mins?|minutes?|minut(?:ter)?)?)?(\\s+(?:of\\s+)?(?:sleep|søvn))?$`, 'iu');
 const CLOCK = "(?:kl\\.?\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)?";
 const FROM_TO = new RegExp(`^${SLEPT}(?:(?:slept|sov|sovet)${HOW_WELL}\\s+(?:(?:from|fra)\\s+)?${CLOCK}\\s*(?:to|til|till|until|-|–)\\s*${CLOCK}|(?:went to (?:bed|sleep)|fell asleep|gik i seng|faldt i søvn)\\s+(?:(?:at|around|omkring|cirka)\\s+)*${CLOCK}[\\s,]+(?:(?:and|og)\\s+)?(?:(?:i|jeg)\\s+)?(?:woke(?: up)?|got up|vågnede|stod op)\\s+(?:(?:at|around|omkring|cirka)\\s+)*${CLOCK})$`, 'iu');
 const LAST_NIGHT = whole('last night|tonight|i nat');
@@ -408,8 +462,14 @@ export function localSleep(c: LocalContext, text: string): ModelReply | undefine
     minutes = (to - from + 2880) % 1440;
     if (minutes > 840) minutes -= 720;
   }
-  // a night and never a nap: said in the morning or as last night, or as long as only a night is. The rest is the Coach's to read
-  return minutes >= 180 && minutes <= 840 && (morning || LAST_NIGHT.test(said) || minutes >= 360) ? done(c, [{ how: 'do', name: 'log_sleep', minutes, day: c.today }]) : undefined;
+  // a night and never a nap: said in the morning or as last night, or as long as only a night is. "Only got 5 hours of sleep" is a
+  // short night, whatever the hour (OnePlus, 27 Dec); three hours in the afternoon can be a nap, and so can four beside a night that is there, so those are asked. The rest is the Coach's
+  if (!(minutes >= 60 && minutes <= 840) || /(?<!\p{L})(?:nap|napped|lur|power ?nap)(?!\p{L})/iu.test(text)) return;
+  const night: Act = { how: 'do', name: 'log_sleep', minutes, day: c.today }, known = c.e.allRecords().some((r) => r.kind === 'sleep' && !r.deleted && r.day === c.today);
+  const sure = minutes >= 180 && (morning || LAST_NIGHT.test(said) || (!known && minutes >= (span ? 300 : 240)));
+  if (sure) return done(c, [night]);
+  const long = `${Math.floor(minutes / 60)} ${c.lang === 'da' ? 't' : 'h'}${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
+  return c.noKey ? say(c, `Was that last night? Then I’ll save ${long} of sleep.`, `Var det i nat? Så gemmer jeg ${long} søvn.`, [{ ...night, how: 'offer' }]) : undefined;
 }
 
 /** A report of food, water, weight or sport → what to log, a question, or nothing (the Coach answers). */

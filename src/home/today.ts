@@ -157,6 +157,11 @@ export function weekCount(d: Day): { n: string; l: string } {
   const done = d.t.workouts.filter((w) => d.t.weekOf(w.day) === from).length + d.t.practices.filter((p) => p.sport && !p.partOf && d.t.weekOf(p.day) === from).length;
   return { n: String(done), l: planned >= done && planned ? d.L(`of ${planned} done\nthis week`, `af ${planned} klaret\ni denne uge`) : d.L(done === 1 ? 'session\nthis week' : 'sessions\nthis week', 'pas i\ndenne uge') };
 }
+/** From here on in the evening a training without a time isn't started any more: the home looks at tomorrow. */
+export const LATE = 21.5;
+/** What is still to be trained today, by the one rule the home and the end of the first talk both go by: the talk said "today, tap
+ * Start on Home" at 23:25, and Home said tomorrow (OnePlus, 27 Dec). */
+export const waitsToday = (d: Day): Session | undefined => sessionsOf(d).find((s) => !s.done && !(s.item?.sport && d.real >= s.end) && (s.timed ? s.end > d.real : d.real < LATE));
 /** The next session after today, up to two weeks on. */
 export function nextSession(d: Day): PlannedItem | undefined {
   return d.plan.filter((p) => p.day > d.key).flatMap((p) => p.items).find((i) => i.state === 'planned');

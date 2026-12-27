@@ -60,7 +60,7 @@ export interface Told {
 
 const NB = '\u00a0';
 /** What belongs together stays on one line: "8 reps", "at 15:20", "i dag". */
-export const tie = (s: string) => s.replace(/(\d) (?=\p{L})/gu, `$1${NB}`).replace(/\b(h|t|kl\.) (?=\d)/g, `$1${NB}`).replace(/\b([Ii]) (?=(?:dag|morgen|går|aften|nat)\b)/g, `$1${NB}`);
+export const tie = (s: string) => s.replace(/(\d) (?=\p{L})/gu, `$1${NB}`).replace(/\b(h|t|kl\.|set|sæt|warm-up|opvarmning|of|af) (?=\d)/g, `$1${NB}`).replace(/\b([Ii]) (?=(?:dag|morgen|går|aften|nat)\b)/g, `$1${NB}`);
 /** A day where little fits: "yesterday", "Wed". */
 const shortly = (d: Day, day: string) => (diffDays(d.cal, day) < 2 ? dayName(d, day) : d.L(short(d, day), short(d, day).toLowerCase()));
 /** Nothing new for a week: then the seven bars end with the newest day there is, so many days ago, and not with seven gaps. */

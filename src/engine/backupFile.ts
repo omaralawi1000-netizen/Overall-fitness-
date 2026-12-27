@@ -109,15 +109,24 @@ export function lastTakenBack(actions: readonly Action[], since: number): { file
   return undo && undo.at >= since ? { file: files.get(undo.undoes!)!, undo } : undefined;
 }
 
-/** What taking a file back would do now, asked before it: `title` is the question, `lines` what goes and what stays. */
-export async function askTakeBack(e: Engine, actionId: string): Promise<{ title: string; lines: string[] } | undefined> {
+/** What the Undo of `actionId` does: records that leave, come back, and go back to what they were. The question and the answer both
+ * count from here: it asked about 1,642 records and then said 1,649 (OnePlus, 27 Dec). */
+async function whatMoves(e: Engine, actionId: string) {
   const look = await e.lookAtUndo(actionId);
   if (!look?.planned.changes.length) return undefined;
   const records = new Map(e.allRecords().map((x) => [x.id, x])), live = (id: string) => { const r = records.get(id); return !!r && !r.deleted; };
-  const next = [...look.planned.next.values()], goes = next.filter((r) => r.deleted && live(r.id)).length, back = next.filter((r) => !r.deleted && !live(r.id)).length, as = next.length - goes - back;
+  const next = [...look.planned.next.values()], goes = next.filter((r) => r.deleted && live(r.id)).length, back = next.filter((r) => !r.deleted && !live(r.id)).length;
+  return { look, records, goes, back, as: next.length - goes - back };
+}
+
+/** What taking a file back would do now, asked before it: `title` is the question, `lines` what goes and what stays. */
+export async function askTakeBack(e: Engine, actionId: string): Promise<{ title: string; lines: string[] } | undefined> {
+  const moves = await whatMoves(e, actionId);
+  if (!moves) return undefined;
+  const { look, records, goes, back, as } = moves;
   const stay = stays(look.conflicts, records);
   return {
-    title: goes ? `Take back ${countOf(goes, 'record')}?` : `Take back ${countOf(next.length, 'change')}?`,
+    title: goes ? `Take back ${countOf(goes, 'record')}?` : `Take back ${countOf(back + as, 'change')}?`,
     lines: [
       goes ? `${goes === 1 ? 'It came in with this backup and leaves' : 'They came in with this backup and leave'} this phone. Everything you logged yourself stays.` : 'Everything you logged yourself stays.',
       ...(as || back ? [`${[...(as ? [`${countOf(as, 'record')} ${as === 1 ? 'goes' : 'go'} back to what ${as === 1 ? 'it was' : 'they were'}`] : []), ...(back ? [`${countOf(back, 'record')} the backup took away ${back === 1 ? 'comes' : 'come'} back`] : [])].join(', and ')}.`.replace(/^./, (x) => x.toUpperCase())] : []),
@@ -136,17 +145,16 @@ const stays = (conflicts: readonly { id: string }[] | undefined, records: Map<st
  * lines name it. The plain `engine.undo` stops instead when there is anything like that.
  */
 export async function undoBringIn(e: Engine, actionId: string): Promise<{ r: Result; lines: string[] }> {
-  const r = await e.undo(actionId, { skipConflicts: true });
+  const m = await whatMoves(e, actionId), r = await e.undo(actionId, { skipConflicts: true });
   if (r.status === 'failed') return { r, lines: [r.error!.message] };
   const stayed = stays(r.conflicts, new Map(e.allRecords().map((x) => [x.id, x])));
-  return { r, lines: [r.status === 'saved' ? `Taken back: ${took(r)}.` : 'There was nothing to take back.', ...(stayed ? [`These stayed, because you changed or used them since: ${stayed}.`] : [])] };
+  return { r, lines: [r.status === 'saved' ? `Taken back: ${m?.goes ? countOf(m.goes, 'record') : countOf(r.action!.changes.length, 'change')}.` : 'There was nothing to take back.', ...(stayed ? [`These stayed, because you changed or used them since: ${stayed}.`] : [])] };
 }
-const took = (r: Result) => countOf(r.action!.changes.length, 'record');
 
 /** A file that was taken back, in again just as it was: what the person changed meanwhile stays, and the lines name it. */
 export async function putBackIn(e: Engine, undoId: string): Promise<{ r: Result; lines: string[] }> {
-  const r = await e.undo(undoId, { skipConflicts: true });
+  const m = await whatMoves(e, undoId), r = await e.undo(undoId, { skipConflicts: true });
   if (r.status === 'failed') return { r, lines: [r.error!.message] };
   const stayed = stays(r.conflicts, new Map(e.allRecords().map((x) => [x.id, x])));
-  return { r, lines: [r.status === 'saved' ? `Put back: ${took(r)}.` : 'There was nothing to put back.', ...(stayed ? [`These are as you left them: ${stayed}.`] : [])] };
+  return { r, lines: [r.status === 'saved' ? `Put back: ${m?.back ? countOf(m.back, 'record') : countOf(r.action!.changes.length, 'change')}.` : 'There was nothing to put back.', ...(stayed ? [`These are as you left them: ${stayed}.`] : [])] };
 }

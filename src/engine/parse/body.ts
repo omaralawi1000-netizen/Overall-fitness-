@@ -12,6 +12,8 @@ export type BodyRead<T> = T | { ask: 'range'; value: number; unit: string } | nu
 
 export const GLASS_ML = 250;
 export const BOTTLE_ML = 500;
+/** a big glass is the 40 cl one, a small one half of that; a big bottle is a litre and a half */
+const SIZED = { big: { glass: 400, bottle: 1500 }, small: { glass: 200, bottle: 330 } };
 
 const WATER_WORD = '(?:water|vand)';
 const FILLER = /\b(?:i dag|idag|today|now|nu|i|jeg|just|lige|had|drank|drak|drink|drikker|har|drukket|log|add|tilføj|tilfoej|please|some|noget|lidt|of|af|med|with|a bit of)\b/g;
@@ -32,11 +34,12 @@ export function readWater(text: string): BodyRead<WaterRead> {
     const f = { ml: 1, cl: 10, dl: 100 }[m[2].replace(/^milli.*/, 'ml').replace(/^deci.*/, 'dl') as 'ml'] ?? 1000;
     return water(count(m[1]) * f);
   }
-  m = s.match(new RegExp(`^${AMOUNT}? ?(glass|glasses|glas|bottle|bottles|flaske|flasker) ${WATER_WORD}$`));
+  m = s.match(new RegExp(`^${AMOUNT}? ?(?:(big|large|tall|stort|stor|store)|(small|little|lille|små)?) ?(glass|glasses|glas|bottle|bottles|flaske|flasker) ${WATER_WORD}$`));
   if (m) {
     const k = m[1] === undefined ? 1 : count(m[1]);
-    const bottle = /^(bottle|flaske)/.test(m[2]);
-    return water(k * (bottle ? BOTTLE_ML : GLASS_ML), `${bottle ? 'a bottle' : 'a glass'} counted as ${bottle ? BOTTLE_ML : GLASS_ML} ml`);
+    const bottle = /^(bottle|flaske)/.test(m[4]), size = m[2] ? 'big' : m[3] ? 'small' : undefined;
+    const one = size ? SIZED[size][bottle ? 'bottle' : 'glass'] : bottle ? BOTTLE_ML : GLASS_ML;
+    return water(k * one, `a ${size ? `${size} ` : ''}${bottle ? 'bottle' : 'glass'} counted as ${one} ml`);
   }
   return null;
 }

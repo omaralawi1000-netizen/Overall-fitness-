@@ -48,7 +48,7 @@ let index: Entry[] | undefined;
 export function warmUp(foods: Food[] = allFoods()): void { index = foods.map(entry); }
 
 /** Same word, or one letter off in a word of 5+ letters. */
-function near(a: string, b: string): boolean {
+export function near(a: string, b: string): boolean {
   if (a === b) return true;
   if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;
   let i = 0, j = 0, edits = 0;
@@ -62,10 +62,10 @@ function near(a: string, b: string): boolean {
 
 /** The same word, or its Danish plural or definite form: "bajer"/"bajere", "banan"/"bananer", "æble"/"æbler". */
 const DA_ENDINGS = ['e', 'r', 'er', 'en', 'et', 'ne', 'erne'];
-function same(x: string, t: string): boolean {
+export function same(x: string, t: string): boolean {
   if (x === t) return true;
   const [a, b] = x.length < t.length ? [x, t] : [t, x];
-  return a.length >= 3 && b.startsWith(a) && DA_ENDINGS.includes(b.slice(a.length));
+  return a.length >= 3 && b.startsWith(a) && DA_ENDINGS.includes(b.slice(a.length)) && b !== 'oster';
 }
 
 function fieldScore(f: { fold: string; toks: string[] }, qToks: string[], qFold: string): number {

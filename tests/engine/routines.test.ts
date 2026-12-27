@@ -7,7 +7,7 @@ import type { NewRecord } from '../../src/engine/plan';
 import { logWorkout } from '../../src/engine/logWorkout';
 import { copyExercise, createExercise, deleteExercise, editExercise, MUSCLES, routinesWith } from '../../src/engine/own-exercises';
 import {
-  copyRoutine, createRoutine, deleteRoutine, editRoutine, minutesOf, MUSCLE_WORDS, newItem, resetDay, routineFromWorkout, shorten, suggestName, weekdaysOf, workoutChanges,
+  copyRoutine, createRoutine, deleteRoutine, eachSet, editRoutine, minutesOf, MUSCLE_WORDS, newItem, resetDay, routineFromWorkout, shorten, suggestName, weekdaysOf, workoutChanges,
 } from '../../src/engine/routines';
 import { type Access, buildStarter, type Goal, pickDays, saveStarter } from '../../src/engine/starter';
 import { addExercise, exerciseInfo, lastDone, removeExercise, routineFor, routineList, startRoutine, swapExercise } from '../../src/engine/training';
@@ -487,4 +487,11 @@ describe('the consequence, in words', () => {
     expect((await says((r) => setWeek(r, { ...t, weekly: { 3: 'push', 5: null } })))?.en).toBe('Push on Mondays and Wednesdays and wrestling on Tuesdays at 17:00');
     expect((await says((r) => deleteRoutine(r, { ...t, id: 'pull' })))?.en).toBe('Pull is out of the week');
   });
+});
+
+it('what one set of an exercise is: reps, seconds or metres, and nothing when nobody knows', () => {
+  const it1 = { repMin: 1, repMax: 1 };
+  expect([eachSet({ repMin: 8, repMax: 10 }, 'weightReps'), eachSet({ repMin: 5, repMax: 5 }, 'weightReps')]).toEqual(['8–10', '5']);
+  // a plank keeps "1 rep" from the catalogue, which nobody means
+  expect([eachSet({ ...it1, targetDurationSec: 40 }, 'duration'), eachSet(it1, 'duration'), eachSet({ ...it1, targetDistanceM: 200 }, 'distance')]).toEqual(['40\u00a0s', '', '200\u00a0m']);
 });

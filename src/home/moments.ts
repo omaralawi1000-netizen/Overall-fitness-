@@ -16,7 +16,7 @@ import { loggedName } from '../food/library';
 import { standout } from '../progress/lifts';
 import { nextBare, nextUp } from './running';
 import { activityOf, afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, lunchThenDinner, NEAR_NIGHT, proteinMet, slotName, turn, usualNight } from './say';
-import { cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, minutesTo, nameless, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
+import { LATE, waitsToday, cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, minutesTo, nameless, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
 import { slotOf, steadySlots, usualPractice, type Slot } from './usual';
 
 export type MomentKey = 'morning' | 'lunch' | 'training' | 'dinner' | 'night';
@@ -224,7 +224,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     const when = cap(dayName(d, i.day)), more = i.routine ? routineLine(d, i.routine) : '';
     return { t1: itemName(d, i), t2: [when, more.split(',')[0]].filter(Boolean).join(', '), ...(i.time ? { right: i.time } : {}) };
   };
-  const waiting = today.find((s) => !s.done && !over(s) && (s.timed ? s.end > d.real : d.real < 21.5));
+  const waiting = waitsToday(d);
   /** What comes after a moment that is dealt with. */
   const next = (i: number): Pill => {
     if (waiting && !running) return sessionRow(waiting);
@@ -326,10 +326,12 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       return { ...(eaten.length ? gap : { n: num(d, d.goal!), u: 'g', l: L('protein\nto reach today', 'protein\nat nå i dag') }), pill: ask,
         say: in_ ? [gaveYou(d, in_, protein(inSlot(in_)))] : fuel.length ? fuel.filter(Boolean) : [stillSay || (waiting && !running) ? stillSay || todaySay : s === 'dinner' && comes ? comes : todaySay || L(`Log ${name.toLowerCase()} and your protein counts here.`, `Log ${name.toLowerCase()}, så tæller dit protein her.`)] };
     }
+    // lunch written down at 23:15: no dinner comes after that (OnePlus, 27 Dec), and none after the one that is in
+    const dines = d.real < LATE && !inSlot('dinner').length;
     const say: string[] = here.length ? (k < 0 ? [L(`${name} is logged. ${then} g of protein to go.`, `${name} er logget. ${then} g protein mangler.`), L(`${name} is logged.`, `${name} er logget.`)]
-      : waiting && !running ? (s === 'lunch' ? afterLunch(d, waiting, clockAt(waiting.at), here.includes(blank!) ? 0 : protein(here), then)
+      : waiting && !running ? (s === 'lunch' ? afterLunch(d, waiting, clockAt(waiting.at), here.includes(blank!) ? 0 : protein(here), dines ? then : Infinity)
         : [waiting.timed ? L(`That’s dinner. Next up is ${waiting.text} at ${clockAt(waiting.at)}.`, `Det var aftensmaden. Næste er ${waiting.text} kl. ${clockAt(waiting.at)}.`) : stillSay ? `${L('That’s dinner.', 'Det var aftensmaden.')} ${stillSay}` : L(`That’s dinner. Next up is ${waiting.text}.`, `Det var aftensmaden. Næste er ${waiting.text}.`)])
-        : s === 'lunch' && d.meals.dinner ? lunchThenDinner(d, here.includes(blank!) ? 0 : protein(here), then)
+        : s === 'lunch' && d.meals.dinner && dines ? lunchThenDinner(d, here.includes(blank!) ? 0 : protein(here), then)
           : s === 'lunch' ? [L(`That’s lunch. ${then} g of protein to go.`, `Det var frokosten. ${then} g protein mangler.`)] : afterDinner(d, then, usualLeft(d, 'dinner')))
       : k < 0 ? [eaten.length ? L(`${name} isn’t logged.`, `${name} er ikke logget.`) : L('Nothing logged yet today.', 'Intet logget endnu i dag.')]
         : missed.length ? [missed.length > 1 ? L('Breakfast and lunch aren’t logged yet.', 'Morgenmad og frokost er ikke logget endnu.') : L(`${slotName(d, missed[0])} isn’t logged yet.`, `${slotName(d, missed[0])} er ikke logget endnu.`)]

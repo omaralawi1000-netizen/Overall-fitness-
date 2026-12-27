@@ -10,12 +10,13 @@ import { buildStarter, type StarterAnswers } from '../engine/starter';
 import { WEEKDAY } from '../engine/mergeOld';
 import { weekdayOf } from '../engine/time';
 import { exerciseInfo, exerciseName } from '../engine/training';
-import { weekPlan } from '../engine/week';
 import { dayWord, SPORT_WORDS } from '../engine/week-words';
-import { ANY_DAY, daysOf, daysOff, experienceIn, minutesIn, onlyNo, otherDays, painsIn, placeIn, sportSaid, UNSURE, unwanted } from './first-heard';
+import { ANY_DAY, comesIn, daysOf, daysOff, experienceIn, minutesIn, onlyNo, otherDays, painsIn, placeIn, sportSaid, UNSURE, unwanted } from './first-heard';
 import { QUESTIONS } from './first-questions';
 import type { Met } from './first-talk';
 import type { Env, PlanStep } from './plan-words';
+import { saysSport } from './untrusted';
+import { readDay, waitsToday } from '../home/today';
 
 type Lang = Env['lang'];
 export interface WeekDay { day: string; items: { name: string; time?: string; /** its exercises, and about how long */ more?: string }[] }
@@ -103,23 +104,32 @@ function comingUp(said = ''): string | undefined {
   return up(said.trim().replace(/^(?:(?:yes|yeah|yep|ja|jo)(?!\p{L})[\s,.!]*)?(?:(?:i(?:['’]ve| have)(?: got)?|there(?:['’]s| is)|jeg har|der er)\s+)?/iu, '').replace(/[.\s]+$/u, '')) || undefined;
 }
 
+/** "Build muscle, I also wrestle" is one goal and something they do, which stands in the week above; a match they told with it stands under Coming up. */
+const onlyGoal = (goals: string[]): string[] => goals.map((g) => {
+  const parts = g.split(/\s*[,.;]\s*(?:(?:and|og)\s+)?|\s+(?:and|og)\s+(?=(?:i|jeg)\s)/iu).filter(Boolean), left = parts.filter((p) => !(/^(?:i|jeg)\s/iu.test(p) && (saysSport(p) || comesIn(p)) && !/(?<!\p{L})(?:want|like|need|vil|gerne|skal)(?!\p{L})/iu.test(p)));
+  return left.length && left.length < parts.length ? left.join(', ') : g;
+});
+
 /** All of it, at the end: what their answers led to, from what is saved, and what comes first. */
 export function became(records: AnyRecord[], met: Met | undefined, env: Env): TalkCard {
   const { lang } = env, L = (en: string, da: string) => (lang === 'da' ? da : en), s = settingsIn(records), { kcal, protein } = s?.targets ?? {}, week = weekDays(records, lang, true), said = met?.said ?? {};
-  const next = weekPlan(records, env.today, env.today, 7).find((d) => d.items.some((i) => i.routine)), first = next?.items.find((i) => i.routine)?.routine, today = next?.day === env.today;
+  // today's training only while Home still offers it: late in the evening it is the next one, as on Home
+  const home = readDay(records, env), start = waitsToday(home)?.item?.routine, next = start ? { day: home.key } : home.plan.find((d) => d.day > home.key && d.items.some((i) => i.routine && i.state === 'planned')), first = start ?? home.plan.find((d) => d.day === next?.day)?.items.find((i) => i.routine && i.state === 'planned')?.routine;
   const quiet = records.some((r) => r.kind === 'coachItem' && !r.deleted && r.quietTopic === 'food'), soon = comingUp(said.dates), goal = goalWords(records), pains = painsIn(said.hurt ?? '', true), talk = said.coached;
   const row = (en: string, da: string, v: string | undefined) => (v ? [{ k: L(en, da), v }] : []), when = next && dayWord(next.day, env.today, lang);
   return {
     ...(week ? { week } : {}),
     rows: [
-      ...row('Goal', 'Mål', goal.join(', ')),
+      ...row('Goal', 'Mål', onlyGoal(goal).join(', ')),
       ...row('Food', 'Mad', kcal || protein ? `${[kcal ? `${kcal} kcal` : '', protein ? `${protein} g protein` : ''].filter(Boolean).join(L(' and ', ' og '))} ${L('a day', 'om dagen')}` : quiet ? L('Left alone, as you asked', 'Den lader jeg ligge, som du bad om') : undefined),
       ...row('I look after', 'Jeg passer på', pains.length ? up(list(pains.map((p) => (lang === 'da' ? p.da : p.en)), lang)) : undefined),
       ...row('Reminder', 'Påmindelse', s?.trainAt ? env.mute ? L(`${s.trainAt}, once you let Aven send notifications`, `${s.trainAt}, når du lader Aven sende notifikationer`) : L(`${s.trainAt} on the days you train`, `${s.trainAt} de dage, du træner`) : undefined),
       ...row('Coming up', 'Kommer snart', soon),
       ...row('How I talk', 'Sådan taler jeg', talk && !/^\W*(?:only when|kun når)/iu.test(talk) ? talk : undefined),
     ],
-    end: first && when ? (today ? L(`First up: ${first.name}, today. About ${minutesOf(first)} minutes. Tap Start on Home.`, `Først: ${first.name}, i dag. Cirka ${minutesOf(first)} minutter. Tryk Start på Hjem.`)
+    end: first && when ? (start ? L(`First up: ${first.name}, today. About ${minutesOf(first)} minutes. Tap Start on Home.`, `Først: ${first.name}, i dag. Cirka ${minutesOf(first)} minutter. Tryk Start på Hjem.`)
+      // after midnight, before the day begins
+      : next!.day === env.today ? L(`First up: ${first.name}, today. About ${minutesOf(first)} minutes. It stands ready on Home in the morning.`, `Først: ${first.name}, i dag. Cirka ${minutesOf(first)} minutter. Den står klar på Hjem i morgen tidlig.`)
       : L(`First up: ${first.name}, ${/^[A-Z]/u.test(when) ? `on ${when}` : when}. About ${minutesOf(first)} minutes. It stands ready on Home that day. Until then: rest easy.`, `Først: ${first.name}, ${/^i /u.test(when) ? when : `på ${when}`}. Cirka ${minutesOf(first)} minutter. Den står klar på Hjem den dag. Indtil da: slap af.`))
       : L('Next: put your program in under Train, Routines. Then your week fills itself.', 'Nu mangler kun dit program: læg det ind under Træn, Programmer. Så fylder ugen sig selv.'),
   };

@@ -15,7 +15,7 @@ import { goalView, goalWeight } from '../progress/goals';
 import type { Practice, Workout } from '../progress/read';
 import { HEALTH_GOALS } from './numbers';
 import type { Press } from './moments';
-import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, NUMBERS, onDay, planOn, routineLine, sessionsOf, shortDate, span, sportWord, weekCount, weekday, type Day } from './today';
+import { LATE, cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, num, NUMBERS, onDay, planOn, routineLine, sessionsOf, shortDate, span, sportWord, weekCount, weekday, type Day } from './today';
 import { NEAR_NIGHT } from './say';
 import { usualMinutes, usualPractice } from './usual';
 
@@ -99,7 +99,7 @@ export function week(d: Day): Week {
   const next = nextSession(d), then = next ? L(`${itemName(d, next)} ${onDay(d, next.day)}${next.time && dayName(d, next.day) === L('today', 'i dag') ? ` at ${next.time}` : ''}.`, `${itemName(d, next)} ${onDay(d, next.day)}.`) : '';
   const words = (n: number) => NUMBERS[d.lang][n] ?? String(n);
   // "today at 18:30" only while that is still to come
-  const open = !first ? '' : !first.timed ? (d.real < 21.5 ? L(`${first.name} today.`, `${first.name} i dag.`) : L(`${first.name} is still open.`, `${first.name} mangler stadig.`))
+  const open = !first ? '' : !first.timed ? (d.real < LATE ? L(`${first.name} today.`, `${first.name} i dag.`) : L(`${first.name} is still open.`, `${first.name} mangler stadig.`))
     : d.real < first.at ? L(`${first.name} today at ${clockAt(first.at)}.`, `${first.name} i dag kl. ${clockAt(first.at)}.`) : L(`${first.name} ${d.real < first.end ? 'since' : 'was at'} ${clockAt(first.at)}.`, `${first.name} ${d.real < first.end ? 'siden' : 'var'} kl. ${clockAt(first.at)}.`);
   const head = plan.pause ? L('Your plan waits until you’re back.', 'Din plan venter, til du er tilbage.') : open ? open
     : of >= done && of ? L(`${words(done)} of ${words(of).toLowerCase()} done this week.`, `${words(done)} af ${words(of).toLowerCase()} klaret i denne uge.`) : done ? L(`${words(done)} done this week.`, `${words(done)} klaret i denne uge.`) : '';
@@ -195,7 +195,7 @@ function move(d: Day): Card {
     : late(d) ? (left > 0 ? L(`${on} ended ${num(d, left)} steps under your goal.`, `${on} endte ${num(d, left)} skridt under målet.`) : L(`You reached your goal on ${on}.`, `Du nåede dit mål ${onDay(d, d.key)}.`))
       : left <= 0 ? L('You’ve reached your goal today.', 'Du har nået dit mål i dag.')
         // nobody is sent for a walk at bedtime
-        : d.real >= 21.5 ? L(`${num(d, left)} steps short of your goal today.`, `${num(d, left)} skridt fra målet i dag.`) : left <= 4000 ? L(`A ${walk} minute walk gets you to your goal.`, `En gåtur på ${walk} minutter får dig i mål.`) : L(`${num(d, left)} steps to go today.`, `${num(d, left)} skridt igen i dag.`);
+        : d.real >= LATE ? L(`${num(d, left)} steps short of your goal today.`, `${num(d, left)} skridt fra målet i dag.`) : left <= 4000 ? L(`A ${walk} minute walk gets you to your goal.`, `En gåtur på ${walk} minutter får dig i mål.`) : L(`${num(d, left)} steps to go today.`, `${num(d, left)} skridt igen i dag.`);
   return { ...base, ...(all.days.length || now !== null ? {} : { go: { act: 'open', tab: 'health' } }), v: now === null ? L('No steps', 'Ingen skridt') : num(d, now), s: now === null ? (known.length ? L('today, so far', 'i dag indtil nu') : L('from your watch yet', 'fra dit ur endnu')) : late(d) ? L(`on ${on}`, onDay(d, d.key)) : L(`Goal ${num(d, goal)}`, `Mål ${num(d, goal)}`), say: [say],
     rows: [...(steps[5] !== null ? [[cap(dayName(d, addDays(d.key, -1))), num(d, steps[5])] as [string, string]] : []), ...(known.length > 1 ? [[L(`Average, ${known.length} days`, `Snit, ${known.length} dage`), num(d, Math.round(mean(known)))] as [string, string]] : []),
       ...(metres ? [[late(d) ? L(`Walked on ${on}`, `Gået ${onDay(d, d.key)}`) : L('Walked today', 'Gået i dag'), miles ? `${num(d, metres / 1609.34, 1)} mi` : `${num(d, metres / 1000, 1)} km`] as [string, string]] : [])] };

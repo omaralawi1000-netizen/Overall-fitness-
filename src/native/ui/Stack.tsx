@@ -7,7 +7,7 @@
 // in, and what is on it comes as soon as it is ready.
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, makeMutable, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { projection } from '../../motion/physics';
@@ -19,6 +19,10 @@ import { Screen } from './Screen';
 const UNDER = 0.3;
 /** Content that is ready this soon is simply there, before the page has come in far enough to be seen empty; later it fades up. */
 const AT_ONCE_MS = 90, FADE_MS = 160;
+
+/** Where the left edge of the first pushed page is, from the left of the screen: the home draws its own bar and slides away under that
+ * page, so the app's bar shows only where the page already lies (ui/TabBar). Far out while there is none. */
+export const FAR = 10_000, pageEdge = makeMutable(FAR);
 
 /** The tabs (`base`) with every pushed page over them. */
 export function Stack({ base }: { base: ReactNode }) {
@@ -34,7 +38,7 @@ export function Stack({ base }: { base: ReactNode }) {
     <View style={{ flex: 1 }}>
       <Under x={stack.length ? offsets[stack[0].id] : undefined} width={width}>{base}</Under>
       {stack.map((p, i) => (
-        <Page key={p.id} id={p.id} width={width} top={p === top} going={going.includes(p.id)} onGoing={() => setGoing((g) => [...g.filter((x) => stack.some((q) => q.id === x)), p.id])} onOffset={(x) => setOffsets((o) => (o[p.id] === x ? o : { ...o, [p.id]: x }))}>
+        <Page key={p.id} id={p.id} first={i === 0} width={width} top={p === top} going={going.includes(p.id)} onGoing={() => setGoing((g) => [...g.filter((x) => stack.some((q) => q.id === x)), p.id])} onOffset={(x) => setOffsets((o) => (o[p.id] === x ? o : { ...o, [p.id]: x }))}>
           <Under x={under(i)} width={width}><Content page={p} /></Under>
         </Page>
       ))}
@@ -95,12 +99,14 @@ function Soon({ children }: { children: ReactNode }) {
   );
 }
 
-function Page({ id, width, top, going, onGoing, onOffset, children }: { id: number; width: number; top: boolean; /** on its way out: what it no longer covers answers again */ going: boolean; onGoing: () => void; onOffset: (x: SharedValue<number>) => void; children: ReactNode }) {
+function Page({ id, first, width, top, going, onGoing, onOffset, children }: { id: number; first: boolean; width: number; top: boolean; /** on its way out: what it no longer covers answers again */ going: boolean; onGoing: () => void; onOffset: (x: SharedValue<number>) => void; children: ReactNode }) {
   const x = useSharedValue(width);
   const start = useSharedValue(0);
   const leaving = useSharedValue(false);
   const dragged = useSharedValue(false);
   useEffect(() => { onOffset(x); x.value = withSpring(0, springs.push); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useAnimatedReaction(() => x.value, (at) => { if (first) pageEdge.value = Math.max(0, at); }, [first]);
 
   const out = (velocity: number) => {
     'worklet';

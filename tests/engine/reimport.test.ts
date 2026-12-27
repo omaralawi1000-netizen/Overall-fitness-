@@ -5,7 +5,7 @@
 import fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { exportBackup, parseBackup, previewRestore, restore } from '../../src/engine/backup';
-import { bringIn, readBackupFile, undoBringIn } from '../../src/engine/backupFile';
+import { askTakeBack, bringIn, readBackupFile, undoBringIn } from '../../src/engine/backupFile';
 import { Engine } from '../../src/engine/engine';
 import { dryRun, mapOld, runImport } from '../../src/engine/importOld';
 import type { AnyRecord } from '../../src/engine/model';
@@ -570,8 +570,9 @@ describe('random histories in both apps', () => {
           expect(r.status).toBe(p.writes ? 'saved' : 'noop');
           expect((await bring(e, file(w), at())).r.status).toBe('noop');
           if (s.do === 'importAndUndo' && r.action) {
-            const back = await undoBringIn(e, r.action.id);
-            expect(back.lines).toEqual([`Taken back: ${back.r.action!.changes.length} record${back.r.action!.changes.length === 1 ? '' : 's'}.`]);
+            // the answer counts what the question counted
+            const asked = await askTakeBack(e, r.action.id), back = await undoBringIn(e, r.action.id);
+            expect(back.lines).toEqual([`${asked!.title.replace('Take back', 'Taken back:').replace('?', '.')}`]);
             expect(contents(e.allRecords())).toEqual(all);
           } else base = { ...w };
         } else if (s.do === 'olderFile') {

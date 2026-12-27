@@ -1,6 +1,6 @@
 // Your data: bring a backup in, save one out, and the automatic daily copy (on the You tab, and in the Lab). Everything
 // real is in the engine (src/engine/backupFile.ts) and src/native/data/; this file is only the buttons, in the app's look.
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useContext, useEffect, useReducer, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { TYPE, useLook } from '../../ui/theme';
 import type { Engine } from '../../../engine/engine';
@@ -12,6 +12,7 @@ import { folderLabel } from '../../../engine/autoBackup';
 import { deviceTz, momentWords } from '../../../engine/time';
 import { countOf } from '../../../engine/units';
 import { Press } from '../../ui/Press';
+import { Reveal } from '../../ui/scroll';
 
 /** how long the last file brought in is still named here, with its Undo, when the page is opened again */
 const NAMED_MS = 7 * 86_400_000;
@@ -29,6 +30,9 @@ export function DataCard() {
   // a new choice drops the old preview at once, and only the latest choice may show one (Codex, 3 Dec: a slow second
   // choice left the first one's "Bring it in" on screen, and it brought in the first file)
   const choice = useRef(0);
+  // the question, and a preview, come up at the end of the page: their buttons lay behind the bar at the bottom (OnePlus, 27 Dec)
+  const choices = useRef<ComponentRef<typeof View>>(null), reveal = useContext(Reveal);
+  const inSight = () => { requestAnimationFrame(() => reveal?.(choices)); };
   const clear = () => { setPlan(null); setLines([]); setAsk(null); return ++choice.current; };
   const choose = (load: () => Promise<BackupPlan | null>) => {
     if (busy) return;
@@ -81,7 +85,7 @@ export function DataCard() {
       )}
       {/* the choice first, the details under it: a long list must never push "Bring it in" off the screen */}
       {plan && !busy && (
-        <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View ref={choices} collapsable={false} onLayout={inSight} style={{ flexDirection: 'row', gap: 10 }}>
           <Press label="Bring it in" onPress={() => { if (e) void bringFileIn(e, plan); }} style={styles.button}><Text style={styles.buttonText}>Bring it in</Text></Press>
           <Press label="Cancel" onPress={clear} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Cancel</Text></Press>
         </View>
@@ -90,14 +94,14 @@ export function DataCard() {
       {/* never beside another file's preview: Undo must be about the lines it stands with */}
       {/* the question stands where Undo was and its buttons under it, so a second tap in the same place answers nothing */}
       {ask && !plan && !busy && (
-        <>
+        <View ref={choices} collapsable={false} onLayout={inSight} style={{ gap: 10 }}>
           <Text accessibilityLiveRegion="polite" style={styles.h}>{ask.title}</Text>
           {ask.lines.map((l, i) => <Text key={i} style={styles.small}>{l}</Text>)}
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Press label="Keep it" onPress={clear} style={styles.button}><Text style={styles.buttonText}>Keep it</Text></Press>
             <Press label="Take it back" onPress={() => { clear(); if (e) void takeFileBack(e, ask.id); }} style={[styles.button, styles.quiet]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Take it back</Text></Press>
           </View>
-        </>
+        </View>
       )}
       {last && !ask && !plan && !busy && (
         <>

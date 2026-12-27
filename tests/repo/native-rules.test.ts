@@ -28,7 +28,14 @@ describe('the phone app', () => {
     expect(bad, 'put pointerEvents="none" on the View around it').toEqual([]);
   });
 
-  // t() empties the places it gets no words for, so a replace afterwards finds nothing: the key card said “” (27 Dec)
+  // a sentence with a place in it came out with a hole: the key card said “”, the backup “train at  came along” (both 27 Dec)
+  it('says every sentence that has a place for a word with that word', () => {
+    const open = new Set(['src/native/coach/session.ts', 'src/coach/words.ts'].flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(\w+): (['"`])(?:(?!\2).)*\{\w+\}(?:(?!\2).)*\2/g)].map((m) => m[1])));
+    expect(open.has('broughtRemind') && open.has('keyThen')).toBe(true);
+    const bad = [...files('src/native'), 'src/app/coach.ts'].flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\bt\('(\w+)'\)/g)].filter((m) => open.has(m[1])).map((m) => `${f}: ${m[1]}`));
+    expect(bad).toEqual([]);
+  });
+
   it('gives a sentence its words inside t(), never afterwards', () => {
     const bad = files('src/native').filter((f) => /\bt\([^()]*\)\.replace\(\s*['"`/]\\?\{/.test(readFileSync(f, 'utf8')));
     expect(bad).toEqual([]);

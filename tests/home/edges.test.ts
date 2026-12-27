@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AnyRecord } from '../../src/engine/model';
 import { homeDay } from '../../src/home/home';
 import { writes } from '../../src/home/press';
+import { readDay, waitsToday } from '../../src/home/today';
 import { at, food, full, plan, practice, pull, push, rec, routine, settings, TZ, workout } from './log';
 
 const read = (records: AnyRecord[], now: number) => homeDay(records, { now, tz: TZ, lang: 'en' });
@@ -91,5 +92,18 @@ describe('a routine that is only half made', () => {
     const did = [settings(), pull, push, plan(), ...workout(17, 15, 'Pull', 'r-pull', { 'barbell-row': [64, 8] })];
     expect(words(did, at(17, 21))).toContain('Push');
     expect(on(did, at(17, 21)).pill!.b?.act).not.toBe('start');
+  });
+});
+
+describe('late in the evening', () => {
+  it('a lunch at eleven at night has no dinner left to cover the rest', () => {
+    const said = (h: number) => words([settings(), ...often([12, 13, 14, 15, 16], 19, 0, 'dinner', 'Beef and potatoes', 96), food(17, h, 10, 'lunch', 'Chicken and rice', 54)], at(17, h, 15));
+    expect(said(12)).toContain('Dinner covers the rest');
+    expect(said(23)).not.toContain('Dinner covers');
+  });
+  it('a workout nobody started waits for today until half past nine, and no longer', () => {
+    const plain = [settings(), pull, push, plan({ weekly: { 4: 'r-pull', 5: 'r-push' }, activities: {}, sportTimes: {} })];
+    expect(waitsToday(readDay(plain, { now: at(17, 21, 20), tz: TZ, lang: 'en' }))?.item?.routine?.name).toBe('Pull');
+    expect(waitsToday(readDay(plain, { now: at(17, 21, 40), tz: TZ, lang: 'en' }))).toBeUndefined();
   });
 });

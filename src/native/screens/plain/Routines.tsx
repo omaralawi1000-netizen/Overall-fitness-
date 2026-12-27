@@ -1,6 +1,6 @@
 // Plain: your routines, and one opened: rename, exercises with their sets, reps and rest, order, swap, add, copy, delete
 // (docs/week.md, "Routines").
-import { copyRoutine, createRoutine, deleteRoutine, editRoutine, minutesOf, weekdaysOf, type RoutineEdit } from '../../../engine/routines';
+import { copyRoutine, createRoutine, deleteRoutine, eachSet, editRoutine, minutesOf, weekdaysOf, type RoutineEdit } from '../../../engine/routines';
 import type { Routine, RoutineItem } from '../../../engine/model';
 import { exerciseInfo, exerciseName, routineList } from '../../../engine/training';
 import { parseNum } from '../../../engine/units';
@@ -57,8 +57,7 @@ export function RoutinePage({ id }: { id: string }) {
     <Screen title={r.name} back>
       <Note>{line(r)}</Note>
       <Rows empty={L('Nothing in it yet.', 'Der er intet i det endnu.')} items={r.items.map((it, i) => {
-        const x = exerciseInfo(it.exerciseId, d.records), name = exerciseName(x, d.lang), reps = [...new Set([it.repMin, it.repMax].filter((x) => x !== undefined))].join('–');
-        const what = x.logType === 'duration' || x.logType === 'distance' ? (it.targetDurationSec ? `${it.targetDurationSec} s` : '') : reps;
+        const x = exerciseInfo(it.exerciseId, d.records), name = exerciseName(x, d.lang), what = eachSet(it, x.logType);
         return { key: it.id, label: name, sub: [turn(i) ? L('in turn with the next', 'på skift med den næste') : '', it.warmupSets ? `${it.warmupSets} ${L('warm-up', 'opvarmning')}` : '', it.restSec === undefined ? '' : `${L('rest', 'pause')}\u00a0${it.restSec}\u00a0s`, it.note ?? ''].filter(Boolean).join(' · '), value: [known(it.workingSets), what].filter(Boolean).join(' × ') || undefined, onPress: () => openMenu({ title: name, items: [
           { label: L('Sets, reps and rest', 'Sæt, gentagelser og pause'), stays: true, onPress: () => numbers(d, r, it) },
           ...(i > 0 ? [{ label: L('Move up', 'Flyt op'), onPress: () => editOrSay(id, { do: 'move', itemId: it.id, to: i - 1 }) }] : []),

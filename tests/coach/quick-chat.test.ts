@@ -182,7 +182,7 @@ describe('weighed raw or cooked, in one tap', () => {
 
 describe('a line that isn’t finished', () => {
   it.each(['200 g skyr and', '200 g skyr og', 'skyr with', '200 g skyr,', 'I had 200 g of', 'two eggs and a', 'skyr and 100 g', 'rugbrød med', '200 g skyr and…'])('waits: %s', (t) => expect(unfinished(t)).toBe(true));
-  it.each(['200 g skyr', 'skyr 200 g', 'I weigh 82', '92.5 x 6', '6 reps', '80 kg for 8', 'skyr and bananas', 'wrestling 90 min', 'jeg vejer 82 kg', 'what can I eat?', 'rice 200', '3 æg', 'skyr, banan 120 g'])('goes: %s', (t) => expect(unfinished(t)).toBe(false));
+  it.each(['200 g skyr', 'skyr 200 g', 'I weigh 82', '92.5 x 6', '6 reps', '80 kg for 8', 'skyr and bananas', 'wrestling 90 min', 'jeg vejer 82 kg', 'what can I eat?', 'rice 200', '3 æg', 'skyr, banan 120 g', '3 sets of bench at 75 kilos, 8 8 and 7', 'failed at 7 with 85', '3 x 8 at 75'])('goes: %s', (t) => expect(unfinished(t)).toBe(false));
 });
 
 describe('"Again?"', () => {

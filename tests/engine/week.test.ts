@@ -5,7 +5,7 @@ import type { ActivityType, AnyRecord, Plan } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { finishSession, startSession } from '../../src/engine/workout';
 import {
-  addExtra, caughtUp, after, didNotTrain, type DayPlan, doInstead, type Edit, firstWeek, importedWeek, move, nextInRotation, notLogged, pause, type PlannedItem, type Refused, resume, routineFor, setDay, setRotation, setSport, setSportTime, setWeek, skip, swapDays, dayPlan, weekPlan, whichOne,
+  addExtra, caughtUp, after, didNotTrain, type DayPlan, doInstead, type Edit, firstWeek, fromThePlan, importedWeek, move, nextInRotation, notLogged, pause, type PlannedItem, type Refused, resume, routineFor, setDay, setRotation, setSport, setSportTime, setWeek, skip, swapDays, dayPlan, weekPlan, whichOne,
 } from '../../src/engine/week';
 import { deleteRoutine, editRoutine } from '../../src/engine/routines';
 import { addDays } from '../../src/engine/time';
@@ -1071,4 +1071,15 @@ it('"Your week" opens on the first week with a plan in it, and on this one whene
   expect(firstWeek(all(), SUN)).toBe(MON);
   // a plan that has been there a while, on any day of the week
   const b = await week(SUN); for (const d of [MON, WED, SUN]) expect(firstWeek(b.e.allRecords(), d)).toBe(MON);
+});
+
+it('"Your week" begins at the first day the plan has something to say about', async () => {
+  // made on a Tuesday: Monday is over and was never part of it. From another Monday on it is the whole week again
+  const a = await week(TUE, false), all = () => a.e.allRecords(), shown = (today: string, from = MON) => fromThePlan(weekPlan(all(), from, today, 7), today).map((d) => d.day);
+  expect(shown(TUE)).toHaveLength(7); // no plan at all: nothing is hidden, so there is something to tap
+  const made = setWeek(all(), { today: TUE, weekly: { 3: 'pull', 5: 'legs' } });
+  if (!('ops' in made)) throw new Error('no week');
+  await a.e.commit({ type: 'week.change', label: 'x', source: 'tap', ops: made.ops });
+  expect([shown(TUE)[0], shown(TUE).length]).toEqual([TUE, 6]);
+  expect([shown(MON2, MON2)[0], shown(MON2, MON2).length]).toEqual([MON2, 7]);
 });

@@ -135,7 +135,8 @@ export function plainName(f: Food, lang: 'en' | 'da' = 'en'): string {
   const [first, ...more] = foodName(f, lang).split(/,\s+/u), eaten = /frugt(?!-)|bær|nødder|æg/iu.test(f.group ?? '') || (f.state !== 'raw' && /^$|grønt|grøntsager/iu.test(f.group ?? ''));
   const kept = more.filter((x) => !TABLE_WORDS.test(x) && !(/^(?:raw|rå|råt)$/iu.test(x) && eaten) && !(/^(?:eggs?|æg)$/iu.test(first) && /chicken|hens|høne|høns/iu.test(x)));
   const two = [first, ...kept.slice(0, 2)].join(', ');
-  return two.length <= 34 ? two : [first, ...kept.slice(0, 1)].join(', ');
+  // a bracket cut in the middle goes: "Peanuts, (jordnød"
+  return (two.length <= 34 ? two : [first, ...kept.slice(0, 1)].join(', ')).replace(/,?\s*\([^)]*$/u, '');
 }
 /** The same for a logged food, which is saved under the name the food had. */
 export const loggedName = (r: Pick<FoodLog, 'name' | 'foodRef'>, lang: 'en' | 'da' = 'en') => {

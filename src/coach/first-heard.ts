@@ -89,6 +89,10 @@ export function experienceIn(level: string): StarterAnswers['experience'] {
   return years > 3 || (years === 3 && /more|mere|over/iu.test(level)) ? 'experienced' : 'some';
 }
 /** "I've lifted for two years", "never been in a gym": told while something else was asked. */
+/** "wrestling, and I have a match on 16 January" → "I have a match on 16 January": what comes up, told before it was asked. Only with
+ * its date: a match every Sunday is the week, not a date. */
+export const comesIn = (text: string) => text.split(/[.!?;\n]+(?:\s|$)|,\s+(?:(?:and|but|og|men)\s+)?|\s(?:and|but|og|men)\s+(?=(?:i|we|there|jeg|vi|der)(?!\p{L}))/iu).find((x) => /(?<!\p{L})(?:match(?:es)?|games?|tournaments?|competitions?|meet|race|marathon|exams?|trip|holiday|vacation|surgery|wedding|kamp|stævne|turnering|konkurrence|løb|eksamen|rejse|ferie|operation|bryllup)(?!\p{L})/iu.test(x)
+  && /(?<!\p{L})(?:jan|feb|mar|apr|maj|may|jun|jul|aug|sep|sept|oct|okt|nov|dec|des)(?:\p{L}{2,7})?(?!\p{L})|\d{1,2}[/.]\d{1,2}|(?:next|in \p{L}+|in \d+|næste|om \p{L}+|om \d+) (?:weeks?|months?|uger?|måneder?|måned)(?!\p{L})/iu.test(x))?.trim();
 export const levelTold = (text: string) => text.split(/[.!?;\n]/u).find((x) => /never (?:really )?(?:lift|train|been (?:in|to) a gym|done weights)|aldrig (?:rigtig )?(?:styrke)?trænet/iu.test(x) || (/lift|train|styrke|træn|gym/iu.test(x) && /(?<!\p{L})(?:\d{1,2}|a|one|two|three|four|five|many|et|to|tre|fire|fem|mange)\s+(?:years?|months?|års?|måneder)(?!\p{L})/iu.test(x) && !/ago|siden|used to/iu.test(x)))?.trim();
 
 const COMPLAINS = /hurt|pain|injur|(?<!\p{L})sore|ache|aching|not (?:so |too |that |really )?(?:great|good)|n['’]t (?:so |too |that )?(?:great|good)|(?<!\p{L})bad(?!\p{L})|stiff|trouble|problem|surgery|operat|torn|weak|clicks|because of my|på grund af mi[tn]|(?<!\p{L})ondt|(?<!\p{L})øm|smert|skad|drille|dårlig|ikke (?:så |for )?god|stiv|slidt|knæk/iu;

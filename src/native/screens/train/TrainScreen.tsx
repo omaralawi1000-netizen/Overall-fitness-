@@ -8,6 +8,7 @@ import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanim
 import type { Routine, Session } from '../../../engine/model';
 import { dayKeyAt, diffDays } from '../../../engine/time';
 import { exerciseInfo, exerciseName, lastDone, routineFor, routineList, tally } from '../../../engine/training';
+import { eachSet } from '../../../engine/routines';
 import { plannedPractices } from '../../../engine/logActivity';
 import { sessionDay } from '../../../engine/workout';
 import { Icon } from '../../ui/Icon';
@@ -42,6 +43,7 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
   const C = useC();
   const s = useStyles(mk, C);
   const names = r.items.map((it) => exerciseName(exerciseInfo(it.exerciseId, d.records), d.lang));
+  const each = r.items.map((it) => eachSet(it, exerciseInfo(it.exerciseId, d.records).logType));
   // every set to do, the warm-ups too: the same number the workout counts
   const sets = r.items.reduce((n, it) => n + it.warmupSets + it.workingSets, 0);
   const ink = { color: look.ink.ink }, soft = { color: look.ink.soft };
@@ -65,7 +67,7 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
               {r.items.map((it, i) => (
                 <View key={it.id} style={s.exRow}>
                   <Text style={[s.exName, ink]} numberOfLines={1}>{names[i]}</Text>
-                  <Text style={[s.exSets, NUM, soft]}>{it.warmupSets ? `${it.warmupSets} ${L('warm-up', 'opvarmning')} + ` : ''}{it.workingSets} × {it.repMin === it.repMax ? it.repMin : `${it.repMin}–${it.repMax}`}</Text>
+                  <Text style={[s.exSets, NUM, soft]}>{it.warmupSets ? `${it.warmupSets} ${L('warm-up', 'opvarmning')} + ` : ''}{each[i] ? `${it.workingSets} × ${each[i]}` : nSets(it.workingSets, d.lang)}</Text>
                 </View>
               ))}
             </View>

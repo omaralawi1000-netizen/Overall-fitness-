@@ -104,7 +104,8 @@ describe('taking a backup back', () => {
     await a.e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: y.id }, water('new', 100)] });
     const before = contents(live(f.e)), id = await bring(f, backupText(await exportBackup(a.e)));
     expect(await askTakeBack(f.e, id)).toEqual({ title: 'Take back 1 record?', lines: [expect.any(String), '1 record goes back to what it was, and 1 record the backup took away comes back.'] });
-    await undoBringIn(f.e, id);
+    // the answer counts what the question counted, not all that moved (OnePlus, 27 Dec: 1,642 asked, 1,649 said)
+    expect((await undoBringIn(f.e, id)).lines[0]).toBe('Taken back: 1 record.');
     expect(contents(live(f.e))).toEqual(before);
     expect(lastTakenBack(f.e.actions(), 0)?.file.id).toBe(id);
   });

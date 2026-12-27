@@ -322,6 +322,13 @@ export function firstWeek(records: AnyRecord[], today: string): string {
   return next < 0 ? from : addDays(from, 7 * (1 + Math.floor(next / 7)));
 }
 
+/** The days "Your week" shows: from the first one the plan has anything to say about. A plan made on a Sunday that is a training day had six
+ * days of "No plan yet" above it (OnePlus, 27 Dec). All of them when there is no plan at all, or something was done before it. */
+export function fromThePlan(days: DayPlan[], today: string): DayPlan[] {
+  const at = days.findIndex((d) => d.day >= today || d.state !== 'none' || d.items.length || d.unplanned.length);
+  return at > 0 && days.slice(at).some((d) => d.state !== 'none') ? days.slice(at) : days;
+}
+
 /**
  * Planned sessions of the last `days` days with nothing logged, newest first: unknown, not missed. One done on another day
  * without being moved (Monday's Pull on Tuesday, or Friday's on Thursday: three days beside it, or later that week) is not

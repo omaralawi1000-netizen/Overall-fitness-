@@ -16,6 +16,9 @@ const live = (records: AnyRecord[], id: string) => records.find((r): r is Routin
 // ── one exercise in a routine ────────────────────────────
 
 const whole = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)));
+/** What one set of it is: "8–10", "40 s", "200 m"; nothing when it isn't known. A plank said "2 × 1", which is its reps (OnePlus, 27 Dec). */
+export const eachSet = (it: Pick<RoutineItem, 'repMin' | 'repMax' | 'targetDurationSec' | 'targetDistanceM'>, logType: string): string =>
+  (logType === 'duration' || logType === 'distance' ? (it.targetDurationSec ? `${it.targetDurationSec}\u00a0s` : it.targetDistanceM ? `${it.targetDistanceM}\u00a0m` : '') : [...new Set([it.repMin, it.repMax].filter((x) => x !== undefined))].join('–'));
 export type ItemNumbers = Partial<Pick<RoutineItem, 'warmupSets' | 'workingSets' | 'repMin' | 'repMax' | 'restSec' | 'targetDurationSec' | 'targetDistanceM'>>;
 
 /** Sane numbers on an item. A rep range that would turn round moves its other end along. */

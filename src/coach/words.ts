@@ -39,8 +39,9 @@ export const CHAT_WORDS = {
 };
 export type ChatWord = keyof typeof CHAT_WORDS.en;
 
-/** `{name}` in a phrase replaced by its value */
-export const fill = (s: string, v: Record<string, string | number> = {}) => s.replace(/\{(\w+)\}/g, (_, n) => String(v[n] ?? ''));
+/** `{name}` in a phrase replaced by its value. One without a value stays as it is: a hole in a sentence (“train at  came along”, 27 Dec) is
+ * read past in a test, and `{at}` is not */
+export const fill = (s: string, v: Record<string, string | number> = {}) => s.replace(/\{(\w+)\}/g, (whole, n) => (n in v ? String(v[n] ?? '') : whole));
 
 /** what an offered change would do, from the label it gets once done: "changed water 500 → 250 ml" is "Change water …" until he taps */
 const TO_DO: [RegExp, string][] = [
