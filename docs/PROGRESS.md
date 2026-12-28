@@ -23,7 +23,8 @@ Every fix from the round before held on the OnePlus. Six new finds, all worked t
 - **"Another one"** is "same again", never the drink called ONE.
 - **An everyday word is never a shop's product.** About 385 everyday words were tried in both languages: 11 landed on a brand, now none. A product whose whole name is everyday words is asked about with its maker's name; "Snickers" or the maker's name still logs it. Eleven foods are new in our own list (a cinnamon bun, a burger bun, tiramisu…).
 - **Line ends:** no dot is left at the end of a line (`src/native/ui/Dotted.tsx`), an arrow and a number stay with what follows them, a button shows its whole text.
-Left: 18 of those words (custard, curry, romsnegl…) are in none of our lists and still say the Coach needs a key.
+- **After its try on the OnePlus:** three that saved or refused the wrong thing. "No, 7" after 200 g of skyr asks how much (it became 735 g); "two more" in a workout is never a set of two reps (`moreSets` in `src/coach/set-words.ts`); a food, water or run they had twice today is the one logged last, within the hour (`toldAfter`). The short talks now also run on a phone with ten weeks of made-up data and a morning's food in it.
+Left for later: "What the Coach doesn't understand without a key yet" in `docs/coach/IN-APP.md`.
 
 ## Session: the finds in `65fcee4f` (28 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
 Nine finds of the OnePlus, all worked through. On a phone: step 54 in `docs/native-app.md`.

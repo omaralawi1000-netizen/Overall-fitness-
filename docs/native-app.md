@@ -1058,6 +1058,7 @@ Opening and looks (all changed after the round of 23 Dec):
 
 55. What the OnePlus found in `971f7f0f` (28 Dec, morning), without a key, in and out of a workout. a) "500 ml water", "a latte" or "200 g skyr", then "another one": that once more, with a button; after a bench set it is one more set. b) "Water", then "500", "no, 250" or "2 glasses". c) "Slept 6 hours", then "no, 6.5"; "ran 5 km", then "28 min", or just "28". d) "Pasta with tomato sauce", then "200 g of each", "the sauce was 100 g" (it asks for the pasta) or "no wait, 200 g skyr".
    e) "200 g skyr", "2 eggs", then "the skyr was 250": the skyr changes. "200 g chicken and 200 g rice", then "no, 150": it asks which one. f) "A cinnamon bun": a bakery bun of 85 g; "a barebells cinnamon bun" is the bar. g) "Barbell Bench Press, set 1 · 75 kg × 8 reps": where the line breaks, the dot is gone. "350 → 250 ml" and the ham button's kcal are whole.
+   h) From `2f38856a`: "200 g skyr", then "no, 7": it asks how much skyr, and "150" is the answer. i) In a workout "two more" offers two more sets of what you just did; "2 more reps" one set with two reps more. j) Skyr eaten this morning too: "200 g skyr", "2 eggs", "the skyr was 250" changes the last one.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

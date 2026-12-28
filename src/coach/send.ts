@@ -10,7 +10,7 @@ import { localAgain, localCancel, localInApp, localSame } from './local-in-app';
 import { localPlan } from './local-plan';
 import { localFeel } from './set-feel';
 import { fullSet } from './quick-sets';
-import { answersSet, looseSet } from './set-words';
+import { answersSet, inWorkout, looseSet, moreSets, someMore } from './set-words';
 import { localAnswer, unreadLine } from './unread';
 import { localSetReply, type SetContext } from './set-log';
 import { dismissibleCheckIns, retainedWithdrawalText, withdrawalReply } from './check-in';
@@ -265,7 +265,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   // an amount after a question or an offer answers that, so the model reads it
   const correction = talk.askedAmount || talk.pending.length || (previous?.role === 'coach' && /\?/u.test(previous.text)) ? undefined : correctionReply(e, talk.lastActions, spoken, text, today, lang, dayInDoubt({ now, tz, today }, text));
   if (correction) return correction;
-  const which = o.noKey && !talk.askedAmount && !talk.pending.length ? whichOne(e, talk.lastActions, text, lang) : undefined;
+  const which = o.noKey && !talk.askedAmount && !talk.pending.length ? whichOne(e, talk.lastActions, text, now, today, lang) : undefined;
   if (which) return which;
   const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
@@ -277,7 +277,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const put = c.noKey && !talk.met?.open && /\?/u.test(previous?.role === 'coach' ? previous.text : '') && !/(?:Which set is that|Hvilket sæt er det)\?/u.test(previous!.text) ? afterNo(text) : undefined;
   if (put) text = put;
   // something to log, or an undo, in the middle of the first talk: done first, then its question stands there again, on the day it was asked
-  const met = talk.met, topic = met?.open, logged = (c.noKey && /^$|^(?:Which one was that|Hvilken af dem var det)/u.test(askedLast(talk)) ? toldAfter(c, text) : undefined) ?? localSleep(c, text) ?? localLog(c, text) ?? (c.noKey && !askedLast(talk) ? afterwards(e, talk.lastActions, spoken, text, now, today, lang, (v) => maybeSet(records, v)) : undefined) ?? (c.noKey ? hadToo(c, text) : undefined), logs = logged?.actions.some((a) => a.how === 'do' && LOGS.has(a.name));
+  const met = talk.met, topic = met?.open, logged = (c.noKey && /^$|^(?:Which one was that|Hvilken af dem var det)|^How much .+ was it\?$|^Hvor meget .+ var det\?$/u.test(askedLast(talk)) ? toldAfter(c, text) : undefined) ?? localSleep(c, text) ?? localLog(c, text) ?? (c.noKey && !askedLast(talk) ? afterwards(e, talk.lastActions, spoken, text, now, today, lang, (v) => maybeSet(records, v)) : undefined) ?? (c.noKey ? hadToo(c, text) : undefined), logs = logged?.actions.some((a) => a.how === 'do' && LOGS.has(a.name));
   // "I weigh 82 kg" to what they weigh, "wrestling 90 minutes" to what they train: that is the answer, for whoever asked
   const answers = topic === 'eating' || topic === 'body' || (topic === 'now' && logged?.actions.some((a) => a.name === 'log_activity'));
   const undone = topic ? localUndo(c, text) : undefined, meanwhile = topic && (undone?.actions.length ? undone : logs && !answers ? logged : undefined);
@@ -287,6 +287,8 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   if (done) return done;
   const answer = c.noKey ? answersSet(c, text) : undefined;
   if (answer) return answer;
+  // "two more" is no set of two reps
+  if (someMore(text) && inWorkout(records, now)) return c.noKey ? moreSets(c, text) : undefined;
   // "same again": not when the Coach just asked something. The phone's own question is answered here too
   const set = !c.noKey && mayAnswer(talk, text) ? undefined : fullSet(records, talk, anotherOne(text) ? 'same again' : text, now, today, { da: lang === 'da', noKey: c.noKey });
   if (set && 'say' in set) return set;

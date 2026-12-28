@@ -21,6 +21,7 @@ import { currentSlot } from './own-log';
 import { findExercise } from './plan-words';
 import { fullSet } from './quick-sets';
 import { inWords, liftIn, localSetReply, setDoubt } from './set-log';
+import { justLogged } from './corrections';
 import { currentWorkouts } from './short-workout';
 
 /** What the bar itself weighs. */
@@ -133,6 +134,22 @@ function together(c: LocalContext, text: string): (Told & { nth?: number; answer
 /** the names of lifts, muscles and the gym: a line with one of these is about training */
 const GYM = re("(?:sets?|sæt|reps?|gentagelser|gym|workout|training|trained|lifted|exercise|øvelse|øvelsen|træning|trænede|trænet|træn(?:er)?|løftede|leg day|legs|chest|back|arms|shoulders|biceps|triceps|glutes|abs|bendag|ben|bryst|ryg|skuldre|arme|push|pull|upper|lower|rest|superset|dropset|pr|1rm)");
 const ANOTHER = /^(?:and |og |yes,? |ja,? )?(?:(?:another|one more|et til|en til|et mere|endnu et)(?: (?:one|set|sæt|of (?:those|the same)))?|(?:et|1) sæt (?:mere|til))[.!\s]*$/iu, ONE_REP = /^(?:(?:and|got|did|fik) )*(?:one|1|en|én) (?:more rep|rep more|gentagelse mere|mere gentagelse|ekstra gentagelse|extra rep)(?: (?:this time|denne gang))?[.!\s]*$/iu;
+const MORE_SETS = /^(?:(?:and|og|then|så|ok|okay|yeah|ja|did|got|do|tog|fik|lavede|i|jeg|just|lige|had|the|de)[\s,]+)*((?!0|1 )\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|a (?:couple|few)|et par|to|tre|fire|fem|seks|syv|otte|ni|ti) (?:(?:more|mere|til|ekstra|extra)(?: (sets?|sæt|reps?|gentagelser|of (?:those|them|the same)|af (?:dem|de samme)))?|(sets?|sæt|reps?|gentagelser) (?:more|mere|til|ekstra|extra))(?:(?<=(?:sets?|sæt)(?: (?:more|mere|til|ekstra|extra))?) (?:of|on|in|for|i|på|af) (\p{L}[\p{L} -]{2,30}?))?(?:[\s,]+(?:at|with|on|med|på|@)\s*(\d+(?:[.,]\d+)?)(?:\s*(?:kg|kilos?))?)?(?:[\s,]+(?:please|tak))?[.!\s]*$/iu;
+/** "two more", "3 more sets", "to mere": sets or reps, but never a set of two reps (OnePlus, 28 Dec) */
+export const someMore = (text: string): boolean => MORE_SETS.test(text.trim());
+export const inWorkout = (records: AnyRecord[], now: number): boolean => currentWorkouts(records, now).some((s) => s.state === 'active');
+/** What was meant is offered with its button when a set was the last thing told, and asked for when it wasn't. */
+export function moreSets(c: LocalContext, text: string): ModelReply {
+  const m = MORE_SETS.exec(text.trim())!, records = c.e.allRecords(), n = /^\d/u.test(m[1]) ? Number(m[1]) : NUMBER_WORDS[m[1].toLowerCase()] ?? 2, reps = /^(?:rep|gen)/iu.test(m[2] ?? m[3] ?? ''), by = m[5];
+  const open = currentWorkouts(records, c.now).find((s) => s.state === 'active')!, of = m[4] && !/^(?:those|them|the same|dem|de samme)$/iu.test(m[4]) ? m[4] : undefined, wanted = of && named(records, of, open.id, c.now), about = of ? !wanted : justLogged(c.e, c.talk.lastActions).length > 0;
+  const last = about ? undefined : setsOf(records, open.id).filter((g) => !wanted || g.slot.exerciseId === wanted).flatMap((g) => g.sets).filter((s) => s.done && s.type === 'working').sort((a, b) => b.done!.at - a.done!.at)[0], lift = last && slotLift(records, last.slotId);
+  const x = lift ? exerciseInfo(lift, records) : undefined, d = last?.done && { ...last.done, ...(by ? { kg: Number(by.replace(',', '.')) } : {}) }, free = x?.logType === 'bodyweightReps';
+  if (wanted && !last) return say(c, `What were the numbers on ${exerciseName(exerciseInfo(wanted, records), 'en')}? Say them like “80 kg for 8”.`, `Hvad var tallene i ${exerciseName(exerciseInfo(wanted, records), 'da')}? Sig dem f.eks. som “80 kg for 8”.`);
+  if (!d?.reps || !x || !lift || !['weightReps', 'bodyweightReps', 'assisted'].includes(x.logType) || (!reps && n > 4)) return say(c, `${n} more of what? Say it with its name or its numbers, like “80 kg for 8”.`, `${n} mere af hvad? Sig det med navnet eller tallene, f.eks. “80 kg for 8”.`);
+  const row = { how: 'offer' as const, name: 'log_sets' as const, exercise: lift, sets: reps ? 1 : n, reps: d.reps + (reps ? n : 0), kg: d.kg ?? 0, day: c.today }, set = (lang: 'en' | 'da') => inWords({ ...d, reps: row.reps }, lang, free);
+  return reps ? say(c, `Shall I log ${set('en')}, ${n} more than the last?`, `Skal jeg logge ${set('da')}, ${n} mere end sidst?`, [row])
+    : say(c, `Shall I log ${n} more sets of ${exerciseName(x, 'en')}, ${set('en')} each? For anything else, say the set with its numbers.`, `Skal jeg logge ${n} sæt mere i ${exerciseName(x, 'da')}, ${set('da')} hver? Var det noget andet, så sig sættet med tallene.`, [row]);
+}
 const TAKE_BACK = /^(?:delete|remove|take away|scrap|slet|fjern) (?:that|this|the|my|it|det|mit)?\s*(?:last |latest |sidste )?(?:set|one|sæt)[.!\s]*$/iu;
 
 /** The last word to a question about a set, before anybody else reads it: "8" to "How many reps was that on Bench?" is that bench

@@ -25,8 +25,11 @@ import { logDate } from './log-date';
 import { asNamed, minutesSaid, ofEach, turned } from './short-answer';
 import { ADVICE, millilitres, numbersIn, saysNotTo } from './untrusted';
 
+/** what a correction is about: the changes of a turn, or one entry that is known already */
+export type About = readonly string[] | { entry: string };
 /** The live entries the Coach's last turn wrote or changed. An undone change leaves nothing to correct. */
-export function justLogged(e: Engine, actionIds: readonly string[] = []): Entry[] {
+export function justLogged(e: Engine, actionIds: About = []): Entry[] {
+  if ('entry' in actionIds) { const r = e.get(actionIds.entry); return r && !r.deleted && isEntry(r) ? [r] : []; }
   const seen = new Map<string, Entry>();
   for (const id of actionIds) {
     const action = e.actions().find((a) => a.id === id);
@@ -130,6 +133,9 @@ function forFood(entry: FoodLog, said: Said): Extract<Proposal, { name: 'fix_foo
   return said.unit === unit || (said.unit === 'g' ? entry.grams : entry.ml) ? { ...fix, unit: said.unit } : undefined;
 }
 
+/** "no, 7" after 200 g of skyr: seven grams or seven pots, nobody can know (OnePlus, 28 Dec: it became 735 g). */
+const tooSmall = (entry: FoodLog, said?: Said): boolean => !!said && !said.unit && !said.food && (entry.portion.unit === 'g' || entry.portion.unit === 'ml') && !forFood(entry, said);
+
 /** An amount alone that fits two of the entries just saved: "no, 250 ml" after a glass of milk and a glass of water. */
 function unclear(last: Entry[], body: string): boolean {
   const said = amountSaid(body);
@@ -193,7 +199,7 @@ function practice(entry: Activity, body: string, before: readonly string[], lang
 }
 
 /** A plain correction of what was just logged, read on the phone; `before` is what he said earlier, newest first. Undefined when it is anything else. */
-export function correctionReply(e: Engine, actionIds: readonly string[] | undefined, before: readonly string[], text: string, today: string, lang: 'en' | 'da', doubt = false): ModelReply | undefined {
+export function correctionReply(e: Engine, actionIds: About | undefined, before: readonly string[], text: string, today: string, lang: 'en' | 'da', doubt = false): ModelReply | undefined {
   const last = justLogged(e, actionIds), own = ownLogged(e, actionIds);
   if (!last.length && !own) return;
   const read = corrected(text);
@@ -239,7 +245,7 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
       if (fix) return already(named[0], fix.amount, fix.unit && fix.unit !== named[0].portion.unit ? NaN : named[0].portion.amount) ?? done([fix]);
     }
   }
-  const again = day ? [] : foods.flatMap((f) => reweigh(f, body) ?? []);
+  const again = day ? [] : foods.flatMap((f) => (tooSmall(f, said) ? undefined : reweigh(f, body)) ?? []);
   if (again.length === 1) return done(again);
   if (drinks.length === 1 && (!foods.length || /(?:water|vand)$/iu.test(body))) {
     const ml = water(body, before);
@@ -268,7 +274,8 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
 
 /** The night or the measurement the last turn wrote: those are said again, not changed by an id. */
 type Own = { sleep: string } | { part: Measurement['part']; day: string; actionId: string; what: string };
-function ownLogged(e: Engine, actionIds: readonly string[] = []): Own | undefined {
+function ownLogged(e: Engine, actionIds: About = []): Own | undefined {
+  if ('entry' in actionIds) return;
   const all = actionIds.flatMap((id): Own[] => {
     const a = e.actions().find((x) => x.id === id), r = a && !a.undoneBy ? a.changes.flatMap((x) => e.get(x.id) ?? []).find((x) => !x.deleted) : undefined;
     return !a || !r?.day ? [] : r.kind === 'healthDay' && r.sleepSaid ? [{ sleep: r.day }] : r.kind === 'measurement' ? [{ part: r.part, day: r.day, actionId: a.id, what: a.label }] : [];
@@ -310,9 +317,14 @@ export function afterwards(e: Engine, actionIds: readonly string[] | undefined, 
   return correctionReply(e, actionIds, before, `no, ${t}`, today, lang);
 }
 
-/** "no, 150" after two foods, on a phone without a key: which one it was is asked, never "I can’t tell what that number is". */
-export function whichOne(e: Engine, actionIds: readonly string[] | undefined, text: string, lang: 'en' | 'da'): ModelReply | undefined {
-  const read = corrected(text), last = justLogged(e, actionIds), all = last.filter((r): r is FoodLog | Water => r.kind === 'food' || r.kind === 'water'), said = read && amountSaid(read.body);
+/** "no, 150" after two foods, "no, 7" after 200 g of one, on a phone without a key: which one or how much it was is asked, never "I can’t tell what that number is". */
+export function whichOne(e: Engine, actionIds: About | undefined, text: string, now: number, today: string, lang: 'en' | 'da'): ModelReply | undefined {
+  const read = corrected(text), last = justLogged(e, actionIds), all = last.filter((r): r is FoodLog | Water => r.kind === 'food' || r.kind === 'water'), said = read && amountSaid(read.body), [only] = last;
+  if (last.length === 1 && only.kind === 'food' && tooSmall(only, said)) {
+    const own = only.foodRef ? foodById(only.foodRef) : undefined, name = (own ? plainName(own, lang) : only.name).split(',')[0].toLowerCase(), like = `${only.portion.amount === 150 ? 200 : 150} ${only.portion.unit}`;
+    return { say: lang === 'da' ? `Hvor meget ${name} var det? Sig det med enheden, f.eks. “${like}”.` : `How much ${name} was it? Say it with the unit, like “${like}”.`, actions: [],
+      ...(only.foodRef ? { pick: { actions: [], row: { raw: text, amount: 1, dim: 'count' as const, query: '' }, foods: [only.foodRef], day: only.day ?? today, said: text, guess: { at: now, firm: true as const, by: { entry: only.id } } } } : {}) };
+  }
   if (!said || said.food || all.length < 2 || !unclear(last, read.body)) return;
   const [f] = all, own = f.kind === 'food' && f.foodRef ? foodById(f.foodRef) : undefined, name = f.kind === 'water' ? (lang === 'da' ? 'vandet' : 'water') : (own ? plainName(own, lang) : f.name).split(',')[0].toLowerCase();
   const what = `${said.amount} ${said.unit === 'ml' || (!said.unit && f.ml) ? 'ml' : 'g'}`;

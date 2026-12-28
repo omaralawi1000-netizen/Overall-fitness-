@@ -465,3 +465,10 @@ loop, follow-ups, guests). Live (PC, paid): `exam/brains/search-app.test.ts`, `l
 `corrections-live.test.ts`,
 `life.test.ts` (whole made-up weeks: normal, ill, holiday, a friend's first week, a runner, photos; prints the talks to be read, `PHONE=1` runs it free without the AI),
 `tour.test.ts` (one of everything the Coach can do), `first-talk.test.ts` (eight very different new people, played by an AI, with the minutes and the price of each).
+
+## What the Coach doesn't understand without a key yet (OnePlus, 28 Dec)
+Written down, not to be built now. The real Coach, with a key, may read them anyway: try that first.
+- After "Which one was that?", "rice" alone: the 150 is forgotten and 238 g is offered.
+- "Another one with 7" in a workout is read as 7 kg.
+- "80 not 75" after a set, "2 more" after a latte, and a second correction of the same run.
+- Ending in the key card: "double it", "half of that", "wrong", "no, that was overhead press", "same for both", and 18 everyday foods that are in none of our lists (custard, curry, romsnegl…).

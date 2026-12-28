@@ -8,7 +8,12 @@ import { handover } from '../../src/contracts/live';
 import { nextSet, tally } from '../../src/engine/training';
 import { startSession } from '../../src/engine/workout';
 import { nextUp } from '../../src/home/running';
+import { bringIn, readBackupFile } from '../../src/engine/backupFile';
+import { madeUpOldAven } from '../engine/fixtures/madeUp';
+import { oldData } from '../engine/fixtures/oldBackup';
 import { fresh, TZ } from '../engine/helpers';
+
+const OLD = madeUpOldAven(oldData);
 
 // The OnePlus, 27 Dec 2026: a workout with a pair of exercises, talked through on a phone without a key
 const engines: Engine[] = [];
@@ -25,10 +30,20 @@ const gym = async (slots: Parameters<typeof startSession>[0]['slots'], before?: 
   await p.e.commit({ type: 'start', label: 'Start', ops: startSession({ id: 's', now: p.c.now(), day: '2026-11-02', name: 'Today', slots }).ops });
   return p;
 };
-async function phone(o: { gym?: false; seed?: Op[]; lang?: 'en' | 'da' } = {}) {
+/** `used`: the made-up ten weeks of the phone tests are in it, and this morning's skyr, eggs, rice, water and run (OnePlus, 28 Dec: what worked in an empty app didn't there) */
+async function phone(o: { gym?: false; seed?: Op[]; lang?: 'en' | 'da'; used?: true } = {}) {
   const { e, c } = await fresh(); engines.push(e);
+  if (o.used) {
+    c.set(Date.parse('2026-12-28T08:00:00+01:00'));
+    const plan = await readBackupFile(e, OLD, { now: c.now(), tz: TZ });
+    if (!plan.ok) throw new Error(plan.lines.join(' '));
+    expect((await bringIn(e, plan)).status).toBe('saved');
+    const morning = newTalk();
+    for (const text of ['200 g skyr', '2 eggs', '200 g rice', '500 ml water', 'ran 3 km']) await send(e, morning, text, { now: c.now(), tz: TZ, lang: 'en', noKey: true, ask: async () => ({ error: 'KEY CARD', usd: 0, ms: 0 }) });
+    c.tick(3 * 3_600_000);
+  }
   await e.commit({ type: 'seed', label: 'Seed', source: 'system', ops: [{ op: 'create', record: { id: 'neck', kind: 'exercise', name: 'Neck bridge', muscles: ['core'], equipment: ['bodyweight'], movement: 'core', logType: 'bodyweightReps', instructions: [] } } as unknown as Op, ...(o.seed ?? [])] });
-  if (o.gym !== false) await e.commit({ type: 'start', label: 'Start', ops: startSession({ id: 's', now: c.now(), day: '2026-11-02', name: 'Push', slots: [
+  if (o.gym !== false) await e.commit({ type: 'start', label: 'Start', ops: startSession({ id: 's', now: c.now(), day: o.used ? '2026-12-28' : '2026-11-02', name: 'Push', slots: [
     { exerciseId: 'bench-press', restSec: 90, supersetGroup: 'A', sets: planned(3, { kg: 80, reps: 8 }) }, { exerciseId: 'overhead-press', restSec: 90, supersetGroup: 'A', sets: planned(3, { kg: 50, reps: 8 }) },
     { exerciseId: 'neck', restSec: 60, sets: planned(2, { reps: 12 }) }] }).ops });
   const talk = newTalk();
@@ -503,6 +518,8 @@ describe('short answers and corrections, the whole family (OnePlus, 28 Dec)', ()
     ['slept 6 hours > no, 6.5', 'logged sleep 6 h 30 min'], ['slept 6 hours > 6.5', 'logged sleep 6 h 30 min'], ['slept 7 hours > my sleep was 6.5 hours', 'logged sleep 6 h 30 min'],
     ['ran 5 km > 28 min', 'changed run, 5 km, 28 min'], ['ran 5 km > 28', 'changed run, 5 km, 28 min'], ['ran 5 km > no, 6', 'changed run, 6 km'], ['ran 5 km > 28 min > no, 30', 'changed run, 5 km, 30 min'], ['ran 5 km > 200 g skyr > the run was 28 minutes', 'changed run, 5 km, 28 min'],
     ['500 ml water > no, 250', 'changed water 500 → 250 ml'], ['500 ml water > 250 ml', '? logged 250 ml water'], ['500 ml water > 2 eggs > the water was 300 ml', 'changed water 500 → 300 ml'],
+    // seven of what, after grams? (it became seven pots, 735 g)
+    ['200 g skyr > no, 7', 'How much skyr'], ['200 g skyr > no, 7 > 150', '200 → 150 g'], ['200 g skyr > no, 7 > the skyr was 150', '200 → 150 g'], ['200 g skyr > no, 7 > 2 eggs', 'logged 2 × Eggs'], ['200 g skyr > 2 eggs > the skyr was 7', 'How much skyr'], ['250 ml milk > no, 2', 'How much milk was it?'],
     ['200 g skyr > no, 250', 'changed Skyr, 0.2 % fat 200 → 250 g'], ['200 g skyr > 250 g', 'changed Skyr, 0.2 % fat 200 → 250 g'], ['200 g skyr > 2 eggs > the skyr was 250', 'changed Skyr, 0.2 % fat 200 → 250 g'], ['2 eggs > no, 3', 'changed Eggs 2 → 3'],
     ['a latte > no, 200', 'changed Latte, whole milk 350 → 200 ml'], ['a latte and a cinnamon bun > 200 of each', 'changed Latte, whole milk 350 → 200 ml + changed Cinnamon bun 85 → 200 g'],
     ['200 g chicken and 200 g rice > no, 150', 'Which one was that? Say it with the name, like “the chicken breast was 150 g”.'], ['200 g chicken and 200 g rice > no, 150 > the rice was 150 g', 'changed Rice, white, cooked 200 → 150 g'],
@@ -510,13 +527,27 @@ describe('short answers and corrections, the whole family (OnePlus, 28 Dec)', ()
     ['I weigh 82.5 kg > no, 82.1', 'changed weight 82.5 → 82.1 kg'], ['waist 84 cm > no, 83', '83 cm'],
   ];
   it.each(both)('in and out of a workout: %s', async (lines, does) => { for (const gym of [undefined, false] as const) expect(await last(lines, { gym })).toContain(does); });
+  /** the same on a phone with foods of its own: those go by their own names, and this morning's rice is there to be put right */
+  const own = (lines: string, does: string) => lines === '200 g chicken > the rice was 150 g' ? 'changed Rice, cooked 200 → 150 g'
+    : does.replace(/Skyr(?:, 0\.2 % fat)?(?= |$)/u, 'Skyr natural').replace('Rice, white, cooked', 'Rice, cooked').replace('Chicken breast, cooked', 'Chicken breast').replace('1 × Banana', 'about 120 g Banana');
+  it('slices are known: "no, 2 slices" after 100 g of rye bread', async () => expect(await last('100 g rye bread > no, 2 slices', { gym: false })).toContain('100 → 90 g'));
+  it('said of a food they had twice, long ago: nobody can know which', async () => {
+    const p = await phone({ gym: false, used: true }); await p.all('200 g skyr'); p.c.tick(2 * 3_600_000);
+    expect(await p.say('the skyr was 250')).toEqual({ said: 'You have that 2 times today. Open Your log and tap the one it was.', did: [], offers: [] });
+  });
+  it.each(both)('on a phone that has been used: %s', async (lines, does) => { for (const gym of [undefined, false] as const) expect(await last(lines, { gym, used: true })).toContain(own(lines, does)); });
   it.each<Row>([
     ['bench 80 for 8 > another one', 'set 2 · 80 kg × 8 reps'], ['80 x 6 > no, 82.5', 'set 1 · 82.5 kg × 6 reps'], ['80 x 6 > no wait, 85 x 6', 'set 1 · 85 kg × 6 reps'], ['80 x 6 > a latte > another one > same set', 'set 2 · 80 kg × 6 reps'],
+    // "two more" was a set of two reps, and of the next lift (OnePlus, 28 Dec)
+    ['80 x 6 > two more', '? Barbell Bench Press, 2 sets · 80 kg × 6'], ['80 x 6 > two more > yes', 'Barbell Bench Press, 2 sets · 80 kg × 6'], ['80 x 6 > 80 x 6 > 80 x 6 > a couple more', '? Barbell Bench Press, 2 sets · 80 kg × 6'], ['80 x 6 > 3 more sets at 82.5', '? Barbell Bench Press, 3 sets · 82.5 kg × 6'],
+    ['80 x 6 > two more sets of bench', '? Barbell Bench Press, 2 sets · 80 kg × 6'], ['80 x 6 > two more sets of overhead press', 'What were the numbers on Overhead Press?'], ['80 x 6 > 2 more reps', '? Barbell Bench Press, 80 kg × 8'], ['80 x 6 > 5 more', '5 more of what?'], ['two more', '2 more of what?'], ['a latte > two more', '2 more of what?'],
+    ['80 x 6 > two more eggs', 'logged 2 × Eggs'], ['80 x 6 > one more', 'set 2 · 80 kg × 6 reps'],
     // a number that can be a set is one
     ['slept 6 hours > 7', '80 kg × 7 reps'], ['2 eggs > 3', '80 kg × 3 reps'], ['500 ml water > 8', '80 kg × 8 reps'],
   ])('only in a workout: %s', async (lines, does) => expect(await last(lines, {})).toContain(does));
   it.each<Row>([
     ['500 ml vand > en til', '? loggede 500 ml vand'], ['vand > 500', 'loggede 500 ml vand'], ['sov 6 timer > nej, 6,5', 'loggede søvn 6 t 30 min'], ['løb 5 km > 28 min', 'rettede løb, 5 km, 28 min'],
+    ['200 g skyr > nej, 7 > 150', '200 → 150 g'],
     ['pasta med tomatsauce > 200 g af hver', 'loggede 200 g Pasta, kogt + 200 g Tomatsauce'], ['pasta med tomatsauce > saucen var 100 g > 200', 'loggede 100 g Tomatsauce + 200 g Pasta, kogt'], ['pasta med tomatsauce > nej vent, 200 g skyr', 'loggede 200 g Skyr'],
     ['200 g skyr > 2 æg > skyren var 250 g', 'rettede Skyr, 0,2 % fedt 200 → 250 g'], ['2 æg > nej, 3', 'rettede Æg 2 → 3'], ['500 ml vand > vandet var 300 ml', 'rettede vand 500 → 300 ml'], ['200 g kylling og 200 g ris > nej, 150', 'Hvilken af dem var det?'],
   ])('in Danish: %s', async (lines, does) => { for (const gym of [undefined, false] as const) expect((await last(lines, { gym, lang: 'da' })).replace('0.2', '0,2')).toContain(does); });

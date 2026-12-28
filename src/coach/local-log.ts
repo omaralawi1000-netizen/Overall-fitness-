@@ -30,14 +30,14 @@ import type { Met } from './first-talk';
 import { logDate } from './log-date';
 import { bodyReading } from './untrusted';
 import type { SetContext } from './set-log';
-import { asMuch, correctionReply, justLogged } from './corrections';
+import { asMuch, correctionReply, justLogged, whichOne, type About } from './corrections';
 import { afterNo, anotherOne, asNamed, minutesSaid, ofEach, sameWord, turned } from './short-answer';
 import { foodPieces, kindsOf, named1, oneOf, onePortion, onTop, sized, asBig, type Unclear } from './food-line';
 
 type Act = ModelReply['actions'][number];
 type Lang = 'en' | 'da';
 /** A food question the phone asked itself: what the answer completes. */
-export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; /** a normal portion, in the food's own unit */ normal?: number; meal?: Meal; day: string; said: string; about?: true; /** nothing is asked: it was logged with a size they never said, at this time, and a bare amount right after is the real one. `firm`: Aven's own guess or their usual, not a count of theirs */ guess?: { at: number; firm?: true; /** asked which one meanwhile: the changes it was logged with */ by?: string[]; /** what they called the foods whose size was told, in the order of `foods` */ told?: string[] }; /** the questions still to come about the same line */ rest?: { ask: 'which' | 'grams'; row: FoodRow; foods: string[] }[] }
+export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; /** a normal portion, in the food's own unit */ normal?: number; meal?: Meal; day: string; said: string; about?: true; /** nothing is asked: it was logged with a size they never said, at this time, and a bare amount right after is the real one. `firm`: Aven's own guess or their usual, not a count of theirs */ guess?: { at: number; firm?: true; /** asked which one meanwhile: the changes it was logged with */ by?: About; /** what they called the foods whose size was told, in the order of `foods` */ told?: string[] }; /** the questions still to come about the same line */ rest?: { ask: 'which' | 'grams'; row: FoodRow; foods: string[] }[] }
 interface TalkSoFar extends SetContext { pending: Offer[]; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastActions?: string[]; met?: Met }
 export interface LocalContext {
   e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean; /** this phone doesn't let Aven send notifications (yet) */ mute?: boolean;
@@ -593,7 +593,12 @@ export function toldAfter(c: LocalContext, text: string): ModelReply | undefined
   const m = /^(?:(?:and|og|but|men)\s+)?(?:(?:the|my|den|det|min|mit)\s+)?(\p{L}[\p{L} '-]{1,40}?)\s+(?:was|were|var)\s+(?:(?:only|just|kun|bare)\s+)?(\S*\d.*?)[.!\s]*$/iu.exec(text.trim());
   if (!m || text.length > 60) return;
   const records = c.e.allRecords(), ofToday = <K extends 'food' | 'water' | 'activity'>(kind: K) => live(records, kind).filter((r) => dayOf(r, records) === c.today);
-  const put = (own: { id: string }[], to: string) => { const made = own.length === 1 ? c.e.actions().find((a) => a.changes.some((x) => x.id === own[0].id && !x.before)) : undefined; return made && correctionReply(c.e, [made.id], [], `no, ${to}`, c.today, c.lang); };
+  // twice today: the one logged last, when that was within the hour. Else nobody can know which (OnePlus, 28 Dec: a day with skyr on it already)
+  const put = (own: { id: string }[], to: string): ModelReply | undefined => {
+    const actions = c.e.actions(), when = own.map((r) => ({ entry: r.id, at: actions.find((a) => a.changes.some((x) => x.id === r.id && !x.before))?.at ?? 0 })).sort((a, b) => b.at - a.at), [one, next] = when;
+    if (next && (c.now - one.at > 3_600_000 || next.at === one.at)) return say(c, `You have that ${own.length} times today. Open Your log and tap the one it was.`, `Det har du ${own.length} gange i dag. Åbn Din log og tryk på den, det var.`);
+    return one && (correctionReply(c.e, one, [], `no, ${to}`, c.today, c.lang) ?? whichOne(c.e, one, `no, ${to}`, c.now, c.today, c.lang));
+  };
   if (/^(?:sleep|night|søvnen?|natten)$/iu.test(m[1])) { const minutes = minutesSaid(m[2], 'h'); return minutes ? localSleep(c, `slept ${Math.floor(minutes / 60)} h ${minutes % 60} min`) : undefined; }
   if (/^(?:water|vand(?:et)?)$/iu.test(m[1])) return put(ofToday('water'), m[2]);
   const sport = readSport(`did ${m[1]}`, c.lang) ?? readSport(`did ${m[1].replace(/e?(?:n|t)$/iu, '')}`, c.lang);
@@ -601,7 +606,7 @@ export function toldAfter(c: LocalContext, text: string): ModelReply | undefined
   const said = turned(text), words = (r: FoodLog) => { const f = r.foodRef ? foodAnywhere(r.foodRef, records, c.now) : undefined; return `${r.name} ${f?.nameEn ?? ''}`; };
   if (!said) return;
   const line = asNamed(said, ofToday('food').map(words)), name = tokens(line.replace(/^\S*\d\s*(?:(?:g|gr|gram|grams|ml|cl|dl|l)(?!\p{L}))?/iu, ''));
-  return put(ofToday('food').filter((r) => { const w = tokens(words(r)); return name.length > 0 && name.every((x) => w.includes(x)); }), line);
+  return put(ofToday('food').filter((r) => { const w = tokens(words(r)); return name.length > 0 && name.every((x) => w.includes(x)); }), m[2]);
 }
 /** ... and nothing of it was logged: then they had it beside the rest. */
 export const hadToo = (c: LocalContext, text: string): ModelReply | undefined => { const said = turned(text); return said && /^\S*\d\s*(?:g|gr|gram|grams|ml|cl|dl|l)\s/iu.test(said) ? localLog(c, said) : undefined; };
