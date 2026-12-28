@@ -189,6 +189,11 @@ const isBarbell = (e: CatalogExercise) => e.equipment[0] === 'barbell';
 /** "dumbbell Romanian deadlift": the gear is said, and the lift is one the catalog has for that gear too. Folded, as `tokens` gives them. */
 const GEAR_SAID: Record<string, string> = { barbell: 'barbell', stang: 'barbell', vaegtstang: 'barbell', dumbbell: 'dumbbell', handvaegt: 'dumbbell', handvaegte: 'dumbbell', kettlebell: 'kettlebell', cable: 'cable', kabel: 'cable', machine: 'machine', maskine: 'machine', smith: 'smith', band: 'band', elastik: 'band' };
 
+/** A name's folded form and its words, worked out once: every exercise is looked at for every line somebody writes, and on a phone
+ * that was seconds of folding for one sentence (GitHub's phone, 28 Dec: a sore shoulder in the first talk). */
+const NAMES = new Map<string, { folded: string; words: string[] }>();
+const named = (name: string) => { let n = NAMES.get(name); if (!n) NAMES.set(name, n = { folded: fold(name), words: tokens(name) }); return n; };
+
 export interface ExerciseMatch { exercise: CatalogExercise; score: number }
 
 export function matchExercises(query: string, pool: CatalogExercise[] = CATALOG, limit = 5): ExerciseMatch[] {
@@ -203,12 +208,12 @@ export function matchExercises(query: string, pool: CatalogExercise[] = CATALOG,
   const same = (x: string, t: string) => x === t || `${x}s` === t || `${t}s` === x;
   const out: ExerciseMatch[] = [];
   for (const exercise of pool) {
-    let best = foldedAlias && fold(exercise.name) === foldedAlias ? 0.86 : 0;
+    let best = foldedAlias && named(exercise.name).folded === foldedAlias ? 0.86 : 0;
     const bare = q.filter((t) => !(GEAR_SAID[t] && (exercise.equipment as string[]).includes(GEAR_SAID[t])));
     for (const n of [exercise.name, exercise.nameDa ?? '', ...(exercise.aka ?? [])]) {
       if (!n) continue;
-      const nt = tokens(n);
-      if (fold(n) === foldedQuery) best = Math.max(best, 1);
+      const { folded, words: nt } = named(n);
+      if (folded === foldedQuery) best = Math.max(best, 1);
       else if (q.every((t) => nt.some((x) => same(x, t)))) best = Math.max(best, 0.85 - Math.min(0.3, (nt.length - q.length) * 0.05));
       // the whole name beside its gear is that lift; a part of it ("dumbbell lunge": walking, reverse or lateral) is only close
       else if (bare.length && bare.length < q.length && bare.every((t) => nt.some((x) => same(x, t)))) best = Math.max(best, bare.length === nt.length ? 0.6 : 0.5);

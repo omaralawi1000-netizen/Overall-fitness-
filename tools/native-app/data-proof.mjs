@@ -1271,7 +1271,7 @@ function friends() {
   const shot = (what) => picture(`${who}-${String(++shots).padStart(2, '0')}-${what.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}`);
   const begin = (name, o) => { who = name; shots = 0; cleanInstall(apk, o); find('Talk to the Coach', 90); sleep(3000); shot('home'); };
   /** What stands there now: the next question in sight, no form for a key, and the keyboard away when there is something to tap. */
-  const sees = (next, { taps = true, sec = 25 } = {}) => {
+  const sees = (next, { taps = true, sec = 40 } = {}) => {
     let hit = null;
     for (const until = Date.now() + sec * 1000; !hit && Date.now() < until;) { hit = nodes().filter((x) => hits(next, x.text)).at(-1) ?? null; if (!hit) sleep(400); }
     sleep(1200); // it has come to rest
