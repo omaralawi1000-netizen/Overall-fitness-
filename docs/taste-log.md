@@ -69,6 +69,15 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 27-28 Dec 2026: his walk through the whole-app sketch, on his phone
+- Verdict: "it's a good improvement... It still needs a lot of work and polishing." Then: "it already feels amazing... It much just needs a lot of polishing". And: "if something can be better in your mind, we would do it."
+- The big number: "stretch and like the iOS and have physics". Its place stays.
+- Settling: "when I press where I swipe back and it settles, it changes to another shape, or it flickers."
+- Tabs: "it needs to be smoother... and more seamless when you switch between tabs"; a tap with no answer "feels like my phone is lagging".
+- The bar: "move much better with amazing fucking godly animations."
+- Scrolling: "the snap to scrolling is actually smoother, right? And it's a little satisfying." His doubt: "Maybe it can get annoying if you want to get to the top." Yes to the soft snap.
+- Example clips he sent: "some of the details are worse than us... it's like rules you follow, but you can refine it." Reading: compare each movement with ours, take only what is clearly better.
+
 ### 2 Dec 2026: what was wrong, and the next direction (question pop-up)
 Picked in a question pop-up after both "alive" builds were deleted (option wording the AI's, the choice his):
 - What was wrong with the set → rest screen: all four options, "Photo + boxes again", "Too dark and murky", "Nothing to look at", "Cheap type".

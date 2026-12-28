@@ -15,6 +15,16 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: the round after Omar's go-through (28 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+Omar went through the whole sketch on his phone (27 Dec): "it's a good improvement... still needs a lot of work and polishing", later "it already feels amazing". So polish, not a redesign. His words: `docs/taste-log.md`.
+- Built, in the sketch only, packed as test 10 for the OnePlus: `aven2/whole-app-2026-12-24/test-10/README.md` (source `make/src-28-test10.tgz`). His link is unchanged until that phone says yes.
+- What changed: the big number stretches and can be caught; tabs answer at once and the bar's light moves as a drop; the 132 finds of the OnePlus were worked through (80, 178 and 182 left on purpose, reasons in that README).
+- **Soft snap** on the front pages of Train, Food and Health (his yes, 28 Dec): a swipe goes to the next stop, harder goes further, slow dragging stays, tapping the tab you are on goes to the top, every stop begins with a whole card. Long lists scroll as usual. Ordinary scrolling is kept behind `#plain`.
+- **Settling rule:** what a page closes into is there before it lands. Never an empty row, never other words at the end, nothing scrolled away over the title.
+- Examples he sent, compared with ours: `aven2/go-through-2026-12-28/EXAMPLES-NEXT-TO-OURS.md`. Every button: `BUTTONS.md` in the same folder (405).
+- Fault to remember: all screens share one set of numbers, so a screen that loads in the morning must not keep the morning's steps as the day's own.
+- **Next step:** fix what the OnePlus finds in test 10, then his link as one finished version.
+
 ## Session: the whole app drawn as one (24 to 27 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 Every main screen is drawn in one sketch (a web page, not the app): Home, Health, workout with rest, Coach, Food, Train, You; plus the first open, a new person's screens, the icon and the start picture. Omar has not judged them yet: he goes through the whole app once, when it is finished.
 - Files, sources, tools: shared folder `aven2/whole-app-2026-12-24/README.md` (top) and `make/src-27-test5.tgz`.
