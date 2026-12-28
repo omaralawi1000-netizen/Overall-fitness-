@@ -5,11 +5,12 @@
  * logged, and the rest is asked about, one short question at a time.
  */
 import type { AnyRecord } from '../engine/model';
-import { placeholderPortion, splitSegments, type FoodRow } from '../engine/parse/food';
+import { placeholderPortion, splitSegments, type FoodRow, type Quantity } from '../engine/parse/food';
 import { tokens } from '../engine/parse/words';
-import type { FoodPick } from '../food/log';
+import { foodById } from '../food/library';
+import { measure, pickOf, type FoodPick } from '../food/log';
 import { near, same } from '../food/search';
-import { isKindOf, readSurely } from '../food/sure';
+import { bareCount, isKindOf, readSurely } from '../food/sure';
 import type { Food } from '../food/types';
 
 export type Unclear = { ask: 'which' | 'grams'; row: FoodRow; foods: Food[] } | { ask: 'unknown'; row: FoodRow } | { ask: 'rest'; words: string[] } | { ask: 'kilos'; kg: number } | { ask: 'weight' } | { ask: 'range' };
@@ -52,12 +53,45 @@ export function named1(said: string, records: AnyRecord[], now: number, loose?: 
   return foods.length ? { ask: 'which', row: p.row, foods } : undefined;
 }
 
+/** a measure or a part of something, never the whole thing: "a yoghurt" is no decilitre of it */
+const MEASURE = /^(?:on )?1 (?:dl|cl|tbsp|tsp|spsk|tsk|scoop|slice|skive|handful|håndfuld|dash|piece|stk)(?!\p{L})/iu;
+/**
+ * A count the food has no weight for, made whole (OnePlus, 28 Dec). "two slices" of their own rye bread are as heavy as slices of the
+ * app's rye bread, and "a latte" is a usual one: `size` then says so, and a bare "250 ml" right after changes it.
+ */
+export function sized(p: FoodPick, now: number): FoodPick & { size?: true } {
+  // the app has one food by just that name: that is the one, with nothing to choose between
+  const kinds = p.problem === 'unsure' ? kindsOf(p.alternatives, p.row.query) : [], words = tokens(p.row.query).join(' ');
+  if (kinds.length === 1 && [kinds[0].name, kinds[0].nameEn ?? ''].some((x) => tokens(x).join(' ') === words)) {
+    const it = pickOf(p.row, kinds[0], p.alternatives.filter((f) => f !== kinds[0]));
+    p = bareCount(it, kinds[0]) ? { ...it, qty: undefined, problem: 'needsGrams' } : it;
+  }
+  const { food, row } = p;
+  if (p.problem !== 'needsGrams' || !food || row.dim !== 'count' || !(row.amount > 0 && row.amount <= 12)) return p;
+  const done = (qty: Quantity): FoodPick => ({ row, food, qty, estimated: true, alternatives: p.alternatives });
+  if (!foodById(food.id)) {
+    const like = readSurely(`I ate ${row.raw}`, [], now).picks[0], much = like?.food && like.qty && !like.problem && like.food.basis === food.basis ? measure(like.food, like.qty) : undefined;
+    if (much) return done({ amount: Math.round(much.basisAmount), unit: food.basis });
+  }
+  const one = row.countWord ? undefined : onePortion(food, 'en');
+  // two scrambled eggs are not two portions of them
+  return one && !MEASURE.test(one.words) && (row.amount <= 1 || !/^1 (?:portion|serving|plate|bowl)/iu.test(one.words)) ? { ...done({ amount: row.amount, unit: 'portion', portionId: one.id }), size: true } : p;
+}
+
+/** "a big latte", "a small one": the food's own large or small, else a good deal more or less than a normal one */
+export function asBig(said: string, f: Food, normal: number | undefined): Quantity | undefined {
+  const how = /(?<!\p{L})(?:(big|large|huge|stort?|store|kæmpe)|(small|little|tiny|lille|små)|medium|mellem(?:stort?)?)(?!\p{L})/iu.exec(said);
+  if (!how) return;
+  const own = f.portions.find((p) => (how[1] ? /large|big|stor/iu : how[2] ? /small|lille/iu : /medium|mellem/iu).test(`${p.label} ${p.labelDa ?? ''}`));
+  return own ? { amount: 1, unit: 'portion', portionId: own.id } : normal ? { amount: Math.round(normal * (how[1] ? 1.4 : how[2] ? 0.7 : 1)), unit: f.basis } : undefined;
+}
+
 type Found = { pick: FoodPick } | { unclear: Unclear };
 function readPiece(piece: string, records: AnyRecord[], now: number): Found | undefined {
   const toast = TOAST.exec(piece), said = toast && !(toast[1] && !TOAST_SLICES.test(piece)) ? (TOAST_SLICES.test(piece) ? `${toast[1] ?? 1} slices of toast bread` : 'toast bread') : piece.replace(BIT, '').replace(ONE, '1 ');
   const plain = said.replace(SIZED, '$1'), bare = said.replace(HELD, ''), tries = [...new Set([said, plain, bare].flatMap((x) => [x, x.replace(MADE, '')]))];
   const found = tries.flatMap((x): Found[] => {
-    const { picks, unread } = readSurely(`I ate ${x}`, records, now), p = picks[0];
+    const { picks, unread } = readSurely(`I ate ${x}`, records, now), guess: ReturnType<typeof sized> | undefined = picks[0] && sized(picks[0], now), big = guess?.size && asBig(piece, guess.food!, onePortion(guess.food!, 'en')?.amount), { size: _size, ...told } = guess ?? {}, p = big ? { ...told as FoodPick, qty: { ...big, amount: big.amount * guess.row.amount } } : guess;
     if (unread.length || picks.length !== 1) { const some = named1(x, records, now, true); return some ? [{ unclear: some }] : []; }
     if (!p.problem && p.food) return onTop(p.food, p.row.query) ? [] : [{ pick: p }];
     if (p.problem === 'needsGrams' && p.food && !onTop(p.food, p.row.query)) return [{ unclear: { ask: 'grams', row: p.row, foods: [p.food] } }];
@@ -99,7 +133,7 @@ function split(part: string, records: AnyRecord[], now: number): { found: Found[
 export function onePortion(f: Food, lang: 'en' | 'da'): { id: string; amount: number; words: string } | undefined {
   const veg = /grønt|grøntsag/iu.test(f.group ?? '') ? 200 : Infinity, p = f.portions.find((x) => x.amount >= 10 && x.amount <= veg && /^(?:on )?1 \p{L}/iu.test(x.label) && !placeholderPortion(x, f.basis));
   if (!p) return;
-  const label = ((lang === 'da' ? p.labelDa ?? p.label.replace(/ pieces?(?!\p{L})/u, ' stk.') : undefined) ?? p.label).replace(/\s*[~(]?\s*\d+(?:[.,]\d+)?\s*(?:g|ml|cl)\)?\s*$/iu, ''), much = `${Math.round(p.amount)} ${f.basis}`;
+  const label = ((lang === 'da' ? p.labelDa ?? p.label.replace(/ pieces?(?!\p{L})/u, ' stk.') : undefined) ?? p.label).replace(/\s*[~(]?\s*\d+(?:[.,]\d+)?\s*(?:g|ml|cl)\)?\s*$/iu, ''), ml = f.basis === 'g' ? /(\d+)\s*(ml|cl)(?!\p{L})/iu.exec(p.label) : null, much = ml ? `${Number(ml[1]) * (ml[2].toLowerCase() === 'cl' ? 10 : 1)} ml` : `${Math.round(p.amount)} ${f.basis}`;
   if (lang === 'da' && !p.labelDa && !/ stk\./u.test(label)) return { id: p.id, amount: p.amount, words: `En almindelig portion er omkring ${much}.` };
   return { id: p.id, amount: p.amount, words: /^\d/u.test(label) ? (lang === 'da' ? `${label} er omkring ${much}.` : `${label} is about ${much}.`) : `${label[0].toUpperCase()}${label.slice(1)}: ${lang === 'da' ? 'omkring' : 'about'} ${much}.` };
 }

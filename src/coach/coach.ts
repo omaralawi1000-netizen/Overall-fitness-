@@ -451,6 +451,14 @@ const COULD_NOT: Record<Proposal['name'], [string, string]> = {
   log_water: ['log the water', 'logge vandet'], log_weight: ['log the weight', 'logge vægten'], change_plan: ['make that change', 'lave den ændring'], move_session: ['move that session', 'flytte passet'], skip_sessions: ['skip those sessions', 'springe passene over'],
   log_food: ['log that food', 'logge maden'], fix_food: ['fix that entry', 'rette posten'], fix_log: ['fix that entry', 'rette posten'],
 };
+/** what was asked for is how it already is */
+const THERE: [RegExp, string, string][] = [
+  [/^that sleep is already logged$/, 'That sleep is already in your log.', 'Den søvn står allerede i din log.'],
+  [/^that entry (?:already says so|is already )/, 'It already says that.', 'Det står der allerede.'],
+  [/^already remembered$/, 'I already have that noted.', 'Det har jeg allerede noteret.'],
+  [/^the session is already on that day$/, 'That session is already on that day.', 'Det pas ligger allerede den dag.'],
+  [/ target is already \d/, 'Your target is already that.', 'Dit mål er allerede det.'],
+];
 /** "kcal target 900 is outside 1200–5000": the one reason the person needs to hear, since they asked for that number */
 const OUT_OF_RANGE = /target (\d+) is outside (\d+)–(\d+)/;
 function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string {
@@ -460,6 +468,9 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
   const what = [...new Set(failed.map((f) => COULD_NOT[f.name as Proposal['name']]?.[da ? 1 : 0] ?? (da ? 'lave den ændring' : 'make that change')))].join(da ? ' eller ' : ' or ');
   const expired = failed.flatMap(f => expiredMemoryQuestion(f.reason, lang) ?? [])[0];
   if (expired) return expired;
+  // said twice, or asked for as it is: it stands there, which is no failure (OnePlus, 28 Dec)
+  const there = failed.map((f) => THERE.find(([why]) => why.test(f.reason)));
+  if (failed.length && there.every(Boolean)) return [...new Set(there.map((x) => x![da ? 2 : 1]))].join(' ');
   const range = failed.map((f) => f.reason.match(OUT_OF_RANGE)).find(Boolean);
   if (!someDid && failed.some(f => f.reason === 'ambiguous-food')) return da
     ? 'Hvilken madpost skal jeg rette? Angiv mængden, der står ved den. Jeg har ikke ændret noget.'

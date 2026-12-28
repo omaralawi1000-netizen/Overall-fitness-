@@ -357,7 +357,9 @@ describe('everyday lines, the OnePlus’s last round (27 Dec)', () => {
     ['smashed avocado on toast > 1', '1 × Wheat bread, for toasting (about 25 g) + 1 × Avocado (about 140 g)'],
     ['small bag of peanuts > 40', '40 g Nut, pea, oilroasted and salted'],
     ['a small bag of crisps > 1', '1 × Potato crisps (about 40 g)'],
-    ['a latte and a cinnamon bun > 250 > 1', '250 ml Latte, whole milk + 1 × Cinnamon Bun (about 55 g)'],
+    ['a latte and a cinnamon bun', '1 × Latte, whole milk (about 350 ml) + 1 × Cinnamon Bun (about 55 g)'],
+    ['a small latte', '1 × Latte, whole milk (about 250 ml)'], ['a big latte', 'about 490 ml Latte, whole milk'], ['lasagne > half of it', '0.5 × Lasagne, meat (about 175 g)'],
+    ['pasta with tomato sauce > 150 g sauce and 200 g pasta', '150 g Tomato pasta sauce + 200 g Pasta, cooked'],
     ['1 burrito > yes', '1 × Burrito, chicken (about 300 g)'],
     ['1 burrito > 250 g', '250 g Burrito, chicken'],
     ['tuna sandwich > yes', '1 × Tuna & mayo sandwich (about 180 g)'],
@@ -370,7 +372,7 @@ describe('everyday lines, the OnePlus’s last round (27 Dec)', () => {
   it.each([
     ['to skiver rugbrød med skinke > 2 skiver', '2 × Rugbrød, soft (ca. 90 g) + 2 × Hamburgerryg, røget (ca. 20 g)'],
     ['en lille pose peanuts > 50', '50 g Peanuts'],
-    ['en latte og en kanelsnegl > 250 og 100', '250 ml Café latte + 100 g Kanelsnegl'],
+    ['en latte og en kanelsnegl', '1 × Café latte (ca. 350 ml) + 1 × Kanelsnegl (ca. 100 g)'],
     ['1 burrito > ja', '1 × Burrito med kylling (ca. 300 g)'],
     ['to store glas vand', '800 ml vand'],
     ['fik kun 5 timers søvn', 'søvn 5 t'],
@@ -412,5 +414,53 @@ describe('everyday lines, the OnePlus’s last round (27 Dec)', () => {
     const p = await phone({ gym: false, seed: Array.from({ length: 33 }, (_, i) => eaten(i, 'Skyr natural', 126)) });
     for (let i = 0; i < 9; i++) { await p.say(`${100 + i} g skyr 0.2 %`); p.c.tick(5 * 3_600_000); }
     expect((await p.say('200 g skyr')).did[0]).toContain('Skyr natural');
+  });
+});
+
+describe('what the OnePlus found last (28 Dec)', () => {
+  const usual = (name: string, kcal: number, g: number): Op[] => Array.from({ length: 12 }, (_, i) => ({ op: 'create', record: { id: `${name}${i}`, kind: 'food', day: '2026-10-20', at: Date.parse('2026-09-20T08:00:00+02:00') + i * 86_400_000, name, grams: g, portion: { amount: g, unit: 'g' }, meal: 'breakfast', nutrients: { kcal, protein: 6, carbs: 8, fat: 0.4 }, dataSource: 'user' } as never }));
+  const NEW = ['200 g skyr', '2 eggs', 'a banana', 'only got 5 hours of sleep', 'slept 7 hours', 'slept 7 hours and I weigh 82.5 kg', '500 ml water', 'wrestled 90 min', 'I weigh 82.5 kg', 'waist 84 cm', 'bench 80 for 8', 'two slices of rye bread with butter', 'a latte'];
+  it.each(['pasta with tomato sauce', 'chicken and rice', 'lasagne', 'pizza', '1 burrito', 'wrestling', 'slept badly', 'water', 'weighed raw', 'practice 90 min', 'bench 80', 'a latte and a cinnamon bun', '500 kcal'])('a full new line beats what is still open: %s', async (open) => {
+    for (const gym of [undefined, false] as const) for (const line of NEW) {
+      if (line === 'a latte' && open.includes('latte')) continue;
+      const [fresh1, after] = [await phone({ gym }), await phone({ gym })];
+      for (const p of [fresh1, after]) p.c.tick(3 * 3_600_000);
+      const alone = await fresh1.say(line); await after.say(open); const r = await after.say(line);
+      expect([line, r.did, r.offers], line).toEqual([line, alone.did, alone.offers]);
+      expect(r.did.length + r.offers.length, line).toBeGreaterThan(0);
+    }
+  });
+  it('the same night said twice is there already, and what is new beside it still goes in', async () => {
+    const p = await phone({ gym: false });
+    await p.say('only got 5 hours of sleep');
+    expect(await p.say('only got 5 hours of sleep')).toMatchObject({ said: 'That sleep is already in your log.', did: [] });
+    const r = await p.say('slept 5 hours and I weigh 82.5 kg');
+    expect([r.said.split('\n')[0], r.did]).toEqual(['That sleep is already in your log.', ['logged 82.5 kg']]);
+    expect((await p.say('slept 6 hours')).did).toEqual(['logged sleep 6 h']);
+  });
+  it('an amount right after a food that went in with a guessed one is that food’s, also in a workout', async () => {
+    for (const [lines, food, sets] of [
+      ['potatoes > 200', 'Potatoes, boiled 200', []], ['potatoes > 200 > 300', 'Potatoes, boiled 300', []], ['potatoes > 300 g', 'Potatoes, boiled 300', []],
+      ['potatoes > 8', 'Potatoes, boiled 250', ['bench-press 80x8']], ['potatoes > 80 x 6', 'Potatoes, boiled 250', ['bench-press 80x6']], ['potatoes > 85', 'Potatoes, boiled 250', []],
+    ] as const) { const p = await phone({ seed: usual('Potatoes, boiled', 200, 250) }); await p.all(...lines.split(' > ')); expect([p.foods().at(-1), p.sets(), p.foods().length], lines).toEqual([food, sets, 13]); }
+    const p = await phone({ gym: false });
+    expect((await p.say('a latte and a cinnamon bun')).said).toContain('I counted the latte and the cinnamon bun as a usual size. 1 medium is about 350 ml. 1 serving is about 55 g. If it was another size, just say how much, like “250 ml latte”.');
+    expect((await p.say('250')).said).toBe('Which one was that? Say it with the name, like “250 ml latte”.');
+    expect((await p.say('250 ml')).did).toEqual(['changed Latte, whole milk 350 → 250 ml']);
+    const q = await phone({ gym: false });
+    await q.say('a latte'); q.c.tick(20 * 60_000);
+    expect((await q.say('200 g skyr')).did[0]).toContain('logged 200 g Skyr');
+  });
+  it('two slices of their own rye bread are two slices, and only the ham is asked about', async () => {
+    for (const [lang, line, said, did] of [['en', 'two slices of rye bread with ham', 'About how many grams of ham was it?', 'logged about 90 g Rye bread + 2 × '], ['da', 'to skiver rugbrød med skinke', 'Cirka hvor mange gram skinke var det?', 'loggede ca. 90 g Rugbrød + 2 × ']] as const) {
+      const p = await phone({ gym: false, lang, seed: usual(lang === 'da' ? 'Rugbrød' : 'Rye bread', 180, 90) });
+      p.c.tick(3 * 3_600_000);
+      const r = await p.say(line);
+      expect([r.said.startsWith(said), r.offers.length], r.said).toEqual([true, 1]);
+      expect((await p.say(lang === 'da' ? '2 skiver' : '2 slices')).did[0]).toContain(did);
+    }
+  });
+  it('a word that only begins like a lift is none', async () => {
+    for (const gym of [undefined, false] as const) for (const x of ['no', 'latte']) { const p = await phone({ gym }); expect((await p.say(x)).said, x).not.toMatch(/reps/u); }
   });
 });

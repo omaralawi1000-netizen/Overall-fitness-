@@ -8,12 +8,14 @@
  * that?", "60". Nothing is kept for that but the talk itself.
  */
 import type { AnyRecord } from '../engine/model';
-import { longhand, mergeDecimals, mergeNumberWords, NUMBER_WORDS } from '../engine/parse/words';
+import { longhand, mergeDecimals, mergeNumberWords, NUMBER_WORDS, tokens } from '../engine/parse/words';
 import { exerciseInfo, exerciseName, type ExerciseInfo } from '../engine/training';
 import { fmtNum } from '../engine/units';
 import { sportNamed } from '../engine/week-words';
 import { setsOf } from '../engine/workout';
+import { same } from '../food/search';
 import type { ModelReply } from './coach';
+import { named1 } from './food-line';
 import { say, type LocalContext } from './local-log';
 import { currentSlot } from './own-log';
 import { findExercise } from './plan-words';
@@ -154,6 +156,9 @@ export function looseSet(c: LocalContext, text: string, { sure }: { sure?: boole
   const told = ONE_REP.test(text) ? undefined : together(c, text);
   if (!told && !(ONE_REP.test(text) && lastDone)) return sure ? undefined : gymWords(c, text, !!open);
   const at = open && currentSlot(records, open.id), known = told?.name ? named(records, told.name, open?.id, c.now) : undefined;
+  // "no" is no Nordic curl, and a "latte" no lat pulldown: nothing but a word that is something else before it is half a lift's name
+  if (known && !/\d/u.test(text) && told!.name && !tokens(told!.name).every((w) => tokens(`${exerciseInfo(known, records).name} ${exerciseInfo(known, records).nameDa ?? ''}`).some((o) => same(o, w)))
+    && (/^(?:no|nope|nah|nej|yes|yep|yeah|ja|jo|ok|okay)$/iu.test(told!.name) || named1(told!.name, records, c.now))) return;
   // the set done last, by a tap as well as by a word: "one more" is about that one, also when its sets are all done and another is next
   const newest = told?.more && open ? setsOf(records, open.id).flatMap((g) => g.sets).filter((s) => s.done).sort((a, b) => b.done!.at - a.done!.at)[0] : undefined;
   const lift = known ?? (told?.name ? undefined : (last?.kind === 'set' && ONE_REP.test(text) ? slotLift(records, last.slotId) : newest ? slotLift(records, newest.slotId) : at?.slot.exerciseId));

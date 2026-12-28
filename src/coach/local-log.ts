@@ -9,6 +9,7 @@
 import type { Action, AnyRecord, Bodyweight, FoodLog, Water } from '../engine/model';
 import type { Engine } from '../engine/engine';
 import { samePractice } from '../engine/log';
+import { nextSet } from '../engine/training';
 import { ACTIVITY_NAMES, activityWords, logActivity } from '../engine/logActivity';
 import type { Activity } from '../engine/model';
 import { understand } from '../engine/parse';
@@ -29,12 +30,13 @@ import type { Met } from './first-talk';
 import { logDate } from './log-date';
 import { bodyReading } from './untrusted';
 import type { SetContext } from './set-log';
-import { foodPieces, kindsOf, named1, oneOf, onePortion, onTop, type Unclear } from './food-line';
+import { asMuch, justLogged } from './corrections';
+import { foodPieces, kindsOf, named1, oneOf, onePortion, onTop, sized, asBig, type Unclear } from './food-line';
 
 type Act = ModelReply['actions'][number];
 type Lang = 'en' | 'da';
 /** A food question the phone asked itself: what the answer completes. */
-export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; /** a normal portion, in the food's own unit */ normal?: number; meal?: Meal; day: string; said: string; about?: true; /** the questions still to come about the same line */ rest?: { ask: 'which' | 'grams'; row: FoodRow; foods: string[] }[] }
+export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; /** a normal portion, in the food's own unit */ normal?: number; meal?: Meal; day: string; said: string; about?: true; /** nothing is asked: it was logged with a size they never said, at this time, and a bare amount right after is the real one. `firm`: Aven's own guess or their usual, not a count of theirs */ guess?: { at: number; firm?: true; /** asked which one meanwhile: the changes it was logged with */ by?: string[]; /** what they called the foods whose size was told, in the order of `foods` */ told?: string[] }; /** the questions still to come about the same line */ rest?: { ask: 'which' | 'grams'; row: FoodRow; foods: string[] }[] }
 interface TalkSoFar extends SetContext { pending: Offer[]; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastActions?: string[]; met?: Met }
 export interface LocalContext {
   e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean; /** this phone doesn't let Aven send notifications (yet) */ mute?: boolean;
@@ -151,7 +153,7 @@ export function mayAnswer(talk: Pick<TalkSoFar, 'convo'>, text: string): boolean
   return !!asked && (OPEN_QUESTION.test(asked) || tokens(text).some((w) => own.has(w) && (/\d/u.test(w) || w.length > 3)));
 }
 
-interface Part { acts: Act[]; unclear?: Unclear[]; day?: string; meal?: Meal; about?: true }
+interface Part { acts: Act[]; unclear?: Unclear[]; day?: string; meal?: Meal; about?: true; /** what was counted as a usual size of it */ sizes?: FoodPick[] }
 
 /** A list where some foods come without an amount, and each of those is one they always have as much of. */
 function asUsual(what: string, records: AnyRecord[], now: number): (FoodPick & { usual?: true })[] | undefined {
@@ -213,6 +215,7 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
   const usual = read.unread.length || !read.picks.length ? asUsual(what, records, c.now) : undefined;
   if (usual) read = { ...read, picks: usual, unread: [] };
   // a bare "2 skateboards" or "a dog" was never said to be food; "en banan" says it by itself
+  if (c.noKey) read = { ...read, picks: read.picks.map((p) => sized(p, c.now)) };
   if (!said && !usual && water.kind !== 'food' && (read.unread.length || read.picks.some((p) => !p.food))) return;
   if (!read.picks.length && said && c.noKey) {
     // "I ate skyr": the food is clear and the amount is missing
@@ -237,7 +240,7 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
   if (c.bare && !eaten && !meal && !command && ((read.unread.length && !read.picks.some((p) => p.food && (p.row.dim !== 'count' || p.row.countWord))) || !(missing.length || read.picks.some((p) => p.food || p.alternatives.some((f) => isKindOf(f, p.row.query)))))) return;
   if (!read.picks.length && !missing.length) return;
   meal ??= read.meal;
-  const acts: Act[] = [], items: Extract<Proposal, { name: 'log_foods' }>['items'] = [], unclear: Unclear[] = [];
+  const acts: Act[] = [], items: Extract<Proposal, { name: 'log_foods' }>['items'] = [], unclear: Unclear[] = [], sizes = read.picks.filter((p) => 'size' in p);
   // in the order it was said: "200 g skyr and 500 ml water" is answered skyr first
   let foodsAt = 0;
   if (read.unread.length) unclear.push({ ask: 'rest', words: read.unread });
@@ -251,7 +254,7 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
     else foodsAt = items.length ? foodsAt : acts.length, items.push({ foodId: p.food.id, qty: p.qty, ...('usual' in p ? { usual: true as const } : p.estimated || roughly ? { estimated: true as const } : {}) });
   }
   if (items.length) acts.splice(foodsAt, 0, { how: 'do', name: 'log_foods', items, ...(meal ? { meal } : {}), day });
-  return { acts, ...dated, ...(meal ? { meal } : {}), ...(roughly ? { about: true as const } : {}), ...(unclear.length ? { unclear } : {}) };
+  return { acts, ...dated, ...(meal ? { meal } : {}), ...(roughly ? { about: true as const } : {}), ...(sizes.length ? { sizes } : {}), ...(unclear.length ? { unclear } : {}) };
 }
 
 // ── does it make sense ───────────────────────────────────
@@ -386,22 +389,31 @@ function askBack(c: LocalContext, part: Part, acts: Act[], day: string, said = '
 }
 
 const ROUGH = /^(?:(?:ca\.?|cirka|omkring|måske|vel|nok|vist|det var|jeg tror|about|around|roughly|probably|maybe|like|it was|i think|i['’]d say|only|just|kun|bare)[\s,]+)+/iu, OR_SO = /[\s,]+(?:or so|i think|ish|tror jeg|cirka|ca)$/iu;
-/** "200", "150 g", "2 slices", "a normal one": how much of that food, or nothing when it isn't an amount of it. */
-function amountOf(text: string, f: Food, normal: number | undefined, lifting: boolean): { qty: Quantity; estimated?: true } | undefined {
+const HOW_BIG = /^(?:(?:an?|the|en|et|den|det)\s+)?(?:(?:really|very|pretty|ret|meget)\s+)?(?:big|large|huge|stort?|store|kæmpe|small|little|tiny|lille|små|medium|mellem(?:stort?)?)(?:[\s-]+(?:one|sized?|portion|plate|bowl|glass|cup|størrelse|tallerken|skål|glas|kop))*$/iu;
+/** "200", "150 g", "2 slices", "a normal one": how much of that food, or nothing when it isn't an amount of it. "200 g skyr" to how much
+ * pasta is no amount of pasta (OnePlus, 28 Dec): a food that is named has to be this one, by its own name or as they `called` it. */
+function amountOf(text: string, f: Food, normal: number | undefined, lifting: boolean, called = ''): { qty: Quantity; estimated?: true; named?: true } | undefined {
   const t = text.trim().replace(OR_SO, ''), plain = t.replace(ROUGH, ''), about = plain !== text.trim() ? { estimated: true as const } : {}, one = onePortion(f, 'en');
   if (NORMAL.test(plain) && one) return { qty: { amount: 1, unit: 'portion', portionId: one.id }, estimated: true };
+  const big = HOW_BIG.test(plain) ? asBig(plain, f, normal ?? one?.amount) : undefined;
+  if (big) return { qty: big, estimated: true };
   const m = /^(\d{1,4}(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml)?$/iu.exec(plain), v = m ? Number(m[1].replace(',', '.')) : 0;
   if (m && (m[2] || (normal ? v >= normal / 8 && v <= normal * 5 : v >= 15 && v <= 1500))) return { qty: { amount: v, unit: m[2]?.toLowerCase() === 'ml' ? 'ml' : m[2] ? 'g' : f.basis }, ...about };
   // "2" of something that comes in slices: two of them. Between two sets a small number is reps
   if (m ? !Number.isInteger(v) || !one || v > (lifting ? 3 : 12) : !/^(?:\d|half|an?|one|two|three|four|five|six|en|et|to|tre|fire|fem|seks|halv)(?!\p{L})/iu.test(plain)) return;
-  const row = m ? undefined : parseFood(`${plain} of x1`).rows[0] ?? parseFood(`${plain} skyr`).rows[0], p = m ? undefined : row && pickOf({ ...row, query: f.nameEn ?? f.name }, f, []);
+  const rows = m ? [] : parseFood(`${plain.replace(/\s+(?:of|af)\s+(?:it|that|this|them|those|det|den|dem)$/iu, '')} x1`).rows, row = rows.length === 1 ? rows[0] : undefined, p = row && pickOf({ ...row, query: f.nameEn ?? f.name }, f, []);
+  const name = tokens(row?.query.replace(/\s*x1$/iu, '') ?? ''), own = new Set(tokens([f.name, f.nameEn, f.brand, ...(f.words ?? []), called].join(' ')));
+  if (name.length && !name.every((w) => own.has(w)) && !isKindOf(f, name.join(' '))) return;
   if (m) return { qty: { amount: v, unit: 'portion', portionId: one!.id }, estimated: true };
-  return p?.qty && !bareCount(p, f) ? { qty: p.qty, estimated: true } : undefined;
+  // "half of it", "two": of a normal one
+  if (one && !name.length && row?.dim === 'count' && !row.countWord) return row.amount <= (lifting ? 3 : 12) ? { qty: { amount: row.amount, unit: 'portion', portionId: one.id }, estimated: true } : undefined;
+  return p?.qty && !bareCount(p, f) ? { qty: p.qty, ...(row!.dim === 'count' ? { estimated: true as const } : about), ...(name.length ? { named: true as const } : {}) } : undefined;
 }
 function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelReply | undefined {
   const open = c.talk.openPick;
   if (!open) return;
   if (text.includes('?')) return;
+  if (open.guess) return guessedWrong(c, text, open, records);
   const t = text.trim().replace(/[.!\s]+$/u, '');
   if (c.noKey && NO.test(text)) return say(c, 'Okay, then nothing is logged.', 'Okay, så er der ikke logget noget.');
   // by its place in the list it showed, also when one of them is gone since
@@ -413,23 +425,24 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
   };
   if (open.grams) {
     const lifting = live(records, 'session').some((x) => x.state === 'active');
-    // "200 and 150" to "How much of each?": in the order they were said
-    const said = rest.length ? t.split(/\s*(?:,(?!\d)|;|\s(?:and|og)\s)\s*/iu).filter(Boolean) : [t], of = [foods[0], ...rest.map((x) => x.foods[0])].slice(0, said.length);
-    if (!foods[0] || said.length > rest.length + 1 || rest.slice(0, said.length - 1).some((x) => x.ask !== 'grams')) return;
-    for (const [i, f] of of.entries()) {
-      const got = amountOf(said[i], f, i ? onePortion(f, 'en')?.amount : open.normal, lifting);
-      if (got) { items.push({ foodId: f.id, ...got }); continue; }
+    // "200 and 150" to "How much of each?": in the order they were said, or by their names
+    const said = rest.length ? t.split(/\s*(?:,(?!\d)|;|\s(?:and|og)\s)\s*/iu).filter(Boolean) : [t], asked: FoodAsk[] = foods[0] ? [{ ask: 'grams', row: open.row, foods }, ...rest] : [];
+    if (!asked.length || said.length > asked.length) return;
+    for (const x of said) {
+      const all = asked.flatMap((q, i) => (q.ask === 'grams' ? [{ i, got: amountOf(x, q.foods[0], !i && !items.length ? open.normal : onePortion(q.foods[0], 'en')?.amount, lifting, q.row.query) }] : []));
+      const { i, got } = all.find((a) => a.got?.named) ?? all[0] ?? {};
+      if (got && i !== undefined) { const [q] = asked.splice(i, 1), { named: _named, ...much } = got; items.push({ foodId: q.foods[0].id, ...much }); continue; }
       // "8" to how many grams of lasagne: asked again, unless it can be a set
-      if (!i && !lifting && c.noKey && /^\d+(?:[.,]\d+)?$/u.test(t)) return { ...say(c, `${t} ${f.basis} can’t be right for ${plainName(f, 'en')}. How many ${f.basis === 'ml' ? 'ml' : 'grams'} was it, about?`, `${t} ${f.basis} kan ikke passe (${plainName(f, 'da')}). Cirka hvor mange ${f.basis === 'ml' ? 'ml' : 'gram'} var det?`), pick: open };
+      if (!items.length && !lifting && c.noKey && /^\d+(?:[.,]\d+)?$/u.test(t)) return { ...say(c, `${t} ${foods[0].basis} can’t be right for ${plainName(foods[0], 'en')}. How many ${foods[0].basis === 'ml' ? 'ml' : 'grams'} was it, about?`, `${t} ${foods[0].basis} kan ikke passe (${plainName(foods[0], 'da')}). Cirka hvor mange ${foods[0].basis === 'ml' ? 'ml' : 'gram'} var det?`), pick: open };
       return;
     }
-    rest.splice(0, items.length - 1);
+    rest.splice(0, rest.length, ...asked);
   } else {
     const place = /^(?:(?:the|den|nr\.?|nummer|number)\s+)?(?:(1|first|første|one)|(2|second|anden|two)|(3|third|tredje|three))(?:\s+one)?$/iu.exec(t);
     const words = tokens(t.replace(/^(?:the|den|det|it was|det var)\s+/iu, ''));
     // "300 g" to "The app only has this one. Shall I log it?"
     const much = foods.length === 1 ? amountOf(t, foods[0], onePortion(foods[0], 'en')?.amount, false) : undefined;
-    if (much) return finish([{ foodId: foods[0].id, ...much }]);
+    if (much) return finish([{ foodId: foods[0].id, qty: much.qty, ...(much.estimated ? { estimated: true as const } : {}) }]);
     const fit = foods.length === 1 && accepts(text) ? foods : place ? [listed[place[1] ? 0 : place[2] ? 1 : 2]].filter((f): f is Food => !!f)
       : words.length ? foods.filter((f) => { const own = tokens([f.name, f.nameEn, f.brand, ...(f.words ?? [])].join(' ')); return isNamed(f, t) || words.every((w) => own.includes(w)); }) : [];
     if (fit.length !== 1) return;
@@ -445,9 +458,10 @@ const HOURS = new RegExp(`^${SLEPT}(?:(slept|sov|sovet|got|fik|fået|had|havde)$
 const CLOCK = "(?:kl\\.?\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)?";
 const FROM_TO = new RegExp(`^${SLEPT}(?:(?:slept|sov|sovet)${HOW_WELL}\\s+(?:(?:from|fra)\\s+)?${CLOCK}\\s*(?:to|til|till|until|-|–)\\s*${CLOCK}|(?:went to (?:bed|sleep)|fell asleep|gik i seng|faldt i søvn)\\s+(?:(?:at|around|omkring|cirka)\\s+)*${CLOCK}[\\s,]+(?:(?:and|og)\\s+)?(?:(?:i|jeg)\\s+)?(?:woke(?: up)?|got up|vågnede|stod op)\\s+(?:(?:at|around|omkring|cirka)\\s+)*${CLOCK})$`, 'iu');
 const LAST_NIGHT = whole('last night|tonight|i nat');
-/** "I slept 7 hours", "slept 1 to 9", "sov fra 23:30 til 7": last night, on the day they woke up. */
-export function localSleep(c: LocalContext, text: string): ModelReply | undefined {
-  if (text.length > 80 || text.includes('?') || mayAnswer(c.talk, text)) return;
+/** A line about a night's sleep and nothing else. */
+function night(c: LocalContext, text: string): ModelReply | undefined {
+  // to a question of the Coach's own it can be the answer; the phone's questions were read before this (OnePlus, 28 Dec)
+  if (text.length > 80 || text.includes('?') || (!c.noKey && mayAnswer(c.talk, text))) return;
   const said = mergeDecimals(mergeNumberWords(text.normalize('NFKC').trim().split(/\s+/)).join(' ')).replace(FILLER, ' ').replace(START, '').replace(/[.!\s]+$/u, ''), t = said.replace(LAST_NIGHT, ' ').replace(/\s+/gu, ' ').trim();
   const h = HOURS.exec(t), span = FROM_TO.exec(t), hour = wallClock(c.now, c.tz).h, morning = hour < 12;
   let minutes = 0;
@@ -465,11 +479,22 @@ export function localSleep(c: LocalContext, text: string): ModelReply | undefine
   // a night and never a nap: said in the morning or as last night, or as long as only a night is. "Only got 5 hours of sleep" is a
   // short night, whatever the hour (OnePlus, 27 Dec); three hours in the afternoon can be a nap, and so can four beside a night that is there, so those are asked. The rest is the Coach's
   if (!(minutes >= 60 && minutes <= 840) || /(?<!\p{L})(?:nap|napped|lur|power ?nap)(?!\p{L})/iu.test(text)) return;
-  const night: Act = { how: 'do', name: 'log_sleep', minutes, day: c.today }, known = c.e.allRecords().some((r) => r.kind === 'sleep' && !r.deleted && r.day === c.today);
+  const slept: Act = { how: 'do', name: 'log_sleep', minutes, day: c.today }, known = c.e.allRecords().some((r) => r.kind === 'sleep' && !r.deleted && r.day === c.today);
   const sure = minutes >= 180 && (morning || LAST_NIGHT.test(said) || (!known && minutes >= (span ? 300 : 240)));
-  if (sure) return done(c, [night]);
+  if (sure) return done(c, [slept]);
   const long = `${Math.floor(minutes / 60)} ${c.lang === 'da' ? 't' : 'h'}${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
-  return c.noKey ? say(c, `Was that last night? Then I’ll save ${long} of sleep.`, `Var det i nat? Så gemmer jeg ${long} søvn.`, [{ ...night, how: 'offer' }]) : undefined;
+  return c.noKey ? say(c, `Was that last night? Then I’ll save ${long} of sleep.`, `Var det i nat? Så gemmer jeg ${long} søvn.`, [{ ...slept, how: 'offer' }]) : undefined;
+}
+/** "I slept 7 hours", "slept 1 to 9", "sov fra 23:30 til 7": last night, on the day they woke up. Without a key also together with
+ * something else: "slept 7 hours and weigh 82.5". */
+export function localSleep(c: LocalContext, text: string): ModelReply | undefined {
+  const whole = night(c, text);
+  if (whole || !c.noKey || !/slept|sleep|sov|søvn/iu.test(text)) return whole;
+  for (const cut of text.matchAll(/\s*(?:[,;.]\s+|,?\s(?:and|og)\s+)/giu)) {
+    const two = [text.slice(0, cut.index), text.slice(cut.index + cut[0].length)], at = two.findIndex((x) => night(c, x)), sleep = at < 0 ? undefined : night(c, two[at]), other = at < 0 ? undefined : localLog(c, two[1 - at]);
+    if (sleep && other && [sleep, other].every((r) => r.actions.length && r.actions.every((a) => a.how === 'do'))) return { ...other, actions: at ? [...other.actions, ...sleep.actions] : [...sleep.actions, ...other.actions] };
+  }
+  return undefined;
 }
 
 /** A report of food, water, weight or sport → what to log, a question, or nothing (the Coach answers). */
@@ -483,7 +508,7 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
   if (dayInDoubt(c, r.body) || mealToCome(c, text)) return;
   // after a question of the Coach's a food can be the answer, unless they said it was eaten. The phone's own "about how many
   // grams?" takes a number: another food is something new, and the question stands there with its button
-  if (!r.command && !c.noKey && !c.talk.openPick && !EATEN.test(r.body) && !bodyReading(r.body) && mayAnswer(c.talk, r.body)) return;
+  if (!r.command && !c.noKey && (!c.talk.openPick || c.talk.openPick.guess) && !EATEN.test(r.body) && !bodyReading(r.body) && mayAnswer(c.talk, r.body)) return;
   // "I ate 200 g skyr" also answers how much skyr yesterday's dinner had: the Coach asked, the Coach finishes it
   if (!r.command && !c.noKey && !bodyReading(r.body) && (c.talk.askedAmount || c.talk.openPortion?.foods.some((f) => tokens(f).some((x) => tokens(r.body).includes(x))))) return;
   const total = whole('in total|altogether|i alt|in all');
@@ -533,7 +558,44 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
     const open = parts.find((p) => p.unclear)!;
     return c.noKey ? askBack(c, { ...open, unclear }, acts, open.day ?? c.today, r.body) : undefined;
   }
-  return acts.length ? checked(c, records, acts, text, day) : undefined;
+  const made = acts.length ? checked(c, records, acts, text, day) : undefined;
+  return made?.actions.length === acts.length && made.actions.every((a) => a.how === 'do') ? withGuess(c, made, text, day, parts.flatMap((p) => p.sizes ?? [])) : made;
+}
+
+/** Logged with a size nobody said: what was counted is told, and the real amount can be said right after (OnePlus, 28 Dec). */
+function withGuess(c: LocalContext, r: ModelReply, said: string, day: string, sizes: FoodPick[]): ModelReply {
+  const items = r.actions.flatMap((a) => (a.name === 'log_foods' ? a.items : [])), soft = items.filter((x) => x.usual || x.estimated);
+  const foods = sizes.length ? sizes.map((p) => p.food!.id) : soft.length === 1 ? [soft[0].foodId] : [];
+  const pick = foods.length ? { pick: { actions: [], row: sizes[0]?.row ?? { raw: said, amount: 1, dim: 'count' as const, query: '' }, foods, day, said, guess: { at: c.now, ...(sizes.length ? { told: sizes.map((p) => p.row.query) } : {}), ...(sizes.length || soft[0].usual ? { firm: true as const } : {}) } } } : {};
+  if (!sizes.length) return { ...r, ...pick };
+  const each = sizes.map((p) => { const one = onePortion(p.food!, c.lang)!, other = p.food!.portions.find((x) => x.id !== one.id && x.amount !== one.amount && x.amount >= 10); return { word: p.row.query.toLowerCase(), one, like: `${Math.round(other?.amount ?? one.amount * 0.7 / 10) * (other ? 1 : 10)} ${/ ml\.$/u.test(one.words) ? 'ml' : p.food!.basis}` }; });
+  const names = each.map((x) => x.word), usual = each.map((x) => x.one.words).join(' ');
+  const like = each.length === 1 ? each[0].like : `${each[0].like} ${each[0].word}`;
+  return { ...say(c, `I counted the ${names.join(' and the ')} as a usual size. ${usual} If it was another size, just say how much, like “${like}”.`,
+    `Jeg har regnet med en almindelig størrelse (${names.join(' og ')}). ${usual} Var det en anden størrelse, så sig hvor meget, f.eks. “${like}”.`, r.actions), ...pick };
+}
+
+/** "200" right after "potatoes" went in as their usual 250 g, "250 ml" after a latte: that food, never the next set (OnePlus, 28 Dec). */
+function guessedWrong(c: LocalContext, text: string, open: OpenPick, records: AnyRecord[]): ModelReply | undefined {
+  if (c.now - open.guess!.at > 10 * 60_000 || MORE.test(text)) return;
+  const by = open.guess!.by ?? c.talk.lastActions, fresh = justLogged(c.e, by), told = open.guess!.told;
+  const about = open.foods.flatMap((id, i) => { const food = foodAnywhere(id, records, c.now), own = fresh.filter((r): r is FoodLog => r.kind === 'food' && r.foodRef === id); return food && own.length === 1 ? [{ food, entry: own[0], called: told?.[i] ?? '' }] : []; });
+  if (!about.length || about.length !== open.foods.length) return;
+  const t = mergeNumberWords(text.trim().replace(/[.!\s]+$/u, '').replace(ROUGH, '').split(/\s+/u)).join(' '), gym = live(records, 'session').find((x) => x.state === 'active');
+  if (gym && /^\d+(?:[.,]\d+)?$/u.test(t)) {
+    // in a workout a bare number is reps or kilos, unless it can be neither
+    const next = nextSet(records, gym.id), kg = Math.max(0, next?.set.planned?.kg ?? 0, ...live(records, 'set').filter((s) => s.done && s.slotId === next?.slot.id).map((s) => s.done!.kg ?? 0)), v = Number(t.replace(',', '.'));
+    if (!open.guess!.firm || v < 30 || v <= kg * 1.5) return;
+  }
+  const read = about.flatMap((x) => { const got = amountOf(t, x.food, x.food.basis === 'ml' ? x.entry.ml : x.entry.grams, !!gym, x.called); return got && (told || !got.named) ? [{ ...x, got }] : []; });
+  // "250 ml" after a latte and a bun is the latte's
+  const which = [read.filter((x) => x.got.named), read.filter((x) => x.got.qty.unit === x.food.basis), read].find((x) => x.length) ?? [];
+  if (!which.length) return;
+  const like = `${Math.round((which[0].food.basis === 'ml' ? which[0].entry.ml! : which[0].entry.grams!) * 0.07) * 10} ${which[0].food.basis} ${which[0].called.toLowerCase()}`;
+  if (which.length > 1) return { ...say(c, `Which one was that? Say it with the name, like “${like}”.`, `Hvilken af dem var det? Sig den med navnet, f.eks. “${like}”.`), pick: { ...open, guess: { ...open.guess!, at: c.now, ...(by ? { by } : {}) } } };
+  const [{ entry, food, got }] = which, fix = asMuch(entry, food, got.qty), { by: _by, ...guess } = open.guess!, pick = { ...open, foods: [food.id], guess: { ...guess, at: c.now, ...(told ? { told: [which[0].called] } : {}) } };
+  if (!fix) return;
+  return { ...say(c, 'Corrected.', 'Rettet.', [{ how: 'do', ...fix }]), pick };
 }
 
 /** what a food is called in a question */

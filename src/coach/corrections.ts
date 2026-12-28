@@ -19,6 +19,8 @@ import { displayToM } from '../engine/units';
 import { foodById } from '../food/library';
 import { measure, pickOf } from '../food/log';
 import { isKindOf } from '../food/sure';
+import type { Food } from '../food/types';
+import type { Quantity } from '../engine/parse/food';
 import { logDate } from './log-date';
 import { ADVICE, millilitres, numbersIn, saysNotTo } from './untrusted';
 
@@ -141,11 +143,17 @@ function reweigh(entry: FoodLog, body: string): Extract<Proposal, { name: 'fix_f
   for (const [text, named] of [[body, true], [`${body} skyr`, false]] as const) {
     const u = understand(`I ate ${text}`);
     if (u.kind !== 'food' || u.rows.length !== 1 || !(named ? names(u.rows[0].query, entry) : u.rows[0].query === 'skyr')) continue;
-    const qty = pickOf(u.rows[0], food, []).qty, m = qty && measure(food, qty);
-    if (!m) return;
-    if (m.portion.unit === entry.portion.unit && m.portion.label === entry.portion.label) return { name: 'fix_food', foodId: entry.id, amount: m.portion.amount };
-    return entry.grams && m.grams ? { name: 'fix_food', foodId: entry.id, amount: m.grams, unit: 'g' } : entry.ml && m.ml ? { name: 'fix_food', foodId: entry.id, amount: m.ml, unit: 'ml' } : undefined;
+    const qty = pickOf(u.rows[0], food, []).qty;
+    return qty && asMuch(entry, food, qty);
   }
+}
+/** This much of the food instead of what the entry says. */
+export function asMuch(entry: FoodLog, food: Food, qty: Quantity): Extract<Proposal, { name: 'fix_food' }> | undefined {
+  const m = measure(food, qty);
+  if (!m) return;
+  if (m.portion.unit === entry.portion.unit && m.portion.label === entry.portion.label) return { name: 'fix_food', foodId: entry.id, amount: m.portion.amount };
+  const g = entry.grams && m.grams ? { name: 'fix_food' as const, foodId: entry.id, amount: m.grams, unit: 'g' as const } : undefined;
+  return g && !(entry.ml && m.ml && (food.basis === 'ml' || qty.unit === 'ml')) ? g : entry.ml && m.ml ? { name: 'fix_food', foodId: entry.id, amount: m.ml, unit: 'ml' } : undefined;
 }
 
 /** The unit he gave this entry, through a chain of corrections: "180 lb", "no, 179", "no, 178" is pounds all the way.

@@ -227,7 +227,7 @@ export function localWorkoutReply(e: Engine, talk: Talk, text: string, now: numb
 
 const LOGS = new Set(['log_foods', 'log_food', 'log_water', 'log_set', 'log_sets', 'log_weight', 'log_activity', 'log_sleep']);
 /** Something to save and nothing else: no question, no offer, nothing about what was said before. */
-export const onlyLogs = (r: ModelReply | undefined): boolean => !!r?.actions.length && !r.pick && r.actions.every((a) => a.how === 'do' && LOGS.has(a.name));
+export const onlyLogs = (r: ModelReply | undefined): boolean => !!r?.actions.length && (!r.pick || !!r.pick.guess) && r.actions.every((a) => a.how === 'do' && LOGS.has(a.name));
 const RIGHTS = new Set(['undo_last', 'undo_set_log', 'fix_food', 'fix_log']);
 /** "undo" or "no, 300 g", and nothing else. */
 export const setsRight = (r: ModelReply | undefined): boolean => !!r?.actions.length && r.actions.every((a) => a.how === 'do' && RIGHTS.has(a.name));
