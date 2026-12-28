@@ -7,7 +7,12 @@ import { localCoachReply, newTalk } from '../../src/coach/send';
 import type { Engine } from '../../src/engine/engine';
 import type { NewRecord } from '../../src/engine/plan';
 import { addDays } from '../../src/engine/time';
-import { weekPlan } from '../../src/engine/week';
+import { backupText, exportBackup } from '../../src/engine/backup';
+import { bringIn, readBackupFile } from '../../src/engine/backupFile';
+import { exerciseInfo } from '../../src/engine/training';
+import { eachSet } from '../../src/engine/routines';
+import { firstWeek, fromThePlan, weekPlan } from '../../src/engine/week';
+import { homeDay } from '../../src/home/home';
 import { clock, fresh, TZ } from '../engine/helpers';
 
 const TODAY = '2026-12-17', open: Engine[] = [];
@@ -420,5 +425,36 @@ it('the last page offers today’s workout only while Home does', async () => {
     await p.say('Get stronger', 'Jonas', 'Nothing right now', 'Sunday, Monday, Thursday', 'an hour', 'In a gym', 'Never', 'No, nothing'); await p.add();
     const end = await p.say('17:30', 'No time', 'No', 'I study', 'Friendly and patient', 'Nothing coming up') as { card: { end: string } };
     expect(end.card.end, String(h)).toMatch(says); if (h === 23) expect(end.card.end).not.toMatch(/today|Tap Start/u);
+  }
+});
+
+it('the first talk late on a Sunday evening, with a match on 16 January: its last page, Home, "Your week", the plank and a backup all agree', async () => {
+  for (const [lang, hm] of [['en', '21:20'], ['en', '22:40'], ['da', '21:20']] as const) {
+    const now = Date.parse(`2026-12-20T${hm}:00+01:00`), da = lang === 'da', p = await friend(lang, undefined, undefined, now), where = `${lang} ${hm}`;
+    const all = () => p.e.allRecords();
+    await p.say(...(da ? ['Bygge muskler', 'Jonas', 'Ingenting lige nu', 'Søndag, mandag, torsdag', 'en time', 'I et center', 'Aldrig', 'Nej, intet'] : ['Build muscle', 'Jonas', 'Nothing right now', 'Sunday, Monday, Thursday', 'an hour', 'In a gym', 'Never', 'No, nothing']));
+    await p.add();
+    const end = await p.say(...(da ? ['17:30', 'Ingen tid', 'Nej', 'Jeg studerer', 'Venlig og tålmodig', 'jeg har en kamp 16. januar'] : ['17:30', 'No time', 'No', 'I study', 'Friendly and patient', 'I have a match on 16 January'])) as { card: { end: string; rows: { k: string; v: string }[] } };
+    // the match stands on the last page, once, and is known after it
+    expect(end.card.rows.filter((r) => /16\.? januar/iu.test(r.v)).map((r) => r.v), where).toEqual([da ? expect.stringMatching(/kamp/iu) : 'A match on 16 January']);
+    // the workout the page names is the one Home names, on the same day
+    const home = homeDay(all(), { now: now + 5 * 60_000, tz: TZ, lang }), named = all().flatMap((r) => (r.kind === 'routine' && !r.deleted ? [r.name] : [])).filter((n) => end.card.end.includes(n)), today = /today|i dag/iu.test(end.card.end);
+    expect(named, `${where}: ${end.card.end}`).toHaveLength(1);
+    expect(home.moments.find((m) => m.key === (today ? 'training' : 'night'))!.pill?.t1, where).toBe(named[0]);
+    // Start is only promised where Home stands
+    expect(/Start/u.test(end.card.end), `${where}: ${end.card.end}`).toBe(home.moments[home.now].pill?.b?.act === 'start');
+    // "Your week" has no empty days on top
+    const from = firstWeek(all(), '2026-12-20'), days = fromThePlan(weekPlan(all(), from, '2026-12-20', 7), '2026-12-20');
+    expect(days[0].items.length, where).toBeGreaterThan(0);
+    // what is held for time says seconds, never the 1 rep behind it
+    const items = all().flatMap((r) => (r.kind === 'routine' && !r.deleted ? r.items : []));
+    for (const it of items) { const kind = exerciseInfo(it.exerciseId, all()).logType; if (kind === 'duration') expect(eachSet(it, kind), it.exerciseId).toMatch(/^(\d+\u00a0s)?$/u); }
+    // and on another phone the backup says the reminder's time
+    const { e } = await fresh({ c: clock(now + 86_400_000) }); open.push(e);
+    const plan = await readBackupFile(e, backupText(await exportBackup(p.e, new Date(now))), { now: now + 86_400_000, tz: TZ });
+    if (!plan.ok) throw new Error(plan.lines.join(' '));
+    expect(plan.lines.join('\n'), where).toMatch(/Your settings: .*reminder to train 17:30/u);
+    expect((await bringIn(e, plan)).status).toBe('saved');
+    expect(e.all('settings')[0].trainAt).toBe('17:30');
   }
 });

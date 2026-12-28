@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { TalkCard } from '../../coach/first-week';
-import { thousands } from '../../coach/words';
+import { asShown } from '../../coach/words';
 import { F, type Ink } from '../home/look';
 
 function Line({ k, ink, first, children }: { k: string; ink: Ink; first: boolean; children: ReactNode }) {
@@ -34,7 +34,7 @@ export function TalkRows({ card, ink, lang }: { card: TalkCard; ink: Ink; lang: 
       {!!card.why?.length && <View style={{ gap: 6 }}>{card.why.map((w) => <Text key={w} style={[st.small, { color: ink.ink }]}>{w}</Text>)}</View>}
       {!!card.rows?.length && (
         <View style={!!card.week && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ink.track }}>
-          {card.rows.map((r, i) => <Line key={r.k} k={r.k} ink={ink} first={!i}><Text style={[st.v, { color: ink.ink }]}>{thousands(r.v, lang)}</Text></Line>)}
+          {card.rows.map((r, i) => <Line key={r.k} k={r.k} ink={ink} first={!i}><Text style={[st.v, { color: ink.ink }]}>{asShown(r.v, lang)}</Text></Line>)}
         </View>
       )}
       {!!card.end && <Text style={[st.end, { color: ink.ink }]}>{card.end}</Text>}

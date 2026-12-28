@@ -23,7 +23,7 @@ import { dismissibleCheckIns } from '../../coach/check-in';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
 import { unfinished } from '../../coach/quick-log';
 import { looksLikeBraveKey, publicLink, siteOf } from '../../coach/search';
-import { CHAT_WORDS, dataCounts, greeting, offerLabel, openLabel, thousands } from '../../coach/words';
+import { CHAT_WORDS, dataCounts, greeting, offerLabel, openLabel, asShown } from '../../coach/words';
 import { memoryPeriod } from '../../engine/derived';
 import { dayKeyAt, deviceTz } from '../../engine/time';
 import { Glass, GlassBackdrop } from '../ui/Glass';
@@ -575,7 +575,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   const w = CHAT_WORDS[a.lang ?? s.lang()];
   // a new answer arrives paragraph by paragraph; the rows and buttons come in after its last line
   // an on-device log's text is only its receipt: then the rows below are the whole answer
-  const parts = thousands(cardText(m), a.lang ?? s.lang()).split(/\n{2,}/).filter((p) => p.trim());
+  const parts = asShown(cardText(m), a.lang ?? s.lang()).split(/\n{2,}/).filter((p) => p.trim());
   const step = (i: number) => Math.min(i, 10) * 90;
   const after = step(parts.length);
   // what they just said themselves needs no line; several changes each have their own Undo beside them, and it stays there when another is taken back
@@ -585,7 +585,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   const receipts = did.map((d) => (
         <View key={d.actionId} style={st.did}>
           <View style={[st.tick, { backgroundColor: d.undone ? ink.track : DONE }]}><Icon name="check" color={d.undone ? ink.soft : '#FFFFFF'} size={14} /></View>
-          <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{cap(thousands(d.label, a.lang ?? s.lang()))}</Text>
+          <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{cap(asShown(d.label, a.lang ?? s.lang()))}</Text>
           {beside && d.undone && <Undone label={w.undone} ink={ink} />}
           {beside && !d.undone && !d.gone && <Pill label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />}
         </View>
@@ -637,7 +637,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
         {/* taken back, the word stands where the button was and nothing else moves: the row went away and the whole talk jumped (OnePlus, 27 Dec) */}
         {!beside && did.filter((d) => !d.gone).map((d) => d.undone ? <Undone key={d.actionId} label={w.undone} ink={ink} /> : <Pill key={d.actionId} label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
         {a.did.map((d) => d.swap && !d.gone && <Pill key={`${d.actionId}~`} off={d.undone} label={((w) => (d.swap!.only ? `${d.swap!.only}: ${w.toLowerCase()}` : w))(t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked'))} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
-        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : offerLabel(thousands(a.offer.label, a.lang ?? s.lang()), a.lang ?? s.lang(), a.offer.proposal.name)} ink={ink} onPress={() => on.apply(m)} />}
+        {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : asShown(offerLabel(a.offer.label, a.lang ?? s.lang(), a.offer.proposal.name), a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
         {a.open && <Pill solid={!!a.talk?.end || a.first === 'start:go'} label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}
         {canThinkDeeper && (
           <Pill solid={a.fellBack} label={t('thinkDeeper')} ink={ink} onPress={() => on.thinkDeeper(m)} />

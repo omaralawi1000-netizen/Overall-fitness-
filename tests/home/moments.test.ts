@@ -45,7 +45,7 @@ describe('the moment that is on', () => {
   it('never says finish while a set is open that has no weight yet, or is held for time', () => {
     const add = (exerciseId: string, planned: object) => [rec('l9', 'slot', at(17, 15), { sessionId: 'live', exerciseId, order: 9 }), ...[0, 1, 2].map((i) => rec(`l9.${i}`, 'set', at(17, 15), { sessionId: 'live', slotId: 'l9', order: i, type: 'working', planned }))];
     const now = (more: ReturnType<typeof rec>[], lang: 'en' | 'da' = 'en') => { const m = homeDay([...full, ...underWay(4), ...more], { now: at(17, 15, 50), tz: TZ, lang }).moments.find((x) => x.key === 'training')!; return `${m.n} ${m.u} | ${m.say[0]}`; };
-    expect(now(add('front-squat', { reps: 8 }))).toBe('8 reps | Front squat, set 1 of 3. Pick a weight.'); expect(now(add('front-squat', { reps: 8 }), 'da')).toMatch(/sæt 1 af 3\. Vælg en vægt\.$/);
+    expect(now(add('front-squat', { reps: 8 }))).toBe('8 reps | Front\u00a0squat, set 1 of 3. Pick a weight.'); expect(now(add('front-squat', { reps: 8 }), 'da')).toMatch(/sæt 1 af 3\. Vælg en vægt\.$/);
     expect(now(add('plank', { durationSec: 60 }))).toBe('50 min | Plank, set 1 of 3.'); expect(now([])).toMatch(/Finish when/);
     const empty = homeDay([...full, underWay(0)[0]], { now: at(17, 15, 5), tz: TZ, lang: 'en' }).moments.find((x) => x.key === 'training')!; expect(empty.say[0]).toBe('Add your first exercise.');
   });

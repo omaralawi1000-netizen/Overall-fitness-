@@ -17,6 +17,15 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **Joined with the test app's `73a220ab`:** one goal weight and one "last time" everywhere.
 - **Next:** the OnePlus once more, beside the sketch and with a real finger; then his list.
 
+## Session: the finds in `65fcee4f` (28 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
+Nine finds of the OnePlus, all worked through. On a phone: step 54 in `docs/native-app.md`.
+- **A full new line beats an open question.** An answer has to be about what was asked: an amount with another food's name, or a line that says something whole, starts anew (`amountOf`, `localSleep` in `src/coach/local-log.ts`). 13 open questions times 13 new lines, in and out of a workout, are a test (`tests/coach/no-key-card.test.ts`).
+- **A usual size is told, not asked** ("a latte"), and the next bare amount within ten minutes changes that food (`withGuess`, `guessedWrong`). In a workout a bare number does so only when it can't be the set's.
+- **"Already there" is not a failure:** the Coach says so (`THERE` in `src/coach/coach.ts`).
+- **A backup's Undo read its records one by one**; now in one go (`undoPlan` in `src/engine/engine.ts`), and every slow button in Your data says at once what it is doing.
+- **The first talk's last page** only sends them to Start on Home when it is there; it said so at noon too, when Home shows lunch.
+Not on the phone yet; what it couldn't try (the talk late on a Sunday, a match in it, the reminder's time in a backup, the plank) is one test in `tests/coach/local-first-talk.test.ts`.
+
 ## Session: the finds in `0e9c5c35`, before Omar's own walk (27 Dec 2026, night; branch `claude/project-thread-jh9bwa`)
 The OnePlus on `0e9c5c35`: Home 9.3, first talk 9.2, logging by writing 8.2, a backup 9.3. On a phone: step 53 in `docs/native-app.md`.
 - **Everyday lines are taken apart piece by piece** when no key is there (`src/coach/food-line.ts`): what is clear counts, the rest is one short question with what a normal portion weighs and a button that takes it. About 100 lines tried in both languages; the best of them are tests (`tests/coach/no-key-card.test.ts`).

@@ -61,7 +61,9 @@ export function offerLabel(label: string, lang: 'en' | 'da', name?: string): str
 }
 
 /** Calories in the Coach's words as every screen writes them (fmtNum): "3150 kcal" reads "3,150 kcal", in Danish "3.150 kcal". */
-export const thousands = (text: string, lang: 'en' | 'da') => text.replace(/\d[\d.,]*(?:\s?(?:-|–|to|til)\s?\d[\d.,]*)?(?=\s?kcal)/giu, (all) => all.replace(/(?<![\d.,])(\d{1,3})[.,]?(\d{3})(?![\d.,]*\d)/gu, `$1${lang === 'da' ? '.' : ','}$2`));
+const thousands = (text: string, lang: 'en' | 'da') => text.replace(/\d[\d.,]*(?:\s?(?:-|–|to|til)\s?\d[\d.,]*)?(?=\s?kcal)/giu, (all) => all.replace(/(?<![\d.,])(\d{1,3})[.,]?(\d{3})(?![\d.,]*\d)/gu, `$1${lang === 'da' ? '.' : ','}$2`));
+/** The Coach's words as the phone shows them: calories as every screen writes them, and a number never parted from what it counts ("75 kg / × 8", OnePlus, 28 Dec). */
+export const asShown = (text: string, lang: 'en' | 'da') => thousands(text, lang).replace(/(\d) (?=(?:kg|lb|g|ml|dl|l|kcal|cm|km|m|min|s|h|t|reps?|hours?|timer?|×)(?![\p{L}\d]))/gu, '$1\u00a0').replace(/(?<=(?:\d|kg|lb|bodyweight|kropsvægt)[ \u00a0]?)[ \u00a0]× (?=\d)/gu, '\u00a0×\u00a0').replace(/(\d[ \u00a0]×) (?=\p{L})/gu, '$1\u00a0');
 
 /** The button to a page of the app (in-app.ts `open`), or to the phone's own settings. */
 export const openLabel = (page: Page | 'phone', lang: 'en' | 'da') => page === 'phone' ? (lang === 'da' ? 'Åbn telefonens indstillinger' : 'Open the phone’s settings') : `${lang === 'da' ? 'Åbn' : 'Open'} ${PAGES[page][lang === 'da' ? 1 : 0]}`;

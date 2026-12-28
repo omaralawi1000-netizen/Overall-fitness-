@@ -15,6 +15,8 @@
 //   --as-built         rehearsal builds only: build the commit with exactly its locked packages and skip Expo's
 //                      version check, which compares them with Expo's list as it is today (the build on his
 //                      phone, and E8c's builds, which must match the build the rehearsals ran on)
+//   --plain-sky        build without the pictures of Home's places (GitHub has none). Without this the build stops when
+//                      they are missing: such an app went on the OnePlus, and its Home was black at every start (28 Dec)
 //   --make-test-key   create the throwaway "test" profile (key and passwords) if it does not exist, then stop
 //
 // Folders: the build in AVEN_BUILD_DIR (default D:\aven2-build\signed), keys in AVEN_KEY_DIR
@@ -24,6 +26,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -115,6 +118,9 @@ const install = opt('--install', null);
 if (install && !/^emulator-\d+$/.test(install)) fail('--install takes an emulator serial (emulator-NNNN). Phone installs stay with run.bat.');
 const abi = opt('--abi', install ? 'x86_64' : 'arm64-v8a');
 if (!['arm64-v8a', 'x86_64'].includes(abi)) fail(`Unknown --abi ${abi}.`);
+
+const pictures = createRequire(import.meta.url)('../../src/native/plugins/homePictures.js')();
+if (pictures.missing && !flag('--plain-sky')) fail(`Home's pictures: ${pictures.missing}. Unpack home-pictures.zip (shared folder, aven2/home-app-pictures-2026-12-23), point AVEN_PLACES_DIR at that folder and build again. Only a rehearsal that never shows Home may go without: --plain-sky.`);
 
 // ---- 3. the exact commit's source, from git ---------------------------------------------------------------
 const commit = out('git', ['rev-parse', `${opt('--commit', 'HEAD')}^{commit}`], { cwd: REPO, what: 'git rev-parse' });

@@ -20,25 +20,27 @@ import { bringInCoach, onlyFirstTalk, phoneExtras, putCoachBack, takeCoachBack }
 import { backUpNow } from './autoBackup';
 import { deviceTz } from '../../engine/time';
 
-/** Null when Omar closed the picker. */
-export async function pickBackup(e: Engine): Promise<BackupPlan | null> {
+/** Null when Omar closed the picker. `picked` is waited for before the file is read: reading a big one takes the phone for a moment. */
+export async function pickBackup(e: Engine, picked?: () => Promise<void>): Promise<BackupPlan | null> {
   const r = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', 'application/octet-stream'], copyToCacheDirectory: true });
   if (r.canceled || !r.assets.length) return null;
   const file = new File(r.assets[0].uri);
   try {
+    await picked?.();
     return await readFile(e, await file.text());
   } finally {
     try { file.delete(); } catch { /* the picker's copy; the system clears its cache anyway */ }
   }
 }
 
-/** Opens the share sheet with today's backup. Returns how many records it holds. */
-export async function shareBackup(e: Engine): Promise<number> {
+/** Opens the share sheet with today's backup. Returns how many records it holds. `made`: right before the sheet opens. */
+export async function shareBackup(e: Engine, made?: () => void): Promise<number> {
   const b = await exportBackup(e, new Date(), phoneExtras);
   const f = new File(Paths.cache, backupName());
   if (f.exists) f.delete();
   f.create();
   await f.write(backupText(b));
+  made?.();
   await Sharing.shareAsync(f.uri, { mimeType: 'application/json', dialogTitle: 'Save an Aven 2 backup' });
   // the deleted ones go along too (another phone has to hear of them), but "Your data" counts what is there
   return b.records.filter((r) => !r.deleted).length;

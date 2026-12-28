@@ -86,7 +86,7 @@ jobs:
       - name: Build the app, signed with a key made here and thrown away
         run: |
           node tools/native-app/build-signed.mjs --make-test-key
-          node tools/native-app/build-signed.mjs --profile test --abi x86_64 --as-built --and-newer
+          node tools/native-app/build-signed.mjs --profile test --abi x86_64 --as-built --plain-sky --and-newer
           mv "$AVEN_BUILD_DIR"/out/*-newer.apk "$RUNNER_TEMP/aven-newer.apk"
           mv "$AVEN_BUILD_DIR"/out/*.apk "$RUNNER_TEMP/aven-test.apk"
           mkdir -p "$AVEN_PROOF_DIR/build" && cp "$AVEN_BUILD_DIR"/out/*.json "$AVEN_PROOF_DIR/build/"

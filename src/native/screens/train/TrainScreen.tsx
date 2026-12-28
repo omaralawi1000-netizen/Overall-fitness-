@@ -67,7 +67,7 @@ function RoutineCard({ r, d, look, open, onToggle, hero }: { r: Routine; d: Trai
               {r.items.map((it, i) => (
                 <View key={it.id} style={s.exRow}>
                   <Text style={[s.exName, ink]} numberOfLines={1}>{names[i]}</Text>
-                  <Text style={[s.exSets, NUM, soft]}>{it.warmupSets ? `${it.warmupSets} ${L('warm-up', 'opvarmning')} + ` : ''}{each[i] ? `${it.workingSets} × ${each[i]}` : nSets(it.workingSets, d.lang)}</Text>
+                  <Text style={[s.exSets, NUM, soft]}>{it.warmupSets ? `${it.warmupSets}\u00a0${L('warm-up', 'opvarmning')}\u00a0+ ` : ''}{each[i] ? `${it.workingSets}\u00a0×\u00a0${each[i]}` : nSets(it.workingSets, d.lang)}</Text>
                 </View>
               ))}
             </View>

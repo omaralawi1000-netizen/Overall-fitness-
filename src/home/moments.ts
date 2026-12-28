@@ -99,6 +99,8 @@ function aimOf(d: Day, r: Routine): Aim | undefined {
 }
 /** What people say in the gym: a bench press is with a barbell unless it says otherwise. */
 export const liftName = (d: Day, x: ExerciseInfo) => low(exerciseName(x, d.lang)).replace(/^barbell |^back (?=squat)| med stang$/, '');
+/** A lift's name in a sentence stays on one line ("Overhead / press, set 1 of 3", OnePlus, 28 Dec); one too long for that breaks where it can. */
+const inOne = (name: string) => (name.length > 22 ? name : name.replaceAll(' ', '\u00a0'));
 const liftLabel = (d: Day, x: ExerciseInfo, reps?: number) => { const l = lines(liftName(d, x)); return (reps ? [...l.slice(0, -1), `${l.at(-1)},`, `${reps} ${reps === 1 ? 'rep' : 'reps'}`] : l).join('\n'); };
 /** Why this weight, in one line. */
 function aimSay(d: Day, a: Aim): string[] {
@@ -352,12 +354,12 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       if (open.state === 'paused') return { ...spent, say: [L('Paused. Pick it up when you’re ready.', 'På pause. Fortsæt, når du er klar.')], pill: null };
       const bare = up ? undefined : nextBare(d.records, open);
       if (bare) {
-        const who = cap(liftName(d, bare.x)), which = bare.warm ? L(`warm-up ${bare.set} of ${bare.of}`, `opvarmning ${bare.set} af ${bare.of}`) : L(`set ${bare.set} of ${bare.of}`, `sæt ${bare.set} af ${bare.of}`), pick = bare.weightless ? L(' Pick a weight.', ' Vælg en vægt.') : '';
+        const who = inOne(cap(liftName(d, bare.x))), which = bare.warm ? L(`warm-up ${bare.set} of ${bare.of}`, `opvarmning ${bare.set} af ${bare.of}`) : L(`set ${bare.set} of ${bare.of}`, `sæt ${bare.set} af ${bare.of}`), pick = bare.weightless ? L(' Pick a weight.', ' Vælg en vægt.') : '';
         return { ...(bare.reps !== undefined ? { n: num(d, bare.reps), u: bare.reps === 1 ? 'rep' : 'reps', l: liftLabel(d, bare.x) } : spent), say: [`${who}, ${which}.${pick}`, `${cap(which)}.${pick}`], pill: null };
       }
       if (!up && !tally(d.records, open.id).total) return { ...spent, say: [L('Add your first exercise.', 'Tilføj din første øvelse.')], pill: null };
       if (!up) return { ...spent, say: [L('That was the last set. Finish when you’re ready.', 'Det var sidste sæt. Afslut, når du er klar.')], pill: null };
-      const name = cap(liftName(d, up.x)), then = up.then && cap(liftName(d, up.then));
+      const name = inOne(cap(liftName(d, up.x))), then = up.then && inOne(cap(liftName(d, up.then)));
       return { ...(up.kg !== undefined ? { n: kilos(d, up.kg), u: d.unit, l: liftLabel(d, up.x, up.reps), opens: { lift: up.x.id, kg: up.kg, reps: up.reps } } : { n: num(d, up.reps), u: 'reps', l: liftLabel(d, up.x) }),
         // which set he is on; how many of them all are done stands in the pill
         say: up.warm ? [up.of > 1 ? L(`${name}, warm-up ${up.set} of ${up.of}.`, `${name}, opvarmning ${up.set} af ${up.of}.`) : L(`${name}, warm-up first.`, `${name}, først opvarmning.`), L('Warm-up first.', 'Først opvarmning.')] : up.then && !up.last ? [L(`${name}, set ${up.set} of ${up.of}. ${then} is next.`, `${name}, sæt ${up.set} af ${up.of}. ${then} er næste.`), L(`Set ${up.set} of ${up.of}. ${then} is next.`, `Sæt ${up.set} af ${up.of}. ${then} er næste.`), L(`${then} is next.`, `${then} er næste.`)] : up.then ? [L(`${name}, last set. ${then} is next.`, `${name}, sidste sæt. ${then} er næste.`), L(`Last set here. ${then} is next.`, `Sidste sæt her. ${then} er næste.`), L('Last set of this one.', 'Sidste sæt af den her.')] : [L(`${name}, set ${up.set} of ${up.of}.`, `${name}, sæt ${up.set} af ${up.of}.`), L(`Set ${up.set} of ${up.of} on this one.`, `Sæt ${up.set} af ${up.of} i den her.`)], pill: null };

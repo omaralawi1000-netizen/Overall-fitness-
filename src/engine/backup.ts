@@ -12,7 +12,7 @@ import { BOOK, checkRecord, uses, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
 import { isPacked, packAll, unpack, type Saved } from './packed';
-import { activityKey, asOldSaid, blankPlan, comparedTo, deletedBy, importWrote, knownFrom, latest, madeWay, noted, onlyTalk, planned, restoreSettings, sameContent, settingsBase, settingsLog, WEEKDAY, type Talk } from './mergeOld';
+import { activityKey, asOldSaid, blankPlan, comparedTo, deletedBy, importWrote, knownFrom, latest, madeWay, noted, onlyTalk, planned, restoreSettings, sameContent, settingsBase, settingsLog, settingsNew, WEEKDAY, type Talk } from './mergeOld';
 import { dayMoves } from './settings';
 import { dateWords, dayKeyAt } from './time';
 import { nameList } from './import-words';
@@ -300,6 +300,9 @@ export function previewRestore(e: Engine, file: BackupFile, actions: Action[]): 
     if (goes) { if (cur && !cur.deleted && !way.includes(cur)) p.removed.push(cur); } else if (cur && !cur.deleted) p.newerInFile++; else p.newHere++;
   }
   for (const x of one.values()) { p.settings.took.push(...x.took); p.settings.kept.push(...x.kept); }
+  // on a phone with no settings yet they come in whole, and are named all the same: a reminder to train starts with them
+  const own = e.get('settings'), theirs = after.get('settings');
+  if (written.has('settings') && (!own || own.deleted) && theirs?.kind === 'settings' && !theirs.deleted) p.settings.took.push(...settingsNew(theirs, { records: after }));
   if (kept.length) p.settings.kept.push(`${nameList(kept, after)}, because of what you did with it on this phone`);
   p.settings.kept.push(...notes);
   if (gone.length) p.settings.kept.push(`${nameList(gone, after)} as it is here: the backup has a part more that has no place in it, so that stays out`);

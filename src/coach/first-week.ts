@@ -16,6 +16,7 @@ import { QUESTIONS } from './first-questions';
 import type { Met } from './first-talk';
 import type { Env, PlanStep } from './plan-words';
 import { saysSport } from './untrusted';
+import { homeDay } from '../home/home';
 import { readDay, waitsToday } from '../home/today';
 
 type Lang = Env['lang'];
@@ -115,7 +116,7 @@ export function became(records: AnyRecord[], met: Met | undefined, env: Env): Ta
   const { lang } = env, L = (en: string, da: string) => (lang === 'da' ? da : en), s = settingsIn(records), { kcal, protein } = s?.targets ?? {}, week = weekDays(records, lang, true), said = met?.said ?? {};
   // today's training only while Home still offers it: late in the evening it is the next one, as on Home
   const home = readDay(records, env), start = waitsToday(home)?.item?.routine, next = start ? { day: home.key } : home.plan.find((d) => d.day > home.key && d.items.some((i) => i.routine && i.state === 'planned')), first = start ?? home.plan.find((d) => d.day === next?.day)?.items.find((i) => i.routine && i.state === 'planned')?.routine;
-  const quiet = records.some((r) => r.kind === 'coachItem' && !r.deleted && r.quietTopic === 'food'), soon = comingUp(said.dates), goal = goalWords(records), pains = painsIn(said.hurt ?? '', true), talk = said.coached;
+  const ready = !!start && (({ moments, now }) => moments[now].pill?.b?.act === 'start')(homeDay(records, env)), quiet = records.some((r) => r.kind === 'coachItem' && !r.deleted && r.quietTopic === 'food'), soon = comingUp(said.dates), goal = goalWords(records), pains = painsIn(said.hurt ?? '', true), talk = said.coached;
   const row = (en: string, da: string, v: string | undefined) => (v ? [{ k: L(en, da), v }] : []), when = next && dayWord(next.day, env.today, lang);
   return {
     ...(week ? { week } : {}),
@@ -127,7 +128,8 @@ export function became(records: AnyRecord[], met: Met | undefined, env: Env): Ta
       ...row('Coming up', 'Kommer snart', soon),
       ...row('How I talk', 'Sådan taler jeg', talk && !/^\W*(?:only when|kun når)/iu.test(talk) ? talk : undefined),
     ],
-    end: first && when ? (start ? L(`First up: ${first.name}, today. About ${minutesOf(first)} minutes. Tap Start on Home.`, `Først: ${first.name}, i dag. Cirka ${minutesOf(first)} minutter. Tryk Start på Hjem.`)
+    // Home stands on something else by then (dinner, at half past nine in the evening): the button is under Train at any hour
+    end: first && when ? (start ? L(`First up: ${first.name}, today. About ${minutesOf(first)} minutes. ${ready ? 'Tap Start on Home.' : 'It’s under Train when you’re ready.'}`, `Først: ${first.name}, i dag. Cirka ${minutesOf(first)} minutter. ${ready ? 'Tryk Start på Hjem.' : 'Den ligger under Træn, når du er klar.'}`)
       // after midnight, before the day begins
       : next!.day === env.today ? L(`First up: ${first.name}, today. About ${minutesOf(first)} minutes. It stands ready on Home in the morning.`, `Først: ${first.name}, i dag. Cirka ${minutesOf(first)} minutter. Den står klar på Hjem i morgen tidlig.`)
       : L(`First up: ${first.name}, ${/^[A-Z]/u.test(when) ? `on ${when}` : when}. About ${minutesOf(first)} minutes. It stands ready on Home that day. Until then: rest easy.`, `Først: ${first.name}, ${/^i /u.test(when) ? when : `på ${when}`}. Cirka ${minutesOf(first)} minutter. Den står klar på Hjem den dag. Indtil da: slap af.`))

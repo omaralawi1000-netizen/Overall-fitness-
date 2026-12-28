@@ -443,21 +443,23 @@ export class Engine {
   private async undoPlan(t: Tx, ctx: Ctx, target: string, skip: boolean): Promise<UndoLook & { log?: Saved[]; refused: boolean }> {
     const action = await readAction(t, target);
     if (!action) throw new EngineError('notFound', 'There is no such change to undo.');
-    const cur = new Map<string, Rec | undefined>();
-    for (const ch of action.changes) cur.set(ch.id, (await t.get('records', ch.id)) as Rec | undefined);
     // an import or restore brings in whole workouts and what they use: something added to them since keeps them. The same
     // when an Undo of one is taken back
     let first: Action | undefined = action;
     while (first?.undoes) first = await readAction(t, first.undoes);
+    // a whole file is read in one go: asked for one by one, 1,644 records kept the question away for almost two seconds (OnePlus, 28 Dec)
+    const all = first && /^(import|restore)\./.test(first.type) ? new Map((await t.getAll('records') as Rec[]).map((r) => [r.id, r])) : undefined;
+    const cur = new Map<string, Rec | undefined>();
+    for (const ch of action.changes) cur.set(ch.id, all ? all.get(ch.id) : (await t.get('records', ch.id)) as Rec | undefined);
     let hold: Set<string> | undefined, saved: Saved[] | undefined;
-    if (first && /^(import|restore)\./.test(first.type)) {
-      const all = await t.getAll('records') as Rec[], log = unpack(saved = await savedLog(t));
+    if (first && all) {
+      const log = unpack(saved = await savedLog(t));
       const since = new Map<string, Set<string>>();
       // taking it back and putting it back are its own steps, nothing the person did since
       const own = new Set([first.id]);
       for (const a of [...log].sort((x, y) => (x.seq ?? -1) - (y.seq ?? -1))) if (a.undoes && own.has(a.undoes)) own.add(a.id);
       for (const a of log) if (!own.has(a.id) && (a.seq ?? -1) > (action.seq ?? -1)) for (const ch of a.changes) since.set(ch.id, new Set([...(since.get(ch.id) ?? []), ...Object.keys(ch.after)]));
-      hold = heldBack(action, new Map(all.map((r) => [r.id, r])) as Map<string, never>, ctx, since);
+      hold = heldBack(action, all as Map<string, never>, ctx, since);
     }
     let planned = planUndo(action, cur as Map<string, never>, ctx, skip, hold);
     const said = (refused: boolean) => ({ action, planned, conflicts: planned.conflicts, refused, ...(saved ? { log: saved } : {}) });

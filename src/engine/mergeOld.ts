@@ -333,6 +333,11 @@ function settingTook(k: string, from: unknown, to: unknown, c: Named): string[] 
   const was = settingWord(k, from), is = settingWord(k, to), u = / \D+$/.exec(was)?.[0];
   return [`${settingLabel(k, c)} ${is}${from === undefined || from === null ? '' : ` (was ${u && is.endsWith(u) ? was.slice(0, -u.length) : was})`}`];
 }
+/** The same for a phone that has no settings yet: every one that isn't what a new phone starts with. */
+export function settingsNew(file: Settings, c: Named): string[] {
+  const d = flat(defaultSettings()), f = flat(file);
+  return Object.keys(f).filter((k) => !deepEqual(f[k], d[k])).flatMap((k) => settingTook(k, d[k], f[k], c));
+}
 const settingKept = (k: string, mine: unknown, other: unknown, who: string, c: Named) => `${settingLabel(k, c)} ${settingWord(k, mine)} (${who} says ${settingWord(k, other)})`;
 
 /**

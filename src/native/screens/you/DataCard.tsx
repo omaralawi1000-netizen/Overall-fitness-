@@ -16,6 +16,11 @@ import { Reveal } from '../../ui/scroll';
 
 /** how long the last file brought in is still named here, with its Undo, when the page is opened again */
 const NAMED_MS = 7 * 86_400_000;
+/** What was tapped and is being worked out. */
+type Wait = { on: 'file' | 'undo' | 'save' | 'copy'; copy?: string };
+/** The page draws what it was told before the work takes the phone. */
+const drawn = () => new Promise<void>((go) => { setTimeout(go, 60); });
+const copyKey = (c: Copy) => `${c.uri}|${c.at}`;
 const dayAndTime = (ms: number) => momentWords(ms, Date.now(), deviceTz());
 
 export function DataCard() {
@@ -27,18 +32,22 @@ export function DataCard() {
   const { busy, told } = useBringing();
   /** the question before a file is taken back: how much goes, and what stays. One tap took back a year (OnePlus, 25 Dec) */
   const [ask, setAsk] = useState<{ id: string; title: string; lines: string[] } | null>(null);
+  // the tapped button says so at once: on a phone with a year of records Undo stood there for two seconds as if nothing was tapped (OnePlus, 28 Dec)
+  const [wait, setWait] = useState<Wait | null>(null);
   // a new choice drops the old preview at once, and only the latest choice may show one (Codex, 3 Dec: a slow second
   // choice left the first one's "Bring it in" on screen, and it brought in the first file)
   const choice = useRef(0);
   // the question, and a preview, come up at the end of the page: their buttons lay behind the bar at the bottom (OnePlus, 27 Dec)
   const choices = useRef<ComponentRef<typeof View>>(null), reveal = useContext(Reveal);
   const inSight = () => { requestAnimationFrame(() => reveal?.(choices)); };
-  const clear = () => { setPlan(null); setLines([]); setAsk(null); return ++choice.current; };
-  const choose = (load: () => Promise<BackupPlan | null>) => {
+  const clear = () => { setPlan(null); setLines([]); setAsk(null); setWait(null); return ++choice.current; };
+  /** `work` hears how to say that it is under way, and shows what came of it; a newer choice meanwhile silences it. */
+  const choose = <R,>(work: (say: (w: Wait) => Promise<void>) => Promise<R>, show: (r: R) => void) => {
     if (busy) return;
-    const n = clear();
-    load().then((p) => { if (n !== choice.current || !p) return; setLines(p.lines); setPlan(p.ok && p.writes > 0 ? p : null); }, (err) => { if (n === choice.current) fail(err); });
+    const n = clear(), mine = () => n === choice.current;
+    work(async (w) => { if (mine()) setWait(w); await drawn(); }).then((x) => { if (mine()) { setWait(null); show(x); } }, (err) => { if (mine()) { setWait(null); fail(err); } });
   };
+  const preview = (p: BackupPlan | null) => { if (p) { setLines(p.lines); setPlan(p.ok && p.writes > 0 ? p : null); } };
   // a preview was read before the change that now begins, so it goes (Codex, 3 Dec: an import finishing under a newer
   // preview left both on screen)
   useEffect(() => { if (busy) clear(); }, [busy]);
@@ -52,10 +61,10 @@ export function DataCard() {
   const look = useLook();
   const styles = sheet(look.ink.ink, look.ink.soft, look.ink.button, look.ink.buttonInk, look.ink.track);
   const fail = (err: unknown) => setLines([`Something went wrong: ${(err as Error)?.message ?? String(err)}. Nothing was changed.`]);
-  const pick = () => { if (e) choose(() => pickBackup(e)); };
+  const pick = () => { if (e) choose((say) => pickBackup(e, () => say({ on: 'file' })), preview); };
   // a saved automatic copy goes through the same steps as a file picked by hand: what would change first, then "Bring it in"
-  const fromCopy = (c: Copy) => { if (e) choose(async () => readFile(e, await readCopy(c))); };
-  const save = () => { if (e && !busy) { const n = clear(); shareBackup(e).then((made) => { if (n === choice.current) setLines([`Backup made with ${countOf(made, 'record')}.`]); }, (err) => { if (n === choice.current) fail(err); }); } };
+  const fromCopy = (c: Copy) => { if (e) choose(async (say) => { await say({ on: 'copy', copy: copyKey(c) }); return readFile(e, await readCopy(c)); }, preview); };
+  const save = () => { if (e) choose(async (say) => { await say({ on: 'save' }); return shareBackup(e, () => setWait(null)); }, (made) => setLines([`Backup made with ${countOf(made, 'record')}.`])); };
 
   // the last file brought in and its Undo: they stay until another is brought in, whatever is looked at meanwhile. Opened
   // again, the page says it from the data itself, so it is true however the last one ended; taken back elsewhere, it goes
@@ -66,21 +75,19 @@ export function DataCard() {
     : was ? { lines: [`Brought in ${dayAndTime(was.at)}: ${was.label}`], undo: was.id } : null;
   // it is asked with what is true now; when there is nothing left to take back, the answer says so
   const askFirst = (id: string) => {
-    if (!e || busy) return;
-    const n = clear();
-    askTakeBack(e, id).then((q) => { if (n !== choice.current) return; if (q) setAsk({ id, ...q }); else void takeFileBack(e, id); }, (err) => { if (n === choice.current) fail(err); });
+    if (e) choose(async (say) => { await say({ on: 'undo' }); return askTakeBack(e, id); }, (q) => { if (q) setAsk({ id, ...q }); else void takeFileBack(e, id); });
   };
+  /** in a button's place while its work runs: it can't be tapped twice */
+  const at = (words: string, wide?: object) => <View accessible accessibilityLiveRegion="polite" style={[styles.button, styles.quiet, wide]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>{words}</Text></View>;
 
   return (
     <View style={{ gap: 10 }}>
       <Text style={styles.h}>Your data</Text>
       <Text style={styles.small}>{e ? `${countOf(e.allRecords().filter((r) => !r.deleted).length, 'record')} on this phone` : 'Opening…'}</Text>
-      {busy ? (
-        <View accessible accessibilityLiveRegion="polite" style={[styles.button, styles.quiet, styles.wide]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>{busy === 'in' ? 'Bringing it in…' : busy === 'back' ? 'Taking it back…' : 'Putting it back…'}</Text></View>
-      ) : (
+      {busy ? at(busy === 'in' ? 'Bringing it in…' : busy === 'back' ? 'Taking it back…' : 'Putting it back…', styles.wide) : (
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Press label="Bring in a backup" onPress={pick} style={styles.button}><Text style={styles.buttonText}>Bring in a backup</Text></Press>
-          <Press label="Save a backup" onPress={save} style={styles.button}><Text style={styles.buttonText}>Save a backup</Text></Press>
+          {wait?.on === 'file' ? at('Reading it…') : <Press label="Bring in a backup" onPress={pick} style={styles.button}><Text style={styles.buttonText}>Bring in a backup</Text></Press>}
+          {wait?.on === 'save' ? at('Making it…') : <Press label="Save a backup" onPress={save} style={styles.button}><Text style={styles.buttonText}>Save a backup</Text></Press>}
         </View>
       )}
       {/* the choice first, the details under it: a long list must never push "Bring it in" off the screen */}
@@ -105,18 +112,18 @@ export function DataCard() {
       )}
       {last && !ask && !plan && !busy && (
         <>
-          {!!last.undo && <Press label="Undo" onPress={() => askFirst(last.undo!)} style={[styles.button, styles.quiet, styles.wide]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Undo</Text></Press>}
+          {!!last.undo && wait?.on === 'undo' ? at('Looking at what goes…', styles.wide) : !!last.undo && <Press label="Undo" onPress={() => askFirst(last.undo!)} style={[styles.button, styles.quiet, styles.wide]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Undo</Text></Press>}
           {!!last.again && <Press label="Put it back" onPress={() => { if (e) void putFileBack(e, last.again!); }} style={[styles.button, styles.quiet, styles.wide]}><Text style={[styles.buttonText, { color: look.ink.ink }]}>Put it back</Text></Press>}
           {last.lines.map((l, i) => <Text key={i} style={styles.small}>{l}</Text>)}
         </>
       )}
-      <AutoBackupRow onBring={fromCopy} />
+      <AutoBackupRow onBring={fromCopy} reading={wait?.copy} />
     </View>
   );
 }
 
 /** The automatic backup: its state, where the copies go, on or off, and every saved copy to bring back (src/native/data/autoBackup.ts). */
-function AutoBackupRow({ onBring }: { onBring: (c: Copy) => void }) {
+function AutoBackupRow({ onBring, reading }: { onBring: (c: Copy) => void; /** the copy that was tapped */ reading?: string }) {
   const look = useLook();
   const styles = sheet(look.ink.ink, look.ink.soft, look.ink.button, look.ink.buttonInk, look.ink.track);
   const a = useAutoBackupState();
@@ -140,7 +147,7 @@ function AutoBackupRow({ onBring }: { onBring: (c: Copy) => void }) {
       {list.length > 0 && <Text style={[styles.small, { marginTop: 6 }]}>Saved copies. Tap one to see what it would bring back:</Text>}
       {list.map((c) => {
         const what = `${dayAndTime(c.at)} · ${countOf(c.live, 'record')} · ${c.place === 'app' ? 'in the app' : folderLabel(c.place)}${c.goneSince ? ' · not found' : ''}`;
-        return <Press key={`${c.uri}|${c.at}`} label={`Bring back the copy from ${what}`} onPress={() => onBring(c)} style={styles.copy}><Text style={styles.copyText}>{what}</Text></Press>;
+        return <Press key={copyKey(c)} label={`Bring back the copy from ${what}`} onPress={() => onBring(c)} style={styles.copy}><Text style={styles.copyText}>{reading === copyKey(c) ? 'Reading it…' : what}</Text></Press>;
       })}
     </View>
   );

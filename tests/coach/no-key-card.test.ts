@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { newTalk, send } from '../../src/coach/send';
-import { offerLabel, thousands } from '../../src/coach/words';
+import { asShown, offerLabel } from '../../src/coach/words';
 import type { Engine } from '../../src/engine/engine';
 import type { FoodLog, WorkSet } from '../../src/engine/model';
 import type { Op } from '../../src/engine/plan';
@@ -255,10 +255,11 @@ describe('sets, what the phone fills in by itself', () => {
 });
 
 it('calories read the same in the talk as on Food, and nothing else is touched', () => {
-  expect(thousands('Daily targets: 3150 kcal and 150 g protein', 'en')).toBe('Daily targets: 3,150 kcal and 150 g protein');
-  expect(thousands('about 2,400 kcal, or 2200-2400 kcal', 'en')).toBe('about 2,400 kcal, or 2,200-2,400 kcal');
-  expect(thousands('2400 kcal', 'da')).toBe('2.400 kcal');
-  for (const t of ['850 kcal', '1500 ml water', 'in 2026', '12.5 kg', '5 × 120 kcal']) expect(thousands(t, 'en')).toBe(t);
+  const plain = (t: string, lang: 'en' | 'da') => asShown(t, lang).replaceAll('\u00a0', ' ');
+  expect(plain('Daily targets: 3150 kcal and 150 g protein', 'en')).toBe('Daily targets: 3,150 kcal and 150 g protein');
+  expect(plain('about 2,400 kcal, or 2200-2400 kcal', 'en')).toBe('about 2,400 kcal, or 2,200-2,400 kcal');
+  expect(plain('2400 kcal', 'da')).toBe('2.400 kcal');
+  for (const t of ['850 kcal', '1500 ml water', 'in 2026', '12.5 kg', '5 × 120 kcal']) expect(plain(t, 'en')).toBe(t);
 });
 
 describe('said in their own way, on a phone without a key (the OnePlus, 27 Dec)', () => {
@@ -463,4 +464,11 @@ describe('what the OnePlus found last (28 Dec)', () => {
   it('a word that only begins like a lift is none', async () => {
     for (const gym of [undefined, false] as const) for (const x of ['no', 'latte']) { const p = await phone({ gym }); expect((await p.say(x)).said, x).not.toMatch(/reps/u); }
   });
+});
+
+it('a number is never parted from what it counts', () => {
+  for (const [t, is] of [
+    ['Barbell Bench Press, 75 kg × 8', 'Barbell Bench Press, 75_kg_×_8'], ['logged 200 g Skyr + 1 × Cinnamon Bun (about 55 g) · 950 kcal, 6 g protein', 'logged 200_g Skyr + 1_×_Cinnamon Bun (about 55_g) · 950_kcal, 6_g protein'],
+    ['Pull-ups, +20 kg × 6', 'Pull-ups, +20_kg_×_6'], ['slept 5 h 30 min', 'slept 5_h 30_min'], ['Pull-ups, bodyweight × 8', 'Pull-ups, bodyweight_×_8'], ['by 31 Jan, 2 more tips, 3 meals', 'by 31 Jan, 2 more tips, 3 meals'],
+  ]) expect(asShown(t, 'en').replaceAll('\u00a0', '_')).toBe(is);
 });
