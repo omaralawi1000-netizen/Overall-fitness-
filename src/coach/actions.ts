@@ -17,7 +17,7 @@ import { activityWords, fixActivity, logActivity, type ActivityDetails } from '.
 import type { Activity, ActivityType, AnyRecord, Bodyweight, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, QuietCheckInTopic, Routine, Settings, Source, Water } from '../engine/model';
 import { itemFoods } from '../food/items';
 import { asLogged, foodRecord, measure, scale, type Quantity } from '../food/log';
-import { foodById, loggedName, plainName } from '../food/library';
+import { foodById, plainName, receiptName } from '../food/library';
 import { fatFits, saidFat, searchFoods } from '../food/search';
 import { logOnlyFoods, usualFoods } from '../food/recent';
 import { foodAnywhere, saidCooked } from '../food/sure';
@@ -681,12 +681,14 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const portion = { ...f.portion, amount };
       if (portion.recipeYield) portion.label = recipeShareLabel(amount, portion.recipeYield, da);
       const set = { ...(f !== entry ? { name: f.name, foodRef: f.foodRef, estimated: true } : {}), portion, nutrients, ...(f.grams !== undefined ? { grams: r1(f.grams * k) } : {}), ...(f.ml !== undefined ? { ml: r1(f.ml * k) } : {}) };
-      return ok(false, `${da ? 'rettede' : 'changed'} ${shownName(f, da)} ${fmt(base)} → ${fmt(p.amount)} ${unitWord(unit, p.amount, da)}`, [{ op: 'update', id: f.id, ifRev: f.rev, set }]);
+      return ok(false, `${da ? 'rettede' : 'changed'} ${shownName(f, da)} ${fmt(base)} → ${fmt(p.amount)}${unit === 'portion' && isItself(f, da) ? '' : ` ${unitWord(unit, p.amount, da)}`}`, [{ op: 'update', id: f.id, ifRev: f.rev, set }]);
     }
   }
 }
 
-const shownName = (f: FoodLog, da: boolean) => loggedName(f, da ? 'da' : 'en');
+const shownName = (f: FoodLog, da: boolean) => receiptName(f, da ? 'da' : 'en');
+/** "Eggs 2 → 3": a portion that is the thing itself needs no word for it */
+const isItself = (f: FoodLog, da: boolean) => { const thing = /^1\s+(\p{L}+)/u.exec(f.portion.label ?? '')?.[1].toLowerCase(); return !!thing && `${f.name} ${shownName(f, da)}`.toLowerCase().includes(thing); };
 
 /** ", 6 rounds, hard": what was said about a practice beyond its length */
 function feltWords(p: Pick<ActivityDetails, 'rounds' | 'intensity'>, da: boolean): string {

@@ -6,6 +6,7 @@
 import { settingsIn } from '../engine/log';
 import type { FoodLog } from '../engine/model';
 import type { Quantity } from '../engine/parse/food';
+import { NUMBER_WORDS } from '../engine/parse/words';
 import { addDays } from '../engine/time';
 import { exerciseInfo, exerciseName } from '../engine/training';
 import { fmtNum } from '../engine/units';
@@ -24,6 +25,7 @@ import { nextReminder } from './in-app';
 import { loggedAlready, usualOf } from './in-app-food';
 import { dayInDoubt, localYesNo, say, type LocalContext } from './local-log';
 import { currentSlot } from './own-log';
+import { anotherOne } from './short-answer';
 import type { PlanStep } from './plan-words';
 
 const phrase = (body: string) => new RegExp(`^(?:(?:ok|okay|alright|hey|coach|så|and|og|yeah|yep|please)[\\s,]+)*(?:${body})(?:[\\s,]+(?:now|nu|today|for today|i dag|for i dag|please|tak|thanks|coach))*[\\s.!]*$`, 'iu');
@@ -33,7 +35,7 @@ const THATS = "that[’' ]?s (?:it|all)|thats? (?:it|all)|det var det";
 const FINISH = phrase(`(?:${THATS})[\\s,]+(?:${OVER})|${OVER}|(?:finish|end|afslut|stop) (?:my |the |min )?(?:workout|session|training|træning|træningen|passet)|(?:workout|træningen er|træning) (?:done|finished|færdig|slut)`);
 const CANCEL = phrase("(?:(?:i )?(?:want to|wanna|need to)|(?:jeg vil(?: gerne)?)|let[’' ]?s|lad os)?\\s*(?:cancel|discard|scrap|throw away|delete|annull?er|aflys|slet|drop|smid)e? (?:the |my |this |min |mit |den her |det her )?(?:whole |hele )?(?:workout|session|training|træning|træningen|pas|passet)(?: (?:away|væk|ud))?");
 /** The same thing once more, after a food or a glass of water. After a set it is quick-sets.ts that reads it. */
-const SAME = phrase("(?:the |det )?(?:same|samme)(?: (?:thing|one|ting))?(?: (?:again|igen))?|again|igen|(?:one more|another) (?:of (?:that|those|the same)|time)|(?:en|én) (?:til|gang til)");
+const SAME = phrase("(?:the |det )?(?:same|samme)(?: (?:thing|one|ting))?(?: (?:again|igen))?|again|igen|(?:en|én) (?:til|gang til)"), same = (text: string) => SAME.test(text) || anotherOne(text);
 const USUAL = phrase(`(?:(?:i )?(?:had|ate|got|having|log|add)|(?:jeg )?(?:fik|spiste|har (?:lige )?(?:spist|fået))|log)?\\s*(?:my |the |min |mit |det |den )?(?:usual|normal|sædvanlige?|normale)(?: (?:for|til))? ${MEAL}|(?:the usual|det sædvanlige) (?:for|til) ${MEAL}`);
 const AGAIN = phrase(`(?:(?:i )?(?:had|ate|log)|(?:jeg )?(?:fik|spiste|har (?:lige )?(?:spist|fået))|log)?\\s*(?:the |my |den )?(?:same|samme) ${MEAL} (?:as|som) (?:yesterday|i går)|(?:the same|same|det samme) (?:for|til) ${MEAL} (?:as|som) (?:yesterday|i går)|(?:the same|same|det samme) (?:as|som) (?:yesterday|i går) (?:for|til) ${MEAL}`);
 const EATEN = phrase("(?:that[’' ]?s|that is|det var|det er) (?:all|alt|everything)(?: the food)?(?: (?:that )?(?:i|jeg)(?:[’']?(?:ve|ll)| have| had| har)? ?(?:ate|eaten|eating|eat|had|spiste|spist|spiser))|(?:i[’' ]?m|i am|jeg er) (?:done|finished|færdig) (?:eating|with food|med at spise)|(?:close|luk) (?:the day|dagen)");
@@ -68,7 +70,7 @@ function throwAway(c: LocalContext, id: string, name: string, ask = false): Mode
 /** "Same again" while the phone's own "Again?" stands there is a yes to it, and right after a food or a glass of water in the
  *  middle of a workout it is about that: before quick-sets.ts reads it as the next set. */
 export function localSame(c: LocalContext, text: string): ModelReply | undefined {
-  if (!SAME.test(text)) return;
+  if (!same(text)) return;
   const offer = c.talk.pending.length === 1 ? c.talk.pending[0].proposal.name : undefined;
   if (offer === 'log_foods' || offer === 'log_water') return localYesNo(c, 'yes');
   const records = c.e.allRecords(), open = openDrafts(records)[0], last = c.e.actions().find((a) => a.id === c.talk.lastActions?.at(-1) && !a.undoneBy);
@@ -80,13 +82,16 @@ export function localSame(c: LocalContext, text: string): ModelReply | undefined
 
 /** "Same again" after a food or a drink: asked with the thing itself on the button, since it is as often about something else. */
 export function localAgain(c: LocalContext, text: string, set?: [string, string]): ModelReply | undefined {
-  if (!SAME.test(text)) return;
+  if (!same(text)) return;
   const records = c.e.allRecords(), actions = c.e.actions().filter((a) => c.talk.lastActions?.includes(a.id) && !a.undoneBy);
   const made = actions.flatMap((a) => a.changes.filter((x) => !x.before).flatMap((x) => records.find((r) => r.id === x.id && !r.deleted) ?? []));
-  const foods = made.filter((r): r is FoodLog => r.kind === 'food'), water = made.flatMap((r) => (r.kind === 'water' ? [r.ml] : []))[0];
+  const foods = made.filter((r): r is FoodLog => r.kind === 'food'), drunk = made.flatMap((r) => (r.kind === 'water' ? [r.ml] : []))[0];
+  // "another one" after "2 eggs" or "2 glasses of water" is one of them
+  const one = anotherOne(text), glasses = one ? /^(?:i (?:had|drank) |jeg (?:fik|drak) )?(\d|two|three|four|to|tre|fire) (?:glass|bottle|cup|glas|flaske|kop)/iu.exec(c.talk.convo.filter((x) => x.role === 'person').at(-1)?.text.trim() ?? '')?.[1].toLowerCase() : undefined;
+  const water = drunk && glasses ? Math.round(drunk / (NUMBER_WORDS[glasses] ?? Number(glasses))) : drunk;
   const items = foods.flatMap((r) => {
     const { unit, amount, label } = r.portion, food = r.foodRef ? foodAnywhere(r.foodRef, records, c.now) : undefined, portion = food?.portions.find((p) => (p.labelDa ?? p.label) === label);
-    const qty: Quantity | undefined = unit === 'g' || unit === 'ml' ? { amount, unit } : portion ? { amount, unit: 'portion', portionId: portion.id } : r.grams ? { amount: r.grams, unit: 'g' } : undefined;
+    const qty: Quantity | undefined = unit === 'g' || unit === 'ml' ? { amount, unit } : portion ? { amount: one && foods.length === 1 && Number.isInteger(amount) ? 1 : amount, unit: 'portion', portionId: portion.id } : r.grams ? { amount: r.grams, unit: 'g' } : undefined;
     return food && qty ? [{ foodId: food.id, qty, ...(r.estimated ? { estimated: true as const } : {}) }] : [];
   });
   if (items.length && items.length === foods.length) return say(c, `Shall I log the same food once more?${set?.[0] ?? ''}`, `Skal jeg logge den samme mad en gang til?${set?.[1] ?? ''}`, [{ how: 'offer', name: 'log_foods', items, day: c.today }]);

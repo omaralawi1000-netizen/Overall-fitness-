@@ -20,6 +20,7 @@ const THIS_TIME = /[\s,]+(?:this time|denne gang|den her gang)$/iu;
 const THAT_ONE = /[\s,]+(?:(?:on|in|for) (?:this|that) (?:one|set)|i det sæt|på den)$/iu;
 const WARM = /^(?:warm(?:ed|ing)?[\s-]?up|opvarmning)[\s,:]+(?=\d)|(?<=\p{L})\s+(?:warm(?:ed|ing)?[\s-]?up|opvarmning)[\s,:]+(?=\d)|[\s,(]+(?:warm(?:ed|ing)?[\s-]?up|opvarmning)\)?$/iu;
 const words = (d: Pick<SetDone, 'kg' | 'reps' | 'entered'>, reps = d.reps) => `${d.entered ? `${d.entered.value} lb` : d.kg !== undefined ? `${d.kg} kg` : ''}${d.kg !== undefined ? ' for ' : ''}${reps} reps`;
+const PAIR = /^(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)$/iu;
 /** "3x8 90 kg", "90 kg 3x8", "3x8" as "3 sets of 90 kg for 8" */
 const setsByReps = (body: string, weight: (n: number) => boolean): string => {
   const x = body.replace(/(\d)\s*(?:[x×*]|gange|times)\s*(?=\d)/giu, '$1x');
@@ -37,8 +38,15 @@ export function fullSet(records: AnyRecord[], context: SetContext, text: string,
   // "82,5 x 8": the comma belongs to the weight, and is no list of two
   const said = text.trim().replace(/(?<![\d.,])(\d{2,3}),(5|25|75)(?=\s*(?:kg|kilos?|lbs?|[x×*]|for|gange))/iu, '$1.$2').replace(/[.!]+$/u, '').replace(THIS_TIME, '');
   // straight after a set was saved: "no, 5 reps" puts that one right
-  const wrong = context.lastLoggedSet && context.lastDid?.length === 1 && context.lastDid[0] === 'log_set' && /^(?:no|nej|nope|sorry|undskyld|actually|faktisk|make that|it was|det var|that was|(?:the |my )?last (?:one|set) was|(?:det |mit )?sidste (?:sæt )?var)[\s,]+(?=.*\d)/iu.exec(said);
-  if (wrong) return { text: `correction: ${said.slice(wrong[0].length).replace(/^(?:only|kun|it was|that was|det var|i mean)\s+/iu, '').replace(/[\s,]+(?:not|ikke)\s+\d.*$/iu, '')}` };
+  const wrong = context.lastLoggedSet && context.lastDid?.length === 1 && context.lastDid[0] === 'log_set' && /^(?:no|nej|nope|sorry|undskyld|wait|vent|actually|faktisk|make that|it was|det var|that was|(?:the |my )?last (?:one|set) was|(?:det |mit )?sidste (?:sæt )?var)[\s,]+(?=.*\d)/iu.exec(said);
+  if (wrong) {
+    const right = said.slice(wrong[0].length).replace(/^(?:(?:no|nej|wait|vent|sorry|undskyld|only|kun|it was|that was|det var|i mean|make that)[\s,]+)+/iu, '').replace(/[\s,]+(?:not|ikke)\s+\d.*$/iu, '');
+    // "no, 82.5" is no number of reps, so it is the weight
+    const kilos = /^\d+(?:[.,]\d+)?$/u.test(right) && (/[.,]/u.test(right) || Number(right) > 30), before = kilos || PAIR.test(right) ? records.find((r): r is WorkSet => r.id === context.lastLoggedSet!.id && r.kind === 'set')?.done : undefined;
+    // "85 x 6": the heavier number is the weight
+    const [, a, b] = PAIR.exec(right) ?? [], unit = before?.entered ? 'lb' : 'kg';
+    return { text: `correction: ${!before?.kg ? right : a ? `${Math.max(Number(a), Number(b))} ${unit} for ${Math.min(Number(a), Number(b))}` : `${right} ${unit}`}` };
+  }
   // while he rests, the last set is the one he just did
   const resting = (restLeftMs(open[0].rest, now) ?? 0) > 0, was = resting && /^(?:the |my |det |mit )?(?:last|sidste) (?:set|one|sæt) (?:was|var)\s+(?=\d)/iu.exec(said);
   if (was && context.lastLoggedSet) return { text: `correction: ${said.slice(was[0].length)}` };

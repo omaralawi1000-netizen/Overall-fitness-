@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { TalkCard } from '../../coach/first-week';
 import { asShown } from '../../coach/words';
 import { F, type Ink } from '../home/look';
+import { Dotted } from '../ui/Dotted';
 
 function Line({ k, ink, first, children }: { k: string; ink: Ink; first: boolean; children: ReactNode }) {
   return (
@@ -24,7 +25,7 @@ export function TalkRows({ card, ink, lang }: { card: TalkCard; ink: Ink; lang: 
               {d.items.map((x) => (
                 <View key={x.name} style={{ gap: 2 }}>
                   <Text style={[st.v, { color: ink.ink }]}>{x.name}{x.time ? `  ${x.time}` : ''}</Text>
-                  {!!x.more && <Text style={[st.small, { color: ink.soft }]}>{x.more}</Text>}
+                  {!!x.more && <Dotted style={[st.small, { color: ink.soft }]}>{x.more}</Dotted>}
                 </View>
               ))}
             </Line>
@@ -34,7 +35,7 @@ export function TalkRows({ card, ink, lang }: { card: TalkCard; ink: Ink; lang: 
       {!!card.why?.length && <View style={{ gap: 6 }}>{card.why.map((w) => <Text key={w} style={[st.small, { color: ink.ink }]}>{w}</Text>)}</View>}
       {!!card.rows?.length && (
         <View style={!!card.week && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ink.track }}>
-          {card.rows.map((r, i) => <Line key={r.k} k={r.k} ink={ink} first={!i}><Text style={[st.v, { color: ink.ink }]}>{asShown(r.v, lang)}</Text></Line>)}
+          {card.rows.map((r, i) => <Line key={r.k} k={r.k} ink={ink} first={!i}><Dotted style={[st.v, { color: ink.ink }]}>{asShown(r.v, lang)}</Dotted></Line>)}
         </View>
       )}
       {!!card.end && <Text style={[st.end, { color: ink.ink }]}>{card.end}</Text>}

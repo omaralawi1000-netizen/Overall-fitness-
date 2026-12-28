@@ -9,7 +9,7 @@ import { itemFoods } from './items';
 import { foodById } from './library';
 import { differs, measure, pickOf, readFood, type FoodPick, type Reading } from './log';
 import type { FoodRow } from '../engine/parse/food';
-import { tokens } from '../engine/parse/words';
+import { NUMBER_WORDS, tokens } from '../engine/parse/words';
 import { boostFromLog, logOnlyFoods, type Usual, usualFoods } from './recent';
 import { fatFits, isNamed, notTurned, saidFat } from './search';
 import type { Food } from './types';
@@ -72,6 +72,8 @@ function asEaten(said: string, best: Food[]): Food | undefined {
 function surely(p: FoodPick, times: Map<string, number>): FoodPick {
   if (p.problem === 'notFound') return p;
   const said = p.row.query;
+  // "another one", "I had one": a count of something said before, never the drink called ONE (OnePlus, 28 Dec). "A can of ONE" is
+  if (p.row.dim === 'count' && !p.row.countWord && NUMBER_WORDS[said.trim().toLowerCase().replace(/s$/u, '')] !== undefined) return { row: p.row, estimated: false, alternatives: [], problem: 'notFound' };
   const all = [...(p.food ? [p.food] : []), ...p.alternatives];
   const ask = (): FoodPick => ({ row: p.row, estimated: false, alternatives: all, problem: 'unsure' });
   const ranked = all.filter((f) => notTurned(said, f)).filter((f) => isNamed(f, said) || ((times.get(f.id) ?? 0) >= USUAL && isKindOf(f, said))).map((f) => ({ f, r: rank(f, said, times) }));

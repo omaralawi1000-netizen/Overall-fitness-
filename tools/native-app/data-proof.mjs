@@ -1071,7 +1071,7 @@ function pages() {
   open('One routine', 'Train', [/^Change your routines/, /^Push/], 'Push', [/bench press/i, /rest 20 s/]);
   // the routine has the same name: the workout is the one under "Recent"
   const underRecent = (all, w) => { const from = all.find((x) => /^recent$/i.test(x.text)); return from && pick(all.filter((x) => x.y > from.y), w); };
-  open('An old workout', 'Train', [() => tap(/^Legs$/, { scroll: true, by: underRecent })], 'Legs', ['Set 1', /^\d+ sets · /]);
+  open('An old workout', 'Train', [() => tap(/^Legs$/, { scroll: true, by: underRecent })], 'Legs', ['Set 1', /^\d+ sets( ·|\n)/]);
   open('Sleep and recovery', 'Health', [/^Sleep and recovery/], 'Sleep and recovery', ['Last night', 'Last 7 days', /nights measured/]);
 }
 

@@ -1056,6 +1056,9 @@ Opening and looks (all changed after the round of 23 Dec):
    f) Your data: Undo says "Looking at what goes…" the moment you tap it, a file or a saved copy "Reading it…", Save "Making it…", and the question itself comes much sooner. A backup on a phone without settings names the reminder's time too. g) "75 kg × 8" in the Coach, "Overhead press" on Home and "1 warm-up" in a routine never break over two lines; a plank without a time says "2 sets" there too. h) The first talk's last page says "Tap Start on Home" only while Home shows Start; else the workout is "under Train when you’re ready".
    i) Building: a signed build stops when Home's pictures are missing or not all there (`--plain-sky` for GitHub's, which has none).
 
+55. What the OnePlus found in `971f7f0f` (28 Dec, morning), without a key, in and out of a workout. a) "500 ml water", "a latte" or "200 g skyr", then "another one": that once more, with a button; after a bench set it is one more set. b) "Water", then "500", "no, 250" or "2 glasses". c) "Slept 6 hours", then "no, 6.5"; "ran 5 km", then "28 min", or just "28". d) "Pasta with tomato sauce", then "200 g of each", "the sauce was 100 g" (it asks for the pasta) or "no wait, 200 g skyr".
+   e) "200 g skyr", "2 eggs", then "the skyr was 250": the skyr changes. "200 g chicken and 200 g rice", then "no, 150": it asks which one. f) "A cinnamon bun": a bakery bun of 85 g; "a barebells cinnamon bun" is the bar. g) "Barbell Bench Press, set 1 · 75 kg × 8 reps": where the line breaks, the dot is gone. "350 → 250 ml" and the ham button's kcal are whole.
+
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):
 ongoing, a standard style, a title, no layout of our own, no colour, not a silent-most channel. So the workout's own card is

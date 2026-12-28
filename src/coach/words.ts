@@ -63,7 +63,22 @@ export function offerLabel(label: string, lang: 'en' | 'da', name?: string): str
 /** Calories in the Coach's words as every screen writes them (fmtNum): "3150 kcal" reads "3,150 kcal", in Danish "3.150 kcal". */
 const thousands = (text: string, lang: 'en' | 'da') => text.replace(/\d[\d.,]*(?:\s?(?:-|–|to|til)\s?\d[\d.,]*)?(?=\s?kcal)/giu, (all) => all.replace(/(?<![\d.,])(\d{1,3})[.,]?(\d{3})(?![\d.,]*\d)/gu, `$1${lang === 'da' ? '.' : ','}$2`));
 /** The Coach's words as the phone shows them: calories as every screen writes them, and a number never parted from what it counts ("75 kg / × 8", OnePlus, 28 Dec). */
-export const asShown = (text: string, lang: 'en' | 'da') => thousands(text, lang).replace(/(\d) (?=(?:kg|lb|g|ml|dl|l|kcal|cm|km|m|min|s|h|t|reps?|hours?|timer?|×)(?![\p{L}\d]))/gu, '$1\u00a0').replace(/(?<=(?:\d|kg|lb|bodyweight|kropsvægt)[ \u00a0]?)[ \u00a0]× (?=\d)/gu, '\u00a0×\u00a0').replace(/(\d[ \u00a0]×) (?=\p{L})/gu, '$1\u00a0');
+export const asShown = (text: string, lang: 'en' | 'da') => thousands(text, lang).replace(/(\d) (?=\p{Ll}|×)/gu, '$1\u00a0').replace(/(?<=(?:\d|kg|lb|bodyweight|kropsvægt)[ \u00a0]?)[ \u00a0]× (?=\d)/gu, '\u00a0×\u00a0').replace(/(\d[ \u00a0]×) (?=\p{L})/gu, '$1\u00a0')
+  .replace(/ → (?=\S)/gu, '\u00a0→\u00a0').replace(/\((about|ca\.) (?=\d)/gu, '($1\u00a0');
+
+const DOT = '\u00a0· ', parted = (text: string) => text.split(/[ \u00a0]· /u);
+/** "a · b · c", with a new line in the place of the dots in `gone` (ui/Dotted.tsx). */
+export const withDots = (text: string, gone: readonly number[]) => parted(text).reduce((all, part, i) => all + (gone.includes(i - 1) ? '\n' : DOT) + part);
+/** Which of the dots stand last on a line, when the phone broke `withDots(text, gone)` into these. */
+export function dotsAtEnds(text: string, gone: readonly number[], lines: readonly string[]): number[] {
+  const ends = new Set<number>();
+  let at = 0;
+  for (const l of lines.slice(0, -1)) ends.add(at += l.length);
+  const parts = parted(text), found: number[] = [];
+  let end = 0;
+  parts.slice(0, -1).forEach((part, i) => { end += part.length + (gone.includes(i) ? 1 : DOT.length); if (!gone.includes(i) && ends.has(end)) found.push(i); });
+  return found;
+}
 
 /** The button to a page of the app (in-app.ts `open`), or to the phone's own settings. */
 export const openLabel = (page: Page | 'phone', lang: 'en' | 'da') => page === 'phone' ? (lang === 'da' ? 'Åbn telefonens indstillinger' : 'Open the phone’s settings') : `${lang === 'da' ? 'Åbn' : 'Open'} ${PAGES[page][lang === 'da' ? 1 : 0]}`;

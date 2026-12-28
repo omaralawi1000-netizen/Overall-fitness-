@@ -5,7 +5,7 @@
  *   the live checks with one retry (slips.ts) → actions run, checked and undoable (finishTurn).
  * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
  */
-import { dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, waterQuestion, weightQuestion, type OpenPick } from './local-log';
+import { askedLast, dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, maybeSet, hadToo, toldAfter, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localAgain, localCancel, localInApp, localSame } from './local-in-app';
 import { localPlan } from './local-plan';
 import { localFeel } from './set-feel';
@@ -29,7 +29,8 @@ import { weekBudget } from './week';
 import { trialNote } from './worked';
 import { plainDates, sentencesOf, turnLanguage, type CoachLanguage } from './language';
 import { understand } from '../engine/parse';
-import { correctionReply, justLogged, moreOf } from './corrections';
+import { afterNo, anotherOne } from './short-answer';
+import { afterwards, correctionReply, justLogged, moreOf, whichOne } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { aboutSaved, checkInReport, exactMeasurement, fence, numbersIn, tells, type UntrustedSource } from './untrusted';
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
@@ -259,18 +260,24 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
     : !talk.untrusted && measurement?.name === 'log_water' && when.day ? waterQuestion(records, measurement.ml, when.day, text, lang) : undefined;
   if (odd) return odd;
   if (measurement && when.day) return { say: lang === 'da' ? 'Logget.' : 'Logged.', actions: [{ how: 'do', ...measurement, day: when.day }] };
+  const spoken = talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse();
   // his own words about the entry just made, so a page in the talk changes nothing here
   // an amount after a question or an offer answers that, so the model reads it
-  const correction = talk.askedAmount || talk.pending.length || (previous?.role === 'coach' && /\?/u.test(previous.text)) ? undefined : correctionReply(e, talk.lastActions, talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse(), text, today, lang, dayInDoubt({ now, tz, today }, text));
+  const correction = talk.askedAmount || talk.pending.length || (previous?.role === 'coach' && /\?/u.test(previous.text)) ? undefined : correctionReply(e, talk.lastActions, spoken, text, today, lang, dayInDoubt({ now, tz, today }, text));
   if (correction) return correction;
+  const which = o.noKey && !talk.askedAmount && !talk.pending.length ? whichOne(e, talk.lastActions, text, lang) : undefined;
+  if (which) return which;
   const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
   const plain = c.noKey ? localAnswer(c, text) : undefined;
   if (plain) return plain;
+  // "no, 8 reps" to a question is the answer to it; "another one" is the last thing once more, whoever reads it
+  const put = c.noKey && !talk.met?.open && /\?/u.test(previous?.role === 'coach' ? previous.text : '') && !/(?:Which set is that|Hvilket sæt er det)\?/u.test(previous!.text) ? afterNo(text) : undefined;
+  if (put) text = put;
   // something to log, or an undo, in the middle of the first talk: done first, then its question stands there again, on the day it was asked
-  const met = talk.met, topic = met?.open, logged = localSleep(c, text) ?? localLog(c, text), logs = logged?.actions.some((a) => a.how === 'do' && LOGS.has(a.name));
+  const met = talk.met, topic = met?.open, logged = (c.noKey && /^$|^(?:Which one was that|Hvilken af dem var det)/u.test(askedLast(talk)) ? toldAfter(c, text) : undefined) ?? localSleep(c, text) ?? localLog(c, text) ?? (c.noKey && !askedLast(talk) ? afterwards(e, talk.lastActions, spoken, text, now, today, lang, (v) => maybeSet(records, v)) : undefined) ?? (c.noKey ? hadToo(c, text) : undefined), logs = logged?.actions.some((a) => a.how === 'do' && LOGS.has(a.name));
   // "I weigh 82 kg" to what they weigh, "wrestling 90 minutes" to what they train: that is the answer, for whoever asked
   const answers = topic === 'eating' || topic === 'body' || (topic === 'now' && logged?.actions.some((a) => a.name === 'log_activity'));
   const undone = topic ? localUndo(c, text) : undefined, meanwhile = topic && (undone?.actions.length ? undone : logs && !answers ? logged : undefined);
@@ -281,7 +288,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const answer = c.noKey ? answersSet(c, text) : undefined;
   if (answer) return answer;
   // "same again": not when the Coach just asked something. The phone's own question is answered here too
-  const set = !c.noKey && mayAnswer(talk, text) ? undefined : fullSet(records, talk, text, now, today, { da: lang === 'da', noKey: c.noKey });
+  const set = !c.noKey && mayAnswer(talk, text) ? undefined : fullSet(records, talk, anotherOne(text) ? 'same again' : text, now, today, { da: lang === 'da', noKey: c.noKey });
   if (set && 'say' in set) return set;
   const saved = localSetReply(records, talk, set?.text ?? text, now, lang === 'da', set?.lift);
   if (saved?.actions.length) return saved;

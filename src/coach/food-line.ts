@@ -7,7 +7,7 @@
 import type { AnyRecord } from '../engine/model';
 import { placeholderPortion, splitSegments, type FoodRow, type Quantity } from '../engine/parse/food';
 import { tokens } from '../engine/parse/words';
-import { foodById } from '../food/library';
+import { allFoods, foodById } from '../food/library';
 import { measure, pickOf, type FoodPick } from '../food/log';
 import { near, same } from '../food/search';
 import { bareCount, isKindOf, readSurely } from '../food/sure';
@@ -53,6 +53,16 @@ export function named1(said: string, records: AnyRecord[], now: number, loose?: 
   return foods.length ? { ask: 'which', row: p.row, foods } : undefined;
 }
 
+/** The words of the foods that are no shop's product. */
+let everyday: Set<string> | undefined;
+/** A shop's product with a name made of everyday words: a protein bar called "Cinnamon Bun" is not what a cinnamon bun is (OnePlus,
+ * 28 Dec), and "Snickers" is nothing else. The first is asked about. */
+const madeOfWords = (f: Food) => {
+  if (f.source !== 'product') return false;
+  everyday ??= new Set(allFoods().flatMap((x) => (x.source === 'product' ? [] : tokens(`${x.name} ${x.nameEn ?? ''} ${(x.words ?? []).join(' ')}`))));
+  return tokens(f.name).every((w) => everyday!.has(w));
+};
+
 /** a measure or a part of something, never the whole thing: "a yoghurt" is no decilitre of it */
 const MEASURE = /^(?:on )?1 (?:dl|cl|tbsp|tsp|spsk|tsk|scoop|slice|skive|handful|håndfuld|dash|piece|stk)(?!\p{L})/iu;
 /**
@@ -62,7 +72,7 @@ const MEASURE = /^(?:on )?1 (?:dl|cl|tbsp|tsp|spsk|tsk|scoop|slice|skive|handful
 export function sized(p: FoodPick, now: number): FoodPick & { size?: true } {
   // the app has one food by just that name: that is the one, with nothing to choose between
   const kinds = p.problem === 'unsure' ? kindsOf(p.alternatives, p.row.query) : [], words = tokens(p.row.query).join(' ');
-  if (kinds.length === 1 && [kinds[0].name, kinds[0].nameEn ?? ''].some((x) => tokens(x).join(' ') === words)) {
+  if (kinds.length === 1 && !madeOfWords(kinds[0]) && [kinds[0].name, kinds[0].nameEn ?? ''].some((x) => tokens(x).join(' ') === words)) {
     const it = pickOf(p.row, kinds[0], p.alternatives.filter((f) => f !== kinds[0]));
     p = bareCount(it, kinds[0]) ? { ...it, qty: undefined, problem: 'needsGrams' } : it;
   }

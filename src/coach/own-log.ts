@@ -5,6 +5,7 @@
  */
 import { CATALOG, type CatalogExercise } from '../engine/data/exercises';
 import { fmtNum } from '../engine/units';
+import { receiptName } from '../food/library';
 import { BODY_PARTS, logMeasurements, logSleep, removeEntry, sleepWords, type BodyPart, type LogCtx } from '../engine/log';
 import { addExerciseTo, addSetTo, logWorkout } from '../engine/logWorkout';
 import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, Routine, Session } from '../engine/model';
@@ -168,7 +169,7 @@ export function checkOwnLog(p: OwnLog, c: LogCtx, today: string, dayStart: numbe
     }
     case 'delete_entry': {
       const r = c.records.find((x) => x.id === p.entryId && !x.deleted);
-      if (r?.kind === 'food') return { label: `${da ? 'slettede' : 'deleted'} ${(r as FoodLog).name}`, ops: [{ op: 'delete', id: r.id, ifRev: r.rev }] };
+      if (r?.kind === 'food') return { label: `${da ? 'slettede' : 'deleted'} ${receiptName(r as FoodLog, da ? 'da' : 'en')}`, ops: [{ op: 'delete', id: r.id, ifRev: r.rev }] };
       const made = removeEntry(c, p.entryId);
       if (!made.ok) return { why: 'no such entry' };
       const what = r?.kind === 'activity' ? (r as Activity).name ?? (r as Activity).type : undefined;

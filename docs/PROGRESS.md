@@ -17,6 +17,14 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **Joined with the test app's `73a220ab`:** one goal weight and one "last time" everywhere.
 - **Next:** the OnePlus once more, beside the sketch and with a real finger; then his list.
 
+## Session: the finds in `971f7f0f` (28 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
+Every fix from the round before held on the OnePlus. Six new finds, all worked through as a family. On a phone: step 55 in `docs/native-app.md`; not on one yet.
+- **Short answers and corrections** (`src/coach/short-answer.ts`): a number, a number with its unit, "no, …", "… of each" and "the sauce was …" go to the question that is open, else to what was logged last, for food, drink, sleep, runs, sport, weight and measures. With two things logged at once a bare "no, 150" asks which one. In a workout a number that can be a set still is one. About 70 talks, in and out of a workout, are tests.
+- **"Another one"** is "same again", never the drink called ONE.
+- **An everyday word is never a shop's product.** About 385 everyday words were tried in both languages: 11 landed on a brand, now none. A product whose whole name is everyday words is asked about with its maker's name; "Snickers" or the maker's name still logs it. Eleven foods are new in our own list (a cinnamon bun, a burger bun, tiramisu…).
+- **Line ends:** no dot is left at the end of a line (`src/native/ui/Dotted.tsx`), an arrow and a number stay with what follows them, a button shows its whole text.
+Left: 18 of those words (custard, curry, romsnegl…) are in none of our lists and still say the Coach needs a key.
+
 ## Session: the finds in `65fcee4f` (28 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
 Nine finds of the OnePlus, all worked through. On a phone: step 54 in `docs/native-app.md`.
 - **A full new line beats an open question.** An answer has to be about what was asked: an amount with another food's name, or a line that says something whole, starts anew (`amountOf`, `localSleep` in `src/coach/local-log.ts`). 13 open questions times 13 new lines, in and out of a workout, are a test (`tests/coach/no-key-card.test.ts`).

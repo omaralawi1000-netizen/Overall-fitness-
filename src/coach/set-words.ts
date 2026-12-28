@@ -132,7 +132,7 @@ function together(c: LocalContext, text: string): (Told & { nth?: number; answer
 
 /** the names of lifts, muscles and the gym: a line with one of these is about training */
 const GYM = re("(?:sets?|sæt|reps?|gentagelser|gym|workout|training|trained|lifted|exercise|øvelse|øvelsen|træning|trænede|trænet|træn(?:er)?|løftede|leg day|legs|chest|back|arms|shoulders|biceps|triceps|glutes|abs|bendag|ben|bryst|ryg|skuldre|arme|push|pull|upper|lower|rest|superset|dropset|pr|1rm)");
-const ANOTHER = /^(?:and |og |yes,? |ja,? )?(?:another|one more|et til|en til|et mere)(?: (?:one|set|sæt|of (?:those|the same)))?[.!\s]*$/iu, ONE_REP = /^(?:(?:and|got|did|fik) )*(?:one|1|en|én) (?:more rep|rep more|gentagelse mere|mere gentagelse|ekstra gentagelse|extra rep)(?: (?:this time|denne gang))?[.!\s]*$/iu;
+const ANOTHER = /^(?:and |og |yes,? |ja,? )?(?:(?:another|one more|et til|en til|et mere|endnu et)(?: (?:one|set|sæt|of (?:those|the same)))?|(?:et|1) sæt (?:mere|til))[.!\s]*$/iu, ONE_REP = /^(?:(?:and|got|did|fik) )*(?:one|1|en|én) (?:more rep|rep more|gentagelse mere|mere gentagelse|ekstra gentagelse|extra rep)(?: (?:this time|denne gang))?[.!\s]*$/iu;
 const TAKE_BACK = /^(?:delete|remove|take away|scrap|slet|fjern) (?:that|this|the|my|it|det|mit)?\s*(?:last |latest |sidste )?(?:set|one|sæt)[.!\s]*$/iu;
 
 /** The last word to a question about a set, before anybody else reads it: "8" to "How many reps was that on Bench?" is that bench

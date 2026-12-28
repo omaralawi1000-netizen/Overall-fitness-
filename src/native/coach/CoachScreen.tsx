@@ -45,6 +45,7 @@ import { kept, saveKey } from './kept';
 import { ChartCard } from './ChartCard';
 import { TalkRows } from './TalkCard';
 import { MemorySheet } from './MemorySheet';
+import { Dotted } from '../ui/Dotted';
 import { Dots, Icon, Rise, TwoIcons, VoiceRing } from './parts';
 import { Scrolls } from '../ui/scroll';
 import { haptic } from '../ui/haptics';
@@ -585,7 +586,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   const receipts = did.map((d) => (
         <View key={d.actionId} style={st.did}>
           <View style={[st.tick, { backgroundColor: d.undone ? ink.track : DONE }]}><Icon name="check" color={d.undone ? ink.soft : '#FFFFFF'} size={14} /></View>
-          <Text style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{cap(asShown(d.label, a.lang ?? s.lang()))}</Text>
+          <Dotted style={[st.label, { color: d.undone ? ink.soft : ink.ink, flex: 1, textDecorationLine: d.undone ? 'line-through' : 'none' }]}>{cap(asShown(d.label, a.lang ?? s.lang()))}</Dotted>
           {beside && d.undone && <Undone label={w.undone} ink={ink} />}
           {beside && !d.undone && !d.gone && <Pill label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />}
         </View>
@@ -889,7 +890,8 @@ function Row({ ink, h, v, children }: { ink: Ink; h: string; v?: string; childre
 const Undone = ({ label, ink }: { label: string; ink: Ink }) => <View style={[st.pill, { paddingHorizontal: 8 }]}><Text style={[st.label, { color: ink.soft }]}>{label}</Text></View>;
 
 function Pill({ label, ink, fill, onPress, solid, wide, off }: { label: string; ink: Ink; fill?: Fill; onPress: () => void; solid?: boolean; wide?: boolean; /** pale, and does nothing */ off?: boolean }) {
-  const word = <Text numberOfLines={2} style={[st.label, { color: solid ? ink.buttonInk : ink.ink, textAlign: 'center' }]}>{label}</Text>;
+  // as many lines as it takes: what a button does is never cut short
+  const word = <Dotted style={[st.label, { color: solid ? ink.buttonInk : ink.ink, textAlign: 'center' }]}>{label}</Dotted>;
   if (off) return <View style={[st.pill, { backgroundColor: ink.track, opacity: 0.35 }]}>{word}</View>;
   return (
     <Press label={label} onPress={onPress} style={[st.pill, { backgroundColor: solid ? ink.button : fill?.backgroundColor ?? ink.track }, wide && { alignSelf: 'stretch' }]}>{word}</Press>

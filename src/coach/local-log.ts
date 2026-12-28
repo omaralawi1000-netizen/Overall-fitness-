@@ -30,7 +30,8 @@ import type { Met } from './first-talk';
 import { logDate } from './log-date';
 import { bodyReading } from './untrusted';
 import type { SetContext } from './set-log';
-import { asMuch, justLogged } from './corrections';
+import { asMuch, correctionReply, justLogged } from './corrections';
+import { afterNo, anotherOne, asNamed, minutesSaid, ofEach, sameWord, turned } from './short-answer';
 import { foodPieces, kindsOf, named1, oneOf, onePortion, onTop, sized, asBig, type Unclear } from './food-line';
 
 type Act = ModelReply['actions'][number];
@@ -328,8 +329,10 @@ const withFood = (open: Pick<OpenPick, 'actions' | 'meal' | 'day'>, item: Extrac
 };
 /** One question at a time, the first of them now and the others kept for after. What the app has no food for is said, never dropped. */
 /** two with the same numbers are no choice */
-const sameFoods = (u: Extract<FoodAsk, { foods: Food[] }>): Food[] => u.foods.filter((f, i, all) => all.findIndex((g) => g.per100.kcal === f.per100.kcal && g.per100.protein === f.per100.protein && sameSize(u.row, f, g)) === i).slice(0, 3);
+const sameFoods = (u: Extract<FoodAsk, { foods: Food[] }>): Food[] => [...u.foods].sort((a, b) => Number(a.source === 'product') - Number(b.source === 'product')).filter((f, i, all) => all.findIndex((g) => g.per100.kcal === f.per100.kcal && g.per100.protein === f.per100.protein && sameSize(u.row, f, g)) === i).slice(0, 3);
 
+/** a food in a question: a shop's product with the name of who makes it */
+const whose = (f: Food, lang: Lang): string => { const name = plainName(f, lang); return f.source === 'product' && f.brand && !name.toLowerCase().includes(f.brand.toLowerCase()) ? `${name} (${f.brand})` : name; };
 function askFood(c: LocalContext, open: FoodAsk[], lost: string[], so: Omit<OpenPick, 'row' | 'foods' | 'grams' | 'normal' | 'rest'>): ModelReply {
   const da = c.lang === 'da', names = lost.map((x) => `“${x}”`).join(da ? ' og ' : ' and '), kcal = (f: Food) => (f.per100.kcal === undefined ? '' : ` (${n(f.per100.kcal, c.lang, 0)} kcal ${da ? 'pr.' : 'per'} 100 ${f.basis})`);
   if (!open.length) {
@@ -361,11 +364,11 @@ function askFood(c: LocalContext, open: FoodAsk[], lost: string[], so: Omit<Open
   }
   const foods = sameFoods(u);
   if (foods.length === 1) {
-    const [f] = foods, p = pickOf(u.row, f, []), has = da ? `Appen har kun “${plainName(f, 'da')}”${kcal(f)}. ` : `The app only has “${plainName(f, 'en')}”${kcal(f)}. `;
+    const [f] = foods, p = pickOf(u.row, f, []), has = da ? `Appen har kun “${whose(f, 'da')}”${kcal(f)}. ` : `The app only has “${whose(f, 'en')}”${kcal(f)}. `;
     if (!p.qty || bareCount(p, f)) return grams(f, has);
     return { ...say(c, `${first}${has}Shall I log that one?`, `${first}${has}Skal jeg logge den?`, normal({ foodId: f.id, qty: p.qty, ...(p.estimated || so.about ? { estimated: true as const } : {}) })), ...pick(foods) };
   }
-  const list = foods.map((f, i) => `${i + 1}. ${plainName(f, c.lang)}${kcal(f)}`).join('\n');
+  const list = foods.map((f, i) => `${i + 1}. ${whose(f, c.lang)}${kcal(f)}`).join('\n');
   return { ...say(c, `${first}Which “${u.row.query}” was it? Nothing is logged yet.\n${list}`, `${first}Hvilken “${u.row.query}” var det? Der er ikke logget noget endnu.\n${list}`), ...pick(foods) };
 }
 /** Without a key: the one short question that settles it, or what to say instead. Nothing is logged meanwhile. */
@@ -399,25 +402,33 @@ function amountOf(text: string, f: Food, normal: number | undefined, lifting: bo
   if (big) return { qty: big, estimated: true };
   const m = /^(\d{1,4}(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml)?$/iu.exec(plain), v = m ? Number(m[1].replace(',', '.')) : 0;
   if (m && (m[2] || (normal ? v >= normal / 8 && v <= normal * 5 : v >= 15 && v <= 1500))) return { qty: { amount: v, unit: m[2]?.toLowerCase() === 'ml' ? 'ml' : m[2] ? 'g' : f.basis }, ...about };
+  // "200 pasta", "the latte was 250": of that food, and nobody has two hundred of them
+  const bare = /^(\d{2,4})\s+(\p{L}.*)$/u.exec(plain), whole = new Set(tokens([f.name, f.nameEn, f.brand, ...(f.words ?? []), called].join(' ')));
+  if (bare && Number(bare[1]) >= 15 && Number(bare[1]) <= 1500 && tokens(bare[2]).every((w) => whole.has(w))) return { qty: { amount: Number(bare[1]), unit: f.basis }, ...about, named: true };
   // "2" of something that comes in slices: two of them. Between two sets a small number is reps
   if (m ? !Number.isInteger(v) || !one || v > (lifting ? 3 : 12) : !/^(?:\d|half|an?|one|two|three|four|five|six|en|et|to|tre|fire|fem|seks|halv)(?!\p{L})/iu.test(plain)) return;
   const rows = m ? [] : parseFood(`${plain.replace(/\s+(?:of|af)\s+(?:it|that|this|them|those|det|den|dem)$/iu, '')} x1`).rows, row = rows.length === 1 ? rows[0] : undefined, p = row && pickOf({ ...row, query: f.nameEn ?? f.name }, f, []);
-  const name = tokens(row?.query.replace(/\s*x1$/iu, '') ?? ''), own = new Set(tokens([f.name, f.nameEn, f.brand, ...(f.words ?? []), called].join(' ')));
-  if (name.length && !name.every((w) => own.has(w)) && !isKindOf(f, name.join(' '))) return;
+  const name = tokens(row?.query.replace(/\s*x1$/iu, '') ?? '');
+  if (name.length && !name.every((w) => whole.has(w)) && !isKindOf(f, name.join(' '))) return;
   if (m) return { qty: { amount: v, unit: 'portion', portionId: one!.id }, estimated: true };
   // "half of it", "two": of a normal one
   if (one && !name.length && row?.dim === 'count' && !row.countWord) return row.amount <= (lifting ? 3 : 12) ? { qty: { amount: row.amount, unit: 'portion', portionId: one.id }, estimated: true } : undefined;
   return p?.qty && !bareCount(p, f) ? { qty: p.qty, ...(row!.dim === 'count' ? { estimated: true as const } : about), ...(name.length ? { named: true as const } : {}) } : undefined;
 }
+/** What was said about the foods in question, as `amountOf` reads it: "no wait, the sauce was 100 g" is "100 g sauce". */
+const named = (names: string[], text: string) => {
+  const t = (afterNo(text) ?? text).trim().replace(/[.!\s]+$/u, ''), told = turned(t), name = /^(\p{L}[\p{L} '-]*?)\s*:?\s+(\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|ml)?)$/iu.exec(t);
+  // "pasta 200, sauce 100": the name first, and one of theirs
+  return asNamed(told ?? (name && tokens(asNamed(name[1], names)).every((w) => tokens(names.join(' ')).includes(w)) ? `${name[2]} ${name[1]}` : t), names);
+};
 function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelReply | undefined {
   const open = c.talk.openPick;
   if (!open) return;
   if (text.includes('?')) return;
   if (open.guess) return guessedWrong(c, text, open, records);
-  const t = text.trim().replace(/[.!\s]+$/u, '');
   if (c.noKey && NO.test(text)) return say(c, 'Okay, then nothing is logged.', 'Okay, så er der ikke logget noget.');
   // by its place in the list it showed, also when one of them is gone since
-  const listed = open.foods.map((id) => foodAnywhere(id, records, c.now)), rest = (open.rest ?? []).flatMap((x): FoodAsk[] => { const foods = x.foods.flatMap((id) => foodAnywhere(id, records, c.now) ?? []); return foods.length ? [{ ask: x.ask, row: x.row, foods }] : []; });
+  const listed = open.foods.map((id) => foodAnywhere(id, records, c.now)), t = named([open.row.query, ...(open.rest ?? []).map((x) => x.row.query)], text), rest = (open.rest ?? []).flatMap((x): FoodAsk[] => { const foods = x.foods.flatMap((id) => foodAnywhere(id, records, c.now) ?? []); return foods.length ? [{ ask: x.ask, row: x.row, foods }] : []; });
   const foods = listed.filter((f): f is Food => !!f), { row: _row, foods: _foods, grams: _grams, normal: _normal, rest: _rest, ...so } = open;
   const items: Parameters<typeof withFood>[1][] = [], finish = (all: typeof items) => {
     const actions = all.reduce((a, item) => withFood({ ...so, actions: a }, item), open.actions);
@@ -426,7 +437,8 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
   if (open.grams) {
     const lifting = live(records, 'session').some((x) => x.state === 'active');
     // "200 and 150" to "How much of each?": in the order they were said, or by their names
-    const said = rest.length ? t.split(/\s*(?:,(?!\d)|;|\s(?:and|og)\s)\s*/iu).filter(Boolean) : [t], asked: FoodAsk[] = foods[0] ? [{ ask: 'grams', row: open.row, foods }, ...rest] : [];
+    const asked: FoodAsk[] = foods[0] ? [{ ask: 'grams', row: open.row, foods }, ...rest] : [], each = ofEach(t);
+    const said = each ? asked.flatMap((x) => (x.ask === 'grams' ? [each] : [])) : rest.length ? t.split(/\s*(?:,(?!\d)|;|\s(?:and|og)\s)\s*/iu).filter(Boolean).map((x) => named(asked.map((q) => q.row.query), x)) : [t];
     if (!asked.length || said.length > asked.length) return;
     for (const x of said) {
       const all = asked.flatMap((q, i) => (q.ask === 'grams' ? [{ i, got: amountOf(x, q.foods[0], !i && !items.length ? open.normal : onePortion(q.foods[0], 'en')?.amount, lifting, q.row.query) }] : []));
@@ -445,6 +457,9 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
     if (much) return finish([{ foodId: foods[0].id, qty: much.qty, ...(much.estimated ? { estimated: true as const } : {}) }]);
     const fit = foods.length === 1 && accepts(text) ? foods : place ? [listed[place[1] ? 0 : place[2] ? 1 : 2]].filter((f): f is Food => !!f)
       : words.length ? foods.filter((f) => { const own = tokens([f.name, f.nameEn, f.brand, ...(f.words ?? [])].join(' ')); return isNamed(f, t) || words.every((w) => own.includes(w)); }) : [];
+    // "300 g" to "Which pizza was it?": kept, and which one is still the question
+    const grams = foods.length > 1 && !fit.length ? /^(\d{1,4}(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml)$/iu.exec(t) : null;
+    if (grams) return askFood(c, [{ ask: 'which', row: { ...open.row, amount: Number(grams[1].replace(',', '.')), dim: grams[2].toLowerCase() === 'ml' ? 'ml' : 'g', countWord: undefined }, foods }, ...rest], [], so);
     if (fit.length !== 1) return;
     const p = pickOf(open.row, fit[0], []);
     if (!p.qty || bareCount(p, fit[0])) return askFood(c, [{ ask: 'grams', row: open.row, foods: fit }, ...rest], [], so);
@@ -500,9 +515,11 @@ export function localSleep(c: LocalContext, text: string): ModelReply | undefine
 /** A report of food, water, weight or sport → what to log, a question, or nothing (the Coach answers). */
 export function localLog(c: LocalContext, text: string): ModelReply | undefined {
   const records = c.e.allRecords();
-  if (text.length > 300) return;
+  if (text.length > 300 || anotherOne(text)) return;
   const answered = answerPick(c, text, records);
   if (answered) return answered;
+  const instead = c.noKey ? afterNo(text) : undefined;
+  if (instead) return inItsPlace(c, localLog(c, instead));
   const r = report(text);
   if (!r) return;
   if (dayInDoubt(c, r.body) || mealToCome(c, text)) return;
@@ -562,6 +579,33 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
   return made?.actions.length === acts.length && made.actions.every((a) => a.how === 'do') ? withGuess(c, made, text, day, parts.flatMap((p) => p.sizes ?? [])) : made;
 }
 
+/** "no wait, 200 g skyr" right after something else went in: the new one is logged, and taking the other away is one tap. */
+function inItsPlace(c: LocalContext, r: ModelReply | undefined): ModelReply | undefined {
+  const before = justLogged(c.e, c.talk.lastActions), [old] = before, records = c.e.allRecords();
+  if (!r?.actions.length || !old || !r.actions.every((a) => a.how === 'do')) return r;
+  if (before.length > 1) return { ...r, say: `${r.say} ${c.lang === 'da' ? 'Det før står der også stadig.' : 'What you said before that is still there too.'}` };
+  const what = old.kind === 'food' ? foodWord((old.foodRef && foodAnywhere(old.foodRef, records, c.now)) || old, c.lang) : old.kind === 'water' ? `${n(old.ml, c.lang, 0)} ml ${c.lang === 'da' ? 'vand' : 'water'}` : old.kind === 'activity' ? (old.name ?? ACTIVITY_NAMES[old.type][c.lang]).toLowerCase() : undefined;
+  return what ? { ...say(c, `Logged. Was that instead of the ${what}? Then I’ll take that one out.`, `Logget. Var det i stedet for ${what}? Så fjerner jeg det.`, [...r.actions, { how: 'offer', name: 'delete_entry', entryId: old.id }]) } : r;
+}
+
+/** "the rice was 150 g", "the water was 300 ml", "the run was 6 km": the one in today's log with that name, put right. */
+export function toldAfter(c: LocalContext, text: string): ModelReply | undefined {
+  const m = /^(?:(?:and|og|but|men)\s+)?(?:(?:the|my|den|det|min|mit)\s+)?(\p{L}[\p{L} '-]{1,40}?)\s+(?:was|were|var)\s+(?:(?:only|just|kun|bare)\s+)?(\S*\d.*?)[.!\s]*$/iu.exec(text.trim());
+  if (!m || text.length > 60) return;
+  const records = c.e.allRecords(), ofToday = <K extends 'food' | 'water' | 'activity'>(kind: K) => live(records, kind).filter((r) => dayOf(r, records) === c.today);
+  const put = (own: { id: string }[], to: string) => { const made = own.length === 1 ? c.e.actions().find((a) => a.changes.some((x) => x.id === own[0].id && !x.before)) : undefined; return made && correctionReply(c.e, [made.id], [], `no, ${to}`, c.today, c.lang); };
+  if (/^(?:sleep|night|søvnen?|natten)$/iu.test(m[1])) { const minutes = minutesSaid(m[2], 'h'); return minutes ? localSleep(c, `slept ${Math.floor(minutes / 60)} h ${minutes % 60} min`) : undefined; }
+  if (/^(?:water|vand(?:et)?)$/iu.test(m[1])) return put(ofToday('water'), m[2]);
+  const sport = readSport(`did ${m[1]}`, c.lang) ?? readSport(`did ${m[1].replace(/e?(?:n|t)$/iu, '')}`, c.lang);
+  if (sport) return put(ofToday('activity').filter((r) => r.type === sport.type), m[2]);
+  const said = turned(text), words = (r: FoodLog) => { const f = r.foodRef ? foodAnywhere(r.foodRef, records, c.now) : undefined; return `${r.name} ${f?.nameEn ?? ''}`; };
+  if (!said) return;
+  const line = asNamed(said, ofToday('food').map(words)), name = tokens(line.replace(/^\S*\d\s*(?:(?:g|gr|gram|grams|ml|cl|dl|l)(?!\p{L}))?/iu, ''));
+  return put(ofToday('food').filter((r) => { const w = tokens(words(r)); return name.length > 0 && name.every((x) => w.includes(x)); }), line);
+}
+/** ... and nothing of it was logged: then they had it beside the rest. */
+export const hadToo = (c: LocalContext, text: string): ModelReply | undefined => { const said = turned(text); return said && /^\S*\d\s*(?:g|gr|gram|grams|ml|cl|dl|l)\s/iu.test(said) ? localLog(c, said) : undefined; };
+
 /** Logged with a size nobody said: what was counted is told, and the real amount can be said right after (OnePlus, 28 Dec). */
 function withGuess(c: LocalContext, r: ModelReply, said: string, day: string, sizes: FoodPick[]): ModelReply {
   const items = r.actions.flatMap((a) => (a.name === 'log_foods' ? a.items : [])), soft = items.filter((x) => x.usual || x.estimated);
@@ -575,19 +619,25 @@ function withGuess(c: LocalContext, r: ModelReply, said: string, day: string, si
     `Jeg har regnet med en almindelig størrelse (${names.join(' og ')}). ${usual} Var det en anden størrelse, så sig hvor meget, f.eks. “${like}”.`, r.actions), ...pick };
 }
 
+/** In a workout a number alone is reps or kilos, unless it can be neither. */
+export function maybeSet(records: AnyRecord[], v: number): boolean {
+  const gym = live(records, 'session').find((x) => x.state === 'active'), next = gym && nextSet(records, gym.id);
+  return !!gym && (v < 30 || v <= 1.5 * Math.max(0, next?.set.planned?.kg ?? 0, ...live(records, 'set').filter((s) => s.done && s.slotId === next?.slot.id).map((s) => s.done!.kg ?? 0)));
+}
+
 /** "200" right after "potatoes" went in as their usual 250 g, "250 ml" after a latte: that food, never the next set (OnePlus, 28 Dec). */
 function guessedWrong(c: LocalContext, text: string, open: OpenPick, records: AnyRecord[]): ModelReply | undefined {
   if (c.now - open.guess!.at > 10 * 60_000 || MORE.test(text)) return;
   const by = open.guess!.by ?? c.talk.lastActions, fresh = justLogged(c.e, by), told = open.guess!.told;
   const about = open.foods.flatMap((id, i) => { const food = foodAnywhere(id, records, c.now), own = fresh.filter((r): r is FoodLog => r.kind === 'food' && r.foodRef === id); return food && own.length === 1 ? [{ food, entry: own[0], called: told?.[i] ?? '' }] : []; });
   if (!about.length || about.length !== open.foods.length) return;
-  const t = mergeNumberWords(text.trim().replace(/[.!\s]+$/u, '').replace(ROUGH, '').split(/\s+/u)).join(' '), gym = live(records, 'session').find((x) => x.state === 'active');
-  if (gym && /^\d+(?:[.,]\d+)?$/u.test(t)) {
-    // in a workout a bare number is reps or kilos, unless it can be neither
-    const next = nextSet(records, gym.id), kg = Math.max(0, next?.set.planned?.kg ?? 0, ...live(records, 'set').filter((s) => s.done && s.slotId === next?.slot.id).map((s) => s.done!.kg ?? 0)), v = Number(t.replace(',', '.'));
-    if (!open.guess!.firm || v < 30 || v <= kg * 1.5) return;
-  }
+  const line = named(about.flatMap((x) => [x.called, x.food.name, x.food.nameEn ?? '']), text), each = about.length > 1 ? ofEach(line) : undefined, t = mergeNumberWords((each ?? line).replace(ROUGH, '').split(/\s+/u)).join(' '), gym = live(records, 'session').find((x) => x.state === 'active');
+  if (gym && /^\d+(?:[.,]\d+)?$/u.test(t) && (!open.guess!.firm || maybeSet(records, Number(t.replace(',', '.'))))) return;
   const read = about.flatMap((x) => { const got = amountOf(t, x.food, x.food.basis === 'ml' ? x.entry.ml : x.entry.grams, !!gym, x.called); return got && (told || !got.named) ? [{ ...x, got }] : []; });
+  if (each) {
+    const all = read.flatMap((x) => asMuch(x.entry, x.food, x.got.qty) ?? []);
+    return all.length === about.length ? { ...say(c, 'Corrected.', 'Rettet.', all.map((a) => ({ how: 'do', ...a }))), pick: open } : undefined;
+  }
   // "250 ml" after a latte and a bun is the latte's
   const which = [read.filter((x) => x.got.named), read.filter((x) => x.got.qty.unit === x.food.basis), read].find((x) => x.length) ?? [];
   if (!which.length) return;
@@ -655,6 +705,18 @@ export function checked(c: LocalContext, records: AnyRecord[], acts: Act[], said
 
 const NO = /^\s*(?:no|nope|nej|niks)(?![\p{L}])[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
 const OURS: Proposal['name'][] = ['log_foods', 'log_water', 'log_weight', 'log_activity', 'undo_last', 'fix_food', 'move_session', 'move_planned', 'start_workout', 'log_set', 'log_sets'];
+/** "250 ml" or "no, 250" to "Shall I log another 500 ml?": that one, with this amount. */
+function inOffer(c: LocalContext, p: Proposal, text: string): ModelReply | undefined {
+  const t = (afterNo(text) ?? text).trim().replace(/[.!\s]+$/u, ''), records = c.e.allRecords(), bare = /^\d+(?:[.,]\d+)?$/u.test(t);
+  if (t.length > 30 || (bare && afterNo(text) === undefined && maybeSet(records, Number(t.replace(',', '.'))))) return;
+  const yes = (a: Proposal) => say(c, 'Okay.', 'Okay.', [{ how: 'do', ...a }]);
+  if (p.name === 'log_weight') { const kg = /^(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg|kilos?)?$/iu.exec(t); return kg ? yes({ ...p, kg: Number(kg[1].replace(',', '.')) }) : undefined; }
+  if (p.name === 'log_sleep') { const minutes = minutesSaid(t, 'h'); return minutes && minutes >= 60 && minutes <= 960 ? yes({ ...p, minutes }) : undefined; }
+  if (p.name === 'log_water') { const r = understand(`${bare ? `${t} ml` : t} water`); return r.kind === 'water' && r.ml >= 50 && r.ml <= 3000 ? yes({ ...p, ml: Math.round(r.ml) }) : undefined; }
+  if (p.name !== 'log_foods' || p.items.length !== 1) return;
+  const [it] = p.items, food = foodAnywhere(it.foodId, records, c.now), much = food && amountOf(t, food, measure(food, it.qty)?.basisAmount, false);
+  return much ? yes({ ...p, items: [{ foodId: it.foodId, qty: much.qty, ...(much.estimated ? { estimated: true as const } : {}) }] }) : undefined;
+}
 /** "yes" or "no" to the button under the last answer: that change, at once. When the answer asked more than that one thing, or
  * something else, the model reads it. "yeah" to a beginner's plan took the model 14.9 seconds (24 Dec). */
 /** "a normal one", to "About how many grams?" with a normal portion on the button */
@@ -664,6 +726,8 @@ export function localYesNo(c: LocalContext, text: string): ModelReply | undefine
   const asked = last?.role === 'coach' && (last.text.match(/\?/gu) ?? []).length === 1 && OFFERS.test(last.text);
   if (!offer || !(c.noKey || asked || OURS.includes(offer.proposal.name))) return;
   if (NO.test(text)) return say(c, 'Okay, I’ll leave it.', 'Okay, jeg lader det være.');
+  const other = c.noKey && !c.talk.openPick ? inOffer(c, offer.proposal, text) : undefined;
+  if (other) return other;
   if (!accepts(text) && !(c.talk.openPick?.grams && NORMAL.test(text))) return;
   return offer.proposal.name === 'change_plan' ? { ...say(c, 'Done.', 'Klaret.'), actions: [{ how: 'do', ...offer.proposal }] } : say(c, 'Okay.', 'Okay.', [{ how: 'do', ...offer.proposal }]);
 }
@@ -678,8 +742,6 @@ const KINDS: [RegExp, AnyRecord['kind'][]][] = [
 const MEAL_NAMES: [RegExp, Meal][] = [[whole('breakfast|morgenmad|morgenmaden'), 'breakfast'], [whole('lunch|frokost|frokosten'), 'lunch'], [whole('dinner|supper|aftensmad|aftensmaden'), 'dinner'], [whole('snack|mellemmåltid|mellemmåltidet'), 'snack']];
 /** Changes nobody made on purpose: they never stand in the way of "undo". */
 const BACKGROUND = /^(?:undo|coach\.checkInClaim|import\.|restore\.|rest\.)/u;
-/** Danish puts "the" on the end: "skyren", "brydningen" */
-const sameWord = (x: string, w: string) => x === w || (w.length >= 5 && w.length - x.length <= 3 && w.length > x.length && w.startsWith(x) && /^(?:e?n|e?t|ne|erne|er)$/u.test(w.slice(x.length)));
 /** Which changes fit everything that was said: the kind, the meal, the day and the name. Nothing when it names no entry. */
 const fitting = (c: LocalContext, records: AnyRecord[], words: string): ((ch: Action['changes'][number]) => boolean) | undefined => {
   const when = logDate(words, c.today);

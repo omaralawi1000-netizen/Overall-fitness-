@@ -145,5 +145,17 @@ export const REFERENCE_FOODS_DK2: Food[] = [
   F('goulash', 'Goulash', 'Gullasch', 'g', [99, 9, 5, 4.8, 1, 2, 1.7, 350], [['1 portion ~300 g', 300]], { aliases: ['gullasch', 'gulasch', 'goulash'] }),
   F('bearnaise', 'Béarnaise sauce', 'Bearnaisesauce', 'g', [403, 1, 3, 43, 0.1, 1.5, 22, 500], [['1 tbsp ~20 g', 20]], { aliases: ['bearnaise', 'bearnaise sauce', 'bearnaisesovs'] }),
   F('french-toast', 'French toast', 'Arme riddere', 'g', [230, 8, 26, 10.5, 1.3, 7, 3, 400], [['1 slice ~65 g', 65]], { aliases: ['french toast', 'arme riddere'] }),
+  // everyday words that only a shop's product had: a bakery's cinnamon bun was logged as a protein bar (28 Dec 2026)
+  F('cinnamon-bun', 'Cinnamon bun', 'Kanelbolle', 'g', [330, 7, 50, 11, 2, 17, 5.5, 280], [['1 bun ~85 g', 85]], { aliases: ['cinnamon bun', 'cinnamon buns', 'kanelbolle', 'kanelboller', 'kanelbulle'] }),
+  F('burger-bun', 'Burger bun', 'Burgerbolle', 'g', [275, 9, 48, 5, 2.5, 6, 0.8, 450], [['1 bun ~60 g', 60]], { aliases: ['burger bun', 'burger buns', 'hamburger bun', 'burgerbolle', 'burgerboller'] }),
+  F('brioche', 'Brioche', 'Brioche', 'g', [345, 9, 48, 13, 2, 12, 7, 400], [['1 bun ~50 g', 50]], { aliases: ['brioche', 'brioche bun', 'briochebolle'] }),
+  F('muffin-chocolate', 'Muffin, chocolate', 'Chokolademuffin', 'g', [400, 5.5, 50, 19.5, 2, 30, 5, 330], [['1 muffin ~110 g', 110]], { aliases: ['chocolate muffin', 'chokolademuffin'] }),
+  F('scone', 'Scone', 'Scone', 'g', [355, 7, 50, 14, 2, 10, 7, 500], [['1 scone ~70 g', 70]], { aliases: ['scone', 'scones'] }),
+  F('carrot-cake', 'Carrot cake', 'Gulerodskage', 'g', [395, 4.5, 47, 21, 1.5, 33, 7, 300], [['1 slice ~100 g', 100]], { aliases: ['carrot cake', 'gulerodskage'] }),
+  F('apple-pie', 'Apple pie', 'Æbletærte', 'g', [243, 2.3, 34, 11, 1.5, 16, 4, 200], [['1 slice ~125 g', 125]], { aliases: ['apple pie', 'apple tart', 'aebletaerte'] }),
+  F('tiramisu', 'Tiramisu', 'Tiramisu', 'g', [285, 5, 28, 17, 0.5, 20, 10, 80], [['1 portion ~120 g', 120]], { aliases: ['tiramisu'] }),
+  F('flapjack', 'Flapjack (oat bar)', 'Flapjack (havrebar)', 'g', [445, 6, 58, 21, 5, 28, 10, 200], [['1 flapjack ~60 g', 60]], { aliases: ['flapjack', 'flapjacks'] }),
+  F('club-sandwich', 'Club sandwich', 'Clubsandwich', 'g', [228, 13, 17, 12, 1.5, 2.5, 3, 480], [['1 sandwich ~300 g', 300]], { aliases: ['club sandwich', 'clubsandwich'] }),
+  F('lemonade', 'Lemonade', 'Limonade', 'ml', [42, 0, 10.5, 0, 0, 10, 0, 5], [['1 glass 250 ml', 250]], { density: 1.03, aliases: ['lemonade', 'limonade'] }),
   F('kinder-bueno', 'Kinder Bueno', 'Kinder Bueno', 'g', [572, 8.6, 49.5, 37.3, null, 41.2, 17.3, 110], [['1 bar ~21.5 g', 21.5], ['1 pack ~43 g', 43]], { aliases: ['kinder bueno', 'bueno'] }),
 ];

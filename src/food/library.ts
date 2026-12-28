@@ -143,6 +143,11 @@ export const loggedName = (r: Pick<FoodLog, 'name' | 'foodRef'>, lang: 'en' | 'd
   const f = r.foodRef ? foodById(r.foodRef) : undefined;
   return f && f.name === r.name ? foodName(f, lang) : r.name;
 };
+/** ... in the few words of a receipt */
+export const receiptName = (r: Pick<FoodLog, 'name' | 'foodRef'>, lang: 'en' | 'da' = 'en') => {
+  const f = r.foodRef ? foodById(r.foodRef) : undefined;
+  return f && f.name === r.name ? plainName(f, lang) : r.name;
+};
 export const portionName = (p: Pick<Food['portions'][number], 'label' | 'labelDa'>, lang: 'en' | 'da' = 'en') => (lang === 'en' ? p.label : p.labelDa ?? p.label);
 /** A logged amount's own words ("1 æg ~55 g"), which are saved in Danish, in the language on the screen. */
 export const loggedPortion = (r: Pick<FoodLog, 'portion'> & { foodRef?: string }, lang: 'en' | 'da' = 'en') => {

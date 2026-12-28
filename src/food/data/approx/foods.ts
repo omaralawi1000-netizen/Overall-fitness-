@@ -100,7 +100,7 @@ export const REFERENCE_FOODS: Food[] = [
   F('creme-fraiche', 'Crème fraîche 18%', 'Cremefraiche 18%', 'g', [190, 2.5, 3.5, 18, 0, 3.5, 12, 40], [['1 tbsp ~15 g', 15]], {}),
   F('cream', 'Cream 38%', 'Piskefløde 38%', 'ml', [345, 2, 3, 37, 0, 3, 23, 30], [['1 tbsp 15 ml', 15]], { density: 0.99, aliases: ['fløde'] }),
   F('margarine', 'Margarine', 'Margarine', 'g', [720, 0, 0, 80, 0, 0, 25, 400], [['1 tsp ~5 g', 5]], {}),
-  F('ice-cream', 'Ice cream, vanilla', 'Vaniljeis', 'g', [207, 3.5, 24, 11, 0.5, 21, 6.8, 80], [['1 scoop ~60 g', 60]], { aliases: ['is'] }),
+  F('ice-cream', 'Ice cream, vanilla', 'Vaniljeis', 'g', [207, 3.5, 24, 11, 0.5, 21, 6.8, 80], [['1 scoop ~60 g', 60]], { aliases: ['is', 'ice cream', 'icecream', 'flødeis'] }),
   F('egg-white', 'Egg white, raw', 'Æggehvide, rå', 'g', [52, 11, 0.7, 0.2, 0, 0.7, 0, 166], [['1 white ~33 g', 33]], { state: 'raw' }),
   // ── more meat & fish
   F('pork-loin-raw', 'Pork loin, raw', 'Svinekam, rå', 'g', [143, 21, 0, 6, 0, 0, 2.1, 55], [], { state: 'raw', aliases: ['pork', 'svinekød'] }),
@@ -199,7 +199,7 @@ export const REFERENCE_FOODS: Food[] = [
   F('milk-chocolate', 'Milk chocolate', 'Mælkechokolade', 'g', [535, 7.7, 59, 30, 3.4, 56, 18, 80], [['1 square ~10 g', 10]], { aliases: ['chocolate', 'chokolade'] }),
   F('crisps', 'Potato crisps', 'Kartoffelchips', 'g', [536, 7, 53, 34, 4.8, 0.5, 3.5, 550], [['1 small bag ~40 g', 40]], { aliases: ['chips', 'crisps', 'potato chips'] }),
   F('popcorn', 'Popcorn, plain', 'Popcorn', 'g', [387, 13, 78, 4.5, 15, 0.9, 0.6, 8], [['1 bowl ~20 g', 20]], {}),
-  F('biscuits', 'Biscuits', 'Kiks', 'g', [480, 6, 70, 19, 2, 20, 9, 300], [['1 biscuit ~8 g', 8]], { aliases: ['cookies'] }),
+  F('biscuits', 'Biscuits', 'Kiks', 'g', [480, 6, 70, 19, 2, 20, 9, 300], [['1 biscuit ~8 g', 8]], { aliases: ['kiks'] }),
   F('gummy-candy', 'Gummy candy', 'Vingummi', 'g', [343, 7, 77, 0.1, 0, 46, 0, 40], [['1 handful ~30 g', 30]], { aliases: ['candy', 'slik'] }),
   F('protein-bar', 'Protein bar (typical)', 'Proteinbar (typisk)', 'g', [370, 30, 35, 12, 6, 6, 5, 250], [['1 bar ~55 g', 55]], {}),
   // ── drinks

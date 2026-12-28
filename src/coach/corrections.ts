@@ -8,7 +8,7 @@
  *   (PR #171). `fixScope` decides whether the change runs at once or shows its button first.
  */
 import type { Engine } from '../engine/engine';
-import type { Activity, AnyRecord, Bodyweight, FoodLog, Water } from '../engine/model';
+import type { Activity, AnyRecord, Bodyweight, FoodLog, Measurement, Water } from '../engine/model';
 import { readBodyweight, readWater } from '../engine/parse/body';
 import { understand } from '../engine/parse';
 import { readSport } from '../engine/parse/sport';
@@ -16,12 +16,13 @@ import { mergeNumberWords, NUMBER_WORDS, tokens } from '../engine/parse/words';
 import { isEntry, type Entry, type Proposal } from './actions';
 import type { ModelReply } from './coach';
 import { displayToM } from '../engine/units';
-import { foodById } from '../food/library';
+import { foodById, plainName } from '../food/library';
 import { measure, pickOf } from '../food/log';
 import { isKindOf } from '../food/sure';
 import type { Food } from '../food/types';
 import type { Quantity } from '../engine/parse/food';
 import { logDate } from './log-date';
+import { asNamed, minutesSaid, ofEach, turned } from './short-answer';
 import { ADVICE, millilitres, numbersIn, saysNotTo } from './untrusted';
 
 /** The live entries the Coach's last turn wrote or changed. An undone change leaves nothing to correct. */
@@ -121,9 +122,11 @@ function forFood(entry: FoodLog, said: Said): Extract<Proposal, { name: 'fix_foo
   // a portion of "2 slices, 80 g" is counted in slices, as he says it: "no, 3" is one and a half of it, not three (Codex, 24 Dec)
   const each = counted && !said.portions && (!said.unit || said.unit === 'count') ? heldBy(entry)?.n ?? 1 : 1;
   if (each !== 1 && !said.food && Number.isInteger(old) && old > 1) return; // two portions of two slices: which of them he counts is for the Coach
+  // "no, 200" after a latte is 200 ml of it: nobody has two hundred of anything
+  if (counted && !said.unit && said.amount >= 30 && (entry.ml || entry.grams)) return { name: 'fix_food', foodId: entry.id, amount: said.amount, unit: entry.ml ? 'ml' : 'g' };
   const fix = { name: 'fix_food' as const, foodId: entry.id, amount: each === 1 ? said.amount : Math.round((said.amount / each) * 1000) / 1000 };
   if (said.unit === 'count') return counted ? fix : undefined;
-  if (!said.unit) return counted ? fix : !said.food && said.amount >= old / 10 && said.amount <= old * 10 ? fix : undefined;
+  if (!said.unit) return counted ? fix : (!said.food || said.amount >= 20) && said.amount >= old / 10 && said.amount <= old * 10 ? fix : undefined;
   return said.unit === unit || (said.unit === 'g' ? entry.grams : entry.ml) ? { ...fix, unit: said.unit } : undefined;
 }
 
@@ -177,7 +180,8 @@ type Practice = NonNullable<Extract<Proposal, { name: 'fix_log' }>['practice']>;
 /** "no, 60 minutes", "nej, det var 4 km", "no, it was football": what was said about the practice, and nothing else. */
 function practice(entry: Activity, body: string, before: readonly string[], lang: 'en' | 'da'): Practice | undefined {
   // a bare number is in the one unit the entry has
-  const unit = !/^\d+(?:[.,]\d+)?$/u.test(body) ? '' : entry.durationSec && !entry.distanceM ? ' min' : entry.distanceM && !entry.durationSec ? ` ${unitSaid(before, /(?<!\p{L})(km|k|kilomet(?:er|re)s?|met(?:er|re)s?|mi|miles?)(?!\p{L})/iu) ?? 'km'}` : undefined;
+  const km = /(?<!\p{L})(km|k|kilomet(?:er|re)s?|met(?:er|re)s?|mi|miles?)(?!\p{L})/iu, both = entry.durationSec && entry.distanceM ? before[0] ?? '' : '';
+  const unit = !/^\d+(?:[.,]\d+)?$/u.test(body) ? '' : both ? (km.test(both) === (minutesSaid(both) !== undefined) ? undefined : km.test(both) ? ` ${km.exec(both)![1]}` : ' min') : entry.durationSec && !entry.distanceM ? ' min' : entry.distanceM && !entry.durationSec ? ` ${unitSaid(before, km) ?? 'km'}` : undefined;
   if (unit === undefined) return;
   const own = readSport(`did ${body}`, lang);
   const read = own ?? readSport(`did wrestling ${body}${unit}`, lang);
@@ -190,10 +194,11 @@ function practice(entry: Activity, body: string, before: readonly string[], lang
 
 /** A plain correction of what was just logged, read on the phone; `before` is what he said earlier, newest first. Undefined when it is anything else. */
 export function correctionReply(e: Engine, actionIds: readonly string[] | undefined, before: readonly string[], text: string, today: string, lang: 'en' | 'da', doubt = false): ModelReply | undefined {
-  const last = justLogged(e, actionIds);
-  if (!last.length) return;
+  const last = justLogged(e, actionIds), own = ownLogged(e, actionIds);
+  if (!last.length && !own) return;
   const read = corrected(text);
   if (!read) return;
+  if (!last.length) return own && fixOwn(own, read.body, lang);
   const when = logDate(read.body, today);
   const day = when.explicit ? when.day : undefined;
   if (when.explicit && !day) return;
@@ -213,6 +218,12 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
   const weights = last.filter((r): r is Bodyweight => r.kind === 'bodyweight');
   const foods = last.filter((r): r is FoodLog => r.kind === 'food');
   const practices = last.filter((r): r is Activity => r.kind === 'activity');
+  // "no, 200 g each": all the foods of that line
+  const each = foods.length > 1 && !day ? ofEach(body) : undefined, much = each ? amountSaid(each) : undefined;
+  if (each) {
+    const all = foods.flatMap((f) => (much && !much.food && forFood(f, much)) || ((!much || much.food || much.unit) && reweigh(f, each)) || []);
+    return all.length === foods.length ? done(all) : undefined;
+  }
   const said = amountSaid(body);
   if (unclear(last, body)) return;
   if (foods.length) {
@@ -251,6 +262,61 @@ export function correctionReply(e: Engine, actionIds: readonly string[] | undefi
       return already(weights[0], amount, weights[0].kg) ?? done([{ name: 'fix_log', entryId: weights[0].id, amount, ...on }]);
     }
   }
+  // "slept 6 hours and I weigh 82.5 kg", "no, 6.5": only the night can be that
+  return own && !day && !foods.length ? fixOwn(own, body, lang) : undefined;
+}
+
+/** The night or the measurement the last turn wrote: those are said again, not changed by an id. */
+type Own = { sleep: string } | { part: Measurement['part']; day: string; actionId: string; what: string };
+function ownLogged(e: Engine, actionIds: readonly string[] = []): Own | undefined {
+  const all = actionIds.flatMap((id): Own[] => {
+    const a = e.actions().find((x) => x.id === id), r = a && !a.undoneBy ? a.changes.flatMap((x) => e.get(x.id) ?? []).find((x) => !x.deleted) : undefined;
+    return !a || !r?.day ? [] : r.kind === 'healthDay' && r.sleepSaid ? [{ sleep: r.day }] : r.kind === 'measurement' ? [{ part: r.part, day: r.day, actionId: a.id, what: a.label }] : [];
+  });
+  return all.length === 1 ? all[0] : undefined;
+}
+function fixOwn(own: Own, body: string, lang: 'en' | 'da'): ModelReply | undefined {
+  const say = lang === 'da' ? 'Rettet.' : 'Corrected.';
+  if ('sleep' in own) {
+    const minutes = minutesSaid(body, 'h');
+    return minutes && minutes >= 60 && minutes <= 960 ? { say, actions: [{ how: 'do', name: 'log_sleep', minutes, day: own.sleep }] } : undefined;
+  }
+  const cm = Number(/^(\d{2,3}(?:[.,]\d)?)\s*(?:cm|centimeters?)?$/iu.exec(body)?.[1].replace(',', '.'));
+  return cm ? { say, actions: [{ how: 'do', name: 'undo_last', actionId: own.actionId, what: own.what }, { how: 'do', name: 'log_measure', part: own.part, cm, day: own.day }] } : undefined;
+}
+
+/**
+ * The same without a "no", on a phone without a key: "28 min" after "ran 5 km", "250 g" after "200 g skyr", "the skyr was 250 g".
+ * Read only when nothing else takes the line. A second glass is as likely as another size of the first, so water is asked about.
+ */
+export function afterwards(e: Engine, actionIds: readonly string[] | undefined, before: readonly string[], text: string, now: number, today: string, lang: 'en' | 'da', lifting?: (v: number) => boolean): ModelReply | undefined {
+  const last = justLogged(e, actionIds), own = ownLogged(e, actionIds), when = e.actions().find((a) => a.id === actionIds?.at(-1))?.at ?? 0;
+  const foods = last.filter((r): r is FoodLog => r.kind === 'food'), flipped = turned(text), t = flipped ? asNamed(flipped, foods.map((f) => `${f.name} ${(f.foodRef && foodById(f.foodRef)?.nameEn) ?? ''}`)) : text.trim().replace(/[.!\s]+$/u, '').replace(/^(?:(?:the|my|min) )?(?:(?:body ?)?weight|scale|vægten?)\s+(?:was|is|said|var|er|sagde)\s+(?=\d)/iu, '');
+  if ((!last.length && !own) || now - when > 10 * 60_000 || text.length > 60) return;
+  const [r] = last, bare = /^\d+(?:[.,]\d+)?$/u.test(t) ? Number(t.replace(',', '.')) : undefined;
+  // between two sets a number alone is the next set, unless it can't be one: 6.5 is a night, and 28 the minutes of the run just logged
+  const ours = bare !== undefined && ((!last.length && own && 'sleep' in own && !Number.isInteger(bare) && bare < 15) || (last.length === 1 && r.kind === 'activity' && !r.durationSec && bare >= 20));
+  if (bare !== undefined && !ours && lifting?.(bare)) return;
+  // "2" after 200 g of brie is nothing anyone can know
+  if (bare !== undefined && bare < 15 && foods.some((f) => f.portion.unit === 'g' || f.portion.unit === 'ml')) return;
+  if (last.length === 1 && r.kind === 'activity') {
+    const minutes = minutesSaid(t, r.distanceM && !r.durationSec ? 'min' : undefined);
+    return correctionReply(e, actionIds, before, `no, ${minutes ? `${minutes} min` : t}`, today, lang);
+  }
+  if (last.length === 1 && r.kind === 'water') {
+    const ml = /\d/u.test(t) || t.toLowerCase().split(' ')[0] in NUMBER_WORDS ? water(t, before) : undefined;
+    return !ml || ml < 50 || ml > 3000 ? undefined : { say: lang === 'da' ? `Er det ${ml} ml mere? Var det i stedet for de ${r.ml} ml, så sig “nej, ${ml}”.` : `Is that ${ml} ml more? If it was instead of the ${r.ml} ml, say “no, ${ml}”.`, actions: [{ how: 'offer', name: 'log_water', ml, day: r.day ?? today }] };
+  }
+  return correctionReply(e, actionIds, before, `no, ${t}`, today, lang);
+}
+
+/** "no, 150" after two foods, on a phone without a key: which one it was is asked, never "I can’t tell what that number is". */
+export function whichOne(e: Engine, actionIds: readonly string[] | undefined, text: string, lang: 'en' | 'da'): ModelReply | undefined {
+  const read = corrected(text), last = justLogged(e, actionIds), all = last.filter((r): r is FoodLog | Water => r.kind === 'food' || r.kind === 'water'), said = read && amountSaid(read.body);
+  if (!said || said.food || all.length < 2 || !unclear(last, read.body)) return;
+  const [f] = all, own = f.kind === 'food' && f.foodRef ? foodById(f.foodRef) : undefined, name = f.kind === 'water' ? (lang === 'da' ? 'vandet' : 'water') : (own ? plainName(own, lang) : f.name).split(',')[0].toLowerCase();
+  const what = `${said.amount} ${said.unit === 'ml' || (!said.unit && f.ml) ? 'ml' : 'g'}`;
+  return { say: lang === 'da' ? `Hvilken af dem var det? Sig den med navnet, f.eks. “${name} var ${what}”.` : `Which one was that? Say it with the name, like “the ${name} was ${what}”.`, actions: [] };
 }
 
 const isFix = (p: Proposal): p is Extract<Proposal, { name: 'fix_log' | 'fix_food' }> => p.name === 'fix_log' || p.name === 'fix_food';

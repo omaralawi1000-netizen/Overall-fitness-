@@ -69,7 +69,7 @@ export const REFERENCE_FOODS_DK: Food[] = [
   F('croissant-butter', 'Croissant, butter', 'Croissant, smør', 'g', [420, 8, 45, 23, 2.5, 6, 14, 420], [['1 croissant ~60 g', 60]], { aliases: ['croissant'] }),
   F('brownie', 'Brownie', 'Brownie', 'g', [440, 5.5, 52, 24, 2.5, 38, 9, 220], [['1 piece ~60 g', 60]], { aliases: ['brownie'] }),
   F('cake-chocolate', 'Chocolate cake', 'Chokoladekage', 'g', [390, 5, 50, 19, 2.5, 35, 8, 300], [['1 slice ~90 g', 90]], { aliases: ['kage', 'chokoladekage', 'cake'] }),
-  F('cake-layer', 'Layer cake (lagkage)', 'Lagkage', 'g', [260, 4, 30, 14, 0.5, 20, 8, 120], [['1 slice ~120 g', 120]], { aliases: ['lagkage'] }),
+  F('cake-layer', 'Layer cake (lagkage)', 'Lagkage', 'g', [260, 4, 30, 14, 0.5, 20, 8, 120], [['1 slice ~120 g', 120]], { aliases: ['lagkage', 'birthday cake', 'fødselsdagskage'] }),
   F('cheesecake', 'Cheesecake', 'Cheesecake', 'g', [320, 5.5, 26, 22, 0.4, 18, 12, 250], [['1 slice ~110 g', 110]], { aliases: ['cheesecake'] }),
   F('donut', 'Doughnut', 'Donut', 'g', [400, 5, 45, 22, 1.5, 15, 10, 330], [['1 donut ~70 g', 70]], { aliases: ['donut', 'doughnut'] }),
   // ── morgenmad og korn
@@ -243,7 +243,7 @@ export const REFERENCE_FOODS_DK: Food[] = [
   F('almond-butter', 'Almond butter', 'Mandelsmør', 'g', [620, 21, 10, 54, 10, 4, 4, 5], [['1 tbsp ~16 g', 16]], { aliases: ['mandelsmor', 'almond butter'] }),
   F('nutella', 'Chocolate-hazelnut spread (Nutella-type)', 'Nutella / nugatcreme', 'g', [540, 6, 58, 31, 3.4, 56, 11, 40], [['1 tbsp ~15 g', 15]], { aliases: ['nutella', 'nugatcreme', 'chokoladepålæg'] }),
   F('marabou', 'Milk chocolate with hazelnuts', 'Mælkechokolade med nødder', 'g', [550, 8, 54, 34, 2.5, 52, 15, 100], [['1 square ~6 g', 6], ['1 bar ~100 g', 100]], { aliases: ['marabou', 'milk chocolate nuts'] }),
-  F('twix', 'Chocolate-caramel biscuit bar', 'Chokoladebar (kiks, karamel)', 'g', [490, 5, 65, 24, 1.5, 47, 14, 200], [['1 bar ~50 g', 50]], { aliases: ['twix', 'snickers', 'mars', 'chokoladebar', 'candy bar'] }),
+  F('twix', 'Chocolate-caramel biscuit bar', 'Chokoladebar (kiks, karamel)', 'g', [490, 5, 65, 24, 1.5, 47, 14, 200], [['1 bar ~50 g', 50]], { aliases: ['twix', 'snickers', 'mars', 'chokoladebar', 'chocolate bar', 'candy bar', 'candy bar'] }),
   F('lakrids', 'Liquorice, salty', 'Lakrids', 'g', [350, 4, 78, 2, 1.5, 40, 0.5, 600], [['1 piece ~5 g', 5], ['1 handful ~30 g', 30]], { aliases: ['lakrids', 'licorice', 'liquorice', 'salmiak'] }),
   F('flodebolle', 'Chocolate marshmallow bun (flødebolle)', 'Flødebolle', 'g', [390, 3.5, 60, 15, 1.5, 55, 9, 50], [['1 flødebolle ~25 g', 25]], { aliases: ['flodebolle', 'floedebolle', 'flødeboller'] }),
   F('softice', 'Soft-serve ice cream', 'Softice', 'g', [150, 3.5, 22, 5, 0, 20, 3, 55], [['1 cone ~120 g', 120]], { aliases: ['softice', 'soft ice'] }),

@@ -18,6 +18,7 @@ import { Icon } from '../../ui/Icon';
 import { SheetHeader } from '../../ui/ModalSheet';
 import { Press } from '../../ui/Press';
 import { Card } from '../../ui/Screen';
+import { Dotted } from '../../ui/Dotted';
 import { SIZE, TYPE, useLook } from '../../ui/theme';
 import { dayText, L, lang, whyText } from './say';
 import { Scrolls } from '../../ui/scroll';
@@ -63,7 +64,8 @@ export function saveOrSay(make: Parameters<typeof save>[0], after?: number, note
 
 export function Note({ children }: { children: ReactNode }) {
   const look = useLook();
-  return <Text style={[TYPE.small, { color: look.ink.soft, marginHorizontal: 6 }]}>{children}</Text>;
+  const style = [TYPE.small, { color: look.ink.soft, marginHorizontal: 6 }];
+  return typeof children === 'string' ? <Dotted style={style}>{children}</Dotted> : <Text style={style}>{children}</Text>;
 }
 export function Body({ children }: { children: ReactNode }) {
   const look = useLook();
@@ -82,8 +84,7 @@ export function Rows({ items, empty }: { items: RowItem[]; empty?: string }) {
           <>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[TYPE.body, { color: r.danger ? look.danger : ink.ink }]}>{r.label}</Text>
-              {/* a long line breaks after a dot, never before it */}
-              {r.sub ? <Text style={[TYPE.small, { color: ink.soft }]}>{r.sub.replaceAll(' · ', '\u00a0· ')}</Text> : null}
+              {r.sub ? <Dotted style={[TYPE.small, { color: ink.soft }]}>{r.sub}</Dotted> : null}
             </View>
             {r.value ? <Text style={[TYPE.body, styles.value, { color: ink.soft }]}>{r.value}</Text> : null}
             {r.on !== undefined ? <Text style={[TYPE.body, { color: ink.ink, width: 18 }]}>{r.on ? '✓' : ''}</Text> : r.onPress && !r.danger ? <Icon name="back" color={ink.soft} size={18} flip /> : null}
