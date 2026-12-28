@@ -23,7 +23,9 @@ Omar went through the whole sketch on his phone (27 Dec): "it's a good improveme
 - **Settling rule:** what a page closes into is there before it lands. Never an empty row, never other words at the end, nothing scrolled away over the title.
 - Examples he sent, compared with ours: `aven2/go-through-2026-12-28/EXAMPLES-NEXT-TO-OURS.md`. Every button: `BUTTONS.md` in the same folder (405).
 - Fault to remember: all screens share one set of numbers, so a screen that loads in the morning must not keep the morning's steps as the day's own.
-- **Next step:** fix what the OnePlus finds in test 10, then his link as one finished version.
+- Test 10 on the OnePlus: not yet for his link (looks 9, movement 7, answering the finger 8; the goal is 9 on all three). Test 11 is packed: `aven2/whole-app-2026-12-24/test-11/README.md` holds one list with the state of every find, what was left and why (source `make/src-28-test11.tgz`).
+- Learned: film every opening and closing from a scrolled page too; most of the broken ones only showed there. After let-go a list goes on at the finger's own speed, never faster.
+- **Next step:** the OnePlus's verdict on test 11, then his link as one finished version (over version 1798403004-fbe7).
 
 ## Session: the whole app drawn as one (24 to 27 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 Every main screen is drawn in one sketch (a web page, not the app): Home, Health, workout with rest, Coach, Food, Train, You; plus the first open, a new person's screens, the icon and the start picture. Omar has not judged them yet: he goes through the whole app once, when it is finished.
