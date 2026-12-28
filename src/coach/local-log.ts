@@ -18,7 +18,7 @@ import { parseFood, splitSegments, type FoodRow, type Quantity } from '../engine
 import { readSport } from '../engine/parse/sport';
 import { longhand, mergeDecimals, mergeNumberWords, tokens } from '../engine/parse/words';
 import { dayKeyAt, diffDays, wallClock } from '../engine/time';
-import { differs, pickOf, scale, measure, type FoodPick } from '../food/log';
+import { differs, pickOf, scale, measure, mlOf, mlPerGram, type FoodPick } from '../food/log';
 import { plainName } from '../food/library';
 import { usualAmounts, usualFoods } from '../food/recent';
 import { isNamed } from '../food/search';
@@ -395,16 +395,16 @@ const ROUGH = /^(?:(?:ca\.?|cirka|omkring|måske|vel|nok|vist|det var|jeg tror|a
 const HOW_BIG = /^(?:(?:an?|the|en|et|den|det)\s+)?(?:(?:really|very|pretty|ret|meget)\s+)?(?:big|large|huge|stort?|store|kæmpe|small|little|tiny|lille|små|medium|mellem(?:stort?)?)(?:[\s-]+(?:one|sized?|portion|plate|bowl|glass|cup|størrelse|tallerken|skål|glas|kop))*$/iu;
 /** "200", "150 g", "2 slices", "a normal one": how much of that food, or nothing when it isn't an amount of it. "200 g skyr" to how much
  * pasta is no amount of pasta (OnePlus, 28 Dec): a food that is named has to be this one, by its own name or as they `called` it. */
-function amountOf(text: string, f: Food, normal: number | undefined, lifting: boolean, called = ''): { qty: Quantity; estimated?: true; named?: true } | undefined {
+function amountOf(text: string, f: Food, normal: number | undefined, lifting: boolean, called = '', /** a number alone: millilitres of a drink */ unit: 'g' | 'ml' = f.basis === 'ml' || mlPerGram(f) ? 'ml' : 'g'): { qty: Quantity; estimated?: true; named?: true } | undefined {
   const t = text.trim().replace(OR_SO, ''), plain = t.replace(ROUGH, ''), about = plain !== text.trim() ? { estimated: true as const } : {}, one = onePortion(f, 'en');
   if (NORMAL.test(plain) && one) return { qty: { amount: 1, unit: 'portion', portionId: one.id }, estimated: true };
   const big = HOW_BIG.test(plain) ? asBig(plain, f, normal ?? one?.amount) : undefined;
   if (big) return { qty: big, estimated: true };
   const m = /^(\d{1,4}(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml)?$/iu.exec(plain), v = m ? Number(m[1].replace(',', '.')) : 0;
-  if (m && (m[2] || (normal ? v >= normal / 8 && v <= normal * 5 : v >= 15 && v <= 1500))) return { qty: { amount: v, unit: m[2]?.toLowerCase() === 'ml' ? 'ml' : m[2] ? 'g' : f.basis }, ...about };
+  if (m && (m[2] || (normal ? v >= normal / 8 && v <= normal * 5 : v >= 15 && v <= 1500))) return { qty: { amount: v, unit: m[2]?.toLowerCase() === 'ml' ? 'ml' : m[2] ? 'g' : unit }, ...about };
   // "200 pasta", "the latte was 250": of that food, and nobody has two hundred of them
   const bare = /^(\d{2,4})\s+(\p{L}.*)$/u.exec(plain), whole = new Set(tokens([f.name, f.nameEn, f.brand, ...(f.words ?? []), called].join(' ')));
-  if (bare && Number(bare[1]) >= 15 && Number(bare[1]) <= 1500 && tokens(bare[2]).every((w) => whole.has(w))) return { qty: { amount: Number(bare[1]), unit: f.basis }, ...about, named: true };
+  if (bare && Number(bare[1]) >= 15 && Number(bare[1]) <= 1500 && tokens(bare[2]).every((w) => whole.has(w))) return { qty: { amount: Number(bare[1]), unit }, ...about, named: true };
   // "2" of something that comes in slices: two of them. Between two sets a small number is reps
   if (m ? !Number.isInteger(v) || !one || v > (lifting ? 3 : 12) : !/^(?:\d|half|an?|one|two|three|four|five|six|en|et|to|tre|fire|fem|seks|halv)(?!\p{L})/iu.test(plain)) return;
   const rows = m ? [] : parseFood(`${plain.replace(/\s+(?:of|af)\s+(?:it|that|this|them|those|det|den|dem)$/iu, '')} x1`).rows, row = rows.length === 1 ? rows[0] : undefined, p = row && pickOf({ ...row, query: f.nameEn ?? f.name }, f, []);
@@ -630,23 +630,25 @@ export function maybeSet(records: AnyRecord[], v: number): boolean {
   return !!gym && (v < 30 || v <= 1.5 * Math.max(0, next?.set.planned?.kg ?? 0, ...live(records, 'set').filter((s) => s.done && s.slotId === next?.slot.id).map((s) => s.done!.kg ?? 0)));
 }
 
+/** how much of it is logged, in the unit they think of it in */
+const sizeOf = (r: FoodLog, food: Food): { size: number; unit: 'g' | 'ml' } => { const ml = mlOf(r, food); return ml ? { size: ml, unit: 'ml' } : { size: r.grams ?? 0, unit: 'g' }; };
 /** "200" right after "potatoes" went in as their usual 250 g, "250 ml" after a latte: that food, never the next set (OnePlus, 28 Dec). */
 function guessedWrong(c: LocalContext, text: string, open: OpenPick, records: AnyRecord[]): ModelReply | undefined {
   if (c.now - open.guess!.at > 10 * 60_000 || MORE.test(text)) return;
   const by = open.guess!.by ?? c.talk.lastActions, fresh = justLogged(c.e, by), told = open.guess!.told;
-  const about = open.foods.flatMap((id, i) => { const food = foodAnywhere(id, records, c.now), own = fresh.filter((r): r is FoodLog => r.kind === 'food' && r.foodRef === id); return food && own.length === 1 ? [{ food, entry: own[0], called: told?.[i] ?? '' }] : []; });
+  const about = open.foods.flatMap((id, i) => { const food = foodAnywhere(id, records, c.now), own = fresh.filter((r): r is FoodLog => r.kind === 'food' && r.foodRef === id); return food && own.length === 1 ? [{ food, entry: own[0], called: told?.[i] ?? '', ...sizeOf(own[0], food) }] : []; });
   if (!about.length || about.length !== open.foods.length) return;
   const line = named(about.flatMap((x) => [x.called, x.food.name, x.food.nameEn ?? '']), text), each = about.length > 1 ? ofEach(line) : undefined, t = mergeNumberWords((each ?? line).replace(ROUGH, '').split(/\s+/u)).join(' '), gym = live(records, 'session').find((x) => x.state === 'active');
   if (gym && /^\d+(?:[.,]\d+)?$/u.test(t) && (!open.guess!.firm || maybeSet(records, Number(t.replace(',', '.'))))) return;
-  const read = about.flatMap((x) => { const got = amountOf(t, x.food, x.food.basis === 'ml' ? x.entry.ml : x.entry.grams, !!gym, x.called); return got && (told || !got.named) ? [{ ...x, got }] : []; });
+  const read = about.flatMap((x) => { const got = amountOf(t, x.food, x.size, !!gym, x.called, x.unit); return got && (told || !got.named) ? [{ ...x, got }] : []; });
   if (each) {
     const all = read.flatMap((x) => asMuch(x.entry, x.food, x.got.qty) ?? []);
     return all.length === about.length ? { ...say(c, 'Corrected.', 'Rettet.', all.map((a) => ({ how: 'do', ...a }))), pick: open } : undefined;
   }
   // "250 ml" after a latte and a bun is the latte's
-  const which = [read.filter((x) => x.got.named), read.filter((x) => x.got.qty.unit === x.food.basis), read].find((x) => x.length) ?? [];
+  const which = [read.filter((x) => x.got.named), read.filter((x) => x.got.qty.unit === x.unit), read].find((x) => x.length) ?? [];
   if (!which.length) return;
-  const like = `${Math.round((which[0].food.basis === 'ml' ? which[0].entry.ml! : which[0].entry.grams!) * 0.07) * 10} ${which[0].food.basis} ${which[0].called.toLowerCase()}`;
+  const like = `${Math.round(which[0].size * 0.07) * 10} ${which[0].unit} ${which[0].called.toLowerCase()}`;
   if (which.length > 1) return { ...say(c, `Which one was that? Say it with the name, like “${like}”.`, `Hvilken af dem var det? Sig den med navnet, f.eks. “${like}”.`), pick: { ...open, guess: { ...open.guess!, at: c.now, ...(by ? { by } : {}) } } };
   const [{ entry, food, got }] = which, fix = asMuch(entry, food, got.qty), { by: _by, ...guess } = open.guess!, pick = { ...open, foods: [food.id], guess: { ...guess, at: c.now, ...(told ? { told: [which[0].called] } : {}) } };
   if (!fix) return;

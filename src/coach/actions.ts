@@ -16,7 +16,7 @@ import { fixWater, fixWeight, type Logged } from '../engine/log';
 import { activityWords, fixActivity, logActivity, type ActivityDetails } from '../engine/logActivity';
 import type { Activity, ActivityType, AnyRecord, Bodyweight, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, QuietCheckInTopic, Routine, Settings, Source, Water } from '../engine/model';
 import { itemFoods } from '../food/items';
-import { asLogged, foodRecord, measure, scale, type Quantity } from '../food/log';
+import { asLogged, foodRecord, measure, mlOf, scale, type Quantity } from '../food/log';
 import { foodById, plainName, receiptName } from '../food/library';
 import { fatFits, saidFat, searchFoods } from '../food/search';
 import { logOnlyFoods, usualFoods } from '../food/recent';
@@ -351,7 +351,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         if (record.nutrients.kcal === undefined) return { ok: false, reason: 'that food has no calories' };
         ops.push({ op: 'create', record });
         kcal += record.nutrients.kcal; protein = protein === undefined || record.nutrients.protein === undefined ? undefined : protein + record.nutrients.protein;
-        const size = food.basis === 'ml' ? record.ml : record.grams, unit = food.basis;
+        const ml = mlOf(record, food), size = ml ?? record.grams, unit = ml ? 'ml' : 'g';
         const name = plainName(food, da ? 'da' : 'en') + (it.usual ? (da ? ' (som du plejer)' : ' (your usual)') : ''), about = da ? 'ca. ' : 'about ';
         parts.push(record.portion.unit === 'portion'
           ? `${fmt(record.portion.amount)} × ${name} (${about}${fmt(Math.round(size ?? 0))} ${unit})`
@@ -664,13 +664,14 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const count = (u?: string) => u === 'piece' || u === 'portion';
       const unit = !p.unit || (count(p.unit) && count(f.portion.unit)) ? f.portion.unit : p.unit;
       if (unit === 'other') return { ok: false, reason: `that entry is in ${f.portion.unit}, not in that unit` };
-      const base = unit === f.portion.unit ? f.portion.amount : unit === 'g' ? f.grams : unit === 'ml' ? f.ml : undefined;
+      const known = f.foodRef ? foodById(f.foodRef) ?? itemFoods(o.records).find((x) => x.id === f.foodRef) : undefined;
+      const base = unit === f.portion.unit ? f.portion.amount : unit === 'g' ? f.grams : unit === 'ml' ? mlOf(f, known) : undefined;
       if (!base || base <= 0) return { ok: false, reason: `that entry is in ${f.portion.unit}, not ${unit}` };
       if (p.amount === base) return { ok: false, reason: `that entry is already ${p.amount} ${unit}` };
       const k = p.amount / base;
       const r1 = (n: number) => Math.round(n * 10) / 10;
       // from the food itself where it is known: 1 g heard, 100 g meant, and a rounded 1 kcal would become 100 (Codex, 24 Dec)
-      const known = f.foodRef ? foodById(f.foodRef) ?? itemFoods(o.records).find((x) => x.id === f.foodRef) : undefined, had = known && (known.basis === 'g' ? f.grams : f.ml);
+      const had = known && (known.basis === 'g' ? f.grams : f.ml);
       const nutrients: Record<string, number> = known && had ? { ...scale(asLogged(known, f).per100, had * k) }
         : Object.fromEntries(Object.entries(f.nutrients).map(([n, v]) => [n, n === 'kcal' || n === 'sodium' ? Math.round((v as number) * k) : r1((v as number) * k)]));
       // the entry keeps its own unit (1 portion of 200 g said as 300 g is 1.5 portions), so a button in portions still means portions

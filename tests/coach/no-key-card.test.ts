@@ -524,6 +524,12 @@ describe('short answers and corrections, the whole family (OnePlus, 28 Dec)', ()
     ['a latte > no, 200', 'changed Latte, whole milk 350 → 200 ml'], ['a latte and a cinnamon bun > 200 of each', 'changed Latte, whole milk 350 → 200 ml + changed Cinnamon bun 85 → 200 g'],
     ['200 g chicken and 200 g rice > no, 150', 'Which one was that? Say it with the name, like “the chicken breast was 150 g”.'], ['200 g chicken and 200 g rice > no, 150 > the rice was 150 g', 'changed Rice, white, cooked 200 → 150 g'],
     ['200 g chicken > the rice was 150 g', 'logged 150 g Rice, white, cooked'], ['200 g chicken > no, 200 g skyr > yes', 'deleted Chicken breast, cooked'],
+    // a drink stays in millilitres, however it is put right ("300 ml milk", "no, 7", "250" became 250 g: OnePlus, 28 Dec)
+    ['300 ml milk > no, 7', 'like “150 ml”'], ['300 ml milk > no, 7 > 250', 'fat 300 → 250 ml'], ['300 ml milk > no, 7 > no, 250', 'fat 300 → 250 ml'], ['300 ml milk > no, 250', 'fat 300 → 250 ml'], ['300 ml milk > 250', 'fat 300 → 250 ml'], ['300 ml milk > the milk was 250', 'fat 300 → 250 ml'], ['300 ml milk > no, 7 > 2 dl', 'fat 300 → 200 ml'], ['300 ml milk > no, 2 glasses', 'fat 300 → 400 ml'],
+    ['300 ml orange juice > no, 7 > 250', 'juice 300 → 250 ml'], ['330 ml beer > no, 7 > 500', '330 → 500 ml'], ['a beer > no, 500', '330 → 500 ml'], ['a cup of coffee > no, 300', '200 → 300 ml'], ['250 ml faxe kondi > no, 330', 'Faxe Kondi 250 → 330 ml'],
+    ['a glass of milk', '(about 200 ml)'], ['a glass of milk > no, 250', 'fat 200 → 250 ml'], ['a glass of milk > the milk was 250', 'fat 200 → 250 ml'], ['a glass of milk > no, 2 glasses', 'fat 1 → 2 portions'], ['300 ml milk and 300 ml orange juice > no, 250', 'like “the milk was 250 ml”'], ['a latte and a glass of milk > 250 of each', 'whole milk 350 → 250 ml + changed Milk, partly skimmed, 1.5 % fat 200 → 250 ml'],
+    // and in grams when that is what they say
+    ['300 g milk > no, 7 > 250', 'fat 300 → 250 g'], ['300 g milk > no, 250', 'fat 300 → 250 g'], ['300 ml milk > no, 250 g', 'fat 309 → 250 g'], ['300 g tomato soup > no, 250', '300 → 250 g'],
     ['I weigh 82.5 kg > no, 82.1', 'changed weight 82.5 → 82.1 kg'], ['waist 84 cm > no, 83', '83 cm'],
   ];
   it.each(both)('in and out of a workout: %s', async (lines, does) => { for (const gym of [undefined, false] as const) expect(await last(lines, { gym })).toContain(does); });
@@ -536,6 +542,7 @@ describe('short answers and corrections, the whole family (OnePlus, 28 Dec)', ()
     expect(await p.say('the skyr was 250')).toEqual({ said: 'You have that 2 times today. Open Your log and tap the one it was.', did: [], offers: [] });
   });
   it.each(both)('on a phone that has been used: %s', async (lines, does) => { for (const gym of [undefined, false] as const) expect(await last(lines, { gym, used: true })).toContain(own(lines, does)); });
+  it.each<Row>([['milk > 250', 'logged 250 ml Milk'], ['3 dl skyr > no, 7 > 250', '300 → 250 ml'], ['coffee > 300', 'logged 300 ml Coffee'], ['330 ml coca cola > 1', 'logged 330 ml Soft drink, sugar added'], ['330 ml coca cola > 3', 'logged 330 ml Coca-Cola']])('a drink that was only asked about, and skyr said in dl: %s', async (lines, does) => expect(await last(lines, { gym: false })).toContain(does));
   it.each<Row>([
     ['bench 80 for 8 > another one', 'set 2 · 80 kg × 8 reps'], ['80 x 6 > no, 82.5', 'set 1 · 82.5 kg × 6 reps'], ['80 x 6 > no wait, 85 x 6', 'set 1 · 85 kg × 6 reps'], ['80 x 6 > a latte > another one > same set', 'set 2 · 80 kg × 6 reps'],
     // "two more" was a set of two reps, and of the next lift (OnePlus, 28 Dec)
@@ -547,7 +554,7 @@ describe('short answers and corrections, the whole family (OnePlus, 28 Dec)', ()
   ])('only in a workout: %s', async (lines, does) => expect(await last(lines, {})).toContain(does));
   it.each<Row>([
     ['500 ml vand > en til', '? loggede 500 ml vand'], ['vand > 500', 'loggede 500 ml vand'], ['sov 6 timer > nej, 6,5', 'loggede søvn 6 t 30 min'], ['løb 5 km > 28 min', 'rettede løb, 5 km, 28 min'],
-    ['200 g skyr > nej, 7 > 150', '200 → 150 g'],
+    ['200 g skyr > nej, 7 > 150', '200 → 150 g'], ['3 dl mælk > nej, 7 > 250', 'Letmælk 300 → 250 ml'], ['et glas mælk > nej, 250', 'Letmælk 200 → 250 ml'],
     ['pasta med tomatsauce > 200 g af hver', 'loggede 200 g Pasta, kogt + 200 g Tomatsauce'], ['pasta med tomatsauce > saucen var 100 g > 200', 'loggede 100 g Tomatsauce + 200 g Pasta, kogt'], ['pasta med tomatsauce > nej vent, 200 g skyr', 'loggede 200 g Skyr'],
     ['200 g skyr > 2 æg > skyren var 250 g', 'rettede Skyr, 0,2 % fedt 200 → 250 g'], ['2 æg > nej, 3', 'rettede Æg 2 → 3'], ['500 ml vand > vandet var 300 ml', 'rettede vand 500 → 300 ml'], ['200 g kylling og 200 g ris > nej, 150', 'Hvilken af dem var det?'],
   ])('in Danish: %s', async (lines, does) => { for (const gym of [undefined, false] as const) expect((await last(lines, { gym, lang: 'da' })).replace('0.2', '0,2')).toContain(does); });

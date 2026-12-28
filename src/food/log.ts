@@ -34,8 +34,9 @@ export function measure(food: Food, qty: Quantity): { basisAmount: number; porti
     portion = { amount: qty.amount, unit: 'portion', label: p.labelDa ?? p.label };
   } else {
     portion = { amount: qty.amount, unit: qty.unit };
+    const k = mlPerGram(food), density = food.density ?? (k && 1 / k);
     if (qty.unit === food.basis) basisAmount = qty.amount;
-    else if (food.density) { basisAmount = qty.unit === 'ml' ? qty.amount * food.density : qty.amount / food.density; convertedByDensity = true; }
+    else if (density) { basisAmount = qty.unit === 'ml' ? qty.amount * density : qty.amount / density; convertedByDensity = true; }
     else return null;
   }
   const round = (v: number) => Math.round(v * 10) / 10;
@@ -43,6 +44,23 @@ export function measure(food: Food, qty: Quantity): { basisAmount: number; porti
   if (food.basis === 'g') out.grams = out.basisAmount;
   else { out.ml = out.basisAmount; if (food.density) out.grams = round(basisAmount * food.density); }
   return out;
+}
+
+/** A drink whose numbers are per 100 g is still drunk in millilitres: how many go to a gram, by its own glass or can, else by its density.
+ * Nothing for what is eaten with a spoon, and nothing for oil. */
+export function mlPerGram(f: Food): number | undefined {
+  if (f.basis !== 'g') return;
+  for (const p of f.portions) {
+    const m = /(\d+(?:[.,]\d+)?)\s*(ml|cl)(?!\p{L})/iu.exec(p.label), k = m ? (Number(m[1].replace(',', '.')) * (m[2].toLowerCase() === 'cl' ? 10 : 1)) / p.amount : 0;
+    if (k > 0.9 && k < 1.1) return k;
+  }
+  return f.density && f.density >= 0.95 && !/^(?:Syrnede|Supper)/u.test(f.group ?? '') ? 1 / f.density : undefined;
+}
+/** The millilitres of a logged drink, unless it was said in grams ("300 ml milk" is kept with its 309 g: OnePlus, 28 Dec, "no, 250" made it 250 g). */
+export function mlOf(rec: Pick<FoodLog, 'grams' | 'ml' | 'portion'>, food?: Food): number | undefined {
+  if (rec.ml || rec.portion.unit === 'ml') return rec.ml || rec.portion.amount;
+  const k = food && rec.portion.unit !== 'g' ? mlPerGram(food) : undefined;
+  return k && rec.grams ? Math.round(rec.grams * k * 10) / 10 : undefined;
 }
 
 const DECIMALS: Record<NutrientKey, number> = { kcal: 0, protein: 1, carbs: 1, fat: 1, fibre: 1, sugar: 1, satFat: 1, sodium: 0 };
@@ -208,7 +226,7 @@ export function pickOf(row: FoodRow, food: Food, alternatives: Food[]): FoodPick
   const q = rowQuantity(row, food);
   if (!q.qty) return { row, food, estimated: false, alternatives, problem: 'needsGrams' };
   // millilitres of a drink with a known density: keep them as said, not as "1.5 glasses"
-  if (row.dim === 'ml' && food.density && food.basis === 'g') return { row, food, qty: { amount: row.amount, unit: 'ml' }, estimated: false, alternatives };
+  if (row.dim === 'ml' && food.basis === 'g' && (food.density || mlPerGram(food))) return { row, food, qty: { amount: row.amount, unit: 'ml' }, estimated: false, alternatives };
   return { row, food, qty: q.qty, estimated: q.estimated, alternatives };
 }
 

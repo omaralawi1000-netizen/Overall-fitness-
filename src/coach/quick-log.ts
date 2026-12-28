@@ -158,7 +158,7 @@ const estimate = (food: Food, total: number): Item | undefined => (total > 0 && 
 function asSaid(food: Food, amount: number, unit: string, total: number, about: boolean): Item | undefined {
   if (unit === 'g' || unit === 'ml') {
     if (amount > 3000) return;
-    if (unit === food.basis || food.density) return { foodId: food.id, qty: { amount, unit }, ...(about ? { estimated: true as const } : {}) };
+    if (measure(food, { amount, unit })) return { foodId: food.id, qty: { amount, unit }, ...(about ? { estimated: true as const } : {}) };
     // "2 dl skyr", weighed in grams: by the food's own dl
     const q = rowQuantity({ raw: '', amount, dim: unit, query: food.name }, food).qty, own = q && measure(food, q)?.basisAmount;
     return estimate(food, own && !(Math.abs(own - total) <= 0.1 * own) ? own : total);

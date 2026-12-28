@@ -17,7 +17,7 @@ import { isEntry, type Entry, type Proposal } from './actions';
 import type { ModelReply } from './coach';
 import { displayToM } from '../engine/units';
 import { foodById, plainName } from '../food/library';
-import { measure, pickOf } from '../food/log';
+import { measure, mlOf, mlPerGram, pickOf } from '../food/log';
 import { isKindOf } from '../food/sure';
 import type { Food } from '../food/types';
 import type { Quantity } from '../engine/parse/food';
@@ -121,16 +121,16 @@ function heldBy(entry: FoodLog): { n: number; what: string } | undefined {
 /** the amount in the unit the entry can be scaled by, or undefined when it can't be told ("2" for 200 g) */
 function forFood(entry: FoodLog, said: Said): Extract<Proposal, { name: 'fix_food' }> | undefined {
   const { amount: old, unit } = entry.portion;
-  const counted = unit === 'piece' || unit === 'portion';
+  const counted = unit === 'piece' || unit === 'portion', ml = mlOf(entry, entry.foodRef ? foodById(entry.foodRef) : undefined);
   // a portion of "2 slices, 80 g" is counted in slices, as he says it: "no, 3" is one and a half of it, not three (Codex, 24 Dec)
   const each = counted && !said.portions && (!said.unit || said.unit === 'count') ? heldBy(entry)?.n ?? 1 : 1;
   if (each !== 1 && !said.food && Number.isInteger(old) && old > 1) return; // two portions of two slices: which of them he counts is for the Coach
   // "no, 200" after a latte is 200 ml of it: nobody has two hundred of anything
-  if (counted && !said.unit && said.amount >= 30 && (entry.ml || entry.grams)) return { name: 'fix_food', foodId: entry.id, amount: said.amount, unit: entry.ml ? 'ml' : 'g' };
+  if (counted && !said.unit && said.amount >= 30 && (ml || entry.grams)) return { name: 'fix_food', foodId: entry.id, amount: said.amount, unit: ml ? 'ml' : 'g' };
   const fix = { name: 'fix_food' as const, foodId: entry.id, amount: each === 1 ? said.amount : Math.round((said.amount / each) * 1000) / 1000 };
   if (said.unit === 'count') return counted ? fix : undefined;
   if (!said.unit) return counted ? fix : (!said.food || said.amount >= 20) && said.amount >= old / 10 && said.amount <= old * 10 ? fix : undefined;
-  return said.unit === unit || (said.unit === 'g' ? entry.grams : entry.ml) ? { ...fix, unit: said.unit } : undefined;
+  return said.unit === unit || (said.unit === 'g' ? entry.grams : ml) ? { ...fix, unit: said.unit } : undefined;
 }
 
 /** "no, 7" after 200 g of skyr: seven grams or seven pots, nobody can know (OnePlus, 28 Dec: it became 735 g). */
@@ -161,8 +161,11 @@ export function asMuch(entry: FoodLog, food: Food, qty: Quantity): Extract<Propo
   const m = measure(food, qty);
   if (!m) return;
   if (m.portion.unit === entry.portion.unit && m.portion.label === entry.portion.label) return { name: 'fix_food', foodId: entry.id, amount: m.portion.amount };
+  // what was said in millilitres stays in them, though the food is known by its weight
+  const k = mlPerGram(food), ml = qty.unit === 'g' || !mlOf(entry, food) ? undefined : qty.unit === 'ml' ? qty.amount : m.ml ?? (k && m.grams ? Math.round(m.grams * k * 10) / 10 : undefined);
+  if (ml) return { name: 'fix_food', foodId: entry.id, amount: ml, unit: 'ml' };
   const g = entry.grams && m.grams ? { name: 'fix_food' as const, foodId: entry.id, amount: m.grams, unit: 'g' as const } : undefined;
-  return g && !(entry.ml && m.ml && (food.basis === 'ml' || qty.unit === 'ml')) ? g : entry.ml && m.ml ? { name: 'fix_food', foodId: entry.id, amount: m.ml, unit: 'ml' } : undefined;
+  return g ?? (entry.ml && m.ml ? { name: 'fix_food', foodId: entry.id, amount: m.ml, unit: 'ml' } : undefined);
 }
 
 /** The unit he gave this entry, through a chain of corrections: "180 lb", "no, 179", "no, 178" is pounds all the way.
@@ -327,7 +330,7 @@ export function whichOne(e: Engine, actionIds: About | undefined, text: string, 
   }
   if (!said || said.food || all.length < 2 || !unclear(last, read.body)) return;
   const [f] = all, own = f.kind === 'food' && f.foodRef ? foodById(f.foodRef) : undefined, name = f.kind === 'water' ? (lang === 'da' ? 'vandet' : 'water') : (own ? plainName(own, lang) : f.name).split(',')[0].toLowerCase();
-  const what = `${said.amount} ${said.unit === 'ml' || (!said.unit && f.ml) ? 'ml' : 'g'}`;
+  const what = `${said.amount} ${said.unit === 'ml' || (!said.unit && (f.kind === 'water' || mlOf(f, own))) ? 'ml' : 'g'}`;
   return { say: lang === 'da' ? `Hvilken af dem var det? Sig den med navnet, f.eks. “${name} var ${what}”.` : `Which one was that? Say it with the name, like “the ${name} was ${what}”.`, actions: [] };
 }
 
