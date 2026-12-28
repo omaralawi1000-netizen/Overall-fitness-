@@ -143,7 +143,7 @@ describe('the history never says the same twice', () => {
     const again = await Engine.open({ idb: f.idb, name: f.name, now: f.c.now, tz: () => TZ });
     open.push(again);
     expect(again.actions()).toEqual(e.actions());
-  });
+  }, 30_000); // twelve times 1,422 records: two and a half seconds here, over five on a busy machine at GitHub
 
   it('an older Aven says "newer Aven 2" about a packed file; a file with nothing said twice stays as it was', async () => {
     const f = await eng(), text = await fileOf(YEARS.slice(0, 30));
