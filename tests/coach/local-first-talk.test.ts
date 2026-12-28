@@ -122,7 +122,7 @@ it('food eaten and an undo in the middle are done, and the question stands there
   expect(await p.say('Mikkel')).toMatchObject({ ask: 'now' });
 });
 it('days that change: a number is enough, and after one more try the phone picks two', async () => {
-  for (const [days, n] of [[['three times a week'], 3], [['every day'], 3], [['any day but friday'], 3], [['weekends'], 2], [['it varies, I work shifts', 'I want to see'], 2]] as const) {
+  for (const [days, n] of [[['three times a week'], 3], [['to gange on ugen'], 2], [['every day'], 3], [['any day but friday'], 3], [['weekends'], 2], [['it varies, I work shifts', 'I want to see'], 2]] as const) {
     const p = await friend('en');
     await p.say('Build muscle', 'Ida', 'Nothing right now', ...days, 'About an hour', 'In a gym', 'Never', 'No, nothing'); await p.add();
     expect([days, p.week().split(' ').length && weekPlan(p.e.allRecords(), addDays(TODAY, 4), addDays(TODAY, 4), 7).filter((d) => d.items.some((i) => i.routine)).length]).toEqual([days, n]);

@@ -506,6 +506,10 @@ function type(t) {
     if (has.toLowerCase() === t.toLowerCase()) return;
     read.push(has);
     if (t.toLowerCase().startsWith(has.toLowerCase())) continue; // the rest of it
+    // Gboard in English makes "to gange on ugen" of "to gange om ugen", every time once it has learnt its words (28 Dec). It does that
+    // to people too, so it is sent as it stands: one word changed, no number, and the app has to understand it all the same
+    const [asked, got] = [t, has].map((x) => x.toLowerCase().split(' ')), other = asked.filter((w, k) => w !== got[k]);
+    if (has === read.at(-2) && asked.length === got.length && other.length === 1 && !/\d/.test(other[0])) return;
     sh('input keyevent KEYCODE_MOVE_END');
     sh(`input keyevent ${'KEYCODE_DEL '.repeat(has.length + 2)}`);
     sleep(1000);
