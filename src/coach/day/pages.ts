@@ -14,13 +14,13 @@ import type { Fact, Facts } from './facts';
 export const UNTIL = ['breakfast logged', 'lunch logged', 'dinner logged', 'weighed in', 'workout started', 'workout finished'] as const;
 export const BUTTONS = ['log breakfast', 'log lunch', 'log dinner', 'weigh in', 'start the workout', 'talk to you', 'set the alarm', 'open training', 'open food', 'open health'] as const;
 /** As the model writes it: every field is there, empty when it isn't used. */
-export interface Written { from: string; to: string; until: string; line: string; more: string; number: string; button: string; top: string; about: string; why: string }
+export interface Written { from: string; to: string; until: string; line: string; brief: string; more: string; number: string; button: string; top: string; about: string; why: string }
 export interface Answer { pages: Written[]; quiet: boolean; notebook: string[] }
 /** One page, its hours counted from the day's midnight (01:30 at night is 25.5). `rests`: what its figures were when it was written. */
-export interface Page { id: string; from: number; to: number; until?: (typeof UNTIL)[number]; line: string; more: string; number?: string; button?: (typeof BUTTONS)[number]; top?: WidgetKey; about: string; why: string; rests: Record<string, string> }
+export interface Page { id: string; from: number; to: number; until?: (typeof UNTIL)[number]; line: string; brief?: string; more: string; number?: string; button?: (typeof BUTTONS)[number]; top?: WidgetKey; about: string; why: string; rests: Record<string, string> }
 
-/** `LINE`: two rows on the phone, drawn and looked at (29 Dec): seventy-five was three. */
-export const LINE = 56, MORE = 45, MOST = 5, BOOK = 8;
+/** `LINE`: two rows on the phone, drawn and looked at (29 Dec): seventy-five was three. `BRIEF`: what its card holds on a small phone. The Coach decides the length (Omar: "It should be dynamic"), this is only the screen's edge. */
+export const LINE = 56, BRIEF = 280, MORE = 45, MOST = 5, BOOK = 8;
 
 // ── figures by name ──────────────────────────────────────
 
@@ -60,7 +60,7 @@ export function readAnswer(text: string): Answer | undefined {
   try {
     const o = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as Partial<Answer>;
     if (!Array.isArray(o.pages)) return undefined;
-    const w = (p: Partial<Written>): Written => ({ from: oneLine(p.from), to: oneLine(p.to), until: oneLine(p.until), line: oneLine(p.line), more: oneLine(p.more), number: oneLine(p.number).replace(/[{}]/g, ''), button: oneLine(p.button), top: oneLine(p.top), about: oneLine(p.about), why: oneLine(p.why) });
+    const w = (p: Partial<Written>): Written => ({ from: oneLine(p.from), to: oneLine(p.to), until: oneLine(p.until), line: oneLine(p.line), brief: oneLine(p.brief), more: oneLine(p.more), number: oneLine(p.number).replace(/[{}]/g, ''), button: oneLine(p.button), top: oneLine(p.top), about: oneLine(p.about), why: oneLine(p.why) });
     return { pages: o.pages.map((p) => w(p ?? {})), quiet: o.quiet === true, notebook: (Array.isArray(o.notebook) ? o.notebook : []).map(oneLine).filter(Boolean) };
   } catch { return undefined; }
 }
@@ -81,7 +81,7 @@ export function checkAnswer(a: Answer, c: Check): { wrong: string[]; pages: Page
       if (from < free - 1e-6) bad.push('it starts before the page above it is over');
       if (c.facts.training !== undefined && from > c.facts.training + 1e-6) bad.push(`it starts after today's training at ${clockAt(c.facts.training)}. You are woken again when that is done or long past: leave the page out`);
     }
-    for (const [k, s] of [['line', p.line], ['more', p.more], ['why', p.why]] as const) {
+    for (const [k, s] of [['line', p.line], ['brief', p.brief], ['more', p.more], ['why', p.why]] as const) {
       for (const n of namesIn(s)) if (!(n in c.names)) bad.push(`${k}: there is no figure called {${n}}`);
       const own = handWritten(s, c.lang, c.known);
       if (own) bad.push(`${k}: "${own}" is a figure written by hand. Use the {name} of a figure, or say it without one`);
@@ -89,6 +89,8 @@ export function checkAnswer(a: Answer, c: Check): { wrong: string[]; pages: Page
     if (!p.line) bad.push('the line is empty: leave the page out instead');
     const long = fill(p.line, c.names).length;
     if (long > LINE) bad.push(`the line is ${long} characters with its figures in, ${LINE} at most`);
+    const brief = fill(p.brief, c.names).length;
+    if (brief > BRIEF) bad.push(`the brief is ${brief} characters with its figures in, ${BRIEF} at most`);
     if (words(p.more) > MORE + 5) bad.push(`"more" is ${words(p.more)} words, ${MORE} at most`);
     if (!p.about) bad.push('"about" is missing');
     if (p.until && !(UNTIL as readonly string[]).includes(p.until)) bad.push(`the app can't see "${p.until}". It sees: ${UNTIL.join(', ')}`);
@@ -97,8 +99,8 @@ export function checkAnswer(a: Answer, c: Check): { wrong: string[]; pages: Page
     if (p.top && !(WIDGETS as string[]).includes(p.top)) bad.push(`there is no widget "${p.top}". There are: ${WIDGETS.join(', ')}`);
     if (bad.length) { wrong.push(...bad.map((b) => `${at}: ${b}.`)); return; }
     free = to!;
-    const rests = Object.fromEntries([...new Set([...namesIn(`${p.line} ${p.more} ${p.why}`), ...(p.number ? [p.number] : [])])].map((n) => [n, c.names[n]]));
-    pages.push({ id: `${c.id}.${i}`, from: from!, to: to!, line: p.line, more: p.more, about: p.about, why: p.why, rests, ...(p.until ? { until: p.until as Page['until'] } : {}), ...(p.number ? { number: p.number } : {}), ...(p.button ? { button: p.button as Page['button'] } : {}), ...(p.top ? { top: p.top as WidgetKey } : {}) });
+    const rests = Object.fromEntries([...new Set([...namesIn(`${p.line} ${p.brief} ${p.more} ${p.why}`), ...(p.number ? [p.number] : [])])].map((n) => [n, c.names[n]]));
+    pages.push({ id: `${c.id}.${i}`, from: from!, to: to!, line: p.line, more: p.more, about: p.about, why: p.why, rests, ...(p.brief ? { brief: p.brief } : {}), ...(p.until ? { until: p.until as Page['until'] } : {}), ...(p.number ? { number: p.number } : {}), ...(p.button ? { button: p.button as Page['button'] } : {}), ...(p.top ? { top: p.top as WidgetKey } : {}) });
   });
   return { wrong, pages };
 }
@@ -116,7 +118,7 @@ export function over(d: Day, u: Page['until']): boolean {
   }
 }
 /** What a page says now, its figures in; nothing when one of them isn't what it was when the words were written. */
-export function saidNow(p: Page, facts: Facts): { line: string; more: string; why: string } | undefined {
+export function saidNow(p: Page, facts: Facts): { line: string; brief: string; more: string; why: string } | undefined {
   const now: Record<string, string> = {};
   for (const [k, was] of Object.entries(p.rests)) {
     const f = facts.list.find((x) => x.name === k);
@@ -125,7 +127,7 @@ export function saidNow(p: Page, facts: Facts): { line: string; more: string; wh
     now[k] = f.value;
   }
   const line = fill(p.line, now);
-  return { line, more: fill(p.more, now), why: fill(p.why, now) };
+  return { line, brief: fill(p.brief ?? '', now), more: fill(p.more, now), why: fill(p.why, now) };
 }
 export const standsAt = (pages: readonly Page[], d: Day): Page | undefined => pages.find((p) => d.real >= p.from && d.real < p.to && !over(d, p.until));
 

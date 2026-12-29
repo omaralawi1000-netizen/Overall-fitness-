@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { costOf } from '../../src/coach/claude-web';
 import { factsOf, signsOf } from '../../src/coach/day/facts';
 import { allow, CEILING, counts, dayState, due, forget, holds, modelFor, noteOpening, opened, OPENS_KEY, seen, spend, standing, strike, thought, turnOn, update, type Held } from '../../src/coach/day/keep';
-import { checkAnswer, coached, fill, handWritten, Names, readAnswer, type Page, type Written } from '../../src/coach/day/pages';
+import { checkAnswer, coached, fill, handWritten, Names, readAnswer, saidNow, type Page, type Written } from '../../src/coach/day/pages';
 import { message } from '../../src/coach/day/prompt';
 import { think } from '../../src/coach/day/think';
 import { homeOf } from '../../src/home/home';
@@ -15,7 +15,7 @@ import { at, DAYS, food, night, rec, TZ, underWay, workout } from '../home/log';
 
 const store = () => { const m = new Map<string, string>(); return { get: <T>(k: string, d: T): T => (m.has(k) ? JSON.parse(m.get(k)!) as T : d), put: (k: string, v: unknown) => { m.set(k, JSON.stringify(v)); } }; };
 const day = (name: string, more: Partial<Clock> = {}, extra: AnyRecord[] = []) => { const x = DAYS[name]; return readDay([...x.records, ...extra], { now: x.now, tz: TZ, lang: 'en', alarm: x.alarm, ...more }); };
-const page = (p: Partial<Written> = {}): Written => ({ from: '07:00', to: '10:00', until: '', line: '{slept} asleep, a good one.', more: '', number: '', button: '', top: '', about: 'the night', why: 'The longest in weeks.', ...p });
+const page = (p: Partial<Written> = {}): Written => ({ from: '07:00', to: '10:00', until: '', line: '{slept} asleep, a good one.', brief: '', more: '', number: '', button: '', top: '', about: 'the night', why: 'The longest in weeks.', ...p });
 const check = (d: ReturnType<typeof readDay>, pages: Written[], o: { events?: DayEvent[]; known?: string[] } = {}) => { const facts = factsOf(d, o.events); return checkAnswer({ pages, quiet: false, notebook: [] }, { facts, names: new Names(facts.list).all, lang: d.lang, known: o.known, id: 'x' }); };
 const woke = day('wakes'), fact = (d: ReturnType<typeof readDay>, n: string, e?: DayEvent[]) => factsOf(d, e).list.find((f) => f.name === n)?.value;
 
@@ -73,7 +73,7 @@ describe('the check', () => {
     expect(pages[0]).toMatchObject({ from: 7, to: 10, rests: { slept: '7:40' }, until: 'breakfast logged', number: 'slept', button: 'log breakfast', top: 'sleep' });
   });
   it.each([
-    ['a name that does not exist', { line: '{sleep} asleep.' }, 'no figure called {sleep}'], ['a figure by hand', { line: 'Seven hours. 64 kg today.' }, '64'], ['a long line', { line: 'x '.repeat(50) }, '56 at most'],
+    ['a name that does not exist', { line: '{sleep} asleep.' }, 'no figure called {sleep}'], ['a figure by hand', { line: 'Seven hours. 64 kg today.' }, '64'], ['a long line', { line: 'x '.repeat(50) }, '56 at most'], ['a brief off the screen', { brief: 'x '.repeat(150) }, '280 at most'], ['a figure by hand in the brief', { brief: 'You did it twice last week.' }, 'brief: "twice"'],
     ['an end nobody sees', { until: 'he is home' }, "can't see"], ['a number that is none', { number: 'cal1_from' }, "can't be the big number"], ['a button that is none', { button: 'dance' }, 'no button'], ['no subject', { about: '' }, 'about'], ['a backwards one', { from: '12:00', to: '11:00' }, 'ends before'],
   ])('sends back %s', (_, p, says) => { const c = check(woke, [page(p)]); expect(c.pages).toEqual([]); expect(c.wrong.join(' ')).toContain(says); });
   it('leaves out only the page that is wrong, and one that lies over another', () => {
@@ -84,6 +84,11 @@ describe('the check', () => {
     const d = day('plan, no food or sleep');
     expect(factsOf(d).training).toBe(18.5);
     expect(check(d, [page({ from: '20:30', to: '22:00', line: 'How was the mat?' })]).wrong[0]).toContain("after today's training at 18:30");
+  });
+  it('lets the Coach say as much or as little as it wants, up to the edge of the screen', () => {
+    const long = 'Take the first set slow, {today_lift_last} was last time. '.repeat(4), c = check(woke, [page(), page({ from: '10:00', to: '11:00', brief: 'Eat first.' }), page({ from: '11:00', to: '12:00', brief: long })]);
+    expect([c.wrong, c.pages.map((p) => p.brief)]).toEqual([[], [undefined, 'Eat first.', long]]);
+    expect([c.pages[2].rests.today_lift_last, saidNow(c.pages[2], factsOf(woke))!.brief.slice(0, 48), saidNow(c.pages[0], factsOf(woke))!.brief]).toEqual(['62 kg x 10', 'Take the first set slow, 62 kg x 10 was last tim', '']);
   });
   it('takes a page that runs past midnight', () => { expect(check(woke, [page({ from: '22:00', to: '01:00', line: 'Sleep well.' })]).pages[0].to).toBe(25); });
   it('reads an answer with a dash in it as plain words, and rubbish as nothing', () => {
@@ -271,5 +276,12 @@ describe('a thought', () => {
     const k = thoughtful(), d = later(11, 0, [food(17, 8, 0, 'breakfast', 'Skyr', 30, 400)]), facts = factsOf(d);
     seen(k, woke, dayState(k).pages[0], factsOf(woke));
     expect(message(d, { why: 'x', facts, names: new Names(facts.list), state: dayState(k), wrote: [] })).toMatch(/07:00: "\{r\d+=7:40\} asleep, a good one\." -> they did it after/);
+  });
+  it('is told the brief of a line they opened', () => {
+    const k = store(), p = check(woke, [page({ brief: 'Eat before you go.' })]).pages[0], facts = factsOf(woke), told = () => message(woke, { why: 'x', facts, names: new Names(facts.list), state: dayState(k), wrote: [] });
+    seen(k, woke, p, facts);
+    expect(told()).not.toContain('Eat before you go.');
+    opened(k, p.id, woke.now);
+    expect(told()).toContain('(then: "Eat before you go.") -> they opened more');
   });
 });

@@ -1,7 +1,7 @@
 # Home that is ready when he is
 
 **Plan of 29 Dec 2026, Omar's yes the same evening** ("Yes, it can.": the Coach thinks by itself on his Anthropic key. Then: "But it has to be worth it. It has to be fucking amazing.").
-Step one is built in the test app, behind a switch, with today's look; on no phone yet. Steps two and three aren't.
+Step one is built in the test app, behind a switch, with today's look; on no phone yet. The steps after it aren't.
 His words: "I want it to be adaptive … It shows the widgets when you need them … they move around … Also the text", "everybody is different, so they need to adapt to it".
 And: "The coach can get them itself. I want the coach to be independent. I don't want it to be fixed on anything … the morning, should it not be my summary of what's going on today? …
 That's what I want the coach to decide that day." How the app learns from him is [learning.md](learning.md); this is what Home does with it.
@@ -9,8 +9,8 @@ That's what I want the coach to decide that day." How the app learns from him is
 ## The one way
 **The Coach decides what Home says. What he usually opens decides which widget stands on top. The app keeps the figures true and the screen still.**
 
-1. **The Coach writes Home itself:** the line, the big number, the button, and what a tap on the line gives. No list of subjects, no order, no ready-made
-   sentences. A morning can be the whole day in a line, one important thing, his night, breakfast, a win, a question, or nothing. Silence is a real answer.
+1. **The Coach writes Home itself:** the line, the brief under it, the big number, the button, and what a tap gives. No list of subjects, no order, no ready-made
+   sentences. A morning can be the whole day told in a few sentences, one important thing, his night, breakfast, a win, a question, or nothing. Silence is a real answer.
 2. **It thinks before he opens the app,** and writes the rest of the day in a few **pages** ("until the workout starts", "from 17 on"). He never waits.
 3. **The widget on top follows his habits,** counted. The Coach lifts another one only when its line is about it.
 4. **Nothing changes while he looks.**
@@ -23,12 +23,22 @@ That's what I want the coach to decide that day." How the app learns from him is
 asks for; food and weight; the calendar, if he allowed it; what it said the last days and what the app saw after; his no's; its own notebook. **And it can look further back itself**, with the
 same look into his log as in a talk (`src/coach/look-back.ts`), three times a thought at most.
 
-**Gives:** one to five pages: from, to, until what · the line (56 characters, two rows on the phone; the tests below were written with 75, and drawn that was three rows) · what a tap gives (often nothing) · which number · which button · another widget on top,
+**Gives:** one to five pages: from, to, until what · the line (56 characters, two rows on the phone; the first tests were written with 75, and drawn that was three rows) · **the brief**, as long as the day needs · what a tap gives (often nothing) · which number · which button · another widget on top,
 if the line is about it · what it is about · why. Between the pages Home shows the numbers without words. No words at all is said on purpose (`quiet`), so it never looks like a failure.
 
 **The words are the Coach's, the figures the app's.** Each fact has a name, and the Coach writes "{slept} asleep, a good one"; the app puts the figure in when it shows. So a wrong figure can't
 be written, and what moves (calories left, steps) is right when he opens. Looking for wrong figures afterwards, as planned first, caught 6 of 216. A figure the Coach writes itself, a name that
 doesn't exist, a line longer than two rows or a page that runs past the next workout sends the answer back once, with what is wrong; what still fails is left out.
+
+## How much it says
+Omar, 29 Dec, on the first version: "Is the brief too little? Why is it not so many words? Is it capped to this many words?" and then "**It should be dynamic. The coach decides.**"
+- **No length is set.** Each time the Coach chooses: only the line, one sentence more, or a real morning brief. On the made-up days it chose from nothing to 252 characters.
+- **The only limit is the screen's edge:** 280 characters, eight rows on a small phone (360 x 708). The Coach is told that it isn't a length to aim for.
+- **Every sentence must earn its place:** something to do, or something he didn't know. It starts with that. No reading the calendar aloud, no moral at the end.
+- **Where it stands (drawn, waits for his yes):** on its own glass low on Home, just above the button. The line, the number and the land stay as he settled them. Under the line at the top was drawn too, and dropped: on a small phone it
+  crushed the number. Pictures: `brief/` in the shared folder. **Until his yes it stands in the note a tap on the line opens**, so the look is unchanged.
+- **When it is built on Home:** it stands when he first sees it, about ten minutes; later openings show the line, and a tap on the line gives the brief again. It goes when the widgets are pulled up. Then it counts as said once it has been seen
+  (`message` in `src/coach/day/prompt.ts` tells the Coach about a brief only when it was opened, which is right while it sits behind a tap).
 
 ## When it thinks
 | When | Why |
@@ -47,6 +57,7 @@ doesn't exist, a line longer than two rows or a page that runs past the next wor
 ## What it costs, and the stop
 - **Opus for the morning, Sonnet for the rest.** Blind, twelve days: Opus with the newest rules preferred 7 times, Sonnet with the older 3, the same 2.
 - **An estimate until his own phone has counted:** 4.4 to 6.4 cents an Opus morning, 2.2 to 2.5 cents the others.
+- **The longer brief** adds about 1 kr a month (an estimate: some 70 more words a day out, and a longer instruction in).
 - **The app counts every try and stops by itself at $2.20 a month (about 14 kr).** Is it spending faster than the month goes, mornings go to Sonnet too. At the stop it thinks no more that month,
   and the app's own words stand. What it has cost stands in Settings under its switch, and in the month's total.
 - The widgets and the counting cost nothing.
@@ -58,7 +69,7 @@ doesn't exist, a line longer than two rows or a page that runs past the next wor
 - **A notebook of eight short lines** about how to coach him. Written by the Coach, only about how to talk to him, never a claim about his body ([patterns.md](patterns.md) counts those). He can read it and strike lines out.
 
 ## The widgets
-**Two change places, the rest stand still.** The one he needs goes to the wide place on top, where it shows more; the one that lives there goes to its place, small. Both sizes are in the app
+**Decided 29 Dec by the coordinator, not by Omar** (shown pictures of both ways, he said "Why are you asking me?"), so it is easy to change: **two change places, the rest stand still.** The one he needs goes to the wide place on top, where it shows more; the one that lives there goes to its place, small. Both sizes are in the app
 already. When the time is over they are back. Letting all of them move was right just as often, and the thing he looked for had moved more often (12 against 8 in 100).
 
 **Who goes up, in this order:** 1. what is going on (a workout under way or next, a night just in, the weigh-in he does most mornings, a meal he logs around now); 2. what he opens most at this part
@@ -69,7 +80,7 @@ of *his* day, counted from when he got up and not from the clock: at least four 
 - **A widget with nothing in it never goes up.** Somebody without a watch never sees sleep there.
 
 **First only notes.** In step one the app writes down for two weeks each time he came to Home and what he opened first; what each rule would have put on top is worked out from that list and his log. Home stands still. If counting doesn't beat "his favourite, always on top" for *him*,
-the widgets stay where they are. And pictures of both ways, two trading or more of them moving, go to Omar before anything is built.
+the widgets stay where they are.
 
 ## Place
 **Not now.** Knowing "at the gym" made the top widget right in 1 to 2 more of 100 openings for strangers, and in none for his kind of week: the plan and the hour already say it.
@@ -88,7 +99,7 @@ the widgets stay where they are. And pictures of both ways, two trading or more 
 - **Tap the line** (the new Home): more, when there is more, and why it says it · *Talk about it* · *Not this again* · *Nothing more about …* · *That's wrong*, the no's with Undo. The line goes at once.
   One tap for all of it, because holding the land already does something else.
 - **In Settings, The Coach writes Home:** the switch, the month's cost, what came of its lines, its notes and his no's, each taken away with a tap.
-- **Hold the top widget** (step two): *Why?* ("You open this most evenings") · *Keep it here* · *Not at this time*.
+- **Hold the top widget** (step three): *Why?* ("You open this most evenings") · *Keep it here* · *Not at this time*.
 - **Or say it:** "stop talking about my sleep". It holds at once.
 - **Off:** one switch, and Home is as it is today.
 
@@ -125,6 +136,9 @@ A clock for everybody is worse than standing still. The plan beat standing still
 - **Three** (12 days, the figures by name, looks in the log, thoughts later in the day): 24 thoughts, 32 pages. 4 sent back once and right the second time, none left out, **no wrong figure**. 6.3 of 10 beside the next.
 - **Four**, better instructions for the same helper: no real lift. **Five**, Opus with the newest rules: 37 pages, 2 sent back once, no wrong figure, 6.9 of 10. The best: "99.9 kg this morning, Karim. The scale just lost a
   whole digit." "128 over 82, down from 144 over 92. Best call of the year, Karim." The weak: a dull ordinary morning, and "Shift done" where nobody knew.
+- **Six**, the free length: 24 moments, 3 people, each beside the short line with a tap. The longer was preferred 16 times, the short 7. But 18 of its 50 sentences were padding, said again or wrong.
+- **Seven**, stricter about padding: preferred 18 times of 24. Of 57 sentences 33 told something new, 20 were thin, 2 said again, 2 wrong ("the last step", "first evening at home since Sunday"). 7.5 of 10 with a brief, 6 without; in 15 of
+  25 moments without one something important was missing. So longer said more, but a third could still go. Its last advice (start with the thing to do; "last", "first" and "only" after looking at every day) is in the instructions now and **not tried**.
 - **The widget on top, chosen by the Coach:** right in 50 of 89 openings, by counting 67. That is why habits decide it.
 
 **What this doesn't show:** the people, their days and why they open the app are invented. The helpers and the judges are Claudes, and the marks of different rounds can't be compared. The real Coach, a real person and
@@ -133,14 +147,15 @@ the price are untried. Days, answers and verdicts: `aven2/adaptive-2026-12-29/` 
 ## How others do it
 - **Oura** picks what stands first through the day, by goals and what changed ([Oura](https://ouraring.com/blog/new-oura-app-experience/)). The closest to this.
 - **Samsung's Now Brief** is what to stay away from: "even my Galaxy S26 Ultra can't make Now Brief look useful" ([SammyFans](https://www.sammyfans.com/2026/03/22/even-my-galaxy-s26-ultra-cant-make-now-brief-look-useful/amp/)). It fills a fixed set of cards every day, whether there is something to say or not.
-- **Google's health coach** got called wordy, and more so the more it knew ([Pulse](https://www.pulse.bot/wellness/news/google-healths-ai-coach-falls-short-of-replacing-personal-trainers-c50d721a-1c28-4296-9486-db6753cbb39f/)). Hence two rows and silence.
+- **Google's health coach** got called wordy, and more so the more it knew ([Pulse](https://www.pulse.bot/wellness/news/google-healths-ai-coach-falls-short-of-replacing-personal-trainers-c50d721a-1c28-4296-9486-db6753cbb39f/)). Hence no filling up, and silence.
 - **Microsoft's menus that rearranged themselves** felt random, and most customers turned them off; "unless it does a perfect job", it is "usually worse than no customization at all"
   ([Jensen Harris](https://learn.microsoft.com/en-us/archive/blogs/jensenh/combating-the-perception-of-bloat-why-the-ui-part-3-2)). Hence two that trade and the rest still.
 
 ## What to build, in this order
 1. **The Coach writes Home** (built, `src/coach/day/`): the facts with names, the pages and their check, the look back, when to think, pages down on a change, the no's, the cost and its stop. With it, unseen: what he opens first is noted.
-2. **The widgets that change places,** if the notes say it is worth it for him, and after he has said yes to pictures.
-3. **The notebook on "What I've noticed"**, and *stop talking about …* from a talk into the same list of no's.
+2. **The brief on Home itself,** after his yes to the picture. The Coach writes it already.
+3. **The two widgets that trade,** if the notes say it is worth it for him.
+4. **The notebook on "What I've noticed"**, and *stop talking about …* from a talk into the same list of no's.
 
 ## Is it worth it?
 His bar: "It has to be fucking amazing." So it must earn its place on his own phone, not in a test. **What would make it worth it:** at least twice a week a line he couldn't have got from a number on the screen
@@ -150,5 +165,5 @@ His bar: "It has to be fucking amazing." So it must earn its place on his own ph
 - **It goes off, or is redone, when:** he wouldn't miss it · he strikes out more than one line in five · *That's wrong* is right twice about a fact · it reaches the stop before the month is over in both halves of it.
 
 ## Score
-**7 of 10.** The biggest weakness: on an ordinary day it is only good, not amazing, and nobody has found the instruction that lifts it; the best lines came when something had really happened. Second: it can still say something
+**7.5 of 10** with the brief, 7 before it. The biggest weakness: a third of what it says could still be left out, and on an ordinary day it is only good, not amazing; the best lines came when something had really happened. Second: it can still say something
 slightly off that no figure shows ("Shift done"). Gemini read the first version and found the figure check, the missed morning and the old pages; all three are changed above. Codex hasn't seen it (out of use until 5 Jan).

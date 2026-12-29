@@ -24,7 +24,7 @@ const EVENING = 22.5;
 export type NoKind = 'again' | 'subject' | 'wrong';
 export interface No { id: string; kind: NoKind; line: string; about: string; day: string }
 /** One line it wrote. `seen`: when it first stood in front of them; a line nobody saw was never said. */
-export interface Said { id: string; day: string; from: number; line: string; more: string; about: string; button?: string; seen?: number; opened?: number; struck?: NoKind }
+export interface Said { id: string; day: string; from: number; line: string; brief?: string; more: string; about: string; button?: string; seen?: number; opened?: number; struck?: NoKind }
 /** `free`: it never got through (no internet, a key that doesn't work), so it cost nothing and doesn't count. */
 interface Try { at: number; ok: boolean; free?: true }
 export interface DayState {
@@ -117,7 +117,7 @@ export function standing(s: DayState, d: Day, events: DayEvent[] | undefined): {
 export function seen(k: Kept, d: Day, page: Page, facts: Facts): void {
   const w = saidNow(page, facts);
   if (!w || dayState(k).said.some((x) => x.id === page.id)) return;
-  update(k, (s) => ({ said: [...s.said, { id: page.id, day: d.key, from: page.from, line: w.line, more: w.more, about: page.about, ...(page.button ? { button: page.button } : {}), seen: d.now }] }));
+  update(k, (s) => ({ said: [...s.said, { id: page.id, day: d.key, from: page.from, line: w.line, more: w.more, about: page.about, ...(w.brief ? { brief: w.brief } : {}), ...(page.button ? { button: page.button } : {}), seen: d.now }] }));
 }
 /** What Home shows of it while they look: a page, silence (null), or the app's own words (undefined). */
 export type Held = Page | null | undefined;

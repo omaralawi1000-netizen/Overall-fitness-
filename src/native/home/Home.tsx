@@ -269,7 +269,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
       toast(text, () => { undoIt(); held.current = p; dayChanged(); }, say('Undo', 'Fortryd'), { key: p.id });
     };
     openMenu({
-      title: say('Why it says this', 'Derfor siger den det'), note: [w.more, w.why].filter(Boolean).join('\n\n'),
+      title: say('Why it says this', 'Derfor siger den det'), note: [w.brief, w.more, w.why].filter(Boolean).join('\n\n'),
       items: [
         { label: say('Talk about it', 'Tal om det'), onPress: () => openCoach(w.line) },
         { label: say('Not this again', 'Ikke det her igen'), onPress: no('again', say('It won’t say that again', 'Det siger den ikke igen')) },
