@@ -79,6 +79,8 @@ The numbers are where to start, not laws.
 - **The page "What I've noticed":** you told me, I noticed (with the count), and what went quiet. Each with keep or wrong.
 
 ## The first week
+What it is like when the steps below are built; day 2 comes with the first of them.
+
 | Day | What he feels |
 |---|---|
 | 1 | Said once, it holds. A friend who told the Coach his usual breakfast has it ready |
