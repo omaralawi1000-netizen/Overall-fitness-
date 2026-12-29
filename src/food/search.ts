@@ -208,6 +208,10 @@ export interface SearchOptions {
   extra?: Food[];
 }
 
+const AMOUNT = String.raw`\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|kg|ml|cl|dl|l|stk|x)`, FIRST = new RegExp(`^(?:${AMOUNT}|\\d+(?!\\s*(?:g|kg|ml|cl|dl|l)$))\\s+(?=\\D)`, 'i'), LAST = new RegExp(`^(.*\\D)\\s+${AMOUNT}$`, 'i');
+/** What was typed without its amount: "200 g skyr", "2 eggs" and "skyr 200 g" look for the food. "7up", "1,5% milk" and a lone "200 g" stay. */
+export const withoutAmount = (q: string) => q.trim().replace(FIRST, '').replace(LAST, '$1').trim();
+
 /** Foods matching what was typed or said, best first. Empty for an empty query. */
 export function searchFoods(raw: string, o: SearchOptions = {}): Hit[] {
   const q = searchQuery(raw);

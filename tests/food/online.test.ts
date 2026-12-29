@@ -6,7 +6,7 @@ import { servingLabels } from '../../src/food/library';
 import { fromOff, lookupBarcode, offAlcohol, plausible, searchOnline, searchQuery, TIMEOUT_MS, type Fetch } from '../../src/food/online';
 import { foodRecord } from '../../src/food/log';
 import { boostFromLog, logOnlyFoods, usualFoods } from '../../src/food/recent';
-import { searchFoods } from '../../src/food/search';
+import { searchFoods, withoutAmount } from '../../src/food/search';
 
 const nutella = { code: '3017620422003', product_name: 'Nutella', brands: 'Ferrero, Nutella', quantity: '400 g', serving_size: '15 g', serving_quantity: 15,
   nutriments: { 'energy-kcal_100g': 539, proteins_100g: 6.3, carbohydrates_100g: 57.5, fat_100g: 30.9, sugars_100g: 56.3, salt_100g: 0.107 } };
@@ -151,5 +151,19 @@ describe('your usual foods', () => {
     expect(f.estimated).toBe(true);
     const r = foodRecord({ food: f, qty: { amount: 100, unit: 'g' } }, { at: day, tz: 'Europe/Copenhagen' });
     expect('record' in r && (r.record as { estimated: boolean }).estimated).toBe(true);
+  });
+});
+
+describe('typed with an amount', () => {
+  it('looks for the food', () => {
+    for (const q of ['200 g skyr', '200g skyr', 'skyr 200 g', '1,5 dl skyr', '2 skyr', '2 x skyr']) expect(withoutAmount(q)).toBe('skyr');
+    for (const q of ['7up', '1,5% milk', 'skyr 0,2%', '200 g', 'Whey 100']) expect(withoutAmount(q)).toBe(q);
+    expect(searchFoods(withoutAmount('200 g skyr'), { limit: 8 }).filter((h) => /\bgin\b|laks/i.test(h.food.name))).toEqual([]);
+  });
+  it('a food of this meal stands before one they have more of at others', () => {
+    const log = (name: string, meal: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `${name}${i}`, kind: 'food', name, meal, at: 1e12 - i * 864e5, tz: 'Europe/Copenhagen', grams: 100, portion: { amount: 100, unit: 'g' }, nutrients: { kcal: 100 }, dataSource: 'user' }) as unknown as AnyRecord);
+    const rs = [...log('Rice', 'dinner', 9), ...log('Oats', 'breakfast', 2)];
+    expect(usualFoods(rs, 1e12, 9, 'breakfast').map((u) => u.food.name)).toEqual(['Oats', 'Rice']);
+    expect(usualFoods(rs, 1e12).map((u) => u.food.name)).toEqual(['Rice', 'Oats']);
   });
 });

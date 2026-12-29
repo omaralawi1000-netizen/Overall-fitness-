@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord, FoodLog, Lesson } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
-import { logAgain, mealsFor, eatenFoods, lessonsIn, refuse, threeFor, whyMeal, without, type Slot } from '../../src/home/usual';
+import { logAgain, mealsFor, eatenFoods, lessonsIn, lineAmount, lineOf, linesOf, refuse, threeFor, whyMeal, without, type Slot } from '../../src/home/usual';
 import { clock, fresh } from '../engine/helpers';
 import { at, food, TZ } from './log';
 
@@ -53,6 +53,30 @@ describe('three meals to pick from', () => {
     expect(whyMeal(skyr, TODAY, 'en')).toBe('You had it at 5 of the last 6 breakfasts you logged on a weekday. The last time was 2 days ago.');
     expect(whyMeal(oats, TODAY, 'en')).toBe('You had it yesterday.');
     expect(whyMeal(skyr, TODAY, 'da')).toBe('Du havde det 5 af de sidste 6 gange du loggede morgenmad på en hverdag. Sidst for 2 dage siden.');
+  });
+});
+
+describe('an offered meal, opened before it is logged', () => {
+  const skyr = days([14, 15, 16], 'Skyr'), rs = [...skyr, ...days([9, 10, 11], 'Honey'), ...days([10], 'Oats'), ...days([1, 2, 3, 4, 7], 'Banana', 'snack', 15)];
+  it('has its own foods in, and under them what else they have at that meal, not what is there today', () => {
+    const [m] = threeFor(rs, TODAY, 'breakfast', TZ, 4), show = (more: AnyRecord[] = []) => { const l = linesOf(m, [...rs, ...more], TODAY, 4); return [l.mine, l.also].map((x) => x.map((y) => `${y.food.name}${y.on ? ' in' : ''}`)); };
+    expect(show()).toEqual([['Skyr in'], ['Honey', 'Oats']]);
+    expect(show(days([17], 'Honey'))).toEqual([['Skyr in'], ['Oats']]);
+  });
+  it('another amount gives the numbers a logged one would have, and only what the app offered is marked as offered', () => {
+    const [m] = threeFor(rs, TODAY, 'breakfast', TZ, 4), more = lineAmount(m.foods[0], { amount: 400, unit: 'g' }, {}) as FoodLog;
+    expect(more).toMatchObject({ id: m.foods[0].id, portion: { amount: 400, unit: 'g' }, nutrients: { protein: 40 } });
+    const found = lineOf({ food: { id: 'x', name: 'Kiwi', source: 'own', basis: 'g', per100: { kcal: 60 }, portions: [] }, qty: { amount: 100, unit: 'g' }, meal: 'breakfast' }, { at: at(17, 8), tz: TZ }) as FoodLog;
+    const a = logAgain([more, found], { day: TODAY, meal: 'breakfast' }, { at: at(17, 8), tz: TZ }, 'three', m.refs)!;
+    expect(a.ops!.map((o) => { const { name, picked, nutrients } = (o as unknown as { record: FoodLog }).record; return [name, picked, nutrients.kcal !== undefined]; })).toEqual([['Skyr', 'three', true], ['Kiwi', undefined, true]]);
+  });
+});
+
+describe('Home, which logs with one tap', () => {
+  it('names a meal only when it was mostly the very same foods, not just alike', () => {
+    const named = (honey: number[]) => { const rs = [...days([8, 9, 10, 11, 14, 15], 'Skyr'), ...days(honey, 'Honey', 'breakfast', 9)]; const m = mealsFor(eatenFoods(rs, 4), '2026-12-16', 'breakfast', TZ); return [m.named?.name.en, m.three.length]; };
+    expect(named([8, 9, 10, 11])).toEqual(['Skyr and Honey', 1]);
+    expect(named([8, 9, 10])).toEqual([undefined, 1]);
   });
 });
 

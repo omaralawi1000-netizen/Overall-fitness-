@@ -1,6 +1,6 @@
 // Your own food (from the pack's label) and a recipe (ingredients, servings, cooked weight). Both save as one action
 // with Undo. Numbers take a comma or a point ("4,5").
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
@@ -32,19 +32,26 @@ function Field({ label, value, onChange, look, numeric, placeholder, autoFocus }
   );
 }
 
-export function OwnFood({ look, initial, name: firstName, barcode: firstCode, onSave }: {
+export interface OwnDraft { name: string; brand: string; basis: 'g' | 'ml'; n: Record<'kcal' | 'protein' | 'carbs' | 'fat' | 'sugar' | 'fibre', string>; portion: { label: string; amount: string }; code: string }
+
+export function OwnFood({ look, initial, draft, name: firstName, barcode: firstCode, onDraft, onSave }: {
   look: FoodLook; initial?: FoodItem; name?: string; barcode?: string;
+  /** a new one that wasn't finished last time; not when they came with another name or barcode */
+  draft?: OwnDraft; onDraft?: (d: OwnDraft) => void;
   /** returns an error to show, or nothing when saved */
   onSave: (input: OwnFoodInput) => string | void;
 }) {
   const ink = look.ink;
-  const p = initial?.per100 ?? {};
-  const [name, setName] = useState(initial?.name ?? firstName ?? '');
-  const [brand, setBrand] = useState(initial?.brand ?? '');
-  const [basis, setBasis] = useState<'g' | 'ml'>(initial?.basis ?? 'g');
-  const [n, setN] = useState({ kcal: txt(p.kcal), protein: txt(p.protein), carbs: txt(p.carbs), fat: txt(p.fat), sugar: txt(p.sugar), fibre: txt(p.fibre) });
-  const [portion, setPortion] = useState({ label: initial?.portions?.[0]?.label ?? '', amount: txt(initial?.portions?.[0]?.amount) });
-  const [code, setCode] = useState(initial?.barcode ?? firstCode ?? '');
+  const p = initial?.per100 ?? {}, was = !initial && draft && (!firstName || firstName === draft.name) && (!firstCode || firstCode === draft.code) ? draft : undefined;
+  const [name, setName] = useState(was?.name ?? initial?.name ?? firstName ?? '');
+  const [brand, setBrand] = useState(was?.brand ?? initial?.brand ?? '');
+  const [basis, setBasis] = useState<'g' | 'ml'>(was?.basis ?? initial?.basis ?? 'g');
+  const [n, setN] = useState(was?.n ?? { kcal: txt(p.kcal), protein: txt(p.protein), carbs: txt(p.carbs), fat: txt(p.fat), sugar: txt(p.sugar), fibre: txt(p.fibre) });
+  const [portion, setPortion] = useState(was?.portion ?? { label: initial?.portions?.[0]?.label ?? '', amount: txt(initial?.portions?.[0]?.amount) });
+  const [code, setCode] = useState(was?.code ?? initial?.barcode ?? firstCode ?? '');
+  // only what they typed is a draft: opening the page and leaving it again keeps the older one
+  const typed = [brand, ...Object.values(n), portion.label, portion.amount].some((s) => s.trim());
+  useEffect(() => { if (!initial && (typed || was)) onDraft?.({ name, brand, basis, n, portion, code }); }, [name, brand, basis, n, portion, code]); // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState('');
   const set = (k: keyof typeof n) => (s: string) => setN((x) => ({ ...x, [k]: s }));
 
@@ -102,7 +109,8 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
   const ink = look.ink;
   const [error, setError] = useState('');
   // the last one swiped away, and where it stood: brought back it is the same one in the same place
-  const [gone, setGone] = useState<{ it: LogItem; at: number } | null>(null);
+  const [gone, setGone] = useState<{ it: LogItem; at: number } | { all: RecipeDraft } | null>(null);
+  const goneName = gone && ('it' in gone ? foodName(gone.it.food, APP_LANG) : 'all of it');
   const total = draft.items.reduce((s, it) => s + (preview(it.food, it.qty)?.nutrients.kcal ?? 0), 0);
   return (
     <Scrolls>{(moves) => <KeyboardAwareScrollView {...moves} bottomOffset={24} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
@@ -123,8 +131,8 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
       })}
       {gone ? (
         <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(160)} layout={LinearTransition.springify().stiffness(springs.calm.stiffness).damping(springs.calm.damping)} style={styles.gone}>
-          <Text numberOfLines={1} style={[styles.ingSub, { flex: 1, marginTop: 0, color: ink.soft }]}>Removed {foodName(gone.it.food, APP_LANG)}</Text>
-          <Press label={`Undo, bring back ${foodName(gone.it.food, APP_LANG)}`} onPress={() => { setGone(null); setDraft((d) => (d.items.includes(gone.it) ? d : { ...d, items: [...d.items.slice(0, gone.at), gone.it, ...d.items.slice(gone.at)] })); }} style={styles.back}>
+          <Text numberOfLines={1} style={[styles.ingSub, { flex: 1, marginTop: 0, color: ink.soft }]}>Removed {goneName}</Text>
+          <Press label={`Undo, bring back ${goneName}`} onPress={() => { setGone(null); setDraft((d) => ('all' in gone ? gone.all : d.items.includes(gone.it) ? d : { ...d, items: [...d.items.slice(0, gone.at), gone.it, ...d.items.slice(gone.at)] })); }} style={styles.back}>
             <Text style={[styles.ghostText, { color: ink.ink }]}>Undo</Text>
           </Press>
         </Animated.View>
@@ -139,6 +147,8 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
       <Field label="Cooked weight in grams (optional, makes it exact)" value={draft.cooked} onChange={(s) => setDraft((d) => ({ ...d, cooked: s }))} look={look} numeric />
       {error ? <Text style={[styles.error, { color: look.danger }]}>{error}</Text> : null}
       <Button ink={ink} label="Save recipe" onPress={() => { const e = onSave(); if (e) setError(e.charAt(0).toUpperCase() + e.slice(1) + '.'); }} style={{ marginTop: 18 }} />
+      {/* an unfinished one is still here the next time, so there is a way to be rid of it */}
+      {draft.items.length > 1 ? <Button ink={{ ...ink, button: 'transparent', buttonInk: look.danger }} label="Start over" onPress={() => { setGone({ all: draft }); setDraft(emptyRecipe); }} style={{ marginTop: 4 }} /> : null}
     </KeyboardAwareScrollView>}</Scrolls>
   );
 }

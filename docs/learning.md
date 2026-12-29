@@ -74,7 +74,7 @@ The numbers are where to start, not laws.
 
 ## How a wrong guess is put right
 - **By itself:** he logs something else.
-- **One tap:** hold the guess: *Why?* ("5 of your last 6 weekdays"), *Not any more* (gone until he has done it twice again himself), *Never*. Undo on both.
+- **Two taps:** open the guess: *Why?* ("5 of your last 6 weekdays"), *Not any more* (gone until he has done it twice again himself), *Never*. Undo on both.
 - **One sentence:** "stop suggesting skyr", "that was only because practice was cancelled" (that day stops counting).
 - **The page "What I've noticed":** you told me, I noticed (with the count), and what went quiet. Each with keep or wrong.
 
@@ -113,7 +113,7 @@ the same meal, give or take one food.
 | before (Home's button, 4 of 14 days) | 11 / 17 | 11 |
 | simply the three he logs most | none | 39 |
 | **the plan** (last time and the two most often; by name at 5 of 6) | 8 / 5 | **43** |
-| **as it is built** (the app's own code) | 6 / 3 | **44** |
+| **as it is built** (the app's own code; Home only when it was also the very same foods at 4 of 6) | 4 / 3 | **44** |
 | the clever one that was in the first version | 7 / 5 | none |
 
 **What it says:**
@@ -138,7 +138,7 @@ All built, each with its own rule. Only the first two can be seen by him, and no
 |---|---|---|
 | things he told the Coach | at once | `MemoryCard`, `docs/COACH.md` §1 |
 | his words | his own at once, an everyday word the second time | `src/coach/learned-words.ts` |
-| three meals to pick from, and the one on Home's button | last time and most often; by name at 5 of the last 6 | `src/home/usual.ts` |
+| three meals to pick from, and the one on Home's button | last time and most often; by name at 5 of the last 6, the very same foods at 4 of them | `src/home/usual.ts` |
 | usual foods, in the same order at breakfast and dinner | often, half after 30 days | `src/food/recent.ts` |
 | usual amount | 3 times in 120 days, most of them close | `src/food/recent.ts` |
 | which food a word means | logged 3 times | `src/food/sure.ts` |
@@ -171,12 +171,15 @@ Both got the same open question on 29 Dec, alone, with nothing from his log. The
 ## What to build, in this order
 **First: three to pick from. Built 29 Dec, on no phone yet.** Felt the next day. `src/home/usual.ts` (`mealsFor`), tests `tests/home/usual.test.ts`.
 1. One function: for a day and a meal, up to three meals (last time and the two most often on days like this), and the one to say by name, if any. It takes the place of `usualMeals`; "my usual breakfast" to the Coach reads the same.
-2. The three stand on top of the "Usual" list where he adds food, for the meal he is adding to: the foods and amounts, one tap, one Undo. Until something is logged, nothing stands there. No new look: the rows and Home's button are there.
-3. Hold one: *Why?*, *Not any more*, *Never*.
+2. The three stand on top of the "Usual" list where he adds food, for the meal he is adding to: the foods and amounts. A tap opens one, ready: a tick takes a food out or in, a tap on a food changes its amount, up to four other foods he has at that meal stand under it, and one button logs it all, with one Undo. Until something is logged, nothing stands there. No new look: the rows and Home's button are there.
+3. On the same page: *Why?*, *Not any more*, *Never*.
 4. A food logged from the three says so in its own record (as `plannedAs` does for a practice). That can't be made up later, and it shows whether they help.
 5. Played over an old log on Omar's PC, free, before it goes on a phone: `tests/home/usual-replay.test.ts` prints shares in a hundred and no food. Those numbers stay out of the repo.
 
 What was settled while building it:
+- **Nothing is logged by picking a meal.** Meals are alike far more often than they are the same, so one tap that saved it would fill the log with things he didn't eat. It opens ready to change instead, and the likely changes are one tap each.
+- **Home's button does log with one tap,** so it only names a meal that was the very same foods most of the time.
+- **The single foods under the three:** the ones he has at that meal come first. A meal nobody could guess usually has at least one of them.
 - **How he mostly has it is what is shown,** with the amounts from the last time he had it like that. Skyr once without the berries is still "Skyr and blueberries".
 - **"My usual breakfast"** to the Coach needs less than Home's button, 3 of the last 6, since he asks for it himself.
 - **Something in that meal already:** the coffee came first, so only the rest of a breakfast with that coffee is offered. Another lunch is there: no lunches are offered.
@@ -184,7 +187,7 @@ What was settled while building it:
 - **A food without a protein number** no longer keeps a meal off Home; the button then says "At least 20 g protein".
 - **The rows stand still** while the sheet is open, and what he added with a + meanwhile isn't logged twice.
 - **"Not any more"** ends when he has had it twice again by himself. **"Never"** is for that meal of the day only. Both are a record of their own (`lesson`), with Undo.
-- Not in it: what he told the Coach he usually eats ("I always have skyr"), and holding the meal on Home.
+- Not in it: what he told the Coach he usually eats ("I always have skyr"), and *Why?* on Home.
 
 **Second: it stops asking, and what he tells it gets an end.**
 1. One rule for every question and notice: three in a row without an answer and it waits.

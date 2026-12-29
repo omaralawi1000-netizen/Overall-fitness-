@@ -9,6 +9,8 @@ import { dailyFoods } from '../engine/planned-meals';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
 import { newId } from '../engine/util';
 import { copyFoods } from '../food/day';
+import { changeFood, logFoods, type LogItem, type Quantity } from '../food/log';
+import type { Food } from '../food/types';
 import { loggedName } from '../food/library';
 import { keyOf } from '../food/recent';
 import type { Training } from '../progress/read';
@@ -17,9 +19,10 @@ export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 /** Usual for the clock: within an hour of the same time on 4 of the last 14 days. */
 const USUAL = { days: 14, times: 4, near: 60 } as const;
-/** Usual meals, counted in times and not in days (docs/learning.md): by name at 5 of the last 6, "my usual lunch" at 3, most
+/** Usual meals, counted in times and not in days (docs/learning.md): by name at 5 of the last 6 and the
+ *  very same foods at 4 of them (Home's button logs it with one tap, unseen), "my usual lunch" at 3, most
  *  often over the last 21, nothing older than 120 days, and not by name after 3 days without it. */
-const LEARN = { days: 120, of: 6, named: 5, asked: 3, lately: 21, leaves: 3 } as const;
+const LEARN = { days: 120, of: 6, named: 5, same: 4, asked: 3, lately: 21, leaves: 3 } as const;
 
 export interface Eaten { food: FoodLog; day: string }
 /** One tap logs it again. `at` is minutes after midnight; `foods` are the logs it copies (`refs` their ids), the one with the most
@@ -94,8 +97,8 @@ function often(meals: Meal[]): Meal[] {
 
 /**
  * What they may be about to have: what they had last time and what they have most, on days like this one (a weekday, or the
- * weekend) and at all, at most three. `named` was the same at least five of the last six times on days like this: only that
- * one is said by name. `asked` is what "my usual breakfast" means. Counted from the log each time; `lessons` are their own no.
+ * weekend) and at all, at most three. `named` was like it at least five of the last six times on days like this, and the very
+ * same foods four of them: only that one is said by name. `asked` is what "my usual breakfast" means. Counted from the log each time; `lessons` are their own no.
  */
 export function mealsFor(foods: Eaten[], day: string, slot: Slot, tz: string, lessons: Lesson[] = []): { three: UsualMeal[]; named?: UsualMeal; asked?: UsualMeal } {
   const all = mealsBefore(foods, day, slot);
@@ -118,7 +121,7 @@ export function mealsFor(foods: Eaten[], day: string, slot: Slot, tz: string, le
   for (const m of [...(top && most.length >= LEARN.named ? [top] : []), all.at(-1)!, ...often(today.slice(-LEARN.lately)), ...often(all.slice(-LEARN.lately))])
     if (three.length < 3 && !no(m) && !three.some((x) => alike(x.keys, m.keys))) three.push(m);
   // by name it says what it logs, so somebody must know its protein
-  const named = top && most.length >= LEARN.named && !left && !no(top) && top.foods.some((f) => f.nutrients.protein !== undefined) ? make(top) : undefined;
+  const named = top && most.length >= LEARN.named && six.filter((m) => exact(m) === exact(top)).length >= LEARN.same && !left && !no(top) && top.foods.some((f) => f.nutrients.protein !== undefined) ? make(top) : undefined;
   const lately = all.slice(-LEARN.lately), usual = [top, often(lately)[0]].find((m, i) => m && !no(m) && same(m, i ? lately : six).length >= LEARN.asked);
   return { three: three.map(make), ...(named ? { named } : {}), ...(usual ? { asked: make(usual) } : {}) };
 }
@@ -140,10 +143,37 @@ export function without(m: UsualMeal, there: FoodLog[]): UsualMeal | undefined {
   return { ...rest, foods, refs: foods.map((f) => f.id), name: { en: mealName(foods, 'en'), da: mealName(foods, 'da') }, protein: sum('protein'),
     ...(foods.some((f) => f.nutrients.protein === undefined) ? { atLeast: true } : {}), ...(foods.every((f) => f.nutrients.kcal !== undefined) ? { kcal: sum('kcal') } : {}) };
 }
-/** Log it again, the same amounts, in one action. `picked`: where it was offered, which shows whether the offers help. */
-export function logAgain(foods: FoodLog[], to: { day: string; meal: string }, w: { at: number; tz: string }, picked: FoodLog['picked']): ActionInput | null {
+/** Log it again, the same amounts, in one action. `picked`: where it was offered, which shows whether the offers help; `offered`
+ *  when only some of the foods were (the rest they added themselves). */
+export function logAgain(foods: FoodLog[], to: { day: string; meal: string }, w: { at: number; tz: string }, picked: FoodLog['picked'], offered = foods.map((f) => f.id)): ActionInput | null {
   const copy = copyFoods(foods, to, w);
-  return copy && { ...copy, type: 'food.log', label: `Logged ${mealName(foods, 'en')}`, ops: copy.ops!.map((op) => (op.op === 'create' ? { ...op, record: { ...op.record, picked } as NewRecord } : op)) };
+  return copy && { ...copy, type: 'food.log', label: `Logged ${mealName(foods, 'en')}`, ops: copy.ops!.map((op, i) => (op.op === 'create' && offered.includes(foods[i].id) ? { ...op, record: { ...op.record, picked } as NewRecord } : op)) };
+}
+
+// ── an offered meal, opened to be put right before it is logged ──
+// Meals are alike far more often than the same, so nothing in one is logged before they have seen it.
+
+/** A food of the meal as it would be logged. `on`: it goes in. */
+export interface Line { food: FoodLog; on: boolean }
+/** The meal's own foods, all in, then up to four others they have had at that meal, most often first and not in yet: what a
+ *  meal that is only alike most likely lacks. Nothing that is there already. */
+export function linesOf(m: UsualMeal, records: AnyRecord[], day: string, dayStart: number): { mine: Line[]; also: Line[] } {
+  const since = addDays(day, -LEARN.days), all = eatenFoods(records, dayStart).filter((f) => slotOf(f.food) === m.slot && f.day >= since && f.day <= day);
+  const has = new Set([...m.foods, ...all.flatMap((f) => (f.day === day ? f.food : []))].map(keyOf)), by = new Map<string, { n: number; last: FoodLog }>();
+  for (const { food } of all) { const k = keyOf(food), was = by.get(k); if (!has.has(k)) by.set(k, { n: (was?.n ?? 0) + 1, last: was && was.last.at > food.at ? was.last : food }); }
+  return { mine: m.foods.map((food) => ({ food, on: true })), also: [...by.values()].sort((a, b) => b.n - a.n || b.last.at - a.last.at).slice(0, 4).map((x) => ({ food: x.last, on: false })) };
+}
+/** The same food in another amount, still not logged: the numbers a logged one would get. */
+export function lineAmount(rec: FoodLog, qty: Quantity, o: { food?: Food; foods?: Food[] }): FoodLog | { error: string } {
+  const r = changeFood(rec, { qty, ...(o.food ? { food: o.food } : {}) }, { foods: o.foods });
+  if ('error' in r) return r;
+  const op = r.action.ops![0] as { set: Record<string, unknown> };
+  return Object.fromEntries(Object.entries({ ...rec, ...op.set }).filter(([, v]) => v !== null && v !== undefined)) as unknown as FoodLog;
+}
+/** A food they found themselves, to put in the meal. */
+export function lineOf(item: LogItem, w: { at: number; tz: string }): FoodLog | { error: string } {
+  const r = logFoods([item], w);
+  return 'error' in r ? r : { ...(r.action.ops![0] as unknown as { record: FoodLog }).record, id: newId('f') };
 }
 /** "Not any more" or "Never", said to a meal the app offered. */
 export function refuse(m: UsualMeal, no: Lesson['no']): ActionInput {

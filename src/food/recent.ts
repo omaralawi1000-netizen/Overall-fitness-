@@ -32,20 +32,21 @@ function asFood(r: FoodLog, own: Map<string, Food>): Food | undefined {
 const refOf = (r: FoodLog) => r.foodRef ?? `log:${r.name}`;
 export const keyOf = (r: FoodLog) => { const id = refOf(r); return id.startsWith('log:') ? id.toLowerCase() : id; };
 
-/** The foods you've logged, most used lately first (a log counts less the older it is: half after 30 days). */
-export function usualFoods(records: AnyRecord[], now: number, limit = 200): Usual[] {
-  const by = new Map<string, { food: Food; times: number; lastAt: number; weight: number }>();
+/** The foods you've logged, most used lately first (a log counts less the older it is: half after 30 days). With a `meal`, the
+ * ones you've had at that meal stand first. */
+export function usualFoods(records: AnyRecord[], now: number, limit = 200, meal?: string): Usual[] {
+  const by = new Map<string, { food: Food; times: number; lastAt: number; weight: number; here: number }>();
   const own = new Map(itemFoods(records).map((f) => [f.id, f]));
   for (const r of records) {
     if (r.kind !== 'food' || r.deleted) continue;
     const key = keyOf(r);
     const u = by.get(key);
-    const w = 0.5 ** (Math.max(0, now - r.at) / (30 * 86_400_000));
-    if (u) { u.times++; u.weight += w; u.lastAt = Math.max(u.lastAt, r.at); continue; }
+    const w = 0.5 ** (Math.max(0, now - r.at) / (30 * 86_400_000)), here = r.meal === meal ? w : 0;
+    if (u) { u.times++; u.weight += w; u.here += here; u.lastAt = Math.max(u.lastAt, r.at); continue; }
     const food = asFood(r, own);
-    if (food) by.set(key, { food, times: 1, lastAt: r.at, weight: w });
+    if (food) by.set(key, { food, times: 1, lastAt: r.at, weight: w, here });
   }
-  return [...by.values()].sort((a, b) => b.weight - a.weight || b.lastAt - a.lastAt).slice(0, limit).map(({ food, times, lastAt }) => ({ food, times, lastAt }));
+  return [...by.values()].sort((a, b) => b.here - a.here || b.weight - a.weight || b.lastAt - a.lastAt).slice(0, limit).map(({ food, times, lastAt }) => ({ food, times, lastAt }));
 }
 
 /** A search boost from your log: up to +0.15 for what you eat most, so "skyr" finds YOUR skyr first. */

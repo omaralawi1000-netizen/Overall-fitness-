@@ -953,29 +953,33 @@ function thursday() {
 
   // 5. dinner, then the correction
   setClock(`${THURSDAY}T19:00:00+01:00`);
-  step('up to three whole dinners to pick from: holding one says why, one tap logs it, Undo takes it out', () => {
+  step('up to three whole dinners to pick from: one opens ready, a food goes out and in, Log logs it, Undo takes it back', () => {
     toTabs('Food');
     tap('Add food');
-    // the rows of single foods say "Log … again"
-    const offers = () => nodes().filter((x) => /^Log (?!.* again$)/.test(x.desc ?? ''));
+    const offers = () => nodes().filter((x) => /^Open /.test(x.desc ?? ''));
     let rows = [];
     for (let i = 0; i < 5 && !rows.length; i++) { rows = offers(); if (!rows.length) sleep(1500); }
     picture('5-three-dinners');
     if (!rows.length || rows.length > 3) return { ok: false, detail: { rows: rows.map((x) => x.desc), seen: words().slice(0, 25) } };
-    const { x, y } = rows[0];
-    sh(`input motionevent DOWN ${x} ${y}; sleep 0.9; input motionevent UP ${x} ${y}`);
-    const why = !!find(/^You had it /, 15) && !!find('Not any more', 5);
+    sh(`input tap ${rows[0].x} ${rows[0].y}`);
+    const total = () => nodes().map((x) => x.desc ?? '').filter((d) => /^Log( · |$)/.test(d)).at(-1);
+    const why = !!find(/^You had it /, 15);
     sleep(800);
-    picture('5-why-this-one');
-    tap('Back');
-    sleep(1200);
-    const again = offers();
-    if (!why || !again.length) return { ok: false, detail: { why, again: again.length, seen: words().slice(0, 25) } };
-    sh(`input tap ${again[0].x} ${again[0].y}`);
+    picture('5-dinner-ready');
+    const all = total();
+    tap(/^Take out /);
+    sleep(600);
+    const less = total();
+    picture('5-dinner-one-less');
+    tap(/^Put in /);
+    sleep(600);
+    const back = total();
+    if (!why || !all || less === all || back !== all) return { ok: false, detail: { why, all, less, back, seen: words().slice(0, 25) } };
+    tap(/^Log · /);
     const undo = undoInNote();
     picture('5-dinner-taken-back');
     const closed = !find('Usual', 2);
-    return { ok: rows.length === again.length && closed && !!undo, detail: { rows: rows.map((r) => r.desc), closed, undo } };
+    return { ok: closed && !!undo, detail: { rows: rows.map((r) => r.desc), all, less, closed, undo } };
   });
   step('dinner is typed on the Food page', () => {
     toTabs('Food');

@@ -15,8 +15,8 @@ import { Scrolls } from '../../ui/scroll';
 
 export type AmountMode = 'log' | 'edit' | 'pick';
 
-export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onRemove, onEdit }: {
-  food: Food; initial: Quantity; meal: string; mode: AmountMode; look: FoodLook;
+export function Amount({ food, initial, meal: firstMeal, mode, pickLabel = 'Add to recipe', look, onDone, onRemove, onEdit }: {
+  food: Food; initial: Quantity; meal: string; mode: AmountMode; pickLabel?: string; look: FoodLook;
   onDone: (qty: Quantity, meal: string) => void; onRemove?: () => void;
   /** your own food: change its numbers (gets the amount and meal chosen so far, to come back to them) */
   onEdit?: (qty: Quantity, meal: string) => void;
@@ -96,7 +96,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
     </ScrollView>}</Scrolls>
     <View style={styles.foot}>
       <Button ink={ink} disabled={!p}
-        label={mode === 'edit' ? 'Save' : mode === 'pick' ? 'Add to recipe' : `Log${p?.nutrients.kcal !== undefined ? ` · ${Math.round(p.nutrients.kcal)} kcal` : ''}`}
+        label={mode === 'edit' ? 'Save' : mode === 'pick' ? pickLabel : `Log${p?.nutrients.kcal !== undefined ? ` · ${Math.round(p.nutrients.kcal)} kcal` : ''}`}
         onPress={() => onDone(qty, meal)} />
       {mode === 'edit' && onRemove ? (
         <Button ink={{ ...ink, button: 'transparent', buttonInk: look.danger }} label="Remove" onPress={onRemove} style={{ marginTop: 4 }} />

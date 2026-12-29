@@ -1,7 +1,7 @@
 // Finding a food: type a name or brand (offline, instant), say several at once ("200 g skyr og to æg"), scan a
 // barcode, or pick from your usual foods, your own foods and recipes, and your saved meals. Nothing logs by itself
-// except the "+" on a usual food, which logs the amount you had last time (one Undo), and a tap on one of the up to three
-// whole meals on top (docs/learning.md).
+// except the "+" on a usual food, which logs the amount you had last time (one Undo). Up to three whole meals stand on top; a
+// tap opens one, ready to log (docs/learning.md).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -9,19 +9,20 @@ import type { AnyRecord, FoodItem } from '../../../engine/model';
 import { itemFood, savedItems, recipeNumbers } from '../../../food/items';
 import { readFood, readyItems, type FoodPick, type LogItem } from '../../../food/log';
 import { searchOnline } from '../../../food/online';
-import { searchFoods } from '../../../food/search';
+import { searchFoods, withoutAmount } from '../../../food/search';
 import type { Usual } from '../../../food/recent';
 import { sourceBadge, startQty } from '../../../food/day';
 import { foodName, portionName } from '../../../food/library';
 import type { Food } from '../../../food/types';
 import { APP_LANG } from '../../lang';
 import { countOf } from '../../../engine/units';
+import { Icon } from '../../ui/Icon';
 import { Press } from '../../ui/Press';
 import { Button, Chip } from './parts';
 import { F, type FoodLook } from './look';
 import { Scrolls } from '../../ui/scroll';
 import { mealName, type UsualMeal } from '../../../home/usual';
-import { mealLine } from './WhyMeal';
+import { mealLine } from './ReadyMeal';
 
 type Tab = 'usual' | 'mine' | 'meals';
 type Online = { state: 'idle' | 'busy' | 'done'; foods: Food[]; note?: string };
@@ -30,10 +31,10 @@ export interface SearchCtx { usual: Usual[]; boost: (f: Food) => number; extra: 
 
 export function Search({ look, records, ctx, three, pickOnly, onPick, onQuickLog, onLogWords, onLogMeal, onScan, onNewFood, onNewRecipe, onRemoveItem }: {
   look: FoodLook; records: AnyRecord[]; ctx: SearchCtx;
-  /** whole meals to pick from, on top of the usual foods: a tap logs one, holding it says why it is there */
-  three?: { meals: UsualMeal[]; onLog: (m: UsualMeal) => void; onWhy: (m: UsualMeal) => void };
-  /** picking an ingredient for a recipe: no meals, no quick log, no words */
-  pickOnly?: boolean;
+  /** whole meals to pick from, on top of the usual foods: a tap opens one, ready to log */
+  three?: { meals: UsualMeal[]; onOpen: (m: UsualMeal) => void };
+  /** picking an ingredient for a recipe or a food for a meal: no meals, no quick log, no words */
+  pickOnly?: 'an ingredient' | 'a food';
   onPick: (f: Food) => void; onQuickLog: (f: Food) => void; onLogWords: (items: LogItem[]) => void; onLogMeal: (m: FoodItem) => void;
   onScan: () => void; onNewFood: (name?: string) => void; onNewRecipe: () => void; onRemoveItem: (it: FoodItem) => void;
 }) {
@@ -46,18 +47,20 @@ export function Search({ look, records, ctx, three, pickOnly, onPick, onQuickLog
   useEffect(() => () => abort.current?.abort(), []);
 
   const query = q.trim();
-  const hits = useMemo(() => (query ? searchFoods(query, { boost: ctx.boost, extra: ctx.extra, limit: 40 }).map((h) => h.food) : []), [query, ctx]);
   // several foods or an amount in what was typed: read it as words and offer to log them together
   const words = useMemo(() => (!pickOnly && /\d|\b(og|and|to|tre|two|three|en|et|a|an)\b|,/i.test(query) ? readFood(query, { boost: ctx.boost, extra: ctx.extra }) : null), [query, ctx, pickOnly]);
   const ready = words ? readyItems(words) : [];
   const showWords = !!words && words.picks.length > 0 && (words.picks.length + words.unread.length > 1 || words.picks.some((p) => p.qty));
+  // the list looks for the food, not for its amount: "200 g skyr" also found a gin and a salmon called "200 G"
+  const name = withoutAmount(query);
+  const hits = useMemo(() => (name ? searchFoods(name, { boost: ctx.boost, extra: ctx.extra, limit: 40 }).map((h) => h.food) : []), [name, ctx]);
 
   const lookOnline = () => {
     abort.current?.abort();
     const ctl = new AbortController();
     abort.current = ctl;
     setOnline({ state: 'busy', foods: [] });
-    void searchOnline(query, { fetch, signal: ctl.signal }).then((r) => {
+    void searchOnline(name, { fetch, signal: ctl.signal }).then((r) => {
       if (ctl.signal.aborted) return;
       const note = r.status === 'offline' ? 'No internet right now.' : r.status === 'busy' ? 'Open Food Facts is busy. Try again in a minute.'
         : r.status === 'failed' ? 'That didn\'t work. Try again.' : r.foods.length ? undefined : 'Nothing found online either.';
@@ -84,7 +87,7 @@ export function Search({ look, records, ctx, three, pickOnly, onPick, onQuickLog
   return (
     <View style={{ flex: 1 }}>
       <View style={[styles.field, { backgroundColor: ink.track }]}>
-        <TextInput value={q} onChangeText={setQ} autoFocus placeholder={pickOnly ? 'Find an ingredient' : 'Search, or say "200 g skyr"'}
+        <TextInput value={q} onChangeText={setQ} autoFocus placeholder={pickOnly ? `Find ${pickOnly}` : 'Search, or say "200 g skyr"'}
           placeholderTextColor={ink.soft} style={[styles.input, { color: ink.ink }]} returnKeyType="search" autoCorrect={false} />
         {q ? (
           <Press on="fixed" label="Clear" onPress={() => setQ('')} style={styles.fieldBtn}><Text style={[styles.fieldBtnText, { color: ink.soft }]}>×</Text></Press>
@@ -125,8 +128,8 @@ export function Search({ look, records, ctx, three, pickOnly, onPick, onQuickLog
               )}
               {online.state === 'busy' && <Text style={[styles.empty, { color: ink.soft }]}>Looking online…</Text>}
               {online.note ? <Text style={[styles.empty, { color: ink.soft }]}>{online.note}</Text> : null}
-              <Press label="Add it as your own food" onPress={() => onNewFood(query)} style={[styles.ghost, { borderColor: ink.track }]}>
-                <Text style={[styles.ghostText, { color: ink.ink }]}>Add “{query}” as your own food</Text>
+              <Press label="Add it as your own food" onPress={() => onNewFood(name)} style={[styles.ghost, { borderColor: ink.track }]}>
+                <Text style={[styles.ghostText, { color: ink.ink }]}>Add “{name}” as your own food</Text>
               </Press>
             </View>
           ) : tab === 'mine' ? (
@@ -142,17 +145,17 @@ export function Search({ look, records, ctx, three, pickOnly, onPick, onQuickLog
 }
 
 /** The meals to pick from, as rows like the foods under them: the whole row is the button. */
-function Three({ meals, onLog, onWhy, look }: { meals: UsualMeal[]; onLog: (m: UsualMeal) => void; onWhy: (m: UsualMeal) => void; look: FoodLook }) {
+function Three({ meals, onOpen, look }: { meals: UsualMeal[]; onOpen: (m: UsualMeal) => void; look: FoodLook }) {
   const ink = look.ink;
   return (
     <View style={[styles.three, { borderColor: ink.track }]}>
       {meals.map((m) => { const name = mealName(m.foods, APP_LANG); return (
-        <Press key={m.refs.join()} label={`Log ${name}`} onPress={() => onLog(m)} onLongPress={() => onWhy(m)} style={styles.row}>
+        <Press key={m.refs.join()} label={`Open ${name}`} onPress={() => onOpen(m)} style={styles.row}>
           <View style={styles.rowMain}>
             <Text numberOfLines={1} style={[styles.rowName, { color: ink.ink }]}>{name}</Text>
             <Text numberOfLines={2} style={[styles.rowSub, { color: ink.soft }]}>{mealLine(m)}</Text>
           </View>
-          <View style={[styles.add, { backgroundColor: ink.track }]}><Text style={[styles.addText, { color: ink.ink }]}>+</Text></View>
+          <View style={styles.more}><Icon name="back" flip color={ink.soft} size={18} /></View>
         </Press>
       ); })}
     </View>
@@ -254,6 +257,7 @@ const styles = StyleSheet.create({
   fieldBtn: { width: 46, height: 50, alignItems: 'center', justifyContent: 'center' },
   fieldBtnText: { fontFamily: F.regular, fontSize: 24 },
   tabs: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 12 },
+  more: { width: 44, alignItems: 'center' },
   three: { borderBottomWidth: 1, paddingBottom: 4, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 60 },
   /** a row that is one button: its two lines under each other, as in the rows with a + */

@@ -37,20 +37,20 @@ export function useFoodData() {
   return { engine, records, stamp, refresh };
 }
 
-/** What search needs from your own data: usual foods first, foods only your log knows, and your own foods and recipes. */
-export function useSearchContext(records: AnyRecord[]) {
+/** What search needs from your own data: usual foods first (those of the meal you are adding to before the rest), foods only your log knows, and your own foods and recipes. */
+export function useSearchContext(records: AnyRecord[], meal: string) {
   // the order it opened with stays while it is open: a food just logged took its neighbour's place, under the finger that was
   // about to tap that one (OnePlus, 27 Dec). A new food comes last
   const order = useRef<Map<string, number> | null>(null);
   return useMemo(() => {
-    const fresh = usualFoods(records, Date.now());
+    const fresh = usualFoods(records, Date.now(), 200, meal);
     if (!order.current && fresh.length) order.current = new Map(fresh.map((u, i) => [u.food.id, i]));
     const place = (u: Usual) => order.current?.get(u.food.id) ?? Infinity, usual = order.current ? [...fresh].sort((a, b) => (place(a) === place(b) ? 0 : place(a) - place(b))) : fresh;
     // your saved foods as they are now win over their old copies rebuilt from the log (same id)
     const own = itemFoods(records);
     const ids = new Set(own.map((f) => f.id));
     return { usual, boost: boostFromLog(usual), extra: [...logOnlyFoods(usual).filter((f) => !ids.has(f.id)), ...own] };
-  }, [records]);
+  }, [records, meal]);
 }
 
 export const tz = () => deviceTz();
