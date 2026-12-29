@@ -31,10 +31,12 @@ const isTime = (s: string) => { const x = s.trim(), [, before, after] = AFTER.ex
 function split(rest: string): { thing: string; time: string } | undefined {
   const s = rest.trim().replace(/[.!?]+$/u, '');
   // the time first: as much of the line as is still a time ("tomorrow at 9 am | to call mum")
-  for (const m of [...s.matchAll(/[\s,]+(?:to|about|that|om at|om|på at|at)\s+/giu)].reverse()) { const time = s.slice(0, m.index), thing = s.slice(m.index + m[0].length); if (isTime(time) && !isTime(thing)) return { time, thing }; }
+  for (const m of [...s.matchAll(/[\s,]+(?:to|about|that|om at|om|på at|at)\s+/giu)].reverse()) { const time = s.slice(0, m.index), thing = s.slice(m.index + m[0].length); if (isTime(time) && !isTime(thing) && !/^\d{1,2}[:.]\d\d/u.test(thing)) return { time, thing }; }
   for (const m of s.matchAll(START)) { const thing = s.slice(0, m.index).trim().replace(/,$/u, ''), time = s.slice(m.index); if (thing && isTime(time)) return { thing, time }; }
   return undefined;
 }
+/** "friday 18:30 to 20:00 wrestling": as much of it as is a time, and what is left */
+const timeFirst = (s: string) => [...s.matchAll(/\s+/gu)].reverse().map((m) => ({ time: s.slice(0, m.index), thing: s.slice(m.index + m[0].length) })).find((x) => isTime(x.time) && !isTime(x.thing));
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const REMIND = line('(?:remind me|set (?:me )?a reminder|make a reminder|mind(?:e)? mig(?: lige)?|husk mig|lav en påmindelse|sæt en påmindelse)\\s+(?<rest>.+?)');
 /** the reminder of the days with a plan has its own setting (local-in-app.ts) */
@@ -44,6 +46,9 @@ const LOOK = line(`(?:what(?:[’']?s| is| have i got| do i have)(?: on| going o
 const LIST = line('(?:what|which|show(?: me)?|list|do i have(?: any)?|hvilke|hvad (?:har jeg af|for)|vis(?: mig)?|har jeg(?: nogen)?)(?: are)?(?: all)?(?: my| mine)? (?:reminders?|påmindelser)(?: (?:do i have|have i got|are (?:there|set|on)|har jeg|er der|kører))?(?: (?:kørende|running|right now|lige nu))?');
 const CAL = '(?:in|to|on|into|ind i|i|til|på)\\s+(?:my |the |min )?(?:calendar|kalender(?:en)?)';
 const ADD = line(`(?:add|put|sæt|læg|skriv|tilføj)\\s+(?<a>.+?)\\s+${CAL}(?<b>\\s+.+?)?`);
+/** "put in my calendar that I have wrestling friday 18:30", "friday 18:30 wrestling, put it in my calendar": the same line the other way round */
+const ADD2 = line(`(?:(?:add|put|sæt|læg|skriv|tilføj)(?: it| det)?\\s+${CAL}\\s*[,:]?\\s*(?:(?:that|at)\\s+)?(?:(?:i have|i[’']?ve got|jeg har|jeg skal til)\\s+)?(?<a>.+?)|(?<b>.+?)\\s*[,.]\\s*(?:add|put|sæt|læg|skriv|tilføj)\\s+(?:it|that|det|den)\\s+${CAL})`);
+const adds = (text: string) => { const g = ADD.exec(text)?.groups; if (g && !/^(?:it|that|det|den)$/iu.test(g.a)) return g as Record<string, string>; const x = ADD2.exec(text)?.groups, a = x?.a ?? x?.b; return a ? { a } as Record<string, string> : undefined; };
 const AGAIN = /^(?:(?:no|nej|nah|actually|faktisk|wait|vent|sorry)[\s,]+)*(?:(?:can you |kan du )?(?:make|change|set|move) (?:it|that)(?: to| at)?|(?:gør|lav|sæt|ret|flyt|skift) (?:det|den)(?: om)?(?: til)?|(?:rather|better|hellere|make that|i meant|jeg mente))\s+(.+?)(?:[\s,]+(?:instead|i stedet|please|tak))*[\s.!]*$/iu;
 const NO = /^(?:no|nej)[\s,]+(.+?)[\s.!]*$/iu, GONE = line("(?:delete|remove|cancel|drop|slet|fjern|annull?er|drop) (?:it|that|that one|the reminder|den|det|den der|påmindelsen)(?: again| igen)?|(?:never mind|glem det|drop det)"), NEVER = line('never mind|glem det|drop det');
 /** one that stands, by what it is about: "delete the skyr reminder", "flyt påmindelsen om skyr til kl. 22" */
@@ -61,10 +66,10 @@ export const looksIn = (text: string): boolean => LOOK.test(text.trim());
 /** the line needs the calendar read before it can be answered */
 export function asksDay(text: string, convo: LocalContext['talk']['convo'] = []): boolean {
   if (text.length > 120) return false;
-  if ([LOOK, ADD, UNCAL].some((x) => x.test(text.trim()))) return true;
+  if ([LOOK, UNCAL].some((x) => x.test(text.trim())) || adds(text.trim())) return true;
   // the time it was asked for, for something that goes in it
   const asked = convo.at(-1);
-  return asked?.role === 'coach' && (WHEN.includes(asked.text.trim()) || ASKED.test(asked.text.trim())) && ADD.test(convo.filter((t) => t.role === 'person').at(-1)?.text.trim() ?? '') && isTime(text);
+  return asked?.role === 'coach' && (WHEN.includes(asked.text.trim()) || ASKED.test(asked.text.trim())) && !!adds(convo.filter((t) => t.role === 'person').at(-1)?.text.trim() ?? '') && isTime(text);
 }
 
 export function localDay(c: LocalContext, said: string): ModelReply | undefined {
@@ -94,10 +99,10 @@ export function localDay(c: LocalContext, said: string): ModelReply | undefined 
     const [en, da] = more ?? (c.mute && s.change !== 'wake' ? ['Your phone doesn’t let Aven send notifications yet, so it can’t come until you turn them on.', 'Din telefon lader ikke Aven sende notifikationer endnu, så den kan først komme, når du slår dem til.'] : ['Okay.', 'Okay.']);
     return say(c, en, da, [{ how: 'do', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }]);
   };
-  const remind = (rest: string, time?: string) => { const x = split(rest); if (!x || !x.thing) return; const thing = x.thing.replace(/^(?:to|about|that|om at|om|på at|på)\s+/iu, ''); return TRAIN.test(thing) || /[.!?]\s|(?<!\p{L})(?:remind|mind mig|wake me|væk mig)(?!\p{L})/iu.test(thing) ? undefined : act(step('remind', thing, time ?? x.time)); };
+  const remind = (rest: string, time?: string, day?: string) => { const x = split(rest); if (!x || !x.thing) return; const thing = x.thing.replace(/^(?:to|about|that|om at|om|på at|på)\s+/iu, ''); return TRAIN.test(thing) || /[.!?]\s|(?<!\p{L})(?:remind|mind mig|wake me|væk mig)(?!\p{L})/iu.test(thing) ? undefined : act(step('remind', thing, time ?? x.time, day)); };
 
   /** "add dentist to my calendar friday at 10": what, and when */
-  const added = (g: Record<string, string>) => { const x = g.b && isTime(g.b) ? { thing: g.a, time: g.b } : split(g.a); return x?.thing ? { thing: upper(x.thing.replace(/^(?:an? |en |et |the |my |min )/iu, '')), time: x.time } : undefined; };
+  const added = (g: Record<string, string>) => { const x = g.b && isTime(g.b) ? { thing: g.a, time: g.b } : split(g.a) ?? timeFirst(g.a); return x?.thing ? { thing: upper(x.thing.replace(/^(?:an? |en |et |the |my |min )/iu, '')), time: x.time } : undefined; };
   /** nobody else to ask for the time */
   const when = () => (c.noKey ? say(c, WHEN[0], WHEN[1]) : undefined);
 
@@ -105,14 +110,14 @@ export function localDay(c: LocalContext, said: string): ModelReply | undefined 
   const before = c.talk.convo.filter((t) => t.role === 'person').at(-1)?.text.trim();
   if (coach?.role === 'coach' && ASKED.test(coach.text.trim()) && before && timesIn(text, c.lang).length && isTime(text)) {
     const clock = /(\d\d:\d\d) (?:or|eller) (\d\d:\d\d)\?$/u.exec(coach.text.trim()), t = timesIn(text, c.lang)[0], pick = clock?.slice(1).find((x) => { const m = Number(x.slice(0, 2)) * 60 + Number(x.slice(3)); return m === t.min || (!t.sure && t.min > 0 && m === t.min + 720 && !clock.slice(1).some((y) => Number(y.slice(0, 2)) * 60 + Number(y.slice(3)) === t.min)); });
-    const r = REMIND.exec(before)?.groups?.rest, w = WAKE.exec(before)?.groups?.rest, a = ADD.exec(before)?.groups, day = (x?: string) => x?.match(new RegExp(DAYS, 'iu'))?.[0] ?? '';
-    if (pick && a) { const x = added(a); return x && act(step('event', x.thing, pick, day(x.time))); }
-    if (pick && r) return remind(r, `${pick} ${day(split(r)?.time)}`);
-    if (pick && w) return act(step('wake', '', pick));
+    const r = REMIND.exec(before)?.groups?.rest, w = WAKE.exec(before)?.groups?.rest, a = adds(before);
+    if (pick && a) { const x = added(a); return x && act(step('event', x.thing, pick, x.time)); }
+    if (pick && r) return remind(r, pick, split(r)?.time);
+    if (pick && w) return act(step('wake', '', pick, w));
   }
   // "friday at 10" to "When?"
   if (before && coach && WHEN.includes(coach.text.trim()) && isTime(text)) {
-    const r = REMIND.exec(before)?.groups?.rest, a = ADD.exec(before)?.groups?.a;
+    const r = REMIND.exec(before)?.groups?.rest, a = adds(before)?.a;
     const done = r ? act(step('remind', r.replace(/^(?:to|about|that|om at|om|på at|på)\s+/iu, ''), text)) : a ? act(step('event', upper(a.replace(/^(?:an? |en |et |the |my |min )/iu, '')), text, text)) : undefined;
     if (done) return done;
   }
@@ -160,7 +165,7 @@ export function localDay(c: LocalContext, said: string): ModelReply | undefined 
     if (!c.day) return;
     return shut() ?? act(step('event_off', uncal, 'off')) ?? (c.noKey ? say(c, `I can’t find one “${uncal}” in your calendar.`, `Jeg kan ikke finde én “${uncal}” i din kalender.`) : undefined);
   }
-  const add = ADD.exec(text)?.groups;
+  const add = adds(text);
   if (add) {
     if (!c.day) return;
     const x = added(add);

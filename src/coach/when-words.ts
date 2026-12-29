@@ -156,7 +156,10 @@ export function readSpan(said: string, day: string, o: Now): (Exclude<Said, { ei
   if (!('when' in from)) {
     // "7 to 8:30 pm", "5 til 16:30": the end says which half the start is in
     if ('either' in from && till) { const fit = from.either.filter((w) => { const m = minutesOf(w.slice(11)); return till.sure ? till.min > m && till.min - m <= 720 : true; }); if (fit.length === 1 || (till.sure && fit.length)) return { when: fit.at(-1)!, end: endOf(fit.at(-1)!, till) }; }
-    return from;
+    // "dentist at 10" is the morning and "at 2" the afternoon; seven, eight and nine can be either
+    const likely = 'either' in from ? from.either.filter((w) => { const m = minutesOf(w.slice(11)); return m >= 600 && m < 1140; }) : [];
+    if (likely.length !== 1) return from;
+    return { when: likely[0], took: true, ...(long ? { end: plusMin(likely[0], long) } : {}) };
   }
   if (till) return { ...from, end: endOf(from.when, till) };
   return long ? { ...from, end: plusMin(from.when, long) } : from;

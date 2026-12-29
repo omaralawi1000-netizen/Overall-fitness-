@@ -144,12 +144,22 @@ describe('what stands, changed and deleted', () => {
   });
   it('in the calendar: a time that is missing or can be two, changed, looked at, deleted, back, by its name', async () => {
     const phone = fakePhone(), t = await talk({ phone }), when = () => [...phone.has.values()].map((e) => new Date(e.begin).toISOString().slice(5, 16));
-    expect((await t.say('add dentist to my calendar friday at 10')).text).toBe('Do you mean 10:00 or 22:00?');
-    await t.say('10'); expect(when()).toEqual(['12-25T09:00']); await t.say('make it 12'); expect(when()).toEqual(['12-25T11:00']);
+    expect((await t.say('add dentist to my calendar friday at 9')).text).toBe('Do you mean 09:00 or 21:00?');
+    await t.say('9'); expect(when()).toEqual(['12-25T08:00']); await t.say('make it 12'); expect(when()).toEqual(['12-25T11:00']);
     expect((await t.say('what have I got friday')).text).toMatch(/^Friday: 12:00–13:00 "Dentist"/u); await t.say('make it 13'); expect(when()).toEqual(['12-25T12:00']);
     await t.say('delete it'); expect(when()).toEqual([]); await t.say('undo'); expect(when()).toEqual(['12-25T12:00']);
     await t.say('move the dentist to 15'); expect(when()).toEqual(['12-25T14:00']); await t.say('delete the dentist appointment'); expect(when()).toEqual([]);
     expect((await t.say('add the exam to my calendar')).text).toBe('When?'); await t.say('friday at 14'); expect(when()).toEqual(['12-25T13:00']); await t.say('remove the exam from my calendar'); expect(when()).toEqual([]);
+  });
+  it('a clear line goes in, whichever way round it is said; ten is the morning, two the afternoon', async () => {
+    for (const [text, begin, title] of [['Put wrestling in my calendar friday from 18:30 to 20:00', '12-25T17:30', 'Wrestling'], ['put in my calendar that I have wrestling friday 18:30', '12-25T17:30', 'Wrestling'], ['friday 18:30 to 20:00 wrestling, put it in my calendar', '12-25T17:30', 'Wrestling'],
+      ['add dentist to my calendar friday at 10', '12-25T09:00', 'Dentist'], ['add lunch with mom to my calendar saturday at 1', '12-26T12:00', 'Lunch with mom'], ['add to my calendar dentist tomorrow at 14', '12-23T13:00', 'Dentist']] as const) {
+      const phone = fakePhone(), t = await talk({ phone }); await t.say(text); expect([...phone.has.values()].map((e) => [new Date(e.begin).toISOString().slice(5, 16), e.title]), text).toEqual([[begin, title]]);
+    }
+  });
+  it('the answer to "09:00 or 21:00?" keeps the date', async () => {
+    const phone = fakePhone(), t = await talk({ phone }); await t.say('add an exam to my calendar on january 5 at 9'); await t.say('9'); expect([...phone.has.values()].map((e) => new Date(e.begin).toISOString().slice(0, 16))).toEqual(['2027-01-05T08:00']);
+    await t.say('remind me on january 5 at 8 to buy pens'); const r = await t.say('8'); expect(r.did.join()).toMatch(/5 Jan/u); expect(r.did.join()).toContain('08:00');
   });
   it('somebody else’s in the calendar goes only by a button', async () => {
     const phone = fakePhone([{ id: 'x', title: 'Dentist', begin: at('2026-12-25', '10:00') }]), t = await talk({ phone }), r = await t.say('delete dentist from my calendar'); expect(r.offer).toMatch(/Dentist/u); expect(phone.has.size).toBe(1);
