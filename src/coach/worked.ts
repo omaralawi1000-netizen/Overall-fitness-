@@ -16,9 +16,11 @@ import { baseId, pauseOn } from '../engine/week';
 import { average, foodByDay } from '../food/totals';
 import { knownNights } from '../health/sleep';
 import { liftSessions, strength, type LiftSession } from '../progress/lifts';
+import { askKey, askOf, since as sinceThen } from '../progress/patterns';
 import { planned } from '../progress/planned';
 import { readTraining, type Training } from '../progress/read';
 import { setWords } from '../progress/words';
+import { patternIn, testLabel } from './patterns';
 import { daysIn, type Env, EVERY, findExercise, findRoutine, fold, type PlanStep, type Tried } from './plan-words';
 import { byText } from '../engine/util';
 
@@ -31,6 +33,8 @@ export interface Standing { how: How; en: string; da: string }
 const AIMS: TrialAim[] = ['stronger', 'done', 'feel', 'shorter', 'weight', 'protein', 'sleep', 'say'];
 /** three weeks show in a lift, a week or on the scale; how something feels shows sooner */
 const LOOK: Record<TrialAim, number> = { stronger: 21, done: 21, feel: 14, shorter: 14, weight: 21, protein: 14, sleep: 14, say: 14 };
+/** eight weeks of every other workout: enough to tell a real pattern from chance 9 times in 10 (docs/patterns.md) */
+const PATTERN_LOOK = 56, PATTERN_DAYS = 4;
 const isTrial = (r: AnyRecord): r is TrialItem => r.kind === 'coachItem' && !r.deleted && !!r.trial;
 export const trials = (records: AnyRecord[]): TrialItem[] => records.filter(isTrial).sort((a, b) => byText(a.trial.from, b.trial.from) || a.at - b.at);
 export const openTrials = (records: AnyRecord[]) => trials(records).filter((x) => !x.trial.outcome);
@@ -77,7 +81,8 @@ export function targetTrial(records: AnyRecord[], kcal: number, env: Env, label:
 
 /** Changed again: what the one before did is settled now, so it is neither blamed for this one nor asked about when it is gone. */
 function settled(records: AnyRecord[], t: Partial<Trial>, env: Env): Op[] {
-  const over = openTrials(records).filter(({ trial: x }) => (x.exerciseId ? x.exerciseId === t.was || (x.exerciseId === t.exerciseId && x.aim === t.aim) : false) || (t.aim === 'weight' && x.aim === 'weight') || (ITS_DAY.has(x.change) && (t.change === 'week' || (ITS_DAY.has(t.change ?? '') && x.routineId === t.routineId))) || (t.change === 'week' && x.change === 'week') || (t.change === 'try' && x.change === 'try' && x.aim === t.aim && t.aim !== 'say' && t.aim !== 'feel' && x.routineId === t.routineId));
+  // a pattern being tested stands apart from everything else, and only another one ends it
+  const over = openTrials(records).filter(({ trial: x }) => !!x.pattern === !!t.pattern).filter(({ trial: x }) => (x.exerciseId ? x.exerciseId === t.was || (x.exerciseId === t.exerciseId && x.aim === t.aim) : false) || (t.aim === 'weight' && x.aim === 'weight') || (ITS_DAY.has(x.change) && (t.change === 'week' || (ITS_DAY.has(t.change ?? '') && x.routineId === t.routineId))) || (t.change === 'week' && x.change === 'week') || (t.change === 'try' && x.change === 'try' && x.aim === t.aim && t.aim !== 'say' && t.aim !== 'feel' && x.routineId === t.routineId));
   const train = over.length ? readTraining(records, env) : undefined;
   return over.map((x): Op => { const at = standing(train!, x.trial, env), how = at.how === 'early' || at.how === 'ask' ? 'dropped' : at.how; return { op: 'update', id: x.id, set: { trial: { ...x.trial, outcome: { how, text: at.en, day: env.today } } } }; });
 }
@@ -97,6 +102,12 @@ export function forgetReason(records: AnyRecord[], note: string): Op[] {
 /** "- try: a shake after training | protein 160 | when: in three weeks": agreed, with nothing in the app to change. */
 export function tryStepOut(records: AnyRecord[], thing: string, to: string, when: string, env: Env): Tried {
   if (!thing) return { why: 'thing needs what they will try, in their words' };
+  const pattern = patternIn(to);
+  if (pattern) {
+    const label = testLabel(records, pattern, env.lang), look = addDays(env.today, PATTERN_LOOK);
+    if (openTrials(records).some((x) => x.trial.pattern === askKey(pattern.ask))) return { why: 'that is being tested already' };
+    return { ops: keep(records, { aim: 'stronger', change: 'try', label, pattern: askKey(pattern.ask), way: pattern.up ? 'gain' : 'lose', look }, '', env), label: `${env.lang === 'da' ? 'Prøver' : 'Trying'}: ${label}`, says: ` The app compares the workouts with it and without it, and says on ${look} what came of it.` };
+  }
   const m = /^\s*(\p{L}+)\s*:?\s*(.*)$/su.exec(to), aim = AIMS.find((a) => a === m?.[1].toLowerCase()) ?? 'say', rest = aim === 'say' ? to : m![2], n = Number(/\d+(?:[.,]\d+)?/u.exec(rest)?.[0].replace(',', '.'));
   const settings = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted), grams = n || settings?.targets.protein, x = aim === 'stronger' ? findExercise(records, rest) : undefined, r = aim === 'done' || aim === 'shorter' ? findRoutine(records, rest) : undefined;
   if (x && !('id' in x)) return { why: `to needs the exercise that should go up. Closest: ${x.close.join(', ') || 'nothing'}` };
@@ -144,6 +155,18 @@ export function standing(t: Training, x: Trial, env: Pick<Env, 'now' | 'tz'>): S
   if (x.aim === 'feel' || x.aim === 'say') {
     const n = x.exerciseId ? workouts.filter((w) => w.lifts.some((l) => l.exerciseId === x.exerciseId)).length : undefined, says = n === undefined ? { en: '', da: '' } : { en: `They have done it ${nth(n).en}.`, da: `Du har lavet det ${nth(n).da}.` };
     return n === 0 ? { how: gone >= wait * 1.5 && workouts.length >= 3 ? 'untried' : 'early', en: "They haven't done it yet.", da: 'Du har ikke lavet det endnu.' } : { how: not('ask'), ...says };
+  }
+
+  if (x.pattern) {
+    const ask = askOf(x.pattern), up = x.way !== 'lose';
+    if (!ask) return { how: 'unclear', en: '', da: '' };
+    const s = sinceThen(t, ask, up, x.from), [on, off] = up ? s.days : [s.days[1], s.days[0]], more = up ? s.percent : -s.percent, n = (l: 'en' | 'da') => fmtNum(Math.abs(Math.round(more)), l, 0);
+    if (Math.min(on, off) < PATTERN_DAYS) return thin(`The log has ${on} days with it and ${off} without: too few to compare.`, `Loggen har ${on} dage med det og ${off} uden, og det er for få at sammenligne.`);
+    return {
+      how: not(s.chance <= 0.05 && more >= 1 ? 'worked' : more < 0.75 ? 'not' : 'unclear'),
+      ...(Math.round(more) ? { en: `The lifts were about ${n('en')} % ${more > 0 ? 'better' : 'lower'} on the ${on} days with it than on the ${off} without.`, da: `Løftene var omkring ${n('da')} % ${more > 0 ? 'bedre' : 'lavere'} på de ${on} dage med det end på de ${off} uden.` }
+        : { en: `The lifts were the same on the ${on} days with it and the ${off} without.`, da: `Løftene var ens på de ${on} dage med det og de ${off} uden.` }),
+    };
   }
 
   if (x.aim === 'stronger') {
@@ -280,6 +303,7 @@ export function verdicts(t: Training, env: Env): Verdict[] {
     const said = `${ago} ${what(records, item, env.lang)}.`, counted = da ? at.da : yours(at.en), step = (change: string, k: Partial<PlanStep>): PlanStep => ({ change, routine: '', exercise: '', to: '', when: 'every time', ...k });
     const id = `worked:${item.id}`, outcome = at.how === 'ask' ? undefined : { how: at.how, text: at.en, day: t.today }, set: Trial = { ...x, ...(outcome ? { outcome } : { asked: t.today }) };
     const why = item.text.replace(/[.\s]+$/u, '');
+    if (x.pattern && (at.how === 'worked' || at.how === 'not')) return [{ id, set, text: `${said} ${counted} ${at.how === 'worked' ? L('So it holds for you: keep it whenever it fits.', 'Så det holder for dig: gør det, når det passer.') : L('So it was most likely chance, and you can forget about it.', 'Så det var nok tilfældigt, og det kan du godt glemme igen.')}` }];
     switch (at.how) {
       case 'worked': {
         const big = x.aim === 'weight' && x.way === 'lose' ? onTheWayDown(t) : undefined, fell = big?.falling.length ? fellWords(records, big.falling, env.lang) : '';

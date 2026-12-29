@@ -72,7 +72,7 @@ function validCheckIn(v: unknown): boolean {
 }
 
 const validTrial = (v: unknown): boolean => dictionary(v) && string(v.aim) && isDayKey(v.from) && isDayKey(v.look) && string(v.change) && text(v.label) &&
-  optional(v, ['exerciseId', 'was', 'routineId', 'way'], string) && optional(v, ['to'], number) && optional(v, ['asked'], isDayKey) &&
+  optional(v, ['exerciseId', 'was', 'routineId', 'way', 'pattern'], string) && optional(v, ['to'], number) && optional(v, ['asked'], isDayKey) &&
   (v.outcome === undefined || (dictionary(v.outcome) && string(v.outcome.how) && text(v.outcome.text) && isDayKey(v.outcome.day)));
 
 const validTargetsWas = (v: unknown) => v === undefined || (dictionary(v) && Object.values(v).every((l) => Array.isArray(l) &&

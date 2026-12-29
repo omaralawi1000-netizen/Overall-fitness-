@@ -239,7 +239,7 @@ has passed its whole test yet; 2 and 10 are the closest.
   it's learning from what I do in the app, what happens, how much time I spend, what I click." On the five ideas: "Yes, all of them sounds good actually."
   It learns mostly from what he logs, skips, changes and undoes, less from taps and time; screens never move around by themselves. In this order:
   1. *Next:* **tell the whole day in one go** in the evening, and everything lands in the right place, with one Undo.
-  2. *Wanted most, a thread of its own:* **what he doesn't see himself**, with how sure the app is: "especially if it can notice something without me even noticing myself,
+  2. ✓ *Logic, 29 Dec, for the test app* (`docs/patterns.md`), not on a phone or his own data yet. *Wanted most:* **what he doesn't see himself**, with how sure the app is: "especially if it can notice something without me even noticing myself,
      like if I slept … for example, if I log a meal before my workout many days in a row, and it sees what I log and how I've trained that day."
   3. **Ready before he asks:** what he usually does at this hour is on top when he opens the app.
   4. **Stop asking what he always skips,** and put first what he always picks.

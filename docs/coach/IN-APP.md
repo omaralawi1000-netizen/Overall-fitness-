@@ -401,7 +401,7 @@ A plate, a label, a machine, a written program, a scale: the Coach looks at it i
 
 ## Speaking first (24 Dec)
 When he opens the Coach and nothing is going on, it may bring up one thing (`notice.ts`), worked out on the phone without the AI and without a notification. With a button where the app can do it.
-- **What, best first:** a workout left open, a goal reached, back after a while, a missed workout, the week that is over with one thing to promise for the next, a practice not logged, a first talk that stopped halfway, no goal, a workout that keeps landing on another day, a goal off its pace, legs in the way of a sport, a stuck lift, a muscle the week leaves out, protein low for days, the scale, an old injury.
+- **What, best first:** a workout left open, a goal reached, back after a while, a missed workout, the week that is over with one thing to promise for the next, a practice not logged, a pattern in their own log (`docs/patterns.md`), a first talk that stopped halfway, no goal, a workout that keeps landing on another day, a goal off its pace, legs in the way of a sport, a stuck lift, a muscle the week leaves out, protein low for days, the scale, an old injury.
 - **Never a nag:** one a day; not in a workout or a talk; a situation once; two left without an answer and that kind is quiet for a month; the unanswered one goes away. Off in Settings (`coachFirst`), or by saying so.
 - **Not asked:** what he already told it ("didn't make it to pull"), the workout of the day the week was made, and what the week leaves out before he has trained eight times.
 - Old Aven's notes, minus the ones about safety. The one notification is the reminder to train, below.
@@ -422,6 +422,7 @@ A change made for a reason is looked at again weeks later, and the Coach says wh
 - **While the weight goes down,** it also watches the big lifts (old Aven did, on Omar's ask of 26 October: "make sure I'm not losing muscle"): two or more, and at least half of them, 3 % under their usual means it says so and asks about going slower.
 - **How it comes up:** when the Coach is opened, once per change (Speaking first). What they answer is kept with *tried*. The Coach has the list in every talk (TRYING, WHAT CAME OF EARLIER ONES), so "did the swap work?" gets figures and it doesn't suggest again what didn't.
 - **Quiet otherwise:** a lift, the weight or the protein that is being worked on is not called stuck or behind in the meantime. Changed again, taken out by hand or older than four months: not a word. A forgotten note is out of the reason too.
+- **A pattern from their own log** (29 Dec, `docs/patterns.md`) is tested the same way: eight weeks, every other workout, the days with it against the days without. In every talk the Coach has what stood out, what didn't and what is too thinly logged, so "does my sleep matter?" gets their own figures.
 - **Weak spot:** three weeks show a lift that moves, not why. More sleep or less wrestling can have done it; it says what happened, not that the change caused it.
 
 ## The first talk (24 Dec, all of it 25 Dec; `docs/COACH.md` §6)

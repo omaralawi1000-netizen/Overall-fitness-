@@ -325,6 +325,8 @@ export interface Trial {
   to?: number;
   /** the weight: down, up or steady */
   way?: 'lose' | 'gain' | 'keep';
+  /** a pattern from their own log being tested (progress/patterns.ts `askKey`): `gain` when the days with it were the better ones, else `lose` */
+  pattern?: string;
   /** the Coach asked them, on this day */
   asked?: string;
   outcome?: { how: 'worked' | 'not' | 'untried' | 'unclear' | 'dropped'; text: string; day: string };
