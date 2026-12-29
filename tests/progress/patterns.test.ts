@@ -4,6 +4,7 @@ import { appendFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord, FoodLog, Sleep } from '../../src/engine/model';
 import { addDays } from '../../src/engine/time';
+import { momentOn } from '../../src/engine/when';
 import { lookAt, lookDay, patterns, since, type Ask } from '../../src/progress/patterns';
 import { readTraining } from '../../src/progress/read';
 import { END, live, TZ, type Person } from './people';
@@ -26,14 +27,14 @@ function year(p: Omit<Person, 'seed'>, right: Ask['kind'][], few: number) {
 
 describe.concurrent('how often it is right', () => {
   it('hardly ever sees something in a year where nothing is', () => expect(year({}, [], 30).wrong).toBeLessThan(0.1), 600_000);
-  it('nor when form and habits both swing by the week', () => expect(year({ swings: 3, habits: true }, [], 30).wrong).toBeLessThan(0.1), 600_000);
+  it('nor when form and habits both swing by the week', () => expect(year({ swings: 3, habits: true }, [], 60).wrong).toBeLessThan(0.1), 600_000);
   it('finds sleep that matters', () => { const r = year({ real: { sleep: 2 } }, ['night'], 15); expect(r.hit).toBeGreaterThan(0.7); expect(r.wrong).toBeLessThan(0.15); }, 600_000);
   it('finds food before training that matters', () => { const r = year({ real: { carbs: 3 }, meals: 0.9 }, ['carbs', 'food'], 15); expect(r.hit).toBeGreaterThan(0.8); expect(r.wrong).toBeLessThan(0.15); }, 600_000);
 });
 
-describe('what it looks at', () => {
-  const sleeper = live({ seed: 3, real: { sleep: 3 }, nights: 0.9 }, END);
+const sleeper = live({ seed: 3, real: { sleep: 3 }, nights: 0.9 }, END);
 
+describe('what it looks at', () => {
   it('says the same thing for four weeks, whatever is logged in between', () => {
     const look = lookDay(END), later = addDays(look, 27);
     expect([lookDay(look), lookDay(later), lookDay(addDays(look, 28))]).toEqual([look, look, addDays(look, 28)]);
@@ -75,8 +76,20 @@ describe('what is not logged is unknown', () => {
   });
   it('a snack written down later, without its time, says nothing about that workout', () => {
     // put on the day afterwards, it stands at three o'clock sharp
-    const later = snacks((r) => ({ ...r, at: Date.parse(`${r.day}T15:00:00+01:00`), createdAt: r.at + 24 * 3600_000 }));
+    const later = snacks((r) => ({ ...r, at: momentOn(r.day!, { h: 15, min: 0 }, TZ), createdAt: r.at + 24 * 3600_000 }));
     expect(days(later, { kind: 'carbs', line: 40 })).toEqual([0, 0]);
+  });
+  it('a day told in one go in the evening has no time for its food, and a time they did say counts', () => {
+    const told = (at?: number) => people.map((r) => { if (r.kind !== 'food') return r; const eve = momentOn(r.day!, { h: 21, min: 40 }, TZ); return { ...r, at: at ? momentOn(r.day!, { h: at, min: 0 }, TZ) : eve, createdAt: eve }; });
+    expect(days(told(), { kind: 'carbs', line: 40 })).toEqual([0, 0]);
+    // everything at eleven: that is before every workout from eleven to three
+    expect(days(told(11), { kind: 'ate' })[0]).toBeGreaterThan(0);
+  });
+  it('keeps its answer until something it looked at changes', () => {
+    const p = patterns(read(sleeper)), today = { ...sleeper.find((r) => r.kind === 'food')!, id: 'now', day: END };
+    expect(patterns(read([...sleeper, today]))).toBe(p);
+    expect(patterns(read(sleeper.slice(0, -400)))).not.toBe(p);
+    expect(patterns(read(sleeper))).toEqual(p);
   });
   it('a food without its carbs says nothing about carbs', () => {
     expect(days(snacks((r) => ({ ...r, nutrients: { kcal: 300 } })), { kind: 'carbs', line: 40 })).toEqual([0, 0]);

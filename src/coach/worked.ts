@@ -35,6 +35,8 @@ const AIMS: TrialAim[] = ['stronger', 'done', 'feel', 'shorter', 'weight', 'prot
 const LOOK: Record<TrialAim, number> = { stronger: 21, done: 21, feel: 14, shorter: 14, weight: 21, protein: 14, sleep: 14, say: 14 };
 /** eight weeks of every other workout: enough to tell a real pattern from chance 9 times in 10 (docs/patterns.md) */
 const PATTERN_LOOK = 56, PATTERN_DAYS = 4;
+/** a very clear one is over after six; from four on there is a first word, when both sides have enough days */
+const CLEAR_FROM = 42, CLEAR = 0.01, FIRST_WORD = 28;
 const isTrial = (r: AnyRecord): r is TrialItem => r.kind === 'coachItem' && !r.deleted && !!r.trial;
 export const trials = (records: AnyRecord[]): TrialItem[] => records.filter(isTrial).sort((a, b) => byText(a.trial.from, b.trial.from) || a.at - b.at);
 export const openTrials = (records: AnyRecord[]) => trials(records).filter((x) => !x.trial.outcome);
@@ -106,7 +108,7 @@ export function tryStepOut(records: AnyRecord[], thing: string, to: string, when
   if (pattern) {
     const label = testLabel(records, pattern, env.lang), look = addDays(env.today, PATTERN_LOOK);
     if (openTrials(records).some((x) => x.trial.pattern === askKey(pattern.ask))) return { why: 'that is being tested already' };
-    return { ops: keep(records, { aim: 'stronger', change: 'try', label, pattern: askKey(pattern.ask), way: pattern.up ? 'gain' : 'lose', look }, '', env), label: `${env.lang === 'da' ? 'Prøver' : 'Trying'}: ${label}`, says: ` The app compares the workouts with it and without it, and says on ${look} what came of it.` };
+    return { ops: keep(records, { aim: 'stronger', change: 'try', label, pattern: askKey(pattern.ask), way: pattern.up ? 'gain' : 'lose', look }, '', env), label: `${env.lang === 'da' ? 'Prøver' : 'Trying'}: ${label}`, says: ` The app compares the workouts with it and without it, says after some weeks how it looks so far, and by ${look} what came of it.` };
   }
   const m = /^\s*(\p{L}+)\s*:?\s*(.*)$/su.exec(to), aim = AIMS.find((a) => a === m?.[1].toLowerCase()) ?? 'say', rest = aim === 'say' ? to : m![2], n = Number(/\d+(?:[.,]\d+)?/u.exec(rest)?.[0].replace(',', '.'));
   const settings = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted), grams = n || settings?.targets.protein, x = aim === 'stronger' ? findExercise(records, rest) : undefined, r = aim === 'done' || aim === 'shorter' ? findRoutine(records, rest) : undefined;
@@ -163,7 +165,7 @@ export function standing(t: Training, x: Trial, env: Pick<Env, 'now' | 'tz'>): S
     const s = sinceThen(t, ask, up, x.from), [on, off] = up ? s.days : [s.days[1], s.days[0]], more = up ? s.percent : -s.percent, n = (l: 'en' | 'da') => fmtNum(Math.abs(Math.round(more)), l, 0);
     if (Math.min(on, off) < PATTERN_DAYS) return thin(`The log has ${on} days with it and ${off} without: too few to compare.`, `Loggen har ${on} dage med det og ${off} uden, og det er for få at sammenligne.`);
     return {
-      how: not(s.chance <= 0.05 && more >= 1 ? 'worked' : more < 0.75 ? 'not' : 'unclear'),
+      how: gone >= CLEAR_FROM && s.chance <= CLEAR && more >= 1 ? 'worked' : not(s.chance <= 0.05 && more >= 1 ? 'worked' : more < 0.75 ? 'not' : 'unclear'),
       ...(Math.round(more) ? { en: `The lifts were about ${n('en')} % ${more > 0 ? 'better' : 'lower'} on the ${on} days with it than on the ${off} without.`, da: `Løftene var omkring ${n('da')} % ${more > 0 ? 'bedre' : 'lavere'} på de ${on} dage med det end på de ${off} uden.` }
         : { en: `The lifts were the same on the ${on} days with it and the ${off} without.`, da: `Løftene var ens på de ${on} dage med det og de ${off} uden.` }),
     };
@@ -319,6 +321,19 @@ export function verdicts(t: Training, env: Env): Verdict[] {
       default: return [{ id, set, text: `${said} ${counted} ${L('Did it do anything for you?', 'Har det gjort noget for dig?')}` }];
     }
   });
+}
+/** A first word on a pattern being tested, once: which way it points so far, and never as an answer. */
+export function firstWord(t: Training, env: Env): { id: string; text: string } | undefined {
+  const item = openTrials(t.records).find((x) => x.trial.pattern), ask = item && askOf(item.trial.pattern!), gone = item ? diffDays(t.today, item.trial.from) : 0;
+  if (!item || !ask || gone < FIRST_WORD || standing(t, item.trial, env).how !== 'early') return;
+  const da = env.lang === 'da', L = (en: string, d: string) => (da ? d : en), up = item.trial.way !== 'lose', s = sinceThen(t, ask, up, item.trial.from), [on, off] = up ? s.days : [s.days[1], s.days[0]], more = up ? s.percent : -s.percent, n = fmtNum(Math.abs(Math.round(more)), env.lang, 0);
+  const few = Math.min(on, off) < PATTERN_DAYS;
+  if (few && gone < CLEAR_FROM) return;
+  const text = few ? L(`I can only compare ${on} days with it and ${off} without so far, and that is too few to see anything.`, `Jeg kan kun sammenligne ${on} dage med det og ${off} uden indtil nu, og det er for få til at se noget.`)
+    : more >= 1 ? L(`So far it points the same way: your lifts were about ${n} % better on the ${on} days with it than on the ${off} without. It is too early to trust, so keep going.`, `Indtil nu peger det samme vej: dine løft var omkring ${n} % bedre på de ${on} dage med det end på de ${off} uden. Det er for tidligt at stole på, så bliv ved.`)
+    : more <= -1 ? L(`So far it points the other way: your lifts were about ${n} % lower on the ${on} days with it than on the ${off} without. It is too early to drop it, so keep going.`, `Indtil nu peger det den anden vej: dine løft var omkring ${n} % lavere på de ${on} dage med det end på de ${off} uden. Det er for tidligt at droppe det, så bliv ved.`)
+    : L(`So far your lifts are about the same on the ${on} days with it and the ${off} without. It is too early to say, so keep going.`, `Indtil nu er dine løft omtrent ens på de ${on} dage med det og de ${off} uden. Det er for tidligt at sige noget, så bliv ved.`);
+  return { id: `halfway:${item.id}`, text: `${L('A first look at the test', 'Et første kig på testen')} (${item.trial.label}). ${text}` };
 }
 /** The exercises something is being tried for right now: nobody asks why they stand still in the meantime. */
 export const trying = (records: AnyRecord[], today: string) => openTrials(records).filter((x) => x.trial.look > today).map((x) => x.trial);
