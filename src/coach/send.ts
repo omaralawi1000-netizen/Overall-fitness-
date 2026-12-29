@@ -15,6 +15,7 @@ import { isLost, lifeTalk } from './meant-life';
 import { nothingLogged, onlyTalk, saysDont, setInTalk, setTalk } from './meant-sets';
 import { justNow } from './just-now';
 import { oneThing } from './one-thing';
+import { numberedSet, otherWords, tooTwisted } from './other-words';
 import { workoutTalk } from './meant-workout';
 import { localFeel } from './set-feel';
 import { fullSet } from './quick-sets';
@@ -241,17 +242,28 @@ const RIGHTS = new Set(['undo_last', 'undo_set_log', 'fix_food', 'fix_log', 'fix
 /** "undo" or "no, 300 g", and nothing else. */
 export const setsRight = (r: ModelReply | undefined): boolean => !!r?.actions.length && r.actions.every((a) => a.how === 'do' && RIGHTS.has(a.name));
 
-interface LocalOptions { today?: string; tz?: string; noKey?: boolean; mute?: boolean; saidAt?: ReadonlyMap<string, number>; /** a piece of a longer line (meant-around.ts) */ part?: true }
+interface LocalOptions { today?: string; tz?: string; noKey?: boolean; mute?: boolean; saidAt?: ReadonlyMap<string, number>; /** a piece of a longer line (meant-around.ts) */ part?: true; /** not in other words again (other-words.ts) */ asSaid?: true }
 /** The page uses this same read-only decision before asking for a provider key. The exact readers go first; what they can't make
  *  anything of is read once more the way people talk (meant-*.ts). */
 export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions = {}): ModelReply | undefined {
   const r = readHere(e, talk, text, now, lang, o);
   // with a key, a set it is unsure of ("log set 2 that was six this time") is the AI's to read, not a question about 6 kg
+  if (r && !o.noKey && !o.part && !r.actions.length && /^(?:Which set|Hvilket sæt)\?/u.test(r.say)) return;
   return r && !o.noKey && !o.part && r.actions.length === 1 && r.actions[0].how === 'offer' && ['log_set', 'log_sets'].includes(r.actions[0].name) && /(?<!\p{L})(?:that|was|this|det|var|den)(?!\p{L})/iu.test(text) ? undefined : r;
 }
 function readHere(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
   text = skyr(text);
+  const other = !o.asSaid && !talk.untrusted && !talk.met?.open && !privateTurn(text) ? otherWords(text) : undefined, plainer = other && other !== text ? readHere(e, talk, other, now, lang, { ...o, part: true }) : undefined;
+  if (plainer?.actions.length && plainer.actions.every((a) => a.how === 'do' && ['delete_entry', 'undo_last', 'fix_food', 'fix_log', 'fix_sets', 'undo_set_log', 'log_set'].includes(a.name))) return plainer;
+  // without a key nobody can work these out, and a guess would save the wrong thing: it says that it didn't get it
+  if (o.noKey && !plainer?.actions.length && tooTwisted(text)) return;
+  const nth = other && numberedSet(text);
+  if (nth && currentWorkouts(e.allRecords(), now).some((x) => x.state === 'active' || x.state === 'paused')) {
+    // the set he is on, said by its number; anything else is not a new set
+    const own = readHere(e, talk, text, now, lang, { ...o, asSaid: true }), set = own?.actions.length === 1 && own.actions[0].name === 'log_set' ? e.get<'set'>(own.actions[0].setId) : undefined;
+    return set && set.order === nth - 1 ? own : o.noKey ? plainer : undefined;
+  }
   const asked = !talk.openPick && !talk.untrusted && askedYesterday(talk, text, o.today ?? dayKeyAt(now, o.tz ?? deviceTz(), e.all('settings')[0]?.dayStartHour ?? 0));
   // the Coach asked about yesterday: with a key it finishes that itself, without one the day goes along
   if (asked && !o.noKey) return;

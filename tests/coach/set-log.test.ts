@@ -68,7 +68,8 @@ describe('hands-free logging', () => {
     const result = await msg('Bench Press set two: 8 reps at 80 kg');
     expect(result.did[0]?.label).toContain('set 2');
     expect(e.get<'set'>(one)!.done).toBeUndefined();
-    expect((await msg('Bench Press set 2: 8 reps at 85 kg')).did).toEqual([]);
+    // it stands already: the phone overwrites nothing, the AI works out what he means
+    await expect(msg('Bench Press set 2: 8 reps at 85 kg')).rejects.toThrow('Should work offline');
     expect(e.get<'set'>(two)!.done).toMatchObject({ kg: 80, reps: 8 });
   });
 
