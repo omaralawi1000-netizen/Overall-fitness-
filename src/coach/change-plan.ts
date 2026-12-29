@@ -22,6 +22,7 @@ import { consequence, dayWord, sportNamed, sportText, wholeWeek } from '../engin
 import { openDrafts, paired, runs, setsOf } from '../engine/workout';
 import { guideFor, pageNamed, type Page } from './app-guide';
 import { frozen, inApp, inAppStep, SAYS_ITSELF, whichDay } from './in-app';
+import { calendarSays, DAY_CHANGES, needsYes } from './in-app-day';
 import type { ToolSpec } from './look-back';
 import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, dayItems, itemsIn, listed, musclesIn, NOTHING_NEW, numbersOf, type PlanStep, RANGE, timeIn, titleOf, type Tried, unread, WD, weekdays, weightOf } from './plan-words';
 import { DAYS } from './training-facts';
@@ -606,7 +607,7 @@ export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false)
   const run = (input: unknown): string => {
     const says = prepare(input), o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
     if (says.startsWith('READY')) missed = false;
-    else if (says.startsWith('NOT POSSIBLE') && /^(?:y|j)/iu.test(text(o.told)) && !['how', 'open', 'ideas'].includes(text(o.change).toLowerCase())) missed = true;
+    else if (says.startsWith('NOT POSSIBLE') && /^(?:y|j)/iu.test(text(o.told)) && !['how', 'open', 'ideas', 'calendar'].includes(text(o.change).toLowerCase())) missed = true;
     return says;
   };
   const prepare = (input: unknown): string => {
@@ -615,6 +616,7 @@ export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false)
     const change = text(o.change).toLowerCase().replace(/[\s-]+/gu, '_'), thing = text(o.thing) || text(o.exercise) || text(o.routine), mine = inApp(change);
     let s: PlanStep = mine ? { change, routine: '', exercise: thing, to: text(o.to), when: text(o.when) } : { change, routine: text(o.routine), exercise: text(o.exercise) || text(o.thing), to: text(o.to), when: text(o.when), ...(text(o.why) ? { why: text(o.why) } : {}) };
     if (Object.values(s).some((x) => x.length > TOO_LONG)) return 'NOT POSSIBLE: that is too long. Make it in smaller changes.';
+    if (change === 'calendar') { const x = calendarSays(records, `${thing} ${text(o.to)} ${text(o.when)}`, env, 'en', true); return 'why' in x ? `NOT POSSIBLE: ${x.why}.` : x.text; }
     if (change === 'how') return guideFor(`${thing} ${s.to}`);
     if (change === 'open') {
       page = pageNamed(thing || s.to);
@@ -639,16 +641,17 @@ export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false)
     }
     const at = betterOf(steps, s), before = planSteps(records, at < 0 ? steps : steps.slice(0, at), env), now = 'ops' in before ? after(records, before, env.today) : records;
     if (s.change === 'ideas') return ideas(now, s, env);
-    if (steps.some((x) => JSON.stringify(x) === JSON.stringify(s))) return `${NOTHING_NEW}: you prepared exactly that already, and it counts. Write your answer now.`;
+    if (steps.some((x) => JSON.stringify(DAY_CHANGES.has(x.change) ? { ...x, routine: '' } : x) === JSON.stringify(s))) return `${NOTHING_NEW}: you prepared exactly that already, and it counts. Write your answer now.`;
     const put = (x: PlanStep) => (at < 0 ? [...steps, x] : steps.map((y, i) => (i === at ? x : y))), next = planSteps(records, put(s), env);
     if ('why' in next) return next.why.startsWith(NO_CHANGE) ? `${NOTHING_NEW}: ${next.why}. Food, sets, sport, water, weight and sleep are logged with an action of your reply, not here. Write your answer now.` : `NOT POSSIBLE: ${next.why}.${steps.length ? ' What you prepared before stays.' : ' Nothing is prepared.'}`;
     const one = tryStep(now, s, env);
     steps = put({ ...s, ...('made' in one ? one.made : {}) });
+    if (needsYes(steps.at(at < 0 ? -1 : at)!)) told = false;
     if (!/^(?:y|j)/iu.test(text(o.told)) && !(s.change === 'setting' && ORDER.test(said))) told = false;
     const look = next.ops.flatMap((x) => (s.why && x.op === 'create' && x.record.kind === 'coachItem' && x.record.trial ? [x.record.trial.look] : [])).at(-1);
     const saves = told && (!said || saidSo(steps, said));
-    warns ||= 'says' in one && /\balready\b|\?/u.test(one.says ?? '');
-    return `READY: ${'label' in one ? one.label : next.label}.${'says' in one ? one.says ?? '' : ''}${mine ? '' : sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${look ? ` The app looks in ${diffDays(look, env.today) / 7} weeks if it worked: say in a few words that you will.` : ''}${saves && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : saves && !whole(steps) ? ` It is saved with your reply, and the app shows that line with an Undo, so don't say it is done. ${mine ? 'Answer in a sentence, with a figure from above when it helps.' : 'Say what it means for their training, in a sentence or two.'}` : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
+    warns ||= 'says' in one && (DAY_CHANGES.has(s.change) ? !!one.says?.trim() : /\balready\b|\?/u.test(one.says ?? ''));
+    return `READY: ${'label' in one ? one.label : next.label}.${'says' in one ? one.says ?? '' : ''}${mine ? '' : sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${look ? ` The app looks in ${diffDays(look, env.today) / 7} weeks if it worked: say in a few words that you will.` : ''}${saves && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : saves && !whole(steps) ? ` It is saved with your reply, and the app shows that line${s.change === 'wake' ? '' : ' with an Undo'}, so don't say it is done. ${mine ? 'Answer in a sentence, with a figure from above when it helps.' : 'Say what it means for their training, in a sentence or two.'}` : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
   };
   const ready = () => { const made = told && steps.length && !whole(steps) && (!said || saidSo(steps, said)) ? planSteps(records, steps, env) : undefined; return made && 'label' in made ? made.label : ''; };
   return { run, missed: () => missed, ready, alone: () => steps.length === 1 && SAYS_ITSELF.has(steps[0].change) && told && !missed && !warns && !page && !meals.length, steps: () => steps, told: () => told && !whole(steps), left: () => calls < PLAN_LIMITS.calls, page: () => page, meals: () => meals };

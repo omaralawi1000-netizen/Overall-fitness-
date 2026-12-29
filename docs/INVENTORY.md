@@ -183,7 +183,7 @@ has passed its whole test yet; 2 and 10 are the closest.
 - **Missing too: a slip is asked about while he types.** A weigh-in 3 kg off his last week is already kept out of his trend and
   goal (`src/engine/bodyweight.ts`), but nobody tells him. For food there is no check: old Aven noticed one item above 1,500
   kcal, five times his usual amount, and the same thing twice within two minutes. One quiet "82 or 72?", never a stop.
-- **Missing too (Omar, 22 Dec): a reminder after wrestling.** He doesn't wear the watch there, so he types how long it was and how
+- **Missing too (Omar, 22 Dec): a reminder after wrestling** (✓ 29 Dec by asking the Coach; the form for how it went is separate)**.** He doesn't wear the watch there, so he types how long it was and how
   hard, and maybe how tired he is the day after. For whoever builds it: he didn't want a 1 to 10 scale. The Health design asks in three
   words (not seen or approved by him yet): Easy, Normal or Hard after practice, which fit an activity's `intensity` as it is (1 to 3,
   `src/engine/model.ts`), and Fresh, A bit tired or Very tired the next morning, which has no place in the data yet. A skipped answer
@@ -393,11 +393,11 @@ has passed its whole test yet; 2 and 10 are the closest.
          ("we agreed 9 reps; it's been 8, 8, 8, 8"). Here it only asks after the next workout, when he asked it to. All three call this the difference between an assistant and a coach (item 17).
       2. ✓ *The first talk* (item 21): goal, days, sports, gear, one question at a time; and it takes over a program he pastes or photographs. Old Aven had a form.
       3. *Knows his gym and his body:* what each place has, seat and pin, what he hates, what hurts. One truth when he and the watch disagree about a night, and one meaning of "stuck".
-      4. *Reminders on the phone*, set by talking, for a time or after a sport.
+      4. ✓ *Reminders on the phone* (29 Dec, test app only), set by talking, for a time or after a sport.
       5. ✓ when the Coach is opened. *Speaks first:* one line at the right moment, quiet otherwise. On other screens it goes with the Coach's look.
       6. *Knows what he is looking at:* "is this worth doing?" on an exercise, a meal or a chart (old Aven: a long press).
       How he logs food, his words, 24 Dec: "Sometimes tap my usual meal if that's what I ate. Say it out loud, like 500 grams of skyr, 200 grams of blueberries or something like that. And sometimes also take a photo."
-      Later: patterns over months, plans for a tournament or a trip that end by themselves, running plans, the calendar. Left out, all agree: automatic calorie changes, form-checking from video, social feeds.
+      Later: patterns over months, plans for a tournament or a trip that end by themselves, running plans. The calendar: ✓ 29 Dec. Left out, all agree: automatic calorie changes, form-checking from video, social feeds.
 17. **The Coach looks ahead and looks back, quietly** (Claude, eyes). One line on the home, one after a workout, one on
     Sunday. The part worth the most: every change it makes keeps its reason and what it expected, and weeks later the Coach
     compares. "You finished both shorter sessions; the sick Thursday didn't count." It says "too early" or "can't tell" when
@@ -458,7 +458,7 @@ spreadsheet, left and right side logged apart.
 **Wishes from the night of 23 December, written down, not planned yet**
 - Widgets on Health that he can make bigger or smaller, moving as well as the rest.
 - Reminders and his calendar through the Coach ("That would be fucking useful"). Android allows both once he says yes to its
-  question; alarms he made himself mostly can't be changed. He was asked whether to build it, no answer yet.
+  question; alarms he made himself mostly can't be changed. ✓ Built 29 Dec after his yes, test app only (`docs/coach/IN-APP.md`).
 - The bar at the bottom of each screen carries one suggestion from the Coach at a time, by the Coach's own rules, and nothing when there is
   nothing worth saying. Today that bar shows the next useful thing without the Coach. Belongs with 17.
 

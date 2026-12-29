@@ -133,8 +133,8 @@ describe('how a set felt, between two sets', () => {
     }
     // which five o'clock, only today, or something else than training: the Coach reads those
     const a = await app();
-    for (const text of ['remind me to train at 5', 'remind me to train today at 17:30', 'remind me to buy skyr at 17:00', 'remind me after wrestling']) await a.tell(text);
-    expect(a.said).toHaveLength(4);
+    for (const text of ['remind me to train at 5', 'remind me to train today at 17:30', 'remind me after wrestling']) await a.tell(text);
+    expect(a.said).toHaveLength(3);
     expect(a.e.all('settings')[0].trainAt).toBeUndefined();
   });
 });

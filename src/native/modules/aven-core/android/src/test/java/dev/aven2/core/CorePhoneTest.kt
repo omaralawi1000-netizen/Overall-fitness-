@@ -128,7 +128,7 @@ class CorePhoneTest {
     for ((type, field) in listOf(Core::class.java to "store", WorkoutService::class.java to "instance")) type.getDeclaredField(field).apply { isAccessible = true }.let { f ->
       (f.get(null) as? Store)?.close(); f.set(null, null)
     }
-    Remind::class.java.getDeclaredField("armed").apply { isAccessible = true }.set(null, null)
+    for (o in listOf(Remind, Asked)) (o.javaClass.getDeclaredField("alarm").apply { isAccessible = true }.get(null) as OnTheMinute).spent()
     Ring::class.java.getDeclaredField("up").apply { isAccessible = true }.set(null, null)
     Ring::class.java.getDeclaredField("seen").apply { isAccessible = true }.setBoolean(null, false)
     for (f in listOf("pressed", "done")) CoreReceiver::class.java.getDeclaredField(f).apply { isAccessible = true }.set(null, null)
@@ -211,10 +211,10 @@ class CorePhoneTest {
   private fun says(at: LocalDateTime, title: String, lift: Boolean = true) = JSONObject().put("at", at.toString()).put("title", title).put("text", "Time to train.").apply { if (lift) put("lift", true) }
   private fun plan(vararg list: JSONObject) { provider.call("remind", JSONArray(list.toList()).toString(), null); settle() }
   /** The phone sleeps until then, and the alarm goes off. */
-  private fun sleep(until: LocalDateTime, lateMs: Long = 0) {
+  private fun sleep(until: LocalDateTime, lateMs: Long = 0, alarm: String = CoreReceiver.TRAIN) {
     pass(ms(until) - Core.wall() + lateMs)
     alarms().toList().forEach { app.getSystemService(AlarmManager::class.java).cancel(it.operation!!) }
-    CoreReceiver().onReceive(app, Intent(CoreReceiver.TRAIN)); settle()
+    CoreReceiver().onReceive(app, Intent(alarm)); settle()
   }
 
   @Test fun `time to train is said with Aven closed, one alarm at a time, each once`() {
@@ -280,6 +280,67 @@ class CorePhoneTest {
     s.destroy(); sleep(later); assertNull(train())
     // Aven has it now, and says what is still ahead: this one isn't
     call("recorded", JSONObject().put("workoutId", "w1").put("through", 9)); plan(says(at(1440), "Pull")); assertNull(train())
+  }
+
+  // ── what he asked to be reminded of ──
+
+  private fun card(id: String): Notification? = shadowOf(notifications).getNotification(id, Surfaces.ASKED)
+  private fun asks(id: String, at: LocalDateTime, title: String = "Buy skyr") = JSONObject().put("id", id).put("at", at.toString()).put("title", title)
+  private fun after(id: String, min: Int, every: Boolean = false) = JSONObject().put("id", id).put("title", "Stretch").put("after", JSONObject().put("min", min).apply { if (every) put("every", true) })
+  private fun ask(vararg list: JSONObject, lang: String = "en") { provider.call("asked", JSONObject().put("lang", lang).put("list", JSONArray(list.toList())).toString(), null); settle() }
+  private fun wake(until: LocalDateTime, lateMs: Long = 0) = sleep(until, lateMs, CoreReceiver.ASKED)
+  private fun finish(id: String = "w1") { call("tell", JSONObject().put("requestId", "f$id").put("command", "workout.finish").put("source", "lock").put("workoutId", id).put("forRev", 1).put("params", JSONObject())); settle() }
+
+  @Test fun `what he asked for is said at its minute with Aven closed, once, and the next one is set`() {
+    val skyr = at(60); val bins = at(300)
+    ask(asks("a", skyr), asks("b@${bins.toLocalDate()}", bins, "Bins")); assertNull(card("a"))
+    assertEquals(listOf(ms(skyr)), alarms().map { it.triggerAtTime }); assertNotNull("on the minute", alarms().single().alarmClockInfo)
+    wake(skyr)
+    assertEquals("Buy skyr", title(card("a")!!)); assertNull("on time: nothing to add", text(card("a")!!)); assertEquals(Surfaces.CH_ASKED, card("a")!!.channelId); assertEquals(listOf("Done", "In an hour"), labels(card("a")!!))
+    assertEquals(listOf(ms(bins.minusMinutes(75))), alarms().map { it.triggerAtTime })
+    tapOn("a", "Done"); assertNull(card("a")); call("look"); ask(asks("a", skyr), asks("b@${bins.toLocalDate()}", bins, "Bins")); assertNull("said once", card("a"))
+    wake(bins); assertEquals("Bins", title(card("b")!!)); assertEquals(0, alarms().size)
+  }
+  private fun tapOn(id: String, label: String) = shot(card(id)!!.actions.first { it.title == label }.actionIntent)
+
+  @Test fun `in an hour it comes again, unless it was taken off meanwhile`() {
+    val five = at(10); ask(asks("a", five)); wake(five); tapOn("a", "In an hour"); assertNull(card("a"))
+    val six = at(60); assertEquals(listOf(ms(six)), alarms().map { it.triggerAtTime })
+    die(); ask(asks("a", five)); wake(six); assertEquals("Buy skyr", title(card("a")!!))
+    tapOn("a", "In an hour"); ask(); assertEquals(0, alarms().size); wake(at(60)); assertNull(card("a"))
+  }
+
+  @Test fun `made 6 instead of 5, it comes at 6, and the card that is up goes`() {
+    val five = at(10); val six = at(70)
+    ask(asks("a", five)); ask(asks("a", six)); wake(five); assertNull(card("a")); wake(six); assertNotNull(card("a"))
+    ask(asks("a", at(30))); assertNull("another time now", card("a")); wake(at(30)); assertNotNull(card("a"))
+    ask(); assertNull("taken off", card("a"))
+  }
+
+  @Test fun `asked for late, five is not said at six, and a phone that was off says it with its time`() {
+    ask(asks("a", at(-60))); assertNull(card("a")); assertEquals(0, alarms().size)
+    val nine = at(30); ask(asks("a", at(-60)), asks("b", nine, "Call mum"))
+    restart(3 * 3_600_000L); assertEquals("Call mum", title(card("b")!!)); assertTrue(text(card("b")!!)!!.startsWith("This was for ${nine.toLocalTime()}"))
+    val old = at(30); ask(asks("c", old)); restart(26 * 3_600_000L); assertNull("more than a day old", card("c"))
+  }
+
+  @Test fun `after a workout finished on the lock screen, once for that workout`() {
+    ask(after("s", 10)); adopt(); val s = service(); finish(); val then = at(10)
+    assertEquals(listOf(ms(then)), alarms().map { it.triggerAtTime }.filter { it == ms(then) }); s.destroy()
+    // Aven has it in history now, with an end some minutes earlier: still one card, at the time it was set for
+    ask(asks("s@w1", at(-5), "Stretch")); assertNull(card("s")); wake(then); assertEquals("Stretch", title(card("s")!!))
+    tapOn("s", "Done"); ask(asks("s@w1", at(-15), "Stretch")); assertNull(card("s"))
+  }
+  @Test fun `after every workout goes on, and one thrown away is none`() {
+    ask(after("s", 0, every = true)); adopt()
+    call("tell", JSONObject().put("requestId", "x").put("command", "workout.finish").put("source", "screen").put("workoutId", "w1").put("forRev", 1).put("params", JSONObject().put("how", "discarded"))); settle(); assertNull(card("s"))
+    adopt("w2"); finish("w2"); assertNotNull(card("s")); tapOn("s", "Done"); adopt("w3"); finish("w3"); assertNotNull(card("s"))
+  }
+
+  @Test fun `it comes during a workout too, and leaves the workout's own card as it is`() {
+    val at = at(5); ask(asks("a", at, "Tag kyllingen ud"), lang = "da"); adopt(); val s = service(); wake(at)
+    assertEquals("Tag kyllingen ud", title(card("a")!!)); assertEquals(listOf("Færdig", "Om en time"), labels(card("a")!!)); assertNotNull(shown())
+    assertNotEquals(card("a")!!.group, shown()!!.group); s.destroy()
   }
 
   // ── Done, +30 and Skip on the lock screen ──

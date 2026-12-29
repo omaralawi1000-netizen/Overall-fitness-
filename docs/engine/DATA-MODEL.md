@@ -132,6 +132,13 @@ averages skip days not marked complete, or say they're partial.
 **`water`**: `ml`. **`bodyweight`**: `kg` (+ `entered` when typed in lb; `hcId?` and `app?` when it came from Health Connect). **`measurement`**: `part` (waist, chest, hips,
 arm, thigh, neck), `cm` (+ `entered` when typed in inches). All three: `dateOnly?` when only the day is known.
 
+### The day around it
+**`reminder`**: something he asked to be reminded of. `text`, and either `when` ("2026-12-30T17:00", the phone's own clock, wherever he is) with
+`days?` (weekdays, every week from then on), or `after?` (`{ what: 'workout' | a sport, min, every?, ends? }`). `train?`: not a reminder but the time he trains
+that one day. What the phone is to say is worked out from these (`src/engine/reminders.ts`), never stored.
+**`onPhone`**: what Aven put in the phone's calendar or clock. `what` (`event`, `alarm`), `title`, `start`, `end`, `place?`, `days?`, `off?`; for an event it didn't
+make also `eventId` and `was`, so Undo can put it back. Which event it is on this phone stays out of backups (`src/engine/phone.ts`).
+
 ### Health
 **`sleep`**: one night or nap. `start`, `end` (ms), `minutes?`, `deepMin?`, `remMin?`, `lightMin?`, `awakeMin?`,
 `stageList?` (the stages in order: `stage` awake, light, deep, rem or asleep, `at` ms, `min`), `avgHr?` (average heart rate

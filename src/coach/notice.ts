@@ -24,6 +24,7 @@ import { didItHappen, priorities, reviewDue } from '../progress/review';
 import { focusLine, muscleName, setWords } from '../progress/words';
 import { week } from '../progress/week';
 import { quietCheckInTopics } from './check-in';
+import { clashes } from './day-clash';
 import type { Topic } from './first-questions';
 import { isEmpty, type Met, nextQuestion, toAsk } from './first-talk';
 import { firstWeek } from './first-week';
@@ -42,6 +43,8 @@ export interface Notice {
   ask?: Topic;
   /** what came of a change of the Coach's own (worked.ts), kept once it has been said */
   trial?: { id: string; set: Trial };
+  /** what the talk remembers of it, when that is less than the words on the screen */
+  told?: string;
 }
 
 /** What it brought up before. A situation comes back after a while if it is still so; a kind he left without an answer twice stays quiet for a month. */
@@ -111,6 +114,15 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
     // somebody who weighs in every morning was never gone: it is only the training
     const here = [...t.weights.keys(), ...foodByDay(d.records, d.dayStart).keys()].some((x) => diffDays(today, x) <= 3), hi = here ? '' : L('Good to see you. ', 'Godt at se dig. ');
     add(`away:${lastDay}`, L(`${hi}There is no training in your log for ${gone} days.${up}${easier} Are you in, or should the week look different for now?`, `${hi}Der er ingen træning i din log i ${gone} dage.${up}${easier} Er du med, eller skal ugen se anderledes ud lige nu?`));
+  }
+
+  // ── something in their calendar at the time they train ──
+  const clash = open || paused || !env.events ? undefined : clashes(d.records, env.events, env, 3).find((c) => c.step && c.item.routine && can([c.step]));
+  if (clash) {
+    const { step: way, name, day, event } = clash, when = way!.change === 'train_at' ? L(`Should I move training to ${way!.to} that day?`, `Skal jeg flytte træningen til kl. ${way!.to} den dag?`) : L(`Should I move it to ${onDay(d, way!.to).replace(/^on /u, '')}?`, `Skal jeg flytte det til ${onDay(d, way!.to).replace(/^på /u, '')}?`);
+    const line = (what: [string, string]) => { const x = L(`${onDay(d, day)} you have ${what[0]} at ${event.start.slice(0, 10) === day ? event.start.slice(11) : clash.from.slice(11)}, when you usually do ${name}. ${when}`, `${onDay(d, day)} har du ${what[1]} kl. ${event.start.slice(0, 10) === day ? event.start.slice(11) : clash.from.slice(11)}, hvor du plejer at lave ${name}. ${when}`); return x[0].toUpperCase() + x.slice(1); };
+    const title = event.title.replace(/\s+/gu, ' ').trim().slice(0, 60);
+    out.push({ id: `clash:${day}:${event.id}`, text: line(title ? [`“${title}”`, `“${title}”`] : ['something', 'noget']), told: line(['something in your calendar', 'noget i kalenderen']), steps: [way!] });
   }
 
   // ── planned, and nothing logged for it ──

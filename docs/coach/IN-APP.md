@@ -412,7 +412,20 @@ One time a day, set by asking ("remind me to train at 17:30", also without inter
 - **A sport with a time** is said an hour before it starts, when that is earlier than his own time.
 - **"Remind me to train" without a time:** an hour before he usually starts.
 - **It keeps quiet** during a workout, in a break, on a day moved or cleared, and when the phone was off until two hours too late. Starting the workout takes the card away.
-- Other reminders ("remind me to buy skyr") are not in it: Omar was asked, no answer yet.
+- Other reminders ("remind me to buy skyr") are the next section.
+
+## Reminders, alarms and the calendar (29 Dec)
+Omar: "We can make calendars. You can add to calendars, reminders, alarms." All by asking the Coach, in Danish or English; no new screen. The rules are in `src/coach/in-app-day.ts` (tool `do_in_app`: remind, reminder, wake, calendar, event, event_change, event_off, train_at).
+- **Which one:** "remind me to buy skyr at 5" is a reminder, "wake me at 7" an alarm in the phone's own clock, "put wrestling in my calendar on Friday" an event. Each keeps his words short.
+- **A time that can mean two things is asked about** ("Do you mean 08:00 or 20:00?"). When only one of them makes sense (one has passed, or it is about waking) it is taken, and the answer says the time.
+- **Reminders** come once, on weekdays, or after something: "after my workout" counts from Finish, "10 min after wrestling" from when wrestling usually ends (its time in the week and how long the last ten took), or from the end he names. "Make it 6", "no, friday" and "delete it" are about the newest. The phone says them itself (`Asked.kt`): on the minute, with Done and "In an hour". Was the phone off, it comes late with the time it was for, up to a day. Two months ahead are kept there, so without Aven being opened for two months they stop.
+- **An alarm** goes into the phone's clock app and can only be changed or turned off there: Android gives no app that right. So there is no Undo, another time is a second alarm, and the Coach says so. It takes the next 24 hours or weekdays, never a date; for a date a reminder the evening before is offered.
+- **The calendar** is asked for the first time it is needed. An event Aven made can be changed, moved and undone. One it didn't make only behind a button he taps, and Undo puts it back as it was; not one of a series, one with guests, or one he can only read. Aven never adds people, so no invitations go out.
+- **Private:** the Coach reads the calendar only when the question needs it and only for the days asked about. What was in it isn't kept in the talk, a thumbs-down, a log or a backup. Without a key it stays on the phone.
+- **A clash** between an event and training is one suggestion on a button (`day-clash.ts`): that morning or later that evening, else a free day beside it. It is said when he adds the event, when he asks about those days, or once when he opens the Coach, if the calendar was already allowed. Nothing moves by itself. A sport can't be moved by him, so there it only offers to take it off that day.
+- **Done is what the phone has:** the event and the alarm are looked up on the phone after they are set; if they aren't there, he hears that and nothing is kept.
+- **Without a key** the short clear lines work (`local-day.ts`): remind, wake, "what have I got tomorrow", "add X to my calendar friday at 10", "what reminders do I have", and the follow-ups. The rest needs the Coach.
+- **Checked:** by code tests, a pretend phone, and a Claude helper playing the Coach through 31 rambling messages in 9 talks. Not on a phone, and not with the real Coach.
 
 ## Did it work? (24 Dec)
 A change made for a reason is looked at again weeks later, and the Coach says what came of it (`src/coach/worked.ts`).

@@ -27,10 +27,13 @@ const minutes = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock
 const pad = (n: number) => String(n).padStart(2, '0');
 const clockOf = (min: number) => `${pad(Math.floor(min / 60) % 24)}:${pad(min % 60)}`;
 
+/** "Thursday I train at nine": the days with a time of their own. */
+export const trainTimes = (records: AnyRecord[]): Map<string, string> => new Map(records.flatMap((r) => (r.kind === 'reminder' && !r.deleted && r.train && r.when ? [[r.when.slice(0, 10), r.when.slice(11)] as const] : [])));
+
 /** Every reminder from today on, today's earlier ones too: as long as one is on the list, its training is still ahead. */
 export function trainReminders(records: AnyRecord[], o: { now: number; tz: string; lang: 'en' | 'da' }): TrainReminder[] {
-  const settings = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted), trainAt = settings?.trainAt;
-  if (!trainAt) return [];
+  const settings = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted), trainAt = settings?.trainAt, thatDay = trainTimes(records);
+  if (!settings || (!trainAt && !thatDay.size)) return [];
   const start = settings.dayStartHour, today = dayKeyAt(o.now, o.tz, start), da = o.lang === 'da';
   const sessions = records.filter((r): r is Session => r.kind === 'session' && !r.deleted && r.state === 'finished');
   const inTurn = nextInRotation(records), plan = records.find((r): r is Plan => r.kind === 'plan' && !r.deleted);
@@ -46,8 +49,12 @@ export function trainReminders(records: AnyRecord[], o: { now: number; tz: strin
   for (const d of days) {
     const ahead: Pick<PlannedItem, 'routine' | 'sport' | 'time'>[] = d.items.filter((i) => toCome(i) && !sooner.has(i));
     if (inTurn && !['paused', 'off', 'now'].includes(d.state) && !d.items.some((i) => i.routine && i.from !== 'rotation') && due(d.day)) ahead.unshift({ routine: inTurn });
-    const at = new Map<number, typeof ahead>();
+    const at = new Map<number, typeof ahead>(), moved = thatDay.get(d.day);
+    if (!trainAt && !moved) continue;
     for (const i of ahead) {
+      // they train at another time that day: an hour before it, and not at the usual time too
+      if (moved && !i.time) { const t = into(moved), when = Math.max(t - BEFORE_MIN, Math.min(t, NOT_BEFORE - start * 60)); at.set(when, [...(at.get(when) ?? []), i]); continue; }
+      if (!trainAt) continue;
       const own = i.time === undefined ? undefined : into(i.time) - BEFORE_MIN;
       // at their time or, when that would be too late for it, an hour before; what is too early for both is left alone
       const when = own === undefined || own >= into(trainAt) ? into(trainAt) : own;

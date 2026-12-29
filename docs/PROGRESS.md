@@ -1,5 +1,11 @@
 # Progress
 
+## Session: calendar, reminders and alarms (29 Dec 2026; branch `claude/project-thread-4lden4`, on top of the test app's branch)
+Omar: "We can make calendars. You can add to calendars, reminders, alarms." The Coach sets reminders and alarms, reads and adds to his calendar, and offers one way out when an event and training clash. How it works: `docs/coach/IN-APP.md`, "Reminders, alarms and the calendar".
+- **Not in it, on purpose:** the watch, sharing from other apps, a list on a screen (ask "what reminders do I have").
+- **Not done:** on a phone (`docs/native-app.md`, step 60), and with the real Coach (no paid test).
+- **Next:** into the test app.
+
 ## Session: what can I eat now (29 Dec 2026; branch `claude/project-thread-w5oq2n`, on top of the test app's branch)
 Omar: "What can I eat right now? … That should be in." The Coach decides the meals, the app counts them, one tap logs one. How it works: `docs/coach/IN-APP.md`, "What can I eat now".
 - **Not done:** on a phone, and with the real Coach (no paid test).

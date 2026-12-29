@@ -341,6 +341,36 @@ export interface CoachItem extends Envelope {
   trial?: Trial;
 }
 
+// ── The day around the training ───────────────────────────
+
+/** Something they asked the phone to remind them of (reminders.ts). Times are the phone's own clock, "2026-12-30T17:00". */
+export interface Reminder extends Envelope {
+  kind: 'reminder';
+  text: string;
+  /** when it comes; with `days` every week from there on, at that time of day */
+  when?: string;
+  /** 0 = Sunday */
+  days?: number[];
+  /** instead of a time: so long after a workout is finished, or after a sport that stands in the week */
+  after?: { what: 'workout' | ActivityType; min: number; /** each time, not only the next */ every?: true; /** a sport without a time in the week: when it usually ends */ ends?: string };
+  /** no reminder of its own: they train at `when` that day, so "time to train" comes for that */
+  train?: true;
+}
+/** A calendar event as the phone has it. All day: `start` and `end` are days, the last one included. */
+export interface EventData { title: string; start: string; end: string; place?: string }
+/** What the Coach put in the phone's calendar or clock, or changed there (phone.ts keeps the two in step). */
+export interface OnPhone extends Envelope, EventData {
+  kind: 'onPhone';
+  what: 'event' | 'alarm';
+  /** an alarm on these weekdays */
+  days?: number[];
+  /** an event Aven didn't make: its id on that phone, and how it was, so Undo can put it back */
+  eventId?: string;
+  was?: EventData;
+  /** taken out of the calendar */
+  off?: true;
+}
+
 // ── Settings ──────────────────────────────────────────────
 
 export interface Settings extends Envelope {
@@ -365,10 +395,10 @@ export interface Settings extends Envelope {
 }
 
 export type AnyRecord = Session | Slot | WorkSet | CustomExercise | Activity | Routine | Plan | FoodLog | DayNote | Water | Bodyweight
-  | Measurement | Sleep | HealthDay | MemoryCard | CoachItem | Settings | FoodItem;
+  | Measurement | Sleep | HealthDay | MemoryCard | CoachItem | Settings | FoodItem | Reminder | OnPhone;
 export type Kind = AnyRecord['kind'];
 export const KINDS: readonly Kind[] = ['session', 'slot', 'set', 'exercise', 'activity', 'routine', 'plan', 'food', 'dayNote', 'water',
-  'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings', 'foodItem'];
+  'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings', 'foodItem', 'reminder', 'onPhone'];
 export type RecordOf<K extends Kind> = Extract<AnyRecord, { kind: K }>;
 
 // ── The action log ────────────────────────────────────────

@@ -19,6 +19,7 @@ object Words {
     "workout" to ("Workout" to "Træning"), "of" to ("of" to "af"), "sets" to ("sets" to "sæt"),
     "again" to ("Still resting?" to "Stadig pause?"), "still" to ("Still training?" to "Stadig i gang?"), "finishIt" to ("Finish the workout?" to "Vil du afslutte træningen?"),
     "finish" to ("Finish" to "Afslut"), "saved" to ("Workout saved" to "Træningen er gemt"),
+    "inHour" to ("In an hour" to "Om en time"), "wasFor" to ("This was for" to "Den var til kl."), "yesterday" to ("yesterday" to "i går"),
   )
 
   fun lang(state: JSONObject) = state.optString("lang", "en")

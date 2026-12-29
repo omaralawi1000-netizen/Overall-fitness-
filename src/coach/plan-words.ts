@@ -4,6 +4,7 @@
  */
 import { CATALOG, type CatalogExercise } from '../engine/data/exercises';
 import type { AnyRecord, CustomExercise, Routine, RoutineItem } from '../engine/model';
+import type { DayEvent } from '../engine/phone';
 import { matchExercises, SURE, TIE } from '../engine/parse/workout';
 import type { Op } from '../engine/plan';
 import { type ItemNumbers, MUSCLE_WORDS, newItem } from '../engine/routines';
@@ -20,7 +21,7 @@ export const NOTHING_NEW = 'NOTHING NEW';
 /** One call of a tool, as the model wrote it. Replayed from these on the records of the moment it is saved. */
 export interface PlanStep { change: string; routine: string; exercise: string; to: string; when: string; /** what it should do, and why: looked back at weeks later (worked.ts) */ why?: string }
 export type Lang = 'en' | 'da';
-export interface Env { today: string; now: number; tz: string; lang: Lang; /** this phone doesn't let Aven send notifications (yet): no reminder can come */ mute?: boolean }
+export interface Env { today: string; now: number; tz: string; lang: Lang; /** this phone doesn't let Aven send notifications (yet): no reminder can come */ mute?: boolean; /** what is in their calendar, read for this message only (in-app-day.ts `readyFor`) */ events?: DayEvent[]; /** Aven may not read it */ noCalendar?: boolean; /** false: no phone here, so no calendar and no clock */ phone?: boolean }
 /** `made`: what the step chose by itself (a stand-in, which Push), written into it so a later replay chooses the same.
  *  `says`: more for the model to know, never shown. */
 export type Tried = { ops: Op[]; label: string; made?: Partial<PlanStep>; says?: string } | { why: string };

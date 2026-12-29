@@ -12,6 +12,7 @@
  * Plain-words rules: docs/engine/DATA-MODEL.md §4–6.
  */
 import { CHECKED, SCHEMA, WATCHED, type Action, type AnyRecord, type Kind, type RecordOf, type Source } from './model';
+import type { Phone } from './phone';
 import { doneOnSwapped, EngineError, heldBack, neededSince, planOps, planUndo, type Conflict, type Ctx, type Op, type Planned } from './plan';
 import { deviceTz } from './time';
 import { newId } from './util';
@@ -126,6 +127,8 @@ export class Engine {
   private seen = -1;
   /** the database was written by a newer Aven 2: read it, never write it */
   readOnly = false;
+  /** the calendar and the clock of the phone this runs on (phone.ts); none on the web page and in the preview */
+  phone?: Phone;
 
   private constructor(private db: Store, private now: () => number, private tz: () => string, private historySize: number) {}
 

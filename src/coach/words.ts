@@ -87,7 +87,7 @@ export function dotsAtEnds(text: string, gone: readonly number[], lines: readonl
 }
 
 /** The button to a page of the app (in-app.ts `open`), or to the phone's own settings. */
-export const openLabel = (page: Page | 'phone', lang: 'en' | 'da') => page === 'phone' ? (lang === 'da' ? 'Åbn telefonens indstillinger' : 'Open the phone’s settings') : `${lang === 'da' ? 'Åbn' : 'Open'} ${PAGES[page][lang === 'da' ? 1 : 0]}`;
+export const openLabel = (page: Page | 'phone' | 'clock', lang: 'en' | 'da') => page === 'clock' ? (lang === 'da' ? 'Åbn uret' : 'Open the clock') : page === 'phone' ? (lang === 'da' ? 'Åbn telefonens indstillinger' : 'Open the phone’s settings') : `${lang === 'da' ? 'Åbn' : 'Open'} ${PAGES[page][lang === 'da' ? 1 : 0]}`;
 
 /** The greeting: the time of day, and the first name in the data if there is one. */
 export function greeting(lang: 'en' | 'da', hour: number, fullName?: string) {

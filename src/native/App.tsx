@@ -12,6 +12,7 @@ import { CoachLayer } from './coach/CoachScreen';
 import { keepCatchingUp } from './coach/session';
 import { useAutoBackup } from './data/autoBackup';
 import { useLiveWorkout } from './data/liveWorkout';
+import { useAsked } from './data/asked';
 import { useTrainReminder } from './data/trainReminder';
 import { useProofRunner } from './data/proofRunner';
 import { useWatch } from './data/watch';
@@ -43,6 +44,8 @@ export default function App() {
   useLiveWorkout();
   // "Time to train", once a time is set (src/native/data/trainReminder.ts)
   useTrainReminder();
+  // "remind me to buy skyr at 5", and what stands in the calendar (src/native/data/asked.ts)
+  useAsked();
   // the watch's numbers in, weight and food out, once it is connected (src/native/data/watch.ts)
   useWatch();
   // a food line said to the Coach without internet is logged once there is some (src/native/coach/session.ts)

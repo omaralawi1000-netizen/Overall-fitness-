@@ -24,6 +24,8 @@ import { logOnlyFoods, usualFoods } from '../food/recent';
 import { foodAnywhere, saidCooked } from '../food/sure';
 import type { Food } from '../food/types';
 import { planStamp, planSteps } from './change-plan';
+import { notDone } from './in-app-day';
+import { settled } from '../engine/phone';
 import type { PlanStep } from './plan-words';
 import { forgetReason, targetTrial } from './worked';
 import { routineOn } from './training-facts';
@@ -815,7 +817,9 @@ export async function savedReceipt(e: Engine, actionId: string): Promise<{ did: 
     });
   });
   const foodId = a.type === 'coach.log_food' ? a.changes.find(ch => ch.kind === 'food')?.id : undefined;
-  return there ? { did: { actionId, label: a.label, undo: true, ...(foodId ? { foodId } : {}) } } : { failed: 'this change was replaced by a later one' };
+  // an event or an alarm is there when the phone has it; else the change is taken back and this says why
+  const why = there && a.changes.some((c) => c.kind === 'onPhone') ? await settled(e, actionId) : undefined;
+  return why ? { failed: notDone(why) } : there ? { did: { actionId, label: a.label, undo: true, ...(foodId ? { foodId } : {}) } } : { failed: 'this change was replaced by a later one' };
 }
 
 /**
@@ -844,6 +848,8 @@ export async function apply(e: Engine, c: Extract<Checked, { ok: true }>, action
     return (await savedReceipt(e, actionId)) ?? { failed: 'the change is not there after saving' };
   }
   if (fresh.proposal.name === 'undo_last') {
+    const back = (await e.storedChange(fresh.proposal.actionId))?.action.changes;
+    if (back?.length && back.every((x) => x.kind === 'onPhone' && x.after.what === 'alarm')) return { failed: notDone('clock') };
     const undone = await e.undo(fresh.proposal.actionId, { id: actionId, source: o.source ?? 'coach' });
     if (undone.status !== 'saved' && undone.status !== 'duplicate') return { failed: undone.status === 'conflict' ? 'it changed since' : 'it could not be undone' };
     const receipt = await savedReceipt(e, actionId);

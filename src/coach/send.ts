@@ -54,6 +54,9 @@ import { whatToEat } from './eat-now';
 import { askText, firstTalkNote, metAfter, type Met } from './first-talk';
 import { localFirstTalk } from './local-first-talk';
 import { IN_APP_TOOL, inAppNote } from './in-app';
+import { keptOf, readyFor } from './in-app-day';
+import { localDay } from './local-day';
+import type { Env } from './plan-words';
 import { dated, LOOK_BACK_TOOL, LOOK_LIMITS, lookBack, lookedKcal, lookedNumbers, lookNote, looksAtToday, type ToolSpec } from './look-back';
 import type { Past } from './history';
 import { photoNote, takenEarlier, type Photo } from './photo';
@@ -73,7 +76,7 @@ export interface TurnTools {
   /** their own records (look-back.ts): `run` does one look, at once and on the phone, and returns what the Coach reads */
   look?: { tool: ToolSpec; note: string; run: (input: unknown) => string; left: () => boolean };
   /** the Coach's hands, the plan (change-plan.ts) and the rest of the app (in-app.ts): tried on a copy at once, saved only after the answer */
-  plan?: { tools: ToolSpec[]; note: string; run: (tool: string, input: unknown) => string; left: () => boolean; /** one clear order and it is ready: no second answer is needed for words around it */ enough?: () => boolean };
+  plan?: { tools: ToolSpec[]; note: string; run: (tool: string, input: unknown) => string; left: () => boolean; /** one clear order and it is ready: no second answer is needed for words around it */ enough?: () => boolean; /** what the phone has to be asked first: the calendar, notifications */ ready?: (input: unknown) => Promise<void> | undefined };
   /** web search on this turn: `run` does one search and returns what the Coach reads; `left` says whether one more may go */
   search?: { note: string; run: (query: string, deep?: boolean, fresh?: boolean) => Promise<string>; left: () => boolean };
 }
@@ -259,7 +262,7 @@ const RIGHTS = new Set(['undo_last', 'undo_set_log', 'fix_food', 'fix_log', 'fix
 /** "undo" or "no, 300 g", and nothing else. */
 export const setsRight = (r: ModelReply | undefined): boolean => !!r?.actions.length && r.actions.every((a) => a.how === 'do' && RIGHTS.has(a.name));
 
-interface LocalOptions { today?: string; tz?: string; noKey?: boolean; mute?: boolean; saidAt?: ReadonlyMap<string, number>; /** a piece of a longer line (meant-around.ts) */ part?: true; /** not in other words again (other-words.ts) */ asSaid?: true }
+interface LocalOptions { day?: Pick<Env, 'events' | 'noCalendar'>; today?: string; tz?: string; noKey?: boolean; mute?: boolean; saidAt?: ReadonlyMap<string, number>; /** a piece of a longer line (meant-around.ts) */ part?: true; /** not in other words again (other-words.ts) */ asSaid?: true }
 /** The page uses this same read-only decision before asking for a provider key. The exact readers go first; what they can't make
  *  anything of is read once more the way people talk (meant-*.ts). */
 export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions = {}): ModelReply | undefined {
@@ -285,6 +288,11 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
 }
 function readHere(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
+  // "remind me to buy skyr at 5" is that and nothing else: before anyone sees food in it
+  if (!o.part && !talk.untrusted && !talk.met?.open && !privateTurn(text)) {
+    const tz = o.tz ?? deviceTz(), day = localDay({ e, talk, now, tz, lang, today: o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0), noKey: !!o.noKey, mute: o.mute, day: o.day }, text);
+    if (day) return day;
+  }
   // "what can I eat?" with nobody to think along: something they eat already
   if (o.noKey && !o.part && !talk.untrusted && !talk.met?.open && !privateTurn(text)) {
     const tz = o.tz ?? deviceTz(), food = whatToEat(e.allRecords(), text, mealsNow(talk, now), { today: o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0), now, tz, lang });
@@ -325,7 +333,7 @@ function readHere(e: Engine, talk: Talk, text: string, now: number, lang: CoachL
   }
   if (talk.untrusted || talk.met?.open || privateTurn(text) || saysDont(text)) return exactReply(e, talk, text, now, lang, o);
   const tz = o.tz ?? deviceTz(), today = o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0);
-  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
+  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}), ...(o.day ? { day: o.day } : {}) };
   // in a workout "log a banana" is a banana, and "log it, and a banana" is the set and the banana
   const beside = onlyTalk(text) ? undefined : besidesSets(c, text, { exact: (w) => exactReply(e, talk, w, now, lang, o), whole: (w) => localCoachReply(e, talk, w, now, lang, o) });
   if (beside?.reply) return beside.reply;
@@ -383,7 +391,7 @@ function exactReply(e: Engine, talk: Talk, text: string, now: number, lang: Coac
     : !talk.untrusted && measurement?.name === 'log_water' && when.day ? waterQuestion(records, measurement.ml, when.day, text, lang) : undefined;
   if (odd) return odd;
   if (measurement && when.day) return { say: lang === 'da' ? 'Logget.' : 'Logged.', actions: [{ how: 'do', ...measurement, day: when.day }] };
-  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
+  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}), ...(o.day ? { day: o.day } : {}) };
   const spoken = talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse();
   // his own words about the entry just made, so a page in the talk changes nothing here
   // an amount after a question or an offer answers that, so the model reads it
@@ -479,6 +487,10 @@ export interface SendOptions {
   screen?: string;
   /** this phone doesn't let Aven send notifications (yet), so no reminder can come */
   mute?: boolean;
+  /** Android's own question about notifications, for a reminder asked for in this message */
+  askNotify?: () => Promise<boolean>;
+  /** the calendar, read already because the line asks for it (local-day.ts) */
+  day?: Pick<Env, 'events' | 'noCalendar'>;
   signal?: AbortSignal;
   /** which model per tier and the qualified list: brains.ts by default; tests pass their own */
   brains?: Record<Tier, string>;
@@ -586,7 +598,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const lang = turnLanguage(text, o.lang, before);
   const plain = !(o.attachment || o.photo?.fresh || o.notice || o.forceTier);
   let local = o.dropped ? { say: lang === 'da' ? 'Okay, den springer jeg over.' : 'Okay, I’ll leave that one out.', actions: [] }
-    : plain ? localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey, mute: o.mute, ...(o.saidAt ? { saidAt: o.saidAt } : {}) }) : undefined;
+    : plain ? localCoachReply(e, talk, text, o.now, lang, { today: sheet.now.day, tz: o.tz, noKey: o.noKey, mute: o.mute, ...(o.saidAt ? { saidAt: o.saidAt } : {}), ...(o.day ? { day: o.day } : {}) }) : undefined;
   let usd = 0, ms = 0;
 
   // ── food the phone can't read for sure: a silent helper's short question first, the Coach's whole rulebook only if it passes ──
@@ -610,7 +622,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
 
   // ── their own records: the Coach judges whether FACTS are enough (look-back.ts) ──
   // never a guest, who has no claim on them, nor when the app speaks first: that is about today
-  const looks: string[] = [], plans: string[] = [], lookedFor = new Set<string>();
+  const looks: string[] = [], plans: string[] = [], shy: string[] = [], lookedFor = new Set<string>();
   const recordsRead = () => [...looks, ...plans].join('\n\n');
   const lookRoom = () => LOOK_LIMITS.turnChars - looks.join('\n\n').length;
   // a second look at today, or the same look again, brings nothing new: then it answers (22 Dec: "add 250 ml more" took five calls)
@@ -629,9 +641,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
       return found;
     },
   };
-  const planEnv = { today: sheet.now.day, now: o.now, tz: o.tz, lang, ...(o.mute ? { mute: true } : {}) };
+  const planEnv: Env = { ...o.day, today: sheet.now.day, now: o.now, tz: o.tz, lang, ...(o.mute ? { mute: true } : {}), phone: !!e.phone };
   const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), firstNote = look ? firstTalkNote(requestRecords, talk.met, sheet.now.day) : '', planText = look ? [firstNote, planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv), trialNote(requestRecords, planEnv), patternNote(requestRecords, planEnv), mealsNote(talk, o.now)].filter(Boolean).join('\n\n') : '';
-  const plan: TurnTools['plan'] = desk && { tools: [CHANGE_PLAN_TOOL, IN_APP_TOOL], note: planText, left: desk.left, run: (tool, input) => { const says = still(() => desk.run(input)); plans.push(`${tool} ${JSON.stringify(input)}: ${says}`); const ready = still(() => desk.ready()); if (ready && !ready.startsWith('NOT POSSIBLE')) o.onFoods?.([ready]); return says; },
+  const plan: TurnTools['plan'] = desk && { tools: [CHANGE_PLAN_TOOL, IN_APP_TOOL], note: planText, left: desk.left, ready: (input) => readyFor(input, planEnv, e.phone, o.askNotify),
+    run: (tool, input) => { const says = still(() => desk.run(input)); plans.push(keptOf(tool, input, says)); shy.push(says); const made = still(() => desk.ready()); if (made && !made.startsWith('NOT POSSIBLE')) o.onFoods?.([made]); return says; },
     enough: () => desk.alone() && !firstNote && !talk.untrusted && !o.attachment && !o.notice && !o.photo && !text.includes('?') && oneThing(text) };
   /** what the tool prepared, as an action like any other: at once when they told it to, else behind the button */
   const withPlan = (reply: ModelReply): ModelReply => {
@@ -640,10 +653,14 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     const waiting = accepts(text) && !untrustedBefore ? talk.pending.find((x) => x.proposal.name === 'change_plan') : undefined;
     if (waiting) return { ...r, actions: [{ how: 'do', ...waiting.proposal }, ...r.actions] };
     const made = steps.length ? planSteps(requestRecords, steps, planEnv) : undefined;
-    return made && 'ops' in made ? { ...r, actions: [{ how: desk!.told() ? 'do' : 'offer', name: 'change_plan', steps, stamp: planStamp(requestRecords, made.ops) }, ...r.actions] } : r;
+    if (!made || !('ops' in made)) return r;
+    // an alarm has no Undo, so it is a change of its own beside what has one
+    const told = desk!.told(), wakes = told ? steps.filter((s) => s.change === 'wake') : [], parts = wakes.length && wakes.length < steps.length ? [steps.filter((s) => s.change !== 'wake'), wakes] : [steps];
+    const each = parts.flatMap((x) => { const m = parts.length > 1 ? planSteps(requestRecords, x, planEnv) : made; return 'ops' in m ? [{ how: told ? 'do' as const : 'offer' as const, name: 'change_plan' as const, steps: x, stamp: planStamp(requestRecords, m.ops) }] : []; });
+    return { ...r, actions: [...each, ...r.actions] };
   };
   /** every figure of theirs the answer may use: the fact sheet's, and what was read in the records */
-  const nums = () => [...sheetNumbers(sheet), ...lookedNumbers([planText, lookedIn(before, recordsRead())].join('\n'))];
+  const nums = () => [...sheetNumbers(sheet), ...lookedNumbers([planText, lookedIn(before, recordsRead()), ...shy].join('\n'))];
 
   // ── web search: his words ask, or the Coach may judge (the daily cap allows it) ──
   // never on a reply the phone made itself, nor on words he asked to keep out of history
@@ -864,7 +881,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const acts = (r: ModelReply) => numbersIn(JSON.stringify([r.actions, desk?.steps() ?? []]));
   const ordered = !untrusted && (ordersIt(text) || !!desk?.missed());
   const nothingDone = !local && !reply.actions.length && !desk?.steps().length && !desk?.page() && !desk?.meals().length && !reply.brokenDo?.length && !accepts(text) && !untrusted && reply.ask !== 'done' && !aboutSaved(text) && (tells('log_food', text) || ordered);
-  const ctx: SlipContext = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')), acts: acts(reply), ...(ev1 || o.photo ? { sourced: true } : {}), ...(!text.includes('?') && !untrusted && (desk?.told() && desk.steps().length || keep(reply).length) ? { told: true } : {}), ...(nothingDone ? { unsaved: { ordered, claims: (say: string) => claimsDone(say, talk.lastDid.length > 0).length > 0, ownsUp } } : {}) };
+  const ctx: SlipContext = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead()), ...shy].filter(Boolean).join('\n\n')), acts: acts(reply), ...(ev1 || o.photo ? { sourced: true } : {}), ...(!text.includes('?') && !untrusted && (desk?.told() && desk.steps().length || keep(reply).length) ? { told: true } : {}), ...(nothingDone ? { unsaved: { ordered, claims: (say: string) => claimsDone(say, talk.lastDid.length > 0).length > 0, ownsUp } } : {}) };
   let retryReply: ModelReply | undefined;
   // the retry is the same request with the reason on its last turn, so the playbook cards stay (as in the exam); a turn that
   // searched keeps its passages and doesn't search again, but may still look in their records. An answer checked against its sources isn't asked where its figures
@@ -876,7 +893,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     usd += again.usd; ms += again.ms;
     // a figure of theirs it had made up, looked up this time: the check and the kept turn know it too
     if (recordsRead().length > read) {
-      ctx.looked = checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')).looked;
+      ctx.looked = checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead()), ...shy].filter(Boolean).join('\n\n')).looked;
       convo = [...convo.slice(0, -1), { ...convo.at(-1)!, looked: recordsRead() }];
     }
     if (again.reply) { const ev = evidence(again.reply) ?? ev1; retryReply = ev ? check(again.reply, ev) : again.reply; }

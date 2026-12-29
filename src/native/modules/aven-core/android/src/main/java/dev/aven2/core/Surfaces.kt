@@ -27,6 +27,8 @@ object Surfaces {
   const val ALERT = 2
   const val SAVED = 3
   const val TRAIN = 4
+  /** Each with its reminder's id as its tag, so they stand side by side. */
+  const val ASKED = 5
   /** Android keeps a channel as first made, so a change to it needs a new id (the first, "aven.workout", was a quiet one). */
   const val CH_WORKOUT = "aven.workout.2"
   /** Where the workout waits while the rest-over alert is up. Android folds two alerting notifications of one app into a
@@ -39,6 +41,8 @@ object Surfaces {
   const val CH_AGAIN = "aven.rest-missed.alarm"
   /** Time to train: an ordinary notification with the phone's own sound, to switch off by itself in its settings. */
   const val CH_TRAIN = "aven.train"
+  /** What he asked to be reminded of. */
+  const val CH_ASKED = "aven.reminders"
   fun channel(step: Int) = if (step == Nudge.OVER) CH_ALERT else CH_AGAIN
 
   /** Rest over, long enough to feel through a pocket (old Aven's own pattern). */
@@ -67,6 +71,7 @@ object Surfaces {
       })
     if (nm.getNotificationChannel(CH_TRAIN) == null) nm.createNotificationChannel(
       NotificationChannel(CH_TRAIN, "Time to train", NotificationManager.IMPORTANCE_HIGH).apply { lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
+    if (nm.getNotificationChannel(CH_ASKED) == null) nm.createNotificationChannel(NotificationChannel(CH_ASKED, "Your reminders", NotificationManager.IMPORTANCE_HIGH))
     nm.deleteNotificationChannel("aven.workout")
     for ((id, name, buzz) in listOf(Triple(CH_ALERT, "Rest over", REST_BUZZ), Triple(CH_AGAIN, "Reminder when you missed it", AGAIN_BUZZ)))
       if (nm.getNotificationChannel(id) == null) nm.createNotificationChannel(NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
@@ -275,6 +280,16 @@ object Surfaces {
   fun train(context: Context, title: String, text: String): Notification =
     ownMoment(base(context, CH_TRAIN)).setCategory(Notification.CATEGORY_REMINDER).setContentTitle(title).setContentText(text)
       .setAutoCancel(true).setTimeoutAfter(4 * 3_600_000L).build()
+
+  /** Something he asked to be reminded of (Asked), in his words. It stays until he has seen to it. In a group of its own, or Android folds
+   *  it together with the workout, whose Done must be in sight. What it says may be private: the phone's own setting decides if a locked one shows it. */
+  fun asked(context: Context, lang: String, id: String, title: String, text: String?): Notification {
+    fun button(action: String, label: String) = Notification.Action.Builder(null, Words.of(lang, label), PendingIntent.getBroadcast(context, 0,
+      Intent(context, CoreReceiver::class.java).setAction(action).setData(Uri.parse("aven-core://asked/" + Uri.encode(id))).putExtra("id", id).putExtra("title", title),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()
+    return ownMoment(base(context, CH_ASKED)).setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_REMINDER).setGroup("asked").setContentTitle(title).setContentText(text)
+      .setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true).addAction(button(CoreReceiver.ASKED_DONE, "done")).addAction(button(CoreReceiver.ASKED_MORE, "inHour")).build()
+  }
 
   /** Shown for the moment it takes a service with nothing to show to leave again (WorkoutService). */
   fun leaving(context: Context): Notification {

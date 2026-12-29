@@ -8,6 +8,7 @@ import { readLine, type CoreAnswer } from '../../../contracts/journal';
 import { readHeld, type CorePort } from '../../../contracts/live';
 import { readUnrecorded } from '../../../contracts/record';
 import type { TrainReminder } from '../../../engine/reminder';
+import type { Said } from '../../../engine/reminders';
 
 const native = requireNativeModule<{
   available: boolean;
@@ -38,6 +39,9 @@ export const recorded: CorePort['recorded'] = async (workoutId, through) => { aw
 
 /** The coming reminders to train; the core keeps the list and says each at its time. */
 export const remind = async (list: TrainReminder[]) => { await ask('remind', list); };
+
+/** What he asked to be reminded of, in the app's language; the core keeps the list and says each once. */
+export const asked = async (o: { lang: string; list: Said[] }) => { await ask('asked', o); };
 
 /** Something was tapped outside the app (the lock screen, the watch) and saved by the core. */
 export const onSaved = (listener: () => void) => native.addListener('saved', listener);

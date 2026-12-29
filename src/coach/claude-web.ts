@@ -265,6 +265,7 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
       for (const b of uses) {
         const mine = !!look && b.name === look.tool.name && mayLook(), change = !!plan && hand(b.name) && mayPlan(), web = !!search && b.name === 'search' && maySearch();
         served ||= mine || change || web;
+        if (change) await plan!.ready?.(b.input);
         const content = mine ? look.run(b.input)
           : change ? plan!.run(b.name, b.input)
           : web ? await search.run(String(b.input?.query ?? ''), b.input?.deep === true, b.input?.fresh === true)
