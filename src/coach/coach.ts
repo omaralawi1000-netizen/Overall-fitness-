@@ -19,7 +19,7 @@ import type { Page } from './app-guide';
 import { commandScope, planFits, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, FoodLog, Plan } from '../engine/model';
 import type { Engine } from '../engine/engine';
-import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, writesDown, type Checked, type Did, type FoodUnit, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
+import { expiredMemoryQuestion, apply, check, didLines, localOnly, readProposal, savedReceipt, startsOne, writesDown, type Checked, type Did, type FoodUnit, type PlanScope, type Proposal, type TargetScope, type WorkoutScope } from './actions';
 import type { Tier } from './route';
 import { buildFacts, renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
@@ -859,7 +859,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // the phone's own "Sets saved." over a line that says what was saved: the line is enough
   if (local && did.length && !failed.length && SAID_BELOW.test(text)) text = '';
   // a workout that just began is one tap away
-  const opened = reply.open ?? (did.some((d) => d.name === 'start_workout' || (d.proposal.name === 'change_plan' && d.proposal.steps.some((s) => s.change === 'start'))) ? 'workout' : undefined);
+  const opened = reply.open ?? (did.some((d) => startsOne(d.proposal)) ? 'workout' : undefined);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
   return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(reply.ask && !failed.length && (reply.ask === 'later' || reply.ask === 'done' || text.includes('?')) ? { ask: reply.ask } : {}), ...(opened ? { open: opened } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
 }

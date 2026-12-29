@@ -10,7 +10,7 @@ import type { Plan } from '../engine/model';
 import { heldWords } from '../engine/units';
 import { after } from '../engine/week';
 import { newId } from '../engine/util';
-import { apply, check, savedReceipt, type Proposal } from './actions';
+import { apply, check, savedReceipt, startsOne, type Proposal } from './actions';
 import { planStamp, planSteps } from './change-plan';
 import { leftAlone, notices, pickNotice, type Noticed } from './notice';
 import { type Mark, QUESTIONS, type Topic } from './first-questions';
@@ -335,6 +335,7 @@ export function coachChat(o: ChatOptions) {
         : { failed: c.reason };
       if (!('did' in r)) return { ok: false as const, reason: r.failed };
       a.offer.applied = true;
+      if (startsOne(a.offer.proposal)) a.open = 'workout';
       a.did.push({ actionId: r.did.actionId, label: a.talk?.week ? (lang === 'da' ? 'Ugen er lagt ind' : 'The week is in') : r.did.label, fresh: true, ...undoes(a.offer.proposal) });
       if ('actionId' in a.offer.proposal) markUndone(a.offer.proposal.actionId, true);
       // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)

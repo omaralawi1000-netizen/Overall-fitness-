@@ -17,6 +17,7 @@ import { back, dropSheet, useNav, type SheetEntry } from '../nav';
 import { haptic } from './haptics';
 import { Icon } from './Icon';
 import { Press } from './Press';
+import { NEAR, Rises } from './scroll';
 import { SIZE, TYPE, useLook } from './theme';
 
 /** How far over the phone's bottom edge the Coach's sheets stand: with their rounder corners this just covers the message field
@@ -87,7 +88,7 @@ function Host({ id, render, tall, replaced, onGone }: { id: number; render: (clo
   // keyboard height is negative while it is open; the room for the phone's bottom edge isn't needed then
   const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value + (tall ? 0 : Math.min(0, kb.height.value + kb.progress.value * insets.bottom)) }] }));
   const close = () => ctl.close(0);
-  const shadeTap = useShadeTap(() => y.value < 24, close);
+  const shadeTap = useShadeTap(() => y.value < NEAR, close);
   return (
     <SheetCtl.Provider value={ctl}>
       <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -105,7 +106,7 @@ function Host({ id, render, tall, replaced, onGone }: { id: number; render: (clo
             ...(tall ? { top: insets.top + 16 } : null),
             borderRadius: SIZE.sheet, backgroundColor: look.sheet, boxShadow: '0px -6px 40px rgba(0,0,0,0.22)', overflow: 'hidden' }, move]}>
           <Grip />
-          {render(close)}
+          <Rises.Provider value={y}>{render(close)}</Rises.Provider>
         </Animated.View>
       </View>
     </SheetCtl.Provider>

@@ -342,6 +342,9 @@ export function WorkoutLayer() {
     const prev = row.prev ? `${t(lang, 'last')} ${row.prev.kg && c.x.logType === 'bodyweightReps' ? hung(row.prev, unit, lang) : `${row.prev.kg ? `${w(row.prev.kg, unit, lang)} ${unit} × ` : ''}${row.prev.reps ?? row.prev.durationSec ?? ''}`}` : '';
     setPad({ set, slot: c.slot, target: { title: name(c.x), sub: [set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`, prev].filter(Boolean).join(' · '), logType: c.x.logType, values: row.values, done: !!set.done, at } });
   };
+  // logged with Done in the notification while its pad stood open: "Log set" was still there on a set that was done (OnePlus, 29 Dec)
+  const padDone = !!pad && !!cardOf(pad.set.id)?.sets.find((x) => x.id === pad.set.id)?.done;
+  useEffect(() => { setPad((p) => (p && p.target.done !== padDone ? { ...p, target: { ...p.target, done: padDone } } : p)); }, [padDone]);
   const save = (setId: string, v: Values) => {
     act(changeSet(atTap(), setId, v));
     // the star goes with the numbers as they are now

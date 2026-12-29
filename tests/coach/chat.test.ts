@@ -7,6 +7,8 @@ import { FEEDBACK_KEY, type Rating } from '../../src/coach/feedback';
 import type { Ask } from '../../src/coach/send';
 import { dataCounts, greeting } from '../../src/coach/words';
 import type { NewRecord } from '../../src/engine/plan';
+import { dayKeyAt } from '../../src/engine/time';
+import { finishSession, startSession, tickSet } from '../../src/engine/workout';
 import { fresh, TZ } from '../engine/helpers';
 
 const say = (s: string, actions: ModelReply['actions'] = []): ModelReply => ({ say: s, actions });
@@ -154,6 +156,20 @@ describe('the conversation a screen draws', () => {
     expect(await s.chat.undoDetailed(r.msg.id, r.msg.a!.did[0].actionId)).toBe('changed');
     expect(s.f.e.all('water')[0]).toMatchObject({ ml: 750 });
     expect(r.msg.a!.did[0].undone).toBeFalsy();
+  });
+
+  it('a second workout of the day, started with the button, can be opened from there like one started by saying so', async () => {
+    const s = await setup([]), at = s.f.c.now(), routine = { id: 'push', kind: 'routine', name: 'Push', items: [{ id: 'i', exerciseId: 'bench-press', warmupSets: 0, workingSets: 3, repMin: 8, repMax: 10, restSec: 120 }] } as unknown as NewRecord;
+    await s.f.e.commit({ type: 'x', label: 'x', ops: [{ op: 'create', record: routine }, ...startSession({ id: 'one', now: at, day: dayKeyAt(at, TZ), name: 'Pull', slots: [{ exerciseId: 'bench-press', restSec: 90, sets: [1].map(() => ({ type: 'working' as const, plan: { kg: 80, repMin: 8 } })) }] }).ops] });
+    await s.f.e.commit({ type: 'x', label: 'x', ops: tickSet({ session: s.f.e.all('session')[0], set: s.f.e.all('set')[0], done: { kg: 80, reps: 8 }, now: at }) });
+    await s.f.e.commit({ type: 'x', label: 'x', ops: finishSession(s.f.e.all('session')[0], at) });
+    s.chat.mine('start push');
+    const r = await s.chat.answer('start push');
+    if (!r.ok) throw new Error(r.error);
+    expect(r.msg.text).toContain('already trained today');
+    expect(r.msg.a!.open).toBeUndefined();
+    expect(await s.chat.apply(r.msg.id)).toBe(true);
+    expect(r.msg.a!.open).toBe('workout');
   });
 
   it('Apply makes the offered change once, even on a double tap, and a later "yes" can\'t make it again', async () => {

@@ -484,6 +484,15 @@ Omar: "I want the AI to understand what I'm saying even though I'm just yapping 
 - **Counted once on a set nobody here had seen** (written by Gemini; a Claude helper stood in for the Coach, so not the real one; another helper scored): 32 of 50 messages and 16 of 30 story turns right. 15 of the 32 others were the app holding back or changing a right answer, 10 the stand-in's judgement, 5 facts or tools it didn't have, 2 the food helper. The app's causes are fixed since and the same answers played again come out right; it was not counted again, since the set is no longer new.
 - Tests: `tests/coach/yapping.test.ts`, `tests/coach/learned-words.test.ts`.
 
+### He changes his mind in the same line (29 Dec)
+The OnePlus found wrong entries on `e10f9880`: "200 g skyr, or no, 300" and "I forgot I had two eggs" were cut in clauses, and each half was put against the food logged just before.
+- **One line with a change of mind has one meaning, the last one** (`src/coach/changed-mind.ts`): the amount, the meal or the food after the turn replaces what stood before it. When that can't be read, nothing is logged. The entry before it is never touched, unless he says so.
+- **With a key** the whole line goes to the AI.
+- "I forgot …" is something to log, not to take away. "Undo that" while "Again?" stands open closes the question and takes nothing away.
+- "Make it two" after "How much?" or "Again?" is the answer to it. "One" in "only one" is a count, never the bar of the brand ONE.
+- Tests: `tests/coach/changed-mind.test.ts`.
+- **Left:** "three eggs and some toast" waits with the eggs until he has said which toast; then both go in.
+
 ### The whole day in one go (29 Dec)
 The first of Omar's five ideas: he tells his day in the evening, everything lands on its meal and time, and one tap takes it back. The AI understands; `src/coach/whole-day.ts` then puts the answer beside what is in the log already. It works on any answer that logs several things.
 - **What was in stays one.** Food, a finished exercise, a practice, the night or a weight he logged earlier that day isn't logged again; the answer says "Already in your log: Skyr, Oats." "Another", "again" or "more" keeps it a second one. Another amount in his words changes the entry that is there.
@@ -493,6 +502,7 @@ The first of Omar's five ideas: he tells his day in the evening, everything land
 - **By voice** the mic waits four seconds instead of cutting him off at a breath, and sends the day as one message (`src/coach/hear.ts`).
 - **Found on the way:** 250 g porridge from the AI became 250 g dry oats, 917 kcal. A food from the list that is nearly twice or half the AI's own estimate now goes through the weight as eaten.
 - **Tried on 14 made-up days** written by a helper who hadn't seen the app, with another standing in for the Coach (so not the real one): everything landed on the right day and meal, nothing twice, nothing he hadn't done. Some times were wrong or missing the first time; fixed since on the same days, so those no longer count as unseen. A time told apart from its food ("that was at seven") is still missed.
+- **Next build, decided by the coordinator:** when a day with training leaves it unclear what he ate before it, one question at the end, "Which of that did you have before training?", with the foods to tap. Not when it is known, once a day at most, and no more after two skips. Why: `docs/patterns.md`.
 - Tests: `tests/coach/whole-day.test.ts`, `tests/parse/clock.test.ts`, `tests/coach/hear.test.ts`.
 
 ## What still needs the real Coach (29 Dec)

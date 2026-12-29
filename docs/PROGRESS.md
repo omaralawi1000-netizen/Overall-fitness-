@@ -37,7 +37,9 @@ Omar: "Have you fixed all of the things so it feels very natural to talk to the 
 - On a phone: step 57 too.
 - **The whole day in one go** is in: meals, times, workout and water land in place, nothing twice, one tap takes it back, and the mic lets him pause. Tried on 14 made-up days with a stand-in, not the real Coach (`docs/coach/IN-APP.md`; phone: step 58).
 - **Codex's last two:** Home lets go of a glass picture on the thread that takes it, so closing can't crash it (read in the code, never seen). Taking Aven's entries out of Samsung Health now also reaches those older than 90 days.
-- **Next:** the next of his five ideas (`docs/INVENTORY.md`), and a small paid run on the real Coach once he says yes.
+- **What the OnePlus found in `e10f9880`** (step 59): a change of mind in the middle of a line gave wrong entries; now it is one meaning, or nothing. And by the finger: a tap while a list still rises, the list under Mine, Undo for a swiped ingredient, the number pad on a set that was already done, a button to a second workout.
+- **Left as they are:** two Dones in the notification within 8 seconds count as one (it stopped a restless finger on 23 Dec; nobody does a set that fast, also not in a superset), and a can of cola is 141 kcal while 330 ml is 135 (330 ml is counted as 330 g).
+- **Next:** "Which of that did you have before training?" (`docs/coach/IN-APP.md`), the next of his five ideas (`docs/INVENTORY.md`), and a small paid run on the real Coach once he says yes.
 - No paid test was run. The real Coach's part of this has not been tried.
 
 ## Session: the finds in `971f7f0f` (28 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)

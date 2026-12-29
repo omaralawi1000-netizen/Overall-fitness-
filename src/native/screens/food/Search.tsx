@@ -170,7 +170,7 @@ function ItemRow({ item, look, onPress, onLongPress }: { item: FoodItem; look: F
     : item.type === 'recipe' ? `Recipe · ${n?.perServing.kcal !== undefined ? `${Math.round(n.perServing.kcal)} kcal a serving` : 'weight unknown'}`
       : `${countOf(item.parts?.length ?? 0, 'food')} · ${n?.total.kcal !== undefined ? `${Math.round(n.total.kcal)} kcal` : ''} · tap to log`;
   return (
-    <Press label={item.name} onPress={onPress} onLongPress={onLongPress} style={[styles.row, styles.rowMain]}>
+    <Press label={item.name} onPress={onPress} onLongPress={onLongPress} style={styles.rowAlone}>
       <Text numberOfLines={1} style={[styles.rowName, { color: ink.ink }]}>{item.name}</Text>
       <Text numberOfLines={1} style={[styles.rowSub, { color: ink.soft }]}>{sub}</Text>
     </Press>
@@ -231,6 +231,8 @@ const styles = StyleSheet.create({
   fieldBtnText: { fontFamily: F.regular, fontSize: 24 },
   tabs: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 12 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 60 },
+  /** a row that is one button: its two lines under each other, as in the rows with a + */
+  rowAlone: { minHeight: 60, paddingHorizontal: 8, paddingVertical: 10, justifyContent: 'center' },
   rowMain: { flex: 1, paddingHorizontal: 8, paddingVertical: 10, justifyContent: 'center' },
   rowName: { fontFamily: F.medium, fontSize: 16 },
   rowSub: { fontFamily: F.regular, fontSize: 13, marginTop: 2 },

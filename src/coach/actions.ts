@@ -67,6 +67,8 @@ export type LocalProposal =
 const LOCAL_ONLY: readonly string[] = ['log_set', 'undo_set_log', 'log_foods', 'log_activity', 'start_workout', 'move_planned', 'undo_last'] satisfies LocalProposal['name'][];
 const MODEL_TOO: readonly string[] = ['log_activity', 'start_workout', 'undo_last'] satisfies LocalProposal['name'][];
 export const localOnly = (p: Proposal): p is LocalProposal => isOwnLocal(p) || LOCAL_ONLY.includes(p.name) && !MODEL_TOO.includes(p.name);
+/** It puts a workout on: a button to open it goes with it. */
+export const startsOne = (p: Proposal): boolean => p.name === 'start_workout' || (p.name === 'change_plan' && p.steps.some((s) => s.change === 'start'));
 /** what only writes down (or takes back) what he said happened, each with its own Undo: his own words are enough */
 export const writesDown = (p: Proposal): boolean => (isOwnLog(p) && !isOwnLocal(p)) || ['log_food', 'log_water', 'log_weight', 'log_activity', 'fix_food', 'fix_log', 'start_workout', 'undo_last'].includes(p.name);
 

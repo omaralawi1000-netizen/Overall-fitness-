@@ -101,6 +101,8 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
 }) {
   const ink = look.ink;
   const [error, setError] = useState('');
+  // the last one swiped away, and where it stood: brought back it is the same one in the same place
+  const [gone, setGone] = useState<{ it: LogItem; at: number } | null>(null);
   const total = draft.items.reduce((s, it) => s + (preview(it.food, it.qty)?.nutrients.kcal ?? 0), 0);
   return (
     <Scrolls>{(moves) => <KeyboardAwareScrollView {...moves} bottomOffset={24} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
@@ -110,7 +112,7 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
         const pv = preview(it.food, it.qty);
         return (
           <Animated.View key={keyOf(it)} layout={LinearTransition.springify().stiffness(springs.calm.stiffness).damping(springs.calm.damping)} exiting={FadeOut.duration(160)}>
-            <SwipeRow label={foodName(it.food, APP_LANG)} danger={look.danger} onPress={() => {}} onRemove={() => setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))}>
+            <SwipeRow label={foodName(it.food, APP_LANG)} danger={look.danger} onPress={() => {}} onRemove={() => { setGone({ it, at: i }); setDraft((d) => ({ ...d, items: d.items.filter((x) => x !== it) })); }}>
               <View style={styles.ing}>
                 <Text numberOfLines={1} style={[styles.ingName, { color: ink.ink }]}>{foodName(it.food, APP_LANG)}</Text>
                 <Text style={[styles.ingSub, { color: ink.soft }]}>{qtyLabel(it)} · {pv?.nutrients.kcal !== undefined ? `${Math.round(pv.nutrients.kcal)} kcal` : '?'}</Text>
@@ -119,6 +121,14 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
           </Animated.View>
         );
       })}
+      {gone ? (
+        <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(160)} layout={LinearTransition.springify().stiffness(springs.calm.stiffness).damping(springs.calm.damping)} style={styles.gone}>
+          <Text numberOfLines={1} style={[styles.ingSub, { flex: 1, marginTop: 0, color: ink.soft }]}>Removed {foodName(gone.it.food, APP_LANG)}</Text>
+          <Press label={`Undo, bring back ${foodName(gone.it.food, APP_LANG)}`} onPress={() => { setGone(null); setDraft((d) => (d.items.includes(gone.it) ? d : { ...d, items: [...d.items.slice(0, gone.at), gone.it, ...d.items.slice(gone.at)] })); }} style={styles.back}>
+            <Text style={[styles.ghostText, { color: ink.ink }]}>Undo</Text>
+          </Press>
+        </Animated.View>
+      ) : null}
       <Press label="Add an ingredient" onPress={onAddIngredient} style={[styles.ghost, { borderColor: ink.track }]}>
         <Text style={[styles.ghostText, { color: ink.ink }]}>+ Add an ingredient</Text>
       </Press>
@@ -150,6 +160,8 @@ const styles = StyleSheet.create({
   cell: { flexBasis: '47%' },
   section: { fontFamily: F.medium, fontSize: 13, letterSpacing: 0.3, marginTop: 22, marginBottom: 4 },
   ing: { paddingVertical: 10 },
+  gone: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
+  back: { minHeight: 48, paddingLeft: 20, justifyContent: 'center' },
   ingName: { fontFamily: F.medium, fontSize: 16 },
   ingSub: { fontFamily: F.regular, fontSize: 13, marginTop: 2 },
   ghost: { height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: 10 },

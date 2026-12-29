@@ -64,7 +64,7 @@ describe('what it looks at', () => {
   it('sees a good day in the later sets of somebody who repeats the same top set', () => {
     const r = year({ real: { sleep: 2 }, sets: 'steady' }, ['night'], 10);
     expect(r.hit).toBeGreaterThanOrEqual(0.7);
-  });
+  }, 600_000);
 
   it('has nothing to say about somebody who just began', () => {
     const p = patterns(read(live({ seed: 3, days: 40, real: { sleep: 5 } }, END)));

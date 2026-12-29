@@ -13,6 +13,7 @@ import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { projection, rubberClamp, rubberClampSlope } from '../../../motion/physics';
+import { NEAR, Rises } from '../../ui/scroll';
 import { useLook } from '../../ui/theme';
 import { M, R, useC, useStyles, type Pal } from './look';
 
@@ -74,7 +75,7 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
   // a finger that came down before the sheet was up was meant for what is coming up under it: it closes nothing
   const up = useSharedValue(false);
   const tap = useTapGesture({
-    onBegin: () => { 'worklet'; up.value = y.value < 24; },
+    onBegin: () => { 'worklet'; up.value = y.value < NEAR; },
     onActivate: () => { 'worklet'; if (up.value) scheduleOnRN(close); },
   });
 
@@ -104,7 +105,7 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
       </View>
       {/* a sheet that scrolls inside drags by its top strip only */}
       {dragAll ? top : <GestureDetector gesture={pan}>{top}</GestureDetector>}
-      {children}
+      <Rises.Provider value={y}>{children}</Rises.Provider>
     </Animated.View>
   );
   return (

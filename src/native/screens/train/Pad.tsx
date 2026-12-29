@@ -56,7 +56,8 @@ export function Pad({ target, lang, unit, onClose, onSave, onLog, closeRef }: {
     if (carry.current.length) { stopCarry(); cancelAnimation(rulerX); rulerX.value = withSpring(Math.round(rulerX.value / STEP_PX) * STEP_PX, M.quick); }
     to(next(live.current));
   };
-  useEffect(() => { if (target) touch(() => P.open(target, unit)); }, [target, unit]); // eslint-disable-line react-hooks/exhaustive-deps
+  // by the set's own numbers, not the target: a set logged from the lock screen turns "Log set" into "Save" and keeps what he typed
+  useEffect(() => { if (target) touch(() => P.open(target, unit)); }, [target?.values, unit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const key = (k: string) => { haptic.select(); touch((p) => P.type(p, k)); };
   const begin = () => { stopCarry(); to(P.grab(live.current)); };
