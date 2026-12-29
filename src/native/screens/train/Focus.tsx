@@ -70,7 +70,12 @@ export function Focus({ session, cards, nextId, nextShort, done, total, lang, un
           <Animated.View key="clock" entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={s.center}>
             <Text style={[s.kicker, over ? { color: C.goText } : soft]}>{over ? t(lang, 'go') : t(lang, 'rest')}</Text>
             <Animated.Text style={[s.huge, NUM, over ? s.over : ink, over && { color: C.goText }, beat]}>{over ? `+${clock(-left!)}` : clock(left! + 999)}</Animated.Text>
-            {!!big && <Text style={[s.sub, soft]} numberOfLines={1}>→ {nextShort}  ·  {big.map(([v, u]) => `${v} ${u}`).join(' × ')}</Text>}
+            {/* the reps he got are put right here too, without a way round by the list: the clock can stand for three minutes after a rest */}
+            {!!big && !!row && (
+              <Press on="fixed" label={`${t(lang, 'editSet')}: ${nextShort}, ${big.map((n) => n.join(' ')).join(' × ')}`} onPress={() => onEdit(row.set, card?.x.logType === 'bodyweightReps' ? 0 : big.length - 1)} style={s.nextTap}>
+                <Text style={[s.sub, soft, { marginTop: 0 }]} numberOfLines={1}>→ {nextShort}  ·  {big.map(([v, u]) => `${v} ${u}`).join(' × ')}</Text>
+              </Press>
+            )}
           </Animated.View>
         ) : face === 'set' && card && row && big ? (
           <Animated.View key={row.set.id} entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={s.center}>
@@ -150,6 +155,8 @@ const s = StyleSheet.create({
   times: { fontFamily: F.light, fontSize: 40, letterSpacing: 0 },
   unit: { fontFamily: F.regular, fontSize: 20, letterSpacing: 0 },
   sub: { fontFamily: F.regular, fontSize: 15, marginTop: 8 },
+  // room for a finger around the line, with the line where it always stood
+  nextTap: { paddingVertical: 14, paddingHorizontal: 20, marginTop: -6, marginBottom: -14 },
   word: { fontFamily: F.semibold, fontSize: 26, letterSpacing: -0.5, textAlign: 'center' },
   all: { alignSelf: 'center', flexDirection: 'row', gap: 10, height: 40, paddingHorizontal: 18, borderRadius: R.pill, alignItems: 'center', marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)' },
   allText: { fontFamily: F.medium, fontSize: 14 },

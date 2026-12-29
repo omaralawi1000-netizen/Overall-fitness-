@@ -451,7 +451,8 @@ function nodes() {
     const all = [...sh('cat /sdcard/aven-ui.xml 2>/dev/null').matchAll(/<node [^>]*>/g)].map((m) => m[0]);
     if (!all.length) continue;
     return all.flatMap((x) => {
-      const at = (k) => esc(x.match(new RegExp(` ${k}="([^"]*)"`))?.[1] ?? '');
+      // Android puts words that hold a " in ' instead
+      const at = (k) => { const m = x.match(new RegExp(` ${k}=(?:"([^"]*)"|'([^']*)')`)); return esc(m?.[1] ?? m?.[2] ?? ''); };
       const b = x.match(/ bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/)?.slice(1).map(Number);
       const text = at('text'), desc = at('content-desc');
       return b && b[2] > b[0] && b[3] > b[1] && (text || desc) ? [{ text, desc, field: at('class').endsWith('EditText'), focused: at('focused') === 'true', on: at('checked') === 'true', off: at('enabled') === 'false', x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 }] : [];
@@ -1153,10 +1154,9 @@ function thursday() {
     tap(/^Push$/, { scroll: true });
     if (!find('Log set', 8)) tap('Start', { scroll: true });
     for (let i = 0; i < 12; i++) { const n = count(); if (!n || n[0] >= n[1] - 1) break; logSet(); }
-    const before = count(), log = find('Log set', 20);
-    // the numbers of the set that is next stand left of its button
-    const cell = nodes().filter((x) => /\d.*kg|kg.*\d/.test(x.desc ?? '')).sort((a, b) => Math.abs(a.y - log.y) - Math.abs(b.y - log.y))[0];
-    if (cell) { sh(`input tap ${cell.x} ${cell.y}`); sleep(2000); }
+    const before = count();
+    tap(/^Change the numbers/, { sec: 60 }); // the big numbers, or the line under the clock when the rest is over
+    sleep(2000);
     const pad = !!find('Delete', 8);
     picture('10-number-pad');
     sleep(8000); // the card takes no second Done sooner
