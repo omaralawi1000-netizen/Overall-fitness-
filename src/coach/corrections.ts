@@ -415,6 +415,8 @@ export function fixScope(p: Proposal, last: Entry[], words: string, records: Any
 
 /** a share or a sum instead of an amount: "only half of it", "double that", "one less" */
 const RELATIVE = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:half|halv\p{L}*|double|dobbelt\p{L}*|twice|triple|third|quarter|kvart|tredjedel|less|fewer|mindre|færre|more|mere|flere|another|extra|ekstra|rest|resten|left|all of|hele)${E}`, 'iu');
+/** "I still had my shoes on, take a kilo off" */
+const OFF = /(?<!\p{L})(?:take .{0,20}off|subtract|minus|knock .{0,20}off|træk .{0,20}fra|trækkes? .{0,20}fra)(?!\p{L})/iu;
 /** "half" sent as 0.5 is the share of what stands there, not half a gram; "one fewer" sent as 1 is one less than there was */
 const BY = /(\d+(?:[.,]\d+)?|one|en|et|two|to|three|tre)\s*(?:g|gram\p{L}*|ml)?\s+(?:\p{L}+\s+)?(less|fewer|mindre|færre|more|extra|mere|flere|ekstra)(?!\p{L})/iu;
 export function shareOf(now: number, amount: number, words: string): number {
@@ -432,9 +434,10 @@ export function understoodFix(p: Proposal, last: Entry[], words: string, records
   const text = statement(words);
   if (!chosen || !told(text) || !isFix(p) || p.amount === undefined) return false;
   const said = [...amounts(text), ...(chosen.kind === 'activity' ? [readSport(`did wrestling ${text}`)?.minutes ?? NaN] : chosen.kind === 'bodyweight' ? inKg(text) : [])];
-  const now = chosen.kind === 'food' ? chosen.portion.amount : chosen.kind === 'water' ? chosen.ml : 0;
+  const now = chosen.kind === 'food' ? chosen.portion.amount : chosen.kind === 'water' ? chosen.ml : chosen.kind === 'bodyweight' ? chosen.kg : 0;
   // a plain amount is the new one; with "more" or "half" beside it, it can be what to add or the share
-  if (!among(said, p.amount) && !(RELATIVE.test(text) && (!MORE.test(text) || !said.length || among(said, Math.abs(p.amount - now)) || said.some((n) => n < 1)))) return false;
+  const step = Math.abs(p.amount - now), off = OFF.test(text) && p.amount < now && (among(said, step) || (step === 1 && /(?<!\p{L})(?:a|one|et|en|1) ?(?:kg|kilo)/iu.test(text)));
+  if (!off && !among(said, p.amount) && !(RELATIVE.test(text) && (!MORE.test(text.replace(/(?<!\p{L})(?:again|igen)(?!\p{L})/giu, ' ')) || !said.length || among(said, Math.abs(p.amount - now)) || said.some((n) => n < 1)))) return false;
   // "half of it" is half of what stands there, nothing else
   if (/(?<!\p{L})hal[fv]/iu.test(text) && !said.some((n) => n >= 1) && Math.abs(p.amount - now / 2) > 0.51) return false;
   const when = logDate(text, today);

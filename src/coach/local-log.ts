@@ -16,7 +16,7 @@ import { understand } from '../engine/parse';
 import { BOTTLE_ML, GLASS_ML } from '../engine/parse/body';
 import { parseFood, splitSegments, type FoodRow, type Quantity } from '../engine/parse/food';
 import { readSport } from '../engine/parse/sport';
-import { longhand, mergeDecimals, mergeNumberWords, tokens } from '../engine/parse/words';
+import { longhand, mergeDecimals, mergeNumberWords, NUMBER_WORDS, tokens } from '../engine/parse/words';
 import { dayKeyAt, diffDays, wallClock } from '../engine/time';
 import { differs, pickOf, scale, measure, mlOf, mlPerGram, type FoodPick } from '../food/log';
 import { foodById, plainName } from '../food/library';
@@ -149,6 +149,9 @@ export const askedLast = (talk: Pick<TalkSoFar, 'convo'>): string => {
   const last = talk.convo.at(-1);
   return last?.role === 'coach' ? last.text.split(/(?<=[.!?])\s+|\n+/u).filter((x) => x.includes('?')).join(' ') : '';
 };
+/** "How much water did you drink yesterday?": the amount he answers with belongs to that day, unless he names another. */
+export const askedYesterday = (talk: Pick<TalkSoFar, 'convo'>, text: string, today: string): boolean =>
+  /(?<!\p{L})(?:how|what|which|hvor|hvad|hvilke[nt]?)(?!\p{L}).*(?<!\p{L})(?:yesterday|last night|i går|i aftes)(?!\p{L})/isu.test(askedLast(talk)) && !logDate(text, today).explicit && /\d|(?<!\p{L})(?:had|ate|drank|just|about|fik|spiste|drak|cirka|omkring)(?!\p{L})/iu.test(mergeNumberWords(text.toLowerCase().split(/\s+/u), true).map((w) => NUMBER_WORDS[w] ?? w).join(' '));
 /** "200 g skyr" is no answer to "Shall I plan tomorrow?". To "What will you have for lunch?" or "Shall I log the skyr?" it may be one. */
 export function mayAnswer(talk: Pick<TalkSoFar, 'convo'>, text: string): boolean {
   const asked = askedLast(talk), own = new Set(tokens(asked));

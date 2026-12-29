@@ -20,7 +20,7 @@ import type { Meal, Proposal } from './actions';
 import type { ModelReply } from './coach';
 import { takesBack } from './corrections';
 import { logDate } from './log-date';
-import { askedLast, checked, dayInDoubt, eatenWords, mealToCome, say, type LocalContext } from './local-log';
+import { askedLast, askedYesterday, checked, dayInDoubt, eatenWords, mealToCome, say, type LocalContext } from './local-log';
 import { tells } from './untrusted';
 
 /** One short question to a model: what it wrote, or nothing when it failed (`offline`: it never got there). */
@@ -84,7 +84,7 @@ const line = (f: Food, i: number, usual: Quantity | undefined) => {
 export function quickQuestion(c: LocalContext, text: string): QuickQuestion | undefined {
   const t = longhand(text.trim());
   if (!t || t.length > 300 || t.includes('?') || COACHS.test(t) || takesBack(t) || mealToCome(c, t) || !tells('log_food', t)) return;
-  if (c.talk.openPortion || c.talk.askedAmount) return;
+  if (c.talk.openPortion || c.talk.askedAmount || askedYesterday(c.talk, t, c.today)) return;
   if (!logDate(t, c.today).day || dayInDoubt(c, t)) return;
   const records = c.e.allRecords(), usual = usualFoods(records, c.now), boost = boostFromLog(usual), own = itemFoods(records);
   const extra = [...own, ...logOnlyFoods(usual).filter((f) => !own.some((x) => x.id === f.id))];
@@ -115,12 +115,18 @@ const COUNTED: Record<string, string | undefined> = { piece: undefined, slice: '
 type Item = Extract<Proposal, { name: 'log_foods' }>['items'][number];
 const MAX_ROWS = 12, BIG_KCAL = 150;
 
+/** a line that changes its mind or counts by the piece says more amounts than were eaten: "250 g, no 300", "2 x 150 g", "half of the 400 g" */
+const saidRight = (text: string): boolean => /(?<!\p{L})(?:no|not|nej|ikke|actually|faktisk|half|halv\p{L}*|of|af|each|hver|left|tilbage|x|per|pr|times|gange|\p{L}*tredjedel|third|quarter|kvart\p{L}*)(?!\p{L})|[×x*]\s*\d/iu.test(text);
 /** What the helper wrote → what to log, one question, or nothing (then the Coach reads the line). */
 export function quickReply(c: LocalContext, text: string, q: QuickQuestion, wrote: string): ModelReply | undefined {
   const rows = wrote.trim().split(/\n+/u).map((x) => x.trim()).filter(Boolean);
   if (!rows.length || rows.length > MAX_ROWS || rows.some((r) => !/^\d+(?:\s[^|]+)?\|/u.test(r))) return;
   const records = c.e.allRecords(), day = logDate(text, c.today).day!, amounts = usualAmounts(records, c.now);
   const meals = new Map<Meal | undefined, Item[]>();
+  // every amount he gave in grams or millilitres has to stand in a row, or the helper read something else
+  const given = [...text.matchAll(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(kg|g|gr|grams?|gram|ml|cl|dl|l)(?!\p{L})/giu)].map((x) => Number(x[1].replace(',', '.')) * ({ kg: 1000, l: 1000, dl: 100, cl: 10 }[x[2].toLowerCase()] ?? 1));
+  const inRows = rows.flatMap((r) => { const [, n = '', u = '', whole = ''] = r.split('|').map((x) => x.trim().toLowerCase()), by = { kg: 1000, l: 1000, dl: 100, cl: 10 }[u] ?? 1; return [Number(n.replace(/^~\s*/u, '').replace(',', '.')) * by, Number(whole.replace(/[^\d.]/gu, ''))]; });
+  if (given.length && !saidRight(text) && given.some((g) => !inRows.some((w) => Math.abs(w - g) <= Math.max(1, g * 0.02)))) return;
   let water = 0;
   for (const row of rows) {
     const [who, said = '', unit = '', whole = '', at = ''] = row.split('|').map((x) => x.trim());

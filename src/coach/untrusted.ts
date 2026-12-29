@@ -11,6 +11,7 @@ import { readBodyweight, readWater } from '../engine/parse/body';
 import { requestsCheckInWithdrawal } from './check-in';
 import { sentencesOf } from './language';
 import { FORGOT } from './privacy';
+import { oneThing } from './one-thing';
 import { sportNamed } from '../engine/week-words';
 
 export type UntrustedSource = 'web' | 'label' | 'product' | 'tool';
@@ -61,7 +62,7 @@ export const ADVICE = new RegExp(`${W0}(?:thinking (?:of|about)|considering|cons
 /** the person's words say not to do something ("don't remember this", "ikke gem det") */
 export const saysNotTo = (text: string) => { NOT_ASKED.lastIndex = 0; return NOT_ASKED.test(told(text)); };
 /** "can't you just move it", "kan du ikke bare flytte det" asks for it */
-const polite = (text: string) => text.replace(/(?<!\p{L})(?:(?:kan|kunne|vil|ville) du ikke|(?:can|couldn|won|why don)['’]?t you)(?= (?:(?:bare|lige|godt|just) )*(?:flyt|ryk|skub|byt|sæt|læg|log|tilføj|skriv|move|push|shift|swap|put|add)\p{L}*(?!\p{L}))/giu, ' ');
+const polite = (text: string) => text.replace(/(?<!\p{L})(?:skal vi ikke|kan vi ikke|(?:shall|should|can|could|why don)['’]?t? we)(?: not)? (?:(?:bare|lige|godt|just) )+/giu, ' ').replace(/(?<!\p{L})(?:(?:kan|kunne|vil|ville) du ikke|(?:can|couldn|won|why don)['’]?t you)(?= (?:(?:bare|lige|godt|just) )*(?:flyt|ryk|skub|byt|sæt|læg|log|tilføj|skriv|move|push|shift|swap|put|add)\p{L}*(?!\p{L}))/giu, ' ');
 /** "I never logged yesterday's wrestling" tells what is missing, "don't put it on today" says which day it is: neither forbids the log */
 const told = (text: string) => polite(text).replace(FORGOT, ' ').replace(/(?<!\p{L})(?:I|we|jeg|vi)(?:['’]ve| have| had| har| havde| fik)?(?: just| lige)? (?:never|not|didn['’]t|haven['’]t|ikke|aldrig)(?!\p{L})/giu, ' ')
   .replace(/(?:don['’]t|do not|not|ikke) (?:put|log|count|skriv|sæt|læg)\p{L}* (?:it |that |den |det )?(?:on|under|for|til|på|i) (?:today|yesterday|i dag|i går|dag|går)(?!\p{L})/giu, ' ');
@@ -142,12 +143,23 @@ export const hintsAt = (name: Proposal['name'], text: string): boolean =>
 /** a clause that only asks or weighs something: "should I…", "what if…", "am I…", "skal jeg…" */
 const ASKING = /^[\s"'(]*(?:(?:so|and|or|eller|but|hey|ok(?:ay)?|hmm|uh|um|well|coach|be honest|honestly|tell me|seriously|så|og|men|hej|nå|øh|ærligt|helt ærligt|sig mig)[ ,]+)*(?:should|shall|would|will|could i|can i|may i|is|are|am|do (?:i|you|we)|does|did (?:i|you|we)|have (?:i|you|we)|what(?! i (?:ate|had|did|drank)\b)|what['’]s|how|why|when(?:['’]s| do| did| is| should| was)|which|who|where|if|maybe (?:i|we)(?:['’]ll)?(?: (?:should|could|will|can|need))?|thinking|considering|imagine|suppose|say i|skal|bør|burde|ville?|må jeg|kan jeg|er (?:det|den|jeg|vi)|er(?= [^,.]*\?)|var (?:det|den|jeg)|har (?:jeg|du)|hvad|hvordan|hvorfor|hvornår|hvilke[nt]?|hvor|hvis|måske (?:skal|skulle|kan|bør|vil) jeg|overvejer)(?![\p{L}])/iu;
 const TOLD_TOO = /^(?:(?:and|but|because|og|men|fordi|for|så|so) )*(?:i|we|jeg|vi|oh yeah|oh right|nå ja|had|ate|just|drank|slept|did|log|add|fik|spiste|drak|sov|lige|log|tilføj|sæt|start|begynd|begin)(?!\p{L})(?! (?:should|could|would|can|skal|kan|bør))/iu;
+/** "ikke log chipsene", "… but that one you don't save": in a longer story one thing is left out, and the rest is told all the same.
+ * "I had two beers, don't log it" leaves out what he told. */
+export function leavesOne(text: string): boolean {
+  NOT_ASKED.lastIndex = 0;
+  const m = oneThing(text) ? null : NOT_ASKED.exec(text), after = m ? text.slice(m.index + m[0].length) : '';
+  NOT_ASKED.lastIndex = 0;
+  const it = /^\s*(?:it|that|this|them|any|anything|den|det|dem|noget|dette)(?!\p{L})/iu.test(after);
+  // "… and she had a snail, but that one you don't save"
+  const that = /(?<!\p{L})(?:but|men|except) (?:that|those|this|det|den|de|dem)(?: \p{L}+){0,4}\s*$/iu.test(m ? text.slice(0, m.index) : '') && text.split(/\s+/u).length >= 14;
+  return !!m && !it && (that || /^\s+\p{L}/u.test(after));
+}
 /**
  * Does the message tell something (what he did, an order), and not only ask? "3 eggs, is that enough?" tells and asks. What
  * was said, and how much, is the model's to read: this only stops a pure question, a what-if and a "don't log it".
  */
 export const tells = (name: Proposal['name'], text: string): boolean =>
-  (!saysNotTo(text) || name === 'delete_entry' || name === 'undo_last' || (name === 'log_food' ? words(LOGS) : ASK_FOR[name]).test(text.replace(NOT_ASKED, ' '))) && polite(text).replace(NOT_ASKED, ' ').split(/(?<=[!?\n])\s*|(?<=\.)(?!\d)\s*/u).some((sentence) => {
+  (!saysNotTo(text) || leavesOne(text) || name === 'delete_entry' || name === 'undo_last' || (name === 'log_food' ? words(LOGS) : ASK_FOR[name]).test(text.replace(NOT_ASKED, ' '))) && polite(text).replace(NOT_ASKED, ' ').split(/(?<=[!?\n])\s*|(?<=\.)(?!\d)\s*/u).some((sentence) => {
     const parts = sentence.split(/,(?!\d)\s*/u).filter((x) => /[\p{L}\d]/u.test(x));
     // "would two eggs, a banana and skyr be enough?" is one question; "how's my protein, I just had 3 eggs" also tells
     return !!parts.length && (!ASKING.test(parts[0]) || parts.slice(1).some((x) => TOLD_TOO.test(x)));
@@ -155,8 +167,11 @@ export const tells = (name: Proposal['name'], text: string): boolean =>
 /** "I can't make it Saturday, do legs on Friday", "rykker bendag til søndag": told to change the plan, whatever the verb; not a maybe */
 const PLAN_WORDS = { move_session: words('move|push|shift|do|flyt|ryk|skub|tag'), skip_sessions: words('skipped|skip|cancel|drop|off|sprunget over|spring|springer|streg|drop'), change_plan: ASK_FOR.change_plan };
 const MAYBE = words('might|maybe|perhaps|probably|not sure|usually|normally|wish|måske|nok|ved ikke|plejer|gad vide');
+/** in a longer story only a maybe beside the change itself: "move Upper to tomorrow, we'll probably drink a lot on Saturday" */
+const PLAN_VERB = '(?:mov|push|shift|swap|skip|cancel|drop|do|train|flyt|ryk|skub|tag|spring|byt|træn)\\p{L}*';
+const NEAR_MAYBE = new RegExp(`^\\s*(?:maybe|perhaps|måske)${W1}|${W0}(?:nok|probably|måske) (?:ikke|not|won[’']?t)${W1}|${W0}(?:might|maybe|perhaps|probably|not sure|usually|normally|wish|måske|nok|ved ikke|plejer|gad vide) (?:\\p{L}+ ){0,3}${PLAN_VERB}${W1}|${W0}${PLAN_VERB} (?:\\p{L}+ ){0,4}(?:maybe|perhaps|måske)${W1}`, 'iu');
 export const tellsPlan = (name: 'move_session' | 'skip_sessions' | 'change_plan', text: string): boolean =>
-  (tells(name, text) || (saysNotTo(text) && PLAN_WORDS[name].test(text.replace(NOT_ASKED, ' ')))) && !MAYBE.test(text) && !ADVICE.test(text);
+  (tells(name, text) || (saysNotTo(text) && PLAN_WORDS[name].test(text.replace(NOT_ASKED, ' ')))) && !(oneThing(text) ? MAYBE : NEAR_MAYBE).test(text) && !ADVICE.test(polite(text));
 /** "two days maybe, I play football tuesdays at 7": how their week is, said flat out, whatever they are unsure of beside it */
 const NOT_SURE = words('might|maybe|perhaps|probably|not sure|used to|like to|want to|wanna|thinking|måske|nok|ved ikke|plejede|gerne|overvejer');
 export const saysSport = (text: string): boolean => text.split(/[,.;!?\n]|(?<!\p{L})(?:and|but|og|men)(?!\p{L})/u).some((x) => !!sportNamed(x) && !NOT_SURE.test(x) && !ASKING.test(x) && !ADVICE.test(x) && !saysNotTo(x)) && !/\?/u.test(text);

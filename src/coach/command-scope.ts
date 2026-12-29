@@ -45,8 +45,9 @@ function mentionedDays(text: string, today: string, direction: 'future' | 'past'
     if (i < 0) return today;
     const base = ordered ? anchor : today;
     const distance = direction === 'future' ? (7 + i - weekdayOf(base)) % 7 : -(7 + weekdayOf(base) - i) % 7;
-    anchor = addDays(base, distance);
-    return anchor;
+    const next = addDays(base, distance), near = addDays(today, (7 + i - weekdayOf(today)) % 7);
+    // "from Friday to Thursday": the Thursday of that same week, when it is still to come
+    return anchor = ordered && anchor !== today && near > today && near < anchor && startOfWeek(near, 1) === startOfWeek(anchor, 1) ? near : next;
   });
 }
 
@@ -287,6 +288,12 @@ export function planFits(p: Extract<Proposal, { name: 'skip_sessions' | 'move_se
   // "skip Saturday, and don't push it to Sunday": Sunday is no change, and Saturday is said
   const own = days.filter((d) => d === p.from || d === p.to);
   if (days.length && (!own.length || !(days.every((d) => touched.includes(d)) || (p.name === 'skip_sessions' && days.includes(p.from))))) return false;
+  if (p.name === 'move_session') {
+    // "from Friday to Thursday" and "to Thursday, I can't on Friday" each say which day is which
+    const week = (d: string) => weekdayOf(d), at = (before: string) => mentionedDays(new RegExp(`(?<!\\p{L})(?:${before})\\s+(?:on |på |om )?((?:${dates.source}))`, 'iu').exec(absoluteOffsets(text, today))?.[1] ?? '', today, 'future')[0];
+    const from = at('from|fra|instead of|rather than|i stedet for|frem for'), to = at('to|til'), turn = mentionedDays(absoluteOffsets(text, today), today, 'future', true);
+    if ((from && week(from) !== week(p.from)) || (to && week(to) !== week(p.to)) || (turn.length === 2 && turn[0] === p.from && turn[1] !== p.to)) return false;
+  }
   const there = routineOn(plan, p.from);
   // a sport of that day ("skip wrestling next Tuesday"): the one he names, or the only thing there is
   const sports = dayPlan(records, p.from, today).items.flatMap((i) => i.sport ?? []);

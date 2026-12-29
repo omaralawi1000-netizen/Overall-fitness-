@@ -5,7 +5,7 @@
  *   the live checks with one retry (slips.ts) → actions run, checked and undoable (finishTurn).
  * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
  */
-import { askedLast, dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, maybeSet, hadToo, toldAfter, waterQuestion, weightQuestion, type OpenPick } from './local-log';
+import { askedLast, askedYesterday, dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, maybeSet, hadToo, toldAfter, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localAgain, localCancel, localInApp, localSame } from './local-in-app';
 import { localPlan } from './local-plan';
 import { aroundIt } from './meant-around';
@@ -245,8 +245,17 @@ interface LocalOptions { today?: string; tz?: string; noKey?: boolean; mute?: bo
 /** The page uses this same read-only decision before asking for a provider key. The exact readers go first; what they can't make
  *  anything of is read once more the way people talk (meant-*.ts). */
 export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions = {}): ModelReply | undefined {
+  const r = readHere(e, talk, text, now, lang, o);
+  // with a key, a set it is unsure of ("log set 2 that was six this time") is the AI's to read, not a question about 6 kg
+  return r && !o.noKey && !o.part && r.actions.length === 1 && r.actions[0].how === 'offer' && r.actions[0].name === 'log_sets' && /(?<!\p{L})(?:that|was|this|det|var|den)(?!\p{L})/iu.test(text) ? undefined : r;
+}
+function readHere(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
   text = skyr(text);
+  const asked = !talk.openPick && !talk.untrusted && askedYesterday(talk, text, o.today ?? dayKeyAt(now, o.tz ?? deviceTz(), e.all('settings')[0]?.dayStartHour ?? 0));
+  // the Coach asked about yesterday: with a key it finishes that itself, without one the day goes along
+  if (asked && !o.noKey) return;
+  if (asked) return localCoachReply(e, talk, `${text.trim().replace(/[.!]+$/u, '')} ${lang === 'da' ? 'i går' : 'yesterday'}`, now, lang, o);
   // with a key the AI reads whatever is more than one short, clear thing. What he takes back of its memory is the phone's own to do
   if (!o.noKey && !privateTurn(text) && !oneThing(text)) {
     if (talk.untrusted) return;

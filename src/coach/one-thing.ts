@@ -7,6 +7,8 @@
 const L = '(?<![\\p{L}\\p{N}])', R = '(?![\\p{L}\\p{N}])', re = (body: string, flags = 'iu') => new RegExp(`${L}(?:${body})${R}`, flags);
 /** he turns around, gives a reason, isn't sure or takes something back */
 const TURNS = re('but|though|actually|wait|hang on|hold on|instead|rather|sorry|i mean|i meant|because|cause|cos|since|except|or|if|unless|not|dont|didnt|doesnt|wasnt|isnt|never|scratch|anyway|anyways|whatever|think|maybe|probably|guess|forgot|remember|supposed|should|would|could|wrong|other|men|dog|faktisk|vent|i stedet|hellere|undskyld|jeg mener|jeg mente|fordi|undtagen|eller|hvis|medmindre|ikke|aldrig|måske|tror|vist|glemte|burde|skulle|ville|kunne|forkert|anden|andet|altså');
+/** he weighs it, explains it or tells of someone else: never one clear thing, however short */
+const WEIGHS = re('i mean|i meant|because|cause|if|unless|should|would|smart|dumb|maybe|do you think|wonder(?:ing)?|supposed|never|(?:not|im not) (?:going|gonna)|but not|he|she|they|brother|friend|wants?|jeg mener|jeg mente|fordi|hvis|medmindre|måske|tror du|burde|skulle|aldrig|men (?:kun|ikke)|han|hun');
 /** said at the front, a small word is only how he starts */
 const OPENS = /^(?:(?:no|nej|nah|nope|wait|vent|actually|faktisk|sorry|undskyld|ok|okay|yes|yeah|ja|oh|um+|uh+|øh+|so|and|og|hey|hej|coach|please|just|lige)[\s,.!]+)+/iu;
 /** a second thing begins */
@@ -16,7 +18,7 @@ const COUNTED = /^(?:[\d.,x×]+(?:g|kg|ml|cl|dl|l|k|km|lb)?|g|gr|grams?|kg|kilos
 
 export function oneThing(text: string): boolean {
   const t = text.normalize('NFKC').toLowerCase().replace(/['’]/gu, '').trim(), said = t.replace(OPENS, ''), words = said.split(/\s+/u).filter((w) => /[\p{L}\p{N}]/u.test(w)), telling = words.filter((w) => !COUNTED.test(w.replace(/[.,!?;:]+$/u, '')));
-  // a few words are one thing, however they turn: "no, 250 ml", "log it, but log one more rep"
-  if (words.length <= 7) return true;
+  // a few words are one thing, also when they turn: "no, 250 ml", "log it, but log one more rep"; not when they weigh or explain it
+  if (words.length <= 7) return !WEIGHS.test(said);
   return telling.length <= 9 && !TURNS.test(said) && !SECOND.test(said) && !/[.!?;\n]\s+\S/u.test(said.replace(/\d\.\s/gu, '')) && (said.match(WHO)?.length ?? 0) <= 2;
 }

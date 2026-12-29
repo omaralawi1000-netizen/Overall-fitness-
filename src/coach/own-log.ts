@@ -86,15 +86,18 @@ const finishedOn = (records: AnyRecord[], day: string, dayStart: number) =>
 /** "bench warm-up": the numbers are a warm-up set, not the first working one */
 const CORRECTION = /[\s,(]*(?<![\p{L}])(?:correction|rettelse)(?![\p{L}])\)?/iu;
 const WARMUP = /[\s,(]*(?<![\p{L}])(?:warm(?:ed|ing)?[\s-]?ups?|opvarmning\p{L}*)(?![\p{L}])\)?/iu;
-const bare = (said: string) => said.replace(WARMUP, '').replace(CORRECTION, '').trim();
+const NO_WEIGHT = /[\s,(]*(?<![\p{L}])no weight(?![\p{L}])\)?/iu;
+const bare = (said: string) => said.replace(WARMUP, '').replace(CORRECTION, '').replace(NO_WEIGHT, '').trim();
 /** "80 for 8, then 7" told as two entries: a set with no exercise named belongs to the one named before it, else to the
- * one he was on when he said it (by its id). Looked up set by set, the second would land on the next exercise (Codex, 24 Dec). */
+ * one he was on when he said it (by its id). Looked up set by set, the second would land on the next exercise (Codex, 24 Dec).
+ * A correction is about a set that is done, so it says nothing of the lift the next numbers are for. */
 export function sameLift<T extends { name: string }>(told: T[], records: AnyRecord[], now: number, today: string): T[] {
   let lift: string | undefined;
   return told.map((a) => {
     const set = a as unknown as OwnLog;
     if (set.name !== 'log_sets') return a;
     const said = bare(set.exercise);
+    if (CORRECTION.test(set.exercise)) return a;
     if (said) { lift = said; return a; }
     const open = lift || set.day !== today ? undefined : underWay(records, now);
     lift ??= open && currentSlot(records, open.id)?.slot.exerciseId;
@@ -105,10 +108,12 @@ const underWay = (records: AnyRecord[], now: number) => currentWorkouts(records,
 function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string, dayStart: number): Made {
   const type = WARMUP.test(p.exercise) ? 'warmup' as const : 'working' as const, fix = CORRECTION.test(p.exercise), said = bare(p.exercise);
   const lang = c.lang ?? 'en', da = lang === 'da';
-  const open = p.day === today ? underWay(c.records, c.now) : undefined;
+  const open = p.day === today ? underWay(c.records, c.now) : undefined, over = open ?? (fix ? finishedOn(c.records, p.day, dayStart) : undefined);
+  // "correction" with no exercise: the lift of the set that was ticked last
+  const lastDone = fix && !said && over ? setsOf(c.records, over.id).flatMap((g) => g.sets.flatMap((s) => (s.done && s.type === type ? [{ id: g.slot.exerciseId, at: s.done.at, order: g.slot.order * 100 + s.order }] : []))).sort((a, b) => b.at - a.at || b.order - a.order)[0] : undefined;
   const slots = open ? setsOf(c.records, open.id).map((g) => g.slot.exerciseId) : [];
-  const id = said ? slots.find((x) => x === said) ?? exerciseFor(c.records, said, open) : open && currentSlot(c.records, open.id)?.slot.exerciseId;
-  if (!id) return { why: 'no such exercise' };
+  const id = said ? slots.find((x) => x === said) ?? exerciseFor(c.records, said, open) : fix ? lastDone?.id : open && currentSlot(c.records, open.id)?.slot.exerciseId;
+  if (!id) return { why: fix && !said ? 'no such set' : 'no such exercise' };
   const info = exerciseInfo(id, c.records);
   // no exercise was named, and this one never had a weight: "60 for 10" is another lift's
   if (!said && p.kg > 0 && info.logType === 'bodyweightReps' && !c.records.some((r) => r.kind === 'set' && !r.deleted && (r.done?.kg || r.planned?.kg) && c.records.some((x) => x.id === r.slotId && x.kind === 'slot' && x.exerciseId === id)))
@@ -116,11 +121,11 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
   const one = { type, ...(p.kg > 0 ? { kg: p.kg, unit: 'kg' as const } : {}), reps: p.reps };
   const label = `${exerciseName(info, lang)}, ${type === 'warmup' ? (da ? 'opvarmning ' : 'warm-up ') : ''}${p.sets > 1 ? `${p.sets} ${da ? 'sæt' : 'sets'} · ` : ''}${p.kg > 0 ? `${info.logType === 'bodyweightReps' ? '+' : ''}${fmtNum(p.kg, lang, 2)} kg × ` : ''}${p.reps}${p.kg > 0 ? '' : ' reps'}`;
   if (fix) {
-    const session = open ?? finishedOn(c.records, p.day, dayStart);
-    const done = session ? setsOf(c.records, session.id).filter((g) => g.slot.exerciseId === id).flatMap((g) => g.sets).filter((s) => s.done && (type === 'working' || s.type === 'warmup')).sort((a, b) => a.done!.at - b.done!.at || a.order - b.order).slice(-p.sets) : [];
-    // nothing to put right yet: then it is the first one ("correction" said of a set that was never logged)
-    if (!done.length) return open ? sets(c, { ...p, exercise: `${id}${type === 'warmup' ? ' warm-up' : ''}` }, today, dayStart) : { why: 'no such set' };
-    return { label: `${da ? 'rettede' : 'corrected'} ${label}${dayPart(p.day, today, da)}`, ops: [...done.map((s): Op => { const { entered, ...was } = s.done!; return { op: 'update', id: s.id, ifRev: s.rev, set: { done: { ...was, ...(p.kg > 0 ? { kg: p.kg } : entered ? { entered } : {}), reps: p.reps } } }; }), { op: 'update', id: session!.id, ifRev: session!.rev, set: {} }] };
+    const session = over, bodily = NO_WEIGHT.test(p.exercise) && info.logType === 'bodyweightReps';
+    const done = session ? setsOf(c.records, session.id).filter((g) => g.slot.exerciseId === id).flatMap((g) => g.sets).filter((s) => s.done && s.type === type).sort((a, b) => a.done!.at - b.done!.at || a.order - b.order).slice(-p.sets) : [];
+    // nothing to put right yet, and he named the lift: then it is the first one ("correction" said of a set that was never logged)
+    if (!done.length) return open && said && !setsOf(c.records, open.id).some((g) => g.slot.exerciseId === id && g.sets.some((s) => s.done)) ? sets(c, { ...p, exercise: `${id}${type === 'warmup' ? ' warm-up' : ''}` }, today, dayStart) : { why: 'no such set' };
+    return { label: `${da ? 'rettede' : 'corrected'} ${label}${dayPart(p.day, today, da)}`, ops: [...done.map((s): Op => { const { entered, kg: had, ...was } = s.done!; return { op: 'update', id: s.id, ifRev: s.rev, set: { done: { ...was, ...(p.kg > 0 ? { kg: p.kg } : bodily ? {} : { ...(had !== undefined ? { kg: had } : {}), ...(entered ? { entered } : {}) }), reps: p.reps } } }; }), { op: 'update', id: session!.id, ifRev: session!.rev, set: {} }] };
   }
   if (open) {
     const group = setsOf(c.records, open.id).filter((g) => g.slot.exerciseId === id).sort((a, b) => Number(b.sets.some((s) => !s.done)) - Number(a.sets.some((s) => !s.done)))[0];

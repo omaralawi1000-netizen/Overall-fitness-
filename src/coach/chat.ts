@@ -158,6 +158,8 @@ export type Applied = { ok: true } | { ok: false; reason: string };
 
 /** What the talk knows about the newest thing he said: what "undo", "no, 300 g", "yes" and "350" are about. */
 const NEWEST = ['pending', 'lastDid', 'lastActions', 'askedAmount', 'openPortion', 'openPick', 'lastLoggedSet', 'windowSet', 'lastMove'] as const;
+/** it may tell of a set: a number, "the first one", "got", "did" */
+const SET_TOLD = /\d|(?<!\p{L})(?:sets?|reps?|did|done|got|first|second|last|one|two|three|four|five|six|seven|eight|nine|ten|twelve|sæt|tog|fik|klar\p{L}*|første|anden|sidste|fem|seks|syv|otte|ni|ti|tolv)(?!\p{L})/iu;
 type Newest = Pick<Talk, (typeof NEWEST)[number]>;
 const newestOf = (t: Talk) => Object.fromEntries(NEWEST.map((k) => [k, t[k]])) as Newest;
 
@@ -207,6 +209,8 @@ export function coachChat(o: ChatOptions) {
     const at = beyond && lineBefore(m)?.id === beyond.of ? beyond : undefined;
     const own: Talk = { ...newTalk(), memoryContext: talk.memoryContext, lastLoggedSet: talk.lastLoggedSet, windowSet: talk.windowSet, ...(at ? { ...at.newest, convo: at.convo } : {}) };
     const lang = turnLanguage(m.text, o.lang(), talk.convo), local = localCoachReply(o.engine(), own, m.text, now(), lang, { today: todayKey(), tz: o.tz(), saidAt: saidAt() });
+    // a set typed while an earlier line about a set is still being read waits for it: the first one told is the first one done
+    if (local?.actions.some((a) => a.name === 'log_set' || a.name === 'log_sets') && msgs.slice(0, msgs.indexOf(m)).some((x) => x.role === 'me' && x.waiting && SET_TOLD.test(x.text))) return;
     if (local) return onlyLogs(local) || (at && setsRight(local)) ? { own } : undefined;
     return o.quick && !m.photo && !asGuest(m.text, talk.guest) && quickQuestion({ e: o.engine(), talk: own, now: now(), tz: o.tz(), lang, today: todayKey(), noKey: false }, m.text) ? { own, helper: true } : undefined;
   };

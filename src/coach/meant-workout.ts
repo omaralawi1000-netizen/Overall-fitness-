@@ -24,6 +24,14 @@ const SKIP = re('skip|skipping|leave out|leaving out|drop|cancel|no|not doing|ca
 const BACK = re('put|bring|add|sæt|læg|tag|tage');
 const NUMBER = (w: string) => (/^\d/u.test(w) ? Number(w) : NUMBER_WORDS[w]);
 
+/** "should I add a set?", "don't swap it", "my friend said 70", "… but only next week": he talks about a change, he doesn't tell it */
+const CHANGE = 'swap|switch|change|replace|skip|add|drop|remove|cut|take|put|move|lower|raise|make|do|byt|skift|spring|dropp?|tilføj|læg|tag|fjern|sæt|flyt|lav';
+const ONLY_TALK = [
+  re("wonder(?:ing)?|should|would it|is it|does it|is that|smart|dumb|stupid|good idea|worth it|what if|what happens|what do you think|(?:dont|do not) think|(?:im |i am )?thinking|think about|might|maybe|perhaps|if|skal jeg|skal vi|bør|burde|klogt|dumt|er det|tror du|tror ikke|synes|overvejer|tænker|måske|hvis|hvad sker"),
+  re(`(?:dont|do not|didnt|not going to|not gonna|im not|i am not|wont|never|no need to|skal ikke|må ikke|vil ikke|ikke|aldrig) (?:[\\p{L}]+ ){0,2}?(?:${CHANGE})p?(?:er|e|ing)?`),
+  re("(?:my|the|a|min|mit|en) (?:brother|sister|friend|mate|buddy|bro|dad|mom|wife|girlfriend|boyfriend|partner|coach|trainer|pt|bror|søster|ven|veninde|makker|far|mor|kone|kæreste|træner)|(?:he|she|they|we|you|han|hun|de|vi) (?:said|says|told|wants?|did|sagde|siger|ville|vil)"),
+  re("tomorrow|next (?:week|month)|leave it|never ?mind|keep it like|nej vent|no wait|but (?:i|now|only|not)|men (?:kun|jeg|ikke)|i morgen|næste uge|næste måned|lad det være|glem det"),
+];
 /** The line with its small words evened out: no apostrophes, numbers as digits. */
 const flat = (text: string) => mergeDecimals(mergeNumberWords(text.normalize('NFKC').toLowerCase().replace(/['’]/gu, '').replace(/[!?;:()"“”…,]|\.(?!\d)/gu, ' ').replace(/\s+/gu, ' ').trim().split(' ')).join(' '));
 
@@ -42,6 +50,7 @@ export function workoutTalk(c: LocalContext, text: string): ModelReply | undefin
     const list = (lang: 'en' | 'da') => now.map((g) => `${left(g).length} ${lang === 'da' ? 'sæt' : left(g).length === 1 ? 'set of' : 'sets of'} ${name(g.slot.exerciseId, lang)}${numbers(g, lang)}`).join('\n');
     return say(c, `You have left:\n${list('en')}`, `Du mangler:\n${list('da')}`);
   }
+  if (ONLY_TALK.some((x) => x.test(t))) return;
   const act = (steps: Omit<PlanStep, 'routine' | 'when'>[], en: string, da: string): ModelReply | undefined => {
     const full = steps.map((s): PlanStep => ({ routine: '', when: c.today, ...s })), made = planSteps(records, full, env);
     return 'ops' in made ? say(c, en, da, [{ how: 'do', name: 'change_plan', steps: full, stamp: planStamp(records, made.ops) }]) : undefined;
@@ -56,7 +65,7 @@ export function workoutTalk(c: LocalContext, text: string): ModelReply | undefin
     return got;
   };
   // "bench is taken, can I do squats first": the one that is taken is not the one he wants
-  const named = lifts(ids), wanted = named.filter((x) => !TAKEN.test(t.split(' ').slice(x.at).join(' ').slice(x.words.length))), here = (wanted.length ? wanted : named).at(-1), swap = /(?:swap|switch|change|replace|trade|byt|udskift|skift)(?: out)? (.+?) (?:for|to|with|ud med|til|med) (.+)/u.exec(t);
+  const named = lifts(ids), wanted = named.filter((x) => !/(?:^| )(?:not|and not|instead of|ikke) (?:the )?$/u.test(` ${t.split(' ').slice(0, x.at).join(' ')} `)).filter((x) => !TAKEN.test(t.split(' ').slice(x.at).join(' ').slice(x.words.length))), here = (wanted.length ? wanted : named).at(-1), swap = /(?:swap|switch|change|replace|trade|byt|udskift|skift)(?: out)? (.+?) (?:for|to|with|ud med|til|med) (.+)/u.exec(t);
   if (swap) {
     const from = findExercise(records, swap[1].replace(/^(?:the|my|out|den|det|min) /u, ''), ids), words = swap[2].replace(/^(?:the|a|some|en|et) /u, '').split(' ').map((w) => ((NUMBER_WORDS[w] ?? 0) >= 10 ? String(NUMBER_WORDS[w]) : w));
     if (from && 'id' in from && ids.includes(from.id)) {

@@ -24,7 +24,7 @@ import { buildFacts, renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { privateTurn } from './privacy';
-import { saidSo } from './change-plan';
+import { planStamp, planSteps, saidSo } from './change-plan';
 import { aboutFood, asksFor, tells, tellsPlan, corrects, fence, gate, checkInReport, hintsAt, numbersIn, saysNotTo, saysSaved, aboutSaved, type UntrustedSource } from './untrusted';
 import { settingsIn } from '../engine/log';
 import { deepEqual, newId } from '../engine/util';
@@ -531,6 +531,14 @@ function guessedToday(actions: ModelReply['actions'], today: string): { kcal: nu
   return { kcal: foods.reduce((n, a) => n + a.kcal, 0), protein: foods.reduce((n, a) => n + a.protein, 0) };
 }
 
+const ends = (steps: { change: string }[]): boolean => steps.some((x) => x.change === 'finish');
+/** "last set 12 for 14, and then I'm done": the set goes in before the workout is closed. */
+const lastSetsFirst = (actions: ModelReply['actions']): ModelReply['actions'] =>
+  actions.some((a) => a.name === 'change_plan' && ends(a.steps)) ? [...actions.filter((a) => a.name === 'log_sets'), ...actions.filter((a) => a.name !== 'log_sets')] : actions;
+/** "bump my protein to 180, wait no, let's do 175 first": the figure is his, and he told it, he didn't ask */
+const NAMED_TARGET: Record<string, RegExp> = { kcal: /calor|kcal|kalori/iu, protein: /protein/iu, carbs: /carb|kulhydrat/iu, fat: /(?<!\p{L})(?:fat|fedt)/iu, fibre: /fib(?:re|er)/iu, waterMl: /water|vand/iu };
+const saidTarget = (p: Proposal, text: string): boolean => p.name === 'set_target' && !!NAMED_TARGET[p.key]?.test(text) && numbersIn(text).includes(p.value) && asksFor('set_target', text) && tells('set_target', text);
+
 /**
  * Turn a model's reply into what the person sees. Code decides:
  * - "do" runs only when the person's own words asked for that kind of change (`asksFor`); otherwise it becomes an offer.
@@ -562,7 +570,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // a reply made on the phone (local-log.ts, set-log.ts) was read from the person's own words, amount and day included
   const local = !!ctx.local && !ctx.untrusted;
   const mealsNamed = reply.actions.some((a) => a.name === 'log_food' && !!a.meal);
-  for (const [index, a] of sameLift(withNaps(reply.actions, ctx.personText), e.allRecords(), ctx.now, ctx.sheet.now.day).entries()) {
+  for (const [index, a] of lastSetsFirst(sameLift(withNaps(reply.actions, ctx.personText), e.allRecords(), ctx.now, ctx.sheet.now.day)).entries()) {
     const { how, ...p } = a;
     const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) ?? (local ? ctx.pending?.find((o) => deepEqual(o.proposal, p)) : undefined) : undefined;
     let proposal = agreed ? agreed.proposal : (p as Proposal);
@@ -585,6 +593,13 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     if (localOnly(proposal) && !local) {
       refused.push('only the phone itself can do that'); failed.push({ name: proposal.name, reason: 'only the phone itself can do that' }); continue;
     }
+    // the sets of this message went in first, so the workout has changed since the finish was worked out
+    if (!agreed && !local && proposal.name === 'change_plan' && ends(proposal.steps) && did.some((d) => d.proposal.name === 'log_sets')) {
+      const made = planSteps(e.allRecords(), proposal.steps, { today: ctx.sheet.now.day, now: ctx.now, tz: ctx.tz, lang: ctx.lang });
+      if ('ops' in made) proposal = { ...proposal, stamp: planStamp(e.allRecords(), made.ops) };
+    }
+    // a correction to "just bodyweight": 0 kg alone reads as a weight nobody named
+    if (proposal.name === 'log_sets' && !proposal.kg && !ctx.untrusted && /(?<!\p{L})(?:body ?weight|(?:no|without) (?:any |extra |added )*weight|unweighted|kropsvægt|(?:uden|ingen) (?:ekstra )?vægt)(?!\p{L})/iu.test(ctx.personText)) proposal = { ...proposal, exercise: `${proposal.exercise} no weight`.trim() };
     if (!agreed && proposal.name === 'remember') {
       // A provider cannot turn an already-ended current note into a historical entry.
       const { historical: _ignored, ...note } = proposal;
@@ -682,7 +697,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     if (trusted && proposal.name === 'log_food' && proposal.replaces) {
       const was = e.get<'food'>(proposal.replaces);
       if (movesEntry(proposal, was, ctx.personText)) proposal = { ...proposal, food: was!.name };
-      else trusted = false;
+      // "actually make it with water", right after it went in: the entry he means is the one that was just put there
+      else trusted = !!was && !ctx.personText.includes('?') && justDone(e, ctx.now).some((x) => !x.undoneBy && x.changes.some((k) => k.id === was.id));
     } else if (trusted && proposal.name === 'log_food' && ctx.openMeal?.(proposal.food)) trusted = false;
     // A follow-up correction refers to the destination of the last verified move.
     let movedTo: string | undefined;
@@ -701,13 +717,13 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     }
     // "set protein to 180", then "hmm 175"
     const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
-    const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
+    const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || saidTarget(proposal, ctx.personText) || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
     const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? saidSo(proposal.steps, ctx.personText) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
     const checked = agreed || amountAnswer || local || (trusted && !recipe) ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
     // he told it to move or skip something and nothing in his words speaks against the days the model read; a skip of several days has to fit his words
-    const plain = planned && (checked === 'preview' || (checked === 'mismatch' && !(proposal.name === 'move_session' && asksFor('move_session', commandText)) && planFits(proposal as Parameters<typeof planFits>[0], reply.actions, ctx.personText, ctx.sheet.now.day, records))) ? 'allow' : checked;
+    const plain = planned && (checked === 'preview' || (checked === 'mismatch' && planFits(proposal as Parameters<typeof planFits>[0], reply.actions, ctx.personText, ctx.sheet.now.day, records))) ? 'allow' : checked;
     // the model named the entry by its id: judged by the amount in his words, since a correction rarely names the food again
     const open = plain === 'mismatch' || plain === 'preview';
     const fix = agreed || amountAnswer || local || trusted ? undefined : fixScope(proposal, last, ctx.personText, records, ctx.sheet.now.day);

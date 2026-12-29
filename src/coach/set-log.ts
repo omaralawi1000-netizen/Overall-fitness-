@@ -1,5 +1,5 @@
 import { CATALOG_BY_ID } from '../engine/data/exercises';
-import type { AnyRecord, Entered, SetDone } from '../engine/model';
+import type { AnyRecord, Entered, SetDone, WorkSet } from '../engine/model';
 import { NUMBER_WORDS } from '../engine/parse/words';
 import { guardSet, understand } from '../engine/parse';
 import type { Op } from '../engine/plan';
@@ -90,7 +90,7 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
     const { id: setId, rev: setRev, actionId } = context.lastLoggedSet;
     return { say: da ? 'Sættet er fortrudt.' : 'Set entry undone.', actions: [{ how: 'do', name: 'undo_set_log', setId, setRev, actionId }] };
   }
-  if (/^(?:don['’]?t|do not|never|lad være med at|undlad at|ikke)\s+(?:log(?:ge)?|record|registrer(?:e)?)\b/iu.test(clean) && /\b(?:set|sæt|reps|gentagelser)\b/iu.test(clean)) {
+  if (/^(?:don['’]?t|do not|never|lad være med at|undlad at|ikke)\s+(?:log(?:ge)?|record|registrer(?:e)?)\b/iu.test(clean) && /\b(?:set|sæt|reps|gentagelser)\b/iu.test(clean) && !/(?<!\p{L})(?:but|and|men|og)(?!\p{L})/iu.test(clean)) {
     return say('I’ve left the set as it was.', 'Jeg har ladet sættet stå uændret.');
   }
   const correct = /^(?:correct|correction|ret|rettelse)\s*[: ,]\s*/iu.exec(clean);
@@ -123,7 +123,10 @@ export function localSetReply(records: AnyRecord[], context: SetContext, text: s
   if (!sessions.length) return say('Start or resume your workout before logging a set.', 'Start eller genoptag dit pas, før du logger et sæt.');
   // the set just logged is done: the next numbers are the next set, not that one again
   const open = context.windowSet && records.some((r) => r.id === context.windowSet!.id && r.kind === 'set' && !r.done) ? context.windowSet : undefined;
-  const binding = selected || lift ? undefined : correct ? context.lastLoggedSet : open;
+  // "correction: 4 reps": the set that was ticked last, by whomever, when it is newer than the one this talk logged
+  const ownSet = context.lastLoggedSet && records.find((r): r is WorkSet => r.id === context.lastLoggedSet!.id && r.kind === 'set');
+  const newest = correct && context.lastLoggedSet ? records.filter((r): r is WorkSet => r.kind === 'set' && !r.deleted && !!r.done && sessions.some((s) => s.id === r.sessionId)).sort((a, b) => b.done!.at - a.done!.at)[0] : undefined;
+  const binding = selected || lift ? undefined : correct ? (newest && ownSet?.done && newest.done!.at > ownSet.done.at ? { id: newest.id, rev: newest.rev } : context.lastLoggedSet) : open;
   let rows = sessions.flatMap(session => setsOf(records, session.id).flatMap(({ slot, sets }) => {
     const def = exercise(records, slot.exerciseId);
     if (selected?.[1] && ![slot.exerciseId, def?.name, def?.nameDa, ...(def?.aka ?? [])].some(n => n && key(n) === key(selected[1]))) return [];
