@@ -15,6 +15,12 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: test 17, a small round (29 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+Waits for the OnePlus; Omar's link stays test 16 until its yes. No new look. `aven2/whole-app-2026-12-24/test-17/README.md` in the shared folder (source `make/src-29-test17.tgz`).
+- **Real fault fixed:** on every open page a finger that started a little sideways scrolled nothing (the browser gives such a finger no scrolling). Now the page follows it. For the real app: try drags like a thumb, not only straight ones.
+- Adding a widget blanks nothing, Calories says "so far" once, rows fade out above the bars, the line with Undo stays 7.5 seconds, small pop-ups have the page's own colour by night, two lines of words have room in the big widgets.
+- Seen on a computer only, not timed.
+
 ## Session: test 16, one more polish round (29 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 The OnePlus said yes to test 15 (9, 9, 9), so it went on Omar's link (version 1798548820-bf09). Test 16, no new look: `aven2/whole-app-2026-12-24/test-16/README.md` in the shared folder (source `make/src-29-test16.tgz`).
 - **Real faults fixed:** a card tapped right after a swipe did nothing; Heart's little curve kept a hole after its page was opened and closed (a class name used twice, `hl`).
