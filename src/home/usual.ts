@@ -31,7 +31,8 @@ export interface UsualMeal { slot: Slot; at: number; foods: FoodLog[]; refs: str
 
 /** What a meal is called on a button: "Skyr, natural" alone, "Skyr and blueberries", "Skyr and 2 more". */
 export function mealName(foods: FoodLog[], lang: 'en' | 'da'): string {
-  const [first, second] = foods.map((f) => loggedName(f, lang)), short = (s: string) => s.split(',')[0], and = lang === 'da' ? 'og' : 'and';
+  // how a table keeps it, not what anybody calls what they ate: "Pork, saddle, smoked, raw"
+  const [first, second] = foods.map((f) => loggedName(f, lang).replace(/,\s*(?:raw|rå|råt)(?=,|$)/giu, '')), short = (s: string) => s.split(',')[0], and = lang === 'da' ? 'og' : 'and';
   if (foods.length < 2) return first;
   if (foods.length > 2) return `${short(first)} ${and} ${foods.length - 1} ${lang === 'da' ? 'andre' : 'more'}`;
   // a food from the table starts with a capital letter; one with a name of its own keeps it

@@ -104,10 +104,18 @@ describe('without a key', () => {
     const p = await phone(), r = await p.say(text); expect(r.meals.length).toBeGreaterThan(0); for (const x of r.meals) expect(x).toMatch(want);
   });
   it('80 kcal left, or past it already: the light things, said plainly', async () => {
-    for (const [kcal, says] of [[1080, 'You have 80 kcal left today.'], [900, 'You’re at your calories for today.']] as const) {
+    for (const [kcal, says] of [[1080, 'You have 80 kcal left today.'], [1000, 'You’re at your calories for today.'], [900, 'You’re 100 kcal over today’s calories.']] as const) {
       const p = await phone({ at: '20:30', ops: [...DAYS, goal(kcal), food('Pizza', 1000, 40, 'dinner', D, '18:00', 400)] }), r = await p.say('what can I eat?');
       expect(r.text).toContain(says); expect(Math.max(...kcalOf(r.meals))).toBeLessThan(300);
     }
+  });
+  it('over the day: nothing raw or that only goes with other food, the most filling first, and a plain word when his log has nothing small', async () => {
+    const pork = Array.from({ length: 6 }, (_, i) => addDays(D, -1 - i)).flatMap((d) => [food('Pork, saddle, smoked, raw', 160, 26, 'dinner', d, '18:30', 150), food('Honey', 64, 0, 'breakfast', d, '08:00', 20), food('Skyr', 160, 27, 'breakfast', d, '08:00', 250), food('Potatoes', 150, 4, 'dinner', d, '18:30', 200)]), over = [goal(1500), food('Pizza', 1900, 80, 'lunch', D, '12:00', 700)];
+    const r = await (await phone({ at: '20:30', ops: [...pork, ...over] })).say('what can I eat right now?'); expect(r.text).toContain('You’re 400 kcal over today’s calories.'); expect(r.meals).toEqual(['Skyr · 160 kcal']);
+    const none = await (await phone({ at: '20:30', ops: [food('Lasagne', 800, 40, 'dinner', addDays(D, -1), '18:30'), ...over] })).say('what can I eat right now?'); expect(none.meals).toEqual([]); expect(none.text).toContain('skyr, an egg or some vegetables');
+  });
+  it('a meal is called what people call it: no "raw"', async () => {
+    const r = await (await phone({ at: '18:10', ops: [food('Pork, saddle, smoked, raw', 300, 40, 'dinner', addDays(D, -1), '18:30')] })).say('what should I have for dinner?'); expect(r.meals).toEqual(['Pork, saddle, smoked · 300 kcal']);
   });
   it('no goal, or nothing written down today: no number about what is left', async () => {
     for (const ops of [DAYS, [...DAYS, goal(2900)]]) { const r = await (await phone({ at: '18:10', ops })).say('what should I have for dinner?'); expect(r.text).toBe('These are things you eat already.'); expect(r.meals[0]).toMatch(/Salmon|Spaghetti/u); }
