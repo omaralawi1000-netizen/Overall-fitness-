@@ -514,6 +514,9 @@ Omar: "It suggests some meals I can eat, and also some meals like it can come up
 - **No field or reply format changed**, only the tool's text. Eight made-up situations were played with a Claude helper as the Coach, not the real one: 2,000 kcal left at noon gave lunches of 585 to 710 kcal, and 100 left at 21:15 gave 104 to 118. Known: tortillas can't be counted by piece, and "creme fraiche" becomes the 50 % one.
 - Tests: `tests/coach/eat-now.test.ts`.
 
+## Forty messages to the real Coach (29 Dec)
+Omar: "Yes, you can use the Anthropic key", for this one test, $3 at most. `exam/brains/real-talk.txt` has the messages and what is right for each; it was pushed before the run. 37 of the 40 go to the AI, the phone answers three itself. **Not run yet:** the cloud has no working key, so it runs on the PC.
+
 ## What still needs the real Coach (29 Dec)
 Without a key these end in the key card or a plain "say it like …"; nothing wrong is logged.
 - Real questions and advice: "how much protein am I at", "what did I eat yesterday", "is that good compared to last week", "should I still train tomorrow", "what weight should I use".

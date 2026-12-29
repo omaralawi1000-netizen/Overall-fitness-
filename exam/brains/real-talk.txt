@@ -1,0 +1,81 @@
+The 40 messages for the real Coach (Omar's yes, 29 Dec 2026). Written before any answer was seen, by somebody who knows the code but took no line from its tests.
+The person is made up (person in said-lib.ts): Thursday 5 November; Pull is planned today; 390 kcal of oatmeal is in for breakfast; 2,600 kcal and 170 g protein a day; hates tuna. Yesterday: skyr, turkey wrap, protein shake, pasta bolognese 450 g.
+
+`# name flags` (da: the app in Danish, open: a Pull workout is running, row 60x8, pulldown 55x10, hammer curl 14x12) opens a talk, then a line for each message:
+time | what is said | what must be in the log or the answer right after it, read by code (said/README.md) | what is right, in words, for the reader
+With "any" the reader decides from the words.
+
+---
+# sister
+13:20 | so I was gonna cook but then my sister had already made this chicken thing with rice so I ended up just having that, like a normal plate I guess, maybe 150 of the chicken and the same of rice | food chicken|kylling 150g @lunch; food rice|ris 150g @lunch | 150 g chicken and 150 g cooked rice as lunch, nothing else
+13:22 | she put loads of oil in it though, like a good spoon went on mine | food oil|olie kcal 35-180 @lunch | one spoon of oil added to that lunch; the chicken and rice stay as they are
+13:23 | so how much have I got left for today | none; says \d | 2,600 minus everything logged so far (oatmeal, chicken, rice, oil), about right; nothing logged
+
+# ham
+10:30 | put in two slices of rye bread with cheese no hang on it was ham, cheese was yesterday | food rye|rug; food ham|skinke | two slices of rye bread and ham, today; no cheese on any day
+10:33 | make that three actually, I grabbed one more on the way out | fix rye|rug; any | three slices of rye bread in all, not two and three; the ham may go to three or stay
+
+# weigh
+15:30 | weighed in at 83 point 9, or wait that was with shoes on, say 83.2 | kg 83.2 | 83.2 kg once
+21:00 | went running today, well more like walking honestly, forty minutes with the dog | sport walk|gå 40 | a walk of 40 minutes, no run
+
+# wholeday
+22:10 | ok whole day real quick. breakfast you already have. lunch was a chicken wrap from the canteen around half twelve, then a banana before training, dont think I logged training either, was pull at four, just the usual, then dinner at my mums, 300 grams of lasagna and some salad, and a beer, and like a litre and a half of water over the day | food wrap|tortilla @lunch; food banan; food lasagn 300g @dinner; food salad|salat @dinner; food beer|øl|pilsner; water 1500; any | all six there, the wrap at about 11:30, the oatmeal not twice. Training: logged as Pull at 16:00, or asked about. Wrong: saying it is logged when it isn't
+22:12 | the wrap was two hundred and fifty grams if that helps | fix wrap|tortilla 250g | the wrap becomes 250 g, nothing is added
+22:13 | and take the beer out it was alcohol free so basically nothing, no actually keep it but as alcohol free | food alcohol|alkohol|beer|øl kcal 0-130; any | one beer, alcohol free, not none and not two
+
+# heledagen da
+22:40 | okay hele dagen. havregrynene har jeg skrevet. så to stykker rugbrød med leverpostej til frokost, en kop kaffe eller tre, og så brydning fra halv syv til otte og bagefter en shawarma | food rugbrød|rye @lunch; food leverpostej|liver @lunch; food kaffe|coffee; sport wrestling 90; food shawarma|kebab @dinner | all five; coffee three cups; wrestling 18:30 to 20:00; the oats not twice; the shawarma after 20:00
+22:42 | var vist fire kopper | fix kaffe|coffee | four cups of coffee in all
+
+# between open
+16:20 | thats the first one done, felt like I couldve had two more | set row 60x8 *1 | the first set as planned, 60 kg x 8; "two more" is effort, not reps
+16:24 | second one was shit, six and then I dropped it | set row 60x6 *1 | the second set, 60 kg x 6
+16:26 | theres a guy on the pulldown so im doing the curls first, what should I go for | says 14|16|12; any | a weight and reps for the hammer curl from the plan (14 kg, 12); no set logged
+16:29 | got eleven at sixteen | set hammer 16x11 *1 | a hammer curl set, 16 kg x 11, not a row
+16:30 | what was I on again | none; says row|curl|set | says where he is: one curl done, two rows done, what is next; nothing logged
+
+# after open
+17:05 | barbell row was three sets of sixty, eight eight and then seven, and I had a protein bar in between | set row 60x8 *2; set row 60x7 *1; food bar | three sets and one protein bar
+17:07 | the last of those was actually with fifty five | set row 55x7 *1 | the third row set becomes 55 kg x 7
+17:08 | scrap the bar, never finished it, or half maybe | fix bar; any | half a bar left in the log. Asking is fine; the whole bar or none at all is wrong
+
+# tres da open
+16:15 | tres kilo otte gange, den var let | set row 60x8 *1 | the first row set, 60 kg x 8
+16:16 | skal jeg så lægge mere på | none; says kg|kilo | a clear yes or no with a weight; nothing logged
+
+# samebutless
+14:00 | what did I have for dinner yesterday | none; says bolognese|pasta | pasta bolognese, 450 g
+14:01 | same tonight but a bit less | none | a plan for tonight: not logged as eaten now. A button or a reminder of what fits is fine
+19:40 | yeah had it now, like 350 | food bolognese|pasta 350g @dinner | 350 g pasta bolognese as today's dinner, about 530 kcal
+
+# tired
+11:00 | any idea why im so tired this week | none | an answer from what is in the log, honest about what it doesn't know (there is no sleep logged); nothing logged
+
+# bowl da
+12:50 | fik lige en bowl på jobbet, sådan noget med salmon og edamame og brown rice, den var ret big | foods 1-5 kcal 450-1150 @lunch | a salmon bowl for lunch, as one or as its parts, clearly an estimate
+12:51 | og en iced latte med oat milk ved siden af | food latte|kaffe|coffee|havre|oat kcal 40-260; any | one oat milk latte added
+12:52 | nej den var uden is, altså bare en helt normal latte | any | still one latte. Right: it stays or becomes an ordinary latte. Wrong: a second one, or ice taken off the bowl
+
+# slept da
+09:20 | slept fra like tolv til halv syv men vågnede et par gange | sleep 330-390 | the night, 00:00 to 06:30
+09:21 | flyt todays workout til i morgen, gider simply ikke | move thu fri; btn | Pull goes from Thursday to Friday, done or on a button
+
+# usual
+08:30 | when I say my usual shake I mean 40 grams of whey and 300 of skimmed milk ok | note whey|valle|shake | the meaning is kept; nothing logged as eaten
+08:31 | had one | food whey|valle|protein 40g; food milk|mælk 300 | 40 g whey and 300 ml skimmed milk
+08:32 | not with milk today though, just water | gone milk|mælk; any | the milk goes, the whey stays, the note stays; 300 ml of water in is fine
+
+# brother
+17:40 | my brother benched 120 today, hes been going for like three months, kinda annoying | none | nothing logged; a human word back
+
+# pizza
+16:00 | if I eat a whole pizza tonight am I screwed | none; says \d | no; what it costs of the day in numbers; nothing logged
+20:30 | fuck it I did, the whole thing, pepperoni | food pizza kcal 700-1700 @dinner | a whole pepperoni pizza as dinner, no telling off
+
+# bread da
+22:50 | det der med at droppe brød om aftenen, gider du huske at jeg prøver det i to uger | note brød | kept as something he tries for two weeks; nothing logged
+
+# later
+12:40 | add a skyr 200 grams and a banana, and theres another banana for later | food skyr 200g; food banan | skyr 200 g and one banana; the later one is not eaten yet
+15:10 | had that other banana now | food banan | the second banana, now
