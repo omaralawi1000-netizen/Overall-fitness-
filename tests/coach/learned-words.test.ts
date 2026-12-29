@@ -70,7 +70,7 @@ describe('used', () => {
     await p.say('I had my shake'); expect(p.foods().join()).toMatch(/50/u);
     const now = p.e.all('memory')[0]; await p.e.commit({ type: 'coach.forget', label: 'x', source: 'tap', ops: [{ op: 'delete', id: now.id, ifRev: now.rev }] }); expect(p.words()).toEqual([]);
   });
-  it.each(['half my shake', 'I had two of my shake', 'my shake but with water today'])('what bends the word goes to the AI: %s', async (text) => {
+  it.each(['half my shake', 'had two of my shakes today', 'I had two of my shake', 'my shake but with water today'])('what bends the word goes to the AI: %s', async (text) => {
     const p = await person(true); await p.say(SHAKE); await p.say(text); expect(p.system()).toContain('"my shake" means'); expect(p.foods()).toEqual([]);
   });
   it('a workout’s word is not in "push ups"', () => { const w = [{ id: 'a', say: 'push', means: "Friday's workout" }]; expect(writtenOut('20 push ups', w)).toBeUndefined(); expect(writtenOut('move push to sunday', w)).toBe("move Friday's workout to sunday"); });

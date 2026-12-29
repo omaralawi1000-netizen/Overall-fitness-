@@ -15,7 +15,7 @@ import { isLost, lifeTalk } from './meant-life';
 import { nothingLogged, onlyTalk, saysDont, setInTalk, setTalk } from './meant-sets';
 import { justNow } from './just-now';
 import { oneThing } from './one-thing';
-import { bends, learnedFrom, ownWords, teaches, wordNote, writtenOut } from './learned-words';
+import { bends, learnedFrom, ownWords, teaches, touches, wordNote, writtenOut } from './learned-words';
 import { numberedSet, otherWords, tooTwisted } from './other-words';
 import { workoutTalk } from './meant-workout';
 import { localFeel } from './set-feel';
@@ -251,7 +251,8 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
     const word = teaches(text), records = e.allRecords(), today = o.today ?? dayKeyAt(now, o.tz ?? deviceTz(), e.all('settings')[0]?.dayStartHour ?? 0);
     if (word) return { say: lang === 'da' ? 'Så ved jeg det.' : 'Got it.', actions: [{ how: 'do', name: 'remember', text: wordNote(word.say, word.means, lang), topic: 'preference' }] };
     // a word he has given a meaning: read with it, and with a key left to the AI when the phone can't read all of it for sure
-    const meant = writtenOut(text, ownWords(records, today));
+    const words = ownWords(records, today), meant = writtenOut(text, words);
+    if (!meant && touches(text, words) && (!o.noKey || bends(text))) return;
     if (meant) {
       const read = bends(text.replace(/^\s*(?:no|nej)[\s,]+/iu, '')) ? undefined : readHere(e, talk, meant, now, lang, o);
       return read && (o.noKey || (read.actions.length && (!read.pick || read.pick.guess) && read.actions.every((a) => a.how === 'do'))) ? read : undefined;
@@ -557,8 +558,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // ── food the phone can't read for sure: a silent helper's short question first, the Coach's whole rulebook only if it passes ──
   const line = local || !plain || guest || talk.untrusted || talk.met?.open || withheld || o.outside || o.noKey || !o.quick ? undefined : { e, talk, now: o.now, tz: o.tz, lang, today: sheet.now.day, noKey: false };
   // the helper gets his own words written out too, unless the line bends them ("half my shake")
-  const spelled: string | undefined = asGuest(text, talk.guest) || talk.untrusted ? undefined : writtenOut(text, ownWords(requestRecords, sheet.now.day)), meant = spelled ?? text;
-  const short = line && !(spelled && bends(text)) ? quickQuestion(line, meant) : undefined;
+  const words = asGuest(text, talk.guest) || talk.untrusted ? [] : ownWords(requestRecords, sheet.now.day), spelled = writtenOut(text, words), meant = spelled ?? text;
+  const short = line && !(spelled ? bends(text) : touches(text, words)) ? quickQuestion(line, meant) : undefined;
   if (short) {
     o.onFoods?.(short.said);
     const a = await o.quick!(short, o.signal);

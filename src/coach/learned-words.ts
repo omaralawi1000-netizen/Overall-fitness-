@@ -51,16 +51,19 @@ export function teaches(text: string): { say: string; means: string } | undefine
 }
 
 // ── used ──
+/** "push" the workout is not in "push ups" or "push press" */
+const NOT_LIFT = `(?![- ]?(?:ups?|downs?|press\\p{L}*)${W1})`;
 /** The message with his words written out, when it holds any and says them plainly. "Two of my shakes" and "half my shake" are the AI's to work out. */
 export function writtenOut(text: string, words: OwnWord[]): string | undefined {
   let out = text;
   for (const w of [...words].sort((a, b) => b.say.length - a.say.length)) {
     const said = w.say.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&').replace(/\s+/gu, '\\s+');
-    // "push" the workout is not in "push ups" or "push press"
-    out = out.replace(new RegExp(`${W0}${said}(?:'s)?${W1}(?![- ]?(?:ups?|downs?|press\\p{L}*)${W1})`, 'giu'), () => w.means);
+    out = out.replace(new RegExp(`${W0}${said}(?:'s)?${W1}${NOT_LIFT}`, 'giu'), () => w.means);
   }
   return out === text ? undefined : out;
 }
+/** One of his words in another shape ("two of my shakes", "that bar, the usual one"): only the AI, which has the note, can read it. */
+export const touches = (text: string, words: OwnWord[]): boolean => words.some((w) => { const core = w.say.split(' ').at(-1)!.replace(/[^\p{L}]/gu, ''); return core.length > 2 && new RegExp(`${W0}${core}(?:'?s|e?n|e?t|er|ene?|erne)?${W1}${NOT_LIFT}`, 'iu').test(text); });
 /** beside his word something changes how much, or what is said about it */
 export const bends = (text: string): boolean => new RegExp(`${W0}(?:half|halv\\p{L}*|double|dobbelt\\p{L}*|twice|two|three|to|tre|\\d+ ?x|of|af|most|some|rest\\p{L}*|without|uden|but|men|not|no|don'?t|ikke|nej|instead|i stedet|except|undtagen|minus|plus|extra|ekstra|more|mere|less|mindre|bigger|smaller|større|mindre)${W1}`, 'iu').test(text);
 
