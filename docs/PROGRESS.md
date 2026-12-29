@@ -1,5 +1,12 @@
 # Progress
 
+## Session: how the app learns from him, the plan (29 Dec 2026; branch `claude/project-thread-7pzvnv`, on top of the test app's branch)
+Omar: "the coach keeps and the app keeps like learning from me and everything like that in a very very good way. Which way would that be?" A plan, nothing built: `docs/learning.md`.
+- **The one way:** the app guesses in silence before he does something, sees what he did, and uses only the guesses that keep coming true. What he says holds at once. Every lesson can be seen, asked why, and struck out.
+- **Played on 13 kinds of made-up people, free** (`tools/learning/play.ts`): three meals to pick from in a fixed place get 59 of 100 right for a steady eater, today's one guess 33. Telling the app his days are different puts a new breakfast right on day 4 instead of 8.
+- **Codex and Gemini** answered the same question alone; what was taken and what wasn't stands in the plan.
+- **Next, after Omar's yes:** the first step, three whole meals to pick from where he adds food, and a mark on what was logged from a guess.
+
 ## Session: patterns he doesn't see himself (29 Dec 2026; branch `claude/project-thread-t8bja4`, on top of the test app's branch)
 Omar: "especially if it can notice something without me even noticing myself." The third of his five ideas. How it works and how often it is right: `docs/patterns.md`.
 - **In:** the app compares how the lifts went with the night before, the food before, the day before and the hour; the Coach brings up what stands out, with how sure it is, and a button for a test. The answer comes by itself: a first word from week 4, over after six weeks when it is very clear, else after eight.
