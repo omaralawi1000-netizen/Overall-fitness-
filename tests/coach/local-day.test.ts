@@ -48,7 +48,27 @@ describe.each([[false], [true]])('key: %s', (key) => {
   it.each([['wake me at 7', 'en', 'Alarm in the phone’s clock: tomorrow at 07:00', '7:00 Aven'], ['set an alarm for 6:30', 'en', 'Alarm in the phone’s clock: tomorrow at 06:30', '6:30 Aven'], ['Væk mig kl. 6.45 i morgen', 'da', 'Alarm i telefonens ur: i morgen kl. 06:45', '6:45 Aven'], ['sæt vækkeuret til 7 på hverdage', 'da', 'Alarm i telefonens ur: hver hverdag kl. 07:00', '7:00 12345 Aven']] as const)('%s', async (text, lang, label, alarm) => {
     const phone = fakePhone(), t = await talk({ key, lang, phone }), r = await t.say(text);
     expect(r.did).toEqual([label]); expect(phone.alarms).toEqual([alarm]);
-    expect((await t.say(lang === 'da' ? 'gør det 8' : 'make it 8')).text).toMatch(/clock now|telefonens ur nu/u); expect(phone.alarms).toHaveLength(1);
+    expect((await t.say(lang === 'da' ? 'slet den' : 'delete it')).text).toMatch(/clock now|telefonens ur nu/u); expect(phone.alarms).toHaveLength(1);
+  });
+  // he turned the first off in the clock, or it stands: Aven can't see which, so the clock is asked every time
+  it('an alarm asked for again is set again, and never answered with something else', async () => {
+    const phone = fakePhone(), t = await talk({ key, phone });
+    for (const line of ['wake me at 7', 'wake me at 7', 'wake me at 7 tomorrow', 'set an alarm for 7', 'set alarm for 7', 'wake me at 7 again']) expect(await t.say(line), line).toMatchObject({ text: expect.not.stringMatching(/unless|\?/u), did: ['Alarm in the phone’s clock: tomorrow at 07:00'] });
+    expect(phone.alarms).toEqual(Array(6).fill('7:00 Aven'));
+    expect(await t.say('set another alarm for 8')).toMatchObject({ text: expect.stringMatching(/^Okay\. The one for 07:00 rings too, unless you turned it off in the clock\./u), did: ['Alarm in the phone’s clock: tomorrow at 08:00'] });
+    expect((await t.say('make it 8:30')).text).toMatch(/^Okay\. The ones for 07:00 and 08:00 ring too, unless you turned them off in the clock\./u);
+    expect(phone.alarms.slice(6)).toEqual(['8:00 Aven', '8:30 Aven']); expect(t.asked()).toBe(0);
+    const d = await talk({ key, lang: 'da', phone: fakePhone() }); await d.say('væk mig kl. 7 på hverdage'); await d.say('væk mig kl. 7 på hverdage');
+    expect(await d.say('gør det 8')).toMatchObject({ text: expect.stringMatching(/^Okay\. Den kl\. 07:00 ringer også, medmindre du har slået den fra i uret\./u), did: ['Alarm i telefonens ur: hver hverdag kl. 08:00'] });
+  });
+  it('what stands already is said, not read as something else', async () => {
+    const phone = fakePhone(), t = await talk({ key, phone }), twice = async (line: string) => { expect((await t.say(line)).did, line).toHaveLength(1); return (await t.say(line)).text; };
+    expect(await twice('remind me to buy skyr at 5')).toBe('That reminder is set already.');
+    expect((await t.say('move the skyr reminder to 5')).text).toBe('It’s set like that already.');
+    expect(await twice('add dentist to my calendar friday at 10:00 to 11:00')).toBe('That’s in your calendar already.');
+    // taken out by hand: the calendar itself is asked, not Aven's own note
+    phone.has.clear(); expect((await t.say('add dentist to my calendar friday at 10:00 to 11:00')).did).toHaveLength(1); expect(phone.titles()).toEqual(['Dentist']);
+    expect(await t.say('wake me at 7')).toMatchObject({ did: ['Alarm in the phone’s clock: tomorrow at 07:00'] });
   });
   it('make it 6, no on friday, delete it, undo', async () => {
     const t = await talk({ key }); await t.say('remind me to buy skyr at 5');
@@ -182,4 +202,9 @@ describe('what stands, changed and deleted', () => {
     expect((await t.say('delete the skyr reminder')).did).toEqual(['Reminder off: buy skyr']); expect((await t.say('undo')).did[0]).toMatch(/undid/u); expect((await t.say('move the skyr reminder to 5 pm')).did).toEqual(['Reminder: buy skyr, today at 17:00']);
   });
   it('a reminder without a time is asked for it', async () => { const t = await talk(); expect((await t.say('remind me to buy skyr')).text).toBe('When?'); expect((await t.say('at 9 pm')).did).toEqual(['Reminder: buy skyr, today at 21:00']); expect((await t.say('remind me why I do this')).text).not.toBe('When?'); });
+});
+
+describe('no key, and it can’t be', () => {
+  it.each([['wake me on friday at 7', /next 24 hours/u], ['remind me to buy skyr today at 8 am', /has passed/u]])('%s', async (line, says) => { const r = await (await talk({ phone: fakePhone() })).say(line); expect(r.text).toMatch(says); expect(r.did).toEqual([]); });
+  it('no phone, no alarm', async () => { expect((await (await talk()).say('wake me at 7')).text).toBe('That only works in the app on your phone.'); });
 });

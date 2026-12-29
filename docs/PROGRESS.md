@@ -12,6 +12,7 @@ Omar: "Feel it without looking. Yes, that makes sense." Step 70 in `docs/native-
 - **One, two, three:** a set counted, ten seconds left, go. Locked, in another app and in Aven alike, by the same rules as Rest over. A rest under half a minute has only its end.
 - **In Aven** the phone's own part now does the buzz at zero, so there is one, not two; the last three seconds pulse on the screen but no longer tick.
 - **The Kotlin core is tested on a computer now** (`tools/native-app/kotlin-tests.sh`), half a minute instead of two hours on GitHub.
+- **The OnePlus on `bc97f866`:** good enough for real logging. Fixed from it (step 71): an alarm asked for again was refused on Aven's own note and the line then read as a set; now the clock is asked every time, and every refusal says its reason. The meals he said no to stand last on the page, with the meal they are off for.
 - **Next:** GitHub's phone (one run together with step 69 and the repaired Thursday), then the OnePlus. How they feel in a pocket only a real phone tells. The watch waits for its app.
 
 ## Session: the OnePlus's sixteen finds (29 Dec 2026; branch `claude/project-thread-jh9bwa`)

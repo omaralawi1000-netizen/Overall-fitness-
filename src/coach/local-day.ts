@@ -11,7 +11,7 @@ import { dayWord, sportNamed } from '../engine/week-words';
 import { planStamp, planSteps } from './change-plan';
 import type { ModelReply } from './coach';
 import { clashes } from './day-clash';
-import { calendarSays, dayStep, needsYes, phoneSays, whenWords } from './in-app-day';
+import { calendarSays, dayStep, daysWords, needsYes, otherAlarms, phoneSays, refused, standsAlready, whenWords } from './in-app-day';
 import { justDone } from './just-now';
 import { say, type LocalContext } from './local-log';
 import { type Env, fold, type PlanStep } from './plan-words';
@@ -41,7 +41,7 @@ const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const REMIND = line('(?:remind me|set (?:me )?a reminder|make a reminder|mind(?:e)? mig(?: lige)?|husk mig|lav en påmindelse|sæt en påmindelse)\\s+(?<rest>.+?)');
 /** the reminder of the days with a plan has its own setting (local-in-app.ts) */
 const TRAIN = /^(?:train|training|work ?out|lift|(?:go to|hit) the gym|(?:my |the )?(?:workouts?|gym)|træne|træning|træningen|styrketræne|gå i (?:gym|træningscenter)(?:met)?)$/iu;
-const WAKE = line('(?:wake me(?: up)?|(?:set|make) (?:an|the|my) alarm(?: clock)?|væk(?:ke)? mig|sæt (?:en |min )?(?:alarm(?:en)?|vækkeur(?:et)?)|lav en alarm)\\s*(?:for |til )?(?<rest>.+?)');
+const WAKE = line('(?:wake me(?: up)?|(?:set|make) (?:(?:an(?:other)?|the|my|a new|one more) )?alarm(?: clock)?|væk(?:ke)? mig|sæt (?:en |min |en ny |endnu en )?(?:alarm(?:en)?|vækkeur(?:et)?)|lav en (?:ny )?alarm)\\s*(?:for |til )?(?<rest>.+?)(?:[\\s,]+(?:again|igen|too|as well|også))?');
 const LOOK = line(`(?:what(?:[’']?s| is| have i got| do i have)(?: on| going on| planned)?(?: in (?:my |the )?calendar)?|what[’']?s my (?:day|calendar|schedule) (?:like|look like)?|hvad (?:har jeg|skal jeg|sker der|står der)(?: på programmet)?(?: i (?:min )?kalender(?:en)?)?)\\s*(?:on |på )?(?<rest>(?:${DAYS}|this week|next week|i denne uge|i den her uge|næste uge|(?:this |i )?weekend(?:en)?))(?: in my calendar| i (?:min )?kalender(?:en)?)?`);
 const LIST = line('(?:what|which|show(?: me)?|list|do i have(?: any)?|hvilke|hvad (?:har jeg af|for)|vis(?: mig)?|har jeg(?: nogen)?)(?: are)?(?: all)?(?: my| mine)? (?:reminders?|påmindelser)(?: (?:do i have|have i got|are (?:there|set|on)|har jeg|er der|kører))?(?: (?:kørende|running|right now|lige nu))?');
 const CAL = '(?:in|to|on|into|ind i|i|til|på)\\s+(?:my |the |min )?(?:calendar|kalender(?:en)?)';
@@ -91,12 +91,17 @@ export function localDay(c: LocalContext, said: string): ModelReply | undefined 
     // the time stands in the receipt under it; one that can mean two things is asked, by the Coach when there is one
     if (s.change === 'remind' || s.change === 'wake' || (s.change === 'event' && !/all day|hele dagen/iu.test(s.to))) { const r = s.change === 'event' ? readSpan(s.to, s.when, env) : readWhen(s.to, s.when, env, s.change === 'wake' ? { wake: true, exact: true } : {}); if ('either' in r && !AFTER.test(s.to)) { const [a, b] = r.either.map((x) => x.slice(11)); return c.noKey ? say(c, `Do you mean ${a} or ${b}?`, `Mener du ${a} eller ${b}?`) : undefined; } }
     const made = planSteps(records, [s], env);
-    if (!('ops' in made)) return;
+    // refused: the reason, not the next reader's guess at the line ("wake me at 7" was asked which exercise it was)
+    if (!('ops' in made)) { const no = dayStep(records, s, env), why = 'why' in no ? no.why : '', w = standsAlready(why) ?? (c.noKey ? refused(why) : undefined); return w && say(c, w[0], w[1]); }
     // what it settled on goes along: which event, which moment
     const t = dayStep(records, s, env), kept = { ...s, ...('made' in t ? t.made : {}) };
     if (needsYes(kept)) return say(c, 'Aven didn’t put that one there. Shall I?', 'Den har Aven ikke lagt ind. Skal jeg?', [{ how: 'offer', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }]);
     if (s.change === 'event' || s.change === 'event_change') { const { set, ...e } = JSON.parse(kept.routine) as EventData & { set?: EventData }, x = clashAsk([{ id: 'new', ...(set ?? e) }]); return say(c, x?.en ?? (set ? 'Okay.' : 'It’s in.'), x?.da ?? (set ? 'Okay.' : 'Den er lagt ind.'), [{ how: 'do', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }, ...(x?.offer ?? [])]); }
-    const [en, da] = more ?? (c.mute && s.change !== 'wake' ? ['Your phone doesn’t let Aven send notifications yet, so it can’t come until you turn them on.', 'Din telefon lader ikke Aven sende notifikationer endnu, så den kan først komme, når du slår dem til.'] : ['Okay.', 'Okay.']);
+    if (s.change === 'wake') {
+      const old = otherAlarms(records, JSON.parse(kept.routine) as { when: string; days?: number[] }, wallOf(c.now, c.tz)), many = old.length > 1;
+      return say(c, old.length ? `Okay. The ${many ? 'ones' : 'one'} for ${old.join(' and ')} ${many ? 'ring' : 'rings'} too, unless you turned ${many ? 'them' : 'it'} off in the clock.` : 'Okay.', old.length ? `Okay. ${many ? 'Dem' : 'Den'} kl. ${old.join(' og ')} ringer også, medmindre du har slået ${many ? 'dem' : 'den'} fra i uret.` : 'Okay.', [{ how: 'do', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }]);
+    }
+    const [en, da] = more ?? (c.mute ? ['Your phone doesn’t let Aven send notifications yet, so it can’t come until you turn them on.', 'Din telefon lader ikke Aven sende notifikationer endnu, så den kan først komme, når du slår dem til.'] : ['Okay.', 'Okay.']);
     return say(c, en, da, [{ how: 'do', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }]);
   };
   const remind = (rest: string, time?: string, day?: string) => { const x = split(rest); if (!x || !x.thing) return; const thing = x.thing.replace(/^(?:to|about|that|om at|om|på at|på)\s+/iu, ''); return TRAIN.test(thing) || /[.!?]\s|(?<!\p{L})(?:remind|mind mig|wake me|væk mig)(?!\p{L})/iu.test(thing) ? undefined : act(step('remind', thing, time ?? x.time, day)); };
@@ -190,7 +195,8 @@ export function localDay(c: LocalContext, said: string): ModelReply | undefined 
   if (!it || (it.kind !== 'reminder' && it.kind !== 'onPhone')) return;
   const to = AGAIN.exec(text)?.[1] ?? NO.exec(text)?.[1], gone = GONE.test(text);
   if (!gone && !(to && isTime(to))) return;
-  if (it.kind === 'onPhone' && it.what === 'alarm') return say(c, 'That alarm is in the phone’s clock now, so it is changed or turned off there.', 'Den alarm står i telefonens ur nu, så den ændres eller slås fra dér.');
+  // another time is one more alarm: the first can't be moved from here
+  if (it.kind === 'onPhone' && it.what === 'alarm') return !gone ? act(step('wake', '', to!, it.days ? daysWords(it.days, 'en') : '')) : say(c, 'That alarm is in the phone’s clock now, so it is turned off there.', 'Den alarm står i telefonens ur nu, så den slås fra dér.');
   // never mind the change: it stands as it did before
   if (NEVER.test(text) && about!.changes[0].before) return say(c, 'Undone.', 'Fortrudt.', [{ how: 'do', name: 'undo_last', actionId: about!.id, what: about!.label }]);
   if (it.kind === 'onPhone') return event(it, gone ? undefined : to);
