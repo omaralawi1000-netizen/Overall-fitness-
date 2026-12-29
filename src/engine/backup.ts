@@ -7,7 +7,7 @@
  *   transaction, one Undo), after a last-known-good copy. A wrong, newer, damaged or half file changes nothing.
  */
 import { asEngineError, type Engine, type Result } from './engine';
-import { SCHEMA, type Action, type Activity, type AnyRecord, type Kind, type Plan, type Settings } from './model';
+import { SCHEMA, type Action, type Activity, type AnyRecord, type HealthDay, type Kind, type Plan, type Settings } from './model';
 import { BOOK, checkRecord, uses, type Op } from './plan';
 import { canonicalJson, deepEqual, newId, sha256 } from './util';
 import { migrateRecord } from './migrations';
@@ -259,6 +259,23 @@ function fileWins(r: AnyRecord, cur: AnyRecord, s: Sides): boolean {
   return (mine === 'copy' && theirs === 'own') || r.updatedAt > cur.updatedAt;
 }
 
+const NIGHT = ['sleepSaid', 'sleepMin', 'sleepStart', 'sleepEnd'] as const, NAP = ['napOwnMin'] as const;
+/**
+ * A day's steps and its night are one record, but two things: a night (or a nap) somebody typed on one phone stays beside
+ * the newer steps of the other, unless it was typed there too or taken away there (Codex, 29 Dec).
+ */
+function withNight(op: Op | undefined, r: HealthDay, cur: HealthDay, s: Sides): Op | undefined {
+  const [from, to, log] = op ? [cur, r, s.file] : [r, cur, s.mine], told: Record<string, unknown> = {};
+  for (const keys of [NIGHT, NAP]) {
+    if (from[keys[0]] === undefined || to[keys[0]] !== undefined || log.some((a) => a.changes.some((ch) => ch.id === to.id && ch.before && ch.before[keys[0]] != null))) continue;
+    for (const k of keys) if (from[k] !== undefined || to[k] !== undefined) told[k] = from[k] ?? null;
+  }
+  if (!Object.keys(told).length) return op;
+  if (!op) return { op: 'update', id: cur.id, set: told };
+  const { stamp: _s, ...day } = r;
+  return { op: 'put', when: 'always', record: Object.fromEntries(Object.entries({ ...day, ...told }).filter(([, v]) => v !== null)) as unknown as HealthDay };
+}
+
 /** Changed by the person on both phones, each in its own way, since an import brought it to both. */
 const onBoth = (r: AnyRecord, cur: AnyRecord, s: Sides) => !cur.deleted && !r.deleted && !!s.old.mine.base(cur) && !!s.old.file.base(r) && !sameContent(r.kind, onDay(cur, r), cur)
   && whose(cur, s.old.mine, s.types) === 'own' && whose(r, s.old.file, s.fileTypes) === 'own';
@@ -327,16 +344,17 @@ function restoreOps(b: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord[
   return mode === 'replace' ? b.records.map((record) => ({ op: 'put', record, when: 'always' })) : mergePlans(b, stored, actions, at).ops;
 }
 /**
- * Old Aven gave its watch activities new ids when it read them again, so two phones can hold the same one under two. The
- * file's then goes by the id it has here, in its records and in its log.
+ * Old Aven gave its watch activities new ids when it read them again, and Aven 2 has its own for one it read off the watch
+ * itself, so two phones can hold the same one under two. The file's then goes by the id it has here, in its records and in
+ * its log.
  */
 function aligned(b: BackupFile, stored: AnyRecord[]): BackupFile {
-  const imported = (r: AnyRecord): r is Activity => r.kind === 'activity' && r.id.startsWith('old:activity:');
+  const old = (r: Activity) => r.id.startsWith('old:activity:'), imported = (r: AnyRecord): r is Activity => r.kind === 'activity' && (old(r) || !!r.hcId);
   const here = new Set(stored.map((r) => r.id)), inFile = new Set(b.records.map((r) => r.id)), to = new Map<string, string>();
   const strangers = b.records.filter(imported).filter((r) => !here.has(r.id));
   if (!strangers.length) return b;
   const free = stored.filter(imported).filter((r) => !inFile.has(r.id)).sort((x, y) => Number(!!x.deleted) - Number(!!y.deleted) || (x.id < y.id ? -1 : 1));
-  for (const pass of [(x: Activity, y: Activity) => !!x.hcId && x.hcId === y.hcId, (x: Activity, y: Activity) => !(x.hcId && y.hcId) && activityKey(x) === activityKey(y)]) {
+  for (const pass of [(x: Activity, y: Activity) => !!x.hcId && x.hcId === y.hcId, (x: Activity, y: Activity) => old(x) && old(y) && !(x.hcId && y.hcId) && activityKey(x) === activityKey(y)]) {
     for (const r of strangers) if (!to.has(r.id)) { const i = free.findIndex((x) => pass(x, r)); if (i >= 0) to.set(r.id, free.splice(i, 1)[0].id); }
   }
   if (!to.size) return b;
@@ -353,7 +371,8 @@ function mergePlans(file0: BackupFile, stored: AnyRecord[], actions: Action[], a
     const x = restoreOne(record, s), cur = s.here.get(record.id);
     if (x) one.set(record.id, x);
     if (!x && cur && onBoth(record, cur, s)) both.push(cur);
-    const op: Op | undefined = x ? x.op : (cur ? fileWins(record, cur, s) : !tookBack(record, s.fileUndid, s.fileTypes)) ? { op: 'put', record, when: 'always' } : undefined;
+    let op: Op | undefined = x ? x.op : (cur ? fileWins(record, cur, s) : !tookBack(record, s.fileUndid, s.fileTypes)) ? { op: 'put', record, when: 'always' } : undefined;
+    if (record.kind === 'healthDay' && cur?.kind === 'healthDay' && !record.deleted && !cur.deleted) op = withNight(op, record, cur, s);
     if (!op) continue;
     ops.set(record.id, op);
     after.set(record.id, op.op === 'update' ? { ...cur!, ...op.set } as AnyRecord : op.op === 'put' ? op.record : record);

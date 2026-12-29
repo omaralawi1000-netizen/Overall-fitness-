@@ -23,6 +23,16 @@ export interface Planned {
   paused: boolean;
 }
 
+/** What is left of a week, and what caught up on it: read a few days on, so a workout just after the week can settle its last days, and one that settles next week's can't. */
+function later(t: Training, week: string, taken: ReadonlySet<string>) {
+  const last = [addDays(weekEnd(week), 4), t.today].sort()[0];
+  return last > week ? caughtUp(t.records, last, diffDays(last, week), taken) : { open: [], done: [] };
+}
+/** The workouts that caught up on a week, without those the week before it needed (`back` weeks of that). */
+function settledAfter(t: Training, week: string, back: number): string[] {
+  return later(t, week, new Set(back ? settledAfter(t, addDays(week, -7), back - 1) : [])).done.filter((x) => x.item.day <= weekEnd(week)).map((x) => x.by);
+}
+
 /** A week against its plan, or null when there was no plan for it. */
 export function planned(t: Training, from: string): Planned | null {
   const plan = t.records.find((r): r is Plan => r.kind === 'plan' && !r.deleted), to = weekEnd(from), over = to < t.today;
@@ -32,12 +42,9 @@ export function planned(t: Training, from: string): Planned | null {
   const had = days.filter((d) => d.free !== 'none');
   if (!had.length) return null;
   const items = days.flatMap((d) => d.items).filter((i) => i.from !== 'rotation'), is = (...s: PlannedItem['state'][]) => items.filter((i) => s.includes(i.state)).length;
-  // read a few days on, so a workout just after the week can settle its last days, and one that settles next week's can't
-  const end = [addDays(to, 4), t.today].sort()[0];
-  const later = (week: string, last: string) => (last > week ? caughtUp(t.records, last, diffDays(last, week)) : { open: [], done: [] });
-  const mine = later(from, end);
-  // what a workout caught up on, this week's and what was left of the week before
-  const caught = [...mine.done, ...later(addDays(from, -7), [addDays(from, 3), t.today].sort()[0]).done.filter((x) => x.item.day < from)].map((x) => x.by);
+  // what a workout caught up on, what was left of the week before and then this week's: one of them never does both
+  const before = settledAfter(t, addDays(from, -7), 1), mine = later(t, from, new Set(before));
+  const caught = [...mine.done.map((x) => x.by), ...before];
   // one workout is one session: the one it took the place of is still open when it caught up on its own
   const twice = items.filter((i) => i.state === 'instead' && caught.includes(i.by!)), still = twice.filter((i) => i.day >= t.today).length;
   const open = [...mine.open.filter((i) => i.day <= to), ...twice.filter((i) => i.day < t.today)].sort((a, b) => byText(b.day, a.day));

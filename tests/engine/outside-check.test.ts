@@ -14,7 +14,10 @@ import { summarize, tally } from '../../src/engine/training';
 import { startSession } from '../../src/engine/workout';
 import { addRecipe, itemFood } from '../../src/food/items';
 import { foodRecord } from '../../src/food/log';
+import { planWatch, watchAction, type WatchRead } from '../../src/health/watch';
 import { pressOf } from '../../src/home/small';
+import { planned } from '../../src/progress/planned';
+import { readTraining } from '../../src/progress/read';
 import { diskFull, fresh, TZ } from './helpers';
 
 const DAY = '2026-11-02';
@@ -67,6 +70,88 @@ describe('a restore on a full phone', () => {
     expect(tally(phone.allRecords(), id)).toMatchObject({ done: 1, volumeKg: 640 });
     e.close(); phone.close();
   });
+});
+
+describe('two phones put together', () => {
+  type Phone = Awaited<ReturnType<typeof fresh>>;
+  const two = async () => { const a = await fresh(), b = await fresh(); return { a, b, done: () => { a.e.close(); b.e.close(); } }; };
+  const sync = async ({ e, c }: Phone, steps: number, run?: number) => {
+    const read: WatchRead = { from: c.now() - 86_400_000, to: c.now(), kinds: { steps: 'ok', workouts: 'ok' }, days: [{ day: DAY, steps }], sleep: [], weights: [], points: [],
+      workouts: run ? [{ id: 'one', app: 'samsung', seen: c.now(), type: 33, start: run, end: run + 1_800_000 }] : [] };
+    const a = watchAction(planWatch(e.allRecords(), read, { tz: TZ }));
+    if (a) await e.commit(a);
+  };
+  const slept = async ({ e, c }: Phone, minutes: number | null) => {
+    const r = logSleep({ ...e.moment(), records: e.allRecords() }, { minutes, day: DAY });
+    if (!r.ok) throw new Error(r.why);
+    await e.commit(r.action); c.tick(1000);
+  };
+  const day = ({ e }: Phone) => e.all('healthDay').map((h) => [h.steps, h.sleepMin, h.sleepSaid]);
+
+  it('keeps the night he typed here beside the newer steps from there, and a second time changes nothing', async () => {
+    const { a, b, done } = await two();
+    await sync(a, 5000); await sync(b, 5000); await slept(b, 420);
+    a.c.tick(60_000); await sync(a, 7000);
+    const file = await exportBackup(a.e);
+    expect((await restore(b.e, file, 'merge')).status).toBe('saved');
+    expect(day(b)).toEqual([[7000, 420, true]]);
+    expect((await restore(b.e, file, 'merge')).status).toBe('noop');
+    b.c.tick(120_000); await sync(b, 7100);
+    expect(day(b)).toEqual([[7100, 420, true]]);
+    done();
+  });
+
+  it('brings the night typed there beside the newer steps here', async () => {
+    const { a, b, done } = await two();
+    await sync(a, 5000); await sync(b, 5000); await slept(a, 420);
+    b.c.tick(60_000); await sync(b, 7000);
+    expect((await restore(b.e, await exportBackup(a.e), 'merge')).status).toBe('saved');
+    expect(day(b)).toEqual([[7000, 420, true]]);
+    done();
+  });
+
+  it('a night taken away on the phone with the newer day stays away, from both sides', async () => {
+    for (const newer of ['there', 'here'] as const) {
+      const { a, b, done } = await two();
+      const [late, early] = newer === 'there' ? [a, b] : [b, a];
+      await sync(a, 5000); await sync(b, 5000); await slept(early, 420);
+      late.c.tick(60_000); await slept(late, 400); await slept(late, null); await sync(late, 7000);
+      await restore(b.e, await exportBackup(a.e), 'merge');
+      expect(day(b), newer).toEqual([[7000, undefined, undefined]]);
+      done();
+    }
+  });
+
+  it('a run from old Aven there and off the watch here is one run', async () => {
+    const { a, b, done } = await two(), start = a.c.now() - 3_600_000;
+    const old = mapOld({ activities: [{ id: 'a', kind: 'run', durationSec: 1800, date: DAY, at: start, startAt: start, hcId: 'one', source: 'watch' }] }, a.e.moment());
+    await runImport(a.e, await dryRun(a.e, old, { revive: true }));
+    await sync(b, 5000, start);
+    expect((await restore(b.e, await exportBackup(a.e), 'merge')).status).not.toBe('failed');
+    expect(b.e.all('activity').map((x) => [x.hcId, x.durationSec])).toEqual([['one', 1800]]);
+    await sync(b, 5100, start);
+    expect(b.e.all('activity')).toHaveLength(1);
+    done();
+  });
+});
+
+it('one run on the Monday counts for one week, not for two', async () => {
+  const { e, c } = await fresh(), on = (day: string) => c.set(Date.parse(`${day}T14:00:00+01:00`));
+  on('2026-10-26');
+  await e.commit({ label: 'week', type: 'plan', ops: [
+    { op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: {}, activities: { 0: ['run'], 4: ['run'] }, cleared: [], overrides: [], rotation: { order: [], pointer: 0, perWeek: 3 } } },
+    { op: 'create', record: { id: 'settings', kind: 'settings', units: { weight: 'kg' }, targets: {}, dayStartHour: 0, weekStart: 1, language: 'en' } }] } as never);
+  on('2026-11-02');
+  const r = logActivity({ ...e.moment(), records: e.allRecords() }, { type: 'run', minutes: 30 });
+  if (!r.ok) throw new Error('run');
+  await e.commit(r.action);
+  const weeks = () => ['2026-10-26', '2026-11-02'].map((from) => { const p = planned(readTraining(e.allRecords(), e.moment()), from)!; return [p.done, p.notLogged, p.toDo]; });
+  on('2026-11-03');
+  expect(weeks()).toEqual([[1, 1, 0], [0, 0, 2]]);
+  on('2026-11-06');
+  // Sunday's run stays the one it did, and Thursday's is not logged
+  expect(weeks()).toEqual([[1, 1, 0], [0, 1, 1]]);
+  e.close();
 });
 
 describe('one run done early', () => {
