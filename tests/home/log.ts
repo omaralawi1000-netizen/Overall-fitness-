@@ -20,8 +20,8 @@ export const plan = (more: object = {}) => rec('plan', 'plan', at(1, 9), { mode:
 
 export const food = (d: number, h: number, m: number, meal: string, name: string, protein: number | undefined, kcal = 500) =>
   rec(`f${d}-${h}-${m}`, 'food', at(d, h, m), { name, meal, dataSource: 'custom', portion: { amount: 200, unit: 'g' }, grams: 200, estimated: false, nutrients: protein === undefined ? { kcal } : { kcal, protein } });
-/** The same three meals on five of the last days. */
-export const usualFood = [10, 11, 13, 15, 16].flatMap((d) => [food(d, 7, 30, 'breakfast', 'Skyr and oats', 38, 620), food(d, 12, 5, 'lunch', 'Chicken and rice', 54, 840), food(d, 19, 0, 'dinner', 'Beef and potatoes', 58, 820)]);
+/** The same three meals on six of the last days, five of them weekdays. */
+export const usualFood = [10, 11, 13, 14, 15, 16].flatMap((d) => [food(d, 7, 30, 'breakfast', 'Skyr and oats', 38, 620), food(d, 12, 5, 'lunch', 'Chicken and rice', 54, 840), food(d, 19, 0, 'dinner', 'Beef and potatoes', 58, 820)]);
 /** A finished workout: the same three sets of each lift. */
 export function workout(d: number, h: number, name: string, routineId: string | undefined, lifts: Record<string, [kg: number, reps: number]>, min = 52): AnyRecord[] {
   const id = `w${d}-${h}`, t = at(d, h);

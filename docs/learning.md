@@ -1,6 +1,6 @@
 # How Aven learns from the person who uses it
 
-**A plan, 29 Dec 2026. Nothing here is built unless it says so.** Omar: "the coach keeps and the app keeps like learning from me and
+**A plan, 29 Dec 2026. Built so far: the first step, "three to pick from". Nothing else here is, unless it says so.** Omar: "the coach keeps and the app keeps like learning from me and
 everything like that in a very very good way. Which way would that be, and how would it be the best way possible?" It holds three of his
 five ideas together (ready before he asks, stop asking what he always skips, "What I've noticed"); the other two are built
 ([INVENTORY.md](INVENTORY.md), [patterns.md](patterns.md)).
@@ -56,7 +56,7 @@ The numbers are where to start, not laws.
 | says something about his body | a wrong belief | the strict count in [patterns.md](patterns.md) |
 | changes his plan or goal | weeks | always his yes |
 
-- **Days like this:** a weekday or the weekend, and a day with training planned or without. Only what was known at that moment counts: a workout done in the evening says nothing about that morning.
+- **Days like this:** a weekday or the weekend. Training planned or not was tried too and left out: it gave Home's button two more right names in 100 meals and two more wrong ones, and the three nothing.
 - **The meal's own day counts, not when he writes it down.** Yesterday's dinner put in this morning gets yesterday's three.
 - **It speaks of what he logged, not of his life:** "of the breakfasts you logged". Somebody who only writes down the breakfasts at home has a habit the app can't see.
 
@@ -69,7 +69,7 @@ The numbers are where to start, not laws.
 - **By times, not by days.** The last 6 times decide what is said by name, the last 21 what is often. Leg day comes once a week and breakfast every day; days would be unfair to one of them.
 - **Two misses and the name is gone** from Home. The new thing is among the three the next day.
 - **Not logged is unknown,** never a no. Sick days and holidays count for nothing.
-- **A thing he stopped doing:** a meal named on Home three days running, not taken, while he logged something else that day, is no longer named for four weeks. It is his no to the button, not a claim that he didn't eat.
+- **A thing he stopped doing:** three days with other food logged and not that meal, and Home no longer names it, until he has logged that meal again. It is his no to the button, not a claim that he didn't eat.
 - **Not seen for 120 days:** not used. The log itself is never touched.
 
 ## How a wrong guess is put right
@@ -110,9 +110,10 @@ the same meal, give or take one food.
 
 | | By name: right / wrong | Among three |
 |---|---|---|
-| built today (Home's button, 4 of 14 days) | 11 / 17 | 11 |
+| before (Home's button, 4 of 14 days) | 11 / 17 | 11 |
 | simply the three he logs most | none | 39 |
 | **the plan** (last time and the two most often; by name at 5 of 6) | 8 / 5 | **43** |
+| **as it is built** (the app's own code) | 6 / 3 | **44** |
 | the clever one that was in the first version | 7 / 5 | none |
 
 **What it says:**
@@ -137,7 +138,7 @@ All built, each with its own rule. Only the first two can be seen by him, and no
 |---|---|---|
 | things he told the Coach | at once | `MemoryCard`, `docs/COACH.md` §1 |
 | his words | his own at once, an everyday word the second time | `src/coach/learned-words.ts` |
-| the usual meal on Home's button | 4 of the last 14 days | `src/home/usual.ts` |
+| three meals to pick from, and the one on Home's button | last time and most often; by name at 5 of the last 6 | `src/home/usual.ts` |
 | usual foods, in the same order at breakfast and dinner | often, half after 30 days | `src/food/recent.ts` |
 | usual amount | 3 times in 120 days, most of them close | `src/food/recent.ts` |
 | which food a word means | logged 3 times | `src/food/sure.ts` |
@@ -168,12 +169,22 @@ Both got the same open question on 29 Dec, alone, with nothing from his log. The
 - **Not taken:** a confirm tap on everything he says (Undo does it without asking); counting an unlogged breakfast as a miss (he may just not have written it down); taps on a guess counting less (only the clever way needed that); a fixed "no dinner on Home" (5 of 6 keeps it quiet by itself, and Friday pizza may still get in); Codex's half-life in calendar days; Gemini's shortcuts that move around.
 
 ## What to build, in this order
-**First: three to pick from.** Felt the next day.
+**First: three to pick from. Built 29 Dec, on no phone yet.** Felt the next day. `src/home/usual.ts` (`mealsFor`), tests `tests/home/usual.test.ts`.
 1. One function: for a day and a meal, up to three meals (last time and the two most often on days like this), and the one to say by name, if any. It takes the place of `usualMeals`; "my usual breakfast" to the Coach reads the same.
 2. The three stand on top of the "Usual" list where he adds food, for the meal he is adding to: the foods and amounts, one tap, one Undo. Until something is logged, nothing stands there. No new look: the rows and Home's button are there.
 3. Hold one: *Why?*, *Not any more*, *Never*.
 4. A food logged from the three says so in its own record (as `plannedAs` does for a practice). That can't be made up later, and it shows whether they help.
-5. Played over an old log on Omar's PC, free, before it goes on a phone. Those numbers stay out of the repo.
+5. Played over an old log on Omar's PC, free, before it goes on a phone: `tests/home/usual-replay.test.ts` prints shares in a hundred and no food. Those numbers stay out of the repo.
+
+What was settled while building it:
+- **How he mostly has it is what is shown,** with the amounts from the last time he had it like that. Skyr once without the berries is still "Skyr and blueberries".
+- **"My usual breakfast"** to the Coach needs less than Home's button, 3 of the last 6, since he asks for it himself.
+- **Something in that meal already:** the coffee came first, so only the rest of a breakfast with that coffee is offered. Another lunch is there: no lunches are offered.
+- **Snacks more than an hour apart** are two, not one big one.
+- **A food without a protein number** no longer keeps a meal off Home; the button then says "At least 20 g protein".
+- **The rows stand still** while the sheet is open, and what he added with a + meanwhile isn't logged twice.
+- **"Not any more"** ends when he has had it twice again by himself. **"Never"** is for that meal of the day only. Both are a record of their own (`lesson`), with Undo.
+- Not in it: what he told the Coach he usually eats ("I always have skyr"), and holding the meal on Home.
 
 **Second: it stops asking, and what he tells it gets an end.**
 1. One rule for every question and notice: three in a row without an answer and it waits.

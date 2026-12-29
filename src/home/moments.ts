@@ -208,7 +208,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   const mealRow = (s: Slot, ahead = false): Pill => {
     const here = inSlot(s), u = d.meals[s], time = d.mealTimes[s] ?? u?.at, when = spots.find((x) => x.key === s)?.at;
     if (here.length) { const p = here.every((f) => f.food.nutrients.protein !== undefined) ? grams(protein(here)) : L('Logged', 'Logget'); return { t1: slotName(d, s), t2: p, done: true }; }
-    const row = u ? { t1: u.name[d.lang], t2: grams(u.protein) } : { t1: slotName(d, s), t2: ahead && time !== undefined ? L(`Usually around ${clockAt(time / 60)}`, `Plejer at være ${clockAt(time / 60)}`) : L('Say it, scan it or search', 'Sig det, scan det eller søg') };
+    const row = u ? { t1: u.name[d.lang], t2: u.atLeast ? L(`At least ${grams(u.protein)}`, `Mindst ${grams(u.protein)}`) : grams(u.protein) } : { t1: slotName(d, s), t2: ahead && time !== undefined ? L(`Usually around ${clockAt(time / 60)}`, `Plejer at være ${clockAt(time / 60)}`) : L('Say it, scan it or search', 'Sig det, scan det eller søg') };
     return ahead ? { ...row, ...(u && time !== undefined && when !== undefined ? { right: clockAt(when) } : { b: { ...mealButton(s)!, quiet: true } }) } : { ...row, b: mealButton(s) };
   };
   /** One session in the pill, with what can be done about it now. */

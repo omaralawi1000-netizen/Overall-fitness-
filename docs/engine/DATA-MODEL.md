@@ -138,6 +138,7 @@ arm, thigh, neck), `cm` (+ `entered` when typed in inches). All three: `dateOnly
 that one day. What the phone is to say is worked out from these (`src/engine/reminders.ts`), never stored.
 **`onPhone`**: what Aven put in the phone's calendar or clock. `what` (`event`, `alarm`), `title`, `start`, `end`, `place?`, `days?`, `off?`; for an event it didn't
 make also `eventId` and `was`, so Undo can put it back. Which event it is on this phone stays out of backups (`src/engine/phone.ts`).
+**`lesson`**: his no to something the app learned by itself (`docs/learning.md`). `about` (only `meal` so far), `meal` (which one of the day), `foods` (what they are called by, `food/recent.ts` `keyOf`), `name`, `no` (`now`: until he had it twice again, `ever`). A food logged from the app's offer carries `picked` (`three` or `named`); a copy of it doesn't.
 
 ### Health
 **`sleep`**: one night or nap. `start`, `end` (ms), `minutes?`, `deepMin?`, `remMin?`, `lightMin?`, `awakeMin?`,

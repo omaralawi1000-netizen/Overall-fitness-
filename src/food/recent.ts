@@ -30,7 +30,7 @@ function asFood(r: FoodLog, own: Map<string, Food>): Food | undefined {
 /** What a logged food is called by: its id, else its name. Food from old Aven has only a name, and logged again it gets that
  * name as its id, so both are the one food ("Rice, cooked" stood there twice, and was a stranger from the second time on). */
 const refOf = (r: FoodLog) => r.foodRef ?? `log:${r.name}`;
-const keyOf = (r: FoodLog) => { const id = refOf(r); return id.startsWith('log:') ? id.toLowerCase() : id; };
+export const keyOf = (r: FoodLog) => { const id = refOf(r); return id.startsWith('log:') ? id.toLowerCase() : id; };
 
 /** The foods you've logged, most used lately first (a log counts less the older it is: half after 30 days). */
 export function usualFoods(records: AnyRecord[], now: number, limit = 200): Usual[] {

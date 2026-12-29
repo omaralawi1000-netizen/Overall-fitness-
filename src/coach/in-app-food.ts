@@ -17,7 +17,7 @@ import { changeFood, defaultMeal, foodRecord, logFoods, pickOf, removeFoods, typ
 import { readSurely } from '../food/sure';
 import { dayFood } from '../food/totals';
 import type { Food } from '../food/types';
-import { eatenFoods, type Slot, usualMeals } from '../home/usual';
+import { eatenFoods, lessonsIn, mealsFor, type Slot } from '../home/usual';
 import { namedMeal } from './command-scope';
 import { daysIn, type Env, EVERY, type PlanStep, type Tried } from './plan-words';
 
@@ -34,8 +34,8 @@ const n0 = (v: number) => Math.round(v);
 /** "yesterday", "Friday", "Friday 11 December" */
 export const dayIs = (day: string, env: Env) => (diffDays(day, env.today) === -1 ? (env.lang === 'da' ? 'i går' : 'yesterday') : dayWord(day, env.today, env.lang));
 
-/** What they eat in each meal on most days, the same as Home's one-tap meal. */
-export const usualOf = (records: AnyRecord[], env: Env) => usualMeals(eatenFoods(records, settingsIn(records)?.dayStartHour ?? 0), env.today, env.tz).meals;
+/** What "my usual breakfast" means: counted as for Home's one-tap meal, only less strictly, since they ask for it themselves. */
+export const usualOf = (records: AnyRecord[], env: Env, slot: Slot) => mealsFor(eatenFoods(records, settingsIn(records)?.dayStartHour ?? 0), env.today, slot, env.tz, lessonsIn(records)).asked;
 
 /** The foods a text means on a day: all, a meal, or named ones ("the skyr", "skyr 500 g", "lunch rice and chicken"). */
 function foodsNamed(records: AnyRecord[], said: string, day: string, env: Env): { foods: FoodLog[]; meal?: string } | { why: string } {
@@ -88,7 +88,7 @@ export const eatenBefore = (foods: FoodLog[]) => LOGGED + foods.map((f) => f.id)
 /** The foods of a meal to eat now: their usual one, a saved one, one eaten before, or foods with amounts. The app counts them, so numbers of the model's own don't get in. */
 function mealParts(records: AnyRecord[], said: string, env: Env): { parts: FoodPart[]; refs?: string } | { why: string } {
   const ids = said.startsWith(LOGGED) ? said.slice(LOGGED.length).split(' ') : undefined;
-  const slot = !ids && USUAL_MEAL.test(said) ? (namedMeal(said) ?? (/snack|mellemmåltid/iu.test(said) ? 'snack' : undefined)) as Slot | undefined : undefined, usual = slot && usualOf(records, env)[slot];
+  const slot = !ids && USUAL_MEAL.test(said) ? (namedMeal(said) ?? (/snack|mellemmåltid/iu.test(said) ? 'snack' : undefined)) as Slot | undefined : undefined, usual = slot && usualOf(records, env, slot);
   if (slot && !usual) return { why: `no ${slot} is eaten often enough to be the usual one: name the foods` };
   const refs = ids ?? usual?.refs;
   if (refs) {
@@ -111,7 +111,7 @@ export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
 
   switch (s.change) {
     case 'move_food': case 'copy_food': {
-      const mine = s.change === 'copy_food' && /(?<!\p{L})(?:usual|normal|sædvanlig|plejer)/iu.test(thing), slot = mine ? (namedMeal(thing) ?? (/snack|mellemmåltid/iu.test(thing) ? 'snack' : undefined)) as Slot | undefined : undefined, usual = slot && usualOf(records, env)[slot];
+      const mine = s.change === 'copy_food' && /(?<!\p{L})(?:usual|normal|sædvanlig|plejer)/iu.test(thing), slot = mine ? (namedMeal(thing) ?? (/snack|mellemmåltid/iu.test(thing) ? 'snack' : undefined)) as Slot | undefined : undefined, usual = slot && usualOf(records, env, slot);
       if (mine && !slot) return { why: 'say which meal: usual breakfast, lunch, dinner or snack' };
       if (slot && !usual) return { why: `no ${slot} is eaten often enough to be the usual one: copy the one from a day` };
       const got = usual ? { foods: usual.refs.flatMap((id) => records.find((r): r is FoodLog => r.id === id && r.kind === 'food') ?? []), meal: undefined } : foodsNamed(records, thing, day, env);

@@ -1,6 +1,7 @@
 // Finding a food: type a name or brand (offline, instant), say several at once ("200 g skyr og to æg"), scan a
 // barcode, or pick from your usual foods, your own foods and recipes, and your saved meals. Nothing logs by itself
-// except the "+" on a usual food, which logs the amount you had last time (one Undo).
+// except the "+" on a usual food, which logs the amount you had last time (one Undo), and a tap on one of the up to three
+// whole meals on top (docs/learning.md).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -19,14 +20,18 @@ import { Press } from '../../ui/Press';
 import { Button, Chip } from './parts';
 import { F, type FoodLook } from './look';
 import { Scrolls } from '../../ui/scroll';
+import { mealName, type UsualMeal } from '../../../home/usual';
+import { mealLine } from './WhyMeal';
 
 type Tab = 'usual' | 'mine' | 'meals';
 type Online = { state: 'idle' | 'busy' | 'done'; foods: Food[]; note?: string };
 
 export interface SearchCtx { usual: Usual[]; boost: (f: Food) => number; extra: Food[] }
 
-export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLogWords, onLogMeal, onScan, onNewFood, onNewRecipe, onRemoveItem }: {
+export function Search({ look, records, ctx, three, pickOnly, onPick, onQuickLog, onLogWords, onLogMeal, onScan, onNewFood, onNewRecipe, onRemoveItem }: {
   look: FoodLook; records: AnyRecord[]; ctx: SearchCtx;
+  /** whole meals to pick from, on top of the usual foods: a tap logs one, holding it says why it is there */
+  three?: { meals: UsualMeal[]; onLog: (m: UsualMeal) => void; onWhy: (m: UsualMeal) => void };
   /** picking an ingredient for a recipe: no meals, no quick log, no words */
   pickOnly?: boolean;
   onPick: (f: Food) => void; onQuickLog: (f: Food) => void; onLogWords: (items: LogItem[]) => void; onLogMeal: (m: FoodItem) => void;
@@ -101,7 +106,8 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 120 }}
-        ListHeaderComponent={showWords ? <Words picks={words!.picks} unread={words!.unread} ready={ready} look={look} onLog={() => onLogWords(ready)} onPick={onPick} onLookFor={setQ} /> : undefined}
+        ListHeaderComponent={showWords ? <Words picks={words!.picks} unread={words!.unread} ready={ready} look={look} onLog={() => onLogWords(ready)} onPick={onPick} onLookFor={setQ} />
+          : !query && tab === 'usual' && three?.meals.length ? <Three {...three} look={look} /> : undefined}
         ListEmptyComponent={empty ? <Text style={[styles.empty, { color: ink.soft }]}>{empty}</Text> : undefined}
         renderItem={({ item }) => item.kind === 'food'
           ? <FoodRow food={item.food} look={look} onPress={() => onPick(item.food)} onAdd={item.usual && !pickOnly ? () => onQuickLog(item.food) : undefined} records={records} />
@@ -131,6 +137,24 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
           ) : undefined
         }
       />}</Scrolls>
+    </View>
+  );
+}
+
+/** The meals to pick from, as rows like the foods under them: the whole row is the button. */
+function Three({ meals, onLog, onWhy, look }: { meals: UsualMeal[]; onLog: (m: UsualMeal) => void; onWhy: (m: UsualMeal) => void; look: FoodLook }) {
+  const ink = look.ink;
+  return (
+    <View style={[styles.three, { borderColor: ink.track }]}>
+      {meals.map((m) => { const name = mealName(m.foods, APP_LANG); return (
+        <Press key={m.refs.join()} label={`Log ${name}`} onPress={() => onLog(m)} onLongPress={() => onWhy(m)} style={styles.row}>
+          <View style={styles.rowMain}>
+            <Text numberOfLines={1} style={[styles.rowName, { color: ink.ink }]}>{name}</Text>
+            <Text numberOfLines={2} style={[styles.rowSub, { color: ink.soft }]}>{mealLine(m)}</Text>
+          </View>
+          <View style={[styles.add, { backgroundColor: ink.track }]}><Text style={[styles.addText, { color: ink.ink }]}>+</Text></View>
+        </Press>
+      ); })}
     </View>
   );
 }
@@ -230,6 +254,7 @@ const styles = StyleSheet.create({
   fieldBtn: { width: 46, height: 50, alignItems: 'center', justifyContent: 'center' },
   fieldBtnText: { fontFamily: F.regular, fontSize: 24 },
   tabs: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 12 },
+  three: { borderBottomWidth: 1, paddingBottom: 4, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 60 },
   /** a row that is one button: its two lines under each other, as in the rows with a + */
   rowAlone: { minHeight: 60, paddingHorizontal: 8, paddingVertical: 10, justifyContent: 'center' },

@@ -119,7 +119,7 @@ export function checkRecord(r: unknown): string | null {
   switch (o.kind) {
     case 'food':
       if (!string(o.name) || !string(o.meal) || !dictionary(o.portion) || !number(o.portion.amount) ||
-        !['g', 'ml', 'piece', 'portion'].includes(String(o.portion.unit)) || !optional(o.portion, ['label', 'countWord'], text) || !numbers(o.nutrients)) return 'bad food or portion';
+        !['g', 'ml', 'piece', 'portion'].includes(String(o.portion.unit)) || !optional(o.portion, ['label', 'countWord'], text) || !numbers(o.nutrients) || (o.picked !== undefined && !['three', 'named'].includes(String(o.picked)))) return 'bad food or portion';
       break;
     case 'foodItem':
       if (!string(o.name) || !['own', 'recipe', 'meal'].includes(String(o.type)) || (o.per100 !== undefined && !numbers(o.per100))) return 'bad food item';
@@ -173,6 +173,7 @@ export function checkRecord(r: unknown): string | null {
     case 'onPhone':
       if (!['event', 'alarm'].includes(String(o.what)) || !validEvent(o) || !validWeekdays(o.days) || !optional(o, ['eventId'], string) || (o.was !== undefined && !validEvent(o.was)) || (o.off !== undefined && o.off !== true)) return 'bad calendar event';
       break;
+    case 'lesson': if (o.about !== 'meal' || !['breakfast', 'lunch', 'dinner', 'snack'].includes(String(o.meal)) || !strings(o.foods) || !string(o.name) || !['now', 'ever'].includes(String(o.no))) return 'bad lesson'; break;
     case 'water': if (!number(o.ml)) return 'bad water amount'; break;
     case 'bodyweight': if (!number(o.kg) || !optional(o, ['entered'], validEntered)) return 'bad bodyweight'; break;
     case 'measurement': if (!number(o.cm) || !string(o.part) || !optional(o, ['entered'], validEntered)) return 'bad measurement'; break;

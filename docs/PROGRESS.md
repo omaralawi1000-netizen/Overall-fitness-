@@ -1,5 +1,11 @@
 # Progress
 
+## Session: three meals to pick from (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
+The first step of `docs/learning.md`. Where he adds food, up to three whole meals he usually has there stand on top: one tap logs one, holding it says why, "Not any more" and "Never" take it away, all with Undo. Home's button and "my usual breakfast" count by the same rule.
+- **On made-up people, with the app's own code:** the right one is among the three 44 of 100 times (Home's button before: 11), and Home names a wrong one 3 times instead of 17.
+- **Not done:** on a phone (`docs/native-app.md`, step 62), and over his own old log on the PC (`tests/home/usual-replay.test.ts`, shares only, kept out of the repo).
+- **Next:** that replay, then a phone.
+
 ## Session: calendar, reminders and alarms (29 Dec 2026; branch `claude/project-thread-4lden4`, on top of the test app's branch)
 Omar: "We can make calendars. You can add to calendars, reminders, alarms." The Coach sets reminders and alarms, reads and adds to his calendar, and offers one way out when an event and training clash. How it works: `docs/coach/IN-APP.md`, "Reminders, alarms and the calendar".
 - **Not in it, on purpose:** the watch, sharing from other apps, a list on a screen (ask "what reminders do I have").

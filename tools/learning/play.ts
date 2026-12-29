@@ -6,7 +6,7 @@
  */
 import type { FoodLog } from '../../src/engine/model';
 import { addDays, weekdayOf } from '../../src/engine/time';
-import { type Slot, usualMeals } from '../../src/home/usual';
+import { mealsFor, type Slot, type UsualMeal } from '../../src/home/usual';
 import { rng } from '../../tests/parse/gen/grammar';
 
 const TZ = 'Europe/Copenhagen', START = '2026-08-03', DAYS = 120, HOUR: Record<Slot, number> = { breakfast: 7.5, lunch: 12, snack: 15.5, dinner: 18.5 };
@@ -96,30 +96,18 @@ const like = (a: string[], b: string[]) => { const both = a.filter((f) => b.incl
 const often = (xs: Ate[]) => { const sum = new Map<string, number>(); for (const a of xs.slice(-21)) sum.set(a.foods.join('+'), (sum.get(a.foods.join('+')) ?? 0) + 1); return [...sum].sort((a, b) => b[1] - a[1]).map(([k]) => k.split('+')); };
 const firstThree = (xs: (string[] | undefined)[]) => { const out: string[][] = []; for (const x of xs) if (x && out.length < 3 && !out.some((y) => like(x, y))) out.push(x); return out; };
 
-/** What the app does today (src/home/usual.ts): the same food in the same meal on four of the last fourteen days. */
-const built = ({ past, day, slot }: Now): Said => {
-  const logs = past.slice(-14).flatMap((a) => a.foods.map((name, k) => ({ day: a.day, food: { id: `${a.day}|${name}`, kind: 'food', name, meal: slot, at: ms(a.day, HOUR[slot]) + k * 60_000, tz: TZ, nutrients: { protein: 10, kcal: 100 }, portion: { amount: 1, unit: 'portion' }, dataSource: 'own' } as unknown as FoodLog })));
-  const named = usualMeals(logs, day, TZ).meals[slot]?.refs.map((r) => r.split('|')[1]);
-  return { named, three: named ? [named] : [] };
+/** What the app does (src/home/usual.ts `mealsFor`), on their log. What they told the Coach isn't read there yet: it is tried here. */
+const built = ({ past, day, slot, told }: Now): Said => {
+  const logs = past.flatMap((a) => a.foods.map((name, k) => ({ day: a.day, food: { id: `${a.day}|${name}`, kind: 'food', name, meal: slot, at: ms(a.day, HOUR[slot]) + k * 60_000, createdAt: 0, tz: TZ, nutrients: { protein: 10, kcal: 100 }, portion: { amount: 1, unit: 'portion' }, dataSource: 'own' } as unknown as FoodLog })));
+  const of = mealsFor(logs, day, slot, TZ), foods = (m: UsualMeal) => m.refs.map((r) => r.split('|')[1]);
+  // told holds until they did something else twice
+  const named = of.named ? foods(of.named) : told && past.slice(-6).filter((a) => !like(a.foods, told)).length < 2 ? told : undefined;
+  return { named, three: told ? firstThree([named, past.at(-1)?.foods, told, ...of.three.map(foods)]) : of.three.map(foods) };
 };
 const mostLogged = ({ past }: Now): Said => ({ three: firstThree(often(past)) });
 
 /** Days like this one: a weekday or the weekend, and a day with training planned or not. */
 const LIKE_TODAY = [(day: string) => free(day), (day: string, trains: number[]) => trains.includes(weekdayOf(day))];
-/** The plan: what they had last time and the two they have most often on a weekday, or in the weekend. By name on Home only
- * when it was the same at least five of the last six times on days like this. */
-const NEED = Number(process.env.NEED ?? 5), OF = Number(process.env.OF ?? 6);
-const plan = ({ past, day, trains, told }: Now): Said => {
-  let named: string[] | undefined, n = NEED - 1;
-  for (const of of LIKE_TODAY) {
-    const xs = past.filter((a) => of(a.day, trains) === of(day, trains)).slice(-OF);
-    for (const a of [...xs].reverse()) { const same = xs.filter((x) => like(x.foods, a.foods)).length; if (same > n) { n = same; named = a.foods; } }
-  }
-  // told holds until they did something else twice
-  if (!named && told && past.slice(-OF).filter((a) => !like(a.foods, told)).length < 2) named = told;
-  return { named, three: firstThree([named, past.at(-1)?.foods, told, ...often(past.filter((a) => free(a.day) === free(day))), ...often(past)]) };
-};
-
 /** The clever one that lost: a guess for four kinds of day, each played back over its last ten times; the best record speaks. */
 function mostly(xs: Ate[]): string[] | undefined {
   const sum = new Map<string, number>(), at = xs.slice(-20).reverse(), top = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1])[0];
@@ -139,7 +127,7 @@ const playback = ({ past, day, trains }: Now): Said => {
   const named = best && best.sure >= 0.67 ? best.foods : undefined;
   return { named, three: named ? [named] : [] };
 };
-const RULES: Record<string, (now: Now) => Said> = { 'built today': built, 'three most logged': mostLogged, 'the plan': plan, 'clever playback': playback };
+const RULES: Record<string, (now: Now) => Said> = { 'the app': built, 'three most logged': mostLogged, 'clever playback': playback };
 
 // ── playing it ──
 const mid = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];

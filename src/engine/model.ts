@@ -201,6 +201,8 @@ export interface FoodLog extends Envelope {
   nutrients: Nutrients;
   brand?: string;
   note?: string;
+  /** logged by taking the app's offer: one of the three to pick from, or the meal Home named. It can't be told afterwards */
+  picked?: 'three' | 'named';
 }
 /** One food inside a recipe or a saved meal, like a logged food: its numbers for this amount are copied in. */
 export interface FoodPart {
@@ -341,6 +343,9 @@ export interface CoachItem extends Envelope {
   trial?: Trial;
 }
 
+/** Their no to something the app learned by itself (docs/learning.md): to a meal it offers. `now`: until they had it twice again. */
+export interface Lesson extends Envelope { kind: 'lesson'; about: 'meal'; meal: 'breakfast' | 'lunch' | 'dinner' | 'snack'; /** what the foods are called by (food/recent.ts `keyOf`) */ foods: string[]; name: string; no: 'now' | 'ever' }
+
 // ── The day around the training ───────────────────────────
 
 /** Something they asked the phone to remind them of (reminders.ts). Times are the phone's own clock, "2026-12-30T17:00". */
@@ -395,10 +400,10 @@ export interface Settings extends Envelope {
 }
 
 export type AnyRecord = Session | Slot | WorkSet | CustomExercise | Activity | Routine | Plan | FoodLog | DayNote | Water | Bodyweight
-  | Measurement | Sleep | HealthDay | MemoryCard | CoachItem | Settings | FoodItem | Reminder | OnPhone;
+  | Measurement | Sleep | HealthDay | MemoryCard | CoachItem | Settings | FoodItem | Reminder | OnPhone | Lesson;
 export type Kind = AnyRecord['kind'];
 export const KINDS: readonly Kind[] = ['session', 'slot', 'set', 'exercise', 'activity', 'routine', 'plan', 'food', 'dayNote', 'water',
-  'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings', 'foodItem', 'reminder', 'onPhone'];
+  'bodyweight', 'measurement', 'sleep', 'healthDay', 'memory', 'coachItem', 'settings', 'foodItem', 'reminder', 'onPhone', 'lesson'];
 export type RecordOf<K extends Kind> = Extract<AnyRecord, { kind: K }>;
 
 // ── The action log ────────────────────────────────────────

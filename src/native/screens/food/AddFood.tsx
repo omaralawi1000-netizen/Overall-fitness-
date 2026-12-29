@@ -7,7 +7,8 @@ import type { AnyRecord, FoodItem, FoodLog } from '../../../engine/model';
 import { addOwnFood, addRecipe, changeItem, itemFood, itemFoods, logMeal, removeItem, savedItems } from '../../../food/items';
 import { changeFood, logFoods, removeFoods, type LogItem, type Quantity } from '../../../food/log';
 import { loggedName } from '../../../food/library';
-import { preview, startQty } from '../../../food/day';
+import { preview, settingsOf, startQty, todayKey } from '../../../food/day';
+import { lessonsIn, logAgain, refuse, slotOf, threeFor, without, eatenFoods, type UsualMeal } from '../../../home/usual';
 import { foodOfLog, qtyOfLog, whenEaten } from '../../../food/again';
 import type { Food } from '../../../food/types';
 import { springs } from '../../../motion/tokens';
@@ -21,12 +22,14 @@ import { cookedGrams, emptyRecipe, OwnFood, Recipe, type RecipeDraft } from './F
 import { lastError, run, tz, useFoodData, useSearchContext } from './data';
 import { Scan } from './Scan';
 import { Search } from './Search';
+import { WhyMeal } from './WhyMeal';
 import { useFoodLook } from './look';
 
 export type Page =
   | { kind: 'search' }
   | { kind: 'amount'; food: Food; qty?: Quantity; meal?: string }
   | { kind: 'edit'; rec: FoodLog; food: Food; rebuilt: boolean }
+  | { kind: 'why'; m: UsualMeal }
   | { kind: 'scan'; pick?: boolean }
   | { kind: 'own'; name?: string; barcode?: string; item?: FoodItem; pick?: boolean }
   | { kind: 'recipe' }
@@ -34,7 +37,7 @@ export type Page =
   | { kind: 'pickAmount'; food: Food };
 
 const TITLES: Record<Page['kind'], string> = {
-  search: 'Add food', amount: 'How much', edit: 'Change', scan: 'Scan a barcode', own: 'Your own food', recipe: 'New recipe', pickSearch: 'Add an ingredient', pickAmount: 'How much',
+  search: 'Add food', amount: 'How much', edit: 'Change', why: 'Why this one', scan: 'Scan a barcode', own: 'Your own food', recipe: 'New recipe', pickSearch: 'Add an ingredient', pickAmount: 'How much',
 };
 
 /** Open the add-food sheet: on a meal, on a day (today when none), at a page (search when none). */
@@ -69,7 +72,20 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
   const ctx = useSearchContext(records);
   const page = stack[stack.length - 1];
   const [error, setError] = useState('');
+  const openedAt = useRef(Date.now());
   const when = useCallback((into = meal) => whenEaten(into, day, records, Date.now(), tz()), [day, meal, records]);
+
+  // up to three whole meals to pick from. They stay as they are while the sheet is open, whatever is logged meanwhile: a row
+  // that goes moves the others under the finger. Only their own no takes one out, and its Undo brings it back
+  const into = day ?? todayKey(Date.now(), tz(), records), dayStart = settingsOf(records)?.dayStartHour ?? 0, nos = lessonsIn(records).length;
+  const three = useMemo(() => (engine ? threeFor(records, into, meal, tz(), dayStart) : []), [engine, nos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const logUsual = (m: UsualMeal) => {
+    if (shut.current) return;
+    // a part of it they added with a + meanwhile isn't logged twice
+    const there = eatenFoods(records.filter((r) => r.createdAt >= openedAt.current), dayStart).filter((f) => f.day === into && slotOf(f.food) === m.slot).map((f) => f.food);
+    const rest = m.slot === 'snack' ? m : without(m, there);
+    if (rest) done(run(engine, logAgain(rest.foods, { day: into, meal }, when(), 'three'), onUndoable)); else onClose();
+  };
 
   const push = (p: Page) => { setError(''); setDir(1); setStack((s) => [...s, p]); };
   const back = useCallback(() => { setError(''); if (stack.length > 1) { setDir(-1); setStack((s) => s.slice(0, -1)); } else onClose(); }, [stack.length, onClose]);
@@ -113,6 +129,7 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
         const pick = page.kind === 'pickSearch';
         return (
           <Search look={look} records={records} ctx={ctx} pickOnly={pick}
+            three={pick ? undefined : { meals: three, onLog: logUsual, onWhy: (m) => push({ kind: 'why', m }) }}
             onPick={(f) => push(pick ? { kind: 'pickAmount', food: f } : { kind: 'amount', food: f })}
             onQuickLog={(usual) => {
               // your own food or recipe with its numbers as they are now (the usual row is built from the log)
@@ -154,6 +171,9 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
             done(run(engine, changeFood(page.rec, { qty, meal: m, ...(page.rebuilt ? { food: page.food } : {}) }, { foods: itemFoods(records) }), onUndoable));
           }} />;
       }
+      case 'why':
+        return <WhyMeal m={page.m} today={todayKey(Date.now(), tz(), records)} look={look} onLog={() => logUsual(page.m)}
+          onNo={(no) => { if (run(engine, refuse(page.m, no), onUndoable)) back(); else setError(lastError); }} />;
       case 'scan':
         return <Scan look={look} own={itemFoods(records)} onFound={(f) => push(page.pick ? { kind: 'pickAmount', food: f } : { kind: 'amount', food: f })}
           onAddOwn={(code) => push({ kind: 'own', barcode: code, pick: page.pick })}

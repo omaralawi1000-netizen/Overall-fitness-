@@ -268,7 +268,7 @@ export const lookDay = (today: string) => addDays(today, -(((diffDays(today, '20
 
 /** Kept until something it looked at changes: today's food and sets come after the look, and change nothing. */
 let last: { day: string; tz: string; from: AnyRecord[]; found: Patterns } | undefined;
-const NOT_LOOKED_AT = new Set<AnyRecord['kind']>(['routine', 'plan', 'memory', 'coachItem', 'water', 'measurement', 'foodItem', 'reminder', 'onPhone']);
+const NOT_LOOKED_AT = new Set<AnyRecord['kind']>(['routine', 'plan', 'memory', 'coachItem', 'water', 'measurement', 'foodItem', 'reminder', 'onPhone', 'lesson']);
 export const patterns = (t: Training): Patterns => once(t, 'patterns', () => {
   const day = lookDay(t.today), from = t.records.filter((r) => !NOT_LOOKED_AT.has(r.kind) && !(r.day && r.day > day));
   if (!last || last.day !== day || last.tz !== t.tz || last.from.length !== from.length || !from.every((r, i) => r === last!.from[i])) last = { day, tz: t.tz, from, found: lookAt(t, day) };

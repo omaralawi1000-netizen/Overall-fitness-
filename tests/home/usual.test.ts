@@ -1,0 +1,89 @@
+/** Three meals to pick from where they add food (docs/learning.md): what is offered, why, and how a wrong one goes away. */
+import { describe, expect, it } from 'vitest';
+import type { AnyRecord, FoodLog, Lesson } from '../../src/engine/model';
+import type { NewRecord } from '../../src/engine/plan';
+import { logAgain, mealsFor, eatenFoods, lessonsIn, refuse, threeFor, whyMeal, without, type Slot } from '../../src/home/usual';
+import { clock, fresh } from '../engine/helpers';
+import { at, food, TZ } from './log';
+
+const TODAY = '2026-12-17', names = (rs: AnyRecord[], meal = 'breakfast', day = TODAY) => threeFor(rs, day, meal, TZ, 4).map((m) => m.name.en);
+const days = (ds: number[], name: string, meal = 'breakfast', h = 8, more: object = {}) => ds.map((d) => ({ ...food(d, h, 0, meal, name, 20), id: `${name}-${meal}-${d}-${h}`, ...more }) as AnyRecord);
+const no = (of: string[], kind: Lesson['no'], ms: number) => ({ id: `no-${ms}`, kind: 'lesson', about: 'meal', meal: 'breakfast', foods: of.map((n) => `log:${n.toLowerCase()}`), name: of.join(), no: kind, at: ms, createdAt: ms, tz: TZ }) as unknown as AnyRecord;
+
+describe('three meals to pick from', () => {
+  it('nothing until something is logged, and the first breakfast is there the next day', () => {
+    expect(names([])).toEqual([]);
+    expect(names(days([16], 'Skyr'))).toEqual(['Skyr']);
+    expect(names(days([16], 'Skyr'), 'lunch')).toEqual([]);
+    expect(names(days([16], 'Skyr'), 'pre-workout')).toEqual([]); // a meal of an old naming has no usual one
+  });
+  it('the one that is nearly always so, then last time, then what they have most', () => {
+    expect(names([...days([2, 3, 4], 'Eggs'), ...days([7, 8, 9], 'Skyr'), ...days([10], 'Toast'), ...days([11], 'Oats')])).toEqual(['Oats', 'Skyr', 'Eggs']);
+    expect(names([...days([9, 10, 11, 14, 15], 'Skyr'), ...days([16], 'Oats')])).toEqual(['Skyr', 'Oats']);
+  });
+  it('a weekend is asked about weekends first, and falls back on the week', () => {
+    const rs = [...days([5, 6, 12], 'Pancakes'), ...days([7, 8, 9, 10, 11, 14, 15, 16], 'Skyr'), ...days([17, 18], 'Oats')];
+    expect(names(rs, 'breakfast', '2026-12-19')).toEqual(['Oats', 'Pancakes', 'Skyr']);
+  });
+  it('the amounts are the ones they had last, and the same meal with a thing more is not a second row', () => {
+    const rs = [...days([10, 11, 14], 'Skyr'), ...days([15], 'Skyr', 'breakfast', 8, { portion: { amount: 350, unit: 'g' }, grams: 350 }), ...days([16], 'Skyr'), ...days([16], 'Honey', 'breakfast', 9)];
+    const [first, ...rest] = threeFor(rs, TODAY, 'breakfast', TZ, 4);
+    expect(rest).toEqual([]);
+    expect(first.name.en).toBe('Skyr'); expect(first.foods[0].portion.amount).toBe(350);
+  });
+  it('yesterday’s dinner put in this morning gets what they had before it, not after', () => {
+    const rs = [...days([14], 'Curry', 'dinner', 19), ...days([16], 'Pizza', 'dinner', 19)];
+    expect(names(rs, 'dinner', '2026-12-15')).toEqual(['Curry']);
+  });
+  it('two snacks an evening apart are two, and nothing older than four months is offered', () => {
+    expect(names([...days([16], 'Banana', 'snack', 15), ...days([16], 'Nuts', 'snack', 21)], 'snack')).toEqual(['Nuts', 'Banana']);
+    expect(names(days([1], 'Skyr'), 'breakfast', '2027-04-10')).toEqual([]);
+  });
+  it('coffee first: the rest of the breakfast it belongs to; another lunch already: none', () => {
+    const rs = [...days([15, 16], 'Coffee'), ...days([15, 16], 'Skyr', 'breakfast', 9)];
+    expect(names([...rs, ...days([17], 'Coffee')])).toEqual(['Skyr']);
+    expect(names([...rs, ...days([17], 'Coffee'), ...days([17], 'Skyr', 'breakfast', 9)])).toEqual([]);
+    expect(names([...rs, ...days([17], 'Burger')])).toEqual([]);
+    const [m] = threeFor(rs, TODAY, 'breakfast', TZ, 4);
+    expect(without(m, days([17], 'Coffee') as FoodLog[])!.foods.map((f) => f.name)).toEqual(['Skyr']);
+    expect(without(m, m.foods)).toBeUndefined();
+  });
+  it('says why in counts from the log', () => {
+    const [skyr, oats] = threeFor([...days([9, 10, 11, 14, 15], 'Skyr'), ...days([16], 'Oats')], TODAY, 'breakfast', TZ, 4);
+    expect(whyMeal(skyr, TODAY, 'en')).toBe('You had it at 5 of the last 6 breakfasts you logged on a weekday. The last time was 2 days ago.');
+    expect(whyMeal(oats, TODAY, 'en')).toBe('You had it yesterday.');
+    expect(whyMeal(skyr, TODAY, 'da')).toBe('Du havde det 5 af de sidste 6 gange du loggede morgenmad på en hverdag. Sidst for 2 dage siden.');
+  });
+});
+
+describe('a wrong one', () => {
+  const skyr = days([8, 9, 10, 11, 14], 'Skyr'), all = (rs: AnyRecord[], slot: Slot = 'breakfast') => mealsFor(eatenFoods(rs, 4), TODAY, slot, TZ, lessonsIn(rs));
+  it('"never" is gone from the three, from Home and from "my usual breakfast", for that meal only', () => {
+    const rs = [...skyr, ...days([14], 'Skyr', 'snack', 15), no(['Skyr'], 'ever', at(14, 20))];
+    expect(all(rs)).toEqual({ three: [] });
+    expect(names(rs, 'snack')).toEqual(['Skyr']);
+  });
+  it('"not any more" is over when they had it twice again by themselves, not by the offer', () => {
+    const rs = [...skyr, no(['Skyr'], 'now', at(14, 20))];
+    expect(names(rs)).toEqual([]);
+    expect(names([...rs, ...days([15], 'Skyr')])).toEqual([]);
+    expect(names([...rs, ...days([15], 'Skyr'), ...days([16], 'Skyr', 'breakfast', 8, { picked: 'three' })])).toEqual([]);
+    expect(names([...rs, ...days([15, 16], 'Skyr')])).toEqual(['Skyr']);
+  });
+  it('is written and undone through the app, and a logged offer says that it was one', async () => {
+    const c = clock(at(17, 8)), { e } = await fresh({ c });
+    const strip = ({ v: _v, rev: _r, createdAt: _c, updatedAt: _u, source: _s, ...rest }: Record<string, unknown>) => ({ op: 'create' as const, record: rest as unknown as NewRecord });
+    await e.commit({ type: 'setup', label: 'setup', ops: skyr.map((r) => strip(r as unknown as Record<string, unknown>)) });
+    const three = () => threeFor(e.allRecords(), TODAY, 'breakfast', TZ, 4), [m] = three();
+    const said = await e.commit(refuse(m, 'now'));
+    expect(said.status).toBe('saved'); expect(three()).toEqual([]);
+    await e.undo(said.action!.id);
+    expect(three()).toHaveLength(1);
+    const logged = await e.commit(logAgain(m.foods, { day: TODAY, meal: 'breakfast' }, { at: c.now(), tz: TZ }, 'three')!);
+    expect(logged.action!.label).toBe('Logged Skyr');
+    const mine = e.all('food').find((f) => f.day === TODAY) as FoodLog;
+    expect(mine).toMatchObject({ name: 'Skyr', picked: 'three', portion: { amount: 200, unit: 'g' } });
+    // copied to another day by hand it is no longer the app's offer
+    expect(logAgain([mine], { day: TODAY, meal: 'lunch' }, { at: c.now(), tz: TZ }, undefined)!.ops![0]).toMatchObject({ record: { picked: undefined } });
+  });
+});

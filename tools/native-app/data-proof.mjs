@@ -827,6 +827,18 @@ function thursday() {
     return { ok: tries.some((t) => t.on) && tries.every((t) => t.on || !t.caught), detail: { from: big.x, tries } };
   });
 
+  /** Undo in the note at the bottom. It stands ten seconds, and listing what is on the screen can take that long here, so its button is
+   * found in the picture: standing still in two in a row (it rises first), no wider than a button. */
+  const undoInNote = () => {
+    let undo = null;
+    for (let i = 0, was = null; i < 6 && !undo; i++) {
+      const at = darkButton(0.7, 0.83);
+      if (at && was && at.run < screenW * 0.4 && Math.abs(at.y - was.y) <= 4 && Math.abs(at.x - was.x) <= 4) undo = at;
+      was = at;
+    }
+    if (undo) sh(`input tap ${undo.x} ${undo.y}`);
+    return undo;
+  };
   // Back went to Home with the menu still open on Food, and the next touch there hit "Clear breakfast" (OnePlus, 25 Dec)
   step('Back closes a meal\'s menu and stays on Food, and a cleared breakfast comes back with Undo', () => {
     const number = (all) => all.find((x) => x.field && /^(≥ )?360 kcal$/.test(x.text)), SAVE = 'Save as a meal to log again';
@@ -839,17 +851,7 @@ function thursday() {
     if (!menu || !closed || !food) return { ok: false, detail: { menu, closed, food } };
     open();
     tap('Clear breakfast');
-    // The note stands ten seconds, and listing what is on the screen can take that long here, so its button is found in the
-    // picture: standing still in two in a row (it rises first), no wider than a button
-    const t0 = Date.now();
-    let undo = null;
-    for (let i = 0, was = null; i < 6 && !undo; i++) {
-      const at = darkButton(0.7, 0.83);
-      if (at && was && at.run < screenW * 0.4 && Math.abs(at.y - was.y) <= 4 && Math.abs(at.x - was.x) <= 4) undo = at;
-      was = at;
-    }
-    if (undo) sh(`input tap ${undo.x} ${undo.y}`);
-    const ms = Date.now() - t0;
+    const t0 = Date.now(), undo = undoInNote(), ms = Date.now() - t0;
     picture('2-breakfast-back');
     const back = !!find(/^(≥ )?360 kcal$/, 10);
     return { ok: !!undo && back, detail: { menu, closed, food, undo, ms, back } };
@@ -951,6 +953,30 @@ function thursday() {
 
   // 5. dinner, then the correction
   setClock(`${THURSDAY}T19:00:00+01:00`);
+  step('up to three whole dinners to pick from: holding one says why, one tap logs it, Undo takes it out', () => {
+    toTabs('Food');
+    tap('Add food');
+    // the rows of single foods say "Log … again"
+    const offers = () => nodes().filter((x) => /^Log (?!.* again$)/.test(x.desc ?? ''));
+    let rows = [];
+    for (let i = 0; i < 5 && !rows.length; i++) { rows = offers(); if (!rows.length) sleep(1500); }
+    picture('5-three-dinners');
+    if (!rows.length || rows.length > 3) return { ok: false, detail: { rows: rows.map((x) => x.desc), seen: words().slice(0, 25) } };
+    const { x, y } = rows[0];
+    sh(`input motionevent DOWN ${x} ${y}; sleep 0.9; input motionevent UP ${x} ${y}`);
+    const why = !!find(/^You had it /, 15) && !!find('Not any more', 5);
+    sleep(800);
+    picture('5-why-this-one');
+    tap('Back');
+    sleep(1200);
+    const again = offers();
+    if (!why || !again.length) return { ok: false, detail: { why, again: again.length, seen: words().slice(0, 25) } };
+    sh(`input tap ${again[0].x} ${again[0].y}`);
+    const undo = undoInNote();
+    picture('5-dinner-taken-back');
+    const closed = !find('Usual', 2);
+    return { ok: rows.length === again.length && closed && !!undo, detail: { rows: rows.map((r) => r.desc), closed, undo } };
+  });
   step('dinner is typed on the Food page', () => {
     toTabs('Food');
     tap('Add food');

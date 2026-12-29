@@ -97,7 +97,7 @@ describe('every day it knows', () => {
 describe('the day it is on', () => {
   it('follows the hour the person’s day starts, like every other screen', () => {
     expect(read('past midnight').date).toBe('Thursday 17 December');
-    expect(read('past midnight').moments[3].say[0]).toBe('That’s three days in a row on your protein goal.');
+    expect(read('past midnight').moments[3].say[0]).toBe('That’s five days in a row on your protein goal.');
     expect(read('past midnight, days from 00').date).toBe('Friday 18 December');
     expect(read('past midnight, days from 00').moments[3].say[0]).toBe('You hit your protein on Thursday.');
     // the night is still the night, whichever day it counts on

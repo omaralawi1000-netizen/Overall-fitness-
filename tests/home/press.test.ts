@@ -37,7 +37,7 @@ describe('the home writes what its button says', () => {
   });
 
   it('logs every part of a usual meal in one action, and nothing when a part of it is gone', async () => {
-    const rice = [10, 11, 13, 15, 16].map((d) => food(d, 12, 6, 'lunch', 'Salad', 2, 60));
+    const rice = [10, 11, 13, 14, 15, 16].map((d) => food(d, 12, 6, 'lunch', 'Salad', 2, 60));
     const { e, now, button } = await open('noon', [...DAYS.noon.records, ...rice]), p = button('lunch');
     const w = writes(p, e.allRecords(), now());
     if (typeof w === 'string') throw new Error(w);

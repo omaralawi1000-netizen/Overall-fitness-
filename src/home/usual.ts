@@ -2,20 +2,29 @@
  * What is usual for this person, read from what they logged: the meals they eat again and again, when they eat, when
  * they lift and how long it takes. Nothing here guesses past the log: too few days gives no answer.
  */
-import type { AnyRecord, FoodLog } from '../engine/model';
+import type { ActionInput } from '../engine/engine';
+import type { AnyRecord, FoodLog, Lesson } from '../engine/model';
+import type { NewRecord } from '../engine/plan';
 import { dailyFoods } from '../engine/planned-meals';
-import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
+import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
+import { newId } from '../engine/util';
+import { copyFoods } from '../food/day';
 import { loggedName } from '../food/library';
+import { keyOf } from '../food/recent';
 import type { Training } from '../progress/read';
 
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
-const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
-/** A usual meal: the same food in the same meal, within an hour of its usual time, on 4 of the last 14 days. What they eat
- *  with it on two of three of those days is part of it (skyr and blueberries). */
-const USUAL = { days: 14, times: 4, near: 60, with: 2 / 3 } as const;
+export const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+/** Usual for the clock: within an hour of the same time on 4 of the last 14 days. */
+const USUAL = { days: 14, times: 4, near: 60 } as const;
+/** Usual meals, counted in times and not in days (docs/learning.md): by name at 5 of the last 6, "my usual lunch" at 3, most
+ *  often over the last 21, nothing older than 120 days, and not by name after 3 days without it. */
+const LEARN = { days: 120, of: 6, named: 5, asked: 3, lately: 21, leaves: 3 } as const;
 
-/** One tap logs it again. `at` is minutes after midnight; `refs` are the logs it copies, the one with the most protein first. */
-export interface UsualMeal { slot: Slot; at: number; refs: string[]; name: { en: string; da: string }; protein: number; kcal?: number }
+export interface Eaten { food: FoodLog; day: string }
+/** One tap logs it again. `at` is minutes after midnight; `foods` are the logs it copies (`refs` their ids), the one with the most
+ *  protein first. `atLeast`: some food in it has no protein number. `seen`: how often it was that on days like this, for `whyMeal`. */
+export interface UsualMeal { slot: Slot; at: number; foods: FoodLog[]; refs: string[]; name: { en: string; da: string }; protein: number; atLeast?: true; kcal?: number; seen: { times: number; of: number; weekend: boolean; last: string } }
 
 /** What a meal is called on a button: "Skyr, natural" alone, "Skyr and blueberries", "Skyr and 2 more". */
 export function mealName(foods: FoodLog[], lang: 'en' | 'da'): string {
@@ -29,7 +38,7 @@ export function mealName(foods: FoodLog[], lang: 'en' | 'da'): string {
 /** A food in a meal of their own naming counts as a snack. */
 export const slotOf = (f: FoodLog): Slot => (SLOTS.includes(f.meal as Slot) ? (f.meal as Slot) : 'snack');
 /** Every food that counts, an old planned-meal tap read as its meal, with the day each belongs to. */
-export function eatenFoods(records: AnyRecord[], dayStart: number): { food: FoodLog; day: string }[] {
+export function eatenFoods(records: AnyRecord[], dayStart: number): Eaten[] {
   const dayOf = (r: FoodLog) => r.day ?? dayKeyAt(r.at, r.tz, dayStart);
   return dailyFoods(records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted), dayOf).map((food) => ({ food, day: dayOf(food) }));
 }
@@ -47,39 +56,113 @@ function habit(xs: { min: number; day: string }[]): { at: number; near: Set<numb
   return { at: (centre + offs[Math.floor((offs.length - 1) / 2)] + 1440) % 1440, near: new Set(near), days: around(centre) };
 }
 
-/** Their usual meal in each slot, and when they usually eat in it (which needs only the slot, not the same food). */
-export function usualMeals(foods: { food: FoodLog; day: string }[], today: string, tz: string): { meals: Partial<Record<Slot, UsualMeal>>; times: Partial<Record<Slot, number>> } {
-  const since = addDays(today, -USUAL.days), recent = foods.filter((f) => f.day >= since && f.day < today);
-  const meals: Partial<Record<Slot, UsualMeal>> = {}, times: Partial<Record<Slot, number>> = {};
+/** When they usually eat in each slot: on 4 of the last 14 days within an hour of the same time, whatever it was. */
+export function mealTimes(foods: Eaten[], today: string, tz: string): Partial<Record<Slot, number>> {
+  const since = addDays(today, -USUAL.days), recent = foods.filter((f) => f.day >= since && f.day < today), times: Partial<Record<Slot, number>> = {};
   for (const slot of SLOTS) {
-    const here = recent.filter((f) => slotOf(f.food) === slot), by = new Map<string, typeof here>();
-    if (!here.length) continue;
-    const when = habit(here.map((f) => ({ min: minuteOf(f.food.at, tz), day: f.day })));
+    const when = habit(recent.filter((f) => slotOf(f.food) === slot).map((f) => ({ min: minuteOf(f.food.at, tz), day: f.day })));
     if (when.days >= USUAL.times) times[slot] = when.at;
-    for (const f of here) { const k = f.food.foodRef ?? `name:${f.food.name.toLowerCase()}`; (by.get(k) ?? by.set(k, []).get(k)!).push(f); }
-    const minute = (f: (typeof here)[number]) => minuteOf(f.food.at, tz), newest = (xs: typeof here) => xs.map((f) => f.food).reduce((a, b) => (b.at > a.at ? b : a));
-    let best: { at: number; days: number; last: FoodLog; logs: typeof here; near: typeof here } | undefined;
-    for (const logs of by.values()) {
-      const h = habit(logs.map((f) => ({ min: minute(f), day: f.day }))), near = logs.filter((_, i) => h.near.has(i)), last = newest(near);
-      // the button says what it logs, so a food without a protein value is never offered in one tap
-      if (h.days < USUAL.times || last.nutrients.protein === undefined) continue;
-      if (!best || h.days > best.days || (h.days === best.days && last.at > best.last.at)) best = { at: h.at, days: h.days, last, logs, near };
-    }
-    if (!best) continue;
-    const { near, days, logs: main } = best, foods = [best.last];
-    for (const logs of by.values()) {
-      const beside = logs === main ? [] : logs.filter((f) => near.some((m) => m.day === f.day && gap(minute(m), minute(f)) <= USUAL.near)), often = new Set(beside.map((f) => f.day)).size;
-      if (often >= USUAL.times && often >= days * USUAL.with && newest(beside).nutrients.protein !== undefined) foods.push(newest(beside));
-    }
-    foods.sort((a, b) => b.nutrients.protein! - a.nutrients.protein!);
-    const sum = (k: 'protein' | 'kcal') => Math.round(foods.reduce((n, f) => n + f.nutrients[k]!, 0));
-    meals[slot] = { slot, at: best.at, refs: foods.map((f) => f.id), name: { en: mealName(foods, 'en'), da: mealName(foods, 'da') }, protein: sum('protein'), ...(foods.every((f) => f.nutrients.kcal !== undefined) ? { kcal: sum('kcal') } : {}) };
   }
-  return { meals, times };
+  return times;
+}
+
+// ── three meals to pick from, and the one said by name (docs/learning.md) ──
+
+/** One time they ate in a slot: a day's breakfast, or one sitting of snacks. `keys`: what it was, whatever the amounts. */
+interface Meal { day: string; foods: FoodLog[]; keys: string[] }
+const alike = (a: string[], b: string[]) => { const both = a.filter((k) => b.includes(k)).length; return both >= 0.5 * (a.length + b.length - both); };
+const exact = (m: Meal) => m.keys.join('|');
+const weekend = (day: string) => [0, 6].includes(weekdayOf(day));
+
+/** Their meals of a slot before a day, oldest first. */
+function mealsBefore(foods: Eaten[], day: string, slot: Slot): Meal[] {
+  const since = addDays(day, -LEARN.days), sittings: Eaten[][] = [];
+  const here = foods.filter((f) => f.day >= since && f.day < day && slotOf(f.food) === slot).sort((a, b) => (a.day === b.day ? a.food.at - b.food.at : a.day < b.day ? -1 : 1));
+  for (const f of here) {
+    const last = sittings.at(-1);
+    // a snack in the afternoon and one in the evening are two; a breakfast is one, also when the coffee came first
+    if (last && last[0].day === f.day && (slot !== 'snack' || f.food.at - last.at(-1)!.food.at <= USUAL.near * 60_000)) last.push(f); else sittings.push([f]);
+  }
+  return sittings.map((xs) => ({ day: xs[0].day, foods: xs.map((x) => x.food), keys: [...new Set(xs.map((x) => keyOf(x.food)))].sort() }));
+}
+/** What they have most, the newest first among equals: the same foods, however much of each. */
+function often(meals: Meal[]): Meal[] {
+  const by = new Map<string, { n: number; last: Meal }>();
+  for (const m of meals) { const k = exact(m), was = by.get(k); by.delete(k); by.set(k, { n: (was?.n ?? 0) + 1, last: m }); }
+  return [...by.values()].reverse().sort((a, b) => b.n - a.n).map((x) => x.last);
+}
+
+/**
+ * What they may be about to have: what they had last time and what they have most, on days like this one (a weekday, or the
+ * weekend) and at all, at most three. `named` was the same at least five of the last six times on days like this: only that
+ * one is said by name. `asked` is what "my usual breakfast" means. Counted from the log each time; `lessons` are their own no.
+ */
+export function mealsFor(foods: Eaten[], day: string, slot: Slot, tz: string, lessons: Lesson[] = []): { three: UsualMeal[]; named?: UsualMeal; asked?: UsualMeal } {
+  const all = mealsBefore(foods, day, slot);
+  if (!all.length) return { three: [] };
+  const nos = lessons.filter((l) => l.meal === slot);
+  // "not any more" is over once they had it twice again without the app offering it
+  const no = (m: Meal) => nos.some((l) => alike(l.foods, m.keys) && (l.no === 'ever' || all.filter((x) => alike(l.foods, x.keys) && x.foods.every((f) => f.createdAt > l.createdAt && !f.picked)).length < 2));
+  const today = all.filter((m) => weekend(m.day) === weekend(day)), six = today.slice(-LEARN.of), same = (m: Meal, of: Meal[]) => of.filter((x) => alike(x.keys, m.keys));
+  // all that is like it counts, and the way they mostly have it is the one shown: skyr without the berries once is still skyr with berries
+  const most = [...six].reverse().reduce<Meal[]>((best, m) => { const xs = same(m, six); return xs.length > best.length ? xs : best; }, []), top = most.length ? often(most)[0] : undefined;
+  // three days on which other food was logged and this meal wasn't: they don't want the button, whatever they ate
+  const since = all.at(-1)!.day, left = new Set(foods.filter((f) => f.day > since && f.day < day && weekend(f.day) === weekend(day)).map((f) => f.day)).size >= LEARN.leaves;
+  const make = (m: Meal): UsualMeal => {
+    const ate = [...m.foods].sort((a, b) => (b.nutrients.protein ?? 0) - (a.nutrients.protein ?? 0)), sum = (k: 'protein' | 'kcal') => Math.round(ate.reduce((n, f) => n + (f.nutrients[k] ?? 0), 0));
+    return { slot, at: habit(same(m, all).map((x) => ({ min: minuteOf(x.foods[0].at, tz), day: x.day }))).at, foods: ate, refs: ate.map((f) => f.id), name: { en: mealName(ate, 'en'), da: mealName(ate, 'da') }, protein: sum('protein'),
+      ...(ate.some((f) => f.nutrients.protein === undefined) ? { atLeast: true } : {}), ...(ate.every((f) => f.nutrients.kcal !== undefined) ? { kcal: sum('kcal') } : {}),
+      seen: { times: same(m, six).length, of: six.length, weekend: weekend(day), last: same(m, all).at(-1)!.day } };
+  };
+  const three: Meal[] = [];
+  for (const m of [...(top && most.length >= LEARN.named ? [top] : []), all.at(-1)!, ...often(today.slice(-LEARN.lately)), ...often(all.slice(-LEARN.lately))])
+    if (three.length < 3 && !no(m) && !three.some((x) => alike(x.keys, m.keys))) three.push(m);
+  // by name it says what it logs, so somebody must know its protein
+  const named = top && most.length >= LEARN.named && !left && !no(top) && top.foods.some((f) => f.nutrients.protein !== undefined) ? make(top) : undefined;
+  const lately = all.slice(-LEARN.lately), usual = [top, often(lately)[0]].find((m, i) => m && !no(m) && same(m, i ? lately : six).length >= LEARN.asked);
+  return { three: three.map(make), ...(named ? { named } : {}), ...(usual ? { asked: make(usual) } : {}) };
+}
+
+/** Their own no to a meal the app offered. */
+export const lessonsIn = (records: AnyRecord[]) => records.filter((r): r is Lesson => r.kind === 'lesson' && !r.deleted);
+/** The three for the meal they are adding to. Something in it already (the coffee came first): only the rest of a meal that has it. */
+export function threeFor(records: AnyRecord[], day: string, meal: string, tz: string, dayStart: number): UsualMeal[] {
+  if (!SLOTS.includes(meal as Slot)) return [];
+  const foods = eatenFoods(records, dayStart), slot = meal as Slot, there = slot === 'snack' ? [] : foods.filter((f) => f.day === day && slotOf(f.food) === slot).map((f) => f.food);
+  return mealsFor(foods, day, slot, tz, lessonsIn(records)).three.flatMap((m) => { const rest = without(m, there); return there.length && (!rest || rest === m) ? [] : rest ?? []; });
+}
+/** The meal without what is there already; itself when nothing is, nothing when all of it is. */
+export function without(m: UsualMeal, there: FoodLog[]): UsualMeal | undefined {
+  const has = new Set(there.map(keyOf)), foods = m.foods.filter((f) => !has.has(keyOf(f)));
+  if (foods.length === m.foods.length) return m;
+  if (!foods.length) return undefined;
+  const { kcal: _k, atLeast: _a, ...rest } = m, sum = (k: 'protein' | 'kcal') => Math.round(foods.reduce((n, f) => n + (f.nutrients[k] ?? 0), 0));
+  return { ...rest, foods, refs: foods.map((f) => f.id), name: { en: mealName(foods, 'en'), da: mealName(foods, 'da') }, protein: sum('protein'),
+    ...(foods.some((f) => f.nutrients.protein === undefined) ? { atLeast: true } : {}), ...(foods.every((f) => f.nutrients.kcal !== undefined) ? { kcal: sum('kcal') } : {}) };
+}
+/** Log it again, the same amounts, in one action. `picked`: where it was offered, which shows whether the offers help. */
+export function logAgain(foods: FoodLog[], to: { day: string; meal: string }, w: { at: number; tz: string }, picked: FoodLog['picked']): ActionInput | null {
+  const copy = copyFoods(foods, to, w);
+  return copy && { ...copy, type: 'food.log', label: `Logged ${mealName(foods, 'en')}`, ops: copy.ops!.map((op) => (op.op === 'create' ? { ...op, record: { ...op.record, picked } as NewRecord } : op)) };
+}
+/** "Not any more" or "Never", said to a meal the app offered. */
+export function refuse(m: UsualMeal, no: Lesson['no']): ActionInput {
+  const name = mealName(m.foods, 'en');
+  return { type: 'lesson.no', label: no === 'ever' ? `Never suggests ${name} for ${WHAT[m.slot][0]}` : `Won’t suggest ${name} for now`,
+    ops: [{ op: 'create', record: { id: newId('le'), kind: 'lesson', about: 'meal', meal: m.slot, foods: [...new Set(m.foods.map(keyOf))].sort(), name, no } as NewRecord }] };
+}
+const WHAT: Record<Slot, [string, string]> = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['a snack', 'mellemmåltid'] };
+const TIMES: Record<Slot, [string, string]> = { breakfast: ['breakfasts', 'gange du loggede morgenmad'], lunch: ['lunches', 'gange du loggede frokost'], dinner: ['dinners', 'gange du loggede aftensmad'], snack: ['snacks', 'gange du loggede en snack'] };
+/** Why it is offered, counted: "5 of the last 6 breakfasts you logged on weekdays". It speaks of the log, never of their life. */
+export function whyMeal(m: UsualMeal, today: string, lang: 'en' | 'da'): string {
+  const { times, of, weekend: free, last } = m.seen, da = lang === 'da', ago = diffDays(today, last);
+  const when = ago <= 1 ? (da ? 'i går' : 'yesterday') : da ? `for ${ago} dage siden` : `${ago} days ago`;
+  if (times >= 2) return da ? `Du havde det ${times} af de sidste ${of} ${TIMES[m.slot][1]} ${free ? 'i en weekend' : 'på en hverdag'}. Sidst ${when}.` : `You had it at ${times} of the last ${of} ${TIMES[m.slot][0]} you logged ${free ? 'at a weekend' : 'on a weekday'}. The last time was ${when}.`;
+  return da ? `Du havde det ${when}.` : `You had it ${when}.`;
 }
 
 /** The meals they log on most days (two of three, over the last two weeks or since the first one): only those can be missing. */
-export function steadySlots(foods: { food: FoodLog; day: string }[], today: string): Set<Slot> {
+export function steadySlots(foods: Eaten[], today: string): Set<Slot> {
   const first = foods.reduce((a, f) => (f.day < a ? f.day : a), today), days = Math.min(USUAL.days, diffDays(today, first)), since = addDays(today, -days);
   return new Set(SLOTS.filter((s) => days > 0 && new Set(foods.filter((f) => f.day >= since && f.day < today && slotOf(f.food) === s).map((f) => f.day)).size >= days * (2 / 3)));
 }

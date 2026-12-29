@@ -148,7 +148,7 @@ export function localInApp(c: LocalContext, text: string): ModelReply | undefine
   // tapped on Home a minute ago and now said as well: asked, not logged a second time
   const eat = (s: PlanStep, foods: FoodLog[], en: string, da: string) => (foods.length && loggedAlready(records, foods, c.today) ? act(s, () => ['That one is in your day already. Did you have it twice?', 'Den står der allerede i dag. Spiste du det to gange?'], 'offer') : act(s, () => [en, da]));
   const logged = records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted);
-  if (usual) return eat(step('copy_food', `usual ${usual}`, c.today), usualOf(records, env)[usual as Slot]?.refs.flatMap((id) => logged.find((f) => f.id === id) ?? []) ?? [], 'Your usual.', 'Det sædvanlige.');
+  if (usual) return eat(step('copy_food', `usual ${usual}`, c.today), usualOf(records, env, usual as Slot)?.refs.flatMap((id) => logged.find((f) => f.id === id) ?? []) ?? [], 'Your usual.', 'Det sædvanlige.');
   if (again) return eat(step('copy_food', again, c.today, addDays(c.today, -1)), logged.filter((f) => f.day === addDays(c.today, -1) && f.meal === again), 'Same as yesterday.', 'Det samme som i går.');
   // with nothing logged it may be last night's day he means, just after midnight: the Coach asks
   if (EATEN.test(text) && logged.some((f) => f.day === c.today)) return act(step('day_eaten'), () => {

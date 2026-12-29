@@ -25,6 +25,7 @@ import { PAGES } from './app-guide';
 import { goalStands } from './facts';
 import { DAY_CHANGES, DAY_HELP, dayNote, dayStep } from './in-app-day';
 import { FOOD_CHANGES, foodStep, spanIn, usualOf } from './in-app-food';
+import { SLOTS } from '../home/usual';
 import { restLine, setIn, WORKOUT_CHANGES, workoutStep } from './in-app-workout';
 import type { ToolSpec } from './look-back';
 import { dated, daysIn, type Env, findExercise, findRoutine, type PlanStep, type Tried } from './plan-words';
@@ -97,7 +98,7 @@ export function nextReminder(records: AnyRecord[], env: Env) {
 export function inAppNote(records: AnyRecord[], env: Env): string {
   const names = (type: 'meal' | 'recipe' | 'own') => savedItems(records, type).slice(0, 25).map((x) => x.name).join(', '), open = openDrafts(records)[0];
   const saved = ([['meal', 'saved meals'], ['recipe', 'recipes'], ['own', 'own foods']] as const).flatMap(([k, l]) => (names(k) ? [`${l}: ${names(k)}`] : []));
-  const usual = Object.values(usualOf(records, env)).map((m) => `${m.slot} ${m.name.en}${m.kcal ? ` (${m.kcal} kcal, ${m.protein} g protein)` : ''}`);
+  const usual = SLOTS.flatMap((s) => usualOf(records, env, s) ?? []).map((m) => `${m.slot} ${m.name.en}${m.kcal ? ` (${m.kcal} kcal, ${m.protein} g protein)` : ''}`);
   const at = settingsIn(records)?.trainAt;
   return [...dayNote(records, env), ...(at ? [`The reminder to train comes at ${at} on days with something planned.`] : []), ...(usual.length ? [`USUAL MEALS (do_in_app copy_food "usual breakfast"): ${usual.join('; ')}.`] : []), ...(open ? [`The open workout, ${open.name}: ${forgotten(records, open, env.now) ? `left open since ${sessionDay(open, settingsIn(records)?.dayStartHour ?? 0)}` : restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
 }

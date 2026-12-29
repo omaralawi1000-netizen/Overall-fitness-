@@ -241,7 +241,7 @@ has passed its whole test yet; 2 and 10 are the closest.
   1. ✓ *In the test app, 29 Dec*, not tried with the real Coach yet (`docs/coach/IN-APP.md`): **tell the whole day in one go** in the evening, and everything lands in the right place, with one Undo.
   2. ✓ *Logic, 29 Dec, for the test app* (`docs/patterns.md`), not on a phone yet. *Wanted most:* **what he doesn't see himself**, with how sure the app is: "especially if it can notice something without me even noticing myself,
      like if I slept … for example, if I log a meal before my workout many days in a row, and it sees what I log and how I've trained that day."
-  3. **Ready before he asks:** what he usually does at this hour is on top when he opens the app. *Planned, 29 Dec:* the first step of `docs/learning.md`.
+  3. **Ready before he asks:** what he usually does at this hour is on top when he opens the app. *Built for meals, 29 Dec, on no phone yet:* the first step of `docs/learning.md`.
   4. **Stop asking what he always skips,** and put first what he always picks. *Planned:* the second step there.
   5. **"What I've noticed":** everything it learned on one page, each with keep or wrong. *Planned:* the third step there; its look goes to Omar first.
 - **Better this time.** Say it wrong, say it right, and the log is right. "No, two" means what he just logged, and the answer
