@@ -222,7 +222,7 @@ export function readProposal(raw: unknown): Proposal | { error: string } {
     case 'start_workout':
       return typeof o.id === 'string' && o.id.trim() ? { name: 'start_workout', routineId: o.id.trim() } : { error: 'which workout is needed' };
     // the change itself is found by code: the last one (finishTurn)
-    case 'undo_last': return { name: 'undo_last', actionId: '', what: '' };
+    case 'undo_last': return { name: 'undo_last', actionId: typeof o.id === 'string' ? o.id.trim() : '', what: '' };
     case 'set_target':
       if (!Object.hasOwn(TARGET_RANGE, String(o.key))) return { error: `unknown target ${String(o.key)}` };
       if (!isNum(o.value)) return { error: 'value is not a number' };

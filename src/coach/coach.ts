@@ -6,6 +6,7 @@
  * The same request goes to Gemini Flash, Claude Sonnet or the exam's opponent: `coachRequest` builds a neutral
  * {system, turns, schema}, and each provider adapter sends it its own way.
  */
+import { justDone } from './just-now';
 import type { Photo } from './photo';
 import { MARKS, type Mark } from './first-questions';
 import type { Met } from './first-talk';
@@ -76,7 +77,7 @@ const ACTING_RULES = `Acting:
 - Food (log_food): one action per food. Use the name in USUAL FOODS when it is one of those. No amount said: their usual amount, else one ordinary portion as your estimate; ask only when you truly can't tell what the food was. A dish with a name (lasagne, a kebab) is one food; foods they list or weigh ("80 g oats, 300 ml milk and a scoop of protein", "skyr with muesli") are an action each. Calories without a food ("quick add 400 kcal") are logged as "Quick add" with those calories, protein 0. Halvanden is 1.5. "My usual lunch" and "same as yesterday" are copied with do_in_app copy_food. Calories they give win over your estimate. Cooked, raw or dry goes in the name when they say it.
 - Day and meal: what they say decides ("for breakfast", "last night's dinner"); otherwise today and "clock", and the app picks the meal by the time and their habits. "Yesterday" is the day before NOW; any past day can be logged on.
 - Sets (log_sets): what they lifted. With a workout OPEN it goes into that one; "60 for 8" is the exercise they are on, so leave exercise empty. kg 0 for bodyweight. A half or failed last rep doesn't count: "8, the last one was a half" is 7, and say so.
-- A correction ("no, 150", "the eggs were 4", "only half of it") changes the entry it is about: fix_food or fix_log with its id and the new amount. The wrong food: log_food with the wrong entry's id in replacesId; wrong on several days: wrong_food in do_in_app. "Delete that": delete_entry with the id. "Undo": undo_last. Never log a correction as a new entry.
+- A correction ("no, 150", "the eggs were 4", "only half of it") changes the entry it is about: fix_food or fix_log with its id and the new amount. The wrong food: log_food with the wrong entry's id in replacesId; wrong on several days: wrong_food in do_in_app. "Delete that": delete_entry with the id. "Undo": undo_last with the id in JUST NOW, one for each change they mean; then log what they say instead. Never log a correction as a new entry.
 - If they tell you to change something you can change, do it. Write your reply as if it worked, short: a number you change is theirs from now on, so never say the old one is their target. The app shows the change and an Undo under it. If their data raises a concern, name it in one sentence with their number.
 - If one change would clearly help, offer it: add the action with "offer" and ask in one short question. At most one offer. Never ask "Want me to…?" about a change without that offer in actions: the question needs its Apply button.
 - If the person says yes to the change you offered last turn, add that same action with "do".
@@ -149,7 +150,7 @@ export const REPLY_SCHEMA = {
         anyOf: [
           action('remember', { text: { type: 'string', description: 'the note in their words, under 200 characters' }, topic: { type: 'string', enum: ['about', 'goal', 'promise', 'preference', 'health', 'life'] }, from: { type: 'string', description: 'first applicable local date YYYY-MM-DD for a dated event or trip, empty for an existing fact. For a single-day event use the event day for from and until. Never infer an event date from a goal deadline.' }, replacesId: { type: 'string', description: 'existing memory id for a correction, empty string for a new note' }, until: DAY('for a one-off only: last day this version holds') }, ['text', 'topic', 'from', 'replacesId']),
           action(['set_target', 'fix_food', 'fix_log', 'delete_entry', 'forget', 'close_check_in', 'start_workout', 'shorten_workout', 'undo_last'], {
-            id: { type: 'string', description: 'set_target: kcal, protein, carbs, fat, fibre or waterMl. fix_food: the id of the food entry in FACTS. fix_log: the id of the water, weigh-in or practice in FACTS. delete_entry: the id of any of those. forget: the memory id. close_check_in: the matching requested check-in id. start_workout: the routine name from PLAN. shorten_workout: the OPEN WORKOUT session id. undo_last: empty, it takes back the last change' },
+            id: { type: 'string', description: 'set_target: kcal, protein, carbs, fat, fibre or waterMl. fix_food: the id of the food entry in FACTS. fix_log: the id of the water, weigh-in or practice in FACTS. delete_entry: the id of any of those. forget: the memory id. close_check_in: the matching requested check-in id. start_workout: the routine name from PLAN. shorten_workout: the OPEN WORKOUT session id. undo_last: the undo_last id of that change in JUST NOW; empty takes back your last one' },
             amount: { type: 'number', description: 'set_target: the new target. fix_food: the corrected amount, same unit. fix_log: the corrected ml, kg or minutes. shorten_workout: the whole minutes the athlete has left. Otherwise 0' } }, ['id', 'amount']),
           action(['move_session', 'skip_sessions'], { from: DAY('move_session: the planned day. skip_sessions: the first day'), to: DAY('move_session: the new day. skip_sessions: the last day'), routine: { type: 'string', description: 'skip_sessions: the routine name in PLAN to skip, or "all" to skip everything planned. move_session: empty' } }, ['from', 'to', 'routine']),
           action('check_in', { after: { type: 'string', enum: ['workout', 'wrestling'] }, question: { type: 'string', description: 'the single question they asked for, in their language' }, eventDay: { type: 'string', description: 'YYYY-MM-DD if they specified a day, otherwise empty' }, memoryId: { type: 'string', description: 'id of the current memory this depends on, otherwise empty' } }, ['after', 'question', 'eventDay', 'memoryId']),
@@ -569,7 +570,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     // with an Undo; a photo of it says as much. The word-by-word checks below are for changes to his plan and targets, and for text from elsewhere
     let trusted = how === 'do' && !agreed && !local && !ctx.untrusted && !ctx.fromWeb && writesDown(proposal) && (!!ctx.photo || tells(proposal.name, ctx.personText));
     if (proposal.name === 'undo_last' && !local) {
-      const back = lastChange(e, ctx.lastActions);
+      const back = proposal.actionId ? justDone(e, ctx.now).find((a) => a.id === (proposal as { actionId: string }).actionId && !a.undoneBy) : lastChange(e, ctx.lastActions);
       if (!back || ctx.untrusted) { refused.push('nothing to undo'); if (how === 'do') failed.push({ name: 'undo_last', reason: 'nothing to undo' }); continue; }
       proposal = { ...proposal, actionId: back.id, what: back.label };
     }

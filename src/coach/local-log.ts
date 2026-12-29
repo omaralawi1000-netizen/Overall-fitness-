@@ -27,6 +27,7 @@ import type { Food } from '../food/types';
 import { activityInput, mealAt, type Meal, type Proposal } from './actions';
 import { accepts, type ModelReply, type Offer, OFFERS } from './coach';
 import type { Met } from './first-talk';
+import { BACKGROUND } from './just-now';
 import { logDate } from './log-date';
 import { bodyReading } from './untrusted';
 import type { SetContext } from './set-log';
@@ -763,7 +764,7 @@ const KINDS: [RegExp, AnyRecord['kind'][]][] = [
 ];
 const MEAL_NAMES: [RegExp, Meal][] = [[whole('breakfast|morgenmad|morgenmaden'), 'breakfast'], [whole('lunch|frokost|frokosten'), 'lunch'], [whole('dinner|supper|aftensmad|aftensmaden'), 'dinner'], [whole('snack|mellemmåltid|mellemmåltidet'), 'snack']];
 /** Changes nobody made on purpose: they never stand in the way of "undo". */
-const BACKGROUND = /^(?:undo|coach\.checkInClaim|import\.|restore\.|rest\.)/u;
+
 /** Which changes fit everything that was said: the kind, the meal, the day and the name. Nothing when it names no entry. */
 const fitting = (c: LocalContext, records: AnyRecord[], words: string): ((ch: Action['changes'][number]) => boolean) | undefined => {
   const when = logDate(words, c.today);

@@ -60,8 +60,10 @@ describe('hands-free logging', () => {
 
   it('locates an explicitly named ordinal, skips already completed rows, and rejects ambiguity and refusals', async () => {
     const { e, msg, one, two } = await setup();
+    // what isn't one short, clear thing is the AI's to read (one-thing.ts): either way nothing is logged here
     for (const phrase of ["Don't log this set: 80 kg 8 reps", 'Log set 2: 8 at 80 kg?', 'Log set 2: 8 at 80 no 85', 'Log set 2: 8 at 80 and book a lunch']) {
-      expect((await msg(phrase)).did, phrase).toEqual([]);
+      await msg(phrase).catch((x: Error) => expect(x.message, phrase).toBe('Should work offline'));
+      expect(e.all('set').filter((s) => s.done), phrase).toEqual([]);
     }
     const result = await msg('Bench Press set two: 8 reps at 80 kg');
     expect(result.did[0]?.label).toContain('set 2');

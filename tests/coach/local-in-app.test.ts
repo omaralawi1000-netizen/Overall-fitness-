@@ -105,11 +105,14 @@ describe('how a set felt, between two sets', () => {
     expect((await gym('alt for let', { lang: 'da' })).text).toMatch(/^Så tag 107,5 kg i det næste\./);
   });
   it('a half rep at the end is not counted', async () => {
-    for (const [text, lang] of [['bench 97.5 for seven, the last one was a half', 'en'], ['97.5 for 7 but the last rep was only half', 'en'], ['97,5 kilo 7 gange, den sidste var en halv', 'da']] as const) {
+    for (const [text, lang] of [['bench 97.5 for seven, the last one was a half', 'en'], ['97,5 kilo 7 gange, den sidste var en halv', 'da']] as const) {
       const a = await gym(text, { lang });
       expect([a.asked, a.did[0]?.label], text).toEqual([0, expect.stringContaining(lang === 'da' ? '6 gentagelser' : '6 reps')]);
       expect(a.text).toMatch(lang === 'da' ? /^6 rene\. Den halve tæller ikke/ : /^6 clean ones\. The half doesn't count/);
     }
+    // more than one short thing: with a key the AI reads it (one-thing.ts)
+    const told = await gym('97.5 for 7 but the last rep was only half');
+    expect([told.asked, told.did]).toEqual([1, []]);
   });
   it('asks the Coach when it can not know which set, or it is about something else', async () => {
     for (const [text, o] of [['that was way too heavy', { at: '16:50' }], ['80 kilos felt easy', {}], ['today felt so heavy', {}], ['lunch was too heavy', {}], ['is that too heavy?', {}]] as [string, object][]) {

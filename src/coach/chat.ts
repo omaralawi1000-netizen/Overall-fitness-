@@ -131,6 +131,8 @@ export interface ChatOptions {
   quick?: QuickAsk;
   /** false: no AI to ask, so the phone answers what it can itself (local-log.ts). Left out: there is one. */
   hasKey?: () => boolean;
+  /** the page behind the talk, in words */
+  screen?: () => string;
   /** a photo of theirs, read from where the screen put it; undefined when it is gone */
   readPhoto?: (where: string) => Promise<Photo | undefined>;
   /** the phone's notifications, for a reminder: may Aven send them now, and Android's own question. Left out: nothing is known, and nothing is said about it. */
@@ -519,7 +521,7 @@ export function coachChat(o: ChatOptions) {
         ...(opts.forceTier ? { forceTier: opts.forceTier } : {}),
         ...(opts.onSay ? { onSay: opts.onSay } : {}),
         ...(o.search?.on() ? { search: { searcher: o.search.searcher, coachLeft: () => Math.max(0, COACH_SEARCHES_A_DAY - searches().coachToday), onSearch: (q: string, by: 'person' | 'coach') => { countSearch(by === 'coach'); opts.onSearch?.(q); } } } : {}),
-        ...(o.foods ? { foods: o.foods } : {}),
+        ...(o.foods ? { foods: o.foods } : {}), ...(o.screen ? { screen: o.screen() } : {}),
         ...(photo ? { photo } : {}),
         // everything the two of them ever said, for "what did you say about creatine?"; not this message, nor private ones
         talks: () => everything(o.kept, msgs.filter((m) => !m.transient && m.id !== requestId)),

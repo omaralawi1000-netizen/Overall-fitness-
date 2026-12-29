@@ -13,6 +13,8 @@ import { besidesSets } from './meant-both';
 import { countAgain, dayPutRight, foodNotNow, foodTalk, skyr } from './meant-food';
 import { isLost, lifeTalk } from './meant-life';
 import { nothingLogged, onlyTalk, saysDont, setInTalk, setTalk } from './meant-sets';
+import { justNow } from './just-now';
+import { oneThing } from './one-thing';
 import { workoutTalk } from './meant-workout';
 import { localFeel } from './set-feel';
 import { fullSet } from './quick-sets';
@@ -245,6 +247,15 @@ interface LocalOptions { today?: string; tz?: string; noKey?: boolean; mute?: bo
 export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions = {}): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
   text = skyr(text);
+  // with a key the AI reads whatever is more than one short, clear thing. What he takes back of its memory is the phone's own to do
+  if (!o.noKey && !privateTurn(text) && !oneThing(text)) {
+    if (talk.untrusted) return;
+    const records = e.allRecords(), tz = o.tz ?? deviceTz(), back = withdrawalReply(records, text, now);
+    if (back || talk.met?.open || talk.pending.length) return back;
+    // a set or a list of foods that these two read to the last word is as clear as a short one
+    const sure = (r?: ModelReply) => (r?.actions.length && (!r.pick || r.pick.guess) && r.actions.every((a) => a.how === 'do') ? r : undefined);
+    return sure(localSetReply(records, talk, text, now, lang === 'da')) ?? sure(localLog({ e, talk, now, tz, lang, today: o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0), noKey: false }, text));
+  }
   if (talk.untrusted || talk.met?.open || privateTurn(text) || saysDont(text)) return exactReply(e, talk, text, now, lang, o);
   const tz = o.tz ?? deviceTz(), today = o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0);
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
@@ -278,7 +289,11 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
 }
 function exactReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions): ModelReply | undefined {
   const tz = o.tz ?? deviceTz(), today = o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0);
-  if (privateTurn(text)) return talk.untrusted ? undefined : withdrawalReply(e.allRecords(), text, now);
+  if (privateTurn(text)) {
+    if (talk.untrusted) return;
+    const back = withdrawalReply(e.allRecords(), text, now), logs = back || talk.met?.open || talk.pending.length ? undefined : localLog({ e, talk, now, tz: o.tz ?? deviceTz(), lang, today: o.today ?? dayKeyAt(now, o.tz ?? deviceTz(), e.all('settings')[0]?.dayStartHour ?? 0), noKey: false }, text);
+    return back ?? (logs?.actions.length && (!logs.pick || logs.pick.guess) && logs.actions.every((a) => a.how === 'do') ? logs : undefined);
+  }
   const records = e.allRecords();
   const previous = talk.convo.at(-1);
   if (!talk.untrusted && previous?.role === 'coach' && !/[?]/u.test(text)) {
@@ -393,6 +408,8 @@ export interface SendOptions {
   requestId?: string;
   /** no key: the phone asks back itself where a short question settles it (local-log.ts) */
   noKey?: boolean;
+  /** the page behind the talk, in words ("Food, Monday 2026-11-02"): what "this" can be about */
+  screen?: string;
   /** this phone doesn't let Aven send notifications (yet), so no reminder can come */
   mute?: boolean;
   signal?: AbortSignal;
@@ -672,6 +689,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const opts = { voice: o.voice, rules: brainRules(brain), leanCards: brain.cards === 'lean' };
   const request = () => {
     const req = { ...coachRequest(sheet, convo, opts), ...(firstNote ? { schema: FIRST_TALK_SCHEMA } : {}) };
+    const lately = guest ? '' : justNow(e, talk, o.now, o.tz, o.screen);
+    if (lately) req.system += `\n\n${lately}`;
     if (guest) req.system += '\nThis person is borrowing another person’s account. Give general coaching using only what the guest says. Do not claim access to their records or propose app changes.';
     if (withheld) req.system += '\nThe athlete asked to keep this turn out of history. Use it for this answer only. Do not propose saving their details.';
     if (!guest && talk.trainingReports?.length) {

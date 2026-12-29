@@ -19,7 +19,7 @@ import { FOOD_CREDITS } from '../../../food/library';
 import { flicked, rubberBand, rubberBandSlope } from '../../../motion/physics';
 import { springs } from '../../../motion/tokens';
 import { Press } from '../../ui/Press';
-import { provide, setCover, setDock, useNav } from '../../nav';
+import { provide, setCover, setDock, useNav, showsFoodDay } from '../../nav';
 import { haptic } from '../../ui/haptics';
 import { Card, Screen } from '../../ui/Screen';
 import { SIZE, TYPE } from '../../ui/theme';
@@ -40,6 +40,7 @@ export function FoodScreen() {
   const today = todayKey(Date.now(), tz(), records);
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked ?? today;
+  useEffect(() => { showsFoodDay(day); return () => showsFoodDay(null); }, [day]);
   // the swap below runs from the UI thread's reaction, so it reads the current day and today through refs
   const now = useRef({ day, today });
   now.current = { day, today };

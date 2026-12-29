@@ -42,6 +42,10 @@ export function go(tab: Tab) {
   if (tab === state.tab && !state.stack.length) return;
   set({ tab, stack: [] });
 }
+/** The page he sees behind the Coach, in the words the Coach reads ("this day" is the one Food shows). */
+let foodDay: string | null = null;
+export const showsFoodDay = (day: string | null) => { foodDay = day; };
+export const onScreen = () => (state.stack.length ? 'a page opened from ' : '') + TAB_NAMES.en[state.tab] + (state.tab === 'food' && foodDay && !state.stack.length ? `, showing ${foodDay}` : '');
 /** Two taps this close are one: he tapped again because the phone was busy, and both arrive together. */
 export const SAME_TAP_MS = 350;
 let pushed = 0, sheetAt = 0;

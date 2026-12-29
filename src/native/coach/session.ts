@@ -16,6 +16,7 @@ import { throwaway } from '../data/selfTest';
 import { braveSearch } from '../../coach/search';
 import { readPhoto } from './photo';
 import { currentBraveKey, currentKey, kept, loadKeys } from './kept';
+import { onScreen } from '../nav';
 import { APP_LANG, type Lang } from '../lang';
 
 /** Words only the phone needs; the rest are the web page's (CHAT_WORDS). */
@@ -88,7 +89,7 @@ export function coachSession(demo = false): Promise<Session> {
     // the app's one language, so the Coach never answers in a different one from the page around it
     const lang: Lang = APP_LANG;
     const hasKey = () => demo || !!currentKey();
-    const chat = coachChat({ engine: () => engine, hasKey, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz, readPhoto,
+    const chat = coachChat({ engine: () => engine, hasKey, kept: demo ? memoryKept() : kept, ask: demo ? demoAsk() : claudeAsk(currentKey, { lang: () => lang }), lang: () => lang, tz: deviceTz, readPhoto, screen: onScreen,
       // the app reaches Brave directly (the web page needs the relay); the preview never leaves the phone
       ...(demo ? {} : {
         quick: claudeQuick(currentKey), notify: notifications,
