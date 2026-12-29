@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MemoryCard, MemoryTopic } from '../../engine/model';
 import { memoryPeriod } from '../../engine/derived';
 import { dateWords, dayKeyAt, deviceTz } from '../../engine/time';
+import { noteWords, readWord } from '../../coach/learned-words';
 import { dismissibleCheckIns, recentCheckInOutcomes } from '../../coach/check-in';
 import { springs } from '../../motion/tokens';
 import { F, type Ink } from '../home/look';
@@ -74,7 +75,7 @@ export function MemorySheet({
     if (next.length < 2 || next.length > 200 || next === m.text) { setEditingId(null); return; }
     const res = await engine.commit({
       type: 'coach.memoryEdit',
-      label: da ? `rettede noten til "${next}"` : `updated note to "${next}"`,
+      label: da ? `rettede noten til ${noteWords(next)}` : `updated note to ${noteWords(next)}`,
       source: 'tap',
       ops: [{
         op: 'update', id: m.id, ifRev: m.rev,
@@ -93,7 +94,7 @@ export function MemorySheet({
   const forget = async (m: MemoryCard) => {
     const res = await engine.commit({
       type: 'coach.forget',
-      label: da ? `glemte "${m.text}"` : `forgot "${m.text}"`,
+      label: da ? `glemte ${noteWords(m.text)}` : `forgot ${noteWords(m.text)}`,
       source: 'tap',
       ops: [{ op: 'delete', id: m.id, ifRev: m.rev }],
     });
@@ -163,7 +164,7 @@ export function MemorySheet({
             {notes.map((m) => (
               <View key={m.id} style={[st.item, { borderColor: ink.track }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Text style={[st.tag, { color: ink.soft, borderColor: ink.track }]}>{TOPIC[m.topic][da ? 1 : 0]}</Text>
+                  <Text style={[st.tag, { color: ink.soft, borderColor: ink.track }]}>{readWord(m.text) ? (da ? 'Dit ord' : 'Your word') : TOPIC[m.topic][da ? 1 : 0]}</Text>
                   {!!m.validUntil && <Text style={[st.meta, { color: ink.soft }]}>{da ? 'til' : 'until'} {dateWords(m.validUntil, today, da ? 'da' : 'en')}</Text>}
                 </View>
                 {editingId === m.id ? (

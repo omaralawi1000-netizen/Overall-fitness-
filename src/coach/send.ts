@@ -15,6 +15,7 @@ import { isLost, lifeTalk } from './meant-life';
 import { nothingLogged, onlyTalk, saysDont, setInTalk, setTalk } from './meant-sets';
 import { justNow } from './just-now';
 import { oneThing } from './one-thing';
+import { bends, learnedFrom, ownWords, teaches, wordNote, writtenOut } from './learned-words';
 import { numberedSet, otherWords, tooTwisted } from './other-words';
 import { workoutTalk } from './meant-workout';
 import { localFeel } from './set-feel';
@@ -246,6 +247,16 @@ interface LocalOptions { today?: string; tz?: string; noKey?: boolean; mute?: bo
 /** The page uses this same read-only decision before asking for a provider key. The exact readers go first; what they can't make
  *  anything of is read once more the way people talk (meant-*.ts). */
 export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions = {}): ModelReply | undefined {
+  if (!asGuest(text, talk.guest) && !talk.untrusted && !privateTurn(text)) {
+    const word = teaches(text), records = e.allRecords(), today = o.today ?? dayKeyAt(now, o.tz ?? deviceTz(), e.all('settings')[0]?.dayStartHour ?? 0);
+    if (word) return { say: lang === 'da' ? 'Så ved jeg det.' : 'Got it.', actions: [{ how: 'do', name: 'remember', text: wordNote(word.say, word.means, lang), topic: 'preference' }] };
+    // a word he has given a meaning: read with it, and with a key left to the AI when the phone can't read all of it for sure
+    const meant = writtenOut(text, ownWords(records, today));
+    if (meant) {
+      const read = bends(text.replace(/^\s*(?:no|nej)[\s,]+/iu, '')) ? undefined : readHere(e, talk, meant, now, lang, o);
+      return read && (o.noKey || (read.actions.length && (!read.pick || read.pick.guess) && read.actions.every((a) => a.how === 'do'))) ? read : undefined;
+    }
+  }
   const r = readHere(e, talk, text, now, lang, o);
   // with a key, a set it is unsure of ("log set 2 that was six this time") is the AI's to read, not a question about 6 kg
   if (r && !o.noKey && !o.part && !r.actions.length && /^(?:Which set|Hvilket sæt)\?/u.test(r.say)) return;
@@ -545,14 +556,16 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
 
   // ── food the phone can't read for sure: a silent helper's short question first, the Coach's whole rulebook only if it passes ──
   const line = local || !plain || guest || talk.untrusted || talk.met?.open || withheld || o.outside || o.noKey || !o.quick ? undefined : { e, talk, now: o.now, tz: o.tz, lang, today: sheet.now.day, noKey: false };
-  const short = line && quickQuestion(line, text);
+  // the helper gets his own words written out too, unless the line bends them ("half my shake")
+  const spelled: string | undefined = asGuest(text, talk.guest) || talk.untrusted ? undefined : writtenOut(text, ownWords(requestRecords, sheet.now.day)), meant = spelled ?? text;
+  const short = line && !(spelled && bends(text)) ? quickQuestion(line, meant) : undefined;
   if (short) {
     o.onFoods?.(short.said);
     const a = await o.quick!(short, o.signal);
     usd += a.usd; ms += a.ms;
     if (o.signal?.aborted) return { ok: false, error: lang === 'da' ? 'Stoppet.' : 'Stopped.', usd };
     if (a.offline) return { ok: false, later: true, error: lang === 'da' ? 'Ingen forbindelse. Den bliver logget, når der er net igen.' : 'No connection. It gets logged when you’re back online.', usd };
-    local = a.text ? quickReply(line, text, short, a.text) : undefined;
+    local = a.text ? quickReply(line!, meant, short, a.text) : undefined;
   }
   if (o.quickOnly && !local) return { ok: false, passed: true, error: '', usd };
   const helped = !!short && !!local;
@@ -855,11 +868,14 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   // "one more of them" says how much of what
   const more = reply.actions.some((a) => a.name === 'log_food' && moreOf(a, justLogged(e, talk.lastActions), text));
   // amounts judged from a photo are the Coach's to give
-  const amount = local || more || o.photo?.fresh ? { reply, asked: false, answered: false, open: undefined } : foodTurn(reply, text, lang, sheet.now.day, talk.openPortion, previousQuestion,
+  const amount = local || more || o.photo?.fresh ? { reply, asked: false, answered: false, open: undefined } : foodTurn(reply, spelled ?? text, lang, sheet.now.day, talk.openPortion, previousQuestion,
     !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), sheet.usual?.map((u) => u.name));
   reply = amount.reply;
+  // "the usual bar", then "no, the Barebells": next time he is understood the first time
+  const learned = untrusted ? undefined : learnedFrom(e, talk, text, reply, o.now, sheet.now.day, lang), note = learned && wordNote(learned.say, learned.means, lang);
+  if (learned && note) reply = { ...reply, say: learned.ask ? `${reply.say} ${learned.ask}`.trim() : reply.say, actions: [...reply.actions, { how: learned.how, name: 'remember', text: note, topic: 'preference' }] };
   if (amount.asked && amount.open) amount.open.mealDay = mealDay(text, sheet.now.day) ?? null;
-  const shown = await finishTurn(e, reply, { requestRecords, ...(o.photo?.fresh ? { photo: true } : {}), ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, before: talk.convo.at(-1)?.role === 'coach' ? talk.convo.at(-1)!.text : undefined, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
+  const shown = await finishTurn(e, reply, { requestRecords, ...(note ? { learned: note } : {}), ...(o.photo?.fresh ? { photo: true } : {}), ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, before: talk.convo.at(-1)?.role === 'coach' ? talk.convo.at(-1)!.text : undefined, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
   const report = !talk.untrusted && !shown.did.some((d) => d.name === 'log_activity') && trainingReport(text, sheet.now.day);
   if (report) talk.trainingReports = [...(talk.trainingReports ?? []).filter((r) => r.day !== report.day || r.activity !== report.activity), report].slice(-7);
   if (local?.pick) talk.openPick = local.pick; else delete talk.openPick;

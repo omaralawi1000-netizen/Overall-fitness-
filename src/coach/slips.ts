@@ -339,6 +339,8 @@ const saysNumber = (text: string) => text.toLowerCase().replace(/(?:\bat|\bkl\.?
 const SOUNDS: Record<number, string> = { 1: 'won', 2: 'to|too', 4: 'for|fore', 8: 'ate' };
 const soundsLike = (amount: number, food: string, text: string) => !!SOUNDS[amount] && new RegExp(`(?<!\\p{L})(?:${SOUNDS[amount]}) ${esc(food.split(' ')[0])}`, 'iu').test(text);
 
+/** "I had the usual bar": one, as always */
+const USUAL_ONE = /(?<!\p{L})(?:the|my|den|det|min|mit) (?:usual|regular|normal|sædvanlige|vanlige|normale|faste) \p{L}/iu;
 /** "I guessed about 60 g with milk": a guess that is taken back is not told about */
 const GUESSED = /(?<!\p{L})(?:i(?:['’]ve| have)?(?: just)? (?:guessed|guesstimated|assumed|estimated|figured)|my guess|jeg (?:har )?(?:gættede|gættet|skønnede|skønnet|antog|regnede med|gik ud fra))(?!\p{L})/iu;
 
@@ -360,7 +362,7 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
   // only where the guess could be far off and nothing else says how much: a coffee, "2 chicken thighs and some rice" or a
   // food he always has the same amount of is logged as an estimate (23 Dec, Omar: "it uses logic. Instead of just being dumb")
   const known = (food: string) => usual.some((u) => u.toLowerCase() === food.trim().toLowerCase());
-  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && all.length === 1 && a.kcal >= 150 && !known(a.food) && !saysNumber(personText) && !soundsLike(a.amount, a.food, personText) && !givesAmount(personText, a.food, all.length === 1) && !specifiedPiece(personText, a);
+  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && all.length === 1 && a.kcal >= 150 && !known(a.food) && !saysNumber(personText) && !(a.unit === 'piece' && a.amount === 1 && USUAL_ONE.test(personText)) && !soundsLike(a.amount, a.food, personText) && !givesAmount(personText, a.food, all.length === 1) && !specifiedPiece(personText, a);
   const foods = reply.actions.flatMap((a) => (unsure(a) && a.name === 'log_food' ? [a.food] : []));
   if (!foods.length) return { reply, asked: false };
   const names = foods.map((f) => f.replace(/,?\s*(?:for |til )?(?:breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad)$/iu, ''));

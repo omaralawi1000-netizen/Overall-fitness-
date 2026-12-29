@@ -10,6 +10,7 @@
  * The catalog: targets, memory, water, weight, moving a planned session, and logging or correcting a food. More join one by one,
  * each with the same four steps and its own tests.
  */
+import { noteWords } from './learned-words';
 import type { Engine } from '../engine/engine';
 import { readPlannedMeal } from '../engine/planned-meals';
 import { fixWater, fixWeight, type Logged } from '../engine/log';
@@ -443,7 +444,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         if (!temporaryException && (reschedule || !(old.validFrom <= day && firstDay > day))) {
           const set = { text: p.text, validFrom: firstDay, validUntil: p.until ?? null, scope: p.until ? 'oneOff' : 'standing',
             ...(predecessor ? { previousScheduleId: predecessor.id } : {}), lastSeen: o.now, origin: mode === 'command' ? 'said' : 'agreed', was: [...(old.was ?? []), { text: old.text, at: o.now }] };
-          return ok(mode === 'proposal', `${pastLabel ?? (da ? 'rettede noten til' : 'updated the note to')} "${p.text}"`, [{ op: 'update', id: old.id, ifRev: old.rev, set }, ...previous]);
+          return ok(mode === 'proposal', `${pastLabel ?? (da ? 'rettede noten til' : 'updated the note to')} ${noteWords(p.text)}`, [{ op: 'update', id: old.id, ifRev: old.rev, set }, ...previous]);
         }
         // A new standing schedule starts on the day they specified. A temporary exception leaves the usual schedule
         // available afterwards. Check the original revision in the same transaction as the new note in both cases.
@@ -455,12 +456,12 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (same) return { ok: false, reason: 'already remembered' };
       const id = newId('m');
       const record = { id, kind: 'memory', day, text: p.text, topic: p.topic, scope: p.until ? 'oneOff' : 'standing', ...(p.replacesId && !p.until && previous.length ? { previousScheduleId: p.replacesId } : {}), validFrom: firstDay, lastSeen: o.now, origin: mode === 'command' ? 'said' : 'agreed', ...(p.until ? { validUntil: p.until } : {}) } as NewRecord;
-      return ok(mode === 'proposal', `${pastLabel ?? (da ? 'huskede' : 'remembered')} "${p.text}"`, [{ op: 'create', record }, ...previous]);
+      return ok(mode === 'proposal', `${pastLabel ?? (da ? 'huskede' : 'remembered')} ${noteWords(p.text)}`, [{ op: 'create', record }, ...previous]);
     }
     case 'forget': {
       const m = o.records.find((r): r is MemoryCard => r.id === p.memoryId && r.kind === 'memory');
       if (!m || m.deleted) return { ok: false, reason: 'no such memory' };
-      return ok(mode === 'proposal', `${da ? 'glemte' : 'forgot'} "${m.text}"`, [{ op: 'delete', id: m.id, ifRev: m.rev }, ...forgetReason(o.records, m.text)]);
+      return ok(mode === 'proposal', `${da ? 'glemte' : 'forgot'} ${noteWords(m.text)}`, [{ op: 'delete', id: m.id, ifRev: m.rev }, ...forgetReason(o.records, m.text)]);
     }
     case 'check_in': {
       if (p.eventDay && (p.eventDay < day || diffDays(p.eventDay, day) >= 14)) return { ok: false, reason: 'the check-in date is outside the next two weeks' };

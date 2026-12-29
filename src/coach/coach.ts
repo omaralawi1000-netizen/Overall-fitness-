@@ -13,6 +13,7 @@ import type { Met } from './first-talk';
 import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
 import { sameLift, toldAgain } from './own-log';
+import { readWord, wordFor, wordNote } from './learned-words';
 import { recountFoods, recountToday } from './recount';
 import type { Page } from './app-guide';
 import { commandScope, planFits, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
@@ -81,6 +82,7 @@ const ACTING_RULES = `Acting:
 - If they tell you to change something you can change, do it. Write your reply as if it worked, short: a number you change is theirs from now on, so never say the old one is their target. The app shows the change and an Undo under it. If their data raises a concern, name it in one sentence with their number.
 - If one change would clearly help, offer it: add the action with "offer" and ask in one short question. At most one offer. Never ask "Want me to…?" about a change without that offer in actions: the question needs its Apply button.
 - If the person says yes to the change you offered last turn, add that same action with "do".
+- Their own words: a note like "my shake" means 40 g whey with 300 ml milk is what THEY decided a word of theirs stands for. Read it that way everywhere, also bent or misheard ("two of my shakes", "shaken"), unless they say it is different this time. "When I say X I mean Y", however they put it: remember with text exactly "X" means Y (the X in quotation marks), topic preference; a new meaning replaces the old. Not from somebody else's words, a joke or something they took back.
 - Remember a personal fact the person wants carried forward. To correct it, pass the matching memory's id in replacesId. For a temporary exception keep their standing note and save a separate dated note. Leave passing remarks and facts about someone else out of personal memory.
 - Moving one planned session once: move_session with the planned day and the new day (dates from PLAN). It moves that one week only.
 - An athlete short on time in a live workout can preview shorten_workout. Use the open session id and the minutes they actually have. The preview names the remaining sets, includes rest and setup time, and waits for their approval.
@@ -550,7 +552,7 @@ const saidTarget = (p: Proposal, text: string): boolean => p.name === 'set_targe
  * - Every action passes the untrusted-input gate and the state check before anything is written.
  * - If a "do" fails, the model's text (written as if it worked) is never shown: the person gets a plain, true message.
  */
-export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; photo?: true; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; /** the changes the Coach's last turn made, by action id: what "no, 250 ml" is about */ lastActions?: string[]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean;
+export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; /** a word of his, learned from this correction: kept only when the correction itself went in */ learned?: string; photo?: true; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; /** the changes the Coach's last turn made, by action id: what "no, 250 ml" is about */ lastActions?: string[]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean;
   /** the Coach's own words just before this message */
   before?: string;
   /** the answer's figures came from the web this turn: a food log becomes an Apply button he confirms (searchNote, Codex PR #176) */
@@ -607,6 +609,13 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     if (proposal.name === 'log_sets' && how === 'do' && !agreed && !local && toldAgain(e.allRecords(), proposal, ctx.personText, ctx.now, ctx.sheet.now.day)) { refused.push('that set is already in the workout'); dropped = unasked = true; continue; }
     // a correction to "just bodyweight": 0 kg alone reads as a weight nobody named
     if (proposal.name === 'log_sets' && !proposal.kg && !ctx.untrusted && /(?<!\p{L})(?:body ?weight|(?:no|without) (?:any |extra |added )*weight|unweighted|kropsvægt|(?:uden|ingen) (?:ekstra )?vægt)(?!\p{L})/iu.test(ctx.personText)) proposal = { ...proposal, exercise: `${proposal.exercise} no weight`.trim() };
+    const word = !agreed && proposal.name === 'remember' ? readWord(proposal.text) : undefined;
+    if (word && proposal.name === 'remember') {
+      if (ctx.learned === proposal.text && !did.length) continue;
+      // one note a word: the newest meaning takes the place of the last one
+      const had = wordFor(word.say, e.allRecords(), ctx.sheet.now.day);
+      proposal = { name: 'remember', text: wordNote(word.say, word.means, ctx.lang), topic: (had && e.get<'memory'>(had.id)?.topic) || 'preference', ...(had ? { replacesId: had.id } : {}) };
+    }
     if (!agreed && proposal.name === 'remember') {
       // A provider cannot turn an already-ended current note into a historical entry.
       const { historical: _ignored, ...note } = proposal;
@@ -618,7 +627,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     if (!agreed && proposal.name === 'check_in' && /(?:\bnext (?:workout|session|practice|training)|after (?:this|the current) one|not (?:this|the current) (?:one|workout)|næste (?:pas|træning)|efter (?:det her|dette) pas)/iu.test(ctx.personText)) {
       proposal = { ...proposal, nextStart: true };
     }
-    if (proposal.name === 'remember' && !agreed &&
+    if (proposal.name === 'remember' && !agreed && ctx.learned !== (p as { text?: string }).text &&
       (saysNotTo(ctx.personText) || READ_MEMORY.test(ctx.personText.trim()) ||
         misattributesNote(ctx.personText, proposal.text))) {
       refused.push('no request to keep a personal note');
@@ -748,7 +757,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       const reason = scope === 'recurring' ? 'recurring schedule' : 'the proposed change does not match your request';
       refused.push(reason); failed.push({ name: proposal.name, reason }); continue;
     }
-    const asked = how === 'do' && scope === 'allow' && !webLog && (!!agreed || local || reported || trusted || planned || ((fix === 'allow' || more) && !ctx.untrusted) || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && !saysNotTo(ctx.personText)) || amountAnswer);
+    const asked = how === 'do' && scope === 'allow' && !webLog && (!!agreed || local || reported || trusted || planned || ((fix === 'allow' || more) && !ctx.untrusted) || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && (!saysNotTo(ctx.personText) || ctx.learned === (p as { text?: string }).text)) || amountAnswer);
     if (how === 'do' && !asked) refused.push(webLog ? 'a food log with figures from the web: shown as an offer' : `"do" ${proposal.name} without being asked: shown as an offer`);
     const c = check(proposal, asked ? 'command' : 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz, lang: ctx.lang });
     if (!c.ok) { refused.push(c.reason); if (how === 'do' && !asked) dropped = true; if (asked || expiredMemoryQuestion(c.reason, ctx.lang)) failed.push({ name: proposal.name, reason: c.reason }); continue; }
