@@ -3,6 +3,8 @@
 The Coach is the product (BRIEF.md). This file is its rulebook for builders and for the coach-judge. Plain words first,
 build notes after each section.
 
+**Its look and form wait for Omar** (22 Dec 2026): "I want to have something special for the coach. The coach is the overall app ... It's everywhere." Don't design it as one more screen. His full words, and its place on every screen: `docs/APP-MAP.md`.
+
 Starting point: old Aven's Coach brain, memory and living-coach steps 1–2 (read in full, notes in
 `reference/notes/C-coach-brain.md`). Its maths, lookups, checks, provider code and exam kit are ported. Its 2,600-line
 `agent.ts`, its 25k-character prompts and its god-function `decide()` are rewritten. Everything about one person
