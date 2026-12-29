@@ -5,6 +5,7 @@
  * model call and the language are passed in, so it runs in the browser, on the phone and in tests.
  */
 import type { Engine } from '../engine/engine';
+import { settled } from '../engine/phone';
 import { dayKeyAt } from '../engine/time';
 import type { Plan } from '../engine/model';
 import { heldWords } from '../engine/units';
@@ -16,7 +17,10 @@ import { leftAlone, notices, pickNotice, type Noticed } from './notice';
 import { type Mark, QUESTIONS, type Topic } from './first-questions';
 import { isEmpty, metAfter, nextQuestion, toAsk } from './first-talk';
 import { became, closing, plain, type TalkCard, weekDays, whyThis } from './first-week';
-import type { PlanStep } from './plan-words';
+import type { DayEvent } from '../engine/phone';
+import { near, onlyAlarm, readCalendar, setsReminder } from './in-app-day';
+import { asksDay } from './local-day';
+import type { Env, PlanStep } from './plan-words';
 import { asksWhichMeal } from './meant-food';
 import { asksWhichSet } from './meant-sets';
 import { choicesIn } from './words';
@@ -64,7 +68,7 @@ export interface Card {
   /** a week, or all the first talk led to, drawn as rows; the text holds the same in words */
   talk?: TalkCard;
   /** a button to a page of the app */
-  open?: Page | 'phone';
+  open?: Page | 'phone' | 'clock';
   sources?: string[];
   /** what the answer looked up: the queries, the sources it named by their number in the text, and what it read (for a thumbs-down) */
   web?: { q: string[]; src: { n: number; url: string }[]; p?: Passage[]; lo?: number[] };
@@ -306,9 +310,12 @@ export function coachChat(o: ChatOptions) {
     once(`${id}:undo:${actionId}`, 'none' as const, async () => {
       const d = card(id)?.did.find((x) => x.actionId === actionId);
       if (!d || d.undone) return 'none' as const;
-      const r = await o.engine().undo(actionId, { source: 'coach' });
+      const back = newId(), r = await o.engine().undo(actionId, { id: back, source: 'coach' });
       if (r.status === 'conflict') return 'changed' as const;
       if (r.status !== 'saved') return 'failed' as const;
+      // an event goes from the phone's calendar too, or it isn't undone
+      const why = await settled(o.engine(), back);
+      if (why) return why === 'changed' || why === 'gone' ? 'changed' as const : 'failed' as const;
       d.undone = true;
       nothingAgain(actionId);
       if (d.undoes) markUndone(d.undoes, false);
@@ -341,7 +348,8 @@ export function coachChat(o: ChatOptions) {
       if (!('did' in r)) return { ok: false as const, reason: r.failed };
       a.offer.applied = true;
       if (startsOne(a.offer.proposal)) a.open = 'workout';
-      a.did.push({ actionId: r.did.actionId, label: a.talk?.week ? (lang === 'da' ? 'Ugen er lagt ind' : 'The week is in') : r.did.label, fresh: true, ...undoes(a.offer.proposal) });
+      a.did.push({ actionId: r.did.actionId, label: a.talk?.week ? (lang === 'da' ? 'Ugen er lagt ind' : 'The week is in') : r.did.label, fresh: true, ...undoes(a.offer.proposal), ...(onlyAlarm(a.offer.proposal) ? { gone: true as const } : {}) });
+      if (onlyAlarm(a.offer.proposal)) a.open = 'clock';
       if ('actionId' in a.offer.proposal) markUndone(a.offer.proposal.actionId, true);
       // matched by the offer itself, not by `last` (which a reload clears): a later "yes" must never apply it twice (Codex, PR #144)
       const newest = talk.pending.some((x) => x.id === a.offer!.id);
@@ -390,7 +398,7 @@ export function coachChat(o: ChatOptions) {
   /** Aven may not send notifications (looked at for every answer): a reminder is kept, and what is said about it is true (OnePlus, 27 Dec: "The phone reminds you at 18:00", right after "Don't allow") */
   let muted = false;
   const hears = async (ask = false) => { muted = !!o.notify && !(await (ask ? o.notify.ask() : o.notify.may()).catch(() => true)); };
-  const setsTime = (p: Proposal) => p.name === 'change_plan' && p.steps.some((s) => s.change === 'setting' && s.exercise === 'trainAt' && !!s.to);
+  const setsTime = (p: Proposal) => p.name === 'change_plan' && p.steps.some(setsReminder);
 
   /** Their first week was tapped in: the talk goes on by itself, else it would stand still there. After the last question it ends on what it all became. */
   const goOn = (week: boolean) => {
@@ -412,11 +420,18 @@ export function coachChat(o: ChatOptions) {
     const was = noticed(), tail = unanswered();
     if (!tail) return;
     msgs = msgs.slice(0, -1);
-    if (talk.convo.at(-1)?.text === tail.text) talk.convo = talk.convo.slice(0, -1);
+    if (talk.convo.at(-1)?.text === tail.text || tail.a!.first!.startsWith('clash:')) talk.convo = talk.convo.slice(0, -1);
     talk.pending = [];
     keep();
     o.kept.put(CHAT_KEYS.noticed, leftAlone(was, todayKey()));
     o.onPrune?.([tail.id]);
+  };
+  /** The coming days in their calendar, once Aven may read it: what is at the same time as their training is worth a word. Nothing is asked for here. */
+  let ahead: DayEvent[] | undefined;
+  const lookAhead = async () => {
+    const { phone } = o.engine();
+    const read = async () => (phone && await phone.may() ? near(phone, { today: todayKey(), tz: o.tz() }, 10) : undefined);
+    ahead = await Promise.race([read().catch(() => undefined), new Promise<undefined>((done) => { setTimeout(done, 500); })]);
   };
   /** The Coach's own first words of the day, with a button when the app can do it. Not in a workout, not in a talk that is going on. */
   const speakFirst = (): Msg | null => {
@@ -424,7 +439,7 @@ export function coachChat(o: ChatOptions) {
     if (talk.guest || inLine || tail?.waiting || was.day === today || e.all('settings')[0]?.coachFirst === 'off') return null;
     // a question of an answer from a moment ago is still on the table, a button of it a while longer
     if (tail && now() - tail.at < (talk.pending.length || talk.askedAmount ? 6 : 0.5) * 3_600_000) return null;
-    const lang = tongue(), env = { today, now: now(), tz: o.tz(), lang };
+    const lang = tongue(), env: Env = { today, now: now(), tz: o.tz(), lang, ...(ahead ? { events: ahead } : {}) };
     let records = e.allRecords();
     const made = (steps: PlanStep[]) => { const x = planSteps(records, steps, env); return 'ops' in x ? x : undefined; };
     // without the AI a question of its own would lead nowhere: only what the phone can do or say by itself
@@ -443,6 +458,8 @@ export function coachChat(o: ChatOptions) {
     refreshMemoryContext(talk, e, today);
     if (met) talk.met = met;
     const m = says(notice.text, notice.id, notice.ask, offer, week && offer && { lead: notice.text, week, why: whyThis(records, talk.met, lang) });
+    // whose dinner it is stands on the screen, not in what is sent along with their next words
+    if (notice.told) { talk.convo.at(-1)!.text = notice.told; keep(); }
     o.kept.put(CHAT_KEYS.noticed, { ...kept, msg: m.id });
     return m;
   };
@@ -533,10 +550,14 @@ export function coachChat(o: ChatOptions) {
     const said = pendingMe && now() - pendingMe.at > 60_000 && toLog(pendingMe) ? pendingMe.at : now();
     // tried again: on its way like a new one, so the app closing in the middle finds what it saved (`recoverPending`)
     if (pendingMe && (pendingMe.later || pendingMe.failed)) { pendingMe.waiting ??= {}; delete pendingMe.failed; keep(); }
-    let r: Awaited<ReturnType<typeof send>>, cause: string | undefined;
+    let r: Awaited<ReturnType<typeof send>>, cause: string | undefined, day: Env | undefined;
     try {
       const photo = await inFront(pendingMe?.id);
       await hears();
+      // their calendar, only for a line that asks for it, and only for this line
+      const { phone } = o.engine();
+      day = phone && !talk.guest && asksDay(text) ? { today: todayKey(), now: now(), tz: o.tz(), lang } : undefined;
+      if (day) await readCalendar(day, phone!);
       // Android's own question comes before the answer, so the answer knows how it went
       if (muted && localCoachReply(o.engine(), talking, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: true })?.actions.some(setsTime)) await hears(true);
       r = await send(o.engine(), talking, text, {
@@ -544,8 +565,8 @@ export function coachChat(o: ChatOptions) {
         ...(o.quick && opts.quick !== 'done' ? { quick: (...x) => { opts.out?.(); return o.quick!(...x); } } : {}), ...(opts.quick === 'only' ? { quickOnly: true as const } : {}),
         ...(dropped ? { dropped: true as const } : {}), saidAt: saidAt(),
         ...(opts.onFoods ? { onFoods: opts.onFoods } : {}),
-        requestId, signal: controller.signal,
-        ...(o.hasKey && !o.hasKey() ? { noKey: true } : {}), ...(muted ? { mute: true } : {}),
+        requestId, signal: controller.signal, ...(day ? { day: { events: day.events, noCalendar: day.noCalendar } } : {}),
+        ...(o.hasKey && !o.hasKey() ? { noKey: true } : {}), ...(muted ? { mute: true, askNotify: async () => { await hears(true); return !muted; } } : {}),
         ...(opts.forceTier ? { forceTier: opts.forceTier } : {}),
         ...(opts.onSay ? { onSay: opts.onSay } : {}),
         ...(o.search?.on() ? { search: { searcher: o.search.searcher, coachLeft: () => Math.max(0, COACH_SEARCHES_A_DAY - searches().coachToday), onSearch: (q: string, by: 'person' | 'coach') => { countSearch(by === 'coach'); opts.onSearch?.(q); } } } : {}),
@@ -590,6 +611,8 @@ export function coachChat(o: ChatOptions) {
       if (pendingMe && (asks || since.every(waits))) beyond = { of: pendingMe.id, newest: newestOf(own), convo: own.convo.slice(-2) };
     }
     const a = r.answer;
+    // what is in their calendar stays on the screen: it isn't sent along with their next words. The question about training under it stays
+    if (day && a.model === 'on-device' && !a.shown.did.length) { const last = talking.convo.at(-1)!; last.text = [lang === 'da' ? '(Aven viste, hvad der står i kalenderen. Skal det bruges, så slå op med calendar.)' : '(Aven showed them what is in their calendar. Look with calendar if it is needed.)', ...last.text.split('\n\n').slice(1)].join('\n\n'); }
     spend(a.usd, 1);
     // the first week as days, and the end of the first talk as what it all became
     const phone = a.model === 'on-device', first = a.shown.offers[0]?.proposal, week = first?.name === 'change_plan' ? weekOf(first.steps) : undefined, lead = phone ? a.shown.text.split('\n\n')[0] : undefined, records = o.engine().allRecords();
@@ -601,7 +624,7 @@ export function coachChat(o: ChatOptions) {
       a: {
         tier: a.tier, model: a.model, said: a.transient ? retainedWithdrawalText(text) : text,
         earlier: a.transient ? [] : earlier, facts: a.transient ? '' : renderFacts(a.sheet),
-        did: a.shown.did.map((d) => { const raw = weighedRaw(d.proposal, text, records, now()); return { actionId: d.actionId, label: muted && setsTime(d.proposal) ? `${d.label}, ${lang === 'da' ? 'når notifikationer er slået til' : 'once notifications are on'}` : d.label, ...undoes(d.proposal), ...(raw ? { swap: { to: 'raw' as const, p: raw, back: d.proposal, at: said, ...((only) => (only ? { only } : {}))(onlyRaw(d.proposal, raw, records, now(), lang)) } } : {}), ...(phone && meeting && kept(d.proposal) ? { quiet: true as const } : {}) }; }),
+        did: a.shown.did.map((d) => { const raw = weighedRaw(d.proposal, text, records, now()); return { actionId: d.actionId, label: muted && setsTime(d.proposal) ? `${d.label}, ${lang === 'da' ? 'når notifikationer er slået til' : 'once notifications are on'}` : d.label, ...undoes(d.proposal), ...(raw ? { swap: { to: 'raw' as const, p: raw, back: d.proposal, at: said, ...((only) => (only ? { only } : {}))(onlyRaw(d.proposal, raw, records, now(), lang)) } } : {}), ...(phone && meeting && kept(d.proposal) ? { quiet: true as const } : {}), ...(onlyAlarm(d.proposal) ? { gone: true as const } : {}) }; }),
         ...(drawn ? { talk: drawn } : {}),
         // the end of it leads to where it begins
         ...(drawn?.end && !a.shown.open ? { open: drawn.week ? 'home' as const : 'routines' as const } : {}),
@@ -609,7 +632,7 @@ export function coachChat(o: ChatOptions) {
         ...(a.shown.meals ? { meals: a.shown.meals } : {}),
         ...(a.shown.show ? { show: a.shown.show } : {}),
         ...(a.shown.ask ? { ask: a.shown.ask } : {}),
-        ...(a.shown.open ? { open: a.shown.open } : muted && !meeting && a.shown.did.some((d) => setsTime(d.proposal)) ? { open: 'phone' as const } : {}),
+        ...(a.shown.open ? { open: a.shown.open } : muted && !meeting && a.shown.did.some((d) => setsTime(d.proposal)) ? { open: 'phone' as const } : a.shown.did.some((d) => onlyAlarm(d.proposal)) ? { open: 'clock' as const } : {}),
         ...(a.shown.sources?.length ? { sources: a.shown.sources.map((s) => s.topic) } : {}),
         ...(a.web ? { web: { q: a.web.queries, src: a.web.sources.map((p) => ({ n: p.n, url: p.url })), ...(a.transient ? {} : { p: a.web.passages }), ...(a.web.leftOut.length ? { lo: a.web.leftOut } : {}) } } : {}),
         ...(a.foods?.length && !a.transient ? { fd: a.foods } : {}),
@@ -844,6 +867,7 @@ export function coachChat(o: ChatOptions) {
     /** Opening an idle talk: a check-in they agreed to comes first; else the one thing worth bringing up today (notice.ts). Returns the added message, or null. */
     async checkInOnOpen(): Promise<Msg | null> {
       dropUnanswered();
+      await lookAhead();
       const idle = () => !talk.guest && !inLine && !msgs.at(-1)?.waiting && !talk.pending.length && !talk.askedAmount;
       if (!idle()) return speakFirst();
       const e = o.engine();

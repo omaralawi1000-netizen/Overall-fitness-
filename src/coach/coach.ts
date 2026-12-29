@@ -26,6 +26,7 @@ import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { privateTurn } from './privacy';
 import { type MealIdea, planStamp, planSteps, saidSo } from './change-plan';
+import { phoneSays } from './in-app-day';
 import { aboutFood, asksFor, tells, tellsPlan, corrects, fence, gate, checkInReport, hintsAt, LEAVE_THAT, leavesThat, numbersIn, saysNotTo, saysSaved, aboutSaved, type UntrustedSource } from './untrusted';
 import { settingsIn } from '../engine/log';
 import { deepEqual, newId } from '../engine/util';
@@ -88,9 +89,9 @@ const ACTING_RULES = `Acting:
 - Moving one planned session once: move_session with the planned day and the new day (dates from PLAN). It moves that one week only.
 - An athlete short on time in a live workout can preview shorten_workout. Use the open session id and the minutes they actually have. The preview names the remaining sets, includes rest and setup time, and waits for their approval.
 - Skipping planned sessions ("no legs for a month", "skip Thursday"): skip_sessions with the first and last day, and the routine or sport name from PLAN. Ill, travelling, exams or hurt is a break (change_plan break): it takes the workouts and the sport along and nothing in it counts as missed. Offer a break once; when it stands or they didn't want it, leave it.
-- If the person asks for a check-in after their next recorded gym workout or wrestling practice, use check_in with the question in their language. Use the specified event date if any, and the memory id if this relies on a current memory. A check-in is shown on opening Coach after the logged event, within two weeks. Close it with close_check_in when they withdraw the request or already give the answer. Other events and background reminders are unavailable.
+- If the person asks for a check-in after their next recorded gym workout or wrestling practice, use check_in with the question in their language. Use the specified event date if any, and the memory id if this relies on a current memory. A check-in is shown on opening Coach after the logged event, within two weeks. Close it with close_check_in when they withdraw the request or already give the answer. Anything else to be reminded of, or at a time, is remind in do_in_app.
 - The plan itself (swap an exercise, change a routine, the week for good, a break, a whole new plan): call change_plan, and tell what it answered. "Is it smart to swap this?" gets your honest verdict first; when another choice is better, call change_plan with it too (told: no) before you answer, so that your question has its button. Never ask about a change to the plan without that call, and never put a note in its place. The same goes for do_in_app: "Want me to copy your usual breakfast in?" needs its call first (told: no).
-- Anything else in the app you do with do_in_app: move or copy a meal, close the day, finish or fix a workout, a goal with a date, a setting, a note on an exercise, open a page. When they say it, do it. When they ask how the app works or what it can do, call it with "how" first.
+- Anything else in the app you do with do_in_app: a reminder, an alarm, their calendar, move or copy a meal, close the day, finish or fix a workout, a goal with a date, a setting, a note on an exercise, open a page. When they say it, do it. When they ask how the app works or what it can do, call it with "how" first.
 - What neither the actions nor those two tools can do, say so plainly, with the nearest thing you can do.`;
 const SHOWING_RULES = `Showing:
 - If a chart explains it better than words, name one in "show". Then don't list the same numbers in words.
@@ -482,6 +483,8 @@ function couldNot(failed: Failed[], someDid: boolean, lang: 'en' | 'da'): string
   if (failed.some(f => f.reason === 'the log date is unclear' || f.reason === 'the meal date is unclear')) return askLogDate(da);
   const fmt = (n: string) => Number(n).toLocaleString(da ? 'da-DK' : 'en-GB');
   const what = [...new Set(failed.map((f) => COULD_NOT[f.name as Proposal['name']]?.[da ? 1 : 0] ?? (da ? 'lave den ændring' : 'make that change')))].join(da ? ' eller ' : ' or ');
+  const phone = failed.flatMap((f) => phoneSays(f.reason, lang) ?? [])[0];
+  if (phone) return phone;
   const expired = failed.flatMap(f => expiredMemoryQuestion(f.reason, lang) ?? [])[0];
   if (expired) return expired;
   // said twice, or asked for as it is: it stands there, which is no failure (OnePlus, 28 Dec)

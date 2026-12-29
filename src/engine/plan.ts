@@ -91,6 +91,11 @@ function validPlanDetails(o: Record<string, unknown>): boolean {
       Object.values(x.weekly).every((v) => v === null || string(v)) && dictionary(x.activities) && Object.values(x.activities).every(strings) && times(x.sportTimes));
 }
 
+const isWall = (v: unknown) => typeof v === 'string' && isDayKey(v.slice(0, 10)) && v[10] === 'T' && isClock(v.slice(11));
+const validWeekdays = (v: unknown) => v === undefined || (Array.isArray(v) && v.length > 0 && v.every((d) => Number.isInteger(d) && d >= 0 && d <= 6));
+const validAfter = (v: unknown) => dictionary(v) && string(v.what) && number(v.min) && optional(v, ['ends'], isClock) && (v.every === undefined || v.every === true);
+const validEvent = (v: unknown) => dictionary(v) && text(v.title) && optional(v, ['place'], text) && ((isWall(v.start) && isWall(v.end)) || (isDayKey(v.start) && isDayKey(v.end))) && String(v.end) >= String(v.start);
+
 /** Plain checks a record must pass before it is written (also used on restore and import). Returns the problem, or null. */
 const validTimeZones = new Set<string>();
 export function checkRecord(r: unknown): string | null {
@@ -162,6 +167,12 @@ export function checkRecord(r: unknown): string | null {
         (o.weightSteps !== undefined && !(numbers(o.weightSteps) && Object.values(o.weightSteps as object).every((n) => n > 0)))) return 'bad settings';
       break;
     case 'coachItem': if (!string(o.stage) || typeof o.text !== 'string' || (o.checkIn !== undefined && !validCheckIn(o.checkIn)) || (o.trial !== undefined && !validTrial(o.trial))) return 'bad coach item'; break;
+    case 'reminder':
+      if (!text(o.text) || !(isWall(o.when) || validAfter(o.after)) || !validWeekdays(o.days) || (o.train !== undefined && o.train !== true)) return 'bad reminder';
+      break;
+    case 'onPhone':
+      if (!['event', 'alarm'].includes(String(o.what)) || !validEvent(o) || !validWeekdays(o.days) || !optional(o, ['eventId'], string) || (o.was !== undefined && !validEvent(o.was)) || (o.off !== undefined && o.off !== true)) return 'bad calendar event';
+      break;
     case 'water': if (!number(o.ml)) return 'bad water amount'; break;
     case 'bodyweight': if (!number(o.kg) || !optional(o, ['entered'], validEntered)) return 'bad bodyweight'; break;
     case 'measurement': if (!number(o.cm) || !string(o.part) || !optional(o, ['entered'], validEntered)) return 'bad measurement'; break;

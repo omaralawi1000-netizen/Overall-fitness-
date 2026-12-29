@@ -23,6 +23,7 @@ import { addGoal, changeGoal, endGoal, goalCards, goalProblem, goalView, newDay,
 import { readTraining } from '../progress/read';
 import { PAGES } from './app-guide';
 import { goalStands } from './facts';
+import { DAY_CHANGES, DAY_HELP, dayNote, dayStep } from './in-app-day';
 import { FOOD_CHANGES, foodStep, spanIn, usualOf } from './in-app-food';
 import { restLine, setIn, WORKOUT_CHANGES, workoutStep } from './in-app-workout';
 import type { ToolSpec } from './look-back';
@@ -57,8 +58,9 @@ export const IN_APP_TOOL: ToolSpec = {
     '- food_targets: works out how much they should eat a day, calories and protein, and sets both | what for: lose, gain or keep | what they just told you about themselves ("82 kg, 181 cm, 22 years, male"; it is saved too, so no log_weight beside it). It says what is missing. Only protein: say so in what for ("gain, only protein"), and their weight is enough. A number they name themselves is set_target.',
     '- try: something you two agree to try that changes nothing in the app ("a shake after training", "in bed by 23"): the app looks in some weeks if it worked | what should come of it: "protein 160", "sleep 8 h", "weight down", "stronger bench press", "done Legs", "shorter Push", "feel" or their own words. when = the day to look (empty: two to three weeks). Only when they said yes to it. tried: something under TRYING, once they say how it went | "worked", "didn\'t" or "drop", and why in their words.',
     '- promise: something for this week or the next (when = "next week") that the app then counts: log food (to = days), sessions, protein (to = grams a day), finish my sets, sets for a muscle, beat an exercise. "I will log every day this week" is this, not remember.',
+    DAY_HELP,
     'APP',
-    `- setting: one of these | its value. trainAt is the reminder to train: the phone says it at that time, by itself, on days with something planned (an hour before a sport that comes earlier). "on" when they name no time: the app takes an hour before they usually start. There are no other reminders. ${SETTING_KEYS.filter((k) => k !== 'goalWeightKg' && k !== 'language').map((k) => `${k} (${SETTINGS[k].values})`).join('; ')}. Daily targets go with set_target; empty here takes a target away.`,
+    `- setting: one of these | its value. trainAt is the reminder to train: the phone says it at that time, by itself, on days with something planned (an hour before a sport that comes earlier). "on" when they name no time: the app takes an hour before they usually start. Anything else to be reminded of is remind. ${SETTING_KEYS.filter((k) => k !== 'goalWeightKg' && k !== 'language').map((k) => `${k} (${SETTINGS[k].values})`).join('; ')}. Daily targets go with set_target; empty here takes a target away.`,
     '- quiet: food, weight, sleep or consistency: you bring that subject up no more by yourself, for someone who doesn\'t want it | empty, or "no" to end it.',
     '- new_exercise: the name of one the app lacks | "chest, triceps; dumbbell; reps" (muscles; gear; reps, time, distance, bodyweight or assisted). An own one that is there already gets what to says ("name Tyre flip heavy", other muscles). forget_exercise: one of their own. weight_jump: an exercise | the smallest step it can go up ("1.25 kg"; empty = the usual). copy_routine: a routine | the new name.',
     `- open: a page, as a button under your reply: ${Object.keys(PAGES).join(', ')}. Use it when they ask where something is or want to see it. how: what they ask about the app itself ("can I scan a barcode?"); answer from what it says, never from what apps usually do.`,
@@ -81,7 +83,7 @@ export const IN_APP_TOOL: ToolSpec = {
 const QUIET = ['food', 'weight', 'sleep', 'consistency'] as const;
 const REST = new Set(['goal', 'promise', 'try', 'tried', 'food_targets', 'setting', 'quiet', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
 /** the changes of this tool; the plan's are change-plan.ts */
-export const inApp = (change: string) => FOOD_CHANGES.has(change) || WORKOUT_CHANGES.has(change) || REST.has(change);
+export const inApp = (change: string) => FOOD_CHANGES.has(change) || WORKOUT_CHANGES.has(change) || DAY_CHANGES.has(change) || REST.has(change);
 
 /** the next reminder to train that is still to come */
 export function nextReminder(records: AnyRecord[], env: Env) {
@@ -95,7 +97,7 @@ export function inAppNote(records: AnyRecord[], env: Env): string {
   const saved = ([['meal', 'saved meals'], ['recipe', 'recipes'], ['own', 'own foods']] as const).flatMap(([k, l]) => (names(k) ? [`${l}: ${names(k)}`] : []));
   const usual = Object.values(usualOf(records, env)).map((m) => `${m.slot} ${m.name.en}${m.kcal ? ` (${m.kcal} kcal, ${m.protein} g protein)` : ''}`);
   const at = settingsIn(records)?.trainAt;
-  return [...(at ? [`The reminder to train comes at ${at} on days with something planned.`] : []), ...(usual.length ? [`USUAL MEALS (do_in_app copy_food "usual breakfast"): ${usual.join('; ')}.`] : []), ...(open ? [`The open workout, ${open.name}: ${forgotten(records, open, env.now) ? `left open since ${sessionDay(open, settingsIn(records)?.dayStartHour ?? 0)}` : restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
+  return [...dayNote(records, env), ...(at ? [`The reminder to train comes at ${at} on days with something planned.`] : []), ...(usual.length ? [`USUAL MEALS (do_in_app copy_food "usual breakfast"): ${usual.join('; ')}.`] : []), ...(open ? [`The open workout, ${open.name}: ${forgotten(records, open, env.now) ? `left open since ${sessionDay(open, settingsIn(records)?.dayStartHour ?? 0)}` : restLine(open, env.now)}.`] : []), ...(saved.length ? [`SAVED FOOD (do_in_app log_saved): ${saved.join('. ')}.`] : [])].join('\n');
 }
 
 /** "I didn't train today" at 00:20 is about the evening that just ended, not about the day that began twenty minutes ago. */
@@ -106,6 +108,8 @@ export function whichDay(s: PlanStep, env: Env): string | undefined {
 
 /** Days in words become dates, so a button tapped tomorrow still means the day it was offered for. A weekday is the last one. */
 export function frozen(s: PlanStep, today: string): PlanStep {
+  // these look ahead and keep what they settled on themselves
+  if (DAY_CHANGES.has(s.change)) return s;
   if (s.change === 'goal') return { ...s, when: dated(s.when, today) };
   // a suggestion is for whenever they tap it
   if (s.change === 'eat') return { ...s, when: dated(s.when, today, true) };
@@ -121,6 +125,7 @@ export function frozen(s: PlanStep, today: string): PlanStep {
 }
 
 export function inAppStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
+  if (DAY_CHANGES.has(s.change)) return dayStep(records, s, env);
   if (s.when && !daysIn(s.when, env.today) && s.change !== 'goal' && s.change !== 'promise') return { why: `when "${s.when}" is no day the app can read: yesterday, a weekday or YYYY-MM-DD` };
   if (FOOD_CHANGES.has(s.change)) return foodStep(records, s, env);
   if (WORKOUT_CHANGES.has(s.change)) return workoutStep(records, s, env);

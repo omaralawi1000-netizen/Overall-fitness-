@@ -190,13 +190,13 @@ const WORDS: Partial<Record<Kind, [string, string]>> = {
   session: ['workout', 'workouts'], set: ['set', 'sets'], food: ['food', 'foods'], water: ['water', 'waters'], bodyweight: ['weigh-in', 'weigh-ins'],
   activity: ['activity', 'activities'], memory: ['memory card', 'memory cards'], routine: ['routine', 'routines'], healthDay: ['health day', 'health days'],
   measurement: ['measurement', 'measurements'], sleep: ['night', 'nights'], exercise: ['custom exercise', 'custom exercises'],
-  foodItem: ['saved food', 'saved foods'], dayNote: ['day note', 'day notes'],
+  reminder: ['reminder', 'reminders'], foodItem: ['saved food', 'saved foods'], dayNote: ['day note', 'day notes'],
 };
 /** What a file or an import holds, in words. A workout is one that was finished, like on every screen: one started and thrown away is none
  * (OnePlus, 27 Dec: 51 in the Coach's welcome, 64 on You, for the same file). */
 export const holds = (records: AnyRecord[]): string => summarise(countKinds(records.filter((r) => r.kind !== 'session' || r.state === 'finished')));
 export function summarise(counts: Partial<Record<Kind, number>>): string {
-  const order: Kind[] = ['session', 'set', 'food', 'water', 'bodyweight', 'activity', 'routine', 'exercise', 'foodItem', 'memory', 'measurement', 'dayNote', 'healthDay', 'sleep'];
+  const order: Kind[] = ['session', 'set', 'food', 'water', 'bodyweight', 'activity', 'routine', 'exercise', 'foodItem', 'memory', 'reminder', 'measurement', 'dayNote', 'healthDay', 'sleep'];
   const parts = order.filter((k) => counts[k]).map((k) => `${counts[k]!.toLocaleString('en-GB')} ${WORDS[k]![counts[k] === 1 ? 0 : 1]}`);
   return parts.length ? parts.join(', ') : 'nothing';
 }

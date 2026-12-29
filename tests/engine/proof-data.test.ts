@@ -27,13 +27,15 @@ describe('made-up data for the phone rehearsals', () => {
     const plan = await readBackupFile(e, text, { now: START + WEEKS * 7 * DAY, tz: TZ });
     if (!plan.ok) throw new Error(plan.lines.join(' '));
     expect((await bringIn(e, plan)).status).toBe('saved');
-    // the kinds old Aven never had: a day note, a night's sleep, the Coach's ping history
+    // the kinds old Aven never had: a day note, a night's sleep, the Coach's ping history, a reminder, something put in the calendar
     const at = START + 60 * DAY;
     const ops: Op[] = [
       { op: 'create', record: { id: 'dn1', kind: 'dayNote', day: dayKey(at), note: 'Slept badly, kept it light.', foodComplete: true } as NewRecord },
       { op: 'create', record: { id: 'sl1', kind: 'sleep', day: dayKey(at), start: at - 8 * 3600_000, end: at - 30 * 60_000, minutes: 450, deepMin: 80, remMin: 95 } as NewRecord },
       { op: 'create', record: { id: 'ci1', kind: 'coachItem', stage: 'observation', text: 'Bench has gone up 10 kg in ten weeks.' } as NewRecord },
       { op: 'create', record: { id: 'ci2', kind: 'coachItem', stage: 'accepted', text: 'Add a fourth set of rows on Pull day.' } as NewRecord },
+      { op: 'create', record: { id: 'rm1', kind: 'reminder', text: 'buy skyr', when: `${dayKey(at)}T17:00` } as NewRecord },
+      { op: 'create', record: { id: 'ev1', kind: 'onPhone', what: 'event', title: 'Dentist', start: `${dayKey(at)}T10:00`, end: `${dayKey(at)}T11:00` } as NewRecord },
     ];
     expect((await e.commit({ type: 'proof', label: 'Made-up extras', ops })).status).toBe('saved');
     const out = await exportBackup(e, new Date(START + WEEKS * 7 * DAY));

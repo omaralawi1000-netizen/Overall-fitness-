@@ -6,6 +6,7 @@
  * question, a plan, a "maybe" or one word left over goes to the Coach. Without a key there is no Coach to ask, so then
  * it asks back itself where a short question settles it (`noKey`). Notes: docs/coach/IN-APP.md "Without a key".
  */
+import type { Env } from './plan-words';
 import type { Action, AnyRecord, Bodyweight, FoodLog, Water } from '../engine/model';
 import type { Engine } from '../engine/engine';
 import { samePractice } from '../engine/log';
@@ -45,6 +46,8 @@ export interface LocalContext {
   /** no other reader made anything of the line: a food's name alone counts as eaten (unread.ts) */ bare?: true;
   /** when he said the line that made a change: "undo" goes by that, not by which answer came in last */
   saidAt?: ReadonlyMap<string, number>;
+  /** their calendar, read for this line (local-day.ts) */
+  day?: Pick<Env, 'events' | 'noCalendar'>;
 }
 
 const W0 = '(?<![\\p{L}\\p{N}])', W1 = '(?![\\p{L}\\p{N}])';

@@ -22,6 +22,8 @@ export function nameRecord(r: AnyRecord, records: ReadonlyMap<string, AnyRecord>
     case 'plan': return 'your week';
     case 'settings': return 'your settings';
     case 'coachItem': return r.quietTopic ? `leaving ${{ food: 'food', weight: 'weight', sleep: 'sleep', consistency: 'missed workouts' }[r.quietTopic]} alone` : r.trial ? `the Coach’s next look at ${r.trial.change === 'targets' ? 'your calories' : 'your week'}` : 'a question of the Coach’s';
+    case 'reminder': return r.train ? 'a time to train' : `the reminder "${short(r.text)}"`;
+    case 'onPhone': return r.what === 'alarm' ? `an alarm at ${r.start.slice(11)}` : `"${short(r.title)}" in the calendar`;
     default: return on('a note');
   }
 }
