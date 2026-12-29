@@ -15,8 +15,17 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: test 18, switching pages (29 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+Waits for the OnePlus; Omar's link is test 17 since 29 Dec (its yes), and stays so until the yes to 18. `aven2/whole-app-2026-12-24/test-18/README.md` in the shared folder (source `make/src-29-test18.tgz`).
+- His words, 29 Dec: "the page has to switch instantly", the animations "can be a little slow", "more seamless and just much smoother and easy"; the wallpaper: "just make it much better than what it is now".
+- **Rule from it, also for the real app:** after a tap in the bar the whole new page, words and all, is there in the first picture. Only then things settle: cards rise their last 10 px, the land glides over 0.8 s. No empty cards, no card turning into another.
+- The land has the same middle on every page, so it never pulls to a side. Only the forest keeps its own frame on Food.
+- The four main pages scroll when the finger begins a little sideways. Swiping between days, the week row, stacks and Home's hours still own a real sideways swipe.
+- Weight and All your data faded for a moment when Calories was added: one slow picture was read as "stuck". Counted in pictures now, not by the clock.
+- Seen on a computer only, not timed.
+
 ## Session: test 17, a small round (29 Dec 2026, Opus 5.6; thread "Polish the whole app together")
-Waits for the OnePlus; Omar's link stays test 16 until its yes. No new look. `aven2/whole-app-2026-12-24/test-17/README.md` in the shared folder (source `make/src-29-test17.tgz`).
+The OnePlus said yes, on Omar's link since 29 Dec. No new look. `aven2/whole-app-2026-12-24/test-17/README.md` in the shared folder (source `make/src-29-test17.tgz`).
 - **Real fault fixed:** on every open page a finger that started a little sideways scrolled nothing (the browser gives such a finger no scrolling). Now the page follows it. For the real app: try drags like a thumb, not only straight ones.
 - Adding a widget blanks nothing, Calories says "so far" once, rows fade out above the bars, the line with Undo stays 7.5 seconds, small pop-ups have the page's own colour by night, two lines of words have room in the big widgets.
 - Seen on a computer only, not timed.
