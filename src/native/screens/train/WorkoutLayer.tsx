@@ -17,7 +17,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AnyRecord, Session, Slot, WorkSet } from '../../../engine/model';
 import {
-  addExercise, adjustRest, changeSet, discardWorkout, doneSet, dropSet, logNumbers, moreSets, moveExercise, pauseWorkout, removeExercise, renameWorkout, restTime,
+  addExercise, adjustRest, changeSet, discardWorkout, doneSet, dropSet, isBest, logNumbers, moreSets, moveExercise, pauseWorkout, removeExercise, renameWorkout, restTime,
   resumeWorkout, setKind, skipRest, swapExercise, undoneSet,
 } from '../../../engine/liveWorkout';
 import { finishWorkout } from '../../../engine/logWorkout';
@@ -206,11 +206,14 @@ export function WorkoutLayer() {
   const [pad, setPad] = useState<{ target: PadTarget; set: WorkSet; slot: Slot } | null>(null);
   const padCloseRef = useRef<(() => void) | null>(null);
   const [picker, setPicker] = useState<{ mode: 'add' | 'swap'; slot?: Slot } | null>(null);
+  const picked = useRef<typeof picker>(null);
   const [exMenu, setExMenu] = useState<Slot | null>(null);
   const [setMenu, setSetMenu] = useState<{ set: WorkSet; label: string } | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
   const [bests, setBests] = useState<Set<string>>(new Set());
   useEffect(() => { if (!session) setBests(new Set()); }, [session?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // finished on the lock screen with one of these open: it goes with its workout, and never comes up over the next one
+  useEffect(() => { setPad(null); setPicker(null); setExMenu(null); setSetMenu(null); setNaming(null); }, [session?.id]);
 
   // one thing at a time on the day's sharp picture (Focus), or every set in a list on the blurred one; the picture,
   // the header's glass and the two views cross-fade on one value
@@ -340,9 +343,9 @@ export function WorkoutLayer() {
     setPad({ set, slot: c.slot, target: { title: name(c.x), sub: [set.type === 'warmup' ? t(lang, 'warmup') : `${t(lang, 'set')} ${row.label}`, prev].filter(Boolean).join(' · '), logType: c.x.logType, values: row.values, done: !!set.done, at } });
   };
   const save = (setId: string, v: Values) => {
-    const r = changeSet(atTap(), setId, v);
-    if (r.ok && r.action.type === 'set.untick') notBest(setId);
-    act(r);
+    act(changeSet(atTap(), setId, v));
+    // the star goes with the numbers as they are now
+    if (isBest(atTap(), setId)) setBests((b) => new Set(b).add(setId)); else notBest(setId);
   };
   const padClose = (v: Values | null) => {
     const p = pad;
@@ -482,8 +485,11 @@ export function WorkoutLayer() {
               mode={picker?.mode ?? null} current={picker?.slot?.exerciseId} records={d.records} lang={lang} onClose={() => setPicker(null)}
               onPick={(id) => {
                 const p = picker;
+                // one tap is one exercise, also while the list slides away
+                if (!p || picked.current === p) return;
+                picked.current = p;
                 setPicker(null);
-                if (p?.mode === 'swap' && p.slot) act(swapExercise(atTap(), p.slot.id, id), t(lang, 'swapped', { x: name(exerciseInfo(id, d.records)) }));
+                if (p.mode === 'swap' && p.slot) act(swapExercise(atTap(), p.slot.id, id), t(lang, 'swapped', { x: name(exerciseInfo(id, d.records)) }));
                 else {
                   act(addExercise(atTap(), session.id, id));
                   setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350);

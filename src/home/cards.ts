@@ -173,7 +173,7 @@ function weight(d: Day): Card {
 
 function food(d: Day): Card {
   const { L } = d, by = foodByDay(d.records, d.dayStart, addDays(d.key, -7), d.key), days = last7(d), kcal = days.map((x) => { const v = by.get(x)?.sum.kcal; return v === undefined ? null : Math.round(v); });
-  const now = kcal[6], goal = d.kcalGoal && Math.round(d.kcalGoal), on = weekday(d, d.key), least = !!by.get(d.key)?.missing.includes('kcal'), left = goal && now !== null ? goal - now : 0;
+  const least = !!by.get(d.key)?.missing.includes('kcal'), now = kcal[6] ?? (d.fed && !least ? 0 : null), goal = d.kcalGoal && Math.round(d.kcalGoal), on = weekday(d, d.key), left = goal && now !== null ? goal - now : 0;
   const before = [1, 2, 3, 4, 5, 6, 7].flatMap((n) => by.get(addDays(d.key, -n)) ?? []), avg = average(before, 'kcal'), off = goal && avg ? avg.value - goal : 0;
   const v = now === null ? (late(d) ? L('Not logged', 'Ikke logget') : L('Nothing yet', 'Intet endnu')) : late(d) || !goal ? num(d, now) : left >= 0 ? L(`${num(d, left)} left`, `${num(d, left)} igen`) : L(`${num(d, -left)} over`, `${num(d, -left)} over`);
   const s = late(d) ? L(`eaten on ${on}`, `spist ${onDay(d, d.key)}`) : goal ? L(`of ${num(d, goal)} today`, `af ${num(d, goal)} i dag`) : now === null ? L('logged today', 'logget i dag') : L('eaten so far', 'spist indtil nu');

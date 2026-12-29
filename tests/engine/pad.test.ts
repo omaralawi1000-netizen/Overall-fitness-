@@ -57,7 +57,7 @@ describe('typing', () => {
     p = pad.type(p, '2'); p = pad.type(p, '.'); p = pad.type(p, '5');
     expect(p.text.kg).toBe('92.5');
     expect(pad.type(p, '⌫').text.kg).toBe('92.');
-    expect(pad.type(pad.pick(p, 'reps'), '.').text.reps).toBe('');
+    expect(pad.type(pad.pick(p, 'reps'), '.').text.reps).toBe('8');
     expect(pad.values(p)).toEqual({ kg: 92.5, reps: 8 });
   });
   it('a cleared number is in the answer as cleared, and one he didn’t touch stays exactly what it was', () => {

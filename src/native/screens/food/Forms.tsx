@@ -89,6 +89,10 @@ export function OwnFood({ look, initial, name: firstName, barcode: firstCode, on
 }
 
 export interface RecipeDraft { name: string; items: LogItem[]; servings: number; cooked: string }
+/** Each ingredient has a key of its own: by its place, the one under a removed one took over its row, swiped off the screen. */
+const keys = new WeakMap<LogItem, number>();
+let lastKey = 0;
+const keyOf = (it: LogItem) => { const had = keys.get(it) ?? ++lastKey; keys.set(it, had); return had; };
 export const emptyRecipe = (): RecipeDraft => ({ name: '', items: [], servings: 1, cooked: '' });
 
 export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
@@ -105,7 +109,7 @@ export function Recipe({ look, draft, setDraft, onAddIngredient, onSave }: {
       {draft.items.map((it, i) => {
         const pv = preview(it.food, it.qty);
         return (
-          <Animated.View key={`${it.food.id}:${i}`} layout={LinearTransition.springify().stiffness(springs.calm.stiffness).damping(springs.calm.damping)} exiting={FadeOut.duration(160)}>
+          <Animated.View key={keyOf(it)} layout={LinearTransition.springify().stiffness(springs.calm.stiffness).damping(springs.calm.damping)} exiting={FadeOut.duration(160)}>
             <SwipeRow label={foodName(it.food, APP_LANG)} danger={look.danger} onPress={() => {}} onRemove={() => setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))}>
               <View style={styles.ing}>
                 <Text numberOfLines={1} style={[styles.ingName, { color: ink.ink }]}>{foodName(it.food, APP_LANG)}</Text>

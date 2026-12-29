@@ -51,8 +51,10 @@ export const pick = (p: PadState, field: Field): PadState => ({ ...p, field, fre
 export const nudge = (p: PadState, by: number): PadState => put(p, stepped(p, number(p), by));
 export function type(p: PadState, key: string): PadState {
   let cur = p.fresh ? '' : p.text[p.field];
+  // a point that can't stand here changes nothing: it cleared the reps, and closing the pad then took the set back (29 Dec)
+  if (key === '.' && (!DP[p.field] || cur.includes('.'))) return { ...p, gliding: undefined };
   if (key === '⌫') cur = cur.slice(0, -1);
-  else if (key === '.') { if (DP[p.field] && !cur.includes('.')) cur = `${cur || '0'}.`; }
+  else if (key === '.') cur = `${cur || '0'}.`;
   else if (cur.replace('.', '').length < 5) cur = cur === '0' ? key : cur + key;
   return put(p, cur, { fresh: false });
 }

@@ -12,8 +12,9 @@ import { addDays, dayKeyAt, deviceTz } from '../../../engine/time';
 import { settingsIn } from '../../../engine/log';
 import { appEngine, takeBack } from '../../data/db';
 import { notSaved } from '../../../engine/notSaved';
+import { oneByOne } from '../../../engine/oneByOne';
 import { noteProblem } from '../../data/problems';
-import { openSheet, toast } from '../../nav';
+import { nextSheet, openSheet, SAME_TAP_MS, toast } from '../../nav';
 import { Icon } from '../../ui/Icon';
 import { SheetHeader } from '../../ui/ModalSheet';
 import { Press } from '../../ui/Press';
@@ -52,12 +53,10 @@ export async function save(make: (c: LogCtx & { today: string }) => Answer | Act
   if (done.status === 'saved') { if (after) setTimeout(say, after); else say(); }
   return null;
 }
-/** The same from a button on a page: what can't be done is said in the note. A second tap waits for the first to be saved. */
-let saving = false;
-export function saveOrSay(make: Parameters<typeof save>[0], after?: number, note?: Say) {
-  if (saving) return;
-  saving = true;
-  save(make, after, note).then((why) => { if (why) toast(why); }, (err: unknown) => { noteProblem('saving', err); toast(whyText('')); }).finally(() => { saving = false; });
+/** The same from a button on a page: what can't be done is said in the note. A second tap does nothing until the first is saved; something else (`what`) waits its turn. */
+const inTurn = oneByOne();
+export function saveOrSay(make: Parameters<typeof save>[0], after?: number, note?: Say, what = '') {
+  inTurn(what, () => save(make, after, note).then((why) => { if (why) toast(why); }, (err: unknown) => { noteProblem('saving', err); toast(whyText('')); }));
 }
 
 // ── pieces of a page ─────────────────────────────────────
@@ -206,13 +205,18 @@ function Fields({ short, ...moves }: ScrollViewProps & { short: boolean }) {
 }
 /** A list of things to do in a sheet: a tap does it and closes, or opens the next sheet in its place. */
 export function openMenu(o: { title: string; note?: string; items: (Omit<RowItem, 'key'> & { /** opens another sheet itself */ stays?: boolean })[] }) {
-  let done = false; // one tap does one thing, also while the sheet slides away
+  let done = false, tapped = 0; // one tap does one thing, also while the sheet slides away
   openSheet((close) => (
     <View style={{ flexShrink: 1 }}>
       <SheetHeader title={o.title} onClose={close} />
       <Scrolls>{(moves) => <ScrollView {...moves} style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 10 }}>
         {o.note ? <Note>{o.note}</Note> : null}
-        <Rows items={o.items.map(({ stays, onPress, ...r }) => ({ ...r, key: r.label, ...(onPress ? { onPress: () => { if (done) return; if (!stays) { done = true; close(); } onPress(); } } : {}) }))} />
+        <Rows items={o.items.map(({ stays, onPress, ...r }) => ({ ...r, key: r.label, ...(onPress ? { onPress: () => {
+          if (done || (stays && Date.now() - tapped < SAME_TAP_MS)) return;
+          tapped = Date.now();
+          if (stays) nextSheet(); else { done = true; close(); }
+          onPress();
+        } } : {}) }))} />
       </ScrollView>}</Scrolls>
     </View>
   ));
