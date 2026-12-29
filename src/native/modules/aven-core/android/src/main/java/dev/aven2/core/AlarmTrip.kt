@@ -17,12 +17,14 @@ import java.util.Calendar
  * To the phone's clock and back, for one alarm. Some clocks (OnePlus) open their own page although they are asked not to, and leave him there. This page
  * can't be seen or touched: it asks the clock, waits until the phone has the alarm, and brings the app back to where he was. An alarm that doesn't show
  * within a while leaves him where he is: the clock may be asking him something. Was it there already (the same time every day), the clock gets a moment.
+ * A reminder of Aven's own that comes sooner would hide it, so it stands aside meanwhile (Alarms.aside).
  */
 class AlarmTrip : Activity() {
-  private val hand = Handler(Looper.getMainLooper()); private var before: Long? = null; private var began = 0L; private var answered = 0L; private var stopped = false; private var left = 0L; private var going = false
+  private val hand = Handler(Looper.getMainLooper()); private var before: Long? = null; private var began = 0L; private var answered = 0L; private var stopped = false; private var left = 0L; private var going = false; private var aside = false
 
   override fun onCreate(saved: Bundle?) {
     super.onCreate(saved); window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); if (saved != null) return end()
+    if (own(this)) { aside = true; aside(true) }
     before = next(this); began = SystemClock.uptimeMillis()
     try { startActivityForResult(asking(intent.getIntExtra("h", 0), intent.getIntExtra("m", 0), intent.getIntArrayExtra("d"), intent.getStringExtra("t")), ASK); noMove() } catch (_: RuntimeException) { return end() }
     hand.postDelayed(::look, LOOK)
@@ -46,7 +48,8 @@ class AlarmTrip : Activity() {
     try { getSystemService(ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.let { t -> if (android.os.Build.VERSION.SDK_INT >= 29) t.taskId else @Suppress("DEPRECATION") t.id } == taskId }?.moveToFront() } catch (_: RuntimeException) {}
     hand.postDelayed(::end, MOST)
   }
-  private fun end() { finish(); noMove() }
+  private fun end() { if (aside) { aside = false; seen = next(this); seenAt = SystemClock.uptimeMillis(); aside(false) }; finish(); noMove() }
+  private fun aside(yes: Boolean) { try { contentResolver.acquireUnstableContentProviderClient("$packageName.core")?.use { it.call("aside", if (yes) "1" else "0", null) } } catch (_: Exception) {} }
   @Suppress("DEPRECATION") private fun noMove() = overridePendingTransition(0, 0)
 
   companion object {
@@ -56,7 +59,11 @@ class AlarmTrip : Activity() {
       if (days != null && days.isNotEmpty()) putExtra(AlarmClock.EXTRA_DAYS, ArrayList(days.map { it + 1 }))
       if (!title.isNullOrEmpty()) putExtra(AlarmClock.EXTRA_MESSAGE, title)
     }
+    /** What the clock had when Aven's own reminder had stood aside, for whoever asked: that reminder is in front of it again. */
+    @Volatile private var seen: Long? = null; @Volatile private var seenAt = 0L; private const val KNOWN = 15000L
+    private fun first(c: Context) = c.getSystemService(AlarmManager::class.java)?.nextAlarmClock
+    private fun own(c: Context) = first(c)?.showIntent?.creatorPackage == c.packageName
     /** When the phone's clock rings next. A rest that runs is an alarm of this app's own (Alarms.kt, `clock`) and is never the morning's. */
-    fun next(c: Context): Long? = c.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.takeIf { it.showIntent?.creatorPackage != c.packageName }?.triggerTime
+    fun next(c: Context): Long? = if (own(c)) seen?.takeIf { SystemClock.uptimeMillis() - seenAt < KNOWN } else first(c)?.triggerTime
   }
 }

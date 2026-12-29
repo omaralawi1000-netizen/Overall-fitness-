@@ -19,7 +19,7 @@ import { isEmpty, metAfter, nextQuestion, toAsk } from './first-talk';
 import { became, closing, plain, type TalkCard, weekDays, whyThis } from './first-week';
 import type { DayEvent } from '../engine/phone';
 import { near, onlyAlarm, readCalendar, setsReminder } from './in-app-day';
-import { asksDay } from './local-day';
+import { asksDay, looksIn } from './local-day';
 import type { Env, PlanStep } from './plan-words';
 import { asksWhichMeal } from './meant-food';
 import { asksWhichSet } from './meant-sets';
@@ -556,7 +556,7 @@ export function coachChat(o: ChatOptions) {
       await hears();
       // their calendar, only for a line that asks for it, and only for this line
       const { phone } = o.engine();
-      day = phone && !talk.guest && asksDay(text) ? { today: todayKey(), now: now(), tz: o.tz(), lang } : undefined;
+      day = phone && !talk.guest && asksDay(text, talk.convo) ? { today: todayKey(), now: now(), tz: o.tz(), lang } : undefined;
       if (day) await readCalendar(day, phone!);
       // Android's own question comes before the answer, so the answer knows how it went
       if (muted && localCoachReply(o.engine(), talking, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: true })?.actions.some(setsTime)) await hears(true);
@@ -612,7 +612,7 @@ export function coachChat(o: ChatOptions) {
     }
     const a = r.answer;
     // what is in their calendar stays on the screen: it isn't sent along with their next words. The question about training under it stays
-    if (day && a.model === 'on-device' && !a.shown.did.length) { const last = talking.convo.at(-1)!; last.text = [lang === 'da' ? '(Aven viste, hvad der står i kalenderen. Skal det bruges, så slå op med calendar.)' : '(Aven showed them what is in their calendar. Look with calendar if it is needed.)', ...last.text.split('\n\n').slice(1)].join('\n\n'); }
+    if (day && looksIn(text) && a.model === 'on-device' && !a.shown.did.length) { const last = talking.convo.at(-1)!; last.text = [lang === 'da' ? '(Aven viste, hvad der står i kalenderen. Skal det bruges, så slå op med calendar.)' : '(Aven showed them what is in their calendar. Look with calendar if it is needed.)', ...last.text.split('\n\n').slice(1)].join('\n\n'); }
     spend(a.usd, 1);
     // the first week as days, and the end of the first talk as what it all became
     const phone = a.model === 'on-device', first = a.shown.offers[0]?.proposal, week = first?.name === 'change_plan' ? weekOf(first.steps) : undefined, lead = phone ? a.shown.text.split('\n\n')[0] : undefined, records = o.engine().allRecords();
@@ -749,7 +749,8 @@ export function coachChat(o: ChatOptions) {
     canAnswerLocally(text: string): boolean {
       const e = o.engine();
       const lang = turnLanguage(text, o.lang(), talk.convo);
-      return !!localCoachReply(e, talk, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: !!o.hasKey && !o.hasKey(), saidAt: saidAt() });
+      // the calendar is read when it is sent: here only whether the phone answers such a line
+      return !!localCoachReply(e, talk, text, now(), lang, { today: todayKey(), tz: o.tz(), noKey: !!o.hasKey && !o.hasKey(), saidAt: saidAt(), ...(e.phone && !talk.guest && asksDay(text, talk.convo) ? { day: { events: [] } } : {}) });
     },
 
     /** A line that is saved, or puts the last one right, without the Coach: the mic sends it at the first pause and listens on. */

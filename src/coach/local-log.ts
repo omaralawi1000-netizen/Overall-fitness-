@@ -22,7 +22,7 @@ import { dayKeyAt, diffDays, wallClock } from '../engine/time';
 import { differs, pickOf, scale, measure, mlOf, mlPerGram, type FoodPick } from '../food/log';
 import { foodById, plainName } from '../food/library';
 import { usualAmounts, usualFoods } from '../food/recent';
-import { isNamed } from '../food/search';
+import { amountFirst, isNamed } from '../food/search';
 import { bareCount, foodAnywhere, isKindOf, readSurely, sameSize } from '../food/sure';
 import type { Food } from '../food/types';
 import { activityInput, mealAt, type Meal, type Proposal } from './actions';
@@ -32,6 +32,7 @@ import { BACKGROUND } from './just-now';
 import { logDate } from './log-date';
 import { bodyReading } from './untrusted';
 import type { SetContext } from './set-log';
+import { hadAt } from './clock-line';
 import { asMuch, correctionReply, justLogged, whichOne, type About } from './corrections';
 import { afterNo, anotherOne, asNamed, minutesSaid, ofEach, sameWord, turned } from './short-answer';
 import { foodPieces, kindsOf, named1, oneOf, onePortion, onTop, sized, asBig, type Unclear } from './food-line';
@@ -39,7 +40,7 @@ import { foodPieces, kindsOf, named1, oneOf, onePortion, onTop, sized, asBig, ty
 type Act = ModelReply['actions'][number];
 type Lang = 'en' | 'da';
 /** A food question the phone asked itself: what the answer completes. */
-export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; /** a normal portion, in the food's own unit */ normal?: number; meal?: Meal; day: string; said: string; about?: true; /** nothing is asked: it was logged with a size they never said, at this time, and a bare amount right after is the real one. `firm`: Aven's own guess or their usual, not a count of theirs */ guess?: { at: number; firm?: true; /** asked which one meanwhile: the changes it was logged with */ by?: About; /** what they called the foods whose size was told, in the order of `foods` */ told?: string[] }; /** the questions still to come about the same line */ rest?: { ask: 'which' | 'grams'; row: FoodRow; foods: string[] }[] }
+export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; /** a normal portion, in the food's own unit */ normal?: number; meal?: Meal; day: string; /** the time he said it was */ at?: number; said: string; about?: true; /** nothing is asked: it was logged with a size they never said, at this time, and a bare amount right after is the real one. `firm`: Aven's own guess or their usual, not a count of theirs */ guess?: { at: number; firm?: true; /** asked which one meanwhile: the changes it was logged with */ by?: About; /** what they called the foods whose size was told, in the order of `foods` */ told?: string[] }; /** the questions still to come about the same line */ rest?: { ask: 'which' | 'grams'; row: FoodRow; foods: string[] }[] }
 interface TalkSoFar extends SetContext { pending: Offer[]; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastActions?: string[]; met?: Met }
 export interface LocalContext {
   e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean; /** this phone doesn't let Aven send notifications (yet) */ mute?: boolean;
@@ -213,7 +214,7 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
   if (bare) return { acts: [], ...dated, unclear: [{ ask: 'kilos', kg: Number(bare[1].replace(',', '.')) }] };
 
   const eaten = EATEN.exec(t);
-  const first = amountFirst(eaten ? t.slice(eaten[0].length) : t), what = c.noKey ? oneOf(first) : first;
+  const rest = eaten ? t.slice(eaten[0].length) : t, plain = /^(?:water|vand)\s+(\d{3,4})$/iu.exec(rest), first = plain ? `${plain[1]} ml water` : amountFirst(rest), what = c.noKey ? oneOf(first) : first;
   const water = understand(what);
   if (water.kind === 'water') return { ...dated, acts: [{ how: 'do', name: 'log_water', ml: Math.round(water.ml), day }] };
   if (water.kind === 'ask' && water.why === 'range') return { acts: [], ...dated, unclear: [{ ask: 'range' }] };
@@ -275,14 +276,6 @@ const JUMP_KG = 5;
 export function lastWeight(records: AnyRecord[], day: string): { kg: number; day: string } | undefined {
   const all = live(records, 'bodyweight').map((r: Bodyweight) => ({ kg: r.kg, day: dayOf(r, records), at: r.at })).filter((r) => Math.abs(diffDays(day, r.day)) <= 60);
   return all.sort((a, b) => Math.abs(diffDays(day, a.day)) - Math.abs(diffDays(day, b.day)) || b.at - a.at)[0];
-}
-
-/** "skyr 200 g" → "200 g skyr", when every part of the list is said that way round. */
-function amountFirst(text: string): string {
-  const water = /^(?:water|vand)\s+(\d{3,4})$/iu.exec(text);
-  if (water) return `${water[1]} ml water`;
-  const parts = text.split(/\s*(?:,|\+|\s(?:and|og)\s)\s*/iu).map((x) => /^([^\d]+?)\s+(\d+(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml|cl|dl|l|liter|litres?|liters?)$/iu.exec(x));
-  return parts.every(Boolean) ? parts.map((m) => `${m![2]} ${m![3]} ${m![1]}`).join(' and ') : text;
 }
 
 /** One question with the change on a button, for a number that looks wrong. */
@@ -554,7 +547,7 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
   const records = c.e.allRecords();
   if (text.length > 300 || anotherOne(text)) return;
   const answered = answerPick(c, text, records);
-  if (answered) return answered;
+  if (answered) return hadAt(answered, c.talk.openPick?.at);
   const instead = c.noKey ? afterNo(text) : undefined;
   if (instead) return inItsPlace(c, localLog(c, instead));
   const r = report(text);
@@ -819,6 +812,8 @@ export function undoesLine(text: string, line: string): boolean {
   const m = UNDO.exec(text.trim()), what = m?.groups?.what?.trim() ?? '', own = tokens(line), said = tokens(what.replace(whole('the|my|last|min|mit|den|det|sidste', 'giu'), ' '));
   return !!m && (LAST.test(what) || (!!said.length && said.every((w) => own.some((x) => sameWord(x, w)))));
 }
+/** what goes as a whole when it is deleted, also when its last change was only a correction */
+const wholeEntry = (r: AnyRecord) => ['food', 'water', 'bodyweight', 'activity', 'measurement'].includes(r.kind) || (r.kind === 'healthDay' && !!r.sleepSaid);
 /** "undo", "fortryd vandet": the newest change. At once when it was made here in the chat, asked first when it wasn't. */
 export function localUndo(c: LocalContext, text: string): ModelReply | undefined {
   const m = UNDO.exec(text.trim());
@@ -837,7 +832,10 @@ export function localUndo(c: LocalContext, text: string): ModelReply | undefined
   if (!last) return back ? say(c, `“${back}” is undone already.`, `“${back}” er allerede fortrudt.`) : any ? say(c, 'There’s nothing to undo.', 'Der er ikke noget at fortryde.') : undefined;
   const started = dayStart(records);
   // "delete the skyr" after its amount was corrected means the skyr, not the correction
-  if (m.groups?.removes && last.changes.some((ch) => ch.before)) return;
+  if (m.groups?.removes && last.changes.some((ch) => ch.before)) {
+    const left = any && last.source === 'coach' ? last.changes.flatMap((ch) => records.filter((r) => r.id === ch.id && !r.deleted)) : [];
+    return left.length && left.every(wholeEntry) ? say(c, 'Deleted.', 'Slettet.', left.map((r) => ({ how: 'do', name: 'delete_entry', entryId: r.id }))) : undefined;
+  }
   const today = dayKeyAt(last.at, last.tz, started) === c.today;
   // eggs and skyr logged in one go come back in one go: that is shown first
   if (last.source === 'coach' && today && !back && (!fits || last.changes.every(fits))) {

@@ -225,6 +225,8 @@ export interface Suggestion {
   sets: SetPlan[];
   /** the last workout was cut short and says nothing, so this goes by the one before it */
   cutShort?: true;
+  /** add-weight and less-help: the set 1 that earned it, as the reason says it. Not always last time's: heavy and light days go each by their own */
+  from?: { kg?: number; reps: number };
 }
 const fullEnough = (p: Performance) => { const done = p.sets.filter(countable).length; return done * 2 >= p.sets.filter((s) => s.type === 'working').length; };
 /** Does it say what was lifted, held or covered in the first working set? */
@@ -347,9 +349,9 @@ function aimFrom(x: ExerciseInfo, enough: Performance[], range: { min: number; m
     const loaded = !!work[0].kg, moves = loaded && atTop, by = x.logType === 'assisted' ? -step : step;
     const sets = work.map((d) => (moves && d.kg ? { reps: range.min, kg: Math.max(0, round(d.kg + by)) }
       : { reps: Math.min(loaded ? range.max : Infinity, Math.max(1, (d.reps ?? 0) + 1)), ...(d.kg !== undefined ? { kg: d.kg } : {}) }));
-    return { kind: moves ? (by < 0 ? 'less-help' : 'add-weight') : off ? 'usual' : 'add-reps', sets };
+    return { kind: moves ? (by < 0 ? 'less-help' : 'add-weight') : off ? 'usual' : 'add-reps', sets, ...(moves ? { from: { kg: work[0].kg, reps: r1 } } : {}) };
   }
-  if (atTop) return { kind: 'add-weight', sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + step) } : {}) })) };
+  if (atTop) return { kind: 'add-weight', from: { ...(work[0].kg !== undefined ? { kg: work[0].kg } : {}), reps: r1 }, sets: work.map((d) => ({ reps: range.min, ...(d.kg !== undefined ? { kg: round(d.kg + step) } : {}) })) };
   const sets = work.map((d) => ({ reps: Math.min(range.max, Math.max(1, (d.reps ?? range.min - 1) + 1)), ...(d.kg !== undefined ? { kg: d.kg } : {}) }));
   const run: SetDone[][] = [];
   for (const p of ok) {

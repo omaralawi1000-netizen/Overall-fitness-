@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord, FoodLog, Lesson } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
-import { logAgain, mealsFor, eatenFoods, lessonsIn, lineAmount, lineOf, linesOf, refuse, threeFor, whyMeal, without, type Slot } from '../../src/home/usual';
+import { allowAgain, logAgain, mealsFor, eatenFoods, lessonsIn, lineAmount, lineOf, linesOf, refuse, saidNoTo, threeFor, whyMeal, without, type Slot } from '../../src/home/usual';
 import { clock, fresh } from '../engine/helpers';
 import { at, food, TZ } from './log';
 
@@ -30,6 +30,13 @@ describe('three meals to pick from', () => {
     const [first, ...rest] = threeFor(rs, TODAY, 'breakfast', TZ, 4);
     expect(rest).toEqual([]);
     expect(first.name.en).toBe('Skyr'); expect(first.foods[0].portion.amount).toBe(350);
+  });
+  it('"my usual breakfast" goes in unseen, so it is really usual: never one food that was in several, nor three of twenty', () => {
+    const asked = (rs: AnyRecord[]) => mealsFor(eatenFoods(rs, 4), TODAY, 'breakfast', TZ).asked?.name.en;
+    expect(asked([...days([9, 10], 'Potatoes'), ...days([11], 'Potatoes'), ...days([11], 'Pork', 'breakfast', 9), ...days([14], 'Potatoes'), ...days([14], 'Eggs', 'breakfast', 9), ...days([15], 'Oats'), ...days([16], 'Toast')])).toBeUndefined();
+    expect(asked([...days([1, 2, 3], 'Potatoes'), ...[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].flatMap((d) => days([d], `Dish ${d}`))])).toBeUndefined();
+    expect(asked([...days([9, 10, 11, 14], 'Skyr'), ...days([9, 10, 11], 'Berries', 'breakfast', 9), ...days([15, 16], 'Toast')])).toBe('Skyr and Berries');
+    expect(asked([...days([9, 10, 11], 'Skyr'), ...days([14, 15, 16], 'Oats')])).toBe('Oats');
   });
   it('yesterday’s dinner put in this morning gets what they had before it, not after', () => {
     const rs = [...days([14], 'Curry', 'dinner', 19), ...days([16], 'Pizza', 'dinner', 19)];
@@ -109,5 +116,27 @@ describe('a wrong one', () => {
     expect(mine).toMatchObject({ name: 'Skyr', picked: 'three', portion: { amount: 200, unit: 'g' } });
     // copied to another day by hand it is no longer the app's offer
     expect(logAgain([mine], { day: TODAY, meal: 'lunch' }, { at: c.now(), tz: TZ }, undefined)!.ops![0]).toMatchObject({ record: { picked: undefined } });
+  });
+  it('"never" can be undone at once, and taken back on any later day, with an Undo of its own', async () => {
+    const c = clock(at(17, 8)), { e } = await fresh({ c });
+    const strip = ({ v: _v, rev: _r, createdAt: _c, updatedAt: _u, source: _s, ...rest }: Record<string, unknown>) => ({ op: 'create' as const, record: rest as unknown as NewRecord });
+    await e.commit({ type: 'setup', label: 'setup', ops: skyr.map((r) => strip(r as unknown as Record<string, unknown>)) });
+    const three = () => threeFor(e.allRecords(), TODAY, 'breakfast', TZ, 4).length, nos = (meal = 'breakfast') => saidNoTo(e.allRecords(), TODAY, meal, 4), [m] = threeFor(e.allRecords(), TODAY, 'breakfast', TZ, 4);
+    const never = await e.commit(refuse(m, 'ever'));
+    expect([three(), nos().map((l) => l.name), nos('dinner')]).toEqual([0, ['Skyr'], []]);
+    await e.undo(never.action!.id);
+    expect([three(), nos()]).toEqual([1, []]);
+    // said twice, both ways: one line in the list, and taking it back takes both
+    await e.commit(refuse(m, 'now')); await e.commit(refuse(m, 'ever'));
+    expect(nos().map((l) => l.no)).toEqual(['ever']);
+    const again = await e.commit(allowAgain(nos()[0], e.allRecords()));
+    expect(again.action!.label).toBe('Can suggest Skyr for breakfast again');
+    expect([three(), nos()]).toEqual([1, []]);
+    await e.undo(again.action!.id);
+    expect([three(), nos().length]).toEqual([0, 1]);
+  });
+  it('the list leaves out a "not any more" that is over', () => {
+    const rs = [...skyr, no(['Skyr'], 'now', at(14, 20))], list = (x: AnyRecord[]) => saidNoTo(x, TODAY, 'breakfast', 4).length;
+    expect([list(rs), list([...rs, ...days([15], 'Skyr')]), list([...rs, ...days([15, 16], 'Skyr')])]).toEqual([1, 1, 0]);
   });
 });

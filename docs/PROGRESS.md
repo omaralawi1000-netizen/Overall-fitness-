@@ -7,13 +7,32 @@ Omar: "I want it to be adaptive", then "I want the coach to be independent. I do
 - **Not proven:** the real Coach, a real person, the price (an estimate, 10 to 15 kr a month). Three wrong facts slipped through in 18 days with the better instructions.
 - **Next:** Omar's yes, which also covers the Coach thinking by itself on his key.
 
+## Session: buzzes he can tell apart without looking (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
+Omar: "Feel it without looking. Yes, that makes sense." Step 70 in `docs/native-app.md`, the table in `docs/workout.md`.
+- **One, two, three:** a set counted, ten seconds left, go. Locked, in another app and in Aven alike, by the same rules as Rest over. A rest under half a minute has only its end.
+- **In Aven** the phone's own part now does the buzz at zero, so there is one, not two; the last three seconds pulse on the screen but no longer tick.
+- **The Kotlin core is tested on a computer now** (`tools/native-app/kotlin-tests.sh`), half a minute instead of two hours on GitHub.
+- **Next:** GitHub's phone (one run together with step 69 and the repaired Thursday), then the OnePlus. How they feel in a pocket only a real phone tells. The watch waits for its app.
+
+## Session: the OnePlus's sixteen finds (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
+Everything the round on `62997989` found, looked for as families and not only as the sentences. Steps 65 to 68 in `docs/native-app.md`.
+- **Most lines were good enough all along:** the app asked for the key before it tried (`canAnswerLocally` must know every line the phone can answer).
+- **"My usual breakfast" was yesterday's** when nothing was usual. Now it logs only a meal he mostly has, else it says so.
+- **A no to a meal can be taken back** on any day, under the suggested meals where he adds food.
+- **Finish is on the lock screen** the moment the last set is done. Decided by Claude: same card, same place as Done.
+- **New on GitHub's phone:** a calendar made up there (add, move, undo, delete, checked in the calendar itself), a reminder on the locked phone with "In an hour", an alarm behind a reminder, and Done and Finish from the lock screen with the number pad open.
+- **Next:** GitHub's phone, then the OnePlus.
+- **GitHub's phone, 29 Dec (bc97f866):** no crash, everything green but two of 43 checks on the ordinary Thursday, both the test's own. Android writes words that hold a " between ' instead, so the test never saw the Coach's right answer about the dentist (it stands on the picture); and it looked for the numbers on a screen that shows the rest's clock, so the number pad was never opened. Proven there: a reminder on the locked phone and "In an hour", an alarm, the made-up calendar read, added to, moved, undone, deleted and brought back, Done and Finish on the lock screen, a clean new workout. Still to prove: the same with the number pad open (test repaired, next run).
+- **Found on the way:** in a rest and the three minutes after it, the reps of the next set could only be changed by way of "All exercises". A tap on the line under the clock now opens the pad (step 69).
+
 ## Session: three meals to pick from (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
 The first step of `docs/learning.md`. Where he adds food, up to three whole meals he usually has there stand on top. A tap opens one with its foods and amounts ready to change, one button logs it; there it also says why, and "Not any more" and "Never" take it away, all with Undo. The foods he has at that meal come first in the list under them. Home's button and "my usual breakfast" count by the same rule.
 - **On made-up people, with the app's own code:** the right one is among the three 44 of 100 times (Home's button before: 11), and Home names a wrong one 3 times instead of 17.
 - **Played over his old log on the PC** (`tests/home/usual-replay.test.ts`; numbers kept out of the repo): good enough to go in, and the reason a tap opens the meal instead of logging it. Again on a fresh backup after a few weeks in the new app.
 - **Also in it, from the OnePlus:** an unfinished recipe or own food is kept, a search leaves out the amount, a few English food names were half in another language.
 - **A crash found by GitHub's phone:** any line with a time in it ("at 22.00") closed Aven, since the build with the whole day in one go. Fixed, and the tests on the computer now fail on it too (step 64).
-- **Not done:** on a phone (`docs/native-app.md`, steps 62 to 64).
+- **GitHub's phone, 29 Dec (62997989):** no crash, everything green but three checks of the ordinary Thursday, all three the test's own: it was slower than the ten seconds an Undo stands, and it looked for a dark button at night, when Undo is white. The Undo of a usual meal is therefore still to be tried by hand.
+- **Not done:** on a real phone (`docs/native-app.md`, steps 62 to 64).
 - **Next:** a phone.
 
 ## Session: calendar, reminders and alarms (29 Dec 2026; branch `claude/project-thread-4lden4`, on top of the test app's branch)

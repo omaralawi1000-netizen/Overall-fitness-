@@ -6,6 +6,7 @@
  * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
  */
 import { toldDay } from './whole-day';
+import { withClock } from './clock-line';
 import { askedLast, askedYesterday, dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, maybeSet, hadToo, toldAfter, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localAgain, localCancel, localInApp, localSame } from './local-in-app';
 import { localPlan } from './local-plan';
@@ -292,6 +293,9 @@ function readHere(e: Engine, talk: Talk, text: string, now: number, lang: CoachL
   if (!o.part && !talk.untrusted && !talk.met?.open && !privateTurn(text)) {
     const tz = o.tz ?? deviceTz(), day = localDay({ e, talk, now, tz, lang, today: o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0), noKey: !!o.noKey, mute: o.mute, day: o.day }, text);
     if (day) return day;
+    // "ate a banana at 14:30": the banana, with its time
+    const timed = o.noKey ? withClock({ e, talk, now, tz, lang, today: o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0), noKey: true }, text, (w) => readHere(e, talk, w, now, lang, { ...o, part: true })) : undefined;
+    if (timed) return timed;
   }
   // "what can I eat?" with nobody to think along: something they eat already
   if (o.noKey && !o.part && !talk.untrusted && !talk.met?.open && !privateTurn(text)) {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { FoodLog } from '../../src/engine/model';
 import { Engine } from '../../src/engine/engine';
 import { foodById } from '../../src/food/library';
+import { amountFirst } from '../../src/food/search';
 import { changeFood, defaultMeal, logFoods, measure, readFood, readyItems, removeFoods, scale } from '../../src/food/log';
 import { fresh, TZ } from '../engine/helpers';
 
@@ -214,5 +215,19 @@ describe('raw or cooked, when not said (6 Dec)', () => {
   });
   it('leaves foods without a cooked twin alone', () => {
     expect(readFood('250 g skyr').picks[0].problem).toBeUndefined();
+  });
+});
+
+describe('the amount said after the food', () => {
+  const read = (t: string) => readFood(t).picks.map((p) => `${p.food?.nameEn ?? p.food?.name}|${p.qty?.amount} ${p.qty?.unit}`);
+  it('is the same as before it, alone and in a list', () => {
+    for (const t of ['skyr 200 g', 'skyr 200g', 'skyr, 200 g', 'Skyr 200 gram']) expect(read(t), t).toEqual(read('200 g skyr'));
+    expect(readyItems(readFood('skyr 200 g'))).toHaveLength(1);
+    expect(read('skyr 200 g, banana 120 g')).toEqual(read('200 g skyr, 120 g banana'));
+    expect(read('skyr 200 g and a banana')).toEqual(read('200 g skyr and a banana'));
+    expect(read('150 g skyr og banan 120 g')).toEqual(read('150 g skyr og 120 g banan'));
+  });
+  it('a number that belongs to the name stays in it', () => {
+    for (const t of ['skyr 0,2 %', '7up', 'omega 3', 'Whey 100', 'bench 80 kg', '1,5 dl milk', '200 g skyr']) expect(amountFirst(t)).toBe(t);
   });
 });

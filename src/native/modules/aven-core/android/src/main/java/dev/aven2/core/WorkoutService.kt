@@ -29,6 +29,7 @@ class WorkoutService : Service() {
   private var lastStart = 0
   private var wake: PowerManager.WakeLock? = null
   private val timer = Runnable { restOver() }
+  private val soon = Runnable { Core.safely("rest almost over") { Almost.check(this) } }
   private val forget = Runnable { update() }
   private val step = Runnable { stepLeft(redraw = true) }
   private val screen = object : BroadcastReceiver() {
@@ -88,6 +89,8 @@ class WorkoutService : Service() {
     main.removeCallbacks(forget)
     main.postDelayed(forget, Core.untilForgotten(this))
     stepLeft(redraw = false)
+    main.removeCallbacks(soon)
+    Almost.wait(this)?.let { main.postDelayed(soon, it) }
     val rest = state.optJSONObject("rest")?.takeIf { it.getString("phase") == "running" }
     val ticket = rest?.getString("ticket")
     if (ticket != null && ticket == timerTicket) return
@@ -123,6 +126,7 @@ class WorkoutService : Service() {
   private fun stopTimers() {
     main.removeCallbacks(timer)
     main.removeCallbacks(nudge)
+    main.removeCallbacks(soon)
     main.removeCallbacks(forget)
     main.removeCallbacks(step)
     main.removeCallbacks(look)

@@ -15,7 +15,7 @@ import { dayKeyAt, wallClock } from '../engine/time';
 import { newId } from '../engine/util';
 import { repeatTapsOf } from '../engine/planned-meals';
 import { foodById, foodName, loggedName, loggedPortion } from './library';
-import { fatFits, saidFat, searchFoods, type SearchOptions } from './search';
+import { amountFirst, fatFits, saidFat, searchFoods, type SearchOptions } from './search';
 import type { Food } from './types';
 
 export type { Quantity };
@@ -232,6 +232,7 @@ export function pickOf(row: FoodRow, food: Food, alternatives: Food[]): FoodPick
 
 /** What was said or typed, read into foods and amounts. Nothing is logged here. */
 export function readFood(text: string, o: Pick<SearchOptions, 'boost' | 'foods' | 'extra'> = {}): Reading {
+  text = amountFirst(text);
   const u = understand(text);
   const askFood = u.kind === 'ask' && u.why === 'food' ? parseFood(text.replace(/[.!?\s]+$/, '')) : undefined;
   const food = u.kind === 'food' ? u

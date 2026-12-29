@@ -88,12 +88,14 @@ function lastDoneSlot(groups: { slot: Slot; sets: WorkSet[] }[]): string | undef
 }
 
 /** Why today asks for these numbers, in one line. Your own body with nothing hung on it is always one more rep: nothing to say. */
-function aimText(x: ExerciseInfo, { kind, cutShort }: ReturnType<typeof suggest>, first: { repMin?: number; repMax?: number; kg?: number } | undefined, prevKg: number | undefined, lang: Lang, unit: 'kg' | 'lb'): string | null {
+function aimText(x: ExerciseInfo, { kind, cutShort, from }: ReturnType<typeof suggest>, first: { repMin?: number; repMax?: number; kg?: number } | undefined, prevKg: number | undefined, lang: Lang, unit: 'kg' | 'lb'): string | null {
   if (x.logType !== 'weightReps' && !((x.logType === 'bodyweightReps' || x.logType === 'assisted') && first?.kg)) return null;
   if (cutShort) return t(lang, 'sugCutShort');
   if (kind === 'first') return t(lang, 'firstTime', { a: first?.repMin ?? 8, b: first?.repMax ?? 12 });
-  if (kind === 'add-weight' && first?.kg !== undefined && prevKg !== undefined) return t(lang, 'sugAddWeight', { x: `${fmtNum(kgToDisplay(first.kg - prevKg, unit), lang, 2)} ${unit}`, b: first.repMax ?? 12 });
-  if (kind === 'less-help' && first?.kg !== undefined && prevKg !== undefined) return t(lang, 'sugLessHelp', { x: `${fmtNum(kgToDisplay(prevKg - first.kg, unit), lang, 2)} ${unit}`, b: first.repMax ?? 12 });
+  if ((kind === 'add-weight' || kind === 'less-help') && first?.kg !== undefined && from?.kg !== undefined) {
+    const kg = (v: number) => `${fmtNum(kgToDisplay(v, unit), lang, 2)} ${unit}`, was = from.kg === prevKg ? t(lang, 'sugLast') : t(lang, 'sugAt', { x: kg(from.kg) });
+    return t(lang, kind === 'add-weight' ? 'sugAddWeight' : 'sugLessHelp', { x: kg(Math.abs(first.kg - from.kg)), b: from.reps, was });
+  }
   if (kind === 'add-reps') return t(lang, 'sugAddReps');
   if (kind === 'hold') return t(lang, 'sugHold');
   if (kind === 'usual') return t(lang, 'sugUsual');

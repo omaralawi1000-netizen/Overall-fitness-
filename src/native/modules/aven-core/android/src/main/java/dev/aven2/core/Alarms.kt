@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 
 /**
  * The alarms that end rests. Each alarm has its own ticket (`<workoutId>#<rev>`), never used again, carried in the
@@ -61,6 +63,22 @@ object Alarms {
     Core.log(context, "alarm $ticket cancelled")
   }
 
+  private val hand = Handler(Looper.getMainLooper())
+  private const val ASIDE_MS = 20_000L
+  /**
+   * The phone shows only the alarm clock that rings next, so a reminder of Aven's hides the alarm that wakes him. While the
+   * phone's clock is asked for one (AlarmTrip) the reminders stand aside: still set, only not as an alarm clock. Soon after
+   * they are what they were, also when nobody says so.
+   */
+  fun aside(context: Context, yes: Boolean) {
+    val app = context.applicationContext ?: context
+    hand.removeCallbacksAndMessages(null)
+    OnTheMinute.aside = yes
+    Core.safely("time to train") { Remind.check(app) }
+    Core.safely("a reminder of his") { Asked.check(app) }
+    if (yes) hand.postDelayed({ aside(app, false) }, ASIDE_MS)
+  }
+
   /** The alarm went off: its PendingIntent is spent, so it no longer counts as armed. */
   fun fired(context: Context, ticket: String) {
     pending(context, ticket, PendingIntent.FLAG_NO_CREATE)?.cancel()
@@ -82,7 +100,7 @@ class OnTheMinute(private val action: String) {
 
   fun set(context: Context, at: Long?) {
     val exact = Alarms.canExact(context)
-    val next = at?.let { if (!exact) Set(it, false) else if (it - Core.wall() > LAST_MS) Set(it - LAST_MS, false) else Set(it, true) }
+    val next = at?.let { if (!exact) Set(it, false) else if (it - Core.wall() > LAST_MS) Set(it - LAST_MS, false) else Set(it, !aside) }
     if (next == armed) return
     armed = next
     val am = context.getSystemService(AlarmManager::class.java)
@@ -93,8 +111,10 @@ class OnTheMinute(private val action: String) {
     else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, pi)
   }
 
-  private companion object {
+  companion object {
+    /** Out of the way of the phone's own clock for a moment (Alarms.aside). */
+    @Volatile var aside = false
     /** How long before it the ordinary alarm hands over: longer than the hour the OnePlus lets it wait. */
-    const val LAST_MS = 75 * 60_000L
+    private const val LAST_MS = 75 * 60_000L
   }
 }

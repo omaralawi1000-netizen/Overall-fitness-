@@ -20,8 +20,8 @@ export const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 /** Usual for the clock: within an hour of the same time on 4 of the last 14 days. */
 const USUAL = { days: 14, times: 4, near: 60 } as const;
 /** Usual meals, counted in times and not in days (docs/learning.md): by name at 5 of the last 6 and the
- *  very same foods at 4 of them (Home's button logs it with one tap, unseen), "my usual lunch" at 3, most
- *  often over the last 21, nothing older than 120 days, and not by name after 3 days without it. */
+ *  very same foods at 4 of them (Home's button logs it with one tap, unseen), "my usual lunch" at 3, at
+ *  least a third of the last 21, nothing older than 120 days, and not by name after 3 days without it. */
 const LEARN = { days: 120, of: 6, named: 5, same: 4, asked: 3, lately: 21, leaves: 3 } as const;
 
 export interface Eaten { food: FoodLog; day: string }
@@ -31,7 +31,8 @@ export interface UsualMeal { slot: Slot; at: number; foods: FoodLog[]; refs: str
 
 /** What a meal is called on a button: "Skyr, natural" alone, "Skyr and blueberries", "Skyr and 2 more". */
 export function mealName(foods: FoodLog[], lang: 'en' | 'da'): string {
-  const [first, second] = foods.map((f) => loggedName(f, lang)), short = (s: string) => s.split(',')[0], and = lang === 'da' ? 'og' : 'and';
+  // how a table keeps it, not what anybody calls what they ate: "Pork, saddle, smoked, raw"
+  const [first, second] = foods.map((f) => loggedName(f, lang).replace(/,\s*(?:raw|rå|råt)(?=,|$)/giu, '')), short = (s: string) => s.split(',')[0], and = lang === 'da' ? 'og' : 'and';
   if (foods.length < 2) return first;
   if (foods.length > 2) return `${short(first)} ${and} ${foods.length - 1} ${lang === 'da' ? 'andre' : 'more'}`;
   // a food from the table starts with a capital letter; one with a name of its own keeps it
@@ -74,6 +75,7 @@ export function mealTimes(foods: Eaten[], today: string, tz: string): Partial<Re
 /** One time they ate in a slot: a day's breakfast, or one sitting of snacks. `keys`: what it was, whatever the amounts. */
 interface Meal { day: string; foods: FoodLog[]; keys: string[] }
 const alike = (a: string[], b: string[]) => { const both = a.filter((k) => b.includes(k)).length; return both >= 0.5 * (a.length + b.length - both); };
+const mostly = (a: string[], b: string[]) => { const both = a.filter((k) => b.includes(k)).length; return both > 0.5 * (a.length + b.length - both); };
 const exact = (m: Meal) => m.keys.join('|');
 const weekend = (day: string) => [0, 6].includes(weekdayOf(day));
 
@@ -104,8 +106,7 @@ export function mealsFor(foods: Eaten[], day: string, slot: Slot, tz: string, le
   const all = mealsBefore(foods, day, slot);
   if (!all.length) return { three: [] };
   const nos = lessons.filter((l) => l.meal === slot);
-  // "not any more" is over once they had it twice again without the app offering it
-  const no = (m: Meal) => nos.some((l) => alike(l.foods, m.keys) && (l.no === 'ever' || all.filter((x) => alike(l.foods, x.keys) && x.foods.every((f) => f.createdAt > l.createdAt && !f.picked)).length < 2));
+  const no = (m: Meal) => nos.some((l) => alike(l.foods, m.keys) && stands(l, all));
   const today = all.filter((m) => weekend(m.day) === weekend(day)), six = today.slice(-LEARN.of), same = (m: Meal, of: Meal[]) => of.filter((x) => alike(x.keys, m.keys));
   // all that is like it counts, and the way they mostly have it is the one shown: skyr without the berries once is still skyr with berries
   const most = [...six].reverse().reduce<Meal[]>((best, m) => { const xs = same(m, six); return xs.length > best.length ? xs : best; }, []), top = most.length ? often(most)[0] : undefined;
@@ -122,10 +123,14 @@ export function mealsFor(foods: Eaten[], day: string, slot: Slot, tz: string, le
     if (three.length < 3 && !no(m) && !three.some((x) => alike(x.keys, m.keys))) three.push(m);
   // by name it says what it logs, so somebody must know its protein
   const named = top && most.length >= LEARN.named && six.filter((m) => exact(m) === exact(top)).length >= LEARN.same && !left && !no(top) && top.foods.some((f) => f.nutrients.protein !== undefined) ? make(top) : undefined;
-  const lately = all.slice(-LEARN.lately), usual = [top, often(lately)[0]].find((m, i) => m && !no(m) && same(m, i ? lately : six).length >= LEARN.asked);
+  // asked for by name it goes in unseen: a potato that was in several breakfasts is not a breakfast, and three of twenty is no habit
+  const lately = all.slice(-LEARN.lately), much = (m: Meal, of: Meal[]) => of.filter((x) => mostly(x.keys, m.keys)).length;
+  const usual = [top, often(lately)[0]].find((m, i) => m && !no(m) && much(m, i ? lately : six) >= (i ? Math.max(LEARN.asked, Math.ceil(lately.length / 3)) : LEARN.asked));
   return { three: three.map(make), ...(named ? { named } : {}), ...(usual ? { asked: make(usual) } : {}) };
 }
 
+/** "Not any more" is over once they had it twice again without the app offering it. "Never" stands until they take it back. */
+const stands = (l: Lesson, all: Meal[]) => l.no === 'ever' || all.filter((x) => alike(l.foods, x.keys) && x.foods.every((f) => f.createdAt > l.createdAt && !f.picked)).length < 2;
 /** Their own no to a meal the app offered. */
 export const lessonsIn = (records: AnyRecord[]) => records.filter((r): r is Lesson => r.kind === 'lesson' && !r.deleted);
 /** The three for the meal they are adding to. Something in it already (the coffee came first): only the rest of a meal that has it. */
@@ -180,6 +185,16 @@ export function refuse(m: UsualMeal, no: Lesson['no']): ActionInput {
   const name = mealName(m.foods, 'en');
   return { type: 'lesson.no', label: no === 'ever' ? `Never suggests ${name} for ${WHAT[m.slot][0]}` : `Won’t suggest ${name} for now`,
     ops: [{ op: 'create', record: { id: newId('le'), kind: 'lesson', about: 'meal', meal: m.slot, foods: [...new Set(m.foods.map(keyOf))].sort(), name, no } as NewRecord }] };
+}
+/** What they said no to for this meal and still holds, newest first, each meal once: the list it can be taken back from. */
+export function saidNoTo(records: AnyRecord[], day: string, meal: string, dayStart: number): Lesson[] {
+  const nos = lessonsIn(records).filter((l) => l.meal === meal), all = nos.length ? mealsBefore(eatenFoods(records, dayStart), day, meal as Slot) : [];
+  return nos.filter((l) => stands(l, all)).sort((a, b) => Number(b.no === 'ever') - Number(a.no === 'ever') || b.createdAt - a.createdAt).filter((l, i, ls) => ls.findIndex((x) => alike(x.foods, l.foods)) === i);
+}
+/** The no taken back, with every other no to a meal like it: one left behind would still keep it away. */
+export function allowAgain(no: Lesson, records: AnyRecord[]): ActionInput {
+  const same = lessonsIn(records).filter((l) => l.meal === no.meal && alike(l.foods, no.foods));
+  return { type: 'lesson.again', label: `Can suggest ${no.name} for ${WHAT[no.meal][0]} again`, ops: same.map((l) => ({ op: 'delete', id: l.id })) };
 }
 const WHAT: Record<Slot, [string, string]> = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['a snack', 'mellemmåltid'] };
 const TIMES: Record<Slot, [string, string]> = { breakfast: ['breakfasts', 'gange du loggede morgenmad'], lunch: ['lunches', 'gange du loggede frokost'], dinner: ['dinners', 'gange du loggede aftensmad'], snack: ['snacks', 'gange du loggede en snack'] };

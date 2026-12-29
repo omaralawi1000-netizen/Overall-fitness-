@@ -24,7 +24,7 @@ import org.json.JSONObject
  * Saying that the rest is over, once more when he missed it, and asking whether he still trains (Nudge;
  * docs/workout.md, "When the phone is locked"). One card for all three, in one place.
  *
- * In Aven with the screen on, the workout already shows "Go" and taps the finger, so there is only the tone. Anywhere
+ * In Aven with the screen on, the workout already shows "Go", so there is the tone and a shorter buzz. Anywhere
  * else (locked, another app, Aven closed) it is a notification: the tone on the alarm volume, so it is heard with the
  * phone on vibrate and over music, which dips for it, plus a buzz, and the screen lights (Light).
  */
@@ -45,8 +45,10 @@ object Ring {
       // the sound he has on this alert in the phone's settings, if any
       val sound = alert.sound.takeIf { alert.importance >= NotificationManager.IMPORTANCE_DEFAULT }
       val call = context.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
-      Core.log(context, "alert $step: in Aven, ${if (sound == null) "no sound" else if (call) "on a call, buzz only" else "tone only"}")
-      if (sound != null) { if (call) buzz(context, buzz) else tone(context.applicationContext, sound) }
+      val go = step == Nudge.OVER && alert.shouldVibrate()
+      Core.log(context, "alert $step: in Aven, ${if (sound == null) "no sound" else if (call) "on a call, no tone" else "tone"}${if (go) ", buzz" else ""}")
+      if (go) buzz(context, Surfaces.GO_BUZZ) else if (sound != null && call) buzz(context, buzz)
+      if (sound != null && !call) tone(context.applicationContext, sound)
       return
     }
     if (allowed) {
@@ -60,6 +62,15 @@ object Ring {
     // the two cases where Android leaves out a notification's buzz
     if (!allowed || silent) buzz(context, buzz)
     Core.log(context, "alert $step: asked Android to alert (notifications ${if (allowed) "on" else "OFF"}, ringer ${if (silent) "silent" else "not silent"})")
+  }
+
+  /** Ten seconds left (Almost): felt wherever he is, never heard. "Rest over" switched off, or only its buzz, in the phone's settings is a no to this too. */
+  fun almost(context: Context, leftMs: Long) {
+    Surfaces.channels(context)
+    val alert = manager(context).getNotificationChannel(Surfaces.CH_ALERT)
+    val off = !alert.shouldVibrate() || (manager(context).areNotificationsEnabled() && alert.importance == NotificationManager.IMPORTANCE_NONE)
+    Core.log(context, "rest almost over, $leftMs ms left${if (off) ": he switched it off" else ""}")
+    if (!off) buzz(context, Surfaces.ALMOST_BUZZ)
   }
 
   /** The alert goes when the workout moves on, and when he is back in Aven. */
@@ -136,7 +147,7 @@ object Ring {
   }
 
   /** Under his finger, on a locked phone: this set counts. A press that is left out gives none. */
-  fun counted(context: Context) = buzz(context, longArrayOf(0, 45))
+  fun counted(context: Context) = buzz(context, Surfaces.SET_BUZZ)
 
   private fun buzz(context: Context, pattern: LongArray) {
     val vibrator = context.getSystemService(Vibrator::class.java) ?: return

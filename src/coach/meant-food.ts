@@ -139,6 +139,11 @@ function fromBefore(c: LocalContext, text: string): ModelReply | undefined {
   const morning = re('this mornings?|i morges').test(t), day0 = named0 ?? addDays(c.today, -1);
   const pool = (day: string) => all.filter((f) => f.day === day);
   let foods = pool(day0).filter((f) => !morning || f.meal === 'breakfast');
+  // yesterday's is "my usual breakfast" only while there has been no other: with several that differ, one would be a guess
+  if (!named0 && meals.length && /(?<!\p{L})(?:usual|sædvanlige?)(?!\p{L})/iu.test(t)) {
+    const of = (day?: string) => all.filter((f) => f.day === day && f.meal === meals[0].meal).map((f) => f.foodRef ?? f.name.toLowerCase()).sort().join('|');
+    if (all.some((f) => f.meal === meals[0].meal && f.day !== c.today && of(f.day) !== of(day0))) return;
+  }
   // "chicken and rice again" without a day: the last meal that had them
   if (!named0 && !meals.length) {
     const words = trim(s.replace(re('but .*|men .*|without .*|uden .*', 'iu'), '')).split(/ (?:and|og|,|with|med) /u).filter(Boolean);
@@ -391,12 +396,18 @@ function rightAfter(c: LocalContext, text: string, raw: string): ModelReply | un
 
   const del = [...p.del.values()], fixes = [...p.fixes.values()].filter(({ entry }) => !p.del.has(entry.id));
   // "forget the last one" with nothing of the talk in front of him: the newest change, asked about first
-  if (p.nothing && !p.acted && !p.adds.length && !p.odd) return localUndo(c, 'undo');
+  if (p.nothing && !p.acted && !p.adds.length && !p.odd) {
+    // "delete it", and it is gone already: that never brings it back
+    const last = c.e.actions().find((a) => !a.undoes && !a.undoneBy && a.source === 'coach');
+    if (last?.type === 'coach.delete_entry' && !re('undo|fortryd|annuller|take back').test(text)) return c.noKey ? say(c, 'It’s deleted already.', 'Den er allerede slettet.') : undefined;
+    return localUndo(c, 'undo');
+  }
   if (!p.acted && !p.adds.length) return;
   if (p.nothing && !c.noKey) return;
   if (p.keep && !del.length && !p.adds.length && !fixes.length && !p.move) return say(c, 'Okay, it stays.', 'Okay, den bliver.');
-  // "undo that" and nothing more is an undo like any other
-  if (del.length && p.pronoun && !p.adds.length && !fixes.length && !p.move && c.talk.lastActions?.length) { const r = localUndo(c, 'undo'); if (r?.actions.length) return r; }
+  // "undo that" and nothing more is an undo like any other; "delete it" after its amount was put right means the whole of it
+  const last = c.e.actions().find((a) => a.id === c.talk.lastActions?.at(-1)), whole = !/(?<!\p{L})(?:undo|fortryd|annuller)(?!\p{L})/u.test(text) && !!last?.changes.some((x) => x.before);
+  if (del.length && p.pronoun && !p.adds.length && !fixes.length && !p.move && c.talk.lastActions?.length && !whole) { const r = localUndo(c, 'undo'); if (r?.actions.length) return r; }
 
   const acts: Act[] = del.map((e) => ({ how: 'do', name: 'delete_entry', entryId: e.id }));
   for (const { entry, size } of fixes) {

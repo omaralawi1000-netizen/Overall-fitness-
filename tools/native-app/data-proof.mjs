@@ -340,14 +340,14 @@ function standsOut(raw, [x1, y1, x2, y2]) {
   }
   return hi - lo > 60;
 }
-/** The widest dark button between two heights of the screen (shares of it), looked up in the picture: for what is gone before
- *  Android has listed the screen. By day only: at night the buttons are light. */
-function darkButton(top, bottom) {
+/** The widest button between two heights of the screen (shares of it), looked up in the picture: for what is gone before
+ *  Android has listed the screen. Buttons are dark by day and light at night. */
+function buttonIn(top, bottom, night = false) {
   const raw = spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap'], { maxBuffer: 64 << 20 }).stdout, w = raw.readUInt32LE(0), h = raw.readUInt32LE(4);
   let best = null;
   for (let y = Math.round(h * top); y < h * bottom; y += 4) for (let x = 0, run = 0; x < w; x++) {
     const i = 16 + (y * w + x) * 4;
-    run = raw[i] < 80 && raw[i + 1] < 80 && raw[i + 2] < 100 ? run + 1 : 0;
+    run = (night ? raw[i] > 200 && raw[i + 1] > 200 && raw[i + 2] > 200 : raw[i] < 80 && raw[i + 1] < 80 && raw[i + 2] < 100) ? run + 1 : 0;
     if (run > Math.max(80, best?.run ?? 0)) best = { run, x: x - (run >> 1), y };
   }
   return best;
@@ -451,7 +451,8 @@ function nodes() {
     const all = [...sh('cat /sdcard/aven-ui.xml 2>/dev/null').matchAll(/<node [^>]*>/g)].map((m) => m[0]);
     if (!all.length) continue;
     return all.flatMap((x) => {
-      const at = (k) => esc(x.match(new RegExp(` ${k}="([^"]*)"`))?.[1] ?? '');
+      // Android puts words that hold a " in ' instead
+      const at = (k) => { const m = x.match(new RegExp(` ${k}=(?:"([^"]*)"|'([^']*)')`)); return esc(m?.[1] ?? m?.[2] ?? ''); };
       const b = x.match(/ bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"/)?.slice(1).map(Number);
       const text = at('text'), desc = at('content-desc');
       return b && b[2] > b[0] && b[3] > b[1] && (text || desc) ? [{ text, desc, field: at('class').endsWith('EditText'), focused: at('focused') === 'true', on: at('checked') === 'true', off: at('enabled') === 'false', x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 }] : [];
@@ -828,16 +829,13 @@ function thursday() {
   });
 
   /** Undo in the note at the bottom. It stands ten seconds, and listing what is on the screen can take that long here, so its button is
-   * found in the picture: standing still in two in a row (it rises first), no wider than a button. */
-  const undoInNote = () => {
-    let undo = null;
-    for (let i = 0, was = null; i < 6 && !undo; i++) {
-      const at = darkButton(0.7, 0.83);
-      if (at && was && at.run < screenW * 0.4 && Math.abs(at.y - was.y) <= 4 && Math.abs(at.x - was.x) <= 4) undo = at;
-      was = at;
+   * found in the picture, no wider than a button, and tapped at once: on a slow day every picture more takes three of the ten. */
+  const undoInNote = (night) => {
+    for (let i = 0; i < 6; i++) {
+      const at = buttonIn(0.7, 0.83, night);
+      if (at && at.run < screenW * 0.4) { sh(`input tap ${at.x} ${at.y}`); return at; }
     }
-    if (undo) sh(`input tap ${undo.x} ${undo.y}`);
-    return undo;
+    return null;
   };
   // Back went to Home with the menu still open on Food, and the next touch there hit "Clear breakfast" (OnePlus, 25 Dec)
   step('Back closes a meal\'s menu and stays on Food, and a cleared breakfast comes back with Undo', () => {
@@ -976,9 +974,10 @@ function thursday() {
     const back = total();
     if (!why || !all || less === all || back !== all) return { ok: false, detail: { why, all, less, back, seen: words().slice(0, 25) } };
     tap(/^Log · /);
-    const undo = undoInNote();
+    const undo = undoInNote(true);
+    sleep(1500);
     picture('5-dinner-taken-back');
-    const closed = !find('Usual', 2);
+    const closed = !find('Usual', 2); // that the food is gone again: "the day's food and water" below
     return { ok: closed && !!undo, detail: { rows: rows.map((r) => r.desc), all, less, closed, undo } };
   });
   step('dinner is typed on the Food page', () => {
@@ -1080,7 +1079,105 @@ function thursday() {
     sleep(1500);
     return { ok: !!up && /Wrestling/.test(title ?? '') && at >= '22:00', detail: { said, at, title } };
   });
+  /** A button on a card in the shade or on the lock screen; a folded card shows its own after Expand. */
+  const onCard = (label) => {
+    const press = (t) => { let all = []; try { all = nodes(); } catch { return false; } const b = all.find((x) => t.test(x.text) || t.test(x.desc)); if (b) { sh(`input tap ${b.x} ${b.y}`); sleep(1500); } return !!b; };
+    let hit = press(label);
+    for (let i = 0; i < 4 && !hit && press(/^expand$/i); i++) hit = press(label);
+    return hit;
+  };
+  const isLocked = () => /isKeyguardShowing=true|mDreamingLockscreen=true/.test(sh('dumpsys window'));
+  // 8. reminders and alarms: put off on its card it is still on the list, and an alarm that comes after one of Aven's own is not said to have failed
+  step('a reminder comes on the locked phone, put off there with "In an hour" it is on the list at its new time, and an alarm later than it is told as set', () => {
+    toTabs('Home');
+    tap('Talk to the Coach');
+    const said = [coachSays('remind me to drink tea in 3 minutes', /^Reminder: drink tea/)];
+    sleep(3000);
+    sh('input keyevent KEYCODE_HOME');
+    const up = () => sh('dumpsys notification --noredact').split('NotificationRecord(').some((x) => x.includes(`pkg=${PKG} `) && /android\.title=\w+ \(drink tea\)/i.test(x));
+    sh('input keyevent KEYCODE_SLEEP');
+    let came = false;
+    for (const until = Date.now() + 300_000; !(came = up()) && Date.now() < until;) sleep(3000);
+    sh('input keyevent KEYCODE_WAKEUP');
+    sleep(2000);
+    picture('8-reminder-locked');
+    const locked = isLocked(), off = onCard(/^in an hour$/i);
+    picture('8-in-an-hour');
+    const at = sh('date +%H:%M');
+    sh('wm dismiss-keyguard');
+    sleep(1500);
+    toTabs('Home');
+    tap('Talk to the Coach');
+    const hour = String((Number(at.slice(0, 2)) + 1) % 24).padStart(2, '0');
+    said.push(coachSays('what reminders do I have', new RegExp(`Drink tea: today at ${hour}:`)));
+    // no clock on this phone to set one in: then "didn't happen" is the truth
+    const clock = /deskclock|\.clock/i.test(sh('cmd package query-activities --brief -a android.intent.action.SET_ALARM'));
+    if (clock) said.push(coachSays('wake me at 7 in the morning', /^Alarm in the phone.s clock: tomorrow at 07:00|didn.t happen/));
+    picture('8-alarm');
+    return { ok: came && locked && off && !/didn.t happen/.test(said.at(-1)), detail: { came, locked, off, at, clock, said } };
+  });
+  // 9. the phone's calendar, with one made up here: read, added to, changed, undone and taken out, and looked up in the calendar itself each time
+  step('a made-up calendar: what is in it is said, and what Aven adds, moves, undoes and deletes is what stands there', () => {
+    const cal = 'content://com.android.calendar', as = 'caller_is_syncadapter=true&account_name=made-up&account_type=LOCAL';
+    sh(`content insert --uri '${cal}/calendars?${as}' --bind account_name:s:made-up --bind account_type:s:LOCAL --bind name:s:made-up --bind calendar_displayName:s:Made-up --bind ownerAccount:s:made-up --bind calendar_access_level:i:700 --bind visible:i:1 --bind sync_events:i:1 --bind calendar_color:i:255`);
+    const id = sh(`content query --uri '${cal}/calendars' --projection _id:account_name`).match(/_id=(\d+), account_name=made-up/)?.[1];
+    if (!id) throw new Error(`no made-up calendar: ${sh(`content query --uri '${cal}/calendars' --projection _id:account_name`).slice(0, 300)}`);
+    const day = new Date(Date.parse(`${sh('date +%F')}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10), ms = (t) => Date.parse(`${day}T${t}:00+01:00`);
+    sh(`content insert --uri '${cal}/events' --bind calendar_id:i:${id} --bind title:s:Dentist --bind dtstart:l:${ms('16:00')} --bind dtend:l:${ms('16:45')} --bind eventTimezone:s:Europe/Copenhagen`);
+    const there = () => (sh(`content query --uri '${cal}/events' --projection title:dtstart:dtend:deleted`).match(/title=.*/g) ?? []).filter((x) => /deleted=0/.test(x) && /title=Wrestling/i.test(x))
+      .map((x) => [x.match(/dtstart=(\d+)/)?.[1], x.match(/dtend=(\d+)/)?.[1]].map((n) => new Date(Number(n) + 3_600_000).toISOString().slice(0, 16)).join(' '));
+    const is = (...times) => { let now; for (let i = 0; i < 10; i++) { now = there(); if (JSON.stringify(now) === JSON.stringify(times)) return true; sleep(1000); } return `it holds ${JSON.stringify(now)}, not ${JSON.stringify(times)}`; };
+    toTabs('Home');
+    tap('Talk to the Coach');
+    tap(/^Ask your Coach/);
+    type('what have I got tomorrow');
+    tap('Send', { by: sendLow });
+    // Android asks once, and the answer waits for it
+    const asked = !!find('Allow', 20);
+    if (asked) { picture('9-android-asks'); tap('Allow'); }
+    const dentist = !!find(/16:00.*Dentist/, 25);
+    const seen = [];
+    const go = (line, answer, ...times) => { const said = coachSays(line, answer); seen.push([line, said.slice(0, 80), is(...times)]); };
+    go('put wrestling in my calendar tomorrow from 18:30 to 20:00', /^In your calendar: Wrestling/, `${day}T18:30 ${day}T20:00`);
+    picture('9-in-the-calendar');
+    go('move it to 19:00', /^Wrestling: .*19:00/, `${day}T19:00 ${day}T20:30`);
+    go('undo that', /^undid: Wrestling/i, `${day}T18:30 ${day}T20:00`);
+    go('delete it', /^Out of your calendar: Wrestling/);
+    go('undo that', /^undid: Out of your calendar/i, `${day}T18:30 ${day}T20:00`);
+    picture('9-calendar-undone');
+    return { ok: asked && dentist && seen.every((x) => x[2] === true), detail: { asked, dentist, seen } };
+  });
   pages();
+  // 10. the number pad open, the phone locked, the last set done and the workout finished without unlocking, and then a new one
+  step('locked with the number pad open: Done and then Finish on the card end the workout, and the next one starts clean', () => {
+    toTabs('Train');
+    tap(/^Push$/, { scroll: true });
+    if (!find('Log set', 8)) tap('Start', { scroll: true });
+    for (let i = 0; i < 12; i++) { const n = count(); if (!n || n[0] >= n[1] - 1) break; logSet(); }
+    const before = count();
+    tap(/^Change the numbers/, { sec: 60 }); // the big numbers, or the line under the clock when the rest is over
+    sleep(2000);
+    const pad = !!find('Delete', 8);
+    picture('10-number-pad');
+    sleep(8000); // the card takes no second Done sooner
+    const lock = () => { sh('input keyevent KEYCODE_SLEEP'); sleep(1500); sh('input keyevent KEYCODE_WAKEUP'); sleep(1500); };
+    lock();
+    const done = onCard(/^done$/i);
+    sleep(4000);
+    lock();
+    picture('10-finish-on-the-lock-screen');
+    const locked = isLocked(), finish = onCard(/^finish$/i);
+    sleep(2000);
+    picture('10-saved');
+    sh('wm dismiss-keyguard');
+    sleep(1500);
+    toTabs('Train');
+    const over = dayFile('after-lock-finish').records.filter((r) => r.kind === 'session' && !r.deleted && (r.state === 'active' || r.state === 'paused')).length === 0;
+    tap('Empty workout', { scroll: true });
+    const fresh = !!find('Add exercise', 20) || !!find(/Add your first exercise|Add an exercise/, 5), padGone = !pick(nodes(), 'Delete');
+    picture('10-new-workout');
+    return { ok: pad && done && locked && finish && over && fresh && padGone, detail: { before, pad, done, locked, finish, over, fresh, padGone, shows: words().slice(0, 20) } };
+  });
   bad.push(...crashes());
   check('thursday: no crash and no freeze the whole day', !bad.length && !!appPid(), bad);
 }

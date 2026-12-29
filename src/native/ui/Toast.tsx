@@ -2,8 +2,9 @@
 // in on the quick spring, stays four seconds (ten with Undo, so there is time to reach it), and sinks away; a new note
 // replaces it in place. Swipe it down to let it go early. A sheet that opens after it (Change a food, the number pad) has
 // its own buttons there, so the note sinks away: a plain one is over, one with Undo comes back when the sheet has closed.
-import { useEffect } from 'react';
-import { Text } from 'react-native';
+// Its time doesn't run while he isn't looking (the phone put down, another app): back within ten minutes it stands its whole time.
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Text } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -14,6 +15,8 @@ import { useCoachOpen } from '../coach/open';
 import { dropToast, useNav } from '../nav';
 import { Press } from './Press';
 import { SIZE, TYPE, useBarLook } from './theme';
+
+const AWAY_MS = 10 * 60_000;
 
 export function Toast() {
   const { note, tab, stack, sheet, dock, mini, foot, cover } = useNav();
@@ -42,11 +45,19 @@ function Note({ id, text, undo, action, ms, waits, under, above }: { id: number;
   }, [under]); // eslint-disable-line react-hooks/exhaustive-deps
   // the Coach covers it: a save that failed waits, and its time starts when he can see it (Codex, 13 Dec)
   const hidden = useCoachOpen() !== false && waits;
+  const [away, setAway] = useState(AppState.currentState === 'background'), left = useRef(0);
   useEffect(() => {
-    if (ms === null || hidden || under) return;
+    const sub = AppState.addEventListener('change', (a) => {
+      if (a === 'background') { left.current = Date.now(); setAway(true); }
+      else if (a === 'active') { setAway(false); if (ms !== null && left.current && Date.now() - left.current > AWAY_MS) leave(); }
+    });
+    return () => sub.remove();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (ms === null || hidden || under || away) return;
     const t = setTimeout(leave, ms);
     return () => clearTimeout(t);
-  }, [hidden, under]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hidden, under, away]); // eslint-disable-line react-hooks/exhaustive-deps
   const pan = usePanGesture({
     activeOffsetY: 6,
     onUpdate: (e) => { 'worklet'; drag.value = Math.max(0, e.translationY); },

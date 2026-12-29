@@ -16,6 +16,8 @@ class CoreReceiver : BroadcastReceiver() {
         val rev = intent.getLongExtra("rev", -1)
         val action = intent.getStringExtra("action") ?: return
         if (action == "done" && tooSoon(workoutId)) { Core.log(context, "button done (rev $rev): too soon after the last press, left out"); return }
+        // Finish stands where the last set's Done just was: a tap that bounces there must not end the workout
+        if (action == "finish" && within(done, workoutId, 3_000)) { Core.log(context, "button finish (rev $rev): too soon after the last set, left out"); return }
         val (command, params) = when (action) {
           "done" -> "set.done" to JSONObject().put("setId", intent.getStringExtra("setId"))
           "add30" -> "rest.add" to JSONObject().put("sec", 30)
@@ -39,6 +41,7 @@ class CoreReceiver : BroadcastReceiver() {
         Core.repair(context, "button")
       }
       ALERT_GONE -> Ring.gone(context, intent.getStringExtra("key") ?: return)
+      ALMOST -> Almost.fired(context)
       TRAIN -> Remind.fired(context)
       ASKED -> Asked.fired(context)
       ASKED_DONE -> Asked.done(context, intent.getStringExtra("id") ?: return)
@@ -62,14 +65,13 @@ class CoreReceiver : BroadcastReceiver() {
     /** Nobody does a set in eight seconds, but a card redrawn after a press has a new Done where the finger still is: a restless finger
      *  on the OnePlus logged seven sets in ten seconds (23 Dec). Skip in between says the next set really was that quick. Resume leaves
      *  its place to Done, so a second tap on it is a second too soon; after any other button only the same tap, bouncing, is. */
-    private fun tooSoon(workoutId: String): Boolean {
-      fun within(p: Press?, ms: Long) = p != null && p.workoutId == workoutId && Core.mono() - p.at in 0 until ms
-      return within(done, 8_000) || within(pressed, if (pressed?.action == "resume") 1_000 else 300)
-    }
+    private fun tooSoon(workoutId: String) = within(done, workoutId, 8_000) || within(pressed, workoutId, if (pressed?.action == "resume") 1_000 else 300)
+    private fun within(p: Press?, workoutId: String, ms: Long) = p != null && p.workoutId == workoutId && Core.mono() - p.at in 0 until ms
     private fun revision(context: Context) = Core.store(context).state()?.optLong("rev")
 
     const val BUTTON = "dev.aven2.core.BUTTON"
     const val ALARM = "dev.aven2.core.ALARM"
+    const val ALMOST = "dev.aven2.core.ALMOST"
     const val TRAIN = "dev.aven2.core.TRAIN"
     const val ASKED = "dev.aven2.core.ASKED"
     const val ASKED_DONE = "dev.aven2.core.ASKED_DONE"

@@ -2,6 +2,7 @@ package dev.aven2.core
 
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -64,8 +65,9 @@ object Asked {
     s.setMeta(LIST, o.getJSONArray("list").takeIf { it.length() > 0 }?.toString())
     val entries = list(s); val there = (entries.map { base(it.id) } + afters(s).map { it.getString("id") }).toSet()
     val now = now(); val said = said(s)
-    // the hour more he asked for goes with its reminder
-    val waits = waits(s).filter { base(it.id) in there }
+    // the hour more he asked for goes with its reminder; one Aven has taken in is on its list now
+    val took = o.optJSONArray("took").let { a -> (0 until (a?.length() ?: 0)).map { a!!.getString(it) } }.toSet()
+    val waits = waits(s).filter { base(it.id) in there && it.id !in took }
     keep(s, waits)
     say(s, entries.filter { e -> e.time <= now && !said.has(e.key) && waits.none { it.key == e.key } && !(base(e.id) in waited && e.time > now.minusHours(AFTER_H)) })
     // taken off, or at another time now: its card goes too
@@ -108,7 +110,10 @@ object Asked {
     keep(s, waits(s) + Entry("${base(id)}@more:$at", at, title, true))
     done(context, id)
     check(context)
+    context.sendBroadcast(Intent(Core.SAVED).setPackage(context.packageName))
   }
+  /** What waits here because of "In an hour", for Aven to put on its list. */
+  fun later(context: Context) = JSONArray(waits(Core.store(context)).filter { it.more }.map { it.json() })
   fun done(context: Context, id: String) = manager(context).cancel(base(id), Surfaces.ASKED)
 
   /** The alarm went off, so it is no longer set. */

@@ -70,7 +70,11 @@ class CorePhoneTest {
   /** What Android 16 leaves our folded layout on a phone 411 dp wide, between the icon and the arrow (emulator, 23 Dec). */
   private val CARD_WIDTH = 271
 
-  private fun alarms() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+  private fun every() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+  private fun isAlmost(a: ShadowAlarmManager.ScheduledAlarm) = shadowOf(a.operation).savedIntent.action == CoreReceiver.ALMOST
+  /** All but the one ten seconds before a rest's end, which has its own tests. */
+  private fun alarms() = every().filterNot { isAlmost(it) }
+  private fun almost() = every().filter { isAlmost(it) }
   private fun alert(): Notification? = shadowOf(notifications).getNotification(Surfaces.ALERT)
   private fun shown(): Notification? = shadowOf(notifications).getNotification(Surfaces.WORKOUT)
   private fun settle() = shadowOf(Looper.getMainLooper()).idle()
@@ -106,7 +110,7 @@ class CorePhoneTest {
   /** The next alarm goes off when its time comes. */
   private fun alarm(lateMs: Long = 0) {
     pass(Rules.num(rest()!!.get("endsAtMono"))!!.toLong() - Core.mono() + lateMs)
-    alarms().toList().forEach { app.getSystemService(AlarmManager::class.java).cancel(it.operation!!) } // spent
+    every().toList().forEach { app.getSystemService(AlarmManager::class.java).cancel(it.operation!!) } // spent
     CoreReceiver().onReceive(app, Intent(CoreReceiver.ALARM).putExtra("ticket", rest()!!.getString("ticket")))
     settle()
   }
@@ -128,14 +132,14 @@ class CorePhoneTest {
     for ((type, field) in listOf(Core::class.java to "store", WorkoutService::class.java to "instance")) type.getDeclaredField(field).apply { isAccessible = true }.let { f ->
       (f.get(null) as? Store)?.close(); f.set(null, null)
     }
-    for (o in listOf(Remind, Asked)) (o.javaClass.getDeclaredField("alarm").apply { isAccessible = true }.get(null) as OnTheMinute).spent()
+    for (o in listOf(Remind, Asked, Almost)) (o.javaClass.getDeclaredField("alarm").apply { isAccessible = true }.get(null) as OnTheMinute).spent()
     Ring::class.java.getDeclaredField("up").apply { isAccessible = true }.set(null, null)
     Ring::class.java.getDeclaredField("seen").apply { isAccessible = true }.setBoolean(null, false)
     for (f in listOf("pressed", "done")) CoreReceiver::class.java.getDeclaredField(f).apply { isAccessible = true }.set(null, null)
   }
   private fun restart(offForMs: Long) {
     die()
-    alarms().toList().forEach { app.getSystemService(AlarmManager::class.java).cancel(it.operation!!) }
+    every().toList().forEach { app.getSystemService(AlarmManager::class.java).cancel(it.operation!!) }
     notifications.cancelAll()
     // the time since boot starts again; the pretend one can't go back, so the ordinary clock is set to match
     pass(offForMs)
@@ -213,7 +217,7 @@ class CorePhoneTest {
   /** The phone sleeps until then, and the alarm goes off. */
   private fun sleep(until: LocalDateTime, lateMs: Long = 0, alarm: String = CoreReceiver.TRAIN) {
     pass(ms(until) - Core.wall() + lateMs)
-    alarms().toList().forEach { app.getSystemService(AlarmManager::class.java).cancel(it.operation!!) }
+    every().toList().forEach { app.getSystemService(AlarmManager::class.java).cancel(it.operation!!) }
     CoreReceiver().onReceive(app, Intent(alarm)); settle()
   }
 
@@ -308,6 +312,20 @@ class CorePhoneTest {
     val six = at(60); assertEquals(listOf(ms(six)), alarms().map { it.triggerAtTime })
     die(); ask(asks("a", five)); wake(six); assertEquals("Buy skyr", title(card("a")!!))
     tapOn("a", "In an hour"); ask(); assertEquals(0, alarms().size); wake(at(60)); assertNull(card("a"))
+  }
+
+  @Test fun `in an hour, taken in by Aven, comes once and can be deleted there`() {
+    val five = at(10); ask(asks("a", five)); wake(five); tapOn("a", "In an hour"); val six = at(60)
+    val wait = provider.call("later", null, null)!!.getString("json")!!.let { JSONArray(it) }.getJSONObject(0); assertEquals(six.toString(), wait.getString("at"))
+    fun takes(vararg list: JSONObject) { provider.call("asked", JSONObject().put("lang", "en").put("list", JSONArray(list.toList())).put("took", JSONArray().put(wait.getString("id"))).toString(), null); settle() }
+    takes(asks("a", six)); assertEquals(listOf(ms(six)), alarms().map { it.triggerAtTime }); assertEquals("[]", provider.call("later", null, null)!!.getString("json"))
+    wake(six); assertNotNull(card("a")); tapOn("a", "Done"); call("look"); assertNull("once", card("a")); assertEquals(0, alarms().size)
+  }
+
+  @Test fun `a reminder stands aside while the phone's clock is asked, and is on the minute again after`() {
+    val then = at(30); ask(asks("a", then)); assertNotNull(alarms().single().alarmClockInfo)
+    provider.call("aside", "1", null); settle(); assertEquals(ms(then), alarms().single().triggerAtTime); assertNull(alarms().single().alarmClockInfo)
+    provider.call("aside", "0", null); settle(); assertEquals(ms(then), alarms().single().triggerAtTime); assertNotNull(alarms().single().alarmClockInfo)
   }
 
   @Test fun `made 6 instead of 5, it comes at 6, and the card that is up goes`() {
@@ -658,7 +676,7 @@ class CorePhoneTest {
     pass(30_000); lock(); assertLockedCard("Rest 01:30 · Bench press", "Done", "+30", "Skip")
     tap(shown()!!, "Skip"); assertLockedCard("Bench press", "Done")
     tap(shown()!!, "Done"); tap(shown()!!, "Skip"); tap(shown()!!, "Done"); tap(shown()!!, "Skip"); assertLockedCard("Cable row", "Done"); assertEquals("Set 1 · 70 kg × 10", folded(shown()!!)[1])
-    tap(shown()!!, "Done"); assertEquals("nothing left to do from here", "Every set is done", title(shown()!!))
+    tap(shown()!!, "Done"); assertLockedCard("Every set is done", "Finish")
     s.destroy()
   }
 
@@ -711,8 +729,8 @@ class CorePhoneTest {
 
   @Test fun `in Aven, no notification over the screen`() {
     adopt(); val s = service(); tap(shown()!!, "Done")
-    inAven(true); alarm()
-    assertNull(alert()); assertEquals("settled", rest()!!.getString("phase"))
+    inAven(true); vibrator.cancel(); alarm()
+    assertNull(alert()); assertEquals("settled", rest()!!.getString("phase")); assertTrue("felt, not only heard", shadowOf(vibrator).isVibrating)
     s.destroy()
   }
 
@@ -735,6 +753,74 @@ class CorePhoneTest {
     notifications.getNotificationChannel(Surfaces.CH_ALERT).importance = NotificationManager.IMPORTANCE_NONE
     app.getSystemService(AudioManager::class.java).ringerMode = AudioManager.RINGER_MODE_SILENT; alarm()
     assertNull(alert()); assertFalse(shadowOf(vibrator).isVibrating)
+    s.destroy()
+  }
+
+  // ── ten seconds left ──
+
+  /** Its alarm goes off, this much late. */
+  private fun soon(lateMs: Long = 0) {
+    val a = almost().single(); val pi = a.operation!!
+    pass(a.alarmClockInfo!!.triggerTime - Core.wall() + lateMs); vibrator.cancel()
+    app.getSystemService(AlarmManager::class.java).cancel(pi)
+    CoreReceiver().onReceive(app, shadowOf(pi).savedIntent); settle()
+  }
+  private fun buzzes() = shadowOf(vibrator).isVibrating
+
+  @Test fun `one, two, three, four, told apart in a pocket by counting`() =
+    assertEquals(listOf(1, 2, 3, 3, 4), listOf(Surfaces.SET_BUZZ, Surfaces.ALMOST_BUZZ, Surfaces.REST_BUZZ, Surfaces.GO_BUZZ, Surfaces.AGAIN_BUZZ).map { it.size / 2 })
+
+  @Test fun `ten seconds before a rest ends it buzzes, once, with nothing to see, and again when the rest is made longer`() {
+    adopt(); val s = service(); tap(shown()!!, "Done")
+    assertEquals(ends() - 10_000, almost().single().alarmClockInfo!!.triggerTime); soon()
+    assertTrue(buzzes()); assertNull(alert()); assertEquals("running", rest()!!.getString("phase")); assertEquals(0, almost().size)
+    vibrator.cancel(); Core.repair(app, "app"); settle(); assertFalse(buzzes())
+    tap(shown()!!, "+30"); assertEquals(ends() - 10_000, almost().single().alarmClockInfo!!.triggerTime); soon(); assertTrue(buzzes())
+    alarm(); assertEquals("Rest over", title(alert()!!)); assertEquals(0, almost().size)
+    s.destroy()
+  }
+
+  @Test fun `skipped, paused or finished, there is nothing left to say`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); assertEquals(1, almost().size)
+    tap(shown()!!, "Skip"); assertEquals(0, almost().size)
+    tap(shown()!!, "Done"); assertEquals(1, almost().size)
+    call("tell", JSONObject().put("requestId", "p1").put("command", "workout.pause").put("source", "screen").put("workoutId", "w1").put("forRev", state().getLong("rev")).put("params", JSONObject())); settle()
+    assertEquals(0, almost().size)
+    tap(shown()!!, "Resume"); assertEquals(ends() - 10_000, almost().single().alarmClockInfo!!.triggerTime)
+    s.destroy()
+  }
+
+  @Test fun `a rest under half a minute has only its end`() {
+    adopt(sets = push().also { a -> (0 until a.length()).forEach { a.getJSONObject(it).put("restSec", 20) } }); val s = service()
+    tap(shown()!!, "Done"); assertEquals(0, almost().size); assertEquals(1, alarms().size)
+    s.destroy()
+  }
+
+  @Test fun `new numbers for the next set in those ten seconds don't say it again`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); soon(); vibrator.cancel(); pass(1_000)
+    val r = rest()!!
+    adopt(forRev = state().getLong("rev"), sets = JSONArray(state().getJSONArray("sets").toString()).also { it.getJSONObject(1).getJSONObject("plan").put("kg", 77.5) }) {
+      put("rest", JSONObject().put("afterSetId", r.getString("afterSetId")).put("totalSec", r.get("totalSec")).put("endsAtWall", r.get("endsAtWall")))
+    }
+    assertEquals("Set 1 · 77.5 kg × 8", text(shown()!!)); assertFalse(buzzes()); assertEquals(0, almost().size)
+    s.destroy()
+  }
+
+  @Test fun `the same in Aven and on silent, but not when he switched Rest over off, nor right on top of it`() {
+    adopt(); val s = service(); tap(shown()!!, "Done"); inAven(true); soon(); assertTrue(buzzes()); inAven(false)
+    app.getSystemService(AudioManager::class.java).ringerMode = AudioManager.RINGER_MODE_SILENT
+    tap(shown()!!, "+30"); soon(); assertTrue(buzzes())
+    tap(shown()!!, "+30"); soon(lateMs = 7_000); assertFalse("three seconds before Rest over", buzzes())
+    notifications.getNotificationChannel(Surfaces.CH_ALERT).importance = NotificationManager.IMPORTANCE_NONE
+    tap(shown()!!, "+30"); soon(); assertFalse(buzzes())
+    s.destroy()
+  }
+
+  @Test fun `with no exact alarm the service's own timer says it`() {
+    ShadowAlarmManager.setCanScheduleExactAlarms(false)
+    adopt(); val s = service(); tap(shown()!!, "Done")
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(108)); assertNull(Core.store(app).meta("almost"))
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4)); assertNotNull(Core.store(app).meta("almost"))
     s.destroy()
   }
 
@@ -840,6 +926,17 @@ class CorePhoneTest {
     assertEquals(600_000L, untilAlarm()); wake()
     assertEquals("Every set is done", title(alert()!!)); assertEquals("Finish the workout?", text(alert()!!)); assertEquals(listOf("Finish"), labels(alert()!!)); assertEquals(0, alarms().size)
     s.destroy()
+  }
+
+  @Test fun `the last set done, the workout's own card has Finish at once, on the locked phone in sight, and a bounce of Done isn't one`() {
+    adopt(sets = JSONArray().put(set("s1", "x0", "Bench press"))); val s = service(); lock(); tap(shown()!!, "Done")
+    assertEquals(listOf("Finish"), labels(shown()!!)); assertLockedCard("Every set is done", "Finish")
+    tap(shown()!!, "Finish"); assertEquals("a second after the last Done", "running", state().getString("status"))
+    pass(3_000); tap(shown()!!, "Finish"); assertEquals("finished", state().getString("status")); assertNull(alert()); assertEquals(0, alarms().size)
+    s.destroy()
+    // and the next workout has its own card and its own first set
+    adopt("w2"); val t = service(); assertEquals("Bench press", title(shown()!!)); assertTrue("Done" in labels(shown()!!))
+    t.destroy()
   }
 
   @Test fun `paused, it leaves him alone`() {

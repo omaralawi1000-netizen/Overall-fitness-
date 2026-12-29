@@ -108,6 +108,7 @@ object Core {
     if (d.state.getLong("rev") != before?.optLong("rev")) Ring.clear(context) // the alert's button was for the workout as it was
     if (command == "workout.finish" && effect.optString("ended") == "finished") safely("after the workout") { Asked.finished(context, d.state.getString("workoutId")) }
     safely("a reminder") { remind(context) }
+    safely("rest almost over") { Almost.check(context) }
     safely("time to train") { Remind.check(context) }
     safely("a reminder of his") { Asked.check(context) }
     WorkoutService.sync(context)
@@ -256,6 +257,7 @@ object Core {
       is Rules.Repair.Quiet -> alert(context, r.ticket, state!!.getString("workoutId"), lateMs)
     }
     safely("a reminder") { remind(context) }
+    safely("rest almost over") { Almost.check(context) }
     safely("time to train") { Remind.check(context) }
     safely("a reminder of his") { Asked.check(context) }
     WorkoutService.sync(context)

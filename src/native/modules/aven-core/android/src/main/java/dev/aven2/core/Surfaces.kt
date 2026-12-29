@@ -45,8 +45,13 @@ object Surfaces {
   const val CH_ASKED = "aven.reminders"
   fun channel(step: Int) = if (step == Nudge.OVER) CH_ALERT else CH_AGAIN
 
+  /** The three of a rest count one, two, three, so a pocket is enough: a set counted, ten seconds left, go. */
+  val SET_BUZZ = longArrayOf(0, 45)
+  val ALMOST_BUZZ = longArrayOf(0, 90, 110, 90)
   /** Rest over, long enough to feel through a pocket (old Aven's own pattern). */
   val REST_BUZZ = longArrayOf(0, 400, 120, 400, 120, 700)
+  /** The same three, shorter, for the phone that is on and showing Aven: often in his hand. */
+  val GO_BUZZ = longArrayOf(0, 140, 90, 140, 90, 260)
   /** A missed one, longer: four slow ones. */
   val AGAIN_BUZZ = longArrayOf(0, 700, 200, 700, 200, 700, 200, 1000)
 
@@ -183,7 +188,10 @@ object Surfaces {
     val paused = state.opt("paused") == true
     val resting = !paused && rest?.getString("phase") == "running"
     val step = Core.nudged(context, state)
+    // nothing left to do but finish: the button is there at once, not first when the reminder asks ten minutes later
+    val all = next == null && Rules.setsOf(state).isNotEmpty()
     val buttons = if (paused) listOf(button(context, state, "resume", Words.of(lang, "resume")))
+      else if (all) listOf(button(context, state, "finish", Words.of(lang, "finish")))
       else listOfNotNull(next?.let { done(context, state, it) }) + if (resting) listOf(button(context, state, "add30", "+30"), button(context, state, "skip", Words.of(lang, "skip"))) else late(context, state, step)
     buttons.forEach { b.addAction(it) }
     if (next != null && !Ring.unlocked(context)) {
@@ -196,6 +204,7 @@ object Surfaces {
       }
       return inSight(context, ownMoment(b), title, Words.set(state, next), buttons.first(), rest.takeIf { !paused })
     }
+    if (all && !paused && !Ring.unlocked(context)) return inSight(context, ownMoment(b), Words.nothingNext(state), state.getString("title"), buttons.first(), null)
     // one line for both on a OnePlus, whose opened live bar has no other place for the set
     val small = { word: String -> Words.of(lang, word) + if (next != null && onePlus() && live(context)) " · ${Words.set(state, next)}" else "" }
     if (paused) b.setSubText(Words.of(lang, "paused"))
