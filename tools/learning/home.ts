@@ -3,7 +3,8 @@
  * time for one thing, and each rule has said beforehand what stands in the top spot. Nobody real is in here.
  *   npx rolldown tools/learning/home.ts -p node -o /tmp/home.mjs && FROM=1000 node /tmp/home.mjs 300
  * What people open for is made up too: it shows which rule is better, not how good it will be. FROM: other people than the ones the rules
- * were tried on. WEEK=1 prints two weeks of the lives at the bottom, opening by opening.
+ * were tried on. WEEK=1 prints two weeks of the lives at the bottom, opening by opening. A rule knows only what a phone knows: when they
+ * got up from the watch, or from the first opening; when they eat from what they logged. TRUTH=1 tells it both.
  */
 import { rng } from '../../tests/parse/gen/grammar';
 
@@ -75,6 +76,13 @@ const LIVES: Record<string, Life> = {
     look: { sleep: 0, weigh: 0.9, meal: 0.9, before: 0, at: 0.9, after: 0.2, evening: { food: 0.6, weight: 0.15 } }, own: [], idle: 0.3, taste: ['weight', 'food', 'week', 'steps', 'sleep', 'heart'], taps: 0.3 },
 };
 
+/** The day as the phone sees it. */
+function known(day: Day, past: { day: Day; woke: number }[], watch: boolean): Day {
+  const woke = watch && day.sleepNew ? day.woke : (day.opens[0]?.h ?? day.woke) - 0.3;
+  const meals = day.meals.map((m, i) => { const at = past.flatMap((d) => d.day.meals[i].logged === undefined ? [] : [d.day.meals[i].logged! - d.woke]).slice(-14); return { logged: m.logged, usual: at.length >= 4 ? woke + at.reduce((a, b) => a + b, 0) / at.length : -99 }; });
+  return { ...day, woke, meals };
+}
+
 // ── the rules: what stands in the top spot, best first ──
 interface Seen { day: Day; past: { day: Day; o: Open }[]; today: Open[]; h: number; gym: boolean; person: Person }
 type Rule = (s: Seen) => W[];
@@ -110,11 +118,12 @@ const RULES: [string, Rule][] = [
 /** `trade`: the needed one and the one on top change places; `sort`: all of them in order of how likely, which moves the others too */
 interface Score { n: number; hit: number; early: number; en: number; late: number; ln: number; moved: number; idle: number; gone: number }
 function play(p: Person, rule: Rule, sort = false, show = false): Score {
-  const s: Score = { n: 0, hit: 0, early: 0, en: 0, late: 0, ln: 0, moved: 0, idle: 0, gone: 0 }, past: Seen['past'] = [], base = [...p.has];
+  const s: Score = { n: 0, hit: 0, early: 0, en: 0, late: 0, ln: 0, moved: 0, idle: 0, gone: 0 }, past: Seen['past'] = [], base = [...p.has], gone: { day: Day; woke: number }[] = [];
   let top: W = base[0], last = -9; const place = new Map<W, number>();
-  p.days.forEach((day, n) => {
-    const today: Open[] = [];
-    for (const o of day.opens) {
+  p.days.forEach((true_, n) => {
+    const today: Open[] = [], day = process.env.TRUTH ? true_ : known(true_, gone, p.watch);
+    gone.push({ day: true_, woke: day.woke });
+    for (const o of true_.opens) {
       const order = [...new Set([...rule({ day, past, today, h: o.h, gym: o.gym, person: p }), ...base])].filter((w) => p.has.includes(w));
       // the same picture for whoever comes back within ten minutes, unless something was logged meanwhile
       const t = n * 24 + o.h, still = t - last < 1 / 6 && !today.at(-1)?.trace, was = top; if (!still) top = order[0];
