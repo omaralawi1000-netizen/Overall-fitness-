@@ -269,7 +269,9 @@ function HomeOf({ isNew }: { isNew: boolean }) {
       toast(text, () => { undoIt(); held.current = p; dayChanged(); }, say('Undo', 'Fortryd'), { key: p.id });
     };
     openMenu({
-      title: say('Why it says this', 'Derfor siger den det'), note: [w.brief, w.more, w.why].filter(Boolean).join('\n\n'),
+      // with a brief it is the rest of what the Coach says, and the reason is its last line
+      title: w.brief ? say('Your Coach', 'Din Coach') : say('Why it says this', 'Derfor siger den det'),
+      note: [w.brief, w.more, w.brief && w.why ? `${say('Why it says this', 'Derfor siger den det')}: ${w.why}` : w.why].filter(Boolean).join('\n\n'),
       items: [
         { label: say('Talk about it', 'Tal om det'), onPress: () => openCoach(w.line) },
         { label: say('Not this again', 'Ikke det her igen'), onPress: no('again', say('It won’t say that again', 'Det siger den ikke igen')) },

@@ -1163,7 +1163,7 @@ function thursday() {
     const key = !!find(/^It needs your Claude key/, 10);
     picture('9b-coach-home-on');
     toTabs('Home');
-    const line = 'Push is done and you weigh {weight}. Rest well.', page = { from: '05:00', to: '04:00', until: '', line, more: 'Every set you planned is in. Legs come next, so an early night pays off.', number: '', button: '', top: '', about: 'your training', why: 'You finished Push today, and your newest weigh-in is {weight}.' };
+    const line = 'Push is done and you weigh {weight}. Rest well.', page = { from: '05:00', to: '04:00', until: '', line, brief: 'Every set you planned is in. Legs come next, so an early night pays off more than one more snack does. If the shoulders feel stiff tomorrow, start with the light sets and take your time.', more: '', number: '', button: '', top: '', about: 'your training', why: 'You finished Push today, and your newest weigh-in is {weight}.' };
     writeFileSync(join(RUN, 'home.json'), JSON.stringify({ pages: [page], quiet: false, notebook: ['Trains Push on Thursdays and likes it short.'] }));
     push(join(RUN, 'home.json'), 'home.json');
     const wrote = ask('home', 'home.json'), said = /^Push is done and you weigh \d[\d.]* kg\. Rest well\.$/;
@@ -1171,7 +1171,7 @@ function thursday() {
     const there = !!find(said, 20);
     picture('9b-the-line');
     tap(said);
-    const why = !!find('Why it says this', 15), all = ['Talk about it', 'Not this again', 'Nothing more about your training', 'That’s wrong'].filter((w) => !find(w, 3));
+    const why = !!find('Your Coach', 15) && !!find(/Why it says this: You finished Push today/, 5), all = ['Talk about it', 'Not this again', 'Nothing more about your training', 'That’s wrong'].filter((w) => !find(w, 3));
     picture('9b-why-it-says-this');
     tap('Not this again');
     picture('9b-not-this-again');
