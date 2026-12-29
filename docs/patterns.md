@@ -12,8 +12,8 @@ without). That is hardly chance, but it may not be the reason. Want to test it? 
 eight weeks, because lifts go up and down by themselves too, but you hear along the way how it looks."
 
 ## What it looks at
-How a day's lifts went: each lift's best set against the line between the same lift's nearest sessions before and after
-(`offTheLine`, shared with `sleepAndLifts`), averaged over the day. So getting stronger is not taken for something else. The newest two sessions of a lift don't count yet.
+How a day's lifts went: each set of a lift, the first against first sets and the second against second ones, held against the line between the same lift's nearest sessions before and after
+(`offTheLine`, shared with `sleepAndLifts`), averaged over the day. (Until 29 Dec it was the best set. Somebody who repeats the same top set shows a good day only in the sets after it.) So getting stronger is not taken for something else. The newest two sessions of a lift don't count yet.
 
 | Question | Known only when |
 |---|---|
@@ -24,10 +24,12 @@ How a day's lifts went: each lift's best set against the line between the same l
 | Food or nothing before | food is logged, or the day is marked as whole and has none before |
 | How much they ate the day before | that day is marked as whole |
 | Nothing trained the day before | always; it says "no training logged" |
-| The time of day | the workout has a time |
+| The time of day | the workout has a time. Asked also when they mostly train at one time and only now and then at another |
 
-- **Not logged is unknown, never zero.** A time they said counts. Food without one, put on another day or told together with other meals in one go, has no time, so that day says nothing about food before training.
-- **Where the line goes** (6½ or 7 hours, 40 or 60 g) follows from what splits their days most evenly, never from how the lifts went.
+- **Not logged is unknown, never zero.** A time they said counts. Food without one, put on another day or told together with other meals in one go, has no time. That day then says nothing about how much or how long ago; a meal that is sure still counts as "ate" and as that food. Old Aven kept only when something was written down, so its food goes by the same rules.
+- **Where the line goes** (6½ or 7 hours, 40 or 60 g) is, among the lines with two sides that really differ, the one that splits their days most evenly, never from how the lifts went.
+- **What is missing is said as it is:** the Coach knows whether too few nights are known, too few meals have a time, the days aren't marked as whole, or it is nearly always the same. Not just "too few days".
+- **A very short night** counts when they get up that early more often ([health.md](health.md)). Before 29 Dec most real early mornings were taken for a watch that stopped, and those are the shortest nights.
 - **Never said:** that less sleep, less food the day before or no day off would be better.
 
 ## How it stays honest
@@ -53,21 +55,30 @@ Counted 29 Dec on made-up people who train three or four times a week for 13 mon
 
 | 200 people with no pattern at all | Told of one in a whole year |
 |---|---|
-| an ordinary log | 8 (4 in 100) |
-| nearly everything logged | 9 (4.5 in 100) |
+| an ordinary log (600 people) | 23 (4 in 100) |
+| nearly everything logged | 8 (4 in 100) |
 | form and habits both swing by the week | 10 (5 in 100) |
+| the same top set for weeks (800 people) | 25 (3 in 100) |
+| one workout in five in the morning | 6 (3 in 100) |
+| mornings with a set less of everything | 7 (3.5 in 100) |
 
 | 100 people with a real one | Found within the year | Told of a wrong one |
 |---|---|---|
-| an hour more sleep gives 2 % | 88, half of them within 6 looks | 2 |
-| the same, only 4 in 10 nights known | 68 | 2 |
+| an hour more sleep gives 2 % | 88 | 1 |
+| the same, only 4 in 10 nights known | 74 | 4 |
+| the same, with the same top set for weeks | 89 (69 by the best set) | 5 |
 | an hour more sleep gives 1 % | 30 | 1 |
-| 40 g more carbs gives 3 % | 100 | 0 |
-| oats before give 4 % | 76 | 0 |
-| the same, only a third of the meals logged | 42 | 2 |
+| 40 g more carbs gives 3 % | 95 | 1 |
+| the same, with the same top set for weeks | 95 (72 by the best set) | 3 |
+| oats before give 4 % | 64 | 0 |
+| the same, with the same top set for weeks | 67 (37 by the best set) | 1 |
+| oats, only a third of the meals logged | 42 | 1 |
+| mornings are 4 % better, one workout in five | 100 (never asked before) | 1 |
 | training the day before costs 4 % | 61; most of the others hardly ever train two days in a row | 0 |
 
-- **Hard weeks that take sleep, food and form at once** (200 people): 21 were told of a pattern, mostly sleep. It really goes together there, but it isn't the reason. That is what the careful words and the test are for.
+"Found" means the right question, or carbs for a food and the other way round.
+
+- **Hard weeks that take sleep, food and form at once** (200 people): 20 were told of a pattern, mostly sleep. It really goes together there, but it isn't the reason. That is what the careful words and the test are for.
 - **How long until it says something** (100 people each, from the first day they log, of those it was found for): half within 29 weeks for sleep at 2 % an hour, carbs at 3 % and oats at 4 %; 41 to 45 weeks with a thin log. At 26 weeks it had found 35, 45 and 25 in 100. Somebody who brings a year of old data along starts with that year.
 - **The test, as it runs in the app** (oats before every other workout, 400 people with nothing there, 200 for each real one):
 
@@ -75,12 +86,16 @@ Counted 29 Dec on made-up people who train three or four times a week for 13 mon
 |---|---|---|---|---|
 | a real 4 % | 95 | 89 | 0 | 5 |
 | a real 2 % | 62 | 37 | 11 | 27 |
-| nothing there | 6 | 2 | 73 | 21 |
+| nothing there | 6 | 2 | 72 | 21 |
+| a real 4 %, with the same top set for weeks | 92 | 79 | 1 | 7 |
 
 - **Why not shorter:** the newest two sessions of a lift have no later ones to be held against, so after three weeks there are about 4 days to compare, after four 7. At four weeks only 31 to 34 in 100 had enough days at all, and a real 4 % was clear for 26 in 100.
-- These are made-up people. Real logs are messier, so expect it to find less. It has not run on Omar's own data yet.
+- These are made-up people. Real logs are messier, so expect it to find less.
 
-Count the first two tables again: `PEOPLE=200 npx vitest run tests/progress/patterns.test.ts` (writes `/tmp/patterns-count.txt`).
+Count some of these again: `PEOPLE=200 npx vitest run tests/progress/patterns.test.ts` (writes `/tmp/patterns-count.txt`).
+
+## Idea, not built
+Much of what it can't tell comes from one thing: nobody knows when the food was eaten. When a day is told in one go, the Coach could ask one short question, only on a day with a workout: "Which of that did you have before training?" Omar decides.
 
 ## Not in it
 Other results than lifting (sleep after a late workout, the weight), and a page with everything it noticed: that is number 5 of

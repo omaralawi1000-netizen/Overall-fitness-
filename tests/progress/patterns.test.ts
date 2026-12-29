@@ -55,10 +55,21 @@ describe('what it looks at', () => {
     for (let seed = 1; seed <= 5; seed++) expect(patterns(read(live({ seed, real: { sleep: -4 }, nights: 0.9 }, END))).found.filter((f) => f.ask.kind === 'night')).toEqual([]);
   });
 
+  it('asks about the time of day also when they mostly train at the same one', () => {
+    const t = read(live({ seed: 2, mornings: 0.2, morning: 5 }, END));
+    expect(patterns(t).found.map((f) => f.ask.kind)).toContain('hour');
+    expect(patterns(read(live({ seed: 2, mornings: 0 }, END))).tooFew).toContainEqual({ kind: 'hour', why: 'same' });
+  });
+
+  it('sees a good day in the later sets of somebody who repeats the same top set', () => {
+    const r = year({ real: { sleep: 2 }, sets: 'steady' }, ['night'], 10);
+    expect(r.hit).toBeGreaterThanOrEqual(0.7);
+  });
+
   it('has nothing to say about somebody who just began', () => {
     const p = patterns(read(live({ seed: 3, days: 40, real: { sleep: 5 } }, END)));
     expect(p.found).toEqual([]);
-    expect(p.tooFew).toContain('night');
+    expect(p.tooFew).toContainEqual({ kind: 'night', why: 'new' });
     expect(patterns(read([])).found).toEqual([]);
   });
 });
@@ -90,6 +101,23 @@ describe('what is not logged is unknown', () => {
     expect(patterns(read([...sleeper, today]))).toBe(p);
     expect(patterns(read(sleeper.slice(0, -400)))).not.toBe(p);
     expect(patterns(read(sleeper))).toEqual(p);
+  });
+  it('old food goes by the same: a day written down in one go, or on another day, has no time', () => {
+    const old = (f: (r: AnyRecord) => number) => people.map((r) => (r.kind === 'food' ? { ...r, source: 'import' as const, at: f(r), createdAt: f(r) } : r));
+    expect(days(old((r) => momentOn(r.day!, { h: 21, min: 40 }, TZ)), { kind: 'carbs', line: 40 })).toEqual([0, 0]);
+    expect(days(old((r) => r.at + 24 * 3600_000), { kind: 'ate' })).toEqual([0, 0]);
+    expect(days(old((r) => r.at), { kind: 'carbs', line: 40 })).toEqual(days(people, { kind: 'carbs', line: 40 }));
+  });
+  it('a meal that is sure is enough for "ate" and for that food, and never for how much', () => {
+    // something else that day, put there afterwards
+    const extra = people.flatMap((r) => (r.kind === 'food' && r.meal === 'snack' ? [r, { ...r, id: `${r.id}x`, name: 'Apple', at: momentOn(r.day!, { h: 15, min: 0 }, TZ), createdAt: r.at + 48 * 3600_000 }] : [r]));
+    expect(days(extra, { kind: 'ate' })[0]).toBe(days(people, { kind: 'ate' })[0]);
+    // had oats: sure. Didn't: not when something else has no time
+    const oats: Ask = { kind: 'food', id: 'oats' }, was = days(people, oats), now = days(extra, oats);
+    expect(was[0]).toBeGreaterThan(5);
+    expect(now[0]).toBeGreaterThan(0);
+    expect(now[1]).toBeLessThan(was[1] / 4);
+    expect(days(extra, { kind: 'carbs', line: 40 })).toEqual([0, 0]);
   });
   it('a food without its carbs says nothing about carbs', () => {
     expect(days(snacks((r) => ({ ...r, nutrients: { kcal: 300 } })), { kind: 'carbs', line: 40 })).toEqual([0, 0]);

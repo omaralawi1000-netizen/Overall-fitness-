@@ -102,6 +102,8 @@ const MIN = 60_000;
 /** A night under `CUT_SHORT_UNDER` that stopped this long before the usual time to wake looks cut short, not slept short. */
 const CUT_SHORT_UNDER = 300;
 const CUT_SHORT_BEFORE = 180;
+/** Unless that is when they get up on such days: twice more within half an hour of it, in the days around it or on the same weekday lately. A watch doesn't stop at the same time again and again. */
+const SAME_WAKE = 30, SAME_WAKES = 2, DAYS_AROUND = 10, SAME_WEEKDAY = 56;
 
 interface Block { start: number; end: number; minutes: number; awakeMin?: number; stages?: Night['stages']; stageList?: SleepStage[]; avgHr?: number; tz: string; own: boolean; samsung: boolean; fromTimes: boolean }
 
@@ -284,9 +286,12 @@ function sleepByDay(records: AnyRecord[], c: HealthClock, from: string, to: stri
   return out;
 }
 
-function cutShort(n: LastNight, wake: number | undefined): boolean {
+function cutShort(n: LastNight, wake: number | undefined, all: Night[]): boolean {
   if (n.state !== 'known' || wake === undefined || n.night.end === undefined || n.night.own || n.night.napsInside) return false;
-  return nightUnder(n.night, CUT_SHORT_UNDER).under === true && turn(clockMin(n.night.end, n.night.tz), wake) >= CUT_SHORT_BEFORE;
+  const up = clockMin(n.night.end, n.night.tz), { day } = n.night;
+  if (nightUnder(n.night, CUT_SHORT_UNDER).under !== true || turn(up, wake) < CUT_SHORT_BEFORE) return false;
+  const again = timedOf(all).filter((o) => { const away = Math.abs(diffDays(o.day, day)); return away > 0 && (away <= DAYS_AROUND || (away <= SAME_WEEKDAY && away % 7 === 0)) && Math.abs(turn(clockMin(o.end, o.tz), up)) <= SAME_WAKE; });
+  return again.length < SAME_WAKES;
 }
 
 const nightsIn = (days: Map<string, LastNight>, from: string, to: string): Night[] =>
@@ -358,7 +363,8 @@ function sleepDays(records: AnyRecord[], c: HealthClock, back: number): { today:
   const days = sleepByDay(records, c, from, ahead ? next : c.today);
   // a few cut-short nights don't move the middle one, so the usual time to wake can come from all of them
   const wake = normalOf(nightsIn(days, from, ahead ? c.today : addDays(c.today, -1)))?.wake;
-  for (const [d, n] of days) if (n.state === 'known' && cutShort(n, wake)) days.set(d, { state: 'partial', recordedMin: n.night.minutes });
+  const all = nightsIn(days, from, next);
+  for (const [d, n] of days) if (n.state === 'known' && cutShort(n, wake, all)) days.set(d, { state: 'partial', recordedMin: n.night.minutes });
   const woke = days.get(next)?.state;
   const today = ahead && (woke === 'known' || woke === 'conflict') ? next : c.today;
   if (today !== next) days.delete(next);

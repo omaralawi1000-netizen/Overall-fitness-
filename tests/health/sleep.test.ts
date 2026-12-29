@@ -93,6 +93,13 @@ describe('records that cannot be the whole truth', () => {
     expect(now([night(TODAY, '23:00', '03:00', { source: 'tap' }), ...usual]).lastNight.state).toBe('known');
   });
 
+  it('believes a very short night when they get up that early more often', () => {
+    const usual = before(12, '23:30', '07:00', 1).filter((_, i) => ![1, 2].includes(i)), early = [2, 3].map((i) => night(addDays(TODAY, -i), '23:30', '03:40'));
+    expect(now([night(TODAY, '23:30', '03:50'), ...early, ...usual]).lastNight).toMatchObject({ state: 'known', night: { minutes: 260 } });
+    const weekly = [7, 14].map((i) => night(addDays(TODAY, -i), '23:30', '03:40')), rest = before(20, '23:30', '07:00').filter((_, i) => ![6, 13].includes(i));
+    expect(now([night(TODAY, '23:30', '03:50'), ...weekly, ...rest]).lastNight.state).toBe('known');
+  });
+
   it('believes two hours when the person said so', () => {
     expect(now([night(TODAY, '02:00', '04:00', { source: 'tap' })]).lastNight).toMatchObject({ state: 'known', night: { minutes: 120 } });
   });

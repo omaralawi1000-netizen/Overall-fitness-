@@ -21,6 +21,10 @@ export interface Person {
   hardWeeks?: boolean;
   /** share of nights the watch has, of workouts with the meal before them logged, and of days logged whole */
   nights?: number; meals?: number; whole?: number;
+  /** `loose`: every set as many reps as they have in them, so the later ones drop. `steady`: the same top set for weeks, eight reps, and what a day does shows in the sets after it */
+  sets?: 'loose' | 'steady';
+  /** trains in the morning only this often, else at five; and how much better that goes */
+  mornings?: number; morning?: number; /** only two sets of each in the morning */ hurry?: boolean;
   /** from this day on they have oats before every other workout */
   trying?: string;
 }
@@ -48,7 +52,7 @@ export function live(p: Person, today: string): AnyRecord[] {
     const slept = Math.max(4, Math.min(10, 7 + sleepy - hard + (wd === 0 || wd === 6 ? 0.5 : 0) + gauss() * 0.9)), trains = daysOf.includes(wd) && r() < 0.88;
     const up = 6.5 + r();
     if (r() < nights) put('sleep', ms(day, up), day, { start: ms(day, up - slept - 0.2), end: ms(day, up), minutes: Math.round(slept * 60), awakeMin: 12 }, 'watch');
-    const hour = evening ? (r() < 0.75 ? 17 + r() : 10 + r()) : r() < 0.6 ? 11 + r() : 16 + r(), log = r() < whole;
+    const early = p.mornings !== undefined && r() < p.mornings, hour = p.mornings !== undefined ? (early ? 9 + r() : 17 + r()) : evening ? (r() < 0.75 ? 17 + r() : 10 + r()) : r() < 0.6 ? 11 + r() : 16 + r(), log = r() < whole;
     const eat = (at: number, d: (typeof DISHES)[number], x: number, meal: string) => put('food', ms(day, at), day, { name: d[0], meal, dataSource: 'reference', portion: { amount: 1, unit: 'portion' }, estimated: false, nutrients: { kcal: Math.round(d[1] * x), carbs: Math.round(d[2] * x), protein: 20, fat: 8 } });
     let dish: (typeof DISHES)[number] | undefined, much = 1;
     if (trains) {
@@ -60,7 +64,7 @@ export function live(p: Person, today: string): AnyRecord[] {
     }
     if (log) { eat(7.6, DISHES[2], 1, 'breakfast'); eat(20.5, DISHES[4], 1 + r() * 2.5, 'dinner'); put('dayNote', ms(day, 22), day, { text: '', foodComplete: true }); }
     if (trains) {
-      const feel = form - hard * 2.5 + gauss() * 1.8 + (real.sleep ?? 0) * (slept - 7) + (real.oats ?? 0) * (dish === DISHES[0] ? 1 : 0) + ((real.carbs ?? 0) * (dish ? dish[2] * much - 35 : -35)) / 40 - (real.tired ?? 0) * (trainedBefore ? 1 : 0);
+      const feel = (early ? p.morning ?? 0 : 0) + form - hard * 2.5 + gauss() * 1.8 + (real.sleep ?? 0) * (slept - 7) + (real.oats ?? 0) * (dish === DISHES[0] ? 1 : 0) + ((real.carbs ?? 0) * (dish ? dish[2] * much - 35 : -35)) / 40 - (real.tired ?? 0) * (trainedBefore ? 1 : 0);
       const at = ms(day, hour), sid = put('session', at, day, { name: 'Push', state: 'finished', events: [], startedAt: at, endedAt: at + 3600_000, pausedMs: 0 });
       ROUTINES[turn++ % 3].forEach((x, order) => {
         // what the lift would be for one rep today, and the sets they do with the weight they are on
@@ -69,8 +73,10 @@ export function live(p: Person, today: string): AnyRecord[] {
         let reps = Math.max(1, Math.floor((most / kg[x] - 1) * 30 + r()));
         if (caps) reps = Math.min(10, reps);
         const slot = put('slot', at, day, { sessionId: sid, exerciseId: x, order });
-        [reps, Math.max(1, reps - 1), Math.max(1, reps - 1)].forEach((q, k) => put('set', at + 60_000 * k, day, { sessionId: sid, slotId: slot, order: k, type: 'working', done: { kg: kg[x], reps: q, at: at + 60_000 * k } }));
-        if (reps >= 10) kg[x] += step;
+        const own_ = p.sets && [0, 1, 2, 3].slice(0, (p.hurry && early) || r() < 0.1 ? 2 : r() < 0.1 ? 4 : 3).map((k) => Math.max(1, Math.floor((most * (1 - 0.03 * k) * (1 + gauss() * 0.01) / kg[x] - 1) * 30 + r()))).map((q) => (p.sets === 'steady' ? Math.min(8, q) : q));
+        if (own_) reps = own_[0];
+        (own_ || [reps, Math.max(1, reps - 1), Math.max(1, reps - 1)]).forEach((q, k) => put('set', at + 60_000 * k, day, { sessionId: sid, slotId: slot, order: k, type: 'working', done: { kg: kg[x], reps: q, at: at + 60_000 * k } }));
+        if (p.sets === 'steady' ? own_!.every((q) => q >= 8) : reps >= 10) kg[x] += step;
         else if (reps < 4) kg[x] = Math.max(step, kg[x] - step);
       });
     }

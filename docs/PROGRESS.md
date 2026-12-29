@@ -4,8 +4,9 @@
 Omar: "especially if it can notice something without me even noticing myself." The third of his five ideas. How it works and how often it is right: `docs/patterns.md`.
 - **In:** the app compares how the lifts went with the night before, the food before, the day before and the hour; the Coach brings up what stands out, with how sure it is, and a button for a test. The answer comes by itself: a first word from week 4, over after six weeks when it is very clear, else after eight.
 - **On made-up people:** 4 to 5 in 100 without any pattern hear of one in a year; an hour of sleep that gives 2 % is found for 88 in 100.
-- **Not done:** on a phone, on his own data, and with the real Coach (no paid test). No new screen.
-- **Next:** into the test app; then one run over his real backup on the PC, to read what it says before he does.
+- **Put right the same day:** every set counts, not only the best; old food's times, a meal that is sure, the time of day for whoever mostly trains at one, what is really missing, and real early mornings (`docs/patterns.md`, `docs/health.md`).
+- **Not done:** on a phone, and with the real Coach (no paid test). No new screen.
+- **Next:** into the test app.
 
 ## Session: Home from the sketch, in the real app (25 Dec 2026, night and morning; branch `claude/project-thread-9cfas7`, on top of the test app's branch)
 Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly done." A yes to trying it, not to its look; his list comes when the whole sketch is drawn. How it works: `docs/native-app.md`, "The new Home, native".
