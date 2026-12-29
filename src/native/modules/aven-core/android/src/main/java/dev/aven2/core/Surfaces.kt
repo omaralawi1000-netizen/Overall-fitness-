@@ -45,8 +45,13 @@ object Surfaces {
   const val CH_ASKED = "aven.reminders"
   fun channel(step: Int) = if (step == Nudge.OVER) CH_ALERT else CH_AGAIN
 
+  /** The three of a rest count one, two, three, so a pocket is enough: a set counted, ten seconds left, go. */
+  val SET_BUZZ = longArrayOf(0, 45)
+  val ALMOST_BUZZ = longArrayOf(0, 90, 110, 90)
   /** Rest over, long enough to feel through a pocket (old Aven's own pattern). */
   val REST_BUZZ = longArrayOf(0, 400, 120, 400, 120, 700)
+  /** The same three, shorter, for the phone that is on and showing Aven: often in his hand. */
+  val GO_BUZZ = longArrayOf(0, 140, 90, 140, 90, 260)
   /** A missed one, longer: four slow ones. */
   val AGAIN_BUZZ = longArrayOf(0, 700, 200, 700, 200, 700, 200, 1000)
 

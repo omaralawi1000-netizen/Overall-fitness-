@@ -86,8 +86,9 @@ Who saves what, and why a set can't be lost or counted twice: `docs/contracts.md
 | +30, Skip | The rest gets longer, or ends. The old alarm goes, nothing rings twice |
 | Anything changed in Aven (tick, untick, −15, swap, add, delete, move, pause, Undo, finish) | The lock screen follows at once. A button drawn before the change does nothing any more |
 | The same set done in Aven and on the lock screen | One set. What was typed in Aven stays |
-| Rest over, phone locked or another app open | "Rest over" with the next set and a Done, a tone and a long buzz, and the locked screen lights for about 6 s (since 23 Dec; the two reminders too). It stays dark when the phone is covered (pocket, face down) and in Do Not Disturb. The card stays until the workout moves on or he is back in Aven. What follows when he does nothing: "Still talking" below |
-| Rest over with Aven open in front of him | The tone only; the screen already says Go and taps his finger |
+| Ten seconds left of a rest of half a minute or more (29 Dec) | Two short buzzes, no sound, nothing on the screen; the same locked, in another app and in Aven. Said once; +30 says it again before the new end |
+| Rest over, phone locked or another app open | "Rest over" with the next set and a Done, a tone and three long buzzes, and the locked screen lights for about 6 s (since 23 Dec; the two reminders too). It stays dark when the phone is covered (pocket, face down) and in Do Not Disturb. The card stays until the workout moves on or he is back in Aven. What follows when he does nothing: "Still talking" below |
+| Rest over with Aven open in front of him | The tone and three shorter beats; the screen already says Go |
 | Aven swiped away, or its memory taken by Android, in the middle of a set | Everything keeps working: the workout lives in the phone's own process |
 | That process killed too | Android starts it again, or the alarm does; what was saved is all still there. The button's line, the state and the answer are saved in one step |
 | Force stop in the phone's settings | Android itself silences the app until he opens it. Then the workout is back; a rest just over (20 s) rings, an older one stays quiet |
@@ -97,8 +98,12 @@ Who saves what, and why a set can't be lost or counted twice: `docs/contracts.md
 | Aven is updated in the middle of a workout | The workout stays open and comes back on the lock screen |
 | No sign of him for two hours | It leaves the lock screen, nothing is closed. The next change in Aven brings it back. Its clock stands at the last sign of him and goes on from there at the next set or pause: the hours away count as a pause (24 Dec) |
 | Two workouts open (old data) | The one started last is on the lock screen |
-| Notifications switched off | No buttons and no message, but still the buzz. Android asks when a workout is open and stops asking after two noes. While they are off, a short note with "Turn on" says so, at most once each time Aven starts. Only "Rest over" switched off in the phone's settings: nothing, as he chose |
+| Notifications switched off | No buttons and no message, but still the buzz. Android asks when a workout is open and stops asking after two noes. While they are off, a short note with "Turn on" says so, at most once each time Aven starts. Only "Rest over" switched off in the phone's settings: nothing, as he chose, and no "ten seconds left" either |
 | Vibrate, silent, Do Not Disturb, music | Vibrate: the tone still sounds, on the alarm volume (as in old Aven), and it buzzes. Silent: still buzzes; the tone is up to the phone. Do Not Disturb: comes through if he lets alarms through, Android's normal setting. Music dips for the tone and carries on |
+
+**Told apart without looking** (Omar, 29 Dec: "Feel it without looking. Yes, that makes sense."): count them. One: the set
+counted. Two short: ten seconds left. Three: go. Four slow ones only when a rest was missed. The numbers are in `Surfaces.kt`,
+the ten seconds in `Almost.kt`. The watch gets the same three when its app is built.
 
 ### Still talking (23 Dec 2026)
 Omar, 23 Dec: "I keep forgetting ... I'm just talking for like 15 minutes straight." Three cards at most, in one place, each

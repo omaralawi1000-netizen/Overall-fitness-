@@ -1,5 +1,12 @@
 # Progress
 
+## Session: buzzes he can tell apart without looking (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
+Omar: "Feel it without looking. Yes, that makes sense." Step 70 in `docs/native-app.md`, the table in `docs/workout.md`.
+- **One, two, three:** a set counted, ten seconds left, go. Locked, in another app and in Aven alike, by the same rules as Rest over. A rest under half a minute has only its end.
+- **In Aven** the phone's own part now does the buzz at zero, so there is one, not two; the last three seconds pulse on the screen but no longer tick.
+- **The Kotlin core is tested on a computer now** (`tools/native-app/kotlin-tests.sh`), half a minute instead of two hours on GitHub.
+- **Next:** GitHub's phone once it is done with `29356fdf`, then the OnePlus. How they feel in a pocket only a real phone tells. The watch waits for its app.
+
 ## Session: the OnePlus's sixteen finds (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
 Everything the round on `62997989` found, looked for as families and not only as the sentences. Steps 65 to 68 in `docs/native-app.md`.
 - **Most lines were good enough all along:** the app asked for the key before it tried (`canAnswerLocally` must know every line the phone can answer).

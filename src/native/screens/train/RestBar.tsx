@@ -1,6 +1,6 @@
 // The bar at the bottom of the workout. Between sets it says what's next; a tick turns it into the rest: the blue fills
 // the bar and drains with the clock (the end time is stored, so a locked phone or a restart comes back to the right
-// second), the last three seconds each land with a pulse and a buzz, and at zero the whole bar turns blue: go. Then it
+// second), the last three seconds each land with a pulse, and at zero the whole bar turns blue: go. Then it
 // counts how far over you are until the next tick. Paused, it offers Resume. One bar throughout, its content changing.
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -10,6 +10,7 @@ import { restLeftMs } from '../../../engine/workout';
 import { Press } from '../../ui/Press';
 import { useNow } from './data';
 import { haptic } from '../../ui/haptics';
+import * as core from '../../modules/aven-core';
 import { F, M, NUM, R, useC, useStyles, type Pal } from './look';
 import { clock, t, type Lang } from './words';
 
@@ -17,8 +18,9 @@ import { clock, t, type Lang } from './words';
 export const OVER_MS = 3 * 60_000;
 
 /** The rest's clock, shared by the bar and the focus view: the time left, the fill draining on the UI thread to the
- *  stored end time, the deep green while resting or just over, and a pulse with a buzz on each of the last three
- *  seconds and at zero. */
+ *  stored end time, the deep green while resting or just over, and a pulse on each of the last three seconds and
+ *  at zero. What is felt comes from the phone's own part, the same with Aven open or not: two short at ten seconds, three at
+ *  zero (modules/aven-core, Almost.kt and Ring.kt). */
 export function useRest(session: Session) {
   const now = useNow(200);
   const rest = session.rest;
@@ -46,9 +48,9 @@ export function useRest(session: Session) {
   useEffect(() => {
     if (sec === null || paused) { lastSec.current = sec; return; }
     if (sec !== lastSec.current) {
-      if (sec <= 3 && sec >= 1 && lastSec.current !== null && lastSec.current > sec) { haptic.select(); pulse.value = withSequence(withTiming(1.08, { duration: 90 }), withSpring(1, M.quick)); }
+      if (sec <= 3 && sec >= 1 && lastSec.current !== null && lastSec.current > sec) { pulse.value = withSequence(withTiming(1.08, { duration: 90 }), withSpring(1, M.quick)); }
       // seen happening, not found over on coming back to Aven: the phone itself said it then
-      if (sec <= 0 && sec > -2 && lastSec.current !== null && lastSec.current > 0) { haptic.success(); pulse.value = withSequence(withTiming(1.12, { duration: 110 }), withSpring(1, M.calm)); }
+      if (sec <= 0 && sec > -2 && lastSec.current !== null && lastSec.current > 0) { if (!core.available) haptic.success(); pulse.value = withSequence(withTiming(1.12, { duration: 110 }), withSpring(1, M.calm)); }
       lastSec.current = sec;
     }
   }, [sec, paused, pulse]);

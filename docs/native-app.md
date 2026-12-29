@@ -433,6 +433,8 @@ new id. Seen on stock Android only; OxygenOS and One UI have their own lock scre
 puts made-up nights, steps, a run, a gym session and a weigh-in into the phone's real Health Connect. Aven is connected with its own button and Android's own question, and must hold
 exactly those, once; then weight and food go out, another app copies the weigh-in, and a night is deleted. It says nothing about what Samsung Health hands over.
 
+**The Kotlin core on a computer** (`tools/native-app/kotlin-tests.sh`, 29 Dec): compiles it and runs its tests in half a minute, in the cloud too, so run it before every push that touches `modules/aven-core`. The files that need Expo stay out.
+
 **The first talk on GitHub's phone** (`data-proof.mjs <emulator> friends <test-build.apk>`, 25 Dec): three friends with no key and no data play the Coach's whole first talk, one of them in Danish and leaving half way, and a fourth brings an old backup in. After every answer the next question has to stand in sight, with the keyboard away when there is something to tap. A picture of each, in `friends-results`; look at them, they show what the checks can't.
 
 **One ordinary Thursday** (`data-proof.mjs <emulator> thursday <test-build.apk> <the same, one version up>`): one day of
@@ -932,7 +934,7 @@ The hard ones:
 16. Finish on the screen, and discard another: nothing left in the shade, no alarm icon (`adb shell dumpsys alarm | grep dev.aven2`).
 
 Sound and place:
-17. In Aven, screen on, through zero: the tone once, no banner. Another app open: a banner with the tone.
+17. In Aven, screen on, through zero: the tone once with three short beats (step 70), no banner. Another app open: a banner with the tone.
 18. Notifications off, one rest: a buzz only. Ringer on vibrate, then silent, then Do Not Disturb: as the table says.
 19. Music over headphones, then the speaker: it dips, the tone is heard, it comes back.
 20. Still on the table, unplugged, screen off, three rests of 3 min in a row: each within 1 s, and the screen lights each time for about
@@ -1075,6 +1077,7 @@ Opening and looks (all changed after the round of 23 Dec):
 67. Food's pages (29 Dec). a) "skyr 200 g" in the search has the same "Log it" card as "200 g skyr". b) Mine, New recipe, Back or Save: Mine again. Type "sky", open a food, Back: "sky" is still there with its list. c) New food, fill in two fields: "Start over" stands under Save; tap it, Undo, all is back. Tap it again, close, open New food: empty. d) A usual meal, "Never suggest it for dinner", let its Undo go. Under the suggested meals stands "1 meal you said no to"; tap it, "Suggest again": the meal is back among them, with an Undo.
 68. The locked phone (29 Dec). a) The last set done: the workout's card says "Every set is done" with Finish in sight at once (up to `62997989` it came with the reminder ten minutes later). A tap within three seconds of the last Done doesn't count. b) Number pad open, lock, Done and Finish on the card, unlock: the workout is saved, no pad stands there, a new one starts clean. c) Pull-ups with weight, 12 reps last time in a range of 6 to 10: "+2.5 kg on every set: set 1 hit 12 last time". The suggestion was right; only the sentence said the top of the range.
 69. The numbers during a rest (29 Dec, the build after `bc97f866`). In a rest, and in the three minutes after it, a tap on the line under the clock ("→ Set 2 · 17 reps") opens the number pad on the reps. Before, only the big numbers and "All exercises" did.
+70. Buzzes that tell him where he is without looking (29 Dec, the build after `29356fdf`): one, two, three. a) Phone locked in a pocket, a rest of a minute or more: Done gives one short buzz, ten seconds before the end two short ones, at the end three long ones with the tone. Is it easy to tell them apart through the pocket? b) The same with another app open, and with Aven open (there the three are shorter, and the last three seconds no longer tick). Never two on top of each other. c) +30 in the last ten seconds: the two short ones come again ten seconds before the new end. Skip or Pause: nothing more comes. d) A rest under half a minute: only the end. e) Silent and vibrate: all three are felt. Do Not Disturb: as the end of a rest always did (through when alarms are let through). f) "Rest over" switched off in the phone's settings: neither the two nor the three.
 
 ### The live bar and Samsung's Now Bar (read up 23 Dec 2026, nothing tried on the S26 for this)
 The workout asks Android for a Live Update, and it fits all of [Android's rules](https://developer.android.com/develop/ui/views/notifications/live-update):

@@ -242,6 +242,8 @@ function stillTalking() {
   sleep(1500);
   door('tapDrawn', `${rev()}/done`);
   sleep(1000);
+  door('tapDrawn', `${rev()}/add30`); // long enough for "ten seconds left"
+  sleep(1000);
   const { endsAtMono, ticket } = state().rest;
   const key = `${w}#${rev()}`;
   /** Until a card with these words is up; how long after the rest's end. The phone isn't touched meanwhile. */
@@ -254,6 +256,9 @@ function stillTalking() {
     return { sec: null, n: notification(2) };
   };
   const over = said('Rest over', 30);
+  const soon = door('log', '0').map((l) => l.what).filter((l) => l.startsWith('rest almost over'));
+  check('S1a', 'still talking: two short buzzes ten seconds before the end, once, phone asleep and Aven gone', soon.length === 1 && Number(soon[0].match(/(\d+) ms left$/)?.[1]) > 8_500,
+    { soon, played: sh('dumpsys vibrator_manager').split('\n').filter((l) => l.includes(PKG)).slice(-4).map((l) => l.trim().slice(0, 300)) });
   sleep(2000); // the workout's own card is redrawn right after the alert
   const bar = notification();
   check('S1a', 'still talking: "Rest over" on the locked phone, Aven gone', over.sec !== null && !procs().app,

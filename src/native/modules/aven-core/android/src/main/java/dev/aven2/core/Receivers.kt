@@ -41,6 +41,7 @@ class CoreReceiver : BroadcastReceiver() {
         Core.repair(context, "button")
       }
       ALERT_GONE -> Ring.gone(context, intent.getStringExtra("key") ?: return)
+      ALMOST -> Almost.fired(context)
       TRAIN -> Remind.fired(context)
       ASKED -> Asked.fired(context)
       ASKED_DONE -> Asked.done(context, intent.getStringExtra("id") ?: return)
@@ -70,6 +71,7 @@ class CoreReceiver : BroadcastReceiver() {
 
     const val BUTTON = "dev.aven2.core.BUTTON"
     const val ALARM = "dev.aven2.core.ALARM"
+    const val ALMOST = "dev.aven2.core.ALMOST"
     const val TRAIN = "dev.aven2.core.TRAIN"
     const val ASKED = "dev.aven2.core.ASKED"
     const val ASKED_DONE = "dev.aven2.core.ASKED_DONE"
