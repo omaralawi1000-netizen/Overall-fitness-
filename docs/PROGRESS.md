@@ -15,6 +15,15 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: test 16, one more polish round (29 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+The OnePlus said yes to test 15 (9, 9, 9), so it is on Omar's link (version 1798548820-bf09). Test 16 is packed for the OnePlus, no new look: `aven2/whole-app-2026-12-24/test-16/README.md` in the shared folder (source `make/src-29-test16.tgz`).
+- **Real faults fixed:** a card tapped right after a swipe did nothing; Heart's little curve kept a hole after its page was opened and closed (a class name used twice, `hl`).
+- **One app:** a finished workout is one page from Train and Health, today's own workout has its pulse and can be corrected, a corrected weight follows into every list, curve and goal, sets per muscle are counted one way (a half set for the muscles that help).
+- **Movement:** a workout closes into its own round sign, the widget drawer grows as one piece, titles in the profile don't slide over other words.
+- **Coach:** his buttons belong to the sentence above them, his button stands in the same place on every page.
+- Seen on a computer only, not timed.
+- **Next step:** the OnePlus's verdict on test 16, then his link (over version 1798548820-bf09).
+
 ## Session: test 15, the last three points (29 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 The OnePlus on test 14: not yet, but close (looks 8, movement 8, finger 9). Three points stood in the way, all fixed in the sketch: `aven2/whole-app-2026-12-24/test-15/README.md` in the shared folder. Nothing new in it.
 - **One rule for every closing:** the place a page lands on is complete the whole way, only the title travels. Checked on a held clock for 32 pages, by X and by Back.
