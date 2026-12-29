@@ -8,8 +8,9 @@
 import { askedLast, dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, maybeSet, hadToo, toldAfter, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localAgain, localCancel, localInApp, localSame } from './local-in-app';
 import { localPlan } from './local-plan';
+import { aroundIt } from './meant-around';
 import { besidesSets } from './meant-both';
-import { countAgain, foodTalk, skyr } from './meant-food';
+import { countAgain, dayPutRight, foodNotNow, foodTalk, skyr } from './meant-food';
 import { isLost, lifeTalk } from './meant-life';
 import { nothingLogged, onlyTalk, saysDont, setInTalk, setTalk } from './meant-sets';
 import { workoutTalk } from './meant-workout';
@@ -238,7 +239,7 @@ const RIGHTS = new Set(['undo_last', 'undo_set_log', 'fix_food', 'fix_log', 'fix
 /** "undo" or "no, 300 g", and nothing else. */
 export const setsRight = (r: ModelReply | undefined): boolean => !!r?.actions.length && r.actions.every((a) => a.how === 'do' && RIGHTS.has(a.name));
 
-interface LocalOptions { today?: string; tz?: string; noKey?: boolean; mute?: boolean; saidAt?: ReadonlyMap<string, number> }
+interface LocalOptions { today?: string; tz?: string; noKey?: boolean; mute?: boolean; saidAt?: ReadonlyMap<string, number>; /** a piece of a longer line (meant-around.ts) */ part?: true }
 /** The page uses this same read-only decision before asking for a provider key. The exact readers go first; what they can't make
  *  anything of is read once more the way people talk (meant-*.ts). */
 export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions = {}): ModelReply | undefined {
@@ -260,13 +261,20 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   if (count) return count;
   const far = /^(?:\S+ ){0,3}\S*(?<=[ \d])km?[.!]?$/iu.test(text.trim()) ? lifeTalk(c, text) : undefined;
   if (far) return far;
+  const older = dayPutRight(c, text);
+  if (older) return older;
   const exact = exactReply(e, talk, text, now, lang, o);
+  // "drop it to 75", "add a fourth set of bench": a change to the workout, and nothing to ask the reps of
+  const planned = exact && !exact.actions.length && !onlyTalk(text) ? workoutTalk(c, text) : undefined;
+  if (planned?.actions.length && planned.actions.every((a) => a.how === 'do')) return planned;
   // "undo the skyr", logged together with two eggs: only the skyr goes. "det var kun en kvart liter": the water, never a food with "kun" in its name
   const vague = exact && !exact.actions.some((a) => a.how === 'do') && (exact.actions.some((a) => a.name === 'undo_last') || /only has|har kun/u.test(exact.say)), part = vague ? foodTalk(c, text) : undefined;
   if (part?.actions.length && part.actions.every((a) => a.how === 'do' && ['delete_entry', 'fix_food', 'fix_log'].includes(a.name))) return part;
   // "eighty eight done" is a set, never 88 g of döner, and "log 8 clean" is never a question about whey
-  if (exact && !isLost(exact, text) && !(clear && ((exact.pick && !exact.actions.length) || exact.actions.some((a) => a.how === 'do' && a.name === 'log_foods')))) return exact;
-  return sets ?? workoutTalk(c, text) ?? foodTalk(c, text) ?? lifeTalk(c, text) ?? exact;
+  if (exact && !isLost(exact, text) && !(clear && ((exact.pick && !exact.actions.length) || (sets.actions.length > Math.max(1, exact.actions.length) && exact.actions.every((a) => a.name === 'log_set' || a.name === 'log_sets')) || exact.actions.some((a) => a.how === 'do' && a.name === 'log_foods')))) return exact;
+  const got = sets ?? workoutTalk(c, text) ?? foodTalk(c, text) ?? lifeTalk(c, text);
+  if (got || !c.noKey || o.part || foodNotNow(text)) return got ?? exact;
+  return aroundIt(c, text, (w) => localCoachReply(e, talk, w, now, lang, { ...o, part: true })) ?? exact;
 }
 function exactReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions): ModelReply | undefined {
   const tz = o.tz ?? deviceTz(), today = o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0);

@@ -58,10 +58,19 @@ export function workoutTalk(c: LocalContext, text: string): ModelReply | undefin
   // "bench is taken, can I do squats first": the one that is taken is not the one he wants
   const named = lifts(ids), wanted = named.filter((x) => !TAKEN.test(t.split(' ').slice(x.at).join(' ').slice(x.words.length))), here = (wanted.length ? wanted : named).at(-1), swap = /(?:swap|switch|change|replace|trade|byt|udskift|skift)(?: out)? (.+?) (?:for|to|with|ud med|til|med) (.+)/u.exec(t);
   if (swap) {
-    const from = findExercise(records, swap[1].replace(/^(?:the|my|out|den|det|min) /u, ''), ids), words = swap[2].replace(/^(?:the|a|some|en|et) /u, '').split(' ');
-    if (from && 'id' in from && ids.includes(from.id)) for (let k = Math.min(5, words.length); k > 0; k--) {
-      const to = findExercise(records, words.slice(0, k).join(' '));
-      if ('id' in to && to.id !== from.id) return act([{ change: 'swap', exercise: from.id, to: to.id }], `Swapped, ${name(to.id, 'en')} instead.`, `Byttet, ${name(to.id, 'da')} i stedet.`);
+    const from = findExercise(records, swap[1].replace(/^(?:the|my|out|den|det|min) /u, ''), ids), words = swap[2].replace(/^(?:the|a|some|en|et) /u, '').split(' ').map((w) => ((NUMBER_WORDS[w] ?? 0) >= 10 ? String(NUMBER_WORDS[w]) : w));
+    if (from && 'id' in from && ids.includes(from.id)) {
+      // "swap bench for dumbbells": the same lift with them
+      const gear = /^(dumbbells?|dbs?|barbell|cables?|machine|smith machine|håndvægte?|stang|kabel|maskine)(?=$| (?:at|with|på|med|\d))/u.exec(words.join(' '))?.[0], bare = exerciseInfo(from.id, records).name.replace(/^(?:barbell|dumbbell|cable|machine|smith machine) /iu, '');
+      const same = gear ? findExercise(records, `${({ håndvægte: 'dumbbell', håndvægt: 'dumbbell', stang: 'barbell', kabel: 'cable', maskine: 'machine' } as Record<string, string>)[gear] ?? gear.replace(/s$/u, '')} ${bare}`) : undefined;
+      if (gear && !(same && 'id' in same)) return;
+      for (let k = Math.min(5, words.length); k > 0; k--) {
+        const to = same ?? findExercise(records, words.slice(0, k).join(' '));
+        if (!('id' in to) || to.id === from.id) continue;
+        const left = words.slice(same ? gear!.split(' ').length : k).join(' '), kg = /^(?:(?:at|with|på|med|og) )*(\d{1,3}(?:\.\d+)?)(?: ?(?:kg|kilos?))?(?: (?:each|hver|instead|i stedet))?$/u.exec(left)?.[1];
+        if (/\d/u.test(left) && !kg) return;
+        return act([{ change: 'swap', exercise: from.id, to: to.id }, ...(kg ? [{ change: 'numbers', exercise: to.id, to: `${kg} kg` }] : [])], `Swapped, ${name(to.id, 'en')} instead.`, `Byttet, ${name(to.id, 'da')} i stedet.`);
+      }
     }
     return;
   }
@@ -72,6 +81,24 @@ export function workoutTalk(c: LocalContext, text: string): ModelReply | undefin
     return say(c, 'It’s back in.', 'Den er med igen.', [{ how: 'do', name: 'undo_last', actionId: gone.id, what: gone.label }]);
   const group = here && groups.find((g) => g.slot.exerciseId === here.id), bare = here ? t.replace(here.words, ' ').replace(/\s+/gu, ' ').trim() : t;
   // "add a set of bench"
+  const ORDINAL: Record<string, number> = { third: 3, tredje: 3, fourth: 4, fjerde: 4, fifth: 5, femte: 5, sixth: 6, sjette: 6 };
+  const nth = /(?<!\p{L})(?:add|put in|throw in|do|tilføj|læg|tag) (?:me )?(?:a |et |en )?(third|fourth|fifth|sixth|tredje|fjerde|femte|sjette) (?:sets?|sæt)(?!\p{L})/u.exec(t), of = group ?? at;
+  if (nth && of && !/\d/u.test(t)) {
+    const g = groups.find((x) => x.slot.id === of.slot.id)!, n = ORDINAL[nth[1]];
+    if (g.sets.filter((s) => s.type === 'working' && !s.skipped).length === n - 1) return act([{ change: 'numbers', exercise: g.slot.exerciseId, to: `${n} sets` }], `${name(g.slot.exerciseId, 'en')} has ${n} sets now.`, `${name(g.slot.exerciseId, 'da')} har ${n} sæt nu.`);
+  }
+  // "make the pull ups five sets and knock squats down to two": each of them a change by itself
+  if (/(?<!\p{L})(?:sets|sæt)(?!\p{L})/u.test(t) && /(?<!\p{L})(?:make|change|knock|take|bring|cut|drop|bump|do|set|down|up|only|lav|gør|sæt|skær|ret|kun|ned|op)(?!\p{L})/u.test(t) && !/(?<!\p{L})(?:did|done|got|log|just|tog|lavede|klaret|reps?|kg|kilos?|x|for|of|last|sidste)(?!\p{L})/u.test(t)) {
+    const parts = t.split(/ (?:and|og) /u).map((x) => {
+      const n = /(?<!\p{L})(\d|one|two|three|four|five|six|et|to|tre|fire|fem|seks)(?: (?:sets?|sæt))?(?: (?:instead|i stedet|today|i dag|now|nu))?$/u.exec(x), l = lifts(ids).filter((k) => x.includes(k.words));
+      return n && l.length === 1 ? { id: l[0].id, n: NUMBER(n[1]) ?? 0 } : undefined;
+    });
+    if (parts.every((x) => x && x.n >= 1 && x.n <= 8)) return act(parts.map((x) => ({ change: 'numbers', exercise: x!.id, to: `${x!.n} sets` })), parts.map((x) => `${name(x!.id, 'en')} has ${x!.n} ${x!.n === 1 ? 'set' : 'sets'} now.`).join(' '), parts.map((x) => `${name(x!.id, 'da')} har ${x!.n} sæt nu.`).join(' '));
+  }
+  // "drop it to 75", "go up to 85": the sets that are left
+  const change = /^(?:(?:ok|okay|lets|let me|ill|i will|im gonna|just|actually|and|so|can you|jeg|lige|vi|please) )*(?:(?:drop|lower|bump|raise|sænk|hæv|smid)(?: (?:it|that|this|the weight|the bar|den|det|vægten|\p{L}+))?(?: (?:down|up|ned|op))?|(?:go|take|bring|move|put|set|gå|går|sæt|tag|skru)(?: (?:it|this|the weight|the bar|den|det|vægten))? (?:down|up|ned|op)) (?:to|til|på) (\d{2,3}(?:\.\d+)?)(?: ?(?:kg|kilos?))?$/u.exec(t.split(' ').map((w) => ((NUMBER_WORDS[w] ?? 0) >= 20 ? String(NUMBER_WORDS[w]) : w)).join(' '));
+  const lifted = group ?? at, now = lifted && left(lifted)[0]?.planned?.kg;
+  if (change && lifted && now && Math.abs(Number(change[1]) - now) <= 0.6 * now) return act([{ change: 'numbers', exercise: lifted.slot.exerciseId, to: `${Number(change[1])} kg` }], `Okay, ${fmtNum(Number(change[1]), 'en', 2)} kg for ${name(lifted.slot.exerciseId, 'en')}.`, `Okay, ${fmtNum(Number(change[1]), 'da', 2)} kg i ${name(lifted.slot.exerciseId, 'da')}.`);
   const more = /(?<!\p{L})(?:add|put in|throw in|tilføj|læg) (?:me )?(?:(a|an|another|one more|1 more|et|et til|endnu et|(\d|two|three|to|tre)(?: more| mere)?) (?:extra |ekstra )?(?:sets?|sæt)(?: (?:more|mere|til))?)(?!\p{L})/u.exec(t), about = group ?? at;
   if (more && about && !/(?:\d+ ?(?:kg|kilos?|reps?|x)|(?:done|did|just|lige|tog))(?!\p{L})/u.test(t)) {
     const g = groups.find((x) => x.slot.id === about.slot.id)!, n = g.sets.filter((s) => s.type === 'working' && !s.skipped).length + (more[2] ? NUMBER(more[2]) ?? 1 : 1);
@@ -89,17 +116,22 @@ export function workoutTalk(c: LocalContext, text: string): ModelReply | undefin
     const words = g && [`Okay, ${fmtNum(kg, 'en', 2)} kg for the rest of ${name(g.slot.exerciseId, 'en')}.`, `Okay, ${fmtNum(kg, 'da', 2)} kg i resten af ${name(g.slot.exerciseId, 'da')}.`] as const;
     return g && kg && words ? act([{ change: 'numbers', exercise: g.slot.exerciseId, to: `${kg} kg` }], ...words) ?? (left(g).length ? say(c, ...words) : undefined) : undefined;
   }
+  // "I'll take squats at 90 today instead of 100"
+  const meant = t.split(' ').map((w) => ((NUMBER_WORDS[w] ?? 0) >= 20 ? String(NUMBER_WORDS[w]) : w)).join(' ').replace(/(?<!\p{L})(?:instead of|rather than|not|i stedet for|ikke) \d+(?:\.\d+)?(?: ?(?:kg|kilos?))?/u, '').trim(), planned = group && left(group)[0]?.planned?.kg;
+  const today = meant.match(/\d+(?:\.\d+)?/gu), only = today?.length === 1 ? Number(today[0]) : 0;
+  if (group && planned && only && Math.abs(only - planned) <= 0.6 * planned && /(?<!\p{L})(?:today|i dag|instead|i stedet)(?!\p{L})/u.test(t) && /(?<!\p{L})(?:with|at|to|med|på|til) \d/u.test(meant) && !/(?<!\p{L})(?:did|done|got|log|tog|lavede|klaret|reps?|sets?|sæt)(?!\p{L})/u.test(t)) return act([{ change: 'numbers', exercise: group.slot.exerciseId, to: `${only} kg` }], `Okay, ${fmtNum(only, 'en', 2)} kg for ${name(group.slot.exerciseId, 'en')}.`, `Okay, ${fmtNum(only, 'da', 2)} kg i ${name(group.slot.exerciseId, 'da')}.`);
   // "next set I'm gonna go 85": kept in the talk (meant-sets.ts spokenOf), and said back
   const next = /(?<!\p{L})(?:gonna|going to|ill|i will|want to|gonna try|vil|tager|prøver)(?!\p{L}).*?(?<![\d.])(\d{2,3}(?:\.\d+)?)(?: ?(?:kg|kilos?))?$/u.exec(t), plan = at && left(at)[0]?.planned?.kg;
   if (c.noKey && next && at && plan && Math.abs(Number(next[1]) - plan) <= 0.4 * plan && !/(?<!\p{L})(?:tomorrow|week|i morgen|uge|if|hvis)(?!\p{L})/u.test(t)) return say(c, `Okay, ${fmtNum(Number(next[1]), 'en', 2)} kg next. Tell me the reps when it’s done.`, `Okay, ${fmtNum(Number(next[1]), 'da', 2)} kg næste gang. Sig gentagelserne, når det er taget.`);
   if (c.noKey && /^(?:(?:no|nah|nej|ok|just|lige|wait|vent) )*(?:gimme|give me|i need|need|giv mig|jeg skal bruge) .*(?:min|mins|minutes?|minutter|minut|sec|seconds|sekunder|moment|øjeblik|break|pause)(?!\p{L})/u.test(t)) return say(c, 'Take your time.', 'Tag den tid, du skal bruge.');
   // "can we stop here": asked, for the sets that are left would go
-  if (/(?<!\p{L})(?:can we|can i|lets|let us|i want to|i wanna|ill|i think ill|kan vi|kan jeg|lad os|jeg vil(?: gerne)?) (?:just |lige |bare )?(?:stop|finish|end it|quit|call it(?: a day)?|be done|stoppe|slutte|afslutte)(?: here| her| now| nu| there| for today| i dag| it)*$/u.test(t)) {
+  if (/^(?:(?:ok|okay|lets|just|please) )*(?:finish|end|stop) (?:it |the workout |this )?here$/u.test(t) || /(?<!\p{L})(?:can we|can i|lets|let us|i want to|i wanna|ill|i think ill|kan vi|kan jeg|lad os|jeg vil(?: gerne)?) (?:just |lige |bare )?(?:stop|finish|finish it|end it|quit|call it(?: a day)?|be done|stoppe|slutte|afslutte)(?: here| her| now| nu| there| for today| i dag| it)*$/u.test(t)) {
     const r = localInApp(c, 'finish the workout'), a = r?.actions[0];
     return a?.how === 'do' ? say(c, 'Shall I finish the workout here? The sets that are left don’t count.', 'Skal jeg afslutte træningen her? De sæt, der er tilbage, tæller ikke.', [{ ...a, how: 'offer' }]) : r;
   }
   if (!here || !group || /\d/u.test(bare) || bare.split(' ').length > 14) return;
-  if (SKIP.test(bare) && !/(?<!\p{L})(?:no idea|no problem|ikke sikker|not sure|rest|pause)(?!\p{L})/u.test(bare) && !/(?<!\p{L})(?:should|skal jeg|burde|if|hvis|why|hvorfor|never|sorry)(?!\p{L})/u.test(bare) && (/skip|spring|leave|drop|cancel|remove|gider|cant|wont|undlad|fjern/u.test(bare) || /today|i dag/u.test(bare)) && !/(?<!\p{L})(?:set|sæt)(?!\p{L})/u.test(bare)) {
+  const onward = /(?<!\p{L})(?:done|finished|færdig|enough|nok)(?: with| of| med)?(?!\p{L})/u.test(bare) && /(?<!\p{L})(?:move on|moving on|next exercise|on to the next|videre)(?!\p{L})/u.test(bare) && group.sets.some((s) => s.done && s.type === 'working') && left(group).length > 0;
+  if (onward || SKIP.test(bare) && !/(?<!\p{L})(?:no idea|no problem|ikke sikker|not sure|rest|pause)(?!\p{L})/u.test(bare) && !/(?<!\p{L})(?:should|skal jeg|burde|if|hvis|why|hvorfor|never|sorry)(?!\p{L})/u.test(bare) && (/skip|spring|leave|drop|cancel|remove|gider|cant|wont|undlad|fjern/u.test(bare) || /today|i dag/u.test(bare)) && !/(?<!\p{L})(?:set|sæt)(?!\p{L})/u.test(bare)) {
     const n = group.sets.filter((s) => s.done && s.type === 'working').length;
     const then = groups.filter((g) => g !== group && left(g).length).sort((a, b) => a.slot.order - b.slot.order)[0], next = (lang: 'en' | 'da') => (then ? ` ${lang === 'da' ? 'Næste er' : 'Next is'} ${name(then.slot.exerciseId, lang)}${numbers(then, lang)}.` : '');
     return act([n ? { change: 'numbers', exercise: here.id, to: `${n} sets` } : { change: 'remove', exercise: here.id, to: '' }], `${name(here.id, 'en')} is out for today.${next('en')}`, `${name(here.id, 'da')} er ude i dag.${next('da')}`);

@@ -28,13 +28,17 @@ const re = (body: string, flags = 'iu') => new RegExp(`${L}(?:${body})${R}`, fla
 // ── the line, without what a mouth puts around it ───────
 
 const AROUND = re('u+m+|u+h+m*|e+r+m*|hm+|ø+h+m*|lol|(?:ha){2,}|(?:he){2,}|you know what|ved du hvad|ok|okay|okey|yeah|yep|ja|jo|well|please|venligst|actually|faktisk|altså|egentlig|just|bare|lige|maybe|måske|cool|nice|perfect|fint|oh|ah|åh|oops|ups|hov|in the end|til sidst|dont ask|for me|for mig|(?:can|could|would|will|kan|gider|vil) (?:you|du)|tak|thanks|haps|bro|mate|coach|then|so far|dont judge|so|like(?! (?:yesterday|last|on |i did))|right(?= )|honestly|basically|exactly|præcis|jeg glemte(?: at)?(?: skrive)?|i forgot(?: to (?:say|log|add|write))?', 'giu');
+/** when it was, a while back: the time isn't kept */
+const AGO = re('(?:like |about |around |for )?(?:an?|half an|a couple of|a few|en|et|et par|en halv|\\d+) (?:hours?|minutes?|mins?|timer?|minutter|kvarter) (?:ago|siden)|(?:just|right) now|lige nu|a moment ago', 'giu');
 /** "150 g of skier": what the phone makes of skyr */
-export const skyr = (t: string) => t.replace(re('skiers?|sky are|skyers?|skir|skeer|skyre', 'giu'), 'skyr');
+export const skyr = (t: string) => t.replace(re('skiers?|sky are|skyers?|skir|skeer|skyre', 'giu'), 'skyr')
+  // an open sandwich is its bread and what lies on it
+  .replace(re('rugbrødsmad(?:der)? med', 'giu'), 'skive rugbrød og');
 /** Misheard by the phone. */
 const heard = (t: string) => skyr(t).replace(re('un do|on do|undue', 'giu'), 'undo').replace(re('banan+as?', 'giu'), (w) => (w === 'banan' ? w : w.endsWith('s') ? 'bananas' : 'banana'));
 export function tidy(text: string): string {
   const t = heard(longhand(text.normalize('NFKC').toLowerCase().replace(/['’`]/gu, '')).replace(/(\d),(\d)/gu, '$1.$2').replace(/[!?;:()"“”…]|\.(?!\d)|,/gu, ' , ').replace(/(\d)(g|ml|cl|dl|kg|l)(?!\p{L})/gu, '$1 $2').replace(/\s+/gu, ' '));
-  return mergeDecimals(mergeNumberWords(t.trim().split(' ')).join(' ')).replace(re('two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|tre|fem|seks|syv|otte|ni|ti|tyve|tredive|fyrre|halvtreds|tres|halvfjerds|firs|halvfems|hundrede', 'gu'), (w) => String(NUMBER_WORDS[w])).replace(re('to(?= (?:stk|styk|skive|æg|glas|dåse|flaske|kop|portion|af (?:dem|de)|banan|æble))', 'gu'), '2').replace(AROUND, ' ').replace(/\s+/gu, ' ').replace(/(?: ,)+(?= ,|$)|^[ ,]+/gu, '').trim();
+  return mergeDecimals(mergeNumberWords(t.trim().split(' ')).join(' ')).replace(re('two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|tre|fem|seks|syv|otte|ni|ti|tyve|tredive|fyrre|halvtreds|tres|halvfjerds|firs|halvfems|hundrede', 'gu'), (w) => String(NUMBER_WORDS[w])).replace(re('to(?= (?:stk|styk|skive|æg|glas|dåse|flaske|kop|portion|af (?:dem|de)|banan|æble))', 'gu'), '2').replace(AGO, ' ').replace(AROUND, ' ').replace(/\s+/gu, ' ').replace(/(?: ,)+(?= ,|$)|^[ ,]+/gu, '').trim();
 }
 /** "I had shoes on, just delete it, I'll do it tomorrow" */
 const ORDER = /(?<!\p{L})(?:just|please|lige|bare|so) (?:delete|undo|remove|slet|fortryd|fjern) (?:it|that|den|det)(?!\p{L})/iu;
@@ -58,7 +62,11 @@ const live = (records: AnyRecord[]) => records.filter((r): r is FoodLog => r.kin
 const like = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a)) && (Math.min(a.length, b.length) > 4 || Math.abs(a.length - b.length) <= 4)) || (a.length > 4 && b.length > 4 && a.slice(0, -1) === b.slice(0, -1));
 /** the words a food goes by: what stands before the first comma of its names */
 const namesOf = (f: FoodLog) => [...new Set([f.name, loggedName(f), loggedName(f, 'da')].flatMap((x) => fold(x.split(',')[0]).split(' ')).concat(fold(f.brand ?? '').split(' ')).filter((w) => w.length > 2 && !/^\d/u.test(w) && !['with', 'med', 'and', 'the', 'raw', 'rå', 'cooked', 'white', 'whole'].includes(w)))];
-const isCalled = (f: FoodLog, word: string) => { const w = fold(word); return w.length > 2 && namesOf(f).some((x) => like(x, w)); };
+const COFFEE = /latte|cappuccino|espresso|cortado|americano|flat white|macchiato|caff?è|kaffe|coffee/iu;
+const isCalled = (f: FoodLog, word: string) => { const w = fold(word); return w.length > 2 && (namesOf(f).some((x) => like(x, w)) || (/^(?:coffee|kaffen?)$/u.test(w) && COFFEE.test(f.name))); };
+
+/** a food of the last two days, by one word of its name */
+export const hadLately = (c: LocalContext, word: string) => live(c.e.allRecords()).some((f) => !!f.day && diffDays(c.today, f.day) <= 2 && isCalled(f, word));
 
 // ── new foods, read like any other food line ────────────
 
@@ -198,7 +206,7 @@ function fromBefore(c: LocalContext, text: string): ModelReply | undefined {
 
 // ── what was just logged, put right in everyday words ───
 
-const PRON = '(?:(?:all |alle )?(?:of )?(?:that|it|this|them|those|these|dem|den|det|de)(?: (?:one|der|her|ones|entry|food))?|(?:the |my |den |det |min )?(?:last|latest|sidste|seneste)(?: (?:one|thing|entry|food|ting))?)';
+const PRON = '(?:(?:the |my |that |den |det |min )?(?:last|latest|sidste|seneste)(?: (?:ones?|thing|entry|food|ting))?|(?:all |alle )?(?:of )?(?:that|it|this|them|those|these|dem|den|det|de)(?: (?:one|der|her|ones|entry|food))?)';
 const DEL = 'undo|cancel|scrap|delete|remove|erase|scratch|drop|lose|forget|get rid of|take (?:off|out|away|back)|bin|fortryd|slet|fjern|annuller|glem|smid(?: væk| ud)?|instead of|i stedet for';
 const VERB = `undo|cancel|scrap|delete|remove|erase|scratch|get rid of|take|swap|switch|replace|move|add|log|put|stick|throw|chuck|give me|gimme|make|leave|keep|lose|im having|i had|instead of|it was|that was|i meant|do(?= an? )|fortryd|slet|fjern|tag|byt|flyt|skriv|tilføj|læg|giv|gør|behold|det var|jeg mente|sæt`;
 const N = '(\\d+(?:\\.\\d+)?)', UNIT = '(g|gram|grams|grammes|ml|cl|dl|l|liters?|litres?)', HALF = '(?:about |cirka |ca )?(?:half|halvdelen|det halve)';
@@ -234,7 +242,7 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
   const calls = (r: Entry, w: string) => (r.kind === 'water' ? /^(?:water|vand|vandet)$/u.test(w) : r.kind === 'food' && isCalled(r, w));
   /** the entry the front of these words means, and what comes after it */
   const ref = (words: string): { entries: Entry[]; rest: string; pron?: true } | undefined => {
-    const many = /^(?:the |my |de |mine )?(?:last|sidste) (\d|two|to|couple|three|tre)(?: (?:things|ones|ting|foods|entries))?(?= |$)|^(?:both|begge)(?: (?:of them|dele))?(?= |$)/u.exec(words);
+    const many = /^(?:the |my |de |mine )?(?:last|sidste) (\d|two|to|couple|three|tre)(?: (?:things|ones|ting|foods|entries))?(?= |$)|^(?:both|begge)(?: (?:of (?:them|those|these)|dele))?(?= |$)/u.exec(words);
     if (many) { const k = /^(?:three|tre|3)$/u.test(many[1] ?? '') ? 3 : /^\d$/u.test(many[1] ?? '') ? Number(many[1]) : 2, some = today.slice(0, k); return some.length === k ? { entries: some, rest: words.slice(many[0].length).trim() } : undefined; }
     const whole = /^(?:all (?:of )?(?:that|it|this|them|those)|(?:it|that|this) all|everything|dem alle(?: sammen)?|det hele|alt(?: det)?)(?: (?:(?:i|jeg) )?(?:(?:just|lige) )?(?:logged|said|added|wrote|loggede|skrev|sagde|har logget)(?: (?:just now|lige))?)?(?= |$)/u.exec(words), lately = whole && today.filter((e) => c.now - e.at < 1_800_000);
     if (whole && lately!.length) return { entries: lately!, rest: words.slice(whole[0].length).trim() };
@@ -332,6 +340,8 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
     if (not && (is || p.no || sizeIn(not[1]))) { const r = ref(not[2]); if (r && !r.rest) p.wrong = r.entries; p.no = true; return clause(`${is ? 'it was ' : ''}${not[1]}`); }
     if (is) {
       const at = where(body), size = sizeIn(body);
+      // "get rid of the coffee, it was cold": why it goes, and no food
+      if (p.del.size && /^(?:(?:too|so|a bit|really|for|lidt|helt) )?(?:cold|warm|hot|bad|old|off|sour|sweet|gross|awful|disgusting|nasty|expired|kold|varm|dårlig|gammel|sur|sød|ulækker|klam)$/u.test(body)) return;
       if (at) { p.move = { entries: front, ...at }; p.acted = true; return; }
       if (size) { p.odd ||= !resize(p.wrong.length ? p.wrong : /^(?:those|these|they|de) /u.test(s) ? ref('those')?.entries ?? front : front, size); return; }
       if (!p.no && !p.del.size) { p.odd = true; return; }
@@ -344,11 +354,20 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
     m = /^(?:move|put|flyt|stick|change|log|sæt|læg|skriv|count|save) (.+)$/u.exec(s);
     const moved = m && ref(m[1]), at = moved && where(moved.rest);
     if (moved && at) { moved.entries.forEach((e) => p.del.delete(e.id)); p.move = { entries: moved.entries, ...at }; p.acted = true; return; }
+    // "that last one's wrong", and then what it was
+    const off = ref(s);
+    if (off && /^(?:is |was |er |var )?(?:wrong|not right|forkert)$/u.test(off.rest)) { p.wrong = off.entries; p.no = true; return; }
+    // "I had two of those lattes": the latte is two
+    m = /^(?:i |jeg )?(?:had|drank|ate|got|fik|drak|spiste) (\d) (?:of (?:those|these|the|them)|af (?:dem|de)) (.+)$/u.exec(s);
+    const several = m && ref(m[2]);
+    if (m && several && !several.pron && !several.rest) { p.odd ||= !resize(several.entries, { by: Number(m[1]) }); return; }
     // another amount of it
     m = /^(?:make|change|gør|ret|lav|set|put|call) (.+)$/u.exec(s);
     const what = m && ref(m[1]), size = what ? sizeIn(what.rest) : sizeIn(s.replace(/^(?:make|change|gør|there was|there were|der var|i|jeg|we|was|were|var)?(?: ?(?:had|have|ate|drank|only|kun|just|drak|spiste|fik|got|was|there))*(?: |$)/u, ''));
     if (size && front.length && (what || p.no || !/^\d+$/u.test(s))) { p.odd ||= !resize(what?.entries ?? (p.wrong.length ? p.wrong : front), size); return; }
-    const named = ref(s), after = named && !named.pron && /^(?:was|were|is|var|er|should be|skulle være)(?: (?:only|kun))? (.+)$/u.exec(named.rest), sized = after && sizeIn(after[1]);
+    const named = off, after = named && !named.pron && /^(?:was|were|is|var|er|should be|skulle være)(?: (?:only|kun))? (.+)$/u.exec(named.rest), sized = after && sizeIn(after[1]);
+    const eaten = named && after && where(after[1]);
+    if (eaten) { p.move = { entries: named.entries, ...eaten }; p.acted = true; return; }
     if (named && sized) { p.odd ||= !resize(named.entries, sized); return; }
     // and something new
     const words = s.replace(/^(?:my|min|mit) \p{L}+ (?:made|cooked|lavede)(?: me| mig)? /u, '').replace(/^(?:(?:i |jeg |im |ill )?(?:add|log|put|give me|gimme|do|have|having|had|ate|eat|eating|drank|drink|got|get|throw in|chuck in|throw|chuck|stick|plus|with|make it|make|take|skriv|logge|læg|tilføj|giv mig|spiste|spiser|fik|får|drak|tager|tag|sæt)(?: (?:in|on|down|på|ned|ind|also|også|me))* )+/u, '')
@@ -498,8 +517,24 @@ function newest(c: LocalContext, t: string): ModelReply | undefined {
 }
 
 /** A line about food or drink the way people talk, or nothing: the readers after this one take it. */
+/** "I also had a beer with dinner last night" adds to that dinner; "yesterday's pasta too" is had again */
+const ONE_MORE = re('forgot|glemte|also|også|too'), OWN_DAY = re(`${SAME}|yesterdays|last nights|gårs|gårsdagens|(?:from|fra) (?:${DAY})`);
+/** An earlier day put right: "dinner last night was more like 400 of pasta", "last night it wasn't pasta, it was rice". Read before
+ *  the exact readers, which would log it once more. */
+export function dayPutRight(c: LocalContext, text: string): ModelReply | undefined {
+  if (!c.noKey || text.length > 140 || !re(DAY).test(text.replace(/['’]/gu, '')) || foodNotNow(text)) return;
+  const t = tidy(text), day = dayOf(t, c.today), meal = mealOf(t) ?? (re(NIGHT).test(t) ? 'dinner' : undefined);
+  if (!day || day === c.today) return;
+  const there = live(c.e.allRecords()).filter((f) => f.day === day && (!meal || f.meal === meal)), one = (w: string) => { const hits = there.filter((f) => isCalled(f, w)); return hits.length === 1 ? hits[0] : undefined; };
+  const size = /(?:was|were|var) (?:(?:more like|more|closer to|about|only|snarere|mere|kun|nok) )*(\d{2,4})(?: ?(?:g|gram|grams|ml))?(?: (?:of|af))? (\p{L}+)$/u.exec(t), entry = size ? one(size[2]) : undefined;
+  if (size && entry) return say(c, 'Fixed.', 'Rettet.', [{ how: 'do', name: 'fix_food', foodId: entry.id, amount: Number(size[1]), unit: entry.ml ? 'ml' : 'g' }]);
+  const other = /(?:not|wasnt|ikke) (\p{L}+)(?: ,)?(?: (?:but|men))?(?: (?:it was|det var|that was))? ((?:\p{L}+ ){0,2}\p{L}+)$/u.exec(t), was = other ? one(other[1]) : undefined;
+  if (!other || !was || one(other[2])) return;
+  const g = was.grams ?? was.ml, foods = readFoods(c, `${g ? `${g} ${was.grams ? 'g' : 'ml'} ` : ''}${other[2]}`, { day, meal: was.meal as Meal });
+  return foods && isClear(foods) ? together(c, 'Fixed.', 'Rettet.', [{ how: 'do', name: 'delete_entry', entryId: was.id }], foods) : undefined;
+}
 export function foodTalk(c: LocalContext, text: string): ModelReply | undefined {
   if (text.length > 220 || foodNotNow(text)) return;
   const t = tidy(text);
-  return t ? askedAbout(c, t) ?? fromBefore(c, t) ?? forgotten(c, text, t) ?? otherOne(c, t) ?? newest(c, t) ?? rightAfter(c, t) ?? runOn(c, text, t) : undefined;
+  return t ? askedAbout(c, t) ?? (ONE_MORE.test(text) && !OWN_DAY.test(t) ? forgotten(c, text, t) : undefined) ?? fromBefore(c, t) ?? forgotten(c, text, t) ?? otherOne(c, t) ?? newest(c, t) ?? rightAfter(c, t) ?? runOn(c, text, t) : undefined;
 }

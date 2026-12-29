@@ -11,6 +11,7 @@
 import type { AnyRecord, SetDone, WorkSet } from '../engine/model';
 import { longhand, mergeDecimals, mergeNumberWords, NUMBER_WORDS } from '../engine/parse/words';
 import { exerciseInfo, exerciseName, nextSet } from '../engine/training';
+import { fmtNum } from '../engine/units';
 import { setsOf, shownNumber } from '../engine/workout';
 import { nextUp } from '../home/running';
 import type { ModelReply } from './coach';
@@ -35,9 +36,11 @@ const NOT_NOW = re([
 const ASKING = /^(?:(?:and|so|but|cool|ok|okay|og|men|hey|hej)[\s,]+)*(?:how|what|whats|when|why|where|which|who|is|are|am|was|were|do|does|did(?= (?:you|i|we|he|she|they|the app)(?!\p{L}))|can|could|should|would|will|have i|has|hvad|hvordan|hvornår|hvorfor|hvor|hvilke[nt]?|hvem|er|var|kan|skal|må|har|burde|bliver)(?!\p{L})/iu;
 /** Never an order to write something down: a question, a plan for later, somebody else's. */
 export const onlyTalk = (text: string): boolean => {
-  const bare = text.trim().replace(POLITE, ''), t = (/^(?:\S+[\s,]+){0,2}(?:can|could|would|will|kan|gider|vil|kunne) (?:you|du)(?!\p{L})/iu.test(text.trim()) ? bare.replace(/[\s?]+$/u, '') : bare).replace(/['’]/gu, '').replace(/so far/giu, '');
+  const bare = text.trim().replace(POLITE, ''), t = (/^(?:\S+[\s,]+){0,2}(?:can|could|would|will|kan|gider|vil|kunne) (?:you|du)(?!\p{L})/iu.test(text.trim()) ? bare.replace(/[\s?]+$/u, '') : bare).replace(/['’]/gu, '').replace(/so far/giu, '')
+    // "before I got to the bench" is over, and no plan
+    .replace(/(?<!\p{L})(?:before|after|when|inden|efter|før|da) (?:i|jeg) (?:got|started|went|came|left|gik|kom|startede|begyndte|tog)(?!\p{L})/giu, '');
   // "take that off, I haven't done it yet" is an order, whatever comes after it
-  if (/^(?:(?:ok|okay|no|nej|wait|vent|oh|actually|please|you know what|just|lige|bare)[\s,]+)*(?:take|undo|delete|remove|scratch|scrap|slet|fjern|fortryd|tag)(?!\p{L})/iu.test(t)) return /\?/u.test(t);
+  if (/^(?:(?:ok|okay|no|nej|wait|vent|oh|actually|please|you know what|just|lige|bare)[\s,]+)*(?:take|undo|delete|remove|scratch|scrap|finish|end|slet|fjern|fortryd|tag)(?!\p{L})/iu.test(t)) return /\?/u.test(t);
   return /\?/u.test(t) || ASKING.test(t) || NOT_NOW.test(t);
 };
 /** "don't log that", "lad være med at skrive den på" */
@@ -111,6 +114,7 @@ const WORDS: [RegExp, (m: RegExpExecArray) => Mark | Mark[] | undefined][] = ([
   ['(?:the |den |det )?(?:heavy|heaviest|heavier|tunge|tungeste)(?: (?:one|set|sæt))', () => ({ t: 'heavy' })],
   ['det tunge|den tunge|the heavy|the heaviest|the heavier|(?:the |den |det )?(?:weighted|med vægt)(?: (?:one|set|sæt))?', () => ({ t: 'heavy' })],
   ['(?:the |den |det )(?:light|lightest|lighter|lette|letteste)(?: (?:one|set|sæt))?', () => ({ t: 'light' })],
+  ['(?:one|1|a|et|en|first|another) (?:set|sæt) (?:is )?(?:down|done|finished|klaret|færdigt?|taget|i hus)|(?:one|1) down', () => [{ t: 'log' }, { t: 'that' }]],
   ['(?:the )?(?:other two|both(?: (?:sets|of them|of those))?|begge(?: (?:sæt|to))?|(?:the )?two of them)|done and done', () => ({ t: 'both' })],
   ['(?:all|alle)(?: (?:of them|sets|sæt|my sets|mine sæt))|every set|them all|dem alle(?: sammen)?', () => ({ t: 'every' })],
   // another set
@@ -150,15 +154,16 @@ const SMALL = new Set(('yep yes yeah yup jep ja jo jup easy good sådan counted 
 /** Misheard by the phone, and only here, in the middle of a workout: "look that set", "ate reps", "won more rep". */
 const heard = (t: string) => t
   .replace(re('(?:look|lock|lug|lag|lok|locked|logged|long|blog|lob) (that|it|this)(?! in)', 'giu'), 'log $1').replace(re('ate(?= (?:reps?|for|times)|$)', 'giu'), '8').replace(re('won(?= (?:more|extra|rep))', 'giu'), 'one').replace(re('for(?= reps?)', 'giu'), '4')
-  .replace(re('(?:wraps|raps|rips|rep\'s|wreps)', 'giu'), 'reps').replace(re('sat|sets it(?= (?:off|down))', 'giu'), 'set').replace(re('to(?= reps?)', 'giu'), '2').replace(re('squads?', 'giu'), 'squats');
+  .replace(re('bænken', 'giu'), 'bænk').replace(re('(?:wraps|raps|rips|rep\'s|wreps)', 'giu'), 'reps').replace(re('sat|sets it(?= (?:off|down))', 'giu'), 'set').replace(re('to(?= reps?)', 'giu'), '2').replace(re('squads?', 'giu'), 'squats');
 
 /** Numbers as digits. "eighty eight" is 80 kg for 8 when 80 is what stands on the bar, "to en halv" is two and a half. */
 function plain(text: string, near: number[]): string {
   let t = heard(longhand(text.normalize('NFKC').toLowerCase().replace(/['’]/gu, '').replace(/(\d),(\d)/gu, '$1.$2').replace(/[!;:()"“”…]|\.(?!\d)|,/gu, ' ').replace(/(\d)(?=\p{L})/gu, '$1 ').replace(/\s+/gu, ' ').trim()));
-  t = t.replace(re('to (?:og )?en halv', 'gu'), '2.5').replace(re('(?:en|1) (?:og )?en halv|halvanden', 'gu'), '1.5').replace(re('(?:two|2) and a half', 'gu'), '2.5').replace(re('(?:one|1) and a half', 'gu'), '1.5');
+  // "eighty two and a half" is 82.5, and no 2.5
+  t = t.replace(re('(?<=(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred) )(one|two|three|four|five|six|seven|eight|nine) and a half', 'gu'), '$1 point five').replace(re('to (?:og )?en halv', 'gu'), '2.5').replace(re('(?:en|1) (?:og )?en halv|halvanden', 'gu'), '1.5').replace(re('(?:two|2) and a half', 'gu'), '2.5').replace(re('(?:one|1) and a half', 'gu'), '1.5');
   for (const kg of near) for (const [w, v] of Object.entries(NUMBER_WORDS)) if (v === kg && v % 10 === 0) t = t.replace(re(`(?<!(?:to|at|with|down|up|til|på|med) )${w} (one|two|three|four|five|six|seven|eight|nine|tre|fire|fem|seks|syv|otte|ni)(?! (?:kg|kilo|lb|pound|for|x|point|komma|reps at))`, 'gu'), (_, u: string) => `${kg} x ${NUMBER_WORDS[u]}`);
   if (near.includes(100)) t = t.replace(re('(?:(?:a|one) )?hundred (three|four|five|six|seven|eight|nine)(?! (?:kg|kilo|lb|pound|for|x|point))', 'gu'), (_, u: string) => `100 x ${NUMBER_WORDS[u]}`);
-  t = mergeDecimals(mergeNumberWords(t.split(' ')).join(' '));
+  t = mergeDecimals(mergeNumberWords(t.split(' ')).join(' ')).replace(re('(\\d+) (?:and |og )?(?:a|en) (?:half|halv)', 'gu'), '$1.5');
   return t.split(' ').map((w) => (['one', 'en', 'et', 'to', 'én'].includes(w) || NUMBER_WORDS[w] === undefined ? w : String(NUMBER_WORDS[w]))).join(' ');
 }
 
@@ -251,20 +256,24 @@ function answered(c: LocalContext, f: Floor, marks: Mark[], text: string): Model
 function rowsOf(marks: Mark[], base: { kg?: number; reps?: number; lb?: number }, near: (v: number) => boolean, free: boolean): Row[] | undefined {
   const rows: Row[] = [{}];
   let cur = rows[0], mended = false, split = false, by = 0;
+  // "eight, eight, seven": each one is a set, also two that are the same
+  const each = marks.filter((m) => m.t === 'num' && m.v <= 30).length >= 3 && !marks.some((m) => ['no', 'mend', 'was', 'by'].includes(m.t));
   const row = (k: 'kg' | 'reps', v: number, unit?: true) => {
     if (cur[k] !== undefined && cur[k] !== v && (split || (!mended && k === 'reps'))) { cur = { ...(cur.kg !== undefined && k === 'reps' ? { kg: cur.kg, ...(cur.lb ? { lb: true } : {}) } : {}) }; rows.push(cur); }
     cur[k] = v; if (k === 'kg') { if (unit) cur.lb = true; else delete cur.lb; } split = false;
   };
-  for (const m of marks) switch (m.t) {
+  for (const [i, m] of marks.entries()) switch (m.t) {
     case 'no': case 'mend': case 'was': mended = true; break;
     case 'then': split = cur.kg !== undefined || cur.reps !== undefined; if (split) mended = false; break;
-    case 'nth': if (cur.kg !== undefined || cur.reps !== undefined) { cur = {}; rows.push(cur); } break;
+    // "seven on the third" at the end is where the seven goes, and no set of its own
+    case 'nth': if ((cur.kg !== undefined || cur.reps !== undefined) && marks.slice(i + 1).some((x) => ['pair', 'kg', 'reps', 'num'].includes(x.t))) { cur = {}; rows.push(cur); } break;
     case 'pair': if ((cur.kg !== undefined || cur.reps !== undefined) && !mended) { cur = {}; rows.push(cur); } cur.kg = m.kg; cur.reps = m.reps; if (m.lb) cur.lb = true; break;
     case 'kg': if (split) { cur = {}; rows.push(cur); split = false; } row('kg', m.v, m.lb); break;
     case 'reps': row('reps', m.v); break;
     case 'num': {
       const kilos = !Number.isInteger(m.v) || (!free && (m.v > 30 || (near(m.v) && m.v > 15)));
       if (kilos && split) { cur = {}; rows.push(cur); split = false; }
+      if (each && !kilos && cur.reps === m.v) { cur = cur.kg !== undefined ? { kg: cur.kg, ...(cur.lb ? { lb: true } : {}) } : {}; rows.push(cur); }
       row(kilos ? 'kg' : 'reps', m.v); break;
     }
     case 'by': by += m.reps; break;
@@ -276,6 +285,8 @@ function rowsOf(marks: Mark[], base: { kg?: number; reps?: number; lb?: number }
   return rows;
 }
 
+const JUST_DID = re('(?:i|ive) just (?:did|done|finished|got)|jeg lige (?:tog|lavede|fik|har (?:taget|lavet))');
+const NOT_THAT = re(`(?:(?:and|og) )?(?:not|ikke|instead of|rather than|i stedet for) ${N}(?: ?(?:${KG}|${REPS}))?`);
 const HEAD = /^(?:(?:hey|hej|ok|okay|well|um|uh|øh|hmm|alright|right|so|og|and|then|now|nu)\s+)*(?:(?:you know what|ved du hvad|do you know what|know what|actually|please|faktisk)\s+)?/u;
 
 /** A line about the sets of the workout that is open, in any words, or nothing when it is about something else. */
@@ -286,11 +297,28 @@ export function setTalk(c: LocalContext, text: string): ModelReply | undefined {
   const records = c.e.allRecords(), f = floor(records, c.now);
   if (!f) return;
   const near = [f.next?.kg, f.done.at(-1)?.done.kg, ...f.groups.flatMap((g) => g.sets.map((x) => x.planned?.kg))].filter((k, i, all): k is number => !!k && all.indexOf(k) === i), ids = f.groups.map((g) => g.slot.exerciseId);
-  const said = plain(text.replace(POLITE, ' '), near).replace(HEAD, '');
+  const whole = plain(text.replace(POLITE, ' '), near).replace(HEAD, '');
+  // "log it and go up to 85 next": this set as it stands, and 85 is the next one's
+  const ahead = /^(.+?) (?:(?:and|og|then|så) )+((?=.*(?<!\p{L})(?:next|næste)(?!\p{L}))\D*(\d+(?:\.\d+)?)\D*)$/u.exec(whole), up = ahead ? Number(ahead[3]) : 0;
+  if (ahead && near.some((k) => Math.abs(up - k) <= 0.4 * k)) {
+    const now = c.noKey ? setTalk(c, ahead[1]) : undefined;
+    return now?.actions.length && now.actions.every((a) => a.how === 'do') ? say(c, `Got it, and ${fmtNum(up, 'en', 2)} kg next. Tell me the reps when it’s done.`, `Den er med, og ${fmtNum(up, 'da', 2)} kg næste gang. Sig gentagelserne, når det er taget.`, now.actions) : undefined;
+  }
+  // "log it, and the next one was 7": two sets, the first as it stands
+  const both = /^(.+?) (?:(?:and|og|then|så) )+((?:(?:the|det|a) )?(?:next|another|second|næste|andet)(?: (?:one|set|sæt))? .*\d.*)$/u.exec(whole), plan0 = f.next;
+  if (both && plan0?.reps && !/\d/u.test(both[1]) && !/(?<!\p{L})reps?(?!\p{L})/u.test(both[2])) {
+    const head = read(both[1], () => undefined), tail = read(both[2], () => undefined);
+    if (head.marks.some((m) => m.t === 'log') && !head.odd.length && head.marks.every((m) => ['log', 'that', 'plan', 'here'].includes(m.t)) && !tail.odd.length) return newSets(c, f, [{ t: 'num', v: plan0.reps }, { t: 'then' }, ...tail.marks.filter((m) => 'v' in m || m.t === 'pair')], 0, text);
+  }
+  // "seven, not eight": the eight is what stands there, and the seven is what it was
+  const not = /\d (?:sets|sæt)/u.test(whole) ? null : NOT_THAT.exec(whole), wrong = not ? Number(not[1]) : undefined, lastDone = f.done.at(-1)?.done, stood = wrong !== undefined && !!lastDone && [lastDone.kg, lastDone.reps, lastDone.entered?.value].includes(wrong);
+  const said = not ? whole.replace(NOT_THAT, ' ').replace(/\s+/gu, ' ').trim() : whole;
   const lift = (w: string) => { const got = findExercise(records, w, ids); return got && 'id' in got && ids.includes(got.id) ? got.id : undefined; };
   const told = read(said, lift), story = told.odd.length > 1 && told.marks.slice(0, told.upTo).some((m) => m.t === 'pair') && !told.marks.slice(told.upTo).some((m) => ['pair', 'kg', 'reps', 'no', 'by', 'byKg', 'again', 'lift', 'warm', 'nth'].includes(m.t));
   // "80 for 8, then someone talked to me for ten minutes": the set stands first, and the rest is a story
   const marks = story ? told.marks.slice(0, told.upTo) : told.marks, odd = story ? [] : told.odd, has = (...t: Mark['t'][]) => marks.some((m) => t.includes(m.t)), first = marks[0]?.t;
+  // "80, not 75", and nothing says 75
+  if (not && !stood && !has('log') && ![f.next?.kg, f.next?.reps].includes(wrong)) return;
   // "back to bench": the numbers that follow are that lift's, also while the screen still stands at the other one
   const moved = nextLift(c, f);
   if (moved && !has('lift', 'del', 'no', 'mend', 'last', 'again') && has('num', 'reps', 'kg', 'pair', 'log', 'plan')) return newSets(c, f, [{ t: 'lift', id: moved }, ...marks], odd.length, text);
@@ -313,7 +341,8 @@ export function setTalk(c: LocalContext, text: string): ModelReply | undefined {
   const upNext = f.next ? f.groups.find((g) => g.slot.exerciseId === (marks.find((m) => m.t === 'lift') as { id: string } | undefined)?.id || g.slot.exerciseId === f.next!.x.id) : undefined, left = upNext?.sets.filter((s) => !s.done && !s.skipped && !s.trimmed && s.type === 'working').length ?? 0;
   for (const [i, m] of marks.entries()) if (m.t === 'all') marks.splice(i, 1, ...(m.n > 1 && m.n <= left && m.n !== f.next?.reps ? [{ t: 'sets' as const, n: m.n }, { t: 'log' as const }] : [{ t: 'num' as const, v: m.n }]));
   // plain numbers, with or without the lift: set-log.ts and quick-sets.ts have always read those
-  if (!odd.length && !story && said === plain(text.replace(POLITE, ' '), []).replace(HEAD, '') && marks.every((m) => ['num', 'reps', 'kg', 'pair', 'sets', 'lift', 'rpe', 'then'].includes(m.t))) return;
+  const list = marks.flatMap((m) => (m.t === 'num' ? [m.v] : [])), reps = f.next?.reps, eachSet = list.length >= 3 && list.length <= Math.max(3, left) && !!reps && !!f.next?.kg && list.every((v) => Number.isInteger(v) && Math.abs(v - reps) <= 6 && v < f.next!.kg! / 2) && !has('kg', 'pair', 'reps', 'sets');
+  if (!eachSet && !not && !odd.length && !story && said === plain(text.replace(POLITE, ' '), []).replace(HEAD, '') && marks.every((m) => ['num', 'reps', 'kg', 'pair', 'sets', 'lift', 'rpe', 'then'].includes(m.t))) return;
   const numbers = has('num', 'reps', 'kg', 'pair', 'by', 'byKg', 'rpe'), last = f.done.at(-1), fresh = last ? c.now - last.done.at : Infinity;
   // what was talked about last is a food or a weight: "undo that" and "make it 9" are about that
   const newest = c.e.actions().filter((a) => !a.undoes && !a.undoneBy && a.source !== 'system' && a.changes.some((x) => ['set', 'food', 'water', 'bodyweight', 'activity', 'healthDay'].includes(String((x.after ?? x.before)?.kind)))).sort((a, b) => b.at - a.at)[0];
@@ -332,11 +361,13 @@ export function setTalk(c: LocalContext, text: string): ModelReply | undefined {
   const newOne = has('again', 'work') || first === 'log' || first === 'plan' || (first === 'both' && !which1);
   // "fix the last one to 9 and then log this one as 7"
   const then = marks.findIndex((m, i) => i > 0 && (m.t === 'log' || m.t === 'again') && marks.slice(0, i).some((x) => 'v' in x || x.t === 'by' || x.t === 'pair') && marks.slice(i).some((x) => 'v' in x || x.t === 'here' || x.t === 'by' || x.t === 'pair') && marks.slice(0, i).some((x) => ['last', 'nth', 'mend'].includes(x.t)));
-  if (then > 0 && last && (marks.slice(0, then).some((m) => m.t === 'then') || marks.slice(then).some((m) => m.t === 'here' || m.t === 'again'))) {
-    const a = mendSet(c, f, marks.slice(0, then), pointed(c, f, marks.slice(0, then)) ?? [last]), b = newSets(c, f, marks.slice(then), odd.length, text);
+  if (then > 0 && last && (marks.slice(0, then).some((m) => m.t === 'then') || marks.slice(then).some((m) => m.t === 'here' || m.t === 'again') || JUST_DID.test(said))) {
+    const at = pointed(c, f, marks.slice(0, then)) ?? [last], after = marks.slice(then), a = mendSet(c, f, marks.slice(0, then), at);
+    // "and the one I just did was six": the newest one, when that isn't the one he has just spoken of
+    const b = JUST_DID.test(said) && !at.includes(last) && fresh < 90_000 ? mendSet(c, f, after.filter((m) => m.t !== 'log'), [last]) : newSets(c, f, after, odd.length, text);
     return a?.actions.length && b?.actions.length && [...a.actions, ...b.actions].every((x) => x.how === 'do') ? say(c, 'Both done.', 'Begge dele er klaret.', [...a.actions, ...b.actions]) : a;
   }
-  const mends = !!last && !(newOne && !which1 && !(has('work') && first === 'no' && last.type === 'working' && fresh < 90_000)) && (!!which1 || first === 'no' || first === 'mend' || first === 'was' && (has('no') || has('by', 'byKg')) || (has('no') && first !== 'num' && first !== 'pair' && first !== 'reps' && first !== 'kg' && marks.findIndex((m) => m.t === 'no') < marks.findIndex((m) => 'v' in m || m.t === 'by' || m.t === 'byKg' || m.t === 'pair')) || (fresh < (/(?<!\p{L})(?:on that one|på den der|i det sæt)(?!\p{L})/iu.test(text) ? 150_000 : 40_000) && !has('pair', 'log') && has('by', 'num', 'reps') && /(?<!\p{L})(?:only|kun|just|short|failed|extra|ekstra|more|less|fewer)(?!\p{L})/iu.test(text)));
+  const mends = !!last && !(newOne && !which1 && !(has('work') && first === 'no' && last.type === 'working' && fresh < 90_000)) && (!!which1 || (stood && first !== 'log' && !has('nth')) || first === 'no' || first === 'mend' || first === 'was' && (has('no') || has('by', 'byKg')) || (has('no') && first !== 'num' && first !== 'pair' && first !== 'reps' && first !== 'kg' && marks.findIndex((m) => m.t === 'no') < marks.findIndex((m) => 'v' in m || m.t === 'by' || m.t === 'byKg' || m.t === 'pair')) || (fresh < (/(?<!\p{L})(?:on that one|på den der|i det sæt)(?!\p{L})/iu.test(text) ? 150_000 : 40_000) && !has('pair', 'log') && has('by', 'num', 'reps') && /(?<!\p{L})(?:only|kun|just|short|failed|extra|ekstra|more|less|fewer)(?!\p{L})/iu.test(text)));
   // "the last one was heavier", and by how much?
   if (last && c.noKey && has('last') && /(?<!\p{L})(?:heavier|lighter|tungere|lettere)(?!\p{L})/iu.test(text) && !numbers) return say(c, `What was the weight? It says ${showing(c, f, last, 'en')} now.`, `Hvad var vægten? Der står ${showing(c, f, last, 'da')} nu.`);
   const onlyHard = marks.some((m) => m.t === 'rpe') && !has('num', 'reps', 'kg', 'pair', 'by', 'byKg', 'plan', 'again') && !!last && (has('last') || (has('was') && fresh < 240_000));
@@ -375,7 +406,7 @@ function nextLift(c: LocalContext, f: Floor): string | undefined {
 function spokenOf(c: LocalContext, f: Floor, near: (v: number) => boolean): number | undefined {
   for (const t of [...c.talk.convo].reverse().slice(0, 6)) {
     if (t.role === 'coach') { if (/(?:saved|gemt|Fixed|Rettet|Deleted|Slettet)\.|(?:logged|logget)/iu.test(t.text)) return; continue; }
-    const kg = /(?<!\p{L})(?:gonna|going to|will|ill|i['’]ll|want to|try|vil|tager|prøver)(?!\p{L})/iu.test(t.text) ? read(plain(t.text, f.next?.kg ? [f.next.kg] : []), () => undefined).marks.flatMap((m) => (m.t === 'kg' || m.t === 'num' ? [m.v] : [])) : [];
+    const kg = /(?<!\p{L})(?:gonna|going to|will|ill|i['’]ll|want to|try|next|vil|tager|prøver|næste)(?!\p{L})/iu.test(t.text) ? read(plain(t.text, f.next?.kg ? [f.next.kg] : []), () => undefined).marks.flatMap((m) => (m.t === 'kg' || m.t === 'num' ? [m.v] : [])) : [];
     if (kg.length === 1 && near(kg[0])) return kg[0];
   }
 }

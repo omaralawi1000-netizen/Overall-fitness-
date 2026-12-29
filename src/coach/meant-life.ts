@@ -93,6 +93,7 @@ function week(c: LocalContext, t: string): ModelReply | undefined {
 
 // ── weight, a night, a run ──────────────────────────────
 
+const AROUND0 = /^(?:(?:oh|and|so|ok|okay|um|uh|also|åh|og|ja|øh) )+/u;
 const NUM = '(\\d{2,3}(?:\\.\\d+)?)';
 function numbers(c: LocalContext, text: string, t: string): ModelReply | undefined {
   const records = c.e.allRecords(), front = justLogged(c.e, c.talk.lastActions), last = c.talk.convo.at(-1);
@@ -106,7 +107,12 @@ function numbers(c: LocalContext, text: string, t: string): ModelReply | undefin
     const kg = said && Number(said[1]);
     if (kg && known && Math.abs(known.kg - kg) <= 5) return weightQuestion(records, kg, c.today, c.lang) ?? say(c, 'Logged.', 'Logget.', [{ how: 'do', name: 'log_weight', kg, day: c.today }]);
   }
+  const scale = /^(?:i |jeg )?(?:weighed(?: (?:myself|in))?|(?:vejer|vejede)(?: mig)?)(?: (?:at|in at|på|til))? (\d{2,3}(?:\.\d+)?)(?: ?(?:kg|kilos?))?(?: (?:this morning|today|i morges|i dag|her til morgen))?$/u.exec(t);
+  if (scale) return weightQuestion(records, Number(scale[1]), c.today, c.lang) ?? say(c, 'Logged.', 'Logget.', [{ how: 'do', name: 'log_weight', kg: Number(scale[1]), day: c.today }]);
   const it = front.length === 1 ? front[0] : undefined;
+  // "I drank like a third of a litre", and nothing else in the glass was named
+  const drunk = /^(?:and )?(?:i |jeg )?(?:just )?(?:drank|drunk|drak)(?: (?:like|about|around|cirka|ca))? (.+)$/u.exec(text.toLowerCase().replace(/[.,!]+/gu, ' ').replace(/\s+/gu, ' ').replace(AROUND0, '').trim())?.[1], part = drunk && /^(?:an? |en |et )?(third|quarter|half|three quarters?|tredjedel|kvart|halv)(?: (?:of|af))?(?: (?:an?|en))? (?:l|liters?|litres?)(?: (?:just now|lige nu))?$/u.exec(drunk)?.[1];
+  if (part && !(it?.kind === 'food' && it.ml)) return say(c, 'Logged.', 'Logget.', [{ how: 'do', name: 'log_water', ml: /third|tredjedel/u.test(part) ? 330 : /three/u.test(part) ? 750 : /half|halv/u.test(part) ? 500 : 250, day: c.today }]);
   // "point four" after 82
   const dot = /^(?:and |og |actually )?(?:point|komma|comma) (\d|one|two|three|four|five|six|seven|eight|nine|en|to|tre|fire|fem|seks|syv|otte|ni)$/u.exec(t);
   if (it?.kind === 'bodyweight' && dot) { const n = /^\d$/u.test(dot[1]) ? Number(dot[1]) : Number(tidy(`${dot[1]} g`).split(' ')[0]) || ({ one: 1, en: 1, to: 2, fire: 4 } as Record<string, number>)[dot[1]]; if (n) return say(c, 'Fixed.', 'Rettet.', [{ how: 'do', name: 'fix_log', entryId: it.id, amount: Math.floor(it.kg) + n / 10 }]); }
@@ -115,7 +121,7 @@ function numbers(c: LocalContext, text: string, t: string): ModelReply | undefin
   if (it?.kind === 'activity') { const k = /^(?:it was |det var |about |cirka |like )?(\d+(?:\.\d+)?) ?(?:k|km|ks|kilometers?|kilometres?|kilometer)$/u.exec(t); if (k) return correctionReply(c.e, c.talk.lastActions, [], `no, ${k[1]} km`, c.today, c.lang); }
   // a night: the last number said is the one
   const slept = lastDone(c).some((a) => a.type === 'coach.log_sleep' && !a.undoneBy), hours = [...t.replace(re('(\\d+) (?:og )?en halv', 'gu'), '$1.5').matchAll(/(?<![\d.])(\d{1,2}(?:\.\d+)?)(?= ?(?:h|hours?|hrs?|timer|time|t)(?!\p{L})|$)/gu)].map((m) => Number(m[1])).filter((v) => v >= 1 && v <= 14);
-  if (hours.length && !/\?/u.test(text) && !re('nap|lur|between|mellem|woke|vågnede').test(t) && !/\d (?:to|til) \d/u.test(t)) {
+  if (hours.length && !/\?/u.test(text) && !re('nap|lur|between|mellem|(?:woke|vågnede)(?: up)?(?: (?:at|around|by|kl))? \\d+').test(t) && !/\d (?:to|til) \d/u.test(t)) {
     if (re('slept|sleep|sov|sovet|søvn').test(t) || (slept && t.split(' ').length <= 6 && /^(?:(?:no|nej|or|eller|make that|its|it was|det var|more like|nærmere|only|kun|og|and) )*\d/u.test(t))) return localSleep(c, c.lang === 'da' ? `jeg sov ${String(hours.at(-1)).replace('.', ',')} timer i nat` : `slept ${hours.at(-1)} hours last night`);
   }
   return undefined;
