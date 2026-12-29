@@ -145,7 +145,7 @@ export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       const got = mealParts(records, s.to.trim(), env);
       if ('why' in got) return got;
       // had that meal already today: this one is a snack
-      const usual = defaultMeal(w.at, tz), meal = foodsOn(records, day).some((f) => f.meal === usual) ? 'snack' : usual;
+      const usual = defaultMeal(w.at, tz, w.dayStartHour), meal = foodsOn(records, day).some((f) => f.meal === usual) ? 'snack' : usual;
       const { parts } = got, made = logMeal({ name: thing, type: 'meal', parts } as FoodItem, { ...w, meal });
       if ('error' in made) return { why: made.error };
       const ops = made.action.ops!, sums = `${fmtNum(partKcal(parts, 'kcal'), env.lang)} kcal, ${partKcal(parts, 'protein')} g protein`;

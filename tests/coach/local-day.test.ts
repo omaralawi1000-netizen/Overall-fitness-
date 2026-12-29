@@ -58,6 +58,8 @@ describe.each([[false], [true]])('key: %s', (key) => {
     expect(await t.say('set another alarm for 8')).toMatchObject({ text: expect.stringMatching(/^Okay\. The one for 07:00 rings too, unless you turned it off in the clock\./u), did: ['Alarm in the phone’s clock: tomorrow at 08:00'] });
     expect((await t.say('make it 8:30')).text).toMatch(/^Okay\. The ones for 07:00 and 08:00 ring too, unless you turned them off in the clock\./u);
     expect(phone.alarms.slice(6)).toEqual(['8:00 Aven', '8:30 Aven']); expect(t.asked()).toBe(0);
+    // most of the old ones are long gone: two of them are named, never the whole list
+    await t.say('set another alarm for 9'); expect((await t.say('set another alarm for 9:30')).text).toMatch(/^Okay\. The ones for 08:30, 09:00 and 2 more ring too, unless you turned them off in the clock\./u);
     const d = await talk({ key, lang: 'da', phone: fakePhone() }); await d.say('væk mig kl. 7 på hverdage'); await d.say('væk mig kl. 7 på hverdage');
     expect(await d.say('gør det 8')).toMatchObject({ text: expect.stringMatching(/^Okay\. Den kl\. 07:00 ringer også, medmindre du har slået den fra i uret\./u), did: ['Alarm i telefonens ur: hver hverdag kl. 08:00'] });
   });

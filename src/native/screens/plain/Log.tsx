@@ -238,7 +238,7 @@ export function DayPage({ first }: { first?: string }) {
       <Stepper text={dayText(day, d.today)} onBack={() => setDay(addDays(day, -1))} onNext={day < d.today ? () => setDay(addDays(day, 1)) : undefined} />
       {day <= d.today && <Button label={L('Log something', 'Log noget')} onPress={() => openMenu({ title: dayText(day, d.today), items: [
         { label: L('Weight', 'Vægt'), stays: true, onPress: () => void openWeight(day) },
-        { label: L('Food', 'Mad'), stays: true, onPress: () => openAddFood({ meal: defaultMeal(Date.now(), deviceTz()), day: day === d.today ? undefined : day }) },
+        { label: L('Food', 'Mad'), stays: true, onPress: () => openAddFood({ meal: defaultMeal(Date.now(), deviceTz(), settingsIn(d.records)?.dayStartHour), day: day === d.today ? undefined : day }) },
         { label: L('Water', 'Vand'), stays: true, onPress: () => openWater(day, d.today) },
         { label: L('Sport', 'Sport'), stays: true, onPress: () => void openSport(day) },
         { label: L('Sleep', 'Søvn'), stays: true, onPress: () => openSleep(day, d.today, log.slept, night) },

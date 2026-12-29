@@ -87,10 +87,14 @@ export function asLogged(food: Food, rec: Pick<FoodLog, 'grams' | 'ml' | 'portio
     portions: food.portions.map((p) => (each && (p.labelDa ?? p.label) === rec.portion.label && !near(p.amount, each, 0.1) ? { ...p, amount: each } : p)) };
 }
 
-/** The meal a food goes in when none is said, by the hour where you are (the Coach uses the same hours). */
-export function defaultMeal(at: number, tz: string): Meal {
+export const isNight = (h: number, dayStartHour = 0) => h < Math.max(4, dayStartHour);
+/**
+ * The meal a food goes in when none is said, by the hour where you are (the Coach uses the same hours). Until their new day
+ * begins, and always before four, it is still the night: a snack, never the breakfast of a day that is over (OnePlus, 30 Dec).
+ */
+export function defaultMeal(at: number, tz: string, dayStartHour = 0): Meal {
   const h = wallClock(at, tz).h;
-  return h < 10 ? 'breakfast' : h < 14 ? 'lunch' : h >= 17 && h < 22 ? 'dinner' : 'snack';
+  return isNight(h, dayStartHour) ? 'snack' : h < 10 ? 'breakfast' : h < 14 ? 'lunch' : h >= 17 && h < 22 ? 'dinner' : 'snack';
 }
 
 export interface LogItem {
@@ -113,7 +117,7 @@ export function foodRecord(item: LogItem, w: When): { record: NewRecord } | { er
     || (item.qty.unit === 'portion' && !f.portions.find((p) => p.id === (item.qty as { portionId: string }).portionId)?.verified);
   const record = {
     id: newId('f'), kind: 'food', at: w.at, tz: w.tz, day: dayKeyAt(w.at, w.tz, w.dayStartHour ?? 0),
-    name: f.name, meal: item.meal ?? defaultMeal(w.at, w.tz), foodRef: f.id,
+    name: f.name, meal: item.meal ?? defaultMeal(w.at, w.tz, w.dayStartHour), foodRef: f.id,
     dataSource: f.source === 'product' ? 'off' : f.source === 'own' ? 'custom' : f.source === 'recipe' ? 'recipe' : 'reference',
     portion: m.portion, ...(m.grams !== undefined ? { grams: m.grams } : {}), ...(m.ml !== undefined ? { ml: m.ml } : {}),
     ...(f.state ? { state: f.state } : {}), estimated, nutrients: scale(f.per100, m.basisAmount),

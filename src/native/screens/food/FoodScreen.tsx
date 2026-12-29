@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { FoodLog } from '../../../engine/model';
 import { addDays } from '../../../engine/time';
-import { copyFoods, dayTitle, dayView, figureText, markComplete, todayKey, weekStrip, type DayView, type MealView } from '../../../food/day';
+import { copyFoods, dayTitle, dayView, figureText, markComplete, settingsOf, todayKey, weekStrip, type DayView, type MealView } from '../../../food/day';
 import { saveMeal } from '../../../food/items';
 import { defaultMeal, removeFoods } from '../../../food/log';
 import { FOOD_CREDITS } from '../../../food/library';
@@ -37,7 +37,7 @@ export function FoodScreen() {
   // "today" is the same day logging uses (todayKey: the clock, the time zone and the day start in settings), worked out
   // on every draw. The tab never stores it: until you pick another day it simply shows today, so it can't open on a
   // day the settings have since moved (the day start arrives with the records, after the first frame).
-  const today = todayKey(Date.now(), tz(), records);
+  const today = todayKey(Date.now(), tz(), records), dayStart = settingsOf(records)?.dayStartHour;
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked ?? today;
   useEffect(() => { showsFoodDay(day); return () => showsFoodDay(null); }, [day]);
@@ -63,8 +63,8 @@ export function FoodScreen() {
   // ── adding: the home and the Coach ask for it by name (nav.openFood) ──
   const onUndoable = said;
   // on today, no day is passed: the sheet logs at the moment of logging, even if the day start passed a second ago
-  const add = useCallback((meal?: string, first: Page = { kind: 'search' }) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()), day: day === today ? undefined : day, first }), [day, today]);
-  useEffect(() => provide({ openFood: (meal, d) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz()), day: d }) }), []);
+  const add = useCallback((meal?: string, first: Page = { kind: 'search' }) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz(), dayStart), day: day === today ? undefined : day, first }), [day, today, dayStart]);
+  useEffect(() => provide({ openFood: (meal, d) => openAddFood({ meal: meal ?? defaultMeal(Date.now(), tz(), dayStart), day: d }) }), [dayStart]);
   // the add bar by the thumb: the app's note rises above it instead of covering it
   useEffect(() => { setDock('food', 56); return () => setDock('food', 0); }, []);
   const edit = (rec: FoodLog) => openLoggedFood(rec, day, records);

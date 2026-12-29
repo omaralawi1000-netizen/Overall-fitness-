@@ -11,7 +11,7 @@ import { dayWord, sportNamed } from '../engine/week-words';
 import { planStamp, planSteps } from './change-plan';
 import type { ModelReply } from './coach';
 import { clashes } from './day-clash';
-import { calendarSays, dayStep, daysWords, needsYes, otherAlarms, phoneSays, refused, standsAlready, whenWords } from './in-app-day';
+import { alarmsWords, calendarSays, dayStep, daysWords, needsYes, otherAlarms, phoneSays, refused, standsAlready, whenWords } from './in-app-day';
 import { justDone } from './just-now';
 import { say, type LocalContext } from './local-log';
 import { type Env, fold, type PlanStep } from './plan-words';
@@ -99,7 +99,7 @@ export function localDay(c: LocalContext, said: string): ModelReply | undefined 
     if (s.change === 'event' || s.change === 'event_change') { const { set, ...e } = JSON.parse(kept.routine) as EventData & { set?: EventData }, x = clashAsk([{ id: 'new', ...(set ?? e) }]); return say(c, x?.en ?? (set ? 'Okay.' : 'It’s in.'), x?.da ?? (set ? 'Okay.' : 'Den er lagt ind.'), [{ how: 'do', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }, ...(x?.offer ?? [])]); }
     if (s.change === 'wake') {
       const old = otherAlarms(records, JSON.parse(kept.routine) as { when: string; days?: number[] }, wallOf(c.now, c.tz)), many = old.length > 1;
-      return say(c, old.length ? `Okay. The ${many ? 'ones' : 'one'} for ${old.join(' and ')} ${many ? 'ring' : 'rings'} too, unless you turned ${many ? 'them' : 'it'} off in the clock.` : 'Okay.', old.length ? `Okay. ${many ? 'Dem' : 'Den'} kl. ${old.join(' og ')} ringer også, medmindre du har slået ${many ? 'dem' : 'den'} fra i uret.` : 'Okay.', [{ how: 'do', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }]);
+      return say(c, old.length ? `Okay. The ${many ? 'ones' : 'one'} for ${alarmsWords(old, 'en')} ${many ? 'ring' : 'rings'} too, unless you turned ${many ? 'them' : 'it'} off in the clock.` : 'Okay.', old.length ? `Okay. ${many ? 'Dem' : 'Den'} kl. ${alarmsWords(old, 'da')} ringer også, medmindre du har slået ${many ? 'dem' : 'den'} fra i uret.` : 'Okay.', [{ how: 'do', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }]);
     }
     const [en, da] = more ?? (c.mute ? ['Your phone doesn’t let Aven send notifications yet, so it can’t come until you turn them on.', 'Din telefon lader ikke Aven sende notifikationer endnu, så den kan først komme, når du slår dem til.'] : ['Okay.', 'Okay.']);
     return say(c, en, da, [{ how: 'do', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }]);

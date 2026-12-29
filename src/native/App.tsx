@@ -23,6 +23,7 @@ import { Tabs } from './ui/Tabs';
 import { TabBar } from './ui/TabBar';
 import { SheetHost } from './ui/ModalSheet';
 import { Toast } from './ui/Toast';
+import { usePictureCovered } from './home/Places';
 import { SystemBars } from './ui/SystemBars';
 import { useLook } from './ui/theme';
 import { TrainScreen, WorkoutLayer } from './screens/train';
@@ -80,10 +81,10 @@ export default function App() {
   );
 }
 
-/** The ink of the phone's bars follows the page: the home sets its own; every other page follows the look of the hour. */
+/** The ink of the phone's bars follows the page: the home sets its own while nothing lies over it; every other page, the Coach and the workout follow the look of the hour. */
 function Bars() {
   const { tab, stack } = useNav();
-  const look = useLook();
-  if (tab === 'home' && !stack.length) return null;
+  const look = useLook(), covered = usePictureCovered();
+  if (tab === 'home' && !stack.length && !covered) return null;
   return <SystemBars ink={look.tone === 'dark' ? 'light' : 'dark'} />;
 }

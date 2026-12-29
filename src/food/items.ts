@@ -155,7 +155,7 @@ export function saveMeal(name: string, from: FoodLog[] | (LogItem | FoodPart)[])
 /** Log a saved meal, or `times` of it (0.5: half): each of its foods in one action (one Undo). */
 export function logMeal(it: FoodItem, w: When & { meal?: string; times?: number }): { action: ActionInput } | { error: string } {
   if (it.type !== 'meal' || !it.parts?.length) return { error: `${it.name} is not a saved meal` };
-  const meal = w.meal ?? defaultMeal(w.at, w.tz);
+  const meal = w.meal ?? defaultMeal(w.at, w.tz, w.dayStartHour);
   const day = dayKeyAt(w.at, w.tz, w.dayStartHour ?? 0);
   const k = w.times ?? 1, some = (v: number) => (k === 1 ? v : Math.round(v * k * 10) / 10);
   const part = (p: FoodPart): FoodPart => ({ ...p, portion: { ...p.portion, amount: some(p.portion.amount) }, ...(p.grams !== undefined ? { grams: some(p.grams) } : {}), ...(p.ml !== undefined ? { ml: some(p.ml) } : {}),

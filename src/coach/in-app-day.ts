@@ -65,9 +65,11 @@ export function dayNote(records: AnyRecord[], env: Env): string[] {
     ...(events.length ? [`Put in their calendar by you (they may have changed or deleted it there since: calendar shows what stands now): ${events.map((r) => `"${r.title}" ${spanWords(r, env, 'en')}`).join('; ')}.`] : []),
     ...(times.length ? [`Training at another time: ${times.map(([d, t]) => `${d} at ${t}`).join(', ')}.`] : [])];
 }
-/** The times Aven set an alarm for that would still ring beside this one, had nobody turned them off: that only the clock knows. */
+/** Newest first: the times Aven set an alarm for that would still ring beside this one, had nobody turned them off: that only the clock knows. */
 export const otherAlarms = (records: AnyRecord[], r: { when: string; days?: number[] }, now: string): string[] =>
-  [...new Set(mine(records).filter((x) => x.what === 'alarm' && (x.days || x.start > now) && !(x.start.slice(11) === r.when.slice(11) && String(x.days) === String(r.days))).map((x) => x.start.slice(11)))].sort();
+  [...new Set(mine(records).sort((a, b) => b.createdAt - a.createdAt).filter((x) => x.what === 'alarm' && (x.days || x.start > now) && !(x.start.slice(11) === r.when.slice(11) && String(x.days) === String(r.days))).map((x) => x.start.slice(11)))];
+/** The two set last: a list of every alarm there ever was, most of them deleted, is no help (OnePlus, 30 Dec). */
+export const alarmsWords = (times: string[], l: L): string => { const more = times.length - 2, two = times.slice(0, 2).sort(); return more > 0 ? `${two.join(', ')} ${l === 'da' ? `og ${more} ${more > 1 ? 'andre' : 'anden'}` : `and ${more} more`}` : two.join(l === 'da' ? ' og ' : ' and '); };
 const mine = (records: AnyRecord[]) => records.filter((r): r is OnPhone => r.kind === 'onPhone' && !r.deleted);
 
 // ── words ────────────────────────────────────────────────
@@ -206,12 +208,12 @@ export function dayStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
     if ('why' in r) return { why: r.why === 'passed' ? PASSED : noTime('they want to get up') };
     if (!r.days && r.when <= now) return { why: PASSED };
     if (!r.days && r.when > plusMin(now, 1440)) return { why: `${NO_DATE}, only the next 24 hours: say so, and offer a reminder the evening before (remind "set the alarm for ${r.when.slice(11)}", 21:00, ${addDays(r.when.slice(0, 10), -1)}, told: no), or that they ask you then` };
-    // asked for once more it is set once more: only the clock knows if the first still stands, and it keeps one of two that are alike
+    // asked for once more it is set once more: only the clock knows if the first still stands. Some clocks then have it twice (the OnePlus's): better than not waking them
     const old = otherAlarms(records, r, now), at2 = r.when.slice(11);
     const title = thing && !IT.test(thing) ? thing : 'Aven';
     return { ops: [{ op: 'create', record: { id: newId('al'), kind: 'onPhone', what: 'alarm', title, start: r.when, end: r.when, ...(r.days ? { days: r.days } : {}) } as NewRecord }],
       label: `${t('Alarm in the phone’s clock', 'Alarm i telefonens ur')}: ${r.days ? `${daysWords(r.days, env.lang)} ${at(env.lang)} ${at2}` : momentWords(r.when, env, env.lang)}`, made: keep(plain({ when: r.when, days: r.days })),
-      says: ` There is no Undo for it: it is turned off in the clock.${'took' in r ? ' Say the time.' : ''}${old.length ? ` You set one before (${old.join(', ')}): unless they turned it off in the clock it rings too, so say it.` : ''}` };
+      says: ` There is no Undo for it: it is turned off in the clock.${'took' in r ? ' Say the time.' : ''}${old.length ? ` Set before: ${alarmsWords(old, 'en')}. What they haven't turned off in the clock rings too, so say it.` : ''}` };
   }
 
   function noCalendar(): { why: string } | undefined {

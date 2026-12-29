@@ -57,6 +57,12 @@ describe('plain logs the phone reads itself', () => {
     expect(of('food').map((f) => [f.id, f.nutrients.kcal]).sort()).toEqual(before.map((f) => [f.id, f.nutrients.kcal]).sort());
   });
 
+  it('what is eaten after midnight is a snack, never the breakfast of the day that is over', async () => {
+    const at = async (h: number, seed?: Op[]) => { const { c, say, of } = await setup({ noKey: true, seed }); c.set(Date.parse(`2026-11-03T0${h}:26:00+01:00`)); await say('200 g skyr'); return of('food').filter((f) => !f.id.startsWith('n')).map((f) => f.meal); };
+    const old = Array.from({ length: 6 }, (_, i) => rec({ id: `n${i}`, kind: 'food', day: `2026-10-2${i}`, at: Date.parse(`2026-10-2${i}T00:20:00+01:00`), tz: TZ, name: 'Skyr', grams: 200, meal: 'breakfast', nutrients: { kcal: 126 }, dataSource: 'user', estimated: false }));
+    expect([await at(0), await at(3), await at(0, old), await at(7)]).toEqual([['snack'], ['snack'], ['snack'], ['breakfast']]);
+  });
+
   it.each([
     ['500 ml water', 500], ['en halv liter vand', 500], ['I drank half a liter of water', 500], ['to glas vand', 500], ['drak lige et glas vand', 250],
     ['vand 500 ml', 500], ['a bottle of water', 500], ['log 2 dl vand', 200], ['halvanden liter vand', 1500], ['1.500 ml vand', 1500], ['1,500 ml water', 1500], ['1,5 liter vand', 1500], ['drank a litre and a half of water', 1500], ['vand her til morgen en kvart liter', 250],

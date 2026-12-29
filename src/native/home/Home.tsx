@@ -327,7 +327,8 @@ function HomeOf({ isNew }: { isNew: boolean }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0f1d45' }}>
-      {onHome && <SystemBars ink={tone === 'light' ? 'dark' : 'light'} />}
+      {/* the Coach or the workout over it has the look of the hour, and so do the clock and battery then (App.tsx) */}
+      {inSight && <SystemBars ink={tone === 'light' ? 'dark' : 'light'} />}
       {failed
         ? <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />
         : <Page ref={page} onSay={onSay} onFail={fail} />}

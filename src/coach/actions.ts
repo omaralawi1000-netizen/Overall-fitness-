@@ -18,7 +18,7 @@ import { fixWater, fixWeight, type Logged } from '../engine/log';
 import { activityWords, fixActivity, logActivity, type ActivityDetails } from '../engine/logActivity';
 import type { Activity, ActivityType, AnyRecord, Bodyweight, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, QuietCheckInTopic, Routine, Settings, Source, Water } from '../engine/model';
 import { itemFoods } from '../food/items';
-import { asLogged, foodRecord, measure, mlOf, mlPerGram, scale, type Quantity } from '../food/log';
+import { asLogged, defaultMeal, foodRecord, isNight, measure, mlOf, mlPerGram, scale, type Quantity } from '../food/log';
 import { foodById, plainName, receiptName } from '../food/library';
 import { fatFits, saidFat, searchFoods } from '../food/search';
 import { logOnlyFoods, usualFoods } from '../food/recent';
@@ -747,9 +747,11 @@ export function mealAt(now: number, tz: string, records: AnyRecord[] = []): Meal
   const days = new Map<Meal, Set<string>>();
   for (const r of near) days.set(r.meal as Meal, (days.get(r.meal as Meal) ?? new Set()).add(r.day ?? dayKeyAt(r.at, r.tz, 5)));
   const total = [...days.values()].reduce((n, d) => n + d.size, 0), top = [...days].sort((a, b) => b[1].size - a[1].size)[0];
-  const clock: Meal = h < 10 ? 'breakfast' : h < 14 ? 'lunch' : h >= 17 && h < 22 ? 'dinner' : 'snack';
+  const dayStart = records.find((r): r is Settings => r.kind === 'settings' && !r.deleted)?.dayStartHour ?? 0, clock = defaultMeal(now, tz, dayStart) as Meal;
   // breakfast at dinner time is him catching up on the log, not a habit
   const apart = top && Math.abs(['breakfast', 'lunch', 'dinner'].indexOf(top[0]) - ['breakfast', 'lunch', 'dinner'].indexOf(clock)) === 2;
+  // nor is a breakfast in the night: the day it would land in is over
+  if (top?.[0] === 'breakfast' && isNight(h, dayStart)) return clock;
   return top && !(apart && top[0] !== 'snack' && clock !== 'snack') && top[1].size >= 4 && top[1].size >= total * 0.6 ? top[0] : clock;
 }
 

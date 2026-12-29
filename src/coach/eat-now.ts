@@ -77,7 +77,7 @@ export function whatToEat(records: AnyRecord[], text: string, before: Offer[], e
   const today = eatenFoods(records.filter((r) => r.kind === 'food' && r.day === env.today), 0).map((x) => x.food);
   // nothing written down yet is not the same as nothing eaten: then what is left isn't known
   const left = goal && today.length ? Math.round(goal - (sum.kcal ?? 0)) : undefined;
-  const said = namedMeal(text) ?? (has('tonight|i aften').test(text) ? 'dinner' : undefined), hour = (said ?? defaultMeal(env.now, env.tz)) as Slot;
+  const said = namedMeal(text) ?? (has('tonight|i aften').test(text) ? 'dinner' : undefined), hour = (said ?? defaultMeal(env.now, env.tz, settingsIn(records)?.dayStartHour)) as Slot;
   const slot: Slot = taste === 'sweet' || (!said && today.some((f) => slotOf(f) === hour)) ? 'snack' : hour, tight = left !== undefined && left < 250, over = left !== undefined && left <= 0;
   const not = (no?.match(/\p{L}{3,}/gu) ?? []).filter((w) => !/^(?:and|or|og|eller)$/iu.test(w)).map(start), shown = new Set(before.flatMap((x) => (x.proposal.name === 'change_plan' ? [x.proposal.steps[0].to] : [])));
   const all = eatenMeals(records, env), fits = all.filter((m) => {

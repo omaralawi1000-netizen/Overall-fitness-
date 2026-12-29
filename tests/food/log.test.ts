@@ -34,6 +34,10 @@ describe('amounts and numbers', () => {
     expect(defaultMeal(Date.parse('2026-12-03T19:00:00+01:00'), TZ)).toBe('dinner');
     expect(defaultMeal(Date.parse('2026-12-03T23:30:00+01:00'), TZ)).toBe('snack');
   });
+  it('calls what is eaten in the night a snack, until his new day begins', () => {
+    const night = (t: string, dayStart?: number) => defaultMeal(Date.parse(`2026-12-30T${t}:00+01:00`), TZ, dayStart);
+    expect([night('00:26'), night('03:59', 4), night('04:30'), night('04:30', 5), night('05:00', 5)]).toEqual(['snack', 'snack', 'breakfast', 'snack', 'breakfast']);
+  });
 });
 
 describe('logging through the engine', () => {
