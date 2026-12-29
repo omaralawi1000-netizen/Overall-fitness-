@@ -50,6 +50,8 @@ describe('a pattern in their own log', () => {
     // a yes in words: the model passes on what stands there, and the app writes the test itself
     const desk = planDesk(sleeper, env());
     expect(desk.run({ change: 'try', thing: 'sleep more', to: 'pattern +night:420', when: 'in 8 weeks', told: 'yes' })).toMatch(/READY: Trying: 7 hours of sleep before your workouts/u);
+    // and what is really missing, not just "too few days"
+    expect(patternNote(live({ seed: 3, mornings: 0, whole: 0 }, END), env())).toMatch(/Can't be told, the time of day: it is nearly always the same.*\n(?:.*\n)*?.*how much they ate the day before: too few of the days before a workout are marked as whole/u);
     // nothing about it for somebody who has only just begun
     expect(patternNote(live({ seed: 3, days: 21 }, END), env())).toBe('');
   });

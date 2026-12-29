@@ -110,6 +110,11 @@ export function patternNotice(t: Training, env: Env): { id: string; text: string
 }
 
 const KINDS: Record<Ask['kind'], string> = { night: 'the night before', ate: 'food or no food before training', carbs: 'carbs before training', pause: 'the time between food and training', hour: 'the time of day', dayBefore: 'how much they ate the day before', dayOff: 'training the day before', food: 'a food before training' };
+const NEEDS: Record<Ask['kind'], string> = {
+  night: 'too few nights before a workout are known', hour: 'too few workouts have a start time', dayOff: 'too few workouts',
+  carbs: 'too few workouts have the food before them logged when it was eaten, with its carbs', pause: 'too few workouts have the food before them logged when it was eaten', food: 'too few workouts have the food before them logged when it was eaten',
+  ate: 'nothing logged before a workout only counts as nothing eaten on a day marked as whole, and too few are', dayBefore: 'too few of the days before a workout are marked as whole',
+};
 /** What the Coach knows of it: what stood out, what didn't, and what the log is too thin for. So it answers "does my sleep matter?" from their log and makes nothing up. */
 export function patternNote(records: AnyRecord[], env: Env): string {
   const t = readTraining(records, env);
@@ -119,7 +124,8 @@ export function patternNote(records: AnyRecord[], env: Env): string {
     'WHAT GOES WITH HOW THEY LIFT, FROM THEIR OWN LOG (the app compares every lift with itself just before and after; looked at once in four weeks):',
     ...found.map((p) => `- ${seen(records, p, 'en')} ${p.sure === 'likely' ? 'Hardly chance.' : 'It can still be chance.'}${p.beside ? ` It often went along with ${thing(records, p.beside, 'en')}, so it can be that too.` : ''} To find out: ${test(records, p.ask, p.percent > 0, 'en')}. It can take eight weeks, because lifts go up and down by themselves too; the app tells them along the way how it looks. When they say yes: do_in_app try | that test in their words | ${stepTo(p)}`),
     ...(nothing.length ? [`- Looked at, nothing clear: ${list(nothing.map((a) => a.kind).filter((k) => !clear.has(k))) || 'the rest'}. That is not proof that it doesn't matter.`] : []),
-    ...(tooFew.length ? [`- Too few days logged to tell: ${list(tooFew)}.`] : []),
+    ...(tooFew.some((x) => x.why === 'new') ? [`- Too few workouts to compare yet: ${list(tooFew.flatMap((x) => (x.why === 'new' ? [x.kind] : [])))}.`] : []),
+    ...tooFew.flatMap((x) => (x.why === 'new' ? [] : [`- Can't be told, ${KINDS[x.kind]}: ${x.why === 'same' ? 'it is nearly always the same, so there is nothing to compare with' : NEEDS[x.kind]}.`])),
     'Asked whether something affects their training, answer from this and say how sure it is. It shows what goes together, never what causes it. Name no pattern that is not here, and don\'t bring one up out of nowhere.',
   ].join('\n');
 }

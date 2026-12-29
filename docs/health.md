@@ -49,7 +49,9 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
   says before or after. The watch's own record stays underneath: its times and pulse are shown when that length fits inside them, its stages when the two are within half an
   hour. A nap they tell goes beside the night (`napOwnMin`), once, and never stands in for it.
 - Under three hours, or under five hours and ending three hours before the usual time to get up, reads as a watch that
-  stopped (`partial`), unless the person typed it.
+  stopped (`partial`), unless the person typed it, or got up within half an hour of that time at least twice more: in the ten days around it, or on the
+  same weekday in the eight weeks around it. On made-up people 4 of 883 early Mondays are lost that way (612 before) and 37 of 624 in early stretches (457 before);
+  of 149 nights where the watch really stopped, 17 are taken for real (16 before), and 79 of 415 when it stops every fourth night (45 before).
 - Without a total, the time asleep comes from the stages. With only a from and a to, the length is that whole stretch, marked `fromTimes` (`night`, or `nap` for a nap beside a measured night): say "in bed", not "asleep".
   It was at most that, so it gets no score and is left out of the averages, but under 5 hours in bed is still a short night. Times the person
   typed are taken at their word.

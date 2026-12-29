@@ -8,6 +8,7 @@
  */
 import type { AnyRecord, FoodLog } from '../engine/model';
 import { addDays, dayKeyAt, diffDays, wallClock } from '../engine/time';
+import { momentOn } from '../engine/when';
 import { bestsOf } from '../engine/training';
 import { foodByDay, type DayFood } from '../food/totals';
 import { nightUnder, quantile, sum } from '../health/sleep';
@@ -32,13 +33,15 @@ export interface Pattern {
   /** what `food` is called, as logged last */
   food?: FoodLog;
 }
+/** `new`: too few workouts to compare anything. `log`: too few days where the log tells. `same`: it tells, and it is nearly always the same. */
+export type Missing = 'new' | 'log' | 'same';
 export interface Patterns {
   /** best first; mostly none */
   found: Pattern[];
   /** looked at on enough days, and nothing clear: that is not "it doesn't matter" */
   nothing: Ask[];
-  /** too few days of both kinds to look at */
-  tooFew: Ask['kind'][];
+  /** not looked at, and what is in the way */
+  tooFew: { kind: Ask['kind']; why: Missing }[];
 }
 
 /** It looks once in four weeks, at everything up to then: looking every day would find something sooner or later in anybody's log. */
@@ -56,6 +59,8 @@ const WORTH_SHUFFLING = 2.7;
 const BEYOND_CHANCE = 6;
 /** one light week or one odd set doesn't decide */
 const MOST_OFF = 10;
+/** a fifth set is mostly something extra */
+const SETS = 4;
 const BEFORE_MS = 4 * 3600_000;
 const A_MEAL = 100;
 const FOODS = 3;
@@ -80,16 +85,19 @@ function liftDays(t: Training, from: string, to: string): LiftDay[] {
   for (const [id, entries] of t.byLift) {
     const measure = measureOf(t, id);
     if (measure === 'time' || measure === 'distance') continue;
-    const best = new Map<string, { at: number; value: number }>();
+    // the first set against first sets, the second against second ones: whoever repeats the same top set shows a good day in
+    // the sets after it, and a workout with a set less isn't better for it
+    const nth: Map<string, { at: number; value: number }>[] = [];
     for (const { workout: w, sets } of entries) {
       if (w.day < from || w.day > to) continue;
-      const value = measure === 'weight' ? bestsOf(sets).e1rm : Math.max(0, ...sets.map((s) => score(measure, s, body)));
-      if (value > (best.get(w.day)?.value ?? 0)) best.set(w.day, { at: w.at, value });
+      sets.slice(0, SETS).forEach((x, i) => {
+        const value = measure === 'weight' ? bestsOf([x]).e1rm : score(measure, x, body), on = (nth[i] ??= new Map());
+        if (value > (on.get(w.day)?.value ?? 0)) on.set(w.day, { at: w.at, value });
+      });
     }
-    const days = [...best.keys()];
-    offTheLine([...best.values()]).forEach((off, i) => {
-      if (off !== undefined) offs.set(days[i], [...(offs.get(days[i]) ?? []), Math.max(-MOST_OFF, Math.min(MOST_OFF, off))]);
-    });
+    const mine = new Map<string, number[]>();
+    for (const on of nth) { if (!on) continue; const at = [...on.keys()]; offTheLine([...on.values()]).forEach((off, i) => { if (off !== undefined) mine.set(at[i], [...(mine.get(at[i]) ?? []), off]); }); }
+    for (const [day, xs] of mine) offs.set(day, [...(offs.get(day) ?? []), Math.max(-MOST_OFF, Math.min(MOST_OFF, sum(xs) / xs.length))]);
   }
   const first = new Map<string, string>();
   for (const w of t.workouts) if (w.lifts.length && !first.has(w.day)) first.set(w.day, w.id);
@@ -103,48 +111,51 @@ const OWN_GUESS = [8, 12, 15, 18];
 /**
  * Is `at` when it was eaten? A time that isn't the moment of writing is one they said, unless the food was put on another day
  * and stands at an hour the app picks itself. Written down as it was eaten is known too, but not breakfast at nine in the
- * evening, and not when more than one meal was written down at once: then the day was told afterwards.
+ * evening, not when more than one meal was written down at once (then the day was told afterwards), and not when the moment
+ * lies on another day than the food. Old Aven kept only the moment of writing, so its food goes by the same.
  * `at` undefined: some time that day, nobody knows when.
  */
-function eatenAt(f: FoodLog, day: FoodLog[], dayStart: number): { at?: number; known: boolean } {
-  const c = wallClock(f.at, f.tz), usual = USUAL[f.meal], guess = usual && f.at + (usual[2] - c.h) * 3600_000;
-  if (f.source === 'import' || (f.day ?? dayKeyAt(f.at, f.tz, dayStart)) !== dayKeyAt(f.createdAt, f.tz, dayStart)) return c.min === 0 && (f.source === 'import' || OWN_GUESS.includes(c.h)) ? { at: guess, known: false } : { at: f.at, known: true };
-  if (Math.abs(f.createdAt - f.at) > SAME_TIME) return { at: f.at, known: true };
+function eatenAt(f: FoodLog, on: string, day: FoodLog[], dayStart: number): { at?: number; known: boolean } {
+  const c = wallClock(f.at, f.tz), usual = USUAL[f.meal], unknown = () => ({ ...(usual ? { at: momentOn(on, { h: usual[2], min: 0 }, f.tz) } : {}), known: false });
+  if (dayKeyAt(f.at, f.tz, dayStart) !== on) return unknown();
+  if (Math.abs(f.createdAt - f.at) > SAME_TIME) return dayKeyAt(f.createdAt, f.tz, dayStart) !== on && c.min === 0 && OWN_GUESS.includes(c.h) ? unknown() : { at: f.at, known: true };
   const told = day.some((o) => o.meal !== f.meal && Math.abs(o.createdAt - f.createdAt) <= SAME_TIME);
-  return told || (usual && (c.h < usual[0] || c.h >= usual[1])) ? { at: guess, known: false } : { at: f.at, known: true };
+  return told || (usual && (c.h < usual[0] || c.h >= usual[1])) ? unknown() : { at: f.at, known: true };
 }
-/** What was eaten in the four hours before `start`. Undefined when nobody can say: something that day has no time and could have been then. */
-function eatenBefore(d: DayFood | undefined, start: number, dayStart: number): FoodLog[] | undefined {
-  const all = (d?.foods ?? []).map((f) => ({ f, ...eatenAt(f, d!.foods, dayStart) }));
-  if (all.some((x) => !x.known && (x.at === undefined || x.at < start + 3600_000))) return undefined;
-  return all.filter((x) => x.known && x.at! < start && start - x.at! <= BEFORE_MS).map((x) => x.f);
+/** What was surely eaten in the four hours before `start`. `more`: something else that day has no time and may have been then too. */
+interface Before { foods: FoodLog[]; more: boolean }
+function eatenBefore(d: DayFood | undefined, start: number, dayStart: number): Before {
+  const all = (d?.foods ?? []).map((f) => ({ f, ...eatenAt(f, d!.day, d!.foods, dayStart) }));
+  return { foods: all.filter((x) => x.known && x.at! < start && start - x.at! <= BEFORE_MS).map((x) => x.f), more: all.some((x) => !x.known && (x.at === undefined || x.at < start + 3600_000)) };
 }
 const kcal = (fs: FoodLog[]) => sum(fs.map((f) => f.nutrients.kcal ?? 0));
 const foodId = (f: FoodLog) => f.foodRef ?? f.name.trim().toLowerCase();
 
 /** Answers a question for a day: true, false, or undefined when the log can't tell. */
 type Answer = (d: LiftDay, a: Beside) => boolean | undefined;
-interface Known { answer: Answer; /** what a day has, for the questions with a line to draw */ value: (d: LiftDay, kind: Beside['kind']) => number | undefined; before: (d: LiftDay) => FoodLog[] | undefined }
+interface Known { answer: Answer; /** what a day has, for the questions with a line to draw */ value: (d: LiftDay, kind: Beside['kind']) => number | undefined; before: (d: LiftDay) => Before | undefined; /** is all the food of that day in the log? */ whole: (d: LiftDay) => boolean }
 
 function whatIsKnown(t: Training, from: string, to: string): Known {
   const night = nightsBefore(t, diffDays(t.today, from) + 1), foods = foodByDay(t.records, t.dayStart, addDays(from, -1), t.today);
   const trained = new Set([...t.workouts.map((w) => w.day), ...t.practices.filter((p) => p.sport).map((p) => p.day)]);
-  const eaten = new Map<string, FoodLog[] | undefined>();
+  const eaten = new Map<string, Before>();
   const before = (d: LiftDay) => {
     if (d.start === undefined) return undefined;
     if (!eaten.has(d.day)) eaten.set(d.day, eatenBefore(foods.get(d.day), d.start, t.dayStart));
     return eaten.get(d.day);
   };
   /** only days with a real meal in the log: whoever logged nothing may have eaten anything */
-  const meal = (d: LiftDay) => { const fs = before(d); return fs && kcal(fs) >= A_MEAL ? fs : undefined; };
+  const meal = (d: LiftDay) => { const b = before(d); return b && kcal(b.foods) >= A_MEAL ? b : undefined; };
+  /** how much, and how long ago, needs all of it */
+  const all = (d: LiftDay) => { const b = meal(d); return b && !b.more ? b.foods : undefined; }, whole = (d: LiftDay) => foods.get(d.day)?.status === 'complete';
   const weeks = new Map<string, number>();
   const lately = (day: string) => weeks.get(day) ?? weeks.set(day, sum(t.workouts.filter((w) => w.day < day && w.day >= addDays(day, -7)).map((w) => w.sets.value ?? 0))).get(day)!;
   let usualWeek: number | undefined;
   const value: Known['value'] = (d, kind) => {
     switch (kind) {
       case 'night': { const n = night(d.id); return n && n.minutes - (n.napMin ?? 0); }
-      case 'carbs': { const fs = meal(d); return fs?.every((f) => f.nutrients.carbs !== undefined) ? sum(fs.map((f) => f.nutrients.carbs!)) : undefined; }
-      case 'pause': { const fs = meal(d)?.filter((f) => (f.nutrients.kcal ?? 0) >= A_MEAL / 2); return fs?.length ? (d.start! - Math.max(...fs.map((f) => f.at))) / 60_000 : undefined; }
+      case 'carbs': { const fs = all(d); return fs?.every((f) => f.nutrients.carbs !== undefined) ? sum(fs.map((f) => f.nutrients.carbs!)) : undefined; }
+      case 'pause': { const fs = all(d)?.filter((f) => (f.nutrients.kcal ?? 0) >= A_MEAL / 2); return fs?.length ? (d.start! - Math.max(...fs.map((f) => f.at))) / 60_000 : undefined; }
       case 'hour': return d.start === undefined ? undefined : wallClock(d.start, t.tz).h;
       case 'dayBefore': { const x = foods.get(addDays(d.day, -1)); return x?.status === 'complete' && !x.missing.includes('kcal') ? x.sum.kcal : undefined; }
       default: return undefined;
@@ -153,20 +164,20 @@ function whatIsKnown(t: Training, from: string, to: string): Known {
   const answer: Answer = (d, a) => {
     switch (a.kind) {
       case 'night': { const n = night(d.id), under = n && nightUnder(n, a.line).under; return under === undefined || under === 'unknown' ? undefined : !under; }
-      case 'ate': { const fs = before(d); return !fs ? undefined : kcal(fs) >= A_MEAL ? true : fs.length || foods.get(d.day)?.status !== 'complete' ? undefined : false; }
-      case 'food': return meal(d)?.some((f) => foodId(f) === a.id);
+      case 'ate': return meal(d) ? true : !before(d) || before(d)!.more || before(d)!.foods.length || !whole(d) ? undefined : false;
+      case 'food': { const b = meal(d); return !b ? undefined : b.foods.some((f) => foodId(f) === a.id) || (b.more ? undefined : false); }
       case 'dayOff': return !trained.has(addDays(d.day, -1));
       case 'weekend': return [0, 6].includes(new Date(`${d.day}T12:00:00Z`).getUTCDay());
       case 'bigWeek': return lately(d.day) > (usualWeek ??= quantile(t.workouts.filter((w) => w.day >= from && w.day <= to).map((w) => lately(w.day)), 0.5));
       default: { const v = value(d, a.kind); return v === undefined ? undefined : v >= a.line; }
     }
   };
-  return { answer, value, before };
+  return { answer, value, before, whole };
 }
 
 // ── the questions ────────────────────────────────────────
 
-/** Where the line may go, and how far the two sides have to be apart to be worth asking. The line that splits the days most evenly is taken: from what they did, never from how the lifts went. */
+/** Where the line may go, and how far the two sides have to be apart to be worth asking. Of those lines the one that splits the days most evenly is taken: from what they did, never from how the lifts went. */
 const LINES: { kind: 'night' | 'carbs' | 'pause' | 'hour' | 'dayBefore'; at: number[]; apart: number }[] = [
   { kind: 'night', at: [360, 390, 420, 450], apart: 45 },
   { kind: 'carbs', at: [20, 30, 40, 50, 60, 80, 100, 120], apart: 25 },
@@ -179,13 +190,15 @@ function questions(days: LiftDay[], k: Known): Ask[] {
   const out: Ask[] = [];
   for (const { kind, at, apart } of LINES) {
     const vs = days.flatMap((d) => { const v = k.value(d, kind); return v === undefined ? [] : [v]; });
-    const [line, few] = at.map((x) => { const n = vs.filter((v) => v >= x).length; return [x, Math.min(n, vs.length - n)] as const; }).reduce((a, b) => (b[1] > a[1] ? b : a));
-    const over = vs.filter((v) => v >= line), under = vs.filter((v) => v < line);
-    if (few && sum(over) / over.length - sum(under) / under.length < apart) continue;
-    out.push({ kind, line });
+    // of the lines with two sides that really differ, the one that splits the days most evenly
+    const can = at.flatMap((line) => {
+      const over = vs.filter((v) => v >= line), under = vs.filter((v) => v < line);
+      return over.length && under.length && sum(over) / over.length - sum(under) / under.length >= apart ? [{ line, few: Math.min(over.length, under.length) }] : [];
+    });
+    if (can.length) out.push({ kind, line: can.reduce((a, b) => (b.few > a.few ? b : a)).line });
   }
   const had = new Map<string, number>();
-  for (const d of days) for (const id of new Set(k.before(d)?.map(foodId))) had.set(id, (had.get(id) ?? 0) + 1);
+  for (const d of days) for (const id of new Set(k.before(d)?.foods.map(foodId))) had.set(id, (had.get(id) ?? 0) + 1);
   // only what they have often, and not nearly always
   const fed = days.filter((d) => k.answer(d, { kind: 'ate' })).length;
   const often = [...had].filter(([, n]) => n >= NEEDED && fed - n >= NEEDED).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, FOODS);
@@ -268,9 +281,14 @@ export function lookAt(t: Training, upTo: string): Patterns {
   const block = days.map((d) => Math.floor(diffDays(upTo, d.day) / LOOK_EVERY)), period = Int32Array.from(block), off = Float64Array.from(days, (d) => d.off);
   const asked = questions(days, k).map((ask) => ({ ask, c: column(days, block, (d) => k.answer(d, ask)) }));
   const enough = (c: Column) => Math.min(...c.n) >= NEEDED && c.months >= PERIODS, can = asked.filter((x) => enough(x.c)).map((x) => { const q = ready(x.c.yes, block); return { ...x, q, ...gap(off, q) }; });
+  const missing = (kind: Ask['kind']): Missing => {
+    if (days.length < 2 * NEEDED || new Set(block).size < PERIODS) return 'new';
+    const told = kind === 'dayOff' ? days : kind === 'ate' ? days.filter((d) => k.whole(d) && k.answer(d, { kind }) !== undefined) : days.filter((d) => k.value(d, kind) !== undefined);
+    return told.length < 2 * NEEDED ? 'log' : 'same';
+  };
   const kinds: Ask['kind'][] = ['night', 'ate', 'carbs', 'pause', 'hour', 'dayBefore', 'dayOff'];
   const size = (x: (typeof can)[number]) => (ONE_WAY.has(x.ask.kind) ? x.t : Math.abs(x.t));
-  const out: Patterns = { found: [], nothing: [], tooFew: kinds.filter((kind) => !can.some((x) => x.ask.kind === kind)) };
+  const out: Patterns = { found: [], nothing: [], tooFew: kinds.filter((kind) => !can.some((x) => x.ask.kind === kind)).map((kind) => ({ kind, why: missing(kind) })) };
   const tops = can.some((x) => size(x) >= WORTH_SHUFFLING && size(x) < BEYOND_CHANCE) ? shuffled(off, block, can.map((x) => ({ q: x.q, one: ONE_WAY.has(x.ask.kind) })), Math.max(...can.map(size))) : [];
   for (const x of [...can].sort((a, b) => size(b) - size(a))) {
     const p = size(x) >= BEYOND_CHANCE ? 0 : size(x) < WORTH_SHUFFLING ? 1 : (tops.filter((v) => v >= size(x)).length + 1) / (tops.length + 1), percent = x.by * (1 - 1 / x.t ** 2);
@@ -281,7 +299,7 @@ export function lookAt(t: Training, upTo: string): Patterns {
       .filter((h) => Math.abs(h.together) >= 0.3 && h.after / h.before < 0.6).sort((a, b) => a.after / a.before - b.after / b.before)[0];
     // two names for one thing are one pattern
     if (beside && out.found.some((f) => askKey(f.ask) === askKey(beside.o))) continue;
-    const { ask } = x, food = ask.kind === 'food' ? days.flatMap((d) => k.before(d)?.filter((f) => foodId(f) === ask.id) ?? []).at(-1) : undefined;
+    const { ask } = x, food = ask.kind === 'food' ? days.flatMap((d) => k.before(d)?.foods.filter((f) => foodId(f) === ask.id) ?? []).at(-1) : undefined;
     out.found.push({ ask, percent, days: x.c.n, sure: p <= LIKELY ? 'likely' : 'maybe', ...(beside ? { beside: beside.o } : {}), ...(food ? { food } : {}) });
   }
   return out;
