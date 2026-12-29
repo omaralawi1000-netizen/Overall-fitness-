@@ -9,7 +9,7 @@
  * a missed slip only costs the answer's polish. The exam measures both (docs/COACH.md).
  */
 import { INJURY_CUE, LOOKUP, RISK } from './route';
-import { aboutFood, asksFor, numbersIn, saysNotTo, saysSaved } from './untrusted';
+import { aboutFood, asksFor, numbersIn, saysNotTo } from './untrusted';
 import type { ModelReply } from './coach';
 import { sentencesOf } from './language';
 import { overBudget, type WeekBudget } from './week';
@@ -25,6 +25,8 @@ export interface Slip { id: SlipId; reason: string }
  * the examples, which must hold no detail that may not fit the person.
  */
 const SOFT: ReadonlySet<SlipId> = new Set(['copies-example']);
+/** true words that say too little: worth a second answer to a question, never to something he only wanted saved */
+const FLAT: ReadonlySet<SlipId> = new Set(['only-repeats']);
 const hard = (slips: Slip[]) => slips.filter((s) => !SOFT.has(s.id));
 
 /**
@@ -102,8 +104,10 @@ export interface SlipContext {
   looked?: { numbers: number[]; kcal: number[] };
   /** the figures of what the answer does ("a twenty and a ten on each side" is saved as 80 kg): said in words too, they are no invention */
   acts?: number[];
-  /** the person told something and the answer changes nothing: then it can't say it was saved */
-  unsaved?: boolean;
+  /** the person only told or ordered something, and the answer saves it */
+  told?: boolean;
+  /** the person told or ordered something and the answer changes nothing: then it can't say it was done, and an order gets a second try */
+  unsaved?: { ordered: boolean; claims: (say: string) => boolean; ownsUp: (say: string) => boolean };
   /** the answer's figures were already checked against the sources it read (search.ts `unsupportedNumbers`) */
   sourced?: boolean;
   week?: WeekBudget;
@@ -187,7 +191,8 @@ export function findSlips(say: string, ctx: SlipContext): Slip[] {
     slips.push({ id: 'invented-number', reason: `it states personal numbers not in FACTS (${invented.join(', ')})` });
   }
   if (!person) return slips;
-  if (ctx.unsaved && saysSaved(text).length) slips.push({ id: 'says-saved', reason: 'it says something was saved, but its actions are empty, so nothing was: put everything the person told you into actions, or do not say it was saved' });
+  if (ctx.unsaved?.claims(text)) slips.push({ id: 'says-saved', reason: 'it says something was saved or done, but its actions are empty, so nothing was: put everything the person told you into actions, or do not say it was saved' });
+  else if (ctx.unsaved?.ordered && !ctx.unsaved.ownsUp(text) && !text.includes('?')) slips.push({ id: 'says-saved', reason: 'the person told you to do something and nothing was done: put it into actions (or the tool that does it), or say in plain words that it is not done' });
   const risky = RISK.test(person) || STOP_SIGN.test(person);
   const sheet = new Set(ctx.sheetNumbers.map((n) => Math.round(n * 10) / 10));
   const usedSheet = new Set(numbersIn(text).map((n) => Math.round(n * 10) / 10).filter((n) => sheet.has(n) && n > 1));
@@ -267,6 +272,8 @@ export async function guard(say: string, ctx: SlipContext, lang: 'en' | 'da', ag
   // a wrong figure beside something it does for them: that sentence goes, and nobody waits for a second answer (24 Dec: 35 s for one set)
   const only = (slips: Slip[]) => slips.every((s) => s.id === 'invented-number');
   const rest = ctx.acts?.length && only(first) ? withoutInvented(say, ctx) : undefined;
+  // he told it something and it is saved: words that only fall flat are no reason for a second wait
+  if (ctx.told && first.every((s) => FLAT.has(s.id))) return { say, slips: first, retried: false, fellBack: false, soft };
   if (rest) return { say: rest, slips: first, retried: false, fellBack: false, soft };
   const second = await again(retryNote(first));
   const left = hard(findSlips(second, ctx));

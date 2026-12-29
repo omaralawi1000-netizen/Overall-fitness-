@@ -21,7 +21,7 @@ import { addExtra, after, baseId, dayPlan, doInstead, makeDay, move, nextInRotat
 import { consequence, dayWord, sportNamed, sportText, wholeWeek } from '../engine/week-words';
 import { openDrafts, paired, runs, setsOf } from '../engine/workout';
 import { guideFor, pageNamed, type Page } from './app-guide';
-import { frozen, inApp, inAppStep, whichDay } from './in-app';
+import { frozen, inApp, inAppStep, SAYS_ITSELF, whichDay } from './in-app';
 import type { ToolSpec } from './look-back';
 import { ALL, clashIn, dated, daysIn, type Env, EVERY, findExercise, findRoutine, dayItems, itemsIn, listed, musclesIn, NOTHING_NEW, numbersOf, type PlanStep, RANGE, timeIn, titleOf, type Tried, unread, WD, weekdays, weightOf } from './plan-words';
 import { DAYS } from './training-facts';
@@ -583,7 +583,7 @@ function betterOf(steps: PlanStep[], s: PlanStep): number {
 /** "mind mig om at træne klokken halv seks", "can you turn the sound off": an order, so a setting is just set (one tap takes it back) */
 const ORDER = /^(?:(?:ok|okay|hey|hi|hej|coach|and|og|also|så|please)[\s,]+)*(?:(?:can|could|will|would) you |(?:kan|vil|gider) du (?:ikke )?(?:lige )?)?(?:please )?(?:remind|mind|minde|set|sæt|sætte|change|ændre?|make|gør|gøre|turn|slå|switch|skifte?|stop|drop|use|brug|bruge|put)(?!\p{L})/iu;
 /** What a turn holds while the model works with its hands: the steps of both tools, as one change. */
-export interface PlanDesk { run: (input: unknown) => string; steps: () => PlanStep[]; told: () => boolean; left: () => boolean; /** the page the answer opens with a button (in-app.ts) */ page: () => Page | undefined; /** meals it suggests, each with a button of its own (in-app-food.ts `eat`) */ meals: () => MealIdea[] }
+export interface PlanDesk { run: (input: unknown) => string; steps: () => PlanStep[]; told: () => boolean; /** something they told it to do could not be done, and nothing took its place */ missed: () => boolean; /** what is saved with the reply, in the app's words */ ready: () => string; /** it is one small thing, and the app's own line says it all */ alone: () => boolean; left: () => boolean; /** the page the answer opens with a button (in-app.ts) */ page: () => Page | undefined; /** meals it suggests, each with a button of its own (in-app-food.ts `eat`) */ meals: () => MealIdea[] }
 /** A meal to pick: what stands on its button, and the change a tap makes. */
 export interface MealIdea { label: string; proposal: { name: 'change_plan'; steps: PlanStep[]; stamp: string } }
 export function mealIdea(records: AnyRecord[], s: PlanStep, env: Env): (MealIdea & { says: string }) | { why: string } {
@@ -602,50 +602,56 @@ export const saidSo = (steps: PlanStep[], text: string): boolean => steps.every(
 export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false): PlanDesk {
   // a whole new plan takes the place of the week they have: they read it first, unless they said to set it up or just said yes to it
   const go = yes || GO.test(said), whole = (xs: PlanStep[]) => !go && xs.some((x) => x.change === 'new') && xs.some((x) => x.change === 'week');
-  let steps: PlanStep[] = [], told = true, calls = 0, page: Page | undefined, meals: MealIdea[] = [];
-  return {
-    steps: () => steps, told: () => told && !whole(steps), left: () => calls < PLAN_LIMITS.calls, page: () => page, meals: () => meals,
-    run: (input) => {
-      calls++;
-      const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
-      const change = text(o.change).toLowerCase().replace(/[\s-]+/gu, '_'), thing = text(o.thing) || text(o.exercise) || text(o.routine), mine = inApp(change);
-      let s: PlanStep = mine ? { change, routine: '', exercise: thing, to: text(o.to), when: text(o.when) } : { change, routine: text(o.routine), exercise: text(o.exercise) || text(o.thing), to: text(o.to), when: text(o.when), ...(text(o.why) ? { why: text(o.why) } : {}) };
-      if (Object.values(s).some((x) => x.length > TOO_LONG)) return 'NOT POSSIBLE: that is too long. Make it in smaller changes.';
-      if (change === 'how') return guideFor(`${thing} ${s.to}`);
-      if (change === 'open') {
-        page = pageNamed(thing || s.to);
-        if (page === 'home' && !/home|hjem|forside|start/iu.test(said)) { page = undefined; return 'NOT POSSIBLE: nobody needs a button to the home screen. Answer without one.'; }
-        if (page === 'workout' && !openDrafts(records).length) { page = undefined; return 'NOT POSSIBLE: no workout is open. do_in_app start begins one.'; }
-        return page ? `READY: a button to ${page} stands under your reply. Say in a sentence what is there.` : `NOT POSSIBLE: no page is called "${thing || s.to}".`;
-      }
-      if (change === 'quiet' && ONLY_PROTEIN.test(said)) return 'NOT POSSIBLE: they do want to count protein. Nothing needs setting for that.';
-      const doubt = mine && whichDay(s, env);
-      if (doubt) return `NOT POSSIBLE yet: ${doubt}.`;
-      s = mine ? frozen(s, env.today) : { ...s, when: dated(s.when || (FROM_NOW.has(s.change) ? 'today' : ''), env.today), ...(['move', 'swap_days', 'break'].includes(s.change) && !EVERY.test(s.when) ? { to: dated(s.to, env.today) } : {}) };
-      if (s.change === 'clear') { steps = []; meals = []; told = true; page = undefined; return 'Nothing is prepared now.'; }
-      if (s.change === 'eat' && !/^(?:y|j)/iu.test(text(o.told))) {
-        const named = (x: MealIdea) => x.proposal.steps[0].exercise.trim().toLowerCase() === s.exercise.trim().toLowerCase(), old = meals.findIndex(named);
-        if (/^(?:drop|none|remove)$/iu.test(s.to.trim())) { meals = meals.filter((x) => !named(x)); return `Gone. Buttons now: ${meals.map((x) => x.label).join('; ') || 'none'}.`; }
-        const idea = mealIdea(records, s, env);
-        if ('why' in idea) return `NOT POSSIBLE: ${idea.why}.`;
-        if (old < 0 && meals.length >= MEALS) return `NOT POSSIBLE: ${MEALS} buttons is plenty. The same name again changes one of them: ${meals.map((x) => x.label).join('; ')}.`;
-        const { says, ...kept } = idea;
-        meals = old < 0 ? [...meals, kept] : meals.map((x, i) => (i === old ? kept : x));
-        return `READY: "${idea.label}" stands as a button under your reply.${says} The buttons hold the names and calories: say in a sentence or two why these, don't list them again and don't mention the buttons.`;
-      }
-      const at = betterOf(steps, s), before = planSteps(records, at < 0 ? steps : steps.slice(0, at), env), now = 'ops' in before ? after(records, before, env.today) : records;
-      if (s.change === 'ideas') return ideas(now, s, env);
-      if (steps.some((x) => JSON.stringify(x) === JSON.stringify(s))) return `${NOTHING_NEW}: you prepared exactly that already, and it counts. Write your answer now.`;
-      const put = (x: PlanStep) => (at < 0 ? [...steps, x] : steps.map((y, i) => (i === at ? x : y))), next = planSteps(records, put(s), env);
-      if ('why' in next) return next.why.startsWith(NO_CHANGE) ? `${NOTHING_NEW}: ${next.why}. Food, sets, sport, water, weight and sleep are logged with an action of your reply, not here. Write your answer now.` : `NOT POSSIBLE: ${next.why}.${steps.length ? ' What you prepared before stays.' : ' Nothing is prepared.'}`;
-      const one = tryStep(now, s, env);
-      steps = put({ ...s, ...('made' in one ? one.made : {}) });
-      if (!/^(?:y|j)/iu.test(text(o.told)) && !(s.change === 'setting' && ORDER.test(said))) told = false;
-      const look = next.ops.flatMap((x) => (s.why && x.op === 'create' && x.record.kind === 'coachItem' && x.record.trial ? [x.record.trial.look] : [])).at(-1);
-      const saves = told && (!said || saidSo(steps, said));
-      return `READY: ${'label' in one ? one.label : next.label}.${'says' in one ? one.says ?? '' : ''}${mine ? '' : sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${look ? ` The app looks in ${diffDays(look, env.today) / 7} weeks if it worked: say in a few words that you will.` : ''}${saves && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : saves && !whole(steps) ? ` It is saved with your reply, and the app shows that line with an Undo, so don't say it is done. ${mine ? 'Answer in a sentence, with a figure from above when it helps.' : 'Say what it means for their training, in a sentence or two.'}` : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
-    },
+  let steps: PlanStep[] = [], told = true, calls = 0, page: Page | undefined, meals: MealIdea[] = [], missed = false, warns = false;
+  const run = (input: unknown): string => {
+    const says = prepare(input), o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+    if (says.startsWith('READY')) missed = false;
+    else if (says.startsWith('NOT POSSIBLE') && /^(?:y|j)/iu.test(text(o.told)) && !['how', 'open', 'ideas'].includes(text(o.change).toLowerCase())) missed = true;
+    return says;
   };
+  const prepare = (input: unknown): string => {
+    calls++;
+    const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+    const change = text(o.change).toLowerCase().replace(/[\s-]+/gu, '_'), thing = text(o.thing) || text(o.exercise) || text(o.routine), mine = inApp(change);
+    let s: PlanStep = mine ? { change, routine: '', exercise: thing, to: text(o.to), when: text(o.when) } : { change, routine: text(o.routine), exercise: text(o.exercise) || text(o.thing), to: text(o.to), when: text(o.when), ...(text(o.why) ? { why: text(o.why) } : {}) };
+    if (Object.values(s).some((x) => x.length > TOO_LONG)) return 'NOT POSSIBLE: that is too long. Make it in smaller changes.';
+    if (change === 'how') return guideFor(`${thing} ${s.to}`);
+    if (change === 'open') {
+      page = pageNamed(thing || s.to);
+      if (page === 'home' && !/home|hjem|forside|start/iu.test(said)) { page = undefined; return 'NOT POSSIBLE: nobody needs a button to the home screen. Answer without one.'; }
+      if (page === 'workout' && !openDrafts(records).length) { page = undefined; return 'NOT POSSIBLE: no workout is open. do_in_app start begins one.'; }
+      return page ? `READY: a button to ${page} stands under your reply. Say in a sentence what is there.` : `NOT POSSIBLE: no page is called "${thing || s.to}".`;
+    }
+    if (change === 'quiet' && ONLY_PROTEIN.test(said)) return 'NOT POSSIBLE: they do want to count protein. Nothing needs setting for that.';
+    const doubt = mine && whichDay(s, env);
+    if (doubt) return `NOT POSSIBLE yet: ${doubt}.`;
+    s = mine ? frozen(s, env.today) : { ...s, when: dated(s.when || (FROM_NOW.has(s.change) ? 'today' : ''), env.today), ...(['move', 'swap_days', 'break'].includes(s.change) && !EVERY.test(s.when) ? { to: dated(s.to, env.today) } : {}) };
+    if (s.change === 'clear') { steps = []; meals = []; told = true; page = undefined; return 'Nothing is prepared now.'; }
+    if (s.change === 'eat' && !/^(?:y|j)/iu.test(text(o.told))) {
+      const named = (x: MealIdea) => x.proposal.steps[0].exercise.trim().toLowerCase() === s.exercise.trim().toLowerCase(), old = meals.findIndex(named);
+      if (/^(?:drop|none|remove)$/iu.test(s.to.trim())) { meals = meals.filter((x) => !named(x)); return `Gone. Buttons now: ${meals.map((x) => x.label).join('; ') || 'none'}.`; }
+      const idea = mealIdea(records, s, env);
+      if ('why' in idea) return `NOT POSSIBLE: ${idea.why}.`;
+      if (old < 0 && meals.length >= MEALS) return `NOT POSSIBLE: ${MEALS} buttons is plenty. The same name again changes one of them: ${meals.map((x) => x.label).join('; ')}.`;
+      const { says, ...kept } = idea;
+      meals = old < 0 ? [...meals, kept] : meals.map((x, i) => (i === old ? kept : x));
+      return `READY: "${idea.label}" stands as a button under your reply.${says} The buttons hold the names and calories: say in a sentence or two why these, don't list them again and don't mention the buttons.`;
+    }
+    const at = betterOf(steps, s), before = planSteps(records, at < 0 ? steps : steps.slice(0, at), env), now = 'ops' in before ? after(records, before, env.today) : records;
+    if (s.change === 'ideas') return ideas(now, s, env);
+    if (steps.some((x) => JSON.stringify(x) === JSON.stringify(s))) return `${NOTHING_NEW}: you prepared exactly that already, and it counts. Write your answer now.`;
+    const put = (x: PlanStep) => (at < 0 ? [...steps, x] : steps.map((y, i) => (i === at ? x : y))), next = planSteps(records, put(s), env);
+    if ('why' in next) return next.why.startsWith(NO_CHANGE) ? `${NOTHING_NEW}: ${next.why}. Food, sets, sport, water, weight and sleep are logged with an action of your reply, not here. Write your answer now.` : `NOT POSSIBLE: ${next.why}.${steps.length ? ' What you prepared before stays.' : ' Nothing is prepared.'}`;
+    const one = tryStep(now, s, env);
+    steps = put({ ...s, ...('made' in one ? one.made : {}) });
+    if (!/^(?:y|j)/iu.test(text(o.told)) && !(s.change === 'setting' && ORDER.test(said))) told = false;
+    const look = next.ops.flatMap((x) => (s.why && x.op === 'create' && x.record.kind === 'coachItem' && x.record.trial ? [x.record.trial.look] : [])).at(-1);
+    const saves = told && (!said || saidSo(steps, said));
+    warns ||= 'says' in one && /\balready\b|\?/u.test(one.says ?? '');
+    return `READY: ${'label' in one ? one.label : next.label}.${'says' in one ? one.says ?? '' : ''}${mine ? '' : sizeLine(now, 'ops' in one ? after(now, one, env.today) : now)}${IN_WEEK.has(s.change) ? ` ${weekLine(records, after(records, next, env.today), env.today)}` : ''}${look ? ` The app looks in ${diffDays(look, env.today) / 7} weeks if it worked: say in a few words that you will.` : ''}${saves && !go && s.change === 'new' && !whole(steps) ? ' Alone it is saved with your reply. With a week it is a plan they read first, and becomes a button.' : saves && !whole(steps) ? ` It is saved with your reply, and the app shows that line with an Undo, so don't say it is done. ${mine ? 'Answer in a sentence, with a figure from above when it helps.' : 'Say what it means for their training, in a sentence or two.'}` : ' It becomes a button under your reply: say why in a sentence and ask if they want it. Nothing has changed yet.'}`;
+  };
+  const ready = () => { const made = told && steps.length && !whole(steps) && (!said || saidSo(steps, said)) ? planSteps(records, steps, env) : undefined; return made && 'label' in made ? made.label : ''; };
+  return { run, missed: () => missed, ready, alone: () => steps.length === 1 && SAYS_ITSELF.has(steps[0].change) && told && !missed && !warns && !page && !meals.length, steps: () => steps, told: () => told && !whole(steps), left: () => calls < PLAN_LIMITS.calls, page: () => page, meals: () => meals };
 }
 
 function ideas(records: AnyRecord[], s: PlanStep, env: Env): string {

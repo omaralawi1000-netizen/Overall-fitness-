@@ -67,4 +67,14 @@ export function logDate(text: string, today: string): LogDate {
   return { explicit: !!values.length, withoutDate, ...(day && isDayKey(day) && day <= today && values.every(value => value === day) ? { day } : {}) };
 }
 
+/** "put in the ham, the cheese was yesterday", "skyr, men bananen var i går, og en kop kaffe": the day goes with one part of the line, and only
+ * someone who understands it knows which. At the front or the end of a plain list it goes with all of it. */
+export function dayOfOnePart(text: string, today: string): boolean {
+  if (!logDate(text, today).explicit) return false;
+  const parts = text.normalize('NFKC').split(/[,;:.!…–—]+\s+|\s+(?:and|og|but|men|then|så|also|også|plus)\s+/iu).filter((x) => /[\p{L}\p{N}]/u.test(x)), dated = parts.map((x) => logDate(x, today).explicit);
+  if (parts.length < 2) return false;
+  const at = dated.indexOf(true), own = at >= 0 && /(?<!\p{L})(?:was|were|is|are|(?:it|that|those|they)['’]?s?|var|er|det|den|de)(?!\p{L})[^\d]*$/iu.test(parts[at]) && logDate(parts[at], today).withoutDate.split(/\s+/u).length <= 5 && at > 0;
+  return dated.filter(Boolean).length > 1 || own || (at > 0 && at < parts.length - 1);
+}
+
 export const askLogDate = (da: boolean) => da ? 'Hvilken dato skal jeg bruge for registreringen? Skriv datoen for det, der er sket.' : 'Which date should I use for this entry? Give the date it happened.';

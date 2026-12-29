@@ -49,6 +49,8 @@ describe('after a correction', () => {
     ['Protein is the one to watch: 145 g left.', '160 g left.'],
     ["You're at 500 kcal so far.", "You're at 200 kcal so far."],
     ['That brings you to 25 g protein.', 'brings you to 10 g protein.'],
+    // a sum of its own that is neither (paid test, 29 Dec: "near 820 kcal and 56 g" over a day of 924 and 47)
+    ['You have 100 g of protein left.', 'You have 160 g of protein left.'],
     ['You have 145 g of protein left for dinner and a snack.', 'You have 160 g of protein left for dinner and a snack.'],
   ])('%s', async (said, shown) => expect(await corrected(said)).toContain(shown));
   it.each([
@@ -58,8 +60,7 @@ describe('after a correction', () => {
   ])('%s', async (said, shown) => expect(await corrected(said, 'da')).toContain(shown));
   it.each([
     'You have 160 g of protein left today.', 'It was 145 g of protein left, now you have 160 g of protein left.',
-    // another figure is the model's own case, not the old count (live, 22 Dec)
-    'You have 100 g of protein left.', 'You have 160 g protein left. Was it the big plate? Then you have 145 g protein left.', 'You have about 2,310 kcal left.', 'Aim for 40 g of protein at dinner.',
+    'You have 160 g protein left. Was it the big plate? Then you have 145 g protein left.', 'You have about 2,310 kcal left.', 'Aim for 40 g of protein at dinner.',
     'Your target is 170 g protein a day.', 'If you eat 60 g at dinner, you would have 100 g protein left.', 'Yesterday you were 145 g protein short.',
     'You still need 50 g protein at dinner.', 'Have 30 g protein to go with your rice.',
     'You have 45 minutes left before training.', 'A 145 g chicken breast covers a lot of it.',

@@ -51,7 +51,9 @@ function told(r: AnyRecord, all: AnyRecord[]): string {
   if (r.kind === 'bodyweight') return `${way}weight ${r.kg} kg`;
   if (r.kind === 'sleep') return `${way}sleep ${clock(r.start)} to ${clock(r.end)}`;
   if (r.kind === 'memory') return `${way}note "${r.text}"`;
-  return `${way}${r.kind}`;
+  if (r.kind === 'healthDay') return `${way}day in numbers ${r.day}${r.sleepMin ? `, sleep ${r.sleepMin} min` : ''}`;
+  // whatever else changed is shown as it is: a kept trial was once taken for nothing saved
+  return `${way}${r.kind} ${JSON.stringify(r).slice(0, 200)}`;
 }
 
 /** Every request passes here: what it may cost is set aside first, and the tokens the answer says it used take its place. */
@@ -132,8 +134,8 @@ it.skipIf(!process.env.REAL && !process.env.DRY)('talks to the real Coach', asyn
       const text = r.ok ? cardText(r.msg) : r.error, words = r.ok ? r.msg.text : '', offer = r.ok ? r.msg.a!.offer?.label : undefined;
       const { missing, extra } = judge(l.want.split(';').map((w) => wantOf(w.trim())), before, after.filter((x) => !(todo(x) && (!before.has(x.id) || todo(before.get(x.id))))), words), wrote = extra.length > 0;
       const how: Row['how'] = !r.ok ? 'failed' : !missing.length && !wrote ? 'right' : !wrote && offer && /\bbtn\b/u.test(l.want) ? 'right' : !wrote && (offer || /\?/u.test(words)) ? 'asked' : 'wrong';
-      rows.push({ talk: t.id, say: l.say, right: l.right, how, code: [...missing.map((x) => `missing ${x}`), ...extra], answer: text + (offer ? ` [button: ${offer}]` : ''), by: !calls.length ? 'phone' : calls.every((c) => /haiku/u.test(c.model ?? '')) ? 'helper' : 'Coach',
-        log: after.filter((x) => { const b = before.get(x.id); return (!b && !x.deleted || b && b.rev !== x.rev) && !(todo(x) && todo(b)) && x.kind !== 'slot' && x.kind !== 'coachItem'; }).map((x) => told(x, after)), first: first || took, done: took, calls, usd: calls.reduce((s, c) => s + c.usd, 0) });
+      rows.push({ talk: t.id, say: l.say, right: l.right, how, code: [...missing.map((x) => `missing ${x}`), ...extra], answer: text + (r.ok && r.msg.a!.shown.did.length ? ` [did: ${r.msg.a!.shown.did.map((d) => d.label).join('; ')}]` : '') + (offer ? ` [button: ${offer}]` : ''), by: !calls.length ? 'phone' : calls.every((c) => /haiku/u.test(c.model ?? '')) ? 'helper' : 'Coach',
+        log: after.filter((x) => { const b = before.get(x.id); return (!b && !x.deleted || b && b.rev !== x.rev) && !(todo(x) && todo(b)) && x.kind !== 'slot'; }).map((x) => told(x, after)), first: first || took, done: took, calls, usd: calls.reduce((s, c) => s + c.usd, 0) });
       save();
       if (real && (m.stopped() || (rows.length === 1 && !r.ok))) { halt = m.stopped() || `the first message got no answer: ${r.ok ? '' : `${r.error} ${r.cause ?? ''}`}`; return; }
       if (real && rows.length === 1) console.log(hide(`FIRST MESSAGE: $${m.spent().toFixed(4)}, ${took.toFixed(1)} s. ${text}`));

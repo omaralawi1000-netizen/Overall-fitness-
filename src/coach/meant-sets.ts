@@ -9,12 +9,13 @@
  * "don't", or somebody else's set logs nothing. With a key only a line whose every word is understood is taken here.
  */
 import type { AnyRecord, SetDone, WorkSet } from '../engine/model';
-import { longhand, mergeDecimals, mergeNumberWords, NUMBER_WORDS } from '../engine/parse/words';
+import { longhand, mergeDecimals, mergeNumberWords, NUMBER_WORDS, tokens } from '../engine/parse/words';
 import { exerciseInfo, exerciseName, nextSet } from '../engine/training';
 import { fmtNum } from '../engine/units';
 import { setsOf, shownNumber } from '../engine/workout';
 import { nextUp } from '../home/running';
 import type { ModelReply } from './coach';
+import { doneForToday } from './local-in-app';
 import { localUndo, say, type LocalContext } from './local-log';
 import { findExercise } from './plan-words';
 import { inWords, localSetReply } from './set-log';
@@ -207,6 +208,22 @@ export function liftsHere(c: LocalContext): ((words: string) => boolean) | undef
   return (w) => { const got = findExercise(records, w, ids); return !!got && 'id' in got && ids.includes(got.id); };
 }
 
+/** He spoke of another lift than the one that is up ("doing the curls first") and no set went in since: numbers alone are that one's, and the
+ * phone can't be sure which. */
+export function onAnother(c: LocalContext, setId: string): boolean {
+  const records = c.e.allRecords(), f = floor(records, c.now), set = f && records.find((r) => r.id === setId);
+  if (!f || set?.kind !== 'set') return false;
+  const names = (id: string) => tokens(`${exerciseName(exerciseInfo(id, records), 'en')} ${exerciseName(exerciseInfo(id, records), 'da')}`).map(single), mine = names(f.liftOf(set)), others = [...new Set(f.groups.map((g) => g.slot.exerciseId))].filter((id) => id !== f.liftOf(set)).flatMap(names).filter((w) => w.length > 2 && !mine.includes(w));
+  for (const t of [...c.talk.convo].reverse().slice(0, 6)) {
+    if (t.role === 'coach') { if (/(?:saved|gemt|Fixed|Rettet|Deleted|Slettet)\.|(?:logged|logget)/iu.test(t.text)) return false; continue; }
+    const said = tokens(t.text).map(single);
+    if (said.some((w) => mine.includes(w))) return false;
+    if (said.some((w) => others.includes(w))) return true;
+  }
+  return false;
+}
+const single = (w: string) => w.replace(/(?:erne|ene|en|et|er|s|e)$/u, '');
+
 /** the question with a button per set */
 export const asksWhichSet = (text: string): boolean => /^(?:Which set (?:do you mean|shall I delete)|Hvilket sæt (?:mener du|skal jeg slette))\?\n/u.test(text);
 const showing = (c: LocalContext, f: Floor, s: Done, lang: 'en' | 'da') => { const x = exerciseInfo(f.liftOf(s), c.e.allRecords()); return `${s.type === 'warmup' ? (lang === 'da' ? 'opvarmning ' : 'warm-up ') : ''}${inWords(s.done, lang, x.logType === 'bodyweightReps')}`; };
@@ -257,7 +274,7 @@ function rowsOf(marks: Mark[], base: { kg?: number; reps?: number; lb?: number }
   const rows: Row[] = [{}];
   let cur = rows[0], mended = false, split = false, by = 0;
   // "eight, eight, seven": each one is a set, also two that are the same
-  const each = marks.filter((m) => m.t === 'num' && m.v <= 30).length >= 3 && !marks.some((m) => ['no', 'mend', 'was', 'by'].includes(m.t));
+  const each = marks.filter((m) => m.t === 'pair' || (m.t === 'num' && m.v <= 30)).length >= 3 && !marks.some((m) => ['no', 'mend', 'was', 'by'].includes(m.t));
   const row = (k: 'kg' | 'reps', v: number, unit?: true) => {
     if (cur[k] !== undefined && cur[k] !== v && (split || (!mended && k === 'reps'))) { cur = { ...(cur.kg !== undefined && k === 'reps' ? { kg: cur.kg, ...(cur.lb ? { lb: true } : {}) } : {}) }; rows.push(cur); }
     cur[k] = v; if (k === 'kg') { if (unit) cur.lb = true; else delete cur.lb; } split = false;
@@ -294,6 +311,9 @@ export function setTalk(c: LocalContext, text: string): ModelReply | undefined {
   if (text.length > 160) return;
   // on its own that can be the whole workout, so the Coach reads it
   if (!c.noKey && /^(?:(?:ok|okay|and|so|så)[\s,]+)?(?:i['’]?m |er jeg |jeg er )?(?:all )?(?:done|finished|færdig)[.!]*$/iu.test(text.trim())) return;
+  // "that's me done for today" ends the workout and ticks nothing: with a set in the same line both are the Coach's to do
+  const before = doneForToday(text);
+  if (before !== undefined) return c.noKey && /\d/u.test(before) ? setTalk(c, before) : undefined;
   const records = c.e.allRecords(), f = floor(records, c.now);
   if (!f) return;
   const near = [f.next?.kg, f.done.at(-1)?.done.kg, ...f.groups.flatMap((g) => g.sets.map((x) => x.planned?.kg))].filter((k, i, all): k is number => !!k && all.indexOf(k) === i), ids = f.groups.map((g) => g.slot.exerciseId);
@@ -335,8 +355,8 @@ export function setTalk(c: LocalContext, text: string): ModelReply | undefined {
   // "bicep curls 20 for 10": a lift that isn't in this workout, and never a set of the one in front of him
   if (odd.length && has('num', 'reps', 'kg', 'pair') && !has('lift') && odd.join() !== 'clean' && 'id' in findExercise(records, odd.join(' '))) return;
   // the Coach has just asked something: the answer is the Coach's to read
-  const before = c.talk.convo.at(-1);
-  if (before?.role === 'coach' && /\?\s*$/u.test(before.text) && !c.talk.pending.length && !has('log', 'del')) return;
+  const spoke = c.talk.convo.at(-1);
+  if (spoke?.role === 'coach' && /\?\s*$/u.test(spoke.text) && !c.talk.pending.length && !has('log', 'del')) return;
   // "did all three": three sets when there are three left, and not when he means all three reps
   const upNext = f.next ? f.groups.find((g) => g.slot.exerciseId === (marks.find((m) => m.t === 'lift') as { id: string } | undefined)?.id || g.slot.exerciseId === f.next!.x.id) : undefined, left = upNext?.sets.filter((s) => !s.done && !s.skipped && !s.trimmed && s.type === 'working').length ?? 0;
   for (const [i, m] of marks.entries()) if (m.t === 'all') marks.splice(i, 1, ...(m.n > 1 && m.n <= left && m.n !== f.next?.reps ? [{ t: 'sets' as const, n: m.n }, { t: 'log' as const }] : [{ t: 'num' as const, v: m.n }]));

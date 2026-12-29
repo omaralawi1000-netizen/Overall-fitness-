@@ -515,7 +515,25 @@ Omar: "It suggests some meals I can eat, and also some meals like it can come up
 - Tests: `tests/coach/eat-now.test.ts`.
 
 ## Forty messages to the real Coach (29 Dec)
-Omar: "Yes, you can use the Anthropic key", for this one test, $3 at most. `exam/brains/real-talk.txt` has the messages and what is right for each; it was pushed before the run. 37 of the 40 go to the AI, the phone answers three itself. **Not run yet:** the cloud has no working key, so it runs on the PC.
+Omar: "Yes, you can use the Anthropic key", for this one test, $3 at most. `exam/brains/real-talk.txt` has the messages and what is right for each; it was pushed before the run. Run once on the PC, on `31346f20`; his yes covered this one run. $0.98, 2.5 cents a message.
+
+**Judged one by one: 33 right, 1 gave a button for something he had already said, 6 wrong.** Usually 5 seconds until done, the longest 24, and 13 of 40 took over 8.
+
+What went wrong, and what holds now for every kind of entry, in both languages (`tests/coach/real-talk-faults.test.ts`):
+- **Said, not saved** ("Rettet til fire kopper", and nothing was). An order or a correction the Coach only talks about is asked for once more; if it still isn't done, he hears that it isn't. A second answer never loses what the first one did.
+- **"Protein bar" was looked up online,** and from then on the app took his own words for outside text and refused them: three sets and the bar were gone, and so were the two messages after. What he says himself, with its own numbers, always goes in.
+- **A change of mind that names another day for one part** ("it was ham, cheese was yesterday") goes to the Coach, not to the food helper. So do things that aren't food, words that point back ("the other") and long lines.
+- **"Got eleven at sixteen" during curls** became a row set. Numbers go to the lift he is on.
+- **Sums** were wrong first and put right after. The Coach writes `[today]` and `[left]` and the app puts in its own figures.
+
+**The wait** came from whole new requests (one for each step), the rules being read again after a pause (4 to 5 s), and the food helper's "no" in front (0.9 s). So:
+- One clear order is done after one request, and the app's own line with its Undo is the answer (`enough` in `send.ts`). More than one thing, a question or a feeling still gets words.
+- What is ready shows in the waiting card before the words, and the words show while they arrive.
+- The rules stay ready for an hour (`ttl: '1h'`, twice the price to put there, a tenth to read).
+- The helper is skipped where it would say no.
+Measured only in the code, not with the real Coach.
+
+**Then 40 new messages** in 18 short talks by a helper who hadn't seen the fixes, half of them Danish or mixed, played once by stand-ins, not the real Coach: **37 right**, two got a button for what he had already said, one lost a set. Never count that set again. Fixed since: "30 for 12, 12 and 10" is three sets; "that's me done for today" ends the workout and no longer ticks a set; a new figure goes to the one of two entries it can only be ("no wait, 83.9" after a weight and water); a goal in his own words is set ("jeg vil gerne op på 180 gram protein om dagen"), and a wish for today, a question or a what-if still isn't.
 
 ## What still needs the real Coach (29 Dec)
 Without a key these end in the key card or a plain "say it like …"; nothing wrong is logged.

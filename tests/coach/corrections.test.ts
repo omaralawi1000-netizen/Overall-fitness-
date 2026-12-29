@@ -149,7 +149,7 @@ describe('what is no correction is left alone', () => {
     for (const text of ['no?', 'should I have 250 ml?', "no, don't log it", 'no thanks', 'no, 3 sets of 8', 'no, 250 g rice']) {
       const c = await chat();
       await c.tell('log 500 ml water');
-      await c.tell(text, say('Okay.'));
+      await c.tell(text, say('What do you mean?'));
       expect(c.ml(), text).toEqual([500]);
       expect(c.asked(), text).toBe(1);
     }
@@ -314,7 +314,7 @@ describe('found by the outside review of 22 December', () => {
     const c = await chat();
     await c.tell('I drank 200 ml milk');
     const milk = c.foods();
-    await c.tell('No, 150 ml of oat milk', say('Okay.'));
+    await c.tell('No, 150 ml of oat milk', say('Which milk do you mean?'));
     expect([c.asked(), c.foods()]).toEqual([1, milk]);
   });
   it('"no, 250 ml" after milk and water fits both: a button, no guess', async () => {
@@ -358,7 +358,7 @@ describe('found by the outside review of 22 December', () => {
   it('"not the apple, one banana" leaves the bananas to the Coach', async () => {
     const c = await chat();
     await c.tell('I ate 2 bananas and an apple');
-    await c.tell('Not the apple, make it one banana instead', say('Okay.'));
+    await c.tell('Not the apple, make it one banana instead', say('Which banana do you mean?'));
     expect([c.asked(), c.f.e.all('food').map((x) => x.portion.amount)]).toEqual([1, [2, 1]]);
   });
   it('the water he had with a sandwich, and litres in words', async () => {
@@ -449,7 +449,7 @@ describe('the phone never answers these itself', () => {
     'Actually I ate 2 bars, with 2 g of sugar per bar.', 'No, it was one egg, and I just drank 250 ml of water']) it(text, async () => {
     const c = await chat();
     await c.tell('log 500 ml water');
-    await c.tell(text, say('Okay.'));
+    await c.tell(text, say('Which one do you mean?'));
     expect(c.asked()).toBe(1);
     expect(c.ml()).toEqual([500]);
   });

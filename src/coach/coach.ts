@@ -10,11 +10,12 @@ import { justDone } from './just-now';
 import type { Photo } from './photo';
 import { MARKS, type Mark } from './first-questions';
 import type { Met } from './first-talk';
-import { fixScope, shareOf, asWell, understoodSwap, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
+import { fixScope, shareOf, asWell, understoodSwap, understoodFix, justLogged, maybeTwice, moreOf, nameWords, takesBack } from './corrections';
+import { longhand, mergeNumberWords, NUMBER_WORDS } from '../engine/parse/words';
 import { askLogDate, logDate } from './log-date';
 import { sameLift, toldAgain } from './own-log';
 import { readWord, wordFor, wordNote } from './learned-words';
-import { recountFoods, recountToday } from './recount';
+import { COUNT_MARK, countsIn, recountFoods, recountToday } from './recount';
 import type { Page } from './app-guide';
 import { commandScope, planFits, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
 import type { AnyRecord, FoodLog, Plan } from '../engine/model';
@@ -26,7 +27,7 @@ import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { privateTurn } from './privacy';
 import { type MealIdea, planStamp, planSteps, saidSo } from './change-plan';
-import { aboutFood, asksFor, tells, tellsPlan, corrects, fence, gate, checkInReport, hintsAt, LEAVE_THAT, leavesThat, numbersIn, saysNotTo, saysSaved, aboutSaved, type UntrustedSource } from './untrusted';
+import { ADVICE, aboutFood, asksFor, tells, tellsPlan, corrects, fence, gate, checkInReport, hintsAt, LEAVE_THAT, leavesThat, millilitres, numbersIn, saysNotTo, saysSaved, aboutSaved, type UntrustedSource } from './untrusted';
 import { settingsIn } from '../engine/log';
 import { deepEqual, newId } from '../engine/util';
 import { budgetNote, weekBudget } from './week';
@@ -77,6 +78,7 @@ const ACTING_RULES = `Acting:
 - What they say they did gets logged at once with "do", everything in the message, one action per thing: food, water, weight, sleep, a measurement, a sport (no length said: leave it out, the app takes their usual, so don't ask), sets. A nap is log_sleep with what "nap", beside the night and never instead of it. "I had 5 rice cakes, is that a good snack?" is logged and answered. Something only planned, wondered about, usual, skipped, or done by someone else is not logged.
 - A whole day told in one go: everything in it goes in, in the order of the day, however many actions, each on the right day and meal. What stands under TODAY already is that same thing, not a second one, so leave it out; "two litres today" is the whole day's water. Never hold the day back for a size: estimate. Answer in two or three short lines, not a list, with at most one question, about the one size that matters most.
 - Food (log_food): one action per food. Use the name in USUAL FOODS when it is one of those. No amount said: their usual amount, else one ordinary portion as your estimate; ask only when you truly can't tell what the food was. A dish with a name (lasagne, a kebab) is one food; foods they list or weigh ("80 g oats, 300 ml milk and a scoop of protein", "skyr with muesli") are an action each. Calories without a food ("quick add 400 kcal") are logged as "Quick add" with those calories, protein 0. Halvanden is 1.5. "My usual lunch" and "same as yesterday" are copied with do_in_app copy_food. Calories they give win over your estimate. Cooked, raw or dry goes in the name when they say it.
+- The day's count after a log or a fix is the app's to make, once it is saved: never add it up, not in your head either. Where it helps them, write [today] for what they have had ("That's [today] so far") or [left] for what is left to their targets ("[left] to go"), and the app puts in the calories and protein. Most logs need neither.
 - Day and meal: what they say decides ("for breakfast", "last night's dinner"); otherwise today and "clock", and the app picks the meal by the time and their habits. "Yesterday" is the day before NOW; any past day can be logged on.
 - Sets (log_sets): what they lifted. With a workout OPEN it goes into that one, and leaving out an exercise's last sets ("I'm closing this one here") doesn't finish the workout; "60 for 8" is the exercise they are on, so leave exercise empty. kg 0 for bodyweight. A half or failed last rep doesn't count: "8, the last one was a half" is 7, and say so.
 - A correction ("no, 150", "the eggs were 4", "only half of it") changes the entry it is about: fix_food or fix_log with its id and the new amount. The wrong food: log_food with the wrong entry's id in replacesId; wrong on several days: wrong_food in do_in_app. fix_log on a practice changes its minutes only: when the distance or the rounds were wrong, delete_entry and log it again. "Delete that": delete_entry with the id. "Undo": undo_last with the id in JUST NOW, one for each change they mean; then log what they say instead. Never log a correction as a new entry.
@@ -352,6 +354,26 @@ export function unbackedClaims(say: string, did: Proposal['name'][]): string[] {
   return CLAIMS.filter(([re, kinds]) => re.test(say.replace(/\b(also|additionally|også)\s+/giu, '')) && !kinds.some((k) => did.includes(k))).map(([re]) => say.replace(/\b(also|additionally|også)\s+/giu, '').match(re)![0].trim());
 }
 
+/** "I'll remember that", "det husker jeg": a promise only a saved note keeps */
+const PROMISES_TO_KEEP = /(?<!\p{L})(?:I(?:['’]ll| will) (?:remember|remind|keep (?:that|this|it) in mind|make a note)|(?:det )?(?:husker|minder) jeg|jeg (?:skal nok |vil )?(?:huske?r?|minde?r?) (?:det|dig|på))(?!\p{L})/iu;
+/** notes and targets have lines of their own in the answer's checks */
+const ABOUT_KEPT = /(?<!\p{L})(?:notes?|targets?|noter(?:ne)?|\p{L}*mål)(?!\p{L})/iu;
+/** the sentences of an answer that say something was done or kept, whatever it was; just after a save, "that's in already" is true */
+export const claimsDone = (say: string, lately = false): string[] => {
+  const saved = saysSaved(say);
+  return sentencesOf(say).filter((x) => !/\?\s*$/u.test(x) && !((lately || ABOUT_KEPT.test(x)) && /(?<!\p{L})(?:already|allerede)(?!\p{L})/iu.test(x)) && (saved.includes(x) || PROMISES_TO_KEEP.test(x) || unbackedClaims(`. ${x}`, []).length));
+};
+/** the answer says itself that it isn't in, or that there was nothing to do */
+export const ownsUp = (say: string): boolean => /(?<!\p{L})(?:can(?:no|['’])t|couldn['’]t|unable|haven['’]t|hasn['’]t|not (?:saved|in|possible|able|done|logged|there)|isn['’]t (?:saved|in|possible|logged|there)|nothing|already|(?:kan|kunne) (?:jeg )?(?:desværre )?ikke|ikke (?:gemt|muligt|lagt ind|logget|der)|har (?:jeg )?ikke|intet|allerede)(?!\p{L})/iu.test(say);
+const COMMANDS: Proposal['name'][] = ['remember', 'forget', 'log_water', 'log_weight', 'log_sets', 'log_sleep', 'log_activity', 'log_measure', 'delete_entry', 'undo_last', 'move_session', 'skip_sessions', 'set_target'];
+/** "can you delete the last set?" is an order, "did you delete it?" is a question */
+const POLITE_ORDER = /(?<!\p{L})(?:(?:can|could|will|would) you|gider du|(?:kan|vil|kunne) du)(?!\p{L})/iu;
+/** "just use my food log" is the log itself, no order to log */
+const MY_LOG = /(?<!\p{L})(?:my|the|your|min|din|mit|i) (?:\p{L}+ )?log(?:gen|bog)?(?!\p{L})/giu;
+/** "log that", "husk det", "delete my last set", "no, it was four cups": something has to happen, talk alone won't do. "No thanks" and "actually I feel great" ask for nothing. */
+export const ordersIt = (words: string, text = words.replace(MY_LOG, ' ')): boolean => (!text.includes('?') || POLITE_ORDER.test(text)) && (COMMANDS.some((k) => asksFor(k, text)) ||
+  (takesBack(text) && (numbersIn(text).length > 0 || mergeNumberWords(longhand(text.toLowerCase()).split(/[^\p{L}\d.,]+/u)).some((w) => NUMBER_WORDS[w] > 0))));
+
 /** the answer without its sentences that claim a change nothing backs; paragraphs are cut apart first, so a claim in its own
  * paragraph never takes the backed text above it along (Codex round 49) */
 const withoutClaims = (say: string, did: Proposal['name'][]): string =>
@@ -372,7 +394,7 @@ const beyondReceipt = (say: string): string =>
 /** a total counted as if the change had happened: "Så er det 4: ca. 400 kcal", "You have 2,200 kcal left", "That brings you to 750 ml" */
 const TALLY = /(?<!\p{L})(?:total|left|remaining|leaves|leaving|still need|brings|makes|altogether|in all|so far|now|you(?:['’]re| are) at|tilbage|mangler|i alt|samlet|så er det|det giver|giver det|nu|hidtil|indtil nu|du er på)(?!\p{L})/iu;
 /** "Lørdag er sprunget over", "Legs is off Saturday now": done, in words the claims above don't know; false while a button waits */
-const DONE_WORDS = /(?<!\p{L})(?:moved|skipped|started|cancell?ed|dropped|cleared|shifted|rescheduled|changed|updated|removed|deleted|flyttet|rykket|sprunget|droppet|aflyst|startet|ændret|rettet|slettet|fjernet|glemt|er i gang|is now|er nu)(?!\p{L})/iu;
+const DONE_WORDS = /(?<!\p{L})(?:moved|skipped|started|cancell?ed|dropped|cleared|shifted|rescheduled|changed|updated|removed|deleted|flyttet|rykket|sprunget|droppet|aflyst|startet|ændret|rettet|slettet|fjernet|glemt|er i gang|is now|er nu|er sat|is set (?:to|at)|så er (?:dit|din|dine)|it['’]?s [\d.,]+ ?\p{L}* now)(?!\p{L})/iu;
 const withoutDone = (say: string): string =>
   say.split(/\n+/).map((line) => sentencesOf(line).filter((x) => /\?\s*$/u.test(x) || !(DONE_WORDS.test(x) && !/(?<!\p{L})(?:not|nothing|never|haven['’]t|hasn['’]t|isn['’]t|ikke|intet|if|once|when|hvis|når)(?!\p{L})/iu.test(x))).join(' ').trim()).filter(Boolean).join('\n\n');
 /** "It's in your plan, and you can undo it", under a button nobody has tapped yet */
@@ -526,6 +548,10 @@ const SAID_BELOW = /^(?:Logged|Sets? saved|Warm-up saved|Undone|Set entry undone
 export const OFFERS = /(?:(?:want me to|shall i|should i|do you want|would you like|is it ok if i|skal (?:jeg|den|det|de)|vil du have|må jeg)(?!\p{L})|(?<![\p{L}'’] ?)want (?!to\b|the (?:details|why)\b))[^?]*\?/iu;
 /** the app's own line under an answer whose change waits on the Apply button; once the person taps it the line is no
  *  longer true, so the page leaves it out (13 Dec preview run) */
+const NONE_OF_IT = {
+  en: { log: "I haven't saved any of that. Say it once more and I will.", do: "That isn't done yet. Say it once more and I'll do it." },
+  da: { log: 'Jeg har ikke gemt noget af det. Sig det igen, så gør jeg det.', do: 'Det er ikke gjort endnu. Sig det igen, så gør jeg det.' },
+};
 export const OFFER_LINES = {
   en: { one: "I haven't changed anything yet. Tap the button below if you want it.", rest: 'Nothing else has changed yet. Tap the button below if you want the rest.' },
   da: { one: 'Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.', rest: 'Ellers har jeg ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have resten.' },
@@ -559,8 +585,26 @@ const lastSetsFirst = (actions: ModelReply['actions']): ModelReply['actions'] =>
 const NAMED_TARGET: Record<string, RegExp> = { kcal: /calor|kcal|kalori/iu, protein: /protein/iu, carbs: /carb|kulhydrat/iu, fat: /(?<!\p{L})(?:fat|fedt)/iu, fibre: /fib(?:re|er)/iu, waterMl: /water|vand/iu };
 const saidTarget = (p: Proposal, text: string): boolean => p.name === 'set_target' && !!NAMED_TARGET[p.key]?.test(text) && numbersIn(text).includes(p.value) && asksFor('set_target', text) && tells('set_target', text);
 
+/** "jeg vil gerne op på 180 gram protein om dagen", "from now on 2,400 calories": the goal and its figure are his, whatever the verb. What he had, wants today or wonders about is no goal. */
+const NOT_A_GOAL = /(?<!\p{L})(?:today|tonight|yesterday|right now|left|more|only got|i dag|i aften|i går|lige nu|tilbage|mangler|mere|(?:for|to|til) (?:my |min )?(?:breakfast|lunch|dinner|morgenmad|frokost|aftensmad|snack))(?!\p{L})/iu;
+function aimsAt(p: Proposal, text: string, targets: FactSheet['person']['targets']): boolean {
+  const now = p.name === 'set_target' ? targets.find((t) => t.id === `target.${p.key}`)?.value : undefined;
+  return p.name === 'set_target' && !!NAMED_TARGET[p.key]?.test(text) && numbersIn(text).includes(p.value) && tells('set_target', text) && !ADVICE.test(text) && !/(?<!\p{L})(?:if|hvis|maybe|måske)(?!\p{L})/iu.test(text) && !NOT_A_GOAL.test(text.replace(/(?<!\p{L})(?:from|fra og med|fra) (?:today|i dag)/giu, ' '))
+    && (typeof now !== 'number' || (p.value > now * 0.5 && p.value < now * 2));
+}
+
 /** what an entry is about, in the words he would use */
 const thingOf = (p: Proposal): string => p.name === 'log_food' ? p.food : p.name === 'log_sets' ? p.exercise : p.name === 'log_water' ? 'water vand' : p.name === 'log_weight' ? 'weight scale vægt vejede' : p.name === 'log_activity' ? `${p.type} ${p.title ?? ''}` : '';
+/** His own words tell this entry, thing and numbers: "three sets of sixty, eight eight and seven, and a protein bar". The size of a food may be the model's estimate. */
+function toldHimself(p: Proposal, text: string): boolean {
+  if (!writesDown(p) || p.name === 'start_workout' || !tells(p.name, text)) return false;
+  const said = [...numbersIn(text), ...mergeNumberWords(longhand(text.toLowerCase()).split(/[\s,]+/u)).map((x) => NUMBER_WORDS[x] ?? Number(x)), ...millilitres(text)], has = (n: number) => said.some((x) => Math.abs(x - n) < 0.06);
+  if (p.name === 'log_food') { const own = nameWords(text), thing = nameWords(p.food).filter((x) => x.length > 2); return thing.some((x) => own.some((w) => w.length > 2 && (w.includes(x) || x.includes(w)))); }
+  if (p.name === 'log_sets') return has(p.reps) || (p.kg > 0 && has(p.kg));
+  if (p.name === 'log_weight') return has(p.kg);
+  if (p.name === 'log_water') return has(p.ml) || /(?<!\p{L})(?:glass(?:es)?|cups?|mugs?|glas|kop(?:per)?|krus)(?!\p{L})/iu.test(text);
+  return said.some((n) => n > 0);
+}
 /** "a tub of cheese for dinner tonight", "the rest in a box for lunch tomorrow": the meal of something not eaten yet */
 const STILL_TO_COME = /(?<!\p{L})(?:for|to|til) (?:my |min )?\p{L}+ (?:tonight|later|tomorrow|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|i aften|senere|i morgen|på (?:man|tirs|ons|tors|fre|lør|søn)dag)(?!\p{L})/giu;
 
@@ -581,6 +625,8 @@ function nudged(p: Proposal, text: string, targets: FactSheet['person']['targets
 export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRecords?: AnyRecord[]; /** a word of his, learned from this correction: kept only when the correction itself went in */ learned?: string; photo?: true; portionDay?: string | null; lastMove?: { to: string; actionId: string }; personText: string; untrusted: boolean; sheet: FactSheet; now: number; tz: string; lang: 'en' | 'da'; pending?: Offer[]; lastDid?: Proposal['name'][]; /** the changes the Coach's last turn made, by action id: what "no, 250 ml" is about */ lastActions?: string[]; askedFor?: Proposal['name'][]; answeredId?: string; requestId?: string; local?: boolean;
   /** the Coach's own words just before this message */
   before?: string;
+  /** something he told it to do could not be prepared, and nothing took its place (change-plan.ts) */
+  missed?: boolean;
   /** the answer's figures came from the web this turn: a food log becomes an Apply button he confirms (searchNote, Codex PR #176) */
   fromWeb?: boolean;
   /** a food log that belongs to a meal whose amount was asked and not answered by this message (aboutOpen) */
@@ -593,6 +639,10 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   const last = justLogged(e, ctx.lastActions);
   // a "do" dropped with no button in its place: the answer must not say it happened
   let dropped = false;
+  /** what he told or asked for that ended nowhere: not done, on no button, and no reason given */
+  let nowhere = !!ctx.missed;
+  /** the button that stands there is only the Coach's own idea */
+  let idea = false;
   /** ... and it was a note nobody asked for: that nothing was saved is no news to them */
   let unasked = false;
   /** a change he may have meant now waits on its button: the text can't count it in yet */
@@ -606,14 +656,16 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   let standing = ctx.requestRecords;
   for (const [index, a] of lastSetsFirst(sameLift(withNaps(reply.actions, ctx.personText), e.allRecords(), ctx.now, ctx.sheet.now.day)).entries()) {
     const { how, ...p } = a;
+    // a page read in this talk can plant a line, but what he tells himself is his: that goes in as on any other turn
+    const outside = ctx.untrusted && !(how === 'do' && toldHimself(p as Proposal, ctx.personText));
     const agreed = how === 'do' ? accepted.find((o) => o.proposal.name === p.name) ?? (local ? ctx.pending?.find((o) => deepEqual(o.proposal, p)) : undefined) : undefined;
     let proposal = agreed ? agreed.proposal : (p as Proposal);
     // what he says he did, in his own words with nothing from outside: the model has understood it, the app writes it down
     // with an Undo; a photo of it says as much. The word-by-word checks below are for changes to his plan and targets, and for text from elsewhere
-    let trusted = how === 'do' && !agreed && !local && !ctx.untrusted && !ctx.fromWeb && writesDown(proposal) && (!!ctx.photo || tells(proposal.name, ctx.personText) || (leavesThat(ctx.personText, thingOf(proposal)) && tells(proposal.name, ctx.personText.replace(LEAVE_THAT, ' '))));
+    let trusted = how === 'do' && !agreed && !local && !outside && !ctx.fromWeb && writesDown(proposal) && (!!ctx.photo || tells(proposal.name, ctx.personText) || (leavesThat(ctx.personText, thingOf(proposal)) && tells(proposal.name, ctx.personText.replace(LEAVE_THAT, ' '))));
     if (proposal.name === 'undo_last' && !local) {
       const back = proposal.actionId ? justDone(e, ctx.now).find((a) => a.id === (proposal as { actionId: string }).actionId && !a.undoneBy) : lastChange(e, ctx.lastActions);
-      if (!back || ctx.untrusted) { refused.push('nothing to undo'); if (how === 'do') failed.push({ name: 'undo_last', reason: 'nothing to undo' }); continue; }
+      if (!back || outside) { refused.push('nothing to undo'); if (how === 'do') failed.push({ name: 'undo_last', reason: 'nothing to undo' }); continue; }
       proposal = { ...proposal, actionId: back.id, what: back.label };
     }
     // the rounds, distance and effort he said go with the practice; with two in one message the model names each one's own
@@ -635,7 +687,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     // "finally hit 90 for five!" right after the workout it is in: he tells about the set, he didn't do it again
     if (proposal.name === 'log_sets' && how === 'do' && !agreed && !local && toldAgain(e.allRecords(), proposal, ctx.personText, ctx.now, ctx.sheet.now.day)) { refused.push('that set is already in the workout'); dropped = unasked = true; continue; }
     // a correction to "just bodyweight": 0 kg alone reads as a weight nobody named
-    if (proposal.name === 'log_sets' && !proposal.kg && !ctx.untrusted && /(?<!\p{L})(?:body ?weight|(?:no|without) (?:any |extra |added )*weight|unweighted|kropsvægt|(?:uden|ingen) (?:ekstra )?vægt)(?!\p{L})/iu.test(ctx.personText)) proposal = { ...proposal, exercise: `${proposal.exercise} no weight`.trim() };
+    if (proposal.name === 'log_sets' && !proposal.kg && !outside && /(?<!\p{L})(?:body ?weight|(?:no|without) (?:any |extra |added )*weight|unweighted|kropsvægt|(?:uden|ingen) (?:ekstra )?vægt)(?!\p{L})/iu.test(ctx.personText)) proposal = { ...proposal, exercise: `${proposal.exercise} no weight`.trim() };
     const word = !agreed && proposal.name === 'remember' ? readWord(proposal.text) : undefined;
     if (word && proposal.name === 'remember') {
       if (ctx.learned === proposal.text && !did.length) continue;
@@ -646,7 +698,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     if (!agreed && proposal.name === 'remember') {
       // A provider cannot turn an already-ended current note into a historical entry.
       const { historical: _ignored, ...note } = proposal;
-      const explicitlyPast = !ctx.untrusted && !saysNotTo(ctx.personText) && (asksFor('remember', ctx.personText) || /^(?:please )?backdate (?:this|the) note/iu.test(ctx.personText)) &&
+      const explicitlyPast = !outside && !saysNotTo(ctx.personText) && (asksFor('remember', ctx.personText) || /^(?:please )?backdate (?:this|the) note/iu.test(ctx.personText)) &&
         /(?:\b(?:as a historical note|as a past note|for my (?:training )?history|backdate (?:this|the) note)\b|som (?:en )?historisk note|til min (?:trænings)?historik)/iu.test(ctx.personText);
       proposal = explicitlyPast ? { ...note, historical: true } : note;
     }
@@ -666,7 +718,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       refused.push('a note offered under another question'); continue;
     }
     // A check-in is created only on the athlete's own invitation. Ordinary chat must stay quiet.
-    if (proposal.name === 'check_in' && !agreed && (ctx.untrusted || !asksFor('check_in', ctx.personText) || !invitesQuietTopics(proposal.question, ctx.personText, e.allRecords(), proposal.memoryId))) {
+    if (proposal.name === 'check_in' && !agreed && (outside || !asksFor('check_in', ctx.personText) || !invitesQuietTopics(proposal.question, ctx.personText, e.allRecords(), proposal.memoryId))) {
       refused.push('no invitation for a check-in');
       if (how === 'do' && PROMISES_CHECK_IN.test(reply.say)) failed.push({ name: 'check_in', reason: 'no invitation' });
       continue;
@@ -704,8 +756,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       const unit = unitSaid(ctx.personText, proposal.amount);
       if (unit) proposal = { ...proposal, unit };
     }
-    const g = gate(proposal, turn);
-    if (!g.ok && ctx.untrusted) {
+    const g = gate(proposal, { ...turn, untrusted: outside });
+    if (!g.ok && outside) {
       // a turn with outside text (a web search): the answer stays (MODELS-AND-SEARCH.md §7, step 5's "mixed message" fault).
       // A change the person asked for that uses a figure from outside becomes an Apply button they confirm; a change they
       // didn't ask for (a page's planted line) is dropped, and the text only loses a claim that it happened
@@ -723,8 +775,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     // not to (Codex, PR #81); anything else
     // runs only when their words asked for that kind of change
     const closeId = proposal.name === 'close_check_in' ? proposal.itemId : undefined;
-    const matches = !ctx.untrusted && !privateTurn(ctx.personText) && closeId ? ctx.sheet.checkIns?.filter((item) => checkInReport(ctx.personText, item.question)) : [];
-    const reported = !!closeId && ((matches?.length === 1 && matches[0].id === closeId) || (!ctx.untrusted && ctx.answeredId === closeId && ctx.sheet.checkIns?.some((i) => i.id === closeId && i.asked)));
+    const matches = !outside && !privateTurn(ctx.personText) && closeId ? ctx.sheet.checkIns?.filter((item) => checkInReport(ctx.personText, item.question)) : [];
+    const reported = !!closeId && ((matches?.length === 1 && matches[0].id === closeId) || (!outside && ctx.answeredId === closeId && ctx.sheet.checkIns?.some((i) => i.id === closeId && i.asked)));
     if (proposal.name === 'close_check_in' && reported) {
       const item = ctx.sheet.checkIns?.find(i => i.id === closeId);
       if (item) proposal = { ...proposal, outcome: checkInReport(ctx.personText, item.question, closeId === ctx.answeredId) };
@@ -761,8 +813,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     }
     // "set protein to 180", then "hmm 175"
     const again = proposal.name === 'set_target' && !!ctx.lastDid?.includes('set_target') && numbersIn(ctx.personText).includes(proposal.value) && /^\P{N}{0,14}[\d.,]+\s*(?:g|kcal|ml)?\s*[.!]*$/u.test(ctx.personText.trim());
-    const amountAnswer = !ctx.untrusted && !saysNotTo(ctx.personText) && (again || nudged(proposal, ctx.personText, ctx.sheet.person.targets) || saidTarget(proposal, ctx.personText) || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
-    const planned = how === 'do' && !ctx.untrusted && proposal.name === 'change_plan' ? saidSo(proposal.steps, ctx.personText) : how === 'do' && !ctx.untrusted && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
+    const amountAnswer = !outside && !saysNotTo(ctx.personText) && (again || nudged(proposal, ctx.personText, ctx.sheet.person.targets) || saidTarget(proposal, ctx.personText) || aimsAt(proposal, ctx.personText, ctx.sheet.person.targets) || setsThat(proposal, ctx.personText, ctx.before) || !!ctx.askedFor?.includes(proposal.name));
+    const planned = how === 'do' && !outside && proposal.name === 'change_plan' ? saidSo(proposal.steps, ctx.personText) : how === 'do' && !outside && (proposal.name === 'move_session' || (proposal.name === 'skip_sessions' && proposal.from === proposal.to)) && tellsPlan(proposal.name, ctx.personText);
     const requested = asksFor(proposal.name, commandText) || corrects(proposal.name, ctx.personText, ctx.lastDid);
     const recipe = proposal.name === 'log_food' && !agreed ? requestedRecipe(ctx.personText) : undefined;
     const checked = agreed || amountAnswer || local || (trusted && !recipe) ? 'allow' : commandScope(proposal, commandText, ctx.sheet.now.day, records, movedTo, recipe);
@@ -785,7 +837,7 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       const reason = scope === 'recurring' ? 'recurring schedule' : 'the proposed change does not match your request';
       refused.push(reason); failed.push({ name: proposal.name, reason }); continue;
     }
-    const asked = how === 'do' && scope === 'allow' && !webLog && (!!agreed || local || reported || trusted || planned || ((fix === 'allow' || more) && !ctx.untrusted) || asksFor(proposal.name, commandText) || (!ctx.untrusted && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !ctx.untrusted && (!saysNotTo(ctx.personText) || ctx.learned === (p as { text?: string }).text)) || amountAnswer);
+    const asked = how === 'do' && scope === 'allow' && !webLog && (!!agreed || local || reported || trusted || planned || ((fix === 'allow' || more) && !outside) || asksFor(proposal.name, commandText) || (!outside && corrects(proposal.name, ctx.personText, ctx.lastDid)) || (proposal.name === 'remember' && !outside && (!saysNotTo(ctx.personText) || ctx.learned === (p as { text?: string }).text)) || amountAnswer);
     if (how === 'do' && !asked) refused.push(webLog ? 'a food log with figures from the web: shown as an offer' : `"do" ${proposal.name} without being asked: shown as an offer`);
     const c = check(proposal, asked ? 'command' : 'proposal', { records: e.allRecords(), now: ctx.now, tz: ctx.tz, lang: ctx.lang });
     if (!c.ok) { refused.push(c.reason); if (how === 'do' && !asked) dropped = true; if (asked || expiredMemoryQuestion(c.reason, ctx.lang)) failed.push({ name: proposal.name, reason: c.reason }); continue; }
@@ -805,11 +857,13 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       if (mine?.size) standing = [...standing!.filter((x) => !mine.has(x.id)), ...e.allRecords().filter((x) => mine.has(x.id))];
       if ('did' in r) did.push({ ...r.did, ...(proposal.name === 'remember' ? { label: plainDates(r.did.label, '2000-01-01', ctx.lang) } : {}), name: proposal.name, proposal: c.proposal });
       else { refused.push(r.failed); failed.push({ name: proposal.name, reason: r.failed }); }
-    } else if (offers.length < 1) {
-      offers.push(offerOf(c));
+    } else if (offers.length < 1 || (how === 'do' && idea)) {
+      // there is one button: what he said himself goes before an idea of the Coach's (paid test, 29 Dec: "close the day" took the place of his four cups)
+      if (offers.length) refused.push('more than one offer: his own went first');
+      offers.splice(0, 1, offerOf(c));
+      idea = how !== 'do';
       if (how === 'do') waiting = true;
-    }
-    else refused.push('more than one offer: kept the first');
+    } else { refused.push('more than one offer: kept the first'); if (how === 'do') nowhere = dropped = true; }
   }
   // "how do I get my data out?" with a note of its own that could not be kept: only the words about the note go, the answer stays (24 Dec)
   if (failed.length && failed.every((f) => f.name === 'remember' && !expiredMemoryQuestion(f.reason, ctx.lang)) && !asksFor('remember', ctx.personText) && withoutClaims(reply.say, did.map((d) => d.name))) { failed.length = 0; dropped = unasked = true; }
@@ -823,9 +877,15 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // "Protein bar logged." with an empty list of actions: it was asked once more already (slips.ts), and nothing was saved
   // "is it a good idea to swap this? I already press a lot" tells nothing to save, so "your bench is logged at 95" stays (tour, 24 Dec)
   const toldFood = tells('log_food', ctx.personText) && (!ctx.personText.includes('?') || /\d|(?<!\p{L})(?:had|ate|eaten|drank|spiste|spist|drak|drukket|fik|fået)(?!\p{L})/iu.test(ctx.personText));
-  const empty = !reply.actions.length && !did.length && !ctx.lastDid?.length && toldFood && reply.ask !== 'done' && !aboutSaved(ctx.personText) && !asksFor('remember', ctx.personText) ? saysSaved(text) : [];
+  const logs = !(['delete_entry', 'forget', 'undo_last', 'move_session', 'skip_sessions', 'set_target'] as const).some((k) => asksFor(k, ctx.personText));
+  const ordered = !local && ordersIt(ctx.personText), none = !reply.actions.length && !did.length && !offers.length && reply.ask !== 'done' && !reply.open && !reply.meals?.length && !aboutSaved(ctx.personText);
+  const claimed = none && (nowhere || ordered || (!ctx.lastDid?.length && toldFood)) ? claimsDone(text, !!ctx.lastDid?.length) : [];
+  // an order left undone: what the answer opens with ("The sauce is out.") is about something that didn't happen, in whatever words
+  const undone = none && (ordered || !!ctx.missed) && !ctx.untrusted && !text.includes('?') && !ownsUp(text), opens = sentences[0] ?? '';
+  const empty = undone && !claimed.length && opens.split(/\s+/u).length <= 10 && !ABOUT_KEPT.test(opens) ? [opens] : claimed;
+  if (undone && !empty.length) nowhere = true;
   if (failed.length) text = couldNot(failed, did.length > 0, ctx.lang);
-  else if (empty.length) text = [text.split('\n').map((line) => sentencesOf(line).filter((x) => !empty.includes(x)).join(' ')).join('\n').trim(), sentences.some((x) => /\?\s*$/u.test(x)) ? '' : da ? 'Jeg har ikke gemt noget af det. Sig det igen, så gør jeg det.' : "I haven't saved any of that. Say it once more and I will."].filter(Boolean).join(' ');
+  else if (empty.length) text = [text.split('\n').map((line) => sentencesOf(line).filter((x) => !empty.includes(x)).join(' ')).join('\n').trim(), sentences.some((x) => /\?\s*$/u.test(x)) ? '' : NONE_OF_IT[da ? 'da' : 'en'][logs ? 'log' : 'do']].filter(Boolean).join(' ');
   else if (waiting || !aboutSaved(ctx.personText) && unbackedClaims(text, completed).length && (personalClaim || dropped || offers.length || accepts(ctx.personText) ||
       sentences.some((part) => /\b(?:now|lige nu)\b/iu.test(part) && unbackedClaims(part, completed).length) ||
       CLAIMS.some(([re, kinds]) => re.test(text) && kinds.some((kind) => asksFor(kind, ctx.personText))))) {
@@ -846,6 +906,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     }
     text = [advice, receipt].filter(Boolean).join(advice.includes('\n') ? '\n\n' : ' ');
   }
+  // the rest of what he asked for: never left out without a word
+  else if (nowhere && !text.includes('?') && !ownsUp(text)) text = [text.trim(), did.length || offers.length ? (da ? 'Resten er ikke gemt. Sig det igen, så prøver jeg.' : "The rest isn't saved. Say it once more and I'll try again.") : NONE_OF_IT[da ? 'da' : 'en'][logs ? 'log' : 'do']].filter(Boolean).join(' ');
   // Only the stored receipt may name the changed amount, food or session. Preserve independent coaching advice.
   if (did.length && !failed.length) text = beyondReceipt(text);
   // targets worked out this turn count as they stand now
@@ -857,7 +919,11 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   }
   // "Shall I save it? Tap the button." under what is already done, and there is no button
   if (did.length && !offers.length) text = withoutButton(text);
-  if (did.length && !failed.length) text = recountToday(text, ctx.sheet, buildFacts(e.allRecords(), { now: ctx.now, tz: ctx.tz }), ctx.lang, guessedToday(reply.actions, ctx.sheet.now.day));
+  if (did.length || COUNT_MARK.test(text)) {
+    const after = buildFacts(e.allRecords(), { now: ctx.now, tz: ctx.tz });
+    if (did.length && !failed.length) text = recountToday(text, ctx.sheet, after, ctx.lang, guessedToday(reply.actions, ctx.sheet.now.day));
+    text = countsIn(text, after, ctx.lang);
+  }
   text = plainDates(listLines(text), ctx.sheet.now.day, ctx.lang);
   const doneLine = didLines(did, ctx.lang);
   // the phone's own "Sets saved." over a line that says what was saved: the line is enough

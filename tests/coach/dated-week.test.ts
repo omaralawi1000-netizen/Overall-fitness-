@@ -32,7 +32,7 @@ describe('changes within a training week', () => {
       { ...context, sheet: buildFacts([], context) });
     expect(result.did).toEqual([]);
     expect(result.text).toContain('Keep Wednesday free');
-    expect(result.text).toContain("haven't saved a change");
+    expect(result.text).toContain("isn't done yet");
     expect(result.text).not.toContain('moved Pull');
   });
 

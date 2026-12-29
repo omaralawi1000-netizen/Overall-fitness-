@@ -19,7 +19,8 @@ import type { Food } from '../food/types';
 import type { Meal, Proposal } from './actions';
 import type { ModelReply } from './coach';
 import { takesBack } from './corrections';
-import { logDate } from './log-date';
+import { halves } from './changed-mind';
+import { dayOfOnePart, logDate } from './log-date';
 import { askedLast, askedYesterday, checked, dayInDoubt, eatenWords, mealToCome, say, type LocalContext } from './local-log';
 import { tells } from './untrusted';
 
@@ -57,6 +58,8 @@ const words = (list: string, flags = 'iu') => new RegExp(`${W0}(?:${list})${W1}`
 
 /** Plainly not a report: the Coach's at once, without the detour. What slips through gets a NO from the helper. */
 const COACHS = words("want|wanna|would|should|shall|will|i['’]ll|going to|gonna|need|might|usually|normally|remind|bought|buy|if|didn['’]t|don['’]t|haven['’]t|not eaten|plan|planning|tomorrow|later|recipe|goal|target|sets|reps|rpe|slept|sleep|sæt|sov|sovet|instead|delete|remove|change|undo|vil|ville|skal|skulle|måske skal|plejer|normalt|husk|købt|købte|køb|hvis|ikke|i morgen|senere|opskrift|mål|i stedet|slet|fjern|ret(?!\\s+(?:stor|lille|små|mange|meget|god|let|fuld))|fortryd");
+/** Other things than food, and words that point back in the talk: the helper sees neither, and asking it first cost a second (paid test, 29 Dec: 11 of 40). */
+const ELSEWHERE = words("weigh(?:ed|t|s)?|vejer|vejede|ran|running|jog(?:ged|ging)?|walk(?:ed|ing)?|løb|løbet|gik en tur|bench(?:ed)?|squat(?:s|ted)?|deadlift(?:s|ed)?|huske|scrap|(?:that|the) other|den anden|det andet|the whole thing|det hele|whole day|hele dagen|(?:first|second|third|last) (?:one|set)|(?:første|andet|tredje|sidste) sæt"), LONG = 160;
 /** What stands between two foods: a comma, "and", an amount. */
 const NUMBER = "\\d+(?:[.,]\\d+)?(?!\\s*%)|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|hundred|half|quarter|to|tre|fire|fem|seks|syv|otte|ni|ti|elleve|tolv|hundrede|halv|halvt|halve|et par|a couple(?: of)?";
 const UNIT = "g|gr|gram|grams|kg|kilo|ml|cl|dl|l|lit(?:er|re)s?|(?:big |large |small |stort? |stor |store |lille |små )?(?:slices?|skiver?|pieces?|stk|stykker?|glass(?:es)?|glas|cans?|dåser?|bottles?|flasker?|cups?|kopper|kop|scoops?|bowls?|skåle?|skål|plates?|tallerken(?:er)?|portions?|portioner|servings?|handfuls?|håndfulde?|(?:table|tea)spoons?|tbsp|tsp|(?:spise|te)skeer?|spsk|tsk)";
@@ -83,9 +86,10 @@ const line = (f: Food, i: number, usual: Quantity | undefined) => {
 /** The short question for a line, or nothing when it isn't one for the helper. */
 export function quickQuestion(c: LocalContext, text: string): QuickQuestion | undefined {
   const t = longhand(text.trim());
-  if (!t || t.length > 300 || t.includes('?') || COACHS.test(t) || takesBack(t) || mealToCome(c, t) || !tells('log_food', t)) return;
+  if (!t || t.length > LONG || t.includes('?') || COACHS.test(t) || ELSEWHERE.test(t) || takesBack(t) || mealToCome(c, t) || !tells('log_food', t)) return;
   if (c.talk.openPortion || c.talk.askedAmount || askedYesterday(c.talk, t, c.today)) return;
-  if (!logDate(t, c.today).day || dayInDoubt(c, t)) return;
+  const when = logDate(t, c.today);
+  if (!when.day || dayInDoubt(c, t) || (when.explicit && (halves(text) || dayOfOnePart(t, c.today)))) return;
   const records = c.e.allRecords(), usual = usualFoods(records, c.now), boost = boostFromLog(usual), own = itemFoods(records);
   const extra = [...own, ...logOnlyFoods(usual).filter((f) => !own.some((x) => x.id === f.id))];
   const { runs, all } = foodWords(t);

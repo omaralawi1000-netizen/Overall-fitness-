@@ -5,7 +5,7 @@
 // The look follows the home (home/look.ts) so it belongs to the same app: the wallpaper of the hour, blurred, behind
 // the talk; glass only on the bar and the message field (two live blurs, the budget the phone holds at 120 Hz); answer
 // cards as soft frosted fills; Geist. A first finish for Omar to feel, not an approved design.
-import { Fragment, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { BackHandler, Image, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -16,7 +16,7 @@ import * as Sharing from 'expo-sharing';
 import { springs } from '../../motion/tokens';
 import { type BackupPlan, inShort } from '../../engine/backupFile';
 import { heldWords } from '../../engine/units';
-import { cardText, mealsOf, type Msg } from '../../coach/chat';
+import { cardText, mealsOf, tightCites, type Msg } from '../../coach/chat';
 import { looksLikeClaudeKey } from '../../coach/claude-web';
 import { photoText, saidWith } from '../../coach/photo';
 import { dismissibleCheckIns } from '../../coach/check-in';
@@ -133,6 +133,10 @@ function setTurn(chat: object, id: string, patch: Turn | Partial<Turn> | null) {
   if (patch) m.set(id, { ...(m.get(id) ?? { text: '' }), ...patch }); else m.delete(id);
   turnSubs.forEach((f) => f());
 }
+/** The Coach's words while they arrive, by the line they answer. Apart from the turns: they change many times a second, and only the card they stand in draws again. */
+const words = new Map<string, string>(), wordSubs = new Set<() => void>();
+const setWords = (id: string, said?: string) => { if (said) words.set(id, said); else if (!words.delete(id)) return; wordSubs.forEach((f) => f()); };
+const onWords = (f: () => void) => { wordSubs.add(f); return () => { wordSubs.delete(f); }; }, useWords = (id: string) => useSyncExternalStore(onWords, () => words.get(id) ?? '');
 function useTurns(chat: object): Map<string, Turn> {
   const [, bump] = useReducer((x: number) => x + 1, 0);
   useEffect(() => { const f = () => bump(); turnSubs.add(f); return () => { turnSubs.delete(f); }; }, []);
@@ -177,7 +181,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null);
   const [composerH, setComposerH] = useState(72);
   /** messages that arrived while this screen was open: they rise in; the rest are simply there */
-  const born = useRef(new Set<string>());
+  const born = useRef(new Set<string>()), begun = useRef(new Set<string>());
   const list = useRef<React.ComponentRef<typeof KeyboardChatScrollView>>(null);
   const atEnd = useRef(true);
 
@@ -247,12 +251,14 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     // an older line tried again is answered where it stands: the talk stays where he is reading
     const end = id === chat.msgs.filter((m) => m.role === 'me').at(-1)?.id ? toEnd : () => {};
     setTurn(chat, id, { wait: 'quick', text, photo }); bump(); end();
-    let still: ReturnType<typeof setTimeout> | undefined;
+    let still: ReturnType<typeof setTimeout> | undefined, at = 0;
     const r = await chat.answer(text, (tier) => {
       // a big question goes to the strong model and can take half a minute: say so, so the wait reads as work, not a hang
       if (tier === 'big') { setTurn(chat, id, { wait: 'big' }); still = setTimeout(() => setTurn(chat, id, { wait: 'still' }), 15_000); }
-    }, { of: id, onFoods: (foods) => setTurn(chat, id, { foods }) });
+    }, { of: id, onFoods: (foods) => setTurn(chat, id, { foods }), onSay: (x) => { if (Date.now() - at < 50) return; at = Date.now(); setWords(id, tightCites(x)); } });
     clearTimeout(still);
+    // the words he was reading stay where they are; only what comes with them rises
+    if (r.ok && words.get(id) && cardText(r.msg).startsWith(words.get(id)!.slice(0, 24))) begun.current.add(r.msg.id);
     // The next question has answers to tap, or a week to look at: the keyboard gives them the room, and only then do they rise.
     // While it slides away it holds the talk where it stood, so a question that was there already ended up behind the field, 3 of
     // 3 times (OnePlus, 27 Dec). `dismiss` is done when the keyboard is really gone; React Native's own event says so when it starts to go
@@ -262,7 +268,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
       setTurn(chat, id, { came: r.msg.id });
       await Promise.race([KeyboardController.dismiss(), new Promise((done) => setTimeout(done, 700))]);
     }
-    setTurn(chat, id, null);
+    setTurn(chat, id, null); setWords(id);
     // the line itself says that it waits, or that it got no answer
     if (r.ok) { born.current.add(r.msg.id); if (r.msg.a?.did.length) haptic.tap(); } else if (r.later) void catchUp(s);
     bump(); end();
@@ -390,7 +396,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
       const deeper = msgs.find((m) => m.id === id.slice(DEEPER.length));
       if (deeper) void on.thinkDeeper(deeper);
     }} />
-    : <Waiting key={`${id}?`} turn={x} canStop={id === first} ink={ink} fill={fill} t={t} onStop={() => chat.abort()} />;
+    : <Waiting key={`${id}?`} id={id} turn={x} canStop={id === first} ink={ink} fill={fill} t={t} onStop={() => chat.abort()} />;
   // the glass header runs under the status bar like the home's, so the talk never shows sharp behind the clock
   const headH = insets.top + 8 + 44 + 12;
 
@@ -486,7 +492,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
           : m.role === 'checkIn' || m.role === 'lead'
             ? <CheckInCard m={m} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)} />
             // an answer that can't be drawn is its words alone: the talk is kept, so it would close the app at every opening
-            : <ProblemWatch instead={<View style={[st.card, fill]}><Text selectable style={[st.body, { color: ink.ink }]}>{cardText(m)}</Text></View>}><Answer m={m} s={s} onTall={m.a?.talk && ((y, h) => { tall.current = { id: m.id, y: y - headH - 14, h }; if (aim.current === m.id) requestAnimationFrame(() => { if (aim.current === m.id) down(born.current.has(m.id)); }); })} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)}
+            : <ProblemWatch instead={<View style={[st.card, fill]}><Text selectable style={[st.body, { color: ink.ink }]}>{cardText(m)}</Text></View>}><Answer m={m} s={s} onTall={m.a?.talk && ((y, h) => { tall.current = { id: m.id, y: y - headH - 14, h }; if (aim.current === m.id) requestAnimationFrame(() => { if (aim.current === m.id) down(born.current.has(m.id)); }); })} ink={ink} fill={fill} t={t} rise={born.current.has(m.id)} begun={begun.current.has(m.id)}
                 canMore={chat.canMore(m.id)} canThinkDeeper={chat.canThinkDeeper(m.id)} moreOn={moreOn === m.id}
                 why={why === m.id} on={on} /></ProblemWatch>}
           {going.has(m.id) ? under([m.id, going.get(m.id)!]) : !m.failed ? null : m === lastMine
@@ -514,10 +520,11 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
  * An answer on its way, under the line it answers, with the foods he named. Nothing for the first moment: what the phone reads
  * by itself is there before that, and dots that blink and vanish feel slower than none.
  */
-function Waiting({ turn, canStop, ink, fill, t, onStop }: { turn: Turn; canStop: boolean; ink: Ink; fill: Fill; t: T; onStop: () => void }) {
+function Waiting({ id, turn, canStop, ink, fill, t, onStop }: { id: string; turn: Turn; canStop: boolean; ink: Ink; fill: Fill; t: T; onStop: () => void }) {
   const [since, setSince] = useState(0);
-  const came = !!turn.came;
+  const came = !!turn.came, heard = useWords(id);
   useEffect(() => { if (came) return; const a = setTimeout(() => setSince(1), 150), b = setTimeout(() => setSince(2), 3000); return () => { clearTimeout(a); clearTimeout(b); }; }, [came]);
+  if (heard) return <View style={[st.card, fill]}><Text style={[st.body, { color: ink.ink }]}>{heard}</Text></View>;
   if (!since) return null;
   const said = turn.wait === 'big' ? t('bigWait') : turn.wait === 'still' ? t('stillWait') : turn.foods?.length ? cap(turn.foods.join(', ')) : '';
   return (
@@ -574,8 +581,8 @@ function Mine({ m, ink, t, rise }: { m: Msg; ink: Ink; t: T; rise: boolean }) {
   );
 }
 
-function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, moreOn, why, on }: {
-  m: Msg; s: Session; /** where it lies in the talk, for one that is read from its top */ onTall?: (y: number, h: number) => void; ink: Ink; fill: Fill; t: T; rise: boolean; canMore: boolean; canThinkDeeper: boolean; moreOn: boolean; why: boolean; on: On;
+function Answer({ m, s, onTall, ink, fill, t, rise, begun, canMore, canThinkDeeper, moreOn, why, on }: {
+  m: Msg; s: Session; /** where it lies in the talk, for one that is read from its top */ onTall?: (y: number, h: number) => void; ink: Ink; fill: Fill; t: T; rise: boolean; /** its words stood there already, as they came */ begun: boolean; canMore: boolean; canThinkDeeper: boolean; moreOn: boolean; why: boolean; on: On;
 }) {
   const a = m.a!;
   // the card's own buttons are in the language of its words
@@ -586,7 +593,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   const said = cardText(m), listed = a.model === 'on-device' && (m !== s.chat.msgs.at(-1) || !!s.chat.picks(m.id));
   const parts = asShown(listed ? choicesIn(said).text : said, a.lang ?? s.lang()).split(/\n{2,}/).filter((p) => p.trim());
   const step = (i: number) => Math.min(i, 10) * 90;
-  const after = step(parts.length);
+  const after = begun ? 0 : step(parts.length);
   // what they just said themselves needs no line; several changes each have their own Undo beside them, and it stays there when another is taken back
   const did = a.did.filter((d) => !d.quiet), beside = did.filter((d) => !d.gone).length > 1, many = did.filter((d) => !d.gone).length > 2;
   // what was logged stands above a question of the first talk: the question is last, right over its answers to tap
@@ -612,7 +619,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
     <View onLayout={onTall && ((e) => onTall(e.nativeEvent.layout.y, e.nativeEvent.layout.height))} style={[st.card, fill, { gap: 10 }]}>
       {asks && did.length > 0 && <Rise on={rise} style={{ gap: 8 }}>{receipts}</Rise>}
       {parts.map((p, i) => (
-        <Rise key={i} on={rise} delay={step(i)}><Text selectable style={[st.body, { color: ink.ink }]}>{p}</Text></Rise>
+        <Rise key={i} on={rise && !begun} delay={step(i)}><Text selectable style={[st.body, { color: ink.ink }]}>{p}</Text></Rise>
       ))}
       {a.talk && <Rise on={rise} delay={after}><TalkRows card={a.talk} ink={ink} lang={a.lang ?? s.lang()} /></Rise>}
       {!!a.show && (

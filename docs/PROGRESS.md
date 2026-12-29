@@ -30,6 +30,14 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **Joined with the test app's `73a220ab`:** one goal weight and one "last time" everywhere.
 - **Next:** the OnePlus once more, beside the sketch and with a real finger; then his list.
 
+## Session: what the real Coach got wrong (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
+Forty messages to the real Coach, once, with Omar's yes: 33 right, 6 wrong, 5 seconds usually, 24 at most, $0.98. The answers, the causes and what holds now: `docs/coach/IN-APP.md`, "Forty messages to the real Coach".
+- **Fixed by cause:** what he is told is what was saved, his own words are never outside text, another day for one part, the lift he is on, the app's own totals. 30 lasting checks.
+- **Faster:** one clear order needs one request, what is ready shows before the words, the words show while they arrive.
+- **With it in the test app:** "What can I eat right now?" (PR 227) and reminders, alarms and the calendar (PR 229).
+- **Not done:** on a phone, and the new speed with the real Coach. No second paid run.
+- **Next:** step 1 of the plan for how the app learns (`docs/learning.md`, PR 228): three whole meals to pick from where he adds food.
+
 ## Session: talking to the Coach naturally (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
 Omar: "Have you fixed all of the things so it feels very natural to talk to the Coach? … Try as many examples. And many examples that I haven't thought of." On a phone: step 56 in `docs/native-app.md`; not on one yet. How it works and what still needs the real Coach: `docs/coach/IN-APP.md`, "The way people talk".
 - **His own sentences** ("log it, but log one more rep", "log the same food as yesterday from lunch today", "undo that, just log a banana", "just delete my old set") are done on the phone, with a key and without.
@@ -44,8 +52,8 @@ Omar: "Have you fixed all of the things so it feels very natural to talk to the 
 - **Codex's last two:** Home lets go of a glass picture on the thread that takes it, so closing can't crash it (read in the code, never seen). Taking Aven's entries out of Samsung Health now also reaches those older than 90 days.
 - **What the OnePlus found in `e10f9880`** (step 59): a change of mind in the middle of a line gave wrong entries; now it is one meaning, or nothing. And by the finger: a tap while a list still rises, the list under Mine, Undo for a swiped ingredient, the number pad on a set that was already done, a button to a second workout.
 - **Left as they are:** two Dones in the notification within 8 seconds count as one (it stopped a restless finger on 23 Dec; nobody does a set that fast, also not in a superset), and a can of cola is 141 kcal while 330 ml is 135 (330 ml is counted as 330 g).
-- **Next:** "Which of that did you have before training?" (`docs/coach/IN-APP.md`), the next of his five ideas (`docs/INVENTORY.md`), and a small paid run on the real Coach once he says yes.
-- No paid test was run. The real Coach's part of this has not been tried.
+- **Next:** "Which of that did you have before training?" (`docs/coach/IN-APP.md`), the next of his five ideas (`docs/INVENTORY.md`).
+- Played with the real Coach the same day: the session above.
 
 ## Session: the finds in `971f7f0f` (28 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
 Every fix from the round before held on the OnePlus. Six new finds, all worked through as a family. On a phone: step 55 in `docs/native-app.md`; not on one yet.

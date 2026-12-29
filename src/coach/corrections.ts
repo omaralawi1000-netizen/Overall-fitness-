@@ -379,6 +379,13 @@ const clear = (chosen: Entry, last: Entry[], text: string) => last.length === 1 
  * be the entry the Coach just saved or the only one his words can mean. Otherwise the button shows first. Undefined when
  * the proposal changes no entry.
  */
+/** how much an entry holds, in the unit a fix of it is said in */
+const holds = (r: Entry): number | undefined => r.kind === 'food' ? r.portion.amount : r.kind === 'water' ? r.ml : r.kind === 'bodyweight' ? r.kg : r.kind === 'activity' && r.durationSec ? r.durationSec / 60 : undefined;
+/** 83.9 after a weigh-in of 83.6 and half a litre of water can only be the weigh-in */
+const fitsOnly = (chosen: Entry, last: Entry[], amount: number): boolean => {
+  const near = (r: Entry) => { const now = holds(r); return !!now && Math.abs(amount - now) <= (r.kind === 'bodyweight' ? 0.1 : amount > now ? 1 : 0.6) * now; };
+  return near(chosen) && !last.some((r) => r.id !== chosen.id && near(r));
+};
 export function fixScope(p: Proposal, last: Entry[], words: string, records: AnyRecord[], today: string): 'allow' | 'preview' | 'mismatch' | undefined {
   const text = statement(words);
   const id = changes(p);
@@ -391,7 +398,7 @@ export function fixScope(p: Proposal, last: Entry[], words: string, records: Any
   const said = [...amounts(text), ...(chosen.kind === 'activity' ? [readSport(`did wrestling ${text}`)?.minutes ?? NaN] : chosen.kind === 'bodyweight' ? inKg(text) : [])];
   // after a turn that saved several things: he names this one, or the bare amount fits only this one
   const bare = read && amountSaid(read.body);
-  const sure = !just || clear(chosen, last, text) || (!!bare && !bare.food && !unclear(last, read.body));
+  const sure = !just || clear(chosen, last, text) || (isFix(p) && p.amount !== undefined && fitsOnly(chosen, last, p.amount)) || (!!bare && !bare.food && !unclear(last, read.body));
   if (p.name === 'log_food') {
     if (chosen.kind !== 'food' || !sure) return 'preview';
     if (just && about && sameFood(p.food, chosen) && among(said, p.amount)) return 'allow';
@@ -410,9 +417,13 @@ export function fixScope(p: Proposal, last: Entry[], words: string, records: Any
   const named = (r: AnyRecord) => r.kind === 'food' && (nameWords(r.name).every((w) => spoken.includes(w)) || (!!r.foodRef && spoken.some((w) => sameFood(w, r))));
   if (chosen.kind === 'food' && !named(chosen) && records.some((r) => !r.deleted && r.id !== id && r.kind === 'food' && r.day === chosen.day && named(r))) return 'mismatch';
   if (!sure && p.amount !== undefined) return 'preview';
-  return read || (about && (just || ((when.explicit || chosen.day === today) && onlyOne(chosen, text, records)))) ? 'allow' : 'preview';
+  // the model read which entry he means, the new figure is his and fits no other: "make that 83.9", "der stod 83,9"
+  const his = just && p.amount !== undefined && told(text) && !MORE.test(text) && text.split(/\s+/u).length <= 14 && fitsOnly(chosen, last, p.amount);
+  return read || his || (about && (just || ((when.explicit || chosen.day === today) && onlyOne(chosen, text, records)))) ? 'allow' : 'preview';
 }
 
+/** a measure that isn't the entry's own: it takes a guess to turn it into grams or millilitres */
+const MEASURE = /(?<!\p{L})(?:cups?|kop(?:per|pen)?|glass(?:es)?|glas|bowls?|skåle?|plates?|tallerken\p{L}*|slices?|skiver?|pieces?|stk|stykker?|spoons?|tbsp|tsp|spsk|tsk|spiseske\p{L}*|teske\p{L}*|handfuls?|håndfuld\p{L}*|cans?|dåser?|bottles?|flasker?|scoops?|portions?|portioner|servings?|tubs?|bægre?|bæger|mugs?|krus|pints?|shots?|half ?(?:an )?hour|hours?|timer?)(?!\p{L})/iu;
 /** a share or a sum instead of an amount: "only half of it", "double that", "one less" */
 const RELATIVE = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:half|halv\p{L}*|double|dobbelt\p{L}*|twice|triple|third|quarter|kvart|tredjedel|less|fewer|mindre|færre|more|mere|flere|another|extra|ekstra|rest|resten|left|all of|hele)${E}`, 'iu');
 /** "I still had my shoes on, take a kilo off" */
@@ -445,7 +456,10 @@ export function understoodFix(p: Proposal, last: Entry[], words: string, records
   if (p.amount !== undefined) {
     // a plain amount is the new one; with "more" or "half" beside it, it can be what to add or the share
     const step = Math.abs(p.amount - now), off = OFF.test(text) && p.amount < now && (among(said, step) || (step === 1 && /(?<!\p{L})(?:a|one|et|en|1) ?(?:kg|kilo)/iu.test(text)));
-    if (!off && !among(said, p.amount) && !timesOver(chosen, p.amount, now, text) && !(RELATIVE.test(text) && (!MORE.test(text.replace(/(?<!\p{L})(?:again|igen)(?!\p{L})/giu, ' ')) || !said.length || among(said, step) || said.some((n) => n < 1)))) return false;
+    // "fire kopper", "a small bowl": how much that is in ml or g is the model's to work out. A plain number, or one with the entry's own unit, is the amount itself
+    const his = [...text.matchAll(/(?<![\p{L}\d.,])(\d+(?:[.,]\d+)?)\s*(kg|kilos?|g|gr|grams?|ml|cl|dl|l|lit(?:er|re)s?|min\p{L}*)(?!\p{L})/giu)], weighed = chosen.kind === 'water' || (chosen.kind === 'food' && ['g', 'ml'].includes(chosen.portion.unit));
+    const guess = weighed && !his.length && said.length <= 1 && MEASURE.test(text);
+    if (!guess && !off && !among(said, p.amount) && !timesOver(chosen, p.amount, now, text) && !(RELATIVE.test(text) && (!MORE.test(text.replace(/(?<!\p{L})(?:again|igen)(?!\p{L})/giu, ' ')) || !said.length || among(said, step) || said.some((n) => n < 1)))) return false;
     // "half of it" is half of what stands there, nothing else
     if (/(?<!\p{L})hal[fv]/iu.test(text) && !said.some((n) => n >= 1) && Math.abs(p.amount - now / 2) > 0.51) return false;
   }
@@ -464,9 +478,8 @@ export function understoodFix(p: Proposal, last: Entry[], words: string, records
 export const asWell = (words: string): boolean => /(?<!\p{L})(?:too|also|as well|også|oveni)(?!\p{L})/iu.test(words) && !/(?<!\p{L})(?:not|no|nope|actually|instead|wrong|sorry|wait|replace|change|meant|ikke|nej|faktisk|egentlig|i stedet|forkert|vent|ret|mente)(?!\p{L})/iu.test(words);
 /** The wrong food put right: the model says which entry, his words say that it was something else, and nothing in them names another one. */
 export function understoodSwap(food: string, was: FoodLog, words: string, records: AnyRecord[], today: string): boolean {
-  const text = statement(words), when = logDate(text, today), spoken = nameWords(text.replace(/[.,!?;:](?!\d)/gu, ' '));
-  if (!told(text) || !ABOUT_OLD.test(text) || (when.explicit && when.day !== was.day)) return false;
-  if (!nameWords(food).some((w) => w.length > 2 && spoken.includes(w))) return false;
+  const text = statement(words), when = logDate(text, today);
+  if (!told(text) || !nameWords(food).length || !ABOUT_OLD.test(text) || (when.explicit && when.day !== was.day)) return false;
   return mentions(was, text) || !records.some((r) => r.kind === 'food' && !r.deleted && r.id !== was.id && r.day === was.day && mentions(r, text));
 }
 

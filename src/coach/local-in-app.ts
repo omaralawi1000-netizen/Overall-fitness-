@@ -30,9 +30,12 @@ import type { PlanStep } from './plan-words';
 
 const phrase = (body: string) => new RegExp(`^(?:(?:ok|okay|alright|hey|coach|så|and|og|yeah|yep|please)[\\s,]+)*(?:${body})(?:[\\s,]+(?:now|nu|today|for today|i dag|for i dag|please|tak|thanks|coach))*[\\s.!]*$`, 'iu');
 const MEAL = '(breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad|mellemmåltid)';
-const OVER = "(?:i[’' ]?m|i am|we[’' ]?re|jeg er|er jeg|er) (?:all )?(?:done|finished|færdig)(?: (?:training|working out|with (?:the |my )?(?:workout|training)|med (?:træningen|at træne|passet)))?";
+const OVER = "(?:(?:i[’' ]?m|i am|we[’' ]?re|that[’' ]?s me|jeg er|er jeg|er) (?:all )?(?:done|finished|færdig)|that[’' ]?s me(?= for))(?: (?:training|working out|with (?:the |my )?(?:workout|training)|med (?:træningen|at træne|passet)))?";
 const THATS = "that[’' ]?s (?:it|all)|thats? (?:it|all)|det var det";
 const FINISH = phrase(`(?:${THATS})[\\s,]+(?:${OVER})|${OVER}|(?:finish|end|afslut|stop) (?:my |the |min )?(?:workout|session|training|træning|træningen|passet)|(?:done|finished|færdig) (?:(?:with |med )?(?:the |my |min )?(?:workout|session|training|træning|træningen|passet)|working out|(?:med )?at træne)|(?:workout|session|training|træningen er|passet er|træning) (?:is )?(?:done|finished|over|færdig|slut)`);
+/** "60 for 8. that's me done for today": the day in the gym is over, whatever else the line says. On its own "I'm done" can be the set. */
+const DAY_OVER = new RegExp(`(?<!\\p{L})(?:${OVER}|${THATS})(?: (?:me|for me|for mig))?(?: with (?:the |my )?(?:workout|session|training))?[\\s,]+(?:for today|for the day|today|for i dag|i dag)(?!\\p{L})`, 'iu');
+export const doneForToday = (text: string): string | undefined => (DAY_OVER.test(text) ? text.replace(DAY_OVER, ' ') : undefined);
 /** "finished the workout", and not the set he is on. */
 export const workoutOver = (text: string): boolean => FINISH.test(text.trim()) && /workout|working out|session|træn|pass/iu.test(text);
 const CANCEL = phrase("(?:(?:i )?(?:want to|wanna|need to)|(?:jeg vil(?: gerne)?)|let[’' ]?s|lad os)?\\s*(?:cancel|discard|scrap|throw away|delete|annull?er|aflys|slet|drop|smid)e? (?:the |my |this |min |mit |den her |det her )?(?:whole |hele )?(?:workout|session|training|træning|træningen|pas|passet)(?: (?:away|væk|ud))?");

@@ -38,8 +38,8 @@ const NO_FOOD = new RegExp(`${W0}(?:${[
   `(?:count|track)(?:ing)?\\s+${FEW}${COUNTED}`, `(?:tælle?r?|holde?r? (?:styr på|øje med))\\s+${FEW}${COUNTED}`,
   `(?:get|getting|eat|eating|får?|spiser?)\\s+${FEW}(?:enough|nok)\\s+${COUNTED}`].join('|')})${W1}|^\\W*(?:only|just|kun|bare)\\s+${COUNTED}\\W*$`, 'iu');
 
-/** Is this a question about a food's or product's own figures ("protein in Arla Skyr", "kalorier i en Snickers")? */
-export const asksFoodFigures = (text: string): boolean => NUTRIENT.test(text) && !KNOWLEDGE.test(text) && !OWN_LOG.test(text) && !NO_FOOD.test(text);
+/** Is this a question about a food's or product's own figures ("protein in Arla Skyr", "kalorier i en Snickers")? The protein in "I had a protein bar" is only its name. */
+export const asksFoodFigures = (text: string): boolean => [...text.matchAll(new RegExp(NUTRIENT.source, 'giu'))].some((m) => !NAMES_FOOD.test(text.slice(m.index + m[0].length))) && !KNOWLEDGE.test(text) && !OWN_LOG.test(text) && !NO_FOOD.test(text);
 
 const FILLER = new RegExp(`${W0}(?:please|can you|could you|kan du|vil du|search(?: for| up| online| the web)?|look (?:it |that |this )?up|look up|google(?: it)?|check online|find out|søg(?: efter| på nettet)?|slå (?:det |op |efter )?op|slå op|tjek|how much|how many|what(?:'s| is| are)?|is|are|was|er|hvor (?:meget|mange)|hvad|er der|is there|are there|does|do|has|have|har|indeholder|contain\\w*|the|a|an|en|et|in|i|of|af|for|per|pr\\.?|100 ?g|100 ?ml|gram|grams|g|ml|one|a single|one serving|serving|portion|tub|pot|pack|bæger|stk\\.?|piece|it|det)${W1}`, 'giu');
 

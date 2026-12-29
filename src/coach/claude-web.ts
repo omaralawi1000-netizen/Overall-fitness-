@@ -38,7 +38,10 @@ export function jsonSchema(s: any): any {
   return out;
 }
 
-/** The cached parts (= `systemBlocks`): rules and knowledge, then this person's facts; this message's cards are never cached. */
+/**
+ * The cached parts: rules and knowledge, then this person's facts; this message's cards are never cached. The rules (and the tools
+ * before them) are kept an hour: read anew they cost 4 to 5 seconds, and people rarely say two things within five minutes (paid test, 29 Dec).
+ */
 export function systemBlocks(system: string) {
   const parts: string[] = [];
   let rest = system;
@@ -48,7 +51,7 @@ export function systemBlocks(system: string) {
   }
   parts.push(rest);
   const cards = parts.length > 1 && /^\n\nPLAYBOOKS \(/.test(parts.at(-1)!);
-  return parts.map((text, i) => (cards && i === parts.length - 1 ? { type: 'text', text } : { type: 'text', text, cache_control: { type: 'ephemeral' } }));
+  return parts.map((text, i) => (cards && i === parts.length - 1 ? { type: 'text', text } : { type: 'text', text, cache_control: { type: 'ephemeral', ...(i === 0 && parts.length > 1 ? { ttl: '1h' } : {}) } }));
 }
 
 export function claudeBody(model: string, req: CoachRequest, effort: Effort) {
@@ -57,11 +60,12 @@ export function claudeBody(model: string, req: CoachRequest, effort: Effort) {
   return { model, max_tokens: 1200 + 6000, system: systemBlocks(req.system), messages, output_config: { effort, format: { type: 'json_schema', schema: jsonSchema(req.schema as typeof REPLY_SCHEMA) } } };
 }
 
-interface Usage { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number }
+interface Usage { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; /** of those, what is kept an hour: written at twice the input price */ cache_creation?: { ephemeral_1h_input_tokens?: number } | null }
 export function costOf(model: string, u: Usage): number {
   const p = WEB_PRICES[model];
   if (!p) return 0;
-  return (u.input_tokens * p.in + (u.cache_read_input_tokens ?? 0) * p.cacheRead + (u.cache_creation_input_tokens ?? 0) * p.cacheWrite + u.output_tokens * p.out) / 1e6;
+  const written = u.cache_creation_input_tokens ?? 0, hour = Math.min(written, u.cache_creation?.ephemeral_1h_input_tokens ?? 0);
+  return (u.input_tokens * p.in + (u.cache_read_input_tokens ?? 0) * p.cacheRead + (written - hour) * p.cacheWrite + hour * p.in * 2 + u.output_tokens * p.out) / 1e6;
 }
 
 /** What went wrong, in words the person can act on (never the raw API message). */
@@ -187,6 +191,9 @@ export function claudeQuick(key: () => string, o: { fetchFn?: typeof fetch; base
   };
 }
 
+/** a call that came back empty-handed: the words around it may never say that it is done (paid test, 29 Dec: "Rettet til fire kopper" over nothing) */
+const NOT_DONE = /^(?:NOT POSSIBLE|Limit reached)/u;
+const NEXT_TRY = 'What says NOT POSSIBLE is not done. What they told you or asked for still has to happen: put that call right, or use an action of your reply for it. If neither can, say in plain words that it is not saved. The rest counts as it is.';
 /** no new search after this long, and no new look: a look costs only the round, a search its own wait too */
 const SEARCH_MS = 12_000, LOOK_MS = 35_000;
 
@@ -264,6 +271,8 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
             : 'Limit reached: answer now with what you have, and say what you could not confirm.';
         results.push({ type: 'tool_result', tool_use_id: b.id, content });
       }
+      // one clear order, and it is ready: the app's own line with its Undo is the answer, and nobody waits for words around it
+      if (uses.every((b) => hand(b.name)) && plan?.enough?.()) return { reply: { say: '', actions: [] }, usd, ms: ms() };
       // the first search's passages go back inside his turn, as fresh text, not as a tool result: after a tool result the
       // answer came all at once at the end (first words 6.4 s), in his turn it streams (2.4 s; search test diag-fresh,
       // 14 Dec). A second search, or a reply that already said something, keeps the tool round. Looks in the records go the
@@ -272,7 +281,7 @@ export function claudeAsk(key: () => string, o: { lang: () => 'en' | 'da'; fetch
       if (inTurn && quiet && results.length && (round === 0 || uses.every((b) => own(b.name)))) {
         const last = body.messages.at(-1);
         // said last, so that it reads the calls as made: without it "yeah" to a new plan prepared the same plan five times (24 Dec, 14.9 s)
-        const found = `${uses.map((b, i) => `${b.name === 'search' ? `Web search for "${String(b.input?.query ?? '')}" (the search you asked for)` : hand(b.name) ? `${b.name} ${JSON.stringify(b.input)} (you called this)` : `Their records, ${JSON.stringify(b.input)} (the look you asked for)`}:\n${results[i].content}`).join('\n\n')}\n\n(What you called above is done and counts; the same call again changes nothing. Write your answer now, unless something else is still missing.)`;
+        const found = `${uses.map((b, i) => `${b.name === 'search' ? `Web search for "${String(b.input?.query ?? '')}" (the search you asked for)` : hand(b.name) ? `${b.name} ${JSON.stringify(b.input)} (you called this)` : `Their records, ${JSON.stringify(b.input)} (the look you asked for)`}:\n${results[i].content}`).join('\n\n')}\n\n(${results.some((r) => NOT_DONE.test(r.content)) ? NEXT_TRY : 'What you called above is done and counts; the same call again changes nothing. Write your answer now, unless something else is still missing.'})`;
         const had = typeof last.content === 'string' ? [{ type: 'text', text: last.content }] : last.content;
         body.messages = [...body.messages.slice(0, -1), { ...last, content: [...had, { type: 'text', text: found }] }];
       } else { inTurn = false; body.messages = [...body.messages, { role: 'assistant', content: blocks.filter((x) => x.type !== 'text' || String(x.text ?? '').trim()) }, { role: 'user', content: results }]; } // Claude refuses an empty text block sent back

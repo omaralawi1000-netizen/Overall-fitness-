@@ -13,7 +13,7 @@ import { aroundIt } from './meant-around';
 import { besidesSets } from './meant-both';
 import { countAgain, dayPutRight, foodNotNow, foodTalk, skyr } from './meant-food';
 import { isLost, lifeTalk } from './meant-life';
-import { nothingLogged, onlyTalk, saysDont, setInTalk, setTalk } from './meant-sets';
+import { nothingLogged, onAnother, onlyTalk, saysDont, setInTalk, setTalk } from './meant-sets';
 import { justNow } from './just-now';
 import { oneThing } from './one-thing';
 import { changedMind, dropsOffer, forgot, halves, lost, notThat } from './changed-mind';
@@ -34,11 +34,12 @@ import { groundTargetStatements, mealDay, targetReading } from './command-scope'
 import { savedReceipt, writesDown, type Proposal } from './actions';
 import { OFFLINE, brainFor, brainRules, COACH_BRAINS, BRAINS, FOOD_HELPER, type Brain, type Effort } from './brains';
 import { quickQuestion, quickReply, type QuickAsk } from './quick-log';
-import { FIRST_TALK_SCHEMA, accepts, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
+import { FIRST_TALK_SCHEMA, accepts, claimsDone, ordersIt, ownsUp, unbackedClaims, cardsFor, coachRequest, finishTurn, moreRequest, type CoachRequest, type CoachTurn, type ModelReply, type Offer, type Shown } from './coach';
 import { buildFacts, sheetNumbers, withheldNumbers, type FactSheet } from './facts';
 import { HURT, route, type Tier } from './route';
 import { weekBudget } from './week';
 import { patternNote } from './patterns';
+import { COUNT_MARK, countsIn, tallies } from './recount';
 import { trialNote } from './worked';
 import { plainDates, sentencesOf, turnLanguage, type CoachLanguage } from './language';
 import { understand } from '../engine/parse';
@@ -47,7 +48,7 @@ import { afterwards, correctionReply, justLogged, moreOf, whichOne } from './cor
 import { askLogDate, logDate } from './log-date';
 import { aboutSaved, checkInReport, exactMeasurement, fence, leavesOne, numbersIn, tells, type UntrustedSource } from './untrusted';
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
-import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
+import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipContext, type SlipId } from './slips';
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './change-plan';
 import { whatToEat } from './eat-now';
 import { askText, firstTalkNote, metAfter, type Met } from './first-talk';
@@ -72,7 +73,7 @@ export interface TurnTools {
   /** their own records (look-back.ts): `run` does one look, at once and on the phone, and returns what the Coach reads */
   look?: { tool: ToolSpec; note: string; run: (input: unknown) => string; left: () => boolean };
   /** the Coach's hands, the plan (change-plan.ts) and the rest of the app (in-app.ts): tried on a copy at once, saved only after the answer */
-  plan?: { tools: ToolSpec[]; note: string; run: (tool: string, input: unknown) => string; left: () => boolean };
+  plan?: { tools: ToolSpec[]; note: string; run: (tool: string, input: unknown) => string; left: () => boolean; /** one clear order and it is ready: no second answer is needed for words around it */ enough?: () => boolean };
   /** web search on this turn: `run` does one search and returns what the Coach reads; `left` says whether one more may go */
   search?: { note: string; run: (query: string, deep?: boolean, fresh?: boolean) => Promise<string>; left: () => boolean };
 }
@@ -276,7 +277,11 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const r = readHere(e, talk, text, now, lang, o);
   // with a key, a set it is unsure of ("log set 2 that was six this time") is the AI's to read, not a question about 6 kg
   if (r && !o.noKey && !o.part && !r.actions.length && /^(?:Which set|Hvilket sæt)\?/u.test(r.say)) return;
-  return r && !o.noKey && !o.part && r.actions.length === 1 && r.actions[0].how === 'offer' && ['log_set', 'log_sets'].includes(r.actions[0].name) && /(?<!\p{L})(?:that|was|this|det|var|den)(?!\p{L})/iu.test(text) ? undefined : r;
+  if (!r || o.noKey || o.part || r.actions.length !== 1) return r;
+  // far from what he lifts: perhaps another lift, and the AI has heard which. A digit too many ("925") is asked here
+  const a = r.actions[0], set = a.name === 'log_set' ? a.setId : undefined, c = { e, talk, now, tz: o.tz ?? deviceTz(), lang, today: o.today ?? '', noKey: false };
+  if (a.how === 'offer' && ['log_set', 'log_sets'].includes(a.name) && !/^(?:Did you mean|Mente du)/u.test(r.say)) return;
+  return set && a.how === 'do' && onAnother(c, set) ? undefined : r;
 }
 function readHere(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
@@ -457,7 +462,7 @@ export interface SendOptions {
   dropped?: true;
   /** when he said the line that made a change: "undo" goes by that, not by which answer came in last */
   saidAt?: ReadonlyMap<string, number>;
-  /** the foods of such a line in his own words, for the screen to show at once */
+  /** the foods of such a line in his own words, or what the Coach has ready to save, for the screen to show at once */
   onFoods?: (said: string[]) => void;
   now: number;
   tz: string;
@@ -626,7 +631,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   };
   const planEnv = { today: sheet.now.day, now: o.now, tz: o.tz, lang, ...(o.mute ? { mute: true } : {}) };
   const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), firstNote = look ? firstTalkNote(requestRecords, talk.met, sheet.now.day) : '', planText = look ? [firstNote, planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv), trialNote(requestRecords, planEnv), patternNote(requestRecords, planEnv), mealsNote(talk, o.now)].filter(Boolean).join('\n\n') : '';
-  const plan: TurnTools['plan'] = desk && { tools: [CHANGE_PLAN_TOOL, IN_APP_TOOL], note: planText, left: desk.left, run: (tool, input) => { const says = still(() => desk.run(input)); plans.push(`${tool} ${JSON.stringify(input)}: ${says}`); return says; } };
+  const plan: TurnTools['plan'] = desk && { tools: [CHANGE_PLAN_TOOL, IN_APP_TOOL], note: planText, left: desk.left, run: (tool, input) => { const says = still(() => desk.run(input)); plans.push(`${tool} ${JSON.stringify(input)}: ${says}`); const ready = still(() => desk.ready()); if (ready && !ready.startsWith('NOT POSSIBLE')) o.onFoods?.([ready]); return says; },
+    enough: () => desk.alone() && !firstNote && !talk.untrusted && !o.attachment && !o.notice && !o.photo && !text.includes('?') && oneThing(text) };
   /** what the tool prepared, as an action like any other: at once when they told it to, else behind the button */
   const withPlan = (reply: ModelReply): ModelReply => {
     const steps = desk?.steps() ?? [], page = desk?.page(), meals = desk?.meals() ?? [], r = page || meals.length ? { ...reply, ...(page ? { open: page } : {}), ...(meals.length ? { meals } : {}) } : reply;
@@ -794,8 +800,11 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     // a follow-up with kept sources holds a figure the kept sources don't back until the answer ends, even before a [n]
     // comes: a later "See [1]." would reject it, and it must never have shown (Codex round 82)
     const ev = withDb(web?.searches ? [...retained, ...web.passages] : retained.length ? retained : undefined);
-    const shown = sentencesOf(s, false).filter((x) => !quotesWithheld(x, unquotable, lookedKcal(lookedIn(before, recordsRead()))) && !unbackedClaims(x, []).length && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums() }).length));
-    if (shown.length) o.onSay!(plainDates(cites ? renumberCites(shown.join(' '), has, keepNums()).text : shown.join(' '), sheet.now.day, lang));
+    const all = sentencesOf(s, false), shown = all.filter((x) => !quotesWithheld(x, unquotable, lookedKcal(lookedIn(before, recordsRead()))) && !unbackedClaims(x, []).length && !COUNT_MARK.test(x) && !(tallies(x) && !text.includes('?')) && (!ev || !unsupportedNumbers(x, { passages: ev, said: text, sheet: nums() }).length));
+    // each on its own paragraph as it was written, so nothing moves when the finished answer takes its place
+    let at = 0, words = '';
+    for (const x of all) { const i = Math.max(at, s.indexOf(x, at)), gap = s.slice(at, i); at = i + x.length; if (shown.includes(x)) words += `${words && (/\n\s*\n/u.test(gap) ? '\n\n' : gap.includes('\n') ? '\n' : ' ')}${x.trim()}`; }
+    if (shown.length) o.onSay!(plainDates(cites ? renumberCites(words, has, keepNums()).text : words, sheet.now.day, lang));
   });
   const tools: TurnTools = { ...(o.signal ? { signal: o.signal } : {}), ...(onSay ? { onSay } : {}), ...(look ? { look } : {}), ...(plan ? { plan } : {}), ...(web ? { search: { note: searchNote(asked, !!first, sheet.now.day), run: runSearch, left: () => web.searches < SEARCH_LIMITS.searches && requests < coachAllowed && usd < SEARCH_LIMITS.usd && (searchFrom === undefined || timeLeft() > 0) } } : {}) };
   const dbAtAsk = dbNotes.length;
@@ -841,18 +850,28 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     reply = check(reply, ev1);
   }
   // what they said they did stays logged, whatever is wrong with the words around it
-  const keep = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && (writesDown(a) || a.name === 'move_session' || a.name === 'skip_sessions'));
+  const keep = (r: ModelReply) => r.actions.filter((a) => a.how === 'do' && (writesDown(a) || ['move_session', 'skip_sessions', 'remember', 'forget', 'delete_entry', 'set_target'].includes(a.name)));
+  /** the second answer's actions, and what only the first one had: of a kind both name, the one that has more of it */
+  const withKept = (now: ModelReply['actions']): ModelReply['actions'] => {
+    const had = keep(reply), of = (xs: ModelReply['actions'], name: string) => xs.filter((a) => a.name === name && a.how === 'do');
+    const fuller = [...new Set(had.map((a) => a.name))].filter((n) => of(had, n).length > of(now, n).length);
+    return [...now.filter((a) => !fuller.includes(a.name)), ...had.filter((a) => fuller.includes(a.name))];
+  };
+  /** what the first answer tried and could not write down, and the second one doesn't mention: said, never dropped */
+  const lost = (now: ModelReply) => (reply.brokenDo ?? []).filter((b) => ![...now.actions, ...(now.brokenDo ?? [])].some((x) => x.name === b.name));
   let retryFailed: string | undefined;
   /** the figures of what an answer does: "a twenty and a ten on each side" is saved as 80 kg, and a prepared goal has its own step */
   const acts = (r: ModelReply) => numbersIn(JSON.stringify([r.actions, desk?.steps() ?? []]));
-  const ctx = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')), acts: acts(reply), ...(ev1 || o.photo ? { sourced: true } : {}), unsaved: !reply.actions.length && !desk?.steps().length && !reply.brokenDo?.length && !accepts(text) && !untrusted && reply.ask !== 'done' && !aboutSaved(text) && tells('log_food', text) };
+  const ordered = !untrusted && (ordersIt(text) || !!desk?.missed());
+  const nothingDone = !local && !reply.actions.length && !desk?.steps().length && !desk?.page() && !desk?.meals().length && !reply.brokenDo?.length && !accepts(text) && !untrusted && reply.ask !== 'done' && !aboutSaved(text) && (tells('log_food', text) || ordered);
+  const ctx: SlipContext = { ...checkContext(text, before, sheet, [planText, lookedIn(before, recordsRead())].filter(Boolean).join('\n\n')), acts: acts(reply), ...(ev1 || o.photo ? { sourced: true } : {}), ...(!text.includes('?') && !untrusted && (desk?.told() && desk.steps().length || keep(reply).length) ? { told: true } : {}), ...(nothingDone ? { unsaved: { ordered, claims: (say: string) => claimsDone(say, talk.lastDid.length > 0).length > 0, ownsUp } } : {}) };
   let retryReply: ModelReply | undefined;
   // the retry is the same request with the reason on its last turn, so the playbook cards stay (as in the exam); a turn that
   // searched keeps its passages and doesn't search again, but may still look in their records. An answer checked against its sources isn't asked where its figures
   // come from a second time
   const g = local ? { retried: false, fellBack: false, slips: [], say: reply.say } : await guard(reply.say, ctx, lang, async (note) => {
     const read = recordsRead().length;
-    ctx.unsaved = false; // asked once; an answer that still says it is put right by finishTurn
+    delete ctx.unsaved; // asked once; an answer that still says it is put right by finishTurn
     const again = await o.ask(brain.model, { ...req, turns: req.turns.map((x, i) => (i === req.turns.length - 1 ? { ...x, text: `${x.text}\n\n${note}` } : x)) }, effort, { ...(o.signal ? { signal: o.signal } : {}), ...(look ? { look } : {}), ...(plan ? { plan: { ...plan, left: () => !desk!.steps().length && plan.left() } } : {}) });
     usd += again.usd; ms += again.ms;
     // a figure of theirs it had made up, looked up this time: the check and the kept turn know it too
@@ -870,7 +889,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   if (talk.memoryContext !== usedMemory) return { ok: false, error: notesChanged(lang), usd };
   if (retryFailed) return { ok: false, error: `retry: ${retryFailed}`, usd };
   if (!g.retried) reply = { ...reply, say: g.say };
-  else reply = g.fellBack ? { ...reply, say: !text.includes('?') && (keep(reply).length || desk?.steps().length) ? (lang === 'da' ? 'Modtaget.' : 'Got it.') : g.say, actions: keep(reply), ...(reply.brokenDo ? { brokenDo: [] } : {}) } : !retryReply ? reply : { ...retryReply, say: g.say, actions: retryReply.actions.length ? retryReply.actions : keep(reply) }; // new words never lose what he told it
+  else reply = g.fellBack ? { ...reply, say: !text.includes('?') && (keep(reply).length || desk?.steps().length) ? (lang === 'da' ? 'Modtaget.' : 'Got it.') : g.say, actions: withKept(retryReply?.actions.filter((a) => a.how === 'do') ?? []), ...(reply.brokenDo ? { brokenDo: [] } : {}) } : !retryReply ? reply : { ...retryReply, say: g.say, actions: withKept(retryReply.actions), ...(lost(retryReply).length ? { brokenDo: [...(retryReply.brokenDo ?? []), ...lost(retryReply)] } : {}) }; // new words never lose what he told it
 
   if (!local) reply = withPlan(reply);
 
@@ -903,12 +922,12 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), sheet.usual?.map((u) => u.name));
   reply = amount.reply;
   // the whole day told at once: what was in already doesn't go in twice
-  if (!local && !untrusted) reply = toldDay(reply, text, { records: e.allRecords(), now: o.now, tz: o.tz, today: sheet.now.day, dayStart: e.all('settings')[0]?.dayStartHour ?? 0, lang });
+  if (!local) reply = toldDay(reply, text, { records: e.allRecords(), now: o.now, tz: o.tz, today: sheet.now.day, dayStart: e.all('settings')[0]?.dayStartHour ?? 0, lang });
   // "the usual bar", then "no, the Barebells": next time he is understood the first time
   const learned = untrusted ? undefined : learnedFrom(e, talk, text, reply, o.now, sheet.now.day, lang), note = learned && wordNote(learned.say, learned.means, lang);
   if (learned && note) reply = { ...reply, say: learned.ask ? `${reply.say} ${learned.ask}`.trim() : reply.say, actions: [...reply.actions, { how: learned.how, name: 'remember', text: note, topic: 'preference' }] };
   if (amount.asked && amount.open) amount.open.mealDay = mealDay(text, sheet.now.day) ?? null;
-  const shown = await finishTurn(e, reply, { requestRecords, ...(note ? { learned: note } : {}), ...(o.photo?.fresh ? { photo: true } : {}), ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, before: talk.convo.at(-1)?.role === 'coach' ? talk.convo.at(-1)!.text : undefined, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
+  const shown = await finishTurn(e, reply, { requestRecords, ...(note ? { learned: note } : {}), ...(o.photo?.fresh ? { photo: true } : {}), ...(amount.answered && talk.openPortion?.mealDay !== undefined ? { portionDay: talk.openPortion.mealDay } : {}), requestId: o.requestId, personText: text, untrusted, ...(desk?.missed() ? { missed: true } : {}), fromWeb: !!evidence(reply) || keptLog(reply), ...(amount.answered ? {} : { openMeal: (food: string) => aboutOpen(food, text, talk.openPortion) }), sheet, now: o.now, tz: o.tz, lang, pending: talk.pending, lastDid: talk.lastDid, lastActions: talk.lastActions, lastMove: talk.lastMove, before: talk.convo.at(-1)?.role === 'coach' ? talk.convo.at(-1)!.text : undefined, answeredId: answered && answered.length === 1 ? answered[0].id : undefined, ...(local ? { local: true } : amount.answered ? { askedFor: ['log_food' as const] } : {}) });
   const report = !talk.untrusted && !shown.did.some((d) => d.name === 'log_activity') && trainingReport(text, sheet.now.day);
   if (report) talk.trainingReports = [...(talk.trainingReports ?? []).filter((r) => r.day !== report.day || r.activity !== report.activity), report].slice(-7);
   if (local?.pick) talk.openPick = local.pick; else delete talk.openPick;
@@ -991,7 +1010,8 @@ export async function more(talk: Talk, last: Answer, o: Pick<SendOptions, 'ask' 
   };
   const changed = o.lang === 'da' ? 'Ændringen er fortrudt eller erstattet. Spørg igen ud fra din aktuelle log.' : 'That change was undone or replaced. Ask again using your current log.';
   const wordsOnly = (reply: ModelReply) => {
-    const advice = sentencesOf(reply.say).filter((part) => !unbackedClaims(part, []).length).join(' ');
+    const counted = o.current ? countsIn(reply.say, buildFacts(o.current.engine.allRecords(), { now: o.current.now, tz: o.current.tz }), o.lang) : reply.say;
+    const advice = sentencesOf(counted).filter((part) => !unbackedClaims(part, []).length && !COUNT_MARK.test(part)).join(' ');
     const verifiedTargets = last.shown.did.flatMap(d => d.proposal.name === 'set_target' ? [{ id: 'target.' + d.proposal.key, value: d.proposal.value }] : []);
     const grounded = groundTargetStatements(advice, [...last.sheet.person.targets, ...verifiedTargets], [], '', o.lang);
     return { ...reply, actions: [], say: grounded || (o.lang === 'da' ? 'Jeg har ikke lavet flere ændringer.' : 'I haven’t made any further changes.') };

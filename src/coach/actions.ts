@@ -595,7 +595,8 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (p.replaces && !wrong) return { ok: false, reason: 'no such food entry' };
       const boundMeal: Meal | undefined = p.meal ?? (wrong?.meal as Meal | undefined) ?? (foodDay === day ? mealAt(o.now, o.tz, o.records) : undefined);
       const meal = boundMeal ?? 'other';
-      const eaten = p.at && p.at <= o.now ? { at: p.at, tz: o.tz } : {};
+      // what takes a wrong entry's place was eaten when that one was
+      const eatenAt = p.at && p.at <= o.now ? p.at : wrong?.day === foodDay ? wrong.at : undefined, eaten = eatenAt ? { at: eatenAt, tz: o.tz } : {};
       const swap: Op[] = wrong ? [{ op: 'delete', id: wrong.id, ifRev: wrong.rev }] : [];
       // the same food in another amount is named once: "changed moussaka, 1 portion → 150 g"
       const same = wrong && wrong.name.toLowerCase() === p.food.toLowerCase();

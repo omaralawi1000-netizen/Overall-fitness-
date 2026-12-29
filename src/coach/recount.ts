@@ -23,10 +23,16 @@ const AMOUNT = new RegExp(`(?<![\\d.,\\p{L}])(\\d+(?:[.,]\\d+)*)\\s*(kcal|calori
 const JOIN = new RegExp(`^\\s*(?:,|&|\\+|and|plus|og|\\s)+\\s*(?:${ABOUT}\\s*)?$`, 'iu');
 const LEFT_AFTER = /^\s*(?:still |stadig |endnu )?(?:left|remaining|to go(?! with)|short|tilbage|at gå|igen)(?!\p{L})/iu;
 const LEFT_BEFORE = new RegExp(`(?<!\\p{L})(?:left:?|remaining:?|leaves(?: you)?(?: with| at)?|leaving(?: you)?(?: with| at)?|short(?: by)?|still need|tilbage:?|mangler(?: du| altså)?(?: stadig| endnu| nu)?)\\s*(?:${ABOUT}\\s*)?$`, 'iu');
-const TOTAL_AFTER = /^\s*(?:so far|indtil nu|hidtil)(?!\p{L})/iu;
-const TOTAL_BEFORE = new RegExp(`(?<!\\p{L})(?:(?:you(?:['’]re| are)|(?:brings|puts|takes) you)(?: now| up)*(?: at| to)|(?:brings|puts|takes) you|(?:du er|er du|(?:bringer|sætter) dig)(?: nu| op| oppe)*(?: på))\\s*(?:${ABOUT}\\s*)?$`, 'iu');
+const TOTAL_AFTER = /^\s*(?:so far|for the day|for today|(?:logged|in) (?:so far )?today|today|indtil nu|hidtil|inde(?= |[.,!]|$)|(?:for |i )dag(?:en)?)(?!\p{L})/iu;
+const TOTAL_BEFORE = new RegExp(`(?<!\\p{L})(?:(?:you(?:['’]re| are)|(?:brings|puts|takes) you)(?: now| up)*(?: at| to)|(?:brings|puts|takes) you|you(?:['’]re| are)(?: now| up)* near|(?:brings|puts|takes) you(?: up)? near|(?:stands|sits|comes|came|is|total(?: is)?|the total) (?:at|near|to)|(?:du er|er du|(?:bringer|sætter) dig)(?: så| nu| op| oppe)*(?: på)|(?:lander|ender) (?:du|dagen)(?: så| nu)* på|du (?:har|får)(?: så| nu)+)\\s*(?:${ABOUT}\\s*)?$`, 'iu');
 /** another day, a plan or a what-if: not what is left now. "After that change" is now. */
 const NOT_NOW = /(?<!\p{L})(?:if|would|could|you['’]d|yesterday|tomorrow|(?:this|last|next|per|a|each|every) (?:week|day|meal)|(?:after|before) (?:your |the |a )?(?:breakfast|lunch|dinner|training|practice|workout|snack)|hvis|ville|kunne|i går|i morgen|om (?:dagen|ugen)|denne uge|sidste uge|pr\.? (?:dag|måltid)|(?:efter|før|inden) (?:morgenmad\p{L}*|frokost\p{L}*|aftensmad\p{L}*|træning\p{L}*))(?!\p{L})/iu;
+
+/** the sentence as far as this figure's own part goes: "you're at 1,140 now, so there's room before training" is about now */
+const upTo = (s: string, at: number): string => s.slice(0, at) + s.slice(at).split(/[,;:]\s+(?=\p{L})/u)[0];
+
+/** what stood there before, or somebody's what-if ("Var de 200 g rå, så mangler du ca. 84 g"): not a count of the day as it is */
+const THEN = /^\s*(?:var|er|was|were|is|had|has)(?!\p{L})[^.]*,|(?<!\p{L})(?:earlier|before|said|wrong|was|were|until now|før|tidligere|sagde|skrev|forkert|var|(?:at|with|til) (?:breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad)\p{L}*)(?!\p{L})/iu;
 
 interface Count { total?: number; left?: number; target?: number }
 function countsOf(s: FactSheet): Record<TargetKey, Count> {
@@ -74,6 +80,23 @@ export function recountFoods(text: string, foods: { was: { kcal: number; protein
   });
 }
 
+/** this sentence counts the day */
+export const tallies = (s: string): boolean => figuresIn(s).some((f) => !NOT_NOW.test(upTo(s, f.at)));
+
+/** The Coach writes [today] and [left] where a count of the day belongs, and the app puts in what stands there once everything is saved. */
+export const COUNT_MARK = /\[(?:today|left)\]/iu;
+export function countsIn(text: string, after: FactSheet, lang: 'en' | 'da'): string {
+  if (!COUNT_MARK.test(text)) return text;
+  const now = countsOf(after), n = (v: number) => Math.round(v).toLocaleString(lang === 'da' ? 'da-DK' : 'en-GB');
+  const both = (kind: 'total' | 'left') => (['kcal', 'protein'] as const).flatMap((k) => { const v = now[k][kind]; return v !== undefined && Math.round(v) > 0 ? [k === 'kcal' ? `${n(v)} kcal` : `${n(v)} g protein`] : []; }).join(lang === 'da' ? ' og ' : ' and ');
+  const said = { today: both('total'), left: both('left') };
+  return text.split('\n').map((line) => sentencesOf(line).flatMap((s) => {
+    const marks = [...s.matchAll(/\[(today|left)\]/giu)].map((m) => m[1].toLowerCase() as 'today' | 'left');
+    // nothing left, or no target to count from: the sentence was about an amount that isn't there
+    return marks.some((m) => !said[m]) ? [] : [s.replace(/\[(today|left)\](?:\s*(?:kcal(?: (?:and|og) (?:g )?protein)?))?/giu, (_, m: string) => said[m.toLowerCase() as 'today' | 'left'])];
+  }).join(' ')).join('\n').trim();
+}
+
 export function recountToday(text: string, before: FactSheet, after: FactSheet, lang: 'en' | 'da', guessed: Partial<Record<TargetKey, number>> = {}): string {
   const was = countsOf(before), now = countsOf(after);
   /** the count it had, and the one it worked out itself */
@@ -83,9 +106,12 @@ export function recountToday(text: string, before: FactSheet, after: FactSheet, 
   const knows = (key: TargetKey, kind: Figure['kind']) => sentences.some(({ figures }) => figures.some((f) => f.key === key && f.kind === kind && is(f.n, now[key][kind] ?? NaN)));
   let out = text;
   for (const { s, figures } of sentences) {
-    if (NOT_NOW.test(s)) continue;
-    const stale = figures.filter(({ n, key, kind }) => {
+    const stale = figures.filter(({ at, n, key, kind }) => {
+      const till = upTo(s, at);
+      if (NOT_NOW.test(till)) return false;
       const real = now[key][kind];
+      // the day moved with this answer, and the model has not seen where to: whatever it added up itself, the app's count stands
+      if (real !== undefined && real !== was[key][kind] && n !== now[key].target && Math.abs(n - real) > Math.max(1, real * 0.02) && !is(n, real) && !knows(key, kind) && !THEN.test(till)) return true;
       return real !== undefined && n !== now[key].target && olds(key, kind).some((old) => old !== real && is(n, old)) && !is(n, real) && !knows(key, kind);
     });
     if (!stale.length) continue;

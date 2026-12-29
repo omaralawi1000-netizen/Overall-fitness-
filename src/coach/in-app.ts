@@ -80,6 +80,8 @@ export const IN_APP_TOOL: ToolSpec = {
 
 const QUIET = ['food', 'weight', 'sleep', 'consistency'] as const;
 const REST = new Set(['goal', 'promise', 'try', 'tried', 'food_targets', 'setting', 'quiet', 'new_exercise', 'forget_exercise', 'weight_jump', 'copy_routine']);
+/** a small thing done as told says it all by its own line in the app; the others are worth a word (what to lift first, how the goal stands) */
+export const SAYS_ITSELF = new Set(['move_food', 'copy_food', 'remove_food', 'wrong_food', 'log_saved', 'forget_saved', 'fix_set', 'rest', 'pause', 'resume', 'discard', 'exercise_note', 'not_trained']);
 /** the changes of this tool; the plan's are change-plan.ts */
 export const inApp = (change: string) => FOOD_CHANGES.has(change) || WORKOUT_CHANGES.has(change) || REST.has(change);
 

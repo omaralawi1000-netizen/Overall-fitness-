@@ -70,12 +70,22 @@ function workoutTime(text: string, day: string, c: DayCtx): { start: Clock; minu
 }
 const past = (day: string, clock: Clock | undefined, c: DayCtx, minutes = 0) => { const at = clock && momentOn(day, clock, c.tz, c.dayStart); return at && at + minutes * 60_000 <= c.now ? at : undefined; };
 
+/** "a banana before training", "en shake efter træning": half an hour before that day's workout began, a quarter after it ended */
+const BY_TRAINING = new RegExp(`(?<!\\p{L})(before|pre|after|post|før|inden|efter)[\\s-]+(?:(?:my|the|i|we|jeg|vi|min)\\s+)?${TRAINED.source.replace('(?<!\\p{L})', '')}`, 'iu');
+function aroundTraining(part: string | undefined, text: string, day: string, c: DayCtx): number | undefined {
+  const by = part && BY_TRAINING.exec(part)?.[1].toLowerCase();
+  if (!by) return;
+  const told = workoutTime(text, day, c), start = told && past(day, told.start, c), done = c.records.filter((r) => r.kind === 'session' && !r.deleted && r.day === day && !!r.startedAt).at(-1);
+  const from = start ?? (done?.kind === 'session' ? done.startedAt : undefined), to = start ? (told!.minutes ? start + told!.minutes * 60_000 : undefined) : done?.kind === 'session' ? done.endedAt : undefined;
+  const at = /^(?:before|pre|før|inden)$/u.test(by) ? from && from - 30 * 60_000 : to && to + 15 * 60_000;
+  return at && at <= c.now ? at : undefined;
+}
 /** With the time he says it was: in the part that names the food or the sport, or the part that names its meal. A time still to come is none. */
 function timed(a: Act, text: string, c: DayCtx): Act {
   if (a.how !== 'do') return a;
   if (a.name === 'log_food' && !a.replaces) {
     const timedParts = partsWith(text, a.food).filter((p) => clocksIn(p, c.lang).some((x) => !x.end)), own = timedParts.find((p) => a.meal && namedMeal(p) === a.meal) ?? (timedParts.length === 1 ? timedParts[0] : undefined), meal = a.meal ?? 'other';
-    const at = past(dayOf(a, c.today), (own ? clockIn(own, meal, c.lang, named(a.food)) : undefined) ?? partsOf(text).flatMap((p) => (a.meal && !LATER.test(p) && namedMeal(p) === a.meal ? clockIn(p, meal, c.lang) ?? [] : []))[0], c);
+    const at = past(dayOf(a, c.today), (own ? clockIn(own, meal, c.lang, named(a.food)) : undefined) ?? partsOf(text).flatMap((p) => (a.meal && !LATER.test(p) && namedMeal(p) === a.meal ? clockIn(p, meal, c.lang) ?? [] : []))[0], c) ?? aroundTraining(partWith(text, a.food, a.meal), text, dayOf(a, c.today), c);
     return at ? { ...a, at } : a;
   }
   if (a.name === 'log_activity' && !a.start) {
