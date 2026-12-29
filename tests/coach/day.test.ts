@@ -137,6 +137,13 @@ describe('what stands, and when it comes down', () => {
     expect(line(k, later(9, 30, [food(17, 8, 0, 'breakfast', 'Skyr', 30, 400)]))).toBe('7:40 asleep, a good one.');
     expect([line(k, later(9, 30, [told])), line(k, later(18, 0, workout(17, 15, 'Pull', 'r-pull', { 'barbell-row': [64.5, 8] })))]).toEqual(['own words', 'own words']);
   });
+  it('stands while the calendar is still being read, and comes down when it is another one', () => {
+    const exam = [{ id: 'a', title: 'Statistics exam', start: '2026-12-17T09:00', end: '2026-12-17T12:00' }] as DayEvent[], k = store(), c = check(woke, [page()], { events: exam });
+    turnOn(k, true, woke.now);
+    thought(k, woke, { ok: true, pages: c.pages, signs: signsOf(woke, exam) });
+    const on = (events?: DayEvent[]) => standing(dayState(k), woke, events)?.page?.about;
+    expect([on(), on(exam), on([])]).toEqual(['the night', 'the night', undefined]);
+  });
   it('goes when what it waited for has happened', () => {
     const k = thoughtful(woke, [page({ until: 'breakfast logged' })]);
     expect([line(k, later(9)), line(k, later(9, 0, [food(17, 8, 0, 'breakfast', 'Skyr', 30, 400)]))]).toEqual(['7:40 asleep, a good one.', 'silent']);

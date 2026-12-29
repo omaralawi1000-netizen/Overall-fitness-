@@ -107,7 +107,8 @@ export const sameSubject = (a: string, b: string) => { const of = (s: string) =>
 
 /** `page` null: the Coach has the day and is silent now. Nothing at all: the app says what it always did. */
 export function standing(s: DayState, d: Day, events: DayEvent[] | undefined): { page: Page | null; facts: Facts } | undefined {
-  if (!s.on || s.day !== d.key || !s.signs || changed(s.signs, signsOf(d, events)).signs.length) return undefined;
+  // the calendar is read a moment after Aven has started: until then it is unknown, not changed, or the words would swap in front of them
+  if (!s.on || s.day !== d.key || !s.signs || changed(s.signs, signsOf(d, events)).signs.some((x) => x !== 'cal' || events)) return undefined;
   const page = standsAt(s.pages, d), facts = factsOf(d, events);
   if (!page || s.nos.some((n) => n.id === page.id || (n.kind === 'subject' && sameSubject(n.about, page.about)))) return { page: null, facts };
   return saidNow(page, facts) ? { page, facts } : undefined;
