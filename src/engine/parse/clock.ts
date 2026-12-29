@@ -21,7 +21,7 @@ const TILL = { en: `\\s+(?:till?|until|to)\\s+${HUH}`, da: `\\s+(?:til|og til)\\
 /** What may follow a time. "at two eggs" is not one: a number with a thing after it counts the thing. */
 const AFTER = /^\s*(?:$|[,.;!?]|(?:for|in|i|we|and|with|but|this|till?|until|to|om|jeg|vi|og|med|men|til|then|was|så|today|today's|yesterday)(?!\p{L}))/iu;
 
-function read(m: RegExpExecArray | RegExpMatchArray, lang: 'en' | 'da'): { h: number; min: number; sure?: true } | undefined {
+function read(m: RegExpExecArray, lang: 'en' | 'da'): { h: number; min: number; sure?: true } | undefined {
   const g = m.groups!, at = HOURS[lang].indexOf(g.hour), hour = at >= 0 ? at + 1 : Number(g.hour), noon = g.noon?.[0];
   let t = hour * 60 + (g.exact ? Number(g.exact) : g.min ? MINUTES[g.min] ?? Number(g.min) : 0);
   if (g.add) t += (g.way === 'past' || g.way === 'over' ? 1 : -1) * MINUTES[g.add];
@@ -32,10 +32,17 @@ function read(m: RegExpExecArray | RegExpMatchArray, lang: 'en' | 'da'): { h: nu
   return { h: Math.floor(t / 60), min: t % 60, ...(noon || t >= 780 ? { sure: true as const } : {}) };
 }
 
+/** Every match, with its named parts. Not `matchAll`: on the phone (Hermes) its matches have no `groups`, and Aven closed on "at 22.00" (29 Dec). */
+function every(re: RegExp, t: string): RegExpExecArray[] {
+  const out: RegExpExecArray[] = [];
+  for (let m = re.exec(t); m; m = re.exec(t)) { out.push(m); if (!m[0]) re.lastIndex++; }
+  return out;
+}
+
 /** The times in what he says, in their order. */
 export function clocksIn(text: string, lang: 'en' | 'da'): SaidClock[] {
   const t = text.toLowerCase(), out: SaidClock[] = [], ends = new Set<number>();
-  for (const [lead, over] of [[DONE, true], [LEAD[lang], false]] as const) for (const m of t.matchAll(new RegExp(lead + TIME[lang], 'giu'))) {
+  for (const [lead, over] of [[DONE, true], [LEAD[lang], false]] as const) for (const m of every(new RegExp(lead + TIME[lang], 'giu'), t)) {
     const from = m.index + m[0].length, till = new RegExp(`^${TILL[lang]}${TIME[lang]}`, 'iu').exec(t.slice(from)), one = read(m, lang), other = till && read(till, lang);
     if (!one || ends.has(from) || !(other || AFTER.test(t.slice(from)))) continue;
     ends.add(from);

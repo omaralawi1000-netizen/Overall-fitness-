@@ -4,8 +4,9 @@
 The first step of `docs/learning.md`. Where he adds food, up to three whole meals he usually has there stand on top. A tap opens one with its foods and amounts ready to change, one button logs it; there it also says why, and "Not any more" and "Never" take it away, all with Undo. The foods he has at that meal come first in the list under them. Home's button and "my usual breakfast" count by the same rule.
 - **On made-up people, with the app's own code:** the right one is among the three 44 of 100 times (Home's button before: 11), and Home names a wrong one 3 times instead of 17.
 - **Played over his old log on the PC** (`tests/home/usual-replay.test.ts`; numbers kept out of the repo): good enough to go in, and the reason a tap opens the meal instead of logging it. Again on a fresh backup after a few weeks in the new app.
-- **Also in it, from the OnePlus:** an unfinished recipe or own food is kept, a search leaves out the amount, four English food names were half in another language.
-- **Not done:** on a phone (`docs/native-app.md`, steps 62 and 63).
+- **Also in it, from the OnePlus:** an unfinished recipe or own food is kept, a search leaves out the amount, a few English food names were half in another language.
+- **A crash found by GitHub's phone:** any line with a time in it ("at 22.00") closed Aven, since the build with the whole day in one go. Fixed, and the tests on the computer now fail on it too (step 64).
+- **Not done:** on a phone (`docs/native-app.md`, steps 62 to 64).
 - **Next:** a phone.
 
 ## Session: calendar, reminders and alarms (29 Dec 2026; branch `claude/project-thread-4lden4`, on top of the test app's branch)
