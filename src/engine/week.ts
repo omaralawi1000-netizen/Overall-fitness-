@@ -335,16 +335,16 @@ export function fromThePlan(days: DayPlan[], today: string): DayPlan[] {
  * among them.
  */
 export const notLogged = (records: AnyRecord[], today: string, days = 7): PlannedItem[] => caught(look(records), today, days).open;
-/** The same, with the ones done on another day and the workout or activity that did each. */
-export const caughtUp = (records: AnyRecord[], today: string, days = 7) => caught(look(records), today, days);
+/** The same, with the ones done on another day and the workout or activity that did each. `taken`: those that did one already. */
+export const caughtUp = (records: AnyRecord[], today: string, days = 7, taken?: ReadonlySet<string>) => caught(look(records), today, days, [], taken);
 /** Of the ones still ahead, those done sooner this week: Friday's Legs, on Thursday. Asked together, so Monday's run stands in for one of two, never both. */
 export const doneSooner = (records: AnyRecord[], today: string, ahead: PlannedItem[]) => new Set(caught(look(records), today, 7, ahead).done.map(({ item }) => item).filter((i) => ahead.includes(i)));
 
 /** `early`: those still ahead, asked about too: one done sooner that week can answer for one of them. */
-function caught(l: Look, today: string, days: number, early: PlannedItem[] = []): { open: PlannedItem[]; done: { item: PlannedItem; by: string }[] } {
+function caught(l: Look, today: string, days: number, early: PlannedItem[] = [], taken?: ReadonlySet<string>): { open: PlannedItem[]; done: { item: PlannedItem; by: string }[] } {
   const window = Array.from({ length: days + 4 }, (_, i) => dayOf(l, addDays(today, -i), today));
   // one done in the place of another is still that one done
-  const spare = new Set(window.flatMap((d) => [...d.unplanned, ...d.items.flatMap((i) => (i.state === 'instead' ? [i.by!] : []))]));
+  const spare = new Set(window.flatMap((d) => [...d.unplanned, ...d.items.flatMap((i) => (i.state === 'instead' ? [i.by!] : []))]).filter((id) => !taken?.has(id)));
   const did = [...l.sessions.flatMap((s) => (spare.has(s.id) && s.state === 'finished' ? [{ id: s.id, what: s.routineId as string | undefined, day: sessionDay(s, l.dayStart) }] : [])),
     ...l.activities.flatMap((a) => (spare.has(a.id) ? [{ id: a.id, what: kindOf(a) as string, day: a.day ?? dayKeyAt(a.at, a.tz, l.dayStart) }] : []))];
   const asked = window.slice(1, days + 1).flatMap((d) => d.items.filter((i) => i.state === 'notLogged'));
