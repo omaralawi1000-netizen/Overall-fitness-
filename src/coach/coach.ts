@@ -25,7 +25,7 @@ import { buildFacts, renderFacts, sheetNumbers, type FactSheet } from './facts';
 import { KNOWLEDGE, renderKnowledge, type Guideline } from './knowledge';
 import { LEAN_PLAYBOOK_HEAD, PLAYBOOK_HEAD, pickForConversation, renderPlaybooks, type Playbook } from './playbooks';
 import { privateTurn } from './privacy';
-import { planStamp, planSteps, saidSo } from './change-plan';
+import { type MealIdea, planStamp, planSteps, saidSo } from './change-plan';
 import { aboutFood, asksFor, tells, tellsPlan, corrects, fence, gate, checkInReport, hintsAt, LEAVE_THAT, leavesThat, numbersIn, saysNotTo, saysSaved, aboutSaved, type UntrustedSource } from './untrusted';
 import { settingsIn } from '../engine/log';
 import { deepEqual, newId } from '../engine/util';
@@ -250,6 +250,8 @@ export interface ModelReply {
   met?: Met;
   /** a page the answer opens with a button (in-app.ts `open`), put in by the phone */
   open?: Page;
+  /** meals to pick from, each with a button of its own */
+  meals?: MealIdea[];
   /** "do" actions dropped as broken: the text may claim them, so they count as failed when shown (Codex, PR #81) */
   brokenDo?: Failed[];
   /** the phone asked which food it was: what the answer completes (local-log.ts) */
@@ -302,6 +304,8 @@ export interface Shown {
   ask?: Mark;
   /** a button to a page of the app */
   open?: Page;
+  /** meals to pick from: a tap on one logs it */
+  meals?: Offer[];
   /** source chips: the knowledge-pack guidelines the answer relied on, each with its checked sources */
   sources?: { id: Guideline['id']; topic: string; titles: string[] }[];
   /** everything code refused, for the exam log; never shown */
@@ -861,5 +865,5 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
   // a workout that just began is one tap away
   const opened = reply.open ?? (did.some((d) => startsOne(d.proposal)) ? 'workout' : undefined);
   const chips = (reply.sources ?? []).map((id) => KNOWLEDGE.find((g) => g.id === id)!).map((g) => ({ id: g.id, topic: g.topic, titles: g.sources.map((x) => `${x.title}, ${x.year}`) }));
-  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(reply.ask && !failed.length && (reply.ask === 'later' || reply.ask === 'done' || text.includes('?')) ? { ask: reply.ask } : {}), ...(opened ? { open: opened } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
+  return { text: [text, doneLine].filter(Boolean).join('\n\n'), did, offers, ...(reply.show && !failed.length ? { show: reply.show } : {}), ...(reply.ask && !failed.length && (reply.ask === 'later' || reply.ask === 'done' || text.includes('?')) ? { ask: reply.ask } : {}), ...(opened ? { open: opened } : {}), ...(reply.meals?.length ? { meals: reply.meals.map((x) => ({ id: newId(), ...x })) } : {}), ...(chips.length && !failed.length ? { sources: chips } : {}), refused };
 }

@@ -41,6 +41,7 @@ export const IN_APP_TOOL: ToolSpec = {
     '- remove_food: foods, a meal or all of a day. One entry of today by its id is delete_entry.',
     '- wrong_food: what is logged | the food it really was ("cooked rice"), the right amount ("200 g") or both. when a day, or "since 2026-12-05" or "every time" for all of them at once ("the rice I\'ve been logging was cooked, not dry"). One it doesn\'t know comes with its numbers: "naan 100 g = 290 kcal 9 protein".',
     '- day_eaten: "that\'s all I ate today" closes the day | empty, or "no" to open it again.',
+    '- eat: a meal or snack for now | its foods, in grams where you can ("3 eggs, 50 g feta, 100 g rye bread"), "usual lunch", or a saved meal by its name; thing = a short name for it. When they ask what to eat (or are hungry, or want something sweet), come up with two to four, one call each, told: no: each becomes a button that logs it (they are not your one offer, and need no action), and the app counts it from its food list, so give no numbers of your own. Some they eat already and some of your own. What and how much is your judgement, like a good coach in the kitchen with them: the hour, what they had today, what is left and the meals still to come, how big their meals usually are, training, how hungry they sound, what they like and have at home. (2,000 kcal left at noon is the rest of a day, not a lunch.) Not right once it is counted? Call it again under the same name with other amounts, or to = "drop". told: yes when they pick one or say they ate it: that logs it.',
     '- save_meal: a name | a meal of that day ("breakfast"), or foods with amounts. log_saved: a saved meal, recipe or own food | how much ("2 servings", "300 g") and the meal.',
     '- recipe: the dish | "400 g minced beef, 100 g onion, 200 g pasta, serves 4" (cooked 900 g if weighed). One that isn\'t in the food list: "naan 120 g = 350 kcal 11 protein".',
     '- own_food: a name | the label: "per 100 g: kcal 380, protein 8, carbs 60, fat 12, fibre 5; bar 45 g". forget_saved: a saved meal, recipe or own food goes.',
@@ -106,6 +107,8 @@ export function whichDay(s: PlanStep, env: Env): string | undefined {
 /** Days in words become dates, so a button tapped tomorrow still means the day it was offered for. A weekday is the last one. */
 export function frozen(s: PlanStep, today: string): PlanStep {
   if (s.change === 'goal') return { ...s, when: dated(s.when, today) };
+  // a suggestion is for whenever they tap it
+  if (s.change === 'eat') return { ...s, when: dated(s.when, today, true) };
   if (s.change === 'try') {
     const n = /(\d+|a|one|two|three|four|six|en|et|to|tre|fire|seks)\s*(?:weeks?|uger?)/iu.exec(s.when)?.[1].toLowerCase(), weeks = n && (Number(n) || { a: 1, one: 1, en: 1, et: 1, two: 2, to: 2, three: 3, tre: 3, four: 4, fire: 4, six: 6, seks: 6 }[n]);
     return { ...s, when: weeks ? addDays(today, weeks * 7) : daysIn(s.when, today)?.[0] ?? '' };

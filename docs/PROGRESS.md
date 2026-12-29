@@ -1,5 +1,10 @@
 # Progress
 
+## Session: what can I eat now (29 Dec 2026; branch `claude/project-thread-w5oq2n`, on top of the test app's branch)
+Omar: "What can I eat right now? … That should be in." The Coach decides the meals, the app counts them, one tap logs one. How it works: `docs/coach/IN-APP.md`, "What can I eat now".
+- **Not done:** on a phone, and with the real Coach (no paid test).
+- **Next:** into the test app.
+
 ## Session: patterns he doesn't see himself (29 Dec 2026; branch `claude/project-thread-t8bja4`, on top of the test app's branch)
 Omar: "especially if it can notice something without me even noticing myself." The third of his five ideas. How it works and how often it is right: `docs/patterns.md`.
 - **In:** the app compares how the lifts went with the night before, the food before, the day before and the hour; the Coach brings up what stands out, with how sure it is, and a button for a test. The answer comes by itself: a first word from week 4, over after six weeks when it is very clear, else after eight.

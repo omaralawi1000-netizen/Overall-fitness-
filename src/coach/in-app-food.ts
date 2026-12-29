@@ -13,7 +13,7 @@ import { after } from '../engine/week';
 import { amountLabel, copyFoods, markComplete } from '../food/day';
 import { addOwnFood, addRecipe, changeItem, itemFood, logMeal, partOf, recipeNumbers, removeItem, saveMeal, savedItems, type OwnFoodInput } from '../food/items';
 import { loggedName } from '../food/library';
-import { changeFood, foodRecord, logFoods, pickOf, removeFoods, type LogItem } from '../food/log';
+import { changeFood, defaultMeal, foodRecord, logFoods, pickOf, removeFoods, type LogItem } from '../food/log';
 import { readSurely } from '../food/sure';
 import { dayFood } from '../food/totals';
 import type { Food } from '../food/types';
@@ -21,7 +21,7 @@ import { eatenFoods, type Slot, usualMeals } from '../home/usual';
 import { namedMeal } from './command-scope';
 import { daysIn, type Env, EVERY, type PlanStep, type Tried } from './plan-words';
 
-export const FOOD_CHANGES = new Set(['move_food', 'copy_food', 'remove_food', 'wrong_food', 'day_eaten', 'save_meal', 'log_saved', 'recipe', 'own_food', 'forget_saved']);
+export const FOOD_CHANGES = new Set(['eat', 'move_food', 'copy_food', 'remove_food', 'wrong_food', 'day_eaten', 'save_meal', 'log_saved', 'recipe', 'own_food', 'forget_saved']);
 
 const MEAL: Record<string, [string, string]> = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['snacks', 'mellemmåltid'] };
 const foodsOn = (records: AnyRecord[], day: string) => records.filter((r): r is FoodLog => r.kind === 'food' && !r.deleted && r.day === day).sort((a, b) => a.at - b.at);
@@ -82,6 +82,25 @@ function dayIsThen(records: AnyRecord[], day: string): string {
   return ` The log of ${day} is then ${of(sum.kcal, goal?.kcal)} kcal and ${of(sum.protein, goal?.protein)} g protein.`;
 }
 
+const USUAL_MEAL = /(?<!\p{L})(?:usual|normal|sædvanlig\p{L}*|plejer)(?!\p{L})/iu, LOGGED = 'logged ';
+/** A meal eaten before, as `to` of an `eat` step: these very logs. */
+export const eatenBefore = (foods: FoodLog[]) => LOGGED + foods.map((f) => f.id).join(' ');
+/** The foods of a meal to eat now: their usual one, a saved one, one eaten before, or foods with amounts. The app counts them, so numbers of the model's own don't get in. */
+function mealParts(records: AnyRecord[], said: string, env: Env): { parts: FoodPart[]; refs?: string } | { why: string } {
+  const ids = said.startsWith(LOGGED) ? said.slice(LOGGED.length).split(' ') : undefined;
+  const slot = !ids && USUAL_MEAL.test(said) ? (namedMeal(said) ?? (/snack|mellemmåltid/iu.test(said) ? 'snack' : undefined)) as Slot | undefined : undefined, usual = slot && usualOf(records, env)[slot];
+  if (slot && !usual) return { why: `no ${slot} is eaten often enough to be the usual one: name the foods` };
+  const refs = ids ?? usual?.refs;
+  if (refs) {
+    const foods = refs.flatMap((id) => records.find((r): r is FoodLog => r.id === id && r.kind === 'food' && !r.deleted) ?? []);
+    return foods.length === refs.length ? { parts: foods.map(partOf), refs: eatenBefore(foods) } : { why: 'that meal is no longer in the log' };
+  }
+  const saved = savedItems(records, 'meal').find((x) => fold(x.name) === fold(said));
+  if (saved?.parts?.length) return { parts: saved.parts };
+  const parts = partsFrom(records, said, env, true);
+  return Array.isArray(parts) ? { parts } : parts;
+}
+
 export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
   const da = env.lang === 'da', t = (en: string, d: string) => (da ? d : en), thing = s.exercise.trim(), at = env.now, tz = env.tz;
   const day = daysIn(s.when, env.today, true)?.[0] ?? env.today;
@@ -120,6 +139,18 @@ export function foodStep(records: AnyRecord[], s: PlanStep, env: Env): Tried {
       const on = !/^(?:no|not|open|nej|ikke|åben)/iu.test(s.to.trim()), a = markComplete(records, day, on, { at: w.at, tz });
       if (!a?.ops) return { why: on ? 'that day is closed already' : 'that day is open already' };
       return { ops: a.ops, label: on ? t(`All food for ${dayIs(day, env)} is logged`, `Al mad for ${dayIs(day, env)} er skrevet ned`) : t(`Food for ${dayIs(day, env)} is open again`, `Mad for ${dayIs(day, env)} er åben igen`), says: dayIsThen(records, day) };
+    }
+    case 'eat': {
+      if (!thing) return { why: 'thing needs a short name for the meal' };
+      const got = mealParts(records, s.to.trim(), env);
+      if ('why' in got) return got;
+      // had that meal already today: this one is a snack
+      const usual = defaultMeal(w.at, tz), meal = foodsOn(records, day).some((f) => f.meal === usual) ? 'snack' : usual;
+      const { parts } = got, made = logMeal({ name: thing, type: 'meal', parts } as FoodItem, { ...w, meal });
+      if ('error' in made) return { why: made.error };
+      const ops = made.action.ops!, sums = `${fmtNum(partKcal(parts, 'kcal'), env.lang)} kcal, ${partKcal(parts, 'protein')} g protein`;
+      return { ops, ...(got.refs ? { made: { to: got.refs } } : {}), label: `${t('Logged', 'Loggede')} ${thing}: ${sums}${day === env.today ? '' : ` (${dayIs(day, env)})`}`,
+        says: ` Counted by the app: ${parts.map((p) => `${p.name} ${amountLabel(p)}, ${n0(p.nutrients.kcal ?? 0)} kcal${p.estimated ? ' (estimate)' : ''}`).join('; ')}. Together ${partKcal(parts, 'kcal')} kcal and ${partKcal(parts, 'protein')} g protein. Once eaten:${then(ops, day)}` };
     }
     case 'save_meal': {
       if (!thing) return { why: 'thing needs a name for the meal' };
@@ -245,21 +276,38 @@ function logOne(it: FoodItem, said: string, w: { at: number; tz: string; dayStar
 const COOKED = /(?<!\p{L})(?:cooked|boiled|fried|baked|roasted|grilled|steamed|kogte?|stegte?|bagte?|grillede?|dampede?)(?!\p{L})/iu, UNCOOKED = /(?<!\p{L})(?:raw|dry|uncooked|rå|tørr?(?:e|et)?)(?!\p{L})/iu;
 const asSaid = (foods: Food[], said: string): Food => [COOKED, UNCOOKED].flatMap((how) => (how.test(said) ? foods.find((f) => how.test(`${f.name} ${f.nameEn ?? ''}`)) ?? [] : []))[0] ?? foods[0];
 
+/** "650 g chicken and rice", when that is a dish in their own log: the numbers it has there, for this much of it. "1 banana" is as much as they had last. */
+function ownDish(records: AnyRecord[], line: string, one: boolean): FoodPart | undefined {
+  const m = /^(\d+(?:[.,]\d+)?)\s*(g|gram|grams|ml)?\s+(?:of\s+)?(\D+)$/iu.exec(line), name = m && fold(m[3]);
+  if (!m || !name || (one ? !!m[2] || num(m[1]) !== 1 : !m[2])) return;
+  const last = records.reduce<FoodLog | undefined>((a, r) => (r.kind === 'food' && !r.deleted && (!a || r.at > a.at) && (fold(r.name) === name || fold(loggedName(r)) === name || fold(loggedName(r, 'da')) === name) ? r : a), undefined);
+  if (!last) return;
+  const basis = m[2]?.toLowerCase() === 'ml' ? 'ml' as const : 'g' as const, had = one ? undefined : last[basis === 'ml' ? 'ml' : 'grams'];
+  if (one) return partOf(last);
+  if (!had) return;
+  const { grams: _g, ml: _m, ...rest } = partOf(last), size = num(m[1]);
+  return { ...rest, portion: { amount: size, unit: basis }, ...(basis === 'ml' ? { ml: size } : { grams: size }), nutrients: Object.fromEntries(Object.entries(last.nutrients).map(([k, v]) => [k, Math.round((v as number) * (size / had) * 10) / 10])) };
+}
+
 /**
  * "400 g minced beef, 1 onion 100 g, 2 dl cream": each found in the food list and worked out there. One that isn't in it
  * comes with its numbers ("naan 120 g = 350 kcal 11 protein") and stays marked as an estimate.
  */
-function partsFrom(records: AnyRecord[], text: string, env: Env): FoodPart[] | { why: string } {
+function partsFrom(records: AnyRecord[], text: string, env: Env, /** only what the app can count itself */ counted = false): FoodPart[] | { why: string } {
   const out: FoodPart[] = [], unsure: string[] = [];
   // "oats 80 g" is read like "80 g oats"
   for (const line of text.split(/[;\n]|,(?!\d)/u).map((x) => x.trim().replace(/^(\D*\p{L}\D*?)\s*[:,]?\s+(\d+(?:[.,]\d+)?\s*(?:g|gram|grams|kg|ml|dl|cl|l|stk|pcs)\.?)$/iu, '$2 $1')).filter((x) => /\p{L}/u.test(x))) {
     const own = /^(.+?)\s*=\s*(\d+(?:[.,]\d+)?)\s*kcal(?:\D+?(\d+(?:[.,]\d+)?)\s*(?:g\s*)?(?:protein|p)?)?/iu.exec(line);
+    if (own && counted) { unsure.push(`"${line}": leave the numbers out, the app counts them`); continue; }
     if (own) {
       const q = /(\d+(?:[.,]\d+)?)\s*(g|ml)(?!\p{L})/iu.exec(own[1]), amount = q ? num(q[1]) : 1, unit = (q?.[2].toLowerCase() ?? 'portion') as 'g' | 'ml' | 'portion';
       out.push({ name: own[1].replace(q?.[0] ?? '', ' ').replace(/\s+/gu, ' ').trim(), dataSource: 'estimate', portion: { amount, unit }, ...(unit === 'g' ? { grams: amount } : unit === 'ml' ? { ml: amount } : {}), estimated: true, nutrients: { kcal: num(own[2]), ...(own[3] ? { protein: num(own[3]) } : {}) } });
       continue;
     }
-    const read = readSurely(line, records, env.now);
+    const dish = counted ? ownDish(records, line, false) : undefined;
+    if (dish) { out.push(dish); continue; }
+    const read = readSurely(line, records, env.now), last = counted && !read.picks.some((x) => x.food && x.qty) ? ownDish(records, line, true) : undefined;
+    if (last) { out.push(last); continue; }
     if (!read.picks.length) { unsure.push(`"${line}" needs an amount and a food`); continue; }
     for (const x of read.picks) {
       // several kinds fit ("minced beef"): the likeliest, and the answer names it, so a wrong one is said again by its name
@@ -267,7 +315,7 @@ function partsFrom(records: AnyRecord[], text: string, env: Env): FoodPart[] | {
       if (p.food && p.qty) {
         const r = foodRecord({ food: p.food, qty: p.qty, estimated: p.estimated || !!x.problem } as LogItem, { at: 0, tz: 'UTC' });
         if ('error' in r) unsure.push(r.error); else out.push(partOf(r.record as unknown as FoodLog));
-      } else unsure.push(p.problem === 'needsGrams' ? `"${line}" needs grams or ml` : `"${line}" is not in the food list: write it with its numbers, "${line} = 250 kcal 12 protein"`);
+      } else unsure.push(p.problem === 'needsGrams' ? `"${line}" needs grams or ml` : `"${line}" is not in the food list: ${counted ? 'use the plain foods it is made of, or another one' : `write it with its numbers, "${line} = 250 kcal 12 protein"`}`);
     }
   }
   return unsure.length ? { why: unsure.join('. ') } : out.length ? out : { why: 'to needs the foods with their amounts' };
