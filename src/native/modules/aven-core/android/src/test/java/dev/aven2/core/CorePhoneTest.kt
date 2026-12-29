@@ -310,6 +310,20 @@ class CorePhoneTest {
     tapOn("a", "In an hour"); ask(); assertEquals(0, alarms().size); wake(at(60)); assertNull(card("a"))
   }
 
+  @Test fun `in an hour, taken in by Aven, comes once and can be deleted there`() {
+    val five = at(10); ask(asks("a", five)); wake(five); tapOn("a", "In an hour"); val six = at(60)
+    val wait = provider.call("later", null, null)!!.getString("json")!!.let { JSONArray(it) }.getJSONObject(0); assertEquals(six.toString(), wait.getString("at"))
+    fun takes(vararg list: JSONObject) { provider.call("asked", JSONObject().put("lang", "en").put("list", JSONArray(list.toList())).put("took", JSONArray().put(wait.getString("id"))).toString(), null); settle() }
+    takes(asks("a", six)); assertEquals(listOf(ms(six)), alarms().map { it.triggerAtTime }); assertEquals("[]", provider.call("later", null, null)!!.getString("json"))
+    wake(six); assertNotNull(card("a")); tapOn("a", "Done"); call("look"); assertNull("once", card("a")); assertEquals(0, alarms().size)
+  }
+
+  @Test fun `a reminder stands aside while the phone's clock is asked, and is on the minute again after`() {
+    val then = at(30); ask(asks("a", then)); assertNotNull(alarms().single().alarmClockInfo)
+    provider.call("aside", "1", null); settle(); assertEquals(ms(then), alarms().single().triggerAtTime); assertNull(alarms().single().alarmClockInfo)
+    provider.call("aside", "0", null); settle(); assertEquals(ms(then), alarms().single().triggerAtTime); assertNotNull(alarms().single().alarmClockInfo)
+  }
+
   @Test fun `made 6 instead of 5, it comes at 6, and the card that is up goes`() {
     val five = at(10); val six = at(70)
     ask(asks("a", five)); ask(asks("a", six)); wake(five); assertNull(card("a")); wake(six); assertNotNull(card("a"))

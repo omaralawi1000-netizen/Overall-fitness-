@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { coachChat, type Kept } from '../../src/coach/chat';
 import type { Engine } from '../../src/engine/engine';
 import type { NewRecord } from '../../src/engine/plan';
+import { reminders, takeIn } from '../../src/engine/reminders';
 import { clock, fresh, TZ } from '../engine/helpers';
 import { fakePhone } from './fake-phone';
 
@@ -161,5 +162,14 @@ describe('what stands, changed and deleted', () => {
     }
   });
   it.each([['18:10', 'wake me at 7', '7:00 Aven'], ['05:30', 'wake me at 7', '7:00 Aven'], ['12:10', 'wake me at 2', '14:00 Aven'], ['12:10', 'wake me at 8', '8:00 Aven']])('%s, %s', async (now, text, alarm) => { const phone = fakePhone(), t = await talk({ phone, now: at('2026-12-22', now) }); await t.say(text); expect(phone.alarms).toEqual([alarm]); });
+  it('put off an hour on its notification: on the list, movable, deletable, and an every-day one keeps its time', async () => {
+    const t = await talk(); await t.say('remind me to buy skyr at 14:30'); await t.say('remind me to take 2 pills every day at 14:30');
+    const ids = t.e.allRecords().flatMap((r) => (r.kind === 'reminder' ? [r.id] : [])), waits = [{ id: `${ids[0]}@more:2026-12-22T15:31`, at: '2026-12-22T15:31', title: 'Buy skyr' }, { id: `${ids[1]}@more:2026-12-22T15:32`, at: '2026-12-22T15:32', title: '' }, { id: 'gone@more:x', at: '2026-12-22T15:32', title: '' }];
+    const ops = takeIn(t.e.allRecords(), waits); expect(ops).toHaveLength(2);
+    await t.e.commit({ type: 'reminder.later', label: 'Reminder put off', source: 'system', ops }); expect(takeIn(t.e.allRecords(), waits)).toEqual([]);
+    expect((await t.say('what reminders do I have')).text).toBe('Take 2 pills: every day at 14:30\nBuy skyr: today at 15:31\nTake 2 pills: today at 15:32');
+    expect(reminders(t.e.allRecords(), { now: at('2026-12-22', '14:35'), tz: TZ }).filter((r) => r.at?.startsWith('2026-12-22')).map((r) => r.at!.slice(11))).toEqual(['14:30', '15:31', '15:32']);
+    expect((await t.say('delete the skyr reminder')).did).toEqual(['Reminder off: buy skyr']); expect((await t.say('undo')).did[0]).toMatch(/undid/u); expect((await t.say('move the skyr reminder to 5 pm')).did).toEqual(['Reminder: buy skyr, today at 17:00']);
+  });
   it('a reminder without a time is asked for it', async () => { const t = await talk(); expect((await t.say('remind me to buy skyr')).text).toBe('When?'); expect((await t.say('at 9 pm')).did).toEqual(['Reminder: buy skyr, today at 21:00']); expect((await t.say('remind me why I do this')).text).not.toBe('When?'); });
 });

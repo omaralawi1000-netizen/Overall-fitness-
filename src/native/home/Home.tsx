@@ -186,7 +186,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   const confirmAlarm = (before: number | undefined, look = 0) => {
     alarmLook.current = setTimeout(() => {
       alarmLook.current = undefined;
-      const now = nextAlarm(), there = now !== undefined && now !== before, last = look === ALARM_LOOKS.length - 1;
+      const now = nextAlarm(), there = now !== undefined && now !== before && now <= (asked.current ?? now), last = look === ALARM_LOOKS.length - 1;
       if (there || last) asked.current = undefined;
       const pill = latest.current()?.moments.at(-1)?.pill;
       // the night's pill says it itself, unless it has something else to say first

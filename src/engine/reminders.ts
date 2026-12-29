@@ -3,6 +3,7 @@
  * said by the phone's own part with Aven closed (src/native/modules/aven-core, Asked.kt). The reminder to train is reminder.ts.
  */
 import type { Activity, ActivityType, AnyRecord, Reminder, Session, Settings } from './model';
+import type { NewRecord, Op } from './plan';
 import { addDays, dayKeyAt, wallClock, weekdayOf } from './time';
 import { type PlannedItem, weekPlan } from './week';
 
@@ -61,6 +62,19 @@ export const nextOf = (records: AnyRecord[], r: Reminder, o: { now: number; tz: 
 const waits = (records: AnyRecord[], r: Reminder) => r.after?.what === 'workout' && (!!r.after.every || !records.some((s) => s.kind === 'session' && !s.deleted && s.state === 'finished' && (s.endedAt ?? 0) > r.createdAt));
 /** Still to come: one that has been said is over. */
 export const alive = (records: AnyRecord[], o: { now: number; tz: string }): Reminder[] => standing(records).filter((r) => !!r.days || !!r.after?.every || waits(records, r) || !!nextOf(records, r, o));
+
+/** "In an hour", tapped on the notification: which reminder ("rm1@more:..."), and when it comes now. */
+export interface PutOff { id: string; at: string; title: string }
+/** Those on the list like any other, so they can be seen, moved and deleted. One that comes back every week keeps its time, and gets one beside it. */
+export function takeIn(records: AnyRecord[], waits: PutOff[]): Op[] {
+  return waits.flatMap(({ id, at }): Op[] => {
+    const r = standing(records).find((x) => x.id === id.split('@')[0]);
+    if (!r) return [];
+    if (!r.days && !r.after?.every) return r.when === at && !r.after ? [] : [{ op: 'update', id: r.id, set: { when: at, after: null } }];
+    const own = `${r.id}+${at}`;
+    return records.some((x) => x.id === own) ? [] : [{ op: 'create', record: { id: own, kind: 'reminder', text: r.text, when: at } as NewRecord }];
+  });
+}
 
 const title = (t: string) => t.trim().replace(/^\p{L}/u, (x) => x.toUpperCase());
 /** Everything the phone is to say, soonest first. */

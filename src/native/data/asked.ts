@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import type { Engine } from '../../engine/engine';
 import { follow } from '../../engine/phone';
-import { reminders } from '../../engine/reminders';
+import { reminders, takeIn } from '../../engine/reminders';
 import { deviceTz } from '../../engine/time';
 import { APP_LANG } from '../lang';
 import * as core from '../modules/aven-core';
@@ -20,20 +20,31 @@ const WAIT_MS = 600;
 /** At the app's root, once. */
 export function useAsked() {
   useEffect(() => {
-    let gone = false, told = '', e: Engine | null = null, stop: (() => void) | undefined, soon: ReturnType<typeof setTimeout> | undefined;
-    const tell = () => {
+    let gone = false, told = '', busy = false, again = false, e: Engine | null = null, stop: (() => void) | undefined, soon: ReturnType<typeof setTimeout> | undefined;
+    const taken = new Set<string>();
+    const tell = async (opened: Engine) => {
+      // put off with "In an hour": on Aven's own list from here, and off the phone's
+      const waits = (await core.later()).filter((w) => !taken.has(w.id)), ops = takeIn(opened.allRecords(), waits);
+      if (ops.length) await opened.commit({ type: 'reminder.later', label: APP_LANG === 'da' ? 'Påmindelse udskudt' : 'Reminder put off', source: 'system', ops });
+      for (const w of waits) taken.add(w.id);
+      if (gone) return;
+      const list = reminders(opened.allRecords(), { now: Date.now(), tz: deviceTz() }), text = JSON.stringify(list);
+      if (text === told && !waits.length) return;
+      told = text;
+      await core.asked({ lang: APP_LANG, list, took: [...taken] });
+    };
+    const run = () => {
       clearTimeout(soon); soon = undefined;
       if (gone || !e) return;
       void follow(e).catch((why: unknown) => noteProblem('live-workout', why));
       if (!core.available) return;
-      const list = reminders(e.allRecords(), { now: Date.now(), tz: deviceTz() }), text = JSON.stringify(list);
-      if (text === told) return;
-      told = text;
-      core.asked({ lang: APP_LANG, list }).catch((why: unknown) => { told = ''; noteProblem('live-workout', why); });
+      if (busy) { again = true; return; }
+      busy = true;
+      void tell(e).catch((why: unknown) => { told = ''; noteProblem('live-workout', why); }).finally(() => { busy = false; if (again) { again = false; run(); } });
     };
-    void appEngine().then((opened) => { if (gone) return; e = opened; stop = opened.subscribe(() => { soon ??= setTimeout(tell, WAIT_MS); }); tell(); }, () => {}); // liveWorkout.ts writes that one down
+    void appEngine().then((opened) => { if (gone) return; e = opened; stop = opened.subscribe(() => { soon ??= setTimeout(run, WAIT_MS); }); run(); }, () => {}); // liveWorkout.ts writes that one down
     // the timer stands still behind other apps, so what is waiting goes at once; back in Aven it may be another day
-    const front = AppState.addEventListener('change', (s) => { if (s === 'active' || soon) tell(); });
-    return () => { gone = true; clearTimeout(soon); stop?.(); front.remove(); };
+    const front = AppState.addEventListener('change', (s) => { if (s === 'active' || soon) run(); }), taps = core.onSaved(run);
+    return () => { gone = true; clearTimeout(soon); stop?.(); front.remove(); taps.remove(); };
   }, []);
 }
