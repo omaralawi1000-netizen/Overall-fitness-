@@ -10,8 +10,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** For the pop-up below: how far the wheel goes, in tenths; the decimal mark; what he weighed, how many days ago, oldest first; and which of those it is held up against, with the words for it (%: by how much). */
-class WeighTold(val least: Int, val most: Int, val mark: Char, val was: FloatArray, val ago: FloatArray, val against: List<Against>) {
+/** For the pop-up below: how far the wheel goes, in tenths; the decimal mark; what he weighed, how many days ago, oldest first; and which of those it is held up against, with the words for it (%: by how much); and what already stands, in tenths, on the day a weigh-in goes on now (that can be a new day while Home is still on yesterday; nothing: -1). */
+class WeighTold(val least: Int, val most: Int, val mark: Char, val was: FloatArray, val ago: FloatArray, val against: List<Against>, val done: Int) {
   class Against(val i: Int, val down: String, val up: String, val same: String)
   /** 819 is "81.9". */
   fun say(tenths: Int) = "${tenths / 10}$mark${tenths % 10}"

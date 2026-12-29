@@ -268,6 +268,8 @@ export interface HealthDay extends Envelope {
   sleepMin?: number; deepMin?: number; remMin?: number; lightMin?: number; awakeMin?: number; sleepStart?: number; sleepEnd?: number;
   /** `sleepMin` is what the person said this night was (`logSleep`): nothing measured takes its place (src/health/sleep.ts) */
   sleepSaid?: true;
+  /** what old Aven had for the night before the person said how long it was: back again when they take that away */
+  sleepWas?: { sleepMin: number; sleepStart?: number; sleepEnd?: number };
   /** minutes of nap they said they took on this day, on top of the night */
   napOwnMin?: number;
   /** the day's step count at each time it was read: [minutes after midnight, steps]. Samsung gives no steps by the hour */

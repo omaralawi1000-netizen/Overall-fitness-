@@ -15,6 +15,9 @@ import { startSession } from '../../src/engine/workout';
 import { addRecipe, itemFood } from '../../src/food/items';
 import { foodRecord } from '../../src/food/log';
 import { planWatch, watchAction, type WatchRead } from '../../src/health/watch';
+import { homeOf } from '../../src/home/home';
+import { readDay } from '../../src/home/today';
+import { toldOf, type TrendTold } from '../../src/home/told';
 import { pressOf } from '../../src/home/small';
 import { planned } from '../../src/progress/planned';
 import { readTraining } from '../../src/progress/read';
@@ -221,4 +224,24 @@ it('finishing a workout reads each earlier one once, with the same answer', () =
   const watched = new Proxy(records, { get: (t, k) => { if (k === 'filter' || k === Symbol.iterator) read++; const v = Reflect.get(t, k); return typeof v === 'function' ? v.bind(t) : v; } });
   expect(summarize(watched, 'w159', 3_600_000)).toMatchObject({ headline: { key: 'biggest' }, volumeKg: 13 * 480, vsLast: { volumeKg: 12 * 480, sets: 12 } });
   expect(read).toBeLessThan(60);
+});
+
+it('a night they typed goes, and the one from old Aven stands there again', async () => {
+  const { e, c } = await fresh(), day = '2026-11-02', at = c.now(), sleepStart = Date.parse('2026-11-01T23:10:00+01:00'), sleepEnd = Date.parse('2026-11-02T06:40:00+01:00');
+  await e.commit({ type: 'seed', label: 'x', source: 'import', ops: [{ op: 'create', record: { id: `health:${day}`, kind: 'healthDay', day, at, tz: TZ, steps: 9000, sleepMin: 431, sleepStart, sleepEnd } }] } as never);
+  const say = async (minutes: number | null) => { const r = logSleep({ records: e.allRecords(), now: c.now(), tz: TZ, lang: 'en' } as never, { minutes, day }); if (!r.ok) throw Error(r.why); await e.commit(r.action as never); return e.get<'healthDay'>(`health:${day}`)!; };
+  expect(await say(480)).toMatchObject({ sleepMin: 480, sleepSaid: true, sleepWas: { sleepMin: 431, sleepStart, sleepEnd } });
+  expect(await say(300)).toMatchObject({ sleepMin: 300, sleepWas: { sleepMin: 431 } });
+  const back = await say(null);
+  expect(back).toMatchObject({ steps: 9000, sleepMin: 431, sleepStart, sleepEnd }); expect(back.sleepSaid ?? back.sleepWas).toBeUndefined();
+  e.close();
+});
+it('between the start of a new day and five, Home knows that nothing was weighed on it yet', () => {
+  const rec = (id: string, day: string, kg: number, t: string) => ({ id, kind: 'bodyweight', day, kg, at: Date.parse(t), tz: TZ }), said = (records: object[]) => {
+    const d = readDay([{ id: 'settings', kind: 'settings', dayStartHour: 4, units: { weight: 'kg' }, targets: {} }, ...records] as never, { now: Date.parse('2026-11-03T04:30:00+01:00'), tz: TZ, lang: 'en' });
+    return (toldOf(homeOf(d), d).widgets.weight as TrendTold).weigh!;
+  };
+  const yesterday = rec('a', '2026-11-02', 81.4, '2026-11-02T07:00:00+01:00');
+  expect(said([yesterday])).toMatchObject({ was: [81.4] }); expect(said([yesterday]).done).toBeUndefined();
+  expect(said([yesterday, rec('b', '2026-11-03', 81.4, '2026-11-03T04:20:00+01:00')]).done).toBe(81.4);
 });

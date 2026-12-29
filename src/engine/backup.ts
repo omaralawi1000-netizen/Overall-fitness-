@@ -259,7 +259,7 @@ function fileWins(r: AnyRecord, cur: AnyRecord, s: Sides): boolean {
   return (mine === 'copy' && theirs === 'own') || r.updatedAt > cur.updatedAt;
 }
 
-const NIGHT = ['sleepSaid', 'sleepMin', 'sleepStart', 'sleepEnd'] as const, NAP = ['napOwnMin'] as const;
+const NIGHT = ['sleepSaid', 'sleepMin', 'sleepStart', 'sleepEnd', 'sleepWas'] as const, NAP = ['napOwnMin'] as const;
 /**
  * A day's steps and its night are one record, but two things: a night (or a nap) somebody typed on one phone stays beside
  * the newer steps of the other, unless it was typed there too or taken away there (Codex, 29 Dec).

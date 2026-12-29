@@ -174,7 +174,7 @@ export function checkRecord(r: unknown): string | null {
       for (const k of ['steps', 'activeKcal', 'totalKcal', 'distanceM', 'floors', 'restHr', 'hrv', 'spo2', 'respRate', 'vo2max', 'weightKg', 'bodyFat', 'leanKg', 'bmr', 'sleepMin', 'deepMin', 'remMin', 'lightMin', 'awakeMin', 'sleepStart', 'sleepEnd', 'napOwnMin'])
         if (o[k] !== undefined && !number(o[k])) return 'bad health reading';
       if (o.stepsAt !== undefined && !(Array.isArray(o.stepsAt) && o.stepsAt.every((v) => Array.isArray(v) && v.length === 2 && v.every(number)))) return 'bad step readings';
-      if (o.sleepSaid !== undefined && o.sleepSaid !== true) return 'bad health reading';
+      if ((o.sleepSaid !== undefined && o.sleepSaid !== true) || (o.sleepWas !== undefined && !(numbers(o.sleepWas) && number((o.sleepWas as { sleepMin?: unknown }).sleepMin)))) return 'bad health reading';
       break;
     case 'activity': if (!optional(o, ['durationSec'], number) || !string(o.type) || (o.notSame !== undefined && !strings(o.notSame))) return 'bad activity'; break;
   }

@@ -171,7 +171,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   }
   private fun again() { val d = had; had = ""; set(stage.frame, d) }
   /** Today's own number once more is nothing new. */
-  private fun weighed(v: Int): String? { widgets.weigh.told?.let { if (it.ago.last() == 0f && (it.was.last() * 10).roundToInt() == v) return null }; just = v; justAt = last; again(); return "weigh:${v / 10}.${v % 10}" }
+  private fun weighed(v: Int): String? { widgets.weigh.told?.let { if (it.done == v) return null }; just = v; justAt = last; again(); return "weigh:${v / 10}.${v % 10}" }
 
   /** Longer stretches of time for the page that is open (docs/native-app.md, "What Home is told"); nothing: it has none. */
   fun far(id: String, o: JSONObject?) {

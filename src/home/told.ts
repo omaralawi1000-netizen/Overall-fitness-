@@ -3,7 +3,7 @@
  * show with the page it opens into, as plain data with each word and number ready to draw. The home knows no records and
  * no rules. Nothing here is made up: what nobody measured or logged is left out or said to be missing, never a zero.
  */
-import type { HealthDay } from '../engine/model';
+import type { Bodyweight, HealthDay } from '../engine/model';
 import { targetsOn } from '../engine/target-days';
 import { addDays, diffDays, weekdayOf } from '../engine/time';
 import { weightTrend } from '../engine/bodyweight';
@@ -38,7 +38,7 @@ export interface BarsTold extends Base { value: string; unit: string; unitMore?:
 /** Something read now and then: [days ago, value], over `span` days. `least`: the smallest difference that fills the graph. */
 export interface TrendTold extends Base { value: string; unit: string; change: string; since: string; first: string; dates: string[]; span: number; least: number; points: [number, number][]; weigh?: WeighTold }
 /** For the small pop-up where he scrolls to what he weighs now, all in his own unit: how far it goes, the decimal mark, what each of the points was. against: which of them it is held up against while he scrolls, and how that is said (%: by how much; a new line where it may break). */
-export interface WeighTold { least: number; most: number; mark: string; was: number[]; against: { i: number; down: string; up: string; same: string }[] }
+export interface WeighTold { least: number; most: number; mark: string; was: number[]; /** what already stands on the day a weigh-in goes on now: from the day's start until five that is a new day, while Home is on yesterday */ done?: number; against: { i: number; down: string; up: string; same: string }[] }
 export interface NightTold extends Base { value: string; pre: string; more: string; than: string; from: string; until: string; to: string; /** REM, light, deep */ kinds: [string, string][]; /** 0 awake, 1 light, 2 REM, 3 deep; minutes */ stages: [number, number][] }
 export interface FoodTold extends Base { value: string; unit: string; unitMore?: string; next: string; about: string; sub: string; much: number; macros: { name: string; n: string; of: string; much: number }[]; meals: { name: string; what: string; kcal: string; eaten: boolean }[] }
 export interface WeekTold extends Base { value: string; short: string; unit: string; sub: string; days: { figure: string; day: string; name: string; when: string; /** where the whole weekday has no room */ brief?: string; about: string; state: 'done' | 'now' | ''; off: number }[] }
@@ -159,7 +159,8 @@ function weigh(d: Day, shown: string[], kg: (day: string) => number): WeighTold 
   const { L } = d, own = (x: number) => Math.round(kgToDisplay(x, d.unit) * 10) / 10, ago = shown.map((x) => diffDays(d.key, x)), since = (i: number) => shortDate(d, shown[i]);
   const week = ago.reduce((a, n, i) => (n >= 5 && n <= 10 && (a < 0 || Math.abs(n - 7) <= Math.abs(ago[a] - 7)) ? i : a), -1), before = ago.reduce((a, n, i) => (n > 0 ? i : a), -1), near = week < 0 ? before : week;
   const said = (i: number, now: string, then: string) => ({ i, down: L(`Down %\n${now}`, `% ned\n${now}`), up: L(`Up %\n${now}`, `% op\n${now}`), same: L(`Same as ${then}`, `Samme som ${then}`) });
-  return { least: Math.ceil(kgToDisplay(30, d.unit) * 10) / 10, most: Math.floor(kgToDisplay(300, d.unit) * 10) / 10, mark: L('.', ','), was: shown.map((x) => own(kg(x))), against: [
+  const at = d.records.filter((r): r is Bodyweight => r.kind === 'bodyweight' && r.day === d.cal).sort((a, b) => a.at - b.at).at(-1);
+  return { least: Math.ceil(kgToDisplay(30, d.unit) * 10) / 10, most: Math.floor(kgToDisplay(300, d.unit) * 10) / 10, mark: L('.', ','), was: shown.map((x) => own(kg(x))), ...(at ? { done: own(at.kg) } : {}), against: [
     ...(near < 0 ? [] : [near === week ? said(near, L('this week', 'på en uge'), L('last week', 'for en uge siden')) : said(near, L(`since ${since(near)}`, `siden ${since(near)}`), since(near))]),
     ...(near > 0 && ago[0] >= 18 ? [ago[0] >= 25 && ago[0] < 28 ? said(0, L('in four weeks', 'på fire uger'), L('four weeks ago', 'for fire uger siden')) : said(0, L(`since ${since(0)}`, `siden ${since(0)}`), since(0))] : [])] };
 }
