@@ -1,5 +1,14 @@
 # Progress
 
+## Session: the OnePlus's sixteen finds (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
+Everything the round on `62997989` found, looked for as families and not only as the sentences. Steps 65 to 68 in `docs/native-app.md`.
+- **Most lines were good enough all along:** the app asked for the key before it tried (`canAnswerLocally` must know every line the phone can answer).
+- **"My usual breakfast" was yesterday's** when nothing was usual. Now it logs only a meal he mostly has, else it says so.
+- **A no to a meal can be taken back** on any day, under the suggested meals where he adds food.
+- **Finish is on the lock screen** the moment the last set is done. Decided by Claude: same card, same place as Done.
+- **New on GitHub's phone:** a calendar made up there (add, move, undo, delete, checked in the calendar itself), a reminder on the locked phone with "In an hour", an alarm behind a reminder, and Done and Finish from the lock screen with the number pad open.
+- **Next:** GitHub's phone, then the OnePlus.
+
 ## Session: three meals to pick from (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
 The first step of `docs/learning.md`. Where he adds food, up to three whole meals he usually has there stand on top. A tap opens one with its foods and amounts ready to change, one button logs it; there it also says why, and "Not any more" and "Never" take it away, all with Undo. The foods he has at that meal come first in the list under them. Home's button and "my usual breakfast" count by the same rule.
 - **On made-up people, with the app's own code:** the right one is among the three 44 of 100 times (Home's button before: 11), and Home names a wrong one 3 times instead of 17.

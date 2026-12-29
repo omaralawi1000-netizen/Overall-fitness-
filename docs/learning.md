@@ -139,6 +139,7 @@ All built, each with its own rule. Only the first two can be seen by him, and no
 | things he told the Coach | at once | `MemoryCard`, `docs/COACH.md` §1 |
 | his words | his own at once, an everyday word the second time | `src/coach/learned-words.ts` |
 | three meals to pick from, and the one on Home's button | last time and most often; by name at 5 of the last 6, the very same foods at 4 of them | `src/home/usual.ts` |
+| "my usual breakfast", said to the Coach | nearly the same foods in at least a third of the last 21; else nothing is logged and it says so. Never yesterday's just because it was the last | `src/home/usual.ts` |
 | usual foods, in the same order at breakfast and dinner | often, half after 30 days | `src/food/recent.ts` |
 | usual amount | 3 times in 120 days, most of them close | `src/food/recent.ts` |
 | which food a word means | logged 3 times | `src/food/sure.ts` |

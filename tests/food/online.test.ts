@@ -133,6 +133,12 @@ describe('your usual foods', () => {
     expect(logOnlyFoods(u)[0]).toMatchObject({ name: 'Zyxo proteinchips', source: 'product', barcode: '5700000000017', per100: { kcal: 539.3, protein: 6 } });
   });
 
+  it('the foods of the meal he adds to stand first, the rest after them', () => {
+    const at = [...recs, log('e', day - 9 * 86_400_000, { name: 'Banan', foodRef: 'dtu:1', grams: 120, meal: 'snack', nutrients: { kcal: 110 } })];
+    expect(usualFoods(at, day, 200, 'snack').map((x) => x.food.id)).toEqual(['dtu:1', 'dtu:1693', 'off:5700000000017']);
+    expect(usualFoods(at, day, 200, 'breakfast').map((x) => x.food.id)).toEqual(['dtu:1693', 'off:5700000000017', 'dtu:1']);
+  });
+
   it('finds a food looked up online once, offline, and puts your usual ones first', () => {
     const u = usualFoods(recs, day);
     expect(searchFoods('zyxo', { extra: logOnlyFoods(u) })[0].food.id).toBe('off:5700000000017');
