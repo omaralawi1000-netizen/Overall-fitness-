@@ -17,7 +17,7 @@ export const CHAT_WORDS = {
     did: 'Done', undo: 'Undo', undone: 'Undone', undoChanged: 'You changed that since, so your change is kept. Edit it there if you want it back.', undoFailed: "Couldn't undo it. Try again.", apply: 'Apply', more: 'More', good: 'Good answer', bad: 'Bad answer',
     whyP: 'What was wrong? (optional)', thanks: 'Saved. It becomes a test case.', thanksUp: 'Thanks.', retry: 'Try again', noKey: 'Add your Claude key first.',
     fbS: '{n} · {d} thumbs-down · {x} not sent yet', r1: '1 rating', rN: '{n} ratings', fbNone: 'No ratings yet', spendS: '${u} · {n} answers', spend1: '${u} · 1 answer', exported: 'Saved {n} ratings to a file.',
-    skipIt: 'Skip this one', justStart: 'Just start, the rest later', several: 'Pick one or more', putIn: 'Put it in', meeting: 'Getting to know you', phPick: 'Or write it yourself…', phType: 'Type your answer…',
+    skipIt: 'Skip this one', noneOf: 'None of these', justStart: 'Just start, the rest later', several: 'Pick one or more', putIn: 'Put it in', meeting: 'Getting to know you', phPick: 'Or write it yourself…', phType: 'Type your answer…',
     send: 'Send', cleared: 'New conversation started.', failedApply: "That change couldn't be made.", waitFirst: 'Wait for the answer first.',
     openFailed: "Your data couldn't be opened. Close the app and open it again.",
   },
@@ -32,7 +32,7 @@ export const CHAT_WORDS = {
     did: 'Gjort', undo: 'Fortryd', undone: 'Fortrudt', undoChanged: 'Du har ændret det siden, så din ændring bliver. Ret det der, hvis du vil have det tilbage.', undoFailed: 'Det kunne ikke fortrydes. Prøv igen.', apply: 'Anvend', more: 'Mere', good: 'Godt svar', bad: 'Dårligt svar',
     whyP: 'Hvad var galt? (valgfrit)', thanks: 'Gemt. Det bliver en testcase.', thanksUp: 'Tak.', retry: 'Prøv igen', noKey: 'Tilføj din Claude-nøgle først.',
     fbS: '{n} · {d} tommel ned · {x} ikke sendt endnu', r1: '1 vurdering', rN: '{n} vurderinger', fbNone: 'Ingen vurderinger endnu', spendS: '${u} · {n} svar', spend1: '${u} · 1 svar', exported: '{n} vurderinger gemt i en fil.',
-    skipIt: 'Spring den over', justStart: 'Bare gå i gang, resten senere', several: 'Vælg en eller flere', putIn: 'Læg den ind', meeting: 'Vi lærer hinanden at kende', phPick: 'Eller skriv selv…', phType: 'Skriv dit svar…',
+    skipIt: 'Spring den over', noneOf: 'Ingen af dem', justStart: 'Bare gå i gang, resten senere', several: 'Vælg en eller flere', putIn: 'Læg den ind', meeting: 'Vi lærer hinanden at kende', phPick: 'Eller skriv selv…', phType: 'Skriv dit svar…',
     send: 'Send', cleared: 'Ny samtale startet.', failedApply: 'Den ændring kunne ikke laves.', waitFirst: 'Vent på svaret først.',
     openFailed: 'Dataene kunne ikke åbnes. Luk appen og åbn den igen.',
   },
@@ -65,6 +65,12 @@ const thousands = (text: string, lang: 'en' | 'da') => text.replace(/\d[\d.,]*(?
 /** The Coach's words as the phone shows them: calories as every screen writes them, and a number never parted from what it counts ("75 kg / × 8", OnePlus, 28 Dec). */
 export const asShown = (text: string, lang: 'en' | 'da') => thousands(text, lang).replace(/(\d) (?=\p{Ll}|×)/gu, '$1\u00a0').replace(/(?<=(?:\d|kg|lb|bodyweight|kropsvægt)[ \u00a0]?)[ \u00a0]× (?=\d)/gu, '\u00a0×\u00a0').replace(/(\d[ \u00a0]×) (?=\p{L})/gu, '$1\u00a0')
   .replace(/ → (?=\S)/gu, '\u00a0→\u00a0').replace(/\((about|ca\.) (?=\d)/gu, '($1\u00a0');
+
+/** The phone's question and what can be the answer, apart: “Which cola was it?” with its list, which the native chat draws as buttons. */
+export const choicesIn = (text: string): { text: string; choices: string[] } => {
+  const lines = text.split('\n'), choices = lines.flatMap((x) => /^\d\. (.+)$/u.exec(x)?.[1] ?? []);
+  return choices.length > 1 ? { text: lines.filter((x) => !/^\d\. /u.test(x)).join('\n').trim(), choices } : { text, choices: [] };
+};
 
 const DOT = '\u00a0· ', parted = (text: string) => text.split(/[ \u00a0]· /u);
 /** "a · b · c", with a new line in the place of the dots in `gone` (ui/Dotted.tsx). */

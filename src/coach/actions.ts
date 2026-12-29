@@ -16,7 +16,7 @@ import { fixWater, fixWeight, type Logged } from '../engine/log';
 import { activityWords, fixActivity, logActivity, type ActivityDetails } from '../engine/logActivity';
 import type { Activity, ActivityType, AnyRecord, Bodyweight, FoodLog, MemoryCard, MemoryTopic, Plan, Portion, QuietCheckInTopic, Routine, Settings, Source, Water } from '../engine/model';
 import { itemFoods } from '../food/items';
-import { asLogged, foodRecord, measure, mlOf, scale, type Quantity } from '../food/log';
+import { asLogged, foodRecord, measure, mlOf, mlPerGram, scale, type Quantity } from '../food/log';
 import { foodById, plainName, receiptName } from '../food/library';
 import { fatFits, saidFat, searchFoods } from '../food/search';
 import { logOnlyFoods, usualFoods } from '../food/recent';
@@ -665,7 +665,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const unit = !p.unit || (count(p.unit) && count(f.portion.unit)) ? f.portion.unit : p.unit;
       if (unit === 'other') return { ok: false, reason: `that entry is in ${f.portion.unit}, not in that unit` };
       const known = f.foodRef ? foodById(f.foodRef) ?? itemFoods(o.records).find((x) => x.id === f.foodRef) : undefined;
-      const base = unit === f.portion.unit ? f.portion.amount : unit === 'g' ? f.grams : unit === 'ml' ? mlOf(f, known) : undefined;
+      const base = unit === f.portion.unit ? f.portion.amount : unit === 'g' ? f.grams : unit === 'ml' ? mlOf(f, known) ?? (known && f.grams ? f.grams * (mlPerGram(known) ?? 1 / (known.density ?? NaN)) : undefined) : undefined;
       if (!base || base <= 0) return { ok: false, reason: `that entry is in ${f.portion.unit}, not ${unit}` };
       if (p.amount === base) return { ok: false, reason: `that entry is already ${p.amount} ${unit}` };
       const k = p.amount / base;
@@ -675,14 +675,16 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const nutrients: Record<string, number> = known && had ? { ...scale(asLogged(known, f).per100, had * k) }
         : Object.fromEntries(Object.entries(f.nutrients).map(([n, v]) => [n, n === 'kcal' || n === 'sodium' ? Math.round((v as number) * k) : r1((v as number) * k)]));
       // the entry keeps its own unit (1 portion of 200 g said as 300 g is 1.5 portions), so a button in portions still means portions
-      const amount = unit === f.portion.unit ? p.amount : Math.round(f.portion.amount * k * 100) / 100;
+      // grams said of what was logged in ml: it is in grams from now on, and the receipt says what was there (OnePlus, 29 Dec: "309 → 250 g")
+      const plain = (u: string) => u === 'g' || u === 'ml', turned = unit !== f.portion.unit && plain(unit) && plain(f.portion.unit), ml = mlOf(f, known);
+      const amount = unit === f.portion.unit || turned ? p.amount : Math.round(f.portion.amount * k * 100) / 100;
       if (amount <= 0) return { ok: false, reason: `${p.amount} ${unit} is less than a hundredth of that ${f.portion.unit}` };
       const reason = foodLimits(amount, f.portion.unit, nutrients.kcal, nutrients.protein, f.portion.unit === 'piece' ? 100 : 20); // "no, 50 pistachios"
       if (reason) return { ok: false, reason };
-      const portion = { ...f.portion, amount };
+      const portion = { ...f.portion, amount, ...(turned ? { unit } : {}) };
       if (portion.recipeYield) portion.label = recipeShareLabel(amount, portion.recipeYield, da);
       const set = { ...(f !== entry ? { name: f.name, foodRef: f.foodRef, estimated: true } : {}), portion, nutrients, ...(f.grams !== undefined ? { grams: r1(f.grams * k) } : {}), ...(f.ml !== undefined ? { ml: r1(f.ml * k) } : {}) };
-      return ok(false, `${da ? 'rettede' : 'changed'} ${shownName(f, da)} ${fmt(base)} → ${fmt(p.amount)}${unit === 'portion' && isItself(f, da) ? '' : ` ${unitWord(unit, p.amount, da)}`}`, [{ op: 'update', id: f.id, ifRev: f.rev, set }]);
+      return ok(false, `${da ? 'rettede' : 'changed'} ${shownName(f, da)} ${turned ? `${fmt(f.portion.amount)} ${f.portion.unit}` : unit === 'g' && ml && !plain(f.portion.unit) ? `${fmt(ml)} ml` : fmt(base)} → ${fmt(p.amount)}${unit === 'portion' && isItself(f, da) ? '' : ` ${unitWord(unit, p.amount, da)}`}`, [{ op: 'update', id: f.id, ifRev: f.rev, set }]);
     }
   }
 }

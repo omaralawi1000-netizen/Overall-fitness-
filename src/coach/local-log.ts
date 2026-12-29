@@ -19,7 +19,7 @@ import { readSport } from '../engine/parse/sport';
 import { longhand, mergeDecimals, mergeNumberWords, tokens } from '../engine/parse/words';
 import { dayKeyAt, diffDays, wallClock } from '../engine/time';
 import { differs, pickOf, scale, measure, mlOf, mlPerGram, type FoodPick } from '../food/log';
-import { plainName } from '../food/library';
+import { foodById, plainName } from '../food/library';
 import { usualAmounts, usualFoods } from '../food/recent';
 import { isNamed } from '../food/search';
 import { bareCount, foodAnywhere, isKindOf, readSurely, sameSize } from '../food/sure';
@@ -327,14 +327,26 @@ const withFood = (open: Pick<OpenPick, 'actions' | 'meal' | 'day'>, item: Extrac
   return beside >= 0 ? open.actions.map((a, i) => (i === beside && a.name === 'log_foods' ? { ...a, items: [...a.items, item] } : a))
     : [...open.actions, { how: 'do', name: 'log_foods', items: [item], ...(open.meal ? { meal: open.meal } : {}), day: open.day }];
 };
-/** One question at a time, the first of them now and the others kept for after. What the app has no food for is said, never dropped. */
-/** two with the same numbers are no choice */
-const sameFoods = (u: Extract<FoodAsk, { foods: Food[] }>): Food[] => [...u.foods].sort((a, b) => Number(a.source === 'product') - Number(b.source === 'product')).filter((f, i, all) => all.findIndex((g) => g.per100.kcal === f.per100.kcal && g.per100.protein === f.per100.protein && sameSize(u.row, f, g)) === i).slice(0, 3);
-
 /** a food in a question: a shop's product with the name of who makes it */
-const whose = (f: Food, lang: Lang): string => { const name = plainName(f, lang); return f.source === 'product' && f.brand && !name.toLowerCase().includes(f.brand.toLowerCase()) ? `${name} (${f.brand})` : name; };
-function askFood(c: LocalContext, open: FoodAsk[], lost: string[], so: Omit<OpenPick, 'row' | 'foods' | 'grams' | 'normal' | 'rest'>): ModelReply {
+const whose = (f: Food, lang: Lang): string => { const name = plainName(f, lang), flat = (x: string) => x.toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim(); return f.source === 'product' && f.brand && !flat(name).includes(flat(f.brand)) ? `${name} (${f.brand})` : name; };
+/** Two with one name are no choice, nor is a shop's own cola beside a cola with the same numbers (OnePlus, 29 Dec: two of three were called Coca-Cola). */
+const sameFoods = (u: Extract<FoodAsk, { foods: Food[] }>, lang: Lang): Food[] => {
+  const near = (a: Food, b: Food) => (!differs(a, b) || Math.abs((a.per100.kcal ?? 0) - (b.per100.kcal ?? 0)) <= 5) && Math.abs((a.per100.protein ?? 0) - (b.per100.protein ?? 0)) <= 2;
+  /** "Tomato purée" is "Tomato puree", and "Cod, fillet, raw" with the same numbers is "Cod, raw" */
+  const name = (f: Food) => whose(f, lang).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), head = (f: Food) => name(f).split(',')[0];
+  const within = (a: Food, b: Food) => { const [x, y] = [tokens(name(a)), tokens(name(b))].sort((p, q) => p.length - q.length); return head(a) === head(b) && x.every((w) => y.includes(w)); };
+  const same = (f: Food, g: Food) => name(f) === name(g) || (f.per100.kcal === g.per100.kcal && f.per100.protein === g.per100.protein) || (near(f, g) && (f.source === 'product' || within(f, g)));
+  return [...u.foods].sort((a, b) => Number(a.source === 'product') - Number(b.source === 'product')).filter((f, i, all) => !all.slice(0, i).some((g) => sameSize(u.row, f, g) && same(f, g))).slice(0, 3);
+};
+/** What the choices are called, with the calories of as much as they said, or per 100 when that isn't known of each: "Pizza, pepperoni · 550 kcal". */
+const choicesOf = (row: FoodRow, foods: Food[], lang: Lang): string[] => {
+  const sizes = foods.map((f) => { const p = pickOf(row, f, []), m = p.qty && !bareCount(p, f) ? measure(f, p.qty) : undefined; return m && scale(f.per100, m.basisAmount).kcal; }), all = sizes.every((x) => typeof x === 'number');
+  return foods.map((f, i) => `${whose(f, lang)}${all ? ` · ${n(sizes[i]!, lang, 0)} kcal` : f.per100.kcal === undefined ? '' : ` · ${n(f.per100.kcal, lang, 0)} kcal ${lang === 'da' ? 'pr.' : 'per'} 100 ${f.basis}`}`);
+};
+/** One question at a time, the first of them now and the others kept for after. What the app has no food for is said, never dropped. */
+function askFood(c: LocalContext, asked: FoodAsk[], lost: string[], so: Omit<OpenPick, 'row' | 'foods' | 'grams' | 'normal' | 'rest'>): ModelReply {
   const da = c.lang === 'da', names = lost.map((x) => `“${x}”`).join(da ? ' og ' : ' and '), kcal = (f: Food) => (f.per100.kcal === undefined ? '' : ` (${n(f.per100.kcal, c.lang, 0)} kcal ${da ? 'pr.' : 'per'} 100 ${f.basis})`);
+  const open = asked.map((x) => (x.ask === 'which' ? { ...x, foods: sameFoods(x, c.lang) } : x));
   if (!open.length) {
     // the rest of the line is as clear as ever
     const only = so.actions.length === 1 ? so.actions[0] : undefined;
@@ -345,7 +357,7 @@ function askFood(c: LocalContext, open: FoodAsk[], lost: string[], so: Omit<Open
   const rest = others.map((x) => ({ ask: x.ask, row: x.row, foods: x.foods.map((f) => f.id) })), one = onePortion(u.foods[0], c.lang);
   const pick = (foods: Food[], grams?: true): Pick<ModelReply, 'pick'> => ({ pick: { ...so, row: u.row, foods: foods.map((f) => f.id), ...(grams ? { grams, ...(one ? { normal: one.amount } : {}) } : {}), ...(rest.length ? { rest } : {}) } });
   /** all that is missing, each as one normal portion, on a button */
-  const foods1 = u.ask === 'which' && sameFoods(u).length === 1;
+  const foods1 = u.ask === 'which' && u.foods.length === 1;
   const normal = (now?: Parameters<typeof withFood>[1]): Act[] => {
     const items = open.map((x, i) => { const f = x.foods[0], p = onePortion(f, 'en'); return !i && now ? now : (x.ask === 'grams' || (!i && foods1)) && p ? { foodId: f.id, qty: { amount: 1, unit: 'portion' as const, portionId: p.id }, estimated: true as const } : undefined; });
     const all = items.every((x) => !!x) ? items.reduce((a, x) => withFood({ ...so, actions: a }, x!), so.actions) : [];
@@ -362,15 +374,17 @@ function askFood(c: LocalContext, open: FoodAsk[], lost: string[], so: Omit<Open
     }
     return grams(u.foods[0]);
   }
-  const foods = sameFoods(u);
+  const { foods } = u;
   if (foods.length === 1) {
     const [f] = foods, p = pickOf(u.row, f, []), has = da ? `Appen har kun “${whose(f, 'da')}”${kcal(f)}. ` : `The app only has “${whose(f, 'en')}”${kcal(f)}. `;
     if (!p.qty || bareCount(p, f)) return grams(f, has);
     return { ...say(c, `${first}${has}Shall I log that one?`, `${first}${has}Skal jeg logge den?`, normal({ foodId: f.id, qty: p.qty, ...(p.estimated || so.about ? { estimated: true as const } : {}) })), ...pick(foods) };
   }
-  const list = foods.map((f, i) => `${i + 1}. ${whose(f, c.lang)}${kcal(f)}`).join('\n');
+  const list = choicesOf(u.row, foods, c.lang).map((x, i) => `${i + 1}. ${x}`).join('\n');
   return { ...say(c, `${first}Which “${u.row.query}” was it? Nothing is logged yet.\n${list}`, `${first}Hvilken “${u.row.query}” var det? Der er ikke logget noget endnu.\n${list}`), ...pick(foods) };
 }
+/** Said like this it can be the one with sugar or the one without, whatever the search finds first. */
+const SODA = /^(?:colas?|cokes?|pepsis?|sodas?|sodavand|soft drinks?)$/iu, BOTH_SODAS = ['dtu:1889', 'dtu:1890'];
 /** Without a key: the one short question that settles it, or what to say instead. Nothing is logged meanwhile. */
 function askBack(c: LocalContext, part: Part, acts: Act[], day: string, said = ''): ModelReply | undefined {
   const u = part.unclear![0];
@@ -382,7 +396,7 @@ function askBack(c: LocalContext, part: Part, acts: Act[], day: string, said = '
     if (x.ask === 'rest') lost.push(...x.words);
     else if (x.ask === 'unknown') lost.push(x.row.query);
     else if (x.ask === 'grams') open.push(x);
-    else if (x.ask === 'which') { const kinds = kindsOf(x.foods, x.row.query); if (kinds.length) open.push({ ...x, foods: kinds }); else lost.push(x.row.query); }
+    else if (x.ask === 'which') { const kinds = [...(SODA.test(x.row.query.trim()) ? BOTH_SODAS.flatMap((id) => foodById(id) ?? []) : []), ...kindsOf(x.foods, x.row.query)].filter((f, i, all) => all.indexOf(f) === i); if (kinds.length) open.push({ ...x, foods: kinds }); else lost.push(x.row.query); }
   }
   // "30 g protein" is a number out of a day, not a food; "I had a bad day" is none that nobody knows
   if ((u.ask === 'which' || u.ask === 'unknown') && (NUTRIENT.test(u.row.query.trim()) || (!open.length && !acts.length && u.row.dim === 'count'))) return;
@@ -451,11 +465,12 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
     rest.splice(0, rest.length, ...asked);
   } else {
     const place = /^(?:(?:the|den|nr\.?|nummer|number)\s+)?(?:(1|first|første|one)|(2|second|anden|two)|(3|third|tredje|three))(?:\s+one)?$/iu.exec(t);
+    const tapped = foods.length > 1 ? foods[choicesOf(open.row, foods, c.lang).indexOf(text.trim())] : undefined;
     const words = tokens(t.replace(/^(?:the|den|det|it was|det var)\s+/iu, ''));
     // "300 g" to "The app only has this one. Shall I log it?"
     const much = foods.length === 1 ? amountOf(t, foods[0], onePortion(foods[0], 'en')?.amount, false) : undefined;
     if (much) return finish([{ foodId: foods[0].id, qty: much.qty, ...(much.estimated ? { estimated: true as const } : {}) }]);
-    const fit = foods.length === 1 && accepts(text) ? foods : place ? [listed[place[1] ? 0 : place[2] ? 1 : 2]].filter((f): f is Food => !!f)
+    const fit = tapped ? [tapped] : foods.length === 1 && accepts(text) ? foods : place ? [listed[place[1] ? 0 : place[2] ? 1 : 2]].filter((f): f is Food => !!f)
       : words.length ? foods.filter((f) => { const own = tokens([f.name, f.nameEn, f.brand, ...(f.words ?? [])].join(' ')); return isNamed(f, t) || words.every((w) => own.includes(w)); }) : [];
     // "300 g" to "Which pizza was it?": kept, and which one is still the question
     const grams = foods.length > 1 && !fit.length ? /^(\d{1,4}(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml)$/iu.exec(t) : null;
@@ -710,7 +725,7 @@ export function checked(c: LocalContext, records: AnyRecord[], acts: Act[], said
 
 // ── yes, no and undo ─────────────────────────────────────
 
-const NO = /^\s*(?:no|nope|nej|niks)(?![\p{L}])[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
+const NO = /^\s*(?:no|nope|nej|niks|none|ingen)(?![\p{L}])[\s,.!]*(?:of (?:them|these|those)|af (?:dem|de her))?[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
 const OURS: Proposal['name'][] = ['log_foods', 'log_water', 'log_weight', 'log_activity', 'undo_last', 'fix_food', 'move_session', 'move_planned', 'start_workout', 'log_set', 'log_sets'];
 /** "250 ml" or "no, 250" to "Shall I log another 500 ml?": that one, with this amount. */
 function inOffer(c: LocalContext, p: Proposal, text: string): ModelReply | undefined {

@@ -76,8 +76,10 @@ export function servingLabels(label: string | undefined, amount: number, unit: '
   return { label: `1 serving (${text})`, labelDa: `1 portion (${text})` };
 }
 
+/** Numbers that hold together and are still wrong for the name: a plain "Coca-Cola" with half its sugar, 21 kcal (OnePlus, 29 Dec). */
+const WRONG = new Set(['57045399']);
 function productFoods(): Food[] {
-  return (PRODUCTS.rows as ProductRow[]).map(([code, name, brand, liquid, ...rest]) => {
+  return (PRODUCTS.rows as ProductRow[]).filter(([code]) => !WRONG.has(code)).map(([code, name, brand, liquid, ...rest]) => {
     const [servingAmount, servingLabel] = [rest[8], rest[9]];
     const unit = liquid ? 'ml' : 'g';
     const f: Food = { id: `off:${code}`, name, source: 'product', barcode: code, basis: unit, per100: nutrients(rest.slice(0, 8)), portions: [] };

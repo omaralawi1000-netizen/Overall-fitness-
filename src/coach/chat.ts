@@ -17,6 +17,7 @@ import { type Mark, QUESTIONS, type Topic } from './first-questions';
 import { isEmpty, metAfter, nextQuestion, toAsk } from './first-talk';
 import { became, closing, plain, type TalkCard, weekDays, whyThis } from './first-week';
 import type { PlanStep } from './plan-words';
+import { choicesIn } from './words';
 import type { Page } from './app-guide';
 import { PHOTO_MESSAGES, type Photo } from './photo';
 import { hasCheckInPermission, retainedWithdrawalText, takeDueCheckIn } from './check-in';
@@ -420,9 +421,13 @@ export function coachChat(o: ChatOptions) {
     return x && 'ops' in x ? weekDays(after(records, x, env.today), env.lang) : undefined;
   };
 
-  /** The answers to tap under the newest message, when it is a question of the first talk: fixed words, in the language the question was asked in. */
-  const picks = (id: string): { topic: Topic; picks: string[]; many: boolean; /** the one that is right alone */ none?: string; start: boolean; lang: 'en' | 'da' } | undefined => {
+  /** The answers to tap under the newest message, in the language the question was asked in: a question of the first talk, or which food it was. */
+  const picks = (id: string): { /** of the first talk */ topic?: Topic; picks: string[]; many: boolean; /** the one that is right alone */ none?: string; start: boolean; lang: 'en' | 'da' } | undefined => {
     const m = msgs.at(-1), ask = m?.id === id && !inLine && !talk.guest ? m.a?.ask : undefined;
+    if (!ask && m?.id === id && !inLine && m.a?.model === 'on-device' && talk.openPick && !talk.openPick.guess) {
+      const { choices } = choicesIn(m.text);
+      return choices.length ? { picks: choices, many: false, start: false, lang: m.a.lang ?? o.lang() } : undefined;
+    }
     if (!ask || ask === 'later' || ask === 'done') return;
     const x = toAsk(o.engine().allRecords(), talk.met), q = QUESTIONS[ask];
     const said = m!.a!.lang ?? o.lang(), more = ask === 'now' ? talk.met?.said?.now : undefined;

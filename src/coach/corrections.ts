@@ -161,6 +161,7 @@ export function asMuch(entry: FoodLog, food: Food, qty: Quantity): Extract<Propo
   const m = measure(food, qty);
   if (!m) return;
   if (m.portion.unit === entry.portion.unit && m.portion.label === entry.portion.label) return { name: 'fix_food', foodId: entry.id, amount: m.portion.amount };
+  if (qty.unit === 'ml' && entry.portion.unit === 'g' && m.grams) return { name: 'fix_food', foodId: entry.id, amount: qty.amount, unit: 'ml' };
   // what was said in millilitres stays in them, though the food is known by its weight
   const k = mlPerGram(food), ml = qty.unit === 'g' || !mlOf(entry, food) ? undefined : qty.unit === 'ml' ? qty.amount : m.ml ?? (k && m.grams ? Math.round(m.grams * k * 10) / 10 : undefined);
   if (ml) return { name: 'fix_food', foodId: entry.id, amount: ml, unit: 'ml' };

@@ -16,7 +16,7 @@ import type { Food } from './types';
 
 /** Words that are one food in the library and as often another at the table: porridge or dry oats, crisps or chips, any
  * pizza, any part of the ox. A plain "chicken" or "rice" is not here: those were cooked (`asEaten`). */
-const TWO_FOODS = /^(?:oatmeal|havregrød|porridge|grød|chips|pizza|burger|kebab|durum|shawarma|sushi|sandwich|toast|kage|cake|suppe|soup|salat|salad|juice|ost|cheese|vin|wine|sodavand|soda|cola|energidrik|energy drink|protein ?bar|protein ?shake|monster|red bull|brød|bread|bønner|beans|pølse|sausage|fløde|cream|nuts|nødder|sovs|sauce|kylling i karry|beef|oksekød|pork|svinekød|fish|fisk|meat|kød)$/iu;
+const TWO_FOODS = /^(?:oatmeal|havregrød|porridge|grød|chips|pizza|burger|kebab|durum|shawarma|sushi|sandwich|toast|kage|cake|suppe|soup|salat|salad|juice|ost|cheese|vin|wine|sodavand|soda|colas?|cokes?|pepsis?|energidrik|energy drink|protein ?bar|protein ?shake|monster|red bull|brød|bread|bønner|beans|pølse|sausage|fløde|cream|nuts|nødder|sovs|sauce|kylling i karry|beef|oksekød|pork|svinekød|fish|fisk|meat|kød)$/iu;
 /** Fruit, vegetables, nuts, eggs and seeds are eaten raw; raw meat, fish, rice, pasta and lentils are cooked first. */
 const COOKED_FIRST = /fisk|kød|and og gås|kylling|kalkun|fuglevildt|skaldyr|bløddyr|indmad|korn og gryn|pastaprodukter|tørrede bælgplanter/iu;
 const RAW = /(?:^|[\s,])(?:rå|råt|raw|tørrede?|dry|uncooked)(?=$|[\s,])/iu;

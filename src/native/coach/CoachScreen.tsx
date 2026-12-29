@@ -23,7 +23,7 @@ import { dismissibleCheckIns } from '../../coach/check-in';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
 import { unfinished } from '../../coach/quick-log';
 import { looksLikeBraveKey, publicLink, siteOf } from '../../coach/search';
-import { CHAT_WORDS, dataCounts, greeting, offerLabel, openLabel, asShown } from '../../coach/words';
+import { CHAT_WORDS, choicesIn, dataCounts, greeting, offerLabel, openLabel, asShown } from '../../coach/words';
 import { memoryPeriod } from '../../engine/derived';
 import { dayKeyAt, deviceTz } from '../../engine/time';
 import { Glass, GlassBackdrop } from '../ui/Glass';
@@ -257,7 +257,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     // While it slides away it holds the talk where it stood, so a question that was there already ended up behind the field, 3 of
     // 3 times (OnePlus, 27 Dec). `dismiss` is done when the keyboard is really gone; React Native's own event says so when it starts to go
     // Not in sight is not gone: Android's own question about notifications hid it, and it came back over the answers when that closed
-    if (met && r.ok && (r.msg.a?.offer || r.msg.a?.talk || chat.picks(r.msg.id)?.picks.length)) {
+    const picks = r.ok ? chat.picks(r.msg.id) : undefined;
+    if (r.ok && ((met && (r.msg.a?.offer || r.msg.a?.talk)) || picks?.picks.length)) {
       setTurn(chat, id, { came: r.msg.id });
       await Promise.race([KeyboardController.dismiss(), new Promise((done) => setTimeout(done, 700))]);
     }
@@ -576,7 +577,9 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   const w = CHAT_WORDS[a.lang ?? s.lang()];
   // a new answer arrives paragraph by paragraph; the rows and buttons come in after its last line
   // an on-device log's text is only its receipt: then the rows below are the whole answer
-  const parts = asShown(cardText(m), a.lang ?? s.lang()).split(/\n{2,}/).filter((p) => p.trim());
+  // which food it was stands on buttons under this, so its list goes; it stays when the buttons can't be there
+  const said = cardText(m), listed = a.model === 'on-device' && (m !== s.chat.msgs.at(-1) || !!s.chat.picks(m.id));
+  const parts = asShown(listed ? choicesIn(said).text : said, a.lang ?? s.lang()).split(/\n{2,}/).filter((p) => p.trim());
   const step = (i: number) => Math.min(i, 10) * 90;
   const after = step(parts.length);
   // what they just said themselves needs no line; several changes each have their own Undo beside them, and it stays there when another is taken back
@@ -663,7 +666,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   );
 }
 
-/** The answers to a question of the first talk, to tap instead of type: one at once, or several and then Send. */
+/** The answers to a question of the first talk, or which food it was, to tap instead of type: one at once, or several and then Send. */
 function Picks({ q, ink, fill, onSay }: { q: NonNullable<ReturnType<Session['chat']['picks']>>; ink: Ink; fill: Fill; onSay: (x: string) => void }) {
   // in the language of the question, which is the one they write in
   const [on, setOn] = useState<string[]>([]), w = CHAT_WORDS[q.lang];
@@ -683,7 +686,7 @@ function Picks({ q, ink, fill, onSay }: { q: NonNullable<ReturnType<Session['cha
         </Press>
       )}
       <View style={st.ways}>
-        <Way label={w.skipIt} ink={ink} onPress={() => onSay(w.skipIt)} />
+        {q.topic ? <Way label={w.skipIt} ink={ink} onPress={() => onSay(w.skipIt)} /> : <Way label={w.noneOf} ink={ink} onPress={() => onSay(w.noneOf)} />}
         {q.start && <Way label={w.justStart} ink={ink} onPress={() => onSay(w.justStart)} />}
       </View>
     </Rise>

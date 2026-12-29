@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { newTalk, send } from '../../src/coach/send';
-import { asShown, dotsAtEnds, offerLabel, withDots } from '../../src/coach/words';
+import { coachChat } from '../../src/coach/chat';
+import { asShown, CHAT_WORDS, choicesIn, dotsAtEnds, offerLabel, withDots } from '../../src/coach/words';
 import type { Engine } from '../../src/engine/engine';
 import type { FoodLog, WorkSet } from '../../src/engine/model';
 import type { Op } from '../../src/engine/plan';
@@ -402,7 +403,7 @@ describe('everyday lines, the OnePlus’s last round (27 Dec)', () => {
       ['pasta with tomato sauce', 'like “200 g pasta and 150 g tomato sauce”.'], // not the jar of sauce alone
     ]) { const { p, r } = await at15(line); expect(r.said, line).toContain(said); expect(p.foods(), line).toEqual([]); }
     // the list is whole, also where a food's own name says "added"
-    expect((await at15('a can of coke')).r.said).toMatch(/1\. Soft drink, artificial sweetener added .*\n2\. /u);
+    expect((await at15('a can of coke')).r.said).toMatch(/1\. Soft drink, sugar added · 141 kcal\n2\. Soft drink, artificial sweetener added · 3 kcal$/u);
   });
   it('sleep: said in any everyday way, and a nap is not a night', async () => {
     for (const [line, h] of [['only got 5 hours of sleep', '5 h'], ['had only 4 hours of sleep', '4 h'], ['slept like 4 and a half hours', '4 h 30 min'], ['slept badly > 6:30', '6 h 30 min'], ['slept badly > about 6 and a half', '6 h 30 min'], ['slept 3 hours > yes', '3 h']])
@@ -529,7 +530,7 @@ describe('short answers and corrections, the whole family (OnePlus, 28 Dec)', ()
     ['300 ml orange juice > no, 7 > 250', 'juice 300 → 250 ml'], ['330 ml beer > no, 7 > 500', '330 → 500 ml'], ['a beer > no, 500', '330 → 500 ml'], ['a cup of coffee > no, 300', '200 → 300 ml'], ['250 ml faxe kondi > no, 330', 'Faxe Kondi 250 → 330 ml'],
     ['a glass of milk', '(about 200 ml)'], ['a glass of milk > no, 250', 'fat 200 → 250 ml'], ['a glass of milk > the milk was 250', 'fat 200 → 250 ml'], ['a glass of milk > no, 2 glasses', 'fat 1 → 2 portions'], ['300 ml milk and 300 ml orange juice > no, 250', 'like “the milk was 250 ml”'], ['a latte and a glass of milk > 250 of each', 'whole milk 350 → 250 ml + changed Milk, partly skimmed, 1.5 % fat 200 → 250 ml'],
     // and in grams when that is what they say
-    ['300 g milk > no, 7 > 250', 'fat 300 → 250 g'], ['300 g milk > no, 250', 'fat 300 → 250 g'], ['300 ml milk > no, 250 g', 'fat 309 → 250 g'], ['300 g tomato soup > no, 250', '300 → 250 g'],
+    ['300 g milk > no, 7 > 250', 'fat 300 → 250 g'], ['300 g milk > no, 250', 'fat 300 → 250 g'], ['300 ml milk > no, 250 g', 'fat 300 ml → 250 g'], ['300 ml milk > 250 g', 'fat 300 ml → 250 g'], ['300 ml milk > no, 250 g > no, 200', 'fat 250 → 200 g'], ['a glass of milk > no, 250 g', 'fat 200 ml → 250 g'], ['a latte > no, 200 g', 'whole milk 350 ml → 200 g'], ['300 g milk > no, 250 ml', 'fat 300 g → 250 ml'], ['2 eggs > no, 150 g', 'Eggs 110 → 150 g'], ['300 g tomato soup > no, 250', '300 → 250 g'],
     ['I weigh 82.5 kg > no, 82.1', 'changed weight 82.5 → 82.1 kg'], ['waist 84 cm > no, 83', '83 cm'],
   ];
   it.each(both)('in and out of a workout: %s', async (lines, does) => { for (const gym of [undefined, false] as const) expect(await last(lines, { gym })).toContain(does); });
@@ -542,7 +543,7 @@ describe('short answers and corrections, the whole family (OnePlus, 28 Dec)', ()
     expect(await p.say('the skyr was 250')).toEqual({ said: 'You have that 2 times today. Open Your log and tap the one it was.', did: [], offers: [] });
   });
   it.each(both)('on a phone that has been used: %s', async (lines, does) => { for (const gym of [undefined, false] as const) expect(await last(lines, { gym, used: true })).toContain(own(lines, does)); });
-  it.each<Row>([['milk > 250', 'logged 250 ml Milk'], ['3 dl skyr > no, 7 > 250', '300 → 250 ml'], ['coffee > 300', 'logged 300 ml Coffee'], ['330 ml coca cola > 1', 'logged 330 ml Soft drink, sugar added'], ['330 ml coca cola > 3', 'logged 330 ml Coca-Cola']])('a drink that was only asked about, and skyr said in dl: %s', async (lines, does) => expect(await last(lines, { gym: false })).toContain(does));
+  it.each<Row>([['milk > 250', 'logged 250 ml Milk'], ['3 dl skyr > no, 7 > 250', '300 → 250 ml'], ['coffee > 300', 'logged 300 ml Coffee'], ['330 ml coca cola', 'logged 330 ml Soft drink, sugar added · 135 kcal'], ['330 ml cola > 1', 'logged 330 ml Soft drink, sugar added'], ['330 ml cola > the second one', 'logged 330 ml Soft drink, artificial sweetener added']])('a drink that was only asked about, and skyr said in dl: %s', async (lines, does) => expect(await last(lines, { gym: false })).toContain(does));
   it.each<Row>([
     ['bench 80 for 8 > another one', 'set 2 · 80 kg × 8 reps'], ['80 x 6 > no, 82.5', 'set 1 · 82.5 kg × 6 reps'], ['80 x 6 > no wait, 85 x 6', 'set 1 · 85 kg × 6 reps'], ['80 x 6 > a latte > another one > same set', 'set 2 · 80 kg × 6 reps'],
     // "two more" was a set of two reps, and of the next lift (OnePlus, 28 Dec)
@@ -572,8 +573,34 @@ describe('an everyday word is never a shop’s product (a cinnamon bun was a pro
     ['a snickers', 'Snickers (about 50 g)'], ['a barebells cinnamon bun', 'Cinnamon Bun (about 55 g) · 198 kcal, 16 g protein'],
   ])('%s', async (line, is) => expect((await (await phone({ gym: false })).say(line)).did.join()).toContain(is));
   it.each([['en kanelbolle', 'Kanelbolle (ca. 85 g)'], ['en kanelsnegl', 'Kanelsnegl (ca. 100 g)'], ['en burgerbolle', 'Burgerbolle (ca. 60 g)']])('%s', async (line, is) => expect((await (await phone({ gym: false, lang: 'da' })).say(line)).did.join()).toContain(is));
+  // two of the three colas were called Coca-Cola, and none could be tapped (OnePlus, 29 Dec)
+  it.each([['330 ml cola', ['Soft drink, sugar added · 135 kcal', 'Soft drink, artificial sweetener added · 3 kcal']], ['a coke', ['Soft drink, sugar added · 141 kcal', 'Soft drink, artificial sweetener added · 3 kcal']], ['2 cokes', ['Soft drink, sugar added · 281 kcal', 'Soft drink, artificial sweetener added · 7 kcal']],
+    ['200 g bread', ['Bread, white · 532 kcal', 'Bread, wholegrain · 500 kcal']], ['200 g plaice', ['Plaice, raw · 180 kcal', 'Plaice, fillet, breaded · 272 kcal', 'Plaice, fillet, battered · 502 kcal']]])('which one: %s has choices that can be told apart', async (line, are) => {
+    const { said } = await (await phone({ gym: false })).say(line);
+    expect(choicesIn(said)).toEqual({ text: expect.stringMatching(/^Which “.+” was it\? Nothing is logged yet\.$/u), choices: are });
+  });
+  it.each([['en', 'a pizza'], ['en', '200 g cheese'], ['en', '200 g oatmeal'], ['en', '200 g sausage'], ['da', '33 cl cola'], ['da', '200 g sild']] as const)('every choice of “%s: %s” can be tapped, and is that food', async (lang, line) => {
+    const { choices } = choicesIn((await (await phone({ gym: false, lang })).say(line)).said);
+    expect(new Set(choices.map((x) => x.split(' · ')[0])).size).toBe(choices.length); expect(choices.length).toBeGreaterThan(1);
+    for (const o of [{}, { gym: false }, { gym: false, used: true }] as const) for (const x of choices) {
+      const p = await phone({ ...o, lang }); if ((await p.say(line)).did.length) continue; // their own food by that name
+      const r = await p.say(x);
+      if (r.did.length) expect(r.did.join(), x).toContain(x.split(/ · | \(/u)[0]); else expect(r.said, x).toMatch(/^About how many grams/u);
+    }
+  });
+  it('the chat has them as buttons under the newest message only, with a way out', async () => {
+    const { e, c } = await phone({ gym: false }), map = new Map<string, string>();
+    const chat = coachChat({ engine: () => e, kept: { get: <T,>(k: string, d: T) => (map.has(k) ? JSON.parse(map.get(k)!) as T : d), put: (k, v) => { map.set(k, JSON.stringify(v)); } }, ask: async () => ({ error: 'KEY CARD', usd: 0, ms: 0 }), lang: () => 'en', tz: () => TZ, now: c.now, hasKey: () => false });
+    const answer = async (text: string) => { c.tick(60_000); chat.mine(text); const r = await chat.answer(text); if (!r.ok) throw new Error(r.error); return r.msg; };
+    const which = await answer('330 ml cola'), q = chat.picks(which.id)!;
+    expect(q).toEqual({ picks: ['Soft drink, sugar added · 135 kcal', 'Soft drink, artificial sweetener added · 3 kcal'], many: false, start: false, lang: 'en' });
+    const done = await answer(q.picks[1]);
+    expect(done.a!.did[0].label).toContain('logged 330 ml Soft drink, artificial sweetener added'); expect([chat.picks(which.id), chat.picks(done.id)]).toEqual([undefined, undefined]);
+    await answer('200 g bread'); const none = await answer(CHAT_WORDS.en.noneOf);
+    expect([none.text, none.a!.did]).toEqual(['Okay, then nothing is logged.', []]);
+  });
   it('the only one the app has is a product: its maker stands in the question', async () => {
     const r = await (await phone({ gym: false })).say('cookie dough');
-    expect(r.did).toEqual([]); expect(r.said).toMatch(/1\. Cookie Dough \(.+\) \(\d+ kcal/u);
+    expect(r.did).toEqual([]); expect(r.said).toMatch(/1\. Cookie Dough \(.+\) · \d+ kcal/u);
   });
 });

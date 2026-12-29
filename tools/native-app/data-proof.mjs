@@ -676,6 +676,16 @@ function thursday() {
     picture('2-food-page');
     return { ok: !!seen, detail: words().slice(0, 25) };
   });
+  step('which cola it was stands on buttons, and one tap answers', () => {
+    toTabs('Home');
+    tap('Talk to the Coach');
+    coachSays('330 ml cola', /^Which “cola” was it\? Nothing is logged yet\.$/);
+    const buttons = [/^Soft drink, sugar added/, /^Soft drink, artificial sweetener added/, 'None of these'].map((x) => !!find(x, 10)), list = !!pick(nodes(), /1\. Soft drink/);
+    picture('2-which-cola');
+    tap('None of these');
+    const out = !!find(/^Okay, then nothing is logged\.$/, 25), gone = !pick(nodes(), 'None of these') || !find('None of these', 1);
+    return { ok: buttons.every(Boolean) && !list && out && gone, detail: { buttons, list, out, gone } };
+  });
   internet(true);
   step('a photo chosen from the phone sits by the message field, waits there for the key, and can be taken away', () => {
     sh('mkdir -p /sdcard/Pictures; screencap -p /sdcard/Pictures/plate.png');
