@@ -15,6 +15,14 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: test 15, the last three points (29 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+The OnePlus on test 14: not yet, but close (looks 8, movement 8, finger 9). Three points stood in the way, all fixed in the sketch: `aven2/whole-app-2026-12-24/test-15/README.md` in the shared folder. Nothing new in it.
+- **One rule for every closing:** the place a page lands on is complete the whole way, only the title travels. Checked on a held clock for 32 pages, by X and by Back.
+- **The Coach's first line** never goes under the X: every tab, 16 times of day, two phone sizes.
+- **A lone Coach button** has nothing behind it: the rows fade out above it and the last one scrolls clear.
+- Seen on a computer only.
+- **Next step:** the OnePlus's verdict on test 15, then his link as one finished version (over version 1798403004-fbe7). After that every screen next to the others, day and night, until all three scores are 9 (Omar, 29 Dec: "take your time... Polish it and make it as good as possible. Improve everything if you can.").
+
 ## Session: every page closes cleanly from a scrolled place (29 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 The OnePlus said not yet to test 13 (looks 8, movement 8, finger 9). Its list is worked through, in the sketch only, packed as test 14: `aven2/whole-app-2026-12-24/test-14/README.md` in the shared folder.
 - **Pages read down and closed:** the page gets smaller with its words, only the title travels, the row's or card's own words are there before it lands. Ten faults fixed; the README names what was not filmed.
@@ -22,7 +30,6 @@ The OnePlus said not yet to test 13 (looks 8, movement 8, finger 9). Its list is
 - **A new widget** flies as itself; the drawer sinks away behind it.
 - **First talk:** the bubble with Undo never lies on the big number. Without room only "Undo" stays, between the two quiet buttons.
 - Seen on a computer only, speed not timed. Back after 10 still seconds has to be confirmed on the phone.
-- **Next step:** the OnePlus's verdict on test 14, then his link as one finished version (over version 1798403004-fbe7), then his pick on the day's ending (`#stars`).
 
 ## Session: the bars float by themselves (29 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 The OnePlus said no to test 12 (looks 8, movement 8, finger 9): four things were worse than on Omar's link. Fixed, together with his words about bars that "sit on something" (`docs/taste-log.md`). In the sketch only, packed as test 13: `aven2/whole-app-2026-12-24/test-13/README.md` (source `make/src-29-test13.tgz`). His link is unchanged.
