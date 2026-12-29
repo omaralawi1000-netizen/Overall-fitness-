@@ -35,6 +35,8 @@ const TEACH = [
   '(?:by|with|med)\\s+(.+?)[\\s,]+(?:i (?:always )?mean|mener jeg(?: altid)?)\\s+(.+)',
   `(${Q}.+?${Q}|(?:my|min|mit|mine) .+?)\\s+(?:always means|means|betyder(?: altid)?|is always|er altid)\\s+(.+)`,
 ].map((x) => new RegExp(FRONT + x + '$', 'iu'));
+/** "my shake is 40 g whey with 300 ml milk": a word that is always his own, and food with how much. "My weight is 82 kg" is a weight */
+const IS = new RegExp(`${FRONT}(${Q}?(?:my|min|mit|mine) (?:\\p{L}+ )?(?:shake|bar|drink|smoothie|bowl|mix|snack|breakfast|lunch|bolle|drik|skål|mellemmåltid|morgenmad|frokost)${Q}?)\\s+(?:is|er|=|contains|has|indeholder)\\s+(.+)$`, 'iu'), MADE_OF = /\d\s*(?:g|gr|grams?|ml|cl|dl|l|scoops?|x)?\s+(?:of |af )?(?!kcal|cal|protein$|g\b|ml\b)\p{L}{3,}/iu, TODAY = /(?<!\p{L})(?:today|now|this time|i dag|nu|denne gang)(?!\p{L})/iu;
 const CALL = new RegExp(`${FRONT}(?:i call|jeg kalder)\\s+(.+?)\\s+(?:for )?((?:my|min|mit) (?:\\p{L}+ ?){1,3})$`, 'iu');
 const AFTER = /[\s,.]*(?:\b(?:from now on|okay|ok|please|remember that|got it|fremover|husk det|ikke også|tak|thanks)\b[\s,.!]*)+$/iu;
 const bare = (x: string) => x.trim().replace(new RegExp(`^${Q}+|${Q}+$|[\\s.,!]+$`, 'gu'), '').trim();
@@ -42,7 +44,7 @@ const bare = (x: string) => x.trim().replace(new RegExp(`^${Q}+|${Q}+$|[\\s.,!]+
 export function teaches(text: string): { say: string; means: string } | undefined {
   const t = text.normalize('NFKC').replace(/[’`]/gu, "'").replace(/\s+/gu, ' ').trim().replace(AFTER, '');
   if (t.length > 220 || /\?/u.test(t)) return;
-  const call = CALL.exec(t), hit = TEACH.map((re) => re.exec(t)).find(Boolean), say = bare(call ? call[2] : hit?.[1] ?? ''), means = bare(call ? call[1] : hit?.[2] ?? '');
+  const call = CALL.exec(t), is = IS.exec(t), hit = TEACH.map((re) => re.exec(t)).find(Boolean) ?? (is && MADE_OF.test(is[2]) && !TODAY.test(is[2]) ? is : undefined), say = bare(call ? call[2] : hit?.[1] ?? ''), means = bare(call ? call[1] : hit?.[2] ?? '');
   if (!say || means.length < 2 || say.split(' ').length > 5 || means.length > 140) return;
   // "by the way I mean...", "by that I mean" point at what was just said
   if (/^(?:that|this|it|the way|det|den|dette|yes|no|ja|nej)$/iu.test(say) || key(say) === key(means)) return;

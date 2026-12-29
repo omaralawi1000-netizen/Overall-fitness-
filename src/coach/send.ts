@@ -16,6 +16,7 @@ import { isLost, lifeTalk } from './meant-life';
 import { nothingLogged, onlyTalk, saysDont, setInTalk, setTalk } from './meant-sets';
 import { justNow } from './just-now';
 import { oneThing } from './one-thing';
+import { changedMind, dropsOffer, forgot, halves, lost, notThat } from './changed-mind';
 import { bends, learnedFrom, ownWords, saysWhose, teaches, touches, wordNote, writtenOut } from './learned-words';
 import { numberedSet, otherWords, tooTwisted } from './other-words';
 import { workoutTalk } from './meant-workout';
@@ -272,6 +273,15 @@ function readHere(e: Engine, talk: Talk, text: string, now: number, lang: CoachL
   if (plainer?.actions.length && plainer.actions.every((a) => a.how === 'do' && ['delete_entry', 'undo_last', 'fix_food', 'fix_log', 'fix_sets', 'undo_set_log', 'log_set'].includes(a.name))) return plainer;
   // without a key nobody can work these out, and a guess would save the wrong thing: it says that it didn't get it
   if (o.noKey && !plainer?.actions.length && tooTwisted(text)) return;
+  if (!o.part && !talk.untrusted) {
+    const c = { e, talk, now, tz: o.tz ?? deviceTz(), lang, today: o.today ?? dayKeyAt(now, o.tz ?? deviceTz(), e.all('settings')[0]?.dayStartHour ?? 0), noKey: !!o.noKey }, again = (w: string) => localCoachReply(e, talk, w, now, lang, { ...o, part: true });
+    // a change of mind in the middle of a line is read as one meaning; with a key by the AI
+    if (!o.noKey && (halves(text) || dropsOffer(c, text)?.rest)) return privateTurn(text) ? exactReply(e, talk, text, now, lang, o) : withdrawalReply(e.allRecords(), text, now);
+    const turned = notThat(c, text, again) ?? (o.noKey ? changedMind(c, text, again) : undefined), left = turned || !o.noKey ? undefined : forgot(text), more = left && again(`log ${left.line}`);
+    if (turned) return turned;
+    if (more && (more.pick || more.actions.some((a) => a.name === 'log_foods' || a.name === 'log_water'))) return more;
+    if (left?.sized) return lost(c);
+  }
   const nth = other && numberedSet(text);
   if (nth && currentWorkouts(e.allRecords(), now).some((x) => x.state === 'active' || x.state === 'paused')) {
     // the set he is on, said by its number; anything else is not a new set

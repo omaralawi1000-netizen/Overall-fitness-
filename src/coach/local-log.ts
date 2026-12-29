@@ -439,6 +439,9 @@ const named = (names: string[], text: string) => {
   // "pasta 200, sauce 100": the name first, and one of theirs
   return asNamed(told ?? (name && tokens(asNamed(name[1], names)).every((w) => tokens(names.join(' ')).includes(w)) ? `${name[2]} ${name[1]}` : t), names);
 };
+/** "make it two", "no wait only one": the count alone, to a question about how much */
+const JUST = /^(?:(?:make (?:it|that)|call it|it was|only|just|gør det til|lav det til|sig|det var|kun|bare)(?!\p{L})\s+)+(?=\S)/iu;
+const LEAVES = /^(?:(?:no|nej|ok|okay|just|lige|bare|actually)[\s,]+)*(?:skip|drop|leave out|forget|without|glem|spring|uden)\s+(?:the |my |det |den )?(\p{L}[\p{L} ]*?)(?: over)?[.!\s]*$/iu;
 function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelReply | undefined {
   const open = c.talk.openPick;
   if (!open) return;
@@ -452,11 +455,20 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
     const actions = all.reduce((a, item) => withFood({ ...so, actions: a }, item), open.actions);
     return rest.length ? askFood(c, rest, [], { ...so, actions }) : checked(c, records, actions, open.said, open.day);
   };
+  // "skip the butter" to a question about the bread and the butter: that one goes, the rest is asked or logged
+  const gone = c.noKey ? LEAVES.exec(text)?.[1] : undefined;
+  if (gone) {
+    const out = tokens(gone), is = (names: string) => out.every((w) => tokens(names).some((x) => sameWord(x, w))), asked: FoodAsk[] = [...(foods.length ? [{ ask: open.grams ? 'grams' as const : 'which' as const, row: open.row, foods }] : []), ...rest], left = asked.filter((x) => !is(x.row.query));
+    const kept = open.actions.flatMap((a): Act[] => { if (a.name !== 'log_foods') return [a]; const items = a.items.filter((i) => { const f = foodAnywhere(i.foodId, records, c.now); return !f || !is([f.name, f.nameEn].join(' ')); }); return items.length ? [{ ...a, items }] : []; });
+    if (left.length === asked.length && JSON.stringify(kept) === JSON.stringify(open.actions)) return;
+    return left.length ? askFood(c, left, [], { ...so, actions: kept }) : kept.length ? checked(c, records, kept, open.said, open.day) : say(c, 'Okay, then nothing is logged.', 'Okay, så er der ikke logget noget.');
+  }
   if (open.grams) {
+    const count = c.noKey ? t.replace(JUST, '') : t;
     const lifting = live(records, 'session').some((x) => x.state === 'active');
     // "200 and 150" to "How much of each?": in the order they were said, or by their names
     const asked: FoodAsk[] = foods[0] ? [{ ask: 'grams', row: open.row, foods }, ...rest] : [], each = ofEach(t);
-    const said = each ? asked.flatMap((x) => (x.ask === 'grams' ? [each] : [])) : rest.length ? t.split(/\s*(?:,(?!\d)|;|\s(?:and|og)\s)\s*/iu).filter(Boolean).map((x) => named(asked.map((q) => q.row.query), x)) : [t];
+    const said = each ? asked.flatMap((x) => (x.ask === 'grams' ? [each] : [])) : rest.length ? t.split(/\s*(?:,(?!\d)|;|\s(?:and|og)\s)\s*/iu).filter(Boolean).map((x) => named(asked.map((q) => q.row.query), x)) : [count];
     if (!asked.length || said.length > asked.length) return;
     for (const x of said) {
       const all = asked.flatMap((q, i) => (q.ask === 'grams' ? [{ i, got: amountOf(x, q.foods[0], !i && !items.length ? open.normal : onePortion(q.foods[0], 'en')?.amount, lifting, q.row.query) }] : []));
@@ -470,6 +482,9 @@ function answerPick(c: LocalContext, text: string, records: AnyRecord[]): ModelR
   } else {
     const place = /^(?:(?:the|den|nr\.?|nummer|number)\s+)?(?:(1|first|første|one)|(2|second|anden|two)|(3|third|tredje|three))(?:\s+one)?$/iu.exec(t);
     const tapped = foods.length > 1 ? foods[choicesOf(open.row, foods, c.lang).indexOf(text.trim())] : undefined;
+    // "make it two" to "Which protein shake was it?": how many, and which one is still the question
+    const few = c.noKey && foods.length > 1 && /^(?:make|only|just|gør|lav|kun|bare)(?!\p{L})/iu.test(t) ? t.replace(JUST, '').toLowerCase() : '', many = /^[1-9]$/u.test(few) ? Number(few) : NUMBER_WORDS[few];
+    if (many && many < 10) return askFood(c, [{ ask: 'which', row: { ...open.row, amount: many, dim: 'count' }, foods }, ...rest], [], so);
     const words = tokens(t.replace(/^(?:the|den|det|it was|det var)\s+/iu, ''));
     // "300 g" to "The app only has this one. Shall I log it?"
     const much = foods.length === 1 ? amountOf(t, foods[0], onePortion(foods[0], 'en')?.amount, false) : undefined;
@@ -740,7 +755,11 @@ function inOffer(c: LocalContext, p: Proposal, text: string): ModelReply | undef
   if (p.name === 'log_sleep') { const minutes = minutesSaid(t, 'h'); return minutes && minutes >= 60 && minutes <= 960 ? yes({ ...p, minutes }) : undefined; }
   if (p.name === 'log_water') { const r = understand(`${bare ? `${t} ml` : t} water`); return r.kind === 'water' && r.ml >= 50 && r.ml <= 3000 ? yes({ ...p, ml: Math.round(r.ml) }) : undefined; }
   if (p.name !== 'log_foods' || p.items.length !== 1) return;
-  const [it] = p.items, food = foodAnywhere(it.foodId, records, c.now), much = food && amountOf(t, food, measure(food, it.qty)?.basisAmount, false);
+  const [it] = p.items, food = foodAnywhere(it.foodId, records, c.now), much = food && amountOf(t.replace(JUST, ''), food, measure(food, it.qty)?.basisAmount, false);
+  // "no wait, only one" to "You logged that a minute ago. Again?": the one that is there
+  if (much && /^(?:only|just|kun|bare)(?!\p{L})/iu.test(t) && live(records, 'food').some((r) => r.foodRef === it.foodId && dayOf(r, records) === c.today && c.now - r.at < 600_000)) return say(c, 'It’s logged once already, so I left it at that.', 'Den er allerede logget én gang, så det bliver ved den.');
+  // "make it two" there: the one that stands and one more
+  if (much && /^(?:make|gør|lav)(?!\p{L})/iu.test(t) && c.talk.convo.at(-1)?.text.match(/Again\?|En gang til\?/u)) { const r = live(records, 'food').filter((x) => x.foodRef === it.foodId && dayOf(x, records) === c.today).sort((a, b) => b.at - a.at)[0], now = measure(food!, much.qty)?.portion; if (r && now && r.portion.unit === now.unit) return say(c, 'Okay.', 'Okay.', [{ how: 'do', name: 'fix_food', foodId: r.id, amount: now.amount }]); }
   return much ? yes({ ...p, items: [{ foodId: it.foodId, qty: much.qty, ...(much.estimated ? { estimated: true as const } : {}) }] }) : undefined;
 }
 /** "yes" or "no" to the button under the last answer: that change, at once. When the answer asked more than that one thing, or

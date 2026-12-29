@@ -190,7 +190,7 @@ function howMuch(c: LocalContext, food: Food, item: Item, meal: Meal | undefined
 // ── small things around a food line ──────────────────────
 
 /** a word that calls for another one; or an amount that follows one, with no food behind it ("skyr and 100 g") */
-const MORE_COMES = /(?:^|\s)(?:and|og|plus|with|med|or|eller|a|an|en|et|some|the|of|about|ca\.?|cirka)$|[,&+]$|(?:…|\.{3})$/iu;
+const MORE_COMES = /(?:^|\s)(?:and|og|plus|with|med|or|eller|a|an|en|et|some|the|of|about|ca\.?|cirka)(?<!(?:kun|bare|blot|endnu) (?:en|et))$|[,&+]$|(?:…|\.{3})$/iu;
 const NO_FOOD_YET = /\s(?:and|og|plus|with|med)\s+(?:\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|ml|dl|cl)|\d+|one|two|three|to|tre)$/iu;
 /** "200 g skyr, 100 g" is the same; "no, 300 g" and "90 for 8, 8, 7" are whole */
 const NEXT_AMOUNT = /\d\s*(?:g|gr|gram|grams|ml|dl|cl|x)?\s+\p{L}{3,}[^,]*,\s+\d+(?:[.,]\d+)?\s*(?:g|gr|gram|grams|ml|dl|cl)?$/iu;
