@@ -10,6 +10,12 @@ Omar: "We can make calendars. You can add to calendars, reminders, alarms." The 
 Omar: "What can I eat right now? … That should be in." The Coach decides the meals, the app counts them, one tap logs one. How it works: `docs/coach/IN-APP.md`, "What can I eat now".
 - **Not done:** on a phone, and with the real Coach (no paid test).
 - **Next:** into the test app.
+## Session: how the app learns from him, the plan (29 Dec 2026; branch `claude/project-thread-7pzvnv`, on top of the test app's branch)
+Omar: "the coach keeps and the app keeps like learning from me and everything like that in a very very good way. Which way would that be?" A plan, nothing built: `docs/learning.md`.
+- **The one way:** what he says holds at once, what he does is counted ("5 of your last 6 weekdays"), and what it learned makes the next thing one tap. Every lesson can be asked why and struck out.
+- **Played on made-up people, free** (`tools/learning/play.ts`): on 150 strangers three meals to pick from hold the right one 43 of 100 times, today's button 11. The first version guessed more cleverly and was no better than counting, so that is out.
+- **Codex and Gemini** answered the same question alone, then attacked the plan (5 and 6 of 10). What was real is fixed; what wasn't stands there with the reason.
+- **Next:** the first step, three whole meals to pick from where he adds food.
 
 ## Session: patterns he doesn't see himself (29 Dec 2026; branch `claude/project-thread-t8bja4`, on top of the test app's branch)
 Omar: "especially if it can notice something without me even noticing myself." The third of his five ideas. How it works and how often it is right: `docs/patterns.md`.

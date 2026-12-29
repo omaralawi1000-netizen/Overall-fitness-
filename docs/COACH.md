@@ -1194,6 +1194,7 @@ date); the model only words it, briefly, with at most one question (docs/researc
 "A notice engine in code, the model only words it"). Tested by the Noticer exam (§8, planned tests).
 
 ## 10. Learning (Coach phase plan, not built yet)
+**The plan for the Coach and the whole app since 29 Dec is [learning.md](learning.md)**; where the two differ, that one counts.
 Omar, 1 Nov. The Coach never retrains a model. It learns through memory (§1), per person, on their own phone:
 - **Their vocabulary:** food names, exercise nicknames, the Danish/English mix, shorthand like "8 at 80".
 - **Corrections:** what it misheard and what was meant, remembered so it doesn't happen again.
