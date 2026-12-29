@@ -24,7 +24,7 @@ export function justNow(e: Engine, talk: Pick<Talk, 'lastActions'>, now: number,
     return `- ${clock(a.at)} ${a.label}, ${a.source === 'coach' ? (talk.lastActions?.includes(a.id) ? 'by you, in your last answer' : 'by you') : 'by them, in the app'}${a.undoneBy ? ' (UNDONE since: not there any more)' : `; undo_last id ${a.id}`}${ids.length && !a.undoneBy ? `; entry ${ids.join(', ')}` : ''}`;
   });
   return [
-    ...(lines.length ? [`JUST NOW (the last things put in, newest first; it is ${clock(now)}). "That", "it", "the last one", "the other one" mean one of these, or what you two just talked about: the newest one that fits their words.`, ...lines] : []),
+    ...(lines.length ? [`JUST NOW (the last things put in, newest first; it is ${clock(now)}). "That", "it", "the last one", "the other one" mean one of these, or what you two just talked about: the newest one that fits their words; "the one before" is the last set they did, when the next one hasn't been done. When several of them fit just as well ("take that one away" after three foods), change nothing and ask which one, in one short question. When they tell with joy or a sigh about one of these ("finally hit 90 for five"), it is in already: don't log it again.`, ...lines] : []),
     ...(screen ? [`ON THEIR SCREEN behind this talk: ${screen}.`] : []),
   ].join('\n');
 }

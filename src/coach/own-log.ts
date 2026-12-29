@@ -105,6 +105,13 @@ export function sameLift<T extends { name: string }>(told: T[], records: AnyReco
   });
 }
 const underWay = (records: AnyRecord[], now: number) => currentWorkouts(records, now).find((s) => s.state === 'active' || s.state === 'paused');
+/** "finally hit 90 for five!": the same set stands in a workout he finished in the last hours, and nothing says it was one more. */
+export function toldAgain(records: AnyRecord[], p: Extract<OwnLog, { name: 'log_sets' }>, said: string, now: number, today: string): boolean {
+  if (p.sets !== 1 || (p.day && p.day !== today) || CORRECTION.test(p.exercise) || WARMUP.test(p.exercise) || underWay(records, now) || /(?<!\p{L})(?:another|more|again|extra|also|too|forgot|missed|igen|til|mere|ekstra|også|glemte|endnu)(?!\p{L})/iu.test(said)) return false;
+  const id = exerciseFor(records, bare(p.exercise), undefined);
+  return !!id && records.some((s) => s.kind === 'session' && !s.deleted && s.state === 'finished' && !!s.endedAt && now >= s.endedAt && now - s.endedAt < 3 * 3_600_000 &&
+    setsOf(records, s.id).some((g) => g.slot.exerciseId === id && g.sets.some((x) => x.done?.reps === p.reps && (x.done.kg ?? 0) === p.kg)));
+}
 function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string, dayStart: number): Made {
   const type = WARMUP.test(p.exercise) ? 'warmup' as const : 'working' as const, fix = CORRECTION.test(p.exercise), said = bare(p.exercise);
   const lang = c.lang ?? 'en', da = lang === 'da';

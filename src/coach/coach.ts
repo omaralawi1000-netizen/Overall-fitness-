@@ -12,7 +12,7 @@ import { MARKS, type Mark } from './first-questions';
 import type { Met } from './first-talk';
 import { fixScope, shareOf, understoodFix, justLogged, maybeTwice, moreOf } from './corrections';
 import { askLogDate, logDate } from './log-date';
-import { sameLift } from './own-log';
+import { sameLift, toldAgain } from './own-log';
 import { recountFoods, recountToday } from './recount';
 import type { Page } from './app-guide';
 import { commandScope, planFits, setsThat, groundTargetStatements, namedMeal, requestedRecipe } from './command-scope';
@@ -76,7 +76,7 @@ const ACTING_RULES = `Acting:
 - What they say they did gets logged at once with "do", everything in the message, one action per thing: food, water, weight, sleep, a measurement, a sport (no length said: leave it out, the app takes their usual, so don't ask), sets. "I had 5 rice cakes, is that a good snack?" is logged and answered. Something only planned, wondered about, usual, skipped, or done by someone else is not logged.
 - Food (log_food): one action per food. Use the name in USUAL FOODS when it is one of those. No amount said: their usual amount, else one ordinary portion as your estimate; ask only when you truly can't tell what the food was. A dish with a name (lasagne, a kebab) is one food; foods they list or weigh ("80 g oats, 300 ml milk and a scoop of protein", "skyr with muesli") are an action each. Calories without a food ("quick add 400 kcal") are logged as "Quick add" with those calories, protein 0. Halvanden is 1.5. "My usual lunch" and "same as yesterday" are copied with do_in_app copy_food. Calories they give win over your estimate. Cooked, raw or dry goes in the name when they say it.
 - Day and meal: what they say decides ("for breakfast", "last night's dinner"); otherwise today and "clock", and the app picks the meal by the time and their habits. "Yesterday" is the day before NOW; any past day can be logged on.
-- Sets (log_sets): what they lifted. With a workout OPEN it goes into that one; "60 for 8" is the exercise they are on, so leave exercise empty. kg 0 for bodyweight. A half or failed last rep doesn't count: "8, the last one was a half" is 7, and say so.
+- Sets (log_sets): what they lifted. With a workout OPEN it goes into that one, and leaving out an exercise's last sets ("I'm closing this one here") doesn't finish the workout; "60 for 8" is the exercise they are on, so leave exercise empty. kg 0 for bodyweight. A half or failed last rep doesn't count: "8, the last one was a half" is 7, and say so.
 - A correction ("no, 150", "the eggs were 4", "only half of it") changes the entry it is about: fix_food or fix_log with its id and the new amount. The wrong food: log_food with the wrong entry's id in replacesId; wrong on several days: wrong_food in do_in_app. "Delete that": delete_entry with the id. "Undo": undo_last with the id in JUST NOW, one for each change they mean; then log what they say instead. Never log a correction as a new entry.
 - If they tell you to change something you can change, do it. Write your reply as if it worked, short: a number you change is theirs from now on, so never say the old one is their target. The app shows the change and an Undo under it. If their data raises a concern, name it in one sentence with their number.
 - If one change would clearly help, offer it: add the action with "offer" and ask in one short question. At most one offer. Never ask "Want me to…?" about a change without that offer in actions: the question needs its Apply button.
@@ -523,6 +523,11 @@ export const withoutOfferLine = (text: string) =>
   Object.values(OFFER_LINES).flatMap((l) => [l.one, l.rest]).reduce((t, l) => t.replace(` ${l}`, '').replace(l, ''), text)
     .split(/\n/).map((line) => sentencesOf(line).filter((x) => !TAP_ASK.test(x.trim())).join(' ')).join('\n').trim();
 
+const withoutButton = (text: string): string => text.split('\n').map((line) => {
+  const all = sentencesOf(line), taps = all.map((x) => TAP_ASK.test(x.trim()));
+  return taps.includes(true) ? all.filter((x, i) => !taps[i] && !(taps[i + 1] && OFFERS.test(x))).join(' ') : line;
+}).join('\n').replace(/\n{3,}/gu, '\n\n').trim();
+
 /** "lost 8-2", "had my match today": minutes long, not the 90 of a practice */
 const MATCH = /(?<!\p{L})(?:match(?:es)?|tournament|competition|bout|kamp(?:en|e)?|stævnet?|turnering(?:en)?|konkurrencen?|(?:lost|won|tabte|vandt) (?:it |den )?\d+\s*(?:-|–|to|til)\s*\d+)(?!\p{L})/iu, PRACTICE = /(?<!\p{L})(?:practi[cs]e|training|træning(?:en)?|sparring)(?!\p{L})/iu;
 /** the model's own figures for the foods it logs today: its sum of the day is made of them */
@@ -598,6 +603,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
       const made = planSteps(e.allRecords(), proposal.steps, { today: ctx.sheet.now.day, now: ctx.now, tz: ctx.tz, lang: ctx.lang });
       if ('ops' in made) proposal = { ...proposal, stamp: planStamp(e.allRecords(), made.ops) };
     }
+    // "finally hit 90 for five!" right after the workout it is in: he tells about the set, he didn't do it again
+    if (proposal.name === 'log_sets' && how === 'do' && !agreed && !local && toldAgain(e.allRecords(), proposal, ctx.personText, ctx.now, ctx.sheet.now.day)) { refused.push('that set is already in the workout'); dropped = unasked = true; continue; }
     // a correction to "just bodyweight": 0 kg alone reads as a weight nobody named
     if (proposal.name === 'log_sets' && !proposal.kg && !ctx.untrusted && /(?<!\p{L})(?:body ?weight|(?:no|without) (?:any |extra |added )*weight|unweighted|kropsvægt|(?:uden|ingen) (?:ekstra )?vægt)(?!\p{L})/iu.test(ctx.personText)) proposal = { ...proposal, exercise: `${proposal.exercise} no weight`.trim() };
     if (!agreed && proposal.name === 'remember') {
@@ -808,6 +815,8 @@ export async function finishTurn(e: Engine, reply: ModelReply, ctx: { requestRec
     const guesses = reply.actions.flatMap((a) => (a.how === 'do' && a.name === 'log_food' ? [a] : [])), foods = did.flatMap((d) => (d.proposal.name === 'log_food' ? [d.proposal] : []));
     if (guesses.length === foods.length) text = recountFoods(text, foods.map((now, i) => ({ was: guesses[i], now })), ctx.lang);
   }
+  // "Shall I save it? Tap the button." under what is already done, and there is no button
+  if (did.length && !offers.length) text = withoutButton(text);
   if (did.length && !failed.length) text = recountToday(text, ctx.sheet, buildFacts(e.allRecords(), { now: ctx.now, tz: ctx.tz }), ctx.lang, guessedToday(reply.actions, ctx.sheet.now.day));
   text = plainDates(listLines(text), ctx.sheet.now.day, ctx.lang);
   const doneLine = didLines(did, ctx.lang);

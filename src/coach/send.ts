@@ -40,7 +40,7 @@ import { understand } from '../engine/parse';
 import { afterNo, anotherOne } from './short-answer';
 import { afterwards, correctionReply, justLogged, moreOf, whichOne } from './corrections';
 import { askLogDate, logDate } from './log-date';
-import { aboutSaved, checkInReport, exactMeasurement, fence, numbersIn, tells, type UntrustedSource } from './untrusted';
+import { aboutSaved, checkInReport, exactMeasurement, fence, leavesOne, numbersIn, tells, type UntrustedSource } from './untrusted';
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './change-plan';
@@ -516,6 +516,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   clearLegacyPrivateContext(talk);
   const guest = setGuestMode(talk, text);
   const withheld = privateTurn(text);
+  // "… and my friend had a snail, but that one you don't save": the rest of the story goes in, the words stay out of the history
+  const oneOut = withheld && !guest && leavesOne(text);
   if (o.attachment && !guest && !withheld) talk.untrusted = true;
   if (!guest) await e.refresh();
   const requestRecords = guest ? [] : e.allRecords();
@@ -701,7 +703,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     const lately = guest ? '' : justNow(e, talk, o.now, o.tz, o.screen);
     if (lately) req.system += `\n\n${lately}`;
     if (guest) req.system += '\nThis person is borrowing another person’s account. Give general coaching using only what the guest says. Do not claim access to their records or propose app changes.';
-    if (withheld) req.system += '\nThe athlete asked to keep this turn out of history. Use it for this answer only. Do not propose saving their details.';
+    if (withheld) req.system += oneOut ? '\nThe athlete asked to leave one thing out: put in everything else they told, and that one thing nowhere.' : '\nThe athlete asked to keep this turn out of history. Use it for this answer only. Do not propose saving their details.';
     if (!guest && talk.trainingReports?.length) {
       const reports = talk.trainingReports.filter((r) => diffDays(sheet.now.day, r.day) >= 0 && diffDays(sheet.now.day, r.day) <= 7);
       if (reports.length) req.system += '\nRecent training the athlete personally reported, without a workout entry: ' + JSON.stringify(reports);
@@ -825,7 +827,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   };
   if (guest || withheld) {
     // A private withdrawal may update its minimal permission record. A guest never acts on the owner's data.
-    const allowed = !guest && local ? local.actions.filter((a) => ['quiet_check_ins', 'close_check_in'].includes(a.name)) : [];
+    const allowed = oneOut && !local ? reply.actions.filter((a) => a.how === 'do' && a.name !== 'remember' && writesDown(a)) : !guest && local ? local.actions.filter((a) => ['quiet_check_ins', 'close_check_in'].includes(a.name)) : [];
     const shown = await finishTurn(e, { ...reply, actions: allowed, brokenDo: [] }, { requestId: o.requestId, personText: text, untrusted: false, sheet, now: o.now, tz: o.tz, lang });
     if (guest && !withheld) guestChats.set(talk, [...convo, { role: 'coach' as const, text: shown.text }].slice(-12));
     if (!guest) { talk.pending = []; talk.lastDid = []; delete talk.lastActions; delete talk.askedAmount; delete talk.openPortion; }

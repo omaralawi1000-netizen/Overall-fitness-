@@ -128,7 +128,8 @@ export function asksFor(name: Proposal['name'], text: string): boolean {
   if (name === 'check_in' && /(?:spørg(?:e)? mig|mind(?:e)? mig|følg(?:e)? op) (?:ikke|aldrig)|(?:ask|remind) me (?:never|no more)/iu.test(text)) return false;
   if ((name === 'fix_food' || name === 'fix_log') && saysNotTo(text)) return false;
   return requestClauses(text).some((s) => {
-    if (ADVICE.test(s) || !ASK_FOR[name].test(s)) return false;
+    // "let's do 175 first and see if I actually hit it" weighs nothing
+    if (ADVICE.test(s.replace(/(?<!\p{L})(?:see|se) (?:if|whether|om|hvis)(?!\p{L})/giu, ' ')) || !ASK_FOR[name].test(s)) return false;
     if (name === 'log_water' || name === 'log_weight') return requestsMeasurement(s, name);
     if (name !== 'log_food') return true;
     // A precise command to log a drink of water or a weigh-in authorizes that kind of record alone.
@@ -162,7 +163,9 @@ export const tells = (name: Proposal['name'], text: string): boolean =>
   (!saysNotTo(text) || leavesOne(text) || name === 'delete_entry' || name === 'undo_last' || (name === 'log_food' ? words(LOGS) : ASK_FOR[name]).test(text.replace(NOT_ASKED, ' '))) && polite(text).replace(NOT_ASKED, ' ').split(/(?<=[!?\n])\s*|(?<=\.)(?!\d)\s*/u).some((sentence) => {
     const parts = sentence.split(/,(?!\d)\s*/u).filter((x) => /[\p{L}\d]/u.test(x));
     // "would two eggs, a banana and skyr be enough?" is one question; "how's my protein, I just had 3 eggs" also tells
-    return !!parts.length && (!ASKING.test(parts[0]) || parts.slice(1).some((x) => TOLD_TOO.test(x)));
+    // dictated without a full stop, a story can start like a question ("hey can we … yes move Upper to tomorrow")
+    const story = !sentence.includes('?') && sentence.split(/\s+/u).length >= 15;
+    return !!parts.length && (story || !ASKING.test(parts[0]) || parts.slice(1).some((x) => TOLD_TOO.test(x)));
   });
 /** "I can't make it Saturday, do legs on Friday", "rykker bendag til søndag": told to change the plan, whatever the verb; not a maybe */
 const PLAN_WORDS = { move_session: words('move|push|shift|do|flyt|ryk|skub|tag'), skip_sessions: words('skipped|skip|cancel|drop|off|sprunget over|spring|springer|streg|drop'), change_plan: ASK_FOR.change_plan };
