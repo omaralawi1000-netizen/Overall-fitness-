@@ -27,15 +27,19 @@ const re = (body: string, flags = 'iu') => new RegExp(`${L}(?:${body})${R}`, fla
 
 // ── the line, without what a mouth puts around it ───────
 
-const AROUND = re('u+m+|u+h+m*|e+r+m*|hm+|ø+h+m*|lol|(?:ha){2,}|(?:he){2,}|you know what|ved du hvad|ok|okay|okey|yeah|yep|ja|jo|well|please|venligst|actually|faktisk|altså|egentlig|just|bare|lige|maybe|måske|cool|nice|perfect|fint|oh|ah|åh|oops|ups|hov|in the end|til sidst|dont ask|for me|for mig|(?:can|could|would|will|kan|gider|vil) (?:you|du)|tak|thanks|haps|bro|mate|coach|then|so|like(?! (?:yesterday|last|on |i did))|right(?= )|honestly|basically|exactly|præcis|jeg glemte(?: at)?(?: skrive)?|i forgot(?: to (?:say|log|add|write))?', 'giu');
+const AROUND = re('u+m+|u+h+m*|e+r+m*|hm+|ø+h+m*|lol|(?:ha){2,}|(?:he){2,}|you know what|ved du hvad|ok|okay|okey|yeah|yep|ja|jo|well|please|venligst|actually|faktisk|altså|egentlig|just|bare|lige|maybe|måske|cool|nice|perfect|fint|oh|ah|åh|oops|ups|hov|in the end|til sidst|dont ask|for me|for mig|(?:can|could|would|will|kan|gider|vil) (?:you|du)|tak|thanks|haps|bro|mate|coach|then|so far|dont judge|so|like(?! (?:yesterday|last|on |i did))|right(?= )|honestly|basically|exactly|præcis|jeg glemte(?: at)?(?: skrive)?|i forgot(?: to (?:say|log|add|write))?', 'giu');
+/** "150 g of skier": what the phone makes of skyr */
+export const skyr = (t: string) => t.replace(re('skiers?|sky are|skyers?|skir|skeer|skyre', 'giu'), 'skyr');
 /** Misheard by the phone. */
-const heard = (t: string) => t.replace(re('skiers?|sky are|sky(?:e|ee)?r|skir|skyer|skeer', 'giu'), 'skyr').replace(re('un do|on do|undue', 'giu'), 'undo').replace(re('banan+as?', 'giu'), (w) => (w === 'banan' ? w : w.endsWith('s') ? 'bananas' : 'banana'));
+const heard = (t: string) => skyr(t).replace(re('un do|on do|undue', 'giu'), 'undo').replace(re('banan+as?', 'giu'), (w) => (w === 'banan' ? w : w.endsWith('s') ? 'bananas' : 'banana'));
 export function tidy(text: string): string {
   const t = heard(longhand(text.normalize('NFKC').toLowerCase().replace(/['’`]/gu, '')).replace(/(\d),(\d)/gu, '$1.$2').replace(/[!?;:()"“”…]|\.(?!\d)|,/gu, ' , ').replace(/(\d)(g|ml|cl|dl|kg|l)(?!\p{L})/gu, '$1 $2').replace(/\s+/gu, ' '));
   return mergeDecimals(mergeNumberWords(t.trim().split(' ')).join(' ')).replace(re('two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|tre|fem|seks|syv|otte|ni|ti|tyve|tredive|fyrre|halvtreds|tres|halvfjerds|firs|halvfems|hundrede', 'gu'), (w) => String(NUMBER_WORDS[w])).replace(re('to(?= (?:stk|styk|skive|æg|glas|dåse|flaske|kop|portion|af (?:dem|de)|banan|æble))', 'gu'), '2').replace(AROUND, ' ').replace(/\s+/gu, ' ').replace(/(?: ,)+(?= ,|$)|^[ ,]+/gu, '').trim();
 }
+/** "I had shoes on, just delete it, I'll do it tomorrow" */
+const ORDER = /(?<!\p{L})(?:just|please|lige|bare|so) (?:delete|undo|remove|slet|fortryd|fjern) (?:it|that|den|det)(?!\p{L})/iu;
 /** the same rule as for sets, where "yesterday" is a plan or a memory: here it is where the food comes from */
-export const foodNotNow = (text: string) => onlyTalk(text.replace(/^(\W*(?:(?:ok|okay|so|can you|just|um|yeah)[\s,]+)*)do (?=(?:the |my )?(?:same|yesterday|last night|an? |\d))/iu, '$1log ').replace(/(?<!\p{L})(?:yesterday(?:['’]?s)?|last (?:night|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:['’]?s)?|i går|igår|i aftes)(?!\p{L})/giu, ' ').replace(/(?<!\p{L})(?:(?:i |jeg )?(?:gave|shared|gav|delte) (?:it|that|them|den|det|dem) (?:to|with|til|med)?(?: (?:my|min|mit))? ?\p{L}+|(?:he|she|they|han|hun) (?:says?|said|siger|sagde)|(?:my|min|mit) \p{L}+ (?:made|lavede|cooked))(?!\p{L})/giu, ' ').replace(/(?<!\p{L})(?:my|min|mit) (?:kid|son|daughter|dog|brother|sister|girlfriend|boyfriend|wife|husband|søn|datter|bror|søster|kæreste|kone|mand|hund|barn)s? (?:did|ate|had|took|spiste|fik|tog|gjorde)(?: (?:it|den|det|that))?(?=[\s.!]*$|[.,])/giu, ' '));
+export const foodNotNow = (text: string) => !(ORDER.test(text) && !/\?/u.test(text)) && onlyTalk(text.replace(/^(\W*(?:(?:ok|okay|so|can you|just|um|yeah)[\s,]+)*)do (?=(?:the |my )?(?:same|yesterday|last night|an? |\d))/iu, '$1log ').replace(/(?<!\p{L})(?:yesterday(?:['’]?s)?|last (?:night|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:['’]?s)?|i går|igår|i aftes)(?!\p{L})/giu, ' ').replace(/(?<!\p{L})(?:(?:i |jeg )?(?:gave|shared|gav|delte) (?:it|that|them|den|det|dem) (?:to|with|til|med)?(?: (?:my|min|mit))? ?\p{L}+|(?:he|she|they|han|hun) (?:says?|said|siger|sagde)|(?:my|min|mit) \p{L}+ (?:made|lavede|cooked))(?!\p{L})/giu, ' ').replace(/(?<!\p{L})(?:my|min|mit) (?:kid|son|daughter|dog|brother|sister|girlfriend|boyfriend|wife|husband|søn|datter|bror|søster|kæreste|kone|mand|hund|barn)s? (?:did|ate|had|took|spiste|fik|tog|gjorde)(?: (?:it|den|det|that))?(?=[\s.!]*$|[.,])/giu, ' '));
 
 const MEALS: [Meal, string][] = [['breakfast', 'breakfasts?|brekkie|morgenmad(?:en)?'], ['lunch', 'lunch(?:es)?|frokost(?:en)?'], ['dinner', 'dinners?|supper|aftensmad(?:en)?|aftensmaden'], ['snack', 'snacks?|mellemmåltid(?:et)?']];
 const MEAL = MEALS.map(([, w]) => w).join('|'), mealOf = (w: string) => MEALS.find(([, x]) => re(x).test(w))?.[0];
@@ -103,11 +107,12 @@ export const asksWhichMeal = (text: string): boolean => WHICH.some((q) => text.s
 function fromBefore(c: LocalContext, text: string): ModelReply | undefined {
   const last = c.talk.convo.at(-1), asked = last?.role === 'coach' && asksWhichMeal(last.text);
   let t = text;
-  if (asked && t.split(' ').length <= 5) t = mealOf(t) ? `same ${t.replace(re('and|og', 'giu'), 'and')} yesterday` : /(?<!\p{L})(?:all|whole|every|hele|alt)/u.test(t) ? 'everything same as yesterday' : t;
+  if (asked && t.split(' ').length <= 5) t = mealOf(t) ? `same ${t.replace(re('and|og', 'giu'), 'and')} yesterday` : /(?<!\p{L})(?:all|whole|every|hele|alt)/u.test(t) ? 'everything same as yesterday' : /\d/u.test(t) ? t : `${t} from yesterday`;
   // "repeat last night's dinner, no, repeat lunch": the last word counts, on the day said first
   const turn = /^(.+?)(?: ,)? (?:no|wait|nej|vent|sorry)(?: (?:no|wait|nej|vent|sorry|rather|hellere))*(?: ,)? (.+)$/u.exec(t);
   if (turn && re(MEAL).test(turn[2]) && re(SAME).test(turn[2]) && re(DAY).test(turn[1])) t = `${turn[2]}${re(DAY).test(turn[2]) ? '' : ' yesterday'}`;
-  if (NOT_COPY.test(t)) return;
+  // with a key the Coach also closes the day
+  if (NOT_COPY.test(t) || (!c.noKey && /that['’]?s (?:all|it|what)|det er alt|det var det/u.test(text.toLowerCase()))) return;
   const records = c.e.allRecords(), all = live(records), same = re(SAME).test(t), named0 = dayOf(t, c.today), everything = re('everything|all (?:the |my )?(?:food|meals)|all of|alt|hele dagen|the whole day|all i ate').test(t);
   const night = re(NIGHT).test(t), own = re(`(?:yesterdays?|last nights?|${NIGHT}|gårs|gårsdagens) (?:${MEAL}|[\\p{L}]+$)|(?:${MEAL}) (?:from |fra |over from |i had |jeg fik )*(?:${DAY})|(?:from|fra) (?:${DAY})|yesterdays|last nights`).test(t);
   const report = !same && re('was|were|var|blev').test(t);
@@ -204,7 +209,7 @@ function sizeIn(t: string): Size | undefined {
   const s = t.replace(re('(?:a |an |en |the |et )?(?:(?:huge|big|large|small|little|stor|lille|kæmpe) )+(?:plate|bowl|portion|glass|bottle|ones|one|tallerken|skål|glas)?(?: of)?|ones', 'giu'), ' ').replace(re('instead|i stedet|in total|altogether|i alt|of (?:it|that|them)|af (?:den|det)|to|til|only|kun|exactly|about|cirka', 'giu'), (w) => (/^(?:instead|i stedet|in total|altogether|i alt|only|kun|about|cirka|exactly|to|til|of (?:it|that)|af)/u.test(w) ? ' ' : w)).replace(/\s+/gu, ' ').trim();
   if (new RegExp(`^${HALF}(?: (?:the|a|of|af|den|det|bottle|glass|can|portion|pack|flasken?|glasset|dåsen))*$`, 'iu').test(s)) return { by: 0.5 };
   if (/^(?:en |et |a )?(?:kvart|quarter(?: of an?)?)(?: (?:liter|litre))?$/u.test(s)) return { amount: 250, unit: 'ml' };
-  if (/^(?:(?:half an?|en halv|0\.5)(?: (?:liter|litre)))$/u.test(s)) return { amount: 500, unit: 'ml' };
+  if (/^(?:(?:half(?: an?)?|en halv|0\.5)(?: (?:liter|litre)))$/u.test(s)) return { amount: 500, unit: 'ml' };
   if (/^(?:an?|en|1) (?:liter|litre|l)$/u.test(s)) return { amount: 1000, unit: 'ml' };
   const two = /^(\d) (?:of (?:those|them|these)|af (?:dem|de)|glasses|bottles|cans|glas|flasker|dåser)$/u.exec(s);
   if (two || /^to af dem$/u.test(s)) return { by: Number(two?.[1] ?? 2) };
@@ -231,7 +236,7 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
   const ref = (words: string): { entries: Entry[]; rest: string; pron?: true } | undefined => {
     const many = /^(?:the |my |de |mine )?(?:last|sidste) (\d|two|to|couple|three|tre)(?: (?:things|ones|ting|foods|entries))?(?= |$)|^(?:both|begge)(?: (?:of them|dele))?(?= |$)/u.exec(words);
     if (many) { const k = /^(?:three|tre|3)$/u.test(many[1] ?? '') ? 3 : /^\d$/u.test(many[1] ?? '') ? Number(many[1]) : 2, some = today.slice(0, k); return some.length === k ? { entries: some, rest: words.slice(many[0].length).trim() } : undefined; }
-    const whole = /^(?:all (?:of )?(?:that|it|this|them|those)|(?:it|that|this) all|everything|dem alle(?: sammen)?|det hele|alt(?: det)?)(?= |$)/u.exec(words), lately = whole && today.filter((e) => c.now - e.at < 1_800_000);
+    const whole = /^(?:all (?:of )?(?:that|it|this|them|those)|(?:it|that|this) all|everything|dem alle(?: sammen)?|det hele|alt(?: det)?)(?: (?:(?:i|jeg) )?(?:(?:just|lige) )?(?:logged|said|added|wrote|loggede|skrev|sagde|har logget)(?: (?:just now|lige))?)?(?= |$)/u.exec(words), lately = whole && today.filter((e) => c.now - e.at < 1_800_000);
     if (whole && lately!.length) return { entries: lately!, rest: words.slice(whole[0].length).trim() };
     const pron = new RegExp(`^${PRON}(?= |$)`, 'iu').exec(words);
     if (pron && front.length > 1 && /last|sidste|latest|seneste/u.test(pron[0])) return { entries: [front.at(-1)!], rest: words.slice(pron[0].length).trim() };
@@ -264,7 +269,7 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
   };
 
   const clause = (raw: string): void => {
-    let s = raw.replace(/^[ ,]+|[ ,]+$/gu, '').replace(re('(?:today|i dag|this time|denne gang)?(?: ?(?:though|alligevel|dog))|my bad|min fejl|too much|for meget|(?:i )?couldnt finish(?: (?:it|that|them))?(?: all)?|(?:call it|say|lets say|sig)(?= \\d)|its (?:about )?\\d+ ?(?:oclock|am|pm)?$|so far|dont judge', 'giu'), ' ').replace(/\s+/gu, ' ').trim();
+    let s = raw.replace(/^[ ,]+|[ ,]+$/gu, '').replace(re('(?:today|i dag|this time|denne gang)?(?: ?(?:though|alligevel|dog))|my bad|min fejl|too much|for meget|(?:i )?couldnt finish(?: (?:it|that|them))?(?: all)?|(?:call it|say|lets say|sig)(?= \\d)|its (?:about )?(?:\\d+|one) ?(?:oclock|am|pm)?$|so far|dont judge', 'giu'), (w) => { if (/much|meget|finish|say|call|sig/iu.test(w)) p.no = true; return ' '; }).replace(/\s+/gu, ' ').trim();
     // "no oats today", "no latte, I gave it away", "uden ris": the one he names was never in it
     const none = /^(?:and |og |but |men |so )?(?:no|not|without|minus|uden|ingen|ikke noget|skip) (.+)$/u.exec(s), of = none && ref(none[1]);
     if (of && !of.pron && of.entries.every((e) => front.includes(e)) && /^(?:today|i dag|in it|i|to it|either)?$/u.test(of.rest)) return drop(of.entries);
@@ -306,7 +311,7 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
     m = /^(?:give me |gimme |make it |log |do |giv mig |skriv )?(?:the |det )?(?:same|samme)(?: (?:thing|again|one|ting|igen))?(?: ,)? (?:but |men )?(?:with|plus|and|med|og) (.+)$/u.exec(s);
     if (m && front.length) { front.forEach((e) => p.del.delete(e.id)); p.acted = true; p.adds.push({ words: m[1] }); return; }
     // one more of it
-    m = /^(?:the |det )?(?:same again|same|samme igen|samme|again|igen|another(?: one)?|one more|en til|et til|en mere|(?:another|en|et|1|one more) (?:bottle|glass|flaske|glas|can|dåse)(?: (?:more|mere|til))?)(?: (?:but|men|with|only|kun|just) )*(.*)$/u.exec(s);
+    m = /^(?:(?:log|do|add|have|skriv|tag) )?(?:the |det |that |it |den )?(?:same again|same|samme igen|samme|again|igen|another(?: one)?|one more|en til|et til|en mere|(?:another|en|et|1|one more) (?:bottle|glass|flaske|glas|can|dåse)(?: (?:more|mere|til))?)(?: (?:but|men|with|only|kun|just) )*(.*)$/u.exec(s);
     if (m && front.length === 1 && !p.acted) {
       const f = front[0], size = m[1] ? sizeIn(m[1]) : undefined;
       if (m[1] && (!size || size.unit === 'g' && f.kind === 'water')) { p.odd = true; return; }
@@ -316,7 +321,7 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
     // it was something else, and what
     m = /^(?:not|wasnt|it wasnt|that wasnt|isnt|its not|thats not|ikke|det var ikke|var ikke|den var ikke|er ikke|det er ikke)(?: (.+))?$/u.exec(s);
     if (m) { const r = m[1] ? ref(m[1]) : { entries: front, rest: '' }; if (r) { p.wrong = r.entries; p.no = true; return clause(r.rest); } if (/^\d+/u.test(m[1] ?? '')) return; p.odd = true; return; }
-    const is = /^(?:(?:it|that|this|det|den)(?: (?:one|der))? (?:was|is|should be|should have been|var|er|skulle være)|its|thats|i mean|i meant|meant|should be|jeg mente|jeg mener|mente)(?: |$)(.*)$/u.exec(s);
+    const is = /^(?:(?:it|that|this|det|den|those|these|they|de|dem)(?: (?:one|der))? (?:was|is|were|are|should be|should have been|var|er|skulle være)|its|thats|i mean|i meant|meant|should be|jeg mente|jeg mener|mente)(?: |$)(.*)$/u.exec(s);
     const body = is ? is[1].replace(/^(?:only|kun|supposed to be|meant to be) /u, '') : s;
     // "coke, not water", "150, not 200"
     const not = /^(.+?)(?: ,)? (?:not|ikke) (.+)$/u.exec(body);
@@ -324,7 +329,7 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
     if (is) {
       const at = where(body), size = sizeIn(body);
       if (at) { p.move = { entries: front, ...at }; p.acted = true; return; }
-      if (size) { p.odd ||= !resize(p.wrong.length ? p.wrong : front, size); return; }
+      if (size) { p.odd ||= !resize(p.wrong.length ? p.wrong : /^(?:those|these|they|de) /u.test(s) ? ref('those')?.entries ?? front : front, size); return; }
       if (!p.no && !p.del.size) { p.odd = true; return; }
       const old = p.del.size ? [...p.del.values()] : p.wrong.length ? p.wrong : front.slice(-1);
       if (!old.length) { p.odd = true; return; }
@@ -342,14 +347,17 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
     const named = ref(s), after = named && !named.pron && /^(?:was|were|is|var|er|should be|skulle være)(?: (?:only|kun))? (.+)$/u.exec(named.rest), sized = after && sizeIn(after[1]);
     if (named && sized) { p.odd ||= !resize(named.entries, sized); return; }
     // and something new
-    const words = s.replace(/^(?:(?:i |jeg |im |ill )?(?:add|log|put|give me|gimme|do|have|having|had|ate|eat|eating|drank|drink|got|get|throw in|chuck in|throw|chuck|stick|plus|with|make it|make|take|skriv|logge|læg|tilføj|giv mig|spiste|spiser|fik|får|drak|tager|tag|sæt)(?: (?:in|on|down|på|ned|ind|also|også|me))* )+/u, '')
-      .replace(/(?: (?:too|also|as well|on top|in|instead|i stedet|til|også|oveni|on|down|ind|på|rather|with it|to it|to that|med|there|for it|today|i dag))+$/u, '').trim();
+    const words = s.replace(/^(?:my|min|mit) \p{L}+ (?:made|cooked|lavede)(?: me| mig)? /u, '').replace(/^(?:(?:i |jeg |im |ill )?(?:add|log|put|give me|gimme|do|have|having|had|ate|eat|eating|drank|drink|got|get|throw in|chuck in|throw|chuck|stick|plus|with|make it|make|take|skriv|logge|læg|tilføj|giv mig|spiste|spiser|fik|får|drak|tager|tag|sæt)(?: (?:in|on|down|på|ned|ind|also|også|me))* )+/u, '')
+      .replace(/(?: (?:too|also|as(?: well)?|on top|in|instead|i stedet|til|også|oveni|on|down|ind|på|rather|with it|to it|to that|med|there|for it|today|i dag))+$/u, '').trim();
     if (!words || new RegExp(`^${PRON}$`, 'iu').test(words)) { p.odd ||= !p.acted; return; }
     p.adds.push({ words, ...(p.wrong.length === 1 && !p.del.size ? { like: p.wrong[0] } : /^(?:i |jeg )?(?:had|ate|fik|spiste) /u.test(s) && p.del.size === 1 && !p.pronoun ? { like: [...p.del.values()][0] } : {}) });
     if (p.wrong.length && !p.del.size) drop(p.wrong);
   };
   for (const part of text.split(new RegExp(` ?, ?|(?: and| but| og| men| så)? (?=(?:${VERB}|i had|i ate|jeg fik|jeg spiste|den drak|den spiste)(?: |$))`, 'u'))) if (part.trim()) clause(part);
-  if (p.odd) return;
+  // "I had shoes on, just delete it": the reason isn't understood, the deletion is
+  // with a key the Coach reads what is put right; "undo that, just log a banana" is plain enough to be done here
+  if (!c.noKey && !([...p.fixes.values()].every((x) => x.size.by) && p.fixes.size === 1 && !p.adds.length && !p.del.size) && !((p.pronoun || (p.del.size && !p.adds.length)) && !p.fixes.size && !p.move && !p.keep && !p.no)) return;
+  if (p.odd && !(c.noKey && p.del.size && p.pronoun && !p.adds.length && !p.fixes.size && !p.move && !re('add|log|put|tilføj|skriv|læg').test(text.replace(re(DEL), '')))) return;
 
   const del = [...p.del.values()], fixes = [...p.fixes.values()].filter(({ entry }) => !p.del.has(entry.id));
   if (!p.acted && !p.adds.length) return;
@@ -386,10 +394,16 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
     foods = readFoods(c, as, { ...(old && (c.now - old.at < 7_200_000 || (day && old.day === day)) ? { meal: old.meal as Meal } : {}), ...(day ? { day } : {}) });
     // with a drink that has no weight of its own the old amount can be in the way
     if ((!foods || foods.ask) && fresh.some((x) => x.like && !said(x.words))) { const plain = readFoods(c, fresh.map((x) => (said(x.words) ? x.words : `1 ${x.words}`)).join(' , '), { ...(day ? { day } : {}) }); if (plain && !plain.ask) foods = plain; }
-    if (!foods) return;
+    if (!foods) {
+      // the undo is clear, what comes instead isn't a food anybody here knows: the first is done, the second is said
+      if (!c.noKey || !p.pronoun || !del.length || fixes.length || p.move) return;
+      const order = new RegExp(`(?<!\\p{L})(?:${DEL})(?!\\p{L}).*(?<!\\p{L})(?:add|log|put|tilføj|skriv|læg|instead|i stedet)(?!\\p{L})`, 'u').test(text);
+      const what = fresh.map((x) => x.words).join(', ').replace(/ ,/gu, ',');
+      return say(c, order ? `Deleted. “${what}” isn’t in the app’s food list, so that isn’t logged.` : 'Deleted.', order ? `Slettet. “${what}” er ikke i appens madliste, så det er ikke logget.` : 'Slettet.', acts);
+    }
   }
   // only something new and nothing put right: any food line, and only a clear one is taken here
-  if (!p.acted && (!foods || !isClear(foods) || !front.length)) return;
+  if (!p.acted && (!foods || (!isClear(foods) && !(c.noKey && /^(?:with|med) /u.test(text))) || !(front.length || c.talk.lastActions?.length))) return;
   if (!acts.length && !foods) return;
   if (del.length && foods) return together(c, 'Out it goes, and this instead.', 'Den er væk, og det her i stedet.', acts, foods);
   return together(c, ...((del.length && acts.length === del.length && !foods ? ['Deleted.', 'Slettet.'] : p.move && !fixes.length && !foods ? ['Moved.', 'Flyttet.'] : fixes.length && !foods && !del.length ? ['Fixed.', 'Rettet.'] : foods && !acts.length ? ['Logged.', 'Logget.'] : ['Done.', 'Klaret.']) as [string, string]), acts, foods);
@@ -420,9 +434,48 @@ function forgotten(c: LocalContext, raw: string, t: string): ModelReply | undefi
   return foods ? together(c, isClear(foods) ? 'Logged.' : '', isClear(foods) ? 'Logget.' : '', [], foods) : undefined;
 }
 
+/** "apple yogurt handful of nuts", "two eggs toast and a latte": foods without a comma between them, each one known by itself. */
+function runOn(c: LocalContext, text: string, t: string): ModelReply | undefined {
+  if (!c.noKey || c.talk.openPick || c.talk.pending.length || /\?/u.test(text)) return;
+  const meal = mealOf(t), body = t.replace(re(`(?:for|til) (?:the |my )?(?:${MEAL})`, 'giu'), ' ').replace(/^(?:(?:i|jeg|we|vi|had|ate|have|har|spiste|fik|spist|log|add|anyway|today|i dag|breakfast|lunch|dinner|was)(?= ) )*/u, '').replace(re('(?:so )?far|(?:please )?dont judge(?: me)?|no judging|dont tell anyone|indtil nu|indtil videre|lad være med at dømme(?: mig)?|haha|lol', 'giu'), ' ').replace(/ ?, ?/gu, ' , ').replace(/\s+/gu, ' ').trim(), words = body.split(' ');
+  if (words.length < 2 || words.length > 10 || re('meal|menu|måltid').test(body)) return;
+  const clean = (x: string) => { const f = readFoods(c, x, { ...(meal ? { meal } : {}) }); return f && (isClear(f) ? f.acts.every((a) => a.name === 'log_foods') : !/can’t find|isn’t in|kan ikke finde|er ikke i|only has|har kun/u.test(f.ask!.say)) ? f : undefined; };
+  const whole = localLog(c, text);
+  if (whole?.actions.length && whole.actions.every((a) => a.how === 'do')) return;
+  // the same line without what stood around it
+  const same = body !== text.toLowerCase().trim() && said(body) ? clean(body) : undefined;
+  if (same && isClear(same)) return together(c, 'Logged.', 'Logget.', [], same);
+  if (words.length < 3) return;
+  const pieces = body.split(/ (?:,|and|og|plus) /u), out: string[] = [];
+  for (const piece of pieces) {
+    if (clean(piece)) { out.push(piece); continue; }
+    const w = piece.split(' '), one = (x: string) => (said(x) || /^(?:handful|glass|cup|bowl|slice|scoop|håndfuld|glas|kop|skive)/u.test(x) ? x : `1 ${x}`);
+    const cut = w.map((_, i) => i).slice(1).find((i) => clean(one(w.slice(0, i).join(' '))) && clean(one(w.slice(i).join(' '))));
+    const two = cut === undefined ? w.map((_, i) => i).slice(1, -1).flatMap((i) => w.map((_, j) => j).slice(i + 1).map((j) => [i, j])).slice(0, 10).find(([i, j]) => [w.slice(0, i), w.slice(i, j), w.slice(j)].every((x) => clean(one(x.join(' '))))) : [cut];
+    if (!two) return;
+    [0, ...two].forEach((from, k) => out.push(one(w.slice(from, two[k]).join(' '))));
+  }
+  const foods = out.length > 1 ? clean(out.join(' , ')) : undefined;
+  return foods && together(c, isClear(foods) ? 'Logged.' : '', isClear(foods) ? 'Logget.' : '', [], foods);
+}
+/** "no, the yogurt, I meant" after the nuts were taken out: those come back and the yogurt goes. */
+function otherOne(c: LocalContext, t: string): ModelReply | undefined {
+  const m = /^(?:no|nej|not that one|ikke den)[ ,]+(?:the |it was the |det var |den )?(\p{L}+)(?: (?:i meant|i mean|mente jeg|jeg mente))?$/u.exec(t.replace(/ ,/gu, '')), gone = c.e.actions().filter((a) => c.talk.lastActions?.includes(a.id) && !a.undoneBy);
+  if (!m || !gone.length || !gone.every((a) => a.type === 'coach.delete_entry')) return;
+  const f = live(c.e.allRecords()).filter((x) => x.day === c.today && isCalled(x, m[1]));
+  return f.length === 1 ? say(c, 'Okay, that one instead.', 'Okay, den i stedet.', [...gone.map((a): Act => ({ how: 'do', name: 'undo_last', actionId: a.id, what: a.label })), { how: 'do', name: 'delete_entry', entryId: f[0].id }]) : undefined;
+}
+
+/** "delete the last food": the newest one, whatever was said in between. */
+function newest(c: LocalContext, t: string): ModelReply | undefined {
+  if (!/^(?:just |bare |lige )*(?:delete|remove|undo|take (?:off|away)|get rid of|scrap|slet|fjern|fortryd) (?:lige |bare )?(?:the |my |den |det |min |mit )?(?:last|latest|newest|sidste|seneste|nyeste) (?:food|thing i (?:ate|had|logged)|food i (?:ate|had|logged)|mad|madvare|ting)(?: again| igen)?$/u.test(t)) return;
+  const f = live(c.e.allRecords()).filter((x) => x.day === c.today).sort((a, b) => a.createdAt - b.createdAt).at(-1);
+  return f && say(c, 'Deleted.', 'Slettet.', [{ how: 'do', name: 'delete_entry', entryId: f.id }]);
+}
+
 /** A line about food or drink the way people talk, or nothing: the readers after this one take it. */
 export function foodTalk(c: LocalContext, text: string): ModelReply | undefined {
   if (text.length > 220 || foodNotNow(text)) return;
   const t = tidy(text);
-  return t ? askedAbout(c, t) ?? fromBefore(c, t) ?? forgotten(c, text, t) ?? rightAfter(c, t) : undefined;
+  return t ? askedAbout(c, t) ?? fromBefore(c, t) ?? forgotten(c, text, t) ?? otherOne(c, t) ?? newest(c, t) ?? rightAfter(c, t) ?? runOn(c, text, t) : undefined;
 }

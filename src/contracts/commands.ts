@@ -133,6 +133,11 @@ export const COMMANDS: readonly CommandSpec[] = [
     params: { sessionId: id, setId: id, setRev: n(0, 1e9, true), reps: LIMITS.reps, kg: opt(LIMITS.kg), correct: opt({ t: 'bool' }) } },
   { name: 'sets.log', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_sets', says: 'Log sets he says he did: into the workout that is open, else into that day\'s.',
     params: { exercise: { t: 'text', max: 80 }, sets: n(1, 20, true), reps: LIMITS.reps, kg: LIMITS.kg, day } },
+  // several sets, or a whole meal, in one sentence are one action, so one Undo, holding one of these for each
+  { name: 'set.fix', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'fix_sets', says: 'Put a set of the open workout right, make it a warm-up, or take it away.',
+    params: { setId: id, setRev: n(0, 1e9, true), drop: opt({ t: 'bool' }), warm: opt({ t: 'bool' }), reps: opt(LIMITS.reps), kg: opt(LIMITS.kg), rpe: opt(n(1, 10)) } },
+  { name: 'food.copy', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'copy_foods', says: 'Log a food of an earlier day once more, all of it or a part.',
+    params: { foodId: id, times: n(0.05, 20), day, meal: opt({ t: 'one', of: ['breakfast', 'lunch', 'dinner', 'snack'] }) } },
   { name: 'sleep.log', owner: 'engine', undo: 'engine', from: ['coach', 'voice'], coach: 'log_sleep', says: 'Log how long he says he slept. It wins over what the watch measured.', params: { minutes: n(20, 1080), day } },
   { name: 'measurement.log', owner: 'engine', undo: 'engine', from: ENGINE, coach: 'log_measure', says: 'Log a body measurement.',
     params: { part: { t: 'one', of: ['waist', 'chest', 'hips', 'arm', 'thigh', 'neck'] }, cm: n(10, 300), day } },

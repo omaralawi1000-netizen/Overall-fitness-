@@ -16,7 +16,7 @@ import { readRequest, SURFACE_SOURCE, type CommandAnswer } from './commands';
  * Actions the AI's reader has no branch for, because a model never proposes them: logging a set by words (the target
  * and revision come from his workout) and quieting a topic (his own ask). Their checked parameters are the proposal.
  */
-export const LOCAL_ONLY: ReadonlySet<string> = new Set(['log_set', 'undo_set_log', 'quiet_check_ins', 'log_foods', 'log_activity', 'start_workout', 'move_planned', 'undo_last', 'change_plan']);
+export const LOCAL_ONLY: ReadonlySet<string> = new Set(['log_set', 'undo_set_log', 'quiet_check_ins', 'log_foods', 'log_activity', 'start_workout', 'move_planned', 'undo_last', 'change_plan', 'fix_sets', 'copy_foods']);
 
 /** Optional fields a command may carry that the AI's reader never reads (a model may not set them). */
 const READER_SKIPS: Readonly<Record<string, readonly string[]>> = {
@@ -34,6 +34,8 @@ function localProposal(e: Engine, name: string, p: Record<string, unknown>, o: {
     if (!Object.hasOwn(ACTIVITY_NAMES, String(p.type))) return { error: `unknown sport ${String(p.type)}` };
     return { ...rest, name, ...(distanceM === undefined ? {} : { distance: { value: Number(distanceM) / 1000, unit: 'km' } }) } as Proposal;
   }
+  if (name === 'fix_sets') { const { setId, setRev, ...change } = p; return { name, sets: [{ id: setId, rev: setRev, ...change }] } as Proposal; }
+  if (name === 'copy_foods') { const { foodId, times, ...rest } = p; return { ...rest, name, foods: [{ id: foodId, times }] } as Proposal; }
   if (name === 'undo_last') {
     const what = e.actions().find((a) => a.id === p.actionId)?.label;
     return what ? { name, actionId: String(p.actionId), what } : { error: 'no such change' };

@@ -75,8 +75,8 @@ describe('the short things said between two sets', () => {
     expect((await first.say('I only got 5 on that one')).coach).toBe(false);
     expect(first.done()).toEqual([[92.5, 5]]);
     const saved = await gym();
-    expect((await saved.say('I only got 5 on that one')).coach).toBe(true);
-    expect(saved.done()).toEqual([[90, 7]]);
+    expect((await saved.say('I only got 5 on that one')).coach).toBe(false);
+    expect(saved.done()).toEqual([[90, 5]]);
   });
 
   it('a set of another lift of today, a warm-up, and how hard it was', async () => {

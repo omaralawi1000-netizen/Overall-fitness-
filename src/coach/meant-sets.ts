@@ -28,14 +28,14 @@ const POLITE = /^(?:(?:hey|hej|ok|okay|yo|um|uh|øh)[\s,]+)*(?:can|could|would|w
 /** a question, a plan, a wish, or somebody else: nothing is logged from it */
 const NOT_NOW = re([
   'if|hvis|unless|medmindre|should|shall|could|would|will|wont|might|may|maybe later|want|wanna|wants|plan|planning|going to|gonna|gotta|about to|later|tomorrow|tonight|yesterday|soon|(?:hang|hold) on[\\s.!]*$|not yet|havent|hasnt|wish me|ill|im going|lets',
-  'next (?:week|time|month|workout|session|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|last (?:week|time|night|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|when im|when i|before i|after training|thinking (?:about|of)|do i|have to|need to|resting|imagine|compared|than last',
+  'next (?:week|time|month|workout|session|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|almost|nearly|næsten|last (?:week|time|night|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|when im|when i|before i|after training|thinking (?:about|of)|do i|have to|need to|resting|imagine|compared|than last',
   'skal|skulle|burde|ville|kunne|måske senere|vil gerne|har tænkt|tænker på|om lidt|senere|i morgen|i går|i aften|næste (?:gang|uge|træning|pas)|sidste (?:gang|uge)|når jeg|inden jeg|efter træning|endnu ikke|ikke endnu|er ved at',
   'he|she|they|his|her|him|their|mate|mates|friend|friends|buddy|brother|sister|dad|mum|mom|wife|husband|girlfriend|boyfriend|partner|kid|kids|guy|dude|coach says|han|hun|ven|venner|bror|søster|far|mor|kone|mand|kæreste|makker',
 ].join('|'));
 const ASKING = /^(?:(?:and|so|but|cool|ok|okay|og|men|hey|hej)[\s,]+)*(?:how|what|whats|when|why|where|which|who|is|are|am|was|were|do|does|did(?= (?:you|i|we|he|she|they|the app)(?!\p{L}))|can|could|should|would|will|have i|has|hvad|hvordan|hvornår|hvorfor|hvor|hvilke[nt]?|hvem|er|var|kan|skal|må|har|burde|bliver)(?!\p{L})/iu;
 /** Never an order to write something down: a question, a plan for later, somebody else's. */
 export const onlyTalk = (text: string): boolean => {
-  const bare = text.trim().replace(POLITE, ''), t = (/^(?:\S+[\s,]+){0,2}(?:can|could|would|will|kan|gider|vil|kunne) (?:you|du)(?!\p{L})/iu.test(text.trim()) ? bare.replace(/[\s?]+$/u, '') : bare).replace(/['’]/gu, '');
+  const bare = text.trim().replace(POLITE, ''), t = (/^(?:\S+[\s,]+){0,2}(?:can|could|would|will|kan|gider|vil|kunne) (?:you|du)(?!\p{L})/iu.test(text.trim()) ? bare.replace(/[\s?]+$/u, '') : bare).replace(/['’]/gu, '').replace(/so far/giu, '');
   // "take that off, I haven't done it yet" is an order, whatever comes after it
   if (/^(?:(?:ok|okay|no|nej|wait|vent|oh|actually|please|you know what|just|lige|bare)[\s,]+)*(?:take|undo|delete|remove|scratch|scrap|slet|fjern|fortryd|tag)(?!\p{L})/iu.test(t)) return /\?/u.test(t);
   return /\?/u.test(t) || ASKING.test(t) || NOT_NOW.test(t);
@@ -70,6 +70,7 @@ const WORDS: [RegExp, (m: RegExpExecArray) => Mark | Mark[] | undefined][] = ([
   ['(?:did )?(?:exactly )?(?:what|as) (?:you|it|the plan|the app) (?:told me(?: to)?|says?|said|wanted|asked(?: for)?)|as (?:planned|written|shown)|som (?:planlagt|der står|du sagde|du skrev)|(?:det|hvad) du sagde|efter planen', () => ({ t: 'plan' })],
   ['(?:than|as) (?:it|you|the plan|the app) (?:says?|said)|end (?:der står|planen|du sagde)|than (?:planned|that|the plan)', () => ({ t: 'plan' })],
   ['havent done (?:it|that)(?: one)?(?: yet)?|didnt (?:actually )?(?:do|finish) (?:it|that)(?: one)?|havent (?:actually )?(?:finished|started)(?: it| that)?(?: yet)?|har ikke (?:lavet|taget) (?:den|det)(?: endnu)?|jeg nåede (?:den|det) ikke|nåede aldrig(?: at tage)? (?:den|det)', () => ({ t: 'gone' })],
+  ['(?:en|1) gang til|(?:one|1) more time', () => ({ t: 'again' })],
   // reps more or less than what stands there
   [`${C}? ?(?:rep|gentagelse|gang)s? (?:${LESS})`, (m) => ({ t: 'by', reps: -count(m[1]) })],
   [`${C}? ?(?:rep|gentagelse|gang)s? (?:${MORE})`, (m) => ({ t: 'by', reps: count(m[1]) })],
@@ -124,6 +125,7 @@ const WORDS: [RegExp, (m: RegExpExecArray) => Mark | Mark[] | undefined][] = ([
   // taking away
   ['(?:please )?(?:delete|remove|scrap|scratch|undo|un do|erase|get rid of|take (?:off|out|away|back)|bin|lose|slet|slette|fjern|fjerne|fortryd|tag (?:væk|af)|smid (?:væk|ud))', () => ({ t: 'del' })],
   ['take (?:that|it|this)(?: (?:one|set))? (?:off|out|away|back|down)|tag (?:den|det) (?:af|væk|ud)(?: igen)?', () => [{ t: 'del' }, { t: 'that' }]],
+  ['forget (?:that|this)(?: (?:one|set))?|glem (?:den der|det sæt|det der)', () => [{ t: 'del' }, { t: 'that' }]],
   ['(?:that|it)(?: one)? (?:didnt|doesnt|did not) count|(?:den|det) (?:talte|tæller) ikke', () => [{ t: 'del' }, { t: 'that' }]],
   // putting right
   ['(?:its |thats |that was |det (?:er|var) )?(?:wrong|not right|forkert|en fejl|a mistake)', () => ({ t: 'no' })],
@@ -272,6 +274,8 @@ const HEAD = /^(?:(?:hey|hej|ok|okay|well|um|uh|øh|hmm|alright|right|so|og|and|
 /** A line about the sets of the workout that is open, in any words, or nothing when it is about something else. */
 export function setTalk(c: LocalContext, text: string): ModelReply | undefined {
   if (text.length > 160) return;
+  // on its own that can be the whole workout, so the Coach reads it
+  if (!c.noKey && /^(?:(?:ok|okay|and|so|så)[\s,]+)?(?:i['’]?m |er jeg |jeg er )?(?:all )?(?:done|finished|færdig)[.!]*$/iu.test(text.trim())) return;
   const records = c.e.allRecords(), f = floor(records, c.now);
   if (!f) return;
   const near = [f.next?.kg, f.done.at(-1)?.done.kg, ...f.groups.flatMap((g) => g.sets.map((x) => x.planned?.kg))].filter((k, i, all): k is number => !!k && all.indexOf(k) === i), ids = f.groups.map((g) => g.slot.exerciseId);
@@ -283,6 +287,7 @@ export function setTalk(c: LocalContext, text: string): ModelReply | undefined {
   // "back to bench": the numbers that follow are that lift's, also while the screen still stands at the other one
   const moved = nextLift(c, f);
   if (moved && !has('lift', 'del', 'no', 'mend', 'last', 'again') && has('num', 'reps', 'kg', 'pair', 'log', 'plan')) return newSets(c, f, [{ t: 'lift', id: moved }, ...marks], odd.length, text);
+  if (!c.noKey && has('again') && (has('was') || (has('kg', 'num') && !has('reps', 'pair', 'by')))) return;
   const pick = answered(c, f, marks, text);
   if (pick) return pick;
   if (!marks.length || (odd.length && !c.noKey) || odd.length > 3) return;
@@ -292,6 +297,8 @@ export function setTalk(c: LocalContext, text: string): ModelReply | undefined {
     const m = told1[0], kilos = m.t === 'kg' || (m.t === 'num' && (m.v > 30 || !Number.isInteger(m.v))), of = f.groups.find((g) => g.sets.some((x) => x.id === asked.setId))?.slot.exerciseId;
     return localSetReply(records, c.talk, kilos ? `${m.v} ${'lb' in m && m.lb ? 'lb' : 'kg'} for ${asked.reps}` : `${asked.kg ? `${asked.kg} kg for ` : ''}${m.v} reps`, c.now, c.lang === 'da', of);
   }
+  // "bicep curls 20 for 10": a lift that isn't in this workout, and never a set of the one in front of him
+  if (odd.length && has('num', 'reps', 'kg', 'pair') && !has('lift') && 'id' in findExercise(records, odd.join(' '))) return;
   // the Coach has just asked something: the answer is the Coach's to read
   const before = c.talk.convo.at(-1);
   if (before?.role === 'coach' && /\?\s*$/u.test(before.text) && !c.talk.pending.length && !has('log', 'del')) return;
@@ -322,7 +329,7 @@ export function setTalk(c: LocalContext, text: string): ModelReply | undefined {
     const a = mendSet(c, f, marks.slice(0, then), pointed(c, f, marks.slice(0, then)) ?? [last]), b = newSets(c, f, marks.slice(then), odd.length, text);
     return a?.actions.length && b?.actions.length && [...a.actions, ...b.actions].every((x) => x.how === 'do') ? say(c, 'Both done.', 'Begge dele er klaret.', [...a.actions, ...b.actions]) : a;
   }
-  const mends = !!last && !(newOne && !which1 && !(has('work') && first === 'no' && last.type === 'working' && fresh < 90_000)) && (!!which1 || first === 'no' || first === 'mend' || first === 'was' && (has('no') || has('by', 'byKg')) || (has('no') && first !== 'num' && first !== 'pair' && first !== 'reps' && first !== 'kg' && marks.findIndex((m) => m.t === 'no') < marks.findIndex((m) => 'v' in m || m.t === 'by' || m.t === 'byKg' || m.t === 'pair')) || (fresh < 40_000 && !has('pair', 'log') && has('by', 'num', 'reps') && /(?<!\p{L})(?:only|kun|just|short|failed|extra|ekstra|more|less|fewer)(?!\p{L})/iu.test(text)));
+  const mends = !!last && !(newOne && !which1 && !(has('work') && first === 'no' && last.type === 'working' && fresh < 90_000)) && (!!which1 || first === 'no' || first === 'mend' || first === 'was' && (has('no') || has('by', 'byKg')) || (has('no') && first !== 'num' && first !== 'pair' && first !== 'reps' && first !== 'kg' && marks.findIndex((m) => m.t === 'no') < marks.findIndex((m) => 'v' in m || m.t === 'by' || m.t === 'byKg' || m.t === 'pair')) || (fresh < (/(?<!\p{L})(?:on that one|på den der|i det sæt)(?!\p{L})/iu.test(text) ? 150_000 : 40_000) && !has('pair', 'log') && has('by', 'num', 'reps') && /(?<!\p{L})(?:only|kun|just|short|failed|extra|ekstra|more|less|fewer)(?!\p{L})/iu.test(text)));
   // "the last one was heavier", and by how much?
   if (last && c.noKey && has('last') && /(?<!\p{L})(?:heavier|lighter|tungere|lettere)(?!\p{L})/iu.test(text) && !numbers) return say(c, `What was the weight? It says ${showing(c, f, last, 'en')} now.`, `Hvad var vægten? Der står ${showing(c, f, last, 'da')} nu.`);
   const onlyHard = marks.some((m) => m.t === 'rpe') && !has('num', 'reps', 'kg', 'pair', 'by', 'byKg', 'plan', 'again') && !!last && (has('last') || (has('was') && fresh < 240_000));
@@ -342,6 +349,12 @@ export function setTalk(c: LocalContext, text: string): ModelReply | undefined {
     return made.every((m) => m?.actions.length && m.actions.every((a) => a.how === 'do')) ? say(c, 'Sets saved.', 'Sættene er gemt.', made.flatMap((m) => m!.actions)) : undefined;
   }
   return newSets(c, f, marks, odd.length, text);
+}
+
+/** Something in the talk says which set, lift or weight comes now. */
+export function setInTalk(c: LocalContext): boolean {
+  const f = floor(c.e.allRecords(), c.now), before = c.talk.convo.at(-1), kg = f?.next?.kg;
+  return !!f && ((before?.role === 'coach' && asksWhichSet(before.text)) || !!nextLift(c, f) || !!spokenOf(c, f, (v) => !kg || Math.abs(v - kg) <= 0.4 * kg));
 }
 
 /** The lift he said he goes on with (meant-workout.ts), until a set is logged. */

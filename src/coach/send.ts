@@ -8,8 +8,9 @@
 import { askedLast, dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, maybeSet, hadToo, toldAfter, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localAgain, localCancel, localInApp, localSame } from './local-in-app';
 import { localPlan } from './local-plan';
-import { foodTalk } from './meant-food';
-import { nothingLogged, onlyTalk, saysDont, setTalk } from './meant-sets';
+import { foodTalk, skyr } from './meant-food';
+import { isLost, lifeTalk } from './meant-life';
+import { nothingLogged, onlyTalk, saysDont, setInTalk, setTalk } from './meant-sets';
 import { workoutTalk } from './meant-workout';
 import { localFeel } from './set-feel';
 import { fullSet } from './quick-sets';
@@ -236,9 +237,32 @@ const RIGHTS = new Set(['undo_last', 'undo_set_log', 'fix_food', 'fix_log', 'fix
 /** "undo" or "no, 300 g", and nothing else. */
 export const setsRight = (r: ModelReply | undefined): boolean => !!r?.actions.length && r.actions.every((a) => a.how === 'do' && RIGHTS.has(a.name));
 
-/** The page uses this same read-only decision before asking for a provider key. */
-export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: { today?: string; tz?: string; noKey?: boolean; mute?: boolean; saidAt?: ReadonlyMap<string, number> } = {}): ModelReply | undefined {
+interface LocalOptions { today?: string; tz?: string; noKey?: boolean; mute?: boolean; saidAt?: ReadonlyMap<string, number> }
+/** The page uses this same read-only decision before asking for a provider key. The exact readers go first; what they can't make
+ *  anything of is read once more the way people talk (meant-*.ts). */
+export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions = {}): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
+  text = skyr(text);
+  if (talk.untrusted || talk.met?.open || privateTurn(text) || saysDont(text)) return exactReply(e, talk, text, now, lang, o);
+  const tz = o.tz ?? deviceTz(), today = o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0);
+  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
+  const sets = onlyTalk(text) ? undefined : setTalk(c, text), clear = !!sets?.actions.length && sets.actions.every((a) => a.how === 'do');
+  // the answer to "which set?", or a set after "I think I'll go 85" or "he's gone back to bench"
+  if (sets && setInTalk(c)) return sets;
+  // "make it half" is half of what stands there, and "five k" after a run is how far it was
+  const half = /^(?:\S+ ){1,4}(?:half|halve|halvdelen)(?: (?:of|af) (?:it|that|den|det))?[.!]?$/iu.test(text.trim()) ? foodTalk(c, text) : undefined;
+  if (half) return half;
+  const far = /^(?:\S+ ){0,3}\S*(?<=[ \d])km?[.!]?$/iu.test(text.trim()) ? lifeTalk(c, text) : undefined;
+  if (far) return far;
+  const exact = exactReply(e, talk, text, now, lang, o);
+  // "undo the skyr", logged together with two eggs: only the skyr goes. "det var kun en kvart liter": the water, never a food with "kun" in its name
+  const vague = exact && !exact.actions.some((a) => a.how === 'do') && (exact.actions.some((a) => a.name === 'undo_last') || /only has|har kun/u.test(exact.say)), part = vague ? foodTalk(c, text) : undefined;
+  if (part?.actions.length && part.actions.every((a) => a.how === 'do' && ['delete_entry', 'fix_food', 'fix_log'].includes(a.name))) return part;
+  // "eighty eight done" is a set, never 88 g of döner
+  if (exact && !isLost(exact, text) && !(clear && exact.actions.some((a) => a.how === 'do' && a.name === 'log_foods'))) return exact;
+  return sets ?? workoutTalk(c, text) ?? foodTalk(c, text) ?? lifeTalk(c, text) ?? exact;
+}
+function exactReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions): ModelReply | undefined {
   const tz = o.tz ?? deviceTz(), today = o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0);
   if (privateTurn(text)) return talk.untrusted ? undefined : withdrawalReply(e.allRecords(), text, now);
   const records = e.allRecords();
@@ -263,9 +287,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
     : !talk.untrusted && measurement?.name === 'log_water' && when.day ? waterQuestion(records, measurement.ml, when.day, text, lang) : undefined;
   if (odd) return odd;
   if (measurement && when.day) return { say: lang === 'da' ? 'Logget.' : 'Logged.', actions: [{ how: 'do', ...measurement, day: when.day }] };
-  // what was just logged, put right in everyday words, or another day's meal once more
-  const eaten = talk.untrusted || talk.met?.open || saysDont(text) ? undefined : foodTalk({ e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) }, text);
-  if (eaten) return eaten;
+  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
   const spoken = talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse();
   // his own words about the entry just made, so a page in the talk changes nothing here
   // an amount after a question or an offer answers that, so the model reads it
@@ -276,11 +298,8 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const withdrawal = talk.untrusted ? undefined : withdrawalReply(records, text, now);
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
-  const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
   // said the way people talk: "log it, but one more rep", "just delete my old set"
   if (c.noKey && saysDont(text)) return nothingLogged(c);
-  const meant = talk.met?.open ? undefined : (onlyTalk(text) ? undefined : setTalk(c, text)) ?? workoutTalk(c, text);
-  if (meant) return meant;
   const plain = c.noKey ? localAnswer(c, text) : undefined;
   if (plain) return plain;
   // "no, 8 reps" to a question is the answer to it; "another one" is the last thing once more, whoever reads it

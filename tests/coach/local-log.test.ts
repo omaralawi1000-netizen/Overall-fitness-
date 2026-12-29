@@ -348,15 +348,15 @@ describe('undo in words', () => {
     expect((await say('undo lunch')).did).toEqual([]);
   });
 
-  it('shows the whole change first when only a part of it was named, and never “deletes” by undoing a correction', async () => {
+  it('takes away only the part that was named, and never “deletes” by undoing a correction', async () => {
     const { e, say, of } = await setup();
     await say('2 eggs and 200 g skyr');
     const r = await say('undo the skyr');
-    expect([r.did.length, r.offers.length, of('food').length]).toEqual([0, 1, 2]);
-    expect(r.text).toMatch(/Undo “.*skyr/i);
-    const id = of('food')[1].id;
+    expect([r.did.length, r.offers.length, of('food').length]).toEqual([1, 0, 1]);
+    expect(r.text).toMatch(/deleted Skyr/);
+    const id = of('food')[0].id;
     await e.commit({ type: 'coach.fix_food', label: 'x', source: 'coach', ops: [{ op: 'update', id, set: { grams: 100 } }] });
-    expect((await say('delete the last food')).coach).toBe(true);
+    expect((await say('delete the last food')).coach).toBe(false); expect(of('food')).toHaveLength(0);
   });
 
   it('“the water from lunch” never takes the lunch, and a polite delete is still a delete', async () => {

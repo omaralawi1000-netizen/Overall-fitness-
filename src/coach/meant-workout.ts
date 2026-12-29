@@ -67,7 +67,7 @@ export function workoutTalk(c: LocalContext, text: string): ModelReply | undefin
   }
   // "put pull ups back": what was taken out or swapped a moment ago
   const gone = c.e.actions().filter((a) => !a.undoes && !a.undoneBy && a.type === 'coach.change_plan' && c.now - a.at < 3 * 3_600_000).sort((a, b) => b.at - a.at)[0];
-  const out = gone && !here ? lifts(undefined, (id) => gone.label.includes(name(id, c.lang)))[0] : undefined;
+  const out = gone ? lifts(undefined, (id) => !ids.includes(id) && gone.label.includes(name(id, c.lang)))[0] : undefined;
   if (gone && (out ? (BACK.test(t) || GO.test(t)) && !SKIP.test(t) : /^(?:actually |ok |okay |hmm |ah |faktisk )*(?:no|nah|nej|wait|vent)?\s*(?:actually )?(?:let me|lemme|ill|i will|lad mig) (?:try|do|tage|prøve) (?:it|that|den|det)(?!\p{L})/u.test(t) && c.talk.lastActions?.includes(gone.id)))
     return say(c, 'It’s back in.', 'Den er med igen.', [{ how: 'do', name: 'undo_last', actionId: gone.id, what: gone.label }]);
   const group = here && groups.find((g) => g.slot.exerciseId === here.id), bare = here ? t.replace(here.words, ' ').replace(/\s+/gu, ' ').trim() : t;

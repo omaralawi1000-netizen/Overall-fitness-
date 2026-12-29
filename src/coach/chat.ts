@@ -17,6 +17,7 @@ import { type Mark, QUESTIONS, type Topic } from './first-questions';
 import { isEmpty, metAfter, nextQuestion, toAsk } from './first-talk';
 import { became, closing, plain, type TalkCard, weekDays, whyThis } from './first-week';
 import type { PlanStep } from './plan-words';
+import { asksWhichMeal } from './meant-food';
 import { asksWhichSet } from './meant-sets';
 import { choicesIn } from './words';
 import type { Page } from './app-guide';
@@ -425,7 +426,7 @@ export function coachChat(o: ChatOptions) {
   /** The answers to tap under the newest message, in the language the question was asked in: a question of the first talk, or which food it was. */
   const picks = (id: string): { /** of the first talk */ topic?: Topic; picks: string[]; many: boolean; /** the one that is right alone */ none?: string; start: boolean; lang: 'en' | 'da' } | undefined => {
     const m = msgs.at(-1), ask = m?.id === id && !inLine && !talk.guest ? m.a?.ask : undefined;
-    if (!ask && m?.id === id && !inLine && m.a?.model === 'on-device' && ((talk.openPick && !talk.openPick.guess) || asksWhichSet(m.text))) {
+    if (!ask && m?.id === id && !inLine && m.a?.model === 'on-device' && ((talk.openPick && !talk.openPick.guess) || asksWhichSet(m.text) || asksWhichMeal(m.text))) {
       const { choices } = choicesIn(m.text);
       return choices.length ? { picks: choices, many: false, start: false, lang: m.a.lang ?? o.lang() } : undefined;
     }

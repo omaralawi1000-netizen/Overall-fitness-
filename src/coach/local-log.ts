@@ -265,7 +265,7 @@ const dayStart = (records: AnyRecord[]) => live(records, 'settings')[0]?.dayStar
 const dayOf = (r: AnyRecord, records: AnyRecord[]) => r.day ?? dayKeyAt(r.at, r.tz, dayStart(records));
 /** A weigh-in this far from the last one is a misheard number more often than a body. */
 const JUMP_KG = 5;
-function lastWeight(records: AnyRecord[], day: string): { kg: number; day: string } | undefined {
+export function lastWeight(records: AnyRecord[], day: string): { kg: number; day: string } | undefined {
   const all = live(records, 'bodyweight').map((r: Bodyweight) => ({ kg: r.kg, day: dayOf(r, records), at: r.at })).filter((r) => Math.abs(diffDays(day, r.day)) <= 60);
   return all.sort((a, b) => Math.abs(diffDays(day, a.day)) - Math.abs(diffDays(day, b.day)) || b.at - a.at)[0];
 }
