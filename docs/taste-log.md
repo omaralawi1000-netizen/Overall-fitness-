@@ -69,6 +69,12 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 29 Dec 2026: the user-experience laws and good movements
+On the laws and the clips he sent: "make sure it doesn't copy them... the rules or the laws, not all of them are like the same as us. Like we have very good animations, so we just have to keep improving them."
+"we can implement a law because it's a law that gets the user experience much better, but we can implement it in a very good way... there's many animations that are good, but they can be even better with our polish and much better, seamlessness and everything."
+"I don't want the app to be. Worse. Just remember that." / "improve the whole app, improve everything if you can."
+Reading: laws go in, done our own way; a movement he likes is still polished; every change must beat the version before it. No verdict yet on what was built (test 12).
+
 ### 27-28 Dec 2026: his walk through the whole-app sketch, on his phone
 - Verdict: "it's a good improvement... It still needs a lot of work and polishing." Then: "it already feels amazing... It much just needs a lot of polishing". And: "if something can be better in your mind, we would do it."
 - The big number: "stretch and like the iOS and have physics". Its place stays.

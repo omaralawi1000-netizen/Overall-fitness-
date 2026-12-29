@@ -15,6 +15,15 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: the laws and the whole app, better (29 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+Omar: put the good user-experience laws in our own way, make good movements even better, and "I don't want the app to be. Worse." In the sketch only, packed as test 12: `aven2/whole-app-2026-12-24/test-12/README.md` (source `make/src-29-test12.tgz`). Test 11 stays whole as the way back; his link is unchanged.
+- The laws and motion rules next to ours, with what was built: `aven2/go-through-2026-12-28/LAWS-AND-RULES-NEXT-TO-OURS.md`.
+- **How close he is** (goal-gradient): Food's bars show the next meal pale and logging fills them; Home's protein page has the same bar; Your week counts Monday to Sunday ("3 of 5 done"), the same as the person panel.
+- **Fast and seamless:** tabs quicker with old words gone before new ones come; the X answers while a page is still opening; Home's number pulls its graph out behind it; small buttons answer over a bigger area.
+- **How the day ends** (peak-end): a separate version behind `#stars`, because Home is the screen he loves. Omar picks.
+- Rule of this round: film every change beside the version before, keep it only if it is clearly better.
+- **Next step:** the OnePlus's verdict on test 11 and 12, then his link as one finished version (over version 1798403004-fbe7), then his pick on the day's ending.
+
 ## Session: the round after Omar's go-through (28 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 Omar went through the whole sketch on his phone (27 Dec): "it's a good improvement... still needs a lot of work and polishing", later "it already feels amazing". So polish, not a redesign. His words: `docs/taste-log.md`.
 - Built, in the sketch only, packed as test 10 for the OnePlus: `aven2/whole-app-2026-12-24/test-10/README.md` (source `make/src-28-test10.tgz`). His link is unchanged until that phone says yes.
