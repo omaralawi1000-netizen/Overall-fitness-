@@ -141,6 +141,12 @@ export function homeNumbers(e: Engine | null, now = Date.now(), tz = deviceTz())
   };
 }
 
+/** The Health tab's three numbers alone, for a page that stays up behind the others: null before there is anything of his. */
+export function healthNumbers(e: Engine | null, now = Date.now(), tz = deviceTz()): Health | null {
+  if (!e || !e.allRecords().some((r) => !r.deleted)) return null;
+  return healthToday(e, { today: dayKeyAt(now, tz, live<Settings>(e, 'settings')[0]?.dayStartHour ?? 0), now, tz });
+}
+
 /** Last night's sleep as the Health part and the home's page count it (a nap never stands in for the night), today's steps
  * and resting heart rate. */
 function healthToday(e: Engine, c: HealthClock): Health {

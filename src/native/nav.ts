@@ -67,6 +67,8 @@ export function openSheet(render: SheetEntry['render'], o: { tall?: boolean } = 
   set({ sheet: { id, render, tall: o.tall } });
   return id;
 }
+/** A tap inside the sheet that is up opens the next one in its place: never the opener's second tap, however soon it comes. */
+export const nextSheet = () => { sheetAt = 0; };
 /** Removes the sheet at once; for the slide-down, call the `close` a sheet's render gets. */
 export function dropSheet(id?: number) { if (state.sheet && (id === undefined || state.sheet.id === id)) set({ sheet: null }); }
 /**

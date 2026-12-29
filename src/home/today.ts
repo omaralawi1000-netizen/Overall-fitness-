@@ -4,6 +4,7 @@
  * week and the widgets.
  */
 import type { ActivityType, AnyRecord, Routine, Settings } from '../engine/model';
+import { targetsOn } from '../engine/target-days';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
 import { fmtNum, kgToDisplay, type WeightUnit } from '../engine/units';
 import { dayPlan, weekPlan, type DayPlan, type PlannedItem } from '../engine/week';
@@ -61,7 +62,7 @@ export function readDay(all: AnyRecord[], c: Clock): Day {
   const hourOf = (ms: number) => { const w = wallClock(ms, tz); return diffDays(dayKeyAt(ms, tz), key) * 24 + w.h + w.min / 60; };
   const foods = eatenFoods(records, dayStart), { meals, times } = usualMeals(foods, key, tz);
   const clock = { today: key, now, tz }, since = addDays(key, -14);
-  const goal = settings?.targets.protein, kcalGoal = settings?.targets.kcal;
+  const { protein: goal, kcal: kcalGoal } = targetsOn(settings, key); // at night that is still yesterday, with yesterday's goals
   return {
     ...c, records, settings, dayStart, key, cal, hourOf, foods, meals, mealTimes: times,
     unit: settings?.units.weight ?? 'kg', real: hourOf(now) + ((now / 1000) % 60) / 3600, t: newestToday(readTraining(records, { now, tz })),

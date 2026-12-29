@@ -65,6 +65,12 @@ export function doneSet(c: LogCtx, setId: string, typed?: Typed): (Extract<Logge
   return r.ok ? { ...r, best } : r;
 }
 
+/** Is a set that is done a new best, as its numbers are now? */
+export function isBest(c: LogCtx, setId: string): boolean {
+  const at = setIn(c, setId);
+  return !!at?.set.done && at.set.type === 'working' && !!T.newBest(at.x.logType, at.set.done, T.priorFor(c.records, at.session, at.slot, at.set));
+}
+
 /** Not done after all; the rest it started stops. */
 export function undoneSet(c: LogCtx, setId: string): Logged {
   const at = setIn(c, setId);

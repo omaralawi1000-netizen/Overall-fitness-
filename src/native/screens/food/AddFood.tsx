@@ -6,8 +6,9 @@ import Animated, { useSharedValue, withSpring, type EntryAnimationsValues, type 
 import type { AnyRecord, FoodItem, FoodLog } from '../../../engine/model';
 import { addOwnFood, addRecipe, changeItem, itemFood, itemFoods, logMeal, removeItem, savedItems } from '../../../food/items';
 import { changeFood, logFoods, removeFoods, type LogItem, type Quantity } from '../../../food/log';
-import { foodById, loggedName } from '../../../food/library';
-import { preview, settingsOf, startQty, todayKey } from '../../../food/day';
+import { loggedName } from '../../../food/library';
+import { preview, startQty } from '../../../food/day';
+import { foodOfLog, qtyOfLog, whenEaten } from '../../../food/again';
 import type { Food } from '../../../food/types';
 import { springs } from '../../../motion/tokens';
 import { openSheet, toast } from '../../nav';
@@ -35,37 +36,6 @@ export type Page =
 const TITLES: Record<Page['kind'], string> = {
   search: 'Add food', amount: 'How much', edit: 'Change', scan: 'Scan a barcode', own: 'Your own food', recipe: 'New recipe', pickSearch: 'Add an ingredient', pickAmount: 'How much',
 };
-
-/** A logged food back as the food it came from, to change its amount on the dial. `rebuilt` when it was worked out
- *  from the log itself (gone from the library, or changed since so the logged amount no longer fits it, like an own
- *  food switched from grams to millilitres): changeFood is then handed that food. */
-function foodOfLog(rec: FoodLog, records: AnyRecord[]): { food: Food; rebuilt: boolean } | null {
-  if (rec.foodRef) {
-    const own = savedItems(records).find((i) => i.id === rec.foodRef);
-    const f = own ? itemFood(own) : foodById(rec.foodRef);
-    const q = f && qtyOfLog(rec, f);
-    if (f && q && preview(f, q)) return { food: f, rebuilt: false };
-  }
-  // gone from the library (an old import, an AI estimate): its numbers per 100 from what was logged, when grams are known
-  const amount = rec.grams ?? rec.ml;
-  if (!amount) return null;
-  const per100 = Object.fromEntries(Object.entries(rec.nutrients).map(([k, v]) => [k, Math.round(((v as number) * 100 / amount) * 10) / 10]));
-  const food: Food = { id: rec.foodRef ?? `log:${rec.id}`, name: rec.name, source: rec.dataSource === 'off' ? 'product' : 'own', basis: rec.grams !== undefined ? 'g' : 'ml', per100, portions: [], ...(rec.estimated ? { estimated: true } : {}) };
-  return { food, rebuilt: true };
-}
-/** What's on the dial for a logged food: grams as logged, or its portion; null when the food's own unit wasn't logged. */
-function qtyOfLog(rec: FoodLog, food: Food): Quantity | null {
-  const p = rec.portion;
-  if (p.unit === 'g' || p.unit === 'ml') return { amount: p.amount, unit: p.unit };
-  const match = food.portions.find((x) => (x.labelDa ?? x.label) === p.label || x.label === p.label);
-  if (p.unit === 'portion' && match) return { amount: p.amount, unit: 'portion', portionId: match.id };
-  // the amount in the food's own unit (an ml food's logged ml, never its grams labelled as ml)
-  const amount = food.basis === 'ml' ? rec.ml : rec.grams;
-  return amount && amount > 0 ? { amount, unit: food.basis } : null;
-}
-
-/** Where a food logged on another day is placed in time: the meal's usual hour that day. */
-const MEAL_HOUR: Record<string, number> = { breakfast: 8, lunch: 12, snack: 15, dinner: 18 };
 
 /** Open the add-food sheet: on a meal, on a day (today when none), at a page (search when none). */
 export function openAddFood(o: { meal: string; day?: string; first?: Page }) {
@@ -99,15 +69,7 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
   const ctx = useSearchContext(records);
   const page = stack[stack.length - 1];
   const [error, setError] = useState('');
-  // when a food is logged: now on today (by the day start in settings, so 02:00 with a 04:00 start is still
-  // yesterday), else the meal's usual hour on the chosen day
-  const dayStartHour = settingsOf(records)?.dayStartHour ?? 0;
-  const when = useCallback(() => {
-    const now = Date.now();
-    if (!day || day === todayKey(now, tz(), records)) return { at: now, tz: tz(), dayStartHour };
-    const [y, m, d] = day.split('-').map(Number);
-    return { at: new Date(y, m - 1, d, Math.max(MEAL_HOUR[meal] ?? 12, dayStartHour)).getTime(), tz: tz(), dayStartHour };
-  }, [day, meal, records, dayStartHour]);
+  const when = useCallback((into = meal) => whenEaten(into, day, records, Date.now(), tz()), [day, meal, records]);
 
   const push = (p: Page) => { setError(''); setDir(1); setStack((s) => [...s, p]); };
   const back = useCallback(() => { setError(''); if (stack.length > 1) { setDir(-1); setStack((s) => s.slice(0, -1)); } else onClose(); }, [stack.length, onClose]);
@@ -121,7 +83,7 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
   }, [stack.length, back]);
 
   const done = (ok: boolean) => { if (ok) onClose(); else setError(lastError); };
-  const log = (items: LogItem[]) => shut.current || done(run(engine, logFoods(items, when()), onUndoable));
+  const log = (items: LogItem[]) => shut.current || done(run(engine, logFoods(items, when(items[0]?.meal)), onUndoable));
 
   // Pages slide like pushed screens. The direction is read when each slide starts (a shared value set before the
   // stack changes), because a page that leaves keeps the exit it was given when it last rendered.

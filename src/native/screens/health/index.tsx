@@ -1,11 +1,11 @@
 // The Health tab (docs/DESIGN.md 7 and 10): his watch's numbers for today, each a word until there is one. Only the
 // shell for now: the section is built in its own thread (sleep, steps, heart, weight, and the evening pill).
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import type { Engine } from '../../../engine/engine';
 import { appEngine } from '../../data/db';
-import { homeNumbers } from '../../home/numbers';
-import { push } from '../../nav';
+import { healthNumbers } from '../../home/numbers';
+import { push, useNav } from '../../nav';
 import { Card, Screen } from '../../ui/Screen';
 import { TYPE, useLook } from '../../ui/theme';
 import { BodyPage } from '../plain/Body';
@@ -17,17 +17,18 @@ const hm = (min: number) => `${Math.floor(min / 60)}Â h ${Math.round(min % 60)}Â
 
 export function HealthScreen() {
   const look = useLook();
+  const { tab } = useNav(), on = tab === 'health';
   const [e, setE] = useState<Engine | null>(null);
-  const [, bump] = useState(0);
+  const [n, bump] = useState(0);
+  useEffect(() => { void appEngine().then(setE, () => {}); }, []);
+  // it stays up behind the other tabs once opened: only while it shows does it count again
   useEffect(() => {
-    let off = () => {};
-    let alive = true;
-    void appEngine().then((eng) => { if (!alive) return; setE(eng); off = eng.subscribe(() => bump((x) => x + 1)); }, () => {});
-    return () => { alive = false; off(); };
-  }, []);
+    if (!e || !on) return;
+    bump((x) => x + 1);
+    return e.subscribe(() => bump((x) => x + 1));
+  }, [e, on]);
   // only his own numbers: before his data opens, or without a watch, each row says so in a word
-  const d = homeNumbers(e);
-  const h = d.real ? d.health : { sleepMin: null, steps: null, restHr: null };
+  const h = useMemo(() => healthNumbers(e) ?? { sleepMin: null, steps: null, restHr: null }, [e, n]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows: [string, string][] = [
     ['Sleep last night', h.sleepMin == null ? 'Not synced yet' : hm(h.sleepMin)],
     ['Steps today', h.steps == null ? 'Not synced yet' : h.steps.toLocaleString('en-GB')],

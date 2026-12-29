@@ -135,13 +135,15 @@ export function Search({ look, records, ctx, pickOnly, onPick, onQuickLog, onLog
   );
 }
 
+/** How long the tick stands after a tap on the plus. Until then another tap adds nothing: two quick ones logged it twice. */
+const ADDED_MS = 1400;
 /** A row of a food: name, where it's from and its calories for a usual amount. */
 function FoodRow({ food, look, onPress, onAdd, records }: { food: Food; look: FoodLook; onPress: () => void; onAdd?: () => void; records: AnyRecord[] }) {
   const ink = look.ink;
   const kcal = food.per100.kcal, name = foodName(food, APP_LANG);
   const sub = [food.brand && food.source !== 'product' ? food.brand : sourceBadge(food), kcal !== undefined ? `${Math.round(kcal)} kcal / 100 ${food.basis}` : 'no calories'].join(' · ');
-  const [added, setAdded] = useState(false);
-  useEffect(() => { if (!added) return; const t = setTimeout(() => setAdded(false), 1400); return () => clearTimeout(t); }, [added]);
+  const [added, setAdded] = useState(false), at = useRef(0);
+  useEffect(() => { if (!added) return; const t = setTimeout(() => setAdded(false), ADDED_MS); return () => clearTimeout(t); }, [added]);
   const last = onAdd ? startQty(food, records) : null;
   return (
     <View style={styles.row}>
@@ -150,7 +152,7 @@ function FoodRow({ food, look, onPress, onAdd, records }: { food: Food; look: Fo
         <Text numberOfLines={1} style={[styles.rowSub, { color: ink.soft }]}>{sub}</Text>
       </Press>
       {onAdd && last ? (
-        <Press label={`Log ${name} again`} onPress={() => { onAdd(); setAdded(true); }} style={[styles.add, { backgroundColor: added ? look.meter.under : ink.track }]}>
+        <Press label={`Log ${name} again`} onPress={() => { if (Date.now() - at.current < ADDED_MS) return; at.current = Date.now(); onAdd(); setAdded(true); }} style={[styles.add, { backgroundColor: added ? look.meter.under : ink.track }]}>
           {added
             ? <Animated.Text entering={FadeIn.duration(140)} exiting={FadeOut.duration(140)} style={[styles.addText, { color: '#FFFFFF' }]}>✓</Animated.Text>
             : <Text style={[styles.addText, { color: ink.ink }]}>+</Text>}
