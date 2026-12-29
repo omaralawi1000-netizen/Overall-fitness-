@@ -77,3 +77,8 @@ it('what is no clock stays what it was: a set, a score, a time run in, a night',
   expect((await t.say('80 at 8')).did.join()).not.toContain('08:00'); expect(t.foods()).toHaveLength(1);
   const u = await talk(); for (const x of ['football 3-2', 'ran 5 km 22:30']) expect((await u.say(x)).did.join()).not.toMatch(/· \d\d:\d\d/u); expect((await u.say('slept from 23 to 7')).did).toEqual(['logged sleep 8 h']);
 });
+it('"my usual breakfast" is not yesterday’s when the breakfasts differ (the OnePlus: 273 g potatoes)', async () => {
+  const t = await talk(); await t.say('had 2 eggs for breakfast on sunday'); await t.say('had 273 g potatoes for breakfast yesterday'); expect(t.foods().map((f) => f.day)).toEqual(['2026-12-20', '2026-12-21']);
+  const r = await t.say('log my usual breakfast'); expect(r.did).toEqual([]); expect(r.text).toContain('I can’t find one breakfast you mostly have');
+  const u = await talk({ time: '18:20' }); await u.say('had 200 g skyr for breakfast yesterday'); expect((await u.say('log my usual breakfast')).did).toHaveLength(1);
+});

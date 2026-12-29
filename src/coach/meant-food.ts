@@ -139,6 +139,11 @@ function fromBefore(c: LocalContext, text: string): ModelReply | undefined {
   const morning = re('this mornings?|i morges').test(t), day0 = named0 ?? addDays(c.today, -1);
   const pool = (day: string) => all.filter((f) => f.day === day);
   let foods = pool(day0).filter((f) => !morning || f.meal === 'breakfast');
+  // yesterday's is "my usual breakfast" only while there has been no other: with several that differ, one would be a guess
+  if (!named0 && meals.length && /(?<!\p{L})(?:usual|sædvanlige?)(?!\p{L})/iu.test(t)) {
+    const of = (day?: string) => all.filter((f) => f.day === day && f.meal === meals[0].meal).map((f) => f.foodRef ?? f.name.toLowerCase()).sort().join('|');
+    if (all.some((f) => f.meal === meals[0].meal && f.day !== c.today && of(f.day) !== of(day0))) return;
+  }
   // "chicken and rice again" without a day: the last meal that had them
   if (!named0 && !meals.length) {
     const words = trim(s.replace(re('but .*|men .*|without .*|uden .*', 'iu'), '')).split(/ (?:and|og|,|with|med) /u).filter(Boolean);
