@@ -204,7 +204,7 @@ describe('in the talk', () => {
     const alone = await talk(fakePhone()); await alone.say('wake me at 7 tomorrow', 'Done.', call('wake', '', '7', 'tomorrow'));
     expect((await alone.say('undo', '')).text).toMatch(/only be turned off there/u);
     const off = await talk(fakePhone([], { clock: 'unsure' })), u = await off.say('wake me at 7 tomorrow', 'Alarm set.', call('wake', '', '7', 'tomorrow'));
-    expect(u.text).toMatch(/can’t be seen there/u);
+    expect(u.text).toMatch(/^I asked your phone’s clock/u);
     expect(u.a!.did).toHaveLength(0);
   });
   it('changing somebody else’s event waits for a tap, then it is so, and Undo puts it back as it was', async () => {

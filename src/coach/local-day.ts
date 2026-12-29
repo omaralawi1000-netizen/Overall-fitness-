@@ -3,18 +3,20 @@
  * that, so it is there at once, works without a key, and the calendar goes nowhere (docs/coach/IN-APP.md "Reminders, alarms
  * and the calendar"). Rambling, or anything beside it, goes to the Coach, who has the same hands (in-app-day.ts).
  */
-import type { EventData } from '../engine/model';
+import type { Action, EventData, OnPhone, Reminder } from '../engine/model';
 import type { DayEvent } from '../engine/phone';
-import { alive } from '../engine/reminders';
+import { alive, nextOf } from '../engine/reminders';
 import { diffDays } from '../engine/time';
 import { dayWord, sportNamed } from '../engine/week-words';
 import { planStamp, planSteps } from './change-plan';
 import type { ModelReply } from './coach';
 import { clashes } from './day-clash';
-import { calendarSays, dayStep, needsYes, whenWords } from './in-app-day';
+import { calendarSays, dayStep, needsYes, phoneSays, whenWords } from './in-app-day';
+import { justDone } from './just-now';
 import { say, type LocalContext } from './local-log';
-import type { Env, PlanStep } from './plan-words';
-import { readWhen, timesIn } from './when-words';
+import { type Env, fold, type PlanStep } from './plan-words';
+import { sameWord } from './short-answer';
+import { readSpan, readWhen, timesIn, wallOf } from './when-words';
 
 const PLEASE = "(?:(?:ok|okay|hey|hi|hej|coach|please|and|og|så|also|også)[\\s,]+)*(?:(?:can|could|will|would) you |(?:kan|vil|gider) du (?:lige |ikke lige )?)?(?:please |lige )?";
 const line = (body: string) => new RegExp(`^${PLEASE}(?:${body})(?:[\\s,]+(?:please|tak|thanks))*[\\s.!?]*$`, 'iu');
@@ -43,11 +45,27 @@ const LIST = line('(?:what|which|show(?: me)?|list|do i have(?: any)?|hvilke|hva
 const CAL = '(?:in|to|on|into|ind i|i|til|på)\\s+(?:my |the |min )?(?:calendar|kalender(?:en)?)';
 const ADD = line(`(?:add|put|sæt|læg|skriv|tilføj)\\s+(?<a>.+?)\\s+${CAL}(?<b>\\s+.+?)?`);
 const AGAIN = /^(?:(?:no|nej|nah|actually|faktisk|wait|vent|sorry)[\s,]+)*(?:(?:can you |kan du )?(?:make|change|set|move) (?:it|that)(?: to| at)?|(?:gør|lav|sæt|ret|flyt|skift) (?:det|den)(?: om)?(?: til)?|(?:rather|better|hellere|make that|i meant|jeg mente))\s+(.+?)(?:[\s,]+(?:instead|i stedet|please|tak))*[\s.!]*$/iu;
-const NO = /^(?:no|nej)[\s,]+(.+?)[\s.!]*$/iu, GONE = line("(?:delete|remove|cancel|drop|slet|fjern|annull?er|drop) (?:it|that|that one|the reminder|den|det|den der|påmindelsen)(?: again| igen)?|(?:never mind|glem det|drop det)");
+const NO = /^(?:no|nej)[\s,]+(.+?)[\s.!]*$/iu, GONE = line("(?:delete|remove|cancel|drop|slet|fjern|annull?er|drop) (?:it|that|that one|the reminder|den|det|den der|påmindelsen)(?: again| igen)?|(?:never mind|glem det|drop det)"), NEVER = line('never mind|glem det|drop det');
+/** one that stands, by what it is about: "delete the skyr reminder", "flyt påmindelsen om skyr til kl. 22" */
+const ONE = '(?:reminders?|påmindelse(?:n|r|rne)?)', TAKE = '(?:delete|remove|cancel|stop|drop|turn off|switch off|clear|slet|fjern|annull?er|slå|sluk)', PUT = '(?:move|change|set|make|push|flyt|ret|ændr|skift|sæt|gør)';
+const OFF = line(`${TAKE}\\s+(?<rest>(?:.*[\\s])?${ONE}(?:\\s.*?)?)(?:\\s+fra)?`), TO = line(`${PUT}\\s+(?<rest>(?:.*[\\s])?${ONE}\\s.+?)`);
+const SMALL = /^(?:reminders?|påmindelse(?:n|r|rne)?|my|the|that|this|a|an|one|for|about|to|of|on|at|with|please|again|all|every|both|min|mit|mine|den|det|de|der|en|om|på|til|med|jeg|har|i|have|set|alle|begge|kl|clock|o)$/u;
+/** out of the calendar, by its title */
+const UNCAL = line(`${TAKE}\\s+(?:the |my |min |mit |den |det )?(?<a>.+?)\\s+(?:from|out of|off|in|on|fra|i|ud af|af)\\s+(?:my |the |min )?(?:calendar|kalender(?:en)?)`);
+const WHEN = ['When?', 'Hvornår?'], TOLD = /^(?:to|about|om at|om|på at|på)\s/iu;
+const WHICH: [string, string] = ['Which one?', 'Hvilken?'];
 const ASKED = /(?:Do you mean .+ or .+\?|Mener du .+ eller .+\?)$/u;
 
+/** its answer says what stands in the calendar */
+export const looksIn = (text: string): boolean => LOOK.test(text.trim());
 /** the line needs the calendar read before it can be answered */
-export const asksDay = (text: string): boolean => text.length <= 120 && (LOOK.test(text.trim()) || ADD.test(text.trim()));
+export function asksDay(text: string, convo: LocalContext['talk']['convo'] = []): boolean {
+  if (text.length > 120) return false;
+  if ([LOOK, ADD, UNCAL].some((x) => x.test(text.trim()))) return true;
+  // the time it was asked for, for something that goes in it
+  const asked = convo.at(-1);
+  return asked?.role === 'coach' && (WHEN.includes(asked.text.trim()) || ASKED.test(asked.text.trim())) && ADD.test(convo.filter((t) => t.role === 'person').at(-1)?.text.trim() ?? '') && isTime(text);
+}
 
 export function localDay(c: LocalContext, said: string): ModelReply | undefined {
   const text = said.trim(), coach = c.talk.convo.at(-1);
@@ -66,55 +84,116 @@ export function localDay(c: LocalContext, said: string): ModelReply | undefined 
   };
   const act = (s: PlanStep, more?: [string, string]): ModelReply | undefined => {
     // the time stands in the receipt under it; one that can mean two things is asked, by the Coach when there is one
-    if (s.change === 'remind' || s.change === 'wake') { const r = readWhen(s.to, s.when, env, s.change === 'wake' ? { wake: true, exact: true } : {}); if ('either' in r && !AFTER.test(s.to)) { const [a, b] = r.either.map((x) => x.slice(11)); return c.noKey ? say(c, `Do you mean ${a} or ${b}?`, `Mener du ${a} eller ${b}?`) : undefined; } }
+    if (s.change === 'remind' || s.change === 'wake' || (s.change === 'event' && !/all day|hele dagen/iu.test(s.to))) { const r = s.change === 'event' ? readSpan(s.to, s.when, env) : readWhen(s.to, s.when, env, s.change === 'wake' ? { wake: true, exact: true } : {}); if ('either' in r && !AFTER.test(s.to)) { const [a, b] = r.either.map((x) => x.slice(11)); return c.noKey ? say(c, `Do you mean ${a} or ${b}?`, `Mener du ${a} eller ${b}?`) : undefined; } }
     const made = planSteps(records, [s], env);
     if (!('ops' in made)) return;
     // what it settled on goes along: which event, which moment
     const t = dayStep(records, s, env), kept = { ...s, ...('made' in t ? t.made : {}) };
     if (needsYes(kept)) return say(c, 'Aven didn’t put that one there. Shall I?', 'Den har Aven ikke lagt ind. Skal jeg?', [{ how: 'offer', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }]);
-    if (s.change === 'event') { const e = JSON.parse(kept.routine) as EventData, x = clashAsk([{ id: 'new', ...e }]); return say(c, x?.en ?? 'It’s in.', x?.da ?? 'Den er lagt ind.', [{ how: 'do', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }, ...(x?.offer ?? [])]); }
+    if (s.change === 'event' || s.change === 'event_change') { const { set, ...e } = JSON.parse(kept.routine) as EventData & { set?: EventData }, x = clashAsk([{ id: 'new', ...(set ?? e) }]); return say(c, x?.en ?? (set ? 'Okay.' : 'It’s in.'), x?.da ?? (set ? 'Okay.' : 'Den er lagt ind.'), [{ how: 'do', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }, ...(x?.offer ?? [])]); }
     const [en, da] = more ?? (c.mute && s.change !== 'wake' ? ['Your phone doesn’t let Aven send notifications yet, so it can’t come until you turn them on.', 'Din telefon lader ikke Aven sende notifikationer endnu, så den kan først komme, når du slår dem til.'] : ['Okay.', 'Okay.']);
     return say(c, en, da, [{ how: 'do', name: 'change_plan', steps: [kept], stamp: planStamp(records, made.ops) }]);
   };
   const remind = (rest: string, time?: string) => { const x = split(rest); if (!x || !x.thing) return; const thing = x.thing.replace(/^(?:to|about|that|om at|om|på at|på)\s+/iu, ''); return TRAIN.test(thing) || /[.!?]\s|(?<!\p{L})(?:remind|mind mig|wake me|væk mig)(?!\p{L})/iu.test(thing) ? undefined : act(step('remind', thing, time ?? x.time)); };
 
+  /** "add dentist to my calendar friday at 10": what, and when */
+  const added = (g: Record<string, string>) => { const x = g.b && isTime(g.b) ? { thing: g.a, time: g.b } : split(g.a); return x?.thing ? { thing: upper(x.thing.replace(/^(?:an? |en |et |the |my |min )/iu, '')), time: x.time } : undefined; };
+  /** nobody else to ask for the time */
+  const when = () => (c.noKey ? say(c, WHEN[0], WHEN[1]) : undefined);
+
   // "20" to "Do you mean 08:00 or 20:00?": that line once more, with the time it is
   const before = c.talk.convo.filter((t) => t.role === 'person').at(-1)?.text.trim();
   if (coach?.role === 'coach' && ASKED.test(coach.text.trim()) && before && timesIn(text, c.lang).length && isTime(text)) {
     const clock = /(\d\d:\d\d) (?:or|eller) (\d\d:\d\d)\?$/u.exec(coach.text.trim()), t = timesIn(text, c.lang)[0], pick = clock?.slice(1).find((x) => { const m = Number(x.slice(0, 2)) * 60 + Number(x.slice(3)); return m === t.min || (!t.sure && t.min > 0 && m === t.min + 720 && !clock.slice(1).some((y) => Number(y.slice(0, 2)) * 60 + Number(y.slice(3)) === t.min)); });
-    const r = REMIND.exec(before)?.groups?.rest, w = WAKE.exec(before)?.groups?.rest;
-    if (pick && r) { const day = split(r)?.time.match(new RegExp(DAYS, 'iu'))?.[0] ?? ''; return remind(r, `${pick} ${day}`); }
+    const r = REMIND.exec(before)?.groups?.rest, w = WAKE.exec(before)?.groups?.rest, a = ADD.exec(before)?.groups, day = (x?: string) => x?.match(new RegExp(DAYS, 'iu'))?.[0] ?? '';
+    if (pick && a) { const x = added(a); return x && act(step('event', x.thing, pick, day(x.time))); }
+    if (pick && r) return remind(r, `${pick} ${day(split(r)?.time)}`);
     if (pick && w) return act(step('wake', '', pick));
   }
-  if (LIST.test(text)) {
-    const all = alive(records, env).sort((a, b) => a.createdAt - b.createdAt), rows = (l: 'en' | 'da') => all.map((r) => `${upper(r.text)}: ${whenWords(records, r, env, l)}`).join('\n');
-    return all.length ? say(c, rows('en'), rows('da')) : say(c, 'None right now. Say what and when, and I’ll remind you.', 'Ingen lige nu. Sig hvad og hvornår, så minder jeg dig om det.');
+  // "friday at 10" to "When?"
+  if (before && coach && WHEN.includes(coach.text.trim()) && isTime(text)) {
+    const r = REMIND.exec(before)?.groups?.rest, a = ADD.exec(before)?.groups?.a;
+    const done = r ? act(step('remind', r.replace(/^(?:to|about|that|om at|om|på at|på)\s+/iu, ''), text)) : a ? act(step('event', upper(a.replace(/^(?:an? |en |et |the |my |min )/iu, '')), text, text)) : undefined;
+    if (done) return done;
   }
+  const stand = alive(records, env).map((r) => ({ r, at: nextOf(records, r, env) ?? '~' })).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.r.createdAt - b.r.createdAt)).map((x) => x.r);
+  const rows = (l: 'en' | 'da', of = stand) => of.map((r) => `${upper(r.text)}: ${whenWords(records, r, env, l)}`).join('\n');
+  const none = () => say(c, 'None right now. Say what and when, and I’ll remind you.', 'Ingen lige nu. Sig hvad og hvornår, så minder jeg dig om det.');
+  if (LIST.test(text)) return stand.length ? say(c, rows('en'), rows('da')) : none();
+
+  const about = justMade(c, !!before && (LIST.test(before) || LOOK.test(before))), it = about && records.find((r) => r.id === about.changes[0]?.id && !r.deleted);
+  const off = (all: Reminder[]): ModelReply | undefined => {
+    const steps = all.map((r) => ({ ...step('reminder', r.text, 'off'), routine: JSON.stringify({ id: r.id }) })), made = planSteps(records, steps, env);
+    return 'ops' in made ? say(c, 'Okay.', 'Okay.', [{ how: 'do', name: 'change_plan', steps, stamp: planStamp(records, made.ops) }]) : undefined;
+  };
+  /** "the skyr reminder", "my 9 o'clock reminder", "all my reminders": taken off, or put at another time */
+  const byName = (name: string, to?: string): ModelReply | undefined => {
+    const words = name.toLowerCase().replace(/(\d{1,2})(?:[:.](\d\d))?\s?([ap])\.?m\b\.?/gu, (_, h: string, m: string | undefined, half: string) => `${String((Number(h) % 12) + (half === 'p' ? 12 : 0)).padStart(2, '0')}:${m ?? '00'}`).split(/[^\p{L}\p{N}:.]+/u).filter((w) => w && !SMALL.test(w)), many = /(?<!\p{L})(?:all|every|both|alle|begge|mine)(?!\p{L})|reminders|påmindelser/iu.test(name);
+    if (!stand.length) return c.noKey ? say(c, 'There are no reminders right now.', 'Der er ingen påmindelser lige nu.') : undefined;
+    const fits = stand.filter((r) => { const said = `${r.text} ${whenWords(records, r, env, 'en')} ${whenWords(records, r, env, 'da')}`.toLowerCase().split(/[^\p{L}\p{N}:]+/u); return words.every((w) => said.some((x) => (/^\d/u.test(w) ? x === w.replace('.', ':') || (/^\d\d:/u.test(x) && Number(x.slice(0, 2)) % 12 === Number(w) % 12 && x.endsWith(':00')) : sameWord(x, w)))); });
+    const one = fits.length === 1 ? fits[0] : !words.length && !many && it?.kind === 'reminder' ? fits.find((r) => r.id === it.id) : undefined;
+    if (many && fits.length && !to) return off(fits);
+    if (one) return to ? act({ ...step('reminder', one.text, to), routine: JSON.stringify({ id: one.id }) }) : off([one]);
+    if (!c.noKey) return;
+    return fits.length ? say(c, `${WHICH[0]}\n${rows('en', fits)}`, `${WHICH[1]}\n${rows('da', fits)}`) : say(c, `No reminder like that. These stand:\n${rows('en')}`, `Der er ingen påmindelse som den. De her står:\n${rows('da')}`);
+  };
+  /** what of it is the name, and what is the time it goes to */
+  const moved = (rest: string) => [...rest.matchAll(/\s+(?:to|til|at|for)\s+/giu)].map((m) => ({ name: rest.slice(0, m.index), to: rest.slice(m.index + m[0].length) })).find((x) => isTime(x.to) && new RegExp(`(?<!\\p{L})${ONE}(?!\\p{L})`, 'iu').test(x.name));
+  const named = (l: string, name?: string) => { const m = TO.exec(l)?.groups?.rest, x = m ? moved(m) : undefined, gone = x ? undefined : OFF.exec(l)?.groups?.rest; return x ? byName(name ?? x.name, x.to) : gone ? byName(name ?? gone) : undefined; };
+  // "the skyr one" to "Which one?"
+  if (before && WHICH.some((w) => coach?.text.startsWith(`${w}\n`)) && text.length < 40 && !OFF.test(text) && !TO.test(text)) { const r = named(before, text.replace(/[.!?]+$/u, '')); if (r) return r; }
+  const r = named(text);
+  if (r) return r;
+
   const look = LOOK.exec(text)?.groups?.rest;
   if (look) {
-    const x = c.day && calendarSays(records, look, env, c.lang);
-    if (!x || !('text' in x)) return undefined;
-    const y = clashAsk(env.events!, x.days), text = `${x.text}${y ? `\n\n${c.lang === 'da' ? y.da : y.en}` : ''}`;
+    if (!c.day) return undefined;
+    const x = calendarSays(records, look, env, c.lang, false, true);
+    if (!('text' in x)) return undefined;
+    const y = env.events ? clashAsk(env.events, x.days) : undefined, text = `${x.text}${y ? `\n\n${c.lang === 'da' ? y.da : y.en}` : ''}`;
     return say(c, text, text, y?.offer);
+  }
+  /** no way in to the calendar: said, in the words any other change that didn't happen gets */
+  const shut = () => (c.day && (c.day.noCalendar || !c.day.events) ? say(c, phoneSays('phone: notAllowed', 'en')!, phoneSays('phone: notAllowed', 'da')!) : undefined);
+  const uncal = UNCAL.exec(text)?.groups?.a;
+  if (uncal) {
+    if (!c.day) return;
+    return shut() ?? act(step('event_off', uncal, 'off')) ?? (c.noKey ? say(c, `I can’t find one “${uncal}” in your calendar.`, `Jeg kan ikke finde én “${uncal}” i din kalender.`) : undefined);
   }
   const add = ADD.exec(text)?.groups;
   if (add) {
     if (!c.day) return;
-    const x = add.b && isTime(add.b) ? { thing: add.a, time: add.b } : split(add.a);
-    return x?.thing ? act(step('event', upper(x.thing.replace(/^(?:an? |en |et |the |my |min )/iu, '')), x.time, x.time)) : undefined;
+    const x = added(add);
+    return shut() ?? (x ? act(step('event', x.thing, x.time, x.time)) : undefined) ?? when();
   }
   const rest = REMIND.exec(text)?.groups?.rest;
-  if (rest) return remind(rest);
+  if (rest) return remind(rest) ?? (TOLD.test(rest) && !split(rest) ? when() : undefined);
   const wake = WAKE.exec(text)?.groups?.rest;
   if (wake && isTime(wake)) return act(step('wake', '', wake));
 
-  // about the one just made: "make it 6", "no, on Friday", "delete it"
-  const last = c.e.actions().find((a) => a.id === c.talk.lastActions?.at(-1) && !a.undoneBy)?.changes[0], what = last && records.find((r) => r.id === last.id && !r.deleted);
-  if (!what || (what.kind !== 'reminder' && what.kind !== 'onPhone') || (what.kind === 'reminder' && what.train)) return;
-  const to = AGAIN.exec(text)?.[1] ?? NO.exec(text)?.[1], alarm = what.kind === 'onPhone' && what.what === 'alarm';
-  if (GONE.test(text) || (to && isTime(to))) {
-    if (alarm) return say(c, 'That alarm is in the phone’s clock now, so it is changed or turned off there.', 'Den alarm står i telefonens ur nu, så den ændres eller slås fra dér.');
-    if (what.kind === 'onPhone') return; // the Coach reads the calendar first
-    return act(GONE.test(text) ? step('reminder', 'it', 'off') : step('reminder', 'it', to!));
+  // "the dentist", which Aven put in the calendar: a food or a sport with that name comes first
+  const placed = c.noKey ? records.filter((r): r is OnPhone => r.kind === 'onPhone' && !r.deleted && r.what === 'event' && !r.off && r.end >= wallOf(c.now, c.tz).slice(0, r.end.length)) : [];
+  const event = (r: OnPhone, to?: string) => { const { title, start, end, place } = r, was: EventData = { title, start, end, ...(place ? { place } : {}) }; return act({ ...step(to ? 'event_change' : 'event_off', title, to ?? 'off'), routine: JSON.stringify({ was, id: r.id, ...(to ? {} : { set: was }) }) }); };
+  if (placed.length) {
+    const m = new RegExp(`^${PLEASE}(?:(?<off>${TAKE})|${PUT})\\s+(?:the |my |min |mit |den |det )?(?<rest>.+?)[\\s.!]*$`, 'iu').exec(text)?.groups;
+    const x = m && (m.off ? { name: m.rest, to: undefined } : [...m.rest.matchAll(/\s+(?:to|til)\s+/giu)].map((k) => ({ name: m.rest.slice(0, k.index), to: m.rest.slice(k.index + k[0].length) })).find((k) => isTime(k.to)));
+    const name = x ? fold(x.name).replace(/ (?:appointment|event|aftale|aftalen)$/u, '') : '', hits = name && !sportNamed(name) && !TRAIN.test(name) ? placed.filter((r) => fold(r.title) === name) : [];
+    if (hits.length === 1 && !records.some((r) => r.kind === 'food' && !r.deleted && fold(r.name).includes(name))) return event(hits[0], x!.to);
   }
+
+  // about the one just made or changed: "make it 6", "no, on Friday", "delete it"
+  if (!it || (it.kind !== 'reminder' && it.kind !== 'onPhone')) return;
+  const to = AGAIN.exec(text)?.[1] ?? NO.exec(text)?.[1], gone = GONE.test(text);
+  if (!gone && !(to && isTime(to))) return;
+  if (it.kind === 'onPhone' && it.what === 'alarm') return say(c, 'That alarm is in the phone’s clock now, so it is changed or turned off there.', 'Den alarm står i telefonens ur nu, så den ændres eller slås fra dér.');
+  // never mind the change: it stands as it did before
+  if (NEVER.test(text) && about!.changes[0].before) return say(c, 'Undone.', 'Fortrudt.', [{ how: 'do', name: 'undo_last', actionId: about!.id, what: about!.label }]);
+  if (it.kind === 'onPhone') return event(it, gone ? undefined : to);
+  if (it.train) return act(step('train_at', '', gone ? 'usual' : to!, it.when!.slice(0, 10)));
+  return gone ? off([it]) : act({ ...step('reminder', it.text, to!), routine: JSON.stringify({ id: it.id }) });
+}
+/** The change "it" is about: the last answer's, or with only a look at what stands in between, the newest there is. With a key the Coach knows what they talked of since. */
+function justMade(c: LocalContext, looked: boolean): Action | undefined {
+  const said = c.talk.lastActions?.at(-1), a = said ? c.e.actions().find((x) => x.id === said) : c.noKey || looked ? justDone(c.e, c.now)[0] : undefined;
+  return a?.undoneBy ? undefined : a;
 }

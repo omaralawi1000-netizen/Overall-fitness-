@@ -134,9 +134,9 @@ export function readWhen(said: string, day: string, o: Now, how: { wake?: true; 
   if (how.wake) {
     const early = min % 720, morning = early >= 240 && min < 720, later = min < 720 ? min + 720 : min;
     if (min >= 720) return back(fits(min)!);
-    // getting up at 7 is the morning; "wake me at 5", said at three in the afternoon, may be a nap
+    // getting up at 7 is the morning, whenever it is said; "wake me at 5", said at three in the afternoon, may be a nap
     const nap = !named || today ? on(base, later) : undefined;
-    if (nap && nap > now && nap <= plusMin(now, 180)) return morning ? { either: [fits(early)!, nap] } : back(nap, { took: true });
+    if (nap && nap > now && nap <= plusMin(now, 180) && early < 360) return morning ? { either: [fits(early)!, nap] } : back(nap, { took: true });
     const w = fits(early);
     return morning ? (w ? back(w, { took: true }) : { why: 'passed' }) : { either: [w, fits(later)].filter((x): x is string => !!x) };
   }

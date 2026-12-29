@@ -819,6 +819,8 @@ export function undoesLine(text: string, line: string): boolean {
   const m = UNDO.exec(text.trim()), what = m?.groups?.what?.trim() ?? '', own = tokens(line), said = tokens(what.replace(whole('the|my|last|min|mit|den|det|sidste', 'giu'), ' '));
   return !!m && (LAST.test(what) || (!!said.length && said.every((w) => own.some((x) => sameWord(x, w)))));
 }
+/** what goes as a whole when it is deleted, also when its last change was only a correction */
+const wholeEntry = (r: AnyRecord) => ['food', 'water', 'bodyweight', 'activity', 'measurement'].includes(r.kind) || (r.kind === 'healthDay' && !!r.sleepSaid);
 /** "undo", "fortryd vandet": the newest change. At once when it was made here in the chat, asked first when it wasn't. */
 export function localUndo(c: LocalContext, text: string): ModelReply | undefined {
   const m = UNDO.exec(text.trim());
@@ -837,7 +839,10 @@ export function localUndo(c: LocalContext, text: string): ModelReply | undefined
   if (!last) return back ? say(c, `“${back}” is undone already.`, `“${back}” er allerede fortrudt.`) : any ? say(c, 'There’s nothing to undo.', 'Der er ikke noget at fortryde.') : undefined;
   const started = dayStart(records);
   // "delete the skyr" after its amount was corrected means the skyr, not the correction
-  if (m.groups?.removes && last.changes.some((ch) => ch.before)) return;
+  if (m.groups?.removes && last.changes.some((ch) => ch.before)) {
+    const left = any && last.source === 'coach' ? last.changes.flatMap((ch) => records.filter((r) => r.id === ch.id && !r.deleted)) : [];
+    return left.length && left.every(wholeEntry) ? say(c, 'Deleted.', 'Slettet.', left.map((r) => ({ how: 'do', name: 'delete_entry', entryId: r.id }))) : undefined;
+  }
   const today = dayKeyAt(last.at, last.tz, started) === c.today;
   // eggs and skyr logged in one go come back in one go: that is shown first
   if (last.source === 'coach' && today && !back && (!fits || last.changes.every(fits))) {

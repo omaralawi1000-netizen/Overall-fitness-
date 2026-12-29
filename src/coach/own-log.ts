@@ -236,7 +236,7 @@ export function checkOwnLog(p: OwnLog | OwnLocal, c: LogCtx, today: string, dayS
     case 'delete_entry': {
       const r = c.records.find((x) => x.id === p.entryId && !x.deleted);
       if (r?.kind === 'food') return { label: `${da ? 'slettede' : 'deleted'} ${receiptName(r as FoodLog, da ? 'da' : 'en')}`, ops: [{ op: 'delete', id: r.id, ifRev: r.rev }] };
-      const made = removeEntry(c, p.entryId);
+      const made = r?.kind === 'healthDay' ? logSleep(c, { minutes: null, day: r.day }) : removeEntry(c, p.entryId);
       if (!made.ok) return { why: 'no such entry' };
       const what = r?.kind === 'activity' ? (r as Activity).name ?? (r as Activity).type : undefined;
       return { label: what ? `${da ? 'slettede' : 'deleted'} ${what}` : made.action.label[0].toLowerCase() + made.action.label.slice(1), ops: made.action.ops! };
