@@ -40,11 +40,15 @@ const steady = (_n: number, s: Slot, wd: number): Table => {
 };
 const newJob = (n: number, s: Slot, wd: number): Table => (n < 60 || s === 'dinner' ? steady(n, s, wd) : s === 'breakfast' ? [[['oats', 'milk'], 0.8]] : s === 'lunch' ? (free(wd) ? [] : [[['canteen plate'], 0.6]]) : [[['apple'], 0.5]]);
 const byTraining = (n: number, s: Slot, wd: number): Table => (s === 'breakfast' ? [[TRAINS.includes(wd) ? ['oats', 'banana'] : ['eggs', 'rye bread'], 0.85]] : steady(n, s, wd));
+/** Cooks a big pot on Sunday, a new one nearly every week, and has it for dinner until Thursday, mostly. */
+const POTS = ['chili', 'curry', 'stew', 'lasagne', 'pasta bake', 'soup', 'rice bowl', 'meatballs'];
+const bigPot = (n: number, s: Slot, wd: number): Table => { const week = Math.floor((n + weekdayOf(START)) / 7), pot = POTS[(week * 5 + (week >> 2)) % POTS.length]; return s === 'dinner' && wd !== 5 && wd !== 6 ? [[[pot], 0.8]] : steady(n, s, wd); };
 const most = () => 0.9;
 const LIVES: Record<string, Life> = {
   'eats much the same': { eats: steady, logs: most },
   'logs one meal in three': { eats: steady, logs: () => 0.35 },
   'another breakfast on training days': { eats: byTraining, logs: most },
+  'cooks a new big pot every Sunday': { eats: bigPot, logs: most },
   'never the same thing': { eats: () => [], logs: most },
   'told the Coach on day one': { eats: steady, logs: most, told: { breakfast: ['skyr', 'berries'], lunch: ['rye bread', 'egg'] } },
   'told the Coach something untrue': { eats: steady, logs: most, told: { breakfast: ['eggs', 'avocado'], lunch: ['salad'] } },
@@ -117,9 +121,10 @@ const plan: Rule = ({ past, day, slot, told, off }) => {
     all.push({ foods, sure: (right + (told ? 1.2 : 0.4)) / (seen + (told ? 1.6 : 1.2)) });
   }
   all.sort((a, b) => b.sure - a.sure);
-  const three: string[][] = [];
-  for (const foods of [...all.map((x) => x.foods), ...often(mine.slice(-30)).map(([k]) => k.split('+'))]) if (three.length < 3 && !three.some((x) => like(x, foods))) three.push(foods);
-  return { one: all[0]?.sure >= OFFER ? all[0].foods : undefined, three };
+  const one = all[0]?.sure >= OFFER ? all[0].foods : undefined, end = free(weekdayOf(day)), three: string[][] = [];
+  // the three: the sure guess if there is one, what they had last time, and what they have most often on a weekday, or in the weekend
+  for (const foods of [one, mine.at(-1)?.foods, told, ...often(mine.filter((a) => free(weekdayOf(a.day)) === end).slice(-21)).map(([k]) => k.split('+')), ...often(mine.slice(-21)).map(([k]) => k.split('+'))]) if (foods && three.length < 3 && !three.some((x) => like(x, foods))) three.push(foods);
+  return { one, three };
 };
 const RULES: Record<string, Rule> = { 'built today': built, 'same as last time': last, 'three in 21 days': three21, 'three of four': three4, 'the plan': plan };
 
@@ -131,10 +136,10 @@ function ceiling(life: Life): number {
   return sum / all;
 }
 function run(life: Life, rule: Rule, people: number, from: number) {
-  const c = { by: Object.fromEntries(SLOTS.map((s) => [s, [0, 0, 0]])) as Record<Slot, number[]>, meals: 0, right: 0, wrong: 0, three: 0, untrue: 0, first: [] as number[], stale: [] as number[], again: [] as number[] };
+  const c = { by: Object.fromEntries(SLOTS.map((s) => [s, [0, 0, 0]])) as Record<Slot, number[]>, meals: 0, right: 0, wrong: 0, three: 0, untrue: 0, first: [] as number[], stale: [] as number[], again: [] as number[], listed: [] as number[] };
   for (let seed = from; seed < from + people; seed++) {
     const r = rng(seed * 104729), off = new Map<string, number>();
-    let past: Ate[] = [], first = 999, stale = 0, again = 999, missed = 0;
+    let past: Ate[] = [], first = 999, stale = 0, again = 999, listed = 999, missed = 0;
     for (let n = 0; n < DAYS; n++) {
       const day = addDays(START, n), turned = life.turn !== undefined && n >= life.turn;
       if (life.says === 'new days' && n === life.turn) past = [];
@@ -151,12 +156,13 @@ function run(life: Life, rule: Rule, people: number, from: number) {
         if (turned && slot === 'breakfast') {
           if (one && !ok) { stale++; if (life.says === 'not any more' && ++missed >= 2) { off.set(one[0], n); missed = 0; } } else missed = 0;
           if (ok) again = Math.min(again, n - life.turn! + 1);
+          if (three.some((x) => like(x, foods))) listed = Math.min(listed, n - life.turn! + 1);
         }
         if (one && !ok && lazy) c.untrue++;
         past.push({ day, n, slot, foods: one && !ok && lazy ? one : foods, tapped: !!one && (ok || lazy) });
       }
     }
-    c.first.push(first); if (life.turn !== undefined) { c.stale.push(stale); c.again.push(again); }
+    c.first.push(first); if (life.turn !== undefined) { c.stale.push(stale); c.again.push(again); c.listed.push(listed); }
   }
   return c;
 }
@@ -167,7 +173,7 @@ for (const [name, life] of Object.entries(LIVES).filter(([n]) => n.includes(only
   for (const [rn, rule] of Object.entries(RULES).filter(([rn]) => !brief || rn === 'the plan')) {
     const t0 = performance.now(), c = run(life, rule, people, from), pc = (x: number, of = c.meals) => String(Math.round((100 * x) / Math.max(1, of))).padStart(3);
     console.log(`${brief ? name.padEnd(40) : `  ${rn.padEnd(18)}`} right ${pc(c.right)}  wrong ${pc(c.wrong)}  right when it speaks ${pc(c.right, c.right + c.wrong)}  among three ${pc(c.three)}  first day ${String(mid(c.first)).padStart(3)}`
-      + (life.turn !== undefined ? `  after the change: ${mid(c.stale)} wrong breakfasts, right again on day ${mid(c.again)}` : '') + (life.lazy ? `  untrue logs ${pc(c.untrue)}` : '') + `  ${((performance.now() - t0) / c.meals).toFixed(2)} ms`);
+      + (life.turn !== undefined ? `  after the change: ${mid(c.stale)} wrong breakfasts, right again on day ${mid(c.again)}, among three on day ${mid(c.listed)}` : '') + (life.lazy ? `  untrue logs ${pc(c.untrue)}` : '') + `  ${((performance.now() - t0) / c.meals).toFixed(2)} ms`);
     if (rule === plan && !brief) console.log(`    by meal, said and among three: ${SLOTS.map((s) => `${s} ${pc(c.by[s][1], c.by[s][0]).trim()} and ${pc(c.by[s][2], c.by[s][0]).trim()}`).join(', ')}`);
   }
 }

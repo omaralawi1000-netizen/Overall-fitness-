@@ -60,7 +60,8 @@ The numbers are where to start, not laws. How sure it must be depends on what a 
 "The last times like this one" is played back from the log: *what would I have said before each of the last ten, and was that right?* So it
 knows how good it is from the first day, on an old log too, and can say it: "right 9 of the last 10 weekdays".
 
-- **Kinds of day:** this weekday, a training or rest day, weekday or weekend, any day. The one with the best record speaks.
+- **Kinds of day:** this weekday; a day with a workout, with practice, or neither; weekday or weekend; any day. The one with the best record speaks.
+- **The meal's own day counts, not the moment he writes it.** Yesterday's dinner put in this morning gets yesterday's three.
 - **What he looked up himself counts four times as much as a tap on the app's guess.** Without that it holds on to what it said itself.
 - **For now, or from now on?** "My knee hurts today" ends by itself. The Coach says which it took it for ("until Sunday"), so he can put it right.
 
@@ -100,7 +101,7 @@ The best model noticed that something it remembered was out of date in only 55 o
 
 ## With a thin log, and for friends
 - It counts times it knows, so gaps slow it down and don't make it wrong. Somebody who logs one meal in three gets the first right guess on day
-  12 instead of 4, and after that it is among the three nearly as often (55 against 59 in 100).
+  12 instead of 4, and it is still among the three nearly as often (56 against 59 in 100).
 - Guesses make logging cheaper, and that is what makes the log less thin. It is why the meals come first.
 - **Friends:** the answers in the first talk are "told", so they hold from day one; one question more is worth it: "What do you eat on a normal
   day?" Everybody starts with an empty page. Nothing goes from one person to another.
@@ -112,22 +113,24 @@ The best model noticed that something it remembered was out of date in only 55 o
 - **The weekly look:** about 3 cents a week (8,000 tokens in, 1,000 out, at the everyday model's price of 9 Dec), not measured. Only when there are at least four new days.
 
 ## Played through on made-up people
-Free, no AI: `tools/learning/play.ts` (`FROM=1000`, 30 of each; the rule was tuned on others). Thirteen kinds of people, four months, a guess before every meal. "Right" is the same meal, give
+Free, no AI: `tools/learning/play.ts` (`FROM=1000`, 30 of each; the rule was tuned on others). Fourteen kinds of people, four months, a guess before every meal. "Right" is the same meal, give
 or take one food. In 100 logged meals:
 
 | | Today's rule: said, right / wrong | The plan: said, right / wrong | The plan: among three |
 |---|---|---|---|
 | eats much the same | 33 / 40 | 25 / 19 | **59** |
-| logs one meal in three | 12 / 8 | 23 / 17 | **55** |
+| logs one meal in three | 12 / 8 | 23 / 17 | **56** |
+| cooks a new big pot every Sunday | 32 / 49 | 26 / 20 | **62** |
 | another breakfast on training days | 27 / 45 | 29 / 16 | **59** |
 | never the same thing | 1 / 12 | 0 / 1 | 22 |
 
 **What it changed in the plan:**
 - **Three to pick from beat one clever guess.** These people vary, so with one guess nobody could get more than about 47 of 100 meals. Three in a fixed place get 59, and *any* sensible count does that.
-  Where it stands matters more than how clever it is. So the list is a simple count, and the playback only decides whether the first one is said out loud.
-- **Breakfast is easy, dinner isn't.** Said out loud and right: breakfast 67 in 100, dinner 2. Among three: 85 and 35. So at dinner it mostly keeps quiet and shows the three.
+  Where it stands matters more than how clever it is. So the three are as plain as can be: **what he had last time, and the two he has most often on a weekday or in the weekend.**
+  Anybody can understand that, and it never needs explaining. The playback only decides whether one is said out loud, and that one then stands first.
+- **Breakfast is easy, dinner isn't.** Said out loud and right: breakfast 67 in 100, dinner 2. Among three: 85 and 32. So at dinner it mostly keeps quiet and shows the three.
 - **Three skips, not two.** For a question somebody answers half of the time, going quiet after two loses 79 of 100 answers, after three 63. Somebody who never answers is asked five times in four months instead of four. The Coach's notices use two today.
-- **Telling beats tapping.** A new job on day 60: the new breakfast is right on day 8 by itself, day 7 after *Not any more*, **day 4** when he says his days are different.
+- **Telling beats tapping.** A new job on day 60: the new breakfast is among the three on day 2 whatever he does. Said out loud it is right on day 8 by itself, day 7 after *Not any more*, **day 4** when he says his days are different.
 
 **Where it goes wrong:**
 - **After a change** it says about 16 wrong breakfasts in two months; 11 of them nobody could have guessed. Told: 9.
