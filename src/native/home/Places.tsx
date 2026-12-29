@@ -34,6 +34,10 @@ export type Said =
   | { type: 'press'; press: Press; at: MomentKey }
   | { type: 'tab'; tab: 'train' | 'food' | 'health' }
   | { type: 'coach' } | { type: 'you' }
+  /** he touched the sentence the Coach wrote; the new home only */
+  | { type: 'said' }
+  /** a widget's page, or the number's, has opened; the new home only */
+  | { type: 'open'; page: string }
   | { type: 'haptic'; ms: number }
   /** what there is to hear and to choose on it; only the new home says so */
   | { type: 'read'; all: Read[] }

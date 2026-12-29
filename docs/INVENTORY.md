@@ -237,7 +237,7 @@ has passed its whole test yet; 2 and 10 are the closest.
   understand what I'm saying even though I'm just yapping or a normal person wouldn't understand it." Not tried with the real Coach yet.
 - **WANTED BY OMAR, 29 Dec: the app learns from him.** "The coach can learn one time and then do it, or the app learns over time also." "This is not just words,
   it's learning from what I do in the app, what happens, how much time I spend, what I click." On the five ideas: "Yes, all of them sounds good actually."
-  It learns mostly from what he logs, skips, changes and undoes, less from taps and time. Since the evening of 29 Dec Home may change between two openings, and the Coach decides what it says: the plan is `docs/adaptive.md`. In this order:
+  It learns mostly from what he logs, skips, changes and undoes, less from taps and time. Since the evening of 29 Dec Home may change between two openings, and the Coach decides what it says: `docs/adaptive.md`, its first step is in the test app behind a switch, on no phone yet. In this order:
   1. ✓ *In the test app, 29 Dec*, not tried with the real Coach yet (`docs/coach/IN-APP.md`): **tell the whole day in one go** in the evening, and everything lands in the right place, with one Undo.
   2. ✓ *Logic, 29 Dec, for the test app* (`docs/patterns.md`), not on a phone yet. *Wanted most:* **what he doesn't see himself**, with how sure the app is: "especially if it can notice something without me even noticing myself,
      like if I slept … for example, if I log a meal before my workout many days in a row, and it sees what I log and how I've trained that day."

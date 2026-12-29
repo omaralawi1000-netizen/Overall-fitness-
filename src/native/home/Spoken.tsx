@@ -24,9 +24,9 @@ const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
 /** The week's widget is its figures, and what is read is the same: "17 done this week" was said of a picture with two (OnePlus, 27 Dec). */
 const weekSaid = ({ week, lang }: HomeDay) => week.rows.map((r) => `${r.day && `${r.day}: `}${r.name}${r.state === 'done' ? (lang === 'da' ? ', klaret' : ', done') : ''}`).join('. ') || week.none;
 
-export function Spoken({ day, at, layer, plain, tone, line, read, onAct, onPress, onYou }: {
+export function Spoken({ day, at, layer, plain, tone, line, read, onAct, onPress, onYou, onLine }: {
   day: HomeDay | null; at: number; layer: PageLayer; plain: boolean; tone: Tone; /** what was just done, said over the bar */ line: { id: string; text: string; button?: string } | null;
-  /** what the new home says of itself (modules/aven-home): the old one has nothing to say */ read?: Read[]; onAct: (id: string, by: number) => void; onPress: (p: Pressed, at: MomentKey) => void; onYou: () => void;
+  /** what the new home says of itself (modules/aven-home): the old one has nothing to say */ read?: Read[]; onAct: (id: string, by: number) => void; onPress: (p: Pressed, at: MomentKey) => void; onYou: () => void; /** the sentence is the Coach's: what is behind it */ onLine?: () => void;
 }) {
   const insets = useSafeAreaInsets(), { width: W, height: H } = useWindowDimensions();
   const g = HOME_GLASS[tone], lang = day?.lang ?? 'en', m = day?.moments[at], live = day?.running;
@@ -60,7 +60,8 @@ export function Spoken({ day, at, layer, plain, tone, line, read, onAct, onPress
   return (
     <>
       {say('date', day.date, box(24, top, W - 100, 34), s.small)}
-      {say('say', m.say[0] ?? '', box(24, top + 35, W - 86, 58), s.say)}
+      {onLine && m.say[0] ? button('say', m.say[0], box(24, top + 35, W - 86, 58), onLine, <Text style={[s.text, { color: g.ink }, s.say]}>{m.say[0]}</Text>)
+        : say('say', m.say[0] ?? '', box(24, top + 35, W - 86, 58), s.say)}
       {read && !plain
         ? <View key="num" accessible accessibilityRole="adjustable" accessibilityLabel={number} accessibilityHint={read.some((r) => r.id === 'number') ? WORDS.more[lang] : undefined} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]} collapsable={false} pointerEvents="none" style={box(24, insets.top + 140, W - 48, H * 0.26)}
             onAccessibilityAction={({ nativeEvent: { actionName: a } }) => onAct(a === 'increment' ? 'later' : a === 'decrement' ? 'sooner' : 'number', 0)} />

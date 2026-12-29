@@ -12,7 +12,7 @@ import { LOOK_BACK_TOOL, lookBack } from '../look-back';
 import { asGuest, privateTurn } from '../privacy';
 import { CHAT_KEYS, type Kept } from '../chat';
 import { factsOf, signsOf } from './facts';
-import { dayState, sameSubject, spend, thought, type DayState } from './keep';
+import { dayState, mostOf, sameSubject, spend, thought, type DayState } from './keep';
 import { checkAnswer, Names, readAnswer, theirNames, type Answer, type Page } from './pages';
 import { ANSWER_SCHEMA, LOOKS, message, RULES } from './prompt';
 
@@ -20,6 +20,8 @@ const TOOL = { name: LOOK_BACK_TOOL.name, input_schema: LOOK_BACK_TOOL.input_sch
   description: "Look in this person's own records of earlier days, as far back as they go: what they ate, workouts and every set, sport, body weight, sleep and watch data, the plan, earlier talks with you. Nothing logged means unknown, never missed. Averages, changes and bests are already worked out: never add up the lists yourself. Every figure comes with a name to use in braces." };
 /** A look is read again on each round, and paid for each time. */
 const LOOK_CHARS = 3000, ROUNDS = LOOKS + 3, WHOLE_MS = 150_000;
+/** No internet is known at once. An answer lost after this long may have been written, so it is counted as the most a thought costs. */
+const LOST_MS = 4000;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -34,12 +36,13 @@ function wroteLately(kept: Kept, d: Day): { talks: Past[]; wrote: { day: string;
 /** Thinks, and puts what comes of it where Home finds it. False when nothing came. */
 export async function think(d: Day, o: ThinkEnv): Promise<boolean> {
   const now = o.now ?? Date.now, facts = factsOf(d, o.events), signs = signsOf(d, o.events), names = new Names(facts.list), state = dayState(o.kept), { talks, wrote } = wroteLately(o.kept, d);
-  let looks = 0, back = false, paid = false, kept: { pages: Page[]; notebook: string[] } | undefined;
+  let looks = 0, back = false, paid = false, asked = now(), kept: { pages: Page[]; notebook: string[] } | undefined;
   const done = (r?: { pages: Page[]; notebook: string[] }) => { thought(o.kept, { ...d, now: now() }, { ok: !!r, free: !r && !paid, pages: r?.pages ?? [], ...(r ? { notebook: r.notebook } : {}), signs }); return !!r; };
   const messages: Json[] = [{ role: 'user', content: [{ type: 'text', text: message(d, { why: o.why, facts, names, state, wrote }), cache_control: { type: 'ephemeral' } }] }];
   const stop = new AbortController(), late = setTimeout(() => stop.abort(), WHOLE_MS);
   try {
     for (let i = 0; i < ROUNDS; i++) {
+      asked = now();
       const res = await (o.fetchFn ?? fetch)('https://api.anthropic.com/v1/messages', {
         method: 'POST', signal: stop.signal, headers: { 'content-type': 'application/json', 'x-api-key': o.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
         body: JSON.stringify({ model: o.model, max_tokens: 6000, system: [{ type: 'text', text: RULES, cache_control: { type: 'ephemeral' } }], messages, tools: [TOOL], output_config: { effort: 'medium', format: { type: 'json_schema', schema: ANSWER_SCHEMA } } }),
@@ -63,7 +66,10 @@ export async function think(d: Day, o: ThinkEnv): Promise<boolean> {
       messages.push({ role: 'assistant', content: msg.content }, { role: 'user', content: `Not shown yet. Put this right and give the whole answer again:\n${wrong.map((w) => `- ${w}`).join('\n')}` });
     }
     return done(kept);
-  } catch { return done(kept); } finally { clearTimeout(late); }
+  } catch {
+    if (now() - asked > LOST_MS) { paid = true; spend(o.kept, mostOf(o.model), now()); }
+    return done(kept);
+  } finally { clearTimeout(late); }
 }
 function judge(a: Answer, d: Day, o: ThinkEnv, state: DayState, facts: ReturnType<typeof factsOf>, names: Names) {
   const c = checkAnswer(a, { facts, names: names.all, lang: d.lang, known: theirNames(d, (o.events ?? []).map((e) => e.title)), id: `${d.key}.${Math.round(d.real * 60)}` });

@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Home } from './home/Home';
 import { CoachLayer } from './coach/CoachScreen';
+import { useCoachDay } from './coach/day';
 import { keepCatchingUp } from './coach/session';
 import { useAutoBackup } from './data/autoBackup';
 import { useLiveWorkout } from './data/liveWorkout';
@@ -48,6 +49,8 @@ export default function App() {
   useAsked();
   // the watch's numbers in, weight and food out, once it is connected (src/native/data/watch.ts)
   useWatch();
+  // the Coach thinking about Home by itself, once that is turned on (src/native/coach/day.ts)
+  useCoachDay();
   // a food line said to the Coach without internet is logged once there is some (src/native/coach/session.ts)
   useEffect(keepCatchingUp, []);
   // test builds only: the emulator rehearsals' backup steps (src/native/data/proofRunner.ts)

@@ -4,17 +4,19 @@
  * told it, and can only rewrite its notebook. Pure over a small store, so every rule here is tested without a phone.
  */
 import type { DayEvent } from '../../engine/phone';
-import { addDays, dayKeyAt } from '../../engine/time';
+import { addDays } from '../../engine/time';
 import { forgotten, openDrafts } from '../../engine/workout';
 import type { Day } from '../../home/today';
 import { COACH_BRAINS } from '../brains';
 import { CHAT_KEYS, type Kept } from '../chat';
 import { changed, factsOf, hasNights, signsOf, type Facts, type Signs } from './facts';
-import { BOOK, saidNow, standsAt, type Page } from './pages';
+import { BOOK, over, saidNow, standsAt, type Page } from './pages';
 
 /** For a month, in dollars: about 14 kr. (Omar, 29 Dec: yes to 10 to 15.) Every try counts, the failed ones too. */
 export const CEILING = 2.2;
-const DEAR = 0.07, CHEAP = 0.04; // the most one thought has cost: no thought starts that could go over
+/** The most one thought costs, on the best model and on the everyday one: none starts that could go over. */
+const DEAR = 0.07, CHEAP = 0.04;
+export const mostOf = (model: string) => (model === COACH_BRAINS.big ? DEAR : CHEAP);
 const A_DAY = 4, TRIES = 6, APART = 30 * 60_000, AGAIN = 15 * 60_000, OFFLINE = 5 * 60_000;
 /** From here on in the evening nothing new is thought: the day is said. */
 const EVENING = 22.5;
@@ -116,11 +118,24 @@ export function seen(k: Kept, d: Day, page: Page, facts: Facts): void {
   if (!w || dayState(k).said.some((x) => x.id === page.id)) return;
   update(k, (s) => ({ said: [...s.said, { id: page.id, day: d.key, from: page.from, line: w.line, more: w.more, about: page.about, ...(page.button ? { button: page.button } : {}), seen: d.now }] }));
 }
+/** What Home shows of it while they look: a page, silence (null), or the app's own words (undefined). */
+export type Held = Page | null | undefined;
+/**
+ * The page is chosen when they open Home (`fresh`) and stays while they look, past its hour too: words they may be reading
+ * never change by themselves. It goes when something real changed, when what it waited for has happened, or on their no. A
+ * thought that comes in late is shown only where nothing of the Coach's stood, and only while they `may` still take it for the opening.
+ */
+export function holds(s: DayState, d: Day, events: DayEvent[] | undefined, held: Held, o: { fresh: boolean; may: boolean }): Held {
+  const st = standing(s, d, events);
+  if (!st || o.fresh) return st?.page;
+  if (!held) return o.may && st.page ? st.page : held;
+  return s.pages.some((p) => p.id === held.id) && !s.nos.some((n) => n.id === held.id) && !over(d, held.until) && saidNow(held, st.facts) ? held : null;
+}
 const mark = (k: Kept, id: string, f: (x: Said) => Said) => update(k, (s) => ({ said: s.said.map((x) => (x.id === id ? f(x) : x)) }));
 export const opened = (k: Kept, id: string, now: number) => mark(k, id, (x) => (x.opened ? x : { ...x, opened: now }));
-/** Take one of their no's back, in Settings. */
-export const allow = (k: Kept, id: string) => { update(k, (s) => ({ nos: s.nos.filter((n) => n.id !== id) })); };
-export const forget = (k: Kept, line: string) => { update(k, (s) => ({ book: s.book.filter((x) => x !== line) })); };
+/** In Settings: one of their no's taken back, one line of its notebook thrown away. Each gives its Undo. */
+export function allow(k: Kept, no: No): () => void { const off = (s: DayState) => s.nos.filter((n) => n.id !== no.id); update(k, (s) => ({ nos: off(s) })); return () => { update(k, (s) => ({ nos: [...off(s), no] })); }; }
+export function forget(k: Kept, line: string): () => void { const off = (s: DayState) => s.book.filter((x) => x !== line); update(k, (s) => ({ book: off(s) })); return () => { update(k, (s) => ({ book: [...off(s), line] })); }; }
 /** A no holds from the tap on. Undo takes that one back, never an earlier one. */
 export function strike(k: Kept, page: Page, line: string, kind: NoKind, day: string): () => void {
   update(k, (s) => ({ nos: [...s.nos.filter((n) => n.id !== page.id), { id: page.id, kind, line, about: page.about, day }].slice(-60) }));
@@ -133,4 +148,10 @@ export function counts(s: DayState, today: string): { days: number; lines: numbe
   const x = s.said.filter((y) => y.seen !== undefined && y.day > addDays(today, -14)), of = (n: NoKind) => x.filter((y) => y.struck === n).length;
   return { days: new Set(x.map((y) => y.day)).size, lines: x.length, opened: x.filter((y) => y.opened).length, again: of('again'), subject: of('subject'), wrong: of('wrong') };
 }
-export const dayOf = (now: number, tz: string) => dayKeyAt(now, tz, 5);
+
+// ── what they open first ─────────────────────────────────
+
+/** For the widgets that will change places (docs/adaptive.md, step two): each time they came to Home, and the first thing they went to from there; '' when nothing. Only noted: Home doesn't change by it. */
+export const OPENS_KEY = 'a2:home.opens';
+export interface Opening { at: number; first: string }
+export const noteOpening = (k: Kept, o: Opening) => { k.put(OPENS_KEY, [...k.get<Opening[]>(OPENS_KEY, []), o].slice(-400)); };

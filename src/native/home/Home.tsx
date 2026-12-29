@@ -4,19 +4,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CHAT_KEYS } from '../../coach/chat';
-import { leftOff, type Met } from '../../coach/first-talk';
+import { factsOf } from '../../coach/day/facts';
+import { dayState, holds, noteOpening, opened, seen as wasSeen, strike, type Held, type NoKind } from '../../coach/day/keep';
+import { coached, saidNow } from '../../coach/day/pages';
 import { homeOf, type HomeDay } from '../../home/home';
 import type { MomentKey } from '../../home/moments';
 import { pressed, UNDO_MS, withUndo, writes, type Pressed as Kept } from '../../home/press';
-import { clockAt, readDay, type Clock } from '../../home/today';
+import { clockAt, readDay, type Clock, type Day } from '../../home/today';
 import { dayKeyAt } from '../../engine/time';
+import { dayChanged, dayClock, dayEvents, onDayChanged } from '../coach/day';
 import { kept } from '../coach/kept';
 import { sayIfNotSaved } from '../data/db';
 import { nextAlarm, setAlarm, showAlarms } from '../data/phoneClock';
 import { note as stands } from '../../motion/tokens';
 import { back, go, openCoach, openFood, openYou, setDock, toast, useNav, weighIn } from '../nav';
-import type { Say } from '../screens/plain/kit';
+import { openMenu, type Say } from '../screens/plain/kit';
 import { didIt, openPractice, sleptFor, weighed } from '../screens/plain/Log';
 import { beginWorkout, expandWorkout, useTrain } from '../screens/train/data';
 import { useShownLang } from '../shownLang';
@@ -35,6 +37,8 @@ const HOLD_MS = 600;
 const AFTER_MS = 900;
 /** A page that has not lit its place after this long in sight is not going to. (Until then it stands on a still of it, with its words and buttons.) */
 const LIT_MS = 25_000;
+/** A line the Coach has only just written may still come in this long after he opened Home, where nothing of its stood. */
+const LATE_MS = 4000;
 /** when to look, after Set, whether the phone has the alarm */
 const ALARM_LOOKS = [400, 700, 1000, 1800];
 
@@ -78,10 +82,22 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   // ── the day goes over ─────────────────────────────────
   /** the alarm he has just asked for, until the phone says it has it */
   const asked = useRef<number>(undefined);
-  const clock = (): Clock => ({ now: Date.now(), tz: data.tz, lang, alarm: nextAlarm(), asked: asked.current, talk: data.e ? leftOff(data.e.allRecords(), kept.get<{ met?: Met }>(CHAT_KEYS.talk, {}).met, dayKeyAt(Date.now(), data.tz, data.e.get<'settings'>('settings')?.dayStartHour ?? 0)) : undefined });
+  const clock = (): Clock => dayClock(data.e!, lang, asked.current);
+  /** what the Coach's part of it is while he looks, and how this look began (src/coach/day/keep.ts, `holds`) */
+  const held = useRef<Held>(undefined), look = useRef({ at: 0, fresh: true, touched: false });
+  const byCoach = (h: HomeDay, d: Day): HomeDay => {
+    const l = look.current, s = dayState(kept), events = dayEvents();
+    held.current = holds(s, d, events, held.current, { fresh: l.fresh, may: !l.touched && d.now - l.at < LATE_MS });
+    // somewhere else on the phone, it stays free to change until he is back
+    l.fresh = !seen;
+    if (held.current === undefined) return h;
+    const facts = factsOf(d, events), next = coached(h, d, held.current, facts);
+    if (seen && held.current && next !== h) wasSeen(kept, d, held.current, facts);
+    return next;
+  };
   const send = () => {
     if (!data.e) return;
-    const c = clock(), d = readDay(data.e.allRecords(), c), next = withUndo(homeOf(d), undo.current, c.now);
+    const c = clock(), d = readDay(data.e.allRecords(), c), next = withUndo(byCoach(homeOf(d), d), undo.current, c.now);
     setDay(next);
     page.current?.day(next, d);
     return next;
@@ -91,12 +107,16 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   // when his records change, when he comes back to it, and as each minute begins: only while it can be seen
   useEffect(() => {
     if (!seen) return;
+    look.current = { at: Date.now(), fresh: true, touched: false };
     latest.current();
     let t: ReturnType<typeof setTimeout>;
     const minute = () => { t = setTimeout(() => { latest.current(); minute(); }, 60_050 - (Date.now() % 60_000)); };
     minute();
     return () => clearTimeout(t);
   }, [seen, data, lang]);
+
+  // the Coach has thought, or was told no
+  useEffect(() => (seen ? onDayChanged(() => { latest.current(); }) : undefined), [seen]);
 
   // a workout begun or over, a set done, a meal logged while something of the app lies on it: the picture under that is right before it is uncovered, once that has stopped moving
   const told = useRef(data);
@@ -235,8 +255,46 @@ function HomeOf({ isNew }: { isNew: boolean }) {
       }
     }
   };
+  // ── the Coach's line ──────────────────────────────────
+  /** What is behind it, and his say in it. */
+  const openLine = () => {
+    const p = held.current, e = data.e;
+    if (!p || !e) return;
+    const d = readDay(e.allRecords(), clock()), w = saidNow(p, factsOf(d, dayEvents()));
+    if (!w) return;
+    opened(kept, p.id, d.now);
+    const no = (kind: NoKind, text: string) => () => {
+      const undoIt = strike(kept, p, w.line, kind, d.key);
+      dayChanged();
+      toast(text, () => { undoIt(); held.current = p; dayChanged(); }, say('Undo', 'Fortryd'), { key: p.id });
+    };
+    openMenu({
+      title: say('Why it says this', 'Derfor siger den det'), note: [w.more, w.why].filter(Boolean).join('\n\n'),
+      items: [
+        { label: say('Talk about it', 'Tal om det'), onPress: () => openCoach(w.line) },
+        { label: say('Not this again', 'Ikke det her igen'), onPress: no('again', say('It won’t say that again', 'Det siger den ikke igen')) },
+        { label: say(`Nothing more about ${p.about}`, `Ikke mere om ${p.about}`), onPress: no('subject', say(`Nothing more about ${p.about}`, `Ikke mere om ${p.about}`)) },
+        { label: say('That’s wrong', 'Det er forkert'), onPress: no('wrong', say('Taken away. The Coach will know', 'Fjernet. Coachen får det at vide')) },
+      ],
+    });
+  };
+  // ── what he opens first ───────────────────────────────
+  // each time he comes to Aven and Home is there: the first thing he goes to from it, or that he went to nothing (only noted, src/coach/day/keep.ts)
+  const came = useRef(0), inView = useRef(inSight);
+  inView.current = inSight;
+  useEffect(() => {
+    if (!awake) return;
+    if (inView.current) came.current = Date.now();
+    return () => first('');
+  }, [awake]); // eslint-disable-line react-hooks/exhaustive-deps
+  const first = (what: string) => { if (came.current) { noteOpening(kept, { at: came.current, first: what }); came.current = 0; } };
+
   const onSay = (m: Said) => {
+    if (m.type === 'layer' || m.type === 'press' || m.type === 'tab' || (m.type === 'at' && m.i !== day?.now)) look.current.touched = true;
+    if (m.type === 'press') first(m.press.act); else if (m.type === 'tab') first(m.tab); else if (m.type === 'open') first(m.page); else if (m.type === 'coach' || m.type === 'you') first(m.type);
     switch (m.type) {
+      case 'said': if (at === day?.now) openLine(); return;
+      case 'open': return;
       // (also when the phone ended it and it starts again: nothing is lit or open then)
       case 'hello': setUp(false); setLayer(null); setRead(undefined); page.current?.insets(edges); if (seen) send(); else page.current?.pause(true, !inSight); return;
       case 'ready': setUp(true); return;
@@ -271,7 +329,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
       {failed
         ? <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />
         : <Page ref={page} onSay={onSay} onFail={fail} />}
-      <Spoken day={day} at={failed ? day?.now ?? 0 : at} layer={failed ? null : layer} plain={failed} tone={tone} line={line} read={failed ? undefined : read} onAct={act} onPress={press} onYou={openYou} />
+      <Spoken day={day} at={failed ? day?.now ?? 0 : at} layer={failed ? null : layer} plain={failed} tone={tone} line={line} read={failed ? undefined : read} onAct={act} onPress={press} onYou={openYou} onLine={held.current && at === day?.now ? openLine : undefined} />
     </View>
   );
 }

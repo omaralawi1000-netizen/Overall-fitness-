@@ -1,11 +1,13 @@
 # Progress
 
-## Session: Home that is ready when he is, the plan (29 Dec 2026; branch `claude/project-thread-7pzvnv`, on top of the test app's branch)
-Omar: "I want it to be adaptive", then "I want the coach to be independent. I don't want it to be fixed on anything." A plan, nothing built: `docs/adaptive.md`.
+## Session: Home that is ready when he is, the plan and step one (29 Dec 2026; branch `claude/project-thread-7pzvnv`, on top of the test app's branch)
+Omar: "I want it to be adaptive", then "I want the coach to be independent. I don't want it to be fixed on anything." `docs/adaptive.md`. His yes to the Coach thinking by itself on his key: "Yes, it can. But it has to be worth it. It has to be fucking amazing."
 - **The one way:** the Coach decides what Home says, the big number and the button, and writes the day ahead in a few pages; what he usually opens decides which widget stands on top. Nothing changes while he looks.
 - **Tried free, on made-up people:** a judge preferred the Coach's morning to today's fixed words 26 of 26 times. For the widget on top, counting what somebody opens was right more often than the Coach (67 against 50 of 89 openings).
-- **Not proven:** the real Coach, a real person, the price (an estimate, 10 to 15 kr a month). Three wrong facts slipped through in 18 days with the better instructions.
-- **Next:** Omar's yes, which also covers the Coach thinking by itself on his key.
+- **Built, step one, off until it is turned on** (Settings, The Coach writes Home): the figures by name, one to five pages a day, a check that sends a wrong answer back once, thinking when Aven opens, after a real change and about every half hour with Aven closed (`expo-background-task`), a tap on the line with why and his no's, the month's cost with a stop at $2.20. The look is unchanged.
+- **Only noted:** what he opens first each time he comes to Home, for the widgets later.
+- **Not proven:** the real Coach, a real person, a phone, the price (an estimate, 10 to 15 kr a month).
+- **Next:** a phone; pictures of the widgets changing places, for Omar; two weeks on his own days, then one question: would you miss it?
 
 ## Session: buzzes he can tell apart without looking (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
 Omar: "Feel it without looking. Yes, that makes sense." Step 70 in `docs/native-app.md`, the table in `docs/workout.md`.

@@ -43,7 +43,7 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
 
   const tapped = (what: string) => {
     const h = told.current, m = h?.moments[at.current];
-    if (what === 'you' || what === 'coach') { onSay({ type: what }); return; }
+    if (what === 'you' || what === 'coach' || what === 'said') { onSay({ type: what }); return; }
     if (what.startsWith('heard:')) { onSay({ type: 'heard' }); return; }
     if (what in TABS) { onSay({ type: 'tab', tab: TABS[what as keyof typeof TABS] }); return; }
     if (!h || !m) return;
@@ -66,7 +66,7 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
         had.current = e;
         if (e.layer !== 'page') page.current = undefined;
         return;
-      case 'open': page.current = { id: e.page as WidgetKey, sent: '-' }; far(); return;
+      case 'open': page.current = { id: e.page as WidgetKey, sent: '-' }; far(); onSay({ type: 'open', page: e.page }); return;
       case 'read': onSay({ type: 'read', all: JSON.parse(e.all) as Read[] }); return;
       case 'tap': tapped(e.what); return;
       case 'fail': console.warn(`the home can't be drawn here: ${e.why}`); onFail();

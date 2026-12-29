@@ -4,6 +4,7 @@
  * the history doesn't hold yet. Memory, ping history and settings are already records; there are no photos yet.
  */
 import { CHAT_KEYS, type Msg } from '../../coach/chat';
+import { DAY_KEY, OPENS_KEY } from '../../coach/day/keep';
 import { FEEDBACK_KEY } from '../../coach/feedback';
 import { PAST_KEY, pastForBackup, restorePast, talkBack, talkIn } from '../../coach/history';
 import { newTalk, type Talk } from '../../coach/send';
@@ -12,7 +13,7 @@ import { kept } from '../coach/kept';
 import { talkCameIn } from '../coach/session';
 import * as core from '../modules/aven-core';
 
-const COACH_KEYS = [...Object.values(CHAT_KEYS), FEEDBACK_KEY];
+const COACH_KEYS = [...Object.values(CHAT_KEYS), FEEDBACK_KEY, DAY_KEY, OPENS_KEY];
 
 /** Read at the backup's cut-off, in one step (no waiting in between). */
 export function phoneExtras(): ExtrasSource {

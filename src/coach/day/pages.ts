@@ -104,7 +104,8 @@ export function checkAnswer(a: Answer, c: Check): { wrong: string[]; pages: Page
 
 // ── which one stands now ─────────────────────────────────
 
-function over(d: Day, u: Page['until']): boolean {
+/** What a page waits for has happened. */
+export function over(d: Day, u: Page['until']): boolean {
   switch (u) {
     case undefined: return false;
     case 'weighed in': return d.t.weights.has(d.key);
@@ -159,7 +160,7 @@ export function coached(h: HomeDay, d: Day, page: Page | null, facts: Facts): Ho
   return { ...h, moments: h.moments.map((m, i) => {
     if (i !== h.now) return m;
     const { past, opens, ...rest } = m;
-    return { ...rest, say: said ? [said.line] : [], ...(big ? { n: big.n, u: big.u, l: big.l, ...(big.opens ? { opens: big.opens } : {}) } : { ...(past ? { past } : {}), ...(opens ? { opens } : {}) }), ...(pill ? { pill } : {}) };
+    return { ...rest, say: [said?.line ?? ''], ...(said ? { coach: true as const } : {}), ...(big ? { n: big.n, u: big.u, l: big.l, ...(big.opens ? { opens: big.opens } : {}) } : { ...(past ? { past } : {}), ...(opens ? { opens } : {}) }), ...(pill ? { pill } : {}) };
   }) };
 }
 

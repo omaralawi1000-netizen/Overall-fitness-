@@ -39,8 +39,9 @@ doesn't exist, a line that is too long or a page that runs past the next workout
 
 - **A real change takes all pages down at once,** also when no new thought comes. The app's own words stand meanwhile.
 - **Never more than four a day,** half an hour apart, never for a meal or a glance.
-- **Failed isn't silent.** No internet, no answer: the app's own words stand and it tries once more. A late night or a phone that slept is caught up on when he opens.
+- **Failed isn't silent.** No internet, no answer: the app's own words stand and it tries again, later each time, six tries a day at most. A late night or a phone that slept is caught up on when he opens.
 - **Is he quicker than the Coach?** A new line may fade in where nothing of the Coach's stood, in the first four seconds and before he touches anything. It never replaces words he may be reading; else it waits for the next opening.
+- **An answer lost on the way** (the internet gone after it was asked) may still be on the bill, so it is counted as the most a thought costs.
 - The phone wakes the app about every half hour while it isn't used (`expo-background-task`); mostly the app only sees that nothing is due, and sleeps on. Android may let it wait until he picks the phone up.
 
 ## What it costs, and the stop
@@ -67,7 +68,7 @@ of *his* day, counted from when he got up and not from the clock: at least four 
 - **Moved by hand:** that is the new arrangement, and the trade goes on around it. **One he drags to the top stays there** until he lets it trade again.
 - **A widget with nothing in it never goes up.** Somebody without a watch never sees sleep there.
 
-**First only notes.** In step one the app writes down for two weeks what he opens first and what each rule would have put on top. Home stands still. If counting doesn't beat "his favourite, always on top" for *him*,
+**First only notes.** In step one the app writes down for two weeks each time he came to Home and what he opened first; what each rule would have put on top is worked out from that list and his log. Home stands still. If counting doesn't beat "his favourite, always on top" for *him*,
 the widgets stay where they are. And pictures of both ways, two trading or more of them moving, go to Omar before anything is built.
 
 ## Place
@@ -84,7 +85,9 @@ the widgets stay where they are. And pictures of both ways, two trading or more 
 - **For friends:** the same for everybody, and each one's own. Somebody who logs no food never hears about protein.
 
 ## When it is wrong
-- **Tap the line:** more, when there is more, and *Why this?* · **Hold it:** *Not this again* · *Nothing more about …* · *That's wrong*, each with Undo. The line goes at once.
+- **Tap the line** (the new Home): more, when there is more, and why it says it · *Talk about it* · *Not this again* · *Nothing more about …* · *That's wrong*, the no's with Undo. The line goes at once.
+  One tap for all of it, because holding the land already does something else.
+- **In Settings, The Coach writes Home:** the switch, the month's cost, what came of its lines, its notes and his no's, each taken away with a tap.
 - **Hold the top widget** (step two): *Why?* ("You open this most evenings") · *Keep it here* · *Not at this time*.
 - **Or say it:** "stop talking about my sleep". It holds at once.
 - **Off:** one switch, and Home is as it is today.

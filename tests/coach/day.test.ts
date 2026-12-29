@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { costOf } from '../../src/coach/claude-web';
 import { factsOf, signsOf } from '../../src/coach/day/facts';
-import { CEILING, counts, dayState, due, modelFor, opened, seen, spend, standing, strike, thought, turnOn, update } from '../../src/coach/day/keep';
+import { allow, CEILING, counts, dayState, due, forget, holds, modelFor, noteOpening, opened, OPENS_KEY, seen, spend, standing, strike, thought, turnOn, update, type Held } from '../../src/coach/day/keep';
 import { checkAnswer, coached, fill, handWritten, Names, readAnswer, type Page, type Written } from '../../src/coach/day/pages';
 import { message } from '../../src/coach/day/prompt';
 import { think } from '../../src/coach/day/think';
@@ -103,9 +103,9 @@ describe('on Home', () => {
   });
   it('keeps the app\'s own number and button where the Coach chose none, or one that is done', () => {
     const d = day('noon'), h = homeOf(d), out = stand(d, { from: '10:00', to: '15:00', line: 'Pull later.', button: 'log breakfast' });
-    expect({ ...out.moments[out.now], say: 0 }).toEqual({ ...h.moments[h.now], say: 0 });
+    expect({ ...out.moments[out.now], say: 0 }).toEqual({ ...h.moments[h.now], say: 0, coach: true });
   });
-  it('is silent when the Coach is', () => { const h = homeOf(woke), out = coached(h, woke, null, factsOf(woke)); expect([out.moments[out.now].say, out.moments[out.now].n]).toEqual([[], h.moments[h.now].n]); });
+  it('is silent when the Coach is', () => { const h = homeOf(woke), out = coached(h, woke, null, factsOf(woke)); expect([out.moments[out.now].say, out.moments[out.now].n]).toEqual([[''], h.moments[h.now].n]); });
   it('stays away from a workout under way, and from somebody new', () => {
     for (const n of ['training', 'nothing at all']) { const d = day(n), h = homeOf(d); expect(coached(h, d, null, factsOf(d))).toBe(h); }
   });
@@ -149,6 +149,38 @@ describe('what stands, and when it comes down', () => {
     expect(counts(dayState(k), '2026-12-17')).toEqual({ days: 1, lines: 1, opened: 1, again: 1, subject: 0, wrong: 0 });
     undo(); expect([line(k, woke), dayState(k).nos, dayState(k).said[0].struck]).toEqual(['7:40 asleep, a good one.', [], undefined]);
     strike(k, { ...p, id: 'earlier', about: 'Your food' }, 'x', 'subject', '2026-12-10'); expect(line(k, later(17))).toBe('silent');
+  });
+});
+
+describe('while they look', () => {
+  const now = { fresh: false, may: false }, open = { fresh: true, may: true }, two = [page({ until: 'breakfast logged' }), page({ from: '10:00', to: '12:00', line: 'Pull later on.', about: 'training' })];
+  const told = rec('m1', 'memory', at(17, 9), { text: 'My knee is sore', topic: 'health', scope: 'standing', validFrom: '2026-12-17', lastSeen: at(17, 9), origin: 'said' });
+  const step = (k: ReturnType<typeof store>, d: ReturnType<typeof readDay>, held: Held, o: { fresh: boolean; may: boolean }) => holds(dayState(k), d, undefined, held, o);
+  it('stays past its hour, and is another one when they come back', () => {
+    const k = thoughtful(woke, two), first = step(k, later(9, 58), undefined, open);
+    expect(first?.about).toBe('the night');
+    expect([step(k, later(10, 5), first, now), step(k, later(10, 5), first, open)?.about]).toEqual([first, 'training']);
+  });
+  it('goes when what it waited for happens, on a no and on a real change, and nothing else takes its place', () => {
+    const k = thoughtful(woke, two), first = step(k, later(9), undefined, open)!;
+    expect(step(k, later(10, 5, [food(17, 8, 0, 'breakfast', 'Skyr', 30, 400)]), first, now)).toBeNull();
+    expect(step(k, later(9, 10, [told]), first, now)).toBeUndefined();
+    const undo = strike(k, first, 'x', 'again', '2026-12-17'); expect(step(k, later(9, 1), first, now)).toBeNull();
+    undo(); expect(step(k, later(9, 1), first, now)?.id).toBe(first.id);
+  });
+  it('lets a late line in only where nothing stood and they have only just come', () => {
+    const k = thoughtful(woke, two);
+    expect([step(k, later(9), undefined, { fresh: false, may: true })?.about, step(k, later(9), undefined, now), step(k, later(10, 5), null, now)]).toEqual(['the night', undefined, null]);
+    expect(step(k, later(14), undefined, { fresh: false, may: true })).toBeUndefined();
+  });
+  it('gives back what was taken away in Settings', () => {
+    const k = thoughtful(woke, two); update(k, () => ({ book: ['a', 'b'] })); strike(k, dayState(k).pages[0], 'x', 'subject', '2026-12-17');
+    const undo = allow(k, dayState(k).nos[0]); expect(dayState(k).nos).toEqual([]); undo(); expect(dayState(k).nos).toHaveLength(1);
+    const back = forget(k, 'a'); expect(dayState(k).book).toEqual(['b']); back(); expect(dayState(k).book).toEqual(['b', 'a']);
+  });
+  it('notes what they open first, the newest four hundred', () => {
+    const k = store(); for (let i = 0; i < 405; i++) noteOpening(k, { at: i, first: i % 2 ? 'sleep' : '' });
+    expect([k.get<unknown[]>(OPENS_KEY, []).length, k.get<unknown[]>(OPENS_KEY, []).at(-1)]).toEqual([400, { at: 404, first: '' }]);
   });
 });
 
@@ -217,6 +249,11 @@ describe('a thought', () => {
     expect([line(quiet.k, woke), line(off.k, woke), line(busy.k, woke)]).toEqual(['silent', 'own words', 'own words']);
     expect(off.s.tries[0].free).toBe(true);
     expect([due(off.s, later(7, 2), undefined, true), !!due(off.s, later(7, 6), undefined, true)]).toEqual([undefined, true]);
+  });
+  it('counts an answer that was lost on the way', async () => {
+    const k = store(); let t = woke.now; turnOn(k, true, 0);
+    await think(woke, { kept: k, key: 'k', model: 'claude-opus-5-5', why: 'x', now: () => t, fetchFn: (async () => { t += 30_000; throw new Error('gone'); }) as unknown as typeof fetch });
+    expect([dayState(k).month.usd, dayState(k).tries[0].free]).toEqual([0.07, undefined]);
   });
   it('holds a no to a subject, whatever the Coach writes', async () => {
     const k = store(), c = claude([answer(page()), answer(page())]); turnOn(k, true, 0); strike(k, { id: 'old', about: 'night' } as Page, 'Short night.', 'subject', '2026-12-10');

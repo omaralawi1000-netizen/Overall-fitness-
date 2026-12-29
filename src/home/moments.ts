@@ -59,6 +59,8 @@ export interface Moment {
   n: string; u: string; l: string;
   /** longest first: the page shows the first that fits in two lines */
   say: string[];
+  /** the Coach wrote it (src/coach/day): a tap on it says why */
+  coach?: true;
   /** null while a workout runs: it has the pill then (`Running` in src/home/home.ts) */
   pill: Pill | null;
   past?: Past;
