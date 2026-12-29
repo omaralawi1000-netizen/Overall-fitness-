@@ -505,6 +505,9 @@ The first of Omar's five ideas: he tells his day in the evening, everything land
 - **Next build, decided by the coordinator:** when a day with training leaves it unclear what he ate before it, one question at the end, "Which of that did you have before training?", with the foods to tap. Not when it is known, once a day at most, and no more after two skips. Why: `docs/patterns.md`.
 - Tests: `tests/coach/whole-day.test.ts`, `tests/parse/clock.test.ts`, `tests/coach/hear.test.ts`.
 
+## Forty messages to the real Coach (29 Dec)
+Omar: "Yes, you can use the Anthropic key", for this one test, $3 at most. `exam/brains/real-talk.txt` has the messages and what is right for each; it was pushed before the run. 37 of the 40 go to the AI, the phone answers three itself. **Not run yet:** the cloud has no working key, so it runs on the PC.
+
 ## What still needs the real Coach (29 Dec)
 Without a key these end in the key card or a plain "say it like …"; nothing wrong is logged.
 - Real questions and advice: "how much protein am I at", "what did I eat yesterday", "is that good compared to last week", "should I still train tomorrow", "what weight should I use".

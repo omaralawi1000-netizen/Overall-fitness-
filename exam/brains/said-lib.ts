@@ -10,8 +10,8 @@ import { addDays, weekdayOf } from '../../src/engine/time';
 import { foodById } from '../../src/food/library';
 import { startSession } from '../../src/engine/workout';
 
-const TZ = 'Europe/Copenhagen', TODAY = '2026-11-05'; // a Thursday: Pull today, wrestling was planned yesterday
-const at = (day: string, time = '12:00') => Date.parse(`${day}T${time}:00+01:00`);
+export const TZ = 'Europe/Copenhagen', TODAY = '2026-11-05'; // a Thursday: Pull today, wrestling was planned yesterday
+export const at = (day: string, time = '12:00') => Date.parse(`${day}T${time}:00+01:00`);
 export interface Case { id: string; group: string; lang: 'en' | 'da'; time: string; open: boolean; say: string[]; want: string }
 export interface Row { id: string; group: string; how: 'ok' | 'button' | 'wrong' | 'coach'; wrong: string[]; want: string; turns: string[]; usd: number; ms: number }
 
@@ -30,7 +30,7 @@ export function readCases(file: string, set: string): Case[] {
 }
 
 /** Two weeks of an ordinary person: lifts Tue, Thu and Sat, wrestles Mon and Wed evenings, logs most food by hand. */
-function person(c: Case): NewRecord[] {
+export function person(c: Pick<Case, 'lang' | 'time'>): NewRecord[] {
   const out: Record<string, unknown>[] = [
     { id: 'settings', kind: 'settings', language: c.lang, dayStartHour: 4, weekStart: 1, units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: { kcal: 2600, protein: 170 } },
     { id: 'm-goal', kind: 'memory', day: '2026-10-01', text: 'Wants to lose fat and get stronger', topic: 'goal', scope: 'standing', validFrom: '2026-10-01', lastSeen: at('2026-10-20'), origin: 'said' },
@@ -74,7 +74,7 @@ const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const coming = (d: string) => Array.from({ length: 7 }, (_, i) => addDays(TODAY, i)).find((x) => DOW[weekdayOf(x)] === d)!;
 interface Want { kind: string; re?: RegExp; n?: [number, number]; unit?: string; kcal?: [number, number]; meal?: string; day: string; times: number; words: string[]; raw: string }
 const KINDS = ['food', 'foods', 'fix', 'gone', 'water', 'kg', 'sport', 'set', 'sleep', 'target', 'start', 'move', 'skip', 'note', 'forgot', 'cm', 'none', 'says', 'notsays', 'asks', 'btn', 'any'];
-function wantOf(raw: string, today = TODAY): Want {
+export function wantOf(raw: string, today = TODAY): Want {
   const words = raw.split(/\s+/), kind = words.shift()!;
   if (!KINDS.includes(kind)) throw new Error(`unknown word: ${raw}`);
   const w: Want = { kind, day: today, times: 1, words: [], raw };
@@ -103,7 +103,7 @@ const said = (r: AnyRecord) => JSON.stringify({ ...r, rev: 0, updatedAt: 0, stam
 const names = (f: Of<'food'>) => { const l = f.foodRef ? foodById(f.foodRef) : undefined; return [f.name, l?.name, l?.nameEn, l?.brand].join(' '); };
 
 /** What must be there afterwards, against what is: the misses, and what was written that nobody asked for. */
-function judge(want: Want[], before: Map<string, AnyRecord>, after: AnyRecord[], words: string): { missing: string[]; extra: string[] } {
+export function judge(want: Want[], before: Map<string, AnyRecord>, after: AnyRecord[], words: string): { missing: string[]; extra: string[] } {
   const missing: string[] = [], used = new Set<string>();
   const live = after.filter((r) => !r.deleted), fresh = live.filter((r) => { const b = before.get(r.id); return !b || said(b) !== said(r); });
   const gone = after.filter((r) => r.deleted && before.has(r.id) && !before.get(r.id)!.deleted);
@@ -145,12 +145,15 @@ function judge(want: Want[], before: Map<string, AnyRecord>, after: AnyRecord[],
   return { missing, extra: extra.map((r) => `also ${r.deleted ? 'deleted' : 'wrote'} ${r.kind === 'food' ? `${r.name} ${r.portion.amount} ${r.portion.unit}, ${r.nutrients.kcal} kcal, ${r.meal} ${r.day}` : r.kind === 'activity' ? `${r.name ?? r.type} ${(r.durationSec ?? 0) / 60} min ${r.day}` : r.kind === 'water' ? `${r.ml} ml ${r.day}` : r.kind === 'bodyweight' ? `${r.kg} kg ${r.day}` : r.kind === 'set' ? `a set ${r.done?.kg}×${r.done?.reps}` : r.kind}`) };
 }
 
+/** Pull, started a quarter of an hour ago, nothing done yet */
+export const pullRunning = (now: number) => startSession({ id: 'live', name: 'Pull', now: now - 900_000, day: TODAY, routineId: 'r-pull', slots: [['barbell-row', 60, 8], ['lat-pulldown', 55, 10], ['hammer-curl', 14, 12]].map(([exerciseId, kg, reps]) => ({ exerciseId: exerciseId as string, restSec: 120, sets: Array.from({ length: 3 }, () => ({ planned: { kg: kg as number, reps: reps as number } })) })) }).ops;
+
 let opened = 0;
 /** One case on a fresh phone. Without `ask` only the phone's own reader answers, and what it hands on counts as `coach`. */
 export async function runCase(c: Case, ask?: Ask): Promise<Row> {
   let now = at(TODAY, c.time);
   const e = await Engine.open({ idb: new IDBFactory(), name: `a2.said.${opened++}`, now: () => now, tz: () => TZ });
-  const live = c.open ? startSession({ id: 'live', name: 'Pull', now: now - 900_000, day: TODAY, routineId: 'r-pull', slots: [['barbell-row', 60, 8], ['lat-pulldown', 55, 10], ['hammer-curl', 14, 12]].map(([exerciseId, kg, reps]) => ({ exerciseId: exerciseId as string, restSec: 120, sets: Array.from({ length: 3 }, () => ({ planned: { kg: kg as number, reps: reps as number } })) })) }).ops : [];
+  const live = c.open ? pullRunning(now) : [];
   await e.commit({ type: 'import', label: 'made-up person', source: 'import', ops: [...person(c).map((record) => ({ op: 'create' as const, record })), ...live] });
   const before = new Map(e.allRecords().map((r) => [r.id, structuredClone(r)]));
   const turns: string[] = [], talk = newTalk();
