@@ -2,10 +2,10 @@
 
 ## Session: how the app learns from him, the plan (29 Dec 2026; branch `claude/project-thread-7pzvnv`, on top of the test app's branch)
 Omar: "the coach keeps and the app keeps like learning from me and everything like that in a very very good way. Which way would that be?" A plan, nothing built: `docs/learning.md`.
-- **The one way:** the app guesses in silence before he does something, sees what he did, and uses only the guesses that keep coming true. What he says holds at once. Every lesson can be seen, asked why, and struck out.
-- **Played on 14 kinds of made-up people, free** (`tools/learning/play.ts`): three meals to pick from in a fixed place get 59 of 100 right for a steady eater, today's one guess 33. Telling the app his days are different puts a new breakfast right on day 4 instead of 8.
-- **Codex and Gemini** answered the same question alone; what was taken and what wasn't stands in the plan.
-- **Next, after Omar's yes:** the first step, three whole meals to pick from where he adds food, and a mark on what was logged from a guess.
+- **The one way:** what he says holds at once, what he does is counted ("5 of your last 6 weekdays"), and what it learned makes the next thing one tap. Every lesson can be asked why and struck out.
+- **Played on made-up people, free** (`tools/learning/play.ts`): on 150 strangers three meals to pick from hold the right one 43 of 100 times, today's button 11. The first version guessed more cleverly and was no better than counting, so that is out.
+- **Codex and Gemini** answered the same question alone, then attacked the plan (5 and 6 of 10). What was real is fixed; what wasn't stands there with the reason.
+- **Next:** the first step, three whole meals to pick from where he adds food.
 
 ## Session: patterns he doesn't see himself (29 Dec 2026; branch `claude/project-thread-t8bja4`, on top of the test app's branch)
 Omar: "especially if it can notice something without me even noticing myself." The third of his five ideas. How it works and how often it is right: `docs/patterns.md`.
