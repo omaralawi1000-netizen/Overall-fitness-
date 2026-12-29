@@ -31,6 +31,13 @@ describe('three meals to pick from', () => {
     expect(rest).toEqual([]);
     expect(first.name.en).toBe('Skyr'); expect(first.foods[0].portion.amount).toBe(350);
   });
+  it('"my usual breakfast" goes in unseen, so it is really usual: never one food that was in several, nor three of twenty', () => {
+    const asked = (rs: AnyRecord[]) => mealsFor(eatenFoods(rs, 4), TODAY, 'breakfast', TZ).asked?.name.en;
+    expect(asked([...days([9, 10], 'Potatoes'), ...days([11], 'Potatoes'), ...days([11], 'Pork', 'breakfast', 9), ...days([14], 'Potatoes'), ...days([14], 'Eggs', 'breakfast', 9), ...days([15], 'Oats'), ...days([16], 'Toast')])).toBeUndefined();
+    expect(asked([...days([1, 2, 3], 'Potatoes'), ...[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].flatMap((d) => days([d], `Dish ${d}`))])).toBeUndefined();
+    expect(asked([...days([9, 10, 11, 14], 'Skyr'), ...days([9, 10, 11], 'Berries', 'breakfast', 9), ...days([15, 16], 'Toast')])).toBe('Skyr and Berries');
+    expect(asked([...days([9, 10, 11], 'Skyr'), ...days([14, 15, 16], 'Oats')])).toBe('Oats');
+  });
   it('yesterday’s dinner put in this morning gets what they had before it, not after', () => {
     const rs = [...days([14], 'Curry', 'dinner', 19), ...days([16], 'Pizza', 'dinner', 19)];
     expect(names(rs, 'dinner', '2026-12-15')).toEqual(['Curry']);

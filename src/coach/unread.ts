@@ -94,6 +94,8 @@ export function unreadLine(c: LocalContext, text: string): ModelReply | undefine
   // somebody else's lunch, or one he is only thinking about
   if (foodNotNow(text)) return;
   if (/^(?:the )?(?:same|samme|det samme) (?:as|som) (?:yesterday|i går)[.!\s]*$/iu.test(t)) return say(c, 'Which meal? Say it like “same breakfast as yesterday”.', 'Hvilket måltid? Sig det f.eks. som “samme morgenmad som i går”.');
+  const usual = /(?<!\p{L})(?:usual|sædvanlige?) (breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad|mellemmåltid)/iu.exec(t)?.[1].toLowerCase();
+  if (usual) return say(c, `I can’t see one ${usual} you mostly have, so nothing is logged. Say “same ${usual} as yesterday”, or what was in it, like “200 g skyr and a banana”.`, `Jeg kan ikke se én ${usual}, du for det meste får, så der er ikke logget noget. Sig “samme ${usual} som i går”, eller hvad der var i det, f.eks. “200 g skyr og en banan”.`);
   if (has('same|samme|usual|sædvanlige?').test(t) && ATE.test(t)) return say(c, 'I can’t find that meal in your log. Say what was in it, like “200 g skyr and a banana”.', 'Jeg kan ikke finde det måltid i din log. Sig, hvad der var i det, f.eks. “200 g skyr og en banan”.');
   if (/^(?:a |some |some more |et |en |lidt |noget |glass(?:es)? of |more )*(?:water|vand)[.!\s]*$|^\d+ (?:glasses|glas)[.!\s]*$/iu.test(t)) return say(c, 'How much water? Say it like “500 ml water” or “2 glasses of water”.', 'Hvor meget vand? Sig det f.eks. som “500 ml vand” eller “2 glas vand”.');
   // the name of a food and nothing else; a restaurant is none

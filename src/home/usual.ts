@@ -20,8 +20,8 @@ export const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 /** Usual for the clock: within an hour of the same time on 4 of the last 14 days. */
 const USUAL = { days: 14, times: 4, near: 60 } as const;
 /** Usual meals, counted in times and not in days (docs/learning.md): by name at 5 of the last 6 and the
- *  very same foods at 4 of them (Home's button logs it with one tap, unseen), "my usual lunch" at 3, most
- *  often over the last 21, nothing older than 120 days, and not by name after 3 days without it. */
+ *  very same foods at 4 of them (Home's button logs it with one tap, unseen), "my usual lunch" at 3, at
+ *  least a third of the last 21, nothing older than 120 days, and not by name after 3 days without it. */
 const LEARN = { days: 120, of: 6, named: 5, same: 4, asked: 3, lately: 21, leaves: 3 } as const;
 
 export interface Eaten { food: FoodLog; day: string }
@@ -75,6 +75,7 @@ export function mealTimes(foods: Eaten[], today: string, tz: string): Partial<Re
 /** One time they ate in a slot: a day's breakfast, or one sitting of snacks. `keys`: what it was, whatever the amounts. */
 interface Meal { day: string; foods: FoodLog[]; keys: string[] }
 const alike = (a: string[], b: string[]) => { const both = a.filter((k) => b.includes(k)).length; return both >= 0.5 * (a.length + b.length - both); };
+const mostly = (a: string[], b: string[]) => { const both = a.filter((k) => b.includes(k)).length; return both > 0.5 * (a.length + b.length - both); };
 const exact = (m: Meal) => m.keys.join('|');
 const weekend = (day: string) => [0, 6].includes(weekdayOf(day));
 
@@ -123,7 +124,9 @@ export function mealsFor(foods: Eaten[], day: string, slot: Slot, tz: string, le
     if (three.length < 3 && !no(m) && !three.some((x) => alike(x.keys, m.keys))) three.push(m);
   // by name it says what it logs, so somebody must know its protein
   const named = top && most.length >= LEARN.named && six.filter((m) => exact(m) === exact(top)).length >= LEARN.same && !left && !no(top) && top.foods.some((f) => f.nutrients.protein !== undefined) ? make(top) : undefined;
-  const lately = all.slice(-LEARN.lately), usual = [top, often(lately)[0]].find((m, i) => m && !no(m) && same(m, i ? lately : six).length >= LEARN.asked);
+  // asked for by name it goes in unseen: a potato that was in several breakfasts is not a breakfast, and three of twenty is no habit
+  const lately = all.slice(-LEARN.lately), much = (m: Meal, of: Meal[]) => of.filter((x) => mostly(x.keys, m.keys)).length;
+  const usual = [top, often(lately)[0]].find((m, i) => m && !no(m) && much(m, i ? lately : six) >= (i ? Math.max(LEARN.asked, Math.ceil(lately.length / 3)) : LEARN.asked));
   return { three: three.map(make), ...(named ? { named } : {}), ...(usual ? { asked: make(usual) } : {}) };
 }
 
