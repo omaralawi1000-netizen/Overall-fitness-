@@ -6,7 +6,8 @@ The first step of `docs/learning.md`. Where he adds food, up to three whole meal
 - **Played over his old log on the PC** (`tests/home/usual-replay.test.ts`; numbers kept out of the repo): good enough to go in, and the reason a tap opens the meal instead of logging it. Again on a fresh backup after a few weeks in the new app.
 - **Also in it, from the OnePlus:** an unfinished recipe or own food is kept, a search leaves out the amount, a few English food names were half in another language.
 - **A crash found by GitHub's phone:** any line with a time in it ("at 22.00") closed Aven, since the build with the whole day in one go. Fixed, and the tests on the computer now fail on it too (step 64).
-- **Not done:** on a phone (`docs/native-app.md`, steps 62 to 64).
+- **GitHub's phone, 29 Dec (62997989):** no crash, everything green but three checks of the ordinary Thursday, all three the test's own: it was slower than the ten seconds an Undo stands, and it looked for a dark button at night, when Undo is white. The Undo of a usual meal is therefore still to be tried by hand.
+- **Not done:** on a real phone (`docs/native-app.md`, steps 62 to 64).
 - **Next:** a phone.
 
 ## Session: calendar, reminders and alarms (29 Dec 2026; branch `claude/project-thread-4lden4`, on top of the test app's branch)

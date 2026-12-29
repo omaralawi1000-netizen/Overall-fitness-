@@ -340,14 +340,14 @@ function standsOut(raw, [x1, y1, x2, y2]) {
   }
   return hi - lo > 60;
 }
-/** The widest dark button between two heights of the screen (shares of it), looked up in the picture: for what is gone before
- *  Android has listed the screen. By day only: at night the buttons are light. */
-function darkButton(top, bottom) {
+/** The widest button between two heights of the screen (shares of it), looked up in the picture: for what is gone before
+ *  Android has listed the screen. Buttons are dark by day and light at night. */
+function buttonIn(top, bottom, night = false) {
   const raw = spawnSync(ADB, ['-s', serial, 'exec-out', 'screencap'], { maxBuffer: 64 << 20 }).stdout, w = raw.readUInt32LE(0), h = raw.readUInt32LE(4);
   let best = null;
   for (let y = Math.round(h * top); y < h * bottom; y += 4) for (let x = 0, run = 0; x < w; x++) {
     const i = 16 + (y * w + x) * 4;
-    run = raw[i] < 80 && raw[i + 1] < 80 && raw[i + 2] < 100 ? run + 1 : 0;
+    run = (night ? raw[i] > 200 && raw[i + 1] > 200 && raw[i + 2] > 200 : raw[i] < 80 && raw[i + 1] < 80 && raw[i + 2] < 100) ? run + 1 : 0;
     if (run > Math.max(80, best?.run ?? 0)) best = { run, x: x - (run >> 1), y };
   }
   return best;
@@ -828,16 +828,13 @@ function thursday() {
   });
 
   /** Undo in the note at the bottom. It stands ten seconds, and listing what is on the screen can take that long here, so its button is
-   * found in the picture: standing still in two in a row (it rises first), no wider than a button. */
-  const undoInNote = () => {
-    let undo = null;
-    for (let i = 0, was = null; i < 6 && !undo; i++) {
-      const at = darkButton(0.7, 0.83);
-      if (at && was && at.run < screenW * 0.4 && Math.abs(at.y - was.y) <= 4 && Math.abs(at.x - was.x) <= 4) undo = at;
-      was = at;
+   * found in the picture, no wider than a button, and tapped at once: on a slow day every picture more takes three of the ten. */
+  const undoInNote = (night) => {
+    for (let i = 0; i < 6; i++) {
+      const at = buttonIn(0.7, 0.83, night);
+      if (at && at.run < screenW * 0.4) { sh(`input tap ${at.x} ${at.y}`); return at; }
     }
-    if (undo) sh(`input tap ${undo.x} ${undo.y}`);
-    return undo;
+    return null;
   };
   // Back went to Home with the menu still open on Food, and the next touch there hit "Clear breakfast" (OnePlus, 25 Dec)
   step('Back closes a meal\'s menu and stays on Food, and a cleared breakfast comes back with Undo', () => {
@@ -976,9 +973,10 @@ function thursday() {
     const back = total();
     if (!why || !all || less === all || back !== all) return { ok: false, detail: { why, all, less, back, seen: words().slice(0, 25) } };
     tap(/^Log · /);
-    const undo = undoInNote();
+    const undo = undoInNote(true);
+    sleep(1500);
     picture('5-dinner-taken-back');
-    const closed = !find('Usual', 2);
+    const closed = !find('Usual', 2); // that the food is gone again: "the day's food and water" below
     return { ok: closed && !!undo, detail: { rows: rows.map((r) => r.desc), all, less, closed, undo } };
   });
   step('dinner is typed on the Food page', () => {
