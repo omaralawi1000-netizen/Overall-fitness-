@@ -276,6 +276,7 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
     for (let m; (m = /^(?:and|but|og|men|så|also|også|now|nu|no|nope|nah|nej|næ|wait|vent|sorry|undskyld|wrong(?: one)?|forkert|not right|instead(?! of)|i stedet(?! for))(?: |$)/u.exec(s)); s = s.slice(m[0].length)) if (/^(?:no|nah|nej|næ|wait|vent|sorry|und|wrong|fork|not)/u.test(m[0])) p.no = true;
     s = s.replace(/^(?:again|igen|over|down|also|i)$/u, '').trim();
     if (!s) return;
+    if (front.length && /^(?:(?:make (?:it|that) )?(?:a )?double|twice|dobbelt(?: op)?|(?:gør (?:det|den) )?dobbelt)(?: (?:it|that|of that|that much|så meget))?$/u.test(s)) { p.odd ||= !resize(front, { by: 2 }); return; }
     let m = new RegExp(`^(?:take|tag|get|få) (.+?) (?:away|off|out|back|down|væk|af|ud|ned|fra)(?: (?:again|igen))?(?= |$)(.*)$`, 'u').exec(s);
     if (m) { const r = ref(m[1]); if (r && !r.rest) { drop(r.entries); p.pronoun ||= !!r.pron; return clause(m[2]); } }
     m = new RegExp(`^(?:${DEL})(?: |$)(.*)$`, 'u').exec(s);

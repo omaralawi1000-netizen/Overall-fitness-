@@ -613,6 +613,10 @@ describe('a food that goes in as his usual size (his own phone, 29 Dec)', () => 
     await p.say(text); expect(p.foods().at(-1)).toMatch(new RegExp(` ${one * 2}$`));
     await p.say('no, three'); expect(p.foods().at(-1)).toMatch(new RegExp(` ${one * 3}$`));
   });
+  it.each(['double it', 'make it double', 'twice that', 'dobbelt op'])('200 g skyr, then "%s"', async (text) => {
+    const p = await phone({ gym: false });
+    await p.all('200 g skyr', text); expect(p.foods().at(-1)).toMatch(/ 400$/u);
+  });
   it('"undo that, just log a banana" with nothing to undo is still a banana', async () => {
     const p = await phone({ used: true, gym: false }), n = p.foods().length, r = await p.say('undo that just log a banana');
     expect([p.foods().length - n, r.did.length]).toEqual([1, 1]);

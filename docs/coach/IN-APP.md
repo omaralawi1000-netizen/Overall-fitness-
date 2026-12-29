@@ -466,9 +466,19 @@ loop, follow-ups, guests). Live (PC, paid): `exam/brains/search-app.test.ts`, `l
 `life.test.ts` (whole made-up weeks: normal, ill, holiday, a friend's first week, a runner, photos; prints the talks to be read, `PHONE=1` runs it free without the AI),
 `tour.test.ts` (one of everything the Coach can do), `first-talk.test.ts` (eight very different new people, played by an AI, with the minutes and the price of each).
 
-## What the Coach doesn't understand without a key yet (OnePlus, 28 Dec)
-Written down, not to be built now. The real Coach, with a key, may read them anyway: try that first.
+## The way people talk (Omar, 29 Dec)
+"That" and "it" are what is in front of him: the set he is on, or what was talked about last. A change can ride along in the same sentence, an undo and a new log in one line do both, and everything clear happens at once with Undo. When two things fit, it asks and names them.
+- **Order** (`localCoachReply` in `src/coach/send.ts`): food said in the middle of a workout is taken apart first (`meant-both.ts`), then the exact readers, and what they can't make anything of is read once more by the loose ones: `meant-sets.ts`, `meant-workout.ts`, `meant-food.ts`, `meant-life.ts`.
+- **A set is never logged from words that name something else.** "Log a banana", "log my run", "log a zyn".
+- **Nothing from** a question, "don't log that", a plan for later, a wish, or somebody else's numbers (`onlyTalk`, `saysDont`).
+- **With a key** the phone does only what is plain and leaves the rest to the Coach.
+- `tests/coach/natural-talk.test.ts`: about 330 lines and 50 whole talks. The first 200 were written by a helper that hadn't seen the code.
+
+## What still needs the real Coach (29 Dec)
+Without a key these end in the key card or a plain "say it like …"; nothing wrong is logged.
+- Real questions and advice: "how much protein am I at", "what did I eat yesterday", "is that good compared to last week", "should I still train tomorrow", "what weight should I use".
+- Plans in loose words: "push everything one day", "make tomorrow shorter", what to eat tonight.
+- Small talk beyond hello, thanks and ok.
+- A turn while a food question is still open: "more like a teaspoon", "no latte", "and that was dinner, not lunch".
+- "Wrong" or "no, that was overhead press" alone, "80 not 75" after a set, "same for both", "it was two, one was tea", "I woke up at four for an hour", and everyday foods that are in none of our lists (custard, curry, romsnegl…).
 - After "Which one was that?", "rice" alone: the 150 is forgotten and 238 g is offered.
-- "Another one with 7" in a workout is read as 7 kg.
-- "80 not 75" after a set, "2 more" after a latte, and a second correction of the same run.
-- Ending in the key card: "double it", "half of that", "wrong", "no, that was overhead press", "same for both", and 18 everyday foods that are in none of our lists (custard, curry, romsnegl…).

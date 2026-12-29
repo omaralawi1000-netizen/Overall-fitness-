@@ -17,6 +17,14 @@ Omar, 24 Dec 23:10: "Yes, you can try it. But please make sure it's properly don
 - **Joined with the test app's `73a220ab`:** one goal weight and one "last time" everywhere.
 - **Next:** the OnePlus once more, beside the sketch and with a real finger; then his list.
 
+## Session: talking to the Coach naturally (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
+Omar: "Have you fixed all of the things so it feels very natural to talk to the Coach? … Try as many examples. And many examples that I haven't thought of." On a phone: step 56 in `docs/native-app.md`; not on one yet. How it works and what still needs the real Coach: `docs/coach/IN-APP.md`, "The way people talk".
+- **His own sentences** ("log it, but log one more rep", "log the same food as yesterday from lunch today", "undo that, just log a banana", "just delete my old set") are done on the phone, with a key and without.
+- **About 330 lines and 50 whole talks** in both languages, most of them written without seeing the code. All are tests.
+- **Found on the way:** "log a banana" in a workout saved a set. Food between two sets is now food, and "log it and a banana" does both. "Finished the workout" logged a set too; now it ends the workout.
+- **On a phone full of data:** "make it two" counts bananas also when his usual banana went in as grams, and a line that only talks no longer searches the whole food list.
+- No paid test was run. The real Coach's part of this has not been tried.
+
 ## Session: the finds in `971f7f0f` (28 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)
 Every fix from the round before held on the OnePlus. Six new finds, all worked through as a family. On a phone: step 55 in `docs/native-app.md`; not on one yet.
 - **Short answers and corrections** (`src/coach/short-answer.ts`): a number, a number with its unit, "no, …", "… of each" and "the sauce was …" go to the question that is open, else to what was logged last, for food, drink, sleep, runs, sport, weight and measures. With two things logged at once a bare "no, 150" asks which one. In a workout a number that can be a set still is one. About 70 talks, in and out of a workout, are tests.
