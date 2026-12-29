@@ -280,6 +280,20 @@ const TALKS: [where: string, ...said: [text: string, log?: string][]][] = [
   ['Hda', ['jeg tænker at lave laks i aften', '-'], ['hvor meget protein er der i 200 gram']],
 ];
 
+/** Food said between two sets is food, and never a set (found on 29 Dec: "log a banana" saved one). */
+const BESIDE: [text: string, log: string][] = [
+  ...['log a banana', 'add a banana', 'log a banana too', 'ate a banana', 'log the set, no wait, a banana'].map((x): [string, string] => [x, 'bench 80x8 + banan 120 l']),
+  ...['log it, and a banana', 'log that and add a banana', 'log it with a banana', 'done, and i had a banana'].map((x): [string, string] => [x, 'bench 80x8 + bench 80x8 + banan 120 l']),
+  ...['undo that just log a banana', 'you know what, undo that, just log a banana', 'undo that and log a banana'].map((x): [string, string] => [x, 'banan 120 l']),
+  ['log two eggs', 'bench 80x8 + æg 110 l'], ['log 200 g skyr too', 'bench 80x8 + skyr 200 l'], ['log it but one more rep and add a banana', 'bench 80x8 + bench 80x9 + banan 120 l'],
+  ['no, 7, and add a banana', 'bench 80x7 + banan 120 l'], ['log it then 200 g skyr', 'bench 80x8 + bench 80x8 + skyr 200 l'], ['done, and drank half a liter of water', 'bench 80x8 + bench 80x8 + water 500'],
+  ['log den og en banan', 'bench 80x8 + bench 80x8 + banan 120 l'], ['slet det og skriv en banan', 'banan 120 l'], ['log a banana, no wait, log the set', 'bench 80x8 + bench 80x8'],
+  // what nobody here knows, or something else of the day, isn't the set either
+  ...['log lunch', 'log my run', 'log a zyn', 'log a protein bar', 'log an avocado toast'].map((x): [string, string] => [x, 'bench 80x8']),
+  // and these are the set
+  ...['log 8 clean', 'log an easy 8', 'log 8 with a spot', 'log it, that was a grinder', 'log a set', 'log it and move on'].map((x): [string, string] => [x, 'bench 80x8 + bench 80x8']),
+];
+
 const cases = DOES.flatMap(([where, log, ...said]) => said.map((text) => [where, text, log] as const));
 const quiet = LEAVES.flatMap(([where, ...said]) => said.map((text) => [where, text] as const));
 
@@ -292,6 +306,11 @@ describe('the way people talk', () => {
     const said = await keyed.say(text);
     if (keyed.log() === before && log !== before) expect(keyed.asked() > 0 || said.includes('?'), said).toBe(true);
     expect([log, before]).toContain(keyed.log());
+  });
+  it.each(BESIDE)('in a workout: %s', async (text, log) => { const p = await person('WS'); await p.say(text); expect(p.log()).toBe(log); });
+  it.each(['finished the workout', 'done training', 'training done', 'færdig med træningen'])('%s: the workout ends, and no set is logged', async (text) => {
+    const p = await person('WS'), said = await p.say(text);
+    expect([p.log(), /1 of 9 sets|1 af 9 sæt/u.test(said)]).toEqual(['bench 80x8', true]);
   });
   it.each(quiet)('nothing from it, %s: %s', async (where, text) => {
     for (const key of [false, true]) { const p = await person(where, key), before = p.log(); await p.say(text); expect(p.log(), key ? 'with a key' : 'without').toBe(before); }

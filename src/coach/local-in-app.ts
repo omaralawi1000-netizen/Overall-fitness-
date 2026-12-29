@@ -32,7 +32,9 @@ const phrase = (body: string) => new RegExp(`^(?:(?:ok|okay|alright|hey|coach|s�
 const MEAL = '(breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad|mellemmåltid)';
 const OVER = "(?:i[’' ]?m|i am|we[’' ]?re|jeg er|er jeg|er) (?:all )?(?:done|finished|færdig)(?: (?:training|working out|with (?:the |my )?(?:workout|training)|med (?:træningen|at træne|passet)))?";
 const THATS = "that[’' ]?s (?:it|all)|thats? (?:it|all)|det var det";
-const FINISH = phrase(`(?:${THATS})[\\s,]+(?:${OVER})|${OVER}|(?:finish|end|afslut|stop) (?:my |the |min )?(?:workout|session|training|træning|træningen|passet)|(?:workout|træningen er|træning) (?:done|finished|færdig|slut)`);
+const FINISH = phrase(`(?:${THATS})[\\s,]+(?:${OVER})|${OVER}|(?:finish|end|afslut|stop) (?:my |the |min )?(?:workout|session|training|træning|træningen|passet)|(?:done|finished|færdig) (?:(?:with |med )?(?:the |my |min )?(?:workout|session|training|træning|træningen|passet)|working out|(?:med )?at træne)|(?:workout|session|training|træningen er|passet er|træning) (?:is )?(?:done|finished|over|færdig|slut)`);
+/** "finished the workout", and not the set he is on. */
+export const workoutOver = (text: string): boolean => FINISH.test(text.trim()) && /workout|working out|session|træn|pass/iu.test(text);
 const CANCEL = phrase("(?:(?:i )?(?:want to|wanna|need to)|(?:jeg vil(?: gerne)?)|let[’' ]?s|lad os)?\\s*(?:cancel|discard|scrap|throw away|delete|annull?er|aflys|slet|drop|smid)e? (?:the |my |this |min |mit |den her |det her )?(?:whole |hele )?(?:workout|session|training|træning|træningen|pas|passet)(?: (?:away|væk|ud))?");
 /** The same thing once more, after a food or a glass of water. After a set it is quick-sets.ts that reads it. */
 const SAME = phrase("(?:the |det )?(?:same|samme)(?: (?:thing|one|ting))?(?: (?:again|igen))?|again|igen|(?:en|én) (?:til|gang til)"), same = (text: string) => SAME.test(text) || anotherOne(text);

@@ -194,6 +194,13 @@ function floor(records: AnyRecord[], now: number) {
   return { session: open[0], groups, done, next, liftOf };
 }
 type Floor = NonNullable<ReturnType<typeof floor>>;
+/** Does this lift stand in the workout that is open? Undefined when no workout is. */
+export function liftsHere(c: LocalContext): ((words: string) => boolean) | undefined {
+  const records = c.e.allRecords(), f = floor(records, c.now);
+  if (!f) return;
+  const ids = f.groups.map((g) => g.slot.exerciseId);
+  return (w) => { const got = findExercise(records, w, ids); return !!got && 'id' in got && ids.includes(got.id); };
+}
 
 /** the question with a button per set */
 export const asksWhichSet = (text: string): boolean => /^(?:Which set (?:do you mean|shall I delete)|Hvilket sæt (?:mener du|skal jeg slette))\?\n/u.test(text);
@@ -298,7 +305,7 @@ export function setTalk(c: LocalContext, text: string): ModelReply | undefined {
     return localSetReply(records, c.talk, kilos ? `${m.v} ${'lb' in m && m.lb ? 'lb' : 'kg'} for ${asked.reps}` : `${asked.kg ? `${asked.kg} kg for ` : ''}${m.v} reps`, c.now, c.lang === 'da', of);
   }
   // "bicep curls 20 for 10": a lift that isn't in this workout, and never a set of the one in front of him
-  if (odd.length && has('num', 'reps', 'kg', 'pair') && !has('lift') && 'id' in findExercise(records, odd.join(' '))) return;
+  if (odd.length && has('num', 'reps', 'kg', 'pair') && !has('lift') && odd.join() !== 'clean' && 'id' in findExercise(records, odd.join(' '))) return;
   // the Coach has just asked something: the answer is the Coach's to read
   const before = c.talk.convo.at(-1);
   if (before?.role === 'coach' && /\?\s*$/u.test(before.text) && !c.talk.pending.length && !has('log', 'del')) return;

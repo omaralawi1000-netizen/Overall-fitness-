@@ -67,7 +67,7 @@ const said = (words: string) => new RegExp(`\\d|^(?:${SMALL}|little|bit)(?!\\p{L
 /** "toast, 2 slices", "oats 50 g": the amount goes first */
 const turnedRound = (piece: string) => piece.trim().replace(new RegExp(`^(\\p{L}[\\p{L} ]*?) ?,? ((?:\\d+(?:\\.\\d+)?|a|an|en|et|half an?) ?(?:g|gram|grams|ml|cl|dl|l|slices?|pieces?|handfuls?|tablespoons?|teaspoons?|tbsp|tsp|spoons?|cups?|glass(?:es)?|scoops?|skiver?|stykker?|stk|håndfuld|håndfulde|spsk|tsk|spiseske(?:er)?|teske(?:er)?|glas|dl))$`, 'iu'), '$2 $1');
 interface Foods { acts: Act[]; ask?: ModelReply }
-function readFoods(c: LocalContext, words: string, to: { meal?: Meal; day?: string }): Foods | undefined {
+export function readFoods(c: LocalContext, words: string, to: { meal?: Meal; day?: string }): Foods | undefined {
   // read by itself: what the talk was about doesn't change what a banana is
   const alone: LocalContext = { ...c, talk: { ...c.talk, pending: [], lastDid: [], convo: [], openPick: undefined, openPortion: undefined, lastActions: undefined, met: undefined } as unknown as LocalContext['talk'] };
   const pieces = words.split(/ , | and | og | plus /u).map(turnedRound), forms = [...new Set([words, turnedRound(words), pieces.join(', '), words.replace(/ ,/gu, '')].map((x) => x.replace(/ ,/gu, ',').trim()))];
@@ -82,12 +82,12 @@ function readFoods(c: LocalContext, words: string, to: { meal?: Meal; day?: stri
   return { acts: [], ask: { ...first, actions: first.actions.map(put), ...(first.pick ? { pick: { ...first.pick, actions: first.pick.actions.map(put), ...(to.meal ? { meal: to.meal } : {}), ...(to.day ? { day: to.day } : {}) } } : {}) } };
 }
 /** nothing has to be asked: at most a size is told that he never said */
-const isClear = (f: Foods) => !f.ask || !!f.ask.pick?.guess;
+export const isClear = (f: Foods) => !f.ask || !!f.ask.pick?.guess;
 /** All of it in one answer: what is done now, and the question about the food that needs one. */
-function together(c: LocalContext, en: string, da: string, acts: Act[], foods?: Foods): ModelReply {
+export function together(c: LocalContext, en: string, da: string, acts: Act[], foods?: Foods): ModelReply {
   const q = foods?.ask;
   if (!q) return say(c, en, da, [...acts, ...(foods?.acts ?? [])]);
-  return { ...q, say: q.pick?.guess ? q.say : `${c.lang === 'da' ? da : en} ${q.say}`, actions: [...acts, ...(foods?.acts ?? []), ...q.actions] };
+  return { ...q, say: q.pick?.guess ? q.say : `${c.lang === 'da' ? da : en} ${acts.length ? q.say.replace(/ ?(?:Nothing is logged yet|Der er ikke logget noget endnu)\./u, '') : q.say}`, actions: [...acts, ...(foods?.acts ?? []), ...q.actions] };
 }
 
 // ── another day's meal once more ────────────────────────
@@ -226,7 +226,7 @@ function inFront(c: LocalContext): Entry[] {
   const a = c.e.actions().filter((x) => !x.undoes && !x.undoneBy && x.source !== 'system').sort((x, y) => y.at - x.at)[0];
   return a && c.now - a.at < 3_600_000 && a.source === 'coach' ? justLogged(c.e, [a.id]) : [];
 }
-interface Plan { del: Map<string, Entry>; adds: { words: string; like?: Entry }[]; fixes: Map<string, { entry: Entry; size: Size }>; move?: { entries: Entry[]; meal?: Meal; day?: string }; keep: boolean; wrong: Entry[]; no: boolean; odd: boolean; acted: boolean; pronoun: boolean }
+interface Plan { del: Map<string, Entry>; adds: { words: string; like?: Entry }[]; fixes: Map<string, { entry: Entry; size: Size }>; move?: { entries: Entry[]; meal?: Meal; day?: string }; keep: boolean; wrong: Entry[]; no: boolean; odd: boolean; acted: boolean; nothing?: true; pronoun: boolean }
 
 function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
   const front = inFront(c), records = c.e.allRecords(), today = [...live(records).filter((f) => f.day === c.today), ...records.filter((r): r is Water => r.kind === 'water' && !r.deleted && r.day === c.today)].sort((a, b) => b.at - a.at);
@@ -281,6 +281,9 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
     m = new RegExp(`^(?:${DEL})(?: |$)(.*)$`, 'u').exec(s);
     if (m) {
       const r = ref(m[1]) ?? (!m[1] && front.length ? { entries: front, rest: '', pron: true as const } : undefined);
+      // "undo that, just log a banana" when nothing was logged just now: the banana is still clear
+      const none = !r && !front.length ? new RegExp(`^${PRON}(?: |$)(.*)$`, 'iu').exec(m[1]) : null;
+      if (none) { p.nothing = true; return clause(none[1]); }
       if (!r) { p.odd = true; return; }
       drop(r.entries); p.pronoun ||= !!r.pron;
       return clause(r.rest);
@@ -361,6 +364,7 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
 
   const del = [...p.del.values()], fixes = [...p.fixes.values()].filter(({ entry }) => !p.del.has(entry.id));
   if (!p.acted && !p.adds.length) return;
+  if (p.nothing && !c.noKey) return;
   if (p.keep && !del.length && !p.adds.length && !fixes.length && !p.move) return say(c, 'Okay, it stays.', 'Okay, den bliver.');
   // "undo that" and nothing more is an undo like any other
   if (del.length && p.pronoun && !p.adds.length && !fixes.length && !p.move && c.talk.lastActions?.length) { const r = localUndo(c, 'undo'); if (r?.actions.length) return r; }
@@ -403,8 +407,9 @@ function rightAfter(c: LocalContext, text: string): ModelReply | undefined {
     }
   }
   // only something new and nothing put right: any food line, and only a clear one is taken here
-  if (!p.acted && (!foods || (!isClear(foods) && !(c.noKey && /^(?:with|med) /u.test(text))) || !(front.length || c.talk.lastActions?.length))) return;
+  if (!p.acted && (!foods || (!isClear(foods) && !(c.noKey && /^(?:with|med) /u.test(text))) || !(front.length || p.nothing || c.talk.lastActions?.length))) return;
   if (!acts.length && !foods) return;
+  if (p.nothing) return together(c, 'There was nothing new to undo. This is logged.', 'Der var ikke noget nyt at fortryde. Det her er logget.', acts, foods);
   if (del.length && foods) return together(c, 'Out it goes, and this instead.', 'Den er væk, og det her i stedet.', acts, foods);
   return together(c, ...((del.length && acts.length === del.length && !foods ? ['Deleted.', 'Slettet.'] : p.move && !fixes.length && !foods ? ['Moved.', 'Flyttet.'] : fixes.length && !foods && !del.length ? ['Fixed.', 'Rettet.'] : foods && !acts.length ? ['Logged.', 'Logget.'] : ['Done.', 'Klaret.']) as [string, string]), acts, foods);
 }
@@ -438,8 +443,9 @@ function forgotten(c: LocalContext, raw: string, t: string): ModelReply | undefi
 function runOn(c: LocalContext, text: string, t: string): ModelReply | undefined {
   if (!c.noKey || c.talk.openPick || c.talk.pending.length || /\?/u.test(text)) return;
   const meal = mealOf(t), body = t.replace(re(`(?:for|til) (?:the |my )?(?:${MEAL})`, 'giu'), ' ').replace(/^(?:(?:i|jeg|we|vi|had|ate|have|har|spiste|fik|spist|log|add|anyway|today|i dag|breakfast|lunch|dinner|was)(?= ) )*/u, '').replace(re('(?:so )?far|(?:please )?dont judge(?: me)?|no judging|dont tell anyone|indtil nu|indtil videre|lad være med at dømme(?: mig)?|haha|lol', 'giu'), ' ').replace(/ ?, ?/gu, ' , ').replace(/\s+/gu, ' ').trim(), words = body.split(' ');
-  if (words.length < 2 || words.length > 10 || re('meal|menu|måltid').test(body)) return;
-  const clean = (x: string) => { const f = readFoods(c, x, { ...(meal ? { meal } : {}) }); return f && (isClear(f) ? f.acts.every((a) => a.name === 'log_foods') : !/can’t find|isn’t in|kan ikke finde|er ikke i|only has|har kun/u.test(f.ask!.say)) ? f : undefined; };
+  // each try reads the whole food list, so a line that talks (or is about sets) never gets here
+  if (words.length < 2 || words.length > 10 || re(`meal|menu|måltid|${SAME}|it|that|this|den|det|you|du|we|is|are|am|er|not|dont|ikke|how|what|when|why|hvor|hvad|hvornår|hvorfor|should|can|will|think|feel|feeling|skal|kan|reps?|sets?|sæt|gentagelser?|undo|delete|remove|fortryd|slet|make|change|yesterday`).test(body)) return;
+  const known = new Map<string, Foods | undefined>(), clean = (x: string) => { if (!known.has(x)) known.set(x, tried(x)); return known.get(x); }, tried = (x: string) => { const f = readFoods(c, x, { ...(meal ? { meal } : {}) }); return f && (isClear(f) ? f.acts.every((a) => a.name === 'log_foods') : !/can’t find|isn’t in|kan ikke finde|er ikke i|only has|har kun/u.test(f.ask!.say)) ? f : undefined; };
   const whole = localLog(c, text);
   if (whole?.actions.length && whole.actions.every((a) => a.how === 'do')) return;
   // the same line without what stood around it
@@ -457,6 +463,23 @@ function runOn(c: LocalContext, text: string, t: string): ModelReply | undefined
   }
   const foods = out.length > 1 ? clean(out.join(' , ')) : undefined;
   return foods && together(c, isClear(foods) ? 'Logged.' : '', isClear(foods) ? 'Logget.' : '', [], foods);
+}
+/** "make it two" after "log a banana" that went in as his usual 120 g: two of them, never 2 g */
+export function countAgain(c: LocalContext, text: string): ModelReply | undefined {
+  const m = /^(?:no|nej|it|that|was|were|i|jeg|had|ate|make|do|gør|lav|den|det|til|to be|actually|it was|there were|der var|spiste|fik|,| )*?(?<!\p{L})([1-6])(?: (?:of (?:them|those)|af dem|\p{L}{3,}))?(?: ,)?$/u.exec(tidy(text).replace(/ to$/u, ' 2'));
+  const front = m && !c.talk.pending.length ? inFront(c) : [], f = front[0];
+  if (!m || front.length !== 1 || f.kind !== 'food' || (f.portion.unit !== 'g' && f.portion.unit !== 'ml')) return;
+  const named = /(\p{L}+)$/u.exec(tidy(text))?.[1];
+  if (named && !/^(?:them|those|dem|two|to)$/u.test(named) && !isCalled(f, named)) return;
+  // counted from what went in first, so "make it two" and then "no, three" is three
+  const born = c.e.actions().flatMap((a) => a.changes).find((x) => x.id === f.id && !x.before)?.after as FoodLog | undefined, first = born?.portion.amount ?? f.portion.amount, base = Number.isInteger(f.portion.amount / first) ? first : f.portion.amount;
+  // how many he said when it went in: "a banana", "3 eggs", and never "120 g banana"
+  const turns = c.talk.convo.filter((y) => y.role === 'person').slice(-4);
+  for (const x of f.portion.amount === first ? turns.reverse() : turns) {
+    const w = tidy(x.text).split(' '), i = w.findIndex((y) => isCalled(f, y));
+    const n = i > 0 ? /^(?:an?|en|et|one)$/u.test(w[i - 1]) ? 1 : Number(w[i - 1]) : NaN;
+    if (i >= 0) return n >= 1 && n <= 6 && Math.round((base * Number(m[1])) / n) !== Math.round(f.portion.amount) ? say(c, 'Fixed.', 'Rettet.', [{ how: 'do', name: 'fix_food', foodId: f.id, amount: Math.round((base * Number(m[1])) / n) }]) : undefined;
+  }
 }
 /** "no, the yogurt, I meant" after the nuts were taken out: those come back and the yogurt goes. */
 function otherOne(c: LocalContext, t: string): ModelReply | undefined {

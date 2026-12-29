@@ -604,3 +604,17 @@ describe('an everyday word is never a shop’s product (a cinnamon bun was a pro
     expect(r.did).toEqual([]); expect(r.said).toMatch(/1\. Cookie Dough \(.+\) · \d+ kcal/u);
   });
 });
+
+describe('a food that goes in as his usual size (his own phone, 29 Dec)', () => {
+  it.each(['make it two', 'no, two', 'I had two', 'make that 2 bananas', 'nej der var 2'])('a banana, then "%s", then "no, three"', async (text) => {
+    const p = await phone({ used: true, gym: false });
+    await p.say('log a banana');
+    const one = Number(p.foods().at(-1)!.split(' ').at(-1));
+    await p.say(text); expect(p.foods().at(-1)).toMatch(new RegExp(` ${one * 2}$`));
+    await p.say('no, three'); expect(p.foods().at(-1)).toMatch(new RegExp(` ${one * 3}$`));
+  });
+  it('"undo that, just log a banana" with nothing to undo is still a banana', async () => {
+    const p = await phone({ used: true, gym: false }), n = p.foods().length, r = await p.say('undo that just log a banana');
+    expect([p.foods().length - n, r.did.length]).toEqual([1, 1]);
+  });
+});

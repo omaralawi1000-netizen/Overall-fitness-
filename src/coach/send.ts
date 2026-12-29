@@ -8,7 +8,8 @@
 import { askedLast, dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, maybeSet, hadToo, toldAfter, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localAgain, localCancel, localInApp, localSame } from './local-in-app';
 import { localPlan } from './local-plan';
-import { foodTalk, skyr } from './meant-food';
+import { besidesSets } from './meant-both';
+import { countAgain, foodTalk, skyr } from './meant-food';
 import { isLost, lifeTalk } from './meant-life';
 import { nothingLogged, onlyTalk, saysDont, setInTalk, setTalk } from './meant-sets';
 import { workoutTalk } from './meant-workout';
@@ -246,20 +247,25 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   if (talk.untrusted || talk.met?.open || privateTurn(text) || saysDont(text)) return exactReply(e, talk, text, now, lang, o);
   const tz = o.tz ?? deviceTz(), today = o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0);
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
-  const sets = onlyTalk(text) ? undefined : setTalk(c, text), clear = !!sets?.actions.length && sets.actions.every((a) => a.how === 'do');
+  // in a workout "log a banana" is a banana, and "log it, and a banana" is the set and the banana
+  const beside = onlyTalk(text) ? undefined : besidesSets(c, text, { exact: (w) => exactReply(e, talk, w, now, lang, o), whole: (w) => localCoachReply(e, talk, w, now, lang, o) });
+  if (beside?.reply) return beside.reply;
+  const sets = onlyTalk(text) || beside ? undefined : setTalk(c, text), clear = !!sets?.actions.length && sets.actions.every((a) => a.how === 'do');
   // the answer to "which set?", or a set after "I think I'll go 85" or "he's gone back to bench"
   if (sets && setInTalk(c)) return sets;
   // "make it half" is half of what stands there, and "five k" after a run is how far it was
   const half = /^(?:\S+ ){1,4}(?:half|halve|halvdelen)(?: (?:of|af) (?:it|that|den|det))?[.!]?$/iu.test(text.trim()) ? foodTalk(c, text) : undefined;
   if (half) return half;
+  const count = clear ? undefined : countAgain(c, text);
+  if (count) return count;
   const far = /^(?:\S+ ){0,3}\S*(?<=[ \d])km?[.!]?$/iu.test(text.trim()) ? lifeTalk(c, text) : undefined;
   if (far) return far;
   const exact = exactReply(e, talk, text, now, lang, o);
   // "undo the skyr", logged together with two eggs: only the skyr goes. "det var kun en kvart liter": the water, never a food with "kun" in its name
   const vague = exact && !exact.actions.some((a) => a.how === 'do') && (exact.actions.some((a) => a.name === 'undo_last') || /only has|har kun/u.test(exact.say)), part = vague ? foodTalk(c, text) : undefined;
   if (part?.actions.length && part.actions.every((a) => a.how === 'do' && ['delete_entry', 'fix_food', 'fix_log'].includes(a.name))) return part;
-  // "eighty eight done" is a set, never 88 g of döner
-  if (exact && !isLost(exact, text) && !(clear && exact.actions.some((a) => a.how === 'do' && a.name === 'log_foods'))) return exact;
+  // "eighty eight done" is a set, never 88 g of döner, and "log 8 clean" is never a question about whey
+  if (exact && !isLost(exact, text) && !(clear && ((exact.pick && !exact.actions.length) || exact.actions.some((a) => a.how === 'do' && a.name === 'log_foods')))) return exact;
   return sets ?? workoutTalk(c, text) ?? foodTalk(c, text) ?? lifeTalk(c, text) ?? exact;
 }
 function exactReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions): ModelReply | undefined {
