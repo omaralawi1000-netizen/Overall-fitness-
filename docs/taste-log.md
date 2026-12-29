@@ -69,6 +69,11 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 29 Dec 2026: bars that "sit on something"
+Looking at test 12 on the OnePlus, about the top row (Today, the profile), the navigation bar on every screen and the bars in opened widgets: "They still don't sit by themselves. There's like they sit on something... I don't want it to do that. It doesn't look that good." And: "the navigation bar, I want it to look even better."
+- **Reading:** every button, title and bar floats alone. No strip, band, fade or blur patch may be seen behind one, at the top, at the bottom or inside a page. What scrolls goes in under the piece itself and is seen right beside it.
+- Built in the sketch as test 13, with a navigation bar whose chosen icon fills as the light slides over it (Claude's idea). No verdict yet.
+
 ### 29 Dec 2026: the user-experience laws and good movements
 On the laws and the clips he sent: "make sure it doesn't copy them... the rules or the laws, not all of them are like the same as us. Like we have very good animations, so we just have to keep improving them."
 "we can implement a law because it's a law that gets the user experience much better, but we can implement it in a very good way... there's many animations that are good, but they can be even better with our polish and much better, seamlessness and everything."
