@@ -16,7 +16,7 @@ always see why and strike it out.**
    Only what the log can't show is kept: his yes or no to a lesson, and which questions he let stand.
 4. **The app counts, the AI understands words.** The AI turns "I always have skyr before school" into a lesson. It never decides what is true.
 5. **It gets things ready, he confirms.** It never writes down something it didn't see. Doing something by itself needs his yes, once, and shows every time.
-6. **Screens stand still.** What stands in a fixed place changes, never the place.
+6. **Nothing moves while he looks.** Between two openings the widget he needs may change places with the one on top; what he placed himself stays ([adaptive.md](adaptive.md)).
 
 The first version of this plan had a cleverer way of guessing. Codex asked whether it beat simply showing the meals he logs most. It was tested on
 strangers, and it didn't (below). So the counting is as plain as it can be, and nobody needs it explained.

@@ -1,5 +1,12 @@
 # Progress
 
+## Session: Home that is ready when he is, the plan (29 Dec 2026; branch `claude/project-thread-7pzvnv`, on top of the test app's branch)
+Omar: "I want it to be adaptive", then "I want the coach to be independent. I don't want it to be fixed on anything." A plan, nothing built: `docs/adaptive.md`.
+- **The one way:** the Coach decides what Home says, the big number and the button, and writes the day ahead in a few pages; what he usually opens decides which widget stands on top. Nothing changes while he looks.
+- **Tried free, on made-up people:** a judge preferred the Coach's morning to today's fixed words 26 of 26 times. For the widget on top, counting what somebody opens was right more often than the Coach (67 against 50 of 89 openings).
+- **Not proven:** the real Coach, a real person, the price (an estimate, 10 to 15 kr a month). Three wrong facts slipped through in 18 days with the better instructions.
+- **Next:** Omar's yes, which also covers the Coach thinking by itself on his key.
+
 ## Session: three meals to pick from (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
 The first step of `docs/learning.md`. Where he adds food, up to three whole meals he usually has there stand on top. A tap opens one with its foods and amounts ready to change, one button logs it; there it also says why, and "Not any more" and "Never" take it away, all with Undo. The foods he has at that meal come first in the list under them. Home's button and "my usual breakfast" count by the same rule.
 - **On made-up people, with the app's own code:** the right one is among the three 44 of 100 times (Home's button before: 11), and Home names a wrong one 3 times instead of 17.
