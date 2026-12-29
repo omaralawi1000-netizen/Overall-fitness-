@@ -8,14 +8,16 @@ import { fmtNum } from '../engine/units';
 import { receiptName } from '../food/library';
 import { BODY_PARTS, logMeasurements, logSleep, removeEntry, sleepWords, type BodyPart, type LogCtx } from '../engine/log';
 import { addExerciseTo, addSetTo, logWorkout } from '../engine/logWorkout';
-import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, Routine, Session } from '../engine/model';
+import type { Activity, ActivityType, AnyRecord, CustomExercise, FoodLog, Routine, Session, SetDone, Slot, WorkSet } from '../engine/model';
 import { matchExercises, SURE } from '../engine/parse/workout';
 import { readSport } from '../engine/parse/sport';
 import type { NewRecord, Op } from '../engine/plan';
 import { exerciseInfo, exerciseName, nextSet } from '../engine/training';
 import { newId } from '../engine/util';
 import { dayPlan } from '../engine/week';
-import { cameBack, sessionDay, setsOf } from '../engine/workout';
+import { cameBack, sessionDay, setsOf, shownNumber } from '../engine/workout';
+import { noonOf } from '../engine/when';
+import { copyFoods } from '../food/day';
 import { currentWorkouts } from './short-workout';
 
 export type OwnLog =
@@ -26,8 +28,16 @@ export type OwnLog =
   | { name: 'log_measure'; part: BodyPart; cm: number; day: string }
   /** one entry of the log, by the id on the fact sheet */
   | { name: 'delete_entry'; entryId: string };
-const NAMES: readonly string[] = ['log_sets', 'log_sleep', 'log_measure', 'delete_entry'] satisfies OwnLog['name'][];
-export const isOwnLog = (p: { name: string }): p is OwnLog => NAMES.includes(p.name);
+/** Read on the phone itself (meant-sets.ts, meant-food.ts), never from a model: the records are named by id. */
+export type OwnLocal =
+  /** any set done in the workout that is open, put right or taken away again, all in one change */
+  | { name: 'fix_sets'; sets: { id: string; rev: number; drop?: true; warm?: true; reps?: number; kg?: number; lb?: number; rpe?: number }[] }
+  /** foods from another day once more: all of them, and each as much of it as he said */
+  | { name: 'copy_foods'; foods: { id: string; times: number }[]; meal?: string; day: string };
+const LOCAL: readonly string[] = ['fix_sets', 'copy_foods'] satisfies OwnLocal['name'][];
+export const isOwnLocal = (p: { name: string }): p is OwnLocal => LOCAL.includes(p.name);
+const NAMES: readonly string[] = [...(['log_sets', 'log_sleep', 'log_measure', 'delete_entry'] satisfies OwnLog['name'][]), ...LOCAL];
+export const isOwnLog = (p: { name: string }): p is OwnLog | OwnLocal => NAMES.includes(p.name);
 
 const PARTS: [BodyPart, RegExp][] = [
   ['waist', /waist|belly|stomach|talje|mave|livvidde/iu], ['chest', /chest|bryst/iu], ['hips', /hips?|hofte/iu],
@@ -150,13 +160,55 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
   return made.ok ? { label: label + dayPart(p.day, today, da), ops: made.action.ops! } : { why: `the sets could not be placed (${made.why})` };
 }
 
+/** What was lifted, as the receipt says it: "80 kg × 8". */
+const lifted = (d: SetDone, free: boolean, lang: 'en' | 'da') => `${d.entered ? `${free ? '+' : ''}${fmtNum(d.entered.value, lang, 1)} lb × ` : d.kg ? `${free ? '+' : ''}${fmtNum(d.kg, lang, 2)} kg × ` : ''}${d.reps}${d.kg ? '' : ' reps'}${d.rpe ? ` · RPE ${fmtNum(d.rpe, lang, 1)}` : ''}`;
+function fixSets(c: LogCtx, p: Extract<OwnLocal, { name: 'fix_sets' }>): Made {
+  const lang = c.lang ?? 'en', da = lang === 'da', ops: Op[] = [], labels: string[] = [], touched = new Set<string>();
+  for (const f of p.sets) {
+    const set = c.records.find((r): r is WorkSet => r.id === f.id && r.kind === 'set' && !r.deleted), slot = c.records.find((r): r is Slot => r.id === set?.slotId && r.kind === 'slot' && !r.deleted), session = c.records.find((r): r is Session => r.id === set?.sessionId && r.kind === 'session' && !r.deleted);
+    if (!set?.done || !slot || !session || set.rev !== f.rev) return { why: 'that set has changed' };
+    const x = exerciseInfo(slot.exerciseId, c.records), free = x.logType === 'bodyweightReps', at = `${exerciseName(x, lang)}, ${set.type === 'warmup' ? (da ? 'opvarmning' : 'warm-up') : `${da ? 'sæt' : 'set'} ${shownNumber(c.records, set)}`}`;
+    const { entered, ...was } = set.done, done: SetDone = { ...was, ...(f.kg !== undefined ? { kg: f.kg } : entered ? { entered } : {}), ...(f.lb ? { entered: { value: f.lb, unit: 'lb' } } : {}), ...(f.reps ? { reps: f.reps } : {}), ...(f.rpe ? { rpe: f.rpe } : {}) };
+    if (f.kg === 0) delete done.kg;
+    if ((done.reps ?? 0) < 1 || done.reps! > 500 || (done.kg ?? 0) > 1000 || (!done.kg && !free)) return { why: 'those numbers can’t be a set' };
+    if (!touched.has(session.id)) ops.push({ op: 'update', id: session.id, ifRev: session.rev, set: session.rest?.afterSetId === set.id && f.drop ? { rest: null } : {} });
+    touched.add(session.id);
+    const away = f.drop || (f.warm && set.type !== 'warmup');
+    // a set of the plan is open again; one he added himself goes away whole
+    if (away && set.planned) ops.push({ op: 'update', id: set.id, ifRev: set.rev, set: { done: null } });
+    else if (f.drop) ops.push({ op: 'delete', id: set.id, ifRev: set.rev });
+    else ops.push({ op: 'update', id: set.id, ifRev: set.rev, set: { done, ...(f.warm ? { type: 'warmup' } : {}) } });
+    // the warm-up it really was stands before it
+    if (f.warm && away && set.planned) ops.push({ op: 'create', record: { at: set.at ?? c.now, tz: c.tz, day: set.day, id: `t${newId()}`, kind: 'set', sessionId: session.id, slotId: slot.id, order: set.order - 0.5, type: 'warmup', done } as NewRecord });
+    labels.push(f.drop ? `${da ? 'slettede' : 'deleted'} ${at} · ${lifted(set.done, free, lang)}` : f.warm && set.type !== 'warmup' ? `${exerciseName(x, lang)}, ${da ? 'opvarmning' : 'warm-up'} · ${lifted(done, free, lang)}` : `${at} · ${lifted(set.done, free, lang)} → ${lifted(done, free, lang)}`);
+  }
+  return ops.length ? { label: labels.join('; '), ops } : { why: 'no such set' };
+}
+
+/** Another day's foods in today's log, as much of each as he said. */
+function copyAgain(c: LogCtx, p: Extract<OwnLocal, { name: 'copy_foods' }>, today: string): Made {
+  const lang = c.lang ?? 'en', da = lang === 'da', round = (v: number) => Math.round(v * 10) / 10;
+  const foods = p.foods.flatMap(({ id, times }): FoodLog[] => {
+    const f = c.records.find((r): r is FoodLog => r.id === id && r.kind === 'food' && !r.deleted);
+    return !f || !(times > 0) || times > 20 ? [] : times === 1 ? [f] : [{ ...f, portion: { ...f.portion, amount: Math.round(f.portion.amount * times * 100) / 100 }, ...(f.grams !== undefined ? { grams: round(f.grams * times) } : {}), ...(f.ml !== undefined ? { ml: round(f.ml * times) } : {}),
+      nutrients: Object.fromEntries(Object.entries(f.nutrients).map(([k, v]) => [k, round((v as number) * times)])) }];
+  });
+  if (!foods.length || foods.length !== p.foods.length) return { why: 'no such food' };
+  const made = copyFoods(foods, { day: p.day, ...(p.meal ? { meal: p.meal } : {}) }, { at: p.day === today ? c.now : noonOf(p.day, c.tz, c.now), tz: c.tz });
+  const sum = (k: 'kcal' | 'protein') => fmtNum(Math.round(foods.reduce((n, f) => n + (f.nutrients[k] ?? 0), 0)), lang), size = (f: FoodLog) => (f.ml ? `${fmtNum(f.ml, lang, 1)} ml` : f.grams ? `${fmtNum(f.grams, lang, 1)} g` : `${fmtNum(f.portion.amount, lang, 1)} ×`);
+  const meals: Record<string, [string, string]> = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['snack', 'mellemmåltid'] }, meal = p.meal ?? (foods.every((f) => f.meal === foods[0].meal) ? foods[0].meal : undefined), name = meal ? meals[meal]?.[da ? 1 : 0] : undefined;
+  return { label: `${da ? 'loggede' : 'logged'} ${foods.map((f) => `${size(f)} ${receiptName(f, lang)}`).join(' + ')}${name ? ` ${da ? 'til' : 'for'} ${name}` : ''} · ${sum('kcal')} kcal, ${sum('protein')} g protein${dayPart(p.day, today, da)}`, ops: made!.ops! };
+}
+
 const dayPart = (day: string, today: string, da: boolean) => (day === today ? '' : ` · ${new Date(`${day}T12:00:00Z`).toLocaleDateString(da ? 'da-DK' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}`);
 
-export function checkOwnLog(p: OwnLog, c: LogCtx, today: string, dayStart: number): Made {
+export function checkOwnLog(p: OwnLog | OwnLocal, c: LogCtx, today: string, dayStart: number): Made {
   const da = c.lang === 'da';
   if ('day' in p && p.day > today) return { why: 'the log date is unclear' };
   switch (p.name) {
     case 'log_sets': return sets(c, p, today, dayStart);
+    case 'fix_sets': return fixSets(c, p);
+    case 'copy_foods': return copyAgain(c, p, today);
     case 'log_measure': {
       const made = logMeasurements(c, { values: { [p.part]: p.cm }, unit: 'cm', ...(p.day === today ? {} : { when: { day: p.day } }) });
       return made.ok ? { label: `${(da ? 'loggede ' : 'logged ') + BODY_PARTS[p.part][da ? 'da' : 'en'].toLowerCase()} ${fmtNum(p.cm, c.lang ?? 'en', 1)} cm${dayPart(p.day, today, da)}`, ops: made.action.ops! } : { why: `the measurement could not be saved (${made.why})` };

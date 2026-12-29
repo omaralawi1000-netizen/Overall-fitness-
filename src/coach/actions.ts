@@ -34,7 +34,7 @@ import { noteTarget } from '../engine/target-days';
 import { defaultSettings, TARGET_NAME, TARGET_RANGE, TARGET_UNIT, type TargetKey } from '../engine/settings';
 import { addDays, dayKeyAt, diffDays, isDayKey, wallClock } from '../engine/time';
 import { CHECK_IN_WINDOW, dismissibleCheckIns, openCheckIns, quietId, quietPermission } from './check-in';
-import { bodyPart, checkOwnLog, isOwnLog, sportOf, type OwnLog } from './own-log';
+import { bodyPart, checkOwnLog, isOwnLocal, isOwnLog, sportOf, type OwnLocal, type OwnLog } from './own-log';
 import { checkedSetLog, type SetLog, type SetUndo } from './set-log';
 import { workoutFinish } from './short-workout';
 import { startRoutine } from '../engine/training';
@@ -52,7 +52,7 @@ const TOPICS: readonly MemoryTopic[] = ['about', 'goal', 'promise', 'preference'
  * `finishTurn` runs them only for a reply made on the phone.
  */
 export type LocalProposal =
-  | SetLog | SetUndo
+  | SetLog | SetUndo | OwnLocal
   /** foods from the app's own list, by id, with the amount as said */
   | { name: 'log_foods'; items: { foodId: string; qty: Quantity; estimated?: true; /** no amount said: how much of it they always have */ usual?: true }[]; meal?: Meal; day?: string }
   /** `day` only when it was named; `title` is the name of a sport without a type of its own */
@@ -65,9 +65,9 @@ export type LocalProposal =
   | { name: 'undo_last'; actionId: string; what: string };
 const LOCAL_ONLY: readonly string[] = ['log_set', 'undo_set_log', 'log_foods', 'log_activity', 'start_workout', 'move_planned', 'undo_last'] satisfies LocalProposal['name'][];
 const MODEL_TOO: readonly string[] = ['log_activity', 'start_workout', 'undo_last'] satisfies LocalProposal['name'][];
-export const localOnly = (p: Proposal): p is LocalProposal => LOCAL_ONLY.includes(p.name) && !MODEL_TOO.includes(p.name);
+export const localOnly = (p: Proposal): p is LocalProposal => isOwnLocal(p) || LOCAL_ONLY.includes(p.name) && !MODEL_TOO.includes(p.name);
 /** what only writes down (or takes back) what he said happened, each with its own Undo: his own words are enough */
-export const writesDown = (p: Proposal): boolean => isOwnLog(p) || ['log_food', 'log_water', 'log_weight', 'log_activity', 'fix_food', 'fix_log', 'start_workout', 'undo_last'].includes(p.name);
+export const writesDown = (p: Proposal): boolean => (isOwnLog(p) && !isOwnLocal(p)) || ['log_food', 'log_water', 'log_weight', 'log_activity', 'fix_food', 'fix_log', 'start_workout', 'undo_last'].includes(p.name);
 
 export type Proposal =
   | LocalProposal | OwnLog

@@ -9,6 +9,7 @@ import { mergeDecimals, mergeNumberWords, NUMBER_WORDS } from '../engine/parse/w
 import { fmtNum } from '../engine/units';
 import type { ModelReply } from './coach';
 import { localLog, localSleep, say, type LocalContext } from './local-log';
+import { foodNotNow } from './meant-food';
 import { heldFood } from './food-line';
 import { afterNo, minutesSaid } from './short-answer';
 import { bodyPart } from './own-log';
@@ -90,6 +91,8 @@ export function unreadLine(c: LocalContext, text: string): ModelReply | undefine
   if (sport) return say(c, 'How long was it? Say it in minutes.', 'Hvor længe varede det? Sig det i minutter.');
   if (/\d\s*(?:k?cal|calories|kalorier)(?!\p{L})/iu.test(t) || /\d\s*(?:g|gr|gram|grams)?\s*(?:of\s+)?(?:protein|carbs?|fat|kulhydrat(?:er)?|fedt)[.!\s]*$/iu.test(t))
     return say(c, 'What food was it? I count from the food itself, so say it with how much, like “200 g chicken”.', 'Hvilken mad var det? Jeg regner ud fra selve maden, så sig den med hvor meget, f.eks. “200 g kylling”.');
+  // somebody else's lunch, or one he is only thinking about
+  if (foodNotNow(text)) return;
   if (/^(?:the )?(?:same|samme|det samme) (?:as|som) (?:yesterday|i går)[.!\s]*$/iu.test(t)) return say(c, 'Which meal? Say it like “same breakfast as yesterday”.', 'Hvilket måltid? Sig det f.eks. som “samme morgenmad som i går”.');
   if (has('same|samme|usual|sædvanlige?').test(t) && ATE.test(t)) return say(c, 'I can’t find that meal in your log. Say what was in it, like “200 g skyr and a banana”.', 'Jeg kan ikke finde det måltid i din log. Sig, hvad der var i det, f.eks. “200 g skyr og en banan”.');
   if (/^(?:a |some |some more |et |en |lidt |noget |glass(?:es)? of |more )*(?:water|vand)[.!\s]*$|^\d+ (?:glasses|glas)[.!\s]*$/iu.test(t)) return say(c, 'How much water? Say it like “500 ml water” or “2 glasses of water”.', 'Hvor meget vand? Sig det f.eks. som “500 ml vand” eller “2 glas vand”.');

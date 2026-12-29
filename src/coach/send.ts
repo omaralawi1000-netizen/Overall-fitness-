@@ -8,6 +8,9 @@
 import { askedLast, dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, maybeSet, hadToo, toldAfter, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localAgain, localCancel, localInApp, localSame } from './local-in-app';
 import { localPlan } from './local-plan';
+import { foodTalk } from './meant-food';
+import { nothingLogged, onlyTalk, saysDont, setTalk } from './meant-sets';
+import { workoutTalk } from './meant-workout';
 import { localFeel } from './set-feel';
 import { fullSet } from './quick-sets';
 import { answersSet, inWorkout, looseSet, moreSets, someMore } from './set-words';
@@ -226,10 +229,10 @@ export function localWorkoutReply(e: Engine, talk: Talk, text: string, now: numb
   };
 }
 
-const LOGS = new Set(['log_foods', 'log_food', 'log_water', 'log_set', 'log_sets', 'log_weight', 'log_activity', 'log_sleep']);
+const LOGS = new Set(['copy_foods', 'log_foods', 'log_food', 'log_water', 'log_set', 'log_sets', 'log_weight', 'log_activity', 'log_sleep']);
 /** Something to save and nothing else: no question, no offer, nothing about what was said before. */
 export const onlyLogs = (r: ModelReply | undefined): boolean => !!r?.actions.length && (!r.pick || !!r.pick.guess) && r.actions.every((a) => a.how === 'do' && LOGS.has(a.name));
-const RIGHTS = new Set(['undo_last', 'undo_set_log', 'fix_food', 'fix_log']);
+const RIGHTS = new Set(['undo_last', 'undo_set_log', 'fix_food', 'fix_log', 'fix_sets']);
 /** "undo" or "no, 300 g", and nothing else. */
 export const setsRight = (r: ModelReply | undefined): boolean => !!r?.actions.length && r.actions.every((a) => a.how === 'do' && RIGHTS.has(a.name));
 
@@ -260,6 +263,9 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
     : !talk.untrusted && measurement?.name === 'log_water' && when.day ? waterQuestion(records, measurement.ml, when.day, text, lang) : undefined;
   if (odd) return odd;
   if (measurement && when.day) return { say: lang === 'da' ? 'Logget.' : 'Logged.', actions: [{ how: 'do', ...measurement, day: when.day }] };
+  // what was just logged, put right in everyday words, or another day's meal once more
+  const eaten = talk.untrusted || talk.met?.open || saysDont(text) ? undefined : foodTalk({ e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) }, text);
+  if (eaten) return eaten;
   const spoken = talk.convo.filter((t) => t.role === 'person').map((t) => t.text).reverse();
   // his own words about the entry just made, so a page in the talk changes nothing here
   // an amount after a question or an offer answers that, so the model reads it
@@ -271,6 +277,10 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const first = withdrawal ?? localWorkoutReply(e, talk, text, now, lang);
   if (first || talk.untrusted) return first;
   const c = { e, talk, now, tz, lang, today, noKey: !!o.noKey, ...(o.mute ? { mute: true } : {}), ...(o.saidAt ? { saidAt: o.saidAt } : {}) };
+  // said the way people talk: "log it, but one more rep", "just delete my old set"
+  if (c.noKey && saysDont(text)) return nothingLogged(c);
+  const meant = talk.met?.open ? undefined : (onlyTalk(text) ? undefined : setTalk(c, text)) ?? workoutTalk(c, text);
+  if (meant) return meant;
   const plain = c.noKey ? localAnswer(c, text) : undefined;
   if (plain) return plain;
   // "no, 8 reps" to a question is the answer to it; "another one" is the last thing once more, whoever reads it
@@ -295,7 +305,7 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
   const saved = localSetReply(records, talk, set?.text ?? text, now, lang === 'da', set?.lift);
   if (saved?.actions.length) return saved;
   // said in another way: all of it clear is saved, and one thing missing is asked for when nobody else is there to do it
-  const told = c.noKey ? looseSet(c, text) : mayAnswer(talk, text) ? undefined : looseSet(c, text, { sure: true });
+  const told = onlyTalk(text) ? undefined : c.noKey ? looseSet(c, text) : mayAnswer(talk, text) ? undefined : looseSet(c, text, { sure: true });
   return (told?.actions.length ? told : undefined) ?? (c.noKey ? localAgain(c, text) : undefined) ?? told ?? saved
     ?? localAgain(c, text)
     ?? (c.noKey && !topic ? unreadLine(c, text) : undefined)

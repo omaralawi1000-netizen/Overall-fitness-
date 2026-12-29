@@ -439,7 +439,7 @@ function withNaps(actions: ModelReply['actions'], text: string): ModelReply['act
 export interface Failed { name: string; reason: string }
 /** what the person is told they couldn't have, in their words: never a validation message, never English in a Danish reply */
 const COULD_NOT: Record<Proposal['name'], [string, string]> = {
-  undo_set_log: ['undo that set', 'fortryde sættet'],
+  undo_set_log: ['undo that set', 'fortryde sættet'], fix_sets: ['change that set', 'rette sættet'], copy_foods: ['log that food', 'logge maden'],
   undo_last: ['undo that', 'fortryde det'], start_workout: ['start that workout', 'starte træningen'], move_planned: ['move that', 'flytte det'],
   log_sets: ['save those sets', 'gemme sættene'], log_sleep: ['save that sleep', 'gemme søvnen'], log_measure: ['save that measurement', 'gemme målet'], delete_entry: ['delete that entry', 'slette posten'],
   log_foods: ['log that food', 'logge maden'], log_activity: ['log that practice', 'logge træningen'],

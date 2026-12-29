@@ -726,7 +726,7 @@ export function checked(c: LocalContext, records: AnyRecord[], acts: Act[], said
 // ── yes, no and undo ─────────────────────────────────────
 
 const NO = /^\s*(?:no|nope|nej|niks|none|ingen)(?![\p{L}])[\s,.!]*(?:of (?:them|these|those)|af (?:dem|de her))?[\s,.!]*(?:thanks|thank you|tak|ellers tak|don['’]t|lad være)?[\s.!]*$/iu;
-const OURS: Proposal['name'][] = ['log_foods', 'log_water', 'log_weight', 'log_activity', 'undo_last', 'fix_food', 'move_session', 'move_planned', 'start_workout', 'log_set', 'log_sets'];
+const OURS: Proposal['name'][] = ['fix_sets', 'copy_foods', 'log_foods', 'log_water', 'log_weight', 'log_activity', 'undo_last', 'fix_food', 'move_session', 'move_planned', 'start_workout', 'log_set', 'log_sets'];
 /** "250 ml" or "no, 250" to "Shall I log another 500 ml?": that one, with this amount. */
 function inOffer(c: LocalContext, p: Proposal, text: string): ModelReply | undefined {
   const t = (afterNo(text) ?? text).trim().replace(/[.!\s]+$/u, ''), records = c.e.allRecords(), bare = /^\d+(?:[.,]\d+)?$/u.test(t);

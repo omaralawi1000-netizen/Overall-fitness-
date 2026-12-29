@@ -37,7 +37,7 @@ const ASK_FOR: Record<Proposal['name'], RegExp> = {
   forget: words('forget|delete|remove|drop|glem|glemme|slet|slette|fjern|fjerne'),
   undo_set_log: /(?!)/u,
   log_set: /(?!)/u, // these run only from the phone's own readers (actions.ts LocalProposal)
-  log_foods: /(?!)/u, move_planned: /(?!)/u, undo_last: /(?!)/u,
+  fix_sets: /(?!)/u, copy_foods: /(?!)/u, log_foods: /(?!)/u, move_planned: /(?!)/u, undo_last: /(?!)/u,
   log_activity: words(LOGS), log_sets: words(LOGS), log_sleep: words(LOGS), log_measure: words(LOGS),
   start_workout: words('start|begin|begynd|begynde|starte|sæt[^.!?]* i gang'),
   delete_entry: words('delete|remove|drop|slet|slette|fjern|fjerne'),
@@ -231,7 +231,7 @@ const proposalNumbers = (p: Proposal): number[] => {
     case 'remember': return numbersIn(p.text);
     case 'forget': return [];
     case 'undo_set_log':
-    case 'log_foods': case 'move_planned': case 'undo_last': // never from a model
+    case 'log_foods': case 'move_planned': case 'undo_last': case 'fix_sets': case 'copy_foods': // never from a model
     case 'start_workout': case 'delete_entry': return [];
     case 'log_activity': return p.minutes === undefined ? [] : [p.minutes];
     case 'log_sleep': return [p.minutes];
