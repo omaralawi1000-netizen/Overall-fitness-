@@ -8,7 +8,8 @@ sure it is, and offers a small test to find out. Worked out on the phone, withou
 `src/coach/patterns.ts` (the words), the test in `src/coach/worked.ts`. Tests: `tests/progress/patterns.test.ts`, `tests/coach/patterns.test.ts`.
 
 What it says: "I noticed something in your log. After 7 hours of sleep or more you lift about 4 % more, a rep or two (54 days with it, 52
-without). That is hardly chance, but it may not be the reason. Want to test it for eight weeks? 7 hours of sleep before your workouts. I count."
+without). That is hardly chance, but it may not be the reason. Want to test it? 7 hours of sleep before your workouts. I count. It can take
+eight weeks, because lifts go up and down by themselves too, but you hear along the way how it looks."
 
 ## What it looks at
 How a day's lifts went: each lift's best set against the line between the same lift's nearest sessions before and after
@@ -25,7 +26,7 @@ How a day's lifts went: each lift's best set against the line between the same l
 | Nothing trained the day before | always; it says "no training logged" |
 | The time of day | the workout has a time |
 
-- **Not logged is unknown, never zero.** Food put on a day afterwards has no time of its own, so that day says nothing about food before training.
+- **Not logged is unknown, never zero.** A time they said counts. Food without one, put on another day or told together with other meals in one go, has no time, so that day says nothing about food before training.
 - **Where the line goes** (6½ or 7 hours, 40 or 60 g) follows from what splits their days most evenly, never from how the lifts went.
 - **Never said:** that less sleep, less food the day before or no day off would be better.
 
@@ -38,8 +39,13 @@ How a day's lifts went: each lift's best set against the line between the same l
 - **It goes together, it is never "because".** A hard week at school can take both the sleep and the lifts; the log can't see that.
 
 ## The test
-One tap starts it: every other workout with it, for eight weeks, so everything else falls evenly on both sides. For sleep it is just aiming for more; the short nights that come anyway are what it is compared with, so that one shows less. Only new days
-count. Then the Coach says "So it holds for you", "So it was most likely chance", or asks. It is one of the things being tried
+One tap starts it: every other workout with it, for up to eight weeks, so everything else falls evenly on both sides. For sleep it is just aiming for more; the short nights that come anyway are what it is compared with, so that one shows less. Only new days
+count.
+- **From week 4, once:** a first word as soon as there are four days on each side ("So far it points the same way ... It is too early to trust, so keep going"), mostly in week 5. By week 6 it says so if too little is logged. It is no answer: with nothing there, it still pointed the same way for 23 in 100.
+- **From week 6:** a very clear one is over (at most 1 in 100 by chance).
+- **Week 8:** the answer.
+
+Then the Coach says "So it holds for you", "So it was most likely chance", or asks. It is one of the things being tried
 ([coach/IN-APP.md](coach/IN-APP.md), "Did it work?"), one at a time, and Undo takes it away. What has been tested is not brought up again for 300 days; one left without an answer comes back after twelve weeks at the earliest. Sleep or food stays out when they asked not to hear about it.
 
 ## How often it is right
@@ -49,7 +55,7 @@ Counted 29 Dec on made-up people who train three or four times a week for 13 mon
 |---|---|
 | an ordinary log | 8 (4 in 100) |
 | nearly everything logged | 9 (4.5 in 100) |
-| form and habits both swing by the week | 9 (4.5 in 100) |
+| form and habits both swing by the week | 10 (5 in 100) |
 
 | 100 people with a real one | Found within the year | Told of a wrong one |
 |---|---|---|
@@ -62,10 +68,19 @@ Counted 29 Dec on made-up people who train three or four times a week for 13 mon
 | training the day before costs 4 % | 61; most of the others hardly ever train two days in a row | 0 |
 
 - **Hard weeks that take sleep, food and form at once** (200 people): 21 were told of a pattern, mostly sleep. It really goes together there, but it isn't the reason. That is what the careful words and the test are for.
-- **The test** (150 people each, eight weeks): a real 4 % was confirmed for 94 in 100, a real 2 % for 49. With nothing there it said "it holds" to 3 in 100, "chance" to 77, and asked the rest.
+- **How long until it says something** (100 people each, from the first day they log, of those it was found for): half within 29 weeks for sleep at 2 % an hour, carbs at 3 % and oats at 4 %; 41 to 45 weeks with a thin log. At 26 weeks it had found 35, 45 and 25 in 100. Somebody who brings a year of old data along starts with that year.
+- **The test, as it runs in the app** (oats before every other workout, 400 people with nothing there, 200 for each real one):
+
+| in 100 | "It holds" | already said before week 8 | "Chance" | It asks |
+|---|---|---|---|---|
+| a real 4 % | 95 | 89 | 0 | 5 |
+| a real 2 % | 62 | 37 | 11 | 27 |
+| nothing there | 6 | 2 | 73 | 21 |
+
+- **Why not shorter:** the newest two sessions of a lift have no later ones to be held against, so after three weeks there are about 4 days to compare, after four 7. At four weeks only 31 to 34 in 100 had enough days at all, and a real 4 % was clear for 26 in 100.
 - These are made-up people. Real logs are messier, so expect it to find less. It has not run on Omar's own data yet.
 
-Count again: `PEOPLE=200 npx vitest run tests/progress/patterns.test.ts` (writes `/tmp/patterns-count.txt`).
+Count the first two tables again: `PEOPLE=200 npx vitest run tests/progress/patterns.test.ts` (writes `/tmp/patterns-count.txt`).
 
 ## Not in it
 Other results than lifting (sleep after a late workout, the weight), and a page with everything it noticed: that is number 5 of

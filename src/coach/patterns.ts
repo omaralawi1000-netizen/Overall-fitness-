@@ -105,7 +105,7 @@ export function patternNotice(t: Training, env: Env): { id: string; text: string
   const what = cap(test(t.records, p.ask, p.percent > 0, lang)), log = p.ask.kind === 'ate' || p.ask.kind === 'dayBefore' ? L('Log all your food meanwhile', 'Log al din mad imens') : FOOD.has(p.ask.kind) ? L('Log what you eat before', 'Log, hvad du spiser før') : '';
   return {
     id: `pattern:${about(p.ask)}`, steps: [{ change: 'try', routine: '', exercise: what, to: stepTo(p), when: '' }],
-    text: `${L('I noticed something in your log.', 'Jeg har lagt mærke til noget i din log.')} ${seen(t.records, p, lang)} ${sure}${beside} ${L('Want to test it for eight weeks?', 'Skal vi teste det i otte uger?')} ${what}. ${log ? `${log}${L(', and I count.', ', så tæller jeg.')}` : L('I count.', 'Jeg tæller.')}`,
+    text: `${L('I noticed something in your log.', 'Jeg har lagt mærke til noget i din log.')} ${seen(t.records, p, lang)} ${sure}${beside} ${L('Want to test it?', 'Skal vi teste det?')} ${what}. ${log ? `${log}${L(', and I count.', ', så tæller jeg.')}` : L('I count.', 'Jeg tæller.')} ${L('It can take eight weeks, because lifts go up and down by themselves too, but you hear along the way how it looks.', 'Det kan tage otte uger, fordi løft også går op og ned af sig selv, men du hører undervejs, hvordan det ser ud.')}`,
   };
 }
 
@@ -117,7 +117,7 @@ export function patternNote(records: AnyRecord[], env: Env): string {
   const { nothing, tooFew } = patterns(t), found = open(t, env.today), list = (ks: Ask['kind'][]) => [...new Set(ks)].map((k) => KINDS[k]).join(', '), clear = new Set(found.map((p) => p.ask.kind));
   return [
     'WHAT GOES WITH HOW THEY LIFT, FROM THEIR OWN LOG (the app compares every lift with itself just before and after; looked at once in four weeks):',
-    ...found.map((p) => `- ${seen(records, p, 'en')} ${p.sure === 'likely' ? 'Hardly chance.' : 'It can still be chance.'}${p.beside ? ` It often went along with ${thing(records, p.beside, 'en')}, so it can be that too.` : ''} To find out: ${test(records, p.ask, p.percent > 0, 'en')}, for eight weeks. When they say yes: do_in_app try | that test in their words | ${stepTo(p)}`),
+    ...found.map((p) => `- ${seen(records, p, 'en')} ${p.sure === 'likely' ? 'Hardly chance.' : 'It can still be chance.'}${p.beside ? ` It often went along with ${thing(records, p.beside, 'en')}, so it can be that too.` : ''} To find out: ${test(records, p.ask, p.percent > 0, 'en')}. It can take eight weeks, because lifts go up and down by themselves too; the app tells them along the way how it looks. When they say yes: do_in_app try | that test in their words | ${stepTo(p)}`),
     ...(nothing.length ? [`- Looked at, nothing clear: ${list(nothing.map((a) => a.kind).filter((k) => !clear.has(k))) || 'the rest'}. That is not proof that it doesn't matter.`] : []),
     ...(tooFew.length ? [`- Too few days logged to tell: ${list(tooFew)}.`] : []),
     'Asked whether something affects their training, answer from this and say how sure it is. It shows what goes together, never what causes it. Name no pattern that is not here, and don\'t bring one up out of nowhere.',

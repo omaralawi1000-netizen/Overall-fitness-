@@ -2,7 +2,7 @@
 
 ## Session: patterns he doesn't see himself (29 Dec 2026; branch `claude/project-thread-t8bja4`, on top of the test app's branch)
 Omar: "especially if it can notice something without me even noticing myself." The third of his five ideas. How it works and how often it is right: `docs/patterns.md`.
-- **In:** the app compares how the lifts went with the night before, the food before, the day before and the hour; the Coach brings up what stands out, with how sure it is, and a button for an eight-week test. The answer comes by itself.
+- **In:** the app compares how the lifts went with the night before, the food before, the day before and the hour; the Coach brings up what stands out, with how sure it is, and a button for a test. The answer comes by itself: a first word from week 4, over after six weeks when it is very clear, else after eight.
 - **On made-up people:** 4 to 5 in 100 without any pattern hear of one in a year; an hour of sleep that gives 2 % is found for 88 in 100.
 - **Not done:** on a phone, on his own data, and with the real Coach (no paid test). No new screen.
 - **Next:** into the test app; then one run over his real backup on the PC, to read what it says before he does.

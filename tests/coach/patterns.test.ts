@@ -2,7 +2,7 @@
 // is and a small test, tested for eight weeks, and looked at again. Made-up people, so what is really there is known.
 import { describe, expect, it } from 'vitest';
 import { planDesk, planSteps } from '../../src/coach/change-plan';
-import { notices } from '../../src/coach/notice';
+import { leftAlone, notices, pickNotice } from '../../src/coach/notice';
 import { patternIn, patternNote } from '../../src/coach/patterns';
 import type { PlanStep } from '../../src/coach/plan-words';
 import { openTrials, trialNote, trials, verdicts } from '../../src/coach/worked';
@@ -24,7 +24,7 @@ describe('a pattern in their own log', () => {
   it('is said with the days behind it, how sure it is, and a small test behind a button', () => {
     const n = said(sleeper)!;
     expect(n.id).toBe('pattern:night');
-    expect(n.text).toMatch(/^I noticed something in your log\. After 7 hours of sleep or more you lift about \d % more, .* \(\d+ days with it, \d+ without\)\. That is hardly chance, but it may not be the reason\. Want to test it for eight weeks\? 7 hours of sleep before your workouts\. I count\.$/u);
+    expect(n.text).toMatch(/^I noticed something in your log\. After 7 hours of sleep or more you lift about \d % more, .* \(\d+ days with it, \d+ without\)\. That is hardly chance, but it may not be the reason\. Want to test it\? 7 hours of sleep before your workouts\. I count\. It can take eight weeks, because lifts go up and down by themselves too, but you hear along the way how it looks\.$/u);
     expect(said(sleeper, 'da')!.text).toMatch(/^Jeg har lagt mærke til noget i din log\. Efter mindst 7 timers søvn løfter du omkring \d % mere/u);
     expect(tap(sleeper, n.steps!).label).toBe('Trying: 7 hours of sleep before your workouts');
   });
@@ -80,6 +80,29 @@ describe('the test of it', () => {
     const rs = tap(live({ seed: 11, days: 200, trying: addDays(END, -14) }, END), [{ change: 'try', routine: '', exercise: 'Oats', to: 'pattern +food:oats', when: '' }], addDays(END, -14)).records;
     expect(verdict(rs)).toBeUndefined();
     expect(trialNote(rs, env())).toMatch(/too few to compare\. too early to say/u);
+  });
+  /** as it stood so many days in: nothing logged after that day */
+  const at = (days: number, p: Partial<Person>) => { const today = addDays(from, days); return { rs: tested(p).filter((r) => (r.day ?? '') <= today), e: (lang: 'en' | 'da' = 'en') => env(lang, today) }; };
+  const word = (days: number, p: Partial<Person>, lang: 'en' | 'da' = 'en') => { const { rs, e } = at(days, p); return notices(rs, e(lang), () => true).find((n) => n.id.startsWith('halfway:')); };
+  it('gives a first word along the way, which is never an answer', () => {
+    expect(word(20, { real: { oats: 2 } })).toBeUndefined();
+    const w = word(38, { real: { oats: 2 } })!;
+    expect(w.text).toMatch(/^A first look at the test \(Oats before every other workout\)\. So far .* too early/u);
+    expect(w.trial).toBeUndefined();
+    expect(word(38, { real: { oats: 2 } }, 'da')!.text).toMatch(/^Et første kig på testen .*for tidligt/u);
+    // once is enough, and it needs no answer
+    const kept = pickNotice([w], { told: {}, cold: {} }, addDays(from, 38)).kept;
+    expect(pickNotice([w], leftAlone(kept, addDays(from, 39)), addDays(from, 40)).notice).toBeUndefined();
+    expect(leftAlone(kept, addDays(from, 39)).cold).toEqual({});
+  });
+  it('says so when too little is logged to see anything by six weeks', () => {
+    const { rs, e } = at(43, {}), thin = rs.filter((r) => !(r.kind === 'food' && (r.day ?? '') > addDays(from, 3)));
+    expect(notices(thin, e(), () => true).find((n) => n.id.startsWith('halfway:'))!.text).toContain('too few to see anything');
+  });
+  it('is over after six weeks when it is very clear', () => {
+    const { rs, e } = at(43, { real: { oats: 7 } });
+    expect(verdicts(readTraining(rs, e()), e())[0].text).toMatch(/^6 weeks ago .* So it holds for you/u);
+    expect(word(43, { real: { oats: 7 } })).toBeUndefined();
   });
   it('is not ended by something else they try for a lift', () => {
     const both = tap(tested({}), [{ change: 'try', routine: '', exercise: 'creatine', to: 'stronger bench press', when: '' }]).records;
