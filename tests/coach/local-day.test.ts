@@ -77,6 +77,12 @@ describe.each([[false], [true]])('key: %s', (key) => {
     const d = await talk({ key, lang: 'da', phone });
     expect((await d.say('sæt brydning i kalenderen på fredag fra 18 til 20')).did).toEqual(['I din kalender: Brydning, fredag 18:00–20:00']);
   });
+  it('which ones stand', async () => {
+    const t = await talk({ key }); expect((await t.say('what reminders do I have')).text).toMatch(/^None right now/u);
+    await t.say('remind me to buy skyr at 5'); await t.say('remind me about the bins every monday at 20:00');
+    expect((await t.say('show my reminders')).text).toBe('Buy skyr: today at 17:00\nThe bins: every Monday at 20:00');
+    const d = await talk({ key, lang: 'da' }); await d.say('mind mig om at købe skyr kl. 17'); expect((await d.say('hvilke påmindelser har jeg?')).text).toBe('Købe skyr: i dag kl. 17:00');
+  });
   it('what is something else goes on to who can read it', async () => {
     for (const x of ['remind me why I do this', 'remind me to buy skyr', 'add 200 g skyr', 'what have I got left today', 'I forgot to buy skyr at 5']) { const t = await talk({ key }); expect((await t.say(x)).did.filter((d) => /Reminder/u.test(d)), x).toEqual([]); }
   });

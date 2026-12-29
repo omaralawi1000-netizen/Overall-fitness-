@@ -40,6 +40,9 @@ class CoreReceiver : BroadcastReceiver() {
       }
       ALERT_GONE -> Ring.gone(context, intent.getStringExtra("key") ?: return)
       TRAIN -> Remind.fired(context)
+      ASKED -> Asked.fired(context)
+      ASKED_DONE -> Asked.done(context, intent.getStringExtra("id") ?: return)
+      ASKED_MORE -> Asked.more(context, intent.getStringExtra("id") ?: return, intent.getStringExtra("title") ?: return)
       ALARM -> {
         val ticket = intent.getStringExtra("ticket") ?: return
         Alarms.fired(context, ticket)
@@ -68,6 +71,9 @@ class CoreReceiver : BroadcastReceiver() {
     const val BUTTON = "dev.aven2.core.BUTTON"
     const val ALARM = "dev.aven2.core.ALARM"
     const val TRAIN = "dev.aven2.core.TRAIN"
+    const val ASKED = "dev.aven2.core.ASKED"
+    const val ASKED_DONE = "dev.aven2.core.ASKED_DONE"
+    const val ASKED_MORE = "dev.aven2.core.ASKED_MORE"
     const val ALERT_GONE = "dev.aven2.core.ALERT_GONE"
   }
 }

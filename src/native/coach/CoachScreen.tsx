@@ -18,6 +18,7 @@ import { type BackupPlan, inShort } from '../../engine/backupFile';
 import { heldWords } from '../../engine/units';
 import { cardText, mealsOf, type Msg } from '../../coach/chat';
 import { looksLikeClaudeKey } from '../../coach/claude-web';
+import { phoneSays } from '../../coach/in-app-day';
 import { photoText, saidWith } from '../../coach/photo';
 import { dismissibleCheckIns } from '../../coach/check-in';
 import { feedbackFile, feedbackName } from '../../coach/feedback';
@@ -315,7 +316,7 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
     if (reason === 'the scheduled sessions changed') return t('scheduleChanged');
     if (reason === 'the remaining sets changed') return t('setsChanged');
     if (reason === 'the food entry changed') return t('entryChanged');
-    return t('failedApply');
+    return phoneSays(reason, s.lang()) ?? t('failedApply');
   };
 
   const on = {

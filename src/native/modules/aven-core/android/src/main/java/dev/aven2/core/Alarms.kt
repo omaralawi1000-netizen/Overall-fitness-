@@ -66,3 +66,35 @@ object Alarms {
     pending(context, ticket, PendingIntent.FLAG_NO_CREATE)?.cancel()
   }
 }
+
+/**
+ * One alarm for a list of times. Only an alarm clock's is on the minute: the OnePlus gives an ordinary one up to an hour of
+ * slack, exact or not (24 Dec). But an alarm clock's shows its sign, and takes the place of the one that wakes him, for as long
+ * as it is set. So an ordinary one goes off well before, and from there it is an alarm clock's.
+ */
+class OnTheMinute(private val action: String) {
+  private data class Set(val at: Long, val clock: Boolean)
+  /** The alarm that is set. In memory only: a restart of the phone, or anything else that takes the alarm, takes this too. */
+  @Volatile private var armed: Set? = null
+
+  /** It went off, so it is no longer set. */
+  fun spent() { armed = null }
+
+  fun set(context: Context, at: Long?) {
+    val exact = Alarms.canExact(context)
+    val next = at?.let { if (!exact) Set(it, false) else if (it - Core.wall() > LAST_MS) Set(it - LAST_MS, false) else Set(it, true) }
+    if (next == armed) return
+    armed = next
+    val am = context.getSystemService(AlarmManager::class.java)
+    val pi = PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    if (next == null) am.cancel(pi)
+    else if (next.clock) am.setAlarmClock(AlarmManager.AlarmClockInfo(next.at, Surfaces.openApp(context)), pi)
+    else if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, pi)
+    else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, pi)
+  }
+
+  private companion object {
+    /** How long before it the ordinary alarm hands over: longer than the hour the OnePlus lets it wait. */
+    const val LAST_MS = 75 * 60_000L
+  }
+}

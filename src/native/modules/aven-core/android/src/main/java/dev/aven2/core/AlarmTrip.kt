@@ -24,7 +24,7 @@ class AlarmTrip : Activity() {
   override fun onCreate(saved: Bundle?) {
     super.onCreate(saved); window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); if (saved != null) return end()
     before = next(this); began = SystemClock.uptimeMillis()
-    try { startActivityForResult(asking(intent.getIntExtra("h", 0), intent.getIntExtra("m", 0)), ASK); noMove() } catch (_: RuntimeException) { return end() }
+    try { startActivityForResult(asking(intent.getIntExtra("h", 0), intent.getIntExtra("m", 0), intent.getIntArrayExtra("d"), intent.getStringExtra("t")), ASK); noMove() } catch (_: RuntimeException) { return end() }
     hand.postDelayed(::look, LOOK)
   }
   override fun onStart() { super.onStart(); stopped = false }
@@ -51,7 +51,11 @@ class AlarmTrip : Activity() {
 
   companion object {
     private const val ASK = 1; private const val LOOK = 80L; /** ms after its answer, and after the question. */ private const val ANSWERED = 700L; private const val MOMENT = 1000L; private const val MOST = 12000L
-    fun asking(h: Int, m: Int) = Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, m).putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+    /** `days`: 0 is Sunday; none is the next time it is that hour. */
+    fun asking(h: Int, m: Int, days: IntArray? = null, title: String? = null): Intent = Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, m).putExtra(AlarmClock.EXTRA_SKIP_UI, true).apply {
+      if (days != null && days.isNotEmpty()) putExtra(AlarmClock.EXTRA_DAYS, ArrayList(days.map { it + 1 }))
+      if (!title.isNullOrEmpty()) putExtra(AlarmClock.EXTRA_MESSAGE, title)
+    }
     /** When the phone's clock rings next. A rest that runs is an alarm of this app's own (Alarms.kt, `clock`) and is never the morning's. */
     fun next(c: Context): Long? = c.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.takeIf { it.showIntent?.creatorPackage != c.packageName }?.triggerTime
   }

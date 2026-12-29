@@ -9,9 +9,10 @@ import { forgetNote, toast } from '../nav';
 import { sqliteStore } from '../../engine/sqlite';
 import { openSql } from './expoSql';
 import { canTryAgain, notSaved } from '../../engine/notSaved';
+import { phone } from './phone';
 import { noteProblem } from './problems';
 
-const open = async () => Engine.open({ name: DB_NAME, store: await sqliteStore(await openSql('aven2.db'), DB_NAME) });
+const open = async () => Object.assign(await Engine.open({ name: DB_NAME, store: await sqliteStore(await openSql('aven2.db'), DB_NAME) }), { phone });
 
 /** Written down, and in the phone's log for the rehearsal, which opens Aven new many times (data-proof.mjs). */
 const notOpened = (err: unknown) => { console.warn(`[aven-db] not opened: ${String(err)}`); noteProblem('database', err); };

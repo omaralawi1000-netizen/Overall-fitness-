@@ -5,12 +5,13 @@
  */
 import type { EventData } from '../engine/model';
 import type { DayEvent } from '../engine/phone';
+import { alive } from '../engine/reminders';
 import { diffDays } from '../engine/time';
 import { dayWord, sportNamed } from '../engine/week-words';
 import { planStamp, planSteps } from './change-plan';
 import type { ModelReply } from './coach';
 import { clashes } from './day-clash';
-import { calendarSays, dayStep, needsYes } from './in-app-day';
+import { calendarSays, dayStep, needsYes, whenWords } from './in-app-day';
 import { say, type LocalContext } from './local-log';
 import type { Env, PlanStep } from './plan-words';
 import { readWhen, timesIn } from './when-words';
@@ -38,6 +39,7 @@ const REMIND = line('(?:remind me|set (?:me )?a reminder|make a reminder|mind(?:
 const TRAIN = /^(?:train|training|work ?out|lift|(?:go to|hit) the gym|(?:my |the )?(?:workouts?|gym)|træne|træning|træningen|styrketræne|gå i (?:gym|træningscenter)(?:met)?)$/iu;
 const WAKE = line('(?:wake me(?: up)?|(?:set|make) (?:an|the|my) alarm(?: clock)?|væk(?:ke)? mig|sæt (?:en |min )?(?:alarm(?:en)?|vækkeur(?:et)?)|lav en alarm)\\s*(?:for |til )?(?<rest>.+?)');
 const LOOK = line(`(?:what(?:[’']?s| is| have i got| do i have)(?: on| going on| planned)?(?: in (?:my |the )?calendar)?|what[’']?s my (?:day|calendar|schedule) (?:like|look like)?|hvad (?:har jeg|skal jeg|sker der|står der)(?: på programmet)?(?: i (?:min )?kalender(?:en)?)?)\\s*(?:on |på )?(?<rest>(?:${DAYS}|this week|next week|i denne uge|i den her uge|næste uge|(?:this |i )?weekend(?:en)?))(?: in my calendar| i (?:min )?kalender(?:en)?)?`);
+const LIST = line('(?:what|which|show(?: me)?|list|do i have(?: any)?|hvilke|hvad (?:har jeg af|for)|vis(?: mig)?|har jeg(?: nogen)?)(?: are)?(?: all)?(?: my| mine)? (?:reminders?|påmindelser)(?: (?:do i have|have i got|are (?:there|set|on)|har jeg|er der|kører))?(?: (?:kørende|running|right now|lige nu))?');
 const CAL = '(?:in|to|on|into|ind i|i|til|på)\\s+(?:my |the |min )?(?:calendar|kalender(?:en)?)';
 const ADD = line(`(?:add|put|sæt|læg|skriv|tilføj)\\s+(?<a>.+?)\\s+${CAL}(?<b>\\s+.+?)?`);
 const AGAIN = /^(?:(?:no|nej|nah|actually|faktisk|wait|vent|sorry)[\s,]+)*(?:(?:can you |kan du )?(?:make|change|set|move) (?:it|that)(?: to| at)?|(?:gør|lav|sæt|ret|flyt|skift) (?:det|den)(?: om)?(?: til)?|(?:rather|better|hellere|make that|i meant|jeg mente))\s+(.+?)(?:[\s,]+(?:instead|i stedet|please|tak))*[\s.!]*$/iu;
@@ -83,6 +85,10 @@ export function localDay(c: LocalContext, said: string): ModelReply | undefined 
     const r = REMIND.exec(before)?.groups?.rest, w = WAKE.exec(before)?.groups?.rest;
     if (pick && r) { const day = split(r)?.time.match(new RegExp(DAYS, 'iu'))?.[0] ?? ''; return remind(r, `${pick} ${day}`); }
     if (pick && w) return act(step('wake', '', pick));
+  }
+  if (LIST.test(text)) {
+    const all = alive(records, env).sort((a, b) => a.createdAt - b.createdAt), rows = (l: 'en' | 'da') => all.map((r) => `${upper(r.text)}: ${whenWords(records, r, env, l)}`).join('\n');
+    return all.length ? say(c, rows('en'), rows('da')) : say(c, 'None right now. Say what and when, and I’ll remind you.', 'Ingen lige nu. Sig hvad og hvornår, så minder jeg dig om det.');
   }
   const look = LOOK.exec(text)?.groups?.rest;
   if (look) {

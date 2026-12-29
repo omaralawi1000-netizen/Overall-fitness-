@@ -51,6 +51,7 @@ open class CoreProvider : ContentProvider() {
         JSONObject().put("marked", marked)
       }
       "remind" -> { Remind.set(c, JSONArray(arg ?: "[]")); null }
+      "asked" -> { Asked.set(c, JSONObject(arg ?: "{}")); null }
       "repair" -> { Core.repair(c, arg ?: "app"); Core.store(c).state() }
       "log" -> Core.store(c).logSince(arg?.toLongOrNull() ?: 0)
       "wake" -> {

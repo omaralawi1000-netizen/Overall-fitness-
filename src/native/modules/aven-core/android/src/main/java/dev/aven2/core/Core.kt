@@ -106,8 +106,10 @@ object Core {
     (effect.opt("cancel") as? String)?.let { Alarms.cancel(context, it) }
     crash(context, "after-cancel:$command")
     if (d.state.getLong("rev") != before?.optLong("rev")) Ring.clear(context) // the alert's button was for the workout as it was
+    if (command == "workout.finish" && effect.optString("ended") == "finished") safely("after the workout") { Asked.finished(context, d.state.getString("workoutId")) }
     safely("a reminder") { remind(context) }
     safely("time to train") { Remind.check(context) }
+    safely("a reminder of his") { Asked.check(context) }
     WorkoutService.sync(context)
     crash(context, "after-notify:$command")
     if (command !in OWN) context.sendBroadcast(Intent(SAVED).setPackage(context.packageName))
@@ -255,6 +257,7 @@ object Core {
     }
     safely("a reminder") { remind(context) }
     safely("time to train") { Remind.check(context) }
+    safely("a reminder of his") { Asked.check(context) }
     WorkoutService.sync(context)
   }
 

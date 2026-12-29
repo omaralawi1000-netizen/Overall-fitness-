@@ -1,10 +1,7 @@
 package dev.aven2.core
 
-import android.app.AlarmManager
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import org.json.JSONArray
 import java.time.Instant
 import java.time.LocalDateTime
@@ -22,12 +19,8 @@ object Remind {
   private const val UP = "trainUp"
   /** Later than this it is no use any more. */
   private const val LATE_MS = 2 * 3_600_000L
-  /** How long before it the ordinary alarm hands over to an alarm clock's: longer than the hour the OnePlus lets an ordinary one wait. */
-  private const val LAST_MS = 75 * 60_000L
 
-  private data class Alarm(val at: Long, val clock: Boolean)
-  /** The alarm that is set. In memory only: a restart of the phone, or anything else that takes the alarm, takes this too. */
-  @Volatile private var armed: Alarm? = null
+  private val alarm = OnTheMinute(CoreReceiver.TRAIN)
 
   private class Entry(val at: String, val title: String, val text: String, val lift: Boolean) {
     val ms get() = LocalDateTime.parse(at).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -76,30 +69,12 @@ object Remind {
   }
 
   /** The alarm went off, so it is no longer set. */
-  fun fired(context: Context) { armed = null; Core.repair(context, "time to train") }
+  fun fired(context: Context) { alarm.spent(); Core.repair(context, "time to train") }
 
   private fun down(context: Context) {
     context.getSystemService(NotificationManager::class.java).cancel(Surfaces.TRAIN)
     Core.store(context).setMeta(UP, null)
   }
 
-  /**
-   * Two alarms, one after the other. Only an alarm clock's is on the minute: the OnePlus gives an ordinary one up to an hour of
-   * slack, exact or not (24 Dec). But an alarm clock's shows its sign, and takes the place of the one that wakes him, for as long
-   * as it is set. So an ordinary one goes off well before, and from there it is an alarm clock's.
-   */
-  private fun arm(context: Context) {
-    val from = now(); val exact = Alarms.canExact(context)
-    val next = list(Core.store(context)).firstOrNull { it.at > from }?.ms?.let {
-      if (!exact) Alarm(it, false) else if (it - Core.wall() > LAST_MS) Alarm(it - LAST_MS, false) else Alarm(it, true)
-    }
-    if (next == armed) return
-    armed = next
-    val am = context.getSystemService(AlarmManager::class.java)
-    val pi = PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(CoreReceiver.TRAIN), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    if (next == null) am.cancel(pi)
-    else if (next.clock) am.setAlarmClock(AlarmManager.AlarmClockInfo(next.at, Surfaces.openApp(context)), pi)
-    else if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, pi)
-    else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, pi)
-  }
+  private fun arm(context: Context) = now().let { from -> alarm.set(context, list(Core.store(context)).firstOrNull { it.at > from }?.ms) }
 }
