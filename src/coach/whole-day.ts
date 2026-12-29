@@ -1,6 +1,6 @@
 import type { AnyRecord, FoodLog } from '../engine/model';
-import { mergeNumberWords, NUMBER_WORDS } from '../engine/parse/words';
-import { momentOn } from '../engine/when';
+import { clocksIn, type SaidClock } from '../engine/parse/clock';
+import { momentOn, type Clock } from '../engine/when';
 import { setsOf } from '../engine/workout';
 import { nightOn } from '../health/sleep';
 import type { ModelReply } from './coach';
@@ -9,7 +9,7 @@ import { among, amounts, nameWords, sameFood } from './corrections';
 import { readSport } from '../engine/parse/sport';
 import { foodAnywhere } from '../food/sure';
 import { plainName } from '../food/library';
-import { bare, exerciseFor } from './own-log';
+import { bare, exerciseFor, sportOf } from './own-log';
 
 /**
  * The whole day told in one go (Omar, 29 Dec, one of the five he said yes to): "slept seven hours, skyr for breakfast, a wrap around one,
@@ -22,7 +22,12 @@ export interface DayCtx { records: AnyRecord[]; now: number; tz: string; today: 
 const ONCE_MORE = /(?<!\p{L})(?:another|again|one more|second|seconds|extra|more|igen|endnu|til|ekstra|mere)(?!\p{L})/iu;
 /** "I had skyr for breakfast, then a wrap around one": one part each */
 const partsOf = (text: string) => text.split(/[;\n]|[.,](?!\d)|(?<!\p{L})(?:then|afterwards|derefter|bagefter|så)(?!\p{L})/iu).filter((x) => x.trim());
-const partWith = (text: string, food: string) => { const own = nameWords(food); return partsOf(text).find((p) => { const w = nameWords(p); return own.some((x) => x.length > 2 && w.includes(x)); }); };
+const LATER = /(?<!\p{L})(?:tomorrow|i morgen|supposed|going to|gonna|skulle have)(?!\p{L})/iu;
+const named = (food: string) => nameWords(food).filter((x) => x.length > 2 && !/^(?:with|and|med|from|the)$/u.test(x));
+/** the parts that name this food; what is only planned is none of them */
+const partsWith = (text: string, food: string) => { const own = named(food); return partsOf(text).filter((p) => { const w = nameWords(p); return !LATER.test(p) && own.some((x) => w.includes(x)); }); };
+/** the part it is told in: with the food named twice ("chicken for lunch … mom's chicken and rice") the one that names its meal */
+const partWith = (text: string, food: string, meal?: string) => { const all = partsWith(text, food); return all.length < 2 ? all[0] : all.find((p) => meal && namedMeal(p) === meal); };
 /** the night that is in, near what he says it was */
 const nightIn = (live: AnyRecord[], day: string, minutes: number, c: DayCtx) => { const n = nightOn(live, day, c); return n && n !== 'unsure' && Math.abs(n.minutes - minutes) <= 45 ? live.find((r) => (r.kind === 'healthDay' || r.kind === 'sleep') && r.day === day) : undefined; };
 const dayOf = (a: Act, today: string) => ('day' in a && a.day) || today;
@@ -33,42 +38,51 @@ export function tellsDay(actions: Act[], text: string): boolean {
   return kinds.size >= 3 || (kinds.size === 2 && text.trim().split(/\s+/u).length >= 15);
 }
 
-const CLOCK = /(?<!\p{L})(?:at|around|kl\.?|klokken|omkring|ved)\s+(?:kl\.?\s*|klokken\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|o['’]?clock)?(?=\s*$|\s+(?:for|in|i|we|and|with|but|this|om|jeg|vi|og|med|men|til)(?!\p{L}))/giu;
 /** Which half of the day a bare "six" is: what he ate says it, and training is after noon unless he says morning. */
 const HALF: Record<string, (h: number, part: string) => 0 | 12 | undefined> = {
   breakfast: (h) => (h >= 4 ? 0 : undefined), lunch: (h) => (h >= 10 ? 0 : h <= 5 ? 12 : undefined), dinner: (h) => (h >= 3 ? 12 : undefined),
   sport: (h, part) => (h >= 10 || /(?<!\p{L})(?:morning|early|morges|morgenen|tidligt)(?!\p{L})/iu.test(part) ? 0 : 12), other: (h) => (h <= 5 ? 12 : undefined),
 };
-/**
- * "a wrap for lunch around one" is 13:00, "a kebab at six" for dinner 18:00. With two times in one part it is the first one after the
- * thing, else the last one before it. Half a clock with nothing to tell which half it is, is no time.
- */
-function clockIn(part: string, kind: string, thing: string[] = []): { h: number; min: number } | undefined {
-  const t = mergeNumberWords(part.toLowerCase().trim().split(/\s+/u), true).map((w) => NUMBER_WORDS[w] ?? w).join(' ');
-  const all = [...t.matchAll(CLOCK)], from = Math.max(-1, ...thing.map((w) => t.indexOf(w)));
-  const m = all.find((x) => x.index > from) ?? all.at(-1);
-  if (!m) return;
-  const h = Number(m[1]), min = Number(m[2] ?? 0);
-  if (h > 23 || min > 59) return;
-  if (m[3] === 'am' || m[3] === 'pm') return h > 12 ? undefined : { h: (h % 12) + (m[3] === 'pm' ? 12 : 0), min };
-  if (h > 12 || h === 0) return { h, min };
-  const half = h === 12 ? 0 : (HALF[kind] ?? HALF.other)(h, t);
-  return half === undefined ? undefined : { h: h + half, min };
+/** "a wrap for lunch around one" is 13:00, "a kebab at six" for dinner 18:00. Half a clock with nothing to tell which half it is, is no time. */
+function halved(x: SaidClock, kind: string, part: string): Clock | undefined {
+  // nobody has dinner at noon: that time was something else's
+  if (x.h >= 12 && ((kind === 'dinner' && x.h < 15) || (kind === 'breakfast' && x.h > 12) || (kind === 'lunch' && x.h > 17))) return;
+  const half = x.sure || x.h === 0 || x.h >= 12 ? 0 : (HALF[kind] ?? HALF.other)(x.h, part);
+  return half === undefined ? undefined : { h: x.h + half, min: x.min };
 }
-const past = (day: string, clock: { h: number; min: number } | undefined, c: DayCtx, minutes = 0) => { const at = clock && momentOn(day, clock, c.tz, c.dayStart); return at && at + minutes * 60_000 <= c.now ? at : undefined; };
+/** With two times in one part it is the first one after the thing, else the last one before it. */
+function clockIn(part: string, kind: string, lang: 'en' | 'da', thing: string[] = []): Clock | undefined {
+  const all = clocksIn(part, lang).filter((x) => !x.end), from = Math.max(-1, ...thing.map((w) => part.toLowerCase().indexOf(w)));
+  const x = all.find((y) => y.at > from) ?? all.at(-1);
+  return x && halved(x, kind, part);
+}
+const TRAINED = /(?<!\p{L})(?:train(?:ed|ing)?|gym|work(?:ed)? ?out|lift(?:ed|ing)|push|pull|legs?|upper|lower|full body|træn(?:ede|et|e|ing)?|styrke\p{L}*|ben|overkrop|underkrop|center|fitness)(?!\p{L})/iu;
+/** "trained push at five … was done around quarter past six": when the workout began, and how long it took */
+function workoutTime(text: string, day: string, c: DayCtx): { start: Clock; minutes?: number } | undefined {
+  const parts = partsOf(text).filter((p) => !LATER.test(p)), k = parts.findIndex((p) => TRAINED.test(p) && clocksIn(p, c.lang).some((x) => !x.end) && !readSport(p, c.lang));
+  if (k < 0) return;
+  const from = clocksIn(parts[k], c.lang).find((x) => !x.end)!, start = halved(from, 'sport', parts[k]), at = past(day, start, c);
+  if (!start || !at) return;
+  const till = parts.slice(k).flatMap((p) => clocksIn(p, c.lang).filter((x) => x.end))[0];
+  // the first such time after it began
+  const min = till && [0, 12].map((h) => (till.h + h) * 60 + till.min - start.h * 60 - start.min).find((x) => x >= 10 && x <= 240);
+  return { start, ...(min && past(day, start, c, min) ? { minutes: min } : {}) };
+}
+const past = (day: string, clock: Clock | undefined, c: DayCtx, minutes = 0) => { const at = clock && momentOn(day, clock, c.tz, c.dayStart); return at && at + minutes * 60_000 <= c.now ? at : undefined; };
 
 /** With the time he says it was: in the part that names the food or the sport, or the part that names its meal. A time still to come is none. */
 function timed(a: Act, text: string, c: DayCtx): Act {
   if (a.how !== 'do') return a;
   if (a.name === 'log_food' && !a.replaces) {
-    const own = partWith(text, a.food), meal = a.meal ?? 'other';
-    const at = past(dayOf(a, c.today), (own ? clockIn(own, meal, nameWords(a.food)) : undefined) ?? partsOf(text).flatMap((p) => (a.meal && namedMeal(p) === a.meal ? clockIn(p, meal) ?? [] : []))[0], c);
+    const timedParts = partsWith(text, a.food).filter((p) => clocksIn(p, c.lang).some((x) => !x.end)), own = timedParts.find((p) => a.meal && namedMeal(p) === a.meal) ?? (timedParts.length === 1 ? timedParts[0] : undefined), meal = a.meal ?? 'other';
+    const at = past(dayOf(a, c.today), (own ? clockIn(own, meal, c.lang, named(a.food)) : undefined) ?? partsOf(text).flatMap((p) => (a.meal && !LATER.test(p) && namedMeal(p) === a.meal ? clockIn(p, meal, c.lang) ?? [] : []))[0], c);
     return at ? { ...a, at } : a;
   }
   if (a.name === 'log_activity' && !a.start) {
-    const own = partsOf(text).filter((p) => readSport(p, c.lang)?.type === a.type), start = own.length === 1 ? clockIn(own[0], 'sport') : undefined;
+    const own = partsOf(text).filter((p) => !LATER.test(p) && sportOf(p, c.lang).type === a.type && clocksIn(p, c.lang).length > 0), start = own.length === 1 ? clockIn(own[0], 'sport', c.lang) : undefined;
     return start && past(dayOf(a, c.today), start, c, a.minutes ?? 120) ? { ...a, start } : a;
   }
+  if (a.name === 'log_sets') return { ...a, ...workoutTime(text, dayOf(a, c.today), c) };
   return a;
 }
 /** what the entry is called in his log */
@@ -86,7 +100,7 @@ export function toldDay(reply: ModelReply, text: string, c: DayCtx): ModelReply 
     if (a.how !== 'do') return [a];
     const day = dayOf(a, c.today), free = live.filter((r) => r.day === day && !used.has(r.id));
     if (a.name === 'log_food' && !a.replaces) {
-      const part = partWith(text, a.food);
+      const part = partWith(text, a.food, a.meal);
       if (part && ONCE_MORE.test(part)) return [a];
       const old = free.find((r): r is FoodLog => r.kind === 'food' && (!a.meal || r.meal === a.meal) && (sameFood(a.food, r) || r.name.toLowerCase() === a.food.toLowerCase()));
       const name = old && called(old, c);

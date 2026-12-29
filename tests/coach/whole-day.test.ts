@@ -76,3 +76,20 @@ describe('what was in already', () => {
     expect(p.log()).toHaveLength(3);
   });
 });
+
+describe('the times he says', () => {
+  const at = async (text: string, ai: Raw[], lang: 'en' | 'da' = 'en') => { const p = await phone(undefined, lang); await p.say(text, ai); const s = p.e.all('session')[0]; const hm = (t?: number) => (t ? new Date(t + 3_600_000).toISOString().slice(11, 16) : '-'); return { log: p.log(), gym: s && `${hm(s.startedAt)} ${hm(s.endedAt)}` }; };
+  it('the workout begins and ends when he says, and chicken for dinner is not the lunch at noon', async () => {
+    const x = await at("at school around twelve I had rye bread with chicken, no wait it was tuna. then I trained push at five, bench eighty kilos three sets of eight, was done around quarter past six. dinner was my mom's chicken and rice", [food('Rye bread with tuna', 2, 400, 20, 'lunch', 'piece'), sets('bench press', 3, 8, 80), food('Chicken', 200, 330, 60, 'dinner')]);
+    expect(x.gym).toBe('17:00 18:15'); expect(x.log).toContain('lunch Rye bread with tuna 2 12:00'); expect(x.log).toContain('dinner Chicken 200');
+  });
+  it('from six to half past seven, in both languages', async () => {
+    expect((await at('today was oats for breakfast, a wrap for lunch, wrestling from six to seven thirty shoulder was fine', [food('Oats', 60, 220, 8, 'breakfast'), food('Wrap', 250, 500, 30, 'lunch'), own('log_activity', 90, 'wrestling')])).log).toContain('wrestling 90 18:00');
+    const da = await at('i dag havde jeg skyr til morgenmad, så trænede jeg pull fra fire til fem cirka, roning tres kilo tre gange ti, og en durum ved halv otte til aftensmad', [food('Skyr', 200, 126, 22, 'breakfast'), sets('barbell row', 3, 10, 60), food('Durum', 1, 700, 35, 'dinner', 'piece')], 'da');
+    expect(da.gym).toBe('16:00 17:00'); expect(da.log).toContain('dinner Durum 1 19:30');
+  });
+  it('what is only planned for tomorrow gives no time', async () => {
+    const x = await at('today eggs for breakfast, pasta for lunch, bench eighty three sets of eight, tomorrow I do oats for breakfast and pull at five', [food('Eggs', 3, 220, 19, 'breakfast', 'piece'), food('Pasta', 300, 450, 15, 'lunch'), sets('bench press', 3, 8, 80)]);
+    expect(x.gym).toBe('- -'); expect(x.log).toContain('breakfast Eggs 3');
+  });
+});

@@ -585,7 +585,8 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (reason) return { ok: false, reason };
       const foodDay = p.day ?? day;
       if (!isDayKey(foodDay) || foodDay > day) return { ok: false, reason: 'the meal date is unclear' };
-      const dateLabel = foodDay === day ? '' : ' · ' + dayName(foodDay, da);
+      const ate = p.at && p.at <= o.now ? wallClock(p.at, o.tz) : undefined;
+      const dateLabel = (foodDay === day ? '' : ' · ' + dayName(foodDay, da)) + (ate ? ` · ${String(ate.h).padStart(2, '0')}:${String(ate.min).padStart(2, '0')}` : '');
       const recipeLabel = p.recipeYield && p.unit === 'portion' ? recipeShareLabel(p.amount, p.recipeYield, da) : undefined;
       // the wrong entry goes in the same change, so one Undo brings it back
       const wrong = p.replaces ? o.records.find((r): r is FoodLog => r.id === p.replaces && r.kind === 'food' && !r.deleted) : undefined;

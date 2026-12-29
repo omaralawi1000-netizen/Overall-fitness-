@@ -16,13 +16,13 @@ import { exerciseInfo, exerciseName, nextSet } from '../engine/training';
 import { newId } from '../engine/util';
 import { dayPlan } from '../engine/week';
 import { cameBack, sessionDay, setsOf, shownNumber } from '../engine/workout';
-import { noonOf } from '../engine/when';
+import { noonOf, type Clock } from '../engine/when';
 import { copyFoods } from '../food/day';
 import { currentWorkouts } from './short-workout';
 
 export type OwnLog =
   /** sets he did: into the workout that is open, else into that day's workout */
-  | { name: 'log_sets'; exercise: string; sets: number; reps: number; kg: number; day: string }
+  | { name: 'log_sets'; exercise: string; sets: number; reps: number; kg: number; day: string; /** when the workout began and how long it took, if he said so (whole-day.ts) */ start?: Clock; minutes?: number }
   /** `napMin`: how many of the minutes were a nap (coach.ts `withNaps`) */
   | { name: 'log_sleep'; minutes: number; day: string; napMin?: number }
   | { name: 'log_measure'; part: BodyPart; cm: number; day: string }
@@ -168,8 +168,10 @@ function sets(c: LogCtx, p: Extract<OwnLog, { name: 'log_sets' }>, today: string
   const plan = dayPlan(c.records, p.day, today).items.find((i) => i.key === 'main')?.routine;
   const routine = plan?.items.some((i) => i.exerciseId === id) ? plan : undefined;
   const made = session ? addExerciseTo(c, session.id, { exerciseId: id, sets: rows })
-    : logWorkout(c, { ...(routine ? { routineId: routine.id } : {}), ...(p.day === today ? {} : { when: { day: p.day } }), exercises: [{ exerciseId: id, sets: rows }] });
-  return made.ok ? { label: label + dayPart(p.day, today, da), ops: made.action.ops! } : { why: `the sets could not be placed (${made.why})` };
+    : logWorkout(c, { ...(routine ? { routineId: routine.id } : {}), ...(p.start ? { when: { day: p.day, start: p.start }, ...(p.minutes ? { minutes: p.minutes } : {}) } : p.day === today ? {} : { when: { day: p.day } }), exercises: [{ exerciseId: id, sets: rows }] });
+  const hm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`, from = !session && p.start ? p.start.h * 60 + p.start.min : undefined;
+  const time = from === undefined ? '' : ` · ${hm(from)}${p.minutes ? `–${hm(from + p.minutes)}` : ''}`;
+  return made.ok ? { label: label + dayPart(p.day, today, da) + time, ops: made.action.ops! } : { why: `the sets could not be placed (${made.why})` };
 }
 
 /** What was lifted, as the receipt says it: "80 kg × 8". */
@@ -228,7 +230,7 @@ export function checkOwnLog(p: OwnLog | OwnLocal, c: LogCtx, today: string, dayS
     case 'log_sleep': {
       // what he says wins over the watch, whose own record stays as it is (src/health/sleep.ts)
       const made = logSleep(c, { ...p, day: p.day === today ? undefined : p.day });
-      return made.ok ? { label: `${da ? 'loggede søvn' : 'logged sleep'} ${sleepWords(c, p.minutes)}${dayPart(p.day, today, da)}`, ops: made.action.ops! }
+      return made.ok ? { label: `${da ? 'loggede' : 'logged'} ${[[p.minutes - (p.napMin ?? 0), da ? 'søvn' : 'sleep'], [p.napMin ?? 0, da ? 'lur' : 'nap']].flatMap(([n, what]) => (n ? [`${what} ${sleepWords(c, n as number)}`] : [])).join(' + ')}${dayPart(p.day, today, da)}`, ops: made.action.ops! }
         : { why: made.why === 'same' ? 'that sleep is already logged' : `the sleep could not be saved (${made.why})` };
     }
     case 'delete_entry': {
