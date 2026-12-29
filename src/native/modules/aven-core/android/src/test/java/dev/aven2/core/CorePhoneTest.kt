@@ -672,7 +672,7 @@ class CorePhoneTest {
     pass(30_000); lock(); assertLockedCard("Rest 01:30 · Bench press", "Done", "+30", "Skip")
     tap(shown()!!, "Skip"); assertLockedCard("Bench press", "Done")
     tap(shown()!!, "Done"); tap(shown()!!, "Skip"); tap(shown()!!, "Done"); tap(shown()!!, "Skip"); assertLockedCard("Cable row", "Done"); assertEquals("Set 1 · 70 kg × 10", folded(shown()!!)[1])
-    tap(shown()!!, "Done"); assertEquals("nothing left to do from here", "Every set is done", title(shown()!!))
+    tap(shown()!!, "Done"); assertLockedCard("Every set is done", "Finish")
     s.destroy()
   }
 
@@ -854,6 +854,17 @@ class CorePhoneTest {
     assertEquals(600_000L, untilAlarm()); wake()
     assertEquals("Every set is done", title(alert()!!)); assertEquals("Finish the workout?", text(alert()!!)); assertEquals(listOf("Finish"), labels(alert()!!)); assertEquals(0, alarms().size)
     s.destroy()
+  }
+
+  @Test fun `the last set done, the workout's own card has Finish at once, on the locked phone in sight, and a bounce of Done isn't one`() {
+    adopt(sets = JSONArray().put(set("s1", "x0", "Bench press"))); val s = service(); lock(); tap(shown()!!, "Done")
+    assertEquals(listOf("Finish"), labels(shown()!!)); assertLockedCard("Every set is done", "Finish")
+    tap(shown()!!, "Finish"); assertEquals("a second after the last Done", "running", state().getString("status"))
+    pass(3_000); tap(shown()!!, "Finish"); assertEquals("finished", state().getString("status")); assertNull(alert()); assertEquals(0, alarms().size)
+    s.destroy()
+    // and the next workout has its own card and its own first set
+    adopt("w2"); val t = service(); assertEquals("Bench press", title(shown()!!)); assertTrue("Done" in labels(shown()!!))
+    t.destroy()
   }
 
   @Test fun `paused, it leaves him alone`() {

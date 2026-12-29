@@ -94,6 +94,13 @@ describe('progression (ported from old Aven suggestProgression)', () => {
     expect(suggest(bench(), performances(g.all(), 'bench-press'), { min: 8, max: 12 }).sets[0]).toEqual({ reps: 8, kg: 82.5 });
   });
 
+  it('the reason has the reps he really did, not the top of the range (OnePlus, 29 Dec: "set 1 hit 10", and it was 12)', async () => {
+    const g = await gym(), aim = (id: string) => suggest(exerciseInfo(id, []), performances(g.all(), id), { min: 6, max: 10 });
+    await g.workout({ ex: { 'pull-up': [[10, 12], [10, 9]], 'bench-press': [[80, 11], [80, 10]] } });
+    expect(aim('pull-up')).toMatchObject({ kind: 'add-weight', sets: [{ reps: 6, kg: 12.5 }, {}], from: { kg: 10, reps: 12 } });
+    expect(aim('bench-press')).toMatchObject({ kind: 'add-weight', sets: [{ reps: 6, kg: 82.5 }, {}], from: { kg: 80, reps: 11 } });
+  });
+
   it('says so when it goes by an earlier workout because the last one was cut short', async () => {
     const g = await gym(), aim = (id = 'bench-press') => suggest(exerciseInfo(id, []), performances(g.all(), id), { min: 8, max: 12 });
     await g.workout({ ex: { 'bench-press': [[80, 12], [80, 12], [80, 12]] } });
