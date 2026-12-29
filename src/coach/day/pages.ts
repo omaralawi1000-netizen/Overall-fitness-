@@ -19,7 +19,8 @@ export interface Answer { pages: Written[]; quiet: boolean; notebook: string[] }
 /** One page, its hours counted from the day's midnight (01:30 at night is 25.5). `rests`: what its figures were when it was written. */
 export interface Page { id: string; from: number; to: number; until?: (typeof UNTIL)[number]; line: string; more: string; number?: string; button?: (typeof BUTTONS)[number]; top?: WidgetKey; about: string; why: string; rests: Record<string, string> }
 
-export const LINE = 75, MORE = 45, MOST = 5, BOOK = 8;
+/** `LINE`: two rows on the phone, drawn and looked at (29 Dec): seventy-five was three. */
+export const LINE = 56, MORE = 45, MOST = 5, BOOK = 8;
 
 // ── figures by name ──────────────────────────────────────
 

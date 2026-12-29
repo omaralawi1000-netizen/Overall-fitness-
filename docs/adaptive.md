@@ -23,12 +23,12 @@ That's what I want the coach to decide that day." How the app learns from him is
 asks for; food and weight; the calendar, if he allowed it; what it said the last days and what the app saw after; his no's; its own notebook. **And it can look further back itself**, with the
 same look into his log as in a talk (`src/coach/look-back.ts`), three times a thought at most.
 
-**Gives:** one to five pages: from, to, until what · the line (75 characters, two lines on the phone) · what a tap gives (often nothing) · which number · which button · another widget on top,
+**Gives:** one to five pages: from, to, until what · the line (56 characters, two rows on the phone; the tests below were written with 75, and drawn that was three rows) · what a tap gives (often nothing) · which number · which button · another widget on top,
 if the line is about it · what it is about · why. Between the pages Home shows the numbers without words. No words at all is said on purpose (`quiet`), so it never looks like a failure.
 
 **The words are the Coach's, the figures the app's.** Each fact has a name, and the Coach writes "{slept} asleep, a good one"; the app puts the figure in when it shows. So a wrong figure can't
 be written, and what moves (calories left, steps) is right when he opens. Looking for wrong figures afterwards, as planned first, caught 6 of 216. A figure the Coach writes itself, a name that
-doesn't exist, a line that is too long or a page that runs past the next workout sends the answer back once, with what is wrong; what still fails is left out.
+doesn't exist, a line longer than two rows or a page that runs past the next workout sends the answer back once, with what is wrong; what still fails is left out.
 
 ## When it thinks
 | When | Why |
@@ -133,7 +133,7 @@ the price are untried. Days, answers and verdicts: `aven2/adaptive-2026-12-29/` 
 ## How others do it
 - **Oura** picks what stands first through the day, by goals and what changed ([Oura](https://ouraring.com/blog/new-oura-app-experience/)). The closest to this.
 - **Samsung's Now Brief** is what to stay away from: "even my Galaxy S26 Ultra can't make Now Brief look useful" ([SammyFans](https://www.sammyfans.com/2026/03/22/even-my-galaxy-s26-ultra-cant-make-now-brief-look-useful/amp/)). It fills a fixed set of cards every day, whether there is something to say or not.
-- **Google's health coach** got called wordy, and more so the more it knew ([Pulse](https://www.pulse.bot/wellness/news/google-healths-ai-coach-falls-short-of-replacing-personal-trainers-c50d721a-1c28-4296-9486-db6753cbb39f/)). Hence 75 characters and silence.
+- **Google's health coach** got called wordy, and more so the more it knew ([Pulse](https://www.pulse.bot/wellness/news/google-healths-ai-coach-falls-short-of-replacing-personal-trainers-c50d721a-1c28-4296-9486-db6753cbb39f/)). Hence two rows and silence.
 - **Microsoft's menus that rearranged themselves** felt random, and most customers turned them off; "unless it does a perfect job", it is "usually worse than no customization at all"
   ([Jensen Harris](https://learn.microsoft.com/en-us/archive/blogs/jensenh/combating-the-perception-of-bloat-why-the-ui-part-3-2)). Hence two that trade and the rest still.
 

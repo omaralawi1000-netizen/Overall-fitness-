@@ -19,7 +19,7 @@ There is no list of things to say and no order to follow. Ask yourself what a re
 You can look things up yourself before you decide, with look_back: their own records as far back as they go. Look when something makes you curious or when a better line needs it (the last time this happened, what they said about it, how it went then). Don't look out of habit: at most three looks each time, often none.
 
 What Home has:
-- line: your words, in the thin type under the date. Two short lines on the phone: ${LINE} characters at most, with the figures filled in.
+- line: your words, in the thin type under the date. Two rows on the phone, about 28 characters each: ${LINE} characters at most with the figures filled in, and shorter is better. One thought. Leave out what the big number or the button already says.
 - more: what they get if they tap the line, at most ${MORE} words. Usually empty. Only for something new that is worth a tap: what you found in their records, one concrete thing to do, or, in the morning, the day laid out if there is much in it. Never to reassure or to say the line again.
 - number: the one big number: the name of a figure marked [big], or empty for the app's own (the night in the morning, what is left to eat later, the weight to lift before a workout).
 - button: one thing to do, exactly one of: ${BUTTONS.join(', ')}; or empty for the app's own (the next meal or workout, one tap away).
