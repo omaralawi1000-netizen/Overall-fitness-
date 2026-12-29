@@ -5,6 +5,7 @@
  */
 import { CATALOG, type CatalogExercise } from '../data/exercises';
 import { KG_PER_LB, M_PER_MI } from '../units';
+import { negativeAmount, validSet } from './set';
 import { fold, tokens } from './words';
 
 export interface WorkoutSet { kg?: number; reps?: number; durationSec?: number; distanceM?: number; entered?: { value: number; unit: 'lb' } }
@@ -59,14 +60,17 @@ const load = (v: number, u?: string): { kg: number; entered?: { value: number; u
   u && /^(lb|pound)/.test(u) ? { kg: Math.round(v * KG_PER_LB * 100) / 100, entered: { value: v, unit: 'lb' } } : { kg: v };
 
 /** One spoken segment as an exercise query and sets. Conservative: anything unclear stays unset. */
-export function parseWorkoutSegment(seg: string): WorkoutRow | null {
+function workoutSegment(seg: string): WorkoutRow | 'range' | null {
+  if (negativeAmount.test(seg)) return 'range';
   const s = normaliseNumbers(seg);
   let rest = s;
   const sets: WorkoutSet[] = [];
   // "3 sets of 8 at 80 kg"
   let m = rest.match(new RegExp(`(\\d+)\\s*(?:sets?|saet|sæt)\\s*(?:of|a|af)?\\s*(\\d+)\\s*(?:reps?|gange|gentagelser)?\\s*(?:at|with|@|med|paa|på)\\s*(\\d+(?:\\.\\d+)?)\\s*(${UNIT})?`));
   if (m) {
-    for (let i = 0; i < Math.min(Number(m[1]), MAX_SETS); i++) sets.push({ ...load(Number(m[3]), m[4]), reps: Number(m[2]) });
+    const times = Number(m[1]);
+    if (times < 1 || times > MAX_SETS) return 'range';
+    for (let i = 0; i < times; i++) sets.push({ ...load(Number(m[3]), m[4]), reps: Number(m[2]) });
     rest = rest.replace(m[0], ' ');
   }
   // "80 kg 8 reps" / "80 kg and 8 reps" / "8 reps of 80 kg": both labelled, so nothing is ambiguous
@@ -81,7 +85,8 @@ export function parseWorkoutSegment(seg: string): WorkoutRow | null {
     // "80 x 8" with no unit cannot say which is the weight (3-term "80 x 8 x 3" is weight x reps x sets)
     if (m && !m[2] && !m[4] && /\d\s*(?:x|by)\s*\d/.test(m[0])) m = null;
     if (m) {
-      const times = m[4] ? Math.min(Number(m[4]), MAX_SETS) : 1;
+      const times = m[4] ? Number(m[4]) : 1;
+      if (times < 1 || times > MAX_SETS) return 'range';
       for (let i = 0; i < times; i++) sets.push({ ...load(Number(m[1]), m[2]), reps: Number(m[3]) });
       rest = rest.replace(m[0], ' ');
       // "80 for 8, 8 and 6": bare numbers are more reps, unless a new set starts ("and 60 for 10")
@@ -137,60 +142,83 @@ export function parseWorkoutSegment(seg: string): WorkoutRow | null {
   if (/\d/.test(words)) return null;
   const query = words.replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
   if (!sets.length) return null; // an exercise with no sets is not a workout phrase
+  if (sets.some((set) => !validSet(set) || set.distanceM === 0 || set.durationSec === 0)) return 'range';
   return { raw: seg, query, sets }; // sets with no exercise ("80 for 7" after "bench 80 for 8, then") belong to the one before
 }
 
-export function parseWorkoutText(text: string): { rows: WorkoutRow[]; unread: string[] } {
+export function parseWorkoutSegment(seg: string): WorkoutRow | null {
+  const result = workoutSegment(seg);
+  return result === 'range' ? null : result;
+}
+
+export function parseWorkoutText(text: string): { rows: WorkoutRow[]; unread: string[]; outOfRange?: true } {
   const rows: WorkoutRow[] = [];
   const unread: string[] = [];
+  let outOfRange = false;
   for (const seg of splitExerciseSegments(text)) {
-    const r = parseWorkoutSegment(seg);
+    const r = workoutSegment(seg);
+    if (r === 'range') { outOfRange = true; unread.push(seg); continue; }
     if (r && !r.query) {
       // sets with no exercise name carry on from the exercise just before; with none before, they are not read
       const prev = rows[rows.length - 1];
       if (prev) { addSets(prev.sets, r.sets); prev.raw = `${prev.raw}; ${r.raw}`; } else unread.push(seg);
     } else if (r) rows.push(r); else unread.push(seg);
   }
-  return { rows, unread };
+  return { rows, unread, ...(outOfRange ? { outOfRange: true as const } : {}) };
 }
 
 // What people call a lift at the gym → its name in the catalog (folded). Scored a little above a plain tie.
 const LIFT_ALIASES: Record<string, string> = {
   bench: 'barbell bench press', 'bench press': 'barbell bench press', baenkpres: 'barbell bench press', baenk: 'barbell bench press', 'flat bench': 'barbell bench press',
   rdl: 'romanian deadlift', rdls: 'romanian deadlift', 'romanian deadlifts': 'romanian deadlift', 'rumaensk dodloft': 'romanian deadlift',
-  'pull up': 'pull-up', 'pull ups': 'pull-up', pullup: 'pull-up', pullups: 'pull-up', 'pull-ups': 'pull-up', pullop: 'pull-up', pullops: 'pull-up',
+  'pull up': 'pull-up', 'pull ups': 'pull-up', pullup: 'pull-up', pullups: 'pull-up', 'pull-ups': 'pull-up', pullop: 'pull-up', pullops: 'pull-up', kropshaevning: 'pull-up', kropshaevninger: 'pull-up',
   'chin up': 'chin-up', 'chin ups': 'chin-up', chinup: 'chin-up', chinups: 'chin-up', 'chin-ups': 'chin-up',
   squat: 'back squat', squats: 'back squat', 'barbell squat': 'back squat', knaeboj: 'back squat',
   ohp: 'overhead press', 'military press': 'overhead press', 'shoulder press': 'overhead press', skulderpres: 'overhead press',
   row: 'barbell row', rows: 'barbell row', 'bent over row': 'barbell row', 'bent over rows': 'barbell row', roning: 'barbell row',
   curl: 'barbell curl', curls: 'barbell curl', 'bicep curl': 'barbell curl', 'bicep curls': 'barbell curl', 'biceps curl': 'barbell curl', 'biceps curls': 'barbell curl',
+  'dumbbell row': 'one arm dumbbell row', 'dumbbell rows': 'one arm dumbbell row', 'dumbbell squat': 'goblet squat', 'dumbbell squats': 'goblet squat', 'dumbbell lunge': 'walking lunge', 'dumbbell lunges': 'walking lunge', 'dumbbell rdl': 'romanian deadlift', 'dumbbell rdls': 'romanian deadlift', 'dumbbell deadlift': 'romanian deadlift', 'dumbbell deadlifts': 'romanian deadlift',
+  'baenkpres med handvaegte': 'dumbbell bench press', handvaegtsbaenkpres: 'dumbbell bench press', 'skulderpres med handvaegte': 'dumbbell shoulder press', 'knaeboj med handvaegte': 'goblet squat', 'roning med handvaegt': 'one arm dumbbell row', 'roning med handvaegte': 'one arm dumbbell row',
   'skull crusher': 'skullcrusher', 'skull crushers': 'skullcrusher', skullcrushers: 'skullcrusher',
   ran: 'run', running: 'run', jog: 'run', jogged: 'run', jogging: 'run', lob: 'run', walked: 'walk', gaatur: 'walk', 'went for a run': 'run',
-  'push up': 'push-up', 'push ups': 'push-up', pushup: 'push-up', pushups: 'push-up', 'press ups': 'push-up', armbojning: 'push-up', armbojninger: 'push-up',
+  'push up': 'push-up', 'push ups': 'push-up', pushup: 'push-up', pushups: 'push-up', 'press ups': 'push-up', armbojning: 'push-up', armbojninger: 'push-up', armstraekning: 'push-up', armstraekninger: 'push-up',
   cycled: 'cycling', biked: 'cycling', cycling: 'cycling', 'bike ride': 'cycling', rowed: 'rowing machine', rowing: 'rowing machine',
   dodloft: 'deadlift', 'dead lift': 'deadlift', deadlifts: 'deadlift',
 };
-const aliasOf = (q: string) => LIFT_ALIASES[fold(q).replace(/\s+/g, ' ').trim()];
 const isBarbell = (e: CatalogExercise) => e.equipment[0] === 'barbell';
+/** "dumbbell Romanian deadlift": the gear is said, and the lift is one the catalog has for that gear too. Folded, as `tokens` gives them. */
+const GEAR_SAID: Record<string, string> = { barbell: 'barbell', stang: 'barbell', vaegtstang: 'barbell', dumbbell: 'dumbbell', handvaegt: 'dumbbell', handvaegte: 'dumbbell', kettlebell: 'kettlebell', cable: 'cable', kabel: 'cable', machine: 'machine', maskine: 'machine', smith: 'smith', band: 'band', elastik: 'band' };
+
+/** A name's folded form and its words, worked out once: every exercise is looked at for every line somebody writes, and on a phone
+ * that was seconds of folding for one sentence (GitHub's phone, 28 Dec: a sore shoulder in the first talk). */
+const NAMES = new Map<string, { folded: string; words: string[] }>();
+const named = (name: string) => { let n = NAMES.get(name); if (!n) NAMES.set(name, n = { folded: fold(name), words: tokens(name) }); return n; };
 
 export interface ExerciseMatch { exercise: CatalogExercise; score: number }
 
 export function matchExercises(query: string, pool: CatalogExercise[] = CATALOG, limit = 5): ExerciseMatch[] {
+  // the short forms people write: "db bench"
+  query = query.replace(/\bdbs?\b/giu, 'dumbbell').replace(/\bbb\b/giu, 'barbell');
   const q = tokens(query);
-  if (!q.length) return [];
-  const alias = aliasOf(query);
+  if (!q.length || !pool.length) return [];
+  const foldedQuery = fold(query);
+  const alias = LIFT_ALIASES[foldedQuery];
+  const foldedAlias = alias && fold(alias);
   // "ups" is "up" ("pull-ups" said, "Pull-up" in the catalog)
   const same = (x: string, t: string) => x === t || `${x}s` === t || `${t}s` === x;
   const out: ExerciseMatch[] = [];
   for (const exercise of pool) {
-    let best = alias && fold(exercise.name) === fold(alias) ? 0.86 : 0;
+    let best = foldedAlias && named(exercise.name).folded === foldedAlias ? 0.86 : 0;
+    const bare = q.filter((t) => !(GEAR_SAID[t] && (exercise.equipment as string[]).includes(GEAR_SAID[t])));
     for (const n of [exercise.name, exercise.nameDa ?? '', ...(exercise.aka ?? [])]) {
       if (!n) continue;
-      const nt = tokens(n);
-      if (fold(n) === fold(query)) best = Math.max(best, 1);
+      const { folded, words: nt } = named(n);
+      if (folded === foldedQuery) best = Math.max(best, 1);
       else if (q.every((t) => nt.some((x) => same(x, t)))) best = Math.max(best, 0.85 - Math.min(0.3, (nt.length - q.length) * 0.05));
+      // the whole name beside its gear is that lift; a part of it ("dumbbell lunge": walking, reverse or lateral) is only close
+      else if (bare.length && bare.length < q.length && bare.every((t) => nt.some((x) => same(x, t)))) best = Math.max(best, bare.length === nt.length ? 0.6 : 0.5);
       else {
-        const hit = q.filter((t) => nt.some((x) => x.startsWith(t) || t.startsWith(x))).length;
+        const hit = q.filter((t) => nt.some((x) => x.startsWith(t) || (x.length > 2 && t.startsWith(x)))).length;
         if (hit) best = Math.max(best, (hit / q.length) * 0.55);
       }
     }

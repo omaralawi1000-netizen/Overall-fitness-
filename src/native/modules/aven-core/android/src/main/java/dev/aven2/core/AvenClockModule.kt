@@ -1,0 +1,30 @@
+package dev.aven2.core
+
+import android.content.Intent
+import android.provider.AlarmClock
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+/**
+ * The phone's own alarm clock, for the home's evening: when it rings next, setting an alarm in one tap, and opening its
+ * list. Android has no sure way to take an alarm away again (ACTION_DISMISS_ALARM is up to each clock app), so the app
+ * never says it can: changing one is done in the clock itself.
+ */
+class AvenClockModule : Module() {
+  override fun definition() = ModuleDefinition {
+    Name("AvenClock")
+    /** ms since 1970, or null. */
+    Function("nextAlarm") { appContext.reactContext?.let(AlarmTrip::next)?.toDouble() }
+    Function("setAlarm") { hour: Int, minute: Int ->
+      val a = appContext.currentActivity; val ask = AlarmTrip.asking(hour, minute)
+      if (a == null) open(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      else if (ask.resolveActivity(a.packageManager) == null) false
+      else try { a.startActivity(Intent(a, AlarmTrip::class.java).putExtra("h", hour).putExtra("m", minute).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)); true } catch (_: RuntimeException) { false }
+    }
+    Function("showAlarms") { open(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+  }
+
+  /** False when no clock app takes it. */
+  private fun open(intent: Intent): Boolean =
+    try { appContext.reactContext?.startActivity(intent) != null } catch (_: RuntimeException) { false }
+}

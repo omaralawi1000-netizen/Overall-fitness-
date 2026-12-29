@@ -350,7 +350,8 @@ export const CORPUS: Row[] = [
   n('eight eighty', { nolog: true }),
   n('half a glass of water', { water: 125 }),
   n('halvt glas vand', { water: 125 }),
-  n('a big glass of water', { nolog: true }),
+  n('a big glass of water', { water: 400 }), // a plain glass counts as 250; the answer says what it counted (27 Dec)
+  n('two small glasses of water', { water: 400 }),
   n('i drank 3 glasses of water today', { water: 750 }),
   n('jeg har drukket 3 glas vand i dag', { water: 750 }),
   n('300 ml water', { water: 300 }),

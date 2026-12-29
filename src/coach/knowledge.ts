@@ -71,7 +71,7 @@ export const KNOWLEDGE: Guideline[] = [
       'Adults (18–60) need 7 or more hours of sleep a night, regularly.',
       'Teenagers (13–18) need 8–10 hours per 24 hours.',
       'Aven rule: before adding sessions or sets, count the whole week, sport practice included, and look at sleep and whether lifts are still moving. During a cut, recover first and add last.',
-      'Aven rule: sharp pain, pain that changes how you move, swelling or pain that lasts: stop that exercise and see a doctor or physiotherapist. Chest pain, fainting or trouble breathing: stop and get medical help now.',
+      'Exercise selection, range of motion and loading can be adjusted to what the person tolerates. A sudden change in function calls for different judgment from familiar post-training soreness.',
     ],
     sources: [
       { title: 'Watson et al.: Recommended amount of sleep for a healthy adult, AASM/SRS consensus (J Clin Sleep Med 11:591)', year: 2015, url: 'https://aasm.org/aasm-and-srs-publish-new-sleep-duration-consensus-statement/' },
@@ -88,7 +88,7 @@ export const KNOWLEDGE: Guideline[] = [
       'Strength: heavy loads (around 80% of your one-rep max) for 2–3 sets per exercise.',
       'Muscle size: roughly 10 hard sets per muscle group a week.',
       'Training to failure, machines versus free weights and complex periodisation make little difference for most healthy adults; pick what you enjoy and will keep doing.',
-      'Aven rule: progress with double progression. When every set reaches the top of the rep range, add the smallest step (usually 2.5 kg) next time.',
+      'Aven rule: progress with double progression. One more rep than last time; when the first set reaches the top of the rep range and no set falls below it, add the smallest step (usually 2.5 kg) next time. Stuck for about four workouts: a step more weight for fewer reps. One bad day never lowers the target.',
     ],
     sources: [ACSM_2026, { title: 'Spiering et al.: Maintaining physical performance, the minimal dose of exercise needed to preserve endurance and strength over time (J Strength Cond Res 35:1449)', year: 2021, url: 'https://pubmed.ncbi.nlm.nih.gov/33629972/' }],
     checked: '2026-12-01',

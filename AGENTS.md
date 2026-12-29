@@ -37,6 +37,8 @@ action). New features, new screens and look changes still need his yes. Tell him
 ## GPT as the outside check (Omar, 10 Dec)
 "You can run GPT now. Measure always run it on Astra High. And you can always discuss it with Claude and everything like
 that on how things are done." Every GPT run (reviews, judging, measuring) uses `gpt-6.2-astra` at high reasoning effort.
+GPT runs only through the CLI on his PC (his subscription), never his OpenAI API key (Omar, 25 Dec: "I meant to use the CLI").
+No test that costs money on any API, OpenAI or Anthropic, before he has said yes to that run himself.
 When Codex is at its usage limit, a clean GPT review of the PR's last commit stands in for Codex in the merge rule above.
 GPT and Claude may discuss how things are done; say who said what, and tell Omar where they disagree.
 

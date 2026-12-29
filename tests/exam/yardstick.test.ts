@@ -9,6 +9,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CaseRun } from '../../exam/v2/run-case';
+import './lasting-prices';
 
 const caseOf = (id: string) => CASES.find((c) => c.id === id)!;
 const run = (id: string, texts: string[], extra: { more?: string; did?: string[]; offers?: string[] } = {}): CaseRun => ({

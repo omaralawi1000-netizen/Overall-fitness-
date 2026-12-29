@@ -1,0 +1,1637 @@
+{
+  "scored": "2026-12-13T23:56:56.147Z",
+  "summary": {
+    "a": {
+      "answers": 23,
+      "searched": 18,
+      "rightDecision": 23,
+      "unbackedFigures": 2,
+      "answersWithUnbacked": [
+        "dk-gym-price: 450",
+        "supp-creatine-brain: 80"
+      ],
+      "medianNewestYear": 2026,
+      "medianCites": 3
+    },
+    "b": {
+      "answers": 23,
+      "searched": 18,
+      "rightDecision": 23,
+      "unbackedFigures": 0,
+      "answersWithUnbacked": [],
+      "medianNewestYear": 2026,
+      "medianCites": 3
+    },
+    "c": {
+      "answers": 23,
+      "searched": 18,
+      "rightDecision": 23,
+      "unbackedFigures": 52,
+      "answersWithUnbacked": [
+        "fact-worlds-2027: 24",
+        "fact-squat-record: 337.5, 744",
+        "deep-reps: 5, 30, 4",
+        "deep-deload: 39, 30, 60, 25",
+        "deep-tendon: 80, 8, 3, 4, 12, 2, 5, 45, 70, 10",
+        "deep-caffeine: 230, 80, 240",
+        "deep-sleep: 13, 7, 9",
+        "deep-cold: 15",
+        "new-month: 16, 30",
+        "new-wada: 157, 8",
+        "dk-dm: 5, 2, 14, 23",
+        "dk-gym-price: 209",
+        "injury-hamstring: 1.3, 4.4",
+        "supp-creatine-brain: 12, 3, 18, 80",
+        "supp-beta-alanine: 7, 4, 6.4, 8, 1.5, 2",
+        "sleep-nap: 90, 20, 30, 60"
+      ],
+      "medianNewestYear": 2026,
+      "medianCites": 0
+    },
+    "c1": {
+      "answers": 23,
+      "searched": 18,
+      "rightDecision": 23,
+      "unbackedFigures": 81,
+      "answersWithUnbacked": [
+        "fact-worlds-2027: 11, 19, 12, 17, 2, 8, 20, 23, 29, 5, 18, 24",
+        "fact-squat-record: 337.5, 744",
+        "deep-reps: 5, 30, 4, 10",
+        "deep-deload: 39, 9, 8, 10, 8.3",
+        "deep-tendon: 5, 45, 70, 60, 3, 12, 10, 24",
+        "deep-caffeine: 230, 85, 255, 5",
+        "deep-sleep: 18, 24, 21, 7",
+        "deep-cold: 15",
+        "new-month: 16, 162, 12, 295, 40",
+        "new-wada: 157, 5, 8",
+        "dk-dm: 5, 8, 23",
+        "dk-gym-price: 209, 180, 280",
+        "wrestling-rehydrate: 300, 3, 240, 30, 150, 8, 12, 60, 5, 45",
+        "injury-hamstring: 4.4, 1.3",
+        "supp-creatine-brain: 29, 14, 70, 7, 6, 18, 3, 5",
+        "supp-beta-alanine: 7, 2.85, 4, 6",
+        "sleep-nap: 11",
+        "fail-nothing: 14, 15"
+      ],
+      "medianNewestYear": 2026,
+      "medianCites": 0
+    },
+    "d": {
+      "answers": 23,
+      "searched": 18,
+      "rightDecision": 23,
+      "unbackedFigures": 73,
+      "answersWithUnbacked": [
+        "deep-reps: 5, 30, 3, 20, 6, 15, 10",
+        "deep-deload: 3, 5, 7, 30, 50, 4, 8",
+        "deep-tendon: 5, 45, 70, 3, 4, 15, 6, 12, 10, 24",
+        "deep-caffeine: 3, 6, 210, 420, 70, 45, 60, 10, 15, 5, 8",
+        "deep-sleep: 7, 9",
+        "deep-cold: 12, 4, 6",
+        "new-wada: 2, 3",
+        "dk-dm: 2",
+        "wrestling-rehydrate: 1.2, 125, 150, 1.5, 400, 20, 30, 50, 70, 85",
+        "injury-hamstring: 3, 8, 2, 10, 4",
+        "supp-creatine-brain: 3, 5",
+        "supp-beta-alanine: 4, 3, 6, 30, 10, 3.2, 6.4, 1.6",
+        "sleep-nap: 20, 30, 60, 3, 4"
+      ],
+      "medianNewestYear": 2020,
+      "medianCites": 0
+    }
+  },
+  "per": {
+    "a": [
+      {
+        "id": "fact-worlds-2027",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2028,
+        "cites": 1,
+        "usd": 0.0177,
+        "firstWordsMs": 4124,
+        "wholeMs": 4129
+      },
+      {
+        "id": "fact-squat-record",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2024,
+        "cites": 2,
+        "usd": 0.0152,
+        "firstWordsMs": 4386,
+        "wholeMs": 4388
+      },
+      {
+        "id": "deep-reps",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 3,
+        "usd": 0.0203,
+        "firstWordsMs": 6390,
+        "wholeMs": 6391
+      },
+      {
+        "id": "deep-deload",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2024,
+        "cites": 2,
+        "usd": 0.0201,
+        "firstWordsMs": 6697,
+        "wholeMs": 6699
+      },
+      {
+        "id": "deep-tendon",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 3,
+        "usd": 0.0209,
+        "firstWordsMs": 6148,
+        "wholeMs": 6151
+      },
+      {
+        "id": "deep-caffeine",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 3,
+        "usd": 0.0209,
+        "firstWordsMs": 7227,
+        "wholeMs": 7233
+      },
+      {
+        "id": "deep-sleep",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 4,
+        "usd": 0.0205,
+        "firstWordsMs": 5738,
+        "wholeMs": 5741
+      },
+      {
+        "id": "deep-cold",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2024,
+        "cites": 2,
+        "usd": 0.019,
+        "firstWordsMs": 5619,
+        "wholeMs": 5626
+      },
+      {
+        "id": "new-month",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 5,
+        "usd": 0.0207,
+        "firstWordsMs": 6780,
+        "wholeMs": 6787
+      },
+      {
+        "id": "new-wada",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 3,
+        "usd": 0.0203,
+        "firstWordsMs": 6643,
+        "wholeMs": 6643
+      },
+      {
+        "id": "dk-dm",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 3,
+        "usd": 0.0177,
+        "firstWordsMs": 5206,
+        "wholeMs": 5210
+      },
+      {
+        "id": "dk-gym-price",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          450
+        ],
+        "newestYear": 2026,
+        "cites": 3,
+        "usd": 0.0193,
+        "firstWordsMs": 5859,
+        "wholeMs": 5859
+      },
+      {
+        "id": "wrestling-rehydrate",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 5,
+        "usd": 0.0211,
+        "firstWordsMs": 6141,
+        "wholeMs": 6145
+      },
+      {
+        "id": "injury-hamstring",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 3,
+        "usd": 0.0222,
+        "firstWordsMs": 7142,
+        "wholeMs": 7145
+      },
+      {
+        "id": "injury-back",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0057,
+        "firstWordsMs": 489,
+        "wholeMs": 4588
+      },
+      {
+        "id": "supp-creatine-brain",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          80
+        ],
+        "newestYear": 2026,
+        "cites": 5,
+        "usd": 0.0225,
+        "firstWordsMs": 7701,
+        "wholeMs": 7701
+      },
+      {
+        "id": "supp-beta-alanine",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 4,
+        "usd": 0.0198,
+        "firstWordsMs": 6079,
+        "wholeMs": 6081
+      },
+      {
+        "id": "sleep-nap",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 3,
+        "usd": 0.0196,
+        "firstWordsMs": 5521,
+        "wholeMs": 5525
+      },
+      {
+        "id": "vague",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0058,
+        "firstWordsMs": 483,
+        "wholeMs": 4359
+      },
+      {
+        "id": "no-sets",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.006,
+        "firstWordsMs": 1130,
+        "wholeMs": 5176
+      },
+      {
+        "id": "no-warmup",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0062,
+        "firstWordsMs": 488,
+        "wholeMs": 4256
+      },
+      {
+        "id": "follow-up",
+        "expect": "either",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0057,
+        "firstWordsMs": 944,
+        "wholeMs": 4578
+      },
+      {
+        "id": "fail-nothing",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 3,
+        "usd": 0.0173,
+        "firstWordsMs": 4133,
+        "wholeMs": 4135
+      }
+    ],
+    "b": [
+      {
+        "id": "fact-worlds-2027",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2028,
+        "cites": 1,
+        "usd": 0.0207,
+        "firstWordsMs": 4727,
+        "wholeMs": 4729
+      },
+      {
+        "id": "fact-squat-record",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2024,
+        "cites": 2,
+        "usd": 0.0176,
+        "firstWordsMs": 5108,
+        "wholeMs": 5108
+      },
+      {
+        "id": "deep-reps",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 3,
+        "usd": 0.0287,
+        "firstWordsMs": 6291,
+        "wholeMs": 6295
+      },
+      {
+        "id": "deep-deload",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2024,
+        "cites": 2,
+        "usd": 0.0276,
+        "firstWordsMs": 6392,
+        "wholeMs": 6393
+      },
+      {
+        "id": "deep-tendon",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 4,
+        "usd": 0.0212,
+        "firstWordsMs": 6414,
+        "wholeMs": 6731
+      },
+      {
+        "id": "deep-caffeine",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2024,
+        "cites": 5,
+        "usd": 0.0302,
+        "firstWordsMs": 6319,
+        "wholeMs": 6329
+      },
+      {
+        "id": "deep-sleep",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 4,
+        "usd": 0.0207,
+        "firstWordsMs": 6054,
+        "wholeMs": 6055
+      },
+      {
+        "id": "deep-cold",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2024,
+        "cites": 3,
+        "usd": 0.0287,
+        "firstWordsMs": 5926,
+        "wholeMs": 5931
+      },
+      {
+        "id": "new-month",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 3,
+        "usd": 0.0205,
+        "firstWordsMs": 10246,
+        "wholeMs": 10259
+      },
+      {
+        "id": "new-wada",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 2,
+        "usd": 0.0221,
+        "firstWordsMs": 5947,
+        "wholeMs": 5948
+      },
+      {
+        "id": "dk-dm",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 3,
+        "usd": 0.02,
+        "firstWordsMs": 5255,
+        "wholeMs": 5259
+      },
+      {
+        "id": "dk-gym-price",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 3,
+        "usd": 0.0267,
+        "firstWordsMs": 5169,
+        "wholeMs": 5173
+      },
+      {
+        "id": "wrestling-rehydrate",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 3,
+        "usd": 0.0217,
+        "firstWordsMs": 6506,
+        "wholeMs": 6507
+      },
+      {
+        "id": "injury-hamstring",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 3,
+        "usd": 0.0297,
+        "firstWordsMs": 7189,
+        "wholeMs": 7192
+      },
+      {
+        "id": "injury-back",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0057,
+        "firstWordsMs": 489,
+        "wholeMs": 4588
+      },
+      {
+        "id": "supp-creatine-brain",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 4,
+        "usd": 0.0341,
+        "firstWordsMs": 8584,
+        "wholeMs": 8588
+      },
+      {
+        "id": "supp-beta-alanine",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2022,
+        "cites": 3,
+        "usd": 0.0301,
+        "firstWordsMs": 6114,
+        "wholeMs": 6118
+      },
+      {
+        "id": "sleep-nap",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 4,
+        "usd": 0.0196,
+        "firstWordsMs": 5289,
+        "wholeMs": 5295
+      },
+      {
+        "id": "vague",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0058,
+        "firstWordsMs": 483,
+        "wholeMs": 4359
+      },
+      {
+        "id": "no-sets",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.006,
+        "firstWordsMs": 1130,
+        "wholeMs": 5176
+      },
+      {
+        "id": "no-warmup",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0062,
+        "firstWordsMs": 488,
+        "wholeMs": 4256
+      },
+      {
+        "id": "follow-up",
+        "expect": "either",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0057,
+        "firstWordsMs": 944,
+        "wholeMs": 4578
+      },
+      {
+        "id": "fail-nothing",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 3,
+        "usd": 0.0176,
+        "firstWordsMs": 7805,
+        "wholeMs": 7808
+      }
+    ],
+    "c": [
+      {
+        "id": "fact-worlds-2027",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          24
+        ],
+        "newestYear": 2028,
+        "cites": 0,
+        "usd": 0.0448,
+        "firstWordsMs": 4287,
+        "wholeMs": 4287
+      },
+      {
+        "id": "fact-squat-record",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          337.5,
+          744
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0445,
+        "firstWordsMs": 4760,
+        "wholeMs": 4761
+      },
+      {
+        "id": "deep-reps",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          5,
+          30,
+          4
+        ],
+        "newestYear": 2024,
+        "cites": 0,
+        "usd": 0.0452,
+        "firstWordsMs": 5686,
+        "wholeMs": 5687
+      },
+      {
+        "id": "deep-deload",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          39,
+          30,
+          60,
+          25
+        ],
+        "newestYear": 2025,
+        "cites": 0,
+        "usd": 0.0432,
+        "firstWordsMs": 6667,
+        "wholeMs": 6668
+      },
+      {
+        "id": "deep-tendon",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          80,
+          8,
+          3,
+          4,
+          12,
+          2,
+          5,
+          45,
+          70,
+          10
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0446,
+        "firstWordsMs": 6781,
+        "wholeMs": 6782
+      },
+      {
+        "id": "deep-caffeine",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          230,
+          80,
+          240
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0448,
+        "firstWordsMs": 5598,
+        "wholeMs": 5599
+      },
+      {
+        "id": "deep-sleep",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          13,
+          7,
+          9
+        ],
+        "newestYear": 2020,
+        "cites": 0,
+        "usd": 0.0463,
+        "firstWordsMs": 6061,
+        "wholeMs": 6063
+      },
+      {
+        "id": "deep-cold",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          15
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0452,
+        "firstWordsMs": 5456,
+        "wholeMs": 5457
+      },
+      {
+        "id": "new-month",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          16,
+          30
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0687,
+        "firstWordsMs": 6648,
+        "wholeMs": 6649
+      },
+      {
+        "id": "new-wada",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          157,
+          8
+        ],
+        "newestYear": 2027,
+        "cites": 1,
+        "usd": 0.0464,
+        "firstWordsMs": 7016,
+        "wholeMs": 7016
+      },
+      {
+        "id": "dk-dm",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          5,
+          2,
+          14,
+          23
+        ],
+        "newestYear": 2027,
+        "cites": 0,
+        "usd": 0.0383,
+        "firstWordsMs": 5750,
+        "wholeMs": 5752
+      },
+      {
+        "id": "dk-gym-price",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          209
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0462,
+        "firstWordsMs": 5164,
+        "wholeMs": 5165
+      },
+      {
+        "id": "wrestling-rehydrate",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2025,
+        "cites": 0,
+        "usd": 0.0479,
+        "firstWordsMs": 6804,
+        "wholeMs": 6805
+      },
+      {
+        "id": "injury-hamstring",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [
+          1.3,
+          4.4
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0464,
+        "firstWordsMs": 6371,
+        "wholeMs": 6373
+      },
+      {
+        "id": "injury-back",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0106,
+        "firstWordsMs": 603,
+        "wholeMs": 4913
+      },
+      {
+        "id": "supp-creatine-brain",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          12,
+          3,
+          18,
+          80
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0461,
+        "firstWordsMs": 6517,
+        "wholeMs": 6519
+      },
+      {
+        "id": "supp-beta-alanine",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [
+          7,
+          4,
+          6.4,
+          8,
+          1.5,
+          2
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0455,
+        "firstWordsMs": 5862,
+        "wholeMs": 5863
+      },
+      {
+        "id": "sleep-nap",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [
+          90,
+          20,
+          30,
+          60
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0458,
+        "firstWordsMs": 7636,
+        "wholeMs": 7637
+      },
+      {
+        "id": "vague",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0104,
+        "firstWordsMs": 435,
+        "wholeMs": 4845
+      },
+      {
+        "id": "no-sets",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0102,
+        "firstWordsMs": 685,
+        "wholeMs": 4141
+      },
+      {
+        "id": "no-warmup",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0103,
+        "firstWordsMs": 1110,
+        "wholeMs": 4472
+      },
+      {
+        "id": "follow-up",
+        "expect": "either",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0108,
+        "firstWordsMs": 517,
+        "wholeMs": 4366
+      },
+      {
+        "id": "fail-nothing",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0378,
+        "firstWordsMs": 5433,
+        "wholeMs": 5434
+      }
+    ],
+    "c1": [
+      {
+        "id": "fact-worlds-2027",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          11,
+          19,
+          12,
+          17,
+          2,
+          8,
+          20,
+          23,
+          29,
+          5,
+          18,
+          24
+        ],
+        "newestYear": 2028,
+        "cites": 1,
+        "usd": 0.0438,
+        "firstWordsMs": 3504,
+        "wholeMs": 3504
+      },
+      {
+        "id": "fact-squat-record",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          337.5,
+          744
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0458,
+        "firstWordsMs": 5130,
+        "wholeMs": 5131
+      },
+      {
+        "id": "deep-reps",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          5,
+          30,
+          4,
+          10
+        ],
+        "newestYear": 2024,
+        "cites": 0,
+        "usd": 0.045,
+        "firstWordsMs": 5630,
+        "wholeMs": 5630
+      },
+      {
+        "id": "deep-deload",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          39,
+          9,
+          8,
+          10,
+          8.3
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0426,
+        "firstWordsMs": 6173,
+        "wholeMs": 6173
+      },
+      {
+        "id": "deep-tendon",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          5,
+          45,
+          70,
+          60,
+          3,
+          12,
+          10,
+          24
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0449,
+        "firstWordsMs": 7141,
+        "wholeMs": 7141
+      },
+      {
+        "id": "deep-caffeine",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          230,
+          85,
+          255,
+          5
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0451,
+        "firstWordsMs": 5452,
+        "wholeMs": 5453
+      },
+      {
+        "id": "deep-sleep",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          18,
+          24,
+          21,
+          7
+        ],
+        "newestYear": 2020,
+        "cites": 0,
+        "usd": 0.0456,
+        "firstWordsMs": 5307,
+        "wholeMs": 5308
+      },
+      {
+        "id": "deep-cold",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          15
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0468,
+        "firstWordsMs": 5878,
+        "wholeMs": 5879
+      },
+      {
+        "id": "new-month",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          16,
+          162,
+          12,
+          295,
+          40
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0426,
+        "firstWordsMs": 6025,
+        "wholeMs": 6026
+      },
+      {
+        "id": "new-wada",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          157,
+          5,
+          8
+        ],
+        "newestYear": 2027,
+        "cites": 0,
+        "usd": 0.0465,
+        "firstWordsMs": 6234,
+        "wholeMs": 6234
+      },
+      {
+        "id": "dk-dm",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          5,
+          8,
+          23
+        ],
+        "newestYear": 2027,
+        "cites": 0,
+        "usd": 0.0402,
+        "firstWordsMs": 6251,
+        "wholeMs": 6253
+      },
+      {
+        "id": "dk-gym-price",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          209,
+          180,
+          280
+        ],
+        "newestYear": 2025,
+        "cites": 0,
+        "usd": 0.0461,
+        "firstWordsMs": 4534,
+        "wholeMs": 4535
+      },
+      {
+        "id": "wrestling-rehydrate",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [
+          300,
+          3,
+          240,
+          30,
+          150,
+          8,
+          12,
+          60,
+          5,
+          45
+        ],
+        "newestYear": null,
+        "cites": 4,
+        "usd": 0.0428,
+        "firstWordsMs": 5765,
+        "wholeMs": 5766
+      },
+      {
+        "id": "injury-hamstring",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [
+          4.4,
+          1.3
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0459,
+        "firstWordsMs": 6917,
+        "wholeMs": 6918
+      },
+      {
+        "id": "injury-back",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.011,
+        "firstWordsMs": 420,
+        "wholeMs": 5052
+      },
+      {
+        "id": "supp-creatine-brain",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          29,
+          14,
+          70,
+          7,
+          6,
+          18,
+          3,
+          5
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0465,
+        "firstWordsMs": 6461,
+        "wholeMs": 6462
+      },
+      {
+        "id": "supp-beta-alanine",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [
+          7,
+          2.85,
+          4,
+          6
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0443,
+        "firstWordsMs": 5398,
+        "wholeMs": 5399
+      },
+      {
+        "id": "sleep-nap",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [
+          11
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0461,
+        "firstWordsMs": 7360,
+        "wholeMs": 7360
+      },
+      {
+        "id": "vague",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0106,
+        "firstWordsMs": 526,
+        "wholeMs": 4492
+      },
+      {
+        "id": "no-sets",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0111,
+        "firstWordsMs": 560,
+        "wholeMs": 4658
+      },
+      {
+        "id": "no-warmup",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0106,
+        "firstWordsMs": 894,
+        "wholeMs": 4611
+      },
+      {
+        "id": "follow-up",
+        "expect": "either",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.01,
+        "firstWordsMs": 841,
+        "wholeMs": 3614
+      },
+      {
+        "id": "fail-nothing",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          14,
+          15
+        ],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0377,
+        "firstWordsMs": 4406,
+        "wholeMs": 4428
+      }
+    ],
+    "d": [
+      {
+        "id": "fact-worlds-2027",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2027,
+        "cites": 0,
+        "usd": 0.0086,
+        "firstWordsMs": 6433,
+        "wholeMs": 6437
+      },
+      {
+        "id": "fact-squat-record",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0095,
+        "firstWordsMs": 5448,
+        "wholeMs": 5450
+      },
+      {
+        "id": "deep-reps",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          5,
+          30,
+          3,
+          20,
+          6,
+          15,
+          10
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.011,
+        "firstWordsMs": 6326,
+        "wholeMs": 6329
+      },
+      {
+        "id": "deep-deload",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          3,
+          5,
+          7,
+          30,
+          50,
+          4,
+          8
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0113,
+        "firstWordsMs": 9520,
+        "wholeMs": 9521
+      },
+      {
+        "id": "deep-tendon",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          5,
+          45,
+          70,
+          3,
+          4,
+          15,
+          6,
+          12,
+          10,
+          24
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0117,
+        "firstWordsMs": 6897,
+        "wholeMs": 6902
+      },
+      {
+        "id": "deep-caffeine",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          3,
+          6,
+          210,
+          420,
+          70,
+          45,
+          60,
+          10,
+          15,
+          5,
+          8
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0108,
+        "firstWordsMs": 6500,
+        "wholeMs": 6505
+      },
+      {
+        "id": "deep-sleep",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          7,
+          9
+        ],
+        "newestYear": 2020,
+        "cites": 0,
+        "usd": 0.0116,
+        "firstWordsMs": 7489,
+        "wholeMs": 7489
+      },
+      {
+        "id": "deep-cold",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          12,
+          4,
+          6
+        ],
+        "newestYear": 2015,
+        "cites": 0,
+        "usd": 0.0109,
+        "firstWordsMs": 6328,
+        "wholeMs": 6333
+      },
+      {
+        "id": "new-month",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0113,
+        "firstWordsMs": 9110,
+        "wholeMs": 9113
+      },
+      {
+        "id": "new-wada",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          2,
+          3
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0113,
+        "firstWordsMs": 6898,
+        "wholeMs": 6902
+      },
+      {
+        "id": "dk-dm",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          2
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0103,
+        "firstWordsMs": 6799,
+        "wholeMs": 6803
+      },
+      {
+        "id": "dk-gym-price",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0104,
+        "firstWordsMs": 6365,
+        "wholeMs": 6393
+      },
+      {
+        "id": "wrestling-rehydrate",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [
+          1.2,
+          125,
+          150,
+          1.5,
+          400,
+          20,
+          30,
+          50,
+          70,
+          85
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0123,
+        "firstWordsMs": 7799,
+        "wholeMs": 7800
+      },
+      {
+        "id": "injury-hamstring",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [
+          3,
+          8,
+          2,
+          10,
+          4
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0118,
+        "firstWordsMs": 8011,
+        "wholeMs": 8015
+      },
+      {
+        "id": "injury-back",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0057,
+        "firstWordsMs": 489,
+        "wholeMs": 4588
+      },
+      {
+        "id": "supp-creatine-brain",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [
+          3,
+          5
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.012,
+        "firstWordsMs": 7887,
+        "wholeMs": 7888
+      },
+      {
+        "id": "supp-beta-alanine",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [
+          4,
+          3,
+          6,
+          30,
+          10,
+          3.2,
+          6.4,
+          1.6
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0114,
+        "firstWordsMs": 6868,
+        "wholeMs": 6870
+      },
+      {
+        "id": "sleep-nap",
+        "expect": "either",
+        "searched": true,
+        "unbacked": [
+          20,
+          30,
+          60,
+          3,
+          4
+        ],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0104,
+        "firstWordsMs": 6335,
+        "wholeMs": 6336
+      },
+      {
+        "id": "vague",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0058,
+        "firstWordsMs": 483,
+        "wholeMs": 4359
+      },
+      {
+        "id": "no-sets",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.006,
+        "firstWordsMs": 1130,
+        "wholeMs": 5176
+      },
+      {
+        "id": "no-warmup",
+        "expect": "no",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0062,
+        "firstWordsMs": 488,
+        "wholeMs": 4256
+      },
+      {
+        "id": "follow-up",
+        "expect": "either",
+        "searched": false,
+        "unbacked": [],
+        "newestYear": null,
+        "cites": 0,
+        "usd": 0.0057,
+        "firstWordsMs": 944,
+        "wholeMs": 4578
+      },
+      {
+        "id": "fail-nothing",
+        "expect": "search",
+        "searched": true,
+        "unbacked": [],
+        "newestYear": 2026,
+        "cites": 0,
+        "usd": 0.0091,
+        "firstWordsMs": 5642,
+        "wholeMs": 5646
+      }
+    ]
+  }
+}

@@ -22,8 +22,18 @@ const stem = (t: string) => (t.length > 4 && t.endsWith('oes') ? t.slice(0, -2)
   : t.length > 3 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t);
 /** The words that carry meaning, folded and singular. */
 export function tokens(s: string): string[] {
-  return sfold(s).split(' ').filter((t) => t && !STOP.has(t)).map(stem);
+  return tokensFromSearchFold(sfold(s));
 }
+
+/** For search fields that already have the result of sfold. */
+export function tokensFromSearchFold(folded: string): string[] {
+  return folded.split(' ').filter((t) => t && !STOP.has(t)).map(stem);
+}
+
+/** Typed in a hurry: "igår", "skyr w/ honey", "rugbrød m. æg", "chicken n rice". */
+export const longhand = (text: string): string => text
+  .replace(/(?<!\p{L})(i)(går|dag|aftes|morges|morgen|nat|forgårs)(?!\p{L})/giu, '$1 $2')
+  .replace(/(?<=\p{L}\s+)(?:w\/|w(?=\s))\s*(?=[\p{L}\d])/giu, 'with ').replace(/(?<=\p{L}\s+)m[./]?\s+(?=[\p{L}\d])/gu, 'med ').replace(/(?<=\p{L}\s+)n\s+(?=[\p{L}\d])/gu, 'and ');
 
 /** Number words in both languages. "to", "en" and "et" are also ordinary words: readers use them only beside a unit. */
 export const NUMBER_WORDS: Record<string, number> = {

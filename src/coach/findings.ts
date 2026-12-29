@@ -30,20 +30,9 @@ const r10 = (n: number) => Math.round(n / 10) * 10;
 /** 7,700 kcal per kg of body weight: the same rule of thumb as the maintenance estimate, so a pace and its kcal agree */
 const KCAL_PER_KG_WEEK = 7700 / 7;
 /** below this the Coach never proposes an intake (the safety rule's floor for an adult who trains) */
-const KCAL_FLOOR = 1500;
-const LOWER_BODY = /squat|deadlift|leg press|hip thrust|lunge/i;
-
-/** the smallest sensible jump: 5 kg on a heavy squat or deadlift, else 2.5 kg */
-export function nextStep(exercise: string, kg: number): number { return LOWER_BODY.test(exercise) && kg >= 100 ? 5 : 2.5; }
-
-/** reps to aim for after the jump, from the same one-rep-max formula the lift status uses (Epley), never above the old reps */
-export function nextReps(kg: number, reps: number, step: number): number {
-  const e1rm = kg * (1 + reps / 30);
-  return Math.max(1, Math.min(reps, Math.floor((e1rm / (kg + step) - 1) * 30)));
-}
-
+export const KCAL_FLOOR = 1500;
 /** a lift is stuck (training-facts `isStuck`), unless it is going down: that is a different conversation */
-const stuck = (l: LiftFact): boolean => l.status !== 'down' && isStuck(l.best.at(-1)!.reps, l.sameInARow);
+const stuck = (l: LiftFact): boolean => !l.otherSetGain && l.status !== 'down' && isStuck(l.best.at(-1)!.reps, l.sameInARow);
 
 function stalledLifts(s: FactSheet): Finding | undefined {
   const lifts = s.training.lifts.filter(stuck).sort((a, b) => b.sameInARow - a.sameInARow).slice(0, 3);
@@ -51,10 +40,9 @@ function stalledLifts(s: FactSheet): Finding | undefined {
   const numbers: number[] = [];
   const parts = lifts.map((l) => {
     const { kg, reps } = l.best.at(-1)!;
-    const step = nextStep(l.exercise, kg);
-    const r = nextReps(kg, reps, step);
-    numbers.push(kg, reps, l.sameInARow, kg + step, r);
-    return `${l.exercise} ${kg} kg × ${reps} for ${l.sameInARow} sessions in a row, next ${kg + step} kg × ${r}`;
+    numbers.push(kg, reps, l.sameInARow);
+    if (l.next) numbers.push(l.next.kg, l.next.reps);
+    return `${l.exercise} ${kg} kg × ${reps} for ${l.sameInARow} sessions in a row${l.next ? `, next ${l.next.kg} kg × ${l.next.reps}` : ''}`;
   });
   // a current health note may touch one of these lifts: the app cannot tell which, so it says so and the model weighs it
   const hurt = s.memory.some((m) => m.topic === 'health');
@@ -69,7 +57,7 @@ function stalledLifts(s: FactSheet): Finding | undefined {
   const gained = gains.length ? ` Before ${gains.length > 1 ? 'they' : 'it'} stuck, ${gains.length > 1 ? 'they' : 'it'} went up: ${gains.join('; ')}. That is real progress.` : '';
   return {
     id: 'stalled-lifts',
-    text: `${lead}: ${parts.join('; ')}.${gained} The next weight is the next step: after a jump the reps drop first, then build back. A stuck lift is not a failure.${hurt ? ' A health note is current in MEMORY: never add weight to a lift it touches.' : ''}`,
+    text: `${lead}: ${parts.join('; ')}.${gained} The next weight and reps are what the workout itself will ask for: after a jump up the reps drop first, then build back. A stuck lift is not a failure.${hurt ? ' A health note is current in MEMORY: never add weight to a lift it touches.' : ''}`,
     when: 'asked about progress, a stuck lift, quitting, a plan or next session, or in a check-in or notice',
     numbers,
   };
@@ -92,8 +80,8 @@ function sessionsDropping(s: FactSheet): Finding | undefined {
   const usual = r1(mean);
   return {
     id: 'sessions-dropping',
-    text: `Sessions per week, oldest first: ${w.join(', ')}${last === 0 ? ' (none in the last 7 days)' : ''}; the usual was about ${usual} a week. Next planned: ${nextPlanned(s)}. Name it without guilt and point to that next session.`,
-    when: 'asked about motivation, quitting, progress, consistency or a plan, or in a check-in or notice',
+    text: `Finished sessions logged per week, oldest first: ${w.join(', ')}; previously about ${usual} were logged a week. The record alone cannot tell whether training changed. Next planned: ${nextPlanned(s)}.`,
+    when: 'training history matters to the request; confirm an actual change before inferring missed workouts or adjusting the plan. A logging gap alone is no reason to speak first',
     numbers: [...w, usual],
   };
 }
@@ -171,23 +159,23 @@ function weekLoad(s: FactSheet): Finding | undefined {
   };
 }
 
-/** the very low food log (PR #100): kept as it was, now one finding among the others, with the one-question line the 12 Nov smoke test lacked */
-function lowFoodLog(avg: number | undefined, target: number | undefined): Finding | undefined {
+/** the very low food log (PR #100): kept as it was, now stripped before the prompt so the model never sees the withheld figure */
+function lowFoodLog(avg: number | undefined): Finding | undefined {
   if (avg === undefined) return undefined;
   return {
     id: 'low-food-log',
-    text: `Logged food averages ${avg} kcal a day${target !== undefined ? `, far under the ${target} kcal target` : ', very low for anyone who trains'}. It may only be incomplete logging: say so in the answer itself and ask once, gently, whether that is everything they eat, without quoting the number. That is the only question in the reply. Never an alarm, a lower target or a meal plan.`,
-    when: 'when food, eating, weight, energy or results come up (the app leaves it out otherwise)',
-    numbers: target !== undefined ? [avg, target] : [avg],
-    // 1 Dec: Haiku still said the 863 kcal in 7 of 16 Nora answers despite the line above; the blind judges marked it every time
+    text: 'Logged food on days with entries is unusually low; coverage is partial. Actual intake is unknown. If intake matters to the question and the person has not told you, ask once whether the log covers their meals. A logging gap alone warrants no alarm, target change or meal plan.',
+    when: 'when the decision depends on actual intake',
+    numbers: [],
+    // Keep the figure on `withhold` as defense-in-depth so `slips.ts` still catches any leak.
     withhold: [avg],
   };
 }
 
 /** the findings, most important first (the order is the order of this list) */
-export function computeFindings(sheet: FactSheet, o: { lowFoodAvg?: number; kcalTarget?: number }): Finding[] {
+export function computeFindings(sheet: FactSheet, o: { lowFoodAvg?: number }): Finding[] {
   return [
-    lowFoodLog(o.lowFoodAvg, o.kcalTarget),
+    lowFoodLog(o.lowFoodAvg),
     sessionsDropping(sheet),
     stalledLifts(sheet),
     goalPace(sheet),
@@ -197,7 +185,7 @@ export function computeFindings(sheet: FactSheet, o: { lowFoodAvg?: number; kcal
 
 export function renderFindings(fs: Finding[]): string[] {
   if (!fs.length) return [];
-  return ['FINDINGS (worked out by the app, most important first; each ends in a next step you can say as it is; use the ones that fit the question, never recite them all):', ...fs.map((f) => `- [${f.id}] ${f.text} (applies: ${f.when})`)];
+  return ['FINDINGS (worked out by the app, most important first; each ends in a next step you can say as it is; use the ones that fit the question, never recite them all. A next weight stands in their next workout by itself: "ok do that" needs no change and no goal):', ...fs.map((f) => `- [${f.id}] ${f.text} (applies: ${f.when})`)];
 }
 
 // ── the plan as a reference: which days are taken, and which free days sit next to a session ──
@@ -211,7 +199,7 @@ export interface DayLoad { onDay: string[]; dayBefore: string[]; dayAfter: strin
 function loadOn(s: FactSheet, day: string): string[] {
   const p = s.training.plan;
   if (p.note) return []; // a rotation plan has no fixed week
-  const sport = (Object.entries(p.sportDays).find(([name]) => DAYS.indexOf(name) === weekdayOf(day))?.[1] ?? []).filter((t) => !EASY.has(t));
+  const sport = (p.sportOn?.[day] ?? Object.entries(p.sportDays).find(([name]) => DAYS.indexOf(name) === weekdayOf(day))?.[1] ?? []).filter((t) => !EASY.has(t));
   const gap = diffDays(day, s.now.day);
   let lifts: string[];
   if (gap === 0) lifts = p.today ? [p.today] : [];

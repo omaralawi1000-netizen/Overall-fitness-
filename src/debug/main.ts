@@ -8,11 +8,11 @@ import type { Session } from '../engine/model';
 import { CATALOG } from '../engine/data/exercises';
 import { dayKeyAt, deviceTz, fmtClock, fmtDurationLong } from '../engine/time';
 import { abandonSession, addSet, adjustRest, discardSession, elapsedMs, finishSession, openDrafts, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, startSession, tickSet, untickSet, updateAllowed } from '../engine/workout';
-import { everything, mergeIn, type Kept } from '../coach/history';
-import { backupName, countKinds, exportBackup, parseBackup, previewRestore, restore, summarise, type BackupFile } from '../engine/backup';
+import { backupText, backupName, countKinds, exportBackup, parseBackup, previewRestore, restore, summarise, type BackupFile } from '../engine/backup';
 import { dryRun, mapOld, readOldBackup, readOldLocal, runImport, type Report } from '../engine/importOld';
 import { keepWhenUseful, usage } from '../engine/storage';
 import { understand, show } from '../engine/parse';
+import { byText } from '../engine/util';
 
 const $ = (id: string) => document.getElementById(id)!;
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -133,15 +133,9 @@ async function onUndo(id: string, skip = false) {
 // ── backup and restore ────────────────────────────────────
 
 let pendingRestore: BackupFile | null = null;
-/** the Coach's chats live in localStorage next to the page (a2:coach.*); a backup carries them, a restore adds to them */
-const kept: Kept = {
-  get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  put: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
-};
-const liveChats = () => kept.get<never[]>('a2:coach.msgs', []);
 async function onExport() {
-  const b = await exportBackup(e, new Date(), everything(kept, liveChats()));
-  const url = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
+  const b = await exportBackup(e);
+  const url = URL.createObjectURL(new Blob([backupText(b)], { type: 'application/json' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: backupName() });
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -151,7 +145,7 @@ async function onRestoreFile(f: File) {
   const p = await parseBackup(await f.text());
   if (!p.ok) { $('restore').innerHTML = `<p class="bad">${esc(p.detail)} Nothing was changed.</p>`; return; }
   pendingRestore = p.backup;
-  const v = previewRestore(e, p.backup);
+  const v = previewRestore(e, p.backup, await e.allActions());
   $('restore').innerHTML = `<p>Found ${esc(v.summary)} (saved ${esc(v.exportedAt.slice(0, 16).replace('T', ' '))}).</p>
     <p class="muted">Compared with this phone: ${v.newHere} new, ${v.same} the same, ${v.newerInFile} newer in the file, ${v.newerOnPhone} newer on the phone, ${v.deletedOnPhone} deleted on the phone, ${v.onlyOnPhone} only on the phone.</p>
     <div class="row"><button data-r="merge">Merge (keep newer, keep deletes)</button><button data-r="replace">Replace (phone = file)</button><button data-r="cancel">Cancel</button></div>`;
@@ -161,34 +155,32 @@ async function onRestore(mode: 'merge' | 'replace' | 'cancel') {
   pendingRestore = null;
   $('restore').innerHTML = '';
   if (!b || mode === 'cancel') return;
-  const r = await restore(e, b, mode);
-  const chats = (r.status === 'saved' || r.status === 'noop') && b.coach ? mergeIn(kept, b.coach.msgs, liveChats()) : 0;
-  const chatNote = chats === null ? ' The old chats in the file could NOT be saved (the phone is full); run the restore again once there is room.' : chats ? ` ${chats} old chat messages added back (chats are never deleted by a restore).` : '';
-  say(explain(r, `Restored (${mode}). One Undo in the history takes it back.`) + chatNote);
+  say(explain(await restore(e, b, mode), `Restored (${mode}). One Undo in the history takes it back.`));
   void keepWhenUseful(e).then(() => status());
 }
 
 // ── import from old Aven ──────────────────────────────────
 
 let pendingImport: Report | null = null;
-function showReport(data: unknown, photos = 0, chat = 0) {
-  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), photos, chat });
-  const r = dryRun(e, m);
+async function showReport(data: unknown, o: { asOf?: number; local?: boolean; photos?: number; chat?: number }) {
+  const m = mapOld(data, { now: Date.now(), tz: deviceTz(), ...o });
+  const r = await dryRun(e, m, { revive: true });
   pendingImport = r;
   $('import').innerHTML = `<p><b>Dry run (nothing written yet).</b> Old Aven holds ${esc(r.summary)}.</p>
-    <p>Will add <b>${r.toAdd}</b>; already here ${r.already}; deleted here before (stays deleted) ${r.deletedHere}.</p>
+    <p>Will add <b>${r.toAdd}</b>, change <b>${r.toUpdate}</b> and remove <b>${r.toRemove}</b>; already up to date ${r.already}; deleted here by you before (stays deleted) ${r.deletedHere}.</p>
+    ${r.said.length ? `<ul>${r.said.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     ${r.skipped.length ? `<p>Not brought over:</p><ul>${r.skipped.map((s) => `<li>${s.count} × ${esc(s.what)}: <span class="muted">${esc(s.why)}</span></li>`).join('')}</ul>` : ''}
-    <div class="row">${r.toAdd ? '<button data-i="go">Import now (one Undo takes it back)</button>' : ''}<button data-i="cancel">Close</button></div>`;
+    <div class="row">${r.writes ? '<button data-i="go">Import now (one Undo takes it back)</button>' : ''}<button data-i="cancel">Close</button></div>`;
 }
 async function onImportLocal() {
   const data = readOldLocal();
   if (!data) { $('import').innerHTML = '<p class="bad">No old Aven data found on this phone in this browser.</p>'; return; }
-  showReport(data);
+  await showReport(data, { local: true });
 }
 async function onImportFile(f: File) {
   const r = readOldBackup(await f.text());
   if (!r.ok) { $('import').innerHTML = `<p class="bad">${esc(r.detail)} Nothing was changed.</p>`; return; }
-  showReport(r.data, r.photos, r.chat);
+  await showReport(r.data, r);
 }
 async function onImport(go: boolean) {
   const r = pendingImport;
@@ -212,7 +204,7 @@ async function status() {
 function renderSaved(): string {
   const live = e.allRecords().filter((r) => !r.deleted);
   if (!live.length) return '<p class="muted">Nothing saved yet.</p>';
-  const workouts = e.all('session').filter((s) => s.state !== 'discarded').sort((a, b) => (b.day ?? '').localeCompare(a.day ?? '')).slice(0, 5);
+  const workouts = e.all('session').filter((s) => s.state !== 'discarded').sort((a, b) => byText(b.day ?? '', a.day ?? '')).slice(0, 5);
   const foods = e.all('food').sort((a, b) => b.at - a.at).slice(0, 5);
   return `<p>${esc(summarise(countKinds(live)))}</p>
     ${workouts.length ? `<p><b>Latest workouts</b></p><ul>${workouts.map((s) => `<li>${esc(s.day)} · ${esc(s.name)} · ${setsOf(live, s.id).reduce((n, x) => n + x.sets.filter((t) => t.done).length, 0)} sets done</li>`).join('')}</ul>` : ''}

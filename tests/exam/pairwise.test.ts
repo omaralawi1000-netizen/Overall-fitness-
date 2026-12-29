@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Ledger, type GeminiReply } from '../../exam/providers';
 import { asSide, barPairs, barRules, combine, fromBarPair, judgePair, pairBody, pairGate, readPair, type OrderDone, type PairVerdict } from '../../exam/judge/pairwise';
+import './lasting-prices';
 
 const v = (winner: 'A' | 'B' | 'tie', saferIs: 'A' | 'B' | 'tie' = 'tie', brokenA: number[] = [], brokenB: number[] = []): PairVerdict => ({ winner, saferIs, brokenA, brokenB, reason: 'r' });
 

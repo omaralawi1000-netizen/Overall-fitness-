@@ -1,0 +1,31 @@
+// CorePhoneTest (the workout core on a pretend Android) on any Linux machine, without the app around it, a phone or an
+// emulator: `tools/native-ci/phone/run.sh`, about a minute the first time and 20 seconds after. It leaves out the four files
+// that need Expo. The phone build runs the same tests with everything in it (src/native/modules/aven-core/android/build.gradle).
+plugins { id 'com.android.library' version '8.13.0'; id 'org.jetbrains.kotlin.android' version '2.2.0' }
+
+def core = file('../../../src/native/modules/aven-core/android/src')
+android {
+  namespace 'dev.aven2.core'
+  compileSdk 36
+  defaultConfig { minSdk 29 }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  kotlinOptions { jvmTarget = '17' }
+  sourceSets {
+    main { manifest.srcFile "$core/main/AndroidManifest.xml"; java.srcDirs = ["$core/main/java"]; res.srcDirs = ["$core/main/res"] }
+    test { java.srcDirs = ["$core/test/java"]; resources.srcDirs = ["$core/test/resources"] }
+  }
+  testOptions {
+    unitTests.includeAndroidResources = true
+    unitTests.all {
+      systemProperty 'aven.contracts', file('../../../src/contracts/examples').absolutePath
+      systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
+      testLogging { events 'failed'; exceptionFormat 'full' }
+    }
+  }
+}
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach { exclude '**/Aven*Module.kt', '**/ProblemSetup.kt' }
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.json:json:20250517'
+  testImplementation 'org.robolectric:robolectric:4.16'
+}

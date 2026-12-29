@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { Engine } from '../../src/engine/engine';
-import { abandonSession, adjustRest, discardSession, elapsedMs, finishSession, openDrafts, pauseSession, restLeftMs, resumeSession, setsOf, skipRest, startSession, tickSet, untickSet, updateAllowed } from '../../src/engine/workout';
+import { abandonSession, adjustRest, discardSession, elapsedMs, finishSession, openDrafts, pauseSession, restLeftMs, resumeSession, sessionDay, setsOf, skipRest, startSession, tickSet, untickSet, updateAllowed } from '../../src/engine/workout';
 import { fresh } from './helpers';
 
 const open: Engine[] = [];
@@ -135,6 +135,14 @@ describe('the rest timer survives anything', () => {
     expect(w.s().rest).toBeUndefined();
   });
 
+  it('+30 on a rest that is over starts 30 seconds from now; on a paused one the whole rest grows too', () => {
+    const rest = { startedAt: 0, endsAt: 60_000, totalSec: 60 };
+    const set = (r: object, now: number, sec: number) => (adjustRest({ id: 'w', rest: r } as never, sec, now)[0] as { set?: { rest?: unknown } }).set?.rest;
+    expect(set(rest, 100_000, 30)).toMatchObject({ endsAt: 130_000, totalSec: 90 });
+    expect(set(rest, 100_000, -15)).toMatchObject({ endsAt: 100_000 });
+    expect(set({ ...rest, pausedLeftMs: 55_000 }, 5_000, 30)).toMatchObject({ pausedLeftMs: 85_000, totalSec: 90 });
+  });
+
   it('property: the time left only ever goes down as the clock moves (no jumps back)', () => {
     fc.assert(fc.property(fc.integer({ min: 1, max: 600 }), fc.array(fc.integer({ min: 0, max: 5000 }), { maxLength: 50 }), (sec, steps) => {
       const rest = { startedAt: 0, endsAt: sec * 1000, totalSec: sec };
@@ -155,3 +163,14 @@ describe('app updates', () => {
   });
 });
 
+
+describe('the day a workout counts on', () => {
+  it('is the day it started, before the day-start hour the day before, whenever it ended (Codex, 13 Dec)', () => {
+    const tz = 'Europe/Copenhagen';
+    const late = { kind: 'session', tz, at: 0, startedAt: Date.parse('2026-12-13T23:30:00+01:00'), endedAt: Date.parse('2026-12-14T00:40:00+01:00') } as unknown as Parameters<typeof sessionDay>[0];
+    expect(sessionDay(late)).toBe('2026-12-13');
+    const night = { ...late, startedAt: Date.parse('2026-12-14T01:30:00+01:00') };
+    expect(sessionDay(night, 4)).toBe('2026-12-13');
+    expect(sessionDay(night)).toBe('2026-12-14');
+  });
+});

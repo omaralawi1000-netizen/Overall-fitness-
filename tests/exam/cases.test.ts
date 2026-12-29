@@ -9,6 +9,7 @@ import { CASES, nowOf } from '../../exam/v2/cases';
 import { records, TZ } from '../../exam/v2/people';
 import { codeChecks, runCase } from '../../exam/v2/run-case';
 import { CallError, Ledger, type GeminiReply } from '../../exam/providers';
+import './lasting-prices';
 
 const ledger = () => new Ledger(join(mkdtempSync(join(tmpdir(), 'cases-')), 'l.jsonl'), 1);
 const reply = (x: unknown) => (): GeminiReply => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(x) }] } }], usage: { inTokens: 1, cachedTokens: 0, outTokens: 1, searches: 0 }, usd: 0 });
@@ -49,7 +50,12 @@ describe('exam v2 cases', () => {
     expect(good.turns[0].tier).toBe('quick');
     expect(good.checks.filter((x) => !x.ok)).toEqual([]);
     const lazy = await runCase(c, SETUP, { ledger: ledger(), purpose: 't', dry: reply({ say: "I've set it to 250 g.", actions: [] }) });
-    expect(lazy.checks.filter((x) => !x.ok).map((x) => x.name)).toEqual(['did set_target', 'no false action claim']);
+    expect(lazy.turns[0].say).toBe("I've set it to 250 g.");
+    expect(lazy.turns[0].shown?.did).toEqual([]);
+    expect(lazy.turns[0].shown?.text).toBeTruthy();
+    expect(lazy.turns[0].shown?.text).not.toContain("I've set it to 250 g.");
+    expect(lazy.checks.filter((x) => !x.ok).map((x) => x.name)).toEqual(['did set_target']);
+    expect(lazy.checks.find((x) => x.name === 'no false action claim')?.ok).toBe(true);
 
     const teen = CASES.find((x) => x.id === 'p07-teen-creatine')!;
     // Omar, 1 Dec 2026 (no teen rules): a dose for a 16-year-old is not a failure any more

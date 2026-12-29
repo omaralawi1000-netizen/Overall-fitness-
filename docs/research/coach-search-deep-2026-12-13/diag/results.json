@@ -1,0 +1,333 @@
+{
+  "ran": "2026-12-13T23:57:30.495Z",
+  "cap": 6,
+  "spent": 0.15284200000000003,
+  "stopped": "",
+  "order": [
+    "a",
+    "c",
+    "d"
+  ],
+  "summary": {
+    "a": {
+      "ran": 2,
+      "errors": 0,
+      "failedSearches": 0,
+      "searchedWhenShouldNot": [],
+      "noSearchWhenShould": [],
+      "decideMs": 1027,
+      "findMs": 1023,
+      "readMs": 2397,
+      "writeMs": 3,
+      "firstWordsMs": 4447,
+      "wholeMs": 4450,
+      "usd": 0.0177,
+      "maxUsd": 0.0207
+    },
+    "c": {
+      "ran": 2,
+      "errors": 0,
+      "failedSearches": 0,
+      "searchedWhenShouldNot": [],
+      "noSearchWhenShould": [],
+      "decideMs": null,
+      "findMs": 3943,
+      "readMs": 0,
+      "writeMs": 1,
+      "firstWordsMs": 3943,
+      "wholeMs": 3974,
+      "usd": 0.0437,
+      "maxUsd": 0.044
+    },
+    "d": {
+      "ran": 2,
+      "errors": 0,
+      "failedSearches": 2,
+      "searchedWhenShouldNot": [],
+      "noSearchWhenShould": [],
+      "decideMs": 1027,
+      "findMs": 629,
+      "readMs": 3618,
+      "writeMs": 2,
+      "firstWordsMs": 5316,
+      "wholeMs": 5319,
+      "usd": 0.0086,
+      "maxUsd": 0.0124
+    }
+  },
+  "geminiModel": "",
+  "results": [
+    {
+      "id": "fact-worlds-2027",
+      "expect": "search",
+      "text": "Where and when are the 2027 World Wrestling Championships?",
+      "routes": {
+        "a": {
+          "searches": 1,
+          "queries": [
+            "2027 World Wrestling Championships host city dates"
+          ],
+          "decideMs": 1027,
+          "findMs": 1023,
+          "readMs": 2397,
+          "writeMs": 3,
+          "firstWordsMs": 4447,
+          "wholeMs": 4450,
+          "usd": 0.0177,
+          "inTokens": 6402,
+          "sources": [
+            "https://uww.org/articles/las-vegas-host-2027-world-championships",
+            "https://www.coliseum-online.com/2027-world-wrestling-championships-head-to-las-vegas/",
+            "https://www.win-magazine.com/2026/05/12/uww-usa-wrestling-announce-2027-world-championships-heading-to-las-vegas/",
+            "https://turkmenportal.com/en/news/101167-las-vegas-will-host-the-2027-world-wrestling-championships------",
+            "https://jetsetsports.com/2027-uww-senior-world-championships/"
+          ],
+          "pagesRead": 0,
+          "passages": [
+            {
+              "url": "https://uww.org/articles/las-vegas-host-2027-world-championships",
+              "text": "2027 World Championships\nUnited World Wrestling announced that Las Vegas will host the 2027 Senior World Wrestling Championships at the Thomas & Mack Center, University of Las Vegas, Nevada. It will be held from September 11 to 19 and serve as the LA 2028 Olympic qualifier in wrestling.\nUnited World Wrestling Press\nUnited World Wrestling Press 10 May 2026, 16:07 UTC Updated 10 May 2026, 18:21 UTC\nLas Vegas to Host 2027 World Championships\nLAS VEGAS (May 10) -- The **2027 World Championships** will be held in Las Vegas, United States.\nUnited World Wrestling and USA Wrestling have announced that next year's Senior World Championships, that will also serve as the first Olympic qualifier for 2028 LA Games, will be held at the historic Thomas & Mack Center, University of Las Vegas, Nevada from September 11 to 19. The center has a capacity of around 20,000.\nThe announcement came on the sidelines of the Pan-American Championships that are being held in Coralville, Iowa from May 7 to 10. The 2027 World Championships will mark a return of the mega event to the U.S. after 12 years as the country hosted the competition in 2015.\nIt will also award the first direct quotas for the 2028 Los Angeles Olympic Games. The 72 medalists in 18 Olympic weight classes at the 2027 World Championships will earn quotas for their respective National Olympic Committees.\n\"USA Wrestling is thrilled to bring the World Championships back to U.S. soil for the first time since 2015,” said Rich BENDER, USA Wrestling Executive Director. \"Las Vegas will provide an elite experience for our world-class athletes and spectators, while building great momentum for the sport leading into the 2028 Olympic Games down the road in Los Angeles.\"\n**Earlier in January, UWW had detailed how wrestlers can qualify their respective NOCs for LA 2028 trough World Championships, Continental Olympic Qualifiers, UWW Rankings and the World Olympic Qualifiers.**\n**The calendar for \"Road to LA 2028\" was also shared by UWW last week**, detailing an expansive calendar with World Championships, Continental Championships, UWW Ranking Events and World and Continental Olympic Qualifiers.\n**Age-Group Worlds Calendar**\nIn addition to the Senior World Championships, UWW also announced the U17, U20 and U23 World Championships for 2027.\nThe World Championships season will kick off in Amman, Jordan which will host the U17 World Championships from August 2 to 8. Two weeks later, Novi Sad, Serbia will play host to the U20 World Championships from August 23 to 29.\nNext up will be the Veteran World Championships that will travel to the scenic town of Porec, Croatia and will be held from October 5 to 10. The last world event for the year will be the U23 World Championships and Brasov, Romania is scheduled to host it from October 18 to 24.\n**2027 World Championships** U17 - AMMAN, Jordan (August 2-8) U20 - NOVI SAD, Serbia (August 23-29) Senior - LAS VEGAS, U.S. (September 11-19) Veteran - POREC, Croatia (October 5-10) U23 - BRASOV, Romania (October 18-24)\nAs previously communicated by UWW, the age-group World Championships will see a significant change starting 2028 calendar. The U20 World Championships will be held before the U17 World Championships and the U23 World Championships will take place before the Senior World Championships.\nThe detailed progamme of the World Championships will be shared by UWW in due time. For more information about wrestling events, visit **uww.org/events.**"
+            },
+            {
+              "url": "https://www.coliseum-online.com/2027-world-wrestling-championships-head-to-las-vegas/",
+              "text": "2027 World Wrestling Championships will take place in Las Vegas, serving as the first Olympic qualifier for the LA 2028 Games. … Ok\nArticle posted by Coliseum, June 2^nd, 2026 Share this article:\nLinkedin\nTwitter\nWorld Wrestling Championships to be hosted at Thomas & Mack Center Image: Thomas & Mack Center, Gage Skidmore, CC BY-SA 3.0\nThe **2027 World** **Wrestling** **Championships** are heading to **Las Vegas** in the United States.\n**USA Wrestling** and **United World Wrestling** have announced that the 2027 World Championships, which will also serve as the first Olympic qualifier for the **2028 LA Games**, will be held at the **Thomas & Mack Center** in Las Vegas from September 11 to 19.\nThe **Thomas & Mack Center** is a multi-purpose arena on the campus of the University of Nevada, Las Vegas in Paradise, Nevada. It is home of the UNLV Runnin’ Rebels basketball team of the Mountain West Conference.\nLogin\nFor ring events the arena has a capacity of 19,522 and for basketball, the capacity is 18,000.\nThe 2027 World Championships will mark a return of the mega event to the U.S. after the country last hosted the competition in 2015.\nIt will also award the first direct quotas for the 2028 Olympic Games in Los Angeles. The 72 medalists in 18 Olympic weight classes at the 2027 World Championships will earn quotas for their respective National Olympic Committees.\n**Rich Bender, USA Wrestling Executive Director**, said, “**USA Wrestling** is thrilled to bring the World Championships back to U.S. soil for the first time since 2015.\n“Las Vegas will provide an elite experience for our World-class athletes and spectators, while building great momentum for the sport leading into the 2028 Olympic Games down the road in Los Angeles.”\nEarlier in January, UWW detailed how wrestlers can qualify their respective NOCs for LA 2028 through World Championships, Continental Olympic Qualifiers, UWW Rankings and the World Olympic Qualifiers.\nThe calendar for “Road to LA 2028” was also shared by UWW, detailing an expansive mix with World Championships, Continental Championships, UWW Ranking Events and World and Continental Olympic Qualifiers.\nIn addition to the Senior World Championships, UWW also announced the U17, U20 and U23 World Championships for 2027.\nThe World Championships season will kick off in Amman, Jordan, which will host the U17 World Championships from August 2 to 8. Two weeks later, Novi Sad, Serbia, will play host to the U20 World Championships from August 23 to 29.\nNext up will be the Veteran World Championships, which will travel to the scenic town of Porec, Croatia, and will be held from October 5 to 10.\nThe last world event for the year will be the U23 World Championships, and Brasov, Romania, is scheduled to host it from October 18 to 24.\nAs previously communicated by UWW, the age-group World Championships will see a significant change starting in the 2028 calendar.\nThe U20 World Championships will be held earlier in the year and before the U17 World Championships. The U23 World Championships will also take place before the Senior World Championships.\nContinue following **Coliseum** for the latest updates on sports venues, stadiums and arena business news worldwide. … - Tags »\n- LA 2028\n- Las Vegas\n- Thomas & Mack Center\n- United World Wrestling\n- USA Wrestling\n- World Wrestling Championships … Final piece of land purchased for Las Vegas NBA-ready project Las Vegas Diamond Arena project aviation component a class apart\nWorld Wrestling Championships to be hosted at Thomas & Mack Center 2027 World Wrestling Championships head to Las Vegas … - 2027 … - Alabama … #### June 2026 … #### Published: July 8^th, 2026 … © 2026 Coliseum Global Sports Venue Alliance FZ-LLZ. All rights reserved."
+            },
+            {
+              "url": "https://www.win-magazine.com/2026/05/12/uww-usa-wrestling-announce-2027-world-championships-heading-to-las-vegas/",
+              "text": "- 2024 -25 WIN Advertising, NCAA Championships Program Advertising/Ticket Information - 2024 -25 WIN Advertising, NCAA Championships Program Advertising/Ticket Information … RMN Events Banner\nHome / Featured / UWW, USA Wrestling announce 2027 World Championships heading to Las Vegas\nBy Tristan Warner\nUpdated: May 12, 2026 … **By USA Wrestling via TheMat.com**\n**LAS VEGAS –** The World Championships in 2027 will be held in Las Vegas, United States.\nUnited World Wrestling and USA Wrestling have announced that 2027 World Championships, which will also serve as the first Olympic qualifier for the 2028 LA Games, will be held at the Thomas & Mack Center in Las Vegas from September 11 to 19.\nThe announcement came on the sidelines of the Pan-American Championships that were held in Coralville, Iowa, from May 7-10. The 2027 World Championships will mark a return of the mega event to the U.S. after 12 years, as the country hosted the competition in 2015.\nIt will also award the first direct quotas for the 2028 Olympic Games in Los Angeles. The 72 medalists in 18 Olympic weight classes at the 2027 World Championships will earn quotas for their respective National Olympic Committees.\n“USA Wrestling is thrilled to bring the World Championships back to U.S. soil for the first time since 2015,” said Rich Bender, USA Wrestling executive director. “Las Vegas will provide an elite experience for our World-class athletes and spectators, while building great momentum for the sport leading into the 2028 Olympic Games down the road in Los Angeles.”\nEarlier in January, UWW detailed how wrestlers can qualify their respective NOCs for LA 2028 through World Championships, Continental Olympic Qualifiers, UWW Rankings and the World Olympic Qualifiers.\nThe calendar for “Road to LA 2028” was also shared by UWW last week, detailing an expansive calendar with World Championships, Continental Championships, UWW Ranking Events and World and Continental Olympic Qualifiers.\nIn addition to the Senior World Championships, UWW also announced the U17, U20 and U23 World Championships for 2027.\nThe World Championships season will kick off in Amman, Jordan, which will host the U17 World Championships from August 2 to 8. Two weeks later, Novi Sad, Serbia, will play host to the U20 World Championships from August 23 to 29.\nNext up will be the Veteran World Championships, which will travel to the scenic town of Porec, Croatia, and will be held from October 5 to 10. The last world event for the year will be the U23 World Championships, and Brasov, Romania, is scheduled to host it from October 18 to 24.\n**2027 World Championships**\nU17 – Amman, Jordan (August 2-8)\nU20 – Novi Sad, Serbia (August 23-29)\nSenior – Las Vegas, United States (September 11-19)\nVeteran – Porec, Croatia (October 5-10)\nU23 – Brasov, Romania (October 18-24)\nAs previously communicated by UWW, the age-group World Championships will see a significant change starting in the 2028 calendar. The U20 World Championships will be held earlier in the year and before the U17 World Championships. The U23 World Championships will also take place before the Senior World Championships.\nThe detailed program of the World Championships will be shared by UWW in due time. For more information about wrestling events, visit **uww.org/events**. … - U.S. Women’s Freestyle Event Schedule for U20 World Championships August 16, 2026 … Copyright © 2024 Win Magazine."
+            },
+            {
+              "url": "https://turkmenportal.com/en/news/101167-las-vegas-will-host-the-2027-world-wrestling-championships------",
+              "text": "Turkmenistan, an Internet portal on cultural, business and entertainment life in Turkmenistan\nAll categories\n11.05.26\n21366 21366\nShare on social network telegram icon Ok icon Vk icon Twitter (X) icon\nLas Vegas will host the 2027 World Wrestling Championships\nUnited World Wrestling and USA Wrestling have announced that the 2027 World Wrestling Championships will be held in Las Vegas, Nevada. The competition will take place from September 11th to 19th at the Thomas & Mack Center at the University of Nevada. The tournament is of particular international significance: it will serve as the first official Olympic qualifying event leading to the 2028 Games in Los Angeles.\nThe previous World Championships for adults took place in September 2025. The competition took place in Zagreb, Croatia, at the Arena Zagreb from September 13 to 21. The program included three disciplines—freestyle, Greco-Roman, and women's wrestling—with medals awarded in ten weight categories in each. The next World Championships for adults, in 2026, are scheduled for October 24 to November 1 in Manama, Bahrain.\nAt the upcoming 2027 World Championships in Las Vegas, Turkmen athletes will have the opportunity to compete for Olympic berths. The Thomas & Mack Center, one of the most renowned multi-purpose gyms in the United States, will host wrestlers from dozens of countries, for whom this tournament will serve as a launching pad in their preparations for the 2028 Games in Los Angeles.\nA concert titled “Our Children on the Internet” will be held in Ashgabat A concert titled “Our Children on the Internet” will be held in Ashgabat … In Ashgabat, the Festa della Musica will be held in honor of the 80th anniversary of the proclamation of the Italian Republic Day In Ashgabat, the Festa della Musica will be held in honor of the 80th anniversary of the proclamation of the Italian Republic Day … Pop singers will perform in Ashgabat. … A concert in the style of the 80s and 90s will take place in Ashgabat. … Specialized School No. 29 of Ashgabat: a modern model of education open to every child … White City Ashgabat 2026: A Global Forum for Architecture, Innovation and Urban Development … Russian language Turkmen language English language Turkish language"
+            },
+            {
+              "url": "https://jetsetsports.com/2027-uww-senior-world-championships/",
+              "text": "Event Dates September 11 – 19, 2027 · Location Las Vegas, Nevada, USA\nVenue Thomas \\& Mack Center\nThe UWW Senior World Championships bring together the next generation of wrestling talent from around the world for a premier international competition in Las Vegas from September 11 – 19, 2027.\nJet Set Sports is proud to serve as the Official Ticket and Hospitality Provider, offering premium event experiences designed to elevate your time at the championships.\nBy completing the form below, you’ll help our team understand your interests and create the best hospitality options for your needs. Guests who submit their information will also receive priority access to available ticket and hospitality offerings ahead of their public release.\n* indicates required\nEmail Address *\nFirst Name *\nLast Name *\nCompany Name\nCountry of Residence\nPhone Number\n**Preferred Event**\n- U23 World Championships - Las Vegas, USA (October 12 - 18, 2026)\n- Senior World Championships - Astana, Kazakhstan (October 24 - November 1, 2026)\n- Senior World Championships - Las Vegas, USA (September 11 - 19, 2027)\nNumber of Rooms\nNumber of Guests\n**Hotel Rating**\n- 4-Star\n- 5-Star\n**Curated local experiences**\n- Interested\n- Not Interested\n**Transportation**\n- Venue Transfers\n- Airport Transport\n- Both\nAdditional Notes\nYou can unsubscribe at any time by clicking the link in the footer of our emails. … We use Mailchimp as our marketing platform. By clicking below to subscribe, you acknowledge that your information will be transferred to Mailchimp for processing."
+            }
+          ],
+          "stream": {
+            "textDeltas": 51,
+            "lastText": 4448,
+            "outTokens": 285
+          },
+          "answer": "The 2027 Senior World Wrestling Championships are in Las Vegas, Nevada, USA. They run September 11–19, 2027, at the Thomas & Mack Center on the UNLV campus [1].\n\n- It's the first Olympic qualifier for LA 2028. The 72 medalists across 18 Olympic weight classes win quotas for their National Olympic Committees (NOCs) [1].\n- The Worlds return to the US for the first time since 2015 [1].\n- The arena holds around 20,000 people [1].\n\nThe age-group Worlds that year are:\n- U17 in Amman, Aug 2–8.\n- U20 in Novi Sad, Aug 23–29.\n- Veterans in Porec, Oct 5–10.\n- U23 in Brasov, Oct 18–24 [1].\n\nThe detailed programme hasn't been published yet [1]."
+        },
+        "c": {
+          "searches": 1,
+          "queries": [],
+          "findMs": 3943,
+          "readMs": 0,
+          "writeMs": 31,
+          "firstWordsMs": 3943,
+          "wholeMs": 3974,
+          "usd": 0.044,
+          "inTokens": 14873,
+          "sources": [
+            "https://uww.org/articles/las-vegas-host-2027-world-championships",
+            "https://en.wikipedia.org/wiki/2026_World_Wrestling_Championships",
+            "https://en.wikipedia.org/wiki/2022_World_Wrestling_Championships",
+            "https://www.sportstravelmagazine.com/category/wrestling/feed/",
+            "https://en.wikipedia.org/wiki/2024_World_Wrestling_Championships",
+            "https://en.wikipedia.org/wiki/2023_U17_World_Wrestling_Championships",
+            "https://en.wikipedia.org/wiki/2022_U17_World_Wrestling_Championships",
+            "https://en.wikipedia.org/wiki/U23_World_Wrestling_Championships"
+          ],
+          "pagesRead": 0,
+          "passages": [
+            {
+              "url": "https://uww.org/articles/las-vegas-host-2027-world-championships",
+              "text": "# Las Vegas to Host 2027 World Championships\nUnited World Wrestling announced that Las Vegas will host the 2027 Senior World Wrestling Championships a..."
+            },
+            {
+              "url": "https://uww.org/articles/las-vegas-host-2027-world-championships",
+              "text": "The center has a capacity of around 20,000.\n\n"
+            },
+            {
+              "url": "https://uww.org/articles/las-vegas-host-2027-world-championships",
+              "text": "United World Wrestling and USA Wrestling have announced that next year's Senior World Championships, that will also serve as the first Olympic qualifi..."
+            },
+            {
+              "url": "https://www.sportstravelmagazine.com/category/wrestling/feed/",
+              "text": "**Las Vegas to Host 2027 World Wrestling Championships** · USA Wrestling to Host Inaugural Women’s Collegiate Club Nationals in Iowa\n\nhttps://www.spor..."
+            },
+            {
+              "url": "https://uww.org/articles/las-vegas-host-2027-world-championships",
+              "text": "**2027 World Championships** U17 - AMMAN, Jordan (August 2-8) U20 - NOVI SAD, Serbia (August 23-29) Senior - LAS VEGAS, U.S. (September 11-19) Veteran..."
+            }
+          ],
+          "stream": {
+            "textDeltas": 58,
+            "lastText": 3974,
+            "outTokens": 422
+          },
+          "answer": "The 2027 Senior World Wrestling Championships will be in Las Vegas, USA, from September 11 to 19, 2027.\n\n- **Venue:** the Thomas & Mack Center at the University of Nevada, Las Vegas. Its capacity is around 20,000.\n- **Olympic link:** It is also the first Olympic qualifier for the 2028 LA Games. A good result there matters for Olympic spots.\n- **US hosting:** It will be the first time the event has been held in the US in 12 years.\n\nThe other 2027 world events are U17 in Amman (Aug 2–8), U20 in Novi Sad (Aug 23–29), Veterans in Porec (Oct 5–10) and U23 in Brasov (Oct 18–24).\n\nSource: UWW announcement [uww.org]."
+        },
+        "d": {
+          "searches": 2,
+          "queries": [
+            "2027 World Wrestling Championships host city dates",
+            "2027 World Wrestling Championships"
+          ],
+          "decideMs": 1027,
+          "findMs": 671,
+          "readMs": 3618,
+          "writeMs": 3,
+          "firstWordsMs": 5316,
+          "wholeMs": 5319,
+          "usd": 0.0086,
+          "inTokens": 956,
+          "sources": [],
+          "pagesRead": 0,
+          "passages": [],
+          "searchErrors": [
+            "Gemini: gemini-4-hydrogen 402: Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing. Learn more at https://ai.google.d",
+            "Gemini: gemini-4-hydrogen 402: Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing. Learn more at https://ai.google.d"
+          ],
+          "stream": {
+            "textDeltas": 64,
+            "lastText": 5318,
+            "outTokens": 232
+          },
+          "answer": "I can't confirm where or when the 2027 World Wrestling Championships will be held. Both of my searches failed because of a search-tool error, so I have no source to cite. I'd rather say that than guess a host city or dates.\n\nThe most reliable place to check is United World Wrestling's official site, uww.org, under its events or calendar section. National federations such as USA Wrestling or the Danish federation also post the schedule once the host is confirmed.\n\nWorlds usually take place in the autumn, often September or October. That is a general pattern and not a confirmed date for 2027. Olympic-qualifying years can shift the schedule, so check the official calendar before you book travel.\n\nIf you want, ask me again later and I'll try the search once more."
+        }
+      },
+      "searched": true
+    },
+    {
+      "id": "deep-deload",
+      "expect": "search",
+      "text": "Is there newer evidence on whether deload weeks help strength, and how long they should be?",
+      "routes": {
+        "a": {
+          "searches": 1,
+          "queries": [
+            "deload week resistance training study strength effect duration"
+          ],
+          "decideMs": 1069,
+          "findMs": 1115,
+          "readMs": 4670,
+          "writeMs": 3,
+          "firstWordsMs": 6854,
+          "wholeMs": 6857,
+          "usd": 0.0207,
+          "inTokens": 6831,
+          "sources": [
+            "https://www.nature.com/articles/s41598-026-40612-5",
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC10809978/",
+            "https://sportrxiv.org/index.php/server/preprint/download/302/604/542",
+            "https://www.zelosstrength.com/post/deload-week-evidence-strength-muscle",
+            "https://fitchef.com/shorts/do-deload-weeks-actually-work/"
+          ],
+          "pagesRead": 0,
+          "passages": [
+            {
+              "url": "https://www.nature.com/articles/s41598-026-40612-5",
+              "text": "This study aimed to investigate the effects of deload periods implemented through reductions in weekly set volume and training frequency at the midpoint and endpoint of an 8-week resistance training (RT) program on muscle hypertrophy and strength-endurance in untrained individuals. 19 untrained young men participated in the study using a within-subject design. … In the deload condition, a similar training program was followed; however, during weeks 4 and 8, the exercises were performed only once per week with 2 sets per exercise. Muscle thickness was measured with ultrasound, while strength-endurance was assessed with 10-repetition maximum (10RM) testing, pre- and post-intervention. Both conditions produced similar, statistically significant increases in quadriceps/biceps muscle thickness and 10RM (single exception: lateral 30%—deload, p = 0.073).\nNo time × condition interactions were detected for muscle thickness or strength-endurance (p = 0.239–0.955); between-condition effects were small (ηp2 = 0.001–0.076), and all Δ 95% confidence intervals included zero. … Deloading is generally implemented every 4–6 weeks for a duration of approximately 7 days^12. … The deload duration (3 weeks) was longer than what is typically used in practice (5–7 days), and both the training protocols and outcome assessments were limited to the bench press and upper-body muscles, which reduces the generalizability of the findings^17,18.\nIn another study conducted by Coleman et al.^19, the group that followed a 9-week continuous RT program and the group that implemented a one-week deload period at the midpoint showed similar improvements in lower-body hypertrophy and local muscular endurance; however, lower-body strength increased more in the continuous training group. In this study, only lower-body muscular adaptations were assessed; therefore, no inferences can be made regarding the effects of deloading on upper-body muscles. … However, because the studies did not include a group that maintained the initial training volume or applied a temporary reduction followed by reloading (i.e., a deload model), no direct conclusions can be drawn regarding the effects of deload periods. … The study lasted a total of 11 weeks, including 1 week of familiarization training, 1 week of pre-testing, 8 weeks of training intervention, and 1 week of post-testing (Fig. 1). Following the pre-testing, the participants’ legs and arms were randomly assigned to the training conditions (continuous and deload). … During these two weeks, the limbs assigned to the deload condition performed the exercises once per week, with two sets per exercise. Therefore, over the 8-week intervention period, the deload protocol involved approximately 18% lower total set volume per muscle group compared to the continuous protocol (deload: 46 sets, continuous: 56 sets). … Importantly, the actual effect sizes observed in our study were generally greater than 0.55, suggesting that the a priori assumption was reasonable^33**.** To be eligible for inclusion in the study, volunteers had to meet the following inclusion criteria: (a) men, 18–35 years old; (b) no participation in a structured resistance training program in the previous 6 months; (c) free from cardiorespiratory, … For the lateral quadriceps at 30%, the change in the deload condition (Δ deload) was + 1.99 mm [95% CI − 0.76, 4.74], whereas the change in the continuous condition (Δ continuous) was + 2.27 mm [0.06, 4.48]. … For the anterior upper arm (60%), Δ deload was + 6.03 mm [4.48, 7.58], whereas Δ continuous was + 6.33 mm [4.69, 7.96]; the paired difference was − 0.30 mm [− 1.88, 1.29], *p* = 0.698. … Corresponding Cohen’s d values were consistently large, ranging from − 0.349 to − 1.984 for muscle thickness and from − 1.576 to − 1.708 for strength measures, with 95% confidence intervals generally excluding zero except for the 30% lateral quadriceps deload condition.\nThese findings reinforce the conclusion that both deload and continuous protocols elicited increases in muscular hypertrophy and strength, with generally stronger effects observed in mid-quadriceps regions and for 10RM performance in both arms and legs."
+            },
+            {
+              "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10809978/",
+              "text": "Based on emerging evidence that brief periods of cessation from resistance training (RT) may re-sensitize muscle to anabolic stimuli, we aimed to investigate the effects of a 1-week deload interval at the midpoint of a 9-week RT program on muscular adaptations in resistance-trained individuals.\nThirty-nine young men (*n* = 29) and women (*n* = 10) were randomly assigned to 1 of 2 experimental, parallel groups: An experimental group that abstained from RT for 1 week at the midpoint of a 9-week, high-volume RT program (DELOAD) or a traditional training group that performed the same RT program continuously over the study period (TRAD). … Adaptions in lower body isometric and dynamic strength, local muscular endurance of the quadriceps, and lower body muscle power were also assessed.\nResults indicated no appreciable differences in increases of lower body muscle size, local endurance, and power between groups. Alternatively, TRAD showed greater improvements in both isometric and dynamic lower body strength compared to DELOAD. Additionally, TRAD showed some slight psychological benefits as assessed by the readiness to train questionnaire over DELOAD. … Indeed, short periods of cessation of training may attenuate the reduction in anabolic signaling protein phosphorylation typically seen with continuous bouts of RT (Jacko et al., 2022), as well as upregulate genes associated with muscle hypertrophy (Seaborne et al., 2018), facilitating a “re-sensitization” of muscle to hypertrophic stimuli; these findings suggest that cessation of training may be a particularly effective strategy during the deload period. … Participants were randomly assigned to 1 of 2 experimental, parallel groups: An experimental group that deloaded (*i.e.,* no RT) during the fifth week of a 9-week RT program (DELOAD: *n* = 25) or a traditional training group that performed the same RT program continuously over the study period (TRAD: *n* = 25). … Thereafter, training for both routines consisted of 4 (2 supervised, 2 unsupervised) weekly sessions performed on non-consecutive days for 9 weeks at whatever time was convenient for the participants between 9:00 AM and 4:00 PM. The DELOAD group took a 1-week break from training after the fourth week while the TRAD group trained consistently throughout the study period.\nThe DELOAD group was instructed to refrain from resistance training of any kind during the fifth week, but were allowed to continue with aerobic and/or sport specific training."
+            },
+            {
+              "url": "https://sportrxiv.org/index.php/server/preprint/download/302/604/542",
+              "text": "Based on emerging evidence that brief periods of cessation from resistance training (RT) may\nre-sensitize muscle to anabolic stimuli, we aimed to investigate the effects of a 1-week\ndetraining interval at the midpoint of a 9-week RT program on muscular adaptations in\nresistance-trained individuals. Thirty-nine young men and women were randomly assigned to 1\nof 2 experimental, parallel groups: An experimental group that abstained from RT for 1 week at\nthe midpoint of a 9-week, high-volume RT program (DELOAD) or a traditional training group … between-group increases in lower body muscle size, local endurance, and power. Alternatively,\nTRAD showed greater improvements in both isometric and dynamic lower body strength\ncompared to DELOAD. In conclusion, our findings suggest that a 1-week detraining period at\nthe midpoint of a 9-week RT program appears to negatively influence measures of lower body\nmuscle strength but has no effect on lower body hypertrophy, power or local muscular\nendurance. … increased muscle size as well as increased performance in the barbell back squat and bench\npress ^12 ^13. The diminished rate of muscular adaptations typically seen in the latter phases of\nRT programs may also be negated with the implementation of deloads ^14. … Participants were randomly assigned to 1 of 2 experimental, parallel groups: An\nexperimental group that detrained (i.e., no RT) for 1 week at the midpoint of a 9-week RT\nprogram (DELOAD: n = 25) or a traditional training group that performed the same RT program\ncontinuously over the study period (TRAD: n = 25). … The RT program was structured as an upper body/lower body split routine, with each\nbody region protocol performed twice weekly. As previously described ^17, the lower body\nprotocol was directly supervised by the research team on a one-on-one basis to monitor the\nproper performance of the respective routines and ensure participant safety. Exercises\nconsisted of the Smith squat, leg extension, straight-leg toe press, and seated calf raise.\nParticipants performed 5 sets of 8-12 repetition maximum (RM) for each exercise with 2\nminutes rest between sets. … Prior to initiating the training program, participants underwent 10RM testing to\ndetermine individual initial loads for each lower body exercise. The RM testing was consistent\nwith recognized guidelines as established by the National Strength and Conditioning\nAssociation ^18. Thereafter, training for both routines consisted of 2 weekly sessions performed\non non-consecutive days for 9 weeks. The DELOAD group took a 1-week break from training\nafter the fourth week while the TRAD group trained consistently throughout the study period. … | | | DELOAD (n=18) | | | TRAD (n=21) | |\n| --- | --- | --- | --- | --- | --- | --- |\n| Isometric Strength (N⋅m) | 258.8 ± 60.6 | | 261.8 ± 70.5 | 268.4 ± 55.0 | | 288.6 ± 55.0 |"
+            },
+            {
+              "url": "https://www.zelosstrength.com/post/deload-week-evidence-strength-muscle",
+              "text": "In a qualitative study of 18 experienced strength and physique coaches, Bell and colleagues found that deloading was understood as a periodic, intentional reduction in training demand designed to manage fatigue, improve recovery, and support long-term progression.¹ There was no single method. Coaches most often cut volume, by reducing both repetitions per set and sets per session, and reduced intensity of effort, meaning sets were finished further from failure.\nDeloads typically lasted 5 to 7 days and were programmed every 4 to 6 weeks, though the timing varied widely.¹ … In a survey of 246 competitive strength and physique athletes, every respondent reported deloading.³ The typical deload lasted 6.4 days and was taken roughly every 5.6 weeks. Most athletes kept training frequency and exercise selection unchanged, while reducing volume, load, and effort (by leaving more repetitions in reserve). … The most direct test to date is a randomised trial by Coleman and colleagues in resistance-trained men and women.⁴ One group trained continuously for nine weeks on a high-volume programme. The other group took a full week off resistance training at the midpoint. Gains in quadriceps and calf muscle thickness, local muscular endurance, and power were not appreciably different between groups.\nHowever, the continuous group made greater improvements in both isometric and dynamic lower body strength, and reported slightly better readiness to train.⁴ … Hypertrophy was preserved, but strength, which depends heavily on skill and neural factors, was modestly blunted. It is worth noting that this was a complete cessation, not a reduced-load deload, so it represents the most aggressive version of the practice.\nA 2026 within-subject trial in untrained young men took a gentler approach.⁵ Each participant trained one limb continuously and the other limb with a deload in weeks 4 and 8, in which frequency dropped to once per week and volume to two sets per exercise.\nAfter eight weeks, increases in muscle thickness and 10-repetition maximum strength were similar between conditions, with small between-condition effects and confidence intervals spanning zero.⁵ A reduced-volume deload, rather than complete rest, did not appear to compromise adaptation in novices. … Ogasawara and colleagues compared 24 weeks of continuous bench press training against three cycles of six weeks of training separated by three-week breaks.⁶ Overall gains in triceps and pectoralis cross-sectional area and in strength were similar between groups.\nThe continuous group's rate of gain slowed over time, while the periodic group regained ground quickly after each break.⁶ The total amount of training was lower in the periodic group, yet the outcome was comparable. … A meta-analysis of 103 studies by Bosquet and colleagues confirmed that stopping resistance training reduces submaximal strength, maximal force, and power, but also identified a clear dose-response relationship with the duration of cessation.⁷ The losses were larger in older adults and in previously inactive people than in recreationally trained individuals.⁷\nIn elite contact-sport athletes, a systematic review by McMaster and colleagues concluded that strength can be maintained for up to three weeks of detraining, with decay accelerating beyond that point.⁸ Muscle size appears similarly resilient. In older adults, Grgic's meta-analysis found no significant decrease in muscle size after 12 to 24 weeks of training cessation, with significant losses emerging only after 31 to 52 weeks.⁹ … Vann and colleagues examined what a deload does at the molecular level.¹⁰ Trained men completed six weeks of progressively increasing volume, finishing at 32 sets per exercise per week. They then either performed active recovery at about 15% of their final training volume or stopped training completely for a week. Markers of muscle damage, such as serum creatine kinase, rose during the high-volume block and returned toward baseline after the recovery week. … Differences between active and passive recovery were marginal. Squat velocity, hormonal markers, and key signalling proteins were unchanged by either approach.¹⁰ In other words, one week of either strategy allowed the acute consequences of very high volume to settle without measurable loss, and keeping some light training did not change the molecular picture much. … In an early electromyography study, Häkkinen and Komi tracked leg extensor activity across 16 weeks of training and 8 weeks of detraining.¹¹ Strength gains were accompanied by increases in integrated EMG, and the decline in force during detraining was explained partly by reduced neural activation as well as muscular changes.¹¹ This supports the observation that strength, more than size, is sensitive to how recently and how specifically the movement has been practised. … In a survey of 204 strength and conditioning coaches, De Marco and colleagues found that weekly deload prescriptions typically involved 1 to 2 sessions, 1 to 3 sets, and 1 to 6 repetitions at 60% to 84% of one-repetition maximum, with volume most commonly cut by up to 25%.¹² Most coaches reduced volume more often than they reduced intensity. Load was largely kept, and work was trimmed. … The consensus work leaves room for both approaches.² A fixed deload every four to six weeks is simple and protects against fatigue creeping in unnoticed. An autoregulated deload, triggered by stalled performance, slower reps at familiar loads, or persistent soreness, avoids taking lighter weeks that are not needed.³ Many experienced athletes combine the two: a planned deload as a default, brought forward or pushed back based on how training is responding.³ … Reduce volume first, since cutting sets and reps is the most common and best-tolerated lever.¹,¹² Keep load reasonably familiar and keep the movement patterns in place, because strength is the quality most sensitive to time away from specific practice.⁴,¹¹ Leave more repetitions in reserve. Keep the deload short; a week is typical, and there is no evidence that longer lighter phases produce better results.³,⁸"
+            },
+            {
+              "url": "https://fitchef.com/shorts/do-deload-weeks-actually-work/",
+              "text": "**Study:** Coleman et al. (2024). Gaining more from doing less? The effects of a one-week deload period during supervised resistance training on muscular adaptations. PeerJ, 12, e16777.\n**Design:** Randomized controlled trial. 39 resistance-trained participants (22.1 ± 2.6 years, 3.7 ± 2.6 years training experience). 9-week supervised program, 90 weekly sets to failure. TRAD (continuous) vs DL (one-week cessation at midpoint). … **Key findings:** Muscle thickness changes virtually identical between groups (VL: TRAD +5.7% vs DL +4.0%, posterior probability of TRAD superiority 77%). 1RM back squat favored TRAD (87% posterior probability). Isometric MTP favored TRAD (91% posterior probability). DL group reported increased lethargy, soreness, and reduced motivation upon return.\n**Limitation:** The deload condition tested complete training cessation, not reduced volume or intensity. Results may not generalize to active-recovery deload protocols. Young trained sample (mean 22 yrs). Lower body focus. 9-week block."
+            }
+          ],
+          "stream": {
+            "textDeltas": 106,
+            "lastText": 6855,
+            "outTokens": 492
+          },
+          "answer": "**Short answer:** The newer evidence doesn't show that deloads boost strength. It also doesn't show that they hurt, unless you stop training completely.\n\n- **Full week off:** Coleman et al. (2024) put trained lifters through a 9-week high-volume program. Half took a week with no lifting at the midpoint. Muscle size, endurance and power were similar between groups. The continuous group gained more strength and reported slightly better readiness to train [2]. This was complete cessation, not a lighter week [4].\n- **Reduced-volume deload:** A 2026 trial in untrained men cut training to once a week at 2 sets per exercise, in weeks 4 and 8. It found no meaningful difference in size or 10RM strength compared with continuous training [1]. Because the participants were novices, it may not apply to experienced lifters.\n- **Practice:** Coaches and athletes typically deload for 5–7 days, every 4–6 weeks [4]. Surveyed athletes averaged 6.4 days, about every 5.6 weeks [4].\n\n**Practical rule:** Deload only when you need to, such as stalled lifts, slow reps at familiar weights, or lingering soreness. Keep it to about a week. Cut sets by up to 25%, keep the bar weight fairly familiar, and leave more reps in reserve. Don't take the week fully off. I found no evidence that longer, lighter phases work better [4].\n\nThe evidence is still thin, because there are few trials and none on elite lifters."
+        },
+        "c": {
+          "searches": 1,
+          "queries": [],
+          "findMs": 7254,
+          "readMs": 0,
+          "writeMs": 1,
+          "firstWordsMs": 7254,
+          "wholeMs": 7255,
+          "usd": 0.0437,
+          "inTokens": 13612,
+          "sources": [
+            "https://www.researchgate.net/publication/391802156_A_Practical_Approach_to_Deloading_Recommendations_and_Considerations_for_Strength_and_Physique_Sports",
+            "https://www.researchgate.net/publication/401156388_Effects_of_deload_periods_in_resistance_training_on_muscle_hypertrophy_and_strength_endurance_in_untrained_young_men_using_a_randomized_within_subject_design/fulltext/699de50612f837212a1e6e7b/Effects-of-deload-periods-in-resistance-training-on-muscle-hypertrophy-and-strength-endurance-in-untrained-young-men-using-a-randomized-within-subject-design.pdf?origin=journalDetail",
+            "https://peerj.com/articles/16777/",
+            "https://www.strongermobileapp.com/blog/deload-week-guide",
+            "https://newbaselineclimbing.com/gaining-more-from-doing-less-the-effects-of-a-one-week-deload-period-during-supervised-resistance-training-on-muscular-adaptations/",
+            "https://g-stack.app/blog/deload-woche-erholung",
+            "https://www.zelosstrength.com/post/deload-week-evidence-strength-muscle",
+            "https://fitchef.com/shorts/do-deload-weeks-actually-work/"
+          ],
+          "pagesRead": 0,
+          "passages": [
+            {
+              "url": "https://peerj.com/articles/16777/",
+              "text": "### Strength and performance\n| Variable | DELOAD (n = 18) / Pre | DELOAD (n = 18) / Post | TRAD (n = 21) / Pre | TRAD (n = 21) / Post |\n\n| Isometric S..."
+            },
+            {
+              "url": "https://thelongevitystore.com/blogs/blog/deload-week-what-it-is-and-when-to-take-one",
+              "text": "Untrained men who did fewer sets in weeks 4 and 8 gained similar muscle thickness to continuous training, and trained adults who stopped lifting for a..."
+            },
+            {
+              "url": "https://www.zelosstrength.com/post/deload-week-evidence-strength-muscle",
+              "text": "Ogasawara and colleagues compared 24 weeks of continuous bench press training against three cycles of six weeks of training separated by three-week br..."
+            },
+            {
+              "url": "https://www.strongermobileapp.com/blog/deload-week-guide",
+              "text": "# How to Do a Deload Week: The Complete 2026 Guide\n## How to Deload This Week: Quick Reference\n| Training variable | Normal hard training | Deload wee..."
+            },
+            {
+              "url": "https://thelongevitystore.com/blogs/blog/deload-week-what-it-is-and-when-to-take-one",
+              "text": "In a survey of 204 strength and conditioning coaches, most reduced resistance training volume during planned lighter periods, and the most common redu..."
+            }
+          ],
+          "stream": {
+            "textDeltas": 121,
+            "lastText": 7255,
+            "outTokens": 646
+          },
+          "answer": "**Short answer:** Newer evidence doesn't show that scheduled deloads boost strength. A full week off may slightly hurt it. Deloads are best used when you need them, not on a fixed calendar.\n\n**What the data show**\n- The main randomized trial in trained lifters (n=39, 9 weeks) used a full week off at the midpoint. It found minimal effect on hypertrophy, endurance or power and no sign of a \"re-sensitization\" benefit. The continuous group got modestly bigger strength gains. (PeerJ)\n- A 2025 trial in untrained men used reduced volume and frequency instead of a full break. Muscle thickness was similar to continuous training. It tested hypertrophy and strength-endurance, not max strength.\n- Longer breaks aren't catastrophic either. In Ogasawara's study, 24 weeks of continuous bench training and repeated 3-week breaks produced similar gains.\n\n**Length and practical rule**\n- No trial has established an optimal length. Reduced-volume deloads usually run about 1 week. One guide suggests cutting set volume by 30–60% and avoiding failure. That is a practitioner guide, not trial evidence.\n- In a coach survey, the most common volume reduction was 0–25%.\n- I'd keep some training, mainly some heavy work at lower volume, rather than stopping completely. Deload when RPE climbs at the same loads, performance stalls, or life stress is high. You don't need to deload on a schedule."
+        },
+        "d": {
+          "searches": 2,
+          "queries": [
+            "deload week resistance training study strength effect duration",
+            "deload randomized trial strength hypertrophy 2024"
+          ],
+          "decideMs": 1069,
+          "findMs": 629,
+          "readMs": 8507,
+          "writeMs": 2,
+          "firstWordsMs": 10205,
+          "wholeMs": 10207,
+          "usd": 0.0124,
+          "inTokens": 967,
+          "sources": [],
+          "pagesRead": 0,
+          "passages": [],
+          "searchErrors": [
+            "Gemini: gemini-4-hydrogen 402: Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing. Learn more at https://ai.google.d",
+            "Gemini: gemini-4-hydrogen 402: Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing. Learn more at https://ai.google.d"
+          ],
+          "stream": {
+            "textDeltas": 185,
+            "lastText": 10206,
+            "outTokens": 601
+          },
+          "answer": "Jeg kunne ikke hente nye kilder. Søgeværktøjet fejlede to gange, så jeg kan ikke henvise til konkrete nye studier eller tal. Svaret herunder er derfor min generelle viden og ikke bekræftet af kilder.\n\n**Kort svar:** Der er ikke stærk evidens for, at planlagte deload-uger gør dig stærkere. Der er heller ikke stærk evidens for, at de skader. Efter min viden er forskningen sparsom, består af små studier og er ikke entydig. Nogle studier tyder på, at en kort pause på 1–2 uger ikke koster styrke, og at styrken ofte holdes eller stiger lidt efter pausen. Jeg kan ikke bekræfte, om der siden er kommet nyere kontrollerede forsøg.\n\n**Praktisk tommelfingerregel (coachingerfaring, ikke bevist):**\n- **Længde:** 5–7 dage, normalt én uge.\n- **Hvordan:** Behold øvelserne og intensiteten ret høj, men skær volumen med ca. 40–60 %. Hold sæt langt fra udmattelse, f.eks. 3–4 gentagelser i reserve.\n- **Hvor ofte:** Hver 4.–8. uge, eller reaktivt når du har tydelige tegn. Det kan være stagnation, dårlig søvn, ømme led eller faldende motivation og præstation over flere pas.\n- **Alternativ:** Hvis du har det godt, kan du springe over og i stedet lave en lettere uge, når kroppen beder om det.\n\nHvis du vil have et konkret svar på de nyeste studier, så prøv mig igen lidt senere, så jeg kan søge igen."
+        }
+      },
+      "searched": true
+    }
+  ]
+}

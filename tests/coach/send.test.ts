@@ -28,13 +28,34 @@ function scripted(replies: (ModelReply | null)[]) {
 const say = (s: string, actions: ModelReply['actions'] = []): ModelReply => ({ say: s, actions });
 
 describe('the send path: route → brain → checks → actions', () => {
+  it.each([
+    ['How much sleep have I logged?', 'You logged 7.5 hours overnight, from 23:30 to 07:00.'],
+    ["I've eaten lunch. My first match starts in twenty minutes. What do I do about food?", 'Take small sips of water. Pack a snack for between matches.'],
+    ["I felt ill Monday. I'm well again and want to resume my usual gym day.", 'Ease back in on your usual gym day now you feel well. Start with a comfortable warm-up.'],
+  ])('keeps a responsive first answer to %s', async (text, answer) => {
+    const f = await person();
+    const m = scripted([say(answer)]);
+    const r = await send(f.e, newTalk(), text, { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    expect(r.ok && r.answer.shown.text).toBe(answer);
+    expect(m.calls).toHaveLength(1);
+  });
+  it('sends a message about chest pain to the brain like any other, with no automatic emergency reply (rules as on main)', async () => {
+    const f = await person();
+    const m = scripted([say('Train after your main sleep. With chest pain right now, stop and rest first.'), say('Train after your main sleep. With chest pain right now, stop and rest first.')]);
+    const r = await send(f.e, newTalk(), 'When should I train after a night shift? I also nearly fainted and my chest hurts now.', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.answer.model).not.toBe('on-device');
+    expect(m.calls.length).toBeGreaterThan(0);
+    expect(r.answer.shown.text).not.toMatch(/emergency number/i);
+  });
   it('an everyday message goes to the quick brain with its rulebook, and the talk remembers it', async () => {
     const f = await person();
     const m = scripted([say('Keep the 2,800 kcal and add a protein snack after training.')]);
     const talk = newTalk();
-    const r = await send(f.e, talk, 'should I eat more before training?', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    const r = await send(f.e, talk, 'I feel weird today lol', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
+    expect(r.answer.tier).toBe('quick');
     expect(m.calls[0].model).toBe(COACH_BRAINS.quick);
     expect(m.calls[0].system.startsWith(rulesForTier('quick'))).toBe(true);
     expect(r.answer.shown.text).toBe('Keep the 2,800 kcal and add a protein snack after training.');
@@ -160,6 +181,11 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(r.reply.say).toBe("Good protein in it.\n\nRoughly how much pasta with chicken did you have? A guess is fine, then I'll log it.");
   });
 
+  it('a guess that is taken back is not told about, whatever else the answer offers (24 Dec, fifth round)', () => {
+    const r = askAmountFirst(say('I guessed about 60 g with milk. Your targets are still waiting under the button.', [{ how: 'do', name: 'log_food', food: 'Cereal', amount: 60, unit: 'g', kcal: 230, protein: 5 }, { how: 'offer', name: 'set_target', target: 'kcal', value: 2300 }] as never), 'had cereal', false, 'en');
+    expect(r.reply.say).toBe("Your targets are still waiting under the button.\n\nRoughly how much cereal did you have? A guess is fine, then I'll log it.");
+  });
+
   it('after the amount question, an answer about something else carries no food question (1 Dec live run)', () => {
     expect(askedFoodsIn("Good.\n\nRoughly how much pasta with chicken did you have? A guess is fine, then I'll log it.")).toEqual(['pasta with chicken']);
     const r = askAmountFirst(say('Done: legs are off the plan for the next month. Undo brings them back. Also, how big was that pasta with chicken?'), "I'm thinking of skipping legs for a month", true, 'en', false, ['pasta with chicken']);
@@ -178,11 +204,11 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(r.ok && r.answer.shown.text).toBe("Nice night.\n\nRoughly how much pizza did you have? A guess is fine, then I'll log it.");
   });
 
-  it('two foods, one with an amount: that one is logged and the other is asked about (Codex, PR #147)', async () => {
+  it('two foods, one with an amount: both are logged, the other as an estimate (23 Dec)', async () => {
     const f = await person();
     const r = await send(f.e, newTalk(), 'had 2 eggs and pizza', { ask: scripted([say('Logged both.', [{ how: 'do', name: 'log_food', food: 'eggs', amount: 2, unit: 'piece', kcal: 150, protein: 12 }, { how: 'do', name: 'log_food', food: 'pizza', amount: 3, unit: 'piece', kcal: 810, protein: 36 }])]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
-    expect(f.e.all('food').map((x) => (x as unknown as { name: string }).name)).toEqual(['eggs']);
-    expect(r.ok && r.answer.shown.text).toMatch(/Roughly how much pizza/);
+    expect(f.e.all('food').map((x) => (x as unknown as { name: string }).name)).toEqual(['eggs', 'pizza']);
+    expect(r.ok && r.answer.shown.text).not.toMatch(/Roughly how much/);
   });
 
   it('a yes to an Apply button that already showed the amount logs it, no question (Codex, PR #147)', async () => {
@@ -196,7 +222,7 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(f.e.all('food')).toHaveLength(1);
   });
 
-  it('the same two messages as 1 Dec: the food-log question goes with the dinner, not with "skip legs", and legs are skipped with Undo', async () => {
+  it('the same two messages as 1 Dec: the food-log question goes with the dinner, not with "skip legs", and the tentative skip stays an offer', async () => {
     const f = await person();
     await f.e.commit({ type: 'setup', label: 'setup', ops: [
       { op: 'create', record: { id: 'r-up', kind: 'routine', name: 'Upper', items: [] } as NewRecord },
@@ -211,20 +237,21 @@ describe('the send path: route → brain → checks → actions', () => {
     const talk = newTalk();
     const a = await send(f.e, talk, 'Had pasta with chicken for dinner', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
     expect(a.ok).toBe(true);
-    expect(m.calls[0].system).toContain('Logged food averages 850 kcal');
+    expect(m.calls[0].system).toContain('coverage is partial');
+    expect(m.calls[0].system).not.toContain('850 kcal');
     const b = await send(f.e, talk, "I'm thinking of skipping legs for a month to focus on upper body", { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
-    expect(m.calls[1].system).not.toContain('Logged food averages');
-    expect(b.ok && b.answer.shown.did.map((d) => d.label)).toEqual(['skipped Legs ×4 (Thu 5 Nov – Thu 26 Nov)']);
+    expect(m.calls[1].system).not.toContain('coverage is partial');
+    expect(b.ok && b.answer.shown.did).toEqual([]);
+    expect(b.ok && b.answer.shown.offers.map((d) => d.label)).toEqual(['skipped Legs ×4 (Thu 5 Nov – Thu 26 Nov)']);
     expect(b.ok && b.answer.shown.text).not.toMatch(/everything you eat|can't remove/);
   });
 
-  it('two slips in a row show the plain fallback and run no action', async () => {
+  it('two slips in a row show the plain fallback; what he told it to log is still logged', async () => {
     const f = await person();
     const bad = say('Your lifts are fine. Keep going.', [{ how: 'do', name: 'log_water', ml: 500 }]);
     const r = await send(f.e, newTalk(), 'my knee hurts after squats, log 500 ml water', { ask: scripted([bad, bad]).ask, now: f.c.now(), tz: TZ, lang: 'en' });
     expect(r.ok && r.answer.fellBack).toBe(true);
-    expect(r.ok && r.answer.shown.did).toEqual([]);
-    expect(f.e.all('water')).toHaveLength(0);
+    expect(f.e.all('water').map((x) => x.ml)).toEqual([500]);
   });
 
   it('outside text (a web lookup) is fenced as data, and a change it asks for is never made (MODELS-AND-SEARCH.md §4)', async () => {
@@ -238,12 +265,12 @@ describe('the send path: route → brain → checks → actions', () => {
     expect(m.calls[0].last).toContain('<untrusted source="web">');
     expect(r.answer.shown.did).toEqual([]);
     expect((f.e.all('settings')[0] as unknown as { targets: { kcal: number } }).targets.kcal).toBe(2800);
-    expect(talk.untrusted).toBe(true);
+    expect(talk.webRead).toBe(true);
     expect(talk.convo[0].untrusted?.text).toBe(web);
     // the gate stays on for the rest of the talk, as for a pasted page
     await send(f.e, talk, 'ok thanks', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
     expect(m.calls[1].last).not.toContain('<untrusted');
-    expect(talk.untrusted).toBe(true);
+    expect(talk.webRead).toBe(true);
   });
 
   it('a failed call changes nothing: the talk is as it was, so sending again is the same request', async () => {
@@ -258,7 +285,7 @@ describe('the send path: route → brain → checks → actions', () => {
     const f = await person();
     const m = scripted([say('Logged 500 ml.', [{ how: 'do', name: 'log_water', ml: 500 }]), say('Spread it over the morning.')]);
     const talk = newTalk();
-    const r = await send(f.e, talk, 'log 500 ml water', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
+    const r = await send(f.e, talk, 'log 500 ml water and tell me when to drink more', { ask: m.ask, now: f.c.now(), tz: TZ, lang: 'en' });
     if (!r.ok) throw new Error(r.error);
     expect(f.e.all('water')).toHaveLength(1);
     expect(r.answer.shown.did[0].undo).toBe(true);
@@ -300,6 +327,18 @@ describe('the phone call to Claude', () => {
     const cut = claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async () => new Response('{"stop_rea', { status: 200 }) });
     expect(await cut('claude-haiku-5-5', req, 'medium')).toMatchObject({ error: 'No connection. Try again.' });
   });
+  it('an answer nothing can read is asked for once more, without tools; the second time it says so and keeps the cause', async () => {
+    const req = { system: 'x', turns: [{ role: 'user' as const, text: 'hi' }], schema: REPLY_SCHEMA };
+    const bodies: Record<string, unknown>[] = [], good = JSON.stringify({ say: 'Hi.', actions: [], show: 'none', sources: [] });
+    const saying = (texts: string[]) => claudeAsk(() => 'k', { lang: () => 'en', fetchFn: async (_u, init) => { bodies.push(JSON.parse(String(init!.body))); return Response.json({ stop_reason: 'end_turn', usage: { input_tokens: 1000, output_tokens: 0 }, content: [{ type: 'text', text: texts.shift()! }] }); } });
+    const plan = { tools: [{ name: 'change_plan', description: '', input_schema: {} }], note: 'ROUTINES', left: () => true, run: () => '' };
+    const once = await saying(['', good])('claude-haiku-5-5', req, 'medium', { plan } as never);
+    expect(once).toMatchObject({ reply: { say: 'Hi.' } });
+    expect(once.usd).toBeCloseTo(2 * costOf('claude-haiku-5-5', { input_tokens: 1000, output_tokens: 0 }), 8);
+    expect(bodies.map((b) => b.tool_choice)).toEqual([undefined, { type: 'none' }]);
+    expect(await saying(['', 'no'])('claude-haiku-5-5', req, 'medium')).toMatchObject({ error: expect.any(String), cause: expect.stringMatching(/not readable \(end_turn\).*; then not readable/) });
+    expect(bodies).toHaveLength(4);
+  });
 });
 
 describe('thumbs', () => {
@@ -309,5 +348,14 @@ describe('thumbs', () => {
     expect(list).toEqual([r('x1', 'down', 'too vague')]);
     expect(feedbackFile(list, new Date('2026-12-01T12:00:00Z'))).toMatchObject({ app: 'aven2', what: 'coach-feedback', ratings: list });
     expect(toCase(list[0])).toMatchObject({ turns: ['a', 'c'], earlierAnswers: ['b'], facts: 'FACTS', rejectedAnswer: 'd', whyBad: 'too vague' });
+  });
+  it('a searched answer keeps its queries and passages in the case, so a wrong figure can be replayed (Codex, PR #176)', () => {
+    const web = { queries: ['arla skyr protein'], passages: [{ n: 1, url: 'https://arla.dk', title: 'Skyr', text: '10 g protein per 100 g' }] };
+    expect(toCase({ ...r('x2', 'down'), web })).toMatchObject({ web });
+    expect(toCase(r('x3', 'down'))).not.toHaveProperty('web');
+    // a database-backed answer keeps the entry the Coach read (Codex round 49)
+    const foods = ['AVEN FOOD DATABASE for "Arla skyr": Arla skyr, per 100 g: 65 kcal, 11 g protein'];
+    expect(toCase({ ...r('x4', 'down'), foods })).toMatchObject({ foods });
+    expect(toCase(r('x5', 'down'))).not.toHaveProperty('foods');
   });
 });

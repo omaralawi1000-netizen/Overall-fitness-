@@ -7,7 +7,12 @@
  * its facts now has another stamp, is deleted or gone, or is itself stale. So no sequence of changes, Undos, restores
  * or imports can make an old value look fresh: only building it again (`buildOn`, from the facts as they are now) does.
  */
-import type { AnyRecord } from './model';
+import type { AnyRecord, MemoryCard } from './model';
+
+export function memoryPeriod(note: MemoryCard, day: string): 'current' | 'upcoming' | 'ended' {
+  if (note.validUntil && note.validUntil < day) return 'ended';
+  return note.validFrom > day ? 'upcoming' : 'current';
+}
 
 type Get = (id: string) => AnyRecord | undefined;
 
