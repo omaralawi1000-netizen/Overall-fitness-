@@ -358,7 +358,7 @@ export interface Reminder extends Envelope {
 }
 /** A calendar event as the phone has it. All day: `start` and `end` are days, the last one included. */
 export interface EventData { title: string; start: string; end: string; place?: string }
-/** What the Coach put in the phone's calendar or clock, or changed there (coach/on-phone.ts keeps the two in step). */
+/** What the Coach put in the phone's calendar or clock, or changed there (phone.ts keeps the two in step). */
 export interface OnPhone extends Envelope, EventData {
   kind: 'onPhone';
   what: 'event' | 'alarm';
