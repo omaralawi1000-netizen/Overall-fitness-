@@ -27,7 +27,7 @@ import org.robolectric.shadows.ShadowContentResolver
 /** What the Coach reads from and writes to the phone's calendar (PhoneCalendar), against a made-up one. The phone's real one is docs/native-app.md's test. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
-class PhoneCalendarTest {
+class CalendarPhoneTest {
   private val app get() = RuntimeEnvironment.getApplication()
 
   /** Answers with rows by column name, and remembers what was written. */
