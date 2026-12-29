@@ -106,8 +106,7 @@ export function mealsFor(foods: Eaten[], day: string, slot: Slot, tz: string, le
   const all = mealsBefore(foods, day, slot);
   if (!all.length) return { three: [] };
   const nos = lessons.filter((l) => l.meal === slot);
-  // "not any more" is over once they had it twice again without the app offering it
-  const no = (m: Meal) => nos.some((l) => alike(l.foods, m.keys) && (l.no === 'ever' || all.filter((x) => alike(l.foods, x.keys) && x.foods.every((f) => f.createdAt > l.createdAt && !f.picked)).length < 2));
+  const no = (m: Meal) => nos.some((l) => alike(l.foods, m.keys) && stands(l, all));
   const today = all.filter((m) => weekend(m.day) === weekend(day)), six = today.slice(-LEARN.of), same = (m: Meal, of: Meal[]) => of.filter((x) => alike(x.keys, m.keys));
   // all that is like it counts, and the way they mostly have it is the one shown: skyr without the berries once is still skyr with berries
   const most = [...six].reverse().reduce<Meal[]>((best, m) => { const xs = same(m, six); return xs.length > best.length ? xs : best; }, []), top = most.length ? often(most)[0] : undefined;
@@ -130,6 +129,8 @@ export function mealsFor(foods: Eaten[], day: string, slot: Slot, tz: string, le
   return { three: three.map(make), ...(named ? { named } : {}), ...(usual ? { asked: make(usual) } : {}) };
 }
 
+/** "Not any more" is over once they had it twice again without the app offering it. "Never" stands until they take it back. */
+const stands = (l: Lesson, all: Meal[]) => l.no === 'ever' || all.filter((x) => alike(l.foods, x.keys) && x.foods.every((f) => f.createdAt > l.createdAt && !f.picked)).length < 2;
 /** Their own no to a meal the app offered. */
 export const lessonsIn = (records: AnyRecord[]) => records.filter((r): r is Lesson => r.kind === 'lesson' && !r.deleted);
 /** The three for the meal they are adding to. Something in it already (the coffee came first): only the rest of a meal that has it. */
@@ -184,6 +185,16 @@ export function refuse(m: UsualMeal, no: Lesson['no']): ActionInput {
   const name = mealName(m.foods, 'en');
   return { type: 'lesson.no', label: no === 'ever' ? `Never suggests ${name} for ${WHAT[m.slot][0]}` : `Won’t suggest ${name} for now`,
     ops: [{ op: 'create', record: { id: newId('le'), kind: 'lesson', about: 'meal', meal: m.slot, foods: [...new Set(m.foods.map(keyOf))].sort(), name, no } as NewRecord }] };
+}
+/** What they said no to for this meal and still holds, newest first, each meal once: the list it can be taken back from. */
+export function saidNoTo(records: AnyRecord[], day: string, meal: string, dayStart: number): Lesson[] {
+  const nos = lessonsIn(records).filter((l) => l.meal === meal), all = nos.length ? mealsBefore(eatenFoods(records, dayStart), day, meal as Slot) : [];
+  return nos.filter((l) => stands(l, all)).sort((a, b) => Number(b.no === 'ever') - Number(a.no === 'ever') || b.createdAt - a.createdAt).filter((l, i, ls) => ls.findIndex((x) => alike(x.foods, l.foods)) === i);
+}
+/** The no taken back, with every other no to a meal like it: one left behind would still keep it away. */
+export function allowAgain(no: Lesson, records: AnyRecord[]): ActionInput {
+  const same = lessonsIn(records).filter((l) => l.meal === no.meal && alike(l.foods, no.foods));
+  return { type: 'lesson.again', label: `Can suggest ${no.name} for ${WHAT[no.meal][0]} again`, ops: same.map((l) => ({ op: 'delete', id: l.id })) };
 }
 const WHAT: Record<Slot, [string, string]> = { breakfast: ['breakfast', 'morgenmad'], lunch: ['lunch', 'frokost'], dinner: ['dinner', 'aftensmad'], snack: ['a snack', 'mellemmåltid'] };
 const TIMES: Record<Slot, [string, string]> = { breakfast: ['breakfasts', 'gange du loggede morgenmad'], lunch: ['lunches', 'gange du loggede frokost'], dinner: ['dinners', 'gange du loggede aftensmad'], snack: ['snacks', 'gange du loggede en snack'] };

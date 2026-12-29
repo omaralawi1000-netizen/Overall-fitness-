@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import type { AnyRecord, FoodItem } from '../../../engine/model';
+import type { AnyRecord, FoodItem, Lesson } from '../../../engine/model';
 import { itemFood, savedItems, recipeNumbers } from '../../../food/items';
 import { readFood, readyItems, type FoodPick, type LogItem } from '../../../food/log';
 import { searchOnline } from '../../../food/online';
@@ -27,23 +27,29 @@ import { mealLine } from './ReadyMeal';
 type Tab = 'usual' | 'mine' | 'meals';
 type Online = { state: 'idle' | 'busy' | 'done'; foods: Food[]; note?: string };
 
+/** How a search was left, for when Back returns to it. */
+export interface Left { q: string; tab: Tab; online: Online }
+
 export interface SearchCtx { usual: Usual[]; boost: (f: Food) => number; extra: Food[] }
 
-export function Search({ look, records, ctx, three, pickOnly, onPick, onQuickLog, onLogWords, onLogMeal, onScan, onNewFood, onNewRecipe, onRemoveItem }: {
+export function Search({ look, records, ctx, three, was, onLeft, pickOnly, onPick, onQuickLog, onLogWords, onLogMeal, onScan, onNewFood, onNewRecipe, onRemoveItem }: {
   look: FoodLook; records: AnyRecord[]; ctx: SearchCtx;
   /** whole meals to pick from, on top of the usual foods: a tap opens one, ready to log */
-  three?: { meals: UsualMeal[]; onOpen: (m: UsualMeal) => void };
+  three?: Offers;
+  was?: Left; onLeft: (l: Left) => void;
   /** picking an ingredient for a recipe or a food for a meal: no meals, no quick log, no words */
   pickOnly?: 'an ingredient' | 'a food';
   onPick: (f: Food) => void; onQuickLog: (f: Food) => void; onLogWords: (items: LogItem[]) => void; onLogMeal: (m: FoodItem) => void;
   onScan: () => void; onNewFood: (name?: string) => void; onNewRecipe: () => void; onRemoveItem: (it: FoodItem) => void;
 }) {
   const ink = look.ink;
-  const [q, setQ] = useState('');
-  const [tab, setTab] = useState<Tab>('usual');
-  const [online, setOnline] = useState<Online>({ state: 'idle', foods: [] });
+  const [q, type] = useState(was?.q ?? '');
+  const [tab, setTab] = useState<Tab>(was?.tab ?? 'usual');
+  const [online, setOnline] = useState<Online>(was?.online ?? { state: 'idle', foods: [] });
   const abort = useRef<AbortController | null>(null);
-  useEffect(() => { abort.current?.abort(); setOnline({ state: 'idle', foods: [] }); }, [q]);
+  // other words: what was found online for the old ones goes
+  const setQ = (s: string) => { type(s); abort.current?.abort(); setOnline({ state: 'idle', foods: [] }); };
+  useEffect(() => { onLeft({ q, tab, online: online.state === 'busy' ? { state: 'idle', foods: [] } : online }); }, [q, tab, online]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => abort.current?.abort(), []);
 
   const query = q.trim();
@@ -87,7 +93,7 @@ export function Search({ look, records, ctx, three, pickOnly, onPick, onQuickLog
   return (
     <View style={{ flex: 1 }}>
       <View style={[styles.field, { backgroundColor: ink.track }]}>
-        <TextInput value={q} onChangeText={setQ} autoFocus placeholder={pickOnly ? `Find ${pickOnly}` : 'Search, or say "200 g skyr"'}
+        <TextInput value={q} onChangeText={setQ} autoFocus={!was} placeholder={pickOnly ? `Find ${pickOnly}` : 'Search, or say "200 g skyr"'}
           placeholderTextColor={ink.soft} style={[styles.input, { color: ink.ink }]} returnKeyType="search" autoCorrect={false} />
         {q ? (
           <Press on="fixed" label="Clear" onPress={() => setQ('')} style={styles.fieldBtn}><Text style={[styles.fieldBtnText, { color: ink.soft }]}>×</Text></Press>
@@ -110,7 +116,7 @@ export function Search({ look, records, ctx, three, pickOnly, onPick, onQuickLog
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 120 }}
         ListHeaderComponent={showWords ? <Words picks={words!.picks} unread={words!.unread} ready={ready} look={look} onLog={() => onLogWords(ready)} onPick={onPick} onLookFor={setQ} />
-          : !query && tab === 'usual' && three?.meals.length ? <Three {...three} look={look} /> : undefined}
+          : !query && tab === 'usual' && three && (three.meals.length || three.refused.length) ? <Three {...three} look={look} /> : undefined}
         ListEmptyComponent={empty ? <Text style={[styles.empty, { color: ink.soft }]}>{empty}</Text> : undefined}
         renderItem={({ item }) => item.kind === 'food'
           ? <FoodRow food={item.food} look={look} onPress={() => onPick(item.food)} onAdd={item.usual && !pickOnly ? () => onQuickLog(item.food) : undefined} records={records} />
@@ -144,9 +150,12 @@ export function Search({ look, records, ctx, three, pickOnly, onPick, onQuickLog
   );
 }
 
+/** Whole meals to pick from, and the ones they said no to, which can be taken back. */
+interface Offers { meals: UsualMeal[]; onOpen: (m: UsualMeal) => void; refused: Lesson[]; onAgain: (no: Lesson) => void }
+
 /** The meals to pick from, as rows like the foods under them: the whole row is the button. */
-function Three({ meals, onOpen, look }: { meals: UsualMeal[]; onOpen: (m: UsualMeal) => void; look: FoodLook }) {
-  const ink = look.ink;
+function Three({ meals, onOpen, refused, onAgain, look }: Offers & { look: FoodLook }) {
+  const ink = look.ink, [open, setOpen] = useState(false), many = refused.length;
   return (
     <View style={[styles.three, { borderColor: ink.track }]}>
       {meals.map((m) => { const name = mealName(m.foods, APP_LANG); return (
@@ -158,6 +167,21 @@ function Three({ meals, onOpen, look }: { meals: UsualMeal[]; onOpen: (m: UsualM
           <View style={styles.more}><Icon name="back" flip color={ink.soft} size={18} /></View>
         </Press>
       ); })}
+      {many ? (
+        <Press label={`${many} ${many === 1 ? 'meal' : 'meals'} you said no to, ${open ? 'hide' : 'show'}`} onPress={() => setOpen(!open)} style={styles.row}>
+          <View style={styles.rowMain}><Text style={[styles.rowSub, { color: ink.soft }]}>{`${many} ${many === 1 ? 'meal' : 'meals'} you said no to`}</Text></View>
+          <View style={[styles.more, { transform: [{ rotate: open ? '90deg' : '0deg' }] }]}><Icon name="back" flip color={ink.soft} size={18} /></View>
+        </Press>
+      ) : null}
+      {open ? refused.map((no) => (
+        <View key={no.id} style={styles.row}>
+          <View style={styles.rowMain}>
+            <Text numberOfLines={1} style={[styles.rowName, { color: ink.ink }]}>{no.name}</Text>
+            <Text style={[styles.rowSub, { color: ink.soft }]}>{no.no === 'ever' ? 'Never suggested' : 'Back once you have had it twice again'}</Text>
+          </View>
+          <Press label={`Suggest ${no.name} again`} onPress={() => onAgain(no)} style={styles.again}><Text style={[styles.ghostText, { color: ink.ink }]}>Suggest again</Text></Press>
+        </View>
+      )) : null}
     </View>
   );
 }
@@ -260,6 +284,7 @@ const styles = StyleSheet.create({
   more: { width: 44, alignItems: 'center' },
   three: { borderBottomWidth: 1, paddingBottom: 4, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 60 },
+  again: { minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' },
   /** a row that is one button: its two lines under each other, as in the rows with a + */
   rowAlone: { minHeight: 60, paddingHorizontal: 8, paddingVertical: 10, justifyContent: 'center' },
   rowMain: { flex: 1, paddingHorizontal: 8, paddingVertical: 10, justifyContent: 'center' },

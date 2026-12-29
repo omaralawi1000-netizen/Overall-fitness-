@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyRecord, FoodLog, Lesson } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
-import { logAgain, mealsFor, eatenFoods, lessonsIn, lineAmount, lineOf, linesOf, refuse, threeFor, whyMeal, without, type Slot } from '../../src/home/usual';
+import { allowAgain, logAgain, mealsFor, eatenFoods, lessonsIn, lineAmount, lineOf, linesOf, refuse, saidNoTo, threeFor, whyMeal, without, type Slot } from '../../src/home/usual';
 import { clock, fresh } from '../engine/helpers';
 import { at, food, TZ } from './log';
 
@@ -116,5 +116,27 @@ describe('a wrong one', () => {
     expect(mine).toMatchObject({ name: 'Skyr', picked: 'three', portion: { amount: 200, unit: 'g' } });
     // copied to another day by hand it is no longer the app's offer
     expect(logAgain([mine], { day: TODAY, meal: 'lunch' }, { at: c.now(), tz: TZ }, undefined)!.ops![0]).toMatchObject({ record: { picked: undefined } });
+  });
+  it('"never" can be undone at once, and taken back on any later day, with an Undo of its own', async () => {
+    const c = clock(at(17, 8)), { e } = await fresh({ c });
+    const strip = ({ v: _v, rev: _r, createdAt: _c, updatedAt: _u, source: _s, ...rest }: Record<string, unknown>) => ({ op: 'create' as const, record: rest as unknown as NewRecord });
+    await e.commit({ type: 'setup', label: 'setup', ops: skyr.map((r) => strip(r as unknown as Record<string, unknown>)) });
+    const three = () => threeFor(e.allRecords(), TODAY, 'breakfast', TZ, 4).length, nos = (meal = 'breakfast') => saidNoTo(e.allRecords(), TODAY, meal, 4), [m] = threeFor(e.allRecords(), TODAY, 'breakfast', TZ, 4);
+    const never = await e.commit(refuse(m, 'ever'));
+    expect([three(), nos().map((l) => l.name), nos('dinner')]).toEqual([0, ['Skyr'], []]);
+    await e.undo(never.action!.id);
+    expect([three(), nos()]).toEqual([1, []]);
+    // said twice, both ways: one line in the list, and taking it back takes both
+    await e.commit(refuse(m, 'now')); await e.commit(refuse(m, 'ever'));
+    expect(nos().map((l) => l.no)).toEqual(['ever']);
+    const again = await e.commit(allowAgain(nos()[0], e.allRecords()));
+    expect(again.action!.label).toBe('Can suggest Skyr for breakfast again');
+    expect([three(), nos()]).toEqual([1, []]);
+    await e.undo(again.action!.id);
+    expect([three(), nos().length]).toEqual([0, 1]);
+  });
+  it('the list leaves out a "not any more" that is over', () => {
+    const rs = [...skyr, no(['Skyr'], 'now', at(14, 20))], list = (x: AnyRecord[]) => saidNoTo(x, TODAY, 'breakfast', 4).length;
+    expect([list(rs), list([...rs, ...days([15], 'Skyr')]), list([...rs, ...days([15, 16], 'Skyr')])]).toEqual([1, 1, 0]);
   });
 });

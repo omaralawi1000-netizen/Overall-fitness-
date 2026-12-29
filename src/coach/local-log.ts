@@ -22,7 +22,7 @@ import { dayKeyAt, diffDays, wallClock } from '../engine/time';
 import { differs, pickOf, scale, measure, mlOf, mlPerGram, type FoodPick } from '../food/log';
 import { foodById, plainName } from '../food/library';
 import { usualAmounts, usualFoods } from '../food/recent';
-import { isNamed } from '../food/search';
+import { amountFirst, isNamed } from '../food/search';
 import { bareCount, foodAnywhere, isKindOf, readSurely, sameSize } from '../food/sure';
 import type { Food } from '../food/types';
 import { activityInput, mealAt, type Meal, type Proposal } from './actions';
@@ -214,7 +214,7 @@ function readPart(raw: string, c: LocalContext, records: AnyRecord[], command: b
   if (bare) return { acts: [], ...dated, unclear: [{ ask: 'kilos', kg: Number(bare[1].replace(',', '.')) }] };
 
   const eaten = EATEN.exec(t);
-  const first = amountFirst(eaten ? t.slice(eaten[0].length) : t), what = c.noKey ? oneOf(first) : first;
+  const rest = eaten ? t.slice(eaten[0].length) : t, plain = /^(?:water|vand)\s+(\d{3,4})$/iu.exec(rest), first = plain ? `${plain[1]} ml water` : amountFirst(rest), what = c.noKey ? oneOf(first) : first;
   const water = understand(what);
   if (water.kind === 'water') return { ...dated, acts: [{ how: 'do', name: 'log_water', ml: Math.round(water.ml), day }] };
   if (water.kind === 'ask' && water.why === 'range') return { acts: [], ...dated, unclear: [{ ask: 'range' }] };
@@ -276,14 +276,6 @@ const JUMP_KG = 5;
 export function lastWeight(records: AnyRecord[], day: string): { kg: number; day: string } | undefined {
   const all = live(records, 'bodyweight').map((r: Bodyweight) => ({ kg: r.kg, day: dayOf(r, records), at: r.at })).filter((r) => Math.abs(diffDays(day, r.day)) <= 60);
   return all.sort((a, b) => Math.abs(diffDays(day, a.day)) - Math.abs(diffDays(day, b.day)) || b.at - a.at)[0];
-}
-
-/** "skyr 200 g" → "200 g skyr", when every part of the list is said that way round. */
-function amountFirst(text: string): string {
-  const water = /^(?:water|vand)\s+(\d{3,4})$/iu.exec(text);
-  if (water) return `${water[1]} ml water`;
-  const parts = text.split(/\s*(?:,|\+|\s(?:and|og)\s)\s*/iu).map((x) => /^([^\d]+?)\s+(\d+(?:[.,]\d+)?)\s*(g|gr|gram|grams|ml|cl|dl|l|liter|litres?|liters?)$/iu.exec(x));
-  return parts.every(Boolean) ? parts.map((m) => `${m![2]} ${m![3]} ${m![1]}`).join(' and ') : text;
 }
 
 /** One question with the change on a button, for a number that looks wrong. */

@@ -9,7 +9,7 @@ import { changeFood, logFoods, removeFoods, type LogItem, type Quantity } from '
 import { loggedName } from '../../../food/library';
 import { mealName, preview, settingsOf, startQty, todayKey } from '../../../food/day';
 import { keyOf } from '../../../food/recent';
-import { eatenFoods, lessonsIn, lineAmount, lineOf, linesOf, logAgain, refuse, slotOf, threeFor, without, type Line, type UsualMeal } from '../../../home/usual';
+import { allowAgain, eatenFoods, lessonsIn, lineAmount, lineOf, linesOf, logAgain, refuse, saidNoTo, slotOf, threeFor, without, type Line, type UsualMeal } from '../../../home/usual';
 import { foodOfLog, qtyOfLog, whenEaten } from '../../../food/again';
 import type { Food } from '../../../food/types';
 import { springs } from '../../../motion/tokens';
@@ -22,7 +22,7 @@ import { Amount } from './Amount';
 import { cookedGrams, emptyRecipe, OwnFood, Recipe, type RecipeDraft } from './Forms';
 import { lastError, run, tz, useFoodData, useSearchContext } from './data';
 import { Scan } from './Scan';
-import { Search } from './Search';
+import { Search, type Left } from './Search';
 import { ReadyMeal } from './ReadyMeal';
 import { drafts, keep } from './drafts';
 import { useFoodLook } from './look';
@@ -82,6 +82,9 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
   // that goes moves the others under the finger. Only their own no takes one out, and its Undo brings it back
   const into = day ?? todayKey(Date.now(), tz(), records), dayStart = settingsOf(records)?.dayStartHour ?? 0, nos = lessonsIn(records).length;
   const three = useMemo(() => (engine ? threeFor(records, into, meal, tz(), dayStart) : []), [engine, nos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const refused = useMemo(() => saidNoTo(records, into, meal, dayStart), [nos, into, meal]); // eslint-disable-line react-hooks/exhaustive-deps
+  // how each search was left (its tab, its words, what was found online): Back from a page above it comes back to the same
+  const left = useRef(new WeakMap<Page, Left>()).current;
   // the one that is open, as it would be logged: kept here, so it is still there after a page above it
   const [ready, setReady] = useState<{ mine: Line[]; also: Line[] }>({ mine: [], also: [] });
   const openMeal = (m: UsualMeal) => {
@@ -137,7 +140,8 @@ function AddFood({ first, meal, day, close }: { first: Page; meal: string; day?:
         const pick = page.kind === 'pickSearch';
         return (
           <Search look={look} records={records} ctx={ctx} pickOnly={pick ? (forMeal ? 'a food' : 'an ingredient') : undefined}
-            three={pick ? undefined : { meals: three, onOpen: openMeal }}
+            three={pick ? undefined : { meals: three, onOpen: openMeal, refused, onAgain: (no) => { if (!run(engine, allowAgain(no, records), onUndoable)) setError(lastError); } }}
+            was={left.get(page)} onLeft={(l) => left.set(page, l)}
             onPick={(f) => push(pick ? { kind: 'pickAmount', food: f } : { kind: 'amount', food: f })}
             onQuickLog={(usual) => {
               // your own food or recipe with its numbers as they are now (the usual row is built from the log)
