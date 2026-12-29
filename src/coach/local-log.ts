@@ -32,6 +32,7 @@ import { BACKGROUND } from './just-now';
 import { logDate } from './log-date';
 import { bodyReading } from './untrusted';
 import type { SetContext } from './set-log';
+import { hadAt } from './clock-line';
 import { asMuch, correctionReply, justLogged, whichOne, type About } from './corrections';
 import { afterNo, anotherOne, asNamed, minutesSaid, ofEach, sameWord, turned } from './short-answer';
 import { foodPieces, kindsOf, named1, oneOf, onePortion, onTop, sized, asBig, type Unclear } from './food-line';
@@ -39,7 +40,7 @@ import { foodPieces, kindsOf, named1, oneOf, onePortion, onTop, sized, asBig, ty
 type Act = ModelReply['actions'][number];
 type Lang = 'en' | 'da';
 /** A food question the phone asked itself: what the answer completes. */
-export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; /** a normal portion, in the food's own unit */ normal?: number; meal?: Meal; day: string; said: string; about?: true; /** nothing is asked: it was logged with a size they never said, at this time, and a bare amount right after is the real one. `firm`: Aven's own guess or their usual, not a count of theirs */ guess?: { at: number; firm?: true; /** asked which one meanwhile: the changes it was logged with */ by?: About; /** what they called the foods whose size was told, in the order of `foods` */ told?: string[] }; /** the questions still to come about the same line */ rest?: { ask: 'which' | 'grams'; row: FoodRow; foods: string[] }[] }
+export interface OpenPick { actions: Act[]; row: FoodRow; foods: string[]; grams?: true; /** a normal portion, in the food's own unit */ normal?: number; meal?: Meal; day: string; /** the time he said it was */ at?: number; said: string; about?: true; /** nothing is asked: it was logged with a size they never said, at this time, and a bare amount right after is the real one. `firm`: Aven's own guess or their usual, not a count of theirs */ guess?: { at: number; firm?: true; /** asked which one meanwhile: the changes it was logged with */ by?: About; /** what they called the foods whose size was told, in the order of `foods` */ told?: string[] }; /** the questions still to come about the same line */ rest?: { ask: 'which' | 'grams'; row: FoodRow; foods: string[] }[] }
 interface TalkSoFar extends SetContext { pending: Offer[]; lastDid: string[]; openPortion?: { foods: string[] }; convo: { role: string; text: string }[]; openPick?: OpenPick; lastActions?: string[]; met?: Met }
 export interface LocalContext {
   e: Engine; talk: TalkSoFar; now: number; tz: string; lang: Lang; today: string; noKey: boolean; /** this phone doesn't let Aven send notifications (yet) */ mute?: boolean;
@@ -554,7 +555,7 @@ export function localLog(c: LocalContext, text: string): ModelReply | undefined 
   const records = c.e.allRecords();
   if (text.length > 300 || anotherOne(text)) return;
   const answered = answerPick(c, text, records);
-  if (answered) return answered;
+  if (answered) return hadAt(answered, c.talk.openPick?.at);
   const instead = c.noKey ? afterNo(text) : undefined;
   if (instead) return inItsPlace(c, localLog(c, instead));
   const r = report(text);
