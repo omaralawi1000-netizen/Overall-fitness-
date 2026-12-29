@@ -1113,8 +1113,10 @@ function thursday() {
     // no clock on this phone to set one in: then "didn't happen" is the truth
     const clock = /deskclock|\.clock/i.test(sh('cmd package query-activities --brief -a android.intent.action.SET_ALARM'));
     if (clock) said.push(coachSays('wake me at 7 in the morning', /^Alarm in the phone.s clock: tomorrow at 07:00|didn.t happen/));
+    // asked for once more it is set once more, and another one beside it is told
+    if (clock && !/didn.t happen/.test(said.at(-1))) said.push(coachSays('set another alarm for 8 in the morning', /The one for 07:00 rings too|didn.t happen/), coachSays('wake me at 7 in the morning', /The one for 08:00 rings too|didn.t happen/));
     picture('8-alarm');
-    return { ok: came && locked && off && !/didn.t happen/.test(said.at(-1)), detail: { came, locked, off, at, clock, said } };
+    return { ok: came && locked && off && !said.some((x) => /didn.t happen/.test(x)), detail: { came, locked, off, at, clock, said } };
   });
   // 9. the phone's calendar, with one made up here: read, added to, changed, undone and taken out, and looked up in the calendar itself each time
   step('a made-up calendar: what is in it is said, and what Aven adds, moves, undoes and deletes is what stands there', () => {

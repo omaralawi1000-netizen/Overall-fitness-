@@ -112,6 +112,11 @@ describe('an alarm in the phone’s clock', () => {
     const d = await desk(fakePhone());
     expect(await d.run('wake', thing, to, when)).toContain(`READY: Alarm in the phone’s clock: ${words}`);
   });
+  it('asked for again it is set again; another one beside it is told', async () => {
+    const p = fakePhone(), t = await talk(p);
+    for (let i = 0; i < 2; i++) await t.say('wake me at 7 tomorrow', 'Done.', call('wake', '', '7', 'tomorrow'));
+    expect(p.alarms).toEqual(['7:00 Aven', '7:00 Aven']);
+  });
   it('not for a date, and not without a phone', async () => {
     expect(await (await desk(fakePhone())).run('wake', '', '7', 'friday')).toMatch(/takes no date/u);
     expect(await (await desk()).run('wake', '', '7')).toMatch(/only in the app on the phone/u);

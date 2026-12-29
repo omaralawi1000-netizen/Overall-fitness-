@@ -116,7 +116,7 @@ export function Search({ look, records, ctx, three, was, onLeft, pickOnly, onPic
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 120 }}
         ListHeaderComponent={showWords ? <Words picks={words!.picks} unread={words!.unread} ready={ready} look={look} onLog={() => onLogWords(ready)} onPick={onPick} onLookFor={setQ} />
-          : !query && tab === 'usual' && three && (three.meals.length || three.refused.length) ? <Three {...three} look={look} /> : undefined}
+          : !query && tab === 'usual' && three?.meals.length ? <Three meals={three.meals} onOpen={three.onOpen} look={look} /> : undefined}
         ListEmptyComponent={empty ? <Text style={[styles.empty, { color: ink.soft }]}>{empty}</Text> : undefined}
         renderItem={({ item }) => item.kind === 'food'
           ? <FoodRow food={item.food} look={look} onPress={() => onPick(item.food)} onAdd={item.usual && !pickOnly ? () => onQuickLog(item.food) : undefined} records={records} />
@@ -143,7 +143,7 @@ export function Search({ look, records, ctx, three, was, onLeft, pickOnly, onPic
               <Press label="New food" onPress={() => onNewFood()} style={[styles.ghost, { flex: 1, borderColor: ink.track }]}><Text style={[styles.ghostText, { color: ink.ink }]}>New food</Text></Press>
               {!pickOnly && <Press label="New recipe" onPress={onNewRecipe} style={[styles.ghost, { flex: 1, borderColor: ink.track }]}><Text style={[styles.ghostText, { color: ink.ink }]}>New recipe</Text></Press>}
             </View>
-          ) : undefined
+          ) : tab === 'usual' && three?.refused.length ? <Refused refused={three.refused} onAgain={three.onAgain} look={look} /> : undefined
         }
       />}</Scrolls>
     </View>
@@ -154,8 +154,8 @@ export function Search({ look, records, ctx, three, was, onLeft, pickOnly, onPic
 interface Offers { meals: UsualMeal[]; onOpen: (m: UsualMeal) => void; refused: Lesson[]; onAgain: (no: Lesson) => void }
 
 /** The meals to pick from, as rows like the foods under them: the whole row is the button. */
-function Three({ meals, onOpen, refused, onAgain, look }: Offers & { look: FoodLook }) {
-  const ink = look.ink, [open, setOpen] = useState(false), many = refused.length;
+function Three({ meals, onOpen, look }: Pick<Offers, 'meals' | 'onOpen'> & { look: FoodLook }) {
+  const ink = look.ink;
   return (
     <View style={[styles.three, { borderColor: ink.track }]}>
       {meals.map((m) => { const name = mealName(m.foods, APP_LANG); return (
@@ -167,17 +167,25 @@ function Three({ meals, onOpen, refused, onAgain, look }: Offers & { look: FoodL
           <View style={styles.more}><Icon name="back" flip color={ink.soft} size={18} /></View>
         </Press>
       ); })}
-      {many ? (
-        <Press label={`${many} ${many === 1 ? 'meal' : 'meals'} you said no to, ${open ? 'hide' : 'show'}`} onPress={() => setOpen(!open)} style={styles.row}>
-          <View style={styles.rowMain}><Text style={[styles.rowSub, { color: ink.soft }]}>{`${many} ${many === 1 ? 'meal' : 'meals'} you said no to`}</Text></View>
-          <View style={[styles.more, { transform: [{ rotate: open ? '90deg' : '0deg' }] }]}><Icon name="back" flip color={ink.soft} size={18} /></View>
-        </Press>
-      ) : null}
+    </View>
+  );
+}
+
+const FOR = { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'a snack' } as const;
+/** The ones they said no to, last on the page: seldom wanted, and never in front of the foods. */
+function Refused({ refused, onAgain, look }: Pick<Offers, 'refused' | 'onAgain'> & { look: FoodLook }) {
+  const ink = look.ink, [open, setOpen] = useState(false), many = refused.length;
+  return (
+    <View style={{ paddingTop: 12 }}>
+      <Press label={`${many} ${many === 1 ? 'meal' : 'meals'} you said no to, ${open ? 'hide' : 'show'}`} onPress={() => setOpen(!open)} style={styles.row}>
+        <View style={styles.rowMain}><Text style={[styles.rowSub, { color: ink.soft }]}>{`${many} ${many === 1 ? 'meal' : 'meals'} you said no to`}</Text></View>
+        <View style={[styles.more, { transform: [{ rotate: open ? '90deg' : '0deg' }] }]}><Icon name="back" flip color={ink.soft} size={18} /></View>
+      </Press>
       {open ? refused.map((no) => (
         <View key={no.id} style={styles.row}>
           <View style={styles.rowMain}>
             <Text numberOfLines={1} style={[styles.rowName, { color: ink.ink }]}>{no.name}</Text>
-            <Text style={[styles.rowSub, { color: ink.soft }]}>{no.no === 'ever' ? 'Never suggested' : 'Back once you have had it twice again'}</Text>
+            <Text style={[styles.rowSub, { color: ink.soft }]}>{no.no === 'ever' ? `Never suggested for ${FOR[no.meal]}` : 'Back once you have had it twice again'}</Text>
           </View>
           <Press label={`Suggest ${no.name} again`} onPress={() => onAgain(no)} style={styles.again}><Text style={[styles.ghostText, { color: ink.ink }]}>Suggest again</Text></Press>
         </View>
