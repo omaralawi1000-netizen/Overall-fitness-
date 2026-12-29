@@ -247,7 +247,7 @@ interface LocalOptions { today?: string; tz?: string; noKey?: boolean; mute?: bo
 export function localCoachReply(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions = {}): ModelReply | undefined {
   const r = readHere(e, talk, text, now, lang, o);
   // with a key, a set it is unsure of ("log set 2 that was six this time") is the AI's to read, not a question about 6 kg
-  return r && !o.noKey && !o.part && r.actions.length === 1 && r.actions[0].how === 'offer' && r.actions[0].name === 'log_sets' && /(?<!\p{L})(?:that|was|this|det|var|den)(?!\p{L})/iu.test(text) ? undefined : r;
+  return r && !o.noKey && !o.part && r.actions.length === 1 && r.actions[0].how === 'offer' && ['log_set', 'log_sets'].includes(r.actions[0].name) && /(?<!\p{L})(?:that|was|this|det|var|den)(?!\p{L})/iu.test(text) ? undefined : r;
 }
 function readHere(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;

@@ -127,6 +127,9 @@ export function quickReply(c: LocalContext, text: string, q: QuickQuestion, wrot
   const given = [...text.matchAll(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(kg|g|gr|grams?|gram|ml|cl|dl|l)(?!\p{L})/giu)].map((x) => Number(x[1].replace(',', '.')) * ({ kg: 1000, l: 1000, dl: 100, cl: 10 }[x[2].toLowerCase()] ?? 1));
   const inRows = rows.flatMap((r) => { const [, n = '', u = '', whole = ''] = r.split('|').map((x) => x.trim().toLowerCase()), by = { kg: 1000, l: 1000, dl: 100, cl: 10 }[u] ?? 1; return [Number(n.replace(/^~\s*/u, '').replace(',', '.')) * by, Number(whole.replace(/[^\d.]/gu, ''))]; });
   if (given.length && !saidRight(text) && given.some((g) => !inRows.some((w) => Math.abs(w - g) <= Math.max(1, g * 0.02)))) return;
+  // "lasagne and an apple" in one row: the apple would be lost without a word
+  const more = text.split(/(?<!\p{L})(?:and|og|plus)(?= (?:an?|some|en|et|lidt|\d+)(?!\p{L}))/iu).filter((x) => q.said.some((w) => x.toLowerCase().includes(w.toLowerCase())));
+  if (!saidRight(text) && more.length > rows.length) return;
   let water = 0;
   for (const row of rows) {
     const [who, said = '', unit = '', whole = '', at = ''] = row.split('|').map((x) => x.trim());
