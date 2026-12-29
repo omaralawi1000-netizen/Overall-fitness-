@@ -157,18 +157,22 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   /** The small picture for under the views' glass, drawn straight into memory the views can draw from. */
   @RequiresApi(33)
   private inner class Frost(val w: Int, val h: Int) {
-    private val sheet = Sheet(w, h); private val hand = HandlerThread("aven-frost", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+    private val sheet = Sheet(w, h); private val hand = HandlerThread("aven-frost", Process.THREAD_PRIORITY_DISPLAY).apply { start() }; private val on = Handler(hand.looper); @Volatile private var closed = false
     private val reader = ImageReader.newInstance(sheet.width, sheet.height, PixelFormat.RGBA_8888, 5, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
     private val to = EGL14.eglCreateWindowSurface(display, config, reader.surface, intArrayOf(EGL14.EGL_NONE), 0); private val used = ArrayDeque<Image>(); private val space = ColorSpace.get(ColorSpace.Named.SRGB)
-    init { current(to); EGL14.eglSwapInterval(display, 0); reader.setOnImageAvailableListener({ take(it) }, Handler(hand.looper)) }
+    init { current(to); EGL14.eglSwapInterval(display, 0); reader.setOnImageAvailableListener({ take(it) }, on) }
     fun draw(l: Land) { if (!l.frostReady() || !current(to)) return; l.frost(sheet, 0, soft, rim); EGL14.eglSwapBuffers(display, to); current(window) }
+    /** On the frost's own thread, as is letting go of it all: so a picture is never taken from a reader that is just being closed. */
     private fun take(r: ImageReader) {
-      val i = try { r.acquireNextImage() } catch (e: IllegalStateException) { null } ?: return
-      try { i.fence.use { f -> if (f.isValid) f.await(Duration.ofMillis(100)) } } catch (e: Exception) { }   // the chip has finished it before anyone draws from it
-      val b = i.hardwareBuffer?.use { Bitmap.wrapHardwareBuffer(it, space) }; if (b == null) { i.close(); return }
-      synchronized(used) { used.addLast(i); while (used.size > 3) used.removeFirst().close() }; told.behind(Behind(b, sheet))   // the last three stay whole: the screen may still be drawing from them
+      if (closed) return; var i: Image? = null
+      try {
+        val it = r.acquireNextImage() ?: return; i = it
+        try { it.fence.use { f -> if (f.isValid) f.await(Duration.ofMillis(100)) } } catch (e: Exception) { }   // the chip has finished it before anyone draws from it
+        val b = it.hardwareBuffer?.use { h -> Bitmap.wrapHardwareBuffer(h, space) }; if (b == null) { it.close(); return }
+        used.addLast(it); i = null; while (used.size > 3) used.removeFirst().close(); told.behind(Behind(b, sheet))   // the last three stay whole: the screen may still be drawing from them
+      } catch (e: Exception) { Log.w("aven-land", "a glass picture was missed", e); i?.close() }   // the glass keeps the one it has
     }
-    fun close() { current(idle); EGL14.eglDestroySurface(display, to); reader.setOnImageAvailableListener(null, null); hand.quitSafely(); synchronized(used) { used.forEach { it.close() }; used.clear() }; reader.close() }
+    fun close() { closed = true; current(idle); EGL14.eglDestroySurface(display, to); reader.setOnImageAvailableListener(null, null); on.post { used.forEach { it.close() }; used.clear(); reader.close() }; hand.quitSafely() }
   }
   /** How soft the place behind the glass is, in points; the screen says it with every picture. */
   @Volatile var soft = 26f

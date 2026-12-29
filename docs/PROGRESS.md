@@ -31,10 +31,12 @@ Omar: "Have you fixed all of the things so it feels very natural to talk to the 
 - **Found on the way:** "log a banana" in a workout saved a set. Food between two sets is now food, and "log it and a banana" does both. "Finished the workout" logged a set too; now it ends the workout.
 - **On a phone full of data:** "make it two" counts bananas also when his usual banana went in as grams, and a line that only talks no longer searches the whole food list.
 - **He rambles, the AI understands:** the phone keeps to short clear lines, the rest is the AI's, and checks that only added doubt to a right answer are gone. It learns his words, said once or from a correction. Counted once on an unseen set with a stand-in: 32 of 50 messages, 16 of 30 story turns; the app's own causes are fixed since. All of it: `docs/coach/IN-APP.md`, "He rambles, the AI understands".
-- **Outside check by Codex of the rest of the app:** 21 finds, 19 fixed, and two that lost data (the night old Aven had; a weigh-in just after a new day starts) fixed here. Open, for the next build: a possible crash in Home's drawing thread, and entries sent to Samsung Health more than 90 days ago that can't be taken back.
+- **Outside check by Codex of the rest of the app:** 21 finds, 19 fixed, and two that lost data (the night old Aven had; a weigh-in just after a new day starts) fixed here; the last two below.
 - **GitHub's phone on `03a88372`:** 136 of 137 green; the one red was the test's own (it took his tapped words "None of these" for the button).
 - On a phone: step 57 too.
-- **Next:** telling the whole day in one go. Patterns in his own data get a thread of their own (`docs/INVENTORY.md`).
+- **The whole day in one go** is in: meals, times, workout and water land in place, nothing twice, one tap takes it back, and the mic lets him pause. Tried on 14 made-up days with a stand-in, not the real Coach (`docs/coach/IN-APP.md`; phone: step 58).
+- **Codex's last two:** Home lets go of a glass picture on the thread that takes it, so closing can't crash it (read in the code, never seen). Taking Aven's entries out of Samsung Health now also reaches those older than 90 days.
+- **Next:** the next of his five ideas (`docs/INVENTORY.md`), and a small paid run on the real Coach once he says yes.
 - No paid test was run. The real Coach's part of this has not been tried.
 
 ## Session: the finds in `971f7f0f` (28 Dec 2026, morning; branch `claude/project-thread-jh9bwa`)

@@ -157,7 +157,7 @@ What the sync does isn't in the list of changes and "undo" never takes it back: 
 ### Weight and food to Samsung Health
 Omar, 24 Dec, asked whether to keep old Aven's sending: "Yes, I do keep that." One weigh-in a day and one entry a meal, the last 90 days, when Aven syncs and when it is closed.
 A change replaces the same entry, a delete takes it out, also when the first try broke off halfway. A meal with a food of unknown calories is sent with what is known. What came from the watch or from old Aven's file isn't sent
-(old Aven had sent it already). Off by default in the test app, or everything would be there twice. Turning it off asks whether to leave or take out what is there.
+(old Aven had sent it already). Off by default in the test app, or everything would be there twice. Turning it off asks whether to leave or take out what is there. Taking out takes out everything Aven ever put there: what is older than 90 days stays as it is, but its name is kept (Codex, 29 Dec).
 
 ### Only his own phone can prove
 What Samsung Health really hands over, how far back, whether last night is there in the morning before Samsung Health was opened, whether Android runs the

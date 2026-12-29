@@ -484,6 +484,17 @@ Omar: "I want the AI to understand what I'm saying even though I'm just yapping 
 - **Counted once on a set nobody here had seen** (written by Gemini; a Claude helper stood in for the Coach, so not the real one; another helper scored): 32 of 50 messages and 16 of 30 story turns right. 15 of the 32 others were the app holding back or changing a right answer, 10 the stand-in's judgement, 5 facts or tools it didn't have, 2 the food helper. The app's causes are fixed since and the same answers played again come out right; it was not counted again, since the set is no longer new.
 - Tests: `tests/coach/yapping.test.ts`, `tests/coach/learned-words.test.ts`.
 
+### The whole day in one go (29 Dec)
+The first of Omar's five ideas: he tells his day in the evening, everything lands on its meal and time, and one tap takes it back. The AI understands; `src/coach/whole-day.ts` then puts the answer beside what is in the log already. It works on any answer that logs several things.
+- **What was in stays one.** Food, a finished exercise, a practice, the night or a weight he logged earlier that day isn't logged again; the answer says "Already in your log: Skyr, Oats." "Another", "again" or "more" keeps it a second one. Another amount in his words changes the entry that is there.
+- **"Two litres" is the day's total:** with 500 ml in, 1,500 is added.
+- **The time he says goes with it** (`src/engine/parse/clock.ts`): "bench at five, done quarter past six" is a workout 17:00–18:15, a food gets its `at`, a practice its start. Only from the part that names that thing or its meal, never from what is planned, and never one that doesn't suit the meal. No time is better than a wrong one: then a food's `at` is when it was written down and a workout has no `startedAt`. The receipt shows the time.
+- **One way back:** "Undo all" under an answer that did three things or more, or "undo that", "take it all back", "slet det hele".
+- **By voice** the mic waits four seconds instead of cutting him off at a breath, and sends the day as one message (`src/coach/hear.ts`).
+- **Found on the way:** 250 g porridge from the AI became 250 g dry oats, 917 kcal. A food from the list that is nearly twice or half the AI's own estimate now goes through the weight as eaten.
+- **Tried on 14 made-up days** written by a helper who hadn't seen the app, with another standing in for the Coach (so not the real one): everything landed on the right day and meal, nothing twice, nothing he hadn't done. Some times were wrong or missing the first time; fixed since on the same days, so those no longer count as unseen. A time told apart from its food ("that was at seven") is still missed.
+- Tests: `tests/coach/whole-day.test.ts`, `tests/parse/clock.test.ts`, `tests/coach/hear.test.ts`.
+
 ## What still needs the real Coach (29 Dec)
 Without a key these end in the key card or a plain "say it like …"; nothing wrong is logged.
 - Real questions and advice: "how much protein am I at", "what did I eat yesterday", "is that good compared to last week", "should I still train tomorrow", "what weight should I use".

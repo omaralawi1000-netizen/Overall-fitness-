@@ -16,7 +16,7 @@ export interface SendPlan {
   goneWeights: string[];
   goneFoods: string[];
 }
-/** What was sent, by id, as a short text of its numbers. Kept on the phone (src/native/data/watch.ts). */
+/** What was sent, by id, as a short text of its numbers; older than 90 days only the id. Kept on the phone (src/native/data/watch.ts). */
 export type Sent = Record<string, string>;
 
 const DAYS = 90;
@@ -64,12 +64,13 @@ export function planSend(records: AnyRecord[], sent: Sent, c: { now: number; tz:
       say(id, JSON.stringify([start, total]), () => plan.foods.push({ id, start, end: start + 60_000, meal, name, ...total }));
     }
   }
-  // older than the 90 days stays there as it is; it is only no longer kept track of
+  // older than the 90 days stays there as it is, and its name is kept, so all of it can still be taken out one day
   for (const id of Object.keys(sent)) {
     const isWeight = id.startsWith(WEIGHT), day = id.slice((isWeight ? WEIGHT : FOOD).length).slice(0, 10);
     if (still.has(id) || !(isWeight ? c.may.weight : c.may.food)) continue;
+    if (day < from) { next[id] = ''; continue; }
     delete next[id];
-    if (day >= from) (isWeight ? plan.goneWeights : plan.goneFoods).push(id);
+    (isWeight ? plan.goneWeights : plan.goneFoods).push(id);
   }
   return { plan, sent: next, any: Object.values(plan).some((x) => x.length > 0) };
 }

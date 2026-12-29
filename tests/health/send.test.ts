@@ -39,9 +39,11 @@ describe('weight and food to Samsung Health', () => {
     expect(off.sent).toHaveProperty(`aven2-w-${TODAY}`);
     expect(off.plan.goneFoods).toHaveLength(2);
   });
-  it('lets go of days older than 90 without deleting them there', () => {
-    const old = addDays(TODAY, -100), after = send([kilos('w0', old, 75)], { [`aven2-w-${old}`]: 'x' });
-    expect(after).toMatchObject({ any: false, sent: {} });
+  it('leaves days older than 90 as they are there, and can still take them out one day', () => {
+    const old = addDays(TODAY, -100), id = `aven2-w-${old}`, after = send([kilos('w0', old, 75)], { [id]: 'x' });
+    expect(after).toMatchObject({ any: false, sent: { [id]: '' } });
+    expect(send([], after.sent)).toMatchObject({ any: false, sent: { [id]: '' } });
+    expect(planTakeBack(after.sent).goneWeights).toEqual([id]);
   });
   it('a weight that comes back from Samsung Health never becomes a second one, not even after it was moved or changed', () => {
     const { plan } = send(rs), known = echoes([], plan);
