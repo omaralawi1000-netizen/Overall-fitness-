@@ -87,7 +87,11 @@ export async function bringIn(e: Engine, plan: Extract<BackupPlan, { ok: true }>
   if (!plan.journal || (r.status !== 'saved' && r.status !== 'noop')) return r;
   const { lines, tz, after } = plan.journal, waiting = await notRecorded(e, lines, after), journal = await recordJournal(e, lines, { tz, after });
   const steps = waiting.filter((l) => l.seq <= journal[l.workoutId].through).length;
-  return { ...r, journal, ...(steps ? { steps, said: [`${steps} step${steps === 1 ? '' : 's'} of the workout went in.`] } : {}) };
+  // a set that couldn't be written is never passed over in silence (Codex, 29 Dec: the phone filled up right after the records)
+  const left = waiting.length - steps, why = Object.values(journal).find((j) => j.parked)?.parked?.why;
+  const said = [...(steps ? [`${steps} step${steps === 1 ? '' : 's'} of the workout went in.`] : []),
+    ...(left ? [`${left} step${left === 1 ? '' : 's'} of the workout did not go in${why ? ` (${why.replace(/[.]$/u, '')})` : ''}. Bring the same file in again to finish it.`] : [])];
+  return { ...r, journal, ...(steps ? { steps } : {}), ...(said.length ? { said } : {}) };
 }
 
 /**

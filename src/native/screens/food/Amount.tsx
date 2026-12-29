@@ -91,7 +91,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, look, onDone, onR
 
       <Text style={[styles.per, { color: ink.soft }]}>
         Per 100 {food.basis}: {food.per100.kcal !== undefined ? `${Math.round(food.per100.kcal)} kcal` : 'kcal unknown'}
-        {food.per100.protein !== undefined ? ` · ${food.per100.protein} g protein` : ''}
+        {food.per100.protein !== undefined ? ` · ${Math.round(food.per100.protein * 10) / 10} g protein` : ''}
       </Text>
     </ScrollView>}</Scrolls>
     <View style={styles.foot}>

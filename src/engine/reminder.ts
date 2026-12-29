@@ -41,8 +41,10 @@ export function trainReminders(records: AnyRecord[], o: { now: number; tz: strin
   /** minutes into the day it belongs to: with a day that starts at 4, half past midnight is late that evening */
   const into = (clock: string) => (minutes(clock) - start * 60 + 1440) % 1440;
   const told = new Set<string>(), out: TrainReminder[] = [];
-  for (const d of weekPlan(records, today, today, DAYS)) {
-    const ahead: Pick<PlannedItem, 'routine' | 'sport' | 'time'>[] = d.items.filter((i) => i.state === 'planned' && i.from !== 'rotation' && !doneSooner(records, today, i));
+  const days = weekPlan(records, today, today, DAYS), toCome = (i: PlannedItem) => i.state === 'planned' && i.from !== 'rotation';
+  const sooner = doneSooner(records, today, days.flatMap((d) => d.items.filter(toCome)));
+  for (const d of days) {
+    const ahead: Pick<PlannedItem, 'routine' | 'sport' | 'time'>[] = d.items.filter((i) => toCome(i) && !sooner.has(i));
     if (inTurn && !['paused', 'off', 'now'].includes(d.state) && !d.items.some((i) => i.routine && i.from !== 'rotation') && due(d.day)) ahead.unshift({ routine: inTurn });
     const at = new Map<number, typeof ahead>();
     for (const i of ahead) {

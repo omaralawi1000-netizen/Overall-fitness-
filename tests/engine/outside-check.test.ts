@@ -1,0 +1,139 @@
+// What Codex found on 29 Dec 2026 when it played the data and the numbers from outside, each one checked and put right.
+import { describe, expect, it } from 'vitest';
+import { ReferenceCore } from '../../src/contracts/journal';
+import { handover } from '../../src/contracts/live';
+import { backupText, exportBackup, restore, WATCH_GONE } from '../../src/engine/backup';
+import { bringIn, readBackupFile } from '../../src/engine/backupFile';
+import { dryRun, mapOld, runImport } from '../../src/engine/importOld';
+import { logSleep } from '../../src/engine/log';
+import { logActivity } from '../../src/engine/logActivity';
+import type { AnyRecord, FoodLog } from '../../src/engine/model';
+import { trainReminders } from '../../src/engine/reminder';
+import { addDays } from '../../src/engine/time';
+import { summarize, tally } from '../../src/engine/training';
+import { startSession } from '../../src/engine/workout';
+import { addRecipe, itemFood } from '../../src/food/items';
+import { foodRecord } from '../../src/food/log';
+import { pressOf } from '../../src/home/small';
+import { diskFull, fresh, TZ } from './helpers';
+
+const DAY = '2026-11-02';
+const bench = (now: number, sets: { kg: number; reps: number }[]) =>
+  startSession({ now, day: DAY, name: 'Push', slots: [{ exerciseId: 'bench-press', sets: sets.map((planned, i) => ({ id: `s${i + 1}`, planned })) }] });
+
+describe('a restore on a full phone', () => {
+  it('hides none of his watch runs when it failed, and does once it is in', async () => {
+    const { e } = await fresh(), { e: phone } = await fresh();
+    await runImport(e, await dryRun(e, mapOld({ hcGone: ['w1'], steps: [{ date: DAY, count: 1200 }] }, e.moment()), { revive: true }));
+    expect(await e.meta(WATCH_GONE)).toEqual(['w1']);
+    const file = await exportBackup(e), roomAgain = await diskFull((s) => s === 'snapshots');
+    expect((await restore(phone, file, 'merge')).status).toBe('failed');
+    expect(await phone.meta(WATCH_GONE)).toBeUndefined();
+    roomAgain();
+    expect((await restore(phone, file, 'merge')).status).toBe('saved');
+    expect(await phone.meta(WATCH_GONE)).toEqual(['w1']);
+    e.close(); phone.close();
+  });
+
+  it('the same for old Aven, and one with nothing new still brings the list', async () => {
+    const { e } = await fresh(), old = (hcGone: string[]) => mapOld({ hcGone, steps: [{ date: DAY, count: 1200 }] }, e.moment());
+    const roomAgain = await diskFull((s) => s === 'snapshots');
+    expect((await runImport(e, await dryRun(e, old(['w1']), { revive: true }))).status).toBe('failed');
+    expect(await e.meta(WATCH_GONE)).toBeUndefined();
+    roomAgain();
+    expect((await runImport(e, await dryRun(e, old(['w1']), { revive: true }))).status).toBe('saved');
+    expect((await runImport(e, await dryRun(e, old(['w1', 'w2']), { revive: true }))).status).toBe('noop');
+    expect(await e.meta(WATCH_GONE)).toEqual(['w1', 'w2']);
+    e.close();
+  });
+
+  it('says so when a set of the workout did not go in, and the same file finishes it', async () => {
+    const { e, c } = await fresh(), { e: phone } = await fresh(), now = c.now(), { ops, id } = bench(now, [{ kg: 80, reps: 8 }, { kg: 80, reps: 8 }]);
+    await e.commit({ label: 'start', type: 'session.start', ops });
+    const core = new ReferenceCore(), h = handover(e.allRecords(), e.all('session')[0], 'en');
+    const tell = (n: number, command: string, params: object) => core.handle({ requestId: `q${n}`, source: n === 1 ? 'screen' : 'lock', command, workoutId: id, forRev: n - 1, params, atWall: now + n * 60_000, atMono: n * 60_000 } as never);
+    tell(1, 'workout.adopt', { ...h.params, afterSeq: 0 });
+    tell(2, 'set.done', { setId: 's1' });
+    const text = backupText(await exportBackup(e, new Date(now + 180_000), () => ({ journal: core.lines })));
+    const read = async () => { const f = await readBackupFile(phone, text, phone.moment()); if (!f.ok) throw new Error('not a backup'); return f; };
+    let writes = 0;
+    const file = await read(), roomAgain = await diskFull((s) => s === 'actions' && ++writes === 2), first = await bringIn(phone, file);
+    roomAgain();
+    expect(first.status).toBe('saved');
+    expect(tally(phone.allRecords(), id).done).toBe(0);
+    expect(first.said?.join(' ')).toMatch(/1 step of the workout did not go in \(.*out of space.*\)\. Bring the same file in again/u);
+    const second = await bringIn(phone, await read());
+    expect(second.said).toEqual(['1 step of the workout went in.']);
+    expect(tally(phone.allRecords(), id)).toMatchObject({ done: 1, volumeKg: 640 });
+    e.close(); phone.close();
+  });
+});
+
+describe('one run done early', () => {
+  const week = async (runs: number) => {
+    const { e, c } = await fresh();
+    c.set(Date.parse('2026-10-26T14:00:00+01:00'));
+    await e.commit({ label: 'week', type: 'plan', ops: [
+      { op: 'create', record: { id: 'plan', kind: 'plan', mode: 'weekly', weekly: {}, activities: { 2: ['run'], 4: ['run'] }, cleared: [], overrides: [], rotation: { order: [], pointer: 0, perWeek: 3 } } },
+      { op: 'create', record: { id: 'settings', kind: 'settings', units: { weight: 'kg' }, targets: {}, dayStartHour: 0, weekStart: 1, language: 'en', trainAt: '17:00' } }] as never });
+    c.set(Date.parse(`${DAY}T07:00:00+01:00`));
+    for (let i = 0; i < runs; i++) { const r = logActivity({ ...e.moment(), records: e.allRecords() }, { type: 'run', minutes: 30 }); if (r.ok) await e.commit(r.action); c.tick(4 * 3_600_000); }
+    const at = trainReminders(e.allRecords(), { ...e.moment(), lang: 'en' }).map((x) => x.at.slice(0, 10)).filter((d) => d < '2026-11-09');
+    e.close();
+    return at;
+  };
+  it('takes away one reminder, not both', async () => {
+    expect(await week(0)).toEqual(['2026-11-03', '2026-11-05']);
+    expect(await week(1)).toEqual(['2026-11-05']);
+    expect(await week(2)).toEqual([]);
+  });
+});
+
+it('8050 for 80.50 never becomes a bench set without a weight on the lock screen', async () => {
+  const { e, c } = await fresh();
+  await e.commit({ label: 'start', type: 'session.start', ops: bench(c.now(), [{ kg: 8050, reps: 8 }, { kg: 80.5, reps: 8 }]).ops });
+  expect(handover(e.allRecords(), e.all('session')[0], 'en').params.sets.map((s) => s.plan)).toEqual([{}, { kg: 80.5, reps: 8 }]);
+  e.close();
+});
+
+it.each([['2026-03-29', 420], ['2026-10-25', 540], ['2026-11-01', 480]])('11 pm to 7 am, the night to %s, is %i minutes', async (day, minutes) => {
+  const { e, c } = await fresh();
+  c.set(Date.parse(`${day}T12:00Z`));
+  const p = pressOf(`night:${day}:1380:420`);
+  if (p?.act !== 'night') throw new Error('not a night');
+  const slept = async (o: Parameters<typeof logSleep>[1]) => { const r = logSleep({ ...e.moment(), records: e.allRecords() }, o); if (r.ok) await e.commit(r.action); return e.all('healthDay')[0]; };
+  const h = await slept(p);
+  expect([h.sleepMin, (h.sleepEnd! - h.sleepStart!) / 60_000]).toEqual([minutes, minutes]);
+  // six hours in the same bed is six hours, whatever the clocks did, and a nap comes on top
+  expect((await slept({ ...p, minutes: 360 })).sleepMin).toBe(360);
+  expect(await slept({ ...p, minutes: 480 + 30, napMin: 30 })).toMatchObject({ sleepMin: minutes, napOwnMin: 30 });
+  e.close();
+});
+
+it('a whole pot of soup holds what went into it', async () => {
+  const { e } = await fresh();
+  const part = (name: string, amount: number, kcal: number, protein: number) => ({ name, portion: { unit: 'g' as const, amount }, grams: amount, dataSource: 'custom' as const, nutrients: { kcal, protein } });
+  const r = addRecipe('Soup', [part('Stock', 2000, 100, 4), part('Chicken', 500, 612, 103)], { cookedGrams: 2500, servings: 5 });
+  if ('action' in r) await e.commit(r.action as never);
+  const food = itemFood(e.all('foodItem')[0])!, eaten = (portionId: string) => { const x = foodRecord({ food, qty: { amount: 1, unit: 'portion', portionId } }, { at: e.moment().now, tz: TZ }); return 'record' in x ? (x.record as Partial<FoodLog>).nutrients : x; };
+  expect(eaten('whole')).toMatchObject({ kcal: 712, protein: 107 });
+  expect(eaten('serving')).toMatchObject({ kcal: 142, protein: 21.4 });
+  e.close();
+});
+
+it('finishing a workout reads each earlier one once, with the same answer', () => {
+  const records: AnyRecord[] = [], add = (r: object) => records.push(r as AnyRecord);
+  add({ kind: 'exercise', id: 'mine', name: 'Sled', logType: 'weightReps', muscles: [], equipment: [] });
+  for (let i = 0; i < 160; i++) {
+    const day = addDays('2025-11-03', i * 2), at = Date.parse(`${day}T11:00Z`), sessionId = `w${i}`;
+    add({ kind: 'session', id: sessionId, at, day, tz: TZ, name: 'Full body', routineId: 'r', startedAt: at, endedAt: at + 3_600_000, pausedMs: 0, events: [], state: 'finished' });
+    for (const [order, exerciseId] of ['bench-press', 'back-squat', 'barbell-row', 'mine'].entries()) {
+      add({ kind: 'slot', id: `${sessionId}.x${order}`, order, exerciseId, sessionId, at, day, tz: TZ });
+      for (let k = 0; k < 3 + Number(i === 159 && !order); k++) add({ kind: 'set', id: `${sessionId}.x${order}.s${k}`, slotId: `${sessionId}.x${order}`, sessionId, order: k, at, day, tz: TZ, type: 'working', done: { kg: 60, reps: 8, at } });
+    }
+  }
+  let read = 0;
+  const watched = new Proxy(records, { get: (t, k) => { if (k === 'filter' || k === Symbol.iterator) read++; const v = Reflect.get(t, k); return typeof v === 'function' ? v.bind(t) : v; } });
+  expect(summarize(watched, 'w159', 3_600_000)).toMatchObject({ headline: { key: 'biggest' }, volumeKg: 13 * 480, vsLast: { volumeKg: 12 * 480, sets: 12 } });
+  expect(read).toBeLessThan(60);
+});

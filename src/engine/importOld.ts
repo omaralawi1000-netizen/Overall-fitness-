@@ -767,13 +767,12 @@ export async function dryRun(e: Engine, mapped: Mapped, o: { revive?: boolean } 
  */
 export async function runImport(e: Engine, report: Report, actionId = newId('i')): Promise<Result & { said?: string[] }> {
   const { mapped, revive } = report;
-  try { await keepGone(e, mapped.watchGone); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
   // nothing to write, asked of the database now rather than taken from the preview (which can be stale: Codex, 3 Dec): no
   // write, and above all no last-known-good copy pushing out the older ones (the Coach page brings old Aven in on every open)
   try {
     const { records, actions } = await e.stored(), { now, tz } = e.moment();
     const d = decide(records, actions, mapped, { revive, now, tz });
-    if (!d.ops.length && !d.note) return { status: 'noop', said: d.said };
+    if (!d.ops.length && !d.note) { await keepGone(e, mapped.watchGone); return { status: 'noop', said: d.said }; }
     // the import that runs by itself keeps at most one copy a day, for the same reason
     if (d.ops.length && (revive || !actions.some((a) => a.type === 'import.oldAven' && !a.undoneBy && now - a.at < 86_400_000))) await e.snapshot('before importing from old Aven');
   } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
@@ -783,5 +782,7 @@ export async function runImport(e: Engine, report: Report, actionId = newId('i')
     opsFrom: (stored, actions) => (d = decide(stored, actions, mapped, { revive, ...e.moment() })).ops,
     mark: () => ({ label: `Imported from old Aven: ${d!.summary || 'nothing new'}`, note: d!.note, ...d!.mark }),
   });
+  // only once it is in, as in `restore`; when just this can't be kept, the next import puts it right
+  if (r.status === 'saved') await keepGone(e, mapped.watchGone).catch(() => undefined);
   return d ? { ...r, said: d.said } : r;
 }

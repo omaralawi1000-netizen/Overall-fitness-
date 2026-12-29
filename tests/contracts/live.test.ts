@@ -803,7 +803,7 @@ describe('the open workout on the phone\'s own part', () => {
     const { phone, app } = await both();
     await app.do([{ op: 'update', id: 'w1a2', set: { planned: { kg: 4000, reps: 8 } } }, { op: 'update', id: 'w1', set: { name: `  ${'x'.repeat(200)}` } }]);
     app.agree();
-    expect(phone.core.state!.sets[1].plan).toEqual({ reps: 8 });
+    expect(phone.core.state!.sets[1].plan).toEqual({}); // without its weight it is no bench set: the lock screen shows Open, not Done (29 Dec)
     await app.tick('w1a2', { kg: 4000, reps: 8 });
     app.agree();
     expect(app.set('w1a2').done).toMatchObject({ kg: 4000, reps: 8 });
