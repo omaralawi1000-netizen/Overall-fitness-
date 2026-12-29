@@ -209,7 +209,7 @@ export function readProposal(raw: unknown): Proposal | { error: string } {
       return { name: 'log_activity', ...sportOf(o.what as string, 'en'), ...(o.amount > 0 ? { minutes: Math.round(o.amount) } : {}), ...on };
     }
     case 'log_sleep':
-      return isNum(o.amount) && o.amount >= 20 && o.amount <= 1080 && isDayKey(o.day) ? { name: 'log_sleep', minutes: Math.round(o.amount), day: o.day } : { error: 'minutes slept and the day are needed' };
+      return isNum(o.amount) && o.amount >= 20 && o.amount <= 1080 && isDayKey(o.day) ? { name: 'log_sleep', minutes: Math.round(o.amount), day: o.day, ...(typeof o.what === 'string' && /nap|lur/iu.test(o.what) ? { napMin: Math.round(o.amount) } : {}) } : { error: 'minutes slept and the day are needed' };
     case 'log_measure': {
       const part = bodyPart(String(o.what));
       return part && isNum(o.amount) && isDayKey(o.day) ? { name: 'log_measure', part, cm: Math.round(o.amount * 10) / 10, day: o.day } : { error: 'a body part, cm and the day are needed' };

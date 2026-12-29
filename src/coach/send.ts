@@ -15,7 +15,7 @@ import { isLost, lifeTalk } from './meant-life';
 import { nothingLogged, onlyTalk, saysDont, setInTalk, setTalk } from './meant-sets';
 import { justNow } from './just-now';
 import { oneThing } from './one-thing';
-import { bends, learnedFrom, ownWords, teaches, touches, wordNote, writtenOut } from './learned-words';
+import { bends, learnedFrom, ownWords, saysWhose, teaches, touches, wordNote, writtenOut } from './learned-words';
 import { numberedSet, otherWords, tooTwisted } from './other-words';
 import { workoutTalk } from './meant-workout';
 import { localFeel } from './set-feel';
@@ -559,7 +559,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const line = local || !plain || guest || talk.untrusted || talk.met?.open || withheld || o.outside || o.noKey || !o.quick ? undefined : { e, talk, now: o.now, tz: o.tz, lang, today: sheet.now.day, noKey: false };
   // the helper gets his own words written out too, unless the line bends them ("half my shake")
   const words = asGuest(text, talk.guest) || talk.untrusted ? [] : ownWords(requestRecords, sheet.now.day), spelled = writtenOut(text, words), meant = spelled ?? text;
-  const short = line && !(spelled ? bends(text) : touches(text, words)) ? quickQuestion(line, meant) : undefined;
+  const talked = () => [...talk.convo.map((t) => t.text), ...requestRecords.flatMap((r) => (r.kind === 'memory' && !r.deleted ? [r.text] : []))].join('\n');
+  const short = line && !(spelled ? bends(text) : touches(text, words) || saysWhose(text, talked())) ? quickQuestion(line, meant) : undefined;
   if (short) {
     o.onFoods?.(short.said);
     const a = await o.quick!(short, o.signal);

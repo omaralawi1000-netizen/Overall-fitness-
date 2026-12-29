@@ -309,10 +309,12 @@ function training(records: AnyRecord[], t: Training, r: Range, words: string, en
   };
   const top = (id: string, sets: DoneSet[], day: string, wid: string) => { const x = liftSessions(t, id, day).find((y) => y.workoutId === wid)?.best; return `${nameOf(id)} ${x ? set(id, x) : 'numbers not known'}${sets.length > 1 ? ` (best of ${sets.length} sets)` : ''}`; };
   const title = (w: Workout) => `${one(w.name)}${w.minutes.value ? `, ${w.minutes.value} min` : ''}`;
+  // "what time did I finish Legs?" (29 Dec: only the length was there)
+  const from = (w: Workout) => { const s = byId.get(w.id); return w.timed && s?.kind === 'session' && s.startedAt && s.endedAt ? `, ${clock(s.startedAt, t.tz)} to ${clock(s.endedAt, t.tz)}` : ''; };
   const blank = (w: Workout) => (!w.lifts.length && !w.blank.length ? 'done, sets not written down' : w.blank.length ? `sets not written down: ${w.blank.map(nameOf).join(', ')}` : '');
   const onDay = (line: (w: Workout) => string) => days.map((d) => `${dated(d)}: ${[...workouts.filter((w) => w.day === d).map(line), ...sports.filter((p) => p.day === d).map(sport)].join('. ')}`);
   return { head, views: [
-    [...several, ...onDay((w) => `${title(w)}: ${[...w.lifts.map((l) => { const n = slotNotes.get(`${w.id}/${l.exerciseId}`); return `${nameOf(l.exerciseId)} ${l.sets.map((x) => set(l.exerciseId, x)).join(', ')}${n ? ` ("${one(n, 120)}")` : ''}`; }), blank(w)].filter(Boolean).join('; ')}${note(w.id)}`)],
+    [...several, ...onDay((w) => `${title(w)}${from(w)}: ${[...w.lifts.map((l) => { const n = slotNotes.get(`${w.id}/${l.exerciseId}`); return `${nameOf(l.exerciseId)} ${l.sets.map((x) => set(l.exerciseId, x)).join(', ')}${n ? ` ("${one(n, 120)}")` : ''}`; }), blank(w)].filter(Boolean).join('; ')}${note(w.id)}`)],
     [...several, ...onDay((w) => `${title(w)}: ${[...w.lifts.map((l) => top(l.exerciseId, l.sets, w.day, w.id)), blank(w)].filter(Boolean).join('; ')}`)],
     [...several, ...onDay((w) => `${title(w)}, ${least(w.sets, 'working sets') || 'sets not known'}`)],
     ...weekly,

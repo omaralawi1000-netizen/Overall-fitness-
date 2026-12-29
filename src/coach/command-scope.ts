@@ -292,7 +292,9 @@ export function planFits(p: Extract<Proposal, { name: 'skip_sessions' | 'move_se
     // "from Friday to Thursday" and "to Thursday, I can't on Friday" each say which day is which
     const week = (d: string) => weekdayOf(d), at = (before: string) => mentionedDays(new RegExp(`(?<!\\p{L})(?:${before})\\s+(?:on |på |om )?((?:${dates.source}))`, 'iu').exec(absoluteOffsets(text, today))?.[1] ?? '', today, 'future')[0];
     const from = at('from|fra|instead of|rather than|i stedet for|frem for'), to = at('to|til'), turn = mentionedDays(absoluteOffsets(text, today), today, 'future', true);
-    if ((from && week(from) !== week(p.from)) || (to && week(to) !== week(p.to)) || (turn.length === 2 && turn[0] === p.from && turn[1] !== p.to)) return false;
+    // "push to Saturday and legs to Friday": with two moves told, a day belongs to one of them
+    const moves = all.flatMap((x) => (x.name === 'move_session' ? [x] : []));
+    if ((from && !moves.some((m) => week(from) === week(m.from))) || (to && !moves.some((m) => week(to) === week(m.to))) || (moves.length < 2 && turn.length === 2 && turn[0] === p.from && turn[1] !== p.to)) return false;
   }
   const there = routineOn(plan, p.from);
   // a sport of that day ("skip wrestling next Tuesday"): the one he names, or the only thing there is

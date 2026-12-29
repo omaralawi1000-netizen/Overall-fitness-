@@ -71,6 +71,15 @@ export const bends = (text: string): boolean => new RegExp(`${W0}(?:half|halv\\p
 const ONCE = new RegExp(`${W0}(?:today|this time|just now|this once|for once|instead|changed my mind|i dag|denne gang|den her gang|i stedet|for en gangs skyld|ombestemte)${W1}`, 'iu');
 const USUAL = '(?:usual|normal|regular|standard|go-to|favou?rite|sædvanlige|vanlige|normale|faste|yndlings)';
 const HIS = new RegExp(`${W0}((?:the|my|den|det|min|mit|mine) ${USUAL} \\p{L}+|(?:my|min|mit|mine) (?:\\p{L}+ )?(?:shake|bar|drink|smoothie|bowl|mix|snack|bolle|drik|skål|mellemmåltid))${W1}`, 'iu');
+/**
+ * "min faste fra Espresso House, a medium iced americano with oat milk": he says what a word of his stands for while he logs it. "Jonas's
+ * omelette": whose it is, he told the Coach before. A helper that only knows foods would lose that, so the Coach gets the line.
+ */
+export function saysWhose(text: string, talked: string): boolean {
+  if (text.trim().split(/\s+/u).length >= 9 && new RegExp(`${W0}(?:the|my|min|mit|mine) ${USUAL}${W1}`, 'iu').test(text)) return true;
+  const names = [...text.matchAll(/(?<!\p{L})(\p{L}{3,})['’]s(?= \p{L})/giu)].map((m) => m[1].toLowerCase()), before = talked.toLowerCase();
+  return names.some((x) => !/^(?:mom|dad|mum|that|what|let|here|there|today|yesterday)$/u.test(x) && new RegExp(`${W0}${x}${W1}`, 'u').test(before));
+}
 const DAYS = 90 * 86_400_000;
 type Swap = { id: string; from: string; /** every name of it */ words: string; to: string; show: string; amount: string };
 /** the food an answer puts in the place of another */

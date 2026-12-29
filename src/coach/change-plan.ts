@@ -472,6 +472,7 @@ function setsNow(records: AnyRecord[], session: Session, slot: Slot): string {
   return each ? `${sets.length}x${each}` : `${sets.length} sets`;
 }
 
+const onlySet = (p: SetPlan | undefined): SetPlan => Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => v !== undefined)) as SetPlan;
 /** New numbers for the sets still to do in the open workout; what is done stays. Empty: they are like that already. */
 function setNumbers(records: AnyRecord[], session: Session, slot: Slot, to: ItemNumbers): Op[] | { why: string } {
   const all = setsOf(records, session.id).find((g) => g.slot.id === slot.id)?.sets ?? [], working = all.filter((x) => x.type === 'working' && !x.skipped);
@@ -483,7 +484,8 @@ function setNumbers(records: AnyRecord[], session: Session, slot: Slot, to: Item
   if (to.repMin !== undefined) {
     // other reps ask for another weight: worked out again, as when an exercise is swapped
     const range = { min: to.repMin, max: to.repMax ?? to.repMin }, sug = suggest(x, pastOf(performances(records, x.id, session.id), blockOf(records, slot)), range, session.startedAt ?? session.at).sets;
-    aim = (i) => ({ repMin: range.min, repMax: range.max, ...sug[Math.min(i, sug.length - 1)] });
+    // nothing lifted yet to work one out from: the weight that stands there stays
+    aim = (i) => ({ repMin: range.min, repMax: range.max, ...(was.kg === undefined ? {} : { kg: was.kg }), ...onlySet(sug[Math.min(i, sug.length - 1)]) });
   } else if (to.targetDurationSec || to.targetDistanceM) aim = () => ({ ...onlyFor(x.logType, { durationSec: was.durationSec, distanceM: was.distanceM, kg: was.kg }), ...(to.targetDurationSec ? { durationSec: to.targetDurationSec } : {}), ...(to.targetDistanceM ? { distanceM: to.targetDistanceM } : {}) });
   const kept = todo.slice(0, want - done);
   if (to.repMin !== undefined || to.targetDurationSec || to.targetDistanceM) kept.forEach((y, i) => ops.push({ op: 'update', id: y.id, set: { planned: aim(done + i) } }));
@@ -505,7 +507,10 @@ const onDay = (records: AnyRecord[], day: string, r?: Routine, sport?: ActivityT
 /** All the steps on these records, as one change. Fails whole: half a plan is never saved. */
 export function planSteps(records: AnyRecord[], steps: PlanStep[], env: Env): { ops: Op[]; label: string } | { why: string } {
   let now = records; const ops: Op[] = [], labels: { says: string; week: boolean }[] = [], said = new Set<string>();
-  for (const s of steps) {
+  // "28 kg" and "12 reps" of the same exercise: the weight he named goes in last, or the new reps would work out another
+  const weightOnly = (s: PlanStep) => s.change === 'numbers' && weightOf(s.to) !== undefined && !Object.keys(numbersOf(s.to)).length;
+  const inOrder = steps.some(weightOnly) && steps.every((s) => ['swap', 'numbers'].includes(s.change)) ? [...steps.filter((s) => !weightOnly(s)), ...steps.filter(weightOnly)] : steps;
+  for (const s of inOrder) {
     const t = tryStep(now, s, env);
     if ('why' in t) return t;
     if (!t.ops.length) return { why: 'it is like that already' };

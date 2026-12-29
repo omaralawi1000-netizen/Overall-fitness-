@@ -425,30 +425,49 @@ export function shareOf(now: number, amount: number, words: string): number {
   if (by && step === amount) return /less|fewer|mindre|færre/iu.test(by[2]) ? (now > step ? now - step : amount) : now + step;
   return now >= 2 && amount === 0.5 && /(?<![\p{L}])hal[fv]/iu.test(words) && !/(?<![\d.,])0[.,]5(?!\d)/u.test(words) ? now / 2 : amount;
 }
+/** "two scoops, not one" of a 30 g scoop is 60 g: he counts in what stands there, the model does the sum */
+function timesOver(r: Entry, amount: number, now: number, text: string): boolean {
+  if (!now || r.kind === 'bodyweight' || (r.kind === 'food' && !['g', 'ml'].includes(r.portion.unit))) return false;
+  const counts = mergeNumberWords(text.toLowerCase().replace(/\d+(?:[.,]\d+)?\s*(?:g|gr|grams?|ml|l|cl|dl|kg|min\p{L}*|kcal)(?!\p{L})/giu, ' ').split(/[^\p{L}\d.,]+/u), true).map((w) => NUMBER_WORDS[w] ?? Number(w.replace(',', '.'))).filter((n) => n > 0 && n <= 12);
+  return counts.some((n) => Math.abs(amount - n * now) < 0.51 || counts.some((of) => of !== n && Math.abs(amount - now * n / of) < 0.51));
+}
 /**
- * The model says which entry he means and what it should be ("the eggs were 4", "I only ate half the oatmeal"). It runs at
- * once when he told it, the amount can be traced to his words, and no other entry fits them as well.
+ * The model says which entry he means and what it should be ("the eggs were 4", "I only ate half the oatmeal"). It has
+ * understood him, and Undo is there, so it is done. Only what speaks against it stops it: an amount that isn't in his words or
+ * a sum of them, another day than he said, another food he named, or two entries it could be just as well.
  */
 export function understoodFix(p: Proposal, last: Entry[], words: string, records: AnyRecord[], today: string): boolean {
   const id = changes(p), chosen = records.find((r): r is Entry => r.id === id && !r.deleted && isEntry(r));
   const text = statement(words);
-  if (!chosen || !told(text) || !isFix(p) || p.amount === undefined) return false;
+  if (!chosen || !told(text) || !isFix(p)) return false;
   const said = [...amounts(text), ...(chosen.kind === 'activity' ? [readSport(`did wrestling ${text}`)?.minutes ?? NaN] : chosen.kind === 'bodyweight' ? inKg(text) : [])];
   const now = chosen.kind === 'food' ? chosen.portion.amount : chosen.kind === 'water' ? chosen.ml : chosen.kind === 'bodyweight' ? chosen.kg : 0;
-  // a plain amount is the new one; with "more" or "half" beside it, it can be what to add or the share
-  const step = Math.abs(p.amount - now), off = OFF.test(text) && p.amount < now && (among(said, step) || (step === 1 && /(?<!\p{L})(?:a|one|et|en|1) ?(?:kg|kilo)/iu.test(text)));
-  if (!off && !among(said, p.amount) && !(RELATIVE.test(text) && (!MORE.test(text.replace(/(?<!\p{L})(?:again|igen)(?!\p{L})/giu, ' ')) || !said.length || among(said, Math.abs(p.amount - now)) || said.some((n) => n < 1)))) return false;
-  // "half of it" is half of what stands there, nothing else
-  if (/(?<!\p{L})hal[fv]/iu.test(text) && !said.some((n) => n >= 1) && Math.abs(p.amount - now / 2) > 0.51) return false;
+  if (p.amount !== undefined) {
+    // a plain amount is the new one; with "more" or "half" beside it, it can be what to add or the share
+    const step = Math.abs(p.amount - now), off = OFF.test(text) && p.amount < now && (among(said, step) || (step === 1 && /(?<!\p{L})(?:a|one|et|en|1) ?(?:kg|kilo)/iu.test(text)));
+    if (!off && !among(said, p.amount) && !timesOver(chosen, p.amount, now, text) && !(RELATIVE.test(text) && (!MORE.test(text.replace(/(?<!\p{L})(?:again|igen)(?!\p{L})/giu, ' ')) || !said.length || among(said, step) || said.some((n) => n < 1)))) return false;
+    // "half of it" is half of what stands there, nothing else
+    if (/(?<!\p{L})hal[fv]/iu.test(text) && !said.some((n) => n >= 1) && Math.abs(p.amount - now / 2) > 0.51) return false;
+  }
   const when = logDate(text, today);
   if (when.explicit && when.day !== chosen.day) return false;
-  const spoken = nameWords(text), named = (r: AnyRecord) => r.kind === 'food' && nameWords(r.name).every((w) => spoken.includes(w));
+  const spoken = nameWords(text.replace(/[.,!?;:](?!\d)/gu, ' ')), named = (r: AnyRecord) => r.kind === 'food' && nameWords(r.name).every((w) => spoken.includes(w));
   if (chosen.kind === 'food' && !mentions(chosen, text) && records.some((r) => !r.deleted && r.id !== id && (r.day === chosen.day || r.day === today) && named(r))) return false;
-  return last.some((r) => r.id === id) ? clear(chosen, last, text) || onlyOne(chosen, text, records) : onlyOne(chosen, text, records) || (!mentions(chosen, text) && !last.length && (among(said, now) ||
-    // "havregrøden var kun 300 g" for "Oatmeal with milk": he names it another way, and no other entry of that day goes by those words
-    // ("make them four" is clear only when there is nothing else)
-    (/\p{L}{3}/u.test(text) && !records.some((r) => !r.deleted && r.id !== id && r.kind === chosen.kind && r.day === chosen.day &&
-      (/(?<!\p{L})(?:it|that|this|them|they|those|den|det|dem|de)(?!\p{L})/iu.test(text) || mentions(r, words))) && !mentions(chosen, words))));
+  // of several things just saved, "no, 250 ml" can be two of them; an older one the model names by itself is the one it understood
+  // (in a longer line he says which one, if in words of his own: "the ramen was chicken and I only drank half the beer")
+  if (last.some((r) => r.id === id)) return clear(chosen, last, text) || onlyOne(chosen, text, records) || text.trim().split(/\s+/u).length >= 10;
+  // the same yoghurt twice at lunch: nothing he said tells them apart
+  return !(chosen.kind === 'food' && mentions(chosen, text) && !among(said, now) && records.some((r) => r.kind === 'food' && !r.deleted && r.id !== id && r.day === chosen.day && r.meal === chosen.meal && r.name === chosen.name));
+}
+
+/** "I had a chicken wrap too": one more thing, and nothing in it takes back what stands there */
+export const asWell = (words: string): boolean => /(?<!\p{L})(?:too|also|as well|også|oveni)(?!\p{L})/iu.test(words) && !/(?<!\p{L})(?:not|no|nope|actually|instead|wrong|sorry|wait|replace|change|meant|ikke|nej|faktisk|egentlig|i stedet|forkert|vent|ret|mente)(?!\p{L})/iu.test(words);
+/** The wrong food put right: the model says which entry, his words say that it was something else, and nothing in them names another one. */
+export function understoodSwap(food: string, was: FoodLog, words: string, records: AnyRecord[], today: string): boolean {
+  const text = statement(words), when = logDate(text, today), spoken = nameWords(text.replace(/[.,!?;:](?!\d)/gu, ' '));
+  if (!told(text) || !ABOUT_OLD.test(text) || (when.explicit && when.day !== was.day)) return false;
+  if (!nameWords(food).some((w) => w.length > 2 && spoken.includes(w))) return false;
+  return mentions(was, text) || !records.some((r) => r.kind === 'food' && !r.deleted && r.id !== was.id && r.day === was.day && mentions(r, text));
 }
 
 /** "add 250 ml more, I had a second glass", "one more": more of what the last turn saved, the amount in his own words. */

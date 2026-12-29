@@ -40,13 +40,13 @@ describe('fix_food keeps the unit honest', () => {
     expect(live()[0].nutrients.kcal).toBe(650);
   });
 
-  it('a refused unasked "do" shows no button and never claims the change', async () => {
+  it('a refused "do" shows no button and never claims the change', async () => {
     const { f, food } = await setup();
     const id = await food('pasta', 1, 'portion', 650);
     const r = await finishTurn(f.e, { say: 'Changed it to 10 g.', actions: [{ how: 'do', name: 'fix_food', foodId: id, amount: 10 }] }, { personText: '10 g', untrusted: false, sheet: buildFacts(f.e.allRecords(), { now: f.c.now(), tz: TZ }), now: f.c.now(), tz: TZ, lang: 'en' });
-    expect(r.refused.join()).toMatch(/without being asked/);
+    expect(r.refused.join()).toMatch(/in portion, not g/);
     expect(r.offers).toEqual([]);
-    expect(r.text).toBe("I haven't saved a change.");
+    expect(r.text).toBe("I couldn't fix that entry, so nothing was changed.");
   });
 
   it('grams on a food with a known weight scale by weight; the entry keeps its unit', async () => {

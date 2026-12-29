@@ -127,7 +127,7 @@ export function asksFor(name: Proposal['name'], text: string): boolean {
   if (name === 'close_check_in') return !ADVICE.test(text) && !/(?:don't|do not|never) cancel|aflys ikke/iu.test(text) && (ASK_FOR.close_check_in.test(text) || requestsCheckInWithdrawal(text));
   if (name === 'check_in' && /(?:spørg(?:e)? mig|mind(?:e)? mig|følg(?:e)? op) (?:ikke|aldrig)|(?:ask|remind) me (?:never|no more)/iu.test(text)) return false;
   if ((name === 'fix_food' || name === 'fix_log') && saysNotTo(text)) return false;
-  return requestClauses(text).some((s) => {
+  return requestClauses(polite(text)).some((s) => {
     // "let's do 175 first and see if I actually hit it" weighs nothing
     if (ADVICE.test(s.replace(/(?<!\p{L})(?:see|se) (?:if|whether|om|hvis)(?!\p{L})/giu, ' ')) || !ASK_FOR[name].test(s)) return false;
     if (name === 'log_water' || name === 'log_weight') return requestsMeasurement(s, name);
@@ -154,6 +154,14 @@ export function leavesOne(text: string): boolean {
   // "… and she had a snail, but that one you don't save"
   const that = /(?<!\p{L})(?:but|men|except) (?:that|those|this|det|den|de|dem)(?: \p{L}+){0,4}\s*$/iu.test(m ? text.slice(0, m.index) : '') && text.split(/\s+/u).length >= 14;
   return !!m && !it && (that || /^\s+\p{L}/u.test(after));
+}
+/** "I'm grabbing a kebab box on the way home, don't log that yet": the words that leave something out */
+export const LEAVE_THAT = new RegExp(`${W0}(?:don[’']?t|do not|no need to|ikke|lad være med at)\\s+(?:[\\p{L}]+\\s+){0,2}?(?:${ASK_WORDS}) (?:it|that|this|them|den|det|dem|dette)(?: (?:yet|endnu))?${W1}`, 'giu');
+/** In a long message "that" is what he spoke of just before. An entry about something else, told elsewhere in it, is not what he left out. */
+export function leavesThat(text: string, thing: string): boolean {
+  if (text.split(/\s+/u).length < 25 || !thing.trim()) return false;
+  const about = thing.toLowerCase().match(/\p{L}{3,}/gu) ?? [], before = [...text.matchAll(LEAVE_THAT)].map((m) => text.slice(0, m.index).toLowerCase().split(/\s+/u).slice(-14).join(' '));
+  return !!before.length && !!about.length && !before.some((x) => about.some((w) => x.includes(w)));
 }
 /**
  * Does the message tell something (what he did, an order), and not only ask? "3 eggs, is that enough?" tells and asks. What

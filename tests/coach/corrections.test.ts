@@ -408,7 +408,7 @@ describe('found by Sonnet in the live run of 22 December', () => {
     await c.tell('jeg spiste 2 pandekager', say('Logget.', [food('pandekager', 2, 'piece', 300)]));
     await c.tell('jeg spiste 3 forårsruller', say('Logget.', [food('forårsruller', 3, 'piece', 360)]));
     await c.tell('hvordan går ugen?', say('Fint.'));
-    const r = await c.tell('gør dem til fire', say('Så er det 4 forårsruller: ca. 480 kcal og 12 g protein. Du har stadig ca. 2.200 kcal tilbage i dag. Ris er en god kulhydratkilde før brydning.', [{ how: 'do', name: 'fix_food', foodId: c.f.e.all('food').find((x) => x.name === 'forårsruller')!.id, amount: 4 }]));
+    const r = await c.tell('skulle det være fire?', say('Så er det 4 forårsruller: ca. 480 kcal og 12 g protein. Du har stadig ca. 2.200 kcal tilbage i dag. Ris er en god kulhydratkilde før brydning.', [{ how: 'do', name: 'fix_food', foodId: c.f.e.all('food').find((x) => x.name === 'forårsruller')!.id, amount: 4 }]));
     expect(c.foods()).toEqual(['2 piece pandekager: 300', '3 piece forårsruller: 360']);
     expect(r?.text).toBe('Ris er en god kulhydratkilde før brydning. Jeg har ikke ændret noget endnu. Tryk på knappen nedenfor, hvis du vil have det.');
     expect(offerLabel(r!.offers[0].label, 'da')).toBe('Ret forårsruller 3 → 4 stk.');

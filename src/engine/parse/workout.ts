@@ -181,6 +181,7 @@ const LIFT_ALIASES: Record<string, string> = {
   'baenkpres med handvaegte': 'dumbbell bench press', handvaegtsbaenkpres: 'dumbbell bench press', 'skulderpres med handvaegte': 'dumbbell shoulder press', 'knaeboj med handvaegte': 'goblet squat', 'roning med handvaegt': 'one arm dumbbell row', 'roning med handvaegte': 'one arm dumbbell row',
   'skull crusher': 'skullcrusher', 'skull crushers': 'skullcrusher', skullcrushers: 'skullcrusher',
   ran: 'run', running: 'run', jog: 'run', jogged: 'run', jogging: 'run', lob: 'run', walked: 'walk', gaatur: 'walk', 'went for a run': 'run',
+  'hanging knee raise': 'hanging leg raise', 'hanging knee raises': 'hanging leg raise', 'knee raise': 'hanging leg raise', 'knee raises': 'hanging leg raise', 'haengende knaeloft': 'hanging leg raise', knaeloft: 'hanging leg raise',
   'push up': 'push-up', 'push ups': 'push-up', pushup: 'push-up', pushups: 'push-up', 'press ups': 'push-up', armbojning: 'push-up', armbojninger: 'push-up', armstraekning: 'push-up', armstraekninger: 'push-up',
   cycled: 'cycling', biked: 'cycling', cycling: 'cycling', 'bike ride': 'cycling', rowed: 'rowing machine', rowing: 'rowing machine',
   dodloft: 'deadlift', 'dead lift': 'deadlift', deadlifts: 'deadlift',

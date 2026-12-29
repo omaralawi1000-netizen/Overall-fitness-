@@ -361,8 +361,9 @@ export function askAmountFirst(reply: ModelReply, personText: string, justAsked:
   if (!all.length || answered || quantified || !asksFor('log_food', personText)) return { reply, asked: false };
   // only where the guess could be far off and nothing else says how much: a coffee, "2 chicken thighs and some rice" or a
   // food he always has the same amount of is logged as an estimate (23 Dec, Omar: "it uses logic. Instead of just being dumb")
+  // in the place of an entry that has an amount already, nothing is asked: "it was chicken ramen, not beef"
   const known = (food: string) => usual.some((u) => u.toLowerCase() === food.trim().toLowerCase());
-  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && all.length === 1 && a.kcal >= 150 && !known(a.food) && !saysNumber(personText) && !(a.unit === 'piece' && a.amount === 1 && USUAL_ONE.test(personText)) && !soundsLike(a.amount, a.food, personText) && !givesAmount(personText, a.food, all.length === 1) && !specifiedPiece(personText, a);
+  const unsure = (a: ModelReply['actions'][number]) => isGuess(a) && a.name === 'log_food' && !a.replaces && all.length === 1 && a.kcal >= 150 && !known(a.food) && !saysNumber(personText) && !(a.unit === 'piece' && a.amount === 1 && USUAL_ONE.test(personText)) && !soundsLike(a.amount, a.food, personText) && !givesAmount(personText, a.food, all.length === 1) && !specifiedPiece(personText, a);
   const foods = reply.actions.flatMap((a) => (unsure(a) && a.name === 'log_food' ? [a.food] : []));
   if (!foods.length) return { reply, asked: false };
   const names = foods.map((f) => f.replace(/,?\s*(?:for |til )?(?:breakfast|lunch|dinner|snack|morgenmad|frokost|aftensmad)$/iu, ''));
