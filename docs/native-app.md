@@ -444,7 +444,8 @@ file in through the phone's own file picker; breakfast and a corrected water typ
 planned workout, with one rest spent on a locked phone; a newer version installed in the middle of it; dinner typed and
 the salmon corrected; the phone restarted. Then the whole of the app's data is read and compared: the old data unmoved,
 each food, set and glass there once with the right number, and the pages showing the same sums. At the end every plain
-page is opened once. A step that fails keeps a picture and the words that were on the screen, and the day goes on.
+page is opened once, and the Coach writes Home once with a made-up answer in Claude's place (`proof/home.json`: nothing is
+sent or paid): its page in Settings, the line, why it says it, a no and taking it back. A step that fails keeps a picture and the words that were on the screen, and the day goes on.
 
 **Use it on another branch:** merge `claude/project-thread-5ct3a3` into it (or cherry-pick), then push. The result shows
 on the commit as "phone-build". Pictures, the checks and the emulator's log are on the run's page for 7 days as

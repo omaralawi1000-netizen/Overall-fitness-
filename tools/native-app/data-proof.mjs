@@ -1150,6 +1150,52 @@ function thursday() {
     return { ok: asked && dentist && seen.every((x) => x[2] === true), detail: { asked, dentist, seen } };
   });
   pages();
+  // 9b. the Coach writes Home (docs/adaptive.md): the switch as he turns it, and a line with Claude's answer made up here, so
+  // nothing is asked or paid. The new Home is the one whose words can be tapped; it is turned off again.
+  step('the Coach writes Home: its page in Settings, its line on the new Home, why it says it, a no and taking it back', () => {
+    const settings = () => { toTabs('Home'); tap('You and settings'); tap(/^Settings/, { scroll: true, by: pickTop }); }, writes = /^The Coach writes Home/;
+    settings();
+    tap(/^Try the new Home/, { scroll: true, by: pickTop });
+    tap(writes, { scroll: true, by: pickTop });
+    find('Last thought', 10);
+    picture('9b-coach-home-off');
+    tap(writes, { by: pickTop });
+    const key = !!find(/^It needs your Claude key/, 10);
+    picture('9b-coach-home-on');
+    toTabs('Home');
+    const line = 'Push is done and you weigh {weight}. Rest well.', page = { from: '05:00', to: '04:00', until: '', line, more: 'Every set you planned is in. Legs come next, so an early night pays off.', number: '', button: '', top: '', about: 'your training', why: 'You finished Push today, and your newest weigh-in is {weight}.' };
+    writeFileSync(join(RUN, 'home.json'), JSON.stringify({ pages: [page], quiet: false, notebook: ['Trains Push on Thursdays and likes it short.'] }));
+    push(join(RUN, 'home.json'), 'home.json');
+    const wrote = ask('home', 'home.json'), said = /^Push is done and you weigh \d[\d.]* kg\. Rest well\.$/;
+    toTabs('Home');
+    const there = !!find(said, 20);
+    picture('9b-the-line');
+    tap(said);
+    const why = !!find('Why it says this', 15), all = ['Talk about it', 'Not this again', 'Nothing more about your training', 'That’s wrong'].filter((w) => !find(w, 3));
+    picture('9b-why-it-says-this');
+    tap('Not this again');
+    picture('9b-not-this-again');
+    const gone = !find(said, 2);
+    // the no stands in Settings with what the thought cost, and is taken back there (Undo in the note is for the OnePlus: too short for this slow machine)
+    settings();
+    tap(writes, { scroll: true, by: pickTop });
+    const cost = !!find(/\$0\.0[1-9] of \$2\.20$/, 10);
+    picture('9b-coach-home-after');
+    tap(/^Push is done and you weigh .*Not this again$/, { scroll: true, by: pickTop });
+    tap('Take it back');
+    toTabs('Home');
+    const back = !!find(said, 20);
+    settings();
+    tap(writes, { scroll: true, by: pickTop });
+    tap(writes, { by: pickTop }); // off
+    const off = !!find(/^The Coach writes Home, Off$/, 10, pickTop);
+    sh('input keyevent KEYCODE_BACK');
+    sleep(1200);
+    tap(/^Try the new Home/, { scroll: true, by: pickTop });
+    toTabs('Home');
+    const quiet = !find(said, 5);
+    return { ok: key && wrote.ok && there && why && !all.length && gone && back && cost && off && quiet, detail: { key, wrote, there, why, missing: all, gone, back, cost, off, quiet, seen: words().slice(0, 15) } };
+  });
   // 10. the number pad open, the phone locked, the last set done and the workout finished without unlocking, and then a new one
   step('locked with the number pad open: Done and then Finish on the card end the workout, and the next one starts clean', () => {
     toTabs('Train');
