@@ -140,7 +140,7 @@ Connect's own id), `app?` (which app wrote it) and `arrivedAt?` (when Aven first
 **`healthDay`** (`id: health:<day>`): the watch's numbers for a day, every one optional: `steps?`, `activeKcal?`,
 `restHr?`, `hrv?`, `spo2?`, `respRate?`, `vo2max?`, `bodyFat?`, and so on. `sleepMin?` with `sleepSaid?: true` is a night the
 person wrote down or told the Coach (`logSleep`), and wins; the watch's nights are `sleep` records and never touch it.
-`napOwnMin?` a nap they typed; `stepsAt?` the count at each reading (`[minute of the day, steps]`). A missing night or number is simply absent.
+`napOwnMin?` a nap they typed; `sleepWas?` the night old Aven had for that day, kept so that it comes back when a typed one is taken away; `stepsAt?` the count at each reading (`[minute of the day, steps]`). A missing night or number is simply absent.
 
 ### The Coach (shapes now, used in the Coach phase)
 **`memory`**: one memory card (COACH.md §1, with the §11 fixes).

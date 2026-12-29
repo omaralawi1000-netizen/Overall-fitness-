@@ -683,7 +683,8 @@ function thursday() {
     const buttons = [/^Soft drink, sugar added/, /^Soft drink, artificial sweetener added/, 'None of these'].map((x) => !!find(x, 10)), list = !!pick(nodes(), /1\. Soft drink/);
     picture('2-which-cola');
     tap('None of these');
-    const out = !!find(/^Okay, then nothing is logged\.$/, 25), gone = !pick(nodes(), 'None of these') || !find('None of these', 1);
+    // what he tapped stands above as his own words: the foods to choose from are what goes
+    const out = !!find(/^Okay, then nothing is logged\.$/, 25), gone = !pick(nodes(), /^Soft drink, sugar added/);
     return { ok: buttons.every(Boolean) && !list && out && gone, detail: { buttons, list, out, gone } };
   });
   internet(true);

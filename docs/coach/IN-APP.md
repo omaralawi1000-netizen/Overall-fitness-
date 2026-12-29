@@ -474,6 +474,15 @@ loop, follow-ups, guests). Live (PC, paid): `exam/brains/search-app.test.ts`, `l
 - **With a key** the phone does only what is plain and leaves the rest to the Coach.
 - `tests/coach/natural-talk.test.ts`: about 330 lines and 50 whole talks. The first 200 were written by a helper that hadn't seen the code.
 
+### He rambles, the AI understands (29 Dec)
+Omar: "I want the AI to understand what I'm saying even though I'm just yapping or a normal person wouldn't understand it."
+- **With a key** the phone answers alone only when the whole message is short and has one clear meaning. A story, a "but", a correction, two requests or any doubt goes to the AI untouched. No word lists are grown to catch rambling.
+- **What the AI understood goes in.** When it is about his own log or plan and Undo is there, it is done and shown. The app stops it only for: an amount that isn't in his words or a sum of them, another day or food than he named, two entries it could be just as well, "don't log it", a question, a claim that something was saved when it wasn't, figures from outside. A check that only adds doubt doesn't belong in `finishTurn`.
+- **What an answer says beside the receipt stays** ("the right did 12", "if it was just water, tell me").
+- **His own words** (`src/coach/learned-words.ts`): "my shake is 40 g whey with 300 ml milk" is kept as an ordinary note and used from then on, by the phone too. A correction teaches as well: after "the usual bar", "no, the Barebells" the usual bar is Barebells, at once, with the correction's Undo. An everyday word ("a bar") is asked about the second time, once. Never from "just for today" or an undone correction. A word in another shape ("two of my shakes") goes to the AI, which has the note.
+- **Counted once on a set nobody here had seen** (written by Gemini; a Claude helper stood in for the Coach, so not the real one; another helper scored): 32 of 50 messages and 16 of 30 story turns right. 15 of the 32 others were the app holding back or changing a right answer, 10 the stand-in's judgement, 5 facts or tools it didn't have, 2 the food helper. The app's causes are fixed since and the same answers played again come out right; it was not counted again, since the set is no longer new.
+- Tests: `tests/coach/yapping.test.ts`, `tests/coach/learned-words.test.ts`.
+
 ## What still needs the real Coach (29 Dec)
 Without a key these end in the key card or a plain "say it like …"; nothing wrong is logged.
 - Real questions and advice: "how much protein am I at", "what did I eat yesterday", "is that good compared to last week", "should I still train tomorrow", "what weight should I use".
