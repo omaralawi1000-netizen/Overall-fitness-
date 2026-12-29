@@ -81,7 +81,7 @@ function lines(s: string, wide = 15): string[] {
 
 /** What to aim for in a routine: its first lift with a weight that is known, as the workout itself will ask for it. */
 interface Aim { x: ExerciseInfo; kg: number; reps?: number; kind: ReturnType<typeof suggest>['kind']; cutShort?: true; last?: { kg: number; reps?: number }; past: { kg: number; reps?: number; day: string }[] }
-function aimOf(d: Day, r: Routine): Aim | undefined {
+export function aimOf(d: Day, r: Routine): Aim | undefined {
   const past = performancesByExercise(d.records, r.items.map((i) => i.exerciseId));
   for (const i of r.items) {
     const x = exerciseInfo(i.exerciseId, d.records), history = past.get(i.exerciseId) ?? [];
@@ -101,7 +101,7 @@ function aimOf(d: Day, r: Routine): Aim | undefined {
 export const liftName = (d: Day, x: ExerciseInfo) => low(exerciseName(x, d.lang)).replace(/^barbell |^back (?=squat)| med stang$/, '');
 /** A lift's name in a sentence stays on one line ("Overhead / press, set 1 of 3", OnePlus, 28 Dec); one too long for that breaks where it can. */
 const inOne = (name: string) => (name.length > 22 ? name : name.replaceAll(' ', '\u00a0'));
-const liftLabel = (d: Day, x: ExerciseInfo, reps?: number) => { const l = lines(liftName(d, x)); return (reps ? [...l.slice(0, -1), `${l.at(-1)},`, `${reps} ${reps === 1 ? 'rep' : 'reps'}`] : l).join('\n'); };
+export const liftLabel = (d: Day, x: ExerciseInfo, reps?: number) => { const l = lines(liftName(d, x)); return (reps ? [...l.slice(0, -1), `${l.at(-1)},`, `${reps} ${reps === 1 ? 'rep' : 'reps'}`] : l).join('\n'); };
 /** Why this weight, in one line. */
 function aimSay(d: Day, a: Aim): string[] {
   const kg = kilos(d, a.kg), last = a.last && kilos(d, a.last.kg);
@@ -180,6 +180,25 @@ const endedAt = (d: Day, s: Session) => {
   const a = s.practice && activityOf(d, s.practice); return Math.min(s.end, a ? d.hourOf(a.createdAt) : s.end);
 };
 
+/** One session in the pill, with what can be done about it now. */
+export function sessionRow(d: Day, s: Session): Pill {
+  const { L } = d;
+  const min = s.workout?.minutes.value ?? s.practice?.minutes.value;
+  if (s.done) return { t1: s.name, t2: [s.workout?.lifts.length ? L(`${s.workout.lifts.length} exercise${s.workout.lifts.length === 1 ? '' : 's'}`, `${s.workout.lifts.length} øvelse${s.workout.lifts.length === 1 ? '' : 'r'}`) : '', min ? lengthOf(d, min) : ''].filter(Boolean).join(', ') || L('Done', 'Klaret'), done: true };
+  if (s.item?.routine) return { t1: s.name, t2: routineLine(d, s.item.routine), b: { act: 'start', routine: s.item.routine.id, text: 'Start' } };
+  const usual = usualPractice(d.t, s.item!.sport!), t2 = [s.timed ? clockAt(s.at) : '', usual ? L(`usually ${lengthOf(d, usual)}`, `plejer at vare ${lengthOf(d, usual)}`) : ''].filter(Boolean).join(', ');
+  return s.timed && d.real < s.at ? { t1: s.name, t2: usual ? cap(L(`usually ${lengthOf(d, usual)}`, `plejer at vare ${lengthOf(d, usual)}`)) : dayName(d, s.item!.day) === L('today', 'i dag') ? L('Today', 'I dag') : '', right: clockAt(s.at) }
+    // under way: until when, and the button stands back until it is over
+    : s.timed && usual && d.real < s.end ? { t1: s.name, t2: L(`Until about ${clockAt(s.end)}`, `Til cirka ${clockAt(s.end)}`), b: { act: 'sport', id: occurrenceId(s.item!), text: 'Log', quiet: true } }
+    : { t1: s.name, t2: cap(t2) || L('Today', 'I dag'), b: { act: 'sport', id: occurrenceId(s.item!), text: 'Log' } };
+}
+/** A meal nobody logged yet: the one they always have with its protein, else the slot itself. */
+export function mealAsk(d: Day, s: Slot): Pill {
+  const u = d.meals[s], { L } = d, g = u && `${u.protein} g protein`;
+  return u ? { t1: u.name[d.lang], t2: u.atLeast ? L(`At least ${g}`, `Mindst ${g}`) : g!, b: { act: 'log', slot: s, refs: u.refs, day: d.key, text: 'Log' } }
+    : { t1: slotName(d, s), t2: L('Say it, scan it or search', 'Sig det, scan det eller søg'), b: { act: 'food', slot: s, day: d.key, text: 'Log' } };
+}
+
 // ── the five moments ───────────────────────────────────────
 
 export function moments(d: Day): { list: Moment[]; now: number } {
@@ -203,24 +222,15 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   const kcal = eaten.length && eaten.every((f) => f.food.nutrients.kcal !== undefined) ? Math.round(eaten.reduce((a, f) => a + f.food.nutrients.kcal!, 0)) : undefined;
   const grams = (n: number) => L(`${n} g protein`, `${n} g protein`);
 
-  const mealButton = (s: Slot): Pill['b'] => { const u = d.meals[s]; return u ? { act: 'log', slot: s, refs: u.refs, day: d.key, text: 'Log' } : { act: 'food', slot: s, day: d.key, text: 'Log' }; };
   /** A meal in the pill. `ahead`: only what it is and when. */
   const mealRow = (s: Slot, ahead = false): Pill => {
     const here = inSlot(s), u = d.meals[s], time = d.mealTimes[s] ?? u?.at, when = spots.find((x) => x.key === s)?.at;
     if (here.length) { const p = here.every((f) => f.food.nutrients.protein !== undefined) ? grams(protein(here)) : L('Logged', 'Logget'); return { t1: slotName(d, s), t2: p, done: true }; }
-    const row = u ? { t1: u.name[d.lang], t2: u.atLeast ? L(`At least ${grams(u.protein)}`, `Mindst ${grams(u.protein)}`) : grams(u.protein) } : { t1: slotName(d, s), t2: ahead && time !== undefined ? L(`Usually around ${clockAt(time / 60)}`, `Plejer at være ${clockAt(time / 60)}`) : L('Say it, scan it or search', 'Sig det, scan det eller søg') };
-    return ahead ? { ...row, ...(u && time !== undefined && when !== undefined ? { right: clockAt(when) } : { b: { ...mealButton(s)!, quiet: true } }) } : { ...row, b: mealButton(s) };
-  };
-  /** One session in the pill, with what can be done about it now. */
-  const sessionRow = (s: Session): Pill => {
-    const min = s.workout?.minutes.value ?? s.practice?.minutes.value;
-    if (s.done) return { t1: s.name, t2: [s.workout?.lifts.length ? L(`${s.workout.lifts.length} exercise${s.workout.lifts.length === 1 ? '' : 's'}`, `${s.workout.lifts.length} øvelse${s.workout.lifts.length === 1 ? '' : 'r'}`) : '', min ? lengthOf(d, min) : ''].filter(Boolean).join(', ') || L('Done', 'Klaret'), done: true };
-    if (s.item?.routine) return { t1: s.name, t2: routineLine(d, s.item.routine), b: { act: 'start', routine: s.item.routine.id, text: 'Start' } };
-    const usual = usualPractice(d.t, s.item!.sport!), t2 = [s.timed ? clockAt(s.at) : '', usual ? L(`usually ${lengthOf(d, usual)}`, `plejer at vare ${lengthOf(d, usual)}`) : ''].filter(Boolean).join(', ');
-    return s.timed && d.real < s.at ? { t1: s.name, t2: usual ? cap(L(`usually ${lengthOf(d, usual)}`, `plejer at vare ${lengthOf(d, usual)}`)) : dayName(d, s.item!.day) === L('today', 'i dag') ? L('Today', 'I dag') : '', right: clockAt(s.at) }
-      // under way: until when, and the button stands back until it is over
-      : s.timed && usual && d.real < s.end ? { t1: s.name, t2: L(`Until about ${clockAt(s.end)}`, `Til cirka ${clockAt(s.end)}`), b: { act: 'sport', id: occurrenceId(s.item!), text: 'Log', quiet: true } }
-      : { t1: s.name, t2: cap(t2) || L('Today', 'I dag'), b: { act: 'sport', id: occurrenceId(s.item!), text: 'Log' } };
+    const ask = mealAsk(d, s);
+    if (!ahead) return ask;
+    const { b, ...row } = ask;
+    return u ? { ...row, ...(time !== undefined && when !== undefined ? { right: clockAt(when) } : { b: { ...b!, quiet: true } }) }
+      : { ...row, ...(time !== undefined ? { t2: L(`Usually around ${clockAt(time / 60)}`, `Plejer at være ${clockAt(time / 60)}`) } : {}), b: { ...b!, quiet: true } };
   };
   const laterRow = (i: PlannedItem): Pill => {
     const when = cap(dayName(d, i.day)), more = i.routine ? routineLine(d, i.routine) : '';
@@ -229,7 +239,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   const waiting = waitsToday(d);
   /** What comes after a moment that is dealt with. */
   const next = (i: number): Pill => {
-    if (waiting && !running) return sessionRow(waiting);
+    if (waiting && !running) return sessionRow(d, waiting);
     for (let j = i + 1; j < 4; j++) { const s = spots[j].key; if ((s === 'lunch' || s === 'dinner') && d.logsFood && !d.fed && !inSlot(s).length) return mealRow(s, true); }
     return tomorrowRow();
   };
@@ -366,7 +376,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     }
     const s = focus;
     if (s?.done) {
-      const pill = k < 0 ? sessionRow(s) : next(at('training')), min = s.workout?.minutes.value ?? s.practice?.minutes.value ?? undefined;
+      const pill = k < 0 ? sessionRow(d, s) : next(at('training')), min = s.workout?.minutes.value ?? s.practice?.minutes.value ?? undefined;
       if (s.workout) {
         const star = standout(d.t, s.workout.id), rec = star?.kind === 'record' ? star.record : undefined, extra = rec?.kind === 'kg' && d.t.info(rec.exerciseId).logType === 'bodyweightReps', lift = rec?.kind === 'kg' && !extra ? rec.exerciseId : undefined;
         // the number is the lift the words are about: "A new best today" stood over another one's (OnePlus, 27 Dec)
@@ -392,7 +402,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       return { ...(min ? { n: min >= 60 ? span(min) : num(d, min), u: 'min', l: low(s.name), opens: 'week' as const } : { ...weekNumber(d) }), say: s.practice ? afterPractice(d, s) : [L(`That’s ${s.text} done for today.`, `${s.name} er klaret for i dag.`)], pill };
     }
     if (s?.item?.sport) {
-      const row = sessionRow(s), usual = usualPractice(d.t, s.item.sport);
+      const row = sessionRow(d, s), usual = usualPractice(d.t, s.item.sport);
       if (s.timed && d.real < s.at) return { n: span(minutesTo(s.at, d.real)), u: 'min', l: L(`until\n${s.text}`, `til\n${s.text}`), opens: 'week', pill: row,
         say: beforePractice(d, s, clockAt(s.at), d.logsFood && !d.fed && !inSlot('dinner').length && spots[at('dinner')].at >= s.end ? clockAt(spots[at('dinner')].at) : undefined) };
       if (s.timed && d.real < s.end) return { ...(usual ? { n: num(d, Math.max(1, Math.round((s.end - d.real) * 60))), u: 'min', l: L('left,\nabout', 'tilbage,\ncirka'), opens: 'week' as const } : { ...weekNumber(d) }), say: [s.text === low(s.name) ? L(`You’re at ${s.text} now. Log it after.`, `Du er til ${s.text} nu. Log det bagefter.`) : L(`You’re on ${s.text} now. Log it after.`, `Du er på ${s.text} nu. Log den bagefter.`)], pill: row };
@@ -400,7 +410,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     }
     // lifting: today's, or on a day without a plan the one that comes next
     const next2 = nextSession(d);
-    if (s?.item?.routine) return { ...aimed(d, s.item.routine), pill: sessionRow(s), ...(k < 0 ? { say: [L(`${s.name} isn’t logged today.`, `${s.name} er ikke logget i dag.`)] } : {}) };
+    if (s?.item?.routine) return { ...aimed(d, s.item.routine), pill: sessionRow(d, s), ...(k < 0 ? { say: [L(`${s.name} isn’t logged today.`, `${s.name} er ikke logget i dag.`)] } : {}) };
     if (sick) {
       const days = diffDays(d.key, sick.from) + 1;
       return { n: num(d, days), u: '', l: L(days === 1 ? 'day of\nyour break' : 'days of\nyour break', days === 1 ? 'dag med\npause' : 'dage med\npause'), say: [pauseSay(d, sick)], pill: { t1: L('Back again?', 'Tilbage igen?'), t2: L('Your plan waits for you', 'Din plan venter på dig'), b: { act: 'resume', text: L('I’m back', 'Klar') } } };
@@ -424,7 +434,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     const ringRow: Pill | undefined = alarm !== undefined ? { t1: L(`Alarm set for ${clockAt(alarm)}`, `Alarm sat til ${clockAt(alarm)}`), t2: ringsWhen(d, alarm), b: { act: 'clock', text: L('Change', 'Ret'), quiet: true } }
       : asked !== undefined ? { t1: L(`Alarm for ${clockAt(asked)}`, `Alarm kl. ${clockAt(asked)}`), t2: L('Setting it now', 'Sætter den nu') }
       : ring !== undefined && d.real > ring - 24 ? { t1: L(`Alarm for ${clockAt(ring)}?`, `Alarm kl. ${clockAt(ring)}?`), t2: L('Your usual time', 'Som du plejer'), b: { act: 'alarm', h: Math.floor(Math.round((ring % 24) * 60) / 60), min: Math.round((ring % 24) * 60) % 60, text: L('Set', 'Sæt') } } : undefined;
-    const pill = k > 0 ? ringRow ?? tomorrowRow() : missed ? sessionRow(missed) : dinner && d.real < 24 ? mealRow('dinner') : ringRow ?? tomorrowRow();
+    const pill = k > 0 ? ringRow ?? tomorrowRow() : missed ? sessionRow(d, missed) : dinner && d.real < 24 ? mealRow('dinner') : ringRow ?? tomorrowRow();
     const first = tomorrows[0], day = d.cal !== d.key ? L('today', 'i dag') : L('tomorrow', 'i morgen'), restful = tomorrow.free === 'rest', lifting = today.find((s) => !s.done && s.item?.routine && s !== running);
     const what = first ? L(`${itemName(d, first)} ${day}${first.time ? ` at ${first.time}` : ''}.`, `${itemName(d, first)} ${day}${first.time ? ` kl. ${first.time}` : ''}.`) : tomorrow.pause ? ''
       // today's workout isn't there and tomorrow is free: that is the useful thing to know, not "a rest day"
@@ -511,7 +521,7 @@ function usualLeft(d: Day, after: Slot): number | undefined {
   return rows.length < 3 ? undefined : Math.round(mean(rows.map((r) => r.v)));
 }
 /** For someone who weighs in by hand: today's, or the button for it. */
-function weighRow(d: Day): Pill | undefined {
+export function weighRow(d: Day): Pill | undefined {
   const last = [...d.t.weights.keys()].filter((x) => x <= d.key).sort().at(-1);
   if (!last || diffDays(d.key, last) > 14) return undefined;
   const kg = `${kilos(d, d.t.weights.get(last)!.kg)} ${d.unit}`, t1 = d.L('Weight', 'Vægt');

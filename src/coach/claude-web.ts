@@ -60,7 +60,7 @@ export function claudeBody(model: string, req: CoachRequest, effort: Effort) {
   return { model, max_tokens: 1200 + 6000, system: systemBlocks(req.system), messages, output_config: { effort, format: { type: 'json_schema', schema: jsonSchema(req.schema as typeof REPLY_SCHEMA) } } };
 }
 
-interface Usage { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; /** of those, what is kept an hour: written at twice the input price */ cache_creation?: { ephemeral_1h_input_tokens?: number } | null }
+export interface Usage { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; /** of those, what is kept an hour: written at twice the input price */ cache_creation?: { ephemeral_1h_input_tokens?: number } | null }
 export function costOf(model: string, u: Usage): number {
   const p = WEB_PRICES[model];
   if (!p) return 0;
