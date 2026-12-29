@@ -16,7 +16,7 @@ import * as Sharing from 'expo-sharing';
 import { springs } from '../../motion/tokens';
 import { type BackupPlan, inShort } from '../../engine/backupFile';
 import { heldWords } from '../../engine/units';
-import { cardText, type Msg } from '../../coach/chat';
+import { cardText, mealsOf, type Msg } from '../../coach/chat';
 import { looksLikeClaudeKey } from '../../coach/claude-web';
 import { photoText, saidWith } from '../../coach/photo';
 import { dismissibleCheckIns } from '../../coach/check-in';
@@ -335,6 +335,11 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
       if (!res.ok) say(applyError(res.reason));
       bump(); toEnd(); // the first talk goes on by itself after their week
     },
+    eat: async (m: Msg, meal: string) => {
+      const res = await chat.eat(m.id, meal);
+      if (res.ok) haptic.tap(); else if (res.reason) say(applyError(res.reason));
+      bump();
+    },
     more: async (m: Msg) => {
       setMoreOn(m.id);
       const x = await chat.more(m.id);
@@ -540,7 +545,7 @@ function Failed({ text, ink, fill, t, onRetry }: { text: string; ink: Ink; fill:
 type T = Session['t'];
 type Fill = { backgroundColor: string; borderColor: string; borderTopColor: string };
 type On = {
-  undo: (m: Msg, actionId?: string) => void; swap: (m: Msg, actionId: string) => void; apply: (m: Msg) => void; more: (m: Msg) => void;
+  undo: (m: Msg, actionId?: string) => void; swap: (m: Msg, actionId: string) => void; apply: (m: Msg) => void; eat: (m: Msg, meal: string) => void; more: (m: Msg) => void;
   thinkDeeper: (m: Msg) => void;
   thumb: (m: Msg, thumb: 'up' | 'down') => void; why: (m: Msg, note: string) => void;
 };
@@ -596,7 +601,8 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
       ));
   // the phone's own fixed words in the first talk are nothing to rate; without a button the row is not there, so it takes no room
   const rated = !a.transient && !(a.model === 'on-device' && (a.ask || a.talk || a.first));
-  const tools = many || rated || canThinkDeeper || canMore || moreOn || (!!a.offer && !a.offer.applied) || !!a.open || (!beside && did.some((d) => !d.gone)) || a.did.some((d) => d.swap && !d.gone);
+  const meals = mealsOf(a);
+  const tools = many || rated || canThinkDeeper || canMore || moreOn || (!!a.offer && !a.offer.applied) || meals.length > 0 || !!a.open || (!beside && did.some((d) => !d.gone)) || a.did.some((d) => d.swap && !d.gone);
   // each source under the number the text names it by
   const safeWeb = (a.web?.src ?? []).flatMap((w) => {
     const url = publicLink(w.url);
@@ -643,6 +649,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
         {/* a day told in one go: one tap for all of it */}
         {many && (did.some((d) => !d.undone && !d.gone) ? <Pill label={w.undoAll} ink={ink} onPress={() => on.undo(m)} /> : <Undone label={w.undone} ink={ink} />)}
         {a.did.map((d) => d.swap && !d.gone && <Pill key={`${d.actionId}~`} off={d.undone} label={((w) => (d.swap!.only ? `${d.swap!.only}: ${w.toLowerCase()}` : w))(t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked'))} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
+        {meals.map((x) => <Pill key={x.id} solid label={asShown(x.label, a.lang ?? s.lang())} ink={ink} onPress={() => on.eat(m, x.id)} />)}
         {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : asShown(offerLabel(a.offer.label, a.lang ?? s.lang(), a.offer.proposal.name), a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
         {a.open && <Pill solid={!!a.talk?.end || a.first === 'start:go'} label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}
         {canThinkDeeper && (

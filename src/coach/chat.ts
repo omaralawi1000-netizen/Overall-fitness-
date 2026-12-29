@@ -34,7 +34,7 @@ import { FOOD_HELPER } from './brains';
 import { undoesLine } from './local-log';
 import { onlyRaw, quickQuestion, weighedRaw, type QuickAsk } from './quick-log';
 import { weighedAs } from './unread';
-import { localCoachReply, more, newTalk, onlyLogs, refreshMemoryContext, send, setsRight, type Answer, type Ask, type Talk } from './send';
+import { ate, localCoachReply, more, newTalk, onlyLogs, refreshMemoryContext, send, setsRight, type Answer, type Ask, type Talk } from './send';
 import type { FoodLookup } from './food-lookup';
 import type { Passage, Searcher } from './search';
 import { byText } from '../engine/util';
@@ -56,6 +56,8 @@ export interface Card {
   /** `undoes`: this line took back that earlier change ("undo" in words), so its own Undo brings it back */
   did: { actionId: string; label: string; undone?: boolean; fresh?: boolean; undoes?: string; /** made on another phone (a restored talk): nothing to undo here */ gone?: true; /** the answer to a question of the first talk, kept: they just said it, so no line about it ("undo" still takes it back) */ quiet?: true; swap?: Swap }[];
   offer?: Offer & { applied?: boolean };
+  /** meals to pick from; the one tapped becomes `offer` */
+  meals?: Offer[];
   show?: Chart;
   /** the question of the first talk it asks: the screen draws its answers to tap (`picks`) */
   ask?: Mark;
@@ -95,6 +97,9 @@ export interface Msg {
   /** where the photo they sent with it is kept on the phone */
   photo?: string;
 }
+
+/** The meals they can still pick from: none while one of them stands logged. */
+export const mealsOf = (a: Card): Offer[] => (a.did.some((d) => !d.undone) ? [] : a.meals ?? []);
 
 /**
  * An answer's words as a screen draws them: without the "Did in the app" line (the rows below say it), without the "nothing
@@ -352,6 +357,17 @@ export function coachChat(o: ChatOptions) {
       return { ok: true as const };
     });
 
+  /** One of the suggested meals is what they eat: logged like any offer. Taken back, they can pick again. */
+  const eat = async (id: string, mealId: string): Promise<Applied> => {
+    const a = card(id), meal = a && mealsOf(a).find((x) => x.id === mealId);
+    if (!a || !meal || working.has(`${id}:apply`)) return { ok: false, reason: '' };
+    a.offer = { ...meal, id: newId() };
+    const r = await applyDetailed(id);
+    if (r.ok) { talk.pending = []; delete talk.meals; } else delete a.offer;
+    keep();
+    return r;
+  };
+
   /** While the Coach gets to know them it goes on in the language they write, also where the app speaks first or a button was tapped. */
   const tongue = () => (talk.met && !talk.met.done && !talk.guest ? turnLanguage('', o.lang(), talk.convo) : o.lang());
   /** The Coach says something by itself: "yes", "8" and "undo" are about that from now on. */
@@ -590,6 +606,7 @@ export function coachChat(o: ChatOptions) {
         // the end of it leads to where it begins
         ...(drawn?.end && !a.shown.open ? { open: drawn.week ? 'home' as const : 'routines' as const } : {}),
         ...(a.shown.offers[0] ? { offer: a.shown.offers[0] } : {}),
+        ...(a.shown.meals ? { meals: a.shown.meals } : {}),
         ...(a.shown.show ? { show: a.shown.show } : {}),
         ...(a.shown.ask ? { ask: a.shown.ask } : {}),
         ...(a.shown.open ? { open: a.shown.open } : muted && !meeting && a.shown.did.some((d) => setsTime(d.proposal)) ? { open: 'phone' as const } : {}),
@@ -603,6 +620,8 @@ export function coachChat(o: ChatOptions) {
       },
     };
     const redraw = new Set<string>();
+    // picked in words: the buttons they stood on are done
+    if (a.shown.did.some((d) => ate(d.proposal))) for (const x of msgs) if (x.a?.meals) { delete x.a.meals; redraw.add(x.id); }
     if (last) redraw.add(last.id); // its More button goes
     last = a.transient ? null : { id: m.id, answer: a };
     if (a.transient && pendingMe) pendingMe.transient = true;
@@ -804,6 +823,7 @@ export function coachChat(o: ChatOptions) {
 
     /** Same as `apply`, also returning the human/diagnostic reason if the offer became stale or could not run. */
     applyDetailed,
+    eat,
 
     /** "More" under the newest answer: the same brain and the same fact sheet (send.ts `more`). */
     more(id: string): Promise<{ ok: true } | { ok: false; error: string }> {

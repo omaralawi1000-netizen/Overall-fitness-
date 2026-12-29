@@ -505,13 +505,22 @@ The first of Omar's five ideas: he tells his day in the evening, everything land
 - **Next build, decided by the coordinator:** when a day with training leaves it unclear what he ate before it, one question at the end, "Which of that did you have before training?", with the foods to tap. Not when it is known, once a day at most, and no more after two skips. Why: `docs/patterns.md`.
 - Tests: `tests/coach/whole-day.test.ts`, `tests/parse/clock.test.ts`, `tests/coach/hear.test.ts`.
 
+### What can I eat now (29 Dec)
+Omar: "It suggests some meals I can eat, and also some meals like it can come up with itself… with the calories I have left, or if I want something sweet or savory." And: "What about if I have like 2,000 calories? Does it suggest 2,000 calories?… use logic a little", then "But that's not rules, right?"
+- **The Coach decides** what and how much, from what it reads anyway: the hour, today's food, what is left, his usual meals and their size, training, his notes. No limit on size is coded; the tool's text only gives examples of good judgement.
+- **The app counts.** `do_in_app` `eat` takes a name and foods with amounts, "usual lunch" or a saved meal. The numbers come from the food list or his own log; numbers the model writes itself are refused. The answer names each food it counted, so a wrong match is seen and said again.
+- **Two to four buttons**, name and calories, the look of the ordinary one. A tap logs it with Undo; the others go, and come back if he undoes it. Tapped later it is logged then. "The second one" works too: the Coach reads what it suggested last, for six hours.
+- **Without a key** (`src/coach/eat-now.ts`) a simple default: up to three meals from his last two months that suit the hour, inside what is left; sweet, savoury, lighter, bigger, "something else", "I don't have eggs", "the second one". What is left is only said when something is logged that day.
+- **No field or reply format changed**, only the tool's text. Eight made-up situations were played with a Claude helper as the Coach, not the real one: 2,000 kcal left at noon gave lunches of 585 to 710 kcal, and 100 left at 21:15 gave 104 to 118. Known: tortillas can't be counted by piece, and "creme fraiche" becomes the 50 % one.
+- Tests: `tests/coach/eat-now.test.ts`.
+
 ## Forty messages to the real Coach (29 Dec)
 Omar: "Yes, you can use the Anthropic key", for this one test, $3 at most. `exam/brains/real-talk.txt` has the messages and what is right for each; it was pushed before the run. 37 of the 40 go to the AI, the phone answers three itself. **Not run yet:** the cloud has no working key, so it runs on the PC.
 
 ## What still needs the real Coach (29 Dec)
 Without a key these end in the key card or a plain "say it like …"; nothing wrong is logged.
 - Real questions and advice: "how much protein am I at", "what did I eat yesterday", "is that good compared to last week", "should I still train tomorrow", "what weight should I use".
-- Plans in loose words: "push everything one day", "make tomorrow shorter", what to eat tonight.
+- Plans in loose words: "push everything one day", "make tomorrow shorter", meals it comes up with itself.
 - Small talk beyond hello, thanks and ok.
 - A turn while a food question is still open: "more like a teaspoon", "no latte", "and that was dinner, not lunch".
 - "Wrong" or "no, that was overhead press" alone, "80 not 75" after a set, "same for both", "it was two, one was tea", "I woke up at four for an hour", and everyday foods that are in none of our lists (custard, curry, romsnegl…).

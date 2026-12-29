@@ -49,6 +49,7 @@ import { aboutSaved, checkInReport, exactMeasurement, fence, leavesOne, numbersI
 import { asGuest, hasLegacyPrivateTurn, privateTurn } from './privacy';
 import { aboutOpen, foodTurn, askedFoodsIn, guard, quotesWithheld, remainingPortion, type OpenPortion, type SlipId } from './slips';
 import { CHANGE_PLAN_TOOL, planDesk, planNote, planStamp, planSteps } from './change-plan';
+import { whatToEat } from './eat-now';
 import { askText, firstTalkNote, metAfter, type Met } from './first-talk';
 import { localFirstTalk } from './local-first-talk';
 import { IN_APP_TOOL, inAppNote } from './in-app';
@@ -101,6 +102,15 @@ export function recentConvo(all: CoachTurn[]): CoachTurn[] {
   return selected.reverse();
 }
 
+/** Meals suggested a while ago are no longer what "the second one" is about. */
+const MEALS_STAND = 6 * 3_600_000;
+export const mealsNow = (talk: Talk, now: number): Offer[] => (talk.meals && now - talk.meals.at < MEALS_STAND ? talk.meals.ideas : []);
+export const ate = (p: Proposal): boolean => p.name === 'change_plan' && p.steps.some((s) => s.change === 'eat');
+const mealsNote = (talk: Talk, now: number): string => {
+  const ideas = mealsNow(talk, now).flatMap((x) => (x.proposal.name === 'change_plan' ? [`${x.label} (do_in_app eat, thing "${x.proposal.steps[0].exercise}", to "${x.proposal.steps[0].to}")`] : []));
+  return ideas.length ? `MEALS YOU SUGGESTED, in this order, none logged yet: ${ideas.join('; ')}.` : '';
+};
+
 /** Everything a conversation carries between messages. Start one with `newTalk()`. */
 export interface Talk extends SetContext {
   convo: CoachTurn[];
@@ -131,6 +141,8 @@ export interface Talk extends SetContext {
   webRead?: boolean;
   /** how far getting to know them has come (first-talk.ts); a new conversation keeps it */
   met?: Met;
+  /** the meals it last suggested, until one is eaten: "the second one" is one of these */
+  meals?: { at: number; ideas: Offer[] };
 }
 export const newTalk = (): Talk => ({ convo: [], history: [], pending: [], lastDid: [], untrusted: false });
 
@@ -268,6 +280,11 @@ export function localCoachReply(e: Engine, talk: Talk, text: string, now: number
 }
 function readHere(e: Engine, talk: Talk, text: string, now: number, lang: CoachLanguage, o: LocalOptions): ModelReply | undefined {
   if (asGuest(text, talk.guest)) return;
+  // "what can I eat?" with nobody to think along: something they eat already
+  if (o.noKey && !o.part && !talk.untrusted && !talk.met?.open && !privateTurn(text)) {
+    const tz = o.tz ?? deviceTz(), food = whatToEat(e.allRecords(), text, mealsNow(talk, now), { today: o.today ?? dayKeyAt(now, tz, e.all('settings')[0]?.dayStartHour ?? 0), now, tz, lang });
+    if (food) return food;
+  }
   text = skyr(text);
   const other = !o.asSaid && !talk.untrusted && !talk.met?.open && !privateTurn(text) ? otherWords(text) : undefined, plainer = other && other !== text ? readHere(e, talk, other, now, lang, { ...o, part: true }) : undefined;
   if (plainer?.actions.length && plainer.actions.every((a) => a.how === 'do' && ['delete_entry', 'undo_last', 'fix_food', 'fix_log', 'fix_sets', 'undo_set_log', 'log_set'].includes(a.name))) return plainer;
@@ -608,11 +625,11 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     },
   };
   const planEnv = { today: sheet.now.day, now: o.now, tz: o.tz, lang, ...(o.mute ? { mute: true } : {}) };
-  const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), firstNote = look ? firstTalkNote(requestRecords, talk.met, sheet.now.day) : '', planText = look ? [firstNote, planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv), trialNote(requestRecords, planEnv), patternNote(requestRecords, planEnv)].filter(Boolean).join('\n\n') : '';
+  const desk = look && planDesk(requestRecords, planEnv, text, accepts(text)), firstNote = look ? firstTalkNote(requestRecords, talk.met, sheet.now.day) : '', planText = look ? [firstNote, planNote(requestRecords, sheet.now.day), inAppNote(requestRecords, planEnv), trialNote(requestRecords, planEnv), patternNote(requestRecords, planEnv), mealsNote(talk, o.now)].filter(Boolean).join('\n\n') : '';
   const plan: TurnTools['plan'] = desk && { tools: [CHANGE_PLAN_TOOL, IN_APP_TOOL], note: planText, left: desk.left, run: (tool, input) => { const says = still(() => desk.run(input)); plans.push(`${tool} ${JSON.stringify(input)}: ${says}`); return says; } };
   /** what the tool prepared, as an action like any other: at once when they told it to, else behind the button */
   const withPlan = (reply: ModelReply): ModelReply => {
-    const steps = desk?.steps() ?? [], page = desk?.page(), r = page ? { ...reply, open: page } : reply;
+    const steps = desk?.steps() ?? [], page = desk?.page(), meals = desk?.meals() ?? [], r = page || meals.length ? { ...reply, ...(page ? { open: page } : {}), ...(meals.length ? { meals } : {}) } : reply;
     // a yes to the button from last turn, in words, is that change, whether the model asked for it again or not
     const waiting = accepts(text) && !untrustedBefore ? talk.pending.find((x) => x.proposal.name === 'change_plan') : undefined;
     if (waiting) return { ...r, actions: [{ how: 'do', ...waiting.proposal }, ...r.actions] };
@@ -903,7 +920,7 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   talk.openPortion = remainingPortion(amount.open, shown.did.flatMap((d) => d.proposal.name === 'log_food' ? [d.proposal.food] : []));
   // the food database's figures stay with his turn, whichever step found them
   const retainedConvo: CoachTurn[] = [...talk.convo, local ? { ...kept, text: retainedWithdrawalText(text) } : kept];
-  talk.convo = recentConvo([...retainedConvo, { role: 'coach', text: shown.offers.length ? `${shown.text}\n\n(Apply button shown: ${shown.offers.map((x) => x.label).join('; ')})` : shown.text }]);
+  talk.convo = recentConvo([...retainedConvo, { role: 'coach', text: shown.offers.length || shown.meals ? `${shown.text}\n\n(Apply button shown: ${[...shown.offers, ...shown.meals ?? []].map((x) => x.label).join('; ')})` : shown.text }]);
   // the week was one message of the first talk: the questions after it are everyday ones again
   talk.history = shown.ask ? [] : [...talk.history, tier].slice(-24);
   talk.webRead = talk.webRead || (untrusted && !talk.untrusted) || undefined;
@@ -913,7 +930,10 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
     const wrote = [...shown.did, ...shown.offers].some(({ proposal: p }) => p.name === 'change_plan' && p.steps.some((s) => s.change === 'new' || s.change === 'week'));
     talk.met = metAfter(e.allRecords(), talk.met, { ...(shown.ask && !g.fellBack ? { ask: shown.ask } : {}), wrote }, sheet.now.day);
   }
-  talk.pending = shown.offers;
+  // one meal alone is a yes or no; of several they say which
+  talk.pending = shown.offers.length || shown.meals?.length !== 1 ? shown.offers : shown.meals;
+  if (shown.meals) talk.meals = { at: o.now, ideas: shown.meals };
+  else if (shown.did.some((d) => ate(d.proposal))) delete talk.meals;
   talk.lastDid = shown.did.map((d) => d.name);
   talk.lastActions = shown.did.map((d) => d.actionId);
   const moved = shown.did.find((d) => d.proposal.name === 'move_session' || (d.proposal.name === 'move_planned' && d.proposal.key === 'main'));

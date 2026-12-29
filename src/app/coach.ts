@@ -13,7 +13,7 @@ import { Engine } from '../engine/engine';
 import { deviceTz } from '../engine/time';
 import { dryRun, mapOld, readOldBackup, readOldLocal, runImport } from '../engine/importOld';
 import { keepWhenUseful } from '../engine/storage';
-import { cardText, coachChat, tightCites, type Msg } from '../coach/chat';
+import { cardText, coachChat, mealsOf, tightCites, type Msg } from '../coach/chat';
 import { claudeAsk, looksLikeClaudeKey } from '../coach/claude-web';
 import { feedbackFile, feedbackName } from '../coach/feedback';
 import { braveSearch, looksLikeBraveKey, publicLink, siteOf } from '../coach/search';
@@ -148,6 +148,7 @@ function drawCo(m: Msg, anim = true) {
   el.innerHTML = `<div class="card"><div class="txt">${isFresh ? words2(said) : cites(esc(said))}</div>${did}${src}${a.more ? `<div class="more">${esc(a.more)}</div>` : ''}</div>
     <div class="tools">
       ${a.did.filter((d) => !d.undone).map((d) => `<button class="tbtn" data-undo="${esc(d.actionId)}">${t('undo')}</button>`).join('')}
+      ${mealsOf(a).map((x) => `<button class="tbtn solid" data-eat="${esc(x.id)}">${esc(x.label)}</button>`).join('')}
       ${a.offer && !a.offer.applied ? `<button class="tbtn solid" data-apply>${esc(offerLabel(a.offer.label, a.lang ?? LANG))}</button>` : ''}
       ${chat.canMore(m.id) ? `<button class="tbtn" data-more>${t('more')}</button>` : ''}
       <span class="th"><button class="thumb" data-thumb="up" aria-label="${t('good')}" aria-pressed="${a.thumb === 'up'}">${ICON.thumb}</button>
@@ -285,6 +286,10 @@ log.addEventListener('click', async (ev) => {
   if (b.dataset.undo) {
     const r = await chat.undoDetailed(m.id, b.dataset.undo);
     if (r === 'undone') { toast(t('undone')); redrawWith(m); dataLine(); } else if (r !== 'none') toast(t(r === 'changed' ? 'undoChanged' : 'undoFailed'));
+    return;
+  }
+  if (b.dataset.eat) {
+    if ((await chat.eat(m.id, b.dataset.eat)).ok) { redrawWith(m); dataLine(); } else toast(t('failedApply'));
     return;
   }
   if (b.hasAttribute('data-apply') && a.offer && !a.offer.applied) {

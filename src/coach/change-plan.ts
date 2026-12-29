@@ -8,7 +8,7 @@
  * to, else behind the button.
  */
 import { CATALOG_BY_ID } from '../engine/data/exercises';
-import type { ActivityType, AnyRecord, Plan, PauseReason, Routine, RoutineItem, Session, SetPlan, Slot } from '../engine/model';
+import type { ActivityType, AnyRecord, FoodLog, Plan, PauseReason, Routine, RoutineItem, Session, SetPlan, Slot } from '../engine/model';
 import type { NewRecord, Op } from '../engine/plan';
 import { exerciseNotes } from '../engine/liveWorkout';
 import { createRoutine, deleteRoutine, editRoutine, minutesOf, newItem, type ItemNumbers, type RoutineEdit } from '../engine/routines';
@@ -574,7 +574,7 @@ const GO = /(?<!\p{L})(?:set (?:it|this|that|them|me) up|save|use (?:it|this|tha
 const NO_CHANGE = 'there is no change called';
 /** The step this one puts right: the same exercise, goal, setting or new routine said again, better. "5 sets" and then "5x5" is one change, not two on a button. */
 function betterOf(steps: PlanStep[], s: PlanStep): number {
-  if (!['numbers', 'swap', 'goal', 'setting', 'new', 'week', 'start', 'own_food', 'promise', 'food_targets', 'try', 'tried'].includes(s.change)) return -1;
+  if (!['numbers', 'swap', 'goal', 'setting', 'new', 'week', 'start', 'own_food', 'promise', 'food_targets', 'try', 'tried', 'eat'].includes(s.change)) return -1;
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   return steps.findIndex((x) => x.change === s.change && (['week', 'start'].includes(s.change) || (same(x.routine, s.routine) && same(x.exercise, s.exercise) && same(x.when, s.when)))
     && (s.change !== 'numbers' || Object.keys({ ...numbersOf(x.to), ...(weightOf(x.to) ? { kg: 1 } : {}) }).every((k) => k in { ...numbersOf(s.to), ...(weightOf(s.to) ? { kg: 1 } : {}) })));
@@ -583,7 +583,17 @@ function betterOf(steps: PlanStep[], s: PlanStep): number {
 /** "mind mig om at træne klokken halv seks", "can you turn the sound off": an order, so a setting is just set (one tap takes it back) */
 const ORDER = /^(?:(?:ok|okay|hey|hi|hej|coach|and|og|also|så|please)[\s,]+)*(?:(?:can|could|will|would) you |(?:kan|vil|gider) du (?:ikke )?(?:lige )?)?(?:please )?(?:remind|mind|minde|set|sæt|sætte|change|ændre?|make|gør|gøre|turn|slå|switch|skifte?|stop|drop|use|brug|bruge|put)(?!\p{L})/iu;
 /** What a turn holds while the model works with its hands: the steps of both tools, as one change. */
-export interface PlanDesk { run: (input: unknown) => string; steps: () => PlanStep[]; told: () => boolean; left: () => boolean; /** the page the answer opens with a button (in-app.ts) */ page: () => Page | undefined }
+export interface PlanDesk { run: (input: unknown) => string; steps: () => PlanStep[]; told: () => boolean; left: () => boolean; /** the page the answer opens with a button (in-app.ts) */ page: () => Page | undefined; /** meals it suggests, each with a button of its own (in-app-food.ts `eat`) */ meals: () => MealIdea[] }
+/** A meal to pick: what stands on its button, and the change a tap makes. */
+export interface MealIdea { label: string; proposal: { name: 'change_plan'; steps: PlanStep[]; stamp: string } }
+export function mealIdea(records: AnyRecord[], s: PlanStep, env: Env): (MealIdea & { says: string }) | { why: string } {
+  const t = tryStep(records, s, env);
+  if ('why' in t) return t;
+  const kcal = t.ops.reduce((n, o) => n + (o.op === 'create' && o.record.kind === 'food' ? (o.record as unknown as FoodLog).nutrients.kcal ?? 0 : 0), 0);
+  return { label: `${s.exercise.trim()} · ${fmtNum(Math.round(kcal), env.lang)} kcal`, proposal: { name: 'change_plan', steps: [{ ...s, ...t.made }], stamp: planStamp(records, t.ops) }, says: t.says ?? '' };
+}
+/** as many as they can take in at a glance */
+const MEALS = 4;
 const ONLY_PROTEIN = /(?<!\p{L})(?:only|just|kun|bare)\s+protein(?!\p{L})/iu;
 
 /** They said it themselves, flat out: then it is saved at once. Everything else waits behind a button. */
@@ -592,9 +602,9 @@ export const saidSo = (steps: PlanStep[], text: string): boolean => steps.every(
 export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false): PlanDesk {
   // a whole new plan takes the place of the week they have: they read it first, unless they said to set it up or just said yes to it
   const go = yes || GO.test(said), whole = (xs: PlanStep[]) => !go && xs.some((x) => x.change === 'new') && xs.some((x) => x.change === 'week');
-  let steps: PlanStep[] = [], told = true, calls = 0, page: Page | undefined;
+  let steps: PlanStep[] = [], told = true, calls = 0, page: Page | undefined, meals: MealIdea[] = [];
   return {
-    steps: () => steps, told: () => told && !whole(steps), left: () => calls < PLAN_LIMITS.calls, page: () => page,
+    steps: () => steps, told: () => told && !whole(steps), left: () => calls < PLAN_LIMITS.calls, page: () => page, meals: () => meals,
     run: (input) => {
       calls++;
       const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
@@ -612,7 +622,17 @@ export function planDesk(records: AnyRecord[], env: Env, said = '', yes = false)
       const doubt = mine && whichDay(s, env);
       if (doubt) return `NOT POSSIBLE yet: ${doubt}.`;
       s = mine ? frozen(s, env.today) : { ...s, when: dated(s.when || (FROM_NOW.has(s.change) ? 'today' : ''), env.today), ...(['move', 'swap_days', 'break'].includes(s.change) && !EVERY.test(s.when) ? { to: dated(s.to, env.today) } : {}) };
-      if (s.change === 'clear') { steps = []; told = true; page = undefined; return 'Nothing is prepared now.'; }
+      if (s.change === 'clear') { steps = []; meals = []; told = true; page = undefined; return 'Nothing is prepared now.'; }
+      if (s.change === 'eat' && !/^(?:y|j)/iu.test(text(o.told))) {
+        const named = (x: MealIdea) => x.proposal.steps[0].exercise.trim().toLowerCase() === s.exercise.trim().toLowerCase(), old = meals.findIndex(named);
+        if (/^(?:drop|none|remove)$/iu.test(s.to.trim())) { meals = meals.filter((x) => !named(x)); return `Gone. Buttons now: ${meals.map((x) => x.label).join('; ') || 'none'}.`; }
+        const idea = mealIdea(records, s, env);
+        if ('why' in idea) return `NOT POSSIBLE: ${idea.why}.`;
+        if (old < 0 && meals.length >= MEALS) return `NOT POSSIBLE: ${MEALS} buttons is plenty. The same name again changes one of them: ${meals.map((x) => x.label).join('; ')}.`;
+        const { says, ...kept } = idea;
+        meals = old < 0 ? [...meals, kept] : meals.map((x, i) => (i === old ? kept : x));
+        return `READY: "${idea.label}" stands as a button under your reply.${says} The buttons hold the names and calories: say in a sentence or two why these, don't list them again and don't mention the buttons.`;
+      }
       const at = betterOf(steps, s), before = planSteps(records, at < 0 ? steps : steps.slice(0, at), env), now = 'ops' in before ? after(records, before, env.today) : records;
       if (s.change === 'ideas') return ideas(now, s, env);
       if (steps.some((x) => JSON.stringify(x) === JSON.stringify(s))) return `${NOTHING_NEW}: you prepared exactly that already, and it counts. Write your answer now.`;
