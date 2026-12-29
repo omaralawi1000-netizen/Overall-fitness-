@@ -96,7 +96,7 @@ function amountSaid(body: string): Said | undefined {
 }
 
 /** plurals off, English and Danish alike: "eggs" is egg, "forårsruller" is forårsrulle */
-const nameWords = (s: string) => tokens(s).filter((w) => !['a', 'an', 'the', 'of', 'af', 'den', 'det', 'de', 'min', 'my'].includes(w)).map((w) => w.replace(/s$/u, '').replace(/(?<=\p{L}{3})(?:er|e|r)$/u, ''));
+export const nameWords = (s: string) => tokens(s).filter((w) => !['a', 'an', 'the', 'of', 'af', 'den', 'det', 'de', 'min', 'my'].includes(w)).map((w) => w.replace(/s$/u, '').replace(/(?<=\p{L}{3})(?:er|e|r)$/u, ''));
 /** "eggs" is the entry "Boiled eggs". The order counts: chocolate milk is no milk chocolate. */
 function calls(said: string, name: string): boolean {
   const a = nameWords(said).join(' ');
@@ -110,7 +110,7 @@ function names(said: string, entry: FoodLog): boolean {
 }
 /** The same food, also when the new name says more: "boiled eggs" for the entry "egg". Never enough on the phone alone: oat
  * milk is no milk, so the Coach decides there. */
-const sameFood = (said: string, entry: FoodLog): boolean => names(said, entry) || calls(entry.name, said);
+export const sameFood = (said: string, entry: FoodLog): boolean => names(said, entry) || calls(entry.name, said);
 
 /** "2 slices, 80 g": how many of what one portion of it holds */
 function heldBy(entry: FoodLog): { n: number; what: string } | undefined {
@@ -351,13 +351,13 @@ const statement = (text: string): string => {
 /** words about something already logged: "it was only 150 g", "the water I logged was really 250", "ret vandet til 250" */
 const ABOUT_OLD = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:was|were|logged|really|actually|only|should|change|set|update|fix|correct|make|wrong|not|no|instead|var|loggede|logget|egentlig|faktisk|kun|skulle|ret|ændr|sæt|opdater|lav|forkert|ikke|nej)${E}`, 'iu');
 /** every amount in his words, spoken numbers and volumes in ml included */
-const amounts = (text: string): number[] => {
+export const amounts = (text: string): number[] => {
   const spoken = mergeNumberWords(text.toLowerCase().split(/[^\p{L}\d.,]+/u), true).map((w) => NUMBER_WORDS[w] ?? w).join(' ');
   return [text, spoken].flatMap((t) => [...numbersIn(t), ...millilitres(t)]);
 };
 /** "176 lb" in kg, rounded as a weigh-in is */
 const inKg = (text: string): number[] => [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:lbs?|pounds?|pund)(?!\p{L})/giu)].map((m) => Math.round(Number(m[1].replace(',', '.')) * 4.5359237) / 10);
-const among = (said: number[], n: number) => said.some((x) => Math.abs(x - n) < 0.05);
+export const among = (said: number[], n: number) => said.some((x) => Math.abs(x - n) < 0.05);
 
 /** his words name this entry: "the pancakes", "the water", "my weigh-in", "wrestling" */
 function mentions(r: AnyRecord, text: string): boolean {

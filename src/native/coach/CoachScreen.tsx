@@ -319,8 +319,8 @@ function Talk({ s, sky }: { s: Session; sky: keyof typeof WALLPAPERS }) {
   };
 
   const on = {
-    undo: async (m: Msg, actionId: string) => {
-      const r = await chat.undoDetailed(m.id, actionId);
+    undo: async (m: Msg, actionId?: string) => {
+      const r = actionId ? await chat.undoDetailed(m.id, actionId) : await chat.undoAll(m.id);
       // the line it stood on says so by itself
       if (r === 'undone') haptic.tap(); else if (r !== 'none') say(t(r === 'changed' ? 'undoChanged' : 'undoFailed'));
       bump();
@@ -540,7 +540,7 @@ function Failed({ text, ink, fill, t, onRetry }: { text: string; ink: Ink; fill:
 type T = Session['t'];
 type Fill = { backgroundColor: string; borderColor: string; borderTopColor: string };
 type On = {
-  undo: (m: Msg, actionId: string) => void; swap: (m: Msg, actionId: string) => void; apply: (m: Msg) => void; more: (m: Msg) => void;
+  undo: (m: Msg, actionId?: string) => void; swap: (m: Msg, actionId: string) => void; apply: (m: Msg) => void; more: (m: Msg) => void;
   thinkDeeper: (m: Msg) => void;
   thumb: (m: Msg, thumb: 'up' | 'down') => void; why: (m: Msg, note: string) => void;
 };
@@ -583,7 +583,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
   const step = (i: number) => Math.min(i, 10) * 90;
   const after = step(parts.length);
   // what they just said themselves needs no line; several changes each have their own Undo beside them, and it stays there when another is taken back
-  const did = a.did.filter((d) => !d.quiet), beside = did.filter((d) => !d.gone).length > 1;
+  const did = a.did.filter((d) => !d.quiet), beside = did.filter((d) => !d.gone).length > 1, many = did.filter((d) => !d.gone).length > 2;
   // what was logged stands above a question of the first talk: the question is last, right over its answers to tap
   const asks = !!a.ask && a.ask !== 'done' && a.ask !== 'later';
   const receipts = did.map((d) => (
@@ -596,7 +596,7 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
       ));
   // the phone's own fixed words in the first talk are nothing to rate; without a button the row is not there, so it takes no room
   const rated = !a.transient && !(a.model === 'on-device' && (a.ask || a.talk || a.first));
-  const tools = rated || canThinkDeeper || canMore || moreOn || (!!a.offer && !a.offer.applied) || !!a.open || (!beside && did.some((d) => !d.gone)) || a.did.some((d) => d.swap && !d.gone);
+  const tools = many || rated || canThinkDeeper || canMore || moreOn || (!!a.offer && !a.offer.applied) || !!a.open || (!beside && did.some((d) => !d.gone)) || a.did.some((d) => d.swap && !d.gone);
   // each source under the number the text names it by
   const safeWeb = (a.web?.src ?? []).flatMap((w) => {
     const url = publicLink(w.url);
@@ -640,6 +640,8 @@ function Answer({ m, s, onTall, ink, fill, t, rise, canMore, canThinkDeeper, mor
       {tools && <Rise on={rise} delay={after + 60} style={st.tools}>
         {/* taken back, the word stands where the button was and nothing else moves: the row went away and the whole talk jumped (OnePlus, 27 Dec) */}
         {!beside && did.filter((d) => !d.gone).map((d) => d.undone ? <Undone key={d.actionId} label={w.undone} ink={ink} /> : <Pill key={d.actionId} label={w.undo} ink={ink} onPress={() => on.undo(m, d.actionId)} />)}
+        {/* a day told in one go: one tap for all of it */}
+        {many && (did.some((d) => !d.undone && !d.gone) ? <Pill label={w.undoAll} ink={ink} onPress={() => on.undo(m)} /> : <Undone label={w.undone} ink={ink} />)}
         {a.did.map((d) => d.swap && !d.gone && <Pill key={`${d.actionId}~`} off={d.undone} label={((w) => (d.swap!.only ? `${d.swap!.only}: ${w.toLowerCase()}` : w))(t(d.swap.to === 'raw' ? 'weighedRaw' : 'weighedCooked'))} ink={ink} onPress={() => on.swap(m, d.actionId)} />)}
         {a.offer && !a.offer.applied && <Pill solid label={a.talk?.week ? w.putIn : asShown(offerLabel(a.offer.label, a.lang ?? s.lang(), a.offer.proposal.name), a.lang ?? s.lang())} ink={ink} onPress={() => on.apply(m)} />}
         {a.open && <Pill solid={!!a.talk?.end || a.first === 'start:go'} label={openLabel(a.open, a.lang ?? s.lang())} ink={ink} onPress={() => openPage(a.open!)} />}

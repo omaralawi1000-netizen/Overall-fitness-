@@ -313,6 +313,13 @@ export function coachChat(o: ChatOptions) {
       return 'undone' as const;
     });
 
+  /** Everything one answer did, the last first: a whole day told in one go goes back with one tap. What he changed since stays. */
+  const undoAll = async (id: string): Promise<'undone' | 'changed' | 'failed' | 'none'> => {
+    const all: string[] = [];
+    for (const d of [...(card(id)?.did ?? [])].reverse()) if (!d.undone && !d.gone) all.push(await undoDetailed(id, d.actionId));
+    return (['failed', 'changed', 'undone'] as const).find((x) => all.includes(x)) ?? 'none';
+  };
+
   const applyDetailed = (id: string): Promise<Applied> =>
     once(`${id}:apply`, { ok: false as const, reason: '' }, async () => {
       const a = card(id);
@@ -786,6 +793,7 @@ export function coachChat(o: ChatOptions) {
       return (await undoDetailed(id, actionId)) === 'undone';
     },
     undoDetailed,
+    undoAll,
 
     /** The answer's Apply button: checked again against the data as it is now, then made with Undo. True when it was made. */
     async apply(id: string): Promise<boolean> {

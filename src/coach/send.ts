@@ -5,6 +5,7 @@
  *   the live checks with one retry (slips.ts) → actions run, checked and undoable (finishTurn).
  * The model call is passed in (`Ask`), so the same path runs on any provider, in the browser and in tests.
  */
+import { toldDay } from './whole-day';
 import { askedLast, askedYesterday, dayInDoubt, localLog, localSleep, localUndo, localYesNo, mayAnswer, maybeSet, hadToo, toldAfter, waterQuestion, weightQuestion, type OpenPick } from './local-log';
 import { localAgain, localCancel, localInApp, localSame } from './local-in-app';
 import { localPlan } from './local-plan';
@@ -873,6 +874,8 @@ export async function send(e: Engine, talk: Talk, text: string, o: SendOptions):
   const amount = local || more || o.photo?.fresh ? { reply, asked: false, answered: false, open: undefined } : foodTurn(reply, spelled ?? text, lang, sheet.now.day, talk.openPortion, previousQuestion,
     !untrusted && accepts(text) && talk.pending.some((x) => x.proposal.name === 'log_food'), sheet.usual?.map((u) => u.name));
   reply = amount.reply;
+  // the whole day told at once: what was in already doesn't go in twice
+  if (!local && !untrusted) reply = toldDay(reply, text, { records: e.allRecords(), now: o.now, tz: o.tz, today: sheet.now.day, dayStart: e.all('settings')[0]?.dayStartHour ?? 0, lang });
   // "the usual bar", then "no, the Barebells": next time he is understood the first time
   const learned = untrusted ? undefined : learnedFrom(e, talk, text, reply, o.now, sheet.now.day, lang), note = learned && wordNote(learned.say, learned.means, lang);
   if (learned && note) reply = { ...reply, say: learned.ask ? `${reply.say} ${learned.ask}`.trim() : reply.say, actions: [...reply.actions, { how: learned.how, name: 'remember', text: note, topic: 'preference' }] };

@@ -144,3 +144,21 @@ it('leans towards what he eats and lifts', async () => {
   await f.e.commit({ type: 'start', label: 'Start', ops: startSession({ id: 's', now: f.c.now(), day: '2026-11-02', name: 'Push', slots: [{ exerciseId: 'bench-press', restSec: 90, sets: [{ planned: { kg: 80, reps: 5 } }] }] }).ops });
   expect(words().sort()).toEqual(['Banana', 'Barbell Bench Press', 'Skyr']);
 });
+
+describe('his whole day told in one go', () => {
+  it.each([['ok so today I slept like seven hours', 'then I had skyr for breakfast and a wrap for lunch', 'and dinner was pasta'], ['altså i dag sov jeg syv timer', 'så havde jeg skyr til morgenmad', 'og pasta til aften']])('waits while he thinks, and goes in as one: %s', (...parts) => {
+    for (const logs of [() => true, toCoach]) {
+      const m = mic(logs); m.h.start(); m.say('ready');
+      for (const p of parts) { m.say('done', p); vi.advanceTimersByTime(WAITS.day - 500); expect(m.sent()).toEqual([]); m.say('ready'); m.say('words', 'x'); }
+      m.say('done', ''); vi.advanceTimersByTime(WAITS.day + 1); expect(m.sent()).toEqual([parts.join(' ')]);
+    }
+  });
+  it('one thing goes in at once, and a question is no story', () => {
+    const m = mic(); m.h.start(); m.say('done', 'yesterday I had 3 eggs'); expect(m.sent()).toEqual(['yesterday I had 3 eggs']);
+    const q = mic(toCoach); q.h.start(); q.say('done', 'so today should I eat more at lunch or dinner?'); vi.advanceTimersByTime(WAITS.half + 1); expect(q.sent()).toHaveLength(1);
+  });
+  it('a story after a line that went in is sent too', () => {
+    const m = mic((x) => x.startsWith('500')); m.h.start(); m.say('done', '500 g skyr'); m.say('done', 'then I had a wrap for lunch and pasta for dinner with my brother'); vi.advanceTimersByTime(WAITS.day + 1);
+    expect(m.sent()).toHaveLength(2);
+  });
+});

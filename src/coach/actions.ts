@@ -94,7 +94,7 @@ export type Proposal =
     /** set by code: the figures were checked against a page or the food database this turn, so the app's own match never swaps them */
     sourced?: true;
     /** the wrong entry this one takes the place of ("no, chicken, not turkey"), in one change with one Undo */
-    replaces?: string }
+    replaces?: string; /** when it was eaten, if he said so (whole-day.ts) */ at?: number }
   /** a correction to one of today's entries ("no, 2 eggs"): code scales its nutrients, the AI gives only the new amount;
    * `unit` is set by code when the person's whole message was the amount in grams or ml ("it was 150 g") */
   | { name: 'fix_food'; foodId: string; amount: number; unit?: FoodUnit | 'other' }
@@ -164,7 +164,9 @@ function matchCatalogFood(foodName: string, amount: number, unit: FoodUnit, reco
   if (typeof nutrients.kcal !== 'number' || typeof nutrients.protein !== 'number') return undefined;
   const dataSource: FoodLog['dataSource'] = best.food.source === 'product' ? 'off' : best.food.source === 'own' ? 'custom' : best.food.source === 'recipe' ? 'recipe' : 'reference';
   const match = { food: best.food, measure: m, nutrients, dataSource, estimated: !!best.food.estimated || m.convertedByDensity };
-  return saidCooked(best.food, foodName) ? asEaten(match, foodName, amount, unit, said) : match;
+  // "havregrød" is dry oats in one list and porridge in another: 300 g of it stood as 1,098 kcal. Nearly twice what the Coach meant, or half, is another food
+  const other = best.food.source !== 'own' && best.food.source !== 'recipe' && Math.abs(nutrients.kcal - said.kcal) >= 100 && Math.abs(Math.log((nutrients.kcal + 2) / (said.kcal + 2))) > 0.6;
+  return saidCooked(best.food, foodName) || other ? asEaten(match, foodName, amount, unit, said) : match;
 }
 
 /** The same food in his own log, in another amount: his own numbers, scaled. The last time he logged it counts. */
@@ -590,6 +592,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       if (p.replaces && !wrong) return { ok: false, reason: 'no such food entry' };
       const boundMeal: Meal | undefined = p.meal ?? (wrong?.meal as Meal | undefined) ?? (foodDay === day ? mealAt(o.now, o.tz, o.records) : undefined);
       const meal = boundMeal ?? 'other';
+      const eaten = p.at && p.at <= o.now ? { at: p.at, tz: o.tz } : {};
       const swap: Op[] = wrong ? [{ op: 'delete', id: wrong.id, ifRev: wrong.rev }] : [];
       // the same food in another amount is named once: "changed moussaka, 1 portion → 150 g"
       const same = wrong && wrong.name.toLowerCase() === p.food.toLowerCase();
@@ -603,7 +606,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const own = !p.recipeYield && !p.sourced && !p.countWord ? likeLastTime(p.food, p.amount, p.unit, o.records) : undefined;
       if (own) {
         const { nutrients, estimated, ...rest } = own;
-        const record = { id: newId('f'), kind: 'food', day: foodDay, name: p.food, meal, portion: { amount: p.amount, unit: p.unit }, ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), estimated, nutrients } as NewRecord;
+        const record = { id: newId('f'), kind: 'food', ...eaten, day: foodDay, name: p.food, meal, portion: { amount: p.amount, unit: p.unit }, ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), estimated, nutrients } as NewRecord;
         return ok(false, `${verb}${p.food}, ${was}${fmt(p.amount)} ${unitWord(p.unit, p.amount, da)} (${estimated ? (da ? 'skøn: ' : 'estimate: ') : ''}${fmt(nutrients.kcal!)} kcal, ${fmt(nutrients.protein!)} g protein)${dateLabel}`, [{ op: 'create', record }, ...swap], undefined,
           { ...p, kcal: nutrients.kcal!, protein: nutrients.protein!, day: foodDay, ...(boundMeal ? { meal: boundMeal } : {}) });
       }
@@ -613,7 +616,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
         const kcal = Math.round(matched.nutrients.kcal!);
         const protein = matched.nutrients.protein!;
         const record = {
-          id: newId('f'), kind: 'food', day: foodDay, name: p.food, meal,
+          id: newId('f'), kind: 'food', ...eaten, day: foodDay, name: p.food, meal,
           foodRef: matched.food.id, dataSource: matched.dataSource, portion,
           ...(matched.measure.grams !== undefined ? { grams: matched.measure.grams } : {}),
           ...(matched.measure.ml !== undefined ? { ml: matched.measure.ml } : {}),
@@ -629,7 +632,7 @@ export function check(p: Proposal, mode: Mode, o: { records: AnyRecord[]; now: n
       const portion: Portion = { amount: p.amount, unit: p.unit, ...(p.countWord ? { countWord: p.countWord } : {}), ...(recipeLabel ? { label: recipeLabel, recipeYield: p.recipeYield } : {}) };
       const shownUnit = p.countWord === 'handful' && da ? (p.amount === 1 ? 'håndfuld' : 'håndfulde') :
         p.countWord ? p.countWord + (!da && p.amount !== 1 ? 's' : '') : unitWord(p.unit, p.amount, da);
-      const record = { id: newId('f'), kind: 'food', day: foodDay, name: p.food, meal, dataSource: 'estimate', portion, ...(p.unit === 'g' ? { grams: p.amount } : p.unit === 'ml' ? { ml: p.amount } : {}), estimated: true, nutrients: { kcal: p.kcal, protein: p.protein } } as NewRecord;
+      const record = { id: newId('f'), kind: 'food', ...eaten, day: foodDay, name: p.food, meal, dataSource: 'estimate', portion, ...(p.unit === 'g' ? { grams: p.amount } : p.unit === 'ml' ? { ml: p.amount } : {}), estimated: true, nutrients: { kcal: p.kcal, protein: p.protein } } as NewRecord;
       return ok(false, `${verb}${p.food}, ${was}${recipeLabel ?? (fmt(p.amount) + ' ' + shownUnit)} (${da ? 'skøn' : 'estimate'}: ${fmt(p.kcal)} kcal, ${fmt(p.protein)} g protein)${dateLabel}`, [{ op: 'create', record }, ...swap], undefined, { ...p, day: foodDay, ...(boundMeal ? { meal: boundMeal } : {}) });
     }
     case 'fix_log': {

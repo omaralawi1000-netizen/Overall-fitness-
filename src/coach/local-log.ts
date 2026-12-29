@@ -758,8 +758,8 @@ export function localYesNo(c: LocalContext, text: string): ModelReply | undefine
   return offer.proposal.name === 'change_plan' ? { ...say(c, 'Done.', 'Klaret.'), actions: [{ how: 'do', ...offer.proposal }] } : say(c, 'Okay.', 'Okay.', [{ how: 'do', ...offer.proposal }]);
 }
 
-const UNDO = /^(?:(?:no|nej|ups|oops|wait|vent|ok|please|hov)[,.!\s]+)*(?:undo|fortryd|annuller|roll back|take (?:that|it) back|tag (?:lige )?(?:det|den)(?: (?:sidste|seneste)(?: (?:logning|registrering|ændring|ting))?)? tilbage|(?<removes>delete|remove|slet|fjern)(?=\s+(?:that|it|det|the last|det sidste|den sidste)))(?:\s+(?<what>.+?))?[.!\s]*$/iu;
-const LAST = /^(?:(?:that|it|this|the|my|min|mit|last|latest|newest|most recent|one|thing|change|entry|log|i logged|i did|logning|jeg loggede|nyeste|det|den|det sidste|den sidste|sidste|seneste|igen|again|please|tak|lige|ændring|ændringen|registrering)\s*)*$/iu;
+const UNDO = /^(?:(?:no|nej|ups|oops|wait|vent|ok|please|hov)[,.!\s]+)*(?:undo|fortryd|annuller|roll back|take (?:that|it|(?:all|everything)(?: of (?:it|that))?|the whole (?:thing|day)) back|tag (?:lige )?(?:det|den|det hele|alt(?: sammen)?)(?: (?:sidste|seneste)(?: (?:logning|registrering|ændring|ting))?)? tilbage|(?<removes>delete|remove|slet|fjern)(?=\s+(?:that|it|det|the last|det sidste|den sidste)))(?:\s+(?<what>.+?))?[.!\s]*$/iu;
+const LAST = /^(?:(?:that|it|this|all|all of|everything|whole|day|hele|alt|dag|dagen|the|my|min|mit|last|latest|newest|most recent|one|thing|change|entry|log|i logged|i did|logning|jeg loggede|nyeste|det|den|det sidste|den sidste|sidste|seneste|igen|again|please|tak|lige|ændring|ændringen|registrering)\s*)*$/iu;
 const KINDS: [RegExp, AnyRecord['kind'][]][] = [
   [whole('water|vand|vandet'), ['water']], [whole('weight|weigh-in|bodyweight|vægt|vægten|vejning|vejningen'), ['bodyweight']],
   [whole('food|meal|mad|maden|måltid|måltidet|breakfast|lunch|dinner|snack|morgenmad|morgenmaden|frokost|frokosten|aftensmad|aftensmaden'), ['food']],
@@ -822,6 +822,8 @@ export function localUndo(c: LocalContext, text: string): ModelReply | undefined
     // one message can have logged two things ("500 ml vand og 200 g skyr"): "undo" takes the message back
     const turn = any ? /^(.+\.action\.)\d+$/u.exec(last.id)?.[1] : undefined;
     const all = turn ? open.filter((a) => a.id.startsWith(turn)) : [last];
+    // "slet det hele" after one line is the whole meal, which is read elsewhere
+    if (m.groups?.removes && all.length < 2 && /(?<!\p{L})(?:all|everything|whole|hele|alt)(?!\p{L})/iu.test(what)) return;
     return say(c, 'Undone.', 'Fortrudt.', all.map((a) => ({ how: 'do', name: 'undo_last', actionId: a.id, what: a.label })));
   }
   const when = today ? '' : ` (${dayText(dayKeyAt(last.at, last.tz, started), c.lang)})`;

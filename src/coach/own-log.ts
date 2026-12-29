@@ -56,7 +56,7 @@ export function sportOf(what: string, lang: 'en' | 'da'): { type: ActivityType; 
 type Made = { label: string; ops: Op[] } | { why: string };
 
 /** The exercise he means: one in the workout that is open or in his routines first, then any the app knows. */
-function exerciseFor(records: AnyRecord[], said: string, open: Session | undefined): string | undefined {
+export function exerciseFor(records: AnyRecord[], said: string, open: Session | undefined): string | undefined {
   const own = records.filter((r): r is CustomExercise => r.kind === 'exercise' && !r.deleted);
   const pool: CatalogExercise[] = [...CATALOG, ...(own as unknown as CatalogExercise[])];
   const within = (ids: Set<string>) => matchExercises(said, pool.filter((x) => ids.has(x.id)))[0];
@@ -87,7 +87,7 @@ const finishedOn = (records: AnyRecord[], day: string, dayStart: number) =>
 const CORRECTION = /[\s,(]*(?<![\p{L}])(?:correction|rettelse)(?![\p{L}])\)?/iu;
 const WARMUP = /[\s,(]*(?<![\p{L}])(?:warm(?:ed|ing)?[\s-]?ups?|opvarmning\p{L}*)(?![\p{L}])\)?/iu;
 const NO_WEIGHT = /[\s,(]*(?<![\p{L}])no weight(?![\p{L}])\)?/iu;
-const bare = (said: string) => said.replace(WARMUP, '').replace(CORRECTION, '').replace(NO_WEIGHT, '').trim();
+export const bare = (said: string) => said.replace(WARMUP, '').replace(CORRECTION, '').replace(NO_WEIGHT, '').trim();
 /** "80 for 8, then 7" told as two entries: a set with no exercise named belongs to the one named before it, else to the
  * one he was on when he said it (by its id). Looked up set by set, the second would land on the next exercise (Codex, 24 Dec).
  * A correction is about a set that is done, so it says nothing of the lift the next numbers are for. */

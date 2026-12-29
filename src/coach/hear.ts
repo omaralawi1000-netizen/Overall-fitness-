@@ -29,8 +29,17 @@ export interface HearOptions {
   /** a line that is logged or put right without the Coach */
   logs: (line: string) => boolean;
 }
-/** ms: for the phone's last words once it is told to stop; without a new word (a phone that hangs, or a loud gym it never hears a pause in); for the other half of a question; for more to log */
-export const WAITS = { last: 2500, dead: 10_000, half: 1500, more: 3000 };
+/** ms: for the phone's last words once it is told to stop; without a new word (a phone that hangs, or a loud gym it never hears a pause in); for the other half of a question; for more to log; for what comes next while he tells his day */
+export const WAITS = { last: 2500, dead: 10_000, half: 1500, more: 3000, day: 4000 };
+
+/** "so today I slept like seven hours": he tells his day, and thinks between the parts. It goes in as one, so nothing is sent at the first pause. */
+const DAY = /(?<!\p{L})(?:today|yesterday|i dag|i går|my day|min dag|this morning|i morges|woke up|vågnede|breakfast|morgenmad|lunch|frokost|dinner|aftensmad|slept|sov)(?!\p{L})/giu;
+const OPENS = /^((?:(?:ok|okay|so|well|alright|right|hey|altså|nå|så)[\s,]+)*)(?:today|yesterday|i dag|i går|my day|min dag)(?!\p{L})/iu;
+function tellsDay(text: string): boolean {
+  const n = text.trim().split(/\s+/u).length, opens = OPENS.exec(text.trim()), said = new Set([...text.matchAll(DAY)].map((m) => m[0].toLowerCase()));
+  // "yesterday I had 3 eggs" is one thing, and goes in at once
+  return !/\?\s*$/u.test(text) && ((!!opens && n >= (opens[1] ? 4 : 8)) || (said.size >= 2 && n >= 8));
+}
 
 /** "300 grams of, uh, wait": a thought that isn't finished. */
 const THINKING = /[\s,.]*(?<!\p{L})(?:u+h+|u+m+|e+r+m*|h+m+|øh+m*|hold on|wait(?: a (?:second|minute|sec))?|let me (?:see|think)|vent(?: lige| lidt)?|lige et øjeblik)[\s,.…]*$/iu;
@@ -59,7 +68,7 @@ export function hearing(o: HearOptions) {
   const listen = () => { lives(); o.ear.listen(++turn); };
   /** it ends without sending. Nothing after a line that did go is no news. */
   const fail = (why: NotSent) => { const words = all(); over(); if (words || !sent) o.ended(why, words); };
-  const send = () => { const x = line(); if (!x) { fail('nothing'); return; } if (sent && !stopping && !o.logs(x)) { fail('after'); return; } over(); o.line(x); };
+  const send = () => { const x = line(); if (!x) { fail('nothing'); return; } if (sent && !stopping && !o.logs(x) && !tellsDay(x)) { fail('after'); return; } over(); o.line(x); };
   return {
     start() {
       if (on !== 'off') return;
@@ -89,6 +98,7 @@ export function hearing(o: HearOptions) {
         o.words(parts);
         if (stopping) send();
         else if (goesOn(parts)) { clearTimeout(timer); listen(); }
+        else if (tellsDay(parts)) { clearTimeout(timer); listen(); wait(WAITS.day, send); }
         else if (o.logs(line())) { const x = line(); parts = ''; sent = true; o.line(x); listen(); wait(WAITS.more, over); }
         else if (sent) fail('after');
         else { listen(); wait(WAITS.half, send); }
