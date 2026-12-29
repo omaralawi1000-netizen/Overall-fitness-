@@ -7,6 +7,7 @@ import { fmtNum } from '../../../engine/units';
 import { bodyNow, muscleRest, type BodyCheck, type BodyNote, type MuscleRest } from '../../../health/recovery';
 import { sleepingHeart } from '../../../health/heart';
 import { sleepAndLifts } from '../../../health/sleepAndLifts';
+import { patterns } from '../../../progress/patterns';
 import { sleepNow, type LastNight, type Night, type SleepScore } from '../../../health/sleep';
 import { stepsNow } from '../../../health/steps';
 import { MUSCLE_WORDS } from '../../../engine/routines';
@@ -52,9 +53,9 @@ export function BodyPage() {
   const d = useTrain();
   const x = useMemo(() => {
     const c = { today: d.today, now: Date.now(), tz: d.tz }, t = readTraining(d.records, c);
-    return { sleep: sleepNow(d.records, c), steps: stepsNow(d.records, c), body: bodyNow(t), muscles: muscleRest(t), heart: sleepingHeart(t), lifts: sleepAndLifts(t) };
+    return { sleep: sleepNow(d.records, c), steps: stepsNow(d.records, c), body: bodyNow(t), muscles: muscleRest(t), heart: sleepingHeart(t), lifts: sleepAndLifts(t), longer: patterns(t).found.find((p) => p.ask.kind === 'night') };
   }, [d]);
-  const { sleep: s, steps, body, muscles, heart, lifts } = x;
+  const { sleep: s, steps, body, muscles, heart, lifts, longer } = x;
   const part = (title: string, items: RowItem[], more?: ReactNode) => <Section title={title}><Rows items={items} />{more}</Section>;
   return (
     <Screen title={L('Sleep and recovery', 'Søvn og restitution')} back>
@@ -73,7 +74,8 @@ export function BodyPage() {
         { key: 'heart', label: L('Heart rate asleep', 'Puls i søvn'), sub: heart.usual !== undefined ? `${L('usually', 'normalt')} ${Math.round(heart.usual)} bpm` : undefined, value: heart.nights.length ? `${heart.nights.at(-1)!.bpm} bpm, ${dateText(heart.nights.at(-1)!.day)}` : L('Not measured', 'Ikke målt') },
       ])}
       {muscles.length > 0 && part(L('Since each muscle worked', 'Siden hver muskel arbejdede'), muscles.map((m) => { const w = MUSCLE_WORDS[m.muscle]; return { key: m.muscle, label: w ? L(w.en, w.da) : m.muscle, sub: m.usualTime && TIME[m.usualTime], value: m.hoursAgo === undefined ? dateText(m.day) : m.hoursAgo < 48 ? `${Math.round(m.hoursAgo)} ${L('h', 't')}` : `${Math.round(m.hoursAgo / 24)} ${L('days', 'dage')}` }; }), <Note>{L('Time since your last hard sets, not how recovered you are.', 'Tid siden de sidste hårde sæt, ikke hvor udhvilet du er.')}</Note>)}
-      {part(L('Sleep and your lifts', 'Søvn og dine løft'), [{ key: 'sl', label: lifts.found === 'tooFew' ? L('Too few days to tell yet', 'For få dage til at sige noget endnu') : lifts.found === 'nothingClear' ? L('Nothing clear', 'Intet tydeligt') : L('Lower after short nights', 'Lavere efter korte nætter'),
+      {/* the same answer as the Coach gives (src/coach/patterns.ts), when it has one */}
+      {part(L('Sleep and your lifts', 'Søvn og dine løft'), [longer ? { key: 'sl', label: L('Better after longer nights', 'Bedre efter længere nætter'), sub: `${longer.days[0]} ${L('days after a longer night', 'dage efter en længere nat')}, ${longer.days[1]} ${L('after a shorter one', 'efter en kortere')}`, value: `+${fmtNum(Math.round(longer.percent), lang)} %` } : { key: 'sl', label: lifts.found === 'tooFew' ? L('Too few days to tell yet', 'For få dage til at sige noget endnu') : lifts.found === 'nothingClear' ? L('Nothing clear', 'Intet tydeligt') : L('Lower after short nights', 'Lavere efter korte nætter'),
         sub: `${lifts.shortDays} ${L('workouts after a short night', 'træninger efter en kort nat')}, ${lifts.otherDays} ${L('after a longer one', 'efter en længere')}`, value: lifts.found === 'lower' ? `${fmtNum(lifts.percent, lang)} %` : undefined }])}
     </Screen>
   );

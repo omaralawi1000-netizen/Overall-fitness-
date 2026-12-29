@@ -1,7 +1,8 @@
 /** What the health numbers need from training on top of `readTraining`. Rules: docs/health.md. */
 import type { Activity } from '../engine/model';
+import { dayKeyAt } from '../engine/time';
 import type { Practice, Training } from '../progress/read';
-import { quantile } from './sleep';
+import { knownNights, quantile, type Night } from './sleep';
 
 const HARD_SHARE = 0.8;
 const PULSE_HISTORY = 10;
@@ -25,5 +26,40 @@ export function hardSport(t: Training): (Practice & { hard?: boolean })[] {
     const said = highest(of, 'intensity'), pulse = highest(of, 'avgHr');
     const hard = said !== undefined ? said === 3 : pulse !== undefined && top !== undefined ? pulse >= HARD_SHARE * top : undefined;
     return { ...p, ...(hard !== undefined ? { hard } : {}) };
+  });
+}
+
+/** A workout longer than this after getting up has another night in between that nobody recorded. */
+const AWAKE_MS = 18 * 3600_000;
+/** The night a workout came after, by its id: the one that ended last before it began. Nothing when that night, or when the workout began, isn't known. */
+export function nightsBefore(t: Training, back: number): (workoutId: string) => Night | undefined {
+  const { nights, unsure } = knownNights(t.records, t, back), times = clockTimes(t);
+  const ended = nights.filter((n): n is Night & { end: number } => n.end !== undefined);
+  return (id) => {
+    const at = times.get(id);
+    if (at === undefined) return undefined;
+    const last = ended.filter((n) => n.end <= at && at - n.end <= AWAKE_MS).at(-1), day = dayKeyAt(at, t.tz);
+    // a newer night that is only partly known is the one that counts, and it can't tell
+    return last && !unsure.some((d) => d > last.day && d <= day) ? last : undefined;
+  };
+}
+
+const NEIGHBOURS = 4;
+const EACH_SIDE = 2;
+/**
+ * How far each session of a lift was over or under, in percent, the line between the nearest sessions before it and after it:
+ * so getting stronger, or a good month, is not taken for something else. Nothing with fewer than two on either side.
+ * `against`: which sessions may be held against.
+ */
+export function offTheLine(days: { at: number; value: number }[], against: (i: number) => boolean = () => true): (number | undefined)[] {
+  const middle = (xs: typeof days) => ({ at: quantile(xs.map((x) => x.at), 0.5), value: quantile(xs.map((x) => x.value), 0.5) });
+  const may = days.map((_, i) => against(i));
+  return days.map((b, i) => {
+    const sooner: typeof days = [], later: typeof days = [];
+    for (let k = i - 1; k >= 0 && sooner.length < NEIGHBOURS; k--) if (may[k]) sooner.push(days[k]);
+    for (let k = i + 1; k < days.length && later.length < NEIGHBOURS; k++) if (may[k]) later.push(days[k]);
+    if (Math.min(sooner.length, later.length) < EACH_SIDE) return undefined;
+    const a = middle(sooner), z = middle(later);
+    return (b.value / (a.value + ((z.value - a.value) * (b.at - a.at)) / (z.at - a.at)) - 1) * 100;
   });
 }

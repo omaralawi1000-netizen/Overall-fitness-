@@ -27,6 +27,7 @@ import { quietCheckInTopics } from './check-in';
 import type { Topic } from './first-questions';
 import { isEmpty, type Met, nextQuestion, toAsk } from './first-talk';
 import { firstWeek } from './first-week';
+import { patternNotice } from './patterns';
 import { fold, type Env, type PlanStep } from './plan-words';
 import { fellWords, onTheWayDown, trials, trying, verdicts } from './worked';
 import { byText } from '../engine/util';
@@ -46,7 +47,7 @@ export interface Notice {
 /** What it brought up before. A situation comes back after a while if it is still so; a kind he left without an answer twice stays quiet for a month. */
 export interface Noticed { /** the last day it spoke, and the message it spoke in */ day?: string; msg?: string; id?: string; told: Record<string, string>; cold: Record<string, { n: number; day: string }> }
 const kindOf = (id: string) => id.split(':')[0];
-const AGAIN: Record<string, number> = { start: 1, scale: 14, pace: 21, hurt: 28, goal: 30, muscle: 28 }, QUIET_DAYS = 30;
+const AGAIN: Record<string, number> = { start: 1, scale: 14, pace: 21, hurt: 28, goal: 30, muscle: 28, pattern: 84 }, QUIET_DAYS = 30;
 
 /** The last one stood there a whole day without an answer: once more and its kind stays quiet for a while. */
 export function leftAlone({ id, msg: _msg, ...was }: Noticed, today: string): Noticed {
@@ -128,6 +129,8 @@ export function notices(records: AnyRecord[], env: Env, can: (steps: PlanStep[])
   // ── a change made for a reason, some weeks ago ──
   const about: Partial<Record<Trial['aim'], string>> = { weight: 'weight', protein: 'food', sleep: 'sleep', done: 'consistency' };
   if (!paused) for (const v of verdicts(t, env)) if (!quiet.has(about[v.set.aim] as 'weight')) out.push({ id: v.id, text: v.text, trial: { id: v.id.slice(7), set: v.set }, ...(v.steps && can(v.steps) ? { steps: v.steps } : {}) });
+  // ── something in their own log they may not have seen ──
+  if (!paused) { const p = patternNotice(t, env); if (p && can(p.steps)) add(p.id, p.text, p.steps); }
   // and what is being tried right now is left alone until then
   const tried = trying(d.records, today), onTrial = (exerciseId?: string) => !!exerciseId && tried.some((x) => x.aim === 'stronger' && x.exerciseId === exerciseId);
 

@@ -114,6 +114,7 @@ night. The night is the one that ended last before the workout began, at most 18
 workout has only a day, it is not used. Short and longer nights are compared inside the same four weeks, so one strong month doesn't decide it, and then the
 four-week stretches with each other. It answers from 8 days of each kind in 4 such stretches, and says `lower` only when the gap is at
 least 1% and bigger than the stretches differ among themselves, and no single stretch makes more than half of it. It shows that two things go together, not that one causes the other.
+The Coach looks at sleep together with food, days off and the hour, and at more than one length of night: [patterns.md](patterns.md). When that finds something about sleep, the page shows it too.
 `liftDays` says how many days there were in all, so the screen can say "from 24 of your 90 lifting days".
 
 Tried on 2,400 made-up lifters (a year, three workouts a week, under half the nights known): with no real effect it said

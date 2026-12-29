@@ -1,0 +1,89 @@
+// Patterns in the log (src/progress/patterns.ts, docs/patterns.md): how often it is right and wrong on made-up people, and
+// that what isn't logged stays unknown. Count more people: PEOPLE=200 npx vitest run tests/progress/patterns.test.ts
+import { appendFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { AnyRecord, FoodLog, Sleep } from '../../src/engine/model';
+import { addDays } from '../../src/engine/time';
+import { lookAt, lookDay, patterns, since, type Ask } from '../../src/progress/patterns';
+import { readTraining } from '../../src/progress/read';
+import { END, live, TZ, type Person } from './people';
+
+const PEOPLE = Number(process.env.PEOPLE ?? 0);
+const read = (rs: AnyRecord[], day = END) => readTraining(rs, { now: Date.parse(`${day}T21:00:00+01:00`), tz: TZ });
+
+/** A year of looking, once in four weeks, for each of so many people: how many heard of the right thing, and how many of a wrong one. */
+function year(p: Omit<Person, 'seed'>, right: Ask['kind'][], few: number) {
+  let wrong = 0, hit = 0;
+  const people = PEOPLE || few;
+  for (let seed = 1; seed <= people; seed++) {
+    const t = read(live({ ...p, seed }, END)), first = Array.from({ length: 13 }, (_, k) => lookAt(t, addDays(lookDay(END), -28 * k)).found[0]).filter(Boolean);
+    if (first.some((f) => right.includes(f.ask.kind))) hit++;
+    if (first.some((f) => !right.includes(f.ask.kind))) wrong++;
+  }
+  if (PEOPLE) appendFileSync('/tmp/patterns-count.txt', `${JSON.stringify(p)} of ${people}: right ${hit}, wrong ${wrong}\n`);
+  return { wrong: wrong / people, hit: hit / people };
+}
+
+describe.concurrent('how often it is right', () => {
+  it('hardly ever sees something in a year where nothing is', () => expect(year({}, [], 30).wrong).toBeLessThan(0.1), 600_000);
+  it('nor when form and habits both swing by the week', () => expect(year({ swings: 3, habits: true }, [], 30).wrong).toBeLessThan(0.1), 600_000);
+  it('finds sleep that matters', () => { const r = year({ real: { sleep: 2 } }, ['night'], 15); expect(r.hit).toBeGreaterThan(0.7); expect(r.wrong).toBeLessThan(0.15); }, 600_000);
+  it('finds food before training that matters', () => { const r = year({ real: { carbs: 3 }, meals: 0.9 }, ['carbs', 'food'], 15); expect(r.hit).toBeGreaterThan(0.8); expect(r.wrong).toBeLessThan(0.15); }, 600_000);
+});
+
+describe('what it looks at', () => {
+  const sleeper = live({ seed: 3, real: { sleep: 3 }, nights: 0.9 }, END);
+
+  it('says the same thing for four weeks, whatever is logged in between', () => {
+    const look = lookDay(END), later = addDays(look, 27);
+    expect([lookDay(look), lookDay(later), lookDay(addDays(look, 28))]).toEqual([look, look, addDays(look, 28)]);
+    const upTo = (day: string) => sleeper.filter((r) => (r.day ?? '') <= day);
+    expect(patterns(read(upTo(addDays(look, 1)), addDays(look, 1))).found).toEqual(patterns(read(upTo(addDays(look, 3)), addDays(look, 3))).found);
+  });
+
+  it('names what else was there on the same days, and makes one pattern of the two', () => {
+    // oats after a long night, skyr after a short one: nobody can tell which of them it is
+    const long = new Map(sleeper.flatMap((r) => (r.kind === 'sleep' ? [[r.day, (r as Sleep).minutes! >= 420] as const] : [])));
+    const both = sleeper.map((r) => (r.kind === 'food' && r.meal === 'snack' ? { ...r, name: long.get(r.day) ? 'Oats' : 'Skyr' } : r));
+    const { found } = patterns(read(both));
+    expect(found).toHaveLength(1);
+    expect(found[0].beside).toBeDefined();
+  });
+
+  it('never brings up that less sleep would be better', () => {
+    for (let seed = 1; seed <= 5; seed++) expect(patterns(read(live({ seed, real: { sleep: -4 }, nights: 0.9 }, END))).found.filter((f) => f.ask.kind === 'night')).toEqual([]);
+  });
+
+  it('has nothing to say about somebody who just began', () => {
+    const p = patterns(read(live({ seed: 3, days: 40, real: { sleep: 5 } }, END)));
+    expect(p.found).toEqual([]);
+    expect(p.tooFew).toContain('night');
+    expect(patterns(read([])).found).toEqual([]);
+  });
+});
+
+describe('what is not logged is unknown', () => {
+  const people = live({ seed: 4, days: 120, meals: 1, whole: 1 }, END), t0 = addDays(END, -100);
+  const days = (rs: AnyRecord[], ask: Ask) => since(read(rs), ask, true, t0).days;
+  const snacks = (f: (r: FoodLog) => AnyRecord | null) => people.flatMap((r) => { const x = r.kind === 'food' && r.meal === 'snack' ? f(r) : r; return x ? [x] : []; });
+
+  it('no food in the log is "ate nothing" only on a day they said is whole', () => {
+    const [ate, not] = days(people, { kind: 'ate' });
+    expect(ate).toBeGreaterThan(10);
+    expect(not).toBeGreaterThan(0);
+    expect(days(people.filter((r) => r.kind !== 'dayNote'), { kind: 'ate' })[1]).toBe(0);
+  });
+  it('a snack written down later, without its time, says nothing about that workout', () => {
+    // put on the day afterwards, it stands at three o'clock sharp
+    const later = snacks((r) => ({ ...r, at: Date.parse(`${r.day}T15:00:00+01:00`), createdAt: r.at + 24 * 3600_000 }));
+    expect(days(later, { kind: 'carbs', line: 40 })).toEqual([0, 0]);
+  });
+  it('a food without its carbs says nothing about carbs', () => {
+    expect(days(snacks((r) => ({ ...r, nutrients: { kcal: 300 } })), { kind: 'carbs', line: 40 })).toEqual([0, 0]);
+  });
+  it('a night nobody measured is no short night', () => {
+    const n = days(people, { kind: 'night', line: 420 }), known = people.filter((r) => r.kind === 'sleep').length;
+    expect(n[0] + n[1]).toBeLessThan(known);
+    expect(days(people.filter((r) => r.kind !== 'sleep'), { kind: 'night', line: 420 })).toEqual([0, 0]);
+  });
+});
