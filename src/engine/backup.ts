@@ -478,9 +478,12 @@ function carried(file0: BackupFile, mode: 'merge' | 'replace', stored: AnyRecord
 export async function restore(e: Engine, b: BackupFile, mode: 'merge' | 'replace', actionId = newId('r')): Promise<Result> {
   // the date is only a label: a file without one still restores (Codex, 3 Dec: it threw here, after the snapshot)
   const at = Date.parse(b.exportedAt), { now, tz } = e.moment(), day = Number.isFinite(at) ? dateWords(dayKeyAt(at, tz), dayKeyAt(now, tz)) : 'an unknown day';
-  try { await keepGone(e, b.watchGone); await e.snapshot(`before restoring a backup from ${day} (${mode})`); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
+  try { await e.snapshot(`before restoring a backup from ${day} (${mode})`); } catch (err) { return { status: 'failed', error: asEngineError(err) }; }
   let extra: ReturnType<typeof carried> | undefined;
-  return e.commit({ id: actionId, type: `restore.${mode}`, label: `Backup from ${day}${mode === 'merge' ? '' : ', in place of everything here'}: ${holds(b.records)}`, source: 'import', ops: [], deleteOthers: mode === 'replace',
+  const r = await e.commit({ id: actionId, type: `restore.${mode}`, label: `Backup from ${day}${mode === 'merge' ? '' : ', in place of everything here'}: ${holds(b.records)}`, source: 'import', ops: [], deleteOthers: mode === 'replace',
     opsFrom: (stored, actions) => { const ops = restoreOps(b, mode, stored, actions, e.moment()); extra = carried(b, mode, stored, actions, ops); return ops; }, mark: () => extra! });
+  // only once the file is in: a restore that failed must not take a run of his away at the next sync (Codex, 29 Dec)
+  if (r.status === 'saved' || r.status === 'noop') await keepGone(e, b.watchGone).catch(() => undefined);
+  return r;
 }
 

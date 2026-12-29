@@ -337,11 +337,11 @@ export function fromThePlan(days: DayPlan[], today: string): DayPlan[] {
 export const notLogged = (records: AnyRecord[], today: string, days = 7): PlannedItem[] => caught(look(records), today, days).open;
 /** The same, with the ones done on another day and the workout or activity that did each. */
 export const caughtUp = (records: AnyRecord[], today: string, days = 7) => caught(look(records), today, days);
-/** One still ahead that was done sooner this week: Friday's Legs, on Thursday. */
-export const doneSooner = (records: AnyRecord[], today: string, i: PlannedItem) => caught(look(records), today, 7, i).done.some(({ item }) => item === i);
+/** Of the ones still ahead, those done sooner this week: Friday's Legs, on Thursday. Asked together, so Monday's run stands in for one of two, never both. */
+export const doneSooner = (records: AnyRecord[], today: string, ahead: PlannedItem[]) => new Set(caught(look(records), today, 7, ahead).done.map(({ item }) => item).filter((i) => ahead.includes(i)));
 
-/** `early`: one still ahead, asked about too: one done sooner that week can answer for it. */
-function caught(l: Look, today: string, days: number, early?: PlannedItem): { open: PlannedItem[]; done: { item: PlannedItem; by: string }[] } {
+/** `early`: those still ahead, asked about too: one done sooner that week can answer for one of them. */
+function caught(l: Look, today: string, days: number, early: PlannedItem[] = []): { open: PlannedItem[]; done: { item: PlannedItem; by: string }[] } {
   const window = Array.from({ length: days + 4 }, (_, i) => dayOf(l, addDays(today, -i), today));
   // one done in the place of another is still that one done
   const spare = new Set(window.flatMap((d) => [...d.unplanned, ...d.items.flatMap((i) => (i.state === 'instead' ? [i.by!] : []))]));
@@ -352,7 +352,7 @@ function caught(l: Look, today: string, days: number, early?: PlannedItem): { op
   const covers = new Map<string, PlannedItem>();
   const cover = (i: PlannedItem, tried: Set<string>): boolean => did.some((x) => {
     const near = x.day >= addDays(i.day, -3) && (x.day <= addDays(i.day, 3) || startOfWeek(x.day, l.weekStart) === startOfWeek(i.day, l.weekStart));
-    if (i === early && (x.day >= i.day || startOfWeek(x.day, l.weekStart) !== startOfWeek(i.day, l.weekStart))) return false;
+    if (early.includes(i) && (x.day >= i.day || startOfWeek(x.day, l.weekStart) !== startOfWeek(i.day, l.weekStart))) return false;
     if (!near || tried.has(x.id) || x.what !== (i.routine ? baseId(i.routine) : i.sport)) return false;
     tried.add(x.id);
     const other = covers.get(x.id);
@@ -360,7 +360,7 @@ function caught(l: Look, today: string, days: number, early?: PlannedItem): { op
     covers.set(x.id, i);
     return true;
   });
-  const open = [...asked, ...(early ? [early] : [])].filter((i) => !cover(i, new Set()));
+  const open = [...asked, ...early].filter((i) => !cover(i, new Set()));
   return { open, done: [...covers].map(([by, item]) => ({ item, by })) };
 }
 
@@ -823,7 +823,7 @@ const usualDay = (home: string, has: (wd: number) => boolean): number | undefine
 /** Done or under way, on its own day or on one near it. */
 const over = (d: Draft, i: PlannedItem) => settled(i) || (i.state === 'notLogged' && caught(d.l, d.today, Math.max(7, diffDays(d.today, i.day))).done.some(({ item }) => item.day === i.day && item.key === i.key));
 /** The same for a change of weekday, where one done sooner that week counts too: a new day would only ask about it again. */
-const overThisWeek = (d: Draft, i: PlannedItem) => over(d, i) || (i.state === 'planned' && caught(d.l, d.today, 7, i).done.some(({ item }) => item === i));
+const overThisWeek = (d: Draft, i: PlannedItem) => over(d, i) || (i.state === 'planned' && caught(d.l, d.today, 7, [i]).done.some(({ item }) => item === i));
 
 /**
  * What a weekly move from `a` to `b` finds this week: the session it is about, and whether it can still take its new day.

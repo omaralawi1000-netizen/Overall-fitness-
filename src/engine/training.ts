@@ -701,10 +701,14 @@ export function summarize(records: AnyRecord[], sessionId: string, durationMs: n
   const named = prior.filter(key), liftsOf = liftsDone(records, new Set([sessionId, ...named.map((s) => s.id)])), today = liftsOf.get(sessionId) ?? new Set<string>();
   const alike = (s: Session) => alikeLifts(liftsOf.get(s.id) ?? new Set(), today, !!session.routineId);
   const like = named.filter(alike).sort((a, b) => endOf(b) - endOf(a));
+  // each workout's own rows, picked out once: looked for among all of them again for every earlier workout, finishing one took longer with each week
+  const rows = new Map([sessionId, ...like.map((s) => s.id)].map((id) => [id, [] as AnyRecord[]])), lifts = records.filter((r) => r.kind === 'exercise');
+  for (const r of records) if (r.kind === 'slot' || r.kind === 'set') rows.get(r.sessionId)?.push(r);
+  const of = (id: string) => [...lifts, ...(rows.get(id) ?? [])];
   // kilos can be compared only when both are known in full: a lift logged without its sets or weights isn't 0 kg
-  const whole = (id: string) => { const all = setsOf(records, id); return all.length > 0 && all.every((g) => g.sets.length > 0 && (exerciseInfo(g.slot.exerciseId, records).logType !== 'weightReps' || g.sets.every((s) => !s.done || (s.done.kg !== undefined && s.done.reps !== undefined)))); };
+  const whole = (id: string) => { const all = setsOf(of(id), id); return all.length > 0 && all.every((g) => g.sets.length > 0 && (logTypeOf(g.slot.exerciseId, lifts) !== 'weightReps' || g.sets.every((s) => !s.done || (s.done.kg !== undefined && s.done.reps !== undefined)))); };
   const known = whole(sessionId);
-  const volOf = (id: string) => tally(records, id);
+  const volOf = (id: string) => tally(of(id), id);
   let vsLast: Summary['vsLast'];
   if (like.length && known && whole(like[0].id)) { const t = volOf(like[0].id); vsLast = { volumeKg: t.volumeKg, sets: t.done }; }
 

@@ -85,10 +85,11 @@ export function handover(records: AnyRecord[], session: Session, lang: 'en' | 'd
     return [slot.id, { x, mine, shown, restSec }] as const;
   }));
   const sets = turns(slots.map((slot) => ({ slot, sets: passOver(per.get(slot.id)!.mine) }))).map(({ slot, set: s, straightOn }): CoreSet => {
-    const { x, shown, restSec } = per.get(slot.id)!, values = onlyFor(x.logType, shown.get(s.id) ?? {});
+    const { x, shown, restSec } = per.get(slot.id)!, values = sane(onlyFor(x.logType, shown.get(s.id) ?? {}));
     return { id: s.id, slotId: slot.id, exerciseId: slot.exerciseId, exercise: exerciseName(x, lang) || slot.exerciseId, type: s.type, restSec: straightOn ? 0 : restSec,
-      // not enough to log: then the lock screen asks him to open Aven, as a tick on the screen opens the pad
-      plan: canLog(x.logType, values) ? sane(values) : {},
+      // not enough to log, also when a number was left out as impossible (8050 for 80.50): then the lock screen asks him to
+      // open Aven, as a tick on the screen opens the pad
+      plan: canLog(x.logType, values) ? values : {},
       ...(s.done ? { done: { ...sane(s.done), atWall: s.done.at } } : s.skipped || s.trimmed ? { out: true as const } : {}) };
   });
   const paused = session.state === 'paused';

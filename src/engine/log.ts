@@ -241,9 +241,12 @@ export function logSleep(c: LogCtx, o: { minutes: number | null; day?: string; n
     return change(rec.id, 'sleep.delete', t('Deleted the sleep', 'Slettede søvnen'), [only ? { op: 'delete', id: rec.id, ifRev: rec.rev }
       : { op: 'update', id: rec.id, ifRev: rec.rev, set: { sleepMin: null, sleepSaid: null, ...(rec.sleepStart !== undefined ? { sleepStart: null } : {}), ...(rec.sleepEnd !== undefined ? { sleepEnd: null } : {}) } }]);
   }
-  const minutes = Math.round(o.minutes), nap = Math.round(o.napMin ?? 0), night = minutes - nap, label = `${t('Slept', 'Sov')} ${sleepWords(c, minutes)}`;
   const at = (min: number, day: string) => momentOn(day, { h: Math.floor(min / 60), min: min % 60 }, c.tz), f = o.from;
-  const times = f ? { sleepStart: at(f.asleep, f.asleep > f.up ? addDays(m.day, -1) : m.day), sleepEnd: at(f.up, m.day) } : {};
+  const times = f ? { sleepStart: at(f.asleep, f.asleep > f.up ? addDays(m.day, -1) : m.day), sleepEnd: at(f.up, m.day) } : undefined;
+  const nap = Math.round(o.napMin ?? 0), read = Math.round(o.minutes), onTheClock = f && (f.up - f.asleep + 1440) % 1440;
+  // counted from the two times on the clock, the night the clocks change is an hour off
+  const minutes = times && read - nap === onTheClock ? Math.round((times.sleepEnd - times.sleepStart) / 60_000) + nap : read;
+  const night = minutes - nap, label = `${t('Slept', 'Sov')} ${sleepWords(c, minutes)}`;
   const told = { ...(night > 0 ? { sleepMin: night, sleepSaid: true as const, ...times } : {}), ...(nap ? { napOwnMin: nap + (night > 0 ? 0 : rec?.napOwnMin ?? 0) } : {}) };
   if (!rec) {
     // the day's own record, the watch's numbers go in it too; one an Undo took back keeps its id to itself
