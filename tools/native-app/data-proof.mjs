@@ -1161,7 +1161,7 @@ function thursday() {
     settings();
     tap(/^Try the new Home/, { scroll: true, by: pickTop });
     tap(writes, { scroll: true, by: pickTop });
-    const clean = !!find(turn, 10) && !find('Last thought', 1);
+    const clean = !!find(turn, 40) && !find('Last thought', 1);
     picture('9b-coach-home-off');
     tap(turn);
     const key = !!find(/^It needs your Claude key/, 10);
@@ -1182,7 +1182,8 @@ function thursday() {
     // the no stands in Settings with what the thought cost, and is taken back there (Undo in the note is for the OnePlus: too short for this slow machine)
     settings();
     tap(writes, { scroll: true, by: pickTop });
-    const cost = !!find(/\$0\.0[1-9] of \$2\.20$/, 10);
+    // (the page is still sliding in when it is first asked, and one look can take this machine ten seconds: 30 Dec, seen in the picture and not found)
+    const cost = !!find(/\$0\.0[1-9] of \$2\.20/, 40), after = cost ? undefined : words();
     picture('9b-coach-home-after');
     tap(/^Push is done and you weigh .*Not this again$/, { scroll: true, by: pickTop });
     tap('Take it back');
@@ -1197,7 +1198,7 @@ function thursday() {
     tap(/^Try the new Home/, { scroll: true, by: pickTop });
     toTabs('Home');
     const quiet = !find(said, 5);
-    return { ok: clean && key && wrote.ok && there && why && !all.length && gone && back && cost && off && quiet, detail: { clean, key, wrote, there, why, missing: all, gone, back, cost, off, quiet, seen: words().slice(0, 15) } };
+    return { ok: clean && key && wrote.ok && there && why && !all.length && gone && back && cost && off && quiet, detail: { clean, key, wrote, there, why, missing: all, gone, back, cost, after, off, quiet, seen: words().slice(0, 15) } };
   });
   // 10. the number pad open, the phone locked, the last set done and the workout finished without unlocking, and then a new one
   step('locked with the number pad open: Done and then Finish on the card end the workout, and the next one starts clean', () => {
