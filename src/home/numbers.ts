@@ -13,7 +13,7 @@ import { countOf } from '../engine/units';
 import { dayPlan, routineFor, weekPlan } from '../engine/week';
 import { openDrafts, sessionDay as dayOfSession } from '../engine/workout';
 import { sumFoods } from '../food/totals';
-import { sleepNow, type HealthClock } from '../health/sleep';
+import { sleepNow, type HealthClock, type LastNight } from '../health/sleep';
 
 export interface HomeNumbers {
   real: boolean;
@@ -43,7 +43,11 @@ export interface HomeNumbers {
   health: Health;
 }
 
-export interface Health { sleepMin: number | null; steps: number | null; restHr: number | null }
+export interface Health {
+  sleepMin: number | null; steps: number | null; restHr: number | null;
+  /** all that is known of last night: a piece of it, or only a nap, too */
+  lastNight?: LastNight;
+}
 /** What the home measures steps and sleep against until his own goals are set. */
 export const HEALTH_GOALS = { sleepMin: 8 * 60, steps: 8000 } as const;
 
@@ -154,7 +158,7 @@ function healthToday(e: Engine, c: HealthClock): Health {
   const days = live<HealthDay>(e, 'healthDay').filter((h) => h.day === c.today).sort((a, b) => b.updatedAt - a.updatedAt);
   const newest = (k: 'steps' | 'restHr') => days.find((h) => h[k] !== undefined)?.[k] ?? null;
   const last = sleepNow(e.allRecords(), c).lastNight;
-  return { sleepMin: last.state === 'known' ? last.night.minutes : null, steps: newest('steps'), restHr: newest('restHr') };
+  return { sleepMin: last.state === 'known' ? last.night.minutes : null, steps: newest('steps'), restHr: newest('restHr'), lastNight: last };
 }
 
 /** The heading for the day the totals count (before his day-start hour that is still yesterday). */

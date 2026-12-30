@@ -58,7 +58,10 @@ export function factsOf(d: Day, events?: DayEvent[]): Facts {
       if (known.start !== undefined && known.end !== undefined && !known.napsInside) { add('asleep_at', clockAt(d.hourOf(known.start) + 24), 'when they fell asleep'); add('up_at', clockAt(d.hourOf(known.end)), 'when they got up'); }
       if (older.length >= 5 && by <= -60) { const x = older.find((n) => n.minutes <= known.minutes); also.push(x ? `The shortest night since ${dated(x.day)}.` : 'The shortest night of the last four weeks.'); }
       if (older.length >= 5 && by >= 45) { const x = older.find((n) => n.minutes >= known.minutes); also.push(x ? `The longest night since ${dated(x.day)}.` : 'The longest night of the last four weeks.'); }
-    } else also.push(`Last night: ${d.sleep.lastNight.state === 'notYet' ? 'not in from the watch yet' : 'the watch has no whole night'}.`);
+    } else {
+      const ln = d.sleep.lastNight, nap = 'napMin' in ln && ln.napMin ? `, and a nap of ${lengthOf(d, ln.napMin)}` : '';
+      also.push(`Last night: ${ln.state === 'notYet' ? 'not in from the watch yet' : ln.state === 'partial' ? `the watch got ${lengthOf(d, ln.recordedMin)} of it, maybe not all` : 'the watch has no whole night'}${nap}.`);
+    }
     if (usual) add('usual_sleep', span(usual.minutes), 'a usual night, hours:minutes');
     const before = d.nights.find((n) => n.day === yesterday);
     if (before) add('slept_before', span(before.minutes), 'the night before that');

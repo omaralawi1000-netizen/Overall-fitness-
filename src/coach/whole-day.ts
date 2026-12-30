@@ -29,7 +29,7 @@ const partsWith = (text: string, food: string) => { const own = named(food); ret
 /** the part it is told in: with the food named twice ("chicken for lunch … mom's chicken and rice") the one that names its meal */
 const partWith = (text: string, food: string, meal?: string) => { const all = partsWith(text, food); return all.length < 2 ? all[0] : all.find((p) => meal && namedMeal(p) === meal); };
 /** the night that is in, near what he says it was */
-const nightIn = (live: AnyRecord[], day: string, minutes: number, c: DayCtx) => { const n = nightOn(live, day, c); return n && n !== 'unsure' && Math.abs(n.minutes - minutes) <= 45 ? live.find((r) => (r.kind === 'healthDay' || r.kind === 'sleep') && r.day === day) : undefined; };
+const nightIn = (live: AnyRecord[], day: string, minutes: number, c: DayCtx) => { const n = nightOn(live, day, c); return n?.state === 'known' && Math.abs(n.night.minutes - minutes) <= 45 ? live.find((r) => (r.kind === 'healthDay' || r.kind === 'sleep') && r.day === day) : undefined; };
 const dayOf = (a: Act, today: string) => ('day' in a && a.day) || today;
 
 /** Several parts of a day in one message: meals, the night, training, water, a weigh-in. Three foods for lunch are one meal. */

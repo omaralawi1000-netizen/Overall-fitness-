@@ -136,7 +136,9 @@ describe('the body today', () => {
     expect(body([night(TODAY, '23:00', '07:00', { avgHr: 56 }), ...nights]).notes).toEqual([]);
     const days = Array.from({ length: 7 }, (_, i) => healthDay(addDays(TODAY, -(i + 1)), { restHr: 50, hrv: 60 }));
     expect(body([good(), ...days, healthDay(TODAY, { restHr: 58, hrv: 45 })]).notes).toEqual([{ why: 'restHr', bpm: 58, usual: 50 }, { why: 'hrv', ms: 45, usual: 60 }]);
-    expect(body([good()]).notChecked).toEqual(expect.arrayContaining(['restHr', 'hrv', 'sleepingHeart']));
+    // Samsung Health keeps resting heart rate and HRV to itself: what never came isn't missing today
+    expect(body([good()]).notChecked).toEqual(['sleepingHeart', 'week']);
+    expect(body([good(), days[2]]).notChecked).toEqual(expect.arrayContaining(['restHr', 'hrv', 'sleepingHeart']));
   });
 
   it('never holds a readiness number', () => {

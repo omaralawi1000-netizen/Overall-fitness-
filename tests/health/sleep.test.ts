@@ -383,7 +383,7 @@ describe('nights that are easy to get wrong', () => {
   });
 
   it('keeps a piece of the night a piece when the nap after it was longer', () => {
-    expect(sleepNow([night(TODAY, '01:00', '02:30'), night(TODAY, '14:00', '17:30')], clock('22:00')).lastNight).toEqual({ state: 'partial', recordedMin: 90 });
+    expect(sleepNow([night(TODAY, '01:00', '02:30'), night(TODAY, '14:00', '17:30')], clock('22:00')).lastNight).toEqual({ state: 'partial', recordedMin: 90, napMin: 210 });
     expect(sleepNow([night(TODAY, '03:00', '06:15'), night(TODAY, '14:00', '17:30')], clock('22:00')).lastNight).toMatchObject({ state: 'known', night: { minutes: 405, napMin: 210, end: at(TODAY, '06:15') } });
   });
 
@@ -442,8 +442,8 @@ describe('one day in Your log', () => {
   const on = (records: AnyRecord[], day: string) => nightOn(records, day, clock('12:00'));
   it('shows the night of the day he looks at, long ago too, and nothing for a day without one', () => {
     const all = [night('2026-11-20', '23:40', '07:10'), night(TODAY, '23:00', '07:00')];
-    expect(on(all, '2026-11-20')).toMatchObject({ day: '2026-11-20', minutes: 450 });
-    expect(on(all, TODAY)).toMatchObject({ day: TODAY, minutes: 480 });
+    expect(on(all, '2026-11-20')).toMatchObject({ night: { day: '2026-11-20', minutes: 450 } });
+    expect(on(all, TODAY)).toMatchObject({ night: { day: TODAY, minutes: 480 } });
     expect(on(all, '2026-11-21')).toBeUndefined();
   });
 });

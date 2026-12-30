@@ -16,6 +16,7 @@ const native = requireNativeModule<{
   ask(method: string, arg: string | null): Promise<string | null>;
   addListener(event: 'saved', listener: () => void): { remove(): void };
   openLiveBarSettings(): boolean;
+  saveAs(path: string, name: string): Promise<boolean>;
   isTestBuild(): boolean;
 }>('AvenCore');
 
@@ -53,5 +54,8 @@ export const unrecorded = () => readUnrecorded((parse(native.call('unrecorded', 
 
 /** The phone's page with Aven's own switch for the live bar; false when it can't be opened. */
 export const openLiveBarSettings = () => native.openLiveBarSettings();
+
+/** Android's "save as" window for a file of the app: true once it is written where he chose, false when he closed the window. */
+export const saveAs = (uri: string, name: string) => native.saveAs(decodeURIComponent(uri.replace(/^file:\/\//u, '')), name);
 
 export const isTestBuild = () => native.isTestBuild();

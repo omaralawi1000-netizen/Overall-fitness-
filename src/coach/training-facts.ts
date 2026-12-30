@@ -148,13 +148,14 @@ function recoveryFacts(records: AnyRecord[], o: TrainingWindow): Pick<TrainingFa
   const addInterval = (d: string, start: number, end: number, minutes: number | undefined, source: string, tz: string) => {
     const elapsed = (end - start) / 60000;
     const asleep = minutes ?? elapsed;
-    if (end > o.now || elapsed <= 0 || asleep <= 0 || asleep > elapsed || diffDays(today, d) >= 14 || d > today) return;
+    if (end > o.now || elapsed <= 0 || asleep <= 0 || asleep > elapsed || diffDays(today, d) >= 14 || d > dayKeyAt(o.now, o.tz)) return;
     const list = intervals.get(d) ?? [];
     list.push({ start, end, minutes: asleep, source, tz });
     intervals.set(d, list);
   };
   for (const s of live<Sleep>(records, 'sleep')) {
-    addInterval(dayKeyAt(s.end, s.tz ?? o.tz, dayStart), s.start, s.end, s.minutes, s.source, s.tz ?? o.tz);
+    // by the calendar, as in health/sleep.ts: up at 03:45 is this morning, also when the day starts at four
+    addInterval(dayKeyAt(s.end, s.tz ?? o.tz), s.start, s.end, s.minutes, s.source, s.tz ?? o.tz);
   }
   for (const h of health) {
     const d = dayOf(h);

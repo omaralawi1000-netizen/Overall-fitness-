@@ -397,14 +397,15 @@ function health(records: AnyRecord[], r: Range, env: LookEnv, weekStart: 0 | 1):
   // from the first night there is, however old: a limit would pass for "nothing recorded"
   const oldest = [...live<Sleep>(records, 'sleep').map((x) => x.day ?? dayKeyAt(x.end, x.tz)), ...live<HealthDay>(records, 'healthDay').flatMap((x) => (x.day ? [x.day] : []))].sort()[0] ?? r.today;
   const back = Math.max(60, diffDays(r.today, r.from < oldest ? oldest : r.from) + 1);
-  const { nights, unsure } = knownNights(records, { today: r.today, now: env.now, tz: env.tz }, back);
+  const { nights, unsure, others } = knownNights(records, { today: r.today, now: env.now, tz: env.tz }, back);
   const slept = new Map(nights.map((n) => [n.day, n]));
   const inHand = [...slept.keys(), ...watch.keys()].sort()[0];
   const pieces = unsure.filter(within(r));
-  const partly = pieces.length ? [`Only part of the night, or two sources that disagree, so the length is unknown, on: ${pieces.slice(-10).join(', ')}.`] : [];
+  const short = others.filter((x) => within(r)(x.day)).slice(-10).map((x) => `${x.day} ${hm(x.minutes)} (${x.what === 'nap' ? 'a nap' : 'part of the night'})`);
+  const partly = [...(pieces.length ? [`Only part of the night, or two sources that disagree, so the length is unknown, on: ${pieces.slice(-10).join(', ')}.`] : []), ...(short.length ? [`Sleep the watch did get on days without a whole night: ${short.join(', ')}.`] : [])];
   const k = known(r, inHand);
   const days = k ? [...new Set([...slept.keys(), ...watch.keys()])].filter(within(k)).sort() : [];
-  if (!k || !days.length) return { head: [`SLEEP AND WATCH, ${span(r)}: ${pieces.length ? 'no night known for certain.' : 'nothing recorded. How they slept or moved then is unknown.'}`, ...partly], views: [] };
+  if (!k || !days.length) return { head: [`SLEEP AND WATCH, ${span(r)}: ${partly.length ? 'no night known for certain.' : 'nothing recorded. How they slept or moved then is unknown.'}`, ...partly], views: [] };
   const night = (n: Night) => `slept ${n.fromTimes ? 'at most ' : ''}${hm(n.minutes)}${n.napMin ? ` (naps ${hm(n.napMin)} of it)` : ''}${n.start !== undefined && n.end !== undefined && !n.napsInside ? `, ${clock(n.start, n.tz)} to ${clock(n.end, n.tz)}` : ''}${n.awakeMin ? `, awake ${r0(n.awakeMin)} min` : ''}${n.stages?.deep ? `, deep ${hm(n.stages.deep)}` : ''}${n.stages?.rem ? `, REM ${hm(n.stages.rem)}` : ''}${n.avgHr ? `, heart rate asleep ${n.avgHr}` : ''}`;
   // a night with only its times is at most that long: it stays out of an average of measured ones, and never is the longest
   const sleepOf = (all: Night[]) => {

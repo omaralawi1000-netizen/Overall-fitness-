@@ -15,7 +15,7 @@ import { trainedSec } from '../../../engine/workout';
 import { amountLabel, dayView } from '../../../food/day';
 import { loggedName } from '../../../food/library';
 import { defaultMeal } from '../../../food/log';
-import { nightOn, type Night } from '../../../health/sleep';
+import { nightOn, type LastNight, type Night } from '../../../health/sleep';
 import { push } from '../../nav';
 import { Screen, Section } from '../../ui/Screen';
 import { openAddFood, openLoggedFood } from '../food/AddFood';
@@ -83,8 +83,8 @@ async function openWater(day: string, today: string, had?: Water) {
   });
 }
 /** A night in hours and minutes, on the day they got up: from a day, or from Sleep and recovery. */
-export function openSleep(day: string, today: string, had?: HealthDay, /** what the watch says of this night, or that it isn't sure */ seen?: Night | 'unsure') {
-  const was = had?.sleepMin ?? (seen && seen !== 'unsure' ? seen.minutes - (seen.napMin ?? 0) : undefined), one = !!had || !!seen;
+export function openSleep(day: string, today: string, had?: HealthDay, /** what the watch says of this day's sleep */ seen?: LastNight) {
+  const was = had?.sleepMin ?? (seen?.state === 'known' ? seen.night.minutes - (seen.night.napMin ?? 0) : undefined), one = !!had || !!seen;
   openForm({
     title: L('Sleep', 'Søvn'), note: !had && seen ? L('Measured, not written by you. What you write here counts instead.', 'Målt, ikke skrevet af dig. Det, du skriver her, tæller i stedet.') : L('How long you slept, on the day you got up.', 'Hvor længe du sov, på den dag du stod op.'),
     fields: [{ key: 'h', label: L('Hours', 'Timer'), kind: 'number', value: was === undefined ? '' : String(Math.floor(was / 60)) }, { key: 'm', label: L('Minutes', 'Minutter'), kind: 'number', beside: true, value: was === undefined ? '' : String(was % 60) },
@@ -215,11 +215,18 @@ export async function openPastWorkout(day: string, planned?: Routine) {
 
 const MEALS_DA: Record<string, string> = { breakfast: 'Morgenmad', lunch: 'Frokost', dinner: 'Aftensmad', snack: 'Snacks' };
 const mealLabel = (m: { meal: string; name: string }) => L(m.name, MEALS_DA[m.meal] ?? m.name);
-/** A measured night's own line: from when to when, and a nap when there was one. */
-function nightText(n: Night | 'unsure'): string {
-  if (n === 'unsure') return L('The watch isn’t sure how long', 'Uret er ikke sikkert på hvor længe');
-  return [n.start !== undefined && n.end !== undefined && !n.napsInside ? L(`${clockAt(n.start, n.tz)} to ${clockAt(n.end, n.tz)}`, `${clockAt(n.start, n.tz)} til ${clockAt(n.end, n.tz)}`) : '',
-    n.napMin ? L(`with a nap of ${lengthText(n.napMin)}`, `med en lur på ${lengthText(n.napMin)}`) : ''].filter(Boolean).join(' · ');
+/** A night nobody measured asleep and awake in is only the time in bed. */
+export const slept = (n: Night) => `${n.fromTimes === 'night' ? L('at most ', 'højst ') : ''}${lengthText(n.minutes)}`;
+/** One day's sleep in a row, in the same words on Health, Sleep and recovery and in Your log: whatever sleep there is, is said. */
+export function sleepSaid(n: LastNight): { value: string; sub?: string } {
+  const nap = (m?: number) => (m ? L(`with a nap of ${lengthText(m)}`, `med en lur på ${lengthText(m)}`) : ''), line = (...xs: string[]) => xs.filter(Boolean).join(' · ') || undefined;
+  switch (n.state) {
+    case 'known': { const x = n.night; return { value: slept(x), sub: line(x.start !== undefined && x.end !== undefined && !x.napsInside ? L(`${clockAt(x.start, x.tz)} to ${clockAt(x.end, x.tz)}`, `${clockAt(x.start, x.tz)} til ${clockAt(x.end, x.tz)}`) : '', x.awakeMin ? `${L('awake', 'vågen')} ${lengthText(x.awakeMin)}` : '', nap(x.napMin), x.own ? L('as you wrote it', 'som du skrev det') : '') }; }
+    case 'partial': return { value: lengthText(n.recordedMin), sub: line(L('The watch may have missed some of it', 'Uret kan have misset noget af den'), nap(n.napMin)) };
+    case 'conflict': return { value: n.minutes.map(lengthText).join(' / '), sub: L('Two sources don’t agree.', 'To kilder er ikke enige.') };
+    default: return n.napMin ? { value: lengthText(n.napMin), sub: n.state === 'notYet' ? L('A nap. Last night isn’t here yet', 'En lur. Natten er ikke kommet endnu') : L('A nap, no night measured', 'En lur, ingen nat målt') }
+      : { value: n.state === 'notYet' ? L('Not here yet', 'Ikke kommet endnu') : L('Not measured', 'Ikke målt') };
+  }
 }
 
 export const openDay = (day?: string) => { push(() => <DayPage first={day} />); };
@@ -278,7 +285,7 @@ export function DayPage({ first }: { first?: string }) {
             ...log.weighIns.map((w) => ({ key: w.id, label: L('Weight', 'Vægt'), sub: log.weighIns.length > 1 && !w.dateOnly ? clockAt(w.at, w.tz) : undefined, value: `${fmtNum(kgToDisplay(w.kg, d.unit), lang)} ${d.unit}`, onPress: () => void openWeight(day, w) })),
             ...log.water.map((w) => ({ key: w.id, label: L('Water', 'Vand'), value: `${fmtNum(w.ml, lang)} ml`, onPress: () => openWater(day, d.today, w) })),
             ...(log.slept ? [{ key: 'slept', label: L('Sleep', 'Søvn'), value: lengthText(log.slept.sleepMin!), onPress: () => openSleep(day, d.today, log.slept) }]
-              : night ? [{ key: 'night', label: L('Sleep', 'Søvn'), sub: nightText(night), value: night === 'unsure' ? L('Write it down', 'Skriv den ned') : lengthText(night.minutes), onPress: () => openSleep(day, d.today, undefined, night) }] : []),
+              : night ? [{ key: 'night', label: L('Sleep', 'Søvn'), ...sleepSaid(night), onPress: () => openSleep(day, d.today, undefined, night) }] : []),
             ...log.measurements.map((m) => ({ key: m.id, label: cap(BODY_PARTS[m.part][lang]), value: `${fmtNum(cmToDisplay(m.cm, units?.length ?? 'cm'), lang)} ${units?.length ?? 'cm'}`, onPress: () => void openMeasure(day, d.today, m) })),
           ]} />
           {log.water.length > 1 && <Note>{L(`${fmtNum(water, lang)} ml of water logged`, `${fmtNum(water, lang)} ml vand logget`)}</Note>}

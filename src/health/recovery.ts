@@ -65,13 +65,15 @@ export function bodyNow(t: Training): BodyNow {
     const by = new Map(days.flatMap((h) => (h[key] ? [[h.day!, h[key]!] as const] : [])));
     const now = by.get(today);
     by.delete(today);
+    // Samsung Health shares neither with other apps (docs/health.md): what never comes isn't something that is missing today
+    if (now === undefined && !by.size) return 'never' as const;
     return now !== undefined && by.size >= USUAL_FROM ? { now: Math.round(now), usual: Math.round(quantile([...by.values()], 0.5)) } : undefined;
   };
   const rest = against('restHr'), hrv = against('hrv');
   if (!rest) notChecked.push('restHr');
-  else if (rest.now - rest.usual >= PULSE_OVER) notes.push({ why: 'restHr', bpm: rest.now, usual: rest.usual });
+  else if (rest !== 'never' && rest.now - rest.usual >= PULSE_OVER) notes.push({ why: 'restHr', bpm: rest.now, usual: rest.usual });
   if (!hrv) notChecked.push('hrv');
-  else if (hrv.now <= hrv.usual * HRV_SHARE) notes.push({ why: 'hrv', ms: hrv.now, usual: hrv.usual });
+  else if (hrv !== 'never' && hrv.now <= hrv.usual * HRV_SHARE) notes.push({ why: 'hrv', ms: hrv.now, usual: hrv.usual });
 
   // training goes by the app's day, which a late evening still belongs to
   const week = (i: number) => {

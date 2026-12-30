@@ -4,8 +4,11 @@ Started 22 Dec 2026 (thread "Work out sleep and recovery"). Code in `src/health/
 are drawn in the thread "Design the health section"; plain pages until then. Training totals, records and goals are not here.
 
 ## The starting point
-- A night arrives from the watch on fewer than half the days. Resting heart rate and HRV have never arrived. So nothing
-  here depends on them, and a missing night is a normal answer, never a bad one.
+- A night arrives from the watch on fewer than half the days. Resting heart rate and HRV have never arrived, and Samsung Health
+  doesn't share them: neither is in [Samsung's own table](https://developer.samsung.com/health/blog/en/accessing-samsung-health-data-through-health-connect)
+  of what it writes to Health Connect, and a [Samsung moderator says it](https://us.community.samsung.com/t5/Samsung-Apps-and-Services/Samsung-Health-shows-Resting-HR-but-does-not-write-it-to-Health/td-p/3450476)
+  of resting heart rate (read 30 Dec). So nothing here depends on them, no screen keeps a place for them until one comes
+  (another watch may send them), and a missing night is a normal answer, never a bad one.
 - Every number says which day it is from and what it is made of. A guess carries `estimate: true`.
 - Nothing here tells anyone to train less.
 
@@ -55,7 +58,13 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
 - Without a total, the time asleep comes from the stages. With only a from and a to, the length is that whole stretch, marked `fromTimes` (`night`, or `nap` for a nap beside a measured night): say "in bed", not "asleep".
   It was at most that, so it gets no score and is left out of the averages, but under 5 hours in bed is still a short night. Times the person
   typed are taken at their word.
-- A sleep outside midnight to six is a nap when it is under three hours, or under five and begun between noon and six in the evening.
+- **Sleep at any hour is said (30 Dec).** On his Samsung a sleep from 07:12 to 10:03 read "Not measured". A sleep of an hour and a half or more, begun between six and
+  noon, is that day's night when the day has no whole one (three hours, or typed) of its own. Shorter, or after a whole night, it is a nap. When the day holds only a nap, or a piece
+  of a night, every screen says those minutes.
+- **A night in two pieces is one night:** while the night so far is under five hours, a piece with five hours or less between them joins it. The time between counts as awake and never as sleep.
+- **One answer for a day:** Health, Your log, Home and the Coach all ask `nightOn` or `sleepNow`, and a night reads the same from any later day: whether the watch stopped is
+  judged by the sixty days on both sides of it. `tests/health/any-hour.test.ts` holds them to each other.
+- Apart from that, a sleep outside midnight to six is a nap when it is under three hours, or under five and begun between noon and six in the evening.
   Begun in the morning or evening it counts as the night from three hours: that is more often a late or early night than a nap, though the data can't prove it.
 - Naps count in the day's total (and so in the score and the week) and are also given apart. A nap never makes a short night long: the
   notes about short nights look at the night alone. A nap that arrives, however long, never replaces a total that was already there. Old Aven kept a day's whole total but only the

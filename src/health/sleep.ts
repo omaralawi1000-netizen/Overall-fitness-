@@ -43,8 +43,8 @@ export type LastNight =
   /** early in the day: it may still come */
   | { state: 'notYet'; napMin?: number }
   | { state: 'missing'; napMin?: number }
-  /** the watch has only a piece of the night, so its length is unknown */
-  | { state: 'partial'; recordedMin: number }
+  /** the watch has only a piece of the night, so how long all of it was is unknown. `recordedMin` is what it has */
+  | { state: 'partial'; recordedMin: number; napMin?: number }
   /** two equal sources give different lengths (shortest and longest) */
   | { state: 'conflict'; minutes: [number, number] };
 
@@ -93,6 +93,10 @@ const WEEK_NIGHTS = 3;
 const WHOLE_NIGHT_MIN = 180;
 /** Up for less than this, and it's still the same night. */
 const SAME_NIGHT_GAP = 120;
+/** A night this short goes on in the next piece, up to five hours later: three hours, up half the night, three more. */
+const SPLIT_UNDER = 300, SPLIT_GAP = 300;
+/** Begun in the morning with no night before it, this much is a late night and not a nap (Omar's Samsung, 30 Dec: 07:12 to 10:03, and 06:23 to 08:40 on 25 Dec). */
+const LATE_NIGHT_MIN = 90;
 /** Two sources further apart than this disagree. */
 const AGREE_WITHIN = 30;
 export const SAMSUNG_HEALTH = 'com.sec.android.app.shealth';
@@ -173,6 +177,12 @@ function isNap(b: Pick<Block, 'start' | 'end' | 'tz'>, minutes: number): boolean
   return !inTheNight(b) && minutes < (h >= 12 && h < 18 ? CUT_SHORT_UNDER : WHOLE_NIGHT_MIN);
 }
 
+/** Asleep from the morning on: with no whole night before it on that day, it is the night, come late. */
+function isLateNight(b: Pick<Block, 'start' | 'tz'>, minutes: number): boolean {
+  const { h } = wallClock(b.start, b.tz);
+  return h >= 6 && h < 12 && minutes >= LATE_NIGHT_MIN;
+}
+
 function dayFromBlocks(day: string, blocks: Block[]): LastNight {
   const u = untangle(blocks);
   if ('conflict' in u) return { state: 'conflict', minutes: u.conflict };
@@ -183,16 +193,24 @@ function dayFromBlocks(day: string, blocks: Block[]): LastNight {
     else groups.push([b]);
   }
   const asleep = (g: Block[]) => sum(g.map((b) => b.minutes));
-  const nights = groups.filter((g) => !isNap({ start: g[0].start, end: g.at(-1)!.end, tz: g[0].tz }, asleep(g)));
-  const total = Math.round(sum(groups.map(asleep)));
+  const total = Math.round(sum(groups.map(asleep))), longest = (gs: Block[][]) => gs.reduce((a, g) => (asleep(g) > asleep(a) ? g : a));
+  let nights = groups.filter((g) => !isNap({ start: g[0].start, end: g.at(-1)!.end, tz: g[0].tz }, asleep(g)));
+  const late = nights.some((g) => asleep(g) >= WHOLE_NIGHT_MIN || g.some((b) => b.own)) ? [] : groups.filter((g) => !nights.includes(g) && isLateNight(g[0], asleep(g)));
+  if (late.length) nights = groups.filter((g) => nights.includes(g) || late.includes(g));
   if (!nights.length) return { state: 'missing', napMin: total };
-  const main = nights.reduce((a, g) => (asleep(g) > asleep(a) ? g : a));
-  if (asleep(main) < WHOLE_NIGHT_MIN && !main.some((b) => b.own)) return { state: 'partial', recordedMin: Math.round(sum(nights.map(asleep))) };
+  const parts = [longest(nights)], whole = () => sum(parts.map(asleep));
+  for (let more = true; more && whole() < SPLIT_UNDER;) {
+    const i = nights.indexOf(parts[0]), j = nights.indexOf(parts.at(-1)!), gap = (x: Block[], y: Block[]) => (y[0].start - x.at(-1)!.end) / MIN;
+    more = false;
+    if (i > 0 && gap(nights[i - 1], nights[i]) <= SPLIT_GAP) { parts.unshift(nights[i - 1]); more = true; }
+    if (j + 1 < nights.length && gap(nights[j], nights[j + 1]) <= SPLIT_GAP) { parts.push(nights[j + 1]); more = true; }
+  }
+  const main = parts.flat(), nap = Math.round(total - asleep(main));
+  if (asleep(main) < WHOLE_NIGHT_MIN && !main.some((b) => b.own) && !parts.some((g) => late.includes(g))) return { state: 'partial', recordedMin: Math.round(asleep(main)), ...(nap > 0 ? { napMin: nap } : {}) };
   const start = main[0].start, end = main.at(-1)!.end;
   const gaps = sum(main.slice(1).map((b, i) => (b.start - main[i].end) / MIN));
   const seenAwake = main.map((b) => b.awakeMin).filter((x) => x !== undefined);
   const stage = (k: 'deep' | 'rem' | 'light') => { const v = main.map((b) => b.stages?.[k]).filter((x) => x !== undefined); return v.length ? { [k]: sum(v) } : {}; };
-  const nap = Math.round(total - asleep(main));
   const beating = main.filter((b) => b.avgHr !== undefined);
   return { state: 'known', night: {
     day, tz: main[0].tz, minutes: total, start, end,
@@ -214,8 +232,9 @@ function dayFromTotal(h: HealthDay, c: HealthClock): LastNight | undefined {
   const { sleepStart: start, sleepEnd: end } = h;
   const timed = start !== undefined && end !== undefined && end > start && end <= c.now;
   const pieces = timed && minutes > (end - start) / MIN + 1;
-  if (timed && !(pieces && minutes >= WHOLE_NIGHT_MIN) && isNap({ start, end, tz: h.tz ?? c.tz }, minutes)) return { state: 'missing', napMin: minutes };
-  if (minutes < WHOLE_NIGHT_MIN) return { state: 'partial', recordedMin: minutes };
+  const late = timed && !pieces && isLateNight({ start, tz: h.tz ?? c.tz }, minutes);
+  if (timed && !late && !(pieces && minutes >= WHOLE_NIGHT_MIN) && isNap({ start, end, tz: h.tz ?? c.tz }, minutes)) return { state: 'missing', napMin: minutes };
+  if (minutes < WHOLE_NIGHT_MIN && !late) return { state: 'partial', recordedMin: minutes };
   const stages = stagesOf(h);
   return { state: 'known', night: {
     day: h.day!, tz: h.tz ?? c.tz, minutes, ...(timed ? { start, end } : {}), ...(h.awakeMin !== undefined ? { awakeMin: h.awakeMin } : {}), ...(stages ? { stages } : {}),
@@ -235,7 +254,7 @@ export const saidNight = (h: HealthDay): boolean => !!h.sleepMin && (!!h.sleepSa
  */
 function asSaid(h: HealthDay, got: LastNight | undefined, c: HealthClock): LastNight | undefined {
   const seen = got?.state === 'known' ? got.night : undefined;
-  const napSeen = seen?.napMin ?? (got?.state === 'missing' ? got.napMin : undefined) ?? 0, nap = Math.max(h.napOwnMin ?? 0, napSeen);
+  const napSeen = seen?.napMin ?? (got?.state === 'missing' || got?.state === 'partial' ? got.napMin : undefined) ?? 0, nap = Math.max(h.napOwnMin ?? 0, napSeen);
   if (saidNight(h)) {
     const start = seen ? seen.start : h.sleepStart, end = seen ? seen.end : h.sleepEnd;
     const fits = start !== undefined && end !== undefined && !seen?.napsInside && end <= c.now && h.sleepMin! <= (end - start) / MIN + AGREE_WITHIN;
@@ -246,7 +265,7 @@ function asSaid(h: HealthDay, got: LastNight | undefined, c: HealthClock): LastN
   }
   if (!h.napOwnMin) return got;
   if (seen) return { state: 'known', night: { ...seen, minutes: seen.minutes + nap - napSeen, napMin: nap } };
-  return !got || got.state === 'missing' ? { state: 'missing', napMin: nap } : got;
+  return !got || got.state === 'missing' ? { state: 'missing', napMin: nap } : got.state === 'partial' ? { ...got, napMin: nap } : got;
 }
 
 /** What is known about the sleep of each day, from `from` to `to`. A day with nothing at all isn't in it. */
@@ -286,11 +305,14 @@ function sleepByDay(records: AnyRecord[], c: HealthClock, from: string, to: stri
   return out;
 }
 
-function cutShort(n: LastNight, wake: number | undefined, all: Night[]): boolean {
-  if (n.state !== 'known' || wake === undefined || n.night.end === undefined || n.night.own || n.night.napsInside) return false;
-  const up = clockMin(n.night.end, n.night.tz), { day } = n.night;
-  if (nightUnder(n.night, CUT_SHORT_UNDER).under !== true || turn(up, wake) < CUT_SHORT_BEFORE) return false;
-  const again = timedOf(all).filter((o) => { const away = Math.abs(diffDays(o.day, day)); return away > 0 && (away <= DAYS_AROUND || (away <= SAME_WEEKDAY && away % 7 === 0)) && Math.abs(turn(clockMin(o.end, o.tz), up)) <= SAME_WAKE; });
+/** Measured against the nights around it, before and after, so a night reads the same whichever day it is looked at from. */
+function cutShort(n: LastNight, all: Night[]): boolean {
+  if (n.state !== 'known' || n.night.end === undefined || n.night.own || n.night.napsInside) return false;
+  const { day } = n.night, away = (o: Night) => Math.abs(diffDays(o.day, day));
+  if (nightUnder(n.night, CUT_SHORT_UNDER).under !== true) return false;
+  const near = all.filter((o) => away(o) > 0 && away(o) <= NORMAL_DAYS), wake = normalOf(near)?.wake, up = clockMin(n.night.end, n.night.tz);
+  if (wake === undefined || turn(up, wake) < CUT_SHORT_BEFORE) return false;
+  const again = timedOf(near).filter((o) => (away(o) <= DAYS_AROUND || (away(o) <= SAME_WEEKDAY && away(o) % 7 === 0)) && Math.abs(turn(clockMin(o.end, o.tz), up)) <= SAME_WAKE);
   return again.length < SAME_WAKES;
 }
 
@@ -360,26 +382,30 @@ function scoreOf(n: Night, earlier: Night[], needMin: number): SleepScore {
 function sleepDays(records: AnyRecord[], c: HealthClock, back: number): { today: string; days: Map<string, LastNight> } {
   const from = addDays(c.today, -back), next = addDays(c.today, 1);
   const ahead = dayKeyAt(c.now, c.tz) === next;
-  const days = sleepByDay(records, c, from, ahead ? next : c.today);
-  // a few cut-short nights don't move the middle one, so the usual time to wake can come from all of them
-  const wake = normalOf(nightsIn(days, from, ahead ? c.today : addDays(c.today, -1)))?.wake;
-  const all = nightsIn(days, from, next);
-  for (const [d, n] of days) if (n.state === 'known' && cutShort(n, wake, all)) days.set(d, { state: 'partial', recordedMin: n.night.minutes });
+  // the nights before these days are only there to measure the oldest of them against
+  const wide = addDays(from, -NORMAL_DAYS), days = sleepByDay(records, c, wide, ahead ? next : c.today), all = nightsIn(days, wide, next);
+  for (const [d, n] of days) {
+    if (d < from) days.delete(d);
+    else if (n.state === 'known' && cutShort(n, all)) days.set(d, { state: 'partial', recordedMin: n.night.minutes - (n.night.napMin ?? 0), ...(n.night.napMin ? { napMin: n.night.napMin } : {}) });
+  }
   const woke = days.get(next)?.state;
   const today = ahead && (woke === 'known' || woke === 'conflict') ? next : c.today;
   if (today !== next) days.delete(next);
   return { today, days };
 }
-/** The known nights of the last `back` days, oldest first, the day the newest one could be from, and the days with only a piece or a conflict. */
-export function knownNights(records: AnyRecord[], c: HealthClock, back = NORMAL_DAYS): { today: string; nights: Night[]; unsure: string[] } {
+/** Sleep that isn't a whole known night: the piece the watch has, or only a nap. */
+export interface OtherSleep { day: string; minutes: number; what: 'piece' | 'nap' }
+/** The known nights of the last `back` days, oldest first, the day the newest one could be from, the days with only a piece or a conflict, and the sleep there is on the days without a known night. */
+export function knownNights(records: AnyRecord[], c: HealthClock, back = NORMAL_DAYS): { today: string; nights: Night[]; unsure: string[]; others: OtherSleep[] } {
   const { today, days } = sleepDays(records, c, back);
-  return { today, nights: nightsIn(days, '', today), unsure: [...days].filter(([, n]) => n.state === 'partial' || n.state === 'conflict').map(([d]) => d) };
+  const others = [...days].flatMap(([day, n]): OtherSleep[] => [...(n.state === 'partial' ? [{ day, minutes: n.recordedMin, what: 'piece' as const }] : []), ...((n.state === 'partial' || n.state === 'missing') && n.napMin ? [{ day, minutes: n.napMin, what: 'nap' as const }] : [])]);
+  return { today, nights: nightsIn(days, '', today), unsure: [...days].filter(([, n]) => n.state === 'partial' || n.state === 'conflict').map(([d]) => d), others: others.sort((a, b) => byText(a.day, b.day)) };
 }
 
-/** One day's night, known or not certain (only a piece of it, or two lengths); nothing when nobody wrote or measured one. */
-export function nightOn(records: AnyRecord[], day: string, c: Pick<HealthClock, 'now' | 'tz'>): Night | 'unsure' | undefined {
-  const { nights, unsure } = knownNights(records, { ...c, today: day });
-  return nights.find((n) => n.day === day) ?? (unsure.includes(day) ? 'unsure' : undefined);
+/** One day's sleep, read the same as on Sleep and recovery however long ago it is; nothing when nobody wrote or measured any. */
+export function nightOn(records: AnyRecord[], day: string, c: Pick<HealthClock, 'now' | 'tz'>): LastNight | undefined {
+  const now = dayKeyAt(c.now, c.tz), today = day > now ? day : now;
+  return sleepDays(records, { ...c, today }, diffDays(today, day)).days.get(day);
 }
 
 export function sleepNow(records: AnyRecord[], c: HealthClock, needMin = SLEEP_NEED_MIN): SleepNow {

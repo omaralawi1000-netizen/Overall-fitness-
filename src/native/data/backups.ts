@@ -1,6 +1,7 @@
 /**
  * Backups on the phone: pick a file to bring in (old Aven or Aven 2; the engine decides which and shows what would come
- * over, src/engine/backupFile.ts), and save a backup out through Android's share sheet (Drive, Files, email...).
+ * over, src/engine/backupFile.ts), and save a backup where he chooses in Android's own window (Drive,
+ * Downloads...), which says whether it was saved. The share sheet never did, and "Backup made" stood there with nothing saved (30 Dec).
  *
  * One file at a time, in or back out, whichever page asked: `useBringing` says which, so no page offers an Undo (or another
  * file) for the moment that takes, and what came of it is still told when the page was closed meanwhile.
@@ -8,7 +9,6 @@
 import { useSyncExternalStore } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { CHAT_KEYS } from '../../coach/chat';
 import { withoutDeadUndo } from '../../coach/history';
@@ -16,6 +16,7 @@ import type { Engine } from '../../engine/engine';
 import { backupName, backupText, exportBackup } from '../../engine/backup';
 import { onlyTalk } from '../../engine/mergeOld';
 import { bringIn, lastBroughtIn, putBackIn, readBackupFile, undoBringIn, type BackupPlan } from '../../engine/backupFile';
+import { saveAs } from '../modules/aven-core';
 import { bringInCoach, onlyFirstTalk, phoneExtras, putCoachBack, takeCoachBack } from './backupExtras';
 import { backUpNow } from './autoBackup';
 import { deviceTz } from '../../engine/time';
@@ -34,15 +35,19 @@ export async function pickBackup(e: Engine, picked?: () => Promise<void>): Promi
   }
 }
 
-/** Opens the share sheet with today's backup. Returns how many records it holds. `made`: right before the sheet opens. */
-export async function shareBackup(e: Engine, made?: () => void): Promise<number> {
+/** Asks where to save today's backup, and saves it there. Returns how many records it holds, or null when he closed the window: then nothing is saved. `made`: right before the window opens. */
+export async function saveBackup(e: Engine, made?: () => void): Promise<number | null> {
   const b = await exportBackup(e, new Date(), phoneExtras);
   const f = new File(Paths.cache, backupName());
   if (f.exists) f.delete();
   f.create();
-  await f.write(backupText(b));
-  made?.();
-  await Sharing.shareAsync(f.uri, { mimeType: 'application/json', dialogTitle: 'Save an Aven 2 backup' });
+  try {
+    await f.write(backupText(b));
+    made?.();
+    if (!await saveAs(f.uri, backupName())) return null;
+  } finally {
+    try { f.delete(); } catch { /* the system clears its cache anyway */ }
+  }
   // the deleted ones go along too (another phone has to hear of them), but "Your data" counts what is there
   return b.records.filter((r) => !r.deleted).length;
 }

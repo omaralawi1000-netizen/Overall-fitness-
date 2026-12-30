@@ -3,17 +3,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import type { Engine } from '../../../engine/engine';
+import { fmtNum } from '../../../engine/units';
 import { appEngine } from '../../data/db';
+import { useWatchView } from '../../data/watch';
 import { healthNumbers } from '../../home/numbers';
 import { push, useNav } from '../../nav';
 import { Card, Screen } from '../../ui/Screen';
 import { TYPE, useLook } from '../../ui/theme';
-import { BodyPage } from '../plain/Body';
+import { BodyPage, noSteps } from '../plain/Body';
 import { Rows } from '../plain/kit';
-import { L } from '../plain/say';
+import { sleepSaid } from '../plain/Log';
+import { L, lang } from '../plain/say';
 import { WatchPage } from '../plain/Watch';
-
-const hm = (min: number) => `${Math.floor(min / 60)} h ${Math.round(min % 60)} min`;
 
 export function HealthScreen() {
   const look = useLook();
@@ -28,11 +29,12 @@ export function HealthScreen() {
     return e.subscribe(() => bump((x) => x + 1));
   }, [e, on]);
   // only his own numbers: before his data opens, or without a watch, each row says so in a word
-  const h = useMemo(() => healthNumbers(e) ?? { sleepMin: null, steps: null, restHr: null }, [e, n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const h = useMemo(() => healthNumbers(e), [e, n]), { kept } = useWatchView(); // eslint-disable-line react-hooks/exhaustive-deps
   const rows: [string, string][] = [
-    ['Sleep last night', h.sleepMin == null ? 'Not synced yet' : hm(h.sleepMin)],
-    ['Steps today', h.steps == null ? 'Not synced yet' : h.steps.toLocaleString('en-GB')],
-    ['Resting heart rate', h.restHr == null ? 'Not synced yet' : `${h.restHr} bpm`],
+    [L('Sleep last night', 'Søvn i nat'), sleepSaid(h?.lastNight ?? { state: 'missing' }).value],
+    [L('Steps today', 'Skridt i dag'), h?.steps == null ? noSteps(!!kept.syncedAt) : fmtNum(h.steps, lang, 0)],
+    // Samsung Health keeps it to itself (docs/health.md), so it only has a place when a watch has sent one today
+    ...(h?.restHr == null ? [] : [[L('Resting heart rate', 'Hvilepuls'), `${h.restHr} bpm`] as [string, string]]),
   ];
   return (
     <Screen title="Health">

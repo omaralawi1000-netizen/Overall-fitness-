@@ -6,7 +6,7 @@ import { TYPE, useLook } from '../../ui/theme';
 import type { Engine } from '../../../engine/engine';
 import { askTakeBack, lastBroughtIn, lastTakenBack, type BackupPlan } from '../../../engine/backupFile';
 import { appEngine } from '../../data/db';
-import { bringFileIn, forgetTold, pickBackup, putFileBack, readFile, shareBackup, takeFileBack, tellIfCutShort, useBringing, type Told } from '../../data/backups';
+import { bringFileIn, forgetTold, pickBackup, putFileBack, readFile, saveBackup, takeFileBack, tellIfCutShort, useBringing, type Told } from '../../data/backups';
 import { pickBackupFolder, readCopy, setAutoBackup, useAutoBackupState, type Copy } from '../../data/autoBackup';
 import { folderLabel } from '../../../engine/autoBackup';
 import { deviceTz, momentWords } from '../../../engine/time';
@@ -64,7 +64,7 @@ export function DataCard() {
   const pick = () => { if (e) choose((say) => pickBackup(e, () => say({ on: 'file' })), preview); };
   // a saved automatic copy goes through the same steps as a file picked by hand: what would change first, then "Bring it in"
   const fromCopy = (c: Copy) => { if (e) choose(async (say) => { await say({ on: 'copy', copy: copyKey(c) }); return readFile(e, await readCopy(c)); }, preview); };
-  const save = () => { if (e) choose(async (say) => { await say({ on: 'save' }); return shareBackup(e, () => setWait(null)); }, (made) => setLines([`Backup made with ${countOf(made, 'record')}.`])); };
+  const save = () => { if (e) choose(async (say) => { await say({ on: 'save' }); return saveBackup(e, () => setWait(null)); }, (made) => setLines([made === null ? 'No backup saved: the window was closed.' : `Backup saved with ${countOf(made, 'record')}.`])); };
 
   // the last file brought in and its Undo: they stay until another is brought in, whatever is looked at meanwhile. Opened
   // again, the page says it from the data itself, so it is true however the last one ended; taken back elsewhere, it goes

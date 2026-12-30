@@ -111,7 +111,12 @@ function stagesOf(n: Night): [number, number][] | undefined {
   const min = all.reduce((a, s) => a + s.min, 0), blind = all.reduce((a, s) => a + (s.stage === 'asleep' ? s.min : 0), 0);
   if (blind > min * 0.1 || !all.some((s) => s.stage === 'deep' || s.stage === 'rem')) return undefined;
   const out: [number, number][] = [];
-  for (const s of all) { const k = s.stage === 'asleep' ? 0 : KIND[s.stage], last = out.at(-1); if (last && (last[0] === k || s.min < 1)) last[1] += s.min; else out.push([k, s.min]); }
+  let until = all[0].at;
+  for (const s of all) {
+    // up between two pieces of the night: that time belongs in the picture too, or its hours don't fit under it
+    const up = (s.at - until) / 60_000; if (up >= 1) out.push([KIND.awake, up]); until = s.at + s.min * 60_000;
+    const k = s.stage === 'asleep' ? 0 : KIND[s.stage], last = out.at(-1); if (last && (last[0] === k || s.min < 1)) last[1] += s.min; else out.push([k, s.min]);
+  }
   return out.map(([k, m]) => [k, Math.round(m * 10) / 10]);
 }
 /** The week's nights beside each other. */
