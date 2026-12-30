@@ -81,7 +81,7 @@ const set = (id, exerciseId, exercise, kg, reps, more = {}) => ({ id, slotId: `x
 export function pretend(now, resting) {
   const done = resting ? { done: { kg: 65, reps: 8, atWall: now } } : {};
   return { read: [], until: now + 600_000, state: { kind: 'aven.workout-core', format: 2, workoutId: 'pretend', title: 'Pull', rev: resting ? 2 : 1, seq: resting ? 2 : 1, status: 'running',
-    sets: [set('p1', 'barbell-row', 'Barbell row', 65, 8, done), set('p2', 'barbell-row', 'Barbell row', 65, 8), set('p3', 'lat-pulldown', 'Lat pulldown', 45, 10)],
+    sets: [set('p1', 'barbell-row', 'Barbell row', 65, 8, { ...done, last: { kg: 62.5, reps: 8 } }), set('p2', 'barbell-row', 'Barbell row', 65, 8, { last: { kg: 62.5, reps: 7 } }), set('p3', 'lat-pulldown', 'Lat pulldown', 45, 10)],
     rest: resting ? { afterSetId: 'p1', totalSec: 30, endsAtMono: 1_030_000, endsAtWall: now + 30_000, ticket: 'pretend#2', phase: 'running' } : null,
     undo: resting ? [{ seq: 2, command: 'set.done', setId: 'p1' }] : [], clock: { offset: now - 1_000_000 }, lang: 'en', unit: 'kg' } };
 }

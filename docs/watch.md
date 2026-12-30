@@ -23,7 +23,7 @@ The phone's floor, tall digits and white button. Dark floor = rest. The sun come
 |---|---|
 | Set finished, sweaty hand | Done fills the bottom edge, about a third of the height is touchable |
 | Did 7, not 8 | Tap the number, roll it or slide round the edge. No plus and minus |
-| Wrong tap | "Fix set 1" stands on top for the first 15 s of the rest; after that a tap on the pulse opens it |
+| Wrong tap | "Fix set 1" stands small on top for the first 8 s of the rest, then the time of day; a tap up there brings it back |
 | Superset, or the next exercise | The rest names the exercise and its weight |
 | Phone in the locker | The watch holds the workout and hands the sets over later |
 | Arm down | Outlines and "Rest until 18:43"; the screen may only change about once a minute, the buzz is exact |
@@ -66,9 +66,25 @@ Start on the phone; Done, a changed weight, a pause, more time, Fix and finish o
 - **Two clocks:** every time in a workout is the phone's. The watch measures how far its own is off, from the quickest of the last letters.
 - **The phone keeps still** for a rest the watch has just said it has, on his arm and not charging. If the watch goes quiet, the phone does all of it.
 - **Not yet: starting on the watch itself.** The phone has to leave today's workout ready for it first. Next round.
-- **A set he did on the watch always lands in its own workout**, also when he pressed Finish on the phone before the two had met, when the workout was closed as forgotten, when another one has begun, or when the phone's sets went in another order. It goes to history as a line of its own (`FromWrist.late`), with its own time, and never touches a rest that is running. Only a workout he threw away stays thrown away.
 
-**The movement against the film he liked** (30 Dec, frame by frame, the page's own code beside the app's): Done into rest, the last ten seconds and Go are the same frame for frame. Fixed on the way: at Go the sun now comes first and the numbers 0.2 s after it, the clock ends on 0:00, and the big digits are pictures that grow and roll without jumping whole pixels. On purpose different: "0:03 over" shows from three seconds, the time of day stands where the page had a pulse, no last-time line yet.
+### Never dropped (30 Dec)
+**One rule: a set he pressed Done on is in its own workout, on its own exercise, unless he takes it out himself.** Whichever device he pressed it on, however long the two were apart. A set that comes too late for the open workout goes to history as a line of its own (`FromWrist.late`), with its own time, and never touches a rest that is running.
+
+| Meanwhile | What happens to the set |
+|---|---|
+| Finished on the phone, or closed as forgotten | It lands there. The workout ends at that set if it was later; two hours or more in between count as a pause |
+| Finish on the phone before any set had arrived, so it was thrown away as empty | The workout comes back, finished |
+| Thrown away by him with sets in it | Stays away, unless he went on with it on the watch after that |
+| Another workout has begun, or the phone's sets went in another order | It lands in its own workout, in its own place |
+| He swapped or took out the exercise on the phone | It keeps the exercise he did it on |
+| The same set done on both | Counts once, with the first numbers |
+| An Undo on the watch | Takes back only the Done it was for, never one pressed after it |
+| A letter that didn't get through, a closed app, a restart, a full phone | The watch keeps its note until the phone says it has read it, and sends it again; the phone also looks for a waiting letter each time Aven starts |
+
+**Checked** by `tests/contracts/watch-lost.test.ts`: random days of all of this in any order, 250 in every check and as many as asked with `AVEN_ORDERS` (6,000 passed 30 Dec; they found eight faults, in lost sets, stuck lines and a wrong length, all fixed). It plays a TypeScript copy of the watch's side; `FromWristTest.kt` holds the real one to it, note by note.
+**Its limits:** the real link between the two is not in it, only his wrist shows that. A workout missing from history altogether (an older backup put back) keeps its late sets waiting. The rest after a set that came late isn't saved.
+
+**The movement against the film he liked** (30 Dec, frame by frame, the page's own code beside the app's): Done into rest, the last ten seconds and Go are the same frame for frame. Fixed on the way: at Go the sun now comes first and the numbers 0.2 s after it, the clock ends on 0:00, and the big digits are pictures that grow and roll without jumping whole pixels. On purpose different: "0:03 over" shows from three seconds, the time of day stands where the page had a pulse, and at Go "Last time 62.5 × 7" stands for 15 s before "0:18 over".
 
 ## Buzzes: it gets him to the bar, and stops when he lifts (BUILT, not felt yet)
 Omar, 30 Dec: "just because it doesn't need to be annoying, it still has to be effective. And use logic." Pictures 6 and 7.
@@ -98,7 +114,7 @@ Omar, 30 Dec: "the coach notices that too." Until now only the planned rest was 
 ## Next, in this order
 1. **On his watch** (below): does a start on the phone wake it; the bar; Done; the buzzes.
 2. Start a workout from the watch.
-3. +2 min at Go, last time's numbers, 15 % battery.
+3. +2 min at Go, 15 % battery.
 4. Pulse, only after his yes, saved for two weeks, then checked. Rep counting only if the rest proved itself.
 
 ## The watch test (about ten minutes, after his yes to that moment)

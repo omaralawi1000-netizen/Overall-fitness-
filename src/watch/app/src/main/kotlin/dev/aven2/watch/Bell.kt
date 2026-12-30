@@ -130,6 +130,6 @@ class BellReceiver : BroadcastReceiver() {
 class BackReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action == Intent.ACTION_TIME_CHANGED) Live.prefs(c).edit().remove("aparts").remove("ahead").commit()
-        Live.changed(c.applicationContext)
+        Link.again(c); Live.changed(c.applicationContext)
     }
 }

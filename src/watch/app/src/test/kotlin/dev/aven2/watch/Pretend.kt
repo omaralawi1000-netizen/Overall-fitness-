@@ -16,9 +16,10 @@ class Phone(var mono: Double = 1_000_000.0, private val offset: Double = 1_798_6
     val wall get() = offset + mono
     private var n = 0
 
-    fun set(id: String, ex: String, name: String, kg: Double?, reps: Int?, rest: Int = 90, type: String = "working") = JSONObject().put("id", id).put("slotId", "slot-$ex").put("exerciseId", ex)
+    fun set(id: String, ex: String, name: String, kg: Double?, reps: Int?, rest: Int = 90, type: String = "working", last: Pair<Double, Int>? = null) = JSONObject().put("id", id).put("slotId", "slot-$ex").put("exerciseId", ex)
         .put("exercise", name).put("type", type).put("restSec", rest).put("plan", JSONObject().also { if (kg != null) it.put("kg", Rules.n(kg)); if (reps != null) it.put("reps", reps) })
-    val push get() = listOf(set("s1", "barbell-row", "Barbell row", 65.0, 8), set("s2", "barbell-row", "Barbell row", 65.0, 8), set("s3", "barbell-row", "Barbell row", 65.0, 7),
+        .also { s -> last?.let { (kg, reps) -> s.put("last", JSONObject().put("kg", Rules.n(kg)).put("reps", reps)) } }
+    val push get() = listOf(set("s1", "barbell-row", "Barbell row", 65.0, 8, last = 62.5 to 8), set("s2", "barbell-row", "Barbell row", 65.0, 8, last = 62.5 to 7), set("s3", "barbell-row", "Barbell row", 65.0, 7, last = 62.5 to 7),
         set("s4", "lat-pulldown", "Lat pulldown", 45.0, 10), set("s5", "lat-pulldown", "Lat pulldown", 45.0, 10))
 
     fun ask(command: String, params: JSONObject = JSONObject(), source: String = "screen"): JSONObject {

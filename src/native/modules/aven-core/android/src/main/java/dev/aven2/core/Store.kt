@@ -13,6 +13,7 @@ import org.json.JSONObject
  * The log is the core's own account of what happened, for the Stage 0 proofs and for finding faults later.
  */
 class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 1) {
+  private val KEPT = 500 // about ten workouts
   override fun onCreate(db: SQLiteDatabase) {
     db.execSQL("CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT NOT NULL)")
     db.execSQL("CREATE TABLE lines(workout_id TEXT NOT NULL, seq INTEGER NOT NULL, line TEXT NOT NULL, recorded INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(workout_id, seq))")
@@ -91,12 +92,12 @@ class Store(context: Context) : SQLiteOpenHelper(context, "aven-core.db", null, 
 
   /**
    * Let go of what nobody needs any more: a workout before this one, wholly in history (all but its last line, which keeps
-   * its numbering; the last workout stays whole, for the watch may still take a Done back), old answers, and the older part of the log.
+   * its numbering; the last lines stay, for the watch may still take a Done back), old answers, and the older part of the log.
    */
   fun tidy(kept: String?, now: Long) {
     val db = writableDatabase
     db.execSQL("DELETE FROM lines WHERE workout_id<>? AND workout_id NOT IN (SELECT workout_id FROM lines WHERE recorded=0) " +
-      "AND seq<(SELECT MAX(seq) FROM lines l WHERE l.workout_id=lines.workout_id)", arrayOf(kept ?: ""))
+      "AND seq<(SELECT MAX(seq) FROM lines l WHERE l.workout_id=lines.workout_id) AND rowid<=(SELECT MAX(rowid) FROM lines)-$KEPT", arrayOf(kept ?: ""))
     db.delete("answers", "at_wall<?", arrayOf((now - 7 * 86_400_000L).toString()))
     db.execSQL("DELETE FROM log WHERE id<=(SELECT MAX(id) FROM log)-5000")
   }

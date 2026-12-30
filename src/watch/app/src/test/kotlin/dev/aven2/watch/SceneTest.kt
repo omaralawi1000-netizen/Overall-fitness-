@@ -62,7 +62,7 @@ class SceneTest {
     }
 
     @Test fun `the hard ones`() {
-        val sets = listOf(phone.set("a", "bulgarian-split-squat", "Bulgarsk split squat med håndvægte", 122.5, 12, 150), phone.set("b", "plank", "Plank", null, null).also { it.put("plan", JSONObject().put("durationSec", 45)) },
+        val sets = listOf(phone.set("a", "bulgarian-split-squat", "Bulgarsk split squat med håndvægte", 122.5, 12, 150, last = 120.0 to 12), phone.set("b", "plank", "Plank", null, null).also { it.put("plan", JSONObject().put("durationSec", 45)) },
             phone.set("c", "back-squat", "Back squat", 20.0, 10, type = "warmup"), phone.set("d", "treadmill", "Løbebånd", null, null).also { it.put("plan", JSONObject().put("distanceM", 5000)) })
         phone.start(sets, "da"); show(jump = true); run(.1); save("20-long-name")
         scene.quiet(true); run(.6); save("21-arm-down"); scene.quiet(false)
@@ -70,6 +70,14 @@ class SceneTest {
         phone.done("b"); show(); run(1.0); phone.ask("rest.skip"); show(); run(1.0); save("25-warmup"); phone.done("c"); show(); run(1.4); save("26-after-warmup"); phone.ask("rest.skip"); show(); run(1.0); save("27-km")
         scene.note = scene.face.say("waiting"); save("28-kept")
         phone.state = null; show(); run(1.0); save("29-none")
+    }
+
+    @Test fun `last time stands under its own set, in his language and unit`() {
+        fun last(lang: String, unit: String, set: JSONObject) = Face.of(JSONObject().put("status", "running").put("lang", lang).put("unit", unit).put("sets", org.json.JSONArray().put(set)), 0.0).cur?.last
+        val row = phone.set("a", "barbell-row", "Barbell row", 65.0, 8, last = 62.5 to 7)
+        assertEquals("62.5 × 7", last("en", "kg", row)); assertEquals("62,5 × 7", last("da", "kg", row)); assertEquals("138 × 7", last("en", "lb", row))
+        assertEquals("45 s", last("en", "kg", phone.set("b", "plank", "Plank", null, null).put("last", JSONObject().put("durationSec", 45))))
+        assertNull("the first time there is nothing to beat", last("en", "kg", phone.set("c", "barbell-row", "Barbell row", 65.0, 8)))
     }
 
     /** Each letter and digit it may have to write in the tall face is really in there. */
@@ -103,7 +111,7 @@ class SceneTest {
     /** The film to look at: one set, a rest told short, Go, the next set. */
     @Test fun `a film`() {
         if (out.isEmpty()) return
-        phone.start(listOf(phone.set("s1", "barbell-row", "Barbell row", 65.0, 8, 15), phone.set("s2", "barbell-row", "Barbell row", 65.0, 8, 15), phone.set("s3", "barbell-row", "Barbell row", 65.0, 7, 15)))
+        phone.start(listOf(phone.set("s1", "barbell-row", "Barbell row", 65.0, 8, 15, last = 62.5 to 8), phone.set("s2", "barbell-row", "Barbell row", 65.0, 8, 15, last = 62.5 to 7), phone.set("s3", "barbell-row", "Barbell row", 65.0, 7, 15, last = 62.5 to 7)))
         show(); film = "film"; run(1.2)
         scene.down(Scene.Hit.FULL); run(.08); phone.done("s1"); show(); scene.up(); run(18.0)
         scene.down(Scene.Hit.FULL); run(.08); phone.done("s2"); show(); scene.up(); run(4.0)

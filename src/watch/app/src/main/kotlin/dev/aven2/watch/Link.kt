@@ -21,7 +21,7 @@ object Link {
     /** Tests look at the letters here instead of sending them. */
     var put: (Context, ByteArray) -> Unit = { c, bytes ->
         Wearable.getDataClient(c).putDataItem(PutDataRequest.create(WRIST).setData(bytes).setUrgent())
-            .addOnFailureListener { Live.log("not sent: ${it.javaClass.simpleName}") }
+            .addOnFailureListener { Live.log("not sent: ${it.javaClass.simpleName}"); again(c) }
     }
     private var sent: String? = null
 
@@ -34,9 +34,12 @@ object Link {
         put(c.applicationContext, letter.toByteArray(Charsets.UTF_8))
     }
     fun forget() { sent = null }
+    /** The next time the letter goes again, changed or not: it may not have gone, or Aven was stopped just before. */
+    fun again(c: Context) { forget(); Live.prefs(c).edit().remove("sent").apply() }
 
     /** Opened: read the phone's letter that is already here, in case it came before Aven was on the watch. */
     fun look(c: Context) {
+        if (Live.notes(c).isNotEmpty()) { again(c); send(c) }
         Wearable.getDataClient(c).getDataItems(Uri.parse("wear://*$WORKOUT")).addOnSuccessListener { items ->
             try { for (i in items) take(c, i) } finally { items.release() }
         }

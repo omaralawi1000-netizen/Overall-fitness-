@@ -50,6 +50,12 @@ describe('the journal cases (src/contracts/examples/journal-cases.json)', () => 
 });
 
 describe('the core', () => {
+  it('keeps what he did last time beside a set, for the watch to show, and refuses one that can\'t be', () => {
+    const withLast = (last: unknown) => { const core = new ReferenceCore(), p = file.start.params as { sets: object[] }; return [core.handle(req({ ...file.start, params: { ...p, sets: p.sets.map((s, i) => (i ? s : { ...s, last })) } })), core] as const; };
+    const [yes, core] = withLast({ kg: 62.5, reps: 7 });
+    expect(yes.status).toBe('accepted'); expect(core.state!.sets[0].last).toEqual({ kg: 62.5, reps: 7 }); expect(core.state!.sets[1].last).toBeUndefined();
+    expect(withLast({ kg: 9000 })[0].status).toBe('refused');
+  });
   it('is pure: the same state and request give the same answer, and the old state is never changed', () => {
     const core = started();
     const before = structuredClone(core.state);

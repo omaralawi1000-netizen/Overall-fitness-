@@ -123,7 +123,7 @@ object Core {
     val s = store(context)
     val id = note.getString("id"); val workoutId = note.optString("workoutId")
     val had = s.lines(workoutId)
-    val doneSeq = (0 until had.length()).map { had.getJSONObject(it) }.lastOrNull { it.optString("command") == "set.done" && it.optJSONObject("effect")?.optString("setId") == note.optString("undoes") }?.getLong("seq")
+    val doneSeq = (0 until had.length()).map { had.getJSONObject(it) }.lastOrNull { it.optString("command") == "set.done" && it.optJSONObject("effect")?.optString("setId") == note.optString("undoes") && Rules.num(it.opt("atWall"))!! <= Rules.num(note.opt("at"))!! + 1000 }?.getLong("seq")
     val l = FromWrist.late(s.state(), note, s.lastSeq(workoutId), doneSeq, wall().toDouble(), (wall() - mono()).toDouble()) ?: return null
     val running = l.state?.optString("status") == "running"
     val answer = JSONObject().put("status", "accepted").put("seq", l.line.getLong("seq")).put("rev", l.line.getLong("rev"))
@@ -267,6 +267,7 @@ object Core {
   @Synchronized
   fun repair(context: Context, why: String) {
     checkClock(context)
+    Wrist.fetch?.invoke(context)
     val state = store(context).state()
     // Android started the service again after a kill: that is the rest's own timer coming late, not an accident
     val lateMs = if (why == SERVICE_RESTARTED) OVER_MS else Rules.LATE_ALERT_MS.toLong()

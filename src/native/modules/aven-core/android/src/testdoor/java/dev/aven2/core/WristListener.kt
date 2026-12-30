@@ -33,13 +33,22 @@ class WristListener : WearableListenerService() {
 class WristStart : ContentProvider() {
   override fun onCreate(): Boolean {
     Wrist.carry = ::put
+    Wrist.fetch = ::fetch
     return true
+  }
+
+  private fun fetch(context: Context) {
+    val app = context.applicationContext
+    Wearable.getDataClient(app).getDataItems(Uri.parse("wear://*${Wrist.WRIST}")).addOnSuccessListener(executor) { items ->
+      val letters = try { items.mapNotNull { i -> i.data?.let { runCatching { JSONObject(String(it, Charsets.UTF_8)) }.getOrNull() } } } finally { items.release() }
+      for (l in letters) Core.safely("the watch's letter") { Wrist.read(app, l, old = true) }
+    }
   }
 
   private fun put(context: Context, letter: JSONObject, opens: Boolean) {
     val app = context.applicationContext
     Wearable.getDataClient(app).putDataItem(PutDataRequest.create(Wrist.WORKOUT).setData(letter.toString().toByteArray(Charsets.UTF_8)).setUrgent())
-      .addOnFailureListener { Core.log(app, "wrist: not sent: ${it.javaClass.simpleName}: ${it.message}") }
+      .addOnFailureListener { Wrist.untold(); Core.log(app, "wrist: not sent: ${it.javaClass.simpleName}: ${it.message}") }
     if (opens) open(app)
   }
 

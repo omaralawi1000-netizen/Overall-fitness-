@@ -25,7 +25,11 @@ object Wrist {
 
   /** Puts the phone's letter down for the watch; `opens`: a workout just began, so Aven may come up on the watch too. */
   @Volatile var carry: ((Context, JSONObject, Boolean) -> Unit)? = null
+  /** Asks for the watch's letter that lies there already: one that came while Aven was stopped, or that a full phone couldn't save. */
+  @Volatile var fetch: ((Context) -> Unit)? = null
   @Volatile private var told: String? = null
+  /** The phone's letter didn't go: the next time it is put down again, changed or not. */
+  fun untold() { told = null }
 
   /** Put the workout as it is down for the watch, if anything about it changed. Called wherever the phone's own card is redrawn. */
   fun tell(context: Context) = synchronized(Core) {
@@ -42,17 +46,19 @@ object Wrist {
     try { carry(context, letter.put("sent", Core.wall()), began) } catch (e: Exception) { Core.log(context, "wrist: could not tell the watch: ${e.javaClass.simpleName}") }
   }
 
-  /** The watch's letter: do its notes in order, and remember what it says about the buzzing. */
-  fun read(context: Context, letter: JSONObject) = synchronized(Core) {
+  /** The watch's letter: do its notes in order, and remember what it says about the buzzing (`old`: one that lay there says nothing about now). */
+  fun read(context: Context, letter: JSONObject, old: Boolean = false) = synchronized(Core) {
     val s = Core.store(context)
-    letter.optJSONObject("hears")?.let { h -> s.setMeta(HEARS, JSONObject().put("ends", h.opt("ends")).put("at", Core.wall()).toString()) } ?: s.setMeta(HEARS, null)
+    if (!old) letter.optJSONObject("hears")?.let { h -> s.setMeta(HEARS, JSONObject().put("ends", h.opt("ends")).put("at", Core.wall()).toString()) } ?: s.setMeta(HEARS, null)
     val notes = letter.optJSONArray("notes") ?: JSONArray()
     val ids = (0 until notes.length()).mapNotNull { notes.optJSONObject(it) }.map { note ->
       val id = note.optString("id")
       if (id.isNotEmpty() && s.answer(id) == null) {
         Core.checkClock(context)
         val q = FromWrist.request(s.state(), note, Core.wall().toDouble(), (Core.wall() - Core.mono()).toDouble(), Core.boot(context))
-        val answer = if (q != null && FromWrist.fits(s.state(), note)) Core.handle(context, q) else Core.late(context, note)
+        val answer = if (q != null && FromWrist.fits(s.state(), note) && Rules.decide(s.state(), q) is Rules.Decision.Accepted) Core.handle(context, q) else Core.late(context, note)
+        // one that says nothing now says nothing later either, when the same letter comes again and the workout has moved on
+        if (answer == null) s.save(id, JSONObject().put("status", "refused").put("reason", "moved_on"), null, null, Core.wall())
         Core.log(context, "wrist: ${note.optString("command")} $id -> ${answer?.let { it.getString("status") + " " + it.optString("reason") } ?: "the workout has moved past it"}")
       }
       id

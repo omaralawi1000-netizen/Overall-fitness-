@@ -80,16 +80,17 @@ export function handover(records: AnyRecord[], session: Session, lang: 'en' | 'd
     const x = exerciseInfo(slot.exerciseId, records);
     const mine = all.filter((s) => s.slotId === slot.id);
     const last = pastOf(past.get(slot.exerciseId) ?? [], blockOf(slots, slot))[0]?.sets.filter(countable).map((s) => s.done!) ?? [];
-    const shown = new Map(shownSets(mine.filter((s) => !s.trimmed || s.done), last).map((s) => [s.set.id, s.values]));
+    const shown = new Map(shownSets(mine.filter((s) => !s.trimmed || s.done), last).map((s) => [s.set.id, s]));
     const restSec = Math.min(3600, Math.max(0, Math.round(slot.restSec ?? settings?.restDefaultSec ?? 120)));
     return [slot.id, { x, mine, shown, restSec }] as const;
   }));
   const sets = turns(slots.map((slot) => ({ slot, sets: passOver(per.get(slot.id)!.mine) }))).map(({ slot, set: s, straightOn }): CoreSet => {
-    const { x, shown, restSec } = per.get(slot.id)!, values = sane(onlyFor(x.logType, shown.get(s.id) ?? {}));
+    const { x, shown, restSec } = per.get(slot.id)!, values = sane(onlyFor(x.logType, shown.get(s.id)?.values ?? {})), before = sane(onlyFor(x.logType, shown.get(s.id)?.prev ?? {}));
     return { id: s.id, slotId: slot.id, exerciseId: slot.exerciseId, exercise: exerciseName(x, lang) || slot.exerciseId, type: s.type, restSec: straightOn ? 0 : restSec,
       // not enough to log, also when a number was left out as impossible (8050 for 80.50): then the lock screen asks him to
       // open Aven, as a tick on the screen opens the pad
       plan: canLog(x.logType, values) ? values : {},
+      ...(Object.keys(before).length ? { last: before } : {}),
       ...(s.done ? { done: { ...sane(s.done), atWall: s.done.at } } : s.skipped || s.trimmed ? { out: true as const } : {}) };
   });
   const paused = session.state === 'paused';
@@ -112,7 +113,7 @@ export function same(state: CoreState, want: Handover): boolean {
   if (!state.sets.every((a, i) => {
     const b = p.sets[i];
     return a.id === b.id && a.slotId === b.slotId && a.exerciseId === b.exerciseId && a.exercise === b.exercise && a.type === b.type && a.out === b.out
-      && sameNumbers(a.done, b.done) && a.done?.atWall === b.done?.atWall && (!!a.done || !!a.out || (a.restSec === b.restSec && sameNumbers(a.plan, b.plan)));
+      && sameNumbers(a.done, b.done) && a.done?.atWall === b.done?.atWall && (!!a.done || !!a.out || (a.restSec === b.restSec && sameNumbers(a.plan, b.plan) && sameNumbers(a.last, b.last)));
   })) return false;
   const have = state.rest;
   if (!have || !p.rest) return !have === !p.rest;

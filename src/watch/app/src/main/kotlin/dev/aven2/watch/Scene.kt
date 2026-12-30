@@ -110,7 +110,7 @@ class Scene(c: Context) {
     private fun rest(f: Face) {
         if (head.v > .5f) { tail.set(OUT); tail.go(IN, .95f) } else head.go(OUT, .5f)
         open.go(1f, .52f); split.go(1f, .44f); sweep.set(0f); sweep.go(1f, .8f); text(0f, 0f); clockText = ""
-        restFor = 0f; fixUntil = 15f; aFix.go(if (f.canFix) 1f else 0f, .4f)
+        restFor = 0f; fixUntil = FIX_SEC; aFix.go(if (f.canFix) 1f else 0f, .4f)
     }
 
     /** Straight to where it belongs, without a way there: opened, or awake again. */
@@ -288,6 +288,13 @@ class Scene(c: Context) {
         for ((at, d) in listOf(y - cap - 22 to -1, y + 22 to 1)) x.drawPath(Path().apply { moveTo(cx - 13, at - 5 * d); lineTo(cx, at + 5 * d); lineTo(cx + 13, at - 5 * d) }, line)
     }
 
+    /** The arrow that takes something back. */
+    private val backArrow = Path().apply { addArc(-9f, -7f, 9f, 11f, -120f, 250f); moveTo(-10.5f, -11f); lineTo(-5f, -5.6f); lineTo(-11.5f, -1.5f) }
+    private fun back(x: Canvas, cx: Float, cy: Float, color: Int, a: Float) {
+        line.color = color; line.alpha = (unit(a) * 255).toInt(); line.strokeWidth = 2.8f; line.strokeJoin = Paint.Join.ROUND
+        val n = x.save(); x.translate(cx, cy); x.drawPath(backArrow, line); x.restoreToCount(n)
+    }
+
     private fun ring(x: Canvas, from: Float, to: Float, color: Int, a: Float) {
         if (to - from < .3f) return
         line.color = color; line.alpha = (Color.alpha(color) * unit(a)).toInt(); line.strokeWidth = 7f
@@ -337,8 +344,12 @@ class Scene(c: Context) {
             }
         }
         val calm = 1 - soft(0f, .3f, o)
-        if (f.kind == Kind.GO && over < OVER_SEC) say(x, "${floor(over / 60).toInt()}:${floor(over % 60).toInt().toString().padStart(2, '0')} ${f.say("over")}", 240f, 344f, 29f, f500, c, unit(aGo.v) * calm * (1 - pickA.v) * soft(3f, 3.5f, over), sh)
-        else note?.let { say(x, it, 240f, 343f, 27f, f500, c, .9f * unit(aSet.v) * calm * (1 - pickA.v), sh, room = 380f) }
+        // what to beat stands under the numbers until he could be lifting; then how long the rest has been over
+        val toBeat = big?.last?.let { "${f.say("last")} $it" }
+        val late = if (f.kind != Kind.GO) 0f else if (toBeat != null && note == null) soft(BEAT_SEC, BEAT_SEC + .5f, over) else soft(3f, 3.5f, over)
+        if (f.kind == Kind.GO && over < OVER_SEC) say(x, "${floor(over / 60).toInt()}:${floor(over % 60).toInt().toString().padStart(2, '0')} ${f.say("over")}", 240f, 344f, 29f, f500, c, unit(aGo.v) * calm * (1 - pickA.v) * late, sh)
+        val under = if (f.kind == Kind.SET) note ?: toBeat else if (f.kind == Kind.GO) toBeat.takeIf { note == null } else null
+        under?.let { say(x, it, 240f, 343f, 29f, f500, c, .9f * unit(max(aSet.v, aGo.v)) * calm * (1 - pickA.v) * (1 - late), sh, room = 370f) }
         // the clock
         val ca = soft(.42f, .9f, o)
         if (ca > .004f && clockText.isNotEmpty()) {
@@ -367,10 +378,13 @@ class Scene(c: Context) {
             // on the way out it makes room for what comes there, and never shows up behind the button that leaves
             val room = if (resting) 1 - fx else if (fx > .01f) 0f else 1 - soft(0f, .35f, max(aGo.v, aSet.v))
             say(x, Face.clock(clockAt()), 240f, 70f, 30f, f500, c, ta * room * .95f, sh)
-            if (fx > .01f) pushed(x, pressed == Hit.TOP, 240f, 60f) {
-                cuts["top"]?.let { glass(x, it, ink, ta * fx) }
-                f.done?.let { say(x, if (it.warm) f.say("fix") else "${f.say("fix")} ${it.number}", 240f, 70f, 31f, f600, Color.WHITE, ta * fx) }
-            }
+            // as quiet as the time it gives way to; the whole top of the screen is its button
+            if (fx > .01f) f.done?.let { d -> pushed(x, pressed == Hit.TOP, 240f, 60f) {
+                val t = if (d.warm) f.say("fix") else "${f.say("fix")} ${d.number}"
+                val w = paint(30f, f500, c, 1f, Paint.Align.LEFT, false).measureText(t)
+                back(x, 240 - w / 2 - 8, 60f, c, ta * fx * .95f)
+                say(x, t, 240 - w / 2 + 14, 70f, 30f, f500, c, ta * fx * .95f, sh, Paint.Align.LEFT)
+            } }
         }
         // one button comes apart into two, and closes again
         if (f.kind == Kind.NONE || f.kind == Kind.SAVED) {
@@ -484,6 +498,9 @@ class Scene(c: Context) {
         private const val A1 = 115.7f
         private const val TALLEST = 176f
         private const val PAD = 8f
+        /** So long after Done he sees a wrong number; the top goes on working after that. */
+        private const val FIX_SEC = 8f
+        private const val BEAT_SEC = 15f
         const val OVER_SEC = 180f
         private const val SETTLED_SEC = .8f
         private const val INK = 0xFF14244A.toInt()

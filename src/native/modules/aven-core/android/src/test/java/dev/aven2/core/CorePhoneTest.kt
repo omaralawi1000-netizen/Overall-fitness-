@@ -1203,11 +1203,15 @@ class CorePhoneTest {
     assertNotNull("not taken for a forgotten one", Core.open(app))
   }
 
-  @Test fun `a workout wholly in history is let go, all but its last number`() {
+  @Test fun `a workout wholly in history is let go after some more, all but its last number`() {
     adopt(); val s = service(); tap(shown()!!, "Done")
     call("tell", JSONObject().put("requestId", "f").put("command", "workout.finish").put("source", "screen").put("workoutId", "w1").put("forRev", 2).put("params", JSONObject().put("how", "closed")))
     adopt("w2"); tap(shown()!!, "Done")
     call("recorded", JSONObject().put("workoutId", "w2").put("through", 2)); call("recorded", JSONObject().put("workoutId", "w1").put("through", 3))
+    assertEquals("the watch may still take a Done back", 3, Core.store(app).lines("w1").length())
+    val db = Core.store(app).writableDatabase
+    for (i in 1..500) db.execSQL("INSERT INTO lines(workout_id, seq, line, recorded) VALUES('later', $i, '{}', 1)")
+    Core.store(app).tidy("w2", Core.wall())
     assertEquals(1, Core.store(app).lines("w1").length()); assertEquals(3L, Core.store(app).lastSeq("w1")); assertEquals("the running one is kept whole", 2, Core.store(app).lines("w2").length())
     // Undo of the finish: the same workout again, its numbers never used twice
     call("tell", JSONObject().put("requestId", "g").put("command", "workout.finish").put("source", "screen").put("workoutId", "w2").put("forRev", 2).put("params", JSONObject().put("how", "closed")))

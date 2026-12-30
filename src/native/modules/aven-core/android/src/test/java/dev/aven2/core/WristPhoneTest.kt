@@ -95,9 +95,26 @@ class WristPhoneTest {
   @Test fun `a note the workout has moved past does nothing, and is still marked read`() {
     adopt(); pass(20_000); tell("set.done", JSONObject().put("setId", "s1")); pass(130_000); tell("set.done", JSONObject().put("setId", "s2"))
     val rest = ends(); val rev = state().getLong("rev")
-    watch(note("n1", "rest.skip", restOf = "s1"), setDone("n2", "s1"), note("n3", "undo.last", undoes = "s1"), note("n4", "set.done", params = JSONObject().put("setId", "s3")).put("workoutId", "old"))
+    watch(note("n1", "rest.skip", restOf = "s1"), note("n3", "undo.last", at = Core.wall() - 160_000, undoes = "s1"), note("n4", "set.done", params = JSONObject().put("setId", "s3")).put("workoutId", "old"))
     assertEquals(listOf("s1", "s2"), done()); assertEquals(rest, ends()); assertEquals(rev, state().getLong("rev"))
-    assertEquals(listOf("n1", "n2", "n3", "n4"), read())
+    assertEquals(listOf("n1", "n3", "n4"), read())
+    // the same letter again, now that the workout has moved on: still nothing
+    tell("undo.last"); val again = state().toString(); watch(note("n1", "rest.skip", restOf = "s1")); assertEquals(again, state().toString())
+  }
+
+  @Test fun `taken back on the watch, though the phone has moved on, only that set goes, and its rest`() {
+    adopt(); pass(20_000); watch(shown(setDone("n1", "s1"))); val mine = Core.wall(); pass(30_000)
+    tell("set.done", JSONObject().put("setId", "s2")); val rest = ends()
+    watch(note("n2", "undo.last", mine + 5_000, undoes = "s1")); assertEquals(listOf("s2"), done()); assertEquals(rest, ends()); inOrder()
+    pass(5_000); watch(shown(setDone("n3", "s1"), 82.5)); assertEquals(listOf("s1", "s2"), done()); inOrder()
+    watch(note("n4", "undo.last", mine + 6_000, undoes = "s1")); assertEquals("he did it again after that", listOf("s1", "s2"), done())
+  }
+
+  @Test fun `the watch's letter that came while Aven was stopped is read when it opens, and says nothing about the buzzing`() {
+    adopt(); val t = Core.wall(); pass(60_000)
+    Wrist.fetch = { c -> Wrist.read(c, JSONObject().put("notes", JSONArray().put(shown(setDone("n1", "s1", t + 30_000)))).put("hears", JSONObject().put("ends", t + 150_000).put("at", t)), old = true) }
+    try { Core.repair(app, "test"); settle() } finally { Wrist.fetch = null }
+    assertEquals(listOf("s1"), done()); assertFalse(Wrist.hears(app, state(), Wrist.ALMOST))
   }
 
   @Test fun `the phone keeps still for a rest the watch has said it has, and not when it went quiet`() {
@@ -126,7 +143,9 @@ class WristPhoneTest {
     assertEquals(listOf("s1", "s2"), done()); assertEquals("finished", state().getString("status")); assertEquals(listOf("s1" to 80.0, "s2" to 82.5), logged()); inOrder()
     assertEquals(t + 200_000.0, Rules.num(Rules.setsOf(state())[1].getJSONObject("done").get("atWall"))!!, 0.0)
     assertEquals(listOf("n1", "n2", "n3", "n4"), read())
-    val n = lines().size; watch(shown(setDone("n1", "s1", t + 30_000)), shown(setDone("n5", "s1", t + 31_000))); assertEquals("once is once", n, lines().size)
+    val n = lines().size; watch(shown(setDone("n1", "s1", t + 30_000))); assertEquals("once is once", n, lines().size)
+    watch(shown(setDone("n5", "s1", t + 31_000), 70.0)); assertEquals("pressed again for the same set: history says whether it still has it", n + 1, lines().size)
+    assertEquals(80.0, Rules.num(Rules.setsOf(state())[0].getJSONObject("done").get("kg"))!!, 0.0)
   }
 
   @Test fun `another workout has begun, the sets go into the one they were done in`() {
@@ -137,7 +156,8 @@ class WristPhoneTest {
     assertEquals("the new one is left alone", before, state().toString())
     assertEquals(listOf("s1" to 80.0, "s2" to 80.0, "s2" to 75.0), logged()); inOrder()
     val undo = lines().single { it.getString("command") == "undo.last" }.getJSONObject("effect"); assertEquals(lines().filter { it.getJSONObject("effect").optString("setId") == "s2" }[0].getLong("seq"), undo.getLong("undoes"))
-    watch(shown(setDone("n9", "s1", t)).put("workoutId", "never-here")); assertTrue(lines("never-here").isEmpty()); assertEquals(listOf("n9"), read())
+    watch(shown(setDone("n9", "s1", t)).put("workoutId", "never-here")); assertEquals("Aven's own part lost it, history may not have", listOf("s1" to 80.0), logged("never-here")); assertTrue(lines("never-here")[0].getLong("seq") > 1_000_000_000); assertEquals(listOf("n9"), read())
+    watch(shown(setDone("n10", "p1", t)).put("workoutId", "pretend")); assertTrue("the test's own workout never comes near his log", lines("pretend").isEmpty())
   }
 
   @Test fun `done in another order on the phone, or the exercise swapped there, it still counts, and the rest that runs goes on`() {

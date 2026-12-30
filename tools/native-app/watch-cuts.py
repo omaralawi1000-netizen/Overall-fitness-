@@ -14,7 +14,6 @@ def path(name, g):
     print(name, 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in g.simplify(.08).exterior.coords) + 'Z')
 
 
-path('top', soft(Point(240, 240).buffer(222, quad_segs=96) & box(0, 0, 480, 98), 30))
 for i in range(STEPS + 1):
     h = i / STEPS
     whole = soft(DISC & box(0, 366 - 7 * h, 480, 480), 30)

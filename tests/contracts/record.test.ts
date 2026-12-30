@@ -49,14 +49,15 @@ describe('recording the journal into history', () => {
     expect(await lastRecorded(e, lines)).toBe(lines.length);
   });
 
-  it('sets the watch brings late land in their own workout, finished or forgotten, and not in one thrown away', async () => {
+  it('sets the watch brings late land in their own workout, finished, forgotten or thrown away while empty, and not in one he threw away with sets in it', async () => {
     const t0 = file.defaults.atWall as number, line = (seq: number, command: string, sec: number, effect: object) => ({ kind: 'aven.journal-line', format: 2, workoutId: 'w1', seq, rev: seq, requestId: `n${seq}`, source: 'watch',
       command, atWall: t0 + sec * 1000, atMono: 0, effect }) as unknown as JournalLine;
     const did = (seq: number, setId: string, sec: number, kg: number) => line(seq, 'set.done', sec, { setId, exerciseId: 'bench-press', logged: { kg, reps: 8, atWall: t0 + sec * 1000 } });
-    const run = async (how: string | null, late: JournalLine[]) => {
+    const run = async (how: string | null, late: JournalLine[], before = false) => {
       const e = await eng(), core = new ReferenceCore();
       core.handle(req(file.start));
-      if (how) core.handle(req({ requestId: 'f', command: 'workout.finish', forRev: 1, params: { how }, atWall: t0 + 900_000, atMono: file.defaults.atMono + 900_000 }));
+      if (before) core.handle(req({ requestId: 'b', command: 'set.done', forRev: 1, params: { setId: 's2' }, atWall: t0 + 30_000, atMono: file.defaults.atMono + 30_000 }));
+      if (how) core.handle(req({ requestId: 'f', command: 'workout.finish', forRev: core.state!.rev, params: { how }, atWall: t0 + 900_000, atMono: file.defaults.atMono + 900_000 }));
       await recordJournal(e, core.lines, { tz: TZ });
       const all = late.map((l, i) => ({ ...l, seq: core.lines.length + 1 + i }));
       expect(await recordJournal(e, all, { tz: TZ, after: recordedBefore(all) })).toEqual({ w1: { through: core.lines.length + late.length } });
@@ -73,8 +74,11 @@ describe('recording the journal into history', () => {
     // left open and forgotten here, while he trained on with the watch and finished there
     const left = await run(null, [did(0, 's1', 9_000, 60), line(0, 'workout.finish', 9_300, { rest: null, ended: 'finished', end: 'now' })]);
     expect(left.get<'session'>('w1')).toMatchObject({ state: 'finished' }); expect(sets(left)[0].done).toMatchObject({ kg: 60 });
-    const gone = await run('discarded', [did(0, 's1', 60, 60)]);
-    expect(gone.all('set').filter((s) => s.done)).toEqual([]);
+    // Finish with nothing in it throws it away: with the set that comes, it is a workout after all
+    const back = await run('discarded', [did(0, 's1', 60, 60)]);
+    expect(back.get<'session'>('w1')).toMatchObject({ state: 'finished', endedAt: t0 + 60_000 }); expect(sets(back)[0].done).toMatchObject({ kg: 60 });
+    const gone = await run('discarded', [did(0, 's1', 60, 60)], true);
+    expect(gone.get<'session'>('w1')).toMatchObject({ state: 'discarded' }); expect(sets(gone)[0].done).toBeUndefined();
   });
 
   it('keeps the rest he really took, whichever device ended it', async () => {
