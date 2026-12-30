@@ -169,4 +169,16 @@ class WristPhoneTest {
     assertEquals("the phone's set is another exercise now: history puts them apart", listOf("s1", "s2"), done()); assertEquals("dumbbell-press", lines().last().getJSONObject("effect").getString("exerciseId")); assertEquals(rest, ends())
     tell("set.done", JSONObject().put("setId", "s3")); inOrder()
   }
+
+  @Test fun `the same letter read again eight days later says nothing new`() {
+    adopt(); val t = Core.wall(); pass(400_000)
+    val letter = arrayOf(shown(setDone("n1", "s1", t + 30_000)), shown(setDone("n2", "s2", t + 200_000)))
+    watch(*letter); tell("workout.finish")
+    provider.call("recorded", JSONObject().put("workoutId", "w1").put("through", 99).toString(), null)
+    val n = lines().size
+    pass(8 * 86_400_000L)
+    provider.call("recorded", JSONObject().put("workoutId", "w1").put("through", 99).toString(), null)
+    Wrist.read(app, JSONObject().put("notes", JSONArray(letter.toList())).put("hears", JSONObject.NULL), old = true); settle()
+    assertEquals("nothing new", n, lines().size)
+  }
 }

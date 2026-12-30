@@ -51,9 +51,11 @@ object Wrist {
     val s = Core.store(context)
     if (!old) letter.optJSONObject("hears")?.let { h -> s.setMeta(HEARS, JSONObject().put("ends", h.opt("ends")).put("at", Core.wall()).toString()) } ?: s.setMeta(HEARS, null)
     val notes = letter.optJSONArray("notes") ?: JSONArray()
+    // the letter that lies there is read again each time Aven starts, also when its answers were let go of after a week
+    val before = JSONArray(s.meta(READ) ?: "[]").let { a -> (0 until a.length()).map { a.getString(it) } }
     val ids = (0 until notes.length()).mapNotNull { notes.optJSONObject(it) }.map { note ->
       val id = note.optString("id")
-      if (id.isNotEmpty() && s.answer(id) == null) {
+      if (id.isNotEmpty() && id !in before && s.answer(id) == null) {
         Core.checkClock(context)
         val q = FromWrist.request(s.state(), note, Core.wall().toDouble(), (Core.wall() - Core.mono()).toDouble(), Core.boot(context))
         val answer = if (q != null && FromWrist.fits(s.state(), note) && Rules.decide(s.state(), q) is Rules.Decision.Accepted) Core.handle(context, q) else Core.late(context, note)
