@@ -386,12 +386,13 @@ cost (9), a memory per exercise (13), real place and weather (18), full Danish w
     it gets the full rest), and a drop set marked as one, so next time its lighter part isn't planned as an
     ordinary set. A failed set needs no mark: fewer reps already say it.
     **New, Omar, 30 December, not to build yet: an "overtimer".** "We should not maybe implement it now, but a variation. I don't know how it's going to be simply most effective."
-    - *There already:* when a rest is over the phone's live bar counts up how long he is over, and he is asked at two and at five minutes (`docs/workout.md`, "Still talking"). The watch plan counts up too (`docs/watch.md` on the watch branch), so both should show it one way; the watch has room for the time only, no word beside it. Nothing is added up or kept.
+    - *There already:* when a rest is over the phone's live bar counts up how long he is over, and he is asked at two and at five minutes (`docs/workout.md`, "Still talking"). The watch plan counts up too (`docs/watch.md` on the watch branch), so both should show it one way; the watch has room for the time only, no word beside it.
+      The time of every Done is saved with its set and each exercise has its planned rest, so the time between sets can already be read back; nothing adds it up, and the time he adds himself (+30, +2 min) isn't kept.
     - *The simplest version (Claude's proposal, not his decision):* the rest's clock turns into "+0:45" on the phone, the locked phone and the watch, no new screen and no extra buzz, and the workout's
       ending says once how many minutes went to extra rest.
     - *To solve first:* Aven hears Done, not the moment he starts lifting, so the set itself would count as over. The watch design has a Start button; on the phone the usual length of a set has to come off.
       "+2 min" because the machine is taken is a rest he chose, not over. A workout left lying (paused, no sign of him) doesn't count.
-    - *The Coach notices it by itself* (Omar, the same evening: "you also take that into account, and the coach notices that too"). So the real rest is saved with each set, on the phone and from the watch,
+    - *The Coach notices it by itself* (Omar, the same evening: "you also take that into account, and the coach notices that too"). So the real rest belongs with each set, from the phone and the watch alike,
       and the Coach can use it: more reps after a much longer rest aren't plain progress; a lift he goes over on every time has its rest set too short, so it offers a longer one; a workout
       that ran long because of talking is said once, in the ending or when he asks, never as a telling-off after each set.
 13. **Each exercise has its own page and memory** (Claude, eyes). Tap the name: the last times with dates, am I getting
