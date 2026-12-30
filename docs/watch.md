@@ -31,6 +31,11 @@ The phone's floor, tall digits and white button. Dark floor = rest. The sun come
 | Gloves, sleeve | Not solved by the picture. The buzz works; a double pinch may be the answer if Samsung lets apps use it (confirmed on Pixel, not on Samsung) |
 | 15 % battery | Pulse and the always-on screen go off. Timer, buzz and Done stay |
 
+### More native? (Omar asked 30 Dec: "Should we make it look like more native? Or what do you think?")
+PROPOSED, picture 5, no answer yet. Claude's pick: the more native one. Black behind the set and the rest, flat dark second button, the clock on top, a thicker ring in the floor's own sunlight. Aven's tall digits and white button stay. The floor lights up only at Go, for about three seconds, then black with a full ring, so a late glance still says Go. Swipe back leaves the screen without ending the workout; the ring's edge scrolls numbers.
+- **For black:** Google asks for it in every watch app ([rule WO-V13](https://developer.android.com/docs/quality-guidelines/wear-app-quality)), and breaking a rule can stop the app in the Play Store. It also uses less battery and hides the edge of the glass. No good reason against it found.
+- **The floor at Go bends that rule.** Fine on his own watch. If friends get it through the Play Store it may be refused; then the full ring alone does the job.
+
 ## Pulse
 Shown small and saved with each set. **It never changes the rest by itself.** After a couple of weeks of real workouts, check whether a high pulse at the start of a set goes with fewer reps. Only then may it advise. The studies disagree: rest by pulse gave more reps than a fixed minute, but those men also rested longer; a fixed three minutes beat pulse in another.
 
