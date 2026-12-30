@@ -6,13 +6,21 @@
  */
 import { diffDays } from '../engine/time';
 import type { Practice } from '../progress/read';
-import { low, NUMBERS, num, weekday, type Day, type Session } from './today';
+import { cap, clockAt, low, NUMBERS, num, weekday, type Day, type Session } from './today';
 import { slotOf, type Slot } from './usual';
 
 export const turn = <T>(n: number, xs: T[]): T => xs[n % xs.length];
 export const dayNumber = (d: Day) => diffDays(d.key, '2020-01-01');
 const word = (d: Day, n: number) => low(NUMBERS[d.lang][n] ?? String(n));
 export const slotName = (d: Day, s: Slot) => d.L({ breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' }, { breakfast: 'Morgenmad', lunch: 'Frokost', dinner: 'Aftensmad', snack: 'Snack' })[s];
+/** The training of today in one line; and when its usual time is long gone. */
+export const isToday = (d: Day, s: Session, running = false) => (s.timed && !running ? d.L(`${cap(s.text)} is at ${clockAt(s.at)}.`, `${cap(s.text)} er kl. ${clockAt(s.at)}.`) : d.L(`Today is ${s.text}.`, `I dag er det ${s.text}.`));
+export const stillTime = (d: Day, s: Session) => d.L(`There’s still time for ${s.text}.`, `Der er stadig tid til ${s.text}.`);
+/** The meal that comes before a training: with its hour, where it has one and there is room, and without. */
+export const mealFirst = (d: Day, m: Slot, s: Session): string[] => {
+  const eat = d.L(`Have ${low(slotName(d, m))} and you’re ready for ${s.text}`, `Spis ${low(slotName(d, m))}, så er du klar til ${s.text}`);
+  return [s.timed && d.real < s.at ? `${eat} ${d.L('at', 'kl.')} ${clockAt(s.at)}.` : '', `${eat}.`];
+};
 const theMeal = (d: Day, s: Slot) => d.L(slotName(d, s), { breakfast: 'Morgenmaden', lunch: 'Frokosten', dinner: 'Aftensmaden', snack: 'Snacks' }[s]);
 
 /** This near the goal it is reached for all that matters: 1 g to go never sounds like a miss. */

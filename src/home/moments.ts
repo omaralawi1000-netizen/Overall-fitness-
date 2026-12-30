@@ -15,7 +15,7 @@ import { elapsedMs, forgotten, openDrafts } from '../engine/workout';
 import { loggedName } from '../food/library';
 import { standout } from '../progress/lifts';
 import { nextBare, nextUp } from './running';
-import { activityOf, afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, lunchThenDinner, NEAR_NIGHT, proteinMet, slotName, turn, usualNight } from './say';
+import { activityOf, afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, isToday, lunchThenDinner, mealFirst, NEAR_NIGHT, proteinMet, slotName, stillTime, turn, usualNight } from './say';
 import { LATE, waitsToday, cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, minutesTo, nameless, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
 import { slotOf, steadySlots, usualPractice, type Slot } from './usual';
 
@@ -284,11 +284,11 @@ export function moments(d: Day): { list: Moment[]; now: number } {
 
   // the training today in a few words, for the other moments
   const main = running ?? waiting, sick = plan.pause;
-  const todaySay = sick ? pauseSay(d, sick) : main ? (main.timed && !running ? L(`${cap(main.text)} is at ${clockAt(main.at)}.`, `${cap(main.text)} er kl. ${clockAt(main.at)}.`) : L(`Today is ${main.text}.`, `I dag er det ${main.text}.`))
+  const todaySay = sick ? pauseSay(d, sick) : main ? isToday(d, main, !!running)
     : plan.free === 'rest' ? L('A rest day today.', 'Hviledag i dag.') : '';
 
   // its usual time is long gone: it can still be done, it isn't what comes next
-  const stillSay = waiting && !running && !waiting.timed && d.real > waiting.end ? L(`There’s still time for ${waiting.text}.`, `Der er stadig tid til ${waiting.text}.`) : '';
+  const stillSay = waiting && !running && !waiting.timed && d.real > waiting.end ? stillTime(d, waiting) : '';
 
   const morning = (): Omit<Moment, 'at' | 'key'> => {
     const k = rel('morning'), ln = d.sleep.lastNight, normal = d.sleep.normal, tracked = d.nights.some((x) => x.day > addDays(d.key, -14));
@@ -312,7 +312,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
     const ask = d.fed && !here.length ? next(at(s)) : k > 0 ? mealRow(s, true) : here.length ? (k < 0 ? mealRow(s) : next(at(s))) : mealRow(s);
     const beforeTraining = main && !running && main.at > spot.at && main.at - spot.at < 8 ? main : undefined, ready = beforeTraining?.text;
     const fuel = !beforeTraining || s === 'dinner' ? [] : k > 0 ? [beforeTraining.timed ? L(`Lunch sets you up for ${ready} at ${clockAt(beforeTraining.at)}.`, `Frokosten gør dig klar til ${ready} kl. ${clockAt(beforeTraining.at)}.`) : '', L(`Lunch sets you up for ${ready}.`, `Frokosten gør dig klar til ${ready}.`)]
-      : [beforeTraining.timed ? L(`Have lunch and you’re ready for ${ready} at ${clockAt(beforeTraining.at)}.`, `Spis frokost, så er du klar til ${ready} kl. ${clockAt(beforeTraining.at)}.`) : '', L(`Have lunch and you’re ready for ${ready}.`, `Spis frokost, så er du klar til ${ready}.`)];
+      : mealFirst(d, s, beforeTraining);
     // someone who doesn't log food isn't told off for it
     if (!d.logsFood) return { ...(d.goal ? { n: num(d, d.goal), u: 'g', l: L('protein\nto reach today', 'protein\nat nå i dag') } : { n: '', u: '', l: '' }), say: [...(k < 0 ? [] : fuel).filter(Boolean), L(`Log ${name.toLowerCase()} and your protein counts here.`, `Log ${name.toLowerCase()}, så tæller dit protein her.`)], pill: mealRow(s) };
     // meals they always log that aren't there yet: then what is left isn't known either

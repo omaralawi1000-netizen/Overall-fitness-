@@ -100,7 +100,8 @@ What it does not need to copy: the five moments, the swipe through the day, the 
 - Pill: 14 from both sides, 64 high, corners 32, 12 above the bar. Its button is 50 high, at least 84 wide.
 - Bar: 14 from the left, 60 high, 14 above the bottom inset, four tabs with icon and word (Home, Train, Food, Health).
   Coach: its own 60 circle, 14 from the right, 10 from the bar.
-- Five small dots over the pill are the day's moments; the chosen one is a short bar.
+- Five small dots over the pill are the day's moments; the chosen one is a short bar. They are there only while he goes
+  through the day or stands at another moment than now (30 Dec: the picture he said yes to has none).
 - The number's left edge is 24. Its base line belongs to each place (0.7).
 
 ### 0.6 Motion

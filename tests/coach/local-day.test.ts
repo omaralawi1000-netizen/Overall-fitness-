@@ -125,11 +125,14 @@ it('Android’s question about notifications comes before the answer', async () 
 });
 it('a time that can be two things is asked about, and the answer finishes it', async () => {
   const t = await talk({ now: at('2026-12-22', '06:30') });
-  expect((await t.say('remind me to call mum at 8')).text).toBe('Do you mean 08:00 or 20:00?');
-  expect((await t.say('20')).did).toEqual(['Reminder: call mum, today at 20:00']);
+  expect((await t.say('remind me to call mum tomorrow at 8')).text).toBe('Do you mean 08:00 or 20:00?');
+  expect((await t.say('20')).did).toEqual(['Reminder: call mum, tomorrow at 20:00']);
   const d = await talk({ lang: 'da', now: at('2026-12-22', '06:30') });
-  expect((await d.say('mind mig om at ringe til mor kl. 8')).text).toBe('Mener du 08:00 eller 20:00?');
-  expect((await d.say('om aftenen kl. 8')).did).toEqual(['Påmindelse: ringe til mor, i dag kl. 20:00']);
+  expect((await d.say('mind mig om at ringe til mor i morgen kl. 8')).text).toBe('Mener du 08:00 eller 20:00?');
+  expect((await d.say('om aftenen kl. 8')).did).toEqual(['Påmindelse: ringe til mor, i morgen kl. 20:00']);
+  // with no day it is the next one that comes, and the answer says which
+  const n = await talk({ now: at('2026-12-22', '22:35') });
+  expect((await n.say('remind me to take creatine at 6:30')).did).toEqual(['Reminder: take creatine, tomorrow at 06:30']);
 });
 
 // The OnePlus, 29 Dec: "delete it" took back the change and not the reminder, and older ones could not be reached without a key

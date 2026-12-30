@@ -62,7 +62,7 @@ describe('reminders', () => {
   });
   it('a time with two meanings is asked about, one that has passed too, and none', async () => {
     const d = await desk(undefined, { now: at(TUE, '06:00') });
-    expect(await d.run('remind', 'call the bank', '8', '')).toMatch(/NOT POSSIBLE: that can be today at 08:00 or today at 20:00/u);
+    expect(await d.run('remind', 'call the bank', '8', 'tomorrow')).toMatch(/NOT POSSIBLE: that can be tomorrow at 08:00 or tomorrow at 20:00/u);
     expect(await d.run('remind', 'call the bank', '05:00', 'today')).toMatch(/passed/u);
     expect(await d.run('remind', 'call the bank', '', 'tomorrow')).toMatch(/said no time/u);
     expect(d.desk().steps()).toHaveLength(0);

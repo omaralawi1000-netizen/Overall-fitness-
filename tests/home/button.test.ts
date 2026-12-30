@@ -45,6 +45,24 @@ describe('the button', () => {
   });
 });
 
+describe('the words over it', () => {
+  const shown = (records: AnyRecord[], h: number, m: number, lang: Lang = 'en') => { const d = read(records, at(17, h, m), lang), x = holdButton(withButton(homeOf(d), d), d, undefined, { fresh: true, may: false }).day.moments; return x[homeOf(d).now]; };
+  const line = (...a: Parameters<typeof shown>) => { const m = shown(...a); return `${m.say[0]} ${words(m.pill)}`; };
+  it('say the same as the button about what comes next', () => {
+    const fresh = [settings(), pull, push, plan()];
+    expect([line(fresh, 11, 21), line(fresh, 11, 40), line(fresh, 13, 10), line(fresh, 17, 40)]).toEqual(['Today is Pull. Pull Start', 'Have lunch and you’re ready for Pull. Lunch Log', 'Today is Pull. Pull Start', 'There’s still time for Pull. Pull Start']);
+    expect(line(fresh, 11, 21, 'da')).toBe('I dag er det Pull. Pull Start');
+    // lunch is still due when the hour of the training has come
+    expect(line(full, 14, 0)).toBe('Have lunch and you’re ready for Pull. Chicken and rice Log');
+    const evening = [...full.filter((x) => x.id !== 'plan'), plan({ weekly: { 6: 'r-push' }, extras: [{ id: 'x1', date: '2026-12-17', routineId: 'r-pull', time: '19:30' }] })];
+    expect([line(evening, 18, 20), line(evening, 18, 20, 'da')]).toEqual(['Have dinner and you’re ready for Pull at 19:30. Beef and potatoes Log', 'Spis aftensmad, så er du klar til Pull kl. 19:30. Beef and potatoes Log']);
+  });
+  it('are the Coach’s own where it wrote them', () => {
+    const d = read([settings(), pull, push, plan()], at(17, 11, 21)), h = withButton(homeOf(d), d), own = { ...h, moments: h.moments.map((m, i) => (i === h.now ? { ...m, say: ['Legs can wait.'], coach: true as const } : m)) };
+    expect(holdButton(own, d, undefined, { fresh: true, may: false }).day.moments[h.now].say).toEqual(['Legs can wait.']);
+  });
+});
+
 describe('while they look', () => {
   const look = (records: AnyRecord[], h: number, m: number, was: Stood | undefined, o = { fresh: false, may: false }) => { const d = read(records, at(17, h, m)), x = holdButton(withButton(homeOf(d), d), d, was, o); return { ...x, pill: x.day.moments[x.day.now].pill }; };
   const open = { fresh: true, may: false }, eaten = food(17, 12, 0, 'lunch', 'Chicken and rice', 54);

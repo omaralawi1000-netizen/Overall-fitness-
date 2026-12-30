@@ -48,8 +48,12 @@ Omar, 29 Dec: "Why is it not so many words? Is it capped to this many words?", t
 
 ## The button above the bar
 Omar, 30 Dec: "The thing there where it says set alarm or log food or something, is it always permanent there? … what should we do with it?" The rule was the coordinator's choice; it stood in the picture he said yes to. Built for the new Home in `src/home/button.ts`, tried hour by hour in `tests/home/button.test.ts`:
-- **It shows only when there is one clear thing to do now.** Otherwise the bottom is calm: the dots sink to the bar and nothing stands there. Food can always be logged from Food and from the Coach.
+- **It shows only when there is one clear thing to do now.** Otherwise the bottom is calm and nothing stands there. The five dots come only while he swipes through the day. Food can always be logged from Food and from the Coach.
 - **It is chosen when he opens Home and stays while he looks,** also past the hour. Only his own tap changes it: then it says it is done and gives Undo, and it is gone the next time he opens.
+
+- **The words agree with it** (`agree` in `button.ts`, 30 Dec): the test phone read "Have lunch and you're ready for Pull" over a button that said Start. The button has the last word, because it goes by his own hours and stands still while he looks:
+  over Start the words are about the training, over a meal's Log before a training they say that meal comes first. What the Coach wrote is never changed.
+- **With a workout running, the whole row opens it,** not only its button. A swipe up still brings the widgets.
 
 | When | The button |
 |---|---|

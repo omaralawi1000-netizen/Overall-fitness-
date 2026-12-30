@@ -54,6 +54,8 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
   /** It has stood there long enough to be the one he means: words that have just changed under his finger start nothing. */
   val sure get() = settles <= 0f
   private var settles = 0f
+  /** A workout under way has the pill: all of it opens that workout, not only its button. */
+  val runs get() = told?.let { it.run != null && cur == it.now } == true
   /** Which widget that button is about, or which of the small pop-ups (src/home/small.ts), when one of those does what it says. */
   val sets get() = told?.pill(cur)?.sets ?: ""
   /** Which one its words open. */
@@ -141,12 +143,12 @@ class HomeWords(private val kit: Kit, private val stage: HomeStage, private val 
     override fun draw(pen: Pen) { pen.day = if (dark) 1f else 0f; w?.let { pen.put(it, 0f, 0f, Tone.PLACE, halo = if (dark) 0f else 10f) } }
   }
   private val daysOf = List(PastStand.MOST) { DayOf(it) }
-  /** The five moments of the day. */
+  /** The five moments of the day: only while he goes through them. At now there is nothing to choose, and nothing stands there. */
   private val dots = object : Piece() {
     private val c = FloatArray(5); private var white = false
     fun step(t: Told, dt: Float) {
       for (i in c.indices) { val s = stage.track.slot(i); val to = if (s == DayTrack.FAR) 0f else clamp(1 - abs(s - stage.track.pos.v)); c[i] = if (stage.former < 0 || abs(to - c[i]) < 0.004f) to else c[i] + (to - c[i]) * (1 - kotlin.math.exp(-dt / 0.09f)) }; white = !stage.bright || darkGround
-      x = f.w / 2 - 60; y = f.pillY - 31 + 64 * stage.sunk - max(f.pillY - stage.listTop, 0f); o = stage.words.v * (1 - (stage.flight?.near ?: 0f)) * widgets.free(f.pillY - 31, 36f, 340f) * (1 - sm(0.02f, 0.10f, stage.list.v)) * (1 - sm(0f, 0.08f, stage.pull.v)); shows(c[0], c[1], c[2], c[3], c[4], if (white) 1f else 0f, t.now.toFloat())
+      x = f.w / 2 - 60; y = f.pillY - 31 + 64 * stage.sunk - max(f.pillY - stage.listTop, 0f); val away = stage.track.slot(t.now).let { if (it == DayTrack.FAR) 1f else sm(0.02f, 0.30f, abs(it - stage.track.pos.v)) }; o = away * stage.words.v * (1 - (stage.flight?.near ?: 0f)) * widgets.free(f.pillY - 31, 36f, 340f) * (1 - sm(0.02f, 0.10f, stage.list.v)) * (1 - sm(0f, 0.08f, stage.pull.v)); shows(c[0], c[1], c[2], c[3], c[4], if (white) 1f else 0f, t.now.toFloat())
     }
     override fun draw(pen: Pen) { pen.day = if (white) 0f else 1f; for (i in c.indices) { val w = 6 + 12 * c[i]; pen.box(24f * i + 12 - w / 2, 15f, w, 6f, 3f, Tone.PLACE, mix(if (i <= (told?.now ?: 0)) 0.72f else 0.50f, 1f, c[i])) } }
   }

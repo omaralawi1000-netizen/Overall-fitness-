@@ -7,6 +7,7 @@ import { diffDays } from '../engine/time';
 import { occurrenceId } from '../engine/week';
 import type { HomeDay } from './home';
 import { alarmRow, mealAsk, nightOf, sessionRow, weighRow, type Pill, type Press } from './moments';
+import { isToday, mealFirst, stillTime } from './say';
 import { LATE, sessionsOf, type Day, type Session } from './today';
 import { slotOf, usualStart, type Slot } from './usual';
 
@@ -58,6 +59,20 @@ export function buttonNow(h: HomeDay, d: Day): Pill | null {
   // a dinner they always log, forgotten: once nothing else is left of the day
   return d.real >= 20 && d.real < 24 && !d.fed && d.mealTimes.dinner !== undefined && d.real >= d.mealTimes.dinner / 60 && !eaten(d, 'dinner') ? mealAsk(d, 'dinner') : null;
 }
+const session = (b: Press | undefined, d: Day) => (b?.act === 'start' ? sessionsOf(d).find((s) => !s.done && s.item?.routine?.id === b.routine) : undefined);
+/**
+ * The words say the same as the button about what comes next (Omar's test phone, 30 Dec 11:21: "Have lunch and you're ready
+ * for Pull" over a button that said Start). The button has the last word: it goes by his own hours, and it stands still while
+ * he looks. What the Coach wrote is left as it is.
+ */
+function agree(h: HomeDay, d: Day): HomeDay {
+  const m = h.moments[h.now], b = m?.pill?.b;
+  if (!b || m.coach || h.running) return h;
+  const starts = session(b, d), waits = m.key === 'training' && (b.act === 'log' || b.act === 'food') && b.day === d.key ? sessionsOf(d).find((s) => !s.done && s.item?.routine) : undefined;
+  const say = starts && (m.key === 'lunch' || m.key === 'dinner') && !eaten(d, m.key) ? [d.real > (starts.timed ? starts.at : starts.end) ? stillTime(d, starts) : isToday(d, starts)]
+    : waits && (b.act === 'log' || b.act === 'food') ? mealFirst(d, b.slot, waits).filter(Boolean) : undefined;
+  return say ? { ...h, moments: h.moments.map((x, i) => (i === h.now ? { ...x, say } : x)) } : h;
+}
 /** The day as the new home shows it: now's button is that one, or none. */
 export const withButton = (h: HomeDay, d: Day): HomeDay => put(h, buttonNow(h, d));
 const put = (h: HomeDay, pill: Pill | null): HomeDay => ({ ...h, moments: h.moments.map((m, i) => (i === h.now ? { ...m, pill } : m)) });
@@ -94,6 +109,6 @@ function nowOf(p: Pill, h: HomeDay, d: Day): Pill | null {
  */
 export function holdButton(h: HomeDay, d: Day, was: Stood | undefined, o: { fresh: boolean; may: boolean }): { day: HomeDay; stood: Stood } {
   const pill = h.moments[h.now]?.pill ?? null;
-  if (o.fresh || h.running || !was || was.day !== d.key || (!was.pill && o.may && pill && h.moments[h.now].coach)) return { day: h, stood: { day: d.key, pill } };
-  return { day: put(h, was.pill && (was.pill.b ? nowOf(was.pill, h, d) : was.pill)), stood: was };
+  if (o.fresh || h.running || !was || was.day !== d.key || (!was.pill && o.may && pill && h.moments[h.now].coach)) return { day: agree(h, d), stood: { day: d.key, pill } };
+  return { day: agree(put(h, was.pill && (was.pill.b ? nowOf(was.pill, h, d) : was.pill)), d), stood: was };
 }

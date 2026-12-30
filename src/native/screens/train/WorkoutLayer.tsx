@@ -401,7 +401,7 @@ export function WorkoutLayer() {
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }, room]} pointerEvents="none" />
       <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, frame]} pointerEvents="box-none">
-      <Animated.View pointerEvents={inPill && !expanded ? 'none' : 'auto'} importantForAccessibility={inPill && !expanded ? 'no-hide-descendants' : 'auto'}
+      <Animated.View pointerEvents={inPill && !expanded ? 'none' : 'auto'} importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
         style={[s.sheet, { height: H, backgroundColor: bar.bar.fill, boxShadow: `${bar.bar.edge}, ${bar.bar.shadow}` }, sheet]}>
         <Animated.View style={[StyleSheet.absoluteFill, picture]} pointerEvents="none">
         <Backdrop look={look} />

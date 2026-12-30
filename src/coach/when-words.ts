@@ -147,10 +147,12 @@ export function readWhen(said: string, day: string, o: Now, how: { wake?: true; 
   if (!how.exact && !days && base === wallDay && min < UP_FOR_PLANS && now < on(base, min)) return back(on(base, min), { took: true });
   const could = halves(min, how.exact ? UP_FOR_PLANS : UP), still = could.map((m) => (days ? first(days, m) : on(base, m))).filter((w) => w > now);
   if (still.length === 1) return back(still[0], { took: true });
-  if (still.length) return { either: still };
+  // the next one that can still come, at any hour: the answer says which, so a wrong guess shows (Omar's test phone, 30 Dec)
+  const nearest = !how.exact && !days && base === wallDay;
+  if (still.length) return nearest ? back(still[0], { took: true }) : { either: still };
   if (named && !weekday) return { why: 'passed' };
   const next = could.map((m) => on(addDays(base, weekday ? 7 : 1), m));
-  return next.length === 1 ? back(next[0], { took: true }) : { either: next };
+  return next.length === 1 || (nearest && !weekday) ? back(next[0], { took: true }) : { either: next };
 }
 
 /** "18:30 to 20:00", "6 to 7:30", "at 18:30 for 2 hours": from and to, on one day; the end only when he said it. */

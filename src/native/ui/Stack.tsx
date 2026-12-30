@@ -34,12 +34,14 @@ export function Stack({ base }: { base: ReactNode }) {
   const [going, setGoing] = useState<number[]>([]);
   const top = [...stack].reverse().find((p) => !going.includes(p.id)) ?? stack.at(-1);
   const under = (i: number) => { const above = i + 1 < stack.length ? offsets[stack[i + 1].id] : undefined; return above; };
+  // what lies under a page that stays isn't read out by the screen reader
+  const covered = (i: number) => stack.some((p, k) => k >= i && !going.includes(p.id));
   return (
     <View style={{ flex: 1 }}>
-      <Under x={stack.length ? offsets[stack[0].id] : undefined} width={width}>{base}</Under>
+      <Under covered={covered(0)} x={stack.length ? offsets[stack[0].id] : undefined} width={width}>{base}</Under>
       {stack.map((p, i) => (
         <Page key={p.id} id={p.id} first={i === 0} width={width} top={p === top} going={going.includes(p.id)} onGoing={() => setGoing((g) => [...g.filter((x) => stack.some((q) => q.id === x)), p.id])} onOffset={(x) => setOffsets((o) => (o[p.id] === x ? o : { ...o, [p.id]: x }))}>
-          <Under x={under(i)} width={width}><Content page={p} /></Under>
+          <Under covered={covered(i + 1)} x={under(i)} width={width}><Content page={p} /></Under>
         </Page>
       ))}
     </View>
@@ -50,7 +52,7 @@ export function Stack({ base }: { base: ReactNode }) {
 const Content = memo(function Content({ page }: { page: Pushed }) { return <Soon>{page.render()}</Soon>; });
 
 /** A page with another pushed over it: slides left by a third of the way the top page has come in, under a light shade. */
-function Under({ x, width, children }: { x?: SharedValue<number>; width: number; children: ReactNode }) {
+function Under({ covered, x, width, children }: { covered: boolean; x?: SharedValue<number>; width: number; children: ReactNode }) {
   const move = useAnimatedStyle(() => {
     const p = x ? 1 - Math.min(1, Math.max(0, x.value / width)) : 0;
     return { transform: [{ translateX: -p * width * UNDER }] };
@@ -60,7 +62,7 @@ function Under({ x, width, children }: { x?: SharedValue<number>; width: number;
     return { opacity: p * 0.18 };
   });
   return (
-    <Animated.View style={[{ flex: 1 }, move]}>
+    <Animated.View importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={[{ flex: 1 }, move]}>
       {children}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, shade]} />
     </Animated.View>

@@ -22,7 +22,10 @@ describe('when something is to happen', () => {
     ['i morgen tidlig', '', '12-30T09:00'], ['kl. 8 i morgen tidlig', '', '12-30T08:00'], ['i aften', '', '12-29T19:00'], ['kl. 8 om aftenen', 'fredag', '01-01T20:00'], ['kl. 20', 'hver mandag', '01-04T20:00 [1]'], ['17.30', 'på torsdag', '12-31T17:30'], ['kl 18', 'den 5. januar', '01-05T18:00'], ['18:00', 'om 3 dage', '01-01T18:00'], ['kl. 7', 'hverdage', '12-30T07:00 or 12-29T19:00'], ['i overmorgen kl 10', '', '12-31T10:00 or 12-31T22:00'], ['klokken otte i aften', '', '12-29T20:00'],
   ])('da: %s | %s → %s', (time, day, want) => { expect(W(readWhen(time, day, da(NOON)))).toBe(want); });
   it('knows the hour it is', () => {
-    expect(W(readWhen('at 5', '', at('18:00')))).toBe('12-30T17:00'); expect(W(readWhen('at 8', '', at('06:00')))).toBe('12-29T08:00 or 12-29T20:00');
+    expect(W(readWhen('at 5', '', at('18:00')))).toBe('12-30T17:00'); expect(W(readWhen('at 8', '', at('06:00')))).toBe('12-29T08:00');
+    // the next one that can still come, at any hour, and never one that has passed (Omar's test phone, 30 Dec, at 22:35)
+    expect(['06:00', '08:10', '17:00', '18:45', '22:35', '23:59'].map((x) => W(readWhen('at 6:30', '', at(x))))).toEqual(['12-29T06:30', '12-29T18:30', '12-29T18:30', '12-30T06:30', '12-30T06:30', '12-30T06:30']);
+    expect(W(readWhen('at 6:30', '', at('00:20', '2026-12-30')))).toBe('12-30T06:30'); expect(W(readWhen('at 6:30', 'today', at('22:35')))).not.toContain(' or ');
     expect(W(readWhen('tonight', '', at('21:10')))).toBe('12-29T22:15'); expect(W(readWhen('at 7', 'tomorrow', at('12:00')))).toBe('12-30T07:00 or 12-30T19:00');
     // past midnight with a day that starts at 4: "tomorrow" is after the night
     expect(W(readWhen('8 am', 'tomorrow', { ...at('00:30', '2026-12-30'), today: '2026-12-29' }))).toBe('12-30T08:00');
