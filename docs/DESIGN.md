@@ -108,6 +108,9 @@ still not glass."
 - **Colour:** no tint of its own. Saturation 1.24 by day, 1.26 at night, with some of the sky's light. By day it lifts what is dark
   to 45 % so dark words stay easy to read; over dark or brown ground (dunes, steam vent, forest, cliffs, glacier) to 53 to 60 %,
   and over brown with little of the sky's blue. At night it holds what is bright to 82 %.
+- **Under a pop-up** a button stays whole glass, only its lit edge and its words get dimmer. The round button a pop-up grew out
+  of is gone while it is open. When glass has to leave, its words go first, then the glass, then what lay under it.
+- **Over gold and warm brown ground by day** (barley, dunes, steam vent, beech forest) its light is cream or warm grey, never lilac.
 - **Edge:** 1.2 px, brightest at the top left, a little again at the bottom right. **Shadow:** 0 6 20, 28 % at night, 18 % by day,
   plus a tight one of 1 px. The shadow belongs to the button the whole way.
 - **It has its glass from its first moment to its last.** Fade the glass and the words side by side, never the button as a whole

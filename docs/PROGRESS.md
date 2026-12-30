@@ -15,6 +15,14 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: test 22, what was left after 21 (30 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+The OnePlus gave 21 an 8.8 and "yes once faults 1 and 2 are gone". Files: shared folder `aven2/whole-app-2026-12-24/test-22/` (README = before and now + what to run), source `make/src-30-test22.tgz`, check scripts `make/tools-22/`. Omar's link stays on test 18 until the OnePlus says yes. Sketch only, nothing in the live app.
+- Fixed: the glass stays whole behind an open pop-up; a round button is gone while its own pop-up is open; X, then another card right away counts; warm light in the bar over barley, dunes, steam vent and beech forest; a title read down goes before its glass and the names under it; X and profile change places without an empty button.
+- **Lesson:** glass that is half clear lets the sharp words under it through, and glass in a box that is half clear blurs nothing at all. So glass is never dimmed: only its lit edge and its words are.
+- Not solved: late frames in Breakfast and Heart. The page's own work is small and only three pieces of glass lie there, so it needs the phone.
+- Checked on a computer only, at 360x708: one whole workout (18 sets) and every screen without errors, Undo on Train.
+- Next: the OnePlus judges 22. After its yes, put it on the link, then the thrown page's bounce first.
+
 ## Session: test 21, buttons of real glass (30 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 Omar's two yeses of 30 Dec: the page runs on under the buttons ("this looks much better"), and the new glass of the buttons ("Yes, much better. Good job. Make sure it's everywhere, also in the coach."). Files: shared folder `aven2/whole-app-2026-12-24/test-21/` (README = before and now + what to run), source `make/src-30-test21.tgz`. Omar's link stays on test 18 until the OnePlus says yes. Sketch only, nothing in the live app.
 - The rules are in `docs/DESIGN.md` 0.4b, for the real app too. His words: `docs/taste-log.md`, 30 Dec.
