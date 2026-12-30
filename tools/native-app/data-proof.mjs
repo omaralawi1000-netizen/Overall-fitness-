@@ -551,7 +551,7 @@ function step(name, f) {
 const openApp = () => { sh(`am start -W -n ${PKG}/dev.aven2.app.MainActivity`); sleep(2500); };
 /** Back to a page with the tab bar, from wherever a step left the app. The page behind an open Coach or sheet is listed
  *  too, so its tabs count only once nothing on the screen can be closed. */
-function toTabs(tab, press = true) {
+function toTabs(tab) {
   openApp();
   for (let i = 0; i < 6; i++) {
     const all = nodes();
@@ -560,7 +560,7 @@ function toTabs(tab, press = true) {
     if (small) sh(`input tap ${small.x} ${small.y}`); else sh('input keyevent KEYCODE_BACK');
     sleep(1500);
   }
-  if (press) tap(tab);
+  tap(tab);
 }
 /** The phone's clock. Looked at again after a while: a phone just started can still take the time from the network. */
 function setClock(iso) {
@@ -1154,9 +1154,9 @@ function thursday() {
   // nothing is asked or paid. The new Home is the one whose words can be tapped; it is turned off again.
   step('the Coach writes Home: its page in Settings, its line on the new Home, why it says it, a no and taking it back', () => {
     // GitHub's build has none of the new Home's pictures: after 25 seconds it gives way to a still one with the same words, and those can be
-    // tapped. Home isn't pressed when it is Home already: that pulls the widgets out over the words.
-    const home = () => { toTabs('Home', false); sleep(45_000); };
-    const settings = () => { toTabs('Home', false); tap('You and settings'); tap(/^Settings/, { scroll: true, by: pickTop }); }, writes = /^The Coach writes Home/;
+    // tapped. Home is never pressed while it stands there: that pulls the widgets out over the words.
+    const home = () => { toTabs('Home'); sleep(45_000); }; // from a page of Settings
+    const settings = () => { tap('You and settings'); tap(/^Settings/, { scroll: true, by: pickTop }); }, writes = /^The Coach writes Home/;
     toTabs('Home');
     settings();
     tap(/^Try the new Home/, { scroll: true, by: pickTop });
@@ -1166,7 +1166,6 @@ function thursday() {
     tap(writes, { by: pickTop });
     const key = !!find(/^It needs your Claude key/, 10);
     picture('9b-coach-home-on');
-    toTabs('Home', false);
     const line = 'Push is done and you weigh {weight}. Rest well.', page = { from: '05:00', to: '04:00', until: '', line, brief: 'Every set you planned is in. Legs come next, so an early night pays off more than one more snack does. If the shoulders feel stiff tomorrow, start with the light sets and take your time.', more: '', number: '', button: '', top: '', about: 'your training', why: 'You finished Push today, and your newest weigh-in is {weight}.' };
     writeFileSync(join(RUN, 'home.json'), JSON.stringify({ pages: [page], quiet: false, notebook: ['Trains Push on Thursdays and likes it short.'] }));
     push(join(RUN, 'home.json'), 'home.json');

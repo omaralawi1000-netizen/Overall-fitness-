@@ -333,7 +333,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
       {failed
         ? <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />
         : <Page ref={page} onSay={onSay} onFail={fail} />}
-      <Spoken day={day} at={failed ? day?.now ?? 0 : at} layer={failed ? null : layer} plain={failed} tone={tone} line={line} read={failed ? undefined : read} onAct={act} onPress={press} onYou={openYou} onLine={held.current && at === day?.now ? openLine : undefined} />
+      <Spoken day={day} at={failed ? day?.now ?? 0 : at} layer={failed ? null : layer} plain={failed} tone={tone} line={line} read={failed ? undefined : read} onAct={act} onPress={press} onYou={openYou} onLine={held.current && (failed || at === day?.now) ? openLine : undefined} />
     </View>
   );
 }
