@@ -1,9 +1,10 @@
 /** Home as the Coach writes it (src/coach/day): the figures by name, the check, when it thinks, what it costs, the no's. */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { costOf } from '../../src/coach/claude-web';
 import { factsOf, signsOf } from '../../src/coach/day/facts';
 import { allow, CEILING, counts, dayState, due, forget, holds, modelFor, noteOpening, opened, OPENS_KEY, seen, spend, standing, stood, strike, thought, turnOn, update, type Held } from '../../src/coach/day/keep';
-import { checkAnswer, coached, fill, handWritten, Names, readAnswer, saidNow, sentences, stoodOf, type Page, type Written } from '../../src/coach/day/pages';
+import { checkAnswer, coached, fill, handWritten, HOLDS, LINE, Names, readAnswer, saidNow, sentences, stoodOf, type Page, type Written } from '../../src/coach/day/pages';
 import { message } from '../../src/coach/day/prompt';
 import { think } from '../../src/coach/day/think';
 import { homeOf } from '../../src/home/home';
@@ -300,5 +301,13 @@ describe('a thought', () => {
     expect(told()).toContain('a good one. Eat before you go."'); expect(told()).not.toContain('Sleep after.');
     opened(k, p.id, woke.now);
     expect(told()).toContain('(then: "Sleep after.")');
+  });
+});
+
+describe("the phone build's own page", () => {
+  it('fits on Home, so the app takes it: its check would refuse it two hours into the build', () => {
+    const made = readFileSync('tools/native-app/data-proof.mjs', 'utf8'), line = /const line = '(Push is done[^']+)'/.exec(made)![1].replace('{weight}', '100.8 kg'), brief = /brief: '(Every set[^']+)'/.exec(made)![1];
+    expect(line.length).toBeLessThanOrEqual(LINE);
+    expect(`${line} ${brief}`.length).toBeLessThanOrEqual(HOLDS);
   });
 });
