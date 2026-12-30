@@ -92,7 +92,12 @@ export interface WorkSet extends Envelope {
   /** Removed from the remaining plan. A performed set stays visible even if a stale plan was shortened. */
   trimmed?: boolean;
   skipped?: boolean;
+  /** The rest he really took after this set (workout.ts `restTaken`). */
+  restAfter?: RestTaken;
 }
+/** `sec`: how long, pauses left out; `planSec`: what the clock was set to, +15 s and the like with it. `started`: he pressed Start, so it is
+ * the rest alone; without it, it ran to the next Done, and that set's own lifting is in it. */
+export interface RestTaken { sec: number; planSec: number; started?: true }
 
 export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'smith' | 'cable' | 'bodyweight' | 'kettlebell' | 'band' | 'bench' | 'other';
 export type LogType = 'weightReps' | 'bodyweightReps' | 'assisted' | 'duration' | 'distance';

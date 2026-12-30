@@ -20,3 +20,8 @@ tools/search-relay/.wrangler/
 tools/native-app/home-lab/**/build/
 tools/native-app/home-lab/**/.gradle/
 tools/native-app/home-lab/**/.kotlin/
+
+# the watch app (src/watch)
+src/watch/**/build/
+src/watch/**/.gradle/
+src/watch/**/.kotlin/

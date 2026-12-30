@@ -49,6 +49,19 @@ describe('recording the journal into history', () => {
     expect(await lastRecorded(e, lines)).toBe(lines.length);
   });
 
+  it('keeps the rest he really took, whichever device ended it', async () => {
+    const at = (sec: number) => ({ atWall: file.defaults.atWall + sec * 1000, atMono: file.defaults.atMono + sec * 1000 });
+    const e = await eng(), core = new ReferenceCore();
+    for (const s of [file.start, { requestId: '1', command: 'set.done', forRev: 1, source: 'watch', params: { setId: 's1' }, ...at(60) },
+      { requestId: '2', command: 'rest.skip', forRev: 2, source: 'watch', params: {}, ...at(131) },
+      { requestId: '3', command: 'set.done', forRev: 3, source: 'watch', params: { setId: 's2' }, ...at(170) },
+      { requestId: '4', command: 'set.done', forRev: 4, source: 'lock', params: { setId: 's3' }, ...at(400) }]) expect(core.handle(req(s)).status).toBe('accepted');
+    await recordJournal(e, core.lines, { tz: TZ });
+    const [s1, s2, s3] = sets(e) as WorkSet[];
+    expect(s1.restAfter).toMatchObject({ sec: 71, started: true }); expect(s2.restAfter).toMatchObject({ sec: 230 }); expect(s2.restAfter!.started).toBeUndefined();
+    expect(s3.restAfter).toBeUndefined();
+  });
+
   it('Done or Pause on the lock screen after hours away: the hours are a pause, not training', async () => {
     const t0 = file.defaults.atWall, MIN = 60_000, later = (min: number) => ({ atWall: t0 + min * MIN, atMono: file.defaults.atMono + min * MIN });
     for (const [command, params] of [['set.done', { setId: 's2' }], ['workout.pause', {}]] as const) {

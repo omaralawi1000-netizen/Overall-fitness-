@@ -121,7 +121,7 @@ object Core {
   private val OWN = setOf("workout.adopt", "rest.alarm", "rest.alerted")
 
   /** The clock was set, or the phone restarted: say so first, so every time kept is in the clock of now (journal.ts, `clock.moved`). */
-  private fun checkClock(context: Context) {
+  internal fun checkClock(context: Context) {
     val state = store(context).state()?.takeIf { it.getString("status") == "running" } ?: return
     val was = state.getJSONObject("clock")
     val at = mono(); val wall = wall()
@@ -131,8 +131,9 @@ object Core {
 
   private fun touched(context: Context) = store(context).meta("touched")?.toLongOrNull() ?: 0L
 
-  /** How long until the open workout counts as forgotten. */
-  fun untilForgotten(context: Context) = (touched(context) + FORGOTTEN_MS - wall()).coerceAtLeast(0)
+  /** How long until the open workout counts as forgotten, and when that is. */
+  fun untilForgotten(context: Context) = (forgottenAt(context) - wall()).coerceAtLeast(0)
+  fun forgottenAt(context: Context) = touched(context) + FORGOTTEN_MS
 
   /** The workout to show: open, and not forgotten. */
   fun open(context: Context): JSONObject? = store(context).state()?.takeIf { it.getString("status") == "running" && untilForgotten(context) > 0 }

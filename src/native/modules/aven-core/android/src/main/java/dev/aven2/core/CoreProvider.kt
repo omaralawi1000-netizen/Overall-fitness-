@@ -96,8 +96,10 @@ class TestDoor : CoreProvider() {
       "armed" -> JSONObject().put("armed", Alarms.isArmed(c, arg ?: ""))
       // S1e: after each rest's alert the core taps the next set's Done itself, this many times (see Core.autoNext)
       "autoNext" -> { Core.store(c).setMeta("autoNext", arg); JSONObject().put("autoNext", arg ?: JSONObject.NULL) }
-      // the watch proving step: one watch message, exactly as the Data Layer listener hands it to the core
-      "wrist" -> Wrist.handle(c, JSONObject(arg ?: "{}"))
+      // the watch's letter, exactly as the Data Layer hands it to the core
+      "wrist" -> Wrist.read(c, JSONObject(arg ?: "{}"))
+      // a pretend workout for the watch only: nothing of it is saved here, so it can be used beside a real log
+      "pretend" -> { Wrist.carry?.invoke(c, JSONObject(arg ?: "{}").put("sent", Core.wall()), true); JSONObject().put("told", Wrist.carry != null) }
       // tap a real button drawn at an earlier revision ("rev/action"), exactly as the notification would send it
       "tapDrawn" -> JSONObject().put("sent", Surfaces.drawn[arg]?.let { it.send(); true } ?: false)
       // does this phone let Aven into its live bar
