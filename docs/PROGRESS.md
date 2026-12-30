@@ -15,6 +15,22 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: test 19, Omar's recording (30 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+Waits for the OnePlus; Omar's link stays test 18 until its yes. `aven2/whole-app-2026-12-24/test-19/README.md` in the shared folder (source `make/src-29-test19.tgz`).
+- His words, 29 and 30 Dec: widgets "snap back to another shape when they settle"; held widgets become "a little smaller, which looks very, very bad"; "it settles, and then a shadow comes again"; "the buttons are independent and there's like no like blob under there"; "not much blur on some of the pop-ups, especially when it's night".
+- **Rules from it, also for the real app:**
+  - Landing: in the last tenth of the way everything already stands where the widget has it, in its size, with its corners, light edge and shadow. The last moving picture and the first still one are the same.
+  - A held widget keeps its size before, during and after.
+  - Nothing lies behind a button or a bar: no strip, no soft patch. What scrolls is whole until the button's own shape covers it. A card ends under the title and is gone with its last words.
+  - Out of a row the glass grows around the row's words; the words stay in their row and the page hangs on them.
+  - Of two texts one goes before the other comes. A small pop-up leaves no half words above or beside it.
+  - One family of single buttons: the same glass, edge, shadow and line weight.
+- **Why the checks missed it:** they scrolled every page first and only looked at words. Now every page is also closed unscrolled, and the last moving picture is compared with the first still one.
+- A pop-up that closes over a line gives way to the line's own words; a small graph in a line shows the same days as the big one it becomes.
+- A clearer night glass (more light, the place's own colour) is only a picture, `night-blur-2026-12-30/now-and-same-colour.png`. Off until Omar says yes.
+- After 19, his yes of 29 Dec: a thrown page bounces home first, then anything can be grabbed while it moves, what he logs goes somewhere, and a short workout ending on its own page.
+- Seen on a computer only, not timed.
+
 ## Session: test 18, switching pages (29 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 Waits for the OnePlus; Omar's link is test 17 since 29 Dec (its yes), and stays so until the yes to 18. `aven2/whole-app-2026-12-24/test-18/README.md` in the shared folder (source `make/src-29-test18.tgz`).
 - His words, 29 Dec: "the page has to switch instantly", the animations "can be a little slow", "more seamless and just much smoother and easy"; the wallpaper: "just make it much better than what it is now".
