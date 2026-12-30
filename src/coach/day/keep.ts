@@ -23,8 +23,8 @@ const EVENING = 22.5;
 
 export type NoKind = 'again' | 'subject' | 'wrong';
 export interface No { id: string; kind: NoKind; line: string; about: string; day: string }
-/** One line it wrote. `seen`: when it first stood in front of them; a line nobody saw was never said. */
-export interface Said { id: string; day: string; from: number; line: string; brief?: string; more: string; about: string; button?: string; seen?: number; opened?: number; struck?: NoKind }
+/** One line it wrote. `seen`: when it first stood in front of them; a line nobody saw was never said. `stood`: how many sentences of the brief stood with it; the others were read only if they opened it. */
+export interface Said { id: string; day: string; from: number; line: string; brief?: string; more: string; about: string; button?: string; seen?: number; stood?: number; opened?: number; struck?: NoKind }
 /** `free`: it never got through (no internet, a key that doesn't work), so it cost nothing and doesn't count. */
 interface Try { at: number; ok: boolean; free?: true }
 export interface DayState {
@@ -133,6 +133,8 @@ export function holds(s: DayState, d: Day, events: DayEvent[] | undefined, held:
   return s.pages.some((p) => p.id === held.id) && !s.nos.some((n) => n.id === held.id) && !over(d, held.until) && saidNow(held, st.facts) ? held : null;
 }
 const mark = (k: Kept, id: string, f: (x: Said) => Said) => update(k, (s) => ({ said: s.said.map((x) => (x.id === id ? f(x) : x)) }));
+/** So much of the brief stood right after the line: said too, from now on. */
+export const stood = (k: Kept, id: string, n: number) => { const x = n ? dayState(k).said.find((y) => y.id === id) : undefined; if (x && (x.stood ?? 0) < n) mark(k, id, (y) => ({ ...y, stood: n })); };
 export const opened = (k: Kept, id: string, now: number) => mark(k, id, (x) => (x.opened ? x : { ...x, opened: now }));
 /** In Settings: one of their no's taken back, one line of its notebook thrown away. Each gives its Undo. */
 export function allow(k: Kept, no: No): () => void { const off = (s: DayState) => s.nos.filter((n) => n.id !== no.id); update(k, (s) => ({ nos: off(s) })); return () => { update(k, (s) => ({ nos: [...off(s), no] })); }; }

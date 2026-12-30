@@ -20,7 +20,7 @@ class AvenHomeView(context: Context, appContext: AppContext) : ExpoView(context,
   init {
     home?.let { h ->
       h.onLand = { say("ready") }; h.onFail = { fail(it) }; h.onTap = { say("tap", "what" to it) }; h.onKeep = { kept.list = it }; h.onTip = { kept.knows = true }; h.onOpen = { say("open", "page" to it) }; h.onTrip = { place, after -> kept.place = place; if (after != null) kept.flown = after }
-      h.onStands = { say("stands", "at" to it.at, "dark" to it.dark, "layer" to it.layer) }; h.onRead = { say("read", "all" to it) }; h.open(kept.place, kept.seen); addView(h)
+      h.onStands = { say("stands", "at" to it.at, "dark" to it.dark, "layer" to it.layer, "then" to it.then) }; h.onRead = { say("read", "all" to it) }; h.open(kept.place, kept.seen); addView(h)
     }
   }
   // he has looked at it: known when he leaves, and after a while, should the app be ended while it still stands

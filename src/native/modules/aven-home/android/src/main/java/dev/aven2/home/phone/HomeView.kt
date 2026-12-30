@@ -87,7 +87,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   /** He has been told that the days before can be pulled up: once is enough. */
   var onTip: () -> Unit get() = screen.stage.onTip; set(f) { screen.stage.onTip = f }
   /** at: the moment its words are about; dark: they are dark, on a bright place; layer: what stands open over the land (HomeScreen.layer). */
-  data class Standing(val at: Int, val dark: Boolean, val layer: String?)
+  data class Standing(val at: Int, val dark: Boolean, val layer: String?, /** what found room after now's first sentence */ val then: String)
   /** He is off to another place (its two letters), after this workout or none: to be told again as "place" and "flown". */
   var onTrip: (String, String?) -> Unit by screen::onTrip
   private var turn = 0; private var asked = -1; private var whole = false; private var hurried = false
@@ -160,7 +160,7 @@ class HomeView(context: Context, private val parts: HomeParts, private val glass
   private fun next() { if (Build.VERSION.SDK_INT >= 33) clock.postVsyncCallback(timed!!); clock.postFrameCallback(this) }
   override fun doFrame(t: Long) {
     if (!shown || width == 0 || data.isEmpty()) { ticking = false; watched?.still(); return }   // (before the day is told it knows no place either)
-    val from = if (watched == null) 0L else System.nanoTime(); val now = t / 1e6; screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); Standing(screen.stage.moment, screen.stage.wanted, screen.layer).let { if (it != stands) { stands = it; onStands(it) } }
+    val from = if (watched == null) 0L else System.nanoTime(); val now = t / 1e6; screen.tick(now, System.currentTimeMillis().toDouble() + clockOff); Standing(screen.stage.moment, screen.stage.wanted, screen.layer, screen.words.then).let { if (it != stands) { stands = it; onStands(it) } }
     if (screen.settled) { screen.read.goOn(now)?.let(onTap); screen.read.text().let { if (it != read) { read = it; onRead(it) } } }
     if (screen.changed) watched?.picture(t) else { watched?.still(); if (moved) land.goOn() }; moved = screen.changed
     if (must || screen.changed || t - drawnAt > STILL) { must = false; drawnAt = t; show(); land.soft = screen.panes.soft; land.hand(meant) { o -> screen.tell(o, density, now, glassInLand) } }; prepare(); watched?.worked(System.nanoTime() - from)   // a picture like the one before isn't drawn

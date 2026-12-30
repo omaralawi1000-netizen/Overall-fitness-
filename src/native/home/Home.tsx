@@ -5,8 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { factsOf } from '../../coach/day/facts';
-import { dayState, holds, noteOpening, opened, seen as wasSeen, strike, type Held, type NoKind } from '../../coach/day/keep';
-import { coached, saidNow } from '../../coach/day/pages';
+import { dayState, holds, noteOpening, opened, seen as wasSeen, stood, strike, type Held, type NoKind } from '../../coach/day/keep';
+import { coached, saidNow, sentences, stoodOf } from '../../coach/day/pages';
+import { holdButton, withButton, type Stood } from '../../home/button';
 import { homeOf, type HomeDay } from '../../home/home';
 import type { MomentKey } from '../../home/moments';
 import { pressed, UNDO_MS, withUndo, writes, type Pressed as Kept } from '../../home/press';
@@ -72,10 +73,12 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   const [dark, setDark] = useState<boolean | null>(null);
   const [layer, setLayer] = useState<PageLayer>(null);
   const [read, setRead] = useState<Read[]>();
+  /** what stands right after the Coach's line */
+  const [then, setThen] = useState('');
   const act = useCallback((id: string, by: number) => page.current?.act?.(id, by), []);
   const [day, setDay] = useState<HomeDay | null>(null);
   const [at, setAt] = useState(0);
-  const undo = useRef<Kept | undefined>(undefined);
+  const undo = useRef<Kept | undefined>(undefined), ofNow = useRef(false);
   const alarmLook = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(alarmLook.current), []);
 
@@ -84,7 +87,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   const asked = useRef<number>(undefined);
   const clock = (): Clock => dayClock(data.e!, lang, asked.current);
   /** what the Coach's part of it is while he looks, and how this look began (src/coach/day/keep.ts, `holds`) */
-  const held = useRef<Held>(undefined), look = useRef({ at: 0, fresh: true, touched: false });
+  const held = useRef<Held>(undefined), shown = useRef(''), button = useRef<Stood>(undefined), look = useRef({ at: 0, fresh: true, touched: false });
   const byCoach = (h: HomeDay, d: Day): HomeDay => {
     const l = look.current, s = dayState(kept), events = dayEvents();
     held.current = holds(s, d, events, held.current, { fresh: l.fresh, may: !l.touched && d.now - l.at < LATE_MS });
@@ -92,12 +95,20 @@ function HomeOf({ isNew }: { isNew: boolean }) {
     l.fresh = !seen;
     if (held.current === undefined) return h;
     const facts = factsOf(d, events), next = coached(h, d, held.current, facts);
-    if (seen && held.current && next !== h) wasSeen(kept, d, held.current, facts);
+    if (seen && held.current && next !== h) { wasSeen(kept, d, held.current, facts); stood(kept, held.current.id, stoodOf(saidNow(held.current, facts)?.brief, shown.current)); }
     return next;
+  };
+  /** The new home has a button only when there is one thing to do now, and it stays as it is while he looks (src/home/button.ts). */
+  const itsButton = (d: Day): HomeDay => {
+    const l = look.current, o = { fresh: l.fresh, may: !l.touched && d.now - l.at < LATE_MS }, b = holdButton(byCoach(withButton(homeOf(d), d), d), d, button.current, o);
+    button.current = b.stood;
+    return b.day;
   };
   const send = () => {
     if (!data.e) return;
-    const c = clock(), d = readDay(data.e.allRecords(), c), next = withUndo(byCoach(homeOf(d), d), undo.current, c.now);
+    const c = clock(), d = readDay(data.e.allRecords(), c), h = isNew ? itsButton(d) : byCoach(homeOf(d), d), u = undo.current;
+    // what he did with now's button stands there with its Undo, also when that made another moment now
+    const next = withUndo(h, u && isNew && ofNow.current ? { ...u, key: h.moments[h.now].key } : u, c.now);
     setDay(next);
     page.current?.day(next, d);
     return next;
@@ -154,7 +165,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   const edges = { top: insets.top, bottom: insets.bottom };
   useEffect(() => { page.current?.insets(edges); }, [insets.top, insets.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fail = useCallback(() => { setFailed(true); setUp(false); setLayer(null); setAt((i) => i); }, []);
+  const fail = useCallback(() => { setFailed(true); setUp(false); setLayer(null); shown.current = ''; setThen(''); setAt((i) => i); }, []);
   // a page that never lights gives way to a still picture with the same words; the next time he comes home it may try again
   useEffect(() => {
     if (up || failed || !seen) return;
@@ -256,7 +267,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
         if (w === 'gone' && p.act === 'log') { press({ act: 'food', slot: p.slot, day: p.day }, key); return; }
         if (typeof w === 'string') { send(); return; }
         const { id, result } = e.run({ ...w, source: 'tap' });
-        undo.current = day ? pressed(day, key, p, id, now) : undefined;
+        undo.current = day ? pressed(day, key, p, id, now) : undefined; ofNow.current = day?.moments[day.now].key === key;
         sayIfNotSaved(e, id, result, w.label);
         void result.then((r) => { if (r.status === 'failed' && undo.current?.id === id) { undo.current = undefined; latest.current(); } });
         send();
@@ -272,15 +283,17 @@ function HomeOf({ isNew }: { isNew: boolean }) {
     const d = readDay(e.allRecords(), clock()), w = saidNow(p, factsOf(d, dayEvents()));
     if (!w) return;
     opened(kept, p.id, d.now);
+    // what already stands there isn't said again
+    const rest = [sentences(w.brief).slice(stoodOf(w.brief, shown.current)).join(' '), w.more].filter(Boolean);
     const no = (kind: NoKind, text: string) => () => {
       const undoIt = strike(kept, p, w.line, kind, d.key);
       dayChanged();
       toast(text, () => { undoIt(); held.current = p; dayChanged(); }, say('Undo', 'Fortryd'), { key: p.id });
     };
     openMenu({
-      // with a brief it is the rest of what the Coach says, and the reason is its last line
-      title: w.brief ? say('Your Coach', 'Din Coach') : say('Why it says this', 'Derfor siger den det'),
-      note: [w.brief, w.more, w.brief && w.why ? `${say('Why it says this', 'Derfor siger den det')}: ${w.why}` : w.why].filter(Boolean).join('\n\n'),
+      // where there is more, that comes first, and the reason is its last line
+      title: rest.length ? say('Your Coach', 'Din Coach') : say('Why it says this', 'Derfor siger den det'),
+      note: [...rest, rest.length && w.why ? `${say('Why it says this', 'Derfor siger den det')}: ${w.why}` : w.why].filter(Boolean).join('\n\n'),
       items: [
         { label: say('Talk about it', 'Tal om det'), onPress: () => openCoach(w.line) },
         { label: say('Not this again', 'Ikke det her igen'), onPress: no('again', say('It won’t say that again', 'Det siger den ikke igen')) },
@@ -305,9 +318,15 @@ function HomeOf({ isNew }: { isNew: boolean }) {
     if (m.type === 'press') first(m.press.act); else if (m.type === 'tab') first(m.tab); else if (m.type === 'open') first(m.page); else if (m.type === 'coach' || m.type === 'you') first(m.type);
     switch (m.type) {
       case 'said': if (at === day?.now) openLine(); return;
+      case 'stood': {
+        shown.current = m.text; setThen(m.text);
+        const p = held.current, d = p && seen && data.e ? readDay(data.e.allRecords(), clock()) : undefined, w = p && d && saidNow(p, factsOf(d, dayEvents()));
+        if (w) stood(kept, p.id, stoodOf(w.brief, m.text));
+        return;
+      }
       case 'open': return;
       // (also when the phone ended it and it starts again: nothing is lit or open then)
-      case 'hello': setUp(false); setLayer(null); setRead(undefined); page.current?.insets(edges); if (seen) send(); else page.current?.pause(true, !inSight); return;
+      case 'hello': setUp(false); setLayer(null); setRead(undefined); shown.current = ''; setThen(''); page.current?.insets(edges); if (seen) send(); else page.current?.pause(true, !inSight); return;
       case 'ready': setUp(true); return;
       case 'ink': setDark(m.dark); return;
       case 'at': setAt(m.i); return;
@@ -341,7 +360,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
       {failed
         ? <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />
         : <Page ref={page} onSay={onSay} onFail={fail} />}
-      <Spoken day={day} at={failed ? day?.now ?? 0 : at} layer={failed ? null : layer} plain={failed} tone={tone} line={line} read={failed ? undefined : read} onAct={act} onPress={press} onYou={openYou} onLine={held.current && (failed || at === day?.now) ? openLine : undefined} />
+      <Spoken day={day} at={failed ? day?.now ?? 0 : at} layer={failed ? null : layer} plain={failed} tone={tone} line={line} then={failed || at !== day?.now ? '' : then} read={failed ? undefined : read} onAct={act} onPress={press} onYou={openYou} onLine={held.current && (failed || at === day?.now) ? openLine : undefined} />
     </View>
   );
 }

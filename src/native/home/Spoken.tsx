@@ -18,14 +18,14 @@ import type { PageLayer } from './Places';
 export type Pressed = Action;
 /** The pill: 64 high, 12 above the bar. */
 export const PILL = { height: 64, above: 12 };
-const WORDS = { close: { en: 'Close', da: 'Luk' }, add: { en: 'Add', da: 'Tilføj' }, remove: { en: 'Remove', da: 'Fjern' }, erase: { en: 'Delete', da: 'Slet' }, more: { en: 'Opens its page', da: 'Åbner siden' }, up: { en: 'Shows your widgets', da: 'Viser dine widgets' } };
+const WORDS = { close: { en: 'Close', da: 'Luk' }, add: { en: 'Add', da: 'Tilføj' }, remove: { en: 'Remove', da: 'Fjern' }, erase: { en: 'Delete', da: 'Slet' }, more: { en: 'Opens its page', da: 'Åbner siden' }, up: { en: 'Shows your widgets', da: 'Viser dine widgets' }, widgets: { en: 'Your widgets', da: 'Dine widgets' } };
 const YOU = { en: 'You and settings', da: 'Dig og indstillinger' };
 const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
 /** The week's widget is its figures, and what is read is the same: "17 done this week" was said of a picture with two (OnePlus, 27 Dec). */
 const weekSaid = ({ week, lang }: HomeDay) => week.rows.map((r) => `${r.day && `${r.day}: `}${r.name}${r.state === 'done' ? (lang === 'da' ? ', klaret' : ', done') : ''}`).join('. ') || week.none;
 
-export function Spoken({ day, at, layer, plain, tone, line, read, onAct, onPress, onYou, onLine }: {
-  day: HomeDay | null; at: number; layer: PageLayer; plain: boolean; tone: Tone; /** what was just done, said over the bar */ line: { id: string; text: string; button?: string } | null;
+export function Spoken({ day, at, layer, plain, tone, line, then, read, onAct, onPress, onYou, onLine }: {
+  day: HomeDay | null; at: number; layer: PageLayer; plain: boolean; tone: Tone; /** what was just done, said over the bar */ line: { id: string; text: string; button?: string } | null; /** the sentences that stand right after the first */ then: string;
   /** what the new home says of itself (modules/aven-home): the old one has nothing to say */ read?: Read[]; onAct: (id: string, by: number) => void; onPress: (p: Pressed, at: MomentKey) => void; onYou: () => void; /** the sentence is the Coach's: what is behind it */ onLine?: () => void;
 }) {
   const insets = useSafeAreaInsets(), { width: W, height: H } = useWindowDimensions();
@@ -60,7 +60,7 @@ export function Spoken({ day, at, layer, plain, tone, line, read, onAct, onPress
   return (
     <>
       {say('date', day.date, box(24, top, W - 100, 34), s.small)}
-      {onLine && m.say[0] ? button('say', m.say[0], box(24, top + 35, W - 86, 58), onLine, <Text style={[s.text, { color: g.ink }, s.say]}>{m.say[0]}</Text>)
+      {onLine && m.say[0] ? button('say', flat(`${m.say[0]} ${then}`), box(24, top + 35, W - 86, then ? 85 : 58), onLine, <Text style={[s.text, { color: g.ink }, s.say]}>{m.say[0]}</Text>)
         : say('say', m.say[0] ?? '', box(24, top + 35, W - 86, 58), s.say)}
       {read && !plain
         ? <View key="num" accessible accessibilityRole="adjustable" accessibilityLabel={number} accessibilityHint={read.some((r) => r.id === 'number') ? WORDS.more[lang] : undefined} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]} collapsable={false} pointerEvents="none" style={box(24, insets.top + 140, W - 48, H * 0.26)}
@@ -68,6 +68,7 @@ export function Spoken({ day, at, layer, plain, tone, line, read, onAct, onPress
         : say('num', number, box(24, insets.top + 140, W - 48, H * 0.26), s.num)}
       {you}
       {done ? done : live && at === day.now ? <Live day={day} style={{ ...box(14, pillY, W - 28, PILL.height), justifyContent: 'center' }} plain={plain} ink={g.ink} onPress={() => onPress({ act: 'workout' }, m.key)} />
+        : !under && read && !plain ? <View key="up" accessible accessibilityRole="button" accessibilityLabel={WORDS.widgets[lang]} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => onAct('up', 0)} collapsable={false} pointerEvents="none" style={pillAt} />
         : under && (read && !plain ? <View key="pill" accessible accessibilityRole="button" accessibilityLabel={under} accessibilityHint={WORDS.up[lang]} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => onAct('up', 0)} collapsable={false} pointerEvents="none" style={pillAt} /> : say('pill', under, pillAt))}
       {!done && !live && b && button('go', b.text, { ...box(W - 105, pillY + 7, 84, 50), borderRadius: 25, backgroundColor: plain ? g.button : undefined, alignItems: 'center', justifyContent: 'center' }, () => onPress(b, m.key), <Text style={[s.text, { color: g.buttonInk }]}>{b.text}</Text>)}
     </>

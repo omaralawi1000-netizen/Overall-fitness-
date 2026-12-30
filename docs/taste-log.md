@@ -79,6 +79,10 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ## Entries
 
+### 30 Dec 2026, 06:51: the Coach's words at the top of Home (picture, three moments)
+**"Yes, I do like it, but it can always be better."** Before it, on the same words in a card low on Home: "I don't think I'm gonna read all of that ... Why can it be at the top?", "why can't there be more text on top?" On the button above the bar: "is it always permanent there?"
+Reading: words belong at the top in Home's own type, never in a box; nothing stands on Home that isn't needed now. A yes for the test app, not the live one.
+
 ### 24 Dec 2026, 00:31: "the number makes room" is a NO. "You fucking ruined the scenes ... You just needed to make the numbers a little smaller."
 On the moving page with cloud banks, moved peaks and a number that got shorter from below: **"Your score is not real. It's not even [centered]. No, it's fine, when it is there. It doesn't hit any trees. I see it looks very good. But like when I swipe up, like why it's just there? Should we just make it small like before? Or what do you suggest? I'm tired of this. You fucking ruined the scenes. Also, you brought a bunch of clouds in many scenes. It was very good before. You just ruined it. You just needed to make the numbers a little smaller. Oh my god."**
 - Reading: the scenes of the approved Home (`R2zwJKwNNSYrMZpeXKBXma`) are finished. The number a little smaller and in the middle of the screen, nothing else. On a swipe up he leans to "small like before".

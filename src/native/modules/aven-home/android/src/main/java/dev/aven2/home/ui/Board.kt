@@ -80,6 +80,13 @@ abstract class Kit(val look: Look, shapes: String) {
     val all = words(text, type); if (all.w <= wide) return all
     var a = 0; var b = text.length; while (a < b - 1) { val m = (a + b) / 2; if (words(text.take(m).trimEnd() + "…", type).w <= wide) a = m else b = m }; return words(text.take(a).trimEnd() + "…", type)
   }
+  /** Several rows that go round something in their upper right: the first [of] end at [narrow], the others at [wide]. A last row with hardly anything in it takes a word or two from those above. */
+  fun flow(text: String, type: String, narrow: Float, of: Int, wide: Float): Words = said.getOrPut("$type|${narrow.toInt()}/$of/${wide.toInt()}|$text") {
+    val s = look.type(type); val w = text.split(' ')
+    fun fill(k: Float): List<String> { val out = ArrayList<String>(); var now = ""; for (x in w) { val n = if (now.isEmpty()) x else "$now $x"; if (now.isNotEmpty() && set(n, s).w > k * (if (out.size < of) narrow else wide)) { out.add(now); now = x } else now = n }; out.add(now); return out }
+    var rows = fill(1f); var k = 1f; while (k > 0.86f && rows.size > 1 && set(rows.last(), s).w < 0.42f * wide) { k -= 0.02f; val r = fill(k); if (r.size > rows.size) break; rows = r }
+    Words(text, s, rows.map { set(it, s) })
+  }
   private fun split(t: String, s: TypeStyle, wide: Float): List<Words.Line> {
     val w = t.split(' '); fun fill(most: Float): List<String> { val out = ArrayList<String>(); var now = ""; for (x in w) { val n = if (now.isEmpty()) x else "$now $x"; if (now.isNotEmpty() && set(n, s).w > most) { out.add(now); now = x } else now = n }; out.add(now); return out }
     val n = fill(wide).size; var lo = wide / 3; var hi = wide; repeat(9) { val m = (lo + hi) / 2; if (fill(m).let { l -> l.size <= n && l.all { set(it, s).w <= m + 0.5f } }) hi = m else lo = m }

@@ -36,6 +36,8 @@ export type Said =
   | { type: 'coach' } | { type: 'you' }
   /** he touched the sentence the Coach wrote; the new home only */
   | { type: 'said' }
+  /** the sentences that stand after the Coach's line, as far as there was room */
+  | { type: 'stood'; text: string }
   /** a widget's page, or the number's, has opened; the new home only */
   | { type: 'open'; page: string }
   | { type: 'haptic'; ms: number }

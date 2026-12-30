@@ -59,9 +59,11 @@ export interface Moment {
   n: string; u: string; l: string;
   /** longest first: the page shows the first that fits in two lines */
   say: string[];
+  /** what follows it in the same breath, whole sentences: as many of them stand as there is room for (the new home only) */
+  then?: string[];
   /** the Coach wrote it (src/coach/day): a tap on it says why */
   coach?: true;
-  /** null while a workout runs: it has the pill then (`Running` in src/home/home.ts) */
+  /** null while a workout runs, which has the pill then (`Running` in src/home/home.ts), and on the new home when there is nothing to do now (button.ts) */
   pill: Pill | null;
   past?: Past;
   /** what a tap on the number opens, where its unit doesn't say it */
@@ -183,6 +185,17 @@ const endedAt = (d: Day, s: Session) => {
   const a = s.practice && activityOf(d, s.practice); return Math.min(s.end, a ? d.hourOf(a.createdAt) : s.end);
 };
 
+/** The alarm for the night to come: set, being set, or one tap from it; nothing when nobody knows when they get up. */
+export function alarmRow(d: Day): Pill | undefined {
+  const { alarm, asked, ring, unseen } = nightOf(d), { L } = d;
+  // set or not has to be plain at a glance. The phone's clock takes an hour and a minute and rings the next time they come, so
+  // before that time this morning it would ring today: nothing is offered then
+  return alarm !== undefined ? { t1: L(`Alarm set for ${clockAt(alarm)}`, `Alarm sat til ${clockAt(alarm)}`), t2: ringsWhen(d, alarm), b: { act: 'clock', text: L('Change', 'Ret'), quiet: true } }
+    : asked !== undefined ? { t1: L(`Alarm for ${clockAt(asked)}`, `Alarm kl. ${clockAt(asked)}`), t2: L('Setting it now', 'Sætter den nu') }
+    // never "none is set" when it only can't be seen: Set would make a second one
+    : ring !== undefined && d.real > ring - 24 && unseen ? { t1: L('Is your alarm set?', 'Er din alarm sat?'), t2: L(`You usually get up at ${clockAt(ring)}`, `Du står som regel op ${clockAt(ring)}`), b: { act: 'clock', text: L('Look', 'Se'), quiet: true } }
+    : ring !== undefined && d.real > ring - 24 ? { t1: L(`Alarm for ${clockAt(ring)}?`, `Alarm kl. ${clockAt(ring)}?`), t2: L('Your usual time', 'Som du plejer'), b: { act: 'alarm', h: Math.floor(Math.round((ring % 24) * 60) / 60), min: Math.round((ring % 24) * 60) % 60, text: L('Set', 'Sæt') } } : undefined;
+}
 /** One session in the pill, with what can be done about it now. */
 export function sessionRow(d: Day, s: Session): Pill {
   const { L } = d;
@@ -430,15 +443,9 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   };
 
   const night = (): Omit<Moment, 'at' | 'key'> => {
-    const k = rel('night'), { alarm, asked, ring, by, unseen } = nightOf(d);
+    const k = rel('night'), { ring, by } = nightOf(d);
     const missed = today.find((s) => over(s)), dinner = d.logsFood && !d.fed && !inSlot('dinner').length;
-    // set or not has to be plain at a glance. The phone's clock takes an hour and a minute and rings the next time they come, so
-    // before that time this morning it would ring today: nothing is offered then
-    const ringRow: Pill | undefined = alarm !== undefined ? { t1: L(`Alarm set for ${clockAt(alarm)}`, `Alarm sat til ${clockAt(alarm)}`), t2: ringsWhen(d, alarm), b: { act: 'clock', text: L('Change', 'Ret'), quiet: true } }
-      : asked !== undefined ? { t1: L(`Alarm for ${clockAt(asked)}`, `Alarm kl. ${clockAt(asked)}`), t2: L('Setting it now', 'Sætter den nu') }
-      // never "none is set" when it only can't be seen: Set would make a second one
-      : ring !== undefined && d.real > ring - 24 && unseen ? { t1: L('Is your alarm set?', 'Er din alarm sat?'), t2: L(`You usually get up at ${clockAt(ring)}`, `Du står som regel op ${clockAt(ring)}`), b: { act: 'clock', text: L('Look', 'Se'), quiet: true } }
-      : ring !== undefined && d.real > ring - 24 ? { t1: L(`Alarm for ${clockAt(ring)}?`, `Alarm kl. ${clockAt(ring)}?`), t2: L('Your usual time', 'Som du plejer'), b: { act: 'alarm', h: Math.floor(Math.round((ring % 24) * 60) / 60), min: Math.round((ring % 24) * 60) % 60, text: L('Set', 'Sæt') } } : undefined;
+    const ringRow = alarmRow(d);
     const pill = k > 0 ? ringRow ?? tomorrowRow() : missed ? sessionRow(d, missed) : dinner && d.real < 24 ? mealRow('dinner') : ringRow ?? tomorrowRow();
     const first = tomorrows[0], day = d.cal !== d.key ? L('today', 'i dag') : L('tomorrow', 'i morgen'), restful = tomorrow.free === 'rest', lifting = today.find((s) => !s.done && s.item?.routine && s !== running);
     const what = first ? L(`${itemName(d, first)} ${day}${first.time ? ` at ${first.time}` : ''}.`, `${itemName(d, first)} ${day}${first.time ? ` kl. ${first.time}` : ''}.`) : tomorrow.pause ? ''

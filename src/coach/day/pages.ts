@@ -3,7 +3,7 @@
  * the app's: a page keeps the names, and they are filled in when it shows. Here they are read, checked, and one of them is
  * laid over the moment Home stands at. Nothing here talks to a model or a screen.
  */
-import { mealAsk, nightOf, sessionRow, weighRow, type Pill } from '../../home/moments';
+import { alarmRow, mealAsk, sessionRow, weighRow, type Pill } from '../../home/moments';
 import type { HomeDay } from '../../home/home';
 import { clockAt, itemName, planOn, waitsToday, type Day } from '../../home/today';
 import { routineList } from '../../engine/training';
@@ -19,8 +19,8 @@ export interface Answer { pages: Written[]; quiet: boolean; notebook: string[] }
 /** One page, its hours counted from the day's midnight (01:30 at night is 25.5). `rests`: what its figures were when it was written. */
 export interface Page { id: string; from: number; to: number; until?: (typeof UNTIL)[number]; line: string; brief?: string; more: string; number?: string; button?: (typeof BUTTONS)[number]; top?: WidgetKey; about: string; why: string; rests: Record<string, string> }
 
-/** `LINE`: two rows on the phone, drawn and looked at (29 Dec): seventy-five was three. `BRIEF`: what its card holds on a small phone. The Coach decides the length (Omar: "It should be dynamic"), this is only the screen's edge. */
-export const LINE = 56, BRIEF = 280, MORE = 45, MOST = 5, BOOK = 8;
+/** `LINE`: two rows on the phone, drawn and looked at (29 Dec): seventy-five was three. `HOLDS`: line and brief together, five rows above the big number (30 Dec). The Coach decides the length (Omar: "It should be dynamic"), this is only the screen's edge. */
+export const LINE = 56, HOLDS = 180, MORE = 45, MOST = 5, BOOK = 8;
 
 // ── figures by name ──────────────────────────────────────
 
@@ -89,8 +89,8 @@ export function checkAnswer(a: Answer, c: Check): { wrong: string[]; pages: Page
     if (!p.line) bad.push('the line is empty: leave the page out instead');
     const long = fill(p.line, c.names).length;
     if (long > LINE) bad.push(`the line is ${long} characters with its figures in, ${LINE} at most`);
-    const brief = fill(p.brief, c.names).length;
-    if (brief > BRIEF) bad.push(`the brief is ${brief} characters with its figures in, ${BRIEF} at most`);
+    const all = p.brief ? long + 1 + fill(p.brief, c.names).length : 0;
+    if (all > HOLDS) bad.push(`line and brief are ${all} characters together with their figures in, ${HOLDS} at most`);
     if (words(p.more) > MORE + 5) bad.push(`"more" is ${words(p.more)} words, ${MORE} at most`);
     if (!p.about) bad.push('"about" is missing');
     if (p.until && !(UNTIL as readonly string[]).includes(p.until)) bad.push(`the app can't see "${p.until}". It sees: ${UNTIL.join(', ')}`);
@@ -129,19 +129,24 @@ export function saidNow(p: Page, facts: Facts): { line: string; brief: string; m
   const line = fill(p.line, now);
   return { line, brief: fill(p.brief ?? '', now), more: fill(p.more, now), why: fill(p.why, now) };
 }
+const SHORT = /(?:^|[\s(])(?:kl|ca|dr|nr|bl\.a|f\.eks|st|vs|approx)\.$/i;
+/** Its sentences: a screen with less room drops whole ones from the end, never half of one. */
+export const sentences = (s: string): string[] => s.split(/(?<=[.!?…]["”’')]?)\s+(?=["“”‘’'(]?[\p{Lu}\p{N}])/u).reduce<string[]>((a, x) => { if (a.length && SHORT.test(a.at(-1)!)) a[a.length - 1] += ` ${x}`; else if (x) a.push(x); return a; }, []);
+/** How many of them stand on the screen, which says itself what it had room for. */
+export const stoodOf = (brief: string | undefined, text: string): number => { const all = sentences(brief ?? ''), flat = text.replace(/\s+/g, ' '); return text ? all.findIndex((_, i) => all.slice(0, i + 1).join(' ').replace(/\s+/g, ' ') === flat) + 1 : 0; };
 export const standsAt = (pages: readonly Page[], d: Day): Page | undefined => pages.find((p) => d.real >= p.from && d.real < p.to && !over(d, p.until));
 
 // ── on Home ──────────────────────────────────────────────
 
 /** The button a page asks for, as Home's own buttons are; nothing when that is done already or can't be done now. */
-function pillOf(b: Page['button'], d: Day, h: HomeDay): Pill | undefined {
+function pillOf(b: Page['button'], d: Day): Pill | undefined {
   const { L } = d, slot = b?.startsWith('log ') ? (b.slice(4) as 'breakfast' | 'lunch' | 'dinner') : undefined;
   if (slot) return d.fed || d.foods.some((f) => f.day === d.key && slotOf(f.food) === slot) ? undefined : mealAsk(d, slot);
   switch (b) {
     case 'weigh in': { const w = weighRow(d); return w?.done ? undefined : w ?? { t1: L('Weight', 'Vægt'), t2: L('Step on the scale', 'Stil dig på vægten'), b: { act: 'weigh', text: 'Log' } }; }
     case 'start the workout': { const s = waitsToday(d); return s?.item?.routine ? sessionRow(d, s) : undefined; }
     case 'talk to you': return { t1: L('Your Coach', 'Din Coach'), t2: L('Say it or write it', 'Sig det eller skriv det'), b: { act: 'coach', text: L('Talk', 'Tal') } };
-    case 'set the alarm': { const n = nightOf(d), p = h.moments.find((m) => m.key === 'night')?.pill; return n.alarm === undefined && p?.b?.act === 'alarm' ? p : undefined; }
+    case 'set the alarm': { const p = alarmRow(d); return p?.b?.act === 'alarm' ? p : undefined; }
     case 'open training': return { t1: L('Your training', 'Din træning'), t2: L('Workouts and your week', 'Pas og din uge'), b: { act: 'open', tab: 'train', text: L('Open', 'Åbn') } };
     case 'open food': return { t1: L('Your food', 'Din mad'), t2: L('What you had today', 'Det, du har fået i dag'), b: { act: 'open', tab: 'food', text: L('Open', 'Åbn') } };
     case 'open health': return { t1: L('Your health', 'Din sundhed'), t2: L('Sleep, steps and pulse', 'Søvn, skridt og puls'), b: { act: 'open', tab: 'health', text: L('Open', 'Åbn') } };
@@ -158,12 +163,12 @@ export const hasRoom = (h: HomeDay, d: Day) => !h.running && !d.talk && h.moment
  */
 export function coached(h: HomeDay, d: Day, page: Page | null, facts: Facts): HomeDay {
   if (!hasRoom(h, d)) return h;
-  const said = page && saidNow(page, facts), big = said ? facts.list.find((f) => f.name === page.number)?.big : undefined, pill = said ? pillOf(page.button, d, h) : undefined;
+  const said = page && saidNow(page, facts), big = said ? facts.list.find((f) => f.name === page.number)?.big : undefined, pill = said ? pillOf(page.button, d) : undefined;
   if (page && !said) return h;
   return { ...h, moments: h.moments.map((m, i) => {
     if (i !== h.now) return m;
     const { past, opens, ...rest } = m;
-    return { ...rest, say: [said?.line ?? ''], ...(said ? { coach: true as const } : {}), ...(big ? { n: big.n, u: big.u, l: big.l, ...(big.opens ? { opens: big.opens } : {}) } : { ...(past ? { past } : {}), ...(opens ? { opens } : {}) }), ...(pill ? { pill } : {}) };
+    return { ...rest, say: [said?.line ?? ''], ...(said?.brief ? { then: sentences(said.brief) } : {}), ...(said ? { coach: true as const } : {}), ...(big ? { n: big.n, u: big.u, l: big.l, ...(big.opens ? { opens: big.opens } : {}) } : { ...(past ? { past } : {}), ...(opens ? { opens } : {}) }), ...(pill ? { pill } : {}) };
   }) };
 }
 

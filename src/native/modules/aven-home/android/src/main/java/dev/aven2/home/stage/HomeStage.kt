@@ -23,6 +23,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   val words = springs.spring(0f, "words"); val glass = springs.spring(0f, "glass")        // the words and the glass, coming in
   val pull = springs.spring(0f, "pull"); val before = PastStand(look, type, calm)       // the days before, drawn out of the ground
   private val pill = springs.spring(1f, 0.26f)                                         // the pill makes way for them
+  private val none = springs.spring(0f, 0.34f)                                          // and there is none while there is nothing to do
   val list = springs.spring(0f, "list"); val lazy = springs.spring(0f, "listNear"); val trail = springs.spring(0f, "listFar"); val jog = springs.spring(0f, 0.44f)   // how far the widgets are up; two that come after it; what a change of the list moved, given back softly
   val day = springs.spring(1f, "light")                                                // light glass with dark words (1), or dark with white (0)
   private val top = springs.spring(0f, 0.44f)
@@ -219,8 +220,12 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
     if (there == 0.0 && words.v > 0.99f) { there = now; tipAt = 0.0 }; if (there > 0 && !before.ready && now - there > 700 && !moving) before.ready = true
     if (tips) { if (now > tipAt + 7000 || list.v > 0.01f || out) tips = false } else if (!knows && hints && there > 0 && !out && how == 0 && list.v < 0.01f && track.target == plan.now && before.has(plan.now) && now - max(there, stirred) > 6000) { tipAt = now; learnt(); tips = true }
   }
+  /** The moment the words are about has nothing to do now: no pill, until the widgets are pulled up. */
+  var bare = false; set(v) { if (v == field) return; field = v; none.aim(if (v) 1f else 0f); if (words.v < 0.02f || glass.v < 0.02f) none.at(none.t) }
+  /** How far the dots have come down to the bar where no pill stands. */
+  val sunk get() = none.v
   /** How much of the pill there is. */
-  val pillOn get() = mix(pill.v, 1f, sm(0f, 0.1f, list.v))
+  val pillOn get() = mix(pill.v * (1 - none.v), 1f, sm(0f, 0.1f, list.v))
   private fun turn(want: Boolean, r: Float) { if (day.still) side = (if (want) 1 else -1) * (track.hop?.dir?.toFloat() ?: if (moment < litBy) -1f else 1f); day.to(if (want) 1f else 0f, r) }
   /** Where that line is, in points; NaN while it stands. */
   val line get() = if (day.still || list.v > 0.3f) Float.NaN else if (side > 0) mix(frame.w + BAND, -BAND, day.v) else mix(-BAND, frame.w + BAND, day.v)
@@ -255,7 +260,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   private val guard = floatArrayOf(0f, 0f, 0f, 0.27f)
   private fun guardStep(dt: Float) { val g = strength() * sm(0f, 0.6f, words.v); val k = 1 - exp(-dt / 0.16f)
     for (j in 0..2) { val to = g * (if (bright) DARK_INK else LIGHT_INK)[j]; guard[j] = if (abs(to - guard[j]) < 0.002f) to else guard[j] + (to - guard[j]) * k } }
-  private fun strength() = if (bright) max(steps(look.inkDark, place.inkDark, elev), if (place.inkFrom < 0) sm(3f, 0f, elev) else 0f) else if (elev < -5.5f) place.inkLight[0] * sm(-7.5f, -5.5f, elev) else steps(look.inkLight, place.inkLight, elev)
+  private fun strength() = if (bright) max(steps(look.inkDark, place.inkDark, elev), if (place.inkFrom < 0) LOW_DARK * sm(3f, 0f, elev) else 0f) else if (elev < -5.5f) place.inkLight[0] * sm(-7.5f, -5.5f, elev) else steps(look.inkLight, place.inkLight, elev) * mix(1f, LOW_LIGHT, sm(-6.5f, 1f, elev))
   private fun steps(xs: FloatArray, ys: FloatArray, x: Float): Float { var i = 0; while (i < xs.size - 2 && x > xs[i + 1]) i++; return mix(ys[i], ys[i + 1], clamp((x - xs[i]) / (xs[i + 1] - xs[i]))) }
 
   /** Everything the land needs for this picture. s: the surface's pixels for each point. */
@@ -268,5 +273,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   }
 
   companion object { const val BAND = 44f; /** Untouched for so long, in ms, it goes back to now; longer while he reads what is on his widgets. And so long can that still be caught. */ private const val WAITS = 20000; private const val READS = 120000; private const val CATCH = 900; private const val DAY = 1; private const val LIST = 2; private const val PULL = 3; /** So far a finger pulls them all the way out. */ private const val PULLS = 104f; private val RINGS = floatArrayOf(1.1f, 0.8f, 0.6f); private val FIRST = floatArrayOf(0.5f, 0.2f, 0.4f, 0.05f, 0.05f, 0.05f)
+    // with the sun low the sky is neither dark nor light, so the words need more of it than at noon or at night
+    private const val LOW_DARK = 1.55f; private const val LOW_LIGHT = 1.4f
     private val DARK_INK = floatArrayOf(0.6f, 0f, 0f); private val LIGHT_INK = floatArrayOf(0f, 0.55f, 0.16f) }
 }
