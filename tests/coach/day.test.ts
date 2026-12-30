@@ -73,7 +73,7 @@ describe('the check', () => {
     expect(pages[0]).toMatchObject({ from: 7, to: 10, rests: { slept: '7:40' }, until: 'breakfast logged', number: 'slept', button: 'log breakfast', top: 'sleep' });
   });
   it.each([
-    ['a name that does not exist', { line: '{sleep} asleep.' }, 'no figure called {sleep}'], ['a figure by hand', { line: 'Seven hours. 64 kg today.' }, '64'], ['a long line', { line: 'x '.repeat(50) }, '56 at most'], ['a brief off the screen', { brief: 'x '.repeat(150) }, '280 at most'], ['a figure by hand in the brief', { brief: 'You did it twice last week.' }, 'brief: "twice"'],
+    ['a name that does not exist', { line: '{sleep} asleep.' }, 'no figure called {sleep}'], ['a figure by hand', { line: 'Seven hours. 64 kg today.' }, '64'], ['a long line', { line: 'x '.repeat(50) }, '56 at most'], ['a brief off the screen', { brief: 'x '.repeat(80) }, '180 at most'], ['a figure by hand in the brief', { brief: 'You did it twice last week.' }, 'brief: "twice"'],
     ['an end nobody sees', { until: 'he is home' }, "can't see"], ['a number that is none', { number: 'cal1_from' }, "can't be the big number"], ['a button that is none', { button: 'dance' }, 'no button'], ['no subject', { about: '' }, 'about'], ['a backwards one', { from: '12:00', to: '11:00' }, 'ends before'],
   ])('sends back %s', (_, p, says) => { const c = check(woke, [page(p)]); expect(c.pages).toEqual([]); expect(c.wrong.join(' ')).toContain(says); });
   it('leaves out only the page that is wrong, and one that lies over another', () => {
@@ -86,7 +86,7 @@ describe('the check', () => {
     expect(check(d, [page({ from: '20:30', to: '22:00', line: 'How was the mat?' })]).wrong[0]).toContain("after today's training at 18:30");
   });
   it('lets the Coach say as much or as little as it wants, up to the edge of the screen', () => {
-    const long = 'Take the first set slow, {today_lift_last} was last time. '.repeat(4), c = check(woke, [page(), page({ from: '10:00', to: '11:00', brief: 'Eat first.' }), page({ from: '11:00', to: '12:00', brief: long })]);
+    const long = 'Take the first set slow, {today_lift_last} was last time. '.repeat(2), c = check(woke, [page(), page({ from: '10:00', to: '11:00', brief: 'Eat first.' }), page({ from: '11:00', to: '12:00', brief: long })]);
     expect([c.wrong, c.pages.map((p) => p.brief)]).toEqual([[], [undefined, 'Eat first.', long]]);
     expect([c.pages[2].rests.today_lift_last, saidNow(c.pages[2], factsOf(woke))!.brief.slice(0, 48), saidNow(c.pages[0], factsOf(woke))!.brief]).toEqual(['62 kg x 10', 'Take the first set slow, 62 kg x 10 was last tim', '']);
   });

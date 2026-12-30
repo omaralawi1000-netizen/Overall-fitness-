@@ -19,8 +19,8 @@ export interface Answer { pages: Written[]; quiet: boolean; notebook: string[] }
 /** One page, its hours counted from the day's midnight (01:30 at night is 25.5). `rests`: what its figures were when it was written. */
 export interface Page { id: string; from: number; to: number; until?: (typeof UNTIL)[number]; line: string; brief?: string; more: string; number?: string; button?: (typeof BUTTONS)[number]; top?: WidgetKey; about: string; why: string; rests: Record<string, string> }
 
-/** `LINE`: two rows on the phone, drawn and looked at (29 Dec): seventy-five was three. `BRIEF`: what its card holds on a small phone. The Coach decides the length (Omar: "It should be dynamic"), this is only the screen's edge. */
-export const LINE = 56, BRIEF = 280, MORE = 45, MOST = 5, BOOK = 8;
+/** `LINE`: two rows on the phone, drawn and looked at (29 Dec): seventy-five was three. `HOLDS`: line and brief together, five rows above the big number (30 Dec). The Coach decides the length (Omar: "It should be dynamic"), this is only the screen's edge. */
+export const LINE = 56, HOLDS = 180, MORE = 45, MOST = 5, BOOK = 8;
 
 // ── figures by name ──────────────────────────────────────
 
@@ -89,8 +89,8 @@ export function checkAnswer(a: Answer, c: Check): { wrong: string[]; pages: Page
     if (!p.line) bad.push('the line is empty: leave the page out instead');
     const long = fill(p.line, c.names).length;
     if (long > LINE) bad.push(`the line is ${long} characters with its figures in, ${LINE} at most`);
-    const brief = fill(p.brief, c.names).length;
-    if (brief > BRIEF) bad.push(`the brief is ${brief} characters with its figures in, ${BRIEF} at most`);
+    const all = p.brief ? long + 1 + fill(p.brief, c.names).length : 0;
+    if (all > HOLDS) bad.push(`line and brief are ${all} characters together with their figures in, ${HOLDS} at most`);
     if (words(p.more) > MORE + 5) bad.push(`"more" is ${words(p.more)} words, ${MORE} at most`);
     if (!p.about) bad.push('"about" is missing');
     if (p.until && !(UNTIL as readonly string[]).includes(p.until)) bad.push(`the app can't see "${p.until}". It sees: ${UNTIL.join(', ')}`);
