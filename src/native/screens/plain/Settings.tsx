@@ -50,7 +50,7 @@ export function SettingsPage() {
       <Rows items={KEYS.map((k) => (k === 'goalWeightKg' ? { key: k, label: name(k), value: goal ? loadText(goal.kg, d.unit) : L('Not set', 'Ikke sat'), onPress: () => openGoalWeight(t, d.unit) }
         : { key: k, label: name(k), value: shown(k, readSetting(d.records, k)), onPress: () => open(k) }))} />
       <Rows items={[{ key: 'coachHome', label: L('The Coach writes Home', 'Coachen skriver Hjem'), value: coach.on ? WORD.on : WORD.off, onPress: () => push(() => <CoachHomePage />) }]} />
-      <Rows items={[{ key: 'newHome', label: L('Try the new Home', 'Prøv det nye Hjem'), value: newHome ? WORD.on : WORD.off, onPress: () => turnNewHome(!newHome) }]} />
+      <Rows items={[{ key: 'newHome', label: L('Try the new Home', 'Prøv det nye Hjem'), toggle: newHome, onPress: () => turnNewHome(!newHome) }]} />
       <Note>{L('It is still being built. Turn it off to get the Home you know back; nothing you have logged is touched.', 'Det er stadig ved at blive bygget. Slå det fra for at få det Hjem, du kender, tilbage; intet, du har logget, bliver rørt.')}</Note>
     </Screen>
   );

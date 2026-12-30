@@ -30,10 +30,10 @@ export type SmallKey = 'alarm' | 'night' | 'did' | 'sport';
 const pad = (n: number) => String(n).padStart(2, '0');
 const FIVE = 1 / 12, QUARTERS = Array.from({ length: 96 }, (_, i) => i * 15);
 
-/** The night to come, where its number says how much sleep is planned: the hours he can still get up at, each with the sleep it leaves. Once the phone has an alarm only its own clock can change it. */
+/** The night to come, where its number says how much sleep is planned: the hours he can still get up at, each with the sleep it leaves. Once the phone has an alarm, or may have one that can't be seen, only its own clock can change it. */
 function alarm(d: Day, h: HomeDay): SmallTold | undefined {
-  const { alarm: set, asked, ring } = nightOf(d), night = h.moments.at(-1)!, L = d.L;
-  if (set !== undefined || asked !== undefined || ring === undefined || night.key !== 'night' || night.u !== 'min' || d.real <= ring - 24) return undefined;
+  const { alarm: set, asked, ring, unseen } = nightOf(d), night = h.moments.at(-1)!, L = d.L;
+  if (set !== undefined || unseen || asked !== undefined || ring === undefined || night.key !== 'night' || night.u !== 'min' || d.real <= ring - 24) return undefined;
   // the phone's clock rings the next time an hour comes: never one that is still ahead today
   const least = Math.max(Math.min(28, ring - 1), Math.ceil((d.real + 0.25) * 12) / 12), most = Math.min(Math.max(36, ring + 2), Math.ceil((d.real + 24) * 12) / 12 - FIVE), n = Math.round((most - least) * 12) + 1;
   if (n < 2 || ring < least - 1e-6 || ring > most + 1e-6) return undefined;

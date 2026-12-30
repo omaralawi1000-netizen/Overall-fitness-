@@ -15,13 +15,16 @@ class AvenClockModule : Module() {
     Name("AvenClock")
     /** ms since 1970, or null. */
     Function("nextAlarm") { appContext.reactContext?.let(AlarmTrip::next)?.toDouble() }
+    /** `at` as above, and `hidden` when an alarm of Aven's own is in front of it and nobody knows. */
+    Function("wakes") { appContext.reactContext?.let(AlarmTrip::wakes) }
     Function("setAlarm") { hour: Int, minute: Int, days: List<Int>, title: String ->
+      appContext.reactContext?.let(AlarmTrip::forget)
       val a = appContext.currentActivity; val ask = AlarmTrip.asking(hour, minute, days.toIntArray(), title)
       if (a == null) open(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       else if (ask.resolveActivity(a.packageManager) == null) false
       else try { a.startActivity(Intent(a, AlarmTrip::class.java).putExtra("h", hour).putExtra("m", minute).putExtra("d", days.toIntArray()).putExtra("t", title).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)); true } catch (_: RuntimeException) { false }
     }
-    Function("showAlarms") { open(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    Function("showAlarms") { appContext.reactContext?.let(AlarmTrip::forget); open(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
   }
 
   /** False when no clock app takes it. */

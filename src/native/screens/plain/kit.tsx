@@ -2,9 +2,10 @@
 // before its own screen is designed: ordinary rows, chips and boxes in the look the app has today (ui/theme.ts). They
 // hold no logic and no look of their own, so each page can be thrown away the day its real screen goes in
 // (docs/native-app.md, "Plain pages").
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dimensions, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewProps } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { ActionInput } from '../../../engine/engine';
 import type { LogCtx } from '../../../engine/log';
 import type { Op } from '../../../engine/plan';
@@ -71,8 +72,8 @@ export function Body({ children }: { children: ReactNode }) {
   return <Text style={[TYPE.body, { color: look.ink.ink }]}>{children}</Text>;
 }
 
-export interface RowItem { key: string; label: string; sub?: string; value?: string; onPress?: () => void; danger?: boolean; on?: boolean }
-/** A card of rows. One that can be tapped has an arrow, or a tick when it is chosen (`on`). */
+export interface RowItem { key: string; label: string; sub?: string; value?: string; onPress?: () => void; danger?: boolean; on?: boolean; /** turned on and off by the tap itself */ toggle?: boolean }
+/** A card of rows. One that can be tapped has an arrow, a tick when it is chosen (`on`), or a switch (`toggle`). */
 export function Rows({ items, empty }: { items: RowItem[]; empty?: string }) {
   const look = useLook(), ink = look.ink;
   if (!items.length) return empty ? <Note>{empty}</Note> : null;
@@ -86,15 +87,29 @@ export function Rows({ items, empty }: { items: RowItem[]; empty?: string }) {
               {r.sub ? <Dotted style={[TYPE.small, { color: ink.soft }]}>{r.sub}</Dotted> : null}
             </View>
             {r.value ? <Text style={[TYPE.body, styles.value, { color: ink.soft }]}>{r.value}</Text> : null}
-            {r.on !== undefined ? <Text style={[TYPE.body, { color: ink.ink, width: 18 }]}>{r.on ? '✓' : ''}</Text> : r.onPress && !r.danger ? <Icon name="back" color={ink.soft} size={18} flip /> : null}
+            {r.toggle !== undefined ? <Switch on={r.toggle} /> : r.on !== undefined ? <Text style={[TYPE.body, { color: ink.ink, width: 18 }]}>{r.on ? '✓' : ''}</Text> : r.onPress && !r.danger ? <Icon name="back" color={ink.soft} size={18} flip /> : null}
           </>
         );
         const style = [styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ink.track }];
         return r.onPress
-          ? <Press key={r.key} label={[r.label, r.sub, r.value].filter(Boolean).join(', ')} onPress={r.onPress} style={style}>{inner}</Press>
+          ? <Press key={r.key} checked={r.toggle} label={[r.label, r.sub, r.toggle === undefined ? r.value : r.toggle ? L('On', 'Til') : L('Off', 'Fra')].filter(Boolean).join(', ')} onPress={r.onPress} style={style}>{inner}</Press>
           : <View key={r.key} style={style}>{inner}</View>;
       })}
     </Card>
+  );
+}
+/** Drawn only: the row it stands in is what is tapped. */
+function Switch({ on }: { on: boolean }) {
+  const { ink } = useLook(), at = useSharedValue(on ? 1 : 0);
+  useEffect(() => { at.value = withTiming(on ? 1 : 0, { duration: 180, easing: Easing.out(Easing.cubic) }); }, [on, at]);
+  const full = useAnimatedStyle(() => ({ opacity: at.value })), knob = useAnimatedStyle(() => ({ transform: [{ translateX: at.value * 20 }] })), lit = useAnimatedStyle(() => ({ opacity: at.value }));
+  return (
+    <View style={[styles.track, { backgroundColor: ink.track }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ink.button, borderRadius: 14 }, full]} />
+      <Animated.View style={[styles.knob, { backgroundColor: ink.soft }, knob]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ink.buttonInk, borderRadius: 11 }, lit]} />
+      </Animated.View>
+    </View>
   );
 }
 export function Button({ label, onPress, quiet }: { label: string; onPress: () => void; quiet?: boolean }) {
@@ -224,6 +239,8 @@ export function openMenu(o: { title: string; note?: string; items: (Omit<RowItem
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingHorizontal: 20, paddingVertical: 12 },
+  track: { width: 48, height: 28, borderRadius: 14, justifyContent: 'center', paddingHorizontal: 3 },
+  knob: { width: 22, height: 22, borderRadius: 11 },
   value: { fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right', maxWidth: '55%' },
   button: { minHeight: 54, borderRadius: SIZE.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

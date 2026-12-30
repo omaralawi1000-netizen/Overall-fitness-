@@ -64,7 +64,7 @@ export function WatchPage() {
         </Section>
       )}
       <Section title="Samsung Health">
-        <Rows items={[{ key: 'send', label: L('Send my weight and food', 'Send min vægt og mad'), value: kept.send && canSend ? L('On', 'Til') : L('Off', 'Fra'),
+        <Rows items={[{ key: 'send', label: L('Send my weight and food', 'Send min vægt og mad'), ...(canSend ? { toggle: !!kept.send } : { value: L('Off', 'Fra') }),
           sub: !canSend ? L('Not allowed in Health Connect. Tap to turn it on.', 'Ikke tilladt i Health Connect. Tryk for at slå det til.') : kept.failed?.includes('send') ? L('The last ones didn’t go through. They go again next time.', 'De sidste kom ikke afsted. De sendes igen næste gang.') : undefined,
           onPress: () => (!canSend ? toSwitches() : kept.send ? stopSending() : setSending(true)) }]} />
       </Section>

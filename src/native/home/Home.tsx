@@ -1,7 +1,7 @@
 // The home: his day, out of his own records. What it says is decided in src/home (homeDay), drawn by the page
 // (Places.tsx, page/), and what a press writes in src/home/press.ts. This file keeps the two together: it sends the day
 // when something changed, each minute and on every return, does what was pressed, and knows when the page can't be seen.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { factsOf } from '../../coach/day/facts';
@@ -28,7 +28,7 @@ import { setHomeGlass, type Tone } from '../ui/theme';
 import { WALLPAPERS } from './look';
 import type { Read } from '../modules/aven-home';
 import { homeFor, useNewHome } from './NativePlaces';
-import { setPageDraws, usePictureCovered, usePictureTouched, type PageLayer, type PlacesHandle, type Said } from './Places';
+import { setPageDraws, usePictureCovered, usePictureTopped, usePictureTouched, type PageLayer, type PlacesHandle, type Said } from './Places';
 import { PILL, Spoken, type Pressed } from './Spoken';
 
 /** After something of the app has moved off it, the page holds still this long, so that movement gets the whole phone. */
@@ -62,7 +62,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   const lang = useShownLang(), data = useTrain(), insets = useSafeAreaInsets(), awake = useAwake();
   const { width, height } = useWindowDimensions();
   const { tab, stack, sheet } = useNav();
-  const covered = usePictureCovered(), touched = usePictureTouched();
+  const covered = usePictureCovered(), topped = usePictureTopped(), touched = usePictureTouched();
   const onHome = tab === 'home' && !stack.length, inSight = onHome && !covered, seen = inSight && awake;
 
   const Page = homeFor(isNew);
@@ -126,6 +126,14 @@ function HomeOf({ isNew }: { isNew: boolean }) {
     const t = setTimeout(() => { told.current = data; latest.current(); }, AFTER_MS);
     return () => clearTimeout(t);
   }, [data, inSight, awake]);
+
+  // the workout is over: nothing of Aven's hides the phone's alarm any more (its own alarms go a moment later)
+  const lifting = useMemo(() => !!data.e?.allRecords().some((r) => r.kind === 'session' && !r.deleted && (r.state === 'active' || r.state === 'paused')), [data]);
+  useEffect(() => {
+    if (!seen || lifting) return;
+    const t = setTimeout(() => { latest.current(); }, AFTER_MS);
+    return () => clearTimeout(t);
+  }, [seen, lifting]);
 
   // ── out of sight, it stands still ─────────────────────
   // (after the day above, so it opens on now and never on what it was)
@@ -329,7 +337,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#0f1d45' }}>
       {/* the Coach or the workout over it has the look of the hour, and so do the clock and battery then (App.tsx) */}
-      {inSight && <SystemBars ink={tone === 'light' ? 'dark' : 'light'} />}
+      {onHome && !topped && <SystemBars ink={tone === 'light' ? 'dark' : 'light'} />}
       {failed
         ? <Image source={WALLPAPERS[tone === 'light' ? 'day' : 'evening'].sharp} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />
         : <Page ref={page} onSay={onSay} onFail={fail} />}

@@ -30,6 +30,17 @@ describe('when something is to happen', () => {
   it.each([['7', '', '12-30T07:00'], ['at 7', 'tomorrow', '12-30T07:00'], ['halv syv', '', '12-30T06:30'], ['3', '', '12-29T15:00'], ['3', 'thursday', '12-31T03:00 or 12-31T15:00'], ['10 am', '', '12-30T10:00'], ['6:45', 'every weekday', '12-30T06:45 [12345]'], ['in 20 minutes', '', '12-29T12:20'], ['17:00', '', '12-29T17:00']])('to get up: %s | %s → %s', (time, day, want) => {
     expect(W(readWhen(time, day, NOON, { wake: true }))).toBe(want);
   });
+  it('up in the night, he means the next one', () => {
+    const four = at('04:07', '2026-12-30');
+    expect(W(readWhen('at 6:30', '', four))).toBe('12-30T06:30'); expect(W(readWhen('at 6:30', 'today', four))).toBe('12-30T06:30'); expect(W(readWhen('kl. halv syv', '', da(four)))).toBe('12-30T06:30');
+    expect(W(readWhen('at 3', '', at('01:00', '2026-12-30')))).toBe('12-30T03:00'); expect(W(readWhen('at 5', '', at('05:30', '2026-12-30')))).toBe('12-30T17:00');
+    // a day that starts at 4, and a time named with its half
+    expect(W(readWhen('at 6:30', '', { ...at('02:00', '2026-12-30'), today: '2026-12-29' }))).toBe('12-30T06:30'); expect(W(readWhen('at 6:30 pm', '', four))).toBe('12-30T18:30');
+    // by day it is the evening's; for tomorrow it can be either, and is asked
+    expect(W(readWhen('at 6:30', '', NOON))).toBe('12-29T18:30'); expect(W(readWhen('at 6:30', 'tomorrow', NOON))).toBe('12-30T06:30 or 12-30T18:30');
+    // something in the calendar at 6 is the evening's
+    expect(W(readSpan('6 to 7:30', 'today', four))).toBe('12-30T18:00-12-30T19:30');
+  });
   it('a nap: "wake me at 5", said in the afternoon', () => { expect(W(readWhen('at 5', '', at('15:30'), { wake: true }))).toBe('12-30T05:00 or 12-29T17:00'); });
   it.each([
     ['18:30 to 20:00', 'friday', '01-01T18:30-01-01T20:00'], ['6 to 7:30', 'friday', '01-01T18:00-01-01T19:30'], ['7 to 8:30 pm', 'friday', '01-01T19:00-01-01T20:30'], ['at 18:30 for 2 hours', 'friday', '01-01T18:30-01-01T20:30'], ['18:30', 'friday', '01-01T18:30'], ['fra 8 til 16', 'fredag', '01-01T08:00-01-01T16:00'], ['22:00 to 2:00', 'friday', '01-01T22:00-01-02T02:00'], ['9-15', 'friday', '01-01T09:00-01-01T15:00'], ['', 'friday', 'none'], ['tomorrow evening', '', 'none'],

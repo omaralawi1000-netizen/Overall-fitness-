@@ -169,11 +169,12 @@ const bedOf = (d: Day) => { const b = d.sleep.normal?.bed; return b === undefine
 /** When to be asleep for that hour of getting up: in time for a full night, or at their own bedtime when that gives more. */
 export const asleepBy = (d: Day, ring: number) => Math.floor(Math.max(20.5, Math.min(bedOf(d), ring - clamp((d.sleep.normal?.minutes ?? 480) / 60, 7.5, 9))) * 12 + 1e-6) / 12;
 /** The night to come, in hours: the phone's alarm, when they get up (the alarm, else their usual time), and when to be asleep for that. */
-export function nightOf(d: Day): { bed: number; alarm?: number; asked?: number; ring?: number; by?: number } {
+export function nightOf(d: Day): { bed: number; alarm?: number; asked?: number; ring?: number; by?: number; /** he may have one that can't be seen: another alarm rings before it */ unseen?: true } {
   // nobody sets an alarm for 06:36 or goes to bed at 23:06
   const wake = d.sleep.normal?.wake === undefined ? undefined : Math.round(d.sleep.normal.wake / 5) * 5, soon = (ms?: number) => { const h = ms === undefined ? undefined : d.hourOf(ms); return h !== undefined && h > 27 && h < 37 ? h : undefined; };
   const alarm = soon(d.alarm), asked = alarm === undefined ? soon(d.asked) : undefined, ring = alarm ?? asked ?? (wake === undefined ? undefined : 24 + wake / 60);
-  return { bed: bedOf(d), alarm, asked, ring, by: ring === undefined ? undefined : asleepBy(d, ring) };
+  const first = d.alarm === undefined ? undefined : d.hourOf(d.alarm), unseen = alarm === undefined && (d.alarmHidden || (first !== undefined && first > d.real && first <= 27)) ? { unseen: true as const } : {};
+  return { ...unseen, bed: bedOf(d), alarm, asked, ring, by: ring === undefined ? undefined : asleepBy(d, ring) };
 }
 
 /** When it was over, for which of them is the last: one that says so itself; a sport whose hours nobody knows was at its latest when it was written down. */
@@ -429,12 +430,14 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   };
 
   const night = (): Omit<Moment, 'at' | 'key'> => {
-    const k = rel('night'), { alarm, asked, ring, by } = nightOf(d);
+    const k = rel('night'), { alarm, asked, ring, by, unseen } = nightOf(d);
     const missed = today.find((s) => over(s)), dinner = d.logsFood && !d.fed && !inSlot('dinner').length;
     // set or not has to be plain at a glance. The phone's clock takes an hour and a minute and rings the next time they come, so
     // before that time this morning it would ring today: nothing is offered then
     const ringRow: Pill | undefined = alarm !== undefined ? { t1: L(`Alarm set for ${clockAt(alarm)}`, `Alarm sat til ${clockAt(alarm)}`), t2: ringsWhen(d, alarm), b: { act: 'clock', text: L('Change', 'Ret'), quiet: true } }
       : asked !== undefined ? { t1: L(`Alarm for ${clockAt(asked)}`, `Alarm kl. ${clockAt(asked)}`), t2: L('Setting it now', 'Sætter den nu') }
+      // never "none is set" when it only can't be seen: Set would make a second one
+      : ring !== undefined && d.real > ring - 24 && unseen ? { t1: L('Is your alarm set?', 'Er din alarm sat?'), t2: L(`You usually get up at ${clockAt(ring)}`, `Du står som regel op ${clockAt(ring)}`), b: { act: 'clock', text: L('Look', 'Se'), quiet: true } }
       : ring !== undefined && d.real > ring - 24 ? { t1: L(`Alarm for ${clockAt(ring)}?`, `Alarm kl. ${clockAt(ring)}?`), t2: L('Your usual time', 'Som du plejer'), b: { act: 'alarm', h: Math.floor(Math.round((ring % 24) * 60) / 60), min: Math.round((ring % 24) * 60) % 60, text: L('Set', 'Sæt') } } : undefined;
     const pill = k > 0 ? ringRow ?? tomorrowRow() : missed ? sessionRow(d, missed) : dinner && d.real < 24 ? mealRow('dinner') : ringRow ?? tomorrowRow();
     const first = tomorrows[0], day = d.cal !== d.key ? L('today', 'i dag') : L('tomorrow', 'i morgen'), restful = tomorrow.free === 'rest', lifting = today.find((s) => !s.done && s.item?.routine && s !== running);

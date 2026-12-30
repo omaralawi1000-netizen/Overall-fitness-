@@ -123,6 +123,11 @@ const covers = new Set<string>(), covered = shared(false);
 export const pictureCover = (name: string, on: boolean) => { if (on) covers.add(name); else covers.delete(name); covered.set(covers.size > 0); };
 export const usePictureCovered = () => useSyncExternalStore(covered.subscribe, covered.get);
 
+/** Of those, the ones that lie under the phone's clock right now: a workout dragged halfway down has left it, and the page shows there again. */
+const tops = new Set<string>(), topped = shared(false);
+export const pictureTop = (name: string, on: boolean) => { if (on) tops.add(name); else tops.delete(name); topped.set(tops.size > 0); };
+export const usePictureTopped = () => useSyncExternalStore(topped.subscribe, topped.get);
+
 /** The workout's sheet is being dragged over the home: the page holds still under it. */
 const dragged = shared(false);
 export const pictureTouch = dragged.set;

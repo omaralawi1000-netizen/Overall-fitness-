@@ -14,7 +14,7 @@ import { knownNights, sleepNow, type Night, type SleepNow } from '../health/slee
 import { eatenFoods, lessonsIn, mealsFor, mealTimes, SLOTS, usualMinutes, usualPractice, usualStart, type Slot, type UsualMeal } from './usual';
 
 export type Lang = 'en' | 'da';
-export interface Clock { now: number; tz: string; lang: Lang; /** the phone's next alarm (ms), when Android tells */ alarm?: number; /** the alarm he has just asked for (ms), until the phone says it has it */ asked?: number; /** where somebody new left the Coach's first talk (coach/first-talk.ts `leftOff`) */ talk?: 'questions' | 'week' | 'rest' }
+export interface Clock { now: number; tz: string; lang: Lang; /** the phone's next alarm (ms), when Android tells */ alarm?: number; /** an alarm of Aven's own stands in front of the phone's, so nobody knows whether one is set */ alarmHidden?: boolean; /** the alarm he has just asked for (ms), until the phone says it has it */ asked?: number; /** where somebody new left the Coach's first talk (coach/first-talk.ts `leftOff`) */ talk?: 'questions' | 'week' | 'rest' }
 
 // ── the day and its clock ──────────────────────────────────
 

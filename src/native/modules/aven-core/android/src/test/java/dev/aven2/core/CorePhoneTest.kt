@@ -328,6 +328,38 @@ class CorePhoneTest {
     provider.call("aside", "0", null); settle(); assertEquals(ms(then), alarms().single().triggerAtTime); assertNotNull(alarms().single().alarmClockInfo)
   }
 
+  // ── the alarm that wakes him ──────────────────────────
+  private fun phoneAlarm(at: Instant?) {
+    val am = app.getSystemService(AlarmManager::class.java); val pi = PendingIntent.getBroadcast(app, 77, Intent("clock.app"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    if (at == null) am.cancel(pi) else am.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), clockPage()), pi)
+  }
+  /** The clock app's own page: made by another app than Aven. */
+  private fun clockPage() = PendingIntent.getActivity(app, 78, Intent("clock.page"), PendingIntent.FLAG_IMMUTABLE).also { shadowOf(it).setCreatorPackage("com.clock") }
+  /** Android knows whose an alarm is by the page it opens, so Aven needs one here. */
+  private fun page() = android.content.ComponentName(app, "dev.aven2.core.Main").let { page ->
+    shadowOf(app.packageManager).addActivityIfNotPresent(page)
+    shadowOf(app.packageManager).addIntentFilterForActivity(page, android.content.IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+    assertNotNull(Surfaces.openApp(app))
+  }
+  private fun wakes() = call("wakes")!!.let { (if (it.isNull("at")) null else it.getLong("at")) to it.getBoolean("hidden") }
+
+  @Test fun `a rest in front of his alarm never reads as none set`() {
+    page(); val seven = Instant.ofEpochMilli(Core.wall()).plus(8, ChronoUnit.HOURS)
+    assertEquals(null to false, wakes())
+    phoneAlarm(seven); assertEquals(seven.toEpochMilli() to false, wakes())
+    adopt(); service(); tap(shown()!!, "Done"); assertNotNull(rest())
+    assertEquals("seen before the rest", seven.toEpochMilli() to false, wakes())
+    tap(shown()!!, "Skip"); assertNull(rest()); assertEquals("the question that comes in five minutes hides it too", seven.toEpochMilli() to false, wakes())
+    provider.call("wakes", "forget", null); assertEquals("he has been in the clock since", null to true, wakes())
+  }
+  @Test fun `with none set, a rest makes it unknown, not none`() { page(); adopt(); service(); tap(shown()!!, "Done"); assertNotNull(rest()); assertEquals(null to true, wakes()) }
+  @Test fun `a reminder stands aside for the look, and is on the minute again`() {
+    page(); val seven = Instant.ofEpochMilli(Core.wall()).plus(8, ChronoUnit.HOURS); val then = at(30); ask(asks("a", then))
+    assertEquals("none, and Aven knows it", null to false, wakes())
+    phoneAlarm(seven); assertEquals(seven.toEpochMilli() to false, wakes())
+    assertNotNull(alarms().single { it.triggerAtTime == ms(then) }.alarmClockInfo)
+  }
+
   @Test fun `made 6 instead of 5, it comes at 6, and the card that is up goes`() {
     val five = at(10); val six = at(70)
     ask(asks("a", five)); ask(asks("a", six)); wake(five); assertNull(card("a")); wake(six); assertNotNull(card("a"))

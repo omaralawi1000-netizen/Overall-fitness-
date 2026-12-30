@@ -53,6 +53,7 @@ open class CoreProvider : ContentProvider() {
       "remind" -> { Remind.set(c, JSONArray(arg ?: "[]")); null }
       "asked" -> { Asked.set(c, JSONObject(arg ?: "{}")); null }
       "later" -> Asked.later(c)
+      "wakes" -> if (arg == "forget") { Alarms.forget(c); null } else Alarms.wakes(c)
       "aside" -> { Alarms.aside(c, arg == "1"); null }
       "repair" -> { Core.repair(c, arg ?: "app"); Core.store(c).state() }
       "log" -> Core.store(c).logSince(arg?.toLongOrNull() ?: 0)

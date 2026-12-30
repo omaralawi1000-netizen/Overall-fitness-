@@ -10,9 +10,9 @@
 // summary then rises in the same sheet. Rules: docs/workout.md.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Image, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextStyle } from 'react-native';
-import Animated, { cancelAnimation, Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Extrapolation, FadeIn, FadeOut, interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
-import { pictureCover, pictureTouch, usePageDraws } from '../../home/Places';
+import { pictureCover, pictureTop, pictureTouch, usePageDraws } from '../../home/Places';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AnyRecord, Session, Slot, WorkSet } from '../../../engine/model';
@@ -138,6 +138,10 @@ export function WorkoutLayer() {
   const [expanded, setExpanded] = useState(false);
   // open full, the workout covers the home: its picture underneath stops
   useEffect(() => { pictureCover('workout', expanded); return () => pictureCover('workout', false); }, [expanded]);
+  // the clock and the battery are in the ink of what lies under them: the workout's until its edge has passed them
+  const under = insets.top / 2, onTop = useCallback((on: boolean) => pictureTop('workout', on), []);
+  useAnimatedReaction(() => y.value <= under, (now, was) => { if (now !== was) scheduleOnRN(onTop, now); }, [under]);
+  useEffect(() => () => onTop(false), [onTop]);
   const smallRef = useRef(small);
   smallRef.current = small;
   // no velocity given: a spring already running keeps its own speed
