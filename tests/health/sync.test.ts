@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NewRecord } from '../../src/engine/plan';
 import { exportBackup, parseBackup, restore, WATCH_GONE } from '../../src/engine/backup';
-import { FRESH, sendAll, syncWatch, takeBack, type WatchKept, type WatchPort } from '../../src/health/sync';
+import { FRESH, sendAll, syncWatch, takeBack, type CameIn, type WatchKept, type WatchPort } from '../../src/health/sync';
 import type { SendPlan } from '../../src/health/send';
 import { WATCH_KINDS, type ReadWindow, type WatchKind, type WatchRead } from '../../src/health/watch';
 import { clock, fresh } from '../engine/helpers';
@@ -51,6 +51,28 @@ describe('a sync', () => {
     expect(p.asked).toHaveLength(pieces + 1);
     // nothing in the history list, and nothing for "undo that" to take back by mistake
     expect(e.actions()).toEqual([]);
+  });
+  it('says what has come in after every piece, the newest days first', async () => {
+    const { e } = await fresh({ c: clock(start) }), p = phone(), said: CameIn[] = [];
+    p.sleep = [night(0), night(100), night(700)];
+    p.port.came = (c) => { said.push(c); };
+    expect(await syncWatch(e, p.port)).toBe(true);
+    expect(said[0]).toMatchObject({ sleep: 1 });
+    expect(said.at(-1)).toMatchObject({ sleep: 3 });
+    expect(said.map((c) => c.back)).toEqual(said.map((c) => c.back).sort((a, b) => b - a));
+    expect(p.asked.map((w) => w.from)).toEqual(said.map((c) => c.back));
+  });
+  it('goes on where it was when the app went away in the middle', async () => {
+    const { e } = await fresh({ c: clock(start) }), p = phone();
+    p.sleep = [night(0), night(100), night(700)];
+    p.port.going = () => p.asked.length < 5;
+    expect(await syncWatch(e, p.port)).toBe(false);
+    const { backTo } = p.port.kept();
+    expect(e.all('sleep')).toHaveLength(2);
+    p.port.going = () => true;
+    expect(await syncWatch(e, p.port)).toBe(true);
+    expect(p.asked[6].to).toBe(backTo);
+    expect(e.all('sleep')).toHaveLength(3);
   });
   it('reads the older days again when one more kind is allowed', async () => {
     const { e } = await fresh({ c: clock(start) }), p = phone();

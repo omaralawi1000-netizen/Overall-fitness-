@@ -5,7 +5,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, PermissionsAndroid, type Permission } from 'react-native';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
-import { FRESH, sendAll, syncWatch, takeBack, type WatchKept, type WatchPort, type WatchState } from '../../health/sync';
+import { FRESH, sendAll, syncWatch, takeBack, type CameIn, type WatchKept, type WatchPort, type WatchState } from '../../health/sync';
 import { isTestBuild } from '../modules/aven-core';
 import * as phone from '../modules/aven-core/watch';
 import { APP_LANG } from '../lang';
@@ -17,7 +17,7 @@ const KEY = 'a2:watch';
 const NOT_BEFORE = 5 * 60_000;
 const db = new SQLiteStorage('aven2-settings.db');
 
-export interface WatchView { state: WatchState; kept: WatchKept; busy: boolean }
+export interface WatchView { state: WatchState; kept: WatchKept; busy: boolean; /** while it reads: what has come in, from the first piece on */ came?: CameIn }
 let view: WatchView | null = null;
 const listeners = new Set<() => void>();
 const show = (more: Partial<WatchView>) => { view = { ...current(), ...more }; listeners.forEach((l) => l()); };
@@ -35,6 +35,7 @@ const port: WatchPort = {
   state: phoneState,
   kept: () => current().kept,
   keep: (kept) => { db.setItemSync(KEY, JSON.stringify(kept)); show({ kept }); },
+  came: (came) => show({ came }),
   going: () => AppState.currentState !== 'background' && !takingOut,
 };
 
@@ -42,15 +43,15 @@ let last = 0;
 let running: Promise<void> | null = null;
 let takingOut = false;
 const run = (work: () => Promise<void>) => (running ??= (async () => {
-  show({ busy: true });
+  show({ busy: true, came: undefined });
   // the problem log keeps what kind of fault it was, never a health number (Watch.kt)
   try { await work(); } catch (err) { noteProblem('watch', err); } finally { running = null; show({ busy: false, state: phoneState() }); }
 })());
 
-/** Read now, if the watch is connected. Not twice within five minutes, unless the person asks. */
+/** Read now, if the watch is connected. Not twice within five minutes, unless the person asks or the older days were cut off when he left the app. */
 export async function syncNow(asked = true) {
   if (!current().kept.on || (!asked && Date.now() - last < NOT_BEFORE)) return;
-  await run(async () => { await syncWatch(await appEngine(), port); last = Date.now(); });
+  await run(async () => { if (await syncWatch(await appEngine(), port)) last = Date.now(); });
 }
 
 /** Whether connecting also starts sending. Not in the test app: beside the real one it would put everything into Samsung Health a second time. */
@@ -71,7 +72,7 @@ export async function connect(): Promise<boolean> {
 /** What came in stays; nothing new comes in or goes out. */
 export function disconnect() { phone.noteSteps(false); port.keep({ ...current().kept, on: false }); }
 /** From the start again, all the older days too. Nothing is doubled: every record is known by its own id. */
-export async function readAgain() { port.keep({ ...current().kept, lastAt: undefined, backTo: undefined, backDone: undefined, stuck: 0 }); await syncNow(); }
+export async function readAgain() { if (!current().kept.on) return; port.keep({ ...current().kept, lastAt: undefined, backTo: undefined, backDone: undefined, stuck: 0 }); await syncNow(); }
 export function setSending(send: boolean) { port.keep({ ...current().kept, send }); if (send) void syncNow(); }
 /** Sending stops at once; what is there is taken out when a sync that is busy has finished its piece, or it would send after this. */
 export async function takeOut(): Promise<boolean> {

@@ -1328,7 +1328,7 @@ function watch() {
     tap('Connect');
     const pages = allowAll('aven');
     const may = granted(PKG);
-    const all = find('All here', 60);
+    const all = find('All here', 180); // two years, a month at a time, on a slow machine
     picture('2-connected');
     return { ok: !!all && may.length === 18, detail: { questions: pages.length, pages, may } };
   });
@@ -1336,7 +1336,7 @@ function watch() {
   if (granted(PKG).length < 18) {
     const asks = [...sh(`dumpsys package ${PKG}`).matchAll(/android\.permission\.health\.\w+/g)].map((m) => m[0]);
     for (const p of new Set(asks)) sh(`pm grant ${PKG} ${p}`);
-    try { openApp(); if (find('Connect', 5)) tap('Connect'); else tap('Read everything again', { scroll: true }); find('All here', 60); } catch { /* the next steps say what is missing */ }
+    try { openApp(); if (find('Connect', 5)) tap('Connect'); else tap('Read everything again', { scroll: true }); find('All here', 180); } catch { /* the next steps say what is missing */ }
   }
   let first = dayFile('synced');
   step('the night is there with its stages, its times and the heart through it, and the one from 100 days ago too', () => {

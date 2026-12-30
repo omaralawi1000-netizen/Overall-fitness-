@@ -96,6 +96,9 @@ object Watch {
   fun read(c: Context, from: Long, to: Long): JSONObject {
     val hc = c.getSystemService(HealthConnectManager::class.java)
     val zone = ZoneId.systemDefault()
+    val began = System.currentTimeMillis()
+    val before = questions
+    val took = mutableListOf<String>()
     val a = Instant.ofEpochMilli(from)
     val z = Instant.ofEpochMilli(to)
     val kinds = JSONObject()
@@ -103,7 +106,9 @@ object Watch {
     /** One kind by itself: what goes wrong with it leaves the others alone. */
     fun kind(name: String, get: () -> Unit) {
       if (!allowed(c, P + READS.getValue(name))) { kinds.put(name, "off"); return }
+      val start = System.currentTimeMillis()
       kinds.put(name, try { get(); "ok" } catch (e: Exception) { noteOnce(name, e); "failed" })
+      took += "$name ${System.currentTimeMillis() - start}"
     }
 
     val days = sortedMapOf<LocalDate, JSONObject>()
@@ -136,15 +141,25 @@ object Watch {
         val beats = records(hc, HeartRateRecord::class.java, start, Instant.ofEpochMilli(n.getLong("end"))).flatMap { it.samples }
         n.put("heart", JSONArray(beats.map { JSONArray(listOf((it.time.toEpochMilli() - start.toEpochMilli()) / 1000, it.beatsPerMinute)) }))
       }
-      for (w in sports) {
-        val r = during(hc, w, listOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MAX))
-        w.putOpt("avgHr", r.get(HeartRateRecord.BPM_AVG)).putOpt("maxHr", r.get(HeartRateRecord.BPM_MAX))
-      }
     }
-    // the same two permissions as the day's; a workout's own number that couldn't be read is said too, or it would look taken away
-    fun alsoOf(name: String, get: () -> Unit) { if (kinds.optString(name) == "ok") try { get() } catch (e: Exception) { noteOnce("workout $name", e); kinds.put(name, "failed") } }
-    alsoOf("activeKcal") { for (w in sports) w.putOpt("kcal", during(hc, w, listOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)).get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.let { it.inCalories / 1000 }) }
-    alsoOf("distance") { for (w in sports) w.putOpt("distanceM", during(hc, w, listOf(DistanceRecord.DISTANCE_TOTAL)).get(DistanceRecord.DISTANCE_TOTAL)?.inMeters) }
+    // A workout's own numbers, all of them in one question. A kind that couldn't be read is said too, or its number would look taken away
+    val numbers = mapOf<String, List<AggregationType<*>>>("heart" to listOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MAX),
+      "activeKcal" to listOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), "distance" to listOf(DistanceRecord.DISTANCE_TOTAL))
+    val workoutsFrom = System.currentTimeMillis()
+    for (w in sports) {
+      val asked = numbers.filterKeys { kinds.optString(it) == "ok" }
+      if (asked.isEmpty()) break
+      val together = try { during(hc, w, asked.values.flatten()) } catch (_: Exception) { null }
+      for ((name, types) in asked) try {
+        val r = together ?: during(hc, w, types)
+        when (name) {
+          "heart" -> w.putOpt("avgHr", r.number(HeartRateRecord.BPM_AVG)).putOpt("maxHr", r.number(HeartRateRecord.BPM_MAX))
+          "activeKcal" -> w.putOpt("kcal", r.number(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.let { it.inCalories / 1000 })
+          "distance" -> w.putOpt("distanceM", r.number(DistanceRecord.DISTANCE_TOTAL)?.inMeters)
+        }
+      } catch (e: Exception) { noteOnce("workout $name", e); kinds.put(name, "failed") }
+    }
+    took += "workout numbers ${System.currentTimeMillis() - workoutsFrom}"
     out.put("sleep", JSONArray(nights)).put("workouts", JSONArray(sports))
 
     val weights = JSONArray()
@@ -160,6 +175,8 @@ object Watch {
     kind("vo2max") { for (r in records(hc, Vo2MaxRecord::class.java, a, z)) point("vo2max", r, r.time, r.vo2MillilitersPerMinuteKilogram) }
     kind("bodyFat") { for (r in records(hc, BodyFatRecord::class.java, a, z)) point("bodyFat", r, r.time, r.percentage.value) }
     kind("leanKg") { for (r in records(hc, LeanBodyMassRecord::class.java, a, z)) point("leanKg", r, r.time, r.mass.inGrams / 1000) }
+    // how long it took and where the time went, never a health number
+    android.util.Log.i("aven-watch", "${(to - from) / 86_400_000} days: ${questions - before} questions, ${System.currentTimeMillis() - began} ms (${took.joinToString()})")
     return out.put("points", points)
   }
 
@@ -191,12 +208,15 @@ object Watch {
     return wait { on, result -> hc.aggregateGroupByPeriod(AggregateRecordsRequest.Builder<T>(range).addAggregationType(type).build(), Period.ofDays(1), on, result) }
   }
 
-  private fun <T : Any> during(hc: HealthConnectManager, w: JSONObject, types: List<AggregationType<T>>): AggregateRecordsResponse<T> {
+  @Suppress("UNCHECKED_CAST") // one question may ask for a heart rate, an energy and a length; each answer comes back as its own type
+  private fun during(hc: HealthConnectManager, w: JSONObject, types: List<AggregationType<*>>): AggregateRecordsResponse<Any> {
     val range = TimeInstantRangeFilter.Builder().setStartTime(Instant.ofEpochMilli(w.getLong("start"))).setEndTime(Instant.ofEpochMilli(w.getLong("end"))).build()
-    val ask = AggregateRecordsRequest.Builder<T>(range)
-    for (t in types) ask.addAggregationType(t)
+    val ask = AggregateRecordsRequest.Builder<Any>(range)
+    for (t in types) ask.addAggregationType(t as AggregationType<Any>)
     return wait { on, result -> hc.aggregate(ask.build(), on, result) }
   }
+  @Suppress("UNCHECKED_CAST")
+  private fun <T : Any> AggregateRecordsResponse<Any>.number(type: AggregationType<T>): T? = get(type as AggregationType<Any>) as T?
 
   // ── writing ─────────────────────────────────────────────
 
@@ -229,8 +249,11 @@ object Watch {
   private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
   private fun JSONArray.strings() = (0 until length()).map { getString(it) }
 
+  /** Android answers one at a time, and an app in front may ask 2,000 in a quarter of an hour (HealthFitness, RateLimiter.java): the fewer the better. */
+  @Volatile private var questions = 0
   private fun <T> wait(ask: (Executor, OutcomeReceiver<T, HealthConnectException>) -> Unit): T {
     val done = CompletableFuture<T>()
+    questions++
     ask(Runnable::run, object : OutcomeReceiver<T, HealthConnectException> {
       override fun onResult(result: T) { done.complete(result) }
       override fun onError(error: HealthConnectException) { done.completeExceptionally(error) }

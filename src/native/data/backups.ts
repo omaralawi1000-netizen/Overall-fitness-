@@ -19,6 +19,7 @@ import { bringIn, lastBroughtIn, putBackIn, readBackupFile, undoBringIn, type Ba
 import { bringInCoach, onlyFirstTalk, phoneExtras, putCoachBack, takeCoachBack } from './backupExtras';
 import { backUpNow } from './autoBackup';
 import { deviceTz } from '../../engine/time';
+import { readAgain, syncNow } from './watch';
 
 /** Null when Omar closed the picker. `picked` is waited for before the file is read: reading a big one takes the phone for a moment. */
 export async function pickBackup(e: Engine, picked?: () => Promise<void>): Promise<BackupPlan | null> {
@@ -58,6 +59,8 @@ export async function bringInAll(e: Engine, plan: Extract<BackupPlan, { ok: true
   // a big import changes a lot at once: the automatic backup (when on) takes a fresh copy now, instead of keeping
   // only this morning's copy from before it until tomorrow (Codex, 13 Dec). Never throws; off stays off.
   if (r.status === 'saved') void backUpNow(true);
+  // a workout that is in the file and on the watch is made one by the next sync (src/health/watch.ts), so not in five minutes
+  if (r.status === 'saved') void syncNow();
   return { r, note };
 }
 
@@ -104,6 +107,8 @@ export const bringFileIn = (e: Engine, plan: Extract<BackupPlan, { ok: true }>, 
 export const takeFileBack = (e: Engine, id: string) => oneAtATime('back', async () => {
   const { r, lines } = await undoBringIn(e, id);
   if (r.status !== 'failed') takeCoachBack(id);
+  // the watch's workouts and weigh-ins that stood in the file went with it: they come in from the watch itself, the older ones too
+  if (r.status === 'saved') void readAgain();
   return { lines, ...(r.status === 'failed' ? { undo: id } : r.status === 'saved' ? { again: { undo: r.action!.id, file: id } } : {}) };
 });
 
@@ -111,6 +116,7 @@ export const takeFileBack = (e: Engine, id: string) => oneAtATime('back', async 
 export const putFileBack = (e: Engine, x: { undo: string; file: string }) => oneAtATime('again', async () => {
   const { r, lines } = await putBackIn(e, x.undo);
   if (r.status !== 'failed') putCoachBack(x.file);
+  if (r.status === 'saved') void syncNow();
   return { lines, ...(r.status === 'failed' ? { again: x } : { undo: x.file }) };
 });
 

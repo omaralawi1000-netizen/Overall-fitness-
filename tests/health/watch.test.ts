@@ -222,7 +222,7 @@ describe('which days are read', () => {
     expect(recentWindow({ lastAt: at(addDays(TODAY, -30), '12:00') }, now, TZ).from).toBe(at(addDays(TODAY, -32), '00:00'));
     let m: { backTo?: number } = {}, times = 0;
     for (let w = olderWindow(m, now, TZ); w; w = olderWindow(m, now, TZ)) { expect(w.from).toBeLessThan(w.to); m = { backTo: w.from }; times++; }
-    expect(times).toBe(12);
+    expect(times).toBe(24);
     expect(olderWindow({ backDone: true }, now, TZ)).toBeUndefined();
   });
   it('an action only when there is something to write', () => {

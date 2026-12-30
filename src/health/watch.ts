@@ -9,7 +9,7 @@
  */
 import { dayOfRecord } from '../engine/log';
 import type { ActionInput } from '../engine/engine';
-import { importWrote } from '../engine/mergeOld';
+import { importWrote, undoWrote } from '../engine/mergeOld';
 import { WATCHED, type Activity, type ActivityType, type AnyRecord, type Bodyweight, type HealthDay, type Sleep, type SleepStage } from '../engine/model';
 import { readSport } from '../engine/parse/sport';
 import type { NewRecord, Op } from '../engine/plan';
@@ -102,6 +102,17 @@ export const WATCH_ACTION = 'watch.';
 const bySync = (id: string | undefined) => !!id?.startsWith(WATCH_ACTION);
 /** A record as the watch left it: the person changed nothing in it, now or before (`changedByHand`). */
 const untouched = (r: AnyRecord) => r.source === 'watch' && bySync(r.stamp) && !(r.kind === 'activity' && r.changedByHand);
+/** Came in with old Aven's file, and that was taken back with Undo: as if it never came, not something the person deleted. */
+const takenBack = (r: AnyRecord) => r.source === 'import' && undoWrote(r.deleted?.by);
+/**
+ * The same workout under two of Health Connect's ids: it gives new ones when it was emptied and filled again, and old Aven's
+ * file still has those from before. Nobody does two workouts that start in the same minute and last as long.
+ */
+function twinIn(records: AnyRecord[]) {
+  const known = records.flatMap((r) => { const start = r.kind === 'activity' ? r.startAt ?? (r.hcId ? r.at : undefined) : undefined; return r.kind === 'activity' && start !== undefined && r.durationSec !== undefined && (r.hcId || r.source === 'import') && !untouched(r) && !takenBack(r) ? [{ r, start, sec: r.durationSec }] : []; })
+    .sort((a, b) => Number(!!a.r.deleted) - Number(!!b.r.deleted));
+  return (start: number, sec: number) => known.find((x) => Math.abs(x.start - start) < MIN && Math.abs(x.sec - sec) < 60)?.r;
+}
 
 export interface WatchPlan { ops: Op[]; /** new or changed */ sleep: number; workouts: number; weights: number; days: number }
 
@@ -127,6 +138,7 @@ export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string
   const out: WatchPlan = { ops: [], sleep: 0, workouts: 0, weights: 0, days: 0 };
   const theirs = <T extends { app: string }>(xs: T[]) => xs.filter((x) => !OWN_APPS.includes(x.app));
   const ok = (k: WatchKind) => read.kinds[k] === 'ok';
+  const leaves = (id: string) => out.ops.some((op) => op.op === 'delete' && op.id === id);
 
   /** Write one entry: new, changed since, or left as it is. True when something is written. */
   const write = (record: { id: string; kind: AnyRecord['kind'] } & Record<string, unknown>, found?: AnyRecord): boolean => {
@@ -170,10 +182,12 @@ export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string
 
   if (ok('workouts')) {
     const wrestles = records.some((r) => !r.deleted && ((r.kind === 'activity' && r.type === 'wrestling') || (r.kind === 'plan' && Object.values(r.activities).some((x) => x.includes('wrestling')))));
-    const byHc = new Map(records.flatMap((r) => (r.kind === 'activity' && r.hcId ? [[r.hcId, r] as const] : [])));
+    // of two with one id, the one still here
+    const byHc = new Map(records.filter((r): r is Activity => r.kind === 'activity' && !!r.hcId && !takenBack(r)).sort((a, b) => Number(!a.deleted) - Number(!b.deleted)).map((r) => [r.hcId!, r]));
+    const twinOf = twinIn(records);
     const mine = theirs(read.workouts).filter((w) => w.end - w.start >= SHORTEST_WORKOUT && !LIFTING.includes(w.type) && !c.gone?.includes(w.id));
     for (const w of mine) {
-      const found = byHc.get(w.id), said = sportOf(w, wrestles, da), n = { avgHr: sane('avgHr', w.avgHr), maxHr: sane('maxHr', w.maxHr), kcal: sane('kcal', w.kcal), distanceM: GOES.includes(said.type) ? sane('distanceM', w.distanceM) : undefined };
+      const same = byHc.get(w.id), found = (!same || untouched(same) ? twinOf(w.start, (w.end - w.start) / 1000) : undefined) ?? same, said = sportOf(w, wrestles, da), n = { avgHr: sane('avgHr', w.avgHr), maxHr: sane('maxHr', w.maxHr), kcal: sane('kcal', w.kcal), distanceM: GOES.includes(said.type) ? sane('distanceM', w.distanceM) : undefined };
       // a number that couldn't be read this time is not a number that isn't there
       const kept = (k: keyof typeof n, kind: WatchKind) => { if (n[k] === undefined && !ok(kind)) n[k] = found?.[k]; };
       kept('avgHr', 'heart'); kept('maxHr', 'heart'); kept('kcal', 'activeKcal'); kept('distanceM', 'distance');
@@ -186,10 +200,12 @@ export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string
       if (write({ id: `watch:${w.id}`, kind: 'activity', hcId: w.id, ...says }, found)) out.workouts++;
     }
     takeAway('activity', new Set(mine.map((w) => w.id)), true);
+    // the file came in after the watch: its workouts stay, and the watch's own copies of them go
+    for (const r of records) if (r.kind === 'activity' && !r.deleted && untouched(r) && r.durationSec !== undefined && twinOf(r.startAt ?? r.at, r.durationSec) && !leaves(r.id)) out.ops.push({ op: 'delete', id: r.id, ifRev: r.rev });
   }
 
   if (ok('weight')) {
-    const weighIns = records.filter((r): r is Bodyweight => r.kind === 'bodyweight'), own = weighIns.filter((r) => !r.hcId);
+    const weighIns = records.filter((r): r is Bodyweight => r.kind === 'bodyweight'), own = weighIns.filter((r) => !r.hcId && !takenBack(r));
     const dayOf = (r: Bodyweight) => dayOfRecord(r, dayStart);
     // their own weigh-in of a day is the day's weight; one they deleted, with the same number, is that one on its way back
     const same = (x: { kg: number; at?: number }, w: { at: number }, kg: number) => Math.abs(x.kg - kg) < 0.06 && x.at !== undefined && Math.abs(x.at - w.at) < MIN;
@@ -198,7 +214,7 @@ export function planWatch(records: AnyRecord[], read: WatchRead, c: { tz: string
     const mine = theirs(read.weights).flatMap((w) => { const kg = sane('kg', w.kg, 2), day = dayKeyAt(w.at, c.tz, dayStart); return kg === undefined || settled(w, day, kg) ? [] : [{ ...w, kg, day }]; });
     for (const w of mine) if (write({ id: `watch:${w.id}`, kind: 'bodyweight', at: w.at, tz: c.tz, day: w.day, kg: w.kg, hcId: w.id, app: w.app })) out.weights++;
     takeAway('bodyweight', new Set(mine.map((w) => w.id)), true);
-    for (const r of weighIns) if (r.hcId && !r.deleted && untouched(r) && own.some((x) => !x.deleted && dayOf(x) === dayOf(r)) && !out.ops.some((op) => op.op === 'delete' && op.id === r.id)) out.ops.push({ op: 'delete', id: r.id, ifRev: r.rev });
+    for (const r of weighIns) if (r.hcId && !r.deleted && untouched(r) && own.some((x) => !x.deleted && dayOf(x) === dayOf(r)) && !leaves(r.id)) out.ops.push({ op: 'delete', id: r.id, ifRev: r.rev });
   }
 
   writeDays();
@@ -254,7 +270,7 @@ const noonOf = (day: string) => Date.parse(`${day}T12:00:00Z`);
 function withNotes(had: [number, number][], more: [number, number][]): [number, number][] {
   const out: [number, number][] = [];
   for (const n of [...had, ...more].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
-    if (out.length > 1 && n[0] - out.at(-2)![0] < NOTE_EVERY) out.pop();
+    if ((out.length > 1 && n[0] - out.at(-2)![0] < NOTE_EVERY) || out.at(-1)?.[0] === n[0]) out.pop();
     out.push(n);
   }
   return out;
@@ -269,8 +285,9 @@ export function watchAction(p: WatchPlan): ActionInput | undefined {
 
 /** Samsung hands a night over late and changes the latest ones, so every sync reads the last two weeks again. */
 const AGAIN_DAYS = 14;
-/** The first time, everything there is comes in once: later only what is new stays readable. Two years, two months at a time. */
-const BACK_DAYS = 730, CHUNK_DAYS = 60;
+/** The first time, everything there is comes in once: later only what is new stays readable. Two years, a month at a time, the newest first: the page says how far back it is. */
+const BACK_DAYS = 730, BACK_PIECE = 30;
+const CHUNK_DAYS = 60;
 /** What the phone remembers between syncs. `backTo`: how far back the first reading has come. */
 export interface WatchMemory { lastAt?: number; backTo?: number; backDone?: true }
 
@@ -284,5 +301,5 @@ export const recentWindow = (m: WatchMemory, now: number, tz: string): ReadWindo
 /** The next older piece, or nothing left. */
 export function olderWindow(m: WatchMemory, now: number, tz: string): ReadWindow | undefined {
   const to = m.backTo ?? morning(now - AGAIN_DAYS * DAY, tz), first = now - BACK_DAYS * DAY;
-  return m.backDone || to <= first ? undefined : { from: morning(to - CHUNK_DAYS * DAY, tz), to };
+  return m.backDone || to <= first ? undefined : { from: morning(to - BACK_PIECE * DAY, tz), to };
 }

@@ -27,6 +27,8 @@ export interface WatchKept extends WatchMemory {
   /** what couldn't be read or sent the last time */
   failed?: (WatchKind | 'send' | 'save')[];
 }
+/** What this reading has brought in so far: new or changed, from now back to `back`. */
+export interface CameIn { back: number; sleep: number; workouts: number; weights: number; days: number }
 export interface WatchPort {
   /** what the screens are in */
   lang?: 'en' | 'da';
@@ -38,23 +40,29 @@ export interface WatchPort {
   forgetNotes(upTo: number): void;
   kept(): WatchKept;
   keep(k: WatchKept): void;
+  /** after every piece that is saved, for the screen */
+  came?(c: CameIn): void;
   /** false: the app went to the background, so no new piece is begun */
   going(): boolean;
 }
 
 export const FRESH: WatchKept = { on: false, send: false, sent: {}, echoes: [] };
 
-export async function syncWatch(e: Engine, port: WatchPort): Promise<void> {
+/** True when it got through what it could; false when it stopped because the app went away, so it goes on as soon as the app is back. */
+export async function syncWatch(e: Engine, port: WatchPort): Promise<boolean> {
   const change = (more: Partial<WatchKept>) => port.keep({ ...port.kept(), ...more });
   const s = port.state();
-  if (!port.kept().on || !s.supported || !s.reads?.length) return;
+  if (!port.kept().on || !s.supported || !s.reads?.length) return true;
 
+  let came: CameIn = { back: 0, sleep: 0, workouts: 0, weights: 0, days: 0 };
   /** One piece of days read and written; what couldn't be read. */
   const piece = async (w: ReadWindow): Promise<NonNullable<WatchKept['failed']>> => {
     const read = await port.read(w);
     await e.refresh();
-    const action = watchAction(planWatch(e.allRecords(), read, { tz: e.moment().tz, gone: await e.meta<string[]>(WATCH_GONE), echoes: port.kept().echoes, lang: port.lang }));
+    const plan = planWatch(e.allRecords(), read, { tz: e.moment().tz, gone: await e.meta<string[]>(WATCH_GONE), echoes: port.kept().echoes, lang: port.lang }), action = watchAction(plan);
     if (action) { const r = await e.commit(action); if (r.status === 'failed' || r.status === 'conflict') return ['save']; }
+    came = { back: w.from, sleep: came.sleep + plan.sleep, workouts: came.workouts + plan.workouts, weights: came.weights + plan.weights, days: came.days + plan.days };
+    port.came?.(came);
     if (read.notes?.length) port.forgetNotes(read.notes.at(-1)![0]);
     return WATCH_KINDS.filter((k) => read.kinds[k] === 'failed');
   };
@@ -80,6 +88,7 @@ export async function syncWatch(e: Engine, port: WatchPort): Promise<void> {
     change({ backTo: w.from, could: port.kept().could?.filter((k) => !(lost as string[]).includes(k) || !(failed as string[]).includes(k)) });
   }
   change({ stuck: missed ? (port.kept().stuck ?? 0) + 1 : 0, ...(!olderWindow(port.kept(), now, tz) ? { backDone: true } : {}) });
+  return port.going() || !!port.kept().backDone;
 }
 
 /** Weight and food out, if the person wants that and Android allows it. */

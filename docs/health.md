@@ -130,8 +130,16 @@ Samsung Health puts the watch's numbers into Android's Health Connect; Aven read
 what to do when it fails), `send.ts` (what goes out). What the watch can send at all: `docs/research/watch-data-2026-12-22.md`.
 
 **When.** On opening Aven and on coming back to it, at most every five minutes, or with "Sync now" (Health → Watch). The last 14 days are read again each time,
-because the watch hands things over late. The first time everything older comes too, two years back in pieces of 60 days; an interrupted one goes on where it stopped.
+because the watch hands things over late. The first time everything older comes too, two years back, a month at a time and the newest first; an interrupted one goes on where it stopped, as soon as Aven is in front again.
 A kind switched on later, or that couldn't be read at first, gets its older days as well; after two months away they all come again. While Aven is closed only the day's steps are noted, about once an hour.
+
+**Why the first reading takes minutes (30 Dec).** On his Samsung it said "Reading…" for more than three. Our own part is small: two years of made-up numbers
+go through the rules and into the database in under a second on a computer. The rest is questions to Health Connect: one per night for its pulse and three per workout, over a
+thousand in two years. Android answers an app's questions one at a time, so asking several at once wins nothing, and an app in front may ask 2,000 in a quarter of an hour
+([thread scheduler](https://android.googlesource.com/platform/packages/modules/HealthFitness/+/refs/heads/main/service/java/com/android/server/healthconnect/HealthConnectThreadScheduler.java),
+[rate limiter](https://android.googlesource.com/platform/packages/modules/HealthFitness/+/refs/heads/main/framework/java/android/health/connect/ratelimiter/RateLimiter.java)).
+So a workout's numbers are now one question instead of three; the nights stay one each, since their pulse is what the sleep page draws. It still takes minutes, so the page says what has come in and how far back it is.
+**Not measured on a phone:** each piece now writes one line to the phone's log, tag `aven-watch`: days, questions, and milliseconds per kind, never a health number.
 
 **Missing is unknown, never zero.** Each kind says for itself whether it was read, switched off or failed. Switched off or failed changes nothing that is
 there. A reading that is empty all through deletes nothing either.
@@ -148,6 +156,8 @@ there. A reading that is empty all through deletes nothing either.
 | Steps | Health Connect's own total for the day, so phone and watch don't count twice. A day from old Aven only ever goes up |
 | Something the person changed or deleted | Stays as they left it. A watch workout deleted in old Aven stays deleted too |
 | A workout from old Aven | The watch fills in what it lacks, until the person changes it: what they cleared stays empty |
+| The same workout under two of Health Connect's ids (it gives new ones when it was emptied and filled again, and old Aven's file has those from before) | One: they start in the same minute and last as long. Old Aven's record stays, in either order, and the watch fills in what it lacks |
+| Old Aven's file taken back with Undo | As if it never came: the watch is read again from the start, so its workouts and weigh-ins come from there |
 | Something deleted on the watch | Goes from Aven, unless the person had changed it |
 | What Aven itself wrote there | Never read back: not from old Aven, not from the test app, and not a copy of a weigh-in under another app's name |
 
