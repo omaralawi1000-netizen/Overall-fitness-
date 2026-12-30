@@ -4,7 +4,9 @@
 `docs/watch.md`. **Proposed, nothing built.** Twelve screens drawn at his watch's size: set, rest, go, missed rest, other numbers, the end, arm down, phone away.
 - The timer and our buzzes need our own app on the watch. Buzz, Done and pulse were proven on his wrist 9 Dec; the real phone link and the battery were not.
 - Pulse is shown and saved, and never changes the rest by itself.
-- **Next:** his yes or no to the pictures, then the link test (about 20 minutes with his phone and watch).
+- **Later the same day:** he picked the gym floor over black. Drawn moving, with the whole workout and the buzzes that get him to the bar on time. The watch's Now Bar takes other apps' timers; how ours looks there only his watch can say.
+- **Watch test prepared, not run:** `watch-proof.mjs link-bar`, looking only. `link-proof` now refuses a Samsung, because his real log is in the test app there.
+- **Next:** his yes, then that test (about ten minutes with his watch).
 
 ## Session: Home that is ready when he is, the plan and step one (29 Dec 2026; branch `claude/project-thread-7pzvnv`, on top of the test app's branch)
 Omar: "I want it to be adaptive", then "I want the coach to be independent. I don't want it to be fixed on anything." `docs/adaptive.md`. His yes to the Coach thinking by itself on his key: "Yes, it can. But it has to be worth it. It has to be fucking amazing."

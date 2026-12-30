@@ -79,6 +79,11 @@ Reading: a standing yes to polish in the test app or on a new page. Not a yes to
 
 ## Entries
 
+### 30 Dec 2026, 16:33: the watch, gym floor beside black
+Picked: the floor behind set and rest. "Now it's fine. The left one, it looks better. But does it have the amazing animation also?"
+Turned down: black behind set and rest with the floor only at Go (Claude's own pick).
+Reading: he wants Aven's own look on the wrist too, and it has to move. Not a yes to build.
+
 ### 30 Dec 2026, 06:51: the Coach's words at the top of Home (picture, three moments)
 **"Yes, I do like it, but it can always be better."** Before it, on the same words in a card low on Home: "I don't think I'm gonna read all of that ... Why can it be at the top?", "why can't there be more text on top?" On the button above the bar: "is it always permanent there?"
 Reading: words belong at the top in Home's own type, never in a box; nothing stands on Home that isn't needed now. A yes for the test app, not the live one.

@@ -838,6 +838,7 @@ apps. I drive everything over Wi-Fi debugging; he never runs anything.
      (W3), its Done tapped on the watch records the set once, and a superseded wrist Done is refused.
    - W0, W12: he opens Galaxy Wearable's notification settings and the watch's Quick button settings, one screenshot
      each. W13 (a Samsung Health session) only if there is time.
+(30 Dec: `link-proof` writes a pretend workout and his Samsung now holds his real log, so it refuses a Samsung. Use `link-bar`, `docs/watch.md`.)
 3. **20 attended minutes, me, phone face down off the charger.** `link-proof` (Done from the watch app over the real
    Data Layer: once, a duplicate, offline then back, a stale one; about 3 min), then the forced deep idle runs: `run idle
    deep-idle`, `run clock deep-idle`, `run awake deep-idle` (forcing needs the link up to put it back).

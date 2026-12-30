@@ -28,6 +28,8 @@ object Link {
 
     /** Done for the next set, as the watch last saw the workout (its revision goes along). */
     fun done(c: Context, source: String) {
+        // Looking only, unless link-proof allowed writing: his Samsung's test app holds his real log since 30 Dec 2026
+        if (!Engine.prefs(c).getBoolean("mayWrite", false)) { Engine.log(c, "link.lookOnly", JSONObject().put("source", source)); return }
         val s = state(c)
         val next = s?.optJSONObject("next")
         if (s == null || next == null) { Engine.log(c, "link.done.unknown", JSONObject().put("source", source)); ask(c); return }

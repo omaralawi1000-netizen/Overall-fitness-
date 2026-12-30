@@ -8,6 +8,8 @@
 //   node tools/native-app/watch-proof.mjs stop | collect | uninstall
 // The linked build (wrist to phone; the phone runs the test build, its door reached with AVEN_PHONE=<adb serial>):
 //   node tools/native-app/watch-proof.mjs link-install | link-proof | link-collect | link-uninstall
+// link-bar [tag]: a bare rest timer in the watch's own Now Bar plus one question to the phone, looking only (docs/watch.md).
+// link-proof writes a pretend workout into the phone's test app, so it refuses a Samsung: his real log is in there.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -251,6 +253,8 @@ const linkCmd = (c, extra = '') => sh(`am start -n ${PKG}/dev.aven2.watchtest.Ma
 
 async function linkProof() {
   if (!PHONE) throw new Error('Set AVEN_PHONE to the phone\'s adb serial.');
+  const model = execFileSync(ADB, ['-s', PHONE, 'shell', 'getprop ro.product.manufacturer'], { encoding: 'utf8' }).trim();
+  if (/samsung/i.test(model)) throw new Error('link-proof writes a pretend workout and his Samsung holds his real log. Use link-bar.');
   const checks = [];
   const check = (name, pass, detail) => { checks.push({ name, pass: !!pass, detail }); say(`${pass ? 'PASS' : 'FAIL'} ${name}`); };
   const w = `wrist-${Date.now()}`;
@@ -261,6 +265,7 @@ async function linkProof() {
   await sh(`run-as ${PKG} rm -f files/log.jsonl`);
   await sh(`am force-stop ${PKG}`);
   await sh('input keyevent KEYCODE_WAKEUP');
+  await linkCmd('link-write');
   let from = 0;
   await sh(`am start -n ${PKG}/dev.aven2.watchtest.MainActivity`);
   const first = await waitAnswer(from, (a) => a.state?.workoutId === w);
@@ -314,6 +319,52 @@ async function linkProof() {
   say(`${checks.filter((c) => c.pass).length} of ${checks.length} passed -> ${file}`);
 }
 
+/** One picture of the watch's screen, saved beside the records. */
+function picture(name) {
+  mkdirSync(PROOFS, { recursive: true });
+  const file = join(PROOFS, `watch-bar-${name}-${Date.now()}.png`);
+  writeFileSync(file, execFileSync(ADB, ['-s', WATCH, 'exec-out', 'screencap', '-p'], { maxBuffer: 64 << 20 }));
+  return file;
+}
+
+/** The bare timer on the watch face, a tap back, the buzz, and does the phone answer. Nothing is written on the phone. */
+async function linkBar([tag = 'first']) {
+  const checks = [];
+  const check = (name, pass, detail) => { checks.push({ name, pass: !!pass, detail }); say(`${pass ? 'PASS' : 'FAIL'} ${name}`); };
+  await sh(`run-as ${PKG} rm -f files/log.jsonl`);
+  await sh('input keyevent KEYCODE_WAKEUP');
+  await linkCmd('run', '--ei sec 90 --ei rests 1 --es wake clock --ez hr false');
+  await sleep(3000);
+  await linkCmd('link-state');
+  const heard = await waitAnswer(0, () => true, 15_000);
+  const reached = (await log()).some((l) => l.ev === 'link.sent');
+  check('the watch reaches the phone', reached || heard, { sent: reached });
+  check('the phone app answers the watch', heard, heard ? 'answered' : 'no answer: the build on the phone may not carry the listener');
+  await sh('input keyevent KEYCODE_HOME');
+  await sleep(2500);
+  await sh('input keyevent KEYCODE_WAKEUP');
+  const pictures = [picture(`${tag}-face`)];
+  await sleep(4000);
+  await sh('input keyevent KEYCODE_WAKEUP');
+  pictures.push(picture(`${tag}-face-later`)); // two pictures seconds apart: does the number in the bar move?
+  await sh('input tap 240 445');
+  await sleep(2000);
+  pictures.push(picture(`${tag}-after-tap`));
+  const top = await sh('dumpsys activity activities');
+  check('one tap on the bar opens the app', /(mResumedActivity|topResumedActivity)[^\n]*dev\.aven2\.test/.test(top), 'see the last picture');
+  await sh('input keyevent KEYCODE_HOME');
+  const until = Date.now() + 100_000;
+  let over = null;
+  while (!over && Date.now() < until) { await sleep(3000); over = (await log()).find((l) => l.ev === 'rest.over'); }
+  const buzz = over && (await vibrations()).find((v) => Math.abs(v.at - over.wall) < 1500);
+  check('the buzz came on time', over && over.lateMs < 1000 && /^finished/.test(buzz?.status ?? ''), { lateMs: over?.lateMs, buzz });
+  await linkCmd('stop');
+  await sleep(1500);
+  await sh('input keyevent KEYCODE_HOME');
+  const file = save(`bar-${tag}`, { checks, pictures, log: (await log()).map(({ state, ...l }) => l) });
+  say(`${checks.filter((c) => c.pass).length} of ${checks.length} passed -> ${file}`);
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 const gates = {
   install: async () => { say(raw(['install', '-r', '-g', APK]).trim()); },
@@ -323,6 +374,7 @@ const gates = {
   collect: async () => { const f = save('collect', { log: await log(), vibrations: await vibrations(), now: await snapshot() }); say(f); },
   uninstall: async () => { say(raw(['uninstall', PKG]).trim()); },
   'link-install': async () => { say(raw(['install', '-r', '-g', APK]).trim()); },
+  'link-bar': () => linkBar(args),
   'link-proof': linkProof,
   'link-collect': async () => { say(save('link-collect', { log: await log() })); },
   'link-uninstall': async () => { say(raw(['uninstall', PKG]).trim()); },

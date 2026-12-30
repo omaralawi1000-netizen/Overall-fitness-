@@ -146,7 +146,7 @@ object Engine {
         val status = if (dueMono != null) {
             b.setUsesChronometer(true).setChronometerCountDown(true)
                 .setWhen(System.currentTimeMillis() + (dueMono - SystemClock.elapsedRealtime()))
-            Status.Builder().addTemplate("#name# #t#").addPart("name", Status.TextPart(text)).addPart("t", Status.TimerPart(dueMono)).build()
+            Status.Builder().addTemplate("#name# #t#").addTemplate("#t#").addPart("name", Status.TextPart(text)).addPart("t", Status.TimerPart(dueMono)).build()
         } else Status.Builder().addTemplate(text).build()
         OngoingActivity.Builder(c.applicationContext, NOTE_ID, b)
             .setStaticIcon(android.R.drawable.ic_lock_idle_alarm)
@@ -339,6 +339,7 @@ class MainActivity : Activity() {
             "stop" -> send(WorkoutService.STOP, "adb")
             // the linked build: the phone holds the workout
             "link-state" -> Link.ask(this)
+            "link-write" -> p.edit().putBoolean("mayWrite", true).commit()
             "link-done" -> Link.done(this, "adb")
             "link-dup" -> Link.dup(this)
             "link-offline" -> { p.edit().putBoolean("offline", i.getBooleanExtra("on", true)).commit(); if (!Link.offline(this)) Link.flush(this) }

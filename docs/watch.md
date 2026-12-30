@@ -1,6 +1,6 @@
 # The workout on his watch
 
-30 Dec 2026. **PROPOSED: look and plan. Nothing is built, and nothing gets built or installed before Omar has seen the pictures and said yes.**
+30 Dec 2026. **Look picked: the left one, the gym floor behind set and rest. How it behaves: PROPOSED. Nothing is built or installed on his watch before his yes.**
 His words: "I wanted to like buzz and I want to see the live timer... clever things that would genuinely help me... be more effective and efficient in the gym." On pulse in the rest: "I don't know if it's good. We can test it."
 Pictures and how to remake them: shared folder `aven2/watch-2026-12-30/`. Wrestling: he trains without the watch, so nothing there may depend on it.
 
@@ -25,16 +25,37 @@ The phone's floor, tall digits and white button. Dark floor = rest. The sun come
 | Did 7, not 8 | Tap the number, roll it or slide round the edge. No plus and minus |
 | Wrong tap | "Fix set 1" stands on top for the first 15 s of the rest; after that a tap on the pulse opens it |
 | Superset, or the next exercise | The rest names the exercise and its weight |
-| Keeps talking | Four slow buzzes after two minutes, then +2 min or Done |
 | Phone in the locker | The watch holds the workout and hands the sets over later |
 | Arm down | Outlines and "Rest until 18:43"; the screen may only change about once a minute, the buzz is exact |
 | Gloves, sleeve | Not solved by the picture. The buzz works; a double pinch may be the answer if Samsung lets apps use it (confirmed on Pixel, not on Samsung) |
 | 15 % battery | Pulse and the always-on screen go off. Timer, buzz and Done stay |
 
-### More native? (Omar asked 30 Dec: "Should we make it look like more native? Or what do you think?")
-PROPOSED, picture 5, no answer yet. Claude's pick: the more native one. Black behind the set and the rest, flat dark second button, the clock on top, a thicker ring in the floor's own sunlight. Aven's tall digits and white button stay. The floor lights up only at Go, for about three seconds, then black with a full ring, so a late glance still says Go. Swipe back leaves the screen without ending the workout; the ring's edge scrolls numbers.
-- **For black:** Google asks for it in every watch app ([rule WO-V13](https://developer.android.com/docs/quality-guidelines/wear-app-quality)), and breaking a rule can stop the app in the Play Store. It also uses less battery and hides the edge of the glass. No good reason against it found.
-- **The floor at Go bends that rule.** Fine on his own watch. If friends get it through the Play Store it may be refused; then the full ring alone does the job.
+### Picked: the floor, not the black one (Omar, 30 Dec)
+"The left one, it looks better. But does it have the amazing animation also?" He saw it beside a black version (picture 5). It moves in `watch-moving.mp4` and on the page (shared folder, README): Done splits into two buttons, the ring runs down, the sun comes in over the last ten seconds and fills the floor at Go.
+- **Light, counted from the pictures, share of a fully white screen:** floor 23 % in a set, 20 % in the rest; the black one 21.5 and 19.6 %; arm down 2 %. So the floor costs almost nothing extra; the white button is most of it. Real battery use is not measured.
+- **Google asks for black in every watch app** ([rule WO-V13](https://developer.android.com/docs/quality-guidelines/wear-app-quality)). Fine on his own watch; the Play Store may refuse it when friends get it. Arm down is black anyway.
+
+## The watch's own Now Bar
+**The timer can sit there.** Google's way in is an ongoing activity: a sign at the bottom of the watch face, one tap back to the app, with a countdown the watch draws itself.
+- **Seen on his wrist 9 Dec:** the test app's sign stood there and one tap opened it (`native-app.md`). It was gone while Samsung blocked the app's notifications.
+- **Seen by others:** on a Galaxy Watch8 other apps show a pill with a running countdown ([open project](https://github.com/Aragamiz/SuperIsland2NowBar)). By default only the sign shows; the numbers need one switch: Watch Settings, Advanced features, Now bar, Aven, "Icon and text".
+- **Only his watch can say:** whether our numbers run there, what One UI 9 does, and whether a tap opens a list first when music plays too (reported as "+1").
+- The phone's Now Bar is another thing, with Samsung's own list of apps.
+
+## Buzzes: it gets him to the bar, and stops when he lifts (PROPOSED)
+Omar, 30 Dec: "just because it doesn't need to be annoying, it still has to be effective. And use logic." Pictures 6 and 7.
+
+| When | Wrist | Phone |
+|---|---|---|
+| Done | one light tick | nothing |
+| 10 s left; **30 s when the next exercise is another one** | two short | nothing |
+| Go | three | shows Go on top if he is using it, no buzz |
+| 20 s later, arm not raised and nothing pressed | the same three, stronger, once | nothing |
+| 2 min over | four long | shows it too |
+| 5 min over | last one | buzzes too, "Still training?" |
+| Watch off, flat or not answering | | the phone does all of it |
+
+Start or Done stops everything. +2 min when the bar is taken. Never both at once before five minutes. Another app open: Aven doesn't take the screen, the rest runs in the bar. Weak spot: a set started without pressing Start gets the 20 s and perhaps the 2 min buzz; the first is skipped once he has looked at the watch.
 
 ## Pulse
 Shown small and saved with each set. **It never changes the rest by itself.** After a couple of weeks of real workouts, check whether a high pulse at the start of a set goes with fewer reps. Only then may it advise. The studies disagree: rest by pulse gave more reps than a fixed minute, but those men also rested longer; a fixed three minutes beat pulse in another.
@@ -42,7 +63,7 @@ Shown small and saved with each set. **It never changes the rest by itself.** Af
 Counting reps comes last, maybe never: miscounts are reported, and leg moves are often missed.
 
 ## Build, in steps (each ends on his wrist)
-1. **The link**, with the small test app that exists: about 20 minutes with his phone and watch. Also see whether Rest over already arrives today.
+1. **One short watch test** (below): the Now Bar and the phone link in one go.
 2. **Timer, buzzes and Done.** The first version worth wearing.
 3. **Phone in the locker.** The biggest piece, see below.
 4. Fix, other reps and weight, missed rest, arm down, 15 %.
@@ -51,7 +72,27 @@ Counting reps comes last, maybe never: miscounts are reported, and leg moves are
 
 What step 3 changes in today's code: `Wrist.kt` sends only the next set's id, exercise and rest end, and holds one unsent Done. A second Done made offline would be refused as stale (`Rules.kt`, `forRev != stateRev`). So the watch needs the whole workout with kilos and reps, its own rest, and a list of sets with their own times. The restless-finger rule sits in `Receivers.kt` and must cover the watch too. When the watch buzzes, the phone stays quiet.
 
-## Score (Claude's own, 30 Dec): 8 of 10
+## The watch test, ready to run after his yes (about ten minutes)
+A bare timer, no Aven look, in the small test app from 9 Dec (its linked build). **It only looks:** his Samsung's test app holds his real log, so the app on the watch can't write a set, and `link-proof` (which makes a pretend workout) now refuses a Samsung. The Kotlin compiles; it has not run on a watch.
+
+**On the PC** (repo's `tools/native-app`, this branch):
+1. `gradle :app:assembleLinkedDebug` in `watch-proof/` (Gradle 9.4.1 worked here). It needs the test key in `~/.aven2-keys`.
+2. `adb pair <address> <code>`, `adb connect <address>`, then `AVEN_WATCH=<address>`.
+3. `node tools/native-app/watch-proof.mjs link-install`, then `link-bar first`.
+4. He switches the bar to "Icon and text". `link-bar text`, and once more with music playing: `link-bar music`.
+5. `link-uninstall`, and he turns Wireless debugging off.
+
+It reports four things (does the watch reach the phone, does the phone answer, does one tap open the app, did the buzz come on time) and saves three pictures of the watch face each time. Two of them are four seconds apart: the number must have moved. No answer from the phone can also mean its build lacks the listener.
+
+**Omar:** watch on, near the PC, same Wi-Fi.
+1. Watch: Settings, Developer options, Wireless debugging, Pair new device. Read out the code and the address while that screen is open.
+2. If the watch asks about notifications for "Aven watch test", allow them.
+3. When asked: Settings, Advanced features, Now bar, pick the app, "Icon and text". Later: start some music.
+4. Say if you felt the buzz.
+
+**Not in this test:** whether Rest over already reaches the watch. He sees that at his next real workout with the test app: does the watch buzz when the phone is locked?
+
+## Score (Claude's own, 30 Dec): 8.5 of 10
 Weakest: never seen on a wrist. Thin digits, sweat and sliding round the edge are guesses until then. Next: battery is not measured.
 
 ## Sources
