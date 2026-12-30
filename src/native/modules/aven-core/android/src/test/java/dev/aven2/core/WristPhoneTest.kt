@@ -113,4 +113,40 @@ class WristPhoneTest {
     watch(hears = ends() + 60_000); assertFalse("another rest", Wrist.hears(app, state(), Nudge.OVER))
     watch(); assertFalse("off his arm", Wrist.hears(app, state(), Nudge.OVER))
   }
+
+  private fun shown(note: JSONObject, kg: Double = 80.0, exercise: String = "bench-press") = note.put("exerciseId", exercise).put("shown", JSONObject().put("kg", kg).put("reps", 8))
+  private fun lines(workout: String = "w1") = Core.store(app).lines(workout).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+  private fun logged(workout: String = "w1") = lines(workout).filter { it.getString("command") == "set.done" }.map { it.getJSONObject("effect").let { e -> e.getString("setId") to Rules.num(e.getJSONObject("logged").get("kg")) } }
+  private fun inOrder(workout: String = "w1") = lines(workout).map { it.getLong("seq") }.let { assertEquals((it.first()..it.last()).toList(), it) }
+
+  @Test fun `finished on the phone before the watch's sets came, they still count, with their own times`() {
+    adopt(); val t = Core.wall(); pass(400_000)
+    tell("workout.finish")
+    watch(shown(setDone("n1", "s1", t + 30_000)), note("n2", "rest.skip", t + 90_000, restOf = "s1"), shown(setDone("n3", "s2", t + 200_000), 82.5), note("n4", "workout.finish", t + 300_000))
+    assertEquals(listOf("s1", "s2"), done()); assertEquals("finished", state().getString("status")); assertEquals(listOf("s1" to 80.0, "s2" to 82.5), logged()); inOrder()
+    assertEquals(t + 200_000.0, Rules.num(Rules.setsOf(state())[1].getJSONObject("done").get("atWall"))!!, 0.0)
+    assertEquals(listOf("n1", "n2", "n3", "n4"), read())
+    val n = lines().size; watch(shown(setDone("n1", "s1", t + 30_000)), shown(setDone("n5", "s1", t + 31_000))); assertEquals("once is once", n, lines().size)
+  }
+
+  @Test fun `another workout has begun, the sets go into the one they were done in`() {
+    adopt(); val t = Core.wall(); pass(400_000); tell("workout.finish")
+    provider.call("tell", JSONObject().put("requestId", "b1").put("command", "workout.adopt").put("source", "screen").put("workoutId", "w2").put("forRev", 0).put("params", JSONObject().put("title", "Legs").put("afterSeq", 0).put("sets", JSONArray().put(set("z1"))).put("lang", "en").put("unit", "kg")).toString(), null); settle()
+    val before = state().toString()
+    watch(shown(setDone("n1", "s1", t + 30_000)), shown(setDone("n2", "s2", t + 200_000)), note("n3", "undo.last", t + 205_000, undoes = "s2"), shown(setDone("n4", "s2", t + 206_000), 75.0))
+    assertEquals("the new one is left alone", before, state().toString())
+    assertEquals(listOf("s1" to 80.0, "s2" to 80.0, "s2" to 75.0), logged()); inOrder()
+    val undo = lines().single { it.getString("command") == "undo.last" }.getJSONObject("effect"); assertEquals(lines().filter { it.getJSONObject("effect").optString("setId") == "s2" }[0].getLong("seq"), undo.getLong("undoes"))
+    watch(shown(setDone("n9", "s1", t)).put("workoutId", "never-here")); assertTrue(lines("never-here").isEmpty()); assertEquals(listOf("n9"), read())
+  }
+
+  @Test fun `done in another order on the phone, or the exercise swapped there, it still counts, and the rest that runs goes on`() {
+    adopt(); pass(20_000); val t = Core.wall()
+    tell("set.done", JSONObject().put("setId", "s2")); val rest = ends()
+    watch(shown(setDone("n1", "s1", t - 5_000)))
+    assertEquals(listOf("s1", "s2"), done()); assertEquals(rest, ends()); assertEquals("s3", Rules.nextSet(Rules.setsOf(state()))!!.getString("id"))
+    watch(shown(setDone("n2", "s3", t + 1), exercise = "dumbbell-press"))
+    assertEquals("the phone's set is another exercise now: history puts them apart", listOf("s1", "s2"), done()); assertEquals("dumbbell-press", lines().last().getJSONObject("effect").getString("exerciseId")); assertEquals(rest, ends())
+    tell("set.done", JSONObject().put("setId", "s3")); inOrder()
+  }
 }

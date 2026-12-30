@@ -147,6 +147,13 @@ class LiveTest {
         assertEquals(listOf("s1"), doneIds(phone.state))
     }
 
+    @Test fun `finished on the phone while the watch was away, his sets still count`() {
+        phone.start(); tell(); together = false
+        assertTrue(done("s1")); step(100_000); assertTrue(act("rest.skip")); step(30_000); assertTrue(done("s2"))
+        phone.ask("workout.finish"); together = true; meet(); meet()
+        assertEquals(listOf("s1", "s2"), doneIds(phone.state)); assertEquals(0, Live.notes(c).size); assertNull(bar())
+    }
+
     @Test fun `a letter that was on its way when he pressed Done takes nothing back`() {
         phone.start(); tell()
         val old = phone.letter()
@@ -228,7 +235,7 @@ class LiveTest {
 
     /** What tools/native-app/watch.mjs sends: two letters about a workout that isn't on the phone. */
     @Test fun `the pretend workout of the watch test works`() {
-        val out = ProcessBuilder("node", "--input-type=module", "-e", "import { pretend } from '${System.getProperty("aven.repo")}/tools/native-app/watch.mjs'; console.log(JSON.stringify([pretend(${phone.wall.toLong()}, false), pretend(${phone.wall.toLong()}, true)]))")
+        val out = ProcessBuilder("node", "--input-type=module", "-e", "import { pretend } from '${java.io.File(System.getProperty("aven.repo"), "tools/native-app/watch.mjs").toURI().toString().replaceFirst("file:/", "file:///")}'; console.log(JSON.stringify([pretend(${phone.wall.toLong()}, false), pretend(${phone.wall.toLong()}, true)]))")
             .start().inputStream.bufferedReader().readText()
         val letters = org.json.JSONArray(out)
         together = false

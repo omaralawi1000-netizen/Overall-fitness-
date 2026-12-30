@@ -117,6 +117,29 @@ object Core {
     return answer
   }
 
+  /** What he did on the watch that the open workout can't take any more, into its own workout (FromWrist.late). Null: nothing to do. */
+  @Synchronized
+  internal fun late(context: Context, note: JSONObject): JSONObject? {
+    val s = store(context)
+    val id = note.getString("id"); val workoutId = note.optString("workoutId")
+    val had = s.lines(workoutId)
+    val doneSeq = (0 until had.length()).map { had.getJSONObject(it) }.lastOrNull { it.optString("command") == "set.done" && it.optJSONObject("effect")?.optString("setId") == note.optString("undoes") }?.getLong("seq")
+    val l = FromWrist.late(s.state(), note, s.lastSeq(workoutId), doneSeq, wall().toDouble(), (wall() - mono()).toDouble()) ?: return null
+    val running = l.state?.optString("status") == "running"
+    val answer = JSONObject().put("status", "accepted").put("seq", l.line.getLong("seq")).put("rev", l.line.getLong("rev"))
+    s.save(id, answer, l.line, l.state, wall(), if (running) wall() else null)
+    log(context, "late line $workoutId:${l.line.getLong("seq")} ${l.line.getString("command")} from watch ($id)")
+    (l.line.getJSONObject("effect").opt("cancel") as? String)?.let { Alarms.cancel(context, it) }
+    if (running) {
+      Ring.clear(context)
+      safely("a reminder") { remind(context) }
+      safely("rest almost over") { Almost.check(context) }
+      WorkoutService.sync(context)
+    }
+    context.sendBroadcast(Intent(SAVED).setPackage(context.packageName))
+    return answer
+  }
+
   /** Lines the app has nothing to do for: its own hand-over, and the alarm's. (A workout it closed comes back in the answer.) */
   private val OWN = setOf("workout.adopt", "rest.alarm", "rest.alerted")
 

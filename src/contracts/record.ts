@@ -213,6 +213,8 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
   const open = !session.deleted && (session.state === 'active' || session.state === 'paused');
   switch (line.command) {
     case 'set.done': {
+      // done on the watch while he threw the workout away here: that stands
+      if (session.deleted || session.state === 'discarded') return [];
       const slot = byId.get(set!.slotId) as Slot | undefined;
       const swapped = !!slot && !!ef.exerciseId && ef.exerciseId !== slot.exerciseId;
       // ticked in the app as well, in the same moment: it is one set, and what he typed there stays. On the exercise he had

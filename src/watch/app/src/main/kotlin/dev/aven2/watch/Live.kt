@@ -74,6 +74,8 @@ object Live {
         val note = JSONObject().put("id", "w:${UUID.randomUUID()}").put("at", now(c)).put("workoutId", state.getString("workoutId")).put("command", command).put("params", params)
         state.optJSONObject("rest")?.let { note.put("restOf", it.getString("afterSetId")) }
         state.optJSONArray("undo")?.let { it.optJSONObject(it.length() - 1) }?.let { note.put("undoes", it.optString("setId")) }
+        if (command == "set.done") Rules.setsOf(state).firstOrNull { it.getString("id") == params.optString("setId") }?.let {
+            note.put("exerciseId", it.getString("exerciseId")).put("shown", Rules.copy(it.getJSONObject("plan"))) }
         val after = FromWrist.ahead(state, listOf(note), now(c))
         if (after === state) { log("$command: not now"); return false }
         prefs(c).edit().putString("notes", JSONArray(notes(c) + note).toString()).commit()

@@ -72,6 +72,7 @@ class Scene(c: Context) {
     private var restFor = 0f
     /** How long this kind of screen has been here: the button changes its meaning under his finger. */
     private var since = 1f
+    private var sunFirst = 0f
 
     enum class Hit { FULL, LEFT, RIGHT, TOP, FIRST, SECOND, FLOOR }
 
@@ -87,10 +88,11 @@ class Scene(c: Context) {
             else if (f.ends > was.ends + 1_000 && left > 10) head.go(OUT, .6f)
             return
         }
-        since = 0f
+        since = 0f; sunFirst = 0f
         when (f.kind) {
             Kind.REST -> if (was.kind == Kind.GO && was.done?.id == f.done?.id) { big = f.cur; open.go(1f, .52f); split.go(1f, .44f); head.go(OUT, .8f); sweep.set(1f); text(0f, 0f) } else rest(f)
-            Kind.GO -> { big = f.cur; head.go(IN, 1.7f); open.go(0f, .56f); split.go(0f, .44f); text(0f, 1f) }
+            // the sun first, then what stands in it
+            Kind.GO -> { big = f.cur; head.go(IN, 1.7f); if (was.kind == Kind.REST) { clock(0); sunFirst = .2f } else goOpen() }
             else -> {
                 big = f.cur
                 head.go(OUT, .5f); if (tail.v > OUT) { tail.set(OUT); head.set(OUT) }
@@ -101,13 +103,14 @@ class Scene(c: Context) {
         aFix.go(if (f.kind == Kind.REST && f.canFix && fixUntil > 0) 1f else 0f, .4f)
         aText.go(if (f.kind == Kind.NONE || f.kind == Kind.SAVED) 1f else 0f, .4f)
     }
+    private fun goOpen() { open.go(0f, .56f); split.go(0f, .44f); text(0f, 1f) }
     private fun text(set: Float, go: Float) { aSet.go(set, if (set > 0) .34f else .2f); aGo.go(go, if (go > 0) .34f else .2f) }
 
     /** A set is counted: Done comes apart, the numbers shrink into the line that says what is next, the ring fills. */
     private fun rest(f: Face) {
         if (head.v > .5f) { tail.set(OUT); tail.go(IN, .95f) } else head.go(OUT, .5f)
         open.go(1f, .52f); split.go(1f, .44f); sweep.set(0f); sweep.go(1f, .8f); text(0f, 0f); clockText = ""
-        restFor = 0f; fixUntil = 15f
+        restFor = 0f; fixUntil = 15f; aFix.go(if (f.canFix) 1f else 0f, .4f)
     }
 
     /** Straight to where it belongs, without a way there: opened, or awake again. */
@@ -115,7 +118,7 @@ class Scene(c: Context) {
         val rest = f.kind == Kind.REST
         open.set(if (rest) 1f else 0f); split.set(open.v); head.set(if (f.kind == Kind.GO) IN else OUT); tail.set(OUT); sweep.set(1f)
         aSet.set(if (f.kind == Kind.SET) 1f else 0f); aGo.set(if (f.kind in listOf(Kind.GO, Kind.PAUSED, Kind.ALL)) 1f else 0f)
-        aText.set(if (f.kind == Kind.NONE || f.kind == Kind.SAVED) 1f else 0f); aFix.set(0f); clockText = ""; fixUntil = 0f; since = SETTLED_SEC
+        aText.set(if (f.kind == Kind.NONE || f.kind == Kind.SAVED) 1f else 0f); aFix.set(0f); clockText = ""; fixUntil = 0f; since = SETTLED_SEC; sunFirst = 0f
     }
 
     fun down(h: Hit?) { pressed = h; press.go(1f, .1f) }
@@ -148,6 +151,7 @@ class Scene(c: Context) {
             // the sun starts to come in: he sees from the corner of his eye that it is nearly time
             if (left <= 10 && tail.to == OUT) head.go(mix(.31f, .12f, left / 10), 1.2f)
         }
+        if (sunFirst > 0) { sunFirst -= dt; if (sunFirst <= 0) goOpen() }
         since += dt
         var moving = since < SETTLED_SEC
         for (s in all) if (s.step(dt)) moving = true
@@ -225,12 +229,29 @@ class Scene(c: Context) {
         x.drawText(s, cx, y, p)
     }
     private fun widthOf(t: String, cap: Float) = numeral.run { textSize = cap / CAP; measureText(t) }
-    private fun digit(x: Canvas, t: String, cx: Float, y: Float, cap: Float, color: Int, a: Float, shadow: Boolean) {
+    /** Drawn once and then moved as pictures: text drawn anew at every size jumps by whole pixels, and costs a frame. */
+    private class Sprite(val pic: Bitmap, val w: Float)
+    private val sprites = HashMap<Int, Sprite>()
+    private fun sprite(ch: Char, color: Int) = sprites.getOrPut(ch.code * 2 + if (color == INK) 1 else 0) {
+        numeral.textSize = TALLEST / CAP; numeral.textAlign = Paint.Align.CENTER; numeral.color = color; numeral.alpha = 255
+        numeral.style = Paint.Style.FILL_AND_STROKE; numeral.strokeWidth = TALLEST * .022f
+        val w = numeral.measureText("$ch")
+        if (color != INK) numeral.setShadowLayer(4f, 0f, 1f, 0x80060810.toInt()) else numeral.clearShadowLayer()
+        val pic = Bitmap.createBitmap(ceil(w + 2 * PAD).toInt(), ceil(TALLEST * 1.16f + 2 * PAD).toInt(), Bitmap.Config.ARGB_8888)
+        Canvas(pic).drawText("$ch", PAD + w / 2, PAD + TALLEST, numeral)
+        numeral.clearShadowLayer(); pic.setHasMipMap(true); Sprite(pic, w)
+    }
+    init { for (ch in "0123456789:.,") { sprite(ch, PAINT); sprite(ch, INK) } }
+    private val spot = RectF()
+    private fun digit(x: Canvas, t: String, cx: Float, y: Float, cap: Float, color: Int, a: Float) {
         if (a < .004f) return
-        numeral.textSize = cap / CAP; numeral.textAlign = Paint.Align.CENTER; numeral.color = color; numeral.alpha = (unit(a) * 255).toInt()
-        numeral.style = Paint.Style.FILL_AND_STROKE; numeral.strokeWidth = cap * .022f
-        if (shadow) numeral.setShadowLayer(4f, 0f, 1f, 0x80060810.toInt()) else numeral.clearShadowLayer()
-        x.drawText(t, cx, y, numeral)
+        val k = cap / TALLEST
+        var l = cx - widthOf(t, cap) / 2
+        image.alpha = (unit(a) * 255).toInt()
+        for (ch in t) { val s = sprite(ch, color)
+            spot.set(l - PAD * k, y - cap - PAD * k, l + (s.pic.width - PAD) * k, y - cap + (s.pic.height - PAD) * k)
+            x.drawBitmap(s.pic, null, spot, image); l += s.w * k }
+        image.alpha = 255
     }
 
     /** The big numbers with their small units, as wide as they need and never wider than the circle. */
@@ -249,9 +270,9 @@ class Scene(c: Context) {
             val mine = a * if (chosen > 0 && part.key != picked) mix(1f, .32f, chosen) else 1f
             val roll = numbers[part.key]?.takeIf { it.turn.v < .996f && item === big && it.now == t }
             if (roll != null) {
-                digit(x, roll.was, l + w / 2, y - 30 * u * roll.turn.v * roll.up, cap, color, mine * (1 - soft(0f, .55f, roll.turn.v)), shadow)
-                digit(x, t, l + w / 2, y + 30 * u * (1 - roll.turn.v) * roll.up, cap, color, mine * soft(.15f, .8f, roll.turn.v), shadow)
-            } else digit(x, t, l + w / 2, y, cap, color, mine, shadow)
+                digit(x, roll.was, l + w / 2, y - 30 * u * roll.turn.v * roll.up, cap, color, mine * (1 - soft(0f, .55f, roll.turn.v)))
+                digit(x, t, l + w / 2, y + 30 * u * (1 - roll.turn.v) * roll.up, cap, color, mine * soft(.15f, .8f, roll.turn.v))
+            } else digit(x, t, l + w / 2, y, cap, color, mine)
             word.typeface = f500; word.textSize = 30 * u; word.letterSpacing = 0f
             val uw = word.measureText(part.unit)
             say(x, part.unit, l + w + 9 * u, y - cap + 24 * u, 30 * u, f500, small, mine, shadow, Paint.Align.LEFT)
@@ -327,10 +348,10 @@ class Scene(c: Context) {
             val w0 = widthOf("0", cap); val wc = widthOf(":", cap)
             var l = 240 - (w0 * n + wc) / 2
             for (i in 0 until n) {
-                if (i == n - 2) { digit(x, ":", l + wc / 2, y, cap, p, ca, sh); l += wc }
+                if (i == n - 2) { digit(x, ":", l + wc / 2, y, cap, p, ca); l += wc }
                 val d = digits[i]; val k = unit(d.turn.v)
-                if (k < .996f && d.was.isNotEmpty()) digit(x, d.was, l + w0 / 2, y - 26 * k, cap, p, ca * (1 - soft(0f, .55f, k)), sh)
-                digit(x, d.now, l + w0 / 2, y + 26 * (1 - k), cap, p, ca * soft(.15f, .8f, k), sh)
+                if (k < .996f && d.was.isNotEmpty()) digit(x, d.was, l + w0 / 2, y - 26 * k, cap, p, ca * (1 - soft(0f, .55f, k)))
+                digit(x, d.now, l + w0 / 2, y + 26 * (1 - k), cap, p, ca * soft(.15f, .8f, k))
                 l += w0
             }
         }
@@ -343,7 +364,9 @@ class Scene(c: Context) {
         // on top in the rest: put the last set right; after a while the time of day
         val ta = soft(.4f, .95f, o); val fx = unit(aFix.v)
         if (ta > .01f) {
-            say(x, Face.clock(clockAt()), 240f, 70f, 30f, f500, c, ta * (1 - fx) * .95f, sh)
+            // on the way out it makes room for what comes there, and never shows up behind the button that leaves
+            val room = if (resting) 1 - fx else if (fx > .01f) 0f else 1 - soft(0f, .35f, max(aGo.v, aSet.v))
+            say(x, Face.clock(clockAt()), 240f, 70f, 30f, f500, c, ta * room * .95f, sh)
             if (fx > .01f) pushed(x, pressed == Hit.TOP, 240f, 60f) {
                 cuts["top"]?.let { glass(x, it, ink, ta * fx) }
                 f.done?.let { say(x, if (it.warm) f.say("fix") else "${f.say("fix")} ${it.number}", 240f, 70f, 31f, f600, Color.WHITE, ta * fx) }
@@ -459,6 +482,8 @@ class Scene(c: Context) {
         private const val CAP = .77f
         private const val A0 = -115.7f
         private const val A1 = 115.7f
+        private const val TALLEST = 176f
+        private const val PAD = 8f
         const val OVER_SEC = 180f
         private const val SETTLED_SEC = .8f
         private const val INK = 0xFF14244A.toInt()

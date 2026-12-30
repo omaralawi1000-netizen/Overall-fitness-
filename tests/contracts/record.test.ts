@@ -49,6 +49,34 @@ describe('recording the journal into history', () => {
     expect(await lastRecorded(e, lines)).toBe(lines.length);
   });
 
+  it('sets the watch brings late land in their own workout, finished or forgotten, and not in one thrown away', async () => {
+    const t0 = file.defaults.atWall as number, line = (seq: number, command: string, sec: number, effect: object) => ({ kind: 'aven.journal-line', format: 2, workoutId: 'w1', seq, rev: seq, requestId: `n${seq}`, source: 'watch',
+      command, atWall: t0 + sec * 1000, atMono: 0, effect }) as unknown as JournalLine;
+    const did = (seq: number, setId: string, sec: number, kg: number) => line(seq, 'set.done', sec, { setId, exerciseId: 'bench-press', logged: { kg, reps: 8, atWall: t0 + sec * 1000 } });
+    const run = async (how: string | null, late: JournalLine[]) => {
+      const e = await eng(), core = new ReferenceCore();
+      core.handle(req(file.start));
+      if (how) core.handle(req({ requestId: 'f', command: 'workout.finish', forRev: 1, params: { how }, atWall: t0 + 900_000, atMono: file.defaults.atMono + 900_000 }));
+      await recordJournal(e, core.lines, { tz: TZ });
+      const all = late.map((l, i) => ({ ...l, seq: core.lines.length + 1 + i }));
+      expect(await recordJournal(e, all, { tz: TZ, after: recordedBefore(all) })).toEqual({ w1: { through: core.lines.length + late.length } });
+      return e;
+    };
+    const over = await run('finished', [did(0, 's1', 60, 60), did(0, 's2', 200, 62.5), line(0, 'workout.finish', 400, { rest: null, ended: 'finished', end: 'lastSet' })]);
+    const w = over.get<'session'>('w1') as Session;
+    expect(w).toMatchObject({ state: 'finished', endedAt: t0 + 900_000 });
+    expect(w.rest).toBeFalsy();
+    expect(sets(over).map((s) => s.done?.kg)).toEqual([60, 62.5, undefined, undefined]);
+    // taken back on the watch and done again with the right weight
+    const fixed = await run('finished', [did(0, 's1', 60, 60), { ...line(0, 'undo.last', 64, { undoes: 3, undid: 'set.done', setId: 's1' }) }, did(0, 's1', 70, 57.5)]);
+    expect(sets(fixed)[0].done).toMatchObject({ kg: 57.5, at: t0 + 70_000 });
+    // left open and forgotten here, while he trained on with the watch and finished there
+    const left = await run(null, [did(0, 's1', 9_000, 60), line(0, 'workout.finish', 9_300, { rest: null, ended: 'finished', end: 'now' })]);
+    expect(left.get<'session'>('w1')).toMatchObject({ state: 'finished' }); expect(sets(left)[0].done).toMatchObject({ kg: 60 });
+    const gone = await run('discarded', [did(0, 's1', 60, 60)]);
+    expect(gone.all('set').filter((s) => s.done)).toEqual([]);
+  });
+
   it('keeps the rest he really took, whichever device ended it', async () => {
     const at = (sec: number) => ({ atWall: file.defaults.atWall + sec * 1000, atMono: file.defaults.atMono + sec * 1000 });
     const e = await eng(), core = new ReferenceCore();

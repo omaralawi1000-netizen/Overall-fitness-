@@ -66,7 +66,9 @@ Start on the phone; Done, a changed weight, a pause, more time, Fix and finish o
 - **Two clocks:** every time in a workout is the phone's. The watch measures how far its own is off, from the quickest of the last letters.
 - **The phone keeps still** for a rest the watch has just said it has, on his arm and not charging. If the watch goes quiet, the phone does all of it.
 - **Not yet: starting on the watch itself.** The phone has to leave today's workout ready for it first. Next round.
-- Known gap: sets done on the phone in another order while the watch is away can leave one of the watch's sets open. Nothing is counted wrongly; he ticks it.
+- **A set he did on the watch always lands in its own workout**, also when he pressed Finish on the phone before the two had met, when the workout was closed as forgotten, when another one has begun, or when the phone's sets went in another order. It goes to history as a line of its own (`FromWrist.late`), with its own time, and never touches a rest that is running. Only a workout he threw away stays thrown away.
+
+**The movement against the film he liked** (30 Dec, frame by frame, the page's own code beside the app's): Done into rest, the last ten seconds and Go are the same frame for frame. Fixed on the way: at Go the sun now comes first and the numbers 0.2 s after it, the clock ends on 0:00, and the big digits are pictures that grow and roll without jumping whole pixels. On purpose different: "0:03 over" shows from three seconds, the time of day stands where the page had a pulse, no last-time line yet.
 
 ## Buzzes: it gets him to the bar, and stops when he lifts (BUILT, not felt yet)
 Omar, 30 Dec: "just because it doesn't need to be annoying, it still has to be effective. And use logic." Pictures 6 and 7.
@@ -105,7 +107,7 @@ Code `src/watch/`: Kotlin, app id `dev.aven2.test` like the phone's test app and
 2. `AVEN_GRADLE=<gradle 9.4.1> node tools/native-app/watch.mjs build`. It runs the watch's tests too.
 3. `adb pair`, `adb connect`, `AVEN_WATCH=<address>`, `AVEN_PHONE=<his phone>`.
 4. `watch.mjs install`, and **don't open Aven on the watch**. Notifications are allowed by the PC, no pulse, nothing else.
-5. `watch.mjs wake`: a pretend workout goes to the watch only; nothing of it is saved on the phone. Nine checks and five pictures. It stops if a real workout is open.
+5. `watch.mjs wake`: a pretend workout goes to the watch only; nothing of it is saved on the phone. Eight checks and five pictures. It stops, before it touches the watch, if a real workout is open or the phone's build is too old.
 6. A real workout with him: start on the phone, Done on either, change a weight, pause, finish. `watch.mjs follow` writes down what the watch says.
 
 Not judged yet, only his wrist can: smoothness, how the buzzes differ, reading it while moving, the touch edge, battery.

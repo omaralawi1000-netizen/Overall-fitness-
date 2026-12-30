@@ -90,7 +90,9 @@ async function wake() {
   await isWatch();
   if (!PHONE) throw new Error('Set AVEN_PHONE to his phone.');
   if (phone('state')?.status === 'running') throw new Error('A real workout is open on the phone. Nothing was done.');
+  phone('pretend'); // an older build doesn't know it, and says so here, before the watch is touched
   const checks = [], pictures = [];
+  let error;
   const check = (name, pass, detail) => { checks.push({ name, pass: !!pass, detail }); say(`${pass ? 'PASS' : 'FAIL'} ${name}`); };
   const began = +(await sh('date +%s%3N')).trim(), from = (await sh("date +'%m-%d %H:%M:%S.000'")).trim();
   const log = async () => (await sh(`logcat -d -v time -s AvenWatch -T '${from}'`)).split('\n').filter((l) => l.includes('AvenWatch'));
@@ -129,10 +131,12 @@ async function wake() {
     await sleep(3000); // the buzz lasts two seconds; asked sooner the watch calls it unfinished
     const buzzes = await vibrations(began);
     const late = (l) => +(l?.match(/(\d+) ms late/)?.[1] ?? NaN);
-    check('two short at ten seconds, arm down', late(near) < 1000, near);
+    // the app's own word for it, and the watch's: it played two of 90 ms with 110 between
+    const [, h, m, s, ms] = near?.match(/ (\d\d):(\d\d):(\d\d)\.(\d{3})/) ?? [], nearAt = near && new Date(began).setHours(+h, +m, +s, +ms);
+    check('two short at ten seconds, arm down', late(near) < 1000 && buzzes.some((v) => Math.abs(v.at - nearAt) < 1500 && v.durationMs >= 200 && v.durationMs < 600 && /^finished/.test(v.status)), { near, buzzes });
     check('three at Go, arm down', late(go) < 1000 && buzzes.some((v) => v.durationMs > 1200 && /^finished/.test(v.status)), { go, buzzes });
     await sh('input keyevent KEYCODE_WAKEUP'); await sleep(1500); pictures.push(picture('5-after-go'));
-  } finally {
+  } catch (e) { error = String(e); throw e; } finally {
     // the pretend workout ends, and the phone says again what it really has
     const n = (await log()).length;
     phone('pretend', { state: null, read: [], until: 0 });
@@ -142,7 +146,7 @@ async function wake() {
     await sh('input keyevent KEYCODE_HOME');
     const file = join(PROOFS, `watch-wake-${Date.now()}.json`);
     mkdirSync(PROOFS, { recursive: true });
-    writeFileSync(file, JSON.stringify({ checks, pictures, log: await log() }, null, 2));
+    writeFileSync(file, JSON.stringify({ error, checks, pictures, log: await log() }, null, 2));
     say(`${checks.filter((c) => c.pass).length} of ${checks.length} passed -> ${file}`);
   }
 }

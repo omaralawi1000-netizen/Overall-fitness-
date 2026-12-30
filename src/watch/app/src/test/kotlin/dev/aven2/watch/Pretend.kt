@@ -39,8 +39,9 @@ class Phone(var mono: Double = 1_000_000.0, private val offset: Double = 1_798_6
         for (i in 0 until notes.length()) {
             val note = notes.getJSONObject(i); val id = note.getString("id"); ids.put(id)
             if (answered.put(id, true) != null) continue
-            val q = FromWrist.request(state, note, wall, offset) ?: continue
-            (Rules.decide(state, q) as? Rules.Decision.Accepted)?.let { state = it.state }
+            val q = FromWrist.request(state, note, wall, offset)
+            if (q != null && FromWrist.fits(state, note)) (Rules.decide(state, q) as? Rules.Decision.Accepted)?.let { state = it.state }
+            else FromWrist.late(state, note, state?.getLong("seq") ?: 0, null, wall, offset)?.let { l -> state = l.state ?: state }
         }
         if (ids.length() > 0) read = ids
     }

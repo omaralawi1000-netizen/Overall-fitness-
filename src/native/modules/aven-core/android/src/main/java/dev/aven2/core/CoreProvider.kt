@@ -47,7 +47,7 @@ open class CoreProvider : ContentProvider() {
       "recorded" -> JSONObject(arg ?: "{}").let {
         val s = Core.store(c)
         val marked = s.markRecorded(it.getString("workoutId"), it.getLong("through"))
-        s.tidy(s.state()?.takeIf { x -> x.getString("status") == "running" }?.getString("workoutId"), Core.wall())
+        s.tidy(s.state()?.getString("workoutId"), Core.wall())
         JSONObject().put("marked", marked)
       }
       "remind" -> { Remind.set(c, JSONArray(arg ?: "[]")); null }
@@ -98,8 +98,8 @@ class TestDoor : CoreProvider() {
       "autoNext" -> { Core.store(c).setMeta("autoNext", arg); JSONObject().put("autoNext", arg ?: JSONObject.NULL) }
       // the watch's letter, exactly as the Data Layer hands it to the core
       "wrist" -> Wrist.read(c, JSONObject(arg ?: "{}"))
-      // a pretend workout for the watch only: nothing of it is saved here, so it can be used beside a real log
-      "pretend" -> { Wrist.carry?.invoke(c, JSONObject(arg ?: "{}").put("sent", Core.wall()), true); JSONObject().put("told", Wrist.carry != null) }
+      // a pretend workout for the watch only: nothing of it is saved here, so it can be used beside a real log (nothing given: only whether it could)
+      "pretend" -> { if (arg != null) Wrist.carry?.invoke(c, JSONObject(arg).put("sent", Core.wall()), true); JSONObject().put("told", Wrist.carry != null) }
       // tap a real button drawn at an earlier revision ("rev/action"), exactly as the notification would send it
       "tapDrawn" -> JSONObject().put("sent", Surfaces.drawn[arg]?.let { it.send(); true } ?: false)
       // does this phone let Aven into its live bar

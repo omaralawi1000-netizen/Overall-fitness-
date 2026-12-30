@@ -52,7 +52,7 @@ object Wrist {
       if (id.isNotEmpty() && s.answer(id) == null) {
         Core.checkClock(context)
         val q = FromWrist.request(s.state(), note, Core.wall().toDouble(), (Core.wall() - Core.mono()).toDouble(), Core.boot(context))
-        val answer = q?.let { Core.handle(context, it) }
+        val answer = if (q != null && FromWrist.fits(s.state(), note)) Core.handle(context, q) else Core.late(context, note)
         Core.log(context, "wrist: ${note.optString("command")} $id -> ${answer?.let { it.getString("status") + " " + it.optString("reason") } ?: "the workout has moved past it"}")
       }
       id

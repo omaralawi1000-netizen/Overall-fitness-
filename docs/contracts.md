@@ -156,6 +156,8 @@ after the clock was set is right already and is left alone. Until that line is i
   keep a rest per set first.
 - **The Coach's notice door** (plan 3.4) shares the core's store but is not one of these three contracts.
 
+**A set the watch brings late** (30 Dec): the core writes `set.done`, `undo.last` or `workout.finish` for a workout that is over, or that isn't the one it holds, or whose next set is another by now, as the next line of that workout (`FromWrist.late`, Kotlin only; not a request, so `decide()` and its cases are as before). Such a Done has no `rest` in its effect, so history leaves the rest alone. History ignores it for a workout that was thrown away.
+
 ## Open points for the watch app (from the watch proving step on his watch, 9 Dec 2026)
 
 Proven on his Galaxy Watch Ultra (Wear OS 6, One UI 8 Watch) with a throwaway test app; results, records and the test

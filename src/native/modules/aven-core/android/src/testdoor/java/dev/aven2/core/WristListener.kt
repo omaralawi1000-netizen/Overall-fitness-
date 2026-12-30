@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.wear.remote.interactions.RemoteActivityHelper
+import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.PutDataRequest
@@ -42,10 +43,11 @@ class WristStart : ContentProvider() {
     if (opens) open(app)
   }
 
-  /** A workout began on the phone: Aven comes up on the watch, and stays there with the arm down, so Done is under his finger. */
-  private fun open(app: Context) = Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { nodes ->
+  /** A workout began on the phone: Aven comes up on the watch, and stays there with the arm down, so Done is under his finger.
+   *  Only on a watch that has Aven: it says so itself (src/watch, res/values/wear.xml), also before it was ever opened. */
+  private fun open(app: Context) = Wearable.getCapabilityClient(app).getCapability("aven_workout", CapabilityClient.FILTER_REACHABLE).addOnSuccessListener { there ->
     val go = Intent(Intent.ACTION_VIEW, Uri.parse("aven2://workout")).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(app.packageName)
-    for (n in nodes) if (n.isNearby) RemoteActivityHelper(app, executor).startRemoteActivity(go, n.id)
+    for (n in there.nodes) if (n.isNearby) RemoteActivityHelper(app, executor).startRemoteActivity(go, n.id)
       .also { f -> f.addListener({ runCatching { f.get() }.onFailure { Core.log(app, "wrist: could not open Aven there: ${it.message}") } }, executor) }
   }
 
