@@ -336,6 +336,13 @@ class MainActivity : Activity() {
                     .putBoolean("hr", i.getBooleanExtra("hr", false)).putBoolean("hr5", i.getBooleanExtra("hr5", false)).commit()
                 send(WorkoutService.START, "adb")
             }
+            // words in the Now Bar, with or without a running rest; no alarm, so no buzz
+            "words" -> {
+                val sec = i.getIntExtra("sec", 0)
+                p.edit().putBoolean("running", true).putBoolean("hr", false).putString("text", i.getStringExtra("text") ?: "Bench 2/4")
+                    .putBoolean("resting", sec > 0).putLong("dueMono", SystemClock.elapsedRealtime() + sec * 1000L).commit()
+                send(WorkoutService.RESUME, "adb")
+            }
             "stop" -> send(WorkoutService.STOP, "adb")
             // the linked build: the phone holds the workout
             "link-state" -> Link.ask(this)

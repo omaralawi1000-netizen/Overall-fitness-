@@ -9,6 +9,7 @@
 // The linked build (wrist to phone; the phone runs the test build, its door reached with AVEN_PHONE=<adb serial>):
 //   node tools/native-app/watch-proof.mjs link-install | link-proof | link-collect | link-uninstall
 // link-bar [tag]: a bare rest timer in the watch's own Now Bar plus one question to the phone, looking only (docs/watch.md).
+// link-words: lines such as "Bench 2/4" in the Now Bar, 12 s each, with pictures; nothing on the phone, no buzz.
 // link-proof writes a pretend workout into the phone's test app, so it refuses a Samsung: his real log is in there.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -379,6 +380,29 @@ async function linkBar([tag = 'first']) {
   say(`${checks.filter((c) => c.pass).length} of ${checks.length} passed -> ${file}`);
 }
 
+/** What a whole workout could say in the Now Bar: each line stands 12 s on the watch face, with a picture. No buzz. */
+async function linkWords() {
+  const lines = [['Bench 2/4', 0], ['Bench', 90], ['Go, Bench', 0], ['Paused', 0], ['Next: Row', 60], ['Incline dumbbell press 2/4', 0]];
+  const pictures = [];
+  for (const [text, sec] of lines) {
+    await sh('input keyevent KEYCODE_WAKEUP');
+    await linkCmd('words', `--es text '${text}' --ei sec ${sec}`);
+    await sleep(1500);
+    await sh('input keyevent KEYCODE_HOME');
+    await sleep(3000);
+    await sh('input keyevent KEYCODE_WAKEUP');
+    say(`now: ${text}${sec ? ' + running time' : ''}`);
+    pictures.push({ text, sec, file: picture(`words-${pictures.length + 1}`) });
+    await sleep(9000);
+  }
+  await linkCmd('stop');
+  await sleep(1500);
+  await sh('input keyevent KEYCODE_HOME');
+  await sleep(2500);
+  pictures.push({ text: '(ended: the bar should be gone)', file: picture('words-end') });
+  say(`-> ${save('words', { pictures })}`);
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 const gates = {
   install: async () => { say(raw(['install', '-r', '-g', APK]).trim()); },
@@ -389,6 +413,7 @@ const gates = {
   uninstall: async () => { say(raw(['uninstall', PKG]).trim()); },
   'link-install': linkInstall,
   'link-bar': () => linkBar(args),
+  'link-words': linkWords,
   'link-proof': linkProof,
   'link-collect': async () => { say(save('link-collect', { log: await log() })); },
   'link-uninstall': async () => { say(raw(['uninstall', PKG]).trim()); },
