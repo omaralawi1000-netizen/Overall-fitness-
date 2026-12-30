@@ -799,7 +799,7 @@ Two ways in, both in test builds only (no screens, nothing in his real app):
   `alertTry` (`{"sound":"notification"|"alarm","done":true|false}`) gives it a Done for the next set, drawn like every
   other button (its own address per workout, revision and action), and can move its sound to the alarm stream (channel
   "Rest over (alarm sound)", `USAGE_ALARM`), which also sounds with the phone on vibrate. `Surfaces.alert`.
-- **The watch app over the Data Layer.** `Wrist.kt` in the core takes one watch message (the contracts' request, source
+- **The watch app over the Data Layer** (replaced 30 Dec by two letters and the real watch app: `docs/watch.md`, "How the two stay one"; `/aven/cmd`, `link-proof` and the linked build are gone). `Wrist.kt` in the core takes one watch message (the contracts' request, source
   `watch`) and answers with the core's answer plus what the watch shows (`Wrist.summary`: workout, revision, next set,
   rest end time). Test builds carry `WristListener` (a `WearableListenerService` in the core's process,
   `play-services-wearable` 19.0.0) that receives `/aven/cmd` and replies on `/aven/answer`. The watch test app's

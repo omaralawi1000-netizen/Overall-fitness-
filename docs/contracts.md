@@ -159,7 +159,8 @@ after the clock was set is right already and is left alone. Until that line is i
 ## Open points for the watch app (from the watch proving step on his watch, 9 Dec 2026)
 
 Proven on his Galaxy Watch Ultra (Wear OS 6, One UI 8 Watch) with a throwaway test app; results, records and the test
-app in `docs/native-app.md` "Stage 0, the watch proving step". What the real watch app must build in:
+app in `docs/native-app.md` "Stage 0, the watch proving step". What the real watch app must build in (built 30 Dec in `src/watch/`, how: `docs/watch.md`;
+pulse is not in it):
 
 - **Samsung can switch the watch app's notifications off by itself.** Two seconds after install the watch logged
   "AllowedList from phone has no dev.aven2.watchtest. So set as blocked state.": the phone's Galaxy Wearable keeps the

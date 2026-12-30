@@ -23,10 +23,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
 
 /** The two of them through whole workouts: together, apart in the middle of a set, and back. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class)
 class LiveTest {
     private val c get() = RuntimeEnvironment.getApplication()
@@ -222,5 +224,60 @@ class LiveTest {
         BackReceiver().onReceive(c, Intent(Intent.ACTION_BOOT_COMPLETED))
         assertEquals(1, Live.notes(c).size); assertEquals(1, face().count); assertNotNull(words())
         assertEquals(1, shadowOf(c.getSystemService(AlarmManager::class.java)).scheduledAlarms.size)
+    }
+
+    /** What tools/native-app/watch.mjs sends: two letters about a workout that isn't on the phone. */
+    @Test fun `the pretend workout of the watch test works`() {
+        val out = ProcessBuilder("node", "--input-type=module", "-e", "import { pretend } from '${System.getProperty("aven.repo")}/tools/native-app/watch.mjs'; console.log(JSON.stringify([pretend(${phone.wall.toLong()}, false), pretend(${phone.wall.toLong()}, true)]))")
+            .start().inputStream.bufferedReader().readText()
+        val letters = org.json.JSONArray(out)
+        together = false
+        Live.take(c, letters.getJSONObject(0).put("sent", phone.wall.toLong()))
+        assertEquals("Row 1", words()); assertTrue(done("p1")); assertEquals("00:30", words())
+        // the real phone has no such workout: it marks the note read and says what it has
+        phone.read(letter!!); Live.take(c, phone.letter().put("sent", phone.wall.toLong() + 1))
+        assertNull(bar()); assertEquals(0, Live.notes(c).size)
+        Live.take(c, letters.getJSONObject(1).put("sent", phone.wall.toLong() + 2))
+        assertEquals(Face.Kind.REST, face().kind); assertEquals("00:30", words())
+        pass(31_000); assertEquals("Row 2", words())
+    }
+
+    // ── his finger on the screen ──
+
+    private val view by lazy { WorkoutView(c).also { it.layout(0, 0, 480, 480); it.start() } }
+    private val canvas = android.graphics.Canvas(android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888))
+    /** The screen runs for a while, 60 pictures a second. */
+    private fun watch(ms: Int) = repeat(ms / 16) { step(16); view.draw(canvas) }
+    private fun touch(action: Int, x: Float, y: Float) = android.view.MotionEvent.obtain(0, SystemClock.uptimeMillis(), action, x, y, 0).let { view.onTouchEvent(it); it.recycle() }
+    private fun tap(x: Float, y: Float) { touch(0, x, y); watch(60); touch(1, x, y); watch(900) }
+
+    @Test fun `a whole workout with one finger`() {
+        phone.start(phone.push.take(2)); tell(); watch(1_000)
+        tap(240f, 420f); assertEquals(listOf("s1"), doneIds(phone.state))
+        tap(120f, 410f); assertEquals(105, phone.state!!.getJSONObject("rest").getInt("totalSec"))
+        tap(240f, 60f); assertEquals("Fix set 1 takes it back", emptyList<String>(), doneIds(phone.state))
+        tap(240f, 420f); tap(360f, 410f); assertTrue(phone.state!!.isNull("rest") || phone.state!!.getJSONObject("rest").getString("phase") != "running")
+        // two reps fewer: the number is pulled down
+        touch(0, 380f, 200f); for (i in 1..13) { touch(2, 380f, 200f + i * 5); watch(16) }; touch(1, 380f, 265f); watch(1_200)
+        assertEquals(6, Rules.setsOf(phone.state!!)[1].getJSONObject("plan").getInt("reps"))
+        watch(6_000); tap(240f, 420f); assertEquals(2, doneIds(phone.state).size)
+        assertEquals(6, Rules.setsOf(phone.state!!)[1].getJSONObject("done").getInt("reps"))
+        assertEquals(Face.Kind.ALL, face().kind)
+        tap(240f, 420f); assertEquals("a tap is not enough to end it", "running", phone.state!!.getString("status"))
+        touch(0, 240f, 420f); watch(1_100); touch(1, 240f, 420f); watch(500)
+        assertEquals("finished", phone.state!!.getString("status"))
+    }
+
+    @Test fun `changed and Done at once logs the new number`() {
+        phone.start(); tell(); watch(1_000)
+        touch(0, 120f, 220f); for (i in 1..13) { touch(2, 120f, 220f - i * 5); watch(16) }; touch(1, 120f, 155f)
+        tap(240f, 420f)
+        assertEquals(70.0, Rules.num(Rules.setsOf(phone.state!!)[0].getJSONObject("done").get("kg"))!!, 0.0)
+    }
+
+    @Test fun `a double tap on Done counts one set, and skips no rest`() {
+        phone.start(); tell(); watch(1_000)
+        touch(0, 300f, 420f); touch(1, 300f, 420f); watch(100); touch(0, 300f, 420f); touch(1, 300f, 420f); watch(1_000)
+        assertEquals(listOf("s1"), doneIds(phone.state)); assertEquals(Face.Kind.REST, face().kind)
     }
 }

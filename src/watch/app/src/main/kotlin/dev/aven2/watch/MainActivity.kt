@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.InputDevice
@@ -46,14 +48,16 @@ class WorkoutView(private val app: Context) : View(app) {
     private var last = 0L
     private var ends = 0.0
     private val slop = ViewConfiguration.get(app).scaledTouchSlop
-    private val changed: () -> Unit = { post { refresh() } }
+    /** Not the view's own: that one waits until it is on a screen. */
+    private val hand = Handler(Looper.getMainLooper())
+    private val changed: () -> Unit = { hand.post { refresh() } }
     private val send = Runnable { adjust() }
     private val unpick = Runnable { scene.pick(null); wake() }
 
     init { isFocusable = true; isFocusableInTouchMode = true; isHapticFeedbackEnabled = true }
 
     fun start() { Live.watch(changed); refresh(jump = true) }
-    fun stop() { Live.unwatch(changed); removeCallbacks(send); adjust() }
+    fun stop() { Live.unwatch(changed); hand.removeCallbacks(send); adjust() }
 
     /** The workout changed, or its rest ran out: show it as it is. */
     fun refresh(jump: Boolean = false) {
@@ -78,7 +82,7 @@ class WorkoutView(private val app: Context) : View(app) {
         last = at
         val now = Live.now(app)
         // the end of a rest is seen in the same frame it is felt
-        if (ends > 0 && now >= ends) { ends = 0.0; post { Live.changed(app) } }
+        if (ends > 0 && now >= ends) { ends = 0.0; hand.post { Live.changed(app) } }
         if (!scene.isQuiet) Bell.look(app, now)
         if (scene.pressed == Scene.Hit.FULL && holding) { scene.hold = ((at - downAt) / HOLD_MS).coerceAtMost(1f); if (scene.hold >= 1f) finish() }
         val moving = scene.step(dt, now)
@@ -119,7 +123,7 @@ class WorkoutView(private val app: Context) : View(app) {
         return true
     }
     private fun hypot(a: Float, b: Float) = kotlin.math.hypot(a, b)
-    private fun letGo() { hit = null; holding = false; scene.hold = 0f; scene.up(); postDelayed({ if (hit == null) scene.down(null).also { scene.up() } }, 180) }
+    private fun letGo() { hit = null; holding = false; scene.hold = 0f; scene.up(); hand.postDelayed({ if (hit == null) scene.down(null).also { scene.up() } }, 180) }
 
     private fun tap(h: Scene.Hit) {
         when (h) {
@@ -140,13 +144,13 @@ class WorkoutView(private val app: Context) : View(app) {
         val parts = scene.face.cur?.parts ?: return
         val key = (if (h == Scene.Hit.SECOND) parts.getOrNull(1) else parts.firstOrNull())?.key ?: return
         if (scene.picking && scene.picked == key && turned == 0f && hit == null) scene.pick(null) else scene.pick(key)
-        removeCallbacks(unpick); postDelayed(unpick, 5_000)
+        hand.removeCallbacks(unpick); hand.postDelayed(unpick, 5_000)
     }
     private fun turn(n: Int) {
         if (!scene.turn(n)) return
         performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        removeCallbacks(send); postDelayed(send, 900)
-        removeCallbacks(unpick); postDelayed(unpick, 5_000)
+        hand.removeCallbacks(send); hand.postDelayed(send, 900)
+        hand.removeCallbacks(unpick); hand.postDelayed(unpick, 5_000)
         wake()
     }
     /** The edge of the watch turns the number he picked; with none picked, the reps: that is what differs most. */
@@ -170,14 +174,14 @@ class WorkoutView(private val app: Context) : View(app) {
     }
     private fun done() {
         val set = scene.face.cur ?: return
-        removeCallbacks(send)
+        hand.removeCallbacks(send)
         adjust()
         if (Live.act(app, "set.done", JSONObject().put("setId", set.id))) Bell.tick(app)
     }
     private fun finish() {
         holding = false; hit = null; scene.hold = 0f; scene.up()
         // the talking after the last set wasn't training
-        post { if (Live.act(app, "workout.finish", JSONObject().put("end", "lastSet"))) Bell.tick(app) }
+        hand.post { if (Live.act(app, "workout.finish", JSONObject().put("end", "lastSet"))) Bell.tick(app) }
     }
 
     companion object {

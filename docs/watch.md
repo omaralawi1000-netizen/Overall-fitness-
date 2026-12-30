@@ -1,6 +1,6 @@
 # The workout on his watch
 
-30 Dec 2026. **Look picked: the left one, the gym floor behind set and rest. How it behaves: PROPOSED. Nothing is built or installed on his watch before his yes.**
+30 Dec 2026. **His yes to build, 21:44: "Yes, you can do whatever you want. Just do it as good as possible with the best animations. And also, just that text doesn't keep rotating."** For the test app; nothing on main. **Built the same evening in `src/watch/`, tried on a computer only: not yet on his watch.**
 His words: "I wanted to like buzz and I want to see the live timer... clever things that would genuinely help me... be more effective and efficient in the gym." On pulse in the rest: "I don't know if it's good. We can test it."
 Pictures and how to remake them: shared folder `aven2/watch-2026-12-30/`. Wrestling: he trains without the watch, so nothing there may depend on it.
 
@@ -14,7 +14,7 @@ Galaxy Watch Ultra 47 mm (SM-L705F), round, 480 × 480, Wear OS 6 on 9 Dec. It h
 
 **With our own app: proven on his wrist 9 Dec** (`native-app.md`, "Stage 0, the watch proving step"; must-haves in `contracts.md`, "Open points for the watch app"): the buzz came on time 19 of 19, arm down too; it survives being killed; Done works; pulse is live, about 2 s behind.
 
-**Not proven:** the real link between his phone and watch (only the emulator's), and what a workout costs in battery.
+**Seen on his wrist 30 Dec** with the bare test app: the timer in the bar, the buzz 0.04 s after the end, and his Samsung answering. **Not proven:** Aven itself on the watch, that the phone wakes it when it was never opened, and what a workout costs in battery.
 
 ## The look
 The phone's floor, tall digits and white button. Dark floor = rest. The sun comes out = go, so one glance is enough. Buzzes as on the phone: one = counted, two short = ten seconds left, three = go, four slow = the missed rest.
@@ -43,77 +43,77 @@ The phone's floor, tall digits and white button. Dark floor = rest. The sun come
 - The phone's Now Bar is another thing, with Samsung's own list of apps.
 - **30 Dec, 21:36, the test on his wrist:** "Yes, I see it. and I feel the buzz." The buzz came 0.04 s after the end and the watch reached his Samsung. A stopwatch ran too, so the bar showed only the sign and a tap opened a list of both.
 
-### There for the whole workout (Omar, 30 Dec: "can it continue staying in the now bar when I have a training session? ... just in the tiny text, what's going on ... Like maybe it says bench.") PROPOSED, picture 8
+### There for the whole workout (Omar, 30 Dec: "can it continue staying in the now bar when I have a training session? ... just in the tiny text, what's going on ... Like maybe it says bench.") BUILT
 
 | Moment | The bar says |
 |---|---|
-| Lifting, or before the first set | `Bench 2/4` |
-| Rest | `1:12 Bench`, running down |
-| Rest, another exercise next | `0:48 Row`: the name is always what he does next |
-| Late | `Go 0:20`, counting up |
+| Lifting, or before the first set, and from Go on | `Bench 2`: the next set, exercise and number |
+| Rest | `1:12`, running down, only the time |
 | Paused | `Paused` |
+| Every set done | `Done` |
 | Finished, thrown away, or no sign of him for two hours | gone |
 
-- **Length:** nobody writes a limit for the watch. Google's advice for the same kind of chip on the phone is 7 characters, with no promise. So: at most about ten, one word per exercise ("Pulldown", "Incline"), and `Set 2/4` for an exercise without a short name. The time stands first, so that if something is cut it is the name. `watch-proof.mjs link-words` shows where Samsung cuts.
-- **Time and text together:** one line with two places, a text and a running time (`Status` with `TextPart` and `TimerPart` or `StopwatchPart`). The watch draws the time itself; the app only speaks up when something changes, a few times per set. If several patterns are given, the first complete one is used, not the one that fits.
-- **App closed:** the line belongs to the notification, not to the app's screen, so leaving the app doesn't remove it. Killed on purpose on 9 Dec, the test app came back by itself. Force stop, or blocked notifications, takes it away.
-- **Started on the phone, watch app never opened:** the watch app has to be woken by the phone and put the line up. Not tried; the first thing to prove when building.
-- **Something else running:** with a stopwatch or music, Samsung may show only signs, and a tap opens a list. We can't change that.
+- **Nothing there ever slides** ("just that text doesn't keep rotating"). Tried on his watch, 30 Dec: **about seven letters stand whole**. `Bench 2/4` lost the 4, `Paused` stood whole, longer lines slide, and next to a running time the word is dropped.
+- So every exercise has a word of at most five letters in both languages (`Names.kt`; a test goes through the whole catalogue). His own exercise takes one from its name, else `Set 2`.
+- The line is put up again only when it changes. The watch draws the time itself.
+- **Something else running** (tried with music, 30 Dec): only signs, and one tap opens a list with Aven on top. That is why Done must not depend on the bar: during a workout **Aven stays on the screen with the arm down** and is there when he raises it. Google does this for an app with an ongoing activity since Wear OS 5; his watch has to show it.
 
-## Buzzes: it gets him to the bar, and stops when he lifts (PROPOSED)
+## How the two stay one (Omar, 30 Dec: "I want the watch and phone to sync seamlessly") BUILT
+Start on the phone; Done, a changed weight, a pause, more time, Fix and finish on either one. One workout, one timer.
+- **Two letters** lie between them (Google's Data Layer keeps a letter until the other is there, and wakes its app). The phone's: the whole workout, and which of the watch's notes it has read. The watch's: its notes ("Done, set 3, 18:41:07"), and for which rest it does the buzzing.
+- **The phone keeps the workout.** The watch shows the phone's letter plus its own unread notes, worked out by the phone core's own rules (`Rules.kt`, `FromWrist.kt`, compiled into both). So a set counts on the wrist at once, near or far.
+- **Apart in the middle of a set, or the phone in the locker:** he goes on on the watch, sets, rests, changed numbers. When they meet the phone does the notes in order, with the times they had. A note names a set or a rest, never a revision; what the workout has moved past does nothing. The same set done on both counts once.
+- **Two clocks:** every time in a workout is the phone's. The watch measures how far its own is off, from the quickest of the last letters.
+- **The phone keeps still** for a rest the watch has just said it has, on his arm and not charging. If the watch goes quiet, the phone does all of it.
+- **Not yet: starting on the watch itself.** The phone has to leave today's workout ready for it first. Next round.
+- Known gap: sets done on the phone in another order while the watch is away can leave one of the watch's sets open. Nothing is counted wrongly; he ticks it.
+
+## Buzzes: it gets him to the bar, and stops when he lifts (BUILT, not felt yet)
 Omar, 30 Dec: "just because it doesn't need to be annoying, it still has to be effective. And use logic." Pictures 6 and 7.
 
 | When | Wrist | Phone |
 |---|---|---|
 | Done | one light tick | nothing |
 | 10 s left; **30 s when the next exercise is another one** | two short | nothing |
-| Go | three | shows Go on top if he is using it, no buzz |
+| Go | three | shows Go if he is using it, no buzz |
 | 20 s later, arm not raised and nothing pressed | the same three, stronger, once | nothing |
 | 2 min over | four long | shows it too |
 | 5 min over | last one | buzzes too, "Still training?" |
 | Watch off, flat or not answering | | the phone does all of it |
 
-Start or Done stops everything. +2 min when the bar is taken. Never both at once before five minutes. Another app open: Aven doesn't take the screen, the rest runs in the bar. Weak spot: a set started without pressing Start gets the 20 s and perhaps the 2 min buzz; the first is skipped once he has looked at the watch.
+Start or Done stops everything. +2 min when the bar is taken is not built. Never both at once before five minutes. Another app open: Aven doesn't take the screen, the rest runs in the bar. Weak spot: a set started without pressing Start gets the 20 s and perhaps the 2 min buzz; the first is skipped once he has looked at the watch.
 
 ## Pulse
 Shown small and saved with each set. **It never changes the rest by itself.** After a couple of weeks of real workouts, check whether a high pulse at the start of a set goes with fewer reps. Only then may it advise. The studies disagree: rest by pulse gave more reps than a fixed minute, but those men also rested longer; a fixed three minutes beat pulse in another.
 
 Counting reps comes last, maybe never: miscounts are reported, and leg moves are often missed.
 
-## Build, in steps (each ends on his wrist)
-1. **One short watch test** (below): the Now Bar and the phone link in one go.
-2. **Timer, buzzes and Done.** The first version worth wearing.
-3. **Phone in the locker.** The biggest piece, see below.
-4. Fix, other reps and weight, missed rest, arm down, 15 %.
-5. Pulse, saved for two weeks, then checked.
-6. Rep counting, only if the rest proved itself.
+## The real rest, for the Coach later (BUILT)
+Omar, 30 Dec: "the coach notices that too." Until now only the planned rest was kept. Each set now keeps the rest he really took after it, from phone and watch alike: `restAfter` with seconds, what the clock was set to, and whether he pressed Start. Without Start it runs to the next Done, so the lifting is in it. Pauses are left out; over half an hour is nothing. What the Coach says about it comes later.
 
-What step 3 changes in today's code: `Wrist.kt` sends only the next set's id, exercise and rest end, and holds one unsent Done. A second Done made offline would be refused as stale (`Rules.kt`, `forRev != stateRev`). So the watch needs the whole workout with kilos and reps, its own rest, and a list of sets with their own times. The restless-finger rule sits in `Receivers.kt` and must cover the watch too. When the watch buzzes, the phone stays quiet.
+**An idea of his, written down and not built:** an "overtimer", "+0:45" counting on past zero. The screen already counts up for three minutes after Go; the bar could.
 
-## The watch test, ready to run after his yes (about ten minutes)
-A bare timer, no Aven look, in the small test app from 9 Dec (its linked build). **It only looks:** his Samsung's test app holds his real log, so the app on the watch can't write a set, and `link-proof` (which makes a pretend workout) now refuses a Samsung. It passed 4 of 4 on a pretend watch on the PC (30 Dec, told by the PC thread, before the three later fixes here); it has not run on a real one.
+## Next, in this order
+1. **On his watch** (below): does a start on the phone wake it; the bar; Done; the buzzes.
+2. Start a workout from the watch.
+3. +2 min at Go, last time's numbers, 15 % battery.
+4. Pulse, only after his yes, saved for two weeks, then checked. Rep counting only if the rest proved itself.
 
-Every command first asks the address whether it is a watch and stops if not: the watch app has the same id as the phone's test app, so `link-uninstall` aimed at the Samsung would have removed his log.
+## The watch test (about ten minutes, after his yes to that moment)
+Code `src/watch/`: Kotlin, app id `dev.aven2.test` like the phone's test app and signed with its key, because the link needs both. **So never uninstall anything by that name on his Samsung: his real log is in it.** `watch.mjs` stops unless the address says it is a watch, and has no uninstall.
+1. The phone needs a test app built from this branch or later (the letters are new). Update over the old one.
+2. `AVEN_GRADLE=<gradle 9.4.1> node tools/native-app/watch.mjs build`. It runs the watch's tests too.
+3. `adb pair`, `adb connect`, `AVEN_WATCH=<address>`, `AVEN_PHONE=<his phone>`.
+4. `watch.mjs install`, and **don't open Aven on the watch**. Notifications are allowed by the PC, no pulse, nothing else.
+5. `watch.mjs wake`: a pretend workout goes to the watch only; nothing of it is saved on the phone. Nine checks and five pictures. It stops if a real workout is open.
+6. A real workout with him: start on the phone, Done on either, change a weight, pause, finish. `watch.mjs follow` writes down what the watch says.
 
-**On the PC** (repo's `tools/native-app`, this branch):
-1. `gradle :app:assembleLinkedDebug` in `watch-proof/` (Gradle 9.4.1 worked here). It needs the test key in `~/.aven2-keys`.
-2. `adb pair <address> <code>`, `adb connect <address>`, then `AVEN_WATCH=<address>`.
-3. `node tools/native-app/watch-proof.mjs link-install`, then `link-bar first`.
-4. He switches the bar to "Icon and text". `link-bar text`, and once more with music playing: `link-bar music`.
-5. `link-uninstall`, and he turns Wireless debugging off.
+Not judged yet, only his wrist can: smoothness, how the buzzes differ, reading it while moving, the touch edge, battery.
 
-It reports four things (does the watch reach the phone, does the phone answer, does one tap open the app, did the buzz come on time) and saves three pictures of the watch face each time. Two of them are four seconds apart: the number must have moved. No answer from the phone can also mean its build lacks the listener.
-
-**Omar:** watch on, near the PC, same Wi-Fi.
-1. Watch: Settings, Developer options, Wireless debugging, Pair new device. Read out the code and the address while that screen is open.
-2. Nothing to allow, normally: the PC gives the app notifications and activity, **not pulse**, and he has to say yes to those two first (asked, not answered 30 Dec). If Samsung still blocks its notifications, the PC says so and he turns them on in Settings, Notifications.
-3. When asked: Settings, Advanced features, Now bar, pick the app, "Icon and text". Later: start some music.
-4. Say if you felt the buzz.
-
-**Not in this test:** whether Rest over already reaches the watch. He sees that at his next real workout with the test app: does the watch buzz when the phone is locked?
+**On a computer:** `:app:testDebugUnitTest` in `src/watch` plays whole workouts between two pretend ones and with one pretend finger; `AVEN_PICTURES=<folder>` leaves every screen and a film there. The phone's side: `WristPhoneTest.kt` (`tools/native-app/kotlin-tests.sh`). In the cloud set `AVEN_MAVEN` (see `settings.gradle.kts`).
 
 ## Score (Claude's own, 30 Dec): 8.5 of 10
-Weakest: never seen on a wrist. Thin digits, sweat and sliding round the edge are guesses until then. Next: battery is not measured.
+Weakest: never seen on a wrist, and it can't start a workout by itself. Thin digits, sweat and sliding round the edge are guesses until then. Next: battery is not measured.
 
 ## Sources
 Now Bar text: [ongoing activity](https://developer.android.com/training/wearables/ongoing-activity), [which pattern is used](https://developer.android.com/reference/androidx/wear/ongoing/Status.Builder), [seven characters](https://developer.android.com/reference/android/app/Notification.Builder#setShortCriticalText(java.lang.String)).

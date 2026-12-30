@@ -64,6 +64,8 @@ dependencies {
     implementation("androidx.wear:wear:1.3.0")
     implementation("androidx.wear:wear-ongoing:1.1.0")
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
+    // play-services brings a fragment library too old for asking for permission the modern way
+    constraints { implementation("androidx.fragment:fragment:1.8.6") }
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
     testImplementation("org.robolectric:robolectric:4.18.1")
