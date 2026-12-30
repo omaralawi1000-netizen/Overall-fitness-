@@ -69,6 +69,14 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 30 Dec 2026: buttons that float, and what glass is
+- On test 20, 10:26 Danish time: "Can you see the blobs? You have to understand. The buttons can still float over the other things. I don't know why you don't understand this... it's fine that the buttons can float over like the X, and when it says, for example, steps, it comes in a little button when I scroll... You scroll, then a button would blur under it. So there's more space for the screen."
+  **Reading:** our fades before the title and the bar (tests 19 and 20) were the blob. The page runs to the screen's edges at full strength.
+- On the picture without them, 13:17: "Yes, this looks much better, but you can see the buttons and everything are still not glass." **Full page: yes.**
+- On a film and a close-up of a rim that bends what passes under it, 14:11: "Yes, much better. Good job. Make sure it's everywhere, also in the coach." **The glass of what floats: yes.** Rules in `docs/DESIGN.md` 0.4b.
+- **Why it took three rounds:** blur alone is not glass to him. A frosted patch with a light edge still read as a flat plate; glass is what the rim does to the things going by.
+- "measure everything, like... how responsive the buttons is, how much time it takes."
+
 ### 29 Dec 2026: bars that "sit on something"
 Looking at test 12 on the OnePlus, about the top row (Today, the profile), the navigation bar on every screen and the bars in opened widgets: "They still don't sit by themselves. There's like they sit on something... I don't want it to do that. It doesn't look that good." And: "the navigation bar, I want it to look even better."
 - **Reading:** every button, title and bar floats alone. No strip, band, fade or blur patch may be seen behind one, at the top, at the bottom or inside a page. What scrolls goes in under the piece itself and is seen right beside it.
