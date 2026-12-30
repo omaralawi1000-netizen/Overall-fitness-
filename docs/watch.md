@@ -41,6 +41,24 @@ The phone's floor, tall digits and white button. Dark floor = rest. The sun come
 - **Seen by others:** on a Galaxy Watch8 other apps show a pill with a running countdown ([open project](https://github.com/Aragamiz/SuperIsland2NowBar)). By default only the sign shows; the numbers need one switch: Watch Settings, Advanced features, Now bar, Aven, "Icon and text".
 - **Only his watch can say:** whether our numbers run there, what One UI 9 does, and whether a tap opens a list first when music plays too (reported as "+1").
 - The phone's Now Bar is another thing, with Samsung's own list of apps.
+- **30 Dec, 21:36, the test on his wrist:** "Yes, I see it. and I feel the buzz." The buzz came 0.04 s after the end and the watch reached his Samsung. A stopwatch ran too, so the bar showed only the sign and a tap opened a list of both.
+
+### There for the whole workout (Omar, 30 Dec: "can it continue staying in the now bar when I have a training session? ... just in the tiny text, what's going on ... Like maybe it says bench.") PROPOSED, picture 8
+
+| Moment | The bar says |
+|---|---|
+| Lifting, or before the first set | `Bench 2/4` |
+| Rest | `1:12 Bench`, running down |
+| Rest, another exercise next | `0:48 Row`: the name is always what he does next |
+| Late | `Go 0:20`, counting up |
+| Paused | `Paused` |
+| Finished, thrown away, or no sign of him for two hours | gone |
+
+- **Length:** nobody writes a limit for the watch. Google's advice for the same kind of chip on the phone is 7 characters, with no promise. So: at most about ten, one word per exercise ("Pulldown", "Incline"), and `Set 2/4` for an exercise without a short name. The time stands first, so that if something is cut it is the name. `watch-proof.mjs link-words` shows where Samsung cuts.
+- **Time and text together:** one line with two places, a text and a running time (`Status` with `TextPart` and `TimerPart` or `StopwatchPart`). The watch draws the time itself; the app only speaks up when something changes, a few times per set. If several patterns are given, the first complete one is used, not the one that fits.
+- **App closed:** the line belongs to the notification, not to the app's screen, so leaving the app doesn't remove it. Killed on purpose on 9 Dec, the test app came back by itself. Force stop, or blocked notifications, takes it away.
+- **Started on the phone, watch app never opened:** the watch app has to be woken by the phone and put the line up. Not tried; the first thing to prove when building.
+- **Something else running:** with a stopwatch or music, Samsung may show only signs, and a tap opens a list. We can't change that.
 
 ## Buzzes: it gets him to the bar, and stops when he lifts (PROPOSED)
 Omar, 30 Dec: "just because it doesn't need to be annoying, it still has to be effective. And use logic." Pictures 6 and 7.
@@ -98,4 +116,5 @@ It reports four things (does the watch reach the phone, does the phone answer, d
 Weakest: never seen on a wrist. Thin digits, sweat and sliding round the edge are guesses until then. Next: battery is not measured.
 
 ## Sources
+Now Bar text: [ongoing activity](https://developer.android.com/training/wearables/ongoing-activity), [which pattern is used](https://developer.android.com/reference/androidx/wear/ongoing/Status.Builder), [seven characters](https://developer.android.com/reference/android/app/Notification.Builder#setShortCriticalText(java.lang.String)).
 Google: [what reaches the watch](https://developer.android.com/training/wearables/notifications/bridger), [Live Updates](https://developer.android.com/training/wearables/notifications/live-updates), [always-on](https://developer.android.com/training/wearables/always-on), [phone link](https://developer.android.com/training/wearables/data/overview), [one-handed gestures](https://developer.android.com/training/wearables/compose/one-handed-gestures). Samsung: [orange button](https://www.samsung.com/au/support/mobile-devices/customise-quick-button/), [rep counting](https://developer.samsung.com/health/blog/en/2022/02/16/tracking-exercises-with-galaxy-watch). [The update on his watch](https://www.sammobile.com/news/galaxy-watch-ultra-stable-one-ui-9-watch-update-released/). Pulse: [for](https://www.asep.org/asep/asep/JEPonlineFEBRUARY2017_Andrew_Buskard.pdf), [against](https://research.uok.ac.ir/_Pages/ResearchEn.aspx?Id=15919).
