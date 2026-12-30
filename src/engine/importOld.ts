@@ -21,6 +21,7 @@ import { summarise, countKinds, keepGone } from './backup';
 import { capped, nameList, nameRecord, partList, wayList } from './import-words';
 import { ACT, activityKey, asOldSaid, blankPlan, comparedTo, dayName, deletedBy, knownFrom, madeWay, mergeOld, newestIn, noted, onlyTalk, planned, sameContent, settingsApart, settingsLog, sportOf, weekFor, type Fields, type MergeContext, type SavedAt } from './mergeOld';
 import { dayMoves } from './settings';
+import { waterGoalMl } from './units';
 import { exerciseInfo } from './training';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -360,7 +361,7 @@ export function mapOld(data: Any, o: { now: number; tz: string; asOf?: number; l
     odd();
     const g = obj(must(st.goals)), units = obj(must(st.units)), b = obj(st.body);
     const targets: Settings['targets'] = {};
-    for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'waterMl'] as const) if (num(g[k])) targets[k] = g[k];
+    for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'waterMl'] as const) if (num(g[k])) targets[k] = k === 'waterMl' ? waterGoalMl(g[k]) : g[k];
     const body = {
       ...(num(b.birthYear) ? { birthYear: b.birthYear } : {}), ...(b.sex === 'male' || b.sex === 'female' ? { sex: b.sex } : {}),
       ...(num(b.heightCm) ? { heightCm: b.heightCm } : {}), ...(num(b.goalWeightKg) ? { goalWeightKg: b.goalWeightKg } : {}),
@@ -785,4 +786,17 @@ export async function runImport(e: Engine, report: Report, actionId = newId('i')
   // only once it is in, as in `restore`; when just this can't be kept, the next import puts it right
   if (r.status === 'saved') await keepGone(e, mapped.watchGone).catch(() => undefined);
   return d ? { ...r, said: d.said } : r;
+}
+
+/**
+ * A water goal that came in as "2" before litres were read as litres, put right where it is. Only what a file wrote: the
+ * settings page and the Coach take nothing under 500 ml, and the newest change of the goal has to be an import or a restore.
+ */
+export async function mendWaterGoal(e: Engine): Promise<void> {
+  const settings = () => { const s = e.get('settings'); return s?.kind === 'settings' && !s.deleted ? s : undefined; }, goal = settings()?.targets?.waterMl;
+  if (goal === undefined || waterGoalMl(goal) === goal) return;
+  const last = (await e.allActions()).filter((a) => a.changes.some((ch) => { const of = (x: unknown) => (x as Partial<Settings> | null | undefined)?.targets?.waterMl; return ch.id === 'settings' && of(ch.after) !== undefined && of(ch.after) !== of(ch.before); }))
+    .sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0))[0], now = settings();
+  if (!last || !(/^(import|restore)\./u.test(last.type) || last.type === 'undo') || now?.targets.waterMl !== goal) return;
+  await e.commit({ type: 'settings.mend', label: 'Water goal read in litres', source: 'system', ops: [{ op: 'update', id: 'settings', ifRev: now.rev, set: { targets: { ...now.targets, waterMl: waterGoalMl(goal) } } }] });
 }

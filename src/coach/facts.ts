@@ -9,6 +9,7 @@
  * - A trend needs enough data (weight: 6 weigh-ins over at least 14 days). Below that it is left out, with a note.
  * - Odd entries are flagged and kept out of trends, never counted silently.
  */
+import { oncePractice } from '../engine/log';
 import { sessionDay } from '../engine/workout';
 import type { Activity, AnyRecord, Bodyweight, FoodLog, MemoryCard, Settings, Session } from '../engine/model';
 import { judgeWeightGoal, recordedWeighIns, trustedWeights, weightTrend } from '../engine/bodyweight';
@@ -269,10 +270,11 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   // the day it was planned for (Codex, PR #73)
   const sessions = live<Session>(records, 'session').filter((s) => s.state !== 'discarded');
   const finishedIn = (days: number) => sessions.filter((s) => s.state === 'finished' && diffDays(today, sessionDay(s, dayStart)) < days && sessionDay(s, dayStart) <= today).length;
-  const practicesToday = live<Activity>(records, 'activity').filter((a) => dayOf(a, dayStart) === today).sort((a, b) => a.at - b.at);
+  const practices = oncePractice(live<Activity>(records, 'activity'), (a) => dayOf(a, dayStart));
+  const practicesToday = practices.filter((a) => dayOf(a, dayStart) === today).sort((a, b) => a.at - b.at);
   const weekFrom = startOfWeek(today, settings?.weekStart ?? 1);
   const activities7: Record<string, number> = {};
-  for (const a of live<Activity>(records, 'activity')) {
+  for (const a of practices) {
     const d = dayOf(a, dayStart);
     if (d <= today && diffDays(today, d) < 7) { const kind = kindOf(a); activities7[kind] = (activities7[kind] ?? 0) + 1; }
   }
@@ -285,7 +287,7 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
   const before = { food: foodOn(yesterday), logs: [
     ...live<Bodyweight>(records, 'bodyweight').filter((w) => dayOf(w, dayStart) < today).sort((a, b) => b.at - a.at).slice(0, 3).map((w) => ({ id: w.id, day: dayOf(w, dayStart), amount: Math.round(w.kg * 10) / 10, unit: 'kg' })),
     ...live<AnyRecord>(records, 'water').filter((w) => dayOf(w, dayStart) === yesterday).map((w) => ({ id: w.id, day: yesterday, amount: (w as { ml: number }).ml, unit: 'ml' })),
-    ...live<Activity>(records, 'activity').filter((a) => dayOf(a, dayStart) === yesterday).map((a) => ({ day: yesterday, ...practice(a) }))] };
+    ...practices.filter((a) => dayOf(a, dayStart) === yesterday).map((a) => ({ day: yesterday, ...practice(a) }))] };
 
   const sheet: FactSheet = {
     now: { at: o.now, day: today, weekday: weekdayOf(today), hour, partOfDay: partOfDay(hour) },

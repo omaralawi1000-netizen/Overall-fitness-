@@ -9,6 +9,7 @@ import { forgetNote, toast } from '../nav';
 import { sqliteStore } from '../../engine/sqlite';
 import { openSql } from './expoSql';
 import { canTryAgain, notSaved } from '../../engine/notSaved';
+import { mendWaterGoal } from '../../engine/importOld';
 import { phone } from './phone';
 import { noteProblem } from './problems';
 
@@ -24,6 +25,8 @@ export function appEngine(): Promise<Engine> {
     opening = open().catch((err) => { notOpened(err); return open(); });
     // once per try, however many are waiting on it
     opening.catch((err) => { opening = null; notOpened(err); });
+    // behind the first page, and never in its way
+    opening.then(mendWaterGoal).catch((err) => noteProblem('database', err));
   }
   return opening;
 }

@@ -46,7 +46,7 @@ describe('taking a backup back', () => {
     const f = await eng(), { e } = f;
     await e.commit({ type: 'water.log', label: 'mine', ops: [water('mine', 300)] });
     const id = await bring(f, await fileOf()), all = contents(live(e));
-    expect(await askTakeBack(e, id)).toEqual({ title: 'Take back 1,422 records?', lines: ['They came in with this backup and leave this phone. Everything you logged yourself stays.'] });
+    expect(await askTakeBack(e, id)).toEqual({ title: 'Take back 1,422 records?', lines: ['They came in with this backup and leave this phone: 35 workouts, 315 sets, 399 foods, 89 weigh-ins, 124 activities, 178 health days, 177 nights. Everything you logged yourself stays.'] });
     expect(live(e)).toHaveLength(1423); // the question changed nothing
     const back = await undoBringIn(e, id);
     expect(back.lines).toEqual(['Taken back: 1,422 records.']);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Activity } from '../../src/engine/model';
 import { muscleSets, trainingDays } from '../../src/progress/read';
 import { tally } from '../../src/engine/training';
 import { streak, usualWeek, week, workoutMonths } from '../../src/progress/week';
@@ -76,10 +77,25 @@ describe('a week in numbers', () => {
     for (const type of ['walk', 'cycle'] as const) l.practice('2026-10-06', { type, startAt: at('2026-10-06', '18:02'), durationSec: 600, hcId: type });
     expect(week(l.read()).minutes.value).toBe(85);
     // later the same evening, or written down by him, it is its own
-    l.practice('2026-10-06', { type: 'row', startAt: at('2026-10-06', '18:25'), durationSec: 1500, hcId: 'late' });
-    l.practice('2026-10-06', { type: 'swim', startAt: at('2026-10-06', '18:10'), durationSec: 1500, hcId: 'swim' });
+    l.practice('2026-10-06', { type: 'row', startAt: at('2026-10-06', '18:45'), durationSec: 1500, hcId: 'late' });
+    l.practice('2026-10-06', { type: 'swim', startAt: at('2026-10-06', '19:15'), durationSec: 1500, hcId: 'swim' });
     l.practice('2026-10-06', { type: 'cycle', startAt: at('2026-10-06', '18:10'), durationSec: 600 });
     expect(week(l.read()).practices.map((p) => p.type).sort()).toEqual(['cycle', 'row', 'swim']);
+  });
+
+  it('two of the watch’s own lying over each other are one, and the longer says which (OnePlus and Samsung, 30 Dec: two walks at 22:09)', () => {
+    const l = new Log('2026-10-11'), add = (type: Activity['type'], from: string, min: number) => l.practice('2026-10-06', { type, startAt: at('2026-10-06', from), durationSec: min * 60, hcId: `${type}${from}` });
+    add('walk', '22:09', 31); add('walk', '22:09', 24);
+    expect(week(l.read())).toMatchObject({ practices: [], easy: [{ type: 'walk', minutes: { value: 31 } }] });
+    // a walk it saw in the middle of what it couldn't name doesn't make that a walk
+    add('other', '12:00', 90); add('walk', '12:40', 12);
+    // and one that begins as the other ends is its own
+    add('run', '08:00', 30); add('cycle', '08:28', 40);
+    expect(week(l.read()).practices.map((p) => [p.type, p.minutes.value])).toEqual([['run', 30], ['cycle', 40], ['other', 90]]);
+    expect(week(l.read()).easy).toHaveLength(1);
+    // a real run inside a walk of three hours is still a run
+    add('walk', '15:00', 180); add('run', '16:00', 40);
+    expect(week(l.read()).practices.map((p) => p.type)).toEqual(['run', 'cycle', 'other', 'run']);
   });
 
   it('something short the watch could not name is light; with a name, or longer, it is a session', () => {

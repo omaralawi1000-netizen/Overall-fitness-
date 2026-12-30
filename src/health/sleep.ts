@@ -88,6 +88,10 @@ export interface SleepNow {
 export const SLEEP_NEED_MIN = 480;
 const NORMAL_NIGHTS = 7;
 const NORMAL_DAYS = 60;
+/** Too few whole nights in those (a watch on the charger, another phone): look this far back before giving up. */
+const NORMAL_DAYS_FAR = 180;
+/** Shorter is a night, but no measure of what somebody usually sleeps: eight pieces made "your usual night" 2 h 38 (Omar's Samsung, 30 Dec). */
+const FULL_NIGHT_MIN = 240;
 const WEEK_NIGHTS = 3;
 /** Less than this in one night is more often a watch that stopped than a night that short. */
 const WHOLE_NIGHT_MIN = 180;
@@ -344,9 +348,14 @@ function usualTime(times: number[]): number {
 type Timed = Night & { start: number; end: number };
 const timedOf = (nights: Night[]) => nights.filter((n): n is Timed => n.start !== undefined && n.end !== undefined && !n.napsInside);
 
+/** How many more full nights until there is a usual one: seven of them, and more of them than of the short ones. */
+function moreNeeded(mins: number[]): number {
+  const full = mins.filter((m) => m >= FULL_NIGHT_MIN).length;
+  return Math.max(0, NORMAL_NIGHTS - full, mins.length - 2 * full + 1);
+}
 function normalOf(nights: Night[]): SleepNormal | undefined {
-  if (nights.length < NORMAL_NIGHTS) return undefined;
   const mins = nights.map((n) => n.minutes);
+  if (moreNeeded(mins)) return undefined;
   const timed = timedOf(nights);
   return {
     minutes: Math.round(quantile(mins, 0.5)), low: Math.round(quantile(mins, 0.25)), high: Math.round(quantile(mins, 0.75)),
@@ -414,8 +423,9 @@ export function sleepNow(records: AnyRecord[], c: HealthClock, needMin = SLEEP_N
   const { today, days } = sleepDays(records, c, NORMAL_DAYS);
   const weekFrom = addDays(today, -6);
   const earlier = nightsIn(days, '', addDays(today, -1));
-  const measured = earlier.filter((n) => !n.fromTimes);
-  const normal = normalOf(measured);
+  const timed = (ns: Night[]) => ns.filter((n) => !n.fromTimes);
+  let measured = timed(earlier), normal = normalOf(measured);
+  if (!normal) { measured = timed(nightsIn(sleepDays(records, c, NORMAL_DAYS_FAR).days, '', addDays(today, -1))); normal = normalOf(measured); }
 
   let lastNight = days.get(today) ?? { state: 'missing' as const };
   if (lastNight.state === 'missing' && dayKeyAt(c.now, c.tz) === today) {
@@ -429,7 +439,7 @@ export function sleepNow(records: AnyRecord[], c: HealthClock, needMin = SLEEP_N
     ...(latest ? { latest: { night: latest, ageDays: diffDays(today, latest.day) } } : {}),
     ...(known && !known.fromTimes ? { score: scoreOf(known, earlier, needMin) } : {}),
     ...(normal ? { normal } : {}),
-    nightsToNormal: Math.max(0, NORMAL_NIGHTS - measured.length),
+    nightsToNormal: moreNeeded(measured.map((n) => n.minutes)),
     week: { nights: week.length, of: 7, from: weekFrom, to: today, ...(week.length >= WEEK_NIGHTS ? { avgMin: Math.round(sum(week) / week.length), under6h: week.filter((m) => m < 360).length } : {}) },
   };
 }

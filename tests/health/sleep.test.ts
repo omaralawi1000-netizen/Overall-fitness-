@@ -169,8 +169,21 @@ describe('your normal', () => {
     expect(now([...before(4, '03:00', '11:40'), ...before(4, '04:00', '12:20', 5)]).normal!.wake).toBe(12 * 60);
   });
 
-  it('leaves out nights older than 60 days', () => {
-    expect(now(before(7, '23:00', '07:00', 58)).nightsToNormal).toBe(4);
+  it('takes the last 60 days, and looks half a year back only when they hold too few', () => {
+    expect(now([...before(7, '23:00', '07:00'), ...before(30, '03:00', '12:00', 61)]).normal).toMatchObject({ nights: 7, wake: 7 * 60 });
+    expect(now(before(7, '23:00', '07:00', 58)).normal).toMatchObject({ nights: 7 });
+    expect(now(before(7, '23:00', '07:00', 178)).nightsToNormal).toBe(4);
+  });
+
+  it('a few pieces of nights are no usual night (Omar’s Samsung, 30 Dec: 2 h 38 from eight of them)', () => {
+    const pieces = [...before(4, '07:20', '10:00'), ...before(4, '09:00', '11:45', 5)];
+    expect(now(pieces)).not.toHaveProperty('normal');
+    expect(now(pieces).nightsToNormal).toBe(9);
+    expect(now(pieces).week.nights).toBe(6);
+    // the months before on the old phone say what is usual, and the pieces hardly move it
+    expect(now([...pieces, ...before(40, '23:30', '07:00', 70)]).normal).toMatchObject({ minutes: 450, nights: 48 });
+    // seven whole nights are enough beside a few short ones
+    expect(now([...before(3, '07:20', '10:00'), ...before(7, '23:30', '07:00', 4)]).normal).toMatchObject({ minutes: 450 });
   });
 });
 

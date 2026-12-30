@@ -71,7 +71,9 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
   times of its longest sleep. When the total is longer than those times (`napsInside`), the rest was a nap or more of the night, and nothing
   says which. So such a night is only called short when the whole total is under the line, and its times never count as a
   bedtime: don't show them as one, and don't draw them.
-- The usual night needs 7 nights from the last 60 days, the week's average 3 nights of the 7. Always shown with how many nights it stands on: `nights` for the length,
+- The usual night needs 7 full nights (four hours or more) from the last 60 days, and more full ones than short ones: a few pieces of nights are
+  missing data, not a habit (Omar's phone, 30 Dec: "2 h 38, up at 11:45" from eight of them). When 60 days hold too few it looks half a year back. Until there is one
+  nothing says "usual", and Home plans a bedtime only from the alarm and the need of eight hours. The week's average needs 3 nights of the 7. Always shown with how many nights it stands on: `nights` for the length,
   `timedNights` (often fewer) for bedtime and getting up.
 
 ### The sleep score (Aven's own estimate)
@@ -158,6 +160,7 @@ there. A reading that is empty all through deletes nothing either.
 |---|---|
 | A night the person typed | It wins, always, in every number. If the watch's own length is within 30 minutes, its stages and pulse are still shown with it, and its times when the typed length fits inside them |
 | Two apps for the same night | The person, then the one with stages, then Samsung Health, then the longest. Never added up |
+| Two records of the watch's own at the same time | Count once when they lie over each other and are about as long, or the shorter is a walk in the middle of the other; the sport speaks, not the walk. A run inside a walk of hours stays a run. The Coach counts them the same way (`oncePractice`) |
 | The same practice typed and on the watch | Counts once. They are one when their times meet, or, without a time, when the watch has 15 minutes or more of something unnamed and a wrestling or other practice was typed. What the person said wins; the watch fills in pulse and calories |
 | That was wrong | "Not the same practice as the other one" in the menu on the day's page (`tellApart`), and it stays so |
 | Strength training on the watch | Not saved: Aven has the workout set by set. Under 3 minutes: not saved |

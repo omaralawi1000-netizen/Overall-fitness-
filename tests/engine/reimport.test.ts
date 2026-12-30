@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { exportBackup, parseBackup, previewRestore, restore } from '../../src/engine/backup';
 import { askTakeBack, bringIn, readBackupFile, undoBringIn } from '../../src/engine/backupFile';
 import { Engine } from '../../src/engine/engine';
-import { dryRun, mapOld, runImport } from '../../src/engine/importOld';
+import { dryRun, mapOld, mendWaterGoal, runImport } from '../../src/engine/importOld';
 import type { AnyRecord } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { changeSetting } from '../../src/engine/settings';
@@ -643,5 +643,67 @@ describe('random histories in both apps', () => {
       await bringNow();
       expect(read(e)).toEqual({ ...w, ...his });
     }), { numRuns: 60 });
+  });
+});
+
+describe('a water goal the old file wrote in litres', () => {
+  const litres = (n: number) => old((d) => { d.settings.goals.waterMl = n; });
+  /** What the build of 30 Dec left on Omar's phone: the 2 as it stood in the file. */
+  const asBefore = async (type = 'import.oldAven') => {
+    const { e } = await eng();
+    await changeSetting(e, 'protein', 170);
+    const r = await e.commit({ type, label: 'Imported', source: 'import', ops: [{ op: 'update', id: 'settings', set: { targets: { ...settings(e).targets, kcal: 2500, waterMl: 2 } } }] });
+    return { e, id: r.action!.id };
+  };
+
+  it.each([[2, 2000], [2.5, 2500], [3, 3000], [2500, 2500], [500, 500]])('%s in the file is %s ml', async (n, ml) => {
+    const { e } = await eng();
+    await bring(e, litres(n));
+    expect(settings(e).targets!.waterMl).toBe(ml);
+    const before = settings(e).rev;
+    await mendWaterGoal(e); // nothing to mend
+    expect(settings(e).rev).toBe(before);
+  });
+
+  it('is put right where it already came in, once, and nothing else is touched', async () => {
+    const { e } = await asBefore(), rest = contents(e.allRecords()).filter((r) => r.id !== 'settings');
+    await changeSetting(e, 'kcal', 2900); // another goal changed since is no change of this one
+    await mendWaterGoal(e);
+    expect(settings(e).targets).toMatchObject({ kcal: 2900, waterMl: 2000 });
+    const rev = settings(e).rev;
+    await mendWaterGoal(e);
+    expect(settings(e).rev).toBe(rev);
+    expect(contents(e.allRecords()).filter((r) => r.id !== 'settings')).toEqual(rest);
+  });
+
+  it('but never when he changed it himself since', async () => {
+    const { e } = await asBefore();
+    await edit(e, 'settings', { targets: { ...settings(e).targets, waterMl: 3 } });
+    await mendWaterGoal(e);
+    expect(settings(e).targets!.waterMl).toBe(3);
+    await changeSetting(e, 'waterMl', 2700);
+    await mendWaterGoal(e);
+    expect(settings(e).targets!.waterMl).toBe(2700);
+  });
+
+  it('and the file can still be taken back whole after it, or not when he set a goal of his own', async () => {
+    const { e, id } = await asBefore();
+    await mendWaterGoal(e);
+    expect((await e.undo(id)).status).toBe('saved');
+    expect(settings(e).targets?.waterMl).toBeUndefined();
+    const b = await asBefore('restore.merge');
+    await mendWaterGoal(b.e);
+    expect(settings(b.e).targets!.waterMl).toBe(2000);
+    await changeSetting(b.e, 'waterMl', 2700);
+    expect((await b.e.undo(b.id)).status).toBe('conflict');
+    expect(settings(b.e).targets!.waterMl).toBe(2700);
+  });
+
+  it('the same old file brought in once more leaves it alone', async () => {
+    const { e } = await eng();
+    await bring(e, litres(2));
+    const { said } = await bring(e, litres(2), DAY2);
+    expect(settings(e).targets!.waterMl).toBe(2000);
+    expect(said).not.toMatch(/water (goal|target)|2 ml/i);
   });
 });

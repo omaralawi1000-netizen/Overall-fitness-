@@ -8,7 +8,7 @@ import type { Engine, Result } from './engine';
 import type { Action, AnyRecord } from './model';
 import { capped, countLines, nameList, wayList } from './import-words';
 import { onlyTalk } from './mergeOld';
-import { parseBackup, previewRestore, restore, type BackupFile } from './backup';
+import { holds, parseBackup, previewRestore, restore, type BackupFile } from './backup';
 import { dryRun, mapOld, readOldBackup, runImport, type Report } from './importOld';
 import { dateWords, dayKeyAt, momentWords } from './time';
 import { countOf, heldWords } from './units';
@@ -120,19 +120,19 @@ async function whatMoves(e: Engine, actionId: string) {
   if (!look?.planned.changes.length) return undefined;
   const records = new Map(e.allRecords().map((x) => [x.id, x])), live = (id: string) => { const r = records.get(id); return !!r && !r.deleted; };
   const next = [...look.planned.next.values()], goes = next.filter((r) => r.deleted && live(r.id)).length, back = next.filter((r) => !r.deleted && !live(r.id)).length;
-  return { look, records, goes, back, as: next.length - goes - back };
+  return { look, records, goes, back, as: next.length - goes - back, what: holds(next.flatMap((r) => { const x = r.deleted && live(r.id) ? records.get(r.id) : undefined; return x ? [x] : []; })) };
 }
 
 /** What taking a file back would do now, asked before it: `title` is the question, `lines` what goes and what stays. */
 export async function askTakeBack(e: Engine, actionId: string): Promise<{ title: string; lines: string[] } | undefined> {
   const moves = await whatMoves(e, actionId);
   if (!moves) return undefined;
-  const { look, records, goes, back, as } = moves;
+  const { look, records, goes, back, as, what } = moves;
   const stay = stays(look.conflicts, records);
   return {
     title: goes ? `Take back ${countOf(goes, 'record')}?` : `Take back ${countOf(back + as, 'change')}?`,
     lines: [
-      goes ? `${goes === 1 ? 'It came in with this backup and leaves' : 'They came in with this backup and leave'} this phone. Everything you logged yourself stays.` : 'Everything you logged yourself stays.',
+      goes ? `${goes === 1 ? 'It came in with this backup and leaves' : 'They came in with this backup and leave'} this phone${what ? `: ${what}` : ''}. Everything you logged yourself stays.` : 'Everything you logged yourself stays.',
       ...(as || back ? [`${[...(as ? [`${countOf(as, 'record')} ${as === 1 ? 'goes' : 'go'} back to what ${as === 1 ? 'it was' : 'they were'}`] : []), ...(back ? [`${countOf(back, 'record')} the backup took away ${back === 1 ? 'comes' : 'come'} back`] : [])].join(', and ')}.`.replace(/^./, (x) => x.toUpperCase())] : []),
       ...(stay ? [`These stay, because you changed or used them since: ${stay}.`] : []),
     ],
