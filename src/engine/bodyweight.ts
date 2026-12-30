@@ -97,7 +97,7 @@ export function weightTrend(byDay: Map<string, Bodyweight>, today: string): Weig
 export type WeightGoalStatus = 'reached' | 'onPace' | 'behind' | 'ahead' | 'cantJudge' | 'missed';
 /** How a weight goal is going, for the Coach and the goal page alike, so they can never disagree. */
 export function judgeWeightGoal(g: Pick<GoalPlan, 'target' | 'start' | 'startDate' | 'by'>,
-  o: { byDay: Map<string, Bodyweight>; last?: Bodyweight; trend?: WeightTrend; today: string }): { status: WeightGoalStatus; startKg?: number; reachedOn?: string; neededKgPerWeek?: number } {
+  o: { byDay: Map<string, Bodyweight>; last?: Bodyweight; trend?: WeightTrend; today: string }): { status: WeightGoalStatus; startKg?: number; reachedOn?: string; held?: boolean; neededKgPerWeek?: number } {
   const { byDay, last, trend, today } = o, target = g.target;
   if (target === undefined || !last) return { status: 'cantJudge' };
   // the direction comes from where the goal started, never from which side of the target the latest weight is on: a cut
@@ -110,13 +110,17 @@ export function judgeWeightGoal(g: Pick<GoalPlan, 'target' | 'start' | 'startDat
     const kg = byDay.get(d)!.kg;
     return losing ? kg <= target : kg >= target;
   });
-  if (reachedOn) return { status: 'reached', startKg, reachedOn };
+  // Once there it stays reached through a normal day's swing (a kilo, or half the way when the way was short). Gained or lost
+  // again, it is an open goal like any other that says when it was reached; one whose date has passed was reached in time, and stays so.
+  const swing = Math.min(1, Math.abs(startKg - target) / 2), held = losing ? last.kg <= target + swing : last.kg >= target - swing;
+  const was = reachedOn ? { reachedOn, held } : {};
+  if (reachedOn && (held || (g.by && g.by < today))) return { status: 'reached', startKg, ...was };
   // A weigh-in taken before or after a deadline cannot stand in for what happened on that date.
-  if (g.by && g.by <= today) return { status: g.by < today && byDay.has(g.by) ? 'missed' : 'cantJudge', startKg };
-  if (!trend || !g.by || !last.day || last.day < g.startDate) return { status: 'cantJudge', startKg };
+  if (g.by && g.by <= today) return { status: g.by < today && byDay.has(g.by) ? 'missed' : 'cantJudge', startKg, ...was };
+  if (!trend || !g.by || !last.day || last.day < g.startDate) return { status: 'cantJudge', startKg, ...was };
   const weeks = Math.max(diffDays(g.by, today), 1) / 7;
   const neededKgPerWeek = r1((target - last.kg) / weeks);
   // on pace within 0.1 kg a week; going the right way faster is "ahead", slower or the wrong way is "behind"
   const status = Math.abs(trend.kgPerWeek - neededKgPerWeek) <= 0.1 ? 'onPace' : (losing ? trend.kgPerWeek < neededKgPerWeek : trend.kgPerWeek > neededKgPerWeek) ? 'ahead' : 'behind';
-  return { status, startKg, neededKgPerWeek };
+  return { status, startKg, neededKgPerWeek, ...was };
 }

@@ -43,6 +43,9 @@ export interface GoalFact {
   by?: string;
   /** reached / onPace / behind / ahead / cantJudge / missed: worked out from the weight trend, never guessed */
   status: 'reached' | 'onPace' | 'behind' | 'ahead' | 'cantJudge' | 'missed' | 'done' | 'dropped';
+  /** a weight: the first day it was reached, and whether the latest weigh-in is still there */
+  reachedOn?: string;
+  held?: boolean;
   /** kg a week needed from now to reach the target by its date */
   neededKgPerWeek?: number;
   /** how a lift or a number of workouts a week stands, in the figures the goals page shows */
@@ -111,7 +114,7 @@ export function goalStands(g: GoalView): string {
     g.now !== undefined ? `now ${at(g.now)}${g.estimated ? ' (estimated from other sets)' : ''}` : '', g.target !== undefined ? `goal ${at(g.target)}${g.reps && g.unit === 'kg' ? ` for ${g.reps}` : ''}` : '',
     g.start !== undefined && g.start !== g.now ? `started at ${at(g.start)}` : '', g.percent !== undefined ? `${g.percent} % of the way` : '',
     g.by ? `by ${g.by}${g.daysLeft !== undefined ? ` (${g.daysLeft} days)` : ''}` : 'no date', g.perWeek !== undefined ? `moves ${fmtNum(g.perWeek, 'en', 2)}${u} a week` : '',
-    need !== undefined ? `the date asks for ${fmtNum(need, 'en', 2)}${u} a week` : '', g.eta ? `there around ${g.eta} at this rate` : '', g.weeksHit ? `${g.weeksHit.hit} of ${g.weeksHit.of} weeks made it` : '', paceLine(g, 'en').replace(/\.$/u, ''),
+    need !== undefined ? `the date asks for ${fmtNum(need, 'en', 2)}${u} a week` : '', g.eta ? `there around ${g.eta} at this rate` : '', g.weeksHit ? `${g.weeksHit.hit} of ${g.weeksHit.of} weeks made it` : '', g.reachedOn ? `first reached on ${g.reachedOn}` : '', paceLine(g, 'en').replace(/\.$/u, ''),
   ].filter(Boolean).join(', ');
 }
 
@@ -261,8 +264,8 @@ export function buildFacts(records: AnyRecord[], o: { now: number; tz: string })
     const base = { memoryId: m.id, text: m.text, metric: g.metric, ...(g.target !== undefined ? { target: g.target } : {}), ...(g.by ? { by: g.by } : {}) };
     if (g.status) { goals.push({ ...base, status: g.status }); continue; }
     if (g.metric !== 'weight') { goals.push({ ...base, status: 'cantJudge', ...(g.target !== undefined ? { stands: goalStands(goalView((read ??= readTraining(records, { now: o.now, tz: o.tz })), m)) } : {}), ...(g.plan ? { plan: g.plan } : {}) }); continue; }
-    const { status, neededKgPerWeek } = judgeWeightGoal(g, { byDay, last, trend: measured, today });
-    goals.push({ ...base, status, ...(neededKgPerWeek !== undefined ? { neededKgPerWeek } : {}), ...(g.plan ? { plan: g.plan } : {}) });
+    const { status, neededKgPerWeek, reachedOn, held } = judgeWeightGoal(g, { byDay, last, trend: measured, today });
+    goals.push({ ...base, status, ...(reachedOn ? { reachedOn, held } : {}), ...(neededKgPerWeek !== undefined ? { neededKgPerWeek } : {}), ...(g.plan ? { plan: g.plan } : {}) });
   }
 
   // ── training ──
@@ -355,7 +358,7 @@ export function renderFacts(s: FactSheet, question?: string): string {
   if (s.outcomes?.length) out.push('RECENT EXPERIMENT OUTCOMES (athlete reports):', ...s.outcomes.map((item) => JSON.stringify(item)));
   if (s.upcomingMemory?.length) out.push('UPCOMING (applies only from the stated date):', ...s.upcomingMemory.map((m) => `- ${m.id}: ${m.text}, from ${m.from}${m.until ? ' through ' + m.until : ''}`));
   if (s.ended.length) out.push('ENDED (past, not current):', ...s.ended.map((m) => `- ${m.id} ${m.text} (ended ${m.endedOn})${m.stands ? `: ${m.stands}` : ''}`));
-  if (s.goals.length) out.push('GOALS:', ...s.goals.map((g) => `- ${g.text}: ${g.stands ? `${g.stands}${g.plan ? `. Agreed: ${g.plan}` : ''}` : `${g.status}${g.target !== undefined ? `, target ${fmt(g.target, L)}` : ''}${g.by ? ` by ${g.by}` : ''}${g.neededKgPerWeek !== undefined ? `, needs ${fmt(g.neededKgPerWeek, L)} kg/week` : ''}${g.plan ? `. Agreed: ${g.plan}` : ''}`}`));
+  if (s.goals.length) out.push('GOALS:', ...s.goals.map((g) => `- ${g.text}: ${g.stands ? `${g.stands}${g.plan ? `. Agreed: ${g.plan}` : ''}` : `${g.status}${g.target !== undefined ? `, target ${fmt(g.target, L)}` : ''}${g.by ? ` by ${g.by}` : ''}${g.reachedOn ? `, first reached on ${g.reachedOn}${g.held ? '' : ', not there any more'}` : ''}${g.neededKgPerWeek !== undefined ? `, needs ${fmt(g.neededKgPerWeek, L)} kg/week` : ''}${g.plan ? `. Agreed: ${g.plan}` : ''}`}`));
   out.push(`TODAY (food ${s.today.foodComplete ? 'marked complete' : 'not finished'}):`, ...[...s.today.food, ...s.today.left].map((f) => line(f, L)));
   for (const f of [s.today.water, s.today.weighIn]) if (f) out.push(line(f, L));
   if (s.today.logs?.length) out.push('- today\'s water, weigh-ins and practices, by id:', ...s.today.logs.map((x) => `  - ${x.id}: ${x.name ? `${x.name}, ` : ''}${x.amount === undefined ? 'length not said' : `${fmt(x.amount, L)} ${x.unit}`}`));
