@@ -15,6 +15,15 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: test 20, the OnePlus's list after 19 (30 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+Test 19 got a "not yet" on the OnePlus (looks 7, movement 8, finger 9). Test 20 answers its list. Files: shared folder `aven2/whole-app-2026-12-24/test-20/` (README = before and now + what to run), source `make/src-30-test20.tgz`. Omar's link stays on test 18 until the OnePlus says yes. Sketch only, nothing in the live app.
+- Scrolling: one rule for every page. Pictures and curves fade out before the title, each line of words leaves whole, a card leaves with its last content (never an empty card).
+- The Coach button steps aside while reading down and is back after a small move up, at the top and at the end.
+- Camera and scanner: no brown block over the picture. Clearer glass at night is on in this version (`#dimglass` shows the old one); Omar has not seen it.
+- Closing from a scrolled place: the meal's plate, the row's words and its thin line land with the page; a name is drawn exactly as wide as the row's own, so it no longer looks double.
+- Checked on a computer only, at 360x708: one whole workout (18 sets) without errors, Undo from Train and Health, 27 pages closed from a scrolled place. Add food was not closed from a scrolled place. Speed was not measured.
+- Next: the OnePlus judges 20. After its yes, put it on the link, then the thrown page's bounce first, then the bounce for throws and big moments.
+
 ## Session: test 19, Omar's recording (30 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 Waits for the OnePlus; Omar's link stays test 18 until its yes. `aven2/whole-app-2026-12-24/test-19/README.md` in the shared folder (source `make/src-29-test19.tgz`).
 - His words, 29 and 30 Dec: widgets "snap back to another shape when they settle"; held widgets become "a little smaller, which looks very, very bad"; "it settles, and then a shadow comes again"; "the buttons are independent and there's like no like blob under there"; "not much blur on some of the pop-ups, especially when it's night".
