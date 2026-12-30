@@ -89,7 +89,7 @@ describe('records that cannot be the whole truth', () => {
     expect(s.lastNight).toEqual({ state: 'partial', recordedMin: 240 });
     expect(s.week).toMatchObject({ nights: 5, avgMin: 480 });
     // four hours up to the usual time is a short night, and so is one the person wrote down
-    expect(now([night(TODAY, '03:00', '07:00'), ...usual]).score!.points).toBeLessThan(25);
+    expect(now([night(TODAY, '03:00', '07:00'), ...usual]).score!.points).toBeLessThan(32);
     expect(now([night(TODAY, '23:00', '03:00', { source: 'tap' }), ...usual]).lastNight.state).toBe('known');
   });
 
@@ -180,10 +180,31 @@ describe('your normal', () => {
     expect(now(pieces)).not.toHaveProperty('normal');
     expect(now(pieces).nightsToNormal).toBe(9);
     expect(now(pieces).week.nights).toBe(6);
-    // the months before on the old phone say what is usual, and the pieces hardly move it
-    expect(now([...pieces, ...before(40, '23:30', '07:00', 70)]).normal).toMatchObject({ minutes: 450, nights: 48 });
+    // the months before on the old phone say what is usual, and the pieces don't touch it
+    expect(now([...pieces, ...before(40, '23:30', '07:00', 70)]).normal).toMatchObject({ minutes: 450, low: 450, high: 450, nights: 40, short: 8 });
     // seven whole nights are enough beside a few short ones
     expect(now([...before(3, '07:20', '10:00'), ...before(7, '23:30', '07:00', 4)]).normal).toMatchObject({ minutes: 450 });
+  });
+});
+
+describe('your normal with short nights in it', () => {
+  it('comes from the full nights alone: length, range and times', () => {
+    const full = before(14, '23:00', '06:00'), short = before(5, '03:30', '06:45', 15);
+    const { normal } = now([...full, ...short]);
+    expect(normal).toMatchObject({ minutes: 420, low: 420, high: 420, bed: 23 * 60, wake: 6 * 60, nights: 14, timedNights: 14, short: 5 });
+    expect(now(full).normal).not.toHaveProperty('short');
+  });
+  it('is the true short number for somebody who sleeps that little, watch or typed', () => {
+    expect(now([...before(12, '02:30', '06:00'), ...before(5, '00:00', '06:30', 13)]).normal).toMatchObject({ minutes: 210, nights: 17, wake: 6 * 60 });
+    expect(now(before(9, '03:00', '06:00')).normal).toMatchObject({ minutes: 180, nights: 9 });
+    const typed = Array.from({ length: 8 }, (_, i) => night(addDays(TODAY, -(i + 1)), '03:30', '06:00', { source: 'tap' }));
+    expect(now(typed).normal).toMatchObject({ minutes: 150, nights: 8 });
+  });
+  it('is nobody’s usual when the watch runs out early every night, or is put on in the morning', () => {
+    expect(now(before(12, '23:00', '02:30'))).not.toHaveProperty('normal');
+    expect(now(before(12, '06:30', '10:00'))).not.toHaveProperty('normal');
+    // and such pieces stay out of a short sleeper's number too
+    expect(now([...before(10, '02:30', '06:00'), ...before(4, '06:30', '10:00', 11)]).normal).toMatchObject({ minutes: 210, nights: 10, short: 4 });
   });
 });
 
@@ -208,7 +229,7 @@ describe('the last seven days', () => {
 describe('the sleep score', () => {
   const score = (records: AnyRecord[], need?: number) => sleepNow(records, clock(), need).score;
 
-  it.each([['07:00', 100], ['06:30', 90], ['06:00', 80], ['05:00', 60], ['04:00', 40], ['02:00', 0], ['09:00', 100]])('23:00 to %s is %i', (to, points) => {
+  it.each([['07:00', 100], ['06:30', 90], ['06:00', 80], ['05:00', 62], ['04:00', 46], ['03:00', 31], ['02:00', 19], ['09:00', 100]])('23:00 to %s is %i', (to, points) => {
     expect(score([night(TODAY, '23:00', to)])).toMatchObject({ points, estimate: true, day: TODAY });
   });
 
@@ -235,6 +256,14 @@ describe('the sleep score', () => {
     const s = score([night(TODAY, '03:00', '09:00', { minutes: 300, awakeMin: 60 }), ...before(7, '23:00', '07:00')])!;
     expect(s.off.map((o) => o.why)).toEqual(['short', 'time', 'awake']);
     expect(s.points).toBe(100 - s.off.reduce((a, o) => a + o.points, 0));
+  });
+
+  it('is only 0 without any sleep, and still tells two bad nights apart', () => {
+    const bad = (minutes: number) => score([night(TODAY, '06:30', '11:00', { minutes, awakeMin: 90, source: 'tap' }), ...before(9, '23:00', '07:00')])!;
+    const points = [90, 120, 150, 180, 210].map((m) => bad(m).points);
+    expect(points[0]).toBeGreaterThan(0);
+    points.slice(1).forEach((p, i) => expect(p).toBeGreaterThan(points[i]));
+    expect(bad(150).points).toBe(100 - bad(150).off.reduce((a, o) => a + o.points, 0));
   });
 
   it('never moves with deep or REM sleep', () => {

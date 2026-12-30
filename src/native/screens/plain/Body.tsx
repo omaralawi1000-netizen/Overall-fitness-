@@ -20,7 +20,7 @@ import { clockText, dateText, L, lang, lengthText } from './say';
 
 const n0 = (n: number) => fmtNum(n, lang, 0);
 const ofDay = (min: number) => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return clockText({ h: Math.floor(m / 60), min: m % 60 }); };
-const COST: Record<SleepScore['off'][number]['why'], string> = { short: L('short of your need', 'under dit behov'), awake: L('awake in the night', 'vågen om natten'), time: L('away from your usual time', 'fra din normale tid') };
+const COST: Record<SleepScore['off'][number]['why'], string> = { short: L('short of your need', 'under dit behov'), awake: L('awake in the night', 'vågen om natten'), time: L('off your usual time', 'fra din normale tid') };
 function noteRow(n: BodyNote, i: number): RowItem {
   const key = `${n.why}${i}`;
   switch (n.why) {
@@ -52,9 +52,9 @@ export function BodyPage() {
       {part(L('Sleep', 'Søvn'), [
         { key: 'l', label: L('Last night', 'I nat'), ...sleepSaid(s.lastNight) },
         ...(s.lastNight.state !== 'known' && s.latest ? [{ key: 'latest', label: L('The last night measured', 'Den sidst målte nat'), sub: dateText(s.latest.night.day), value: slept(s.latest.night) }] : []),
-        ...(s.score ? [{ key: 'score', label: L('Sleep score, estimated', 'Søvnscore, beregnet'), sub: [dateText(s.score.day), ...s.score.off.map((o) => `−${Math.round(o.points)} ${COST[o.why]}`)].join(' · '), value: String(Math.round(s.score.points)) }] : []),
+        ...(s.score ? [{ key: 'score', label: L('Sleep score, estimated', 'Søvnscore, beregnet'), sub: [dateText(s.score.day), ...s.score.off.map((o) => `${lengthText(o.minutes)} ${COST[o.why]} (−${o.points})`)].join(' · '), value: `${s.score.points} ${L('of', 'af')} 100` }] : []),
         { key: 'week', label: L('Last 7 days', 'De sidste 7 dage'), sub: `${s.week.nights} ${L('of', 'af')} 7 ${L('nights measured', 'nætter målt')}`, value: s.week.avgMin === undefined ? L('Too few nights', 'For få nætter') : lengthText(s.week.avgMin) },
-        s.normal ? { key: 'normal', label: L('Your usual night', 'Din normale nat'), sub: [`${lengthText(s.normal.low)} – ${lengthText(s.normal.high)}`, s.normal.bed !== undefined && s.normal.wake !== undefined ? `${ofDay(s.normal.bed)} – ${ofDay(s.normal.wake)}` : '', `${s.normal.nights} ${L('nights', 'nætter')}`].filter(Boolean).join(' · '), value: lengthText(s.normal.minutes) }
+        s.normal ? { key: 'normal', label: L('Your usual night', 'Din normale nat'), sub: [`${lengthText(s.normal.low)} – ${lengthText(s.normal.high)}`, s.normal.bed !== undefined && s.normal.wake !== undefined ? `${ofDay(s.normal.bed)} – ${ofDay(s.normal.wake)}` : '', `${s.normal.nights} ${L('nights', 'nætter')}`, s.normal.short ? L(`${s.normal.short} too short to count`, `${s.normal.short} for korte til at tælle med`) : ''].filter(Boolean).join(' · '), value: lengthText(s.normal.minutes) }
           : { key: 'normal', label: L('Your usual night', 'Din normale nat'), value: s.nightsToNormal === 1 ? L('1 more full night needed', 'mangler 1 hel nat') : L(`${s.nightsToNormal} more full nights needed`, `mangler ${s.nightsToNormal} hele nætter`) },
       ], <Button label={L('Write down a night', 'Skriv en nat ned')} quiet onPress={() => openSleep(s.week.to, s.week.to, dayLog(d.records, s.week.to).slept)} />)}
       {part(L('Today', 'I dag'), body.notes.length ? body.notes.map(noteRow) : [{ key: 'clear', label: body.state === 'clear' ? L('Nothing measured stands out', 'Intet målt skiller sig ud') : L('Not enough measured to say', 'Ikke målt nok til at sige noget') }],
