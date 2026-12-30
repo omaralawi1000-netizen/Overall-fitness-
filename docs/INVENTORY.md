@@ -51,7 +51,7 @@ watch app itself, for the test app only (11).
 | Swap an exercise from a list in the open workout | The Coach does it when asked; the list is missing | 16 |
 | Talking with the Coach | A test page on the PC works, he hasn't tried it; nothing in the app | 16 |
 | The Coach picks when to look back at its own advice, and changes small things by itself | After Home has been judged | 17 |
-| An "overtimer": how far over his rest he is | Asked for 30 December, not now. Half of it is there: the phone's live bar counts up after a rest | 12 |
+| An "overtimer": how far over his rest he is, and the Coach notices it too | Asked for 30 December, not now. Half of it is there: the phone's live bar counts up after a rest | 12 |
 | Where he's heading: a forecast | Later, after about two months of steady logs | 17 |
 
 **Before Aven 2 can replace old Aven on his phone** (ranked by what he would miss most, not by what is built first)**:**
@@ -371,6 +371,7 @@ cost (9), a memory per exercise (13), real place and weather (18), full Danish w
       With music on, the running time still shows; opening the app then takes two taps, not one. About seven letters fit at the bottom of the watch face, and beside a running time no word at all.
     - *His yes to build it, 30 Dec, 21:44:* "Yes, you can do whatever you want. Just do it as good as possible with the best animations. And also, just that text doesn't keep rotating."
       So the short text changes only when the workout does (Claude's reading), and a workout started on the phone should start on the watch by itself; that is proven first.
+    - *One workout on both* (Omar, 30 Dec: "I want the watch and phone to sync seamlessly also"): one timer, Done on either one, and what happens when they lose each other in the middle of a set.
     - *To build, in this order:* timer, buzzes and Done; the phone left in the locker (the biggest piece); fixing a set, a missed rest; his pulse, shown and saved with
       each set and looked at after two weeks before it may advise anything; counting reps last, only if the rest has proved itself.
     - A late tap can't tick the wrong set: every Done names its set, and the watch shows whether a tap has arrived. Nothing on the wrestling mat may depend on it.
@@ -390,7 +391,9 @@ cost (9), a memory per exercise (13), real place and weather (18), full Danish w
       ending says once how many minutes went to extra rest.
     - *To solve first:* Aven hears Done, not the moment he starts lifting, so the set itself would count as over. The watch design has a Start button; on the phone the usual length of a set has to come off.
       "+2 min" because the machine is taken is a rest he chose, not over. A workout left lying (paused, no sign of him) doesn't count.
-    - *What could make it worth more than a number:* if he goes over on the same lift every time, that lift's rest is set too short, and Aven can offer a longer one.
+    - *The Coach notices it by itself* (Omar, the same evening: "you also take that into account, and the coach notices that too"). So the real rest is saved with each set, on the phone and from the watch,
+      and the Coach can use it: more reps after a much longer rest aren't plain progress; a lift he goes over on every time has its rest set too short, so it offers a longer one; a workout
+      that ran long because of talking is said once, in the ending or when he asks, never as a telling-off after each set.
 13. **Each exercise has its own page and memory** (Claude, eyes). Tap the name: the last times with dates, am I getting
     stronger, best sets, how to do it. **New:** its own rest, the seat or pin of the machine, for dumbbells whether the
     kilos are per hand, and a note that comes back (see the fault in 4). An injury he told the Coach about shows beside the lift it concerns.
