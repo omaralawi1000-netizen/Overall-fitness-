@@ -51,6 +51,7 @@ saw the time run and felt the buzz.
 | Swap an exercise from a list in the open workout | The Coach does it when asked; the list is missing | 16 |
 | Talking with the Coach | A test page on the PC works, he hasn't tried it; nothing in the app | 16 |
 | The Coach picks when to look back at its own advice, and changes small things by itself | After Home has been judged | 17 |
+| An "overtimer": how far over his rest he is | Asked for 30 December, not now. Half of it is there: the phone's live bar counts up after a rest | 12 |
 | Where he's heading: a forecast | Later, after about two months of steady logs | 17 |
 
 **Before Aven 2 can replace old Aven on his phone** (ranked by what he would miss most, not by what is built first)**:**
@@ -380,6 +381,13 @@ cost (9), a memory per exercise (13), real place and weather (18), full Danish w
     **New, from the apps other people use:** which plates go on each side of the bar, a shorter rest after a warm-up (today
     it gets the full rest), and a drop set marked as one, so next time its lighter part isn't planned as an
     ordinary set. A failed set needs no mark: fewer reps already say it.
+    **New, Omar, 30 December, not to build yet: an "overtimer".** "We should not maybe implement it now, but a variation. I don't know how it's going to be simply most effective."
+    - *There already:* when a rest is over the phone's live bar counts up how long he is over, and he is asked at two and at five minutes (`docs/workout.md`, "Still talking"). Nothing is added up or kept.
+    - *The simplest version (Claude's proposal, not his decision):* the rest's clock turns into "+0:45" on the phone, the locked phone and the watch, no new screen and no extra buzz, and the workout's
+      ending says once how many minutes went to extra rest.
+    - *To solve first:* Aven hears Done, not the moment he starts lifting, so the set itself would count as over. The watch design has a Start button; on the phone the usual length of a set has to come off.
+      "+2 min" because the machine is taken is a rest he chose, not over. A workout left lying (paused, no sign of him) doesn't count.
+    - *What could make it worth more than a number:* if he goes over on the same lift every time, that lift's rest is set too short, and Aven can offer a longer one.
 13. **Each exercise has its own page and memory** (Claude, eyes). Tap the name: the last times with dates, am I getting
     stronger, best sets, how to do it. **New:** its own rest, the seat or pin of the machine, for dumbbells whether the
     kilos are per hand, and a note that comes back (see the fault in 4). An injury he told the Coach about shows beside the lift it concerns.
