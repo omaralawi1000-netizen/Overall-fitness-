@@ -319,6 +319,19 @@ async function linkProof() {
   say(`${checks.filter((c) => c.pass).length} of ${checks.length} passed -> ${file}`);
 }
 
+/** Only what the bar test needs, before the app is ever opened: `install -g` would give it his pulse as well. */
+async function linkInstall() {
+  say(raw(['install', '-r', APK]).trim());
+  for (const p of ['BODY_SENSORS', 'health.READ_HEART_RATE']) await sh(`pm revoke ${PKG} android.permission.${p} 2>/dev/null || true`);
+  for (const p of ['POST_NOTIFICATIONS', 'ACTIVITY_RECOGNITION']) await sh(`pm grant ${PKG} android.permission.${p}`);
+  const granted = [...(await sh(`dumpsys package ${PKG}`)).matchAll(/(android\.permission\.[\w.]+): granted=true/g)].map((m) => m[1]);
+  const pulse = granted.filter((p) => /BODY_SENSORS|HEART_RATE/.test(p));
+  if (pulse.length) throw new Error(`The app still has ${pulse.join(', ')}. Not going on.`);
+  for (const p of ['POST_NOTIFICATIONS', 'ACTIVITY_RECOGNITION']) if (!granted.includes(`android.permission.${p}`)) throw new Error(`${p} was not granted. Not going on.`);
+  const blocked = (await sh('dumpsys notification')).split('\n').some((l) => l.includes(`AppSettings: ${PKG} `) && l.includes('importance=NONE'));
+  say(blocked ? 'Samsung blocks its notifications: he allows them for "Aven watch test" in the watch\'s Settings, Notifications, before link-bar.' : 'Notifications and activity allowed, pulse not.');
+}
+
 /** One picture of the watch's screen, saved beside the records. */
 function picture(name) {
   mkdirSync(PROOFS, { recursive: true });
@@ -356,6 +369,7 @@ async function linkBar([tag = 'first']) {
   const until = Date.now() + 100_000;
   let over = null;
   while (!over && Date.now() < until) { await sleep(3000); over = (await log()).find((l) => l.ev === 'rest.over'); }
+  await sleep(3000); // the buzz lasts 2.1 s; asked sooner, the watch still calls it unfinished
   const buzz = over && (await vibrations()).find((v) => Math.abs(v.at - over.wall) < 1500);
   check('the buzz came on time', over && over.lateMs < 1000 && /^finished/.test(buzz?.status ?? ''), { lateMs: over?.lateMs, buzz });
   await linkCmd('stop');
@@ -373,11 +387,15 @@ const gates = {
   stop,
   collect: async () => { const f = save('collect', { log: await log(), vibrations: await vibrations(), now: await snapshot() }); say(f); },
   uninstall: async () => { say(raw(['uninstall', PKG]).trim()); },
-  'link-install': async () => { say(raw(['install', '-r', '-g', APK]).trim()); },
+  'link-install': linkInstall,
   'link-bar': () => linkBar(args),
   'link-proof': linkProof,
   'link-collect': async () => { say(save('link-collect', { log: await log() })); },
   'link-uninstall': async () => { say(raw(['uninstall', PKG]).trim()); },
 };
 if (!gates[cmd]) { console.log('usage: install | run <clock|idle|awake> <rests> <sec> [hr|hr5|nohr] [kill] [tag] | done | stop | collect | uninstall'); process.exit(1); }
+// The linked watch app has the same id as the phone's test app, which holds his real log on his Samsung: an install or
+// uninstall aimed at the phone would hit that app. So nothing runs before the address has said it is a watch.
+const kind = (await sh('getprop ro.build.characteristics')).trim();
+if (!kind.split(',').includes('watch')) throw new Error(`${WATCH} is not a watch (it says "${kind}"). Nothing was done.`);
 await gates[cmd]();

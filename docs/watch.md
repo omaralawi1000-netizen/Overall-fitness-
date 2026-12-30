@@ -73,7 +73,9 @@ Counting reps comes last, maybe never: miscounts are reported, and leg moves are
 What step 3 changes in today's code: `Wrist.kt` sends only the next set's id, exercise and rest end, and holds one unsent Done. A second Done made offline would be refused as stale (`Rules.kt`, `forRev != stateRev`). So the watch needs the whole workout with kilos and reps, its own rest, and a list of sets with their own times. The restless-finger rule sits in `Receivers.kt` and must cover the watch too. When the watch buzzes, the phone stays quiet.
 
 ## The watch test, ready to run after his yes (about ten minutes)
-A bare timer, no Aven look, in the small test app from 9 Dec (its linked build). **It only looks:** his Samsung's test app holds his real log, so the app on the watch can't write a set, and `link-proof` (which makes a pretend workout) now refuses a Samsung. The Kotlin compiles; it has not run on a watch.
+A bare timer, no Aven look, in the small test app from 9 Dec (its linked build). **It only looks:** his Samsung's test app holds his real log, so the app on the watch can't write a set, and `link-proof` (which makes a pretend workout) now refuses a Samsung. It passed 4 of 4 on a pretend watch on the PC (30 Dec, told by the PC thread, before the three later fixes here); it has not run on a real one.
+
+Every command first asks the address whether it is a watch and stops if not: the watch app has the same id as the phone's test app, so `link-uninstall` aimed at the Samsung would have removed his log.
 
 **On the PC** (repo's `tools/native-app`, this branch):
 1. `gradle :app:assembleLinkedDebug` in `watch-proof/` (Gradle 9.4.1 worked here). It needs the test key in `~/.aven2-keys`.
@@ -86,7 +88,7 @@ It reports four things (does the watch reach the phone, does the phone answer, d
 
 **Omar:** watch on, near the PC, same Wi-Fi.
 1. Watch: Settings, Developer options, Wireless debugging, Pair new device. Read out the code and the address while that screen is open.
-2. If the watch asks about notifications for "Aven watch test", allow them.
+2. Nothing to allow, normally: the PC gives the app notifications and activity, **not pulse**, and he has to say yes to those two first (asked, not answered 30 Dec). If Samsung still blocks its notifications, the PC says so and he turns them on in Settings, Notifications.
 3. When asked: Settings, Advanced features, Now bar, pick the app, "Icon and text". Later: start some music.
 4. Say if you felt the buzz.
 
