@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.AlarmClock
 import android.view.WindowManager
+import org.json.JSONObject
 import java.util.Calendar
 
 /**
@@ -49,7 +50,7 @@ class AlarmTrip : Activity() {
     hand.postDelayed(::end, MOST)
   }
   private fun end() { if (aside) { aside = false; seen = next(this); seenAt = SystemClock.uptimeMillis(); aside(false) }; finish(); noMove() }
-  private fun aside(yes: Boolean) { try { contentResolver.acquireUnstableContentProviderClient("$packageName.core")?.use { it.call("aside", if (yes) "1" else "0", null) } } catch (_: Exception) {} }
+  private fun aside(yes: Boolean) { core(this, "aside", if (yes) "1" else "0") }
   @Suppress("DEPRECATION") private fun noMove() = overridePendingTransition(0, 0)
 
   companion object {
@@ -65,5 +66,14 @@ class AlarmTrip : Activity() {
     private fun own(c: Context) = first(c)?.showIntent?.creatorPackage == c.packageName
     /** When the phone's clock rings next. A rest that runs is an alarm of this app's own (Alarms.kt, `clock`) and is never the morning's. */
     fun next(c: Context): Long? = if (own(c)) seen?.takeIf { SystemClock.uptimeMillis() - seenAt < KNOWN } else first(c)?.triggerTime
+    private fun core(c: Context, method: String, arg: String?): String? = try { c.contentResolver.acquireUnstableContentProviderClient("${c.packageName}.core")?.use { it.call(method, arg, null) }?.getString("json") } catch (_: Exception) { null }
+    /** The same for Home, which has to know "none" from "can't be seen now" (Alarms.wakes). */
+    fun wakes(c: Context): Map<String, Any?> {
+      if (!own(c)) return mapOf("at" to first(c)?.triggerTime?.toDouble(), "hidden" to false)
+      val told = core(c, "wakes", null)?.let { JSONObject(it) } ?: return mapOf("at" to null, "hidden" to true)
+      return mapOf("at" to (if (told.isNull("at")) null else told.getDouble("at")), "hidden" to told.getBoolean("hidden"))
+    }
+    /** Before he is sent to the clock, where he may change what was seen. */
+    fun forget(c: Context) { if (own(c)) core(c, "wakes", "forget") }
   }
 }

@@ -16,17 +16,17 @@ import { justDone } from './just-now';
 import { say, type LocalContext } from './local-log';
 import { type Env, fold, type PlanStep } from './plan-words';
 import { sameWord } from './short-answer';
-import { readSpan, readWhen, timesIn, wallOf } from './when-words';
+import { readSpan, readWhen, saysIn, timesIn, wallOf } from './when-words';
 
 const PLEASE = "(?:(?:ok|okay|hey|hi|hej|coach|please|and|og|så|also|også)[\\s,]+)*(?:(?:can|could|will|would) you |(?:kan|vil|gider) du (?:lige |ikke lige )?)?(?:please |lige )?";
 const line = (body: string) => new RegExp(`^${PLEASE}(?:${body})(?:[\\s,]+(?:please|tak|thanks))*[\\s.!?]*$`, 'iu');
 const DAYS = 'today|tonight|tomorrow|day after tomorrow|i dag|i aften|i morgen|i overmorgen|(?:sun|mon|tues|wednes|thurs|fri|satur)days?|(?:søn|man|tirs|ons|tors|fre|lør)dage?';
-const WORD = `\\d{1,2}(?:[:.]\\d{2})?(?:\\s?[ap]\\.?m\\.?|h|min|st|nd|rd|th)?|at|kl\\.?|klokken|in|om|on|på|from|fra|til|until|till|between|mellem|for|i|the|every|each|hver|next|næste|this|den|d\\.|${DAYS}|day|dag|weekdays?|hverdage?|weekend|mornings?|afternoons?|evenings?|night|morgen(?:en)?|formiddag(?:en)?|eftermiddag(?:en)?|aften(?:en)?|i|noon|midnight|middag|midnat|min(?:ute)?s?|minut(?:ter)?|hours?|timer?|half|quarter|past|to|halv|kvart|over|an?|en|et|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|tre|fire|fem|seks|syv|otte|ni|ti|elleve|tolv|tyve|and|og|days?|dage?|weeks?|uger?|january|february|march|april|may|june|july|august|september|october|november|december|januar|februar|marts|maj|juni|juli|oktober`;
+const WORD = `\\d{1,2}(?:[:.]\\d{2})?(?:\\s?[ap]\\.?m\\.?|h|min|st|nd|rd|th)?|at|kl\\.?|klokken|in|om|on|på|from|fra|til|until|till|between|mellem|for|i|the|every|each|hver|next|næste|this|den|d\\.|${DAYS}|day|dag|weekdays?|hverdage?|weekend|mornings?|afternoons?|evenings?|night|morgen(?:en)?|formiddag(?:en)?|eftermiddag(?:en)?|aften(?:en)?|i|noon|midnight|middag|midnat|min(?:ute)?s?|minut(?:ter)?|hours?|timer?|half|quarter|past|to|halv|kvart|over|an?|en|et|halvanden|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|tre|fire|fem|seks|syv|otte|ni|ti|elleve|tolv|tyve|and|og|days?|dage?|weeks?|uger?|january|february|march|april|may|june|july|august|september|october|november|december|januar|februar|marts|maj|juni|juli|oktober`;
 const TIMES = new RegExp(`^(?:(?:${WORD})(?:[\\s,]+|$))+$`, 'iu');
 /** what a time or a day starts with, in the middle of a line */
 const START = new RegExp(`(?<=^|[\\s,])(?:at|kl\\.?|klokken|in|om|on|på|every|each|hver|next|this|the day after|${DAYS}|\\d{1,2}[:.]\\d{2}|\\d+ ?(?:min\\p{L}*|hours?|timer?)|from|fra|after|efter|når jeg er færdig med)(?=[\\s.])`, 'giu');
 const AFTER = /^(.*?)(?:after|efter|når jeg er færdig med)\s+(?:my |min |the |every |hver |each )?(\p{L}+(?: \p{L}+)?)$/iu;
-const isTime = (s: string) => { const x = s.trim(), [, before, after] = AFTER.exec(x) ?? []; return after ? (!before.trim() || TIMES.test(before.trim())) && (/^(?:workout|training|the gym|gym|træning|træningen|passet)$/iu.test(after) || !!sportNamed(after)) : TIMES.test(x) && (timesIn(x, 'en').length > 0 || new RegExp(DAYS, 'iu').test(x) || /\d/u.test(x)); };
+const isTime = (s: string) => { const x = s.trim(), [, before, after] = AFTER.exec(x) ?? []; return after ? (!before.trim() || TIMES.test(before.trim())) && (/^(?:workout|training|the gym|gym|træning|træningen|passet)$/iu.test(after) || !!sportNamed(after)) : TIMES.test(x) && (timesIn(x, 'en').length > 0 || new RegExp(DAYS, 'iu').test(x) || /\d/u.test(x) || saysIn(x)); };
 /** "buy skyr at 5", "at 5 to buy skyr", "om at købe skyr kl. 17" → what, and when */
 function split(rest: string): { thing: string; time: string } | undefined {
   const s = rest.trim().replace(/[.!?]+$/u, '');

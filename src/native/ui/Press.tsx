@@ -23,9 +23,11 @@ const SLIP = {
   fixed: { x: 40, y: 40, any: 40 },
 };
 
-export function Press({ onPress, onPressAt, onLongPress, style, children, label, on = 'page' }: {
+export function Press({ onPress, onPressAt, onLongPress, style, children, label, checked, on = 'page' }: {
   /** always or never on one button, not only at times (below) */
   onLongPress?: () => void; style?: StyleProp<ViewStyle>; children: ReactNode; label: string;
+  /** a switch, and whether it is on */
+  checked?: boolean;
   /** what it sits on; left out, it is as careful as on a scrolling page */
   on?: keyof typeof SLIP;
 } & ({ onPress: () => void; onPressAt?: undefined } |
@@ -77,7 +79,7 @@ export function Press({ onPress, onPressAt, onLongPress, style, children, label,
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View accessible accessibilityRole="button" accessibilityLabel={label} onLayout={onPressAt && ((e) => { wide.value = e.nativeEvent.layout.width; })} style={[style, anim]}>
+      <Animated.View accessible accessibilityRole={checked === undefined ? 'button' : 'switch'} accessibilityState={checked === undefined ? undefined : { checked }} accessibilityLabel={label} onLayout={onPressAt && ((e) => { wide.value = e.nativeEvent.layout.width; })} style={[style, anim]}>
         {children}
       </Animated.View>
     </GestureDetector>

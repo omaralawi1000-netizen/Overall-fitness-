@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import org.json.JSONObject
 
 /**
  * The alarms that end rests. Each alarm has its own ticket (`<workoutId>#<rev>`), never used again, carried in the
@@ -49,6 +50,7 @@ object Alarms {
       return
     }
     // an alarm clock goes by the ordinary clock: the time it shows right now, whatever it showed when the rest began
+    if (mode == CLOCK) keep(context)
     if (mode == CLOCK) am.setAlarmClock(AlarmManager.AlarmClockInfo(Core.wall() + atMono - Core.mono(), Surfaces.openApp(context)), pi)
     else am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atMono, pi)
     Core.log(context, "alarm $ticket armed ($mode) for mono $atMono")
@@ -79,6 +81,36 @@ object Alarms {
     if (yes) hand.postDelayed({ aside(app, false) }, ASIDE_MS)
   }
 
+  /** The alarm that wakes him, as last seen before one of Aven's own went in front of it. */
+  private const val WAKES = "wakes"
+  private fun first(context: Context) = context.getSystemService(AlarmManager::class.java).nextAlarmClock
+  private fun ours(context: Context, a: AlarmManager.AlarmClockInfo?) = a != null && a.showIntent?.creatorPackage == context.packageName
+
+  /** Before one of Aven's own is set as an alarm clock: what the phone's clock has now, which it will hide. */
+  fun keep(context: Context) {
+    val a = first(context); if (ours(context, a)) return
+    val s = Core.store(context); val at = a?.triggerTime?.toString()
+    if (s.meta(WAKES) != at) s.setMeta(WAKES, at)
+  }
+  /** The phone's clock is being opened: what it had may change, and Aven can't see it while a rest runs. */
+  fun forget(context: Context) = Core.store(context).setMeta(WAKES, null)
+
+  /**
+   * When the phone's clock rings next (`at`), and whether Aven's own alarm hides that (`hidden`): not seen is never "none". Reminders stand
+   * aside for the look. A workout's own alarm never does, so behind that it is the one seen before it, while its time is still ahead.
+   */
+  fun wakes(context: Context): JSONObject {
+    fun told(at: Long?, hidden: Boolean) = JSONObject().put("at", at ?: JSONObject.NULL).put("hidden", hidden)
+    var a = first(context)
+    if (ours(context, a) && !OnTheMinute.aside) {
+      aside(context, true)
+      try { a = first(context) } finally { aside(context, false) }
+    }
+    if (!ours(context, a)) return told(a?.triggerTime, false)
+    val at = Core.store(context).meta(WAKES)?.toLongOrNull()?.takeIf { it > Core.wall() }
+    return told(at, at == null)
+  }
+
   /** The alarm went off: its PendingIntent is spent, so it no longer counts as armed. */
   fun fired(context: Context, ticket: String) {
     pending(context, ticket, PendingIntent.FLAG_NO_CREATE)?.cancel()
@@ -106,7 +138,7 @@ class OnTheMinute(private val action: String) {
     val am = context.getSystemService(AlarmManager::class.java)
     val pi = PendingIntent.getBroadcast(context, 0, Intent(context, CoreReceiver::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     if (next == null) am.cancel(pi)
-    else if (next.clock) am.setAlarmClock(AlarmManager.AlarmClockInfo(next.at, Surfaces.openApp(context)), pi)
+    else if (next.clock) { Alarms.keep(context); am.setAlarmClock(AlarmManager.AlarmClockInfo(next.at, Surfaces.openApp(context)), pi) }
     else if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, pi)
     else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, pi)
   }

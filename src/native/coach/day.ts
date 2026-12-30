@@ -19,7 +19,7 @@ import { dayKeyAt, deviceTz } from '../../engine/time';
 import { readDay, type Clock } from '../../home/today';
 import { appEngine } from '../data/db';
 import { phone } from '../data/phone';
-import { nextAlarm } from '../data/phoneClock';
+import { wakes } from '../data/phoneClock';
 import { noteProblem } from '../data/problems';
 import { syncNow } from '../data/watch';
 import { APP_LANG, type Lang } from '../lang';
@@ -34,7 +34,7 @@ const WATCH_MS = 8000;
 /** What Home reads his day by. */
 export function dayClock(e: Engine, lang: Lang, asked?: number): Clock {
   const now = Date.now(), tz = deviceTz();
-  return { now, tz, lang, alarm: nextAlarm(), asked, talk: leftOff(e.allRecords(), kept.get<{ met?: Met }>(CHAT_KEYS.talk, {}).met, dayKeyAt(now, tz, e.get<'settings'>('settings')?.dayStartHour ?? 0)) };
+  return { now, tz, lang, ...wakes(), asked, talk: leftOff(e.allRecords(), kept.get<{ met?: Met }>(CHAT_KEYS.talk, {}).met, dayKeyAt(now, tz, e.get<'settings'>('settings')?.dayStartHour ?? 0)) };
 }
 
 // ── what is known of it ───────────────────────────────────

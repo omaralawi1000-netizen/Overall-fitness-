@@ -30,6 +30,8 @@ export function lengthIn(s: string): number | undefined {
   const m = re(LENGTH).exec(s), more = m && re(`(?:and|og)\\s+(\\d+)\\s*min\\p{L}*`).exec(s.slice(m.index));
   return m ? Math.round(count(m[1]) * (/^[ht]/iu.test(m[2]) ? 60 : 1)) + (more && /^[ht]/iu.test(m[2]) ? Number(more[1]) : 0) : undefined;
 }
+/** "in an hour", "om en halv time": a time without a number in it. */
+export const saysIn = (s: string): boolean => IN.test(s);
 const IN = new RegExp(`${L}(?:in|om)\\s+(?:about |ca\\.? |cirka )?(?=(?:${LENGTH}|three quarters|trekvart)${R})`, 'iu');
 
 const MONTHS = [['jan', 'januar', 'january'], ['feb', 'februar', 'february'], ['mar', 'marts', 'march'], ['apr', 'april'], ['maj', 'may'], ['jun', 'juni', 'june'], ['jul', 'juli', 'july'], ['aug', 'august'], ['sep', 'sept', 'september'], ['oct', 'okt', 'october', 'oktober'], ['nov', 'november'], ['dec', 'december']];
@@ -96,10 +98,10 @@ export function timesIn(said: string, lang: Lang): Clock[] {
   return [];
 }
 
-/** From when to when he is up: nobody means three in the morning by "at 3". */
-const UP = [7 * 60, 24 * 60];
+/** From when he is up: nobody means three in the morning by "at 3". Something to be reminded of can be at 6:30, a practice hardly. */
+const UP = 6 * 60, UP_FOR_PLANS = 7 * 60;
 /** The two halves of the day a bare "at 5" can mean, without the one nobody is awake for. */
-const halves = (min: number) => (min >= 720 && min < 780 ? [min] : [min, min + 720].filter((m) => m >= UP[0] && m < UP[1]));
+const halves = (min: number, up: number) => (min >= 720 && min < 780 ? [min] : [min, min + 720].filter((m) => m >= up && m < 1440));
 
 /**
  * The moment a line names. `wake`: an alarm to get up by, so mornings come first. `day`: the day, when it was said apart from the time.
@@ -141,7 +143,9 @@ export function readWhen(said: string, day: string, o: Now, how: { wake?: true; 
     return morning ? (w ? back(w, { took: true }) : { why: 'passed' }) : { either: [w, fits(later)].filter((x): x is string => !!x) };
   }
   // today, and what is still to come today, before tomorrow
-  const could = halves(min), still = could.map((m) => (days ? first(days, m) : on(base, m))).filter((w) => w > now);
+  // up in the night himself, he means the next one: "at 6:30", said at four
+  if (!how.exact && !days && base === wallDay && min < UP_FOR_PLANS && now < on(base, min)) return back(on(base, min), { took: true });
+  const could = halves(min, how.exact ? UP_FOR_PLANS : UP), still = could.map((m) => (days ? first(days, m) : on(base, m))).filter((w) => w > now);
   if (still.length === 1) return back(still[0], { took: true });
   if (still.length) return { either: still };
   if (named && !weekday) return { why: 'passed' };

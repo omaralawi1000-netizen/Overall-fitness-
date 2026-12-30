@@ -168,6 +168,17 @@ describe('the alarm', () => {
     }
     expect(night2(at(18, 4, 32), at(18, 6, 30), 'da')).toMatchObject({ t1: 'Alarm sat til 06:30', t2: 'Ringer her til morgen', b: { text: 'Ret' } });
   });
+  it('never says none is set when it only can’t be seen', () => {
+    const look = (more: object, lang: Lang = 'en') => homeDay(DAYS['late, all done'].records, { now: at(17, 23, 20), tz: TZ, lang, ...more }).moments[4].pill!;
+    expect(look({ alarmHidden: true })).toEqual({ t1: 'Is your alarm set?', t2: 'You usually get up at 06:30', b: { act: 'clock', text: 'Look', quiet: true } });
+    expect(look({ alarmHidden: true }, 'da')).toMatchObject({ t1: 'Er din alarm sat?', b: { act: 'clock', text: 'Se' } });
+    // one for the oven at 23:45 stands in front of the morning's
+    expect(look({ alarm: at(17, 23, 45) }).b!.act).toBe('clock');
+    // behind Aven's own, but seen before it
+    expect(look({ alarm: at(18, 7, 5) })).toMatchObject({ t1: 'Alarm set for 07:05', b: { act: 'clock' } });
+    // the next one there is rings the evening after: none for the morning, and that is known
+    expect(look({ alarm: at(18, 18) }).b!.act).toBe('alarm');
+  });
   it('is not offered before that time has passed: the phone would ring today', () => {
     expect(night2(at(17, 5, 40)).b?.act).not.toBe('alarm');
     expect(night2(at(17, 7)).b?.act).toBe('alarm');

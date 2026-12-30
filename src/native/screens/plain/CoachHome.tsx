@@ -28,11 +28,11 @@ export function CoachHomePage() {
   ];
   return (
     <Screen title={L('The Coach writes Home', 'Coachen skriver Hjem')} back>
-      <Rows items={[{ key: 'on', label: L('The Coach writes Home', 'Coachen skriver Hjem'), value: s.on ? L('On', 'Til') : L('Off', 'Fra'), onPress: () => setDay(!s.on) }]} />
-      <Note>{L(`It thinks by itself up to four times a day, also with Aven closed, and decides what Home says, or that it says nothing. For that your day goes to Claude: training, food, sleep, weight, what you told the Coach and, if Aven may see it, your calendar. It runs on your own key and stops at ${most} a month. Tap the line on the new Home to see why it says it, or to say no.`,
-        `Den tænker selv op til fire gange om dagen, også når Aven er lukket, og bestemmer, hvad Hjem siger, eller at det ikke siger noget. Til det sendes din dag til Claude: træning, mad, søvn, vægt, det, du har fortalt Coachen, og din kalender, hvis Aven må se den. Den kører på din egen nøgle og stopper ved ${most} om måneden. Tryk på linjen på det nye Hjem for at se, hvorfor den siger det, eller for at sige nej.`)}</Note>
+      <Rows items={[{ key: 'on', label: L('Write what Home says', 'Skriv, hvad Hjem siger'), toggle: s.on, onPress: () => setDay(!s.on) }]} />
+      <Note>{L(`It thinks up to four times a day, also with Aven closed, starting when you turn it on. Your day goes to Claude for that: training, food, sleep, weight, calendar and what you told the Coach. It runs on your own key and stops at ${most} a month.`,
+        `Den tænker op til fire gange om dagen, også når Aven er lukket, og begynder, når du slår den til. Til det sendes din dag til Claude: træning, mad, søvn, vægt, kalender og det, du har fortalt Coachen. Den kører på din egen nøgle og stopper ved ${most} om måneden.`)}</Note>
       {s.on && !key ? <Rows items={[{ key: 'key', label: L('It needs your Claude key', 'Den mangler din Claude-nøgle'), sub: L('Add it in the Coach', 'Tilføj den i Coachen'), onPress: () => openCoach() }]} /> : null}
-      <Rows items={numbers} />
+      {s.on || m.usd > 0 || c.lines > 0 ? <Rows items={numbers} /> : null}
       {s.book.length ? <Note>{L('What it has noted about you', 'Det, den har noteret om dig')}</Note> : null}
       <Rows items={s.book.map((x) => ({ key: x, label: x, onPress: () => openMenu({ title: L('Its note', 'Dens note'), note: x, items: [{ label: L('Forget this', 'Glem det her'), danger: true, onPress: () => off(L('Forgotten', 'Glemt'), forget(kept, x), x) }] }) }))} />
       {s.nos.length ? <Note>{L('What you said no to', 'Det, du har sagt nej til')}</Note> : null}

@@ -36,7 +36,7 @@ import { useLook } from '../ui/theme';
 import { bringFileIn, pickBackup, useBringing } from '../data/backups';
 import { notifications } from '../data/liveWorkout';
 import { ProblemWatch } from '../data/problems';
-import { pictureCover } from '../home/Places';
+import { pictureCover, pictureTop } from '../home/Places';
 import { closeCoach, takeLead, useCoachOpen } from './open';
 import { openPage } from './pages';
 import { lostPhoto, newPhoto, tidyPhotos } from './photo';
@@ -63,7 +63,7 @@ export function CoachLayer() {
   const open = useCoachOpen();
   const { height } = useWindowDimensions();
   // over everything: the home's picture underneath stops while the Coach is open
-  useEffect(() => { pictureCover('coach', !!open); }, [open]);
+  useEffect(() => { pictureCover('coach', !!open); pictureTop('coach', !!open); }, [open]);
   const [shown, setShown] = useState(open);
   const y = useSharedValue(height);
   useEffect(() => {
