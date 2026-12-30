@@ -7,10 +7,11 @@ Omar: "I want it to be adaptive", then "I want the coach to be independent. I do
 - **Built, step one, off until it is turned on** (Settings, The Coach writes Home): the figures by name, one to five pages a day, a check that sends a wrong answer back once, thinking when Aven opens, after a real change and about every half hour with Aven closed (`expo-background-task`), a tap on the line with why and his no's, the month's cost with a stop at $2.20. The look is unchanged.
 - **Only noted:** what he opens first each time he comes to Home, for the widgets later.
 - **Not proven:** the real Coach, a real person, a phone, the price (an estimate, 10 to 15 kr a month).
-- **As long as the day needs, all of it at the top** (Omar: "It should be dynamic. The coach decides."; 30 Dec, on a card low on Home: "I don't think I'm gonna read all of that", then "why can't there be more text on top?"): line and brief run on under the date, 180 characters at most, four to five rows; the number never moves or shrinks for them. The card is out. The Coach has the new wording; Home shows only the line, the rest behind a tap, until his yes to the picture.
-- **The button above the bar** comes only when there is one clear thing to do now, and never moves while he looks (30 Dec, chosen by the coordinator, not by Omar). Not built, same picture.
+- **All of its words at the top** (his yes to the picture, 30 Dec: "Yes, I do like it, but it can always be better."): line and brief run on under the date, 180 characters at most, one to five rows; the number never moves or shrinks for them, whole sentences go behind the tap where a screen has less room. Built on the new Home.
+- **The button above the bar** comes only when there is one clear thing to do now, by his own times, and never changes while he looks. Built, `src/home/button.ts`.
+- **Better since the picture:** letters at low sun (worst contrast 3.3 before, 4.1 now), and what an ordinary day is for (a judge preferred the new wording 14 of 18 times, made-up people).
 - **The widgets:** two that trade places, decided by the coordinator, not by Omar. Not built.
-- **Next:** a phone; his word on the picture with the words at the top; two weeks on his own days, then one question: would you miss it?
+- **Next:** a phone (step 72); two weeks on his own days, then one question: would you miss it?
 
 ## Session: buzzes he can tell apart without looking (29 Dec 2026; branch `claude/project-thread-jh9bwa`)
 Omar: "Feel it without looking. Yes, that makes sense." Step 70 in `docs/native-app.md`, the table in `docs/workout.md`.

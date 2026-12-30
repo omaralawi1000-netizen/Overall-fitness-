@@ -1,7 +1,7 @@
 # Home that is ready when he is
 
 **Plan of 29 Dec 2026, Omar's yes the same evening** ("Yes, it can.": the Coach thinks by itself on his Anthropic key. Then: "But it has to be worth it. It has to be fucking amazing.").
-Step one is built in the test app, behind a switch, with today's look; on no phone yet. The steps after it aren't.
+Steps one and two are built in the test app: the Coach writes behind a switch, and the new Home shows all its words at the top. On no phone yet. The widgets that trade aren't built.
 His words: "I want it to be adaptive … It shows the widgets when you need them … they move around … Also the text", "everybody is different, so they need to adapt to it".
 And: "The coach can get them itself. I want the coach to be independent. I don't want it to be fixed on anything … the morning, should it not be my summary of what's going on today? …
 That's what I want the coach to decide that day." How the app learns from him is [learning.md](learning.md); this is what Home does with it.
@@ -41,24 +41,30 @@ Omar, 29 Dec: "Why is it not so many words? Is it capped to this many words?", t
 - **The first rows stay clear of the profile button,** the ones below it use the whole width.
 - **How much there is room for,** measured in the sketch with the phone's own bar on top (33 points on 412 x 891): four rows at the lake and in one more place, five or more in nine of the thirteen, three in the dunes and at the glacier.
   A number of three digits stands higher and can cost a row. Two rows always fit: in the tightest places on a small phone (360 x 708) only the line stands. That is why it must stand on its own.
-- **Until he has seen the picture and said yes** Home looks as it does today: the line at the top, the rest in the note a tap opens. The wording is in the Coach already. Pictures: `top/` in the shared folder. Weakest to read there: the city in the morning,
-  where the sky is a middle grey behind dark letters; to be looked at on the phone.
+- **What stood there counts as said.** The screen tells the Coach how many sentences it had room for; the ones behind the tap count only when he opened them.
+- **His yes, 30 Dec 05:51, to `top/three-moments.jpg`** (shared folder): "Yes, I do like it, but it can always be better." Built the same morning (`HomeWords.kt`); the old Home keeps the line alone.
+- **Letters at low sun:** the sky behind them was held for noon and night, and is neither in between. The land now gives the words more while the sun is within a few degrees of the horizon (`strength` in `HomeStage.kt`). Measured in the app's own
+  pictures, 13 places at eight heights of the sun, the worst twentieth of the ground behind the words: dark letters at least 6.1 to 1 (was 5.1, the city at first light), white ones at least 4.1 (was 3.3, the forest in the morning).
 
 ## The button above the bar
-Omar, 30 Dec: "The thing there where it says set alarm or log food or something, is it always permanent there? … what should we do with it?" Today it is: every moment has one. **Chosen by the coordinator, not by Omar, and not built; it waits for his yes to the same picture:**
-- **It shows only when there is one clear thing to do now,** and leaves when that is done or no longer fits. Otherwise the lake is empty. Food can always be logged from Food and from the Coach.
-- **It never comes or goes while he looks,** except after his own tap: then it says it is done, gives Undo, and is gone the next time he opens.
+Omar, 30 Dec: "The thing there where it says set alarm or log food or something, is it always permanent there? … what should we do with it?" The rule was the coordinator's choice; it stood in the picture he said yes to. Built for the new Home in `src/home/button.ts`, tried hour by hour in `tests/home/button.test.ts`:
+- **It shows only when there is one clear thing to do now.** Otherwise the bottom is calm: the dots sink to the bar and nothing stands there. Food can always be logged from Food and from the Coach.
+- **It is chosen when he opens Home and stays while he looks,** also past the hour. Only his own tap changes it: then it says it is done and gives Undo, and it is gone the next time he opens.
 
 | When | The button |
 |---|---|
-| a meal he usually has around now isn't logged | Log, until it is logged or its time is over |
-| a workout is planned and next | Start |
-| a workout is under way | the small strip, as today |
+| a meal he usually has around now isn't logged (from three quarters of an hour before his own time, breakfast an hour and a half, to two hours after) | Log |
+| a workout with a time: from an hour and a quarter before to an hour and a half after | Start; it goes before a meal in the last half hour |
+| a workout without a time: from three hours before he usually trains, from 10 when nobody knows when that is | Start, when no meal is due |
+| the scale, by his own rhythm on it, before 11 | Log |
+| at practice | none; for three hours after it: Log |
+| a workout is under way | the small strip, as before |
 | evening, tomorrow has a time to get up, no alarm set | Set |
+| a dinner he always logs, forgotten, after 20 when nothing else is left | Log |
 | the alarm is set, the meals are in, a rest day's afternoon | none |
-| somebody new, before the first talk | Talk, as today: without it nothing else works |
+| somebody new, before the first talk | Talk: without it nothing else works |
 | the Coach's page asks for one | that one, if it can still be done |
-| nothing planned, no habits known yet | none in the middle of the day; Log around the usual meal times |
+| no habits known yet | Log around the usual meal times, for two weeks at most if he never logs food |
 
 ## When it thinks
 | When | Why |
@@ -77,7 +83,7 @@ Omar, 30 Dec: "The thing there where it says set alarm or log food or something,
 ## What it costs, and the stop
 - **Opus for the morning, Sonnet for the rest.** Blind, twelve days: Opus with the newest rules preferred 7 times, Sonnet with the older 3, the same 2.
 - **An estimate until his own phone has counted:** 4.4 to 6.4 cents an Opus morning, 2.2 to 2.5 cents the others.
-- **The longer brief** adds about 1 kr a month (an estimate from when it held 280 characters; it is shorter now).
+- **The longer brief** adds about 1 kr a month (an estimate from when it held 280 characters; it is shorter now). **Looking back on ordinary days** adds about 2 (an estimate: 15 looks where there were 10, in 18 thoughts).
 - **The app counts every try and stops by itself at $2.20 a month (about 14 kr).** Is it spending faster than the month goes, mornings go to Sonnet too. At the stop it thinks no more that month,
   and the app's own words stand. What it has cost stands in Settings under its switch, and in the month's total.
 - The widgets and the counting cost nothing.
@@ -160,7 +166,11 @@ A clock for everybody is worse than standing still. The plan beat standing still
 - **Seven**, stricter about padding: preferred 18 times of 24. Of 57 sentences 33 told something new, 20 were thin, 2 said again, 2 wrong ("the last step", "first evening at home since Sunday"). 7.5 of 10 with a brief, 6 without; in 15 of
   25 moments without one something important was missing. So longer said more, but a third could still go. Its last advice (start with the thing to do; "last", "first" and "only" after looking at every day) went into round eight.
 - **Eight**, the words at the top (30 Dec, line and brief 110 characters together, two people): nothing sent back. Read by its maker only, no judge: shorter and livelier. "No squats today? Then save them for next week. Your legs have a match on
-  Saturday." "Your last squats were both 77.5 kg x 7. One more rep today breaks the tie." Weak: "Early November it was 7.5 kg x 4." The wording in the app is this one with room for 180, and **that room is not tried**.
+  Saturday." "Your last squats were both 77.5 kg x 7. One more rep today breaks the tie." Weak: "Early November it was 7.5 kg x 4."
+- **Nine**, only ordinary days (30 Dec; 3 people, 18 openings with nothing special, Sonnet writing, room for 180): the wording from round eight beside one that says what an ordinary day is for. The new one preferred 11 times, the old 7; 6.6 against 5.8 of 10.
+  The judge's complaints: yesterday's protein read back as a fault, how-to nobody asked for, results read out like a receipt.
+- **Ten**, those three forbidden and shorter asked for, the same days, another judge, beside round eight again: **preferred 14 of 18 times, 7.2 against 5.7**, 13 lines at 7 or better where the old had 4. "Only the last rep is new today." "120 kg x 10. Unstuck."
+  "2.3 kg more of you to bump into." Weak: "As November began, you weighed 101.9 kg.", and food hung on the end of a win. Two half sentences against those came in after it, not judged. The rules were sharpened on these same days, so a new person will do a little worse.
 - **The widget on top, chosen by the Coach:** right in 50 of 89 openings, by counting 67. That is why habits decide it.
 
 **What this doesn't show:** the people, their days and why they open the app are invented. The helpers and the judges are Claudes, and the marks of different rounds can't be compared. The real Coach, a real person and
@@ -175,8 +185,7 @@ the price are untried. Days, answers and verdicts: `aven2/adaptive-2026-12-29/` 
 
 ## What to build, in this order
 1. **The Coach writes Home** (built, `src/coach/day/`): the facts with names, the pages and their check, the look back, when to think, pages down on a change, the no's, the cost and its stop. With it, unseen: what he opens first is noted.
-2. **The words at the top, all of them, and the button that comes and goes,** after his yes to the picture: `HomeWords.kt` (measure, step the type, drop from the end), `moments.ts` (when there is a button). Then words that were seen count as said
-   (`message` in `src/coach/day/prompt.ts` tells the Coach about a brief only when it was opened, which is right while it sits behind a tap).
+2. **The words at the top, all of them, and the button that comes and goes** (built 30 Dec, after his yes): `HomeWords.kt` (measures, steps the type, drops from the end), `button.ts` (when there is one).
 3. **The two widgets that trade,** if the notes say it is worth it for him.
 4. **The notebook on "What I've noticed"**, and *stop talking about …* from a talk into the same list of no's.
 
@@ -188,5 +197,5 @@ His bar: "It has to be fucking amazing." So it must earn its place on his own ph
 - **It goes off, or is redone, when:** he wouldn't miss it · he strikes out more than one line in five · *That's wrong* is right twice about a fact · it reaches the stop before the month is over in both halves of it.
 
 ## Score
-**7.5 of 10** with the brief, 7 before it. The biggest weakness: in the last judged round a third of what it said could be left out (the tighter words after it have no judge yet), and on an ordinary day it is only good, not amazing; the best lines came when something had really happened. Second: it can still say something
+**8 of 10.** The look is 9 on the computer's pictures. The biggest weakness: everything about the words is shown on made-up people by helpers and judges that are Claudes; on an ordinary day about one line in four is still only fine. Second: it can still say something
 slightly off that no figure shows ("Shift done"). Gemini read the first version and found the figure check, the missed morning and the old pages; all three are changed above. Codex hasn't seen it (out of use until 5 Jan).
