@@ -382,7 +382,7 @@ cost (9), a memory per exercise (13), real place and weather (18), full Danish w
     it gets the full rest), and a drop set marked as one, so next time its lighter part isn't planned as an
     ordinary set. A failed set needs no mark: fewer reps already say it.
     **New, Omar, 30 December, not to build yet: an "overtimer".** "We should not maybe implement it now, but a variation. I don't know how it's going to be simply most effective."
-    - *There already:* when a rest is over the phone's live bar counts up how long he is over, and he is asked at two and at five minutes (`docs/workout.md`, "Still talking"). Nothing is added up or kept.
+    - *There already:* when a rest is over the phone's live bar counts up how long he is over, and he is asked at two and at five minutes (`docs/workout.md`, "Still talking"). The watch plan does the same ("Go 0:20", counting up; `docs/watch.md` on the watch branch), so both should show it one way. Nothing is added up or kept.
     - *The simplest version (Claude's proposal, not his decision):* the rest's clock turns into "+0:45" on the phone, the locked phone and the watch, no new screen and no extra buzz, and the workout's
       ending says once how many minutes went to extra rest.
     - *To solve first:* Aven hears Done, not the moment he starts lifting, so the set itself would count as over. The watch design has a Start button; on the phone the usual length of a set has to come off.
