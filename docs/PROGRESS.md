@@ -15,6 +15,16 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: test 21, buttons of real glass (30 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+Omar's two yeses of 30 Dec: the page runs on under the buttons ("this looks much better"), and the new glass of the buttons ("Yes, much better. Good job. Make sure it's everywhere, also in the coach."). Files: shared folder `aven2/whole-app-2026-12-24/test-21/` (README = before and now + what to run), source `make/src-30-test21.tgz`. Omar's link stays on test 18 until the OnePlus says yes. Sketch only, nothing in the live app.
+- The rules are in `docs/DESIGN.md` 0.4b, for the real app too. His words: `docs/taste-log.md`, 30 Dec.
+- **Decided (Claude, not judged): the very top.** The sketch starts under the status bar, so nothing passes there. In the real app only what passes right behind the clock and battery is blurred, about 24 px, with a soft lower edge and no colour. No strip behind the title.
+- A tap while a page closes goes to what lies under it, never to the page and never lost.
+- Shorter until everything stands (computer, ms, within 1 % / last pixel): Train tab 957/1155 to 660/792, Start 1716/1749 to 825/957, Saturday 1023/1056 to 792/825, small workout 792/990 to 726/957. The Coach's answer about 200 ms sooner.
+- **Lessons:** a button faded or cut as a whole has no glass until the fade is over, so fade the glass and the words side by side. Chrome leaves a new glass with a picture in its filter clear until something about it changes. Look at every place by day: over dark ground the bar was too dim.
+- Checked on a computer only. The speed of the new glass is not measured on a phone; `#plainglass` shows it without the bent rim, to compare.
+- Next: the OnePlus judges 21. After its yes, put it on the link, then the thrown page's bounce first.
+
 ## Session: test 20, the OnePlus's list after 19 (30 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 Test 19 got a "not yet" on the OnePlus (looks 7, movement 8, finger 9). Test 20 answers its list. Files: shared folder `aven2/whole-app-2026-12-24/test-20/` (README = before and now + what to run), source `make/src-30-test20.tgz`. Omar's link stays on test 18 until the OnePlus says yes. Sketch only, nothing in the live app.
 - Scrolling: one rule for every page. Pictures and curves fade out before the title, each line of words leaves whole, a card leaves with its last content (never an empty card).
