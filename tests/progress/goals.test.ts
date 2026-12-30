@@ -136,6 +136,37 @@ describe('a weight goal', () => {
   });
 });
 
+describe('a weight goal reached and lost again', () => {
+  const goal = (weights: [string, number][], over: Partial<GoalInput> = {}, from = 84) => {
+    const l = new Log('2026-11-10');
+    l.weigh(MON, from);
+    weights.forEach(([d, kg]) => l.weigh(d, kg));
+    const c = save(l, { text: 'x', kind: 'weight', target: 79, ...over }, MON);
+    return { v: view(l, c), coach: buildFacts(l.records, { now: at(l.today, '20:00'), tz: TZ }).goals[0] };
+  };
+  it('follows the latest weigh-in, and still says when it was reached', () => {
+    const { v, coach } = goal([['2026-10-20', 78.8], ['2026-11-09', 93.1]]);
+    expect(v).toMatchObject({ now: 93.1, percent: 0, reachedOn: '2026-10-20' });
+    expect(v.pace).not.toBe('reached');
+    expect(coach).toMatchObject({ reachedOn: '2026-10-20', held: false });
+    expect(coach.status).not.toBe('reached');
+  });
+  it('a normal day a little over it changes nothing, and back there is reached again', () => {
+    expect(goal([['2026-10-20', 78.8], ['2026-11-09', 79.7]]).v).toMatchObject({ pace: 'reached', percent: 100, reachedOn: '2026-10-20' });
+    expect(goal([['2026-10-20', 78.8], ['2026-11-01', 82], ['2026-11-09', 78.9]]).v).toMatchObject({ pace: 'reached', reachedOn: '2026-10-20' });
+  });
+  it('one kilo to lose isn’t held by a kilo of swing, and a gain goal works the other way', () => {
+    expect(goal([['2026-10-20', 79], ['2026-11-09', 80]], {}, 80).v.pace).not.toBe('reached');
+    expect(goal([['2026-10-20', 90], ['2026-11-09', 86]], { target: 90 }).v).toMatchObject({ percent: 33, reachedOn: '2026-10-20' });
+    expect(goal([['2026-10-20', 90], ['2026-11-09', 92]], { target: 90 }).v.pace).toBe('reached');
+  });
+  it('with its date behind it: reached in time for the Coach, but the page doesn’t say he is there', () => {
+    const { v, coach } = goal([['2026-10-20', 78.8], ['2026-11-09', 83]], { by: '2026-11-01' });
+    expect(v).toMatchObject({ pace: 'datePassed', reachedOn: '2026-10-20', percent: 20 });
+    expect(coach).toMatchObject({ status: 'reached', held: false });
+  });
+});
+
 describe('so many sessions a week', () => {
   it('counts this week, the weeks that got there, and when it can no longer be done', () => {
     const l = new Log('2026-10-29');

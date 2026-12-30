@@ -59,6 +59,8 @@ export interface SleepNormal {
   /** how many nights `bed` and `wake` stand on: often fewer than `nights`, so say this one beside them */
   timedNights?: number;
   nights: number;
+  /** nights left out of all of this, for being too short to say what is usual */
+  short?: number;
   from: string;
   to: string;
 }
@@ -348,38 +350,62 @@ function usualTime(times: number[]): number {
 type Timed = Night & { start: number; end: number };
 const timedOf = (nights: Night[]) => nights.filter((n): n is Timed => n.start !== undefined && n.end !== undefined && !n.napsInside);
 
-/** How many more full nights until there is a usual one: seven of them, and more of them than of the short ones. */
-function moreNeeded(mins: number[]): number {
-  const full = mins.filter((m) => m >= FULL_NIGHT_MIN).length;
-  return Math.max(0, NORMAL_NIGHTS - full, mins.length - 2 * full + 1);
+const isFull = (n: Night) => n.minutes >= FULL_NIGHT_MIN;
+/**
+ * A night under four hours that was most likely all of it: written down by the person, or three hours or more and still
+ * asleep at four in the morning. One that stopped earlier, or began in the morning, is more often a watch that ran out or was put on late.
+ */
+function shortButWhole(n: Night): boolean {
+  if (n.own) return true;
+  if (n.minutes < WHOLE_NIGHT_MIN) return false;
+  if (n.start === undefined || n.end === undefined || n.napsInside) return true;
+  const from = clockMin(n.start, n.tz), to = clockMin(n.end, n.tz);
+  return (from >= 18 * 60 || from < 6 * 60) && to >= 4 * 60 && to < HALF_DAY;
 }
-function normalOf(nights: Night[]): SleepNormal | undefined {
-  const mins = nights.map((n) => n.minutes);
-  if (moreNeeded(mins)) return undefined;
-  const timed = timedOf(nights);
+/** Enough of `ns` to call something usual: seven, and more of them than of all the others. */
+const lacks = (ns: Night[], all: Night[]) => Math.max(0, NORMAL_NIGHTS - ns.length, all.length - 2 * ns.length + 1);
+const wholeOf = (nights: Night[]) => nights.filter((n) => isFull(n) || shortButWhole(n));
+/** How many more whole nights until there is a usual one. */
+const moreNeeded = (nights: Night[]) => lacks(wholeOf(nights), nights);
+/**
+ * The nights that say what is usual: only the full ones, so that a piece or one bad night never pulls the number down (Omar's
+ * phone, 30 Dec). For somebody whose nights mostly are under four hours, the short ones that were whole count too: that is their usual.
+ */
+function telling(nights: Night[]): Night[] {
+  const full = nights.filter(isFull);
+  return lacks(full, nights) ? wholeOf(nights) : full;
+}
+function normalOf(all: Night[]): SleepNormal | undefined {
+  if (moreNeeded(all)) return undefined;
+  const nights = telling(all), mins = nights.map((n) => n.minutes), timed = timedOf(nights);
   return {
     minutes: Math.round(quantile(mins, 0.5)), low: Math.round(quantile(mins, 0.25)), high: Math.round(quantile(mins, 0.75)),
     ...(timed.length >= NORMAL_NIGHTS ? { bed: usualTime(timed.map((n) => clockMin(n.start, n.tz))), wake: usualTime(timed.map((n) => clockMin(n.end, n.tz))), timedNights: timed.length } : {}),
-    nights: nights.length, from: nights[0].day, to: nights.at(-1)!.day,
+    nights: nights.length, ...(all.length > nights.length ? { short: all.length - nights.length } : {}), from: nights[0].day, to: nights.at(-1)!.day,
   };
 }
 
+/** What the length alone gives. It bends: an hour short costs 20 points near the need and less further down, so 7 of 8 hours is 80 (Omar, 20 Oct),
+ * three is 19, and only no sleep at all is 0. In a straight line everything from three hours down was 0 (his phone, 30 Dec). */
+const LENGTH_BEND = Math.log(0.8) / Math.log(7 / 8);
+const forLength = (minutes: number, needMin: number) => Math.round(100 * Math.min(1, minutes / needMin) ** LENGTH_BEND);
 /** Points lost between `free` (none) and `all` (every one of `max`), in a straight line. */
 const lost = (x: number, free: number, all: number, max: number) => Math.round(Math.min(1, Math.max(0, (x - free) / (all - free))) * max);
 
 function scoreOf(n: Night, earlier: Night[], needMin: number): SleepScore {
   const off: SleepScore['off'] = [];
   const unchecked: SleepScore['unchecked'] = [];
-  const short = Math.max(0, needMin - n.minutes);
-  off.push({ why: 'short', points: Math.min(100, Math.round(short / 3)), minutes: short });
+  // the rest takes its share of what the length left, so a short night never loses more than it has
+  const length = Math.max(1, forLength(n.minutes, needMin)), share = (points: number) => Math.round((points * length) / 100);
+  off.push({ why: 'short', points: 100 - length, minutes: Math.max(0, needMin - n.minutes) });
   if (n.awakeMin === undefined) unchecked.push('awake');
-  else off.push({ why: 'awake', points: lost(n.awakeMin, 30, 90, 10), minutes: n.awakeMin });
+  else off.push({ why: 'awake', points: share(lost(n.awakeMin, 30, 90, 10)), minutes: n.awakeMin });
   const middle = (x: Timed) => clockMin((x.start + x.end) / 2, x.tz);
-  const [timed] = timedOf([n]), past = timedOf(earlier);
+  const [timed] = timedOf([n]), past = timedOf(telling(earlier));
   if (!timed || past.length < NORMAL_NIGHTS) unchecked.push('time');
   else {
     const away = Math.abs(turn(usualTime(past.map(middle)), middle(timed)));
-    off.push({ why: 'time', points: lost(away, 60, 180, 10), minutes: away });
+    off.push({ why: 'time', points: share(lost(away, 60, 180, 10)), minutes: away });
   }
   const costs = off.filter((o) => o.points > 0).sort((a, b) => b.points - a.points);
   return { day: n.day, points: Math.max(0, 100 - sum(costs.map((o) => o.points))), estimate: true, off: costs, unchecked };
@@ -439,7 +465,7 @@ export function sleepNow(records: AnyRecord[], c: HealthClock, needMin = SLEEP_N
     ...(latest ? { latest: { night: latest, ageDays: diffDays(today, latest.day) } } : {}),
     ...(known && !known.fromTimes ? { score: scoreOf(known, earlier, needMin) } : {}),
     ...(normal ? { normal } : {}),
-    nightsToNormal: moreNeeded(measured.map((n) => n.minutes)),
+    nightsToNormal: moreNeeded(measured),
     week: { nights: week.length, of: 7, from: weekFrom, to: today, ...(week.length >= WEEK_NIGHTS ? { avgMin: Math.round(sum(week) / week.length), under6h: week.filter((m) => m < 360).length } : {}) },
   };
 }

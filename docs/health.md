@@ -71,15 +71,21 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
   times of its longest sleep. When the total is longer than those times (`napsInside`), the rest was a nap or more of the night, and nothing
   says which. So such a night is only called short when the whole total is under the line, and its times never count as a
   bedtime: don't show them as one, and don't draw them.
+- **The usual night comes from the full nights only** (four hours or more): length, range, bedtime and getting up (30 Dec). The shorter ones used to be in the
+  middle, the range and the times, and only the question whether there were enough looked at full ones. The page says how many were left out (`short`).
+  When the full ones aren't in the majority, that person's usual may really be that short: then nights under four hours count too if they were most likely whole. That is, written down by hand,
+  or three hours or more, begun between six in the evening and six in the morning, and still asleep at four. One that stopped before four, or began in the morning, is more often a watch that ran out or was put on late.
+  Somebody who sleeps by day and under four hours has to type a week of it.
 - The usual night needs 7 full nights (four hours or more) from the last 60 days, and more full ones than short ones: a few pieces of nights are
   missing data, not a habit (Omar's phone, 30 Dec: "2 h 38, up at 11:45" from eight of them). When 60 days hold too few it looks half a year back. Until there is one
   nothing says "usual", and Home plans a bedtime only from the alarm and the need of eight hours. The week's average needs 3 nights of the 7. Always shown with how many nights it stands on: `nights` for the length,
   `timedNights` (often fewer) for bedtime and getting up.
 
 ### The sleep score (Aven's own estimate)
-Starts at 100. Each hour short of the need (8 hours, can be set) costs 20 points, so 7 hours gives 80 and never 100
-(Omar, 20 Oct). Up to 10 more for lying awake (from 30 to 90 minutes) and up to 10 for sleeping far from the usual time
-(from 1 to 3 hours off, needs 7 nights with times). Every lost point is named. No night, no score.
+Out of 100. Against the need (8 hours, can be set) 7 hours gives 80 and never 100 (Omar, 20 Oct), 6 gives 62, 5 gives 46, 4 gives 31, 3 gives 19 and 2 gives 10:
+the first hour costs most and it only comes to 0 without any sleep. Until 30 Dec it was 20 points an hour in a straight line, so everything from three hours down said 0.
+Up to a tenth of that goes for lying awake (from 30 to 90 minutes) and up to a tenth for sleeping far from the usual time
+(from 1 to 3 hours off, needs 7 nights with times). The page says each reason in hours, with its points behind it. Every lost point is named. No night, no score.
 Deep and REM sleep never count: watches guess them too badly. Against a sleep lab six wearables agreed only a little to
 moderately on stages (kappa 0.21 to 0.53) and saw 29 to 52% of the time awake
 ([Schyvens 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12038347/)). Total sleep is better, about 17 minutes too long on

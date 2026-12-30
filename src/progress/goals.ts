@@ -47,6 +47,7 @@ export interface GoalView {
   neededPerWeek?: number;
   /** the day it gets there at this rate; absent when that is too far off to mean anything */
   eta?: string;
+  /** the first day it was there; a weight can have moved away again since, and then `pace` isn't reached */
   reachedOn?: string;
   /** weekly goals: finished weeks that got there, of how many since it was set */
   weeksHit?: { hit: number; of: number };
@@ -157,13 +158,13 @@ function weightGoal(t: Training, base: GoalView, g: GoalPlan, asOf: string): Goa
   const byDay = new Map([...t.weights].filter(([d]) => d <= asOf));
   const last = asOf === t.today ? t.weight : [...byDay].sort((a, b) => byText(a[0], b[0])).at(-1)?.[1];
   const trend = weightTrend(byDay, asOf);
-  const j = judgeWeightGoal(g, { byDay, last, trend, today: asOf }), target = g.target!;
-  const v: GoalView = { ...base, kind: 'weight', unit: 'kg', target, ...(j.startKg !== undefined ? { start: j.startKg } : {}), ...(last ? { now: last.kg } : {}) };
+  const j = judgeWeightGoal(g, { byDay, last, trend, today: asOf }), target = g.target!, there = j.status === 'reached' && j.held;
+  const v: GoalView = { ...base, kind: 'weight', unit: 'kg', target, ...(j.startKg !== undefined ? { start: j.startKg } : {}), ...(last ? { now: last.kg } : {}), ...(j.reachedOn ? { reachedOn: j.reachedOn } : {}) };
   const pct = percentOf(j.startKg, last?.kg, target);
-  if (pct !== undefined) v.percent = j.status === 'reached' ? 100 : Math.min(99, pct);
+  if (pct !== undefined) v.percent = there ? 100 : Math.min(99, pct);
   if (trend) v.perWeek = trend.kgPerWeek;
   if (j.neededKgPerWeek !== undefined) v.neededPerWeek = j.neededKgPerWeek;
-  if (j.status === 'reached') return { ...v, reachedOn: j.reachedOn!, pace: 'reached' };
+  if (there) return { ...v, pace: 'reached' };
   if (!last) return { ...v, pace: 'cantJudge', why: 'noWeighIn' };
   if (j.startKg === undefined || j.startKg === target) return { ...v, pace: 'cantJudge', why: 'noStart' };
   if (g.by && (j.status === 'missed' || g.by < asOf)) return { ...v, pace: 'datePassed' };

@@ -109,9 +109,14 @@ function amount(g: GoalView, v: number | undefined, unit: 'kg' | 'lb', far: Dist
   if (v === undefined) return undefined;
   return g.unit === 'kg' ? `${loadText(v, unit)}${g.reps && g.kind === 'lift' ? ` × ${g.reps}` : ''}` : g.unit === 'sec' ? lengthText(v / 60) : g.unit === 'm' ? farText(v, far) : g.unit === 'reps' ? `${n0(v)} reps` : g.unit === 'sessions' ? `${n0(v)} ${L('a week', 'om ugen')}` : n1(v);
 }
+/** How it goes in a line, with the day it was reached, also when the weight has moved away again since. */
+const goalLine = (g: GoalView, today: string) => {
+  const line = paceLine(g, lang).replace(/\.$/, ''), on = g.reachedOn && dateWords(g.reachedOn, today, lang);
+  return !on ? line : g.pace === 'reached' ? `${line} ${on}` : `${line} · ${L('reached', 'nået')} ${on}`;
+};
 function goalRow(g: GoalView, unit: 'kg' | 'lb', far: DistanceUnit, today: string): RowItem {
   const at = amount(g, g.now, unit, far), target = amount(g, g.target, unit, far), dated = withItsDay(g.text, g.by, today);
-  return { key: g.id, label: dated ?? g.text, sub: [target ? `${at ?? L('now unknown', 'nu ukendt')} → ${target}` : '', paceLine(g, lang).replace(/\.$/, ''), g.by && !dated ? `${L('by', 'senest')} ${dateWords(g.by, today, lang)}` : ''].filter(Boolean).join(' · '), value: g.percent !== undefined ? `${Math.round(g.percent)} %` : undefined };
+  return { key: g.id, label: dated ?? g.text, sub: [target ? `${at ?? L('now unknown', 'nu ukendt')} → ${target}` : '', goalLine(g, today), g.by && !dated ? `${L('by', 'senest')} ${dateWords(g.by, today, lang)}` : ''].filter(Boolean).join(' · '), value: g.percent !== undefined ? `${Math.round(g.percent)} %` : undefined };
 }
 /** The sheet to make or change a goal of one kind. */
 function openGoal(t: Training, unit: 'kg' | 'lb', kind: GoalInput['kind'], card?: MemoryCard, exerciseId = card?.exerciseIds?.[0], start?: number) {
@@ -156,7 +161,7 @@ export function GoalsPage() {
   const act = (id: string, f: (live: Training, card: MemoryCard) => ReturnType<typeof removeGoal>) => saveOrSay((c) => { const live = training(c), card = live.records.find((r): r is MemoryCard => r.id === id && r.kind === 'memory' && !r.deleted); return card ? f(live, card) : { ok: false, why: 'missing' }; });
   return (
     <Screen title={L('Goals', 'Mål')} back>
-      <Rows empty={L('No goals yet.', 'Ingen mål endnu.')} items={open.map((g) => ({ ...goalRow(g, d.unit, distanceUnit(d.records), d.today), onPress: () => { const card = cards.find((c) => c.id === g.id)!; openMenu({ title: g.text, note: paceLine(g, lang), items: [
+      <Rows empty={L('No goals yet.', 'Ingen mål endnu.')} items={open.map((g) => ({ ...goalRow(g, d.unit, distanceUnit(d.records), d.today), onPress: () => { const card = cards.find((c) => c.id === g.id)!; openMenu({ title: g.text, note: goalLine(g, d.today), items: [
         { label: L('Change it', 'Skift det'), stays: true, onPress: () => openGoal(t, d.unit, g.kind, card) },
         { label: L('It’s done', 'Det er nået'), onPress: () => act(g.id, (l, c) => endGoal(l, c, 'done', `${L('Reached:', 'Nået:')} ${g.text}`)) },
         { label: L('Let it go', 'Drop det'), onPress: () => act(g.id, (l, c) => endGoal(l, c, 'dropped', `${L('Let go:', 'Droppet:')} ${g.text}`)) },
