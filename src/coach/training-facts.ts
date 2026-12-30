@@ -4,6 +4,7 @@
  */
 import { knownNights, saidNight } from '../health/sleep';
 import type { Activity, AnyRecord, CustomExercise, HealthDay, Plan, Routine, Session, SetPlan, SetDone, Sleep, WorkSet, Slot } from '../engine/model';
+import { oncePractice } from '../engine/log';
 import { openDrafts, setsOf, shownNumber, sessionDay } from '../engine/workout';
 import { CATALOG_BY_ID } from '../engine/data/exercises';
 import { addDays, dayKeyAt, diffDays, wallClock, weekdayOf } from '../engine/time';
@@ -340,7 +341,7 @@ export function trainingFacts(records: AnyRecord[], o: TrainingWindow): Training
   const weeks = [0, 0, 0, 0];
   for (const d of recent.values()) { const back = Math.floor(diffDays(today, d) / 7); if (back < 4) weeks[3 - back]++; }
 
-  const recordedActivities = live<Activity>(records, 'activity').filter((a) => {
+  const recordedActivities = oncePractice(live<Activity>(records, 'activity'), dayOf).filter((a) => {
     const d = dayOf(a);
     return d <= today && diffDays(today, d) < 7 && (a.startAt ?? a.at) <= o.now;
   }).map((a) => ({ day: dayOf(a), name: a.name ?? a.type, minutes: a.durationSec === undefined ? undefined : Math.round(a.durationSec / 6) / 10, intensity: a.intensity }))

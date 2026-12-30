@@ -73,10 +73,10 @@ describe('bring in any backup file (the phone app\'s one button)', () => {
   it('refuses anything else in plain words, and changes nothing', async () => {
     const e = await eng();
     for (const [text, says] of [
-      ['not json', /damaged or cut off/],
+      ['not json', /damaged, or only part of it/],
       ['{"hello":1}', /not an Aven 2 backup/],
       [JSON.stringify({ app: 'aven', v: 7, data: {} }), /v7/],
-      [oldBackupText().slice(0, 300), /damaged or cut off/],
+      [oldBackupText().slice(0, 300), /damaged, or only part of it/],
     ] as const) {
       const plan = await readBackupFile(e, text, o);
       expect(plan.ok).toBe(false);
@@ -93,7 +93,7 @@ describe('bring in any backup file (the phone app\'s one button)', () => {
     (b.records[0] as { ml?: number }).ml = 9999;
     const plan = await readBackupFile(await eng(), JSON.stringify(b), o);
     expect(plan.ok).toBe(false);
-    expect(plan.lines[0]).toMatch(/checksum/);
+    expect(plan.lines[0]).toBe('Something in this file changed after it was saved, so Aven can\'t trust what it says. Try another backup. Nothing was changed.');
   });
 
   it('a backup without its date still opens, saying the time is unknown (Codex: the preview threw)', async () => {

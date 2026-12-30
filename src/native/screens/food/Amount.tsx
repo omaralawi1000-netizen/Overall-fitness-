@@ -43,7 +43,7 @@ export function Amount({ food, initial, meal: firstMeal, mode, pickLabel = 'Add 
     <View style={{ flex: 1 }}>
     <Scrolls>{(moves) => <ScrollView {...moves} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={styles.badgeRow}>
-        <Text style={[styles.badge, { color: ink.soft }]}>{sourceBadge(food)}{typical ? ' · typical values' : ''}</Text>
+        <Text style={[styles.badge, { color: ink.soft }]}>{sourceBadge(food, typical)}</Text>
         {onEdit ? <Press label="Edit your food" onPress={() => onEdit(qty, meal)}><Text style={[styles.badge, styles.edit, { color: ink.ink }]}>Edit</Text></Press> : null}
       </View>
       <Text style={[styles.name, { color: ink.ink }]}>{foodName(food, APP_LANG)}</Text>

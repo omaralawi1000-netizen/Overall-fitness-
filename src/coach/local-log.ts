@@ -19,6 +19,8 @@ import { parseFood, splitSegments, type FoodRow, type Quantity } from '../engine
 import { readSport } from '../engine/parse/sport';
 import { longhand, mergeDecimals, mergeNumberWords, NUMBER_WORDS, tokens } from '../engine/parse/words';
 import { dayKeyAt, diffDays, wallClock } from '../engine/time';
+import { momentOn } from '../engine/when';
+import { LATE_NIGHT_MIN, nightOn } from '../health/sleep';
 import { differs, pickOf, scale, measure, mlOf, mlPerGram, type FoodPick } from '../food/log';
 import { foodById, plainName } from '../food/library';
 import { usualAmounts, usualFoods } from '../food/recent';
@@ -502,30 +504,45 @@ const SLEPT = "(?:(?:i|jeg|i['’]ve|we)\\s+)?(?:(?:have|har|only|just|kun|lige|
 const HOURS = new RegExp(`^${SLEPT}(?:(slept|sov|sovet|got|fik|fået|had|havde)${HOW_WELL}[\\s,]+(?:(?:for|i|kun|only|just|about|around|like|maybe|måske|omkring|cirka|ca\\.?)\\s+)*)?(\\d{1,2}(?:[.,]\\d{1,2})?)(\\s+(?:and a half|og en halv))?\\s*(?:h|hrs?|hours?|timers?|time)(?:\\s*(?:and\\s+|og\\s+)?(\\d{1,2})\\s*(?:m|mins?|minutes?|minut(?:ter)?)?)?(\\s+(?:of\\s+)?(?:sleep|søvn))?$`, 'iu');
 const CLOCK = "(?:kl\\.?\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)?";
 const FROM_TO = new RegExp(`^${SLEPT}(?:(?:slept|sov|sovet)${HOW_WELL}\\s+(?:(?:from|fra)\\s+)?${CLOCK}\\s*(?:to|til|till|until|-|–)\\s*${CLOCK}|(?:went to (?:bed|sleep)|fell asleep|gik i seng|faldt i søvn)\\s+(?:(?:at|around|omkring|cirka)\\s+)*${CLOCK}[\\s,]+(?:(?:and|og)\\s+)?(?:(?:i|jeg)\\s+)?(?:woke(?: up)?|got up|vågnede|stod op)\\s+(?:(?:at|around|omkring|cirka)\\s+)*${CLOCK})$`, 'iu');
-const LAST_NIGHT = whole('last night|tonight|i nat');
+const LAST_NIGHT = whole('last night|tonight|i nat'), THIS_MORNING = whole('(?:early |late )?this morning|(?:tidligt |sent )?i morges');
 /** A line about a night's sleep and nothing else. */
 function night(c: LocalContext, text: string): ModelReply | undefined {
   // to a question of the Coach's own it can be the answer; the phone's questions were read before this (OnePlus, 28 Dec)
   if (text.length > 80 || text.includes('?') || (!c.noKey && mayAnswer(c.talk, text))) return;
   const said = mergeDecimals(mergeNumberWords(text.normalize('NFKC').trim().split(/\s+/)).join(' ')).replace(FILLER, ' ').replace(START, '').replace(/[.!\s]+$/u, ''), t = said.replace(LAST_NIGHT, ' ').replace(/\s+/gu, ' ').trim();
-  const h = HOURS.exec(t), span = FROM_TO.exec(t), hour = wallClock(c.now, c.tz).h, morning = hour < 12;
-  let minutes = 0;
+  // the Coach can't be asked without a key, so "from 7:12 to 10:03 this morning" is worked out here too (OnePlus, 30 Dec)
+  const early = c.noKey && THIS_MORNING.test(t), clock = wallClock(c.now, c.tz), hour = clock.h, morning = hour < 12;
+  const bare = early ? t.replace(THIS_MORNING, ' ').replace(/\s+/gu, ' ').trim() : t, h = HOURS.exec(bare), span = FROM_TO.exec(bare);
+  let minutes = 0, times: { asleep: number; up: number } | undefined, late = false;
   if (h && (h[5] || /slept|sov/iu.test(h[1] ?? '') || (h[1] && morning))) minutes = Math.round(Number(h[2].replace(',', '.')) * 60) + (h[3] ? 30 : 0) + Number(h[4] ?? 0);
   else if (span) {
     const [h1, m1, half1, h2, m2, half2] = span[1] ? span.slice(1, 7) : span.slice(7, 13);
     const at = (x: string, m: string | undefined, half?: string) => (Number(x) % (half ? 12 : 24) + (half?.toLowerCase() === 'pm' ? 12 : 0)) * 60 + Number(m ?? 0);
     const from = at(h1, m1, half1), to = at(h2, m2, half2);
+    // begun after six and over by now: this morning, said or not, as long as the evening's seven o'clock isn't here yet
+    const now = hour * 60 + clock.min, today = from >= 360 && from < 720 && to > from && to <= now;
+    late = c.noKey && today && (early || now < from + 720);
+    if (early && to > now) return;
     // "from 13 to 17" is a nap: the night stays what it was, and the Coach puts it beside it
-    if (from >= 600 && to > from) return;
+    if (from >= 600 && to > from && !late) return;
     // "11 to 7" is the evening: nobody sleeps 20 hours
     minutes = (to - from + 2880) % 1440;
     if (minutes > 840) minutes -= 720;
+    times = { asleep: (to - minutes + 1440) % 1440, up: to };
   }
   // a night and never a nap: said in the morning or as last night, or as long as only a night is. "Only got 5 hours of sleep" is a
   // short night, whatever the hour (OnePlus, 27 Dec); three hours in the afternoon can be a nap, and so can four beside a night that is there, so those are asked. The rest is the Coach's
-  if (!(minutes >= 60 && minutes <= 840) || /(?<!\p{L})(?:nap|napped|lur|power ?nap)(?!\p{L})/iu.test(text)) return;
-  const slept: Act = { how: 'do', name: 'log_sleep', minutes, day: c.today }, known = c.e.allRecords().some((r) => r.kind === 'sleep' && !r.deleted && r.day === c.today);
-  const sure = minutes >= 180 && (morning || LAST_NIGHT.test(said) || (!known && minutes >= (span ? 300 : 240)));
+  if (!(minutes >= (late ? 10 : 60) && minutes <= 840) || /(?<!\p{L})(?:nap|napped|lur|power ?nap)(?!\p{L})/iu.test(text)) return;
+  const slept: Act = { how: 'do', name: 'log_sleep', minutes, day: c.today, ...(times ? { times } : {}) };
+  if (late) {
+    // slept on after a whole night, or too short to be one: beside the night, like the watch's own (src/health/sleep.ts)
+    const got = nightOn(c.e.allRecords(), c.today, c), before = got?.state === 'known' ? got.night : undefined, begun = momentOn(c.today, { h: Math.floor(times!.asleep / 60), min: times!.asleep % 60 }, c.tz);
+    if (before ? before.end !== undefined && before.end <= begun : minutes < LATE_NIGHT_MIN) return done(c, [{ how: 'do', name: 'log_sleep', minutes, napMin: minutes, day: c.today }]);
+    // the same sleep as the watch saw goes by what they say; one written without its times can be this one or another
+    if (!before || before.start !== undefined) return done(c, [slept]);
+  }
+  const known = c.e.allRecords().some((r) => r.kind === 'sleep' && !r.deleted && r.day === c.today);
+  const sure = minutes >= 180 && (morning || (early && (!!span || !known)) || LAST_NIGHT.test(said) || (!known && minutes >= (span ? 300 : 240)));
   if (sure) return done(c, [slept]);
   const long = `${Math.floor(minutes / 60)} ${c.lang === 'da' ? 't' : 'h'}${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
   return c.noKey ? say(c, `Was that last night? Then I’ll save ${long} of sleep.`, `Var det i nat? Så gemmer jeg ${long} søvn.`, [{ ...slept, how: 'offer' }]) : undefined;

@@ -66,3 +66,6 @@ export function heldWords(records: readonly AnyRecord[], lang: 'en' | 'da'): str
   ];
   return [all.slice(0, -1).join(', '), ...all.slice(-1)].filter(Boolean).join(da ? ' og ' : ' and ');
 }
+
+/** A goal for water in millilitres. Old Aven's box said ml and took anything, so 2 or 2.5 in it means litres: nobody aims for 2 ml a day (Omar's file, 30 Dec). */
+export const waterGoalMl = (n: number): number => (n > 0 && n <= 10 ? Math.round(n * 1000) : n);

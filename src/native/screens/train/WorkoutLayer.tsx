@@ -184,14 +184,13 @@ export function WorkoutLayer() {
       scheduleOnRN(landed, end);
     },
   };
-  // the sheet's header and the pill are pulled the same way
-  const pan = usePanGesture(grip), pillPan = usePanGesture(grip);
-  // Small, the sheet must stop at the tab bar's top edge. Its clipping frame rises by the tab bar's height as the sheet
-  // comes down (and the sheet moves the same amount the other way), so the cut-off line travels with transforms only.
-  const lift = (v: number) => { 'worklet'; return bottomInset * interpolate(v, [0, small], [0, 1], Extrapolation.CLAMP); };
-  const frame = useAnimatedStyle(() => ({ transform: [{ translateY: -lift(y.value) }] }));
   const { tab, stack } = useNav();
   const inPill = usePageDraws() && tab === 'home' && !stack.length;
+  // the sheet's header and the pill are pulled the same way. Where the page draws the pill, this one takes no finger at all:
+  // the gesture library hands a drag its touches even when what lies in it lets them through (pointerEvents), so a swipe up
+  // for the widgets that began on the running workout opened the workout (OnePlus, 30 Dec)
+  const pillGrip = Object.assign({}, grip, { enabled: !inPill && !expanded });   // (the worklets compiler can't read a spread in a gesture's settings)
+  const pan = usePanGesture(grip), pillPan = usePanGesture(pillGrip);
   const pill = useSharedValue(inPill ? 1 : 0);
   useEffect(() => { pill.value = withTiming(inPill ? 1 : 0, { duration: inPill ? 160 : 110 }); }, [inPill, pill]);
   /** 1 when it is folded away, 0 from a good quarter of the way up; the summary leaves whole */
@@ -199,7 +198,9 @@ export function WorkoutLayer() {
   const folded = (v: number) => { 'worklet'; return interpolate(v, [small * 0.72, small], [0, 1], Extrapolation.CLAMP); };
   const sheet = useAnimatedStyle(() => ({
     opacity: done ? 1 : 1 - folded(y.value),
-    transform: [{ translateY: y.value + lift(y.value) }],
+    // whole down to the screen's edge all the way: held above the tab bar it was cut off in a straight line while a finger drew it
+    // down (OnePlus, 30 Dec). It has faded away before it rests, and never leaves the bottom edge upwards
+    transform: [{ translateY: Math.max(0, y.value) }],
     borderRadius: interpolate(y.value, [0, 60], [0, R.sheet], Extrapolation.CLAMP),
   }), [done, small]);
   // the pill comes as the sheet goes, on one value, and moves with it; on the home the page draws its own
@@ -400,8 +401,7 @@ export function WorkoutLayer() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.scrim }, room]} pointerEvents="none" />
-      <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, frame]} pointerEvents="box-none">
-      <Animated.View pointerEvents={inPill && !expanded ? 'none' : 'auto'} importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
+      <Animated.View pointerEvents={expanded ? 'auto' : 'none'} importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
         style={[s.sheet, { height: H, backgroundColor: bar.bar.fill, boxShadow: `${bar.bar.edge}, ${bar.bar.shadow}` }, sheet]}>
         <Animated.View style={[StyleSheet.absoluteFill, picture]} pointerEvents="none">
         <Backdrop look={look} />
@@ -540,7 +540,6 @@ export function WorkoutLayer() {
             </Menu>
           </Animated.View>
         ) : null}
-      </Animated.View>
       </Animated.View>
       {session && !finished && (
         <GestureDetector gesture={pillPan}>

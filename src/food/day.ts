@@ -194,15 +194,10 @@ export function preview(food: Food, q: Quantity): { nutrients: Nutrients; grams?
   return { nutrients: scale(food.per100, m.basisAmount), ...(m.grams !== undefined ? { grams: m.grams } : {}), ...(m.ml !== undefined ? { ml: m.ml } : {}) };
 }
 
-/** A short note of where a food's numbers come from. */
-export function sourceBadge(f: Food): string {
-  switch (f.source) {
-    case 'official': return 'DTU';
-    case 'product': return f.brand ?? 'Product';
-    case 'own': return 'Your food';
-    case 'recipe': return 'Your recipe';
-    default: return 'Typical values';
-  }
+/** A short note of where a food's numbers come from. `typical`: they, or the portion, are usual ones; said once. */
+export function sourceBadge(f: Food, typical?: boolean): string {
+  const from = { official: 'DTU', product: f.brand ?? 'Product', own: 'Your food', recipe: 'Your recipe', approx: undefined }[f.source];
+  return from ? `${from}${typical ? ' · typical values' : ''}` : 'Typical values';
 }
 
 export const todayKey = (now: number, tz: string, records: AnyRecord[]) => dayKeyAt(now, tz, settingsOf(records)?.dayStartHour ?? 0);

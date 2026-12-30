@@ -169,8 +169,21 @@ describe('your normal', () => {
     expect(now([...before(4, '03:00', '11:40'), ...before(4, '04:00', '12:20', 5)]).normal!.wake).toBe(12 * 60);
   });
 
-  it('leaves out nights older than 60 days', () => {
-    expect(now(before(7, '23:00', '07:00', 58)).nightsToNormal).toBe(4);
+  it('takes the last 60 days, and looks half a year back only when they hold too few', () => {
+    expect(now([...before(7, '23:00', '07:00'), ...before(30, '03:00', '12:00', 61)]).normal).toMatchObject({ nights: 7, wake: 7 * 60 });
+    expect(now(before(7, '23:00', '07:00', 58)).normal).toMatchObject({ nights: 7 });
+    expect(now(before(7, '23:00', '07:00', 178)).nightsToNormal).toBe(4);
+  });
+
+  it('a few pieces of nights are no usual night (Omar’s Samsung, 30 Dec: 2 h 38 from eight of them)', () => {
+    const pieces = [...before(4, '07:20', '10:00'), ...before(4, '09:00', '11:45', 5)];
+    expect(now(pieces)).not.toHaveProperty('normal');
+    expect(now(pieces).nightsToNormal).toBe(9);
+    expect(now(pieces).week.nights).toBe(6);
+    // the months before on the old phone say what is usual, and the pieces hardly move it
+    expect(now([...pieces, ...before(40, '23:30', '07:00', 70)]).normal).toMatchObject({ minutes: 450, nights: 48 });
+    // seven whole nights are enough beside a few short ones
+    expect(now([...before(3, '07:20', '10:00'), ...before(7, '23:30', '07:00', 4)]).normal).toMatchObject({ minutes: 450 });
   });
 });
 
@@ -313,8 +326,16 @@ describe('nights that are easy to get wrong', () => {
     expect(now([said, night(TODAY, '23:00', '01:10')]).lastNight).toMatchObject(own);
     // two sources that disagree are settled by it
     expect(now([said, night(TODAY, '23:00', '07:00'), { ...night(TODAY, '23:00', '05:00'), id: 'other' }]).lastNight).toEqual(own);
-    // within half an hour it is the same night: their length, with everything the watch knows about it
-    expect(now([said, night(TODAY, '23:00', '06:45', { awakeMin: 10 })]).lastNight).toMatchObject({ state: 'known', night: { minutes: 480, own: true, awakeMin: 10, end: at(TODAY, '06:45') } });
+    // within half an hour it is the same night: their length, with everything the watch knows about it that fits it
+    expect(now([said, night(TODAY, '23:00', '07:15', { awakeMin: 10 })]).lastNight).toMatchObject({ state: 'known', night: { minutes: 480, own: true, awakeMin: 10, end: at(TODAY, '07:15') } });
+    // no eight hours lie between 23:00 and 06:45; and between 23:00 and 07:05 there is no room for ten minutes awake (OnePlus, 30 Dec)
+    expect(now([said, night(TODAY, '23:00', '06:45', { awakeMin: 10, avgHr: 52, deepMin: 80 })]).lastNight).toEqual({ state: 'known', night: { ...own.night, avgHr: 52, stages: { deep: 80 } } });
+    const tight = now([said, night(TODAY, '23:00', '07:05', { awakeMin: 10 })]).lastNight;
+    expect(tight).toMatchObject({ night: { minutes: 480, end: at(TODAY, '07:05') } });
+    expect(tight).not.toHaveProperty('night.awakeMin');
+    // times they told themselves are the ones shown, also beside a watch that saw it a little later
+    const told = healthDay(TODAY, { sleepMin: 480, sleepSaid: true, sleepStart: at('2026-12-09', '23:00'), sleepEnd: at(TODAY, '07:00') });
+    expect(now([told, night(TODAY, '23:20', '07:40')]).lastNight).toMatchObject({ night: { minutes: 480, start: at('2026-12-09', '23:00'), end: at(TODAY, '07:00') } });
   });
 
   it('two and a half hours is a night when somebody says it was, inside the times old Aven had and without its stages', () => {

@@ -8,7 +8,7 @@ import { epley, exerciseInfo, countable, type ExerciseInfo } from '../engine/tra
 import type { Activity, ActivityType, AnyRecord, Bodyweight, Session, SetDone, Slot, WorkSet } from '../engine/model';
 import { addDays, dayKeyAt, startOfWeek } from '../engine/time';
 import { recordedWeighIns, trustedWeights } from '../engine/bodyweight';
-import { byWatch, lightOnly, practicesOf } from '../engine/log';
+import { byWatch, lightOnly, practiceSec, practicesOf } from '../engine/log';
 import { kindOf } from '../engine/parse/sport';
 import { sessionDay, trainedSec } from '../engine/workout';
 import { settingsOf, type Trust } from '../food/day';
@@ -155,17 +155,7 @@ function readWorkouts(records: AnyRecord[], dayStart: number, info: (id: string)
   }).sort((a, b) => byText(a.day, b.day) || a.at - b.at || byText(a.id, b.id));
 }
 
-/** Minutes covered by the records that have a start, or the longest one said, whichever is more. */
-function practiceMinutes(group: Activity[]): Count {
-  let covered = 0, end = -Infinity;
-  for (const a of group.filter((x) => x.startAt !== undefined).sort((x, y) => x.startAt! - y.startAt!)) {
-    const stop = a.startAt! + (a.durationSec ?? 0) * 1000;
-    covered += Math.max(0, stop - Math.max(a.startAt!, end));
-    end = Math.max(end, stop);
-  }
-  const sec = Math.max(covered / 1000, ...group.map((a) => a.durationSec ?? 0));
-  return count(Math.round(sec / 60), sec > 0 ? 'whole' : 'unknown');
-}
+const practiceMinutes = (group: Activity[]): Count => { const sec = practiceSec(group); return count(Math.round(sec / 60), sec > 0 ? 'whole' : 'unknown'); };
 
 function readPractices(records: AnyRecord[], o: { dayStart: number; today: string; now: number }, workouts: Session[]): Practice[] {
   const byDay = new Map<string, Activity[]>();
@@ -183,7 +173,7 @@ function readPractices(records: AnyRecord[], o: { dayStart: number; today: strin
   const out: Practice[] = [];
   for (const [day, list] of byDay) {
     for (const g of practicesOf(list)) {
-      const startAt = g.find((a) => a.startAt !== undefined)?.startAt, name = g.find((a) => a.name)?.name;
+      const starts = g.flatMap((a) => a.startAt ?? []), startAt = starts.length ? Math.min(...starts) : undefined, name = g.find((a) => a.name)?.name;
       const training = !EASY.includes(g[0].type) && !lightOnly(g);
       const after = training && g.every(inGym) ? timed.find((w) => startAt! >= w.startedAt! && startAt! - w.endedAt! <= AFTER_MS) : undefined;
       out.push({ ids: g.map((a) => a.id), type: kindOf(g[0]), ...(name ? { name } : {}), day, ...(startAt !== undefined ? { startAt } : {}), minutes: practiceMinutes(g), sport: training && !after, ...(after ? { partOf: after.id } : {}) });

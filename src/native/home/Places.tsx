@@ -32,7 +32,7 @@ export type Said =
   | { type: 'at'; i: number }
   | { type: 'layer'; layer: PageLayer }
   | { type: 'press'; press: Press; at: MomentKey }
-  | { type: 'tab'; tab: 'train' | 'food' | 'health' }
+  | { type: 'tab'; tab: 'home' | 'train' | 'food' | 'health' }
   | { type: 'coach' } | { type: 'you' }
   /** he touched the sentence the Coach wrote; the new home only */
   | { type: 'said' }

@@ -88,6 +88,10 @@ export interface SleepNow {
 export const SLEEP_NEED_MIN = 480;
 const NORMAL_NIGHTS = 7;
 const NORMAL_DAYS = 60;
+/** Too few whole nights in those (a watch on the charger, another phone): look this far back before giving up. */
+const NORMAL_DAYS_FAR = 180;
+/** Shorter is a night, but no measure of what somebody usually sleeps: eight pieces made "your usual night" 2 h 38 (Omar's Samsung, 30 Dec). */
+const FULL_NIGHT_MIN = 240;
 const WEEK_NIGHTS = 3;
 /** Less than this in one night is more often a watch that stopped than a night that short. */
 const WHOLE_NIGHT_MIN = 180;
@@ -96,7 +100,7 @@ const SAME_NIGHT_GAP = 120;
 /** A night this short goes on in the next piece, up to five hours later: three hours, up half the night, three more. */
 const SPLIT_UNDER = 300, SPLIT_GAP = 300;
 /** Begun in the morning with no night before it, this much is a late night and not a nap (Omar's Samsung, 30 Dec: 07:12 to 10:03, and 06:23 to 08:40 on 25 Dec). */
-const LATE_NIGHT_MIN = 90;
+export const LATE_NIGHT_MIN = 90;
 /** Two sources further apart than this disagree. */
 const AGREE_WITHIN = 30;
 export const SAMSUNG_HEALTH = 'com.sec.android.app.shealth';
@@ -256,11 +260,13 @@ function asSaid(h: HealthDay, got: LastNight | undefined, c: HealthClock): LastN
   const seen = got?.state === 'known' ? got.night : undefined;
   const napSeen = seen?.napMin ?? (got?.state === 'missing' || got?.state === 'partial' ? got.napMin : undefined) ?? 0, nap = Math.max(h.napOwnMin ?? 0, napSeen);
   if (saidNight(h)) {
-    const start = seen ? seen.start : h.sleepStart, end = seen ? seen.end : h.sleepEnd;
-    const fits = start !== undefined && end !== undefined && !seen?.napsInside && end <= c.now && h.sleepMin! <= (end - start) / MIN + AGREE_WITHIN;
-    const same = fits && seen && Math.abs(h.sleepMin! - (seen.minutes - napSeen)) <= AGREE_WITHIN;
-    return { state: 'known', night: { day: h.day!, tz: seen?.tz ?? h.tz ?? c.tz, minutes: h.sleepMin! + nap, ...(fits ? { start, end } : {}),
-      ...(same && seen.awakeMin !== undefined ? { awakeMin: seen.awakeMin } : {}), ...(same && seen.stages ? { stages: seen.stages } : {}), ...(same && seen.stageList ? { stageList: seen.stageList } : {}),
+    const long = (w: { start: number; end: number }) => Math.round((w.end - w.start) / MIN), pair = (start?: number, end?: number) => (start !== undefined && end !== undefined && end <= c.now ? { start, end } : undefined);
+    const watch = seen && !seen.napsInside ? pair(seen.start, seen.end) : undefined, own = pair(h.sleepStart, h.sleepEnd);
+    // the times they told themselves, else the watch's, and none that the length can't lie inside: "3 h 10 min, 07:12 to 10:03" (OnePlus, 30 Dec)
+    const times = [own && long(own) === h.sleepMin ? own : undefined, watch, seen?.napsInside ? undefined : own].find((w) => w && h.sleepMin! <= long(w));
+    const fits = !!watch && h.sleepMin! <= long(watch) + AGREE_WITHIN, same = fits && seen && Math.abs(h.sleepMin! - (seen.minutes - napSeen)) <= AGREE_WITHIN;
+    return { state: 'known', night: { day: h.day!, tz: seen?.tz ?? h.tz ?? c.tz, minutes: h.sleepMin! + nap, ...times,
+      ...(same && times && seen.awakeMin !== undefined && h.sleepMin! + seen.awakeMin <= long(times) ? { awakeMin: seen.awakeMin } : {}), ...(same && seen.stages ? { stages: seen.stages } : {}), ...(same && seen.stageList ? { stageList: seen.stageList } : {}),
       ...(fits && seen?.avgHr !== undefined ? { avgHr: seen.avgHr } : {}), ...(nap ? { napMin: nap } : {}), own: true } };
   }
   if (!h.napOwnMin) return got;
@@ -342,9 +348,14 @@ function usualTime(times: number[]): number {
 type Timed = Night & { start: number; end: number };
 const timedOf = (nights: Night[]) => nights.filter((n): n is Timed => n.start !== undefined && n.end !== undefined && !n.napsInside);
 
+/** How many more full nights until there is a usual one: seven of them, and more of them than of the short ones. */
+function moreNeeded(mins: number[]): number {
+  const full = mins.filter((m) => m >= FULL_NIGHT_MIN).length;
+  return Math.max(0, NORMAL_NIGHTS - full, mins.length - 2 * full + 1);
+}
 function normalOf(nights: Night[]): SleepNormal | undefined {
-  if (nights.length < NORMAL_NIGHTS) return undefined;
   const mins = nights.map((n) => n.minutes);
+  if (moreNeeded(mins)) return undefined;
   const timed = timedOf(nights);
   return {
     minutes: Math.round(quantile(mins, 0.5)), low: Math.round(quantile(mins, 0.25)), high: Math.round(quantile(mins, 0.75)),
@@ -412,8 +423,9 @@ export function sleepNow(records: AnyRecord[], c: HealthClock, needMin = SLEEP_N
   const { today, days } = sleepDays(records, c, NORMAL_DAYS);
   const weekFrom = addDays(today, -6);
   const earlier = nightsIn(days, '', addDays(today, -1));
-  const measured = earlier.filter((n) => !n.fromTimes);
-  const normal = normalOf(measured);
+  const timed = (ns: Night[]) => ns.filter((n) => !n.fromTimes);
+  let measured = timed(earlier), normal = normalOf(measured);
+  if (!normal) { measured = timed(nightsIn(sleepDays(records, c, NORMAL_DAYS_FAR).days, '', addDays(today, -1))); normal = normalOf(measured); }
 
   let lastNight = days.get(today) ?? { state: 'missing' as const };
   if (lastNight.state === 'missing' && dayKeyAt(c.now, c.tz) === today) {
@@ -427,7 +439,7 @@ export function sleepNow(records: AnyRecord[], c: HealthClock, needMin = SLEEP_N
     ...(latest ? { latest: { night: latest, ageDays: diffDays(today, latest.day) } } : {}),
     ...(known && !known.fromTimes ? { score: scoreOf(known, earlier, needMin) } : {}),
     ...(normal ? { normal } : {}),
-    nightsToNormal: Math.max(0, NORMAL_NIGHTS - measured.length),
+    nightsToNormal: moreNeeded(measured.map((n) => n.minutes)),
     week: { nights: week.length, of: 7, from: weekFrom, to: today, ...(week.length >= WEEK_NIGHTS ? { avgMin: Math.round(sum(week) / week.length), under6h: week.filter((m) => m < 360).length } : {}) },
   };
 }

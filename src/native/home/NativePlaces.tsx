@@ -13,7 +13,7 @@ import { HomeView, isOn, turn, type HomeSays, type HomeViewRef, type Read } from
 import { SIZE } from '../ui/theme';
 import { Places, type PlacesHandle, type PlacesProps } from './Places';
 
-const TABS = { tab1: 'train', tab2: 'food', tab3: 'health' } as const;
+const TABS = { tab0: 'home', tab1: 'train', tab2: 'food', tab3: 'health' } as const;
 
 const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces({ onSay, onFail }, ref) {
   const view = useRef<HomeViewRef>(null);

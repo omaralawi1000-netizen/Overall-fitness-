@@ -72,7 +72,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     noPast = gl.genTexture(); gl.bindTexture(Gl.TEX_ARRAY, noPast); gl.texStorage3D(Gl.TEX_ARRAY, 1, Gl.R8, 4, 4, 1); load.params(Gl.TEX_ARRAY, Gl.NEAREST, Gl.NEAREST, Gl.CLAMP, Gl.CLAMP)
     gl.pixelStorei(Gl.UNPACK_ALIGNMENT, 4)
     u.i("uZero", 0); u.f("uOAspect", 1f); u.f("uOHz", 0.45f); u.f("uFly", 0f); u.f("uNight", 0f); u.f("uWho", 0f); u.fv("uBS", 4, bs); u.fv("uBSC", 4, bsc)
-    Flight.none(u); u.i("uBk", 5)
+    Flight.none(u); u.i("uBk", BANKS)
     u.f("uFree", 0f, 0f, 0f, 0f); u.f("uInkE", -1e5f, 1f); u.f("uAirN", 0f); u.f("uNumS", 1f); u.f("uNear", 0f, 0f); u.f("uPuff", 0f); u.f("uHk", 1f, 1f, 1f, 1f); u.f("uHq", 1f, 1f, 1f, 1f)
     u.fv("uTk2", 4, FloatArray(8)); u.fv("uTrk", 4, look.wood.flatMap { it.toList() }.toFloatArray())
     load.load("sky_overcast.jpg", PictureLoader.Kind.SKY) { overcast = it }; load.load("sky_mw_eq.jpg", PictureLoader.Kind.LINEAR) { milky = it }
@@ -151,7 +151,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     val pr = program(t.place, t.codeClouds); if (!finish.ready(parallel) || !pr.ready(parallel)) return false
     val dt = clamp(((now - lastNow) / 1000).toFloat(), 0f, 0.1f); lastNow = now; input.tell(u)
     live(dt, now, input); light(dt, input); place(t)
-    if (f != null) { flew = true; lamp(from.place, from.aspect, sunA); lamp(f.to, to?.aspect ?: LAND_ASPECT, sunB); if (f.tell(u, look, w, h, input.mir[0] / h, sun.el, sunA, sunB)) { gl.activeTexture(5); gl.bindTexture(Gl.TEX_ARRAY, banks) } } else if (flew) { flew = false; Flight.none(u); rest = now }
+    if (f != null) { flew = true; lamp(from.place, from.aspect, sunA); lamp(f.to, to?.aspect ?: LAND_ASPECT, sunB); if (f.tell(u, look, w, h, input.mir[0] / h, sun.el, sunA, sunB)) { gl.activeTexture(BANKS); gl.bindTexture(Gl.TEX_ARRAY, banks) } } else if (flew) { flew = false; Flight.none(u); rest = now }
     draw(t, pr, input, target, f, old)
     shown = t.place.index; if (!drew) { drew = true; tidy() }
     if (rest > 0 && now - rest > 1200 && !input.moving) { rest = 0.0; if (next == shown) { next = -1; all = false; nextReady = false }; tidy() }   // arrived: the place he came from is let go
@@ -283,6 +283,8 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   val elevation get() = sun.el
 
   private companion object {
+    /** The clouds of a trip have a picture place of their own. On number 5 they shared it with the sky's colours, which end at their edge, and a phone's chip then let the clouds end there too. */
+    const val BANKS = 16
     // city windows on a clock: all on from 19:00 to 22:30, a fifth at four in the morning
     val WIN_H = floatArrayOf(0f, 1f, 4f, 6.5f, 8f, 17f, 19f, 22.5f, 24f); val WIN_V = floatArrayOf(0.5f, 0.35f, 0.2f, 0.45f, 0.6f, 0.85f, 1f, 1f, 0.5f)
     // the film grade by the sun's height: day, dusk, blue hour, none at night

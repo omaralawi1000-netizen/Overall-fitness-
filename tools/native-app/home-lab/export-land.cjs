@@ -20,6 +20,8 @@ let land = swap(frag, '\nvoid main() {\n  vec2 fc = gl_FragCoord.xy;\n', '\n#ifd
 land = swap(land, ', bar = false;\n  if (nearG) {\n', ', bar = false;\n#ifdef FROST\n  nearG = false; gD = -1e4; gP = gAl = gCv = 1.0;\n#endif\n  if (nearG) {\n');
 // no number in it (glass never shows it), and hardly any grain: that comes on at the screen's own pixels, with the glass
 land = swap(land, '\n  float nA = numL(sN, 0.0);\n', '\n#ifdef FROST\n  float nA = 0.0;\n#else\n  float nA = numL(sN, 0.0);\n#endif\n');
+// the clouds of a trip go round in a circle: said here too, because the OnePlus's chip drew their edge out into flat streaks instead (30 Dec)
+land = swap(land, 'vec3(x * B.x + A.w, ', 'vec3(fract(x * B.x + A.w), ');
 land = swap(land, ' * (3.0 / 255.0);', ' * GRIT;'); land = swap(land, '\nvoid main() {\n', '\n#ifdef FROST\n#define GRIT (0.5 / 255.0)\n#else\n#define GRIT (3.0 / 255.0)\n#endif\nvoid main() {\n');
 
 // Clouds, waves and mist are made of soft noise, asked for dozens of times a pixel. The sketch works out each of its corners; the app lays

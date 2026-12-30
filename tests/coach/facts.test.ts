@@ -274,3 +274,18 @@ describe('the food-log question rides only on food answers (1 Dec: "Is that ever
     expect(withheldNumbers(s)).toEqual([850]);
   });
 });
+
+describe('two records of one practice', () => {
+  const act = (id: string, hh: string, min: number, type: string, extra: Record<string, unknown> = {}) => ({ ...env('activity', '2026-11-03', { type, startAt: at('2026-11-03', hh), durationSec: min * 60, hcId: id, ...extra }, hh), id }) as unknown as AnyRecord;
+  const facts = (rs: AnyRecord[]) => buildFacts([settings({}), ...rs], { now: NOW, tz: TZ });
+  it('the watch’s two walks at the same time are one walk for the Coach too', () => {
+    expect(facts([act('a', '10', 31, 'walk'), act('b', '10', 24, 'walk')]).training.activities7).toEqual({ walk: 1 });
+    expect(facts([act('a', '10', 31, 'walk'), act('b', '12', 24, 'walk')]).training.activities7).toEqual({ walk: 2 });
+  });
+  it('and so is a wrestling practice he wrote that the watch saw without a name', () => {
+    const f = facts([act('a', '10', 90, 'other'), act('b', '10', 80, 'wrestling', { hcId: undefined }), act('c', '10', 12, 'walk')]);
+    expect(f.training.activities7).toEqual({ wrestling: 1 });
+    expect(f.training.recordedActivities).toMatchObject([{ name: 'wrestling', minutes: 90 }]);
+    expect(facts([act('a', '10', 90, 'other', { notSame: ['b'] }), act('b', '10', 80, 'wrestling', { hcId: undefined })]).training.activities7).toMatchObject({ wrestling: 1, other: 1 });
+  });
+});

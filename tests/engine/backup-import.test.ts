@@ -83,6 +83,16 @@ describe('backup and restore', () => {
     expect(e.all('water').map((w) => [w.id, w.ml]).sort()).toEqual([['a', 10], ['d', 4]]);
   });
 
+  it('opened where it was saved, it counts what the saving counted: nothing deleted (OnePlus, 30 Dec: 2,037 saved, 2,178 here already)', async () => {
+    const { e, c } = await eng();
+    await e.commit({ type: 'x', label: 'x', ops: [water('a', 1), water('b', 2), water('c', 3), water('d', 4)] });
+    c.tick(1000);
+    await e.commit({ type: 'x', label: 'x', ops: [{ op: 'delete', id: 'b' }, { op: 'delete', id: 'c' }] });
+    const file = await exportBackup(e), saved = file.records.filter((r) => !r.deleted).length;
+    expect([file.records.length, saved]).toEqual([4, 2]);
+    expect(previewRestore(e, file, await e.allActions())).toMatchObject({ same: saved, newHere: 0, newerOnPhone: 0, deletedOnPhone: 0, writes: 0 });
+  });
+
   it('replace makes the phone match the file, as one action with Undo, after a last-known-good copy', async () => {
     const { e, c } = await eng();
     await e.commit({ type: 'x', label: 'x', ops: [water('a', 1), water('b', 2)] });

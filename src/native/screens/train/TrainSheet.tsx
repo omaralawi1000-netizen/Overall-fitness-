@@ -75,6 +75,7 @@ export function TrainSheet({ visible, onClose, children, header, dragAll = true,
   // a finger that came down before the sheet was up was meant for what is coming up under it: it closes nothing
   const up = useSharedValue(false);
   const tap = useTapGesture({
+    enabled: visible,   // going away it lets every finger through, and the library must be told so itself (WorkoutLayer's pill)
     onBegin: () => { 'worklet'; up.value = y.value < NEAR; },
     onActivate: () => { 'worklet'; if (up.value) scheduleOnRN(close); },
   });

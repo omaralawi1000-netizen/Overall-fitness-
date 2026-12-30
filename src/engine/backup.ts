@@ -111,7 +111,7 @@ export type Parsed = { ok: true; backup: BackupFile } | { ok: false; problem: Pa
 /** A file's text → a checked backup, or what is wrong with it. Nothing is written here. */
 export async function parseBackup(text: string): Promise<Parsed> {
   let j: unknown;
-  try { j = JSON.parse(text); } catch { return { ok: false, problem: 'notJson', detail: 'The file is damaged or cut off (it is not complete JSON).' }; }
+  try { j = JSON.parse(text); } catch { return { ok: false, problem: 'notJson', detail: 'The file is damaged, or only part of it came along. Try another backup, or save this one again.' }; }
   let o = j as Omit<Partial<BackupFile>, 'app'> & { app?: string; data?: unknown };
   if (o?.app === 'aven' && o.data) return { ok: false, problem: 'oldAven', detail: 'This is an old Aven backup. Use "Import from old Aven" instead.' };
   if (o?.app !== 'a2-backup' || o.format !== 1 || !Array.isArray(o.records) || !Array.isArray(o.actions) || typeof o.schema !== 'number' || typeof o.checksum !== 'string') {
@@ -123,13 +123,13 @@ export async function parseBackup(text: string): Promise<Parsed> {
     try { o = { ...o, schema: SCHEMA, actions: unpack(o.actions as Saved[]) }; } catch { return { ok: false, problem: 'records', detail: 'The history in the file is broken.' }; }
   }
   if (o.schema! > SCHEMA) return { ok: false, problem: 'newer', detail: 'This backup was made by a newer Aven 2. Update the app first.' };
-  if ((await checksumOf(o as BackupFile)) !== o.checksum) return { ok: false, problem: 'checksum', detail: 'The file was changed or damaged after it was saved (its checksum doesn\'t match).' };
+  if ((await checksumOf(o as BackupFile)) !== o.checksum) return { ok: false, problem: 'checksum', detail: 'Something in this file changed after it was saved, so Aven can\'t trust what it says. Try another backup.' };
   if (o.extras !== undefined) {
     const x = o.extras as Partial<Extras> | null;
     const shaped = !!x && typeof x === 'object' && typeof x.cutoff === 'string' && typeof x.checksum === 'string'
       && (x.coach === undefined || (typeof x.coach === 'object' && x.coach !== null && Object.values(x.coach).every((v) => typeof v === 'string')))
       && (x.journal === undefined || (Array.isArray(x.journal?.lines) && typeof x.journal?.after === 'object' && x.journal.after !== null));
-    if (!shaped || (await extrasSum(x as Extras)) !== x.checksum) return { ok: false, problem: 'checksum', detail: 'The Coach\'s part of the file was changed or damaged after it was saved (its checksum doesn\'t match).' };
+    if (!shaped || (await extrasSum(x as Extras)) !== x.checksum) return { ok: false, problem: 'checksum', detail: 'The Coach\'s part of this file changed after it was saved, so Aven can\'t trust what it says. Try another backup.' };
   }
   const seen = new Set<string>();
   for (const r of o.records!) {
@@ -325,7 +325,8 @@ export function previewRestore(e: Engine, file: BackupFile, actions: Action[]): 
   if (gone.length) p.settings.kept.push(`${nameList(gone, after)} as it is here: the backup has a part more that has no place in it, so that stays out`);
   for (const r of b.records) {
     const cur = e.get(r.id);
-    if (!cur || written.has(r.id)) continue;
+    // deleted in the file and here: nothing anybody has, so it isn't counted ("2,178 are here already" for the 2,037 just saved: OnePlus, 30 Dec)
+    if (!cur || written.has(r.id) || (cur.deleted && r.deleted)) continue;
     if (same(cur, r) || (one.has(r.id) && !r.deleted && !cur.deleted && sameContent(r.kind, r, cur))) p.same++;
     else if (cur.deleted && !r.deleted) p.deletedOnPhone++;
     else if (held.has(r.id) || one.has(r.id) || !cur.deleted || r.updatedAt <= cur.updatedAt) p.newerOnPhone++;

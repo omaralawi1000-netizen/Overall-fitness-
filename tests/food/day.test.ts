@@ -4,7 +4,7 @@ import type { AnyRecord, FoodLog } from '../../src/engine/model';
 import type { NewRecord } from '../../src/engine/plan';
 import { wallClock } from '../../src/engine/time';
 import { foodById } from '../../src/food/library';
-import { amountLabel, copyDay, copyFoods, dayTitle, dayView, dialFor, figureText, markComplete, preview, startQty, toQty, weekStrip } from '../../src/food/day';
+import { amountLabel, copyDay, copyFoods, dayTitle, dayView, dialFor, figureText, markComplete, preview, sourceBadge, startQty, toQty, weekStrip } from '../../src/food/day';
 
 let n = 0;
 const env = (day: string, h = 8) => ({ v: 1, at: Date.parse(`${day}T${String(h).padStart(2, '0')}:00:00+01:00`), tz: 'Europe/Copenhagen', day, source: 'tap' as const, createdAt: 0, updatedAt: 0, rev: 1 });
@@ -16,6 +16,10 @@ const settings = { id: 'settings', kind: 'settings', ...env('2026-12-01'), langu
   units: { weight: 'kg', distance: 'km', length: 'cm' }, restDefaultSec: 120, targets: { kcal: 2500, protein: 160 } } as AnyRecord;
 
 describe('the day', () => {
+  it('says once that a food has usual numbers (OnePlus, 30 Dec: "Typical values · typical values")', () => {
+    const f = foodById('dtu:1693')!, from = (source: typeof f.source, typical: boolean) => sourceBadge({ ...f, source }, typical);
+    expect([from('approx', true), from('official', true), from('official', false), from('own', true)]).toEqual(['Typical values', 'DTU · typical values', 'DTU', 'Your food · typical values']);
+  });
   it('an empty day shows nothing logged and no number, with all four meals ready to add to', () => {
     const v = dayView([settings], '2026-12-06');
     expect(v.status).toBe('empty');

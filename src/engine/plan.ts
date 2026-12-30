@@ -6,6 +6,7 @@
 import { ENGINE_FIELDS, KINDS, SCHEMA, SOURCES, type AnyRecord, type Change, type Action, type Kind, type Settings, type Source } from './model';
 import { noteTarget } from './target-days';
 import { dayKeyAt, isClock, isDayKey } from './time';
+import { waterGoalMl } from './units';
 import { deepEqual } from './util';
 
 /** A record as a caller hands it in: the engine fills version, revision and bookkeeping times. */
@@ -296,6 +297,12 @@ export function planOps(ops: Op[], current: Map<string, Rec | undefined>, ctx: C
   return { changes: order.map((id) => byId.get(id)!), next };
 }
 
+/** What the action left, with a water goal the app itself has read in litres since (importOld.ts `mendWaterGoal`): that is no change of the person's, so it doesn't stop the Undo of the file. */
+function mended<T>(field: string, left: T, now: unknown): T {
+  const was = field === 'targets' ? (left as { waterMl?: number } | undefined)?.waterMl : undefined;
+  return was !== undefined && waterGoalMl(was) !== was && (now as { waterMl?: number } | undefined)?.waterMl === waterGoalMl(was) ? { ...left, waterMl: waterGoalMl(was) } : left;
+}
+
 /** Fields of Settings that hold several settings each: a change to one only owns that key, for verification and Undo. */
 const SHARED = ['targets', 'targetsWas', 'units', 'body', 'weightSteps'];
 export function changedKeys(change: Change, field: string): string[] | undefined {
@@ -354,8 +361,8 @@ export function planUndo(action: Action, current: Map<string, Rec | undefined>, 
         if (keys) {
           const saved = ch.after[f] as Record<string, unknown>;
           const actual = (cur[f] ?? {}) as Record<string, unknown>;
-          for (const key of keys) if (!deepEqual(actual[key], saved[key])) mine.push({ id: ch.id, field: `${f}.${key}`, expected: saved[key], actual: actual[key] });
-        } else if (!deepEqual(cur[f] ?? null, ch.after[f] ?? null)) mine.push({ id: ch.id, field: f, expected: ch.after[f] ?? null, actual: cur[f] ?? null });
+          for (const key of keys) if (!deepEqual(actual[key], mended(f, saved, actual)[key])) mine.push({ id: ch.id, field: `${f}.${key}`, expected: saved[key], actual: actual[key] });
+        } else if (!deepEqual(cur[f] ?? null, mended(f, ch.after[f], cur[f]) ?? null)) mine.push({ id: ch.id, field: f, expected: ch.after[f] ?? null, actual: cur[f] ?? null });
       }
     }
     // before 22 Dec one brought back was written down in part: anything that happened to it since counts

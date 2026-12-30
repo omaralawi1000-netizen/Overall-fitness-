@@ -8,6 +8,7 @@ import type { Op } from '../../src/engine/plan';
 import { handover } from '../../src/contracts/live';
 import { nextSet, tally } from '../../src/engine/training';
 import { startSession } from '../../src/engine/workout';
+import { nightOn } from '../../src/health/sleep';
 import { nextUp } from '../../src/home/running';
 import { bringIn, readBackupFile } from '../../src/engine/backupFile';
 import { madeUpOldAven } from '../engine/fixtures/madeUp';
@@ -620,5 +621,41 @@ describe('a food that goes in as his usual size (his own phone, 29 Dec)', () => 
   it('"undo that, just log a banana" with nothing to undo is still a banana', async () => {
     const p = await phone({ used: true, gym: false }), n = p.foods().length, r = await p.say('undo that just log a banana');
     expect([p.foods().length - n, r.did.length]).toEqual([1, 1]);
+  });
+  describe('a sleep told by its two times is counted here (OnePlus, 30 Dec: "How many hours was it?" to 7:12 and 10:03)', () => {
+    const day = '2026-11-02', at = (t: string, d = day) => Date.parse(`${d}T${t}:00+01:00`);
+    const told = async (hour: string, line: string, seen?: [from: number, to: number], lang?: 'da') => {
+      const p = await phone({ gym: false, ...(lang ? { lang } : {}) });
+      p.c.set(at(hour));
+      if (seen) await p.e.commit({ type: 'watch', label: 'Watch', source: 'system', ops: [{ op: 'create', record: { id: 'w1', kind: 'sleep', at: seen[1], tz: TZ, day, start: seen[0], end: seen[1], minutes: Math.round((seen[1] - seen[0]) / 60_000), hcId: 'x', app: 'watch' } }] as never });
+      const r = await p.say(line), got = nightOn(p.e.allRecords(), day, { now: p.c.now(), tz: TZ });
+      return { ...r, night: got?.state === 'known' ? [got.night.minutes, got.night.napMin ?? 0, got.night.start, got.night.end] : [got?.state, got?.state === 'missing' ? got.napMin : undefined] };
+    };
+    const whole = [at('23:00', '2026-11-01'), at('06:30')] as [number, number], same = [at('07:12'), at('10:03')] as [number, number];
+    it.each(['I slept from 7:12 to 10:03 this morning', 'slept from 7:12 to 10:03', 'this morning I slept from 7.12 to 10.03', 'jeg sov fra 7:12 til 10:03 i morges'])('%s', async (line) => {
+      for (const seen of [undefined, same]) expect((await told('11:00', line, seen, line.startsWith('jeg') ? 'da' : undefined)).night, String(seen)).toEqual([171, 0, ...same]);
+    });
+    it('in the evening "this morning" still says which one it was, and without it the hours are asked about', async () => {
+      expect((await told('20:00', 'I slept from 7:12 to 10:03 this morning')).night).toEqual([171, 0, ...same]);
+      const r = await told('22:30', 'slept from 7:12 to 10:03');
+      expect([r.did, r.offers.length, r.said]).toEqual([[], 1, 'Was that last night? Then I’ll save 2 h 51 min of sleep.']);
+    });
+    it('after a whole night it goes beside it, and so does a short one alone', async () => {
+      const r = await told('11:00', 'I slept from 8 to 9:30 this morning', whole);
+      expect([r.did, r.night]).toEqual([['logged nap 1 h 30 min'], [540, 90, ...whole]]);
+      expect((await told('11:00', 'I slept from 8:00 to 8:40 this morning')).night).toEqual(['missing', 40]);
+    });
+    it('a night that ended this morning is that night, with its times', async () => {
+      for (const line of ['went to bed at 23 and woke up at 7 this morning', 'slept from 11 to 7']) expect((await told('09:00', line)).night, line).toEqual([480, 0, at('23:00', '2026-11-01'), at('07:00')]);
+      expect((await told('18:00', 'I slept from 1 to 5 this morning')).night).toEqual([240, 0, at('01:00'), at('05:00')]);
+    });
+    it('"3 hours this morning" is the hours, and beside a night that is there it asks which it was', async () => {
+      for (const [hour, line, lang] of [['11:00', 'I slept 3 hours this morning', undefined], ['18:00', 'jeg sov 3 timer i morges', 'da']] as const) expect((await told(hour, line, undefined, lang)).night.slice(0, 2), line).toEqual([180, 0]);
+      const r = await told('18:00', 'I slept 3 hours this morning', whole);
+      expect([r.did, r.offers.length, r.night]).toEqual([[], 1, [450, 0, ...whole]]);
+    });
+    it('one that isn’t over yet, or was in the afternoon, is no night', async () => {
+      for (const [hour, line] of [['09:00', 'I slept from 7:12 to 10:03 this morning'], ['18:00', 'I slept from 13 to 15']]) { const r = await told(hour, line); expect([r.did, r.night], line).toEqual([[], [undefined, undefined]]); }
+    });
   });
 });

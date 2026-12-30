@@ -297,7 +297,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
     if (dir == 0) edgeT = now else if (now - edgeT > 380 && l.still) { val to = (l.t.roundToInt() + dir).coerceIn(1, stage.last); if (to.toFloat() != l.t) l.to(to.toFloat(), 0.52f); edgeT = now + 260 }
     if (!l.still || !stage.jog.still) grab(now)
   }
-  /** What was tapped, for whoever has to do something about it: "you", "go", "coach", "tab2", "said" (a sentence of the Coach's), "first:weight" (a widget with nothing in it yet), "add:weight" (its button for a new one), or nothing. */
+  /** What was tapped, for whoever has to do something about it: "you", "go", "coach", "tab2" (Home itself, "tab0", only right after another), "said" (a sentence of the Coach's), "first:weight" (a widget with nothing in it yet), "add:weight" (its button for a new one), or nothing. */
   fun lift(x: Float, y: Float, t: Double, ok: Boolean = true): String? {
     val was = mine; val c = cell; val b = button; val low = minus; val i = tile; out(); mine = NONE; cell = null; val f = stage.frame; val w = widgets; val tap = ok && !moved && t - t0 < 700
     when (was) {
@@ -319,9 +319,11 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
     }
     return null
   }
+  /** When another tab was last chosen here. The app is on its way there for a moment, and Home tapped right after it means: no, stay here. */
+  private var leaves = -1e9
   private fun onBar(x: Float, y: Float, t: Double): String? {
     val f = stage.frame; if (cells.editing) { if (x > f.w - 80) { stage.feel(8); leave(t) } else { val how = editBar.tap(x, y); val id = editBar.chosen; if (how > 0 && id != null) { if (how == 1) cells.pops.add(id) else cells.pops.remove(id); stage.feel(6); keep() } }; return null }
-    if (x > f.w - 80) return "coach"; val i = ((x - 19) / ((f.w - 108) / 4)).toInt().coerceIn(0, 3); stage.feel(5); if (i != words.tab) return "tab$i"; if (stage.list.t >= 1f) stage.rest(0) else if (stage.ofBefore >= 0 || stage.track.target != stage.plan.now) stage.go(stage.plan.now) else stage.rest(1); return null
+    if (x > f.w - 80) return "coach"; val i = ((x - 19) / ((f.w - 108) / 4)).toInt().coerceIn(0, 3); stage.feel(5); if (i != words.tab || t - leaves < LEAVES) { leaves = t; return "tab$i" }; if (stage.list.t >= 1f) stage.rest(0) else if (stage.ofBefore >= 0 || stage.track.target != stage.plan.now) stage.go(stage.plan.now) else stage.rest(1); return null
   }
   private fun pick(i: Int) { val top = stage.listTop; val f = stage.frame; val o = widgets.over; val a = tray.spot(i); cells.add(tray.id(i), Spot(a.x, a.y - top, a.w, a.h), Spot(o[0], o[1] - top, o[2], o[3]), (f.top + 118 + f.foot) / 2 - top) }
   /** He starts to change his widgets, and is done with it. */
@@ -349,5 +351,5 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
     if (had.isEmpty()) return; if (mine != NONE) lift(lx, ly, last, false); if (cells.editing) leave(last); next = null; wish = null; weighs = false; widgets.shut(); for (s in arrayOf(barDown, coachDown, panes.add, widgets.you, widgets.row)) s.at(0f); load(JSONArray(due ?: given)); due = null; val r = widgets.set(stage.frame); stage.fresh(); stage.set(rests = r)
   }
 
-  companion object { private const val FOR_EVER = 1e12; /** So far it takes words to dissolve. */ const val FADE = 13f; /** So many twentieths of a second is everything done changing after. */ private const val CAUGHT_UP = 30; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3; private const val BAR = 4; private const val TRAY = 5; private const val ADD = 6; private const val ROW = 7; private const val GRAB = 8; private const val SLIDE = 9; private const val TRIP = 10; private const val HELD = 11; private const val WEIGH = 12; private const val SMALL = 13; private const val NOTE = 14; private const val CAUGHT = 15; /** So long after a workout it still takes him on, in ms. */ private const val FRESH = 45 * 60_000.0 }
+  companion object { private const val FOR_EVER = 1e12; /** So far it takes words to dissolve. */ const val FADE = 13f; /** So many twentieths of a second is everything done changing after. */ private const val CAUGHT_UP = 30; private const val NONE = 0; private const val LIST = 1; private const val PAGE = 2; private const val YOU = 3; private const val BAR = 4; private const val TRAY = 5; private const val ADD = 6; private const val ROW = 7; private const val GRAB = 8; private const val SLIDE = 9; private const val TRIP = 10; private const val HELD = 11; private const val WEIGH = 12; private const val SMALL = 13; private const val NOTE = 14; private const val CAUGHT = 15; private const val LEAVES = 600.0; /** So long after a workout it still takes him on, in ms. */ private const val FRESH = 45 * 60_000.0 }
 }
