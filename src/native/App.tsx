@@ -3,12 +3,13 @@
 // in nav.ts; each part lives in its own folder and is owned by its own thread (docs/native-app.md, "How the app is put
 // together"). The look of every page outside the home comes from ui/theme.ts.
 import { useEffect, type ReactNode } from 'react';
-import { BackHandler } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Home } from './home/Home';
 import { CoachLayer } from './coach/CoachScreen';
+import { useCoachOpen } from './coach/open';
 import { useCoachDay } from './coach/day';
 import { keepCatchingUp } from './coach/session';
 import { useAutoBackup } from './data/autoBackup';
@@ -23,7 +24,7 @@ import { Tabs } from './ui/Tabs';
 import { TabBar } from './ui/TabBar';
 import { SheetHost } from './ui/ModalSheet';
 import { Toast } from './ui/Toast';
-import { usePictureTopped } from './home/Places';
+import { usePictureCovered, usePictureTopped } from './home/Places';
 import { SystemBars } from './ui/SystemBars';
 import { useLook } from './ui/theme';
 import { TrainScreen, WorkoutLayer } from './screens/train';
@@ -68,9 +69,13 @@ export default function App() {
         {/* the app draws under the status and navigation bars (edge to edge); the keyboard follows that */}
         <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
           <Bars />
-          <Stack base={<Tabs screens={SCREENS} />} />
-          <TabBar />
-          <WorkoutLayer />
+          <Below by={usePictureCovered}>
+            <Stack base={<Tabs screens={SCREENS} />} />
+            <TabBar />
+          </Below>
+          <Below by={useCoachOpen}>
+            <WorkoutLayer />
+          </Below>
           <SheetHost />
           <Toast />
           {/* the Coach slides up over everything, from any screen that calls openCoach() */}
@@ -79,6 +84,11 @@ export default function App() {
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** What lies under a layer that covers the whole screen isn't read out by the screen reader (the finished workout read Home as well, OnePlus, 30 Dec). */
+function Below({ by, children }: { by: () => unknown; children: ReactNode }) {
+  return <View collapsable={false} pointerEvents="box-none" importantForAccessibility={by() ? 'no-hide-descendants' : 'auto'} style={StyleSheet.absoluteFill}>{children}</View>;
 }
 
 /** The ink of the phone's bars follows the page: the home sets its own while nothing lies over it; every other page, the Coach and the workout follow the look of the hour. */

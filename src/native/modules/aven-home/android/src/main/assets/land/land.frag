@@ -1929,7 +1929,7 @@ for (int i = 0; i < uFlN; i++) {
 vec4 A = uRa[i]; float v = 1.0 + (s.y - A.x) / A.y;
 if (v <= 0.0) continue;
 if (v >= 2.0) break;
-vec4 B = uRb[i]; vec2 t = textureLod(uBk, vec3(x * B.x + A.w, clamp(v, 0.004, 0.996), A.z), max(B.y + blur, 0.0)).rg;
+vec4 B = uRb[i]; vec2 t = textureLod(uBk, vec3(fract(x * B.x + A.w), clamp(v, 0.004, 0.996), A.z), max(B.y + blur, 0.0)).rg;
 float a = t.g * smoothstep(0.0, 0.03, v) * (1.0 - smoothstep(1.25, 2.0, v)) * B.z, lt = t.r * (0.86 + 0.14 * smoothstep(1.0, 0.2, v));
 acc += T * a * mix(lit(mix(uCs, uCl, lt), uCg * gl * lt * 0.6, 0.93), hz, B.w); T *= 1.0 - a;
 if (T < 0.01) break;

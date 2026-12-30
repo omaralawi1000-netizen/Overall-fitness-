@@ -58,11 +58,14 @@ export function TabBar() {
   const index = TABS.indexOf(tab);
   // where the highlight is, in dp from the bar's first tab
   const x = useSharedValue(index * tabW);
+  // where it belongs: a value, not the number this drawing knew, or a quick second tap on a tab sent it back to the one before
+  const home = useSharedValue(index * tabW);
   const start = useSharedValue(0);
   const dragging = useSharedValue(false);
   const hovered = useSharedValue(index);
 
   useEffect(() => {
+    home.value = index * tabW;
     if (!dragging.value) x.value = withSpring(index * tabW, springs.calm);
   }, [index, tabW]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -84,7 +87,7 @@ export function TabBar() {
       scheduleOnRN(go, TABS[Math.round(to / tabW)]);
     },
     // a tap that stopped the highlight on its way sends it on: tapping the tab it was going to changes nothing else
-    onFinalize: () => { 'worklet'; if (!dragging.value && x.value !== index * tabW) x.value = withSpring(index * tabW, springs.calm); dragging.value = false; },
+    onFinalize: () => { 'worklet'; if (!dragging.value && x.value !== home.value) x.value = withSpring(home.value, springs.calm); dragging.value = false; },
   });
 
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));

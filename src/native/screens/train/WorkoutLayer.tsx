@@ -184,14 +184,17 @@ export function WorkoutLayer() {
       scheduleOnRN(landed, end);
     },
   };
-  // the sheet's header and the pill are pulled the same way
-  const pan = usePanGesture(grip), pillPan = usePanGesture(grip);
   // Small, the sheet must stop at the tab bar's top edge. Its clipping frame rises by the tab bar's height as the sheet
   // comes down (and the sheet moves the same amount the other way), so the cut-off line travels with transforms only.
   const lift = (v: number) => { 'worklet'; return bottomInset * interpolate(v, [0, small], [0, 1], Extrapolation.CLAMP); };
   const frame = useAnimatedStyle(() => ({ transform: [{ translateY: -lift(y.value) }] }));
   const { tab, stack } = useNav();
   const inPill = usePageDraws() && tab === 'home' && !stack.length;
+  // the sheet's header and the pill are pulled the same way. Where the page draws the pill, this one takes no finger at all:
+  // the gesture library hands a drag its touches even when what lies in it lets them through (pointerEvents), so a swipe up
+  // for the widgets that began on the running workout opened the workout (OnePlus, 30 Dec)
+  const pillGrip = Object.assign({}, grip, { enabled: !inPill && !expanded });   // (the worklets compiler can't read a spread in a gesture's settings)
+  const pan = usePanGesture(grip), pillPan = usePanGesture(pillGrip);
   const pill = useSharedValue(inPill ? 1 : 0);
   useEffect(() => { pill.value = withTiming(inPill ? 1 : 0, { duration: inPill ? 160 : 110 }); }, [inPill, pill]);
   /** 1 when it is folded away, 0 from a good quarter of the way up; the summary leaves whole */
