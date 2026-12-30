@@ -35,7 +35,7 @@ class SceneTest {
     private fun show(jump: Boolean = false) = scene.show(Face.of(FromWrist.slim(phone.state), phone.wall), jump)
     private fun run(sec: Double) { repeat((sec * 60).toInt()) { phone.mono += 1000 / 60.0
         if (scene.face.kind == Face.Kind.REST && phone.wall >= scene.face.ends) show()
-        scene.step(1 / 60f, phone.wall); film?.let { if (frame % 2 == 0) save("$it/${"%05d".format(frame / 2)}", 240); frame++ } } }
+        scene.step(1 / 60f, phone.wall); film?.let { save("$it/${"%05d".format(frame++)}", 480) } } }
     private fun save(name: String, size: Int = 480): Bitmap {
         val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
