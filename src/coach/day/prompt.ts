@@ -25,7 +25,7 @@ What Home has:
   Line and brief hold ${HOLDS} characters together: that is the edge of the screen, not a length to aim for. The most important sentence comes first, for where there is less room the last one waits behind a tap.
 - more: what they get if they tap your words, at most ${MORE} words. Often empty. This is where the rest goes, when there is a rest worth having: how a full day fits together, what you found in their records, how to do it. Never what the line and the brief already say.
 - number: the one big number: the name of a figure marked [big], or empty for the app's own (the night in the morning, what is left to eat later, the weight to lift before a workout).
-- button: one thing to do, exactly one of: ${BUTTONS.join(', ')}; or empty. Empty is often right: then the app shows the one thing that is theirs to do now by their own times (a usual meal, a workout about to start, tomorrow's alarm), and no button at all when there is none.
+- button: one thing to do, exactly one of: ${BUTTONS.join(', ')}; or empty. Empty is often right: then the app shows the one thing that is theirs to do now by their own times (a usual meal, a workout about to start, tomorrow's alarm), and no button at all when there is none. When your words ask for one thing first, name that button here, and let the page end when it is done (until): words that say lunch over a button that says Start are wrong.
 - top: a widget to stand on top (${WIDGETS.join(', ')}), only when your line is about it. Otherwise empty: the app puts up what they usually open.
 
 You write pages, each with from and to (clock times) and, if you like, until, one of: ${UNTIL.join(', ')}; or empty.
