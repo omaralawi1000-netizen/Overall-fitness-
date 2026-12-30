@@ -49,8 +49,8 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
   away, even when their day starts at four.
 - What the person typed wins over the watch, whenever they typed it. Then a source with stages, then the longest. Nothing is counted twice.
 - A night typed as so many hours, on the page or to the Coach (`logSleep`, 24 Dec), is saved on the day itself (`healthDay.sleepSaid`) and is that long, whatever the watch
-  says before or after. The watch's own record stays underneath: its times and pulse are shown when that length fits inside them, its stages when the two are within half an
-  hour. A nap they tell goes beside the night (`napOwnMin`), once, and never stands in for it.
+  says before or after. The watch's own record stays underneath: its times are shown when that length fits inside them (30 Dec: to the minute), its minutes awake when there is room for them too, its stages
+  when the two are within half an hour, its pulse unless the typed length is more than half an hour too long for it. Times they told themselves ("from 7:12 to 10:03") are kept and shown before the watch's. A nap they tell goes beside the night (`napOwnMin`), once, and never stands in for it.
 - Under three hours, or under five hours and ending three hours before the usual time to get up, reads as a watch that
   stopped (`partial`), unless the person typed it, or got up within half an hour of that time at least twice more: in the ten days around it, or on the
   same weekday in the eight weeks around it. On made-up people 4 of 883 early Mondays are lost that way (612 before) and 37 of 624 in early stretches (457 before);
@@ -156,7 +156,7 @@ there. A reading that is empty all through deletes nothing either.
 **One truth, in this order:**
 | What | Rule |
 |---|---|
-| A night the person typed | It wins, always, in every number. If the watch's own length is within 30 minutes, its stages, times and pulse are still shown with it |
+| A night the person typed | It wins, always, in every number. If the watch's own length is within 30 minutes, its stages and pulse are still shown with it, and its times when the typed length fits inside them |
 | Two apps for the same night | The person, then the one with stages, then Samsung Health, then the longest. Never added up |
 | The same practice typed and on the watch | Counts once. They are one when their times meet, or, without a time, when the watch has 15 minutes or more of something unnamed and a wrestling or other practice was typed. What the person said wins; the watch fills in pulse and calories |
 | That was wrong | "Not the same practice as the other one" in the menu on the day's page (`tellApart`), and it stays so |

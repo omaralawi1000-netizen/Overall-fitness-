@@ -96,7 +96,7 @@ const list = (x: unknown): Any[] => (Array.isArray(x) ? x : []);
 /** Old Aven's backup file text → its data, or why not. */
 export function readOldBackup(text: string): { ok: true; data: Any; photos: number; chat: number; asOf?: number } | { ok: false; detail: string } {
   let j: Any;
-  try { j = JSON.parse(text); } catch { return { ok: false, detail: 'The file is damaged or cut off (it is not complete JSON).' }; }
+  try { j = JSON.parse(text); } catch { return { ok: false, detail: 'The file is damaged, or only part of it came along. Try another backup, or save this one again.' }; }
   if (j?.app === 'a2-backup') return { ok: false, detail: 'This is an Aven 2 backup. Use "Restore" instead.' };
   if (j?.app !== 'aven' || !j.data || typeof j.data !== 'object') return { ok: false, detail: 'This is not an old Aven backup.' };
   if (typeof j.v !== 'number' || j.v > 1) return { ok: false, detail: `This old Aven backup has a format Aven 2 doesn't know yet (v${j.v}).` };

@@ -24,7 +24,7 @@ export type OwnLog =
   /** sets he did: into the workout that is open, else into that day's workout */
   | { name: 'log_sets'; exercise: string; sets: number; reps: number; kg: number; day: string; /** when the workout began and how long it took, if he said so (whole-day.ts) */ start?: Clock; minutes?: number }
   /** `napMin`: how many of the minutes were a nap (coach.ts `withNaps`) */
-  | { name: 'log_sleep'; minutes: number; day: string; napMin?: number }
+  | { name: 'log_sleep'; minutes: number; day: string; napMin?: number; /** asleep and up, in minutes after midnight, when they said both */ times?: { asleep: number; up: number } }
   | { name: 'log_measure'; part: BodyPart; cm: number; day: string }
   /** one entry of the log, by the id on the fact sheet */
   | { name: 'delete_entry'; entryId: string };
@@ -229,7 +229,7 @@ export function checkOwnLog(p: OwnLog | OwnLocal, c: LogCtx, today: string, dayS
     }
     case 'log_sleep': {
       // what he says wins over the watch, whose own record stays as it is (src/health/sleep.ts)
-      const made = logSleep(c, { ...p, day: p.day === today ? undefined : p.day });
+      const made = logSleep(c, { ...p, from: p.times, day: p.day === today ? undefined : p.day });
       return made.ok ? { label: `${da ? 'loggede' : 'logged'} ${[[p.minutes - (p.napMin ?? 0), da ? 'søvn' : 'sleep'], [p.napMin ?? 0, da ? 'lur' : 'nap']].flatMap(([n, what]) => (n ? [`${what} ${sleepWords(c, n as number)}`] : [])).join(' + ')}${dayPart(p.day, today, da)}`, ops: made.action.ops! }
         : { why: made.why === 'same' ? 'that sleep is already logged' : `the sleep could not be saved (${made.why})` };
     }

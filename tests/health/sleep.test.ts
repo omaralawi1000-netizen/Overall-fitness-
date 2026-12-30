@@ -313,8 +313,16 @@ describe('nights that are easy to get wrong', () => {
     expect(now([said, night(TODAY, '23:00', '01:10')]).lastNight).toMatchObject(own);
     // two sources that disagree are settled by it
     expect(now([said, night(TODAY, '23:00', '07:00'), { ...night(TODAY, '23:00', '05:00'), id: 'other' }]).lastNight).toEqual(own);
-    // within half an hour it is the same night: their length, with everything the watch knows about it
-    expect(now([said, night(TODAY, '23:00', '06:45', { awakeMin: 10 })]).lastNight).toMatchObject({ state: 'known', night: { minutes: 480, own: true, awakeMin: 10, end: at(TODAY, '06:45') } });
+    // within half an hour it is the same night: their length, with everything the watch knows about it that fits it
+    expect(now([said, night(TODAY, '23:00', '07:15', { awakeMin: 10 })]).lastNight).toMatchObject({ state: 'known', night: { minutes: 480, own: true, awakeMin: 10, end: at(TODAY, '07:15') } });
+    // no eight hours lie between 23:00 and 06:45; and between 23:00 and 07:05 there is no room for ten minutes awake (OnePlus, 30 Dec)
+    expect(now([said, night(TODAY, '23:00', '06:45', { awakeMin: 10, avgHr: 52, deepMin: 80 })]).lastNight).toEqual({ state: 'known', night: { ...own.night, avgHr: 52, stages: { deep: 80 } } });
+    const tight = now([said, night(TODAY, '23:00', '07:05', { awakeMin: 10 })]).lastNight;
+    expect(tight).toMatchObject({ night: { minutes: 480, end: at(TODAY, '07:05') } });
+    expect(tight).not.toHaveProperty('night.awakeMin');
+    // times they told themselves are the ones shown, also beside a watch that saw it a little later
+    const told = healthDay(TODAY, { sleepMin: 480, sleepSaid: true, sleepStart: at('2026-12-09', '23:00'), sleepEnd: at(TODAY, '07:00') });
+    expect(now([told, night(TODAY, '23:20', '07:40')]).lastNight).toMatchObject({ night: { minutes: 480, start: at('2026-12-09', '23:00'), end: at(TODAY, '07:00') } });
   });
 
   it('two and a half hours is a night when somebody says it was, inside the times old Aven had and without its stages', () => {

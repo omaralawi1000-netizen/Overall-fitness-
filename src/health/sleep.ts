@@ -96,7 +96,7 @@ const SAME_NIGHT_GAP = 120;
 /** A night this short goes on in the next piece, up to five hours later: three hours, up half the night, three more. */
 const SPLIT_UNDER = 300, SPLIT_GAP = 300;
 /** Begun in the morning with no night before it, this much is a late night and not a nap (Omar's Samsung, 30 Dec: 07:12 to 10:03, and 06:23 to 08:40 on 25 Dec). */
-const LATE_NIGHT_MIN = 90;
+export const LATE_NIGHT_MIN = 90;
 /** Two sources further apart than this disagree. */
 const AGREE_WITHIN = 30;
 export const SAMSUNG_HEALTH = 'com.sec.android.app.shealth';
@@ -256,11 +256,13 @@ function asSaid(h: HealthDay, got: LastNight | undefined, c: HealthClock): LastN
   const seen = got?.state === 'known' ? got.night : undefined;
   const napSeen = seen?.napMin ?? (got?.state === 'missing' || got?.state === 'partial' ? got.napMin : undefined) ?? 0, nap = Math.max(h.napOwnMin ?? 0, napSeen);
   if (saidNight(h)) {
-    const start = seen ? seen.start : h.sleepStart, end = seen ? seen.end : h.sleepEnd;
-    const fits = start !== undefined && end !== undefined && !seen?.napsInside && end <= c.now && h.sleepMin! <= (end - start) / MIN + AGREE_WITHIN;
-    const same = fits && seen && Math.abs(h.sleepMin! - (seen.minutes - napSeen)) <= AGREE_WITHIN;
-    return { state: 'known', night: { day: h.day!, tz: seen?.tz ?? h.tz ?? c.tz, minutes: h.sleepMin! + nap, ...(fits ? { start, end } : {}),
-      ...(same && seen.awakeMin !== undefined ? { awakeMin: seen.awakeMin } : {}), ...(same && seen.stages ? { stages: seen.stages } : {}), ...(same && seen.stageList ? { stageList: seen.stageList } : {}),
+    const long = (w: { start: number; end: number }) => Math.round((w.end - w.start) / MIN), pair = (start?: number, end?: number) => (start !== undefined && end !== undefined && end <= c.now ? { start, end } : undefined);
+    const watch = seen && !seen.napsInside ? pair(seen.start, seen.end) : undefined, own = pair(h.sleepStart, h.sleepEnd);
+    // the times they told themselves, else the watch's, and none that the length can't lie inside: "3 h 10 min, 07:12 to 10:03" (OnePlus, 30 Dec)
+    const times = [own && long(own) === h.sleepMin ? own : undefined, watch, seen?.napsInside ? undefined : own].find((w) => w && h.sleepMin! <= long(w));
+    const fits = !!watch && h.sleepMin! <= long(watch) + AGREE_WITHIN, same = fits && seen && Math.abs(h.sleepMin! - (seen.minutes - napSeen)) <= AGREE_WITHIN;
+    return { state: 'known', night: { day: h.day!, tz: seen?.tz ?? h.tz ?? c.tz, minutes: h.sleepMin! + nap, ...times,
+      ...(same && times && seen.awakeMin !== undefined && h.sleepMin! + seen.awakeMin <= long(times) ? { awakeMin: seen.awakeMin } : {}), ...(same && seen.stages ? { stages: seen.stages } : {}), ...(same && seen.stageList ? { stageList: seen.stageList } : {}),
       ...(fits && seen?.avgHr !== undefined ? { avgHr: seen.avgHr } : {}), ...(nap ? { napMin: nap } : {}), own: true } };
   }
   if (!h.napOwnMin) return got;
