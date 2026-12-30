@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { costOf } from '../../src/coach/claude-web';
 import { factsOf, signsOf } from '../../src/coach/day/facts';
-import { allow, CEILING, counts, dayState, due, forget, holds, modelFor, noteOpening, opened, OPENS_KEY, seen, spend, standing, strike, thought, turnOn, update, type Held } from '../../src/coach/day/keep';
-import { checkAnswer, coached, fill, handWritten, Names, readAnswer, saidNow, type Page, type Written } from '../../src/coach/day/pages';
+import { allow, CEILING, counts, dayState, due, forget, holds, modelFor, noteOpening, opened, OPENS_KEY, seen, spend, standing, stood, strike, thought, turnOn, update, type Held } from '../../src/coach/day/keep';
+import { checkAnswer, coached, fill, handWritten, Names, readAnswer, saidNow, sentences, stoodOf, type Page, type Written } from '../../src/coach/day/pages';
 import { message } from '../../src/coach/day/prompt';
 import { think } from '../../src/coach/day/think';
 import { homeOf } from '../../src/home/home';
@@ -109,6 +109,16 @@ describe('on Home', () => {
   it('keeps the app\'s own number and button where the Coach chose none, or one that is done', () => {
     const d = day('noon'), h = homeOf(d), out = stand(d, { from: '10:00', to: '15:00', line: 'Pull later.', button: 'log breakfast' });
     expect({ ...out.moments[out.now], say: 0 }).toEqual({ ...h.moments[h.now], say: 0, coach: true });
+  });
+  it('lets the rest follow in the same breath, sentence by sentence, for the screen to stop where its room ends', () => {
+    const out = stand(woke, { brief: 'Lunch soon, ca. {kcal_left} to go. Pull after that? Yes.', more: 'The rest.' }), m = out.moments[out.now];
+    expect(m.then).toHaveLength(3); expect(m.then![0]).toMatch(/^Lunch soon, ca\. .* to go\.$/); expect(toldOf(out, woke).moments[out.now].then).toHaveLength(3);
+    expect(homeOf(woke).moments.every((x) => x.then === undefined)).toBe(true);
+  });
+  it('cuts between sentences, not after a shortened word or inside a number', () => {
+    expect(sentences('Du spiser kl. 18.00. Så er der ro. ”Sov godt.” Nemlig!')).toEqual(['Du spiser kl. 18.00.', 'Så er der ro.', '”Sov godt.”', 'Nemlig!']);
+    expect(sentences('Rows at 62.5 kg, ca. 8 reps. 65 is next… Go!')).toEqual(['Rows at 62.5 kg, ca. 8 reps.', '65 is next…', 'Go!']); expect(sentences('')).toEqual([]);
+    expect([stoodOf('One. Two. Three.', 'One. Two.'), stoodOf('One. Two.', ''), stoodOf('One. Two.', 'Other.'), stoodOf('Rows at 65 kg. Then rest.', 'Rows at 65\u00a0kg.')]).toEqual([2, 0, 0, 1]);
   });
   it('is silent when the Coach is', () => { const h = homeOf(woke), out = coached(h, woke, null, factsOf(woke)); expect([out.moments[out.now].say, out.moments[out.now].n]).toEqual([[''], h.moments[h.now].n]); });
   it('stays away from a workout under way, and from somebody new', () => {
@@ -283,5 +293,12 @@ describe('a thought', () => {
     expect(told()).not.toContain('Eat before you go.');
     opened(k, p.id, woke.now);
     expect(told()).toContain('(then: "Eat before you go.") -> they opened more');
+  });
+  it('knows which sentences stood on the screen, and which waited behind the tap', () => {
+    const k = store(), p = check(woke, [page({ brief: 'Eat before you go. Sleep after.' })]).pages[0], facts = factsOf(woke), told = () => message(woke, { why: 'x', facts, names: new Names(facts.list), state: dayState(k), wrote: [] });
+    seen(k, woke, p, facts); stood(k, p.id, 1); stood(k, p.id, 0);
+    expect(told()).toContain('a good one. Eat before you go."'); expect(told()).not.toContain('Sleep after.');
+    opened(k, p.id, woke.now);
+    expect(told()).toContain('(then: "Sleep after.")');
   });
 });

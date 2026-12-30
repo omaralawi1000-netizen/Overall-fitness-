@@ -21,8 +21,8 @@ export type HomeSays =
   | { type: 'hello' }
   /** the place is lit */
   | { type: 'ready' }
-  /** the moment its words are about, whether they are dark, and what lies open over the place */
-  | { type: 'stands'; at: number; dark: boolean; layer: 'widgets' | 'page' | 'edit' | null }
+  /** the moment its words are about, whether they are dark, what lies open over the place, and the sentences that found room after now's first */
+  | { type: 'stands'; at: number; dark: boolean; layer: 'widgets' | 'page' | 'edit' | null; then: string }
   /** "you", "go", "coach", "tab1" to "tab3", "first:<widget>" (one with nothing in it yet), "add:<widget>" (its button for a new one), "undo:<id>" (the button on the line that says what was done), "heard:<id>" (he has sent that line away), and what he chose in a small pop-up (src/home/small.ts) */
   | { type: 'tap'; what: string }
   /** a widget's page opens, or the number's: which widget it is about */

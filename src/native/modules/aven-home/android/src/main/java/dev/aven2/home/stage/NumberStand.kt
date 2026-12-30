@@ -100,6 +100,8 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   /** A long number, 1,947, is a little smaller, so it stays in the middle with its words beside it; so is one wider than the gap between the trunks. */
   private fun fit(i: Int) = way { fit(i, it.stand) }
   private fun fit(i: Int, s: Place.Stand): Float { val w = ink(i, true) - ink(i, false); val most = if (s.wood) gap[1] - gap[0] - 4 else 0.56f * frame.w; return min(1f, min(max(most / w, if (s.wood) 0.70f else 0f), (frame.y(s.base) - frame.head - 14) / frame.cap)) }
+  /** How far down there is nothing of it yet where it stands big: the words may go so far, and never move it. */
+  fun head(i: Int): Float { val s = place.stand; return frame.y(s.base) - frame.cap * fit(i, s) - (if (s.lab > 0f) 47f else 10f) }
   /** 1: its words stand on one line above it, where a cliff leaves no calm place beside it. */
   fun above(v: Float = small) = (1 - sm(0.1f, 0.9f, v)) * way(0.75f, 0.3f) { it.stand.lab }
   fun x(i: Int, k: Float = size, v: Float = small): Float {

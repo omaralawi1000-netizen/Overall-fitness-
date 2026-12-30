@@ -26,7 +26,7 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
     const f = farOf(p.id, l.w[p.id], l.d), text = f ? JSON.stringify(f) : '';
     if (text !== p.sent) { p.sent = text; void view.current?.far(p.id, text); }
   }, []);
-  const had = useRef<{ dark?: boolean; layer?: string | null }>({});
+  const had = useRef<{ dark?: boolean; layer?: string | null; then?: string }>({});
   useImperativeHandle(ref, () => ({
     day: (h, d) => { const t = toldOf(h, d); told.current = h; last.current = { d, w: t.widgets }; void view.current?.day(JSON.stringify(t)); far(); },
     // its bar stands 6 above what is told, the app's own bar SIZE.tabGap: the same place, so nothing jumps between two tabs
@@ -63,6 +63,7 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
         if (e.at !== at.current) { at.current = e.at; onSay({ type: 'at', i: e.at }); }
         if (e.dark !== had.current.dark) onSay({ type: 'ink', dark: e.dark });
         if (e.layer !== had.current.layer) onSay({ type: 'layer', layer: e.layer ?? null });
+        if (e.then !== had.current.then) onSay({ type: 'stood', text: e.then });
         had.current = e;
         if (e.layer !== 'page') page.current = undefined;
         return;

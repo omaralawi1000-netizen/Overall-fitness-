@@ -7,7 +7,7 @@ import { dated } from '../look-back';
 import { clockAt, type Day } from '../../home/today';
 import type { Facts } from './facts';
 import type { DayState, Said } from './keep';
-import { BOOK, BUTTONS, HOLDS, LINE, MORE, MOST, UNTIL, type Names } from './pages';
+import { BOOK, BUTTONS, HOLDS, LINE, MORE, MOST, UNTIL, sentences, type Names } from './pages';
 import { slotOf } from '../../home/usual';
 
 export const LOOKS = 3;
@@ -25,7 +25,7 @@ What Home has:
   Line and brief hold ${HOLDS} characters together: that is the edge of the screen, not a length to aim for. The most important sentence comes first, for where there is less room the last one waits behind a tap.
 - more: what they get if they tap your words, at most ${MORE} words. Often empty. This is where the rest goes, when there is a rest worth having: how a full day fits together, what you found in their records, how to do it. Never what the line and the brief already say.
 - number: the one big number: the name of a figure marked [big], or empty for the app's own (the night in the morning, what is left to eat later, the weight to lift before a workout).
-- button: one thing to do, exactly one of: ${BUTTONS.join(', ')}; or empty for the app's own (the next meal or workout, one tap away).
+- button: one thing to do, exactly one of: ${BUTTONS.join(', ')}; or empty. Empty is often right: then the app shows the one thing that is theirs to do now by their own times (a usual meal, a workout about to start, tomorrow's alarm), and no button at all when there is none.
 - top: a widget to stand on top (${WIDGETS.join(', ')}), only when your line is about it. Otherwise empty: the app puts up what they usually open.
 
 You write pages, each with from and to (clock times) and, if you like, until, one of: ${UNTIL.join(', ')}; or empty.
@@ -80,7 +80,7 @@ export function message(d: Day, a: Ask): string {
     `ALSO TRUE: ${a.facts.also.join(' ')}`,
     `WHAT THEY TOLD YOU (some of it may matter today):\n${list(a.facts.told.map((t) => `${dated(t.day)}: "${n.mark(t.text)}"`), 'Nothing yet.')}`,
     `WHAT THEY WROTE TO YOU LATELY:\n${list(a.wrote.map((t) => `${dated(t.day)}: "${n.mark(t.text)}"`), 'Nothing.')}`,
-    `WHAT YOU SAID ON HOME LATELY, and what the app saw after:\n${list(said.map((x) => `${dated(x.day)} ${clockAt(x.from)}: "${n.mark(x.line)}"${x.opened ? [x.brief, x.more].filter(Boolean).map((t) => ` (then: "${n.mark(t!)}")`).join('') : ''} -> ${after(x, d)}`), 'Nothing yet: this is your first day of writing Home for them.')}`,
+    `WHAT YOU SAID ON HOME LATELY, and what the app saw after:\n${list(said.map((x) => { const all = sentences(x.brief ?? ''), k = x.stood ?? 0; return `${dated(x.day)} ${clockAt(x.from)}: "${n.mark([x.line, ...all.slice(0, k)].join(' '))}"${x.opened ? [all.slice(k).join(' '), x.more].filter(Boolean).map((t) => ` (then: "${n.mark(t)}")`).join('') : ''} -> ${after(x, d)}`; }), 'Nothing yet: this is your first day of writing Home for them.')}`,
     `THEIR NO'S (the app keeps these, you can't change them):\n${list(s.nos.map((x) => `${dated(x.day)}, "${{ again: 'Not this again', subject: `Nothing more about ${x.about}`, wrong: "That's wrong" }[x.kind]}", on your line "${n.mark(x.line)}" (about: ${x.about})`), 'None.')}`,
     `YOUR NOTEBOOK:\n${list(s.book, 'Empty.')}`,
   ].join('\n\n');
