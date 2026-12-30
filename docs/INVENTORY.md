@@ -2,7 +2,7 @@
 
 From the first open to a friend installing it, ranked by what matters most for Omar using it every day.
 Checked against the code in the night of 22 December 2026, and every part held against old Aven a second time that afternoon.
-**What was finished since is marked, state 30 December, 21:45 his time.** On 24 December the code of that day (3843d0e) and old Aven's were read
+**What was finished since is marked, state 30 December, 21:55 his time.** On 24 December the code of that day (3843d0e) and old Aven's were read
 against each other again, everything but the Coach; what the list had wrong or missed is in the items, marked *24 Dec* (section 9).
 
 **This is the only list.** It replaces the feature inventory of 27 October that stood in this file, `FEATURES-PLAN.md`
@@ -34,8 +34,8 @@ crash. It mends the water goal, a strange bedtime, and two watch records at the 
 after two weeks); the whole day told in one go; what he can eat now; swaps by asking; the calendar (his yes before anything is written to it); patterns he
 doesn't see himself (needs about five weeks of steady logging before its first word).
 
-**Being worked on:** the moving sketch of the whole app (test 22, waits for the OnePlus; his link shows test 18), and a small timer test on his watch, where he
-saw the time run and felt the buzz.
+**Being worked on:** the moving sketch of the whole app (test 22, waits for the OnePlus; his link shows test 18), and since 21:44 the
+watch app itself, for the test app only (11).
 
 **Asked for since 23 December, still to build.** The number is the item that holds the rest.
 
@@ -46,7 +46,7 @@ saw the time run and felt the buzz.
 | Grab anything while it moves; what he logs travels to its total | Yes on 29 December, comes with the design (`docs/POLISH.md`) | 1 |
 | "What I've noticed", and no more questions about what he always skips | Planned in `docs/learning.md`; the page's look goes to him first | 7 |
 | Two widgets on Home that trade places | Planned in `docs/adaptive.md` | 7 |
-| The workout on his watch | Look picked 30 December: the gym floor. Plan in `docs/watch.md` (branch `claude/project-thread-rvt2s9`) | 11 |
+| The workout on his watch | Being built since 30 December, in the look he picked, the gym floor (`docs/watch.md`, branch `claude/project-thread-rvt2s9`) | 11 |
 | Share a recipe from TikTok, or anything from another app, into Aven | Yes on 29 December. Nobody has it yet | 14 |
 | Swap an exercise from a list in the open workout | The Coach does it when asked; the list is missing | 16 |
 | Talking with the Coach | A test page on the PC works, he hasn't tried it; nothing in the app | 16 |
@@ -367,7 +367,10 @@ cost (9), a memory per exercise (13), real place and weather (18), full Danish w
 11. **The workout on his watch** (Claude, hands). Wished for on 6 and 9 December, and again on 30 December: "I wanted to like buzz and I want to see the live timer...
     clever things that would genuinely help me." The plan and its steps are in `docs/watch.md` (branch `claude/project-thread-rvt2s9`).
     - *Decided by him, 30 Dec:* the look is the gym floor. On buzzes: "just because it doesn't need to be annoying, it still has to be effective."
-    - *Seen on his wrist:* on 9 December the buzz came on time 19 of 19 and Done worked. On 30 December a small test app ran its timer there; he saw it and felt the buzz. With music, still to try.
+    - *Seen on his wrist:* on 9 December the buzz came on time 19 of 19 and Done worked. On 30 December a small test app ran its timer there; he saw it and felt the buzz, and his phone answered.
+      With music on, the running time still shows; opening the app then takes two taps, not one. About seven letters fit at the bottom of the watch face, and beside a running time no word at all.
+    - *His yes to build it, 30 Dec, 21:44:* "Yes, you can do whatever you want. Just do it as good as possible with the best animations. And also, just that text doesn't keep rotating."
+      So the short text changes only when the workout does (Claude's reading), and a workout started on the phone should start on the watch by itself; that is proven first.
     - *To build, in this order:* timer, buzzes and Done; the phone left in the locker (the biggest piece); fixing a set, a missed rest; his pulse, shown and saved with
       each set and looked at after two weeks before it may advise anything; counting reps last, only if the rest has proved itself.
     - A late tap can't tick the wrong set: every Done names its set, and the watch shows whether a tap has arrived. Nothing on the wrestling mat may depend on it.
@@ -382,7 +385,7 @@ cost (9), a memory per exercise (13), real place and weather (18), full Danish w
     it gets the full rest), and a drop set marked as one, so next time its lighter part isn't planned as an
     ordinary set. A failed set needs no mark: fewer reps already say it.
     **New, Omar, 30 December, not to build yet: an "overtimer".** "We should not maybe implement it now, but a variation. I don't know how it's going to be simply most effective."
-    - *There already:* when a rest is over the phone's live bar counts up how long he is over, and he is asked at two and at five minutes (`docs/workout.md`, "Still talking"). The watch plan does the same ("Go 0:20", counting up; `docs/watch.md` on the watch branch), so both should show it one way. Nothing is added up or kept.
+    - *There already:* when a rest is over the phone's live bar counts up how long he is over, and he is asked at two and at five minutes (`docs/workout.md`, "Still talking"). The watch plan counts up too (`docs/watch.md` on the watch branch), so both should show it one way; the watch has room for the time only, no word beside it. Nothing is added up or kept.
     - *The simplest version (Claude's proposal, not his decision):* the rest's clock turns into "+0:45" on the phone, the locked phone and the watch, no new screen and no extra buzz, and the workout's
       ending says once how many minutes went to extra rest.
     - *To solve first:* Aven hears Done, not the moment he starts lifting, so the set itself would count as over. The watch design has a Start button; on the phone the usual length of a set has to come off.
@@ -541,7 +544,6 @@ an old set, Undo of something that changed since, the Coach's memory after a res
 ## 6. What waits for Omar
 
 **His eyes or a yes**, nothing urgent (30 December)
-- How the watch design moves: https://claude.ai/artifact/CcrfbEccJoQkEQum98PBcy. The look itself is picked.
 - Coming to him: the newest sketch of the whole app once the OnePlus says yes, a moving workout ending, then Food in the real app.
 - Before anything is written to a real calendar.
 - The Coach's web search (#176) for the live page.
