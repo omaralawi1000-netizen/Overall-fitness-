@@ -449,7 +449,9 @@ sent or paid): its page in Settings, the line, why it says it, a no and taking i
 
 **Use it on another branch:** merge `claude/project-thread-5ct3a3` into it (or cherry-pick), then push. The result shows
 on the commit as "phone-build". Pictures, the checks and the emulator's log are on the run's page for 7 days as
-`phone-build-results`; the app is not kept.
+`phone-build-results`; the app is not kept. Building the app takes about twenty minutes;
+after 45 the run stops, because the machine is then too slow for the checks to mean anything (b63db254, 30 Dec: 85 minutes, and
+the app was too slow to answer a tap). Start it again; it says nothing about the app.
 
 **The repo is public, so anyone can read what a run prints or keeps.** No secrets are used, the signing key is made on
 the machine and thrown away with it, and the data is made up. Keep it that way: never add his data, his keys or his

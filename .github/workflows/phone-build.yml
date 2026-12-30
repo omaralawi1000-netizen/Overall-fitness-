@@ -84,6 +84,8 @@ jobs:
           npm ci --no-audit --no-fund
           npx vitest run tests/engine/proof-data.test.ts
       - name: Build the app, signed with a key made here and thrown away
+        # Twenty minutes as a rule. On 30 Dec a machine four times slower took 85, and every check after it ran out of time.
+        timeout-minutes: 45
         run: |
           node tools/native-app/build-signed.mjs --make-test-key
           node tools/native-app/build-signed.mjs --profile test --abi x86_64 --as-built --plain-sky --and-newer
