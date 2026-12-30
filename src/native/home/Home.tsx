@@ -146,13 +146,14 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   const edges = { top: insets.top, bottom: insets.bottom };
   useEffect(() => { page.current?.insets(edges); }, [insets.top, insets.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const fail = useCallback(() => { setFailed(true); setUp(false); setLayer(null); setAt((i) => i); }, []);
   // a page that never lights gives way to a still picture with the same words; the next time he comes home it may try again
   useEffect(() => {
     if (up || failed || !seen) return;
-    const t = setTimeout(() => setFailed(true), isNew && process.env.EXPO_PUBLIC_AVEN_PROOF === '1' ? 10 * 60_000 : LIT_MS);   // a pretend phone without a graphics chip takes minutes over the new one
+    // a pretend phone without a graphics chip takes minutes over the new one; one built without the pictures (GitHub's) never lights it
+    const t = setTimeout(fail, isNew && process.env.EXPO_PUBLIC_AVEN_PROOF === '1' && process.env.EXPO_PUBLIC_AVEN_PLAIN_SKY !== '1' ? 10 * 60_000 : LIT_MS);
     return () => clearTimeout(t);
-  }, [up, failed, seen, isNew]);
-  const fail = useCallback(() => { setFailed(true); setUp(false); setLayer(null); setAt((i) => i); }, []);
+  }, [up, failed, seen, isNew, fail]);
   useEffect(() => { if (failed && !onHome) setFailed(false); }, [failed, onHome]);
   useEffect(() => { setPageDraws(!failed); }, [failed]);
 

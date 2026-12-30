@@ -220,7 +220,7 @@ say(`Building the release app and running the workout core's rule tests (Gradle)
 // Four workers: with every core busy, Skia's C++ ran the PC out of memory beside the emulators (6 Dec).
 // No daemon: a daemon left running holds files in node_modules open, and other threads share the Gradle cache.
 const gradle = (...tasks) => run(join(android, WIN ? 'gradlew.bat' : 'gradlew'), [...(WIN ? [] : ['--init-script', join(REPO, 'tools', 'native-app', 'mirror.init.gradle')]), '--console=plain', '-q', '--no-daemon', '--max-workers=4', `-PreactNativeArchitectures=${abi}`, ...tasks],
-  { cwd: android, shell: WIN, what: 'Gradle build', env: { GRADLE_USER_HOME: GRADLE_HOME, EXPO_PUBLIC_AVEN_PROOF: proof ? '1' : '0' } });
+  { cwd: android, shell: WIN, what: 'Gradle build', env: { GRADLE_USER_HOME: GRADLE_HOME, EXPO_PUBLIC_AVEN_PROOF: proof ? '1' : '0', EXPO_PUBLIC_AVEN_PLAIN_SKY: pictures.missing ? '1' : '0' } });
 gradle(':app:assembleRelease', ...(hasCore ? [':aven-core:testDebugUnitTest'] : []));
 const builtApk = join(android, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 if (!existsSync(builtApk)) fail('Gradle finished but there is no app-release.apk.');
