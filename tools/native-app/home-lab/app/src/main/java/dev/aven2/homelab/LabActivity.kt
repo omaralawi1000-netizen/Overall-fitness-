@@ -42,11 +42,11 @@ import java.io.FileNotFoundException
  */
 class LabActivity : Activity() {
   private val hand = Handler(Looper.getMainLooper()); private val density get() = resources.displayMetrics.density; private lateinit var room: FrameLayout; private var web: WebView? = null; private var rises = false; private var home: HomeTry? = null; private var meter: Meter? = null; private var begun = 0L; private var way = ""; private var hour = 12f
-  private val day by lazy { assets.open("day.json").use { it.readBytes().decodeToString() } }
+  private var place = "al"; private val dayAl by lazy { assets.open("day.json").use { it.readBytes().decodeToString() } }; private val day get() = dayAl.replace("\"place\": \"al\"", "\"place\": \"$place\"")
 
   override fun onCreate(saved: Bundle?) { super.onCreate(saved); bare(); room = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }; setContentView(room); take(intent) }
   override fun onNewIntent(i: Intent) { super.onNewIntent(i); take(i) }
-  private fun take(i: Intent) { clear(); hour = i.getFloatExtra("hour", 12f); rises = i.getBooleanExtra("rises", false); tries(i.getStringExtra("tries") ?: ""); i.getStringExtra("way")?.let { start(it, i.getBooleanExtra("walk", false)) } ?: ask() }
+  private fun take(i: Intent) { clear(); hour = i.getFloatExtra("hour", 12f); place = i.getStringExtra("place") ?: "al"; rises = i.getBooleanExtra("rises", false); tries(i.getStringExtra("tries") ?: ""); i.getStringExtra("way")?.let { start(it, i.getBooleanExtra("walk", false)) } ?: ask() }
   private fun tries(s: String) {
     fun of(n: String, other: Boolean) = s.split(',').find { it.startsWith("$n=") }?.endsWith("1") ?: other
     Tries.yields = of("yields", true); Tries.paced = of("paced", true); Tries.holes = of("holes", true); Tries.half = of("half", true); Tries.frozen = of("frozen", false); Tries.hold = s.split(',').find { it.startsWith("hold=") }?.drop(5)?.toIntOrNull() ?: 200
