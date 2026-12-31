@@ -104,15 +104,15 @@ itself. **If he says yes, this replaces every colour, blur, edge and shadow numb
 - **Day:** `0.55 + 0.42 × brightness behind`, its own colours at 0.66, a breath of the sky (0.16). So dark words stay easy to read
   and the place still shows; more colour made Train peach and the round buttons turquoise on the phone (test 30). Before it was lifted to 75 to 98 % and read as a pale panel.
 - **Night and sunset:** a dark glass comes to rest on one light of its own, 0.22 in the hue of the hour: a little lighter than what is
-  dark behind it, a little darker than what is bright. Saturation 1.2. A soft light falls in from its upper edge (`--glint`, 0.07 over
-  34 px). Without that body the small buttons were only a ring on the phone at night, and black at sunset (test 30).
+  dark behind it, a little darker than what is bright. Saturation 1.2. A soft light in the night's own blue falls in from its upper edge (`--glint`; cards
+  in `glsl.js`: 0.05 + 0.06 over 34 px of (0.46, 0.58, 1)), the same for cards and buttons. White light there greyed the bar beside blue cards (test 32). Without that body the small buttons were only a ring on the phone at night, and black at sunset (test 30).
 - **Tint:** only that breath of the sky, the same everywhere. A card never has a colour of its own; colour belongs to signs and curves.
 - **Blur:** CSS 11 by day, 15 at night (cards: the same softness in the shader). Rule: words that pass under can't be read.
   The rim of floating pieces still bends what goes by (0.4b).
 - **Light from the top right on everything:** a lit edge of 1.2 px. **Shadow:** 0 7 22 on everything, 17 % by day, 32 % at night (at 17 % it can't be seen there).
 - **Glass on glass stays the same glass:** the sum is chosen so that a second layer hardly changes the colour.
 - **A button that lies in glass** is a lighter piece of it (white 40 % by day, 13 % at night) with the same edge. The one main button
-  of a screen stays solid. What is chosen in any bar looks the same in every bar (`--pick`: white 72 % by day, 18 % at night).
+  of a screen stays solid. What is chosen in any bar looks the same in every bar (`--pick`: white 72 % by day, pale blue 25 % at night).
 - CSS can't hold back a blue that is already full, so floating pieces keep 0.9 of the colour by day; at more the X turned cyan in the sky.
 
 ### 0.4b The glass of what floats (30 Dec 2026, his yes)
