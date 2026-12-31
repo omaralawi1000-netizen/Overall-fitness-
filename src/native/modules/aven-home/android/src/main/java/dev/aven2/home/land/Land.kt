@@ -13,6 +13,7 @@ import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.round
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tan
@@ -50,7 +51,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   private var clock = 0f; private var lastNow = 0.0; private var pace = 1f; private var windX = 0f; private var windY = 0f; private var driftFrom = -1f
   private var flashAt = -99f; private var nextBolt = 0f; private var places: SkyPlace? = null; private var sceneTurn = false
   private val tilt = FloatArray(6); var tiltX = Float.NaN; var tiltY = 0f   // how the phone is held, degrees
-  private val v3 = FloatArray(3); private var lat = 56.2f
+  private val v3 = FloatArray(3); private var lat = 56.2f; private var tonight = Sky.Night(0, 0.0)
 
   /** The last picture showed the place once more as it was, so it cost little; hid: all of it lay under glass, and only what shines through that glass was made. */
   var again = false; private set
@@ -181,7 +182,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   /** Where the sun and the moon stand, how dark it is, what the weather does. */
   private fun light(dt: Float, input: LandInput) {
     lat = input.lat
-    val s = still; ms = input.sceneMs; val time = s?.time ?: clock
+    val s = still; ms = input.sceneMs; tonight = Sky.night(ms, zone, round(input.lon.toDouble())); val time = s?.time ?: clock
     if (s != null) { sun.el = s.sunEl; sun.az = s.sunAz } else Sky.sun(ms, input.lat.toDouble(), input.lon.toDouble(), sun)
     if (s?.moonEl != null) { moon.el = s.moonEl; moon.az = s.moonAz; moon.inc = s.moonInc; moon.lst = s.lst } else Sky.moon(ms, input.lat.toDouble(), input.lon.toDouble(), moon)
     val el = sun.el; tDay = sm(1f, 9f, el); twi = sm(0.5f, -3.5f, el); nl = sm(-2.5f, -9f, el); ns = sm(-1f, -11f, el)
@@ -228,10 +229,11 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     val mNow = moonRaw * (1 - 0.55f * c.cloud) * ns
     u.f("uMW", if (milky != null && p.cityGlow == 0f) (1 - 0.6f * p.dome) * (1 - 0.40f * sm(0f, 0.25f, mNow)) * sm(-13f, -17f, el) * (1 - sm(0.25f, 0.40f, c.cloud)) * (1 - c.fog) * (1 - c.rain) else 0f)
     bind(12, "uMWT", milky?.id ?: orbit); bind(13, "uAUT", aurora?.id ?: orbit); bind(15, "uStarG", stars?.id ?: orbit)
-    val tier = s?.aurora ?: Sky.aurora(p, ms); val dark = sm(-10f, -15f, el) * (1 - sm(0.5f, 0.85f, c.cloud)) * (1 - c.fog) * (1 - 0.6f * moonRaw)
+    val tier = s?.aurora ?: Sky.aurora(p, tonight.n); val dark = sm(-10f, -15f, el) * (1 - sm(0.5f, 0.85f, c.cloud)) * (1 - c.fog) * (1 - 0.6f * moonRaw)
     val a0 = if (tier >= 2) 1f else if (tier >= 1) 0.40f else if (tier > 0) 0.30f else 0f; val a1 = if (tier >= 2) 1f else if (tier >= 1) 0.55f else if (tier > 0) 0.35f else 1f
-    val key = (p.index.toLong() shl 40) or floor((ms - 12 * 3600e3) / 86400000).toLong(); val north = tier > 0 && p.aur >= 1
-    val view = if (north || s != null) Sky.nightView(p, lat, moon.lst, hour, north, t.aspect, t.mask.skyline) else night?.takeIf { it.key == key }?.v ?: Sky.nightView(p, lat, moon.lst, hour, false, t.aspect, t.mask.skyline).also { night = NightView(key, it) }
+    val north = tier > 0 && p.aur >= 1; val key = (p.index.toLong() shl 40) or tonight.n
+    val view = if (north || s != null) Sky.nightView(p, lat, if (s == null) tonight.lst else moon.lst + 15.041 * (9 - (hour + 12) % 24), north, t.aspect, t.mask.skyline)
+      else night?.takeIf { it.key == key }?.v ?: Sky.nightView(p, round(lat), tonight.lst, false, t.aspect, t.mask.skyline).also { night = NightView(key, it) }
     val r = (PI / 180).toFloat(); val la = (p.lat ?: lat) * r; val ls = moon.lst * r; val va = view * r
     u.f("uSkyA", sin(la), cos(la), sin(ls), cos(ls)); u.f("uSkyB", sin(va), cos(va), 0.5f * t.aspect / tan((PI / 6).toFloat()), 0f)
     u.f("uAur", if (aurora != null) a0 * dark * sm(-0.2f, 0.6f, cos(va)) else 0f, a1, if (tier >= 2) 1f else 0f, p.auLift)
