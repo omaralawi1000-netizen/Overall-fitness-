@@ -76,6 +76,8 @@ Every place in the app:
 | Log wrestling: three words | | |
 | Which widget to add, while editing | | |
 
+**Between the four tabs (Omar, 31 Dec):** one movement for everything on the screen. To Train the wallpaper pulls back and shows the gym, the old number sinks behind the land and the word comes in; the way back is the same in reverse; Food and Health are of the same family. The tap answers in the first picture, about 0.7 s in all, quick at first and soft at the end, and it can be turned round or tapped over at any moment. Nothing is swapped in one picture.
+
 His own words that this has to keep: Health's widgets are pages, "a little pop-up is not worth it" (23 Dec 23:47); the weight is "Like a little pop-up" (24 Dec 16:15); camera and barcode, "It's not a full screen", and profile and calendar the same way (23 Dec 01:10); never a sheet over the full width, "It's not widgets anymore" (23 Dec 22:19); "it still needs to expand in a very good way in every size" (23 Dec 17:26). Everything else in the table is Claude's placing.
 
 ## 5. Signature moments

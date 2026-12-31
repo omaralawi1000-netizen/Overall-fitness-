@@ -74,6 +74,9 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
   **Reading:** (1) glass over an empty sky shows only its edge, so it must be the cards' own material and look right at rest. (2) A page switch answers the tap at once, then moves far enough to be seen. (3) A card stays whole until it has left the screen.
 - 31 Dec, 00:23, on two rows of the real app's Home, "before" and one with stronger blur: "It doesn't even look like it has blur. I like the first one... It's much worse. We do not need more blur there." **Stronger blur: no.** The "before" rows are the reference for buttons and cards.
   **Reading:** glass is when the place's shapes and colours come softly through. An even, smooth panel is not glass to him.
+- 31 Dec, 05:02, on the night cards with less blue and more of the place's own light: "Yes, that's much better." **Night glass: yes.** 05:05, on the new button glass: "Yes, the new glass is fine." **Button glass: yes.**
+- 31 Dec, 05:05, on both page switches (cards from below, pages sideways): "You had much better page transitions... it's not even seamless and connected... in the train section where it pulls out, it's completely almost gone. Where I pull out the wallpaper to reveal the gym... It was very seamless before. Oh my god, bro. You made it worse." **Both: no.**
+  **Reading:** the pull-out of the wallpaper is the thing he loves about going to Train. Everything on the screen moves with it as one, big enough to see. Never cut it for speed.
 - The 14:11 yes below was to a film. On his phone the same glass got a no: pictures of looks come from a real phone from now on.
 
 ### 30 Dec 2026: buttons that float, and what glass is

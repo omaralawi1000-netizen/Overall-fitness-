@@ -15,6 +15,16 @@ Problems found:
 - Gemini: set and working (checked 27 Oct after Omar switched the environment). There is no GEMINI_API_KEY variable; the environment injects the key as the x-goog-api-key header on requests to generativelanguage.googleapis.com, so send requests without a key. A test call to gemini-3.8-flash answered. Note: gemini-2.5-flash now returns 404 ("no longer available to new users"), so use gemini-3.8-flash.
 - Downloading release assets: `gh release download` fails (GraphQL is blocked in cloud sessions). Use the REST API: `gh api -H "Accept: application/octet-stream" repos/omaralawi1000-netizen/Overall-fitness-/releases/assets/<id>`.
 
+## Session: the pull-out is back, test 25 (31 Dec 2026, Opus 5.6; thread "Polish the whole app together")
+Omar said yes to the night glass and the button glass and no to both page switches (his words: `docs/taste-log.md`, 31 Dec). Files: shared folder `aven2/whole-app-2026-12-24/test-25/` (README with what to run, four films old beside new), source `make/src-31-test25.tgz`. It takes the place of test 24. His link stays on test 22 until the OnePlus has said yes.
+- **One page change for all four tabs.** One value moves the land, title, number, word, rack and cards for about 0.7 s; quick at first, soft at the end. The old number sinks behind the land digit by digit, the new one rises; to Train the wallpaper pulls back and shows the gym. It can be turned round, tapped over and scrolled while it moves.
+- **What had made the old one connected** (23 Dec, picture by picture): one value for everything, and nothing swapped on the spot. Test 17 shortened it and showed empty boxes, test 18 cut the pull-out.
+- **The new glass is the normal one,** night cards and buttons, with the numbers in `docs/DESIGN.md` 0.4. The small pop-ups keep their own blue: with the cards' rule they turned grey.
+- Also: the "L" under the water number, the empty "Log lunch" bubble, the Milky Way that came and went near 22:00.
+- Looked at what else was shortened between 17 and 24 (Start, another day in Train, closings, the Coach): still whole beside the old version, nothing brought back.
+- **Lesson:** when a movement he likes has to be faster, make its beginning quicker. Never take away what moves.
+- Checked on a computer only. Next: the OnePlus on 25, then his link. After his yes: grabbing what moves, logged things travel, the workout's ending.
+
 ## Session: his no to test 22, and what answers it (31 Dec 2026, Opus 5.6; thread "Polish the whole app together")
 Test 22 went on Omar's link after the OnePlus's yes (9.2 / 9.0 / 8.8). His words the same evening are in `docs/taste-log.md`, 30 Dec: glass "mostly just a border", page switches "not there at all now", cards "disappear" while he scrolls, "the overall app just feels worse". Version 23 (a page thrown home bounces, grabbing what moves, logged things travel) waits until this is right. Files: shared folder `aven2/whole-app-2026-12-24/test-22e/` (22b to 22d are its forerunners), source `make/src-31-test22e.tgz`. Sketch only, nothing in the live app. Omar's link is still 22.
 - **Scrolling, fixed.** The cause: a card was switched off with 76 points of it still on the screen, and cards that didn't fit at rest popped in behind the bars. Now a card is drawn until its last point has left the screen, and the next one waits just below it.
