@@ -221,6 +221,8 @@ object Rules {
   }
   private fun JSONObject.cancelOf(rest: JSONObject?) = apply { if (phase(rest) == "running") put("cancel", rest!!.getString("ticket")) }
   private fun JSONObject.also(from: JSONObject, vararg keys: String) = apply { for (k in keys) if (from.has(k)) put(k, from.get(k)) }
+  /** The rests kept for a Done taken back, moved as the workout's own is: with the clock, a restart, a pause. */
+  private fun keptRests(undo: JSONArray, move: (JSONObject) -> Unit) { for (u in objects(undo)) u.optJSONObject("rest")?.let(move) }
   private fun orNull(o: JSONObject?): Any = o?.let { copy(it) } ?: JSONObject.NULL
 
   /** `pastSeq`: the last line this workout already has in the core's journal, when the state has moved on (0: none). */
@@ -269,10 +271,12 @@ object Rules {
         val before = held?.optJSONObject("rest")
         val heard = before != null && before.getString("afterSetId") == given.getString("afterSetId") && phase(before) != "running"
           && !(phase(before) == "paused" && num(before.get("leftMs"))!! > 0)
+        // brought back by a Done taken back in Aven: over meanwhile is over, without a sound (journal.ts says why)
+        val back = before?.getString("afterSetId") != given.getString("afterSetId") && held != null && setsOf(held).any { x -> x.getString("id") == given.getString("afterSetId") && x.has("done") }
         val left = minOf(total * 1000, if (paused) num(given.opt("leftMs")) ?: 0.0 else num(given.get("endsAtWall"))!! - atWall)
         JSONObject().put("afterSetId", given.getString("afterSetId")).put("totalSec", n(total)).put("endsAtMono", n(atMono + left))
           .put("endsAtWall", n(atWall + left)).put("ticket", ticketFor(workoutId, seq))
-          .also { o -> if (paused) o.put("phase", "paused").put("leftMs", n(left)) else o.put("phase", if (left > 0 || (!heard && -left <= JUST_OVER_MS)) "running" else "settled") }
+          .also { o -> if (paused) o.put("phase", "paused").put("leftMs", n(left)) else o.put("phase", if (left > 0 || (!heard && !back && -left <= JUST_OVER_MS)) "running" else "settled") }
       }
       val next = JSONObject().put("kind", "aven.workout-core").put("format", JOURNAL_FORMAT).put("workoutId", workoutId).put("title", p.getString("title"))
         .also(p, "routineId").put("rev", seq).put("seq", seq).put("status", "running").put("sets", copy(p.getJSONArray("sets")))
@@ -300,12 +304,17 @@ object Rules {
         next.put("clockSetAt", seq + 1)
         move(next.getJSONArray("sets"))
         for (u in objects(next.getJSONArray("undo"))) if (u.getString("command") == "workout.edit") move(u.getJSONArray("was"))
+        keptRests(next.getJSONArray("undo")) { it.put("endsAtWall", n(num(it.get("endsAtWall"))!! + shift)) }
         val moved = next.optJSONObject("rest")
         moved?.put("endsAtWall", n(num(moved.get("endsAtWall"))!! + shift))
         val effect = JSONObject().put("shiftMs", n(shift)).put("sets", copy(next.getJSONArray("sets"))).also(next, "paused")
         if (moved != null) effect.put("rest", copy(moved))
         return accept(next, q, effect.armOf(moved))
       }
+      keptRests(next.getJSONArray("undo")) { if (phase(it) != "paused") {
+        val left = minOf(num(it.get("totalSec"))!! * 1000, num(it.get("endsAtWall"))!! - atWall)
+        it.put("endsAtMono", n(atMono + left)).put("endsAtWall", n(atWall + left))
+      } }
       // Restarted: the rest is timed once more from the ordinary clock, never longer than it was; one long over stays quiet.
       val again = next.optJSONObject("rest")
       if (again != null && phase(again) != "paused") {
@@ -343,7 +352,7 @@ object Rules {
     val base = copy(state).put("rev", rev).put("seq", seq + 1)
     val baseSeq = seq + 1
     val sets = objects(state.getJSONArray("sets"))
-    val undo = objects(state.getJSONArray("undo"))
+    val undo = objects(base.getJSONArray("undo"))
     val paused = state.opt("paused") == true
     fun undone(entry: JSONObject) = arrayOf((undo.map { copy(it) } + entry.put("seq", baseSeq).put("command", q.command)).takeLast(UNDO_KEPT))
     fun replace(id: String, change: (JSONObject) -> Unit) = arrayOf(sets.map { x -> copy(x).also { if (it.getString("id") == id) change(it) } })
@@ -352,6 +361,12 @@ object Rules {
       if (rest == null || setsOf(base).any { it.getString("id") == rest.getString("afterSetId") && it.has("done") }) return effect
       base.put("rest", JSONObject.NULL)
       return effect.put("rest", JSONObject.NULL).cancelOf(rest)
+    }
+
+    fun still(r: JSONObject) { r.put("leftMs", n(if (phase(r) == "running") maxOf(0.0, num(r.get("endsAtMono"))!! - atMono) else 0.0)).put("phase", "paused") }
+    fun goOn(r: JSONObject) {
+      val left = num(r.opt("leftMs")) ?: 0.0
+      r.put("endsAtMono", n(atMono + left)).put("endsAtWall", n(atWall + left)).put("phase", if (left > 0) "running" else "settled").remove("leftMs")
     }
 
     when (q.command) {
@@ -371,7 +386,11 @@ object Rules {
           .put("endsAtMono", n(atMono + restSec * 1000)).put("endsAtWall", n(atWall + restSec * 1000))
           .put("ticket", ticketFor(workoutId, rev)).put("phase", "running") else null
         base.put("rest", orNull(newRest)).remove("paused")
-        base.put("undo", undone(JSONObject().put("setId", id).also(set, "out")))
+        val entry = JSONObject().put("setId", id).also(set, "out")
+        if (paused) keptRests(base.getJSONArray("undo"), ::goOn)
+        // the rest this Done ends counts on in here: taking it back finds it where it would have been
+        rest?.let { entry.put("rest", copy(it).also { r -> if (paused) goOn(r) }) }
+        base.put("undo", undone(entry))
         val effect = JSONObject().put("setId", id).put("exerciseId", set.getString("exerciseId")).put("logged", copy(done)).put("rest", orNull(newRest))
         if (paused) effect.put("resumed", true)
         return accept(base, q, effect.armOf(newRest).cancelOf(rest))
@@ -416,19 +435,17 @@ object Rules {
       "workout.pause" -> {
         if (paused) return refused("no_change")
         base.put("paused", true)
-        val still = rest?.let { copy(it).put("phase", "paused").put("leftMs", n(if (phase(it) == "running") maxOf(0.0, num(it.get("endsAtMono"))!! - atMono) else 0.0)) }
-        base.put("rest", orNull(still))
-        return accept(base, q, JSONObject().put("rest", orNull(still)).cancelOf(rest))
+        val held = rest?.let { copy(it).also(::still) }
+        base.put("rest", orNull(held))
+        keptRests(base.getJSONArray("undo"), ::still)
+        return accept(base, q, JSONObject().put("rest", orNull(held)).cancelOf(rest))
       }
       "workout.resume" -> {
         if (!paused) return refused("no_change")
         base.remove("paused")
-        val on = rest?.let {
-          val left = num(it.opt("leftMs")) ?: 0.0
-          copy(it).put("endsAtMono", n(atMono + left)).put("endsAtWall", n(atWall + left)).put("ticket", ticketFor(workoutId, rev))
-            .put("phase", if (left > 0) "running" else "settled").also { o -> o.remove("leftMs") }
-        }
+        val on = rest?.let { copy(it).also(::goOn).put("ticket", ticketFor(workoutId, rev)) }
         base.put("rest", orNull(on))
+        keptRests(base.getJSONArray("undo"), ::goOn)
         return accept(base, q, JSONObject().put("rest", orNull(on)).armOf(on))
       }
       "undo.last" -> {
@@ -439,6 +456,15 @@ object Rules {
           "set.done" -> {
             val setId = last.getString("setId")
             base.put("sets", replace(setId) { it.remove("done"); it.also(last, "out") })
+            // the rest that Done had ended counts on where it would have been by now. Over meanwhile: over, and no buzz for it
+            val was = last.optJSONObject("rest")
+            val own = rest == null || rest.getString("afterSetId") == setId
+            if (was != null && own && setsOf(base).any { it.getString("id") == was.getString("afterSetId") && it.has("done") }) {
+              val back = copy(was).put("ticket", ticketFor(workoutId, rev))
+              if (phase(was) == "owed" || (phase(was) == "running" && num(was.get("endsAtMono"))!! <= atMono)) back.put("phase", "settled")
+              base.put("rest", back)
+              return accept(base, q, effect.put("setId", setId).put("rest", copy(back)).armOf(back).cancelOf(rest))
+            }
             return accept(base, q, restAfter(effect.put("setId", setId)))
           }
           "set.adjust" -> {

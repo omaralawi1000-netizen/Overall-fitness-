@@ -370,6 +370,67 @@
         {"request": {"requestId": "p", "command": "workout.pause", "forRev": 2, "atMono": 5089200, "atWall": 1765040089200, "params": {}}, "expect": {"status": "accepted", "rev": 3, "rest": {"phase": "paused", "leftMs": 800}}},
         {"request": {"requestId": "ad", "command": "workout.adopt", "forRev": 3, "atMono": 5201000, "atWall": 1765040201000, "params": {"title": "Push", "afterSeq": 0, "sets": [{"id": "s1", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 60, "reps": 8}, "done": {"kg": 60, "reps": 8, "atWall": 1765039940000}, "restSec": 90}, {"id": "s2", "slotId": "x0", "exerciseId": "bench-press", "exercise": "Bench press", "type": "working", "plan": {"kg": 80, "reps": 8}, "restSec": 90}], "rest": {"afterSetId": "s1", "totalSec": 90, "endsAtWall": 1765040200800}}}, "expect": {"status": "accepted", "rev": 4, "arm": "w1#4", "rest": {"phase": "running"}}}
       ]
+    },
+    {
+      "name": "A Done pressed by mistake is taken back: the rest it had ended counts on where it would have been, with a new alarm",
+      "plan": "docs/workout.md",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 2, "atMono": 5020000, "atWall": 1765040020000, "params": {"setId": "s2"}}, "expect": {"status": "accepted", "rev": 3, "rest": {"afterSetId": "s2", "phase": "running"}}},
+        {"request": {"requestId": "u", "command": "undo.last", "forRev": 3, "atMono": 5025000, "atWall": 1765040025000, "params": {}}, "expect": {"status": "accepted", "rev": 4, "next": "s2", "cancel": "w1#3", "arm": "w1#4", "rest": {"afterSetId": "s1", "phase": "running", "totalSec": 90, "endsAtMono": 5090000, "endsAtWall": 1765040090000, "ticket": "w1#4"}}},
+        {"request": {"requestId": "al", "command": "rest.alarm", "forRev": 0, "source": "system", "atMono": 5090000, "atWall": 1765040090000, "params": {"ticket": "w1#4"}}, "expect": {"status": "accepted", "rest": {"phase": "owed"}}}
+      ]
+    },
+    {
+      "name": "Taken back after that rest would have run out: it is over, and rings nothing",
+      "plan": "docs/workout.md",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 2, "atMono": 5080000, "atWall": 1765040080000, "params": {"setId": "s2"}}, "expect": {"status": "accepted", "rev": 3, "rest": {"afterSetId": "s2", "phase": "running"}}},
+        {"request": {"requestId": "u", "command": "undo.last", "forRev": 3, "atMono": 5095000, "atWall": 1765040095000, "params": {}}, "expect": {"status": "accepted", "rev": 4, "next": "s2", "cancel": "w1#3", "arm": null, "rest": {"afterSetId": "s1", "phase": "settled", "endsAtWall": 1765040090000}}}
+      ]
+    },
+    {
+      "name": "A pause between the mistaken Done and Undo doesn't count for the rest that comes back",
+      "plan": "docs/workout.md",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 2, "atMono": 5020000, "atWall": 1765040020000, "params": {"setId": "s2"}}, "expect": {"status": "accepted", "rev": 3, "rest": {"afterSetId": "s2", "phase": "running"}}},
+        {"request": {"requestId": "p", "command": "workout.pause", "forRev": 3, "atMono": 5030000, "atWall": 1765040030000, "params": {}}, "expect": {"status": "accepted", "rev": 4}},
+        {"request": {"requestId": "r", "command": "workout.resume", "forRev": 4, "atMono": 5130000, "atWall": 1765040130000, "params": {}}, "expect": {"status": "accepted", "rev": 5}},
+        {"request": {"requestId": "u", "command": "undo.last", "forRev": 5, "atMono": 5135000, "atWall": 1765040135000, "params": {}}, "expect": {"status": "accepted", "rev": 6, "cancel": "w1#5", "arm": "w1#6", "rest": {"afterSetId": "s1", "phase": "running", "endsAtMono": 5190000, "endsAtWall": 1765040190000}}}
+      ]
+    },
+    {
+      "name": "Taken back while paused: the earlier rest stands still with what it had left, and Resume carries it on",
+      "plan": "docs/workout.md",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 2, "atMono": 5020000, "atWall": 1765040020000, "params": {"setId": "s2"}}, "expect": {"status": "accepted", "rev": 3, "rest": {"afterSetId": "s2", "phase": "running"}}},
+        {"request": {"requestId": "p", "command": "workout.pause", "forRev": 3, "atMono": 5030000, "atWall": 1765040030000, "params": {}}, "expect": {"status": "accepted", "rev": 4}},
+        {"request": {"requestId": "u", "command": "undo.last", "forRev": 4, "atMono": 5100000, "atWall": 1765040100000, "params": {}}, "expect": {"status": "accepted", "rev": 5, "paused": true, "arm": null, "rest": {"afterSetId": "s1", "phase": "paused", "leftMs": 60000}}},
+        {"request": {"requestId": "r", "command": "workout.resume", "forRev": 5, "atMono": 5200000, "atWall": 1765040200000, "params": {}}, "expect": {"status": "accepted", "rev": 6, "arm": "w1#6", "rest": {"afterSetId": "s1", "phase": "running", "endsAtMono": 5260000}}}
+      ]
+    },
+    {
+      "name": "The phone restarts between the mistaken Done and Undo: the earlier rest is timed again too",
+      "plan": "docs/workout.md",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 2, "atMono": 5020000, "atWall": 1765040020000, "params": {"setId": "s2"}}, "expect": {"status": "accepted", "rev": 3, "rest": {"afterSetId": "s2", "phase": "running"}}},
+        {"request": {"requestId": "c", "command": "clock.moved", "forRev": 0, "source": "system", "boot": 8, "atMono": 40000, "atWall": 1765040060000, "params": {}}, "expect": {"status": "accepted", "rev": 3}},
+        {"request": {"requestId": "u", "command": "undo.last", "forRev": 3, "atMono": 50000, "atWall": 1765040070000, "params": {}, "boot": 8}, "expect": {"status": "accepted", "rev": 4, "arm": "w1#4", "rest": {"afterSetId": "s1", "phase": "running", "endsAtMono": 70000, "endsAtWall": 1765040090000}}}
+      ]
+    },
+    {
+      "name": "Start pressed before the next Done: taking that back brings no rest",
+      "plan": "docs/workout.md",
+      "steps": [
+        {"request": {"requestId": "a", "command": "set.done", "forRev": 1, "params": {"setId": "s1"}}, "expect": {"status": "accepted", "rev": 2}},
+        {"request": {"requestId": "s", "command": "rest.skip", "forRev": 2, "atMono": 5030000, "atWall": 1765040030000, "params": {}}, "expect": {"status": "accepted", "rev": 3, "rest": null}},
+        {"request": {"requestId": "b", "command": "set.done", "forRev": 3, "atMono": 5060000, "atWall": 1765040060000, "params": {"setId": "s2"}}, "expect": {"status": "accepted", "rev": 4, "rest": {"afterSetId": "s2", "phase": "running"}}},
+        {"request": {"requestId": "u", "command": "undo.last", "forRev": 4, "atMono": 5065000, "atWall": 1765040065000, "params": {}}, "expect": {"status": "accepted", "rev": 5, "rest": null, "arm": null}}
+      ]
     }
   ]
 }

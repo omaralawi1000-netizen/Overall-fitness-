@@ -84,6 +84,7 @@ Who saves what, and why a set can't be lost or counted twice: `docs/contracts.md
 | Done on the lock screen | That set is saved with the numbers shown and its rest starts. A short buzz says it counted. Within 8 s of it another Done doesn't count (nobody does a set that fast, a restless finger does), unless Skip was pressed in between |
 | The next set has no numbers yet | No Done, but "Open Aven": a set is never logged with a guess |
 | +30, Skip | The rest gets longer, or ends. The old alarm goes, nothing rings twice |
+| A wrong Done taken back (in Aven or with "Fix set" on the watch) | The rest it had ended is back where it would have been by now, everywhere, with its buzzes; a pause in between doesn't count. Run out meanwhile: it shows as over, without a sound. None comes back after Start or Skip, or when it began over 30 minutes ago |
 | Anything changed in Aven (tick, untick, −15, swap, add, delete, move, pause, Undo, finish) | The lock screen follows at once. A button drawn before the change does nothing any more |
 | The same set done in Aven and on the lock screen | One set. What was typed in Aven stays |
 | Ten seconds left of a rest of half a minute or more (29 Dec) | Two short buzzes, no sound, nothing on the screen; the same locked, in another app and in Aven. Said once; +30 says it again before the new end |

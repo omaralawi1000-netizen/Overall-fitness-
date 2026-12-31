@@ -39,7 +39,9 @@ object Bell {
     @Synchronized
     fun check(c: Context) {
         val now = Live.now(c)
-        val moments = Moments.of(Live.running(c))
+        val state = Live.running(c)
+        val moments = Moments.of(state)
+        if (takenBack(c, state)) Moments.past(moments, now).forEach { mark(c, it) }
         val due = moments.filter { it.at <= now + EARLY_MS && !said(c, it) }
         for (m in due) {
             mark(c, m)
@@ -63,6 +65,16 @@ object Bell {
     // the same rest handed over again has the same end within a moment, and is not said twice; a longer one is another
     private fun said(c: Context, m: Moments.Moment) = Math.abs(Live.prefs(c).getLong(SAID + m.say, 0) - m.ends) < Live.SAME_MS
     private fun mark(c: Context, m: Moments.Moment) { Live.prefs(c).edit().putLong(SAID + m.say, m.ends.toLong()).commit() }
+
+    /** Fewer sets done than last time: a Done was undone, here or on the phone, and the rest it had ended is back. */
+    private fun takenBack(c: Context, state: JSONObject?): Boolean {
+        val p = Live.prefs(c)
+        val id = state?.getString("workoutId") ?: ""
+        val done = state?.let { s -> Rules.setsOf(s).count { it.has("done") } } ?: 0
+        val was = if (p.getString("doneOf", "") == id) p.getInt("done", 0) else 0
+        if (was != done || p.getString("doneOf", "") != id) p.edit().putString("doneOf", id).putInt("done", done).commit()
+        return done < was
+    }
 
     private fun here(c: Context, ends: Double) = Live.prefs(c).edit().putLong("hereEnds", ends.toLong()).putLong("hereAt", Live.now(c).toLong()).commit()
     /** What the phone may leave to the watch: this rest, as long as the watch is on his arm. Each new "at" is a new sign of life. */

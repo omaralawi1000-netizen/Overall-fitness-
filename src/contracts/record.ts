@@ -244,7 +244,9 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
     case 'workout.resume':
       return outdated() ? [] : [...resumeSession(session, line.atWall), ...restOps()];
     case 'undo.last':
-      if (ef.undid === 'set.done') return [...untickSet(session, set!), ...restOps(),
+      if (ef.undid === 'set.done')
+        // no records: the core says itself which rest comes back
+        return [...untickSet([], session, set!, line.atWall), ...restOps(),
         // over, and that was all there was in it: as empty as one thrown away, until its set comes again
         ...(session.state === 'finished' && !records.some((r) => r.kind === 'set' && r.sessionId === session.id && r.id !== set!.id && !r.deleted && r.done) ? [{ op: 'update' as const, id: session.id, set: { state: 'discarded' } }] : [])];
       if (ef.undid === 'set.adjust') return [{ op: 'update', id: set!.id, set: { planned: planned(set!.planned, ef.plan!) } }];
@@ -275,7 +277,7 @@ export function toOps(line: JournalLine, records: AnyRecord[], o: { tz: string; 
   /** The rest as this line left it, if it changed it. The newest change to it wins: one made in the app since then stays. */
   function restOps(): Op[] {
     if (ef.rest === undefined || !open || o.restSince || outdated()) return [];
-    return ef.rest || session!.rest ? [{ op: 'update', id: session!.id, set: { rest: ef.rest ? restOf(ef.rest, line.command === 'set.done' ? undefined : session!.rest) : null } }] : [];
+    return ef.rest || session!.rest ? [{ op: 'update', id: session!.id, set: { rest: ef.rest ? restOf(ef.rest, line.command === 'set.done' ? undefined : session!.rest, line.command === 'undo.last' ? (byId.get(ef.rest.afterSetId) as WorkSet | undefined)?.done?.at : undefined) : null } }] : [];
   }
 }
 
@@ -299,8 +301,9 @@ function tooLate(s: Session, records: AnyRecord[], at: number): Op[] | 'gone' {
     ...(away ? [{ type: 'pause' as const, at: was }, { type: 'resume' as const, at }] : []), { type: 'finish' as const, at }] } }];
 }
 
-function restOf(r: CoreRest, was: Rest | undefined): Rest {
-  return { startedAt: was?.afterSetId === r.afterSetId ? was!.startedAt : r.endsAtWall - r.totalSec * 1000, endsAt: r.endsAtWall, totalSec: r.totalSec, afterSetId: r.afterSetId,
+/** `began`: its set was done then (a rest brought back) */
+function restOf(r: CoreRest, was: Rest | undefined, began?: number): Rest {
+  return { startedAt: was?.afterSetId === r.afterSetId ? was!.startedAt : began ?? r.endsAtWall - r.totalSec * 1000, endsAt: r.endsAtWall, totalSec: r.totalSec, afterSetId: r.afterSetId,
     ...(r.phase === 'paused' ? { pausedLeftMs: r.leftMs ?? 0 } : {}) };
 }
 

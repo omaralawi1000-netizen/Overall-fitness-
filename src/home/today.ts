@@ -10,7 +10,7 @@ import { fmtNum, kgToDisplay, type WeightUnit } from '../engine/units';
 import { dayPlan, weekPlan, type DayPlan, type PlannedItem } from '../engine/week';
 import { SPORT_WORDS } from '../engine/week-words';
 import { readTraining, type Practice, type Training, type Workout } from '../progress/read';
-import { knownNights, sleepNow, type Night, type SleepNow } from '../health/sleep';
+import { knownNights, nightOn, sleepNow, type LastNight, type Night, type SleepNow } from '../health/sleep';
 import { eatenFoods, lessonsIn, mealsFor, mealTimes, SLOTS, usualMinutes, usualPractice, usualStart, type Slot, type UsualMeal } from './usual';
 
 export type Lang = 'en' | 'da';
@@ -39,7 +39,12 @@ export interface Day extends Clock {
   real: number;
   hourOf: (ms: number) => number;
   L: <T>(en: T, da: T) => T;
+  /** last night, the same one Health shows */
   sleep: SleepNow;
+  /** the day last night ended on: between the app's day start and five it is a day after `key`, and also for somebody who is up before the app's day begins */
+  night: string;
+  /** the night `key` began with, for that day's own morning */
+  ownNight: LastNight;
   /** newest first */
   nights: Night[];
   foods: ReturnType<typeof eatenFoods>;
@@ -63,19 +68,22 @@ export function readDay(all: AnyRecord[], c: Clock): Day {
   const hourOf = (ms: number) => { const w = wallClock(ms, tz); return diffDays(dayKeyAt(ms, tz), key) * 24 + w.h + w.min / 60; };
   const foods = eatenFoods(records, dayStart), nos = lessonsIn(records);
   const meals = Object.fromEntries(SLOTS.flatMap((s) => { const m = mealsFor(foods, key, s, tz, nos).named; return m ? [[s, m]] : []; })) as Day['meals'];
-  const clock = { today: key, now, tz }, since = addDays(key, -14);
+  // the night is read on the app's day like Health does, also in the hours before five that Home still counts to yesterday
+  const clock = { today: cal, now, tz }, since = addDays(key, -14), sleep = sleepNow(records, clock), night = sleep.week.to;
   const { protein: goal, kcal: kcalGoal } = targetsOn(settings, key); // at night that is still yesterday, with yesterday's goals
   return {
     ...c, records, settings, dayStart, key, cal, hourOf, foods, meals, mealTimes: mealTimes(foods, key, tz),
     unit: settings?.units.weight ?? 'kg', real: hourOf(now) + ((now / 1000) % 60) / 3600, t: newestToday(readTraining(records, { now, tz })),
     L: (en, da) => (lang === 'da' ? da : en),
-    sleep: sleepNow(records, clock), nights: [...knownNights(records, clock, 28).nights].sort((a, b) => (a.day < b.day ? 1 : -1)),
+    sleep, night, ownNight: night === key ? sleep.lastNight : nightOn(records, key, clock) ?? { state: 'missing' }, nights: [...knownNights(records, clock, 28).nights].sort((a, b) => (a.day < b.day ? 1 : -1)),
     logsFood: foods.some((f) => f.day > since && f.day <= key),
     fed: records.some((r) => r.kind === 'dayNote' && !!r.foodComplete && (r.day ?? dayKeyAt(r.at, r.tz, dayStart)) === key),
     ...(goal && goal > 0 ? { goal } : {}), ...(kcalGoal && kcalGoal > 0 ? { kcalGoal } : {}),
     plan: weekPlan(records, addDays(key, -7), key, 22),
   };
 }
+/** The same day as everything about sleep reads it: "today" is the day last night ended on, so no older night is ever called last night. */
+export const nightly = (d: Day): Day => (d.night === d.key && d.night === d.cal ? d : { ...d, key: d.night, cal: d.night, hourOf: (ms) => d.hourOf(ms) - 24 * diffDays(d.night, d.key) });
 export const planOn = (d: Day, day: string) => d.plan.find((p) => p.day === day) ?? dayPlan(d.records, day, d.key);
 
 // ── words every part uses ──────────────────────────────────

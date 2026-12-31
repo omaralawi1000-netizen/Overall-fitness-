@@ -637,6 +637,21 @@ class CorePhoneTest {
     s.destroy()
   }
 
+  @Test fun `a wrong Done undone - the card counts the earlier rest again and it rings on time, and one that ran out meanwhile is quiet`() {
+    fun undo() { call("tell", JSONObject().put("requestId", "u${Core.mono()}").put("command", "undo.last").put("source", "screen").put("workoutId", "w1").put("forRev", state().getLong("rev")).put("params", JSONObject())); settle() }
+    adopt(); service()
+    tap(shown()!!, "Done"); val first = ends()
+    pass(12_000); tap(shown()!!, "Done"); assertTrue(ends() > first)
+    pass(4_000); undo()
+    assertEquals(first, ends()); assertEquals(1, alarms().size)
+    pass(first - Core.wall()); alarm(); assertNotNull(alert())
+    // that rest is over; Done, and undone long after its own end
+    tap(alert()!!, "Done"); val second = Rules.num(rest()!!.get("endsAtWall"))!!.toLong()
+    pass(second - Core.wall() - 10_000); tap(shown()!!, "Done"); pass(15_000); undo()
+    assertEquals("settled", rest()!!.getString("phase")); assertNull(alert())
+    assertTrue("only the reminder of a set that takes very long", alarms().all { it.triggerAtMs - Core.wall() > 60_000 })
+  }
+
   @Test fun `Done on the alert logs the next set, starts its rest and takes the alert away`() {
     adopt(); val s = service()
     tap(shown()!!, "Done"); alarm(); tap(alert()!!, "Done")

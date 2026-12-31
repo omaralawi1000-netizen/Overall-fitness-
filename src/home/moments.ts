@@ -147,7 +147,7 @@ function timetable(d: Day, focus?: Session, running = false): { spots: Spot[]; n
   // a planned meal in the middle of the training comes after it
   for (const s of mid.slice(0, 2)) if (focus && logged(s.key as Slot) === undefined && s.at > focus.at - 1 && s.at < focus.end + 0.25) { s.at = focus.end + 0.5; s.end = s.at + 0.4; }
   mid.sort((a, b) => a.at - b.at);
-  const last = d.sleep.lastNight.state === 'known' ? d.sleep.lastNight.night : undefined, normal = d.sleep.normal;
+  const last = d.ownNight.state === 'known' ? d.ownNight.night : undefined, normal = d.sleep.normal;
   const woke = last?.end !== undefined ? d.hourOf(last.end) : normal?.wake !== undefined ? normal.wake / 60 : 7;
   const morning = clamp(woke, 5, Math.max(5, mid[0].at - 1)), { by, bed } = nightOf(d);
   // time to go to bed: the clock beside the night has to fit "be asleep by"
@@ -291,7 +291,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   const stillSay = waiting && !running && !waiting.timed && d.real > waiting.end ? stillTime(d, waiting) : '';
 
   const morning = (): Omit<Moment, 'at' | 'key'> => {
-    const k = rel('morning'), ln = d.sleep.lastNight, normal = d.sleep.normal, tracked = d.nights.some((x) => x.day > addDays(d.key, -14));
+    const k = rel('morning'), ln = d.ownNight, normal = d.sleep.normal, tracked = d.nights.some((x) => x.day > addDays(d.key, -14));
     const pill = d.logsFood ? (k === 0 && inSlot('breakfast').length ? next(0) : mealRow('breakfast')) : weighRow(d) ?? (k === 0 && waiting ? next(0) : mealRow('breakfast'));
     const past = nightsBefore(d, false);
     if (ln.state === 'known') {
@@ -497,12 +497,12 @@ function weighed(d: Day, left?: number): Pick<Moment, 'n' | 'u' | 'l' | 'past'> 
 }
 /** The nights before: with last night first in the evening, without it in the morning (it is the big number then). */
 function nightsBefore(d: Day, evening: boolean): Past | undefined {
-  const list = d.nights.filter((n) => (evening ? n.day <= d.key : n.day < d.key) && diffDays(d.key, n.day) <= 14).slice(0, 3);
+  const list = d.nights.filter((n) => (evening ? n.day <= d.night : n.day < d.key) && diffDays(d.key, n.day) <= 14).slice(0, 3);
   if (!list.length) return undefined;
   const avg = mean(list.map((n) => n.minutes)), close = list.length === 3 && list.every((n) => Math.abs(n.minutes - avg) <= 40), last = list[0], normal = d.sleep.normal;
-  const week = d.nights.filter((n) => diffDays(d.key, n.day) < 7), longest = week.length >= 4 && last.day === d.key && week.every((n) => n === last || n.minutes < last.minutes);
-  return { ...toSee(d, 'the nights before', 'nætterne før'), list: list.map((n) => ({ n: span(n.minutes), when: n.day === d.key ? d.L('Last night', 'I nat') : cap(dayName(d, n.day)) })),
-    say: [evening && last.day === d.key ? (longest ? d.L(`Last night you got ${lengthOf(d, last.minutes)}, your longest in a week.`, `I nat fik du ${lengthOf(d, last.minutes)}, ugens længste.`) : d.L(`Last night you got ${lengthOf(d, last.minutes)}.`, `I nat fik du ${lengthOf(d, last.minutes)}.`))
+  const week = d.nights.filter((n) => diffDays(d.key, n.day) < 7), longest = week.length >= 4 && last.day === d.night && week.every((n) => n === last || n.minutes < last.minutes);
+  return { ...toSee(d, 'the nights before', 'nætterne før'), list: list.map((n) => ({ n: span(n.minutes), when: n.day === d.night ? d.L('Last night', 'I nat') : cap(dayName(d, n.day)) })),
+    say: [evening && last.day === d.night ? (longest ? d.L(`Last night you got ${lengthOf(d, last.minutes)}, your longest in a week.`, `I nat fik du ${lengthOf(d, last.minutes)}, ugens længste.`) : d.L(`Last night you got ${lengthOf(d, last.minutes)}.`, `I nat fik du ${lengthOf(d, last.minutes)}.`))
       : close ? d.L(`The three nights before were closer to ${lengthOf(d, Math.round(avg / 5) * 5)}.`, `De tre nætter før var tættere på ${lengthOf(d, Math.round(avg / 5) * 5)}.`) : normal ? d.L(`Your usual night is ${lengthOf(d, normal.minutes)}.`, `Din normale nat er ${lengthOf(d, normal.minutes)}.`) : d.L('The nights before.', 'Nætterne før.')] };
 }
 /** The same protein number on earlier days: before or after that day's own lunch or dinner, or at the end of the day. */

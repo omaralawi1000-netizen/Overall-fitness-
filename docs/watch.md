@@ -23,7 +23,7 @@ The phone's floor, tall digits and white button. Dark floor = rest. The sun come
 |---|---|
 | Set finished, sweaty hand | Done fills the bottom edge, about a third of the height is touchable |
 | Did 7, not 8 | Tap the number, roll it or slide round the edge. No plus and minus |
-| Wrong tap | "Fix set 1" stands small on top for the first 8 s of the rest, then the time of day; a tap up there brings it back |
+| Wrong tap | "Fix set 1" stands small on top for the first 8 s of the rest, then the time of day; a tap up there brings it back, and the rest before it goes on where it would have been (over by now: quiet) |
 | Superset, or the next exercise | The rest names the exercise and its weight |
 | Phone in the locker | The watch holds the workout and hands the sets over later |
 | Arm down | Outlines and "Rest until 18:43"; the screen may only change about once a minute, the buzz is exact |

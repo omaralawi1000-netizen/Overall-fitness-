@@ -45,6 +45,23 @@ describe('the running workout, one function per tap', () => {
     expect(live.doneSet(w.ctx(), 'a2')).toEqual({ ok: false, why: 'missing' });
   });
 
+  it('a wrong Done taken back brings the rest it ended back, where it would have been by now', async () => {
+    const w = await workout();
+    await w.run((c) => live.doneSet(c, 'a1')); const at = w.c.now();
+    w.c.tick(20_000); await w.run((c) => live.doneSet(c, 'a2')); w.c.tick(5_000); await w.run((c) => live.undoneSet(c, 'a2'));
+    expect(w.s().rest).toEqual({ startedAt: at, endsAt: at + 90_000, totalSec: 90, afterSetId: 'a1' });
+    // a pause in between doesn't count; one still on holds it
+    await w.run((c) => live.doneSet(c, 'a2')); await w.run((c) => live.pauseWorkout(c, 'w')); w.c.tick(300_000);
+    await w.run((c) => live.undoneSet(c, 'a2')); expect(w.s().rest).toMatchObject({ afterSetId: 'a1', pausedLeftMs: 65_000 });
+    await w.run((c) => live.resumeWorkout(c, 'w')); expect(w.s().rest!.endsAt - w.c.now()).toBe(65_000);
+    // run out meanwhile: over
+    await w.run((c) => live.doneSet(c, 'a2')); w.c.tick(80_000); await w.run((c) => live.undoneSet(c, 'a2'));
+    expect(w.s().rest!.endsAt - w.c.now()).toBe(-15_000);
+    // an earlier set unticked leaves the rest he is in; after Start there is none to bring back
+    await w.run((c) => live.doneSet(c, 'a2')); const now = w.s().rest; await w.run((c) => live.undoneSet(c, 'a1')); expect(w.s().rest).toEqual(now);
+    await w.run((c) => live.skipRest(c, 'w')); await w.run((c) => live.doneSet(c, 'p1')); await w.run((c) => live.undoneSet(c, 'p1')); expect(w.s().rest).toBeUndefined();
+  });
+
   it('the rest he really took stays with the set it came after: to Start, or to the next Done; never a pause or an hour away', async () => {
     const w = await workout();
     await w.run((c) => live.doneSet(c, 'a1')); w.c.tick(40_000);
