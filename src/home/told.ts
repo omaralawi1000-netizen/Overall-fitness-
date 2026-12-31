@@ -20,7 +20,7 @@ import { liftName, type Moment, type MomentKey, type Pill, type Press } from './
 import { HEALTH_GOALS } from './numbers';
 import { NEAR_NIGHT, slotName } from './say';
 import { smallOf, type SmallKey, type SmallTold } from './small';
-import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, nightly, num, onDay, scales, sessionsOf, shortDate, span, sportWord, weekday, type Day, type Lang } from './today';
+import { cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, nightBars, nightly, num, onDay, scales, sessionsOf, shortDate, span, sportWord, weekday, type Day, type Lang } from './today';
 import { mealName, slotOf, type Slot } from './usual';
 
 export type WidgetKey = 'week' | 'sleep' | 'weight' | 'food' | 'steps' | 'heart';
@@ -121,7 +121,7 @@ function stagesOf(n: Night): [number, number][] | undefined {
 }
 /** The week's nights beside each other. */
 export function weekNights(home: Day): Pick<BarsTold, 'days' | 'back'> {
-  const d = nightly(home), by = new Map(d.nights.map((x) => [x.day, x.minutes])), back = backTo(d, d.nights[0]?.day);
+  const d = nightly(home), bars = nightBars(d), by = new Map(bars), back = backTo(d, bars[0]?.[0]);
   return { days: weekOf(d, back).map((x) => ({ n: by.get(x) ?? null, day: barDay(d, x, back), words: by.has(x) ? span(by.get(x)!) : '' })), ...(back ? { back } : {}) };
 }
 function sleep(home: Day, h: HomeDay): NightTold | BarsTold | EmptyTold {

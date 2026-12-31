@@ -15,7 +15,7 @@ import { goalView, goalWeight } from '../progress/goals';
 import type { Practice, Workout } from '../progress/read';
 import { HEALTH_GOALS } from './numbers';
 import type { Press } from './moments';
-import { LATE, cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, nightly, num, NUMBERS, onDay, planOn, routineLine, sessionsOf, shortDate, span, sportWord, weekCount, weekday, type Day } from './today';
+import { LATE, cap, clockAt, dayName, itemName, kilos, lengthOf, mean, nextSession, nightBars, nightly, num, NUMBERS, onDay, planOn, routineLine, sessionsOf, shortDate, span, sportWord, weekCount, weekday, type Day } from './today';
 import { NEAR_NIGHT } from './say';
 import { usualMinutes, usualPractice } from './usual';
 
@@ -118,7 +118,7 @@ const line = (days: string[]) => { const span = Math.max(1, diffDays(days.at(-1)
 const signed = (d: Day, by: number, one: string) => d.L(by > 0 ? `Up ${one}` : `Down ${one}`, by > 0 ? `${one} op` : `${one} ned`);
 
 function sleep(home: Day): Card {
-  const d = nightly(home), { L } = d, ln = d.sleep.lastNight, normal = d.sleep.normal, byDay = new Map(d.nights.map((n) => [n.day, n.minutes])), days = last7(d);
+  const d = nightly(home), { L } = d, ln = d.sleep.lastNight, normal = d.sleep.normal, byDay = new Map(nightBars(d)), days = last7(d);
   const min = days.map((x) => byDay.get(x) ?? null), base = { t: L('Sleep', 'Søvn'), fig: 'bars' as const, d: min, foot: letters(d), top: min.map((m) => (m === null ? '' : span(m))) };
   const bed = normal?.bed === undefined ? undefined : normal.bed < 720 ? normal.bed + 1440 : normal.bed;
   const usual: [string, string][] = normal ? [[L('A usual night', 'En normal nat'), lengthOf(d, normal.minutes)]] : [];
