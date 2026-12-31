@@ -16,7 +16,7 @@ import { loggedName } from '../food/library';
 import { standout } from '../progress/lifts';
 import { nextBare, nextUp } from './running';
 import { afterDinner, afterLunch, afterPractice, beforePractice, CLOSE, dayNumber, gaveYou, isToday, lunchThenDinner, mealFirst, NEAR_NIGHT, proteinMet, slotName, stillTime, turn, usualNight } from './say';
-import { LATE, waitsToday, cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, minutesTo, nameless, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
+import { isOver, LATE, sessionNow, waitsToday, cap, clamp, clockAt, dayName, HOUR, inText, itemName, kilos, lengthOf, low, mean, minutesTo, nameless, nextSession, num, onDay, planOn, routineLine, sessionsOf, shortDate, span, weekCount, weekday, type Day, type Session } from './today';
 import { slotOf, steadySlots, usualPractice, type Slot } from './usual';
 
 export type MomentKey = 'morning' | 'lunch' | 'training' | 'dinner' | 'night';
@@ -219,9 +219,8 @@ export function moments(d: Day): { list: Moment[]; now: number } {
   const today = sessionsOf(d), plan = planOn(d, d.key);
   // the training the day is about: the one running, the one just finished, the next one, one that has passed, the last one done
   const running: Session | undefined = open && { name: open.name.trim() || L('Workout', 'Træning'), text: open.name, at: Math.min(d.real, d.hourOf(open.startedAt ?? open.at)), end: d.real + 0.5, timed: true, done: false };
-  const over = (s: Session) => !s.done && !!s.item?.sport && d.real >= s.end;
   const done = today.filter((s) => s.done).sort((a, b) => a.end - b.end);
-  const focus = running ?? done.filter((s) => d.real - s.end < 0.75).at(-1) ?? today.find((s) => !s.done && !over(s)) ?? today.find((s) => !s.done) ?? done.at(-1);
+  const focus = running ?? done.filter((s) => d.real - s.end < 0.75).at(-1) ?? sessionNow(d) ?? today.find((s) => !s.done) ?? done.at(-1);
   const { spots, now } = timetable(d, focus, !!running);
   const at = (key: MomentKey) => spots.findIndex((s) => s.key === key), rel = (key: MomentKey) => Math.sign(at(key) - now);
 
@@ -440,7 +439,7 @@ export function moments(d: Day): { list: Moment[]; now: number } {
 
   const night = (): Omit<Moment, 'at' | 'key'> => {
     const k = rel('night'), { ring, by } = nightOf(d);
-    const missed = today.find((s) => over(s)), dinner = d.logsFood && !d.fed && !inSlot('dinner').length;
+    const asked = sessionNow(d), missed = asked && isOver(d, asked) ? asked : today.find((s) => isOver(d, s)), dinner = d.logsFood && !d.fed && !inSlot('dinner').length;
     const ringRow = alarmRow(d);
     const pill = k > 0 ? ringRow ?? tomorrowRow() : missed ? sessionRow(d, missed) : dinner && d.real < 24 ? mealRow('dinner') : ringRow ?? tomorrowRow();
     const first = tomorrows[0], day = d.cal !== d.key ? L('today', 'i dag') : L('tomorrow', 'i morgen'), restful = tomorrow.free === 'rest', lifting = today.find((s) => !s.done && s.item?.routine && s !== running);

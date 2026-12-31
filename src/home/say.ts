@@ -16,6 +16,8 @@ export const slotName = (d: Day, s: Slot) => d.L({ breakfast: 'Breakfast', lunch
 /** The training of today in one line; and when its usual time is long gone. */
 export const isToday = (d: Day, s: Session, running = false) => (s.timed && !running ? d.L(`${cap(s.text)} is at ${clockAt(s.at)}.`, `${cap(s.text)} er kl. ${clockAt(s.at)}.`) : d.L(`Today is ${s.text}.`, `I dag er det ${s.text}.`));
 export const stillTime = (d: Day, s: Session) => d.L(`There’s still time for ${s.text}.`, `Der er stadig tid til ${s.text}.`);
+export const howWas = (d: Day, s: Session) => d.L(`How was ${s.text}?`, `Hvordan gik ${s.text}?`);
+export const notLogged = (d: Day, s: Slot) => d.L(`${slotName(d, s)} isn’t logged yet.`, `${slotName(d, s)} er ikke logget endnu.`);
 /** The meal that comes before a training: with its hour, where it has one and there is room, and without. */
 export const mealFirst = (d: Day, m: Slot, s: Session): string[] => {
   const eat = d.L(`Have ${low(slotName(d, m))} and you’re ready for ${s.text}`, `Spis ${low(slotName(d, m))}, så er du klar til ${s.text}`);

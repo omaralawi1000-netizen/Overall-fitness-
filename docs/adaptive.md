@@ -53,6 +53,8 @@ Omar, 30 Dec: "The thing there where it says set alarm or log food or something,
 
 - **The words agree with it** (`agree` in `button.ts`, 30 Dec): the test phone read "Have lunch and you're ready for Pull" over a button that said Start. The button has the last word, because it goes by his own hours and stands still while he looks:
   over Start the words are about the training, over a meal's Log before a training they say that meal comes first. What the Coach wrote is never changed.
+- **Words and button pick the session by one rule** (`sessionNow` in `src/home/today.ts`, 31 Dec): the one about to start or under way, then the practice just over, then what is still to come. Before, each chose its own, and "Wrestling is on for today" stood over Dinner, "dinner is next" over Wrestling. So when the words name something that can be logged now, the button logs it; a night's fact or a meal that is in stays, and the session follows it as a second sentence.
+- **A sport without a time has no hour at which it is over.** It was taken to run from 16:00 for its usual length, so it had no button before about 17:30 and pushed dinner aside after that. Now it waits like a workout without a time, until 21:30, and dinner comes first while it is due.
 - **With a workout running, the whole row opens it,** not only its button. A swipe up still brings the widgets.
 
 | When | The button |
@@ -61,9 +63,10 @@ Omar, 30 Dec: "The thing there where it says set alarm or log food or something,
 | a workout with a time: from an hour and a quarter before to an hour and a half after | Start; it goes before a meal in the last half hour |
 | a workout without a time: from three hours before he usually trains, from 10 when nobody knows when that is | Start, when no meal is due |
 | the scale, by his own rhythm on it, before 11 | Log |
-| at practice | none; for three hours after it: Log |
+| a sport without a time: from 13, or as soon as the words name it, until 21:30 | Log, when no meal is due |
+| the last half hour before a practice, and at it | none; for three hours after it: Log |
 | a workout is under way | the small strip, as before |
-| evening, tomorrow has a time to get up, no alarm set | Set |
+| evening, tomorrow has a time to get up, no alarm set | Set; a dinner the words still ask for goes first |
 | a dinner he always logs, forgotten, after 20 when nothing else is left | Log |
 | the alarm is set, the meals are in, a rest day's afternoon | none |
 | somebody new, before the first talk | Talk: without it nothing else works |
