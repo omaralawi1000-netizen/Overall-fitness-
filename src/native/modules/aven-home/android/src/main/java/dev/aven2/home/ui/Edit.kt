@@ -62,7 +62,7 @@ class EditBar(private val screen: HomeScreen) : Piece() {
 /** The last row of the list while he changes it. */
 class AddRow(private val screen: HomeScreen) : Piece() {
   private var day = 1f; private val at = FloatArray(4); private val plus = screen.kit.icon("plus"); var words: EditWords? = null
-  fun step() { o = screen.widgets.rowOn; if (o <= 0f) return; screen.widgets.rowAt(at); x = at[0]; y = at[1]; day = sm(0.3f, 0.7f, screen.stage.day.v); shows(day) }
+  fun step() { o = screen.widgets.rowOn * screen.widgets.lit; if (o <= 0f) return; screen.widgets.rowAt(at); x = at[0]; y = at[1]; day = sm(0.3f, 0.7f, screen.stage.day.v); shows(day) }
   fun hit(px: Float, py: Float) = o > 0.5f && px >= x && px < x + at[2] && py >= y && py < y + at[3]
   override fun draw(pen: Pen) { pen.day = day; val w = screen.kit.words((words ?: return).add, "add"); val x0 = (at[2] - w.w - 28) / 2; pen.icon(plus, x0, 16.5f, 19f, Tone.INK, 1f, 2.3f); pen.put(w, x0 + 28, 16f) }
 }

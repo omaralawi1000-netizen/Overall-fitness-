@@ -117,6 +117,7 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
   val tileH get() = clamp((f.foot - f.top - 36 - 72) / max(1, (cells.left.size + 1) / 2), 44f, 62f)
   fun rowAt(out: FloatArray) { out[0] = side; out[1] = stage.listTop + foot.v; out[2] = f.w - 2 * side; out[3] = ROW }
 
+  /** Behind what opens the words of the others step back (lit) and their glass goes darker (Panes.darker), but stays whole: thinner, it would show the sharp place through itself. */
   fun step(dt: Float, now: Double) {
     val go = cells.busy; if (go || moved) cells.tick(now); moved = go
     roll.step(dt); weigh.step(dt, now); small.step(dt, now); val up = stage.list.v > (if (parted) 0.54f else 0.64f); if (up != parted) { parted = up; stage.feel(5); val s = look.spring(if (up) "part" else "join"); part.damp = s[1]; part.to(if (up) 1f else 0f, s[0]) }
@@ -131,15 +132,15 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
       if (c === openedIn) { b.copyInto(home); c.high = b[3]; c.rest = b[2]; grow(page.v); over.copyInto(b); c.o = glass; c.said = 1f; continue }
       if (c === weigh.cell) { for (i in 0..3) b[i] = f.px(b[i]); c.high = b[3]; c.rest = b[2]; weigh.place(b); weigh.box.copyInto(over); c.o = glass; c.said = 1 - sm(0f, 0.13f, weigh.p.v); continue }
       if (out) { val s = 0.12f * (1 - clamp(c.there.v)); b[0] += b[2] * s / 2; b[1] += b[3] * s / 2; b[2] *= 1 - s; b[3] *= 1 - s }
-      val y = b[1]; for (i in 0..3) b[i] = f.px(b[i]); c.high = b[3]; c.rest = b[2]; var a = glass * dm * seen(c) * clamp(c.there.v) * cells.seen(c); c.under?.let { a *= clamp(hypot(it.ox.v, it.oy.v) / 60) }
+      val y = b[1]; for (i in 0..3) b[i] = f.px(b[i]); c.high = b[3]; c.rest = b[2]; var a = glass * seen(c) * clamp(c.there.v) * cells.seen(c); c.under?.let { a *= clamp(hypot(it.ox.v, it.oy.v) / 60) }
       if (!stage.through && y + b[3] < f.top + 110 && cells.mode == 0) a *= sm(f.top + 52, f.top + 118, y + b[3]); if (y > (if (stage.through) f.h + 30 else f.bar + 24)) a = 0f
       if (cells.edit.v > 0f && c !== lead) a *= mix(1f, sm(f.top - 44, f.top - 2, y) * (1 - sm(f.bar - 26, f.bar - 6, y)), clamp(cells.edit.v))   // (they are all there now, but none runs up under the phone's clock, or looks out between the pill and Done)
-      val far = clamp((y - top) / 420); c.o = a; c.said = (if (c === fl) sm(0.12f, 0.6f, cells.fly.v) else if (c.alone) sm(0.50f, 0.95f, c.there.v) else 1f) * if (w01 >= 1) 1f else sm(0.09f + 0.30f * far, 0.40f + 0.42f * far, w01)
+      val far = clamp((y - top) / 420); c.o = a; c.said = dm * (if (c === fl) sm(0.12f, 0.6f, cells.fly.v) else if (c.alone) sm(0.50f, 0.95f, c.there.v) else 1f) * if (w01 >= 1) 1f else sm(0.09f + 0.30f * far, 0.40f + 0.42f * far, w01)
       if (c === lead) { b.copyInto(over); if (c === fl) { val q = clamp(cells.fly.v); val s = cells.from; over[0] = f.px(mix(s.x, b[0], q)); over[1] = f.px(mix(s.y + top, b[1], q)); over[2] = f.px(mix(s.w, b[2], q)); over[3] = f.px(mix(s.h, b[3], q)) } }   // its glass comes out of the whole panel, its words out of their tile
     }
     if (opened != null && openedIn == null) grow(page.v)
     val e = clamp(cells.edit.v); rowOn = 0f; if (e <= 0f) return; val spare = cells.unused().isNotEmpty(); val tr = clamp(cells.tray.v); more = if (spare || e < 0.5f) 1f else 0.4f; rowAt(r4)
-    if (spare) rowOn = e * dm * (1 - sm(f.bar - 44, f.bar - 20, r4[1])) * (if (fromRow) 1 - sm(0f, 0.12f, tr) else if (onTop == TRAY && inside(r4[0] + 40, r4[1] + 26)) 0f else 1f) * if (cells.mode != 0) 0.45f else 1f
+    if (spare) rowOn = e * (1 - sm(f.bar - 44, f.bar - 20, r4[1])) * (if (fromRow) 1 - sm(0f, 0.12f, tr) else if (onTop == TRAY && inside(r4[0] + 40, r4[1] + 26)) 0f else 1f) * if (cells.mode != 0) 0.45f else 1f
   }
   /** How much of a word may be seen here: what lies on top may have reached it, and behind a pop-up all of them step back. */
   fun free(y: Float, h: Float = 26f, right: Float = 999f) = lit * if (onTop == NOTHING || comes) 1f else 1 - (if (fromNumber) sm(0f, 0.12f, page.v) else 1f) * sm(-6f, 20f, y + h - over[1]) * sm(-10f, 12f, right - over[0]) * sm(-2f, 26f, over[1] + over[3] - y)
