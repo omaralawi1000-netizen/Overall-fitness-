@@ -177,7 +177,15 @@ export function weekCount(d: Day): { n: string; l: string } {
 export const LATE = 21.5;
 /** What is still to be trained today, by the one rule the home and the end of the first talk both go by: the talk said "today, tap
  * Start on Home" at 23:25, and Home said tomorrow (OnePlus, 27 Dec). */
-export const waitsToday = (d: Day): Session | undefined => sessionsOf(d).find((s) => !s.done && !(s.item?.sport && d.real >= s.end) && (s.timed ? s.end > d.real : d.real < LATE));
+export const waitsToday = (d: Day): Session | undefined => { const left = openToday(d).filter((s) => (s.timed ? s.end > d.real : d.real < LATE)); return left.find((s) => soon(d, s)) ?? left[0]; };
+const openToday = (d: Day) => sessionsOf(d).filter((s) => !s.done && s.item);
+/** So long, in hours, before its time is a session what comes now; and so long may a practice that is over still be asked about. */
+export const EARLY = 1.25, ASKED = 3;
+const soon = (d: Day, s: Session) => s.timed && d.real >= s.at - EARLY && d.real < s.end;
+/** A practice whose time is over. One without a time has none to be over, so it can still come until it is late: its hours are only guessed. */
+export const isOver = (d: Day, s: Session) => !s.done && !!s.item?.sport && d.real >= (s.timed ? s.end : LATE);
+/** The session it is about now, by one rule for the words and the button (they spoke of two different ones, OnePlus, 31 Dec): the one that is about to start or under way, the practice just over, then what is still to come. */
+export const sessionNow = (d: Day): Session | undefined => { const left = openToday(d); return left.find((s) => soon(d, s)) ?? left.find((s) => s.timed && isOver(d, s) && d.real < s.end + ASKED) ?? waitsToday(d); };
 /** The next session after today, up to two weeks on. */
 export function nextSession(d: Day): PlannedItem | undefined {
   return d.plan.filter((p) => p.day > d.key).flatMap((p) => p.items).find((i) => i.state === 'planned');
