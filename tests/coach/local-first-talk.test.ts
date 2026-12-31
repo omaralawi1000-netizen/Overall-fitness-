@@ -237,6 +237,13 @@ it('"I play a sport" is followed by which and when, and a sport without a name i
   expect(await q.say('floorball monday and wednesday 20:00')).toMatchObject({ ask: 'days', text: expect.stringContaining('Monday and Wednesday stay free') });
   const week = await q.say('two', '45', 'gym', 'Never', 'nope'); expect((week as { offer: string }).offer).not.toMatch(/on Mondays|on Wednesdays/u);
 });
+it('a sport they stopped with is not planned around, one they play now is', async () => {
+  const says = async (lang: 'en' | 'da', text: string) => JSON.stringify(await (await friend(lang)).say(text));
+  expect(await says('en', 'I want to lose 10 kg, I stopped playing football because of my knee')).not.toMatch(/Football counts/u);
+  expect(await says('da', 'Jeg vil tabe 5 kilo, jeg holdt op med fodbold sidste år')).not.toMatch(/Fodbold tæller/u);
+  expect(await says('en', 'I want to lose 10 kg, I play football')).toMatch(/Football counts/u);
+  expect(await says('en', 'I want to lose 10 kg, I quit football and play badminton now')).toMatch(/Badminton counts/u);
+});
 it('a long answer becomes a short goal, what hurts in it counts, and a weight told is not asked again', async () => {
   const p = await friend('en');
   await p.say('I’m 90 kg and want to lose 10 kg before summer, I stopped playing football two years ago because of my knee and now I mostly sit at a desk all day');

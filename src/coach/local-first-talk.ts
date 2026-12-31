@@ -32,7 +32,7 @@ const IDLE = /^\P{L}*(?:(?:i |jeg )?(?:do not|don['’]?t|træner ikke)(?: reall
 /** what they are away or busy for, so a break makes sense; a match is a day to train towards */
 const AWAY = /trip|travel|holiday|vacation|away|abroad|exam|surgery|operat|moving|wedding|rejse|ferie|eksamen|flytter|bryllup|væk/iu;
 /** what they did once is no plan for the week */
-const ONCE = /used to|(?<!\p{L})(?:stopped|quit|back then|plejede|stoppede|dengang|førhen)(?!\p{L})/iu;
+const ONCE = /used to|(?<!\p{L})(?:stopped|quit|gave up|holdt op|back then|plejede|stoppede|dengang|førhen)(?!\p{L})/iu;
 
 /** The phone's answer to the question of the first talk that stands open; nothing when none does, or when the Coach heard the earlier answers and the phone didn't. */
 export function localFirstTalk(c: LocalContext, text: string): ModelReply | undefined {
@@ -113,8 +113,9 @@ export function localFirstTalk(c: LocalContext, text: string): ModelReply | unde
       // the second try told of something else as well: the talk goes on without a goal
       if (!saysAim(said) && !byTap && (heard || weekdays(said).length)) break;
       step('goal', goalIn(said, c.lang)); effect = L(...goalMeans(said, picked));
-      // a sport told beside the goal, on no days yet: it is heard, and nothing in the plan forgets it
-      if (!byTap && !sports && sportNamed(said) && !/around your sport/u.test(goalMeans(said, picked)[0])) { const it = sportSaid(sportNamed(said)!, c.lang); effect = `${effect} ${L(`${up(it)} counts as training too, so the workouts go around it.`, `${up(it)} tæller også som træning, så styrketræningen bliver lagt uden om.`)}`; }
+      // a sport told beside the goal, on no days yet: it is heard, and nothing in the plan forgets it. One they stopped with is no training
+      const plays = sportNamed(said.split(/[,;\n]|\.(?!\d)|(?<!\p{L})(?:and|but|og|men)(?!\p{L})/u).filter((x) => !ONCE.test(x)).join(', '));
+      if (!byTap && !sports && plays && !/around your sport/u.test(goalMeans(said, picked)[0])) { const it = sportSaid(plays, c.lang); effect = `${effect} ${L(`${up(it)} counts as training too, so the workouts go around it.`, `${up(it)} tæller også som træning, så styrketræningen bliver lagt uden om.`)}`; }
       break;
     case 'name': {
       if (UNSURE.test(said) || onlyNo(said)) break;
