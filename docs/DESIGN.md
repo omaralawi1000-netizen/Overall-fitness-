@@ -101,16 +101,18 @@ balance", "Is it better to have a tint or not?... I don't really know." Cause: e
 itself. **If he says yes, this replaces every colour, blur, edge and shadow number in 0.4, 0.4b and 3.** Until then those are what he has approved.
 - **One recipe, one place.** Cards, bar, buttons, X, plus, pop-ups, menus, opened pages, the Coach and the workout use the same
   sum. No screen, card or button may set its own blur, glass colour, edge or shadow. (Sketch: `GLASS` in `shared.js`, `glass.css`.)
-- **Day:** `0.55 + 0.42 × brightness behind`, its own colours kept at 1.0, a breath of the sky (0.12). So dark words stay easy to read
-  and the place still shows. Before it was lifted to 75 to 98 % and read as a pale panel.
-- **Night:** what lies behind held back so its brightest part lands on 0.25, saturation 1.15, sky 0.055; above 0.25 it eases off (35 %).
+- **Day:** `0.55 + 0.42 × brightness behind`, its own colours at 0.66, a breath of the sky (0.16). So dark words stay easy to read
+  and the place still shows; more colour made Train peach and the round buttons turquoise on the phone (test 30). Before it was lifted to 75 to 98 % and read as a pale panel.
+- **Night and sunset:** a dark glass comes to rest on one light of its own, 0.22 in the hue of the hour: a little lighter than what is
+  dark behind it, a little darker than what is bright. Saturation 1.2. A soft light falls in from its upper edge (`--glint`, 0.07 over
+  34 px). Without that body the small buttons were only a ring on the phone at night, and black at sunset (test 30).
 - **Tint:** only that breath of the sky, the same everywhere. A card never has a colour of its own; colour belongs to signs and curves.
 - **Blur:** CSS 11 by day, 15 at night (cards: the same softness in the shader). Rule: words that pass under can't be read.
   The rim of floating pieces still bends what goes by (0.4b).
-- **Light from the top right on everything:** a lit edge of 1.2 px. **Shadow:** 0 7 22, 17 %, on everything.
+- **Light from the top right on everything:** a lit edge of 1.2 px. **Shadow:** 0 7 22 on everything, 17 % by day, 32 % at night (at 17 % it can't be seen there).
 - **Glass on glass stays the same glass:** the sum is chosen so that a second layer hardly changes the colour.
 - **A button that lies in glass** is a lighter piece of it (white 40 % by day, 13 % at night) with the same edge. The one main button
-  of a screen stays solid. What is chosen in any bar looks the same in every bar.
+  of a screen stays solid. What is chosen in any bar looks the same in every bar (`--pick`: white 72 % by day, 18 % at night).
 - CSS can't hold back a blue that is already full, so floating pieces keep 0.9 of the colour by day; at more the X turned cyan in the sky.
 
 ### 0.4b The glass of what floats (30 Dec 2026, his yes)
@@ -169,7 +171,7 @@ turned round at any moment. Seconds = the spring's response.
 | Press | down 0.16, back 0.34; buttons scale to .955 in 120 ms |
 | Tapping the button that does the thing | the pill gives a small push (spring 0.34, damping 0.55) and one ring runs out over the water |
 | Chosen tab | a lens slides under it: 0.36, damping 0.86, stretching a little with speed |
-| Another tab (sketch, test 31, 31 Dec, not judged) | one value for everything: response 0.66, starting speed 0.4, past the middle at 0.18 s, still at 0.55 s. The old number is still sinking as the new page starts to rise; no word over another; to Train the whole pull-out |
+| Another tab (sketch, tests 31 and 32, 31 Dec, not judged) | one value for everything: response 0.66, starting speed 0.4, past the middle at 0.18 s, still at 0.55 s. The old number sinks until 0.56 of the way, the new one rises from 0.17 and the old cards fade until 0.46, so the land never lies bare; no word over another; the bar's old words stay about four pictures, until the new ones are painted; a change that is interrupted goes on at its own speed; to Train the whole pull-out |
 | A swipe in a list (sketch, test 31, not judged) | one soft spring to the next stop, 0.42 to 0.58 by distance, takes over the finger's speed. Never a time of its own per stop, never a dead halt. A slow drag stays where it is, a very hard swipe goes all the way |
 | Another tab (older) | the place frosts (up to 26 px blur) 0.45, the number sinks 0.6; back: 0.8 |
 | Coach (placeholder) | bar shrinks to a Home button while Coach stretches to an ask bar: 0.44 / 0.38 out, 0.38 / 0.42 back. Near each other the two glasses join like drops and let go |
