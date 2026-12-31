@@ -69,6 +69,13 @@ Asked whether design threads should keep using it, Omar said: "No, delete that."
 
 ## Entries
 
+### 30 Dec 2026, evening: test 22 on his own phone, a no
+- 23:11 Danish time, three night screenshots of the salt flat: "you can see the glass is not really like the same. I don't like how it looks, like it's mostly just a border. But and also the overall app just feels worse also. Like many bugs and everything... the transition between pages is not there at all now. and it's too fast at this point. Also, when I scroll... it's like they disappear and the buttons on top."
+  **Reading:** (1) glass over an empty sky shows only its edge, so it must be the cards' own material and look right at rest. (2) A page switch answers the tap at once, then moves far enough to be seen. (3) A card stays whole until it has left the screen.
+- 31 Dec, 00:23, on two rows of the real app's Home, "before" and one with stronger blur: "It doesn't even look like it has blur. I like the first one... It's much worse. We do not need more blur there." **Stronger blur: no.** The "before" rows are the reference for buttons and cards.
+  **Reading:** glass is when the place's shapes and colours come softly through. An even, smooth panel is not glass to him.
+- The 14:11 yes below was to a film. On his phone the same glass got a no: pictures of looks come from a real phone from now on.
+
 ### 30 Dec 2026: buttons that float, and what glass is
 - On test 20, 10:26 Danish time: "Can you see the blobs? You have to understand. The buttons can still float over the other things. I don't know why you don't understand this... it's fine that the buttons can float over like the X, and when it says, for example, steps, it comes in a little button when I scroll... You scroll, then a button would blur under it. So there's more space for the screen."
   **Reading:** our fades before the title and the bar (tests 19 and 20) were the blob. The page runs to the screen's edges at full strength.

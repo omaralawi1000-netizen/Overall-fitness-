@@ -95,6 +95,10 @@ What it does not need to copy: the five moments, the swipe through the day, the 
 - Glass appears by condensing: it clears in whole, starting 9 px small. It never slides in as a box.
 
 ### 0.4b The glass of what floats (30 Dec 2026, his yes)
+**Changed the same evening:** on his own phone he said no to how it looks ("mostly just a border"). What still holds: the page
+runs to every edge, no strip behind anything, the title as its own small button, glass from first moment to last. What is open:
+colour and rim. The next try gives buttons and bars exactly the cards' own glass (test 22b, `#glass=c`), without stronger blur
+("We do not need more blur there"). Build the numbers below into the real app only after his yes to pictures from a real phone.
 Two kinds of glass, each settled: **widgets, cards and pop-ups** keep 0.4. **Everything that floats over a page and is pressed**
 (the bar, the Coach, X, calendar, plus, profile, Night to Year, Move or copy, the Coach's own bar and answers, the camera's
 buttons, and a page's title once it stands over the page) is a real piece of glass. On the film, 14:11: "Yes, much better.
