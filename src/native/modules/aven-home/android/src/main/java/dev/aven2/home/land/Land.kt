@@ -32,7 +32,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   class Still(var place: Int, val sunEl: Float, val sunAz: Float = 180f, val moonEl: Float? = null, val moonAz: Float = 180f, val moonInc: Float = 0f, val lst: Float = 0f, val time: Float = 60f, val weather: String = "Clear", val aurora: Float? = null, val hour: Float? = null, val season: Int? = null)
 
   private class Buf(val t: Int, val fb: Int)
-  private class Scene(val place: Place, val w: Int, val h: Int, val b: Array<Buf>, val pos: Int, val half: Boolean, val soft: Array<Buf>) { var i = 0; var n = 0 }
+  private class Scene(val place: Place, val w: Int, val h: Int, val b: Array<Buf>, val pos: Int, val half: Boolean, val soft: Array<Buf>, /** The same for the picture with the whole number (pair). */ val softer: Array<Buf>) { var i = 0; var n = 0 }
   private class NightView(val key: Long, val v: Float)
 
   private val parallel = "GL_KHR_parallel_shader_compile" in gl.getString(Gl.EXTENSIONS)
@@ -132,19 +132,19 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     skies.entries.removeAll { (n, t) -> (n !in used).also { gone -> if (gone) gl.deleteTexture(t.id) } }
   }
 
-  private fun free(s: Scene) { for (b in s.b + s.soft) { gl.deleteTexture(b.t); gl.deleteFramebuffer(b.fb) }; if (s.pos != 0) gl.deleteTexture(s.pos); scenes.remove(s) }
+  private fun free(s: Scene) { for (b in s.b + s.soft + s.softer) { gl.deleteTexture(b.t); gl.deleteFramebuffer(b.fb) }; if (s.pos != 0) gl.deleteTexture(s.pos); scenes.remove(s) }
   private fun scene(p: Place): Scene {
     val k = min(1f, (if (density > 3.2f) 2.25f else 2f) / max(0.1f, w / wide)); val sw = max(1, (w * k).roundToInt()); val sh = max(1, (h * k).roundToInt())
     scenes.find { it.place === p && it.w == sw && it.h == sh }?.let { return it }
     scenes.filter { it.place === p }.forEach(::free); if (scenes.size >= 2) free(scenes[0])
     gl.activeTexture(14); val pos = if (half) gl.genTexture().also { gl.bindTexture(Gl.TEX2D, it); gl.texStorage2D(Gl.TEX2D, 1, Gl.RG16F, sw, sh); load.params(Gl.TEX2D, Gl.LINEAR, Gl.LINEAR, Gl.CLAMP, Gl.CLAMP) } else 0
     var fine = true
-    val b = Array(2) { val t = gl.genTexture(); gl.bindTexture(Gl.TEX2D, t); gl.texStorage2D(Gl.TEX2D, PictureLoader.levels(sw, sh), if (half) Gl.RGBA16F else Gl.RGBA8, sw, sh); load.params(Gl.TEX2D, Gl.LINEAR_MIPMAP_LINEAR, Gl.LINEAR, Gl.CLAMP, Gl.CLAMP)
+    val b = Array(3) { val t = gl.genTexture(); gl.bindTexture(Gl.TEX2D, t); gl.texStorage2D(Gl.TEX2D, PictureLoader.levels(sw, sh), if (half) Gl.RGBA16F else Gl.RGBA8, sw, sh); load.params(Gl.TEX2D, Gl.LINEAR_MIPMAP_LINEAR, Gl.LINEAR, Gl.CLAMP, Gl.CLAMP)
       val f = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, f); gl.framebufferTexture2D(Gl.COLOR0, t); if (pos != 0) { gl.framebufferTexture2D(Gl.COLOR0 + 1, pos); gl.drawBuffers(2) }
       if (it == 0) fine = gl.checkFramebuffer() == Gl.COMPLETE; Buf(t, f) }
-    val soft = Array(SOFTS) { val t = gl.genTexture(); gl.bindTexture(Gl.TEX2D, t); gl.texStorage2D(Gl.TEX2D, 1, if (half) Gl.RGBA16F else Gl.RGBA8, small(sw, it), small(sh, it)); load.params(Gl.TEX2D, Gl.LINEAR, Gl.LINEAR, Gl.CLAMP, Gl.CLAMP)
+    fun soft() = Array(SOFTS) { val t = gl.genTexture(); gl.bindTexture(Gl.TEX2D, t); gl.texStorage2D(Gl.TEX2D, 1, if (half) Gl.RGBA16F else Gl.RGBA8, small(sw, it), small(sh, it)); load.params(Gl.TEX2D, Gl.LINEAR, Gl.LINEAR, Gl.CLAMP, Gl.CLAMP)
       val f = gl.genFramebuffer(); gl.bindFramebuffer(Gl.FRAMEBUFFER, f); gl.framebufferTexture2D(Gl.COLOR0, t); Buf(t, f) }
-    gl.bindFramebuffer(Gl.FRAMEBUFFER, 0); val s = Scene(p, sw, sh, b, pos, half, soft); scenes.add(s)
+    gl.bindFramebuffer(Gl.FRAMEBUFFER, 0); val s = Scene(p, sw, sh, b, pos, half, soft(), soft()); gl.bindFramebuffer(Gl.FRAMEBUFFER, 0); scenes.add(s)
     if (!fine && half) { free(s); half = false; return scene(p) }   // a chip that can't draw into the finer kind gets the plain one
     return s
   }
@@ -258,12 +258,12 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   /** From here on this many pixels are drawn: those of the place's own picture. */
   private fun smaller(s: Scene) { val kl = log2(s.w.toFloat() / w); u.f("uDith8", if (s.half) 0f else 1f); u.f("uSk", s.w.toFloat() / w); u.f("uSkL", kl); u.f("uRes", s.w.toFloat(), s.h.toFloat()); u.f("uNumLo", -kl) }
   /** The place itself, into its next picture. The one before stays, for its water to mirror. */
-  private fun inside(t: PlaceTex, pr: Program, s: Scene) {
-    val k = s.w.toFloat() / w; gl.viewport(0, 0, s.w, s.h); bind(14, "uMirT", s.b[s.i].t); gl.bindFramebuffer(Gl.FRAMEBUFFER, s.b[1 - s.i].fb); gl.discard(if (s.pos != 0) 2 else 1, false)
-    pr.use(u, k); gl.drawTriangles(3); s.i = 1 - s.i; s.n++
-    gl.activeTexture(14); gl.bindTexture(Gl.TEX2D, s.b[s.i].t); gl.generateMipmap(Gl.TEX2D)
-    soften.ready(false); var from = s.b[s.i].t
-    s.soft.forEachIndexed { i, b -> val a = small(s.w, i); val c = small(s.h, i); gl.bindFramebuffer(Gl.FRAMEBUFFER, b.fb); gl.discard(1, false); gl.viewport(0, 0, a, c); bind(14, "uPic", from); u.f("uInto", a.toFloat(), c.toFloat()); soften.use(u, 1f); gl.drawTriangles(3); from = b.t }
+  private fun inside(t: PlaceTex, pr: Program, s: Scene, mirror: Int = s.i, to: Int = 1 - s.i, into: Array<Buf> = s.soft) {
+    val k = s.w.toFloat() / w; gl.viewport(0, 0, s.w, s.h); bind(14, "uMirT", s.b[mirror].t); gl.bindFramebuffer(Gl.FRAMEBUFFER, s.b[to].fb); gl.discard(if (s.pos != 0) 2 else 1, false)
+    pr.use(u, k); gl.drawTriangles(3); painted++
+    gl.activeTexture(14); gl.bindTexture(Gl.TEX2D, s.b[to].t); gl.generateMipmap(Gl.TEX2D)
+    soften.ready(false); var from = s.b[to].t
+    into.forEachIndexed { i, b -> val a = small(s.w, i); val c = small(s.h, i); gl.bindFramebuffer(Gl.FRAMEBUFFER, b.fb); gl.discard(1, false); gl.viewport(0, 0, a, c); bind(14, "uPic", from); u.f("uInto", a.toFloat(), c.toFloat()); soften.use(u, 1f); gl.drawTriangles(3); from = b.t }
   }
   /**
    * The place in a quarter, an eighth, a sixteenth and a thirty-second of its size, each a picture of its own. What lies behind glass is blurred from these and never
@@ -272,30 +272,49 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   private val soften by lazy { Program(gl, "soften", look.vs, SOFTEN, store) }
   private fun small(px: Int, i: Int) = max(1, px shr (i + FIRST))
   /** The one that is as soft as level l of a picture's own sizes. */
-  private fun Scene.at(l: Float) = soft[((l + 0.4f).toInt() - FIRST).coerceIn(0, SOFTS - 1)].t
+  private fun Scene.at(l: Float, of: Array<Buf> = soft) = of[((l + 0.4f).toInt() - FIRST).coerceIn(0, SOFTS - 1)].t
   private fun draw(t: PlaceTex, pr: Program, input: LandInput, target: Int, f: Flight?, old: Scene?) {
     val p = t.place; val s = scene(p); val px = w / wide; smaller(s); u.f("uNLFade", 1f); u.f("uInkS", if (input.frost[0] > 0) 1f else 0f)
     number.pictures(u, input, wide, density, px)
     val pastUnit = pastUnit(p); val past = input.past.isNotEmpty() && number.past(input.past, pastUnit); waits = input.past.isNotEmpty() && !past; if (!past) { u.f("uPsq", 0f, 0f, 0f, 0f); gl.activeTexture(pastUnit); gl.bindTexture(Gl.TEX_ARRAY, noPast) }
-    number.draw(u, input, w, px); gl.bindVertexArray(0)
-    bind(6, "uNumL", number.tex); u.i("uPstT", pastUnit)
-    again = still == null && f == null && s.n > 1 && input.glassOnly && (holds || sceneTurn) && laid == load.laid; sceneTurn = !again   // its last picture once more, under glass that has moved on
-    repeat(if (again) 0 else if (s.n == 0 || still != null) 2 else 1) { inside(t, pr, s) }   // twice the first time, so its water mirrors this very picture
+    val both = both === s && holds; numbered(input, px, if (both) 1f else input.echo); u.i("uPstT", pastUnit)
+    again = both || (pair && pairing) || (still == null && f == null && s.n > 1 && input.glassOnly && (holds || sceneTurn) && laid == load.laid); sceneTurn = !again   // its last picture once more, under glass that has moved on
+    if (!again) { part(); repeat(if (s.n == 0 || still != null) 2 else 1) { inside(t, pr, s); s.i = 1 - s.i; s.n++ } }   // twice the first time, so its water mirrors this very picture
+    if (pair && f == null && input.echo == 0f && !waits) { numbered(input, px, 1f, 0f); if (!pairing) { inside(t, pr, s, to = 2, into = s.softer); pairing = true } else { inside(t, pr, s, mirror = 2, into = s.softer); pairing = false; this.both = s }; numbered(input, px, 1f) }; pair = false   // in two pictures, so that its water mirrors the number too
     u.f("uRes", w.toFloat(), h.toFloat()); u.f("uNumLo", 0f); gl.viewport(0, 0, w, h)
     if (past) number.past(input.past, 13) else { gl.activeTexture(13); gl.bindTexture(Gl.TEX_ARRAY, noPast) }; u.i("uPstT", 13)   // (unit 11 is the city's night photo here)
     bind(6, "uO", orbit); bind(4, "uScene", s.b[s.i].t); bind(10, "uAX", t.axis.id); bind(9, "uNumL", number.tex); bind(12, "uPos", if (s.pos != 0) s.pos else orbit); u.f("uPosOn", if (s.pos != 0) 1f else 0f); u.f("uPs", s.w.toFloat(), s.h.toFloat())
-    u.f("uSkyful", if (p.skyless) 0f else 1f); u.f("uGaps", if (p.gaps) 1f else 0f); u.f("uDet", input.detail); u.f("uMelt", if (old != null) 1 - f!!.x else 0f); bind(14, "uPrev", old?.let { it.b[it.i].t } ?: orbit)
+    u.f("uSkyful", if (p.skyless) 0f else 1f); u.f("uGaps", if (p.gaps) 1f else 0f); u.f("uDet", input.detail); u.f("uMelt", if (old != null) 1 - f!!.x else if (both) -input.echo else 0f); bind(14, "uPrev", old?.let { it.b[it.i].t } ?: if (both) s.b[1 - s.i].t else orbit)
     last = s; lastOld = old; hid = input.hidden; if (hid) return
     gl.bindFramebuffer(Gl.FRAMEBUFFER, target); gl.discard(1, target == 0); if (input.holeN == 0 || !under.ready(false)) { finish.use(u, 1f); gl.drawTriangles(3); return }
     holes.set(input, w, h); bind(4, "uScene", s.at(3 + log2(s.w.toFloat() / w))); under.use(u, 1f); holes.each { x, y, a, b -> gl.only(x, h - y - b, a, b); gl.drawTriangles(3) }; bind(4, "uScene", s.b[s.i].t); finish.use(u, 1f); holes.around { x, y, a, b -> gl.only(x, h - y - b, a, b); gl.drawTriangles(3) }; gl.all()
   }
+  /** The number into its own picture: e, how much there is of it and of its light on the land; own, of its digits. */
+  private fun numbered(input: LandInput, px: Float, e: Float, own: Float = input.numE[1]) {
+    u.f("uNumA", input.numA[0], input.numA[1] * e, input.numA[2], input.numA[3]); u.f("uNumB", input.numB[0], input.numB[1] * e, input.numB[2], input.numB[3]); u.f("uNumE", input.numE[0], if (e > 0f) min(1f, own / e) else 0f)
+    number.draw(u, input, w, px, e); gl.bindVertexArray(0); bind(6, "uNumL", number.tex)
+  }
+  /**
+   * While a page lies over the place the number is on that page, and the place stands without it. Ahead of its coming back the place is drawn once more with the whole number's
+   * reflection and light in it, while nothing moves (pair, asked for by whoever knows that). On the way back the one only fades into the other, and the place itself isn't drawn:
+   * for a chip that has rested that is 39 ms of work in the middle of the movement (OnePlus, 31 Dec).
+   */
+  var pair = false; private var both: Scene? = null
+  /** How often the place itself has been painted, for measuring. */
+  @Volatile var painted = 0; private set
+  /** Half of that is done: it wants to be asked once more. */
+  var pairing = false; private set
+  /** Both are there. */
+  val paired get() = both != null
+  /** The number is another one or stands somewhere else. */
+  fun part() { both = null; pairing = false }
   private var last: Scene? = null; private var lastOld: Scene? = null; private val holes = Holes(); private val under by lazy { Program(gl, "under", look.vs, Holes.UNDER, store) }
 
   /** What lies behind the screen's own glass, as it was just drawn: the same picture once more, small and soft, for the views to lay under
    *  their glass. radius: how soft, in points, the middle of the glass and its rim look. */
   fun frost(sheet: Sheet, target: Int, soft: Float, rim: Float) {
     val s = last ?: return; gl.bindFramebuffer(Gl.FRAMEBUFFER, target); gl.discard(1, target == 0)
-    fun part(x: Int, pw: Int, ph: Int, r: Float) { val k = s.w.toFloat() / pw; val l = log2(max(1f, r * s.w / wide * 0.62f)); bind(4, "uScene", s.at(l)); lastOld?.let { bind(14, "uPrev", it.at(l + 1)) }; gl.viewport(x, 0, pw, ph); u.f("uAt", x.toFloat(), 0f); u.f("uRes", pw.toFloat(), ph.toFloat()); u.f("uSk", k); u.f("uSkL", log2(k)); u.f("uGx", 0f, pw / wide, 0f, 0f); u.f("uHz2", r, 0f, 0f, r); behind.use(u, pw / w.toFloat()); gl.drawTriangles(3) }
+    fun part(x: Int, pw: Int, ph: Int, r: Float) { val k = s.w.toFloat() / pw; val l = log2(max(1f, r * s.w / wide * 0.62f)); bind(4, "uScene", s.at(l)); lastOld?.let { bind(14, "uPrev", it.at(l + 1)) } ?: both?.let { bind(14, "uPrev", s.at(l, s.softer)) }; gl.viewport(x, 0, pw, ph); u.f("uAt", x.toFloat(), 0f); u.f("uRes", pw.toFloat(), ph.toFloat()); u.f("uSk", k); u.f("uSkL", log2(k)); u.f("uGx", 0f, pw / wide, 0f, 0f); u.f("uHz2", r, 0f, 0f, r); behind.use(u, pw / w.toFloat()); gl.drawTriangles(3) }
     part(0, sheet.softW, sheet.softH, soft); part(sheet.rimX, sheet.rimW, sheet.rimH, rim)
   }
   private val behind by lazy { Program(gl, "frost", look.vs, look.source(listOf("POST", "FROST")), store) }

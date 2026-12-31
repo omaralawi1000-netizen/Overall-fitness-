@@ -64,7 +64,7 @@ export interface PlacesHandle {
   act?: (id: string, by: number) => void;
 }
 /** id and button: a press on it comes back as `undo` with that id; ms: how long it stays. */
-export type Note = { id: string; button?: string; ms: number } & ({ press: Press } | { title: string; sub?: string; done?: true });
+export type Note = { id: string; button?: string; ms: number } & ({ press: Press; /** what the app itself calls it, for when Home has no words of its own for it: never nothing */ title: string } | { title: string; sub?: string; done?: true });
 
 export interface PlacesProps { onSay: (m: Said) => void; onFail: () => void }
 export const Places = forwardRef<PlacesHandle, PlacesProps>(function Places({ onSay, onFail }, ref) {

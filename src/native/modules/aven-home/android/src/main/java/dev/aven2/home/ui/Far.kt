@@ -74,9 +74,11 @@ class Far(private val kit: Kit, o: JSONObject, private val pick: Pick) {
   fun free(px: Float, w: Float, j: Int): Open? { if (lines || spans[j].days < 2 || yearly(j)) return null; lay(j.toFloat(), w); val slot = plot / n; return open.filter { it.day >= end(j) && it.day < long(j) + end(j) && !known[it.day] }.minByOrNull { abs(x(it.day.toFloat()) - px) }?.takeIf { abs(x(it.day.toFloat()) - px) <= max(slot / 2, 10f) } }
   /** The middle of a day in the stretch that was laid last. */
   fun middle(day: Int) = x(day.toFloat())
+  /** The middle of those pluses, from the top of what they stand on. */
+  var plusAt = 0f; private set
   /** A day nobody knows anything of; plus: he can still put it in. */
   private val plus = kit.icon("plus")
-  fun gap(pen: Pen, day: Int, x: Float, base: Float, o: Float, wide: Boolean) { if (o <= 0f) return; if (wide && open.any { it.day == day }) { pen.box(x - 14, base - 34, 28f, 28f, 14f, Tone.SOFT, o); pen.icon(plus, x - 7, base - 27, 14f, Tone.INK2, o, 2.1f) } else pen.dot(x, base - 6, 1.8f, Tone.MARK, o) }
+  fun gap(pen: Pen, day: Int, x: Float, base: Float, o: Float, wide: Boolean) { if (o <= 0f) return; if (wide && open.any { it.day == day }) { plusAt = base - PLUS / 2 - 6; pen.box(x - 14, base - 34, 28f, 28f, 14f, Tone.SOFT, o); pen.icon(plus, x - 7, base - 27, 14f, Tone.INK2, o, 2.1f) } else pen.dot(x, base - 6, 1.8f, Tone.MARK, o) }
 
   // ---------- one of something a day: bars ----------
   private val back = o.optDouble("back", 0.0).toFloat()   // nothing new for a week or longer: the first stretch ends so many days ago
@@ -138,6 +140,7 @@ class Far(private val kit: Kit, o: JSONObject, private val pick: Pick) {
     for (j in spans.indices) { val o = here(j, at); if (o <= 0f) continue; val q = spans[j]; q.first?.let { val l = max(SIDE, xy[0] - it.w / 2); pen.put(it, l, beside(xy, m, l, l + it.w), Tone.INK, o) }; dates(pen, q, q.days, w, base, o) { x(it) } }
   }
   companion object {
+    /** A free day's plus: how large its circle is. */ const val PLUS = 28f
     private const val SIDE = 24f
     /** So far on the way to the year the days of a month have become one bar. */
     private const val ONE = 0.52f

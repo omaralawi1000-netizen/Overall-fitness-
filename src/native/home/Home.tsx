@@ -193,7 +193,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
   const here = useRef(false);
   const clear = inSight && !sheet;   // nothing of the app lies over it
   here.current = isNew && clear && up && !failed;
-  const put = (l: Omit<Line, 'until'>, ms: number, what: { press: Pressed } | { title: string; sub?: string; done?: true }) => {
+  const put = (l: Omit<Line, 'until'>, ms: number, what: { press: Pressed; title: string } | { title: string; sub?: string; done?: true }) => {
     setLine({ ...l, until: Date.now() + ms });
     page.current?.note?.({ id: l.id, button: l.button, ms, ...what });
   };
@@ -202,7 +202,7 @@ function HomeOf({ isNew }: { isNew: boolean }) {
     const button = say('Undo', 'Fortryd');
     if (!here.current) { toast(text, act, button, { key: id }); return; }
     latest.current();   // the widget has it before the line says so
-    put({ id, text, button, act }, stands.buttonMs, { press: p });
+    put({ id, text, button, act }, stands.buttonMs, { press: p, title: text });
   };
   const tell = (title: string, { sub, act, button, done }: { sub?: string; act?: () => void; button?: string; done?: true } = {}) => {
     const text = sub ? `${title}. ${sub}` : title, ms = act ? stands.buttonMs : stands.plainMs;

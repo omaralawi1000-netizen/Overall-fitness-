@@ -1908,18 +1908,19 @@ vec3 blurS(vec2 fc, float R) {
 float l = max(log2(R * 0.62) + uSkL, 0.0); vec3 s = blend(uScene, fc / uRes, l).rgb * 1.4; float w = 1.4;
 for (int i = 0; i < NL(12); i++) { float fi = float(i) + 0.5, r = R * sqrt(fi / 10.0), t = fi * 2.39996; float k = exp(-1.2 * fi / 10.0);
 s += blend(uScene, clamp((fc + r * vec2(cos(t), sin(t))) / uRes, vec2(0.002), vec2(0.998)), l).rgb * k; w += k; }
-return uMelt > 0.001 ? mix(s / w, blend(uPrev, fc / uRes, l + 1.0).rgb, uMelt) : s / w;
+return uMelt > 0.001 ? mix(s / w, blend(uPrev, fc / uRes, l + 1.0).rgb, uMelt) : uMelt < -0.001 ? mix(s / w, blend(uPrev, fc / uRes, l).rgb, -uMelt) : s / w;
 }
 float gD = 1e3; vec2 gN = vec2(0.0); float gIn = 0.0;
 uniform sampler2D uPos;
 uniform float uPosOn, uSkyful, uGaps, uDet;
 uniform vec2 uPs;
+vec4 dot_(ivec2 p) { vec4 c = texelFetch(uScene, p, 0); return uMelt < -0.001 ? mix(c, texelFetch(uPrev, p, 0), -uMelt) : c; }
 vec4 crisp(vec2 uv, float sh) {
-if (uSk > 0.97) return texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);
+if (uSk > 0.97) return dot_(ivec2(gl_FragCoord.xy));
 vec2 sp = uv * uPs, c = floor(sp - 0.5) + 0.5, f = sp - c, f2 = f * f, f3 = f2 * f;
 vec2 w0 = -0.5 * f3 + f2 - 0.5 * f, w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w3 = 0.5 * f3 - 0.5 * f2, w2 = 1.0 - w0 - w1 - w3, w12 = w1 + w2;
 vec2 g = w2 / w12; ivec2 z = textureSize(uScene, 0) - 1, i = ivec2(floor(c)), p0 = clamp(i - 1, ivec2(0), z), p1 = clamp(i, ivec2(0), z), p2 = clamp(i + 1, ivec2(0), z), p3 = clamp(i + 2, ivec2(0), z);
-#define DOT(X, Y) texelFetch(uScene, ivec2(X.x, Y.y), 0)
+#define DOT(X, Y) dot_(ivec2(X.x, Y.y))
 vec4 m = mix(mix(DOT(p1, p1), DOT(p2, p1), g.x), mix(DOT(p1, p2), DOT(p2, p2), g.x), g.y), a = mix(DOT(p1, p0), DOT(p2, p0), g.x), b = mix(DOT(p0, p1), DOT(p0, p2), g.y), d = mix(DOT(p3, p1), DOT(p3, p2), g.y), e = mix(DOT(p1, p3), DOT(p2, p3), g.x);
 float ka = w12.x * w0.y, kb = w0.x * w12.y, kd = w3.x * w12.y, ke = w12.x * w3.y, km = w12.x * w12.y;
 vec4 r = (m * km + a * ka + b * kb + d * kd + e * ke) / (km + ka + kb + kd + ke), lo = min(m, min(min(a, b), min(d, e))), hi = max(m, max(max(a, b), max(d, e)));
@@ -2126,7 +2127,7 @@ float du = 0.0; for (int i = 0; i < 2; i++) { float k = 1.0 + float(i) * 0.6; ve
 col += vec3(1.0, 0.96, 0.86) * du * min(a, 1.0) * 0.55 * smoothstep(-90.0, 40.0, q.y) * (0.25 + 0.75 * lum);
 }
 #else
-float landK = covered ? 0.0 : clamp(1.0 - mN.r - mN.g, 0.0, 1.0) * uDet * (1.0 - uMelt) * step(uSk, 0.97) * (1.0 - smoothstep(0.02, 0.30, mN.b) * step(0.001, uSpill + uFalls + uSand)) * (1.0 - smoothstep(0.0, 0.2, uFrostA));
+float landK = covered ? 0.0 : clamp(1.0 - mN.r - mN.g, 0.0, 1.0) * uDet * (1.0 - max(uMelt, 0.0)) * step(uSk, 0.97) * (1.0 - smoothstep(0.02, 0.30, mN.b) * step(0.001, uSpill + uFalls + uSand)) * (1.0 - smoothstep(0.0, 0.2, uFrostA));
 if (uVk.x > 0.002) {
 voices(suS, iA, mN, uSand > 0.0 ? textureLod(uAD, iA, 4.5).r : dA);
 if (uSteam > 0.0) { vec2 v = (iA - uSpot) * vec2(uImgAspect, 1.0); float up = clamp(-v.y / 0.30, 0.0, 1.0), col_ = exp(-pow(v.x / (0.035 + 0.10 * up), 2.0)) * smoothstep(-0.02, 0.03, -v.y) * (1.0 - smoothstep(0.7, 1.0, up)); vec2 br = saidAt(up * 0.7) * vec2(0.8, 1.0); float a = (br.x + br.y) * col_; gVd.x -= v.x * a * 0.60; gVd.y += a * 0.012; gVl += a * 0.85 * (1.0 - smoothstep(0.25, 0.62, up)) * (1.0 - uNL * 0.4); }

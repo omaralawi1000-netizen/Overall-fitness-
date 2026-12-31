@@ -37,7 +37,7 @@ const NativePlaces = forwardRef<PlacesHandle, PlacesProps>(function NativePlaces
     act: (id, by) => { void view.current?.act(id, by); },
     note: (n) => {
       const l = last.current, { press: p, ...rest } = n && 'press' in n ? n : { press: undefined, ...n }, said = p && l && noteOf(p, l.d, l.w);
-      void view.current?.note(n && (said || !p) ? JSON.stringify({ ...rest, ...said }) : '');
+      void view.current?.note(n ? JSON.stringify({ ...rest, ...said }) : '');
     },
   }), [far]);
 

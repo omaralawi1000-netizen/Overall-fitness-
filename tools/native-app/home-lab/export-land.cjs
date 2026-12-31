@@ -43,8 +43,12 @@ land = swap(land, BLUR, `${BLEND}\n${BLUR.replaceAll('textureLod(', 'blend(')}`)
 land = swap(land, `  vec2 t0 = (c - 1.0) / uPs, t3 = (c + 2.0) / uPs, t1 = (c + w2 / w12) / uPs;
   vec4 m = textureLod(uScene, t1, 0.0), a = textureLod(uScene, vec2(t1.x, t0.y), 0.0), b = textureLod(uScene, vec2(t0.x, t1.y), 0.0), d = textureLod(uScene, vec2(t3.x, t1.y), 0.0), e = textureLod(uScene, vec2(t1.x, t3.y), 0.0);`,
   `vec2 g = w2 / w12; ivec2 z = textureSize(uScene, 0) - 1, i = ivec2(floor(c)), p0 = clamp(i - 1, ivec2(0), z), p1 = clamp(i, ivec2(0), z), p2 = clamp(i + 1, ivec2(0), z), p3 = clamp(i + 2, ivec2(0), z);
-#define DOT(X, Y) texelFetch(uScene, ivec2(X.x, Y.y), 0)
+#define DOT(X, Y) dot_(ivec2(X.x, Y.y))
 vec4 m = mix(mix(DOT(p1, p1), DOT(p2, p1), g.x), mix(DOT(p1, p2), DOT(p2, p2), g.x), g.y), a = mix(DOT(p1, p0), DOT(p2, p0), g.x), b = mix(DOT(p0, p1), DOT(p0, p2), g.y), d = mix(DOT(p3, p1), DOT(p3, p2), g.y), e = mix(DOT(p1, p3), DOT(p2, p3), g.x);`);
+// On the way back from a page the place isn't drawn again: its two pictures, without the number's reflection and with it, fade into each other (Land.pair). uMelt below nought says how far.
+land = swap(land, ', uMelt) : s / w;', ', uMelt) : uMelt < -0.001 ? mix(s / w, blend(uPrev, fc / uRes, l).rgb, -uMelt) : s / w;');
+land = swap(land, 'vec4 crisp(vec2 uv, float sh) {', 'vec4 dot_(ivec2 p) { vec4 c = texelFetch(uScene, p, 0); return uMelt < -0.001 ? mix(c, texelFetch(uPrev, p, 0), -uMelt) : c; }\nvec4 crisp(vec2 uv, float sh) {');
+land = swap(land, 'if (uSk > 0.97) return texelFetch(uScene, ivec2(gl_FragCoord.xy), 0);', 'if (uSk > 0.97) return dot_(ivec2(gl_FragCoord.xy));'); land = swap(land, ' * (1.0 - uMelt) * ', ' * (1.0 - max(uMelt, 0.0)) * ');
 // at night the rock keeps its own light up to the sky, so the number behind it must end there too: half of it shone through the edge as a white rim (the OnePlus, 31 Dec)
 land = swap(land, 'float a = n * m.r * thru * uSkyful;', 'float a = n * mix(m.r, smoothstep(0.40, 1.0, m.r), uNL) * thru * uSkyful;');
 if (land.split('texture(uAX,').length !== 4 || land.split(', 0.5))').length < 4) throw new Error('the sketch reads its axis another way now');

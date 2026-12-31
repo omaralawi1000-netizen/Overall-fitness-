@@ -39,8 +39,8 @@ import kotlin.math.max
 /** What lies behind the views' glass, as the land last drew it: a small picture that never leaves the graphics chip. */
 class Behind(val picture: Bitmap, val sheet: Sheet)
 
-/** For measuring on a phone, one at a time: does the chip put the land aside when the screen wants to draw (yields); sixty a second at most (paced); no work under glass (holes) and half of it while only the glass moves (half); not at all once it has been drawn (frozen); how long the place stays still at the start of a movement, in ms (hold). */
-object Tries { @Volatile var yields = true; @Volatile var paced = true; @Volatile var holes = true; @Volatile var half = true; @Volatile var frozen = false; @Volatile var hold = 200 }
+/** For measuring on a phone, one at a time: does the chip put the land aside when the screen wants to draw (yields); sixty a second at most (paced); no work under glass (holes) and half of it while only the glass moves (half); not at all once it has been drawn (frozen); how long the place stays still at the start of a movement, in ms (hold); is the place kept ready with the number's reflection for the way back (pair). */
+object Tries { @Volatile var yields = true; @Volatile var paced = true; @Volatile var holes = true; @Volatile var half = true; @Volatile var frozen = false; @Volatile var hold = 200; @Volatile var pair = true }
 
 /**
  * Draws the land on a thread of its own, so nothing the screen does can hold it up, and it can never hold up a finger.
@@ -81,6 +81,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   /** This is how it looks in this picture. at: when it will be seen (System.nanoTime), 0 when nobody can say. */
   /** Land.breath, for whoever has to meet its edges. */
   val breath get() = land?.breath ?: 1f
+  val painted get() = land?.painted ?: 0
   fun hand(at: Long, tell: (LandInput) -> Unit) {
     synchronized(waiting) { tell(waiting); fresh = true; meant = at; if (asked) return; asked = true }
     on.post(drawHanded)
@@ -89,14 +90,15 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     val at: Long; var due: Boolean; val now = System.nanoTime(); synchronized(waiting) { asked = false; at = meant; due = if (at > 0 && lastAt > 0) at - lastAt > (if (waiting.hidden) SLOW else PACE) else now - last > PACE; if (!Tries.paced) due = true }
     if (now - max(last, lastHand) > 120_000_000) began = now; lastHand = now
     land?.let { l -> synchronized(waiting) {   // nothing of the land itself has changed
-      l.holds = waiting.glassOnly && waiting.echo == input.echo && now - began < Tries.hold * 1_000_000L; val same = !first && whole && !stale && !l.waits && waiting.same(input)
+      if (!waiting.stands(input)) l.part()
+      l.holds = waiting.glassOnly && (l.paired || (waiting.echo == input.echo && now - began < Tries.hold * 1_000_000L)); val same = !first && whole && !stale && !l.waits && waiting.same(input)
       if (same && (waiting.hidden || !waiting.moving) && l.resting && (done || !hurry) && abs(waiting.sceneMs - input.sceneMs) < 30_000) { fresh = false; return@safely }   // at rest: once in half a minute is enough for the light
       if (same && l.holds) due = false
     } }
     awake = true; if (due || first) picture(at); if (hurry) land?.let(::ahead); tick()
   } }
   /** The screen has come to rest: from its next picture on the land lives by itself. (Otherwise it waits first, in case the screen was only late.) */
-  fun goOn() = run { lastHand = 0L; awake = true; tick() }
+  fun goOn() = run { lastHand = 0L; synchronized(waiting) { waiting.glassOnly = false }; input.glassOnly = false; awake = true; tick() }   // (the glass has stopped as well: left as it was told last, the place under an open page never came to rest)
   fun surface(s: Surface, width: Int, height: Int, points: Float, density: Float) = run {
     if (window == EGL14.EGL_NO_SURFACE || width != w || height != h) { drop(); window = EGL14.eglCreateWindowSurface(display, config, s, intArrayOf(EGL14.EGL_NONE), 0); bare = true }
     w = width; h = height; current(window); land?.size(w, h, points, density); if (glassBehind && Build.VERSION.SDK_INT >= 33) { if (frost?.w != w || frost?.h != h) { frost?.close(); frost = Frost(w, h) } }; awake = true; picture(0); tick()
@@ -138,10 +140,12 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   private fun beat(t: Long) {
     val l = land
     if (l != null && t - lastHand > (if (fresh) 14_000_000 else 60_000_000)) {   // nobody hands anything over: what it was told last, then its own life, sixty a second
-      if (!l.drew || t - last > (if (l.hid && !fresh) SLOW else 13_500_000)) { l.holds = false; picture(0) }; ahead(l); if (l.drew && l.resting && !stale && !l.waits && !l.brings && done) { if (!whole) { l.holds = true; picture(0, true) }; awake = false }   // (the last one also under the glass, so that a movement can begin over it as it is)
+      if (l.pairing) both(l) else if (!l.drew || t - last > (if (l.hid && !fresh) SLOW else 13_500_000)) { l.holds = l.paired && (input.glassOnly || input.echo == 0f); picture(0) }; ahead(l); if (l.drew && l.resting && !stale && !l.waits) { if (Tries.pair && input.echo == 0f && !l.paired) { if (!l.pairing) both(l) } else if (!l.brings && done) { if (!whole) { l.holds = true; picture(0, true) }; awake = false } }   // (the last one also under the glass, so that a movement can begin over it as it is)
     }
     tick()
   }
+  /** Nothing moves and the number is on a page: the place is made ready for its way back. */
+  private fun both(l: Land) { l.holds = true; l.pair = true; picture(0, true) }
   private fun picture(at: Long, all: Boolean = false, unseen: Boolean = false) {
     val l = land ?: return; if (window == EGL14.EGL_NO_SURFACE || !(shown || unseen)) return; val begun = System.nanoTime()
     synchronized(waiting) { if (!fresh && first) return; if (fresh) { input.copyFrom(waiting); fresh = false } }; if (all || !Tries.holes) { input.holeN = 0; input.hidden = false }; if (!Tries.half) input.glassOnly = false; if (Tries.frozen && !first && !stale) return

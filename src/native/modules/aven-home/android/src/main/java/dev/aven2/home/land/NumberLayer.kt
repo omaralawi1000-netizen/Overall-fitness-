@@ -48,11 +48,12 @@ internal class NumberLayer(private val gl: Gl, private val type: Type, private v
     return pastN == list.size
   }
 
-  fun draw(u: Uniforms, input: LandInput, cw: Int, s: Float) {
+  /** e: how much there is of it. */
+  fun draw(u: Uniforms, input: LandInput, cw: Int, s: Float, e: Float) {
     val a3 = u["uNumA"].v[3]; val boxH = u["uNumBox"].v[1]; val boxW = u["uNumBox"].v[0]
     val nw = (ceil((cw + 48 * s) / 32) * 32).toInt(); val nh = (ceil((44 * s + 1.9f * boxH) / 32) * 32).toInt(); val left = cw - nw; val top = (a3 - 44 * s).roundToInt()
     u.f("uNumR", left.toFloat(), top.toFloat(), nw.toFloat(), nh.toFloat()); val cut = min(input.stripCut - top, nh + 9f)
-    key.fill(0f); key[0] = nw.toFloat(); key[1] = nh.toFloat(); key[2] = boxW; key[3] = boxH; key[4] = cut; key[5] = top.toFloat(); key[6] = input.stripN.toFloat(); System.arraycopy(input.strips, 0, key, 8, input.stripN * 8)
+    key.fill(0f); key[0] = nw.toFloat(); key[1] = nh.toFloat(); key[2] = boxW; key[3] = boxH; key[4] = cut; key[5] = top.toFloat(); key[6] = input.stripN.toFloat(); key[7] = e; System.arraycopy(input.strips, 0, key, 8, input.stripN * 8)
     if (made && !changed && key.contentEquals(had)) return
     changed = false; made = true; key.copyInto(had)
     if (prog == 0) program()
@@ -65,7 +66,7 @@ internal class NumberLayer(private val gl: Gl, private val type: Type, private v
     gl.viewport(0, 0, nw, nh); gl.clear(0f, 0f, 0f, 0f)
     verts.clear(); idx.clear(); var n = 0; val q = input.strips
     for (k in 0 until input.stripN) { val o = k * 8; val a = q[o]; val b = q[o + 1]; if (b <= a || q[o + 3] - top >= nh) continue
-      val x = q[o + 2] - left; val y0 = q[o + 3] - top; val y1 = q[o + 4] - top; val layer = q[o + 5]; val al = q[o + 6]; val wide = (b - a) * q[o + 7]
+      val x = q[o + 2] - left; val y0 = q[o + 3] - top; val y1 = q[o + 4] - top; val layer = q[o + 5]; val al = q[o + 6] * e; val wide = (b - a) * q[o + 7]
       for (c in 0..3) { val uu = c and 1; val vv = c shr 1; verts.putFloat(x + uu * wide).putFloat(if (vv == 1) y1 else y0).putFloat(al).putFloat((if (uu == 1) b else a) / boxW).putFloat(vv.toFloat()).putFloat(layer) }
       for (i in QUAD) idx.putShort((n * 4 + i).toShort()); n++ }
     if (n > 0) {

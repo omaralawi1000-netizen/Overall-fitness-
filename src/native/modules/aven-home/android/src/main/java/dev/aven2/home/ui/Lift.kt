@@ -18,6 +18,6 @@ class Lift(kit: Kit, o: JSONObject) : Face(kit, o.getString("title"), null) {
     fun way(s: Shape, a: Int, b: Int) { s.clear(); s.move(x(a), y(a)); for (i in a + 1..b) { val m = (x(i - 1) + x(i)) / 2; s.cubic(m, y(i - 1), m, y(i), x(i), y(i)) } }
     val done = if (aim) n - 2 else n - 1; if (done > 0) { way(road, 0, done); pen.line(road, 2.4f, tone) }; if (aim && n > 1) { way(next, n - 2, n - 1); pen.line(next, 2f, tone, 0.45f) }
     val step = if (n > 5) 2 else 1; for (i in tops.indices) { val t = tops[i]; val last = i == n - 1; if (last && aim) { pen.dot(x(i), y(i), 7.5f, Tone.CARD); pen.ring(x(i), y(i), 6f, 2.4f, tone) } else pen.dot(x(i), y(i), if (last) 6f else 4f, tone)
-      val ink = if (last) Tone.INK else Tone.INK2; if (i == 0 || last || t.kg != tops[i - 1].kg) pen.put(t.n, x(i) - t.n.w / 2, y(i) - 28, ink); if ((n - 1 - i) % step == 0) pen.put(t.day, mix(x(i) - t.day.w / 2, w - 24 - t.day.w, if (x(i) + t.day.w / 2 > w - 24) 1f else 0f), y0 + graph - 22, ink) }
+      val ink = if (last) Tone.INK else Tone.INK2; if (i == 0 || last || t.kg != tops[i - 1].kg) pen.put(t.n, x(i) - t.n.w / 2, y(i) - 28, ink); if ((n - 1 - i) % step == 0) over(pen) { pen.put(t.day, mix(x(i) - t.day.w / 2, w - 24 - t.day.w, if (x(i) + t.day.w / 2 > w - 24) 1f else 0f), y0 + graph - 22, ink) } }
   }
 }

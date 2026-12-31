@@ -149,11 +149,11 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   val moving get() = changing >= 0
 
   /** Tell the land where it stands. s: pixels a point; seen: how much of it there is (gone before its top is cut); pull: the days before, drawn out. */
-  fun tell(o: LandInput, s: Float, seen: Float, shown: Float, strength: Float, pull: Float) {
+  fun tell(o: LandInput, s: Float, seen: Float, shown: Float, pull: Float) {
     val f = frame; val c = f.cap; val st = place.stand; val d = f.density; val bh = ceil(c * 1.16f * d) / d * s; val bw = ceil(f.w * d) / d * s
     val y = foot - c * 1.08f * size + press.v * 3.5f; val y0 = rest - c * 1.08f + press.v * 3.5f; o.stripN = 0; o.stripCut = 1e6f
     for (k in 0..5) o.layers[k] = texts[k]
-    tell(o, a, o.skyA, o.numA, s, y, y0, seen, strength, bw, bh); tell(o, b, o.skyB, o.numB, s, y, y0, seen, strength, bw, bh)
+    tell(o, a, o.skyA, o.numA, s, y, y0, seen, bw, bh); tell(o, b, o.skyB, o.numB, s, y, y0, seen, bw, bh)
     val lift = 1 - sm(0f, 0.04f * f.h, rest - foot); fun t4(v: FloatArray, a: Float, b: Float, c: Float, d: Float) { v[0] = a; v[1] = b; v[2] = c; v[3] = d }
     t4(o.skyW, if (a.on) a.text!!.w * s else 1f, if (b.on) b.text!!.w * s else 1f, bh, rest * s); o.mir[0] = rest * s; o.mir[1] = lift; o.mir[2] = sm(0.35f, 1f, small)
     val low = flight?.let { it.x > 0 && foot > f.y(it.to.hz) } == true   // carried up from below where the next place's land begins: until it is past it, that land isn't in front of it
@@ -161,14 +161,14 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
     o.numW[0] = if (a.on) a.text!!.w * s * size else 1f; o.numW[1] = if (b.on) b.text!!.w * s * size else 1f; o.numW[2] = (if (place.prefix == "sf") mix(f.pillY - 78, 0.50f * f.h, sm(0f, 0.6f, pull)) else if (st.mir > 0) -1f else 0f) * s   // only the salt flat has open sky in its water; elsewhere just scraps of the number would show
     val gold = gold; val nt = night
     ink.copyInto(o.numInk)
-    t4(o.numK, 0.96f, 0.10f, 0.85f, 0.10f * nt); o.pol[0] = 0.85f * sm(1f, 8f, elev); o.pol[1] = gold; o.numE[0] = mix(0.10f + 0.16f * gold, 0.62f, nt); o.numE[1] = if (strength > 0f) min(1f, shown / strength) else 0f
+    t4(o.numK, 0.96f, 0.10f, 0.85f, 0.10f * nt); o.pol[0] = 0.85f * sm(1f, 8f, elev); o.pol[1] = gold; o.numE[0] = mix(0.10f + 0.16f * gold, 0.62f, nt); o.numE[1] = shown
     val wood = if (st.wood) 1f else 0f; o.leaf[0] = wood * lift; o.leaf[1] = wood * lift * (1 - 0.8f * sm(0f, 0.6f, pull)); o.leaf[2] = if (st.wood) sm(0.02f, 0.24f, small) else 0f   // in the forest it stands in the leaves, between two trunks
   }
-  private fun tell(o: LandInput, v: Slot, sky: FloatArray, num: FloatArray, s: Float, y: Float, y0: Float, seen: Float, strength: Float, bw: Float, bh: Float) {
+  private fun tell(o: LandInput, v: Slot, sky: FloatArray, num: FloatArray, s: Float, y: Float, y0: Float, seen: Float, bw: Float, bh: Float) {
     sky[0] = 0f; sky[1] = if (v.on) 1f else 0f; sky[2] = if (v.on) v.skyX * s else 0f; sky[3] = y0 * s
-    num[0] = if (v.on) v.layer.toFloat() else 0f; num[1] = if (v.on) v.al * strength * seen else 0f; num[2] = if (v.on) v.x * s else 0f; num[3] = y * s; if (!v.on) return
+    num[0] = if (v.on) v.layer.toFloat() else 0f; num[1] = if (v.on) v.al * seen else 0f; num[2] = if (v.on) v.x * s else 0f; num[3] = y * s; if (!v.on) return
     val g = v.text!!.g; for (k in g.indices) { if (v.d[k] >= 1.5f || o.stripN >= 16) continue; val a = if (k > 0) g[k - 1].cut else 0f; val b = if (g[k].cut != 0f) g[k].cut else g[k].x + g[k].w + 20; val y1 = (y + v.d[k] * drop) * s; val q = o.stripN++ * 8; val t = o.strips
-      t[q] = a * s; t[q + 1] = min(b * s, bw); t[q + 2] = (v.x + a * v.k) * s; t[q + 3] = y1; t[q + 4] = y1 + bh * v.k; t[q + 5] = v.layer.toFloat(); t[q + 6] = v.al * strength * seen; t[q + 7] = v.k }
+      t[q] = a * s; t[q + 1] = min(b * s, bw); t[q + 2] = (v.x + a * v.k) * s; t[q + 3] = y1; t[q + 4] = y1 + bh * v.k; t[q + 5] = v.layer.toFloat(); t[q + 6] = v.al * seen; t[q + 7] = v.k }
   }
 
   private val gold get() = sm(-3f, 1f, elev) * (1 - sm(4f, 9f, elev)); private val night get() = sm(0f, -7f, elev)
