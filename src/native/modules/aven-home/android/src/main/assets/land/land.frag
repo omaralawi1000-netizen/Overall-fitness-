@@ -700,7 +700,8 @@ n = mix(n, straw, 0.85 * uGrain); n = mix(n, russet, 0.70 * leaf); n = mix(n, lu
 float sat = (max(day.r, max(day.g, day.b)) - min(day.r, min(day.g, day.b))) / max(max(day.r, max(day.g, day.b)), 1e-3);
 float white = smoothstep(0.55, 0.90, L0) * (1.0 - smoothstep(0.10, 0.28, sat));
 white *= (1.0 - 0.75 * texture(uAM, p).g) * (1.0 - uForest);
-white *= 1.0 - smoothstep(0.02, 0.25, textureLod(uAM, p, 2.0).r);
+float rim = smoothstep(0.02, 0.25, textureLod(uAM, p, 2.0).r); if (rim > 0.0) rim *= 1.0 - smoothstep(0.55, 0.80, lum(textureLod(uA1, p + vec2(0.0, 14.0 * uSk / gPx.y), 1.0).rgb));
+white *= 1.0 - rim;
 n *= mix(0.47, 0.54, uM) * mix(uNGain, 1.0, uM * (uNGain < 1.0 ? 0.45 : 1.0)) * (1.0 + white * (0.55 + 0.35 * uM)) * mix(1.0, uMoonGain, uM);
 n *= mix(1.0, 0.80, uGrain);
 n *= pow(clamp(lum(n) / 0.12, 0.05, 4.0), mix(0.32, 0.18, uM));
@@ -829,8 +830,17 @@ c = mix(c, skR, w * uTwi);
 vec3 dP = texture(uA1, p).rgb;
 float snw = smoothstep(0.55, 0.80, lum(dP)) * (1.0 - smoothstep(0.10, 0.25, (max(dP.r, max(dP.g, dP.b)) - min(dP.r, min(dP.g, dP.b))) / max(max(dP.r, max(dP.g, dP.b)), 1e-3)))
 * smoothstep(0.28, 0.42, lum(textureLod(uA1, p - dir * 18.0 * uSk / gPx, 1.0).rgb));
-float Lc = lum(c), cap = 1.05 * lum(skB);
-if (Lc > cap) c *= mix(1.0, cap / Lc, smoothstep(0.01, 0.15, textureLod(uAM, p, 3.0).r) * (1.0 - snw * (1.0 - w)) * uTwi);
+float lIn = min(lum(textureLod(uA1, p - dir * 9.0 * uSk / gPx, 1.0).rgb), lum(textureLod(uA1, p + vec2(0.0, 10.0 * uSk / gPx.y), 1.0).rgb)), rock = smoothstep(0.24, 0.40, min(lIn, lum(textureLod(uA1, p - dir * 18.0 * uSk / gPx, 1.0).rgb)));
+float l6 = lum(textureLod(uA1, p - dir * 6.0 * uSk / gPx, 0.0).rgb), strip = smoothstep(0.74, 0.88, l6); rock = max(rock, strip); lIn = mix(lIn, max(lIn, l6), strip);
+float nearK = smoothstep(0.01, 0.15, textureLod(uAM, p, 3.0).r), dv = lum(dP) / max(lIn, 0.05);
+#ifdef F_CITY
+rock *= 1.0 - step(0.001, uLights);
+#endif
+float cap = 1.05 * lum(skB);
+c *= mix(1.0, max(pow(min(1.12 / max(dv, 0.01), 1.0), 1.5), min(cap / max(lum(c), 0.001), 1.0)), nearK * rock * (1.0 - smoothstep(0.0, 0.3, w)) * uNL);
+rock *= uNL; snw = max(snw, rock);
+float Lc = lum(c);
+if (Lc > cap) c *= mix(1.0, cap / Lc, nearK * (1.0 - snw * (1.0 - w * (1.0 - rock))) * uTwi);
 }
 }
 #ifdef F_CITY
