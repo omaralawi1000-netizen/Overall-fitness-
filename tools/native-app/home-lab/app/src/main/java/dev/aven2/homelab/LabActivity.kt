@@ -38,18 +38,19 @@ import java.io.FileNotFoundException
  * Opened by hand it asks which. From a computer: am start -n dev.aven2.homelab/.LabActivity --es way B --ez walk true --ez rises true --ef hour 12
  *   P  how many pictures a second the phone lets an app draw at all; T  what each part of the land costs its chip
  * tries: yields=0,paced=0,holes=0,half=0,frozen=1,hold=0 (Tries in LandThread.kt), to see what each of them gives.
+ * late=20: the stars and the Milky Way are that many seconds late, as on a phone that is busy opening: they must still come.
  * walk: a finger of its own goes through everything and the numbers go to the log (HOMELAB).
  */
 class LabActivity : Activity() {
   private val hand = Handler(Looper.getMainLooper()); private val density get() = resources.displayMetrics.density; private lateinit var room: FrameLayout; private var web: WebView? = null; private var rises = false; private var home: HomeTry? = null; private var meter: Meter? = null; private var begun = 0L; private var way = ""; private var hour = 12f
-  private var place = "al"; private val dayAl by lazy { assets.open("day.json").use { it.readBytes().decodeToString() } }; private val day get() = dayAl.replace("\"place\": \"al\"", "\"place\": \"$place\"")
+  private var place = "al"; private var late = 0; private val dayAl by lazy { assets.open("day.json").use { it.readBytes().decodeToString() } }; private val day get() = dayAl.replace("\"place\": \"al\"", "\"place\": \"$place\"")
 
   override fun onCreate(saved: Bundle?) { super.onCreate(saved); bare(); room = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }; setContentView(room); take(intent) }
   override fun onNewIntent(i: Intent) { super.onNewIntent(i); take(i) }
   private fun take(i: Intent) { clear(); hour = i.getFloatExtra("hour", 12f); place = i.getStringExtra("place") ?: "al"; rises = i.getBooleanExtra("rises", false); tries(i.getStringExtra("tries") ?: ""); i.getStringExtra("way")?.let { start(it, i.getBooleanExtra("walk", false)) } ?: ask() }
   private fun tries(s: String) {
     fun of(n: String, other: Boolean) = s.split(',').find { it.startsWith("$n=") }?.endsWith("1") ?: other
-    Tries.yields = of("yields", true); Tries.paced = of("paced", true); Tries.holes = of("holes", true); Tries.half = of("half", true); Tries.frozen = of("frozen", false); Tries.hold = s.split(',').find { it.startsWith("hold=") }?.drop(5)?.toIntOrNull() ?: 200
+    Tries.yields = of("yields", true); Tries.paced = of("paced", true); Tries.holes = of("holes", true); Tries.half = of("half", true); Tries.frozen = of("frozen", false); Tries.hold = s.split(',').find { it.startsWith("hold=") }?.drop(5)?.toIntOrNull() ?: 200; late = s.split(',').find { it.startsWith("late=") }?.drop(5)?.toIntOrNull() ?: 0
   }
   private fun tell(t: String) { t.chunked(3500).forEach { Log.i("HOMELAB", "RESULT $it") }; Log.i("HOMELAB", "DONE $way") }
   private fun clear() { hand.removeCallbacksAndMessages(null); room.removeAllViews(); home?.end(); home = null; web?.destroy(); web = null }
@@ -77,7 +78,7 @@ class LabActivity : Activity() {
     if (w == "A") sketch(there) else native(w == "C", there)
   }
   private fun native(glassInLand: Boolean, there: () -> Unit) {
-    val parts = HomeParts(this) { assets.open("www/$it") }; val json = JSONObject(day); val h = HomeTry(this, parts, glassInLand, json.getLong("base") + (hour * 3600e3).toLong(), rises, { b, d, c -> meter?.landPicture(b, d, c) }, { m -> meter?.moved(m) }, there); home = h
+    val parts = HomeParts(this) { if (late > 0 && (it.startsWith("sky_mw") || it.startsWith("sky_stars"))) Thread.sleep(late * 1000L); assets.open("www/$it") }; val json = JSONObject(day); val h = HomeTry(this, parts, glassInLand, json.getLong("base") + (hour * 3600e3).toLong(), rises, { b, d, c -> meter?.landPicture(b, d, c) }, { m -> meter?.moved(m) }, there); home = h
     room.addView(h.view, FrameLayout.LayoutParams(-1, -1)); h.view.set(day)
     h.view.onOpen = { page -> h.view.far(page, json.getJSONObject("far").optJSONObject(page)?.toString() ?: "") }
   }

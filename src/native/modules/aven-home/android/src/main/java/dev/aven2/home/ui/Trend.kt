@@ -41,7 +41,8 @@ class Trend(kit: Kit, o: JSONObject, sign: String, override val tone: Tone, over
   /** On the small one the line stands beside the number, past its unit; without a button there is room for it beside the name. */
   private val small get() = if (adds) max(rest - 72, 18 + v.w * 22 / v.style.size + 4 + u.w * 0.7f + 9) else besideName(72f)
   private fun lay(w: Float, h: Float, p: Float) {
-    val y0 = top(h, p); val y1 = foot(h, p); val x0 = by(small, 20f, 20f, 20f); val n = ago.size; fun x(d: Float) = mix(x0 + (span - d) / span * (w - 22 - x0), (24 + day * (span + 1.5f - d)) * w / screen, p)
+    val y0 = top(h, p); val y1 = foot(h, p); val x0 = by(small, 20f, 20f, 20f); val n = ago.size; val own = by(ago[0], ago[0], ago[0], span).let { if (n > 1) max(1f, it) else span }   // without dates under it the line begins with his first reading: a few days are a line too, not a stub
+    fun x(d: Float) = mix(x0 + (own - d) / own * (w - 22 - x0), (24 + day * (span + 1.5f - d)) * w / screen, p)
     val every = if (n > 1) sm(5f, 13f, (x(ago[n - 1]) - x(ago[0])) / (n - 1)) else 1f; for (i in ago.indices) { p2[i * 2] = x(ago[i]); p2[i * 2 + 1] = y0 + (0.5f + (mid - mix(calm[i], kg[i], every)) / wide) * (y1 - y0) }
   }
   override fun paint(pen: Pen, w: Float, h: Float, p: Float) {

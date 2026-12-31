@@ -215,7 +215,7 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
     if (l.still || !opened) bright = if (moment == plan.now) nowBright() else elev >= th else if (if (bright) elev < th - 0.25f else elev > th + 0.25f) bright = !bright
     val want = brightAt(moment); if (!opened) { day.at(if (want) 1f else 0f); opened = true } else if (want != (day.t > 0.5f) && (if (want) elev > th - 1 else elev < th + 1)) turn(want, if (track.target == plan.now && track.hop == null && track.pos.still) 1.1f else 0.34f)   // slower when it is the evening itself that comes
     wanted = if (round != null) bright else want; if (day.still) litBy = moment
-    glassFor(); guardStep(dt); number.unseen = shown <= 0.001f; number.step(elev, up, carry()); while (rings.isNotEmpty() && now - rings.first().t > 4200) rings.removeFirst()
+    glassFor(); guardStep(dt); number.unseen = shown < 1f; number.step(elev, up, carry()); while (rings.isNotEmpty() && now - rings.first().t > 4200) rings.removeFirst()
   }
   private fun before(now: Double) {
     val p = pull.v; val out = ofBefore >= 0; before.step(p); if (out) says = p > (if (says) 0.18f else 0.30f); if (lands && p > 0.85f) { lands = false; feel(12) }; if (out && how != PULL && now - stirred > WAITS) shutBefore(0.5f)
@@ -235,11 +235,12 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   val line get() = if (day.still || list.v > 0.3f) Float.NaN else if (side > 0) mix(frame.w + BAND, -BAND, day.v) else mix(-BAND, frame.w + BAND, day.v)
   /** 1: on light glass here, 0: on dark. */
   fun dayAt(x: Float): Float { val l = line; return if (l.isNaN()) sm(0.3f, 0.7f, day.v) else if ((x - l) * side > 0) 1f else 0f }
-  /** The one glass (aven2/one-glass, version 3): how much the dark one lets through; the darkest behind the light one and how much of the place's light and dark it keeps; the breath of sky in the dark one. */
+  /** The one glass (aven2/one-glass, version 3): how much the dark one lets through; the darkest behind the light one and how much of the place's light and dark it keeps; the breath of sky in the dark one. When it is really dark the sky gives it less of its blue and it lets more of the place through (his yes, 31 Dec, docs/DESIGN.md); at sunset and by day nothing of that. */
   private fun glassFor() {
     val r = place.light[if (light.hour % 24 < 12.2) 0 else 1]; val e = look.sunSteps; var i = 0; while (i < 7 && elev > e[i + 1]) i++; val q = clamp((elev - e[i]) / (e[i + 1] - e[i])); fun m(k: Int) = mix(r[i][k], r[i + 1][k], q)
     val hi = m(1); val lo = m(2); val l = 0.2126f * m(3) + 0.7152f * m(4) + 0.0722f * m(5); val k = min(2f, 0.9f / max(0.001f, max(m(3), max(m(4), m(5))) / l - 1))
-    for (j in 0..5) { val v = when (j) { 0 -> min(style.glass("throughMost"), style.glass("through") / hi); 1 -> lo; 2 -> min(1f, style.glass("even") / max(hi - lo, 0.05f)); else -> style.glass("sky") * max(0f, 1 + (m(j) / l - 1) * k) }; val s = look3[j]; if (!looked) s.at(v) else if (abs(s.t - v) > 2e-3f) s.to(v) }; looked = true   // in steps too small to see, so it can come to rest
+    val n = sm(-4f, -9f, elev); val through = mix(1f, style.glass("nightThrough"), n); val blue = k * mix(1f, style.glass("nightBlue"), n)
+    for (j in 0..5) { val v = when (j) { 0 -> through * min(style.glass("throughMost"), style.glass("through") / hi); 1 -> lo; 2 -> min(1f, style.glass("even") / max(hi - lo, 0.05f)); else -> style.glass("sky") * max(0f, 1 + (m(j) / l - 1) * blue) }; val s = look3[j]; if (!looked) s.at(v) else if (abs(s.t - v) > 2e-3f) s.to(v) }; looked = true   // in steps too small to see, so it can come to rest
   }
   /** What the glass is made of now: through, darkest, keep, sky r g b. */
   fun glassLook(out: FloatArray) { for (i in 0..5) out[i] = look3[i].v }
@@ -254,6 +255,8 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
   val pressing get() = how == 0
   /** How much there is of the big number, and of the words beside it: less while its own digits are on their way to a page. */
   var shown = 1f; var said = 1f
+  /** How much there still is of its reflection and its light on the land: they go as its digits fly off, and are back before those land. Never less than shown. */
+  var echo = 1f
   val moving get() = how != 0 || flight != null || !springs.still || !light.lite.still || number.moving
   /** Rings on the water still run out, or the finger lies on the screen. */
   val alive get() = moving || rings.isNotEmpty() || touch.v > 0f
@@ -269,9 +272,9 @@ class HomeStage(private val look: LandLook, private val style: Look, type: Type,
 
   /** Everything the land needs for this picture. s: the surface's pixels for each point. */
   fun tell(o: LandInput, s: Float, now: Double) {
-    val seen = number.under(up, through); number.tell(o, s, seen, shown, pull.v); before.tell(o, s, elev)
+    val seen = number.under(up, through); number.tell(o, s, seen, shown, echo, pull.v); before.tell(o, s, elev)
     o.place = (flight?.from ?: place).index; o.flyTo = flight?.to?.index ?: -1; o.flyQ = flight?.q ?: 0f; o.flyMore = flight?.more ?: 0f; o.calm = calm; o.sceneMs = plan.base + light.hour * LightClock.HOUR; o.lat = plan.lat; o.lon = plan.lon; o.cloudSpeed = if (calm) 1f else 1 + 46 * clamp(rate / 5, -1f, 1f)
-    o.moving = moving; o.glassOnly = overOnly; o.stirred = stirred.toLong(); o.awake = mix(24f, 8f, clamp(list.v)); val r = o.rings; r.fill(0f)
+    o.echo = echo; o.moving = moving; o.glassOnly = overOnly; o.stirred = stirred.toLong(); o.awake = mix(24f, 8f, clamp(list.v)); val r = o.rings; r.fill(0f)
     rings.forEachIndexed { i, q -> val g = max(0.0, (now - q.t) / 1000).toFloat(); r[i * 4] = q.x * s; r[i * 4 + 1] = (frame.h - q.y) * s; r[i * 4 + 2] = g; r[i * 4 + 3] = q.a * sm(0f, 0.10f, g) * exp(-0.95f * g) * (1 - sm(3f, 4.2f, g)) }
     guard.copyInto(o.guard)
   }

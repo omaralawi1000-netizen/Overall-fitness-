@@ -97,11 +97,14 @@ abstract class Face(protected val kit: Kit, val title: String, icon: String?) {
     val x = mix(18 + aside + v.w * s + (if (u.text == "%") 3f else gap), spots.number[0] + v.w + 8, p) + push; val uy = mix(y + 6, spots.unit[1], q); val us = mix(0.7f, 1f, p); pen.put(u, x, uy, Tone.INK2, 1f, us)
     if (more != null) { val all = kit.words("${u.text} ${more.text}", "unit").w; val fits = if (18 + v.w * s + gap + all * 0.7f <= (screen - 40) / 2 - 16) 1f else 0f; pen.put(more, x + (all - more.w) * us, uy, Tone.INK2, comes(on(fits, fits, 1f, 1f), p), us) }   // the rest of its words: not on a half-wide one where they would come too near its edge
   }
+  /** So far down are the words that go under the number. From the right of it, where they stand in one row, they go down first and then in under it, and out again first on the way back: never through what stands beside the number. */
+  private fun down(p: Float) = 1 - (1 - clamp(p)).pow(mix(1.5f, 1.65f, clamp(part[2] + part[3])))
   /** How it compares: under the number in the square, on the right of it where there is room. On the page the two stand under the number. */
   protected fun beside(pen: Pen, v: Words, u: Words, w: Float, h: Float, p: Float, two: Boolean = twice, unit: Float = on(0f, 0f, 1f, 1f), brief: Words? = null) {
-    val q = fast(p); val y = valueY(h, two); val s = by(14 / 22f, 16 / 22f, 14 / 22f, 14 / 22f); val su = 14 / 17f; val x0 = w - 18 - unit * (u.w * su + 4) - v.w * s; val x = by(18f + aside, 18f + aside, x0, x0); val y0 = by(y, secondY(h), y + 5.5f, y + 5.5f); val sub = spots.sub[1] + sink
-    pen.put(v, mix(x, spots.sub[0], q), mix(y0, sub + 1, q), Tone.INK, comes(on(0f, if (brief == null) 1f else 0f, 1f, 1f), p), mix(s, 17 / 22f, q)); if (brief != null) pen.put(brief, 18f + aside, secondY(h), Tone.INK2, goes(on(0f, 1f, 0f, 0f), p, 0.25f))
-    pen.put(u, mix(x + v.w * s + 4, spots.sub[0] + v.w * 17 / 22 + 5, q), mix(y0 + 0.5f, sub, q), Tone.INK2, comes(unit, p), mix(su, 1f, q))
+    val q = fast(p); val qy = down(p); val qx = mix(q, clamp(p).pow(1.7f), clamp(part[2] + part[3])); val y = valueY(h, two); val s = by(14 / 22f, 16 / 22f, 14 / 22f, 14 / 22f); val su = 14 / 17f; val x0 = w - 18 - unit * (u.w * su + 4) - v.w * s; val x = by(18f + aside, 18f + aside, x0, x0); val y0 = by(y, secondY(h), y + 5.5f, y + 5.5f); val sub = spots.sub[1] + sink
+    val vx = mix(x, spots.sub[0], qx); val vs = mix(s, 17 / 22f, q)
+    pen.put(v, vx, mix(y0, sub + 1, qy), Tone.INK, comes(on(0f, if (brief == null) 1f else 0f, 1f, 1f), p), vs); if (brief != null) pen.put(brief, 18f + aside, secondY(h), Tone.INK2, goes(on(0f, 1f, 0f, 0f), p, 0.25f))
+    pen.put(u, vx + v.w * vs + mix(4f, 5f, q), mix(y0 + 0.5f, sub, qy), Tone.INK2, comes(unit, p), mix(su, 1f, q))
   }
   /** The Coach's line: it goes at the pace of the line above it, so the two never cross. */
   protected fun saying(pen: Pen, say: Words?, h: Float, p: Float, big: Float = 1f) {

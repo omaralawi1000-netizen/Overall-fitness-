@@ -12,7 +12,7 @@ class LandInput {
   // the number (all in the screen's pixels)
   val numBox = v("uNumBox", 2); val skyA = v("uSnA", 4); val skyB = v("uSnB", 4); val skyW = v("uSnW", 4); val mir = v("uMir", 3)
   val numA = v("uNumA", 4); val numB = v("uNumB", 4); val numF = v("uNumF", 4); val numFy = v("uNumFy", 1); val numW = v("uNumW", 3)
-  val numInk = v("uNumInk", 3); val numK = v("uNumK", 4); val pol = v("uPol", 2); val numE = v("uNumE", 1); val leaf = v("uLeaf", 3)
+  val numInk = v("uNumInk", 3); val numK = v("uNumK", 4); val pol = v("uPol", 2); /** its glow, and how much of its own digits there is beside their reflection and their light, which come and go more slowly */ val numE = v("uNumE", 2); val leaf = v("uLeaf", 3)
   // the days before it
   val pastA = v("uPst", 4, 5); val pastB = v("uPsk", 4, 5); val pastQ = v("uPsq", 4); val pastBox = v("uPsb", 4); val pastI = v("uPsi", 1)
   // rings on the water
@@ -38,6 +38,7 @@ class LandInput {
   var calm = false          // he wants no movement on his phone
   var moving = false        // something of the screen's moves: the land keeps the screen's pace
   var glassOnly = false     // only the glass moves: the place behind may be drawn every other time
+  var echo = 1f             // how much there is of the number's reflection (HomeStage.echo): while that changes the place is drawn too, and never held
   val holes = FloatArray(4 * HOLES); var holeN = 0   // where glass hides the land (left, top, right, bottom in the screen's pixels): it isn't finished there
   var hidden = false        // all of it lies under glass
   var stirred = 0L          // when he last touched it (ms on the land's clock)
@@ -50,7 +51,7 @@ class LandInput {
     for (i in all.indices) System.arraycopy(o.all[i].v, 0, all[i].v, 0, all[i].v.size)
     System.arraycopy(o.strips, 0, strips, 0, strips.size); stripN = o.stripN; stripCut = o.stripCut
     for (i in layers.indices) layers[i] = o.layers[i]
-    past = o.past; place = o.place; flyTo = o.flyTo; flyQ = o.flyQ; flyMore = o.flyMore; sceneMs = o.sceneMs; lat = o.lat; lon = o.lon; cloudSpeed = o.cloudSpeed; calm = o.calm; moving = o.moving; awake = o.awake; glassOnly = o.glassOnly; System.arraycopy(o.holes, 0, holes, 0, holes.size); holeN = o.holeN; hidden = o.hidden; stirred = o.stirred; detail = o.detail
+    past = o.past; place = o.place; flyTo = o.flyTo; flyQ = o.flyQ; flyMore = o.flyMore; sceneMs = o.sceneMs; lat = o.lat; lon = o.lon; cloudSpeed = o.cloudSpeed; calm = o.calm; moving = o.moving; awake = o.awake; glassOnly = o.glassOnly; echo = o.echo; System.arraycopy(o.holes, 0, holes, 0, holes.size); holeN = o.holeN; hidden = o.hidden; stirred = o.stirred; detail = o.detail
   }
   /** Would the land look the same with this one? (Not asked: the time of day, and where glass lies over it.) */
   fun same(o: LandInput): Boolean {

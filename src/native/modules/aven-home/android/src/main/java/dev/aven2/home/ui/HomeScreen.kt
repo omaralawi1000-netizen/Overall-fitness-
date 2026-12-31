@@ -49,7 +49,7 @@ class Under {
 /** The big number as the page behind a pop-up has it: the land draws the real one, and that can't be made soft from here. */
 class Figure(private val screen: HomeScreen) : Piece() {
   private val shape = screen.kit.shape()
-  override fun draw(pen: Pen) { val d = screen.stage.number.digits(); if (d.isEmpty()) return; screen.number.lib.between(shape, d, d, 0f); pen.white(shape, 1f) }
+  override fun draw(pen: Pen) { val d = screen.stage.number.digits(); if (d.isEmpty()) return; screen.number.lib.between(shape, d, d, 0f); pen.white(shape, 1f, screen.stage.number.ink) }
 }
 /** What the page is about, once its own name has gone up out of sight: a small button at the top that brings its beginning back. */
 class NameButton(private val screen: HomeScreen) : Piece() {
@@ -75,7 +75,7 @@ class SpanBar(private val screen: HomeScreen) : Piece() {
   val v get() = if (spans.isEmpty()) 0f else on.v * sm(0.55f, 1f, clamp(screen.widgets.page.v))
   /** open: its page opens now. The stretches may come a moment later: they are only worked out for a page that is open. */
   fun set(of: List<String>, open: Boolean = false) { if (open) { screen.pick.fresh(); at = 0; on.at(0f); here.at(if (of.isEmpty()) 0f else 1f) } else { if (of == spans) return; if (at >= of.size) { at = 0; on.at(0f) }; here.to(if (of.isEmpty()) 0f else 1f) }; spans = of; again() }
-  fun step() { val s = screen.widgets; val b = s.over; o = if (s.opened == null || spans.isEmpty()) 0f else clamp(here.v) * sm(f.bar - 12, f.bar + 6, b[1] + b[3]) * clamp(s.page.v * 3) * sm(0.35f, 1f, s.whole.v); day = sm(0.3f, 0.7f, screen.stage.day.v); x = 0f; y = f.bar; shows(day, on.v) }
+  fun step() { val s = screen.widgets; val b = s.over; o = if (s.opened == null || spans.isEmpty()) 0f else clamp(here.v) * sm(f.bar - 12, f.bar + 6, b[1] + b[3]) * (if (s.comes) sm(0.30f, 0.62f, s.page.v) else clamp(s.page.v * 3)) * sm(0.35f, 1f, s.whole.v); day = sm(0.3f, 0.7f, screen.stage.day.v); x = 0f; y = f.bar; shows(day, on.v) }
   /** True when the finger was on it. */
   fun tap(x: Float, y: Float): Boolean { if (o < 0.6f || y < f.bar || y > f.bar + 60 || x < 14 || x > f.w - 84) return false; val i = ((x - 19) / each).toInt().coerceIn(0, spans.size - 1); if (i != at) { at = i; screen.about?.let(screen::farOf)?.go(i, on.v); screen.pick.clear(); on.to(i.toFloat()); again(); screen.stage.feel(5); if (screen.widgets.rolled > 1f) screen.widgets.roll.up() }; return true }
   fun coachAt(x: Float, y: Float) = o >= 0.6f && y >= f.bar && x > f.w - 80
@@ -220,7 +220,7 @@ class HomeScreen(val kit: Kit, private val places: LandLook, type: Type, digits:
   var onOpen: (String) -> Unit = {}
 
   /** Where the land of a place begins against the sky (Land.onRidge): what flies to the number's place goes down behind it. */
-  val ridges = HashMap<Int, FloatArray>()
+  val ridges = HashMap<Int, FloatArray>(); var breath: () -> Float = { 1f }
 
   // ---------- to the next place: after a workout, or when he holds the land ----------
   /** He goes there as soon as the way stands ready. after: the workout it is for, or nothing. */

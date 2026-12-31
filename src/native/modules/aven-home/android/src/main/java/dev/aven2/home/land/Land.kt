@@ -13,6 +13,7 @@ import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.round
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tan
@@ -50,13 +51,18 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   private var clock = 0f; private var lastNow = 0.0; private var pace = 1f; private var windX = 0f; private var windY = 0f; private var driftFrom = -1f
   private var flashAt = -99f; private var nextBolt = 0f; private var places: SkyPlace? = null; private var sceneTurn = false
   private val tilt = FloatArray(6); var tiltX = Float.NaN; var tiltY = 0f   // how the phone is held, degrees
-  private val v3 = FloatArray(3); private var lat = 56.2f
+  private val v3 = FloatArray(3); private var lat = 56.2f; private var tonight = Sky.Night(0, 0.0)
 
   /** The last picture showed the place once more as it was, so it cost little; hid: all of it lay under glass, and only what shines through that glass was made. */
   var again = false; private set
   var hid = false; private set
   /** The earlier numbers' pictures are still being made, one with each picture of the land. */
   var waits = false; private set
+  /** Pictures are still on their way (the Milky Way, the stars, the clouds): it must not go to sleep before they are in, or they are missing until he touches it. */
+  val brings get() = load.brings
+  private var laid = 0; private var seen = 0.0
+  /** He sees it from now on: it lives for a while, as after a touch. */
+  fun seen(now: Double) { seen = now }
   /** A movement of the glass has only just begun, and the land was at rest: the place stays as it was a moment longer, so the start of the movement has the chip to itself, and then wakes softly. */
   var holds = false
   /** The first whole picture has been drawn. */
@@ -91,6 +97,8 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   }
   /** Where a place's land begins against the sky, as soon as its pictures are there (PictureLoader.RIDGE columns, from the top, 0 to 1). */
   var onRidge: (Int, FloatArray) -> Unit = { _, _ -> }
+  /** The place comes a little nearer and goes back, all the time (breathe in land.frag): how large it is drawn now. */
+  @Volatile var breath = 1f; private set
 
   // ---------- the trip to the next place ----------
   private var home = -1; private var next = -1; private var all = false; private var nextReady = false; private var lost = -1; private var banks = 0; private var banksAsked = false; private var flight: Flight? = null; private var flew = false; private val sunA = FloatArray(2); private val sunB = FloatArray(2)
@@ -155,14 +163,14 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     live(dt, now, input); light(dt, input); place(t)
     if (f != null) { flew = true; lamp(from.place, from.aspect, sunA); lamp(f.to, to?.aspect ?: LAND_ASPECT, sunB); if (f.tell(u, look, w, h, input.mir[0] / h, sun.el, sunA, sunB)) { gl.activeTexture(BANKS); gl.bindTexture(Gl.TEX_ARRAY, banks) } } else if (flew) { flew = false; Flight.none(u); rest = now }
     draw(t, pr, input, target, f, old)
-    shown = t.place.index; if (!drew) { drew = true; tidy() }
+    shown = t.place.index; laid = load.laid; if (!drew) { seen = now; drew = true; tidy() }
     if (rest > 0 && now - rest > 1200 && !input.moving) { rest = 0.0; if (next == shown) { next = -1; all = false; nextReady = false }; tidy() }   // arrived: the place he came from is let go
     return true
   }
 
-  /** The land lives for a while after a touch, then it slows to a stop: 24 s awake and 9 s to come to rest, less where little of it is seen, and at once under a page that covers it. */
+  /** The land lives for a while after a touch, or since he sees it, then it slows to a stop: 24 s awake and 9 s to come to rest, less where little of it is seen, and at once under a page that covers it. */
   private fun live(dt: Float, now: Double, input: LandInput) {
-    val since = now - input.stirred; val goal = if (holds || input.hidden) 0f else if (input.moving) 1f else 1 - sm(1000 * input.awake, 1375 * input.awake, since.toFloat())
+    val since = now - max(input.stirred.toDouble(), seen); val goal = if (holds || input.hidden) 0f else if (input.moving) 1f else 1 - sm(1000 * input.awake, 1375 * input.awake, since.toFloat())
     pace += clamp(goal - pace, -dt / 0.6f, dt / 0.9f); clock += dt * pace
     if (!tiltX.isNaN()) { val v = tilt; if (v[5] == 0f) { v[2] = tiltX; v[3] = tiltY; v[5] = 1f }
       val a = 1 - exp(-dt / 8); val b = 1 - exp(-dt / 0.3f); v[2] += (tiltX - v[2]) * a; v[3] += (tiltY - v[3]) * a
@@ -176,7 +184,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
   /** Where the sun and the moon stand, how dark it is, what the weather does. */
   private fun light(dt: Float, input: LandInput) {
     lat = input.lat
-    val s = still; ms = input.sceneMs; val time = s?.time ?: clock
+    val s = still; ms = input.sceneMs; tonight = Sky.night(ms, zone, round(input.lon.toDouble())); val time = s?.time ?: clock
     if (s != null) { sun.el = s.sunEl; sun.az = s.sunAz } else Sky.sun(ms, input.lat.toDouble(), input.lon.toDouble(), sun)
     if (s?.moonEl != null) { moon.el = s.moonEl; moon.az = s.moonAz; moon.inc = s.moonInc; moon.lst = s.lst } else Sky.moon(ms, input.lat.toDouble(), input.lon.toDouble(), moon)
     val el = sun.el; tDay = sm(1f, 9f, el); twi = sm(0.5f, -3.5f, el); nl = sm(-2.5f, -9f, el); ns = sm(-1f, -11f, el)
@@ -194,7 +202,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     if (c.storm > 0.3f && time > nextBolt) { flashAt = time; nextBolt = time + 3 + (Math.random() * 7).toFloat() }
     val ft = time - flashAt; val flash = if (s == null && ft >= 0 && ft < 0.6f) (exp(-ft * 9) + 0.6f * exp(-abs(ft - 0.18f) * 30)) * c.storm else 0f
     if (s != null) { windX = time * (0.010f + 0.058f * c.wind); windY = -time * 0.006f } else { val ck = input.cloudSpeed - 1 + pace; windX += dt * ck * (0.010f + 0.058f * c.wind); windY -= dt * ck * 0.006f }
-    u.f("uDusk", sm(150f, 210f, sun.az)); u.f("uCloudOff", windX, windY); u.f("uMixS", sm(-2.5f, 4.5f, el)); u.f("uTime", time)
+    u.f("uDusk", sm(150f, 210f, sun.az)); u.f("uCloudOff", windX, windY); u.f("uMixS", sm(-2.5f, 4.5f, el)); u.f("uTime", time); breath = 1 + 0.025f * (0.5f + 0.5f * sin(time * 0.035f))
     u.f("uEl", el); u.f("uTwi", twi); u.f("uNL", nl); u.f("uNS", ns); u.f("uDeep", sm(-12f, -18f, el)); u.f("uHour", hour)
     moonRaw = moon.frac.pow(1.6f) * sm(-2f, 12f, moon.el); u.f("uM", moonRaw * (1 - 0.55f * c.cloud) * ns); u.f("uMoonAmb", 1 - sm(2f, 10f, moon.el))
     u.f("uWinOn", lerpSteps(hour, WIN_H, WIN_V)); u.f("uLampOn", max(sm(1f, -1f, el), c.fog * 0.6f))
@@ -223,10 +231,11 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     val mNow = moonRaw * (1 - 0.55f * c.cloud) * ns
     u.f("uMW", if (milky != null && p.cityGlow == 0f) (1 - 0.6f * p.dome) * (1 - 0.40f * sm(0f, 0.25f, mNow)) * sm(-13f, -17f, el) * (1 - sm(0.25f, 0.40f, c.cloud)) * (1 - c.fog) * (1 - c.rain) else 0f)
     bind(12, "uMWT", milky?.id ?: orbit); bind(13, "uAUT", aurora?.id ?: orbit); bind(15, "uStarG", stars?.id ?: orbit)
-    val tier = s?.aurora ?: Sky.aurora(p, ms); val dark = sm(-10f, -15f, el) * (1 - sm(0.5f, 0.85f, c.cloud)) * (1 - c.fog) * (1 - 0.6f * moonRaw)
+    val tier = s?.aurora ?: Sky.aurora(p, tonight.n); val dark = sm(-10f, -15f, el) * (1 - sm(0.5f, 0.85f, c.cloud)) * (1 - c.fog) * (1 - 0.6f * moonRaw)
     val a0 = if (tier >= 2) 1f else if (tier >= 1) 0.40f else if (tier > 0) 0.30f else 0f; val a1 = if (tier >= 2) 1f else if (tier >= 1) 0.55f else if (tier > 0) 0.35f else 1f
-    val key = (p.index.toLong() shl 40) or floor((ms - 12 * 3600e3) / 86400000).toLong(); val north = tier > 0 && p.aur >= 1
-    val view = if (north || s != null) Sky.nightView(p, lat, moon.lst, hour, north, t.aspect, t.mask.skyline) else night?.takeIf { it.key == key }?.v ?: Sky.nightView(p, lat, moon.lst, hour, false, t.aspect, t.mask.skyline).also { night = NightView(key, it) }
+    val north = tier > 0 && p.aur >= 1; val key = (p.index.toLong() shl 40) or tonight.n
+    val view = if (north || s != null) Sky.nightView(p, lat, if (s == null) tonight.lst else moon.lst + 15.041 * (9 - (hour + 12) % 24), north, t.aspect, t.mask.skyline)
+      else night?.takeIf { it.key == key }?.v ?: Sky.nightView(p, round(lat), tonight.lst, false, t.aspect, t.mask.skyline).also { night = NightView(key, it) }
     val r = (PI / 180).toFloat(); val la = (p.lat ?: lat) * r; val ls = moon.lst * r; val va = view * r
     u.f("uSkyA", sin(la), cos(la), sin(ls), cos(ls)); u.f("uSkyB", sin(va), cos(va), 0.5f * t.aspect / tan((PI / 6).toFloat()), 0f)
     u.f("uAur", if (aurora != null) a0 * dark * sm(-0.2f, 0.6f, cos(va)) else 0f, a1, if (tier >= 2) 1f else 0f, p.auLift)
@@ -270,7 +279,7 @@ class Land(private val gl: Gl, val look: LandLook, src: PicSource, private val t
     val pastUnit = pastUnit(p); val past = input.past.isNotEmpty() && number.past(input.past, pastUnit); waits = input.past.isNotEmpty() && !past; if (!past) { u.f("uPsq", 0f, 0f, 0f, 0f); gl.activeTexture(pastUnit); gl.bindTexture(Gl.TEX_ARRAY, noPast) }
     number.draw(u, input, w, px); gl.bindVertexArray(0)
     bind(6, "uNumL", number.tex); u.i("uPstT", pastUnit)
-    again = still == null && f == null && s.n > 1 && input.glassOnly && (holds || sceneTurn); sceneTurn = !again   // its last picture once more, under glass that has moved on
+    again = still == null && f == null && s.n > 1 && input.glassOnly && (holds || sceneTurn) && laid == load.laid; sceneTurn = !again   // its last picture once more, under glass that has moved on
     repeat(if (again) 0 else if (s.n == 0 || still != null) 2 else 1) { inside(t, pr, s) }   // twice the first time, so its water mirrors this very picture
     u.f("uRes", w.toFloat(), h.toFloat()); u.f("uNumLo", 0f); gl.viewport(0, 0, w, h)
     if (past) number.past(input.past, 13) else { gl.activeTexture(13); gl.bindTexture(Gl.TEX_ARRAY, noPast) }; u.i("uPstT", 13)   // (unit 11 is the city's night photo here)

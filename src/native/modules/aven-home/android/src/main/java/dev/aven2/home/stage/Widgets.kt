@@ -142,8 +142,8 @@ class Widgets(private val stage: HomeStage, private val look: Look, springs: Spr
     val e = clamp(cells.edit.v); rowOn = 0f; if (e <= 0f) return; val spare = cells.unused().isNotEmpty(); val tr = clamp(cells.tray.v); more = if (spare || e < 0.5f) 1f else 0.4f; rowAt(r4)
     if (spare) rowOn = e * (1 - sm(f.bar - 44, f.bar - 20, r4[1])) * (if (fromRow) 1 - sm(0f, 0.12f, tr) else if (onTop == TRAY && inside(r4[0] + 40, r4[1] + 26)) 0f else 1f) * if (cells.mode != 0) 0.45f else 1f
   }
-  /** How much of a word may be seen here: what lies on top may have reached it, and behind a pop-up all of them step back. */
-  fun free(y: Float, h: Float = 26f, right: Float = 999f) = lit * if (onTop == NOTHING || comes) 1f else 1 - (if (fromNumber) sm(0f, 0.12f, page.v) else 1f) * sm(-6f, 20f, y + h - over[1]) * sm(-10f, 12f, right - over[0]) * sm(-2f, 26f, over[1] + over[3] - y)
+  /** How much of a word may be seen here: what lies on top may have reached it, and behind a pop-up all of them step back. The number's page comes up everywhere at once: they are away before its own words are there. */
+  fun free(y: Float, h: Float = 26f, right: Float = 999f) = lit * (if (onTop == PAGE && fromNumber) 1 - sm(0.06f, 0.28f, page.v) else 1f) * if (onTop == NOTHING || comes) 1f else 1 - (if (fromNumber) sm(0f, 0.12f, page.v) else 1f) * sm(-6f, 20f, y + h - over[1]) * sm(-10f, 12f, right - over[0]) * sm(-2f, 26f, over[1] + over[3] - y)
 
   // ---------- opening and closing ----------
   fun at(x: Float, y: Float): Cell? = if (stage.list.v < 0.3f || y >= f.bar) null else cells.all.lastOrNull { it.o > 0.5f && x >= it.box[0] && x < it.box[0] + it.box[2] && y >= it.box[1] && y < it.box[1] + it.box[3] }

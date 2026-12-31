@@ -38,7 +38,7 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   val hide = springs.spring(1f, 0.9f); val press = springs.spring(0f, 0.26f); private val change = springs.spring(0f, "number")
   var frame = Frame(412f, 892f, 3f); private set
   var place = look.places[0]; private set
-  /** Its own digits are away, on a page or in the alarm: a new number is there at once, so they come back into that one. */
+  /** Its own digits are away, on a page or in the alarm, or on their way: a new number is there at once, so they come back into that one and never into two. */
   var unseen = false
   /** While he is on his way to another place. The number is lifted off the line it stood on, carried, and set down on the next one. */
   var flight: Flight? = null
@@ -57,6 +57,8 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   var foot = 0f; private set
   var rest = 0f; private set
   var size = 1f; private set
+  /** Where it stands in front of the land its foot ends on this line. */
+  val ends get() = foot + 0.2f * frame.cap * sm(0.5f, 1f, small)
   private var drop = 0f
 
   fun set(frame: Frame, place: Place, moments: List<Moment>, hour: Char) {
@@ -117,13 +119,13 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   private fun fill(s: Slot, layer: Int, i: Int, k0: Int, x: Float, rise: Boolean, x0: Float?, extra: ((Int) -> Float)? = null, gone: Float = 0f) {   // x: 0 standing, 1 gone behind the land; rise: its first digits are the first up
     val t = texts[layer]; if (t == null || t.text.isEmpty()) { s.on = false; return }; val n = t.g.size; val hv = hide.v; val left = x0 ?: ((k0 - track.pos.v) * track.side + track.shift.v)
     s.on = true; s.text = t; s.layer = layer; s.k = size; s.skyX = left + x(i, fit(i), 0f); s.x = left + x(i)
-    s.al = 1 - small * (1 - (1 - sm(0.05f, 0.8f, x)) * (1 - sm(0f, 0.5f, hv)) * (1 - sm(0f, 0.6f, gone)))
+    s.al = 1 - small * (1 - (1 - sm(0.05f, 0.8f, x)) * (1 - sm(0.10f, 0.95f, hv)) * (1 - sm(0f, 0.6f, gone)))
     for (q in 0 until min(8, n)) { val c = extra?.invoke(q) ?: 0f
       s.d[q] = if (c > 2 && small < 0.5f) 9f else mix(max(max(part(x, if (rise) n - 1 - q else q, n), part(hv, if (hidUp) n - 1 - q else q, n)), min(c, 1f)), 0.13f * sm(0f, 1f, max(x, hv)), small) }
   }
   /** elev: how high the sun is; up: how far the title and the words have gone up with the list; carry: how far a widget has pushed it (0 big, 1 small). */
   fun step(elev: Float, up: Float, carry: Float) {
-    this.elev = elev; if (changing >= 0 && (change.still || abs(track.slot(changing) - track.pos.v) >= 0.5f)) endChange()
+    this.elev = elev; if (changing >= 0 && (unseen || change.still || abs(track.slot(changing) - track.pos.v) >= 0.5f)) endChange()
     val f = frame; val s = place.stand; val c = f.cap; val base = line(); drop = (if (s.front) 0f else f.y(s.low) - f.y(s.base)) + c * 1.03f; rest = base
     val near = track.near; val v = if (carry < 0.003f) 0f else ease(carry); small = if (v < 0.003f) 0f else v
     size = mix(fit(near), SMALL, small); foot = (if (small == 0f) base else mix(base, f.head + HANG + c * SMALL, small)) - up
@@ -147,7 +149,7 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
   val moving get() = changing >= 0
 
   /** Tell the land where it stands. s: pixels a point; seen: how much of it there is (gone before its top is cut); pull: the days before, drawn out. */
-  fun tell(o: LandInput, s: Float, seen: Float, strength: Float, pull: Float) {
+  fun tell(o: LandInput, s: Float, seen: Float, shown: Float, strength: Float, pull: Float) {
     val f = frame; val c = f.cap; val st = place.stand; val d = f.density; val bh = ceil(c * 1.16f * d) / d * s; val bw = ceil(f.w * d) / d * s
     val y = foot - c * 1.08f * size + press.v * 3.5f; val y0 = rest - c * 1.08f + press.v * 3.5f; o.stripN = 0; o.stripCut = 1e6f
     for (k in 0..5) o.layers[k] = texts[k]
@@ -155,11 +157,11 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
     val lift = 1 - sm(0f, 0.04f * f.h, rest - foot); fun t4(v: FloatArray, a: Float, b: Float, c: Float, d: Float) { v[0] = a; v[1] = b; v[2] = c; v[3] = d }
     t4(o.skyW, if (a.on) a.text!!.w * s else 1f, if (b.on) b.text!!.w * s else 1f, bh, rest * s); o.mir[0] = rest * s; o.mir[1] = lift; o.mir[2] = sm(0.35f, 1f, small)
     val low = flight?.let { it.x > 0 && foot > f.y(it.to.hz) } == true   // carried up from below where the next place's land begins: until it is past it, that land isn't in front of it
-    t4(o.numF, if (st.front || low) 1f else 0f, (foot + 0.2f * c * sm(0.5f, 1f, small)) * s, (if (st.soft == 0f) 0f else flight?.let { mix(min(0.012f, st.soft), st.soft, 1 - it.gone) } ?: st.soft) * (1 - sm(0f, 0.35f, small)) * f.h * s, st.mir * (1 - 0.9f * sm(0f, 0.6f, pull))); o.numFy[0] = if (st.behind > 0) f.y(st.behind) * s else 1e6f
+    t4(o.numF, if (st.front || low) 1f else 0f, ends * s, (if (st.soft == 0f) 0f else flight?.let { mix(min(0.012f, st.soft), st.soft, 1 - it.gone) } ?: st.soft) * (1 - sm(0f, 0.35f, small)) * f.h * s, st.mir * (1 - 0.9f * sm(0f, 0.6f, pull))); o.numFy[0] = if (st.behind > 0) f.y(st.behind) * s else 1e6f
     o.numW[0] = if (a.on) a.text!!.w * s * size else 1f; o.numW[1] = if (b.on) b.text!!.w * s * size else 1f; o.numW[2] = (if (place.prefix == "sf") mix(f.pillY - 78, 0.50f * f.h, sm(0f, 0.6f, pull)) else if (st.mir > 0) -1f else 0f) * s   // only the salt flat has open sky in its water; elsewhere just scraps of the number would show
-    val gold = sm(-3f, 1f, elev) * (1 - sm(4f, 9f, elev)); val nt = sm(0f, -7f, elev)
-    for (j in 0..2) o.numInk[j] = mix(mix(1f, GOLD[j], gold), NIGHT[j], nt)
-    t4(o.numK, 0.96f, 0.10f, 0.85f, 0.10f * nt); o.pol[0] = 0.85f * sm(1f, 8f, elev); o.pol[1] = gold; o.numE[0] = mix(0.10f + 0.16f * gold, 0.62f, nt)
+    val gold = gold; val nt = night
+    ink.copyInto(o.numInk)
+    t4(o.numK, 0.96f, 0.10f, 0.85f, 0.10f * nt); o.pol[0] = 0.85f * sm(1f, 8f, elev); o.pol[1] = gold; o.numE[0] = mix(0.10f + 0.16f * gold, 0.62f, nt); o.numE[1] = if (strength > 0f) min(1f, shown / strength) else 0f
     val wood = if (st.wood) 1f else 0f; o.leaf[0] = wood * lift; o.leaf[1] = wood * lift * (1 - 0.8f * sm(0f, 0.6f, pull)); o.leaf[2] = if (st.wood) sm(0.02f, 0.24f, small) else 0f   // in the forest it stands in the leaves, between two trunks
   }
   private fun tell(o: LandInput, v: Slot, sky: FloatArray, num: FloatArray, s: Float, y: Float, y0: Float, seen: Float, strength: Float, bw: Float, bh: Float) {
@@ -168,6 +170,10 @@ class NumberStand(private val look: LandLook, private val type: Type, springs: S
     val g = v.text!!.g; for (k in g.indices) { if (v.d[k] >= 1.5f || o.stripN >= 16) continue; val a = if (k > 0) g[k - 1].cut else 0f; val b = if (g[k].cut != 0f) g[k].cut else g[k].x + g[k].w + 20; val y1 = (y + v.d[k] * drop) * s; val q = o.stripN++ * 8; val t = o.strips
       t[q] = a * s; t[q + 1] = min(b * s, bw); t[q + 2] = (v.x + a * v.k) * s; t[q + 3] = y1; t[q + 4] = y1 + bh * v.k; t[q + 5] = v.layer.toFloat(); t[q + 6] = v.al * strength * seen; t[q + 7] = v.k }
   }
+
+  private val gold get() = sm(-3f, 1f, elev) * (1 - sm(4f, 9f, elev)); private val night get() = sm(0f, -7f, elev)
+  /** The colour of its digits in this light: red, green, blue. */
+  val ink = FloatArray(3) { 1f }; get() { val g = gold; val n = night; for (j in 0..2) field[j] = mix(mix(1f, GOLD[j], g), NIGHT[j], n); return field }
 
   /** The small letter behind the hours: its left side, the line it stands on, its size; nothing when it isn't hours. */
   fun letter(): FloatArray? {

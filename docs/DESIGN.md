@@ -87,6 +87,10 @@ What it does not need to copy: the five moments, the swipe through the day, the 
   the place behind is lifted to a brightness of .75 to .98 in its own colours. Dark glass with white words: the place held back so its
   brightest part lands on .25, and a breath of the sky's own light. How bright the place is picks one for the whole screen, words included.
   Numbers and pictures: shared folder `aven2/one-glass-2026-12-23/README.md`.
+- **At night the glass is clearer and less blue** (his yes, 31 Dec, on pictures of the OnePlus side by side: "Yes, that's much better."). 0.7 of the blue the sky
+  adds and 1.5 of the place's own light, coming in as it gets dark (sun 4° to 9° under the horizon); by day and at sunset exactly as before, and no more
+  blur. For cards, bar, person button, plus and X, opened pages and pop-ups alike: `nightBlue` and `nightThrough` in the app's `look.json`, `glassFor` in
+  `HomeStage.kt`. The small words are at least 5.6 to 1 against it in all 13 places (measured on a computer).
 - Between and behind the widgets the place stays sharp. The one soft edge starts at the top of the bar.
 - Rim: 1.5 px, lit from the side the sun is on, strongest where it faces the light. The pill's rim is strong (.62), the
   bar's and Coach's quiet (.13): one bright glass thing at a time. Shadow: soft, 22 px, 7 px down, 10 % by day and 20 %

@@ -6,6 +6,7 @@ import dev.aven2.home.land.sm
 import org.json.JSONObject
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /**
  * The digits as outlines, for their way from the big number on the land into a written one: they can stand at any height, and their
@@ -63,6 +64,8 @@ class Digits(json: String) {
   }
   companion object {
     private const val DOT = 0.141f; private const val STEPS = 8; private const val SHORT = 0.535f; private const val LINE = 0.96f; private const val LONG = 1.49f
+    /** So far are digits that fly when what they fly to is at q: they are smaller before they are there, and never go through the words around their place. */
+    fun ahead(q: Float) = 1 - (1 - clamp(q)).pow(1.6f)
     /** Round the number, with room for the finger: where a glass that comes out of it begins. */
     fun round(land: List<Ink>, out: FloatArray) { if (land.isEmpty()) return; val a = land.minOf { it.x }; val b = land.maxOf { it.right }; val e = land.maxOf { it.y }; val h = land.maxOf { it.h }; out[0] = a - 16; out[1] = e - h - 16; out[2] = b - a + 32; out[3] = h + 32 }
   }

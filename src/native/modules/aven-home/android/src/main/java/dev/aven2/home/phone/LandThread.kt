@@ -79,6 +79,8 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
 
   // ---------- from the screen ----------
   /** This is how it looks in this picture. at: when it will be seen (System.nanoTime), 0 when nobody can say. */
+  /** Land.breath, for whoever has to meet its edges. */
+  val breath get() = land?.breath ?: 1f
   fun hand(at: Long, tell: (LandInput) -> Unit) {
     synchronized(waiting) { tell(waiting); fresh = true; meant = at; if (asked) return; asked = true }
     on.post(drawHanded)
@@ -87,7 +89,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
     val at: Long; var due: Boolean; val now = System.nanoTime(); synchronized(waiting) { asked = false; at = meant; due = if (at > 0 && lastAt > 0) at - lastAt > (if (waiting.hidden) SLOW else PACE) else now - last > PACE; if (!Tries.paced) due = true }
     if (now - max(last, lastHand) > 120_000_000) began = now; lastHand = now
     land?.let { l -> synchronized(waiting) {   // nothing of the land itself has changed
-      l.holds = waiting.glassOnly && now - began < Tries.hold * 1_000_000L; val same = !first && whole && !stale && !l.waits && waiting.same(input)
+      l.holds = waiting.glassOnly && waiting.echo == input.echo && now - began < Tries.hold * 1_000_000L; val same = !first && whole && !stale && !l.waits && waiting.same(input)
       if (same && (waiting.hidden || !waiting.moving) && l.resting && (done || !hurry) && abs(waiting.sceneMs - input.sceneMs) < 30_000) { fresh = false; return@safely }   // at rest: once in half a minute is enough for the light
       if (same && l.holds) due = false
     } }
@@ -104,7 +106,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   /** Returns when the land has let go of the surface. */
   fun gone() { val d = CountDownLatch(1); if (on.post { drop(); d.countDown() }) d.await(1, TimeUnit.SECONDS) }
   /** Off the screen: nothing is drawn. */
-  fun shown(yes: Boolean) { if (thread.isAlive) run { on.removeCallbacks(finish); if (yes && !shown && whole) { lastHand = System.nanoTime(); began = lastHand }; shown = yes   // (it is back as it was left: the glass goes first, as at the start of any movement)
+  fun shown(yes: Boolean) { if (thread.isAlive) run { on.removeCallbacks(finish); if (yes && !shown) land?.seen(System.nanoTime() / 1e6); if (yes && !shown && whole) { lastHand = System.nanoTime(); began = lastHand }; shown = yes   // (it is back as it was left: the glass goes first, as at the start of any movement)
     if (yes) { awake = true; tick() } else land?.let { l -> l.rest(); on.postDelayed(finish, 700); if (stale && l.drew && window != EGL14.EGL_NO_SURFACE && Build.VERSION.SDK_INT >= 33 && current(window)) { frost?.draw(l); stale = false } } } }   // (what the glass shows is as new as the land when it stops)
   /** Out of sight: the place once whole, also under the glass, so that it can stand still while he comes back. */
   private val finish = Runnable { safely { if (!shown && !whole) { land?.holds = true; picture(0, all = true, unseen = true) } } }
@@ -136,7 +138,7 @@ internal class LandThread(private val look: LandLook, private val pictures: PicS
   private fun beat(t: Long) {
     val l = land
     if (l != null && t - lastHand > (if (fresh) 14_000_000 else 60_000_000)) {   // nobody hands anything over: what it was told last, then its own life, sixty a second
-      if (!l.drew || t - last > (if (l.hid && !fresh) SLOW else 13_500_000)) { l.holds = false; picture(0) }; ahead(l); if (l.drew && l.resting && !stale && !l.waits && done) { if (!whole) { l.holds = true; picture(0, true) }; awake = false }   // (the last one also under the glass, so that a movement can begin over it as it is)
+      if (!l.drew || t - last > (if (l.hid && !fresh) SLOW else 13_500_000)) { l.holds = false; picture(0) }; ahead(l); if (l.drew && l.resting && !stale && !l.waits && !l.brings && done) { if (!whole) { l.holds = true; picture(0, true) }; awake = false }   // (the last one also under the glass, so that a movement can begin over it as it is)
     }
     tick()
   }
