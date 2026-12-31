@@ -25,12 +25,20 @@ describe('a night the watch cut short', () => {
     expect([x.card.v, x.card.s, x.card.say[0]]).toEqual(['2 h 30', 'at least, last night', 'Your watch got 2 h 30 of last night. There may be more.']);
     expect(x.sleep).toMatchObject({ value: '2 h 30', unit: 'last night', usual: 'Maybe more', than: 'than the watch got', tile: '2 h 30' });
     expect(x.sleep.old).toBeUndefined();
-    // the night before stands in its own place, one back; last night's is empty and can be put in
-    expect(x.sleep.days.map((b) => b.n).slice(-2)).toEqual([190, null]);
-    expect(x.far.said.at(-1)).toEqual([1, '3 h 10', 'Night to yesterday']);
-    expect(x.far.open![0].slice(0, 3)).toEqual([0, 'night:2026-12-18', 'Last night']);
+    // the newest bar is the number above it, and the night before stands one back; the whole night can still be put in
+    expect(x.sleep.days.slice(-2)).toEqual([{ n: 190, day: 'Thu', words: '3:10' }, { n: 150, day: 'Today', words: '2:30' }]);
+    expect([x.card.d?.slice(-2), x.card.top?.slice(-2)]).toEqual([[190, 150], ['3:10', '2:30']]);
+    expect(x.far.points.at(-1)).toEqual([0, 150]);
+    expect(x.far.said.slice(-2)).toEqual([[1, '3 h 10', 'Night to yesterday'], [0, '2 h 30', 'Last night', 'maybe more than the watch got']]);
+    expect(smallOf(x.d, x.home).night).toMatchObject({ what: 'night:2026-12-18', sub: 'Last night' });
     expect(smallOf(x.d, x.home).alarm?.lines?.map(([a]) => a) ?? []).not.toContain('Last night');
   });
+  it.each([[4, 27], [22, 0]])('at %i:%i stands first among the nights in the water', (h, m) => {
+    const { list, say } = read([...weeks, short, piece], h, m).home.moments[4].past!;
+    expect(list).toEqual([{ n: '2:30', when: 'Last night' }, { n: '3:10', when: 'Yesterday' }, { n: '7:12', when: 'Wednesday' }]);
+    expect(say).toEqual(['Your watch got 2 h 30 of last night. There may be more.']);
+  });
+  it('and a whole one says so there', () => expect(read([...weeks, short, night(18, [23, 0], [7, 0])], 22, 0).home.moments[4].past).toMatchObject({ list: [{ n: '8:00', when: 'Last night' }, { n: '3:10' }, { n: '7:12' }], say: ['Last night you got 8 h, your longest in a week.'] }));
   it('in Danish', () => expect(read([...weeks, short, piece], 4, 27, 4, 'da').sleep).toMatchObject({ value: '2 t 30', unit: 'i nat', usual: 'Måske mere', than: 'end uret fik' }));
   it('is said to the Coach as maybe longer, for Home and in the talk', () => {
     const { d, rs, now } = read([...weeks, short, piece], 4, 27), f = factsOf(d);

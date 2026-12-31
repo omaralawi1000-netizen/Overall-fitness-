@@ -50,7 +50,7 @@ One of five answers: `known`, `notYet` (it may still come: until an hour after t
 - **One last night for every screen (31 Dec).** Home's own day begins at five at the earliest, and between the app's day start and five it still
   called the night before "last night", while Health was on the new one. Home, its small pop-ups, the alarm's lines and the Coach now read it on the app's day
   like Health (`night` and `nightly` in `src/home/today.ts`); only the page of Home's own morning shows the night that day began with. A `partial` night is last night with
-  what the watch got and "maybe more", never the last whole one. Without any, the newest night goes by its own day.
+  what the watch got and "maybe more", never the last whole one, and its bar is that piece (it counts in no average). Without any, the newest night goes by its own day.
 - What the person typed wins over the watch, whenever they typed it. Then a source with stages, then the longest. Nothing is counted twice.
 - A night typed as so many hours, on the page or to the Coach (`logSleep`, 24 Dec), is saved on the day itself (`healthDay.sleepSaid`) and is that long, whatever the watch
   says before or after. The watch's own record stays underneath: its times are shown when that length fits inside them (30 Dec: to the minute), its minutes awake when there is room for them too, its stages

@@ -84,6 +84,8 @@ export function readDay(all: AnyRecord[], c: Clock): Day {
 }
 /** The same day as everything about sleep reads it: "today" is the day last night ended on, so no older night is ever called last night. */
 export const nightly = (d: Day): Day => (d.night === d.key && d.night === d.cal ? d : { ...d, key: d.night, cal: d.night, hourOf: (ms) => d.hourOf(ms) - 24 * diffDays(d.night, d.key) });
+/** How long each night was, newest first, for the bars; last night also with only the piece the watch got, so it has a bar like the number above it. */
+export const nightBars = (d: Day, nights: Night[] = d.nights): (readonly [day: string, minutes: number])[] => [...(d.sleep.lastNight.state === 'partial' ? [[d.night, d.sleep.lastNight.recordedMin] as const] : []), ...nights.map((n) => [n.day, n.minutes] as const)];
 export const planOn = (d: Day, day: string) => d.plan.find((p) => p.day === day) ?? dayPlan(d.records, day, d.key);
 
 // ── words every part uses ──────────────────────────────────
