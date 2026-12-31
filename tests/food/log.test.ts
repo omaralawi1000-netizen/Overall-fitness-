@@ -1,6 +1,7 @@
 // Logging food (docs/food.md, stage 2): through the real engine, so it saves, survives a reopen and has Undo.
 import { describe, expect, it } from 'vitest';
 import type { FoodLog } from '../../src/engine/model';
+import type { Food } from '../../src/food/types';
 import { Engine } from '../../src/engine/engine';
 import { foodById } from '../../src/food/library';
 import { amountFirst } from '../../src/food/search';
@@ -214,6 +215,21 @@ describe('slices of a bread that has no slice of its own (OnePlus, 31 Dec)', () 
     expect([p.food?.id, p.problem]).toEqual(['dtu:413', 'needsGrams']);
     expect(lentSlice(p)).toMatchObject({ food: { id: 'dtu:413' }, qty: { amount: 90, unit: 'g' }, estimated: true });
     expect(lentSlice(p).problem).toBeUndefined();
+  });
+  it('knows his own bread by its English name or with the baker in front, and no other bread (OnePlus, 31 Dec)', () => {
+    const own = (name: string, text: string) => {
+      const food: Food = { id: 'own:bread', source: 'own', name, basis: 'g', per100: { kcal: 210, protein: 6 }, portions: [] };
+      const p = readFood(text, { extra: [food], boost: (f) => (f.id === food.id ? 0.15 : 0) }).picks[0];
+      expect([p.food?.id, p.problem], `${name}: ${text}`).toEqual(['own:bread', 'needsGrams']);
+      return lentSlice(p).qty;
+    };
+    const two = { amount: 90, unit: 'g' };
+    expect(own('Rye bread', '2 slices rye bread')).toEqual(two);
+    expect(own('Rye bread', '2 skiver rugbrod')).toEqual(two);
+    expect(own('Schulstad rugbrød', '2 skiver rugbrød')).toEqual(two);
+    expect(own('Schulstad rye bread', '2 slices rye bread')).toEqual(two);
+    // never the slice of a plain white bread
+    expect(own('Pumpkin bread', '2 slices pumpkin bread')).toBeUndefined();
   });
   it('leaves what is sure, and what is not slices, alone', () => {
     const sure = readFood('2 skiver rugbrød').picks[0];

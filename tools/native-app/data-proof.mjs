@@ -1005,7 +1005,7 @@ function thursday() {
     }
     const now = Number(dial().text);
     picture('5-correcting');
-    tap('Save');
+    tap(/^Save · \d+ kcal$/);
     const note = find(/180 g → 150 g/, 5)?.text; // gone again after a moment, so only written down
     picture('5-corrected');
     return { ok: first === 180 && now === 150, detail: { first, now, note } };
