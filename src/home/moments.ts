@@ -448,11 +448,13 @@ export function moments(d: Day): { list: Moment[]; now: number } {
       : restful && lifting && k === 0 ? L(`${cap(day)} is free for ${lifting.text}.`, `Du kan tage ${lifting.text} ${day}.`) : restful ? L(`A rest day ${day}.`, `Hviledag ${day}.`) : '';
     if (ring !== undefined && by !== undefined && d.real < ring - 0.25) {
       const late = k <= 0 && d.real > by;
-      const tail = d.real >= 24 ? L('Get what sleep you can.', 'Få den søvn, du kan.') : late ? (first ? L('Sleep now and be fresh for it.', 'Sov nu, så er du frisk.') : L('Time to sleep.', 'Tid til at sove.')) : L(`Be asleep by ${clockAt(by)}.`, `Sov senest kl. ${clockAt(by)}.`);
+      const tail = d.real >= 24 ? L('Get what sleep you can.', 'Få den søvn, du kan.') : late ? (first ? L('Sleep now and be fresh tomorrow.', 'Sov nu, så er du frisk.') : L('Time to sleep.', 'Tid til at sove.')) : L(`Be asleep by ${clockAt(by)}.`, `Sov senest kl. ${clockAt(by)}.`);
       const head = missed && k <= 0 ? L(`How was ${missed.text}?`, `Hvordan gik ${missed.text}?`) : what;
       // it comes every evening, so with training ahead it is said in two ways
       const fresh = first && head === what && !late && d.real < 24 ? [L(`Asleep by ${clockAt(by)}, fresh for ${inText(d, first)} ${day}.`, `Sover du kl. ${clockAt(by)}, er du frisk til ${inText(d, first)} ${day}.`)] : [];
-      return { n: span(minutesTo(ring, late ? d.real : by)), u: 'min', l: late ? L(`until\n${clockAt(ring)}`, `til\n${clockAt(ring)}`) : L('sleep\nplanned', 'søvn\nplanlagt'), say: [turn(dayNumber(d), [...fresh, `${head} ${tail}`.trim()]), `${head} ${tail}`.trim(), tail], pill, ...withPast(nightsBefore(d, true)) };
+      // "for it" only right after the training it means; the tail also stands alone (OnePlus, 31 Dec)
+      const whole = first && head === what && late && d.real < 24 ? `${head} ${L('Sleep now and be fresh for it.', 'Sov nu, så er du frisk.')}` : `${head} ${tail}`.trim();
+      return { n: span(minutesTo(ring, late ? d.real : by)), u: 'min', l: late ? L(`until\n${clockAt(ring)}`, `til\n${clockAt(ring)}`) : L('sleep\nplanned', 'søvn\nplanlagt'), say: [turn(dayNumber(d), [...fresh, whole]), whole, tail], pill, ...withPast(nightsBefore(d, true)) };
     }
     const say = [`${missed && k <= 0 ? L(`How was ${missed.text}? `, `Hvordan gik ${missed.text}? `) : ''}${what}`.trim() || L('Good night.', 'Godnat.')];
     if (d.goal && eaten.length) return { n: num(d, had), u: 'g', l: unsure ? L('protein\nat least', 'protein\nmindst') : d.fed || (['lunch', 'dinner'] as const).every((x) => inSlot(x).length) ? L('protein\ntoday', 'protein\ni dag') : L('protein\nlogged today', 'protein\nlogget i dag'), say, pill, ...withPast(proteinBefore(d, {})) };

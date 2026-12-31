@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { homeDay } from '../../src/home/home';
 import { clockAt, type Lang } from '../../src/home/today';
 import type { AnyRecord } from '../../src/engine/model';
-import { at, DAYS, food, full, night, plan, practice, rec, TZ, underWay, workout } from './log';
+import { at, DAYS, food, full, night, plan, practice, rec, settings, TZ, underWay, workout } from './log';
 
 const read = (name: string, lang: Lang = 'en') => homeDay(DAYS[name].records, { ...DAYS[name], tz: TZ, lang });
 /** The moment that is on, in one line: number, label | sentence | what the pill offers. */
@@ -183,6 +183,17 @@ describe('what stands together has to agree', () => {
   it('nobody is sent for a walk at bedtime', () => {
     const late = homeDay(DAYS['late, all done'].records, { ...DAYS['late, all done'], tz: TZ, lang: 'en' });
     expect(late.cards.move.say[0]).not.toContain('walk');
+  });
+  it('says "for it" at night only right after the training it means', () => {
+    const say = (r: AnyRecord[], d: number, h: number, m: number, lang: Lang = 'en') => { const x = homeDay(r, { now: at(d, h, m), tz: TZ, lang }); return x.moments[x.now].say; };
+    // Friday, Push on Saturday: the short line stands alone when the long one is too wide
+    expect(say(full, 18, 23, 30)).toEqual(['Push tomorrow. Sleep now and be fresh for it.', 'Sleep now and be fresh tomorrow.']);
+    expect(say(full, 18, 23, 30, 'da')).toEqual(['Push i morgen. Sov nu, så er du frisk.', 'Sov nu, så er du frisk.']);
+    const judo = [...full.filter((r) => r.id !== 'plan'), plan({ activities: { 5: ['judo'] }, sportTimes: {} })];
+    expect(say(judo, 18, 23, 30)).toEqual(['How was judo? Sleep now and be fresh tomorrow.', 'Sleep now and be fresh tomorrow.']);
+    // past midnight neither is said, whichever day the date in the corner still shows
+    expect(say(full, 19, 0, 30)).toEqual(['Push tomorrow. Get what sleep you can.', 'Get what sleep you can.']);
+    expect(say([settings({ dayStartHour: 0 }), ...full.slice(1)], 19, 0, 30)).toEqual(['Push today. Get what sleep you can.', 'Get what sleep you can.']);
   });
   it('a workout still open in the evening goes to a free day, and only then', () => {
     expect(all('missed Pull and dinner').of('night').say[0]).toBe('A rest day tomorrow. Be asleep by 23:00.');
